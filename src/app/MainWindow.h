@@ -7,6 +7,8 @@
 #include "BottomNodeDock.h"
 #include "ViewControlsBar.h"
 #include "AppHeader.h"
+#include "QuickSearchOverlay.h"
+#include "BottomMediaDock.h"
 
 namespace App {
 
@@ -65,6 +67,8 @@ private:
     UI::LeftToolsPanel* m_leftToolsPanel{nullptr};
     UI::BottomNodeDock* m_bottomNodeDock{nullptr};
     UI::ViewControlsBar* m_viewControlsBar{nullptr};
+    UI::QuickSearchOverlay* m_quickSearchOverlay{nullptr};
+    UI::BottomMediaDock* m_bottomMediaDock{nullptr};
 
     QLabel* m_statusLabel{nullptr};
     QLabel* m_zoomLabel{nullptr};

@@ -37,8 +37,18 @@ public:
     const Canvas::CanvasCamera& getCamera() const { return m_camera; }
 
     Commands::CommandHistory& getCommandHistory() { return m_commandHistory; }
-    Services::ImageLoader& getImageLoader() { return m_imageLoader; }
+    enum class NodeAlignMode {
+        Left,
+        CenterHorizontal,
+        Right,
+        Top,
+        CenterVertical,
+        Bottom,
+        DistributeHorizontally,
+        DistributeVertically
+    };
 
+    void alignSelectedNodes(NodeAlignMode mode);
     void importImageFiles(const QStringList& filePaths, const Canvas::Point2D& centerWorldPos);
     void copySelectionToClipboard();
     void pasteFromClipboard();
@@ -49,6 +59,9 @@ public:
     void toggleDebugOverlay();
     void spawnBenchmarkGrid(int count = 500);
 
+    float getCurrentFps() const { return m_currentFps; }
+    float getCurrentFrameTimeMs() const { return m_currentFrameTimeMs; }
+
     void spawnNode(Canvas::NodeKind kind, const Canvas::Point2D& worldPos);
     void showContextMenu(const QPoint& screenPos, const Canvas::Point2D& worldPos);
     void openNodeInspector(std::shared_ptr<Canvas::NodeEntity> node);
@@ -58,6 +71,7 @@ public:
 signals:
     void statusMessageChanged(const QString& msg);
     void zoomChanged(float zoom);
+    void quickSearchRequested(const QPoint& screenPos, const Canvas::Point2D& worldPos);
 
 protected:
     QPaintEngine* paintEngine() const override { return nullptr; } // Direct3D 11 handles painting

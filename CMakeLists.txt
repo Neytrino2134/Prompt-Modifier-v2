@@ -33,6 +33,12 @@ set(SOURCES
     src/app/ImageViewerModal.cpp
     src/app/HistoryModal.h
     src/app/HistoryModal.cpp
+    src/app/CatalogModal.h
+    src/app/CatalogModal.cpp
+    src/app/TaskQueueModal.h
+    src/app/TaskQueueModal.cpp
+    src/app/StatisticsModal.h
+    src/app/StatisticsModal.cpp
     src/app/WelcomeScreenDialog.h
     src/app/WelcomeScreenDialog.cpp
     src/app/NodeInspectorDialog.h
@@ -43,6 +49,10 @@ set(SOURCES
     src/app/LeftToolsPanel.cpp
     src/app/BottomNodeDock.h
     src/app/BottomNodeDock.cpp
+    src/app/QuickSearchOverlay.h
+    src/app/QuickSearchOverlay.cpp
+    src/app/BottomMediaDock.h
+    src/app/BottomMediaDock.cpp
     src/app/ViewControlsBar.h
     src/app/ViewControlsBar.cpp
     src/canvas/CanvasCamera.h

@@ -545,7 +545,11 @@ void CanvasWidget::showContextMenu(const QPoint& screenPos, const Canvas::Point2
         menu.addSeparator();
     }
 
-    QMenu* addNodeMenu = menu.addMenu("➕ Add Node");
+    menu.addAction("⚡ Quick Search Node... (Tab / Shift+A)", [this, screenPos, worldPos]() {
+        emit quickSearchRequested(screenPos, worldPos);
+    });
+
+    QMenu* addNodeMenu = menu.addMenu("➕ Add Node Category");
     addNodeMenu->setStyleSheet(menu.styleSheet());
 
     addNodeMenu->addAction("⚡ AI Image Editor", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageEditor, worldPos); });
@@ -625,6 +629,15 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
     // Delete selection
     if (event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace) {
         deleteSelected();
+        return;
+    }
+
+    // Quick search overlay (Tab or Shift+A)
+    if (event->key() == Qt::Key_Tab || (event->key() == Qt::Key_A && (event->modifiers() & Qt::ShiftModifier))) {
+        float w = static_cast<float>(width());
+        float h = static_cast<float>(height());
+        Canvas::Point2D cursorWorld = m_camera.screenToWorld(static_cast<float>(m_lastMousePos.x()), static_cast<float>(m_lastMousePos.y()), w, h);
+        emit quickSearchRequested(mapToGlobal(m_lastMousePos), cursorWorld);
         return;
     }
 
@@ -1001,6 +1014,123 @@ void CanvasWidget::spawnBenchmarkGrid(int count) {
     Debug::BenchmarkGenerator::generateBenchmarkGrid(m_scene, m_imageLoader, count, 0.0f, 0.0f);
     frameSelectionOrAll();
     emit statusMessageChanged(QString("Spawned benchmark grid with %1 entities").arg(count));
+}
+
+void CanvasWidget::alignSelectedNodes(NodeAlignMode mode) {
+    auto selected = m_scene.getSelectedEntities();
+    if (selected.size() < 2) {
+        emit statusMessageChanged("Select at least 2 entities to align");
+        return;
+    }
+
+    float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
+    for (const auto& ent : selected) {
+        const auto& b = ent->getBounds();
+        minX = std::min(minX, b.left());
+        minY = std::min(minY, b.top());
+        maxX = std::max(maxX, b.right());
+        maxY = std::max(maxY, b.bottom());
+    }
+
+    std::vector<Commands::EntityMoveDelta> moves;
+
+    if (mode == NodeAlignMode::Left) {
+        for (const auto& ent : selected) {
+            Canvas::Point2D curPos{ent->getBounds().x, ent->getBounds().y};
+            Canvas::Point2D newPos{minX, ent->getBounds().y};
+            moves.push_back({ent->getId(), curPos, newPos});
+            auto b = ent->getBounds(); b.x = newPos.x;
+            m_scene.updateEntityBounds(ent->getId(), b);
+        }
+        emit statusMessageChanged("Aligned nodes: Left");
+    } else if (mode == NodeAlignMode::Right) {
+        for (const auto& ent : selected) {
+            Canvas::Point2D curPos{ent->getBounds().x, ent->getBounds().y};
+            Canvas::Point2D newPos{maxX - ent->getBounds().width, ent->getBounds().y};
+            moves.push_back({ent->getId(), curPos, newPos});
+            auto b = ent->getBounds(); b.x = newPos.x;
+            m_scene.updateEntityBounds(ent->getId(), b);
+        }
+        emit statusMessageChanged("Aligned nodes: Right");
+    } else if (mode == NodeAlignMode::CenterHorizontal) {
+        float centerX = (minX + maxX) * 0.5f;
+        for (const auto& ent : selected) {
+            Canvas::Point2D curPos{ent->getBounds().x, ent->getBounds().y};
+            Canvas::Point2D newPos{centerX - ent->getBounds().width * 0.5f, ent->getBounds().y};
+            moves.push_back({ent->getId(), curPos, newPos});
+            auto b = ent->getBounds(); b.x = newPos.x;
+            m_scene.updateEntityBounds(ent->getId(), b);
+        }
+        emit statusMessageChanged("Aligned nodes: Center Horizontal");
+    } else if (mode == NodeAlignMode::Top) {
+        for (const auto& ent : selected) {
+            Canvas::Point2D curPos{ent->getBounds().x, ent->getBounds().y};
+            Canvas::Point2D newPos{ent->getBounds().x, minY};
+            moves.push_back({ent->getId(), curPos, newPos});
+            auto b = ent->getBounds(); b.y = newPos.y;
+            m_scene.updateEntityBounds(ent->getId(), b);
+        }
+        emit statusMessageChanged("Aligned nodes: Top");
+    } else if (mode == NodeAlignMode::Bottom) {
+        for (const auto& ent : selected) {
+            Canvas::Point2D curPos{ent->getBounds().x, ent->getBounds().y};
+            Canvas::Point2D newPos{ent->getBounds().x, maxY - ent->getBounds().height};
+            moves.push_back({ent->getId(), curPos, newPos});
+            auto b = ent->getBounds(); b.y = newPos.y;
+            m_scene.updateEntityBounds(ent->getId(), b);
+        }
+        emit statusMessageChanged("Aligned nodes: Bottom");
+    } else if (mode == NodeAlignMode::CenterVertical) {
+        float centerY = (minY + maxY) * 0.5f;
+        for (const auto& ent : selected) {
+            Canvas::Point2D curPos{ent->getBounds().x, ent->getBounds().y};
+            Canvas::Point2D newPos{ent->getBounds().x, centerY - ent->getBounds().height * 0.5f};
+            moves.push_back({ent->getId(), curPos, newPos});
+            auto b = ent->getBounds(); b.y = newPos.y;
+            m_scene.updateEntityBounds(ent->getId(), b);
+        }
+        emit statusMessageChanged("Aligned nodes: Center Vertical");
+    } else if (mode == NodeAlignMode::DistributeHorizontally) {
+        auto sorted = selected;
+        std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) {
+            return a->getBounds().x < b->getBounds().x;
+        });
+        float totalW = 0.0f;
+        for (const auto& ent : sorted) totalW += ent->getBounds().width;
+        float spacing = (maxX - minX - totalW) / std::max(1, static_cast<int>(sorted.size() - 1));
+        float curX = minX;
+        for (const auto& ent : sorted) {
+            Canvas::Point2D curPos{ent->getBounds().x, ent->getBounds().y};
+            Canvas::Point2D newPos{curX, ent->getBounds().y};
+            moves.push_back({ent->getId(), curPos, newPos});
+            auto b = ent->getBounds(); b.x = newPos.x;
+            m_scene.updateEntityBounds(ent->getId(), b);
+            curX += ent->getBounds().width + spacing;
+        }
+        emit statusMessageChanged("Distributed nodes: Horizontally");
+    } else if (mode == NodeAlignMode::DistributeVertically) {
+        auto sorted = selected;
+        std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) {
+            return a->getBounds().y < b->getBounds().y;
+        });
+        float totalH = 0.0f;
+        for (const auto& ent : sorted) totalH += ent->getBounds().height;
+        float spacing = (maxY - minY - totalH) / std::max(1, static_cast<int>(sorted.size() - 1));
+        float curY = minY;
+        for (const auto& ent : sorted) {
+            Canvas::Point2D curPos{ent->getBounds().x, ent->getBounds().y};
+            Canvas::Point2D newPos{ent->getBounds().x, curY};
+            moves.push_back({ent->getId(), curPos, newPos});
+            auto b = ent->getBounds(); b.y = newPos.y;
+            m_scene.updateEntityBounds(ent->getId(), b);
+            curY += ent->getBounds().height + spacing;
+        }
+        emit statusMessageChanged("Distributed nodes: Vertically");
+    }
+
+    if (!moves.empty()) {
+        m_commandHistory.executeCommand(std::make_unique<Commands::MoveEntitiesCommand>(&m_scene, std::move(moves)));
+    }
 }
 
 } // namespace UI

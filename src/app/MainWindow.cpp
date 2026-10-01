@@ -2,8 +2,12 @@
 #include "ApiKeyDialog.h"
 #include "SettingsDialog.h"
 #include "HistoryModal.h"
+#include "CatalogModal.h"
+#include "TaskQueueModal.h"
+#include "StatisticsModal.h"
 #include "WelcomeScreenDialog.h"
 #include "ImageViewerModal.h"
+#include "../commands/EntityCommands.h"
 #include "../services/GraphExecutionEngine.h"
 #include "../serialization/SceneSerializer.h"
 #include "../canvas/NodeFactory.h"
@@ -92,6 +96,10 @@ void MainWindow::setupUI() {
     });
     connect(m_appHeader, &UI::AppHeader::historyRequested, this, [this]() {
         UI::HistoryModal dlg(this);
+        dlg.exec();
+    });
+    connect(m_appHeader, &UI::AppHeader::taskQueueRequested, this, [this]() {
+        UI::TaskQueueModal dlg(this);
         dlg.exec();
     });
     connect(m_appHeader, &UI::AppHeader::clearCacheRequested, this, [this]() {
@@ -197,24 +205,54 @@ void MainWindow::setupUI() {
         m_canvasWidget->spawnNode(kind, centerWorld);
     });
 
+    m_quickSearchOverlay = new UI::QuickSearchOverlay(this);
+    connect(m_quickSearchOverlay, &UI::QuickSearchOverlay::nodeSelected, this, [this](Canvas::NodeKind kind, const Canvas::Point2D& worldPos) {
+        m_canvasWidget->spawnNode(kind, worldPos);
+        m_appHeader->showToast("Spawned node via Quick Search", "success");
+    });
+
+    connect(m_canvasWidget, &UI::CanvasWidget::quickSearchRequested, this, [this](const QPoint& screenPos, const Canvas::Point2D& worldPos) {
+        m_quickSearchOverlay->showAt(screenPos, worldPos);
+    });
+
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openSearchRequested, this, [this]() {
-        QPoint centerScreen(width() / 2, height() / 2);
+        QPoint centerScreen = mapToGlobal(QPoint(width() / 2, height() / 2));
         float w = static_cast<float>(m_canvasWidget->width());
         float h = static_cast<float>(m_canvasWidget->height());
         Canvas::Point2D centerWorld = m_canvasWidget->getCamera().screenToWorld(w * 0.5f, h * 0.5f, w, h);
-        m_canvasWidget->showContextMenu(centerScreen, centerWorld);
+        m_quickSearchOverlay->showAt(centerScreen, centerWorld);
     });
 
+    // 4. Bottom Media Dock (Floating bottom right)
+    m_bottomMediaDock = new UI::BottomMediaDock(this);
+
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openCatalogRequested, this, [this]() {
-        m_statusLabel->setText("Catalog: Select any node from the bottom bar to add to the canvas.");
+        UI::CatalogModal dlg(this);
+        connect(&dlg, &UI::CatalogModal::spawnPresetRequested, this, [this](const UI::CatalogEntry& entry) {
+            float w = static_cast<float>(m_canvasWidget->width());
+            float h = static_cast<float>(m_canvasWidget->height());
+            Canvas::Point2D centerWorld = m_canvasWidget->getCamera().screenToWorld(w * 0.5f, h * 0.5f, w, h);
+            auto node = Canvas::NodeFactory::createNode(entry.defaultKind, m_canvasWidget->getScene().generateId(), centerWorld.x, centerWorld.y, entry.title.toStdString());
+            if (node) {
+                if (!entry.promptSnippet.isEmpty()) node->setContentText(entry.promptSnippet.toStdString());
+                m_canvasWidget->getScene().clearSelection();
+                node->setSelected(true);
+                std::vector<std::shared_ptr<Canvas::CanvasEntity>> ents = { node };
+                m_canvasWidget->getCommandHistory().executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_canvasWidget->getScene(), std::move(ents)));
+                m_appHeader->showToast(QString("Spawned %1").arg(entry.title), "success");
+            }
+        });
+        dlg.exec();
     });
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openHistoryRequested, this, [this]() {
-        m_statusLabel->setText("Generation History: Ready.");
+        UI::HistoryModal dlg(this);
+        dlg.exec();
     });
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openQueueRequested, this, [this]() {
-        m_statusLabel->setText("Task Queue: 0 active background tasks.");
+        UI::TaskQueueModal dlg(this);
+        dlg.exec();
     });
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::runPipelineRequested, this, [this]() {
@@ -291,6 +329,21 @@ void MainWindow::createMenus() {
     editMenu->addAction("&Paste", [this]() { m_canvasWidget->pasteFromClipboard(); }, QKeySequence::Paste);
     editMenu->addAction("&Select All", [this]() { m_canvasWidget->getScene().selectAll(); }, QKeySequence::SelectAll);
     editMenu->addAction("&Delete Selected", [this]() { m_canvasWidget->deleteSelected(); }, QKeySequence::Delete);
+    editMenu->addSeparator();
+
+    // Align Nodes Submenu
+    QMenu* alignMenu = editMenu->addMenu("📐 &Align Selected Nodes");
+    alignMenu->setStyleSheet(mb->styleSheet());
+    alignMenu->addAction("Align &Left", [this]() { m_canvasWidget->alignSelectedNodes(UI::CanvasWidget::NodeAlignMode::Left); });
+    alignMenu->addAction("Align &Center Horizontal", [this]() { m_canvasWidget->alignSelectedNodes(UI::CanvasWidget::NodeAlignMode::CenterHorizontal); });
+    alignMenu->addAction("Align &Right", [this]() { m_canvasWidget->alignSelectedNodes(UI::CanvasWidget::NodeAlignMode::Right); });
+    alignMenu->addSeparator();
+    alignMenu->addAction("Align &Top", [this]() { m_canvasWidget->alignSelectedNodes(UI::CanvasWidget::NodeAlignMode::Top); });
+    alignMenu->addAction("Align &Center Vertical", [this]() { m_canvasWidget->alignSelectedNodes(UI::CanvasWidget::NodeAlignMode::CenterVertical); });
+    alignMenu->addAction("Align &Bottom", [this]() { m_canvasWidget->alignSelectedNodes(UI::CanvasWidget::NodeAlignMode::Bottom); });
+    alignMenu->addSeparator();
+    alignMenu->addAction("Distribute &Horizontally", [this]() { m_canvasWidget->alignSelectedNodes(UI::CanvasWidget::NodeAlignMode::DistributeHorizontally); });
+    alignMenu->addAction("Distribute &Vertically", [this]() { m_canvasWidget->alignSelectedNodes(UI::CanvasWidget::NodeAlignMode::DistributeVertically); });
 
     // Nodes Menu
     QMenu* nodesMenu = mb->addMenu("&Nodes");
@@ -315,6 +368,37 @@ void MainWindow::createMenus() {
     viewMenu->addAction("&Reset Zoom (100%)", this, &MainWindow::onResetZoom, QKeySequence("Ctrl+0"));
     viewMenu->addAction("Zoom &In", this, &MainWindow::onZoomIn, QKeySequence::ZoomIn);
     viewMenu->addAction("Zoom &Out", this, &MainWindow::onZoomOut, QKeySequence::ZoomOut);
+    viewMenu->addSeparator();
+    viewMenu->addAction("📊 &Graph Statistics & Telemetry...", [this]() {
+        UI::StatisticsModal dlg(m_canvasWidget->getScene(), m_canvasWidget->getCamera(), m_canvasWidget->getCurrentFps(), m_canvasWidget->getCurrentFrameTimeMs(), this);
+        dlg.exec();
+    }, QKeySequence(Qt::Key_F2));
+    viewMenu->addAction("⏳ &Task Queue...", [this]() {
+        UI::TaskQueueModal dlg(this);
+        dlg.exec();
+    }, QKeySequence("Ctrl+T"));
+    viewMenu->addAction("🕒 &Generation History...", [this]() {
+        UI::HistoryModal dlg(this);
+        dlg.exec();
+    }, QKeySequence("Ctrl+H"));
+    viewMenu->addAction("💡 &Preset & Prompt Catalog...", [this]() {
+        UI::CatalogModal dlg(this);
+        connect(&dlg, &UI::CatalogModal::spawnPresetRequested, this, [this](const UI::CatalogEntry& entry) {
+            float w = static_cast<float>(m_canvasWidget->width());
+            float h = static_cast<float>(m_canvasWidget->height());
+            Canvas::Point2D centerWorld = m_canvasWidget->getCamera().screenToWorld(w * 0.5f, h * 0.5f, w, h);
+            auto node = Canvas::NodeFactory::createNode(entry.defaultKind, m_canvasWidget->getScene().generateId(), centerWorld.x, centerWorld.y, entry.title.toStdString());
+            if (node) {
+                if (!entry.promptSnippet.isEmpty()) node->setContentText(entry.promptSnippet.toStdString());
+                m_canvasWidget->getScene().clearSelection();
+                node->setSelected(true);
+                std::vector<std::shared_ptr<Canvas::CanvasEntity>> ents = { node };
+                m_canvasWidget->getCommandHistory().executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_canvasWidget->getScene(), std::move(ents)));
+                m_appHeader->showToast(QString("Spawned %1").arg(entry.title), "success");
+            }
+        });
+        dlg.exec();
+    }, QKeySequence("Ctrl+K"));
     viewMenu->addSeparator();
     viewMenu->addAction("Toggle &Performance HUD (F3)", [this]() { m_canvasWidget->toggleDebugOverlay(); }, QKeySequence(Qt::Key_F3));
 
@@ -512,6 +596,16 @@ void MainWindow::repositionOverlayPanels() {
         int dockY = winH - statusH - m_bottomNodeDock->height() - 14;
         m_bottomNodeDock->move(dockX, dockY);
         m_bottomNodeDock->raise();
+    }
+
+    // 4. Bottom Media Dock (Bottom Right)
+    if (m_bottomMediaDock) {
+        int mediaW = 460;
+        int mediaX = winW - mediaW - 16;
+        int mediaY = winH - statusH - m_bottomMediaDock->height() - 14;
+        m_bottomMediaDock->resize(mediaW, m_bottomMediaDock->height());
+        m_bottomMediaDock->move(mediaX, mediaY);
+        m_bottomMediaDock->raise();
     }
 }
 
