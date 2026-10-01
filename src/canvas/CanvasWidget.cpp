@@ -10,6 +10,7 @@
 #include "../app/NodeInspectorDialog.h"
 #include "../app/ImageViewerModal.h"
 #include "../app/ImageEditorModal.h"
+#include "../services/AudioService.h"
 #include "../serialization/SceneSerializer.h"
 
 #include <QMenu>
@@ -388,6 +389,7 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
 
                                 auto conn = m_scene.addConnection(fromId, fromPId, toId, toPId, startPort->dataType);
                                 m_commandHistory.executeCommand(std::make_unique<Commands::AddConnectionCommand>(&m_scene, conn));
+                                Services::AudioService::instance().playSound(Services::SoundEffect::WireConnect);
                                 emit statusMessageChanged(QString("Connected %1 to %2").arg(QString::fromStdString(fromPId)).arg(QString::fromStdString(toPId)));
                                 break;
                             }
@@ -509,6 +511,7 @@ void CanvasWidget::spawnNode(Canvas::NodeKind kind, const Canvas::Point2D& world
 
     std::vector<std::shared_ptr<Canvas::CanvasEntity>> ents = { node };
     m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(ents)));
+    Services::AudioService::instance().playSound(Services::SoundEffect::NodeSpawn);
     emit statusMessageChanged(QString("Added %1 node").arg(QString::fromStdString(Canvas::NodeEntity::getNodeKindName(kind))));
 }
 
@@ -1002,6 +1005,7 @@ void CanvasWidget::deleteSelected() {
 
     size_t count = selected.size();
     m_commandHistory.executeCommand(std::make_unique<Commands::DeleteEntitiesCommand>(&m_scene, std::move(selected)));
+    Services::AudioService::instance().playSound(Services::SoundEffect::WireCut);
     emit statusMessageChanged(QString("Deleted %1 entities").arg(count));
 }
 

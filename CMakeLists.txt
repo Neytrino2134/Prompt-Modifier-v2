@@ -91,6 +91,8 @@ set(SOURCES
     src/services/GraphExecutionEngine.cpp
     src/services/ThumbnailCache.h
     src/services/ThumbnailCache.cpp
+    src/services/AudioService.h
+    src/services/AudioService.cpp
     src/services/ImageLoader.h
     src/services/ImageLoader.cpp
     src/services/ClipboardService.h
@@ -124,6 +126,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     d3d11
     dxgi
     d3dcompiler
+    winmm
 )
 
 if(MSVC)

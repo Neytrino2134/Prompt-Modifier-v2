@@ -1,5 +1,6 @@
 #include "GraphExecutionEngine.h"
 #include "GeminiClient.h"
+#include "AudioService.h"
 #include <queue>
 #include <set>
 #include <map>
@@ -80,6 +81,7 @@ void GraphExecutionEngine::executeGraph(Canvas::CanvasScene& scene, std::functio
 
     if (m_executionOrder.empty()) {
         m_isRunning = false;
+        AudioService::instance().playSound(SoundEffect::TaskError);
         if (onComplete) onComplete(false, "No executable nodes found in canvas graph.");
         return;
     }
@@ -91,6 +93,7 @@ void GraphExecutionEngine::executeGraph(Canvas::CanvasScene& scene, std::functio
 void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t index, std::function<void(bool success, const QString& message)> onComplete) {
     if (m_cancelled) {
         m_isRunning = false;
+        AudioService::instance().playSound(SoundEffect::TaskError);
         emit pipelineFinished(false, "Graph execution cancelled by user.");
         if (onComplete) onComplete(false, "Cancelled");
         return;
@@ -98,6 +101,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
 
     if (index >= m_executionOrder.size()) {
         m_isRunning = false;
+        AudioService::instance().playSound(SoundEffect::TaskSuccess);
         emit pipelineFinished(true, "Pipeline completed successfully!");
         if (onComplete) onComplete(true, "All nodes processed successfully.");
         return;
@@ -147,6 +151,8 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             [this, &scene, index, nodeId, title, onComplete](bool success, const QString& result) {
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
+                    auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
+                    if (n) n->setContentText(result.toStdString());
                 }
                 emit stepCompleted(title, success);
                 processNextNode(scene, index + 1, onComplete);
@@ -159,6 +165,64 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             [this, &scene, index, nodeId, title, onComplete](bool success, const QString& result) {
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
+                    auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
+                    if (n) n->setContentText(result.toStdString());
+                }
+                emit stepCompleted(title, success);
+                processNextNode(scene, index + 1, onComplete);
+            }
+        );
+    } else if (kind == Canvas::NodeKind::ImageAnalyzer || kind == Canvas::NodeKind::CharacterAnalyzer) {
+        GeminiClient::instance().analyzeImage(
+            incomingImage,
+            "Analyze this image and describe the subject, style, composition, colors, lighting, and detail tags for text-to-image generation.",
+            [this, &scene, index, nodeId, title, onComplete](bool success, const QString& result) {
+                if (success) {
+                    m_nodeOutputs[nodeId] = result;
+                    auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
+                    if (n) n->setContentText(result.toStdString());
+                }
+                emit stepCompleted(title, success);
+                processNextNode(scene, index + 1, onComplete);
+            }
+        );
+    } else if (kind == Canvas::NodeKind::GeminiChat) {
+        GeminiClient::instance().enhancePrompt(
+            "User message: " + incomingText,
+            true,
+            [this, &scene, index, nodeId, title, onComplete](bool success, const QString& result) {
+                if (success) {
+                    m_nodeOutputs[nodeId] = result;
+                    auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
+                    if (n) n->setContentText(result.toStdString());
+                }
+                emit stepCompleted(title, success);
+                processNextNode(scene, index + 1, onComplete);
+            }
+        );
+    } else if (kind == Canvas::NodeKind::ScriptGenerator) {
+        GeminiClient::instance().enhancePrompt(
+            "Write a screenplay script scene breakdown with shot list for: " + incomingText,
+            false,
+            [this, &scene, index, nodeId, title, onComplete](bool success, const QString& result) {
+                if (success) {
+                    m_nodeOutputs[nodeId] = result;
+                    auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
+                    if (n) n->setContentText(result.toStdString());
+                }
+                emit stepCompleted(title, success);
+                processNextNode(scene, index + 1, onComplete);
+            }
+        );
+    } else if (kind == Canvas::NodeKind::VideoPromptProcessor) {
+        GeminiClient::instance().enhancePrompt(
+            "Convert to structured cinematic video camera prompt: " + incomingText,
+            false,
+            [this, &scene, index, nodeId, title, onComplete](bool success, const QString& result) {
+                if (success) {
+                    m_nodeOutputs[nodeId] = result;
+                    auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
+                    if (n) n->setContentText(result.toStdString());
                 }
                 emit stepCompleted(title, success);
                 processNextNode(scene, index + 1, onComplete);
