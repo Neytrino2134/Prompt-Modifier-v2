@@ -772,8 +772,10 @@ void MainWindow::onTabRenamed(const QString& tid, const QString& newName) {
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     if (event->type() == QEvent::KeyPress) {
         auto* ke = static_cast<QKeyEvent*>(event);
-        if (ke->key() == Qt::Key_Alt) {
-            if (m_customMenuBar) {
+        // Only toggle menu bar on pure standalone Alt press (NEVER on Ctrl+Alt or Shift+Alt)
+        if (ke->key() == Qt::Key_Alt && !(ke->modifiers() & Qt::ControlModifier) && !(ke->modifiers() & Qt::ShiftModifier)) {
+            // Check if focus is outside text inputs
+            if (m_customMenuBar && !ke->isAutoRepeat()) {
                 bool isVis = m_customMenuBar->isVisible();
                 m_customMenuBar->setVisible(!isVis);
                 if (!isVis) {
@@ -781,7 +783,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
                 }
                 m_appHeader->showToast(isVis ? "Menu hidden (Press Alt to reveal)" : "Menu revealed", "info");
             }
-            return true;
+            return false;
         }
     }
     return QMainWindow::eventFilter(watched, event);

@@ -152,6 +152,7 @@ private:
     Canvas::Point2D m_connectingCurrentWorldPos;
     DirectX::XMFLOAT4 m_connectingColor{0.0f, 0.82f, 1.0f, 1.0f};
 
+    CanvasTool m_baseTool{CanvasTool::Edit};
     CanvasTool m_currentTool{CanvasTool::Edit};
     std::optional<CanvasTool> m_savedTool;
     bool m_isSpacePanning{false};
