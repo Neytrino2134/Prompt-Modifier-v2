@@ -1,0 +1,55 @@
+#pragma once
+
+#include "D3D11Device.h"
+#include "ShaderManager.h"
+#include "../canvas/CanvasCamera.h"
+#include "../canvas/ConnectionEntity.h"
+#include "../canvas/NodeEntity.h"
+#include <vector>
+#include <memory>
+
+namespace Rendering {
+
+class ConnectionRenderer {
+public:
+    ConnectionRenderer();
+    ~ConnectionRenderer();
+
+    bool initialize(D3D11Device* device, ShaderManager* shaderManager);
+    void cleanup();
+
+    void renderConnections(
+        const std::unordered_map<Canvas::ConnectionId, std::shared_ptr<Canvas::ConnectionEntity>>& connections,
+        const std::unordered_map<Canvas::EntityId, std::shared_ptr<Canvas::CanvasEntity>>& entities,
+        const Canvas::CanvasCamera& camera,
+        float viewportWidth,
+        float viewportHeight
+    );
+
+    void renderActiveWire(
+        const Canvas::Point2D& startWorldPos,
+        const Canvas::Point2D& endWorldPos,
+        const DirectX::XMFLOAT4& color,
+        const Canvas::CanvasCamera& camera,
+        float viewportWidth,
+        float viewportHeight
+    );
+
+private:
+    void drawBezierRibbon(
+        const Canvas::Point2D& p0,
+        const Canvas::Point2D& p3,
+        const DirectX::XMFLOAT4& color,
+        float thickness = 3.5f,
+        int segments = 32
+    );
+
+    D3D11Device* m_device{nullptr};
+    ShaderManager* m_shaderManager{nullptr};
+
+    ComPtr<ID3D11Buffer> m_curveVertexBuffer;
+    static constexpr size_t MAX_CURVE_VERTICES = 256;
+    bool m_initialized{false};
+};
+
+} // namespace Rendering

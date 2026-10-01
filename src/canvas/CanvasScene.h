@@ -2,6 +2,8 @@
 
 #include "CanvasEntity.h"
 #include "ImageEntity.h"
+#include "NodeEntity.h"
+#include "ConnectionEntity.h"
 #include "SpatialIndex.h"
 #include <vector>
 #include <memory>
@@ -27,6 +29,17 @@ public:
     // Entity updates
     void updateEntityBounds(EntityId id, const Rect& newBounds);
     void bringToFront(EntityId id);
+
+    // Connections
+    ConnectionId generateConnectionId();
+    bool canConnect(EntityId fromNodeId, const std::string& fromPortId, EntityId toNodeId, const std::string& toPortId) const;
+    std::shared_ptr<ConnectionEntity> addConnection(EntityId fromNodeId, const std::string& fromPortId, EntityId toNodeId, const std::string& toPortId, PortDataType type = PortDataType::Text);
+    void addConnection(std::shared_ptr<ConnectionEntity> connection);
+    void removeConnection(ConnectionId id);
+    void removeConnectionsForNode(EntityId nodeId);
+    std::shared_ptr<ConnectionEntity> getConnection(ConnectionId id) const;
+    const std::unordered_map<ConnectionId, std::shared_ptr<ConnectionEntity>>& getAllConnections() const { return m_connections; }
+    std::vector<std::shared_ptr<ConnectionEntity>> getConnectionsForNode(EntityId nodeId) const;
 
     // Queries
     std::vector<std::shared_ptr<CanvasEntity>> queryVisible(const Rect& visibleWorldBounds) const;
@@ -61,7 +74,9 @@ private:
     void notifyChanged();
 
     std::atomic<EntityId> m_nextId{1};
+    std::atomic<ConnectionId> m_nextConnectionId{1};
     std::unordered_map<EntityId, std::shared_ptr<CanvasEntity>> m_entities;
+    std::unordered_map<ConnectionId, std::shared_ptr<ConnectionEntity>> m_connections;
     std::unordered_set<EntityId> m_selectedIds;
     SpatialIndex m_spatialIndex;
     float m_topZOrder{1.0f};

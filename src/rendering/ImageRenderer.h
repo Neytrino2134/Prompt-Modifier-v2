@@ -3,6 +3,7 @@
 #include "D3D11Device.h"
 #include "ShaderManager.h"
 #include "TextureManager.h"
+#include "ConnectionRenderer.h"
 #include "../canvas/CanvasScene.h"
 #include "../canvas/CanvasCamera.h"
 
@@ -11,6 +12,7 @@ namespace Rendering {
 struct RenderStats {
     uint32_t totalEntities = 0;
     uint32_t visibleEntities = 0;
+    uint32_t totalConnections = 0;
     uint32_t drawCalls = 0;
     size_t loadedTextures = 0;
     float vramUsageMB = 0.0f;
@@ -31,7 +33,10 @@ public:
         const Canvas::CanvasCamera& camera,
         float viewportWidth,
         float viewportHeight,
-        const Canvas::Rect* marqueeBox = nullptr
+        const Canvas::Rect* marqueeBox = nullptr,
+        const Canvas::Point2D* activeWireStart = nullptr,
+        const Canvas::Point2D* activeWireEnd = nullptr,
+        const DirectX::XMFLOAT4* activeWireColor = nullptr
     );
 
     const RenderStats& getStats() const { return m_stats; }
@@ -40,12 +45,14 @@ public:
 private:
     void renderGrid(const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight);
     void renderEntities(const Canvas::CanvasScene& scene, const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight);
+    void renderNode(const std::shared_ptr<Canvas::NodeEntity>& node, bool isSelected);
     void renderMarquee(const Canvas::Rect& marquee, const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight);
-    void drawQuad(const Canvas::Rect& bounds, ID3D11ShaderResourceView* srv, bool isSelected, float borderWidth = 3.0f, const DirectX::XMFLOAT4& borderColor = {0.2f, 0.6f, 1.0f, 1.0f});
+    void drawQuad(const Canvas::Rect& bounds, ID3D11ShaderResourceView* srv, bool isSelected, float borderWidth = 3.0f, const DirectX::XMFLOAT4& borderColor = {0.2f, 0.6f, 1.0f, 1.0f}, const DirectX::XMFLOAT4& fillColor = {1.0f, 1.0f, 1.0f, 1.0f});
 
     D3D11Device* m_device{nullptr};
     ShaderManager* m_shaderManager{nullptr};
     TextureManager* m_textureManager{nullptr};
+    std::unique_ptr<ConnectionRenderer> m_connectionRenderer;
 
     ComPtr<ID3D11Buffer> m_dynamicVertexBuffer;
     RenderStats m_stats;

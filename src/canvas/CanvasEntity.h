@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CanvasCamera.h"
+#include "NodePort.h"
 #include <string>
 #include <vector>
 #include <memory>
@@ -15,19 +16,6 @@ enum class EntityType {
     GroupNode,
     OutputNode,
     Custom
-};
-
-enum class PortDirection {
-    Input,
-    Output
-};
-
-struct NodePort {
-    std::string id;
-    std::string name;
-    std::string dataType; // e.g. "image", "prompt", "modifier", "style"
-    PortDirection direction;
-    Point2D localPosition; // relative to entity bounds top-left
 };
 
 using EntityId = uint64_t;

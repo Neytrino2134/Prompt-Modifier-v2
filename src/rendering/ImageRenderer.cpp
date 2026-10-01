@@ -18,6 +18,11 @@ bool ImageRenderer::initialize(D3D11Device* device, ShaderManager* shaderManager
         return false;
     }
 
+    m_connectionRenderer = std::make_unique<ConnectionRenderer>();
+    if (!m_connectionRenderer->initialize(device, shaderManager)) {
+        return false;
+    }
+
     // Create dynamic vertex buffer for 6 vertices (quad = 2 triangles)
     D3D11_BUFFER_DESC bd = {};
     bd.Usage = D3D11_USAGE_DYNAMIC;
@@ -37,12 +42,16 @@ void ImageRenderer::render(
     const Canvas::CanvasCamera& camera,
     float viewportWidth,
     float viewportHeight,
-    const Canvas::Rect* marqueeBox
+    const Canvas::Rect* marqueeBox,
+    const Canvas::Point2D* activeWireStart,
+    const Canvas::Point2D* activeWireEnd,
+    const DirectX::XMFLOAT4* activeWireColor
 ) {
     if (!m_initialized || viewportWidth <= 0 || viewportHeight <= 0) return;
 
     m_stats.drawCalls = 0;
     m_stats.totalEntities = static_cast<uint32_t>(scene.getTotalEntityCount());
+    m_stats.totalConnections = static_cast<uint32_t>(scene.getAllConnections().size());
     m_stats.loadedTextures = m_textureManager->getLoadedTextureCount();
     m_stats.vramUsageMB = m_textureManager->getTotalVRAMMegabytes();
 
@@ -55,10 +64,33 @@ void ImageRenderer::render(
     // 2. Render background grid
     renderGrid(camera, viewportWidth, viewportHeight);
 
-    // 3. Render visible entities (with viewport culling)
+    // 3. Render connections (behind nodes)
+    if (m_connectionRenderer) {
+        m_connectionRenderer->renderConnections(
+            scene.getAllConnections(),
+            scene.getAllEntities(),
+            camera,
+            viewportWidth,
+            viewportHeight
+        );
+
+        if (activeWireStart && activeWireEnd) {
+            DirectX::XMFLOAT4 wColor = activeWireColor ? *activeWireColor : DirectX::XMFLOAT4(0.0f, 0.82f, 1.0f, 1.0f);
+            m_connectionRenderer->renderActiveWire(
+                *activeWireStart,
+                *activeWireEnd,
+                wColor,
+                camera,
+                viewportWidth,
+                viewportHeight
+            );
+        }
+    }
+
+    // 4. Render visible entities (images, nodes, sockets)
     renderEntities(scene, camera, viewportWidth, viewportHeight);
 
-    // 4. Render marquee selection if active
+    // 5. Render marquee selection if active
     if (marqueeBox) {
         renderMarquee(*marqueeBox, camera, viewportWidth, viewportHeight);
     }
@@ -115,25 +147,62 @@ void ImageRenderer::renderEntities(const Canvas::CanvasScene& scene, const Canva
     ctx->PSSetConstantBuffers(1, 1, &quadCb);
 
     for (const auto& entity : visibleEntities) {
-        ID3D11ShaderResourceView* srv = nullptr;
-
         if (entity->getType() == Canvas::EntityType::Image) {
             auto imgEntity = std::static_pointer_cast<Canvas::ImageEntity>(entity);
-            srv = m_textureManager->getTextureSRV(imgEntity->getTextureKey());
+            ID3D11ShaderResourceView* srv = m_textureManager->getTextureSRV(imgEntity->getTextureKey());
             if (!srv) {
                 srv = m_textureManager->getPlaceholderSRV();
             }
-        } else {
-            srv = m_textureManager->getPlaceholderSRV();
-        }
 
-        drawQuad(
-            entity->getBounds(),
-            srv,
-            entity->isSelected(),
-            3.0f,
-            {0.25f, 0.65f, 1.0f, 1.0f} // Vibrant blue selection outline
-        );
+            drawQuad(
+                entity->getBounds(),
+                srv,
+                entity->isSelected(),
+                3.0f,
+                {0.25f, 0.65f, 1.0f, 1.0f},
+                {1.0f, 1.0f, 1.0f, 1.0f}
+            );
+        } else {
+            auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
+            if (node) {
+                renderNode(node, entity->isSelected());
+            }
+        }
+    }
+}
+
+void ImageRenderer::renderNode(const std::shared_ptr<Canvas::NodeEntity>& node, bool isSelected) {
+    if (!node) return;
+
+    Canvas::Rect b = node->getBounds();
+    ID3D11ShaderResourceView* placeholder = m_textureManager->getPlaceholderSRV();
+
+    // 1. Draw node main body
+    DirectX::XMFLOAT4 bodyColor = {0.11f, 0.13f, 0.16f, 0.95f};
+    DirectX::XMFLOAT4 selColor = isSelected ? DirectX::XMFLOAT4(0.0f, 0.75f, 1.0f, 1.0f) : DirectX::XMFLOAT4(0.22f, 0.25f, 0.32f, 1.0f);
+    drawQuad(b, placeholder, isSelected, isSelected ? 2.5f : 1.0f, selColor, bodyColor);
+
+    // 2. Draw node header
+    Canvas::Rect headerRect{b.x, b.y, b.width, node->getHeaderHeight()};
+    DirectX::XMFLOAT4 hdrColor = node->getHeaderColor();
+    drawQuad(headerRect, placeholder, false, 0.0f, {0,0,0,0}, hdrColor);
+
+    // 3. Draw input sockets
+    for (const auto& port : node->getInputPorts()) {
+        float px = b.x + port.localPos.x;
+        float py = b.y + port.localPos.y;
+        float r = port.radius;
+        Canvas::Rect portRect{px - r, py - r, r * 2.0f, r * 2.0f};
+        drawQuad(portRect, placeholder, true, 1.5f, {1.0f, 1.0f, 1.0f, 1.0f}, port.getColor());
+    }
+
+    // 4. Draw output sockets
+    for (const auto& port : node->getOutputPorts()) {
+        float px = b.x + port.localPos.x;
+        float py = b.y + port.localPos.y;
+        float r = port.radius;
+        Canvas::Rect portRect{px - r, py - r, r * 2.0f, r * 2.0f};
+        drawQuad(portRect, placeholder, true, 1.5f, {1.0f, 1.0f, 1.0f, 1.0f}, port.getColor());
     }
 }
 
@@ -142,7 +211,8 @@ void ImageRenderer::drawQuad(
     ID3D11ShaderResourceView* srv,
     bool isSelected,
     float borderWidth,
-    const DirectX::XMFLOAT4& borderColor
+    const DirectX::XMFLOAT4& borderColor,
+    const DirectX::XMFLOAT4& fillColor
 ) {
     ID3D11DeviceContext* ctx = m_device->getContext();
 
@@ -166,7 +236,7 @@ void ImageRenderer::drawQuad(
     // Update Quad constant buffer
     QuadBuffer qb = {};
     qb.borderColor = borderColor;
-    qb.fillColor = DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+    qb.fillColor = fillColor;
     qb.quadSize = DirectX::XMFLOAT2(bounds.width, bounds.height);
     qb.borderWidth = borderWidth;
     qb.isSelected = isSelected ? 1.0f : 0.0f;

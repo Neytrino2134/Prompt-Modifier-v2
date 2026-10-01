@@ -36,6 +36,7 @@ void CanvasScene::addEntity(std::shared_ptr<CanvasEntity> entity) {
 }
 
 void CanvasScene::removeEntity(EntityId id) {
+    removeConnectionsForNode(id);
     auto it = m_entities.find(id);
     if (it != m_entities.end()) {
         m_spatialIndex.remove(it->second.get());
@@ -47,6 +48,7 @@ void CanvasScene::removeEntity(EntityId id) {
 
 void CanvasScene::removeEntities(const std::vector<EntityId>& ids) {
     for (EntityId id : ids) {
+        removeConnectionsForNode(id);
         auto it = m_entities.find(id);
         if (it != m_entities.end()) {
             m_spatialIndex.remove(it->second.get());
@@ -55,6 +57,99 @@ void CanvasScene::removeEntities(const std::vector<EntityId>& ids) {
         }
     }
     notifyChanged();
+}
+
+ConnectionId CanvasScene::generateConnectionId() {
+    return m_nextConnectionId.fetch_add(1);
+}
+
+bool CanvasScene::canConnect(EntityId fromNodeId, const std::string& fromPortId, EntityId toNodeId, const std::string& toPortId) const {
+    if (fromNodeId == toNodeId) return false;
+
+    auto fromEntity = getEntity(fromNodeId);
+    auto toEntity = getEntity(toNodeId);
+    if (!fromEntity || !toEntity) return false;
+
+    auto fromNode = std::dynamic_pointer_cast<NodeEntity>(fromEntity);
+    auto toNode = std::dynamic_pointer_cast<NodeEntity>(toEntity);
+    if (!fromNode || !toNode) return false;
+
+    auto p1 = fromNode->findPort(fromPortId);
+    auto p2 = toNode->findPort(toPortId);
+    if (!p1 || !p2) return false;
+
+    // Must connect Output to Input (or Input to Output)
+    if (p1->direction == p2->direction) return false;
+
+    return true;
+}
+
+std::shared_ptr<ConnectionEntity> CanvasScene::addConnection(
+    EntityId fromNodeId,
+    const std::string& fromPortId,
+    EntityId toNodeId,
+    const std::string& toPortId,
+    PortDataType type
+) {
+    ConnectionId cid = generateConnectionId();
+    auto conn = std::make_shared<ConnectionEntity>(cid, fromNodeId, fromPortId, toNodeId, toPortId, type);
+    m_connections[cid] = conn;
+
+    // Mark ports as connected
+    auto fromEnt = std::dynamic_pointer_cast<NodeEntity>(getEntity(fromNodeId));
+    if (fromEnt) {
+        auto p = fromEnt->findPort(fromPortId);
+        if (p) p->isConnected = true;
+    }
+    auto toEnt = std::dynamic_pointer_cast<NodeEntity>(getEntity(toNodeId));
+    if (toEnt) {
+        auto p = toEnt->findPort(toPortId);
+        if (p) p->isConnected = true;
+    }
+
+    notifyChanged();
+    return conn;
+}
+
+void CanvasScene::addConnection(std::shared_ptr<ConnectionEntity> connection) {
+    if (!connection) return;
+    m_connections[connection->getId()] = connection;
+    notifyChanged();
+}
+
+void CanvasScene::removeConnection(ConnectionId id) {
+    auto it = m_connections.find(id);
+    if (it != m_connections.end()) {
+        m_connections.erase(it);
+        notifyChanged();
+    }
+}
+
+void CanvasScene::removeConnectionsForNode(EntityId nodeId) {
+    std::vector<ConnectionId> toRemove;
+    for (const auto& [cid, conn] : m_connections) {
+        if (conn->getFromNodeId() == nodeId || conn->getToNodeId() == nodeId) {
+            toRemove.push_back(cid);
+        }
+    }
+    for (ConnectionId cid : toRemove) {
+        m_connections.erase(cid);
+    }
+}
+
+std::shared_ptr<ConnectionEntity> CanvasScene::getConnection(ConnectionId id) const {
+    auto it = m_connections.find(id);
+    return it != m_connections.end() ? it->second : nullptr;
+}
+
+std::vector<std::shared_ptr<ConnectionEntity>> CanvasScene::getConnectionsForNode(EntityId nodeId) const {
+    std::vector<std::shared_ptr<ConnectionEntity>> result;
+    for (const auto& [cid, conn] : m_connections) {
+        if (conn->getFromNodeId() == nodeId || conn->getToNodeId() == nodeId) {
+            result.push_back(conn);
+        }
+    }
+    return result;
 }
 
 std::shared_ptr<CanvasEntity> CanvasScene::getEntity(EntityId id) const {

@@ -46,6 +46,9 @@ public:
     void toggleDebugOverlay();
     void spawnBenchmarkGrid(int count = 500);
 
+    void spawnNode(Canvas::NodeKind kind, const Canvas::Point2D& worldPos);
+    void showContextMenu(const QPoint& screenPos, const Canvas::Point2D& worldPos);
+
 signals:
     void statusMessageChanged(const QString& msg);
     void zoomChanged(float zoom);
@@ -112,6 +115,14 @@ private:
     bool m_isMarqueeSelecting{false};
     Canvas::Point2D m_marqueeStartWorldPos;
     Canvas::Rect m_currentMarqueeWorldRect;
+
+    // Interactive connection wire dragging
+    bool m_isConnecting{false};
+    Canvas::EntityId m_connectingStartNodeId{0};
+    std::string m_connectingStartPortId;
+    Canvas::Point2D m_connectingStartWorldPos;
+    Canvas::Point2D m_connectingCurrentWorldPos;
+    DirectX::XMFLOAT4 m_connectingColor{0.0f, 0.82f, 1.0f, 1.0f};
 
     bool m_d3dInitialized{false};
 };

@@ -27,6 +27,12 @@ set(SOURCES
     src/canvas/CanvasEntity.cpp
     src/canvas/ImageEntity.h
     src/canvas/ImageEntity.cpp
+    src/canvas/NodePort.h
+    src/canvas/ConnectionEntity.h
+    src/canvas/NodeEntity.h
+    src/canvas/NodeEntity.cpp
+    src/canvas/NodeFactory.h
+    src/canvas/NodeFactory.cpp
     src/canvas/CanvasScene.h
     src/canvas/CanvasScene.cpp
     src/canvas/SpatialIndex.h
@@ -41,6 +47,8 @@ set(SOURCES
     src/rendering/TextureManager.cpp
     src/rendering/ImageRenderer.h
     src/rendering/ImageRenderer.cpp
+    src/rendering/ConnectionRenderer.h
+    src/rendering/ConnectionRenderer.cpp
     src/services/ThumbnailCache.h
     src/services/ThumbnailCache.cpp
     src/services/ImageLoader.h
@@ -52,6 +60,8 @@ set(SOURCES
     src/commands/CommandHistory.cpp
     src/commands/EntityCommands.h
     src/commands/EntityCommands.cpp
+    src/commands/ConnectionCommands.h
+    src/commands/ConnectionCommands.cpp
     src/serialization/SceneSerializer.h
     src/serialization/SceneSerializer.cpp
     src/debug/PerformanceOverlay.h
