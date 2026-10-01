@@ -77,6 +77,8 @@ set(SOURCES
     src/rendering/NodeUiRenderer.cpp
     src/services/GeminiClient.h
     src/services/GeminiClient.cpp
+    src/services/GraphExecutionEngine.h
+    src/services/GraphExecutionEngine.cpp
     src/services/ThumbnailCache.h
     src/services/ThumbnailCache.cpp
     src/services/ImageLoader.h

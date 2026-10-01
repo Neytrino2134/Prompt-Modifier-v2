@@ -27,6 +27,7 @@ signals:
     void openCatalogRequested();
     void openHistoryRequested();
     void openQueueRequested();
+    void runPipelineRequested();
 
 private:
     void setupUi();

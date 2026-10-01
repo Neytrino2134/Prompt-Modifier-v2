@@ -138,6 +138,29 @@ void BottomNodeDock::setupUi() {
 
     mainLayout->addWidget(createGroup("3D & UTILS", {threeDBtn, noteBtn, dataReaderBtn, rerouteBtn}));
 
+    addSep();
+
+    // 8. Pipeline Execution Group
+    auto* runPipelineBtn = new QPushButton("⚡ RUN GRAPH", this);
+    runPipelineBtn->setCursor(Qt::PointingHandCursor);
+    runPipelineBtn->setStyleSheet(
+        "QPushButton { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #ea580c, stop:1 #f97316); color: #ffffff; font-weight: bold; font-size: 11px; padding: 4px 12px; border-radius: 6px; border: 1px solid #fdba74; }"
+        "QPushButton:hover { background: #ea580c; border-color: #ffffff; }"
+    );
+    runPipelineBtn->setToolTip("Queue Prompt / Run Entire Canvas Graph Pipeline");
+    connect(runPipelineBtn, &QPushButton::clicked, this, &BottomNodeDock::runPipelineRequested);
+
+    auto* runContainer = new QWidget(this);
+    auto* runLayout = new QVBoxLayout(runContainer);
+    runLayout->setContentsMargins(2, 0, 2, 0);
+    runLayout->setSpacing(3);
+    auto* runLbl = new QLabel("PIPELINE", runContainer);
+    runLbl->setAlignment(Qt::AlignCenter);
+    runLayout->addWidget(runLbl);
+    runLayout->addWidget(runPipelineBtn);
+
+    mainLayout->addWidget(runContainer);
+
     adjustSize();
 }
 

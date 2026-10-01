@@ -4,6 +4,7 @@
 #include "HistoryModal.h"
 #include "WelcomeScreenDialog.h"
 #include "ImageViewerModal.h"
+#include "../services/GraphExecutionEngine.h"
 #include "../serialization/SceneSerializer.h"
 #include "../canvas/NodeFactory.h"
 
@@ -209,6 +210,22 @@ void MainWindow::setupUI() {
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openQueueRequested, this, [this]() {
         m_statusLabel->setText("Task Queue: 0 active background tasks.");
+    });
+
+    connect(m_bottomNodeDock, &UI::BottomNodeDock::runPipelineRequested, this, [this]() {
+        m_appHeader->startExecutionTimer();
+        m_appHeader->setSystemStatus("Running Pipeline...", true);
+        m_appHeader->showToast("Executing Canvas Graph Pipeline...", "info");
+
+        Services::GraphExecutionEngine::instance().executeGraph(
+            m_canvasWidget->getScene(),
+            [this](bool success, const QString& msg) {
+                m_appHeader->stopExecutionTimer();
+                m_appHeader->setSystemStatus(success ? "Ready" : "Error", false);
+                m_appHeader->showToast(msg, success ? "success" : "error");
+                updateStatusInfo();
+            }
+        );
     });
 
     // Status bar setup
