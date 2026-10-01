@@ -1,31 +1,27 @@
 #include "LeftToolsPanel.h"
 #include "VectorIcons.h"
 #include <QFrame>
-#include <QPainter>
 
 namespace UI {
 
 LeftToolsPanel::LeftToolsPanel(QWidget* parent)
-    : QWidget(parent, Qt::SubWindow | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint) {
-    setAttribute(Qt::WA_TranslucentBackground, true);
+    : QWidget(parent) {
     setupUi();
 }
 
-void LeftToolsPanel::paintEvent(QPaintEvent* event) {
-    Q_UNUSED(event);
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing);
-    p.setBrush(QColor(15, 23, 42, 245));
-    p.setPen(QPen(QColor(45, 55, 75, 220), 1));
-    p.drawRoundedRect(rect().adjusted(0, 0, -1, -1), 12, 12);
-}
-
 void LeftToolsPanel::setupUi() {
+    setAttribute(Qt::WA_StyledBackground, true);
+    setObjectName("LeftToolsPanel");
     setStyleSheet(
+        "QWidget#LeftToolsPanel {"
+        "  background-color: #0f172a;"
+        "  border: 1px solid #2d374b;"
+        "  border-radius: 10px;"
+        "}"
         "QPushButton {"
-        "  background-color: #21293a;"
-        "  border: 1px solid rgba(55, 68, 92, 0.6);"
-        "  border-radius: 8px;"
+        "  background-color: #1e293b;"
+        "  border: 1px solid #334155;"
+        "  border-radius: 6px;"
         "  min-width: 32px;"
         "  max-width: 32px;"
         "  min-height: 32px;"
@@ -34,7 +30,7 @@ void LeftToolsPanel::setupUi() {
         "}"
         "QPushButton:hover {"
         "  background-color: #2c374d;"
-        "  border-color: rgba(75, 90, 120, 0.8);"
+        "  border-color: #38bdf8;"
         "}"
         "QPushButton:checked {"
         "  background-color: #0284c7;"
@@ -43,12 +39,12 @@ void LeftToolsPanel::setupUi() {
     );
 
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(6, 7, 6, 7);
+    layout->setContentsMargins(5, 6, 5, 6);
     layout->setSpacing(5);
 
     // Drag handle pill at the top
     auto* handlePill = new QFrame(this);
-    handlePill->setFixedSize(22, 3);
+    handlePill->setFixedSize(20, 3);
     handlePill->setStyleSheet("background-color: #334155; border-radius: 1px;");
     layout->addWidget(handlePill, 0, Qt::AlignCenter);
 

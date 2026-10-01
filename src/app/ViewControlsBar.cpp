@@ -1,65 +1,61 @@
 #include "ViewControlsBar.h"
 #include <QFrame>
-#include <QPainter>
 #include <cmath>
 
 namespace UI {
 
 ViewControlsBar::ViewControlsBar(QWidget* parent)
-    : QWidget(parent, Qt::SubWindow | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint) {
-    setAttribute(Qt::WA_TranslucentBackground, true);
+    : QWidget(parent) {
     setupUi();
 }
 
-void ViewControlsBar::paintEvent(QPaintEvent* event) {
-    Q_UNUSED(event);
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing);
-    p.setBrush(QColor(15, 23, 42, 245));
-    p.setPen(QPen(QColor(45, 55, 75, 220), 1));
-    p.drawRoundedRect(rect().adjusted(0, 0, -1, -1), 10, 10);
-}
-
 void ViewControlsBar::setupUi() {
+    setAttribute(Qt::WA_StyledBackground, true);
+    setObjectName("ViewControlsBar");
     setStyleSheet(
+        "QWidget#ViewControlsBar {"
+        "  background-color: #0f172a;"
+        "  border: 1px solid #2d374b;"
+        "  border-radius: 8px;"
+        "}"
         "QPushButton {"
-        "  background-color: #21293a;"
-        "  border: 1px solid rgba(55, 68, 92, 0.55);"
+        "  background-color: #1e293b;"
+        "  border: 1px solid #334155;"
         "  border-radius: 6px;"
-        "  min-width: 30px;"
-        "  max-width: 30px;"
-        "  min-height: 30px;"
-        "  max-height: 30px;"
+        "  min-width: 28px;"
+        "  max-width: 28px;"
+        "  min-height: 28px;"
+        "  max-height: 28px;"
         "  padding: 0px;"
         "}"
         "QPushButton:hover {"
         "  background-color: #2d384e;"
-        "  border: 1px solid #38bdf8;"
+        "  border-color: #38bdf8;"
         "}"
         "QPushButton:checked {"
         "  background-color: #0284c7;"
-        "  border: 1px solid #38bdf8;"
+        "  border-color: #38bdf8;"
         "}"
         "QPushButton#trashBtn:hover {"
         "  background-color: rgba(239, 68, 68, 0.25);"
         "  border-color: #f87171;"
         "}"
         "QLabel#zoomBadge {"
-        "  background-color: #21293a;"
+        "  background-color: #1e293b;"
         "  color: #cbd5e1;"
-        "  border: 1px solid rgba(55, 68, 92, 0.55);"
+        "  border: 1px solid #334155;"
         "  border-radius: 6px;"
         "  font-size: 11px;"
         "  font-weight: 700;"
         "  font-family: 'Segoe UI', monospace;"
-        "  min-width: 38px;"
-        "  max-width: 38px;"
-        "  min-height: 28px;"
-        "  max-height: 28px;"
+        "  min-width: 36px;"
+        "  max-width: 36px;"
+        "  min-height: 26px;"
+        "  max-height: 26px;"
         "}"
         "QSlider::groove:horizontal {"
         "  height: 4px;"
-        "  background: rgba(45, 55, 75, 0.8);"
+        "  background: #334155;"
         "  border-radius: 2px;"
         "}"
         "QSlider::sub-page:horizontal {"
@@ -78,7 +74,7 @@ void ViewControlsBar::setupUi() {
     );
 
     auto* rootLayout = new QHBoxLayout(this);
-    rootLayout->setContentsMargins(5, 4, 5, 4);
+    rootLayout->setContentsMargins(4, 4, 4, 4);
     rootLayout->setSpacing(4);
 
     // 1. Collapse / Expand '<'
@@ -117,8 +113,8 @@ void ViewControlsBar::setupUi() {
 
     // Zoom Out (-)
     auto* zoomOutBtn = new QPushButton(m_contentWidget);
-    zoomOutBtn->setIcon(VectorIcons::get(IconType::Search, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
-    zoomOutBtn->setIconSize(QSize(14, 14));
+    zoomOutBtn->setIcon(VectorIcons::get(IconType::Search, 13, "#94a3b8", "#ffffff", "#f1f5f9"));
+    zoomOutBtn->setIconSize(QSize(13, 13));
     zoomOutBtn->setToolTip("Zoom Out (Ctrl -)");
     zoomOutBtn->setCursor(Qt::PointingHandCursor);
     connect(zoomOutBtn, &QPushButton::clicked, this, &ViewControlsBar::zoomOutRequested);
@@ -128,7 +124,7 @@ void ViewControlsBar::setupUi() {
     m_zoomSlider = new QSlider(Qt::Horizontal, m_contentWidget);
     m_zoomSlider->setRange(10, 300); // 10% to 300%
     m_zoomSlider->setValue(100);
-    m_zoomSlider->setFixedWidth(64);
+    m_zoomSlider->setFixedWidth(60);
     m_zoomSlider->setToolTip("Zoom level");
     m_zoomSlider->setCursor(Qt::PointingHandCursor);
     connect(m_zoomSlider, &QSlider::valueChanged, this, [this](int val) {
@@ -151,13 +147,13 @@ void ViewControlsBar::setupUi() {
     // Separator 1
     auto* sep1 = new QFrame(m_contentWidget);
     sep1->setFrameShape(QFrame::VLine);
-    sep1->setStyleSheet("background-color: rgba(55, 68, 92, 0.6); max-width: 1px; margin: 4px 1px;");
+    sep1->setStyleSheet("background-color: #334155; max-width: 1px; margin: 3px 1px;");
     contentLayout->addWidget(sep1);
 
     // Snap to Grid
     m_snapBtn = new QPushButton(m_contentWidget);
-    m_snapBtn->setIcon(VectorIcons::get(IconType::GridDots, 15, "#cbd5e1", "#ffffff", "#38bdf8"));
-    m_snapBtn->setIconSize(QSize(15, 15));
+    m_snapBtn->setIcon(VectorIcons::get(IconType::GridDots, 14, "#cbd5e1", "#ffffff", "#38bdf8"));
+    m_snapBtn->setIconSize(QSize(14, 14));
     m_snapBtn->setToolTip("Toggle Snap to Grid (Shift G)");
     m_snapBtn->setCheckable(true);
     m_snapBtn->setChecked(true);
@@ -167,8 +163,8 @@ void ViewControlsBar::setupUi() {
 
     // Center View / Frame All
     m_frameBtn = new QPushButton(m_contentWidget);
-    m_frameBtn->setIcon(VectorIcons::get(IconType::Crosshair, 15, "#cbd5e1", "#ffffff", "#38bdf8"));
-    m_frameBtn->setIconSize(QSize(15, 15));
+    m_frameBtn->setIcon(VectorIcons::get(IconType::Crosshair, 14, "#cbd5e1", "#ffffff", "#38bdf8"));
+    m_frameBtn->setIconSize(QSize(14, 14));
     m_frameBtn->setToolTip("Frame Selection / All (F)");
     m_frameBtn->setCursor(Qt::PointingHandCursor);
     connect(m_frameBtn, &QPushButton::clicked, this, &ViewControlsBar::frameViewRequested);
@@ -179,8 +175,8 @@ void ViewControlsBar::setupUi() {
     m_wireGroup->setExclusive(true);
 
     m_splineWireBtn = new QPushButton(m_contentWidget);
-    m_splineWireBtn->setIcon(VectorIcons::get(IconType::SplineWire, 15, "#cbd5e1", "#ffffff", "#38bdf8"));
-    m_splineWireBtn->setIconSize(QSize(15, 15));
+    m_splineWireBtn->setIcon(VectorIcons::get(IconType::SplineWire, 14, "#cbd5e1", "#ffffff", "#38bdf8"));
+    m_splineWireBtn->setIconSize(QSize(14, 14));
     m_splineWireBtn->setToolTip("Curved Spline Connections");
     m_splineWireBtn->setCheckable(true);
     m_splineWireBtn->setChecked(true);
@@ -189,8 +185,8 @@ void ViewControlsBar::setupUi() {
     contentLayout->addWidget(m_splineWireBtn);
 
     m_orthoWireBtn = new QPushButton(m_contentWidget);
-    m_orthoWireBtn->setIcon(VectorIcons::get(IconType::OrthogonalWire, 15, "#cbd5e1", "#ffffff", "#38bdf8"));
-    m_orthoWireBtn->setIconSize(QSize(15, 15));
+    m_orthoWireBtn->setIcon(VectorIcons::get(IconType::OrthogonalWire, 14, "#cbd5e1", "#ffffff", "#38bdf8"));
+    m_orthoWireBtn->setIconSize(QSize(14, 14));
     m_orthoWireBtn->setToolTip("Orthogonal / Stepped Connections");
     m_orthoWireBtn->setCheckable(true);
     m_orthoWireBtn->setCursor(Qt::PointingHandCursor);
@@ -207,14 +203,14 @@ void ViewControlsBar::setupUi() {
     // Separator 2
     auto* sep2 = new QFrame(m_contentWidget);
     sep2->setFrameShape(QFrame::VLine);
-    sep2->setStyleSheet("background-color: rgba(55, 68, 92, 0.6); max-width: 1px; margin: 4px 1px;");
+    sep2->setStyleSheet("background-color: #334155; max-width: 1px; margin: 3px 1px;");
     contentLayout->addWidget(sep2);
 
     // Clear / Trash Button
     m_clearBtn = new QPushButton(m_contentWidget);
     m_clearBtn->setObjectName("trashBtn");
-    m_clearBtn->setIcon(VectorIcons::get(IconType::Trash, 15, "#cbd5e1", "#ffffff", "#f87171"));
-    m_clearBtn->setIconSize(QSize(15, 15));
+    m_clearBtn->setIcon(VectorIcons::get(IconType::Trash, 14, "#cbd5e1", "#ffffff", "#f87171"));
+    m_clearBtn->setIconSize(QSize(14, 14));
     m_clearBtn->setToolTip("Clear Canvas");
     m_clearBtn->setCursor(Qt::PointingHandCursor);
     connect(m_clearBtn, &QPushButton::clicked, this, &ViewControlsBar::clearCanvasRequested);

@@ -1,42 +1,6 @@
 #include "BottomNodeDock.h"
-#include <QPainter>
-#include <QPaintEvent>
 
 namespace UI {
-
-class TopPillWidget : public QWidget {
-public:
-    explicit TopPillWidget(QWidget* parent = nullptr)
-        : QWidget(parent, Qt::SubWindow | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint) {
-        setAttribute(Qt::WA_TranslucentBackground, true);
-    }
-protected:
-    void paintEvent(QPaintEvent* event) override {
-        Q_UNUSED(event);
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing);
-        p.setBrush(QColor(18, 24, 38, 245));
-        p.setPen(QPen(QColor(45, 55, 75, 220), 1));
-        p.drawRoundedRect(rect().adjusted(0, 0, -1, -1), 6, 6);
-    }
-};
-
-class MainDockWidget : public QWidget {
-public:
-    explicit MainDockWidget(QWidget* parent = nullptr)
-        : QWidget(parent, Qt::SubWindow | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint) {
-        setAttribute(Qt::WA_TranslucentBackground, true);
-    }
-protected:
-    void paintEvent(QPaintEvent* event) override {
-        Q_UNUSED(event);
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing);
-        p.setBrush(QColor(15, 23, 42, 245));
-        p.setPen(QPen(QColor(45, 55, 75, 220), 1));
-        p.drawRoundedRect(rect().adjusted(0, 0, -1, -1), 10, 10);
-    }
-};
 
 BottomNodeDock::BottomNodeDock(QWidget* parent)
     : QObject(parent) {
@@ -199,8 +163,15 @@ void BottomNodeDock::setVisible(bool visible) {
 
 void BottomNodeDock::setupUi(QWidget* parent) {
     // 1. Top Mini Pill Switcher
-    m_topPillWidget = new TopPillWidget(parent);
+    m_topPillWidget = new QWidget(parent);
+    m_topPillWidget->setObjectName("TopPillWidget");
+    m_topPillWidget->setAttribute(Qt::WA_StyledBackground, true);
     m_topPillWidget->setStyleSheet(
+        "QWidget#TopPillWidget {"
+        "  background-color: #111827;"
+        "  border: 1px solid #2d374b;"
+        "  border-radius: 6px;"
+        "}"
         "QPushButton {"
         "  background-color: transparent;"
         "  border: none;"
@@ -212,7 +183,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
         "  padding: 0px;"
         "}"
         "QPushButton:hover {"
-        "  background-color: rgba(55, 68, 92, 0.6);"
+        "  background-color: #1e293b;"
         "}"
         "QPushButton:checked {"
         "  background-color: #0284c7;"
@@ -299,7 +270,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
 
     m_miniSep = new QFrame(m_topPillWidget);
     m_miniSep->setFrameShape(QFrame::VLine);
-    m_miniSep->setStyleSheet("background-color: rgba(55, 68, 92, 0.6); max-width: 1px; margin: 2px 1px;");
+    m_miniSep->setStyleSheet("background-color: #334155; max-width: 1px; margin: 2px 1px;");
     topLayout->addWidget(m_miniSep);
 
     // Eye button: Toggle show/hide view modes
@@ -313,7 +284,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
 
     auto* collapseSep = new QFrame(m_topPillWidget);
     collapseSep->setFrameShape(QFrame::VLine);
-    collapseSep->setStyleSheet("background-color: rgba(55, 68, 92, 0.6); max-width: 1px; margin: 2px 1px;");
+    collapseSep->setStyleSheet("background-color: #334155; max-width: 1px; margin: 2px 1px;");
     topLayout->addWidget(collapseSep);
 
     // Collapse toggle button
@@ -334,8 +305,15 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     topLayout->addWidget(m_collapseBtn);
 
     // 2. Main Dock Widget
-    m_mainDockWidget = new MainDockWidget(parent);
+    m_mainDockWidget = new QWidget(parent);
+    m_mainDockWidget->setObjectName("MainDockWidget");
+    m_mainDockWidget->setAttribute(Qt::WA_StyledBackground, true);
     m_mainDockWidget->setStyleSheet(
+        "QWidget#MainDockWidget {"
+        "  background-color: #0f172a;"
+        "  border: 1px solid #2d374b;"
+        "  border-radius: 8px;"
+        "}"
         "QLabel {"
         "  color: #64748b;"
         "  font-size: 8px;"
@@ -344,13 +322,13 @@ void BottomNodeDock::setupUi(QWidget* parent) {
         "  text-transform: uppercase;"
         "}"
         "QPushButton {"
-        "  background-color: #21293a;"
-        "  border: 1px solid rgba(55, 68, 92, 0.55);"
+        "  background-color: #1e293b;"
+        "  border: 1px solid #334155;"
         "  border-radius: 6px;"
-        "  min-width: 30px;"
-        "  max-width: 30px;"
-        "  min-height: 30px;"
-        "  max-height: 30px;"
+        "  min-width: 28px;"
+        "  max-width: 28px;"
+        "  min-height: 28px;"
+        "  max-height: 28px;"
         "  padding: 0px;"
         "}"
         "QPushButton:hover {"
@@ -364,8 +342,8 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     );
 
     auto* mainLayout = new QHBoxLayout(m_mainDockWidget);
-    mainLayout->setContentsMargins(8, 4, 8, 5);
-    mainLayout->setSpacing(6);
+    mainLayout->setContentsMargins(6, 3, 6, 4);
+    mainLayout->setSpacing(5);
 
     // 1. CATALOG Group
     auto* searchBtn = createActionBtn(IconType::Search, "Quick Search (Tab)", "Search & add any node");
@@ -454,7 +432,7 @@ void BottomNodeDock::addGroupWithSeparator(DockGroupType groupType, const QStrin
 
     auto* sep = new QFrame(m_mainDockWidget);
     sep->setFrameShape(QFrame::VLine);
-    sep->setStyleSheet("background-color: rgba(55, 68, 92, 0.5); max-width: 1px; margin: 4px 2px;");
+    sep->setStyleSheet("background-color: #334155; max-width: 1px; margin: 4px 2px;");
     mainLayout->addWidget(sep);
 
     m_groups.push_back({groupType, groupContainer, label, sep});

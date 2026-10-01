@@ -234,7 +234,7 @@ void MainWindow::setupUI() {
     });
 
     // 1. Left Tools Panel (Floating on left)
-    m_leftToolsPanel = new UI::LeftToolsPanel(this);
+    m_leftToolsPanel = new UI::LeftToolsPanel(m_canvasWidget);
     connect(m_leftToolsPanel, &UI::LeftToolsPanel::toolChanged, this, [this](UI::CanvasTool tool) {
         if (m_canvasWidget->getActiveTool() != tool) {
             m_canvasWidget->setActiveTool(tool);
@@ -258,7 +258,7 @@ void MainWindow::setupUI() {
     });
 
     // 2. Bottom-Left View Controls Bar (Floating bottom-left)
-    m_viewControlsBar = new UI::ViewControlsBar(this);
+    m_viewControlsBar = new UI::ViewControlsBar(m_canvasWidget);
     connect(m_viewControlsBar, &UI::ViewControlsBar::zoomInRequested, this, &MainWindow::onZoomIn);
     connect(m_viewControlsBar, &UI::ViewControlsBar::zoomOutRequested, this, &MainWindow::onZoomOut);
     connect(m_viewControlsBar, &UI::ViewControlsBar::resetZoomRequested, this, &MainWindow::onResetZoom);
@@ -282,7 +282,7 @@ void MainWindow::setupUI() {
     });
 
     // 3. Bottom Node Dock (Floating center bottom)
-    m_bottomNodeDock = new UI::BottomNodeDock(this);
+    m_bottomNodeDock = new UI::BottomNodeDock(m_canvasWidget);
     connect(m_bottomNodeDock, &UI::BottomNodeDock::dockToggled, this, &MainWindow::repositionOverlayPanels);
     connect(m_bottomNodeDock, &UI::BottomNodeDock::saveRequested, this, &MainWindow::onSaveProject);
     connect(m_bottomNodeDock, &UI::BottomNodeDock::loadRequested, this, &MainWindow::onOpenProject);
@@ -635,40 +635,40 @@ void MainWindow::onShowHelp() {
 }
 
 void MainWindow::repositionOverlayPanels() {
-    int winW = width();
-    int winH = height();
-    int headerH = m_appHeader ? m_appHeader->height() : 40;
-    int menuH = (m_customMenuBar && m_customMenuBar->isVisible()) ? m_customMenuBar->height() : 0;
-    int topOffset = headerH + menuH;
+    if (!m_canvasWidget) return;
+    int canW = m_canvasWidget->width();
+    int canH = m_canvasWidget->height();
     int bottomMargin = 16;
 
     // 1. Left Tools Panel
     if (m_leftToolsPanel) {
-        int leftY = topOffset + 16;
-        m_leftToolsPanel->move(16, leftY);
+        m_leftToolsPanel->move(16, 16);
+        m_leftToolsPanel->show();
         m_leftToolsPanel->raise();
     }
 
     // 2. View Controls Bar (Bottom Left)
     if (m_viewControlsBar) {
         m_viewControlsBar->adjustSize();
-        int vcY = winH - m_viewControlsBar->height() - bottomMargin;
+        int vcY = canH - m_viewControlsBar->height() - bottomMargin;
         m_viewControlsBar->move(16, vcY);
+        m_viewControlsBar->show();
         m_viewControlsBar->raise();
     }
 
     // 3. Bottom Node Dock (Centered Bottom)
     if (m_bottomNodeDock) {
-        m_bottomNodeDock->reposition(winW, winH, bottomMargin);
+        m_bottomNodeDock->reposition(canW, canH, bottomMargin);
     }
 
     // 4. Bottom Media Dock (Bottom Right - only if visible)
     if (m_bottomMediaDock && m_bottomMediaDock->isVisible()) {
         int mediaW = 460;
-        int mediaX = winW - mediaW - 16;
-        int mediaY = winH - m_bottomMediaDock->height() - bottomMargin;
+        int mediaX = canW - mediaW - 16;
+        int mediaY = canH - m_bottomMediaDock->height() - bottomMargin;
         m_bottomMediaDock->resize(mediaW, m_bottomMediaDock->height());
         m_bottomMediaDock->move(mediaX, mediaY);
+        m_bottomMediaDock->show();
         m_bottomMediaDock->raise();
     }
 }

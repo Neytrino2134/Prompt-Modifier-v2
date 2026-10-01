@@ -10,8 +10,6 @@
 #include <QLabel>
 #include <QHBoxLayout>
 #include <QButtonGroup>
-#include <QPainter>
-#include <QPaintEvent>
 #include "VectorIcons.h"
 
 namespace UI {
@@ -38,9 +36,6 @@ signals:
     void clearCanvasRequested();
     void previewToggled();
     void controlsBarToggled();
-
-protected:
-    void paintEvent(QPaintEvent* event) override;
 
 private:
     void setupUi();
