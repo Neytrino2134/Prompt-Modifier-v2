@@ -20,6 +20,8 @@ void NodeUiRenderer::clearCache() {
 
 static size_t computeContentHash(const Canvas::NodeEntity& node) {
     std::string s = std::to_string(node.getVersion()) + ":" +
+                    (node.isCollapsed() ? "C1" : "C0") + ":" +
+                    (node.isPinned() ? "P1" : "P0") + ":" +
                     node.getTitle() + ":" + node.getSubtitle() + ":" + node.getContentText() + ":" +
                     node.getImagePathA() + ":" + node.getImagePathB() + ":" +
                     node.getAspectRatio() + ":" + node.getResolution() + ":" + node.getModel();
@@ -70,8 +72,84 @@ ID3D11ShaderResourceView* NodeUiRenderer::getNodeTexture(
     );
 }
 
+static void drawHeaderIcon(QPainter& p, float cx, float cy, int iconIdx, const QColor& color) {
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(QPen(color, 1.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(Qt::NoBrush);
+
+    switch (iconIdx) {
+        case 0: { // Close ✕
+            p.drawLine(QPointF(cx - 3.5, cy - 3.5), QPointF(cx + 3.5, cy + 3.5));
+            p.drawLine(QPointF(cx + 3.5, cy - 3.5), QPointF(cx - 3.5, cy + 3.5));
+            break;
+        }
+        case 1: { // Detach / Popout ↗
+            p.drawRoundedRect(QRectF(cx - 4.5, cy - 2.5, 7.0, 7.0), 1.0, 1.0);
+            p.drawLine(QPointF(cx + 0.5, cy - 4.5), QPointF(cx + 4.5, cy - 4.5));
+            p.drawLine(QPointF(cx + 4.5, cy - 4.5), QPointF(cx + 4.5, cy - 0.5));
+            p.drawLine(QPointF(cx - 0.5, cy + 0.5), QPointF(cx + 4.5, cy - 4.5));
+            break;
+        }
+        case 2: { // Cut Connections ✂ (Crossing lines)
+            p.drawLine(QPointF(cx - 4.0, cy - 4.0), QPointF(cx + 4.0, cy + 4.0));
+            p.drawLine(QPointF(cx + 4.0, cy - 4.0), QPointF(cx - 4.0, cy + 4.0));
+            p.drawEllipse(QPointF(cx - 3.5, cy + 3.5), 1.2, 1.2);
+            p.drawEllipse(QPointF(cx + 3.5, cy + 3.5), 1.2, 1.2);
+            break;
+        }
+        case 3: { // Duplicate Node 🔲
+            p.drawRoundedRect(QRectF(cx - 4.0, cy - 4.0, 8.0, 8.0), 1.5, 1.5);
+            break;
+        }
+        case 4: { // Duplicate with Content ➕ [+]
+            p.drawRoundedRect(QRectF(cx - 4.5, cy - 4.5, 9.0, 9.0), 1.5, 1.5);
+            p.drawLine(QPointF(cx - 2.5, cy), QPointF(cx + 2.5, cy));
+            p.drawLine(QPointF(cx, cy - 2.5), QPointF(cx, cy + 2.5));
+            break;
+        }
+        case 5: { // Copy 📄
+            p.drawRoundedRect(QRectF(cx - 4.5, cy - 2.5, 6.0, 7.0), 1.0, 1.0);
+            p.drawRoundedRect(QRectF(cx - 1.5, cy - 4.5, 6.0, 7.0), 1.0, 1.0);
+            break;
+        }
+        case 6: { // Paste 📋
+            p.drawRoundedRect(QRectF(cx - 4.0, cy - 2.5, 8.0, 7.5), 1.0, 1.0);
+            p.drawRoundedRect(QRectF(cx - 2.0, cy - 4.5, 4.0, 2.0), 0.5, 0.5);
+            p.drawLine(QPointF(cx - 1.5, cy + 1.0), QPointF(cx + 0.0, cy + 2.5));
+            p.drawLine(QPointF(cx + 0.0, cy + 2.5), QPointF(cx + 2.5, cy - 0.5));
+            break;
+        }
+        case 7: { // Clear / Trash 🗑
+            p.drawLine(QPointF(cx - 4.0, cy - 3.0), QPointF(cx + 4.0, cy - 3.0));
+            p.drawLine(QPointF(cx - 1.5, cy - 4.5), QPointF(cx + 1.5, cy - 4.5));
+            p.drawRoundedRect(QRectF(cx - 3.0, cy - 3.0, 6.0, 7.5), 1.0, 1.0);
+            p.drawLine(QPointF(cx - 1.0, cy - 1.0), QPointF(cx - 1.0, cy + 3.0));
+            p.drawLine(QPointF(cx + 1.0, cy - 1.0), QPointF(cx + 1.0, cy + 3.0));
+            break;
+        }
+        case 8: { // Rename ✏
+            p.drawLine(QPointF(cx - 3.5, cy + 3.5), QPointF(cx - 1.0, cy + 3.5));
+            p.drawLine(QPointF(cx - 3.5, cy + 3.5), QPointF(cx - 3.5, cy + 1.0));
+            p.drawLine(QPointF(cx - 3.5, cy + 3.5), QPointF(cx + 2.5, cy - 2.5));
+            p.drawLine(QPointF(cx + 2.5, cy - 2.5), QPointF(cx + 4.0, cy - 1.0));
+            p.drawLine(QPointF(cx + 4.0, cy - 1.0), QPointF(cx - 1.0, cy + 4.0));
+            break;
+        }
+        case 9: { // Help ?
+            p.drawEllipse(QPointF(cx, cy), 4.5, 4.5);
+            QFont qf("Segoe UI", 6, QFont::Bold);
+            p.setFont(qf);
+            p.setPen(color);
+            p.drawText(QRectF(cx - 4.0, cy - 5.0, 8.0, 10.0), Qt::AlignCenter, "?");
+            break;
+        }
+    }
+    p.restore();
+}
+
 QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSelected, bool isHovered) {
-    // 2x supersampling for ultra-crisp text and retina rendering
+    // 2x supersampling for ultra-crisp retina vector rendering
     const float scale = 2.0f;
     int w = static_cast<int>(std::max(32.0f, node.getBounds().width) * scale);
     int h = static_cast<int>(std::max(32.0f, node.getBounds().height) * scale);
@@ -93,28 +171,28 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
     if (isSelected) {
         QPainterPath selPath;
         selPath.addRoundedRect(QRectF(1, 1, nw - 2, nh - 2), cornerRadius, cornerRadius);
-        p.setPen(QPen(QColor(0, 180, 255, 230), 2.5));
+        p.setPen(QPen(QColor(0, 210, 255, 240), 2.5));
         p.setBrush(Qt::NoBrush);
         p.drawPath(selPath);
     }
 
-    // 2. Node Body Background
+    // 2. Node Body Background (Solid Unified Dark Slate)
     QPainterPath bodyPath;
     bodyPath.addRoundedRect(QRectF(2, 2, nw - 4, nh - 4), cornerRadius, cornerRadius);
-    p.setPen(QPen(isSelected ? QColor(0, 150, 255, 200) : (isHovered ? QColor(70, 80, 100) : QColor(45, 52, 65)), 1.5));
-    p.setBrush(QColor(22, 25, 32, 245));
+    p.setPen(QPen(isSelected ? QColor(0, 180, 255, 220) : (isHovered ? QColor(65, 78, 102) : QColor(43, 53, 72)), 1.5));
+    p.setBrush(QColor(21, 28, 40));
     p.drawPath(bodyPath);
 
     if (node.getKind() == Canvas::NodeKind::RerouteDot) {
         // Simple circular reroute pin
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(80, 180, 255));
-        p.drawEllipse(QPointF(nw * 0.5f, nh * 0.5f), 5.0, 5.0);
+        p.setBrush(QColor(0, 210, 255));
+        p.drawEllipse(QPointF(nw * 0.5f, nh * 0.5f), 5.5, 5.5);
         return img;
     }
 
-    // 3. Header Banner
-    float hdrH = node.getHeaderHeight();
+    // 3. Header Banner (Unified Grey/Dark Slate)
+    float hdrH = 28.0f;
     QPainterPath hdrPath;
     hdrPath.moveTo(2, 2 + cornerRadius);
     hdrPath.arcTo(QRectF(2, 2, cornerRadius * 2, cornerRadius * 2), 180, -90);
@@ -124,64 +202,130 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
     hdrPath.lineTo(2, 2 + hdrH);
     hdrPath.closeSubpath();
 
-    DirectX::XMFLOAT4 hc = node.getHeaderColor();
-    QColor headerBg = QColor::fromRgbF(hc.x, hc.y, hc.z, hc.w);
     p.setPen(Qt::NoPen);
-    p.setBrush(headerBg);
+    p.setBrush(QColor(36, 46, 62)); // Unified grey/slate header
     p.drawPath(hdrPath);
 
     // Subtle bottom border on header
-    p.setPen(QPen(QColor(0, 0, 0, 80), 1.0));
+    p.setPen(QPen(QColor(25, 33, 46), 1.0));
     p.drawLine(QPointF(2, 2 + hdrH), QPointF(nw - 2, 2 + hdrH));
 
-    // Header Title Icon & Text
+    // Left Header Controls:
+    // Collapse Chevron (at x = 12, y = 16)
+    p.setPen(QPen(QColor(148, 163, 184), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    if (node.isCollapsed()) {
+        p.drawLine(QPointF(9.0, 14.0), QPointF(13.0, 18.0));
+        p.drawLine(QPointF(13.0, 18.0), QPointF(17.0, 14.0));
+    } else {
+        p.drawLine(QPointF(9.0, 18.0), QPointF(13.0, 14.0));
+        p.drawLine(QPointF(13.0, 14.0), QPointF(17.0, 18.0));
+    }
+
+    // Pin Icon (at x = 27, y = 16)
+    QColor pinCol = node.isPinned() ? QColor(56, 189, 248) : QColor(148, 163, 184);
+    p.setPen(QPen(pinCol, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.drawLine(QPointF(24.0, 13.0), QPointF(28.0, 13.0));
+    p.drawLine(QPointF(25.0, 13.0), QPointF(25.0, 17.0));
+    p.drawLine(QPointF(27.0, 13.0), QPointF(27.0, 17.0));
+    p.drawLine(QPointF(23.0, 17.0), QPointF(29.0, 17.0));
+    p.drawLine(QPointF(26.0, 17.0), QPointF(26.0, 21.0));
+
+    // Title Text
     QFont titleFont("Segoe UI", 9, QFont::Bold);
     p.setFont(titleFont);
-    p.setPen(QColor(255, 255, 255));
-    p.drawText(QRectF(12, 2, nw - 24, hdrH), Qt::AlignVCenter | Qt::AlignLeft, QString::fromStdString(node.getTitle()));
+    p.setPen(QColor(241, 245, 249));
+    p.drawText(QRectF(38, 2, nw - 230, hdrH), Qt::AlignVCenter | Qt::AlignLeft, QString::fromStdString(node.getTitle()));
 
-    // Kind Badge in Header
-    QString kindBadge = QString::fromStdString(node.getSubtitle());
-    QFont badgeFont("Segoe UI", 7, QFont::DemiBold);
-    p.setFont(badgeFont);
-    QFontMetrics fm(badgeFont);
-    int badgeW = fm.horizontalAdvance(kindBadge) + 12;
-    int badgeH = 16;
-    QRectF badgeRect(nw - 10 - badgeW, 2 + (hdrH - badgeH) * 0.5f, badgeW, badgeH);
-    p.setPen(Qt::NoPen);
-    p.setBrush(QColor(0, 0, 0, 100));
-    p.drawRoundedRect(badgeRect, 8.0, 8.0);
-    p.setPen(QColor(220, 230, 245));
-    p.drawText(badgeRect, Qt::AlignCenter, kindBadge);
+    // Right Header Action Buttons (10 Buttons in precise order matching screenshot)
+    for (int i = 0; i < 10; ++i) {
+        float btnCx = nw - 14.0f - (i * 18.0f);
+        float btnCy = 2.0f + hdrH * 0.5f;
+        QColor btnCol = (i == 0) ? QColor(148, 163, 184) : QColor(148, 163, 184);
+        drawHeaderIcon(p, btnCx, btnCy, i, btnCol);
+    }
+
+    if (node.isCollapsed()) {
+        return img;
+    }
 
     // 4. Content Area Layout
-    float contentY = 2 + hdrH + 10.0f;
-    float contentW = nw - 24.0f;
-    float contentH = nh - hdrH - 24.0f;
+    float contentY = 2 + hdrH + 6.0f;
+    float contentW = nw - 20.0f;
+    float contentH = nh - hdrH - 16.0f;
 
     switch (node.getKind()) {
         case Canvas::NodeKind::TextInput: {
-            // Text Area Container
-            QRectF textContainer(12, contentY, contentW, contentH);
-            p.setPen(QPen(QColor(36, 42, 54), 1.0));
-            p.setBrush(QColor(14, 16, 22));
+            // Library dropdown pill bar
+            float libH = 26.0f;
+            QRectF libRect(10, contentY, contentW, libH);
+            p.setPen(QPen(QColor(47, 59, 82), 1.0));
+            p.setBrush(QColor(29, 39, 56));
+            p.drawRoundedRect(libRect, 4.0, 4.0);
+
+            // Library icon (Book)
+            p.setPen(QPen(QColor(56, 189, 248), 1.3));
+            p.drawRoundedRect(QRectF(16, contentY + 7, 5, 11), 0.5, 0.5);
+            p.drawRoundedRect(QRectF(22, contentY + 7, 5, 11), 0.5, 0.5);
+
+            QFont libFont("Segoe UI", 8, QFont::DemiBold);
+            p.setFont(libFont);
+            p.setPen(QColor(226, 232, 240));
+            p.drawText(QRectF(32, contentY, 60, libH), Qt::AlignVCenter | Qt::AlignLeft, "Library");
+
+            // Chevron down
+            p.setPen(QPen(QColor(148, 163, 184), 1.2));
+            p.drawLine(QPointF(96, contentY + 11), QPointF(99, contentY + 14));
+            p.drawLine(QPointF(99, contentY + 14), QPointF(102, contentY + 11));
+
+            // Right icons inside Library bar (+, ↺, 🎙)
+            float rx = 10 + contentW - 14.0f;
+            // Mic 🎙
+            p.setPen(QPen(QColor(148, 163, 184), 1.2));
+            p.drawRoundedRect(QRectF(rx - 4, contentY + 7, 4, 7), 1.5, 1.5);
+            p.drawLine(QPointF(rx - 2, contentY + 15), QPointF(rx - 2, contentY + 18));
+            p.drawLine(QPointF(rx - 4, contentY + 18), QPointF(rx, contentY + 18));
+
+            // Refresh ↺
+            rx -= 16.0f;
+            p.drawArc(QRectF(rx - 4, contentY + 8, 8, 8), 45 * 16, 270 * 16);
+            p.drawLine(QPointF(rx + 2, contentY + 8), QPointF(rx + 4, contentY + 10));
+
+            // Plus +
+            rx -= 16.0f;
+            p.drawLine(QPointF(rx - 3, contentY + 13), QPointF(rx + 3, contentY + 13));
+            p.drawLine(QPointF(rx, contentY + 10), QPointF(rx, contentY + 16));
+
+            // Multiline Text Area Box
+            float textY = contentY + libH + 6.0f;
+            float textH = contentH - libH - 8.0f;
+            QRectF textContainer(10, textY, contentW, textH);
+            p.setPen(QPen(QColor(30, 41, 59), 1.0));
+            p.setBrush(QColor(15, 21, 32));
             p.drawRoundedRect(textContainer, 5.0, 5.0);
 
             // Text Content
-            QFont textFont("Segoe UI", 8);
+            QFont textFont("Segoe UI", 9);
             p.setFont(textFont);
-            p.setPen(QColor(185, 195, 210));
             QString txt = QString::fromStdString(node.getContentText());
-            if (txt.isEmpty()) txt = "Enter prompt text here...";
-            p.drawText(textContainer.adjusted(8, 6, -8, -6), Qt::AlignTop | Qt::AlignLeft | Qt::TextWordWrap, txt);
+            if (txt.isEmpty()) {
+                p.setPen(QColor(100, 116, 139));
+                txt = "Type your notes here...";
+            } else {
+                p.setPen(QColor(226, 232, 240));
+            }
+            p.drawText(textContainer.adjusted(8, 8, -8, -8), Qt::AlignTop | Qt::AlignLeft | Qt::TextWordWrap, txt);
+
+            // Resize handle corner ◿
+            p.setPen(QPen(QColor(71, 85, 105), 1.2));
+            p.drawLine(QPointF(10 + contentW - 4, textY + textH - 8), QPointF(10 + contentW - 8, textY + textH - 4));
+            p.drawLine(QPointF(10 + contentW - 4, textY + textH - 5), QPointF(10 + contentW - 5, textY + textH - 4));
             break;
         }
 
         case Canvas::NodeKind::ImageInput: {
-            // Drop Zone Area
-            QRectF dropZone(12, contentY, contentW, contentH);
-            p.setPen(QPen(QColor(50, 58, 75), 1.0, Qt::DashLine));
-            p.setBrush(QColor(16, 18, 24));
+            QRectF dropZone(10, contentY, contentW, contentH);
+            p.setPen(QPen(QColor(51, 65, 85), 1.0, Qt::DashLine));
+            p.setBrush(QColor(15, 21, 32));
             p.drawRoundedRect(dropZone, 5.0, 5.0);
 
             if (!node.getImagePathA().empty() && QFile::exists(QString::fromStdString(node.getImagePathA()))) {
@@ -203,100 +347,21 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             } else {
                 QFont tipFont("Segoe UI", 8);
                 p.setFont(tipFont);
-                p.setPen(QColor(130, 140, 160));
+                p.setPen(QColor(148, 163, 184));
                 p.drawText(dropZone, Qt::AlignCenter, "🖼️ Drop image or click to browse");
             }
             break;
         }
 
-        case Canvas::NodeKind::PromptProcessor: {
-            // Modifier / Processor Blocks
-            QRectF blockRect(12, contentY, contentW, contentH);
-            p.setPen(QPen(QColor(36, 42, 54), 1.0));
-            p.setBrush(QColor(14, 16, 22));
-            p.drawRoundedRect(blockRect, 5.0, 5.0);
-
-            QFont pFont("Segoe UI", 8);
-            p.setFont(pFont);
-            p.setPen(QColor(230, 180, 60));
-            p.drawText(QRectF(20, contentY + 10, contentW - 16, 20), "⚡ Combines Base + Modifiers");
-
-            p.setPen(QColor(140, 150, 170));
-            p.drawText(QRectF(20, contentY + 34, contentW - 16, contentH - 44), Qt::TextWordWrap, "Outputs structured prompt for Image Output generator.");
-            break;
-        }
-
-        case Canvas::NodeKind::ImageOutput: {
-            // Generation Output Area
-            QRectF outRect(12, contentY, contentW, contentH);
-            p.setPen(QPen(QColor(36, 42, 54), 1.0));
-            p.setBrush(QColor(12, 14, 18));
-            p.drawRoundedRect(outRect, 5.0, 5.0);
-
-            std::string dispImg = !node.getOutputImagePath().empty() ? node.getOutputImagePath() : node.getImagePathA();
-            if (!dispImg.empty() && QFile::exists(QString::fromStdString(dispImg))) {
-                QImage preview(QString::fromStdString(dispImg));
-                if (!preview.isNull()) {
-                    QRectF imgBox(20, contentY + 10, contentW - 16, contentH - 52);
-                    p.save();
-                    QPainterPath clip;
-                    clip.addRoundedRect(imgBox, 4.0, 4.0);
-                    p.setClipPath(clip);
-                    QImage scaled = preview.scaled(imgBox.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-                    QRectF tr(
-                        imgBox.x() + (imgBox.width() - scaled.width()) * 0.5f,
-                        imgBox.y() + (imgBox.height() - scaled.height()) * 0.5f,
-                        scaled.width(), scaled.height()
-                    );
-                    p.drawImage(tr, scaled);
-                    p.restore();
-
-                    QRectF btnRect(20, contentY + contentH - 36, contentW - 16, 28);
-                    p.setPen(Qt::NoPen);
-                    p.setBrush(QColor(24, 140, 75));
-                    p.drawRoundedRect(btnRect, 4.0, 4.0);
-                    QFont btnFont("Segoe UI", 8, QFont::Bold);
-                    p.setFont(btnFont);
-                    p.setPen(Qt::white);
-                    p.drawText(btnRect, Qt::AlignCenter, "✨ REGENERATE IMAGE");
-                    break;
-                }
-            }
-
-            // Big Generate Button Area
-            QRectF btnRect(24, contentY + 20, contentW - 24, 38);
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(24, 140, 75));
-            p.drawRoundedRect(btnRect, 6.0, 6.0);
-
-            QFont btnFont("Segoe UI", 9, QFont::Bold);
-            p.setFont(btnFont);
-            p.setPen(Qt::white);
-            p.drawText(btnRect, Qt::AlignCenter, "✨ GENERATE IMAGE");
-
-            QFont resFont("Segoe UI", 7);
-            p.setFont(resFont);
-            p.setPen(QColor(130, 145, 165));
-            p.drawText(QRectF(24, contentY + 70, contentW - 24, 20), Qt::AlignCenter, "Resolution: 1024x1024 | Imagen 3");
-            break;
-        }
-
         case Canvas::NodeKind::ImageEditor: {
-            // AI Image Editor Dual-Slot & Pipeline Container
-            QRectF mainContainer(12, contentY, contentW, contentH);
-            p.setPen(QPen(QColor(42, 48, 62), 1.0));
-            p.setBrush(QColor(14, 16, 22));
-            p.drawRoundedRect(mainContainer, 6.0, 6.0);
-
-            // Dual Slots Header (Slot A & Slot B)
-            float slotW = (contentW - 32.0f) * 0.5f;
-            float slotH = 90.0f;
-            QRectF slotARect(20, contentY + 12, slotW, slotH);
-            QRectF slotBRect(20 + slotW + 12, contentY + 12, slotW, slotH);
+            float slotW = (contentW - 12.0f) * 0.5f;
+            float slotH = 88.0f;
+            QRectF slotARect(10, contentY, slotW, slotH);
+            QRectF slotBRect(10 + slotW + 12, contentY, slotW, slotH);
 
             // Slot A: Source Image
-            p.setPen(QPen(QColor(60, 70, 90), 1.0, Qt::DashLine));
-            p.setBrush(QColor(18, 22, 30));
+            p.setPen(QPen(QColor(51, 65, 85), 1.0, Qt::DashLine));
+            p.setBrush(QColor(15, 21, 32));
             p.drawRoundedRect(slotARect, 4.0, 4.0);
 
             if (!node.getImagePathA().empty() && QFile::exists(QString::fromStdString(node.getImagePathA()))) {
@@ -318,13 +383,13 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             } else {
                 QFont slotFont("Segoe UI", 7, QFont::DemiBold);
                 p.setFont(slotFont);
-                p.setPen(QColor(140, 180, 230));
+                p.setPen(QColor(148, 163, 184));
                 p.drawText(slotARect, Qt::AlignCenter, "🖼️ Slot A (Source)\nDrop or Click");
             }
 
-            // Slot B: Blend / Style Image
-            p.setPen(QPen(QColor(60, 70, 90), 1.0, Qt::DashLine));
-            p.setBrush(QColor(18, 22, 30));
+            // Slot B: Style Image
+            p.setPen(QPen(QColor(51, 65, 85), 1.0, Qt::DashLine));
+            p.setBrush(QColor(15, 21, 32));
             p.drawRoundedRect(slotBRect, 4.0, 4.0);
 
             if (!node.getImagePathB().empty() && QFile::exists(QString::fromStdString(node.getImagePathB()))) {
@@ -346,183 +411,99 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             } else {
                 QFont slotFont("Segoe UI", 7, QFont::DemiBold);
                 p.setFont(slotFont);
-                p.setPen(QColor(220, 140, 230));
-                p.drawText(slotBRect, Qt::AlignCenter, "🎭 Slot B (Blend/Style)\nDrop or Click");
+                p.setPen(QColor(148, 163, 184));
+                p.drawText(slotBRect, Qt::AlignCenter, "🎭 Slot B (Style)\nDrop or Click");
             }
 
-            // Edit Prompt Box
-            float promptY = contentY + slotH + 20.0f;
-            float promptBoxW = contentW - 16.0f;
-            QRectF promptRect(20, promptY, promptBoxW, 44);
-            p.setPen(QPen(QColor(45, 52, 68), 1.0));
-            p.setBrush(QColor(10, 12, 16));
+            // Edit Instructions Box
+            float promptY = contentY + slotH + 8.0f;
+            QRectF promptRect(10, promptY, contentW, 42);
+            p.setPen(QPen(QColor(47, 59, 82), 1.0));
+            p.setBrush(QColor(15, 21, 32));
             p.drawRoundedRect(promptRect, 4.0, 4.0);
 
             QFont pTitleFont("Segoe UI", 7, QFont::Bold);
             p.setFont(pTitleFont);
-            p.setPen(QColor(255, 160, 60));
-            p.drawText(QRectF(26, promptY + 4, promptBoxW - 12, 14), "Edit Instructions / Inpainting Prompt:");
+            p.setPen(QColor(245, 158, 11));
+            p.drawText(QRectF(16, promptY + 3, contentW - 12, 14), "Edit Instructions / Inpainting Prompt:");
 
             QFont pBodyFont("Segoe UI", 7);
             p.setFont(pBodyFont);
-            p.setPen(QColor(180, 190, 205));
+            p.setPen(QColor(203, 213, 225));
             QString pTxt = QString::fromStdString(node.getContentText());
-            if (pTxt.isEmpty()) pTxt = "e.g. Change hair color, add cinematic neon lighting...";
-            p.drawText(QRectF(26, promptY + 20, promptBoxW - 12, 20), Qt::TextSingleLine, pTxt);
+            if (pTxt.isEmpty()) pTxt = "e.g. Change hair color, add cinematic neon reflections...";
+            p.drawText(QRectF(16, promptY + 18, contentW - 12, 20), Qt::TextSingleLine, pTxt);
 
-            // Badges Bar: Aspect Ratio, Resolution, Outpainting
-            float badgeY = promptY + 52.0f;
-            auto drawPill = [&](float x, float w_pill, const QString& label, const QColor& bg, const QColor& fg) {
-                QRectF pill(x, badgeY, w_pill, 18);
-                p.setPen(Qt::NoPen);
-                p.setBrush(bg);
-                p.drawRoundedRect(pill, 4.0, 4.0);
-                QFont pillFont("Segoe UI", 7, QFont::DemiBold);
-                p.setFont(pillFont);
-                p.setPen(fg);
-                p.drawText(pill, Qt::AlignCenter, label);
-            };
-
-            drawPill(20, 48, "16:9", QColor(40, 50, 70), QColor(140, 200, 255));
-            drawPill(74, 76, "1024x1024", QColor(50, 40, 70), QColor(220, 160, 255));
-            drawPill(156, 88, "📐 Outpaint ON", QColor(30, 60, 45), QColor(100, 230, 150));
-
-            // AI Action Button
-            float btnY = badgeY + 26.0f;
-            QRectF editBtn(20, btnY, contentW - 16, 36);
+            // Action Button
+            float btnY = promptY + 48.0f;
+            QRectF editBtn(10, btnY, contentW, 30);
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(210, 80, 40)); // Vibrant Coral Action Button
-            p.drawRoundedRect(editBtn, 6.0, 6.0);
+            p.setBrush(QColor(234, 88, 12));
+            p.drawRoundedRect(editBtn, 5.0, 5.0);
 
-            QFont editBtnFont("Segoe UI", 9, QFont::Bold);
+            QFont editBtnFont("Segoe UI", 8, QFont::Bold);
             p.setFont(editBtnFont);
             p.setPen(Qt::white);
             p.drawText(editBtn, Qt::AlignCenter, "⚡ AI EDIT / INPAINT IMAGE");
             break;
         }
 
-        case Canvas::NodeKind::CharacterCard: {
-            QRectF cardRect(12, contentY, contentW, contentH);
-            p.setPen(QPen(QColor(40, 50, 70), 1.0));
-            p.setBrush(QColor(16, 20, 28));
-            p.drawRoundedRect(cardRect, 5.0, 5.0);
+        case Canvas::NodeKind::ImageOutput: {
+            QRectF outRect(10, contentY, contentW, contentH);
+            p.setPen(QPen(QColor(47, 59, 82), 1.0));
+            p.setBrush(QColor(15, 21, 32));
+            p.drawRoundedRect(outRect, 5.0, 5.0);
 
-            // Avatar circle placeholder
-            QRectF avatarRect(20, contentY + 10, 48, 48);
-            p.setPen(QPen(QColor(56, 189, 248), 1.5));
-            p.setBrush(QColor(12, 16, 24));
-            p.drawEllipse(avatarRect);
-            QFont avFont("Segoe UI", 16);
-            p.setFont(avFont);
+            std::string dispImg = !node.getOutputImagePath().empty() ? node.getOutputImagePath() : node.getImagePathA();
+            if (!dispImg.empty() && QFile::exists(QString::fromStdString(dispImg))) {
+                QImage preview(QString::fromStdString(dispImg));
+                if (!preview.isNull()) {
+                    QRectF imgBox(16, contentY + 8, contentW - 12, contentH - 46);
+                    p.save();
+                    QPainterPath clip;
+                    clip.addRoundedRect(imgBox, 4.0, 4.0);
+                    p.setClipPath(clip);
+                    QImage scaled = preview.scaled(imgBox.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                    QRectF tr(
+                        imgBox.x() + (imgBox.width() - scaled.width()) * 0.5f,
+                        imgBox.y() + (imgBox.height() - scaled.height()) * 0.5f,
+                        scaled.width(), scaled.height()
+                    );
+                    p.drawImage(tr, scaled);
+                    p.restore();
+                }
+            } else {
+                QFont tipFont("Segoe UI", 8);
+                p.setFont(tipFont);
+                p.setPen(QColor(148, 163, 184));
+                p.drawText(QRectF(10, contentY + 8, contentW, contentH - 46), Qt::AlignCenter, "✨ Generated Image will appear here");
+            }
+
+            // Generate Button at the bottom
+            float genBtnY = contentY + contentH - 34.0f;
+            QRectF genBtn(16, genBtnY, contentW - 12, 28);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(16, 185, 129));
+            p.drawRoundedRect(genBtn, 5.0, 5.0);
+            QFont genBtnFont("Segoe UI", 8, QFont::Bold);
+            p.setFont(genBtnFont);
             p.setPen(Qt::white);
-            p.drawText(avatarRect, Qt::AlignCenter, "👤");
-
-            // Character Info
-            QFont nameFont("Segoe UI", 9, QFont::Bold);
-            p.setFont(nameFont);
-            p.setPen(QColor(240, 245, 255));
-            p.drawText(QRectF(78, contentY + 12, contentW - 74, 18), QString::fromStdString(node.getProperty("name", "Character")));
-
-            QFont descFont("Segoe UI", 7);
-            p.setFont(descFont);
-            p.setPen(QColor(160, 175, 195));
-            p.drawText(QRectF(78, contentY + 32, contentW - 74, 30), Qt::TextWordWrap, QString::fromStdString(node.getContentText()));
-
-            // Trait Tags
-            float tagY = contentY + 68.0f;
-            auto drawTrait = [&](float x, const QString& label) {
-                QFont tf("Segoe UI", 7);
-                p.setFont(tf);
-                QFontMetrics tfm(tf);
-                int tw = tfm.horizontalAdvance(label) + 12;
-                QRectF tr(x, tagY, tw, 18);
-                p.setPen(Qt::NoPen);
-                p.setBrush(QColor(30, 41, 59));
-                p.drawRoundedRect(tr, 4.0, 4.0);
-                p.setPen(QColor(56, 189, 248));
-                p.drawText(tr, Qt::AlignCenter, label);
-                return x + tw + 6;
-            };
-            float curX = 20.0f;
-            curX = drawTrait(curX, "Hero");
-            curX = drawTrait(curX, "Cyberpunk");
-            curX = drawTrait(curX, "Neon Eyes");
-            break;
-        }
-
-        case Canvas::NodeKind::ImageAnalyzer: {
-            QRectF aRect(12, contentY, contentW, contentH);
-            p.setPen(QPen(QColor(50, 40, 70), 1.0));
-            p.setBrush(QColor(18, 14, 26));
-            p.drawRoundedRect(aRect, 5.0, 5.0);
-
-            QFont tf("Segoe UI", 8, QFont::Bold);
-            p.setFont(tf);
-            p.setPen(QColor(192, 132, 252));
-            p.drawText(QRectF(20, contentY + 8, contentW - 16, 18), "🔍 Multimodal Vision Analyzer");
-
-            QFont bf("Segoe UI", 7);
-            p.setFont(bf);
-            p.setPen(QColor(170, 160, 190));
-            p.drawText(QRectF(20, contentY + 30, contentW - 16, contentH - 40), Qt::TextWordWrap, QString::fromStdString(node.getContentText()));
-            break;
-        }
-
-        case Canvas::NodeKind::Translator: {
-            QRectF tRect(12, contentY, contentW, contentH);
-            p.setPen(QPen(QColor(30, 60, 50), 1.0));
-            p.setBrush(QColor(12, 22, 18));
-            p.drawRoundedRect(tRect, 5.0, 5.0);
-
-            QFont tf("Segoe UI", 7, QFont::Bold);
-            p.setFont(tf);
-            p.setPen(QColor(52, 211, 153));
-            p.drawText(QRectF(20, contentY + 8, contentW - 16, 16), "🌐 Auto Translation -> English Prompt");
-
-            QFont bf("Segoe UI", 7);
-            p.setFont(bf);
-            p.setPen(QColor(150, 190, 170));
-            p.drawText(QRectF(20, contentY + 28, contentW - 16, contentH - 36), Qt::TextWordWrap, QString::fromStdString(node.getContentText()));
-            break;
-        }
-
-        case Canvas::NodeKind::GeminiChat: {
-            QRectF cRect(12, contentY, contentW, contentH);
-            p.setPen(QPen(QColor(40, 50, 80), 1.0));
-            p.setBrush(QColor(14, 18, 28));
-            p.drawRoundedRect(cRect, 5.0, 5.0);
-
-            QFont tf("Segoe UI", 8, QFont::Bold);
-            p.setFont(tf);
-            p.setPen(QColor(96, 165, 250));
-            p.drawText(QRectF(20, contentY + 8, contentW - 16, 18), "💬 Gemini 2.0 Assistant");
-
-            QFont bf("Segoe UI", 7);
-            p.setFont(bf);
-            p.setPen(QColor(160, 180, 210));
-            p.drawText(QRectF(20, contentY + 30, contentW - 16, contentH - 40), Qt::TextWordWrap, QString::fromStdString(node.getContentText()));
-            break;
-        }
-
-        case Canvas::NodeKind::Note: {
-            // Note Paper Area
-            QRectF noteRect(12, contentY, contentW, contentH);
-            p.setPen(QPen(QColor(80, 75, 40), 1.0));
-            p.setBrush(QColor(35, 33, 20));
-            p.drawRoundedRect(noteRect, 5.0, 5.0);
-
-            QFont noteFont("Segoe UI", 8);
-            p.setFont(noteFont);
-            p.setPen(QColor(230, 220, 160));
-            p.drawText(noteRect.adjusted(8, 6, -8, -6), Qt::AlignTop | Qt::AlignLeft | Qt::TextWordWrap, QString::fromStdString(node.getContentText()));
+            p.drawText(genBtn, Qt::AlignCenter, "⚡ GENERATE IMAGE");
             break;
         }
 
         default: {
-            QRectF defRect(12, contentY, contentW, contentH);
-            p.setPen(QPen(QColor(36, 42, 54), 1.0));
-            p.setBrush(QColor(14, 16, 22));
+            QRectF defRect(10, contentY, contentW, contentH);
+            p.setPen(QPen(QColor(47, 59, 82), 1.0));
+            p.setBrush(QColor(15, 21, 32));
             p.drawRoundedRect(defRect, 5.0, 5.0);
+
+            QFont bf("Segoe UI", 8);
+            p.setFont(bf);
+            p.setPen(QColor(203, 213, 225));
+            QString txt = QString::fromStdString(node.getContentText());
+            if (txt.isEmpty()) txt = QString::fromStdString(node.getSubtitle());
+            p.drawText(defRect.adjusted(8, 8, -8, -8), Qt::AlignTop | Qt::AlignLeft | Qt::TextWordWrap, txt);
             break;
         }
     }
@@ -540,18 +521,15 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
         DirectX::XMFLOAT4 pc = port.getColor();
         QColor portColor = QColor::fromRgbF(pc.x, pc.y, pc.z, pc.w);
 
-        // Socket circle pin
-        p.setPen(QPen(port.isConnected ? Qt::white : QColor(25, 28, 36), 1.5));
+        p.setPen(QPen(port.isConnected ? Qt::white : QColor(25, 33, 46), 1.5));
         p.setBrush(portColor);
         p.drawEllipse(QPointF(px, py), r, r);
 
-        // Inner glowing core
         p.setPen(Qt::NoPen);
         p.setBrush(Qt::white);
         p.drawEllipse(QPointF(px, py), r * 0.4f, r * 0.4f);
 
-        // Socket Label Text
-        p.setPen(QColor(200, 210, 225));
+        p.setPen(QColor(203, 213, 225));
         p.drawText(QPointF(px + r + 6.0f, py + 3.5f), QString::fromStdString(port.name));
     }
 
@@ -564,21 +542,18 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
         DirectX::XMFLOAT4 pc = port.getColor();
         QColor portColor = QColor::fromRgbF(pc.x, pc.y, pc.z, pc.w);
 
-        // Socket circle pin
-        p.setPen(QPen(port.isConnected ? Qt::white : QColor(25, 28, 36), 1.5));
+        p.setPen(QPen(port.isConnected ? Qt::white : QColor(25, 33, 46), 1.5));
         p.setBrush(portColor);
         p.drawEllipse(QPointF(px, py), r, r);
 
-        // Inner core
         p.setPen(Qt::NoPen);
         p.setBrush(Qt::white);
         p.drawEllipse(QPointF(px, py), r * 0.4f, r * 0.4f);
 
-        // Socket Label Text (right-aligned before socket)
         QString pName = QString::fromStdString(port.name);
         QFontMetrics pfm(portFont);
         int tw = pfm.horizontalAdvance(pName);
-        p.setPen(QColor(200, 210, 225));
+        p.setPen(QColor(203, 213, 225));
         p.drawText(QPointF(px - r - 6.0f - tw, py + 3.5f), pName);
     }
 

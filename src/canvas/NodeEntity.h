@@ -64,6 +64,9 @@ public:
     bool isCollapsed() const { return m_isCollapsed; }
     void setCollapsed(bool col);
 
+    bool isPinned() const { return m_isPinned; }
+    void setPinned(bool pin) { m_isPinned = pin; markDirty(); }
+
     // Port management
     void addInputPort(const std::string& portId, const std::string& name, PortDataType type);
     void addOutputPort(const std::string& portId, const std::string& name, PortDataType type);
@@ -128,6 +131,7 @@ protected:
     DirectX::XMFLOAT4 m_headerColor{0.15f, 0.45f, 0.85f, 1.0f};
     float m_headerHeight{34.0f};
     bool m_isCollapsed{false};
+    bool m_isPinned{false};
     float m_expandedHeight{200.0f};
 
     std::vector<NodePort> m_inputPorts;

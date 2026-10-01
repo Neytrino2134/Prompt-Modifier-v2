@@ -26,6 +26,7 @@
 #include <QClipboard>
 #include <QApplication>
 #include <QFileDialog>
+#include <QInputDialog>
 #include <cmath>
 #include <iostream>
 
@@ -285,10 +286,133 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                 float localY = worldPos.y - hitNode->getBounds().y;
                 float nw = hitNode->getBounds().width;
                 float nh = hitNode->getBounds().height;
-                float hdrH = hitNode->getHeaderHeight();
-                float contentY = 2 + hdrH + 10.0f;
-                float contentW = nw - 24.0f;
-                float contentH = nh - hdrH - 24.0f;
+                float hdrH = 28.0f;
+
+                // 1. Header Controls Click Detection (localY <= hdrH)
+                if (localY >= 2.0f && localY <= hdrH) {
+                    // Left side: Collapse Chevron (x: 6..20)
+                    if (localX >= 6.0f && localX <= 20.0f) {
+                        hitNode->setCollapsed(!hitNode->isCollapsed());
+                        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                        emit statusMessageChanged(hitNode->isCollapsed() ? "Node collapsed" : "Node expanded");
+                        return;
+                    }
+                    // Left side: Pin Button (x: 22..36)
+                    if (localX >= 22.0f && localX <= 36.0f) {
+                        hitNode->setPinned(!hitNode->isPinned());
+                        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                        emit statusMessageChanged(hitNode->isPinned() ? "Node pinned to top" : "Node unpinned");
+                        return;
+                    }
+
+                    // Right side: 10 Action Buttons
+                    for (int i = 0; i < 10; ++i) {
+                        float btnCx = nw - 14.0f - (i * 18.0f);
+                        if (std::abs(localX - btnCx) <= 8.0f) {
+                            switch (i) {
+                                case 0: { // Close ✕
+                                    Canvas::EntityId nid = hitNode->getId();
+                                    m_scene.removeEntity(nid);
+                                    emit statusMessageChanged("Node closed");
+                                    return;
+                                }
+                                case 1: { // Detach / Mini-App ↗
+                                    openNodeInspector(hitNode);
+                                    return;
+                                }
+                                case 2: { // Cut Connections ✂
+                                    m_scene.removeConnectionsForNode(hitNode->getId());
+                                    emit statusMessageChanged(QString("Severed connections for %1").arg(QString::fromStdString(hitNode->getTitle())));
+                                    return;
+                                }
+                                case 3: { // Duplicate Node 🔲
+                                    Canvas::EntityId newId = m_scene.generateId();
+                                    auto cloned = Canvas::NodeFactory::createNode(hitNode->getKind(), newId, hitNode->getBounds().x + 30.0f, hitNode->getBounds().y + 30.0f, hitNode->getTitle());
+                                    if (cloned) {
+                                        m_scene.clearSelection();
+                                        cloned->setSelected(true);
+                                        std::vector<std::shared_ptr<Canvas::CanvasEntity>> ents = { cloned };
+                                        m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(ents)));
+                                        emit statusMessageChanged("Duplicated node");
+                                    }
+                                    return;
+                                }
+                                case 4: { // Duplicate with Content ➕
+                                    Canvas::EntityId newId = m_scene.generateId();
+                                    auto cloned = Canvas::NodeFactory::createNode(hitNode->getKind(), newId, hitNode->getBounds().x + 30.0f, hitNode->getBounds().y + 30.0f, hitNode->getTitle());
+                                    if (cloned) {
+                                        cloned->setContentText(hitNode->getContentText());
+                                        cloned->setImagePathA(hitNode->getImagePathA());
+                                        cloned->setImagePathB(hitNode->getImagePathB());
+                                        cloned->setOutputImagePath(hitNode->getOutputImagePath());
+                                        m_scene.clearSelection();
+                                        cloned->setSelected(true);
+                                        std::vector<std::shared_ptr<Canvas::CanvasEntity>> ents = { cloned };
+                                        m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(ents)));
+                                        emit statusMessageChanged("Duplicated node with content");
+                                    }
+                                    return;
+                                }
+                                case 5: { // Copy 📄
+                                    QString textToCopy = QString::fromStdString(hitNode->getContentText());
+                                    if (textToCopy.isEmpty()) textToCopy = QString::fromStdString(hitNode->getTitle());
+                                    QApplication::clipboard()->setText(textToCopy);
+                                    emit statusMessageChanged("Copied node content to clipboard");
+                                    return;
+                                }
+                                case 6: { // Paste 📋
+                                    QString clip = QApplication::clipboard()->text();
+                                    if (!clip.isEmpty()) {
+                                        hitNode->setContentText(clip.toStdString());
+                                        hitNode->markDirty();
+                                        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                        emit statusMessageChanged("Pasted content into node");
+                                    }
+                                    return;
+                                }
+                                case 7: { // Clear 🗑
+                                    hitNode->setContentText("");
+                                    hitNode->setImagePathA("");
+                                    hitNode->setImagePathB("");
+                                    hitNode->setOutputImagePath("");
+                                    hitNode->markDirty();
+                                    m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                    emit statusMessageChanged("Cleared node content");
+                                    return;
+                                }
+                                case 8: { // Rename ✏
+                                    bool ok = false;
+                                    QString newTitle = QInputDialog::getText(
+                                        this,
+                                        "Rename Node",
+                                        "Enter new title for node:",
+                                        QLineEdit::Normal,
+                                        QString::fromStdString(hitNode->getTitle()),
+                                        &ok
+                                    );
+                                    if (ok && !newTitle.isEmpty()) {
+                                        hitNode->setTitle(newTitle.toStdString());
+                                        hitNode->markDirty();
+                                        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                        emit statusMessageChanged("Renamed node to: " + newTitle);
+                                    }
+                                    return;
+                                }
+                                case 9: { // Help ?
+                                    emit statusMessageChanged(QString("Node: %1 (%2)").arg(
+                                        QString::fromStdString(hitNode->getTitle()),
+                                        QString::fromStdString(Canvas::NodeEntity::getNodeKindName(hitNode->getKind()))
+                                    ));
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                float contentY = 2 + hdrH + 6.0f;
+                float contentW = nw - 20.0f;
+                float contentH = nh - hdrH - 16.0f;
 
                 if (hitNode->getKind() == Canvas::NodeKind::ImageEditor) {
                     float slotW = (contentW - 32.0f) * 0.5f;

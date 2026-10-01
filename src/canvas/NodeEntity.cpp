@@ -52,35 +52,9 @@ std::string NodeEntity::getNodeKindName(NodeKind kind) {
 }
 
 DirectX::XMFLOAT4 NodeEntity::getDefaultHeaderColor(NodeKind kind) {
-    switch (kind) {
-        case NodeKind::TextInput:              return {0.0f, 0.55f, 0.85f, 1.0f};  // Vibrant Cyan-Blue
-        case NodeKind::ImageInput:             return {0.6f, 0.25f, 0.85f, 1.0f};  // Purple
-        case NodeKind::MediaViewer:            return {0.2f, 0.55f, 0.75f, 1.0f};  // Blue-Grey
-        case NodeKind::PromptProcessor:        return {0.95f, 0.55f, 0.05f, 1.0f}; // Amber Gold
-        case NodeKind::VideoPromptProcessor:   return {0.9f, 0.45f, 0.15f, 1.0f};  // Orange
-        case NodeKind::ImageOutput:            return {0.15f, 0.75f, 0.45f, 1.0f}; // Emerald
-        case NodeKind::VideoOutput:            return {0.85f, 0.2f, 0.35f, 1.0f};  // Crimson
-        case NodeKind::ImageEditor:            return {0.85f, 0.35f, 0.15f, 1.0f}; // Coral / Sunset Orange
-        case NodeKind::ImageSequenceGenerator: return {0.7f, 0.3f, 0.8f, 1.0f};   // Violet
-        case NodeKind::PromptSequenceEditor:   return {0.3f, 0.6f, 0.9f, 1.0f};   // Sky Blue
-        case NodeKind::PromptAnalyzer:         return {0.5f, 0.4f, 0.85f, 1.0f};  // Lavender
-        case NodeKind::CharacterCard:          return {0.85f, 0.25f, 0.45f, 1.0f}; // Rose
-        case NodeKind::CharacterGenerator:     return {0.9f, 0.3f, 0.6f, 1.0f};   // Magenta
-        case NodeKind::CharacterAnalyzer:      return {0.75f, 0.35f, 0.65f, 1.0f}; // Pink
-        case NodeKind::PoseCreator:            return {0.3f, 0.7f, 0.7f, 1.0f};   // Cyan-Teal
-        case NodeKind::ImageAnalyzer:          return {0.35f, 0.35f, 0.9f, 1.0f};  // Indigo
-        case NodeKind::Translator:             return {0.1f, 0.65f, 0.75f, 1.0f};  // Teal
-        case NodeKind::GeminiChat:             return {0.4f, 0.5f, 0.95f, 1.0f};  // Royal Blue
-        case NodeKind::ScriptGenerator:        return {0.2f, 0.7f, 0.55f, 1.0f};  // Mint Green
-        case NodeKind::ScriptViewer:           return {0.25f, 0.6f, 0.5f, 1.0f};  // Sea Green
-        case NodeKind::VideoEditor:            return {0.8f, 0.3f, 0.25f, 1.0f};  // Rust
-        case NodeKind::ThreeDGenerator:        return {0.1f, 0.7f, 0.9f, 1.0f};   // Neon Blue
-        case NodeKind::DataReader:             return {0.5f, 0.55f, 0.65f, 1.0f}; // Slate
-        case NodeKind::DataProtection:         return {0.35f, 0.45f, 0.55f, 1.0f}; // Dark Slate
-        case NodeKind::Note:                   return {0.85f, 0.75f, 0.2f, 1.0f};  // Yellow Note
-        case NodeKind::RerouteDot:             return {0.3f, 0.35f, 0.4f, 1.0f};  // Slate Grey
-        default:                               return {0.25f, 0.3f, 0.38f, 1.0f};
-    }
+    (void)kind;
+    // Unified dark slate / grey header matching the original design
+    return {0.18f, 0.22f, 0.29f, 1.0f};
 }
 
 void NodeEntity::setCollapsed(bool col) {
