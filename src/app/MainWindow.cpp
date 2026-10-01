@@ -40,8 +40,75 @@ MainWindow::MainWindow(QWidget* parent)
 }
 
 void MainWindow::setupUI() {
-    m_canvasWidget = new UI::CanvasWidget(this);
-    setCentralWidget(m_canvasWidget);
+    auto* centralContainer = new QWidget(this);
+    auto* rootLayout = new QVBoxLayout(centralContainer);
+    rootLayout->setContentsMargins(0, 0, 0, 0);
+    rootLayout->setSpacing(0);
+
+    // 1. App Header (3-row unified top titlebar and control center)
+    m_appHeader = new UI::AppHeader(centralContainer);
+    rootLayout->addWidget(m_appHeader);
+
+    // 2. Direct3D 11 Infinite Canvas Widget
+    m_canvasWidget = new UI::CanvasWidget(centralContainer);
+    rootLayout->addWidget(m_canvasWidget, 1);
+
+    setCentralWidget(centralContainer);
+
+    // Setup initial Tab in TabsBar
+    if (m_appHeader->getTabsBar()) {
+        m_appHeader->getTabsBar()->setTabs({{"tab_main", "Default Canvas", false}}, "tab_main");
+        connect(m_appHeader->getTabsBar(), &UI::TabsBar::tabAddRequested, this, [this]() {
+            static int s_tabCount = 2;
+            QString tid = QString("tab_%1").arg(s_tabCount);
+            QString tname = QString("Canvas %1").arg(s_tabCount++);
+            m_appHeader->getTabsBar()->addTab(tid, tname);
+            m_appHeader->showToast(QString("Created %1").arg(tname), "success");
+        });
+        connect(m_appHeader->getTabsBar(), &UI::TabsBar::tabCloseRequested, this, [this](const QString& tid) {
+            m_appHeader->getTabsBar()->removeTab(tid);
+            m_appHeader->showToast("Closed tab", "info");
+        });
+        connect(m_appHeader->getTabsBar(), &UI::TabsBar::tabSwitched, this, [this](const QString& tid) {
+            m_appHeader->showToast(QString("Switched to %1").arg(tid), "info");
+        });
+    }
+
+    // Connect AppHeader actions
+    connect(m_appHeader, &UI::AppHeader::helpRequested, this, &MainWindow::onShowHelp);
+    connect(m_appHeader, &UI::AppHeader::settingsRequested, this, &MainWindow::onOpenApiKeySettings);
+    connect(m_appHeader, &UI::AppHeader::clearCacheRequested, this, [this]() {
+        m_canvasWidget->getScene().clear();
+        m_appHeader->showToast("Image cache cleared", "success");
+    });
+    connect(m_appHeader, &UI::AppHeader::batchModeToggled, this, [this](bool isBatch) {
+        m_appHeader->showToast(isBatch ? "Switched to Batch API Mode (-50% Cost)" : "Switched to Realtime Direct Mode", "info");
+    });
+    connect(m_appHeader, &UI::AppHeader::fullscreenToggled, this, [this]() {
+        if (isFullScreen()) showNormal();
+        else showFullScreen();
+    });
+    connect(m_appHeader, &UI::AppHeader::alwaysOnTopToggled, this, [this](bool onTop) {
+        setWindowFlag(Qt::WindowStaysOnTopHint, onTop);
+        show();
+    });
+    connect(m_appHeader, &UI::AppHeader::minimizeRequested, this, &QWidget::showMinimized);
+    connect(m_appHeader, &UI::AppHeader::maximizeRequested, this, [this]() {
+        if (isMaximized()) showNormal();
+        else showMaximized();
+    });
+    connect(m_appHeader, &UI::AppHeader::closeRequested, this, &QWidget::close);
+    connect(m_appHeader, &UI::AppHeader::homeRequested, this, [this]() {
+        m_appHeader->showToast("Welcome to Prompt Modifier v2", "info");
+    });
+    connect(m_appHeader, &UI::AppHeader::resetCanvasRequested, this, &MainWindow::onResetZoom);
+    connect(m_appHeader, &UI::AppHeader::clearCanvasRequested, this, &MainWindow::onClearCanvas);
+    connect(m_appHeader, &UI::AppHeader::pollBatchRequested, this, [this]() {
+        m_appHeader->showToast("Polling server for batch results...", "info");
+    });
+    connect(m_appHeader, &UI::AppHeader::debugConsoleRequested, this, [this]() {
+        m_canvasWidget->toggleDebugOverlay();
+    });
 
     // 1. Left Tools Panel (Floating on left)
     m_leftToolsPanel = new UI::LeftToolsPanel(this);
@@ -335,12 +402,12 @@ void MainWindow::onShowHelp() {
 void MainWindow::repositionOverlayPanels() {
     int winW = width();
     int winH = height();
-    int menuH = menuBar() ? menuBar()->height() : 30;
+    int headerH = m_appHeader ? m_appHeader->height() : 40;
     int statusH = statusBar() ? statusBar()->height() : 24;
 
     // 1. Left Tools Panel
     if (m_leftToolsPanel) {
-        int leftY = menuH + 20;
+        int leftY = headerH + 20;
         m_leftToolsPanel->move(16, leftY);
         m_leftToolsPanel->raise();
     }

@@ -21,6 +21,10 @@ set(SOURCES
     src/app/Application.cpp
     src/app/MainWindow.h
     src/app/MainWindow.cpp
+    src/app/AppHeader.h
+    src/app/AppHeader.cpp
+    src/app/TabsBar.h
+    src/app/TabsBar.cpp
     src/app/ApiKeyDialog.h
     src/app/ApiKeyDialog.cpp
     src/app/NodeInspectorDialog.h

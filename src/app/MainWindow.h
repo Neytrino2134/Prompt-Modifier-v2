@@ -6,6 +6,7 @@
 #include "LeftToolsPanel.h"
 #include "BottomNodeDock.h"
 #include "ViewControlsBar.h"
+#include "AppHeader.h"
 
 namespace App {
 
@@ -40,6 +41,7 @@ private:
     void applyDarkTheme();
     void repositionOverlayPanels();
 
+    UI::AppHeader* m_appHeader{nullptr};
     UI::CanvasWidget* m_canvasWidget{nullptr};
     UI::LeftToolsPanel* m_leftToolsPanel{nullptr};
     UI::BottomNodeDock* m_bottomNodeDock{nullptr};

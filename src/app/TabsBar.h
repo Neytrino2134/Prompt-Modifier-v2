@@ -1,0 +1,58 @@
+#pragma once
+
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+
+#include <QWidget>
+#include <QHBoxLayout>
+#include <QPushButton>
+#include <QLabel>
+#include <QLineEdit>
+#include <QScrollArea>
+#include <vector>
+#include <QString>
+#include <functional>
+
+namespace UI {
+
+struct ProjectTab {
+    QString id;
+    QString name;
+    bool isModified{false};
+};
+
+class TabsBar : public QWidget {
+    Q_OBJECT
+
+public:
+    explicit TabsBar(QWidget* parent = nullptr);
+    ~TabsBar() override = default;
+
+    void setTabs(const std::vector<ProjectTab>& tabs, const QString& activeTabId);
+    void addTab(const QString& id, const QString& name);
+    void removeTab(const QString& id);
+    void renameTab(const QString& id, const QString& newName);
+    void setActiveTab(const QString& id);
+    QString getActiveTabId() const { return m_activeTabId; }
+
+signals:
+    void tabSwitched(const QString& tabId);
+    void tabAddRequested();
+    void tabCloseRequested(const QString& tabId);
+    void tabRenamed(const QString& tabId, const QString& newName);
+
+private:
+    void rebuildTabButtons();
+    void startRenaming(const QString& tabId, QWidget* tabWidget, QLabel* label);
+
+    std::vector<ProjectTab> m_tabs;
+    QString m_activeTabId;
+
+    QHBoxLayout* m_mainLayout{nullptr};
+    QWidget* m_tabsContainer{nullptr};
+    QHBoxLayout* m_tabsLayout{nullptr};
+    QPushButton* m_addTabBtn{nullptr};
+};
+
+} // namespace UI
