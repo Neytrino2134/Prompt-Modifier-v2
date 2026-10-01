@@ -143,6 +143,21 @@ void CanvasWidget::onRenderTick() {
     }
 }
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+static bool isPhysicalModifierDown(int vKey) {
+    return (GetAsyncKeyState(vKey) & 0x8000) != 0;
+}
+#else
+static bool isPhysicalModifierDown(int vKey) {
+    Q_UNUSED(vKey);
+    return false;
+}
+#endif
+
 static bool ccw(const Canvas::Point2D& A, const Canvas::Point2D& B, const Canvas::Point2D& C) {
     return (C.y - A.y) * (B.x - A.x) > (B.y - A.y) * (C.x - A.x);
 }
@@ -512,6 +527,10 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
 
         m_cutScreenTrail.clear();
         update();
+
+        if (!isPhysicalModifierDown(VK_CONTROL)) {
+            setActiveTool(m_baseTool);
+        }
     }
 
     if (m_isConnecting) {
@@ -576,6 +595,10 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
     if (m_isMarqueeSelecting) {
         m_isMarqueeSelecting = false;
         m_currentMarqueeWorldRect = Canvas::Rect{0, 0, 0, 0};
+
+        if (!isPhysicalModifierDown(VK_SHIFT)) {
+            setActiveTool(m_baseTool);
+        }
     }
 }
 
@@ -812,20 +835,21 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
 
     // 1. Temporary modifier tool switching: Shift -> Selection, Ctrl -> Cutter, Ctrl+Alt -> Reroute, Space/Alt -> Pan
     if (!event->isAutoRepeat()) {
-        auto mods = QGuiApplication::keyboardModifiers();
-        if ((mods & (Qt::ControlModifier | Qt::AltModifier)) == (Qt::ControlModifier | Qt::AltModifier) ||
-            (key == Qt::Key_Alt && (mods & Qt::ControlModifier)) ||
-            (key == Qt::Key_Control && (mods & Qt::AltModifier))) {
+        bool ctrlDown = isPhysicalModifierDown(VK_CONTROL) || (event->modifiers() & Qt::ControlModifier) || key == Qt::Key_Control;
+        bool altDown = isPhysicalModifierDown(VK_MENU) || (event->modifiers() & Qt::AltModifier) || key == Qt::Key_Alt;
+        bool shiftDown = isPhysicalModifierDown(VK_SHIFT) || (event->modifiers() & Qt::ShiftModifier) || key == Qt::Key_Shift;
+
+        if (ctrlDown && altDown) {
             setActiveTool(CanvasTool::Reroute);
             return;
         }
 
-        if (key == Qt::Key_Shift || (key == Qt::Key_Shift && (mods & Qt::ShiftModifier))) {
+        if (key == Qt::Key_Shift || shiftDown) {
             setActiveTool(CanvasTool::Selection);
             return;
         }
 
-        if (key == Qt::Key_Control || (key == Qt::Key_Control && (mods & Qt::ControlModifier))) {
+        if (key == Qt::Key_Control || ctrlDown) {
             setActiveTool(CanvasTool::Cutter);
             return;
         }
@@ -950,24 +974,45 @@ void CanvasWidget::keyReleaseEvent(QKeyEvent* event) {
     }
 
     int key = getNormalizedKey(event);
+    quint32 vk = event->nativeVirtualKey();
 
-    if (key == Qt::Key_Space || key == Qt::Key_Alt) {
+    bool shiftDown = isPhysicalModifierDown(VK_SHIFT);
+    bool ctrlDown = isPhysicalModifierDown(VK_CONTROL);
+    bool altDown = isPhysicalModifierDown(VK_MENU);
+    bool spaceDown = isPhysicalModifierDown(VK_SPACE);
+
+    if (key == Qt::Key_Shift || vk == VK_SHIFT || vk == 0xA0 || vk == 0xA1) shiftDown = false;
+    if (key == Qt::Key_Control || vk == VK_CONTROL || vk == 0xA2 || vk == 0xA3) ctrlDown = false;
+    if (key == Qt::Key_Alt || vk == VK_MENU || vk == 0xA4 || vk == 0xA5) altDown = false;
+    if (key == Qt::Key_Space || vk == VK_SPACE) spaceDown = false;
+
+    if (!spaceDown && !altDown) {
         m_isSpacePanning = false;
     }
 
-    auto mods = QGuiApplication::keyboardModifiers();
-    if ((mods & (Qt::ControlModifier | Qt::AltModifier)) == (Qt::ControlModifier | Qt::AltModifier)) {
+    if (ctrlDown && altDown) {
         setActiveTool(CanvasTool::Reroute);
-    } else if (mods & Qt::ControlModifier) {
+    } else if (ctrlDown) {
         setActiveTool(CanvasTool::Cutter);
-    } else if (mods & Qt::ShiftModifier) {
+    } else if (shiftDown) {
         setActiveTool(CanvasTool::Selection);
     } else {
-        // All modifier keys released -> always return back to base tool (Edit tool V)!
+        // All modifier keys released -> ALWAYS revert to base tool (Edit tool V)!
         setActiveTool(m_baseTool);
     }
 
     QWidget::keyReleaseEvent(event);
+}
+
+void CanvasWidget::focusOutEvent(QFocusEvent* event) {
+    m_isSpacePanning = false;
+    m_isPanning = false;
+    m_isCutting = false;
+    m_isMarqueeSelecting = false;
+    m_isConnecting = false;
+    m_isDraggingEntities = false;
+    setActiveTool(m_baseTool);
+    QWidget::focusOutEvent(event);
 }
 
 void CanvasWidget::dragEnterEvent(QDragEnterEvent* event) {
