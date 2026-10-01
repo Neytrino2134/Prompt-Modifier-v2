@@ -1,5 +1,6 @@
 #include "NodeInspectorDialog.h"
 #include "ApiKeyDialog.h"
+#include "ImageEditorModal.h"
 #include "../services/GeminiClient.h"
 #include <QRandomGenerator>
 #include <QMessageBox>
@@ -343,11 +344,31 @@ void NodeInspectorDialog::setupImageEditorUi(QVBoxLayout* layout) {
 
     editorLayout->addLayout(controlsGrid);
 
-    // Flagship AI Action Button
+    // Flagship AI Action Buttons Row
+    auto* btnRow = new QHBoxLayout();
+    auto* maskModalBtn = new QPushButton("🎨 Open Mask Brush & Inpaint Modal...", this);
+    maskModalBtn->setStyleSheet("background-color: #0284c7; color: white; font-weight: bold; padding: 10px; font-size: 13px; border-radius: 6px;");
+    connect(maskModalBtn, &QPushButton::clicked, this, [this]() {
+        QString imgPath = m_pathAEdit ? m_pathAEdit->text() : "";
+        if (imgPath.isEmpty()) {
+            QMessageBox::warning(this, "Image Required", "Please select or paste an image in Slot A first.");
+            return;
+        }
+        ImageEditorModal modal(imgPath, this);
+        if (modal.exec() == QDialog::Accepted) {
+            if (!modal.getPrompt().isEmpty() && m_promptEdit) {
+                m_promptEdit->setText(modal.getPrompt());
+            }
+        }
+    });
+    btnRow->addWidget(maskModalBtn);
+
     auto* editBtn = new QPushButton("⚡ RUN AI EDIT / INPAINT IMAGE", this);
     editBtn->setStyleSheet("background-color: #ea580c; color: white; font-weight: bold; padding: 10px; font-size: 13px; border-radius: 6px;");
     connect(editBtn, &QPushButton::clicked, this, &NodeInspectorDialog::onTriggerAiEdit);
-    editorLayout->addWidget(editBtn);
+    btnRow->addWidget(editBtn);
+
+    editorLayout->addLayout(btnRow);
 
     layout->addWidget(editorGroup);
 }

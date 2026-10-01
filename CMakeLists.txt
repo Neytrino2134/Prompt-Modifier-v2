@@ -29,6 +29,8 @@ set(SOURCES
     src/app/ApiKeyDialog.cpp
     src/app/NodeInspectorDialog.h
     src/app/NodeInspectorDialog.cpp
+    src/app/ImageEditorModal.h
+    src/app/ImageEditorModal.cpp
     src/app/LeftToolsPanel.h
     src/app/LeftToolsPanel.cpp
     src/app/BottomNodeDock.h
