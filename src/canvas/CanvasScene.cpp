@@ -163,6 +163,7 @@ std::shared_ptr<CanvasEntity> CanvasScene::getEntity(EntityId id) const {
 void CanvasScene::clear() {
     m_spatialIndex.clear();
     m_entities.clear();
+    m_connections.clear();
     m_selectedIds.clear();
     m_topZOrder = 1.0f;
     notifyChanged();
