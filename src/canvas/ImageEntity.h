@@ -1,0 +1,54 @@
+#pragma once
+
+#include "CanvasEntity.h"
+#include <string>
+
+namespace Canvas {
+
+enum class TextureLoadState {
+    Unloaded,
+    ThumbnailLoading,
+    ThumbnailReady,
+    FullResLoading,
+    FullResReady,
+    Failed
+};
+
+class ImageEntity : public CanvasEntity {
+public:
+    ImageEntity(EntityId id, const std::string& filePath, const Rect& bounds, int originalWidth = 0, int originalHeight = 0);
+
+    const std::string& getFilePath() const { return m_filePath; }
+    void setFilePath(const std::string& path) { m_filePath = path; }
+
+    int getOriginalWidth() const { return m_originalWidth; }
+    int getOriginalHeight() const { return m_originalHeight; }
+    void setOriginalDimensions(int w, int h);
+
+    float getAspectRatio() const { return m_aspectRatio; }
+
+    TextureLoadState getTextureState() const { return m_textureState; }
+    void setTextureState(TextureLoadState state) { m_textureState = state; }
+
+    const std::string& getTextureKey() const { return m_textureKey; }
+    void setTextureKey(const std::string& key) { m_textureKey = key; }
+
+    // Memory / synthetic image payload for clipboard/benchmarks
+    const std::vector<uint8_t>& getRawPixelData() const { return m_rawPixelData; }
+    void setRawPixelData(std::vector<uint8_t> data, int w, int h);
+    bool hasInlinePixelData() const { return !m_rawPixelData.empty(); }
+    void clearInlinePixelData() { m_rawPixelData.clear(); m_rawPixelData.shrink_to_fit(); }
+
+private:
+    std::string m_filePath;
+    std::string m_textureKey;
+    int m_originalWidth{0};
+    int m_originalHeight{0};
+    float m_aspectRatio{1.0f};
+    TextureLoadState m_textureState{TextureLoadState::Unloaded};
+
+    // Stored for clipboard or synthetic benchmark images
+    std::vector<uint8_t> m_rawPixelData;
+};
+
+} // namespace Canvas

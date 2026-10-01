@@ -1,0 +1,94 @@
+cmake_minimum_required(VERSION 3.20)
+
+project(PromptModifier LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+set(CMAKE_AUTOUIC ON)
+
+if(NOT DEFINED CMAKE_PREFIX_PATH)
+    set(CMAKE_PREFIX_PATH "D:/Qt/6.8.2/msvc2022_64")
+endif()
+
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
+
+set(SOURCES
+    src/main.cpp
+    src/app/Application.h
+    src/app/Application.cpp
+    src/app/MainWindow.h
+    src/app/MainWindow.cpp
+    src/canvas/CanvasCamera.h
+    src/canvas/CanvasCamera.cpp
+    src/canvas/CanvasEntity.h
+    src/canvas/CanvasEntity.cpp
+    src/canvas/ImageEntity.h
+    src/canvas/ImageEntity.cpp
+    src/canvas/CanvasScene.h
+    src/canvas/CanvasScene.cpp
+    src/canvas/SpatialIndex.h
+    src/canvas/SpatialIndex.cpp
+    src/canvas/CanvasWidget.h
+    src/canvas/CanvasWidget.cpp
+    src/rendering/D3D11Device.h
+    src/rendering/D3D11Device.cpp
+    src/rendering/ShaderManager.h
+    src/rendering/ShaderManager.cpp
+    src/rendering/TextureManager.h
+    src/rendering/TextureManager.cpp
+    src/rendering/ImageRenderer.h
+    src/rendering/ImageRenderer.cpp
+    src/services/ThumbnailCache.h
+    src/services/ThumbnailCache.cpp
+    src/services/ImageLoader.h
+    src/services/ImageLoader.cpp
+    src/services/ClipboardService.h
+    src/services/ClipboardService.cpp
+    src/commands/ICommand.h
+    src/commands/CommandHistory.h
+    src/commands/CommandHistory.cpp
+    src/commands/EntityCommands.h
+    src/commands/EntityCommands.cpp
+    src/serialization/SceneSerializer.h
+    src/serialization/SceneSerializer.cpp
+    src/debug/PerformanceOverlay.h
+    src/debug/PerformanceOverlay.cpp
+    src/debug/BenchmarkGenerator.h
+    src/debug/BenchmarkGenerator.cpp
+)
+
+add_executable(${PROJECT_NAME} ${SOURCES})
+
+target_include_directories(${PROJECT_NAME} PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_link_libraries(${PROJECT_NAME} PRIVATE
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Widgets
+    d3d11
+    dxgi
+    d3dcompiler
+)
+
+if(MSVC)
+    target_compile_options(${PROJECT_NAME} PRIVATE /W4 /permissive- /utf-8)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
+
+# Deploy Qt DLLs automatically on Windows
+if(WIN32)
+    get_target_property(QT_QMAKE_EXECUTABLE Qt6::qmake IMPORTED_LOCATION)
+    get_filename_component(QT_BIN_DIR "${QT_QMAKE_EXECUTABLE}" DIRECTORY)
+    find_program(WINDEPLOYQT_EXECUTABLE windeployqt HINTS "${QT_BIN_DIR}")
+    if(WINDEPLOYQT_EXECUTABLE)
+        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+            COMMAND "${WINDEPLOYQT_EXECUTABLE}" "$<TARGET_FILE:${PROJECT_NAME}>" --no-translations --compiler-runtime
+            COMMENT "Running windeployqt to copy required Qt DLLs..."
+        )
+    endif()
+endif()

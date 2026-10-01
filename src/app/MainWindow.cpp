@@ -1,0 +1,237 @@
+#include "MainWindow.h"
+#include "../serialization/SceneSerializer.h"
+
+#include <QMenuBar>
+#include <QMenu>
+#include <QStatusBar>
+#include <QFileDialog>
+#include <QMessageBox>
+#include <QApplication>
+#include <QStyleFactory>
+
+namespace App {
+
+MainWindow::MainWindow(QWidget* parent)
+    : QMainWindow(parent) {
+    setWindowTitle("Prompt Modifier - GPU Infinite Canvas");
+    resize(1400, 900);
+
+    setupUI();
+    createMenus();
+    applyDarkTheme();
+    updateStatusInfo();
+}
+
+void MainWindow::setupUI() {
+    m_canvasWidget = new UI::CanvasWidget(this);
+    setCentralWidget(m_canvasWidget);
+
+    // Status bar setup
+    QStatusBar* sbar = statusBar();
+    sbar->setStyleSheet("QStatusBar { background-color: #14161a; color: #a0a5b0; border-top: 1px solid #23272e; }");
+
+    m_statusLabel = new QLabel("Ready. Drag images onto canvas or paste with Ctrl+V.", this);
+    m_zoomLabel = new QLabel("Zoom: 100%", this);
+    m_entityCountLabel = new QLabel("Entities: 0", this);
+
+    sbar->addWidget(m_statusLabel, 1);
+    sbar->addPermanentWidget(m_zoomLabel);
+    sbar->addPermanentWidget(m_entityCountLabel);
+
+    connect(m_canvasWidget, &UI::CanvasWidget::statusMessageChanged, this, [this](const QString& msg) {
+        m_statusLabel->setText(msg);
+        updateStatusInfo();
+    });
+
+    connect(m_canvasWidget, &UI::CanvasWidget::zoomChanged, this, [this](float zoom) {
+        m_zoomLabel->setText(QString("Zoom: %1%").arg(static_cast<int>(zoom * 100.0f)));
+    });
+
+    m_canvasWidget->getScene().setOnSceneChanged([this]() {
+        updateStatusInfo();
+    });
+}
+
+void MainWindow::createMenus() {
+    QMenuBar* mb = menuBar();
+    mb->setStyleSheet(
+        "QMenuBar { background-color: #1a1c22; color: #d0d4dc; border-bottom: 1px solid #282c34; }"
+        "QMenuBar::item:selected { background-color: #2c313a; }"
+        "QMenu { background-color: #1e222b; color: #d0d4dc; border: 1px solid #333842; }"
+        "QMenu::item:selected { background-color: #0078d4; color: #ffffff; }"
+    );
+
+    // File Menu
+    QMenu* fileMenu = mb->addMenu("&File");
+    fileMenu->addAction("&Import Images...", this, &MainWindow::onImportImages, QKeySequence("Ctrl+I"));
+    fileMenu->addSeparator();
+    fileMenu->addAction("&Open Project...", this, &MainWindow::onOpenProject, QKeySequence::Open);
+    fileMenu->addAction("&Save Project...", this, &MainWindow::onSaveProject, QKeySequence::Save);
+    fileMenu->addSeparator();
+    fileMenu->addAction("&Clear Canvas", this, &MainWindow::onClearCanvas);
+    fileMenu->addSeparator();
+    fileMenu->addAction("E&xit", this, &QWidget::close, QKeySequence::Quit);
+
+    // Edit Menu
+    QMenu* editMenu = mb->addMenu("&Edit");
+    editMenu->addAction("&Undo", [this]() { m_canvasWidget->getCommandHistory().undo(); }, QKeySequence::Undo);
+    editMenu->addAction("&Redo", [this]() { m_canvasWidget->getCommandHistory().redo(); }, QKeySequence::Redo);
+    editMenu->addSeparator();
+    editMenu->addAction("&Paste Image", [this]() { m_canvasWidget->pasteFromClipboard(); }, QKeySequence::Paste);
+    editMenu->addAction("&Select All", [this]() { m_canvasWidget->getScene().selectAll(); }, QKeySequence::SelectAll);
+    editMenu->addAction("&Delete Selected", [this]() { m_canvasWidget->deleteSelected(); }, QKeySequence::Delete);
+
+    // View Menu
+    QMenu* viewMenu = mb->addMenu("&View");
+    viewMenu->addAction("&Frame Selection / All", this, &MainWindow::onFrameAll, QKeySequence(Qt::Key_F));
+    viewMenu->addAction("&Reset Zoom (100%)", this, &MainWindow::onResetZoom, QKeySequence("Ctrl+0"));
+    viewMenu->addAction("Zoom &In", this, &MainWindow::onZoomIn, QKeySequence::ZoomIn);
+    viewMenu->addAction("Zoom &Out", this, &MainWindow::onZoomOut, QKeySequence::ZoomOut);
+    viewMenu->addSeparator();
+    viewMenu->addAction("Toggle &Performance HUD (F3)", [this]() { m_canvasWidget->toggleDebugOverlay(); }, QKeySequence(Qt::Key_F3));
+
+    // Benchmark Menu
+    QMenu* benchmarkMenu = mb->addMenu("&Benchmark");
+    benchmarkMenu->addAction("Spawn &100 Entities", [this]() { onSpawnBenchmark(100); });
+    benchmarkMenu->addAction("Spawn &500 Entities", [this]() { onSpawnBenchmark(500); });
+    benchmarkMenu->addAction("Spawn &1,000 Entities", [this]() { onSpawnBenchmark(1000); });
+    benchmarkMenu->addAction("Spawn &5,000 Entities", [this]() { onSpawnBenchmark(5000); });
+
+    // Help Menu
+    QMenu* helpMenu = mb->addMenu("&Help");
+    helpMenu->addAction("&Controls & Shortcuts...", this, &MainWindow::onShowHelp);
+    helpMenu->addAction("&About Prompt Modifier", [this]() {
+        QMessageBox::about(this, "About Prompt Modifier Canvas",
+            "<h3>Prompt Modifier - GPU Infinite Canvas</h3>"
+            "<p>Milestone 1 Architecture Prototype</p>"
+            "<p>Native C++20 + Qt 6 + Direct3D 11 GPU-accelerated infinite reference canvas.</p>");
+    });
+}
+
+void MainWindow::applyDarkTheme() {
+    QPalette darkPalette;
+    darkPalette.setColor(QPalette::Window, QColor(24, 26, 30));
+    darkPalette.setColor(QPalette::WindowText, QColor(220, 225, 235));
+    darkPalette.setColor(QPalette::Base, QColor(18, 20, 24));
+    darkPalette.setColor(QPalette::AlternateBase, QColor(28, 31, 36));
+    darkPalette.setColor(QPalette::ToolTipBase, QColor(30, 33, 39));
+    darkPalette.setColor(QPalette::ToolTipText, QColor(240, 240, 240));
+    darkPalette.setColor(QPalette::Text, QColor(220, 225, 235));
+    darkPalette.setColor(QPalette::Button, QColor(32, 35, 42));
+    darkPalette.setColor(QPalette::ButtonText, QColor(220, 225, 235));
+    darkPalette.setColor(QPalette::BrightText, Qt::red);
+    darkPalette.setColor(QPalette::Highlight, QColor(0, 120, 212));
+    darkPalette.setColor(QPalette::HighlightedText, Qt::white);
+    qApp->setPalette(darkPalette);
+}
+
+void MainWindow::updateStatusInfo() {
+    if (!m_canvasWidget) return;
+    size_t total = m_canvasWidget->getScene().getTotalEntityCount();
+    size_t selected = m_canvasWidget->getScene().getSelectedCount();
+
+    if (selected > 0) {
+        m_entityCountLabel->setText(QString("Entities: %1 (%2 selected)").arg(total).arg(selected));
+    } else {
+        m_entityCountLabel->setText(QString("Entities: %1").arg(total));
+    }
+
+    float zoom = m_canvasWidget->getCamera().getZoom();
+    m_zoomLabel->setText(QString("Zoom: %1%").arg(static_cast<int>(zoom * 100.0f)));
+}
+
+void MainWindow::onOpenProject() {
+    QString path = QFileDialog::getOpenFileName(this, "Open Project", "", "Prompt Modifier Project (*.pmproj *.json)");
+    if (!path.isEmpty()) {
+        if (Serialization::SceneSerializer::loadFromFile(path.toStdString(), m_canvasWidget->getScene(), m_canvasWidget->getCamera())) {
+            m_canvasWidget->getCommandHistory().clear();
+            m_statusLabel->setText("Project loaded: " + path);
+            updateStatusInfo();
+        } else {
+            QMessageBox::warning(this, "Error", "Failed to load project file.");
+        }
+    }
+}
+
+void MainWindow::onSaveProject() {
+    QString path = QFileDialog::getSaveFileName(this, "Save Project", "scene.pmproj", "Prompt Modifier Project (*.pmproj *.json)");
+    if (!path.isEmpty()) {
+        if (Serialization::SceneSerializer::saveToFile(path.toStdString(), m_canvasWidget->getScene(), m_canvasWidget->getCamera())) {
+            m_statusLabel->setText("Project saved: " + path);
+        } else {
+            QMessageBox::warning(this, "Error", "Failed to save project file.");
+        }
+    }
+}
+
+void MainWindow::onImportImages() {
+    QStringList files = QFileDialog::getOpenFileNames(
+        this,
+        "Import Images",
+        "",
+        "Image Files (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tiff);;All Files (*.*)"
+    );
+
+    if (!files.isEmpty()) {
+        Canvas::Point2D center = m_canvasWidget->getCamera().getPosition();
+        m_canvasWidget->importImageFiles(files, center);
+    }
+}
+
+void MainWindow::onClearCanvas() {
+    if (QMessageBox::question(this, "Clear Canvas", "Are you sure you want to clear all entities from the canvas?", QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes) {
+        m_canvasWidget->getScene().clear();
+        m_canvasWidget->getCommandHistory().clear();
+        m_statusLabel->setText("Canvas cleared.");
+        updateStatusInfo();
+    }
+}
+
+void MainWindow::onFrameAll() {
+    m_canvasWidget->frameSelectionOrAll();
+    updateStatusInfo();
+}
+
+void MainWindow::onResetZoom() {
+    m_canvasWidget->getCamera().setZoom(1.0f);
+    emit m_canvasWidget->zoomChanged(1.0f);
+}
+
+void MainWindow::onZoomIn() {
+    float cur = m_canvasWidget->getCamera().getZoom();
+    m_canvasWidget->getCamera().setZoom(cur * 1.25f);
+    emit m_canvasWidget->zoomChanged(m_canvasWidget->getCamera().getZoom());
+}
+
+void MainWindow::onZoomOut() {
+    float cur = m_canvasWidget->getCamera().getZoom();
+    m_canvasWidget->getCamera().setZoom(cur / 1.25f);
+    emit m_canvasWidget->zoomChanged(m_canvasWidget->getCamera().getZoom());
+}
+
+void MainWindow::onSpawnBenchmark(int count) {
+    m_canvasWidget->spawnBenchmarkGrid(count);
+    updateStatusInfo();
+}
+
+void MainWindow::onShowHelp() {
+    QMessageBox::information(this, "Controls & Shortcuts",
+        "<h3>Controls</h3>"
+        "<ul>"
+        "<li><b>Pan:</b> Middle Mouse Button Drag (or Alt + Left Drag)</li>"
+        "<li><b>Zoom:</b> Mouse Wheel (centered at cursor)</li>"
+        "<li><b>Select:</b> Left Click image</li>"
+        "<li><b>Multi-Select:</b> Ctrl + Left Click or Marquee Drag</li>"
+        "<li><b>Move:</b> Left Drag selected images</li>"
+        "<li><b>Delete:</b> Delete or Backspace key</li>"
+        "<li><b>Paste Image:</b> Ctrl + V</li>"
+        "<li><b>Import:</b> Drag files from Windows Explorer onto canvas</li>"
+        "<li><b>Undo / Redo:</b> Ctrl + Z / Ctrl + Y</li>"
+        "<li><b>Frame View:</b> F or Spacebar</li>"
+        "<li><b>Performance Stats:</b> F3</li>"
+        "<li><b>Benchmark:</b> Benchmark menu or Ctrl + B</li>"
+        "</ul>"
+    );
+}
+
+} // namespace App

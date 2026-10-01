@@ -1,0 +1,213 @@
+#include "D3D11Device.h"
+#include <iostream>
+
+#pragma comment(lib, "d3d11.lib")
+#pragma comment(lib, "dxgi.lib")
+#pragma comment(lib, "d3dcompiler.lib")
+
+namespace Rendering {
+
+D3D11Device::D3D11Device() = default;
+
+D3D11Device::~D3D11Device() {
+    cleanup();
+}
+
+bool D3D11Device::initialize(HWND hwnd, uint32_t width, uint32_t height) {
+    if (m_initialized) {
+        cleanup();
+    }
+
+    m_hwnd = hwnd;
+    m_width = (width > 0) ? width : 800;
+    m_height = (height > 0) ? height : 600;
+
+    DXGI_SWAP_CHAIN_DESC scd = {};
+    scd.BufferCount = 2;
+    scd.BufferDesc.Width = m_width;
+    scd.BufferDesc.Height = m_height;
+    scd.BufferDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    scd.BufferDesc.RefreshRate.Numerator = 60;
+    scd.BufferDesc.RefreshRate.Denominator = 1;
+    scd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    scd.OutputWindow = m_hwnd;
+    scd.SampleDesc.Count = 1;
+    scd.SampleDesc.Quality = 0;
+    scd.Windowed = TRUE;
+    scd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+    scd.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
+
+    UINT creationFlags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+#if defined(_DEBUG)
+    creationFlags |= D3D11_CREATE_DEVICE_DEBUG;
+#endif
+
+    D3D_FEATURE_LEVEL featureLevels[] = {
+        D3D_FEATURE_LEVEL_11_1,
+        D3D_FEATURE_LEVEL_11_0,
+        D3D_FEATURE_LEVEL_10_1,
+        D3D_FEATURE_LEVEL_10_0
+    };
+    D3D_FEATURE_LEVEL featureLevel;
+
+    HRESULT hr = D3D11CreateDeviceAndSwapChain(
+        nullptr,
+        D3D_DRIVER_TYPE_HARDWARE,
+        nullptr,
+        creationFlags,
+        featureLevels,
+        ARRAYSIZE(featureLevels),
+        D3D11_SDK_VERSION,
+        &scd,
+        m_swapChain.GetAddressOf(),
+        m_device.GetAddressOf(),
+        &featureLevel,
+        m_context.GetAddressOf()
+    );
+
+    // Fallback if FLIP_DISCARD fails on older platforms
+    if (FAILED(hr)) {
+        scd.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+        hr = D3D11CreateDeviceAndSwapChain(
+            nullptr,
+            D3D_DRIVER_TYPE_HARDWARE,
+            nullptr,
+            creationFlags,
+            featureLevels,
+            ARRAYSIZE(featureLevels),
+            D3D11_SDK_VERSION,
+            &scd,
+            m_swapChain.GetAddressOf(),
+            m_device.GetAddressOf(),
+            &featureLevel,
+            m_context.GetAddressOf()
+        );
+    }
+
+    if (FAILED(hr)) {
+        return false;
+    }
+
+    // Create BackBuffer RenderTargetView
+    ComPtr<ID3D11Texture2D> backBuffer;
+    hr = m_swapChain->GetBuffer(0, IID_PPV_ARGS(backBuffer.GetAddressOf()));
+    if (FAILED(hr)) return false;
+
+    hr = m_device->CreateRenderTargetView(backBuffer.Get(), nullptr, m_renderTargetView.GetAddressOf());
+    if (FAILED(hr)) return false;
+
+    if (!createStates()) {
+        return false;
+    }
+
+    m_initialized = true;
+    return true;
+}
+
+bool D3D11Device::createStates() {
+    // 1. Alpha Blend State
+    D3D11_BLEND_DESC blendDesc = {};
+    blendDesc.RenderTarget[0].BlendEnable = TRUE;
+    blendDesc.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
+    blendDesc.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+    blendDesc.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+    blendDesc.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+    blendDesc.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
+    blendDesc.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+    blendDesc.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+
+    HRESULT hr = m_device->CreateBlendState(&blendDesc, m_alphaBlendState.GetAddressOf());
+    if (FAILED(hr)) return false;
+
+    // 2. Sampler State (Linear Clamp for crisp smooth texture scaling)
+    D3D11_SAMPLER_DESC sampDesc = {};
+    sampDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+    sampDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
+    sampDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
+    sampDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+    sampDesc.ComparisonFunc = D3D11_COMPARISON_NEVER;
+    sampDesc.MinLOD = 0;
+    sampDesc.MaxLOD = D3D11_FLOAT32_MAX;
+
+    hr = m_device->CreateSamplerState(&sampDesc, m_linearSampler.GetAddressOf());
+    if (FAILED(hr)) return false;
+
+    // 3. Rasterizer State (No Culling, Scissor disabled)
+    D3D11_RASTERIZER_DESC rastDesc = {};
+    rastDesc.FillMode = D3D11_FILL_SOLID;
+    rastDesc.CullMode = D3D11_CULL_NONE;
+    rastDesc.FrontCounterClockwise = FALSE;
+    rastDesc.DepthClipEnable = TRUE;
+
+    hr = m_device->CreateRasterizerState(&rastDesc, m_rasterizerState.GetAddressOf());
+    if (FAILED(hr)) return false;
+
+    return true;
+}
+
+bool D3D11Device::resize(uint32_t width, uint32_t height) {
+    if (!m_initialized || !m_swapChain) return false;
+    if (width == 0 || height == 0) return true;
+
+    m_width = width;
+    m_height = height;
+
+    // Release existing RTV before resizing swapchain buffers
+    m_renderTargetView.Reset();
+
+    HRESULT hr = m_swapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);
+    if (FAILED(hr)) return false;
+
+    ComPtr<ID3D11Texture2D> backBuffer;
+    hr = m_swapChain->GetBuffer(0, IID_PPV_ARGS(backBuffer.GetAddressOf()));
+    if (FAILED(hr)) return false;
+
+    hr = m_device->CreateRenderTargetView(backBuffer.Get(), nullptr, m_renderTargetView.GetAddressOf());
+    return SUCCEEDED(hr);
+}
+
+void D3D11Device::beginFrame(float r, float g, float b, float a) {
+    if (!m_initialized || !m_context || !m_renderTargetView) return;
+
+    // Bind Render Target
+    ID3D11RenderTargetView* rtvs[] = { m_renderTargetView.Get() };
+    m_context->OMSetRenderTargets(1, rtvs, nullptr);
+
+    // Set Viewport
+    D3D11_VIEWPORT vp = {};
+    vp.TopLeftX = 0.0f;
+    vp.TopLeftY = 0.0f;
+    vp.Width = static_cast<float>(m_width);
+    vp.Height = static_cast<float>(m_height);
+    vp.MinDepth = 0.0f;
+    vp.MaxDepth = 1.0f;
+    m_context->RSSetViewports(1, &vp);
+
+    // Clear Color
+    float clearColor[4] = { r, g, b, a };
+    m_context->ClearRenderTargetView(m_renderTargetView.Get(), clearColor);
+
+    // Set standard states
+    float blendFactor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    m_context->OMSetBlendState(m_alphaBlendState.Get(), blendFactor, 0xffffffff);
+    m_context->RSSetState(m_rasterizerState.Get());
+    m_context->PSSetSamplers(0, 1, m_linearSampler.GetAddressOf());
+}
+
+void D3D11Device::endFrame(bool vsync) {
+    if (!m_initialized || !m_swapChain) return;
+    m_swapChain->Present(vsync ? 1 : 0, 0);
+}
+
+void D3D11Device::cleanup() {
+    m_renderTargetView.Reset();
+    m_alphaBlendState.Reset();
+    m_linearSampler.Reset();
+    m_rasterizerState.Reset();
+    m_swapChain.Reset();
+    m_context.Reset();
+    m_device.Reset();
+    m_initialized = false;
+}
+
+} // namespace Rendering

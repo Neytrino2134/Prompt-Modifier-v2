@@ -1,0 +1,550 @@
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+
+#include "CanvasWidget.h"
+#include "../commands/EntityCommands.h"
+#include "../debug/BenchmarkGenerator.h"
+
+#include <QMouseEvent>
+#include <QWheelEvent>
+#include <QKeyEvent>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QMimeData>
+#include <QFileInfo>
+#include <QPainter>
+#include <cmath>
+#include <iostream>
+
+namespace UI {
+
+CanvasWidget::CanvasWidget(QWidget* parent)
+    : QWidget(parent) {
+    setAttribute(Qt::WA_PaintOnScreen, true);
+    setAttribute(Qt::WA_NativeWindow, true);
+    setAttribute(Qt::WA_NoSystemBackground, true);
+    setFocusPolicy(Qt::StrongFocus);
+    setAcceptDrops(true);
+    setMouseTracking(true);
+
+    m_d3dDevice = std::make_unique<Rendering::D3D11Device>();
+    m_shaderManager = std::make_unique<Rendering::ShaderManager>();
+    m_textureManager = std::make_unique<Rendering::TextureManager>();
+    m_imageRenderer = std::make_unique<Rendering::ImageRenderer>();
+
+    m_fpsTimer.start();
+    m_frameTimer.start();
+
+    // 60-120 FPS high performance render loop
+    connect(&m_renderTimer, &QTimer::timeout, this, &CanvasWidget::onRenderTick);
+    m_renderTimer.start(8); // ~120 Hz timer tick
+}
+
+CanvasWidget::~CanvasWidget() {
+    m_renderTimer.stop();
+    m_imageRenderer->cleanup();
+    m_textureManager->cleanup();
+    m_shaderManager->cleanup();
+    m_d3dDevice->cleanup();
+}
+
+void CanvasWidget::showEvent(QShowEvent* event) {
+    QWidget::showEvent(event);
+    if (!m_d3dInitialized) {
+        initDirect3D();
+    }
+}
+
+void CanvasWidget::initDirect3D() {
+    HWND hwnd = reinterpret_cast<HWND>(winId());
+    uint32_t w = static_cast<uint32_t>(std::max(1, width()));
+    uint32_t h = static_cast<uint32_t>(std::max(1, height()));
+
+    if (!m_d3dDevice->initialize(hwnd, w, h)) {
+        std::cerr << "Failed to initialize Direct3D 11 device!" << std::endl;
+        return;
+    }
+
+    if (!m_shaderManager->initialize(m_d3dDevice->getDevice())) {
+        std::cerr << "Failed to initialize Direct3D 11 shaders!" << std::endl;
+        return;
+    }
+
+    if (!m_textureManager->initialize(m_d3dDevice->getDevice(), m_d3dDevice->getContext())) {
+        std::cerr << "Failed to initialize Direct3D 11 texture manager!" << std::endl;
+        return;
+    }
+
+    if (!m_imageRenderer->initialize(m_d3dDevice.get(), m_shaderManager.get(), m_textureManager.get())) {
+        std::cerr << "Failed to initialize Direct3D 11 image renderer!" << std::endl;
+        return;
+    }
+
+    m_d3dInitialized = true;
+}
+
+void CanvasWidget::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    if (m_d3dInitialized && m_d3dDevice) {
+        uint32_t w = static_cast<uint32_t>(std::max(1, width()));
+        uint32_t h = static_cast<uint32_t>(std::max(1, height()));
+        m_d3dDevice->resize(w, h);
+    }
+}
+
+void CanvasWidget::onRenderTick() {
+    // 1. Process asynchronous image loads and upload ready textures to GPU
+    m_imageLoader.processReadyImages(m_textureManager.get(), &m_scene);
+
+    // 2. Compute FPS
+    calculateFps();
+
+    // 3. Render Direct3D frame
+    if (m_d3dInitialized && m_d3dDevice && isVisible()) {
+        float w = static_cast<float>(width());
+        float h = static_cast<float>(height());
+
+        m_d3dDevice->beginFrame(0.12f, 0.12f, 0.14f, 1.0f);
+
+        const Canvas::Rect* marqueePtr = m_isMarqueeSelecting ? &m_currentMarqueeWorldRect : nullptr;
+        m_imageRenderer->updateFps(m_currentFps, m_currentFrameTimeMs);
+        m_imageRenderer->render(m_scene, m_camera, w, h, marqueePtr);
+
+        m_d3dDevice->endFrame(true);
+
+        // Update Qt painting for HUD overlay if enabled
+        update();
+    }
+}
+
+void CanvasWidget::paintEvent(QPaintEvent* event) {
+    // Render debug HUD overlay on top using QPainter
+    if (m_perfOverlay.isVisible()) {
+        QPainter painter(this);
+        m_perfOverlay.render(
+            painter,
+            m_imageRenderer->getStats(),
+            m_imageLoader.getPendingCount(),
+            width(),
+            height()
+        );
+    }
+}
+
+void CanvasWidget::calculateFps() {
+    m_frameCount++;
+    qint64 elapsedMs = m_fpsTimer.elapsed();
+    if (elapsedMs >= 500) {
+        m_currentFps = static_cast<float>(m_frameCount) * 1000.0f / static_cast<float>(elapsedMs);
+        m_currentFrameTimeMs = 1000.0f / (m_currentFps > 0.1f ? m_currentFps : 1.0f);
+        m_frameCount = 0;
+        m_fpsTimer.restart();
+    }
+}
+
+void CanvasWidget::mousePressEvent(QMouseEvent* event) {
+    m_lastMousePos = event->pos();
+    float w = static_cast<float>(width());
+    float h = static_cast<float>(height());
+    Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()), static_cast<float>(event->pos().y()), w, h);
+
+    // 1. Middle Mouse Button -> Pan
+    if (event->button() == Qt::MiddleButton || (event->button() == Qt::LeftButton && (event->modifiers() & Qt::AltModifier))) {
+        m_isPanning = true;
+        setCursor(Qt::ClosedHandCursor);
+        return;
+    }
+
+    // 2. Left Mouse Button -> Selection & Dragging
+    if (event->button() == Qt::LeftButton) {
+        auto hitEntity = m_scene.hitTest(worldPos.x, worldPos.y);
+
+        if (hitEntity) {
+            bool isCtrl = (event->modifiers() & Qt::ControlModifier);
+
+            if (isCtrl) {
+                m_scene.toggleSelect(hitEntity->getId());
+            } else {
+                if (!hitEntity->isSelected()) {
+                    m_scene.select(hitEntity->getId(), true);
+                }
+                m_scene.bringToFront(hitEntity->getId());
+            }
+
+            // Prepare for dragging
+            m_isDraggingEntities = true;
+            m_dragStartWorldPos = worldPos;
+            m_draggingInitialPositions.clear();
+
+            auto selected = m_scene.getSelectedEntities();
+            for (const auto& ent : selected) {
+                m_draggingInitialPositions.push_back({
+                    ent->getId(),
+                    Canvas::Point2D{ent->getBounds().x, ent->getBounds().y}
+                });
+            }
+        } else {
+            // Clicked empty canvas
+            if (!(event->modifiers() & Qt::ControlModifier)) {
+                m_scene.clearSelection();
+            }
+
+            // Start marquee selection
+            m_isMarqueeSelecting = true;
+            m_marqueeStartWorldPos = worldPos;
+            m_currentMarqueeWorldRect = Canvas::Rect{worldPos.x, worldPos.y, 0.0f, 0.0f};
+        }
+    }
+}
+
+void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
+    float w = static_cast<float>(width());
+    float h = static_cast<float>(height());
+    Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()), static_cast<float>(event->pos().y()), w, h);
+
+    if (m_isPanning) {
+        float deltaX = static_cast<float>(event->pos().x() - m_lastMousePos.x());
+        float deltaY = static_cast<float>(event->pos().y() - m_lastMousePos.y());
+        m_camera.pan(deltaX, deltaY);
+        m_lastMousePos = event->pos();
+        return;
+    }
+
+    if (m_isDraggingEntities) {
+        float dx = worldPos.x - m_dragStartWorldPos.x;
+        float dy = worldPos.y - m_dragStartWorldPos.y;
+
+        for (const auto& item : m_draggingInitialPositions) {
+            auto entity = m_scene.getEntity(item.id);
+            if (entity) {
+                Canvas::Rect b = entity->getBounds();
+                b.x = item.initialPos.x + dx;
+                b.y = item.initialPos.y + dy;
+                m_scene.updateEntityBounds(item.id, b);
+            }
+        }
+        return;
+    }
+
+    if (m_isMarqueeSelecting) {
+        float startX = m_marqueeStartWorldPos.x;
+        float startY = m_marqueeStartWorldPos.y;
+        float currX = worldPos.x;
+        float currY = worldPos.y;
+
+        m_currentMarqueeWorldRect = Canvas::Rect{
+            std::min(startX, currX),
+            std::min(startY, currY),
+            std::abs(currX - startX),
+            std::abs(currY - startY)
+        };
+
+        bool isCtrl = (event->modifiers() & Qt::ControlModifier);
+        m_scene.selectInRect(m_currentMarqueeWorldRect, isCtrl);
+        return;
+    }
+
+    m_lastMousePos = event->pos();
+}
+
+void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
+    if (m_isPanning) {
+        m_isPanning = false;
+        unsetCursor();
+    }
+
+    if (m_isDraggingEntities) {
+        m_isDraggingEntities = false;
+
+        // Record a single MoveEntitiesCommand for undo/redo
+        std::vector<Commands::EntityMoveDelta> moves;
+        for (const auto& item : m_draggingInitialPositions) {
+            auto entity = m_scene.getEntity(item.id);
+            if (entity) {
+                Canvas::Point2D endPos{entity->getBounds().x, entity->getBounds().y};
+                if (std::abs(endPos.x - item.initialPos.x) > 0.1f || std::abs(endPos.y - item.initialPos.y) > 0.1f) {
+                    moves.push_back({item.id, item.initialPos, endPos});
+                }
+            }
+        }
+
+        if (!moves.empty()) {
+            m_commandHistory.executeCommand(std::make_unique<Commands::MoveEntitiesCommand>(&m_scene, std::move(moves)));
+        }
+        m_draggingInitialPositions.clear();
+    }
+
+    if (m_isMarqueeSelecting) {
+        m_isMarqueeSelecting = false;
+        m_currentMarqueeWorldRect = Canvas::Rect{0, 0, 0, 0};
+    }
+}
+
+void CanvasWidget::wheelEvent(QWheelEvent* event) {
+    float delta = event->angleDelta().y();
+    if (std::abs(delta) < 1.0f) return;
+
+    // Smooth exponential zoom factor
+    float zoomFactor = (delta > 0) ? 1.15f : (1.0f / 1.15f);
+
+    float screenX = static_cast<float>(event->position().x());
+    float screenY = static_cast<float>(event->position().y());
+    float w = static_cast<float>(width());
+    float h = static_cast<float>(height());
+
+    m_camera.zoomAt(screenX, screenY, zoomFactor, w, h);
+    emit zoomChanged(m_camera.getZoom());
+}
+
+void CanvasWidget::keyPressEvent(QKeyEvent* event) {
+    // Delete selection
+    if (event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace) {
+        deleteSelected();
+        return;
+    }
+
+    // Toggle stats overlay
+    if (event->key() == Qt::Key_F3) {
+        toggleDebugOverlay();
+        return;
+    }
+
+    // Frame selection or all
+    if (event->key() == Qt::Key_F || event->key() == Qt::Key_Space) {
+        frameSelectionOrAll();
+        return;
+    }
+
+    // Ctrl + Key shortcuts
+    if (event->modifiers() & Qt::ControlModifier) {
+        if (event->key() == Qt::Key_Z) {
+            if (event->modifiers() & Qt::ShiftModifier) {
+                m_commandHistory.redo();
+            } else {
+                m_commandHistory.undo();
+            }
+            return;
+        }
+
+        if (event->key() == Qt::Key_Y) {
+            m_commandHistory.redo();
+            return;
+        }
+
+        if (event->key() == Qt::Key_V) {
+            pasteFromClipboard();
+            return;
+        }
+
+        if (event->key() == Qt::Key_A) {
+            m_scene.selectAll();
+            return;
+        }
+
+        if (event->key() == Qt::Key_B) {
+            spawnBenchmarkGrid(500);
+            return;
+        }
+    }
+
+    QWidget::keyPressEvent(event);
+}
+
+void CanvasWidget::dragEnterEvent(QDragEnterEvent* event) {
+    if (event->mimeData()->hasUrls()) {
+        event->acceptProposedAction();
+    }
+}
+
+void CanvasWidget::dragMoveEvent(QDragMoveEvent* event) {
+    event->acceptProposedAction();
+}
+
+void CanvasWidget::dropEvent(QDropEvent* event) {
+    const QMimeData* mimeData = event->mimeData();
+    if (!mimeData || !mimeData->hasUrls()) return;
+
+    QStringList files;
+    for (const QUrl& url : mimeData->urls()) {
+        QString localFile = url.toLocalFile();
+        QFileInfo fi(localFile);
+        QString ext = fi.suffix().toLower();
+        if (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "webp" || ext == "bmp" || ext == "gif" || ext == "tiff") {
+            files.append(localFile);
+        }
+    }
+
+    if (!files.isEmpty()) {
+        float w = static_cast<float>(width());
+        float h = static_cast<float>(height());
+        Canvas::Point2D dropWorld = m_camera.screenToWorld(
+            static_cast<float>(event->position().x()),
+            static_cast<float>(event->position().y()),
+            w, h
+        );
+
+        importImageFiles(files, dropWorld);
+        event->acceptProposedAction();
+    }
+}
+
+void CanvasWidget::importImageFiles(const QStringList& filePaths, const Canvas::Point2D& centerWorldPos) {
+    if (filePaths.isEmpty()) return;
+
+    int count = filePaths.size();
+    int cols = static_cast<int>(std::ceil(std::sqrt(static_cast<double>(count))));
+    float defaultW = 350.0f;
+    float defaultH = 250.0f;
+    float spacing = 30.0f;
+
+    float gridTotalW = cols * defaultW + (cols - 1) * spacing;
+    int rows = (count + cols - 1) / cols;
+    float gridTotalH = rows * defaultH + (rows - 1) * spacing;
+
+    float startX = centerWorldPos.x - gridTotalW * 0.5f;
+    float startY = centerWorldPos.y - gridTotalH * 0.5f;
+
+    std::vector<std::shared_ptr<Canvas::CanvasEntity>> newEntities;
+    newEntities.reserve(count);
+
+    m_scene.clearSelection();
+
+    for (int i = 0; i < count; ++i) {
+        int r = i / cols;
+        int c = i % cols;
+        float x = startX + c * (defaultW + spacing);
+        float y = startY + r * (defaultH + spacing);
+
+        Canvas::EntityId id = m_scene.generateId();
+        std::string pathStd = filePaths[i].toStdString();
+
+        auto entity = std::make_shared<Canvas::ImageEntity>(
+            id,
+            pathStd,
+            Canvas::Rect{x, y, defaultW, defaultH}
+        );
+        entity->setSelected(true);
+        entity->setTitle(QFileInfo(filePaths[i]).fileName().toStdString());
+
+        // Queue async decoding
+        m_imageLoader.queueLoad(id, pathStd, true);
+
+        newEntities.push_back(entity);
+    }
+
+    m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(newEntities)));
+    emit statusMessageChanged(QString("Imported %1 images").arg(count));
+}
+
+void CanvasWidget::pasteFromClipboard() {
+    auto items = m_clipboardService.extractClipboardItems();
+    if (items.empty()) return;
+
+    float w = static_cast<float>(width());
+    float h = static_cast<float>(height());
+    QPoint localMouse = mapFromGlobal(QCursor::pos());
+    Canvas::Point2D dropPos = m_camera.screenToWorld(
+        static_cast<float>(std::clamp(localMouse.x(), 0, width())),
+        static_cast<float>(std::clamp(localMouse.y(), 0, height())),
+        w, h
+    );
+
+    QStringList fileList;
+    std::vector<std::shared_ptr<Canvas::CanvasEntity>> newEntities;
+
+    for (size_t i = 0; i < items.size(); ++i) {
+        if (items[i].type == Services::ClipboardItem::Type::FilePath) {
+            fileList.append(QString::fromStdString(items[i].filePath));
+        } else if (items[i].type == Services::ClipboardItem::Type::ImageData) {
+            const QImage& img = items[i].image;
+            if (!img.isNull()) {
+                Canvas::EntityId id = m_scene.generateId();
+                std::string key = "clipboard_img_" + std::to_string(id);
+
+                float entityW = static_cast<float>(img.width());
+                float entityH = static_cast<float>(img.height());
+                // Scale down huge screenshots to reasonable canvas dimensions
+                if (entityW > 800.0f) {
+                    float ratio = 800.0f / entityW;
+                    entityW *= ratio;
+                    entityH *= ratio;
+                }
+
+                auto entity = std::make_shared<Canvas::ImageEntity>(
+                    id,
+                    key,
+                    Canvas::Rect{dropPos.x + static_cast<float>(i * 30), dropPos.y + static_cast<float>(i * 30), entityW, entityH},
+                    img.width(),
+                    img.height()
+                );
+                entity->setTextureKey(key);
+                entity->setTitle("Clipboard Image");
+
+                // Send pixels to image loader
+                std::vector<uint8_t> pixels(img.sizeInBytes());
+                memcpy(pixels.data(), img.constBits(), img.sizeInBytes());
+                m_imageLoader.queueInlineData(id, key, pixels, img.width(), img.height());
+
+                newEntities.push_back(entity);
+            }
+        }
+    }
+
+    if (!fileList.isEmpty()) {
+        importImageFiles(fileList, dropPos);
+    } else if (!newEntities.empty()) {
+        m_scene.clearSelection();
+        for (auto& ent : newEntities) {
+            ent->setSelected(true);
+        }
+        m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(newEntities)));
+        emit statusMessageChanged("Pasted image from clipboard");
+    }
+}
+
+void CanvasWidget::frameSelectionOrAll() {
+    auto selected = m_scene.getSelectedEntities();
+    Canvas::Rect bounds;
+
+    if (!selected.empty()) {
+        float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
+        for (const auto& ent : selected) {
+            const Canvas::Rect& b = ent->getBounds();
+            minX = std::min(minX, b.left());
+            minY = std::min(minY, b.top());
+            maxX = std::max(maxX, b.right());
+            maxY = std::max(maxY, b.bottom());
+        }
+        bounds = Canvas::Rect{minX, minY, maxX - minX, maxY - minY};
+    } else {
+        bounds = m_scene.computeTotalBounds();
+    }
+
+    float w = static_cast<float>(width());
+    float h = static_cast<float>(height());
+    m_camera.frameRect(bounds, w, h, 0.15f);
+    emit zoomChanged(m_camera.getZoom());
+}
+
+void CanvasWidget::deleteSelected() {
+    auto selected = m_scene.getSelectedEntities();
+    if (selected.empty()) return;
+
+    size_t count = selected.size();
+    m_commandHistory.executeCommand(std::make_unique<Commands::DeleteEntitiesCommand>(&m_scene, std::move(selected)));
+    emit statusMessageChanged(QString("Deleted %1 entities").arg(count));
+}
+
+void CanvasWidget::toggleDebugOverlay() {
+    m_perfOverlay.toggleVisible();
+}
+
+void CanvasWidget::spawnBenchmarkGrid(int count) {
+    m_scene.clearSelection();
+    Debug::BenchmarkGenerator::generateBenchmarkGrid(m_scene, m_imageLoader, count, 0.0f, 0.0f);
+    frameSelectionOrAll();
+    emit statusMessageChanged(QString("Spawned benchmark grid with %1 entities").arg(count));
+}
+
+} // namespace UI

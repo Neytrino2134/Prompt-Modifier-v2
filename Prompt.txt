@@ -1,0 +1,1124 @@
+# Task: Build a Native GPU-Accelerated Infinite Canvas for Windows
+
+Create a new native Windows desktop application that serves as a high-performance foundation for a future visual node-based application called **Prompt Modifier**.
+
+The immediate goal is NOT to recreate the full Prompt Modifier application.
+
+The first milestone is to build a minimal but architecturally clean **PureRef-like infinite image canvas** capable of efficiently displaying and manipulating hundreds or thousands of images.
+
+The application must be designed from the beginning so that the canvas can later evolve into a **node-based visual workspace**, where images, prompts, modifiers, groups, connections, generated outputs, and other entities become different node types.
+
+The existing Prompt Modifier application is currently built with:
+
+- React
+- CSS
+- Vite
+- Electron
+
+The long-term goal is to migrate it to this new native architecture because the current Electron canvas suffers severe performance degradation when many images are present.
+
+The new application should therefore prioritize:
+
+1. GPU rendering
+2. scalability
+3. low CPU overhead
+4. efficient VRAM/RAM usage
+5. smooth interaction
+6. clean architecture
+7. extensibility toward a node editor
+
+---
+
+# 1. Technology
+
+Target platform:
+
+**Windows 10/11, x64**
+
+Preferred stack:
+
+- C++20
+- CMake
+- Qt 6
+- Direct3D 11 or Direct3D 12 for the canvas renderer
+- Native WinAPI where useful
+
+Prefer Direct3D 11 initially if it allows substantially simpler and more robust implementation.
+
+Do NOT implement the infinite canvas as hundreds of standard Qt Widgets, QML Image objects, DOM-like UI elements, or other heavyweight controls.
+
+The canvas must use a dedicated GPU renderer.
+
+Qt may be used for:
+
+- application shell
+- windows
+- menus
+- dialogs
+- toolbar
+- settings
+- docking panels
+- future UI
+
+But canvas entities themselves should be rendered efficiently through the GPU.
+
+---
+
+# 2. First milestone
+
+Create a working desktop application containing:
+
+- main window
+- infinite canvas
+- camera
+- pan
+- zoom
+- image drag-and-drop
+- clipboard image paste
+- image selection
+- image movement
+- image deletion
+
+Do NOT spend significant time creating polished UI.
+
+The canvas renderer and architecture are more important than appearance.
+
+Use a simple dark neutral background.
+
+---
+
+# 3. Infinite Canvas
+
+Implement a large/infinite 2D coordinate space.
+
+The user must be able to freely navigate it.
+
+Required camera features:
+
+## Pan
+
+Allow canvas panning using:
+
+- Middle Mouse Button drag
+
+Architecture should make alternative bindings easy to add later.
+
+Pan must remain smooth regardless of how many objects exist outside the visible viewport.
+
+---
+
+## Zoom
+
+Mouse wheel controls zoom.
+
+Zoom must occur **around the mouse cursor**, not simply around the center of the viewport.
+
+Expected behavior:
+
+When the cursor is positioned over an image or location and the user zooms, that canvas-space location should remain approximately under the cursor.
+
+Support a large useful zoom range.
+
+For example:
+
+0.01x → 20x
+
+Exact limits may be adjusted if technically appropriate.
+
+Zoom must be smooth and stable.
+
+---
+
+# 4. Image Import
+
+Images are the first canvas entity type.
+
+Supported formats for the prototype:
+
+- PNG
+- JPG/JPEG
+- WEBP
+- BMP
+
+Design the image loading abstraction so additional formats can be added later.
+
+---
+
+# 5. Drag & Drop
+
+The user must be able to drag image files from Windows Explorer directly onto the canvas.
+
+Example:
+
+Windows Explorer
+
+→ select 30 images
+
+→ drag them onto canvas
+
+→ release
+
+→ images appear around the drop position.
+
+Support multiple files simultaneously.
+
+Do NOT place every imported image at exactly the same coordinates.
+
+Create a reasonable automatic arrangement.
+
+For example:
+
+- small grid
+- cascading layout
+- adaptive rows
+
+Keep the group centered approximately around the drop location.
+
+---
+
+# 6. Clipboard Paste
+
+Support:
+
+**Ctrl + V**
+
+If the Windows clipboard contains bitmap/image data:
+
+→ create a new image entity on the canvas.
+
+If the clipboard contains one or more image file paths:
+
+→ import those files.
+
+If possible, also support copied images originating from:
+
+- browsers
+- Photoshop
+- screenshot tools
+- Windows Snipping Tool
+- other graphics applications
+
+Clipboard integration should be isolated behind a service/interface because Prompt Modifier will use clipboard functionality extensively later.
+
+---
+
+# 7. Image Objects
+
+Each image must be represented as a lightweight canvas entity.
+
+Do NOT tightly couple image data with rendering.
+
+Example conceptual architecture:
+
+CanvasEntity
+    |
+    +-- ImageEntity
+    |
+    +-- future PromptNode
+    |
+    +-- future ModifierNode
+    |
+    +-- future GroupNode
+    |
+    +-- future OutputNode
+
+A possible base structure:
+
+EntityId
+Transform2D
+Bounds
+SelectionState
+Layer/ZOrder
+EntityType
+
+Image-specific data:
+
+SourcePath
+OriginalDimensions
+ThumbnailReference
+TextureReference
+AspectRatio
+
+Do not treat this exact structure as mandatory if a better architecture is appropriate.
+
+---
+
+# 8. Selection
+
+Implement basic selection.
+
+Left click image:
+
+→ select image.
+
+Click empty canvas:
+
+→ clear selection.
+
+Ctrl + click:
+
+→ add/remove image from current selection.
+
+Selected images should have a lightweight visible outline.
+
+Avoid expensive UI overlays.
+
+---
+
+# 9. Movement
+
+Selected images can be dragged using Left Mouse Button.
+
+Multiple selected images should move together.
+
+Movement should happen in canvas/world coordinates rather than screen coordinates.
+
+It must remain correct at every zoom level.
+
+---
+
+# 10. Delete
+
+Pressing:
+
+Delete
+
+removes selected entities from the canvas.
+
+Make entity lifetime/resource management safe.
+
+Deleting an image must eventually allow its GPU resources to be released if no longer required.
+
+---
+
+# 11. GPU Rendering
+
+This is one of the most important requirements.
+
+The canvas should be designed around GPU rendering.
+
+Do not create one heavyweight UI object per image.
+
+Prefer a rendering architecture capable of:
+
+- batching
+- texture caching
+- mipmaps
+- viewport culling
+- efficient transforms
+- low draw-call count
+- asynchronous resource loading
+
+Only visible or potentially visible entities should require significant rendering work.
+
+---
+
+# 12. Viewport Culling
+
+Objects far outside the camera viewport should NOT be submitted unnecessarily for rendering.
+
+Implement viewport/frustum-style 2D culling using image bounds.
+
+Conceptually:
+
+10,000 canvas entities
+↓
+camera sees 43
+↓
+renderer primarily processes those 43
+
+Do not iterate through expensive rendering operations for all 10,000 objects every frame.
+
+---
+
+# 13. Spatial Index
+
+Design the architecture so a spatial acceleration structure can be used.
+
+Potential solutions:
+
+- Quadtree
+- R-tree
+- spatial hash/grid
+- another appropriate structure
+
+For the initial prototype, choose the simplest robust solution.
+
+The important requirement is that the architecture should scale beyond hundreds of entities.
+
+Operations that should eventually benefit from spatial indexing include:
+
+- viewport queries
+- hit testing
+- selection
+- box selection
+- nearby-node queries
+- future connection routing
+
+---
+
+# 14. Texture Management
+
+Do NOT assume every original image should remain permanently decoded at full resolution in RAM and VRAM.
+
+Create a TextureManager / ImageCache abstraction.
+
+The eventual system should support representations such as:
+
+Original
+
+↓
+
+2048 px
+
+↓
+
+1024 px
+
+↓
+
+512 px
+
+↓
+
+256 px
+
+↓
+
+128 px
+
+The renderer should eventually be capable of selecting an appropriate representation based on:
+
+- projected screen size
+- zoom
+- visibility
+- available VRAM
+
+For the first milestone, a simplified implementation is acceptable, but architecture must not prevent this optimization later.
+
+---
+
+# 15. Thumbnail Cache
+
+Implement or prepare a disk thumbnail cache.
+
+When importing a very large image, the system should eventually be able to create smaller cached representations.
+
+Possible structure:
+
+cache/
+    <hash>_128
+    <hash>_256
+    <hash>_512
+    <hash>_1024
+
+Do not regenerate thumbnails every application launch if a valid cached version already exists.
+
+Cache invalidation may use:
+
+- source path
+- file size
+- modification timestamp
+- hash
+
+Choose a sensible strategy.
+
+---
+
+# 16. Asynchronous Image Loading
+
+Large images must not freeze the UI while loading.
+
+Image decoding / thumbnail generation should happen outside the main rendering/UI thread where practical.
+
+Expected behavior:
+
+Drop 100 large images
+
+↓
+
+canvas remains interactive
+
+↓
+
+images progressively appear as resources become ready.
+
+Never block the main application for several seconds just because images are loading.
+
+---
+
+# 17. Memory Management
+
+Design around limited RAM and VRAM.
+
+Full-resolution textures that have not been visible for a long time should eventually be eligible for eviction.
+
+Use an architecture suitable for an LRU-like texture cache.
+
+Example conceptual states:
+
+UNLOADED
+
+THUMBNAIL_READY
+
+LOW_RES_GPU
+
+HIGH_RES_GPU
+
+EVICTED
+
+Do not over-engineer all states immediately, but keep resource lifetime separate from entity lifetime.
+
+---
+
+# 18. Performance Target
+
+The prototype exists primarily to validate performance.
+
+Create a debug benchmark mode capable of loading many images.
+
+Test approximately:
+
+- 10 images
+- 100 images
+- 500 images
+- 1,000 images
+- 5,000 images
+
+Where possible.
+
+Display basic debug statistics, optionally toggled with a key:
+
+FPS
+
+Frame time
+
+Total entities
+
+Visible entities
+
+Loaded textures
+
+Approximate texture memory
+
+Draw calls
+
+The primary target is:
+
+**smooth interactive pan and zoom at approximately 60 FPS under realistic workloads.**
+
+Do not artificially keep thousands of full-resolution 4K textures in VRAM just to satisfy the test.
+
+Use realistic caching/virtualization.
+
+---
+
+# 19. Architecture for Future Node System
+
+This requirement is extremely important.
+
+This canvas is NOT intended to remain only an image viewer.
+
+It will become the foundation for **Prompt Modifier**.
+
+Future canvas objects may include:
+
+Image Node
+
+Prompt Node
+
+Modifier Node
+
+Text Node
+
+Reference Node
+
+Generation Node
+
+Model Node
+
+Output Node
+
+Group
+
+Frame
+
+Comment
+
+Connector
+
+Connection/Wire
+
+Therefore:
+
+DO NOT design the renderer around the assumption:
+
+"everything is an image."
+
+Instead design around:
+
+CanvasEntity / Node
+
+with specialized entity types.
+
+Conceptually:
+
+CanvasScene
+│
+├── EntityRegistry
+│
+├── SpatialIndex
+│
+├── SelectionManager
+│
+├── Camera
+│
+├── CommandSystem
+│
+└── Renderer
+      │
+      ├── ImageRenderer
+      ├── NodeRenderer [future]
+      ├── ConnectionRenderer [future]
+      └── OverlayRenderer
+
+---
+
+# 20. Future Node Connections
+
+Do not implement the complete node system yet.
+
+However, architecture must anticipate nodes having:
+
+Input Ports
+
+Output Ports
+
+Connections
+
+A future connection might conceptually look like:
+
+[IMAGE]
+    │
+    ▼
+[PROMPT]
+    │
+    ▼
+[MODIFIER]
+    │
+    ▼
+[GENERATION]
+    │
+    ▼
+[OUTPUT]
+
+Connections will eventually need efficient GPU rendering as curves/lines.
+
+Do not make architectural decisions now that would make this difficult.
+
+---
+
+# 21. Command System / Undo-Redo
+
+Design user operations around commands where practical.
+
+Examples:
+
+AddEntityCommand
+
+DeleteEntityCommand
+
+MoveEntitiesCommand
+
+ImportImagesCommand
+
+Future:
+
+ConnectNodesCommand
+
+ChangePromptCommand
+
+GroupEntitiesCommand
+
+This will later enable:
+
+Ctrl + Z
+
+Ctrl + Y
+
+Implement at least a basic foundation for undo/redo.
+
+Movement should ideally create one logical command per completed drag operation rather than hundreds of commands while the mouse moves.
+
+---
+
+# 22. Scene Serialization
+
+Prepare the architecture for project saving/loading.
+
+Do not necessarily implement the complete project format yet.
+
+But scene state must be serializable.
+
+Example future data:
+
+project
+camera
+entities
+    id
+    type
+    position
+    size
+    rotation
+    z-order
+    properties
+connections
+groups
+
+Do not serialize GPU handles, pointers, or runtime-only resources.
+
+Separate:
+
+persistent scene data
+
+from
+
+runtime rendering resources.
+
+---
+
+# 23. Coordinate Systems
+
+Clearly separate:
+
+Screen Space
+
+Canvas / World Space
+
+Local Entity Space
+
+Provide reliable conversion helpers:
+
+screenToWorld()
+
+worldToScreen()
+
+This will be essential later for:
+
+- node ports
+- connections
+- selection
+- snapping
+- groups
+- comments
+- minimap
+- navigation
+
+Avoid mixing coordinate systems throughout the code.
+
+---
+
+# 24. High DPI
+
+Support Windows display scaling correctly.
+
+Test conceptually with:
+
+100%
+
+125%
+
+150%
+
+200%
+
+Mouse interaction and rendering coordinates must remain consistent.
+
+---
+
+# 25. Project Structure
+
+Keep the code modular.
+
+A possible structure:
+
+src/
+
+    app/
+        Application
+        MainWindow
+
+    canvas/
+        CanvasScene
+        CanvasEntity
+        ImageEntity
+        CanvasCamera
+        SelectionManager
+        SpatialIndex
+
+    rendering/
+        Renderer
+        ImageRenderer
+        TextureManager
+        ShaderManager
+
+    input/
+        InputManager
+
+    commands/
+        Command
+        CommandHistory
+        AddEntityCommand
+        DeleteEntityCommand
+        MoveEntitiesCommand
+
+    services/
+        ClipboardService
+        ImageLoader
+        ThumbnailCache
+
+    platform/windows/
+        WindowsClipboard
+        WindowsDropTarget
+
+    serialization/
+        SceneSerializer
+
+    ui/
+
+    debug/
+        PerformanceOverlay
+        BenchmarkScene
+
+resources/
+
+shaders/
+
+tests/
+
+Do not follow this structure blindly if you can propose a cleaner architecture.
+
+Keep responsibilities separated.
+
+---
+
+# 26. Important Performance Rules
+
+Avoid:
+
+- one QWidget per canvas object
+- one QML Image per canvas image
+- unnecessary allocations every frame
+- decoding images every frame
+- uploading unchanged textures every frame
+- blocking image decoding on UI thread
+- iterating over thousands of invisible objects for expensive operations
+- rebuilding the entire scene when one entity moves
+- tying scene objects directly to GPU resources
+- excessive state changes/draw calls
+
+Prefer:
+
+- retained scene data
+- lightweight entities
+- GPU rendering
+- batching
+- caching
+- spatial queries
+- dirty flags
+- asynchronous loading
+- resource reuse
+- incremental updates
+
+---
+
+# 27. Initial UX
+
+For the prototype:
+
+Middle Mouse Drag
+→ Pan
+
+Mouse Wheel
+→ Zoom around cursor
+
+Left Click
+→ Select
+
+Ctrl + Left Click
+→ Multi-select
+
+Left Drag selected entity
+→ Move
+
+Delete
+→ Delete selection
+
+Ctrl + V
+→ Paste image(s)
+
+Drag files from Explorer
+→ Import image(s)
+
+Ctrl + Z
+→ Undo
+
+Ctrl + Y
+→ Redo
+
+Optional:
+
+F3
+→ Toggle performance/debug overlay
+
+---
+
+# 28. Development Strategy
+
+Do not attempt to implement everything in one giant pass.
+
+Work incrementally.
+
+Recommended order:
+
+### Phase 1
+
+Create project and native window.
+
+Verify build/run.
+
+### Phase 2
+
+Create GPU rendering surface.
+
+Render simple rectangles.
+
+### Phase 3
+
+Implement infinite camera.
+
+Pan + zoom.
+
+### Phase 4
+
+Render one image as GPU texture.
+
+### Phase 5
+
+Create CanvasScene and ImageEntity.
+
+### Phase 6
+
+Drag-and-drop image import.
+
+### Phase 7
+
+Clipboard paste.
+
+### Phase 8
+
+Selection and movement.
+
+### Phase 9
+
+Multiple images.
+
+### Phase 10
+
+Viewport culling / spatial queries.
+
+### Phase 11
+
+Async loading and thumbnail cache.
+
+### Phase 12
+
+Performance benchmark.
+
+### Phase 13
+
+Undo/redo foundation.
+
+### Phase 14
+
+Serialization foundation.
+
+Do not proceed blindly after major architectural milestones.
+
+Compile and run the application frequently.
+
+Fix compiler/runtime problems before adding another major subsystem.
+
+---
+
+# 29. Benchmark Before Feature Expansion
+
+Performance is a primary requirement.
+
+Before implementing sophisticated UI, demonstrate that the architecture scales.
+
+Create a benchmark/test scene.
+
+Measure:
+
+100 images
+
+500 images
+
+1,000 images
+
+5,000 lightweight image entities
+
+Measure:
+
+FPS
+
+frame time
+
+visible count
+
+draw calls
+
+RAM
+
+estimated VRAM usage where practical.
+
+Document the results.
+
+If performance unexpectedly collapses as entity count increases, investigate the bottleneck before proceeding.
+
+---
+
+# 30. Relationship to Existing Prompt Modifier
+
+Important context:
+
+This prototype will eventually replace the canvas/core of an existing Electron application called **Prompt Modifier**.
+
+Prompt Modifier currently uses:
+
+React + CSS + Vite + Electron.
+
+The existing application contains working UI and business logic that will later be used as a reference implementation.
+
+DO NOT migrate Prompt Modifier yet.
+
+First create a technically solid native canvas.
+
+Once the canvas has demonstrated good performance, the existing application will be analyzed module-by-module and migrated onto this architecture.
+
+Therefore maintain clear boundaries between:
+
+Canvas Engine
+
+Application UI
+
+Prompt Modifier business logic
+
+Platform integration
+
+Rendering
+
+Future AI/API functionality.
+
+---
+
+# 31. Long-Term Goal
+
+The final product should eventually combine ideas similar to:
+
+**PureRef-style navigation and image handling**
+
++
+
+**node-editor workflows similar to visual graph applications**
+
++
+
+**Prompt Modifier's existing prompt/image workflow**
+
+The user should eventually be able to create a workspace such as:
+
+IMAGE REFERENCES
+        │
+        ▼
+PROMPT
+        │
+        ├──── MODIFIER
+        │
+        ├──── STYLE
+        │
+        └──── PARAMETERS
+                │
+                ▼
+            GENERATION
+                │
+                ▼
+             OUTPUT
+
+while simultaneously using the canvas freely as a visual reference board.
+
+Images should not merely be attachments to nodes.
+
+They should remain first-class visual canvas objects.
+
+---
+
+# 32. Do Not Copy PureRef Code
+
+PureRef is only a UX/performance reference.
+
+Do not copy proprietary implementation or assets.
+
+Recreate only general interaction concepts:
+
+- infinite reference canvas
+- extremely smooth pan/zoom
+- lightweight image placement
+- large image counts
+- minimal interface
+- reference-board workflow
+
+Build our own architecture and implementation.
+
+---
+
+# 33. First Deliverable
+
+The first usable deliverable should be a native executable where I can:
+
+1. launch the application;
+2. see an empty dark infinite canvas;
+3. drag 100+ images from Explorer onto it;
+4. paste screenshots/images using Ctrl+V;
+5. pan smoothly;
+6. zoom smoothly around the cursor;
+7. select images;
+8. move one or multiple images;
+9. delete them;
+10. undo/redo basic operations;
+11. continue interacting with the canvas while images load;
+12. display a debug overlay showing performance statistics.
+
+Once this works, benchmark it before implementing the full Prompt Modifier migration.
+
+---
+
+# 34. Priority Order
+
+When making architectural decisions, prioritize in this order:
+
+1. Canvas performance
+2. Scalability to thousands of entities
+3. Smooth interaction
+4. Correct resource/memory management
+5. Extensible node architecture
+6. Maintainable code
+7. Native Windows integration
+8. Visual polish
+
+Do not sacrifice performance architecture merely to make the first prototype visually polished.
+
+The prototype is successful if it proves that this architecture can become a significantly more scalable foundation than the current Electron canvas.
+
+Before writing substantial code, inspect the existing repository/environment, propose the concrete architecture and dependency choices, then begin implementing the prototype incrementally.
