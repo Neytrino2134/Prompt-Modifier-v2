@@ -39,6 +39,8 @@ set(SOURCES
     src/app/TaskQueueModal.cpp
     src/app/StatisticsModal.h
     src/app/StatisticsModal.cpp
+    src/app/HelpModal.h
+    src/app/HelpModal.cpp
     src/app/WelcomeScreenDialog.h
     src/app/WelcomeScreenDialog.cpp
     src/app/NodeInspectorDialog.h

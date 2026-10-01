@@ -7,6 +7,7 @@
 #include "StatisticsModal.h"
 #include "WelcomeScreenDialog.h"
 #include "ImageViewerModal.h"
+#include "HelpModal.h"
 #include "../commands/EntityCommands.h"
 #include "../services/GraphExecutionEngine.h"
 #include "../serialization/SceneSerializer.h"
@@ -235,6 +236,20 @@ void MainWindow::setupUI() {
     // 1. Left Tools Panel (Floating on left)
     m_leftToolsPanel = new UI::LeftToolsPanel(this);
     connect(m_leftToolsPanel, &UI::LeftToolsPanel::toolChanged, this, [this](UI::CanvasTool tool) {
+        if (m_canvasWidget->getActiveTool() != tool) {
+            m_canvasWidget->setActiveTool(tool);
+        }
+        QString toolName = "Edit";
+        if (tool == UI::CanvasTool::Cutter) toolName = "Cutter";
+        else if (tool == UI::CanvasTool::Selection) toolName = "Selection";
+        else if (tool == UI::CanvasTool::Reroute) toolName = "Reroute";
+        m_statusLabel->setText(QString("Tool active: %1").arg(toolName));
+    });
+
+    connect(m_canvasWidget, &UI::CanvasWidget::toolChanged, this, [this](UI::CanvasTool tool) {
+        if (m_leftToolsPanel->getActiveTool() != tool) {
+            m_leftToolsPanel->setActiveTool(tool);
+        }
         QString toolName = "Edit";
         if (tool == UI::CanvasTool::Cutter) toolName = "Cutter";
         else if (tool == UI::CanvasTool::Selection) toolName = "Selection";
@@ -470,7 +485,7 @@ void MainWindow::createMenus() {
 
     // Help Menu
     QMenu* helpMenu = mb->addMenu("&Help");
-    helpMenu->addAction("&Controls & Shortcuts...", this, &MainWindow::onShowHelp);
+    helpMenu->addAction("&Controls & Shortcuts...", this, &MainWindow::onShowHelp, QKeySequence::HelpContents);
     helpMenu->addAction("&About Prompt Modifier", [this]() {
         QMessageBox::about(this, "About Prompt Modifier Canvas",
             "<h3>Prompt Modifier - GPU Infinite Canvas</h3>"
@@ -606,23 +621,8 @@ void MainWindow::onOpenApiKeySettings() {
 }
 
 void MainWindow::onShowHelp() {
-    QMessageBox::information(this, "Controls & Shortcuts",
-        "<h3>Controls</h3>"
-        "<ul>"
-        "<li><b>Pan:</b> Middle Mouse Button Drag (or Alt + Left Drag)</li>"
-        "<li><b>Zoom:</b> Mouse Wheel (centered at cursor)</li>"
-        "<li><b>Select:</b> Left Click image</li>"
-        "<li><b>Multi-Select:</b> Ctrl + Left Click or Marquee Drag</li>"
-        "<li><b>Move:</b> Left Drag selected images</li>"
-        "<li><b>Delete:</b> Delete or Backspace key</li>"
-        "<li><b>Paste Image:</b> Ctrl + V</li>"
-        "<li><b>Import:</b> Drag files from Windows Explorer onto canvas</li>"
-        "<li><b>Undo / Redo:</b> Ctrl + Z / Ctrl + Y</li>"
-        "<li><b>Frame View:</b> F or Spacebar</li>"
-        "<li><b>Performance Stats:</b> F3</li>"
-        "<li><b>Benchmark:</b> Benchmark menu or Ctrl + B</li>"
-        "</ul>"
-    );
+    UI::HelpModal dlg(this);
+    dlg.exec();
 }
 
 void MainWindow::repositionOverlayPanels() {

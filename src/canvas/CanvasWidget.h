@@ -9,9 +9,11 @@
 #include <QElapsedTimer>
 #include <memory>
 #include <vector>
+#include <optional>
 
 #include "CanvasCamera.h"
 #include "CanvasScene.h"
+#include "../app/LeftToolsPanel.h"
 #include "../rendering/D3D11Device.h"
 #include "../rendering/ShaderManager.h"
 #include "../rendering/TextureManager.h"
@@ -62,6 +64,9 @@ public:
     float getCurrentFps() const { return m_currentFps; }
     float getCurrentFrameTimeMs() const { return m_currentFrameTimeMs; }
 
+    void setActiveTool(CanvasTool tool);
+    CanvasTool getActiveTool() const { return m_currentTool; }
+
     void spawnNode(Canvas::NodeKind kind, const Canvas::Point2D& worldPos);
     void showContextMenu(const QPoint& screenPos, const Canvas::Point2D& worldPos);
     void openNodeInspector(std::shared_ptr<Canvas::NodeEntity> node);
@@ -71,6 +76,7 @@ public:
 signals:
     void statusMessageChanged(const QString& msg);
     void zoomChanged(float zoom);
+    void toolChanged(CanvasTool tool);
     void quickSearchRequested(const QPoint& screenPos, const Canvas::Point2D& worldPos);
 
 protected:
@@ -85,6 +91,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
+    void keyReleaseEvent(QKeyEvent* event) override;
 
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dragMoveEvent(QDragMoveEvent* event) override;
@@ -145,6 +152,13 @@ private:
     Canvas::Point2D m_connectingCurrentWorldPos;
     DirectX::XMFLOAT4 m_connectingColor{0.0f, 0.82f, 1.0f, 1.0f};
 
+    CanvasTool m_currentTool{CanvasTool::Edit};
+    std::optional<CanvasTool> m_savedTool;
+    bool m_isSpacePanning{false};
+    bool m_isCutting{false};
+    Canvas::Point2D m_cutStartWorldPos{0, 0};
+    Canvas::Point2D m_cutEndWorldPos{0, 0};
+    std::vector<QPoint> m_cutScreenTrail;
     bool m_d3dInitialized{false};
 };
 
