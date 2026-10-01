@@ -7,6 +7,11 @@ BottomNodeDock::BottomNodeDock(QWidget* parent)
     setupUi();
 }
 
+void BottomNodeDock::paintEvent(QPaintEvent* event) {
+    Q_UNUSED(event);
+    // Never paint parent container background to keep surrounding canvas 100% transparent
+}
+
 bool BottomNodeDock::isGroupVisible(DockGroupType group, ToolbarViewMode mode) const {
     switch (mode) {
     case ToolbarViewMode::Simple:
@@ -65,7 +70,6 @@ void BottomNodeDock::setViewMode(ToolbarViewMode mode) {
             m_groups[i].container->setVisible(visible);
         }
         if (m_groups[i].separator) {
-            // Check if subsequent groups are visible before displaying separator
             bool hasNextVisible = false;
             for (size_t j = i + 1; j < m_groups.size(); ++j) {
                 if (isGroupVisible(m_groups[j].type, mode)) {
@@ -92,8 +96,44 @@ void BottomNodeDock::setViewMode(ToolbarViewMode mode) {
     emit dockToggled();
 }
 
+void BottomNodeDock::toggleCompactControls() {
+    m_isControlsHidden = !m_isControlsHidden;
+
+    for (auto* btn : m_modeButtons) {
+        if (btn) btn->setVisible(!m_isControlsHidden);
+    }
+    if (m_miniSep) {
+        m_miniSep->setVisible(!m_isControlsHidden);
+    }
+
+    if (m_eyeBtn) {
+        m_eyeBtn->setIcon(VectorIcons::get(
+            m_isControlsHidden ? IconType::EyeOff : IconType::Eye,
+            14,
+            m_isControlsHidden ? "#0ea5e9" : "#94a3b8",
+            "#ffffff",
+            "#38bdf8"
+        ));
+        m_eyeBtn->setToolTip(m_isControlsHidden ? "Show View Modes" : "Hide View Modes");
+    }
+
+    // Toggle category text labels in main dock
+    for (auto& g : m_groups) {
+        if (g.titleLabel) {
+            g.titleLabel->setVisible(!m_isControlsHidden);
+        }
+    }
+
+    if (m_topPillWidget) m_topPillWidget->adjustSize();
+    if (m_mainDockWidget) m_mainDockWidget->adjustSize();
+    adjustSize();
+    emit dockToggled();
+}
+
 void BottomNodeDock::setupUi() {
     setAttribute(Qt::WA_TranslucentBackground, true);
+    setAttribute(Qt::WA_NoSystemBackground, true);
+    setAutoFillBackground(false);
     setStyleSheet("background: transparent; border: none;");
 
     auto* rootLayout = new QVBoxLayout(this);
@@ -147,6 +187,7 @@ void BottomNodeDock::setupUi() {
         setViewMode(ToolbarViewMode::Full);
     });
     topLayout->addWidget(fullViewBtn);
+    m_modeButtons.push_back(fullViewBtn);
 
     // Button 2: Simple View
     auto* simpleViewBtn = new QPushButton(m_topPillWidget);
@@ -154,13 +195,14 @@ void BottomNodeDock::setupUi() {
     simpleViewBtn->setIconSize(QSize(14, 14));
     simpleViewBtn->setToolTip("Simple View (Catalog, General, Input, Output, AI Tools, 3D, File)");
     simpleViewBtn->setCheckable(true);
-    simpleViewBtn->setChecked(true); // Default simple
+    simpleViewBtn->setChecked(true);
     simpleViewBtn->setCursor(Qt::PointingHandCursor);
     m_topModeGroup->addButton(simpleViewBtn, static_cast<int>(ToolbarViewMode::Simple));
     connect(simpleViewBtn, &QPushButton::clicked, this, [this]() {
         setViewMode(ToolbarViewMode::Simple);
     });
     topLayout->addWidget(simpleViewBtn);
+    m_modeButtons.push_back(simpleViewBtn);
 
     // Button 3: Analysis View
     auto* analysisViewBtn = new QPushButton(m_topPillWidget);
@@ -174,6 +216,7 @@ void BottomNodeDock::setupUi() {
         setViewMode(ToolbarViewMode::Analysis);
     });
     topLayout->addWidget(analysisViewBtn);
+    m_modeButtons.push_back(analysisViewBtn);
 
     // Button 4: Video View
     auto* videoViewBtn = new QPushButton(m_topPillWidget);
@@ -187,6 +230,7 @@ void BottomNodeDock::setupUi() {
         setViewMode(ToolbarViewMode::Video);
     });
     topLayout->addWidget(videoViewBtn);
+    m_modeButtons.push_back(videoViewBtn);
 
     // Button 5: Characters View
     auto* charViewBtn = new QPushButton(m_topPillWidget);
@@ -200,40 +244,44 @@ void BottomNodeDock::setupUi() {
         setViewMode(ToolbarViewMode::Characters);
     });
     topLayout->addWidget(charViewBtn);
+    m_modeButtons.push_back(charViewBtn);
 
-    // Eye button (preview)
-    auto* topEyeBtn = new QPushButton(m_topPillWidget);
-    topEyeBtn->setIcon(VectorIcons::get(IconType::Eye, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
-    topEyeBtn->setIconSize(QSize(14, 14));
-    topEyeBtn->setToolTip("Media Preview");
-    topEyeBtn->setCursor(Qt::PointingHandCursor);
-    connect(topEyeBtn, &QPushButton::clicked, this, [this]() {
-        emit spawnNodeRequested(Canvas::NodeKind::MediaViewer);
-    });
-    topLayout->addWidget(topEyeBtn);
+    m_miniSep = new QFrame(m_topPillWidget);
+    m_miniSep->setFrameShape(QFrame::VLine);
+    m_miniSep->setStyleSheet("background-color: rgba(55, 68, 92, 0.6); max-width: 1px; margin: 2px 1px;");
+    topLayout->addWidget(m_miniSep);
 
-    auto* miniSep = new QFrame(m_topPillWidget);
-    miniSep->setFrameShape(QFrame::VLine);
-    miniSep->setStyleSheet("background-color: rgba(55, 68, 92, 0.6); max-width: 1px; margin: 2px 1px;");
-    topLayout->addWidget(miniSep);
+    // Eye button: Toggle show/hide view modes
+    m_eyeBtn = new QPushButton(m_topPillWidget);
+    m_eyeBtn->setIcon(VectorIcons::get(IconType::Eye, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
+    m_eyeBtn->setIconSize(QSize(14, 14));
+    m_eyeBtn->setToolTip("Hide View Modes");
+    m_eyeBtn->setCursor(Qt::PointingHandCursor);
+    connect(m_eyeBtn, &QPushButton::clicked, this, &BottomNodeDock::toggleCompactControls);
+    topLayout->addWidget(m_eyeBtn);
+
+    auto* collapseSep = new QFrame(m_topPillWidget);
+    collapseSep->setFrameShape(QFrame::VLine);
+    collapseSep->setStyleSheet("background-color: rgba(55, 68, 92, 0.6); max-width: 1px; margin: 2px 1px;");
+    topLayout->addWidget(collapseSep);
 
     // Collapse toggle button
-    auto* topCollapseBtn = new QPushButton(m_topPillWidget);
-    topCollapseBtn->setIcon(VectorIcons::get(IconType::ChevronDown, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
-    topCollapseBtn->setIconSize(QSize(12, 12));
-    topCollapseBtn->setToolTip("Collapse Node Palette");
-    topCollapseBtn->setCursor(Qt::PointingHandCursor);
-    connect(topCollapseBtn, &QPushButton::clicked, this, [this, topCollapseBtn]() {
+    m_collapseBtn = new QPushButton(m_topPillWidget);
+    m_collapseBtn->setIcon(VectorIcons::get(IconType::ChevronDown, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
+    m_collapseBtn->setIconSize(QSize(12, 12));
+    m_collapseBtn->setToolTip("Collapse Node Palette");
+    m_collapseBtn->setCursor(Qt::PointingHandCursor);
+    connect(m_collapseBtn, &QPushButton::clicked, this, [this]() {
         if (m_mainDockWidget) {
             bool willShow = !m_mainDockWidget->isVisible();
             m_mainDockWidget->setVisible(willShow);
-            topCollapseBtn->setIcon(VectorIcons::get(willShow ? IconType::ChevronDown : IconType::ChevronUp, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
-            topCollapseBtn->setToolTip(willShow ? "Collapse Node Palette" : "Expand Node Palette");
+            m_collapseBtn->setIcon(VectorIcons::get(willShow ? IconType::ChevronDown : IconType::ChevronUp, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
+            m_collapseBtn->setToolTip(willShow ? "Collapse Node Palette" : "Expand Node Palette");
             adjustSize();
             emit dockToggled();
         }
     });
-    topLayout->addWidget(topCollapseBtn);
+    topLayout->addWidget(m_collapseBtn);
 
     rootLayout->addWidget(m_topPillWidget, 0, Qt::AlignCenter);
 
@@ -361,7 +409,8 @@ void BottomNodeDock::setupUi() {
 }
 
 void BottomNodeDock::addGroupWithSeparator(DockGroupType groupType, const QString& title, const QList<QWidget*>& buttons, QHBoxLayout* mainLayout) {
-    auto* container = createGroup(title, buttons);
+    QLabel* outLabel = nullptr;
+    auto* container = createGroup(title, buttons, &outLabel);
     mainLayout->addWidget(container);
 
     auto* sep = new QFrame(m_mainDockWidget);
@@ -369,10 +418,10 @@ void BottomNodeDock::addGroupWithSeparator(DockGroupType groupType, const QStrin
     sep->setStyleSheet("background-color: rgba(45, 55, 75, 0.6); max-width: 1px; margin: 4px 1px;");
     mainLayout->addWidget(sep);
 
-    m_groups.push_back({groupType, container, sep});
+    m_groups.push_back({groupType, container, outLabel, sep});
 }
 
-QWidget* BottomNodeDock::createGroup(const QString& title, const QList<QWidget*>& buttons) {
+QWidget* BottomNodeDock::createGroup(const QString& title, const QList<QWidget*>& buttons, QLabel** outLabel) {
     auto* container = new QWidget(m_mainDockWidget);
     auto* col = new QVBoxLayout(container);
     col->setContentsMargins(1, 0, 1, 0);
@@ -381,6 +430,7 @@ QWidget* BottomNodeDock::createGroup(const QString& title, const QList<QWidget*>
     auto* lbl = new QLabel(title, container);
     lbl->setAlignment(Qt::AlignCenter);
     col->addWidget(lbl);
+    if (outLabel) *outLabel = lbl;
 
     auto* row = new QHBoxLayout();
     row->setContentsMargins(0, 0, 0, 0);

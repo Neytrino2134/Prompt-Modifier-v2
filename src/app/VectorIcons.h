@@ -24,6 +24,7 @@ enum class IconType {
     Document,
     PromptDoc,
     Eye,
+    EyeOff,
     LetterT,
     Image,
     VideoPlay,

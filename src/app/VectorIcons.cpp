@@ -78,6 +78,14 @@ QString VectorIcons::getSvgTemplate(IconType type) {
             <circle cx="12" cy="12" r="3.2" stroke="COLOR" stroke-width="1.8"/>
         </svg>)";
 
+    case IconType::EyeOff:
+        // Eye with slash
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M2.5 12 C5.5 6 18.5 6 21.5 12 C18.5 18 5.5 18 2.5 12 Z" stroke="COLOR" stroke-width="1.8" stroke-linejoin="round"/>
+            <circle cx="12" cy="12" r="3.2" stroke="COLOR" stroke-width="1.8"/>
+            <line x1="3.5" y1="3.5" x2="20.5" y2="20.5" stroke="COLOR" stroke-width="2" stroke-linecap="round"/>
+        </svg>)";
+
     case IconType::LetterT:
         // Typography T
         return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">

@@ -12,7 +12,6 @@
 #include <QFrame>
 #include <QButtonGroup>
 #include <vector>
-#include <unordered_map>
 #include "VectorIcons.h"
 #include "../canvas/NodeEntity.h"
 
@@ -62,23 +61,33 @@ signals:
     void loadRequested();
     void dockToggled();
 
+protected:
+    void paintEvent(QPaintEvent* event) override;
+
 private:
     void setupUi();
-    QWidget* createGroup(const QString& title, const QList<QWidget*>& buttons);
+    QWidget* createGroup(const QString& title, const QList<QWidget*>& buttons, QLabel** outLabel);
     QPushButton* createNodeBtn(IconType iconType, const QString& title, Canvas::NodeKind kind, const QString& tooltip = "");
     QPushButton* createActionBtn(IconType iconType, const QString& title, const QString& tooltip = "");
     bool isGroupVisible(DockGroupType group, ToolbarViewMode mode) const;
     void addGroupWithSeparator(DockGroupType groupType, const QString& title, const QList<QWidget*>& buttons, QHBoxLayout* mainLayout);
+    void toggleCompactControls();
 
     ToolbarViewMode m_currentMode{ToolbarViewMode::Simple};
+    bool m_isControlsHidden{false};
 
     QWidget* m_topPillWidget{nullptr};
     QWidget* m_mainDockWidget{nullptr};
     QButtonGroup* m_topModeGroup{nullptr};
+    std::vector<QPushButton*> m_modeButtons;
+    QFrame* m_miniSep{nullptr};
+    QPushButton* m_eyeBtn{nullptr};
+    QPushButton* m_collapseBtn{nullptr};
 
     struct GroupItem {
         DockGroupType type;
         QWidget* container{nullptr};
+        QLabel* titleLabel{nullptr};
         QWidget* separator{nullptr};
     };
     std::vector<GroupItem> m_groups;
