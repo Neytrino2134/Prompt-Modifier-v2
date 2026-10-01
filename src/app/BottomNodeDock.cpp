@@ -1,5 +1,4 @@
 #include "BottomNodeDock.h"
-#include <QButtonGroup>
 
 namespace UI {
 
@@ -8,22 +7,107 @@ BottomNodeDock::BottomNodeDock(QWidget* parent)
     setupUi();
 }
 
+bool BottomNodeDock::isGroupVisible(DockGroupType group, ToolbarViewMode mode) const {
+    switch (mode) {
+    case ToolbarViewMode::Simple:
+        return (group == DockGroupType::Catalog ||
+                group == DockGroupType::General ||
+                group == DockGroupType::Input ||
+                group == DockGroupType::Output ||
+                group == DockGroupType::AiTools ||
+                group == DockGroupType::ThreeD ||
+                group == DockGroupType::Games ||
+                group == DockGroupType::File);
+
+    case ToolbarViewMode::Analysis:
+        return (group == DockGroupType::Catalog ||
+                group == DockGroupType::General ||
+                group == DockGroupType::Input ||
+                group == DockGroupType::Processing ||
+                group == DockGroupType::Output ||
+                group == DockGroupType::AiTools ||
+                group == DockGroupType::Games ||
+                group == DockGroupType::File);
+
+    case ToolbarViewMode::Video:
+        return (group == DockGroupType::Catalog ||
+                group == DockGroupType::General ||
+                group == DockGroupType::Input ||
+                group == DockGroupType::Output ||
+                group == DockGroupType::AiTools ||
+                group == DockGroupType::Scripts ||
+                group == DockGroupType::Video ||
+                group == DockGroupType::Games ||
+                group == DockGroupType::File);
+
+    case ToolbarViewMode::Characters:
+        return (group == DockGroupType::Catalog ||
+                group == DockGroupType::General ||
+                group == DockGroupType::Input ||
+                group == DockGroupType::Character ||
+                group == DockGroupType::Output ||
+                group == DockGroupType::AiTools ||
+                group == DockGroupType::Games ||
+                group == DockGroupType::File);
+
+    case ToolbarViewMode::Full:
+    default:
+        return true;
+    }
+}
+
+void BottomNodeDock::setViewMode(ToolbarViewMode mode) {
+    m_currentMode = mode;
+
+    for (size_t i = 0; i < m_groups.size(); ++i) {
+        bool visible = isGroupVisible(m_groups[i].type, mode);
+        if (m_groups[i].container) {
+            m_groups[i].container->setVisible(visible);
+        }
+        if (m_groups[i].separator) {
+            // Check if subsequent groups are visible before displaying separator
+            bool hasNextVisible = false;
+            for (size_t j = i + 1; j < m_groups.size(); ++j) {
+                if (isGroupVisible(m_groups[j].type, mode)) {
+                    hasNextVisible = true;
+                    break;
+                }
+            }
+            m_groups[i].separator->setVisible(visible && hasNextVisible);
+        }
+    }
+
+    if (m_topModeGroup) {
+        auto* btn = m_topModeGroup->button(static_cast<int>(mode));
+        if (btn && !btn->isChecked()) {
+            const QSignalBlocker blocker(m_topModeGroup);
+            btn->setChecked(true);
+        }
+    }
+
+    if (m_mainDockWidget) {
+        m_mainDockWidget->adjustSize();
+    }
+    adjustSize();
+    emit dockToggled();
+}
+
 void BottomNodeDock::setupUi() {
-    setAttribute(Qt::WA_StyledBackground, true);
-    setStyleSheet("background: transparent;");
+    setAttribute(Qt::WA_TranslucentBackground, true);
+    setStyleSheet("background: transparent; border: none;");
 
     auto* rootLayout = new QVBoxLayout(this);
     rootLayout->setContentsMargins(0, 0, 0, 0);
-    rootLayout->setSpacing(4);
+    rootLayout->setSpacing(3);
     rootLayout->setAlignment(Qt::AlignHCenter | Qt::AlignBottom);
 
-    // 1. Top Mini Pill Switcher (Matching reference image)
+    // 1. Top Mini Pill Switcher
     m_topPillWidget = new QWidget(this);
     m_topPillWidget->setAttribute(Qt::WA_StyledBackground, true);
     m_topPillWidget->setStyleSheet(
         "QWidget {"
-        "  background-color: rgba(18, 24, 36, 0.95);"
-        "  border: 1px solid rgba(45, 55, 75, 0.8);"
+        "  background-color: rgba(18, 24, 38, 0.94);"
+        "  border: 1px solid rgba(45, 55, 75, 0.85);"
         "  border-radius: 6px;"
         "}"
         "QPushButton {"
@@ -48,58 +132,77 @@ void BottomNodeDock::setupUi() {
     topLayout->setContentsMargins(4, 2, 4, 2);
     topLayout->setSpacing(3);
 
-    auto* topGroup = new QButtonGroup(this);
-    topGroup->setExclusive(true);
+    m_topModeGroup = new QButtonGroup(this);
+    m_topModeGroup->setExclusive(true);
 
-    auto* topCatBtn = new QPushButton(this);
-    topCatBtn->setIcon(VectorIcons::get(IconType::Grid2x2, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
-    topCatBtn->setIconSize(QSize(14, 14));
-    topCatBtn->setToolTip("Catalog / Grid View");
-    topCatBtn->setCheckable(true);
-    topCatBtn->setCursor(Qt::PointingHandCursor);
-    connect(topCatBtn, &QPushButton::clicked, this, &BottomNodeDock::openCatalogRequested);
-    topGroup->addButton(topCatBtn);
-    topLayout->addWidget(topCatBtn);
-
-    auto* topNodesBtn = new QPushButton(this);
-    topNodesBtn->setIcon(VectorIcons::get(IconType::TwoCapsules, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
-    topNodesBtn->setIconSize(QSize(14, 14));
-    topNodesBtn->setToolTip("Node Palette");
-    topNodesBtn->setCheckable(true);
-    topNodesBtn->setChecked(true);
-    topNodesBtn->setCursor(Qt::PointingHandCursor);
-    topGroup->addButton(topNodesBtn);
-    topLayout->addWidget(topNodesBtn);
-
-    auto* topSearchBtn = new QPushButton(this);
-    topSearchBtn->setIcon(VectorIcons::get(IconType::Search, 13, "#94a3b8", "#ffffff", "#f1f5f9"));
-    topSearchBtn->setIconSize(QSize(13, 13));
-    topSearchBtn->setToolTip("Quick Search / Add Node (Tab)");
-    topSearchBtn->setCursor(Qt::PointingHandCursor);
-    connect(topSearchBtn, &QPushButton::clicked, this, &BottomNodeDock::openSearchRequested);
-    topLayout->addWidget(topSearchBtn);
-
-    auto* topVidBtn = new QPushButton(this);
-    topVidBtn->setIcon(VectorIcons::get(IconType::VideoCamera, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
-    topVidBtn->setIconSize(QSize(14, 14));
-    topVidBtn->setToolTip("Video Nodes");
-    topVidBtn->setCursor(Qt::PointingHandCursor);
-    connect(topVidBtn, &QPushButton::clicked, this, [this]() {
-        emit spawnNodeRequested(Canvas::NodeKind::VideoOutput);
+    // Button 1: Full View (All Tools)
+    auto* fullViewBtn = new QPushButton(m_topPillWidget);
+    fullViewBtn->setIcon(VectorIcons::get(IconType::Grid2x2, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
+    fullViewBtn->setIconSize(QSize(14, 14));
+    fullViewBtn->setToolTip("Full View (All Tools)");
+    fullViewBtn->setCheckable(true);
+    fullViewBtn->setCursor(Qt::PointingHandCursor);
+    m_topModeGroup->addButton(fullViewBtn, static_cast<int>(ToolbarViewMode::Full));
+    connect(fullViewBtn, &QPushButton::clicked, this, [this]() {
+        setViewMode(ToolbarViewMode::Full);
     });
-    topLayout->addWidget(topVidBtn);
+    topLayout->addWidget(fullViewBtn);
 
-    auto* topUserBtn = new QPushButton(this);
-    topUserBtn->setIcon(VectorIcons::get(IconType::User, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
-    topUserBtn->setIconSize(QSize(14, 14));
-    topUserBtn->setToolTip("Character Nodes");
-    topUserBtn->setCursor(Qt::PointingHandCursor);
-    connect(topUserBtn, &QPushButton::clicked, this, [this]() {
-        emit spawnNodeRequested(Canvas::NodeKind::CharacterCard);
+    // Button 2: Simple View
+    auto* simpleViewBtn = new QPushButton(m_topPillWidget);
+    simpleViewBtn->setIcon(VectorIcons::get(IconType::TwoCapsules, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
+    simpleViewBtn->setIconSize(QSize(14, 14));
+    simpleViewBtn->setToolTip("Simple View (Catalog, General, Input, Output, AI Tools, 3D, File)");
+    simpleViewBtn->setCheckable(true);
+    simpleViewBtn->setChecked(true); // Default simple
+    simpleViewBtn->setCursor(Qt::PointingHandCursor);
+    m_topModeGroup->addButton(simpleViewBtn, static_cast<int>(ToolbarViewMode::Simple));
+    connect(simpleViewBtn, &QPushButton::clicked, this, [this]() {
+        setViewMode(ToolbarViewMode::Simple);
     });
-    topLayout->addWidget(topUserBtn);
+    topLayout->addWidget(simpleViewBtn);
 
-    auto* topEyeBtn = new QPushButton(this);
+    // Button 3: Analysis View
+    auto* analysisViewBtn = new QPushButton(m_topPillWidget);
+    analysisViewBtn->setIcon(VectorIcons::get(IconType::Search, 13, "#94a3b8", "#ffffff", "#f1f5f9"));
+    analysisViewBtn->setIconSize(QSize(13, 13));
+    analysisViewBtn->setToolTip("Analysis View (Simple + Processing)");
+    analysisViewBtn->setCheckable(true);
+    analysisViewBtn->setCursor(Qt::PointingHandCursor);
+    m_topModeGroup->addButton(analysisViewBtn, static_cast<int>(ToolbarViewMode::Analysis));
+    connect(analysisViewBtn, &QPushButton::clicked, this, [this]() {
+        setViewMode(ToolbarViewMode::Analysis);
+    });
+    topLayout->addWidget(analysisViewBtn);
+
+    // Button 4: Video View
+    auto* videoViewBtn = new QPushButton(m_topPillWidget);
+    videoViewBtn->setIcon(VectorIcons::get(IconType::VideoCamera, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
+    videoViewBtn->setIconSize(QSize(14, 14));
+    videoViewBtn->setToolTip("Video View (Simple + Scripts & Video)");
+    videoViewBtn->setCheckable(true);
+    videoViewBtn->setCursor(Qt::PointingHandCursor);
+    m_topModeGroup->addButton(videoViewBtn, static_cast<int>(ToolbarViewMode::Video));
+    connect(videoViewBtn, &QPushButton::clicked, this, [this]() {
+        setViewMode(ToolbarViewMode::Video);
+    });
+    topLayout->addWidget(videoViewBtn);
+
+    // Button 5: Characters View
+    auto* charViewBtn = new QPushButton(m_topPillWidget);
+    charViewBtn->setIcon(VectorIcons::get(IconType::User, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
+    charViewBtn->setIconSize(QSize(14, 14));
+    charViewBtn->setToolTip("Characters View (Simple + Characters)");
+    charViewBtn->setCheckable(true);
+    charViewBtn->setCursor(Qt::PointingHandCursor);
+    m_topModeGroup->addButton(charViewBtn, static_cast<int>(ToolbarViewMode::Characters));
+    connect(charViewBtn, &QPushButton::clicked, this, [this]() {
+        setViewMode(ToolbarViewMode::Characters);
+    });
+    topLayout->addWidget(charViewBtn);
+
+    // Eye button (preview)
+    auto* topEyeBtn = new QPushButton(m_topPillWidget);
     topEyeBtn->setIcon(VectorIcons::get(IconType::Eye, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
     topEyeBtn->setIconSize(QSize(14, 14));
     topEyeBtn->setToolTip("Media Preview");
@@ -109,12 +212,13 @@ void BottomNodeDock::setupUi() {
     });
     topLayout->addWidget(topEyeBtn);
 
-    auto* miniSep = new QFrame(this);
+    auto* miniSep = new QFrame(m_topPillWidget);
     miniSep->setFrameShape(QFrame::VLine);
     miniSep->setStyleSheet("background-color: rgba(55, 68, 92, 0.6); max-width: 1px; margin: 2px 1px;");
     topLayout->addWidget(miniSep);
 
-    auto* topCollapseBtn = new QPushButton(this);
+    // Collapse toggle button
+    auto* topCollapseBtn = new QPushButton(m_topPillWidget);
     topCollapseBtn->setIcon(VectorIcons::get(IconType::ChevronDown, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
     topCollapseBtn->setIconSize(QSize(12, 12));
     topCollapseBtn->setToolTip("Collapse Node Palette");
@@ -133,7 +237,7 @@ void BottomNodeDock::setupUi() {
 
     rootLayout->addWidget(m_topPillWidget, 0, Qt::AlignCenter);
 
-    // 2. Main Dock Widget (Matching reference image)
+    // 2. Main Dock Widget
     m_mainDockWidget = new QWidget(this);
     m_mainDockWidget->setAttribute(Qt::WA_StyledBackground, true);
     m_mainDockWidget->setStyleSheet(
@@ -174,7 +278,7 @@ void BottomNodeDock::setupUi() {
     mainLayout->setContentsMargins(8, 4, 8, 5);
     mainLayout->setSpacing(6);
 
-    // Group 1: CATALOG
+    // 1. CATALOG Group
     auto* searchBtn = createActionBtn(IconType::Search, "Quick Search (Tab)", "Search & add any node");
     connect(searchBtn, &QPushButton::clicked, this, &BottomNodeDock::openSearchRequested);
     auto* catBtn = createActionBtn(IconType::Lines, "Catalog View", "Open prompt & nodes catalog");
@@ -182,70 +286,94 @@ void BottomNodeDock::setupUi() {
     auto* histBtn = createActionBtn(IconType::Clock, "Generation History (Ctrl+H)", "Open generation history");
     connect(histBtn, &QPushButton::clicked, this, &BottomNodeDock::openHistoryRequested);
     auto* noteBtn = createNodeBtn(IconType::Document, "Sticky Note", Canvas::NodeKind::Note, "Sticky workflow note");
-    mainLayout->addWidget(createGroup("CATALOG", {searchBtn, catBtn, histBtn, noteBtn}));
+    addGroupWithSeparator(DockGroupType::Catalog, "CATALOG", {searchBtn, catBtn, histBtn, noteBtn}, mainLayout);
 
-    auto addSep = [this, mainLayout]() {
-        auto* sep = new QFrame(this);
-        sep->setFrameShape(QFrame::VLine);
-        sep->setStyleSheet("background-color: rgba(45, 55, 75, 0.6); max-width: 1px; margin: 4px 1px;");
-        mainLayout->addWidget(sep);
-    };
+    // 2. GENERAL Group
+    auto* promptDocBtn = createNodeBtn(IconType::PromptDoc, "Note / Prompt Doc", Canvas::NodeKind::Note, "Text note & documentation");
+    auto* dataReaderBtn = createNodeBtn(IconType::Eye, "Data Reader", Canvas::NodeKind::DataReader, "JSON / CSV data reader");
+    addGroupWithSeparator(DockGroupType::General, "GENERAL", {promptDocBtn, dataReaderBtn}, mainLayout);
 
-    addSep();
-
-    // Group 2: GENERAL
-    auto* promptProcBtn = createNodeBtn(IconType::PromptDoc, "Prompt Processor", Canvas::NodeKind::PromptProcessor, "Combines base, modifiers & style");
-    auto* imgAnalyzerBtn = createNodeBtn(IconType::Eye, "Image Analyzer", Canvas::NodeKind::ImageAnalyzer, "Gemini vision descriptor analyzer");
-    mainLayout->addWidget(createGroup("GENERAL", {promptProcBtn, imgAnalyzerBtn}));
-
-    addSep();
-
-    // Group 3: INPUT
+    // 3. INPUT Group
     auto* textInBtn = createNodeBtn(IconType::LetterT, "Text Input", Canvas::NodeKind::TextInput, "Base text prompt input");
     auto* imgInBtn = createNodeBtn(IconType::Image, "Image Input", Canvas::NodeKind::ImageInput, "Image file input & dropzone");
     auto* mediaViewerBtn = createNodeBtn(IconType::VideoPlay, "Media Viewer", Canvas::NodeKind::MediaViewer, "Media viewer & inspector");
     auto* promptSeqBtn = createNodeBtn(IconType::Stack, "Prompt Sequence", Canvas::NodeKind::PromptSequenceEditor, "Sequential prompt animator");
-    mainLayout->addWidget(createGroup("INPUT", {textInBtn, imgInBtn, mediaViewerBtn, promptSeqBtn}));
+    addGroupWithSeparator(DockGroupType::Input, "INPUT", {textInBtn, imgInBtn, mediaViewerBtn, promptSeqBtn}, mainLayout);
 
-    addSep();
+    // 4. PROCESSING Group
+    auto* imgAnalyzerBtn = createNodeBtn(IconType::Search, "Image Analyzer", Canvas::NodeKind::ImageAnalyzer, "Gemini vision descriptor analyzer");
+    auto* promptAnalyzerBtn = createNodeBtn(IconType::Lines, "Prompt Analyzer", Canvas::NodeKind::PromptAnalyzer, "Token weights & quality analyzer");
+    auto* promptProcBtn = createNodeBtn(IconType::PromptDoc, "Prompt Processor", Canvas::NodeKind::PromptProcessor, "Combines base, modifiers & style");
+    addGroupWithSeparator(DockGroupType::Processing, "PROCESSING", {imgAnalyzerBtn, promptAnalyzerBtn, promptProcBtn}, mainLayout);
 
-    // Group 4: OUTPUT
+    // 5. CHARACTER Group
+    auto* charGenBtn = createNodeBtn(IconType::User, "Character Generator", Canvas::NodeKind::CharacterGenerator, "Consistent character sheets");
+    auto* charAnalyzerBtn = createNodeBtn(IconType::User, "Character Analyzer", Canvas::NodeKind::CharacterAnalyzer, "Extracts facial & outfit traits");
+    auto* charCardBtn = createNodeBtn(IconType::Document, "Character Card", Canvas::NodeKind::CharacterCard, "Character card profile");
+    auto* poseBtn = createNodeBtn(IconType::Gamepad, "Pose Creator", Canvas::NodeKind::PoseCreator, "OpenPose skeletal reference");
+    addGroupWithSeparator(DockGroupType::Character, "CHARACTER", {charGenBtn, charAnalyzerBtn, charCardBtn, poseBtn}, mainLayout);
+
+    // 6. OUTPUT Group
     auto* imgOutBtn = createNodeBtn(IconType::Camera, "Image Output", Canvas::NodeKind::ImageOutput, "Imagen 3 generation output");
     auto* imgEditorBtn = createNodeBtn(IconType::CropPen, "AI Image Editor", Canvas::NodeKind::ImageEditor, "Dual-slot inpainting, blend & outpainting");
     auto* imgSeqBtn = createNodeBtn(IconType::FilmReel, "Image Sequence", Canvas::NodeKind::ImageSequenceGenerator, "Frame sequence generator");
-    auto* charAnalyzerBtn = createNodeBtn(IconType::LetterA, "Character Analyzer", Canvas::NodeKind::CharacterAnalyzer, "Extracts facial & outfit traits");
-    auto* transBtn = createNodeBtn(IconType::MoreDots, "AI Translator & Tools", Canvas::NodeKind::Translator, "Auto prompt translation & tools");
-    mainLayout->addWidget(createGroup("OUTPUT", {imgOutBtn, imgEditorBtn, imgSeqBtn, charAnalyzerBtn, transBtn}));
+    auto* outAnalyzerBtn = createNodeBtn(IconType::LetterA, "Output Analyzer", Canvas::NodeKind::CharacterAnalyzer, "Output inspector");
+    auto* outToolsBtn = createNodeBtn(IconType::MoreDots, "AI Tools", Canvas::NodeKind::Translator, "Additional tool palette");
+    addGroupWithSeparator(DockGroupType::Output, "OUTPUT", {imgOutBtn, imgEditorBtn, imgSeqBtn, outAnalyzerBtn, outToolsBtn}, mainLayout);
 
-    addSep();
+    // 7. AI TOOLS Group
+    auto* transBtn = createNodeBtn(IconType::LetterA, "Translator", Canvas::NodeKind::Translator, "Auto prompt translation to English");
+    auto* chatBtn = createNodeBtn(IconType::MoreDots, "Gemini Chat", Canvas::NodeKind::GeminiChat, "Gemini 2.0 AI Assistant");
+    addGroupWithSeparator(DockGroupType::AiTools, "AI TOOLS", {transBtn, chatBtn}, mainLayout);
 
-    // Group 5: 3D MODELS
+    // 8. SCRIPTS Group
+    auto* scriptGenBtn = createNodeBtn(IconType::Document, "Script Generator", Canvas::NodeKind::PromptSequenceEditor, "Script generator");
+    auto* scriptViewBtn = createNodeBtn(IconType::CropPen, "Script Viewer", Canvas::NodeKind::MediaViewer, "Script viewer");
+    addGroupWithSeparator(DockGroupType::Scripts, "SCRIPTS", {scriptGenBtn, scriptViewBtn}, mainLayout);
+
+    // 9. VIDEO Group
+    auto* vidProcBtn = createNodeBtn(IconType::VideoCamera, "Video Prompt", Canvas::NodeKind::VideoPromptProcessor, "Video prompt & camera motion");
+    auto* vidOutBtn = createNodeBtn(IconType::VideoPlay, "Video Output", Canvas::NodeKind::VideoOutput, "Video generation pipeline");
+    auto* vidEditBtn = createNodeBtn(IconType::CropPen, "Video Editor", Canvas::NodeKind::VideoEditor, "Video transition & clip editor");
+    addGroupWithSeparator(DockGroupType::Video, "VIDEO", {vidProcBtn, vidOutBtn, vidEditBtn}, mainLayout);
+
+    // 10. 3D MODELS Group
     auto* threeDBtn = createNodeBtn(IconType::Cube3D, "3D Generator", Canvas::NodeKind::ThreeDGenerator, "3D model generator (Tripo/Meshy)");
-    mainLayout->addWidget(createGroup("3D MODELS", {threeDBtn}));
+    addGroupWithSeparator(DockGroupType::ThreeD, "3D MODELS", {threeDBtn}, mainLayout);
 
-    addSep();
+    // 11. GAMES Group
+    auto* gameBtn = createNodeBtn(IconType::Gamepad, "Mini-Games & Lounge", Canvas::NodeKind::PoseCreator, "Mini-games & lounge");
+    addGroupWithSeparator(DockGroupType::Games, "GAMES", {gameBtn}, mainLayout);
 
-    // Group 6: GAMES
-    auto* poseBtn = createNodeBtn(IconType::Gamepad, "Pose & Game Controller", Canvas::NodeKind::PoseCreator, "OpenPose skeletal & gaming reference");
-    mainLayout->addWidget(createGroup("GAMES", {poseBtn}));
-
-    addSep();
-
-    // Group 7: FILE
+    // 12. FILE Group
     auto* queueBtn = createActionBtn(IconType::ArchiveBox, "Task Queue (Ctrl+T)", "Active tasks & generation queue");
     connect(queueBtn, &QPushButton::clicked, this, &BottomNodeDock::openQueueRequested);
     auto* saveBtn = createActionBtn(IconType::Save, "Save Project (Ctrl+S)", "Save canvas project");
     connect(saveBtn, &QPushButton::clicked, this, &BottomNodeDock::saveRequested);
     auto* openBtn = createActionBtn(IconType::Folder, "Open Project (Ctrl+O)", "Open canvas project");
     connect(openBtn, &QPushButton::clicked, this, &BottomNodeDock::loadRequested);
-    mainLayout->addWidget(createGroup("FILE", {queueBtn, saveBtn, openBtn}));
+    addGroupWithSeparator(DockGroupType::File, "FILE", {queueBtn, saveBtn, openBtn}, mainLayout);
 
     rootLayout->addWidget(m_mainDockWidget);
-    adjustSize();
+
+    // Initialize to Simple View by default
+    setViewMode(ToolbarViewMode::Simple);
+}
+
+void BottomNodeDock::addGroupWithSeparator(DockGroupType groupType, const QString& title, const QList<QWidget*>& buttons, QHBoxLayout* mainLayout) {
+    auto* container = createGroup(title, buttons);
+    mainLayout->addWidget(container);
+
+    auto* sep = new QFrame(m_mainDockWidget);
+    sep->setFrameShape(QFrame::VLine);
+    sep->setStyleSheet("background-color: rgba(45, 55, 75, 0.6); max-width: 1px; margin: 4px 1px;");
+    mainLayout->addWidget(sep);
+
+    m_groups.push_back({groupType, container, sep});
 }
 
 QWidget* BottomNodeDock::createGroup(const QString& title, const QList<QWidget*>& buttons) {
-    auto* container = new QWidget(this);
+    auto* container = new QWidget(m_mainDockWidget);
     auto* col = new QVBoxLayout(container);
     col->setContentsMargins(1, 0, 1, 0);
     col->setSpacing(3);
@@ -267,7 +395,7 @@ QWidget* BottomNodeDock::createGroup(const QString& title, const QList<QWidget*>
 }
 
 QPushButton* BottomNodeDock::createNodeBtn(IconType iconType, const QString& title, Canvas::NodeKind kind, const QString& tooltip) {
-    auto* btn = new QPushButton(this);
+    auto* btn = new QPushButton(m_mainDockWidget);
     btn->setIcon(VectorIcons::get(iconType, 16, "#cbd5e1", "#ffffff", "#f1f5f9"));
     btn->setIconSize(QSize(16, 16));
     btn->setCursor(Qt::PointingHandCursor);
@@ -279,7 +407,7 @@ QPushButton* BottomNodeDock::createNodeBtn(IconType iconType, const QString& tit
 }
 
 QPushButton* BottomNodeDock::createActionBtn(IconType iconType, const QString& title, const QString& tooltip) {
-    auto* btn = new QPushButton(this);
+    auto* btn = new QPushButton(m_mainDockWidget);
     btn->setIcon(VectorIcons::get(iconType, 16, "#cbd5e1", "#ffffff", "#f1f5f9"));
     btn->setIconSize(QSize(16, 16));
     btn->setCursor(Qt::PointingHandCursor);

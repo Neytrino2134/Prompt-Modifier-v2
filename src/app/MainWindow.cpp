@@ -360,17 +360,13 @@ void MainWindow::setupUI() {
         );
     });
 
-    // Status bar setup
+    // Status bar setup (hidden for modern floating canvas HUD)
     QStatusBar* sbar = statusBar();
-    sbar->setStyleSheet("QStatusBar { background-color: #14161a; color: #a0a5b0; border-top: 1px solid #23272e; }");
+    sbar->hide();
 
     m_statusLabel = new QLabel("Ready. Drag images onto canvas or paste with Ctrl+V.", this);
     m_zoomLabel = new QLabel("Zoom: 100%", this);
     m_entityCountLabel = new QLabel("Entities: 0", this);
-
-    sbar->addWidget(m_statusLabel, 1);
-    sbar->addPermanentWidget(m_zoomLabel);
-    sbar->addPermanentWidget(m_entityCountLabel);
 
     connect(m_canvasWidget, &UI::CanvasWidget::statusMessageChanged, this, [this](const QString& msg) {
         m_statusLabel->setText(msg);
@@ -644,11 +640,11 @@ void MainWindow::repositionOverlayPanels() {
     int headerH = m_appHeader ? m_appHeader->height() : 40;
     int menuH = (m_customMenuBar && m_customMenuBar->isVisible()) ? m_customMenuBar->height() : 0;
     int topOffset = headerH + menuH;
-    int statusH = statusBar() ? statusBar()->height() : 24;
+    int bottomMargin = 16;
 
     // 1. Left Tools Panel
     if (m_leftToolsPanel) {
-        int leftY = topOffset + 20;
+        int leftY = topOffset + 16;
         m_leftToolsPanel->move(16, leftY);
         m_leftToolsPanel->raise();
     }
@@ -656,7 +652,7 @@ void MainWindow::repositionOverlayPanels() {
     // 2. View Controls Bar (Bottom Left)
     if (m_viewControlsBar) {
         m_viewControlsBar->adjustSize();
-        int vcY = winH - statusH - m_viewControlsBar->height() - 14;
+        int vcY = winH - m_viewControlsBar->height() - bottomMargin;
         m_viewControlsBar->move(16, vcY);
         m_viewControlsBar->raise();
     }
@@ -665,7 +661,7 @@ void MainWindow::repositionOverlayPanels() {
     if (m_bottomNodeDock) {
         m_bottomNodeDock->adjustSize();
         int dockX = (winW - m_bottomNodeDock->width()) / 2;
-        int dockY = winH - statusH - m_bottomNodeDock->height() - 14;
+        int dockY = winH - m_bottomNodeDock->height() - bottomMargin;
         m_bottomNodeDock->move(dockX, dockY);
         m_bottomNodeDock->raise();
     }
@@ -674,7 +670,7 @@ void MainWindow::repositionOverlayPanels() {
     if (m_bottomMediaDock && m_bottomMediaDock->isVisible()) {
         int mediaW = 460;
         int mediaX = winW - mediaW - 16;
-        int mediaY = winH - statusH - m_bottomMediaDock->height() - 14;
+        int mediaY = winH - m_bottomMediaDock->height() - bottomMargin;
         m_bottomMediaDock->resize(mediaW, m_bottomMediaDock->height());
         m_bottomMediaDock->move(mediaX, mediaY);
         m_bottomMediaDock->raise();
