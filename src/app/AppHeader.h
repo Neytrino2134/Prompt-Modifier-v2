@@ -65,6 +65,11 @@ signals:
     void pollBatchRequested();
     void debugConsoleRequested();
 
+protected:
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private slots:
     void onModePillClicked();
     void onPinClicked();

@@ -21,13 +21,25 @@
 #include <QStyleFactory>
 #include <QStandardPaths>
 #include <QDir>
+#include <QKeyEvent>
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <windowsx.h>
+#endif
 
 namespace App {
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent) {
     setWindowTitle("Prompt Modifier - GPU Infinite Canvas");
+    setWindowFlags(Qt::FramelessWindowHint | Qt::WindowMinMaxButtonsHint | Qt::WindowSystemMenuHint);
     resize(1400, 900);
+
+    qApp->installEventFilter(this);
 
     setupUI();
     createMenus();
@@ -73,7 +85,56 @@ void MainWindow::setupUI() {
     m_appHeader = new UI::AppHeader(centralContainer);
     rootLayout->addWidget(m_appHeader);
 
-    // 2. Direct3D 11 Infinite Canvas Widget
+    // 2. Custom Collapsible Menu Bar (positioned right below AppHeader / TabsBar)
+    m_customMenuBar = new QMenuBar(centralContainer);
+    m_customMenuBar->setStyleSheet(
+        "QMenuBar {"
+        "  background-color: #0b0f17;"
+        "  color: #cbd5e1;"
+        "  border-bottom: 1px solid #1e293b;"
+        "  padding: 2px 8px;"
+        "  font-size: 12px;"
+        "  font-weight: 500;"
+        "}"
+        "QMenuBar::item {"
+        "  background: transparent;"
+        "  padding: 4px 10px;"
+        "  border-radius: 4px;"
+        "  margin-right: 2px;"
+        "}"
+        "QMenuBar::item:selected {"
+        "  background: #1e293b;"
+        "  color: #00d2ff;"
+        "}"
+        "QMenuBar::item:pressed {"
+        "  background: #0284c7;"
+        "  color: #ffffff;"
+        "}"
+        "QMenu {"
+        "  background-color: #111827;"
+        "  color: #e2e8f0;"
+        "  border: 1px solid #374151;"
+        "  padding: 4px;"
+        "  font-size: 12px;"
+        "}"
+        "QMenu::item {"
+        "  padding: 6px 24px 6px 12px;"
+        "  border-radius: 4px;"
+        "}"
+        "QMenu::item:selected {"
+        "  background-color: #0284c7;"
+        "  color: #ffffff;"
+        "}"
+        "QMenu::separator {"
+        "  height: 1px;"
+        "  background: #374151;"
+        "  margin: 4px 0px;"
+        "}"
+    );
+    m_customMenuBar->hide(); // Hidden by default, toggled on Alt key
+    rootLayout->addWidget(m_customMenuBar);
+
+    // 3. Direct3D 11 Infinite Canvas Widget
     m_canvasWidget = new UI::CanvasWidget(centralContainer);
     rootLayout->addWidget(m_canvasWidget, 1);
 
@@ -299,13 +360,7 @@ void MainWindow::setupUI() {
 }
 
 void MainWindow::createMenus() {
-    QMenuBar* mb = menuBar();
-    mb->setStyleSheet(
-        "QMenuBar { background-color: #1a1c22; color: #d0d4dc; border-bottom: 1px solid #282c34; }"
-        "QMenuBar::item:selected { background-color: #2c313a; }"
-        "QMenu { background-color: #1e222b; color: #d0d4dc; border: 1px solid #333842; }"
-        "QMenu::item:selected { background-color: #0078d4; color: #ffffff; }"
-    );
+    QMenuBar* mb = m_customMenuBar ? m_customMenuBar : menuBar();
 
     // File Menu
     QMenu* fileMenu = mb->addMenu("&File");
@@ -574,11 +629,13 @@ void MainWindow::repositionOverlayPanels() {
     int winW = width();
     int winH = height();
     int headerH = m_appHeader ? m_appHeader->height() : 40;
+    int menuH = (m_customMenuBar && m_customMenuBar->isVisible()) ? m_customMenuBar->height() : 0;
+    int topOffset = headerH + menuH;
     int statusH = statusBar() ? statusBar()->height() : 24;
 
     // 1. Left Tools Panel
     if (m_leftToolsPanel) {
-        int leftY = headerH + 20;
+        int leftY = topOffset + 20;
         m_leftToolsPanel->move(16, leftY);
         m_leftToolsPanel->raise();
     }
@@ -710,6 +767,74 @@ void MainWindow::onTabRenamed(const QString& tid, const QString& newName) {
         it->second.name = newName;
         m_appHeader->showToast(QString("Renamed to %1").arg(newName), "info");
     }
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::KeyPress) {
+        auto* ke = static_cast<QKeyEvent*>(event);
+        if (ke->key() == Qt::Key_Alt) {
+            if (m_customMenuBar) {
+                bool isVis = m_customMenuBar->isVisible();
+                m_customMenuBar->setVisible(!isVis);
+                if (!isVis) {
+                    m_customMenuBar->setFocus();
+                }
+                m_appHeader->showToast(isVis ? "Menu hidden (Press Alt to reveal)" : "Menu revealed", "info");
+            }
+            return true;
+        }
+    }
+    return QMainWindow::eventFilter(watched, event);
+}
+
+void MainWindow::keyPressEvent(QKeyEvent* event) {
+    if (event->key() == Qt::Key_Alt) {
+        if (m_customMenuBar) {
+            bool isVis = m_customMenuBar->isVisible();
+            m_customMenuBar->setVisible(!isVis);
+            if (!isVis) {
+                m_customMenuBar->setFocus();
+            }
+            m_appHeader->showToast(isVis ? "Menu hidden (Press Alt to reveal)" : "Menu revealed", "info");
+        }
+        event->accept();
+        return;
+    }
+    QMainWindow::keyPressEvent(event);
+}
+
+bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr* result) {
+#ifdef _WIN32
+    if (eventType == "windows_generic_MSG") {
+        MSG* msg = static_cast<MSG*>(message);
+        if (msg->message == WM_NCHITTEST) {
+            if (isMaximized() || isFullScreen()) {
+                return false;
+            }
+
+            int x = GET_X_LPARAM(msg->lParam);
+            int y = GET_Y_LPARAM(msg->lParam);
+
+            QPoint localPos = mapFromGlobal(QPoint(x, y));
+            const int border = 8;
+
+            bool left = localPos.x() <= border;
+            bool right = localPos.x() >= width() - border;
+            bool top = localPos.y() <= border;
+            bool bottom = localPos.y() >= height() - border;
+
+            if (top && left) { *result = HTTOPLEFT; return true; }
+            if (top && right) { *result = HTTOPRIGHT; return true; }
+            if (bottom && left) { *result = HTBOTTOMLEFT; return true; }
+            if (bottom && right) { *result = HTBOTTOMRIGHT; return true; }
+            if (left) { *result = HTLEFT; return true; }
+            if (right) { *result = HTRIGHT; return true; }
+            if (top) { *result = HTTOP; return true; }
+            if (bottom) { *result = HTBOTTOM; return true; }
+        }
+    }
+#endif
+    return QMainWindow::nativeEvent(eventType, message, result);
 }
 
 } // namespace App

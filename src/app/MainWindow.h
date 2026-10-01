@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QMenuBar>
 #include <QLabel>
 #include "../canvas/CanvasWidget.h"
 #include "LeftToolsPanel.h"
@@ -22,6 +23,9 @@ public:
 protected:
     void resizeEvent(QResizeEvent* event) override;
     void showEvent(QShowEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
+    bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
 
 private slots:
     void onOpenProject();
@@ -63,6 +67,7 @@ private:
     QTimer m_autosaveTimer;
 
     UI::AppHeader* m_appHeader{nullptr};
+    QMenuBar* m_customMenuBar{nullptr};
     UI::CanvasWidget* m_canvasWidget{nullptr};
     UI::LeftToolsPanel* m_leftToolsPanel{nullptr};
     UI::BottomNodeDock* m_bottomNodeDock{nullptr};

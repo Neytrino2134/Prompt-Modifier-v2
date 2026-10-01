@@ -2,6 +2,15 @@
 #include <QMenu>
 #include <QAction>
 #include <QGraphicsDropShadowEffect>
+#include <QMouseEvent>
+#include <QWindow>
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 
 namespace UI {
 
@@ -25,6 +34,65 @@ AppHeader::AppHeader(QWidget* parent)
     m_toastTimer.setSingleShot(true);
 }
 
+void AppHeader::mousePressEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton) {
+#ifdef _WIN32
+        ReleaseCapture();
+        SendMessage(reinterpret_cast<HWND>(window()->winId()), WM_NCLBUTTONDOWN, HTCAPTION, 0);
+        event->accept();
+        return;
+#else
+        if (window() && window()->windowHandle()) {
+            window()->windowHandle()->startSystemMove();
+            event->accept();
+            return;
+        }
+#endif
+    }
+    QWidget::mousePressEvent(event);
+}
+
+void AppHeader::mouseDoubleClickEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton) {
+        if (window()->isMaximized()) {
+            window()->showNormal();
+        } else {
+            window()->showMaximized();
+        }
+        event->accept();
+        return;
+    }
+    QWidget::mouseDoubleClickEvent(event);
+}
+
+bool AppHeader::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == m_row1Widget) {
+        if (event->type() == QEvent::MouseButtonPress) {
+            auto* me = static_cast<QMouseEvent*>(event);
+            if (me->button() == Qt::LeftButton) {
+#ifdef _WIN32
+                ReleaseCapture();
+                SendMessage(reinterpret_cast<HWND>(window()->winId()), WM_NCLBUTTONDOWN, HTCAPTION, 0);
+                return true;
+#else
+                if (window() && window()->windowHandle()) {
+                    window()->windowHandle()->startSystemMove();
+                    return true;
+                }
+#endif
+            }
+        } else if (event->type() == QEvent::MouseButtonDblClick) {
+            auto* me = static_cast<QMouseEvent*>(event);
+            if (me->button() == Qt::LeftButton) {
+                if (window()->isMaximized()) window()->showNormal();
+                else window()->showMaximized();
+                return true;
+            }
+        }
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
 void AppHeader::setupUi() {
     m_mainLayout = new QVBoxLayout(this);
     m_mainLayout->setContentsMargins(10, 6, 10, 6);
@@ -38,6 +106,7 @@ void AppHeader::setupUi() {
 void AppHeader::createRow1Titlebar() {
     m_row1Widget = new QWidget(this);
     m_row1Widget->setFixedHeight(32);
+    m_row1Widget->installEventFilter(this);
     auto* layout = new QHBoxLayout(m_row1Widget);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(8);
