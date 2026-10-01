@@ -370,6 +370,13 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                 m_scene.clearSelection();
             }
 
+            // In Edit Tool: Left drag on empty canvas pans the view like Hand tool!
+            if (m_currentTool == CanvasTool::Edit) {
+                m_isPanning = true;
+                setCursor(Qt::ClosedHandCursor);
+                return;
+            }
+
             // Start marquee selection
             m_isMarqueeSelecting = true;
             m_marqueeStartWorldPos = worldPos;
@@ -776,42 +783,62 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
     float h = static_cast<float>(height());
     Canvas::Point2D cursorWorld = m_camera.screenToWorld(static_cast<float>(m_lastMousePos.x()), static_cast<float>(m_lastMousePos.y()), w, h);
 
-    // 1. Temporary modifier tool switching: Space / Alt for Pan
-    if ((event->key() == Qt::Key_Space || event->key() == Qt::Key_Alt) && !event->isAutoRepeat()) {
-        if (!m_isSpacePanning) {
+    // 1. Temporary modifier tool switching: Shift -> Selection, Ctrl -> Cutter, Ctrl+Alt -> Reroute, Space/Alt -> Pan
+    if (!event->isAutoRepeat()) {
+        if (event->key() == Qt::Key_Shift) {
+            if (!m_savedTool.has_value()) m_savedTool = m_currentTool;
+            setActiveTool(CanvasTool::Selection);
+            return;
+        }
+
+        if (event->key() == Qt::Key_Control) {
+            if (!m_savedTool.has_value()) m_savedTool = m_currentTool;
+            if (event->modifiers() & Qt::AltModifier) {
+                setActiveTool(CanvasTool::Reroute);
+            } else {
+                setActiveTool(CanvasTool::Cutter);
+            }
+            return;
+        }
+
+        if (event->key() == Qt::Key_Alt) {
+            if (event->modifiers() & Qt::ControlModifier) {
+                if (!m_savedTool.has_value()) m_savedTool = m_currentTool;
+                setActiveTool(CanvasTool::Reroute);
+                return;
+            } else {
+                m_isSpacePanning = true;
+                setCursor(Qt::OpenHandCursor);
+                return;
+            }
+        }
+
+        if (event->key() == Qt::Key_Space) {
             m_isSpacePanning = true;
             setCursor(Qt::OpenHandCursor);
-        }
-        return;
-    }
-
-    // 2. Temporary modifier tool switching: Ctrl + Alt for Cutter
-    if ((event->modifiers() & Qt::ControlModifier) && (event->modifiers() & Qt::AltModifier)) {
-        if (m_currentTool != CanvasTool::Cutter) {
-            if (!m_savedTool.has_value()) m_savedTool = m_currentTool;
-            setActiveTool(CanvasTool::Cutter);
+            return;
         }
     }
 
-    // 3. Delete Selection
+    // 2. Delete Selection
     if (event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace) {
         deleteSelected();
         return;
     }
 
-    // 4. Quick Search Overlay (Tab or Shift+A)
+    // 3. Quick Search Overlay (Tab or Shift+A)
     if (event->key() == Qt::Key_Tab || (event->key() == Qt::Key_A && (event->modifiers() & Qt::ShiftModifier) && !(event->modifiers() & Qt::ControlModifier))) {
         emit quickSearchRequested(mapToGlobal(m_lastMousePos), cursorWorld);
         return;
     }
 
-    // 5. Toggle Performance HUD
+    // 4. Toggle Performance HUD
     if (event->key() == Qt::Key_F3) {
         toggleDebugOverlay();
         return;
     }
 
-    // 6. Multi-Selection (>= 2 entities selected) Alignment & Distribution Shortcuts
+    // 5. Multi-Selection (>= 2 entities selected) Alignment & Distribution Shortcuts
     if (m_scene.getSelectedCount() >= 2) {
         if (event->modifiers() == Qt::NoModifier) {
             if (event->key() == Qt::Key_F) { alignSelectedNodes(NodeAlignMode::Left); return; }
@@ -827,7 +854,7 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
         }
     }
 
-    // 7. Ctrl + Shift + Key Shortcuts (Character studio nodes)
+    // 6. Ctrl + Shift + Key Shortcuts (Character studio nodes)
     if ((event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) == (Qt::ControlModifier | Qt::ShiftModifier)) {
         if (event->key() == Qt::Key_C) {
             spawnNode(Canvas::NodeKind::CharacterCard, cursorWorld);
@@ -843,7 +870,7 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
         }
     }
 
-    // 8. Ctrl + Key Standard Commands
+    // 7. Ctrl + Key Standard Commands
     if (event->modifiers() == Qt::ControlModifier) {
         if (event->key() == Qt::Key_Z) { m_commandHistory.undo(); return; }
         if (event->key() == Qt::Key_Y) { m_commandHistory.redo(); return; }
@@ -854,7 +881,7 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
         if (event->key() == Qt::Key_B) { spawnBenchmarkGrid(500); return; }
     }
 
-    // 9. Shift + Key Node Creation Shortcuts
+    // 8. Shift + Key Node Creation Shortcuts
     if (event->modifiers() == Qt::ShiftModifier) {
         if (event->key() == Qt::Key_I) { spawnNode(Canvas::NodeKind::ImageEditor, cursorWorld); return; }
         if (event->key() == Qt::Key_A) { spawnNode(Canvas::NodeKind::ImageAnalyzer, cursorWorld); return; }
@@ -867,7 +894,7 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
         if (event->key() == Qt::Key_O) { spawnNode(Canvas::NodeKind::VideoOutput, cursorWorld); return; }
     }
 
-    // 10. Single Key Actions & Tool Selection (when no modifiers pressed)
+    // 9. Single Key Actions & Tool Selection (when no modifiers pressed)
     if (event->modifiers() == Qt::NoModifier) {
         // Frame View
         if (event->key() == Qt::Key_F) {
@@ -900,16 +927,40 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
 }
 
 void CanvasWidget::keyReleaseEvent(QKeyEvent* event) {
-    if (event->key() == Qt::Key_Space || event->key() == Qt::Key_Alt) {
+    if (event->isAutoRepeat()) {
+        QWidget::keyReleaseEvent(event);
+        return;
+    }
+
+    if (event->key() == Qt::Key_Space) {
         m_isSpacePanning = false;
         if (!m_isPanning) {
             setActiveTool(m_currentTool);
         }
     }
 
-    if (m_savedTool.has_value() && (event->key() == Qt::Key_Control || event->key() == Qt::Key_Alt)) {
-        setActiveTool(m_savedTool.value());
-        m_savedTool.reset();
+    if (event->key() == Qt::Key_Alt) {
+        m_isSpacePanning = false;
+        if (!m_isPanning) {
+            setActiveTool(m_currentTool);
+        }
+    }
+
+    if (event->key() == Qt::Key_Shift || event->key() == Qt::Key_Control || event->key() == Qt::Key_Alt) {
+        auto mods = QGuiApplication::keyboardModifiers();
+        if (m_savedTool.has_value()) {
+            if ((mods & (Qt::ControlModifier | Qt::AltModifier)) == (Qt::ControlModifier | Qt::AltModifier)) {
+                setActiveTool(CanvasTool::Reroute);
+            } else if (mods & Qt::ControlModifier) {
+                setActiveTool(CanvasTool::Cutter);
+            } else if (mods & Qt::ShiftModifier) {
+                setActiveTool(CanvasTool::Selection);
+            } else {
+                CanvasTool original = m_savedTool.value();
+                m_savedTool.reset();
+                setActiveTool(original);
+            }
+        }
     }
 
     QWidget::keyReleaseEvent(event);

@@ -52,16 +52,16 @@ void LeftToolsPanel::setupUi() {
     m_buttonGroup = new QButtonGroup(this);
     m_buttonGroup->setExclusive(true);
 
-    auto* editBtn = createToolButton("↖", "Edit & Move Tool (V)", "V", CanvasTool::Edit);
-    auto* cutterBtn = createToolButton("✂", "Cutter Tool (C)", "C", CanvasTool::Cutter);
-    auto* selectBtn = createToolButton("⬚", "Marquee Selection Tool (S)", "S", CanvasTool::Selection);
-    auto* rerouteBtn = createToolButton("⚡", "Reroute Pin Tool (R)", "R", CanvasTool::Reroute);
+    auto* editBtn = createToolButton("↖", "Edit", "V", CanvasTool::Edit);
+    auto* selectBtn = createToolButton("⬚", "Selection (S) / (Hold Shift)", "S", CanvasTool::Selection);
+    auto* cutterBtn = createToolButton("✂", "Cut Connection (C) / (Hold Ctrl)", "C", CanvasTool::Cutter);
+    auto* rerouteBtn = createToolButton("»", "Reroute (R) / (Hold Ctrl+Alt)", "R", CanvasTool::Reroute);
 
     editBtn->setChecked(true);
 
     layout->addWidget(editBtn);
-    layout->addWidget(cutterBtn);
     layout->addWidget(selectBtn);
+    layout->addWidget(cutterBtn);
     layout->addWidget(rerouteBtn);
 
     // Separator line
@@ -85,7 +85,11 @@ void LeftToolsPanel::setupUi() {
 
 QPushButton* LeftToolsPanel::createToolButton(const QString& iconText, const QString& tooltip, const QString& shortcut, CanvasTool tool) {
     auto* btn = new QPushButton(iconText, this);
-    btn->setToolTip(QString("%1 [%2]").arg(tooltip, shortcut));
+    if (tooltip.contains("(")) {
+        btn->setToolTip(tooltip);
+    } else {
+        btn->setToolTip(QString("%1 (%2)").arg(tooltip, shortcut));
+    }
     btn->setCheckable(true);
 
     m_buttonGroup->addButton(btn, static_cast<int>(tool));
@@ -101,8 +105,10 @@ QPushButton* LeftToolsPanel::createToolButton(const QString& iconText, const QSt
 void LeftToolsPanel::setActiveTool(CanvasTool tool) {
     m_activeTool = tool;
     auto* btn = m_buttonGroup->button(static_cast<int>(tool));
-    if (btn) btn->setChecked(true);
-    emit toolChanged(tool);
+    if (btn && !btn->isChecked()) {
+        const QSignalBlocker blocker(m_buttonGroup);
+        btn->setChecked(true);
+    }
 }
 
 } // namespace UI
