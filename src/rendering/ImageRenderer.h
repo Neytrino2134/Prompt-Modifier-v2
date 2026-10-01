@@ -4,6 +4,7 @@
 #include "ShaderManager.h"
 #include "TextureManager.h"
 #include "ConnectionRenderer.h"
+#include "NodeUiRenderer.h"
 #include "../canvas/CanvasScene.h"
 #include "../canvas/CanvasCamera.h"
 
@@ -41,6 +42,7 @@ public:
 
     const RenderStats& getStats() const { return m_stats; }
     void updateFps(float fps, float frameTimeMs);
+    NodeUiRenderer& getNodeUiRenderer() { return m_nodeUiRenderer; }
 
 private:
     void renderGrid(const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight);
@@ -53,6 +55,7 @@ private:
     ShaderManager* m_shaderManager{nullptr};
     TextureManager* m_textureManager{nullptr};
     std::unique_ptr<ConnectionRenderer> m_connectionRenderer;
+    NodeUiRenderer m_nodeUiRenderer;
 
     ComPtr<ID3D11Buffer> m_dynamicVertexBuffer;
     RenderStats m_stats;

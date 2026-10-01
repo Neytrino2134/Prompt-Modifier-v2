@@ -46,6 +46,9 @@ public:
     // Fallback placeholder texture (neutral dark grey / placeholder quad)
     ID3D11ShaderResourceView* getPlaceholderSRV() const { return m_placeholderSRV.Get(); }
 
+    // Pure white 1x1 texture for solid color rendering & wires
+    ID3D11ShaderResourceView* getWhiteSRV() const { return m_whiteSRV.Get(); }
+
     // Memory stats
     size_t getLoadedTextureCount() const { return m_textures.size(); }
     size_t getTotalVRAMBytes() const { return m_totalVramBytes; }
@@ -65,6 +68,9 @@ private:
 
     ComPtr<ID3D11ShaderResourceView> m_placeholderSRV;
     ComPtr<ID3D11Texture2D> m_placeholderTexture;
+
+    ComPtr<ID3D11ShaderResourceView> m_whiteSRV;
+    ComPtr<ID3D11Texture2D> m_whiteTexture;
 
     std::unordered_map<std::string, TextureResource> m_textures;
     size_t m_totalVramBytes{0};

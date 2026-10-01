@@ -136,80 +136,9 @@ void CanvasWidget::onRenderTick() {
 
 void CanvasWidget::paintEvent(QPaintEvent* event) {
     Q_UNUSED(event);
-    QPainter painter(this);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.setRenderHint(QPainter::TextAntialiasing, true);
-
-    float w = static_cast<float>(width());
-    float h = static_cast<float>(height());
-    Canvas::Rect visibleBounds = m_camera.getVisibleWorldBounds(w, h);
-    auto visibleEntities = m_scene.queryVisible(visibleBounds);
-
-    // Draw typography & socket titles for visible nodes
-    for (const auto& entity : visibleEntities) {
-        auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
-        if (!node) continue;
-
-        Canvas::Point2D sTopLeft = m_camera.worldToScreen(node->getBounds().x, node->getBounds().y, w, h);
-        float sWidth = node->getBounds().width * m_camera.getZoom();
-        float sHeight = node->getBounds().height * m_camera.getZoom();
-        float sHdrHeight = node->getHeaderHeight() * m_camera.getZoom();
-
-        if (m_camera.getZoom() >= 0.25f) {
-            // Node Header Title
-            QFont titleFont = painter.font();
-            titleFont.setPixelSize(static_cast<int>(std::clamp(12.0f * m_camera.getZoom(), 8.0f, 16.0f)));
-            titleFont.setBold(true);
-            painter.setFont(titleFont);
-            painter.setPen(QColor(255, 255, 255));
-            QRectF titleRect(sTopLeft.x + 8.0f * m_camera.getZoom(), sTopLeft.y, sWidth - 16.0f * m_camera.getZoom(), sHdrHeight);
-            painter.drawText(titleRect, Qt::AlignVCenter | Qt::AlignLeft, QString::fromStdString(node->getTitle()));
-
-            // Node content text preview (if any)
-            if (!node->getContentText().empty() && !node->isCollapsed() && m_camera.getZoom() >= 0.4f) {
-                QFont contentFont = painter.font();
-                contentFont.setPixelSize(static_cast<int>(std::clamp(11.0f * m_camera.getZoom(), 8.0f, 13.0f)));
-                contentFont.setBold(false);
-                painter.setFont(contentFont);
-                painter.setPen(QColor(180, 190, 205));
-
-                QRectF textRect(
-                    sTopLeft.x + 14.0f * m_camera.getZoom(),
-                    sTopLeft.y + sHdrHeight + 10.0f * m_camera.getZoom(),
-                    sWidth - 28.0f * m_camera.getZoom(),
-                    sHeight - sHdrHeight - 20.0f * m_camera.getZoom()
-                );
-                painter.drawText(textRect, Qt::AlignTop | Qt::AlignLeft | Qt::TextWordWrap, QString::fromStdString(node->getContentText()));
-            }
-
-            // Port Names (when zoomed in)
-            if (m_camera.getZoom() >= 0.65f) {
-                QFont portFont = painter.font();
-                portFont.setPixelSize(static_cast<int>(std::clamp(10.0f * m_camera.getZoom(), 7.0f, 12.0f)));
-                portFont.setBold(false);
-                painter.setFont(portFont);
-
-                // Input port names
-                for (const auto& port : node->getInputPorts()) {
-                    Canvas::Point2D portScreen = m_camera.worldToScreen(node->getBounds().x + port.localPos.x, node->getBounds().y + port.localPos.y, w, h);
-                    painter.setPen(QColor(190, 200, 215));
-                    painter.drawText(QPointF(portScreen.x + 12.0f * m_camera.getZoom(), portScreen.y + 4.0f * m_camera.getZoom()), QString::fromStdString(port.name));
-                }
-
-                // Output port names
-                for (const auto& port : node->getOutputPorts()) {
-                    Canvas::Point2D portScreen = m_camera.worldToScreen(node->getBounds().x + port.localPos.x, node->getBounds().y + port.localPos.y, w, h);
-                    QString pName = QString::fromStdString(port.name);
-                    float txtW = painter.fontMetrics().horizontalAdvance(pName);
-                    painter.setPen(QColor(190, 200, 215));
-                    painter.drawText(QPointF(portScreen.x - txtW - 12.0f * m_camera.getZoom(), portScreen.y + 4.0f * m_camera.getZoom()), pName);
-                }
-            }
-        }
-    }
-
-    // Render debug HUD overlay on top
+    // Render debug HUD overlay on top using QPainter
     if (m_perfOverlay.isVisible()) {
+        QPainter painter(this);
         m_perfOverlay.render(
             painter,
             m_imageRenderer->getStats(),
@@ -252,12 +181,12 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 
     // 3. Left Mouse Button -> Port Connection, Selection & Dragging
     if (event->button() == Qt::LeftButton) {
-        // First check if user clicked on any node port socket to start dragging a wire
-        auto hitEntity = m_scene.hitTest(worldPos.x, worldPos.y);
-        if (hitEntity) {
-            auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
+        // First check if user clicked on ANY node port socket to start dragging a wire
+        auto nearby = m_scene.queryInRect(Canvas::Rect{worldPos.x - 30.0f, worldPos.y - 30.0f, 60.0f, 60.0f});
+        for (const auto& ent : nearby) {
+            auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
             if (node) {
-                const auto* hitPort = node->hitTestPort(worldPos.x, worldPos.y, 14.0f);
+                const auto* hitPort = node->hitTestPort(worldPos.x, worldPos.y, 18.0f);
                 if (hitPort) {
                     m_isConnecting = true;
                     m_connectingStartNodeId = node->getId();
@@ -270,6 +199,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
             }
         }
 
+        auto hitEntity = m_scene.hitTest(worldPos.x, worldPos.y);
         if (hitEntity) {
             bool isCtrl = (event->modifiers() & Qt::ControlModifier);
 
@@ -374,26 +304,29 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
         float h = static_cast<float>(height());
         Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()), static_cast<float>(event->pos().y()), w, h);
 
-        auto targetEntity = m_scene.hitTest(worldPos.x, worldPos.y);
-        if (targetEntity && targetEntity->getId() != m_connectingStartNodeId) {
-            auto targetNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(targetEntity);
-            if (targetNode) {
-                const auto* targetPort = targetNode->hitTestPort(worldPos.x, worldPos.y, 16.0f);
-                if (targetPort) {
-                    auto startEntity = m_scene.getEntity(m_connectingStartNodeId);
-                    auto startNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(startEntity);
-                    if (startNode) {
-                        const auto* startPort = startNode->findPort(m_connectingStartPortId);
-                        if (startPort && m_scene.canConnect(startNode->getId(), startPort->id, targetNode->getId(), targetPort->id)) {
-                            // Ensure from is output and to is input
-                            Canvas::EntityId fromId = (startPort->direction == Canvas::PortDirection::Output) ? startNode->getId() : targetNode->getId();
-                            std::string fromPId = (startPort->direction == Canvas::PortDirection::Output) ? startPort->id : targetPort->id;
-                            Canvas::EntityId toId = (startPort->direction == Canvas::PortDirection::Output) ? targetNode->getId() : startNode->getId();
-                            std::string toPId = (startPort->direction == Canvas::PortDirection::Output) ? targetPort->id : startPort->id;
+        auto nearby = m_scene.queryInRect(Canvas::Rect{worldPos.x - 30.0f, worldPos.y - 30.0f, 60.0f, 60.0f});
+        for (const auto& targetEntity : nearby) {
+            if (targetEntity && targetEntity->getId() != m_connectingStartNodeId) {
+                auto targetNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(targetEntity);
+                if (targetNode) {
+                    const auto* targetPort = targetNode->hitTestPort(worldPos.x, worldPos.y, 22.0f);
+                    if (targetPort) {
+                        auto startEntity = m_scene.getEntity(m_connectingStartNodeId);
+                        auto startNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(startEntity);
+                        if (startNode) {
+                            const auto* startPort = startNode->findPort(m_connectingStartPortId);
+                            if (startPort && m_scene.canConnect(startNode->getId(), startPort->id, targetNode->getId(), targetPort->id)) {
+                                // Ensure from is output and to is input
+                                Canvas::EntityId fromId = (startPort->direction == Canvas::PortDirection::Output) ? startNode->getId() : targetNode->getId();
+                                std::string fromPId = (startPort->direction == Canvas::PortDirection::Output) ? startPort->id : targetPort->id;
+                                Canvas::EntityId toId = (startPort->direction == Canvas::PortDirection::Output) ? targetNode->getId() : startNode->getId();
+                                std::string toPId = (startPort->direction == Canvas::PortDirection::Output) ? targetPort->id : startPort->id;
 
-                            auto conn = m_scene.addConnection(fromId, fromPId, toId, toPId, startPort->dataType);
-                            m_commandHistory.executeCommand(std::make_unique<Commands::AddConnectionCommand>(&m_scene, conn));
-                            emit statusMessageChanged(QString("Connected %1 to %2").arg(QString::fromStdString(fromPId)).arg(QString::fromStdString(toPId)));
+                                auto conn = m_scene.addConnection(fromId, fromPId, toId, toPId, startPort->dataType);
+                                m_commandHistory.executeCommand(std::make_unique<Commands::AddConnectionCommand>(&m_scene, conn));
+                                emit statusMessageChanged(QString("Connected %1 to %2").arg(QString::fromStdString(fromPId)).arg(QString::fromStdString(toPId)));
+                                break;
+                            }
                         }
                     }
                 }

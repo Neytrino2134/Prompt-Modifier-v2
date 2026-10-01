@@ -10,11 +10,12 @@ ConnectionRenderer::~ConnectionRenderer() {
     cleanup();
 }
 
-bool ConnectionRenderer::initialize(D3D11Device* device, ShaderManager* shaderManager) {
+bool ConnectionRenderer::initialize(D3D11Device* device, ShaderManager* shaderManager, TextureManager* textureManager) {
     m_device = device;
     m_shaderManager = shaderManager;
+    m_textureManager = textureManager;
 
-    if (!m_device || !m_shaderManager) {
+    if (!m_device || !m_shaderManager || !m_textureManager) {
         return false;
     }
 
@@ -35,6 +36,7 @@ void ConnectionRenderer::cleanup() {
     m_curveVertexBuffer.Reset();
     m_device = nullptr;
     m_shaderManager = nullptr;
+    m_textureManager = nullptr;
     m_initialized = false;
 }
 
@@ -204,6 +206,9 @@ void ConnectionRenderer::drawBezierRibbon(
     qb.isSelected = 0.0f;
 
     m_shaderManager->updateQuadBuffer(ctx, qb);
+
+    ID3D11ShaderResourceView* whiteSrv = m_textureManager ? m_textureManager->getWhiteSRV() : nullptr;
+    ctx->PSSetShaderResources(0, 1, &whiteSrv);
 
     ctx->Draw(static_cast<UINT>(vertices.size()), 0);
 }

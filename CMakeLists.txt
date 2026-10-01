@@ -49,6 +49,8 @@ set(SOURCES
     src/rendering/ImageRenderer.cpp
     src/rendering/ConnectionRenderer.h
     src/rendering/ConnectionRenderer.cpp
+    src/rendering/NodeUiRenderer.h
+    src/rendering/NodeUiRenderer.cpp
     src/services/ThumbnailCache.h
     src/services/ThumbnailCache.cpp
     src/services/ImageLoader.h

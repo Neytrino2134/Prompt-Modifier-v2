@@ -2,6 +2,7 @@
 
 #include "D3D11Device.h"
 #include "ShaderManager.h"
+#include "TextureManager.h"
 #include "../canvas/CanvasCamera.h"
 #include "../canvas/ConnectionEntity.h"
 #include "../canvas/NodeEntity.h"
@@ -15,7 +16,7 @@ public:
     ConnectionRenderer();
     ~ConnectionRenderer();
 
-    bool initialize(D3D11Device* device, ShaderManager* shaderManager);
+    bool initialize(D3D11Device* device, ShaderManager* shaderManager, TextureManager* textureManager);
     void cleanup();
 
     void renderConnections(
@@ -46,6 +47,7 @@ private:
 
     D3D11Device* m_device{nullptr};
     ShaderManager* m_shaderManager{nullptr};
+    TextureManager* m_textureManager{nullptr};
 
     ComPtr<ID3D11Buffer> m_curveVertexBuffer;
     static constexpr size_t MAX_CURVE_VERTICES = 256;

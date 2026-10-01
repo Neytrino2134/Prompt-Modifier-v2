@@ -19,7 +19,7 @@ bool ImageRenderer::initialize(D3D11Device* device, ShaderManager* shaderManager
     }
 
     m_connectionRenderer = std::make_unique<ConnectionRenderer>();
-    if (!m_connectionRenderer->initialize(device, shaderManager)) {
+    if (!m_connectionRenderer->initialize(device, shaderManager, textureManager)) {
         return false;
     }
 
@@ -174,36 +174,25 @@ void ImageRenderer::renderEntities(const Canvas::CanvasScene& scene, const Canva
 void ImageRenderer::renderNode(const std::shared_ptr<Canvas::NodeEntity>& node, bool isSelected) {
     if (!node) return;
 
-    Canvas::Rect b = node->getBounds();
-    ID3D11ShaderResourceView* placeholder = m_textureManager->getPlaceholderSRV();
+    ID3D11ShaderResourceView* nodeSrv = m_nodeUiRenderer.getNodeTexture(
+        node,
+        m_textureManager,
+        isSelected,
+        node->isHovered()
+    );
 
-    // 1. Draw node main body
-    DirectX::XMFLOAT4 bodyColor = {0.11f, 0.13f, 0.16f, 0.95f};
-    DirectX::XMFLOAT4 selColor = isSelected ? DirectX::XMFLOAT4(0.0f, 0.75f, 1.0f, 1.0f) : DirectX::XMFLOAT4(0.22f, 0.25f, 0.32f, 1.0f);
-    drawQuad(b, placeholder, isSelected, isSelected ? 2.5f : 1.0f, selColor, bodyColor);
-
-    // 2. Draw node header
-    Canvas::Rect headerRect{b.x, b.y, b.width, node->getHeaderHeight()};
-    DirectX::XMFLOAT4 hdrColor = node->getHeaderColor();
-    drawQuad(headerRect, placeholder, false, 0.0f, {0,0,0,0}, hdrColor);
-
-    // 3. Draw input sockets
-    for (const auto& port : node->getInputPorts()) {
-        float px = b.x + port.localPos.x;
-        float py = b.y + port.localPos.y;
-        float r = port.radius;
-        Canvas::Rect portRect{px - r, py - r, r * 2.0f, r * 2.0f};
-        drawQuad(portRect, placeholder, true, 1.5f, {1.0f, 1.0f, 1.0f, 1.0f}, port.getColor());
+    if (!nodeSrv) {
+        nodeSrv = m_textureManager->getPlaceholderSRV();
     }
 
-    // 4. Draw output sockets
-    for (const auto& port : node->getOutputPorts()) {
-        float px = b.x + port.localPos.x;
-        float py = b.y + port.localPos.y;
-        float r = port.radius;
-        Canvas::Rect portRect{px - r, py - r, r * 2.0f, r * 2.0f};
-        drawQuad(portRect, placeholder, true, 1.5f, {1.0f, 1.0f, 1.0f, 1.0f}, port.getColor());
-    }
+    drawQuad(
+        node->getBounds(),
+        nodeSrv,
+        false,
+        0.0f,
+        {0.0f, 0.0f, 0.0f, 0.0f},
+        {1.0f, 1.0f, 1.0f, 1.0f}
+    );
 }
 
 void ImageRenderer::drawQuad(

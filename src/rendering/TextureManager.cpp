@@ -12,7 +12,35 @@ TextureManager::~TextureManager() {
 bool TextureManager::initialize(ID3D11Device* device, ID3D11DeviceContext* context) {
     m_device = device;
     m_context = context;
-    return createPlaceholderTexture();
+
+    if (!createPlaceholderTexture()) return false;
+
+    // Create 1x1 Pure White Texture
+    uint32_t whitePixel = 0xFFFFFFFF;
+    D3D11_TEXTURE2D_DESC desc = {};
+    desc.Width = 1;
+    desc.Height = 1;
+    desc.MipLevels = 1;
+    desc.ArraySize = 1;
+    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc.SampleDesc.Count = 1;
+    desc.Usage = D3D11_USAGE_IMMUTABLE;
+    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+
+    D3D11_SUBRESOURCE_DATA initData = {};
+    initData.pSysMem = &whitePixel;
+    initData.SysMemPitch = 4;
+
+    HRESULT hr = m_device->CreateTexture2D(&desc, &initData, m_whiteTexture.GetAddressOf());
+    if (FAILED(hr)) return false;
+
+    D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
+    srvDesc.Format = desc.Format;
+    srvDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+    srvDesc.Texture2D.MipLevels = 1;
+
+    hr = m_device->CreateShaderResourceView(m_whiteTexture.Get(), &srvDesc, m_whiteSRV.GetAddressOf());
+    return SUCCEEDED(hr);
 }
 
 bool TextureManager::createPlaceholderTexture() {
@@ -157,6 +185,8 @@ void TextureManager::cleanup() {
     clear();
     m_placeholderSRV.Reset();
     m_placeholderTexture.Reset();
+    m_whiteSRV.Reset();
+    m_whiteTexture.Reset();
     m_device = nullptr;
     m_context = nullptr;
 }
