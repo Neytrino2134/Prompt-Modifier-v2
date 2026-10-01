@@ -1,0 +1,91 @@
+#pragma once
+
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+
+#include <QDialog>
+#include <QTabWidget>
+#include <QLineEdit>
+#include <QComboBox>
+#include <QSlider>
+#include <QCheckBox>
+#include <QPushButton>
+#include <QLabel>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QGridLayout>
+#include <QGroupBox>
+
+namespace UI {
+
+class SettingsDialog : public QDialog {
+    Q_OBJECT
+
+public:
+    explicit SettingsDialog(QWidget* parent = nullptr);
+    ~SettingsDialog() override = default;
+
+private slots:
+    void onSaveAndClose();
+    void onTestGeminiKey();
+    void onBrowseDownloadPath();
+
+private:
+    void setupUi();
+    QWidget* createApiTab();
+    QWidget* createAppearanceTab();
+    QWidget* createAutosaveTab();
+    QWidget* createModelsTab();
+    QWidget* createSoundTab();
+    QWidget* createCloudTab();
+    QWidget* createTrayTab();
+
+    void loadSettings();
+    void saveSettings();
+
+    QTabWidget* m_tabWidget{nullptr};
+
+    // Tab 1: API
+    QLineEdit* m_geminiKeyEdit{nullptr};
+    QLineEdit* m_openaiKeyEdit{nullptr};
+    QLineEdit* m_tripoKeyEdit{nullptr};
+    QLabel* m_geminiStatusLabel{nullptr};
+
+    // Tab 2: Appearance
+    QComboBox* m_themeCombo{nullptr};
+    QComboBox* m_panelAnimCombo{nullptr};
+    QComboBox* m_cursorSkinCombo{nullptr};
+    QComboBox* m_wireStyleCombo{nullptr};
+    QCheckBox* m_hoverHighlightCheck{nullptr};
+
+    // Tab 3: Autosave & Storage
+    QSlider* m_autosaveSlider{nullptr};
+    QLabel* m_autosaveLabel{nullptr};
+    QLineEdit* m_downloadPathEdit{nullptr};
+
+    // Tab 4: Models
+    QComboBox* m_defaultTextModelCombo{nullptr};
+    QComboBox* m_defaultImageModelCombo{nullptr};
+    QSlider* m_temperatureSlider{nullptr};
+    QLabel* m_temperatureLabel{nullptr};
+
+    // Tab 5: Sound
+    QCheckBox* m_soundCompleteCheck{nullptr};
+    QCheckBox* m_soundErrorCheck{nullptr};
+    QSlider* m_soundVolumeSlider{nullptr};
+    QLabel* m_soundVolumeLabel{nullptr};
+
+    // Tab 6: Cloud
+    QCheckBox* m_autoBackupCheck{nullptr};
+
+    // Tab 7: Tray
+    QCheckBox* m_minimizeToTrayCheck{nullptr};
+    QComboBox* m_closeActionCombo{nullptr};
+
+    // Action buttons
+    QPushButton* m_saveBtn{nullptr};
+    QPushButton* m_cancelBtn{nullptr};
+};
+
+} // namespace UI

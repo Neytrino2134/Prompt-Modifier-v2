@@ -27,6 +27,14 @@ set(SOURCES
     src/app/TabsBar.cpp
     src/app/ApiKeyDialog.h
     src/app/ApiKeyDialog.cpp
+    src/app/SettingsDialog.h
+    src/app/SettingsDialog.cpp
+    src/app/ImageViewerModal.h
+    src/app/ImageViewerModal.cpp
+    src/app/HistoryModal.h
+    src/app/HistoryModal.cpp
+    src/app/WelcomeScreenDialog.h
+    src/app/WelcomeScreenDialog.cpp
     src/app/NodeInspectorDialog.h
     src/app/NodeInspectorDialog.cpp
     src/app/ImageEditorModal.h

@@ -1,5 +1,9 @@
 #include "MainWindow.h"
 #include "ApiKeyDialog.h"
+#include "SettingsDialog.h"
+#include "HistoryModal.h"
+#include "WelcomeScreenDialog.h"
+#include "ImageViewerModal.h"
 #include "../serialization/SceneSerializer.h"
 #include "../canvas/NodeFactory.h"
 
@@ -76,7 +80,14 @@ void MainWindow::setupUI() {
 
     // Connect AppHeader actions
     connect(m_appHeader, &UI::AppHeader::helpRequested, this, &MainWindow::onShowHelp);
-    connect(m_appHeader, &UI::AppHeader::settingsRequested, this, &MainWindow::onOpenApiKeySettings);
+    connect(m_appHeader, &UI::AppHeader::settingsRequested, this, [this]() {
+        UI::SettingsDialog dlg(this);
+        dlg.exec();
+    });
+    connect(m_appHeader, &UI::AppHeader::historyRequested, this, [this]() {
+        UI::HistoryModal dlg(this);
+        dlg.exec();
+    });
     connect(m_appHeader, &UI::AppHeader::clearCacheRequested, this, [this]() {
         m_canvasWidget->getScene().clear();
         m_appHeader->showToast("Image cache cleared", "success");
@@ -99,7 +110,43 @@ void MainWindow::setupUI() {
     });
     connect(m_appHeader, &UI::AppHeader::closeRequested, this, &QWidget::close);
     connect(m_appHeader, &UI::AppHeader::homeRequested, this, [this]() {
-        m_appHeader->showToast("Welcome to Prompt Modifier v2", "info");
+        UI::WelcomeScreenDialog dlg(this);
+        if (dlg.exec() == QDialog::Accepted && dlg.isTemplateSelected()) {
+            auto tmpl = dlg.getSelectedTemplate();
+            auto& scene = m_canvasWidget->getScene();
+            scene.clear();
+            if (tmpl == UI::QuickTemplate::CyberpunkScene) {
+                auto tNode = Canvas::NodeFactory::createTextInputNode(scene.generateId(), -460.0f, -80.0f, "cyberpunk samurai with glowing katana, neon city rain reflections, 8k resolution");
+                auto eNode = Canvas::NodeFactory::createImageEditorNode(scene.generateId(), -120.0f, -170.0f);
+                auto oNode = Canvas::NodeFactory::createImageOutputNode(scene.generateId(), 320.0f, -140.0f);
+                scene.addEntity(tNode); scene.addEntity(eNode); scene.addEntity(oNode);
+                scene.addConnection(tNode->getId(), "out_text", eNode->getId(), "in_prompt", Canvas::PortDataType::Text);
+                scene.addConnection(eNode->getId(), "out_image", oNode->getId(), "in_ref_image", Canvas::PortDataType::Image);
+            } else if (tmpl == UI::QuickTemplate::CharacterConceptSheet) {
+                auto cNode = Canvas::NodeFactory::createCharacterCardNode(scene.generateId(), -460.0f, -100.0f);
+                auto aNode = Canvas::NodeFactory::createCharacterAnalyzerNode(scene.generateId(), -120.0f, -100.0f);
+                auto gNode = Canvas::NodeFactory::createCharacterGeneratorNode(scene.generateId(), 240.0f, -100.0f);
+                scene.addEntity(cNode); scene.addEntity(aNode); scene.addEntity(gNode);
+                scene.addConnection(cNode->getId(), "out_char_data", aNode->getId(), "in_char_data", Canvas::PortDataType::Text);
+                scene.addConnection(aNode->getId(), "out_char_data", gNode->getId(), "in_char_data", Canvas::PortDataType::Text);
+            } else if (tmpl == UI::QuickTemplate::ImageInpaintingWorkflow) {
+                auto inNode = Canvas::NodeFactory::createImageInputNode(scene.generateId(), -460.0f, -100.0f);
+                auto edNode = Canvas::NodeFactory::createImageEditorNode(scene.generateId(), -120.0f, -170.0f);
+                auto outNode = Canvas::NodeFactory::createImageOutputNode(scene.generateId(), 320.0f, -140.0f);
+                scene.addEntity(inNode); scene.addEntity(edNode); scene.addEntity(outNode);
+                scene.addConnection(inNode->getId(), "out_image", edNode->getId(), "in_base_image", Canvas::PortDataType::Image);
+                scene.addConnection(edNode->getId(), "out_image", outNode->getId(), "in_ref_image", Canvas::PortDataType::Image);
+            } else {
+                auto pNode = Canvas::NodeFactory::createPromptProcessorNode(scene.generateId(), -460.0f, -100.0f);
+                auto sNode = Canvas::NodeFactory::createImageSequenceGeneratorNode(scene.generateId(), -120.0f, -120.0f);
+                auto vNode = Canvas::NodeFactory::createVideoOutputNode(scene.generateId(), 260.0f, -120.0f);
+                scene.addEntity(pNode); scene.addEntity(sNode); scene.addEntity(vNode);
+                scene.addConnection(pNode->getId(), "out_enhanced_prompt", sNode->getId(), "in_base_prompt", Canvas::PortDataType::Text);
+                scene.addConnection(sNode->getId(), "out_sequence", vNode->getId(), "in_video_prompt", Canvas::PortDataType::Text);
+            }
+            onFrameAll();
+            m_appHeader->showToast("Template loaded into canvas!", "success");
+        }
     });
     connect(m_appHeader, &UI::AppHeader::resetCanvasRequested, this, &MainWindow::onResetZoom);
     connect(m_appHeader, &UI::AppHeader::clearCanvasRequested, this, &MainWindow::onClearCanvas);
