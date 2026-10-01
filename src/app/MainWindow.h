@@ -35,11 +35,30 @@ private slots:
     void onShowHelp();
     void updateStatusInfo();
 
+    void onExportCanvasImage();
+    void onAutosaveTick();
+    void onTabSwitched(const QString& tabId);
+    void onTabAdded();
+    void onTabClosed(const QString& tabId);
+    void onTabRenamed(const QString& tabId, const QString& newName);
+
 private:
     void setupUI();
     void createMenus();
     void applyDarkTheme();
     void repositionOverlayPanels();
+
+    struct TabState {
+        QString id;
+        QString name;
+        QString filePath;
+        QByteArray data;
+        bool isModified{false};
+    };
+    std::unordered_map<QString, TabState> m_tabStates;
+    QString m_activeTabId{"tab_main"};
+    int m_tabCounter{2};
+    QTimer m_autosaveTimer;
 
     UI::AppHeader* m_appHeader{nullptr};
     UI::CanvasWidget* m_canvasWidget{nullptr};

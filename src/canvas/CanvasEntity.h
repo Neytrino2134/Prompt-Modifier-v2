@@ -11,6 +11,7 @@ namespace Canvas {
 
 enum class EntityType {
     Image,
+    Node,
     PromptNode,
     ModifierNode,
     GroupNode,

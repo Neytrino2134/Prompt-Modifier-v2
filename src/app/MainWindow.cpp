@@ -15,6 +15,8 @@
 #include <QMessageBox>
 #include <QApplication>
 #include <QStyleFactory>
+#include <QStandardPaths>
+#include <QDir>
 
 namespace App {
 
@@ -41,6 +43,19 @@ MainWindow::MainWindow(QWidget* parent)
     scene.addConnection(nodeText->getId(), "out_text", nodeEditor->getId(), "in_prompt", Canvas::PortDataType::Text);
     scene.addConnection(nodeEditor->getId(), "out_image", nodeOutput->getId(), "in_ref_image", Canvas::PortDataType::Image);
 
+    // Initialize default tab state
+    m_tabStates["tab_main"] = TabState{
+        "tab_main",
+        "Default Canvas",
+        "",
+        Serialization::SceneSerializer::serializeToByteArray(scene, m_canvasWidget->getCamera()),
+        false
+    };
+
+    // Autosave background timer (every 30 seconds)
+    connect(&m_autosaveTimer, &QTimer::timeout, this, &MainWindow::onAutosaveTick);
+    m_autosaveTimer.start(30000);
+
     updateStatusInfo();
 }
 
@@ -63,20 +78,10 @@ void MainWindow::setupUI() {
     // Setup initial Tab in TabsBar
     if (m_appHeader->getTabsBar()) {
         m_appHeader->getTabsBar()->setTabs({{"tab_main", "Default Canvas", false}}, "tab_main");
-        connect(m_appHeader->getTabsBar(), &UI::TabsBar::tabAddRequested, this, [this]() {
-            static int s_tabCount = 2;
-            QString tid = QString("tab_%1").arg(s_tabCount);
-            QString tname = QString("Canvas %1").arg(s_tabCount++);
-            m_appHeader->getTabsBar()->addTab(tid, tname);
-            m_appHeader->showToast(QString("Created %1").arg(tname), "success");
-        });
-        connect(m_appHeader->getTabsBar(), &UI::TabsBar::tabCloseRequested, this, [this](const QString& tid) {
-            m_appHeader->getTabsBar()->removeTab(tid);
-            m_appHeader->showToast("Closed tab", "info");
-        });
-        connect(m_appHeader->getTabsBar(), &UI::TabsBar::tabSwitched, this, [this](const QString& tid) {
-            m_appHeader->showToast(QString("Switched to %1").arg(tid), "info");
-        });
+        connect(m_appHeader->getTabsBar(), &UI::TabsBar::tabAddRequested, this, &MainWindow::onTabAdded);
+        connect(m_appHeader->getTabsBar(), &UI::TabsBar::tabCloseRequested, this, &MainWindow::onTabClosed);
+        connect(m_appHeader->getTabsBar(), &UI::TabsBar::tabSwitched, this, &MainWindow::onTabSwitched);
+        connect(m_appHeader->getTabsBar(), &UI::TabsBar::tabRenamed, this, &MainWindow::onTabRenamed);
     }
 
     // Connect AppHeader actions
@@ -267,6 +272,7 @@ void MainWindow::createMenus() {
     // File Menu
     QMenu* fileMenu = mb->addMenu("&File");
     fileMenu->addAction("&Import Images...", this, &MainWindow::onImportImages, QKeySequence("Ctrl+I"));
+    fileMenu->addAction("&Export Canvas Image...", this, &MainWindow::onExportCanvasImage, QKeySequence("Ctrl+E"));
     fileMenu->addSeparator();
     fileMenu->addAction("&Open Project...", this, &MainWindow::onOpenProject, QKeySequence::Open);
     fileMenu->addAction("&Save Project...", this, &MainWindow::onSaveProject, QKeySequence::Save);
@@ -280,7 +286,9 @@ void MainWindow::createMenus() {
     editMenu->addAction("&Undo", [this]() { m_canvasWidget->getCommandHistory().undo(); }, QKeySequence::Undo);
     editMenu->addAction("&Redo", [this]() { m_canvasWidget->getCommandHistory().redo(); }, QKeySequence::Redo);
     editMenu->addSeparator();
-    editMenu->addAction("&Paste Image", [this]() { m_canvasWidget->pasteFromClipboard(); }, QKeySequence::Paste);
+    editMenu->addAction("&Copy Selection", [this]() { m_canvasWidget->copySelectionToClipboard(); }, QKeySequence::Copy);
+    editMenu->addAction("&Duplicate Selection", [this]() { m_canvasWidget->duplicateSelected(); }, QKeySequence("Ctrl+D"));
+    editMenu->addAction("&Paste", [this]() { m_canvasWidget->pasteFromClipboard(); }, QKeySequence::Paste);
     editMenu->addAction("&Select All", [this]() { m_canvasWidget->getScene().selectAll(); }, QKeySequence::SelectAll);
     editMenu->addAction("&Delete Selected", [this]() { m_canvasWidget->deleteSelected(); }, QKeySequence::Delete);
 
@@ -370,6 +378,13 @@ void MainWindow::onOpenProject() {
         if (Serialization::SceneSerializer::loadFromFile(path.toStdString(), m_canvasWidget->getScene(), m_canvasWidget->getCamera())) {
             m_canvasWidget->getCommandHistory().clear();
             m_statusLabel->setText("Project loaded: " + path);
+            m_tabStates[m_activeTabId].filePath = path;
+            QString baseName = QFileInfo(path).baseName();
+            m_tabStates[m_activeTabId].name = baseName;
+            if (m_appHeader->getTabsBar()) {
+                m_appHeader->getTabsBar()->renameTab(m_activeTabId, baseName);
+            }
+            m_appHeader->showToast(QString("Loaded %1").arg(baseName), "success");
             updateStatusInfo();
         } else {
             QMessageBox::warning(this, "Error", "Failed to load project file.");
@@ -378,10 +393,18 @@ void MainWindow::onOpenProject() {
 }
 
 void MainWindow::onSaveProject() {
-    QString path = QFileDialog::getSaveFileName(this, "Save Project", "scene.pmproj", "Prompt Modifier Project (*.pmproj *.json)");
+    QString defName = m_tabStates[m_activeTabId].filePath.isEmpty() ? "scene.pmproj" : m_tabStates[m_activeTabId].filePath;
+    QString path = QFileDialog::getSaveFileName(this, "Save Project", defName, "Prompt Modifier Project (*.pmproj *.json)");
     if (!path.isEmpty()) {
         if (Serialization::SceneSerializer::saveToFile(path.toStdString(), m_canvasWidget->getScene(), m_canvasWidget->getCamera())) {
             m_statusLabel->setText("Project saved: " + path);
+            m_tabStates[m_activeTabId].filePath = path;
+            QString baseName = QFileInfo(path).baseName();
+            m_tabStates[m_activeTabId].name = baseName;
+            if (m_appHeader->getTabsBar()) {
+                m_appHeader->getTabsBar()->renameTab(m_activeTabId, baseName);
+            }
+            m_appHeader->showToast("Project saved successfully", "success");
         } else {
             QMessageBox::warning(this, "Error", "Failed to save project file.");
         }
@@ -500,6 +523,99 @@ void MainWindow::resizeEvent(QResizeEvent* event) {
 void MainWindow::showEvent(QShowEvent* event) {
     QMainWindow::showEvent(event);
     repositionOverlayPanels();
+}
+
+void MainWindow::onExportCanvasImage() {
+    QString path = QFileDialog::getSaveFileName(this, "Export Canvas to High-Res Image", "canvas_export.png", "PNG Image (*.png);;JPEG Image (*.jpg *.jpeg)");
+    if (!path.isEmpty()) {
+        m_canvasWidget->exportCanvasToImage(path);
+        m_appHeader->showToast("Exported canvas image!", "success");
+    }
+}
+
+void MainWindow::onAutosaveTick() {
+    if (!m_canvasWidget) return;
+    QString autoDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/PromptModifier/Autosave";
+    QDir().mkpath(autoDir);
+    QString autoPath = autoDir + "/session_autosave.pmproj";
+    Serialization::SceneSerializer::saveToFile(autoPath.toStdString(), m_canvasWidget->getScene(), m_canvasWidget->getCamera());
+}
+
+void MainWindow::onTabSwitched(const QString& tid) {
+    if (tid == m_activeTabId) return;
+
+    // 1. Save current active tab state
+    if (m_tabStates.find(m_activeTabId) != m_tabStates.end()) {
+        m_tabStates[m_activeTabId].data = Serialization::SceneSerializer::serializeToByteArray(
+            m_canvasWidget->getScene(), m_canvasWidget->getCamera()
+        );
+    }
+
+    // 2. Switch to target tab
+    m_activeTabId = tid;
+    auto it = m_tabStates.find(tid);
+    if (it != m_tabStates.end()) {
+        if (!it->second.data.isEmpty()) {
+            Serialization::SceneSerializer::deserializeFromByteArray(
+                it->second.data, m_canvasWidget->getScene(), m_canvasWidget->getCamera()
+            );
+        } else {
+            m_canvasWidget->getScene().clear();
+        }
+        m_canvasWidget->getCommandHistory().clear();
+        updateStatusInfo();
+        m_appHeader->showToast(QString("Switched to %1").arg(it->second.name), "info");
+    }
+}
+
+void MainWindow::onTabAdded() {
+    QString tid = QString("tab_%1").arg(m_tabCounter);
+    QString tname = QString("Canvas %1").arg(m_tabCounter++);
+
+    // Create empty state
+    m_tabStates[tid] = TabState{
+        tid,
+        tname,
+        "",
+        QByteArray(),
+        false
+    };
+
+    if (m_appHeader->getTabsBar()) {
+        m_appHeader->getTabsBar()->addTab(tid, tname);
+    }
+
+    onTabSwitched(tid);
+    m_appHeader->showToast(QString("Created %1").arg(tname), "success");
+}
+
+void MainWindow::onTabClosed(const QString& tid) {
+    if (m_tabStates.size() <= 1) {
+        m_appHeader->showToast("Cannot close the only canvas tab", "warning");
+        return;
+    }
+
+    m_tabStates.erase(tid);
+    if (m_appHeader->getTabsBar()) {
+        m_appHeader->getTabsBar()->removeTab(tid);
+    }
+
+    if (m_activeTabId == tid) {
+        QString firstId = m_tabStates.begin()->first;
+        onTabSwitched(firstId);
+        if (m_appHeader->getTabsBar()) {
+            m_appHeader->getTabsBar()->setActiveTab(firstId);
+        }
+    }
+    m_appHeader->showToast("Closed tab", "info");
+}
+
+void MainWindow::onTabRenamed(const QString& tid, const QString& newName) {
+    auto it = m_tabStates.find(tid);
+    if (it != m_tabStates.end()) {
+        it->second.name = newName;
+        m_appHeader->showToast(QString("Renamed to %1").arg(newName), "info");
+    }
 }
 
 } // namespace App

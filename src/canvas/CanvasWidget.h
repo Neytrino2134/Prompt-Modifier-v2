@@ -40,7 +40,10 @@ public:
     Services::ImageLoader& getImageLoader() { return m_imageLoader; }
 
     void importImageFiles(const QStringList& filePaths, const Canvas::Point2D& centerWorldPos);
+    void copySelectionToClipboard();
     void pasteFromClipboard();
+    void duplicateSelected();
+    void exportCanvasToImage(const QString& filePath);
     void frameSelectionOrAll();
     void deleteSelected();
     void toggleDebugOverlay();
@@ -49,6 +52,8 @@ public:
     void spawnNode(Canvas::NodeKind kind, const Canvas::Point2D& worldPos);
     void showContextMenu(const QPoint& screenPos, const Canvas::Point2D& worldPos);
     void openNodeInspector(std::shared_ptr<Canvas::NodeEntity> node);
+    void openImageEditorForNode(std::shared_ptr<Canvas::NodeEntity> node);
+    void openImageViewerForNode(std::shared_ptr<Canvas::NodeEntity> node);
 
 signals:
     void statusMessageChanged(const QString& msg);

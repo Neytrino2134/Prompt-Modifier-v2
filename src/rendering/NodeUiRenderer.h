@@ -23,9 +23,9 @@ public:
     void invalidateNode(Canvas::EntityId id);
     void clearCache();
 
-private:
-    QImage renderNodeImage(const Canvas::NodeEntity& node, bool isSelected, bool isHovered);
+    QImage renderNodeImage(const Canvas::NodeEntity& node, bool isSelected = false, bool isHovered = false);
 
+private:
     struct NodeRenderCacheKey {
         uint64_t entityId;
         bool isSelected;

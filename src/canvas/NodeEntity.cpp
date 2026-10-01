@@ -10,7 +10,7 @@ NodeEntity::NodeEntity(
     const std::string& title,
     const Rect& bounds,
     const DirectX::XMFLOAT4& headerColor
-) : CanvasEntity(id, EntityType::Custom, bounds),
+) : CanvasEntity(id, EntityType::Node, bounds),
     m_kind(kind),
     m_headerColor(headerColor),
     m_expandedHeight(bounds.height > 60.0f ? bounds.height : 180.0f) {

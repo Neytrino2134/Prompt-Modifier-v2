@@ -3,6 +3,7 @@
 #include <QPainterPath>
 #include <QFont>
 #include <QColor>
+#include <QFile>
 #include <sstream>
 
 namespace Rendering {
@@ -183,10 +184,28 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             p.setBrush(QColor(16, 18, 24));
             p.drawRoundedRect(dropZone, 5.0, 5.0);
 
-            QFont tipFont("Segoe UI", 8);
-            p.setFont(tipFont);
-            p.setPen(QColor(130, 140, 160));
-            p.drawText(dropZone, Qt::AlignCenter, "🖼️ Drop image or click to browse");
+            if (!node.getImagePathA().empty() && QFile::exists(QString::fromStdString(node.getImagePathA()))) {
+                QImage imgFile(QString::fromStdString(node.getImagePathA()));
+                if (!imgFile.isNull()) {
+                    p.save();
+                    QPainterPath clip;
+                    clip.addRoundedRect(dropZone.adjusted(2, 2, -2, -2), 4.0, 4.0);
+                    p.setClipPath(clip);
+                    QImage scaled = imgFile.scaled(dropZone.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                    QRectF tr(
+                        dropZone.x() + (dropZone.width() - scaled.width()) * 0.5f,
+                        dropZone.y() + (dropZone.height() - scaled.height()) * 0.5f,
+                        scaled.width(), scaled.height()
+                    );
+                    p.drawImage(tr, scaled);
+                    p.restore();
+                }
+            } else {
+                QFont tipFont("Segoe UI", 8);
+                p.setFont(tipFont);
+                p.setPen(QColor(130, 140, 160));
+                p.drawText(dropZone, Qt::AlignCenter, "🖼️ Drop image or click to browse");
+            }
             break;
         }
 
@@ -213,6 +232,36 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             p.setPen(QPen(QColor(36, 42, 54), 1.0));
             p.setBrush(QColor(12, 14, 18));
             p.drawRoundedRect(outRect, 5.0, 5.0);
+
+            std::string dispImg = !node.getOutputImagePath().empty() ? node.getOutputImagePath() : node.getImagePathA();
+            if (!dispImg.empty() && QFile::exists(QString::fromStdString(dispImg))) {
+                QImage preview(QString::fromStdString(dispImg));
+                if (!preview.isNull()) {
+                    QRectF imgBox(20, contentY + 10, contentW - 16, contentH - 52);
+                    p.save();
+                    QPainterPath clip;
+                    clip.addRoundedRect(imgBox, 4.0, 4.0);
+                    p.setClipPath(clip);
+                    QImage scaled = preview.scaled(imgBox.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                    QRectF tr(
+                        imgBox.x() + (imgBox.width() - scaled.width()) * 0.5f,
+                        imgBox.y() + (imgBox.height() - scaled.height()) * 0.5f,
+                        scaled.width(), scaled.height()
+                    );
+                    p.drawImage(tr, scaled);
+                    p.restore();
+
+                    QRectF btnRect(20, contentY + contentH - 36, contentW - 16, 28);
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(QColor(24, 140, 75));
+                    p.drawRoundedRect(btnRect, 4.0, 4.0);
+                    QFont btnFont("Segoe UI", 8, QFont::Bold);
+                    p.setFont(btnFont);
+                    p.setPen(Qt::white);
+                    p.drawText(btnRect, Qt::AlignCenter, "✨ REGENERATE IMAGE");
+                    break;
+                }
+            }
 
             // Big Generate Button Area
             QRectF btnRect(24, contentY + 20, contentW - 24, 38);
@@ -249,17 +298,57 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             p.setPen(QPen(QColor(60, 70, 90), 1.0, Qt::DashLine));
             p.setBrush(QColor(18, 22, 30));
             p.drawRoundedRect(slotARect, 4.0, 4.0);
-            QFont slotFont("Segoe UI", 7, QFont::DemiBold);
-            p.setFont(slotFont);
-            p.setPen(QColor(140, 180, 230));
-            p.drawText(slotARect, Qt::AlignCenter, "🖼️ Slot A (Source)\nDrop or Connect");
+
+            if (!node.getImagePathA().empty() && QFile::exists(QString::fromStdString(node.getImagePathA()))) {
+                QImage imgA(QString::fromStdString(node.getImagePathA()));
+                if (!imgA.isNull()) {
+                    p.save();
+                    QPainterPath clip;
+                    clip.addRoundedRect(slotARect.adjusted(2, 2, -2, -2), 3.0, 3.0);
+                    p.setClipPath(clip);
+                    QImage scaled = imgA.scaled(slotARect.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                    QRectF tr(
+                        slotARect.x() + (slotARect.width() - scaled.width()) * 0.5f,
+                        slotARect.y() + (slotARect.height() - scaled.height()) * 0.5f,
+                        scaled.width(), scaled.height()
+                    );
+                    p.drawImage(tr, scaled);
+                    p.restore();
+                }
+            } else {
+                QFont slotFont("Segoe UI", 7, QFont::DemiBold);
+                p.setFont(slotFont);
+                p.setPen(QColor(140, 180, 230));
+                p.drawText(slotARect, Qt::AlignCenter, "🖼️ Slot A (Source)\nDrop or Click");
+            }
 
             // Slot B: Blend / Style Image
             p.setPen(QPen(QColor(60, 70, 90), 1.0, Qt::DashLine));
             p.setBrush(QColor(18, 22, 30));
             p.drawRoundedRect(slotBRect, 4.0, 4.0);
-            p.setPen(QColor(220, 140, 230));
-            p.drawText(slotBRect, Qt::AlignCenter, "🎭 Slot B (Blend/Style)\nDrop or Connect");
+
+            if (!node.getImagePathB().empty() && QFile::exists(QString::fromStdString(node.getImagePathB()))) {
+                QImage imgB(QString::fromStdString(node.getImagePathB()));
+                if (!imgB.isNull()) {
+                    p.save();
+                    QPainterPath clip;
+                    clip.addRoundedRect(slotBRect.adjusted(2, 2, -2, -2), 3.0, 3.0);
+                    p.setClipPath(clip);
+                    QImage scaled = imgB.scaled(slotBRect.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                    QRectF tr(
+                        slotBRect.x() + (slotBRect.width() - scaled.width()) * 0.5f,
+                        slotBRect.y() + (slotBRect.height() - scaled.height()) * 0.5f,
+                        scaled.width(), scaled.height()
+                    );
+                    p.drawImage(tr, scaled);
+                    p.restore();
+                }
+            } else {
+                QFont slotFont("Segoe UI", 7, QFont::DemiBold);
+                p.setFont(slotFont);
+                p.setPen(QColor(220, 140, 230));
+                p.drawText(slotBRect, Qt::AlignCenter, "🎭 Slot B (Blend/Style)\nDrop or Click");
+            }
 
             // Edit Prompt Box
             float promptY = contentY + slotH + 20.0f;
@@ -288,7 +377,8 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
                 p.setPen(Qt::NoPen);
                 p.setBrush(bg);
                 p.drawRoundedRect(pill, 4.0, 4.0);
-                p.setFont(slotFont);
+                QFont pillFont("Segoe UI", 7, QFont::DemiBold);
+                p.setFont(pillFont);
                 p.setPen(fg);
                 p.drawText(pill, Qt::AlignCenter, label);
             };
