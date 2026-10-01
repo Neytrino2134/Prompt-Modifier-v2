@@ -30,6 +30,7 @@ private slots:
     void onZoomIn();
     void onZoomOut();
     void onSpawnBenchmark(int count);
+    void onOpenApiKeySettings();
     void onShowHelp();
     void updateStatusInfo();
 

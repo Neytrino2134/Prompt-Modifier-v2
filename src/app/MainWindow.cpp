@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "ApiKeyDialog.h"
 #include "../serialization/SceneSerializer.h"
 #include "../canvas/NodeFactory.h"
 
@@ -185,6 +186,10 @@ void MainWindow::createMenus() {
     benchmarkMenu->addAction("Spawn &1,000 Entities", [this]() { onSpawnBenchmark(1000); });
     benchmarkMenu->addAction("Spawn &5,000 Entities", [this]() { onSpawnBenchmark(5000); });
 
+    // Settings Menu
+    QMenu* settingsMenu = mb->addMenu("&Settings");
+    settingsMenu->addAction("🔑 &API Keys & AI Config...", this, &MainWindow::onOpenApiKeySettings);
+
     // Help Menu
     QMenu* helpMenu = mb->addMenu("&Help");
     helpMenu->addAction("&Controls & Shortcuts...", this, &MainWindow::onShowHelp);
@@ -192,7 +197,7 @@ void MainWindow::createMenus() {
         QMessageBox::about(this, "About Prompt Modifier Canvas",
             "<h3>Prompt Modifier - GPU Infinite Canvas</h3>"
             "<p>Milestone 1 Architecture Prototype</p>"
-            "<p>Native C++20 + Qt 6 + Direct3D 11 GPU-accelerated infinite reference canvas.</p>");
+            "<p>Native C++20 + Qt 6 + Direct3D 11 GPU-accelerated infinite reference canvas with Google Gemini & Imagen 3 AI integration.</p>");
     });
 }
 
@@ -300,6 +305,11 @@ void MainWindow::onZoomOut() {
 void MainWindow::onSpawnBenchmark(int count) {
     m_canvasWidget->spawnBenchmarkGrid(count);
     updateStatusInfo();
+}
+
+void MainWindow::onOpenApiKeySettings() {
+    UI::ApiKeyDialog dlg(this);
+    dlg.exec();
 }
 
 void MainWindow::onShowHelp() {

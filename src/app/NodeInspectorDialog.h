@@ -46,6 +46,11 @@ private slots:
     void onClearSlotB();
     void onRandomizeSeed();
     void onInsertTag(const QString& tag);
+    void onTriggerAiEdit();
+    void onTriggerGenerateImage();
+    void onTriggerEnhancePrompt();
+    void onTriggerTranslate();
+    void onTriggerAnalyze();
 
 private:
     void setupUi();

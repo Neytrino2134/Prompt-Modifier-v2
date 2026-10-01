@@ -1,4 +1,6 @@
 #include "NodeInspectorDialog.h"
+#include "ApiKeyDialog.h"
+#include "../services/GeminiClient.h"
 #include <QRandomGenerator>
 #include <QMessageBox>
 #include <QDir>
@@ -192,6 +194,11 @@ void NodeInspectorDialog::setupPromptProcessorUi(QVBoxLayout* layout) {
     m_negativePromptEdit->setMaximumHeight(50);
     procLayout->addWidget(m_negativePromptEdit);
 
+    auto* enhBtn = new QPushButton("⚡ Enhance Prompt with Gemini AI", this);
+    enhBtn->setStyleSheet("background-color: #d97706; color: white; font-weight: bold; padding: 8px; border-radius: 4px;");
+    connect(enhBtn, &QPushButton::clicked, this, &NodeInspectorDialog::onTriggerEnhancePrompt);
+    procLayout->addWidget(enhBtn);
+
     layout->addWidget(procGroup);
 }
 
@@ -225,6 +232,11 @@ void NodeInspectorDialog::setupImageOutputUi(QVBoxLayout* layout) {
     connect(randSeedBtn, &QPushButton::clicked, this, &NodeInspectorDialog::onRandomizeSeed);
     seedLayout->addWidget(randSeedBtn);
     outLayout->addLayout(seedLayout, 3, 1);
+
+    auto* genBtn = new QPushButton("✨ RUN AI IMAGE GENERATION (Imagen 3)", this);
+    genBtn->setStyleSheet("background-color: #16a34a; color: white; font-weight: bold; padding: 10px; font-size: 13px; border-radius: 6px;");
+    connect(genBtn, &QPushButton::clicked, this, &NodeInspectorDialog::onTriggerGenerateImage);
+    outLayout->addWidget(genBtn, 4, 0, 1, 2);
 
     layout->addWidget(outGroup);
 }
@@ -330,6 +342,13 @@ void NodeInspectorDialog::setupImageEditorUi(QVBoxLayout* layout) {
     controlsGrid->addWidget(m_outpaintCheck, 1, 0, 1, 4);
 
     editorLayout->addLayout(controlsGrid);
+
+    // Flagship AI Action Button
+    auto* editBtn = new QPushButton("⚡ RUN AI EDIT / INPAINT IMAGE", this);
+    editBtn->setStyleSheet("background-color: #ea580c; color: white; font-weight: bold; padding: 10px; font-size: 13px; border-radius: 6px;");
+    connect(editBtn, &QPushButton::clicked, this, &NodeInspectorDialog::onTriggerAiEdit);
+    editorLayout->addWidget(editBtn);
+
     layout->addWidget(editorGroup);
 }
 
@@ -353,6 +372,18 @@ void NodeInspectorDialog::setupGenericUi(QVBoxLayout* layout) {
     m_promptEdit->setPlaceholderText("Node parameters or prompt data...");
     m_promptEdit->setMinimumHeight(120);
     genLayout->addWidget(m_promptEdit);
+
+    if (m_node->getKind() == Canvas::NodeKind::Translator) {
+        auto* transBtn = new QPushButton("🌐 Translate Prompt to English Keywords", this);
+        transBtn->setStyleSheet("background-color: #0d9488; color: white; font-weight: bold; padding: 8px; border-radius: 4px;");
+        connect(transBtn, &QPushButton::clicked, this, &NodeInspectorDialog::onTriggerTranslate);
+        genLayout->addWidget(transBtn);
+    } else if (m_node->getKind() == Canvas::NodeKind::ImageAnalyzer) {
+        auto* aBtn = new QPushButton("🔍 Run Multimodal Vision Analysis", this);
+        aBtn->setStyleSheet("background-color: #7c3aed; color: white; font-weight: bold; padding: 8px; border-radius: 4px;");
+        connect(aBtn, &QPushButton::clicked, this, &NodeInspectorDialog::onTriggerAnalyze);
+        genLayout->addWidget(aBtn);
+    }
 
     layout->addWidget(genGroup);
 }
@@ -512,6 +543,157 @@ void NodeInspectorDialog::onApplyAndClose() {
 
     m_applied = true;
     accept();
+}
+
+void NodeInspectorDialog::onTriggerAiEdit() {
+    if (!Services::GeminiClient::instance().hasApiKey()) {
+        ApiKeyDialog dlg(this);
+        if (dlg.exec() != QDialog::Accepted || !Services::GeminiClient::instance().hasApiKey()) {
+            return;
+        }
+    }
+
+    QString pathA = m_pathAEdit ? m_pathAEdit->text().trimmed() : "";
+    if (pathA.isEmpty() || !QFile::exists(pathA)) {
+        QMessageBox::warning(this, "Slot A Required", "Please select or paste an image into Slot A (Source Image) before running AI Edit.");
+        return;
+    }
+
+    QString pathB = m_pathBEdit ? m_pathBEdit->text().trimmed() : "";
+    QString prompt = m_promptEdit ? m_promptEdit->toPlainText().trimmed() : "";
+    QString ar = m_aspectCombo ? m_aspectCombo->currentText() : "1:1";
+    QString res = m_resolutionCombo ? m_resolutionCombo->currentText() : "1024x1024";
+    bool outpaint = m_outpaintCheck ? m_outpaintCheck->isChecked() : false;
+
+    setEnabled(false);
+    setWindowTitle("AI Image Editor — Editing / Inpainting...");
+
+    Services::GeminiClient::instance().editImage(
+        pathA, pathB, prompt, ar, res, outpaint,
+        [this](bool success, const QString& savedPath, const QString& errorMsg) {
+            setEnabled(true);
+            setWindowTitle(QString("Node Inspector — %1").arg(QString::fromStdString(m_node->getTitle())));
+
+            if (success && !savedPath.isEmpty()) {
+                m_node->setOutputImagePath(savedPath.toStdString());
+                m_node->setImagePathA(savedPath.toStdString());
+                if (m_pathAEdit) m_pathAEdit->setText(savedPath);
+                updatePreviewA(savedPath);
+                m_node->markDirty();
+                QMessageBox::information(this, "AI Edit Complete", QString("Edited image created successfully:\n%1").arg(savedPath));
+            } else {
+                QMessageBox::warning(this, "AI Edit Failed", errorMsg.isEmpty() ? "Generation failed" : errorMsg);
+            }
+        }
+    );
+}
+
+void NodeInspectorDialog::onTriggerGenerateImage() {
+    if (!Services::GeminiClient::instance().hasApiKey()) {
+        ApiKeyDialog dlg(this);
+        if (dlg.exec() != QDialog::Accepted || !Services::GeminiClient::instance().hasApiKey()) {
+            return;
+        }
+    }
+
+    QString prompt = m_promptEdit ? m_promptEdit->toPlainText().trimmed() : "";
+    if (prompt.isEmpty()) {
+        QMessageBox::warning(this, "Prompt Required", "Please enter a prompt before generating an image.");
+        return;
+    }
+
+    QString model = m_modelCombo ? m_modelCombo->currentText() : "Imagen 3";
+    QString ar = m_aspectCombo ? m_aspectCombo->currentText() : "1:1";
+    QString res = m_resolutionCombo ? m_resolutionCombo->currentText() : "1024x1024";
+
+    setEnabled(false);
+    setWindowTitle("Generating Image via Imagen 3...");
+
+    Services::GeminiClient::instance().generateImage(
+        prompt, model, ar, res,
+        [this](bool success, const QString& savedPath, const QString& errorMsg) {
+            setEnabled(true);
+            setWindowTitle(QString("Node Inspector — %1").arg(QString::fromStdString(m_node->getTitle())));
+
+            if (success && !savedPath.isEmpty()) {
+                m_node->setOutputImagePath(savedPath.toStdString());
+                m_node->markDirty();
+                QMessageBox::information(this, "Image Generated", QString("Image generated successfully:\n%1").arg(savedPath));
+            } else {
+                QMessageBox::warning(this, "Generation Failed", errorMsg.isEmpty() ? "Generation failed" : errorMsg);
+            }
+        }
+    );
+}
+
+void NodeInspectorDialog::onTriggerEnhancePrompt() {
+    if (!Services::GeminiClient::instance().hasApiKey()) {
+        ApiKeyDialog dlg(this);
+        if (dlg.exec() != QDialog::Accepted || !Services::GeminiClient::instance().hasApiKey()) {
+            return;
+        }
+    }
+
+    QString text = m_promptEdit ? m_promptEdit->toPlainText().trimmed() : "";
+    if (text.isEmpty() && m_prefixEdit) text = m_prefixEdit->toPlainText().trimmed();
+    if (text.isEmpty()) text = "a futuristic cyberpunk cityscape";
+
+    setEnabled(false);
+    Services::GeminiClient::instance().enhancePrompt(text, false, [this](bool success, const QString& result) {
+        setEnabled(true);
+        if (success && !result.isEmpty()) {
+            if (m_modifiersEdit) {
+                m_modifiersEdit->setPlainText(result);
+            } else if (m_promptEdit) {
+                m_promptEdit->setPlainText(result);
+            }
+        } else {
+            QMessageBox::warning(this, "Enhancement Failed", "Failed to enhance prompt with Gemini AI.");
+        }
+    });
+}
+
+void NodeInspectorDialog::onTriggerTranslate() {
+    if (!Services::GeminiClient::instance().hasApiKey()) {
+        ApiKeyDialog dlg(this);
+        if (dlg.exec() != QDialog::Accepted || !Services::GeminiClient::instance().hasApiKey()) {
+            return;
+        }
+    }
+
+    QString text = m_promptEdit ? m_promptEdit->toPlainText().trimmed() : "";
+    if (text.isEmpty()) return;
+
+    setEnabled(false);
+    Services::GeminiClient::instance().translateToPrompt(text, "English", [this](bool success, const QString& result) {
+        setEnabled(true);
+        if (success && !result.isEmpty() && m_promptEdit) {
+            m_promptEdit->setPlainText(result);
+        }
+    });
+}
+
+void NodeInspectorDialog::onTriggerAnalyze() {
+    if (!Services::GeminiClient::instance().hasApiKey()) {
+        ApiKeyDialog dlg(this);
+        if (dlg.exec() != QDialog::Accepted || !Services::GeminiClient::instance().hasApiKey()) {
+            return;
+        }
+    }
+
+    QString pathA = m_pathAEdit ? m_pathAEdit->text().trimmed() : "";
+    if (pathA.isEmpty() || !QFile::exists(pathA)) {
+        QMessageBox::warning(this, "Image Required", "Please select an image file to analyze.");
+        return;
+    }
+
+    setEnabled(false);
+    Services::GeminiClient::instance().analyzeImage(pathA, "", [this](bool success, const QString& result) {
+        setEnabled(true);
+        if (success && !result.isEmpty() && m_promptEdit) {
+            m_promptEdit->setPlainText(result);
+        }
+    });
 }
 
 } // namespace UI

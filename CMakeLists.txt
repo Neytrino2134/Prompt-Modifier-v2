@@ -13,7 +13,7 @@ if(NOT DEFINED CMAKE_PREFIX_PATH)
     set(CMAKE_PREFIX_PATH "D:/Qt/6.8.2/msvc2022_64")
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network)
 
 set(SOURCES
     src/main.cpp
@@ -21,6 +21,8 @@ set(SOURCES
     src/app/Application.cpp
     src/app/MainWindow.h
     src/app/MainWindow.cpp
+    src/app/ApiKeyDialog.h
+    src/app/ApiKeyDialog.cpp
     src/app/NodeInspectorDialog.h
     src/app/NodeInspectorDialog.cpp
     src/app/LeftToolsPanel.h
@@ -59,6 +61,8 @@ set(SOURCES
     src/rendering/ConnectionRenderer.cpp
     src/rendering/NodeUiRenderer.h
     src/rendering/NodeUiRenderer.cpp
+    src/services/GeminiClient.h
+    src/services/GeminiClient.cpp
     src/services/ThumbnailCache.h
     src/services/ThumbnailCache.cpp
     src/services/ImageLoader.h
@@ -90,6 +94,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
+    Qt6::Network
     d3d11
     dxgi
     d3dcompiler
