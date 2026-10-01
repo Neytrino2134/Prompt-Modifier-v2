@@ -4,6 +4,100 @@
 
 namespace UI {
 
+class TabItemWidget : public QWidget {
+    Q_OBJECT
+public:
+    TabItemWidget(const QString& id, const QString& name, bool isActive, bool canClose, QWidget* parent = nullptr)
+        : QWidget(parent), m_id(id), m_name(name), m_isActive(isActive)
+    {
+        setFixedHeight(26);
+        setCursor(Qt::PointingHandCursor);
+        setAttribute(Qt::WA_StyledBackground, true);
+
+        auto* layout = new QHBoxLayout(this);
+        layout->setContentsMargins(8, 0, 4, 0);
+        layout->setSpacing(6);
+
+        // Dot indicator
+        auto* dot = new QLabel(this);
+        dot->setFixedSize(6, 6);
+        dot->setStyleSheet(QString(
+            "background: %1; border-radius: 3px;"
+        ).arg(m_isActive ? "#ffffff" : "rgba(156, 163, 175, 0.4)"));
+        layout->addWidget(dot);
+
+        // Label
+        m_nameLabel = new QLabel(m_name, this);
+        m_nameLabel->setStyleSheet(QString(
+            "color: %1; font-size: 11px; font-weight: %2; background: transparent;"
+        ).arg(m_isActive ? "#ffffff" : "#9ca3af", m_isActive ? "600" : "500"));
+        layout->addWidget(m_nameLabel);
+
+        // Close button
+        if (canClose) {
+            auto* closeBtn = new QPushButton("×", this);
+            closeBtn->setFixedSize(16, 16);
+            closeBtn->setCursor(Qt::PointingHandCursor);
+            closeBtn->setStyleSheet(
+                "QPushButton { background: transparent; color: rgba(156, 163, 175, 0.6); border: none; border-radius: 3px; font-size: 13px; font-weight: bold; line-height: 14px; padding: 0; }"
+                "QPushButton:hover { background: rgba(239, 68, 68, 0.3); color: #f87171; }"
+            );
+            connect(closeBtn, &QPushButton::clicked, this, [this]() {
+                emit closeClicked(m_id);
+            });
+            layout->addWidget(closeBtn);
+        }
+
+        if (m_isActive) {
+            setStyleSheet(
+                "UI--TabItemWidget {"
+                "  background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #0284c7, stop:1 #0ea5e9);"
+                "  border: 1px solid #38bdf8;"
+                "  border-radius: 5px;"
+                "}"
+            );
+        } else {
+            setStyleSheet(
+                "UI--TabItemWidget {"
+                "  background: rgba(31, 41, 55, 0.7);"
+                "  border: 1px solid rgba(75, 85, 99, 0.4);"
+                "  border-radius: 5px;"
+                "}"
+                "UI--TabItemWidget:hover {"
+                "  background: rgba(55, 65, 81, 0.85);"
+                "  border-color: rgba(107, 114, 128, 0.7);"
+                "}"
+            );
+        }
+    }
+
+signals:
+    void tabClicked(const QString& id);
+    void closeClicked(const QString& id);
+    void renameRequested(const QString& id);
+
+protected:
+    void mousePressEvent(QMouseEvent* event) override {
+        if (event->button() == Qt::LeftButton) {
+            emit tabClicked(m_id);
+        }
+        QWidget::mousePressEvent(event);
+    }
+
+    void mouseDoubleClickEvent(QMouseEvent* event) override {
+        if (event->button() == Qt::LeftButton) {
+            emit renameRequested(m_id);
+        }
+        QWidget::mouseDoubleClickEvent(event);
+    }
+
+private:
+    QString m_id;
+    QString m_name;
+    bool m_isActive{false};
+    QLabel* m_nameLabel{nullptr};
+};
+
 TabsBar::TabsBar(QWidget* parent)
     : QWidget(parent) {
     setFixedHeight(34);
@@ -86,68 +180,36 @@ void TabsBar::rebuildTabButtons() {
 
     for (const auto& tab : m_tabs) {
         bool isActive = (tab.id == m_activeTabId);
-        auto* tabWidget = new QWidget(m_tabsContainer);
-        tabWidget->setFixedHeight(26);
-        tabWidget->setCursor(Qt::PointingHandCursor);
+        auto* tabWidget = new TabItemWidget(tab.id, tab.name, isActive, m_tabs.size() > 1, m_tabsContainer);
 
-        auto* tabLayout = new QHBoxLayout(tabWidget);
-        tabLayout->setContentsMargins(8, 0, 4, 0);
-        tabLayout->setSpacing(6);
+        connect(tabWidget, &TabItemWidget::tabClicked, this, [this](const QString& tid) {
+            if (m_activeTabId != tid) {
+                setActiveTab(tid);
+                emit tabSwitched(tid);
+            }
+        });
 
-        // Dot indicator
-        auto* dot = new QLabel(tabWidget);
-        dot->setFixedSize(6, 6);
-        dot->setStyleSheet(QString(
-            "background: %1; border-radius: 3px; %2"
-        ).arg(isActive ? "#ffffff" : "rgba(156, 163, 175, 0.4)",
-              isActive ? "box-shadow: 0 0 4px #ffffff;" : ""));
-        tabLayout->addWidget(dot);
+        connect(tabWidget, &TabItemWidget::closeClicked, this, [this](const QString& tid) {
+            emit tabCloseRequested(tid);
+        });
 
-        // Label
-        auto* nameLabel = new QLabel(tab.name, tabWidget);
-        nameLabel->setStyleSheet(QString(
-            "color: %1; font-size: 11px; font-weight: %2; background: transparent;"
-        ).arg(isActive ? "#ffffff" : "#9ca3af", isActive ? "600" : "500"));
-        tabLayout->addWidget(nameLabel);
-
-        // Close button
-        if (m_tabs.size() > 1) {
-            auto* closeBtn = new QPushButton("×", tabWidget);
-            closeBtn->setFixedSize(16, 16);
-            closeBtn->setCursor(Qt::PointingHandCursor);
-            closeBtn->setStyleSheet(
-                "QPushButton { background: transparent; color: rgba(156, 163, 175, 0.6); border: none; border-radius: 3px; font-size: 13px; font-weight: bold; line-height: 14px; padding: 0; }"
-                "QPushButton:hover { background: rgba(239, 68, 68, 0.3); color: #f87171; }"
-            );
-            QString tid = tab.id;
-            connect(closeBtn, &QPushButton::clicked, this, [this, tid]() {
-                emit tabCloseRequested(tid);
-            });
-            tabLayout->addWidget(closeBtn);
-        }
-
-        if (isActive) {
-            tabWidget->setStyleSheet(
-                "QWidget { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #0284c7, stop:1 #0ea5e9); border: 1px solid #38bdf8; border-radius: 5px; }"
-            );
-        } else {
-            tabWidget->setStyleSheet(
-                "QWidget { background: rgba(31, 41, 55, 0.7); border: 1px solid rgba(75, 85, 99, 0.4); border-radius: 5px; }"
-                "QWidget:hover { background: rgba(55, 65, 81, 0.85); border-color: rgba(107, 114, 128, 0.7); }"
-            );
-        }
-
-        QString tid = tab.id;
-        // Switch tab on click
-        tabWidget->installEventFilter(this);
-        // Direct click event via lambda using event filter or custom widget
-        // Simple double click to rename
-        nameLabel->installEventFilter(this);
-        nameLabel->setProperty("tabId", tid);
-        tabWidget->setProperty("tabId", tid);
+        connect(tabWidget, &TabItemWidget::renameRequested, this, [this](const QString& tid) {
+            QString curName;
+            for (const auto& t : m_tabs) {
+                if (t.id == tid) { curName = t.name; break; }
+            }
+            bool ok = false;
+            QString newName = QInputDialog::getText(this, "Rename Tab", "Tab Name:", QLineEdit::Normal, curName, &ok);
+            if (ok && !newName.trimmed().isEmpty()) {
+                renameTab(tid, newName.trimmed());
+                emit tabRenamed(tid, newName.trimmed());
+            }
+        });
 
         m_tabsLayout->addWidget(tabWidget);
     }
 }
 
 } // namespace UI
+
+#include "TabsBar.moc"

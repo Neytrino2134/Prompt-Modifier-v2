@@ -704,6 +704,10 @@ void MainWindow::onTabSwitched(const QString& tid) {
 
     // 2. Switch to target tab
     m_activeTabId = tid;
+    if (m_appHeader && m_appHeader->getTabsBar()) {
+        m_appHeader->getTabsBar()->setActiveTab(tid);
+    }
+
     auto it = m_tabStates.find(tid);
     if (it != m_tabStates.end()) {
         if (!it->second.data.isEmpty()) {
@@ -723,7 +727,14 @@ void MainWindow::onTabAdded() {
     QString tid = QString("tab_%1").arg(m_tabCounter);
     QString tname = QString("Canvas %1").arg(m_tabCounter++);
 
-    // Create empty state
+    // 1. Save current active tab state first
+    if (m_tabStates.find(m_activeTabId) != m_tabStates.end()) {
+        m_tabStates[m_activeTabId].data = Serialization::SceneSerializer::serializeToByteArray(
+            m_canvasWidget->getScene(), m_canvasWidget->getCamera()
+        );
+    }
+
+    // 2. Create empty state
     m_tabStates[tid] = TabState{
         tid,
         tname,
@@ -736,7 +747,10 @@ void MainWindow::onTabAdded() {
         m_appHeader->getTabsBar()->addTab(tid, tname);
     }
 
-    onTabSwitched(tid);
+    m_activeTabId = tid;
+    m_canvasWidget->getScene().clear();
+    m_canvasWidget->getCommandHistory().clear();
+    updateStatusInfo();
     m_appHeader->showToast(QString("Created %1").arg(tname), "success");
 }
 
