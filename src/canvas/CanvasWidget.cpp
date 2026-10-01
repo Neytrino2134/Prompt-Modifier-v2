@@ -137,9 +137,6 @@ void CanvasWidget::onRenderTick() {
         );
 
         m_d3dDevice->endFrame(true);
-
-        // Update Qt painting for HUD and node typography overlay
-        update();
     }
 }
 
@@ -185,37 +182,7 @@ void CanvasWidget::setActiveTool(CanvasTool tool) {
 
 void CanvasWidget::paintEvent(QPaintEvent* event) {
     Q_UNUSED(event);
-
-    QPainter painter(this);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-
-    // 1. Render Cutter Slash Trail
-    if (m_isCutting && m_cutScreenTrail.size() >= 2) {
-        QPainterPath path;
-        path.moveTo(m_cutScreenTrail[0]);
-        for (size_t i = 1; i < m_cutScreenTrail.size(); ++i) {
-            path.lineTo(m_cutScreenTrail[i]);
-        }
-
-        // Glow
-        painter.setPen(QPen(QColor(239, 68, 68, 90), 8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        painter.drawPath(path);
-
-        // Sharp core
-        painter.setPen(QPen(QColor(254, 202, 202, 230), 2.5, Qt::DashLine, Qt::RoundCap, Qt::RoundJoin));
-        painter.drawPath(path);
-    }
-
-    // 2. Render debug HUD overlay on top using QPainter
-    if (m_perfOverlay.isVisible()) {
-        m_perfOverlay.render(
-            painter,
-            m_imageRenderer->getStats(),
-            m_imageLoader.getPendingCount(),
-            width(),
-            height()
-        );
-    }
+    // Direct3D 11 renders directly to the native HWND swap chain in onRenderTick()
 }
 
 void CanvasWidget::calculateFps() {
