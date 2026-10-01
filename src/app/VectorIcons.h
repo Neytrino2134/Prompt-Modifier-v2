@@ -1,0 +1,65 @@
+#pragma once
+
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+
+#include <QIcon>
+#include <QPixmap>
+#include <QString>
+
+namespace UI {
+
+enum class IconType {
+    // Left Tools
+    EditPointer,
+    CutCircle,
+    SelectMarquee,
+    RerouteFast,
+
+    // Node palette / Dock
+    Search,
+    Lines,
+    Clock,
+    Document,
+    PromptDoc,
+    Eye,
+    LetterT,
+    Image,
+    VideoPlay,
+    Stack,
+    Camera,
+    CropPen,
+    FilmReel,
+    LetterA,
+    MoreDots,
+    Cube3D,
+    Gamepad,
+    ArchiveBox,
+    Save,
+    Folder,
+
+    // View Controls
+    ChevronLeft,
+    ChevronDown,
+    GridDots,
+    Crosshair,
+    SplineWire,
+    OrthogonalWire,
+    Trash,
+
+    // Mini dock tabs
+    Grid2x2,
+    TwoCapsules,
+    VideoCamera,
+    User
+};
+
+class VectorIcons {
+public:
+    static QIcon get(IconType type, int size = 20, const QString& normalColor = "#94a3b8", const QString& activeColor = "#ffffff", const QString& hoverColor = "#e2e8f0");
+    static QPixmap getPixmap(IconType type, int size = 20, const QString& color = "#94a3b8");
+    static QString getSvgTemplate(IconType type);
+};
+
+} // namespace UI

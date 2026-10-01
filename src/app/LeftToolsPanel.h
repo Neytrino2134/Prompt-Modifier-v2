@@ -8,6 +8,7 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 #include <QButtonGroup>
+#include "VectorIcons.h"
 
 namespace UI {
 
@@ -33,7 +34,7 @@ signals:
 
 private:
     void setupUi();
-    QPushButton* createToolButton(const QString& iconText, const QString& tooltip, const QString& shortcut, CanvasTool tool);
+    QPushButton* createToolButton(IconType iconType, const QString& tooltip, const QString& shortcut, CanvasTool tool);
 
     CanvasTool m_activeTool{CanvasTool::Edit};
     QButtonGroup* m_buttonGroup{nullptr};

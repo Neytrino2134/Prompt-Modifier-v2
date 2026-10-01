@@ -13,12 +13,14 @@ if(NOT DEFINED CMAKE_PREFIX_PATH)
     set(CMAKE_PREFIX_PATH "D:/Qt/6.8.2/msvc2022_64")
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network Svg)
 
 set(SOURCES
     src/main.cpp
     src/app/Application.h
     src/app/Application.cpp
+    src/app/VectorIcons.h
+    src/app/VectorIcons.cpp
     src/app/MainWindow.h
     src/app/MainWindow.cpp
     src/app/AppHeader.h
@@ -125,6 +127,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt6::Gui
     Qt6::Widgets
     Qt6::Network
+    Qt6::Svg
     d3d11
     dxgi
     d3dcompiler

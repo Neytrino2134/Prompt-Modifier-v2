@@ -266,6 +266,20 @@ void MainWindow::setupUI() {
     connect(m_viewControlsBar, &UI::ViewControlsBar::saveProjectRequested, this, &MainWindow::onSaveProject);
     connect(m_viewControlsBar, &UI::ViewControlsBar::loadProjectRequested, this, &MainWindow::onOpenProject);
     connect(m_viewControlsBar, &UI::ViewControlsBar::clearCanvasRequested, this, &MainWindow::onClearCanvas);
+    connect(m_viewControlsBar, &UI::ViewControlsBar::collapseToggled, this, [this]() {
+        if (m_leftToolsPanel) {
+            bool isVis = m_leftToolsPanel->isVisible();
+            m_leftToolsPanel->setVisible(!isVis);
+            m_appHeader->showToast(isVis ? "Left tools hidden" : "Left tools visible", "info");
+        }
+    });
+    connect(m_viewControlsBar, &UI::ViewControlsBar::previewToggled, this, [this]() {
+        if (m_bottomMediaDock) {
+            bool isVis = m_bottomMediaDock->isVisible();
+            m_bottomMediaDock->setVisible(!isVis);
+            m_appHeader->showToast(isVis ? "Media dock hidden" : "Media dock visible", "info");
+        }
+    });
 
     connect(m_viewControlsBar, &UI::ViewControlsBar::zoomSliderChanged, this, [this](float z) {
         m_canvasWidget->getCamera().setZoom(z);
@@ -274,6 +288,8 @@ void MainWindow::setupUI() {
 
     // 3. Bottom Node Dock (Floating center bottom)
     m_bottomNodeDock = new UI::BottomNodeDock(this);
+    connect(m_bottomNodeDock, &UI::BottomNodeDock::saveRequested, this, &MainWindow::onSaveProject);
+    connect(m_bottomNodeDock, &UI::BottomNodeDock::loadRequested, this, &MainWindow::onOpenProject);
     connect(m_bottomNodeDock, &UI::BottomNodeDock::spawnNodeRequested, this, [this](Canvas::NodeKind kind) {
         float w = static_cast<float>(m_canvasWidget->width());
         float h = static_cast<float>(m_canvasWidget->height());

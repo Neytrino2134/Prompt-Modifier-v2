@@ -10,6 +10,7 @@
 #include <QVBoxLayout>
 #include <QLabel>
 #include <QFrame>
+#include "VectorIcons.h"
 #include "../canvas/NodeEntity.h"
 
 namespace UI {
@@ -28,12 +29,17 @@ signals:
     void openHistoryRequested();
     void openQueueRequested();
     void runPipelineRequested();
+    void saveRequested();
+    void loadRequested();
 
 private:
     void setupUi();
     QWidget* createGroup(const QString& title, const QList<QWidget*>& buttons);
-    QPushButton* createNodeBtn(const QString& icon, const QString& title, Canvas::NodeKind kind, const QString& tooltip = "");
-    QPushButton* createActionBtn(const QString& icon, const QString& title, const QString& tooltip = "");
+    QPushButton* createNodeBtn(IconType iconType, const QString& title, Canvas::NodeKind kind, const QString& tooltip = "");
+    QPushButton* createActionBtn(IconType iconType, const QString& title, const QString& tooltip = "");
+
+    QWidget* m_topPillWidget{nullptr};
+    QWidget* m_mainDockWidget{nullptr};
 };
 
 } // namespace UI

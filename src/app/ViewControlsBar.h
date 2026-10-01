@@ -9,6 +9,8 @@
 #include <QSlider>
 #include <QLabel>
 #include <QHBoxLayout>
+#include <QButtonGroup>
+#include "VectorIcons.h"
 
 namespace UI {
 
@@ -32,22 +34,26 @@ signals:
     void saveProjectRequested();
     void loadProjectRequested();
     void clearCanvasRequested();
+    void previewToggled();
+    void collapseToggled();
 
 private:
     void setupUi();
 
-    QPushButton* m_zoomOutBtn{nullptr};
-    QPushButton* m_zoomInBtn{nullptr};
+    QPushButton* m_collapseBtn{nullptr};
+    QPushButton* m_previewBtn{nullptr};
+    QPushButton* m_frameBtn{nullptr};
     QSlider* m_zoomSlider{nullptr};
     QLabel* m_zoomLabel{nullptr};
-    QPushButton* m_resetZoomBtn{nullptr};
-    QPushButton* m_frameBtn{nullptr};
     QPushButton* m_snapBtn{nullptr};
-    QPushButton* m_wireStyleBtn{nullptr};
+    QPushButton* m_crosshairBtn{nullptr};
+    QPushButton* m_splineWireBtn{nullptr};
+    QPushButton* m_orthoWireBtn{nullptr};
+    QPushButton* m_clearBtn{nullptr};
     QPushButton* m_saveBtn{nullptr};
     QPushButton* m_loadBtn{nullptr};
-    QPushButton* m_clearBtn{nullptr};
 
+    QButtonGroup* m_wireGroup{nullptr};
     bool m_isUpdatingSlider{false};
 };
 
