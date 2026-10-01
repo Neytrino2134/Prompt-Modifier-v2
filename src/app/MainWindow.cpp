@@ -1,5 +1,6 @@
 #include "MainWindow.h"
 #include "../serialization/SceneSerializer.h"
+#include "../canvas/NodeFactory.h"
 
 #include <QMenuBar>
 #include <QMenu>
@@ -19,6 +20,21 @@ MainWindow::MainWindow(QWidget* parent)
     setupUI();
     createMenus();
     applyDarkTheme();
+
+    // Spawn starter AI node graph
+    auto& scene = m_canvasWidget->getScene();
+    auto nodeText = Canvas::NodeFactory::createTextInputNode(scene.generateId(), -460.0f, -80.0f, "cyberpunk samurai with glowing katana, neon city rain reflections, 8k resolution, cinematic lighting");
+    auto nodeEditor = Canvas::NodeFactory::createImageEditorNode(scene.generateId(), -120.0f, -170.0f);
+    auto nodeOutput = Canvas::NodeFactory::createImageOutputNode(scene.generateId(), 320.0f, -140.0f);
+
+    scene.addEntity(nodeText);
+    scene.addEntity(nodeEditor);
+    scene.addEntity(nodeOutput);
+
+    // Connect spline wires
+    scene.addConnection(nodeText->getId(), "out_text", nodeEditor->getId(), "in_prompt", Canvas::PortDataType::Text);
+    scene.addConnection(nodeEditor->getId(), "out_image", nodeOutput->getId(), "in_ref_image", Canvas::PortDataType::Image);
+
     updateStatusInfo();
 }
 
@@ -80,6 +96,23 @@ void MainWindow::createMenus() {
     editMenu->addAction("&Paste Image", [this]() { m_canvasWidget->pasteFromClipboard(); }, QKeySequence::Paste);
     editMenu->addAction("&Select All", [this]() { m_canvasWidget->getScene().selectAll(); }, QKeySequence::SelectAll);
     editMenu->addAction("&Delete Selected", [this]() { m_canvasWidget->deleteSelected(); }, QKeySequence::Delete);
+
+    // Nodes Menu
+    QMenu* nodesMenu = mb->addMenu("&Nodes");
+    nodesMenu->addAction("⚡ &AI Image Editor", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageEditor, Canvas::Point2D{0, 0}); });
+    nodesMenu->addSeparator();
+    nodesMenu->addAction("📝 &Text Input", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::TextInput, Canvas::Point2D{0, 0}); });
+    nodesMenu->addAction("🖼️ &Image Input", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageInput, Canvas::Point2D{0, 0}); });
+    nodesMenu->addAction("⚙️ &Prompt Processor", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::PromptProcessor, Canvas::Point2D{0, 0}); });
+    nodesMenu->addAction("🎨 Image &Output", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageOutput, Canvas::Point2D{0, 0}); });
+    nodesMenu->addSeparator();
+    nodesMenu->addAction("👤 &Character Card", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::CharacterCard, Canvas::Point2D{0, 0}); });
+    nodesMenu->addAction("🔍 Image &Analyzer", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageAnalyzer, Canvas::Point2D{0, 0}); });
+    nodesMenu->addAction("🌐 &Translator", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::Translator, Canvas::Point2D{0, 0}); });
+    nodesMenu->addAction("💬 &Gemini Chat", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::GeminiChat, Canvas::Point2D{0, 0}); });
+    nodesMenu->addSeparator();
+    nodesMenu->addAction("📌 &Note", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::Note, Canvas::Point2D{0, 0}); });
+    nodesMenu->addAction("• &Reroute Dot", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::RerouteDot, Canvas::Point2D{0, 0}); });
 
     // View Menu
     QMenu* viewMenu = mb->addMenu("&View");

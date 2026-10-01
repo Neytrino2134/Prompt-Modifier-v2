@@ -18,15 +18,18 @@ void NodeUiRenderer::clearCache() {
 }
 
 static size_t computeContentHash(const Canvas::NodeEntity& node) {
-    std::string s = node.getTitle() + node.getSubtitle() + node.getContentText();
+    std::string s = std::to_string(node.getVersion()) + ":" +
+                    node.getTitle() + ":" + node.getSubtitle() + ":" + node.getContentText() + ":" +
+                    node.getImagePathA() + ":" + node.getImagePathB() + ":" +
+                    node.getAspectRatio() + ":" + node.getResolution() + ":" + node.getModel();
     for (const auto& [k, v] : node.getProperties()) {
-        s += k + "=" + v + ";";
+        s += ";" + k + "=" + v;
     }
     for (const auto& p : node.getInputPorts()) {
-        s += p.id + ":" + p.name + ":" + (p.isConnected ? "1" : "0") + ";";
+        s += ";" + p.id + ":" + p.name + ":" + (p.isConnected ? "1" : "0");
     }
     for (const auto& p : node.getOutputPorts()) {
-        s += p.id + ":" + p.name + ":" + (p.isConnected ? "1" : "0") + ";";
+        s += ";" + p.id + ":" + p.name + ":" + (p.isConnected ? "1" : "0");
     }
     return std::hash<std::string>{}(s);
 }
@@ -226,6 +229,188 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             p.setFont(resFont);
             p.setPen(QColor(130, 145, 165));
             p.drawText(QRectF(24, contentY + 70, contentW - 24, 20), Qt::AlignCenter, "Resolution: 1024x1024 | Imagen 3");
+            break;
+        }
+
+        case Canvas::NodeKind::ImageEditor: {
+            // AI Image Editor Dual-Slot & Pipeline Container
+            QRectF mainContainer(12, contentY, contentW, contentH);
+            p.setPen(QPen(QColor(42, 48, 62), 1.0));
+            p.setBrush(QColor(14, 16, 22));
+            p.drawRoundedRect(mainContainer, 6.0, 6.0);
+
+            // Dual Slots Header (Slot A & Slot B)
+            float slotW = (contentW - 32.0f) * 0.5f;
+            float slotH = 90.0f;
+            QRectF slotARect(20, contentY + 12, slotW, slotH);
+            QRectF slotBRect(20 + slotW + 12, contentY + 12, slotW, slotH);
+
+            // Slot A: Source Image
+            p.setPen(QPen(QColor(60, 70, 90), 1.0, Qt::DashLine));
+            p.setBrush(QColor(18, 22, 30));
+            p.drawRoundedRect(slotARect, 4.0, 4.0);
+            QFont slotFont("Segoe UI", 7, QFont::DemiBold);
+            p.setFont(slotFont);
+            p.setPen(QColor(140, 180, 230));
+            p.drawText(slotARect, Qt::AlignCenter, "🖼️ Slot A (Source)\nDrop or Connect");
+
+            // Slot B: Blend / Style Image
+            p.setPen(QPen(QColor(60, 70, 90), 1.0, Qt::DashLine));
+            p.setBrush(QColor(18, 22, 30));
+            p.drawRoundedRect(slotBRect, 4.0, 4.0);
+            p.setPen(QColor(220, 140, 230));
+            p.drawText(slotBRect, Qt::AlignCenter, "🎭 Slot B (Blend/Style)\nDrop or Connect");
+
+            // Edit Prompt Box
+            float promptY = contentY + slotH + 20.0f;
+            float promptBoxW = contentW - 16.0f;
+            QRectF promptRect(20, promptY, promptBoxW, 44);
+            p.setPen(QPen(QColor(45, 52, 68), 1.0));
+            p.setBrush(QColor(10, 12, 16));
+            p.drawRoundedRect(promptRect, 4.0, 4.0);
+
+            QFont pTitleFont("Segoe UI", 7, QFont::Bold);
+            p.setFont(pTitleFont);
+            p.setPen(QColor(255, 160, 60));
+            p.drawText(QRectF(26, promptY + 4, promptBoxW - 12, 14), "Edit Instructions / Inpainting Prompt:");
+
+            QFont pBodyFont("Segoe UI", 7);
+            p.setFont(pBodyFont);
+            p.setPen(QColor(180, 190, 205));
+            QString pTxt = QString::fromStdString(node.getContentText());
+            if (pTxt.isEmpty()) pTxt = "e.g. Change hair color, add cinematic neon lighting...";
+            p.drawText(QRectF(26, promptY + 20, promptBoxW - 12, 20), Qt::TextSingleLine, pTxt);
+
+            // Badges Bar: Aspect Ratio, Resolution, Outpainting
+            float badgeY = promptY + 52.0f;
+            auto drawPill = [&](float x, float w_pill, const QString& label, const QColor& bg, const QColor& fg) {
+                QRectF pill(x, badgeY, w_pill, 18);
+                p.setPen(Qt::NoPen);
+                p.setBrush(bg);
+                p.drawRoundedRect(pill, 4.0, 4.0);
+                p.setFont(slotFont);
+                p.setPen(fg);
+                p.drawText(pill, Qt::AlignCenter, label);
+            };
+
+            drawPill(20, 48, "16:9", QColor(40, 50, 70), QColor(140, 200, 255));
+            drawPill(74, 76, "1024x1024", QColor(50, 40, 70), QColor(220, 160, 255));
+            drawPill(156, 88, "📐 Outpaint ON", QColor(30, 60, 45), QColor(100, 230, 150));
+
+            // AI Action Button
+            float btnY = badgeY + 26.0f;
+            QRectF editBtn(20, btnY, contentW - 16, 36);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(210, 80, 40)); // Vibrant Coral Action Button
+            p.drawRoundedRect(editBtn, 6.0, 6.0);
+
+            QFont editBtnFont("Segoe UI", 9, QFont::Bold);
+            p.setFont(editBtnFont);
+            p.setPen(Qt::white);
+            p.drawText(editBtn, Qt::AlignCenter, "⚡ AI EDIT / INPAINT IMAGE");
+            break;
+        }
+
+        case Canvas::NodeKind::CharacterCard: {
+            QRectF cardRect(12, contentY, contentW, contentH);
+            p.setPen(QPen(QColor(40, 50, 70), 1.0));
+            p.setBrush(QColor(16, 20, 28));
+            p.drawRoundedRect(cardRect, 5.0, 5.0);
+
+            // Avatar circle placeholder
+            QRectF avatarRect(20, contentY + 10, 48, 48);
+            p.setPen(QPen(QColor(56, 189, 248), 1.5));
+            p.setBrush(QColor(12, 16, 24));
+            p.drawEllipse(avatarRect);
+            QFont avFont("Segoe UI", 16);
+            p.setFont(avFont);
+            p.setPen(Qt::white);
+            p.drawText(avatarRect, Qt::AlignCenter, "👤");
+
+            // Character Info
+            QFont nameFont("Segoe UI", 9, QFont::Bold);
+            p.setFont(nameFont);
+            p.setPen(QColor(240, 245, 255));
+            p.drawText(QRectF(78, contentY + 12, contentW - 74, 18), QString::fromStdString(node.getProperty("name", "Character")));
+
+            QFont descFont("Segoe UI", 7);
+            p.setFont(descFont);
+            p.setPen(QColor(160, 175, 195));
+            p.drawText(QRectF(78, contentY + 32, contentW - 74, 30), Qt::TextWordWrap, QString::fromStdString(node.getContentText()));
+
+            // Trait Tags
+            float tagY = contentY + 68.0f;
+            auto drawTrait = [&](float x, const QString& label) {
+                QFont tf("Segoe UI", 7);
+                p.setFont(tf);
+                QFontMetrics tfm(tf);
+                int tw = tfm.horizontalAdvance(label) + 12;
+                QRectF tr(x, tagY, tw, 18);
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(30, 41, 59));
+                p.drawRoundedRect(tr, 4.0, 4.0);
+                p.setPen(QColor(56, 189, 248));
+                p.drawText(tr, Qt::AlignCenter, label);
+                return x + tw + 6;
+            };
+            float curX = 20.0f;
+            curX = drawTrait(curX, "Hero");
+            curX = drawTrait(curX, "Cyberpunk");
+            curX = drawTrait(curX, "Neon Eyes");
+            break;
+        }
+
+        case Canvas::NodeKind::ImageAnalyzer: {
+            QRectF aRect(12, contentY, contentW, contentH);
+            p.setPen(QPen(QColor(50, 40, 70), 1.0));
+            p.setBrush(QColor(18, 14, 26));
+            p.drawRoundedRect(aRect, 5.0, 5.0);
+
+            QFont tf("Segoe UI", 8, QFont::Bold);
+            p.setFont(tf);
+            p.setPen(QColor(192, 132, 252));
+            p.drawText(QRectF(20, contentY + 8, contentW - 16, 18), "🔍 Multimodal Vision Analyzer");
+
+            QFont bf("Segoe UI", 7);
+            p.setFont(bf);
+            p.setPen(QColor(170, 160, 190));
+            p.drawText(QRectF(20, contentY + 30, contentW - 16, contentH - 40), Qt::TextWordWrap, QString::fromStdString(node.getContentText()));
+            break;
+        }
+
+        case Canvas::NodeKind::Translator: {
+            QRectF tRect(12, contentY, contentW, contentH);
+            p.setPen(QPen(QColor(30, 60, 50), 1.0));
+            p.setBrush(QColor(12, 22, 18));
+            p.drawRoundedRect(tRect, 5.0, 5.0);
+
+            QFont tf("Segoe UI", 7, QFont::Bold);
+            p.setFont(tf);
+            p.setPen(QColor(52, 211, 153));
+            p.drawText(QRectF(20, contentY + 8, contentW - 16, 16), "🌐 Auto Translation -> English Prompt");
+
+            QFont bf("Segoe UI", 7);
+            p.setFont(bf);
+            p.setPen(QColor(150, 190, 170));
+            p.drawText(QRectF(20, contentY + 28, contentW - 16, contentH - 36), Qt::TextWordWrap, QString::fromStdString(node.getContentText()));
+            break;
+        }
+
+        case Canvas::NodeKind::GeminiChat: {
+            QRectF cRect(12, contentY, contentW, contentH);
+            p.setPen(QPen(QColor(40, 50, 80), 1.0));
+            p.setBrush(QColor(14, 18, 28));
+            p.drawRoundedRect(cRect, 5.0, 5.0);
+
+            QFont tf("Segoe UI", 8, QFont::Bold);
+            p.setFont(tf);
+            p.setPen(QColor(96, 165, 250));
+            p.drawText(QRectF(20, contentY + 8, contentW - 16, 18), "💬 Gemini 2.0 Assistant");
+
+            QFont bf("Segoe UI", 7);
+            p.setFont(bf);
+            p.setPen(QColor(160, 180, 210));
+            p.drawText(QRectF(20, contentY + 30, contentW - 16, contentH - 40), Qt::TextWordWrap, QString::fromStdString(node.getContentText()));
             break;
         }
 

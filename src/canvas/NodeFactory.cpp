@@ -18,6 +18,16 @@ std::shared_ptr<NodeEntity> NodeFactory::createNode(
             return createPromptProcessorNode(id, worldX, worldY);
         case NodeKind::ImageOutput:
             return createImageOutputNode(id, worldX, worldY);
+        case NodeKind::ImageEditor:
+            return createImageEditorNode(id, worldX, worldY);
+        case NodeKind::CharacterCard:
+            return createCharacterCardNode(id, worldX, worldY);
+        case NodeKind::ImageAnalyzer:
+            return createImageAnalyzerNode(id, worldX, worldY);
+        case NodeKind::Translator:
+            return createTranslatorNode(id, worldX, worldY);
+        case NodeKind::GeminiChat:
+            return createGeminiChatNode(id, worldX, worldY);
         case NodeKind::Note:
             return createNoteNode(id, worldX, worldY);
         case NodeKind::RerouteDot:
@@ -93,6 +103,86 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageOutputNode(EntityId id, floa
     node->addInputPort("in_prompt", "Prompt", PortDataType::Prompt);
     node->addInputPort("in_ref_image", "Reference Image", PortDataType::Image);
     node->addOutputPort("out_generated", "Generated Image", PortDataType::Image);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createImageEditorNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id,
+        NodeKind::ImageEditor,
+        "AI Image Editor",
+        Rect{x, y, 380.0f, 340.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::ImageEditor)
+    );
+    node->setContentText("Modify image, change style, inpaint or expand canvas");
+    node->addInputPort("in_image_a", "Image A", PortDataType::Image);
+    node->addInputPort("in_image_b", "Image B / Blend", PortDataType::Image);
+    node->addInputPort("in_prompt", "Edit Prompt", PortDataType::Text);
+    node->addInputPort("in_outpaint", "Outpaint Prompt", PortDataType::Text);
+
+    node->addOutputPort("out_image", "Edited Output", PortDataType::Image);
+    node->addOutputPort("out_sequence", "Sequence", PortDataType::Image);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createCharacterCardNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id,
+        NodeKind::CharacterCard,
+        "Character Card",
+        Rect{x, y, 320.0f, 260.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::CharacterCard)
+    );
+    node->setContentText("A charismatic protagonist with cybernetic implants");
+    node->setProperty("name", "Cyber Hero");
+    node->addInputPort("in_avatar", "Avatar Image", PortDataType::Image);
+    node->addInputPort("in_style", "Style Reference", PortDataType::Text);
+    node->addOutputPort("out_prompt", "Character Prompt", PortDataType::Prompt);
+    node->addOutputPort("out_avatar", "Avatar", PortDataType::Image);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createImageAnalyzerNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id,
+        NodeKind::ImageAnalyzer,
+        "Image Analyzer",
+        Rect{x, y, 300.0f, 240.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::ImageAnalyzer)
+    );
+    node->setContentText("Describe image composition, subjects, colors and lighting in detail");
+    node->addInputPort("in_image", "Input Image", PortDataType::Image);
+    node->addOutputPort("out_description", "Description", PortDataType::Text);
+    node->addOutputPort("out_tags", "Extracted Tags", PortDataType::Modifier);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createTranslatorNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id,
+        NodeKind::Translator,
+        "Translator",
+        Rect{x, y, 280.0f, 180.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::Translator)
+    );
+    node->setContentText("Translate prompt into high-quality English AI prompt keywords");
+    node->addInputPort("in_source", "Source Text", PortDataType::Text);
+    node->addOutputPort("out_translated", "English Output", PortDataType::Text);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createGeminiChatNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id,
+        NodeKind::GeminiChat,
+        "Gemini Chat",
+        Rect{x, y, 320.0f, 260.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::GeminiChat)
+    );
+    node->setContentText("You are an expert prompt engineer and creative director.");
+    node->addInputPort("in_query", "User Query", PortDataType::Text);
+    node->addInputPort("in_context_image", "Context Image", PortDataType::Image);
+    node->addOutputPort("out_response", "AI Response", PortDataType::Text);
     return node;
 }
 

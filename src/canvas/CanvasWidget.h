@@ -48,6 +48,7 @@ public:
 
     void spawnNode(Canvas::NodeKind kind, const Canvas::Point2D& worldPos);
     void showContextMenu(const QPoint& screenPos, const Canvas::Point2D& worldPos);
+    void openNodeInspector(std::shared_ptr<Canvas::NodeEntity> node);
 
 signals:
     void statusMessageChanged(const QString& msg);
@@ -60,6 +61,7 @@ protected:
     void showEvent(QShowEvent* event) override;
 
     void mousePressEvent(QMouseEvent* event) override;
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;

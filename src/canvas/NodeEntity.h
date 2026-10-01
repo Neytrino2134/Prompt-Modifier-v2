@@ -14,6 +14,7 @@ enum class NodeKind {
     ImageInput,
     PromptProcessor,
     ImageOutput,
+    ImageEditor,
     CharacterCard,
     ImageAnalyzer,
     Translator,
@@ -59,11 +60,36 @@ public:
     const NodePort* findPort(const std::string& portId) const;
 
     Point2D getPortWorldPosition(const std::string& portId) const;
-    const NodePort* hitTestPort(float worldX, float worldY, float hitRadius = 12.0f) const;
+    const NodePort* hitTestPort(float worldX, float worldY, float hitRadius = 18.0f) const;
 
-    // Node content state & data storage (text, prompts, parameters)
+    // Node content state & data storage
     const std::string& getContentText() const { return m_contentText; }
     void setContentText(const std::string& text) { m_contentText = text; }
+
+    const std::string& getImagePathA() const { return m_imagePathA; }
+    void setImagePathA(const std::string& path) { m_imagePathA = path; }
+
+    const std::string& getImagePathB() const { return m_imagePathB; }
+    void setImagePathB(const std::string& path) { m_imagePathB = path; }
+
+    const std::string& getOutputImagePath() const { return m_outputImagePath; }
+    void setOutputImagePath(const std::string& path) { m_outputImagePath = path; }
+
+    const std::string& getAspectRatio() const { return m_aspectRatio; }
+    void setAspectRatio(const std::string& ar) { m_aspectRatio = ar; }
+
+    const std::string& getResolution() const { return m_resolution; }
+    void setResolution(const std::string& res) { m_resolution = res; }
+
+    const std::string& getModel() const { return m_model; }
+    void setModel(const std::string& model) { m_model = model; }
+
+    const std::vector<std::string>& getTags() const { return m_tags; }
+    void setTags(const std::vector<std::string>& tags) { m_tags = tags; }
+    void addTag(const std::string& tag) { m_tags.push_back(tag); }
+
+    const std::vector<std::string>& getHistoryOutputs() const { return m_historyOutputs; }
+    void addHistoryOutput(const std::string& path) { m_historyOutputs.push_back(path); }
 
     const std::unordered_map<std::string, std::string>& getProperties() const { return m_properties; }
     void setProperty(const std::string& key, const std::string& val) { m_properties[key] = val; }
@@ -71,6 +97,9 @@ public:
         auto it = m_properties.find(key);
         return it != m_properties.end() ? it->second : defVal;
     }
+
+    void markDirty() { m_version++; }
+    uint32_t getVersion() const { return m_version; }
 
     // Refresh layout of input/output sockets along the sides of the node
     void updatePortLayout();
@@ -90,7 +119,17 @@ protected:
     std::vector<NodePort> m_outputPorts;
 
     std::string m_contentText;
+    std::string m_imagePathA;
+    std::string m_imagePathB;
+    std::string m_outputImagePath;
+    std::string m_aspectRatio{"1:1"};
+    std::string m_resolution{"1024x1024"};
+    std::string m_model{"imagen-3"};
+    std::vector<std::string> m_tags;
+    std::vector<std::string> m_historyOutputs;
+
     std::unordered_map<std::string, std::string> m_properties;
+    uint32_t m_version{0};
 };
 
 } // namespace Canvas

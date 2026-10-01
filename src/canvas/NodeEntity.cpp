@@ -24,6 +24,7 @@ std::string NodeEntity::getNodeKindName(NodeKind kind) {
         case NodeKind::ImageInput:      return "Image Input";
         case NodeKind::PromptProcessor: return "Prompt Processor";
         case NodeKind::ImageOutput:     return "Image Output";
+        case NodeKind::ImageEditor:     return "AI Image Editor";
         case NodeKind::CharacterCard:   return "Character Card";
         case NodeKind::ImageAnalyzer:   return "Image Analyzer";
         case NodeKind::Translator:      return "Translator";
@@ -41,6 +42,7 @@ DirectX::XMFLOAT4 NodeEntity::getDefaultHeaderColor(NodeKind kind) {
         case NodeKind::ImageInput:      return {0.6f, 0.25f, 0.85f, 1.0f};  // Purple
         case NodeKind::PromptProcessor: return {0.95f, 0.55f, 0.05f, 1.0f}; // Amber Gold
         case NodeKind::ImageOutput:     return {0.15f, 0.75f, 0.45f, 1.0f}; // Emerald
+        case NodeKind::ImageEditor:     return {0.85f, 0.35f, 0.15f, 1.0f}; // Coral / Sunset Orange
         case NodeKind::CharacterCard:   return {0.85f, 0.25f, 0.45f, 1.0f}; // Rose
         case NodeKind::ImageAnalyzer:   return {0.35f, 0.35f, 0.9f, 1.0f};  // Indigo
         case NodeKind::Translator:      return {0.1f, 0.65f, 0.75f, 1.0f};  // Teal

@@ -7,6 +7,7 @@
 #include "../commands/EntityCommands.h"
 #include "../commands/ConnectionCommands.h"
 #include "../debug/BenchmarkGenerator.h"
+#include "../app/NodeInspectorDialog.h"
 
 #include <QMenu>
 #include <QMouseEvent>
@@ -363,6 +364,33 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
     }
 }
 
+void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton) {
+        float w = static_cast<float>(width());
+        float h = static_cast<float>(height());
+        Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()), static_cast<float>(event->pos().y()), w, h);
+
+        auto hitEntity = m_scene.hitTest(worldPos.x, worldPos.y);
+        if (hitEntity) {
+            auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
+            if (node) {
+                openNodeInspector(node);
+                return;
+            }
+        }
+    }
+    QWidget::mouseDoubleClickEvent(event);
+}
+
+void CanvasWidget::openNodeInspector(std::shared_ptr<Canvas::NodeEntity> node) {
+    if (!node) return;
+
+    NodeInspectorDialog dlg(node, this);
+    if (dlg.exec() == QDialog::Accepted) {
+        emit statusMessageChanged(QString("Updated node: %1").arg(QString::fromStdString(node->getTitle())));
+    }
+}
+
 void CanvasWidget::spawnNode(Canvas::NodeKind kind, const Canvas::Point2D& worldPos) {
     Canvas::EntityId id = m_scene.generateId();
     auto node = Canvas::NodeFactory::createNode(kind, id, worldPos.x, worldPos.y);
@@ -377,15 +405,41 @@ void CanvasWidget::spawnNode(Canvas::NodeKind kind, const Canvas::Point2D& world
 void CanvasWidget::showContextMenu(const QPoint& screenPos, const Canvas::Point2D& worldPos) {
     QMenu menu(this);
     menu.setStyleSheet(
-        "QMenu { background-color: #1e222b; color: #d0d4dc; border: 1px solid #333842; font-size: 13px; padding: 4px; }"
+        "QMenu { background-color: #1a1e27; color: #d0d4dc; border: 1px solid #333842; font-size: 13px; padding: 4px; }"
         "QMenu::item { padding: 6px 24px 6px 12px; border-radius: 4px; }"
         "QMenu::item:selected { background-color: #0078d4; color: #ffffff; }"
         "QMenu::separator { height: 1px; background: #2f3440; margin: 4px 0px; }"
     );
 
+    auto hitEntity = m_scene.hitTest(worldPos.x, worldPos.y);
+    auto hitNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
+
+    if (hitNode) {
+        if (!hitNode->isSelected()) {
+            m_scene.clearSelection();
+            hitNode->setSelected(true);
+        }
+
+        menu.addAction("✏️ Edit Properties (Double Click)", [this, hitNode]() {
+            openNodeInspector(hitNode);
+        });
+
+        menu.addAction("📋 Duplicate Node", [this, hitNode, worldPos]() {
+            spawnNode(hitNode->getKind(), Canvas::Point2D{worldPos.x + 40.0f, worldPos.y + 40.0f});
+        });
+
+        menu.addAction("🗑️ Delete Node (Del)", [this]() {
+            deleteSelected();
+        });
+
+        menu.addSeparator();
+    }
+
     QMenu* addNodeMenu = menu.addMenu("➕ Add Node");
     addNodeMenu->setStyleSheet(menu.styleSheet());
 
+    addNodeMenu->addAction("⚡ AI Image Editor", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageEditor, worldPos); });
+    addNodeMenu->addSeparator();
     addNodeMenu->addAction("📝 Text Input", [this, worldPos]() { spawnNode(Canvas::NodeKind::TextInput, worldPos); });
     addNodeMenu->addAction("🖼️ Image Input", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageInput, worldPos); });
     addNodeMenu->addAction("⚙️ Prompt Processor", [this, worldPos]() { spawnNode(Canvas::NodeKind::PromptProcessor, worldPos); });

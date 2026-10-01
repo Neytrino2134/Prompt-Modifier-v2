@@ -21,6 +21,8 @@ set(SOURCES
     src/app/Application.cpp
     src/app/MainWindow.h
     src/app/MainWindow.cpp
+    src/app/NodeInspectorDialog.h
+    src/app/NodeInspectorDialog.cpp
     src/canvas/CanvasCamera.h
     src/canvas/CanvasCamera.cpp
     src/canvas/CanvasEntity.h
