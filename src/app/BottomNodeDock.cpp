@@ -1,6 +1,42 @@
 #include "BottomNodeDock.h"
+#include <QPainter>
+#include <QPaintEvent>
 
 namespace UI {
+
+class TopPillWidget : public QWidget {
+public:
+    explicit TopPillWidget(QWidget* parent = nullptr)
+        : QWidget(parent, Qt::SubWindow | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint) {
+        setAttribute(Qt::WA_TranslucentBackground, true);
+    }
+protected:
+    void paintEvent(QPaintEvent* event) override {
+        Q_UNUSED(event);
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setBrush(QColor(18, 24, 38, 245));
+        p.setPen(QPen(QColor(45, 55, 75, 220), 1));
+        p.drawRoundedRect(rect().adjusted(0, 0, -1, -1), 6, 6);
+    }
+};
+
+class MainDockWidget : public QWidget {
+public:
+    explicit MainDockWidget(QWidget* parent = nullptr)
+        : QWidget(parent, Qt::SubWindow | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint) {
+        setAttribute(Qt::WA_TranslucentBackground, true);
+    }
+protected:
+    void paintEvent(QPaintEvent* event) override {
+        Q_UNUSED(event);
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setBrush(QColor(15, 23, 42, 245));
+        p.setPen(QPen(QColor(45, 55, 75, 220), 1));
+        p.drawRoundedRect(rect().adjusted(0, 0, -1, -1), 10, 10);
+    }
+};
 
 BottomNodeDock::BottomNodeDock(QWidget* parent)
     : QObject(parent) {
@@ -139,16 +175,19 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
 
     if (m_mainDockWidget->isVisible()) {
         m_mainDockWidget->move(dockX, dockY);
+        m_mainDockWidget->show();
         m_mainDockWidget->raise();
 
         int pillX = (winW - pillW) / 2;
         int pillY = dockY - pillH - 4;
         m_topPillWidget->move(pillX, pillY);
+        m_topPillWidget->show();
         m_topPillWidget->raise();
     } else {
         int pillX = (winW - pillW) / 2;
         int pillY = winH - pillH - bottomMargin;
         m_topPillWidget->move(pillX, pillY);
+        m_topPillWidget->show();
         m_topPillWidget->raise();
     }
 }
@@ -160,16 +199,8 @@ void BottomNodeDock::setVisible(bool visible) {
 
 void BottomNodeDock::setupUi(QWidget* parent) {
     // 1. Top Mini Pill Switcher
-    m_topPillWidget = new QWidget(parent);
-    m_topPillWidget->setObjectName("TopPillWidget");
-    m_topPillWidget->setAttribute(Qt::WA_StyledBackground, true);
-    m_topPillWidget->setAttribute(Qt::WA_TranslucentBackground, true);
+    m_topPillWidget = new TopPillWidget(parent);
     m_topPillWidget->setStyleSheet(
-        "QWidget#TopPillWidget {"
-        "  background-color: rgba(18, 24, 38, 0.94);"
-        "  border: 1px solid rgba(45, 55, 75, 0.85);"
-        "  border-radius: 6px;"
-        "}"
         "QPushButton {"
         "  background-color: transparent;"
         "  border: none;"
@@ -303,16 +334,8 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     topLayout->addWidget(m_collapseBtn);
 
     // 2. Main Dock Widget
-    m_mainDockWidget = new QWidget(parent);
-    m_mainDockWidget->setObjectName("MainDockWidget");
-    m_mainDockWidget->setAttribute(Qt::WA_StyledBackground, true);
-    m_mainDockWidget->setAttribute(Qt::WA_TranslucentBackground, true);
+    m_mainDockWidget = new MainDockWidget(parent);
     m_mainDockWidget->setStyleSheet(
-        "QWidget#MainDockWidget {"
-        "  background-color: rgba(15, 23, 42, 0.94);"
-        "  border: 1px solid rgba(45, 55, 75, 0.85);"
-        "  border-radius: 10px;"
-        "}"
         "QLabel {"
         "  color: #64748b;"
         "  font-size: 8px;"

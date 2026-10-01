@@ -1,24 +1,27 @@
 #include "LeftToolsPanel.h"
 #include "VectorIcons.h"
 #include <QFrame>
+#include <QPainter>
 
 namespace UI {
 
 LeftToolsPanel::LeftToolsPanel(QWidget* parent)
-    : QWidget(parent) {
+    : QWidget(parent, Qt::SubWindow | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint) {
+    setAttribute(Qt::WA_TranslucentBackground, true);
     setupUi();
 }
 
+void LeftToolsPanel::paintEvent(QPaintEvent* event) {
+    Q_UNUSED(event);
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setBrush(QColor(15, 23, 42, 245));
+    p.setPen(QPen(QColor(45, 55, 75, 220), 1));
+    p.drawRoundedRect(rect().adjusted(0, 0, -1, -1), 12, 12);
+}
+
 void LeftToolsPanel::setupUi() {
-    setObjectName("LeftToolsPanel");
-    setAttribute(Qt::WA_StyledBackground, true);
-    setAttribute(Qt::WA_TranslucentBackground, true);
     setStyleSheet(
-        "QWidget#LeftToolsPanel {"
-        "  background-color: rgba(15, 23, 42, 0.92);"
-        "  border: 1px solid rgba(45, 55, 75, 0.85);"
-        "  border-radius: 12px;"
-        "}"
         "QPushButton {"
         "  background-color: #21293a;"
         "  border: 1px solid rgba(55, 68, 92, 0.6);"
@@ -69,15 +72,11 @@ void LeftToolsPanel::setupUi() {
 
 QPushButton* LeftToolsPanel::createToolButton(IconType iconType, const QString& tooltip, const QString& shortcut, CanvasTool tool) {
     auto* btn = new QPushButton(this);
-    btn->setIcon(VectorIcons::get(iconType, 18, "#cbd5e1", "#ffffff", "#f1f5f9"));
-    btn->setIconSize(QSize(18, 18));
-    btn->setCursor(Qt::PointingHandCursor);
-    if (tooltip.contains("(")) {
-        btn->setToolTip(tooltip);
-    } else {
-        btn->setToolTip(QString("%1 (%2)").arg(tooltip, shortcut));
-    }
+    btn->setIcon(VectorIcons::get(iconType, 16, "#cbd5e1", "#ffffff", "#f1f5f9"));
+    btn->setIconSize(QSize(16, 16));
+    btn->setToolTip(QString("%1 [%2]").arg(tooltip, shortcut));
     btn->setCheckable(true);
+    btn->setCursor(Qt::PointingHandCursor);
 
     m_buttonGroup->addButton(btn, static_cast<int>(tool));
 

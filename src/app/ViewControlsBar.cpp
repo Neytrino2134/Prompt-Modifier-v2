@@ -1,24 +1,27 @@
 #include "ViewControlsBar.h"
 #include <QFrame>
+#include <QPainter>
 #include <cmath>
 
 namespace UI {
 
 ViewControlsBar::ViewControlsBar(QWidget* parent)
-    : QWidget(parent) {
+    : QWidget(parent, Qt::SubWindow | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint) {
+    setAttribute(Qt::WA_TranslucentBackground, true);
     setupUi();
 }
 
+void ViewControlsBar::paintEvent(QPaintEvent* event) {
+    Q_UNUSED(event);
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setBrush(QColor(15, 23, 42, 245));
+    p.setPen(QPen(QColor(45, 55, 75, 220), 1));
+    p.drawRoundedRect(rect().adjusted(0, 0, -1, -1), 10, 10);
+}
+
 void ViewControlsBar::setupUi() {
-    setObjectName("ViewControlsBar");
-    setAttribute(Qt::WA_StyledBackground, true);
-    setAttribute(Qt::WA_TranslucentBackground, true);
     setStyleSheet(
-        "QWidget#ViewControlsBar {"
-        "  background-color: rgba(15, 23, 42, 0.94);"
-        "  border: 1px solid rgba(45, 55, 75, 0.85);"
-        "  border-radius: 10px;"
-        "}"
         "QPushButton {"
         "  background-color: #21293a;"
         "  border: 1px solid rgba(55, 68, 92, 0.55);"
@@ -101,130 +104,121 @@ void ViewControlsBar::setupUi() {
     m_contentWidget->setStyleSheet("background: transparent; border: none;");
     auto* contentLayout = new QHBoxLayout(m_contentWidget);
     contentLayout->setContentsMargins(0, 0, 0, 0);
-    contentLayout->setSpacing(5);
+    contentLayout->setSpacing(4);
 
     // Preview button
     m_previewBtn = new QPushButton(m_contentWidget);
-    m_previewBtn->setIcon(VectorIcons::get(IconType::Eye, 16, "#cbd5e1", "#ffffff", "#f1f5f9"));
-    m_previewBtn->setIconSize(QSize(16, 16));
-    m_previewBtn->setToolTip("Media Viewer / Preview");
+    m_previewBtn->setIcon(VectorIcons::get(IconType::Eye, 15, "#cbd5e1", "#ffffff", "#38bdf8"));
+    m_previewBtn->setIconSize(QSize(15, 15));
+    m_previewBtn->setToolTip("Toggle Bottom Media Dock");
     m_previewBtn->setCursor(Qt::PointingHandCursor);
     connect(m_previewBtn, &QPushButton::clicked, this, &ViewControlsBar::previewToggled);
     contentLayout->addWidget(m_previewBtn);
 
-    // Search / Frame All (F)
+    // Zoom Out (-)
+    auto* zoomOutBtn = new QPushButton(m_contentWidget);
+    zoomOutBtn->setIcon(VectorIcons::get(IconType::Search, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
+    zoomOutBtn->setIconSize(QSize(14, 14));
+    zoomOutBtn->setToolTip("Zoom Out (Ctrl -)");
+    zoomOutBtn->setCursor(Qt::PointingHandCursor);
+    connect(zoomOutBtn, &QPushButton::clicked, this, &ViewControlsBar::zoomOutRequested);
+    contentLayout->addWidget(zoomOutBtn);
+
+    // Zoom Slider
+    m_zoomSlider = new QSlider(Qt::Horizontal, m_contentWidget);
+    m_zoomSlider->setRange(10, 300); // 10% to 300%
+    m_zoomSlider->setValue(100);
+    m_zoomSlider->setFixedWidth(64);
+    m_zoomSlider->setToolTip("Zoom level");
+    m_zoomSlider->setCursor(Qt::PointingHandCursor);
+    connect(m_zoomSlider, &QSlider::valueChanged, this, [this](int val) {
+        if (m_isUpdatingSlider) return;
+        float zoom = static_cast<float>(val) / 100.0f;
+        m_zoomLabel->setText(QString("%1%").arg(val));
+        emit zoomSliderChanged(zoom);
+    });
+    contentLayout->addWidget(m_zoomSlider);
+
+    // Zoom Percentage Badge
+    m_zoomLabel = new QLabel("100%", m_contentWidget);
+    m_zoomLabel->setObjectName("zoomBadge");
+    m_zoomLabel->setAlignment(Qt::AlignCenter);
+    m_zoomLabel->setCursor(Qt::PointingHandCursor);
+    m_zoomLabel->setToolTip("Click to reset zoom to 100% (Ctrl 0)");
+    connect(m_zoomLabel, &QLabel::linkActivated, this, &ViewControlsBar::resetZoomRequested);
+    contentLayout->addWidget(m_zoomLabel);
+
+    // Separator 1
+    auto* sep1 = new QFrame(m_contentWidget);
+    sep1->setFrameShape(QFrame::VLine);
+    sep1->setStyleSheet("background-color: rgba(55, 68, 92, 0.6); max-width: 1px; margin: 4px 1px;");
+    contentLayout->addWidget(sep1);
+
+    // Snap to Grid
+    m_snapBtn = new QPushButton(m_contentWidget);
+    m_snapBtn->setIcon(VectorIcons::get(IconType::GridDots, 15, "#cbd5e1", "#ffffff", "#38bdf8"));
+    m_snapBtn->setIconSize(QSize(15, 15));
+    m_snapBtn->setToolTip("Toggle Snap to Grid (Shift G)");
+    m_snapBtn->setCheckable(true);
+    m_snapBtn->setChecked(true);
+    m_snapBtn->setCursor(Qt::PointingHandCursor);
+    connect(m_snapBtn, &QPushButton::toggled, this, &ViewControlsBar::snapToGridToggled);
+    contentLayout->addWidget(m_snapBtn);
+
+    // Center View / Frame All
     m_frameBtn = new QPushButton(m_contentWidget);
-    m_frameBtn->setIcon(VectorIcons::get(IconType::Search, 15, "#cbd5e1", "#ffffff", "#f1f5f9"));
+    m_frameBtn->setIcon(VectorIcons::get(IconType::Crosshair, 15, "#cbd5e1", "#ffffff", "#38bdf8"));
     m_frameBtn->setIconSize(QSize(15, 15));
     m_frameBtn->setToolTip("Frame Selection / All (F)");
     m_frameBtn->setCursor(Qt::PointingHandCursor);
     connect(m_frameBtn, &QPushButton::clicked, this, &ViewControlsBar::frameViewRequested);
     contentLayout->addWidget(m_frameBtn);
 
-    // Zoom Slider
-    m_zoomSlider = new QSlider(Qt::Horizontal, m_contentWidget);
-    m_zoomSlider->setRange(10, 300);
-    m_zoomSlider->setValue(100);
-    m_zoomSlider->setFixedWidth(65);
-    m_zoomSlider->setToolTip("Zoom Level");
-    m_zoomSlider->setCursor(Qt::PointingHandCursor);
-    connect(m_zoomSlider, &QSlider::valueChanged, this, [this](int val) {
-        if (!m_isUpdatingSlider) {
-            emit zoomSliderChanged(static_cast<float>(val) / 100.0f);
-        }
-    });
-    contentLayout->addWidget(m_zoomSlider);
-
-    // Zoom Badge Label
-    m_zoomLabel = new QLabel("100%", m_contentWidget);
-    m_zoomLabel->setObjectName("zoomBadge");
-    m_zoomLabel->setAlignment(Qt::AlignCenter);
-    contentLayout->addWidget(m_zoomLabel);
-
-    auto addSep = [this, contentLayout]() {
-        auto* sep = new QFrame(m_contentWidget);
-        sep->setFrameShape(QFrame::VLine);
-        sep->setStyleSheet("background-color: rgba(45, 55, 75, 0.6); max-width: 1px; margin: 3px 1px;");
-        contentLayout->addWidget(sep);
-    };
-
-    addSep();
-
-    // Snap to Grid ':::'
-    m_snapBtn = new QPushButton(m_contentWidget);
-    m_snapBtn->setIcon(VectorIcons::get(IconType::GridDots, 16, "#cbd5e1", "#ffffff", "#f1f5f9"));
-    m_snapBtn->setIconSize(QSize(16, 16));
-    m_snapBtn->setToolTip("Toggle Snap to Grid");
-    m_snapBtn->setCheckable(true);
-    m_snapBtn->setCursor(Qt::PointingHandCursor);
-    connect(m_snapBtn, &QPushButton::toggled, this, &ViewControlsBar::snapToGridToggled);
-    contentLayout->addWidget(m_snapBtn);
-
-    // Center Crosshair '⊹'
-    m_crosshairBtn = new QPushButton(m_contentWidget);
-    m_crosshairBtn->setIcon(VectorIcons::get(IconType::Crosshair, 16, "#cbd5e1", "#ffffff", "#f1f5f9"));
-    m_crosshairBtn->setIconSize(QSize(16, 16));
-    m_crosshairBtn->setToolTip("Reset Zoom 1:1 / Center View (Ctrl+0)");
-    m_crosshairBtn->setCursor(Qt::PointingHandCursor);
-    connect(m_crosshairBtn, &QPushButton::clicked, this, &ViewControlsBar::resetZoomRequested);
-    contentLayout->addWidget(m_crosshairBtn);
-
-    // Wire Styles Group: Spline ~ and Ortho ⌐
+    // Spline vs Orthogonal Wire
     m_wireGroup = new QButtonGroup(m_contentWidget);
     m_wireGroup->setExclusive(true);
 
     m_splineWireBtn = new QPushButton(m_contentWidget);
-    m_splineWireBtn->setIcon(VectorIcons::get(IconType::SplineWire, 16, "#cbd5e1", "#ffffff", "#f1f5f9"));
-    m_splineWireBtn->setIconSize(QSize(16, 16));
+    m_splineWireBtn->setIcon(VectorIcons::get(IconType::SplineWire, 15, "#cbd5e1", "#ffffff", "#38bdf8"));
+    m_splineWireBtn->setIconSize(QSize(15, 15));
     m_splineWireBtn->setToolTip("Curved Spline Connections");
     m_splineWireBtn->setCheckable(true);
+    m_splineWireBtn->setChecked(true);
     m_splineWireBtn->setCursor(Qt::PointingHandCursor);
-    m_wireGroup->addButton(m_splineWireBtn, 0);
+    m_wireGroup->addButton(m_splineWireBtn);
     contentLayout->addWidget(m_splineWireBtn);
 
     m_orthoWireBtn = new QPushButton(m_contentWidget);
-    m_orthoWireBtn->setIcon(VectorIcons::get(IconType::OrthogonalWire, 16, "#cbd5e1", "#ffffff", "#f1f5f9"));
-    m_orthoWireBtn->setIconSize(QSize(16, 16));
-    m_orthoWireBtn->setToolTip("Stepped Orthogonal Connections");
+    m_orthoWireBtn->setIcon(VectorIcons::get(IconType::OrthogonalWire, 15, "#cbd5e1", "#ffffff", "#38bdf8"));
+    m_orthoWireBtn->setIconSize(QSize(15, 15));
+    m_orthoWireBtn->setToolTip("Orthogonal / Stepped Connections");
     m_orthoWireBtn->setCheckable(true);
-    m_orthoWireBtn->setChecked(true);
     m_orthoWireBtn->setCursor(Qt::PointingHandCursor);
-    m_wireGroup->addButton(m_orthoWireBtn, 1);
+    m_wireGroup->addButton(m_orthoWireBtn);
     contentLayout->addWidget(m_orthoWireBtn);
 
-    connect(m_orthoWireBtn, &QPushButton::toggled, this, [this](bool checked) {
-        emit wireStyleToggled(checked);
+    connect(m_splineWireBtn, &QPushButton::clicked, this, [this]() {
+        emit wireStyleToggled(false);
+    });
+    connect(m_orthoWireBtn, &QPushButton::clicked, this, [this]() {
+        emit wireStyleToggled(true);
     });
 
-    addSep();
+    // Separator 2
+    auto* sep2 = new QFrame(m_contentWidget);
+    sep2->setFrameShape(QFrame::VLine);
+    sep2->setStyleSheet("background-color: rgba(55, 68, 92, 0.6); max-width: 1px; margin: 4px 1px;");
+    contentLayout->addWidget(sep2);
 
-    // Trash / Clear Canvas '🗑'
+    // Clear / Trash Button
     m_clearBtn = new QPushButton(m_contentWidget);
     m_clearBtn->setObjectName("trashBtn");
-    m_clearBtn->setIcon(VectorIcons::get(IconType::Trash, 16, "#f87171", "#ef4444", "#fca5a5"));
-    m_clearBtn->setIconSize(QSize(16, 16));
-    m_clearBtn->setToolTip("Clear Entire Canvas");
+    m_clearBtn->setIcon(VectorIcons::get(IconType::Trash, 15, "#cbd5e1", "#ffffff", "#f87171"));
+    m_clearBtn->setIconSize(QSize(15, 15));
+    m_clearBtn->setToolTip("Clear Canvas");
     m_clearBtn->setCursor(Qt::PointingHandCursor);
     connect(m_clearBtn, &QPushButton::clicked, this, &ViewControlsBar::clearCanvasRequested);
     contentLayout->addWidget(m_clearBtn);
-
-    // Save Project '💾'
-    m_saveBtn = new QPushButton(m_contentWidget);
-    m_saveBtn->setIcon(VectorIcons::get(IconType::Save, 16, "#cbd5e1", "#ffffff", "#f1f5f9"));
-    m_saveBtn->setIconSize(QSize(16, 16));
-    m_saveBtn->setToolTip("Save Canvas Project (Ctrl+S)");
-    m_saveBtn->setCursor(Qt::PointingHandCursor);
-    connect(m_saveBtn, &QPushButton::clicked, this, &ViewControlsBar::saveProjectRequested);
-    contentLayout->addWidget(m_saveBtn);
-
-    // Load Project '📁'
-    m_loadBtn = new QPushButton(m_contentWidget);
-    m_loadBtn->setIcon(VectorIcons::get(IconType::Folder, 16, "#cbd5e1", "#ffffff", "#f1f5f9"));
-    m_loadBtn->setIconSize(QSize(16, 16));
-    m_loadBtn->setToolTip("Open Canvas Project (Ctrl+O)");
-    m_loadBtn->setCursor(Qt::PointingHandCursor);
-    connect(m_loadBtn, &QPushButton::clicked, this, &ViewControlsBar::loadProjectRequested);
-    contentLayout->addWidget(m_loadBtn);
 
     rootLayout->addWidget(m_contentWidget);
     adjustSize();
@@ -232,9 +226,9 @@ void ViewControlsBar::setupUi() {
 
 void ViewControlsBar::updateZoom(float zoom) {
     m_isUpdatingSlider = true;
-    int intZoom = static_cast<int>(std::round(zoom * 100.0f));
-    if (m_zoomSlider) m_zoomSlider->setValue(intZoom);
-    if (m_zoomLabel) m_zoomLabel->setText(QString("%1%").arg(intZoom));
+    int val = static_cast<int>(std::round(zoom * 100.0f));
+    m_zoomSlider->setValue(std::clamp(val, 10, 300));
+    m_zoomLabel->setText(QString("%1%").arg(val));
     m_isUpdatingSlider = false;
 }
 
