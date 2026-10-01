@@ -440,15 +440,49 @@ void CanvasWidget::showContextMenu(const QPoint& screenPos, const Canvas::Point2
 
     addNodeMenu->addAction("⚡ AI Image Editor", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageEditor, worldPos); });
     addNodeMenu->addSeparator();
-    addNodeMenu->addAction("📝 Text Input", [this, worldPos]() { spawnNode(Canvas::NodeKind::TextInput, worldPos); });
-    addNodeMenu->addAction("🖼️ Image Input", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageInput, worldPos); });
-    addNodeMenu->addAction("⚙️ Prompt Processor", [this, worldPos]() { spawnNode(Canvas::NodeKind::PromptProcessor, worldPos); });
-    addNodeMenu->addAction("🎨 Image Output", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageOutput, worldPos); });
-    addNodeMenu->addSeparator();
-    addNodeMenu->addAction("👤 Character Card", [this, worldPos]() { spawnNode(Canvas::NodeKind::CharacterCard, worldPos); });
-    addNodeMenu->addAction("🔍 Image Analyzer", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageAnalyzer, worldPos); });
-    addNodeMenu->addAction("🌐 Translator", [this, worldPos]() { spawnNode(Canvas::NodeKind::Translator, worldPos); });
-    addNodeMenu->addAction("💬 Gemini Chat", [this, worldPos]() { spawnNode(Canvas::NodeKind::GeminiChat, worldPos); });
+
+    // Input
+    QMenu* inSub = addNodeMenu->addMenu("📥 Input Nodes");
+    inSub->setStyleSheet(menu.styleSheet());
+    inSub->addAction("📝 Text Input", [this, worldPos]() { spawnNode(Canvas::NodeKind::TextInput, worldPos); });
+    inSub->addAction("🖼️ Image Input", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageInput, worldPos); });
+    inSub->addAction("🎬 Media Viewer", [this, worldPos]() { spawnNode(Canvas::NodeKind::MediaViewer, worldPos); });
+    inSub->addAction("📜 Prompt Sequence Editor", [this, worldPos]() { spawnNode(Canvas::NodeKind::PromptSequenceEditor, worldPos); });
+
+    // Processing
+    QMenu* procSub = addNodeMenu->addMenu("⚡ Processing & Analysis");
+    procSub->setStyleSheet(menu.styleSheet());
+    procSub->addAction("⚙️ Prompt Processor", [this, worldPos]() { spawnNode(Canvas::NodeKind::PromptProcessor, worldPos); });
+    procSub->addAction("📽️ Video Prompt Processor", [this, worldPos]() { spawnNode(Canvas::NodeKind::VideoPromptProcessor, worldPos); });
+    procSub->addAction("🔍 Image Analyzer", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageAnalyzer, worldPos); });
+    procSub->addAction("📊 Prompt Analyzer", [this, worldPos]() { spawnNode(Canvas::NodeKind::PromptAnalyzer, worldPos); });
+
+    // Character
+    QMenu* charSub = addNodeMenu->addMenu("👤 Character Studio");
+    charSub->setStyleSheet(menu.styleSheet());
+    charSub->addAction("👤 Character Card", [this, worldPos]() { spawnNode(Canvas::NodeKind::CharacterCard, worldPos); });
+    charSub->addAction("🧙 Character Generator", [this, worldPos]() { spawnNode(Canvas::NodeKind::CharacterGenerator, worldPos); });
+    charSub->addAction("🔎 Character Analyzer", [this, worldPos]() { spawnNode(Canvas::NodeKind::CharacterAnalyzer, worldPos); });
+    charSub->addAction("🧍 Pose Creator (OpenPose)", [this, worldPos]() { spawnNode(Canvas::NodeKind::PoseCreator, worldPos); });
+
+    // Output
+    QMenu* outSub = addNodeMenu->addMenu("🎨 Output & Generation");
+    outSub->setStyleSheet(menu.styleSheet());
+    outSub->addAction("🎨 Image Output", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageOutput, worldPos); });
+    outSub->addAction("🎥 Video Output", [this, worldPos]() { spawnNode(Canvas::NodeKind::VideoOutput, worldPos); });
+    outSub->addAction("🎞️ Image Sequence Generator", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageSequenceGenerator, worldPos); });
+
+    // AI & Advanced Tools
+    QMenu* aiSub = addNodeMenu->addMenu("🤖 AI & Creative Tools");
+    aiSub->setStyleSheet(menu.styleSheet());
+    aiSub->addAction("🌐 Translator", [this, worldPos]() { spawnNode(Canvas::NodeKind::Translator, worldPos); });
+    aiSub->addAction("💬 Gemini Chat", [this, worldPos]() { spawnNode(Canvas::NodeKind::GeminiChat, worldPos); });
+    aiSub->addAction("📜 Script Generator", [this, worldPos]() { spawnNode(Canvas::NodeKind::ScriptGenerator, worldPos); });
+    aiSub->addAction("📄 Script Viewer", [this, worldPos]() { spawnNode(Canvas::NodeKind::ScriptViewer, worldPos); });
+    aiSub->addAction("✂️ Video Editor", [this, worldPos]() { spawnNode(Canvas::NodeKind::VideoEditor, worldPos); });
+    aiSub->addAction("🧊 3D Generation", [this, worldPos]() { spawnNode(Canvas::NodeKind::ThreeDGenerator, worldPos); });
+    aiSub->addAction("👁️ Data Reader", [this, worldPos]() { spawnNode(Canvas::NodeKind::DataReader, worldPos); });
+
     addNodeMenu->addSeparator();
     addNodeMenu->addAction("📌 Note", [this, worldPos]() { spawnNode(Canvas::NodeKind::Note, worldPos); });
     addNodeMenu->addAction("• Reroute Dot", [this, worldPos]() { spawnNode(Canvas::NodeKind::RerouteDot, worldPos); });

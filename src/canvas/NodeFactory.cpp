@@ -14,20 +14,50 @@ std::shared_ptr<NodeEntity> NodeFactory::createNode(
             return createTextInputNode(id, worldX, worldY);
         case NodeKind::ImageInput:
             return createImageInputNode(id, worldX, worldY);
+        case NodeKind::MediaViewer:
+            return createMediaViewerNode(id, worldX, worldY);
         case NodeKind::PromptProcessor:
             return createPromptProcessorNode(id, worldX, worldY);
+        case NodeKind::VideoPromptProcessor:
+            return createVideoPromptProcessorNode(id, worldX, worldY);
         case NodeKind::ImageOutput:
             return createImageOutputNode(id, worldX, worldY);
+        case NodeKind::VideoOutput:
+            return createVideoOutputNode(id, worldX, worldY);
         case NodeKind::ImageEditor:
             return createImageEditorNode(id, worldX, worldY);
+        case NodeKind::ImageSequenceGenerator:
+            return createImageSequenceGeneratorNode(id, worldX, worldY);
+        case NodeKind::PromptSequenceEditor:
+            return createPromptSequenceEditorNode(id, worldX, worldY);
+        case NodeKind::PromptAnalyzer:
+            return createPromptAnalyzerNode(id, worldX, worldY);
         case NodeKind::CharacterCard:
             return createCharacterCardNode(id, worldX, worldY);
+        case NodeKind::CharacterGenerator:
+            return createCharacterGeneratorNode(id, worldX, worldY);
+        case NodeKind::CharacterAnalyzer:
+            return createCharacterAnalyzerNode(id, worldX, worldY);
+        case NodeKind::PoseCreator:
+            return createPoseCreatorNode(id, worldX, worldY);
         case NodeKind::ImageAnalyzer:
             return createImageAnalyzerNode(id, worldX, worldY);
         case NodeKind::Translator:
             return createTranslatorNode(id, worldX, worldY);
         case NodeKind::GeminiChat:
             return createGeminiChatNode(id, worldX, worldY);
+        case NodeKind::ScriptGenerator:
+            return createScriptGeneratorNode(id, worldX, worldY);
+        case NodeKind::ScriptViewer:
+            return createScriptViewerNode(id, worldX, worldY);
+        case NodeKind::VideoEditor:
+            return createVideoEditorNode(id, worldX, worldY);
+        case NodeKind::ThreeDGenerator:
+            return createThreeDGeneratorNode(id, worldX, worldY);
+        case NodeKind::DataReader:
+            return createDataReaderNode(id, worldX, worldY);
+        case NodeKind::DataProtection:
+            return createDataProtectionNode(id, worldX, worldY);
         case NodeKind::Note:
             return createNoteNode(id, worldX, worldY);
         case NodeKind::RerouteDot:
@@ -183,6 +213,164 @@ std::shared_ptr<NodeEntity> NodeFactory::createGeminiChatNode(EntityId id, float
     node->addInputPort("in_query", "User Query", PortDataType::Text);
     node->addInputPort("in_context_image", "Context Image", PortDataType::Image);
     node->addOutputPort("out_response", "AI Response", PortDataType::Text);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createMediaViewerNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id, NodeKind::MediaViewer, "Media Viewer", Rect{x, y, 320.0f, 240.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::MediaViewer)
+    );
+    node->addInputPort("in_media", "Media Input", PortDataType::Image);
+    node->addOutputPort("out_media", "Media Output", PortDataType::Image);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createVideoPromptProcessorNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id, NodeKind::VideoPromptProcessor, "Video Prompt Processor", Rect{x, y, 320.0f, 220.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::VideoPromptProcessor)
+    );
+    node->setContentText("Camera pan right, cinematic drone motion, 24fps 4k");
+    node->addInputPort("in_prompt", "Base Prompt", PortDataType::Text);
+    node->addInputPort("in_motion", "Motion Prompt", PortDataType::Text);
+    node->addOutputPort("out_video_prompt", "Video Prompt", PortDataType::Prompt);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createVideoOutputNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id, NodeKind::VideoOutput, "Video Output", Rect{x, y, 340.0f, 280.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::VideoOutput)
+    );
+    node->addInputPort("in_prompt", "Video Prompt", PortDataType::Prompt);
+    node->addInputPort("in_init_frame", "Init Frame", PortDataType::Image);
+    node->addOutputPort("out_video", "Rendered Video", PortDataType::Image);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createImageSequenceGeneratorNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id, NodeKind::ImageSequenceGenerator, "Image Sequence Generator", Rect{x, y, 360.0f, 300.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::ImageSequenceGenerator)
+    );
+    node->addInputPort("in_prompt", "Base Prompt", PortDataType::Prompt);
+    node->addOutputPort("out_frames", "Frame Stream", PortDataType::Image);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createPromptSequenceEditorNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id, NodeKind::PromptSequenceEditor, "Prompt Sequence Editor", Rect{x, y, 340.0f, 240.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::PromptSequenceEditor)
+    );
+    node->setContentText("Scene 1: Morning, sunny\nScene 2: Sunset, raining\nScene 3: Midnight, cyberpunk");
+    node->addOutputPort("out_sequence", "Prompt Stream", PortDataType::Prompt);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createPromptAnalyzerNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id, NodeKind::PromptAnalyzer, "Prompt Analyzer", Rect{x, y, 300.0f, 220.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::PromptAnalyzer)
+    );
+    node->setContentText("Analyzing prompt weights, token density and quality metrics...");
+    node->addInputPort("in_prompt", "Prompt", PortDataType::Text);
+    node->addOutputPort("out_optimized", "Optimized Prompt", PortDataType::Text);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createCharacterGeneratorNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id, NodeKind::CharacterGenerator, "Character Generator", Rect{x, y, 340.0f, 280.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::CharacterGenerator)
+    );
+    node->setContentText("Generate consistent character sheets with multiple viewpoints");
+    node->addInputPort("in_concept", "Concept", PortDataType::Text);
+    node->addOutputPort("out_sheet", "Character Sheet", PortDataType::Image);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createCharacterAnalyzerNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id, NodeKind::CharacterAnalyzer, "Character Analyzer", Rect{x, y, 300.0f, 240.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::CharacterAnalyzer)
+    );
+    node->setContentText("Extracts facial traits, hair color, outfit style and pose");
+    node->addInputPort("in_avatar", "Character Image", PortDataType::Image);
+    node->addOutputPort("out_traits", "Character Traits", PortDataType::Text);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createPoseCreatorNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id, NodeKind::PoseCreator, "Pose Creator", Rect{x, y, 300.0f, 260.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::PoseCreator)
+    );
+    node->setContentText("ControlNet OpenPose skeletal reference generator");
+    node->addOutputPort("out_pose", "Pose Map", PortDataType::Image);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createScriptGeneratorNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id, NodeKind::ScriptGenerator, "Script Generator", Rect{x, y, 320.0f, 240.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::ScriptGenerator)
+    );
+    node->setContentText("Generates story script, scene descriptions and camera cues");
+    node->addInputPort("in_idea", "Idea / Story Concept", PortDataType::Text);
+    node->addOutputPort("out_script", "Script Text", PortDataType::Text);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createScriptViewerNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id, NodeKind::ScriptViewer, "Script Viewer", Rect{x, y, 340.0f, 260.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::ScriptViewer)
+    );
+    node->addInputPort("in_script", "Script Input", PortDataType::Text);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createVideoEditorNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id, NodeKind::VideoEditor, "Video Editor", Rect{x, y, 340.0f, 260.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::VideoEditor)
+    );
+    node->addInputPort("in_clip_a", "Video A", PortDataType::Image);
+    node->addInputPort("in_clip_b", "Video B", PortDataType::Image);
+    node->addOutputPort("out_video", "Edited Video", PortDataType::Image);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createThreeDGeneratorNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id, NodeKind::ThreeDGenerator, "3D Generation", Rect{x, y, 320.0f, 260.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::ThreeDGenerator)
+    );
+    node->setContentText("Generate 3D Meshes (.obj / .glb) from text or reference images");
+    node->addInputPort("in_prompt", "Prompt / Reference", PortDataType::Text);
+    node->addInputPort("in_image", "Reference Image", PortDataType::Image);
+    node->addOutputPort("out_mesh", "3D Model Asset", PortDataType::Any);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createDataReaderNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id, NodeKind::DataReader, "Data Reader", Rect{x, y, 280.0f, 180.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::DataReader)
+    );
+    node->setContentText("Reads JSON, CSV, or prompt lists from disk");
+    node->addOutputPort("out_data", "Data Stream", PortDataType::Text);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createDataProtectionNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id, NodeKind::DataProtection, "Data Protection / Lounge", Rect{x, y, 300.0f, 200.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::DataProtection)
+    );
+    node->setContentText("Session data protection, mini-games & relaxation lounge");
     return node;
 }
 

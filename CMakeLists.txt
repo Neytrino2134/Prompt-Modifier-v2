@@ -23,6 +23,12 @@ set(SOURCES
     src/app/MainWindow.cpp
     src/app/NodeInspectorDialog.h
     src/app/NodeInspectorDialog.cpp
+    src/app/LeftToolsPanel.h
+    src/app/LeftToolsPanel.cpp
+    src/app/BottomNodeDock.h
+    src/app/BottomNodeDock.cpp
+    src/app/ViewControlsBar.h
+    src/app/ViewControlsBar.cpp
     src/canvas/CanvasCamera.h
     src/canvas/CanvasCamera.cpp
     src/canvas/CanvasEntity.h

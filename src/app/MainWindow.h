@@ -3,6 +3,9 @@
 #include <QMainWindow>
 #include <QLabel>
 #include "../canvas/CanvasWidget.h"
+#include "LeftToolsPanel.h"
+#include "BottomNodeDock.h"
+#include "ViewControlsBar.h"
 
 namespace App {
 
@@ -12,6 +15,10 @@ class MainWindow : public QMainWindow {
 public:
     explicit MainWindow(QWidget* parent = nullptr);
     ~MainWindow() override = default;
+
+protected:
+    void resizeEvent(QResizeEvent* event) override;
+    void showEvent(QShowEvent* event) override;
 
 private slots:
     void onOpenProject();
@@ -30,8 +37,13 @@ private:
     void setupUI();
     void createMenus();
     void applyDarkTheme();
+    void repositionOverlayPanels();
 
     UI::CanvasWidget* m_canvasWidget{nullptr};
+    UI::LeftToolsPanel* m_leftToolsPanel{nullptr};
+    UI::BottomNodeDock* m_bottomNodeDock{nullptr};
+    UI::ViewControlsBar* m_viewControlsBar{nullptr};
+
     QLabel* m_statusLabel{nullptr};
     QLabel* m_zoomLabel{nullptr};
     QLabel* m_entityCountLabel{nullptr};

@@ -42,6 +42,60 @@ void MainWindow::setupUI() {
     m_canvasWidget = new UI::CanvasWidget(this);
     setCentralWidget(m_canvasWidget);
 
+    // 1. Left Tools Panel (Floating on left)
+    m_leftToolsPanel = new UI::LeftToolsPanel(this);
+    connect(m_leftToolsPanel, &UI::LeftToolsPanel::toolChanged, this, [this](UI::CanvasTool tool) {
+        QString toolName = "Edit";
+        if (tool == UI::CanvasTool::Cutter) toolName = "Cutter";
+        else if (tool == UI::CanvasTool::Selection) toolName = "Selection";
+        else if (tool == UI::CanvasTool::Reroute) toolName = "Reroute";
+        m_statusLabel->setText(QString("Tool active: %1").arg(toolName));
+    });
+
+    // 2. Bottom-Left View Controls Bar (Floating bottom-left)
+    m_viewControlsBar = new UI::ViewControlsBar(this);
+    connect(m_viewControlsBar, &UI::ViewControlsBar::zoomInRequested, this, &MainWindow::onZoomIn);
+    connect(m_viewControlsBar, &UI::ViewControlsBar::zoomOutRequested, this, &MainWindow::onZoomOut);
+    connect(m_viewControlsBar, &UI::ViewControlsBar::resetZoomRequested, this, &MainWindow::onResetZoom);
+    connect(m_viewControlsBar, &UI::ViewControlsBar::frameViewRequested, this, &MainWindow::onFrameAll);
+    connect(m_viewControlsBar, &UI::ViewControlsBar::saveProjectRequested, this, &MainWindow::onSaveProject);
+    connect(m_viewControlsBar, &UI::ViewControlsBar::loadProjectRequested, this, &MainWindow::onOpenProject);
+    connect(m_viewControlsBar, &UI::ViewControlsBar::clearCanvasRequested, this, &MainWindow::onClearCanvas);
+
+    connect(m_viewControlsBar, &UI::ViewControlsBar::zoomSliderChanged, this, [this](float z) {
+        m_canvasWidget->getCamera().setZoom(z);
+        m_zoomLabel->setText(QString("Zoom: %1%").arg(static_cast<int>(z * 100.0f)));
+    });
+
+    // 3. Bottom Node Dock (Floating center bottom)
+    m_bottomNodeDock = new UI::BottomNodeDock(this);
+    connect(m_bottomNodeDock, &UI::BottomNodeDock::spawnNodeRequested, this, [this](Canvas::NodeKind kind) {
+        float w = static_cast<float>(m_canvasWidget->width());
+        float h = static_cast<float>(m_canvasWidget->height());
+        Canvas::Point2D centerWorld = m_canvasWidget->getCamera().screenToWorld(w * 0.5f, h * 0.5f, w, h);
+        m_canvasWidget->spawnNode(kind, centerWorld);
+    });
+
+    connect(m_bottomNodeDock, &UI::BottomNodeDock::openSearchRequested, this, [this]() {
+        QPoint centerScreen(width() / 2, height() / 2);
+        float w = static_cast<float>(m_canvasWidget->width());
+        float h = static_cast<float>(m_canvasWidget->height());
+        Canvas::Point2D centerWorld = m_canvasWidget->getCamera().screenToWorld(w * 0.5f, h * 0.5f, w, h);
+        m_canvasWidget->showContextMenu(centerScreen, centerWorld);
+    });
+
+    connect(m_bottomNodeDock, &UI::BottomNodeDock::openCatalogRequested, this, [this]() {
+        m_statusLabel->setText("Catalog: Select any node from the bottom bar to add to the canvas.");
+    });
+
+    connect(m_bottomNodeDock, &UI::BottomNodeDock::openHistoryRequested, this, [this]() {
+        m_statusLabel->setText("Generation History: Ready.");
+    });
+
+    connect(m_bottomNodeDock, &UI::BottomNodeDock::openQueueRequested, this, [this]() {
+        m_statusLabel->setText("Task Queue: 0 active background tasks.");
+    });
+
     // Status bar setup
     QStatusBar* sbar = statusBar();
     sbar->setStyleSheet("QStatusBar { background-color: #14161a; color: #a0a5b0; border-top: 1px solid #23272e; }");
@@ -61,6 +115,7 @@ void MainWindow::setupUI() {
 
     connect(m_canvasWidget, &UI::CanvasWidget::zoomChanged, this, [this](float zoom) {
         m_zoomLabel->setText(QString("Zoom: %1%").arg(static_cast<int>(zoom * 100.0f)));
+        if (m_viewControlsBar) m_viewControlsBar->updateZoom(zoom);
     });
 
     m_canvasWidget->getScene().setOnSceneChanged([this]() {
@@ -265,6 +320,45 @@ void MainWindow::onShowHelp() {
         "<li><b>Benchmark:</b> Benchmark menu or Ctrl + B</li>"
         "</ul>"
     );
+}
+
+void MainWindow::repositionOverlayPanels() {
+    int winW = width();
+    int winH = height();
+    int menuH = menuBar() ? menuBar()->height() : 30;
+    int statusH = statusBar() ? statusBar()->height() : 24;
+
+    // 1. Left Tools Panel
+    if (m_leftToolsPanel) {
+        int leftY = menuH + 20;
+        m_leftToolsPanel->move(16, leftY);
+        m_leftToolsPanel->raise();
+    }
+
+    // 2. View Controls Bar (Bottom Left)
+    if (m_viewControlsBar) {
+        int vcY = winH - statusH - m_viewControlsBar->height() - 14;
+        m_viewControlsBar->move(16, vcY);
+        m_viewControlsBar->raise();
+    }
+
+    // 3. Bottom Node Dock (Centered Bottom)
+    if (m_bottomNodeDock) {
+        int dockX = (winW - m_bottomNodeDock->width()) / 2;
+        int dockY = winH - statusH - m_bottomNodeDock->height() - 14;
+        m_bottomNodeDock->move(dockX, dockY);
+        m_bottomNodeDock->raise();
+    }
+}
+
+void MainWindow::resizeEvent(QResizeEvent* event) {
+    QMainWindow::resizeEvent(event);
+    repositionOverlayPanels();
+}
+
+void MainWindow::showEvent(QShowEvent* event) {
+    QMainWindow::showEvent(event);
+    repositionOverlayPanels();
 }
 
 } // namespace App
