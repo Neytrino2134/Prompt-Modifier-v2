@@ -31,6 +31,7 @@ signals:
     void runPipelineRequested();
     void saveRequested();
     void loadRequested();
+    void dockToggled();
 
 private:
     void setupUi();

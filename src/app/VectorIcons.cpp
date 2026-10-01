@@ -194,9 +194,19 @@ QString VectorIcons::getSvgTemplate(IconType type) {
             <polyline points="15,5 8,12 15,19" stroke="COLOR" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>)";
 
+    case IconType::ChevronRight:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <polyline points="9,5 16,12 9,19" stroke="COLOR" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>)";
+
     case IconType::ChevronDown:
         return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <polyline points="6,9 12,15 18,9" stroke="COLOR" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>)";
+
+    case IconType::ChevronUp:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <polyline points="6,15 12,9 18,15" stroke="COLOR" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>)";
 
     case IconType::GridDots:

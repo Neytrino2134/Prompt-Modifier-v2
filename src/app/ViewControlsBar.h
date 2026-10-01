@@ -35,12 +35,13 @@ signals:
     void loadProjectRequested();
     void clearCanvasRequested();
     void previewToggled();
-    void collapseToggled();
+    void controlsBarToggled();
 
 private:
     void setupUi();
 
     QPushButton* m_collapseBtn{nullptr};
+    QWidget* m_contentWidget{nullptr};
     QPushButton* m_previewBtn{nullptr};
     QPushButton* m_frameBtn{nullptr};
     QSlider* m_zoomSlider{nullptr};

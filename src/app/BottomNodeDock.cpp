@@ -117,12 +117,16 @@ void BottomNodeDock::setupUi() {
     auto* topCollapseBtn = new QPushButton(this);
     topCollapseBtn->setIcon(VectorIcons::get(IconType::ChevronDown, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
     topCollapseBtn->setIconSize(QSize(12, 12));
-    topCollapseBtn->setToolTip("Toggle Dock Collapse");
+    topCollapseBtn->setToolTip("Collapse Node Palette");
     topCollapseBtn->setCursor(Qt::PointingHandCursor);
-    connect(topCollapseBtn, &QPushButton::clicked, this, [this]() {
+    connect(topCollapseBtn, &QPushButton::clicked, this, [this, topCollapseBtn]() {
         if (m_mainDockWidget) {
-            bool isVis = m_mainDockWidget->isVisible();
-            m_mainDockWidget->setVisible(!isVis);
+            bool willShow = !m_mainDockWidget->isVisible();
+            m_mainDockWidget->setVisible(willShow);
+            topCollapseBtn->setIcon(VectorIcons::get(willShow ? IconType::ChevronDown : IconType::ChevronUp, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
+            topCollapseBtn->setToolTip(willShow ? "Collapse Node Palette" : "Expand Node Palette");
+            adjustSize();
+            emit dockToggled();
         }
     });
     topLayout->addWidget(topCollapseBtn);

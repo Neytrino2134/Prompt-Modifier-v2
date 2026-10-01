@@ -266,17 +266,12 @@ void MainWindow::setupUI() {
     connect(m_viewControlsBar, &UI::ViewControlsBar::saveProjectRequested, this, &MainWindow::onSaveProject);
     connect(m_viewControlsBar, &UI::ViewControlsBar::loadProjectRequested, this, &MainWindow::onOpenProject);
     connect(m_viewControlsBar, &UI::ViewControlsBar::clearCanvasRequested, this, &MainWindow::onClearCanvas);
-    connect(m_viewControlsBar, &UI::ViewControlsBar::collapseToggled, this, [this]() {
-        if (m_leftToolsPanel) {
-            bool isVis = m_leftToolsPanel->isVisible();
-            m_leftToolsPanel->setVisible(!isVis);
-            m_appHeader->showToast(isVis ? "Left tools hidden" : "Left tools visible", "info");
-        }
-    });
+    connect(m_viewControlsBar, &UI::ViewControlsBar::controlsBarToggled, this, &MainWindow::repositionOverlayPanels);
     connect(m_viewControlsBar, &UI::ViewControlsBar::previewToggled, this, [this]() {
         if (m_bottomMediaDock) {
             bool isVis = m_bottomMediaDock->isVisible();
             m_bottomMediaDock->setVisible(!isVis);
+            repositionOverlayPanels();
             m_appHeader->showToast(isVis ? "Media dock hidden" : "Media dock visible", "info");
         }
     });
@@ -288,6 +283,7 @@ void MainWindow::setupUI() {
 
     // 3. Bottom Node Dock (Floating center bottom)
     m_bottomNodeDock = new UI::BottomNodeDock(this);
+    connect(m_bottomNodeDock, &UI::BottomNodeDock::dockToggled, this, &MainWindow::repositionOverlayPanels);
     connect(m_bottomNodeDock, &UI::BottomNodeDock::saveRequested, this, &MainWindow::onSaveProject);
     connect(m_bottomNodeDock, &UI::BottomNodeDock::loadRequested, this, &MainWindow::onOpenProject);
     connect(m_bottomNodeDock, &UI::BottomNodeDock::spawnNodeRequested, this, [this](Canvas::NodeKind kind) {
@@ -315,8 +311,9 @@ void MainWindow::setupUI() {
         m_quickSearchOverlay->showAt(centerScreen, centerWorld);
     });
 
-    // 4. Bottom Media Dock (Floating bottom right)
+    // 4. Bottom Media Dock (Floating bottom right - hidden by default)
     m_bottomMediaDock = new UI::BottomMediaDock(this);
+    m_bottomMediaDock->hide();
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openCatalogRequested, this, [this]() {
         UI::CatalogModal dlg(this);
@@ -658,6 +655,7 @@ void MainWindow::repositionOverlayPanels() {
 
     // 2. View Controls Bar (Bottom Left)
     if (m_viewControlsBar) {
+        m_viewControlsBar->adjustSize();
         int vcY = winH - statusH - m_viewControlsBar->height() - 14;
         m_viewControlsBar->move(16, vcY);
         m_viewControlsBar->raise();
@@ -665,14 +663,15 @@ void MainWindow::repositionOverlayPanels() {
 
     // 3. Bottom Node Dock (Centered Bottom)
     if (m_bottomNodeDock) {
+        m_bottomNodeDock->adjustSize();
         int dockX = (winW - m_bottomNodeDock->width()) / 2;
         int dockY = winH - statusH - m_bottomNodeDock->height() - 14;
         m_bottomNodeDock->move(dockX, dockY);
         m_bottomNodeDock->raise();
     }
 
-    // 4. Bottom Media Dock (Bottom Right)
-    if (m_bottomMediaDock) {
+    // 4. Bottom Media Dock (Bottom Right - only if visible)
+    if (m_bottomMediaDock && m_bottomMediaDock->isVisible()) {
         int mediaW = 460;
         int mediaX = winW - mediaW - 16;
         int mediaY = winH - statusH - m_bottomMediaDock->height() - 14;

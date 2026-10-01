@@ -41,7 +41,9 @@ enum class IconType {
 
     // View Controls
     ChevronLeft,
+    ChevronRight,
     ChevronDown,
+    ChevronUp,
     GridDots,
     Crosshair,
     SplineWire,
