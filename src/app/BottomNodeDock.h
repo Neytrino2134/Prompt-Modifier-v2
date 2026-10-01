@@ -4,6 +4,7 @@
 #define NOMINMAX
 #endif
 
+#include <QObject>
 #include <QWidget>
 #include <QPushButton>
 #include <QHBoxLayout>
@@ -40,7 +41,7 @@ enum class DockGroupType {
     File
 };
 
-class BottomNodeDock : public QWidget {
+class BottomNodeDock : public QObject {
     Q_OBJECT
 
 public:
@@ -49,6 +50,11 @@ public:
 
     void setViewMode(ToolbarViewMode mode);
     ToolbarViewMode getViewMode() const { return m_currentMode; }
+
+    QWidget* getTopPillWidget() const { return m_topPillWidget; }
+    QWidget* getMainDockWidget() const { return m_mainDockWidget; }
+    void reposition(int winW, int winH, int bottomMargin = 16);
+    void setVisible(bool visible);
 
 signals:
     void spawnNodeRequested(Canvas::NodeKind kind);
@@ -61,11 +67,8 @@ signals:
     void loadRequested();
     void dockToggled();
 
-protected:
-    void paintEvent(QPaintEvent* event) override;
-
 private:
-    void setupUi();
+    void setupUi(QWidget* parent);
     QWidget* createGroup(const QString& title, const QList<QWidget*>& buttons, QLabel** outLabel);
     QPushButton* createNodeBtn(IconType iconType, const QString& title, Canvas::NodeKind kind, const QString& tooltip = "");
     QPushButton* createActionBtn(IconType iconType, const QString& title, const QString& tooltip = "");

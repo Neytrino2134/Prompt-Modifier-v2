@@ -10,9 +10,11 @@ ViewControlsBar::ViewControlsBar(QWidget* parent)
 }
 
 void ViewControlsBar::setupUi() {
+    setObjectName("ViewControlsBar");
     setAttribute(Qt::WA_StyledBackground, true);
+    setAttribute(Qt::WA_TranslucentBackground, true);
     setStyleSheet(
-        "UI--ViewControlsBar {"
+        "QWidget#ViewControlsBar {"
         "  background-color: rgba(15, 23, 42, 0.94);"
         "  border: 1px solid rgba(45, 55, 75, 0.85);"
         "  border-radius: 10px;"

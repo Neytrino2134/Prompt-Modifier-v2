@@ -659,11 +659,7 @@ void MainWindow::repositionOverlayPanels() {
 
     // 3. Bottom Node Dock (Centered Bottom)
     if (m_bottomNodeDock) {
-        m_bottomNodeDock->adjustSize();
-        int dockX = (winW - m_bottomNodeDock->width()) / 2;
-        int dockY = winH - m_bottomNodeDock->height() - bottomMargin;
-        m_bottomNodeDock->move(dockX, dockY);
-        m_bottomNodeDock->raise();
+        m_bottomNodeDock->reposition(winW, winH, bottomMargin);
     }
 
     // 4. Bottom Media Dock (Bottom Right - only if visible)

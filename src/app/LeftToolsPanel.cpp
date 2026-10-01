@@ -10,9 +10,11 @@ LeftToolsPanel::LeftToolsPanel(QWidget* parent)
 }
 
 void LeftToolsPanel::setupUi() {
+    setObjectName("LeftToolsPanel");
     setAttribute(Qt::WA_StyledBackground, true);
+    setAttribute(Qt::WA_TranslucentBackground, true);
     setStyleSheet(
-        "UI--LeftToolsPanel {"
+        "QWidget#LeftToolsPanel {"
         "  background-color: rgba(15, 23, 42, 0.92);"
         "  border: 1px solid rgba(45, 55, 75, 0.85);"
         "  border-radius: 12px;"
