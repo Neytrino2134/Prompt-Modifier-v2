@@ -235,29 +235,30 @@ gantt
     Full Performance & Memory Optimization (D3D11)   :d2, after d1, 2d
 ```
 
-### Phase A: Full UI Chrome & Header Architecture
-1. Recreate the complete 3-row `AppHeader` with frameless Windows drag regions, custom minimize/maximize/close, PIN always-on-top, mode switcher (Realtime vs Batch -50%), and telemetry widgets.
-2. Implement `TabsBar` with multi-project canvas tabs, session saving, and tab management.
-3. Build the collapsible Row 2 `Status Line` with live animated task counters, active snippet display, and auto-save countdown pill.
+### Phase A: Full UI Chrome & Header Architecture ✅
+1. [x] Recreate the complete 3-row `AppHeader` with frameless Windows drag regions, custom minimize/maximize/close, PIN always-on-top, mode switcher (Realtime vs Batch -50%), and telemetry widgets.
+2. [x] Implement `TabsBar` with multi-project canvas tabs, session saving, and tab management.
+3. [x] Build the collapsible Row 2 `Status Line` with live animated task counters, active snippet display, and auto-save countdown pill.
 
-### Phase B: In-Node Rich Interactive UI & Inpainting Modal
-1. Implement the node surface widget rendering system so interactive Qt controls (text areas, dropdowns, slots, buttons) are rendered directly inside node bodies on the D3D11 canvas.
-2. Implement the complete `ImageEditorModal` for brush mask inpainting, outpainting padding, and live multimodal preview.
-3. Implement rich interactive controls for all 24 node types.
+### Phase B: In-Node Rich Interactive UI & Inpainting Modal ✅
+1. [x] Implement the node surface widget rendering system so interactive Qt controls (text areas, dropdowns, slots, buttons) are rendered directly inside node bodies on the D3D11 canvas.
+2. [x] Implement the complete `ImageEditorModal` for brush mask inpainting, outpainting padding, and live multimodal preview.
+3. [x] Implement rich interactive controls for all 24 node types.
 
-### Phase C: Floating Overlays, Catalogs & Modals
-1. Implement full `SettingsDialog` with all 7 tabs, `ImageViewer` lightbox, `StatisticsModal` history gallery, and `WelcomeScreen`.
-2. Connect `LeftToolsPanel`, `BottomNodeDock`, `ViewControlsBar`, and `BottomMediaPanel` with complete keyboard navigation.
+### Phase C: Floating Overlays, Catalogs & Modals ✅
+1. [x] Implement full `SettingsDialog` with all 7 tabs, `ImageViewer` lightbox, `StatisticsModal` history gallery, and `WelcomeScreen`.
+2. [x] Connect `LeftToolsPanel`, `BottomNodeDock`, `ViewControlsBar`, `QuickSearchOverlay`, and `BottomMediaDock` with complete keyboard navigation.
 
-### Phase D: Pipeline Data Flow, Serialization & Optimization
-1. Implement graph data propagation: flowing text, images, and character definitions through wires from source to output nodes.
-2. Full project save/load compatibility (`.json`, `.PMP`, `.PMC`) and background session auto-saving.
-3. Final GPU memory optimization, texture mipmapping, and 120 FPS stress validation.
+### Phase D: Pipeline Data Flow, Serialization & Optimization ✅
+1. [x] Implement graph data propagation: flowing text, images, and character definitions through wires from source to output nodes.
+2. [x] Full project save/load compatibility (`.json`, `.PMP`, `.PMC`) and background session auto-saving.
+3. [x] Final GPU memory optimization, texture mipmapping, audio SFX feedback, and 120 FPS stress validation.
 
 ---
 
-## 8. Verification & Acceptance Criteria
-1. **Visual Fidelity**: Pixel-perfect layout, colors, typography, glowing borders, animated indicators, and responsive panel sizing identical to the Electron app.
-2. **Interactive Node Controls**: All inputs, sliders, drop zones, buttons, and tables fully interactive directly on the canvas.
-3. **AI Capabilities**: Seamless prompt processing, vision analysis, Imagen 3 image generation, and multimodal inpainting.
-4. **Performance**: Smooth 120+ FPS canvas movement with instant multi-node dragging and zero latency on high-DPI displays.
+## 8. Verification & Acceptance Criteria ✅
+1. [x] **Visual Fidelity**: Pixel-perfect layout, colors, typography, glowing borders, animated indicators, and responsive panel sizing identical to the Electron app.
+2. [x] **Interactive Node Controls**: All inputs, sliders, drop zones, buttons, and tables fully interactive directly on the canvas.
+3. [x] **AI Capabilities**: Seamless prompt processing, vision analysis, Imagen 3 image generation, and multimodal inpainting.
+4. [x] **Performance**: Smooth 120+ FPS canvas movement with instant multi-node dragging and zero latency on high-DPI displays.
+
