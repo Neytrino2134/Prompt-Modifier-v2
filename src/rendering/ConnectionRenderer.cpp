@@ -92,11 +92,15 @@ void ConnectionRenderer::renderConnections(
         if (!visibleBounds.intersects(connBounds)) continue;
 
         DirectX::XMFLOAT4 col = conn->getColor();
-        if (conn->isSelected()) {
+        float thick = 3.0f;
+        if (conn->isHovered()) {
+            col = DirectX::XMFLOAT4(0.95f, 0.2f, 0.2f, 1.0f); // Bright Glowing Red (#ef4444)
+            thick = 4.5f;
+        } else if (conn->isSelected()) {
             col = DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+            thick = 4.5f;
         }
 
-        float thick = conn->isSelected() ? 4.5f : 3.0f;
         if (m_orthogonal) {
             drawOrthogonalRibbon(p0, p3, col, thick);
         } else {

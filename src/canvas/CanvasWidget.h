@@ -168,10 +168,12 @@ private:
     Canvas::Point2D m_connectingStartWorldPos;
     Canvas::Point2D m_connectingCurrentWorldPos;
     DirectX::XMFLOAT4 m_connectingColor{0.0f, 0.82f, 1.0f, 1.0f};
-    // Dynamic hover states for sockets
+    // Dynamic hover states for sockets & connections
     Canvas::EntityId m_hoveredNodeId{0};
     std::string m_hoveredPortId;
     Canvas::EntityId m_hoveredResizeNodeId{0};
+    Canvas::ConnectionId m_hoveredConnectionId{0};
+    std::shared_ptr<Canvas::ConnectionEntity> hitTestConnection(const Canvas::Point2D& worldPos, float hitThreshold = 14.0f) const;
 
     // Node Resizing
     bool m_isResizingNode{false};

@@ -364,8 +364,107 @@ static bool lineSegmentsIntersect(const Canvas::Point2D& A, const Canvas::Point2
     return (ccw(A, C, D) != ccw(B, C, D)) && (ccw(A, B, C) != ccw(A, B, D));
 }
 
+static float distanceToSegment(const Canvas::Point2D& p, const Canvas::Point2D& a, const Canvas::Point2D& b) {
+    float l2 = (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y);
+    if (l2 < 1e-6f) {
+        float dx = p.x - a.x;
+        float dy = p.y - a.y;
+        return std::sqrt(dx * dx + dy * dy);
+    }
+    float t = std::clamp(((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l2, 0.0f, 1.0f);
+    Canvas::Point2D proj{a.x + t * (b.x - a.x), a.y + t * (b.y - a.y)};
+    float dx = p.x - proj.x;
+    float dy = p.y - proj.y;
+    return std::sqrt(dx * dx + dy * dy);
+}
+
+std::shared_ptr<Canvas::ConnectionEntity> CanvasWidget::hitTestConnection(const Canvas::Point2D& worldPos, float hitThreshold) const {
+    std::shared_ptr<Canvas::ConnectionEntity> bestConn = nullptr;
+    float minDistance = hitThreshold;
+
+    for (const auto& [cid, conn] : m_scene.getAllConnections()) {
+        auto fromNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(conn->getFromNodeId()));
+        auto toNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(conn->getToNodeId()));
+        if (!fromNode || !toNode) continue;
+
+        Canvas::Point2D p0 = fromNode->getPortWorldPosition(conn->getFromPortId());
+        Canvas::Point2D p3 = toNode->getPortWorldPosition(conn->getToPortId());
+
+        // Fast bounding box check
+        Canvas::Rect connBounds{
+            std::min(p0.x, p3.x) - hitThreshold - 20.0f,
+            std::min(p0.y, p3.y) - hitThreshold - 20.0f,
+            std::abs(p3.x - p0.x) + (hitThreshold + 20.0f) * 2.0f,
+            std::abs(p3.y - p0.y) + (hitThreshold + 20.0f) * 2.0f
+        };
+        if (!connBounds.contains(worldPos.x, worldPos.y)) continue;
+
+        float d = hitThreshold + 1.0f;
+        if (m_orthogonalWires) {
+            std::vector<Canvas::Point2D> pts;
+            pts.push_back(p0);
+            const float margin = 24.0f;
+            if (p3.x > p0.x + margin * 2.0f) {
+                float midX = (p0.x + p3.x) * 0.5f;
+                pts.push_back({midX, p0.y});
+                pts.push_back({midX, p3.y});
+            } else {
+                float stepOutX = p0.x + margin;
+                float stepInX = p3.x - margin;
+                float midY = (p0.y + p3.y) * 0.5f;
+                pts.push_back({stepOutX, p0.y});
+                pts.push_back({stepOutX, midY});
+                pts.push_back({stepInX, midY});
+                pts.push_back({stepInX, p3.y});
+            }
+            pts.push_back(p3);
+
+            for (size_t i = 0; i < pts.size() - 1; ++i) {
+                float segDist = distanceToSegment(worldPos, pts[i], pts[i + 1]);
+                if (segDist < d) d = segDist;
+            }
+        } else {
+            float dx = std::abs(p3.x - p0.x);
+            float handleOffset = std::max(60.0f, dx * 0.5f);
+            Canvas::Point2D p1{p0.x + handleOffset, p0.y};
+            Canvas::Point2D p2{p3.x - handleOffset, p3.y};
+
+            const int segments = 24;
+            Canvas::Point2D prevPt = p0;
+            for (int i = 1; i <= segments; ++i) {
+                float t = static_cast<float>(i) / static_cast<float>(segments);
+                float u = 1.0f - t;
+                Canvas::Point2D pt{
+                    u*u*u * p0.x + 3.0f*u*u*t * p1.x + 3.0f*u*t*t * p2.x + t*t*t * p3.x,
+                    u*u*u * p0.y + 3.0f*u*u*t * p1.y + 3.0f*u*t*t * p2.y + t*t*t * p3.y
+                };
+                float segDist = distanceToSegment(worldPos, prevPt, pt);
+                if (segDist < d) d = segDist;
+                prevPt = pt;
+            }
+        }
+
+        if (d < minDistance) {
+            minDistance = d;
+            bestConn = conn;
+        }
+    }
+
+    return bestConn;
+}
+
 void CanvasWidget::setActiveTool(CanvasTool tool) {
     if (m_currentTool == tool) return;
+
+    if (m_currentTool == CanvasTool::Cutter && tool != CanvasTool::Cutter) {
+        if (m_hoveredConnectionId != 0) {
+            for (const auto& [cid, conn] : m_scene.getAllConnections()) {
+                conn->setHovered(false);
+            }
+            m_hoveredConnectionId = 0;
+        }
+    }
+
     m_currentTool = tool;
 
     if (tool == CanvasTool::Cutter) {
@@ -438,8 +537,18 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
             return;
         }
 
-        // Cutter Tool: Start laser slice
+        // Cutter Tool: Click to delete wire or drag to slice
         if (m_currentTool == CanvasTool::Cutter) {
+            auto hitConn = hitTestConnection(worldPos, 14.0f);
+            if (hitConn) {
+                m_commandHistory.executeCommand(std::make_unique<Commands::DeleteConnectionCommand>(&m_scene, hitConn));
+                Services::AudioService::instance().playSound(Services::SoundEffect::WireCut);
+                emit statusMessageChanged("Cut connection wire");
+                m_hoveredConnectionId = 0;
+                update();
+                return;
+            }
+
             m_isCutting = true;
             m_cutStartWorldPos = worldPos;
             m_cutEndWorldPos = worldPos;
@@ -863,6 +972,32 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         return;
     }
 
+    // Cutter Tool Hover: Highlight connection under cursor in glowing Red
+    if (m_currentTool == CanvasTool::Cutter) {
+        auto hitConn = hitTestConnection(worldPos, 14.0f);
+        Canvas::ConnectionId hitCid = hitConn ? hitConn->getId() : 0;
+
+        if (m_hoveredConnectionId != hitCid) {
+            for (const auto& [cid, conn] : m_scene.getAllConnections()) {
+                conn->setHovered(cid == hitCid);
+            }
+            m_hoveredConnectionId = hitCid;
+        }
+
+        if (hitCid != 0) {
+            setCursor(Qt::PointingHandCursor);
+        } else {
+            setCursor(Qt::CrossCursor);
+        }
+        m_lastMousePos = event->pos();
+        return;
+    } else if (m_hoveredConnectionId != 0) {
+        for (const auto& [cid, conn] : m_scene.getAllConnections()) {
+            conn->setHovered(false);
+        }
+        m_hoveredConnectionId = 0;
+    }
+
     if (m_isConnecting) {
         m_connectingCurrentWorldPos = worldPos;
         m_hoveredNodeId = 0;
@@ -1235,7 +1370,7 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
         Canvas::Point2D endWorld = m_camera.screenToWorld(static_cast<float>(event->pos().x()), static_cast<float>(event->pos().y()), w, h);
         Canvas::Point2D startWorld = m_cutStartWorldPos;
 
-        // Check intersections with all connections
+        // Check intersections with all connections (orthogonal & bezier)
         std::vector<Canvas::ConnectionId> toRemove;
         for (const auto& [cid, conn] : m_scene.getAllConnections()) {
             auto fromNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(conn->getFromNodeId()));
@@ -1244,24 +1379,53 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
 
             Canvas::Point2D p0 = fromNode->getPortWorldPosition(conn->getFromPortId());
             Canvas::Point2D p3 = toNode->getPortWorldPosition(conn->getToPortId());
-            float dist = std::abs(p3.x - p0.x) * 0.5f;
-            Canvas::Point2D p1{p0.x + dist, p0.y};
-            Canvas::Point2D p2{p3.x - dist, p3.y};
 
             bool hit = false;
-            Canvas::Point2D prevPt = p0;
-            for (int i = 1; i <= 8; ++i) {
-                float t = static_cast<float>(i) / 8.0f;
-                float omt = 1.0f - t;
-                Canvas::Point2D pt{
-                    omt*omt*omt * p0.x + 3*omt*omt*t * p1.x + 3*omt*t*t * p2.x + t*t*t * p3.x,
-                    omt*omt*omt * p0.y + 3*omt*omt*t * p1.y + 3*omt*t*t * p2.y + t*t*t * p3.y
-                };
-                if (lineSegmentsIntersect(startWorld, endWorld, prevPt, pt)) {
-                    hit = true;
-                    break;
+            if (m_orthogonalWires) {
+                std::vector<Canvas::Point2D> pts;
+                pts.push_back(p0);
+                const float margin = 24.0f;
+                if (p3.x > p0.x + margin * 2.0f) {
+                    float midX = (p0.x + p3.x) * 0.5f;
+                    pts.push_back({midX, p0.y});
+                    pts.push_back({midX, p3.y});
+                } else {
+                    float stepOutX = p0.x + margin;
+                    float stepInX = p3.x - margin;
+                    float midY = (p0.y + p3.y) * 0.5f;
+                    pts.push_back({stepOutX, p0.y});
+                    pts.push_back({stepOutX, midY});
+                    pts.push_back({stepInX, midY});
+                    pts.push_back({stepInX, p3.y});
                 }
-                prevPt = pt;
+                pts.push_back(p3);
+
+                for (size_t i = 0; i < pts.size() - 1; ++i) {
+                    if (lineSegmentsIntersect(startWorld, endWorld, pts[i], pts[i + 1])) {
+                        hit = true;
+                        break;
+                    }
+                }
+            } else {
+                float dx = std::abs(p3.x - p0.x);
+                float dist = std::max(60.0f, dx * 0.5f);
+                Canvas::Point2D p1{p0.x + dist, p0.y};
+                Canvas::Point2D p2{p3.x - dist, p3.y};
+
+                Canvas::Point2D prevPt = p0;
+                for (int i = 1; i <= 16; ++i) {
+                    float t = static_cast<float>(i) / 16.0f;
+                    float omt = 1.0f - t;
+                    Canvas::Point2D pt{
+                        omt*omt*omt * p0.x + 3*omt*omt*t * p1.x + 3*omt*t*t * p2.x + t*t*t * p3.x,
+                        omt*omt*omt * p0.y + 3*omt*omt*t * p1.y + 3*omt*t*t * p2.y + t*t*t * p3.y
+                    };
+                    if (lineSegmentsIntersect(startWorld, endWorld, prevPt, pt)) {
+                        hit = true;
+                        break;
+                    }
+                    prevPt = pt;
+                }
             }
 
             if (hit) {
