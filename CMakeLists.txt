@@ -16,6 +16,7 @@ endif()
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network Svg)
 
 set(SOURCES
+    resources.qrc
     src/main.cpp
     src/app/Application.h
     src/app/Application.cpp

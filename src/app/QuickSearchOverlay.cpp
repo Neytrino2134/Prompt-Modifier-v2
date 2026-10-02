@@ -37,7 +37,7 @@ QuickSearchOverlay::QuickSearchOverlay(QWidget* parent)
 
     // Header & Search input
     auto headerLabel = new QLabel("⚡ Quick Node Search", container);
-    headerLabel->setStyleSheet("color: #38bdf8; font-weight: bold; font-size: 13px; font-family: 'Segoe UI';");
+    headerLabel->setStyleSheet("color: #38bdf8; font-weight: bold; font-size: 13px;");
     containerLayout->addWidget(headerLabel);
 
     m_searchEdit = new QLineEdit(container);

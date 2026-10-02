@@ -56,7 +56,6 @@ void ViewControlsBar::setupUi() {
         "  border-radius: 6px;"
         "  font-size: 11px;"
         "  font-weight: 700;"
-        "  font-family: 'Segoe UI', monospace;"
         "  min-width: 42px;"
         "  max-width: 42px;"
         "  min-height: 28px;"

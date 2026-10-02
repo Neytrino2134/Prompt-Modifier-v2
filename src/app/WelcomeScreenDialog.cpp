@@ -1,4 +1,5 @@
 #include "WelcomeScreenDialog.h"
+#include "Application.h"
 
 namespace UI {
 
@@ -7,7 +8,7 @@ WelcomeScreenDialog::WelcomeScreenDialog(QWidget* parent)
     setWindowTitle("Welcome to PromptModifier2 v0.1.0 — Quick Start Templates");
     resize(820, 520);
     setStyleSheet(
-        "QDialog { background-color: #0f172a; color: #e2e8f0; font-family: 'Segoe UI', sans-serif; }"
+        "QDialog { background-color: #0f172a; color: #e2e8f0; font-family: 'Alleyn', sans-serif; }"
         "QPushButton { background-color: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 8px; padding: 12px; text-align: left; }"
         "QPushButton:hover { background-color: rgba(2, 132, 199, 0.2); border-color: #00d2ff; }"
         "QLabel { color: #94a3b8; }"
@@ -26,7 +27,8 @@ void WelcomeScreenDialog::setupUi() {
     headerLayout->setContentsMargins(0, 0, 0, 0);
     headerLayout->setSpacing(4);
 
-    auto* title = new QLabel("<b style='color:#ffffff; font-size:20px;'>Prompt</b><b style='color:#00d2ff; font-size:20px;'>Modifier2</b> <span style='font-size:13px; color:#9ca3af;'>v0.1.0</span>", headerBox);
+    auto* title = new QLabel(QString("<span style=\"font-family:'%1'; color:#ffffff; font-size:22px; font-weight:900;\">Prompt</span><span style=\"font-family:'%1'; color:#00d2ff; font-size:22px; font-weight:900;\">Modifier2</span> <span style=\"font-size:13px; color:#9ca3af;\">v0.1.0</span>").arg(App::Application::getTitleFontFamily()), headerBox);
+    title->setFont(App::Application::getTitleFont(20.0f, QFont::Black));
     title->setTextFormat(Qt::RichText);
     headerLayout->addWidget(title);
 

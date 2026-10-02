@@ -1,0 +1,17 @@
+<!DOCTYPE RCC><RCC version="1.0">
+<qresource prefix="/fonts">
+    <file alias="artegrasansextended-black.otf">Fonts/artegrasansextended-black.otf</file>
+    <file alias="Alleyn/Alleyn-Bold.ttf">Fonts/Alleyn/Alleyn-Bold.ttf</file>
+    <file alias="Alleyn/Alleyn-BoldItalic.ttf">Fonts/Alleyn/Alleyn-BoldItalic.ttf</file>
+    <file alias="Alleyn/Alleyn-Book.ttf">Fonts/Alleyn/Alleyn-Book.ttf</file>
+    <file alias="Alleyn/Alleyn-BookItalic.ttf">Fonts/Alleyn/Alleyn-BookItalic.ttf</file>
+    <file alias="Alleyn/Alleyn-Light.ttf">Fonts/Alleyn/Alleyn-Light.ttf</file>
+    <file alias="Alleyn/Alleyn-LightItalic.ttf">Fonts/Alleyn/Alleyn-LightItalic.ttf</file>
+    <file alias="Alleyn/Alleyn-Medium.ttf">Fonts/Alleyn/Alleyn-Medium.ttf</file>
+    <file alias="Alleyn/Alleyn-MediumItalic.ttf">Fonts/Alleyn/Alleyn-MediumItalic.ttf</file>
+    <file alias="Alleyn/Alleyn-Regular.ttf">Fonts/Alleyn/Alleyn-Regular.ttf</file>
+    <file alias="Alleyn/Alleyn-RegularItalic.ttf">Fonts/Alleyn/Alleyn-RegularItalic.ttf</file>
+    <file alias="Alleyn/Alleyn-Semibold.ttf">Fonts/Alleyn/Alleyn-Semibold.ttf</file>
+    <file alias="Alleyn/Alleyn-SemiboldItalic.ttf">Fonts/Alleyn/Alleyn-SemiboldItalic.ttf</file>
+</qresource>
+</RCC>

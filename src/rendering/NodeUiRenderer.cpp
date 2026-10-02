@@ -73,11 +73,13 @@ ID3D11ShaderResourceView* NodeUiRenderer::getNodeTexture(
 }
 
 static QFont makeNodeFont(float pointSize, QFont::Weight weight = QFont::Normal) {
-    QFont f("Segoe UI");
+    QFont f("Alleyn");
     f.setPointSizeF(pointSize);
     f.setWeight(weight);
-    f.setStyleStrategy(QFont::PreferAntialias);
-    f.setHintingPreference(QFont::PreferNoHinting);
+    f.setStyleStrategy(static_cast<QFont::StyleStrategy>(
+        QFont::PreferAntialias | QFont::PreferQuality
+    ));
+    f.setHintingPreference(QFont::PreferFullHinting);
     return f;
 }
 

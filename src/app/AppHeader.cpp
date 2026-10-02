@@ -1,5 +1,6 @@
 #include "AppHeader.h"
 #include "VectorIcons.h"
+#include "Application.h"
 #include <QMenu>
 #include <QAction>
 #include <QGraphicsDropShadowEffect>
@@ -168,8 +169,10 @@ void AppHeader::createRow1Titlebar() {
     iconLabel->setPixmap(VectorIcons::getPixmap(IconType::SparkleLogo, 16, "#00d2ff"));
     logoLayout->addWidget(iconLabel);
 
-    m_logoLabel = new QLabel("<b style='color:#ffffff; font-size:13px;'>Prompt</b><b style='color:#00d2ff; font-size:13px;'>Modifier2</b>", logoBox);
+    m_logoLabel = new QLabel(logoBox);
+    m_logoLabel->setFont(App::Application::getTitleFont(13.0f, QFont::Black));
     m_logoLabel->setTextFormat(Qt::RichText);
+    m_logoLabel->setText(QString("<span style=\"font-family:'%1'; color:#ffffff; font-size:13px; font-weight:900;\">Prompt</span><span style=\"font-family:'%1'; color:#00d2ff; font-size:13px; font-weight:900;\">Modifier2</span>").arg(App::Application::getTitleFontFamily()));
     logoLayout->addWidget(m_logoLabel);
 
     auto* verLabel = new QLabel("v0.1.0", logoBox);
