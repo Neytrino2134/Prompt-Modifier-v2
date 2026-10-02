@@ -81,6 +81,11 @@ bool CanvasScene::canConnect(EntityId fromNodeId, const std::string& fromPortId,
     // Must connect Output to Input (or Input to Output)
     if (p1->direction == p2->direction) return false;
 
+    // Strict type compatibility: Text only connects to Text, Image only to Image
+    if (!NodePort::areDataTypesCompatible(p1->dataType, p2->dataType)) {
+        return false;
+    }
+
     return true;
 }
 

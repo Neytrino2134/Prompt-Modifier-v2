@@ -42,6 +42,20 @@ struct NodePort {
         }
     }
 
+    static bool areDataTypesCompatible(PortDataType a, PortDataType b) {
+        if (a == PortDataType::Any || b == PortDataType::Any) return true;
+
+        bool isTextA = (a == PortDataType::Text || a == PortDataType::Prompt || a == PortDataType::Modifier || a == PortDataType::Flow);
+        bool isTextB = (b == PortDataType::Text || b == PortDataType::Prompt || b == PortDataType::Modifier || b == PortDataType::Flow);
+        if (isTextA && isTextB) return true;
+
+        bool isImageA = (a == PortDataType::Image || a == PortDataType::Control);
+        bool isImageB = (b == PortDataType::Image || b == PortDataType::Control);
+        if (isImageA && isImageB) return true;
+
+        return a == b;
+    }
+
     DirectX::XMFLOAT4 getColor() const {
         return getPortColor(dataType);
     }

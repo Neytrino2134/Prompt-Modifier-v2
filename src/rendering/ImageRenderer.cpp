@@ -227,27 +227,41 @@ void ImageRenderer::renderNodePorts(
     // Render Input Ports
     for (const auto& port : node->getInputPorts()) {
         bool isHovered = (node->getId() == hoveredNodeId && port.id == hoveredPortId);
-        float r = isHovered ? 11.0f : 8.5f;
+        float r = isHovered ? 13.0f : 8.5f;
         Canvas::Point2D pt = node->getPortWorldPosition(port.id);
         Canvas::Rect portRect{ pt.x - r, pt.y - r, r * 2.0f, r * 2.0f };
 
         ID3D11ShaderResourceView* srv = isHovered ? m_textureManager->getPortHoveredSRV() : m_textureManager->getPortNormalSRV();
         if (!srv) srv = m_textureManager->getWhiteSRV();
 
-        drawQuad(portRect, srv, false, 0.0f, {0,0,0,0}, port.getColor());
+        DirectX::XMFLOAT4 col = port.getColor();
+        if (isHovered) {
+            col.x = std::min(1.0f, col.x * 1.3f + 0.1f);
+            col.y = std::min(1.0f, col.y * 1.3f + 0.1f);
+            col.z = std::min(1.0f, col.z * 1.3f + 0.1f);
+        }
+
+        drawQuad(portRect, srv, false, 0.0f, {0,0,0,0}, col);
     }
 
     // Render Output Ports
     for (const auto& port : node->getOutputPorts()) {
         bool isHovered = (node->getId() == hoveredNodeId && port.id == hoveredPortId);
-        float r = isHovered ? 11.0f : 8.5f;
+        float r = isHovered ? 13.0f : 8.5f;
         Canvas::Point2D pt = node->getPortWorldPosition(port.id);
         Canvas::Rect portRect{ pt.x - r, pt.y - r, r * 2.0f, r * 2.0f };
 
         ID3D11ShaderResourceView* srv = isHovered ? m_textureManager->getPortHoveredSRV() : m_textureManager->getPortNormalSRV();
         if (!srv) srv = m_textureManager->getWhiteSRV();
 
-        drawQuad(portRect, srv, false, 0.0f, {0,0,0,0}, port.getColor());
+        DirectX::XMFLOAT4 col = port.getColor();
+        if (isHovered) {
+            col.x = std::min(1.0f, col.x * 1.3f + 0.1f);
+            col.y = std::min(1.0f, col.y * 1.3f + 0.1f);
+            col.z = std::min(1.0f, col.z * 1.3f + 0.1f);
+        }
+
+        drawQuad(portRect, srv, false, 0.0f, {0,0,0,0}, col);
     }
 }
 
