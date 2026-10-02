@@ -491,17 +491,55 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
         auto nearby = m_scene.queryInRect(Canvas::Rect{worldPos.x - 30.0f, worldPos.y - 30.0f, 60.0f, 60.0f});
         for (const auto& ent : nearby) {
             auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
-            if (node) {
+            if (node && !node->isCollapsed()) {
                 const auto* hitPort = node->hitTestPort(worldPos.x, worldPos.y, 18.0f);
                 if (hitPort) {
-                    m_isConnecting = true;
-                    m_connectingStartNodeId = node->getId();
-                    m_connectingStartPortId = hitPort->id;
-                    m_connectingStartWorldPos = node->getPortWorldPosition(hitPort->id);
-                    m_connectingCurrentWorldPos = worldPos;
-                    m_connectingColor = hitPort->getColor();
-                    setCursor(Qt::CrossCursor);
-                    return;
+                    if (hitPort->direction == Canvas::PortDirection::Output) {
+                        // Start dragging from output port
+                        m_isConnecting = true;
+                        m_connectingStartNodeId = node->getId();
+                        m_connectingStartPortId = hitPort->id;
+                        m_connectingStartWorldPos = node->getPortWorldPosition(hitPort->id);
+                        m_connectingCurrentWorldPos = worldPos;
+                        m_connectingColor = hitPort->getColor();
+                        setCursor(Qt::CrossCursor);
+                        return;
+                    } else if (hitPort->direction == Canvas::PortDirection::Input) {
+                        // Dragging on input port: disconnect attached wire if connected
+                        std::shared_ptr<Canvas::ConnectionEntity> connToDisconnect = nullptr;
+                        for (const auto& [cid, conn] : m_scene.getAllConnections()) {
+                            if (conn->getToNodeId() == node->getId() && conn->getToPortId() == hitPort->id) {
+                                connToDisconnect = conn;
+                                break;
+                            }
+                        }
+
+                        if (connToDisconnect) {
+                            Canvas::EntityId fromNodeId = connToDisconnect->getFromNodeId();
+                            std::string fromPortId = connToDisconnect->getFromPortId();
+                            auto fromNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(fromNodeId));
+
+                            // Disconnect the wire and re-route dragging from its source output port
+                            m_commandHistory.executeCommand(std::make_unique<Commands::DeleteConnectionCommand>(&m_scene, connToDisconnect));
+                            Services::AudioService::instance().playSound(Services::SoundEffect::WireCut);
+                            emit statusMessageChanged("Disconnected wire from " + QString::fromStdString(hitPort->id));
+
+                            if (fromNode) {
+                                const auto* fromPort = fromNode->findPort(fromPortId);
+                                m_isConnecting = true;
+                                m_connectingStartNodeId = fromNodeId;
+                                m_connectingStartPortId = fromPortId;
+                                m_connectingStartWorldPos = fromNode->getPortWorldPosition(fromPortId);
+                                m_connectingCurrentWorldPos = worldPos;
+                                m_connectingColor = fromPort ? fromPort->getColor() : hitPort->getColor();
+                                setCursor(Qt::CrossCursor);
+                            }
+                            return;
+                        } else {
+                            // Input port has no connected wire - do not pull out new wire from input
+                            return;
+                        }
+                    }
                 }
             }
         }
@@ -1225,7 +1263,7 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
         for (const auto& targetEntity : nearby) {
             if (targetEntity && targetEntity->getId() != m_connectingStartNodeId) {
                 auto targetNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(targetEntity);
-                if (targetNode) {
+                if (targetNode && !targetNode->isCollapsed()) {
                     const auto* targetPort = targetNode->hitTestPort(worldPos.x, worldPos.y, 22.0f);
                     if (targetPort) {
                         auto startEntity = m_scene.getEntity(m_connectingStartNodeId);
@@ -1239,7 +1277,16 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
                                 Canvas::EntityId toId = (startPort->direction == Canvas::PortDirection::Output) ? targetNode->getId() : startNode->getId();
                                 std::string toPId = (startPort->direction == Canvas::PortDirection::Output) ? targetPort->id : startPort->id;
 
-                                auto conn = m_scene.addConnection(fromId, fromPId, toId, toPId, startPort->dataType);
+                                // If target input already has a connection, disconnect existing first
+                                for (const auto& [cid, existingConn] : m_scene.getAllConnections()) {
+                                    if (existingConn->getToNodeId() == toId && existingConn->getToPortId() == toPId) {
+                                        m_commandHistory.executeCommand(std::make_unique<Commands::DeleteConnectionCommand>(&m_scene, existingConn));
+                                        break;
+                                    }
+                                }
+
+                                Canvas::PortDataType connType = (startPort->direction == Canvas::PortDirection::Output) ? startPort->dataType : targetPort->dataType;
+                                auto conn = m_scene.addConnection(fromId, fromPId, toId, toPId, connType);
                                 m_commandHistory.executeCommand(std::make_unique<Commands::AddConnectionCommand>(&m_scene, conn));
                                 Services::AudioService::instance().playSound(Services::SoundEffect::WireConnect);
                                 emit statusMessageChanged(QString("Connected %1 to %2").arg(QString::fromStdString(fromPId)).arg(QString::fromStdString(toPId)));
@@ -1252,6 +1299,7 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
         }
 
         m_isConnecting = false;
+        setCursor(Qt::ArrowCursor);
     }
 
     if (m_isDraggingEntities) {

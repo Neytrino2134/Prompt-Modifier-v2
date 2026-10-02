@@ -115,9 +115,9 @@ std::shared_ptr<NodeEntity> NodeFactory::createPromptProcessorNode(EntityId id, 
         NodeEntity::getDefaultHeaderColor(NodeKind::PromptProcessor)
     );
     node->addInputPort("in_prompt", "Base Prompt", PortDataType::Text);
-    node->addInputPort("in_modifier", "Modifiers", PortDataType::Modifier);
+    node->addInputPort("in_modifier", "Modifiers", PortDataType::Text);
     node->addInputPort("in_style", "Style / Reference", PortDataType::Text);
-    node->addOutputPort("out_prompt", "Prompt Output", PortDataType::Prompt);
+    node->addOutputPort("out_prompt", "Prompt Output", PortDataType::Text);
     return node;
 }
 
@@ -129,7 +129,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageOutputNode(EntityId id, floa
         Rect{x, y, 320.0f, 300.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::ImageOutput)
     );
-    node->addInputPort("in_prompt", "Prompt", PortDataType::Prompt);
+    node->addInputPort("in_prompt", "Prompt", PortDataType::Text);
     node->addInputPort("in_ref_image", "Reference Image", PortDataType::Image);
     node->addOutputPort("out_generated", "Generated Image", PortDataType::Image);
     return node;
@@ -166,7 +166,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createCharacterCardNode(EntityId id, fl
     node->setProperty("name", "Cyber Hero");
     node->addInputPort("in_avatar", "Avatar Image", PortDataType::Image);
     node->addInputPort("in_style", "Style Reference", PortDataType::Text);
-    node->addOutputPort("out_prompt", "Character Prompt", PortDataType::Prompt);
+    node->addOutputPort("out_prompt", "Character Prompt", PortDataType::Text);
     node->addOutputPort("out_avatar", "Avatar", PortDataType::Image);
     return node;
 }
@@ -182,7 +182,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageAnalyzerNode(EntityId id, fl
     node->setContentText("Describe image composition, subjects, colors and lighting in detail");
     node->addInputPort("in_image", "Input Image", PortDataType::Image);
     node->addOutputPort("out_description", "Description", PortDataType::Text);
-    node->addOutputPort("out_tags", "Extracted Tags", PortDataType::Modifier);
+    node->addOutputPort("out_tags", "Extracted Tags", PortDataType::Text);
     return node;
 }
 
@@ -233,7 +233,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createVideoPromptProcessorNode(EntityId
     node->setContentText("Camera pan right, cinematic drone motion, 24fps 4k");
     node->addInputPort("in_prompt", "Base Prompt", PortDataType::Text);
     node->addInputPort("in_motion", "Motion Prompt", PortDataType::Text);
-    node->addOutputPort("out_video_prompt", "Video Prompt", PortDataType::Prompt);
+    node->addOutputPort("out_video_prompt", "Video Prompt", PortDataType::Text);
     return node;
 }
 
@@ -242,7 +242,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createVideoOutputNode(EntityId id, floa
         id, NodeKind::VideoOutput, "Video Output", Rect{x, y, 340.0f, 280.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::VideoOutput)
     );
-    node->addInputPort("in_prompt", "Video Prompt", PortDataType::Prompt);
+    node->addInputPort("in_prompt", "Video Prompt", PortDataType::Text);
     node->addInputPort("in_init_frame", "Init Frame", PortDataType::Image);
     node->addOutputPort("out_video", "Rendered Video", PortDataType::Image);
     return node;
@@ -253,7 +253,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageSequenceGeneratorNode(Entity
         id, NodeKind::ImageSequenceGenerator, "Image Sequence Generator", Rect{x, y, 360.0f, 300.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::ImageSequenceGenerator)
     );
-    node->addInputPort("in_prompt", "Base Prompt", PortDataType::Prompt);
+    node->addInputPort("in_prompt", "Base Prompt", PortDataType::Text);
     node->addOutputPort("out_frames", "Frame Stream", PortDataType::Image);
     return node;
 }
@@ -264,7 +264,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createPromptSequenceEditorNode(EntityId
         NodeEntity::getDefaultHeaderColor(NodeKind::PromptSequenceEditor)
     );
     node->setContentText("Scene 1: Morning, sunny\nScene 2: Sunset, raining\nScene 3: Midnight, cyberpunk");
-    node->addOutputPort("out_sequence", "Prompt Stream", PortDataType::Prompt);
+    node->addOutputPort("out_sequence", "Prompt Stream", PortDataType::Text);
     return node;
 }
 
@@ -350,7 +350,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createThreeDGeneratorNode(EntityId id, 
     node->setContentText("Generate 3D Meshes (.obj / .glb) from text or reference images");
     node->addInputPort("in_prompt", "Prompt / Reference", PortDataType::Text);
     node->addInputPort("in_image", "Reference Image", PortDataType::Image);
-    node->addOutputPort("out_mesh", "3D Model Asset", PortDataType::Any);
+    node->addOutputPort("out_mesh", "3D Model Asset", PortDataType::Image);
     return node;
 }
 

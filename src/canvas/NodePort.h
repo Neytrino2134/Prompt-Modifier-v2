@@ -31,14 +31,14 @@ struct NodePort {
 
     static DirectX::XMFLOAT4 getPortColor(PortDataType type) {
         switch (type) {
-            case PortDataType::Text:     return {0.0f, 0.82f, 1.0f, 1.0f};  // Bright Cyan
-            case PortDataType::Image:    return {0.85f, 0.35f, 1.0f, 1.0f}; // Violet Pink
-            case PortDataType::Prompt:   return {1.0f, 0.72f, 0.0f, 1.0f};  // Golden Amber
-            case PortDataType::Modifier: return {0.0f, 0.95f, 0.65f, 1.0f}; // Emerald Teal
-            case PortDataType::Control:  return {1.0f, 0.45f, 0.1f, 1.0f};  // Warm Orange
-            case PortDataType::Flow:     return {0.4f, 0.8f, 1.0f, 1.0f};   // Sky Blue
-            case PortDataType::Any:      return {0.9f, 0.9f, 0.95f, 1.0f};  // Neutral Light
-            default:                     return {0.7f, 0.7f, 0.8f, 1.0f};
+            case PortDataType::Text:     return {0.0f, 0.82f, 1.0f, 1.0f};  // Bright Cyan (#00d2ff)
+            case PortDataType::Image:    return {0.06f, 0.76f, 0.52f, 1.0f}; // Emerald Green (#10b981 / #34d399)
+            case PortDataType::Prompt:   return {0.0f, 0.82f, 1.0f, 1.0f};  // Bright Cyan (#00d2ff)
+            case PortDataType::Modifier: return {0.0f, 0.82f, 1.0f, 1.0f};  // Bright Cyan (#00d2ff)
+            case PortDataType::Control:  return {0.06f, 0.76f, 0.52f, 1.0f}; // Emerald
+            case PortDataType::Flow:     return {0.0f, 0.82f, 1.0f, 1.0f};   // Bright Cyan
+            case PortDataType::Any:      return {0.75f, 0.85f, 0.95f, 1.0f}; // Adaptive Neutral Cyan
+            default:                     return {0.0f, 0.82f, 1.0f, 1.0f};
         }
     }
 
