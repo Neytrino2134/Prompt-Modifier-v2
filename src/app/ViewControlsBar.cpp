@@ -197,7 +197,7 @@ void ViewControlsBar::setupUi() {
     m_snapBtn->setIconSize(QSize(14, 14));
     m_snapBtn->setToolTip("Snap to Grid (Shift+W)");
     m_snapBtn->setCheckable(true);
-    m_snapBtn->setChecked(true);
+    m_snapBtn->setChecked(false);
     m_snapBtn->setCursor(Qt::PointingHandCursor);
     connect(m_snapBtn, &QPushButton::toggled, this, &ViewControlsBar::snapToGridToggled);
 
@@ -207,7 +207,7 @@ void ViewControlsBar::setupUi() {
     m_smartGuidesBtn->setIconSize(QSize(14, 14));
     m_smartGuidesBtn->setToolTip("Smart Guides (Magnet) (Shift+L)");
     m_smartGuidesBtn->setCheckable(true);
-    m_smartGuidesBtn->setChecked(true);
+    m_smartGuidesBtn->setChecked(false);
     m_smartGuidesBtn->setCursor(Qt::PointingHandCursor);
     connect(m_smartGuidesBtn, &QPushButton::toggled, this, &ViewControlsBar::smartGuidesToggled);
 
@@ -220,7 +220,7 @@ void ViewControlsBar::setupUi() {
     m_splineWireBtn->setIconSize(QSize(14, 14));
     m_splineWireBtn->setToolTip("Spaghetti Lines (Shift+E)");
     m_splineWireBtn->setCheckable(true);
-    m_splineWireBtn->setChecked(true);
+    m_splineWireBtn->setChecked(false);
     m_splineWireBtn->setCursor(Qt::PointingHandCursor);
     m_wireGroup->addButton(m_splineWireBtn);
 
@@ -229,6 +229,7 @@ void ViewControlsBar::setupUi() {
     m_orthoWireBtn->setIconSize(QSize(14, 14));
     m_orthoWireBtn->setToolTip("Orthogonal Lines (Shift+E)");
     m_orthoWireBtn->setCheckable(true);
+    m_orthoWireBtn->setChecked(true);
     m_orthoWireBtn->setCursor(Qt::PointingHandCursor);
     m_wireGroup->addButton(m_orthoWireBtn);
 
@@ -283,6 +284,8 @@ void ViewControlsBar::rebuildLayout() {
     }
 
     if (m_orientation == Qt::Vertical) {
+        m_zoomSlider->hide();
+
         auto* rootLayout = new QVBoxLayout(this);
         rootLayout->setContentsMargins(4, 4, 4, 4);
         rootLayout->setSpacing(4);
@@ -292,9 +295,6 @@ void ViewControlsBar::rebuildLayout() {
         contentLayout->setContentsMargins(0, 0, 0, 0);
         contentLayout->setSpacing(4);
         m_contentLayout = contentLayout;
-
-        m_zoomSlider->setOrientation(Qt::Vertical);
-        m_zoomSlider->setFixedSize(28, 56);
 
         m_zoomBadgeBtn->setFixedSize(28, 28);
         m_zoomBadgeBtn->setStyleSheet(
@@ -321,7 +321,6 @@ void ViewControlsBar::rebuildLayout() {
         contentLayout->addWidget(m_resetCameraBtn);
         contentLayout->addWidget(m_dollyZoomBtn);
         contentLayout->addWidget(m_zoomInBtn);
-        contentLayout->addWidget(m_zoomSlider, 0, Qt::AlignHCenter);
         contentLayout->addWidget(m_zoomOutBtn);
         contentLayout->addWidget(m_zoomBadgeBtn);
         contentLayout->addWidget(m_sep1);
@@ -335,6 +334,8 @@ void ViewControlsBar::rebuildLayout() {
         rootLayout->addWidget(m_contentWidget);
         rootLayout->addWidget(m_collapseBtn);
     } else {
+        m_zoomSlider->show();
+
         auto* rootLayout = new QHBoxLayout(this);
         rootLayout->setContentsMargins(4, 4, 4, 4);
         rootLayout->setSpacing(4);

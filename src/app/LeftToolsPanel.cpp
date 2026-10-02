@@ -33,11 +33,11 @@ void LeftToolsPanel::setupUi() {
         "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
         "  border: 1px solid #28374d;"
         "  border-top: 1px solid #3d5272;"
-        "  border-radius: 7px;"
-        "  min-width: 32px;"
-        "  max-width: 32px;"
-        "  min-height: 32px;"
-        "  max-height: 32px;"
+        "  border-radius: 6px;"
+        "  min-width: 28px;"
+        "  max-width: 28px;"
+        "  min-height: 28px;"
+        "  max-height: 28px;"
         "  padding: 0px;"
         "}"
         "QPushButton:hover {"
@@ -59,13 +59,13 @@ void LeftToolsPanel::setupUi() {
     setGraphicsEffect(shadow);
 
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(5, 6, 5, 6);
-    layout->setSpacing(5);
+    layout->setContentsMargins(4, 4, 4, 4);
+    layout->setSpacing(4);
 
     // Drag handle pill at the top (acts like a rail handle)
     m_handlePill = new QFrame(this);
     m_handlePill->setObjectName("handlePill");
-    m_handlePill->setFixedSize(22, 4);
+    m_handlePill->setFixedSize(18, 3);
     m_handlePill->setToolTip("Drag up/down to reposition panel");
     m_handlePill->setCursor(Qt::SizeVerCursor);
     layout->addWidget(m_handlePill, 0, Qt::AlignCenter);
@@ -90,8 +90,8 @@ void LeftToolsPanel::setupUi() {
 
 QPushButton* LeftToolsPanel::createToolButton(IconType iconType, const QString& tooltip, const QString& shortcut, CanvasTool tool) {
     auto* btn = new QPushButton(this);
-    btn->setIcon(VectorIcons::get(iconType, 16, "#cbd5e1", "#ffffff", "#f1f5f9"));
-    btn->setIconSize(QSize(16, 16));
+    btn->setIcon(VectorIcons::get(iconType, 14, "#cbd5e1", "#ffffff", "#f1f5f9"));
+    btn->setIconSize(QSize(14, 14));
     btn->setToolTip(QString("%1 [%2]").arg(tooltip, shortcut));
     btn->setCheckable(true);
     btn->setCursor(Qt::PointingHandCursor);

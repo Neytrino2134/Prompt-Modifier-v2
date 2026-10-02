@@ -204,9 +204,9 @@ private:
     bool m_isZPressed{false};
 
     // Grid snapping & Smart alignment guides & Wire style
-    bool m_snapToGrid{true};
-    bool m_smartGuidesEnabled{true};
-    bool m_orthogonalWires{false};
+    bool m_snapToGrid{false};
+    bool m_smartGuidesEnabled{false};
+    bool m_orthogonalWires{true};
     std::vector<Rendering::SmartGuide> m_activeSmartGuides;
     std::vector<Rendering::GlassOverlay> m_glassOverlays;
 

@@ -131,6 +131,7 @@ void CanvasWidget::initDirect3D() {
         std::cerr << "Failed to initialize Direct3D 11 image renderer!" << std::endl;
         return;
     }
+    m_imageRenderer->setWireStyleOrthogonal(m_orthogonalWires);
 
     m_d3dInitialized = true;
 }

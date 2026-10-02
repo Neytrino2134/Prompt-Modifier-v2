@@ -61,7 +61,7 @@ private:
 
     ComPtr<ID3D11Buffer> m_curveVertexBuffer;
     static constexpr size_t MAX_CURVE_VERTICES = 256;
-    bool m_orthogonal{false};
+    bool m_orthogonal{true};
     bool m_initialized{false};
 };
 
