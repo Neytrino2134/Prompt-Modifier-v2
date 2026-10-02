@@ -8,7 +8,7 @@ WelcomeScreenDialog::WelcomeScreenDialog(QWidget* parent)
     setWindowTitle("Welcome to PromptModifier2 v0.1.0 — Quick Start Templates");
     resize(820, 520);
     setStyleSheet(
-        "QDialog { background-color: #0f172a; color: #e2e8f0; font-family: 'Alleyn', sans-serif; }"
+        "QDialog { background-color: #0f172a; color: #e2e8f0; font-family: 'Manrope', sans-serif; }"
         "QPushButton { background-color: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 8px; padding: 12px; text-align: left; }"
         "QPushButton:hover { background-color: rgba(2, 132, 199, 0.2); border-color: #00d2ff; }"
         "QLabel { color: #94a3b8; }"

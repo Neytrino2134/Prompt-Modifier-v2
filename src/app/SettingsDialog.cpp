@@ -22,7 +22,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     setAttribute(Qt::WA_StyledBackground, true);
     resize(740, 560);
     setStyleSheet(
-        "QDialog { background-color: #0f172a; color: #e2e8f0; font-family: 'Alleyn', sans-serif; font-size: 12px; border: 1px solid #334155; border-radius: 8px; }"
+        "QDialog { background-color: #0f172a; color: #e2e8f0; font-family: 'Manrope', sans-serif; font-size: 12px; border: 1px solid #334155; border-radius: 8px; }"
         "QTabWidget::pane { border: 1px solid #334155; background: #1e293b; border-radius: 6px; top: -1px; }"
         "QTabBar::tab { background: #0f172a; color: #94a3b8; border: 1px solid #334155; padding: 8px 16px; border-top-left-radius: 6px; border-top-right-radius: 6px; margin-right: 2px; font-weight: 600; }"
         "QTabBar::tab:selected { background: #1e293b; color: #00d2ff; border-bottom: 1px solid #1e293b; font-weight: bold; }"

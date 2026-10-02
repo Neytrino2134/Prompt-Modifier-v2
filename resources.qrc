@@ -1,17 +1,22 @@
 <!DOCTYPE RCC><RCC version="1.0">
 <qresource prefix="/fonts">
-    <file alias="artegrasansextended-black.otf">Fonts/artegrasansextended-black.otf</file>
-    <file alias="Alleyn/Alleyn-Bold.ttf">Fonts/Alleyn/Alleyn-Bold.ttf</file>
-    <file alias="Alleyn/Alleyn-BoldItalic.ttf">Fonts/Alleyn/Alleyn-BoldItalic.ttf</file>
-    <file alias="Alleyn/Alleyn-Book.ttf">Fonts/Alleyn/Alleyn-Book.ttf</file>
-    <file alias="Alleyn/Alleyn-BookItalic.ttf">Fonts/Alleyn/Alleyn-BookItalic.ttf</file>
-    <file alias="Alleyn/Alleyn-Light.ttf">Fonts/Alleyn/Alleyn-Light.ttf</file>
-    <file alias="Alleyn/Alleyn-LightItalic.ttf">Fonts/Alleyn/Alleyn-LightItalic.ttf</file>
-    <file alias="Alleyn/Alleyn-Medium.ttf">Fonts/Alleyn/Alleyn-Medium.ttf</file>
-    <file alias="Alleyn/Alleyn-MediumItalic.ttf">Fonts/Alleyn/Alleyn-MediumItalic.ttf</file>
-    <file alias="Alleyn/Alleyn-Regular.ttf">Fonts/Alleyn/Alleyn-Regular.ttf</file>
-    <file alias="Alleyn/Alleyn-RegularItalic.ttf">Fonts/Alleyn/Alleyn-RegularItalic.ttf</file>
-    <file alias="Alleyn/Alleyn-Semibold.ttf">Fonts/Alleyn/Alleyn-Semibold.ttf</file>
-    <file alias="Alleyn/Alleyn-SemiboldItalic.ttf">Fonts/Alleyn/Alleyn-SemiboldItalic.ttf</file>
+    <file alias="Manrope/Manrope-VariableFont_wght.ttf">Fonts/Manrope/Manrope-VariableFont_wght.ttf</file>
+    <file alias="Manrope/static/Manrope-Regular.ttf">Fonts/Manrope/static/Manrope-Regular.ttf</file>
+    <file alias="Manrope/static/Manrope-Medium.ttf">Fonts/Manrope/static/Manrope-Medium.ttf</file>
+    <file alias="Manrope/static/Manrope-SemiBold.ttf">Fonts/Manrope/static/Manrope-SemiBold.ttf</file>
+    <file alias="Manrope/static/Manrope-Bold.ttf">Fonts/Manrope/static/Manrope-Bold.ttf</file>
+    <file alias="Manrope/static/Manrope-ExtraBold.ttf">Fonts/Manrope/static/Manrope-ExtraBold.ttf</file>
+    <file alias="Manrope/static/Manrope-Light.ttf">Fonts/Manrope/static/Manrope-Light.ttf</file>
+    <file alias="Manrope/static/Manrope-ExtraLight.ttf">Fonts/Manrope/static/Manrope-ExtraLight.ttf</file>
+    <file alias="Outfit/Outfit-VariableFont_wght.ttf">Fonts/Outfit/Outfit-VariableFont_wght.ttf</file>
+    <file alias="Outfit/static/Outfit-Regular.ttf">Fonts/Outfit/static/Outfit-Regular.ttf</file>
+    <file alias="Outfit/static/Outfit-Medium.ttf">Fonts/Outfit/static/Outfit-Medium.ttf</file>
+    <file alias="Outfit/static/Outfit-SemiBold.ttf">Fonts/Outfit/static/Outfit-SemiBold.ttf</file>
+    <file alias="Outfit/static/Outfit-Bold.ttf">Fonts/Outfit/static/Outfit-Bold.ttf</file>
+    <file alias="Outfit/static/Outfit-ExtraBold.ttf">Fonts/Outfit/static/Outfit-ExtraBold.ttf</file>
+    <file alias="Outfit/static/Outfit-Black.ttf">Fonts/Outfit/static/Outfit-Black.ttf</file>
+    <file alias="Outfit/static/Outfit-Light.ttf">Fonts/Outfit/static/Outfit-Light.ttf</file>
+    <file alias="Outfit/static/Outfit-ExtraLight.ttf">Fonts/Outfit/static/Outfit-ExtraLight.ttf</file>
+    <file alias="Outfit/static/Outfit-Thin.ttf">Fonts/Outfit/static/Outfit-Thin.ttf</file>
 </qresource>
 </RCC>

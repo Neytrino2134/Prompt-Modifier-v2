@@ -8,8 +8,8 @@
 
 namespace App {
 
-static QString s_mainFontFamily = "Alleyn";
-static QString s_titleFontFamily = "Artegra Sans Extended";
+static QString s_mainFontFamily = "Manrope";
+static QString s_titleFontFamily = "Outfit";
 
 QString Application::getMainFontFamily() {
     return s_mainFontFamily;
@@ -46,19 +46,24 @@ QFont Application::getTitleFont(float pointSize, QFont::Weight weight) {
 
 void Application::loadApplicationFonts() {
     QStringList fontResources = {
-        ":/fonts/artegrasansextended-black.otf",
-        ":/fonts/Alleyn/Alleyn-Regular.ttf",
-        ":/fonts/Alleyn/Alleyn-RegularItalic.ttf",
-        ":/fonts/Alleyn/Alleyn-Medium.ttf",
-        ":/fonts/Alleyn/Alleyn-MediumItalic.ttf",
-        ":/fonts/Alleyn/Alleyn-Semibold.ttf",
-        ":/fonts/Alleyn/Alleyn-SemiboldItalic.ttf",
-        ":/fonts/Alleyn/Alleyn-Bold.ttf",
-        ":/fonts/Alleyn/Alleyn-BoldItalic.ttf",
-        ":/fonts/Alleyn/Alleyn-Light.ttf",
-        ":/fonts/Alleyn/Alleyn-LightItalic.ttf",
-        ":/fonts/Alleyn/Alleyn-Book.ttf",
-        ":/fonts/Alleyn/Alleyn-BookItalic.ttf"
+        ":/fonts/Manrope/Manrope-VariableFont_wght.ttf",
+        ":/fonts/Manrope/static/Manrope-Regular.ttf",
+        ":/fonts/Manrope/static/Manrope-Medium.ttf",
+        ":/fonts/Manrope/static/Manrope-SemiBold.ttf",
+        ":/fonts/Manrope/static/Manrope-Bold.ttf",
+        ":/fonts/Manrope/static/Manrope-ExtraBold.ttf",
+        ":/fonts/Manrope/static/Manrope-Light.ttf",
+        ":/fonts/Manrope/static/Manrope-ExtraLight.ttf",
+        ":/fonts/Outfit/Outfit-VariableFont_wght.ttf",
+        ":/fonts/Outfit/static/Outfit-Regular.ttf",
+        ":/fonts/Outfit/static/Outfit-Medium.ttf",
+        ":/fonts/Outfit/static/Outfit-SemiBold.ttf",
+        ":/fonts/Outfit/static/Outfit-Bold.ttf",
+        ":/fonts/Outfit/static/Outfit-ExtraBold.ttf",
+        ":/fonts/Outfit/static/Outfit-Black.ttf",
+        ":/fonts/Outfit/static/Outfit-Light.ttf",
+        ":/fonts/Outfit/static/Outfit-ExtraLight.ttf",
+        ":/fonts/Outfit/static/Outfit-Thin.ttf"
     };
 
     QString appDir = QCoreApplication::applicationDirPath();
@@ -87,9 +92,9 @@ void Application::loadApplicationFonts() {
             QStringList families = QFontDatabase::applicationFontFamilies(id);
             if (!families.isEmpty()) {
                 QString family = families.first();
-                if (resPath.contains("artegra", Qt::CaseInsensitive)) {
+                if (resPath.contains("outfit", Qt::CaseInsensitive)) {
                     s_titleFontFamily = family;
-                } else if (resPath.contains("alleyn", Qt::CaseInsensitive)) {
+                } else if (resPath.contains("manrope", Qt::CaseInsensitive)) {
                     s_mainFontFamily = family;
                 }
             }

@@ -170,9 +170,9 @@ void AppHeader::createRow1Titlebar() {
     logoLayout->addWidget(iconLabel);
 
     m_logoLabel = new QLabel(logoBox);
-    m_logoLabel->setFont(App::Application::getTitleFont(13.0f, QFont::Black));
+    m_logoLabel->setFont(App::Application::getTitleFont(13.5f, QFont::Bold));
     m_logoLabel->setTextFormat(Qt::RichText);
-    m_logoLabel->setText(QString("<span style=\"font-family:'%1'; color:#ffffff; font-size:13px; font-weight:900;\">Prompt</span><span style=\"font-family:'%1'; color:#00d2ff; font-size:13px; font-weight:900;\">Modifier2</span>").arg(App::Application::getTitleFontFamily()));
+    m_logoLabel->setText(QString("<span style=\"font-family:'%1'; color:#ffffff; font-size:13.5px; font-weight:700;\">Prompt</span><span style=\"font-family:'%1'; color:#00d2ff; font-size:13.5px; font-weight:700;\">Modifier</span> <span style=\"font-family:'%1'; color:#38bdf8; font-size:11px; font-weight:600;\">2</span>").arg(App::Application::getTitleFontFamily()));
     logoLayout->addWidget(m_logoLabel);
 
     auto* verLabel = new QLabel("v0.1.0", logoBox);

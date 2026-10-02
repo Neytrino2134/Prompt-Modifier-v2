@@ -73,7 +73,7 @@ ID3D11ShaderResourceView* NodeUiRenderer::getNodeTexture(
 }
 
 static QFont makeNodeFont(float pointSize, QFont::Weight weight = QFont::Normal) {
-    QFont f("Alleyn");
+    QFont f("Manrope");
     f.setPointSizeF(pointSize);
     f.setWeight(weight);
     f.setStyleStrategy(static_cast<QFont::StyleStrategy>(
