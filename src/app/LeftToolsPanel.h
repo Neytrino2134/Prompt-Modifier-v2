@@ -8,6 +8,8 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 #include <QButtonGroup>
+#include <QFrame>
+#include <QMouseEvent>
 #include "VectorIcons.h"
 
 namespace UI {
@@ -30,8 +32,17 @@ public:
     CanvasTool getActiveTool() const { return m_activeTool; }
     void setActiveTool(CanvasTool tool);
 
+    void setBottomLimit(int bottomLimitY);
+    void clampPosition(int parentHeight, int bottomLimitY);
+    int getCurrentY() const { return m_savedY; }
+
 signals:
     void toolChanged(CanvasTool tool);
+
+protected:
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
     void setupUi();
@@ -39,6 +50,14 @@ private:
 
     CanvasTool m_activeTool{CanvasTool::Edit};
     QButtonGroup* m_buttonGroup{nullptr};
+
+    // Dragging along vertical rail
+    bool m_isDragging{false};
+    int m_dragStartGlobalY{0};
+    int m_dragStartPanelY{0};
+    int m_savedY{16};
+    int m_bottomLimitY{0};
+    QFrame* m_handlePill{nullptr};
 };
 
 } // namespace UI

@@ -62,13 +62,15 @@ AppHeader::AppHeader(QWidget* parent)
 void AppHeader::mousePressEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton) {
         if (window()) {
+            if (window()->isMaximized() || window()->isFullScreen()) {
+                QWidget::mousePressEvent(event);
+                return;
+            }
             QPoint winLocal = window()->mapFromGlobal(event->globalPosition().toPoint());
             const int border = 10;
-            if (!window()->isMaximized() && !window()->isFullScreen()) {
-                if (winLocal.y() <= border || winLocal.x() <= border || winLocal.x() >= window()->width() - border) {
-                    QWidget::mousePressEvent(event);
-                    return;
-                }
+            if (winLocal.y() <= border || winLocal.x() <= border || winLocal.x() >= window()->width() - border) {
+                QWidget::mousePressEvent(event);
+                return;
             }
         }
 #ifdef _WIN32
@@ -106,12 +108,13 @@ bool AppHeader::eventFilter(QObject* watched, QEvent* event) {
             auto* me = static_cast<QMouseEvent*>(event);
             if (me->button() == Qt::LeftButton) {
                 if (window()) {
+                    if (window()->isMaximized() || window()->isFullScreen()) {
+                        return false;
+                    }
                     QPoint winLocal = window()->mapFromGlobal(me->globalPosition().toPoint());
                     const int border = 10;
-                    if (!window()->isMaximized() && !window()->isFullScreen()) {
-                        if (winLocal.y() <= border || winLocal.x() <= border || winLocal.x() >= window()->width() - border) {
-                            return false;
-                        }
+                    if (winLocal.y() <= border || winLocal.x() <= border || winLocal.x() >= window()->width() - border) {
+                        return false;
                     }
                 }
 #ifdef _WIN32

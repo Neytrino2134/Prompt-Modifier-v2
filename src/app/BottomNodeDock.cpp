@@ -130,10 +130,13 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
     m_topPillWidget->adjustSize();
     m_mainDockWidget->adjustSize();
 
-    int pillW = m_topPillWidget->width();
-    int pillH = m_topPillWidget->height();
-    int dockW = m_mainDockWidget->width();
-    int dockH = m_mainDockWidget->height();
+    int pillW = m_topPillWidget->sizeHint().width();
+    int pillH = m_topPillWidget->sizeHint().height();
+    int dockW = m_mainDockWidget->sizeHint().width();
+    int dockH = m_mainDockWidget->sizeHint().height();
+
+    m_mainDockWidget->resize(dockW, dockH);
+    m_topPillWidget->resize(pillW, pillH);
 
     int dockX = (winW - dockW) / 2;
     int dockY = winH - dockH - bottomMargin;
@@ -470,7 +473,7 @@ QWidget* BottomNodeDock::createGroup(const QString& title, const QList<QWidget*>
     auto* layout = new QVBoxLayout(container);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(2);
-    layout->setAlignment(Qt::AlignCenter);
+    layout->setAlignment(Qt::AlignBottom | Qt::AlignHCenter);
 
     auto* label = new QLabel(title, container);
     label->setAlignment(Qt::AlignCenter);

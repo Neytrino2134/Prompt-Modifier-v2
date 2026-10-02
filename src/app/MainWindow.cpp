@@ -775,20 +775,21 @@ void MainWindow::repositionOverlayPanels() {
 
     int bottomMargin = 16;
 
-    // 4. Left Tools Panel (Floating Pill inside Canvas)
-    if (m_leftToolsPanel) {
-        m_leftToolsPanel->move(16, 16);
-        m_leftToolsPanel->show();
-        m_leftToolsPanel->raise();
-    }
-
     // 5. View Controls Bar (Floating Bottom Left Pill inside Canvas)
+    int vcY = canvasH - 50;
     if (m_viewControlsBar) {
         m_viewControlsBar->adjustSize();
-        int vcY = canvasH - m_viewControlsBar->height() - bottomMargin;
-        m_viewControlsBar->move(16, qMax(16, vcY));
+        vcY = qMax(16, canvasH - m_viewControlsBar->height() - bottomMargin);
+        m_viewControlsBar->move(16, vcY);
         m_viewControlsBar->show();
         m_viewControlsBar->raise();
+    }
+
+    // 4. Left Tools Panel (Floating Pill inside Canvas with vertical rail dragging)
+    if (m_leftToolsPanel) {
+        m_leftToolsPanel->clampPosition(canvasH, vcY);
+        m_leftToolsPanel->show();
+        m_leftToolsPanel->raise();
     }
 
     // 6. Bottom Node Dock (Centered Bottom Dock inside Canvas)

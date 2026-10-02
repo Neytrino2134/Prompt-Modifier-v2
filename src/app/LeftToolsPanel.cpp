@@ -2,6 +2,7 @@
 #include "VectorIcons.h"
 #include <QFrame>
 #include <QGraphicsDropShadowEffect>
+#include <algorithm>
 
 namespace UI {
 
@@ -13,12 +14,20 @@ LeftToolsPanel::LeftToolsPanel(QWidget* parent)
 void LeftToolsPanel::setupUi() {
     setAttribute(Qt::WA_StyledBackground, true);
     setObjectName("LeftToolsPanel");
+    setMouseTracking(true);
     setStyleSheet(
         "QWidget#LeftToolsPanel {"
         "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #151e2d, stop:0.5 #101723, stop:1 #0c121c);"
         "  border: 1px solid #263348;"
         "  border-top: 1px solid #3d506d;"
         "  border-radius: 10px;"
+        "}"
+        "QFrame#handlePill {"
+        "  background-color: #475569;"
+        "  border-radius: 2px;"
+        "}"
+        "QFrame#handlePill:hover {"
+        "  background-color: #00d2ff;"
         "}"
         "QPushButton {"
         "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
@@ -53,11 +62,13 @@ void LeftToolsPanel::setupUi() {
     layout->setContentsMargins(5, 6, 5, 6);
     layout->setSpacing(5);
 
-    // Drag handle pill at the top
-    auto* handlePill = new QFrame(this);
-    handlePill->setFixedSize(20, 3);
-    handlePill->setStyleSheet("background-color: #334155; border-radius: 1px;");
-    layout->addWidget(handlePill, 0, Qt::AlignCenter);
+    // Drag handle pill at the top (acts like a rail handle)
+    m_handlePill = new QFrame(this);
+    m_handlePill->setObjectName("handlePill");
+    m_handlePill->setFixedSize(22, 4);
+    m_handlePill->setToolTip("Drag up/down to reposition panel");
+    m_handlePill->setCursor(Qt::SizeVerCursor);
+    layout->addWidget(m_handlePill, 0, Qt::AlignCenter);
 
     m_buttonGroup = new QButtonGroup(this);
     m_buttonGroup->setExclusive(true);
@@ -102,6 +113,71 @@ void LeftToolsPanel::setActiveTool(CanvasTool tool) {
         const QSignalBlocker blocker(m_buttonGroup);
         btn->setChecked(true);
     }
+}
+
+void LeftToolsPanel::mousePressEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton && event->pos().y() <= 20) {
+        m_isDragging = true;
+        m_dragStartGlobalY = static_cast<int>(event->globalPosition().y());
+        m_dragStartPanelY = pos().y();
+        setCursor(Qt::ClosedHandCursor);
+        event->accept();
+        return;
+    }
+    QWidget::mousePressEvent(event);
+}
+
+void LeftToolsPanel::mouseMoveEvent(QMouseEvent* event) {
+    if (m_isDragging) {
+        int deltaY = static_cast<int>(event->globalPosition().y()) - m_dragStartGlobalY;
+        int targetY = m_dragStartPanelY + deltaY;
+
+        int minY = 16;
+        int parentH = parentWidget() ? parentWidget()->height() : 800;
+        int maxY = parentH - height() - 16;
+        if (m_bottomLimitY > 0) {
+            maxY = std::min(maxY, m_bottomLimitY - height() - 12);
+        }
+        targetY = std::clamp(targetY, minY, std::max(minY, maxY));
+        m_savedY = targetY;
+        move(pos().x(), targetY);
+        event->accept();
+        return;
+    }
+
+    if (event->pos().y() <= 20) {
+        setCursor(Qt::SizeVerCursor);
+    } else {
+        setCursor(Qt::ArrowCursor);
+    }
+
+    QWidget::mouseMoveEvent(event);
+}
+
+void LeftToolsPanel::mouseReleaseEvent(QMouseEvent* event) {
+    if (m_isDragging) {
+        m_isDragging = false;
+        setCursor(event->pos().y() <= 20 ? Qt::SizeVerCursor : Qt::ArrowCursor);
+        event->accept();
+        return;
+    }
+    QWidget::mouseReleaseEvent(event);
+}
+
+void LeftToolsPanel::setBottomLimit(int bottomLimitY) {
+    m_bottomLimitY = bottomLimitY;
+}
+
+void LeftToolsPanel::clampPosition(int parentHeight, int bottomLimitY) {
+    m_bottomLimitY = bottomLimitY;
+    int minY = 16;
+    int maxY = parentHeight - height() - 16;
+    if (bottomLimitY > 0) {
+        maxY = std::min(maxY, bottomLimitY - height() - 12);
+    }
+    int targetY = std::clamp(m_savedY, minY, std::max(minY, maxY));
+    m_savedY = targetY;
+    move(16, targetY);
 }
 
 } // namespace UI
