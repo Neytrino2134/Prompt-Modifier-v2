@@ -7,6 +7,7 @@
 #include <QWidget>
 #include <QTimer>
 #include <QElapsedTimer>
+#include <QPlainTextEdit>
 #include <memory>
 #include <vector>
 #include <optional>
@@ -67,6 +68,15 @@ public:
     void setActiveTool(CanvasTool tool);
     CanvasTool getActiveTool() const { return m_currentTool; }
 
+    void setSnapToGrid(bool enabled);
+    bool isSnapToGrid() const { return m_snapToGrid; }
+    void setSmartGuidesEnabled(bool enabled);
+    bool isSmartGuidesEnabled() const { return m_smartGuidesEnabled; }
+    void setOrthogonalWires(bool orthogonal);
+    bool isOrthogonalWires() const { return m_orthogonalWires; }
+
+    void setGlassOverlays(const std::vector<Rendering::GlassOverlay>& overlays) { m_glassOverlays = overlays; }
+
     void spawnNode(Canvas::NodeKind kind, const Canvas::Point2D& worldPos);
     void showContextMenu(const QPoint& screenPos, const Canvas::Point2D& worldPos);
     void openNodeInspector(std::shared_ptr<Canvas::NodeEntity> node);
@@ -77,6 +87,9 @@ signals:
     void statusMessageChanged(const QString& msg);
     void zoomChanged(float zoom);
     void toolChanged(CanvasTool tool);
+    void snapToGridToggled(bool enabled);
+    void smartGuidesToggled(bool enabled);
+    void wireStyleToggled(bool orthogonal);
     void quickSearchRequested(const QPoint& screenPos, const Canvas::Point2D& worldPos);
 
 protected:
@@ -97,6 +110,7 @@ protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dragMoveEvent(QDragMoveEvent* event) override;
     void dropEvent(QDropEvent* event) override;
+    bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
 
 private slots:
     void onRenderTick();
@@ -152,6 +166,23 @@ private:
     Canvas::Point2D m_connectingStartWorldPos;
     Canvas::Point2D m_connectingCurrentWorldPos;
     DirectX::XMFLOAT4 m_connectingColor{0.0f, 0.82f, 1.0f, 1.0f};
+    // Dynamic hover states for sockets
+    Canvas::EntityId m_hoveredNodeId{0};
+    std::string m_hoveredPortId;
+
+    // Node Resizing
+    bool m_isResizingNode{false};
+    Canvas::EntityId m_resizingNodeId{0};
+    Canvas::Point2D m_resizeStartWorldPos{0.0f, 0.0f};
+    Canvas::Rect m_resizeInitialBounds{0.0f, 0.0f, 0.0f, 0.0f};
+
+    // Single-click inline text editing
+    QPlainTextEdit* m_inlineEditor{nullptr};
+    Canvas::EntityId m_editingNodeId{0};
+    void startInlineTextEdit(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void finishInlineTextEdit();
+    void updateInlineEditorGeometry();
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
     CanvasTool m_baseTool{CanvasTool::Edit};
     CanvasTool m_currentTool{CanvasTool::Edit};
@@ -161,6 +192,14 @@ private:
     Canvas::Point2D m_cutStartWorldPos{0, 0};
     Canvas::Point2D m_cutEndWorldPos{0, 0};
     std::vector<QPoint> m_cutScreenTrail;
+
+    // Grid snapping & Smart alignment guides & Wire style
+    bool m_snapToGrid{true};
+    bool m_smartGuidesEnabled{true};
+    bool m_orthogonalWires{false};
+    std::vector<Rendering::SmartGuide> m_activeSmartGuides;
+    std::vector<Rendering::GlassOverlay> m_glassOverlays;
+
     bool m_d3dInitialized{false};
 };
 

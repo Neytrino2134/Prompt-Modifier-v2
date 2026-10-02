@@ -6,7 +6,7 @@ int main(int argc, char* argv[]) {
     App::Application app(argc, argv);
 
     if (!app.initialize()) {
-        std::cerr << "Failed to initialize Prompt Modifier application." << std::endl;
+        std::cerr << "Failed to initialize PromptModifier2 application." << std::endl;
         return -1;
     }
 

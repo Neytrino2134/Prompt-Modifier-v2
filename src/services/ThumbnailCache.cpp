@@ -7,7 +7,7 @@
 namespace Services {
 
 ThumbnailCache::ThumbnailCache() {
-    QString defaultPath = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/PromptModifier/thumbnails";
+    QString defaultPath = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/PromptModifier2/thumbnails";
     QDir().mkpath(defaultPath);
     m_cacheDir = defaultPath.toStdString();
 }

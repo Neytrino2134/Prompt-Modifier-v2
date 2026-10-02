@@ -119,15 +119,17 @@ bool D3D11Device::createStates() {
     HRESULT hr = m_device->CreateBlendState(&blendDesc, m_alphaBlendState.GetAddressOf());
     if (FAILED(hr)) return false;
 
-    // 2. Sampler State (Linear Clamp for crisp smooth texture scaling)
+    // 2. Sampler State (16x Anisotropic for ultra-crisp smooth texture scaling)
     D3D11_SAMPLER_DESC sampDesc = {};
-    sampDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+    sampDesc.Filter = D3D11_FILTER_ANISOTROPIC;
+    sampDesc.MaxAnisotropy = 16;
     sampDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
     sampDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
     sampDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
     sampDesc.ComparisonFunc = D3D11_COMPARISON_NEVER;
     sampDesc.MinLOD = 0;
     sampDesc.MaxLOD = D3D11_FLOAT32_MAX;
+    sampDesc.MipLODBias = -0.5f; // Sharpen mipmap sampling for ultra-readable text
 
     hr = m_device->CreateSamplerState(&sampDesc, m_linearSampler.GetAddressOf());
     if (FAILED(hr)) return false;

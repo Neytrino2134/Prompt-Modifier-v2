@@ -83,11 +83,10 @@ std::shared_ptr<NodeEntity> NodeFactory::createTextInputNode(EntityId id, float 
         id,
         NodeKind::TextInput,
         "Text Input",
-        Rect{x, y, 280.0f, 160.0f},
+        Rect{x, y, 290.0f, 170.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::TextInput)
     );
     node->setContentText(defaultText);
-    node->addInputPort("in_prefix", "Prefix", PortDataType::Text);
     node->addOutputPort("out_text", "Text", PortDataType::Text);
     return node;
 }

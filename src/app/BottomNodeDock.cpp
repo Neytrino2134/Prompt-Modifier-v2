@@ -1,4 +1,5 @@
 #include "BottomNodeDock.h"
+#include <QGraphicsDropShadowEffect>
 
 namespace UI {
 
@@ -168,13 +169,14 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     m_topPillWidget->setAttribute(Qt::WA_StyledBackground, true);
     m_topPillWidget->setStyleSheet(
         "QWidget#TopPillWidget {"
-        "  background-color: #111827;"
-        "  border: 1px solid #2d374b;"
-        "  border-radius: 6px;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #182232, stop:1 #101724);"
+        "  border: 1px solid #28364c;"
+        "  border-top: 1px solid #415574;"
+        "  border-radius: 7px;"
         "}"
         "QPushButton {"
         "  background-color: transparent;"
-        "  border: none;"
+        "  border: 1px solid transparent;"
         "  border-radius: 4px;"
         "  min-width: 22px;"
         "  max-width: 22px;"
@@ -183,12 +185,21 @@ void BottomNodeDock::setupUi(QWidget* parent) {
         "  padding: 0px;"
         "}"
         "QPushButton:hover {"
-        "  background-color: #1e293b;"
+        "  background-color: #223046;"
+        "  border: 1px solid #334460;"
         "}"
         "QPushButton:checked {"
-        "  background-color: #0284c7;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #0284c7, stop:1 #0369a1);"
+        "  border: 1px solid #38bdf8;"
+        "  border-top: 1px solid #7dd3fc;"
         "}"
     );
+
+    auto* pillShadow = new QGraphicsDropShadowEffect(m_topPillWidget);
+    pillShadow->setBlurRadius(20);
+    pillShadow->setColor(QColor(0, 0, 0, 160));
+    pillShadow->setOffset(0, 4);
+    m_topPillWidget->setGraphicsEffect(pillShadow);
 
     auto* topLayout = new QHBoxLayout(m_topPillWidget);
     topLayout->setContentsMargins(4, 2, 4, 2);
@@ -269,8 +280,8 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     m_modeButtons.push_back(charViewBtn);
 
     m_miniSep = new QFrame(m_topPillWidget);
-    m_miniSep->setFrameShape(QFrame::VLine);
-    m_miniSep->setStyleSheet("background-color: #334155; max-width: 1px; margin: 2px 1px;");
+    m_miniSep->setFrameShape(QFrame::NoFrame);
+    m_miniSep->setStyleSheet("background-color: #26354a; max-width: 1px; min-width: 1px; margin: 2px 1px; border: none;");
     topLayout->addWidget(m_miniSep);
 
     // Eye button: Toggle show/hide view modes
@@ -283,8 +294,8 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     topLayout->addWidget(m_eyeBtn);
 
     auto* collapseSep = new QFrame(m_topPillWidget);
-    collapseSep->setFrameShape(QFrame::VLine);
-    collapseSep->setStyleSheet("background-color: #334155; max-width: 1px; margin: 2px 1px;");
+    collapseSep->setFrameShape(QFrame::NoFrame);
+    collapseSep->setStyleSheet("background-color: #26354a; max-width: 1px; min-width: 1px; margin: 2px 1px; border: none;");
     topLayout->addWidget(collapseSep);
 
     // Collapse toggle button
@@ -310,20 +321,22 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     m_mainDockWidget->setAttribute(Qt::WA_StyledBackground, true);
     m_mainDockWidget->setStyleSheet(
         "QWidget#MainDockWidget {"
-        "  background-color: #0f172a;"
-        "  border: 1px solid #2d374b;"
-        "  border-radius: 8px;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #151e2d, stop:0.5 #101723, stop:1 #0c121c);"
+        "  border: 1px solid #263348;"
+        "  border-top: 1px solid #3d506d;"
+        "  border-radius: 10px;"
         "}"
         "QLabel {"
-        "  color: #64748b;"
+        "  color: #8395ad;"
         "  font-size: 8px;"
         "  font-weight: 700;"
         "  letter-spacing: 0.8px;"
         "  text-transform: uppercase;"
         "}"
         "QPushButton {"
-        "  background-color: #1e293b;"
-        "  border: 1px solid #334155;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
+        "  border: 1px solid #28374d;"
+        "  border-top: 1px solid #3d5272;"
         "  border-radius: 6px;"
         "  min-width: 28px;"
         "  max-width: 28px;"
@@ -332,14 +345,22 @@ void BottomNodeDock::setupUi(QWidget* parent) {
         "  padding: 0px;"
         "}"
         "QPushButton:hover {"
-        "  background-color: #2d384e;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #283952, stop:1 #1b2637);"
         "  border: 1px solid #38bdf8;"
+        "  border-top: 1px solid #7dd3fc;"
         "}"
         "QPushButton:checked {"
-        "  background-color: #0284c7;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #0284c7, stop:1 #0369a1);"
         "  border: 1px solid #38bdf8;"
+        "  border-top: 1px solid #7dd3fc;"
         "}"
     );
+
+    auto* dockShadow = new QGraphicsDropShadowEffect(m_mainDockWidget);
+    dockShadow->setBlurRadius(32);
+    dockShadow->setColor(QColor(0, 0, 0, 180));
+    dockShadow->setOffset(0, 8);
+    m_mainDockWidget->setGraphicsEffect(dockShadow);
 
     auto* mainLayout = new QHBoxLayout(m_mainDockWidget);
     mainLayout->setContentsMargins(6, 3, 6, 4);
@@ -431,8 +452,8 @@ void BottomNodeDock::addGroupWithSeparator(DockGroupType groupType, const QStrin
     mainLayout->addWidget(groupContainer);
 
     auto* sep = new QFrame(m_mainDockWidget);
-    sep->setFrameShape(QFrame::VLine);
-    sep->setStyleSheet("background-color: #334155; max-width: 1px; margin: 4px 2px;");
+    sep->setFrameShape(QFrame::NoFrame);
+    sep->setStyleSheet("background-color: #243044; border: none; max-width: 1px; min-width: 1px; margin: 4px 2px;");
     mainLayout->addWidget(sep);
 
     m_groups.push_back({groupType, groupContainer, label, sep});

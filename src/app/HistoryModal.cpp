@@ -1,16 +1,26 @@
 #include "HistoryModal.h"
+#include "VectorIcons.h"
 #include <QFileInfo>
 #include <QDateTime>
 #include <QMessageBox>
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 
 namespace UI {
 
 HistoryModal::HistoryModal(QWidget* parent)
     : QDialog(parent) {
-    setWindowTitle("Generation History & Statistics");
+    setWindowTitle("Generation History & Timeline");
+    setWindowFlags(Qt::FramelessWindowHint | Qt::Dialog);
+    setAttribute(Qt::WA_StyledBackground, true);
     resize(850, 600);
     setStyleSheet(
-        "QDialog { background-color: #0f172a; color: #e2e8f0; font-family: 'Segoe UI', sans-serif; }"
+        "QDialog { background-color: #0f172a; color: #e2e8f0; font-family: 'Segoe UI', sans-serif; border: 1px solid #334155; border-radius: 8px; }"
         "QLineEdit { background-color: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 8px 12px; font-size: 13px; }"
         "QLineEdit:focus { border-color: #00d2ff; }"
         "QListWidget { background-color: #020617; border: 1px solid #1e293b; border-radius: 6px; color: #f8fafc; }"
@@ -26,8 +36,37 @@ HistoryModal::HistoryModal(QWidget* parent)
 
 void HistoryModal::setupUi() {
     auto* mainLayout = new QVBoxLayout(this);
-    mainLayout->setContentsMargins(16, 16, 16, 16);
+    mainLayout->setContentsMargins(14, 12, 14, 14);
     mainLayout->setSpacing(12);
+
+    // Custom Flat Draggable Header
+    auto* headerBox = new QWidget(this);
+    headerBox->setFixedHeight(32);
+    headerBox->setStyleSheet("background: transparent;");
+    auto* headerLayout = new QHBoxLayout(headerBox);
+    headerLayout->setContentsMargins(4, 0, 0, 0);
+    headerLayout->setSpacing(8);
+
+    auto* iconLabel = new QLabel(headerBox);
+    iconLabel->setPixmap(VectorIcons::getPixmap(IconType::HistoryClock, 16, "#38bdf8"));
+    headerLayout->addWidget(iconLabel);
+
+    auto* titleLabel = new QLabel("Generation History & Timeline", headerBox);
+    titleLabel->setStyleSheet("font-size: 13px; font-weight: bold; color: #f1f5f9; background: transparent;");
+    headerLayout->addWidget(titleLabel);
+    headerLayout->addStretch();
+
+    auto* closeBtn = new QPushButton("✕", headerBox);
+    closeBtn->setFixedSize(26, 24);
+    closeBtn->setCursor(Qt::PointingHandCursor);
+    closeBtn->setStyleSheet(
+        "QPushButton { background: rgba(30, 41, 59, 0.6); color: #94a3b8; border-radius: 4px; font-size: 12px; font-weight: bold; padding: 0; border: none; }"
+        "QPushButton:hover { background: #ef4444; color: #ffffff; }"
+    );
+    connect(closeBtn, &QPushButton::clicked, this, &QDialog::accept);
+    headerLayout->addWidget(closeBtn);
+
+    mainLayout->addWidget(headerBox);
 
     // Top Search & Stats
     auto* topRow = new QHBoxLayout();
@@ -60,6 +99,37 @@ void HistoryModal::setupUi() {
     mainLayout->addLayout(bottomRow);
 
     refreshList();
+}
+
+void HistoryModal::mousePressEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton) {
+#ifdef _WIN32
+        ReleaseCapture();
+        SendMessage(reinterpret_cast<HWND>(winId()), WM_NCLBUTTONDOWN, HTCAPTION, 0);
+        event->accept();
+        return;
+#else
+        m_isDragging = true;
+        m_dragPos = event->globalPosition().toPoint() - frameGeometry().topLeft();
+        event->accept();
+        return;
+#endif
+    }
+    QDialog::mousePressEvent(event);
+}
+
+void HistoryModal::mouseMoveEvent(QMouseEvent* event) {
+    if (m_isDragging && (event->buttons() & Qt::LeftButton)) {
+        move(event->globalPosition().toPoint() - m_dragPos);
+        event->accept();
+        return;
+    }
+    QDialog::mouseMoveEvent(event);
+}
+
+void HistoryModal::mouseReleaseEvent(QMouseEvent* event) {
+    m_isDragging = false;
+    QDialog::mouseReleaseEvent(event);
 }
 
 void HistoryModal::addHistoryItem(const GenerationHistoryItem& item) {

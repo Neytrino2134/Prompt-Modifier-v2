@@ -4,7 +4,7 @@ namespace UI {
 
 WelcomeScreenDialog::WelcomeScreenDialog(QWidget* parent)
     : QDialog(parent) {
-    setWindowTitle("Welcome to Prompt Modifier v2 — Quick Start Templates");
+    setWindowTitle("Welcome to PromptModifier2 v0.1.0 — Quick Start Templates");
     resize(820, 520);
     setStyleSheet(
         "QDialog { background-color: #0f172a; color: #e2e8f0; font-family: 'Segoe UI', sans-serif; }"
@@ -26,7 +26,7 @@ void WelcomeScreenDialog::setupUi() {
     headerLayout->setContentsMargins(0, 0, 0, 0);
     headerLayout->setSpacing(4);
 
-    auto* title = new QLabel("<b style='color:#ffffff; font-size:20px;'>Prompt</b> <b style='color:#00d2ff; font-size:20px;'>Modifier v2</b>", headerBox);
+    auto* title = new QLabel("<b style='color:#ffffff; font-size:20px;'>Prompt</b><b style='color:#00d2ff; font-size:20px;'>Modifier2</b> <span style='font-size:13px; color:#9ca3af;'>v0.1.0</span>", headerBox);
     title->setTextFormat(Qt::RichText);
     headerLayout->addWidget(title);
 

@@ -23,6 +23,7 @@ public:
 protected:
     void resizeEvent(QResizeEvent* event) override;
     void showEvent(QShowEvent* event) override;
+    void changeEvent(QEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     bool eventFilter(QObject* watched, QEvent* event) override;
     bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
@@ -53,6 +54,9 @@ private:
     void createMenus();
     void applyDarkTheme();
     void repositionOverlayPanels();
+    void updateBorderHover(bool hovered);
+
+    bool m_isBorderHovered{false};
 
     struct TabState {
         QString id;
@@ -66,6 +70,7 @@ private:
     int m_tabCounter{2};
     QTimer m_autosaveTimer;
 
+    QWidget* m_centralContainer{nullptr};
     UI::AppHeader* m_appHeader{nullptr};
     QMenuBar* m_customMenuBar{nullptr};
     UI::CanvasWidget* m_canvasWidget{nullptr};
@@ -75,6 +80,7 @@ private:
     UI::QuickSearchOverlay* m_quickSearchOverlay{nullptr};
     UI::BottomMediaDock* m_bottomMediaDock{nullptr};
 
+    QWidget* m_canvasStatusHud{nullptr};
     QLabel* m_statusLabel{nullptr};
     QLabel* m_zoomLabel{nullptr};
     QLabel* m_entityCountLabel{nullptr};

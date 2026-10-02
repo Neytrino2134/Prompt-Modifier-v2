@@ -21,6 +21,22 @@ struct RenderStats {
     float frameTimeMs = 0.0f;
 };
 
+struct SmartGuide {
+    bool isVertical{false};
+    float position{0.0f};
+    float start{0.0f};
+    float end{0.0f};
+};
+
+struct GlassOverlay {
+    Canvas::Rect rect; // Screen space pixels: left, top, width, height
+    float cornerRadius{8.0f};
+    DirectX::XMFLOAT4 topColor{0.06f, 0.09f, 0.16f, 0.75f};
+    DirectX::XMFLOAT4 bottomColor{0.03f, 0.06f, 0.12f, 0.85f};
+    DirectX::XMFLOAT4 borderColor{1.0f, 1.0f, 1.0f, 0.18f};
+    float topSpecular{0.30f};
+};
+
 class ImageRenderer {
 public:
     ImageRenderer();
@@ -37,18 +53,28 @@ public:
         const Canvas::Rect* marqueeBox = nullptr,
         const Canvas::Point2D* activeWireStart = nullptr,
         const Canvas::Point2D* activeWireEnd = nullptr,
-        const DirectX::XMFLOAT4* activeWireColor = nullptr
+        const DirectX::XMFLOAT4* activeWireColor = nullptr,
+        Canvas::EntityId hoveredNodeId = 0,
+        const std::string& hoveredPortId = "",
+        const std::vector<SmartGuide>* smartGuides = nullptr,
+        const std::vector<GlassOverlay>* glassOverlays = nullptr
     );
 
     const RenderStats& getStats() const { return m_stats; }
     void updateFps(float fps, float frameTimeMs);
     NodeUiRenderer& getNodeUiRenderer() { return m_nodeUiRenderer; }
 
+    void setWireStyleOrthogonal(bool orthogonal) { if (m_connectionRenderer) m_connectionRenderer->setOrthogonal(orthogonal); }
+    bool isWireStyleOrthogonal() const { return m_connectionRenderer ? m_connectionRenderer->isOrthogonal() : false; }
+
 private:
     void renderGrid(const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight);
-    void renderEntities(const Canvas::CanvasScene& scene, const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight);
+    void renderEntities(const Canvas::CanvasScene& scene, const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight, Canvas::EntityId hoveredNodeId, const std::string& hoveredPortId);
     void renderNode(const std::shared_ptr<Canvas::NodeEntity>& node, bool isSelected);
+    void renderNodePorts(const std::shared_ptr<Canvas::NodeEntity>& node, Canvas::EntityId hoveredNodeId, const std::string& hoveredPortId);
     void renderMarquee(const Canvas::Rect& marquee, const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight);
+    void renderSmartGuides(const std::vector<SmartGuide>& guides, const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight);
+    void renderGlassOverlays(const std::vector<GlassOverlay>& overlays, float viewportWidth, float viewportHeight);
     void drawQuad(const Canvas::Rect& bounds, ID3D11ShaderResourceView* srv, bool isSelected, float borderWidth = 3.0f, const DirectX::XMFLOAT4& borderColor = {0.2f, 0.6f, 1.0f, 1.0f}, const DirectX::XMFLOAT4& fillColor = {1.0f, 1.0f, 1.0f, 1.0f});
 
     D3D11Device* m_device{nullptr};

@@ -67,6 +67,19 @@ float4 PS_Main(PS_INPUT input) : SV_TARGET
 
     return finalColor;
 }
+
+float4 PS_Wire(PS_INPUT input) : SV_TARGET
+{
+    // Distance from center of ribbon (0.0 at center line, 1.0 at outer boundaries)
+    float edgeDist = abs(input.uv.y - 0.5f) * 2.0f;
+
+    // Smooth anti-aliased edge falloff for buttery smooth curved lines
+    float alpha = 1.0f - smoothstep(0.60f, 1.0f, edgeDist);
+
+    float4 col = g_FillColor;
+    col.a *= alpha;
+    return col;
+}
 )";
 
 static const char* s_gridShaderSource = R"(
@@ -99,35 +112,128 @@ float4 PS_Grid(VS_GRID_OUTPUT input) : SV_TARGET
     // Convert screen pixel to world position
     float2 worldPos = g_CameraPos + (input.screenPos - g_ViewportSize * 0.5f) / g_Zoom;
 
-    // Grid spacing in world units
-    float minorStep = 50.0f;
-    float majorStep = 250.0f;
+    // Base background color (Dark Slate Canvas)
+    float4 bgColor = float4(0.045f, 0.060f, 0.098f, 1.0f);
 
-    // Dynamic grid line width in world space
-    float lineWidthWorld = 1.0f / g_Zoom;
+    // 1. Dot Grid Pattern (every 40 world units)
+    float dotStep = 40.0f;
+    float2 dotDist = abs(frac(worldPos / dotStep + 0.5f) - 0.5f) * dotStep * g_Zoom;
+    float dotLen = length(dotDist);
+    float dotRadius = 1.25f;
+    float dotAlpha = saturate((dotRadius - dotLen) / 0.85f);
+    float4 dotColor = float4(0.25f, 0.32f, 0.42f, 1.0f);
 
-    // Minor grid
-    float2 minorDist = abs(frac(worldPos / minorStep + 0.5f) - 0.5f) * minorStep;
-    float minorLine = min(minorDist.x, minorDist.y);
-    float minorAlpha = 1.0f - saturate(minorLine / lineWidthWorld);
+    // Fade dots out when deeply zoomed out (<15%)
+    float dotFade = saturate((g_Zoom - 0.12f) * 5.0f);
+    float4 color = lerp(bgColor, dotColor, dotAlpha * 0.75f * dotFade);
 
-    // Major grid
-    float2 majorDist = abs(frac(worldPos / majorStep + 0.5f) - 0.5f) * majorStep;
-    float majorLine = min(majorDist.x, majorDist.y);
-    float majorAlpha = 1.0f - saturate(majorLine / lineWidthWorld);
+    // 2. Subtle Coordinate Axis Lines (X=0, Y=0)
+    float2 axisDistScreen = abs(worldPos) * g_Zoom;
+    float axisLineWidth = 1.0f;
+    float axisAlpha = saturate(1.0f - min(axisDistScreen.x, axisDistScreen.y) / axisLineWidth);
+    float4 axisColor = float4(0.0f, 0.40f, 0.60f, 1.0f);
+    color = lerp(color, axisColor, axisAlpha * 0.35f);
 
-    // Fade out minor grid if zoomed out too far
-    float zoomFade = saturate((g_Zoom - 0.15f) * 4.0f);
+    // 3. Center Origin Cross at (0, 0)
+    // Arm length: 9.0 screen pixels, thickness: 1.5 screen pixels, glowing bloom: 7.0 pixels
+    float crossArm = 9.0f;
+    float crossThick = 1.5f;
+    bool inHBar = (axisDistScreen.x <= crossArm && axisDistScreen.y <= crossThick);
+    bool inVBar = (axisDistScreen.y <= crossArm && axisDistScreen.x <= crossThick);
 
-    float4 bgColor = float4(0.13f, 0.13f, 0.15f, 1.0f);
-    float4 minorColor = float4(0.18f, 0.18f, 0.21f, 1.0f);
-    float4 majorColor = float4(0.24f, 0.24f, 0.28f, 1.0f);
-
-    float4 color = bgColor;
-    color = lerp(color, minorColor, minorAlpha * 0.4f * zoomFade);
-    color = lerp(color, majorColor, majorAlpha * 0.7f);
+    float crossAlpha = 0.0f;
+    if (inHBar || inVBar) {
+        crossAlpha = 1.0f;
+    } else {
+        float glowDist = min(
+            max(axisDistScreen.x - crossArm, axisDistScreen.y - crossThick),
+            max(axisDistScreen.y - crossArm, axisDistScreen.x - crossThick)
+        );
+        if (glowDist < 7.0f) {
+            crossAlpha = saturate((7.0f - glowDist) / 7.0f) * 0.60f;
+        }
+    }
+    float4 crossColor = float4(0.0f, 0.85f, 1.0f, 1.0f);
+    color = lerp(color, crossColor, crossAlpha);
 
     return color;
+}
+)";
+
+static const char* s_glassShaderSource = R"(
+cbuffer ScreenBuffer : register(b0)
+{
+    float2 g_ScreenViewportSize;
+    float2 g_ScreenPadding;
+};
+
+cbuffer GlassBuffer : register(b1)
+{
+    float4 g_GlassTopColor;
+    float4 g_GlassBottomColor;
+    float4 g_GlassBorderColor;
+    float2 g_GlassRectSize;
+    float g_GlassCornerRadius;
+    float g_GlassTopSpecular;
+};
+
+struct VS_SCREEN_INPUT
+{
+    float2 pos : POSITION;
+    float2 uv : TEXCOORD0;
+};
+
+struct PS_SCREEN_INPUT
+{
+    float4 pos : SV_POSITION;
+    float2 uv : TEXCOORD0;
+    float2 pixelPos : TEXCOORD1;
+};
+
+PS_SCREEN_INPUT VS_ScreenGlass(VS_SCREEN_INPUT input)
+{
+    PS_SCREEN_INPUT output;
+    float ndcX = (input.pos.x / g_ScreenViewportSize.x) * 2.0f - 1.0f;
+    float ndcY = 1.0f - (input.pos.y / g_ScreenViewportSize.y) * 2.0f;
+    output.pos = float4(ndcX, ndcY, 0.0f, 1.0f);
+    output.uv = input.uv;
+    output.pixelPos = input.pos;
+    return output;
+}
+
+float sdRoundedBox(float2 p, float2 b, float r)
+{
+    float2 q = abs(p) - b + float2(r, r);
+    return length(max(q, 0.0f)) + min(max(q.x, q.y), 0.0f) - r;
+}
+
+float4 PS_ScreenGlass(PS_SCREEN_INPUT input) : SV_TARGET
+{
+    float2 halfSize = g_GlassRectSize * 0.5f;
+    float2 p = (input.uv - 0.5f) * g_GlassRectSize;
+    float dist = sdRoundedBox(p, halfSize, g_GlassCornerRadius);
+
+    // Smooth anti-aliased edge
+    float alpha = 1.0f - smoothstep(-0.8f, 0.8f, dist);
+    if (alpha <= 0.001f) discard;
+
+    // Vertical frosted glass gradient
+    float4 baseColor = lerp(g_GlassTopColor, g_GlassBottomColor, input.uv.y);
+
+    // Specular top highlight edge (macOS/iOS frosted glass rim light)
+    float topDist = input.uv.y * g_GlassRectSize.y;
+    float topGlow = exp(-topDist * 0.35f) * g_GlassTopSpecular;
+    baseColor.rgb += float3(topGlow, topGlow, topGlow);
+
+    // Border stroke (1px inside)
+    if (dist > -1.5f)
+    {
+        float borderAlpha = smoothstep(-1.5f, 0.0f, dist);
+        baseColor = lerp(baseColor, g_GlassBorderColor, borderAlpha * 0.75f);
+    }
+
+    baseColor.a *= alpha;
+    return baseColor;
 }
 )";
 
@@ -190,12 +296,19 @@ bool ShaderManager::initialize(ID3D11Device* device) {
     hr = device->CreateInputLayout(layoutDesc, ARRAYSIZE(layoutDesc), vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), m_inputLayout.GetAddressOf());
     if (FAILED(hr)) return false;
 
-    // 3. Compile Quad PS
+    // 3. Compile Quad PS & Wire PS
     ComPtr<ID3DBlob> psBlob;
     if (!compileShader(s_quadShaderSource, "PS_Main", "ps_5_0", psBlob.GetAddressOf())) {
         return false;
     }
     hr = device->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr, m_quadPS.GetAddressOf());
+    if (FAILED(hr)) return false;
+
+    ComPtr<ID3DBlob> wirePsBlob;
+    if (!compileShader(s_quadShaderSource, "PS_Wire", "ps_5_0", wirePsBlob.GetAddressOf())) {
+        return false;
+    }
+    hr = device->CreatePixelShader(wirePsBlob->GetBufferPointer(), wirePsBlob->GetBufferSize(), nullptr, m_wirePS.GetAddressOf());
     if (FAILED(hr)) return false;
 
     // 4. Compile Grid VS / PS
@@ -213,7 +326,22 @@ bool ShaderManager::initialize(ID3D11Device* device) {
     hr = device->CreatePixelShader(gridPsBlob->GetBufferPointer(), gridPsBlob->GetBufferSize(), nullptr, m_gridPS.GetAddressOf());
     if (FAILED(hr)) return false;
 
-    // 5. Create Constant Buffers
+    // 5. Compile Glass VS / PS
+    ComPtr<ID3DBlob> glassVsBlob;
+    if (!compileShader(s_glassShaderSource, "VS_ScreenGlass", "vs_5_0", glassVsBlob.GetAddressOf())) {
+        return false;
+    }
+    hr = device->CreateVertexShader(glassVsBlob->GetBufferPointer(), glassVsBlob->GetBufferSize(), nullptr, m_screenVS.GetAddressOf());
+    if (FAILED(hr)) return false;
+
+    ComPtr<ID3DBlob> glassPsBlob;
+    if (!compileShader(s_glassShaderSource, "PS_ScreenGlass", "ps_5_0", glassPsBlob.GetAddressOf())) {
+        return false;
+    }
+    hr = device->CreatePixelShader(glassPsBlob->GetBufferPointer(), glassPsBlob->GetBufferSize(), nullptr, m_glassPS.GetAddressOf());
+    if (FAILED(hr)) return false;
+
+    // 6. Create Constant Buffers
     D3D11_BUFFER_DESC bd = {};
     bd.Usage = D3D11_USAGE_DYNAMIC;
     bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
@@ -229,6 +357,14 @@ bool ShaderManager::initialize(ID3D11Device* device) {
 
     bd.ByteWidth = sizeof(GridBuffer);
     hr = device->CreateBuffer(&bd, nullptr, m_gridBuffer.GetAddressOf());
+    if (FAILED(hr)) return false;
+
+    bd.ByteWidth = sizeof(ScreenBuffer);
+    hr = device->CreateBuffer(&bd, nullptr, m_screenBuffer.GetAddressOf());
+    if (FAILED(hr)) return false;
+
+    bd.ByteWidth = sizeof(GlassBuffer);
+    hr = device->CreateBuffer(&bd, nullptr, m_glassBuffer.GetAddressOf());
     if (FAILED(hr)) return false;
 
     m_initialized = true;
@@ -263,15 +399,38 @@ void ShaderManager::updateGridBuffer(ID3D11DeviceContext* context, const GridBuf
     }
 }
 
+void ShaderManager::updateScreenBuffer(ID3D11DeviceContext* context, const ScreenBuffer& screenData) {
+    if (!context || !m_screenBuffer) return;
+    D3D11_MAPPED_SUBRESOURCE mapped;
+    if (SUCCEEDED(context->Map(m_screenBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+        memcpy(mapped.pData, &screenData, sizeof(ScreenBuffer));
+        context->Unmap(m_screenBuffer.Get(), 0);
+    }
+}
+
+void ShaderManager::updateGlassBuffer(ID3D11DeviceContext* context, const GlassBuffer& glassData) {
+    if (!context || !m_glassBuffer) return;
+    D3D11_MAPPED_SUBRESOURCE mapped;
+    if (SUCCEEDED(context->Map(m_glassBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+        memcpy(mapped.pData, &glassData, sizeof(GlassBuffer));
+        context->Unmap(m_glassBuffer.Get(), 0);
+    }
+}
+
 void ShaderManager::cleanup() {
     m_cameraBuffer.Reset();
     m_quadBuffer.Reset();
     m_gridBuffer.Reset();
+    m_screenBuffer.Reset();
+    m_glassBuffer.Reset();
     m_inputLayout.Reset();
     m_quadVS.Reset();
     m_quadPS.Reset();
+    m_wirePS.Reset();
     m_gridVS.Reset();
     m_gridPS.Reset();
+    m_screenVS.Reset();
+    m_glassPS.Reset();
     m_initialized = false;
 }
 

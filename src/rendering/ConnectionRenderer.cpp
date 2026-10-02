@@ -60,7 +60,7 @@ void ConnectionRenderer::renderConnections(
     ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
 
     ctx->VSSetShader(m_shaderManager->getQuadVS(), nullptr, 0);
-    ctx->PSSetShader(m_shaderManager->getQuadPS(), nullptr, 0);
+    ctx->PSSetShader(m_shaderManager->getWirePS(), nullptr, 0);
 
     ID3D11Buffer* camCb = m_shaderManager->getCameraConstantBuffer();
     ID3D11Buffer* quadCb = m_shaderManager->getQuadConstantBuffer();
@@ -96,7 +96,12 @@ void ConnectionRenderer::renderConnections(
             col = DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
         }
 
-        drawBezierRibbon(p0, p3, col, conn->isSelected() ? 4.5f : 3.0f, 32);
+        float thick = conn->isSelected() ? 4.5f : 3.0f;
+        if (m_orthogonal) {
+            drawOrthogonalRibbon(p0, p3, col, thick);
+        } else {
+            drawBezierRibbon(p0, p3, col, thick, 32);
+        }
     }
 }
 
@@ -120,14 +125,18 @@ void ConnectionRenderer::renderActiveWire(
     ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
 
     ctx->VSSetShader(m_shaderManager->getQuadVS(), nullptr, 0);
-    ctx->PSSetShader(m_shaderManager->getQuadPS(), nullptr, 0);
+    ctx->PSSetShader(m_shaderManager->getWirePS(), nullptr, 0);
 
     ID3D11Buffer* camCb = m_shaderManager->getCameraConstantBuffer();
     ID3D11Buffer* quadCb = m_shaderManager->getQuadConstantBuffer();
     ctx->VSSetConstantBuffers(0, 1, &camCb);
     ctx->PSSetConstantBuffers(1, 1, &quadCb);
 
-    drawBezierRibbon(startWorldPos, endWorldPos, color, 3.5f, 32);
+    if (m_orthogonal) {
+        drawOrthogonalRibbon(startWorldPos, endWorldPos, color, 3.5f);
+    } else {
+        drawBezierRibbon(startWorldPos, endWorldPos, color, 3.5f, 32);
+    }
 }
 
 void ConnectionRenderer::drawBezierRibbon(
@@ -184,6 +193,125 @@ void ConnectionRenderer::drawBezierRibbon(
         float py = curvePoints[i].y;
 
         float uCoord = static_cast<float>(i) / static_cast<float>(numPoints);
+        vertices.push_back({ DirectX::XMFLOAT2(px + norm.x * halfThick, py + norm.y * halfThick), DirectX::XMFLOAT2(uCoord, 0.0f) });
+        vertices.push_back({ DirectX::XMFLOAT2(px - norm.x * halfThick, py - norm.y * halfThick), DirectX::XMFLOAT2(uCoord, 1.0f) });
+    }
+
+    if (vertices.size() > MAX_CURVE_VERTICES) {
+        vertices.resize(MAX_CURVE_VERTICES);
+    }
+
+    D3D11_MAPPED_SUBRESOURCE mapped;
+    if (SUCCEEDED(ctx->Map(m_curveVertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+        memcpy(mapped.pData, vertices.data(), sizeof(Vertex2D) * vertices.size());
+        ctx->Unmap(m_curveVertexBuffer.Get(), 0);
+    }
+
+    QuadBuffer qb = {};
+    qb.borderColor = color;
+    qb.fillColor = color;
+    qb.quadSize = DirectX::XMFLOAT2(100.0f, 100.0f);
+    qb.borderWidth = 0.0f;
+    qb.isSelected = 0.0f;
+
+    m_shaderManager->updateQuadBuffer(ctx, qb);
+
+    ID3D11ShaderResourceView* whiteSrv = m_textureManager ? m_textureManager->getWhiteSRV() : nullptr;
+    ctx->PSSetShaderResources(0, 1, &whiteSrv);
+
+    ctx->Draw(static_cast<UINT>(vertices.size()), 0);
+}
+
+void ConnectionRenderer::drawOrthogonalRibbon(
+    const Canvas::Point2D& p0,
+    const Canvas::Point2D& p3,
+    const DirectX::XMFLOAT4& color,
+    float thickness
+) {
+    ID3D11DeviceContext* ctx = m_device->getContext();
+
+    // Generate clean stepped orthogonal path points
+    std::vector<Canvas::Point2D> pts;
+    pts.push_back(p0);
+
+    const float margin = 24.0f;
+    if (p3.x > p0.x + margin * 2.0f) {
+        // Forward flow: p0 -> midX -> p3
+        float midX = (p0.x + p3.x) * 0.5f;
+        pts.push_back({midX, p0.y});
+        pts.push_back({midX, p3.y});
+    } else {
+        // Backward / close flow: step out right, step vertically, step in left
+        float stepOutX = p0.x + margin;
+        float stepInX = p3.x - margin;
+        float midY = (p0.y + p3.y) * 0.5f;
+        pts.push_back({stepOutX, p0.y});
+        pts.push_back({stepOutX, midY});
+        pts.push_back({stepInX, midY});
+        pts.push_back({stepInX, p3.y});
+    }
+    pts.push_back(p3);
+
+    // Smooth rounded 90-degree corners for circuit/stepped lines
+    std::vector<Canvas::Point2D> curvePoints;
+    const float cornerRadius = 6.0f;
+
+    for (size_t i = 0; i < pts.size(); ++i) {
+        if (i == 0 || i == pts.size() - 1) {
+            curvePoints.push_back(pts[i]);
+        } else {
+            Canvas::Point2D prev = pts[i - 1];
+            Canvas::Point2D curr = pts[i];
+            Canvas::Point2D next = pts[i + 1];
+
+            Canvas::Point2D v1{prev.x - curr.x, prev.y - curr.y};
+            Canvas::Point2D v2{next.x - curr.x, next.y - curr.y};
+            float len1 = std::sqrt(v1.x * v1.x + v1.y * v1.y);
+            float len2 = std::sqrt(v2.x * v2.x + v2.y * v2.y);
+            float r = std::min(cornerRadius, std::min(len1 * 0.45f, len2 * 0.45f));
+
+            if (r > 1.0f) {
+                Canvas::Point2D cp1{curr.x + (v1.x / len1) * r, curr.y + (v1.y / len1) * r};
+                Canvas::Point2D cp2{curr.x + (v2.x / len2) * r, curr.y + (v2.y / len2) * r};
+                curvePoints.push_back(cp1);
+                for (int s = 1; s <= 3; ++s) {
+                    float t = s / 4.0f;
+                    float u = 1.0f - t;
+                    float x = u * u * cp1.x + 2.0f * u * t * curr.x + t * t * cp2.x;
+                    float y = u * u * cp1.y + 2.0f * u * t * curr.y + t * t * cp2.y;
+                    curvePoints.push_back({x, y});
+                }
+                curvePoints.push_back(cp2);
+            } else {
+                curvePoints.push_back(curr);
+            }
+        }
+    }
+
+    // Build ribbon triangle strip
+    std::vector<Vertex2D> vertices;
+    vertices.reserve(curvePoints.size() * 2);
+    float halfThick = thickness * 0.5f;
+
+    size_t numPoints = curvePoints.size();
+    for (size_t i = 0; i < numPoints; ++i) {
+        Canvas::Point2D dir;
+        if (i == 0) {
+            dir = {curvePoints[1].x - curvePoints[0].x, curvePoints[1].y - curvePoints[0].y};
+        } else if (i == numPoints - 1) {
+            dir = {curvePoints[numPoints - 1].x - curvePoints[numPoints - 2].x, curvePoints[numPoints - 1].y - curvePoints[numPoints - 2].y};
+        } else {
+            dir = {curvePoints[i + 1].x - curvePoints[i - 1].x, curvePoints[i + 1].y - curvePoints[i - 1].y};
+        }
+
+        float len = std::sqrt(dir.x * dir.x + dir.y * dir.y);
+        if (len < 1e-4f) len = 1.0f;
+        Canvas::Point2D norm{-dir.y / len, dir.x / len};
+
+        float px = curvePoints[i].x;
+        float py = curvePoints[i].y;
+
+        float uCoord = static_cast<float>(i) / static_cast<float>(numPoints - 1);
         vertices.push_back({ DirectX::XMFLOAT2(px + norm.x * halfThick, py + norm.y * halfThick), DirectX::XMFLOAT2(uCoord, 0.0f) });
         vertices.push_back({ DirectX::XMFLOAT2(px - norm.x * halfThick, py - norm.y * halfThick), DirectX::XMFLOAT2(uCoord, 1.0f) });
     }

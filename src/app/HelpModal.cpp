@@ -7,21 +7,34 @@
 #include <QClipboard>
 #include <QApplication>
 
+#include "VectorIcons.h"
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
 namespace UI {
 
 HelpModal::HelpModal(QWidget* parent)
     : QDialog(parent) {
     setWindowTitle("Help & Shortcuts Reference");
+    setWindowFlags(Qt::FramelessWindowHint | Qt::Dialog);
+    setAttribute(Qt::WA_StyledBackground, true);
     setFixedSize(680, 740);
     setStyleSheet(
         "QDialog {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #111827, stop:1 #0b0f19);"
+        "  background: #0f172a;"
         "  color: #f1f5f9;"
+        "  border: 1px solid #334155;"
+        "  border-radius: 8px;"
         "}"
         "QTabWidget::pane {"
-        "  border: 1px solid #283344;"
-        "  background: #0f141f;"
-        "  border-radius: 8px;"
+        "  border: 1px solid #1e293b;"
+        "  background: #0b0f17;"
+        "  border-radius: 6px;"
         "}"
         "QTabBar::tab {"
         "  background: #18202f;"
@@ -56,22 +69,33 @@ HelpModal::HelpModal(QWidget* parent)
 
 void HelpModal::setupUI() {
     auto mainLayout = new QVBoxLayout(this);
-    mainLayout->setContentsMargins(18, 16, 18, 16);
-    mainLayout->setSpacing(12);
+    mainLayout->setContentsMargins(14, 12, 14, 14);
+    mainLayout->setSpacing(10);
 
-    // Header
+    // Custom Flat Draggable Header
     auto headerBox = new QWidget(this);
+    headerBox->setFixedHeight(32);
+    headerBox->setStyleSheet("background: transparent;");
     auto headerLayout = new QHBoxLayout(headerBox);
-    headerLayout->setContentsMargins(0, 0, 0, 0);
+    headerLayout->setContentsMargins(4, 0, 0, 0);
+    headerLayout->setSpacing(8);
 
-    auto titleLabel = new QLabel("❓ <b style='color:#00d2ff;'>Prompt Modifier</b> Reference & Shortcuts", headerBox);
-    titleLabel->setStyleSheet("font-size: 16px; font-weight: bold; color: #ffffff;");
+    auto iconLabel = new QLabel(headerBox);
+    iconLabel->setPixmap(VectorIcons::getPixmap(IconType::HelpQuestion, 16, "#38bdf8"));
+    headerLayout->addWidget(iconLabel);
+
+    auto titleLabel = new QLabel("PromptModifier2 Reference & Shortcuts", headerBox);
+    titleLabel->setStyleSheet("font-size: 13px; font-weight: bold; color: #f1f5f9; background: transparent;");
     headerLayout->addWidget(titleLabel);
     headerLayout->addStretch();
 
     auto closeBtn = new QPushButton("✕", headerBox);
-    closeBtn->setFixedSize(28, 28);
-    closeBtn->setStyleSheet("QPushButton { background: #1e293b; color: #94a3b8; border-radius: 14px; font-size: 13px; font-weight: bold; } QPushButton:hover { background: #ef4444; color: #ffffff; }");
+    closeBtn->setFixedSize(26, 24);
+    closeBtn->setCursor(Qt::PointingHandCursor);
+    closeBtn->setStyleSheet(
+        "QPushButton { background: rgba(30, 41, 59, 0.6); color: #94a3b8; border-radius: 4px; font-size: 12px; font-weight: bold; padding: 0; border: none; }"
+        "QPushButton:hover { background: #ef4444; color: #ffffff; }"
+    );
     connect(closeBtn, &QPushButton::clicked, this, &QDialog::accept);
     headerLayout->addWidget(closeBtn);
 
@@ -81,7 +105,38 @@ void HelpModal::setupUI() {
     auto tabs = new QTabWidget(this);
     tabs->addTab(createShortcutsTab(), "⌨️ Keyboard Shortcuts");
     tabs->addTab(createLinksTab(), "🌐 Useful Links & Resources");
-    mainLayout->addWidget(tabs);
+    mainLayout->addWidget(tabs, 1);
+}
+
+void HelpModal::mousePressEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton) {
+#ifdef _WIN32
+        ReleaseCapture();
+        SendMessage(reinterpret_cast<HWND>(winId()), WM_NCLBUTTONDOWN, HTCAPTION, 0);
+        event->accept();
+        return;
+#else
+        m_isDragging = true;
+        m_dragPos = event->globalPosition().toPoint() - frameGeometry().topLeft();
+        event->accept();
+        return;
+#endif
+    }
+    QDialog::mousePressEvent(event);
+}
+
+void HelpModal::mouseMoveEvent(QMouseEvent* event) {
+    if (m_isDragging && (event->buttons() & Qt::LeftButton)) {
+        move(event->globalPosition().toPoint() - m_dragPos);
+        event->accept();
+        return;
+    }
+    QDialog::mouseMoveEvent(event);
+}
+
+void HelpModal::mouseReleaseEvent(QMouseEvent* event) {
+    m_isDragging = false;
+    QDialog::mouseReleaseEvent(event);
 }
 
 void HelpModal::addShortcutSection(QVBoxLayout* layout, const QString& title, const std::vector<std::pair<QString, QString>>& shortcuts) {

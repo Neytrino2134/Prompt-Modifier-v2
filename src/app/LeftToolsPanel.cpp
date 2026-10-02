@@ -1,6 +1,7 @@
 #include "LeftToolsPanel.h"
 #include "VectorIcons.h"
 #include <QFrame>
+#include <QGraphicsDropShadowEffect>
 
 namespace UI {
 
@@ -14,14 +15,16 @@ void LeftToolsPanel::setupUi() {
     setObjectName("LeftToolsPanel");
     setStyleSheet(
         "QWidget#LeftToolsPanel {"
-        "  background-color: #0f172a;"
-        "  border: 1px solid #2d374b;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #151e2d, stop:0.5 #101723, stop:1 #0c121c);"
+        "  border: 1px solid #263348;"
+        "  border-top: 1px solid #3d506d;"
         "  border-radius: 10px;"
         "}"
         "QPushButton {"
-        "  background-color: #1e293b;"
-        "  border: 1px solid #334155;"
-        "  border-radius: 6px;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
+        "  border: 1px solid #28374d;"
+        "  border-top: 1px solid #3d5272;"
+        "  border-radius: 7px;"
         "  min-width: 32px;"
         "  max-width: 32px;"
         "  min-height: 32px;"
@@ -29,14 +32,22 @@ void LeftToolsPanel::setupUi() {
         "  padding: 0px;"
         "}"
         "QPushButton:hover {"
-        "  background-color: #2c374d;"
-        "  border-color: #38bdf8;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #283952, stop:1 #1b2637);"
+        "  border: 1px solid #38bdf8;"
+        "  border-top: 1px solid #7dd3fc;"
         "}"
         "QPushButton:checked {"
-        "  background-color: #0284c7;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #0284c7, stop:1 #0369a1);"
         "  border: 1px solid #38bdf8;"
+        "  border-top: 1px solid #7dd3fc;"
         "}"
     );
+
+    auto* shadow = new QGraphicsDropShadowEffect(this);
+    shadow->setBlurRadius(28);
+    shadow->setColor(QColor(0, 0, 0, 180));
+    shadow->setOffset(0, 6);
+    setGraphicsEffect(shadow);
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(5, 6, 5, 6);

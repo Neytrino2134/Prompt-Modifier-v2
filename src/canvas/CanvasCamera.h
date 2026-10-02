@@ -76,8 +76,8 @@ public:
     // DirectX Matrices
     DirectX::XMMATRIX getViewProjectionMatrix(float viewportWidth, float viewportHeight) const;
 
-    static constexpr float MIN_ZOOM = 0.005f;
-    static constexpr float MAX_ZOOM = 50.0f;
+    static constexpr float MIN_ZOOM = 0.10f; // 10%
+    static constexpr float MAX_ZOOM = 3.00f; // 300%
 
 private:
     Point2D m_position{0.0f, 0.0f};

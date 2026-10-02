@@ -17,13 +17,13 @@ GeminiClient& GeminiClient::instance() {
 
 GeminiClient::GeminiClient(QObject* parent)
     : QObject(parent) {
-    QSettings settings("PromptModifier", "PromptModifierApp");
+    QSettings settings("PromptModifier2", "PromptModifierApp");
     m_apiKey = settings.value("gemini_api_key", "").toString();
 }
 
 void GeminiClient::setApiKey(const QString& apiKey) {
     m_apiKey = apiKey.trimmed();
-    QSettings settings("PromptModifier", "PromptModifierApp");
+    QSettings settings("PromptModifier2", "PromptModifierApp");
     settings.setValue("gemini_api_key", m_apiKey);
     emit apiKeyChanged(m_apiKey);
 }
@@ -37,7 +37,7 @@ bool GeminiClient::hasApiKey() const {
 }
 
 QString GeminiClient::getOutputDir() const {
-    QString outDir = QDir::homePath() + "/PromptModifier/Outputs";
+    QString outDir = QDir::homePath() + "/PromptModifier2/Outputs";
     QDir().mkpath(outDir);
     return outDir;
 }

@@ -72,6 +72,15 @@ ID3D11ShaderResourceView* NodeUiRenderer::getNodeTexture(
     );
 }
 
+static QFont makeNodeFont(float pointSize, QFont::Weight weight = QFont::Normal) {
+    QFont f("Segoe UI");
+    f.setPointSizeF(pointSize);
+    f.setWeight(weight);
+    f.setStyleStrategy(QFont::PreferAntialias);
+    f.setHintingPreference(QFont::PreferNoHinting);
+    return f;
+}
+
 static void drawHeaderIcon(QPainter& p, float cx, float cy, int iconIdx, const QColor& color) {
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
@@ -138,8 +147,7 @@ static void drawHeaderIcon(QPainter& p, float cx, float cy, int iconIdx, const Q
         }
         case 9: { // Help ?
             p.drawEllipse(QPointF(cx, cy), 4.5, 4.5);
-            QFont qf("Segoe UI", 6, QFont::Bold);
-            p.setFont(qf);
+            p.setFont(makeNodeFont(6, QFont::Bold));
             p.setPen(color);
             p.drawText(QRectF(cx - 4.0, cy - 5.0, 8.0, 10.0), Qt::AlignCenter, "?");
             break;
@@ -149,8 +157,8 @@ static void drawHeaderIcon(QPainter& p, float cx, float cy, int iconIdx, const Q
 }
 
 QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSelected, bool isHovered) {
-    // 2x supersampling for ultra-crisp retina vector rendering
-    const float scale = 2.0f;
+    // 2.5x supersampling for high-DPI retina font rendering with Direct3D GPU mipmaps
+    const float scale = 2.5f;
     int w = static_cast<int>(std::max(32.0f, node.getBounds().width) * scale);
     int h = static_cast<int>(std::max(32.0f, node.getBounds().height) * scale);
 
@@ -231,9 +239,8 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
     p.drawLine(QPointF(26.0, 17.0), QPointF(26.0, 21.0));
 
     // Title Text
-    QFont titleFont("Segoe UI", 9, QFont::Bold);
-    p.setFont(titleFont);
-    p.setPen(QColor(241, 245, 249));
+    p.setFont(makeNodeFont(9.5f, QFont::Bold));
+    p.setPen(QColor(248, 250, 252));
     p.drawText(QRectF(38, 2, nw - 230, hdrH), Qt::AlignVCenter | Qt::AlignLeft, QString::fromStdString(node.getTitle()));
 
     // Right Header Action Buttons (10 Buttons in precise order matching screenshot)
@@ -267,9 +274,8 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             p.drawRoundedRect(QRectF(16, contentY + 7, 5, 11), 0.5, 0.5);
             p.drawRoundedRect(QRectF(22, contentY + 7, 5, 11), 0.5, 0.5);
 
-            QFont libFont("Segoe UI", 8, QFont::DemiBold);
-            p.setFont(libFont);
-            p.setPen(QColor(226, 232, 240));
+            p.setFont(makeNodeFont(8.5f, QFont::DemiBold));
+            p.setPen(QColor(241, 245, 249));
             p.drawText(QRectF(32, contentY, 60, libH), Qt::AlignVCenter | Qt::AlignLeft, "Library");
 
             // Chevron down
@@ -304,14 +310,13 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             p.drawRoundedRect(textContainer, 5.0, 5.0);
 
             // Text Content
-            QFont textFont("Segoe UI", 9);
-            p.setFont(textFont);
+            p.setFont(makeNodeFont(9.5f, QFont::Normal));
             QString txt = QString::fromStdString(node.getContentText());
             if (txt.isEmpty()) {
                 p.setPen(QColor(100, 116, 139));
                 txt = "Type your notes here...";
             } else {
-                p.setPen(QColor(226, 232, 240));
+                p.setPen(QColor(248, 250, 252));
             }
             p.drawText(textContainer.adjusted(8, 8, -8, -8), Qt::AlignTop | Qt::AlignLeft | Qt::TextWordWrap, txt);
 
@@ -345,8 +350,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
                     p.restore();
                 }
             } else {
-                QFont tipFont("Segoe UI", 8);
-                p.setFont(tipFont);
+                p.setFont(makeNodeFont(8.5f));
                 p.setPen(QColor(148, 163, 184));
                 p.drawText(dropZone, Qt::AlignCenter, "🖼️ Drop image or click to browse");
             }
@@ -381,8 +385,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
                     p.restore();
                 }
             } else {
-                QFont slotFont("Segoe UI", 7, QFont::DemiBold);
-                p.setFont(slotFont);
+                p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
                 p.setPen(QColor(148, 163, 184));
                 p.drawText(slotARect, Qt::AlignCenter, "🖼️ Slot A (Source)\nDrop or Click");
             }
@@ -409,8 +412,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
                     p.restore();
                 }
             } else {
-                QFont slotFont("Segoe UI", 7, QFont::DemiBold);
-                p.setFont(slotFont);
+                p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
                 p.setPen(QColor(148, 163, 184));
                 p.drawText(slotBRect, Qt::AlignCenter, "🎭 Slot B (Style)\nDrop or Click");
             }
@@ -422,14 +424,12 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             p.setBrush(QColor(15, 21, 32));
             p.drawRoundedRect(promptRect, 4.0, 4.0);
 
-            QFont pTitleFont("Segoe UI", 7, QFont::Bold);
-            p.setFont(pTitleFont);
+            p.setFont(makeNodeFont(7.5f, QFont::Bold));
             p.setPen(QColor(245, 158, 11));
             p.drawText(QRectF(16, promptY + 3, contentW - 12, 14), "Edit Instructions / Inpainting Prompt:");
 
-            QFont pBodyFont("Segoe UI", 7);
-            p.setFont(pBodyFont);
-            p.setPen(QColor(203, 213, 225));
+            p.setFont(makeNodeFont(8.0f, QFont::Normal));
+            p.setPen(QColor(226, 232, 240));
             QString pTxt = QString::fromStdString(node.getContentText());
             if (pTxt.isEmpty()) pTxt = "e.g. Change hair color, add cinematic neon reflections...";
             p.drawText(QRectF(16, promptY + 18, contentW - 12, 20), Qt::TextSingleLine, pTxt);
@@ -441,8 +441,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             p.setBrush(QColor(234, 88, 12));
             p.drawRoundedRect(editBtn, 5.0, 5.0);
 
-            QFont editBtnFont("Segoe UI", 8, QFont::Bold);
-            p.setFont(editBtnFont);
+            p.setFont(makeNodeFont(8.5f, QFont::Bold));
             p.setPen(Qt::white);
             p.drawText(editBtn, Qt::AlignCenter, "⚡ AI EDIT / INPAINT IMAGE");
             break;
@@ -473,8 +472,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
                     p.restore();
                 }
             } else {
-                QFont tipFont("Segoe UI", 8);
-                p.setFont(tipFont);
+                p.setFont(makeNodeFont(8.5f));
                 p.setPen(QColor(148, 163, 184));
                 p.drawText(QRectF(10, contentY + 8, contentW, contentH - 46), Qt::AlignCenter, "✨ Generated Image will appear here");
             }
@@ -485,8 +483,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             p.setPen(Qt::NoPen);
             p.setBrush(QColor(16, 185, 129));
             p.drawRoundedRect(genBtn, 5.0, 5.0);
-            QFont genBtnFont("Segoe UI", 8, QFont::Bold);
-            p.setFont(genBtnFont);
+            p.setFont(makeNodeFont(8.5f, QFont::Bold));
             p.setPen(Qt::white);
             p.drawText(genBtn, Qt::AlignCenter, "⚡ GENERATE IMAGE");
             break;
@@ -498,9 +495,8 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             p.setBrush(QColor(15, 21, 32));
             p.drawRoundedRect(defRect, 5.0, 5.0);
 
-            QFont bf("Segoe UI", 8);
-            p.setFont(bf);
-            p.setPen(QColor(203, 213, 225));
+            p.setFont(makeNodeFont(8.5f));
+            p.setPen(QColor(226, 232, 240));
             QString txt = QString::fromStdString(node.getContentText());
             if (txt.isEmpty()) txt = QString::fromStdString(node.getSubtitle());
             p.drawText(defRect.adjusted(8, 8, -8, -8), Qt::AlignTop | Qt::AlignLeft | Qt::TextWordWrap, txt);
@@ -508,53 +504,14 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
         }
     }
 
-    // 5. Port Sockets & Port Labels
-    QFont portFont("Segoe UI", 7, QFont::DemiBold);
-    p.setFont(portFont);
-
-    // Input Ports
-    for (const auto& port : node.getInputPorts()) {
-        float px = port.localPos.x;
-        float py = port.localPos.y;
-        float r = port.radius;
-
-        DirectX::XMFLOAT4 pc = port.getColor();
-        QColor portColor = QColor::fromRgbF(pc.x, pc.y, pc.z, pc.w);
-
-        p.setPen(QPen(port.isConnected ? Qt::white : QColor(25, 33, 46), 1.5));
-        p.setBrush(portColor);
-        p.drawEllipse(QPointF(px, py), r, r);
-
-        p.setPen(Qt::NoPen);
-        p.setBrush(Qt::white);
-        p.drawEllipse(QPointF(px, py), r * 0.4f, r * 0.4f);
-
-        p.setPen(QColor(203, 213, 225));
-        p.drawText(QPointF(px + r + 6.0f, py + 3.5f), QString::fromStdString(port.name));
-    }
-
-    // Output Ports
-    for (const auto& port : node.getOutputPorts()) {
-        float px = port.localPos.x;
-        float py = port.localPos.y;
-        float r = port.radius;
-
-        DirectX::XMFLOAT4 pc = port.getColor();
-        QColor portColor = QColor::fromRgbF(pc.x, pc.y, pc.z, pc.w);
-
-        p.setPen(QPen(port.isConnected ? Qt::white : QColor(25, 33, 46), 1.5));
-        p.setBrush(portColor);
-        p.drawEllipse(QPointF(px, py), r, r);
-
-        p.setPen(Qt::NoPen);
-        p.setBrush(Qt::white);
-        p.drawEllipse(QPointF(px, py), r * 0.4f, r * 0.4f);
-
-        QString pName = QString::fromStdString(port.name);
-        QFontMetrics pfm(portFont);
-        int tw = pfm.horizontalAdvance(pName);
-        p.setPen(QColor(203, 213, 225));
-        p.drawText(QPointF(px - r - 6.0f - tw, py + 3.5f), pName);
+    // 5. Bottom-Right Resize Grip Indicator (matching React /// grip)
+    if (!node.isCollapsed() && node.getKind() != Canvas::NodeKind::RerouteDot) {
+        p.save();
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setPen(QPen(QColor(75, 95, 125), 1.6, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(QPointF(nw - 5.0f, nh - 13.0f), QPointF(nw - 13.0f, nh - 5.0f));
+        p.drawLine(QPointF(nw - 5.0f, nh - 8.0f), QPointF(nw - 8.0f, nh - 5.0f));
+        p.restore();
     }
 
     return img;

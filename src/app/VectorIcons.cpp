@@ -232,13 +232,10 @@ QString VectorIcons::getSvgTemplate(IconType type) {
         </svg>)";
 
     case IconType::Crosshair:
-        // Target crosshair
+        // Smart Guides Magnet Crosshair
         return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="12" cy="12" r="2.5" stroke="COLOR" stroke-width="1.8"/>
-            <line x1="12" y1="4" x2="12" y2="8" stroke="COLOR" stroke-width="1.8" stroke-linecap="round"/>
-            <line x1="12" y1="16" x2="12" y2="20" stroke="COLOR" stroke-width="1.8" stroke-linecap="round"/>
-            <line x1="4" y1="12" x2="8" y2="12" stroke="COLOR" stroke-width="1.8" stroke-linecap="round"/>
-            <line x1="16" y1="12" x2="20" y2="12" stroke="COLOR" stroke-width="1.8" stroke-linecap="round"/>
+            <line x1="12" y1="3" x2="12" y2="21" stroke="COLOR" stroke-width="2.0" stroke-linecap="round" stroke-dasharray="3 3"/>
+            <line x1="3" y1="12" x2="21" y2="12" stroke="COLOR" stroke-width="2.0" stroke-linecap="round" stroke-dasharray="3 3"/>
         </svg>)";
 
     case IconType::SplineWire:
@@ -286,6 +283,129 @@ QString VectorIcons::getSvgTemplate(IconType type) {
         return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <circle cx="12" cy="7.5" r="3.5" stroke="COLOR" stroke-width="1.8"/>
             <path d="M5.5 19.5 C5.5 15.5 8.5 13.5 12 13.5 C15.5 13.5 18.5 15.5 18.5 19.5" stroke="COLOR" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>)";
+
+    case IconType::SparkleLogo:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 2 L14.5 9.5 L22 12 L14.5 14.5 L12 22 L9.5 14.5 L2 12 L9.5 9.5 Z" fill="COLOR"/>
+        </svg>)";
+
+    case IconType::HelpQuestion:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="12" cy="12" r="9" stroke="COLOR" stroke-width="1.8"/>
+            <path d="M9.5 9 C9.5 7.6 10.6 6.5 12 6.5 C13.4 6.5 14.5 7.6 14.5 9 C14.5 10.5 13 11.2 12 12.5 V13.5" stroke="COLOR" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="12" cy="16.5" r="1" fill="COLOR"/>
+        </svg>)";
+
+    case IconType::ClearCacheBroom:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M19 4 L14 9 M15.5 7.5 L16.5 8.5 M13 10 L6 17 C5 18 5 19.5 6.5 19.5 C8 19.5 9 19 10 18 L17 11 Z" stroke="COLOR" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M3 21 L7 20" stroke="COLOR" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>)";
+
+    case IconType::SettingsGear:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M10.3 4.3 C10.7 2.6 13.3 2.6 13.7 4.3 C14.3 4.8 15.1 5.3 15.9 4.9 C17.4 4 19.2 5.8 18.3 7.3 C18.8 8.1 19.3 8.9 19.8 9.5 C21.5 9.9 21.5 12.5 19.8 12.9 C19.3 13.5 18.8 14.3 18.3 15.1 C19.2 16.6 17.4 18.4 15.9 17.5 C15.1 17.1 14.3 17.6 13.7 18.1 C13.3 19.8 10.7 19.8 10.3 18.1 C9.7 17.6 8.9 17.1 8.1 17.5 C6.6 18.4 4.8 16.6 5.7 15.1 C5.2 14.3 4.7 13.5 4.2 12.9 C2.5 12.5 2.5 9.9 4.2 9.5 C4.7 8.9 5.2 8.1 5.7 7.3 C4.8 5.8 6.6 4 8.1 4.9 C8.9 5.3 9.7 4.8 10.3 4.3 Z" stroke="COLOR" stroke-width="1.8" stroke-linejoin="round"/>
+            <circle cx="12" cy="11.2" r="3" stroke="COLOR" stroke-width="1.8"/>
+        </svg>)";
+
+    case IconType::StatusToggleBars:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="4" y1="7" x2="20" y2="7" stroke="COLOR" stroke-width="2" stroke-linecap="round"/>
+            <line x1="4" y1="12" x2="20" y2="12" stroke="COLOR" stroke-width="2" stroke-linecap="round"/>
+            <line x1="4" y1="17" x2="20" y2="17" stroke="COLOR" stroke-width="2" stroke-linecap="round"/>
+        </svg>)";
+
+    case IconType::HistoryClock:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="12" cy="12" r="8.5" stroke="COLOR" stroke-width="1.8"/>
+            <polyline points="12,7.5 12,12 15.5,14" stroke="COLOR" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>)";
+
+    case IconType::QueueDrawerDoc:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M19.5 14.25 V11.6 C19.5 9.7 18 8.2 16.1 8.2 H14.6 C14 8.2 13.5 7.7 13.5 7.1 V5.6 C13.5 3.7 12 2.2 10.1 2.2 H8.2 M10.5 2.2 H5.6 C5 2.2 4.5 2.7 4.5 3.3 V20.5 C4.5 21.1 5 21.6 5.6 21.6 H18.4 C19 21.6 19.5 21.1 19.5 20.5 V11.2" stroke="COLOR" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>)";
+
+    case IconType::PalettePicker:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M4.1 19.9 C2.8 18.6 2.8 16.5 4.1 15.2 L12.5 6.8 C13.8 5.5 15.9 5.5 17.2 6.8 L18.2 7.8 C19.5 9.1 19.5 11.2 18.2 12.5 L9.8 20.9 C8.5 22.2 6.4 22.2 5.1 20.9 Z" stroke="COLOR" stroke-width="1.8" stroke-linejoin="round"/>
+            <circle cx="7" cy="17" r="1.5" fill="COLOR"/>
+        </svg>)";
+
+    case IconType::PanelAnimationBg:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="3.5" y="4.5" width="17" height="15" rx="3" stroke="COLOR" stroke-width="1.8"/>
+            <path d="M3.5 10 H20.5 M9 10 V19.5" stroke="COLOR" stroke-width="1.8"/>
+        </svg>)";
+
+    case IconType::CursorSkinArrow:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M15 21.7 L13.7 16.6 L18.7 15.9 L4.5 3.5 L9 20 L11.8 15.4 Z" stroke="COLOR" stroke-width="1.8" stroke-linejoin="round"/>
+        </svg>)";
+
+    case IconType::FullscreenBox:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15" stroke="COLOR" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>)";
+
+    case IconType::ReloadArrow:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M16 9.3 H21 V4.3 M3 19.6 V14.6 H8" stroke="COLOR" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M20.8 14.5 C19.6 18 16.1 20.5 12 20.5 C7 20.5 3 16.5 3 11.5 M3.2 9.5 C4.4 6 7.9 3.5 12 3.5 C17 3.5 21 7.5 21 12.5" stroke="COLOR" stroke-width="2" stroke-linecap="round"/>
+        </svg>)";
+
+    case IconType::PushPin:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M16 12 V4 H17 V2 H7 V2 H8 V12 L6 14 V16 H11.2 V22 H12.8 V16 H18 V14 Z" fill="COLOR"/>
+        </svg>)";
+
+    case IconType::WinMinimize:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="5" y1="12" x2="19" y2="12" stroke="COLOR" stroke-width="2" stroke-linecap="round"/>
+        </svg>)";
+
+    case IconType::WinMaximize:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="5" y="5" width="14" height="14" rx="2" stroke="COLOR" stroke-width="2"/>
+        </svg>)";
+
+    case IconType::WinRestore:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="8" y="4" width="12" height="12" rx="1.5" stroke="COLOR" stroke-width="1.8"/>
+            <path d="M4 8 V19 C4 19.6 4.4 20 5 20 H16" stroke="COLOR" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>)";
+
+    case IconType::WinClose:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="6" y1="6" x2="18" y2="18" stroke="COLOR" stroke-width="2" stroke-linecap="round"/>
+            <line x1="18" y1="6" x2="6" y2="18" stroke="COLOR" stroke-width="2" stroke-linecap="round"/>
+        </svg>)";
+
+    case IconType::HomeHouse:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M3 11 L12 3 L21 11 M5 9.5 V20 C5 20.6 5.4 21 6 21 H18 C18.6 21 19 20.6 19 20 V9.5" stroke="COLOR" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M9.5 21 V14 H14.5 V21" stroke="COLOR" stroke-width="1.8" stroke-linejoin="round"/>
+        </svg>)";
+
+    case IconType::ResetCanvasLoop:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M16 9.3 H21 V4.3 M3 19.6 V14.6 H8" stroke="COLOR" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M20.8 14.5 C19.6 18 16.1 20.5 12 20.5 C7 20.5 3 16.5 3 11.5 M3.2 9.5 C4.4 6 7.9 3.5 12 3.5 C17 3.5 21 7.5 21 12.5" stroke="COLOR" stroke-width="2" stroke-linecap="round"/>
+        </svg>)";
+
+    case IconType::TrashCan:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M4.5 6.5 H19.5 M9 6.5 V3.5 H15 V6.5" stroke="COLOR" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M6 6.5 L7.2 19.5 H16.8 L18 6.5" stroke="COLOR" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="10" y1="10.5" x2="10" y2="15.5" stroke="COLOR" stroke-width="1.8" stroke-linecap="round"/>
+            <line x1="14" y1="10.5" x2="14" y2="15.5" stroke="COLOR" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>)";
+
+    case IconType::TerminalConsole:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2.5" y="4.5" width="19" height="15" rx="3" stroke="COLOR" stroke-width="1.8"/>
+            <path d="M7 9.5 L10.5 12 L7 14.5 M12.5 14.5 H17" stroke="COLOR" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>)";
     }
 

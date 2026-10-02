@@ -110,9 +110,6 @@ const NodePort* NodeEntity::findPort(const std::string& portId) const {
 }
 
 void NodeEntity::updatePortLayout() {
-    float startY = m_headerHeight + 20.0f;
-    float stepY = 28.0f;
-
     if (m_kind == NodeKind::RerouteDot) {
         // Minimal dot socket centered
         if (!m_inputPorts.empty()) {
@@ -124,16 +121,38 @@ void NodeEntity::updatePortLayout() {
         return;
     }
 
+    if (m_isCollapsed) {
+        for (size_t i = 0; i < m_inputPorts.size(); ++i) {
+            m_inputPorts[i].localPos = DirectX::XMFLOAT2(0.0f, m_headerHeight * 0.5f);
+        }
+        for (size_t i = 0; i < m_outputPorts.size(); ++i) {
+            m_outputPorts[i].localPos = DirectX::XMFLOAT2(m_bounds.width, m_headerHeight * 0.5f);
+        }
+        return;
+    }
+
     // Input ports aligned on the left edge
-    for (size_t i = 0; i < m_inputPorts.size(); ++i) {
-        float py = m_isCollapsed ? (m_headerHeight * 0.5f) : (startY + i * stepY);
-        m_inputPorts[i].localPos = DirectX::XMFLOAT2(0.0f, py);
+    if (m_inputPorts.size() == 1) {
+        m_inputPorts[0].localPos = DirectX::XMFLOAT2(0.0f, m_headerHeight + (m_bounds.height - m_headerHeight) * 0.5f);
+    } else if (m_inputPorts.size() > 1) {
+        float availableH = m_bounds.height - m_headerHeight - 24.0f;
+        float step = availableH / static_cast<float>(m_inputPorts.size() - 1);
+        for (size_t i = 0; i < m_inputPorts.size(); ++i) {
+            float py = m_headerHeight + 12.0f + i * step;
+            m_inputPorts[i].localPos = DirectX::XMFLOAT2(0.0f, py);
+        }
     }
 
     // Output ports aligned on the right edge
-    for (size_t i = 0; i < m_outputPorts.size(); ++i) {
-        float py = m_isCollapsed ? (m_headerHeight * 0.5f) : (startY + i * stepY);
-        m_outputPorts[i].localPos = DirectX::XMFLOAT2(m_bounds.width, py);
+    if (m_outputPorts.size() == 1) {
+        m_outputPorts[0].localPos = DirectX::XMFLOAT2(m_bounds.width, m_headerHeight + (m_bounds.height - m_headerHeight) * 0.5f);
+    } else if (m_outputPorts.size() > 1) {
+        float availableH = m_bounds.height - m_headerHeight - 24.0f;
+        float step = availableH / static_cast<float>(m_outputPorts.size() - 1);
+        for (size_t i = 0; i < m_outputPorts.size(); ++i) {
+            float py = m_headerHeight + 12.0f + i * step;
+            m_outputPorts[i].localPos = DirectX::XMFLOAT2(m_bounds.width, py);
+        }
     }
 }
 

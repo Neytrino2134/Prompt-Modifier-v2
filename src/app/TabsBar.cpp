@@ -10,6 +10,7 @@ public:
     TabItemWidget(const QString& id, const QString& name, bool isActive, bool canClose, QWidget* parent = nullptr)
         : QWidget(parent), m_id(id), m_name(name), m_isActive(isActive), m_canClose(canClose)
     {
+        setObjectName("TabItemWidget");
         setFixedHeight(26);
         setCursor(Qt::PointingHandCursor);
         setAttribute(Qt::WA_StyledBackground, true);
@@ -33,8 +34,8 @@ public:
             m_closeBtn->setFixedSize(16, 16);
             m_closeBtn->setCursor(Qt::PointingHandCursor);
             m_closeBtn->setStyleSheet(
-                "QPushButton { background: transparent; color: rgba(156, 163, 175, 0.6); border: none; border-radius: 3px; font-size: 13px; font-weight: bold; line-height: 14px; padding: 0; }"
-                "QPushButton:hover { background: rgba(239, 68, 68, 0.3); color: #f87171; }"
+                "QPushButton { background: transparent; color: #94a3b8; border: none; border-radius: 3px; font-size: 13px; font-weight: bold; line-height: 14px; padding: 0; }"
+                "QPushButton:hover { background: #dc2626; color: #ffffff; }"
             );
             connect(m_closeBtn, &QPushButton::clicked, this, [this]() {
                 emit closeClicked(m_id);
@@ -98,31 +99,31 @@ private:
         if (m_dot) {
             m_dot->setStyleSheet(QString(
                 "background: %1; border-radius: 3px;"
-            ).arg(m_isActive ? "#ffffff" : "rgba(156, 163, 175, 0.4)"));
+            ).arg(m_isActive ? "#38bdf8" : "#64748b"));
         }
         if (m_nameLabel) {
             m_nameLabel->setStyleSheet(QString(
                 "color: %1; font-size: 11px; font-weight: %2; background: transparent;"
-            ).arg(m_isActive ? "#ffffff" : "#9ca3af", m_isActive ? "600" : "500"));
+            ).arg(m_isActive ? "#ffffff" : "#cbd5e1", m_isActive ? "700" : "500"));
         }
         if (m_isActive) {
             setStyleSheet(
-                "UI--TabItemWidget {"
-                "  background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #0284c7, stop:1 #0ea5e9);"
+                "QWidget#TabItemWidget {"
+                "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #0284c7, stop:1 #0369a1);"
                 "  border: 1px solid #38bdf8;"
-                "  border-radius: 5px;"
+                "  border-radius: 6px;"
                 "}"
             );
         } else {
             setStyleSheet(
-                "UI--TabItemWidget {"
-                "  background: rgba(31, 41, 55, 0.7);"
-                "  border: 1px solid rgba(75, 85, 99, 0.4);"
-                "  border-radius: 5px;"
+                "QWidget#TabItemWidget {"
+                "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1a2536, stop:1 #121a26);"
+                "  border: 1px solid #28374d;"
+                "  border-radius: 6px;"
                 "}"
-                "UI--TabItemWidget:hover {"
-                "  background: rgba(55, 65, 81, 0.85);"
-                "  border-color: rgba(107, 114, 128, 0.7);"
+                "QWidget#TabItemWidget:hover {"
+                "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #253348, stop:1 #182333);"
+                "  border: 1px solid #38bdf8;"
                 "}"
             );
         }
@@ -148,18 +149,18 @@ TabsBar::TabsBar(QWidget* parent)
     m_tabsContainer = new QWidget(this);
     m_tabsLayout = new QHBoxLayout(m_tabsContainer);
     m_tabsLayout->setContentsMargins(0, 0, 0, 0);
-    m_tabsLayout->setSpacing(3);
+    m_tabsLayout->setSpacing(4);
     m_tabsLayout->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
 
     m_mainLayout->addWidget(m_tabsContainer);
 
     m_addTabBtn = new QPushButton("+", this);
-    m_addTabBtn->setFixedSize(24, 24);
+    m_addTabBtn->setFixedSize(26, 26);
     m_addTabBtn->setToolTip("New Canvas Tab (Ctrl+T)");
     m_addTabBtn->setCursor(Qt::PointingHandCursor);
     m_addTabBtn->setStyleSheet(
-        "QPushButton { background: rgba(31, 41, 55, 0.7); color: #9ca3af; border: 1px solid rgba(75, 85, 99, 0.4); border-radius: 4px; font-weight: bold; font-size: 14px; padding: 0; }"
-        "QPushButton:hover { background: #00d2ff; color: #0f172a; border-color: #00d2ff; }"
+        "QPushButton { background: #1a2536; color: #94a3b8; border: 1px solid #28374d; border-radius: 6px; font-weight: bold; font-size: 14px; padding: 0; }"
+        "QPushButton:hover { background: #0284c7; color: #ffffff; border-color: #38bdf8; }"
     );
     connect(m_addTabBtn, &QPushButton::clicked, this, &TabsBar::tabAddRequested);
     m_mainLayout->addWidget(m_addTabBtn);

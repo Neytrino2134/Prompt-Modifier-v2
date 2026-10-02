@@ -36,6 +36,9 @@ public:
         float viewportHeight
     );
 
+    void setOrthogonal(bool orthogonal) { m_orthogonal = orthogonal; }
+    bool isOrthogonal() const { return m_orthogonal; }
+
 private:
     void drawBezierRibbon(
         const Canvas::Point2D& p0,
@@ -45,12 +48,20 @@ private:
         int segments = 32
     );
 
+    void drawOrthogonalRibbon(
+        const Canvas::Point2D& p0,
+        const Canvas::Point2D& p3,
+        const DirectX::XMFLOAT4& color,
+        float thickness = 3.5f
+    );
+
     D3D11Device* m_device{nullptr};
     ShaderManager* m_shaderManager{nullptr};
     TextureManager* m_textureManager{nullptr};
 
     ComPtr<ID3D11Buffer> m_curveVertexBuffer;
     static constexpr size_t MAX_CURVE_VERTICES = 256;
+    bool m_orthogonal{false};
     bool m_initialized{false};
 };
 

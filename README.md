@@ -1,6 +1,6 @@
-# Prompt Modifier v2: Native C++20 / Qt 6.8 / Direct3D 11 Edition
+# PromptModifier2 v0.1.0: Native C++20 / Qt 6.8 / Direct3D 11 Edition
 
-**Prompt Modifier v2** is a 100% native, ultra-high-performance Windows desktop application replacing the previous Electron/React prototype (`prompt-modifier-0.2.9-electron-css-vite`).
+**PromptModifier2** is a 100% native, ultra-high-performance Windows desktop application replacing the previous Electron/React prototype (`prompt-modifier-0.2.9-electron-css-vite`).
 
 Built with **C++20**, **Qt 6.8.2**, and **Direct3D 11**, it delivers a hardware-accelerated 120+ FPS infinite canvas with full AI node graph execution, inpainting brush editing, and live multi-project tabs.
 
@@ -81,5 +81,5 @@ cmake --build build --config Release
 
 ### Run Binary
 ```cmd
-build\Release\PromptModifier.exe
+build\Release\PromptModifier2.exe
 ```

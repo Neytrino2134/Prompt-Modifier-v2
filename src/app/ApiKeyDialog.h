@@ -11,6 +11,9 @@
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 
+#include <QMouseEvent>
+#include <QPoint>
+
 namespace UI {
 
 class ApiKeyDialog : public QDialog {
@@ -19,6 +22,11 @@ class ApiKeyDialog : public QDialog {
 public:
     explicit ApiKeyDialog(QWidget* parent = nullptr);
     ~ApiKeyDialog() override = default;
+
+protected:
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
 
 private slots:
     void onTestConnection();
@@ -32,6 +40,9 @@ private:
     QPushButton* m_testBtn{nullptr};
     QPushButton* m_saveBtn{nullptr};
     QPushButton* m_cancelBtn{nullptr};
+
+    QPoint m_dragPos;
+    bool m_isDragging{false};
 };
 
 } // namespace UI

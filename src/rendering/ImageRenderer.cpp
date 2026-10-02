@@ -45,7 +45,11 @@ void ImageRenderer::render(
     const Canvas::Rect* marqueeBox,
     const Canvas::Point2D* activeWireStart,
     const Canvas::Point2D* activeWireEnd,
-    const DirectX::XMFLOAT4* activeWireColor
+    const DirectX::XMFLOAT4* activeWireColor,
+    Canvas::EntityId hoveredNodeId,
+    const std::string& hoveredPortId,
+    const std::vector<SmartGuide>* smartGuides,
+    const std::vector<GlassOverlay>* glassOverlays
 ) {
     if (!m_initialized || viewportWidth <= 0 || viewportHeight <= 0) return;
 
@@ -87,12 +91,22 @@ void ImageRenderer::render(
         }
     }
 
-    // 4. Render visible entities (images, nodes, sockets)
-    renderEntities(scene, camera, viewportWidth, viewportHeight);
+    // 4. Render visible entities (images, nodes) and their grouped ports in Z-order
+    renderEntities(scene, camera, viewportWidth, viewportHeight, hoveredNodeId, hoveredPortId);
 
     // 5. Render marquee selection if active
     if (marqueeBox) {
         renderMarquee(*marqueeBox, camera, viewportWidth, viewportHeight);
+    }
+
+    // 6. Render smart alignment guides
+    if (smartGuides && !smartGuides->empty()) {
+        renderSmartGuides(*smartGuides, camera, viewportWidth, viewportHeight);
+    }
+
+    // 7. Render Frosted Glass Overlays (Header, Floating Palette, Docks, HUD)
+    if (glassOverlays && !glassOverlays->empty()) {
+        renderGlassOverlays(*glassOverlays, viewportWidth, viewportHeight);
     }
 }
 
@@ -121,7 +135,14 @@ void ImageRenderer::renderGrid(const Canvas::CanvasCamera& camera, float viewpor
     m_stats.drawCalls++;
 }
 
-void ImageRenderer::renderEntities(const Canvas::CanvasScene& scene, const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight) {
+void ImageRenderer::renderEntities(
+    const Canvas::CanvasScene& scene,
+    const Canvas::CanvasCamera& camera,
+    float viewportWidth,
+    float viewportHeight,
+    Canvas::EntityId hoveredNodeId,
+    const std::string& hoveredPortId
+) {
     ID3D11DeviceContext* ctx = m_device->getContext();
 
     Canvas::Rect visibleBounds = camera.getVisibleWorldBounds(viewportWidth, viewportHeight);
@@ -166,6 +187,7 @@ void ImageRenderer::renderEntities(const Canvas::CanvasScene& scene, const Canva
             auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
             if (node) {
                 renderNode(node, entity->isSelected());
+                renderNodePorts(node, hoveredNodeId, hoveredPortId);
             }
         }
     }
@@ -193,6 +215,40 @@ void ImageRenderer::renderNode(const std::shared_ptr<Canvas::NodeEntity>& node, 
         {0.0f, 0.0f, 0.0f, 0.0f},
         {1.0f, 1.0f, 1.0f, 1.0f}
     );
+}
+
+void ImageRenderer::renderNodePorts(
+    const std::shared_ptr<Canvas::NodeEntity>& node,
+    Canvas::EntityId hoveredNodeId,
+    const std::string& hoveredPortId
+) {
+    if (!node || node->isCollapsed()) return;
+
+    // Render Input Ports
+    for (const auto& port : node->getInputPorts()) {
+        bool isHovered = (node->getId() == hoveredNodeId && port.id == hoveredPortId);
+        float r = isHovered ? 11.0f : 8.5f;
+        Canvas::Point2D pt = node->getPortWorldPosition(port.id);
+        Canvas::Rect portRect{ pt.x - r, pt.y - r, r * 2.0f, r * 2.0f };
+
+        ID3D11ShaderResourceView* srv = isHovered ? m_textureManager->getPortHoveredSRV() : m_textureManager->getPortNormalSRV();
+        if (!srv) srv = m_textureManager->getWhiteSRV();
+
+        drawQuad(portRect, srv, false, 0.0f, {0,0,0,0}, port.getColor());
+    }
+
+    // Render Output Ports
+    for (const auto& port : node->getOutputPorts()) {
+        bool isHovered = (node->getId() == hoveredNodeId && port.id == hoveredPortId);
+        float r = isHovered ? 11.0f : 8.5f;
+        Canvas::Point2D pt = node->getPortWorldPosition(port.id);
+        Canvas::Rect portRect{ pt.x - r, pt.y - r, r * 2.0f, r * 2.0f };
+
+        ID3D11ShaderResourceView* srv = isHovered ? m_textureManager->getPortHoveredSRV() : m_textureManager->getPortNormalSRV();
+        if (!srv) srv = m_textureManager->getWhiteSRV();
+
+        drawQuad(portRect, srv, false, 0.0f, {0,0,0,0}, port.getColor());
+    }
 }
 
 void ImageRenderer::drawQuad(
@@ -296,6 +352,142 @@ void ImageRenderer::renderMarquee(
 
     ctx->Draw(6, 0);
     m_stats.drawCalls++;
+}
+
+void ImageRenderer::renderSmartGuides(
+    const std::vector<SmartGuide>& guides,
+    const Canvas::CanvasCamera& camera,
+    float viewportWidth,
+    float viewportHeight
+) {
+    if (guides.empty()) return;
+
+    ID3D11DeviceContext* ctx = m_device->getContext();
+    float zoom = camera.getZoom();
+    float halfThick = (1.5f / std::max(0.01f, zoom)) * 0.5f;
+
+    // Set state
+    UINT stride = sizeof(Vertex2D);
+    UINT offset = 0;
+    ID3D11Buffer* vb = m_dynamicVertexBuffer.Get();
+    ctx->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
+    ctx->IASetInputLayout(m_shaderManager->getInputLayout());
+
+    ctx->VSSetShader(m_shaderManager->getQuadVS(), nullptr, 0);
+    ctx->PSSetShader(m_shaderManager->getQuadPS(), nullptr, 0);
+
+    ID3D11Buffer* camCb = m_shaderManager->getCameraConstantBuffer();
+    ID3D11Buffer* quadCb = m_shaderManager->getQuadConstantBuffer();
+    ctx->VSSetConstantBuffers(0, 1, &camCb);
+    ctx->PSSetConstantBuffers(1, 1, &quadCb);
+
+    ID3D11ShaderResourceView* whiteSrv = m_textureManager->getWhiteSRV();
+    ctx->PSSetShaderResources(0, 1, &whiteSrv);
+
+    for (const auto& g : guides) {
+        Canvas::Rect r;
+        if (g.isVertical) {
+            float yMin = std::min(g.start, g.end);
+            float yMax = std::max(g.start, g.end);
+            r = Canvas::Rect{ g.position - halfThick, yMin, halfThick * 2.0f, std::max(1.0f, yMax - yMin) };
+        } else {
+            float xMin = std::min(g.start, g.end);
+            float xMax = std::max(g.start, g.end);
+            r = Canvas::Rect{ xMin, g.position - halfThick, std::max(1.0f, xMax - xMin), halfThick * 2.0f };
+        }
+
+        Vertex2D vertices[6] = {
+            { DirectX::XMFLOAT2(r.left(), r.top()),       DirectX::XMFLOAT2(0.0f, 0.0f) },
+            { DirectX::XMFLOAT2(r.right(), r.top()),      DirectX::XMFLOAT2(1.0f, 0.0f) },
+            { DirectX::XMFLOAT2(r.left(), r.bottom()),    DirectX::XMFLOAT2(0.0f, 1.0f) },
+
+            { DirectX::XMFLOAT2(r.right(), r.top()),      DirectX::XMFLOAT2(1.0f, 0.0f) },
+            { DirectX::XMFLOAT2(r.right(), r.bottom()),   DirectX::XMFLOAT2(1.0f, 1.0f) },
+            { DirectX::XMFLOAT2(r.left(), r.bottom()),    DirectX::XMFLOAT2(0.0f, 1.0f) }
+        };
+
+        D3D11_MAPPED_SUBRESOURCE mapped;
+        if (SUCCEEDED(ctx->Map(m_dynamicVertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+            memcpy(mapped.pData, vertices, sizeof(vertices));
+            ctx->Unmap(m_dynamicVertexBuffer.Get(), 0);
+        }
+
+        QuadBuffer qb = {};
+        qb.borderColor = DirectX::XMFLOAT4(0.0f, 0.82f, 1.0f, 0.95f);
+        qb.fillColor = DirectX::XMFLOAT4(0.0f, 0.82f, 1.0f, 0.95f); // Cyan guide line
+        qb.quadSize = DirectX::XMFLOAT2(r.width, r.height);
+        qb.borderWidth = 0.0f;
+        qb.isSelected = 0.0f;
+
+        m_shaderManager->updateQuadBuffer(ctx, qb);
+        ctx->Draw(6, 0);
+        m_stats.drawCalls++;
+    }
+}
+
+void ImageRenderer::renderGlassOverlays(
+    const std::vector<GlassOverlay>& overlays,
+    float viewportWidth,
+    float viewportHeight
+) {
+    if (overlays.empty() || viewportWidth <= 0.0f || viewportHeight <= 0.0f) return;
+
+    ID3D11DeviceContext* ctx = m_device->getContext();
+
+    // Set dynamic vertex buffer & input layout
+    UINT stride = sizeof(Vertex2D);
+    UINT offset = 0;
+    ID3D11Buffer* vb = m_dynamicVertexBuffer.Get();
+    ctx->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
+    ctx->IASetInputLayout(m_shaderManager->getInputLayout());
+    ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+
+    // Set screen glass shaders
+    ctx->VSSetShader(m_shaderManager->getScreenVS(), nullptr, 0);
+    ctx->PSSetShader(m_shaderManager->getGlassPS(), nullptr, 0);
+
+    // Update screen buffer
+    ScreenBuffer sb = {};
+    sb.viewportSize = DirectX::XMFLOAT2(viewportWidth, viewportHeight);
+    m_shaderManager->updateScreenBuffer(ctx, sb);
+
+    ID3D11Buffer* screenCb = m_shaderManager->getScreenConstantBuffer();
+    ID3D11Buffer* glassCb = m_shaderManager->getGlassConstantBuffer();
+    ctx->VSSetConstantBuffers(0, 1, &screenCb);
+    ctx->PSSetConstantBuffers(1, 1, &glassCb);
+
+    for (const auto& overlay : overlays) {
+        if (overlay.rect.width <= 0.0f || overlay.rect.height <= 0.0f) continue;
+
+        Vertex2D vertices[6] = {
+            { DirectX::XMFLOAT2(overlay.rect.left(), overlay.rect.top()),       DirectX::XMFLOAT2(0.0f, 0.0f) },
+            { DirectX::XMFLOAT2(overlay.rect.right(), overlay.rect.top()),      DirectX::XMFLOAT2(1.0f, 0.0f) },
+            { DirectX::XMFLOAT2(overlay.rect.left(), overlay.rect.bottom()),    DirectX::XMFLOAT2(0.0f, 1.0f) },
+
+            { DirectX::XMFLOAT2(overlay.rect.right(), overlay.rect.top()),      DirectX::XMFLOAT2(1.0f, 0.0f) },
+            { DirectX::XMFLOAT2(overlay.rect.right(), overlay.rect.bottom()),   DirectX::XMFLOAT2(1.0f, 1.0f) },
+            { DirectX::XMFLOAT2(overlay.rect.left(), overlay.rect.bottom()),    DirectX::XMFLOAT2(0.0f, 1.0f) }
+        };
+
+        D3D11_MAPPED_SUBRESOURCE mapped;
+        if (SUCCEEDED(ctx->Map(m_dynamicVertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+            memcpy(mapped.pData, vertices, sizeof(vertices));
+            ctx->Unmap(m_dynamicVertexBuffer.Get(), 0);
+        }
+
+        GlassBuffer gb = {};
+        gb.topColor = overlay.topColor;
+        gb.bottomColor = overlay.bottomColor;
+        gb.borderColor = overlay.borderColor;
+        gb.rectSize = DirectX::XMFLOAT2(overlay.rect.width, overlay.rect.height);
+        gb.cornerRadius = overlay.cornerRadius;
+        gb.topSpecular = overlay.topSpecular;
+
+        m_shaderManager->updateGlassBuffer(ctx, gb);
+
+        ctx->Draw(6, 0);
+        m_stats.drawCalls++;
+    }
 }
 
 void ImageRenderer::updateFps(float fps, float frameTimeMs) {

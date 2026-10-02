@@ -1,18 +1,28 @@
 #include "SettingsDialog.h"
+#include "VectorIcons.h"
 #include "../services/GeminiClient.h"
 #include <QSettings>
 #include <QFileDialog>
 #include <QDir>
 #include <QMessageBox>
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
 namespace UI {
 
 SettingsDialog::SettingsDialog(QWidget* parent)
     : QDialog(parent) {
     setWindowTitle("Preferences & System Settings (Ctrl + K)");
+    setWindowFlags(Qt::FramelessWindowHint | Qt::Dialog);
+    setAttribute(Qt::WA_StyledBackground, true);
     resize(740, 560);
     setStyleSheet(
-        "QDialog { background-color: #0f172a; color: #e2e8f0; font-family: 'Segoe UI', sans-serif; font-size: 12px; }"
+        "QDialog { background-color: #0f172a; color: #e2e8f0; font-family: 'Segoe UI', sans-serif; font-size: 12px; border: 1px solid #334155; border-radius: 8px; }"
         "QTabWidget::pane { border: 1px solid #334155; background: #1e293b; border-radius: 6px; top: -1px; }"
         "QTabBar::tab { background: #0f172a; color: #94a3b8; border: 1px solid #334155; padding: 8px 16px; border-top-left-radius: 6px; border-top-right-radius: 6px; margin-right: 2px; font-weight: 600; }"
         "QTabBar::tab:selected { background: #1e293b; color: #00d2ff; border-bottom: 1px solid #1e293b; font-weight: bold; }"
@@ -39,8 +49,37 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 
 void SettingsDialog::setupUi() {
     auto* mainLayout = new QVBoxLayout(this);
-    mainLayout->setContentsMargins(18, 18, 18, 18);
-    mainLayout->setSpacing(14);
+    mainLayout->setContentsMargins(14, 12, 14, 14);
+    mainLayout->setSpacing(12);
+
+    // Custom Flat Draggable Header
+    auto* headerBox = new QWidget(this);
+    headerBox->setFixedHeight(32);
+    headerBox->setStyleSheet("background: transparent;");
+    auto* headerLayout = new QHBoxLayout(headerBox);
+    headerLayout->setContentsMargins(4, 0, 0, 0);
+    headerLayout->setSpacing(8);
+
+    auto* iconLabel = new QLabel(headerBox);
+    iconLabel->setPixmap(VectorIcons::getPixmap(IconType::SettingsGear, 16, "#38bdf8"));
+    headerLayout->addWidget(iconLabel);
+
+    auto* titleLabel = new QLabel("Preferences & System Settings (Ctrl + K)", headerBox);
+    titleLabel->setStyleSheet("font-size: 13px; font-weight: bold; color: #f1f5f9; background: transparent;");
+    headerLayout->addWidget(titleLabel);
+    headerLayout->addStretch();
+
+    auto* closeBtn = new QPushButton("✕", headerBox);
+    closeBtn->setFixedSize(26, 24);
+    closeBtn->setCursor(Qt::PointingHandCursor);
+    closeBtn->setStyleSheet(
+        "QPushButton { background: rgba(30, 41, 59, 0.6); color: #94a3b8; border-radius: 4px; font-size: 12px; font-weight: bold; padding: 0; border: none; }"
+        "QPushButton:hover { background: #ef4444; color: #ffffff; }"
+    );
+    connect(closeBtn, &QPushButton::clicked, this, &QDialog::reject);
+    headerLayout->addWidget(closeBtn);
+
+    mainLayout->addWidget(headerBox);
 
     m_tabWidget = new QTabWidget(this);
     m_tabWidget->addTab(createApiTab(), "🔑 API Keys");
@@ -66,6 +105,37 @@ void SettingsDialog::setupUi() {
     btnLayout->addWidget(m_saveBtn);
 
     mainLayout->addLayout(btnLayout);
+}
+
+void SettingsDialog::mousePressEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton) {
+#ifdef _WIN32
+        ReleaseCapture();
+        SendMessage(reinterpret_cast<HWND>(winId()), WM_NCLBUTTONDOWN, HTCAPTION, 0);
+        event->accept();
+        return;
+#else
+        m_isDragging = true;
+        m_dragPos = event->globalPosition().toPoint() - frameGeometry().topLeft();
+        event->accept();
+        return;
+#endif
+    }
+    QDialog::mousePressEvent(event);
+}
+
+void SettingsDialog::mouseMoveEvent(QMouseEvent* event) {
+    if (m_isDragging && (event->buttons() & Qt::LeftButton)) {
+        move(event->globalPosition().toPoint() - m_dragPos);
+        event->accept();
+        return;
+    }
+    QDialog::mouseMoveEvent(event);
+}
+
+void SettingsDialog::mouseReleaseEvent(QMouseEvent* event) {
+    m_isDragging = false;
+    QDialog::mouseReleaseEvent(event);
 }
 
 QWidget* SettingsDialog::createApiTab() {
@@ -174,7 +244,7 @@ QWidget* SettingsDialog::createAutosaveTab() {
 
     grpLayout->addWidget(new QLabel("Output Export Directory:"), 1, 0);
     m_downloadPathEdit = new QLineEdit(grp);
-    m_downloadPathEdit->setText(QDir::homePath() + "/PromptModifier/Outputs");
+    m_downloadPathEdit->setText(QDir::homePath() + "/PromptModifier2/Outputs");
     grpLayout->addWidget(m_downloadPathEdit, 1, 1);
 
     auto* browseBtn = new QPushButton("Browse...", grp);
@@ -274,7 +344,7 @@ QWidget* SettingsDialog::createCloudTab() {
     m_autoBackupCheck->setChecked(true);
     grpLayout->addWidget(m_autoBackupCheck);
 
-    auto* infoLabel = new QLabel("Project backups are stored in %USERPROFILE%/PromptModifier/Backups/.", grp);
+    auto* infoLabel = new QLabel("Project backups are stored in %USERPROFILE%/PromptModifier2/Backups/.", grp);
     infoLabel->setStyleSheet("color: #64748b; font-size: 11px;");
     grpLayout->addWidget(infoLabel);
 
@@ -337,17 +407,17 @@ void SettingsDialog::onBrowseDownloadPath() {
 }
 
 void SettingsDialog::loadSettings() {
-    QSettings settings("PromptModifier", "PromptModifierApp");
+    QSettings settings("PromptModifier2", "PromptModifierApp");
     m_geminiKeyEdit->setText(settings.value("gemini_api_key", "").toString());
     m_openaiKeyEdit->setText(settings.value("openai_api_key", "").toString());
     m_tripoKeyEdit->setText(settings.value("tripo_api_key", "").toString());
     m_themeCombo->setCurrentText(settings.value("theme", "Neon Cyberpunk").toString());
     m_autosaveSlider->setValue(settings.value("autosave_interval", 30).toInt());
-    m_downloadPathEdit->setText(settings.value("download_path", QDir::homePath() + "/PromptModifier/Outputs").toString());
+    m_downloadPathEdit->setText(settings.value("download_path", QDir::homePath() + "/PromptModifier2/Outputs").toString());
 }
 
 void SettingsDialog::saveSettings() {
-    QSettings settings("PromptModifier", "PromptModifierApp");
+    QSettings settings("PromptModifier2", "PromptModifierApp");
     settings.setValue("gemini_api_key", m_geminiKeyEdit->text().trimmed());
     settings.setValue("openai_api_key", m_openaiKeyEdit->text().trimmed());
     settings.setValue("tripo_api_key", m_tripoKeyEdit->text().trimmed());

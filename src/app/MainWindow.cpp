@@ -23,6 +23,7 @@
 #include <QStandardPaths>
 #include <QDir>
 #include <QKeyEvent>
+#include <QGraphicsDropShadowEffect>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -30,13 +31,15 @@
 #endif
 #include <windows.h>
 #include <windowsx.h>
+#include <dwmapi.h>
+#pragma comment(lib, "dwmapi.lib")
 #endif
 
 namespace App {
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent) {
-    setWindowTitle("Prompt Modifier - GPU Infinite Canvas");
+    setWindowTitle("PromptModifier2 - GPU Infinite Canvas");
     setWindowFlags(Qt::FramelessWindowHint | Qt::WindowMinMaxButtonsHint | Qt::WindowSystemMenuHint);
     resize(1400, 900);
 
@@ -77,22 +80,31 @@ MainWindow::MainWindow(QWidget* parent)
 }
 
 void MainWindow::setupUI() {
-    auto* centralContainer = new QWidget(this);
-    auto* rootLayout = new QVBoxLayout(centralContainer);
-    rootLayout->setContentsMargins(0, 0, 0, 0);
-    rootLayout->setSpacing(0);
+    m_centralContainer = new QWidget(this);
+    m_centralContainer->setObjectName("centralContainer");
+    m_centralContainer->setAttribute(Qt::WA_StyledBackground, true);
+    m_centralContainer->setStyleSheet(
+        "#centralContainer {"
+        "  background-color: #0b0f17;"
+        "  border: 1px solid #28374d;"
+        "  border-radius: 10px;"
+        "}"
+    );
 
-    // 1. App Header (3-row unified top titlebar and control center)
-    m_appHeader = new UI::AppHeader(centralContainer);
-    rootLayout->addWidget(m_appHeader);
+    // 1. Direct3D 11 Infinite Canvas Widget
+    m_canvasWidget = new UI::CanvasWidget(m_centralContainer);
 
-    // 2. Custom Collapsible Menu Bar (positioned right below AppHeader / TabsBar)
-    m_customMenuBar = new QMenuBar(centralContainer);
+    // 2. App Header (Solid Dark Slate Header across the top)
+    m_appHeader = new UI::AppHeader(m_centralContainer);
+    m_appHeader->setAttribute(Qt::WA_StyledBackground, true);
+
+    // 3. Custom Collapsible Menu Bar (positioned right below AppHeader / TabsBar)
+    m_customMenuBar = new QMenuBar(m_centralContainer);
     m_customMenuBar->setStyleSheet(
         "QMenuBar {"
-        "  background-color: #0b0f17;"
+        "  background-color: #111827;"
         "  color: #cbd5e1;"
-        "  border-bottom: 1px solid #1e293b;"
+        "  border-bottom: 1px solid #28374d;"
         "  padding: 2px 8px;"
         "  font-size: 12px;"
         "  font-weight: 500;"
@@ -104,7 +116,7 @@ void MainWindow::setupUI() {
         "  margin-right: 2px;"
         "}"
         "QMenuBar::item:selected {"
-        "  background: #1e293b;"
+        "  background: rgba(255, 255, 255, 0.12);"
         "  color: #00d2ff;"
         "}"
         "QMenuBar::item:pressed {"
@@ -114,9 +126,10 @@ void MainWindow::setupUI() {
         "QMenu {"
         "  background-color: #111827;"
         "  color: #e2e8f0;"
-        "  border: 1px solid #374151;"
+        "  border: 1px solid rgba(255, 255, 255, 0.15);"
         "  padding: 4px;"
         "  font-size: 12px;"
+        "  border-radius: 8px;"
         "}"
         "QMenu::item {"
         "  padding: 6px 24px 6px 12px;"
@@ -128,18 +141,13 @@ void MainWindow::setupUI() {
         "}"
         "QMenu::separator {"
         "  height: 1px;"
-        "  background: #374151;"
+        "  background: rgba(255, 255, 255, 0.10);"
         "  margin: 4px 0px;"
         "}"
     );
     m_customMenuBar->hide(); // Hidden by default, toggled on Alt key
-    rootLayout->addWidget(m_customMenuBar);
 
-    // 3. Direct3D 11 Infinite Canvas Widget
-    m_canvasWidget = new UI::CanvasWidget(centralContainer);
-    rootLayout->addWidget(m_canvasWidget, 1);
-
-    setCentralWidget(centralContainer);
+    setCentralWidget(m_centralContainer);
 
     // Setup initial Tab in TabsBar
     if (m_appHeader->getTabsBar()) {
@@ -243,7 +251,8 @@ void MainWindow::setupUI() {
         if (tool == UI::CanvasTool::Cutter) toolName = "Cutter";
         else if (tool == UI::CanvasTool::Selection) toolName = "Selection";
         else if (tool == UI::CanvasTool::Reroute) toolName = "Reroute";
-        m_statusLabel->setText(QString("Tool active: %1").arg(toolName));
+        m_statusLabel->setText(QString("Tool: %1").arg(toolName));
+        updateStatusInfo();
     });
 
     connect(m_canvasWidget, &UI::CanvasWidget::toolChanged, this, [this](UI::CanvasTool tool) {
@@ -254,7 +263,8 @@ void MainWindow::setupUI() {
         if (tool == UI::CanvasTool::Cutter) toolName = "Cutter";
         else if (tool == UI::CanvasTool::Selection) toolName = "Selection";
         else if (tool == UI::CanvasTool::Reroute) toolName = "Reroute";
-        m_statusLabel->setText(QString("Tool active: %1").arg(toolName));
+        m_statusLabel->setText(QString("Tool: %1").arg(toolName));
+        updateStatusInfo();
     });
 
     // 2. Bottom-Left View Controls Bar (Floating bottom-left)
@@ -262,6 +272,7 @@ void MainWindow::setupUI() {
     connect(m_viewControlsBar, &UI::ViewControlsBar::zoomInRequested, this, &MainWindow::onZoomIn);
     connect(m_viewControlsBar, &UI::ViewControlsBar::zoomOutRequested, this, &MainWindow::onZoomOut);
     connect(m_viewControlsBar, &UI::ViewControlsBar::resetZoomRequested, this, &MainWindow::onResetZoom);
+    connect(m_viewControlsBar, &UI::ViewControlsBar::resetCameraRequested, this, &MainWindow::onResetZoom);
     connect(m_viewControlsBar, &UI::ViewControlsBar::frameViewRequested, this, &MainWindow::onFrameAll);
     connect(m_viewControlsBar, &UI::ViewControlsBar::saveProjectRequested, this, &MainWindow::onSaveProject);
     connect(m_viewControlsBar, &UI::ViewControlsBar::loadProjectRequested, this, &MainWindow::onOpenProject);
@@ -275,6 +286,14 @@ void MainWindow::setupUI() {
             m_appHeader->showToast(isVis ? "Media dock hidden" : "Media dock visible", "info");
         }
     });
+
+    connect(m_viewControlsBar, &UI::ViewControlsBar::snapToGridToggled, m_canvasWidget, &UI::CanvasWidget::setSnapToGrid);
+    connect(m_viewControlsBar, &UI::ViewControlsBar::smartGuidesToggled, m_canvasWidget, &UI::CanvasWidget::setSmartGuidesEnabled);
+    connect(m_viewControlsBar, &UI::ViewControlsBar::wireStyleToggled, m_canvasWidget, &UI::CanvasWidget::setOrthogonalWires);
+
+    connect(m_canvasWidget, &UI::CanvasWidget::snapToGridToggled, m_viewControlsBar, &UI::ViewControlsBar::setSnapToGrid);
+    connect(m_canvasWidget, &UI::CanvasWidget::smartGuidesToggled, m_viewControlsBar, &UI::ViewControlsBar::setSmartGuides);
+    connect(m_canvasWidget, &UI::CanvasWidget::wireStyleToggled, m_viewControlsBar, &UI::ViewControlsBar::setOrthogonalWire);
 
     connect(m_viewControlsBar, &UI::ViewControlsBar::zoomSliderChanged, this, [this](float z) {
         m_canvasWidget->getCamera().setZoom(z);
@@ -364,9 +383,54 @@ void MainWindow::setupUI() {
     QStatusBar* sbar = statusBar();
     sbar->hide();
 
-    m_statusLabel = new QLabel("Ready. Drag images onto canvas or paste with Ctrl+V.", this);
-    m_zoomLabel = new QLabel("Zoom: 100%", this);
-    m_entityCountLabel = new QLabel("Entities: 0", this);
+    // 5. Canvas Status HUD (Floating bottom-right indicator)
+    m_canvasStatusHud = new QWidget(m_canvasWidget);
+    m_canvasStatusHud->setAttribute(Qt::WA_StyledBackground, true);
+    m_canvasStatusHud->setStyleSheet(
+        "QWidget {"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #151e2d, stop:1 #0c121c);"
+        "  border: 1px solid #263348;"
+        "  border-top: 1px solid #3d506d;"
+        "  border-radius: 8px;"
+        "}"
+        "QLabel {"
+        "  color: #8395ad;"
+        "  font-size: 11px;"
+        "  font-weight: 500;"
+        "  background: transparent;"
+        "  border: none;"
+        "}"
+    );
+
+    auto* hudShadow = new QGraphicsDropShadowEffect(m_canvasStatusHud);
+    hudShadow->setBlurRadius(20);
+    hudShadow->setColor(QColor(0, 0, 0, 160));
+    hudShadow->setOffset(0, 4);
+    m_canvasStatusHud->setGraphicsEffect(hudShadow);
+
+    auto* hudLayout = new QHBoxLayout(m_canvasStatusHud);
+    hudLayout->setContentsMargins(10, 4, 10, 4);
+    hudLayout->setSpacing(8);
+
+    m_statusLabel = new QLabel("Ready", m_canvasStatusHud);
+    m_statusLabel->setStyleSheet("color: #38bdf8; font-weight: 600; background: transparent; border: none; font-size: 11px;");
+    hudLayout->addWidget(m_statusLabel);
+
+    auto* sep1 = new QLabel("•", m_canvasStatusHud);
+    sep1->setStyleSheet("color: rgba(148, 163, 184, 0.35); background: transparent; border: none; font-size: 10px;");
+    hudLayout->addWidget(sep1);
+
+    m_entityCountLabel = new QLabel("Entities: 0", m_canvasStatusHud);
+    hudLayout->addWidget(m_entityCountLabel);
+
+    auto* sep2 = new QLabel("•", m_canvasStatusHud);
+    sep2->setStyleSheet("color: rgba(148, 163, 184, 0.35); background: transparent; border: none; font-size: 10px;");
+    hudLayout->addWidget(sep2);
+
+    m_zoomLabel = new QLabel("Zoom: 100%", m_canvasStatusHud);
+    hudLayout->addWidget(m_zoomLabel);
+
+    m_canvasStatusHud->adjustSize();
 
     connect(m_canvasWidget, &UI::CanvasWidget::statusMessageChanged, this, [this](const QString& msg) {
         m_statusLabel->setText(msg);
@@ -376,6 +440,7 @@ void MainWindow::setupUI() {
     connect(m_canvasWidget, &UI::CanvasWidget::zoomChanged, this, [this](float zoom) {
         m_zoomLabel->setText(QString("Zoom: %1%").arg(static_cast<int>(zoom * 100.0f)));
         if (m_viewControlsBar) m_viewControlsBar->updateZoom(zoom);
+        updateStatusInfo();
     });
 
     m_canvasWidget->getScene().setOnSceneChanged([this]() {
@@ -495,9 +560,9 @@ void MainWindow::createMenus() {
     // Help Menu
     QMenu* helpMenu = mb->addMenu("&Help");
     helpMenu->addAction("&Controls & Shortcuts...", this, &MainWindow::onShowHelp, QKeySequence::HelpContents);
-    helpMenu->addAction("&About Prompt Modifier", [this]() {
-        QMessageBox::about(this, "About Prompt Modifier Canvas",
-            "<h3>Prompt Modifier - GPU Infinite Canvas</h3>"
+    helpMenu->addAction("&About PromptModifier2", [this]() {
+        QMessageBox::about(this, "About PromptModifier2 Canvas",
+            "<h3>PromptModifier2 - GPU Infinite Canvas (v0.1.0)</h3>"
             "<p>Milestone 1 Architecture Prototype</p>"
             "<p>Native C++20 + Qt 6 + Direct3D 11 GPU-accelerated infinite reference canvas with Google Gemini & Imagen 3 AI integration.</p>");
     });
@@ -525,18 +590,32 @@ void MainWindow::updateStatusInfo() {
     size_t total = m_canvasWidget->getScene().getTotalEntityCount();
     size_t selected = m_canvasWidget->getScene().getSelectedCount();
 
-    if (selected > 0) {
-        m_entityCountLabel->setText(QString("Entities: %1 (%2 selected)").arg(total).arg(selected));
-    } else {
-        m_entityCountLabel->setText(QString("Entities: %1").arg(total));
+    if (m_entityCountLabel) {
+        if (selected > 0) {
+            m_entityCountLabel->setText(QString("Entities: %1 (%2 selected)").arg(total).arg(selected));
+        } else {
+            m_entityCountLabel->setText(QString("Entities: %1").arg(total));
+        }
     }
 
     float zoom = m_canvasWidget->getCamera().getZoom();
-    m_zoomLabel->setText(QString("Zoom: %1%").arg(static_cast<int>(zoom * 100.0f)));
+    if (m_zoomLabel) {
+        m_zoomLabel->setText(QString("Zoom: %1%").arg(static_cast<int>(zoom * 100.0f)));
+    }
+
+    if (m_canvasStatusHud) {
+        m_canvasStatusHud->adjustSize();
+        int canW = m_canvasWidget->width();
+        int canH = m_canvasWidget->height();
+        int hudW = m_canvasStatusHud->width();
+        int hudH = m_canvasStatusHud->height();
+        m_canvasStatusHud->move(canW - hudW - 16, canH - hudH - 16);
+        m_canvasStatusHud->raise();
+    }
 }
 
 void MainWindow::onOpenProject() {
-    QString path = QFileDialog::getOpenFileName(this, "Open Project", "", "Prompt Modifier Project (*.pmproj *.json)");
+    QString path = QFileDialog::getOpenFileName(this, "Open Project", "", "PromptModifier2 Project (*.pmproj *.json)");
     if (!path.isEmpty()) {
         if (Serialization::SceneSerializer::loadFromFile(path.toStdString(), m_canvasWidget->getScene(), m_canvasWidget->getCamera())) {
             m_canvasWidget->getCommandHistory().clear();
@@ -557,7 +636,7 @@ void MainWindow::onOpenProject() {
 
 void MainWindow::onSaveProject() {
     QString defName = m_tabStates[m_activeTabId].filePath.isEmpty() ? "scene.pmproj" : m_tabStates[m_activeTabId].filePath;
-    QString path = QFileDialog::getSaveFileName(this, "Save Project", defName, "Prompt Modifier Project (*.pmproj *.json)");
+    QString path = QFileDialog::getSaveFileName(this, "Save Project", defName, "PromptModifier2 Project (*.pmproj *.json)");
     if (!path.isEmpty()) {
         if (Serialization::SceneSerializer::saveToFile(path.toStdString(), m_canvasWidget->getScene(), m_canvasWidget->getCamera())) {
             m_statusLabel->setText("Project saved: " + path);
@@ -603,8 +682,10 @@ void MainWindow::onFrameAll() {
 }
 
 void MainWindow::onResetZoom() {
+    m_canvasWidget->getCamera().setPosition(0.0f, 0.0f);
     m_canvasWidget->getCamera().setZoom(1.0f);
     emit m_canvasWidget->zoomChanged(1.0f);
+    updateStatusInfo();
 }
 
 void MainWindow::onZoomIn() {
@@ -635,41 +716,82 @@ void MainWindow::onShowHelp() {
 }
 
 void MainWindow::repositionOverlayPanels() {
-    if (!m_canvasWidget) return;
-    int canW = m_canvasWidget->width();
-    int canH = m_canvasWidget->height();
+    if (!m_centralContainer || !m_canvasWidget) return;
+    int winW = m_centralContainer->width();
+    int winH = m_centralContainer->height();
+    if (winW <= 0 || winH <= 0) {
+        winW = width();
+        winH = height();
+    }
+
+    // 1. App Header across the top
+    int topOffset = 0;
+    if (m_appHeader) {
+        m_appHeader->adjustSize();
+        int hdrH = m_appHeader->height();
+        m_appHeader->setGeometry(0, 0, winW, hdrH);
+        m_appHeader->show();
+        m_appHeader->raise();
+        topOffset = hdrH;
+    }
+
+    // 2. Custom Collapsible Menu Bar (if revealed via Alt key)
+    if (m_customMenuBar && m_customMenuBar->isVisible()) {
+        m_customMenuBar->setGeometry(0, topOffset, winW, 28);
+        m_customMenuBar->show();
+        m_customMenuBar->raise();
+        topOffset += 28;
+    }
+
+    // 3. Direct3D 11 Canvas occupies the area below header
+    int canvasH = qMax(100, winH - topOffset);
+    m_canvasWidget->setGeometry(0, topOffset, winW, canvasH);
+    m_canvasWidget->lower();
+
     int bottomMargin = 16;
 
-    // 1. Left Tools Panel
+    // 4. Left Tools Panel (Floating Pill inside Canvas)
     if (m_leftToolsPanel) {
         m_leftToolsPanel->move(16, 16);
         m_leftToolsPanel->show();
         m_leftToolsPanel->raise();
     }
 
-    // 2. View Controls Bar (Bottom Left)
+    // 5. View Controls Bar (Floating Bottom Left Pill inside Canvas)
     if (m_viewControlsBar) {
         m_viewControlsBar->adjustSize();
-        int vcY = canH - m_viewControlsBar->height() - bottomMargin;
-        m_viewControlsBar->move(16, vcY);
+        int vcY = canvasH - m_viewControlsBar->height() - bottomMargin;
+        m_viewControlsBar->move(16, qMax(16, vcY));
         m_viewControlsBar->show();
         m_viewControlsBar->raise();
     }
 
-    // 3. Bottom Node Dock (Centered Bottom)
+    // 6. Bottom Node Dock (Centered Bottom Dock inside Canvas)
     if (m_bottomNodeDock) {
-        m_bottomNodeDock->reposition(canW, canH, bottomMargin);
+        m_bottomNodeDock->reposition(winW, canvasH, bottomMargin);
     }
 
-    // 4. Bottom Media Dock (Bottom Right - only if visible)
+    // 7. Bottom Media Dock (Bottom Right inside Canvas - only if visible)
     if (m_bottomMediaDock && m_bottomMediaDock->isVisible()) {
         int mediaW = 460;
-        int mediaX = canW - mediaW - 16;
-        int mediaY = canH - m_bottomMediaDock->height() - bottomMargin;
+        int mediaX = winW - mediaW - 16;
+        int mediaY = canvasH - m_bottomMediaDock->height() - bottomMargin;
         m_bottomMediaDock->resize(mediaW, m_bottomMediaDock->height());
-        m_bottomMediaDock->move(mediaX, mediaY);
+        m_bottomMediaDock->move(mediaX, qMax(16, mediaY));
         m_bottomMediaDock->show();
         m_bottomMediaDock->raise();
+    }
+
+    // 8. Canvas Status HUD (Floating Bottom Right Badge inside Canvas)
+    if (m_canvasStatusHud) {
+        m_canvasStatusHud->adjustSize();
+        int hudW = m_canvasStatusHud->width();
+        int hudH = m_canvasStatusHud->height();
+        int hudX = winW - hudW - 16;
+        int hudY = canvasH - hudH - bottomMargin;
+        m_canvasStatusHud->move(hudX, qMax(16, hudY));
+        m_canvasStatusHud->show();
+        m_canvasStatusHud->raise();
     }
 }
 
@@ -681,6 +803,26 @@ void MainWindow::resizeEvent(QResizeEvent* event) {
 void MainWindow::showEvent(QShowEvent* event) {
     QMainWindow::showEvent(event);
     repositionOverlayPanels();
+#ifdef _WIN32
+    HWND hwnd = reinterpret_cast<HWND>(winId());
+    int cornerPreference = 2; // DWMWCP_ROUND
+    DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &cornerPreference, sizeof(cornerPreference));
+    COLORREF darkBorder = RGB(0x28, 0x37, 0x4d);
+    DwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */, &darkBorder, sizeof(darkBorder));
+#endif
+}
+
+void MainWindow::changeEvent(QEvent* event) {
+    if (event->type() == QEvent::WindowStateChange) {
+        if (m_centralContainer) {
+            if (isMaximized() || isFullScreen()) {
+                m_centralContainer->setStyleSheet("#centralContainer { background-color: #0b0f17; border: none; border-radius: 0px; }");
+            } else {
+                m_centralContainer->setStyleSheet("#centralContainer { background-color: #0b0f17; border: 1px solid #28374d; border-radius: 10px; }");
+            }
+        }
+    }
+    QMainWindow::changeEvent(event);
 }
 
 void MainWindow::onExportCanvasImage() {
@@ -693,7 +835,7 @@ void MainWindow::onExportCanvasImage() {
 
 void MainWindow::onAutosaveTick() {
     if (!m_canvasWidget) return;
-    QString autoDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/PromptModifier/Autosave";
+    QString autoDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/PromptModifier2/Autosave";
     QDir().mkpath(autoDir);
     QString autoPath = autoDir + "/session_autosave.pmproj";
     Serialization::SceneSerializer::saveToFile(autoPath.toStdString(), m_canvasWidget->getScene(), m_canvasWidget->getCamera());
@@ -826,12 +968,42 @@ void MainWindow::keyPressEvent(QKeyEvent* event) {
     QMainWindow::keyPressEvent(event);
 }
 
+void MainWindow::updateBorderHover(bool hovered) {
+    if (m_isBorderHovered == hovered) return;
+    m_isBorderHovered = hovered;
+    if (isMaximized() || isFullScreen()) {
+        if (m_centralContainer) {
+            m_centralContainer->setStyleSheet("#centralContainer { background-color: #0b0f17; border: none; border-radius: 0px; }");
+        }
+        return;
+    }
+    if (!m_centralContainer) return;
+    if (hovered) {
+        m_centralContainer->setStyleSheet(
+            "#centralContainer {"
+            "  background-color: #0b0f17;"
+            "  border: 1.5px solid #00d2ff;"
+            "  border-radius: 10px;"
+            "}"
+        );
+    } else {
+        m_centralContainer->setStyleSheet(
+            "#centralContainer {"
+            "  background-color: #0b0f17;"
+            "  border: 1px solid #28374d;"
+            "  border-radius: 10px;"
+            "}"
+        );
+    }
+}
+
 bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr* result) {
 #ifdef _WIN32
     if (eventType == "windows_generic_MSG") {
         MSG* msg = static_cast<MSG*>(message);
         if (msg->message == WM_NCHITTEST) {
             if (isMaximized() || isFullScreen()) {
+                updateBorderHover(false);
                 return false;
             }
 
@@ -846,14 +1018,21 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
             bool top = localPos.y() <= border;
             bool bottom = localPos.y() >= height() - border;
 
-            if (top && left) { *result = HTTOPLEFT; return true; }
-            if (top && right) { *result = HTTOPRIGHT; return true; }
-            if (bottom && left) { *result = HTBOTTOMLEFT; return true; }
-            if (bottom && right) { *result = HTBOTTOMRIGHT; return true; }
-            if (left) { *result = HTLEFT; return true; }
-            if (right) { *result = HTRIGHT; return true; }
-            if (top) { *result = HTTOP; return true; }
-            if (bottom) { *result = HTBOTTOM; return true; }
+            if (left || right || top || bottom) {
+                updateBorderHover(true);
+                if (top && left) { *result = HTTOPLEFT; return true; }
+                if (top && right) { *result = HTTOPRIGHT; return true; }
+                if (bottom && left) { *result = HTBOTTOMLEFT; return true; }
+                if (bottom && right) { *result = HTBOTTOMRIGHT; return true; }
+                if (left) { *result = HTLEFT; return true; }
+                if (right) { *result = HTRIGHT; return true; }
+                if (top) { *result = HTTOP; return true; }
+                if (bottom) { *result = HTBOTTOM; return true; }
+            } else {
+                updateBorderHover(false);
+            }
+        } else if (msg->message == WM_NCMOUSELEAVE || msg->message == WM_MOUSELEAVE) {
+            updateBorderHover(false);
         }
     }
 #endif

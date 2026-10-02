@@ -49,6 +49,10 @@ public:
     // Pure white 1x1 texture for solid color rendering & wires
     ID3D11ShaderResourceView* getWhiteSRV() const { return m_whiteSRV.Get(); }
 
+    // High-res circular port textures
+    ID3D11ShaderResourceView* getPortNormalSRV() const { return m_portNormalSRV.Get(); }
+    ID3D11ShaderResourceView* getPortHoveredSRV() const { return m_portHoveredSRV.Get(); }
+
     // Memory stats
     size_t getLoadedTextureCount() const { return m_textures.size(); }
     size_t getTotalVRAMBytes() const { return m_totalVramBytes; }
@@ -62,6 +66,7 @@ public:
 
 private:
     bool createPlaceholderTexture();
+    bool createPortTextures();
 
     ID3D11Device* m_device{nullptr};
     ID3D11DeviceContext* m_context{nullptr};
@@ -71,6 +76,12 @@ private:
 
     ComPtr<ID3D11ShaderResourceView> m_whiteSRV;
     ComPtr<ID3D11Texture2D> m_whiteTexture;
+
+    ComPtr<ID3D11ShaderResourceView> m_portNormalSRV;
+    ComPtr<ID3D11Texture2D> m_portNormalTexture;
+
+    ComPtr<ID3D11ShaderResourceView> m_portHoveredSRV;
+    ComPtr<ID3D11Texture2D> m_portHoveredTexture;
 
     std::unordered_map<std::string, TextureResource> m_textures;
     size_t m_totalVramBytes{0};

@@ -12,6 +12,8 @@
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QScrollArea>
+#include <QMouseEvent>
+#include <QPoint>
 #include <vector>
 
 namespace UI {
@@ -37,6 +39,11 @@ public:
 signals:
     void restoreToCanvasRequested(const QString& imagePath, const QString& prompt);
 
+protected:
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+
 private slots:
     void onSearchChanged(const QString& query);
     void onClearHistory();
@@ -53,6 +60,9 @@ private:
     QLabel* m_statsLabel{nullptr};
     QPushButton* m_clearBtn{nullptr};
     QPushButton* m_closeBtn{nullptr};
+
+    QPoint m_dragPos;
+    bool m_isDragging{false};
 };
 
 } // namespace UI

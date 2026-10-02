@@ -5,9 +5,9 @@ namespace App {
 
 Application::Application(int& argc, char** argv)
     : QApplication(argc, argv) {
-    setApplicationName("Prompt Modifier");
-    setApplicationVersion("2.0-native");
-    setOrganizationName("PromptModifier");
+    setApplicationName("PromptModifier2");
+    setApplicationVersion("0.1.0");
+    setOrganizationName("PromptModifier2");
 }
 
 bool Application::initialize() {

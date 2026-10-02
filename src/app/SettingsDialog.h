@@ -17,6 +17,9 @@
 #include <QGridLayout>
 #include <QGroupBox>
 
+#include <QMouseEvent>
+#include <QPoint>
+
 namespace UI {
 
 class SettingsDialog : public QDialog {
@@ -25,6 +28,11 @@ class SettingsDialog : public QDialog {
 public:
     explicit SettingsDialog(QWidget* parent = nullptr);
     ~SettingsDialog() override = default;
+
+protected:
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
 
 private slots:
     void onSaveAndClose();
@@ -86,6 +94,9 @@ private:
     // Action buttons
     QPushButton* m_saveBtn{nullptr};
     QPushButton* m_cancelBtn{nullptr};
+
+    QPoint m_dragPos;
+    bool m_isDragging{false};
 };
 
 } // namespace UI

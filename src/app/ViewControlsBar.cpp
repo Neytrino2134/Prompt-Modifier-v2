@@ -1,5 +1,6 @@
 #include "ViewControlsBar.h"
 #include <QFrame>
+#include <QGraphicsDropShadowEffect>
 #include <cmath>
 
 namespace UI {
@@ -14,13 +15,15 @@ void ViewControlsBar::setupUi() {
     setObjectName("ViewControlsBar");
     setStyleSheet(
         "QWidget#ViewControlsBar {"
-        "  background-color: #0f172a;"
-        "  border: 1px solid #2d374b;"
-        "  border-radius: 8px;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #151e2d, stop:0.5 #101723, stop:1 #0c121c);"
+        "  border: 1px solid #263348;"
+        "  border-top: 1px solid #3d506d;"
+        "  border-radius: 10px;"
         "}"
         "QPushButton {"
-        "  background-color: #1e293b;"
-        "  border: 1px solid #334155;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
+        "  border: 1px solid #28374d;"
+        "  border-top: 1px solid #3d5272;"
         "  border-radius: 6px;"
         "  min-width: 28px;"
         "  max-width: 28px;"
@@ -29,33 +32,36 @@ void ViewControlsBar::setupUi() {
         "  padding: 0px;"
         "}"
         "QPushButton:hover {"
-        "  background-color: #2d384e;"
-        "  border-color: #38bdf8;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #283952, stop:1 #1b2637);"
+        "  border: 1px solid #38bdf8;"
+        "  border-top: 1px solid #7dd3fc;"
         "}"
         "QPushButton:checked {"
-        "  background-color: #0284c7;"
-        "  border-color: #38bdf8;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #0284c7, stop:1 #0369a1);"
+        "  border: 1px solid #38bdf8;"
+        "  border-top: 1px solid #7dd3fc;"
         "}"
         "QPushButton#trashBtn:hover {"
-        "  background-color: rgba(239, 68, 68, 0.25);"
+        "  background-color: rgba(239, 68, 68, 0.35);"
         "  border-color: #f87171;"
         "}"
         "QLabel#zoomBadge {"
-        "  background-color: #1e293b;"
-        "  color: #cbd5e1;"
-        "  border: 1px solid #334155;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
+        "  color: #f1f5f9;"
+        "  border: 1px solid #28374d;"
+        "  border-top: 1px solid #3d5272;"
         "  border-radius: 6px;"
         "  font-size: 11px;"
         "  font-weight: 700;"
         "  font-family: 'Segoe UI', monospace;"
-        "  min-width: 36px;"
-        "  max-width: 36px;"
+        "  min-width: 38px;"
+        "  max-width: 38px;"
         "  min-height: 26px;"
         "  max-height: 26px;"
         "}"
         "QSlider::groove:horizontal {"
         "  height: 4px;"
-        "  background: #334155;"
+        "  background: rgba(255, 255, 255, 0.12);"
         "  border-radius: 2px;"
         "}"
         "QSlider::sub-page:horizontal {"
@@ -64,14 +70,20 @@ void ViewControlsBar::setupUi() {
         "}"
         "QSlider::handle:horizontal {"
         "  background: #0ea5e9;"
-        "  border: 1px solid #38bdf8;"
-        "  width: 12px;"
-        "  height: 12px;"
-        "  margin-top: -4px;"
-        "  margin-bottom: -4px;"
-        "  border-radius: 6px;"
+        "  border: 1.5px solid #38bdf8;"
+        "  width: 14px;"
+        "  height: 14px;"
+        "  margin-top: -5px;"
+        "  margin-bottom: -5px;"
+        "  border-radius: 7px;"
         "}"
     );
+
+    auto* shadow = new QGraphicsDropShadowEffect(this);
+    shadow->setBlurRadius(28);
+    shadow->setColor(QColor(0, 0, 0, 180));
+    shadow->setOffset(0, 6);
+    setGraphicsEffect(shadow);
 
     auto* rootLayout = new QHBoxLayout(this);
     rootLayout->setContentsMargins(4, 4, 4, 4);
@@ -102,14 +114,14 @@ void ViewControlsBar::setupUi() {
     contentLayout->setContentsMargins(0, 0, 0, 0);
     contentLayout->setSpacing(4);
 
-    // Preview button
-    m_previewBtn = new QPushButton(m_contentWidget);
-    m_previewBtn->setIcon(VectorIcons::get(IconType::Eye, 15, "#cbd5e1", "#ffffff", "#38bdf8"));
-    m_previewBtn->setIconSize(QSize(15, 15));
-    m_previewBtn->setToolTip("Toggle Bottom Media Dock");
-    m_previewBtn->setCursor(Qt::PointingHandCursor);
-    connect(m_previewBtn, &QPushButton::clicked, this, &ViewControlsBar::previewToggled);
-    contentLayout->addWidget(m_previewBtn);
+    // Reset Camera Position (Eye button)
+    m_resetCameraBtn = new QPushButton(m_contentWidget);
+    m_resetCameraBtn->setIcon(VectorIcons::get(IconType::Eye, 15, "#cbd5e1", "#ffffff", "#38bdf8"));
+    m_resetCameraBtn->setIconSize(QSize(15, 15));
+    m_resetCameraBtn->setToolTip("Reset Camera Position");
+    m_resetCameraBtn->setCursor(Qt::PointingHandCursor);
+    connect(m_resetCameraBtn, &QPushButton::clicked, this, &ViewControlsBar::resetCameraRequested);
+    contentLayout->addWidget(m_resetCameraBtn);
 
     // Zoom Out (-)
     auto* zoomOutBtn = new QPushButton(m_contentWidget);
@@ -146,29 +158,31 @@ void ViewControlsBar::setupUi() {
 
     // Separator 1
     auto* sep1 = new QFrame(m_contentWidget);
-    sep1->setFrameShape(QFrame::VLine);
-    sep1->setStyleSheet("background-color: #334155; max-width: 1px; margin: 3px 1px;");
+    sep1->setFrameShape(QFrame::NoFrame);
+    sep1->setStyleSheet("background-color: #26354a; max-width: 1px; min-width: 1px; margin: 3px 2px; border: none;");
     contentLayout->addWidget(sep1);
 
-    // Snap to Grid
+    // Snap to Grid (Shift+W)
     m_snapBtn = new QPushButton(m_contentWidget);
     m_snapBtn->setIcon(VectorIcons::get(IconType::GridDots, 14, "#cbd5e1", "#ffffff", "#38bdf8"));
     m_snapBtn->setIconSize(QSize(14, 14));
-    m_snapBtn->setToolTip("Toggle Snap to Grid (Shift G)");
+    m_snapBtn->setToolTip("Snap to Grid (Shift+W)");
     m_snapBtn->setCheckable(true);
     m_snapBtn->setChecked(true);
     m_snapBtn->setCursor(Qt::PointingHandCursor);
     connect(m_snapBtn, &QPushButton::toggled, this, &ViewControlsBar::snapToGridToggled);
     contentLayout->addWidget(m_snapBtn);
 
-    // Center View / Frame All
-    m_frameBtn = new QPushButton(m_contentWidget);
-    m_frameBtn->setIcon(VectorIcons::get(IconType::Crosshair, 14, "#cbd5e1", "#ffffff", "#38bdf8"));
-    m_frameBtn->setIconSize(QSize(14, 14));
-    m_frameBtn->setToolTip("Frame Selection / All (F)");
-    m_frameBtn->setCursor(Qt::PointingHandCursor);
-    connect(m_frameBtn, &QPushButton::clicked, this, &ViewControlsBar::frameViewRequested);
-    contentLayout->addWidget(m_frameBtn);
+    // Smart Guides Magnet (Shift+L)
+    m_smartGuidesBtn = new QPushButton(m_contentWidget);
+    m_smartGuidesBtn->setIcon(VectorIcons::get(IconType::Crosshair, 14, "#cbd5e1", "#ffffff", "#38bdf8"));
+    m_smartGuidesBtn->setIconSize(QSize(14, 14));
+    m_smartGuidesBtn->setToolTip("Smart Guides (Magnet) (Shift+L)");
+    m_smartGuidesBtn->setCheckable(true);
+    m_smartGuidesBtn->setChecked(true);
+    m_smartGuidesBtn->setCursor(Qt::PointingHandCursor);
+    connect(m_smartGuidesBtn, &QPushButton::toggled, this, &ViewControlsBar::smartGuidesToggled);
+    contentLayout->addWidget(m_smartGuidesBtn);
 
     // Spline vs Orthogonal Wire
     m_wireGroup = new QButtonGroup(m_contentWidget);
@@ -177,7 +191,7 @@ void ViewControlsBar::setupUi() {
     m_splineWireBtn = new QPushButton(m_contentWidget);
     m_splineWireBtn->setIcon(VectorIcons::get(IconType::SplineWire, 14, "#cbd5e1", "#ffffff", "#38bdf8"));
     m_splineWireBtn->setIconSize(QSize(14, 14));
-    m_splineWireBtn->setToolTip("Curved Spline Connections");
+    m_splineWireBtn->setToolTip("Spaghetti Lines (Shift+E)");
     m_splineWireBtn->setCheckable(true);
     m_splineWireBtn->setChecked(true);
     m_splineWireBtn->setCursor(Qt::PointingHandCursor);
@@ -187,7 +201,7 @@ void ViewControlsBar::setupUi() {
     m_orthoWireBtn = new QPushButton(m_contentWidget);
     m_orthoWireBtn->setIcon(VectorIcons::get(IconType::OrthogonalWire, 14, "#cbd5e1", "#ffffff", "#38bdf8"));
     m_orthoWireBtn->setIconSize(QSize(14, 14));
-    m_orthoWireBtn->setToolTip("Orthogonal / Stepped Connections");
+    m_orthoWireBtn->setToolTip("Orthogonal Lines (Shift+E)");
     m_orthoWireBtn->setCheckable(true);
     m_orthoWireBtn->setCursor(Qt::PointingHandCursor);
     m_wireGroup->addButton(m_orthoWireBtn);
@@ -226,6 +240,30 @@ void ViewControlsBar::updateZoom(float zoom) {
     m_zoomSlider->setValue(std::clamp(val, 10, 300));
     m_zoomLabel->setText(QString("%1%").arg(val));
     m_isUpdatingSlider = false;
+}
+
+void ViewControlsBar::setSnapToGrid(bool enabled) {
+    if (m_snapBtn && m_snapBtn->isChecked() != enabled) {
+        m_snapBtn->blockSignals(true);
+        m_snapBtn->setChecked(enabled);
+        m_snapBtn->blockSignals(false);
+    }
+}
+
+void ViewControlsBar::setSmartGuides(bool enabled) {
+    if (m_smartGuidesBtn && m_smartGuidesBtn->isChecked() != enabled) {
+        m_smartGuidesBtn->blockSignals(true);
+        m_smartGuidesBtn->setChecked(enabled);
+        m_smartGuidesBtn->blockSignals(false);
+    }
+}
+
+void ViewControlsBar::setOrthogonalWire(bool orthogonal) {
+    if (orthogonal) {
+        if (m_orthoWireBtn) m_orthoWireBtn->setChecked(true);
+    } else {
+        if (m_splineWireBtn) m_splineWireBtn->setChecked(true);
+    }
 }
 
 } // namespace UI

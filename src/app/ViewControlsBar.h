@@ -22,14 +22,19 @@ public:
     ~ViewControlsBar() override = default;
 
     void updateZoom(float zoom);
+    void setSnapToGrid(bool enabled);
+    void setSmartGuides(bool enabled);
+    void setOrthogonalWire(bool orthogonal);
 
 signals:
     void zoomInRequested();
     void zoomOutRequested();
     void zoomSliderChanged(float zoom);
     void resetZoomRequested();
+    void resetCameraRequested();
     void frameViewRequested();
     void snapToGridToggled(bool enabled);
+    void smartGuidesToggled(bool enabled);
     void wireStyleToggled(bool orthogonal);
     void saveProjectRequested();
     void loadProjectRequested();
@@ -42,12 +47,12 @@ private:
 
     QPushButton* m_collapseBtn{nullptr};
     QWidget* m_contentWidget{nullptr};
-    QPushButton* m_previewBtn{nullptr};
+    QPushButton* m_resetCameraBtn{nullptr};
     QPushButton* m_frameBtn{nullptr};
     QSlider* m_zoomSlider{nullptr};
     QLabel* m_zoomLabel{nullptr};
     QPushButton* m_snapBtn{nullptr};
-    QPushButton* m_crosshairBtn{nullptr};
+    QPushButton* m_smartGuidesBtn{nullptr};
     QPushButton* m_splineWireBtn{nullptr};
     QPushButton* m_orthoWireBtn{nullptr};
     QPushButton* m_clearBtn{nullptr};

@@ -13,6 +13,14 @@
 #include "../services/AudioService.h"
 #include "../serialization/SceneSerializer.h"
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <windowsx.h>
+#endif
+
 #include <QMenu>
 #include <QMouseEvent>
 #include <QWheelEvent>
@@ -29,6 +37,7 @@
 #include <QInputDialog>
 #include <cmath>
 #include <iostream>
+#include <QPlainTextEdit>
 
 namespace UI {
 
@@ -40,6 +49,35 @@ CanvasWidget::CanvasWidget(QWidget* parent)
     setFocusPolicy(Qt::StrongFocus);
     setAcceptDrops(true);
     setMouseTracking(true);
+
+    m_inlineEditor = new QPlainTextEdit(this);
+    m_inlineEditor->hide();
+    m_inlineEditor->setPlaceholderText("Type your notes here...");
+    m_inlineEditor->setStyleSheet(
+        "QPlainTextEdit {"
+        "  background-color: #0f172a;"
+        "  color: #f1f5f9;"
+        "  border: 1.5px solid #00d2ff;"
+        "  border-radius: 5px;"
+        "  padding: 6px;"
+        "  font-family: 'Segoe UI', sans-serif;"
+        "  font-size: 12px;"
+        "  selection-background-color: #00d2ff;"
+        "  selection-color: #0f172a;"
+        "}"
+    );
+    m_inlineEditor->installEventFilter(this);
+    connect(m_inlineEditor, &QPlainTextEdit::textChanged, this, [this]() {
+        if (m_editingNodeId != 0) {
+            auto ent = m_scene.getEntity(m_editingNodeId);
+            auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
+            if (node) {
+                node->setContentText(m_inlineEditor->toPlainText().toStdString());
+                node->markDirty();
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            }
+        }
+    });
 
     m_d3dDevice = std::make_unique<Rendering::D3D11Device>();
     m_shaderManager = std::make_unique<Rendering::ShaderManager>();
@@ -103,6 +141,46 @@ void CanvasWidget::resizeEvent(QResizeEvent* event) {
         uint32_t w = static_cast<uint32_t>(std::max(1, width()));
         uint32_t h = static_cast<uint32_t>(std::max(1, height()));
         m_d3dDevice->resize(w, h);
+
+        if (event->oldSize().isValid() && event->oldSize().width() > 0 && event->oldSize().height() > 0) {
+            float deltaW = static_cast<float>(event->size().width() - event->oldSize().width());
+            float deltaH = static_cast<float>(event->size().height() - event->oldSize().height());
+            float zoom = m_camera.getZoom();
+            if (zoom > 0.0001f) {
+                // Keep the canvas content statically pinned in screen coordinates relative to top-left
+                m_camera.pan(-deltaW * 0.5f, -deltaH * 0.5f);
+            }
+        }
+
+        // Render immediately so live resizing never stretches or distorts the canvas
+        onRenderTick();
+    }
+}
+
+void CanvasWidget::setSnapToGrid(bool enabled) {
+    if (m_snapToGrid != enabled) {
+        m_snapToGrid = enabled;
+        emit snapToGridToggled(m_snapToGrid);
+    }
+}
+
+void CanvasWidget::setSmartGuidesEnabled(bool enabled) {
+    if (m_smartGuidesEnabled != enabled) {
+        m_smartGuidesEnabled = enabled;
+        if (!m_smartGuidesEnabled) {
+            m_activeSmartGuides.clear();
+        }
+        emit smartGuidesToggled(m_smartGuidesEnabled);
+    }
+}
+
+void CanvasWidget::setOrthogonalWires(bool orthogonal) {
+    if (m_orthogonalWires != orthogonal) {
+        m_orthogonalWires = orthogonal;
+        if (m_imageRenderer) {
+            m_imageRenderer->setWireStyleOrthogonal(m_orthogonalWires);
+        }
+        emit wireStyleToggled(m_orthogonalWires);
     }
 }
 
@@ -124,6 +202,8 @@ void CanvasWidget::onRenderTick() {
         const Canvas::Point2D* wireStartPtr = m_isConnecting ? &m_connectingStartWorldPos : nullptr;
         const Canvas::Point2D* wireEndPtr = m_isConnecting ? &m_connectingCurrentWorldPos : nullptr;
         const DirectX::XMFLOAT4* wireColPtr = m_isConnecting ? &m_connectingColor : nullptr;
+        const std::vector<Rendering::SmartGuide>* guidesPtr = (!m_activeSmartGuides.empty()) ? &m_activeSmartGuides : nullptr;
+        const std::vector<Rendering::GlassOverlay>* glassPtr = (!m_glassOverlays.empty()) ? &m_glassOverlays : nullptr;
 
         m_imageRenderer->updateFps(m_currentFps, m_currentFrameTimeMs);
         m_imageRenderer->render(
@@ -134,11 +214,110 @@ void CanvasWidget::onRenderTick() {
             marqueePtr,
             wireStartPtr,
             wireEndPtr,
-            wireColPtr
+            wireColPtr,
+            m_hoveredNodeId,
+            m_hoveredPortId,
+            guidesPtr,
+            glassPtr
         );
 
         m_d3dDevice->endFrame(true);
     }
+}
+
+bool CanvasWidget::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == m_inlineEditor) {
+        if (event->type() == QEvent::KeyPress) {
+            auto ke = static_cast<QKeyEvent*>(event);
+            if (ke->key() == Qt::Key_Escape || (ke->key() == Qt::Key_Return && (ke->modifiers() & Qt::ControlModifier))) {
+                finishInlineTextEdit();
+                return true;
+            }
+        } else if (event->type() == QEvent::FocusOut) {
+            finishInlineTextEdit();
+        }
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+void CanvasWidget::startInlineTextEdit(const std::shared_ptr<Canvas::NodeEntity>& node) {
+    if (!node || node->isCollapsed()) return;
+    m_editingNodeId = node->getId();
+    m_inlineEditor->setPlainText(QString::fromStdString(node->getContentText()));
+    m_inlineEditor->show();
+    m_inlineEditor->raise();
+    updateInlineEditorGeometry();
+    m_inlineEditor->setFocus();
+    QTextCursor cur = m_inlineEditor->textCursor();
+    cur.movePosition(QTextCursor::End);
+    m_inlineEditor->setTextCursor(cur);
+}
+
+void CanvasWidget::finishInlineTextEdit() {
+    if (m_editingNodeId != 0) {
+        auto ent = m_scene.getEntity(m_editingNodeId);
+        auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
+        if (node && m_inlineEditor) {
+            node->setContentText(m_inlineEditor->toPlainText().toStdString());
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        }
+        m_editingNodeId = 0;
+    }
+    if (m_inlineEditor) {
+        m_inlineEditor->hide();
+    }
+    setFocus();
+}
+
+void CanvasWidget::updateInlineEditorGeometry() {
+    if (!m_inlineEditor || m_editingNodeId == 0) return;
+    auto ent = m_scene.getEntity(m_editingNodeId);
+    auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
+    if (!node || node->isCollapsed()) {
+        m_inlineEditor->hide();
+        return;
+    }
+
+    float w = static_cast<float>(width());
+    float h = static_cast<float>(height());
+    float hdrH = node->getHeaderHeight();
+    float libH = (node->getKind() == Canvas::NodeKind::TextInput) ? 26.0f : 0.0f;
+    float textRelY = 2.0f + hdrH + 6.0f + (libH > 0.0f ? (libH + 6.0f) : 0.0f);
+    float textRelX = 10.0f;
+    float textRelW = std::max(60.0f, node->getBounds().width - 20.0f);
+    float textRelH = std::max(30.0f, node->getBounds().height - textRelY - 10.0f);
+
+    float textWorldX = node->getBounds().x + textRelX;
+    float textWorldY = node->getBounds().y + textRelY;
+
+    Canvas::Point2D tl = m_camera.worldToScreen(textWorldX, textWorldY, w, h);
+    Canvas::Point2D br = m_camera.worldToScreen(textWorldX + textRelW, textWorldY + textRelH, w, h);
+
+    int gx = static_cast<int>(std::round(tl.x));
+    int gy = static_cast<int>(std::round(tl.y));
+    int gw = static_cast<int>(std::round(br.x - tl.x));
+    int gh = static_cast<int>(std::round(br.y - tl.y));
+
+    float currentZoom = m_camera.getZoom();
+    int fontSize = std::clamp(static_cast<int>(std::round(11.0f * currentZoom)), 8, 36);
+    int pad = std::clamp(static_cast<int>(std::round(6.0f * currentZoom)), 3, 14);
+
+    m_inlineEditor->setStyleSheet(QString(
+        "QPlainTextEdit {"
+        "  background-color: #0f1520;"
+        "  color: #e2e8f0;"
+        "  border: 1.5px solid #00d2ff;"
+        "  border-radius: 5px;"
+        "  padding: %1px;"
+        "  font-family: 'Segoe UI', sans-serif;"
+        "  font-size: %2px;"
+        "  selection-background-color: #0284c7;"
+        "  selection-color: #ffffff;"
+        "}"
+    ).arg(pad).arg(fontSize));
+
+    m_inlineEditor->setGeometry(gx, gy, std::max(20, gw), std::max(20, gh));
 }
 
 #ifdef _WIN32
@@ -183,7 +362,7 @@ void CanvasWidget::setActiveTool(CanvasTool tool) {
 
 void CanvasWidget::paintEvent(QPaintEvent* event) {
     Q_UNUSED(event);
-    // Direct3D 11 renders directly to the native HWND swap chain in onRenderTick()
+    onRenderTick();
 }
 
 void CanvasWidget::calculateFps() {
@@ -203,6 +382,14 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
     float h = static_cast<float>(height());
     Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()), static_cast<float>(event->pos().y()), w, h);
 
+    // If inline editor is active and user clicked outside it, finish editing
+    if (m_inlineEditor && m_inlineEditor->isVisible()) {
+        QPoint screenPos = event->pos();
+        if (!m_inlineEditor->geometry().contains(screenPos)) {
+            finishInlineTextEdit();
+        }
+    }
+
     // 1. Right Click -> Context Menu (Add Node Palette)
     if (event->button() == Qt::RightButton) {
         showContextMenu(event->pos(), worldPos);
@@ -216,7 +403,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
         return;
     }
 
-    // 3. Left Mouse Button -> Tool Actions
+    // 3. Left Mouse Button -> Tool Actions & Entity Interactions
     if (event->button() == Qt::LeftButton) {
         // Cutter Tool: Start laser slice
         if (m_currentTool == CanvasTool::Cutter) {
@@ -245,7 +432,26 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
             return;
         }
 
-        // Edit Tool: Check port connection wire dragging
+        // Check bottom-right corner resize on all entities
+        for (const auto& ent : m_scene.getAllEntities()) {
+            auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent.second);
+            if (node && !node->isCollapsed() && node->getKind() != Canvas::NodeKind::RerouteDot) {
+                float rx = node->getBounds().x + node->getBounds().width;
+                float ry = node->getBounds().y + node->getBounds().height;
+                if (std::abs(worldPos.x - rx) <= 16.0f && std::abs(worldPos.y - ry) <= 16.0f) {
+                    m_isResizingNode = true;
+                    m_resizingNodeId = node->getId();
+                    m_resizeStartWorldPos = worldPos;
+                    m_resizeInitialBounds = node->getBounds();
+                    m_scene.select(node->getId(), true);
+                    m_scene.bringToFront(node->getId());
+                    setCursor(Qt::SizeFDiagCursor);
+                    return;
+                }
+            }
+        }
+
+        // Check port connection wire dragging
         auto nearby = m_scene.queryInRect(Canvas::Rect{worldPos.x - 30.0f, worldPos.y - 30.0f, 60.0f, 60.0f});
         for (const auto& ent : nearby) {
             auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
@@ -258,6 +464,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                     m_connectingStartWorldPos = node->getPortWorldPosition(hitPort->id);
                     m_connectingCurrentWorldPos = worldPos;
                     m_connectingColor = hitPort->getColor();
+                    setCursor(Qt::CrossCursor);
                     return;
                 }
             }
@@ -279,17 +486,15 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                 m_scene.bringToFront(hitEntity->getId());
             }
 
-            // In-node UI Interactive Sub-zone clicks
             auto hitNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
             if (hitNode && !isCtrl && !isShift) {
                 float localX = worldPos.x - hitNode->getBounds().x;
                 float localY = worldPos.y - hitNode->getBounds().y;
                 float nw = hitNode->getBounds().width;
-                float nh = hitNode->getBounds().height;
-                float hdrH = 28.0f;
+                float hdrH = hitNode->getHeaderHeight();
 
-                // 1. Header Controls Click Detection (localY <= hdrH)
-                if (localY >= 2.0f && localY <= hdrH) {
+                // 1. Header Controls & Dragging (localY <= hdrH)
+                if (localY <= hdrH) {
                     // Left side: Collapse Chevron (x: 6..20)
                     if (localX >= 6.0f && localX <= 20.0f) {
                         hitNode->setCollapsed(!hitNode->isCollapsed());
@@ -408,21 +613,72 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                             }
                         }
                     }
+
+                    // Clicking on header drag area -> initiate dragging
+                    m_isDraggingEntities = true;
+                    m_dragStartWorldPos = worldPos;
+                    m_draggingInitialPositions.clear();
+
+                    auto selected = m_scene.getSelectedEntities();
+                    for (const auto& sEnt : selected) {
+                        m_draggingInitialPositions.push_back({
+                            sEnt->getId(),
+                            Canvas::Point2D{sEnt->getBounds().x, sEnt->getBounds().y}
+                        });
+                    }
+                    return;
                 }
 
-                float contentY = 2 + hdrH + 6.0f;
-                float contentW = nw - 20.0f;
-                float contentH = nh - hdrH - 16.0f;
+                // 2. Node Body Interactions (localY > hdrH -> NO DRAGGING!)
+                if (hitNode->getKind() == Canvas::NodeKind::TextInput) {
+                    if (localY <= hdrH + 34.0f) {
+                        // Check Library Toolbar buttons
+                        // Mic (x >= nw - 24)
+                        if (localX >= nw - 24.0f) {
+                            emit statusMessageChanged("Dictation recording started...");
+                            return;
+                        }
+                        // Random Word (x >= nw - 42 && x <= nw - 24)
+                        if (localX >= nw - 42.0f && localX <= nw - 24.0f) {
+                            static const std::vector<std::string> keywords = {
+                                "cyberpunk samurai", "neon city rain reflections", "8k resolution", "cinematic lighting",
+                                "octane render", "photorealistic", "volumetric fog", "dramatic lighting", "hyperdetailed",
+                                "unreal engine 5", "concept art", "matte painting", "masterpiece"
+                            };
+                            static size_t kwIdx = 0;
+                            std::string kw = keywords[kwIdx % keywords.size()];
+                            kwIdx++;
 
-                if (hitNode->getKind() == Canvas::NodeKind::ImageEditor) {
-                    float slotW = (contentW - 32.0f) * 0.5f;
+                            std::string cur = hitNode->getContentText();
+                            if (!cur.empty()) cur += ", ";
+                            cur += kw;
+                            hitNode->setContentText(cur);
+                            hitNode->markDirty();
+                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                            emit statusMessageChanged("Added creative keyword: " + QString::fromStdString(kw));
+                            return;
+                        }
+                        // Add to Library (x >= nw - 62 && x <= nw - 44)
+                        if (localX >= nw - 62.0f && localX <= nw - 44.0f) {
+                            emit statusMessageChanged("Saved prompt to Library");
+                            return;
+                        }
+                        // Library Dropdown (left side)
+                        if (localX <= 110.0f) {
+                            emit statusMessageChanged("Opened Prompt Library");
+                            return;
+                        }
+                    } else {
+                        // Single click on Text Area -> Start inline text editing!
+                        startInlineTextEdit(hitNode);
+                        return;
+                    }
+                } else if (hitNode->getKind() == Canvas::NodeKind::ImageEditor) {
+                    float slotW = (nw - 32.0f) * 0.5f;
                     float slotH = 90.0f;
-                    QRectF slotARect(20, contentY + 12, slotW, slotH);
-                    QRectF slotBRect(20 + slotW + 12, contentY + 12, slotW, slotH);
-                    float promptY = contentY + slotH + 20.0f;
-                    float badgeY = promptY + 52.0f;
-                    float btnY = badgeY + 26.0f;
-                    QRectF editBtn(20, btnY, contentW - 16, 36);
+                    QRectF slotARect(20, hdrH + 12, slotW, slotH);
+                    QRectF slotBRect(20 + slotW + 12, hdrH + 12, slotW, slotH);
+                    QRectF editBtn(20, hitNode->getBounds().height - 42.0f, nw - 40.0f, 34.0f);
 
                     if (slotARect.contains(localX, localY)) {
                         QString selFile = QFileDialog::getOpenFileName(this, "Select Image for Slot A (Source)", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
@@ -443,32 +699,34 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                     } else if (editBtn.contains(localX, localY)) {
                         openImageEditorForNode(hitNode);
                         return;
+                    } else {
+                        startInlineTextEdit(hitNode);
+                        return;
                     }
                 } else if (hitNode->getKind() == Canvas::NodeKind::ImageInput) {
-                    QRectF dropZone(12, contentY, contentW, contentH);
-                    if (dropZone.contains(localX, localY)) {
-                        QString selFile = QFileDialog::getOpenFileName(this, "Select Input Image", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
-                        if (!selFile.isEmpty()) {
-                            hitNode->setImagePathA(selFile.toStdString());
-                            hitNode->markDirty();
-                            emit statusMessageChanged("Loaded input image");
-                            return;
-                        }
+                    QString selFile = QFileDialog::getOpenFileName(this, "Select Input Image", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
+                    if (!selFile.isEmpty()) {
+                        hitNode->setImagePathA(selFile.toStdString());
+                        hitNode->markDirty();
+                        emit statusMessageChanged("Loaded input image");
+                        return;
                     }
+                } else {
+                    startInlineTextEdit(hitNode);
+                    return;
                 }
-            }
-
-            // Prepare for dragging
-            m_isDraggingEntities = true;
-            m_dragStartWorldPos = worldPos;
-            m_draggingInitialPositions.clear();
-
-            auto selected = m_scene.getSelectedEntities();
-            for (const auto& ent : selected) {
-                m_draggingInitialPositions.push_back({
-                    ent->getId(),
-                    Canvas::Point2D{ent->getBounds().x, ent->getBounds().y}
-                });
+            } else if (!hitNode) {
+                // If clicked an image entity, allow dragging
+                m_isDraggingEntities = true;
+                m_dragStartWorldPos = worldPos;
+                m_draggingInitialPositions.clear();
+                auto selected = m_scene.getSelectedEntities();
+                for (const auto& sEnt : selected) {
+                    m_draggingInitialPositions.push_back({
+                        sEnt->getId(),
+                        Canvas::Point2D{sEnt->getBounds().x, sEnt->getBounds().y}
+                    });
+                }
             }
         } else {
             // Clicked empty canvas
@@ -501,6 +759,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         float deltaY = static_cast<float>(event->pos().y() - m_lastMousePos.y());
         m_camera.pan(deltaX, deltaY);
         m_lastMousePos = event->pos();
+        updateInlineEditorGeometry();
         return;
     }
 
@@ -517,19 +776,146 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         return;
     }
 
+    if (m_isResizingNode) {
+        float dx = worldPos.x - m_resizeStartWorldPos.x;
+        float dy = worldPos.y - m_resizeStartWorldPos.y;
+
+        auto ent = m_scene.getEntity(m_resizingNodeId);
+        auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
+        if (node) {
+            float minW = 220.0f;
+            float minH = node->getHeaderHeight() + 70.0f;
+            float newW = std::max(minW, m_resizeInitialBounds.width + dx);
+            float newH = std::max(minH, m_resizeInitialBounds.height + dy);
+
+            if (m_snapToGrid) {
+                newW = std::max(minW, std::round(newW / 20.0f) * 20.0f);
+                newH = std::max(minH, std::round(newH / 20.0f) * 20.0f);
+            }
+
+            node->setBounds(Canvas::Rect{m_resizeInitialBounds.x, m_resizeInitialBounds.y, newW, newH});
+            node->updatePortLayout();
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            updateInlineEditorGeometry();
+        }
+        return;
+    }
+
     if (m_isDraggingEntities) {
-        float dx = worldPos.x - m_dragStartWorldPos.x;
-        float dy = worldPos.y - m_dragStartWorldPos.y;
+        float rawDx = worldPos.x - m_dragStartWorldPos.x;
+        float rawDy = worldPos.y - m_dragStartWorldPos.y;
+
+        float effectiveDx = rawDx;
+        float effectiveDy = rawDy;
+        m_activeSmartGuides.clear();
+
+        // If dragging single node, calculate smart guides snapping against nearby nodes
+        if (m_draggingInitialPositions.size() == 1) {
+            auto draggedEnt = m_scene.getEntity(m_draggingInitialPositions[0].id);
+            if (draggedEnt) {
+                Canvas::Rect targetBounds = draggedEnt->getBounds();
+                float curTargetX = m_draggingInitialPositions[0].initialPos.x + rawDx;
+                float curTargetY = m_draggingInitialPositions[0].initialPos.y + rawDy;
+                float targetW = targetBounds.width;
+                float targetH = targetBounds.height;
+
+                float snapThreshold = 10.0f / std::max(0.01f, m_camera.getZoom());
+                bool snappedX = false;
+                bool snappedY = false;
+
+                if (m_smartGuidesEnabled) {
+                    float bestDistX = snapThreshold;
+                    float snapDeltaX = 0.0f;
+                    Rendering::SmartGuide bestGuideX;
+
+                    float bestDistY = snapThreshold;
+                    float snapDeltaY = 0.0f;
+                    Rendering::SmartGuide bestGuideY;
+
+                    float myPointsX[3] = { curTargetX, curTargetX + targetW * 0.5f, curTargetX + targetW };
+                    float myPointsY[3] = { curTargetY, curTargetY + targetH * 0.5f, curTargetY + targetH };
+
+                    for (const auto& [otherId, otherEnt] : m_scene.getAllEntities()) {
+                        if (otherId == draggedEnt->getId() || !otherEnt) continue;
+                        const Canvas::Rect& ob = otherEnt->getBounds();
+
+                        float otherPointsX[3] = { ob.x, ob.x + ob.width * 0.5f, ob.x + ob.width };
+                        float otherPointsY[3] = { ob.y, ob.y + ob.height * 0.5f, ob.y + ob.height };
+
+                        // Check X alignment
+                        for (int i = 0; i < 3; ++i) {
+                            for (int j = 0; j < 3; ++j) {
+                                float dist = std::abs(myPointsX[i] - otherPointsX[j]);
+                                if (dist < bestDistX) {
+                                    bestDistX = dist;
+                                    snapDeltaX = otherPointsX[j] - myPointsX[i];
+                                    snappedX = true;
+                                    float guidePos = otherPointsX[j];
+                                    float yStart = std::min(curTargetY, ob.y) - 40.0f;
+                                    float yEnd = std::max(curTargetY + targetH, ob.y + ob.height) + 40.0f;
+                                    bestGuideX = { true, guidePos, yStart, yEnd };
+                                }
+                            }
+                        }
+
+                        // Check Y alignment
+                        for (int i = 0; i < 3; ++i) {
+                            for (int j = 0; j < 3; ++j) {
+                                float dist = std::abs(myPointsY[i] - otherPointsY[j]);
+                                if (dist < bestDistY) {
+                                    bestDistY = dist;
+                                    snapDeltaY = otherPointsY[j] - myPointsY[i];
+                                    snappedY = true;
+                                    float guidePos = otherPointsY[j];
+                                    float xStart = std::min(curTargetX, ob.x) - 40.0f;
+                                    float xEnd = std::max(curTargetX + targetW, ob.x + ob.width) + 40.0f;
+                                    bestGuideY = { false, guidePos, xStart, xEnd };
+                                }
+                            }
+                        }
+                    }
+
+                    if (snappedX) {
+                        effectiveDx = rawDx + snapDeltaX;
+                        m_activeSmartGuides.push_back(bestGuideX);
+                    }
+                    if (snappedY) {
+                        effectiveDy = rawDy + snapDeltaY;
+                        m_activeSmartGuides.push_back(bestGuideY);
+                    }
+                }
+
+                // Grid snap if not magnetically snapped by smart guides
+                if (m_snapToGrid) {
+                    if (!snappedX) {
+                        float finalX = std::round((m_draggingInitialPositions[0].initialPos.x + effectiveDx) / 20.0f) * 20.0f;
+                        effectiveDx = finalX - m_draggingInitialPositions[0].initialPos.x;
+                    }
+                    if (!snappedY) {
+                        float finalY = std::round((m_draggingInitialPositions[0].initialPos.y + effectiveDy) / 20.0f) * 20.0f;
+                        effectiveDy = finalY - m_draggingInitialPositions[0].initialPos.y;
+                    }
+                }
+            }
+        } else if (m_snapToGrid && !m_draggingInitialPositions.empty()) {
+            // Multi-drag: snap leader entity to 20px grid
+            float finalX = std::round((m_draggingInitialPositions[0].initialPos.x + rawDx) / 20.0f) * 20.0f;
+            float finalY = std::round((m_draggingInitialPositions[0].initialPos.y + rawDy) / 20.0f) * 20.0f;
+            effectiveDx = finalX - m_draggingInitialPositions[0].initialPos.x;
+            effectiveDy = finalY - m_draggingInitialPositions[0].initialPos.y;
+        }
 
         for (const auto& item : m_draggingInitialPositions) {
             auto entity = m_scene.getEntity(item.id);
             if (entity) {
                 Canvas::Rect b = entity->getBounds();
-                b.x = item.initialPos.x + dx;
-                b.y = item.initialPos.y + dy;
+                b.x = item.initialPos.x + effectiveDx;
+                b.y = item.initialPos.y + effectiveDy;
                 m_scene.updateEntityBounds(item.id, b);
             }
         }
+        updateInlineEditorGeometry();
         return;
     }
 
@@ -551,10 +937,117 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         return;
     }
 
+    // Dynamic Hover Cursor and Socket Highlights when no buttons are pressed
+    auto nearby = m_scene.queryInRect(Canvas::Rect{worldPos.x - 40.0f, worldPos.y - 40.0f, 80.0f, 80.0f});
+
+    // 1. Check Ports
+    Canvas::EntityId hitPortNodeId = 0;
+    std::string hitPortId = "";
+    for (const auto& ent : nearby) {
+        auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
+        if (node) {
+            const auto* hp = node->hitTestPort(worldPos.x, worldPos.y, 14.0f);
+            if (hp) {
+                hitPortNodeId = node->getId();
+                hitPortId = hp->id;
+                break;
+            }
+        }
+    }
+
+    if (hitPortNodeId != 0) {
+        m_hoveredNodeId = hitPortNodeId;
+        m_hoveredPortId = hitPortId;
+        setCursor(Qt::CrossCursor); // "+" cursor on socket hover
+        m_lastMousePos = event->pos();
+        return;
+    } else {
+        m_hoveredNodeId = 0;
+        m_hoveredPortId = "";
+    }
+
+    // 2. Check Resize Grip at Bottom-Right Corner
+    for (const auto& ent : nearby) {
+        auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
+        if (node && !node->isCollapsed() && node->getKind() != Canvas::NodeKind::RerouteDot) {
+            float rx = node->getBounds().x + node->getBounds().width;
+            float ry = node->getBounds().y + node->getBounds().height;
+            if (std::abs(worldPos.x - rx) <= 16.0f && std::abs(worldPos.y - ry) <= 16.0f) {
+                setCursor(Qt::SizeFDiagCursor); // Resize diagonal cursor
+                m_lastMousePos = event->pos();
+                return;
+            }
+        }
+    }
+
+    // 3. Check Entity Hover
+    auto hitEntity = m_scene.hitTest(worldPos.x, worldPos.y);
+    if (hitEntity) {
+        auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
+        if (node) {
+            float localX = worldPos.x - node->getBounds().x;
+            float localY = worldPos.y - node->getBounds().y;
+            float nw = node->getBounds().width;
+            float hdrH = node->getHeaderHeight();
+
+            if (localY <= hdrH) {
+                // Header: Buttons vs Drag title
+                if ((localX >= 6.0f && localX <= 38.0f) || (localX >= nw - 190.0f)) {
+                    setCursor(Qt::PointingHandCursor);
+                } else {
+                    setCursor(Qt::ArrowCursor);
+                }
+                m_lastMousePos = event->pos();
+                return;
+            } else {
+                // Body: Buttons / Links vs Text input
+                if (node->getKind() == Canvas::NodeKind::TextInput) {
+                    if (localY <= hdrH + 34.0f) {
+                        setCursor(Qt::PointingHandCursor); // Library toolbar
+                    } else {
+                        setCursor(Qt::IBeamCursor); // Text edit
+                    }
+                    m_lastMousePos = event->pos();
+                    return;
+                } else if (node->getKind() == Canvas::NodeKind::ImageEditor) {
+                    if (localY >= node->getBounds().height - 46.0f || localY <= hdrH + 100.0f) {
+                        setCursor(Qt::PointingHandCursor);
+                    } else {
+                        setCursor(Qt::IBeamCursor);
+                    }
+                    m_lastMousePos = event->pos();
+                    return;
+                } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
+                    setCursor(Qt::PointingHandCursor);
+                    m_lastMousePos = event->pos();
+                    return;
+                } else {
+                    setCursor(Qt::IBeamCursor);
+                    m_lastMousePos = event->pos();
+                    return;
+                }
+            }
+        }
+    }
+
+    // 4. Default Tool Cursor on Canvas
+    if (m_currentTool == CanvasTool::Cutter || m_currentTool == CanvasTool::Selection) {
+        setCursor(Qt::CrossCursor);
+    } else if (m_currentTool == CanvasTool::Reroute) {
+        setCursor(Qt::PointingHandCursor);
+    } else {
+        setCursor(Qt::ArrowCursor);
+    }
+
     m_lastMousePos = event->pos();
 }
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
+    if (m_isResizingNode) {
+        m_isResizingNode = false;
+        updateInlineEditorGeometry();
+    }
+
     if (m_isPanning) {
         m_isPanning = false;
         if (m_isSpacePanning) {
@@ -664,6 +1157,7 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
 
     if (m_isDraggingEntities) {
         m_isDraggingEntities = false;
+        m_activeSmartGuides.clear();
 
         // Record a single MoveEntitiesCommand for undo/redo
         std::vector<Commands::EntityMoveDelta> moves;
@@ -703,6 +1197,23 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
         if (hitEntity) {
             auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
             if (node) {
+                float localY = worldPos.y - node->getBounds().y;
+                if (localY <= node->getHeaderHeight()) {
+                    // Double-click on header -> toggle collapse
+                    node->setCollapsed(!node->isCollapsed());
+                    node->markDirty();
+                    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                    updateInlineEditorGeometry();
+                    emit statusMessageChanged(node->isCollapsed() ? "Node collapsed" : "Node expanded");
+                    return;
+                }
+
+                // If double-clicking body of text/note node -> activate inline editor
+                if (node->getKind() == Canvas::NodeKind::TextInput || node->getKind() == Canvas::NodeKind::Note) {
+                    startInlineTextEdit(node);
+                    return;
+                }
+
                 if (node->getKind() == Canvas::NodeKind::ImageEditor) {
                     openImageEditorForNode(node);
                     return;
@@ -718,7 +1229,6 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
                         return;
                     }
                 }
-                openNodeInspector(node);
                 return;
             }
 
@@ -889,6 +1399,7 @@ void CanvasWidget::wheelEvent(QWheelEvent* event) {
     float h = static_cast<float>(height());
 
     m_camera.zoomAt(screenX, screenY, zoomFactor, w, h);
+    updateInlineEditorGeometry();
     emit zoomChanged(m_camera.getZoom());
 }
 
@@ -1013,8 +1524,23 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
         if (key == Qt::Key_B) { spawnBenchmarkGrid(500); return; }
     }
 
-    // 8. Shift + Key Node Creation Shortcuts
+    // 8. Shift + Key Node Creation and Toggle Shortcuts
     if (event->modifiers() == Qt::ShiftModifier) {
+        if (key == Qt::Key_W) {
+            setSnapToGrid(!m_snapToGrid);
+            emit statusMessageChanged(m_snapToGrid ? "Snap to Grid: ON (20px) (Shift+W)" : "Snap to Grid: OFF (Shift+W)");
+            return;
+        }
+        if (key == Qt::Key_L) {
+            setSmartGuidesEnabled(!m_smartGuidesEnabled);
+            emit statusMessageChanged(m_smartGuidesEnabled ? "Smart Guides (Magnet): ON (Shift+L)" : "Smart Guides (Magnet): OFF (Shift+L)");
+            return;
+        }
+        if (key == Qt::Key_E) {
+            setOrthogonalWires(!m_orthogonalWires);
+            emit statusMessageChanged(m_orthogonalWires ? "Wire Style: Orthogonal (Shift+E)" : "Wire Style: Spaghetti (Shift+E)");
+            return;
+        }
         if (key == Qt::Key_I) { spawnNode(Canvas::NodeKind::ImageEditor, cursorWorld); return; }
         if (key == Qt::Key_A) { spawnNode(Canvas::NodeKind::ImageAnalyzer, cursorWorld); return; }
         if (key == Qt::Key_C) { spawnNode(Canvas::NodeKind::CharacterGenerator, cursorWorld); return; }
@@ -1102,6 +1628,7 @@ void CanvasWidget::focusOutEvent(QFocusEvent* event) {
     m_isMarqueeSelecting = false;
     m_isConnecting = false;
     m_isDraggingEntities = false;
+    m_activeSmartGuides.clear();
     setActiveTool(m_baseTool);
     QWidget::focusOutEvent(event);
 }
@@ -1540,6 +2067,29 @@ void CanvasWidget::alignSelectedNodes(NodeAlignMode mode) {
     if (!moves.empty()) {
         m_commandHistory.executeCommand(std::make_unique<Commands::MoveEntitiesCommand>(&m_scene, std::move(moves)));
     }
+}
+
+bool CanvasWidget::nativeEvent(const QByteArray& eventType, void* message, qintptr* result) {
+#ifdef _WIN32
+    if (eventType == "windows_generic_MSG") {
+        MSG* msg = static_cast<MSG*>(message);
+        if (msg->message == WM_NCHITTEST) {
+            QWidget* topWin = window();
+            if (topWin && !topWin->isMaximized() && !topWin->isFullScreen()) {
+                int x = GET_X_LPARAM(msg->lParam);
+                int y = GET_Y_LPARAM(msg->lParam);
+                QPoint winLocal = topWin->mapFromGlobal(QPoint(x, y));
+                const int border = 8;
+                if (winLocal.x() <= border || winLocal.x() >= topWin->width() - border ||
+                    winLocal.y() >= topWin->height() - border) {
+                    *result = HTTRANSPARENT;
+                    return true;
+                }
+            }
+        }
+    }
+#endif
+    return QWidget::nativeEvent(eventType, message, result);
 }
 
 } // namespace UI

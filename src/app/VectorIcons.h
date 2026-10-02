@@ -55,7 +55,30 @@ enum class IconType {
     Grid2x2,
     TwoCapsules,
     VideoCamera,
-    User
+    User,
+
+    // Header & Window Icons
+    SparkleLogo,
+    HelpQuestion,
+    ClearCacheBroom,
+    SettingsGear,
+    StatusToggleBars,
+    HistoryClock,
+    QueueDrawerDoc,
+    PalettePicker,
+    PanelAnimationBg,
+    CursorSkinArrow,
+    FullscreenBox,
+    ReloadArrow,
+    PushPin,
+    WinMinimize,
+    WinMaximize,
+    WinRestore,
+    WinClose,
+    HomeHouse,
+    ResetCanvasLoop,
+    TrashCan,
+    TerminalConsole
 };
 
 class VectorIcons {

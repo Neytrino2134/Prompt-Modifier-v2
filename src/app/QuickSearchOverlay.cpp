@@ -18,15 +18,16 @@ QuickSearchOverlay::QuickSearchOverlay(QWidget* parent)
     container->setObjectName("searchContainer");
     container->setStyleSheet(
         "#searchContainer {"
-        "  background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1a1e29, stop:1 #11141c);"
-        "  border: 1px solid #00d2ff;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(15, 23, 42, 0.94), stop:1 rgba(10, 16, 30, 0.96));"
+        "  border: 1px solid rgba(255, 255, 255, 0.16);"
+        "  border-top: 1px solid rgba(255, 255, 255, 0.32);"
         "  border-radius: 12px;"
         "}"
     );
 
     auto shadow = new QGraphicsDropShadowEffect(this);
-    shadow->setBlurRadius(25);
-    shadow->setColor(QColor(0, 210, 255, 80));
+    shadow->setBlurRadius(32);
+    shadow->setColor(QColor(0, 0, 0, 180));
     shadow->setOffset(0, 8);
     container->setGraphicsEffect(shadow);
 
@@ -36,22 +37,25 @@ QuickSearchOverlay::QuickSearchOverlay(QWidget* parent)
 
     // Header & Search input
     auto headerLabel = new QLabel("⚡ Quick Node Search", container);
-    headerLabel->setStyleSheet("color: #00d2ff; font-weight: bold; font-size: 13px; font-family: 'Segoe UI';");
+    headerLabel->setStyleSheet("color: #38bdf8; font-weight: bold; font-size: 13px; font-family: 'Segoe UI';");
     containerLayout->addWidget(headerLabel);
 
     m_searchEdit = new QLineEdit(container);
     m_searchEdit->setPlaceholderText("Type node name (e.g. Inpaint, Gemini, Pose, 3D)...");
     m_searchEdit->setStyleSheet(
         "QLineEdit {"
-        "  background-color: #0a0c10;"
+        "  background: rgba(10, 15, 26, 0.75);"
         "  color: #f1f5f9;"
-        "  border: 1px solid #334155;"
+        "  border: 1px solid rgba(255, 255, 255, 0.12);"
+        "  border-top: 1px solid rgba(255, 255, 255, 0.20);"
         "  border-radius: 6px;"
         "  padding: 8px 12px;"
         "  font-size: 13px;"
         "}"
         "QLineEdit:focus {"
-        "  border: 1px solid #00d2ff;"
+        "  border: 1px solid #38bdf8;"
+        "  border-top: 1px solid #7dd3fc;"
+        "  background: rgba(15, 23, 42, 0.90);"
         "}"
     );
     containerLayout->addWidget(m_searchEdit);
@@ -66,17 +70,22 @@ QuickSearchOverlay::QuickSearchOverlay(QWidget* parent)
         "  font-size: 12px;"
         "}"
         "QListWidget::item {"
-        "  background: #1e293b;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255, 255, 255, 0.06), stop:1 rgba(255, 255, 255, 0.02));"
+        "  border: 1px solid rgba(255, 255, 255, 0.08);"
+        "  border-top: 1px solid rgba(255, 255, 255, 0.15);"
         "  border-radius: 6px;"
         "  padding: 8px;"
         "  margin-bottom: 4px;"
         "}"
         "QListWidget::item:hover {"
-        "  background: #334155;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255, 255, 255, 0.14), stop:1 rgba(255, 255, 255, 0.06));"
+        "  border: 1px solid rgba(56, 189, 248, 0.6);"
         "  color: #ffffff;"
         "}"
         "QListWidget::item:selected {"
-        "  background: #0284c7;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #0284c7, stop:1 #0369a1);"
+        "  border: 1px solid #38bdf8;"
+        "  border-top: 1px solid #7dd3fc;"
         "  color: #ffffff;"
         "  font-weight: bold;"
         "}"

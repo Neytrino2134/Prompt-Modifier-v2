@@ -1,8 +1,8 @@
 $ErrorActionPreference = "Stop"
 
-Write-Host "Creating standalone distribution package for Prompt Modifier v2..." -ForegroundColor Cyan
+Write-Host "Creating standalone distribution package for PromptModifier2 v0.1.0..." -ForegroundColor Cyan
 
-$distDir = "dist\PromptModifier-v2-Win64"
+$distDir = "dist\PromptModifier2-v0.1.0-Win64"
 if (Test-Path "dist") {
     Remove-Item "dist" -Recurse -Force
 }
@@ -15,7 +15,7 @@ Copy-Item "build\Release\*" -Destination $distDir -Recurse -Force
 # Remove unnecessary build artifacts if any (.pdb, .lib, .exp)
 Get-ChildItem -Path $distDir -Include *.pdb, *.lib, *.exp, *.obj, *.ilk -Recurse | Remove-Item -Force
 
-$zipPath = "dist\PromptModifier-v2-Native-x64.zip"
+$zipPath = "dist\PromptModifier2-v0.1.0-Win64.zip"
 Write-Host "Compressing to $zipPath..." -ForegroundColor Green
 Compress-Archive -Path "$distDir\*" -DestinationPath $zipPath -Force
 
