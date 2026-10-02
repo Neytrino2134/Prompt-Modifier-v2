@@ -152,8 +152,28 @@ void CanvasWidget::resizeEvent(QResizeEvent* event) {
             }
         }
 
-        // Render immediately so live resizing never stretches or distorts the canvas
-        onRenderTick();
+        // Live render without vsync blocking for rock-solid silky smooth resizing
+        float fw = static_cast<float>(w);
+        float fh = static_cast<float>(h);
+        m_d3dDevice->beginFrame(0.12f, 0.12f, 0.14f, 1.0f);
+        m_imageRenderer->updateFps(m_currentFps, m_currentFrameTimeMs);
+        m_imageRenderer->render(
+            m_scene,
+            m_camera,
+            fw,
+            fh,
+            m_isMarqueeSelecting ? &m_currentMarqueeWorldRect : nullptr,
+            m_isConnecting ? &m_connectingStartWorldPos : nullptr,
+            m_isConnecting ? &m_connectingCurrentWorldPos : nullptr,
+            m_isConnecting ? &m_connectingColor : nullptr,
+            m_hoveredNodeId,
+            m_hoveredPortId,
+            (!m_activeSmartGuides.empty()) ? &m_activeSmartGuides : nullptr,
+            (!m_glassOverlays.empty()) ? &m_glassOverlays : nullptr
+        );
+        m_d3dDevice->endFrame(false);
+
+        updateInlineEditorGeometry();
     }
 }
 

@@ -42,6 +42,7 @@ MainWindow::MainWindow(QWidget* parent)
     setWindowTitle("PromptModifier2 - GPU Infinite Canvas");
     setWindowFlags(Qt::FramelessWindowHint | Qt::WindowMinMaxButtonsHint | Qt::WindowSystemMenuHint);
     resize(1400, 900);
+    setMinimumSize(1020, 720);
 
     qApp->installEventFilter(this);
 
@@ -956,7 +957,10 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
         if (event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonPress || event->type() == QEvent::HoverMove) {
             QPoint globalPos = QCursor::pos();
             QPoint localPos = mapFromGlobal(globalPos);
-            const int border = 10; // Generous 10px space area for easy edge grabbing
+
+            const int edgeSide = 8;
+            const int edgeTop = 4; // Top 4px for resize only, so header/titlebar has standard cursor
+            const int edgeBottom = 8;
 
             int w = width();
             int h = height();
@@ -965,10 +969,10 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
             bool inY = (localPos.y() >= -2 && localPos.y() <= h + 2);
 
             if (inX && inY) {
-                bool left = (localPos.x() <= border);
-                bool right = (localPos.x() >= w - border);
-                bool top = (localPos.y() <= border);
-                bool bottom = (localPos.y() >= h - border);
+                bool left = (localPos.x() <= edgeSide);
+                bool right = (localPos.x() >= w - edgeSide);
+                bool top = (localPos.y() <= edgeTop);
+                bool bottom = (localPos.y() >= h - edgeBottom);
 
                 if (left || right || top || bottom) {
                     updateBorderHover(true);
@@ -1036,6 +1040,13 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
                     if (m_isBorderHovered) {
                         updateBorderHover(false);
                     }
+                    // If over header/titlebar area (y > edgeTop and y < 80), ensure arrow or appropriate child cursor
+                    if (localPos.y() > edgeTop && localPos.y() < 80) {
+                        auto* widget = qobject_cast<QWidget*>(watched);
+                        if (widget && widget->cursor().shape() != Qt::PointingHandCursor && widget->cursor().shape() != Qt::IBeamCursor) {
+                            widget->setCursor(Qt::ArrowCursor);
+                        }
+                    }
                 }
             } else {
                 if (m_isBorderHovered) {
@@ -1101,6 +1112,13 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
 #ifdef _WIN32
     if (eventType == "windows_generic_MSG") {
         MSG* msg = static_cast<MSG*>(message);
+        if (msg->message == WM_GETMINMAXINFO) {
+            MINMAXINFO* mmi = reinterpret_cast<MINMAXINFO*>(msg->lParam);
+            mmi->ptMinTrackSize.x = 1020;
+            mmi->ptMinTrackSize.y = 720;
+            *result = 0;
+            return true;
+        }
         if (msg->message == WM_NCHITTEST) {
             if (isMaximized() || isFullScreen()) {
                 updateBorderHover(false);
@@ -1111,12 +1129,14 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
             int y = GET_Y_LPARAM(msg->lParam);
 
             QPoint localPos = mapFromGlobal(QPoint(x, y));
-            const int border = 8;
+            const int edgeSide = 8;
+            const int edgeTop = 4;
+            const int edgeBottom = 8;
 
-            bool left = localPos.x() <= border;
-            bool right = localPos.x() >= width() - border;
-            bool top = localPos.y() <= border;
-            bool bottom = localPos.y() >= height() - border;
+            bool left = (localPos.x() <= edgeSide);
+            bool right = (localPos.x() >= width() - edgeSide);
+            bool top = (localPos.y() <= edgeTop);
+            bool bottom = (localPos.y() >= height() - edgeBottom);
 
             if (left || right || top || bottom) {
                 updateBorderHover(true);
