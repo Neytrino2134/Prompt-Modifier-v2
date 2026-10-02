@@ -373,6 +373,8 @@ void CanvasWidget::setActiveTool(CanvasTool tool) {
         setCursor(Qt::CrossCursor);
     } else if (tool == CanvasTool::Reroute) {
         setCursor(Qt::PointingHandCursor);
+    } else if (tool == CanvasTool::DollyZoom) {
+        setCursor(Qt::SizeHorCursor);
     } else {
         setCursor(Qt::ArrowCursor);
     }
@@ -425,6 +427,16 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 
     // 3. Left Mouse Button -> Tool Actions & Entity Interactions
     if (event->button() == Qt::LeftButton) {
+        // Dolly Zoom Tool: Click and drag horizontally to zoom
+        if (m_currentTool == CanvasTool::DollyZoom || m_isZPressed) {
+            m_isDollyZooming = true;
+            m_dollyStartScreenPos = event->pos();
+            m_dollyStartWorldPos = worldPos;
+            m_dollyInitialZoom = m_camera.getZoom();
+            setCursor(Qt::SizeHorCursor);
+            return;
+        }
+
         // Cutter Tool: Start laser slice
         if (m_currentTool == CanvasTool::Cutter) {
             m_isCutting = true;
@@ -774,6 +786,24 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
     float h = static_cast<float>(height());
     Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()), static_cast<float>(event->pos().y()), w, h);
 
+    if (m_isDollyZooming) {
+        float deltaX = static_cast<float>(event->pos().x() - m_dollyStartScreenPos.x());
+        float factor = std::pow(1.008f, deltaX);
+        float targetZoom = std::clamp(m_dollyInitialZoom * factor, 0.10f, 3.00f);
+
+        float screenX = static_cast<float>(m_dollyStartScreenPos.x());
+        float screenY = static_cast<float>(m_dollyStartScreenPos.y());
+        float currentZoom = m_camera.getZoom();
+        if (std::abs(currentZoom) > 0.0001f) {
+            float stepFactor = targetZoom / currentZoom;
+            m_camera.zoomAt(screenX, screenY, stepFactor, w, h);
+            updateInlineEditorGeometry();
+            emit zoomChanged(m_camera.getZoom());
+        }
+        m_lastMousePos = event->pos();
+        return;
+    }
+
     if (m_isPanning) {
         float deltaX = static_cast<float>(event->pos().x() - m_lastMousePos.x());
         float deltaY = static_cast<float>(event->pos().y() - m_lastMousePos.y());
@@ -1065,6 +1095,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         setCursor(Qt::CrossCursor);
     } else if (m_currentTool == CanvasTool::Reroute) {
         setCursor(Qt::PointingHandCursor);
+    } else if (m_currentTool == CanvasTool::DollyZoom || m_isZPressed) {
+        setCursor(Qt::SizeHorCursor);
     } else {
         setCursor(Qt::ArrowCursor);
     }
@@ -1073,6 +1105,15 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
+    if (m_isDollyZooming) {
+        m_isDollyZooming = false;
+        if (m_currentTool == CanvasTool::DollyZoom) {
+            setCursor(Qt::SizeHorCursor);
+        } else {
+            setActiveTool(m_baseTool);
+        }
+    }
+
     if (m_isResizingNode) {
         m_isResizingNode = false;
         updateInlineEditorGeometry();
@@ -1595,7 +1636,12 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
         if (key == Qt::Key_C) { m_baseTool = CanvasTool::Cutter; setActiveTool(CanvasTool::Cutter); return; }
         if (key == Qt::Key_S) { m_baseTool = CanvasTool::Selection; setActiveTool(CanvasTool::Selection); return; }
         if (key == Qt::Key_R) { m_baseTool = CanvasTool::Reroute; setActiveTool(CanvasTool::Reroute); return; }
-        if (key == Qt::Key_Z) { m_camera.setZoom(1.0f); emit zoomChanged(1.0f); return; }
+        if (key == Qt::Key_Z) {
+            m_isZPressed = true;
+            setActiveTool(CanvasTool::DollyZoom);
+            setCursor(Qt::SizeHorCursor);
+            return;
+        }
 
         // Direct Node Creation Single Keys (Russian and English keyboard layout independent!)
         if (key == Qt::Key_T) { spawnNode(Canvas::NodeKind::TextInput, cursorWorld); return; }
@@ -1637,14 +1683,21 @@ void CanvasWidget::keyReleaseEvent(QKeyEvent* event) {
         m_isSpacePanning = false;
     }
 
+    if (key == Qt::Key_Z) {
+        m_isZPressed = false;
+        if (!m_isDollyZooming && m_baseTool != CanvasTool::DollyZoom) {
+            setActiveTool(m_baseTool);
+        }
+    }
+
     if (ctrlDown && altDown) {
         setActiveTool(CanvasTool::Reroute);
     } else if (ctrlDown) {
         setActiveTool(CanvasTool::Cutter);
     } else if (shiftDown) {
         setActiveTool(CanvasTool::Selection);
-    } else {
-        // All modifier keys released -> ALWAYS revert to base tool (Edit tool V)!
+    } else if (!m_isZPressed) {
+        // All modifier keys released -> revert to base tool (Edit tool V)!
         setActiveTool(m_baseTool);
     }
 
@@ -1654,6 +1707,8 @@ void CanvasWidget::keyReleaseEvent(QKeyEvent* event) {
 void CanvasWidget::focusOutEvent(QFocusEvent* event) {
     m_isSpacePanning = false;
     m_isPanning = false;
+    m_isDollyZooming = false;
+    m_isZPressed = false;
     m_isCutting = false;
     m_isMarqueeSelecting = false;
     m_isConnecting = false;

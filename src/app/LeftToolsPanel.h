@@ -16,7 +16,8 @@ enum class CanvasTool {
     Edit,
     Cutter,
     Selection,
-    Reroute
+    Reroute,
+    DollyZoom
 };
 
 class LeftToolsPanel : public QWidget {

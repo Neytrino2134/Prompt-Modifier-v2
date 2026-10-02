@@ -193,6 +193,13 @@ private:
     Canvas::Point2D m_cutEndWorldPos{0, 0};
     std::vector<QPoint> m_cutScreenTrail;
 
+    // Dolly Zoom state
+    bool m_isDollyZooming{false};
+    QPoint m_dollyStartScreenPos;
+    Canvas::Point2D m_dollyStartWorldPos{0, 0};
+    float m_dollyInitialZoom{1.0f};
+    bool m_isZPressed{false};
+
     // Grid snapping & Smart alignment guides & Wire style
     bool m_snapToGrid{true};
     bool m_smartGuidesEnabled{true};

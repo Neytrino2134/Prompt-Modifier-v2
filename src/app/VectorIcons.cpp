@@ -259,6 +259,19 @@ QString VectorIcons::getSvgTemplate(IconType type) {
             <line x1="14" y1="10.5" x2="14" y2="15.5" stroke="COLOR" stroke-width="1.8" stroke-linecap="round"/>
         </svg>)";
 
+    case IconType::Minus:
+        // Zoom Minus horizontal line
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="5" y1="12" x2="19" y2="12" stroke="COLOR" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>)";
+
+    case IconType::Plus:
+        // Zoom Plus cross
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="12" y1="5" x2="12" y2="19" stroke="COLOR" stroke-width="2.2" stroke-linecap="round"/>
+            <line x1="5" y1="12" x2="19" y2="12" stroke="COLOR" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>)";
+
     case IconType::Grid2x2:
         return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" stroke="COLOR" stroke-width="1.8"/>

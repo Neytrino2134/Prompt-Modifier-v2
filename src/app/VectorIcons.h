@@ -50,6 +50,8 @@ enum class IconType {
     SplineWire,
     OrthogonalWire,
     Trash,
+    Minus,
+    Plus,
 
     // Mini dock tabs
     Grid2x2,

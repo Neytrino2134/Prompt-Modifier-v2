@@ -37,7 +37,7 @@ AppHeader::AppHeader(QWidget* parent)
         "  font-weight: 600;"
         "}"
         "QPushButton:hover {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #283952, stop:1 #1b2637);"
+        "  background: #0096c7;"
         "  color: #ffffff;"
         "  border: 1px solid #38bdf8;"
         "  border-top: 1px solid #7dd3fc;"

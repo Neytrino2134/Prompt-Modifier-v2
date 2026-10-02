@@ -260,10 +260,12 @@ void MainWindow::setupUI() {
         if (m_leftToolsPanel->getActiveTool() != tool) {
             m_leftToolsPanel->setActiveTool(tool);
         }
+        m_viewControlsBar->setDollyZoomActive(tool == UI::CanvasTool::DollyZoom);
         QString toolName = "Edit";
         if (tool == UI::CanvasTool::Cutter) toolName = "Cutter";
         else if (tool == UI::CanvasTool::Selection) toolName = "Selection";
         else if (tool == UI::CanvasTool::Reroute) toolName = "Reroute";
+        else if (tool == UI::CanvasTool::DollyZoom) toolName = "Dolly Zoom";
         m_statusLabel->setText(QString("Tool: %1").arg(toolName));
         updateStatusInfo();
     });
@@ -274,6 +276,9 @@ void MainWindow::setupUI() {
     connect(m_viewControlsBar, &UI::ViewControlsBar::zoomOutRequested, this, &MainWindow::onZoomOut);
     connect(m_viewControlsBar, &UI::ViewControlsBar::resetZoomRequested, this, &MainWindow::onResetZoom);
     connect(m_viewControlsBar, &UI::ViewControlsBar::resetCameraRequested, this, &MainWindow::onResetZoom);
+    connect(m_viewControlsBar, &UI::ViewControlsBar::dollyZoomToggled, this, [this](bool active) {
+        m_canvasWidget->setActiveTool(active ? UI::CanvasTool::DollyZoom : UI::CanvasTool::Edit);
+    });
     connect(m_viewControlsBar, &UI::ViewControlsBar::frameViewRequested, this, &MainWindow::onFrameAll);
     connect(m_viewControlsBar, &UI::ViewControlsBar::saveProjectRequested, this, &MainWindow::onSaveProject);
     connect(m_viewControlsBar, &UI::ViewControlsBar::loadProjectRequested, this, &MainWindow::onOpenProject);
@@ -295,10 +300,14 @@ void MainWindow::setupUI() {
     connect(m_canvasWidget, &UI::CanvasWidget::snapToGridToggled, m_viewControlsBar, &UI::ViewControlsBar::setSnapToGrid);
     connect(m_canvasWidget, &UI::CanvasWidget::smartGuidesToggled, m_viewControlsBar, &UI::ViewControlsBar::setSmartGuides);
     connect(m_canvasWidget, &UI::CanvasWidget::wireStyleToggled, m_viewControlsBar, &UI::ViewControlsBar::setOrthogonalWire);
+    connect(m_canvasWidget, &UI::CanvasWidget::zoomChanged, this, [this](float z) {
+        m_viewControlsBar->updateZoom(z);
+        m_zoomLabel->setText(QString("Zoom: %1%").arg(static_cast<int>(std::round(z * 100.0f))));
+    });
 
     connect(m_viewControlsBar, &UI::ViewControlsBar::zoomSliderChanged, this, [this](float z) {
         m_canvasWidget->getCamera().setZoom(z);
-        m_zoomLabel->setText(QString("Zoom: %1%").arg(static_cast<int>(z * 100.0f)));
+        m_zoomLabel->setText(QString("Zoom: %1%").arg(static_cast<int>(std::round(z * 100.0f))));
     });
 
     // 3. Bottom Node Dock (Floating center bottom)
@@ -691,14 +700,18 @@ void MainWindow::onResetZoom() {
 
 void MainWindow::onZoomIn() {
     float cur = m_canvasWidget->getCamera().getZoom();
-    m_canvasWidget->getCamera().setZoom(cur * 1.25f);
-    emit m_canvasWidget->zoomChanged(m_canvasWidget->getCamera().getZoom());
+    float nextZoom = std::clamp(cur * 1.15f, 0.10f, 3.00f);
+    m_canvasWidget->getCamera().setZoom(nextZoom);
+    emit m_canvasWidget->zoomChanged(nextZoom);
+    updateStatusInfo();
 }
 
 void MainWindow::onZoomOut() {
     float cur = m_canvasWidget->getCamera().getZoom();
-    m_canvasWidget->getCamera().setZoom(cur / 1.25f);
-    emit m_canvasWidget->zoomChanged(m_canvasWidget->getCamera().getZoom());
+    float nextZoom = std::clamp(cur / 1.15f, 0.10f, 3.00f);
+    m_canvasWidget->getCamera().setZoom(nextZoom);
+    emit m_canvasWidget->zoomChanged(nextZoom);
+    updateStatusInfo();
 }
 
 void MainWindow::onSpawnBenchmark(int count) {

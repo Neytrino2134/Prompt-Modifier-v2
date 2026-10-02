@@ -25,6 +25,8 @@ public:
     void setSnapToGrid(bool enabled);
     void setSmartGuides(bool enabled);
     void setOrthogonalWire(bool orthogonal);
+    void setDollyZoomActive(bool active);
+    bool isDollyZoomActive() const;
 
 signals:
     void zoomInRequested();
@@ -33,6 +35,7 @@ signals:
     void resetZoomRequested();
     void resetCameraRequested();
     void frameViewRequested();
+    void dollyZoomToggled(bool active);
     void snapToGridToggled(bool enabled);
     void smartGuidesToggled(bool enabled);
     void wireStyleToggled(bool orthogonal);
@@ -48,16 +51,16 @@ private:
     QPushButton* m_collapseBtn{nullptr};
     QWidget* m_contentWidget{nullptr};
     QPushButton* m_resetCameraBtn{nullptr};
-    QPushButton* m_frameBtn{nullptr};
+    QPushButton* m_dollyZoomBtn{nullptr};
+    QPushButton* m_zoomOutBtn{nullptr};
     QSlider* m_zoomSlider{nullptr};
-    QLabel* m_zoomLabel{nullptr};
+    QPushButton* m_zoomInBtn{nullptr};
+    QPushButton* m_zoomBadgeBtn{nullptr};
     QPushButton* m_snapBtn{nullptr};
     QPushButton* m_smartGuidesBtn{nullptr};
     QPushButton* m_splineWireBtn{nullptr};
     QPushButton* m_orthoWireBtn{nullptr};
     QPushButton* m_clearBtn{nullptr};
-    QPushButton* m_saveBtn{nullptr};
-    QPushButton* m_loadBtn{nullptr};
 
     QButtonGroup* m_wireGroup{nullptr};
     bool m_isUpdatingSlider{false};

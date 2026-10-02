@@ -32,20 +32,23 @@ void ViewControlsBar::setupUi() {
         "  padding: 0px;"
         "}"
         "QPushButton:hover {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #283952, stop:1 #1b2637);"
+        "  background: #0096c7;"
         "  border: 1px solid #38bdf8;"
         "  border-top: 1px solid #7dd3fc;"
+        "  color: #ffffff;"
         "}"
         "QPushButton:checked {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #0284c7, stop:1 #0369a1);"
+        "  background: #0096c7;"
         "  border: 1px solid #38bdf8;"
         "  border-top: 1px solid #7dd3fc;"
+        "  color: #ffffff;"
         "}"
         "QPushButton#trashBtn:hover {"
-        "  background-color: rgba(239, 68, 68, 0.35);"
-        "  border-color: #f87171;"
+        "  background-color: #dc2626;"
+        "  border: 1px solid #ef4444;"
+        "  color: #ffffff;"
         "}"
-        "QLabel#zoomBadge {"
+        "QPushButton#zoomBadge {"
         "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
         "  color: #f1f5f9;"
         "  border: 1px solid #28374d;"
@@ -54,10 +57,22 @@ void ViewControlsBar::setupUi() {
         "  font-size: 11px;"
         "  font-weight: 700;"
         "  font-family: 'Segoe UI', monospace;"
-        "  min-width: 38px;"
-        "  max-width: 38px;"
-        "  min-height: 26px;"
-        "  max-height: 26px;"
+        "  min-width: 42px;"
+        "  max-width: 42px;"
+        "  min-height: 28px;"
+        "  max-height: 28px;"
+        "  padding: 0px;"
+        "}"
+        "QPushButton#zoomBadge:hover {"
+        "  background: #0096c7;"
+        "  border: 1px solid #38bdf8;"
+        "  border-top: 1px solid #7dd3fc;"
+        "  color: #ffffff;"
+        "}"
+        "QPushButton#zoomBadge:pressed {"
+        "  background: #0284c7;"
+        "  border: 1px solid #38bdf8;"
+        "  color: #ffffff;"
         "}"
         "QSlider::groove:horizontal {"
         "  height: 4px;"
@@ -118,43 +133,61 @@ void ViewControlsBar::setupUi() {
     m_resetCameraBtn = new QPushButton(m_contentWidget);
     m_resetCameraBtn->setIcon(VectorIcons::get(IconType::Eye, 15, "#cbd5e1", "#ffffff", "#38bdf8"));
     m_resetCameraBtn->setIconSize(QSize(15, 15));
-    m_resetCameraBtn->setToolTip("Reset Camera Position");
+    m_resetCameraBtn->setToolTip("Reset Camera Position (100%)");
     m_resetCameraBtn->setCursor(Qt::PointingHandCursor);
     connect(m_resetCameraBtn, &QPushButton::clicked, this, &ViewControlsBar::resetCameraRequested);
     contentLayout->addWidget(m_resetCameraBtn);
 
-    // Zoom Out (-)
-    auto* zoomOutBtn = new QPushButton(m_contentWidget);
-    zoomOutBtn->setIcon(VectorIcons::get(IconType::Search, 13, "#94a3b8", "#ffffff", "#f1f5f9"));
-    zoomOutBtn->setIconSize(QSize(13, 13));
-    zoomOutBtn->setToolTip("Zoom Out (Ctrl -)");
-    zoomOutBtn->setCursor(Qt::PointingHandCursor);
-    connect(zoomOutBtn, &QPushButton::clicked, this, &ViewControlsBar::zoomOutRequested);
-    contentLayout->addWidget(zoomOutBtn);
+    // Dolly Zoom Tool Button (Magnifying Glass)
+    m_dollyZoomBtn = new QPushButton(m_contentWidget);
+    m_dollyZoomBtn->setIcon(VectorIcons::get(IconType::Search, 14, "#cbd5e1", "#ffffff", "#38bdf8"));
+    m_dollyZoomBtn->setIconSize(QSize(14, 14));
+    m_dollyZoomBtn->setToolTip("Dolly Zoom Tool (Drag Left/Right on Canvas to Zoom) [Z]");
+    m_dollyZoomBtn->setCheckable(true);
+    m_dollyZoomBtn->setCursor(Qt::PointingHandCursor);
+    connect(m_dollyZoomBtn, &QPushButton::toggled, this, &ViewControlsBar::dollyZoomToggled);
+    contentLayout->addWidget(m_dollyZoomBtn);
+
+    // Zoom Step Out (-)
+    m_zoomOutBtn = new QPushButton(m_contentWidget);
+    m_zoomOutBtn->setIcon(VectorIcons::get(IconType::Minus, 13, "#cbd5e1", "#ffffff", "#f1f5f9"));
+    m_zoomOutBtn->setIconSize(QSize(13, 13));
+    m_zoomOutBtn->setToolTip("Zoom Out (-15%) (Ctrl -)");
+    m_zoomOutBtn->setCursor(Qt::PointingHandCursor);
+    connect(m_zoomOutBtn, &QPushButton::clicked, this, &ViewControlsBar::zoomOutRequested);
+    contentLayout->addWidget(m_zoomOutBtn);
 
     // Zoom Slider
     m_zoomSlider = new QSlider(Qt::Horizontal, m_contentWidget);
     m_zoomSlider->setRange(10, 300); // 10% to 300%
     m_zoomSlider->setValue(100);
     m_zoomSlider->setFixedWidth(60);
-    m_zoomSlider->setToolTip("Zoom level");
+    m_zoomSlider->setToolTip("Zoom Level (10% - 300%)");
     m_zoomSlider->setCursor(Qt::PointingHandCursor);
     connect(m_zoomSlider, &QSlider::valueChanged, this, [this](int val) {
         if (m_isUpdatingSlider) return;
         float zoom = static_cast<float>(val) / 100.0f;
-        m_zoomLabel->setText(QString("%1%").arg(val));
+        m_zoomBadgeBtn->setText(QString("%1%").arg(val));
         emit zoomSliderChanged(zoom);
     });
     contentLayout->addWidget(m_zoomSlider);
 
-    // Zoom Percentage Badge
-    m_zoomLabel = new QLabel("100%", m_contentWidget);
-    m_zoomLabel->setObjectName("zoomBadge");
-    m_zoomLabel->setAlignment(Qt::AlignCenter);
-    m_zoomLabel->setCursor(Qt::PointingHandCursor);
-    m_zoomLabel->setToolTip("Click to reset zoom to 100% (Ctrl 0)");
-    connect(m_zoomLabel, &QLabel::linkActivated, this, &ViewControlsBar::resetZoomRequested);
-    contentLayout->addWidget(m_zoomLabel);
+    // Zoom Step In (+)
+    m_zoomInBtn = new QPushButton(m_contentWidget);
+    m_zoomInBtn->setIcon(VectorIcons::get(IconType::Plus, 13, "#cbd5e1", "#ffffff", "#f1f5f9"));
+    m_zoomInBtn->setIconSize(QSize(13, 13));
+    m_zoomInBtn->setToolTip("Zoom In (+15%) (Ctrl +)");
+    m_zoomInBtn->setCursor(Qt::PointingHandCursor);
+    connect(m_zoomInBtn, &QPushButton::clicked, this, &ViewControlsBar::zoomInRequested);
+    contentLayout->addWidget(m_zoomInBtn);
+
+    // Zoom Percentage Badge Button (Click to reset to 100%)
+    m_zoomBadgeBtn = new QPushButton("100%", m_contentWidget);
+    m_zoomBadgeBtn->setObjectName("zoomBadge");
+    m_zoomBadgeBtn->setCursor(Qt::PointingHandCursor);
+    m_zoomBadgeBtn->setToolTip("Click to Reset Zoom to 100% (Ctrl 0)");
+    connect(m_zoomBadgeBtn, &QPushButton::clicked, this, &ViewControlsBar::resetZoomRequested);
+    contentLayout->addWidget(m_zoomBadgeBtn);
 
     // Separator 1
     auto* sep1 = new QFrame(m_contentWidget);
@@ -238,23 +271,21 @@ void ViewControlsBar::updateZoom(float zoom) {
     m_isUpdatingSlider = true;
     int val = static_cast<int>(std::round(zoom * 100.0f));
     m_zoomSlider->setValue(std::clamp(val, 10, 300));
-    m_zoomLabel->setText(QString("%1%").arg(val));
+    m_zoomBadgeBtn->setText(QString("%1%").arg(val));
     m_isUpdatingSlider = false;
 }
 
 void ViewControlsBar::setSnapToGrid(bool enabled) {
     if (m_snapBtn && m_snapBtn->isChecked() != enabled) {
-        m_snapBtn->blockSignals(true);
+        const QSignalBlocker blocker(m_snapBtn);
         m_snapBtn->setChecked(enabled);
-        m_snapBtn->blockSignals(false);
     }
 }
 
 void ViewControlsBar::setSmartGuides(bool enabled) {
     if (m_smartGuidesBtn && m_smartGuidesBtn->isChecked() != enabled) {
-        m_smartGuidesBtn->blockSignals(true);
+        const QSignalBlocker blocker(m_smartGuidesBtn);
         m_smartGuidesBtn->setChecked(enabled);
-        m_smartGuidesBtn->blockSignals(false);
     }
 }
 
@@ -264,6 +295,17 @@ void ViewControlsBar::setOrthogonalWire(bool orthogonal) {
     } else {
         if (m_splineWireBtn) m_splineWireBtn->setChecked(true);
     }
+}
+
+void ViewControlsBar::setDollyZoomActive(bool active) {
+    if (m_dollyZoomBtn && m_dollyZoomBtn->isChecked() != active) {
+        const QSignalBlocker blocker(m_dollyZoomBtn);
+        m_dollyZoomBtn->setChecked(active);
+    }
+}
+
+bool ViewControlsBar::isDollyZoomActive() const {
+    return m_dollyZoomBtn && m_dollyZoomBtn->isChecked();
 }
 
 } // namespace UI
