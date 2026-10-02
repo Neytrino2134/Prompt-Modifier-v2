@@ -28,6 +28,9 @@ public:
     void setDollyZoomActive(bool active);
     bool isDollyZoomActive() const;
 
+    Qt::Orientation orientation() const { return m_orientation; }
+    void setOrientation(Qt::Orientation orientation);
+
 signals:
     void zoomInRequested();
     void zoomOutRequested();
@@ -47,6 +50,8 @@ signals:
 
 private:
     void setupUi();
+    void rebuildLayout();
+    void updateCollapseIcon();
 
     QPushButton* m_collapseBtn{nullptr};
     QWidget* m_contentWidget{nullptr};
@@ -61,9 +66,15 @@ private:
     QPushButton* m_splineWireBtn{nullptr};
     QPushButton* m_orthoWireBtn{nullptr};
     QPushButton* m_clearBtn{nullptr};
+    QFrame* m_sep1{nullptr};
+    QFrame* m_sep2{nullptr};
+
+    QBoxLayout* m_rootLayout{nullptr};
+    QBoxLayout* m_contentLayout{nullptr};
 
     QButtonGroup* m_wireGroup{nullptr};
     bool m_isUpdatingSlider{false};
+    Qt::Orientation m_orientation{Qt::Vertical};
 };
 
 } // namespace UI

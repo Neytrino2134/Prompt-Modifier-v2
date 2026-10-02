@@ -785,9 +785,13 @@ void MainWindow::repositionOverlayPanels() {
 
     int bottomMargin = 16;
 
-    // 5. View Controls Bar (Floating Bottom Left Pill inside Canvas)
+    // 5. View Controls Bar: Vertical on left by default; Horizontal if window width >= 1920px
     int vcY = canvasH - 50;
     if (m_viewControlsBar) {
+        Qt::Orientation desiredOrientation = (winW >= 1920) ? Qt::Horizontal : Qt::Vertical;
+        if (m_viewControlsBar->orientation() != desiredOrientation) {
+            m_viewControlsBar->setOrientation(desiredOrientation);
+        }
         m_viewControlsBar->adjustSize();
         vcY = qMax(16, canvasH - m_viewControlsBar->height() - bottomMargin);
         m_viewControlsBar->move(16, vcY);

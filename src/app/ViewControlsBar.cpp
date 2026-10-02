@@ -1,6 +1,8 @@
 #include "ViewControlsBar.h"
 #include <QFrame>
 #include <QGraphicsDropShadowEffect>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
 #include <cmath>
 
 namespace UI {
@@ -56,10 +58,6 @@ void ViewControlsBar::setupUi() {
         "  border-radius: 6px;"
         "  font-size: 11px;"
         "  font-weight: 700;"
-        "  min-width: 42px;"
-        "  max-width: 42px;"
-        "  min-height: 28px;"
-        "  max-height: 28px;"
         "  padding: 0px;"
         "}"
         "QPushButton#zoomBadge:hover {"
@@ -91,6 +89,24 @@ void ViewControlsBar::setupUi() {
         "  margin-bottom: -5px;"
         "  border-radius: 7px;"
         "}"
+        "QSlider::groove:vertical {"
+        "  width: 4px;"
+        "  background: rgba(255, 255, 255, 0.12);"
+        "  border-radius: 2px;"
+        "}"
+        "QSlider::sub-page:vertical {"
+        "  background: #0284c7;"
+        "  border-radius: 2px;"
+        "}"
+        "QSlider::handle:vertical {"
+        "  background: #0ea5e9;"
+        "  border: 1.5px solid #38bdf8;"
+        "  width: 14px;"
+        "  height: 14px;"
+        "  margin-left: -5px;"
+        "  margin-right: -5px;"
+        "  border-radius: 7px;"
+        "}"
     );
 
     auto* shadow = new QGraphicsDropShadowEffect(this);
@@ -99,13 +115,8 @@ void ViewControlsBar::setupUi() {
     shadow->setOffset(0, 6);
     setGraphicsEffect(shadow);
 
-    auto* rootLayout = new QHBoxLayout(this);
-    rootLayout->setContentsMargins(4, 4, 4, 4);
-    rootLayout->setSpacing(4);
-
     // 1. Collapse / Expand '<'
     m_collapseBtn = new QPushButton(this);
-    m_collapseBtn->setIcon(VectorIcons::get(IconType::ChevronLeft, 14, "#cbd5e1", "#ffffff", "#f1f5f9"));
     m_collapseBtn->setIconSize(QSize(14, 14));
     m_collapseBtn->setToolTip("Collapse View Controls");
     m_collapseBtn->setCursor(Qt::PointingHandCursor);
@@ -113,20 +124,15 @@ void ViewControlsBar::setupUi() {
         if (m_contentWidget) {
             bool willShow = !m_contentWidget->isVisible();
             m_contentWidget->setVisible(willShow);
-            m_collapseBtn->setIcon(VectorIcons::get(willShow ? IconType::ChevronLeft : IconType::ChevronRight, 14, "#cbd5e1", "#ffffff", "#f1f5f9"));
-            m_collapseBtn->setToolTip(willShow ? "Collapse View Controls" : "Expand View Controls");
+            updateCollapseIcon();
             adjustSize();
             emit controlsBarToggled();
         }
     });
-    rootLayout->addWidget(m_collapseBtn);
 
-    // 2. Content Widget containing the rest of the controls
+    // 2. Content Widget containing the controls
     m_contentWidget = new QWidget(this);
     m_contentWidget->setObjectName("contentWidget");
-    auto* contentLayout = new QHBoxLayout(m_contentWidget);
-    contentLayout->setContentsMargins(0, 0, 0, 0);
-    contentLayout->setSpacing(4);
 
     // Reset Camera Position (Eye button)
     m_resetCameraBtn = new QPushButton(m_contentWidget);
@@ -135,7 +141,6 @@ void ViewControlsBar::setupUi() {
     m_resetCameraBtn->setToolTip("Reset Camera Position (100%)");
     m_resetCameraBtn->setCursor(Qt::PointingHandCursor);
     connect(m_resetCameraBtn, &QPushButton::clicked, this, &ViewControlsBar::resetCameraRequested);
-    contentLayout->addWidget(m_resetCameraBtn);
 
     // Dolly Zoom Tool Button (Magnifying Glass)
     m_dollyZoomBtn = new QPushButton(m_contentWidget);
@@ -145,7 +150,6 @@ void ViewControlsBar::setupUi() {
     m_dollyZoomBtn->setCheckable(true);
     m_dollyZoomBtn->setCursor(Qt::PointingHandCursor);
     connect(m_dollyZoomBtn, &QPushButton::toggled, this, &ViewControlsBar::dollyZoomToggled);
-    contentLayout->addWidget(m_dollyZoomBtn);
 
     // Zoom Step Out (-)
     m_zoomOutBtn = new QPushButton(m_contentWidget);
@@ -154,13 +158,11 @@ void ViewControlsBar::setupUi() {
     m_zoomOutBtn->setToolTip("Zoom Out (-15%) (Ctrl -)");
     m_zoomOutBtn->setCursor(Qt::PointingHandCursor);
     connect(m_zoomOutBtn, &QPushButton::clicked, this, &ViewControlsBar::zoomOutRequested);
-    contentLayout->addWidget(m_zoomOutBtn);
 
     // Zoom Slider
-    m_zoomSlider = new QSlider(Qt::Horizontal, m_contentWidget);
+    m_zoomSlider = new QSlider(m_contentWidget);
     m_zoomSlider->setRange(10, 300); // 10% to 300%
     m_zoomSlider->setValue(100);
-    m_zoomSlider->setFixedWidth(60);
     m_zoomSlider->setToolTip("Zoom Level (10% - 300%)");
     m_zoomSlider->setCursor(Qt::PointingHandCursor);
     connect(m_zoomSlider, &QSlider::valueChanged, this, [this](int val) {
@@ -169,7 +171,6 @@ void ViewControlsBar::setupUi() {
         m_zoomBadgeBtn->setText(QString("%1%").arg(val));
         emit zoomSliderChanged(zoom);
     });
-    contentLayout->addWidget(m_zoomSlider);
 
     // Zoom Step In (+)
     m_zoomInBtn = new QPushButton(m_contentWidget);
@@ -178,7 +179,6 @@ void ViewControlsBar::setupUi() {
     m_zoomInBtn->setToolTip("Zoom In (+15%) (Ctrl +)");
     m_zoomInBtn->setCursor(Qt::PointingHandCursor);
     connect(m_zoomInBtn, &QPushButton::clicked, this, &ViewControlsBar::zoomInRequested);
-    contentLayout->addWidget(m_zoomInBtn);
 
     // Zoom Percentage Badge Button (Click to reset to 100%)
     m_zoomBadgeBtn = new QPushButton("100%", m_contentWidget);
@@ -186,13 +186,10 @@ void ViewControlsBar::setupUi() {
     m_zoomBadgeBtn->setCursor(Qt::PointingHandCursor);
     m_zoomBadgeBtn->setToolTip("Click to Reset Zoom to 100% (Ctrl 0)");
     connect(m_zoomBadgeBtn, &QPushButton::clicked, this, &ViewControlsBar::resetZoomRequested);
-    contentLayout->addWidget(m_zoomBadgeBtn);
 
-    // Separator 1
-    auto* sep1 = new QFrame(m_contentWidget);
-    sep1->setFrameShape(QFrame::NoFrame);
-    sep1->setStyleSheet("background-color: #26354a; max-width: 1px; min-width: 1px; margin: 3px 2px; border: none;");
-    contentLayout->addWidget(sep1);
+    // Separator 1 (Dark subtle line)
+    m_sep1 = new QFrame(m_contentWidget);
+    m_sep1->setFrameShape(QFrame::NoFrame);
 
     // Snap to Grid (Shift+W)
     m_snapBtn = new QPushButton(m_contentWidget);
@@ -203,7 +200,6 @@ void ViewControlsBar::setupUi() {
     m_snapBtn->setChecked(true);
     m_snapBtn->setCursor(Qt::PointingHandCursor);
     connect(m_snapBtn, &QPushButton::toggled, this, &ViewControlsBar::snapToGridToggled);
-    contentLayout->addWidget(m_snapBtn);
 
     // Smart Guides Magnet (Shift+L)
     m_smartGuidesBtn = new QPushButton(m_contentWidget);
@@ -214,7 +210,6 @@ void ViewControlsBar::setupUi() {
     m_smartGuidesBtn->setChecked(true);
     m_smartGuidesBtn->setCursor(Qt::PointingHandCursor);
     connect(m_smartGuidesBtn, &QPushButton::toggled, this, &ViewControlsBar::smartGuidesToggled);
-    contentLayout->addWidget(m_smartGuidesBtn);
 
     // Spline vs Orthogonal Wire
     m_wireGroup = new QButtonGroup(m_contentWidget);
@@ -228,7 +223,6 @@ void ViewControlsBar::setupUi() {
     m_splineWireBtn->setChecked(true);
     m_splineWireBtn->setCursor(Qt::PointingHandCursor);
     m_wireGroup->addButton(m_splineWireBtn);
-    contentLayout->addWidget(m_splineWireBtn);
 
     m_orthoWireBtn = new QPushButton(m_contentWidget);
     m_orthoWireBtn->setIcon(VectorIcons::get(IconType::OrthogonalWire, 14, "#cbd5e1", "#ffffff", "#38bdf8"));
@@ -237,7 +231,6 @@ void ViewControlsBar::setupUi() {
     m_orthoWireBtn->setCheckable(true);
     m_orthoWireBtn->setCursor(Qt::PointingHandCursor);
     m_wireGroup->addButton(m_orthoWireBtn);
-    contentLayout->addWidget(m_orthoWireBtn);
 
     connect(m_splineWireBtn, &QPushButton::clicked, this, [this]() {
         emit wireStyleToggled(false);
@@ -246,11 +239,9 @@ void ViewControlsBar::setupUi() {
         emit wireStyleToggled(true);
     });
 
-    // Separator 2
-    auto* sep2 = new QFrame(m_contentWidget);
-    sep2->setFrameShape(QFrame::VLine);
-    sep2->setStyleSheet("background-color: #334155; max-width: 1px; margin: 3px 1px;");
-    contentLayout->addWidget(sep2);
+    // Separator 2 (Dark subtle line)
+    m_sep2 = new QFrame(m_contentWidget);
+    m_sep2->setFrameShape(QFrame::NoFrame);
 
     // Clear / Trash Button
     m_clearBtn = new QPushButton(m_contentWidget);
@@ -260,9 +251,145 @@ void ViewControlsBar::setupUi() {
     m_clearBtn->setToolTip("Clear Canvas");
     m_clearBtn->setCursor(Qt::PointingHandCursor);
     connect(m_clearBtn, &QPushButton::clicked, this, &ViewControlsBar::clearCanvasRequested);
-    contentLayout->addWidget(m_clearBtn);
 
-    rootLayout->addWidget(m_contentWidget);
+    // Initial build of layout (default Vertical)
+    rebuildLayout();
+}
+
+void ViewControlsBar::setOrientation(Qt::Orientation orientation) {
+    if (m_orientation == orientation) return;
+    m_orientation = orientation;
+    rebuildLayout();
+}
+
+void ViewControlsBar::updateCollapseIcon() {
+    bool isVis = m_contentWidget ? m_contentWidget->isVisible() : true;
+    if (m_orientation == Qt::Vertical) {
+        m_collapseBtn->setIcon(VectorIcons::get(isVis ? IconType::ChevronDown : IconType::ChevronUp, 14, "#cbd5e1", "#ffffff", "#f1f5f9"));
+        m_collapseBtn->setToolTip(isVis ? "Collapse View Controls" : "Expand View Controls");
+    } else {
+        m_collapseBtn->setIcon(VectorIcons::get(isVis ? IconType::ChevronLeft : IconType::ChevronRight, 14, "#cbd5e1", "#ffffff", "#f1f5f9"));
+        m_collapseBtn->setToolTip(isVis ? "Collapse View Controls" : "Expand View Controls");
+    }
+}
+
+void ViewControlsBar::rebuildLayout() {
+    // Delete existing layouts if present
+    if (layout()) {
+        delete layout();
+    }
+    if (m_contentWidget->layout()) {
+        delete m_contentWidget->layout();
+    }
+
+    if (m_orientation == Qt::Vertical) {
+        auto* rootLayout = new QVBoxLayout(this);
+        rootLayout->setContentsMargins(4, 4, 4, 4);
+        rootLayout->setSpacing(4);
+        m_rootLayout = rootLayout;
+
+        auto* contentLayout = new QVBoxLayout(m_contentWidget);
+        contentLayout->setContentsMargins(0, 0, 0, 0);
+        contentLayout->setSpacing(4);
+        m_contentLayout = contentLayout;
+
+        m_zoomSlider->setOrientation(Qt::Vertical);
+        m_zoomSlider->setFixedSize(28, 56);
+
+        m_zoomBadgeBtn->setFixedSize(28, 28);
+        m_zoomBadgeBtn->setStyleSheet(
+            "QPushButton#zoomBadge {"
+            "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
+            "  color: #f1f5f9;"
+            "  border: 1px solid #28374d;"
+            "  border-top: 1px solid #3d5272;"
+            "  border-radius: 6px;"
+            "  font-size: 9px;"
+            "  font-weight: 700;"
+            "  min-width: 28px; max-width: 28px; min-height: 28px; max-height: 28px;"
+            "  padding: 0px;"
+            "}"
+            "QPushButton#zoomBadge:hover { background: #0096c7; border: 1px solid #38bdf8; border-top: 1px solid #7dd3fc; color: #ffffff; }"
+            "QPushButton#zoomBadge:pressed { background: #0284c7; border: 1px solid #38bdf8; color: #ffffff; }"
+        );
+
+        // Dark horizontal dividers
+        m_sep1->setStyleSheet("background-color: #1a2434; min-height: 1px; max-height: 1px; margin: 2px 3px; border: none;");
+        m_sep2->setStyleSheet("background-color: #1a2434; min-height: 1px; max-height: 1px; margin: 2px 3px; border: none;");
+
+        // Add items to vertical content layout
+        contentLayout->addWidget(m_resetCameraBtn);
+        contentLayout->addWidget(m_dollyZoomBtn);
+        contentLayout->addWidget(m_zoomInBtn);
+        contentLayout->addWidget(m_zoomSlider, 0, Qt::AlignHCenter);
+        contentLayout->addWidget(m_zoomOutBtn);
+        contentLayout->addWidget(m_zoomBadgeBtn);
+        contentLayout->addWidget(m_sep1);
+        contentLayout->addWidget(m_snapBtn);
+        contentLayout->addWidget(m_smartGuidesBtn);
+        contentLayout->addWidget(m_splineWireBtn);
+        contentLayout->addWidget(m_orthoWireBtn);
+        contentLayout->addWidget(m_sep2);
+        contentLayout->addWidget(m_clearBtn);
+
+        rootLayout->addWidget(m_contentWidget);
+        rootLayout->addWidget(m_collapseBtn);
+    } else {
+        auto* rootLayout = new QHBoxLayout(this);
+        rootLayout->setContentsMargins(4, 4, 4, 4);
+        rootLayout->setSpacing(4);
+        m_rootLayout = rootLayout;
+
+        auto* contentLayout = new QHBoxLayout(m_contentWidget);
+        contentLayout->setContentsMargins(0, 0, 0, 0);
+        contentLayout->setSpacing(4);
+        m_contentLayout = contentLayout;
+
+        m_zoomSlider->setOrientation(Qt::Horizontal);
+        m_zoomSlider->setFixedSize(60, 28);
+
+        m_zoomBadgeBtn->setFixedSize(42, 28);
+        m_zoomBadgeBtn->setStyleSheet(
+            "QPushButton#zoomBadge {"
+            "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
+            "  color: #f1f5f9;"
+            "  border: 1px solid #28374d;"
+            "  border-top: 1px solid #3d5272;"
+            "  border-radius: 6px;"
+            "  font-size: 11px;"
+            "  font-weight: 700;"
+            "  min-width: 42px; max-width: 42px; min-height: 28px; max-height: 28px;"
+            "  padding: 0px;"
+            "}"
+            "QPushButton#zoomBadge:hover { background: #0096c7; border: 1px solid #38bdf8; border-top: 1px solid #7dd3fc; color: #ffffff; }"
+            "QPushButton#zoomBadge:pressed { background: #0284c7; border: 1px solid #38bdf8; color: #ffffff; }"
+        );
+
+        // Dark vertical dividers
+        m_sep1->setStyleSheet("background-color: #1a2434; min-width: 1px; max-width: 1px; margin: 3px 2px; border: none;");
+        m_sep2->setStyleSheet("background-color: #1a2434; min-width: 1px; max-width: 1px; margin: 3px 2px; border: none;");
+
+        rootLayout->addWidget(m_collapseBtn);
+
+        // Add items to horizontal content layout
+        contentLayout->addWidget(m_resetCameraBtn);
+        contentLayout->addWidget(m_dollyZoomBtn);
+        contentLayout->addWidget(m_zoomOutBtn);
+        contentLayout->addWidget(m_zoomSlider);
+        contentLayout->addWidget(m_zoomInBtn);
+        contentLayout->addWidget(m_zoomBadgeBtn);
+        contentLayout->addWidget(m_sep1);
+        contentLayout->addWidget(m_snapBtn);
+        contentLayout->addWidget(m_smartGuidesBtn);
+        contentLayout->addWidget(m_splineWireBtn);
+        contentLayout->addWidget(m_orthoWireBtn);
+        contentLayout->addWidget(m_sep2);
+        contentLayout->addWidget(m_clearBtn);
+
+        rootLayout->addWidget(m_contentWidget);
+    }
+
+    updateCollapseIcon();
     adjustSize();
 }
 
