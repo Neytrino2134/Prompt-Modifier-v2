@@ -232,11 +232,22 @@ void AppHeader::createRow1Titlebar() {
 
     layout->addStretch();
 
-    // 4. Right Controls (Status toggle, History, Queue, Theme, Bg, Cursor, Fullscreen, Reload, Pin, Win Controls)
+    // 4. Right Controls (Menu toggle, Status toggle, History, Queue, Theme, Bg, Cursor, Fullscreen, Reload, Pin, Win Controls)
+    m_mainMenuToggleBtn = new QPushButton(m_row1Widget);
+    m_mainMenuToggleBtn->setFixedSize(28, 28);
+    m_mainMenuToggleBtn->setIcon(VectorIcons::get(IconType::MenuBurger, 16, "#94a3b8", "#ffffff", "#00d2ff"));
+    m_mainMenuToggleBtn->setToolTip("Toggle Main Menu Bar");
+    m_mainMenuToggleBtn->setCheckable(true);
+    m_mainMenuToggleBtn->setChecked(false);
+    connect(m_mainMenuToggleBtn, &QPushButton::clicked, this, &AppHeader::onMainMenuToggleClicked);
+    layout->addWidget(m_mainMenuToggleBtn);
+
     m_statusLineToggleBtn = new QPushButton(m_row1Widget);
     m_statusLineToggleBtn->setFixedSize(28, 28);
-    m_statusLineToggleBtn->setIcon(VectorIcons::get(IconType::StatusToggleBars, 16, "#94a3b8", "#ffffff", "#ffffff"));
+    m_statusLineToggleBtn->setIcon(VectorIcons::get(IconType::StatusToggleBars, 16, "#94a3b8", "#ffffff", "#00d2ff"));
     m_statusLineToggleBtn->setToolTip("Toggle Queue & Batch Status Line");
+    m_statusLineToggleBtn->setCheckable(true);
+    m_statusLineToggleBtn->setChecked(true);
     connect(m_statusLineToggleBtn, &QPushButton::clicked, this, &AppHeader::onStatusLineToggleClicked);
     layout->addWidget(m_statusLineToggleBtn);
 
@@ -527,7 +538,20 @@ void AppHeader::onPinClicked() {
 void AppHeader::onStatusLineToggleClicked() {
     m_isStatusLineOpen = !m_isStatusLineOpen;
     m_row2Widget->setVisible(m_isStatusLineOpen);
+    if (m_statusLineToggleBtn) {
+        m_statusLineToggleBtn->setChecked(m_isStatusLineOpen);
+    }
+    m_row2Widget->adjustSize();
+    adjustSize();
     emit statusLineToggleRequested(m_isStatusLineOpen);
+}
+
+void AppHeader::onMainMenuToggleClicked() {
+    m_isMainMenuOpen = !m_isMainMenuOpen;
+    if (m_mainMenuToggleBtn) {
+        m_mainMenuToggleBtn->setChecked(m_isMainMenuOpen);
+    }
+    emit mainMenuToggleRequested(m_isMainMenuOpen);
 }
 
 void AppHeader::setFps(int fps) {

@@ -48,6 +48,7 @@ signals:
     void settingsRequested();
     void batchModeToggled(bool isBatch);
     void statusLineToggleRequested(bool isVisible);
+    void mainMenuToggleRequested(bool isVisible);
     void historyRequested();
     void taskQueueRequested();
     void themeChanged(const QString& themeId);
@@ -74,6 +75,7 @@ private slots:
     void onModePillClicked();
     void onPinClicked();
     void onStatusLineToggleClicked();
+    void onMainMenuToggleClicked();
     void updateTimerDisplay();
     void onToastTimeout();
 
@@ -86,6 +88,7 @@ private:
     // State
     bool m_isBatchMode{false};
     bool m_isStatusLineOpen{true};
+    bool m_isMainMenuOpen{false};
     bool m_isAlwaysOnTop{false};
     bool m_isToolbarCollapsed{false};
     QString m_currentLanguage{"RU"};
@@ -110,6 +113,7 @@ private:
     QPushButton* m_settingsBtn{nullptr};
     QPushButton* m_modePillBtn{nullptr};
     QLabel* m_modePillThumb{nullptr};
+    QPushButton* m_mainMenuToggleBtn{nullptr};
     QPushButton* m_statusLineToggleBtn{nullptr};
     QPushButton* m_historyBtn{nullptr};
     QPushButton* m_queueDrawerBtn{nullptr};

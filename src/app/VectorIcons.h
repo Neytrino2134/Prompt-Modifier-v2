@@ -64,6 +64,7 @@ enum class IconType {
     HelpQuestion,
     ClearCacheBroom,
     SettingsGear,
+    MenuBurger,
     StatusToggleBars,
     HistoryClock,
     QueueDrawerDoc,

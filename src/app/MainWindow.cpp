@@ -180,6 +180,15 @@ void MainWindow::setupUI() {
     connect(m_appHeader, &UI::AppHeader::batchModeToggled, this, [this](bool isBatch) {
         m_appHeader->showToast(isBatch ? "Switched to Batch API Mode (-50% Cost)" : "Switched to Realtime Direct Mode", "info");
     });
+    connect(m_appHeader, &UI::AppHeader::statusLineToggleRequested, this, [this](bool) {
+        repositionOverlayPanels();
+    });
+    connect(m_appHeader, &UI::AppHeader::mainMenuToggleRequested, this, [this](bool isVisible) {
+        if (m_customMenuBar) {
+            m_customMenuBar->setVisible(isVisible);
+            repositionOverlayPanels();
+        }
+    });
     connect(m_appHeader, &UI::AppHeader::fullscreenToggled, this, [this]() {
         if (isFullScreen()) showNormal();
         else showFullScreen();
@@ -744,8 +753,7 @@ void MainWindow::repositionOverlayPanels() {
     // 1. App Header across the top
     int topOffset = margin;
     if (m_appHeader) {
-        m_appHeader->adjustSize();
-        int hdrH = m_appHeader->height();
+        int hdrH = m_appHeader->sizeHint().height();
         m_appHeader->setGeometry(margin, margin, winW - (margin * 2), hdrH);
         m_appHeader->show();
         m_appHeader->raise();
@@ -950,22 +958,6 @@ void MainWindow::onTabRenamed(const QString& tid, const QString& newName) {
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
-    if (event->type() == QEvent::KeyPress) {
-        auto* ke = static_cast<QKeyEvent*>(event);
-        // Only toggle menu bar on pure standalone Alt press (NEVER on Ctrl+Alt or Shift+Alt)
-        if (ke->key() == Qt::Key_Alt && !(ke->modifiers() & Qt::ControlModifier) && !(ke->modifiers() & Qt::ShiftModifier)) {
-            if (m_customMenuBar && !ke->isAutoRepeat()) {
-                bool isVis = m_customMenuBar->isVisible();
-                m_customMenuBar->setVisible(!isVis);
-                if (!isVis) {
-                    m_customMenuBar->setFocus();
-                }
-                m_appHeader->showToast(isVis ? "Menu hidden (Press Alt to reveal)" : "Menu revealed", "info");
-            }
-            return false;
-        }
-    }
-
     if (!isMaximized() && !isFullScreen()) {
         if (event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonPress || event->type() == QEvent::HoverMove) {
             QPoint globalPos = QCursor::pos();
@@ -1077,18 +1069,6 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
 }
 
 void MainWindow::keyPressEvent(QKeyEvent* event) {
-    if (event->key() == Qt::Key_Alt) {
-        if (m_customMenuBar) {
-            bool isVis = m_customMenuBar->isVisible();
-            m_customMenuBar->setVisible(!isVis);
-            if (!isVis) {
-                m_customMenuBar->setFocus();
-            }
-            m_appHeader->showToast(isVis ? "Menu hidden (Press Alt to reveal)" : "Menu revealed", "info");
-        }
-        event->accept();
-        return;
-    }
     QMainWindow::keyPressEvent(event);
 }
 

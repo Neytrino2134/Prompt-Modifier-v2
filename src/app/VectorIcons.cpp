@@ -322,11 +322,20 @@ QString VectorIcons::getSvgTemplate(IconType type) {
             <circle cx="12" cy="11.2" r="3" stroke="COLOR" stroke-width="1.8"/>
         </svg>)";
 
-    case IconType::StatusToggleBars:
+    case IconType::MenuBurger:
+        // 3 horizontal menu lines
         return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <line x1="4" y1="7" x2="20" y2="7" stroke="COLOR" stroke-width="2" stroke-linecap="round"/>
+            <line x1="4" y1="6" x2="20" y2="6" stroke="COLOR" stroke-width="2" stroke-linecap="round"/>
             <line x1="4" y1="12" x2="20" y2="12" stroke="COLOR" stroke-width="2" stroke-linecap="round"/>
-            <line x1="4" y1="17" x2="20" y2="17" stroke="COLOR" stroke-width="2" stroke-linecap="round"/>
+            <line x1="4" y1="18" x2="20" y2="18" stroke="COLOR" stroke-width="2" stroke-linecap="round"/>
+        </svg>)";
+
+    case IconType::StatusToggleBars:
+        // Status & Queue tiered toggle bars
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="4" y1="6" x2="20" y2="6" stroke="COLOR" stroke-width="2" stroke-linecap="round"/>
+            <line x1="4" y1="12" x2="15" y2="12" stroke="COLOR" stroke-width="2" stroke-linecap="round"/>
+            <line x1="4" y1="18" x2="10" y2="18" stroke="COLOR" stroke-width="2" stroke-linecap="round"/>
         </svg>)";
 
     case IconType::HistoryClock:
