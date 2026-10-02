@@ -937,6 +937,16 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         return;
     }
 
+    if (window() && !window()->isMaximized() && !window()->isFullScreen()) {
+        QPoint winLocal = window()->mapFromGlobal(event->globalPosition().toPoint());
+        const int border = 10;
+        if (winLocal.x() <= border || winLocal.x() >= window()->width() - border ||
+            winLocal.y() <= border || winLocal.y() >= window()->height() - border) {
+            m_lastMousePos = event->pos();
+            return;
+        }
+    }
+
     // Dynamic Hover Cursor and Socket Highlights when no buttons are pressed
     auto nearby = m_scene.queryInRect(Canvas::Rect{worldPos.x - 40.0f, worldPos.y - 40.0f, 80.0f, 80.0f});
 

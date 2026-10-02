@@ -63,7 +63,7 @@ void AppHeader::mousePressEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton) {
         if (window()) {
             QPoint winLocal = window()->mapFromGlobal(event->globalPosition().toPoint());
-            const int border = 8;
+            const int border = 10;
             if (!window()->isMaximized() && !window()->isFullScreen()) {
                 if (winLocal.y() <= border || winLocal.x() <= border || winLocal.x() >= window()->width() - border) {
                     QWidget::mousePressEvent(event);
@@ -107,7 +107,7 @@ bool AppHeader::eventFilter(QObject* watched, QEvent* event) {
             if (me->button() == Qt::LeftButton) {
                 if (window()) {
                     QPoint winLocal = window()->mapFromGlobal(me->globalPosition().toPoint());
-                    const int border = 8;
+                    const int border = 10;
                     if (!window()->isMaximized() && !window()->isFullScreen()) {
                         if (winLocal.y() <= border || winLocal.x() <= border || winLocal.x() >= window()->width() - border) {
                             return false;

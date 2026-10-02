@@ -724,28 +724,31 @@ void MainWindow::repositionOverlayPanels() {
         winH = height();
     }
 
+    bool isMax = isMaximized() || isFullScreen();
+    int margin = isMax ? 0 : 3;
+
     // 1. App Header across the top
-    int topOffset = 0;
+    int topOffset = margin;
     if (m_appHeader) {
         m_appHeader->adjustSize();
         int hdrH = m_appHeader->height();
-        m_appHeader->setGeometry(0, 0, winW, hdrH);
+        m_appHeader->setGeometry(margin, margin, winW - (margin * 2), hdrH);
         m_appHeader->show();
         m_appHeader->raise();
-        topOffset = hdrH;
+        topOffset = margin + hdrH;
     }
 
     // 2. Custom Collapsible Menu Bar (if revealed via Alt key)
     if (m_customMenuBar && m_customMenuBar->isVisible()) {
-        m_customMenuBar->setGeometry(0, topOffset, winW, 28);
+        m_customMenuBar->setGeometry(margin, topOffset, winW - (margin * 2), 28);
         m_customMenuBar->show();
         m_customMenuBar->raise();
         topOffset += 28;
     }
 
     // 3. Direct3D 11 Canvas occupies the area below header
-    int canvasH = qMax(100, winH - topOffset);
-    m_canvasWidget->setGeometry(0, topOffset, winW, canvasH);
+    int canvasH = qMax(100, winH - topOffset - margin);
+    m_canvasWidget->setGeometry(margin, topOffset, winW - (margin * 2), canvasH);
     m_canvasWidget->lower();
 
     int bottomMargin = 16;
@@ -768,13 +771,13 @@ void MainWindow::repositionOverlayPanels() {
 
     // 6. Bottom Node Dock (Centered Bottom Dock inside Canvas)
     if (m_bottomNodeDock) {
-        m_bottomNodeDock->reposition(winW, canvasH, bottomMargin);
+        m_bottomNodeDock->reposition(winW - (margin * 2), canvasH, bottomMargin);
     }
 
     // 7. Bottom Media Dock (Bottom Right inside Canvas - only if visible)
     if (m_bottomMediaDock && m_bottomMediaDock->isVisible()) {
         int mediaW = 460;
-        int mediaX = winW - mediaW - 16;
+        int mediaX = (winW - (margin * 2)) - mediaW - 16;
         int mediaY = canvasH - m_bottomMediaDock->height() - bottomMargin;
         m_bottomMediaDock->resize(mediaW, m_bottomMediaDock->height());
         m_bottomMediaDock->move(mediaX, qMax(16, mediaY));
@@ -787,7 +790,7 @@ void MainWindow::repositionOverlayPanels() {
         m_canvasStatusHud->adjustSize();
         int hudW = m_canvasStatusHud->width();
         int hudH = m_canvasStatusHud->height();
-        int hudX = winW - hudW - 16;
+        int hudX = (winW - (margin * 2)) - hudW - 16;
         int hudY = canvasH - hudH - bottomMargin;
         m_canvasStatusHud->move(hudX, qMax(16, hudY));
         m_canvasStatusHud->show();
@@ -937,7 +940,6 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
         auto* ke = static_cast<QKeyEvent*>(event);
         // Only toggle menu bar on pure standalone Alt press (NEVER on Ctrl+Alt or Shift+Alt)
         if (ke->key() == Qt::Key_Alt && !(ke->modifiers() & Qt::ControlModifier) && !(ke->modifiers() & Qt::ShiftModifier)) {
-            // Check if focus is outside text inputs
             if (m_customMenuBar && !ke->isAutoRepeat()) {
                 bool isVis = m_customMenuBar->isVisible();
                 m_customMenuBar->setVisible(!isVis);
@@ -949,6 +951,104 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
             return false;
         }
     }
+
+    if (!isMaximized() && !isFullScreen()) {
+        if (event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonPress || event->type() == QEvent::HoverMove) {
+            QPoint globalPos = QCursor::pos();
+            QPoint localPos = mapFromGlobal(globalPos);
+            const int border = 10; // Generous 10px space area for easy edge grabbing
+
+            int w = width();
+            int h = height();
+
+            bool inX = (localPos.x() >= -2 && localPos.x() <= w + 2);
+            bool inY = (localPos.y() >= -2 && localPos.y() <= h + 2);
+
+            if (inX && inY) {
+                bool left = (localPos.x() <= border);
+                bool right = (localPos.x() >= w - border);
+                bool top = (localPos.y() <= border);
+                bool bottom = (localPos.y() >= h - border);
+
+                if (left || right || top || bottom) {
+                    updateBorderHover(true);
+
+                    Qt::CursorShape cursorShape = Qt::ArrowCursor;
+                    Qt::Edges edges;
+                    int scDir = 0;
+
+                    if (top && left) {
+                        cursorShape = Qt::SizeFDiagCursor;
+                        edges = Qt::TopEdge | Qt::LeftEdge;
+                        scDir = 4;
+                    } else if (top && right) {
+                        cursorShape = Qt::SizeBDiagCursor;
+                        edges = Qt::TopEdge | Qt::RightEdge;
+                        scDir = 5;
+                    } else if (bottom && left) {
+                        cursorShape = Qt::SizeBDiagCursor;
+                        edges = Qt::BottomEdge | Qt::LeftEdge;
+                        scDir = 7;
+                    } else if (bottom && right) {
+                        cursorShape = Qt::SizeFDiagCursor;
+                        edges = Qt::BottomEdge | Qt::RightEdge;
+                        scDir = 8;
+                    } else if (left) {
+                        cursorShape = Qt::SizeHorCursor;
+                        edges = Qt::LeftEdge;
+                        scDir = 1;
+                    } else if (right) {
+                        cursorShape = Qt::SizeHorCursor;
+                        edges = Qt::RightEdge;
+                        scDir = 2;
+                    } else if (top) {
+                        cursorShape = Qt::SizeVerCursor;
+                        edges = Qt::TopEdge;
+                        scDir = 3;
+                    } else if (bottom) {
+                        cursorShape = Qt::SizeVerCursor;
+                        edges = Qt::BottomEdge;
+                        scDir = 6;
+                    }
+
+                    if (event->type() == QEvent::MouseButtonPress) {
+                        auto* me = static_cast<QMouseEvent*>(event);
+                        if (me->button() == Qt::LeftButton && scDir > 0) {
+#ifdef _WIN32
+                            ReleaseCapture();
+                            SendMessage(reinterpret_cast<HWND>(winId()), WM_SYSCOMMAND, SC_SIZE + scDir, 0);
+                            return true;
+#else
+                            if (windowHandle() && windowHandle()->startSystemResize(edges)) {
+                                return true;
+                            }
+#endif
+                        }
+                    }
+
+                    // Set resize cursor on hover
+                    auto* widget = qobject_cast<QWidget*>(watched);
+                    if (widget) {
+                        widget->setCursor(cursorShape);
+                    }
+                    return false;
+                } else {
+                    if (m_isBorderHovered) {
+                        updateBorderHover(false);
+                    }
+                }
+            } else {
+                if (m_isBorderHovered) {
+                    updateBorderHover(false);
+                }
+            }
+        } else if (event->type() == QEvent::Leave) {
+            if (m_isBorderHovered) {
+                updateBorderHover(false);
+            }
+        }
+    }
+
     return QMainWindow::eventFilter(watched, event);
 }
 
