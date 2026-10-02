@@ -124,6 +124,14 @@ public:
         return it != m_properties.end() ? it->second : defVal;
     }
 
+    int getHoveredHeaderButton() const { return m_hoveredHeaderButton; }
+    void setHoveredHeaderButton(int btn) {
+        if (m_hoveredHeaderButton != btn) {
+            m_hoveredHeaderButton = btn;
+            m_version++;
+        }
+    }
+
     void markDirty() { m_version++; }
     uint32_t getVersion() const { return m_version; }
 
@@ -141,6 +149,7 @@ protected:
     bool m_isCollapsed{false};
     bool m_isPinned{false};
     bool m_isResizeGripHovered{false};
+    int m_hoveredHeaderButton{-1};
     float m_expandedHeight{200.0f};
 
     std::vector<NodePort> m_inputPorts;

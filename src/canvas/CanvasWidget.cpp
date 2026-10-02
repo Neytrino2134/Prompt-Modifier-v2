@@ -1275,7 +1275,10 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         return;
     }
 
-    // 3. Check Entity Hover
+    // 3. Check Entity Hover & Header Button Hover
+    Canvas::EntityId hitHeaderNodeId = 0;
+    int hitHeaderBtn = -1;
+
     auto hitEntity = m_scene.hitTest(worldPos.x, worldPos.y);
     if (hitEntity) {
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
@@ -1285,15 +1288,36 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
             float nw = node->getBounds().width;
             float hdrH = node->getHeaderHeight();
 
-            if (localY <= hdrH) {
-                // Header: Buttons vs Drag title
-                if ((localX >= 6.0f && localX <= 38.0f) || (localX >= nw - 190.0f)) {
+            if (localY <= hdrH + 2.0f) {
+                // Check Left Controls: Collapse Chevron (x: 5..21)
+                if (localX >= 5.0f && localX <= 21.0f) {
+                    hitHeaderNodeId = node->getId();
+                    hitHeaderBtn = 10;
                     setCursor(Qt::PointingHandCursor);
-                } else {
-                    setCursor(Qt::ArrowCursor);
                 }
-                m_lastMousePos = event->pos();
-                return;
+                // Pin (x: 21..37)
+                else if (localX >= 21.0f && localX <= 37.0f) {
+                    hitHeaderNodeId = node->getId();
+                    hitHeaderBtn = 11;
+                    setCursor(Qt::PointingHandCursor);
+                }
+                else {
+                    // Check Right Action Buttons (0..9)
+                    bool foundBtn = false;
+                    for (int i = 0; i < 10; ++i) {
+                        float btnCx = nw - 14.0f - (i * 18.0f);
+                        if (std::abs(localX - btnCx) <= 8.5f) {
+                            hitHeaderNodeId = node->getId();
+                            hitHeaderBtn = i;
+                            foundBtn = true;
+                            setCursor(Qt::PointingHandCursor);
+                            break;
+                        }
+                    }
+                    if (!foundBtn) {
+                        setCursor(Qt::ArrowCursor);
+                    }
+                }
             } else {
                 // Body: Buttons / Links vs Text input
                 if (node->getKind() == Canvas::NodeKind::TextInput) {
@@ -1302,27 +1326,45 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
                     } else {
                         setCursor(Qt::IBeamCursor); // Text edit
                     }
-                    m_lastMousePos = event->pos();
-                    return;
                 } else if (node->getKind() == Canvas::NodeKind::ImageEditor) {
                     if (localY >= node->getBounds().height - 46.0f || localY <= hdrH + 100.0f) {
                         setCursor(Qt::PointingHandCursor);
                     } else {
                         setCursor(Qt::IBeamCursor);
                     }
-                    m_lastMousePos = event->pos();
-                    return;
                 } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
                     setCursor(Qt::PointingHandCursor);
-                    m_lastMousePos = event->pos();
-                    return;
                 } else {
                     setCursor(Qt::IBeamCursor);
-                    m_lastMousePos = event->pos();
-                    return;
                 }
             }
         }
+    }
+
+    // Update Hovered Header Button state across nodes
+    if (m_hoveredHeaderNodeId != hitHeaderNodeId || m_hoveredHeaderButton != hitHeaderBtn) {
+        if (m_hoveredHeaderNodeId != 0) {
+            auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredHeaderNodeId));
+            if (prevNode) {
+                prevNode->setHoveredHeaderButton(-1);
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(prevNode->getId());
+            }
+        }
+        m_hoveredHeaderNodeId = hitHeaderNodeId;
+        m_hoveredHeaderButton = hitHeaderBtn;
+        if (m_hoveredHeaderNodeId != 0) {
+            auto currNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredHeaderNodeId));
+            if (currNode) {
+                currNode->setHoveredHeaderButton(hitHeaderBtn);
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(currNode->getId());
+            }
+        }
+        update();
+    }
+
+    if (hitEntity) {
+        m_lastMousePos = event->pos();
+        return;
     }
 
     // 4. Default Tool Cursor on Canvas

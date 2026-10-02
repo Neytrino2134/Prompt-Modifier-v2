@@ -24,6 +24,7 @@ static size_t computeContentHash(const Canvas::NodeEntity& node) {
                     (node.isCollapsed() ? "C1" : "C0") + ":" +
                     (node.isPinned() ? "P1" : "P0") + ":" +
                     (node.isResizeGripHovered() ? "GH1" : "GH0") + ":" +
+                    "HB" + std::to_string(node.getHoveredHeaderButton()) + ":" +
                     node.getTitle() + ":" + node.getSubtitle() + ":" + node.getContentText() + ":" +
                     node.getImagePathA() + ":" + node.getImagePathB() + ":" +
                     node.getAspectRatio() + ":" + node.getResolution() + ":" + node.getModel();
@@ -81,7 +82,7 @@ static QFont makeNodeFont(float pointSize, QFont::Weight weight = QFont::Normal)
 static void drawHeaderIcon(QPainter& p, float cx, float cy, int iconIdx, const QColor& color) {
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
-    p.setPen(QPen(color, 1.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setPen(QPen(color, 1.35, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     p.setBrush(Qt::NoBrush);
 
     switch (iconIdx) {
@@ -154,8 +155,8 @@ static void drawHeaderIcon(QPainter& p, float cx, float cy, int iconIdx, const Q
 }
 
 QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSelected, bool isHovered) {
-    // 2.5x supersampling for high-DPI retina font rendering with Direct3D GPU mipmaps
-    const float scale = 2.5f;
+    // 4.0x supersampling for high-DPI retina rendering with Direct3D GPU mipmaps - razor sharp at 300% zoom
+    const float scale = 4.0f;
     int w = static_cast<int>(std::max(32.0f, node.getBounds().width) * scale);
     int h = static_cast<int>(std::max(32.0f, node.getBounds().height) * scale);
 
@@ -172,83 +173,112 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
     float nh = node.getBounds().height;
     float cornerRadius = (node.getKind() == Canvas::NodeKind::RerouteDot) ? 16.0f : 8.0f;
 
-    // 1. Draw outer glowing outline if selected
-    if (isSelected) {
-        QPainterPath selPath;
-        selPath.addRoundedRect(QRectF(1, 1, nw - 2, nh - 2), cornerRadius, cornerRadius);
-        p.setPen(QPen(QColor(0, 210, 255, 240), 2.5));
-        p.setBrush(Qt::NoBrush);
-        p.drawPath(selPath);
-    }
-
-    // 2. Node Body Background (Solid Unified Dark Slate)
+    QRectF nodeRect(2.0, 2.0, nw - 4.0, nh - 4.0);
     QPainterPath bodyPath;
-    bodyPath.addRoundedRect(QRectF(2, 2, nw - 4, nh - 4), cornerRadius, cornerRadius);
-    p.setPen(QPen(isSelected ? QColor(0, 180, 255, 220) : (isHovered ? QColor(65, 78, 102) : QColor(43, 53, 72)), 1.5));
-    p.setBrush(QColor(21, 28, 40));
-    p.drawPath(bodyPath);
+    bodyPath.addRoundedRect(nodeRect, cornerRadius, cornerRadius);
 
     if (node.getKind() == Canvas::NodeKind::RerouteDot) {
-        // Simple circular reroute pin
+        if (isSelected) {
+            p.setPen(QPen(QColor(0, 210, 255, 240), 2.5));
+            p.setBrush(Qt::NoBrush);
+            p.drawEllipse(nodeRect);
+        }
+        p.setPen(QPen(isSelected ? QColor(0, 210, 255) : (isHovered ? QColor(70, 85, 110) : QColor(43, 53, 72)), 1.5));
+        p.setBrush(QColor(21, 28, 40));
+        p.drawEllipse(nodeRect);
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(0, 210, 255));
         p.drawEllipse(QPointF(nw * 0.5f, nh * 0.5f), 5.5, 5.5);
         return img;
     }
 
-    // 3. Header Banner (Unified Grey/Dark Slate)
-    float hdrH = 28.0f;
-    QPainterPath hdrPath;
-    hdrPath.moveTo(2, 2 + cornerRadius);
-    hdrPath.arcTo(QRectF(2, 2, cornerRadius * 2, cornerRadius * 2), 180, -90);
-    hdrPath.lineTo(nw - 2 - cornerRadius, 2);
-    hdrPath.arcTo(QRectF(nw - 2 - cornerRadius * 2, 2, cornerRadius * 2, cornerRadius * 2), 90, -90);
-    hdrPath.lineTo(nw - 2, 2 + hdrH);
-    hdrPath.lineTo(2, 2 + hdrH);
-    hdrPath.closeSubpath();
+    // Clip all internal contents to bodyPath to guarantee zero corner burrs or pixel offsets
+    p.save();
+    p.setClipPath(bodyPath);
 
-    p.setPen(Qt::NoPen);
-    p.setBrush(QColor(36, 46, 62)); // Unified grey/slate header
-    p.drawPath(hdrPath);
+    // 1. Fill entire body background
+    p.fillRect(QRectF(0, 0, nw, nh), QColor(21, 28, 40));
+
+    // 2. Fill Header Banner (Unified Grey/Dark Slate)
+    float hdrH = 28.0f;
+    QRectF hdrRect(0, 0, nw, 2.0f + hdrH);
+    p.fillRect(hdrRect, QColor(36, 46, 62));
 
     // Subtle bottom border on header
     p.setPen(QPen(QColor(25, 33, 46), 1.0));
-    p.drawLine(QPointF(2, 2 + hdrH), QPointF(nw - 2, 2 + hdrH));
+    p.drawLine(QPointF(0, 2.0f + hdrH), QPointF(nw, 2.0f + hdrH));
+
+    int hoveredBtn = node.getHoveredHeaderButton();
 
     // Left Header Controls:
-    // Collapse Chevron (at x = 12, y = 16)
-    p.setPen(QPen(QColor(148, 163, 184), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    // Collapse Chevron (at x = 13, y = 16)
+    bool isChevronHovered = (hoveredBtn == 10);
+    if (isChevronHovered) {
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(255, 255, 255, 28));
+        p.drawRoundedRect(QRectF(13.0f - 8.0f, 16.0f - 8.0f, 16.0f, 16.0f), 3.5, 3.5);
+    }
+    QColor chevCol = isChevronHovered ? QColor(241, 245, 249) : QColor(148, 163, 184);
+    p.setPen(QPen(chevCol, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     if (node.isCollapsed()) {
-        p.drawLine(QPointF(9.0, 14.0), QPointF(13.0, 18.0));
-        p.drawLine(QPointF(13.0, 18.0), QPointF(17.0, 14.0));
+        p.drawLine(QPointF(10.0, 14.0), QPointF(13.0, 18.0));
+        p.drawLine(QPointF(13.0, 18.0), QPointF(16.0, 14.0));
     } else {
-        p.drawLine(QPointF(9.0, 18.0), QPointF(13.0, 14.0));
-        p.drawLine(QPointF(13.0, 14.0), QPointF(17.0, 18.0));
+        p.drawLine(QPointF(10.0, 17.0), QPointF(13.0, 13.0));
+        p.drawLine(QPointF(13.0, 13.0), QPointF(16.0, 17.0));
     }
 
-    // Pin Icon (at x = 27, y = 16)
-    QColor pinCol = node.isPinned() ? QColor(56, 189, 248) : QColor(148, 163, 184);
+    // Pin Icon (at x = 29, y = 16)
+    bool isPinHovered = (hoveredBtn == 11);
+    if (isPinHovered) {
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(255, 255, 255, 28));
+        p.drawRoundedRect(QRectF(29.0f - 8.0f, 16.0f - 8.0f, 16.0f, 16.0f), 3.5, 3.5);
+    }
+    QColor pinCol = node.isPinned() ? QColor(56, 189, 248) : (isPinHovered ? QColor(241, 245, 249) : QColor(148, 163, 184));
     p.setPen(QPen(pinCol, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.drawLine(QPointF(24.0, 13.0), QPointF(28.0, 13.0));
-    p.drawLine(QPointF(25.0, 13.0), QPointF(25.0, 17.0));
+    p.drawLine(QPointF(26.0, 13.0), QPointF(32.0, 13.0));
     p.drawLine(QPointF(27.0, 13.0), QPointF(27.0, 17.0));
-    p.drawLine(QPointF(23.0, 17.0), QPointF(29.0, 17.0));
-    p.drawLine(QPointF(26.0, 17.0), QPointF(26.0, 21.0));
+    p.drawLine(QPointF(31.0, 13.0), QPointF(31.0, 17.0));
+    p.drawLine(QPointF(25.0, 17.0), QPointF(33.0, 17.0));
+    p.drawLine(QPointF(29.0, 17.0), QPointF(29.0, 21.0));
 
     // Title Text
     p.setFont(makeNodeFont(9.5f, QFont::Bold));
     p.setPen(QColor(248, 250, 252));
-    p.drawText(QRectF(38, 2, nw - 230, hdrH), Qt::AlignVCenter | Qt::AlignLeft, QString::fromStdString(node.getTitle()));
+    p.drawText(QRectF(42, 2, nw - 235, hdrH), Qt::AlignVCenter | Qt::AlignLeft, QString::fromStdString(node.getTitle()));
 
-    // Right Header Action Buttons (10 Buttons in precise order matching screenshot)
+    // Right Header Action Buttons (10 Buttons in precise order)
     for (int i = 0; i < 10; ++i) {
         float btnCx = nw - 14.0f - (i * 18.0f);
         float btnCy = 2.0f + hdrH * 0.5f;
-        QColor btnCol = (i == 0) ? QColor(148, 163, 184) : QColor(148, 163, 184);
+        bool isBtnHovered = (hoveredBtn == i);
+        if (isBtnHovered) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(255, 255, 255, 28));
+            p.drawRoundedRect(QRectF(btnCx - 8.0f, btnCy - 8.0f, 16.0f, 16.0f), 3.5, 3.5);
+        }
+        QColor btnCol = isBtnHovered ? QColor(241, 245, 249) : QColor(148, 163, 184);
+        if (i == 0 && isBtnHovered) {
+            btnCol = QColor(248, 113, 113); // Light red highlight on close hover
+        }
         drawHeaderIcon(p, btnCx, btnCy, i, btnCol);
     }
 
     if (node.isCollapsed()) {
+        p.restore();
+        // Outer border
+        if (isSelected) {
+            p.setPen(QPen(QColor(0, 210, 255, 70), 3.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.setBrush(Qt::NoBrush);
+            p.drawPath(bodyPath);
+            p.setPen(QPen(QColor(0, 210, 255, 255), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.drawPath(bodyPath);
+        } else {
+            p.setPen(QPen(isHovered ? QColor(70, 85, 110) : QColor(43, 53, 72), 1.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.setBrush(Qt::NoBrush);
+            p.drawPath(bodyPath);
+        }
         return img;
     }
 
@@ -506,6 +536,21 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
         p.drawLine(QPointF(nw - 5.0f, nh - 13.0f), QPointF(nw - 13.0f, nh - 5.0f));
         p.drawLine(QPointF(nw - 5.0f, nh - 8.0f), QPointF(nw - 8.0f, nh - 5.0f));
         p.restore();
+    }
+
+    p.restore(); // Restore clip path
+
+    // 6. Draw pristine outer border and selection glow around bodyPath
+    if (isSelected) {
+        p.setPen(QPen(QColor(0, 210, 255, 70), 3.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(bodyPath);
+        p.setPen(QPen(QColor(0, 210, 255, 255), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPath(bodyPath);
+    } else {
+        p.setPen(QPen(isHovered ? QColor(70, 85, 110) : QColor(43, 53, 72), 1.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(bodyPath);
     }
 
     return img;
