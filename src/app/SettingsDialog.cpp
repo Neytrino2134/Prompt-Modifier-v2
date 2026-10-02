@@ -1,5 +1,6 @@
 #include "SettingsDialog.h"
 #include "VectorIcons.h"
+#include "Application.h"
 #include "../services/GeminiClient.h"
 #include <QSettings>
 #include <QFileDialog>
@@ -22,7 +23,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     setAttribute(Qt::WA_StyledBackground, true);
     resize(740, 560);
     setStyleSheet(
-        "QDialog { background-color: #0f172a; color: #e2e8f0; font-family: 'Manrope', sans-serif; font-size: 12px; border: 1px solid #334155; border-radius: 8px; }"
+        "QDialog { background-color: #0f172a; color: #e2e8f0; font-size: 12px; border: 1px solid #334155; border-radius: 8px; }"
         "QTabWidget::pane { border: 1px solid #334155; background: #1e293b; border-radius: 6px; top: -1px; }"
         "QTabBar::tab { background: #0f172a; color: #94a3b8; border: 1px solid #334155; padding: 8px 16px; border-top-left-radius: 6px; border-top-right-radius: 6px; margin-right: 2px; font-weight: 600; }"
         "QTabBar::tab:selected { background: #1e293b; color: #00d2ff; border-bottom: 1px solid #1e293b; font-weight: bold; }"
@@ -215,6 +216,28 @@ QWidget* SettingsDialog::createAppearanceTab() {
     grpLayout->addWidget(m_hoverHighlightCheck, 4, 0, 1, 2);
 
     layout->addWidget(grp);
+
+    // Typography & Font System
+    auto* fontGrp = new QGroupBox("Typography & Font Engine", w);
+    auto* fontLayout = new QGridLayout(fontGrp);
+    fontLayout->setSpacing(10);
+
+    fontLayout->addWidget(new QLabel("Main UI Font:"), 0, 0);
+    m_fontFamilyCombo = new QComboBox(fontGrp);
+    m_fontFamilyCombo->addItems(App::Application::getAvailableFontFamilies());
+    fontLayout->addWidget(m_fontFamilyCombo, 0, 1);
+
+    fontLayout->addWidget(new QLabel("UI Font Size:"), 1, 0);
+    m_fontSizeCombo = new QComboBox(fontGrp);
+    m_fontSizeCombo->addItems({"9 pt (Compact)", "9.5 pt", "10 pt (Default)", "10.5 pt", "11 pt (Medium)", "12 pt (Large)", "13 pt", "14 pt (Extra Large)"});
+    fontLayout->addWidget(m_fontSizeCombo, 1, 1);
+
+    fontLayout->addWidget(new QLabel("Header Title / Logo Font:"), 2, 0);
+    m_titleFontCombo = new QComboBox(fontGrp);
+    m_titleFontCombo->addItems(App::Application::getAvailableFontFamilies());
+    fontLayout->addWidget(m_titleFontCombo, 2, 1);
+
+    layout->addWidget(fontGrp);
     layout->addStretch();
     return w;
 }
@@ -414,6 +437,26 @@ void SettingsDialog::loadSettings() {
     m_themeCombo->setCurrentText(settings.value("theme", "Neon Cyberpunk").toString());
     m_autosaveSlider->setValue(settings.value("autosave_interval", 30).toInt());
     m_downloadPathEdit->setText(settings.value("download_path", QDir::homePath() + "/PromptModifier2/Outputs").toString());
+
+    // Typography loading
+    QString curMain = App::Application::getMainFontFamily();
+    int idx = m_fontFamilyCombo->findText(curMain);
+    if (idx >= 0) m_fontFamilyCombo->setCurrentIndex(idx);
+
+    float curSize = App::Application::getMainFontSize();
+    if (std::abs(curSize - 9.0f) < 0.2f) m_fontSizeCombo->setCurrentIndex(0);
+    else if (std::abs(curSize - 9.5f) < 0.2f) m_fontSizeCombo->setCurrentIndex(1);
+    else if (std::abs(curSize - 10.0f) < 0.2f) m_fontSizeCombo->setCurrentIndex(2);
+    else if (std::abs(curSize - 10.5f) < 0.2f) m_fontSizeCombo->setCurrentIndex(3);
+    else if (std::abs(curSize - 11.0f) < 0.2f) m_fontSizeCombo->setCurrentIndex(4);
+    else if (std::abs(curSize - 12.0f) < 0.2f) m_fontSizeCombo->setCurrentIndex(5);
+    else if (std::abs(curSize - 13.0f) < 0.2f) m_fontSizeCombo->setCurrentIndex(6);
+    else if (std::abs(curSize - 14.0f) < 0.2f) m_fontSizeCombo->setCurrentIndex(7);
+    else m_fontSizeCombo->setCurrentIndex(2);
+
+    QString curTitle = App::Application::getTitleFontFamily();
+    int tIdx = m_titleFontCombo->findText(curTitle);
+    if (tIdx >= 0) m_titleFontCombo->setCurrentIndex(tIdx);
 }
 
 void SettingsDialog::saveSettings() {
@@ -424,6 +467,24 @@ void SettingsDialog::saveSettings() {
     settings.setValue("theme", m_themeCombo->currentText());
     settings.setValue("autosave_interval", m_autosaveSlider->value());
     settings.setValue("download_path", m_downloadPathEdit->text().trimmed());
+
+    // Save & apply typography
+    QString chosenFamily = m_fontFamilyCombo->currentText();
+    float chosenSize = 10.0f;
+    int sIdx = m_fontSizeCombo->currentIndex();
+    if (sIdx == 0) chosenSize = 9.0f;
+    else if (sIdx == 1) chosenSize = 9.5f;
+    else if (sIdx == 2) chosenSize = 10.0f;
+    else if (sIdx == 3) chosenSize = 10.5f;
+    else if (sIdx == 4) chosenSize = 11.0f;
+    else if (sIdx == 5) chosenSize = 12.0f;
+    else if (sIdx == 6) chosenSize = 13.0f;
+    else if (sIdx == 7) chosenSize = 14.0f;
+
+    QString chosenTitle = m_titleFontCombo->currentText();
+
+    App::Application::setMainFontFamily(chosenFamily, chosenSize);
+    App::Application::setTitleFontFamily(chosenTitle);
 
     Services::GeminiClient::instance().setApiKey(m_geminiKeyEdit->text().trimmed());
 }

@@ -60,12 +60,15 @@ private:
     QLineEdit* m_tripoKeyEdit{nullptr};
     QLabel* m_geminiStatusLabel{nullptr};
 
-    // Tab 2: Appearance
+    // Tab 2: Appearance & Typography
     QComboBox* m_themeCombo{nullptr};
     QComboBox* m_panelAnimCombo{nullptr};
     QComboBox* m_cursorSkinCombo{nullptr};
     QComboBox* m_wireStyleCombo{nullptr};
     QCheckBox* m_hoverHighlightCheck{nullptr};
+    QComboBox* m_fontFamilyCombo{nullptr};
+    QComboBox* m_fontSizeCombo{nullptr};
+    QComboBox* m_titleFontCombo{nullptr};
 
     // Tab 3: Autosave & Storage
     QSlider* m_autosaveSlider{nullptr};

@@ -1,30 +1,78 @@
 #include "Application.h"
 #include <QFontDatabase>
 #include <QDir>
+#include <QDirIterator>
 #include <QFileInfo>
 #include <QCoreApplication>
+#include <QSettings>
+#include <QSet>
 #include <QDebug>
 #include <iostream>
 
 namespace App {
 
-static QString s_mainFontFamily = "Manrope";
+static QString s_mainFontFamily = "PT Root UI";
+static float s_mainFontSize = 10.0f;
 static QString s_titleFontFamily = "Outfit";
+static QStringList s_availableFontFamilies;
 
 QString Application::getMainFontFamily() {
     return s_mainFontFamily;
+}
+
+float Application::getMainFontSize() {
+    return s_mainFontSize;
+}
+
+void Application::setMainFontFamily(const QString& family, float pointSize) {
+    if (!family.isEmpty()) {
+        s_mainFontFamily = family;
+    }
+    if (pointSize > 0.0f) {
+        s_mainFontSize = pointSize;
+    }
+
+    QSettings settings("PromptModifier2", "PromptModifierApp");
+    settings.setValue("interface/ui_font_family", s_mainFontFamily);
+    settings.setValue("interface/ui_font_size", s_mainFontSize);
+
+    QFont font = getMainFont(s_mainFontSize, QFont::Normal);
+    setFont(font);
+
+    auto* appInstance = qobject_cast<Application*>(instance());
+    if (appInstance) {
+        emit appInstance->fontChanged(s_mainFontFamily, s_mainFontSize);
+    }
 }
 
 QString Application::getTitleFontFamily() {
     return s_titleFontFamily;
 }
 
+void Application::setTitleFontFamily(const QString& family) {
+    if (!family.isEmpty()) {
+        s_titleFontFamily = family;
+        QSettings settings("PromptModifier2", "PromptModifierApp");
+        settings.setValue("interface/title_font_family", s_titleFontFamily);
+
+        auto* appInstance = qobject_cast<Application*>(instance());
+        if (appInstance) {
+            emit appInstance->fontChanged(s_mainFontFamily, s_mainFontSize);
+        }
+    }
+}
+
+QStringList Application::getAvailableFontFamilies() {
+    return s_availableFontFamilies;
+}
+
 QFont Application::getMainFont(float pointSize, QFont::Weight weight, bool italic) {
+    float size = (pointSize > 0.0f) ? pointSize : s_mainFontSize;
     QFont font(s_mainFontFamily);
-    font.setPointSizeF(pointSize);
+    font.setPointSizeF(size);
     font.setWeight(weight);
     font.setItalic(italic);
-    // Enable high-quality ClearType / subpixel antialiasing & hinting
+    // High-performance ClearType subpixel smoothing & full hinting
     font.setStyleStrategy(static_cast<QFont::StyleStrategy>(
         QFont::PreferAntialias | QFont::PreferQuality
     ));
@@ -36,7 +84,7 @@ QFont Application::getTitleFont(float pointSize, QFont::Weight weight) {
     QFont font(s_titleFontFamily);
     font.setPointSizeF(pointSize);
     font.setWeight(weight);
-    // Enable high-quality ClearType / subpixel antialiasing & hinting
+    // High-performance ClearType subpixel smoothing & full hinting
     font.setStyleStrategy(static_cast<QFont::StyleStrategy>(
         QFont::PreferAntialias | QFont::PreferQuality
     ));
@@ -45,29 +93,27 @@ QFont Application::getTitleFont(float pointSize, QFont::Weight weight) {
 }
 
 void Application::loadApplicationFonts() {
-    QStringList fontResources = {
-        ":/fonts/Manrope/Manrope-VariableFont_wght.ttf",
-        ":/fonts/Manrope/static/Manrope-Regular.ttf",
-        ":/fonts/Manrope/static/Manrope-Medium.ttf",
-        ":/fonts/Manrope/static/Manrope-SemiBold.ttf",
-        ":/fonts/Manrope/static/Manrope-Bold.ttf",
-        ":/fonts/Manrope/static/Manrope-ExtraBold.ttf",
-        ":/fonts/Manrope/static/Manrope-Light.ttf",
-        ":/fonts/Manrope/static/Manrope-ExtraLight.ttf",
-        ":/fonts/Outfit/Outfit-VariableFont_wght.ttf",
-        ":/fonts/Outfit/static/Outfit-Regular.ttf",
-        ":/fonts/Outfit/static/Outfit-Medium.ttf",
-        ":/fonts/Outfit/static/Outfit-SemiBold.ttf",
-        ":/fonts/Outfit/static/Outfit-Bold.ttf",
-        ":/fonts/Outfit/static/Outfit-ExtraBold.ttf",
-        ":/fonts/Outfit/static/Outfit-Black.ttf",
-        ":/fonts/Outfit/static/Outfit-Light.ttf",
-        ":/fonts/Outfit/static/Outfit-ExtraLight.ttf",
-        ":/fonts/Outfit/static/Outfit-Thin.ttf"
-    };
+    QSet<QString> discoveredFamilies;
 
+    // 1. Embedded Qt resources
+    QStringList embeddedFontPrefixes = { ":/fonts" };
+    for (const QString& prefix : embeddedFontPrefixes) {
+        QDirIterator it(prefix, QStringList() << "*.ttf" << "*.otf", QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            QString fontPath = it.next();
+            int id = QFontDatabase::addApplicationFont(fontPath);
+            if (id != -1) {
+                QStringList families = QFontDatabase::applicationFontFamilies(id);
+                for (const QString& f : families) {
+                    discoveredFamilies.insert(f);
+                }
+            }
+        }
+    }
+
+    // 2. Disk search locations
     QString appDir = QCoreApplication::applicationDirPath();
-    QStringList diskFallbacks = {
+    QStringList diskSearchDirs = {
         appDir + "/Fonts",
         appDir + "/../Fonts",
         appDir + "/../../Fonts",
@@ -75,35 +121,74 @@ void Application::loadApplicationFonts() {
         "d:/Projects/Prompt-Modifier-v2/Fonts"
     };
 
-    for (const QString& resPath : fontResources) {
-        int id = QFontDatabase::addApplicationFont(resPath);
-        if (id == -1) {
-            QString relPath = resPath.mid(8); // strip ":/fonts/"
-            for (const QString& dir : diskFallbacks) {
-                QString fullPath = dir + "/" + relPath;
-                if (QFileInfo::exists(fullPath)) {
-                    id = QFontDatabase::addApplicationFont(fullPath);
-                    if (id != -1) break;
-                }
-            }
-        }
-
-        if (id != -1) {
-            QStringList families = QFontDatabase::applicationFontFamilies(id);
-            if (!families.isEmpty()) {
-                QString family = families.first();
-                if (resPath.contains("outfit", Qt::CaseInsensitive)) {
-                    s_titleFontFamily = family;
-                } else if (resPath.contains("manrope", Qt::CaseInsensitive)) {
-                    s_mainFontFamily = family;
+    for (const QString& dirPath : diskSearchDirs) {
+        if (!QDir(dirPath).exists()) continue;
+        QDirIterator it(dirPath, QStringList() << "*.ttf" << "*.otf", QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            QString fontPath = it.next();
+            int id = QFontDatabase::addApplicationFont(fontPath);
+            if (id != -1) {
+                QStringList families = QFontDatabase::applicationFontFamilies(id);
+                for (const QString& f : families) {
+                    discoveredFamilies.insert(f);
                 }
             }
         }
     }
 
-    // Configure global application font with ClearType / Subpixel antialiasing
-    QFont defaultFont = getMainFont(10.0f, QFont::Normal);
-    setFont(defaultFont);
+    // Sort and prioritize curated families
+    QStringList preferredOrder = { "PT Root UI", "PT Root UI VF", "Inter", "Manrope", "Onest", "Outfit", "Golos Text" };
+    s_availableFontFamilies.clear();
+
+    for (const QString& pref : preferredOrder) {
+        for (const QString& f : discoveredFamilies) {
+            if (f.compare(pref, Qt::CaseInsensitive) == 0 && !s_availableFontFamilies.contains(f)) {
+                s_availableFontFamilies.append(f);
+            }
+        }
+    }
+
+    for (const QString& f : discoveredFamilies) {
+        if (!s_availableFontFamilies.contains(f)) {
+            s_availableFontFamilies.append(f);
+        }
+    }
+
+    // Fallback if none found
+    if (s_availableFontFamilies.isEmpty()) {
+        s_availableFontFamilies = { "PT Root UI", "Manrope", "Outfit", "Inter", "Onest", "Segoe UI" };
+    }
+
+    // Determine starter default font (PT Root UI by default!)
+    QString defaultStarter = "PT Root UI";
+    for (const QString& f : s_availableFontFamilies) {
+        if (f.contains("PT Root UI", Qt::CaseInsensitive) || f.contains("Root", Qt::CaseInsensitive)) {
+            defaultStarter = f;
+            break;
+        }
+    }
+
+    QString defaultTitle = "Outfit";
+    for (const QString& f : s_availableFontFamilies) {
+        if (f.contains("Outfit", Qt::CaseInsensitive)) {
+            defaultTitle = f;
+            break;
+        }
+    }
+
+    QSettings settings("PromptModifier2", "PromptModifierApp");
+    s_mainFontFamily = settings.value("interface/ui_font_family", defaultStarter).toString();
+    s_mainFontSize = settings.value("interface/ui_font_size", 10.0f).toFloat();
+    s_titleFontFamily = settings.value("interface/title_font_family", defaultTitle).toString();
+
+    // Verify s_mainFontFamily is valid
+    if (!s_availableFontFamilies.contains(s_mainFontFamily)) {
+        s_mainFontFamily = defaultStarter;
+    }
+
+    // Apply global UI font
+    QFont defaultAppFont = getMainFont(s_mainFontSize, QFont::Normal);
+    setFont(defaultAppFont);
 }
 
 Application::Application(int& argc, char** argv)

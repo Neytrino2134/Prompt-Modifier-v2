@@ -3,6 +3,7 @@
 #include <QApplication>
 #include <QFont>
 #include <QString>
+#include <QStringList>
 #include <memory>
 #include "MainWindow.h"
 
@@ -18,9 +19,17 @@ public:
     bool initialize();
 
     static QString getMainFontFamily();
+    static float getMainFontSize();
+    static void setMainFontFamily(const QString& family, float pointSize = -1.0f);
     static QString getTitleFontFamily();
-    static QFont getMainFont(float pointSize = 10.0f, QFont::Weight weight = QFont::Normal, bool italic = false);
-    static QFont getTitleFont(float pointSize = 13.0f, QFont::Weight weight = QFont::Black);
+    static void setTitleFontFamily(const QString& family);
+    static QStringList getAvailableFontFamilies();
+
+    static QFont getMainFont(float pointSize = -1.0f, QFont::Weight weight = QFont::Normal, bool italic = false);
+    static QFont getTitleFont(float pointSize = 13.5f, QFont::Weight weight = QFont::Bold);
+
+signals:
+    void fontChanged(const QString& family, float size);
 
 private:
     void loadApplicationFonts();

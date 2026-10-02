@@ -58,6 +58,18 @@ AppHeader::AppHeader(QWidget* parent)
 
     connect(&m_toastTimer, &QTimer::timeout, this, &AppHeader::onToastTimeout);
     m_toastTimer.setSingleShot(true);
+
+    auto* appInstance = qobject_cast<App::Application*>(qApp);
+    if (appInstance) {
+        connect(appInstance, &App::Application::fontChanged, this, &AppHeader::updateTitleFont);
+    }
+}
+
+void AppHeader::updateTitleFont() {
+    if (m_logoLabel) {
+        m_logoLabel->setFont(App::Application::getTitleFont(13.5f, QFont::Bold));
+        m_logoLabel->setText(QString("<span style=\"font-family:'%1'; color:#ffffff; font-size:13.5px; font-weight:700;\">Prompt</span><span style=\"font-family:'%1'; color:#00d2ff; font-size:13.5px; font-weight:700;\">Modifier</span> <span style=\"font-family:'%1'; color:#38bdf8; font-size:11px; font-weight:600;\">2</span>").arg(App::Application::getTitleFontFamily()));
+    }
 }
 
 void AppHeader::mousePressEvent(QMouseEvent* event) {

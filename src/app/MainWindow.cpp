@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "Application.h"
 #include "ApiKeyDialog.h"
 #include "SettingsDialog.h"
 #include "HistoryModal.h"
@@ -250,6 +251,15 @@ void MainWindow::setupUI() {
     connect(m_appHeader, &UI::AppHeader::debugConsoleRequested, this, [this]() {
         m_canvasWidget->toggleDebugOverlay();
     });
+
+    auto* appInstance = qobject_cast<App::Application*>(qApp);
+    if (appInstance) {
+        connect(appInstance, &App::Application::fontChanged, this, [this](const QString&, float) {
+            if (m_canvasWidget) {
+                m_canvasWidget->refreshAllNodes();
+            }
+        });
+    }
 
     // 1. Left Tools Panel (Floating on left)
     m_leftToolsPanel = new UI::LeftToolsPanel(m_canvasWidget);

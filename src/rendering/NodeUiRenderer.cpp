@@ -1,4 +1,5 @@
 #include "NodeUiRenderer.h"
+#include "app/Application.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QFont>
@@ -74,14 +75,7 @@ ID3D11ShaderResourceView* NodeUiRenderer::getNodeTexture(
 }
 
 static QFont makeNodeFont(float pointSize, QFont::Weight weight = QFont::Normal) {
-    QFont f("Manrope");
-    f.setPointSizeF(pointSize);
-    f.setWeight(weight);
-    f.setStyleStrategy(static_cast<QFont::StyleStrategy>(
-        QFont::PreferAntialias | QFont::PreferQuality
-    ));
-    f.setHintingPreference(QFont::PreferFullHinting);
-    return f;
+    return App::Application::getMainFont(pointSize, weight);
 }
 
 static void drawHeaderIcon(QPainter& p, float cx, float cy, int iconIdx, const QColor& color) {

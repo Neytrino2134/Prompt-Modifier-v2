@@ -82,6 +82,7 @@ public:
     void openNodeInspector(std::shared_ptr<Canvas::NodeEntity> node);
     void openImageEditorForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void openImageViewerForNode(std::shared_ptr<Canvas::NodeEntity> node);
+    void refreshAllNodes();
 
 signals:
     void statusMessageChanged(const QString& msg);

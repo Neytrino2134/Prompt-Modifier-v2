@@ -41,6 +41,8 @@ public:
     bool isBatchMode() const { return m_isBatchMode; }
     bool isAlwaysOnTop() const { return m_isAlwaysOnTop; }
 
+    void updateTitleFont();
+
 signals:
     void languageToggleRequested();
     void helpRequested();
