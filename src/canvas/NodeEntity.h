@@ -67,6 +67,14 @@ public:
     bool isPinned() const { return m_isPinned; }
     void setPinned(bool pin) { m_isPinned = pin; markDirty(); }
 
+    bool isResizeGripHovered() const { return m_isResizeGripHovered; }
+    void setResizeGripHovered(bool hovered) {
+        if (m_isResizeGripHovered != hovered) {
+            m_isResizeGripHovered = hovered;
+            markDirty();
+        }
+    }
+
     // Port management
     void addInputPort(const std::string& portId, const std::string& name, PortDataType type);
     void addOutputPort(const std::string& portId, const std::string& name, PortDataType type);
@@ -132,6 +140,7 @@ protected:
     float m_headerHeight{34.0f};
     bool m_isCollapsed{false};
     bool m_isPinned{false};
+    bool m_isResizeGripHovered{false};
     float m_expandedHeight{200.0f};
 
     std::vector<NodePort> m_inputPorts;

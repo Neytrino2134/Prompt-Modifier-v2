@@ -470,13 +470,16 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
             if (node && !node->isCollapsed() && node->getKind() != Canvas::NodeKind::RerouteDot) {
                 float rx = node->getBounds().x + node->getBounds().width;
                 float ry = node->getBounds().y + node->getBounds().height;
-                if (std::abs(worldPos.x - rx) <= 16.0f && std::abs(worldPos.y - ry) <= 16.0f) {
+                if (worldPos.x >= rx - 18.0f && worldPos.x <= rx + 6.0f &&
+                    worldPos.y >= ry - 18.0f && worldPos.y <= ry + 6.0f) {
                     m_isResizingNode = true;
                     m_resizingNodeId = node->getId();
                     m_resizeStartWorldPos = worldPos;
                     m_resizeInitialBounds = node->getBounds();
                     m_scene.select(node->getId(), true);
                     m_scene.bringToFront(node->getId());
+                    node->setResizeGripHovered(true);
+                    m_hoveredResizeNodeId = node->getId();
                     setCursor(Qt::SizeFDiagCursor);
                     return;
                 }
@@ -1027,17 +1030,41 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
     }
 
     // 2. Check Resize Grip at Bottom-Right Corner
+    Canvas::EntityId hitResizeId = 0;
     for (const auto& ent : nearby) {
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
         if (node && !node->isCollapsed() && node->getKind() != Canvas::NodeKind::RerouteDot) {
             float rx = node->getBounds().x + node->getBounds().width;
             float ry = node->getBounds().y + node->getBounds().height;
-            if (std::abs(worldPos.x - rx) <= 16.0f && std::abs(worldPos.y - ry) <= 16.0f) {
-                setCursor(Qt::SizeFDiagCursor); // Resize diagonal cursor
-                m_lastMousePos = event->pos();
-                return;
+            if (worldPos.x >= rx - 18.0f && worldPos.x <= rx + 4.0f &&
+                worldPos.y >= ry - 18.0f && worldPos.y <= ry + 4.0f) {
+                hitResizeId = node->getId();
+                break;
             }
         }
+    }
+
+    if (m_hoveredResizeNodeId != hitResizeId) {
+        if (m_hoveredResizeNodeId != 0) {
+            auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredResizeNodeId));
+            if (prevNode) {
+                prevNode->setResizeGripHovered(false);
+            }
+        }
+        m_hoveredResizeNodeId = hitResizeId;
+        if (m_hoveredResizeNodeId != 0) {
+            auto currNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredResizeNodeId));
+            if (currNode) {
+                currNode->setResizeGripHovered(true);
+            }
+        }
+        update();
+    }
+
+    if (hitResizeId != 0) {
+        setCursor(Qt::SizeFDiagCursor); // Resize diagonal cursor
+        m_lastMousePos = event->pos();
+        return;
     }
 
     // 3. Check Entity Hover
@@ -1714,8 +1741,33 @@ void CanvasWidget::focusOutEvent(QFocusEvent* event) {
     m_isConnecting = false;
     m_isDraggingEntities = false;
     m_activeSmartGuides.clear();
+    if (m_hoveredResizeNodeId != 0) {
+        auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredResizeNodeId));
+        if (prevNode) {
+            prevNode->setResizeGripHovered(false);
+        }
+        m_hoveredResizeNodeId = 0;
+        update();
+    }
     setActiveTool(m_baseTool);
     QWidget::focusOutEvent(event);
+}
+
+void CanvasWidget::leaveEvent(QEvent* event) {
+    if (m_hoveredResizeNodeId != 0) {
+        auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredResizeNodeId));
+        if (prevNode) {
+            prevNode->setResizeGripHovered(false);
+        }
+        m_hoveredResizeNodeId = 0;
+        update();
+    }
+    if (m_hoveredNodeId != 0 || !m_hoveredPortId.empty()) {
+        m_hoveredNodeId = 0;
+        m_hoveredPortId.clear();
+        update();
+    }
+    QWidget::leaveEvent(event);
 }
 
 void CanvasWidget::dragEnterEvent(QDragEnterEvent* event) {

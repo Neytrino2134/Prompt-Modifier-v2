@@ -22,6 +22,7 @@ static size_t computeContentHash(const Canvas::NodeEntity& node) {
     std::string s = std::to_string(node.getVersion()) + ":" +
                     (node.isCollapsed() ? "C1" : "C0") + ":" +
                     (node.isPinned() ? "P1" : "P0") + ":" +
+                    (node.isResizeGripHovered() ? "GH1" : "GH0") + ":" +
                     node.getTitle() + ":" + node.getSubtitle() + ":" + node.getContentText() + ":" +
                     node.getImagePathA() + ":" + node.getImagePathB() + ":" +
                     node.getAspectRatio() + ":" + node.getResolution() + ":" + node.getModel();
@@ -321,11 +322,6 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
                 p.setPen(QColor(248, 250, 252));
             }
             p.drawText(textContainer.adjusted(8, 8, -8, -8), Qt::AlignTop | Qt::AlignLeft | Qt::TextWordWrap, txt);
-
-            // Resize handle corner ◿
-            p.setPen(QPen(QColor(71, 85, 105), 1.2));
-            p.drawLine(QPointF(10 + contentW - 4, textY + textH - 8), QPointF(10 + contentW - 8, textY + textH - 4));
-            p.drawLine(QPointF(10 + contentW - 4, textY + textH - 5), QPointF(10 + contentW - 5, textY + textH - 4));
             break;
         }
 
@@ -510,7 +506,9 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
     if (!node.isCollapsed() && node.getKind() != Canvas::NodeKind::RerouteDot) {
         p.save();
         p.setRenderHint(QPainter::Antialiasing, true);
-        p.setPen(QPen(QColor(75, 95, 125), 1.6, Qt::SolidLine, Qt::RoundCap));
+        bool isGripHovered = node.isResizeGripHovered();
+        QColor gripColor = isGripHovered ? QColor(0, 210, 255) : QColor(75, 95, 125);
+        p.setPen(QPen(gripColor, isGripHovered ? 2.0 : 1.6, Qt::SolidLine, Qt::RoundCap));
         p.drawLine(QPointF(nw - 5.0f, nh - 13.0f), QPointF(nw - 13.0f, nh - 5.0f));
         p.drawLine(QPointF(nw - 5.0f, nh - 8.0f), QPointF(nw - 8.0f, nh - 5.0f));
         p.restore();

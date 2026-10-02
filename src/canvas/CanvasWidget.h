@@ -106,6 +106,7 @@ protected:
     void keyPressEvent(QKeyEvent* event) override;
     void keyReleaseEvent(QKeyEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
+    void leaveEvent(QEvent* event) override;
 
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dragMoveEvent(QDragMoveEvent* event) override;
@@ -169,6 +170,7 @@ private:
     // Dynamic hover states for sockets
     Canvas::EntityId m_hoveredNodeId{0};
     std::string m_hoveredPortId;
+    Canvas::EntityId m_hoveredResizeNodeId{0};
 
     // Node Resizing
     bool m_isResizingNode{false};
