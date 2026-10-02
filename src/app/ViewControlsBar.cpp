@@ -124,7 +124,7 @@ void ViewControlsBar::setupUi() {
 
     // 2. Content Widget containing the rest of the controls
     m_contentWidget = new QWidget(this);
-    m_contentWidget->setStyleSheet("background: transparent; border: none;");
+    m_contentWidget->setObjectName("contentWidget");
     auto* contentLayout = new QHBoxLayout(m_contentWidget);
     contentLayout->setContentsMargins(0, 0, 0, 0);
     contentLayout->setSpacing(4);

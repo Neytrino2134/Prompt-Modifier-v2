@@ -465,7 +465,7 @@ void BottomNodeDock::addGroupWithSeparator(DockGroupType groupType, const QStrin
 
 QWidget* BottomNodeDock::createGroup(const QString& title, const QList<QWidget*>& buttons, QLabel** outLabel) {
     auto* container = new QWidget(m_mainDockWidget);
-    container->setStyleSheet("background: transparent; border: none;");
+    container->setObjectName("GroupContainer");
 
     auto* layout = new QVBoxLayout(container);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -478,7 +478,7 @@ QWidget* BottomNodeDock::createGroup(const QString& title, const QList<QWidget*>
     if (outLabel) *outLabel = label;
 
     auto* btnRow = new QWidget(container);
-    btnRow->setStyleSheet("background: transparent; border: none;");
+    btnRow->setObjectName("BtnRow");
     auto* btnLayout = new QHBoxLayout(btnRow);
     btnLayout->setContentsMargins(0, 0, 0, 0);
     btnLayout->setSpacing(3);
