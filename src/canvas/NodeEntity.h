@@ -6,6 +6,8 @@
 #include <vector>
 #include <unordered_map>
 #include <memory>
+#include <QRectF>
+#include <QString>
 
 namespace Canvas {
 
@@ -166,6 +168,130 @@ public:
         }
     }
 
+    // ImageInput Node Helpers & Multi-Asset Support
+    int getImageInputMode() const {
+        std::string v = getProperty("image_input_mode", "3"); // Default: 3 (MultipleGrid)
+        return std::atoi(v.c_str());
+    }
+    void setImageInputMode(int mode) {
+        setProperty("image_input_mode", std::to_string(mode));
+        markDirty();
+    }
+
+    int getGridRows() const {
+        std::string v = getProperty("grid_rows", "2");
+        return std::clamp(std::atoi(v.c_str()), 1, 10);
+    }
+    void setGridRows(int r) {
+        setProperty("grid_rows", std::to_string(std::clamp(r, 1, 10)));
+        markDirty();
+    }
+
+    int getGridCols() const {
+        std::string v = getProperty("grid_cols", "2");
+        return std::clamp(std::atoi(v.c_str()), 1, 10);
+    }
+    void setGridCols(int c) {
+        setProperty("grid_cols", std::to_string(std::clamp(c, 1, 10)));
+        markDirty();
+    }
+
+    float getCropX() const {
+        std::string v = getProperty("crop_x", "0.0");
+        return static_cast<float>(std::atof(v.c_str()));
+    }
+    float getCropY() const {
+        std::string v = getProperty("crop_y", "0.0");
+        return static_cast<float>(std::atof(v.c_str()));
+    }
+    float getCropW() const {
+        std::string v = getProperty("crop_w", "1.0");
+        float val = static_cast<float>(std::atof(v.c_str()));
+        return val <= 0.0f ? 1.0f : val;
+    }
+    float getCropH() const {
+        std::string v = getProperty("crop_h", "1.0");
+        float val = static_cast<float>(std::atof(v.c_str()));
+        return val <= 0.0f ? 1.0f : val;
+    }
+    void setCropBounds(float x, float y, float w, float h) {
+        setProperty("crop_x", std::to_string(x));
+        setProperty("crop_y", std::to_string(y));
+        setProperty("crop_w", std::to_string(w));
+        setProperty("crop_h", std::to_string(h));
+        markDirty();
+    }
+
+    bool isBorderThicknessEnabled() const {
+        return getProperty("border_thickness_enabled", "0") == "1";
+    }
+    void setBorderThicknessEnabled(bool v) {
+        setProperty("border_thickness_enabled", v ? "1" : "0");
+        markDirty();
+    }
+
+    bool isCustomDividersEnabled() const {
+        return getProperty("custom_dividers_enabled", "0") == "1";
+    }
+    void setCustomDividersEnabled(bool v) {
+        setProperty("custom_dividers_enabled", v ? "1" : "0");
+        markDirty();
+    }
+
+    bool isIncludeOriginal() const {
+        return getProperty("include_original", "1") == "1";
+    }
+    void setIncludeOriginal(bool v) {
+        setProperty("include_original", v ? "1" : "0");
+        markDirty();
+    }
+
+    std::string getAssetName() const {
+        return getProperty("asset_name", "Asset_Name");
+    }
+    void setAssetName(const std::string& name) {
+        setProperty("asset_name", name.empty() ? "Asset_Name" : name);
+        markDirty();
+    }
+
+    int getBatchSubMode() const {
+        std::string v = getProperty("batch_submode", "1");
+        return std::atoi(v.c_str());
+    }
+    void setBatchSubMode(int sm) {
+        setProperty("batch_submode", std::to_string(sm));
+        markDirty();
+    }
+
+    bool isSlicesDrawerExpanded() const {
+        return getProperty("slices_drawer_expanded", "1") == "1";
+    }
+    void setSlicesDrawerExpanded(bool exp) {
+        setProperty("slices_drawer_expanded", exp ? "1" : "0");
+        markDirty();
+    }
+
+    const std::vector<std::string>& getBatchFiles() const { return m_batchFiles; }
+    void setBatchFiles(const std::vector<std::string>& files) { m_batchFiles = files; markDirty(); }
+    void addBatchFile(const std::string& file) { m_batchFiles.push_back(file); markDirty(); }
+    void clearBatchFiles() { m_batchFiles.clear(); markDirty(); }
+
+    int getSelectedBatchIndex() const { return m_selectedBatchIndex; }
+    void setSelectedBatchIndex(int idx) { m_selectedBatchIndex = idx; markDirty(); }
+
+    int getHoveredSliceIndex() const { return m_hoveredSliceIndex; }
+    void setHoveredSliceIndex(int idx) {
+        if (m_hoveredSliceIndex != idx) {
+            m_hoveredSliceIndex = idx;
+            m_version++;
+        }
+    }
+
+    const std::vector<std::string>& getGeneratedSlicePaths() const { return m_generatedSlicePaths; }
+    void setGeneratedSlicePaths(const std::vector<std::string>& paths) { m_generatedSlicePaths = paths; }
+
+    std::vector<std::pair<QRectF, QString>> computeGridSliceRects() const;
+
     void markDirty() { m_version++; }
     uint32_t getVersion() const { return m_version; }
 
@@ -204,6 +330,10 @@ protected:
     bool m_isGenerating{false};
     std::vector<std::string> m_tags;
     std::vector<std::string> m_historyOutputs;
+    std::vector<std::string> m_batchFiles;
+    int m_selectedBatchIndex{0};
+    int m_hoveredSliceIndex{-1};
+    std::vector<std::string> m_generatedSlicePaths;
 
     std::unordered_map<std::string, std::string> m_properties;
     uint32_t m_version{0};

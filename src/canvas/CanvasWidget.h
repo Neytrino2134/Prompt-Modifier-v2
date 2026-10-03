@@ -190,6 +190,12 @@ private:
     Canvas::Point2D m_resizeStartWorldPos{0.0f, 0.0f};
     Canvas::Rect m_resizeInitialBounds{0.0f, 0.0f, 0.0f, 0.0f};
 
+    // Crop / Grid Overlay Dragging
+    Canvas::EntityId m_draggingCropNodeId{0};
+    int m_draggingCropHandle{-1};
+    Canvas::Point2D m_cropDragStartWorldPos{0.0f, 0.0f};
+    QRectF m_cropInitialBounds{0.0f, 0.0f, 1.0f, 1.0f};
+
     // Single-click inline text editing
     QPlainTextEdit* m_inlineEditor{nullptr};
     Canvas::EntityId m_editingNodeId{0};

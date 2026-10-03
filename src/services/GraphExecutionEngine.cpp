@@ -4,6 +4,10 @@
 #include <queue>
 #include <set>
 #include <map>
+#include <QStandardPaths>
+#include <QDir>
+#include <QFile>
+#include <QImage>
 
 namespace Services {
 
@@ -127,7 +131,14 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 node->setContentText(outVal.toStdString());
             } else if (conn->getDataType() == Canvas::PortDataType::Image) {
                 incomingImage = outVal;
-                node->setImagePathA(outVal.toStdString());
+                QString firstImg = outVal.split(';').first();
+                node->setImagePathA(firstImg.toStdString());
+                if (outVal.contains(';')) {
+                    QStringList allImgs = outVal.split(';');
+                    std::vector<std::string> stdImgs;
+                    for (const auto& s : allImgs) stdImgs.push_back(s.toStdString());
+                    node->setGeneratedSlicePaths(stdImgs);
+                }
             }
         }
     }
@@ -141,7 +152,49 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         emit stepCompleted(title, true);
         processNextNode(scene, index + 1, onComplete);
     } else if (kind == Canvas::NodeKind::ImageInput) {
-        m_nodeOutputs[nodeId] = QString::fromStdString(node->getImagePathA());
+        std::string primaryImg = node->getImagePathA();
+        int mode = node->getImageInputMode();
+        if (mode == 3 && !primaryImg.empty() && QFile::exists(QString::fromStdString(primaryImg))) {
+            // Cut grid slices and cache paths
+            QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + "/PM2_Slices";
+            QDir().mkpath(tmpDir);
+            QImage srcImg(QString::fromStdString(primaryImg));
+            auto slices = node->computeGridSliceRects();
+            QStringList slicePaths;
+            if (node->isIncludeOriginal()) {
+                slicePaths.append(QString::fromStdString(primaryImg));
+            }
+            for (size_t i = 0; i < slices.size(); ++i) {
+                QRectF normR = slices[i].first;
+                int sx = std::clamp(static_cast<int>(normR.x() * srcImg.width()), 0, srcImg.width() - 1);
+                int sy = std::clamp(static_cast<int>(normR.y() * srcImg.height()), 0, srcImg.height() - 1);
+                int sw = std::clamp(static_cast<int>(normR.width() * srcImg.width()), 1, srcImg.width() - sx);
+                int sh = std::clamp(static_cast<int>(normR.height() * srcImg.height()), 1, srcImg.height() - sy);
+                QImage sub = srcImg.copy(sx, sy, sw, sh);
+                QString p = tmpDir + QString("/slice_%1_%2.png").arg(nodeId).arg(i + 1);
+                sub.save(p, "PNG");
+                slicePaths.append(p);
+            }
+            std::vector<std::string> stdPaths;
+            for (const auto& sp : slicePaths) stdPaths.push_back(sp.toStdString());
+            node->setGeneratedSlicePaths(stdPaths);
+            m_nodeOutputs[nodeId] = slicePaths.join(";");
+        } else if (mode == 1 && !primaryImg.empty() && QFile::exists(QString::fromStdString(primaryImg))) {
+            // Single Crop output
+            QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + "/PM2_Slices";
+            QDir().mkpath(tmpDir);
+            QImage srcImg(QString::fromStdString(primaryImg));
+            int sx = std::clamp(static_cast<int>(node->getCropX() * srcImg.width()), 0, srcImg.width() - 1);
+            int sy = std::clamp(static_cast<int>(node->getCropY() * srcImg.height()), 0, srcImg.height() - 1);
+            int sw = std::clamp(static_cast<int>(node->getCropW() * srcImg.width()), 1, srcImg.width() - sx);
+            int sh = std::clamp(static_cast<int>(node->getCropH() * srcImg.height()), 1, srcImg.height() - sy);
+            QImage sub = srcImg.copy(sx, sy, sw, sh);
+            QString p = tmpDir + QString("/crop_%1.png").arg(nodeId);
+            sub.save(p, "PNG");
+            m_nodeOutputs[nodeId] = p;
+        } else {
+            m_nodeOutputs[nodeId] = QString::fromStdString(primaryImg);
+        }
         emit stepCompleted(title, true);
         processNextNode(scene, index + 1, onComplete);
     } else if (kind == Canvas::NodeKind::PromptProcessor) {

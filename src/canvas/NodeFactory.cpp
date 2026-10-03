@@ -99,12 +99,19 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageInputNode(EntityId id, float
         id,
         NodeKind::ImageInput,
         "Image Input",
-        Rect{x, y, 260.0f, 220.0f},
+        Rect{x, y, 460.0f, 640.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::ImageInput)
     );
     if (!imagePath.empty()) {
+        node->setImagePathA(imagePath);
         node->setProperty("image_path", imagePath);
     }
+    node->setImageInputMode(3); // MultipleGrid by default
+    node->setGridRows(2);
+    node->setGridCols(2);
+    node->setCropBounds(0.0f, 0.0f, 1.0f, 1.0f);
+    node->setAssetName("Asset_Name");
+    node->setIncludeOriginal(true);
     node->addOutputPort("out_image", "Image", PortDataType::Image);
     return node;
 }

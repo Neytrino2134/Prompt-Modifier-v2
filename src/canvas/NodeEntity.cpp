@@ -188,4 +188,27 @@ const NodePort* NodeEntity::hitTestPort(float worldX, float worldY, float hitRad
     return nullptr;
 }
 
+std::vector<std::pair<QRectF, QString>> NodeEntity::computeGridSliceRects() const {
+    std::vector<std::pair<QRectF, QString>> result;
+    int rows = getGridRows();
+    int cols = getGridCols();
+    float bx = getCropX();
+    float by = getCropY();
+    float bw = getCropW();
+    float bh = getCropH();
+
+    float cellW = bw / static_cast<float>(cols);
+    float cellH = bh / static_cast<float>(rows);
+
+    for (int r = 0; r < rows; ++r) {
+        for (int c = 0; c < cols; ++c) {
+            float cx = bx + c * cellW;
+            float cy = by + r * cellH;
+            QString label = QString("r%1c%2").arg(r + 1).arg(c + 1);
+            result.push_back({QRectF(cx, cy, cellW, cellH), label});
+        }
+    }
+    return result;
+}
+
 } // namespace Canvas
