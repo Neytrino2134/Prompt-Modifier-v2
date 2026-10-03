@@ -2405,7 +2405,7 @@ void CanvasWidget::showContextMenu(const QPoint& screenPos, const Canvas::Point2
     addNodeMenu->addAction("• Reroute Dot", [this, worldPos]() { spawnNode(Canvas::NodeKind::RerouteDot, worldPos); });
 
     menu.addSeparator();
-    menu.addAction("📋 Paste from Clipboard (Ctrl+V)", [this]() { pasteFromClipboard(); });
+    menu.addAction("📋 Paste from Clipboard (Ctrl+V)", [this, worldPos]() { pasteFromClipboard(worldPos); });
     menu.addAction("🔍 Frame View (F)", [this]() { frameSelectionOrAll(); });
     menu.addAction("⚡ Spawn 500 Benchmark Items", [this]() { spawnBenchmarkGrid(500); });
 
@@ -2462,31 +2462,30 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
     float h = static_cast<float>(height());
     Canvas::Point2D cursorWorld = m_camera.screenToWorld(static_cast<float>(m_lastMousePos.x()), static_cast<float>(m_lastMousePos.y()), w, h);
 
-    // 1. Temporary modifier tool switching: Shift -> Selection, Ctrl -> Cutter, Ctrl+Alt -> Reroute, Space/Alt -> Pan
+    // 1. Temporary modifier tool switching ONLY when the modifier key itself is pressed
     if (!event->isAutoRepeat()) {
-        bool ctrlDown = isPhysicalModifierDown(VK_CONTROL) || (event->modifiers() & Qt::ControlModifier) || key == Qt::Key_Control;
-        bool altDown = isPhysicalModifierDown(VK_MENU) || (event->modifiers() & Qt::AltModifier) || key == Qt::Key_Alt;
-        bool shiftDown = isPhysicalModifierDown(VK_SHIFT) || (event->modifiers() & Qt::ShiftModifier) || key == Qt::Key_Shift;
+        bool ctrlDown = isPhysicalModifierDown(VK_CONTROL) || (event->modifiers() & Qt::ControlModifier);
+        bool altDown = isPhysicalModifierDown(VK_MENU) || (event->modifiers() & Qt::AltModifier);
+        bool shiftDown = isPhysicalModifierDown(VK_SHIFT) || (event->modifiers() & Qt::ShiftModifier);
 
-        if (ctrlDown && altDown) {
-            setActiveTool(CanvasTool::Reroute);
-            return;
-        }
-
-        if (key == Qt::Key_Shift || shiftDown) {
-            setActiveTool(CanvasTool::Selection);
-            return;
-        }
-
-        if (key == Qt::Key_Control || ctrlDown) {
-            setActiveTool(CanvasTool::Cutter);
-            return;
-        }
-
-        if (key == Qt::Key_Alt || key == Qt::Key_Space) {
-            m_isSpacePanning = true;
-            setCursor(Qt::OpenHandCursor);
-            return;
+        if (key == Qt::Key_Control || key == Qt::Key_Alt || key == Qt::Key_Shift || key == Qt::Key_Space) {
+            if (ctrlDown && altDown) {
+                setActiveTool(CanvasTool::Reroute);
+                return;
+            }
+            if (key == Qt::Key_Shift || (shiftDown && !ctrlDown && !altDown)) {
+                setActiveTool(CanvasTool::Selection);
+                return;
+            }
+            if (key == Qt::Key_Control || (ctrlDown && !altDown && !shiftDown)) {
+                setActiveTool(CanvasTool::Cutter);
+                return;
+            }
+            if (key == Qt::Key_Alt || key == Qt::Key_Space) {
+                m_isSpacePanning = true;
+                setCursor(Qt::OpenHandCursor);
+                return;
+            }
         }
     }
 
@@ -2518,14 +2517,15 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
             if (key == Qt::Key_D) { alignSelectedNodes(NodeAlignMode::CenterVertical); return; }
             if (key == Qt::Key_B) { alignSelectedNodes(NodeAlignMode::Bottom); return; }
             if (key == Qt::Key_G) { emit statusMessageChanged("Grouped selected entities"); return; }
-        } else if (event->modifiers() == Qt::ControlModifier) {
+        } else if (event->modifiers() & Qt::ControlModifier || isPhysicalModifierDown(VK_CONTROL)) {
             if (key == Qt::Key_D) { alignSelectedNodes(NodeAlignMode::DistributeHorizontally); return; }
             if (key == Qt::Key_E) { alignSelectedNodes(NodeAlignMode::DistributeVertically); return; }
         }
     }
 
     // 6. Ctrl + Shift + Key Shortcuts (Character studio nodes)
-    if ((event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) == (Qt::ControlModifier | Qt::ShiftModifier)) {
+    if ((event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) == (Qt::ControlModifier | Qt::ShiftModifier) ||
+        (isPhysicalModifierDown(VK_CONTROL) && isPhysicalModifierDown(VK_SHIFT))) {
         if (key == Qt::Key_C) {
             spawnNode(Canvas::NodeKind::CharacterCard, cursorWorld);
             return;
@@ -2541,12 +2541,12 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
     }
 
     // 7. Ctrl + Key Standard Commands
-    if (event->modifiers() == Qt::ControlModifier) {
+    if (event->modifiers() & Qt::ControlModifier || isPhysicalModifierDown(VK_CONTROL)) {
         if (key == Qt::Key_Z) { m_commandHistory.undo(); return; }
         if (key == Qt::Key_Y) { m_commandHistory.redo(); return; }
         if (key == Qt::Key_C) { copySelectionToClipboard(); return; }
         if (key == Qt::Key_D) { duplicateSelected(); return; }
-        if (key == Qt::Key_V) { pasteFromClipboard(); return; }
+        if (key == Qt::Key_V) { pasteFromClipboard(cursorWorld); return; }
         if (key == Qt::Key_A) { m_scene.selectAll(); return; }
         if (key == Qt::Key_B) { spawnBenchmarkGrid(500); return; }
     }
@@ -2921,7 +2921,7 @@ void CanvasWidget::duplicateSelected() {
     }
 }
 
-void CanvasWidget::pasteFromClipboard() {
+void CanvasWidget::pasteFromClipboard(const std::optional<Canvas::Point2D>& targetPos) {
     // 1. Check if clipboard has serialized node graph JSON
     QString text = QApplication::clipboard()->text().trimmed();
     if (text.startsWith("{") && text.contains("\"entities\"")) {
@@ -2933,75 +2933,152 @@ void CanvasWidget::pasteFromClipboard() {
         }
     }
 
-    // 2. Fallback to image data or image file paths
+    // 2. Extract image data or image file paths from clipboard
     auto items = m_clipboardService.extractClipboardItems();
-    if (items.empty()) return;
 
-    float w = static_cast<float>(width());
-    float h = static_cast<float>(height());
-    QPoint localMouse = mapFromGlobal(QCursor::pos());
-    QPoint targetScreenPos;
-    if (rect().contains(localMouse)) {
-        targetScreenPos = localMouse;
-    } else if (rect().contains(m_lastMousePos)) {
-        targetScreenPos = m_lastMousePos;
+    // 3. Determine world position where paste should occur
+    Canvas::Point2D dropPos;
+    if (targetPos.has_value()) {
+        dropPos = *targetPos;
     } else {
-        targetScreenPos = QPoint(width() / 2, height() / 2);
+        float w = static_cast<float>(width());
+        float h = static_cast<float>(height());
+        QPoint localMouse = mapFromGlobal(QCursor::pos());
+        QPoint targetScreenPos;
+        if (rect().contains(localMouse)) {
+            targetScreenPos = localMouse;
+        } else if (rect().contains(m_lastMousePos)) {
+            targetScreenPos = m_lastMousePos;
+        } else {
+            targetScreenPos = QPoint(width() / 2, height() / 2);
+        }
+        dropPos = m_camera.screenToWorld(
+            static_cast<float>(targetScreenPos.x()),
+            static_cast<float>(targetScreenPos.y()),
+            w, h
+        );
     }
 
-    Canvas::Point2D dropPos = m_camera.screenToWorld(
-        static_cast<float>(targetScreenPos.x()),
-        static_cast<float>(targetScreenPos.y()),
-        w, h
-    );
+    // 4. Check if a single node is currently selected
+    auto selected = m_scene.getSelectedEntities();
+    std::shared_ptr<Canvas::NodeEntity> selNode = nullptr;
+    if (selected.size() == 1) {
+        selNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(selected[0]);
+    }
 
-    QStringList fileList;
-    std::vector<std::shared_ptr<Canvas::CanvasEntity>> newEntities;
-
-    for (size_t i = 0; i < items.size(); ++i) {
-        if (items[i].type == Services::ClipboardItem::Type::FilePath) {
-            fileList.append(QString::fromStdString(items[i].filePath));
-        } else if (items[i].type == Services::ClipboardItem::Type::ImageData) {
-            const QImage& img = items[i].image;
+    // If an image-compatible node is selected and we have an image in clipboard:
+    if (selNode && !items.empty()) {
+        std::string finalPath;
+        if (items[0].type == Services::ClipboardItem::Type::FilePath) {
+            finalPath = items[0].filePath;
+        } else if (items[0].type == Services::ClipboardItem::Type::ImageData) {
+            const QImage& img = items[0].image;
             if (!img.isNull()) {
-                Canvas::EntityId id = m_scene.generateId();
                 QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/pasted";
                 QDir().mkpath(cacheDir);
                 QString filePath = QString("%1/pasted_%2_%3.png")
                     .arg(cacheDir)
                     .arg(QDateTime::currentDateTime().toString("yyyyMMdd_hhmmss"))
-                    .arg(id);
+                    .arg(selNode->getId());
                 img.save(filePath, "PNG");
-
-                float nodeW = 320.0f;
-                float nodeH = 260.0f;
-                float spawnX = dropPos.x - (nodeW * 0.5f) + static_cast<float>(i * 30);
-                float spawnY = dropPos.y - (nodeH * 0.5f) + static_cast<float>(i * 30);
-
-                auto node = Canvas::NodeFactory::createImageViewerNode(
-                    id,
-                    spawnX,
-                    spawnY,
-                    filePath.toStdString()
-                );
-                node->setSelected(true);
-                m_imageLoader.queueLoad(id, filePath.toStdString(), true);
-                m_scene.addEntity(node);
-                newEntities.push_back(node);
+                finalPath = filePath.toStdString();
             }
+        }
+
+        if (!finalPath.empty()) {
+            if (selNode->getKind() == Canvas::NodeKind::ImageOutput) {
+                selNode->setImagePathA(finalPath);
+                selNode->setOutputImagePath(finalPath);
+            } else {
+                selNode->setImagePathA(finalPath);
+                if (selNode->getKind() == Canvas::NodeKind::ImageViewer || selNode->getKind() == Canvas::NodeKind::ImageInput) {
+                    selNode->setTitle(QFileInfo(QString::fromStdString(finalPath)).fileName().toStdString());
+                }
+            }
+            selNode->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(selNode->getId());
+            m_imageLoader.queueLoad(selNode->getId(), finalPath, true);
+            Services::AudioService::instance().playSound(Services::SoundEffect::NodeSpawn);
+            emit statusMessageChanged(QString("Pasted image into %1").arg(QString::fromStdString(selNode->getTitle())));
+            update();
+            return;
         }
     }
 
-    if (!fileList.isEmpty()) {
-        importImageFiles(fileList, dropPos);
-    } else if (!newEntities.empty()) {
-        m_scene.clearSelection();
-        for (auto& ent : newEntities) {
-            ent->setSelected(true);
+    // 5. If no selected node (or couldn't paste into selected): spawn new ImageViewer node(s)
+    if (!items.empty()) {
+        QStringList fileList;
+        std::vector<std::shared_ptr<Canvas::CanvasEntity>> newEntities;
+
+        for (size_t i = 0; i < items.size(); ++i) {
+            if (items[i].type == Services::ClipboardItem::Type::FilePath) {
+                fileList.append(QString::fromStdString(items[i].filePath));
+            } else if (items[i].type == Services::ClipboardItem::Type::ImageData) {
+                const QImage& img = items[i].image;
+                if (!img.isNull()) {
+                    Canvas::EntityId id = m_scene.generateId();
+                    QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/pasted";
+                    QDir().mkpath(cacheDir);
+                    QString filePath = QString("%1/pasted_%2_%3.png")
+                        .arg(cacheDir)
+                        .arg(QDateTime::currentDateTime().toString("yyyyMMdd_hhmmss"))
+                        .arg(id);
+                    img.save(filePath, "PNG");
+
+                    float nodeW = 320.0f;
+                    float nodeH = 260.0f;
+                    float spawnX = dropPos.x - (nodeW * 0.5f) + static_cast<float>(i * 30);
+                    float spawnY = dropPos.y - (nodeH * 0.5f) + static_cast<float>(i * 30);
+
+                    auto node = Canvas::NodeFactory::createImageViewerNode(
+                        id,
+                        spawnX,
+                        spawnY,
+                        filePath.toStdString()
+                    );
+                    node->setSelected(true);
+                    m_imageLoader.queueLoad(id, filePath.toStdString(), true);
+                    m_scene.addEntity(node);
+                    newEntities.push_back(node);
+                }
+            }
         }
-        m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(newEntities)));
+
+        if (!fileList.isEmpty()) {
+            importImageFiles(fileList, dropPos);
+        } else if (!newEntities.empty()) {
+            m_scene.clearSelection();
+            for (auto& ent : newEntities) {
+                ent->setSelected(true);
+            }
+            m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(newEntities)));
+            Services::AudioService::instance().playSound(Services::SoundEffect::NodeSpawn);
+            emit statusMessageChanged("Pasted image into Image Viewer node");
+            update();
+        }
+        return;
+    }
+
+    // 6. Plain text fallback: if text copied and text node selected, or spawn TextInput node
+    if (!text.isEmpty()) {
+        if (selNode && (selNode->getKind() == Canvas::NodeKind::TextInput || selNode->getKind() == Canvas::NodeKind::Note || selNode->getKind() == Canvas::NodeKind::PromptProcessor)) {
+            selNode->setContentText(text.toStdString());
+            selNode->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(selNode->getId());
+            Services::AudioService::instance().playSound(Services::SoundEffect::NodeSpawn);
+            emit statusMessageChanged("Pasted text into selected node");
+            update();
+            return;
+        }
+
+        Canvas::EntityId id = m_scene.generateId();
+        auto textNode = Canvas::NodeFactory::createTextInputNode(id, dropPos.x - 160.0f, dropPos.y - 90.0f, text.toStdString());
+        m_scene.clearSelection();
+        textNode->setSelected(true);
+        std::vector<std::shared_ptr<Canvas::CanvasEntity>> ents = { textNode };
+        m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(ents)));
         Services::AudioService::instance().playSound(Services::SoundEffect::NodeSpawn);
-        emit statusMessageChanged("Pasted image into Image Viewer node");
+        emit statusMessageChanged("Pasted text into new Text Input node");
         update();
     }
 }

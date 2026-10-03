@@ -54,7 +54,7 @@ public:
     void alignSelectedNodes(NodeAlignMode mode);
     void importImageFiles(const QStringList& filePaths, const Canvas::Point2D& centerWorldPos);
     void copySelectionToClipboard();
-    void pasteFromClipboard();
+    void pasteFromClipboard(const std::optional<Canvas::Point2D>& targetPos = std::nullopt);
     void duplicateSelected();
     void exportCanvasToImage(const QString& filePath);
     void frameSelectionOrAll();
