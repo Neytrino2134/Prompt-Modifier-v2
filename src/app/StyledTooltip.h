@@ -52,6 +52,9 @@ public:
     );
 
     static void hideTooltip();
+    static void hideCanvasTooltip();
+
+    bool isShowingForWidget() const { return m_targetWidget != nullptr; }
 
     void display(
         const QString& text,
@@ -76,10 +79,10 @@ protected:
 
 private:
     void setupUI();
-    void updatePosition();
     QPoint calculatePosition(const QSize& tipSize, const QPoint& anchor, TooltipPlacement placement);
 
     QWidget* m_containerWidget{nullptr};
+    QVBoxLayout* m_rootLayout{nullptr};
     QVBoxLayout* m_mainLayout{nullptr};
     QHBoxLayout* m_headerLayout{nullptr};
     QLabel* m_iconLabel{nullptr};

@@ -63,8 +63,9 @@ StyledTooltip::StyledTooltip(QWidget* parent)
 }
 
 void StyledTooltip::setupUI() {
-    auto* rootLayout = new QVBoxLayout(this);
-    rootLayout->setContentsMargins(10, 10, 10, 10); // Margins for drop shadow
+    m_rootLayout = new QVBoxLayout(this);
+    m_rootLayout->setContentsMargins(10, 10, 10, 10); // Margins for drop shadow
+    m_rootLayout->setSizeConstraint(QLayout::SetFixedSize);
 
     m_containerWidget = new QWidget(this);
     m_containerWidget->setObjectName("tooltipContainer");
@@ -85,10 +86,12 @@ void StyledTooltip::setupUI() {
     m_mainLayout = new QVBoxLayout(m_containerWidget);
     m_mainLayout->setContentsMargins(9, 6, 9, 6);
     m_mainLayout->setSpacing(3);
+    m_mainLayout->setSizeConstraint(QLayout::SetFixedSize);
 
     m_headerLayout = new QHBoxLayout();
     m_headerLayout->setContentsMargins(0, 0, 0, 0);
     m_headerLayout->setSpacing(6);
+    m_headerLayout->setSizeConstraint(QLayout::SetFixedSize);
 
     m_iconLabel = new QLabel(m_containerWidget);
     m_iconLabel->setStyleSheet("background: transparent; border: none; font-size: 11px;");
@@ -113,7 +116,6 @@ void StyledTooltip::setupUI() {
     m_shortcutBadge->hide();
     m_headerLayout->addWidget(m_shortcutBadge);
 
-    m_headerLayout->addStretch(1);
     m_mainLayout->addLayout(m_headerLayout);
 
     m_descLabel = new QLabel(m_containerWidget);
@@ -124,7 +126,7 @@ void StyledTooltip::setupUI() {
     m_descLabel->hide();
     m_mainLayout->addWidget(m_descLabel);
 
-    rootLayout->addWidget(m_containerWidget);
+    m_rootLayout->addWidget(m_containerWidget);
 }
 
 void StyledTooltip::parseTooltipText(
@@ -289,6 +291,12 @@ void StyledTooltip::hideTooltip() {
     }
 }
 
+void StyledTooltip::hideCanvasTooltip() {
+    if (s_instance && !s_instance->m_targetWidget) {
+        s_instance->dismiss();
+    }
+}
+
 void StyledTooltip::display(
     const QString& text,
     const QPoint& globalPos,
@@ -318,6 +326,11 @@ void StyledTooltip::display(
         m_descLabel->hide();
     }
 
+    // Force layout recalculation to shrink background strictly to current text bounds
+    m_headerLayout->invalidate();
+    m_mainLayout->invalidate();
+    m_rootLayout->invalidate();
+    m_containerWidget->adjustSize();
     adjustSize();
 
     QPoint targetPos = calculatePosition(size(), globalPos, placement);

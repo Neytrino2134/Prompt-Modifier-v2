@@ -73,10 +73,10 @@ void LeftToolsPanel::setupUi() {
     m_buttonGroup = new QButtonGroup(this);
     m_buttonGroup->setExclusive(true);
 
-    auto* editBtn = createToolButton(IconType::EditPointer, "Edit Tool (V)", "V", CanvasTool::Edit);
-    auto* cutterBtn = createToolButton(IconType::CutCircle, "Cut Connection (C) / (Hold Ctrl)", "C", CanvasTool::Cutter);
-    auto* selectBtn = createToolButton(IconType::SelectMarquee, "Selection Tool (S) / (Hold Shift)", "S", CanvasTool::Selection);
-    auto* rerouteBtn = createToolButton(IconType::RerouteFast, "Reroute (R) / (Hold Ctrl+Alt)", "R", CanvasTool::Reroute);
+    auto* editBtn = createToolButton(IconType::EditPointer, "Edit Tool", "V", CanvasTool::Edit);
+    auto* cutterBtn = createToolButton(IconType::CutCircle, "Cut Connection\nHold Ctrl to slice wires", "C", CanvasTool::Cutter);
+    auto* selectBtn = createToolButton(IconType::SelectMarquee, "Selection Tool\nHold Shift for additive select", "S", CanvasTool::Selection);
+    auto* rerouteBtn = createToolButton(IconType::RerouteFast, "Reroute Tool\nHold Ctrl+Alt to spawn dot", "R", CanvasTool::Reroute);
 
     editBtn->setChecked(true);
 
@@ -92,7 +92,7 @@ QPushButton* LeftToolsPanel::createToolButton(IconType iconType, const QString& 
     auto* btn = new QPushButton(this);
     btn->setIcon(VectorIcons::get(iconType, 14, "#cbd5e1", "#ffffff", "#f1f5f9"));
     btn->setIconSize(QSize(14, 14));
-    btn->setToolTip(QString("%1 [%2]").arg(tooltip, shortcut));
+    btn->setToolTip(shortcut.isEmpty() ? tooltip : QString("%1 [%2]").arg(tooltip, shortcut));
     btn->setCheckable(true);
     btn->setCursor(Qt::PointingHandCursor);
 

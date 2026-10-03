@@ -990,7 +990,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
             StyledTooltip::showTooltip("Sever Connection", event->globalPosition().toPoint(), TooltipPlacement::AboveCursor, "Click to Cut");
             setCursor(Qt::PointingHandCursor);
         } else {
-            StyledTooltip::hideTooltip();
+            StyledTooltip::hideCanvasTooltip();
             setCursor(Qt::CrossCursor);
         }
         m_lastMousePos = event->pos();
@@ -1401,7 +1401,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
             case 9: StyledTooltip::showTooltip("Node Help & Presets", gp, TooltipPlacement::AboveCursor, "?", "Show parameters and guidance"); break;
         }
     } else if (hitPortNodeId == 0 && hitResizeId == 0) {
-        StyledTooltip::hideTooltip();
+        StyledTooltip::hideCanvasTooltip();
     }
 
     if (hitEntity) {
