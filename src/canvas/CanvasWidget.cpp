@@ -59,24 +59,20 @@ CanvasWidget::CanvasWidget(QWidget* parent)
     m_inlineEditor->setPlaceholderText("Type your notes here...");
     m_inlineEditor->setFrameShape(QFrame::NoFrame);
     m_inlineEditor->document()->setDocumentMargin(0);
-    m_inlineEditor->setContentsMargins(0, 0, 0, 0);
-    m_inlineEditor->viewport()->setContentsMargins(0, 0, 0, 0);
     m_inlineEditor->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_inlineEditor->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_inlineEditor->setStyleSheet(
         "QPlainTextEdit {"
-        "  background-color: transparent;"
+        "  background-color: #0f1520;"
         "  color: #f8fafc;"
-        "  border: none;"
-        "  padding: 0px;"
+        "  border: 1px solid #38bdf8;"
+        "  border-radius: 5px;"
+        "  padding: 7px 8px;"
         "  margin: 0px;"
         "  selection-background-color: #0284c7;"
         "  selection-color: #ffffff;"
         "}"
     );
-    m_inlineEditorOpacity = new QGraphicsOpacityEffect(m_inlineEditor);
-    m_inlineEditorOpacity->setOpacity(1.0);
-    m_inlineEditor->setGraphicsEffect(m_inlineEditorOpacity);
     m_inlineEditor->installEventFilter(this);
     connect(m_inlineEditor, &QPlainTextEdit::textChanged, this, [this]() {
         if (m_editingNodeId != 0) {
@@ -286,15 +282,6 @@ void CanvasWidget::startInlineTextEdit(const std::shared_ptr<Canvas::NodeEntity>
     m_inlineEditor->raise();
     m_inlineEditor->setFocus();
 
-    if (m_inlineEditorOpacity) {
-        m_inlineEditorOpacity->setOpacity(1.0);
-        auto* anim = new QPropertyAnimation(m_inlineEditorOpacity, "opacity", m_inlineEditor);
-        anim->setDuration(60);
-        anim->setStartValue(0.15);
-        anim->setEndValue(1.0);
-        anim->start(QAbstractAnimation::DeleteWhenStopped);
-    }
-
     QPoint localMouse = m_inlineEditor->mapFromGlobal(QCursor::pos());
     if (m_inlineEditor->rect().contains(localMouse)) {
         QTextCursor cur = m_inlineEditor->cursorForPosition(localMouse);
@@ -354,13 +341,13 @@ void CanvasWidget::updateInlineEditorGeometry() {
         textRelH = contentH - libH - 8.0f;
     }
 
-    float textInnerWorldX = node->getBounds().x + textRelX + 8.0f;
-    float textInnerWorldY = node->getBounds().y + textRelY + 8.0f;
-    float textInnerWorldW = std::max(20.0f, textRelW - 16.0f);
-    float textInnerWorldH = std::max(20.0f, textRelH - 16.0f);
+    float textWorldX = node->getBounds().x + textRelX;
+    float textWorldY = node->getBounds().y + textRelY;
+    float textWorldW = textRelW;
+    float textWorldH = textRelH;
 
-    Canvas::Point2D tl = m_camera.worldToScreen(textInnerWorldX, textInnerWorldY, w, h);
-    Canvas::Point2D br = m_camera.worldToScreen(textInnerWorldX + textInnerWorldW, textInnerWorldY + textInnerWorldH, w, h);
+    Canvas::Point2D tl = m_camera.worldToScreen(textWorldX, textWorldY, w, h);
+    Canvas::Point2D br = m_camera.worldToScreen(textWorldX + textWorldW, textWorldY + textWorldH, w, h);
 
     int gx = static_cast<int>(std::round(tl.x));
     int gy = static_cast<int>(std::round(tl.y));
@@ -368,12 +355,10 @@ void CanvasWidget::updateInlineEditorGeometry() {
     int gh = static_cast<int>(std::round(br.y - tl.y));
 
     float currentZoom = m_camera.getZoom();
-    float pointSize = 9.5f * currentZoom;
+    float pointSize = std::max(6.0f, 9.5f * currentZoom);
     QFont font = App::Application::getMainFont(pointSize, QFont::Normal);
     m_inlineEditor->setFont(font);
     m_inlineEditor->document()->setDocumentMargin(0);
-    m_inlineEditor->setContentsMargins(0, 0, 0, 0);
-    m_inlineEditor->viewport()->setContentsMargins(0, 0, 0, 0);
 
     m_inlineEditor->setGeometry(gx, gy, std::max(20, gw), std::max(20, gh));
 }

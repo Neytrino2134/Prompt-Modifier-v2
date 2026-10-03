@@ -12,8 +12,6 @@
 #include <vector>
 #include <optional>
 
-class QGraphicsOpacityEffect;
-
 #include "CanvasCamera.h"
 #include "CanvasScene.h"
 #include "../app/LeftToolsPanel.h"
@@ -187,7 +185,6 @@ private:
 
     // Single-click inline text editing
     QPlainTextEdit* m_inlineEditor{nullptr};
-    QGraphicsOpacityEffect* m_inlineEditorOpacity{nullptr};
     Canvas::EntityId m_editingNodeId{0};
     void startInlineTextEdit(const std::shared_ptr<Canvas::NodeEntity>& node);
     void finishInlineTextEdit();
