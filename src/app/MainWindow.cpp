@@ -160,16 +160,28 @@ void MainWindow::setupUI() {
     // Connect AppHeader actions
     connect(m_appHeader, &UI::AppHeader::helpRequested, this, &MainWindow::onShowHelp);
     connect(m_appHeader, &UI::AppHeader::settingsRequested, this, [this]() {
-        UI::SettingsDialog dlg(this);
-        dlg.exec();
+        auto* dlg = new UI::SettingsDialog(this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        dlg->setModal(false);
+        dlg->show();
+        dlg->raise();
+        dlg->activateWindow();
     });
     connect(m_appHeader, &UI::AppHeader::historyRequested, this, [this]() {
-        UI::HistoryModal dlg(this);
-        dlg.exec();
+        auto* dlg = new UI::HistoryModal(this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        dlg->setModal(false);
+        dlg->show();
+        dlg->raise();
+        dlg->activateWindow();
     });
     connect(m_appHeader, &UI::AppHeader::taskQueueRequested, this, [this]() {
-        UI::TaskQueueModal dlg(this);
-        dlg.exec();
+        auto* dlg = new UI::TaskQueueModal(this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        dlg->setModal(false);
+        dlg->show();
+        dlg->raise();
+        dlg->activateWindow();
     });
     connect(m_appHeader, &UI::AppHeader::clearCacheRequested, this, [this]() {
         m_canvasWidget->getScene().clear();
@@ -370,8 +382,10 @@ void MainWindow::setupUI() {
     connect(m_debugConsolePanel, &UI::DebugConsolePanel::visibilityChanged, this, &MainWindow::repositionOverlayPanels);
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openCatalogRequested, this, [this]() {
-        UI::CatalogModal dlg(this);
-        connect(&dlg, &UI::CatalogModal::spawnPresetRequested, this, [this](const UI::CatalogEntry& entry) {
+        auto* dlg = new UI::CatalogModal(this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        dlg->setModal(false);
+        connect(dlg, &UI::CatalogModal::spawnPresetRequested, this, [this](const UI::CatalogEntry& entry) {
             float w = static_cast<float>(m_canvasWidget->width());
             float h = static_cast<float>(m_canvasWidget->height());
             Canvas::Point2D centerWorld = m_canvasWidget->getCamera().screenToWorld(w * 0.5f, h * 0.5f, w, h);
@@ -385,17 +399,27 @@ void MainWindow::setupUI() {
                 m_appHeader->showToast(QString("Spawned %1").arg(entry.title), "success");
             }
         });
-        dlg.exec();
+        dlg->show();
+        dlg->raise();
+        dlg->activateWindow();
     });
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openHistoryRequested, this, [this]() {
-        UI::HistoryModal dlg(this);
-        dlg.exec();
+        auto* dlg = new UI::HistoryModal(this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        dlg->setModal(false);
+        dlg->show();
+        dlg->raise();
+        dlg->activateWindow();
     });
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openQueueRequested, this, [this]() {
-        UI::TaskQueueModal dlg(this);
-        dlg.exec();
+        auto* dlg = new UI::TaskQueueModal(this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        dlg->setModal(false);
+        dlg->show();
+        dlg->raise();
+        dlg->activateWindow();
     });
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::runPipelineRequested, this, [this]() {
@@ -548,20 +572,34 @@ void MainWindow::createMenus() {
     viewMenu->addAction("Zoom &Out", this, &MainWindow::onZoomOut, QKeySequence::ZoomOut);
     viewMenu->addSeparator();
     viewMenu->addAction("📊 &Graph Statistics & Telemetry...", [this]() {
-        UI::StatisticsModal dlg(m_canvasWidget->getScene(), m_canvasWidget->getCamera(), m_canvasWidget->getCurrentFps(), m_canvasWidget->getCurrentFrameTimeMs(), this);
-        dlg.exec();
+        auto* dlg = new UI::StatisticsModal(m_canvasWidget->getScene(), m_canvasWidget->getCamera(), m_canvasWidget->getCurrentFps(), m_canvasWidget->getCurrentFrameTimeMs(), this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        dlg->setModal(false);
+        dlg->show();
+        dlg->raise();
+        dlg->activateWindow();
     }, QKeySequence(Qt::Key_F2));
     viewMenu->addAction("⏳ &Task Queue...", [this]() {
-        UI::TaskQueueModal dlg(this);
-        dlg.exec();
+        auto* dlg = new UI::TaskQueueModal(this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        dlg->setModal(false);
+        dlg->show();
+        dlg->raise();
+        dlg->activateWindow();
     }, QKeySequence("Ctrl+T"));
     viewMenu->addAction("🕒 &Generation History...", [this]() {
-        UI::HistoryModal dlg(this);
-        dlg.exec();
+        auto* dlg = new UI::HistoryModal(this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        dlg->setModal(false);
+        dlg->show();
+        dlg->raise();
+        dlg->activateWindow();
     }, QKeySequence("Ctrl+H"));
     viewMenu->addAction("💡 &Preset & Prompt Catalog...", [this]() {
-        UI::CatalogModal dlg(this);
-        connect(&dlg, &UI::CatalogModal::spawnPresetRequested, this, [this](const UI::CatalogEntry& entry) {
+        auto* dlg = new UI::CatalogModal(this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        dlg->setModal(false);
+        connect(dlg, &UI::CatalogModal::spawnPresetRequested, this, [this](const UI::CatalogEntry& entry) {
             float w = static_cast<float>(m_canvasWidget->width());
             float h = static_cast<float>(m_canvasWidget->height());
             Canvas::Point2D centerWorld = m_canvasWidget->getCamera().screenToWorld(w * 0.5f, h * 0.5f, w, h);
@@ -575,7 +613,9 @@ void MainWindow::createMenus() {
                 m_appHeader->showToast(QString("Spawned %1").arg(entry.title), "success");
             }
         });
-        dlg.exec();
+        dlg->show();
+        dlg->raise();
+        dlg->activateWindow();
     }, QKeySequence("Ctrl+K"));
     viewMenu->addSeparator();
     viewMenu->addAction("🖥️ &Debug Console Log...", [this]() {
@@ -762,13 +802,21 @@ void MainWindow::onSpawnBenchmark(int count) {
 }
 
 void MainWindow::onOpenApiKeySettings() {
-    UI::ApiKeyDialog dlg(this);
-    dlg.exec();
+    auto* dlg = new UI::ApiKeyDialog(this);
+    dlg->setAttribute(Qt::WA_DeleteOnClose);
+    dlg->setModal(false);
+    dlg->show();
+    dlg->raise();
+    dlg->activateWindow();
 }
 
 void MainWindow::onShowHelp() {
-    UI::HelpModal dlg(this);
-    dlg.exec();
+    auto* dlg = new UI::HelpModal(this);
+    dlg->setAttribute(Qt::WA_DeleteOnClose);
+    dlg->setModal(false);
+    dlg->show();
+    dlg->raise();
+    dlg->activateWindow();
 }
 
 void MainWindow::repositionOverlayPanels() {

@@ -2014,8 +2014,10 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
 
             auto img = std::dynamic_pointer_cast<Canvas::ImageEntity>(hitEntity);
             if (img && !img->getFilePath().empty()) {
-                ImageViewerModal dlg(QString::fromStdString(img->getFilePath()), this);
-                dlg.exec();
+                auto* dlg = new ImageViewerModal(QString::fromStdString(img->getFilePath()), this);
+                dlg->show();
+                dlg->raise();
+                dlg->activateWindow();
                 return;
             }
         }
@@ -2033,18 +2035,27 @@ void CanvasWidget::openImageEditorForNode(std::shared_ptr<Canvas::NodeEntity> no
         node->markDirty();
     }
 
-    ImageEditorModal dlg(imgPath, this);
-    if (dlg.exec() == QDialog::Accepted) {
-        emit statusMessageChanged(QString("Inpainting mask applied to: %1").arg(QString::fromStdString(node->getTitle())));
-    }
+    auto* dlg = new ImageEditorModal(imgPath, this);
+    dlg->setAttribute(Qt::WA_DeleteOnClose);
+    dlg->setModal(false);
+    connect(dlg, &QDialog::accepted, this, [this, node, dlg]() {
+        if (dlg->isApplied()) {
+            emit statusMessageChanged(QString("Inpainting mask applied to: %1").arg(QString::fromStdString(node->getTitle())));
+        }
+    });
+    dlg->show();
+    dlg->raise();
+    dlg->activateWindow();
 }
 
 void CanvasWidget::openImageViewerForNode(std::shared_ptr<Canvas::NodeEntity> node) {
     if (!node) return;
     std::string path = !node->getOutputImagePath().empty() ? node->getOutputImagePath() : node->getImagePathA();
     if (!path.empty() && QFile::exists(QString::fromStdString(path))) {
-        ImageViewerModal dlg(QString::fromStdString(path), this);
-        dlg.exec();
+        auto* dlg = new ImageViewerModal(QString::fromStdString(path), this);
+        dlg->show();
+        dlg->raise();
+        dlg->activateWindow();
     }
 }
 
@@ -2061,10 +2072,15 @@ void CanvasWidget::refreshAllNodes() {
 void CanvasWidget::openNodeInspector(std::shared_ptr<Canvas::NodeEntity> node) {
     if (!node) return;
 
-    NodeInspectorDialog dlg(node, this);
-    if (dlg.exec() == QDialog::Accepted) {
+    auto* dlg = new NodeInspectorDialog(node, this);
+    dlg->setAttribute(Qt::WA_DeleteOnClose);
+    dlg->setModal(false);
+    connect(dlg, &QDialog::accepted, this, [this, node]() {
         emit statusMessageChanged(QString("Updated node: %1").arg(QString::fromStdString(node->getTitle())));
-    }
+    });
+    dlg->show();
+    dlg->raise();
+    dlg->activateWindow();
 }
 
 void CanvasWidget::spawnNode(Canvas::NodeKind kind, const Canvas::Point2D& worldPos) {

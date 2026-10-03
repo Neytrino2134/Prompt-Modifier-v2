@@ -354,12 +354,17 @@ void NodeInspectorDialog::setupImageEditorUi(QVBoxLayout* layout) {
             QMessageBox::warning(this, "Image Required", "Please select or paste an image in Slot A first.");
             return;
         }
-        ImageEditorModal modal(imgPath, this);
-        if (modal.exec() == QDialog::Accepted) {
-            if (!modal.getPrompt().isEmpty() && m_promptEdit) {
-                m_promptEdit->setText(modal.getPrompt());
+        auto* modal = new ImageEditorModal(imgPath, this);
+        modal->setAttribute(Qt::WA_DeleteOnClose);
+        modal->setModal(false);
+        connect(modal, &QDialog::accepted, this, [this, modal]() {
+            if (!modal->getPrompt().isEmpty() && m_promptEdit) {
+                m_promptEdit->setText(modal->getPrompt());
             }
-        }
+        });
+        modal->show();
+        modal->raise();
+        modal->activateWindow();
     });
     btnRow->addWidget(maskModalBtn);
 
