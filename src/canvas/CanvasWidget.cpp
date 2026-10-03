@@ -2421,9 +2421,9 @@ void CanvasWidget::showContextMenu(const QPoint& screenPos, const Canvas::Point2
     // Input
     QMenu* inSub = addNodeMenu->addMenu("📥 Input Nodes");
     inSub->setStyleSheet(menu.styleSheet());
-    inSub->addAction("📝 Text Input", [this, worldPos]() { spawnNode(Canvas::NodeKind::TextInput, worldPos); });
-    inSub->addAction("🖼️ Image Viewer", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageViewer, worldPos); });
-    inSub->addAction("📥 Image Input", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageInput, worldPos); });
+    inSub->addAction("📝 Text Input (T)", [this, worldPos]() { spawnNode(Canvas::NodeKind::TextInput, worldPos); });
+    inSub->addAction("🖼️ Image Viewer (W)", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageViewer, worldPos); });
+    inSub->addAction("📥 Image Input (I)", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageInput, worldPos); });
     inSub->addAction("🎬 Media Viewer", [this, worldPos]() { spawnNode(Canvas::NodeKind::MediaViewer, worldPos); });
     inSub->addAction("📜 Prompt Sequence Editor", [this, worldPos]() { spawnNode(Canvas::NodeKind::PromptSequenceEditor, worldPos); });
 
@@ -2662,6 +2662,7 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
 
         // Direct Node Creation Single Keys (Russian and English keyboard layout independent!)
         if (key == Qt::Key_T) { spawnNode(Canvas::NodeKind::TextInput, cursorWorld); return; }
+        if (key == Qt::Key_W) { spawnNode(Canvas::NodeKind::ImageViewer, cursorWorld); return; }
         if (key == Qt::Key_I) { spawnNode(Canvas::NodeKind::ImageInput, cursorWorld); return; }
         if (key == Qt::Key_P) { spawnNode(Canvas::NodeKind::PromptProcessor, cursorWorld); return; }
         if (key == Qt::Key_O) { spawnNode(Canvas::NodeKind::ImageOutput, cursorWorld); return; }
