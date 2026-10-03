@@ -108,7 +108,8 @@ void QuickSearchOverlay::populateEntries() {
     m_entries = {
         { Canvas::NodeKind::ImageEditor, "AI Image Editor", "AI & Core", "Dual-slot inpainting, outpainting, generation canvas", "🎨" },
         { Canvas::NodeKind::TextInput, "Text Prompt Input", "Input", "Multi-line prompt editor with token analysis", "✍️" },
-        { Canvas::NodeKind::ImageInput, "Image File Input", "Input", "Upload or paste reference images & EXIF viewer", "🖼️" },
+        { Canvas::NodeKind::ImageViewer, "Image Viewer", "Input", "Display source image with output port", "🖼️" },
+        { Canvas::NodeKind::ImageInput, "Image File Input", "Input", "Upload or paste reference images & EXIF viewer", "📥" },
         { Canvas::NodeKind::PromptProcessor, "Prompt Enhancer", "Processing", "Gemini-powered prompt modifier and style tags", "✨" },
         { Canvas::NodeKind::ImageOutput, "Image Output", "Output", "High-res Imagen 3 generator & gallery exporter", "💾" },
         { Canvas::NodeKind::MediaViewer, "Media Viewer", "Output", "Pan-and-zoom media viewer with comparison slider", "👁️" },

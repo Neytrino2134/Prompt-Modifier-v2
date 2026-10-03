@@ -408,6 +408,50 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             break;
         }
 
+        case Canvas::NodeKind::ImageViewer: {
+            QRectF dropZone(10, contentY, contentW, contentH);
+            p.setPen(QPen(QColor(51, 65, 85), 1.0));
+            p.setBrush(QColor(15, 21, 32));
+            p.drawRoundedRect(dropZone, 6.0, 6.0);
+
+            std::string imgPath = node.getImagePathA();
+            if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
+                QImage imgFile(QString::fromStdString(imgPath));
+                if (!imgFile.isNull()) {
+                    p.save();
+                    QPainterPath clip;
+                    clip.addRoundedRect(dropZone.adjusted(2, 2, -2, -2), 5.0, 5.0);
+                    p.setClipPath(clip);
+                    QImage scaled = imgFile.scaled(dropZone.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                    QRectF tr(
+                        dropZone.x() + (dropZone.width() - scaled.width()) * 0.5f,
+                        dropZone.y() + (dropZone.height() - scaled.height()) * 0.5f,
+                        scaled.width(), scaled.height()
+                    );
+                    p.drawImage(tr, scaled);
+                    p.restore();
+
+                    // Resolution badge at bottom-left
+                    QString resText = QString("%1 × %2").arg(imgFile.width()).arg(imgFile.height());
+                    p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
+                    QFontMetrics fm(p.font());
+                    int badgeW = fm.horizontalAdvance(resText) + 12;
+                    int badgeH = 18;
+                    QRectF badgeRect(dropZone.x() + 8, dropZone.bottom() - badgeH - 8, badgeW, badgeH);
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(QColor(15, 23, 42, 200));
+                    p.drawRoundedRect(badgeRect, 4.0, 4.0);
+                    p.setPen(QColor(148, 163, 184));
+                    p.drawText(badgeRect, Qt::AlignCenter, resText);
+                }
+            } else {
+                p.setFont(makeNodeFont(9.0f));
+                p.setPen(QColor(148, 163, 184));
+                p.drawText(dropZone, Qt::AlignCenter, "🖼️ Drop image or click to browse");
+            }
+            break;
+        }
+
         case Canvas::NodeKind::ImageEditor: {
             float slotW = (contentW - 12.0f) * 0.5f;
             float slotH = 88.0f;

@@ -552,7 +552,8 @@ void MainWindow::createMenus() {
     nodesMenu->addAction("⚡ &AI Image Editor", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageEditor, Canvas::Point2D{0, 0}); });
     nodesMenu->addSeparator();
     nodesMenu->addAction("📝 &Text Input", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::TextInput, Canvas::Point2D{0, 0}); });
-    nodesMenu->addAction("🖼️ &Image Input", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageInput, Canvas::Point2D{0, 0}); });
+    nodesMenu->addAction("🖼️ &Image Viewer", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageViewer, Canvas::Point2D{0, 0}); });
+    nodesMenu->addAction("📥 Image &Input", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageInput, Canvas::Point2D{0, 0}); });
     nodesMenu->addAction("⚙️ &Prompt Processor", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::PromptProcessor, Canvas::Point2D{0, 0}); });
     nodesMenu->addAction("🎨 Image &Output", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageOutput, Canvas::Point2D{0, 0}); });
     nodesMenu->addSeparator();

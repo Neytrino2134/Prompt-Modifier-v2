@@ -1213,13 +1213,17 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                             return;
                         }
                     }
-                } else if (hitNode->getKind() == Canvas::NodeKind::ImageInput) {
-                    QString selFile = QFileDialog::getOpenFileName(this, "Select Input Image", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
-                    if (!selFile.isEmpty()) {
-                        hitNode->setImagePathA(selFile.toStdString());
-                        hitNode->markDirty();
-                        emit statusMessageChanged("Loaded input image");
-                        return;
+                } else if (hitNode->getKind() == Canvas::NodeKind::ImageViewer || hitNode->getKind() == Canvas::NodeKind::ImageInput) {
+                    if (hitNode->getImagePathA().empty() || !QFile::exists(QString::fromStdString(hitNode->getImagePathA()))) {
+                        QString selFile = QFileDialog::getOpenFileName(this, "Select Image", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tiff)");
+                        if (!selFile.isEmpty()) {
+                            hitNode->setImagePathA(selFile.toStdString());
+                            hitNode->setTitle(QFileInfo(selFile).fileName().toStdString());
+                            hitNode->markDirty();
+                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                            emit statusMessageChanged("Loaded image into viewer");
+                            return;
+                        }
                     }
                 } else {
                     startInlineTextEdit(hitNode);
@@ -1683,7 +1687,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
                     } else {
                         setCursor(Qt::IBeamCursor);
                     }
-                } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
+                } else if (node->getKind() == Canvas::NodeKind::ImageOutput || node->getKind() == Canvas::NodeKind::ImageViewer || node->getKind() == Canvas::NodeKind::ImageInput) {
                     setCursor(Qt::PointingHandCursor);
                 } else {
                     setCursor(Qt::IBeamCursor);
@@ -2003,7 +2007,7 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
                         openImageViewerForNode(node);
                         return;
                     }
-                } else if (node->getKind() == Canvas::NodeKind::ImageInput || node->getKind() == Canvas::NodeKind::MediaViewer) {
+                } else if (node->getKind() == Canvas::NodeKind::ImageViewer || node->getKind() == Canvas::NodeKind::ImageInput || node->getKind() == Canvas::NodeKind::MediaViewer) {
                     if (!node->getImagePathA().empty() && QFile::exists(QString::fromStdString(node->getImagePathA()))) {
                         openImageViewerForNode(node);
                         return;
@@ -2142,7 +2146,8 @@ void CanvasWidget::showContextMenu(const QPoint& screenPos, const Canvas::Point2
     QMenu* inSub = addNodeMenu->addMenu("📥 Input Nodes");
     inSub->setStyleSheet(menu.styleSheet());
     inSub->addAction("📝 Text Input", [this, worldPos]() { spawnNode(Canvas::NodeKind::TextInput, worldPos); });
-    inSub->addAction("🖼️ Image Input", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageInput, worldPos); });
+    inSub->addAction("🖼️ Image Viewer", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageViewer, worldPos); });
+    inSub->addAction("📥 Image Input", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageInput, worldPos); });
     inSub->addAction("🎬 Media Viewer", [this, worldPos]() { spawnNode(Canvas::NodeKind::MediaViewer, worldPos); });
     inSub->addAction("📜 Prompt Sequence Editor", [this, worldPos]() { spawnNode(Canvas::NodeKind::PromptSequenceEditor, worldPos); });
 
@@ -2533,8 +2538,8 @@ void CanvasWidget::importImageFiles(const QStringList& filePaths, const Canvas::
 
     int count = filePaths.size();
     int cols = static_cast<int>(std::ceil(std::sqrt(static_cast<double>(count))));
-    float defaultW = 350.0f;
-    float defaultH = 250.0f;
+    float defaultW = 320.0f;
+    float defaultH = 260.0f;
     float spacing = 30.0f;
 
     float gridTotalW = cols * defaultW + (cols - 1) * spacing;
@@ -2558,22 +2563,23 @@ void CanvasWidget::importImageFiles(const QStringList& filePaths, const Canvas::
         Canvas::EntityId id = m_scene.generateId();
         std::string pathStd = filePaths[i].toStdString();
 
-        auto entity = std::make_shared<Canvas::ImageEntity>(
-            id,
-            pathStd,
-            Canvas::Rect{x, y, defaultW, defaultH}
-        );
-        entity->setSelected(true);
-        entity->setTitle(QFileInfo(filePaths[i]).fileName().toStdString());
+        auto node = Canvas::NodeFactory::createImageViewerNode(id, x, y, pathStd);
+        node->setSelected(true);
 
-        // Queue async decoding
+        // Queue async decoding for GPU texture cache
         m_imageLoader.queueLoad(id, pathStd, true);
 
-        newEntities.push_back(entity);
+        m_scene.addEntity(node);
+        newEntities.push_back(node);
     }
 
-    m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(newEntities)));
-    emit statusMessageChanged(QString("Imported %1 images").arg(count));
+    if (!newEntities.empty()) {
+        m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(newEntities)));
+        Services::AudioService::instance().playSound(Services::SoundEffect::NodeSpawn);
+        emit statusMessageChanged(QString("Imported %1 image(s) as Image Viewer node(s)").arg(count));
+    }
+
+    update();
 }
 
 void CanvasWidget::copySelectionToClipboard() {

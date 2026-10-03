@@ -22,6 +22,7 @@ std::string NodeEntity::getNodeKindName(NodeKind kind) {
     switch (kind) {
         case NodeKind::TextInput:              return "Text Input";
         case NodeKind::ImageInput:             return "Image Input";
+        case NodeKind::ImageViewer:            return "Image Viewer";
         case NodeKind::MediaViewer:            return "Media Viewer";
         case NodeKind::PromptProcessor:        return "Prompt Processor";
         case NodeKind::VideoPromptProcessor:   return "Video Prompt Processor";

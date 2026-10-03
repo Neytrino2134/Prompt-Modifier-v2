@@ -12,6 +12,7 @@ namespace Canvas {
 enum class NodeKind {
     TextInput,
     ImageInput,
+    ImageViewer,
     MediaViewer,
     PromptProcessor,
     VideoPromptProcessor,

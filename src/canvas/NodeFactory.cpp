@@ -1,4 +1,5 @@
 #include "NodeFactory.h"
+#include <filesystem>
 
 namespace Canvas {
 
@@ -14,6 +15,8 @@ std::shared_ptr<NodeEntity> NodeFactory::createNode(
             return createTextInputNode(id, worldX, worldY);
         case NodeKind::ImageInput:
             return createImageInputNode(id, worldX, worldY);
+        case NodeKind::ImageViewer:
+            return createImageViewerNode(id, worldX, worldY);
         case NodeKind::MediaViewer:
             return createMediaViewerNode(id, worldX, worldY);
         case NodeKind::PromptProcessor:
@@ -100,6 +103,33 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageInputNode(EntityId id, float
         NodeEntity::getDefaultHeaderColor(NodeKind::ImageInput)
     );
     if (!imagePath.empty()) {
+        node->setProperty("image_path", imagePath);
+    }
+    node->addOutputPort("out_image", "Image", PortDataType::Image);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createImageViewerNode(EntityId id, float x, float y, const std::string& imagePath) {
+    std::string title = "Image Viewer";
+    if (!imagePath.empty()) {
+        try {
+            std::filesystem::path p(imagePath);
+            std::string fn = p.filename().string();
+            if (!fn.empty()) title = fn;
+        } catch (...) {
+            title = "Image Viewer";
+        }
+    }
+
+    auto node = std::make_shared<NodeEntity>(
+        id,
+        NodeKind::ImageViewer,
+        title,
+        Rect{x, y, 320.0f, 260.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::ImageViewer)
+    );
+    if (!imagePath.empty()) {
+        node->setImagePathA(imagePath);
         node->setProperty("image_path", imagePath);
     }
     node->addOutputPort("out_image", "Image", PortDataType::Image);

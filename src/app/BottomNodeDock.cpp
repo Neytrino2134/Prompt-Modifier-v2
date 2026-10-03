@@ -414,10 +414,11 @@ void BottomNodeDock::setupUi(QWidget* parent) {
 
     // 3. INPUT Group
     auto* textInBtn = createNodeBtn(IconType::LetterT, "Text Input", Canvas::NodeKind::TextInput, "Text Input / Base Prompt");
+    auto* imgViewerBtn = createNodeBtn(IconType::Eye, "Image Viewer", Canvas::NodeKind::ImageViewer, "Image Viewer (Output Source)");
     auto* imgInBtn = createNodeBtn(IconType::Image, "Image Input", Canvas::NodeKind::ImageInput, "Image Input Loader");
     auto* vidInBtn = createNodeBtn(IconType::VideoPlay, "Video Input", Canvas::NodeKind::ImageSequenceGenerator, "Video Frame Input");
     auto* promptInBtn = createNodeBtn(IconType::Stack, "Prompt Sequence", Canvas::NodeKind::PromptSequenceEditor, "Multi-step Prompt Sequencer");
-    addGroupWithSeparator(DockGroupType::Input, "Input", {textInBtn, imgInBtn, vidInBtn, promptInBtn}, mainLayout);
+    addGroupWithSeparator(DockGroupType::Input, "Input", {textInBtn, imgViewerBtn, imgInBtn, vidInBtn, promptInBtn}, mainLayout);
 
     // 4. PROCESSING Group
     auto* imgEdBtn = createNodeBtn(IconType::Camera, "Image Editor", Canvas::NodeKind::ImageEditor, "Image Inpainting & Brush Editor");

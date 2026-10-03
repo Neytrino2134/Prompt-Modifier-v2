@@ -17,6 +17,7 @@ public:
 
     static std::shared_ptr<NodeEntity> createTextInputNode(EntityId id, float x, float y, const std::string& defaultText = "a cinematic portrait, 8k, detailed, dramatic lighting");
     static std::shared_ptr<NodeEntity> createImageInputNode(EntityId id, float x, float y, const std::string& imagePath = "");
+    static std::shared_ptr<NodeEntity> createImageViewerNode(EntityId id, float x, float y, const std::string& imagePath = "");
     static std::shared_ptr<NodeEntity> createMediaViewerNode(EntityId id, float x, float y);
     static std::shared_ptr<NodeEntity> createPromptProcessorNode(EntityId id, float x, float y);
     static std::shared_ptr<NodeEntity> createVideoPromptProcessorNode(EntityId id, float x, float y);
