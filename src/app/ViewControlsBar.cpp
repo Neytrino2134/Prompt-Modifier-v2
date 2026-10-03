@@ -13,19 +13,18 @@ ViewControlsBar::ViewControlsBar(QWidget* parent)
 }
 
 void ViewControlsBar::setupUi() {
+    setAttribute(Qt::WA_TranslucentBackground, true);
     setAttribute(Qt::WA_StyledBackground, true);
     setObjectName("ViewControlsBar");
     setStyleSheet(
         "QWidget#ViewControlsBar {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #151e2d, stop:0.5 #101723, stop:1 #0c121c);"
-        "  border: 1px solid #263348;"
-        "  border-top: 1px solid #3d506d;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1a263a, stop:0.08 #151e2d, stop:0.5 #101723, stop:1 #0c121c);"
+        "  border: 1px solid #28374d;"
         "  border-radius: 10px;"
         "}"
         "QPushButton {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #223046, stop:0.12 #1e2a3c, stop:1 #141c29);"
         "  border: 1px solid #28374d;"
-        "  border-top: 1px solid #3d5272;"
         "  border-radius: 6px;"
         "  min-width: 28px;"
         "  max-width: 28px;"
@@ -36,13 +35,11 @@ void ViewControlsBar::setupUi() {
         "QPushButton:hover {"
         "  background: #0096c7;"
         "  border: 1px solid #38bdf8;"
-        "  border-top: 1px solid #7dd3fc;"
         "  color: #ffffff;"
         "}"
         "QPushButton:checked {"
         "  background: #0096c7;"
         "  border: 1px solid #38bdf8;"
-        "  border-top: 1px solid #7dd3fc;"
         "  color: #ffffff;"
         "}"
         "QPushButton#trashBtn:hover {"
@@ -51,10 +48,9 @@ void ViewControlsBar::setupUi() {
         "  color: #ffffff;"
         "}"
         "QPushButton#zoomBadge {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #223046, stop:0.12 #1e2a3c, stop:1 #141c29);"
         "  color: #f1f5f9;"
         "  border: 1px solid #28374d;"
-        "  border-top: 1px solid #3d5272;"
         "  border-radius: 6px;"
         "  font-size: 11px;"
         "  font-weight: 700;"
@@ -63,7 +59,6 @@ void ViewControlsBar::setupUi() {
         "QPushButton#zoomBadge:hover {"
         "  background: #0096c7;"
         "  border: 1px solid #38bdf8;"
-        "  border-top: 1px solid #7dd3fc;"
         "  color: #ffffff;"
         "}"
         "QPushButton#zoomBadge:pressed {"
@@ -299,17 +294,16 @@ void ViewControlsBar::rebuildLayout() {
         m_zoomBadgeBtn->setFixedSize(28, 28);
         m_zoomBadgeBtn->setStyleSheet(
             "QPushButton#zoomBadge {"
-            "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
+            "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #223046, stop:0.12 #1e2a3c, stop:1 #141c29);"
             "  color: #f1f5f9;"
             "  border: 1px solid #28374d;"
-            "  border-top: 1px solid #3d5272;"
             "  border-radius: 6px;"
             "  font-size: 9px;"
             "  font-weight: 700;"
             "  min-width: 28px; max-width: 28px; min-height: 28px; max-height: 28px;"
             "  padding: 0px;"
             "}"
-            "QPushButton#zoomBadge:hover { background: #0096c7; border: 1px solid #38bdf8; border-top: 1px solid #7dd3fc; color: #ffffff; }"
+            "QPushButton#zoomBadge:hover { background: #0096c7; border: 1px solid #38bdf8; color: #ffffff; }"
             "QPushButton#zoomBadge:pressed { background: #0284c7; border: 1px solid #38bdf8; color: #ffffff; }"
         );
 
@@ -352,17 +346,16 @@ void ViewControlsBar::rebuildLayout() {
         m_zoomBadgeBtn->setFixedSize(42, 28);
         m_zoomBadgeBtn->setStyleSheet(
             "QPushButton#zoomBadge {"
-            "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
+            "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #223046, stop:0.12 #1e2a3c, stop:1 #141c29);"
             "  color: #f1f5f9;"
             "  border: 1px solid #28374d;"
-            "  border-top: 1px solid #3d5272;"
             "  border-radius: 6px;"
             "  font-size: 11px;"
             "  font-weight: 700;"
             "  min-width: 42px; max-width: 42px; min-height: 28px; max-height: 28px;"
             "  padding: 0px;"
             "}"
-            "QPushButton#zoomBadge:hover { background: #0096c7; border: 1px solid #38bdf8; border-top: 1px solid #7dd3fc; color: #ffffff; }"
+            "QPushButton#zoomBadge:hover { background: #0096c7; border: 1px solid #38bdf8; color: #ffffff; }"
             "QPushButton#zoomBadge:pressed { background: #0284c7; border: 1px solid #38bdf8; color: #ffffff; }"
         );
 

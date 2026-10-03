@@ -64,6 +64,9 @@ void BottomNodeDock::setViewMode(ToolbarViewMode mode) {
         bool visible = isGroupVisible(m_groups[i].type, mode);
         if (m_groups[i].container) {
             m_groups[i].container->setVisible(visible);
+            if (m_groups[i].container->layout()) {
+                m_groups[i].container->layout()->activate();
+            }
         }
         if (m_groups[i].separator) {
             bool hasNextVisible = false;
@@ -86,6 +89,9 @@ void BottomNodeDock::setViewMode(ToolbarViewMode mode) {
     }
 
     if (m_mainDockWidget) {
+        if (m_mainDockWidget->layout()) {
+            m_mainDockWidget->layout()->activate();
+        }
         m_mainDockWidget->adjustSize();
     }
     emit dockToggled();
@@ -117,23 +123,43 @@ void BottomNodeDock::toggleCompactControls() {
         if (g.titleLabel) {
             g.titleLabel->setVisible(!m_isControlsHidden);
         }
+        if (g.container && g.container->layout()) {
+            g.container->layout()->activate();
+        }
     }
 
-    if (m_topPillWidget) m_topPillWidget->adjustSize();
-    if (m_mainDockWidget) m_mainDockWidget->adjustSize();
+    if (m_topPillWidget) {
+        if (m_topPillWidget->layout()) m_topPillWidget->layout()->activate();
+        m_topPillWidget->adjustSize();
+    }
+    if (m_mainDockWidget) {
+        if (m_mainDockWidget->layout()) m_mainDockWidget->layout()->activate();
+        m_mainDockWidget->adjustSize();
+    }
     emit dockToggled();
 }
 
 void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
     if (!m_topPillWidget || !m_mainDockWidget) return;
 
+    for (auto& g : m_groups) {
+        if (g.container && g.container->layout()) {
+            g.container->layout()->activate();
+        }
+    }
+    if (m_topPillWidget->layout()) m_topPillWidget->layout()->activate();
+    if (m_mainDockWidget->layout()) m_mainDockWidget->layout()->activate();
+
     m_topPillWidget->adjustSize();
     m_mainDockWidget->adjustSize();
 
-    int pillW = m_topPillWidget->sizeHint().width();
-    int pillH = m_topPillWidget->sizeHint().height();
-    int dockW = m_mainDockWidget->sizeHint().width();
-    int dockH = m_mainDockWidget->sizeHint().height();
+    QSize pillSize = m_topPillWidget->layout() ? m_topPillWidget->layout()->sizeHint() : m_topPillWidget->sizeHint();
+    QSize dockSize = m_mainDockWidget->layout() ? m_mainDockWidget->layout()->sizeHint() : m_mainDockWidget->sizeHint();
+
+    int pillW = pillSize.width();
+    int pillH = pillSize.height();
+    int dockW = dockSize.width();
+    int dockH = dockSize.height();
 
     m_mainDockWidget->resize(dockW, dockH);
     m_topPillWidget->resize(pillW, pillH);
@@ -169,12 +195,12 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     // 1. Top Mini Pill Switcher
     m_topPillWidget = new QWidget(parent);
     m_topPillWidget->setObjectName("TopPillWidget");
+    m_topPillWidget->setAttribute(Qt::WA_TranslucentBackground, true);
     m_topPillWidget->setAttribute(Qt::WA_StyledBackground, true);
     m_topPillWidget->setStyleSheet(
         "QWidget#TopPillWidget {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #182232, stop:1 #101724);"
-        "  border: 1px solid #28364c;"
-        "  border-top: 1px solid #415574;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1a2538, stop:0.12 #182232, stop:1 #101724);"
+        "  border: 1px solid #28374d;"
         "  border-radius: 7px;"
         "}"
         "QPushButton {"
@@ -195,7 +221,6 @@ void BottomNodeDock::setupUi(QWidget* parent) {
         "QPushButton:checked {"
         "  background: #0096c7;"
         "  border: 1px solid #38bdf8;"
-        "  border-top: 1px solid #7dd3fc;"
         "  color: #ffffff;"
         "}"
     );
@@ -323,12 +348,12 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     // 2. Main Dock Widget
     m_mainDockWidget = new QWidget(parent);
     m_mainDockWidget->setObjectName("MainDockWidget");
+    m_mainDockWidget->setAttribute(Qt::WA_TranslucentBackground, true);
     m_mainDockWidget->setAttribute(Qt::WA_StyledBackground, true);
     m_mainDockWidget->setStyleSheet(
         "QWidget#MainDockWidget {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #151e2d, stop:0.5 #101723, stop:1 #0c121c);"
-        "  border: 1px solid #263348;"
-        "  border-top: 1px solid #3d506d;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1a263a, stop:0.08 #151e2d, stop:0.5 #101723, stop:1 #0c121c);"
+        "  border: 1px solid #28374d;"
         "  border-radius: 10px;"
         "}"
         "QLabel {"
@@ -339,9 +364,8 @@ void BottomNodeDock::setupUi(QWidget* parent) {
         "  text-transform: uppercase;"
         "}"
         "QPushButton {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #223046, stop:0.12 #1e2a3c, stop:1 #141c29);"
         "  border: 1px solid #28374d;"
-        "  border-top: 1px solid #3d5272;"
         "  border-radius: 6px;"
         "  min-width: 28px;"
         "  max-width: 28px;"
@@ -352,13 +376,11 @@ void BottomNodeDock::setupUi(QWidget* parent) {
         "QPushButton:hover {"
         "  background: #0096c7;"
         "  border: 1px solid #38bdf8;"
-        "  border-top: 1px solid #7dd3fc;"
         "  color: #ffffff;"
         "}"
         "QPushButton:checked {"
         "  background: #0096c7;"
         "  border: 1px solid #38bdf8;"
-        "  border-top: 1px solid #7dd3fc;"
         "  color: #ffffff;"
         "}"
     );

@@ -12,14 +12,14 @@ LeftToolsPanel::LeftToolsPanel(QWidget* parent)
 }
 
 void LeftToolsPanel::setupUi() {
+    setAttribute(Qt::WA_TranslucentBackground, true);
     setAttribute(Qt::WA_StyledBackground, true);
     setObjectName("LeftToolsPanel");
     setMouseTracking(true);
     setStyleSheet(
         "QWidget#LeftToolsPanel {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #151e2d, stop:0.5 #101723, stop:1 #0c121c);"
-        "  border: 1px solid #263348;"
-        "  border-top: 1px solid #3d506d;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1a263a, stop:0.08 #151e2d, stop:0.5 #101723, stop:1 #0c121c);"
+        "  border: 1px solid #28374d;"
         "  border-radius: 10px;"
         "}"
         "QFrame#handlePill {"
@@ -30,9 +30,8 @@ void LeftToolsPanel::setupUi() {
         "  background-color: #00d2ff;"
         "}"
         "QPushButton {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #223046, stop:0.12 #1e2a3c, stop:1 #141c29);"
         "  border: 1px solid #28374d;"
-        "  border-top: 1px solid #3d5272;"
         "  border-radius: 6px;"
         "  min-width: 28px;"
         "  max-width: 28px;"
@@ -43,12 +42,10 @@ void LeftToolsPanel::setupUi() {
         "QPushButton:hover {"
         "  background: #0096c7;"
         "  border: 1px solid #38bdf8;"
-        "  border-top: 1px solid #7dd3fc;"
         "}"
         "QPushButton:checked {"
         "  background: #0096c7;"
         "  border: 1px solid #38bdf8;"
-        "  border-top: 1px solid #7dd3fc;"
         "}"
     );
 

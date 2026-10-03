@@ -414,12 +414,12 @@ void MainWindow::setupUI() {
 
     // 5. Canvas Status HUD (Floating bottom-right indicator)
     m_canvasStatusHud = new QWidget(m_canvasWidget);
+    m_canvasStatusHud->setAttribute(Qt::WA_TranslucentBackground, true);
     m_canvasStatusHud->setAttribute(Qt::WA_StyledBackground, true);
     m_canvasStatusHud->setStyleSheet(
         "QWidget {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #151e2d, stop:1 #0c121c);"
-        "  border: 1px solid #263348;"
-        "  border-top: 1px solid #3d506d;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1a263a, stop:0.08 #151e2d, stop:1 #0c121c);"
+        "  border: 1px solid #28374d;"
         "  border-radius: 8px;"
         "}"
         "QLabel {"
