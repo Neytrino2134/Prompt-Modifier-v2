@@ -333,7 +333,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             float textY = contentY + libH + 6.0f;
             float textH = contentH - libH - 8.0f;
             QRectF textContainer(10, textY, contentW, textH);
-            p.setPen(QPen(node.isTextEditing() ? QColor(56, 189, 248) : QColor(30, 41, 59), 1.0));
+            p.setPen(node.isTextEditing() ? Qt::NoPen : QPen(QColor(30, 41, 59), 1.0));
             p.setBrush(QColor(15, 21, 32));
             p.drawRoundedRect(textContainer, 5.0, 5.0);
 

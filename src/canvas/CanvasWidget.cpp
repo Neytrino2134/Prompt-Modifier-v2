@@ -360,6 +360,23 @@ void CanvasWidget::updateInlineEditorGeometry() {
     m_inlineEditor->setFont(font);
     m_inlineEditor->document()->setDocumentMargin(0);
 
+    int radius = std::max(2, static_cast<int>(std::round(5.0f * currentZoom)));
+    int padV = std::max(2, static_cast<int>(std::round(7.0f * currentZoom)));
+    int padH = std::max(2, static_cast<int>(std::round(8.0f * currentZoom)));
+
+    m_inlineEditor->setStyleSheet(QString(
+        "QPlainTextEdit {"
+        "  background-color: #0f1520;"
+        "  color: #f8fafc;"
+        "  border: 1px solid #38bdf8;"
+        "  border-radius: %1px;"
+        "  padding: %2px %3px;"
+        "  margin: 0px;"
+        "  selection-background-color: #0284c7;"
+        "  selection-color: #ffffff;"
+        "}"
+    ).arg(radius).arg(padV).arg(padH));
+
     m_inlineEditor->setGeometry(gx, gy, std::max(20, gw), std::max(20, gh));
 }
 
