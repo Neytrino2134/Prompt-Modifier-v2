@@ -326,8 +326,8 @@ void CanvasWidget::updateInlineEditorGeometry() {
 
     float w = static_cast<float>(width());
     float h = static_cast<float>(height());
-    float hdrH = 28.0f;
-    float contentY = 2.0f + hdrH + 6.0f;
+    float hdrH = node->getHeaderHeight();
+    float contentY = hdrH + 6.0f;
     float contentW = node->getBounds().width - 20.0f;
     float contentH = node->getBounds().height - hdrH - 16.0f;
 
@@ -911,17 +911,21 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                 float nw = hitNode->getBounds().width;
                 float hdrH = hitNode->getHeaderHeight();
 
-                // 1. Header Controls & Dragging (localY <= hdrH + 2.0f)
-                if (localY <= hdrH + 2.0f) {
-                    // Left side: Collapse Chevron (x: 4..23)
-                    if (localX >= 4.0f && localX < 23.0f) {
+                // 1. Header Controls & Dragging (localY <= hdrH)
+                if (localY <= hdrH) {
+                    float chevCx = 21.0f;
+                    float pinCx = 43.0f;
+                    float rightMargin = 22.0f;
+
+                    // Left side: Collapse Chevron
+                    if (std::abs(localX - chevCx) <= 10.0f) {
                         hitNode->setCollapsed(!hitNode->isCollapsed());
                         m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                         emit statusMessageChanged(hitNode->isCollapsed() ? "Node collapsed" : "Node expanded");
                         return;
                     }
-                    // Left side: Pin Button (x: 23..42)
-                    if (localX >= 23.0f && localX <= 42.0f) {
+                    // Left side: Pin Button
+                    if (std::abs(localX - pinCx) <= 10.0f) {
                         hitNode->setPinned(!hitNode->isPinned());
                         m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                         emit statusMessageChanged(hitNode->isPinned() ? "Node pinned to top" : "Node unpinned");
@@ -930,8 +934,8 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 
                     // Right side: 10 Action Buttons (20px pitch)
                     for (int i = 0; i < 10; ++i) {
-                        float btnCx = nw - 16.0f - (i * 20.0f);
-                        if (std::abs(localX - btnCx) <= 9.5f) {
+                        float btnCx = nw - rightMargin - (i * 20.0f);
+                        if (std::abs(localX - btnCx) <= 10.0f) {
                             switch (i) {
                                 case 0: { // Close ✕
                                     Canvas::EntityId nid = hitNode->getId();
@@ -1631,15 +1635,19 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
             float nw = node->getBounds().width;
             float hdrH = node->getHeaderHeight();
 
-            if (localY <= hdrH + 2.0f) {
-                // Check Left Controls: Collapse Chevron (x: 4..23)
-                if (localX >= 4.0f && localX < 23.0f) {
+            if (localY <= hdrH) {
+                float chevCx = 21.0f;
+                float pinCx = 43.0f;
+                float rightMargin = 22.0f;
+
+                // Check Left Controls: Collapse Chevron
+                if (std::abs(localX - chevCx) <= 10.0f) {
                     hitHeaderNodeId = node->getId();
                     hitHeaderBtn = 10;
                     setCursor(Qt::PointingHandCursor);
                 }
-                // Pin (x: 23..42)
-                else if (localX >= 23.0f && localX <= 42.0f) {
+                // Pin Button
+                else if (std::abs(localX - pinCx) <= 10.0f) {
                     hitHeaderNodeId = node->getId();
                     hitHeaderBtn = 11;
                     setCursor(Qt::PointingHandCursor);
@@ -1648,8 +1656,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
                     // Check Right Action Buttons (0..9) (20px pitch)
                     bool foundBtn = false;
                     for (int i = 0; i < 10; ++i) {
-                        float btnCx = nw - 16.0f - (i * 20.0f);
-                        if (std::abs(localX - btnCx) <= 9.5f) {
+                        float btnCx = nw - rightMargin - (i * 20.0f);
+                        if (std::abs(localX - btnCx) <= 10.0f) {
                             hitHeaderNodeId = node->getId();
                             hitHeaderBtn = i;
                             foundBtn = true;
@@ -1947,14 +1955,36 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
         if (hitEntity) {
             auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
             if (node) {
+                float localX = worldPos.x - node->getBounds().x;
                 float localY = worldPos.y - node->getBounds().y;
-                if (localY <= node->getHeaderHeight()) {
-                    // Double-click on header -> toggle collapse
-                    node->setCollapsed(!node->isCollapsed());
-                    node->markDirty();
-                    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-                    updateInlineEditorGeometry();
-                    emit statusMessageChanged(node->isCollapsed() ? "Node collapsed" : "Node expanded");
+                float hdrH = node->getHeaderHeight();
+                float nw = node->getBounds().width;
+
+                if (localY <= hdrH) {
+                    float chevCx = 21.0f;
+                    float pinCx = 43.0f;
+                    float rightMargin = 22.0f;
+
+                    // Check if double-click hit any of the header buttons
+                    bool hitBtn = (std::abs(localX - chevCx) <= 10.0f) || (std::abs(localX - pinCx) <= 10.0f);
+                    if (!hitBtn) {
+                        for (int i = 0; i < 10; ++i) {
+                            float btnCx = nw - rightMargin - (i * 20.0f);
+                            if (std::abs(localX - btnCx) <= 10.0f) {
+                                hitBtn = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    // Only toggle collapse when double-clicking FREE header space (not buttons)
+                    if (!hitBtn) {
+                        node->setCollapsed(!node->isCollapsed());
+                        node->markDirty();
+                        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                        updateInlineEditorGeometry();
+                        emit statusMessageChanged(node->isCollapsed() ? "Node collapsed" : "Node expanded");
+                    }
                     return;
                 }
 

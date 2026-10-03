@@ -162,7 +162,7 @@ protected:
     NodeKind m_kind{NodeKind::Custom};
     std::string m_subtitle;
     DirectX::XMFLOAT4 m_headerColor{0.15f, 0.45f, 0.85f, 1.0f};
-    float m_headerHeight{34.0f};
+    float m_headerHeight{36.0f};
     bool m_isCollapsed{false};
     bool m_isPinned{false};
     bool m_isResizeGripHovered{false};

@@ -221,58 +221,57 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
     p.fillRect(QRectF(0, 0, nw, nh), QColor(21, 28, 40));
 
     // 2. Fill Header Banner (Unified Grey/Dark Slate)
-    float hdrH = 28.0f;
-    QRectF hdrRect(0, 0, nw, 2.0f + hdrH);
+    float hdrH = node.getHeaderHeight();
+    QRectF hdrRect(0, 0, nw, hdrH);
     p.fillRect(hdrRect, QColor(36, 46, 62));
 
     // Subtle bottom border on header
     p.setPen(QPen(QColor(25, 33, 46), 1.0));
-    p.drawLine(QPointF(0, 2.0f + hdrH), QPointF(nw, 2.0f + hdrH));
+    p.drawLine(QPointF(0, hdrH), QPointF(nw, hdrH));
 
     int hoveredBtn = node.getHoveredHeaderButton();
+    float cy = hdrH * 0.5f;
 
-    // Left Header Controls:
-    // Collapse Chevron (at cx = 14, cy = 16)
+    // Left Header Controls (with 12px safe margin from the left corner):
+    // Collapse Chevron (at cx = 21.0, cy = hdrH * 0.5)
+    float chevCx = 21.0f;
     bool isChevronHovered = (hoveredBtn == 10);
     if (isChevronHovered) {
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(255, 255, 255, 24));
-        p.drawRoundedRect(QRectF(14.0f - 7.5f, 16.0f - 7.5f, 15.0f, 15.0f), 3.0, 3.0);
+        p.drawRoundedRect(QRectF(chevCx - 7.5f, cy - 7.5f, 15.0f, 15.0f), 3.0, 3.0);
     }
     QColor chevCol = isChevronHovered ? QColor(241, 245, 249) : QColor(148, 163, 184);
     p.setPen(QPen(chevCol, 1.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     if (node.isCollapsed()) {
-        p.drawLine(QPointF(11.5, 13.5), QPointF(14.0, 16.5));
-        p.drawLine(QPointF(14.0, 16.5), QPointF(16.5, 13.5));
+        p.drawLine(QPointF(chevCx - 2.5, cy - 2.5), QPointF(chevCx, cy + 1.5));
+        p.drawLine(QPointF(chevCx, cy + 1.5), QPointF(chevCx + 2.5, cy - 2.5));
     } else {
-        p.drawLine(QPointF(11.5, 16.5), QPointF(14.0, 13.5));
-        p.drawLine(QPointF(14.0, 13.5), QPointF(16.5, 16.5));
+        p.drawLine(QPointF(chevCx - 2.5, cy + 1.5), QPointF(chevCx, cy - 2.5));
+        p.drawLine(QPointF(chevCx, cy - 2.5), QPointF(chevCx + 2.5, cy + 1.5));
     }
 
-    // Pin Icon (at cx = 32, cy = 16)
+    // Pin Icon (at cx = 43.0, cy = hdrH * 0.5)
+    float pinCx = 43.0f;
     bool isPinHovered = (hoveredBtn == 11);
     if (isPinHovered) {
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(255, 255, 255, 24));
-        p.drawRoundedRect(QRectF(32.0f - 7.5f, 16.0f - 7.5f, 15.0f, 15.0f), 3.0, 3.0);
+        p.drawRoundedRect(QRectF(pinCx - 7.5f, cy - 7.5f, 15.0f, 15.0f), 3.0, 3.0);
     }
     QColor pinCol = node.isPinned() ? QColor(56, 189, 248) : (isPinHovered ? QColor(241, 245, 249) : QColor(148, 163, 184));
     p.setPen(QPen(pinCol, 1.25, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.drawLine(QPointF(29.0, 12.5), QPointF(35.0, 12.5));
-    p.drawLine(QPointF(30.0, 12.5), QPointF(30.0, 16.0));
-    p.drawLine(QPointF(34.0, 12.5), QPointF(34.0, 16.0));
-    p.drawLine(QPointF(28.0, 16.0), QPointF(36.0, 16.0));
-    p.drawLine(QPointF(32.0, 16.0), QPointF(32.0, 20.0));
+    p.drawLine(QPointF(pinCx - 3.0, cy - 3.5), QPointF(pinCx + 3.0, cy - 3.5));
+    p.drawLine(QPointF(pinCx - 2.0, cy - 3.5), QPointF(pinCx - 2.0, cy));
+    p.drawLine(QPointF(pinCx + 2.0, cy - 3.5), QPointF(pinCx + 2.0, cy));
+    p.drawLine(QPointF(pinCx - 4.0, cy), QPointF(pinCx + 4.0, cy));
+    p.drawLine(QPointF(pinCx, cy), QPointF(pinCx, cy + 4.0));
 
-    // Title Text
-    p.setFont(makeNodeFont(9.5f, QFont::Bold));
-    p.setPen(QColor(248, 250, 252));
-    p.drawText(QRectF(46, 2, nw - 260, hdrH), Qt::AlignVCenter | Qt::AlignLeft, QString::fromStdString(node.getTitle()));
-
-    // Right Header Action Buttons (10 Buttons spaced with 20px pitch)
+    // Right Header Action Buttons (10 Buttons spaced with 20px pitch, leaving 14px safe margin from the right corner)
+    float rightMargin = 22.0f;
     for (int i = 0; i < 10; ++i) {
-        float btnCx = nw - 16.0f - (i * 20.0f);
-        float btnCy = 2.0f + hdrH * 0.5f;
+        float btnCx = nw - rightMargin - (i * 20.0f);
+        float btnCy = cy;
         bool isBtnHovered = (hoveredBtn == i);
         if (isBtnHovered) {
             p.setPen(Qt::NoPen);
@@ -285,6 +284,13 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
         }
         drawHeaderIcon(p, btnCx, btnCy, i, btnCol);
     }
+
+    // Title Text
+    float titleX = pinCx + 18.0f;
+    float titleW = std::max(40.0f, (nw - rightMargin - 9 * 20.0f - 14.0f) - titleX);
+    p.setFont(makeNodeFont(9.5f, QFont::Bold));
+    p.setPen(QColor(248, 250, 252));
+    p.drawText(QRectF(titleX, 0, titleW, hdrH), Qt::AlignVCenter | Qt::AlignLeft, QString::fromStdString(node.getTitle()));
 
     if (node.isCollapsed()) {
         p.restore();
@@ -304,7 +310,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
     }
 
     // 4. Content Area Layout
-    float contentY = 2 + hdrH + 6.0f;
+    float contentY = hdrH + 6.0f;
     float contentW = nw - 20.0f;
     float contentH = nh - hdrH - 16.0f;
 
