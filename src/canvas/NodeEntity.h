@@ -150,6 +150,22 @@ public:
         }
     }
 
+    bool isImageAreaHovered() const { return m_isImageAreaHovered; }
+    void setImageAreaHovered(bool h) {
+        if (m_isImageAreaHovered != h) {
+            m_isImageAreaHovered = h;
+            m_version++;
+        }
+    }
+
+    int getHoveredImageActionBtn() const { return m_hoveredImageActionBtn; }
+    void setHoveredImageActionBtn(int btn) {
+        if (m_hoveredImageActionBtn != btn) {
+            m_hoveredImageActionBtn = btn;
+            m_version++;
+        }
+    }
+
     void markDirty() { m_version++; }
     uint32_t getVersion() const { return m_version; }
 
@@ -169,6 +185,8 @@ protected:
     bool m_isResizeGripHovered{false};
     bool m_isTextEditing{false};
     int m_hoveredHeaderButton{-1};
+    bool m_isImageAreaHovered{false};
+    int m_hoveredImageActionBtn{-1};
     float m_expandedHeight{200.0f};
 
     std::vector<NodePort> m_inputPorts;

@@ -38,6 +38,10 @@
 #include <QFileDialog>
 #include <QInputDialog>
 #include <QDesktopServices>
+#include <QDrag>
+#include <QStandardPaths>
+#include <QDateTime>
+#include <QDir>
 #include <cmath>
 #include <iostream>
 #include <QPlainTextEdit>
@@ -1051,7 +1055,52 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                     return;
                 }
 
-                // 2. Node Body Interactions (localY > hdrH -> NO DRAGGING!)
+                // 2. Node Body Interactions (localY > hdrH)
+                // Check floating image action pill buttons
+                if (hitNode->isImageAreaHovered() && hitNode->getHoveredImageActionBtn() >= 0) {
+                    int btn = hitNode->getHoveredImageActionBtn();
+                    std::string imgPath = !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath() : hitNode->getImagePathA();
+                    if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
+                        if (btn == 0) { // Download / Save
+                            QString defName = QFileInfo(QString::fromStdString(imgPath)).fileName();
+                            QString savePath = QFileDialog::getSaveFileName(this, "Save Image", defName, "Images (*.png *.jpg *.webp *.bmp);;All Files (*.*)");
+                            if (!savePath.isEmpty()) {
+                                if (QFile::exists(savePath)) QFile::remove(savePath);
+                                if (QFile::copy(QString::fromStdString(imgPath), savePath)) {
+                                    emit statusMessageChanged(QString("Saved image to: %1").arg(savePath));
+                                } else {
+                                    emit statusMessageChanged("Failed to save image");
+                                }
+                            }
+                            return;
+                        } else if (btn == 1) { // Copy
+                            QImage img(QString::fromStdString(imgPath));
+                            if (!img.isNull()) {
+                                QApplication::clipboard()->setImage(img);
+                                emit statusMessageChanged("Image copied to clipboard");
+                            }
+                            return;
+                        } else if (btn == 2) { // Close / Clear
+                            hitNode->setImagePathA("");
+                            hitNode->setOutputImagePath("");
+                            hitNode->setImageAreaHovered(false);
+                            hitNode->setHoveredImageActionBtn(-1);
+                            hitNode->markDirty();
+                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                            update();
+                            emit statusMessageChanged("Image removed from node");
+                            return;
+                        }
+                    }
+                }
+
+                // If clicked inside body with an image, prepare for dragging the image out
+                std::string currImg = !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath() : hitNode->getImagePathA();
+                if (!currImg.empty() && QFile::exists(QString::fromStdString(currImg))) {
+                    m_dragImageStartPos = event->pos();
+                    m_dragImageCandidateNodeId = hitNode->getId();
+                }
+
                 if (hitNode->getKind() == Canvas::NodeKind::TextInput) {
                     if (localY <= hdrH + 34.0f) {
                         // Check Library Toolbar buttons
@@ -1267,6 +1316,41 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
     float w = static_cast<float>(width());
     float h = static_cast<float>(height());
     Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()), static_cast<float>(event->pos().y()), w, h);
+
+    if ((event->buttons() & Qt::LeftButton) && m_dragImageCandidateNodeId != 0) {
+        if ((event->pos() - m_dragImageStartPos).manhattanLength() >= QApplication::startDragDistance()) {
+            Canvas::EntityId dragNodeId = m_dragImageCandidateNodeId;
+            m_dragImageCandidateNodeId = 0;
+            m_isDraggingEntities = false;
+            m_draggingInitialPositions.clear();
+
+            auto candNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(dragNodeId));
+            if (candNode) {
+                std::string imgPath = !candNode->getOutputImagePath().empty() ? candNode->getOutputImagePath() : candNode->getImagePathA();
+                if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
+                    auto* drag = new QDrag(this);
+                    auto* mimeData = new QMimeData();
+
+                    QList<QUrl> urls;
+                    urls.append(QUrl::fromLocalFile(QString::fromStdString(imgPath)));
+                    mimeData->setUrls(urls);
+                    mimeData->setText(QString::fromStdString(imgPath));
+
+                    QImage fullImg(QString::fromStdString(imgPath));
+                    if (!fullImg.isNull()) {
+                        mimeData->setImageData(fullImg);
+                        QImage preview = fullImg.scaled(100, 100, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                        drag->setPixmap(QPixmap::fromImage(preview));
+                        drag->setHotSpot(QPoint(preview.width() / 2, preview.height() / 2));
+                    }
+
+                    drag->setMimeData(mimeData);
+                    drag->exec(Qt::CopyAction | Qt::MoveAction);
+                    return;
+                }
+            }
+        }
+    }
 
     if (m_isDollyZooming) {
         float deltaX = static_cast<float>(event->pos().x() - m_dollyStartScreenPos.x());
@@ -1696,6 +1780,92 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         }
     }
 
+    // 3.5 Check Image Area & Floating Action Pill Hover
+    Canvas::EntityId hitImageNodeId = 0;
+    int hitImageBtn = -1;
+
+    if (hitEntity) {
+        auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
+        if (node && !node->isCollapsed()) {
+            float localX = worldPos.x - node->getBounds().x;
+            float localY = worldPos.y - node->getBounds().y;
+            float nw = node->getBounds().width;
+            float nh = node->getBounds().height;
+            float hdrH = node->getHeaderHeight();
+
+            if (localY > hdrH) {
+                std::string imgPath = !node->getOutputImagePath().empty() ? node->getOutputImagePath() : node->getImagePathA();
+                if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
+                    QRectF imgBox;
+                    if (node->getKind() == Canvas::NodeKind::ImageViewer || node->getKind() == Canvas::NodeKind::ImageInput) {
+                        imgBox = QRectF(10, hdrH + 6.0f, nw - 20.0f, nh - (hdrH + 6.0f) - 10.0f);
+                    } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
+                        float contentH = nh - hdrH - 16.0f;
+                        float actionRowH = 34.0f;
+                        float actionRowY = hdrH + 6.0f + contentH - actionRowH;
+                        float batchBoxH = 42.0f;
+                        float batchBoxY = actionRowY - batchBoxH - 8.0f;
+                        float autoDownloadH = 18.0f;
+                        float autoDownloadY = batchBoxY - autoDownloadH - 6.0f;
+                        float aspectBoxH = 30.0f;
+                        float aspectLabelH = 14.0f;
+                        float aspectBoxY = autoDownloadY - aspectBoxH - 6.0f;
+                        float aspectLabelY = aspectBoxY - aspectLabelH - 2.0f;
+                        float modelBoxH = 30.0f;
+                        float modelLabelH = 14.0f;
+                        float modelBoxY = aspectLabelY - modelBoxH - 6.0f;
+                        float modelLabelY = modelBoxY - modelLabelH - 2.0f;
+                        float promptBoxH = 44.0f;
+                        float promptBoxY = modelLabelY - promptBoxH - 8.0f;
+                        float imageBoxY = hdrH + 6.0f;
+                        float imageBoxH = std::max(60.0f, promptBoxY - imageBoxY - 8.0f);
+                        imgBox = QRectF(10, imageBoxY, nw - 20.0f, imageBoxH);
+                    }
+
+                    if (imgBox.isValid() && imgBox.contains(localX, localY)) {
+                        hitImageNodeId = node->getId();
+                        float pillW = 76.0f;
+                        float pillH = 26.0f;
+                        float pillX = imgBox.right() - pillW - 6.0f;
+                        float pillY = imgBox.top() + 6.0f;
+                        QRectF pillRect(pillX, pillY, pillW, pillH);
+
+                        if (pillRect.contains(localX, localY)) {
+                            int bIdx = static_cast<int>((localX - (pillX + 4.0f)) / 23.0f);
+                            hitImageBtn = std::clamp(bIdx, 0, 2);
+                            setCursor(Qt::PointingHandCursor);
+                        } else {
+                            setCursor(Qt::OpenHandCursor);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Update Hovered Image Action Bar across nodes
+    if (m_hoveredImageNodeId != hitImageNodeId || m_hoveredImageActionBtn != hitImageBtn) {
+        if (m_hoveredImageNodeId != 0) {
+            auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredImageNodeId));
+            if (prevNode) {
+                prevNode->setImageAreaHovered(false);
+                prevNode->setHoveredImageActionBtn(-1);
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(prevNode->getId());
+            }
+        }
+        m_hoveredImageNodeId = hitImageNodeId;
+        m_hoveredImageActionBtn = hitImageBtn;
+        if (m_hoveredImageNodeId != 0) {
+            auto currNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredImageNodeId));
+            if (currNode) {
+                currNode->setImageAreaHovered(true);
+                currNode->setHoveredImageActionBtn(hitImageBtn);
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(currNode->getId());
+            }
+        }
+        update();
+    }
+
     // Update Hovered Header Button state across nodes & show StyledTooltip
     if (m_hoveredHeaderNodeId != hitHeaderNodeId || m_hoveredHeaderButton != hitHeaderBtn) {
         if (m_hoveredHeaderNodeId != 0) {
@@ -1717,7 +1887,14 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         update();
     }
 
-    if (hitHeaderBtn >= 0) {
+    if (hitImageBtn >= 0) {
+        QPoint gp = event->globalPosition().toPoint();
+        switch (hitImageBtn) {
+            case 0: StyledTooltip::showTooltip("Download Image", gp, TooltipPlacement::AboveCursor, "Save", "Save image to disk"); break;
+            case 1: StyledTooltip::showTooltip("Copy Image", gp, TooltipPlacement::AboveCursor, "Ctrl+C", "Copy image to clipboard"); break;
+            case 2: StyledTooltip::showTooltip("Clear Image", gp, TooltipPlacement::AboveCursor, "Delete", "Remove image from node"); break;
+        }
+    } else if (hitHeaderBtn >= 0) {
         QPoint gp = event->globalPosition().toPoint();
         switch (hitHeaderBtn) {
             case 10: StyledTooltip::showTooltip("Collapse / Expand Node", gp, TooltipPlacement::AboveCursor, "Click"); break;
@@ -1757,6 +1934,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
+    m_dragImageCandidateNodeId = 0;
+
     if (m_isDollyZooming) {
         m_isDollyZooming = false;
         if (m_currentTool == CanvasTool::DollyZoom) {
@@ -2454,6 +2633,7 @@ void CanvasWidget::focusOutEvent(QFocusEvent* event) {
     m_isMarqueeSelecting = false;
     m_isConnecting = false;
     m_isDraggingEntities = false;
+    m_dragImageCandidateNodeId = 0;
     m_activeSmartGuides.clear();
     if (m_hoveredResizeNodeId != 0) {
         auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredResizeNodeId));
@@ -2463,11 +2643,23 @@ void CanvasWidget::focusOutEvent(QFocusEvent* event) {
         m_hoveredResizeNodeId = 0;
         update();
     }
+    if (m_hoveredImageNodeId != 0) {
+        auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredImageNodeId));
+        if (prevNode) {
+            prevNode->setImageAreaHovered(false);
+            prevNode->setHoveredImageActionBtn(-1);
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(prevNode->getId());
+        }
+        m_hoveredImageNodeId = 0;
+        m_hoveredImageActionBtn = -1;
+        update();
+    }
     setActiveTool(m_baseTool);
     QWidget::focusOutEvent(event);
 }
 
 void CanvasWidget::leaveEvent(QEvent* event) {
+    m_dragImageCandidateNodeId = 0;
     if (m_hoveredResizeNodeId != 0) {
         auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredResizeNodeId));
         if (prevNode) {
@@ -2486,6 +2678,17 @@ void CanvasWidget::leaveEvent(QEvent* event) {
         m_hoveredHeaderButton = -1;
         update();
     }
+    if (m_hoveredImageNodeId != 0) {
+        auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredImageNodeId));
+        if (prevNode) {
+            prevNode->setImageAreaHovered(false);
+            prevNode->setHoveredImageActionBtn(-1);
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(prevNode->getId());
+        }
+        m_hoveredImageNodeId = 0;
+        m_hoveredImageActionBtn = -1;
+        update();
+    }
     if (m_hoveredNodeId != 0 || !m_hoveredPortId.empty()) {
         m_hoveredNodeId = 0;
         m_hoveredPortId.clear();
@@ -2496,7 +2699,7 @@ void CanvasWidget::leaveEvent(QEvent* event) {
 }
 
 void CanvasWidget::dragEnterEvent(QDragEnterEvent* event) {
-    if (event->mimeData()->hasUrls()) {
+    if (event->mimeData()->hasUrls() || event->mimeData()->hasImage() || event->mimeData()->hasText()) {
         event->acceptProposedAction();
     }
 }
@@ -2507,15 +2710,26 @@ void CanvasWidget::dragMoveEvent(QDragMoveEvent* event) {
 
 void CanvasWidget::dropEvent(QDropEvent* event) {
     const QMimeData* mimeData = event->mimeData();
-    if (!mimeData || !mimeData->hasUrls()) return;
+    if (!mimeData) return;
 
     QStringList files;
-    for (const QUrl& url : mimeData->urls()) {
-        QString localFile = url.toLocalFile();
-        QFileInfo fi(localFile);
-        QString ext = fi.suffix().toLower();
-        if (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "webp" || ext == "bmp" || ext == "gif" || ext == "tiff") {
-            files.append(localFile);
+    if (mimeData->hasUrls()) {
+        for (const QUrl& url : mimeData->urls()) {
+            QString localFile = url.toLocalFile();
+            QFileInfo fi(localFile);
+            QString ext = fi.suffix().toLower();
+            if (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "webp" || ext == "bmp" || ext == "gif" || ext == "tiff") {
+                files.append(localFile);
+            }
+        }
+    } else if (mimeData->hasText()) {
+        QString txt = mimeData->text().trimmed();
+        if (QFile::exists(txt)) {
+            QFileInfo fi(txt);
+            QString ext = fi.suffix().toLower();
+            if (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "webp" || ext == "bmp" || ext == "gif" || ext == "tiff") {
+                files.append(txt);
+            }
         }
     }
 
@@ -2527,6 +2741,59 @@ void CanvasWidget::dropEvent(QDropEvent* event) {
             static_cast<float>(event->position().y()),
             w, h
         );
+
+        auto hitEnt = m_scene.hitTest(dropWorld.x, dropWorld.y);
+        auto hitNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEnt);
+
+        if (hitNode) {
+            QString firstFile = files.first();
+            std::string pathStd = firstFile.toStdString();
+
+            if (hitNode->getKind() == Canvas::NodeKind::ImageViewer || hitNode->getKind() == Canvas::NodeKind::ImageInput) {
+                hitNode->setImagePathA(pathStd);
+                hitNode->setTitle(QFileInfo(firstFile).fileName().toStdString());
+                hitNode->markDirty();
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                emit statusMessageChanged(QString("Assigned image to %1").arg(QString::fromStdString(hitNode->getTitle())));
+                update();
+                event->acceptProposedAction();
+                return;
+            } else if (hitNode->getKind() == Canvas::NodeKind::ImageEditor) {
+                float localX = dropWorld.x - hitNode->getBounds().x;
+                float nw = hitNode->getBounds().width;
+                if (localX < nw * 0.5f) {
+                    hitNode->setImagePathA(pathStd);
+                    emit statusMessageChanged("Loaded source image into Slot A");
+                } else {
+                    hitNode->setImagePathB(pathStd);
+                    emit statusMessageChanged("Loaded style image into Slot B");
+                }
+                hitNode->markDirty();
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                update();
+                event->acceptProposedAction();
+                return;
+            } else if (hitNode->getKind() == Canvas::NodeKind::ImageOutput) {
+                hitNode->setImagePathA(pathStd);
+                hitNode->setOutputImagePath(pathStd);
+                hitNode->markDirty();
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                emit statusMessageChanged("Assigned image to Image Output node");
+                update();
+                event->acceptProposedAction();
+                return;
+            } else if (hitNode->getKind() == Canvas::NodeKind::CharacterCard ||
+                       hitNode->getKind() == Canvas::NodeKind::CharacterAnalyzer ||
+                       hitNode->getKind() == Canvas::NodeKind::ThreeDGenerator) {
+                hitNode->setImagePathA(pathStd);
+                hitNode->markDirty();
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                emit statusMessageChanged(QString("Assigned reference image to %1").arg(QString::fromStdString(hitNode->getTitle())));
+                update();
+                event->acceptProposedAction();
+                return;
+            }
+        }
 
         importImageFiles(files, dropWorld);
         event->acceptProposedAction();
@@ -2642,33 +2909,24 @@ void CanvasWidget::pasteFromClipboard() {
             const QImage& img = items[i].image;
             if (!img.isNull()) {
                 Canvas::EntityId id = m_scene.generateId();
-                std::string key = "clipboard_img_" + std::to_string(id);
+                QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/pasted";
+                QDir().mkpath(cacheDir);
+                QString filePath = QString("%1/pasted_%2_%3.png")
+                    .arg(cacheDir)
+                    .arg(QDateTime::currentDateTime().toString("yyyyMMdd_hhmmss"))
+                    .arg(id);
+                img.save(filePath, "PNG");
 
-                float entityW = static_cast<float>(img.width());
-                float entityH = static_cast<float>(img.height());
-                // Scale down huge screenshots to reasonable canvas dimensions
-                if (entityW > 800.0f) {
-                    float ratio = 800.0f / entityW;
-                    entityW *= ratio;
-                    entityH *= ratio;
-                }
-
-                auto entity = std::make_shared<Canvas::ImageEntity>(
+                auto node = Canvas::NodeFactory::createImageViewerNode(
                     id,
-                    key,
-                    Canvas::Rect{dropPos.x + static_cast<float>(i * 30), dropPos.y + static_cast<float>(i * 30), entityW, entityH},
-                    img.width(),
-                    img.height()
+                    dropPos.x + static_cast<float>(i * 30),
+                    dropPos.y + static_cast<float>(i * 30),
+                    filePath.toStdString()
                 );
-                entity->setTextureKey(key);
-                entity->setTitle("Clipboard Image");
-
-                // Send pixels to image loader
-                std::vector<uint8_t> pixels(img.sizeInBytes());
-                memcpy(pixels.data(), img.constBits(), img.sizeInBytes());
-                m_imageLoader.queueInlineData(id, key, pixels, img.width(), img.height());
-
-                newEntities.push_back(entity);
+                node->setSelected(true);
+                m_imageLoader.queueLoad(id, filePath.toStdString(), true);
+                m_scene.addEntity(node);
+                newEntities.push_back(node);
             }
         }
     }
@@ -2681,7 +2939,9 @@ void CanvasWidget::pasteFromClipboard() {
             ent->setSelected(true);
         }
         m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(newEntities)));
-        emit statusMessageChanged("Pasted image from clipboard");
+        Services::AudioService::instance().playSound(Services::SoundEffect::NodeSpawn);
+        emit statusMessageChanged("Pasted image into Image Viewer node");
+        update();
     }
 }
 

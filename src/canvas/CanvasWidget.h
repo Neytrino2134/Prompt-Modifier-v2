@@ -174,6 +174,10 @@ private:
     Canvas::EntityId m_hoveredResizeNodeId{0};
     Canvas::EntityId m_hoveredHeaderNodeId{0};
     int m_hoveredHeaderButton{-1};
+    Canvas::EntityId m_hoveredImageNodeId{0};
+    int m_hoveredImageActionBtn{-1};
+    QPoint m_dragImageStartPos;
+    Canvas::EntityId m_dragImageCandidateNodeId{0};
     Canvas::ConnectionId m_hoveredConnectionId{0};
     std::shared_ptr<Canvas::ConnectionEntity> hitTestConnection(const Canvas::Point2D& worldPos, float hitThreshold = 14.0f) const;
 

@@ -175,6 +175,70 @@ static void drawHeaderIcon(QPainter& p, float cx, float cy, int iconIdx, const Q
     p.restore();
 }
 
+static void drawImageActionBar(QPainter& p, const QRectF& imgContainer, int hoveredBtn) {
+    float pillW = 76.0f;
+    float pillH = 26.0f;
+    float pillX = imgContainer.right() - pillW - 6.0f;
+    float pillY = imgContainer.top() + 6.0f;
+    QRectF pillRect(pillX, pillY, pillW, pillH);
+
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+
+    // Dark slate background with subtle border matching the UI screenshot
+    p.setPen(QPen(QColor(51, 65, 85, 200), 1.0));
+    p.setBrush(QColor(15, 23, 42, 235));
+    p.drawRoundedRect(pillRect, 6.0, 6.0);
+
+    // 3 Buttons inside the pill:
+    // Btn 0: Download (x: pillX + 4)
+    // Btn 1: Copy (x: pillX + 27)
+    // Btn 2: Close/Clear (x: pillX + 50)
+    float btnW = 22.0f;
+    float btnH = 20.0f;
+    float btnY = pillY + 3.0f;
+
+    for (int i = 0; i < 3; ++i) {
+        float btnX = pillX + 4.0f + (i * 23.0f);
+        QRectF btnRect(btnX, btnY, btnW, btnH);
+        bool isHovered = (hoveredBtn == i);
+
+        if (isHovered) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(i == 2 ? QColor(239, 68, 68, 80) : QColor(56, 189, 248, 70));
+            p.drawRoundedRect(btnRect, 4.0, 4.0);
+        }
+
+        QColor iconCol = isHovered ? (i == 2 ? QColor(248, 113, 113) : QColor(255, 255, 255)) : QColor(148, 163, 184);
+        p.setPen(QPen(iconCol, 1.25, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+
+        float cx = btnRect.center().x();
+        float cy = btnRect.center().y();
+
+        if (i == 0) {
+            // Download: arrow pointing down into tray
+            p.drawLine(QPointF(cx, cy - 4.2), QPointF(cx, cy + 1.8));
+            p.drawLine(QPointF(cx - 2.5, cy - 0.7), QPointF(cx, cy + 1.8));
+            p.drawLine(QPointF(cx + 2.5, cy - 0.7), QPointF(cx, cy + 1.8));
+            // Tray
+            p.drawLine(QPointF(cx - 4.0, cy + 2.0), QPointF(cx - 4.0, cy + 4.5));
+            p.drawLine(QPointF(cx - 4.0, cy + 4.5), QPointF(cx + 4.0, cy + 4.5));
+            p.drawLine(QPointF(cx + 4.0, cy + 4.5), QPointF(cx + 4.0, cy + 2.0));
+        } else if (i == 1) {
+            // Copy: two overlapping rounded rectangles
+            p.drawRoundedRect(QRectF(cx - 3.8, cy - 2.0, 5.2, 5.6), 1.0, 1.0);
+            p.drawRoundedRect(QRectF(cx - 1.4, cy - 4.0, 5.2, 5.6), 1.0, 1.0);
+        } else if (i == 2) {
+            // Close / Clear: cross ✕
+            p.drawLine(QPointF(cx - 2.8, cy - 2.8), QPointF(cx + 2.8, cy + 2.8));
+            p.drawLine(QPointF(cx + 2.8, cy - 2.8), QPointF(cx - 2.8, cy + 2.8));
+        }
+    }
+
+    p.restore();
+}
+
 QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSelected, bool isHovered) {
     // 4.0x supersampling for high-DPI retina rendering with Direct3D GPU mipmaps - razor sharp at 300% zoom
     const float scale = 4.0f;
@@ -399,6 +463,10 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
                     );
                     p.drawImage(tr, scaled);
                     p.restore();
+
+                    if (node.isImageAreaHovered()) {
+                        drawImageActionBar(p, dropZone, node.getHoveredImageActionBtn());
+                    }
                 }
             } else {
                 p.setFont(makeNodeFont(8.5f));
@@ -443,6 +511,11 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
                     p.drawRoundedRect(badgeRect, 4.0, 4.0);
                     p.setPen(QColor(148, 163, 184));
                     p.drawText(badgeRect, Qt::AlignCenter, resText);
+
+                    // Floating action pill at top-right when hovered
+                    if (node.isImageAreaHovered()) {
+                        drawImageActionBar(p, dropZone, node.getHoveredImageActionBtn());
+                    }
                 }
             } else {
                 p.setFont(makeNodeFont(9.0f));
@@ -591,6 +664,11 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
                     );
                     p.drawImage(tr, scaled);
                     p.restore();
+
+                    // Floating action pill at top-right when hovered
+                    if (node.isImageAreaHovered() && !node.isGenerating()) {
+                        drawImageActionBar(p, imgContainer, node.getHoveredImageActionBtn());
+                    }
                 }
             } else {
                 p.setFont(makeNodeFont(9.0f));
