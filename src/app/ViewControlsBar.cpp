@@ -13,17 +13,16 @@ ViewControlsBar::ViewControlsBar(QWidget* parent)
 }
 
 void ViewControlsBar::setupUi() {
-    setAttribute(Qt::WA_TranslucentBackground, true);
     setAttribute(Qt::WA_StyledBackground, true);
     setObjectName("ViewControlsBar");
     setStyleSheet(
         "QWidget#ViewControlsBar {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1a263a, stop:0.08 #151e2d, stop:0.5 #101723, stop:1 #0c121c);"
-        "  border: 1px solid #28374d;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #151e2d, stop:0.5 #101723, stop:1 #0c121c);"
+        "  border: 1px solid #263348;"
         "  border-radius: 10px;"
         "}"
         "QPushButton {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #223046, stop:0.12 #1e2a3c, stop:1 #141c29);"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
         "  border: 1px solid #28374d;"
         "  border-radius: 6px;"
         "  min-width: 28px;"
@@ -48,7 +47,7 @@ void ViewControlsBar::setupUi() {
         "  color: #ffffff;"
         "}"
         "QPushButton#zoomBadge {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #223046, stop:0.12 #1e2a3c, stop:1 #141c29);"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
         "  color: #f1f5f9;"
         "  border: 1px solid #28374d;"
         "  border-radius: 6px;"
@@ -294,7 +293,7 @@ void ViewControlsBar::rebuildLayout() {
         m_zoomBadgeBtn->setFixedSize(28, 28);
         m_zoomBadgeBtn->setStyleSheet(
             "QPushButton#zoomBadge {"
-            "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #223046, stop:0.12 #1e2a3c, stop:1 #141c29);"
+            "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
             "  color: #f1f5f9;"
             "  border: 1px solid #28374d;"
             "  border-radius: 6px;"
@@ -346,7 +345,7 @@ void ViewControlsBar::rebuildLayout() {
         m_zoomBadgeBtn->setFixedSize(42, 28);
         m_zoomBadgeBtn->setStyleSheet(
             "QPushButton#zoomBadge {"
-            "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #223046, stop:0.12 #1e2a3c, stop:1 #141c29);"
+            "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
             "  color: #f1f5f9;"
             "  border: 1px solid #28374d;"
             "  border-radius: 6px;"

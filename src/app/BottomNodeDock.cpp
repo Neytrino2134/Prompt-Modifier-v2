@@ -184,6 +184,10 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
         m_topPillWidget->show();
         m_topPillWidget->raise();
     }
+
+    if (m_mainDockWidget->parentWidget()) {
+        m_mainDockWidget->parentWidget()->update();
+    }
 }
 
 void BottomNodeDock::setVisible(bool visible) {
@@ -195,12 +199,11 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     // 1. Top Mini Pill Switcher
     m_topPillWidget = new QWidget(parent);
     m_topPillWidget->setObjectName("TopPillWidget");
-    m_topPillWidget->setAttribute(Qt::WA_TranslucentBackground, true);
     m_topPillWidget->setAttribute(Qt::WA_StyledBackground, true);
     m_topPillWidget->setStyleSheet(
         "QWidget#TopPillWidget {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1a2538, stop:0.12 #182232, stop:1 #101724);"
-        "  border: 1px solid #28374d;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #182232, stop:1 #101724);"
+        "  border: 1px solid #28364c;"
         "  border-radius: 7px;"
         "}"
         "QPushButton {"
@@ -348,12 +351,11 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     // 2. Main Dock Widget
     m_mainDockWidget = new QWidget(parent);
     m_mainDockWidget->setObjectName("MainDockWidget");
-    m_mainDockWidget->setAttribute(Qt::WA_TranslucentBackground, true);
     m_mainDockWidget->setAttribute(Qt::WA_StyledBackground, true);
     m_mainDockWidget->setStyleSheet(
         "QWidget#MainDockWidget {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1a263a, stop:0.08 #151e2d, stop:0.5 #101723, stop:1 #0c121c);"
-        "  border: 1px solid #28374d;"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #151e2d, stop:0.5 #101723, stop:1 #0c121c);"
+        "  border: 1px solid #263348;"
         "  border-radius: 10px;"
         "}"
         "QLabel {"
@@ -364,7 +366,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
         "  text-transform: uppercase;"
         "}"
         "QPushButton {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #223046, stop:0.12 #1e2a3c, stop:1 #141c29);"
+        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1e2a3c, stop:1 #141c29);"
         "  border: 1px solid #28374d;"
         "  border-radius: 6px;"
         "  min-width: 28px;"
