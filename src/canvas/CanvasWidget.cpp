@@ -1216,16 +1216,83 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         return;
                     }
 
-                    // 3. Click on Generation Model Select Box -> Show Model Dropdown Menu
+                    // 3. Click on Generation Model Select Box / Left / Right arrows
                     if (localY >= modelBoxY && localY < modelBoxY + modelBoxH) {
-                        showModelSelectionMenu(hitNode, event->pos());
-                        return;
+                        float leftArrowW = 28.0f;
+                        float rightArrowW = 28.0f;
+                        std::string curModel = hitNode->getModel();
+                        if (curModel.empty()) curModel = "gemini-2.5-flash-image";
+
+                        int curIdx = 0;
+                        for (size_t i = 0; i < s_allImageModels.size(); ++i) {
+                            if (s_allImageModels[i].id.toStdString() == curModel) {
+                                curIdx = static_cast<int>(i);
+                                break;
+                            }
+                        }
+
+                        if (localX <= 10.0f + leftArrowW) {
+                            // Cycle previous model
+                            int newIdx = (curIdx - 1 + static_cast<int>(s_allImageModels.size())) % static_cast<int>(s_allImageModels.size());
+                            hitNode->setModel(s_allImageModels[newIdx].id.toStdString());
+                            hitNode->markDirty();
+                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                            update();
+                            emit statusMessageChanged("Selected model: " + s_allImageModels[newIdx].label);
+                            return;
+                        } else if (localX >= 10.0f + contentW - rightArrowW) {
+                            // Cycle next model
+                            int newIdx = (curIdx + 1) % static_cast<int>(s_allImageModels.size());
+                            hitNode->setModel(s_allImageModels[newIdx].id.toStdString());
+                            hitNode->markDirty();
+                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                            update();
+                            emit statusMessageChanged("Selected model: " + s_allImageModels[newIdx].label);
+                            return;
+                        } else {
+                            showModelSelectionMenu(hitNode, event->pos());
+                            return;
+                        }
                     }
 
-                    // 4. Click on Aspect Ratio Select Box -> Show Aspect Ratio Menu
+                    // 4. Click on Aspect Ratio Select Box / Left / Right arrows
                     if (localY >= aspectBoxY && localY < aspectBoxY + aspectBoxH) {
-                        showAspectRatioMenu(hitNode, event->pos());
-                        return;
+                        float leftArrowW = 28.0f;
+                        float rightArrowW = 28.0f;
+                        static const std::vector<QString> ratios = { "1:1", "16:9", "9:16", "4:3", "3:4" };
+                        std::string curRatio = hitNode->getAspectRatio();
+                        if (curRatio.empty()) curRatio = "1:1";
+
+                        int curIdx = 0;
+                        for (size_t i = 0; i < ratios.size(); ++i) {
+                            if (ratios[i].toStdString() == curRatio) {
+                                curIdx = static_cast<int>(i);
+                                break;
+                            }
+                        }
+
+                        if (localX <= 10.0f + leftArrowW) {
+                            // Cycle previous aspect ratio
+                            int newIdx = (curIdx - 1 + static_cast<int>(ratios.size())) % static_cast<int>(ratios.size());
+                            hitNode->setAspectRatio(ratios[newIdx].toStdString());
+                            hitNode->markDirty();
+                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                            update();
+                            emit statusMessageChanged("Selected Aspect Ratio: " + ratios[newIdx]);
+                            return;
+                        } else if (localX >= 10.0f + contentW - rightArrowW) {
+                            // Cycle next aspect ratio
+                            int newIdx = (curIdx + 1) % static_cast<int>(ratios.size());
+                            hitNode->setAspectRatio(ratios[newIdx].toStdString());
+                            hitNode->markDirty();
+                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                            update();
+                            emit statusMessageChanged("Selected Aspect Ratio: " + ratios[newIdx]);
+                            return;
+                        } else {
+                            showAspectRatioMenu(hitNode, event->pos());
+                            return;
+                        }
                     }
 
                     // 5. Click on Auto Download Checkbox
@@ -2216,12 +2283,6 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
                 if (node->getKind() == Canvas::NodeKind::ImageEditor) {
                     openImageEditorForNode(node);
                     return;
-                } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
-                    std::string outImg = !node->getOutputImagePath().empty() ? node->getOutputImagePath() : node->getImagePathA();
-                    if (!outImg.empty() && QFile::exists(QString::fromStdString(outImg))) {
-                        openImageViewerForNode(node);
-                        return;
-                    }
                 } else if (node->getKind() == Canvas::NodeKind::ImageViewer || node->getKind() == Canvas::NodeKind::ImageInput || node->getKind() == Canvas::NodeKind::MediaViewer) {
                     if (!node->getImagePathA().empty() && QFile::exists(QString::fromStdString(node->getImagePathA()))) {
                         openImageViewerForNode(node);

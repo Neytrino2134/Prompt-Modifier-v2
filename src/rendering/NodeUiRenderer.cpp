@@ -718,17 +718,23 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             p.setBrush(QColor(15, 21, 32));
             p.drawRoundedRect(modelSelectBox, 6.0, 6.0);
 
+            // Left Arrow (<)
+            float leftChvX = modelSelectBox.left() + 14.0f;
+            float leftChvY = modelSelectBox.center().y();
+            p.setPen(QPen(QColor(56, 189, 248), 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.drawLine(QPointF(leftChvX + 2.5, leftChvY - 4.5), QPointF(leftChvX - 2.5, leftChvY));
+            p.drawLine(QPointF(leftChvX - 2.5, leftChvY), QPointF(leftChvX + 2.5, leftChvY + 4.5));
+
+            // Right Arrow (>)
+            float rightChvX = modelSelectBox.right() - 14.0f;
+            float rightChvY = modelSelectBox.center().y();
+            p.drawLine(QPointF(rightChvX - 2.5, rightChvY - 4.5), QPointF(rightChvX + 2.5, rightChvY));
+            p.drawLine(QPointF(rightChvX + 2.5, rightChvY), QPointF(rightChvX - 2.5, rightChvY + 4.5));
+
             p.setFont(makeNodeFont(8.5f, QFont::Normal));
             p.setPen(QColor(248, 250, 252));
             QString modelDisplay = getModelDisplayName(node.getModel());
-            p.drawText(modelSelectBox.adjusted(10, 0, -26, 0), Qt::AlignLeft | Qt::AlignVCenter, modelDisplay);
-
-            // Chevron Down Icon
-            float chvX = modelSelectBox.right() - 14.0f;
-            float chvY = modelSelectBox.center().y();
-            p.setPen(QPen(QColor(148, 163, 184), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-            p.drawLine(QPointF(chvX - 3.5, chvY - 1.5), QPointF(chvX, chvY + 2.0));
-            p.drawLine(QPointF(chvX, chvY + 2.0), QPointF(chvX + 3.5, chvY - 1.5));
+            p.drawText(modelSelectBox.adjusted(26, 0, -26, 0), Qt::AlignLeft | Qt::AlignVCenter, modelDisplay);
 
             // 4. Aspect Ratio Field
             p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
@@ -740,17 +746,23 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             p.setBrush(QColor(15, 21, 32));
             p.drawRoundedRect(aspectSelectBox, 6.0, 6.0);
 
+            // Left Arrow (<)
+            leftChvX = aspectSelectBox.left() + 14.0f;
+            leftChvY = aspectSelectBox.center().y();
+            p.setPen(QPen(QColor(56, 189, 248), 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.drawLine(QPointF(leftChvX + 2.5, leftChvY - 4.5), QPointF(leftChvX - 2.5, leftChvY));
+            p.drawLine(QPointF(leftChvX - 2.5, leftChvY), QPointF(leftChvX + 2.5, leftChvY + 4.5));
+
+            // Right Arrow (>)
+            rightChvX = aspectSelectBox.right() - 14.0f;
+            rightChvY = aspectSelectBox.center().y();
+            p.drawLine(QPointF(rightChvX - 2.5, rightChvY - 4.5), QPointF(rightChvX + 2.5, rightChvY));
+            p.drawLine(QPointF(rightChvX + 2.5, rightChvY), QPointF(rightChvX - 2.5, rightChvY + 4.5));
+
             p.setFont(makeNodeFont(8.5f, QFont::Normal));
             p.setPen(QColor(248, 250, 252));
             QString arDisplay = QString::fromStdString(node.getAspectRatio().empty() ? "1:1" : node.getAspectRatio());
-            p.drawText(aspectSelectBox.adjusted(10, 0, -26, 0), Qt::AlignLeft | Qt::AlignVCenter, arDisplay);
-
-            // Chevron Down Icon
-            chvX = aspectSelectBox.right() - 14.0f;
-            chvY = aspectSelectBox.center().y();
-            p.setPen(QPen(QColor(148, 163, 184), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-            p.drawLine(QPointF(chvX - 3.5, chvY - 1.5), QPointF(chvX, chvY + 2.0));
-            p.drawLine(QPointF(chvX, chvY + 2.0), QPointF(chvX + 3.5, chvY - 1.5));
+            p.drawText(aspectSelectBox.adjusted(26, 0, -26, 0), Qt::AlignLeft | Qt::AlignVCenter, arDisplay);
 
             // 5. Auto Download Checkbox
             QRectF chkBox(10, autoDownloadY + 2.0f, 14.0f, 14.0f);
