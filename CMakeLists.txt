@@ -58,6 +58,8 @@ set(SOURCES
     src/app/BottomNodeDock.cpp
     src/app/QuickSearchOverlay.h
     src/app/QuickSearchOverlay.cpp
+    src/app/DebugConsolePanel.h
+    src/app/DebugConsolePanel.cpp
     src/app/BottomMediaDock.h
     src/app/BottomMediaDock.cpp
     src/app/ViewControlsBar.h
@@ -98,6 +100,8 @@ set(SOURCES
     src/services/GraphExecutionEngine.cpp
     src/services/ThumbnailCache.h
     src/services/ThumbnailCache.cpp
+    src/services/LogService.h
+    src/services/LogService.cpp
     src/services/AudioService.h
     src/services/AudioService.cpp
     src/services/ImageLoader.h

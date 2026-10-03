@@ -1,4 +1,5 @@
 #include "GeminiClient.h"
+#include "LogService.h"
 #include <QSettings>
 #include <QDir>
 #include <QFile>
@@ -26,6 +27,7 @@ void GeminiClient::setApiKey(const QString& apiKey) {
     QSettings settings("PromptModifier2", "PromptModifierApp");
     settings.setValue("gemini_api_key", m_apiKey);
     emit apiKeyChanged(m_apiKey);
+    LogService::instance().logInfo("API", "Gemini API key updated");
 }
 
 QString GeminiClient::getApiKey() const {
@@ -62,11 +64,14 @@ QString GeminiClient::imageToBase64(const QString& path, QString* outMimeType) c
 
 void GeminiClient::testConnection(std::function<void(bool success, const QString& message)> callback) {
     if (!hasApiKey()) {
-        if (callback) callback(false, "API Key is missing. Please enter your Gemini API key.");
+        QString msg = "API Key is missing. Please enter your Gemini API key.";
+        LogService::instance().logWarning("API", msg);
+        if (callback) callback(false, msg);
         return;
     }
 
     emit requestStarted("Testing Gemini API connection...");
+    LogService::instance().logInfo("API", "Testing Gemini API connection...");
 
     QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + m_apiKey);
     QNetworkRequest req(url);
@@ -88,7 +93,8 @@ void GeminiClient::testConnection(std::function<void(bool success, const QString
         reply->deleteLater();
         if (reply->error() == QNetworkReply::NoError) {
             emit requestFinished("Testing Gemini API connection", true);
-            if (callback) callback(true, "Successfully connected to Gemini 2.0 API!");
+            LogService::instance().logSuccess("API", "Successfully connected to Gemini API!");
+            if (callback) callback(true, "Successfully connected to Gemini API!");
         } else {
             QString err = reply->errorString();
             QByteArray res = reply->readAll();
@@ -99,6 +105,7 @@ void GeminiClient::testConnection(std::function<void(bool success, const QString
                 }
             }
             emit requestFinished("Testing Gemini API connection", false);
+            LogService::instance().logError("API", "Connection test failed: " + err);
             if (callback) callback(false, "Connection error: " + err);
         }
     });
@@ -110,11 +117,13 @@ void GeminiClient::enhancePrompt(
     std::function<void(bool success, const QString& result)> callback
 ) {
     if (!hasApiKey()) {
+        LogService::instance().logWarning("Prompt", "API Key required for prompt enhancement");
         if (callback) callback(false, "API Key required");
         return;
     }
 
     emit requestStarted("Enhancing prompt with Gemini AI...");
+    LogService::instance().logInfo("Prompt", QString("Enhancing prompt: '%1'").arg(inputPrompt.left(60)));
 
     QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + m_apiKey);
     QNetworkRequest req(url);
@@ -157,10 +166,13 @@ void GeminiClient::enhancePrompt(
                 }
             }
             emit requestFinished("Prompt enhancement", true);
+            LogService::instance().logSuccess("Prompt", QString("Enhanced prompt generated (%1 chars)").arg(text.length()), text);
             if (callback) callback(true, text);
         } else {
+            QString err = reply->errorString();
             emit requestFinished("Prompt enhancement", false);
-            if (callback) callback(false, reply->errorString());
+            LogService::instance().logError("Prompt", "Enhancement failed: " + err);
+            if (callback) callback(false, err);
         }
     });
 }
@@ -171,11 +183,13 @@ void GeminiClient::translateToPrompt(
     std::function<void(bool success, const QString& result)> callback
 ) {
     if (!hasApiKey()) {
+        LogService::instance().logWarning("Translator", "API Key required for translation");
         if (callback) callback(false, "API Key required");
         return;
     }
 
     emit requestStarted("Translating prompt...");
+    LogService::instance().logInfo("Translator", QString("Translating text to %1: '%2'").arg(targetLang, sourceText.left(60)));
 
     QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + m_apiKey);
     QNetworkRequest req(url);
@@ -215,11 +229,14 @@ void GeminiClient::translateToPrompt(
                     text = partsArr[0].toObject()["text"].toString().trimmed();
                 }
             }
-            emit requestFinished("Translation", true);
+            emit requestFinished("Prompt translation", true);
+            LogService::instance().logSuccess("Translator", "Translation completed", text);
             if (callback) callback(true, text);
         } else {
-            emit requestFinished("Translation", false);
-            if (callback) callback(false, reply->errorString());
+            QString err = reply->errorString();
+            emit requestFinished("Prompt translation", false);
+            LogService::instance().logError("Translator", "Translation failed: " + err);
+            if (callback) callback(false, err);
         }
     });
 }
@@ -242,6 +259,7 @@ void GeminiClient::analyzeImage(
     }
 
     emit requestStarted("Analyzing image with Gemini Vision...");
+    LogService::instance().logInfo("Vision", QString("Analyzing image: %1").arg(QFileInfo(imagePath).fileName()));
 
     QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + m_apiKey);
     QNetworkRequest req(url);
@@ -285,10 +303,13 @@ void GeminiClient::analyzeImage(
                 }
             }
             emit requestFinished("Image analysis", true);
+            LogService::instance().logSuccess("Vision", "Image analysis complete", text);
             if (callback) callback(true, text);
         } else {
+            QString err = reply->errorString();
             emit requestFinished("Image analysis", false);
-            if (callback) callback(false, reply->errorString());
+            LogService::instance().logError("Vision", "Image analysis failed: " + err);
+            if (callback) callback(false, err);
         }
     });
 }
@@ -302,6 +323,8 @@ void GeminiClient::sendChatMessage(
         if (callback) callback(false, "API Key required");
         return;
     }
+
+    LogService::instance().logInfo("Chat", QString("Sending chat message: '%1'").arg(userMessage.left(50)));
 
     QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + m_apiKey);
     QNetworkRequest req(url);
@@ -341,9 +364,12 @@ void GeminiClient::sendChatMessage(
                     text = partsArr[0].toObject()["text"].toString().trimmed();
                 }
             }
+            LogService::instance().logSuccess("Chat", "Chat response received");
             if (callback) callback(true, text);
         } else {
-            if (callback) callback(false, reply->errorString());
+            QString err = reply->errorString();
+            LogService::instance().logError("Chat", "Chat request failed: " + err);
+            if (callback) callback(false, err);
         }
     });
 }
@@ -356,13 +382,20 @@ void GeminiClient::generateImage(
     std::function<void(bool success, const QString& savedImagePath, const QString& errorMsg)> callback
 ) {
     if (!hasApiKey()) {
-        if (callback) callback(false, "", "Gemini API key is required. Please set it in Settings.");
+        QString err = "Gemini API key is required. Please set it in Settings.";
+        LogService::instance().logWarning("Image Gen", err);
+        if (callback) callback(false, "", err);
         return;
     }
 
-    emit requestStarted("Generating image via Imagen 3 / Gemini...");
+    if (prompt.trimmed().isEmpty()) {
+        QString err = "Prompt cannot be empty for image generation.";
+        LogService::instance().logWarning("Image Gen", err);
+        if (callback) callback(false, "", err);
+        return;
+    }
 
-    // Format aspect ratio: 1:1, 16:9, 9:16, 4:3, 3:4
+    // Format aspect ratio: 1:1, 16:9, 9:16, 4:3, 3:4, 21:9
     QString ar = aspectRatio;
     if (ar.contains("16:9")) ar = "16:9";
     else if (ar.contains("9:16")) ar = "9:16";
@@ -371,63 +404,99 @@ void GeminiClient::generateImage(
     else if (ar.contains("21:9")) ar = "21:9";
     else ar = "1:1";
 
-    // Call Imagen 3 predict endpoint
-    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=" + m_apiKey);
+    // Determine target model
+    // Standard Gemini 2.5 Flash Image is the primary reliable model for Google AI Studio API keys
+    QString targetModel = model.trimmed();
+    if (targetModel.isEmpty() || targetModel == "imagen-3.0-generate-002") {
+        targetModel = "gemini-2.5-flash-image";
+    }
+
+    emit requestStarted("Generating image via Gemini AI...");
+    LogService::instance().logInfo("Image Gen", QString("Starting generation with model '%1' [AR: %2, Res: %3]: '%4'")
+        .arg(targetModel, ar, resolution, prompt.left(70)));
+
+    QUrl url(QString("https://generativelanguage.googleapis.com/v1beta/models/%1:generateContent?key=%2")
+        .arg(targetModel, m_apiKey));
+
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
 
     QJsonObject root;
-    QJsonArray instances;
-    QJsonObject inst;
-    inst["prompt"] = prompt;
-    instances.append(inst);
-    root["instances"] = instances;
+    QJsonArray contents;
+    QJsonObject contentObj;
+    QJsonArray parts;
+    QJsonObject partObj;
+    partObj["text"] = prompt;
+    parts.append(partObj);
+    contentObj["parts"] = parts;
+    contents.append(contentObj);
+    root["contents"] = contents;
 
-    QJsonObject params;
-    params["sampleCount"] = 1;
-    params["aspectRatio"] = ar;
-    QJsonObject outputOptions;
-    outputOptions["mimeType"] = "image/png";
-    params["outputOptions"] = outputOptions;
-    root["parameters"] = params;
+    QJsonObject genConfig;
+    QJsonArray responseModalities;
+    responseModalities.append("IMAGE");
+    genConfig["responseModalities"] = responseModalities;
+
+    QJsonObject imageConfig;
+    imageConfig["aspectRatio"] = ar;
+    if (!resolution.isEmpty()) {
+        imageConfig["imageSize"] = resolution;
+    }
+    genConfig["imageConfig"] = imageConfig;
+    root["generationConfig"] = genConfig;
 
     QNetworkReply* reply = m_nam.post(req, QJsonDocument(root).toJson());
-    connect(reply, &QNetworkReply::finished, [this, reply, prompt, callback]() {
+    connect(reply, &QNetworkReply::finished, [this, reply, prompt, targetModel, callback]() {
         reply->deleteLater();
+        QByteArray resData = reply->readAll();
+
         if (reply->error() == QNetworkReply::NoError) {
-            QByteArray resData = reply->readAll();
             QJsonDocument doc = QJsonDocument::fromJson(resData);
-            QJsonArray predictions = doc.object()["predictions"].toArray();
-            if (!predictions.isEmpty()) {
-                QString b64 = predictions[0].toObject()["bytesBase64Encoded"].toString();
-                if (!b64.isEmpty()) {
-                    QByteArray imgBytes = QByteArray::fromBase64(b64.toLatin1());
-                    QString savePath = QString("%1/generated_%2.png")
-                        .arg(getOutputDir())
-                        .arg(QDateTime::currentMSecsSinceEpoch());
-                    
-                    QFile out(savePath);
-                    if (out.open(QIODevice::WriteOnly)) {
-                        out.write(imgBytes);
-                        out.close();
-                        emit requestFinished("Image generation", true);
-                        if (callback) callback(true, savePath, "");
-                        return;
+            QJsonArray candidates = doc.object()["candidates"].toArray();
+            
+            for (const auto& candVal : candidates) {
+                QJsonObject candObj = candVal.toObject();
+                QJsonArray partsArr = candObj["content"].toObject()["parts"].toArray();
+                for (const auto& pVal : partsArr) {
+                    QJsonObject pObj = pVal.toObject();
+                    if (pObj.contains("inlineData")) {
+                        QString b64 = pObj["inlineData"].toObject()["data"].toString();
+                        if (!b64.isEmpty()) {
+                            QByteArray imgBytes = QByteArray::fromBase64(b64.toLatin1());
+                            QString savePath = QString("%1/generated_%2.png")
+                                .arg(getOutputDir())
+                                .arg(QDateTime::currentMSecsSinceEpoch());
+                            
+                            QFile out(savePath);
+                            if (out.open(QIODevice::WriteOnly)) {
+                                out.write(imgBytes);
+                                out.close();
+                                emit requestFinished("Image generation", true);
+                                LogService::instance().logSuccess("Image Gen", QString("Image generated successfully! Saved to: %1 (%2 KB)")
+                                    .arg(savePath).arg(imgBytes.size() / 1024));
+                                if (callback) callback(true, savePath, "");
+                                return;
+                            }
+                        }
                     }
                 }
             }
+
             emit requestFinished("Image generation", false);
-            if (callback) callback(false, "", "No image data in response.");
+            QString err = "No image data returned in model response.";
+            LogService::instance().logWarning("Image Gen", err, QString::fromUtf8(resData));
+            if (callback) callback(false, "", err);
         } else {
             QString err = reply->errorString();
-            QByteArray res = reply->readAll();
-            if (!res.isEmpty()) {
-                QJsonDocument doc = QJsonDocument::fromJson(res);
+            if (!resData.isEmpty()) {
+                QJsonDocument doc = QJsonDocument::fromJson(resData);
                 if (doc.isObject() && doc.object().contains("error")) {
                     err = doc.object()["error"].toObject()["message"].toString();
                 }
             }
+
             emit requestFinished("Image generation", false);
+            LogService::instance().logError("Image Gen", QString("Image generation failed (%1): %2").arg(targetModel, err), QString::fromUtf8(resData));
             if (callback) callback(false, "", "Generation failed: " + err);
         }
     });
@@ -455,9 +524,9 @@ void GeminiClient::editImage(
     }
 
     emit requestStarted("AI Image Editing / Inpainting in progress...");
+    LogService::instance().logInfo("Image Edit", QString("Editing image: '%1'").arg(editPrompt.left(60)));
 
-    // Use Gemini 2.0 Flash Multimodal Image Generation / Editing
-    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=" + m_apiKey);
+    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=" + m_apiKey);
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
 
@@ -505,15 +574,15 @@ void GeminiClient::editImage(
     QJsonObject genConfig;
     QJsonArray responseModalities;
     responseModalities.append("IMAGE");
-    responseModalities.append("TEXT");
     genConfig["responseModalities"] = responseModalities;
     root["generationConfig"] = genConfig;
 
     QNetworkReply* reply = m_nam.post(req, QJsonDocument(root).toJson());
     connect(reply, &QNetworkReply::finished, [this, reply, callback]() {
         reply->deleteLater();
+        QByteArray resData = reply->readAll();
+
         if (reply->error() == QNetworkReply::NoError) {
-            QByteArray resData = reply->readAll();
             QJsonDocument doc = QJsonDocument::fromJson(resData);
             QJsonArray candidates = doc.object()["candidates"].toArray();
             if (!candidates.isEmpty()) {
@@ -533,6 +602,7 @@ void GeminiClient::editImage(
                                 out.write(imgBytes);
                                 out.close();
                                 emit requestFinished("Image editing", true);
+                                LogService::instance().logSuccess("Image Edit", QString("Edited image saved: %1").arg(savePath));
                                 if (callback) callback(true, savePath, "");
                                 return;
                             }
@@ -541,17 +611,18 @@ void GeminiClient::editImage(
                 }
             }
             emit requestFinished("Image editing", false);
+            LogService::instance().logWarning("Image Edit", "No edited image returned by the model.");
             if (callback) callback(false, "", "No edited image returned by the model.");
         } else {
             QString err = reply->errorString();
-            QByteArray res = reply->readAll();
-            if (!res.isEmpty()) {
-                QJsonDocument doc = QJsonDocument::fromJson(res);
+            if (!resData.isEmpty()) {
+                QJsonDocument doc = QJsonDocument::fromJson(resData);
                 if (doc.isObject() && doc.object().contains("error")) {
                     err = doc.object()["error"].toObject()["message"].toString();
                 }
             }
             emit requestFinished("Image editing", false);
+            LogService::instance().logError("Image Edit", "Edit failed: " + err, QString::fromUtf8(resData));
             if (callback) callback(false, "", "Edit failed: " + err);
         }
     });

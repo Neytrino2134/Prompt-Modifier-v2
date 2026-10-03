@@ -10,6 +10,7 @@
 #include "AppHeader.h"
 #include "QuickSearchOverlay.h"
 #include "BottomMediaDock.h"
+#include "DebugConsolePanel.h"
 
 namespace App {
 
@@ -79,6 +80,7 @@ private:
     UI::ViewControlsBar* m_viewControlsBar{nullptr};
     UI::QuickSearchOverlay* m_quickSearchOverlay{nullptr};
     UI::BottomMediaDock* m_bottomMediaDock{nullptr};
+    UI::DebugConsolePanel* m_debugConsolePanel{nullptr};
 
     QWidget* m_canvasStatusHud{nullptr};
     QLabel* m_statusLabel{nullptr};

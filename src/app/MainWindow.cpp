@@ -246,7 +246,10 @@ void MainWindow::setupUI() {
         m_appHeader->showToast("Polling server for batch results...", "info");
     });
     connect(m_appHeader, &UI::AppHeader::debugConsoleRequested, this, [this]() {
-        m_canvasWidget->toggleDebugOverlay();
+        if (m_debugConsolePanel) {
+            m_debugConsolePanel->toggleVisible();
+            repositionOverlayPanels();
+        }
     });
 
     auto* appInstance = qobject_cast<App::Application*>(qApp);
@@ -359,6 +362,12 @@ void MainWindow::setupUI() {
     // 4. Bottom Media Dock (Floating bottom right - hidden by default)
     m_bottomMediaDock = new UI::BottomMediaDock(this);
     m_bottomMediaDock->hide();
+
+    // 5. Debug Console Panel (Floating Debug Logs Overlay)
+    m_debugConsolePanel = new UI::DebugConsolePanel(m_canvasWidget);
+    m_debugConsolePanel->hide();
+    connect(m_debugConsolePanel, &UI::DebugConsolePanel::expandedChanged, this, &MainWindow::repositionOverlayPanels);
+    connect(m_debugConsolePanel, &UI::DebugConsolePanel::visibilityChanged, this, &MainWindow::repositionOverlayPanels);
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openCatalogRequested, this, [this]() {
         UI::CatalogModal dlg(this);
@@ -569,6 +578,12 @@ void MainWindow::createMenus() {
         dlg.exec();
     }, QKeySequence("Ctrl+K"));
     viewMenu->addSeparator();
+    viewMenu->addAction("🖥️ &Debug Console Log...", [this]() {
+        if (m_debugConsolePanel) {
+            m_debugConsolePanel->toggleVisible();
+            repositionOverlayPanels();
+        }
+    }, QKeySequence(Qt::Key_F12));
     viewMenu->addAction("Toggle &Performance HUD (F3)", [this]() { m_canvasWidget->toggleDebugOverlay(); }, QKeySequence(Qt::Key_F3));
 
     // Benchmark Menu
@@ -841,6 +856,23 @@ void MainWindow::repositionOverlayPanels() {
         m_canvasStatusHud->show();
         m_canvasStatusHud->raise();
     }
+
+    // 9. Debug Console Panel (Floating above bottom dock inside Canvas)
+    if (m_debugConsolePanel && m_debugConsolePanel->isVisible()) {
+        int consoleW = qMin(760, winW - 48);
+        int consoleH = m_debugConsolePanel->isExpanded() ? qMin(520, canvasH - 60) : 260;
+        int consoleX = (winW - (margin * 2) - consoleW) / 2;
+        int dockH = 0;
+        if (m_bottomNodeDock && m_bottomNodeDock->getMainDockWidget() && m_bottomNodeDock->getMainDockWidget()->isVisible()) {
+            dockH += m_bottomNodeDock->getMainDockWidget()->height();
+        }
+        if (m_bottomNodeDock && m_bottomNodeDock->getTopPillWidget() && m_bottomNodeDock->getTopPillWidget()->isVisible()) {
+            dockH += m_bottomNodeDock->getTopPillWidget()->height();
+        }
+        int consoleY = qMax(16, canvasH - consoleH - dockH - bottomMargin - 8);
+        m_debugConsolePanel->setGeometry(consoleX, consoleY, consoleW, consoleH);
+        m_debugConsolePanel->raise();
+    }
 }
 
 void MainWindow::resizeEvent(QResizeEvent* event) {
@@ -1092,6 +1124,14 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
 }
 
 void MainWindow::keyPressEvent(QKeyEvent* event) {
+    if (event->key() == Qt::Key_F12 || (event->modifiers() & Qt::ControlModifier && event->key() == Qt::Key_QuoteLeft)) {
+        if (m_debugConsolePanel) {
+            m_debugConsolePanel->toggleVisible();
+            repositionOverlayPanels();
+        }
+        event->accept();
+        return;
+    }
     QMainWindow::keyPressEvent(event);
 }
 
