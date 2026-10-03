@@ -11,6 +11,7 @@
 #include "../app/ImageViewerModal.h"
 #include "../app/ImageEditorModal.h"
 #include "../app/StyledTooltip.h"
+#include "../app/Application.h"
 #include "../services/AudioService.h"
 #include "../serialization/SceneSerializer.h"
 
@@ -270,9 +271,16 @@ void CanvasWidget::startInlineTextEdit(const std::shared_ptr<Canvas::NodeEntity>
     m_inlineEditor->raise();
     updateInlineEditorGeometry();
     m_inlineEditor->setFocus();
-    QTextCursor cur = m_inlineEditor->textCursor();
-    cur.movePosition(QTextCursor::End);
-    m_inlineEditor->setTextCursor(cur);
+
+    QPoint localMouse = m_inlineEditor->mapFromGlobal(QCursor::pos());
+    if (m_inlineEditor->rect().contains(localMouse)) {
+        QTextCursor cur = m_inlineEditor->cursorForPosition(localMouse);
+        m_inlineEditor->setTextCursor(cur);
+    } else {
+        QTextCursor cur = m_inlineEditor->textCursor();
+        cur.movePosition(QTextCursor::End);
+        m_inlineEditor->setTextCursor(cur);
+    }
 }
 
 void CanvasWidget::finishInlineTextEdit() {
@@ -303,12 +311,21 @@ void CanvasWidget::updateInlineEditorGeometry() {
 
     float w = static_cast<float>(width());
     float h = static_cast<float>(height());
-    float hdrH = node->getHeaderHeight();
-    float libH = (node->getKind() == Canvas::NodeKind::TextInput) ? 26.0f : 0.0f;
-    float textRelY = 2.0f + hdrH + 6.0f + (libH > 0.0f ? (libH + 6.0f) : 0.0f);
+    float hdrH = 28.0f;
+    float contentY = 2.0f + hdrH + 6.0f;
+    float contentW = node->getBounds().width - 20.0f;
+    float contentH = node->getBounds().height - hdrH - 16.0f;
+
     float textRelX = 10.0f;
-    float textRelW = std::max(60.0f, node->getBounds().width - 20.0f);
-    float textRelH = std::max(30.0f, node->getBounds().height - textRelY - 10.0f);
+    float textRelY = contentY;
+    float textRelW = contentW;
+    float textRelH = contentH;
+
+    if (node->getKind() == Canvas::NodeKind::TextInput) {
+        float libH = 26.0f;
+        textRelY = contentY + libH + 6.0f;
+        textRelH = contentH - libH - 8.0f;
+    }
 
     float textWorldX = node->getBounds().x + textRelX;
     float textWorldY = node->getBounds().y + textRelY;
@@ -322,22 +339,25 @@ void CanvasWidget::updateInlineEditorGeometry() {
     int gh = static_cast<int>(std::round(br.y - tl.y));
 
     float currentZoom = m_camera.getZoom();
-    int fontSize = std::clamp(static_cast<int>(std::round(11.0f * currentZoom)), 8, 36);
-    int pad = std::clamp(static_cast<int>(std::round(6.0f * currentZoom)), 3, 14);
+    float pointSize = 9.5f * currentZoom;
+    QFont font = App::Application::getMainFont(pointSize, QFont::Normal);
+    m_inlineEditor->setFont(font);
+    m_inlineEditor->document()->setDocumentMargin(0);
+
+    int pad = std::max(2, static_cast<int>(std::round(8.0f * currentZoom)));
+    int radius = std::max(2, static_cast<int>(std::round(5.0f * currentZoom)));
 
     m_inlineEditor->setStyleSheet(QString(
         "QPlainTextEdit {"
         "  background-color: #0f1520;"
-        "  color: #e2e8f0;"
-        "  border: 1.5px solid #00d2ff;"
-        "  border-radius: 5px;"
-        "  padding: %1px;"
-        "  font-family: 'Manrope', sans-serif;"
-        "  font-size: %2px;"
+        "  color: #f8fafc;"
+        "  border: 1px solid #38bdf8;"
+        "  border-radius: %1px;"
+        "  padding: %2px;"
         "  selection-background-color: #0284c7;"
         "  selection-color: #ffffff;"
         "}"
-    ).arg(pad).arg(fontSize));
+    ).arg(radius).arg(pad));
 
     m_inlineEditor->setGeometry(gx, gy, std::max(20, gw), std::max(20, gh));
 }
