@@ -2550,8 +2550,8 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
         }
     }
 
-    // 2. Delete Selection
-    if (key == Qt::Key_Delete || key == Qt::Key_Backspace) {
+    // 2. Delete / Close Selection (Delete, Backspace, or X)
+    if (key == Qt::Key_Delete || key == Qt::Key_Backspace || (key == Qt::Key_X && event->modifiers() == Qt::NoModifier)) {
         deleteSelected();
         return;
     }
@@ -2605,6 +2605,7 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
     if (event->modifiers() & Qt::ControlModifier || isPhysicalModifierDown(VK_CONTROL)) {
         if (key == Qt::Key_Z) { m_commandHistory.undo(); return; }
         if (key == Qt::Key_Y) { m_commandHistory.redo(); return; }
+        if (key == Qt::Key_X) { copySelectionToClipboard(); deleteSelected(); return; }
         if (key == Qt::Key_C) { copySelectionToClipboard(); return; }
         if (key == Qt::Key_D) { duplicateSelected(); return; }
         if (key == Qt::Key_V) { pasteFromClipboard(cursorWorld); return; }
