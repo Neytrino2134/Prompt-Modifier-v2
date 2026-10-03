@@ -1,0 +1,441 @@
+#include "StyledTooltip.h"
+#include "app/Application.h"
+#include <QApplication>
+#include <QScreen>
+#include <QGuiApplication>
+#include <QPainter>
+#include <QPainterPath>
+#include <QEvent>
+#include <QHelpEvent>
+#include <QMouseEvent>
+#include <QDateTime>
+#include <QRegularExpression>
+#include <algorithm>
+
+namespace UI {
+
+static StyledTooltip* s_instance = nullptr;
+
+StyledTooltip* StyledTooltip::instance() {
+    if (!s_instance) {
+        s_instance = new StyledTooltip(nullptr);
+    }
+    return s_instance;
+}
+
+void StyledTooltip::installGlobalFilter() {
+    auto* inst = instance();
+    qApp->installEventFilter(inst);
+}
+
+void StyledTooltip::removeGlobalFilter() {
+    if (s_instance) {
+        qApp->removeEventFilter(s_instance);
+    }
+}
+
+StyledTooltip::StyledTooltip(QWidget* parent)
+    : QWidget(parent, Qt::ToolTip | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint) {
+    setAttribute(Qt::WA_TranslucentBackground, true);
+    setAttribute(Qt::WA_ShowWithoutActivating, true);
+    setAttribute(Qt::WA_TransparentForMouseEvents, true);
+
+    setupUI();
+
+    m_fadeAnim = new QPropertyAnimation(this, "windowOpacity", this);
+    m_fadeAnim->setEasingCurve(QEasingCurve::OutCubic);
+
+    connect(m_fadeAnim, &QPropertyAnimation::finished, this, [this]() {
+        if (m_isFadingOut) {
+            QWidget::hide();
+            m_isFadingOut = false;
+        }
+    });
+
+    m_delayTimer.setSingleShot(true);
+    connect(&m_delayTimer, &QTimer::timeout, this, [this]() {
+        display(m_currentTitle, m_targetAnchor, m_targetPlacement, m_currentShortcut, m_currentDescription);
+    });
+
+    m_autoDismissTimer.setSingleShot(true);
+    connect(&m_autoDismissTimer, &QTimer::timeout, this, &StyledTooltip::dismiss);
+}
+
+void StyledTooltip::setupUI() {
+    auto* rootLayout = new QVBoxLayout(this);
+    rootLayout->setContentsMargins(10, 10, 10, 10); // Margins for drop shadow
+
+    m_containerWidget = new QWidget(this);
+    m_containerWidget->setObjectName("tooltipContainer");
+    m_containerWidget->setStyleSheet(
+        "#tooltipContainer {"
+        "  background-color: #171f2c;"
+        "  border: 1px solid #334155;"
+        "  border-radius: 7px;"
+        "}"
+    );
+
+    m_shadowEffect = new QGraphicsDropShadowEffect(m_containerWidget);
+    m_shadowEffect->setBlurRadius(16);
+    m_shadowEffect->setColor(QColor(0, 0, 0, 170));
+    m_shadowEffect->setOffset(0, 4);
+    m_containerWidget->setGraphicsEffect(m_shadowEffect);
+
+    m_mainLayout = new QVBoxLayout(m_containerWidget);
+    m_mainLayout->setContentsMargins(9, 6, 9, 6);
+    m_mainLayout->setSpacing(3);
+
+    m_headerLayout = new QHBoxLayout();
+    m_headerLayout->setContentsMargins(0, 0, 0, 0);
+    m_headerLayout->setSpacing(6);
+
+    m_iconLabel = new QLabel(m_containerWidget);
+    m_iconLabel->setStyleSheet("background: transparent; border: none; font-size: 11px;");
+    m_iconLabel->hide();
+    m_headerLayout->addWidget(m_iconLabel);
+
+    m_titleLabel = new QLabel(m_containerWidget);
+    m_titleLabel->setFont(App::Application::getMainFont(9.0f, QFont::DemiBold));
+    m_titleLabel->setStyleSheet("color: #f1f5f9; background: transparent; border: none;");
+    m_titleLabel->setTextFormat(Qt::PlainText);
+    m_headerLayout->addWidget(m_titleLabel);
+
+    m_shortcutBadge = new QLabel(m_containerWidget);
+    m_shortcutBadge->setFont(App::Application::getMainFont(8.0f, QFont::Bold));
+    m_shortcutBadge->setStyleSheet(
+        "background-color: #0f172a;"
+        "color: #38bdf8;"
+        "border: 1px solid #28394e;"
+        "border-radius: 4px;"
+        "padding: 1px 5px;"
+    );
+    m_shortcutBadge->hide();
+    m_headerLayout->addWidget(m_shortcutBadge);
+
+    m_headerLayout->addStretch(1);
+    m_mainLayout->addLayout(m_headerLayout);
+
+    m_descLabel = new QLabel(m_containerWidget);
+    m_descLabel->setFont(App::Application::getMainFont(8.2f, QFont::Normal));
+    m_descLabel->setStyleSheet("color: #94a3b8; background: transparent; border: none;");
+    m_descLabel->setWordWrap(true);
+    m_descLabel->setMaximumWidth(280);
+    m_descLabel->hide();
+    m_mainLayout->addWidget(m_descLabel);
+
+    rootLayout->addWidget(m_containerWidget);
+}
+
+void StyledTooltip::parseTooltipText(
+    const QString& raw,
+    QString& outTitle,
+    QString& outShortcut,
+    QString& outDescription
+) {
+    outTitle.clear();
+    outShortcut.clear();
+    outDescription.clear();
+
+    if (raw.isEmpty()) return;
+
+    QString clean = raw.trimmed();
+
+    // Check for multi-line format
+    QStringList lines = clean.split('\n');
+    QString firstLine = lines.first().trimmed();
+
+    if (lines.size() > 1) {
+        QStringList descLines;
+        for (int i = 1; i < lines.size(); ++i) {
+            QString l = lines[i].trimmed();
+            if (!l.isEmpty()) descLines.append(l);
+        }
+        outDescription = descLines.join('\n');
+    }
+
+    // Extract shortcut from [Shortcut] or (Shortcut)
+    static QRegularExpression bracketRegex(R"(\[(.*?)\]$)");
+    static QRegularExpression parenRegex(R"(\((Ctrl[^\)]*|Shift[^\)]*|Alt[^\)]*|F\d+|[A-Z0-9\+\-\s]+)\)$)", QRegularExpression::CaseInsensitiveOption);
+
+    auto bracketMatch = bracketRegex.match(firstLine);
+    if (bracketMatch.hasMatch()) {
+        outShortcut = bracketMatch.captured(1).trimmed();
+        outTitle = firstLine.left(bracketMatch.capturedStart()).trimmed();
+    } else {
+        auto parenMatch = parenRegex.match(firstLine);
+        if (parenMatch.hasMatch()) {
+            outShortcut = parenMatch.captured(1).trimmed();
+            outTitle = firstLine.left(parenMatch.capturedStart()).trimmed();
+        } else {
+            outTitle = firstLine;
+        }
+    }
+
+    if (outTitle.isEmpty()) {
+        outTitle = firstLine;
+    }
+}
+
+void StyledTooltip::showTooltip(
+    const QString& text,
+    const QPoint& globalPos,
+    TooltipPlacement placement,
+    const QString& shortcut,
+    const QString& description
+) {
+    auto* inst = instance();
+    inst->m_targetWidget = nullptr;
+    inst->m_targetAnchor = globalPos;
+    inst->m_targetPlacement = placement;
+
+    if (text.isEmpty() && shortcut.isEmpty() && description.isEmpty()) {
+        inst->dismiss();
+        return;
+    }
+
+    if (shortcut.isEmpty() && description.isEmpty()) {
+        QString t, s, d;
+        parseTooltipText(text, t, s, d);
+        inst->m_currentTitle = t;
+        inst->m_currentShortcut = s;
+        inst->m_currentDescription = d;
+    } else {
+        inst->m_currentTitle = text;
+        inst->m_currentShortcut = shortcut;
+        inst->m_currentDescription = description;
+    }
+
+    // Fast chaining: if was visible recently (< 350ms), show without delay
+    qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (inst->isVisible() || (now - inst->m_lastDismissTime < 350)) {
+        inst->m_delayTimer.stop();
+        inst->display(inst->m_currentTitle, inst->m_targetAnchor, inst->m_targetPlacement, inst->m_currentShortcut, inst->m_currentDescription);
+    } else {
+        inst->m_delayTimer.start(180);
+    }
+}
+
+void StyledTooltip::showForWidget(
+    QWidget* widget,
+    const QString& text,
+    TooltipPlacement placement,
+    const QString& shortcut,
+    const QString& description
+) {
+    if (!widget) return;
+    auto* inst = instance();
+    inst->m_targetWidget = widget;
+
+    QPoint anchor;
+    if (placement == TooltipPlacement::Left) {
+        anchor = widget->mapToGlobal(QPoint(0, widget->height() / 2));
+    } else if (placement == TooltipPlacement::Right) {
+        anchor = widget->mapToGlobal(QPoint(widget->width(), widget->height() / 2));
+    } else if (placement == TooltipPlacement::Top || placement == TooltipPlacement::AboveCursor) {
+        anchor = widget->mapToGlobal(QPoint(widget->width() / 2, 0));
+    } else if (placement == TooltipPlacement::Bottom || placement == TooltipPlacement::BelowCursor) {
+        anchor = widget->mapToGlobal(QPoint(widget->width() / 2, widget->height()));
+    } else {
+        anchor = QCursor::pos();
+    }
+
+    showTooltip(text, anchor, placement, shortcut, description);
+}
+
+void StyledTooltip::hideTooltip() {
+    if (s_instance) {
+        s_instance->dismiss();
+    }
+}
+
+void StyledTooltip::display(
+    const QString& text,
+    const QPoint& globalPos,
+    TooltipPlacement placement,
+    const QString& shortcut,
+    const QString& description
+) {
+    m_delayTimer.stop();
+    m_isFadingOut = false;
+
+    m_titleLabel->setText(text);
+    m_titleLabel->setFont(App::Application::getMainFont(9.0f, QFont::DemiBold));
+
+    if (!shortcut.isEmpty()) {
+        m_shortcutBadge->setText(shortcut);
+        m_shortcutBadge->setFont(App::Application::getMainFont(8.0f, QFont::Bold));
+        m_shortcutBadge->show();
+    } else {
+        m_shortcutBadge->hide();
+    }
+
+    if (!description.isEmpty()) {
+        m_descLabel->setText(description);
+        m_descLabel->setFont(App::Application::getMainFont(8.2f, QFont::Normal));
+        m_descLabel->show();
+    } else {
+        m_descLabel->hide();
+    }
+
+    adjustSize();
+
+    QPoint targetPos = calculatePosition(size(), globalPos, placement);
+    move(targetPos);
+
+    if (!isVisible()) {
+        setWindowOpacity(0.0);
+        QWidget::show();
+        QWidget::raise();
+    }
+
+    m_fadeAnim->stop();
+    m_fadeAnim->setDuration(120);
+    m_fadeAnim->setStartValue(windowOpacity());
+    m_fadeAnim->setEndValue(0.98);
+    m_fadeAnim->start();
+
+    m_autoDismissTimer.start(8000);
+}
+
+void StyledTooltip::dismiss() {
+    m_delayTimer.stop();
+    m_autoDismissTimer.stop();
+    m_lastDismissTime = QDateTime::currentMSecsSinceEpoch();
+
+    if (!isVisible() || m_isFadingOut) {
+        return;
+    }
+
+    m_isFadingOut = true;
+    m_fadeAnim->stop();
+    m_fadeAnim->setDuration(90);
+    m_fadeAnim->setStartValue(windowOpacity());
+    m_fadeAnim->setEndValue(0.0);
+    m_fadeAnim->start();
+}
+
+QPoint StyledTooltip::calculatePosition(const QSize& tipSize, const QPoint& anchor, TooltipPlacement placement) {
+    QScreen* screen = QGuiApplication::screenAt(anchor);
+    if (!screen) {
+        screen = QGuiApplication::primaryScreen();
+    }
+
+    QRect screenGeom = screen ? screen->availableGeometry() : QRect(0, 0, 1920, 1080);
+    int margin = 8;
+    int tw = tipSize.width();
+    int th = tipSize.height();
+
+    int targetX = anchor.x();
+    int targetY = anchor.y();
+
+    switch (placement) {
+        case TooltipPlacement::Left: {
+            targetX = anchor.x() - tw + 4;
+            targetY = anchor.y() - th / 2;
+            break;
+        }
+        case TooltipPlacement::Right: {
+            targetX = anchor.x() + 10;
+            targetY = anchor.y() - th / 2;
+            break;
+        }
+        case TooltipPlacement::Top:
+        case TooltipPlacement::AboveCursor: {
+            targetX = anchor.x() - tw / 2;
+            targetY = anchor.y() - th + 2;
+            break;
+        }
+        case TooltipPlacement::Bottom:
+        case TooltipPlacement::BelowCursor: {
+            targetX = anchor.x() - tw / 2;
+            targetY = anchor.y() + 18;
+            break;
+        }
+        case TooltipPlacement::Auto:
+        default: {
+            // Default preferred placement is Above Cursor
+            if (anchor.y() - th - 10 >= screenGeom.top()) {
+                targetX = anchor.x() - tw / 2;
+                targetY = anchor.y() - th + 2;
+            } else {
+                targetX = anchor.x() - tw / 2;
+                targetY = anchor.y() + 20;
+            }
+            break;
+        }
+    }
+
+    // Boundary constraints within the active screen
+    if (targetX < screenGeom.left() + margin) {
+        targetX = screenGeom.left() + margin;
+    }
+    if (targetX + tw > screenGeom.right() - margin) {
+        targetX = screenGeom.right() - margin - tw;
+    }
+    if (targetY < screenGeom.top() + margin) {
+        targetY = screenGeom.top() + margin;
+    }
+    if (targetY + th > screenGeom.bottom() - margin) {
+        targetY = screenGeom.bottom() - margin - th;
+    }
+
+    return QPoint(targetX, targetY);
+}
+
+void StyledTooltip::paintEvent(QPaintEvent* event) {
+    Q_UNUSED(event);
+    // Translucent background handled by child container
+}
+
+bool StyledTooltip::eventFilter(QObject* watched, QEvent* event) {
+    auto* widget = qobject_cast<QWidget*>(watched);
+    if (!widget) {
+        return QObject::eventFilter(watched, event);
+    }
+
+    switch (event->type()) {
+        case QEvent::ToolTip: {
+            QString tipText = widget->toolTip();
+            if (!tipText.isEmpty()) {
+                // Determine placement dynamically based on widget type or position
+                TooltipPlacement place = TooltipPlacement::Auto;
+                
+                // If it's in a dock or left toolbar, optimize placement
+                if (widget->parentWidget() && widget->parentWidget()->objectName().contains("leftTools", Qt::CaseInsensitive)) {
+                    place = TooltipPlacement::Right;
+                } else if (widget->parentWidget() && widget->parentWidget()->objectName().contains("viewControls", Qt::CaseInsensitive)) {
+                    place = TooltipPlacement::Right;
+                } else if (widget->parentWidget() && widget->parentWidget()->objectName().contains("bottomNodeDock", Qt::CaseInsensitive)) {
+                    place = TooltipPlacement::Top;
+                } else if (widget->parentWidget() && widget->parentWidget()->objectName().contains("appHeader", Qt::CaseInsensitive)) {
+                    place = TooltipPlacement::BelowCursor;
+                }
+
+                showForWidget(widget, tipText, place);
+                return true; // Suppress native default OS tooltip
+            }
+            break;
+        }
+
+        case QEvent::MouseButtonPress:
+        case QEvent::MouseButtonDblClick:
+        case QEvent::Wheel: {
+            dismiss();
+            break;
+        }
+
+        case QEvent::Leave: {
+            if (m_targetWidget == widget) {
+                dismiss();
+            }
+            break;
+        }
+
+        default:
+            break;
+    }
+
+    return QObject::eventFilter(watched, event);
+}
+
+} // namespace UI

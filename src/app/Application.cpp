@@ -9,6 +9,8 @@
 #include <QDebug>
 #include <iostream>
 
+#include "StyledTooltip.h"
+
 namespace App {
 
 static QString s_mainFontFamily = "PT Root UI";
@@ -201,6 +203,8 @@ Application::Application(int& argc, char** argv)
 }
 
 bool Application::initialize() {
+    UI::StyledTooltip::installGlobalFilter();
+
     m_mainWindow = std::make_unique<MainWindow>();
     m_mainWindow->show();
     return true;

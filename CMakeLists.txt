@@ -26,6 +26,8 @@ set(SOURCES
     src/app/MainWindow.cpp
     src/app/AppHeader.h
     src/app/AppHeader.cpp
+    src/app/StyledTooltip.h
+    src/app/StyledTooltip.cpp
     src/app/TabsBar.h
     src/app/TabsBar.cpp
     src/app/ApiKeyDialog.h

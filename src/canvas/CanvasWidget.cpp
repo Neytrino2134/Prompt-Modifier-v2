@@ -10,6 +10,7 @@
 #include "../app/NodeInspectorDialog.h"
 #include "../app/ImageViewerModal.h"
 #include "../app/ImageEditorModal.h"
+#include "../app/StyledTooltip.h"
 #include "../services/AudioService.h"
 #include "../serialization/SceneSerializer.h"
 
@@ -499,6 +500,7 @@ void CanvasWidget::calculateFps() {
 }
 
 void CanvasWidget::mousePressEvent(QMouseEvent* event) {
+    StyledTooltip::hideTooltip();
     m_lastMousePos = event->pos();
     float w = static_cast<float>(width());
     float h = static_cast<float>(height());
@@ -985,8 +987,10 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         }
 
         if (hitCid != 0) {
+            StyledTooltip::showTooltip("Sever Connection", event->globalPosition().toPoint(), TooltipPlacement::AboveCursor, "Click to Cut");
             setCursor(Qt::PointingHandCursor);
         } else {
+            StyledTooltip::hideTooltip();
             setCursor(Qt::CrossCursor);
         }
         m_lastMousePos = event->pos();
@@ -1230,6 +1234,23 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         m_hoveredNodeId = hitPortNodeId;
         m_hoveredPortId = hitPortId;
         setCursor(Qt::CrossCursor); // "+" cursor on socket hover
+
+        auto targetNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(hitPortNodeId));
+        if (targetNode) {
+            const auto* p = targetNode->findPort(hitPortId);
+            if (p) {
+                QString typeStr = (p->dataType == Canvas::PortDataType::Image || p->dataType == Canvas::PortDataType::Control) ? "Image" : "Text";
+                QString dirStr = (p->direction == Canvas::PortDirection::Output) ? "Output Port" : "Input Port";
+                QString hintStr = (p->direction == Canvas::PortDirection::Output) ? "Drag to Connect" : (p->isConnected ? "Drag to Disconnect" : "Accepts " + typeStr);
+                StyledTooltip::showTooltip(
+                    QString("%1: %2 (%3)").arg(dirStr, QString::fromStdString(p->name), typeStr),
+                    event->globalPosition().toPoint(),
+                    TooltipPlacement::AboveCursor,
+                    hintStr
+                );
+            }
+        }
+
         m_lastMousePos = event->pos();
         return;
     } else {
@@ -1270,6 +1291,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
     }
 
     if (hitResizeId != 0) {
+        StyledTooltip::showTooltip("Resize Node", event->globalPosition().toPoint(), TooltipPlacement::AboveCursor, "Drag Corner");
         setCursor(Qt::SizeFDiagCursor); // Resize diagonal cursor
         m_lastMousePos = event->pos();
         return;
@@ -1341,7 +1363,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         }
     }
 
-    // Update Hovered Header Button state across nodes
+    // Update Hovered Header Button state across nodes & show StyledTooltip
     if (m_hoveredHeaderNodeId != hitHeaderNodeId || m_hoveredHeaderButton != hitHeaderBtn) {
         if (m_hoveredHeaderNodeId != 0) {
             auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredHeaderNodeId));
@@ -1360,6 +1382,26 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
             }
         }
         update();
+    }
+
+    if (hitHeaderBtn >= 0) {
+        QPoint gp = event->globalPosition().toPoint();
+        switch (hitHeaderBtn) {
+            case 10: StyledTooltip::showTooltip("Collapse / Expand Node", gp, TooltipPlacement::AboveCursor, "Click"); break;
+            case 11: StyledTooltip::showTooltip("Pin Node (Always on Top)", gp, TooltipPlacement::AboveCursor, "Click"); break;
+            case 0: StyledTooltip::showTooltip("Close Node", gp, TooltipPlacement::AboveCursor, "Delete", "Remove node from canvas"); break;
+            case 1: StyledTooltip::showTooltip("Detach Mini-App Inspector", gp, TooltipPlacement::AboveCursor, "Popout", "Open node in standalone dialog"); break;
+            case 2: StyledTooltip::showTooltip("Sever All Connections", gp, TooltipPlacement::AboveCursor, "Cut", "Disconnect all wires"); break;
+            case 3: StyledTooltip::showTooltip("Duplicate Node", gp, TooltipPlacement::AboveCursor, "Ctrl+D", "Create copy of node"); break;
+            case 4: StyledTooltip::showTooltip("Duplicate with Content", gp, TooltipPlacement::AboveCursor, "+", "Clone node including prompt and outputs"); break;
+            case 5: StyledTooltip::showTooltip("Copy Node Content", gp, TooltipPlacement::AboveCursor, "Ctrl+C", "Copy prompt/image to clipboard"); break;
+            case 6: StyledTooltip::showTooltip("Paste Clipboard Content", gp, TooltipPlacement::AboveCursor, "Ctrl+V", "Paste text/image into node"); break;
+            case 7: StyledTooltip::showTooltip("Clear Node Content", gp, TooltipPlacement::AboveCursor, "Trash", "Reset prompt and generated images"); break;
+            case 8: StyledTooltip::showTooltip("Rename Node", gp, TooltipPlacement::AboveCursor, "F2", "Edit node title"); break;
+            case 9: StyledTooltip::showTooltip("Node Help & Presets", gp, TooltipPlacement::AboveCursor, "?", "Show parameters and guidance"); break;
+        }
+    } else if (hitPortNodeId == 0 && hitResizeId == 0) {
+        StyledTooltip::hideTooltip();
     }
 
     if (hitEntity) {
@@ -1784,6 +1826,7 @@ void CanvasWidget::showContextMenu(const QPoint& screenPos, const Canvas::Point2
 }
 
 void CanvasWidget::wheelEvent(QWheelEvent* event) {
+    StyledTooltip::hideTooltip();
     float delta = event->angleDelta().y();
     if (std::abs(delta) < 1.0f) return;
 
@@ -2061,11 +2104,22 @@ void CanvasWidget::leaveEvent(QEvent* event) {
         m_hoveredResizeNodeId = 0;
         update();
     }
+    if (m_hoveredHeaderNodeId != 0) {
+        auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredHeaderNodeId));
+        if (prevNode) {
+            prevNode->setHoveredHeaderButton(-1);
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(prevNode->getId());
+        }
+        m_hoveredHeaderNodeId = 0;
+        m_hoveredHeaderButton = -1;
+        update();
+    }
     if (m_hoveredNodeId != 0 || !m_hoveredPortId.empty()) {
         m_hoveredNodeId = 0;
         m_hoveredPortId.clear();
         update();
     }
+    StyledTooltip::hideTooltip();
     QWidget::leaveEvent(event);
 }
 

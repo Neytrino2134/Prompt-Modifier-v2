@@ -603,8 +603,8 @@ void MainWindow::applyDarkTheme() {
     darkPalette.setColor(QPalette::WindowText, QColor(220, 225, 235));
     darkPalette.setColor(QPalette::Base, QColor(18, 20, 24));
     darkPalette.setColor(QPalette::AlternateBase, QColor(28, 31, 36));
-    darkPalette.setColor(QPalette::ToolTipBase, QColor(30, 33, 39));
-    darkPalette.setColor(QPalette::ToolTipText, QColor(240, 240, 240));
+    darkPalette.setColor(QPalette::ToolTipBase, QColor(23, 31, 44));
+    darkPalette.setColor(QPalette::ToolTipText, QColor(241, 245, 249));
     darkPalette.setColor(QPalette::Text, QColor(220, 225, 235));
     darkPalette.setColor(QPalette::Button, QColor(32, 35, 42));
     darkPalette.setColor(QPalette::ButtonText, QColor(220, 225, 235));
@@ -612,6 +612,18 @@ void MainWindow::applyDarkTheme() {
     darkPalette.setColor(QPalette::Highlight, QColor(0, 120, 212));
     darkPalette.setColor(QPalette::HighlightedText, Qt::white);
     qApp->setPalette(darkPalette);
+
+    qApp->setStyleSheet(
+        "QToolTip {"
+        "  background-color: #171f2c;"
+        "  color: #f1f5f9;"
+        "  border: 1px solid #334155;"
+        "  border-radius: 7px;"
+        "  padding: 6px 10px;"
+        "  font-size: 11px;"
+        "  font-weight: 500;"
+        "}"
+    );
 }
 
 void MainWindow::updateStatusInfo() {
