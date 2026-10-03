@@ -199,10 +199,7 @@ void MainWindow::setupUI() {
             repositionOverlayPanels();
         }
     });
-    connect(m_appHeader, &UI::AppHeader::fullscreenToggled, this, [this]() {
-        if (isFullScreen()) showNormal();
-        else showFullScreen();
-    });
+    connect(m_appHeader, &UI::AppHeader::fullscreenToggled, this, &MainWindow::toggleFullScreenMode);
     connect(m_appHeader, &UI::AppHeader::alwaysOnTopToggled, this, [this](bool onTop) {
         setWindowFlag(Qt::WindowStaysOnTopHint, onTop);
         show();
@@ -567,6 +564,7 @@ void MainWindow::createMenus() {
 
     // View Menu
     QMenu* viewMenu = mb->addMenu("&View");
+    viewMenu->addAction("⛶ Toggle &Full Screen", this, &MainWindow::toggleFullScreenMode, QKeySequence("Ctrl+F"));
     viewMenu->addAction("&Frame Selection / All", this, &MainWindow::onFrameAll, QKeySequence(Qt::Key_F));
     viewMenu->addAction("&Reset Zoom (100%)", this, &MainWindow::onResetZoom, QKeySequence("Ctrl+0"));
     viewMenu->addAction("Zoom &In", this, &MainWindow::onZoomIn, QKeySequence::ZoomIn);
@@ -766,6 +764,19 @@ void MainWindow::onClearCanvas() {
         m_canvasWidget->getCommandHistory().clear();
         m_statusLabel->setText("Canvas cleared.");
         updateStatusInfo();
+    }
+}
+
+void MainWindow::toggleFullScreenMode() {
+    if (isFullScreen()) {
+        if (m_wasMaximizedBeforeFullScreen) {
+            showMaximized();
+        } else {
+            showNormal();
+        }
+    } else {
+        m_wasMaximizedBeforeFullScreen = isMaximized();
+        showFullScreen();
     }
 }
 
@@ -1178,6 +1189,11 @@ void MainWindow::keyPressEvent(QKeyEvent* event) {
             m_debugConsolePanel->toggleVisible();
             repositionOverlayPanels();
         }
+        event->accept();
+        return;
+    }
+    if ((event->modifiers() & Qt::ControlModifier && event->key() == Qt::Key_F) || event->key() == Qt::Key_F11) {
+        toggleFullScreenMode();
         event->accept();
         return;
     }

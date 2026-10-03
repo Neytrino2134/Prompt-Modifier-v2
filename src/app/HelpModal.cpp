@@ -199,7 +199,7 @@ QWidget* HelpModal::createShortcutsTab() {
         { "Close Active Canvas Tab", "Ctrl + W" },
         { "Task Queue & Scheduler Drawer", "Ctrl + T" },
         { "Generation History Timeline", "Ctrl + H" },
-        { "Toggle Fullscreen Mode", "F11 / Shift + F" },
+        { "Toggle Fullscreen Mode", "Ctrl + F / F11" },
         { "Toggle GPU Performance HUD Overlay", "F3" },
         { "Help & Shortcuts Reference", "F1 / ?" },
         { "Frame All / Frame Selection", "F" },
@@ -224,6 +224,7 @@ QWidget* HelpModal::createShortcutsTab() {
     // 4. Node Creation Hotkeys
     addShortcutSection(layout, "⚡ Direct Node Spawning Hotkeys (Single Keys)", {
         { "Text Input Node", "T" },
+        { "Image Viewer Node", "W" },
         { "Image Input Node", "I" },
         { "Prompt Processor (Enhancer) Node", "P" },
         { "Image Output (Imagen 3) Node", "O" },

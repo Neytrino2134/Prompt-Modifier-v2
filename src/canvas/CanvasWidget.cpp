@@ -12,6 +12,7 @@
 #include "../app/ImageEditorModal.h"
 #include "../app/StyledTooltip.h"
 #include "../app/Application.h"
+#include "../app/MainWindow.h"
 #include "../services/AudioService.h"
 #include "../serialization/SceneSerializer.h"
 
@@ -2562,9 +2563,22 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
         return;
     }
 
-    // 4. Toggle Performance HUD
+    // 4. Toggle Performance HUD & Fullscreen Shortcuts
     if (key == Qt::Key_F3) {
         toggleDebugOverlay();
+        return;
+    }
+    if (key == Qt::Key_F11) {
+        auto* mw = qobject_cast<App::MainWindow*>(window());
+        if (mw) {
+            mw->toggleFullScreenMode();
+        } else if (window()) {
+            if (window()->isFullScreen()) {
+                window()->showNormal();
+            } else {
+                window()->showFullScreen();
+            }
+        }
         return;
     }
 
@@ -2603,6 +2617,19 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
 
     // 7. Ctrl + Key Standard Commands
     if (event->modifiers() & Qt::ControlModifier || isPhysicalModifierDown(VK_CONTROL)) {
+        if (key == Qt::Key_F) {
+            auto* mw = qobject_cast<App::MainWindow*>(window());
+            if (mw) {
+                mw->toggleFullScreenMode();
+            } else if (window()) {
+                if (window()->isFullScreen()) {
+                    window()->showNormal();
+                } else {
+                    window()->showFullScreen();
+                }
+            }
+            return;
+        }
         if (key == Qt::Key_Z) { m_commandHistory.undo(); return; }
         if (key == Qt::Key_Y) { m_commandHistory.redo(); return; }
         if (key == Qt::Key_X) { copySelectionToClipboard(); deleteSelected(); return; }

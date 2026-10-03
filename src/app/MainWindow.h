@@ -29,6 +29,9 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
     bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
 
+public slots:
+    void toggleFullScreenMode();
+
 private slots:
     void onOpenProject();
     void onSaveProject();
@@ -58,6 +61,7 @@ private:
     void updateBorderHover(bool hovered);
 
     bool m_isBorderHovered{false};
+    bool m_wasMaximizedBeforeFullScreen{false};
 
     struct TabState {
         QString id;
