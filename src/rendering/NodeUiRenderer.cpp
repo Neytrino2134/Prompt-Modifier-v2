@@ -24,6 +24,7 @@ static size_t computeContentHash(const Canvas::NodeEntity& node) {
                     (node.isCollapsed() ? "C1" : "C0") + ":" +
                     (node.isPinned() ? "P1" : "P0") + ":" +
                     (node.isResizeGripHovered() ? "GH1" : "GH0") + ":" +
+                    (node.isTextEditing() ? "E1" : "E0") + ":" +
                     "HB" + std::to_string(node.getHoveredHeaderButton()) + ":" +
                     node.getTitle() + ":" + node.getSubtitle() + ":" + node.getContentText() + ":" +
                     node.getImagePathA() + ":" + node.getImagePathB() + ":" +
@@ -332,20 +333,22 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             float textY = contentY + libH + 6.0f;
             float textH = contentH - libH - 8.0f;
             QRectF textContainer(10, textY, contentW, textH);
-            p.setPen(QPen(QColor(30, 41, 59), 1.0));
+            p.setPen(QPen(node.isTextEditing() ? QColor(56, 189, 248) : QColor(30, 41, 59), 1.0));
             p.setBrush(QColor(15, 21, 32));
             p.drawRoundedRect(textContainer, 5.0, 5.0);
 
-            // Text Content
-            p.setFont(makeNodeFont(9.5f, QFont::Normal));
-            QString txt = QString::fromStdString(node.getContentText());
-            if (txt.isEmpty()) {
-                p.setPen(QColor(100, 116, 139));
-                txt = "Type your notes here...";
-            } else {
-                p.setPen(QColor(248, 250, 252));
+            // Text Content (suppressed while interactive inline editor is active to avoid ghosting/echo)
+            if (!node.isTextEditing()) {
+                p.setFont(makeNodeFont(9.5f, QFont::Normal));
+                QString txt = QString::fromStdString(node.getContentText());
+                if (txt.isEmpty()) {
+                    p.setPen(QColor(100, 116, 139));
+                    txt = "Type your notes here...";
+                } else {
+                    p.setPen(QColor(248, 250, 252));
+                }
+                p.drawText(textContainer.adjusted(8, 8, -8, -8), Qt::AlignTop | Qt::AlignLeft | Qt::TextWordWrap, txt);
             }
-            p.drawText(textContainer.adjusted(8, 8, -8, -8), Qt::AlignTop | Qt::AlignLeft | Qt::TextWordWrap, txt);
             break;
         }
 
@@ -513,15 +516,17 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
 
         default: {
             QRectF defRect(10, contentY, contentW, contentH);
-            p.setPen(QPen(QColor(47, 59, 82), 1.0));
+            p.setPen(QPen(node.isTextEditing() ? QColor(56, 189, 248) : QColor(47, 59, 82), 1.0));
             p.setBrush(QColor(15, 21, 32));
             p.drawRoundedRect(defRect, 5.0, 5.0);
 
-            p.setFont(makeNodeFont(8.5f));
-            p.setPen(QColor(226, 232, 240));
-            QString txt = QString::fromStdString(node.getContentText());
-            if (txt.isEmpty()) txt = QString::fromStdString(node.getSubtitle());
-            p.drawText(defRect.adjusted(8, 8, -8, -8), Qt::AlignTop | Qt::AlignLeft | Qt::TextWordWrap, txt);
+            if (!node.isTextEditing()) {
+                p.setFont(makeNodeFont(8.5f));
+                p.setPen(QColor(226, 232, 240));
+                QString txt = QString::fromStdString(node.getContentText());
+                if (txt.isEmpty()) txt = QString::fromStdString(node.getSubtitle());
+                p.drawText(defRect.adjusted(8, 8, -8, -8), Qt::AlignTop | Qt::AlignLeft | Qt::TextWordWrap, txt);
+            }
             break;
         }
     }

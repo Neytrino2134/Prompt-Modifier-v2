@@ -75,6 +75,14 @@ public:
         }
     }
 
+    bool isTextEditing() const { return m_isTextEditing; }
+    void setTextEditing(bool editing) {
+        if (m_isTextEditing != editing) {
+            m_isTextEditing = editing;
+            markDirty();
+        }
+    }
+
     // Port management
     void addInputPort(const std::string& portId, const std::string& name, PortDataType type);
     void addOutputPort(const std::string& portId, const std::string& name, PortDataType type);
@@ -149,6 +157,7 @@ protected:
     bool m_isCollapsed{false};
     bool m_isPinned{false};
     bool m_isResizeGripHovered{false};
+    bool m_isTextEditing{false};
     int m_hoveredHeaderButton{-1};
     float m_expandedHeight{200.0f};
 

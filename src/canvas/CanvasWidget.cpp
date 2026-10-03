@@ -40,6 +40,8 @@
 #include <cmath>
 #include <iostream>
 #include <QPlainTextEdit>
+#include <QGraphicsOpacityEffect>
+#include <QPropertyAnimation>
 
 namespace UI {
 
@@ -55,19 +57,26 @@ CanvasWidget::CanvasWidget(QWidget* parent)
     m_inlineEditor = new QPlainTextEdit(this);
     m_inlineEditor->hide();
     m_inlineEditor->setPlaceholderText("Type your notes here...");
+    m_inlineEditor->setFrameShape(QFrame::NoFrame);
+    m_inlineEditor->document()->setDocumentMargin(0);
+    m_inlineEditor->setContentsMargins(0, 0, 0, 0);
+    m_inlineEditor->viewport()->setContentsMargins(0, 0, 0, 0);
+    m_inlineEditor->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    m_inlineEditor->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_inlineEditor->setStyleSheet(
         "QPlainTextEdit {"
-        "  background-color: #0f172a;"
-        "  color: #f1f5f9;"
-        "  border: 1.5px solid #00d2ff;"
-        "  border-radius: 5px;"
-        "  padding: 6px;"
-        "  font-family: 'Manrope', sans-serif;"
-        "  font-size: 12px;"
-        "  selection-background-color: #00d2ff;"
-        "  selection-color: #0f172a;"
+        "  background-color: transparent;"
+        "  color: #f8fafc;"
+        "  border: none;"
+        "  padding: 0px;"
+        "  margin: 0px;"
+        "  selection-background-color: #0284c7;"
+        "  selection-color: #ffffff;"
         "}"
     );
+    m_inlineEditorOpacity = new QGraphicsOpacityEffect(m_inlineEditor);
+    m_inlineEditorOpacity->setOpacity(1.0);
+    m_inlineEditor->setGraphicsEffect(m_inlineEditorOpacity);
     m_inlineEditor->installEventFilter(this);
     connect(m_inlineEditor, &QPlainTextEdit::textChanged, this, [this]() {
         if (m_editingNodeId != 0) {
@@ -76,7 +85,6 @@ CanvasWidget::CanvasWidget(QWidget* parent)
             if (node) {
                 node->setContentText(m_inlineEditor->toPlainText().toStdString());
                 node->markDirty();
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
             }
         }
     });
@@ -266,11 +274,26 @@ bool CanvasWidget::eventFilter(QObject* watched, QEvent* event) {
 void CanvasWidget::startInlineTextEdit(const std::shared_ptr<Canvas::NodeEntity>& node) {
     if (!node || node->isCollapsed()) return;
     m_editingNodeId = node->getId();
+
+    node->setTextEditing(true);
+    node->markDirty();
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+    update();
+
     m_inlineEditor->setPlainText(QString::fromStdString(node->getContentText()));
+    updateInlineEditorGeometry();
     m_inlineEditor->show();
     m_inlineEditor->raise();
-    updateInlineEditorGeometry();
     m_inlineEditor->setFocus();
+
+    if (m_inlineEditorOpacity) {
+        m_inlineEditorOpacity->setOpacity(1.0);
+        auto* anim = new QPropertyAnimation(m_inlineEditorOpacity, "opacity", m_inlineEditor);
+        anim->setDuration(60);
+        anim->setStartValue(0.15);
+        anim->setEndValue(1.0);
+        anim->start(QAbstractAnimation::DeleteWhenStopped);
+    }
 
     QPoint localMouse = m_inlineEditor->mapFromGlobal(QCursor::pos());
     if (m_inlineEditor->rect().contains(localMouse)) {
@@ -287,8 +310,11 @@ void CanvasWidget::finishInlineTextEdit() {
     if (m_editingNodeId != 0) {
         auto ent = m_scene.getEntity(m_editingNodeId);
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
-        if (node && m_inlineEditor) {
-            node->setContentText(m_inlineEditor->toPlainText().toStdString());
+        if (node) {
+            node->setTextEditing(false);
+            if (m_inlineEditor) {
+                node->setContentText(m_inlineEditor->toPlainText().toStdString());
+            }
             node->markDirty();
             m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
         }
@@ -297,6 +323,7 @@ void CanvasWidget::finishInlineTextEdit() {
     if (m_inlineEditor) {
         m_inlineEditor->hide();
     }
+    update();
     setFocus();
 }
 
@@ -327,11 +354,13 @@ void CanvasWidget::updateInlineEditorGeometry() {
         textRelH = contentH - libH - 8.0f;
     }
 
-    float textWorldX = node->getBounds().x + textRelX;
-    float textWorldY = node->getBounds().y + textRelY;
+    float textInnerWorldX = node->getBounds().x + textRelX + 8.0f;
+    float textInnerWorldY = node->getBounds().y + textRelY + 8.0f;
+    float textInnerWorldW = std::max(20.0f, textRelW - 16.0f);
+    float textInnerWorldH = std::max(20.0f, textRelH - 16.0f);
 
-    Canvas::Point2D tl = m_camera.worldToScreen(textWorldX, textWorldY, w, h);
-    Canvas::Point2D br = m_camera.worldToScreen(textWorldX + textRelW, textWorldY + textRelH, w, h);
+    Canvas::Point2D tl = m_camera.worldToScreen(textInnerWorldX, textInnerWorldY, w, h);
+    Canvas::Point2D br = m_camera.worldToScreen(textInnerWorldX + textInnerWorldW, textInnerWorldY + textInnerWorldH, w, h);
 
     int gx = static_cast<int>(std::round(tl.x));
     int gy = static_cast<int>(std::round(tl.y));
@@ -343,21 +372,8 @@ void CanvasWidget::updateInlineEditorGeometry() {
     QFont font = App::Application::getMainFont(pointSize, QFont::Normal);
     m_inlineEditor->setFont(font);
     m_inlineEditor->document()->setDocumentMargin(0);
-
-    int pad = std::max(2, static_cast<int>(std::round(8.0f * currentZoom)));
-    int radius = std::max(2, static_cast<int>(std::round(5.0f * currentZoom)));
-
-    m_inlineEditor->setStyleSheet(QString(
-        "QPlainTextEdit {"
-        "  background-color: #0f1520;"
-        "  color: #f8fafc;"
-        "  border: 1px solid #38bdf8;"
-        "  border-radius: %1px;"
-        "  padding: %2px;"
-        "  selection-background-color: #0284c7;"
-        "  selection-color: #ffffff;"
-        "}"
-    ).arg(radius).arg(pad));
+    m_inlineEditor->setContentsMargins(0, 0, 0, 0);
+    m_inlineEditor->viewport()->setContentsMargins(0, 0, 0, 0);
 
     m_inlineEditor->setGeometry(gx, gy, std::max(20, gw), std::max(20, gh));
 }
