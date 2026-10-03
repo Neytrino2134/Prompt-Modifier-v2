@@ -82,72 +82,72 @@ static QFont makeNodeFont(float pointSize, QFont::Weight weight = QFont::Normal)
 static void drawHeaderIcon(QPainter& p, float cx, float cy, int iconIdx, const QColor& color) {
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
-    p.setPen(QPen(color, 1.35, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setPen(QPen(color, 1.25, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     p.setBrush(Qt::NoBrush);
 
     switch (iconIdx) {
         case 0: { // Close ✕
-            p.drawLine(QPointF(cx - 3.5, cy - 3.5), QPointF(cx + 3.5, cy + 3.5));
-            p.drawLine(QPointF(cx + 3.5, cy - 3.5), QPointF(cx - 3.5, cy + 3.5));
+            p.drawLine(QPointF(cx - 2.8, cy - 2.8), QPointF(cx + 2.8, cy + 2.8));
+            p.drawLine(QPointF(cx + 2.8, cy - 2.8), QPointF(cx - 2.8, cy + 2.8));
             break;
         }
         case 1: { // Detach / Popout ↗
-            p.drawRoundedRect(QRectF(cx - 4.5, cy - 2.5, 7.0, 7.0), 1.0, 1.0);
-            p.drawLine(QPointF(cx + 0.5, cy - 4.5), QPointF(cx + 4.5, cy - 4.5));
-            p.drawLine(QPointF(cx + 4.5, cy - 4.5), QPointF(cx + 4.5, cy - 0.5));
-            p.drawLine(QPointF(cx - 0.5, cy + 0.5), QPointF(cx + 4.5, cy - 4.5));
+            p.drawRoundedRect(QRectF(cx - 3.8, cy - 2.0, 5.8, 5.8), 0.8, 0.8);
+            p.drawLine(QPointF(cx + 0.2, cy - 3.8), QPointF(cx + 3.8, cy - 3.8));
+            p.drawLine(QPointF(cx + 3.8, cy - 3.8), QPointF(cx + 3.8, cy - 0.2));
+            p.drawLine(QPointF(cx - 0.5, cy + 0.5), QPointF(cx + 3.8, cy - 3.8));
             break;
         }
         case 2: { // Cut Connections ✂ (Crossing lines)
-            p.drawLine(QPointF(cx - 4.0, cy - 4.0), QPointF(cx + 4.0, cy + 4.0));
-            p.drawLine(QPointF(cx + 4.0, cy - 4.0), QPointF(cx - 4.0, cy + 4.0));
-            p.drawEllipse(QPointF(cx - 3.5, cy + 3.5), 1.2, 1.2);
-            p.drawEllipse(QPointF(cx + 3.5, cy + 3.5), 1.2, 1.2);
+            p.drawLine(QPointF(cx - 3.2, cy - 3.2), QPointF(cx + 3.2, cy + 3.2));
+            p.drawLine(QPointF(cx + 3.2, cy - 3.2), QPointF(cx - 3.2, cy + 3.2));
+            p.drawEllipse(QPointF(cx - 2.8, cy + 2.8), 1.0, 1.0);
+            p.drawEllipse(QPointF(cx + 2.8, cy + 2.8), 1.0, 1.0);
             break;
         }
         case 3: { // Duplicate Node 🔲
-            p.drawRoundedRect(QRectF(cx - 4.0, cy - 4.0, 8.0, 8.0), 1.5, 1.5);
+            p.drawRoundedRect(QRectF(cx - 3.2, cy - 3.2, 6.4, 6.4), 1.2, 1.2);
             break;
         }
         case 4: { // Duplicate with Content ➕ [+]
-            p.drawRoundedRect(QRectF(cx - 4.5, cy - 4.5, 9.0, 9.0), 1.5, 1.5);
-            p.drawLine(QPointF(cx - 2.5, cy), QPointF(cx + 2.5, cy));
-            p.drawLine(QPointF(cx, cy - 2.5), QPointF(cx, cy + 2.5));
+            p.drawRoundedRect(QRectF(cx - 3.8, cy - 3.8, 7.6, 7.6), 1.2, 1.2);
+            p.drawLine(QPointF(cx - 2.0, cy), QPointF(cx + 2.0, cy));
+            p.drawLine(QPointF(cx, cy - 2.0), QPointF(cx, cy + 2.0));
             break;
         }
         case 5: { // Copy 📄
-            p.drawRoundedRect(QRectF(cx - 4.5, cy - 2.5, 6.0, 7.0), 1.0, 1.0);
-            p.drawRoundedRect(QRectF(cx - 1.5, cy - 4.5, 6.0, 7.0), 1.0, 1.0);
+            p.drawRoundedRect(QRectF(cx - 3.6, cy - 2.0, 4.8, 5.6), 0.8, 0.8);
+            p.drawRoundedRect(QRectF(cx - 1.2, cy - 3.6, 4.8, 5.6), 0.8, 0.8);
             break;
         }
         case 6: { // Paste 📋
-            p.drawRoundedRect(QRectF(cx - 4.0, cy - 2.5, 8.0, 7.5), 1.0, 1.0);
-            p.drawRoundedRect(QRectF(cx - 2.0, cy - 4.5, 4.0, 2.0), 0.5, 0.5);
-            p.drawLine(QPointF(cx - 1.5, cy + 1.0), QPointF(cx + 0.0, cy + 2.5));
-            p.drawLine(QPointF(cx + 0.0, cy + 2.5), QPointF(cx + 2.5, cy - 0.5));
+            p.drawRoundedRect(QRectF(cx - 3.4, cy - 2.2, 6.8, 6.2), 0.8, 0.8);
+            p.drawRoundedRect(QRectF(cx - 1.6, cy - 3.8, 3.2, 1.6), 0.4, 0.4);
+            p.drawLine(QPointF(cx - 1.2, cy + 0.8), QPointF(cx + 0.0, cy + 2.0));
+            p.drawLine(QPointF(cx + 0.0, cy + 2.0), QPointF(cx + 2.0, cy - 0.4));
             break;
         }
         case 7: { // Clear / Trash 🗑
-            p.drawLine(QPointF(cx - 4.0, cy - 3.0), QPointF(cx + 4.0, cy - 3.0));
-            p.drawLine(QPointF(cx - 1.5, cy - 4.5), QPointF(cx + 1.5, cy - 4.5));
-            p.drawRoundedRect(QRectF(cx - 3.0, cy - 3.0, 6.0, 7.5), 1.0, 1.0);
-            p.drawLine(QPointF(cx - 1.0, cy - 1.0), QPointF(cx - 1.0, cy + 3.0));
-            p.drawLine(QPointF(cx + 1.0, cy - 1.0), QPointF(cx + 1.0, cy + 3.0));
+            p.drawLine(QPointF(cx - 3.4, cy - 2.5), QPointF(cx + 3.4, cy - 2.5));
+            p.drawLine(QPointF(cx - 1.2, cy - 3.8), QPointF(cx + 1.2, cy - 3.8));
+            p.drawRoundedRect(QRectF(cx - 2.5, cy - 2.5, 5.0, 6.2), 0.8, 0.8);
+            p.drawLine(QPointF(cx - 0.8, cy - 0.8), QPointF(cx - 0.8, cy + 2.5));
+            p.drawLine(QPointF(cx + 0.8, cy - 0.8), QPointF(cx + 0.8, cy + 2.5));
             break;
         }
         case 8: { // Rename ✏
-            p.drawLine(QPointF(cx - 3.5, cy + 3.5), QPointF(cx - 1.0, cy + 3.5));
-            p.drawLine(QPointF(cx - 3.5, cy + 3.5), QPointF(cx - 3.5, cy + 1.0));
-            p.drawLine(QPointF(cx - 3.5, cy + 3.5), QPointF(cx + 2.5, cy - 2.5));
-            p.drawLine(QPointF(cx + 2.5, cy - 2.5), QPointF(cx + 4.0, cy - 1.0));
-            p.drawLine(QPointF(cx + 4.0, cy - 1.0), QPointF(cx - 1.0, cy + 4.0));
+            p.drawLine(QPointF(cx - 2.8, cy + 2.8), QPointF(cx - 0.8, cy + 2.8));
+            p.drawLine(QPointF(cx - 2.8, cy + 2.8), QPointF(cx - 2.8, cy + 0.8));
+            p.drawLine(QPointF(cx - 2.8, cy + 2.8), QPointF(cx + 2.0, cy - 2.0));
+            p.drawLine(QPointF(cx + 2.0, cy - 2.0), QPointF(cx + 3.2, cy - 0.8));
+            p.drawLine(QPointF(cx + 3.2, cy - 0.8), QPointF(cx - 0.8, cy + 3.2));
             break;
         }
         case 9: { // Help ?
-            p.drawEllipse(QPointF(cx, cy), 4.5, 4.5);
-            p.setFont(makeNodeFont(6, QFont::Bold));
+            p.drawEllipse(QPointF(cx, cy), 3.8, 3.8);
+            p.setFont(makeNodeFont(5.5f, QFont::Bold));
             p.setPen(color);
-            p.drawText(QRectF(cx - 4.0, cy - 5.0, 8.0, 10.0), Qt::AlignCenter, "?");
+            p.drawText(QRectF(cx - 3.5, cy - 4.5, 7.0, 9.0), Qt::AlignCenter, "?");
             break;
         }
     }
@@ -211,52 +211,52 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
     int hoveredBtn = node.getHoveredHeaderButton();
 
     // Left Header Controls:
-    // Collapse Chevron (at x = 13, y = 16)
+    // Collapse Chevron (at cx = 14, cy = 16)
     bool isChevronHovered = (hoveredBtn == 10);
     if (isChevronHovered) {
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(255, 255, 255, 28));
-        p.drawRoundedRect(QRectF(13.0f - 8.0f, 16.0f - 8.0f, 16.0f, 16.0f), 3.5, 3.5);
+        p.setBrush(QColor(255, 255, 255, 24));
+        p.drawRoundedRect(QRectF(14.0f - 7.5f, 16.0f - 7.5f, 15.0f, 15.0f), 3.0, 3.0);
     }
     QColor chevCol = isChevronHovered ? QColor(241, 245, 249) : QColor(148, 163, 184);
-    p.setPen(QPen(chevCol, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setPen(QPen(chevCol, 1.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     if (node.isCollapsed()) {
-        p.drawLine(QPointF(10.0, 14.0), QPointF(13.0, 18.0));
-        p.drawLine(QPointF(13.0, 18.0), QPointF(16.0, 14.0));
+        p.drawLine(QPointF(11.5, 13.5), QPointF(14.0, 16.5));
+        p.drawLine(QPointF(14.0, 16.5), QPointF(16.5, 13.5));
     } else {
-        p.drawLine(QPointF(10.0, 17.0), QPointF(13.0, 13.0));
-        p.drawLine(QPointF(13.0, 13.0), QPointF(16.0, 17.0));
+        p.drawLine(QPointF(11.5, 16.5), QPointF(14.0, 13.5));
+        p.drawLine(QPointF(14.0, 13.5), QPointF(16.5, 16.5));
     }
 
-    // Pin Icon (at x = 29, y = 16)
+    // Pin Icon (at cx = 32, cy = 16)
     bool isPinHovered = (hoveredBtn == 11);
     if (isPinHovered) {
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(255, 255, 255, 28));
-        p.drawRoundedRect(QRectF(29.0f - 8.0f, 16.0f - 8.0f, 16.0f, 16.0f), 3.5, 3.5);
+        p.setBrush(QColor(255, 255, 255, 24));
+        p.drawRoundedRect(QRectF(32.0f - 7.5f, 16.0f - 7.5f, 15.0f, 15.0f), 3.0, 3.0);
     }
     QColor pinCol = node.isPinned() ? QColor(56, 189, 248) : (isPinHovered ? QColor(241, 245, 249) : QColor(148, 163, 184));
-    p.setPen(QPen(pinCol, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.drawLine(QPointF(26.0, 13.0), QPointF(32.0, 13.0));
-    p.drawLine(QPointF(27.0, 13.0), QPointF(27.0, 17.0));
-    p.drawLine(QPointF(31.0, 13.0), QPointF(31.0, 17.0));
-    p.drawLine(QPointF(25.0, 17.0), QPointF(33.0, 17.0));
-    p.drawLine(QPointF(29.0, 17.0), QPointF(29.0, 21.0));
+    p.setPen(QPen(pinCol, 1.25, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.drawLine(QPointF(29.0, 12.5), QPointF(35.0, 12.5));
+    p.drawLine(QPointF(30.0, 12.5), QPointF(30.0, 16.0));
+    p.drawLine(QPointF(34.0, 12.5), QPointF(34.0, 16.0));
+    p.drawLine(QPointF(28.0, 16.0), QPointF(36.0, 16.0));
+    p.drawLine(QPointF(32.0, 16.0), QPointF(32.0, 20.0));
 
     // Title Text
     p.setFont(makeNodeFont(9.5f, QFont::Bold));
     p.setPen(QColor(248, 250, 252));
-    p.drawText(QRectF(42, 2, nw - 235, hdrH), Qt::AlignVCenter | Qt::AlignLeft, QString::fromStdString(node.getTitle()));
+    p.drawText(QRectF(46, 2, nw - 260, hdrH), Qt::AlignVCenter | Qt::AlignLeft, QString::fromStdString(node.getTitle()));
 
-    // Right Header Action Buttons (10 Buttons in precise order)
+    // Right Header Action Buttons (10 Buttons spaced with 20px pitch)
     for (int i = 0; i < 10; ++i) {
-        float btnCx = nw - 14.0f - (i * 18.0f);
+        float btnCx = nw - 16.0f - (i * 20.0f);
         float btnCy = 2.0f + hdrH * 0.5f;
         bool isBtnHovered = (hoveredBtn == i);
         if (isBtnHovered) {
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(255, 255, 255, 28));
-            p.drawRoundedRect(QRectF(btnCx - 8.0f, btnCy - 8.0f, 16.0f, 16.0f), 3.5, 3.5);
+            p.setBrush(QColor(255, 255, 255, 24));
+            p.drawRoundedRect(QRectF(btnCx - 7.5f, btnCy - 7.5f, 15.0f, 15.0f), 3.0, 3.0);
         }
         QColor btnCol = isBtnHovered ? QColor(241, 245, 249) : QColor(148, 163, 184);
         if (i == 0 && isBtnHovered) {

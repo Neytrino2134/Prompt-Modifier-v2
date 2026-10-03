@@ -83,7 +83,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createTextInputNode(EntityId id, float 
         id,
         NodeKind::TextInput,
         "Text Input",
-        Rect{x, y, 290.0f, 170.0f},
+        Rect{x, y, 380.0f, 240.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::TextInput)
     );
     node->setContentText(defaultText);

@@ -680,25 +680,25 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 
                 // 1. Header Controls & Dragging (localY <= hdrH + 2.0f)
                 if (localY <= hdrH + 2.0f) {
-                    // Left side: Collapse Chevron (x: 4..21)
-                    if (localX >= 4.0f && localX < 21.0f) {
+                    // Left side: Collapse Chevron (x: 4..23)
+                    if (localX >= 4.0f && localX < 23.0f) {
                         hitNode->setCollapsed(!hitNode->isCollapsed());
                         m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                         emit statusMessageChanged(hitNode->isCollapsed() ? "Node collapsed" : "Node expanded");
                         return;
                     }
-                    // Left side: Pin Button (x: 21..38)
-                    if (localX >= 21.0f && localX <= 38.0f) {
+                    // Left side: Pin Button (x: 23..42)
+                    if (localX >= 23.0f && localX <= 42.0f) {
                         hitNode->setPinned(!hitNode->isPinned());
                         m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                         emit statusMessageChanged(hitNode->isPinned() ? "Node pinned to top" : "Node unpinned");
                         return;
                     }
 
-                    // Right side: 10 Action Buttons
+                    // Right side: 10 Action Buttons (20px pitch)
                     for (int i = 0; i < 10; ++i) {
-                        float btnCx = nw - 14.0f - (i * 18.0f);
-                        if (std::abs(localX - btnCx) < 9.0f) {
+                        float btnCx = nw - 16.0f - (i * 20.0f);
+                        if (std::abs(localX - btnCx) <= 9.5f) {
                             switch (i) {
                                 case 0: { // Close ✕
                                     Canvas::EntityId nid = hitNode->getId();
@@ -1048,8 +1048,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         auto ent = m_scene.getEntity(m_resizingNodeId);
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
         if (node) {
-            float minW = 220.0f;
-            float minH = node->getHeaderHeight() + 70.0f;
+            float minW = (node->getKind() == Canvas::NodeKind::TextInput) ? 380.0f : 220.0f;
+            float minH = (node->getKind() == Canvas::NodeKind::TextInput) ? 240.0f : (node->getHeaderHeight() + 70.0f);
             float newW = std::max(minW, m_resizeInitialBounds.width + dx);
             float newH = std::max(minH, m_resizeInitialBounds.height + dy);
 
@@ -1311,24 +1311,24 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
             float hdrH = node->getHeaderHeight();
 
             if (localY <= hdrH + 2.0f) {
-                // Check Left Controls: Collapse Chevron (x: 4..21)
-                if (localX >= 4.0f && localX < 21.0f) {
+                // Check Left Controls: Collapse Chevron (x: 4..23)
+                if (localX >= 4.0f && localX < 23.0f) {
                     hitHeaderNodeId = node->getId();
                     hitHeaderBtn = 10;
                     setCursor(Qt::PointingHandCursor);
                 }
-                // Pin (x: 21..38)
-                else if (localX >= 21.0f && localX <= 38.0f) {
+                // Pin (x: 23..42)
+                else if (localX >= 23.0f && localX <= 42.0f) {
                     hitHeaderNodeId = node->getId();
                     hitHeaderBtn = 11;
                     setCursor(Qt::PointingHandCursor);
                 }
                 else {
-                    // Check Right Action Buttons (0..9)
+                    // Check Right Action Buttons (0..9) (20px pitch)
                     bool foundBtn = false;
                     for (int i = 0; i < 10; ++i) {
-                        float btnCx = nw - 14.0f - (i * 18.0f);
-                        if (std::abs(localX - btnCx) < 9.0f) {
+                        float btnCx = nw - 16.0f - (i * 20.0f);
+                        if (std::abs(localX - btnCx) <= 9.5f) {
                             hitHeaderNodeId = node->getId();
                             hitHeaderBtn = i;
                             foundBtn = true;

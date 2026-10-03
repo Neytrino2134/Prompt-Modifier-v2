@@ -51,19 +51,16 @@ MainWindow::MainWindow(QWidget* parent)
     createMenus();
     applyDarkTheme();
 
-    // Spawn starter AI node graph
+    // Spawn starter AI node graph (TextInput -> ImageOutput)
     auto& scene = m_canvasWidget->getScene();
-    auto nodeText = Canvas::NodeFactory::createTextInputNode(scene.generateId(), -460.0f, -80.0f, "cyberpunk samurai with glowing katana, neon city rain reflections, 8k resolution, cinematic lighting");
-    auto nodeEditor = Canvas::NodeFactory::createImageEditorNode(scene.generateId(), -120.0f, -170.0f);
-    auto nodeOutput = Canvas::NodeFactory::createImageOutputNode(scene.generateId(), 320.0f, -140.0f);
+    auto nodeText = Canvas::NodeFactory::createTextInputNode(scene.generateId(), -260.0f, -120.0f, "cyberpunk samurai with glowing katana, neon city rain reflections, 8k resolution, cinematic lighting");
+    auto nodeOutput = Canvas::NodeFactory::createImageOutputNode(scene.generateId(), 200.0f, -150.0f);
 
     scene.addEntity(nodeText);
-    scene.addEntity(nodeEditor);
     scene.addEntity(nodeOutput);
 
     // Connect spline wires
-    scene.addConnection(nodeText->getId(), "out_text", nodeEditor->getId(), "in_prompt", Canvas::PortDataType::Text);
-    scene.addConnection(nodeEditor->getId(), "out_image", nodeOutput->getId(), "in_ref_image", Canvas::PortDataType::Image);
+    scene.addConnection(nodeText->getId(), "out_text", nodeOutput->getId(), "in_prompt", Canvas::PortDataType::Text);
 
     // Initialize default tab state
     m_tabStates["tab_main"] = TabState{
