@@ -178,6 +178,9 @@ private:
     int m_hoveredImageActionBtn{-1};
     QPoint m_dragImageStartPos;
     Canvas::EntityId m_dragImageCandidateNodeId{0};
+    bool m_clickCandidateImageBox{false};
+    Canvas::EntityId m_clickCandidateNodeId{0};
+    QPoint m_clickCandidateMousePos;
     Canvas::ConnectionId m_hoveredConnectionId{0};
     std::shared_ptr<Canvas::ConnectionEntity> hitTestConnection(const Canvas::Point2D& worldPos, float hitThreshold = 14.0f) const;
 

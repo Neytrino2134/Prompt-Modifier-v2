@@ -1197,19 +1197,15 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                     float imageBoxY = hdrH + 6.0f;
                     float imageBoxH = std::max(60.0f, promptBoxY - imageBoxY - 8.0f);
 
-                    // 1. Click on Image Preview Box
+                    // 1. Click / Drag on Image Preview Box
                     if (localY >= imageBoxY && localY < imageBoxY + imageBoxH) {
+                        m_clickCandidateImageBox = true;
+                        m_clickCandidateNodeId = hitNode->getId();
+                        m_clickCandidateMousePos = event->pos();
                         std::string curImg = !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath() : hitNode->getImagePathA();
                         if (!curImg.empty() && QFile::exists(QString::fromStdString(curImg))) {
-                            openImageViewerForNode(hitNode);
-                        } else {
-                            QString selFile = QFileDialog::getOpenFileName(this, "Select Reference/Input Image", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
-                            if (!selFile.isEmpty()) {
-                                hitNode->setImagePathA(selFile.toStdString());
-                                hitNode->markDirty();
-                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                                emit statusMessageChanged("Loaded image: " + QFileInfo(selFile).fileName());
-                            }
+                            m_dragImageStartPos = event->pos();
+                            m_dragImageCandidateNodeId = hitNode->getId();
                         }
                         return;
                     }
@@ -1263,16 +1259,19 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         }
                     }
                 } else if (hitNode->getKind() == Canvas::NodeKind::ImageViewer || hitNode->getKind() == Canvas::NodeKind::ImageInput) {
-                    if (hitNode->getImagePathA().empty() || !QFile::exists(QString::fromStdString(hitNode->getImagePathA()))) {
-                        QString selFile = QFileDialog::getOpenFileName(this, "Select Image", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tiff)");
-                        if (!selFile.isEmpty()) {
-                            hitNode->setImagePathA(selFile.toStdString());
-                            hitNode->setTitle(QFileInfo(selFile).fileName().toStdString());
-                            hitNode->markDirty();
-                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                            emit statusMessageChanged("Loaded image into viewer");
-                            return;
+                    float nw = hitNode->getBounds().width;
+                    float nh = hitNode->getBounds().height;
+                    QRectF imgBox(10, hdrH + 6.0f, nw - 20.0f, nh - (hdrH + 6.0f) - 10.0f);
+                    if (imgBox.contains(localX, localY)) {
+                        m_clickCandidateImageBox = true;
+                        m_clickCandidateNodeId = hitNode->getId();
+                        m_clickCandidateMousePos = event->pos();
+                        std::string curImg = !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath() : hitNode->getImagePathA();
+                        if (!curImg.empty() && QFile::exists(QString::fromStdString(curImg))) {
+                            m_dragImageStartPos = event->pos();
+                            m_dragImageCandidateNodeId = hitNode->getId();
                         }
+                        return;
                     }
                 } else {
                     startInlineTextEdit(hitNode);
@@ -1321,6 +1320,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         if ((event->pos() - m_dragImageStartPos).manhattanLength() >= QApplication::startDragDistance()) {
             Canvas::EntityId dragNodeId = m_dragImageCandidateNodeId;
             m_dragImageCandidateNodeId = 0;
+            m_clickCandidateImageBox = false;
+            m_clickCandidateNodeId = 0;
             m_isDraggingEntities = false;
             m_draggingInitialPositions.clear();
 
@@ -1350,6 +1351,11 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
                 }
             }
         }
+    }
+
+    if (m_isDraggingEntities && (event->pos() - m_clickCandidateMousePos).manhattanLength() >= QApplication::startDragDistance()) {
+        m_clickCandidateImageBox = false;
+        m_clickCandidateNodeId = 0;
     }
 
     if (m_isDollyZooming) {
@@ -1935,6 +1941,36 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
     m_dragImageCandidateNodeId = 0;
+
+    if (m_clickCandidateImageBox && m_clickCandidateNodeId != 0) {
+        bool wasClick = (event->pos() - m_clickCandidateMousePos).manhattanLength() < QApplication::startDragDistance();
+        Canvas::EntityId candId = m_clickCandidateNodeId;
+        m_clickCandidateImageBox = false;
+        m_clickCandidateNodeId = 0;
+
+        if (wasClick && event->button() == Qt::LeftButton) {
+            auto candNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(candId));
+            if (candNode) {
+                std::string curImg = !candNode->getOutputImagePath().empty() ? candNode->getOutputImagePath() : candNode->getImagePathA();
+                if (!curImg.empty() && QFile::exists(QString::fromStdString(curImg))) {
+                    openImageViewerForNode(candNode);
+                } else {
+                    QString selFile = QFileDialog::getOpenFileName(this, "Select Image", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tiff)");
+                    if (!selFile.isEmpty()) {
+                        candNode->setImagePathA(selFile.toStdString());
+                        if (candNode->getKind() == Canvas::NodeKind::ImageViewer || candNode->getKind() == Canvas::NodeKind::ImageInput) {
+                            candNode->setTitle(QFileInfo(selFile).fileName().toStdString());
+                        }
+                        candNode->markDirty();
+                        m_imageRenderer->getNodeUiRenderer().invalidateNode(candNode->getId());
+                        m_imageLoader.queueLoad(candNode->getId(), selFile.toStdString(), true);
+                        emit statusMessageChanged("Loaded image: " + QFileInfo(selFile).fileName());
+                        update();
+                    }
+                }
+            }
+        }
+    }
 
     if (m_isDollyZooming) {
         m_isDollyZooming = false;
@@ -2634,6 +2670,8 @@ void CanvasWidget::focusOutEvent(QFocusEvent* event) {
     m_isConnecting = false;
     m_isDraggingEntities = false;
     m_dragImageCandidateNodeId = 0;
+    m_clickCandidateImageBox = false;
+    m_clickCandidateNodeId = 0;
     m_activeSmartGuides.clear();
     if (m_hoveredResizeNodeId != 0) {
         auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredResizeNodeId));
@@ -2660,6 +2698,8 @@ void CanvasWidget::focusOutEvent(QFocusEvent* event) {
 
 void CanvasWidget::leaveEvent(QEvent* event) {
     m_dragImageCandidateNodeId = 0;
+    m_clickCandidateImageBox = false;
+    m_clickCandidateNodeId = 0;
     if (m_hoveredResizeNodeId != 0) {
         auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredResizeNodeId));
         if (prevNode) {
@@ -2724,6 +2764,9 @@ void CanvasWidget::dropEvent(QDropEvent* event) {
         }
     } else if (mimeData->hasText()) {
         QString txt = mimeData->text().trimmed();
+        if (txt.startsWith("file:///", Qt::CaseInsensitive)) {
+            txt = QUrl(txt).toLocalFile();
+        }
         if (QFile::exists(txt)) {
             QFileInfo fi(txt);
             QString ext = fi.suffix().toLower();
@@ -2754,6 +2797,7 @@ void CanvasWidget::dropEvent(QDropEvent* event) {
                 hitNode->setTitle(QFileInfo(firstFile).fileName().toStdString());
                 hitNode->markDirty();
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                m_imageLoader.queueLoad(hitNode->getId(), pathStd, true);
                 emit statusMessageChanged(QString("Assigned image to %1").arg(QString::fromStdString(hitNode->getTitle())));
                 update();
                 event->acceptProposedAction();
@@ -2770,6 +2814,7 @@ void CanvasWidget::dropEvent(QDropEvent* event) {
                 }
                 hitNode->markDirty();
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                m_imageLoader.queueLoad(hitNode->getId(), pathStd, true);
                 update();
                 event->acceptProposedAction();
                 return;
@@ -2778,6 +2823,7 @@ void CanvasWidget::dropEvent(QDropEvent* event) {
                 hitNode->setOutputImagePath(pathStd);
                 hitNode->markDirty();
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                m_imageLoader.queueLoad(hitNode->getId(), pathStd, true);
                 emit statusMessageChanged("Assigned image to Image Output node");
                 update();
                 event->acceptProposedAction();
@@ -2788,6 +2834,7 @@ void CanvasWidget::dropEvent(QDropEvent* event) {
                 hitNode->setImagePathA(pathStd);
                 hitNode->markDirty();
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                m_imageLoader.queueLoad(hitNode->getId(), pathStd, true);
                 emit statusMessageChanged(QString("Assigned reference image to %1").arg(QString::fromStdString(hitNode->getTitle())));
                 update();
                 event->acceptProposedAction();
@@ -2893,9 +2940,18 @@ void CanvasWidget::pasteFromClipboard() {
     float w = static_cast<float>(width());
     float h = static_cast<float>(height());
     QPoint localMouse = mapFromGlobal(QCursor::pos());
+    QPoint targetScreenPos;
+    if (rect().contains(localMouse)) {
+        targetScreenPos = localMouse;
+    } else if (rect().contains(m_lastMousePos)) {
+        targetScreenPos = m_lastMousePos;
+    } else {
+        targetScreenPos = QPoint(width() / 2, height() / 2);
+    }
+
     Canvas::Point2D dropPos = m_camera.screenToWorld(
-        static_cast<float>(std::clamp(localMouse.x(), 0, width())),
-        static_cast<float>(std::clamp(localMouse.y(), 0, height())),
+        static_cast<float>(targetScreenPos.x()),
+        static_cast<float>(targetScreenPos.y()),
         w, h
     );
 
@@ -2917,10 +2973,15 @@ void CanvasWidget::pasteFromClipboard() {
                     .arg(id);
                 img.save(filePath, "PNG");
 
+                float nodeW = 320.0f;
+                float nodeH = 260.0f;
+                float spawnX = dropPos.x - (nodeW * 0.5f) + static_cast<float>(i * 30);
+                float spawnY = dropPos.y - (nodeH * 0.5f) + static_cast<float>(i * 30);
+
                 auto node = Canvas::NodeFactory::createImageViewerNode(
                     id,
-                    dropPos.x + static_cast<float>(i * 30),
-                    dropPos.y + static_cast<float>(i * 30),
+                    spawnX,
+                    spawnY,
                     filePath.toStdString()
                 );
                 node->setSelected(true);
