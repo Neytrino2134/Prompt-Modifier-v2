@@ -118,6 +118,15 @@ public:
     const std::string& getModel() const { return m_model; }
     void setModel(const std::string& model) { m_model = model; }
 
+    bool isAutoDownload() const { return m_autoDownload; }
+    void setAutoDownload(bool val) { m_autoDownload = val; markDirty(); }
+
+    bool isBatchApiMode() const { return m_batchApiMode; }
+    void setBatchApiMode(bool val) { m_batchApiMode = val; markDirty(); }
+
+    bool isGenerating() const { return m_isGenerating; }
+    void setGenerating(bool val) { m_isGenerating = val; markDirty(); }
+
     const std::vector<std::string>& getTags() const { return m_tags; }
     void setTags(const std::vector<std::string>& tags) { m_tags = tags; }
     void addTag(const std::string& tag) { m_tags.push_back(tag); }
@@ -170,7 +179,10 @@ protected:
     std::string m_outputImagePath;
     std::string m_aspectRatio{"1:1"};
     std::string m_resolution{"1024x1024"};
-    std::string m_model{"imagen-3"};
+    std::string m_model{"gemini-2.5-flash-image"};
+    bool m_autoDownload{false};
+    bool m_batchApiMode{false};
+    bool m_isGenerating{false};
     std::vector<std::string> m_tags;
     std::vector<std::string> m_historyOutputs;
 

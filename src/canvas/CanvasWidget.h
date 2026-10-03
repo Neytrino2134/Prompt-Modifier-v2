@@ -191,6 +191,12 @@ private:
     void updateInlineEditorGeometry();
     bool eventFilter(QObject* watched, QEvent* event) override;
 
+    // Node interactive menus & actions
+    void showModelSelectionMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos);
+    void showAspectRatioMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos);
+    void generateImageForNode(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void executeChainForNode(const std::shared_ptr<Canvas::NodeEntity>& node);
+
     CanvasTool m_baseTool{CanvasTool::Edit};
     CanvasTool m_currentTool{CanvasTool::Edit};
     std::optional<CanvasTool> m_savedTool;

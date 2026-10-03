@@ -126,11 +126,13 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageOutputNode(EntityId id, floa
         id,
         NodeKind::ImageOutput,
         "Image Output",
-        Rect{x, y, 320.0f, 300.0f},
+        Rect{x, y, 380.0f, 530.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::ImageOutput)
     );
+    node->setModel("gemini-2.5-flash-image");
+    node->setAspectRatio("1:1");
+    node->setResolution("1K");
     node->addInputPort("in_prompt", "Prompt", PortDataType::Text);
-    node->addInputPort("in_ref_image", "Reference Image", PortDataType::Image);
     node->addOutputPort("out_generated", "Generated Image", PortDataType::Image);
     return node;
 }

@@ -37,11 +37,12 @@
 #include <QApplication>
 #include <QFileDialog>
 #include <QInputDialog>
+#include <QDesktopServices>
 #include <cmath>
 #include <iostream>
 #include <QPlainTextEdit>
-#include <QGraphicsOpacityEffect>
-#include <QPropertyAnimation>
+#include "../services/GeminiClient.h"
+#include "../services/GraphExecutionEngine.h"
 
 namespace UI {
 
@@ -339,6 +340,27 @@ void CanvasWidget::updateInlineEditorGeometry() {
         float libH = 26.0f;
         textRelY = contentY + libH + 6.0f;
         textRelH = contentH - libH - 8.0f;
+    } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
+        float actionRowH = 34.0f;
+        float batchBoxH = 42.0f;
+        float autoDownloadH = 18.0f;
+        float aspectBoxH = 30.0f;
+        float aspectLabelH = 14.0f;
+        float modelBoxH = 30.0f;
+        float modelLabelH = 14.0f;
+        float promptBoxH = 44.0f;
+
+        float actionRowY = contentY + contentH - actionRowH;
+        float batchBoxY = actionRowY - batchBoxH - 8.0f;
+        float autoDownloadY = batchBoxY - autoDownloadH - 6.0f;
+        float aspectBoxY = autoDownloadY - aspectBoxH - 6.0f;
+        float aspectLabelY = aspectBoxY - aspectLabelH - 2.0f;
+        float modelBoxY = aspectLabelY - modelBoxH - 6.0f;
+        float modelLabelY = modelBoxY - modelLabelH - 2.0f;
+        float promptBoxY = modelLabelY - promptBoxH - 8.0f;
+
+        textRelY = promptBoxY;
+        textRelH = promptBoxH;
     }
 
     float textWorldX = node->getBounds().x + textRelX;
@@ -360,8 +382,8 @@ void CanvasWidget::updateInlineEditorGeometry() {
     m_inlineEditor->setFont(font);
     m_inlineEditor->document()->setDocumentMargin(0);
 
-    int radius = std::max(2, static_cast<int>(std::round(5.0f * currentZoom)));
-    int padV = std::max(2, static_cast<int>(std::round(7.0f * currentZoom)));
+    int radius = std::max(2, static_cast<int>(std::round(6.0f * currentZoom)));
+    int padV = std::max(2, static_cast<int>(std::round(6.0f * currentZoom)));
     int padH = std::max(2, static_cast<int>(std::round(8.0f * currentZoom)));
 
     m_inlineEditor->setStyleSheet(QString(
@@ -378,6 +400,179 @@ void CanvasWidget::updateInlineEditorGeometry() {
     ).arg(radius).arg(padV).arg(padH));
 
     m_inlineEditor->setGeometry(gx, gy, std::max(20, gw), std::max(20, gh));
+}
+
+struct ImageModelDef {
+    QString id;
+    QString label;
+};
+
+static const std::vector<ImageModelDef> s_allImageModels = {
+    { "imagen-4.0-generate-001", "Imagen 4.0 (Quality)" },
+    { "imagen-4.0-ultra-generate-preview-06-06", "Imagen 4.0 Ultra (Preview)" },
+    { "imagen-3.0-generate-002", "Imagen 3.0" },
+    { "gemini-3-pro-image-preview", "Gemini 3.0 Pro Image (Nano Banana Pro)" },
+    { "gemini-3.1-flash-image", "Gemini 3.1 Flash Image (Nano Banana 2)" },
+    { "gemini-3.1-flash-image-preview", "Gemini 3.1 Flash Image Preview (Nano Banana 2 Lite)" },
+    { "gemini-2.5-flash-image", "Gemini 2.5 Flash Image (Nano Banana)" },
+    { "gpt-image-2.5-flare", "GPT-Image-2.5 Flare (Fast / Primary)" },
+    { "gpt-image-2.5-sunburst", "GPT-Image-2.5 Sunburst (High Precision / Edits)" }
+};
+
+void CanvasWidget::showModelSelectionMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos) {
+    if (!node) return;
+    QMenu menu(this);
+    menu.setStyleSheet(
+        "QMenu {"
+        "  background-color: #0f172a;"
+        "  color: #f8fafc;"
+        "  border: 1px solid #334155;"
+        "  border-radius: 6px;"
+        "  padding: 4px;"
+        "  font-size: 13px;"
+        "}"
+        "QMenu::item {"
+        "  padding: 6px 20px 6px 12px;"
+        "  border-radius: 4px;"
+        "  margin: 1px 2px;"
+        "}"
+        "QMenu::item:selected {"
+        "  background-color: #0284c7;"
+        "  color: #ffffff;"
+        "}"
+    );
+
+    std::string curModel = node->getModel();
+    if (curModel.empty()) curModel = "gemini-2.5-flash-image";
+
+    for (const auto& m : s_allImageModels) {
+        QAction* act = menu.addAction(m.label);
+        act->setCheckable(true);
+        if (m.id.toStdString() == curModel) {
+            act->setChecked(true);
+        }
+        QString mid = m.id;
+        QString mlabel = m.label;
+        connect(act, &QAction::triggered, this, [this, node, mid, mlabel]() {
+            node->setModel(mid.toStdString());
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            update();
+            emit statusMessageChanged("Selected model: " + mlabel);
+        });
+    }
+
+    menu.exec(mapToGlobal(screenPos));
+}
+
+void CanvasWidget::showAspectRatioMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos) {
+    if (!node) return;
+    QMenu menu(this);
+    menu.setStyleSheet(
+        "QMenu {"
+        "  background-color: #0f172a;"
+        "  color: #f8fafc;"
+        "  border: 1px solid #334155;"
+        "  border-radius: 6px;"
+        "  padding: 4px;"
+        "  font-size: 13px;"
+        "}"
+        "QMenu::item {"
+        "  padding: 6px 20px 6px 12px;"
+        "  border-radius: 4px;"
+        "  margin: 1px 2px;"
+        "}"
+        "QMenu::item:selected {"
+        "  background-color: #0284c7;"
+        "  color: #ffffff;"
+        "}"
+    );
+
+    QStringList ratios = { "1:1", "16:9", "9:16", "4:3", "3:4" };
+    std::string curRatio = node->getAspectRatio();
+    if (curRatio.empty()) curRatio = "1:1";
+
+    for (const auto& r : ratios) {
+        QAction* act = menu.addAction(r);
+        act->setCheckable(true);
+        if (r.toStdString() == curRatio) {
+            act->setChecked(true);
+        }
+        connect(act, &QAction::triggered, this, [this, node, r]() {
+            node->setAspectRatio(r.toStdString());
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            update();
+            emit statusMessageChanged("Selected Aspect Ratio: " + r);
+        });
+    }
+
+    menu.exec(mapToGlobal(screenPos));
+}
+
+void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity>& node) {
+    if (!node) return;
+
+    // Find upstream prompt or own prompt
+    QString prompt;
+    for (const auto& [cid, conn] : m_scene.getAllConnections()) {
+        if (conn->getToNodeId() == node->getId()) {
+            auto srcEntity = m_scene.getEntity(conn->getFromNodeId());
+            auto srcNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(srcEntity);
+            if (srcNode && !srcNode->getContentText().empty()) {
+                prompt = QString::fromStdString(srcNode->getContentText());
+                break;
+            }
+        }
+    }
+    if (prompt.isEmpty() && !node->getContentText().empty()) {
+        prompt = QString::fromStdString(node->getContentText());
+    }
+    if (prompt.isEmpty()) {
+        prompt = "cyberpunk samurai with glowing katana, neon city rain reflections, 8k resolution, cinematic lighting";
+    }
+
+    node->setGenerating(true);
+    node->markDirty();
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+    update();
+    emit statusMessageChanged("Generating image with model " + QString::fromStdString(node->getModel()) + "...");
+
+    QString model = QString::fromStdString(node->getModel().empty() ? "gemini-2.5-flash-image" : node->getModel());
+    QString ar = QString::fromStdString(node->getAspectRatio().empty() ? "1:1" : node->getAspectRatio());
+    QString res = QString::fromStdString(node->getResolution().empty() ? "1K" : node->getResolution());
+
+    Services::GeminiClient::instance().generateImage(
+        prompt,
+        model,
+        ar,
+        res,
+        [this, node](bool success, const QString& savedPath, const QString& errorMsg) {
+            node->setGenerating(false);
+            if (success && !savedPath.isEmpty()) {
+                node->setImagePathA(savedPath.toStdString());
+                node->setOutputImagePath(savedPath.toStdString());
+                emit statusMessageChanged("Image generated successfully!");
+            } else {
+                emit statusMessageChanged("Image generation failed: " + errorMsg);
+            }
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            update();
+        }
+    );
+}
+
+void CanvasWidget::executeChainForNode(const std::shared_ptr<Canvas::NodeEntity>& node) {
+    if (!node) return;
+    emit statusMessageChanged("Executing AI chain...");
+    Services::GraphExecutionEngine::instance().executeGraph(
+        m_scene,
+        [this](bool success, const QString& message) {
+            emit statusMessageChanged(success ? "Chain execution finished" : "Chain failed: " + message);
+            update();
+        }
+    );
 }
 
 #ifdef _WIN32
@@ -926,6 +1121,94 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         startInlineTextEdit(hitNode);
                         return;
                     }
+                } else if (hitNode->getKind() == Canvas::NodeKind::ImageOutput) {
+                    float nw = hitNode->getBounds().width;
+                    float contentW = nw - 20.0f;
+                    float contentH = hitNode->getBounds().height - hdrH - 16.0f;
+                    float actionRowH = 34.0f;
+                    float actionRowY = hdrH + 6.0f + contentH - actionRowH;
+                    float batchBoxH = 42.0f;
+                    float batchBoxY = actionRowY - batchBoxH - 8.0f;
+                    float autoDownloadH = 18.0f;
+                    float autoDownloadY = batchBoxY - autoDownloadH - 6.0f;
+                    float aspectBoxH = 30.0f;
+                    float aspectLabelH = 14.0f;
+                    float aspectBoxY = autoDownloadY - aspectBoxH - 6.0f;
+                    float aspectLabelY = aspectBoxY - aspectLabelH - 2.0f;
+                    float modelBoxH = 30.0f;
+                    float modelLabelH = 14.0f;
+                    float modelBoxY = aspectLabelY - modelBoxH - 6.0f;
+                    float modelLabelY = modelBoxY - modelLabelH - 2.0f;
+                    float promptBoxH = 44.0f;
+                    float promptBoxY = modelLabelY - promptBoxH - 8.0f;
+                    float imageBoxY = hdrH + 6.0f;
+                    float imageBoxH = std::max(60.0f, promptBoxY - imageBoxY - 8.0f);
+
+                    // 1. Click on Image Preview Box
+                    if (localY >= imageBoxY && localY < imageBoxY + imageBoxH) {
+                        std::string curImg = !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath() : hitNode->getImagePathA();
+                        if (!curImg.empty() && QFile::exists(QString::fromStdString(curImg))) {
+                            openImageViewerForNode(hitNode);
+                        } else {
+                            QString selFile = QFileDialog::getOpenFileName(this, "Select Reference/Input Image", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
+                            if (!selFile.isEmpty()) {
+                                hitNode->setImagePathA(selFile.toStdString());
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                emit statusMessageChanged("Loaded image: " + QFileInfo(selFile).fileName());
+                            }
+                        }
+                        return;
+                    }
+
+                    // 2. Click on Prompt Box -> inline edit
+                    if (localY >= promptBoxY && localY < promptBoxY + promptBoxH) {
+                        startInlineTextEdit(hitNode);
+                        return;
+                    }
+
+                    // 3. Click on Generation Model Select Box -> Show Model Dropdown Menu
+                    if (localY >= modelBoxY && localY < modelBoxY + modelBoxH) {
+                        showModelSelectionMenu(hitNode, event->pos());
+                        return;
+                    }
+
+                    // 4. Click on Aspect Ratio Select Box -> Show Aspect Ratio Menu
+                    if (localY >= aspectBoxY && localY < aspectBoxY + aspectBoxH) {
+                        showAspectRatioMenu(hitNode, event->pos());
+                        return;
+                    }
+
+                    // 5. Click on Auto Download Checkbox
+                    if (localY >= autoDownloadY && localY < autoDownloadY + autoDownloadH) {
+                        hitNode->setAutoDownload(!hitNode->isAutoDownload());
+                        hitNode->markDirty();
+                        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                        update();
+                        emit statusMessageChanged(hitNode->isAutoDownload() ? "Auto Download enabled" : "Auto Download disabled");
+                        return;
+                    }
+
+                    // 6. Click on Batch API Mode Box
+                    if (localY >= batchBoxY && localY < batchBoxY + batchBoxH) {
+                        hitNode->setBatchApiMode(!hitNode->isBatchApiMode());
+                        hitNode->markDirty();
+                        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                        update();
+                        emit statusMessageChanged(hitNode->isBatchApiMode() ? "Batch API Mode enabled (-50% cost)" : "Batch API Mode disabled (Real-time)");
+                        return;
+                    }
+
+                    // 7. Click on Bottom Action Row
+                    if (localY >= actionRowY && localY <= actionRowY + actionRowH) {
+                        if (localX >= 10.0f && localX < 10.0f + contentW - 40.0f) {
+                            generateImageForNode(hitNode);
+                            return;
+                        } else if (localX >= 10.0f + contentW - 34.0f && localX <= 10.0f + contentW) {
+                            executeChainForNode(hitNode);
+                            return;
+                        }
+                    }
                 } else if (hitNode->getKind() == Canvas::NodeKind::ImageInput) {
                     QString selFile = QFileDialog::getOpenFileName(this, "Select Input Image", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
                     if (!selFile.isEmpty()) {
@@ -1086,8 +1369,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         auto ent = m_scene.getEntity(m_resizingNodeId);
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
         if (node) {
-            float minW = (node->getKind() == Canvas::NodeKind::TextInput) ? 380.0f : 220.0f;
-            float minH = (node->getKind() == Canvas::NodeKind::TextInput) ? 240.0f : (node->getHeaderHeight() + 70.0f);
+            float minW = (node->getKind() == Canvas::NodeKind::TextInput) ? 380.0f : ((node->getKind() == Canvas::NodeKind::ImageOutput) ? 360.0f : 220.0f);
+            float minH = (node->getKind() == Canvas::NodeKind::TextInput) ? 240.0f : ((node->getKind() == Canvas::NodeKind::ImageOutput) ? 460.0f : (node->getHeaderHeight() + 70.0f));
             float newW = std::max(minW, m_resizeInitialBounds.width + dx);
             float newH = std::max(minH, m_resizeInitialBounds.height + dy);
 
