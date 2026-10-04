@@ -12,6 +12,7 @@
 #include <QHBoxLayout>
 #include <QProgressBar>
 #include <QTimer>
+#include <QTabWidget>
 
 namespace UI {
 
@@ -42,6 +43,8 @@ private:
     void setupUi();
 
     QTableWidget* m_tableWidget{nullptr};
+    QTableWidget* m_batchTable{nullptr};
+    QTabWidget* m_tabs{nullptr};
     QLabel* m_statusSummaryLabel{nullptr};
     QPushButton* m_clearFinishedBtn{nullptr};
     QPushButton* m_cancelBtn{nullptr};

@@ -21,7 +21,12 @@ GraphExecutionEngine::GraphExecutionEngine(QObject* parent)
 }
 
 void GraphExecutionEngine::cancelExecution() {
+    if(!m_isRunning) return;
+    ++m_runVersion;
+    auto complete=std::move(m_completion);
     m_cancelled = true;
+    emit pipelineFinished(false,"Cancelled");
+    if(complete) complete(false,"Cancelled");
     m_isRunning = false;
 }
 
@@ -31,6 +36,7 @@ void GraphExecutionEngine::executeGraph(Canvas::CanvasScene& scene, std::functio
         return;
     }
 
+    ++m_runVersion; m_completion=onComplete;
     m_isRunning = true;
     m_cancelled = false;
     m_executionOrder.clear();
@@ -43,8 +49,8 @@ void GraphExecutionEngine::executeGraph(Canvas::CanvasScene& scene, std::functio
     std::map<Canvas::EntityId, std::vector<Canvas::EntityId>> adj;
 
     // Iterate through entities to initialize graph nodes
-    auto allEntities = scene.queryVisible({-100000.0f, -100000.0f, 200000.0f, 200000.0f});
-    for (const auto& ent : allEntities) {
+    const auto& allEntities = scene.getAllEntities();
+    for (const auto& [entityId, ent] : allEntities) {
         if (ent && std::dynamic_pointer_cast<Canvas::NodeEntity>(ent)) {
             inDegree[ent->getId()] = 0;
             adj[ent->getId()] = {};
@@ -83,6 +89,11 @@ void GraphExecutionEngine::executeGraph(Canvas::CanvasScene& scene, std::functio
         }
     }
 
+    if(m_executionOrder.size()!=inDegree.size()) {
+        m_isRunning=false; m_completion={};
+        if(onComplete) onComplete(false,"Graph contains a cycle. No requests were submitted.");
+        emit pipelineFinished(false,"Graph contains a cycle."); return;
+    }
     if (m_executionOrder.empty()) {
         m_isRunning = false;
         AudioService::instance().playSound(SoundEffect::TaskError);
@@ -201,7 +212,14 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         GeminiClient::instance().enhancePrompt(
             incomingText,
             false,
-            [this, &scene, index, nodeId, title, onComplete](bool success, const QString& result) {
+            [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
+                if(run!=m_runVersion) return;
+                if(token.expired() || !success) {
+                    m_isRunning=false; m_completion={};
+                    const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
+                    emit stepCompleted(title,false); emit pipelineFinished(false,message);
+                    if(onComplete) onComplete(false,message); return;
+                }
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
                     auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
@@ -215,7 +233,14 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         GeminiClient::instance().translateToPrompt(
             incomingText,
             "English",
-            [this, &scene, index, nodeId, title, onComplete](bool success, const QString& result) {
+            [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
+                if(run!=m_runVersion) return;
+                if(token.expired() || !success) {
+                    m_isRunning=false; m_completion={};
+                    const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
+                    emit stepCompleted(title,false); emit pipelineFinished(false,message);
+                    if(onComplete) onComplete(false,message); return;
+                }
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
                     auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
@@ -229,7 +254,14 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         GeminiClient::instance().analyzeImage(
             incomingImage,
             "Analyze this image and describe the subject, style, composition, colors, lighting, and detail tags for text-to-image generation.",
-            [this, &scene, index, nodeId, title, onComplete](bool success, const QString& result) {
+            [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
+                if(run!=m_runVersion) return;
+                if(token.expired() || !success) {
+                    m_isRunning=false; m_completion={};
+                    const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
+                    emit stepCompleted(title,false); emit pipelineFinished(false,message);
+                    if(onComplete) onComplete(false,message); return;
+                }
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
                     auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
@@ -243,7 +275,14 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         GeminiClient::instance().enhancePrompt(
             "User message: " + incomingText,
             true,
-            [this, &scene, index, nodeId, title, onComplete](bool success, const QString& result) {
+            [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
+                if(run!=m_runVersion) return;
+                if(token.expired() || !success) {
+                    m_isRunning=false; m_completion={};
+                    const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
+                    emit stepCompleted(title,false); emit pipelineFinished(false,message);
+                    if(onComplete) onComplete(false,message); return;
+                }
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
                     auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
@@ -257,7 +296,14 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         GeminiClient::instance().enhancePrompt(
             "Write a screenplay script scene breakdown with shot list for: " + incomingText,
             false,
-            [this, &scene, index, nodeId, title, onComplete](bool success, const QString& result) {
+            [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
+                if(run!=m_runVersion) return;
+                if(token.expired() || !success) {
+                    m_isRunning=false; m_completion={};
+                    const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
+                    emit stepCompleted(title,false); emit pipelineFinished(false,message);
+                    if(onComplete) onComplete(false,message); return;
+                }
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
                     auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
@@ -271,7 +317,14 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         GeminiClient::instance().enhancePrompt(
             "Convert to structured cinematic video camera prompt: " + incomingText,
             false,
-            [this, &scene, index, nodeId, title, onComplete](bool success, const QString& result) {
+            [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
+                if(run!=m_runVersion) return;
+                if(token.expired() || !success) {
+                    m_isRunning=false; m_completion={};
+                    const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
+                    emit stepCompleted(title,false); emit pipelineFinished(false,message);
+                    if(onComplete) onComplete(false,message); return;
+                }
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
                     auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
@@ -282,14 +335,25 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             }
         );
     } else if (kind == Canvas::NodeKind::ImageEditor) {
-        GeminiClient::instance().editImage(
-            incomingImage,
-            "",
-            incomingText,
-            QString::fromStdString(node->getAspectRatio()),
-            QString::fromStdString(node->getResolution()),
-            false,
-            [this, &scene, index, nodeId, title, onComplete](bool success, const QString& savedPath, const QString& /*err*/) {
+        if(node->isBatchApiMode()) {
+            m_isRunning=false;m_completion={};
+            if(onComplete) onComplete(false,"Run deferred editor generation from the node; graph Batch dependencies require migration."); return;
+        }
+        ImageRequest request;
+        request.prompt=incomingText;request.model=QString::fromStdString(node->getModel());
+        request.aspectRatio=QString::fromStdString(node->getAspectRatio());request.resolution=QString::fromStdString(node->getResolution());
+        request.nodeTitle=title;
+        if(!incomingImage.isEmpty()) request.images<<incomingImage.split(';',Qt::SkipEmptyParts);
+        if(!node->getImagePathB().empty()) request.images<<QString::fromStdString(node->getImagePathB());
+        request.maskPath=QString::fromStdString(node->getProperty("editor_mask_path",""));
+        GeminiClient::instance().submitImage(request,            [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& savedPath, const QString& /*err*/) {
+                if(run!=m_runVersion) return;
+                if(token.expired() || !success) {
+                    m_isRunning=false; m_completion={};
+                    const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
+                    emit stepCompleted(title,false); emit pipelineFinished(false,message);
+                    if(onComplete) onComplete(false,message); return;
+                }
                 if (success) {
                     m_nodeOutputs[nodeId] = savedPath;
                     auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
@@ -302,10 +366,17 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
     } else if (kind == Canvas::NodeKind::ImageOutput) {
         GeminiClient::instance().generateImage(
             incomingText,
-            "imagen-3.0-generate-002",
+            QString::fromStdString(node->getModel()),
             QString::fromStdString(node->getAspectRatio()),
             QString::fromStdString(node->getResolution()),
-            [this, &scene, index, nodeId, title, onComplete](bool success, const QString& savedPath, const QString& /*err*/) {
+            [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& savedPath, const QString& /*err*/) {
+                if(run!=m_runVersion) return;
+                if(token.expired() || !success) {
+                    m_isRunning=false; m_completion={};
+                    const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
+                    emit stepCompleted(title,false); emit pipelineFinished(false,message);
+                    if(onComplete) onComplete(false,message); return;
+                }
                 if (success) {
                     m_nodeOutputs[nodeId] = savedPath;
                     auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));

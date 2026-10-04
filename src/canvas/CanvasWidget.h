@@ -32,6 +32,7 @@ class CanvasWidget : public QWidget {
 public:
     explicit CanvasWidget(QWidget* parent = nullptr);
     ~CanvasWidget() override;
+    void setDocumentId(const QString& id) { m_documentId=id; }
 
     Canvas::CanvasScene& getScene() { return m_scene; }
     const Canvas::CanvasScene& getScene() const { return m_scene; }
@@ -85,6 +86,7 @@ public:
     void refreshAllNodes();
 
 signals:
+    void imageResultReady(const QString& document, quint64 nodeId, int frame, const QString& path, const QString& token);
     void statusMessageChanged(const QString& msg);
     void zoomChanged(float zoom);
     void toolChanged(CanvasTool tool);
@@ -118,6 +120,7 @@ private slots:
     void onRenderTick();
 
 private:
+    QString m_documentId{"tab_main"};
     void initDirect3D();
     void calculateFps();
 

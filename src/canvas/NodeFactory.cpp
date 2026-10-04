@@ -188,7 +188,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageEditorNode(EntityId id, floa
     node->setSequenceMode(true);
     node->setSequenceFrameCount(12);
     node->setAutoInsertIntoNode(true);
-    node->setContentText("Add to or edit the prompt...");
+    node->setContentText("");
 
     node->addInputPort("in_image_a", "Input Images", PortDataType::Image);
     node->addInputPort("in_image_b", "Input B (Style/Mask)", PortDataType::Image);

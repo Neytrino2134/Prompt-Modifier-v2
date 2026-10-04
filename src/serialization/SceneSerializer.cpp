@@ -6,6 +6,7 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QFile>
+#include <QSaveFile>
 
 namespace Serialization {
 
@@ -15,12 +16,11 @@ bool SceneSerializer::saveToFile(
     const Canvas::CanvasCamera& camera
 ) {
     QByteArray data = serializeToByteArray(scene, camera);
-    QFile file(QString::fromStdString(filePath));
+    QSaveFile file(QString::fromStdString(filePath));
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         return false;
     }
-    file.write(data);
-    return true;
+    return file.write(data)==data.size() && file.commit();
 }
 
 bool SceneSerializer::loadFromFile(
@@ -85,9 +85,19 @@ QByteArray SceneSerializer::serializeToByteArray(
                 entObj["aspectRatio"] = QString::fromStdString(node->getAspectRatio());
                 entObj["resolution"] = QString::fromStdString(node->getResolution());
                 entObj["model"] = QString::fromStdString(node->getModel());
+                entObj["autoDownload"] = node->isAutoDownload();
+                entObj["batchApiMode"] = node->isBatchApiMode();
+                entObj["collapsed"] = node->isCollapsed();
+                entObj["pinned"] = node->isPinned();
+                auto strings=[](const auto& values) { QJsonArray a; for(const auto& v:values) a.append(QString::fromStdString(v)); return a; };
+                entObj["editorInputImages"] = strings(node->getEditorInputImages());
+                entObj["editorOutputImages"] = strings(node->getEditorOutputImages());
+                entObj["generatedSlicePaths"] = strings(node->getGeneratedSlicePaths());
+                entObj["historyOutputs"] = strings(node->getHistoryOutputs());
 
                 QJsonObject propsObj;
                 for (const auto& [k, v] : node->getProperties()) {
+                    if(k=="active_task_ids" || k.starts_with("frame_status_")) continue;
                     propsObj[QString::fromStdString(k)] = QString::fromStdString(v);
                 }
                 entObj["properties"] = propsObj;
@@ -182,6 +192,7 @@ bool SceneSerializer::deserializeFromByteArray(
                 Canvas::NodeKind kind = static_cast<Canvas::NodeKind>(entObj["kind"].toInt(0));
                 auto node = Canvas::NodeFactory::createNode(kind, id, x, y, title);
                 if (node) {
+                    node->setBounds({x,y,w,h});
                     node->setZOrder(zOrder);
                     if (entObj.contains("subtitle")) node->setSubtitle(entObj["subtitle"].toString().toStdString());
                     if (entObj.contains("contentText")) node->setContentText(entObj["contentText"].toString().toStdString());
@@ -191,6 +202,15 @@ bool SceneSerializer::deserializeFromByteArray(
                     if (entObj.contains("aspectRatio")) node->setAspectRatio(entObj["aspectRatio"].toString().toStdString());
                     if (entObj.contains("resolution")) node->setResolution(entObj["resolution"].toString().toStdString());
                     if (entObj.contains("model")) node->setModel(entObj["model"].toString().toStdString());
+                    node->setAutoDownload(entObj["autoDownload"].toBool(false));
+                    node->setBatchApiMode(entObj["batchApiMode"].toBool(false));
+                    node->setCollapsed(entObj["collapsed"].toBool(false));
+                    node->setPinned(entObj["pinned"].toBool(false));
+                    auto strings=[](const QJsonArray& a) { std::vector<std::string> values; for(const auto& v:a) values.push_back(v.toString().toStdString()); return values; };
+                    node->setEditorInputImages(strings(entObj["editorInputImages"].toArray()));
+                    node->setEditorOutputImages(strings(entObj["editorOutputImages"].toArray()));
+                    node->setGeneratedSlicePaths(strings(entObj["generatedSlicePaths"].toArray()));
+                    for(const auto& v:entObj["historyOutputs"].toArray()) node->addHistoryOutput(v.toString().toStdString());
 
                     if (entObj.contains("properties") && entObj["properties"].isObject()) {
                         QJsonObject propsObj = entObj["properties"].toObject();

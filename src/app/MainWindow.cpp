@@ -23,6 +23,9 @@
 #include <QStyleFactory>
 #include <QStandardPaths>
 #include <QDir>
+#include <QJsonDocument>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QKeyEvent>
 #include <QGraphicsDropShadowEffect>
 
@@ -92,6 +95,25 @@ void MainWindow::setupUI() {
 
     // 1. Direct3D 11 Infinite Canvas Widget
     m_canvasWidget = new UI::CanvasWidget(m_centralContainer);
+    connect(m_canvasWidget,&UI::CanvasWidget::imageResultReady,this,
+        [this](const QString& document,quint64 id,int frame,const QString& path,const QString& token) {
+            if(!m_tabStates.contains(document)) return;
+            if(document==m_activeTabId) {
+                auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_canvasWidget->getScene().getEntity(id));
+                if(!node || node->getProperty("generation_token","")!=token.toStdString()) return;
+                auto outputs=node->getEditorOutputImages();if(frame>=int(outputs.size())) outputs.resize(frame+1);
+                outputs[frame]=path.toStdString();node->setEditorOutputImages(outputs);node->setOutputImagePath(path.toStdString());node->markDirty();m_canvasWidget->update();return;
+            }
+            auto& state=m_tabStates[document];
+            auto root=QJsonDocument::fromJson(state.data).object();auto entities=root["entities"].toArray();
+            for(int i=0;i<entities.size();++i) {
+                auto entity=entities[i].toObject();if(quint64(entity["id"].toInteger())!=id) continue;
+                auto props=entity["properties"].toObject();if(props["generation_token"].toString()!=token) return;
+                auto outputs=entity["editorOutputImages"].toArray();while(outputs.size()<=frame) outputs.append("");outputs[frame]=path;
+                entity["editorOutputImages"]=outputs;entity["outputImagePath"]=path;entities[i]=entity;root["entities"]=entities;
+                state.data=QJsonDocument(root).toJson(QJsonDocument::Compact);state.isModified=true;return;
+            }
+        });
 
     // 2. App Header (Solid Dark Slate Header across the top)
     m_appHeader = new UI::AppHeader(m_centralContainer);
@@ -993,6 +1015,7 @@ void MainWindow::onTabSwitched(const QString& tid) {
 
     // 2. Switch to target tab
     m_activeTabId = tid;
+    m_canvasWidget->setDocumentId(tid);
     if (m_appHeader && m_appHeader->getTabsBar()) {
         m_appHeader->getTabsBar()->setActiveTab(tid);
     }
@@ -1037,6 +1060,7 @@ void MainWindow::onTabAdded() {
     }
 
     m_activeTabId = tid;
+    m_canvasWidget->setDocumentId(tid);
     m_canvasWidget->getScene().clear();
     m_canvasWidget->getCommandHistory().clear();
     updateStatusInfo();

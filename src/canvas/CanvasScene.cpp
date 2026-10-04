@@ -18,6 +18,8 @@ void CanvasScene::addEntity(std::shared_ptr<CanvasEntity> entity) {
     if (!entity) return;
 
     EntityId id = entity->getId();
+    auto next=m_nextId.load();
+    while(next<=id && !m_nextId.compare_exchange_weak(next,id+1)) {}
     if (m_entities.find(id) != m_entities.end()) {
         m_spatialIndex.remove(m_entities[id].get());
     }
@@ -166,6 +168,7 @@ std::shared_ptr<CanvasEntity> CanvasScene::getEntity(EntityId id) const {
 }
 
 void CanvasScene::clear() {
+    m_lifetime=std::make_shared<int>(0);
     m_spatialIndex.clear();
     m_entities.clear();
     m_connections.clear();

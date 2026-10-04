@@ -43,10 +43,16 @@
 #include <QStandardPaths>
 #include <QDateTime>
 #include <QDir>
+#include <QPointer>
+#include <QUuid>
+#include <QJsonDocument>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <cmath>
 #include <iostream>
 #include <QPlainTextEdit>
 #include "../services/GeminiClient.h"
+#include "../services/BatchImageService.h"
 #include "../services/GraphExecutionEngine.h"
 
 namespace UI {
@@ -552,136 +558,148 @@ void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity
         model,
         ar,
         res,
-        [this, node](bool success, const QString& savedPath, const QString& errorMsg) {
+        [guard=QPointer<CanvasWidget>(this), node](bool success, const QString& savedPath, const QString& errorMsg) {
+            if(!guard || guard->m_scene.getEntity(node->getId())!=node) { node->setGenerating(false); return; }
+            auto* self=guard.data();
             node->setGenerating(false);
             if (success && !savedPath.isEmpty()) {
                 node->setImagePathA(savedPath.toStdString());
                 node->setOutputImagePath(savedPath.toStdString());
-                emit statusMessageChanged("Image generated successfully!");
+                emit self->statusMessageChanged("Image generated successfully!");
             } else {
-                emit statusMessageChanged("Image generation failed: " + errorMsg);
+                emit self->statusMessageChanged("Image generation failed: " + errorMsg);
             }
             node->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-            update();
+            self->m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            self->update();
         }
     );
 }
 
 void CanvasWidget::generateImageEditorForNode(const std::shared_ptr<Canvas::NodeEntity>& node) {
-    if (!node) return;
-
+    if(!node) return;
+    auto& queue=Services::GenerationQueue::instance();
+    if(node->isGenerating()) {
+        const auto batch=QString::fromStdString(node->getProperty("active_batch_id",""));
+        if(!batch.isEmpty()) { Services::BatchImageService::instance().cancel(batch); return; }
+        const auto ids=QString::fromStdString(node->getProperty("active_task_ids", "")).split(';',Qt::SkipEmptyParts);
+        for(const auto& id:ids) queue.cancel(id);
+        return;
+    }
+    QStringList imagesA,imagesB,texts;
+    std::map<int,QString> framePrompts;
+    std::vector<std::shared_ptr<Canvas::ConnectionEntity>> inputs;
+    for(const auto& [id,c]:m_scene.getAllConnections()) if(c && c->getToNodeId()==node->getId()) inputs.push_back(c);
+    std::sort(inputs.begin(),inputs.end(),[](const auto& a,const auto& b){ return a->getId()<b->getId(); });
+    for(const auto& c:inputs) {
+        auto source=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(c->getFromNodeId()));
+        if(!source) continue;
+        if(c->getDataType()==Canvas::PortDataType::Text || c->getDataType()==Canvas::PortDataType::Prompt) {
+            const QString text=QString::fromStdString(source->getContentText());
+            const auto doc=QJsonDocument::fromJson(text.toUtf8());
+            if(doc.isArray() || doc.isObject()) {
+                auto readPrompts=[&framePrompts](const QJsonArray& arr) {
+                    int i=0;
+                    for(const auto& p:arr) { const auto o=p.toObject(); const int frame=o["frameNumber"].toInt(i+1)-1;
+                        if(!o["prompt"].toString().isEmpty()) framePrompts[frame]=o["prompt"].toString(); ++i; }
+                };
+                if(doc.isArray()) readPrompts(doc.array());
+                else { readPrompts(doc.object()["sourcePrompts"].toArray()); readPrompts(doc.object()["modifiedPrompts"].toArray()); }
+            } else if(!text.trimmed().isEmpty()) texts<<text;
+        } else if(c->getDataType()==Canvas::PortDataType::Image) {
+            QStringList paths;
+            if(source->getKind()==Canvas::NodeKind::ImageEditor) for(const auto& p:source->getEditorOutputImages()) if(!p.empty()) paths<<QString::fromStdString(p);
+            if(paths.isEmpty()) for(const auto& p:source->getGeneratedSlicePaths()) if(!p.empty()) paths<<QString::fromStdString(p);
+            if(paths.isEmpty()) paths<<QString::fromStdString(source->getOutputImagePath().empty()?source->getImagePathA():source->getOutputImagePath());
+            auto& dest=c->getToPortId()=="in_image_b"?imagesB:imagesA;
+            for(const auto& p:paths) if(!p.isEmpty()) dest<<p;
+        }
+    }
+    for(int i=0;i<int(node->getEditorInputImages().size());++i) if(node->isEditorInputChecked(i)) imagesA<<QString::fromStdString(node->getEditorInputImages()[i]);
+    if(imagesA.isEmpty() && !node->getImagePathA().empty()) imagesA<<QString::fromStdString(node->getImagePathA());
+    if(!node->getImagePathB().empty()) imagesB<<QString::fromStdString(node->getImagePathB());
+    struct Frame { int index; Services::ImageRequest request; };
+    std::vector<Frame> frames;
+    int count=node->isSequenceMode()?node->getSequenceFrameCount():1;
+    for(int i=0;i<count;++i) {
+        if(node->isSequenceMode() && (!node->isEditorOutputChecked(i) || i<node->getEditorRangeStart()-1 || i>=node->getEditorRangeEnd())) continue;
+        Services::ImageRequest r;
+        r.nodeTitle=QString::fromStdString(node->getTitle())+QString(" / Frame %1").arg(i+1);
+        r.model=QString::fromStdString(node->getModel()); r.aspectRatio=QString::fromStdString(node->getAspectRatio()); r.resolution=QString::fromStdString(node->getResolution());
+        r.maskPath=QString::fromStdString(node->getProperty("editor_mask_path","")); r.outpaint=node->getProperty("enable_outpainting","0")=="1";
+        QString base=QString::fromStdString(node->getContentText());
+        if((node->isSequentialPromptMode() || node->isSequentialEditingWithPrompts()) && framePrompts.contains(i)) base=framePrompts[i];
+        QStringList prompts=texts; if(!base.trimmed().isEmpty()) prompts.prepend(base); r.prompt=prompts.join(", ");
+        if(r.prompt.trimmed().isEmpty()) { emit statusMessageChanged("Enter or connect an image editing prompt."); return; }
+        if(!node->isSequenceMode()) { r.images=imagesA; r.images<<imagesB; }
+        else if(node->isSequentialEditingWithPrompts()) r.images=imagesB;
+        else {
+            if(i<imagesA.size()) r.images<<imagesA[i]; else if(imagesA.size()==1) r.images<<imagesA.first();
+            if(node->isSequentialCombinationMode()) r.images<<imagesB;
+            if(r.images.isEmpty() && !imagesA.isEmpty()) continue;
+        }
+        frames.push_back({i,r});
+    }
+    if(frames.empty()) { emit statusMessageChanged("No frames selected for generation."); return; }
+    if(node->isBatchApiMode()) {
+        QVector<Services::BatchImageItem> items;
+        for(const auto& frame:frames) { Services::BatchImageItem item;item.key=QString("frame-%1").arg(frame.index);item.frame=frame.index;item.request=frame.request;items.push_back(item); }
+        auto& service=Services::BatchImageService::instance();
+        const QString origin=m_documentId,token=QUuid::createUuid().toString(QUuid::WithoutBraces);
+        node->setProperty("generation_token",token.toStdString());
+        const auto id=service.submit(items,QString::fromStdString(node->getTitle()));
+        node->setGenerating(true);node->setProperty("active_batch_id",id.toStdString());
+        QPointer<CanvasWidget> guard(this);
+        auto connection=std::make_shared<QMetaObject::Connection>();
+        *connection=connect(&service,&Services::BatchImageService::itemFinished,this,[guard,node,id,origin,token](const QString& job,int frame,const QString& path,const QString& error) {
+            if(job!=id) return;
+            if(guard && !path.isEmpty()) emit guard->imageResultReady(origin,node->getId(),frame,path,token);
+            if(!path.isEmpty()) { auto outputs=node->getEditorOutputImages();if(frame>=int(outputs.size())) outputs.resize(frame+1);outputs[frame]=path.toStdString();node->setEditorOutputImages(outputs);node->setOutputImagePath(path.toStdString()); }
+            node->setProperty("frame_error_"+std::to_string(frame),error.toStdString());node->markDirty();
+            if(guard && guard->m_scene.getEntity(node->getId())==node) { guard->m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());guard->update(); }
+        });
+        auto finishConnection=std::make_shared<QMetaObject::Connection>();
+        *finishConnection=connect(&service,&Services::BatchImageService::jobFinished,this,[guard,node,id,connection,finishConnection](const QString& job,bool ok) {
+            if(job!=id) return; QObject::disconnect(*connection);QObject::disconnect(*finishConnection);
+            node->setGenerating(false);node->setProperty("active_batch_id","");
+            if(guard) { guard->update();emit guard->statusMessageChanged(ok?"Batch images ready.":"Batch failed; see Task Queue / Batch Jobs."); }
+        });
+        update(); return;
+    }
+    const QString origin=m_documentId, token=QUuid::createUuid().toString(QUuid::WithoutBraces);
+    node->setProperty("generation_token",token.toStdString());
     node->setGenerating(true);
-    node->markDirty();
-    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-    update();
-    emit statusMessageChanged("Generating selected frames in AI Image Editor...");
-
-    // Collect all checked output indices
-    int totalFrames = node->getSequenceFrameCount();
-    std::vector<int> targetFrames;
-    for (int i = 0; i < totalFrames; ++i) {
-        if (node->isEditorOutputChecked(i)) {
-            targetFrames.push_back(i);
-        }
-    }
-    if (targetFrames.empty()) {
-        targetFrames.push_back(0);
-    }
-
-    const auto& inImgs = node->getEditorInputImages();
-    QString prompt = QString::fromStdString(node->getContentText());
-    if (prompt.isEmpty()) {
-        prompt = "cinematic high quality detailed render, masterpiece";
-    }
-    QString model = QString::fromStdString(node->getModel().empty() ? "gemini-3-pro-image-preview" : node->getModel());
-    QString ar = QString::fromStdString(node->getAspectRatio().empty() ? "1:1" : node->getAspectRatio());
-    QString res = QString::fromStdString(node->getResolution().empty() ? "1K" : node->getResolution());
-
-    auto runNext = std::make_shared<std::function<void(size_t)>>();
-    *runNext = [this, node, targetFrames, inImgs, prompt, model, ar, res, runNext](size_t idx) {
-        if (idx >= targetFrames.size()) {
-            node->setGenerating(false);
-            node->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-            update();
-            emit statusMessageChanged(QString("Finished generating %1 frames!").arg(targetFrames.size()));
-            return;
-        }
-
-        int frameIdx = targetFrames[idx];
-        // Select input image for this frame
-        std::string srcImg;
-        if (frameIdx < static_cast<int>(inImgs.size()) && !inImgs[frameIdx].empty() && QFile::exists(QString::fromStdString(inImgs[frameIdx]))) {
-            srcImg = inImgs[frameIdx];
-        } else if (!node->getImagePathA().empty() && QFile::exists(QString::fromStdString(node->getImagePathA()))) {
-            srcImg = node->getImagePathA();
-        }
-
-        if (!srcImg.empty()) {
-            Services::GeminiClient::instance().editImage(
-                QString::fromStdString(srcImg),
-                QString::fromStdString(node->getImagePathB()),
-                prompt,
-                ar,
-                res,
-                false,
-                [this, node, idx, frameIdx, runNext](bool success, const QString& savedPath, const QString& /*err*/) {
-                    if (success && !savedPath.isEmpty()) {
-                        auto outs = node->getEditorOutputImages();
-                        if (frameIdx >= static_cast<int>(outs.size())) {
-                            outs.resize(frameIdx + 1);
-                        }
-                        outs[frameIdx] = savedPath.toStdString();
-                        node->setEditorOutputImages(outs);
-                        node->setOutputImagePath(savedPath.toStdString());
-
-                        if (node->isAutoDownload()) {
-                            QString picDir = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
-                            QString saveDst = picDir + QString("/frame_%1_%2.png").arg(node->getId()).arg(frameIdx + 1);
-                            QFile::copy(savedPath, saveDst);
-                        }
+    auto remaining=std::make_shared<int>(int(frames.size()));
+    auto failures=std::make_shared<int>(0);
+    QPointer<CanvasWidget> guard(this);
+    QStringList ids;
+    for(const auto& frame:frames) {
+        node->setProperty("frame_status_"+std::to_string(frame.index),"queued");
+        const auto id=Services::GeminiClient::instance().submitImage(frame.request,
+            [guard,node,index=frame.index,remaining,failures,origin,token](bool ok,const QString& path,const QString& error) {
+                node->setProperty("frame_status_"+std::to_string(index),ok?"done":"failed");
+                node->setProperty("frame_error_"+std::to_string(index),error.toStdString());
+                if(ok) {
+                    auto outputs=node->getEditorOutputImages(); if(index>=int(outputs.size())) outputs.resize(index+1);
+                    outputs[index]=path.toStdString(); node->setEditorOutputImages(outputs);
+                    node->setOutputImagePath(path.toStdString()); node->addHistoryOutput(path.toStdString());
+                    if(node->isAutoDownload()) {
+                        const auto dir=QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)+"/PromptModifier2"; QDir().mkpath(dir);
+                        QFile::copy(path,dir+"/"+QFileInfo(path).fileName());
                     }
-                    node->markDirty();
-                    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-                    update();
-                    (*runNext)(idx + 1);
-                }
-            );
-        } else {
-            Services::GeminiClient::instance().generateImage(
-                prompt,
-                model,
-                ar,
-                res,
-                [this, node, idx, frameIdx, runNext](bool success, const QString& savedPath, const QString& /*err*/) {
-                    if (success && !savedPath.isEmpty()) {
-                        auto outs = node->getEditorOutputImages();
-                        if (frameIdx >= static_cast<int>(outs.size())) {
-                            outs.resize(frameIdx + 1);
-                        }
-                        outs[frameIdx] = savedPath.toStdString();
-                        node->setEditorOutputImages(outs);
-                        node->setOutputImagePath(savedPath.toStdString());
-
-                        if (node->isAutoDownload()) {
-                            QString picDir = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
-                            QString saveDst = picDir + QString("/frame_%1_%2.png").arg(node->getId()).arg(frameIdx + 1);
-                            QFile::copy(savedPath, saveDst);
-                        }
-                    }
-                    node->markDirty();
-                    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-                    update();
-                    (*runNext)(idx + 1);
-                }
-            );
-        }
-    };
-
-    (*runNext)(0);
+                } else ++*failures;
+                if(--*remaining==0) { node->setGenerating(false); node->setProperty("active_task_ids",""); }
+                node->markDirty();
+                if(guard && ok) emit guard->imageResultReady(origin,node->getId(),index,path,token);
+                if(!guard || guard->m_scene.getEntity(node->getId())!=node) return;
+                guard->m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId()); guard->update();
+                if(*remaining==0) emit guard->statusMessageChanged(QString("Editor finished: %1 failed or cancelled.").arg(*failures));
+            });
+        ids<<id;
+    }
+    node->setProperty("active_task_ids",ids.join(';').toStdString());
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId()); update();
 }
-
 void CanvasWidget::executeChainForNode(const std::shared_ptr<Canvas::NodeEntity>& node) {
     if (!node) return;
     emit statusMessageChanged("Executing AI chain...");
@@ -3276,10 +3294,14 @@ void CanvasWidget::openImageEditorForNode(std::shared_ptr<Canvas::NodeEntity> no
     }
 
     auto* dlg = new ImageEditorModal(imgPath, this);
+    dlg->setGenerationSettings(QString::fromStdString(node->getModel()),QString::fromStdString(node->getAspectRatio()),QString::fromStdString(node->getResolution()));
     dlg->setAttribute(Qt::WA_DeleteOnClose);
     dlg->setModal(false);
     connect(dlg, &QDialog::accepted, this, [this, node, dlg]() {
         if (dlg->isApplied()) {
+            node->setProperty("editor_mask_path",dlg->maskPath().toStdString());
+            if(!dlg->outputPath().isEmpty()) node->setOutputImagePath(dlg->outputPath().toStdString());
+            if(m_scene.getEntity(node->getId())==node) { node->markDirty(); m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId()); update(); }
             emit statusMessageChanged(QString("Inpainting mask applied to: %1").arg(QString::fromStdString(node->getTitle())));
         }
     });

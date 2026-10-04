@@ -1,0 +1,50 @@
+# Матрица актуального объёма
+
+React types.ts содержит 27 NodeType. В C++ имеется отдельный ImageViewer; 3D batch/viewer следует сверять также как режимы ThreeDGenerationNode, а не придумывать enum по имени скриншота. SHA256 текущего React эталона: REACT_BASELINE.json.
+
+Наличие класса/отрисовки не означает перенесённый функционал. Для каждого узла требуется: порты и типизированное распространение данных, все настройки/режимы, UI/состояния, отмена/повтор/ошибки, сохранение/восстановление, undo/буфер, проверки по сценариям.
+
+| React | Текущее состояние и следующий перенос |
+|---|---|
+| TEXT_INPUT | Основа есть; сверить editor, title, порты, буфер и JSON |
+| IMAGE_INPUT | Grid/Crop/Frames/Batch UI есть; сверить реальные outputs и диапазоны, full size/cache |
+| PROMPT_PROCESSOR | Базовый запрос; режимы/инструкции/контекст/теги ещё сверить |
+| VIDEO_PROMPT_PROCESSOR | Отложено с видео |
+| IMAGE_OUTPUT | Общая очередь подключена; Batch, metadata, история в узле, весь UI ещё сверить |
+| VIDEO_OUTPUT | Отложено |
+| PROMPT_ANALYZER | UI есть, специализированное выполнение ещё проверить/перенести |
+| CHARACTER_ANALYZER | Отложено |
+| CHARACTER_GENERATOR | Отложено |
+| CHARACTER_CARD | Отложено |
+| IMAGE_ANALYZER | Базовый vision запрос; структурированный результат/UI ещё перенести |
+| IMAGE_EDITOR | Высший приоритет. Общая очередь/настройки/refs/mask/кадры/inline Batch подключены; полный паритет не достигнут |
+| IMAGE_SEQUENCE_GENERATOR | Специализированная последовательность и outputs ещё переносить |
+| PROMPT_SEQUENCE_EDITOR | UI основы; frame data/edit/merge/export ещё сверить |
+| GEMINI_CHAT | Базовый запрос; разговор/история/системная роль/UI ещё перенести |
+| TRANSLATOR | Базовый запрос; выбор языков/настройки/UI ещё сверить |
+| SCRIPT_GENERATOR | Отложено |
+| SCRIPT_VIEWER | Отложено |
+| NOTE | Сверить note/reference tabs, ссылки, изображения, markdown/буфер |
+| REROUTE_DOT | Сверить маршрутизацию всех типов/циклы/удаление |
+| PROMPT_SANITIZER | Отсутствует явный C++ kind: перенести правила очистки и UI |
+| DATA_READER | Проверить форматы, порты/предпросмотр/ошибки |
+| VIDEO_EDITOR | Отложено |
+| MEDIA_VIEWER | Сверить image/3D разрешённые режимы; видео отложено |
+| DATA_PROTECTION | Перенести реальную обработку данных, не считать UI выполнением |
+| POSE_CREATOR | Отложено |
+| THREE_D_GENERATOR | Новый React контракт; generation/batch preparation/viewer, mesh providers/jobs/assets ещё переносить |
+
+## Общие подсистемы
+
+| Область | Критерий готовности |
+|---|---|
+| Image Editor | inputs A/B, checked indices, range, frame prompt merge, sequence combination/editing, outpaint, aspect fitting, auto crop169, multiple outputs, маски/инструменты, скачивание PNG с metadata, библиотека |
+| Task Queue | native IDs, узел+вкладка+кадр, FIFO/parallel/dependencies, отмена всех фаз, повтор, фильтры, состояние кадра, ошибки/429/timeouts |
+| Batch | Inline + File API, JSONL, key matching, resumed poll, retrieve/cancel/list, частичные ошибки, remote provenance, восстановление в исходный document, UI device filters/изоляция |
+| History | постоянное хранилище, prompt/model/settings/time, full-size preview, поиск/фильтры, restore, download/delete/clear, thumbnail cache |
+| Документы | .pmpx все вкладки, .pmcx один канвас, безопасный legacy import, stable node type/ID, неизвестные поля, атомарная запись, autosave/backups |
+| Canvas | hit testing = render geometry, DPI/zoom, порты, move/resize/selection/pin/collapse/group, title/buttons/shortcuts, undo/redo/copy/paste |
+| Shell | tabs/title, sidebar/docks/search/catalog/settings/help, локализация/тема, библиотека, tray/window/autosave |
+| D3D11 | кэш версий/текстур/миниатюр, освобождение GPU ресурсов, device loss/resize, отсутствие постоянных загрузок/ненужной перерисовки, большие графы |
+
+Пропуски функционала и блокирующие ограничения фиксируются в STATUS.md. Реальные удалённые генерации и визуальная сверка не заменяются зелёной компиляцией.

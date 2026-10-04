@@ -5,6 +5,9 @@
 #include <QMessageBox>
 #include <QBuffer>
 #include <QDir>
+#include <QPointer>
+#include <QUuid>
+#include <QStandardPaths>
 
 namespace UI {
 
@@ -32,6 +35,20 @@ void MaskPaintCanvas::clearMask() {
         m_maskImage.fill(Qt::transparent);
         update();
     }
+}
+
+QImage MaskPaintCanvas::getMask() const {
+    if(m_maskImage.isNull()) return {};
+    QImage mask(m_maskImage.size(),QImage::Format_RGB32);
+    for(int y=0;y<mask.height();++y) {
+        auto* row=reinterpret_cast<QRgb*>(mask.scanLine(y));
+        for(int x=0;x<mask.width();++x) { const int a=qAlpha(m_maskImage.pixel(x,y)); row[x]=qRgb(a,a,a); }
+    }
+    return mask;
+}
+
+void ImageEditorModal::setGenerationSettings(const QString& model,const QString& ratio,const QString& resolution) {
+    m_model=model; m_ratio=ratio; m_resolution=resolution;
 }
 
 QImage MaskPaintCanvas::getCompositeImage() const {
@@ -72,6 +89,7 @@ void MaskPaintCanvas::mouseMoveEvent(QMouseEvent* event) {
         QColor brushColor(0, 210, 255, static_cast<int>(m_brushOpacity * 255));
         if (m_isEraser) {
             p.setCompositionMode(QPainter::CompositionMode_Clear);
+            p.setPen(QPen(Qt::black, m_brushSize, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         } else {
             p.setCompositionMode(QPainter::CompositionMode_SourceOver);
             p.setPen(QPen(brushColor, m_brushSize, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
@@ -218,7 +236,7 @@ void ImageEditorModal::setupUi() {
     m_promptEdit->setPlaceholderText("Describe changes for the masked area (e.g., 'cybernetic glowing mechanical arm')...");
     bottomLayout->addWidget(m_promptEdit, 1);
 
-    m_runInpaintBtn = new QPushButton("⚡ RUN INPAINT (Gemini 2.0)", bottomControls);
+    m_runInpaintBtn = new QPushButton("⚡ RUN INPAINT (Gemini Image)", bottomControls);
     m_runInpaintBtn->setObjectName("primaryBtn");
     connect(m_runInpaintBtn, &QPushButton::clicked, this, &ImageEditorModal::onRunInpaint);
     bottomLayout->addWidget(m_runInpaintBtn);
@@ -271,41 +289,30 @@ void ImageEditorModal::onRunInpaint() {
     }
 
     m_statusLabel->setStyleSheet("color: #38bdf8;");
-    m_statusLabel->setText("⚡ Sending base image + painted mask to Gemini 2.0 Inpainting engine...");
+    m_statusLabel->setText("⚡ Sending base image + painted mask to Gemini Image Inpainting engine...");
     m_runInpaintBtn->setEnabled(false);
 
-    QString maskPath = "";
-    if (m_paintCanvas) {
-        QImage mask = m_paintCanvas->getMask();
-        if (!mask.isNull()) {
-            maskPath = QDir::tempPath() + "/inpaint_mask_temp.png";
-            mask.save(maskPath, "PNG");
-        }
+    const QString dir=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/masks";
+    QDir().mkpath(dir);
+    m_maskPath=dir+"/mask_"+QUuid::createUuid().toString(QUuid::WithoutBraces)+".png";
+    if(!m_paintCanvas->getMask().save(m_maskPath,"PNG")) {
+        m_statusLabel->setText("Cannot save selection mask."); m_runInpaintBtn->setEnabled(true); return;
     }
-
-    Services::GeminiClient::instance().editImage(
-        m_sourcePath,
-        maskPath,
-        p,
-        "1:1",
-        "1K",
-        false,
-        [this](bool success, const QString& outputPath, const QString& msg) {
-            m_runInpaintBtn->setEnabled(true);
-            if (success) {
-                m_statusLabel->setStyleSheet("color: #4ade80;");
-                m_statusLabel->setText("✅ Inpaint succeeded: " + outputPath);
-                m_sourceImage.load(outputPath);
-                m_paintCanvas->setImage(m_sourceImage);
-                m_applied = true;
-            } else {
-                m_statusLabel->setStyleSheet("color: #f87171;");
-                m_statusLabel->setText("❌ Inpaint failed: " + msg);
+    Services::ImageRequest request;
+    request.images<<m_sourcePath; request.maskPath=m_maskPath; request.prompt=p;
+    request.model=m_model; request.aspectRatio=m_ratio; request.resolution=m_resolution; request.nodeTitle="Mask Editor";
+    QPointer<ImageEditorModal> guard(this);
+    m_taskId=Services::GeminiClient::instance().submitImage(request,
+        [guard](bool success,const QString& path,const QString& error) {
+            if(!guard) return;
+            guard->m_taskId.clear(); guard->m_runInpaintBtn->setEnabled(true);
+            guard->m_statusLabel->setText(success?"Image edited: "+path:"Editing failed: "+error);
+            if(success) {
+                guard->m_outputPath=path; guard->m_sourcePath=path; guard->m_sourceImage.load(path);
+                guard->m_paintCanvas->setImage(guard->m_sourceImage); guard->m_applied=true;
             }
-        }
-    );
+        });
 }
-
 void ImageEditorModal::onApplyAndClose() {
     m_applied = true;
     accept();

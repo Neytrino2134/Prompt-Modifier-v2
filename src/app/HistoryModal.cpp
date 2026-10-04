@@ -1,5 +1,6 @@
 #include "HistoryModal.h"
 #include "VectorIcons.h"
+#include "../services/GenerationQueue.h"
 #include <QFileInfo>
 #include <QDateTime>
 #include <QMessageBox>
@@ -32,6 +33,20 @@ HistoryModal::HistoryModal(QWidget* parent)
     );
 
     setupUi();
+    auto reload = [this] {
+        m_items.clear();
+        for(const auto& task:Services::GenerationQueue::instance().history()) {
+            const double seconds=task.started.msecsTo(task.finished)/1000.0;
+            m_items.push_back({task.id,task.prompt,task.model,task.finished.toLocalTime().toString("yyyy-MM-dd HH:mm:ss"),task.output,seconds});
+        }
+        onSearchChanged(m_searchEdit->text());
+    };
+    connect(&Services::GenerationQueue::instance(), &Services::GenerationQueue::changed, this, reload);
+    reload();
+    connect(m_listWidget, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem* item) {
+        const int row=m_listWidget->row(item);
+        if(row>=0 && row<int(m_filteredItems.size())) emit restoreToCanvasRequested(m_filteredItems[row].imagePath,m_filteredItems[row].prompt);
+    });
 }
 
 void HistoryModal::setupUi() {
@@ -154,6 +169,7 @@ void HistoryModal::onSearchChanged(const QString& query) {
 }
 
 void HistoryModal::onClearHistory() {
+    Services::GenerationQueue::instance().clearHistory();
     m_items.clear();
     m_filteredItems.clear();
     refreshList();

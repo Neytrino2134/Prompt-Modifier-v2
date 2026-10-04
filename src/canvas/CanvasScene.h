@@ -17,6 +17,7 @@ class CanvasScene {
 public:
     CanvasScene();
     ~CanvasScene();
+    std::weak_ptr<int> lifetime() const { return m_lifetime; }
 
     // Entity lifecycle
     EntityId generateId();
@@ -81,6 +82,7 @@ private:
     SpatialIndex m_spatialIndex;
     float m_topZOrder{1.0f};
     ChangeCallback m_onSceneChanged;
+    std::shared_ptr<int> m_lifetime{std::make_shared<int>(0)};
 };
 
 } // namespace Canvas

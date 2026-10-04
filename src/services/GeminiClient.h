@@ -13,8 +13,16 @@
 #include <QJsonDocument>
 #include <functional>
 #include <memory>
+#include "GenerationQueue.h"
 
 namespace Services {
+
+struct ImageRequest {
+    QString prompt, model{"gemini-2.5-flash-image"}, aspectRatio{"1:1"}, resolution{"1K"};
+    QStringList images; // References have distinct semantics from the selection mask.
+    QString maskPath, nodeTitle;
+    bool outpaint{false};
+};
 
 class GeminiClient : public QObject {
     Q_OBJECT
@@ -25,6 +33,8 @@ public:
     void setApiKey(const QString& apiKey);
     QString getApiKey() const;
     bool hasApiKey() const;
+    QString submitImage(const ImageRequest& request, GenerationQueue::Done callback);
+    static QJsonObject buildImagePayload(const ImageRequest& request, QString* error);
 
     // Asynchronous AI Operations
     void testConnection(std::function<void(bool success, const QString& message)> callback);
@@ -82,6 +92,7 @@ private:
 
     QString getOutputDir() const;
     QString imageToBase64(const QString& path, QString* outMimeType = nullptr) const;
+    GenerationQueue::Cancel dispatchImage(const ImageRequest& request, GenerationQueue::Done callback);
 
     QNetworkAccessManager m_nam;
     QString m_apiKey;

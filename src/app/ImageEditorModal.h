@@ -30,7 +30,7 @@ public:
     ~MaskPaintCanvas() override = default;
 
     void setImage(const QImage& img);
-    QImage getMask() const { return m_maskImage; }
+    QImage getMask() const;
     QImage getCompositeImage() const;
     void clearMask();
     void setBrushSize(int sz) { m_brushSize = sz; }
@@ -65,6 +65,9 @@ public:
     QString getPrompt() const;
     QImage getGeneratedMask() const;
     bool isApplied() const { return m_applied; }
+    QString outputPath() const { return m_outputPath; }
+    QString maskPath() const { return m_maskPath; }
+    void setGenerationSettings(const QString& model, const QString& aspectRatio, const QString& resolution);
 
 signals:
     void inpaintRequested(const QString& prompt, const QImage& baseImg, const QImage& maskImg);
@@ -81,6 +84,8 @@ private:
     void setupUi();
 
     QString m_sourcePath;
+    QString m_outputPath, m_maskPath, m_taskId;
+    QString m_model{"gemini-2.5-flash-image"}, m_ratio{"1:1"}, m_resolution{"1K"};
     QImage m_sourceImage;
     bool m_applied{false};
 

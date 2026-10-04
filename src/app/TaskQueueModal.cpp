@@ -1,6 +1,9 @@
 #include "TaskQueueModal.h"
 #include <QHeaderView>
 #include <QDateTime>
+#include <QSpinBox>
+#include "../services/GenerationQueue.h"
+#include "../services/BatchImageService.h"
 
 namespace UI {
 
@@ -15,7 +18,8 @@ TaskQueueModal::TaskQueueModal(QWidget* parent)
     refreshTasks();
 
     connect(&m_refreshTimer, &QTimer::timeout, this, &TaskQueueModal::refreshTasks);
-    m_refreshTimer.start(2000);
+    connect(&Services::GenerationQueue::instance(), &Services::GenerationQueue::changed, this, &TaskQueueModal::refreshTasks);
+    connect(&Services::BatchImageService::instance(), &Services::BatchImageService::changed, this, &TaskQueueModal::refreshTasks);
 }
 
 void TaskQueueModal::setupUi() {
@@ -72,7 +76,13 @@ void TaskQueueModal::setupUi() {
     titleLbl->setStyleSheet("font-size: 16px; font-weight: bold; color: #38bdf8;");
     topRow->addWidget(titleLbl);
 
-    topRow->addStretch();
+        topRow->addStretch();
+    topRow->addWidget(new QLabel("Parallel tasks:", this));
+    auto* concurrency = new QSpinBox(this);
+    concurrency->setRange(1, 8);
+    concurrency->setValue(Services::GenerationQueue::instance().concurrency());
+    connect(concurrency, &QSpinBox::valueChanged, this, [](int value) { Services::GenerationQueue::instance().setConcurrency(value); });
+    topRow->addWidget(concurrency);
 
     m_statusSummaryLabel = new QLabel("Queue: Idle (0 active)", this);
     m_statusSummaryLabel->setStyleSheet("color: #94a3b8; font-size: 12px; font-weight: 600;");
@@ -95,7 +105,17 @@ void TaskQueueModal::setupUi() {
     m_tableWidget->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_tableWidget->verticalHeader()->setVisible(false);
 
-    rootLayout->addWidget(m_tableWidget, 1);
+    m_tabs=new QTabWidget(this);
+    m_tabs->addTab(m_tableWidget,"Task Queue");
+    m_batchTable=new QTableWidget(this);
+    m_batchTable->setColumnCount(6);
+    m_batchTable->setHorizontalHeaderLabels({"Job ID","Node / Model","Frames","State","Error","Remote ID"});
+    m_batchTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    m_batchTable->horizontalHeader()->setSectionResizeMode(4,QHeaderView::Stretch);
+    m_batchTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_batchTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_tabs->addTab(m_batchTable,"Batch Jobs");
+    rootLayout->addWidget(m_tabs,1);
 
     // Bottom Action Buttons
     auto* bottomRow = new QHBoxLayout();
@@ -110,6 +130,9 @@ void TaskQueueModal::setupUi() {
     bottomRow->addWidget(m_cancelBtn);
 
     bottomRow->addStretch();
+    auto* refresh=new QPushButton("Refresh Batch Status",this);
+    connect(refresh,&QPushButton::clicked,this,[]{Services::BatchImageService::instance().refresh();});
+    bottomRow->addWidget(refresh);
 
     m_closeBtn = new QPushButton("Close", this);
     connect(m_closeBtn, &QPushButton::clicked, this, &QDialog::accept);
@@ -119,62 +142,47 @@ void TaskQueueModal::setupUi() {
 }
 
 void TaskQueueModal::refreshTasks() {
-    m_tableWidget->setRowCount(0);
-
-    // Sample active/completed tasks list
-    struct TaskData {
-        QString id;
-        QString node;
-        QString type;
-        QString prompt;
-        QString status;
-        QString time;
-    };
-
-    QList<TaskData> tasks = {
-        {"#PM-104", "AI Image Editor (Imagen 3)", "Inpainting Mask", "cyberpunk samurai with glowing katana, neon city rain reflections", "Completed", "01:02:14"},
-        {"#PM-103", "Image Output (Imagen 3)", "Text to Image", "hyperrealistic 8k cinematic portrait, 85mm lens f/1.4", "Completed", "00:58:30"},
-        {"#PM-102", "Translator (Gemini 2.0)", "Text Prompt Translation", "Russian -> English structured image prompt", "Completed", "00:55:10"},
-        {"#PM-101", "Character Analyzer (Vision)", "Trait Extraction", "facial features, outfit, palette extraction from ref", "Completed", "00:52:04"}
-    };
-
-    m_tableWidget->setRowCount(tasks.size());
-
-    for (int r = 0; r < tasks.size(); ++r) {
-        const auto& t = tasks[r];
-        auto* idItem = new QTableWidgetItem(t.id);
-        auto* nodeItem = new QTableWidgetItem(t.node);
-        auto* typeItem = new QTableWidgetItem(t.type);
-        auto* promptItem = new QTableWidgetItem(t.prompt);
-        auto* statusItem = new QTableWidgetItem("✅ " + t.status);
-        statusItem->setForeground(QColor(52, 211, 153));
-        auto* timeItem = new QTableWidgetItem(t.time);
-
-        idItem->setTextAlignment(Qt::AlignCenter);
-        statusItem->setTextAlignment(Qt::AlignCenter);
-        timeItem->setTextAlignment(Qt::AlignCenter);
-
-        m_tableWidget->setItem(r, 0, idItem);
-        m_tableWidget->setItem(r, 1, nodeItem);
-        m_tableWidget->setItem(r, 2, typeItem);
-        m_tableWidget->setItem(r, 3, promptItem);
-        m_tableWidget->setItem(r, 4, statusItem);
-        m_tableWidget->setItem(r, 5, timeItem);
+    const auto& tasks = Services::GenerationQueue::instance().tasks();
+    QString selected;
+    if(auto* item=m_tableWidget->item(m_tableWidget->currentRow(),0)) selected=item->data(Qt::UserRole).toString();
+    m_tableWidget->setRowCount(int(tasks.size()));
+    int running=0,queued=0,finished=0;
+    for(int r=0;r<tasks.size();++r) {
+        const auto& t=tasks[r];
+        if(t.state==Services::TaskState::Running) ++running;
+        else if(t.state==Services::TaskState::Queued) ++queued;
+        else ++finished;
+        QStringList values{t.id.left(8), t.node.isEmpty()?t.model:t.node+" / "+t.model, t.kind,
+            t.prompt, Services::GenerationQueue::stateName(t.state), t.created.toLocalTime().toString("MM-dd HH:mm:ss")};
+        for(int col=0;col<values.size();++col) {
+            auto* item=new QTableWidgetItem(values[col]);
+            item->setToolTip(col==4?t.error:values[col]);
+            if(col==0) item->setData(Qt::UserRole,t.id);
+            if(col==4) item->setForeground(t.state==Services::TaskState::Completed?QColor("#34d399"):
+                (t.state==Services::TaskState::Failed?QColor("#f87171"):QColor("#94a3b8")));
+            m_tableWidget->setItem(r,col,item);
+        }
+        if(t.id==selected) m_tableWidget->selectRow(r);
     }
-
-    m_statusSummaryLabel->setText(QString("Queue: Idle (4 completed, 0 pending)"));
+    m_statusSummaryLabel->setText(QString("%1 running / %2 queued / %3 finished").arg(running).arg(queued).arg(finished));
+    const auto& jobs=Services::BatchImageService::instance().jobs();
+    QString batchSelected;
+    if(auto* item=m_batchTable->item(m_batchTable->currentRow(),0)) batchSelected=item->data(Qt::UserRole).toString();
+    m_batchTable->setRowCount(int(jobs.size()));
+    for(int r=0;r<jobs.size();++r) {
+        const auto& j=jobs[r];
+        QStringList values{j.id.left(8),j.title,QString::number(j.items.size()),j.state,j.error,j.remoteName};
+        for(int c=0;c<values.size();++c) { auto* item=new QTableWidgetItem(values[c]);item->setToolTip(values[c]);item->setData(Qt::UserRole,j.id);m_batchTable->setItem(r,c,item); }
+        if(j.id==batchSelected) m_batchTable->selectRow(r);
+    }
 }
-
-void TaskQueueModal::onClearFinished() {
-    m_tableWidget->setRowCount(0);
-    m_statusSummaryLabel->setText("Queue: Empty");
-}
-
+void TaskQueueModal::onClearFinished() { Services::GenerationQueue::instance().clearFinished(); }
 void TaskQueueModal::onCancelSelected() {
-    int row = m_tableWidget->currentRow();
-    if (row >= 0) {
-        m_tableWidget->removeRow(row);
+    if(m_tabs->currentIndex()==1) {
+        if(auto* item=m_batchTable->item(m_batchTable->currentRow(),0)) Services::BatchImageService::instance().cancel(item->data(Qt::UserRole).toString());
+        return;
     }
+    auto* item=m_tableWidget->item(m_tableWidget->currentRow(),0);
+    if(item) Services::GenerationQueue::instance().cancel(item->data(Qt::UserRole).toString());
 }
-
 } // namespace UI

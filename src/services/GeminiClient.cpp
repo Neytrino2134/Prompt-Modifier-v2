@@ -8,6 +8,10 @@
 #include <QImage>
 #include <QBuffer>
 #include <QUrlQuery>
+#include <QPointer>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QUuid>
 
 namespace Services {
 
@@ -374,258 +378,102 @@ void GeminiClient::sendChatMessage(
     });
 }
 
-void GeminiClient::generateImage(
-    const QString& prompt,
-    const QString& model,
-    const QString& aspectRatio,
-    const QString& resolution,
-    std::function<void(bool success, const QString& savedImagePath, const QString& errorMsg)> callback
-) {
-    if (!hasApiKey()) {
-        QString err = "Gemini API key is required. Please set it in Settings.";
-        LogService::instance().logWarning("Image Gen", err);
-        if (callback) callback(false, "", err);
-        return;
-    }
+void GeminiClient::generateImage(const QString& prompt, const QString& model,
+    const QString& aspectRatio, const QString& resolution, GenerationQueue::Done callback) {
+    ImageRequest r; r.prompt=prompt; r.model=model; r.aspectRatio=aspectRatio; r.resolution=resolution;
+    submitImage(r,std::move(callback));
+}
 
-    if (prompt.trimmed().isEmpty()) {
-        QString err = "Prompt cannot be empty for image generation.";
-        LogService::instance().logWarning("Image Gen", err);
-        if (callback) callback(false, "", err);
-        return;
-    }
+void GeminiClient::editImage(const QString& source, const QString& reference,
+    const QString& prompt, const QString& ratio, const QString& resolution, bool outpaint,
+    GenerationQueue::Done callback) {
+    ImageRequest r; r.prompt=prompt; r.images<<source;
+    if(!reference.isEmpty()) r.images<<reference;
+    r.aspectRatio=ratio; r.resolution=resolution; r.outpaint=outpaint;
+    submitImage(r,std::move(callback));
+}
 
-    // Format aspect ratio: 1:1, 16:9, 9:16, 4:3, 3:4, 21:9
-    QString ar = aspectRatio;
-    if (ar.contains("16:9")) ar = "16:9";
-    else if (ar.contains("9:16")) ar = "9:16";
-    else if (ar.contains("4:3")) ar = "4:3";
-    else if (ar.contains("3:4")) ar = "3:4";
-    else if (ar.contains("21:9")) ar = "21:9";
-    else ar = "1:1";
-
-    // Determine target model
-    // Standard Gemini 2.5 Flash Image is the primary reliable model for Google AI Studio API keys
-    QString targetModel = model.trimmed();
-    if (targetModel.isEmpty() || targetModel == "imagen-3.0-generate-002") {
-        targetModel = "gemini-2.5-flash-image";
-    }
-
-    emit requestStarted("Generating image via Gemini AI...");
-    LogService::instance().logInfo("Image Gen", QString("Starting generation with model '%1' [AR: %2, Res: %3]: '%4'")
-        .arg(targetModel, ar, resolution, prompt.left(70)));
-
-    QUrl url(QString("https://generativelanguage.googleapis.com/v1beta/models/%1:generateContent?key=%2")
-        .arg(targetModel, m_apiKey));
-
-    QNetworkRequest req(url);
-    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-
-    QJsonObject root;
-    QJsonArray contents;
-    QJsonObject contentObj;
+QJsonObject GeminiClient::buildImagePayload(const ImageRequest& r, QString* error) {
+    auto fail=[error](const QString& message) { if(error) *error=message; return QJsonObject{}; };
+    if(error) error->clear();
+    if(r.prompt.trimmed().isEmpty()) return fail("Image prompt cannot be empty.");
+    if(r.images.size()>14) return fail("Too many reference images (maximum 14).");
     QJsonArray parts;
-    QJsonObject partObj;
-    partObj["text"] = prompt;
-    parts.append(partObj);
-    contentObj["parts"] = parts;
-    contents.append(contentObj);
-    root["contents"] = contents;
-
-    QJsonObject genConfig;
-    QJsonArray responseModalities;
-    responseModalities.append("IMAGE");
-    genConfig["responseModalities"] = responseModalities;
-
+    auto appendImage=[&parts](const QString& path) {
+        QImage image(path);
+        if(image.isNull()) return false;
+        QByteArray bytes; QBuffer buffer(&bytes); buffer.open(QIODevice::WriteOnly);
+        if(!image.save(&buffer,"PNG")) return false;
+        parts.append(QJsonObject{{"inlineData",QJsonObject{{"mimeType","image/png"},{"data",QString::fromLatin1(bytes.toBase64())}}}});
+        return true;
+    };
+    for(const auto& path:r.images) if(!appendImage(path)) return fail("Cannot decode reference image: "+path);
+    QString prompt=r.prompt;
+    if(!r.maskPath.isEmpty()) {
+        if(r.images.isEmpty()) return fail("A mask requires a source image.");
+        parts.append(QJsonObject{{"text","The next image is an edit selection mask, not a style reference. White marks the editable region; black marks areas to preserve. Apply the requested change only inside the white region."}});
+        if(!appendImage(r.maskPath)) return fail("Cannot decode mask: "+r.maskPath);
+    }
+    if(r.outpaint) prompt+=" Expand the canvas seamlessly preserving the original subject and lighting.";
+    parts.append(QJsonObject{{"text",prompt}});
+    QJsonObject config{{"responseModalities",QJsonArray{"TEXT","IMAGE"}}};
     QJsonObject imageConfig;
-    imageConfig["aspectRatio"] = ar;
-    if (!resolution.isEmpty()) {
-        imageConfig["imageSize"] = resolution;
-    }
-    genConfig["imageConfig"] = imageConfig;
-    root["generationConfig"] = genConfig;
-
-    QNetworkReply* reply = m_nam.post(req, QJsonDocument(root).toJson());
-    connect(reply, &QNetworkReply::finished, [this, reply, prompt, targetModel, callback]() {
-        reply->deleteLater();
-        QByteArray resData = reply->readAll();
-
-        if (reply->error() == QNetworkReply::NoError) {
-            QJsonDocument doc = QJsonDocument::fromJson(resData);
-            QJsonArray candidates = doc.object()["candidates"].toArray();
-            
-            for (const auto& candVal : candidates) {
-                QJsonObject candObj = candVal.toObject();
-                QJsonArray partsArr = candObj["content"].toObject()["parts"].toArray();
-                for (const auto& pVal : partsArr) {
-                    QJsonObject pObj = pVal.toObject();
-                    if (pObj.contains("inlineData")) {
-                        QString b64 = pObj["inlineData"].toObject()["data"].toString();
-                        if (!b64.isEmpty()) {
-                            QByteArray imgBytes = QByteArray::fromBase64(b64.toLatin1());
-                            QString savePath = QString("%1/generated_%2.png")
-                                .arg(getOutputDir())
-                                .arg(QDateTime::currentMSecsSinceEpoch());
-                            
-                            QFile out(savePath);
-                            if (out.open(QIODevice::WriteOnly)) {
-                                out.write(imgBytes);
-                                out.close();
-                                emit requestFinished("Image generation", true);
-                                LogService::instance().logSuccess("Image Gen", QString("Image generated successfully! Saved to: %1 (%2 KB)")
-                                    .arg(savePath).arg(imgBytes.size() / 1024));
-                                if (callback) callback(true, savePath, "");
-                                return;
-                            }
-                        }
-                    }
-                }
-            }
-
-            emit requestFinished("Image generation", false);
-            QString err = "No image data returned in model response.";
-            LogService::instance().logWarning("Image Gen", err, QString::fromUtf8(resData));
-            if (callback) callback(false, "", err);
-        } else {
-            QString err = reply->errorString();
-            if (!resData.isEmpty()) {
-                QJsonDocument doc = QJsonDocument::fromJson(resData);
-                if (doc.isObject() && doc.object().contains("error")) {
-                    err = doc.object()["error"].toObject()["message"].toString();
-                }
-            }
-
-            emit requestFinished("Image generation", false);
-            LogService::instance().logError("Image Gen", QString("Image generation failed (%1): %2").arg(targetModel, err), QString::fromUtf8(resData));
-            if (callback) callback(false, "", "Generation failed: " + err);
-        }
-    });
+    if(!r.aspectRatio.isEmpty() && r.aspectRatio!="Auto" && r.aspectRatio!="auto") imageConfig["aspectRatio"]=r.aspectRatio;
+    // Flash 2.5 supports aspect ratio, but not configurable imageSize.
+    if(!r.resolution.isEmpty() && !r.model.contains("2.5-flash-image")) imageConfig["imageSize"]=r.resolution;
+    if(!imageConfig.isEmpty()) config["imageConfig"]=imageConfig;
+    return {{"contents",QJsonArray{QJsonObject{{"role","user"},{"parts",parts}}}}, {"generationConfig",config}};
 }
 
-void GeminiClient::editImage(
-    const QString& sourceImagePath,
-    const QString& styleOrMaskPath,
-    const QString& editPrompt,
-    const QString& aspectRatio,
-    const QString& resolution,
-    bool outpaint,
-    std::function<void(bool success, const QString& savedImagePath, const QString& errorMsg)> callback
-) {
-    if (!hasApiKey()) {
-        if (callback) callback(false, "", "Gemini API key is required.");
-        return;
-    }
-
-    QString mimeA;
-    QString b64A = imageToBase64(sourceImagePath, &mimeA);
-    if (b64A.isEmpty()) {
-        if (callback) callback(false, "", "Source image (Slot A) is required for editing.");
-        return;
-    }
-
-    emit requestStarted("AI Image Editing / Inpainting in progress...");
-    LogService::instance().logInfo("Image Edit", QString("Editing image: '%1'").arg(editPrompt.left(60)));
-
-    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=" + m_apiKey);
-    QNetworkRequest req(url);
-    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-
-    QJsonObject root;
-    QJsonArray contents;
-    QJsonObject contentObj;
-    QJsonArray parts;
-
-    // Slot A Part
-    QJsonObject partA;
-    QJsonObject inlineA;
-    inlineA["mimeType"] = mimeA;
-    inlineA["data"] = b64A;
-    partA["inlineData"] = inlineA;
-    parts.append(partA);
-
-    // Slot B Part (Optional style/mask)
-    if (!styleOrMaskPath.isEmpty()) {
-        QString mimeB;
-        QString b64B = imageToBase64(styleOrMaskPath, &mimeB);
-        if (!b64B.isEmpty()) {
-            QJsonObject partB;
-            QJsonObject inlineB;
-            inlineB["mimeType"] = mimeB;
-            inlineB["data"] = b64B;
-            partB["inlineData"] = inlineB;
-            parts.append(partB);
-        }
-    }
-
-    // Prompt Instruction Part
-    QString fullPrompt = editPrompt;
-    if (outpaint) {
-        fullPrompt += " Expand the canvas boundaries outward seamlessly matching the scene background and lighting (outpainting).";
-    }
-    QJsonObject textPart;
-    textPart["text"] = fullPrompt.isEmpty() ? "Modify and enhance image quality, preserve main subjects." : fullPrompt;
-    parts.append(textPart);
-
-    contentObj["parts"] = parts;
-    contents.append(contentObj);
-    root["contents"] = contents;
-
-    // Generation Config requesting image output
-    QJsonObject genConfig;
-    QJsonArray responseModalities;
-    responseModalities.append("IMAGE");
-    genConfig["responseModalities"] = responseModalities;
-    root["generationConfig"] = genConfig;
-
-    QNetworkReply* reply = m_nam.post(req, QJsonDocument(root).toJson());
-    connect(reply, &QNetworkReply::finished, [this, reply, callback]() {
-        reply->deleteLater();
-        QByteArray resData = reply->readAll();
-
-        if (reply->error() == QNetworkReply::NoError) {
-            QJsonDocument doc = QJsonDocument::fromJson(resData);
-            QJsonArray candidates = doc.object()["candidates"].toArray();
-            if (!candidates.isEmpty()) {
-                QJsonArray partsArr = candidates[0].toObject()["content"].toObject()["parts"].toArray();
-                for (const auto& pVal : partsArr) {
-                    QJsonObject pObj = pVal.toObject();
-                    if (pObj.contains("inlineData")) {
-                        QString b64 = pObj["inlineData"].toObject()["data"].toString();
-                        if (!b64.isEmpty()) {
-                            QByteArray imgBytes = QByteArray::fromBase64(b64.toLatin1());
-                            QString savePath = QString("%1/edited_%2.png")
-                                .arg(getOutputDir())
-                                .arg(QDateTime::currentMSecsSinceEpoch());
-                            
-                            QFile out(savePath);
-                            if (out.open(QIODevice::WriteOnly)) {
-                                out.write(imgBytes);
-                                out.close();
-                                emit requestFinished("Image editing", true);
-                                LogService::instance().logSuccess("Image Edit", QString("Edited image saved: %1").arg(savePath));
-                                if (callback) callback(true, savePath, "");
-                                return;
-                            }
-                        }
-                    }
-                }
-            }
-            emit requestFinished("Image editing", false);
-            LogService::instance().logWarning("Image Edit", "No edited image returned by the model.");
-            if (callback) callback(false, "", "No edited image returned by the model.");
-        } else {
-            QString err = reply->errorString();
-            if (!resData.isEmpty()) {
-                QJsonDocument doc = QJsonDocument::fromJson(resData);
-                if (doc.isObject() && doc.object().contains("error")) {
-                    err = doc.object()["error"].toObject()["message"].toString();
-                }
-            }
-            emit requestFinished("Image editing", false);
-            LogService::instance().logError("Image Edit", "Edit failed: " + err, QString::fromUtf8(resData));
-            if (callback) callback(false, "", "Edit failed: " + err);
-        }
-    });
+QString GeminiClient::submitImage(const ImageRequest& request, GenerationQueue::Done callback) {
+    ImageRequest r=request;
+    if(r.model.isEmpty() || r.model=="imagen-3.0-generate-002") r.model="gemini-2.5-flash-image";
+    GenerationTask t; t.node=r.nodeTitle; t.model=r.model; t.prompt=r.prompt;
+    t.kind=r.images.isEmpty()?"Image generation":(!r.maskPath.isEmpty()?"Masked editing":"Image editing");
+    return GenerationQueue::instance().enqueue(t,[this,r](GenerationQueue::Done done) {
+        return dispatchImage(r,std::move(done));
+    },std::move(callback));
 }
 
+GenerationQueue::Cancel GeminiClient::dispatchImage(const ImageRequest& r, GenerationQueue::Done callback) {
+    if(!hasApiKey()) { callback(false,{},"Gemini API key is required."); return {}; }
+    QString error; const auto payload=buildImagePayload(r,&error);
+    if(!error.isEmpty()) { callback(false,{},error); return {}; }
+    if(!QRegularExpression("^[a-zA-Z0-9._-]+$").match(r.model).hasMatch()) {
+        callback(false,{},"Invalid model identifier."); return {};
+    }
+    QNetworkRequest req(QUrl("https://generativelanguage.googleapis.com/v1beta/models/"+r.model+":generateContent"));
+    req.setRawHeader("x-goog-api-key",m_apiKey.toUtf8());
+    req.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");
+    req.setTransferTimeout(180000);
+    emit requestStarted("Image generation / editing");
+    QNetworkReply* reply=m_nam.post(req,QJsonDocument(payload).toJson(QJsonDocument::Compact));
+    connect(reply,&QNetworkReply::finished,this,[this,reply,callback] {
+        const QByteArray bytes=reply->readAll(); const auto doc=QJsonDocument::fromJson(bytes);
+        const auto obj=doc.object(); reply->deleteLater();
+        QString error;
+        if(reply->error()!=QNetworkReply::NoError) {
+            error=obj["error"].toObject()["message"].toString(reply->errorString());
+        } else {
+            for(const auto& candidate:obj["candidates"].toArray()) {
+                for(const auto& part:candidate.toObject()["content"].toObject()["parts"].toArray()) {
+                    const auto p=part.toObject(); const auto data=p.contains("inlineData")?p["inlineData"].toObject():p["inline_data"].toObject();
+                    const QByteArray raw=QByteArray::fromBase64(data["data"].toString().toLatin1());
+                    QImage image=QImage::fromData(raw);
+                    if(image.isNull()) continue;
+                    const QString path=getOutputDir()+"/image_"+QUuid::createUuid().toString(QUuid::WithoutBraces)+".png";
+                    QSaveFile file(path);
+                    if(file.open(QIODevice::WriteOnly) && image.save(&file,"PNG") && file.commit()) {
+                        emit requestFinished("Image generation / editing",true); callback(true,path,{}); return;
+                    }
+                    error="Cannot save generated image: "+file.errorString();
+                }
+            }
+            if(error.isEmpty()) error="No valid image returned. "+obj["promptFeedback"].toObject()["blockReason"].toString();
+        }
+        emit requestFinished("Image generation / editing",false); callback(false,{},error);
+    });
+    QPointer<QNetworkReply> guard(reply);
+    return [guard] { if(guard && !guard->isFinished()) guard->abort(); };
+}
 } // namespace Services

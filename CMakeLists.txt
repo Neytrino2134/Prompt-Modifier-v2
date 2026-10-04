@@ -8,6 +8,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
+if(MSVC AND DEFINED PM_MSVC_SHOWINCLUDES_PREFIX)
+    set(CMAKE_CL_SHOWINCLUDES_PREFIX "${PM_MSVC_SHOWINCLUDES_PREFIX}")
+endif()
 
 if(NOT DEFINED CMAKE_PREFIX_PATH)
     set(CMAKE_PREFIX_PATH "D:/Qt/6.8.2/msvc2022_64")
@@ -95,6 +98,10 @@ set(SOURCES
     src/rendering/NodeUiRenderer.h
     src/rendering/NodeUiRenderer.cpp
     src/services/GeminiClient.h
+    src/services/GenerationQueue.h
+    src/services/GenerationQueue.cpp
+    src/services/BatchImageService.h
+    src/services/BatchImageService.cpp
     src/services/GeminiClient.cpp
     src/services/GraphExecutionEngine.h
     src/services/GraphExecutionEngine.cpp
@@ -124,6 +131,33 @@ set(SOURCES
 )
 
 add_executable(${PROJECT_NAME} ${SOURCES})
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(GenerationQueueTests tests/GenerationQueueTests.cpp src/services/GenerationQueue.h src/services/GenerationQueue.cpp)
+    target_include_directories(GenerationQueueTests PRIVATE src)
+    target_link_libraries(GenerationQueueTests PRIVATE Qt6::Core)
+    if(MSVC)
+        target_compile_options(GenerationQueueTests PRIVATE /utf-8)
+    endif()
+    add_test(NAME generation_queue_lifecycle COMMAND GenerationQueueTests)
+    add_executable(ImageContractTests tests/ImageContractTests.cpp
+        src/services/GeminiClient.cpp src/services/GeminiClient.h
+        src/services/GenerationQueue.cpp src/services/GenerationQueue.h
+        src/services/BatchImageService.cpp src/services/BatchImageService.h
+        src/services/LogService.cpp src/services/LogService.h
+        src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp src/canvas/NodeEntity.cpp
+        src/canvas/NodeFactory.cpp src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
+        src/canvas/SpatialIndex.cpp src/serialization/SceneSerializer.cpp)
+    target_include_directories(ImageContractTests PRIVATE src)
+    target_link_libraries(ImageContractTests PRIVATE Qt6::Core Qt6::Gui Qt6::Network)
+    if(MSVC)
+        target_compile_options(ImageContractTests PRIVATE /utf-8)
+        target_compile_definitions(ImageContractTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    endif()
+    add_test(NAME image_and_document_contracts COMMAND ImageContractTests)
+    set_tests_properties(image_and_document_contracts PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    set_tests_properties(generation_queue_lifecycle PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+endif()
 
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
