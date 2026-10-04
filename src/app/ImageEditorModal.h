@@ -19,6 +19,7 @@
 #include <QPainter>
 #include <memory>
 #include <functional>
+#include <QVector>
 
 namespace UI {
 
@@ -33,6 +34,9 @@ public:
     QImage getMask() const;
     QImage getCompositeImage() const;
     void clearMask();
+    void setMask(const QImage& mask);
+    void undoMask();
+    void redoMask();
     void setBrushSize(int sz) { m_brushSize = sz; }
     void setEraser(bool isEraser) { m_isEraser = isEraser; }
     void setBrushOpacity(float op) { m_brushOpacity = op; }
@@ -45,6 +49,9 @@ protected:
 
 private:
     void paintBrushStroke(const QPoint& pos);
+    void rememberMask();
+    void trimHistory();
+    QVector<QImage> m_undo, m_redo;
 
     QImage m_sourceImage;
     QImage m_maskImage;
@@ -66,8 +73,11 @@ public:
     QImage getGeneratedMask() const;
     bool isApplied() const { return m_applied; }
     QString outputPath() const { return m_outputPath; }
+    QString sourcePath() const { return m_sourcePath; }
     QString maskPath() const { return m_maskPath; }
     void setGenerationSettings(const QString& model, const QString& aspectRatio, const QString& resolution);
+    void setInitialMask(const QString& path);
+    void setInitialPrompt(const QString& prompt);
 
 signals:
     void inpaintRequested(const QString& prompt, const QImage& baseImg, const QImage& maskImg);

@@ -1,16 +1,20 @@
 #include "services/BatchImageService.h"
 #include "services/ImageEditorPlan.h"
 #include "services/ImageProcessing.h"
+#include "services/PreviewImageCache.h"
 #include "serialization/SceneSerializer.h"
 #include "canvas/NodeFactory.h"
-#include <QCoreApplication>
+#include <QApplication>
+#include <QMouseEvent>
+#include "app/ImageEditorModal.h"
+#include "canvas/EditorCanvasPaging.h"
 #include <QTemporaryDir>
 #include <QImage>
 #include <iostream>
 #include <stdexcept>
 static void check(bool ok,const char* message) { if(!ok) throw std::runtime_error(message); }
 int main(int argc,char** argv) {
-    QCoreApplication app(argc,argv);
+    QApplication app(argc,argv);
     try {
         QTemporaryDir dir; QImage image(16,12,QImage::Format_RGB32);image.fill(Qt::white);
         const auto path=dir.path()+"/image.png";check(image.save(path),"fixture write failed");
@@ -71,6 +75,29 @@ int main(int argc,char** argv) {
         QImage mask(8,8,QImage::Format_RGB32);mask.fill(Qt::white);const auto maskPath=dir.path()+"/mask.png";mask.save(maskPath);
         Services::ImageRequest masked;masked.prompt="Edit";masked.images<<path;masked.maskPath=maskPath;
         Services::GeminiClient::buildImagePayload(masked,&error);check(!error.isEmpty(),"mismatched mask accepted");
+        editor->setSequenceFrameCount(64);editor->setEditorInputImages(std::vector<std::string>(25,"fixture"));
+        Canvas::EditorCanvasPaging::turn(*editor,false,1);check(Canvas::EditorCanvasPaging::index(*editor,false,0)==12,"input paging lost index");
+        Canvas::EditorCanvasPaging::turn(*editor,true,5);check(Canvas::EditorCanvasPaging::index(*editor,true,3)==63,"last output frame inaccessible");
+        Canvas::EditorCanvasPaging::turn(*editor,true,1);check(Canvas::EditorCanvasPaging::page(*editor,true)==5,"output page exceeded limit");
+        editor->setProperty("editor_source_bank","B");check(Canvas::EditorCanvasPaging::page(*editor,false)==0 && Canvas::EditorCanvasPaging::inputs(*editor).front()=="reference","A/B pages or sources mixed");
+        const double gridY=editor->getHeaderHeight()+38;
+        check(Canvas::EditorCanvasPaging::inputCell(*editor,{11,gridY+2})==0 && Canvas::EditorCanvasPaging::inputCell(*editor,{103,gridY+2})==-1,"input hit geometry disagrees with cell gap");
+        UI::MaskPaintCanvas painter;painter.setImage(image);painter.setBrushSize(5);painter.setBrushOpacity(1);
+        QMouseEvent press(QEvent::MouseButtonPress,QPointF(8,6),QPointF(8,6),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+        QMouseEvent release(QEvent::MouseButtonRelease,QPointF(8,6),QPointF(8,6),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
+        QApplication::sendEvent(&painter,&press);QApplication::sendEvent(&painter,&release);
+        check(qGray(painter.getMask().pixel(8,6))>240 && painter.getMask().size()==image.size(),"mask brush or size contract failed");
+        painter.undoMask();check(qGray(painter.getMask().pixel(8,6))==0,"mask undo failed");painter.redoMask();check(qGray(painter.getMask().pixel(8,6))>240,"mask redo failed");
+        painter.clearMask();check(qGray(painter.getMask().pixel(8,6))==0,"mask clear failed");painter.undoMask();check(qGray(painter.getMask().pixel(8,6))>240,"clear was not undoable");
+        auto painted=painter.getMask();painter.setMask(painted);check(painter.getMask()==painted,"saved mask did not round trip");
+        editor->setProperty("editor_source_bank","A");editor->setSequenceFrameCount(3);editor->setEditorRangeEnd(3);editor->setEditorInputImages({"first","second","third"});editor->setEditorInputChecked(1,true);
+        editor->setProperty("editor_mask_source","second");editor->setProperty("editor_mask_frame","1");editor->setProperty("editor_mask_path","mask.png");
+        plan=Services::ImageEditorPlan::build(*editor,{},"test");check(plan.frames.size()==3 && plan.frames[0].request.maskPath.isEmpty() && plan.frames[1].request.maskPath=="mask.png" && plan.frames[2].request.maskPath.isEmpty(),"mask leaked to other frames");
+        Services::PreviewImageCache previews;
+        check(!previews.get(path,100).isNull(),"preview decode failed");const auto reads=previews.decodeCount();
+        previews.get(path,100);check(previews.decodeCount()==reads,"repaint decoded the original again");
+        QImage replacement(32,24,QImage::Format_RGB32);replacement.fill(Qt::blue);replacement.save(path);
+        check(previews.get(path,100).size()==replacement.size() && previews.decodeCount()==reads+1,"changed image reused stale preview");
         scene.clear();check(lifetime.expired(),"clear did not invalidate old graph execution");
         const auto saved=Serialization::SceneSerializer::serializeToByteArray(loaded,loadedCamera);
         check(!Serialization::SceneSerializer::deserializeFromByteArray("{\"version\":3}",loaded,loadedCamera),"invalid canvas accepted");

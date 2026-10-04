@@ -18,14 +18,17 @@
 namespace UI {
 QWidget* ImageEditorSettingsDialog::imageList(const QString& title,const std::vector<std::string>& images,bool checked,QListWidget** target) {
     auto* page=new QWidget(this);auto* layout=new QVBoxLayout(page);
-    auto* list=new QListWidget(page);*target=list;list->setSelectionMode(QAbstractItemView::ExtendedSelection);layout->addWidget(list,1);
+    auto* list=new QListWidget(page);*target=list;list->setSelectionMode(QAbstractItemView::ExtendedSelection);list->setDragDropMode(QAbstractItemView::InternalMove);list->setDefaultDropAction(Qt::MoveAction);layout->addWidget(list,1);
     auto add=[list,checked](const QString& path,bool selected) {
         auto* item=new QListWidgetItem(QFileInfo(path).fileName(),list);item->setData(Qt::UserRole,path);item->setToolTip(path);
         if(checked)item->setCheckState(selected?Qt::Checked:Qt::Unchecked);
     };
     for(int i=0;i<int(images.size());++i)add(QString::fromStdString(images[i]),!checked || m_node->isEditorInputChecked(i));
     auto* row=new QHBoxLayout();auto* browse=new QPushButton("Add images",page);auto* remove=new QPushButton("Remove selected",page);
-    row->addWidget(browse);row->addWidget(remove);row->addStretch();layout->addLayout(row);
+    auto* up=new QPushButton("Move up",page);auto* down=new QPushButton("Move down",page);
+    connect(up,&QPushButton::clicked,this,[list]{const int row=list->currentRow();if(row>0){auto* item=list->takeItem(row);list->insertItem(row-1,item);list->setCurrentItem(item);}});
+    connect(down,&QPushButton::clicked,this,[list]{const int row=list->currentRow();if(row>=0 && row+1<list->count()){auto* item=list->takeItem(row);list->insertItem(row+1,item);list->setCurrentItem(item);}});
+    row->addWidget(browse);row->addWidget(remove);row->addWidget(up);row->addWidget(down);row->addStretch();layout->addLayout(row);
     connect(browse,&QPushButton::clicked,this,[this,title,add]{for(const auto& file:QFileDialog::getOpenFileNames(this,title,{},"Images (*.png *.jpg *.jpeg *.webp *.bmp)"))add(file,true);});
     connect(remove,&QPushButton::clicked,this,[list]{for(auto* item:list->selectedItems())delete item;});
     return page;
@@ -98,7 +101,16 @@ void ImageEditorSettingsDialog::apply() {
     m_node->setTitle(m_title->text().toStdString());m_node->setContentText(m_prompt->toPlainText().toStdString());m_node->setModel(m_model->currentText().toStdString());m_node->setAspectRatio(m_ratio->currentText().toStdString());m_node->setResolution(m_resolution->currentText().toStdString());
     m_node->setSequenceMode(m_sequence->isChecked());m_node->setSequentialCombinationMode(m_sequence->isChecked() && m_combine->isChecked());m_node->setSequentialPromptMode(m_sequence->isChecked() && m_framePrompt->isChecked());m_node->setSequentialEditingWithPrompts(m_sequence->isChecked() && m_editPrompt->isChecked());
     m_node->setSequenceFrameCount(m_count->value());m_node->setEditorRangeStart(m_start->value());m_node->setEditorRangeEnd(m_end->value());m_node->setBatchApiMode(m_batch->isChecked());m_node->setAutoDownload(m_autoSave->isChecked());
-    m_node->setProperty("enable_aspect_ratio",m_fit->isChecked()?"1":"0");m_node->setProperty("enable_outpainting",m_outpaint->isChecked()?"1":"0");m_node->setProperty("outpaint",m_outpaint->isChecked()?"true":"false");m_node->setProperty("auto_crop_169",m_crop->isChecked()?"1":"0");m_node->setProperty("outpainting_prompt",m_outpaintTemplate->text().toStdString());m_node->setProperty("editor_mask_path",m_mask->text().toStdString());
+    m_node->setProperty("enable_aspect_ratio",m_fit->isChecked()?"1":"0");m_node->setProperty("enable_outpainting",m_outpaint->isChecked()?"1":"0");m_node->setProperty("outpaint",m_outpaint->isChecked()?"true":"false");m_node->setProperty("auto_crop_169",m_crop->isChecked()?"1":"0");m_node->setProperty("outpainting_prompt",m_outpaintTemplate->text().toStdString());const auto oldMask=m_node->getProperty("editor_mask_path","");m_node->setProperty("editor_mask_path",m_mask->text().toStdString());
+    if(oldMask!=m_mask->text().toStdString())m_node->setProperty("editor_mask_source","");
+    else {
+        const auto source=m_node->getProperty("editor_mask_source","");
+        if(!source.empty()) {
+            const auto found=std::find(a.begin(),a.end(),source);
+            if(found!=a.end())m_node->setProperty("editor_mask_frame",std::to_string(std::distance(a.begin(),found)));
+            else m_node->setProperty("editor_mask_path","");
+        }
+    }
     QJsonObject prompts;for(int i=0;i<64;++i){m_node->setEditorOutputChecked(i,m_prompts->item(i,0)->checkState()==Qt::Checked);const auto text=m_prompts->item(i,2)->text();if(!text.trimmed().isEmpty())prompts[QString::number(i)]=text;}
     m_node->setProperty("editor_frame_prompts",QJsonDocument(prompts).toJson(QJsonDocument::Compact).toStdString());m_node->markDirty();accept();
 }

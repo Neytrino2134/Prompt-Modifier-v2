@@ -22,6 +22,7 @@ MaskPaintCanvas::MaskPaintCanvas(QWidget* parent)
 
 void MaskPaintCanvas::setImage(const QImage& img) {
     m_sourceImage = img;
+    m_undo.clear();m_redo.clear();m_maskImage={};
     if (!m_sourceImage.isNull()) {
         m_maskImage = QImage(m_sourceImage.size(), QImage::Format_ARGB32_Premultiplied);
         m_maskImage.fill(Qt::transparent);
@@ -32,11 +33,28 @@ void MaskPaintCanvas::setImage(const QImage& img) {
 
 void MaskPaintCanvas::clearMask() {
     if (!m_maskImage.isNull()) {
+        rememberMask();
         m_maskImage.fill(Qt::transparent);
         update();
     }
 }
 
+void MaskPaintCanvas::trimHistory() {
+    const qint64 size=m_maskImage.sizeInBytes();
+    const int count=size>0?std::clamp(int((128LL*1024*1024)/size),1,12):12;
+    while(m_undo.size()+m_redo.size()>count) {if(m_undo.size()>1)m_undo.removeFirst();else if(!m_redo.isEmpty())m_redo.removeFirst();else break;}
+}
+void MaskPaintCanvas::rememberMask() {m_redo.clear();m_undo.push_back(m_maskImage);trimHistory();}
+void MaskPaintCanvas::undoMask() {if(m_undo.isEmpty())return;m_redo.push_back(m_maskImage);m_maskImage=m_undo.takeLast();update();}
+void MaskPaintCanvas::redoMask() {if(m_redo.isEmpty())return;m_undo.push_back(m_maskImage);m_maskImage=m_redo.takeLast();update();}
+void MaskPaintCanvas::setMask(const QImage& mask) {
+    if(mask.isNull() || mask.size()!=m_sourceImage.size())return;
+    m_maskImage=QImage(mask.size(),QImage::Format_ARGB32_Premultiplied);
+    for(int y=0;y<mask.height();++y)for(int x=0;x<mask.width();++x)m_maskImage.setPixelColor(x,y,QColor(0,210,255,qGray(mask.pixel(x,y))));
+    m_undo.clear();m_redo.clear();update();
+}
+void ImageEditorModal::setInitialMask(const QString& path) {if(m_paintCanvas)m_paintCanvas->setMask(QImage(path));}
+void ImageEditorModal::setInitialPrompt(const QString& prompt) {if(m_promptEdit)m_promptEdit->setText(prompt);}
 QImage MaskPaintCanvas::getMask() const {
     if(m_maskImage.isNull()) return {};
     QImage mask(m_maskImage.size(),QImage::Format_RGB32);
@@ -78,7 +96,8 @@ void MaskPaintCanvas::paintEvent(QPaintEvent* /*event*/) {
 }
 
 void MaskPaintCanvas::mousePressEvent(QMouseEvent* event) {
-    if (event->button() == Qt::LeftButton) {
+    if (event->button() == Qt::LeftButton && !m_maskImage.isNull()) {
+        rememberMask();
         m_isDrawing = true;
         m_lastPos = event->pos();
         paintBrushStroke(event->pos());
@@ -183,6 +202,10 @@ void ImageEditorModal::setupUi() {
     });
     topLayout->addWidget(m_eraserBtn);
 
+    auto* undo=new QPushButton("Undo",topControls);auto* redo=new QPushButton("Redo",topControls);
+    undo->setShortcut(QKeySequence::Undo);redo->setShortcut(QKeySequence::Redo);
+    connect(undo,&QPushButton::clicked,this,[this]{m_paintCanvas->undoMask();});connect(redo,&QPushButton::clicked,this,[this]{m_paintCanvas->redoMask();});
+    topLayout->addWidget(undo);topLayout->addWidget(redo);
     // Brush Size Slider
     topLayout->addWidget(new QLabel("Size:", topControls));
     m_brushSizeSlider = new QSlider(Qt::Horizontal, topControls);
@@ -313,12 +336,13 @@ void ImageEditorModal::onRunInpaint() {
             guard->m_statusLabel->setText(success?"Image edited: "+path:"Editing failed: "+error);
             if(success) {
                 guard->m_outputPath=path; guard->m_sourcePath=path; guard->m_sourceImage.load(path);
-                guard->m_paintCanvas->setImage(guard->m_sourceImage); guard->m_applied=true;
+                guard->m_paintCanvas->setImage(guard->m_sourceImage); guard->m_maskPath.clear(); guard->m_applied=true;
             }
         });
 }
 void ImageEditorModal::onApplyAndClose() {
-    if(m_maskPath.isEmpty()) {
+    if(!m_taskId.isEmpty()) {m_statusLabel->setText("Wait for generation or cancel before applying.");return;}
+    {
         const auto dir=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/masks";
         QDir().mkpath(dir);m_maskPath=dir+"/mask_"+QUuid::createUuid().toString(QUuid::WithoutBraces)+".png";
         if(!getGeneratedMask().save(m_maskPath,"PNG")) {m_statusLabel->setText("Cannot save mask.");return;}

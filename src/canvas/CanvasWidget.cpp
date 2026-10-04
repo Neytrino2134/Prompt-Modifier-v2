@@ -4,6 +4,7 @@
 
 #include "CanvasWidget.h"
 #include "NodeFactory.h"
+#include "EditorCanvasPaging.h"
 #include "../commands/EntityCommands.h"
 #include "../commands/ConnectionCommands.h"
 #include "../debug/BenchmarkGenerator.h"
@@ -1303,18 +1304,25 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         float inHdrY = contentY;
                         float inHdrH = 26.0f;
                         if (localY >= inHdrY && localY <= inHdrY + inHdrH) {
+                            const QPointF local(localX,localY);
+                            if(Canvas::EditorCanvasPaging::bank(inHdrY).contains(local)) {
+                                hitNode->setProperty("editor_source_bank",Canvas::EditorCanvasPaging::sourceB(*hitNode)?"A":"B");update();return;
+                            }
+                            if(Canvas::EditorCanvasPaging::previous(leftX+136,inHdrY).contains(local) || Canvas::EditorCanvasPaging::next(leftX+136,inHdrY).contains(local)) {
+                                Canvas::EditorCanvasPaging::turn(*hitNode,false,Canvas::EditorCanvasPaging::next(leftX+136,inHdrY).contains(local)?1:-1);update();return;
+                            }
+                            if(hitNode->isGenerating())return;
                             float iconX = leftX + leftW - 20.0f;
                             if (localX >= iconX - 44.0f && localX <= iconX - 24.0f) {
                                 // Add/Paste images from files
                                 QStringList files = QFileDialog::getOpenFileNames(this, "Select Images for Input Grid", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
                                 if (!files.isEmpty()) {
-                                    auto curImgs = hitNode->getEditorInputImages();
+                                    auto curImgs = Canvas::EditorCanvasPaging::editableInputs(*hitNode);
                                     for (const auto& f : files) {
-                                        if (curImgs.size() < 12) curImgs.push_back(f.toStdString());
+                                        if (curImgs.size() < Canvas::EditorCanvasPaging::limit) {if(!Canvas::EditorCanvasPaging::sourceB(*hitNode))hitNode->setEditorInputChecked(int(curImgs.size()),true);curImgs.push_back(f.toStdString());}
                                     }
-                                    hitNode->setEditorInputImages(curImgs);
-                                    if (!curImgs.empty()) hitNode->setImagePathA(curImgs[0]);
-                                    if (curImgs.size() > 1) hitNode->setImagePathB(curImgs[1]);
+                                    if(Canvas::EditorCanvasPaging::sourceB(*hitNode)) {hitNode->setEditorInputImagesB(curImgs);if(!curImgs.empty())hitNode->setImagePathB(curImgs[0]);}
+                                    else {hitNode->setEditorInputImages(curImgs);if(!curImgs.empty())hitNode->setImagePathA(curImgs[0]);}
                                     hitNode->markDirty();
                                     m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                                     update();
@@ -1322,12 +1330,12 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                 }
                                 return;
                             } else if (localX >= iconX - 22.0f && localX <= iconX - 4.0f) {
-                                emit statusMessageChanged("Input ports linked to sequence pipeline");
+                                openNodeInspector(hitNode);
                                 return;
                             } else if (localX >= iconX && localX <= iconX + 18.0f) {
-                                hitNode->clearEditorInputImages();
-                                hitNode->setImagePathA("");
-                                hitNode->setImagePathB("");
+                                if(Canvas::EditorCanvasPaging::sourceB(*hitNode)) {hitNode->setEditorInputImagesB({});hitNode->setImagePathB("");}
+                                else {hitNode->clearEditorInputImages();hitNode->setImagePathA("");for(int i=0;i<64;++i)hitNode->setEditorInputChecked(i,true);}
+                                hitNode->setProperty(Canvas::EditorCanvasPaging::key(*hitNode,false),"0");
                                 hitNode->markDirty();
                                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                                 update();
@@ -1348,12 +1356,13 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         if (localY >= inGridY && localY <= inGridY + inGridH) {
                             int c = std::clamp(static_cast<int>((localX - leftX) / (slotW + slotGap)), 0, inCols - 1);
                             int r = std::clamp(static_cast<int>((localY - inGridY) / (slotH + slotGap)), 0, inRows - 1);
-                            int slotIdx = r * inCols + c;
+                            int slotIdx = Canvas::EditorCanvasPaging::inputCell(*hitNode,QPointF(localX,localY));
+                            if(slotIdx<0 || slotIdx>=Canvas::EditorCanvasPaging::limit || hitNode->isGenerating())return;
                             float sx = leftX + c * (slotW + slotGap);
                             float sy = inGridY + r * (slotH + slotGap);
 
                             // Checkbox click (top-left 16x16)
-                            if (localX <= sx + 18.0f && localY <= sy + 18.0f) {
+                            if (!Canvas::EditorCanvasPaging::sourceB(*hitNode) && localX <= sx + 18.0f && localY <= sy + 18.0f) {
                                 hitNode->setEditorInputChecked(slotIdx, !hitNode->isEditorInputChecked(slotIdx));
                                 hitNode->markDirty();
                                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
@@ -1362,12 +1371,14 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                             }
 
                             // Slot Body Click: if empty browse, if filled select or prepare drag
-                            auto inImgs = hitNode->getEditorInputImages();
+                            auto inImgs = Canvas::EditorCanvasPaging::editableInputs(*hitNode);
                             std::string existingPath = (slotIdx < static_cast<int>(inImgs.size())) ? inImgs[slotIdx] : "";
-                            if (existingPath.empty() && slotIdx == 0) existingPath = hitNode->getImagePathA();
+                            if (existingPath.empty() && slotIdx == 0) existingPath = Canvas::EditorCanvasPaging::fallback(*hitNode);
 
                             if (!existingPath.empty() && QFile::exists(QString::fromStdString(existingPath))) {
-                                hitNode->setSelectedSourceFrameIndex(slotIdx);
+                                if(Canvas::EditorCanvasPaging::sourceB(*hitNode))hitNode->setProperty("editor_selected_b_index",std::to_string(slotIdx));
+                                else hitNode->setSelectedSourceFrameIndex(slotIdx);
+                                hitNode->setProperty("editor_drag_source",Canvas::EditorCanvasPaging::sourceB(*hitNode)?"B":"A");
                                 m_dragImageStartPos = event->pos();
                                 m_dragImageCandidateNodeId = hitNode->getId();
                                 emit statusMessageChanged(QString("Selected input slot #%1").arg(slotIdx + 1));
@@ -1378,9 +1389,8 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                         inImgs.resize(slotIdx + 1);
                                     }
                                     inImgs[slotIdx] = selFile.toStdString();
-                                    hitNode->setEditorInputImages(inImgs);
-                                    if (slotIdx == 0) hitNode->setImagePathA(selFile.toStdString());
-                                    if (slotIdx == 1) hitNode->setImagePathB(selFile.toStdString());
+                                    if(Canvas::EditorCanvasPaging::sourceB(*hitNode)) {hitNode->setEditorInputImagesB(inImgs);if(slotIdx==0)hitNode->setImagePathB(selFile.toStdString());}
+                                    else {hitNode->setEditorInputImages(inImgs);hitNode->setEditorInputChecked(slotIdx,true);if(slotIdx==0)hitNode->setImagePathA(selFile.toStdString());}
                                     hitNode->markDirty();
                                     m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                                     update();
@@ -1465,6 +1475,10 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         float outHdrY = contentY;
                         float outHdrH = 26.0f;
                         if (localY >= outHdrY && localY <= outHdrY + outHdrH) {
+                            const QPointF local(localX,localY);
+                            if(Canvas::EditorCanvasPaging::previous(rightX+340,outHdrY).contains(local) || Canvas::EditorCanvasPaging::next(rightX+340,outHdrY).contains(local)) {
+                                Canvas::EditorCanvasPaging::turn(*hitNode,true,Canvas::EditorCanvasPaging::next(rightX+340,outHdrY).contains(local)?1:-1);update();return;
+                            }
                             if (localX >= rightX + rightW - 86.0f) {
                                 hitNode->clearEditorOutputImages();
                                 hitNode->setOutputImagePath("");
@@ -1506,7 +1520,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                 // Apply range check
                                 int rS = hitNode->getEditorRangeStart();
                                 int rE = hitNode->getEditorRangeEnd();
-                                int totalFrames = hitNode->getSequenceFrameCount();
+                                int totalFrames = Canvas::EditorCanvasPaging::outputCount(*hitNode);
                                 for (int i = 0; i < totalFrames; ++i) {
                                     hitNode->setEditorOutputChecked(i, (i + 1 >= rS && i + 1 <= rE));
                                 }
@@ -1523,7 +1537,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                             float tStartX = rightX + rightW - (8 * (tBtnW + tBtnGap)) - 4.0f;
                             if (localX >= tStartX) {
                                 int tIdx = static_cast<int>((localX - tStartX) / (tBtnW + tBtnGap));
-                                int totalFrames = hitNode->getSequenceFrameCount();
+                                int totalFrames = Canvas::EditorCanvasPaging::outputCount(*hitNode);
                                 switch (tIdx) {
                                     case 0: { // Select all [✓]
                                         for (int i = 0; i < totalFrames; ++i) hitNode->setEditorOutputChecked(i, true);
@@ -1691,12 +1705,12 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         float outGap = 6.0f;
                         float cardW = (rightW - (outCols - 1) * outGap) / static_cast<float>(outCols);
                         float cardH = (outGridH - (outRows - 1) * outGap) / static_cast<float>(outRows);
-                        int totalFrames = hitNode->getSequenceFrameCount();
+                        int totalFrames = Canvas::EditorCanvasPaging::outputCount(*hitNode);
 
                         if (localY >= outGridY && localY <= outGridY + outGridH) {
                             int c = std::clamp(static_cast<int>((localX - rightX) / (cardW + outGap)), 0, outCols - 1);
                             int r = std::clamp(static_cast<int>((localY - outGridY) / (cardH + outGap)), 0, outRows - 1);
-                            int cardIdx = r * outCols + c;
+                            int cardIdx = Canvas::EditorCanvasPaging::index(*hitNode,true,r * outCols + c);
                             if (cardIdx < totalFrames) {
                                 float cx = rightX + c * (cardW + outGap);
                                 float cy = outGridY + r * (cardH + outGap);
@@ -1712,6 +1726,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 
                                 // Card body click: select card and prepare drag or view
                                 hitNode->setEditorSelectedOutputIndex(cardIdx);
+                                hitNode->setProperty("editor_drag_source","output");
                                 const auto& outs = hitNode->getEditorOutputImages();
                                 std::string cardImg = (cardIdx < static_cast<int>(outs.size())) ? outs[cardIdx] : "";
                                 if (cardImg.empty() && cardIdx == 0) cardImg = hitNode->getOutputImagePath();
@@ -1721,9 +1736,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                     m_dragImageCandidateNodeId = hitNode->getId();
                                     emit statusMessageChanged(QString("Selected output frame #%1").arg(cardIdx + 1));
                                 } else {
-                                    // Empty card clicked -> trigger single generation
-                                    hitNode->setEditorOutputChecked(cardIdx, true);
-                                    generateImageEditorForNode(hitNode);
+                                    emit statusMessageChanged(QString("Selected empty frame #%1; use Run to generate selected frames.").arg(cardIdx+1));
                                 }
                                 hitNode->markDirty();
                                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
@@ -2302,6 +2315,13 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
             auto candNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(dragNodeId));
             if (candNode) {
                 std::string imgPath = !candNode->getOutputImagePath().empty() ? candNode->getOutputImagePath() : candNode->getImagePathA();
+                if(candNode->getKind()==Canvas::NodeKind::ImageEditor) {
+                    const auto bank=candNode->getProperty("editor_drag_source","output");
+                    const auto& images=bank=="output"?candNode->getEditorOutputImages():(bank=="B"?candNode->getEditorInputImagesB():candNode->getEditorInputImages());
+                    const int index=bank=="output"?candNode->getEditorSelectedOutputIndex():(bank=="B"?QString::fromStdString(candNode->getProperty("editor_selected_b_index","0")).toInt():candNode->getSelectedSourceFrameIndex());
+                    imgPath=index>=0 && index<int(images.size())?images[index]:"";
+                    if(imgPath.empty() && index==0)imgPath=bank=="output"?candNode->getOutputImagePath():(bank=="B"?candNode->getImagePathB():candNode->getImagePathA());
+                }
                 if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
                     auto* drag = new QDrag(this);
                     auto* mimeData = new QMimeData();
@@ -2443,6 +2463,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         if (node) {
             float minW = (node->getKind() == Canvas::NodeKind::TextInput) ? 380.0f : ((node->getKind() == Canvas::NodeKind::ImageOutput) ? 360.0f : 220.0f);
             float minH = (node->getKind() == Canvas::NodeKind::TextInput) ? 240.0f : ((node->getKind() == Canvas::NodeKind::ImageOutput) ? 460.0f : (node->getHeaderHeight() + 70.0f));
+            if(node->getKind()==Canvas::NodeKind::ImageEditor) {minW=1040.0f;minH=700.0f;}
             float newW = std::max(minW, m_resizeInitialBounds.width + dx);
             float newH = std::max(minH, m_resizeInitialBounds.height + dy);
 
@@ -3235,7 +3256,17 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
                 }
 
                 if (node->getKind() == Canvas::NodeKind::ImageEditor) {
-                    openImageEditorForNode(node);
+                    if(localX>=402) {
+                        const auto& images=node->getEditorOutputImages();const int frame=node->getEditorSelectedOutputIndex();
+                        const auto path=QString::fromStdString(frame>=0 && frame<int(images.size())?images[frame]:(frame==0?node->getOutputImagePath():""));
+                        if(!path.isEmpty()){auto* viewer=new ImageViewerModal(path,this);viewer->setAttribute(Qt::WA_DeleteOnClose);viewer->show();}
+                    } else if(Canvas::EditorCanvasPaging::inputCell(*node,QPointF(localX,localY))>=0) {
+                        if(Canvas::EditorCanvasPaging::sourceB(*node)) {
+                            const int index=Canvas::EditorCanvasPaging::inputCell(*node,QPointF(localX,localY));const auto& inputs=Canvas::EditorCanvasPaging::inputs(*node);
+                            const auto path=QString::fromStdString(index<int(inputs.size())?inputs[index]:(index==0?node->getImagePathB():""));
+                            if(!path.isEmpty()){auto* viewer=new ImageViewerModal(path,this);viewer->setAttribute(Qt::WA_DeleteOnClose);viewer->show();}
+                        } else openImageEditorForNode(node);
+                    } else openNodeInspector(node);
                     return;
                 } else if (node->getKind() == Canvas::NodeKind::ImageViewer || node->getKind() == Canvas::NodeKind::ImageInput || node->getKind() == Canvas::NodeKind::MediaViewer) {
                     if (!node->getImagePathA().empty() && QFile::exists(QString::fromStdString(node->getImagePathA()))) {
@@ -3261,22 +3292,29 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
 
 void CanvasWidget::openImageEditorForNode(std::shared_ptr<Canvas::NodeEntity> node) {
     if (!node) return;
-    QString imgPath = QString::fromStdString(node->getImagePathA());
+    if(node->isGenerating()) {emit statusMessageChanged("Stop node generation before editing its mask.");return;}
+    const int frame=std::clamp(node->getSelectedSourceFrameIndex(),0,63);
+    const auto& sources=node->getEditorInputImages();
+    QString imgPath=QString::fromStdString(frame<int(sources.size())?sources[frame]:(frame==0?node->getImagePathA():""));
     if (imgPath.isEmpty() || !QFile::exists(imgPath)) {
         imgPath = QFileDialog::getOpenFileName(this, "Select Base Image for Inpainting", "", "Image Files (*.png *.jpg *.jpeg *.webp)");
         if (imgPath.isEmpty()) return;
-        node->setImagePathA(imgPath.toStdString());
-        node->markDirty();
     }
 
     auto* dlg = new ImageEditorModal(imgPath, this);
     dlg->setGenerationSettings(QString::fromStdString(node->getModel()),QString::fromStdString(node->getAspectRatio()),QString::fromStdString(node->getResolution()));
+    dlg->setInitialPrompt(QString::fromStdString(node->getContentText()));
+    if(node->getProperty("editor_mask_source","")==imgPath.toStdString())dlg->setInitialMask(QString::fromStdString(node->getProperty("editor_mask_path","")));
     dlg->setAttribute(Qt::WA_DeleteOnClose);
     dlg->setModal(false);
-    connect(dlg, &QDialog::accepted, this, [this, node, dlg]() {
+    connect(dlg, &QDialog::accepted, this, [this, node, dlg, frame, imgPath]() {
         if (dlg->isApplied()) {
+            if(node->isGenerating())return;
+            auto inputs=node->getEditorInputImages();if(frame>=int(inputs.size()))inputs.resize(frame+1);inputs[frame]=dlg->sourcePath().toStdString();node->setEditorInputImages(inputs);if(frame==0)node->setImagePathA(dlg->sourcePath().toStdString());
             node->setProperty("editor_mask_path",dlg->maskPath().toStdString());
-            if(!dlg->outputPath().isEmpty()) node->setOutputImagePath(dlg->outputPath().toStdString());
+            node->setProperty("editor_mask_frame",std::to_string(frame));node->setProperty("editor_mask_source",dlg->sourcePath().toStdString());
+            if(!dlg->getPrompt().isEmpty())node->setContentText(dlg->getPrompt().toStdString());
+            if(!dlg->outputPath().isEmpty()) {auto outputs=node->getEditorOutputImages();if(frame>=int(outputs.size()))outputs.resize(frame+1);outputs[frame]=dlg->outputPath().toStdString();node->setEditorOutputImages(outputs);node->setOutputImagePath(dlg->outputPath().toStdString());node->addHistoryOutput(dlg->outputPath().toStdString());}
             if(m_scene.getEntity(node->getId())==node) { node->markDirty(); m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId()); update(); }
             emit statusMessageChanged(QString("Inpainting mask applied to: %1").arg(QString::fromStdString(node->getTitle())));
         }
@@ -3854,21 +3892,22 @@ void CanvasWidget::dropEvent(QDropEvent* event) {
                 event->acceptProposedAction();
                 return;
             } else if (hitNode->getKind() == Canvas::NodeKind::ImageEditor) {
-                float localX = dropWorld.x - hitNode->getBounds().x;
-                float nw = hitNode->getBounds().width;
-                if (localX < nw * 0.5f) {
-                    hitNode->setImagePathA(pathStd);
-                    emit statusMessageChanged("Loaded source image into Slot A");
-                } else {
-                    hitNode->setImagePathB(pathStd);
-                    emit statusMessageChanged("Loaded style image into Slot B");
+                if(hitNode->isGenerating()) {event->ignore();return;}
+                const QPointF local(dropWorld.x-hitNode->getBounds().x,dropWorld.y-hitNode->getBounds().y);
+                int slot=Canvas::EditorCanvasPaging::inputCell(*hitNode,local);
+                if(slot<0) {event->ignore();return;}
+                auto images=Canvas::EditorCanvasPaging::editableInputs(*hitNode);
+                int added=0;
+                for(const auto& file:files) {
+                    if(slot>=Canvas::EditorCanvasPaging::limit)break;
+                    if(slot>=int(images.size()))images.resize(slot+1);
+                    if(!Canvas::EditorCanvasPaging::sourceB(*hitNode))hitNode->setEditorInputChecked(slot,true);
+                    images[slot++]=file.toStdString();++added;
                 }
-                hitNode->markDirty();
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                m_imageLoader.queueLoad(hitNode->getId(), pathStd, true);
-                update();
-                event->acceptProposedAction();
-                return;
+                if(Canvas::EditorCanvasPaging::sourceB(*hitNode)) {hitNode->setEditorInputImagesB(images);if(!images.empty())hitNode->setImagePathB(images.front());}
+                else {hitNode->setEditorInputImages(images);if(!images.empty())hitNode->setImagePathA(images.front());}
+                update();emit statusMessageChanged(QString("Loaded %1 images into source %2").arg(added).arg(Canvas::EditorCanvasPaging::sourceB(*hitNode)?"B":"A"));
+                event->acceptProposedAction();return;
             } else if (hitNode->getKind() == Canvas::NodeKind::ImageOutput) {
                 hitNode->setImagePathA(pathStd);
                 hitNode->setOutputImagePath(pathStd);

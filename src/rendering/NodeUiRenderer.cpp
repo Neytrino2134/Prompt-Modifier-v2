@@ -1,4 +1,6 @@
 #include "NodeUiRenderer.h"
+#include "canvas/EditorCanvasPaging.h"
+#include "services/PreviewImageCache.h"
 #include "app/Application.h"
 #include <QPainter>
 #include <QPainterPath>
@@ -1068,14 +1070,20 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
 
             p.setFont(makeNodeFont(8.0f, QFont::Bold));
             p.setPen(QColor(241, 245, 249));
-            p.drawText(QRectF(leftX + 8, inHdrY, 120, inHdrH), Qt::AlignVCenter | Qt::AlignLeft, "🖼️ Input Images");
+            p.drawText(QRectF(leftX + 8, inHdrY, 120, inHdrH), Qt::AlignVCenter | Qt::AlignLeft, Canvas::EditorCanvasPaging::sourceB(node) ? "Input B ▾" : "Input A ▾");
+            auto drawPage=[&](float x,float y,bool output) {
+                p.setPen(QColor(148,163,184));p.drawText(Canvas::EditorCanvasPaging::previous(x,y),Qt::AlignCenter,"◀");
+                p.drawText(Canvas::EditorCanvasPaging::next(x,y),Qt::AlignCenter,"▶");
+                p.drawText(Canvas::EditorCanvasPaging::label(x,y),Qt::AlignCenter,QString("%1 / %2").arg(Canvas::EditorCanvasPaging::page(node,output)+1).arg(Canvas::EditorCanvasPaging::pageCount(node,output)));
+            };
+            drawPage(leftX+136,inHdrY,false);
 
             // Input header action icons [📄] [🔗] [🔄]
             float iconX = leftX + leftW - 20.0f;
             p.setFont(makeNodeFont(8.0f));
             p.setPen(QColor(148, 163, 184));
             p.drawText(QRectF(iconX - 44.0f, inHdrY, 18, inHdrH), Qt::AlignCenter, "📄");
-            p.drawText(QRectF(iconX - 22.0f, inHdrY, 18, inHdrH), Qt::AlignCenter, "🔗");
+            p.drawText(QRectF(iconX - 22.0f, inHdrY, 18, inHdrH), Qt::AlignCenter, "⚙");
             p.drawText(QRectF(iconX, inHdrY, 18, inHdrH), Qt::AlignCenter, "🔄");
 
             // 2. Input Thumbnails Grid (4 columns x 3 rows = 12 slots)
@@ -1087,22 +1095,23 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             float slotH = 58.0f;
             float inGridH = inRows * slotH + (inRows - 1) * slotGap;
 
-            const auto& inImgs = node.getEditorInputImages();
+            const auto& inImgs = Canvas::EditorCanvasPaging::inputs(node);
             for (int r = 0; r < inRows; ++r) {
                 for (int c = 0; c < inCols; ++c) {
-                    int slotIdx = r * inCols + c;
+                    int slotIdx = Canvas::EditorCanvasPaging::index(node,false,r * inCols + c);
+                    if(slotIdx>=Canvas::EditorCanvasPaging::limit)continue;
                     float sx = leftX + c * (slotW + slotGap);
                     float sy = inGridY + r * (slotH + slotGap);
                     QRectF slotRect(sx, sy, slotW, slotH);
 
-                    bool isChecked = node.isEditorInputChecked(slotIdx);
+                    bool isChecked = Canvas::EditorCanvasPaging::sourceB(node) || node.isEditorInputChecked(slotIdx);
                     bool hasImg = (slotIdx < static_cast<int>(inImgs.size()) && !inImgs[slotIdx].empty() && QFile::exists(QString::fromStdString(inImgs[slotIdx])));
                     // Source B has its own reference list; it is never an A frame.
                     std::string sPath;
                     if (hasImg) {
                         sPath = inImgs[slotIdx];
-                    } else if (slotIdx == 0 && !node.getImagePathA().empty() && QFile::exists(QString::fromStdString(node.getImagePathA()))) {
-                        sPath = node.getImagePathA();
+                    } else if (slotIdx == 0 && !Canvas::EditorCanvasPaging::fallback(node).empty() && QFile::exists(QString::fromStdString(Canvas::EditorCanvasPaging::fallback(node)))) {
+                        sPath = Canvas::EditorCanvasPaging::fallback(node);
                         hasImg = true;
 
                     }
@@ -1112,19 +1121,19 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
                     p.drawRoundedRect(slotRect, 4.0, 4.0);
 
                     if (hasImg) {
-                        QImage simg(QString::fromStdString(sPath));
+                        QImage simg=Services::PreviewImageCache::instance().get(QString::fromStdString(sPath),int(std::max(slotRect.width(),slotRect.height())*p.worldTransform().m11()*p.device()->devicePixelRatioF()));
                         if (!simg.isNull()) {
                             p.save();
                             QPainterPath sc;
                             sc.addRoundedRect(slotRect.adjusted(1, 1, -1, -1), 3.0, 3.0);
                             p.setClipPath(sc);
-                            QImage scaled = simg.scaled(slotRect.size().toSize(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+                            QSizeF scaled = QSizeF(simg.size()).scaled(slotRect.size(), Qt::KeepAspectRatioByExpanding);
                             QRectF str(
                                 slotRect.x() + (slotRect.width() - scaled.width()) * 0.5f,
                                 slotRect.y() + (slotRect.height() - scaled.height()) * 0.5f,
                                 scaled.width(), scaled.height()
                             );
-                            p.drawImage(str, scaled);
+                            p.drawImage(str, simg);
                             p.restore();
                         }
                     } else {
@@ -1137,8 +1146,8 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
                     QRectF chkBox(sx + 3.0f, sy + 3.0f, 12.0f, 12.0f);
                     p.setPen(QPen(QColor(71, 85, 105), 1.0));
                     p.setBrush(isChecked ? QColor(2, 132, 199) : QColor(15, 23, 42, 200));
-                    p.drawRoundedRect(chkBox, 2.0, 2.0);
-                    if (isChecked) {
+                    if(!Canvas::EditorCanvasPaging::sourceB(node)) p.drawRoundedRect(chkBox, 2.0, 2.0);
+                    if (isChecked && !Canvas::EditorCanvasPaging::sourceB(node)) {
                         p.setPen(QPen(Qt::white, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
                         p.drawLine(QPointF(chkBox.left() + 2.5, chkBox.top() + 6.0), QPointF(chkBox.left() + 5.0, chkBox.top() + 9.0));
                         p.drawLine(QPointF(chkBox.left() + 5.0, chkBox.top() + 9.0), QPointF(chkBox.left() + 9.5, chkBox.top() + 3.0));
@@ -1191,7 +1200,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             // Subtitle
             p.setFont(makeNodeFont(6.5f));
             p.setPen(node.isBatchApiMode() ? QColor(56, 189, 248) : QColor(100, 116, 139));
-            p.drawText(QRectF(batchBox.left() + 10.0f, batchBox.top() + 21.0f, leftW - 20.0f, 16.0f), Qt::AlignLeft | Qt::AlignVCenter, "⏳ Batch API Active (Delayed ~24h, -50% cost)");
+            p.drawText(QRectF(batchBox.left() + 10.0f, batchBox.top() + 21.0f, leftW - 20.0f, 16.0f), Qt::AlignLeft | Qt::AlignVCenter, node.isBatchApiMode() ? "⏳ Batch API Active (Delayed ~24h, -50% cost)" : "Standard generation — immediate requests");
 
             // 4. Sequence Mode Container (Purple/Indigo accent)
             float seqBoxY = batchBoxY + batchBoxH + 8.0f;
@@ -1296,7 +1305,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
 
             // Count pills: Total: 12  Done: 0  Selected: 12
             const auto& outImgs = node.getEditorOutputImages();
-            int totalFrames = node.getSequenceFrameCount();
+            int totalFrames = Canvas::EditorCanvasPaging::outputCount(node);
             int doneCount = 0;
             for (const auto& oi : outImgs) {
                 if (!oi.empty() && QFile::exists(QString::fromStdString(oi))) doneCount++;
@@ -1310,6 +1319,8 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             p.setPen(QColor(148, 163, 184));
             p.drawText(QRectF(rightX + 120.0f, outHdrY, 220.0f, outHdrH), Qt::AlignLeft | Qt::AlignVCenter,
                 QString("Total: %1   Done: %2   Selected: %3").arg(totalFrames).arg(doneCount).arg(selCount));
+
+            drawPage(rightX+340,outHdrY,true);
 
             // Clear state pill on right
             QRectF clearStatePill(rightX + rightW - 86.0f, outHdrY + 3.0f, 80.0f, 20.0f);
@@ -1498,7 +1509,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
 
             for (int r = 0; r < outRows; ++r) {
                 for (int c = 0; c < outCols; ++c) {
-                    int cardIdx = r * outCols + c;
+                    int cardIdx = Canvas::EditorCanvasPaging::index(node,true,r * outCols + c);
                     if (cardIdx >= totalFrames) continue;
 
                     float cx = rightX + c * (cardW + outGap);
@@ -1523,19 +1534,19 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
                     p.drawRoundedRect(cardRect, 5.0, 5.0);
 
                     if (hasOutImg) {
-                        QImage oimg(QString::fromStdString(outPath));
+                        QImage oimg=Services::PreviewImageCache::instance().get(QString::fromStdString(outPath),int(std::max(cardRect.width(),cardRect.height())*p.worldTransform().m11()*p.device()->devicePixelRatioF()));
                         if (!oimg.isNull()) {
                             p.save();
                             QPainterPath cc;
                             cc.addRoundedRect(cardRect.adjusted(1, 1, -1, -1), 4.0, 4.0);
                             p.setClipPath(cc);
-                            QImage scaled = oimg.scaled(cardRect.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                            QSizeF scaled = QSizeF(oimg.size()).scaled(cardRect.size(), Qt::KeepAspectRatio);
                             QRectF otr(
                                 cardRect.x() + (cardRect.width() - scaled.width()) * 0.5f,
                                 cardRect.y() + (cardRect.height() - scaled.height()) * 0.5f,
                                 scaled.width(), scaled.height()
                             );
-                            p.drawImage(otr, scaled);
+                            p.drawImage(otr, oimg);
                             p.restore();
                         }
                     } else {
@@ -1780,7 +1791,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             // Subtitle
             p.setFont(makeNodeFont(7.0f));
             p.setPen(node.isBatchApiMode() ? QColor(56, 189, 248) : QColor(100, 116, 139));
-            p.drawText(QRectF(batchBox.left() + 10.0f, batchBox.top() + 22.0f, contentW - 20.0f, 16.0f), Qt::AlignLeft | Qt::AlignVCenter, "⏳ Batch API Active (Delayed ~24h, -50% cost)");
+            p.drawText(QRectF(batchBox.left() + 10.0f, batchBox.top() + 22.0f, contentW - 20.0f, 16.0f), Qt::AlignLeft | Qt::AlignVCenter, node.isBatchApiMode() ? "⏳ Batch API Active (Delayed ~24h, -50% cost)" : "Standard generation — immediate requests");
 
             // 7. Bottom Action Row
             QRectF genBtn(10, actionRowY, contentW - 40.0f, actionRowH);

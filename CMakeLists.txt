@@ -111,6 +111,8 @@ set(SOURCES
     src/services/GeminiClient.cpp
     src/services/GraphExecutionEngine.h
     src/services/GraphExecutionEngine.cpp
+    src/services/PreviewImageCache.h
+    src/services/PreviewImageCache.cpp
     src/services/ThumbnailCache.h
     src/services/ThumbnailCache.cpp
     src/services/LogService.h
@@ -147,6 +149,8 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME generation_queue_lifecycle COMMAND GenerationQueueTests)
     add_executable(ImageContractTests tests/ImageContractTests.cpp
+        src/services/PreviewImageCache.cpp src/services/PreviewImageCache.h
+        src/app/ImageEditorModal.cpp src/app/ImageEditorModal.h
         src/services/GeminiClient.cpp src/services/GeminiClient.h
         src/services/GenerationQueue.cpp src/services/GenerationQueue.h
         src/services/BatchImageService.cpp src/services/BatchImageService.h
@@ -157,7 +161,7 @@ if(BUILD_TESTING)
         src/canvas/NodeFactory.cpp src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
         src/canvas/SpatialIndex.cpp src/serialization/SceneSerializer.cpp)
     target_include_directories(ImageContractTests PRIVATE src)
-    target_link_libraries(ImageContractTests PRIVATE Qt6::Core Qt6::Gui Qt6::Network)
+    target_link_libraries(ImageContractTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)
     if(MSVC)
         target_compile_options(ImageContractTests PRIVATE /utf-8)
         target_compile_definitions(ImageContractTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)

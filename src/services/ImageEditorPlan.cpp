@@ -66,6 +66,11 @@ EditorPlan ImageEditorPlan::build(const Canvas::NodeEntity& node,EditorInputs in
             else if(!inputs.imagesA.isEmpty())continue;
             if(node.isSequentialCombinationMode())r.images<<inputs.imagesB;
         }
+        if(!r.maskPath.isEmpty() && !node.getProperty("editor_mask_source","").empty()) {
+            const auto source=QString::fromStdString(node.getProperty("editor_mask_source",""));
+            const int maskFrame=QString::fromStdString(node.getProperty("editor_mask_frame","0")).toInt();
+            if((node.isSequenceMode() && index!=maskFrame) || r.images.isEmpty() || r.images.first()!=source)r.maskPath.clear();
+        }
         if(r.images.size()>14) {plan.frames.clear();plan.error="At most 14 images may be used for one frame.";return plan;}
         plan.frames.push_back({index,r});
     }

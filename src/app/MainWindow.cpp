@@ -1,5 +1,7 @@
 #include "MainWindow.h"
 #include "ImageEditorSettingsDialog.h"
+#include "../rendering/NodeUiRenderer.h"
+#include "../canvas/EditorCanvasPaging.h"
 #include "Application.h"
 #include "ApiKeyDialog.h"
 #include "SettingsDialog.h"
@@ -829,6 +831,16 @@ bool MainWindow::verifyNativeWorkspace(QString* error) {
     if(before!=serializeWorkspace()) return fail("Invalid project modified live workspace.");
     UI::TaskQueueModal queue(this);queue.refreshTasks();UI::HistoryModal history(this);
     UI::ImageEditorSettingsDialog editorSettings(restored,this);
+    const auto previewRoot=QCoreApplication::applicationDirPath();
+    QImage fixture(128,96,QImage::Format_RGB32);fixture.fill(QColor(28,120,160));
+    const auto fixturePath=previewRoot+"/editor-preview-fixture.png";if(!fixture.save(fixturePath))return fail("Preview fixture write failed.");
+    restored->setEditorInputImages(std::vector<std::string>(25,fixturePath.toStdString()));restored->setEditorInputImagesB({fixturePath.toStdString()});
+    restored->setSequenceMode(true);restored->setSequenceFrameCount(64);restored->setEditorRangeEnd(64);restored->setEditorOutputImages(std::vector<std::string>(64,fixturePath.toStdString()));
+    Canvas::EditorCanvasPaging::turn(*restored,false,1);Canvas::EditorCanvasPaging::turn(*restored,true,1);
+    Rendering::NodeUiRenderer preview;
+    if(!preview.renderNodeImage(*restored).save(previewRoot+"/editor-canvas-page2.png"))return fail("Editor canvas rendering failed.");
+    restored->setProperty("editor_source_bank","B");
+    if(!preview.renderNodeImage(*restored).save(previewRoot+"/editor-canvas-source-b.png"))return fail("Editor B rendering failed.");
     return true;
 }
 
