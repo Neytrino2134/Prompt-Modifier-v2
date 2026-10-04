@@ -99,6 +99,42 @@ int main(int argc,char** argv) {
         painter.undoMask();check(qGray(painter.getMask().pixel(8,6))==0,"mask undo failed");painter.redoMask();check(qGray(painter.getMask().pixel(8,6))>240,"mask redo failed");
         painter.clearMask();check(qGray(painter.getMask().pixel(8,6))==0,"mask clear failed");painter.undoMask();check(qGray(painter.getMask().pixel(8,6))>240,"clear was not undoable");
         auto painted=painter.getMask();painter.setMask(painted);check(painter.getMask()==painted,"saved mask did not round trip");
+        QImage precision(128,96,QImage::Format_RGB32);precision.fill(Qt::white);painter.setImage(precision);painter.resize(512,384);painter.setBrushSize(6);painter.zoomAt(2,{0,0});
+        auto mouse=[&](QEvent::Type type,QPointF point,Qt::MouseButton button,Qt::MouseButtons buttons,Qt::KeyboardModifiers modifiers=Qt::NoModifier){QMouseEvent event(type,point,point,button,buttons,modifiers);QApplication::sendEvent(&painter,&event);};
+        mouse(QEvent::MouseButtonPress,painter.viewportPosition({20,20}),Qt::LeftButton,Qt::LeftButton);mouse(QEvent::MouseButtonRelease,painter.viewportPosition({20,20}),Qt::LeftButton,Qt::NoButton);
+        check(qGray(painter.getMask().pixel(20,20))>240 && qGray(painter.getMask().pixel(40,40))==0,"zoom painted viewport coordinates into mask");
+        const auto exactMask=painter.getMask();const QPointF zoomAnchor(95,75);const auto beforeAnchor=painter.imagePosition(zoomAnchor);painter.zoomAt(3,zoomAnchor);
+        check(QLineF(painter.imagePosition(zoomAnchor),beforeAnchor).length()<0.001 && painter.getMask()==exactMask,"zoom changed source mask or anchor");
+        auto beforePan=painter.viewportPosition({20,20});mouse(QEvent::MouseButtonPress,{100,100},Qt::MiddleButton,Qt::MiddleButton);mouse(QEvent::MouseMove,{140,120},Qt::NoButton,Qt::MiddleButton);mouse(QEvent::MouseButtonRelease,{140,120},Qt::MiddleButton,Qt::NoButton);
+        check(QLineF(painter.viewportPosition({20,20}),beforePan+QPointF(40,20)).length()<0.001 && painter.getMask()==exactMask,"middle pan changed mask or lost viewport offset");
+        painter.clearMask();painter.setTool(UI::MaskPaintCanvas::Tool::Rectangle);painter.setBrushSize(4);
+        mouse(QEvent::MouseButtonPress,painter.viewportPosition({10,10}),Qt::LeftButton,Qt::LeftButton);mouse(QEvent::MouseMove,painter.viewportPosition({50,40}),Qt::NoButton,Qt::LeftButton);
+        check(qGray(painter.getMask().pixel(30,10))==0,"rectangle preview mutated saved mask");
+        mouse(QEvent::MouseButtonRelease,painter.viewportPosition({50,40}),Qt::LeftButton,Qt::NoButton);
+        check(qGray(painter.getMask().pixel(30,10))>240 && qGray(painter.getMask().pixel(30,25))==0,"rectangle outline is not in source coordinates");
+        painter.undoMask();check(qGray(painter.getMask().pixel(30,10))==0 && painter.canRedo(),"rectangle undo failed");
+        const auto beforeCancel=painter.getMask();painter.setTool(UI::MaskPaintCanvas::Tool::Brush);
+        mouse(QEvent::MouseButtonPress,painter.viewportPosition({80,60}),Qt::LeftButton,Qt::LeftButton);QKeyEvent escape(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);QApplication::sendEvent(&painter,&escape);
+        check(painter.getMask()==beforeCancel && painter.canRedo(),"cancelled stroke damaged mask or redo history");painter.redoMask();
+        painter.setEraser(true);mouse(QEvent::MouseButtonPress,painter.viewportPosition({30,10}),Qt::LeftButton,Qt::LeftButton);mouse(QEvent::MouseButtonRelease,painter.viewportPosition({30,10}),Qt::LeftButton,Qt::NoButton);
+        check(qGray(painter.getMask().pixel(30,10))==0,"scaled eraser failed");painter.undoMask();check(qGray(painter.getMask().pixel(30,10))>240,"eraser undo failed");
+        const auto beforeFit=painter.getMask();painter.fitView();check(painter.getMask()==beforeFit && painter.zoom()==4,"fit resampled mask");painter.actualSize();check(painter.zoom()==1 && painter.getMask()==beforeFit,"100 percent view changed mask");
+        const auto beforeWheel=painter.imagePosition({100,100});QWheelEvent wheel({100,100},{100,100},{},{0,120},Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);QApplication::sendEvent(&painter,&wheel);
+        check(painter.zoom()>1 && QLineF(beforeWheel,painter.imagePosition({100,100})).length()<0.001,"wheel zoom lost cursor anchor");
+        painter.zoomAt(100,{0,0});check(painter.zoom()==8,"zoom upper limit failed");painter.zoomAt(0.001,{0,0});check(painter.zoom()==0.05,"zoom lower limit failed");
+        QImage grayscale(128,96,QImage::Format_Grayscale8);grayscale.fill(128);painter.setMask(grayscale);check(qGray(painter.getMask().pixel(40,40))==128,"grayscale mask alpha import failed");
+        painter.setEraser(false);painter.setBrushOpacity(0.25);painter.clearMask();painter.zoomAt(1,{0,0});mouse(QEvent::MouseButtonPress,painter.viewportPosition({40,40}),Qt::LeftButton,Qt::LeftButton);mouse(QEvent::MouseButtonRelease,painter.viewportPosition({40,40}),Qt::LeftButton,Qt::NoButton);
+        check(qGray(painter.getMask().pixel(40,40))>=60 && qGray(painter.getMask().pixel(40,40))<=65,"brush opacity lost in exported mask");
+        QImage visual(800,450,QImage::Format_RGB32);visual.fill(QColor("#26364a"));
+        {QPainter fixture(&visual);fixture.fillRect(QRect(120,100,240,220),QColor("#38bdf8"));fixture.setPen(QPen(Qt::white,4));fixture.drawEllipse(QPoint(560,230),110,110);fixture.setPen(Qt::white);fixture.drawText(QPoint(20,30),"Native mask viewport: source pixels remain unchanged");}
+        const auto visualPath=dir.path()+"/mask-visual.png";visual.save(visualPath);UI::ImageEditorModal maskDialog(visualPath);maskDialog.show();QApplication::processEvents();
+        auto* modalCanvas=maskDialog.findChild<UI::MaskPaintCanvas*>();check(modalCanvas && modalCanvas->zoom()>0,"mask modal viewport missing");modalCanvas->setBrushSize(60);modalCanvas->setBrushOpacity(0.8);
+        const auto mark=modalCanvas->viewportPosition({220,180});QMouseEvent markPress(QEvent::MouseButtonPress,mark,mark,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);QMouseEvent markRelease(QEvent::MouseButtonRelease,mark,mark,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);QApplication::sendEvent(modalCanvas,&markPress);QApplication::sendEvent(modalCanvas,&markRelease);
+        auto* promptField=maskDialog.findChild<QLineEdit*>();promptField->setText("original");promptField->insert(" changed");const auto markedMask=modalCanvas->getMask();QKeyEvent textUndo(QEvent::KeyPress,Qt::Key_Z,Qt::ControlModifier);QApplication::sendEvent(promptField,&textUndo);
+        check(promptField->text()=="original" && modalCanvas->getMask()==markedMask,"prompt Undo consumed mask history");
+        maskDialog.grab().save(QCoreApplication::applicationDirPath()+"/mask-editor-viewport.png");maskDialog.hide();
+
+
         editor->setProperty("editor_source_bank","A");editor->setSequenceFrameCount(3);editor->setEditorRangeEnd(3);editor->setEditorInputImages({"first","second","third"});editor->setEditorInputChecked(1,true);
         editor->setProperty("editor_mask_source","second");editor->setProperty("editor_mask_frame","1");editor->setProperty("editor_mask_path","mask.png");
         plan=Services::ImageEditorPlan::build(*editor,{},"test");check(plan.frames.size()==3 && plan.frames[0].request.maskPath.isEmpty() && plan.frames[1].request.maskPath=="mask.png" && plan.frames[2].request.maskPath.isEmpty(),"mask leaked to other frames");

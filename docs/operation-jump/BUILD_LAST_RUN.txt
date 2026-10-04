@@ -2,11 +2,11 @@
 -- Configuring done (0.2s)
 -- Generating done (0.1s)
 -- Build files have been written to: D:/Projects/Prompt-Modifier-v2-Codex/build-jump
-[1/13] Automatic MOC and UIC for target GenerationQueueTests
-[2/11] Automatic MOC and UIC for target BatchProtocolTests
-[3/9] Automatic MOC and UIC for target PromptModifier2
-[4/8] Automatic MOC and UIC for target ImageContractTests
-[5/8] Linking CXX executable PromptModifier2.exe; Running windeployqt to copy required Qt DLLs...
+[1/9] Automatic MOC and UIC for target ImageContractTests
+[2/8] Automatic MOC and UIC for target PromptModifier2
+[3/7] Building CXX object CMakeFiles\ImageContractTests.dir\src\app\ImageEditorModal.cpp.obj
+[4/7] Building CXX object CMakeFiles\PromptModifier2.dir\src\app\ImageEditorModal.cpp.obj
+[5/7] Linking CXX executable PromptModifier2.exe; Running windeployqt to copy required Qt DLLs...
 Warning: Translations will not be available due to the following error.
 Cannot open D:/Qt/6.8.2/msvc2022_64/translations/catalogs.json
 D:\Projects\Prompt-Modifier-v2-Codex\build-jump\PromptModifier2.exe 64 bit, release executable
@@ -46,21 +46,20 @@ qwindows.dll is up to date.
 qmodernwindowsstyle.dll is up to date.
 qcertonlybackend.dll is up to date.
 qschannelbackend.dll is up to date.
-[6/8] Building CXX object CMakeFiles\ImageContractTests.dir\src\app\ImageViewerModal.cpp.obj
-[7/8] Building CXX object CMakeFiles\ImageContractTests.dir\ImageContractTests_autogen\mocs_compilation.cpp.obj
-[8/8] Linking CXX executable ImageContractTests.exe
+[6/7] Building CXX object CMakeFiles\ImageContractTests.dir\tests\ImageContractTests.cpp.obj
+[7/7] Linking CXX executable ImageContractTests.exe
 Test project D:/Projects/Prompt-Modifier-v2-Codex/build-jump
     Start 1: generation_queue_lifecycle
 1/4 Test #1: generation_queue_lifecycle .......   Passed    0.04 sec
     Start 2: image_and_document_contracts
-2/4 Test #2: image_and_document_contracts .....   Passed    0.38 sec
+2/4 Test #2: image_and_document_contracts .....   Passed    0.46 sec
     Start 3: batch_http_protocol
 3/4 Test #3: batch_http_protocol ..............   Passed    0.68 sec
     Start 4: native_workspace_smoke
-4/4 Test #4: native_workspace_smoke ...........   Passed    3.07 sec
+4/4 Test #4: native_workspace_smoke ...........   Passed    3.14 sec
 
 100% tests passed out of 4
 
-Total Test time (real) =   4.16 sec
+Total Test time (real) =   4.32 sec
 
-PASS: Python zipfile CRC, sparse frame names, manifest and PNG bytes.
+PASS: mask viewport coordinates/anchor/gestures/history/text undo; native modal preview inspected.
