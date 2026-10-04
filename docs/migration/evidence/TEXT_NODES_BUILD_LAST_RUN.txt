@@ -1,0 +1,48 @@
+-- Could NOT find WrapVulkanHeaders (missing: Vulkan_INCLUDE_DIR) 
+-- Configuring done (0.2s)
+-- Generating done (0.1s)
+-- Build files have been written to: D:/Projects/Prompt-Modifier-v2-Codex/build-verified
+[1/4] Automatic MOC and UIC for target MigrationTests
+[2/3] Building CXX object CMakeFiles\MigrationTests.dir\tests\MigrationTests.cpp.obj
+[3/3] Linking CXX executable MigrationTests.exe
+Test project D:/Projects/Prompt-Modifier-v2-Codex/build-verified
+      Start  1: migration.react_roundtrip
+ 1/18 Test  #1: migration.react_roundtrip .........   Passed    0.02 sec
+      Start  2: migration.react_mutation
+ 2/18 Test  #2: migration.react_mutation ..........   Passed    0.02 sec
+      Start  3: migration.react_validation
+ 3/18 Test  #3: migration.react_validation ........   Passed    0.02 sec
+      Start  4: migration.native_roundtrip
+ 4/18 Test  #4: migration.native_roundtrip ........   Passed    0.02 sec
+      Start  5: migration.native_validation
+ 5/18 Test  #5: migration.native_validation .......   Passed    0.02 sec
+      Start  6: migration.native_formats
+ 6/18 Test  #6: migration.native_formats ..........   Passed    0.02 sec
+      Start  7: migration.scene_lifecycle
+ 7/18 Test  #7: migration.scene_lifecycle .........   Passed    0.01 sec
+      Start  8: migration.undo_delete
+ 8/18 Test  #8: migration.undo_delete .............   Passed    0.01 sec
+      Start  9: migration.legacy_scene
+ 9/18 Test  #9: migration.legacy_scene ............   Passed    0.02 sec
+      Start 10: migration.workspace_roundtrip
+10/18 Test #10: migration.workspace_roundtrip .....   Passed    0.02 sec
+      Start 11: migration.workspace_add_tab
+11/18 Test #11: migration.workspace_add_tab .......   Passed    0.02 sec
+      Start 12: migration.workspace_create_text
+12/18 Test #12: migration.workspace_create_text ...   Passed    0.02 sec
+      Start 13: migration.workspace_edit
+13/18 Test #13: migration.workspace_edit ..........   Passed    0.02 sec
+      Start 14: migration.workspace_camera
+14/18 Test #14: migration.workspace_camera ........   Passed    0.02 sec
+      Start 15: migration.workspace_delete
+15/18 Test #15: migration.workspace_delete ........   Passed    0.02 sec
+      Start 16: migration.workspace_validation
+16/18 Test #16: migration.workspace_validation ....   Passed    0.02 sec
+      Start 17: migration.native_d3d11_smoke
+17/18 Test #17: migration.native_d3d11_smoke ......   Passed    1.82 sec
+      Start 18: migration.workspace_ui_smoke
+18/18 Test #18: migration.workspace_ui_smoke ......   Passed    2.27 sec
+
+100% tests passed out of 18
+
+Total Test time (real) =   4.39 sec

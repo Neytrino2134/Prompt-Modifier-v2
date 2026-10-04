@@ -1,0 +1,105 @@
+-- Could NOT find WrapVulkanHeaders (missing: Vulkan_INCLUDE_DIR) 
+-- Configuring done (0.2s)
+-- Generating done (0.1s)
+-- Build files have been written to: D:/Projects/Prompt-Modifier-v2-Codex/build-verified
+[1/4] Automatic MOC and UIC for target PromptModifier
+[2/3] Building CXX object CMakeFiles\PromptModifier.dir\src\app\MainWindow.cpp.obj
+D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(215): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
+D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(217): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
+D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(218): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
+D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(219): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
+D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(223): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
+D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(227): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
+D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(228): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
+D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(230): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
+D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(231): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
+D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(232): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
+D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(235): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
+D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(240): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
+D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(241): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
+D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(254): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
+D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(255): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
+D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(256): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
+D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(257): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
+D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(259): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
+[3/3] Linking CXX executable PromptModifier.exe; Running windeployqt to copy required Qt DLLs...
+Warning: Translations will not be available due to the following error.
+Cannot open D:/Qt/6.8.2/msvc2022_64/translations/catalogs.json
+D:\Projects\Prompt-Modifier-v2-Codex\build-verified\PromptModifier.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding Qt6Svg for qsvgicon.dll from plugin type: iconengines
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+D3Dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qicns.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qtga.dll is up to date.
+qtiff.dll is up to date.
+qwbmp.dll is up to date.
+qwebp.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+Test project D:/Projects/Prompt-Modifier-v2-Codex/build-verified
+      Start  1: migration.react_roundtrip
+ 1/17 Test  #1: migration.react_roundtrip ........   Passed    0.03 sec
+      Start  2: migration.react_mutation
+ 2/17 Test  #2: migration.react_mutation .........   Passed    0.02 sec
+      Start  3: migration.react_validation
+ 3/17 Test  #3: migration.react_validation .......   Passed    0.02 sec
+      Start  4: migration.native_roundtrip
+ 4/17 Test  #4: migration.native_roundtrip .......   Passed    0.02 sec
+      Start  5: migration.native_validation
+ 5/17 Test  #5: migration.native_validation ......   Passed    0.02 sec
+      Start  6: migration.native_formats
+ 6/17 Test  #6: migration.native_formats .........   Passed    0.03 sec
+      Start  7: migration.scene_lifecycle
+ 7/17 Test  #7: migration.scene_lifecycle ........   Passed    0.02 sec
+      Start  8: migration.undo_delete
+ 8/17 Test  #8: migration.undo_delete ............   Passed    0.02 sec
+      Start  9: migration.legacy_scene
+ 9/17 Test  #9: migration.legacy_scene ...........   Passed    0.02 sec
+      Start 10: migration.workspace_roundtrip
+10/17 Test #10: migration.workspace_roundtrip ....   Passed    0.02 sec
+      Start 11: migration.workspace_add_tab
+11/17 Test #11: migration.workspace_add_tab ......   Passed    0.03 sec
+      Start 12: migration.workspace_edit
+12/17 Test #12: migration.workspace_edit .........   Passed    0.02 sec
+      Start 13: migration.workspace_camera
+13/17 Test #13: migration.workspace_camera .......   Passed    0.02 sec
+      Start 14: migration.workspace_delete
+14/17 Test #14: migration.workspace_delete .......   Passed    0.02 sec
+      Start 15: migration.workspace_validation
+15/17 Test #15: migration.workspace_validation ...   Passed    0.02 sec
+      Start 16: migration.native_d3d11_smoke
+16/17 Test #16: migration.native_d3d11_smoke .....   Passed    1.57 sec
+      Start 17: migration.workspace_ui_smoke
+17/17 Test #17: migration.workspace_ui_smoke .....   Passed    2.26 sec
+
+100% tests passed out of 17
+
+Total Test time (real) =   4.14 sec

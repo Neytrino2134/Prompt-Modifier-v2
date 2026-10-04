@@ -351,10 +351,50 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
 
     // Title Text
     float titleX = pinCx + 18.0f;
-    float titleW = std::max(40.0f, (nw - rightMargin - 9 * 20.0f - 14.0f) - titleX);
+    float titleW = (node.getKind() == Canvas::NodeKind::ImageEditor) ? 140.0f : std::max(40.0f, (nw - rightMargin - 9 * 20.0f - 14.0f) - titleX);
     p.setFont(makeNodeFont(9.5f, QFont::Bold));
     p.setPen(QColor(248, 250, 252));
     p.drawText(QRectF(titleX, 0, titleW, hdrH), Qt::AlignVCenter | Qt::AlignLeft, QString::fromStdString(node.getTitle()));
+
+    // Header Status Pills for ImageEditor
+    if (node.getKind() == Canvas::NodeKind::ImageEditor && nw > 600.0f) {
+        float pillY = (hdrH - 22.0f) * 0.5f;
+        float pillH = 22.0f;
+
+        // 1. Auto-insert into node pill
+        float pill1X = titleX + 145.0f;
+        float pill1W = 155.0f;
+        QRectF p1(pill1X, pillY, pill1W, pillH);
+        p.setPen(QPen(node.isAutoInsertIntoNode() ? QColor(34, 197, 94) : QColor(71, 85, 105), 1.0));
+        p.setBrush(node.isAutoInsertIntoNode() ? QColor(20, 83, 45, 160) : QColor(30, 41, 59));
+        p.drawRoundedRect(p1, 4.0, 4.0);
+
+        p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
+        p.setPen(node.isAutoInsertIntoNode() ? QColor(74, 222, 128) : QColor(148, 163, 184));
+        p.drawText(p1, Qt::AlignCenter, node.isAutoInsertIntoNode() ? "✓ Auto-insert into node" : "○ Auto-insert off");
+
+        // 2. Job done / Status pill
+        float pill2X = pill1X + pill1W + 8.0f;
+        float pill2W = 90.0f;
+        QRectF p2(pill2X, pillY, pill2W, pillH);
+        p.setPen(QPen(QColor(13, 148, 136), 1.0));
+        p.setBrush(QColor(19, 78, 74, 160));
+        p.drawRoundedRect(p2, 4.0, 4.0);
+        p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
+        p.setPen(QColor(45, 212, 191));
+        p.drawText(p2, Qt::AlignCenter, node.isGenerating() ? "⏳ Running..." : "✓ Job done");
+
+        // 3. Download pill
+        float pill3X = pill2X + pill2W + 8.0f;
+        float pill3W = 96.0f;
+        QRectF p3(pill3X, pillY, pill3W, pillH);
+        p.setPen(QPen(QColor(22, 163, 74), 1.0));
+        p.setBrush(QColor(20, 83, 45, 160));
+        p.drawRoundedRect(p3, 4.0, 4.0);
+        p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
+        p.setPen(QColor(74, 222, 128));
+        p.drawText(p3, Qt::AlignCenter, "⬇ Download");
+    }
 
     if (node.isCollapsed()) {
         p.restore();
@@ -1010,92 +1050,525 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
         }
 
         case Canvas::NodeKind::ImageEditor: {
-            float slotW = (contentW - 12.0f) * 0.5f;
-            float slotH = 88.0f;
-            QRectF slotARect(10, contentY, slotW, slotH);
-            QRectF slotBRect(10 + slotW + 12, contentY, slotW, slotH);
+            float leftW = 380.0f;
+            float leftX = 10.0f;
+            float rightX = leftX + leftW + 12.0f;
+            float rightW = nw - rightX - 10.0f;
 
-            // Slot A: Source Image
-            p.setPen(QPen(QColor(51, 65, 85), 1.0, Qt::DashLine));
-            p.setBrush(QColor(15, 21, 32));
-            p.drawRoundedRect(slotARect, 4.0, 4.0);
+            // ==========================================
+            // LEFT PANE (INPUTS, BATCH, SEQUENCE, PROMPT)
+            // ==========================================
+            // 1. Input Images Section Header
+            float inHdrY = contentY;
+            float inHdrH = 26.0f;
+            QRectF inHdrRect(leftX, inHdrY, leftW, inHdrH);
+            p.setPen(QPen(QColor(51, 65, 85), 1.0));
+            p.setBrush(QColor(30, 41, 59));
+            p.drawRoundedRect(inHdrRect, 4.0, 4.0);
 
-            if (!node.getImagePathA().empty() && QFile::exists(QString::fromStdString(node.getImagePathA()))) {
-                QImage imgA(QString::fromStdString(node.getImagePathA()));
-                if (!imgA.isNull()) {
-                    p.save();
-                    QPainterPath clip;
-                    clip.addRoundedRect(slotARect.adjusted(2, 2, -2, -2), 3.0, 3.0);
-                    p.setClipPath(clip);
-                    QImage scaled = imgA.scaled(slotARect.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-                    QRectF tr(
-                        slotARect.x() + (slotARect.width() - scaled.width()) * 0.5f,
-                        slotARect.y() + (slotARect.height() - scaled.height()) * 0.5f,
-                        scaled.width(), scaled.height()
-                    );
-                    p.drawImage(tr, scaled);
-                    p.restore();
+            p.setFont(makeNodeFont(8.0f, QFont::Bold));
+            p.setPen(QColor(241, 245, 249));
+            p.drawText(QRectF(leftX + 8, inHdrY, 120, inHdrH), Qt::AlignVCenter | Qt::AlignLeft, "🖼️ Input Images");
+
+            // Input header action icons [📄] [🔗] [🔄]
+            float iconX = leftX + leftW - 20.0f;
+            p.setFont(makeNodeFont(8.0f));
+            p.setPen(QColor(148, 163, 184));
+            p.drawText(QRectF(iconX - 44.0f, inHdrY, 18, inHdrH), Qt::AlignCenter, "📄");
+            p.drawText(QRectF(iconX - 22.0f, inHdrY, 18, inHdrH), Qt::AlignCenter, "🔗");
+            p.drawText(QRectF(iconX, inHdrY, 18, inHdrH), Qt::AlignCenter, "🔄");
+
+            // 2. Input Thumbnails Grid (4 columns x 3 rows = 12 slots)
+            float inGridY = inHdrY + inHdrH + 6.0f;
+            int inCols = 4;
+            int inRows = 3;
+            float slotGap = 4.0f;
+            float slotW = (leftW - (inCols - 1) * slotGap) / static_cast<float>(inCols);
+            float slotH = 58.0f;
+            float inGridH = inRows * slotH + (inRows - 1) * slotGap;
+
+            const auto& inImgs = node.getEditorInputImages();
+            for (int r = 0; r < inRows; ++r) {
+                for (int c = 0; c < inCols; ++c) {
+                    int slotIdx = r * inCols + c;
+                    float sx = leftX + c * (slotW + slotGap);
+                    float sy = inGridY + r * (slotH + slotGap);
+                    QRectF slotRect(sx, sy, slotW, slotH);
+
+                    bool isChecked = node.isEditorInputChecked(slotIdx);
+                    bool hasImg = (slotIdx < static_cast<int>(inImgs.size()) && !inImgs[slotIdx].empty() && QFile::exists(QString::fromStdString(inImgs[slotIdx])));
+                    // Also check fallback imagePathA / imagePathB for slot 0 and 1
+                    std::string sPath;
+                    if (hasImg) {
+                        sPath = inImgs[slotIdx];
+                    } else if (slotIdx == 0 && !node.getImagePathA().empty() && QFile::exists(QString::fromStdString(node.getImagePathA()))) {
+                        sPath = node.getImagePathA();
+                        hasImg = true;
+                    } else if (slotIdx == 1 && !node.getImagePathB().empty() && QFile::exists(QString::fromStdString(node.getImagePathB()))) {
+                        sPath = node.getImagePathB();
+                        hasImg = true;
+                    }
+
+                    p.setPen(QPen(hasImg ? QColor(56, 189, 248, 140) : QColor(51, 65, 85, 120), 1.0, hasImg ? Qt::SolidLine : Qt::DashLine));
+                    p.setBrush(QColor(15, 23, 42));
+                    p.drawRoundedRect(slotRect, 4.0, 4.0);
+
+                    if (hasImg) {
+                        QImage simg(QString::fromStdString(sPath));
+                        if (!simg.isNull()) {
+                            p.save();
+                            QPainterPath sc;
+                            sc.addRoundedRect(slotRect.adjusted(1, 1, -1, -1), 3.0, 3.0);
+                            p.setClipPath(sc);
+                            QImage scaled = simg.scaled(slotRect.size().toSize(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+                            QRectF str(
+                                slotRect.x() + (slotRect.width() - scaled.width()) * 0.5f,
+                                slotRect.y() + (slotRect.height() - scaled.height()) * 0.5f,
+                                scaled.width(), scaled.height()
+                            );
+                            p.drawImage(str, scaled);
+                            p.restore();
+                        }
+                    } else {
+                        p.setFont(makeNodeFont(7.0f));
+                        p.setPen(QColor(100, 116, 139));
+                        p.drawText(slotRect, Qt::AlignCenter, "Drop/Click");
+                    }
+
+                    // Checkbox top-left
+                    QRectF chkBox(sx + 3.0f, sy + 3.0f, 12.0f, 12.0f);
+                    p.setPen(QPen(QColor(71, 85, 105), 1.0));
+                    p.setBrush(isChecked ? QColor(2, 132, 199) : QColor(15, 23, 42, 200));
+                    p.drawRoundedRect(chkBox, 2.0, 2.0);
+                    if (isChecked) {
+                        p.setPen(QPen(Qt::white, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                        p.drawLine(QPointF(chkBox.left() + 2.5, chkBox.top() + 6.0), QPointF(chkBox.left() + 5.0, chkBox.top() + 9.0));
+                        p.drawLine(QPointF(chkBox.left() + 5.0, chkBox.top() + 9.0), QPointF(chkBox.left() + 9.5, chkBox.top() + 3.0));
+                    }
+
+                    // Slot label bottom-left
+                    p.setFont(makeNodeFont(6.5f, QFont::Bold));
+                    p.setPen(QColor(241, 245, 249));
+                    p.drawText(QRectF(sx + 4.0f, sy + slotH - 14.0f, 24.0f, 12.0f), Qt::AlignLeft | Qt::AlignVCenter, QString("#%1").arg(slotIdx + 1));
                 }
-            } else {
-                p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
-                p.setPen(QColor(148, 163, 184));
-                p.drawText(slotARect, Qt::AlignCenter, "🖼️ Slot A (Source)\nDrop or Click");
             }
 
-            // Slot B: Style Image
-            p.setPen(QPen(QColor(51, 65, 85), 1.0, Qt::DashLine));
-            p.setBrush(QColor(15, 21, 32));
-            p.drawRoundedRect(slotBRect, 4.0, 4.0);
+            // 3. Batch API Mode Container
+            float batchBoxY = inGridY + inGridH + 8.0f;
+            float batchBoxH = 40.0f;
+            QRectF batchBox(leftX, batchBoxY, leftW, batchBoxH);
+            p.setPen(QPen(node.isBatchApiMode() ? QColor(8, 145, 178) : QColor(51, 65, 85, 160), 1.0));
+            p.setBrush(node.isBatchApiMode() ? QColor(15, 23, 42) : QColor(30, 41, 59, 100));
+            p.drawRoundedRect(batchBox, 5.0, 5.0);
 
-            if (!node.getImagePathB().empty() && QFile::exists(QString::fromStdString(node.getImagePathB()))) {
-                QImage imgB(QString::fromStdString(node.getImagePathB()));
-                if (!imgB.isNull()) {
-                    p.save();
-                    QPainterPath clip;
-                    clip.addRoundedRect(slotBRect.adjusted(2, 2, -2, -2), 3.0, 3.0);
-                    p.setClipPath(clip);
-                    QImage scaled = imgB.scaled(slotBRect.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-                    QRectF tr(
-                        slotBRect.x() + (slotBRect.width() - scaled.width()) * 0.5f,
-                        slotBRect.y() + (slotBRect.height() - scaled.height()) * 0.5f,
-                        scaled.width(), scaled.height()
-                    );
-                    p.drawImage(tr, scaled);
-                    p.restore();
-                }
-            } else {
-                p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
-                p.setPen(QColor(148, 163, 184));
-                p.drawText(slotBRect, Qt::AlignCenter, "🎭 Slot B (Style)\nDrop or Click");
-            }
-
-            // Edit Instructions Box
-            float promptY = contentY + slotH + 8.0f;
-            QRectF promptRect(10, promptY, contentW, 42);
-            p.setPen(QPen(QColor(47, 59, 82), 1.0));
-            p.setBrush(QColor(15, 21, 32));
-            p.drawRoundedRect(promptRect, 4.0, 4.0);
-
-            p.setFont(makeNodeFont(7.5f, QFont::Bold));
-            p.setPen(QColor(245, 158, 11));
-            p.drawText(QRectF(16, promptY + 3, contentW - 12, 14), "Edit Instructions / Inpainting Prompt:");
-
-            p.setFont(makeNodeFont(8.0f, QFont::Normal));
-            p.setPen(QColor(226, 232, 240));
-            QString pTxt = QString::fromStdString(node.getContentText());
-            if (pTxt.isEmpty()) pTxt = "e.g. Change hair color, add cinematic neon reflections...";
-            p.drawText(QRectF(16, promptY + 18, contentW - 12, 20), Qt::TextSingleLine, pTxt);
-
-            // Action Button
-            float btnY = promptY + 48.0f;
-            QRectF editBtn(10, btnY, contentW, 30);
+            // Dot
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(234, 88, 12));
-            p.drawRoundedRect(editBtn, 5.0, 5.0);
+            p.setBrush(node.isBatchApiMode() ? QColor(6, 182, 212) : QColor(100, 116, 139));
+            p.drawEllipse(QPointF(batchBox.left() + 12.0f, batchBox.top() + 12.0f), 3.0, 3.0);
+
+            p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
+            p.setPen(QColor(203, 213, 225));
+            p.drawText(QRectF(batchBox.left() + 22.0f, batchBox.top() + 4.0f, 95.0f, 16.0f), Qt::AlignLeft | Qt::AlignVCenter, "Batch API Mode");
+
+            // Badge -50% Cost
+            QRectF costBadge(batchBox.left() + 120.0f, batchBox.top() + 4.0f, 54.0f, 15.0f);
+            p.setPen(QPen(QColor(51, 65, 85), 1.0));
+            p.setBrush(QColor(15, 23, 42));
+            p.drawRoundedRect(costBadge, 3.0, 3.0);
+            p.setFont(makeNodeFont(6.5f, QFont::Bold));
+            p.setPen(QColor(56, 189, 248));
+            p.drawText(costBadge, Qt::AlignCenter, "-50% Cost");
+
+            // Toggle switch on right
+            float bswW = 26.0f;
+            float bswH = 13.0f;
+            QRectF bswRect(batchBox.right() - bswW - 8.0f, batchBox.top() + 5.0f, bswW, bswH);
+            p.setPen(Qt::NoPen);
+            p.setBrush(node.isBatchApiMode() ? QColor(2, 132, 199) : QColor(71, 85, 105));
+            p.drawRoundedRect(bswRect, 6.5, 6.5);
+            float bknobX = node.isBatchApiMode() ? (bswRect.right() - 10.0f) : (bswRect.left() + 2.5f);
+            p.setBrush(Qt::white);
+            p.drawEllipse(QRectF(bknobX, bswRect.top() + 1.5f, 9.5f, 9.5f));
+
+            // Subtitle
+            p.setFont(makeNodeFont(6.5f));
+            p.setPen(node.isBatchApiMode() ? QColor(56, 189, 248) : QColor(100, 116, 139));
+            p.drawText(QRectF(batchBox.left() + 10.0f, batchBox.top() + 21.0f, leftW - 20.0f, 16.0f), Qt::AlignLeft | Qt::AlignVCenter, "⏳ Batch API Active (Delayed ~24h, -50% cost)");
+
+            // 4. Sequence Mode Container (Purple/Indigo accent)
+            float seqBoxY = batchBoxY + batchBoxH + 8.0f;
+            float seqBoxH = 112.0f;
+            QRectF seqBox(leftX, seqBoxY, leftW, seqBoxH);
+            p.setPen(QPen(node.isSequenceMode() ? QColor(139, 92, 246) : QColor(51, 65, 85), 1.0));
+            p.setBrush(node.isSequenceMode() ? QColor(30, 24, 52) : QColor(24, 30, 42));
+            p.drawRoundedRect(seqBox, 6.0, 6.0);
+
+            // Sequence Mode Header
+            p.setFont(makeNodeFont(8.0f, QFont::Bold));
+            p.setPen(node.isSequenceMode() ? QColor(196, 181, 253) : QColor(203, 213, 225));
+            p.drawText(QRectF(seqBox.left() + 10.0f, seqBox.top() + 6.0f, 150.0f, 18.0f), Qt::AlignLeft | Qt::AlignVCenter, "🎞️ Sequence Mode");
+
+            // Sequence Toggle Switch
+            QRectF sswRect(seqBox.right() - bswW - 8.0f, seqBox.top() + 7.0f, bswW, bswH);
+            p.setPen(Qt::NoPen);
+            p.setBrush(node.isSequenceMode() ? QColor(147, 51, 234) : QColor(71, 85, 105));
+            p.drawRoundedRect(sswRect, 6.5, 6.5);
+            float sknobX = node.isSequenceMode() ? (sswRect.right() - 10.0f) : (sswRect.left() + 2.5f);
+            p.setBrush(Qt::white);
+            p.drawEllipse(QRectF(sknobX, sswRect.top() + 1.5f, 9.5f, 9.5f));
+
+            // Sub-checkboxes
+            struct SeqOption {
+                bool checked;
+                QString label;
+            };
+            std::vector<SeqOption> seqOpts = {
+                { node.isSequentialCombinationMode(), "Sequential Image Combination" },
+                { node.isSequentialPromptMode(), "Sequential Prompt Combination" },
+                { node.isSequentialEditingWithPrompts(), "Sequential Editing with Prompts" }
+            };
+
+            float optY = seqBox.top() + 30.0f;
+            for (size_t i = 0; i < seqOpts.size(); ++i) {
+                QRectF oChk(seqBox.left() + 10.0f, optY + (i * 24.0f) + 4.0f, 13.0f, 13.0f);
+                p.setPen(QPen(QColor(99, 102, 241), 1.0));
+                p.setBrush(seqOpts[i].checked ? QColor(124, 58, 237) : QColor(15, 23, 42));
+                p.drawRoundedRect(oChk, 2.5, 2.5);
+                if (seqOpts[i].checked) {
+                    p.setPen(QPen(Qt::white, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                    p.drawLine(QPointF(oChk.left() + 2.5, oChk.top() + 6.5), QPointF(oChk.left() + 5.5, oChk.top() + 9.5));
+                    p.drawLine(QPointF(oChk.left() + 5.5, oChk.top() + 9.5), QPointF(oChk.left() + 10.5, oChk.top() + 3.5));
+                }
+
+                p.setFont(makeNodeFont(7.5f, QFont::Normal));
+                p.setPen(seqOpts[i].checked ? QColor(241, 245, 249) : QColor(148, 163, 184));
+                p.drawText(QRectF(seqBox.left() + 30.0f, optY + (i * 24.0f), leftW - 40.0f, 20.0f), Qt::AlignLeft | Qt::AlignVCenter, seqOpts[i].label);
+            }
+
+            // 5. Prompt Text Box
+            float promptHdrY = seqBoxY + seqBoxH + 8.0f;
+            float promptHdrH = 24.0f;
+            QRectF promptHdr(leftX, promptHdrY, leftW, promptHdrH);
+            p.setPen(QPen(QColor(51, 65, 85), 1.0));
+            p.setBrush(QColor(30, 41, 59));
+            p.drawRoundedRect(promptHdr, 4.0, 4.0);
+
+            p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
+            p.setPen(QColor(241, 245, 249));
+            p.drawText(QRectF(leftX + 8.0f, promptHdrY, 80.0f, promptHdrH), Qt::AlignLeft | Qt::AlignVCenter, "📖 Library ▾");
+
+            // Trash icon on right
+            p.setFont(makeNodeFont(7.5f));
+            p.setPen(QColor(148, 163, 184));
+            p.drawText(QRectF(leftX + leftW - 22.0f, promptHdrY, 18.0f, promptHdrH), Qt::AlignCenter, "🗑️");
+
+            float promptInputY = promptHdrY + promptHdrH + 4.0f;
+            float promptInputH = std::max(50.0f, (contentY + contentH) - promptInputY);
+            QRectF promptInputBox(leftX, promptInputY, leftW, promptInputH);
+            p.setPen(node.isTextEditing() ? QPen(QColor(139, 92, 246), 1.2) : QPen(QColor(51, 65, 85), 1.0));
+            p.setBrush(QColor(15, 21, 32));
+            p.drawRoundedRect(promptInputBox, 5.0, 5.0);
+
+            if (!node.isTextEditing()) {
+                p.setFont(makeNodeFont(8.0f));
+                QString pTxt = QString::fromStdString(node.getContentText());
+                if (pTxt.isEmpty()) {
+                    p.setPen(QColor(100, 116, 139));
+                    pTxt = "Add to or edit the prompt...";
+                } else {
+                    p.setPen(QColor(248, 250, 252));
+                }
+                p.drawText(promptInputBox.adjusted(8, 6, -8, -6), Qt::AlignTop | Qt::AlignLeft | Qt::TextWordWrap, pTxt);
+            }
+
+            // ==========================================
+            // RIGHT PANE (OUTPUT PANEL & CONTROLS)
+            // ==========================================
+            // 1. Output Images Header Bar
+            float outHdrY = contentY;
+            float outHdrH = 26.0f;
+            QRectF outHdr(rightX, outHdrY, rightW, outHdrH);
+            p.setPen(QPen(QColor(51, 65, 85), 1.0));
+            p.setBrush(QColor(30, 41, 59));
+            p.drawRoundedRect(outHdr, 4.0, 4.0);
+
+            p.setFont(makeNodeFont(8.5f, QFont::Bold));
+            p.setPen(QColor(241, 245, 249));
+            p.drawText(QRectF(rightX + 8.0f, outHdrY, 110.0f, outHdrH), Qt::AlignLeft | Qt::AlignVCenter, "Output Images");
+
+            // Count pills: Total: 12  Done: 0  Selected: 12
+            const auto& outImgs = node.getEditorOutputImages();
+            int totalFrames = node.getSequenceFrameCount();
+            int doneCount = 0;
+            for (const auto& oi : outImgs) {
+                if (!oi.empty() && QFile::exists(QString::fromStdString(oi))) doneCount++;
+            }
+            int selCount = 0;
+            for (int i = 0; i < totalFrames; ++i) {
+                if (node.isEditorOutputChecked(i)) selCount++;
+            }
+
+            p.setFont(makeNodeFont(7.5f));
+            p.setPen(QColor(148, 163, 184));
+            p.drawText(QRectF(rightX + 120.0f, outHdrY, 220.0f, outHdrH), Qt::AlignLeft | Qt::AlignVCenter,
+                QString("Total: %1   Done: %2   Selected: %3").arg(totalFrames).arg(doneCount).arg(selCount));
+
+            // Clear state pill on right
+            QRectF clearStatePill(rightX + rightW - 86.0f, outHdrY + 3.0f, 80.0f, 20.0f);
+            p.setPen(QPen(QColor(71, 85, 105), 1.0));
+            p.setBrush(QColor(15, 23, 42));
+            p.drawRoundedRect(clearStatePill, 3.0, 3.0);
+            p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
+            p.setPen(QColor(203, 213, 225));
+            p.drawText(clearStatePill, Qt::AlignCenter, "🧹 Clear State");
+
+            // 2. Toolbar (Range selector & action buttons)
+            float toolY = outHdrY + outHdrH + 6.0f;
+            float toolH = 28.0f;
+            QRectF toolRect(rightX, toolY, rightW, toolH);
+            p.setPen(QPen(QColor(51, 65, 85, 120), 1.0));
+            p.setBrush(QColor(24, 32, 47));
+            p.drawRoundedRect(toolRect, 4.0, 4.0);
+
+            // Left side: Range [ 1 ⇅ ] - [ 12 ⇅ ] [ < > ] [✓]
+            float rX = rightX + 6.0f;
+            QRectF rBox1(rX, toolY + 3.0f, 44.0f, 22.0f);
+            p.setPen(QPen(QColor(71, 85, 105), 1.0));
+            p.setBrush(QColor(15, 21, 32));
+            p.drawRoundedRect(rBox1, 3.0, 3.0);
+            p.setFont(makeNodeFont(7.5f, QFont::Bold));
+            p.setPen(QColor(241, 245, 249));
+            p.drawText(rBox1, Qt::AlignCenter, QString("%1 ⇅").arg(node.getEditorRangeStart()));
+
+            rX += 48.0f;
+            p.setPen(QColor(148, 163, 184));
+            p.drawText(QRectF(rX, toolY, 12.0f, toolH), Qt::AlignCenter, "-");
+            rX += 16.0f;
+
+            QRectF rBox2(rX, toolY + 3.0f, 44.0f, 22.0f);
+            p.setPen(QPen(QColor(71, 85, 105), 1.0));
+            p.setBrush(QColor(15, 21, 32));
+            p.drawRoundedRect(rBox2, 3.0, 3.0);
+            p.setFont(makeNodeFont(7.5f, QFont::Bold));
+            p.setPen(QColor(241, 245, 249));
+            p.drawText(rBox2, Qt::AlignCenter, QString("%1 ⇅").arg(node.getEditorRangeEnd()));
+
+            rX += 48.0f;
+            // Quick Range apply check
+            QRectF rApply(rX, toolY + 3.0f, 22.0f, 22.0f);
+            p.setPen(QPen(QColor(13, 148, 136), 1.0));
+            p.setBrush(QColor(19, 78, 74, 180));
+            p.drawRoundedRect(rApply, 3.0, 3.0);
+            p.setFont(makeNodeFont(7.5f, QFont::Bold));
+            p.setPen(QColor(45, 212, 191));
+            p.drawText(rApply, Qt::AlignCenter, "✓");
+
+            // Right side Action Buttons: [✓] [⊘] [⇄] [▶] [⬇] [📁] [🗑️] [🔄]
+            struct ToolAction {
+                QString label;
+                QColor bg;
+                QColor fg;
+            };
+            std::vector<ToolAction> tActions = {
+                { "✓", QColor(30, 41, 59), QColor(241, 245, 249) },   // Select all
+                { "⊘", QColor(30, 41, 59), QColor(148, 163, 184) },   // Deselect all
+                { "⇄", QColor(30, 41, 59), QColor(241, 245, 249) },   // Invert selection
+                { "▶", QColor(16, 185, 129, 180), QColor(255, 255, 255) }, // Run
+                { "⬇", QColor(30, 41, 59), QColor(241, 245, 249) },   // Download selected
+                { "📁", QColor(30, 41, 59), QColor(241, 245, 249) },   // Open folder
+                { "🗑️", QColor(30, 41, 59), QColor(248, 113, 113) },   // Delete selected
+                { "🔄", QColor(30, 41, 59), QColor(241, 245, 249) }    // Refresh
+            };
+
+            float tBtnW = 24.0f;
+            float tBtnGap = 4.0f;
+            float tStartX = rightX + rightW - (tActions.size() * (tBtnW + tBtnGap)) - 4.0f;
+            for (size_t i = 0; i < tActions.size(); ++i) {
+                QRectF btnR(tStartX + i * (tBtnW + tBtnGap), toolY + 2.0f, tBtnW, 24.0f);
+                p.setPen(QPen(QColor(51, 65, 85), 1.0));
+                p.setBrush(tActions[i].bg);
+                p.drawRoundedRect(btnR, 3.0, 3.0);
+                p.setFont(makeNodeFont(7.5f, QFont::Bold));
+                p.setPen(tActions[i].fg);
+                p.drawText(btnR, Qt::AlignCenter, tActions[i].label);
+            }
+
+            // 3. Bottom Controls Row (Height 42px)
+            float botCtrlH = 40.0f;
+            float botCtrlY = contentY + contentH - botCtrlH;
+            QRectF botCtrlRect(rightX, botCtrlY, rightW, botCtrlH);
+            p.setPen(QPen(QColor(51, 65, 85), 1.0));
+            p.setBrush(QColor(20, 27, 39));
+            p.drawRoundedRect(botCtrlRect, 6.0, 6.0);
+
+            // Controls inside bottom bar:
+            // Arrows < >
+            float bx = rightX + 6.0f;
+            QRectF arrLeft(bx, botCtrlY + 6.0f, 20.0f, 28.0f);
+            p.setPen(QPen(QColor(71, 85, 105), 1.0));
+            p.setBrush(QColor(15, 21, 32));
+            p.drawRoundedRect(arrLeft, 3.0, 3.0);
+            p.setFont(makeNodeFont(8.0f, QFont::Bold));
+            p.setPen(QColor(56, 189, 248));
+            p.drawText(arrLeft, Qt::AlignCenter, "<");
+
+            bx += 24.0f;
+            QRectF arrRight(bx, botCtrlY + 6.0f, 20.0f, 28.0f);
+            p.drawRoundedRect(arrRight, 3.0, 3.0);
+            p.drawText(arrRight, Qt::AlignCenter, ">");
+
+            // Model Selector Pill (e.g. 🍌✨ Nano Banana Pro 3.0)
+            bx += 26.0f;
+            float modelPillW = 160.0f;
+            QRectF modelPill(bx, botCtrlY + 6.0f, modelPillW, 28.0f);
+            p.setPen(QPen(QColor(71, 85, 105), 1.0));
+            p.setBrush(QColor(15, 21, 32));
+            p.drawRoundedRect(modelPill, 4.0, 4.0);
+
+            p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
+            p.setPen(QColor(248, 250, 252));
+            QString mName = getModelDisplayName(node.getModel());
+            p.drawText(modelPill.adjusted(6, 0, -18, 0), Qt::AlignLeft | Qt::AlignVCenter, mName);
+            p.setFont(makeNodeFont(6.5f));
+            p.setPen(QColor(148, 163, 184));
+            p.drawText(QRectF(modelPill.right() - 16.0f, botCtrlY + 6.0f, 14.0f, 28.0f), Qt::AlignCenter, "▾");
+
+            // Aspect Ratio Pill [ 1:1 ▾ ]
+            bx += modelPillW + 6.0f;
+            float arPillW = 68.0f;
+            QRectF arPill(bx, botCtrlY + 6.0f, arPillW, 28.0f);
+            p.setPen(QPen(QColor(71, 85, 105), 1.0));
+            p.setBrush(QColor(15, 21, 32));
+            p.drawRoundedRect(arPill, 4.0, 4.0);
+
+            p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
+            p.setPen(QColor(248, 250, 252));
+            QString arVal = QString::fromStdString(node.getAspectRatio().empty() ? "1:1" : node.getAspectRatio());
+            p.drawText(arPill.adjusted(6, 0, -14, 0), Qt::AlignLeft | Qt::AlignVCenter, arVal);
+            p.setFont(makeNodeFont(6.5f));
+            p.setPen(QColor(148, 163, 184));
+            p.drawText(QRectF(arPill.right() - 14.0f, botCtrlY + 6.0f, 12.0f, 28.0f), Qt::AlignCenter, "▾");
+
+            // Resolution Pill [ 1K ▾ ]
+            bx += arPillW + 6.0f;
+            float resPillW = 58.0f;
+            QRectF resPill(bx, botCtrlY + 6.0f, resPillW, 28.0f);
+            p.setPen(QPen(QColor(71, 85, 105), 1.0));
+            p.setBrush(QColor(15, 21, 32));
+            p.drawRoundedRect(resPill, 4.0, 4.0);
+
+            p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
+            p.setPen(QColor(248, 250, 252));
+            QString resVal = QString::fromStdString(node.getResolution().empty() ? "1K" : node.getResolution());
+            p.drawText(resPill.adjusted(6, 0, -14, 0), Qt::AlignLeft | Qt::AlignVCenter, resVal);
+            p.setFont(makeNodeFont(6.5f));
+            p.setPen(QColor(148, 163, 184));
+            p.drawText(QRectF(resPill.right() - 14.0f, botCtrlY + 6.0f, 12.0f, 28.0f), Qt::AlignCenter, "▾");
+
+            // Run Selected Button (Blue / Indigo Accent)
+            float runBtnW = 120.0f;
+            float runBtnX = rightX + rightW - runBtnW - 36.0f;
+            QRectF runBtn(runBtnX, botCtrlY + 5.0f, runBtnW, 30.0f);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(59, 130, 246));
+            p.drawRoundedRect(runBtn, 5.0, 5.0);
 
             p.setFont(makeNodeFont(8.5f, QFont::Bold));
             p.setPen(Qt::white);
-            p.drawText(editBtn, Qt::AlignCenter, "⚡ AI EDIT / INPAINT IMAGE");
+            p.drawText(runBtn, Qt::AlignCenter, "▶ Run Selected");
+
+            // Trash clear button on far right
+            QRectF botTrash(rightX + rightW - 30.0f, botCtrlY + 5.0f, 24.0f, 30.0f);
+            p.setPen(QPen(QColor(71, 85, 105), 1.0));
+            p.setBrush(QColor(15, 21, 32));
+            p.drawRoundedRect(botTrash, 4.0, 4.0);
+            p.setFont(makeNodeFont(8.0f));
+            p.setPen(QColor(248, 113, 113));
+            p.drawText(botTrash, Qt::AlignCenter, "🗑️");
+
+            // 4. Output Cards Grid (Between Toolbar and Bottom Controls)
+            float outGridY = toolY + toolH + 6.0f;
+            float outGridH = botCtrlY - outGridY - 6.0f;
+
+            int outCols = 6;
+            int outRows = 2;
+            float outGap = 6.0f;
+            float cardW = (rightW - (outCols - 1) * outGap) / static_cast<float>(outCols);
+            float cardH = (outGridH - (outRows - 1) * outGap) / static_cast<float>(outRows);
+
+            int selOutIdx = node.getEditorSelectedOutputIndex();
+
+            for (int r = 0; r < outRows; ++r) {
+                for (int c = 0; c < outCols; ++c) {
+                    int cardIdx = r * outCols + c;
+                    if (cardIdx >= totalFrames) continue;
+
+                    float cx = rightX + c * (cardW + outGap);
+                    float cy = outGridY + r * (cardH + outGap);
+                    QRectF cardRect(cx, cy, cardW, cardH);
+
+                    bool isCardChecked = node.isEditorOutputChecked(cardIdx);
+                    bool isCardSelected = (cardIdx == selOutIdx);
+
+                    bool hasOutImg = (cardIdx < static_cast<int>(outImgs.size()) && !outImgs[cardIdx].empty() && QFile::exists(QString::fromStdString(outImgs[cardIdx])));
+                    // Fallback to outputImagePath for slot 0
+                    std::string outPath;
+                    if (hasOutImg) {
+                        outPath = outImgs[cardIdx];
+                    } else if (cardIdx == 0 && !node.getOutputImagePath().empty() && QFile::exists(QString::fromStdString(node.getOutputImagePath()))) {
+                        outPath = node.getOutputImagePath();
+                        hasOutImg = true;
+                    }
+
+                    p.setPen(QPen(isCardSelected ? QColor(56, 189, 248) : (hasOutImg ? QColor(51, 65, 85) : QColor(38, 48, 65)), isCardSelected ? 1.5 : 1.0));
+                    p.setBrush(QColor(15, 21, 32));
+                    p.drawRoundedRect(cardRect, 5.0, 5.0);
+
+                    if (hasOutImg) {
+                        QImage oimg(QString::fromStdString(outPath));
+                        if (!oimg.isNull()) {
+                            p.save();
+                            QPainterPath cc;
+                            cc.addRoundedRect(cardRect.adjusted(1, 1, -1, -1), 4.0, 4.0);
+                            p.setClipPath(cc);
+                            QImage scaled = oimg.scaled(cardRect.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                            QRectF otr(
+                                cardRect.x() + (cardRect.width() - scaled.width()) * 0.5f,
+                                cardRect.y() + (cardRect.height() - scaled.height()) * 0.5f,
+                                scaled.width(), scaled.height()
+                            );
+                            p.drawImage(otr, scaled);
+                            p.restore();
+                        }
+                    } else {
+                        // Empty placeholder
+                        p.setFont(makeNodeFont(7.5f));
+                        p.setPen(QColor(71, 85, 105));
+                        p.drawText(cardRect, Qt::AlignCenter, "Frame empty");
+                    }
+
+                    // Card Checkbox at top-left
+                    QRectF cChk(cx + 4.0f, cy + 4.0f, 13.0f, 13.0f);
+                    p.setPen(QPen(QColor(71, 85, 105), 1.0));
+                    p.setBrush(isCardChecked ? QColor(2, 132, 199) : QColor(15, 23, 42, 200));
+                    p.drawRoundedRect(cChk, 2.5, 2.5);
+                    if (isCardChecked) {
+                        p.setPen(QPen(Qt::white, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                        p.drawLine(QPointF(cChk.left() + 2.5, cChk.top() + 6.5), QPointF(cChk.left() + 5.5, cChk.top() + 9.5));
+                        p.drawLine(QPointF(cChk.left() + 5.5, cChk.top() + 9.5), QPointF(cChk.left() + 10.5, cChk.top() + 3.5));
+                    }
+
+                    // Card Index Badge at bottom-right
+                    QRectF bBadge(cardRect.right() - 22.0f, cardRect.bottom() - 16.0f, 18.0f, 12.0f);
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(QColor(15, 23, 42, 200));
+                    p.drawRoundedRect(bBadge, 2.0, 2.0);
+                    p.setFont(makeNodeFont(6.5f, QFont::Bold));
+                    p.setPen(QColor(203, 213, 225));
+                    p.drawText(bBadge, Qt::AlignCenter, QString::number(cardIdx + 1));
+                }
+            }
+
             break;
         }
 

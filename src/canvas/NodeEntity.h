@@ -292,6 +292,117 @@ public:
 
     std::vector<std::pair<QRectF, QString>> computeGridSliceRects() const;
 
+    // AI Image Editor Node Helpers & Multi-Subwindow Mode
+    bool isSequenceMode() const {
+        return getProperty("is_sequence_mode", "1") == "1";
+    }
+    void setSequenceMode(bool seq) {
+        setProperty("is_sequence_mode", seq ? "1" : "0");
+        markDirty();
+    }
+
+    bool isSequentialCombinationMode() const {
+        return getProperty("seq_combination_mode", "0") == "1";
+    }
+    void setSequentialCombinationMode(bool val) {
+        setProperty("seq_combination_mode", val ? "1" : "0");
+        markDirty();
+    }
+
+    bool isSequentialPromptMode() const {
+        return getProperty("seq_prompt_mode", "0") == "1";
+    }
+    void setSequentialPromptMode(bool val) {
+        setProperty("seq_prompt_mode", val ? "1" : "0");
+        markDirty();
+    }
+
+    bool isSequentialEditingWithPrompts() const {
+        return getProperty("seq_editing_prompts", "0") == "1";
+    }
+    void setSequentialEditingWithPrompts(bool val) {
+        setProperty("seq_editing_prompts", val ? "1" : "0");
+        markDirty();
+    }
+
+    int getSequenceFrameCount() const {
+        std::string v = getProperty("seq_frame_count", "12");
+        return std::clamp(std::atoi(v.c_str()), 1, 64);
+    }
+    void setSequenceFrameCount(int cnt) {
+        setProperty("seq_frame_count", std::to_string(std::clamp(cnt, 1, 64)));
+        markDirty();
+    }
+
+    bool isAutoInsertIntoNode() const {
+        return getProperty("auto_insert_node", "1") == "1";
+    }
+    void setAutoInsertIntoNode(bool val) {
+        setProperty("auto_insert_node", val ? "1" : "0");
+        markDirty();
+    }
+
+    int getSelectedSourceFrameIndex() const {
+        std::string v = getProperty("selected_source_frame", "0");
+        return std::atoi(v.c_str());
+    }
+    void setSelectedSourceFrameIndex(int idx) {
+        setProperty("selected_source_frame", std::to_string(idx));
+        markDirty();
+    }
+
+    const std::vector<std::string>& getEditorInputImages() const { return m_editorInputImages; }
+    void setEditorInputImages(const std::vector<std::string>& imgs) { m_editorInputImages = imgs; markDirty(); }
+    void addEditorInputImage(const std::string& img) { m_editorInputImages.push_back(img); markDirty(); }
+    void clearEditorInputImages() { m_editorInputImages.clear(); markDirty(); }
+
+    const std::vector<std::string>& getEditorOutputImages() const { return m_editorOutputImages; }
+    void setEditorOutputImages(const std::vector<std::string>& imgs) { m_editorOutputImages = imgs; markDirty(); }
+    void addEditorOutputImage(const std::string& img) { m_editorOutputImages.push_back(img); markDirty(); }
+    void clearEditorOutputImages() { m_editorOutputImages.clear(); markDirty(); }
+
+    bool isEditorInputChecked(int idx) const {
+        std::string v = getProperty("editor_in_chk_" + std::to_string(idx), "1");
+        return v == "1";
+    }
+    void setEditorInputChecked(int idx, bool chk) {
+        setProperty("editor_in_chk_" + std::to_string(idx), chk ? "1" : "0");
+        markDirty();
+    }
+
+    bool isEditorOutputChecked(int idx) const {
+        std::string v = getProperty("editor_out_chk_" + std::to_string(idx), "1");
+        return v == "1";
+    }
+    void setEditorOutputChecked(int idx, bool chk) {
+        setProperty("editor_out_chk_" + std::to_string(idx), chk ? "1" : "0");
+        markDirty();
+    }
+
+    int getEditorRangeStart() const {
+        return std::clamp(std::atoi(getProperty("editor_range_start", "1").c_str()), 1, 64);
+    }
+    void setEditorRangeStart(int v) {
+        setProperty("editor_range_start", std::to_string(std::clamp(v, 1, 64)));
+        markDirty();
+    }
+
+    int getEditorRangeEnd() const {
+        return std::clamp(std::atoi(getProperty("editor_range_end", "12").c_str()), 1, 64);
+    }
+    void setEditorRangeEnd(int v) {
+        setProperty("editor_range_end", std::to_string(std::clamp(v, 1, 64)));
+        markDirty();
+    }
+
+    int getEditorSelectedOutputIndex() const {
+        return std::atoi(getProperty("editor_sel_out_idx", "0").c_str());
+    }
+    void setEditorSelectedOutputIndex(int idx) {
+        setProperty("editor_sel_out_idx", std::to_string(idx));
+        markDirty();
+    }
+
     void markDirty() { m_version++; }
     uint32_t getVersion() const { return m_version; }
 
@@ -334,6 +445,8 @@ protected:
     int m_selectedBatchIndex{0};
     int m_hoveredSliceIndex{-1};
     std::vector<std::string> m_generatedSlicePaths;
+    std::vector<std::string> m_editorInputImages;
+    std::vector<std::string> m_editorOutputImages;
 
     std::unordered_map<std::string, std::string> m_properties;
     uint32_t m_version{0};

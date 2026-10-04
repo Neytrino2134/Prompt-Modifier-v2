@@ -1,0 +1,4744 @@
+{
+  "schemaVersion": 1,
+  "frozenAt": "2026-10-01",
+  "referenceDirectory": "prompt-modifier-0.2.9-electron-css-vite",
+  "sourceFiles": [
+    {
+      "path": "App.tsx",
+      "lines": 510,
+      "sha256": "32a9f5e924182b704c38d38cd1464cd1a2f60e6b66b70f261284831a8f163b65"
+    },
+    {
+      "path": "CODE_OF_CONDUCT.md",
+      "lines": 73,
+      "sha256": "55a285b206f22db4a519f5ead733b517dcf9dd830d942d53fea74abec9dee84d"
+    },
+    {
+      "path": "components/ActionButton.tsx",
+      "lines": 66,
+      "sha256": "69ecbe60be2136d0ff417d26a0a61681959cf754e621d782551955bfce1fde9a"
+    },
+    {
+      "path": "components/AddToLibraryPopover.tsx",
+      "lines": 348,
+      "sha256": "fdac3e4e3a3936f1dae4a8139cc325fb43b584f5e4cca19bc449f93de54fec7d"
+    },
+    {
+      "path": "components/ApiKeyDialog.tsx",
+      "lines": 72,
+      "sha256": "8937f3ce2954917335767f35fa8b2708d7f149c3bdf0e05ebb13a9707f44f4d9"
+    },
+    {
+      "path": "components/AppHeader.tsx",
+      "lines": 1420,
+      "sha256": "4c76db3c9f2b98ff1fdddf458eda2877bc3cc39aba485bf8a119fbb983506eb1"
+    },
+    {
+      "path": "components/BottomMediaPanel.tsx",
+      "lines": 234,
+      "sha256": "34e9b02b3e40f9715361a4cee258a24abb628056c16021d4b2cc010cae032676"
+    },
+    {
+      "path": "components/CanvasLayer.tsx",
+      "lines": 958,
+      "sha256": "c869aac24e0c3a280f6272e79da6ff0e5aa059a76ff5164cde691b4a208cf6e5"
+    },
+    {
+      "path": "components/CatalogView.tsx",
+      "lines": 1112,
+      "sha256": "462887f9dabdcf05618da073b6ff9e15a36f1c5c18dd9fe5d3bd6268165b1e15"
+    },
+    {
+      "path": "components/ConfirmDialog.tsx",
+      "lines": 213,
+      "sha256": "98fd4a502b68175de9a0e490d28839710efd3701f4c47444c3d42974ddacfcaa"
+    },
+    {
+      "path": "components/ConnectionQuickAddMenu.tsx",
+      "lines": 248,
+      "sha256": "53b1bdc2b1785f2feffe29b3992b4967b6897020c1b41c65629acbbcdb3af094"
+    },
+    {
+      "path": "components/ConnectionView.tsx",
+      "lines": 641,
+      "sha256": "4305f05e81c3f14d0f9921528757214a5b267651a243da206f3b10e606c38ad2"
+    },
+    {
+      "path": "components/context-menu/AssignSlotMenu.tsx",
+      "lines": 85,
+      "sha256": "84688fa2ef296aa22f778f7d45967f563f194f974293bed80ac8a07a90f33aab"
+    },
+    {
+      "path": "components/context-menu/ContextMenuButton.tsx",
+      "lines": 30,
+      "sha256": "0ed10142064d6abbaa1a6cbd69d55b7582a9402305f04b365b3319c7047074b5"
+    },
+    {
+      "path": "components/context-menu/ContextMenuUtils.tsx",
+      "lines": 54,
+      "sha256": "84a6b2ee100679dfd43260b4893bc5557927b06195b18ea23d1ffb7cfb5c8ee3"
+    },
+    {
+      "path": "components/ContextMenu.tsx",
+      "lines": 368,
+      "sha256": "1462b4d6bbac6567b34ae1d836234f6c0e8bbe2faf3f477f0cbc91fc572f8b62"
+    },
+    {
+      "path": "components/ControlsToolbar.tsx",
+      "lines": 255,
+      "sha256": "fd9ca48b89a833dfc40c8c7a2c443ce55e16ed770259be9f589ddc447c6c56e4"
+    },
+    {
+      "path": "components/cursors/cursorDefinitions.ts",
+      "lines": 200,
+      "sha256": "aed7589fbd2e93b5e8ca5c246ae9bc6d69e403649dfd08c34a9a1e88fd1dbbe2"
+    },
+    {
+      "path": "components/cursors/CursorEffects.tsx",
+      "lines": 138,
+      "sha256": "97fe2e70c6bf418072035c8e918f4e0d037a0a4d7bd5799a464cf69d1182cd1c"
+    },
+    {
+      "path": "components/cursors/skins/amberGoldSkin.ts",
+      "lines": 20,
+      "sha256": "3968825ea8a248f008e09c6ba92fa2007d0cf0e680ff238fb614b3411ba29ed2"
+    },
+    {
+      "path": "components/cursors/skins/baseModernFlatSet.ts",
+      "lines": 196,
+      "sha256": "0694a204f3853805206d7bf9df02113ae8e57f44f9fba11c0639ed6028a9be2a"
+    },
+    {
+      "path": "components/cursors/skins/baseRoundedGradientSet.ts",
+      "lines": 199,
+      "sha256": "1bbecff99f972d2e12fb7b60d09342c79926de848322d5329e0a55b60742990f"
+    },
+    {
+      "path": "components/cursors/skins/baseSciFiSet.ts",
+      "lines": 281,
+      "sha256": "97be55973bd81c8328a4612105e98a83fe6516abd3b7b54f73fa85779fe86885"
+    },
+    {
+      "path": "components/cursors/skins/baseSleekBlackSet.ts",
+      "lines": 216,
+      "sha256": "7953c1f5a4084e110d0312a7d001cfbe819dbc0bd1baf983b580f43ec0e0bfc6"
+    },
+    {
+      "path": "components/cursors/skins/baseToySet.ts",
+      "lines": 300,
+      "sha256": "89e8e348a37428690d5c1586162f196ac0fd8fb3b0ee31efabdab33d77f946ae"
+    },
+    {
+      "path": "components/cursors/skins/cyberNeonSkin.ts",
+      "lines": 20,
+      "sha256": "cb20c0aca91bd1ef36792582429636b062e80c3de522084d5ac0aeeb814e27b0"
+    },
+    {
+      "path": "components/cursors/skins/defaultSkin.ts",
+      "lines": 36,
+      "sha256": "e63c1eead173adb60ebeaeeab097795bcf1f54b059fd3b2c4b25321cfa153567"
+    },
+    {
+      "path": "components/cursors/skins/modernFlatDarkCyanSkin.ts",
+      "lines": 11,
+      "sha256": "968da59a220fb544fe38d1733e8de06b9922d559429485184ea734966525c09a"
+    },
+    {
+      "path": "components/cursors/skins/modernFlatDarkSkin.ts",
+      "lines": 20,
+      "sha256": "0eaa2f414f2a24049b0befd38abdf8a5ce9ee2d6a1c1e7ed102f611efa1c115d"
+    },
+    {
+      "path": "components/cursors/skins/modernFlatDarkWhiteSkin.ts",
+      "lines": 11,
+      "sha256": "63626ed92eb8c22bc613385d03109f8e3e80d2411f19974803a3bddfffe1a73f"
+    },
+    {
+      "path": "components/cursors/skins/modernFlatSkin.ts",
+      "lines": 20,
+      "sha256": "b8b5c0cd7bee0a76d661e13d9a2e6184876d648a891f6c4d99381712cc8de1cf"
+    },
+    {
+      "path": "components/cursors/skins/plasmaPurpleSkin.ts",
+      "lines": 20,
+      "sha256": "3628210ed62a9d0d4b1c8ade2a68807644b5d6fe1c84561b5208d7180d0f4bc1"
+    },
+    {
+      "path": "components/cursors/skins/promptModifierSkin.ts",
+      "lines": 20,
+      "sha256": "7fa6c4cf5264b993ed264d1ef6044d6279ddd3ce25d0ad845e09c9b373969767"
+    },
+    {
+      "path": "components/cursors/skins/roundedGradientAdaptiveSkin.ts",
+      "lines": 149,
+      "sha256": "bd2209b47421fe06bbd9dcbe1293c0bcbac59a65dea5df92e4b073fa467de91f"
+    },
+    {
+      "path": "components/cursors/skins/roundedGradientCyanSkin.ts",
+      "lines": 17,
+      "sha256": "d7a07976c6d16739f40483aa1fc47573c375fd03fb91b64188b6550232e94607"
+    },
+    {
+      "path": "components/cursors/skins/roundedGradientEmeraldSkin.ts",
+      "lines": 17,
+      "sha256": "ce354d394322f71617575ab40d5a784fd556ff0713ab25d94c63d3fcbe422a71"
+    },
+    {
+      "path": "components/cursors/skins/roundedGradientPurpleSkin.ts",
+      "lines": 17,
+      "sha256": "55235ccaf94c904a9f427e7b8aff6c06dadeba50e2fd8e7001a2090f75aa251a"
+    },
+    {
+      "path": "components/cursors/skins/roundedGradientRoseSkin.ts",
+      "lines": 17,
+      "sha256": "fcbe148eadf9cf520ed471489ff7a5050aa92f87907a3071534098b2bb6f4ae6"
+    },
+    {
+      "path": "components/cursors/skins/roundedGradientSunsetSkin.ts",
+      "lines": 17,
+      "sha256": "14a2000cee862fb062c097950f412fd005a0e80d5adcb26b6241aee107b66843"
+    },
+    {
+      "path": "components/cursors/skins/roundedGradientVioletOrangeSkin.ts",
+      "lines": 17,
+      "sha256": "cfa8fcff7f3e3fbc388f5e3290f7d408d51be6e73ef265a033bbbef49f2fe439"
+    },
+    {
+      "path": "components/cursors/skins/sleekBlackAdaptiveSkin.ts",
+      "lines": 5,
+      "sha256": "a3c229832f9ebe0c36ecbc5de8c605479795ede12b06f2791f7cb06ec5692b85"
+    },
+    {
+      "path": "components/cursors/skins/sleekBlackAmberSkin.ts",
+      "lines": 11,
+      "sha256": "e2d070111955c2e7f536ceebf5d28b85500505042defa75c321f6d7445d9f5b4"
+    },
+    {
+      "path": "components/cursors/skins/sleekBlackCyanSkin.ts",
+      "lines": 11,
+      "sha256": "80dc1ec5d46f19165319d06c00aca0c2f4ec06fe8fc36872a0ed5e72012c8612"
+    },
+    {
+      "path": "components/cursors/skins/sleekBlackEmeraldSkin.ts",
+      "lines": 11,
+      "sha256": "58785625af05f704d592c73247c534e16adf4ca6865fd8538144b6dbf8e860fa"
+    },
+    {
+      "path": "components/cursors/skins/sleekBlackPurpleSkin.ts",
+      "lines": 11,
+      "sha256": "139afe040efd3289941159b111f7f5c5b69bebd435561a3d43f0d822ab6678ff"
+    },
+    {
+      "path": "components/cursors/skins/sleekBlackRoseSkin.ts",
+      "lines": 11,
+      "sha256": "94b0ca03f1b2b04c4d3f8c39ccb375a05ba8a506cac634dcbfc76deacf1fa0f4"
+    },
+    {
+      "path": "components/cursors/skins/sleekBlackWhiteSkin.ts",
+      "lines": 11,
+      "sha256": "8a33c6cfdb96f146ba771d50bb0958dd89d8c35eb8431ef7f1d3ab2fba7d628c"
+    },
+    {
+      "path": "components/cursors/skins/toyAdaptiveSkin.ts",
+      "lines": 128,
+      "sha256": "1e4d69cc5d0176fadf80b64ecac9d8865769f6ba43f21f2aa0cce7158255f467"
+    },
+    {
+      "path": "components/cursors/skins/toyAmberSkin.ts",
+      "lines": 16,
+      "sha256": "c3fe656c0dee8a602d5158f3004e80ad3f31c08bc0dacb12c908715ba09114df"
+    },
+    {
+      "path": "components/cursors/skins/toyBubblegumSkin.ts",
+      "lines": 16,
+      "sha256": "e98eed904db3e624b02bfef9acaa7f07de6a3dd2fdecd0e1c4311050b042dcfc"
+    },
+    {
+      "path": "components/cursors/skins/toyClassicBlueSkin.ts",
+      "lines": 16,
+      "sha256": "ec1fd7a542be8e17e5a4c865f07483fcd998e918b1f2f2d0c469ca13d1faed88"
+    },
+    {
+      "path": "components/cursors/skins/toyLilacSkin.ts",
+      "lines": 16,
+      "sha256": "e77922da64fc2ce520453a36d4aeabe2933c5ebf5008cd40279ede798042cac0"
+    },
+    {
+      "path": "components/cursors/skins/toyMintSkin.ts",
+      "lines": 16,
+      "sha256": "50d4e7b4ecdcd5c4aef076c167a5e45faea5198ad00c0ac50e10000862463c09"
+    },
+    {
+      "path": "components/cursors/types.ts",
+      "lines": 193,
+      "sha256": "dd75bc89ff7ed966ee37a4e242f6d5dbfe9e20dabb13e6a8b2c646107ed57b98"
+    },
+    {
+      "path": "components/CustomCheckbox.tsx",
+      "lines": 59,
+      "sha256": "a605aba3f93a006a70605520213c0a5de9ec42cd90222702c9d486591907cc69"
+    },
+    {
+      "path": "components/CustomSelect.tsx",
+      "lines": 154,
+      "sha256": "4b8701b01211a86a81c47d5d3e4bacc3bf99eba209f23e71f39502a385c7e832"
+    },
+    {
+      "path": "components/DebouncedInput.tsx",
+      "lines": 113,
+      "sha256": "f207da8d2b70e4141f96805a86b2dc0a27e009ef82b57330b852384a9dd7ebfe"
+    },
+    {
+      "path": "components/DebouncedTextarea.tsx",
+      "lines": 121,
+      "sha256": "c0b6eb0cf8f79ff02b7b0516153b9bf0556403949b070dcd674520aecc5240c5"
+    },
+    {
+      "path": "components/DebugConsole.tsx",
+      "lines": 314,
+      "sha256": "fdea4c1754632b5f670770289fc02ee6eba70f026ada43c170489f3defdcba05"
+    },
+    {
+      "path": "components/DetachedNodeMiniApp.tsx",
+      "lines": 831,
+      "sha256": "c85776f1a6c74d9548f855b94aef7d592ab496e03903fd6791b35732b806f468"
+    },
+    {
+      "path": "components/DialogLayer.tsx",
+      "lines": 333,
+      "sha256": "999775b96d9714df1352978cbcaa8bc5c5919e466622c9ab6ca772d2e7b5e081"
+    },
+    {
+      "path": "components/DockingMenu.tsx",
+      "lines": 190,
+      "sha256": "bd2cfbcc9b1dd6cb2208e687bc38e4b7d68bfde76975650269e20860adad5f6e"
+    },
+    {
+      "path": "components/ErrorDialog.tsx",
+      "lines": 119,
+      "sha256": "1ed7c28a9e116854ec9f28fca6c89ead1f95e165b1062a0ae0f4f091dfbed23b"
+    },
+    {
+      "path": "components/GroupView.tsx",
+      "lines": 91,
+      "sha256": "c59af2d82b899fd2f81c6d65ada5cd25fb7a0da41934ab30724a9d0ed22f66e7"
+    },
+    {
+      "path": "components/HeaderNotificationBar.tsx",
+      "lines": 204,
+      "sha256": "583d00bed7485db3007ce4d2aea4ace93cc3807f4ef114ded0bfda686121df22"
+    },
+    {
+      "path": "components/HelpPanel.tsx",
+      "lines": 581,
+      "sha256": "ec3ce0550188cc22a2cdfe1764384be04dacce741567cfc929b8dc4a59d04fd1"
+    },
+    {
+      "path": "components/HistoryPanel.tsx",
+      "lines": 465,
+      "sha256": "6718d8fc765c9b349cb694934f522142292b7ef01b7797bb45a217d6374eb3ca"
+    },
+    {
+      "path": "components/icons/AppIcons.tsx",
+      "lines": 481,
+      "sha256": "b66c06c283d0f0a2d7b52aac07a9edbdb4d5c64eda327b1b687ea13524dcb6b4"
+    },
+    {
+      "path": "components/icons/PromptModifierLogo.tsx",
+      "lines": 291,
+      "sha256": "26f0cb2f6b8b2af7ac595a58b327971b12fdfa1c992117aeebbb8362b5d69daa"
+    },
+    {
+      "path": "components/image-editor-modal/ColorPicker.tsx",
+      "lines": 276,
+      "sha256": "71dd11b9cbd748369f63787e62fd5ba1f14eea3c0e8c354eb6a9b66a8f87102e"
+    },
+    {
+      "path": "components/image-editor-modal/EditorFloatingToolbar.tsx",
+      "lines": 90,
+      "sha256": "2523aeceef261101108fb738dbebfd029dccf46589f640eccfca61b2376e5e75"
+    },
+    {
+      "path": "components/image-editor-modal/EditorFooter.tsx",
+      "lines": 55,
+      "sha256": "63b33c7161d71bc8195bf795f7e2ded086e4964d6d464986dd1f16321df3af64"
+    },
+    {
+      "path": "components/image-editor-modal/EditorHeader.tsx",
+      "lines": 31,
+      "sha256": "8f3562463e1f4e365f5a5629108374b8550bfc30ac8ef25b17bd5d275fd4c55a"
+    },
+    {
+      "path": "components/image-editor-modal/EditorSidebar.tsx",
+      "lines": 207,
+      "sha256": "56b7e01a7a72e5028ba2af6424243f23569c5c2223654b0338e9148d2b47152e"
+    },
+    {
+      "path": "components/image-editor-modal/PalettePanel.tsx",
+      "lines": 28,
+      "sha256": "424028f7b4e303301e20090157c27ed939de5e1ca1c18744d072fa494e880bd8"
+    },
+    {
+      "path": "components/image-editor-modal/SharedUI.tsx",
+      "lines": 39,
+      "sha256": "d4caef01fdaef81165128373afc33b26afd56a151f017c4ad412a81143ca24d9"
+    },
+    {
+      "path": "components/ImageDropMenu.tsx",
+      "lines": 372,
+      "sha256": "60e70bb8e11c6714a788e37308141bb329ce43b37167bf5ecada7084a19ef4c0"
+    },
+    {
+      "path": "components/ImageEditorModal.tsx",
+      "lines": 1044,
+      "sha256": "39f52474ca0934a7d0a7b5e259b2ff739039326e36dcf6d9ffdf1caaca83e960"
+    },
+    {
+      "path": "components/ImageViewer.tsx",
+      "lines": 574,
+      "sha256": "ebd2bd3b23b3c7d041b06f873fd542d8631a13c048fa028f0435eb8914629c57"
+    },
+    {
+      "path": "components/LanguageSelector.tsx",
+      "lines": 115,
+      "sha256": "3b1faf984f1194747f3ace557535c671c60e62f88fb2343ad491f7cf589cf4a4"
+    },
+    {
+      "path": "components/MicrophoneSettingsTab.tsx",
+      "lines": 572,
+      "sha256": "e46fdc63a17f80669d8c6e7f73e253674cb13be32618d3d7d1b0efa1f4117dc2"
+    },
+    {
+      "path": "components/node-ui/NodeContent.tsx",
+      "lines": 70,
+      "sha256": "b8a4341e916d7fdd3fbec190d277e9944f6031b72bdaeb0e4187f581336d1063"
+    },
+    {
+      "path": "components/node-ui/NodeHandles.tsx",
+      "lines": 639,
+      "sha256": "a2514f281d8f83f2c1261473514354038569711bc63024a4b261d79e052337b0"
+    },
+    {
+      "path": "components/node-ui/NodeHeader.tsx",
+      "lines": 961,
+      "sha256": "e36c2749ae1544bfc1d90005d1cd2f6fd473144e502f365c2a37f895b7997e70"
+    },
+    {
+      "path": "components/NodeAlignContextMenu.tsx",
+      "lines": 320,
+      "sha256": "674e691297ee542665f704395d6e15dd917f6a2ee8dac0929573fff2f3c629df"
+    },
+    {
+      "path": "components/NodeDeleteConfirm.tsx",
+      "lines": 161,
+      "sha256": "90f2fface97cddb211e398c970de8243a33f78bfe3a8da1c2639760ac48117b5"
+    },
+    {
+      "path": "components/nodes/character-card/CharacterCardItem.tsx",
+      "lines": 518,
+      "sha256": "47ef19ea1984b542cff847421c71ca17be9d894fa0d1498f4a7e9b369e9c59ab"
+    },
+    {
+      "path": "components/nodes/character-card/CharacterDescriptionArea.tsx",
+      "lines": 184,
+      "sha256": "bd5f11bec00d3e92dcff7d185136adde2f9389298fe5d0a0ad5042abacbc3786"
+    },
+    {
+      "path": "components/nodes/character-card/CharacterImageArea.tsx",
+      "lines": 211,
+      "sha256": "52692e809f1ae4008616f476f8795c840c82dc723fbafcac800fa0e0cc2208e6"
+    },
+    {
+      "path": "components/nodes/character-card/SharedUI.tsx",
+      "lines": 66,
+      "sha256": "c844387e23dbaaa59773611f4bdbb34cf22a81a3ecfc951c99a3f7ae205cb190"
+    },
+    {
+      "path": "components/nodes/character-card/types.ts",
+      "lines": 21,
+      "sha256": "d8115083a90fa7725ac98f15b05bca9a048534f7b3ef7de82eaabceb0d085ed0"
+    },
+    {
+      "path": "components/nodes/CharacterAnalyzerNode.tsx",
+      "lines": 53,
+      "sha256": "69d739023ee69487a6e63dcdf1ff2637a1581c59ba992fd52fa7e9b6a2ea31a2"
+    },
+    {
+      "path": "components/nodes/CharacterCardNode.tsx",
+      "lines": 946,
+      "sha256": "09164d6a553880c11a1e3509b45cf23d4984fcfd4fdc8d599e590c91a2a2693b"
+    },
+    {
+      "path": "components/nodes/CharacterGeneratorNode.tsx",
+      "lines": 764,
+      "sha256": "e9544757c185cafb08e7c31508f516e7facab3090162ee6ded706230262540d8"
+    },
+    {
+      "path": "components/nodes/data-protection/GameCanvas.tsx",
+      "lines": 168,
+      "sha256": "0c23d84695663ee7a1de99f2dc3f725e865d9acea9dccfce92249608c3393cc2"
+    },
+    {
+      "path": "components/nodes/data-protection/GameUI.tsx",
+      "lines": 35,
+      "sha256": "03ea0e47becf2973f78b822099914480c3a7ab98766b9d3f49f0a3e982186fbd"
+    },
+    {
+      "path": "components/nodes/data-protection/types.ts",
+      "lines": 80,
+      "sha256": "a5dbe999c4178cb03e9463be08ebc3e99c7799ef1aa723e9cc78033f3c815539"
+    },
+    {
+      "path": "components/nodes/data-protection/useGameEngine.ts",
+      "lines": 297,
+      "sha256": "8a45cc2dec917fd0641bd06b6c61c749104202114a410b67ab98a1031ce50e41"
+    },
+    {
+      "path": "components/nodes/data-protection/utils.ts",
+      "lines": 60,
+      "sha256": "e7d18e956d129679485945b87919f46e84ef435b84b910e87440d2bd1bef024a"
+    },
+    {
+      "path": "components/nodes/DataProtectionNode.tsx",
+      "lines": 9,
+      "sha256": "6d294731f3f8d2c5b01f578c13b81e60e4f2f1564790fb1adfe7a1577a6314b4"
+    },
+    {
+      "path": "components/nodes/DataReaderNode.tsx",
+      "lines": 325,
+      "sha256": "7c1f119f3a1421008663bad7c211c5e55a3cc501c1343502e0c82b2b1096e773"
+    },
+    {
+      "path": "components/nodes/gemini-chat/ChatHeader.tsx",
+      "lines": 174,
+      "sha256": "ca40103e7c26f61aa276bcd1377c79e356680eb0db6e0847354e1b40b7488bc9"
+    },
+    {
+      "path": "components/nodes/gemini-chat/ChatInput.tsx",
+      "lines": 197,
+      "sha256": "ea91df1c9664f2cff5b93cf7ce21d0eb3ff0edc416fce0d721d6b7bfa4dff831"
+    },
+    {
+      "path": "components/nodes/gemini-chat/ChatMessageList.tsx",
+      "lines": 266,
+      "sha256": "097a3d946e181465b216af81175d81ebf2193471701519c23e150a05670aa465"
+    },
+    {
+      "path": "components/nodes/gemini-chat/constants.tsx",
+      "lines": 11,
+      "sha256": "7e5503be13b3ddd962b5d387df7fac3ced164662e6b33468105ed96f19cf2b93"
+    },
+    {
+      "path": "components/nodes/gemini-chat/MarkdownRenderer.tsx",
+      "lines": 151,
+      "sha256": "b22691444a737f30aed827e40c7ae71f3f27905bce0ed73ab669173c3e6a26cf"
+    },
+    {
+      "path": "components/nodes/gemini-chat/types.ts",
+      "lines": 23,
+      "sha256": "82e69816120106b9749f936c75ad11630bf076f94a70e67380845749abc20c15"
+    },
+    {
+      "path": "components/nodes/gemini-chat/utils.ts",
+      "lines": 105,
+      "sha256": "ec32ebb1a35a5107d4576fa31c14d3ae8ad5000a4eba7c57e2ff32d2bd2458f7"
+    },
+    {
+      "path": "components/nodes/GeminiChatNode.tsx",
+      "lines": 198,
+      "sha256": "8aa414c683d2d25282aabee759e52b16d32e07eaebfdd988728259e45c2ee501"
+    },
+    {
+      "path": "components/nodes/image-editor/EditorTooltip.tsx",
+      "lines": 68,
+      "sha256": "4118904c6ada8037a0c80ba458c1fe14253dfa8ad1610a6b75176a6a07e2b4af"
+    },
+    {
+      "path": "components/nodes/image-editor/GenerationControls.tsx",
+      "lines": 300,
+      "sha256": "dd3e05ff8ef7b4d2c94c5ba0bbfdca8477fdc0ab5c8f7dc49d3ab03f2ee599fd"
+    },
+    {
+      "path": "components/nodes/image-editor/ImageEditorLeftPane.tsx",
+      "lines": 344,
+      "sha256": "62d5665301fb21f6bf05f598a852529916852349aa67327197b0d276309fc990"
+    },
+    {
+      "path": "components/nodes/image-editor/ImageEditorSettings.tsx",
+      "lines": 154,
+      "sha256": "5cd6f0f6bf891e8d49236af260daa8afb7becc5145f2d48a64970bef418121e1"
+    },
+    {
+      "path": "components/nodes/image-editor/ImageInputList.tsx",
+      "lines": 536,
+      "sha256": "18b0d5e47cabfee5b56ddc943ead4fcdc4baacf15b75ffdbf4f794ee1ecea12e"
+    },
+    {
+      "path": "components/nodes/image-editor/OutputPanel.tsx",
+      "lines": 1171,
+      "sha256": "13c06abf0c4dbba921c74fbbaed7badace984bea203cc852b18e40f912c799b1"
+    },
+    {
+      "path": "components/nodes/image-editor/SequencedPromptList.tsx",
+      "lines": 230,
+      "sha256": "991992ddcdf8a25d861daa0c159d5153379160226209e4835c6fd28094f0d17f"
+    },
+    {
+      "path": "components/nodes/image-editor/types.ts",
+      "lines": 76,
+      "sha256": "d0e947f56e9c8b5bac9cacd34405c8f95b25f044c223f3deac40fe3688170f73"
+    },
+    {
+      "path": "components/nodes/image-input/ArchiveFolderModal.tsx",
+      "lines": 516,
+      "sha256": "00f3f6d4c2ac6d03992ccb883ea41dc0af8c521f13ff566b77bc4eaf96c01325"
+    },
+    {
+      "path": "components/nodes/image-input/BatchProcessingPanel.tsx",
+      "lines": 704,
+      "sha256": "085b8fd7082b748991b0caf83c1d9061a4b16a0518322777d894c1560d0cea26"
+    },
+    {
+      "path": "components/nodes/image-input/ImageCropOverlay.tsx",
+      "lines": 296,
+      "sha256": "8b59227f32062604c20a1678aed40fda9243493ea85f7254a7103dcac54cf077"
+    },
+    {
+      "path": "components/nodes/image-input/ImageFramesOverlay.tsx",
+      "lines": 807,
+      "sha256": "84da150844d18859ea5130343646ad7edc822ce02043512e605a8af4109f5e42"
+    },
+    {
+      "path": "components/nodes/image-input/ImageFramesPreview.tsx",
+      "lines": 387,
+      "sha256": "ae8033f3463ecb917e9a392cd81be2ca04349a3cf7876c581d3937e756bd656b"
+    },
+    {
+      "path": "components/nodes/image-input/ImageGridOverlay.tsx",
+      "lines": 638,
+      "sha256": "ae35434027586c9ca0987d2fa622514ff3f8c8e02bf5ddd7e39b4bd1cc22804f"
+    },
+    {
+      "path": "components/nodes/image-input/ImageSlicesPreview.tsx",
+      "lines": 298,
+      "sha256": "17f837315f98e952cd09e12f59bb4e4376a4f4639d0a6ea0800563d582a2f4e5"
+    },
+    {
+      "path": "components/nodes/image-input/SingleCropPreview.tsx",
+      "lines": 199,
+      "sha256": "bf28af582261cc5ba942724af33ee3161859f7f8341f456b81ef69a6713d9810"
+    },
+    {
+      "path": "components/nodes/image-input/types.ts",
+      "lines": 123,
+      "sha256": "7fd5f5db06b88c6af7425f22bd3c11e542c59eee7abf00efe406db06a113bbfb"
+    },
+    {
+      "path": "components/nodes/image-sequence/CharacterConceptEditor.tsx",
+      "lines": 257,
+      "sha256": "f38d7286f39d29fee11d891120318dad24f5b3f957d5ed5713cccd292fe9979a"
+    },
+    {
+      "path": "components/nodes/image-sequence/CharacterConceptsPanel.tsx",
+      "lines": 186,
+      "sha256": "9ad26b1c6419a95e53b43abd62e410976f20ea03b97957cc23a7312b66934bdc"
+    },
+    {
+      "path": "components/nodes/image-sequence/Constants.ts",
+      "lines": 19,
+      "sha256": "3cd976db45322e68896ab4f6e20a230d12d74087b32d32f901189a6f28989ea0"
+    },
+    {
+      "path": "components/nodes/image-sequence/GenerationControls.tsx",
+      "lines": 183,
+      "sha256": "c9faaf4b930515015cb5de1bd05758c75b9412bb8bc329a2ac3f90ac3b955225"
+    },
+    {
+      "path": "components/nodes/image-sequence/ModifiedPromptList.tsx",
+      "lines": 255,
+      "sha256": "e61aad8793dc08f42eb839521a6ab00b93d9a2ab00ff7b9e8fc902f8d1f94c9c"
+    },
+    {
+      "path": "components/nodes/image-sequence/OutputFrame.tsx",
+      "lines": 384,
+      "sha256": "0275c46e2fd31ac936171cf65b5dc2f77ef4dd8fe69b547a40d0d612ddb64bb5"
+    },
+    {
+      "path": "components/nodes/image-sequence/OutputGalleryPanel.tsx",
+      "lines": 472,
+      "sha256": "791f21efd7ff87731ca0920a177f597b426928ab77011a4424d407cf5ad68ecc"
+    },
+    {
+      "path": "components/nodes/image-sequence/PromptCard.tsx",
+      "lines": 389,
+      "sha256": "f527e6985d7ae9c39acf02c950b487ea3e899e2fb2365d2d821d8c91a9ee33b2"
+    },
+    {
+      "path": "components/nodes/image-sequence/SharedUI.tsx",
+      "lines": 61,
+      "sha256": "ef60aeec104eeb441cda235912fd098580e0f565f62c6bd5ed925204617da5eb"
+    },
+    {
+      "path": "components/nodes/image-sequence/SourcePromptList.tsx",
+      "lines": 641,
+      "sha256": "fc15aa3738202c12b97e751b78430d8a3b092cd42f885d8d56a8fe659f1316b3"
+    },
+    {
+      "path": "components/nodes/image-sequence/SourcePromptsPanel.tsx",
+      "lines": 479,
+      "sha256": "0b162c8c91ec0badbd935708a7babbbce43ee05df20667bc27389cde29fffbc7"
+    },
+    {
+      "path": "components/nodes/image-sequence/usePromptVirtualization.ts",
+      "lines": 119,
+      "sha256": "bf3f8a864153c00f0c67379119068e6f8b90580d1223c25b0c94fd2cfd299962"
+    },
+    {
+      "path": "components/nodes/ImageAnalyzerNode.tsx",
+      "lines": 344,
+      "sha256": "fe9b3e5db51e8fe69b730a12155d69303f0072de6d05947eeed1d38f0ed11381"
+    },
+    {
+      "path": "components/nodes/ImageEditorNode.tsx",
+      "lines": 1179,
+      "sha256": "38f72ce48f044af20eb71ee0eb196a22f8a01d588048a157fea2135759532ce1"
+    },
+    {
+      "path": "components/nodes/ImageInputNode.tsx",
+      "lines": 3432,
+      "sha256": "08ed3dfba35a9e3eeb8e7fea3c2af758e652bfc8b565e09f7300e975e38943a2"
+    },
+    {
+      "path": "components/nodes/ImageOutputNode.tsx",
+      "lines": 582,
+      "sha256": "621865b132b850c0ae45e07c67674ff6ac70213eb31b285575f7b56f19b80c76"
+    },
+    {
+      "path": "components/nodes/ImageSequenceGeneratorNode.tsx",
+      "lines": 1424,
+      "sha256": "908376ab5a6fa5a2a4d3025d9b16c5e343b5ef67a6e488b84844f29bc1b9cbcc"
+    },
+    {
+      "path": "components/nodes/media-viewer/AudioPlayer.tsx",
+      "lines": 103,
+      "sha256": "8209a1aa7aa188767b513d8762e396b6cffc66b824f92ce5a60f6414800d6418"
+    },
+    {
+      "path": "components/nodes/media-viewer/DbMeter.tsx",
+      "lines": 72,
+      "sha256": "61bfd3cbcd04249a828705980948794712e0e10f7e269848701914fb5c54f0da"
+    },
+    {
+      "path": "components/nodes/media-viewer/MediaControls.tsx",
+      "lines": 386,
+      "sha256": "22942a4d206127ed5fca68f8cd35479386ca0856b460959f49ded0078d99e8c7"
+    },
+    {
+      "path": "components/nodes/media-viewer/types.ts",
+      "lines": 73,
+      "sha256": "2daf5e3ce062f5378791f2250c1bb767d548ac760a0851e92ea86bd8a01decb5"
+    },
+    {
+      "path": "components/nodes/media-viewer/useAudioVisualizer.ts",
+      "lines": 83,
+      "sha256": "c3af67f39187658c77d66ccfbf7a42a37ccf8efb90658700cf53111df7181778"
+    },
+    {
+      "path": "components/nodes/media-viewer/useMediaState.ts",
+      "lines": 344,
+      "sha256": "22b99ffe84058630baccc75281079c0f3f838eb58e135749a597bae94e37dcaf"
+    },
+    {
+      "path": "components/nodes/media-viewer/VideoPlayer.tsx",
+      "lines": 27,
+      "sha256": "80b73c06aaf58d9a8bb7b8bdda7856eff38371d2f58be4ef52ecc7b7d8db4f11"
+    },
+    {
+      "path": "components/nodes/media-viewer/WaveformDisplay.tsx",
+      "lines": 217,
+      "sha256": "5fc2d7e844b5832769d2daba5ec2f4e3c4e8baf8eebec63d9c26f5fb3ca45c08"
+    },
+    {
+      "path": "components/nodes/MediaViewerNode.tsx",
+      "lines": 422,
+      "sha256": "8352b9e28d73492eef9ad5b80f356374824ab711b215676c4eb2174cb62d463a"
+    },
+    {
+      "path": "components/nodes/mini-games/BatchApiBanner.tsx",
+      "lines": 105,
+      "sha256": "13b0cdb8a52733ca2d5981a7939f63aade67ed6d3decb4ae3d2ba1979cd016bf"
+    },
+    {
+      "path": "components/nodes/mini-games/GameArrowIcon.tsx",
+      "lines": 44,
+      "sha256": "b71c7949264c4ed1ee0285d0c5759a6a23b608dbdd17920cd003697ffcb2b410"
+    },
+    {
+      "path": "components/nodes/mini-games/games/CyberArkanoidGame.tsx",
+      "lines": 574,
+      "sha256": "3b1eaf65af027f9d3dc0f3710745e63d6116903e566e029bac6733cd6548065f"
+    },
+    {
+      "path": "components/nodes/mini-games/games/CyberTetrisGame.tsx",
+      "lines": 981,
+      "sha256": "cbb93c715ad847d1b39631c24cee555acef0a384ce79cef1fb335dc0f7a14745"
+    },
+    {
+      "path": "components/nodes/mini-games/games/DataDefenderGame.tsx",
+      "lines": 202,
+      "sha256": "00d0bf5e96fbc4931eccd149b22438db9c9f2cfa7a5ae0e540675aec912f29d5"
+    },
+    {
+      "path": "components/nodes/mini-games/games/MemoryMatrixGame.tsx",
+      "lines": 362,
+      "sha256": "52ea7bcd3af6d8d5ba7efc0e12e8ed93c8eeac1cff89d757a350194b398bf166"
+    },
+    {
+      "path": "components/nodes/mini-games/games/NeuralSnakeGame.tsx",
+      "lines": 514,
+      "sha256": "f0ea165e6837d7cdf0f614cf3dac37b8a84ecd8ab25a4c87969febb2066569f7"
+    },
+    {
+      "path": "components/nodes/mini-games/games/Neuro2048Game.tsx",
+      "lines": 444,
+      "sha256": "cb6dd5c7d35d4a9ed8192cdd9604a8fbfae48925a02012d0fb39dbc2dcb8d788"
+    },
+    {
+      "path": "components/nodes/mini-games/games/QuantumHopperGame.tsx",
+      "lines": 391,
+      "sha256": "b7ce5f104ac47efa5821e9940c838ad3f2daf942a159db3a97257b07700a36f6"
+    },
+    {
+      "path": "components/nodes/mini-games/MiniGamesHub.tsx",
+      "lines": 373,
+      "sha256": "c5b628d0a188c485dba951a48fda9ad480358b6b4ba36a1627e44a744e82bfd7"
+    },
+    {
+      "path": "components/nodes/mini-games/MiniGamesNode.tsx",
+      "lines": 347,
+      "sha256": "9e3f6f1642c590219a8b5140885edc1d899fe258d52129500105241c90001290"
+    },
+    {
+      "path": "components/nodes/mini-games/types.ts",
+      "lines": 37,
+      "sha256": "7defe04860f0e0fdc6f223a26daf2c465bdbe305fdb00beb707ab45758cec569"
+    },
+    {
+      "path": "components/nodes/mini-games/useGameAudio.ts",
+      "lines": 258,
+      "sha256": "bf80b97af37d298ac706e40bdf9bcae58464d0c98e7ae73dabfdb60dc7924215"
+    },
+    {
+      "path": "components/nodes/note/NoteTab.tsx",
+      "lines": 145,
+      "sha256": "8325fc39cac8aa7b334154596bd4a7b6ffb622fcef5e4ebe54701572988d03d1"
+    },
+    {
+      "path": "components/nodes/note/ReferenceItemCard.tsx",
+      "lines": 159,
+      "sha256": "afd93cf559bb3085528e69fd4373d608959079fc8730cd3891f09231ff6d6bfa"
+    },
+    {
+      "path": "components/nodes/note/ReferencesTab.tsx",
+      "lines": 588,
+      "sha256": "b0ccfa3b284c823f1360db397c3072c6fcff109aba4e4332d66352129e323b54"
+    },
+    {
+      "path": "components/nodes/NoteNode.tsx",
+      "lines": 361,
+      "sha256": "f47b6f0a531b66f0bf2ebcfbffadcd40925cb182ed2df307e8fdc1fd4eaf6b96"
+    },
+    {
+      "path": "components/nodes/pose-creator/RigLogic.ts",
+      "lines": 110,
+      "sha256": "50f5d0da941688c6af06bbcbcbcf8ecff03f38f4c740dcd23407c1fd07b574a6"
+    },
+    {
+      "path": "components/nodes/PoseCreatorNode.tsx",
+      "lines": 392,
+      "sha256": "fc9a5d227f4286978a9b9b0e4430174ef344785579f0163198c08db13e4dee99"
+    },
+    {
+      "path": "components/nodes/prompt-sequence/Constants.ts",
+      "lines": 16,
+      "sha256": "152dc54fe9462b4d20c3bf479cc63c208be27e70ebc0bdea92c5ad447a754df7"
+    },
+    {
+      "path": "components/nodes/prompt-sequence/ModifiedPromptList.tsx",
+      "lines": 266,
+      "sha256": "c76e8c5881d4a0a4b00c05223baa11ab3f2f60061da26e08de3aafb3b89a85fd"
+    },
+    {
+      "path": "components/nodes/prompt-sequence/PromptCard.tsx",
+      "lines": 392,
+      "sha256": "de6585db64d27d857788ac05a8f2f88d7fd1ab0fcaa645ec08fef76b5846f598"
+    },
+    {
+      "path": "components/nodes/prompt-sequence/PromptSequenceControls.tsx",
+      "lines": 132,
+      "sha256": "18596d70f637ac1b6ce5e217bec963a551aada45f24922748ed67df8f20c7f2c"
+    },
+    {
+      "path": "components/nodes/prompt-sequence/SharedUI.tsx",
+      "lines": 61,
+      "sha256": "8f50184d73bac452291b418d3bee36a33a7ffc6fd4b3d5fe08530ded3da9c9cb"
+    },
+    {
+      "path": "components/nodes/prompt-sequence/SourcePromptList.tsx",
+      "lines": 694,
+      "sha256": "4a9e319492d4a4cb73906b6dc23161ad79fbef55004ae9abf021161510da357b"
+    },
+    {
+      "path": "components/nodes/prompt-sequence/usePromptVirtualization.ts",
+      "lines": 121,
+      "sha256": "84fdb38b5ae0a50f474088a01cd0330f97832f87e8465520731d4e3db87b7b89"
+    },
+    {
+      "path": "components/nodes/PromptAnalyzerNode.tsx",
+      "lines": 126,
+      "sha256": "2e34e4c7c69d714406c0b9c82ab81f701d5bac9ed5ec67894ff15223d3153ebd"
+    },
+    {
+      "path": "components/nodes/PromptProcessorNode.tsx",
+      "lines": 306,
+      "sha256": "2500bba779eff393ea7c7c5f3e22172ff953808cc6af8bfa598c5494ac0e5e4e"
+    },
+    {
+      "path": "components/nodes/PromptSanitizerNode.tsx",
+      "lines": 25,
+      "sha256": "929e7b38a6f196a73e0438a90a8878bfd721df34eef8401241a8b8c804f0c4b2"
+    },
+    {
+      "path": "components/nodes/PromptSequenceEditorNode.tsx",
+      "lines": 491,
+      "sha256": "636af6757da4fb1b33bd12ac95f77c499c009baddf9cbea27afdc2fe23647eda"
+    },
+    {
+      "path": "components/nodes/RerouteDotNode.tsx",
+      "lines": 4,
+      "sha256": "7054c3748fe481ad40d12ddf0ae03e128b321966e14e8224998b651d8b01350d"
+    },
+    {
+      "path": "components/nodes/ScriptGeneratorNode.tsx",
+      "lines": 85,
+      "sha256": "99d6539d54c1484ce57be5ca371af3810157935f2dc54cca65b2e8d4798b9961"
+    },
+    {
+      "path": "components/nodes/ScriptViewerNode.tsx",
+      "lines": 548,
+      "sha256": "865c8e0fd4d8781e2ccfcafcd86c9736f5467bf51182a4a251d0bd8386df1898"
+    },
+    {
+      "path": "components/nodes/TextInputNode.tsx",
+      "lines": 591,
+      "sha256": "79ab5f6422290be1f0409a0ef774c8780d006c3e01c6b0cf228bd31ba454ff41"
+    },
+    {
+      "path": "components/nodes/ThreeDGenerationNode.tsx",
+      "lines": 1054,
+      "sha256": "2365ef1e7f22ab207cea8aa433878e2c8bd997d9295851b1b46f4c6803b2a78d"
+    },
+    {
+      "path": "components/nodes/TranslatorNode.tsx",
+      "lines": 186,
+      "sha256": "df9126d1eb733c0e6f7991f92ac9c4dec7fd251996533e7ea9534b118738cbd0"
+    },
+    {
+      "path": "components/nodes/video-editor/MediaPanel.tsx",
+      "lines": 242,
+      "sha256": "d6c17078de619e76c5b7aaa9b9ea720975b8a3123d0e8cb35e3bb80c672d7b23"
+    },
+    {
+      "path": "components/nodes/video-editor/PreviewPlayer.tsx",
+      "lines": 143,
+      "sha256": "2d0f4d35dc5ae594bd6dd9a9b8b604fd92e92dc5804795f4f77b3e4b607a7103"
+    },
+    {
+      "path": "components/nodes/video-editor/Timeline.tsx",
+      "lines": 192,
+      "sha256": "c9ef689315a7e11d15c64a8944ca6de2c34f9a3b711835468b9288fa44cdc353"
+    },
+    {
+      "path": "components/nodes/video-editor/types.ts",
+      "lines": 48,
+      "sha256": "b1c9ff2d8e5d7999503d1c5e6e54aecfa4bde23433a372c63612343760ee99ac"
+    },
+    {
+      "path": "components/nodes/video-editor/useClipAudioData.ts",
+      "lines": 58,
+      "sha256": "a7b860ea306f61f29acb1f9e682f15a210e6d4462487408dfa9f2fbf32aa9d54"
+    },
+    {
+      "path": "components/nodes/video-editor/WaveformClip.tsx",
+      "lines": 63,
+      "sha256": "e6556ce42e0900cc20f0c1e64fc8300d5936a1c0973d3232fb2858db93c9ec25"
+    },
+    {
+      "path": "components/nodes/VideoEditorNode.tsx",
+      "lines": 528,
+      "sha256": "6053c4fd29ee24001ce8679480320ccbb12f1a5eb630e7d392218580384be57d"
+    },
+    {
+      "path": "components/nodes/VideoOutputNode.tsx",
+      "lines": 392,
+      "sha256": "3cd33e429d8149d5ffc33be6ebd41ad2cf537e48799b2d0bf3c8268ab0487038"
+    },
+    {
+      "path": "components/nodes/VideoPromptProcessorNode.tsx",
+      "lines": 92,
+      "sha256": "a361faf1d126b321b2de11d5ce298d327ebd866532de525247109e8e6bee5b5e"
+    },
+    {
+      "path": "components/NodeView.tsx",
+      "lines": 396,
+      "sha256": "1bbc8a40e7bcc182b0ffe8da4c70e606eaedf2ddc805ae661a4e69063b61d237"
+    },
+    {
+      "path": "components/PermissionDialog.tsx",
+      "lines": 62,
+      "sha256": "a93c77a288c475d259e6392ded6c67fb8abdb399fdb4d5c759b92906458afa27"
+    },
+    {
+      "path": "components/PromptEditDialog.tsx",
+      "lines": 182,
+      "sha256": "a55185581364402c0153ccd47ed678cb65233075ca05b8239bf4a3a9abc3cc4a"
+    },
+    {
+      "path": "components/PromptLibraryToolbar.tsx",
+      "lines": 228,
+      "sha256": "641e9a9a9ec49b8b47c46b5f568923efc5cbb407629e1a728d7c461a2ad9d681"
+    },
+    {
+      "path": "components/QuickAddMenu.tsx",
+      "lines": 354,
+      "sha256": "fdbf51be35875c1f650455128d97848937b8033ba43f124a4e3d033aa2c88276"
+    },
+    {
+      "path": "components/QuickSearchMenu.tsx",
+      "lines": 382,
+      "sha256": "36d9da068eb20692d4b21bb3549a2fba2a04151130f917e6c2202e639a3c7bd4"
+    },
+    {
+      "path": "components/RadialMenu.tsx",
+      "lines": 290,
+      "sha256": "ece9c1d9785981a237d9349773f3f7d0a7fb7df1b98074cbe3275e0bd2ae5e72"
+    },
+    {
+      "path": "components/RenameDialog.tsx",
+      "lines": 119,
+      "sha256": "4ee8dffaa1625891cc3b9186b61fd18b3113f432bc34a384219f364f65eff6f3"
+    },
+    {
+      "path": "components/settings/ApiSettingsSection.tsx",
+      "lines": 322,
+      "sha256": "2a3b4972db0afe58a9d16faba7bc47e264af984b10b3b9a8bdcfbdde7d245c58"
+    },
+    {
+      "path": "components/settings/appearance/connectionAnimationDefinitions.ts",
+      "lines": 211,
+      "sha256": "b401481fd3ef081d93790ff422b63aba7d3faf04139359f838a2272f56d2eab9"
+    },
+    {
+      "path": "components/settings/appearance/ConnectionStyleSettings.tsx",
+      "lines": 897,
+      "sha256": "3bc0bbdeb4a80fb329dbea1014936df0cd8070ee99da1e818c9d1fd7ba05cd28"
+    },
+    {
+      "path": "components/settings/appearance/CursorSkinSettings.tsx",
+      "lines": 292,
+      "sha256": "f740984e90a9c1baec0a14f6d5468292da4197e6a7e32a55de7d0a1288de9481"
+    },
+    {
+      "path": "components/settings/appearance/ElectronStorageSettings.tsx",
+      "lines": 358,
+      "sha256": "06744ab5eb0a73adada792ba6c18f6af2cfb14a1f53eded74efe89c6b182f76f"
+    },
+    {
+      "path": "components/settings/appearance/NodeControlsSettings.tsx",
+      "lines": 246,
+      "sha256": "0d2aa1fc9b7d77bafe2120c4d1ee2cba05a30694d1b9ccaed3894b78a41b8b1e"
+    },
+    {
+      "path": "components/settings/appearance/PanelAnimationBackground.tsx",
+      "lines": 931,
+      "sha256": "1bc5fee67555d042bc604e6afcb6a2d29bbb09d3492df5dc71ea8713aa9b0c6f"
+    },
+    {
+      "path": "components/settings/appearance/PanelAnimationConfigDialog.tsx",
+      "lines": 660,
+      "sha256": "17cef85e8d07cc539b67fd6d55d7a3c5fd86ca6a0399b8bb8912069c07f8c317"
+    },
+    {
+      "path": "components/settings/appearance/panelAnimationDefinitions.ts",
+      "lines": 551,
+      "sha256": "20ddb1471f17119d5f16d4aa8d10fb49a59a667b937d319ae0cf24b9fc173d28"
+    },
+    {
+      "path": "components/settings/appearance/PanelAnimationSettings.tsx",
+      "lines": 374,
+      "sha256": "df1361ddb4a869c1a04a34d34c51787f29305cccacd5c51a038afaa4bac60f53"
+    },
+    {
+      "path": "components/settings/appearance/PanelStyleSettings.tsx",
+      "lines": 76,
+      "sha256": "d34bf440b12636c403b97d5b6de5fe33cdad041834735f611d577e28b8ee093b"
+    },
+    {
+      "path": "components/settings/appearance/ProceduralBubblesCanvas.tsx",
+      "lines": 227,
+      "sha256": "5a4b41d088c5a29cf37d44b93339283e770a762f9b89edb7de2b8571051c205e"
+    },
+    {
+      "path": "components/settings/appearance/ProceduralCyberGridCanvas.tsx",
+      "lines": 435,
+      "sha256": "1249ada3b4ae01edf6f536c2f705c4300947aded0334b69732c83472700aefc8"
+    },
+    {
+      "path": "components/settings/appearance/TextContextMenuSettings.tsx",
+      "lines": 201,
+      "sha256": "a8f8321556cb1da814bc0f348801f3099ec18abe0a721824ba797d92e6ec24fc"
+    },
+    {
+      "path": "components/settings/appearance/ThemeAndAutoSaveSettings.tsx",
+      "lines": 413,
+      "sha256": "4c19cf1471011997591556f19bf3e9156995f84c305472e07998f957dec6c4ac"
+    },
+    {
+      "path": "components/settings/appearance/TraySettings.tsx",
+      "lines": 234,
+      "sha256": "0cabb3adfbda4149aa1264629e76e3c814c17c519762d7237b16c18af9fd593a"
+    },
+    {
+      "path": "components/settings/AppearanceSettingsSection.tsx",
+      "lines": 144,
+      "sha256": "6ad9812d119ee52edf84a4b246192fe879d4d00507939b20fec38ac3fba6b8ad"
+    },
+    {
+      "path": "components/settings/AutosaveSettingsSection.tsx",
+      "lines": 854,
+      "sha256": "655eccf33625612a12d16f3d918d365c9628fd571400fe40605e437be598e8ea"
+    },
+    {
+      "path": "components/settings/CloudSettingsSection.tsx",
+      "lines": 169,
+      "sha256": "45edb4078c05b23b96359363730058d0e60fedbe45201ff8839d1164a7f1b9b7"
+    },
+    {
+      "path": "components/settings/ModelsSettingsSection.tsx",
+      "lines": 313,
+      "sha256": "2e467c60f83f78d8858c9434d000f621df1a9c3ea98a070c7d6fff1ef8920e40"
+    },
+    {
+      "path": "components/settings/SettingsSectionHeader.tsx",
+      "lines": 46,
+      "sha256": "624a05e52fc6acefe14c5005418ce604efc7e79c77f4d156d74433405088aca6"
+    },
+    {
+      "path": "components/settings/SoundSettingsSection.tsx",
+      "lines": 347,
+      "sha256": "b828c64c4d405490380a1653e53bce7057365ac4bcc912496088bd4782c99cc4"
+    },
+    {
+      "path": "components/SettingsDialog.tsx",
+      "lines": 617,
+      "sha256": "8637e273e4b7308b14dbabe1da5f669d96d1140ba80895e91d3c2df62f5047d3"
+    },
+    {
+      "path": "components/SideDockingPanels.tsx",
+      "lines": 185,
+      "sha256": "8c5e5cf594d31fecd9254d0c7413f8979d93e45eaf6fed8efe328164a441147f"
+    },
+    {
+      "path": "components/StatisticsModal.tsx",
+      "lines": 1063,
+      "sha256": "8c9482f470bd7730f6e3af00789bfe1d09981a1b3ae3c850b00537174f17a40a"
+    },
+    {
+      "path": "components/StatisticsTab.tsx",
+      "lines": 454,
+      "sha256": "ea19c2e6fb056117f0d2bac1910e27c8a23846766a28ed2811dba0b07662f56a"
+    },
+    {
+      "path": "components/SyntaxHighlightedTextarea.tsx",
+      "lines": 168,
+      "sha256": "3abcb859c1d2e0c808b64357f94741ef4350c21a3636c70f6855152d913b14e6"
+    },
+    {
+      "path": "components/TabsBar.tsx",
+      "lines": 356,
+      "sha256": "b37310527e2df90325f6a1b7c957b5d3fc4b93aff1b37dc78e1068bab54b5592"
+    },
+    {
+      "path": "components/TaskQueuePanel.tsx",
+      "lines": 1424,
+      "sha256": "822deb2522e8eca43f86efb5b86d632cf0cf999b99294da8cee848ef065c56ec"
+    },
+    {
+      "path": "components/TextContextMenu.tsx",
+      "lines": 358,
+      "sha256": "2f126a67cd165f55a27b45c4f3a55ded33a79c1942582e5eb6e5e381a8e949d0"
+    },
+    {
+      "path": "components/Toolbar.tsx",
+      "lines": 394,
+      "sha256": "125795236fa55dcea1d0b0e7d3a6c6e4cbc39e2b2d0c4b7679867304055d3bac"
+    },
+    {
+      "path": "components/Tooltip.tsx",
+      "lines": 205,
+      "sha256": "26a914f204bc804ad79a8cc5f1764f197419c64f4528ed7971c9ab45e1d29324"
+    },
+    {
+      "path": "components/TopRightPanel.tsx",
+      "lines": 346,
+      "sha256": "749724630a8847e208518220d83fda46232ec2485aa48ddc9629a8482957aca3"
+    },
+    {
+      "path": "components/TutorialTooltip.tsx",
+      "lines": 81,
+      "sha256": "40c585b3cbd2c94c2458edc9a510a35d9e77406f8e39add09b7a2ca54088914b"
+    },
+    {
+      "path": "components/ViewControlsToolbar.tsx",
+      "lines": 224,
+      "sha256": "b0ab4002e132eaccfe9e69a555a079ffda99a14e3aaa83b852a34a25d4a90232"
+    },
+    {
+      "path": "components/WelcomeBackgroundElements.tsx",
+      "lines": 315,
+      "sha256": "fa9820caa76fcae9b9d0e4f5f1f84b3c0bcd329e2c50bb1891438285e73af00b"
+    },
+    {
+      "path": "components/WelcomeScreen.tsx",
+      "lines": 883,
+      "sha256": "6f36daf4b759e20243673118708f7e7a2e734ebcf165ef18f40eb72c907c588f"
+    },
+    {
+      "path": "contexts/AppContext.tsx",
+      "lines": 1732,
+      "sha256": "2418c60c9b7464710dcb36bcf6246ab0923adf3c81025022d4c677138425d9fd"
+    },
+    {
+      "path": "contexts/AppContextTypes.ts",
+      "lines": 374,
+      "sha256": "6b7d8a145b88b56e989cfd522863056156a1df88df8066833eca6226bb654b9b"
+    },
+    {
+      "path": "contexts/TextContextMenuContext.tsx",
+      "lines": 384,
+      "sha256": "aa733c7730ff63dc49c8482ef4eab5eb6f446d7d852a48809fe1dfccac39cd72"
+    },
+    {
+      "path": "electron/main.js",
+      "lines": 1985,
+      "sha256": "63812903b2c313526b5a9bdd7a8045e598b1ebb1848de8216061808e130a8cd0"
+    },
+    {
+      "path": "electron/preload.js",
+      "lines": 97,
+      "sha256": "356039aed55252068249e963cdbe76e66ab7bbc9d2c4d497b34cc0bd6e0f9f4e"
+    },
+    {
+      "path": "electron/tray_icon_base64.js",
+      "lines": 1,
+      "sha256": "42c2a83e73b642ecc463c191f52c800155c57a4dac32112119c32f158dc1c45b"
+    },
+    {
+      "path": "favicon.svg",
+      "lines": 75,
+      "sha256": "07a37869226b785dd8d0f70a930613c78a63621b4503d19ad2e1f61841040223"
+    },
+    {
+      "path": "hooks/gemini/types.ts",
+      "lines": 25,
+      "sha256": "4e11e203905f1ec3b15b1a1dd42890a813543dcf68c25c686d0a1e4932c11a8e"
+    },
+    {
+      "path": "hooks/gemini/useCharacterNode.ts",
+      "lines": 67,
+      "sha256": "73c720e9c558e8236834d14e0e71de864e77442e1bd346a3e6547a05c5f7a98a"
+    },
+    {
+      "path": "hooks/gemini/useEditorNode.ts",
+      "lines": 620,
+      "sha256": "dddcb5d44eac2f83f88a4dc1bacb1b359341fb9b3017919a417971c98464f6d4"
+    },
+    {
+      "path": "hooks/gemini/useImageNode.ts",
+      "lines": 274,
+      "sha256": "35c3804c411fc72979029b3c6069dfe7ee09eb600b6344dd9ec91b9354d07459"
+    },
+    {
+      "path": "hooks/gemini/useSequenceNode.ts",
+      "lines": 501,
+      "sha256": "f581c415876d3a3a0fff33822d0153049d6f1f31e0cbf63603981846df11dc04"
+    },
+    {
+      "path": "hooks/gemini/useVideoNode.ts",
+      "lines": 263,
+      "sha256": "69c2150496bade603d64f19b280b86533429dffe5e46406ca9bb64179da7cbec"
+    },
+    {
+      "path": "hooks/index.ts",
+      "lines": 36,
+      "sha256": "cb101f3ba5f1e3f2f08d7a601f18516f5890b8311654cfd6c0023ddac3c8d751"
+    },
+    {
+      "path": "hooks/interactions/useCanvasGestures.ts",
+      "lines": 244,
+      "sha256": "1c737276ee3d18ad3334d738cde26727946d1fef87e3636035a0823e73af8583"
+    },
+    {
+      "path": "hooks/interactions/useConnectionHandling.ts",
+      "lines": 458,
+      "sha256": "f42939f459cd8cc8e613ac2ec84ba4a5dc3f9d6c5f17155e8ef14caff744e24f"
+    },
+    {
+      "path": "hooks/interactions/useHotkeys.ts",
+      "lines": 415,
+      "sha256": "d7530f144c9e2f6c46a1993d38a6f8877ede561fd7faf2c793214fa7fb404446"
+    },
+    {
+      "path": "hooks/interactions/useNodeDrag.ts",
+      "lines": 602,
+      "sha256": "050077fe16f6742134f9428c5181aa5aac3effb0e8c524835f590ef567e6b1e5"
+    },
+    {
+      "path": "hooks/useAppOrchestration.ts",
+      "lines": 815,
+      "sha256": "dfa0d9473f5c55c8174b0141d1cb591bcf4a1cbbee5661f720ff76d8c0d28ad5"
+    },
+    {
+      "path": "hooks/useBatchManager.ts",
+      "lines": 1269,
+      "sha256": "cb61f0748109dfae3d87b9932fb041703782e84c68b33a1cb4fca0fa330f3159"
+    },
+    {
+      "path": "hooks/useCanvas.ts",
+      "lines": 217,
+      "sha256": "37faaf4586bf2c4971e41b9dc81d9e670378f47390877626334ba617d532bbbc"
+    },
+    {
+      "path": "hooks/useCanvasEvents.ts",
+      "lines": 764,
+      "sha256": "cf1a04d0e361981aa7bd1487644342a85557942a71749957cf3b0229e59eec77"
+    },
+    {
+      "path": "hooks/useCanvasIO.ts",
+      "lines": 988,
+      "sha256": "a899e19186431ece447d1db8fcf9d9a54ac6f337e06084f263b246539249bc66"
+    },
+    {
+      "path": "hooks/useCatalog.ts",
+      "lines": 754,
+      "sha256": "c7d253f022ba8f48032898f88c1f27dda5ddff4742f9438bb4e261934702f2a9"
+    },
+    {
+      "path": "hooks/useConnections.ts",
+      "lines": 55,
+      "sha256": "16dcf8b64089304309c1a64d1e9e9b33e6a9fe137b139a5b9c86f49b37f4e59e"
+    },
+    {
+      "path": "hooks/useDerivedMemo.ts",
+      "lines": 729,
+      "sha256": "16c8ec89ec68076bdc8f546ee4aaa52e9cd179f678ff82384594fd91d99fff2c"
+    },
+    {
+      "path": "hooks/useDialogsAndUI.ts",
+      "lines": 306,
+      "sha256": "fac437fbc20b13f373ad73eaa19a5215261df39e5dd36e2a8f43e8f64f0bd4c9"
+    },
+    {
+      "path": "hooks/useEntityActions.ts",
+      "lines": 927,
+      "sha256": "5660c0d6e66de19f35ebc577bc53604dc870d8ede5390de84ad72b976af6984f"
+    },
+    {
+      "path": "hooks/useGeminiAnalysis.ts",
+      "lines": 445,
+      "sha256": "00b17aba22bfad64bd258538efcdd6affa7a3ed89629e206043c5b8fdb9518b5"
+    },
+    {
+      "path": "hooks/useGeminiChainExecution.ts",
+      "lines": 265,
+      "sha256": "cbce1a5d6e69aeb485abd90a3d37d29ff1ca09525cd4fc0289a7a7e20e108ed9"
+    },
+    {
+      "path": "hooks/useGeminiConversation.ts",
+      "lines": 269,
+      "sha256": "925947dde80d95646a733adf666efe6f1bbc6723e4f16bbd216b13ee198ef732"
+    },
+    {
+      "path": "hooks/useGeminiGeneration.ts",
+      "lines": 162,
+      "sha256": "cf6533aa11061682612c0e3d58b5d14ae47c3affd98a8110b6e0dda7d4cae767"
+    },
+    {
+      "path": "hooks/useGeminiModification.ts",
+      "lines": 710,
+      "sha256": "7d26d8df688489b806a4713b266dafb234d77ad405b0ed137b31916712c783dd"
+    },
+    {
+      "path": "hooks/useGenerationHistory.ts",
+      "lines": 253,
+      "sha256": "a403ce45433ba5665d1f28dd5f8f96da22714225e14b0a21c93aedfb3b7c5fbb"
+    },
+    {
+      "path": "hooks/useGenerationStats.ts",
+      "lines": 168,
+      "sha256": "c63271cc9a5ca5af9080e1d951c81f01ea6671ea7a616358b1afbd7bbbc22895"
+    },
+    {
+      "path": "hooks/useGlobalState.ts",
+      "lines": 637,
+      "sha256": "0ce93706f7745daf3d4aa6f54383fa7a8e13d92ca48b7d8efe81e04125adf757"
+    },
+    {
+      "path": "hooks/useGoogleDrive.ts",
+      "lines": 462,
+      "sha256": "db3862144033eb14354c0e0cbb822f6addc4342cf996bc3fca2868543a522e4c"
+    },
+    {
+      "path": "hooks/useGroups.ts",
+      "lines": 54,
+      "sha256": "2ccb685bcd1e200440c4f336c3e5ad3cd42d77dd354c2c7d1b741a7a62112157"
+    },
+    {
+      "path": "hooks/useInteraction.ts",
+      "lines": 371,
+      "sha256": "44f5ca4afbe3efd942af064199b12531f47d1bcb85640527fb05f9bc9b5f749b"
+    },
+    {
+      "path": "hooks/useLLMModelConfig.ts",
+      "lines": 140,
+      "sha256": "75e21f6238824907edf98ee4795644037f89abdb95fc5da0e8aafb92c390c8a1"
+    },
+    {
+      "path": "hooks/useNodeGestures.ts",
+      "lines": 96,
+      "sha256": "2ccf34857447bb5ff77fb23740ac3cc5bb5da8068e6c492cacf84b036964a8dd"
+    },
+    {
+      "path": "hooks/useNodePositionHistory.ts",
+      "lines": 109,
+      "sha256": "607491452cede8df150417a04bf307c59a3150e73647714505c7486b38ca1aff"
+    },
+    {
+      "path": "hooks/useNodes.ts",
+      "lines": 1008,
+      "sha256": "68e4aa802daa96e89a4e9f6e9dc8904777b5a879f288159dcdaad7a9ee52328d"
+    },
+    {
+      "path": "hooks/usePermissions.ts",
+      "lines": 69,
+      "sha256": "59c73f2b449870ab40f79c340558ae563d9c2916d0ff01a53967a97acd221475"
+    },
+    {
+      "path": "hooks/usePromptLibrary.ts",
+      "lines": 387,
+      "sha256": "7e1a0637f0d5810426dde684b72f35e823bfb2afec8d1e53f2e99e2c298a533a"
+    },
+    {
+      "path": "hooks/useSoundNotifications.ts",
+      "lines": 74,
+      "sha256": "8661576cfb987e324395903c88977a16f956bebe7e7bf30bb1e69546666e6e63"
+    },
+    {
+      "path": "hooks/useTabs.ts",
+      "lines": 632,
+      "sha256": "9bf7460de6b5efc786a30c162e85534170ffedfeec750e02e7b6e74fc71d79ce"
+    },
+    {
+      "path": "hooks/useTaskQueue.ts",
+      "lines": 241,
+      "sha256": "97159e74d74fee7ce7ddf4384baac580c09ec541a1e3ef6e7bb7e36756338630"
+    },
+    {
+      "path": "hooks/useTutorial.ts",
+      "lines": 132,
+      "sha256": "556efc543061b1cdad864a8ccc0835e41cc6f48c4e6ea15fe1da43573ebb1b71"
+    },
+    {
+      "path": "index.css",
+      "lines": 601,
+      "sha256": "84ec42b97a58f19b828f77d15dab3da4164f3b283e721a75497beecd1b7115aa"
+    },
+    {
+      "path": "index.html",
+      "lines": 1521,
+      "sha256": "5fea82bd2ea6586c58b2afcf21819e3b7d948d64e0d3b247e7e5e69bf915d051"
+    },
+    {
+      "path": "index.tsx",
+      "lines": 16,
+      "sha256": "ae81dfafdff7a6fad7980c40d898be4abe99641e0c1dfab81e41906b73e64a91"
+    },
+    {
+      "path": "install_deps.bat",
+      "lines": 19,
+      "sha256": "9aa73c4310721ffbb414868171ec854ff4a7bdc856a9094055a0a536854cae1d"
+    },
+    {
+      "path": "License.md",
+      "lines": 672,
+      "sha256": "075fd4870bc7eb96c4c1fcc2a56ff67951cc112e59ccb4471acdeca732227e68"
+    },
+    {
+      "path": "locales/de.ts",
+      "lines": 16,
+      "sha256": "84a415a4f4195ebc533bcee367dd49d0216c225fadf271ba95708d016788996e"
+    },
+    {
+      "path": "locales/definitions/de/common.ts",
+      "lines": 76,
+      "sha256": "d3ff4afa15ca0024da07e5783567d6fca5861dfc202ceab89033a1e9f44ffc94"
+    },
+    {
+      "path": "locales/definitions/de/dialogs.ts",
+      "lines": 59,
+      "sha256": "2765a77049a61ebef62b4506b37e33e82726babf3678226d21f85fb32c0ca0ad"
+    },
+    {
+      "path": "locales/definitions/de/editors.ts",
+      "lines": 116,
+      "sha256": "135bc7d9f3a83dfab89a55622d7b74c4d5fc16558680f254641b2ab95b928fe3"
+    },
+    {
+      "path": "locales/definitions/de/library.ts",
+      "lines": 31,
+      "sha256": "e3b87502bfdb97feddc3c748ee5476cf6357f3e5f8aaaea573e9f5385d4595fe"
+    },
+    {
+      "path": "locales/definitions/de/nodes.ts",
+      "lines": 229,
+      "sha256": "0b09a9e33546baa1cccea181bd2642c5c4b8f08e1d83fa61d9444fb60ea1509e"
+    },
+    {
+      "path": "locales/definitions/de/ui.ts",
+      "lines": 133,
+      "sha256": "945a12816cebcb8470efd63994b0005f59f2509b9a0343fb666f78a98e6c5935"
+    },
+    {
+      "path": "locales/definitions/en/common.ts",
+      "lines": 120,
+      "sha256": "98afeca09b13b61c1b788ff3cf6e3f6f24188302005c0cb9da4389867ad2d5f5"
+    },
+    {
+      "path": "locales/definitions/en/dialogs.ts",
+      "lines": 511,
+      "sha256": "0994196fb3988edfe0aab55def88b9d3baec7493a10fc8531830a82859733b4f"
+    },
+    {
+      "path": "locales/definitions/en/editors.ts",
+      "lines": 135,
+      "sha256": "ab669c90500ffc15579aafb892efda70fc1e631f43085fcd598cf9ec27be1777"
+    },
+    {
+      "path": "locales/definitions/en/library.ts",
+      "lines": 44,
+      "sha256": "756af0fb119827de864a0df4ee086aab406202763888fa64b6f287e852074215"
+    },
+    {
+      "path": "locales/definitions/en/nodes.ts",
+      "lines": 347,
+      "sha256": "a093e8f8cab37259638fcddb1a2344517c54c7727270e3d400d0dd7b44a84945"
+    },
+    {
+      "path": "locales/definitions/en/ui.ts",
+      "lines": 514,
+      "sha256": "92cadf102bb2508c4115d586887eea0c419d06b5424d06a201572c479a02fd43"
+    },
+    {
+      "path": "locales/definitions/es/common.ts",
+      "lines": 70,
+      "sha256": "d16fdeb0c3dc16a8ae6dc9c393a26fcf018e1a31895363c8e4316592dee3b122"
+    },
+    {
+      "path": "locales/definitions/es/dialogs.ts",
+      "lines": 60,
+      "sha256": "09ac5e9fa26919d600d310e52da56202126b90073067c8649577032a8af2d12b"
+    },
+    {
+      "path": "locales/definitions/es/editors.ts",
+      "lines": 116,
+      "sha256": "2ec34fd98ab088c04b2f3d1ab0febe1cd76243ee95a6555e0e07aa17b7d942ba"
+    },
+    {
+      "path": "locales/definitions/es/library.ts",
+      "lines": 31,
+      "sha256": "249895030c861f3b78c515dd7ad4b695ae0be077f457f4f64dc7cd0366a78f97"
+    },
+    {
+      "path": "locales/definitions/es/nodes.ts",
+      "lines": 245,
+      "sha256": "4d09dd1c85b8bbdc4cf923d571883963db549e3d7ed68379c8d0d1ed20889984"
+    },
+    {
+      "path": "locales/definitions/es/ui.ts",
+      "lines": 145,
+      "sha256": "db9e4da3d48132a69d66c9bae00821bc41f7d704ee31224669c11288a9484029"
+    },
+    {
+      "path": "locales/definitions/fr/common.ts",
+      "lines": 54,
+      "sha256": "b753fb1e080fe9db159fa1bd61dc51e8bb97b4071fdf46033f35127972e6f6d7"
+    },
+    {
+      "path": "locales/definitions/fr/dialogs.ts",
+      "lines": 59,
+      "sha256": "4f7e07d5bde404f7ab233df58a7621b7b8a29b436c1ba990dd345fdc77ada1d6"
+    },
+    {
+      "path": "locales/definitions/fr/editors.ts",
+      "lines": 116,
+      "sha256": "54474728178d71d3314549ed6cf10df1c33786ab0dc9285830a70b2349028095"
+    },
+    {
+      "path": "locales/definitions/fr/library.ts",
+      "lines": 31,
+      "sha256": "38a06a9aee5665e7efa7a86759e778937f0b4f60f01569000775ff9113f3b5ee"
+    },
+    {
+      "path": "locales/definitions/fr/nodes.ts",
+      "lines": 305,
+      "sha256": "a7bcd8161c3edfdf36750a9681ea3c8f5b1416ecdff8809f8d2fa063251e5c8e"
+    },
+    {
+      "path": "locales/definitions/fr/ui.ts",
+      "lines": 133,
+      "sha256": "c630dc0630c521682b608bd9b8f120d62ef3b68e53c98525ebccbf3b0e979160"
+    },
+    {
+      "path": "locales/definitions/it/common.ts",
+      "lines": 76,
+      "sha256": "0a25e740aae2c0caf586fa16bd2227ee6ebb2a5d3d284b4cf540701eab247f01"
+    },
+    {
+      "path": "locales/definitions/it/dialogs.ts",
+      "lines": 59,
+      "sha256": "fed6b3260b6309d0033a27d2b81955c4262824e5da739dc7d63c28fdfc16b739"
+    },
+    {
+      "path": "locales/definitions/it/editors.ts",
+      "lines": 116,
+      "sha256": "7e3866efeb74d27366b802286ecc8dab6c685ad50d51e70ebc515a2de97fe7b1"
+    },
+    {
+      "path": "locales/definitions/it/library.ts",
+      "lines": 31,
+      "sha256": "000484198572f468cb337e4fe2bc01c42afbaed4b8af34fe12b9a2a686b47b81"
+    },
+    {
+      "path": "locales/definitions/it/nodes.ts",
+      "lines": 239,
+      "sha256": "383af58846f96219723dceb3b57661db30a38b95c793ed97d2134c26b77de961"
+    },
+    {
+      "path": "locales/definitions/it/ui.ts",
+      "lines": 133,
+      "sha256": "eb4c8336efd93df76583705a30802e7a8c7d0f61d81dd7a14f0a4c0bb2d4c735"
+    },
+    {
+      "path": "locales/definitions/ja/common.ts",
+      "lines": 77,
+      "sha256": "03f32e5136c8819fa8748a6d089cd32af32a235240800971e9eca48625fad738"
+    },
+    {
+      "path": "locales/definitions/ja/dialogs.ts",
+      "lines": 59,
+      "sha256": "5d81e9340241ac4489aa2b661707a1f7eb52be2e8230aa995d6e2c89467db62a"
+    },
+    {
+      "path": "locales/definitions/ja/editors.ts",
+      "lines": 117,
+      "sha256": "4b8ec306776ec3902d7e7c90ecf2de27b32dbe3c9ec344c6c2d94d9b4d07a7bd"
+    },
+    {
+      "path": "locales/definitions/ja/library.ts",
+      "lines": 31,
+      "sha256": "236cf52f668d12e19a082f9b3230f2496ed00d5eaad6b7c98e7f0f34f98b1a66"
+    },
+    {
+      "path": "locales/definitions/ja/nodes.ts",
+      "lines": 241,
+      "sha256": "896d416b25a20afb488da2cf68f445f3c2d758191e75552c7ba79a09b08cdfd0"
+    },
+    {
+      "path": "locales/definitions/ja/ui.ts",
+      "lines": 143,
+      "sha256": "51bef600348cd8c968329b92871ea22798176b19705d200fc26a29b9850d3864"
+    },
+    {
+      "path": "locales/definitions/ko/common.ts",
+      "lines": 77,
+      "sha256": "3138b927728de32bba99bd494fe94b25cb30170210d31e82ff58d92e0892e148"
+    },
+    {
+      "path": "locales/definitions/ko/dialogs.ts",
+      "lines": 59,
+      "sha256": "582033ad3a83a3f53322b301405afa3b08b0e6d1c5fbfd2b6f24858d73e0e878"
+    },
+    {
+      "path": "locales/definitions/ko/editors.ts",
+      "lines": 116,
+      "sha256": "3324ca2474b58ea6039826555bfd9342f3f5e586296b80d5337df556e1f4488e"
+    },
+    {
+      "path": "locales/definitions/ko/library.ts",
+      "lines": 31,
+      "sha256": "92c0e0bf2ad4e4c037e7e9317d866d4cbb58bd303599c4f82863942f91e6ed43"
+    },
+    {
+      "path": "locales/definitions/ko/nodes.ts",
+      "lines": 225,
+      "sha256": "e85e4c97827539a0ec158608edb547852159cb935d64d1f5b25a0976e2a2d910"
+    },
+    {
+      "path": "locales/definitions/ko/ui.ts",
+      "lines": 133,
+      "sha256": "d67316065f4c7f0c698c12ed4d7970f68a4dbd5acc8a85c562cb13d04dfef5b6"
+    },
+    {
+      "path": "locales/definitions/pt/common.ts",
+      "lines": 76,
+      "sha256": "55c4e1f173d064417434a6af2457fdb5c2c79e10f5f8bfa9487b49d80e8940a8"
+    },
+    {
+      "path": "locales/definitions/pt/dialogs.ts",
+      "lines": 59,
+      "sha256": "e80dcf7c6c4d449aeb85576dfc9133aabb2034f4e498203d78a7fce69f0f8d9b"
+    },
+    {
+      "path": "locales/definitions/pt/editors.ts",
+      "lines": 116,
+      "sha256": "9f2495a5e7aa6a6f081d3938ef983b11d74a6353eb863b70d6ecf65a05feab9b"
+    },
+    {
+      "path": "locales/definitions/pt/library.ts",
+      "lines": 30,
+      "sha256": "d62837cd9a71d5d92da1ce8a93cac14685a70a05af6d5c5029df3607b4c0d1af"
+    },
+    {
+      "path": "locales/definitions/pt/nodes.ts",
+      "lines": 240,
+      "sha256": "737cb66b75dd30e7830e61c5158e418c5dd7d16178cf9c520b8541bede7a8cb3"
+    },
+    {
+      "path": "locales/definitions/pt/ui.ts",
+      "lines": 133,
+      "sha256": "9b6eea6e34888e2cff3d4ff0d8d154a65955748522080474a638d2c4697565e7"
+    },
+    {
+      "path": "locales/definitions/ru/common.ts",
+      "lines": 120,
+      "sha256": "3b6440e366a60e8078fd1c36f8ce53ca2401a503031fcfcc69b87081bab478e9"
+    },
+    {
+      "path": "locales/definitions/ru/dialogs.ts",
+      "lines": 511,
+      "sha256": "8b6a9d4c36e85007a02c48095959afb01a5dd6243a5ddb17a944b48899a75399"
+    },
+    {
+      "path": "locales/definitions/ru/editors.ts",
+      "lines": 139,
+      "sha256": "d55f451707b37a7d93f85b7bcc45e7adc92015c37b37677456337f64b3007ad1"
+    },
+    {
+      "path": "locales/definitions/ru/library.ts",
+      "lines": 44,
+      "sha256": "51d43fdc317a9e4f49ceffdf24d14f8e2a20c945656791e9a779821a222cf8c2"
+    },
+    {
+      "path": "locales/definitions/ru/nodes.ts",
+      "lines": 346,
+      "sha256": "619b214d287c2d21e4863f2e74110f31030057405ce26b6fcfff381facc6836d"
+    },
+    {
+      "path": "locales/definitions/ru/ui.ts",
+      "lines": 513,
+      "sha256": "9eda94811523bfe0a389255a7be75a2357942f40eb517bfdc8cd1462e082b614"
+    },
+    {
+      "path": "locales/definitions/uz/common.ts",
+      "lines": 55,
+      "sha256": "b8d020f7bd9321807603ecb0b64b95dbdd1fdd1bcff639355675ae5d928e8add"
+    },
+    {
+      "path": "locales/definitions/uz/dialogs.ts",
+      "lines": 59,
+      "sha256": "77a67149f8b55bb7af8f80ac7d21728d6895589ebc1b1d086b21637014eafc4b"
+    },
+    {
+      "path": "locales/definitions/uz/editors.ts",
+      "lines": 116,
+      "sha256": "ef60ada655fc984e5f8d29dda1859c8c98e22a991525bd795234866a43f2371b"
+    },
+    {
+      "path": "locales/definitions/uz/library.ts",
+      "lines": 31,
+      "sha256": "637549bc8ed56f313e5d8d43f61c02025665159d06484c1d538352f2569eee7b"
+    },
+    {
+      "path": "locales/definitions/uz/nodes.ts",
+      "lines": 240,
+      "sha256": "8fd58d4dd633e102d5ecffb54b71add2c742439877cb833eac453ecc10a9e678"
+    },
+    {
+      "path": "locales/definitions/uz/ui.ts",
+      "lines": 133,
+      "sha256": "a9782c33a7aa08d3890c25524fc3a828a4392a689fba9a80ae7a32cd8ac649b6"
+    },
+    {
+      "path": "locales/definitions/zh/common.ts",
+      "lines": 76,
+      "sha256": "4054f745359de106ac4e0cc753e61a599a1fda05a1d6309dabfd7b810f034173"
+    },
+    {
+      "path": "locales/definitions/zh/dialogs.ts",
+      "lines": 59,
+      "sha256": "81b80d22135ce1be53791291e012d070fc04e312832818c2d7b06165c13e4d68"
+    },
+    {
+      "path": "locales/definitions/zh/editors.ts",
+      "lines": 116,
+      "sha256": "f3a78e5773572b06810f552d54d68bd05712da866c0f1d5ff74d06fc6dc755e5"
+    },
+    {
+      "path": "locales/definitions/zh/library.ts",
+      "lines": 31,
+      "sha256": "95afd7bb5a508753e8bdb9c0c3c8c77f81c41b5307dcbeb3573859c24be04c26"
+    },
+    {
+      "path": "locales/definitions/zh/nodes.ts",
+      "lines": 231,
+      "sha256": "9a3f07f738968a2cfb2f4d982f422eaecfb9024b8adc91942b6869fbf80676ee"
+    },
+    {
+      "path": "locales/definitions/zh/ui.ts",
+      "lines": 143,
+      "sha256": "946daec218fccd8f6b90c9ca075727d87685e829c030d3e6a104e2147d30d8fb"
+    },
+    {
+      "path": "locales/en.ts",
+      "lines": 16,
+      "sha256": "8a652706c7ff525e92515f82781ca9eed5cc3970affda5b9a0e5ff4f2c804b46"
+    },
+    {
+      "path": "locales/es.ts",
+      "lines": 16,
+      "sha256": "89cac791352500536f448cc976f584fe623e34e3c4c24bbff38e3d1e2e1cfc23"
+    },
+    {
+      "path": "locales/fr.ts",
+      "lines": 16,
+      "sha256": "e4c1551b488d42f834a680d56f2cd2f59aed972d957c69ac59b56c0909a3aae1"
+    },
+    {
+      "path": "locales/it.ts",
+      "lines": 16,
+      "sha256": "6e22241a0c47b41c6c296621e4dba4cb0a4443efd91c5e7912ae74646b8b9f46"
+    },
+    {
+      "path": "locales/ja.ts",
+      "lines": 16,
+      "sha256": "3adb6ec5ee0da1a164f78b2c45b5d161e0a3b0a60e49b05fd0c5041de938ecea"
+    },
+    {
+      "path": "locales/ko.ts",
+      "lines": 16,
+      "sha256": "33ce7fd91e270069fe4615822f275fd050cafbdfc78f381d487377091e980bac"
+    },
+    {
+      "path": "locales/pt.ts",
+      "lines": 15,
+      "sha256": "c32ed922058ba34c3dc8388a2468ad23aca14ef644c2dede636b68acb82dd58d"
+    },
+    {
+      "path": "locales/ru.ts",
+      "lines": 16,
+      "sha256": "cf932e230f5025e1f54f478227546f8edcddb079f640f71ba2874ac28022c9c1"
+    },
+    {
+      "path": "locales/uz.ts",
+      "lines": 16,
+      "sha256": "80c4c4cc1dc719de24ce95edd435ec62f90799f39d3c8c1461c794fdbf9f6136"
+    },
+    {
+      "path": "locales/zh.ts",
+      "lines": 16,
+      "sha256": "a431014e75243be68a75a7b6041cf43f75d32a90e0534e993404c06a2157dd50"
+    },
+    {
+      "path": "localization.ts",
+      "lines": 83,
+      "sha256": "8945638ea29c893958d0dc816e6bcd0bad4cbecfeec18d86add4c55ed046e917"
+    },
+    {
+      "path": "metadata.json",
+      "lines": 11,
+      "sha256": "a92fffef8597af5687f888417d0d8f6c1430da35f27bd78b89ac55a8e8b57fdb"
+    },
+    {
+      "path": "netlify.toml",
+      "lines": 8,
+      "sha256": "bf15b1aa568406d7ca8457f74e3c03f24adbb0b210cdc1a52dfec5cf660e3b68"
+    },
+    {
+      "path": "package.json",
+      "lines": 82,
+      "sha256": "c86272e77927939d677d11ae946c696da6a32b91cbfb09211d173e2c8ea2663c"
+    },
+    {
+      "path": "patch.cjs",
+      "lines": 15,
+      "sha256": "b5499fe6c9682456f6f23586ec23f3daa0b18522d7292f8a5c688cc24c0a06ef"
+    },
+    {
+      "path": "public/favicon.svg",
+      "lines": 75,
+      "sha256": "07a37869226b785dd8d0f70a930613c78a63621b4503d19ad2e1f61841040223"
+    },
+    {
+      "path": "README.md",
+      "lines": 79,
+      "sha256": "baa16f5048a1dcd0bb17e0e721d02fa658cde3101dc8bf29bd7ce20bcd475489"
+    },
+    {
+      "path": "run_dev.bat",
+      "lines": 16,
+      "sha256": "804eb875b4521b3cc3cb714b0df7cf06b6880c582cb9b5399e92e3fab13eab5b"
+    },
+    {
+      "path": "scripts/generate-icons.js",
+      "lines": 73,
+      "sha256": "db5ddc7f4a8cf277ffbea28ff4441b803a6cd0b6d7be65292802205f7467cc8f"
+    },
+    {
+      "path": "services/audioConfig.ts",
+      "lines": 58,
+      "sha256": "959e8db8992f03c099304badb846f40e0ec081f62a8037ec91273cc6aa81e025"
+    },
+    {
+      "path": "services/geminiService.ts",
+      "lines": 1422,
+      "sha256": "4d8963baebdda96bc60ce5902f18a903c4e74d72e87b41dd249ef29d723c67ec"
+    },
+    {
+      "path": "services/googleDriveService.ts",
+      "lines": 229,
+      "sha256": "488b31880f0afa73c96644757de7feea33ed0d34b4e656791830aed01031d2c0"
+    },
+    {
+      "path": "services/imageActions.ts",
+      "lines": 51,
+      "sha256": "9d9ca62f813962a3186629a5f3de294000d19732cbea1f210a83f813bef5020e"
+    },
+    {
+      "path": "services/modelConfig.ts",
+      "lines": 635,
+      "sha256": "936643e97e15a9b3db2b658a8894b5ac3335d258f5382b28afe482534243de27"
+    },
+    {
+      "path": "services/openaiService.ts",
+      "lines": 1289,
+      "sha256": "e6b27eea8d825ba3bb41b21e43e7d5ac3cf425c0b1ec2b2ce071b0df45213e1e"
+    },
+    {
+      "path": "services/processors/analysisProcessors.ts",
+      "lines": 31,
+      "sha256": "98c17a9a85194fa065d92dbcf14bcbe6ac85f2af253ce33152175fc989ebc7a2"
+    },
+    {
+      "path": "services/processors/generationProcessors.ts",
+      "lines": 130,
+      "sha256": "7ff4e1434b4f7fdb470b21dada7be3d294caba0ea76b851ec8ea6e3f52513ac7"
+    },
+    {
+      "path": "services/processors/imageProcessors.ts",
+      "lines": 233,
+      "sha256": "0c9535fe2cfb69ad13d012032517a1de1f54c1577bc96f3f3122bc3e5d1afe91"
+    },
+    {
+      "path": "services/processors/index.ts",
+      "lines": 41,
+      "sha256": "3ac065d03eed4c240fc394ea0e2aa3199c7ee8bf934eab47715ea86dba2e6bf4"
+    },
+    {
+      "path": "services/processors/textProcessors.ts",
+      "lines": 89,
+      "sha256": "3b4490fa16ac4b9e1d4e7030d0b5250259c4995c42e906f2f49f87aad8e2d93c"
+    },
+    {
+      "path": "services/processors/types.ts",
+      "lines": 16,
+      "sha256": "9a6ab3944058851d851ca4244093191cc5fe8ef12e81502475611b65dd8fc963"
+    },
+    {
+      "path": "services/soundNotificationService.ts",
+      "lines": 483,
+      "sha256": "188b7037c0d3136c44276b652e7e95177c1054ce7d005b06b48c50c02d429ce5"
+    },
+    {
+      "path": "services/spellCheckService.ts",
+      "lines": 474,
+      "sha256": "7f0a9088fae7934b31e38f91381f2ee10c6047c7fb9972c21d95857d1fb3ddb5"
+    },
+    {
+      "path": "services/tripoService.ts",
+      "lines": 678,
+      "sha256": "ce401e2f3672174492fc277fc45261ba2b54ce4e2dd3180b6748ecbb2e3b7103"
+    },
+    {
+      "path": "tsconfig.json",
+      "lines": 22,
+      "sha256": "ab7d69d9e674739893ae84d0f26d221cadaca6b4f89a16444ff820dc5dcfba52"
+    },
+    {
+      "path": "tsconfig.node.json",
+      "lines": 10,
+      "sha256": "6847175da5ab8079db6583b92c209f79a8ae39d35f3b0876ddfb0717b752d4c8"
+    },
+    {
+      "path": "types.ts",
+      "lines": 642,
+      "sha256": "7ba0b361f122e2862edea85bc3169d43c8a542ef4fd0f9bf41cb94dc734539c0"
+    },
+    {
+      "path": "utils/canvasScreenshot.ts",
+      "lines": 270,
+      "sha256": "e362ac0a3973d448864ff62903f661fed257e27dcceaf6853a818f2677893753"
+    },
+    {
+      "path": "utils/deviceId.ts",
+      "lines": 199,
+      "sha256": "c9a2fc045e207fa7e6312df00aaf0ef63ce9efac6bb8942443aa61a60c555f39"
+    },
+    {
+      "path": "utils/generationStats.ts",
+      "lines": 822,
+      "sha256": "03fae657ed801e1396ad3e890efc36ce8b2c7dd70e829030a59e0f2ccce6e958"
+    },
+    {
+      "path": "utils/imageMemoryCache.ts",
+      "lines": 39,
+      "sha256": "bb60748d696f7961a7815f8674cb936f303c4b8d774c8ed93979c7b319ae6cfa"
+    },
+    {
+      "path": "utils/imageUtils.ts",
+      "lines": 552,
+      "sha256": "c0e64ec05b766ba2df3e1f95447fb8304a8abc8f603b0fe97fcfd601541234c1"
+    },
+    {
+      "path": "utils/nodeStyleUtils.ts",
+      "lines": 225,
+      "sha256": "fe3f8d5e51923157035d9b84c997f3a1db29d72fa90b21eb9532be9f7aa45cf9"
+    },
+    {
+      "path": "utils/nodeUtils.ts",
+      "lines": 740,
+      "sha256": "1b74425913186c5c7a0b6f2f8dfc887efd1cc0fdb2ad29ba38e4ad0382d145e4"
+    },
+    {
+      "path": "utils/pngMetadata.ts",
+      "lines": 238,
+      "sha256": "da57914abcbe777270e556108319a0cb4ac95c7c9385e8bde003f9f88e95b092"
+    },
+    {
+      "path": "utils/ui.ts",
+      "lines": 42,
+      "sha256": "20f40ca8ab708a503b54346838085d74420ab5ca736af5fec9a0c729572f36d5"
+    },
+    {
+      "path": "utils/wordBank.ts",
+      "lines": 82,
+      "sha256": "5d61f636b535d82b176f631b30e2d11d3bb3a3e01685703e6af65ff28026d5ce"
+    },
+    {
+      "path": "version.ts",
+      "lines": 2,
+      "sha256": "c0f09c9d550664895c0cf5c5b7fb27b9935d9c113b69721fcceeb1771b142103"
+    },
+    {
+      "path": "vite.config.ts",
+      "lines": 24,
+      "sha256": "e48f425f34962949b4a4d5c1753ebccfb292905cf90711c7ad666e4984d2ccd5"
+    }
+  ],
+  "resources": [
+    {
+      "path": "bun.lock",
+      "bytes": 140414,
+      "sha256": "b1079f20e3ff9cebda2f6be09e24d3b621d25169faae6d34999263918662e7c9"
+    },
+    {
+      "path": "License.md",
+      "bytes": 35067,
+      "sha256": "075fd4870bc7eb96c4c1fcc2a56ff67951cc112e59ccb4471acdeca732227e68"
+    },
+    {
+      "path": "package-lock.json",
+      "bytes": 154552,
+      "sha256": "f3100bce7f533a17aae111a21ce66dc3414ff9435bf0b7cf7e3579f07dd79da3"
+    },
+    {
+      "path": "package.json",
+      "bytes": 2332,
+      "sha256": "c86272e77927939d677d11ae946c696da6a32b91cbfb09211d173e2c8ea2663c"
+    },
+    {
+      "path": "public/favicon.png",
+      "bytes": 4134,
+      "sha256": "7c8485c10da3f529497de9d68cd6c6d17c8d35292114528ba74f20e158e13053"
+    },
+    {
+      "path": "public/icon.png",
+      "bytes": 55936,
+      "sha256": "4dcfc9647159e57b3f5695e0889999e5e1c29a4d2dc8d9c0b6a1f099b20b61f1"
+    },
+    {
+      "path": "public/tray-icon-16.png",
+      "bytes": 720,
+      "sha256": "db4165a551de964555ee250f9fa985a6304949b784ae8ac0eb49fe720505880e"
+    },
+    {
+      "path": "public/tray-icon.png",
+      "bytes": 1698,
+      "sha256": "a003d1779a733f3b5666a9cac40186b4836b5829941713fd3e76774b8c35d958"
+    }
+  ],
+  "nativeBeforeImplementation": [
+    {
+      "path": "src/main.cpp",
+      "lines": 14,
+      "sha256": "9f9ab4c28ff404fe02bae83642d1500591333d2d5dcd527863637b103de02d07"
+    },
+    {
+      "path": "src/app/Application.cpp",
+      "lines": 19,
+      "sha256": "cfe9920aeb93e59bfb5d1eceec35f454024f122c87b05408f5ceb931b69c393e"
+    },
+    {
+      "path": "src/app/Application.h",
+      "lines": 22,
+      "sha256": "11c5490b5f6279e737f5c9f2d5ffe11b79063fea8ef0d5db29e366a80202de55"
+    },
+    {
+      "path": "src/app/MainWindow.cpp",
+      "lines": 237,
+      "sha256": "3a577c21d0cc090c654e9111ced8cdf3b89d550b6c64ae8115ba4c91048438c6"
+    },
+    {
+      "path": "src/app/MainWindow.h",
+      "lines": 40,
+      "sha256": "273358892780a44eeda0ca9d27cf90034713339604ebdaf941908e08a466ac68"
+    },
+    {
+      "path": "src/canvas/CanvasCamera.cpp",
+      "lines": 103,
+      "sha256": "89e3e494ddad4a4510b018d49421cd73eb1efbbbd93c8b251859d23ca8b5a42e"
+    },
+    {
+      "path": "src/canvas/CanvasCamera.h",
+      "lines": 87,
+      "sha256": "ca28db0f8a42ec6fdc1bf4917830aa10e8a7d8a0f12ab1cb690cc317aca588ed"
+    },
+    {
+      "path": "src/canvas/CanvasEntity.cpp",
+      "lines": 9,
+      "sha256": "3bb5626aa7c24a2389e5e44c9ad56fbb97b72bad62a070410dfd9352aefaee3f"
+    },
+    {
+      "path": "src/canvas/CanvasEntity.h",
+      "lines": 73,
+      "sha256": "f433a5eb84c8a325c92925dd6022247c9cc06969bb8836a56cfcb49b32f6f7a8"
+    },
+    {
+      "path": "src/canvas/CanvasScene.cpp",
+      "lines": 339,
+      "sha256": "b726ba6d6821277bed6fb09bb68758aaddb31a5e90e17a70cc04023b6e3d2cf7"
+    },
+    {
+      "path": "src/canvas/CanvasScene.h",
+      "lines": 86,
+      "sha256": "2c780c2e4f9515c11afda4ec4436bc82e7988567ddc47b648295b44c77ff2c07"
+    },
+    {
+      "path": "src/canvas/CanvasWidget.cpp",
+      "lines": 676,
+      "sha256": "6286d0d226d76ec47ed2c6faffbfaf726f7cc9eb54276eba741d3cab366df24c"
+    },
+    {
+      "path": "src/canvas/CanvasWidget.h",
+      "lines": 130,
+      "sha256": "6bde228272e22b642a9422e941a3d2bf8713baa6c59324c91a8207f04c28bd7d"
+    },
+    {
+      "path": "src/canvas/ConnectionEntity.h",
+      "lines": 65,
+      "sha256": "fe30aa9b90ee98da4dfc37c0cc15651971535cc706af3515124b86e9d4c989ba"
+    },
+    {
+      "path": "src/canvas/ImageEntity.cpp",
+      "lines": 29,
+      "sha256": "bc2fe20df393bc4164c329fd9e1feadc4de1ff8ae4ab7668868e44e446ac6940"
+    },
+    {
+      "path": "src/canvas/ImageEntity.h",
+      "lines": 54,
+      "sha256": "3dabf7fa0f8789e6d34fdcbe4cfd4b7112f175f60af531e408e7dcefd143d53f"
+    },
+    {
+      "path": "src/canvas/NodeEntity.cpp",
+      "lines": 165,
+      "sha256": "f0309b8422cf89bf23f3eb3b72e7c3f578e9868d9f33eed799f33a844e686653"
+    },
+    {
+      "path": "src/canvas/NodeEntity.h",
+      "lines": 96,
+      "sha256": "ec560b10e73ac2e45786c5aed9465c69b690a4804a286994252125ff36b12ba8"
+    },
+    {
+      "path": "src/canvas/NodeFactory.cpp",
+      "lines": 125,
+      "sha256": "57e0a21ed99b5f4bd404faff6450875307f94fe53d0ea24edb0914b67100f935"
+    },
+    {
+      "path": "src/canvas/NodeFactory.h",
+      "lines": 26,
+      "sha256": "fe247508f6ef1535b77e3f0219ebaddcd1360c7749017c01adba093347d90a9c"
+    },
+    {
+      "path": "src/canvas/NodePort.h",
+      "lines": 50,
+      "sha256": "a375b13234fd12fde608bb80b5d3523a5990ef30284b61f47279d640c875becc"
+    },
+    {
+      "path": "src/canvas/SpatialIndex.cpp",
+      "lines": 138,
+      "sha256": "20009d47edd5f90961b0b986c0874ab09015483bfed9e2343fa7632826517472"
+    },
+    {
+      "path": "src/canvas/SpatialIndex.h",
+      "lines": 54,
+      "sha256": "e2b746c20c55d9eaa92ca5e7c3aca69b15e76a3e6494da72c428e31720c562e6"
+    },
+    {
+      "path": "src/commands/CommandHistory.cpp",
+      "lines": 67,
+      "sha256": "3365085a59f81c938e89aaaa839c2fd1bcb46d2aa9f791983e00d830e182fd72"
+    },
+    {
+      "path": "src/commands/CommandHistory.h",
+      "lines": 33,
+      "sha256": "bd2f75aa8ebc357f8eb44364e0f23676185c0e1158a18712b37131024e21fae0"
+    },
+    {
+      "path": "src/commands/ConnectionCommands.cpp",
+      "lines": 41,
+      "sha256": "4ea34c748db58a4f96c31f7e297f22551331e558138f84fe7ef92bcfd1877bc6"
+    },
+    {
+      "path": "src/commands/ConnectionCommands.h",
+      "lines": 42,
+      "sha256": "667b4f8a684ab80f70ddc4dbbd82b4ea980d8e3d06a19becdf2211e4476396be"
+    },
+    {
+      "path": "src/commands/EntityCommands.cpp",
+      "lines": 77,
+      "sha256": "2c947cebc7b3c0e341674ea33d8f213994c2ddc37588ff409974a052f7550fff"
+    },
+    {
+      "path": "src/commands/EntityCommands.h",
+      "lines": 55,
+      "sha256": "829576a2bbde9b5d7b927e83f35175b892d8679968e1825886cf3b6c2ed1f799"
+    },
+    {
+      "path": "src/commands/ICommand.h",
+      "lines": 18,
+      "sha256": "9c1bb6a9934b0854510b96f0b1d7c2eafd0669b546f38424a3de5db7e2f14218"
+    },
+    {
+      "path": "src/debug/BenchmarkGenerator.cpp",
+      "lines": 91,
+      "sha256": "3e1f7babbe49fe43db51df95cfc21e1b973478ef2dab3beee757bba679a78b7a"
+    },
+    {
+      "path": "src/debug/BenchmarkGenerator.h",
+      "lines": 21,
+      "sha256": "48df58362c29c15a1960bab2cadd8362c845a1bd41c91850bac4ce2ac376f21b"
+    },
+    {
+      "path": "src/debug/PerformanceOverlay.cpp",
+      "lines": 72,
+      "sha256": "b18779f64d4838c56ab14416961e4905168b6cb5dcebf4c0be934e8a30bb9943"
+    },
+    {
+      "path": "src/debug/PerformanceOverlay.h",
+      "lines": 23,
+      "sha256": "f0058a97c8a1975ac2821a9ee43faddb4ab13f123a697e5063f3a16f358eca11"
+    },
+    {
+      "path": "src/rendering/ConnectionRenderer.cpp",
+      "lines": 216,
+      "sha256": "7cdb8e154b9ac1e9f82adadee54fcf04c0ae610bb7a6be19a6e4dd96181c4417"
+    },
+    {
+      "path": "src/rendering/ConnectionRenderer.h",
+      "lines": 57,
+      "sha256": "abd0328057d70bc75b6c8ebbfc9ce3fa009c3a3bdbccc42322e867e61789b58c"
+    },
+    {
+      "path": "src/rendering/D3D11Device.cpp",
+      "lines": 213,
+      "sha256": "48050d38231b423d008c9c429975049aa87372a787d98c6def791ebc9ca7a0ce"
+    },
+    {
+      "path": "src/rendering/D3D11Device.h",
+      "lines": 54,
+      "sha256": "82da075fab2a94f258ce7e28bd675be551088bb124da91200cad8ef9e9ba9240"
+    },
+    {
+      "path": "src/rendering/ImageRenderer.cpp",
+      "lines": 314,
+      "sha256": "8139f9a00bdd5982d6e757a92597905e3aa40d98e4f3993b2352a5dcc151cef0"
+    },
+    {
+      "path": "src/rendering/ImageRenderer.h",
+      "lines": 65,
+      "sha256": "4463b69aee67d6a36760d7efaa0997cf83e6a88a9cfb10c46f0512fc87638e09"
+    },
+    {
+      "path": "src/rendering/NodeUiRenderer.cpp",
+      "lines": 313,
+      "sha256": "cdaf34633e48cb86c6b7c816c31a3923ac9a825ac937a3729b50c3aaba77feab"
+    },
+    {
+      "path": "src/rendering/NodeUiRenderer.h",
+      "lines": 56,
+      "sha256": "bff9047e9028315706a951305e852b44edb21a1070794ffdf71c49cac5bf78b4"
+    },
+    {
+      "path": "src/rendering/ShaderManager.cpp",
+      "lines": 278,
+      "sha256": "0a4aed6baa8be7c013d48d0082cc343ec97f75c8c20326774417b2af29648a8b"
+    },
+    {
+      "path": "src/rendering/ShaderManager.h",
+      "lines": 80,
+      "sha256": "b05896a84f33c57f5abf312eaa247794b821e93a31245ca3f1c3bfc2bb201440"
+    },
+    {
+      "path": "src/rendering/TextureManager.cpp",
+      "lines": 194,
+      "sha256": "e6ec703ab0f55d6c44b6a4ab357b9b80e9bc676e00fbd6eb738bf77dd844cf98"
+    },
+    {
+      "path": "src/rendering/TextureManager.h",
+      "lines": 81,
+      "sha256": "164019c3e191e928fd008737a931ef2c9c64bc6b0187ba42305090a26a778033"
+    },
+    {
+      "path": "src/serialization/SceneSerializer.cpp",
+      "lines": 128,
+      "sha256": "1ec41c2b4a91e2a3d635d8080f24afc80728e0aa6c948b1c8acece6b1214514f"
+    },
+    {
+      "path": "src/serialization/SceneSerializer.h",
+      "lines": 24,
+      "sha256": "85dd52fbfbf636e891dff9412190682eb2dd608357a09cad6359d01ff47040c4"
+    },
+    {
+      "path": "src/services/ClipboardService.cpp",
+      "lines": 73,
+      "sha256": "a7e12e336b6fddc124c638695c37a957e2de6f652b7d5a72d0b9b89ae701560f"
+    },
+    {
+      "path": "src/services/ClipboardService.h",
+      "lines": 32,
+      "sha256": "68a5bf457735cf02283668039e6534b1b590cedef8c33f09b28d53ba3937dd9d"
+    },
+    {
+      "path": "src/services/ImageLoader.cpp",
+      "lines": 171,
+      "sha256": "85a6c4f98a2d36cc91ecb85b6497ee7143a75da4bfd7cdac263cfcf8fd7252b6"
+    },
+    {
+      "path": "src/services/ImageLoader.h",
+      "lines": 50,
+      "sha256": "1f521dc9dcdb1a2ebdd2d91d875c39c0839481297450726e1b2dbaac10bc543c"
+    },
+    {
+      "path": "src/services/ThumbnailCache.cpp",
+      "lines": 60,
+      "sha256": "a936937c9aa767d4898667e8329ae095edcec1a036be32fb828432de556f0c09"
+    },
+    {
+      "path": "src/services/ThumbnailCache.h",
+      "lines": 26,
+      "sha256": "0f66e624b21d5164d57a268d5c29e5dc4627f06d2c6d9912692c6eb4188e95b2"
+    }
+  ],
+  "npmLockVersions": [
+    {
+      "path": "",
+      "version": "0.2.6"
+    },
+    {
+      "path": "node_modules/@babel/code-frame",
+      "version": "7.29.7"
+    },
+    {
+      "path": "node_modules/@babel/compat-data",
+      "version": "7.29.7"
+    },
+    {
+      "path": "node_modules/@babel/core",
+      "version": "7.29.7"
+    },
+    {
+      "path": "node_modules/@babel/generator",
+      "version": "7.29.8"
+    },
+    {
+      "path": "node_modules/@babel/helper-compilation-targets",
+      "version": "7.29.7"
+    },
+    {
+      "path": "node_modules/@babel/helper-globals",
+      "version": "7.29.7"
+    },
+    {
+      "path": "node_modules/@babel/helper-module-imports",
+      "version": "7.29.7"
+    },
+    {
+      "path": "node_modules/@babel/helper-module-transforms",
+      "version": "7.29.7"
+    },
+    {
+      "path": "node_modules/@babel/helper-plugin-utils",
+      "version": "7.29.7"
+    },
+    {
+      "path": "node_modules/@babel/helper-string-parser",
+      "version": "7.29.7"
+    },
+    {
+      "path": "node_modules/@babel/helper-validator-identifier",
+      "version": "7.29.7"
+    },
+    {
+      "path": "node_modules/@babel/helper-validator-option",
+      "version": "7.29.7"
+    },
+    {
+      "path": "node_modules/@babel/helpers",
+      "version": "7.29.7"
+    },
+    {
+      "path": "node_modules/@babel/parser",
+      "version": "7.29.8"
+    },
+    {
+      "path": "node_modules/@babel/plugin-transform-react-jsx-self",
+      "version": "7.29.7"
+    },
+    {
+      "path": "node_modules/@babel/plugin-transform-react-jsx-source",
+      "version": "7.29.7"
+    },
+    {
+      "path": "node_modules/@babel/runtime",
+      "version": "7.29.7"
+    },
+    {
+      "path": "node_modules/@babel/template",
+      "version": "7.29.7"
+    },
+    {
+      "path": "node_modules/@babel/traverse",
+      "version": "7.29.8"
+    },
+    {
+      "path": "node_modules/@babel/types",
+      "version": "7.29.8"
+    },
+    {
+      "path": "node_modules/@develar/schema-utils",
+      "version": "2.6.5"
+    },
+    {
+      "path": "node_modules/@electron/asar",
+      "version": "3.4.1"
+    },
+    {
+      "path": "node_modules/@electron/asar/node_modules/commander",
+      "version": "5.1.0"
+    },
+    {
+      "path": "node_modules/@electron/asar/node_modules/glob",
+      "version": "7.2.3"
+    },
+    {
+      "path": "node_modules/@electron/asar/node_modules/minimatch",
+      "version": "3.1.5"
+    },
+    {
+      "path": "node_modules/@electron/asar/node_modules/minimatch/node_modules/brace-expansion",
+      "version": "1.1.18"
+    },
+    {
+      "path": "node_modules/@electron/asar/node_modules/minimatch/node_modules/brace-expansion/node_modules/balanced-match",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/@electron/get",
+      "version": "2.0.3"
+    },
+    {
+      "path": "node_modules/@electron/get/node_modules/fs-extra",
+      "version": "8.1.0"
+    },
+    {
+      "path": "node_modules/@electron/get/node_modules/fs-extra/node_modules/jsonfile",
+      "version": "4.0.0"
+    },
+    {
+      "path": "node_modules/@electron/get/node_modules/fs-extra/node_modules/universalify",
+      "version": "0.1.2"
+    },
+    {
+      "path": "node_modules/@electron/notarize",
+      "version": "2.5.0"
+    },
+    {
+      "path": "node_modules/@electron/notarize/node_modules/fs-extra",
+      "version": "9.1.0"
+    },
+    {
+      "path": "node_modules/@electron/osx-sign",
+      "version": "1.3.1"
+    },
+    {
+      "path": "node_modules/@electron/osx-sign/node_modules/isbinaryfile",
+      "version": "4.0.10"
+    },
+    {
+      "path": "node_modules/@electron/rebuild",
+      "version": "3.6.1"
+    },
+    {
+      "path": "node_modules/@electron/rebuild/node_modules/semver",
+      "version": "7.8.5"
+    },
+    {
+      "path": "node_modules/@electron/universal",
+      "version": "2.0.1"
+    },
+    {
+      "path": "node_modules/@electron/universal/node_modules/fs-extra",
+      "version": "11.4.0"
+    },
+    {
+      "path": "node_modules/@electron/universal/node_modules/minimatch",
+      "version": "9.0.9"
+    },
+    {
+      "path": "node_modules/@electron/universal/node_modules/minimatch/node_modules/brace-expansion",
+      "version": "2.1.4"
+    },
+    {
+      "path": "node_modules/@electron/universal/node_modules/minimatch/node_modules/brace-expansion/node_modules/balanced-match",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/@esbuild/linux-x64",
+      "version": "0.21.5"
+    },
+    {
+      "path": "node_modules/@gar/promisify",
+      "version": "1.1.3"
+    },
+    {
+      "path": "node_modules/@google/genai",
+      "version": "2.22.0"
+    },
+    {
+      "path": "node_modules/@hapi/hoek",
+      "version": "9.3.0"
+    },
+    {
+      "path": "node_modules/@hapi/topo",
+      "version": "5.1.0"
+    },
+    {
+      "path": "node_modules/@isaacs/cliui",
+      "version": "8.0.2"
+    },
+    {
+      "path": "node_modules/@isaacs/cliui/node_modules/string-width",
+      "version": "5.1.2"
+    },
+    {
+      "path": "node_modules/@isaacs/cliui/node_modules/string-width/node_modules/emoji-regex",
+      "version": "9.2.2"
+    },
+    {
+      "path": "node_modules/@isaacs/cliui/node_modules/strip-ansi",
+      "version": "7.2.0"
+    },
+    {
+      "path": "node_modules/@isaacs/cliui/node_modules/strip-ansi/node_modules/ansi-regex",
+      "version": "6.3.0"
+    },
+    {
+      "path": "node_modules/@isaacs/cliui/node_modules/wrap-ansi",
+      "version": "8.1.0"
+    },
+    {
+      "path": "node_modules/@isaacs/cliui/node_modules/wrap-ansi/node_modules/ansi-styles",
+      "version": "6.2.3"
+    },
+    {
+      "path": "node_modules/@jridgewell/gen-mapping",
+      "version": "0.3.13"
+    },
+    {
+      "path": "node_modules/@jridgewell/remapping",
+      "version": "2.3.5"
+    },
+    {
+      "path": "node_modules/@jridgewell/resolve-uri",
+      "version": "3.1.2"
+    },
+    {
+      "path": "node_modules/@jridgewell/sourcemap-codec",
+      "version": "1.6.0"
+    },
+    {
+      "path": "node_modules/@jridgewell/trace-mapping",
+      "version": "0.3.31"
+    },
+    {
+      "path": "node_modules/@malept/cross-spawn-promise",
+      "version": "2.0.0"
+    },
+    {
+      "path": "node_modules/@malept/flatpak-bundler",
+      "version": "0.4.0"
+    },
+    {
+      "path": "node_modules/@malept/flatpak-bundler/node_modules/fs-extra",
+      "version": "9.1.0"
+    },
+    {
+      "path": "node_modules/@napi-rs/lzma-linux-x64-gnu",
+      "version": "1.5.1"
+    },
+    {
+      "path": "node_modules/@nodelib/fs.scandir",
+      "version": "2.1.5"
+    },
+    {
+      "path": "node_modules/@nodelib/fs.stat",
+      "version": "2.0.5"
+    },
+    {
+      "path": "node_modules/@nodelib/fs.walk",
+      "version": "1.2.8"
+    },
+    {
+      "path": "node_modules/@npmcli/fs",
+      "version": "2.1.2"
+    },
+    {
+      "path": "node_modules/@npmcli/fs/node_modules/semver",
+      "version": "7.8.5"
+    },
+    {
+      "path": "node_modules/@npmcli/move-file",
+      "version": "2.0.1"
+    },
+    {
+      "path": "node_modules/@pkgjs/parseargs",
+      "version": "0.11.0"
+    },
+    {
+      "path": "node_modules/@protobufjs/aspromise",
+      "version": "1.1.2"
+    },
+    {
+      "path": "node_modules/@protobufjs/base64",
+      "version": "1.1.2"
+    },
+    {
+      "path": "node_modules/@protobufjs/codegen",
+      "version": "2.0.5"
+    },
+    {
+      "path": "node_modules/@protobufjs/eventemitter",
+      "version": "1.1.1"
+    },
+    {
+      "path": "node_modules/@protobufjs/fetch",
+      "version": "1.1.1"
+    },
+    {
+      "path": "node_modules/@protobufjs/float",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/@protobufjs/path",
+      "version": "1.1.2"
+    },
+    {
+      "path": "node_modules/@protobufjs/pool",
+      "version": "1.1.0"
+    },
+    {
+      "path": "node_modules/@protobufjs/utf8",
+      "version": "1.1.2"
+    },
+    {
+      "path": "node_modules/@resvg/resvg-js",
+      "version": "2.6.2"
+    },
+    {
+      "path": "node_modules/@resvg/resvg-js-android-arm-eabi",
+      "version": "2.6.2"
+    },
+    {
+      "path": "node_modules/@resvg/resvg-js-android-arm64",
+      "version": "2.6.2"
+    },
+    {
+      "path": "node_modules/@resvg/resvg-js-darwin-arm64",
+      "version": "2.6.2"
+    },
+    {
+      "path": "node_modules/@resvg/resvg-js-darwin-x64",
+      "version": "2.6.2"
+    },
+    {
+      "path": "node_modules/@resvg/resvg-js-linux-arm-gnueabihf",
+      "version": "2.6.2"
+    },
+    {
+      "path": "node_modules/@resvg/resvg-js-linux-arm64-gnu",
+      "version": "2.6.2"
+    },
+    {
+      "path": "node_modules/@resvg/resvg-js-linux-arm64-musl",
+      "version": "2.6.2"
+    },
+    {
+      "path": "node_modules/@resvg/resvg-js-linux-x64-gnu",
+      "version": "2.6.2"
+    },
+    {
+      "path": "node_modules/@resvg/resvg-js-linux-x64-musl",
+      "version": "2.6.2"
+    },
+    {
+      "path": "node_modules/@resvg/resvg-js-win32-arm64-msvc",
+      "version": "2.6.2"
+    },
+    {
+      "path": "node_modules/@resvg/resvg-js-win32-ia32-msvc",
+      "version": "2.6.2"
+    },
+    {
+      "path": "node_modules/@resvg/resvg-js-win32-x64-msvc",
+      "version": "2.6.2"
+    },
+    {
+      "path": "node_modules/@rolldown/pluginutils",
+      "version": "1.0.0-beta.27"
+    },
+    {
+      "path": "node_modules/@rollup/rollup-linux-x64-gnu",
+      "version": "4.63.1"
+    },
+    {
+      "path": "node_modules/@rollup/rollup-linux-x64-musl",
+      "version": "4.63.1"
+    },
+    {
+      "path": "node_modules/@sideway/address",
+      "version": "4.1.5"
+    },
+    {
+      "path": "node_modules/@sideway/formula",
+      "version": "3.0.1"
+    },
+    {
+      "path": "node_modules/@sideway/pinpoint",
+      "version": "2.0.0"
+    },
+    {
+      "path": "node_modules/@sindresorhus/is",
+      "version": "4.6.0"
+    },
+    {
+      "path": "node_modules/@szmarczak/http-timer",
+      "version": "4.0.6"
+    },
+    {
+      "path": "node_modules/@tootallnate/once",
+      "version": "2.0.1"
+    },
+    {
+      "path": "node_modules/@types/babel__core",
+      "version": "7.20.5"
+    },
+    {
+      "path": "node_modules/@types/babel__generator",
+      "version": "7.27.0"
+    },
+    {
+      "path": "node_modules/@types/babel__template",
+      "version": "7.4.4"
+    },
+    {
+      "path": "node_modules/@types/babel__traverse",
+      "version": "7.28.0"
+    },
+    {
+      "path": "node_modules/@types/cacheable-request",
+      "version": "6.0.3"
+    },
+    {
+      "path": "node_modules/@types/cacheable-request/node_modules/@types/node",
+      "version": "26.4.0"
+    },
+    {
+      "path": "node_modules/@types/cacheable-request/node_modules/@types/node/node_modules/undici-types",
+      "version": "8.3.0"
+    },
+    {
+      "path": "node_modules/@types/debug",
+      "version": "4.1.13"
+    },
+    {
+      "path": "node_modules/@types/estree",
+      "version": "1.0.9"
+    },
+    {
+      "path": "node_modules/@types/fs-extra",
+      "version": "9.0.13"
+    },
+    {
+      "path": "node_modules/@types/fs-extra/node_modules/@types/node",
+      "version": "26.4.0"
+    },
+    {
+      "path": "node_modules/@types/fs-extra/node_modules/@types/node/node_modules/undici-types",
+      "version": "8.3.0"
+    },
+    {
+      "path": "node_modules/@types/http-cache-semantics",
+      "version": "4.2.0"
+    },
+    {
+      "path": "node_modules/@types/keyv",
+      "version": "3.1.4"
+    },
+    {
+      "path": "node_modules/@types/keyv/node_modules/@types/node",
+      "version": "26.4.0"
+    },
+    {
+      "path": "node_modules/@types/keyv/node_modules/@types/node/node_modules/undici-types",
+      "version": "8.3.0"
+    },
+    {
+      "path": "node_modules/@types/ms",
+      "version": "2.1.0"
+    },
+    {
+      "path": "node_modules/@types/node",
+      "version": "18.19.130"
+    },
+    {
+      "path": "node_modules/@types/prop-types",
+      "version": "15.7.15"
+    },
+    {
+      "path": "node_modules/@types/react",
+      "version": "18.3.31"
+    },
+    {
+      "path": "node_modules/@types/react-dom",
+      "version": "18.3.7"
+    },
+    {
+      "path": "node_modules/@types/responselike",
+      "version": "1.0.3"
+    },
+    {
+      "path": "node_modules/@types/responselike/node_modules/@types/node",
+      "version": "26.4.0"
+    },
+    {
+      "path": "node_modules/@types/responselike/node_modules/@types/node/node_modules/undici-types",
+      "version": "8.3.0"
+    },
+    {
+      "path": "node_modules/@types/retry",
+      "version": "0.12.0"
+    },
+    {
+      "path": "node_modules/@types/yauzl",
+      "version": "2.10.3"
+    },
+    {
+      "path": "node_modules/@types/yauzl/node_modules/@types/node",
+      "version": "26.4.0"
+    },
+    {
+      "path": "node_modules/@types/yauzl/node_modules/@types/node/node_modules/undici-types",
+      "version": "8.3.0"
+    },
+    {
+      "path": "node_modules/@vitejs/plugin-react",
+      "version": "4.7.0"
+    },
+    {
+      "path": "node_modules/@xmldom/xmldom",
+      "version": "0.9.12"
+    },
+    {
+      "path": "node_modules/7zip-bin",
+      "version": "5.2.0"
+    },
+    {
+      "path": "node_modules/abbrev",
+      "version": "1.1.1"
+    },
+    {
+      "path": "node_modules/agent-base",
+      "version": "7.1.4"
+    },
+    {
+      "path": "node_modules/agentkeepalive",
+      "version": "4.6.0"
+    },
+    {
+      "path": "node_modules/aggregate-error",
+      "version": "3.1.0"
+    },
+    {
+      "path": "node_modules/ajv",
+      "version": "6.15.0"
+    },
+    {
+      "path": "node_modules/ajv-keywords",
+      "version": "3.5.2"
+    },
+    {
+      "path": "node_modules/ansi-regex",
+      "version": "5.0.1"
+    },
+    {
+      "path": "node_modules/ansi-styles",
+      "version": "4.3.0"
+    },
+    {
+      "path": "node_modules/app-builder-bin",
+      "version": "5.0.0-alpha.10"
+    },
+    {
+      "path": "node_modules/app-builder-lib",
+      "version": "25.1.8"
+    },
+    {
+      "path": "node_modules/app-builder-lib/node_modules/semver",
+      "version": "7.8.5"
+    },
+    {
+      "path": "node_modules/aproba",
+      "version": "2.1.0"
+    },
+    {
+      "path": "node_modules/archiver",
+      "version": "5.3.2"
+    },
+    {
+      "path": "node_modules/archiver-utils",
+      "version": "2.1.0"
+    },
+    {
+      "path": "node_modules/archiver-utils/node_modules/glob",
+      "version": "7.2.3"
+    },
+    {
+      "path": "node_modules/archiver-utils/node_modules/glob/node_modules/minimatch",
+      "version": "3.1.5"
+    },
+    {
+      "path": "node_modules/archiver-utils/node_modules/glob/node_modules/minimatch/node_modules/brace-expansion",
+      "version": "1.1.18"
+    },
+    {
+      "path": "node_modules/archiver-utils/node_modules/glob/node_modules/minimatch/node_modules/brace-expansion/node_modules/balanced-match",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/archiver/node_modules/readable-stream",
+      "version": "3.6.2"
+    },
+    {
+      "path": "node_modules/are-we-there-yet",
+      "version": "3.0.1"
+    },
+    {
+      "path": "node_modules/are-we-there-yet/node_modules/readable-stream",
+      "version": "3.6.2"
+    },
+    {
+      "path": "node_modules/argparse",
+      "version": "2.0.1"
+    },
+    {
+      "path": "node_modules/array-union",
+      "version": "2.1.0"
+    },
+    {
+      "path": "node_modules/async",
+      "version": "3.2.6"
+    },
+    {
+      "path": "node_modules/async-exit-hook",
+      "version": "2.0.1"
+    },
+    {
+      "path": "node_modules/asynckit",
+      "version": "0.4.0"
+    },
+    {
+      "path": "node_modules/at-least-node",
+      "version": "1.0.0"
+    },
+    {
+      "path": "node_modules/axios",
+      "version": "1.20.0"
+    },
+    {
+      "path": "node_modules/axios/node_modules/https-proxy-agent",
+      "version": "5.0.1"
+    },
+    {
+      "path": "node_modules/axios/node_modules/https-proxy-agent/node_modules/agent-base",
+      "version": "6.0.2"
+    },
+    {
+      "path": "node_modules/balanced-match",
+      "version": "4.0.4"
+    },
+    {
+      "path": "node_modules/base64-js",
+      "version": "1.5.1"
+    },
+    {
+      "path": "node_modules/baseline-browser-mapping",
+      "version": "2.11.20"
+    },
+    {
+      "path": "node_modules/bignumber.js",
+      "version": "9.3.1"
+    },
+    {
+      "path": "node_modules/bl",
+      "version": "4.1.0"
+    },
+    {
+      "path": "node_modules/bl/node_modules/readable-stream",
+      "version": "3.6.2"
+    },
+    {
+      "path": "node_modules/bluebird",
+      "version": "3.7.2"
+    },
+    {
+      "path": "node_modules/bluebird-lst",
+      "version": "1.0.9"
+    },
+    {
+      "path": "node_modules/boolean",
+      "version": "3.2.0"
+    },
+    {
+      "path": "node_modules/brace-expansion",
+      "version": "5.0.9"
+    },
+    {
+      "path": "node_modules/braces",
+      "version": "3.0.3"
+    },
+    {
+      "path": "node_modules/browserslist",
+      "version": "4.28.8"
+    },
+    {
+      "path": "node_modules/buffer",
+      "version": "5.7.1"
+    },
+    {
+      "path": "node_modules/buffer-crc32",
+      "version": "0.2.13"
+    },
+    {
+      "path": "node_modules/buffer-equal-constant-time",
+      "version": "1.0.1"
+    },
+    {
+      "path": "node_modules/buffer-from",
+      "version": "1.1.2"
+    },
+    {
+      "path": "node_modules/builder-util",
+      "version": "25.1.7"
+    },
+    {
+      "path": "node_modules/builder-util-runtime",
+      "version": "9.2.10"
+    },
+    {
+      "path": "node_modules/cacache",
+      "version": "16.1.3"
+    },
+    {
+      "path": "node_modules/cacache/node_modules/glob",
+      "version": "8.1.0"
+    },
+    {
+      "path": "node_modules/cacache/node_modules/glob/node_modules/minimatch",
+      "version": "5.1.9"
+    },
+    {
+      "path": "node_modules/cacache/node_modules/glob/node_modules/minimatch/node_modules/brace-expansion",
+      "version": "2.1.4"
+    },
+    {
+      "path": "node_modules/cacache/node_modules/glob/node_modules/minimatch/node_modules/brace-expansion/node_modules/balanced-match",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/cacache/node_modules/lru-cache",
+      "version": "7.18.3"
+    },
+    {
+      "path": "node_modules/cacache/node_modules/minipass",
+      "version": "3.3.6"
+    },
+    {
+      "path": "node_modules/cacheable-lookup",
+      "version": "5.0.4"
+    },
+    {
+      "path": "node_modules/cacheable-request",
+      "version": "7.0.4"
+    },
+    {
+      "path": "node_modules/call-bind-apply-helpers",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/caniuse-lite",
+      "version": "1.0.30001810"
+    },
+    {
+      "path": "node_modules/chalk",
+      "version": "4.1.2"
+    },
+    {
+      "path": "node_modules/chalk/node_modules/supports-color",
+      "version": "7.2.0"
+    },
+    {
+      "path": "node_modules/chownr",
+      "version": "2.0.0"
+    },
+    {
+      "path": "node_modules/chromium-pickle-js",
+      "version": "0.2.0"
+    },
+    {
+      "path": "node_modules/ci-info",
+      "version": "3.9.0"
+    },
+    {
+      "path": "node_modules/clean-stack",
+      "version": "2.2.0"
+    },
+    {
+      "path": "node_modules/cli-cursor",
+      "version": "3.1.0"
+    },
+    {
+      "path": "node_modules/cli-spinners",
+      "version": "2.9.2"
+    },
+    {
+      "path": "node_modules/cliui",
+      "version": "8.0.1"
+    },
+    {
+      "path": "node_modules/clone",
+      "version": "1.0.4"
+    },
+    {
+      "path": "node_modules/clone-response",
+      "version": "1.0.3"
+    },
+    {
+      "path": "node_modules/clone-response/node_modules/mimic-response",
+      "version": "1.0.1"
+    },
+    {
+      "path": "node_modules/color-convert",
+      "version": "2.0.1"
+    },
+    {
+      "path": "node_modules/color-name",
+      "version": "1.1.4"
+    },
+    {
+      "path": "node_modules/color-support",
+      "version": "1.1.3"
+    },
+    {
+      "path": "node_modules/combined-stream",
+      "version": "1.0.8"
+    },
+    {
+      "path": "node_modules/commander",
+      "version": "13.1.0"
+    },
+    {
+      "path": "node_modules/commondir",
+      "version": "1.0.1"
+    },
+    {
+      "path": "node_modules/compare-version",
+      "version": "0.1.2"
+    },
+    {
+      "path": "node_modules/compress-commons",
+      "version": "4.1.2"
+    },
+    {
+      "path": "node_modules/compress-commons/node_modules/readable-stream",
+      "version": "3.6.2"
+    },
+    {
+      "path": "node_modules/concat-map",
+      "version": "0.0.1"
+    },
+    {
+      "path": "node_modules/concurrently",
+      "version": "8.2.2"
+    },
+    {
+      "path": "node_modules/config-file-ts",
+      "version": "0.2.8-rc1"
+    },
+    {
+      "path": "node_modules/console-control-strings",
+      "version": "1.1.0"
+    },
+    {
+      "path": "node_modules/convert-source-map",
+      "version": "2.0.0"
+    },
+    {
+      "path": "node_modules/core-util-is",
+      "version": "1.0.3"
+    },
+    {
+      "path": "node_modules/crc-32",
+      "version": "1.2.2"
+    },
+    {
+      "path": "node_modules/crc32-stream",
+      "version": "4.0.3"
+    },
+    {
+      "path": "node_modules/crc32-stream/node_modules/readable-stream",
+      "version": "3.6.2"
+    },
+    {
+      "path": "node_modules/cross-spawn",
+      "version": "7.0.6"
+    },
+    {
+      "path": "node_modules/csstype",
+      "version": "3.2.3"
+    },
+    {
+      "path": "node_modules/data-uri-to-buffer",
+      "version": "4.0.1"
+    },
+    {
+      "path": "node_modules/date-fns",
+      "version": "2.30.0"
+    },
+    {
+      "path": "node_modules/debug",
+      "version": "4.4.3"
+    },
+    {
+      "path": "node_modules/decompress-response",
+      "version": "6.0.0"
+    },
+    {
+      "path": "node_modules/defaults",
+      "version": "1.0.4"
+    },
+    {
+      "path": "node_modules/defer-to-connect",
+      "version": "2.0.1"
+    },
+    {
+      "path": "node_modules/define-data-property",
+      "version": "1.1.4"
+    },
+    {
+      "path": "node_modules/define-properties",
+      "version": "1.2.1"
+    },
+    {
+      "path": "node_modules/delayed-stream",
+      "version": "1.0.0"
+    },
+    {
+      "path": "node_modules/delegates",
+      "version": "1.0.0"
+    },
+    {
+      "path": "node_modules/detect-libc",
+      "version": "2.1.2"
+    },
+    {
+      "path": "node_modules/detect-node",
+      "version": "2.1.0"
+    },
+    {
+      "path": "node_modules/dir-compare",
+      "version": "4.2.0"
+    },
+    {
+      "path": "node_modules/dir-compare/node_modules/minimatch",
+      "version": "3.1.5"
+    },
+    {
+      "path": "node_modules/dir-compare/node_modules/minimatch/node_modules/brace-expansion",
+      "version": "1.1.18"
+    },
+    {
+      "path": "node_modules/dir-compare/node_modules/minimatch/node_modules/brace-expansion/node_modules/balanced-match",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/dir-glob",
+      "version": "3.0.1"
+    },
+    {
+      "path": "node_modules/dmg-builder",
+      "version": "25.1.8"
+    },
+    {
+      "path": "node_modules/dotenv",
+      "version": "16.6.1"
+    },
+    {
+      "path": "node_modules/dotenv-expand",
+      "version": "11.0.7"
+    },
+    {
+      "path": "node_modules/dunder-proto",
+      "version": "1.0.1"
+    },
+    {
+      "path": "node_modules/eastasianwidth",
+      "version": "0.2.0"
+    },
+    {
+      "path": "node_modules/ecdsa-sig-formatter",
+      "version": "1.0.11"
+    },
+    {
+      "path": "node_modules/ejs",
+      "version": "3.1.10"
+    },
+    {
+      "path": "node_modules/electron",
+      "version": "28.3.3"
+    },
+    {
+      "path": "node_modules/electron-builder",
+      "version": "25.1.8"
+    },
+    {
+      "path": "node_modules/electron-builder-squirrel-windows",
+      "version": "25.1.8"
+    },
+    {
+      "path": "node_modules/electron-publish",
+      "version": "25.1.7"
+    },
+    {
+      "path": "node_modules/electron-to-chromium",
+      "version": "1.5.416"
+    },
+    {
+      "path": "node_modules/email-addresses",
+      "version": "5.0.0"
+    },
+    {
+      "path": "node_modules/emoji-regex",
+      "version": "8.0.0"
+    },
+    {
+      "path": "node_modules/encoding",
+      "version": "0.1.13"
+    },
+    {
+      "path": "node_modules/end-of-stream",
+      "version": "1.4.5"
+    },
+    {
+      "path": "node_modules/env-paths",
+      "version": "2.2.1"
+    },
+    {
+      "path": "node_modules/err-code",
+      "version": "2.0.3"
+    },
+    {
+      "path": "node_modules/es-define-property",
+      "version": "1.0.1"
+    },
+    {
+      "path": "node_modules/es-errors",
+      "version": "1.3.0"
+    },
+    {
+      "path": "node_modules/es-object-atoms",
+      "version": "1.1.2"
+    },
+    {
+      "path": "node_modules/es-set-tostringtag",
+      "version": "2.1.0"
+    },
+    {
+      "path": "node_modules/es6-error",
+      "version": "4.1.1"
+    },
+    {
+      "path": "node_modules/esbuild",
+      "version": "0.21.5"
+    },
+    {
+      "path": "node_modules/escalade",
+      "version": "3.2.0"
+    },
+    {
+      "path": "node_modules/escape-string-regexp",
+      "version": "1.0.5"
+    },
+    {
+      "path": "node_modules/exponential-backoff",
+      "version": "3.1.3"
+    },
+    {
+      "path": "node_modules/extend",
+      "version": "3.0.2"
+    },
+    {
+      "path": "node_modules/extract-zip",
+      "version": "2.0.1"
+    },
+    {
+      "path": "node_modules/fast-deep-equal",
+      "version": "3.1.3"
+    },
+    {
+      "path": "node_modules/fast-glob",
+      "version": "3.3.3"
+    },
+    {
+      "path": "node_modules/fast-json-stable-stringify",
+      "version": "2.1.0"
+    },
+    {
+      "path": "node_modules/fastq",
+      "version": "1.20.3"
+    },
+    {
+      "path": "node_modules/fd-slicer",
+      "version": "1.1.0"
+    },
+    {
+      "path": "node_modules/fetch-blob",
+      "version": "3.2.0"
+    },
+    {
+      "path": "node_modules/filelist",
+      "version": "1.0.6"
+    },
+    {
+      "path": "node_modules/filelist/node_modules/minimatch",
+      "version": "5.1.9"
+    },
+    {
+      "path": "node_modules/filelist/node_modules/minimatch/node_modules/brace-expansion",
+      "version": "2.1.4"
+    },
+    {
+      "path": "node_modules/filelist/node_modules/minimatch/node_modules/brace-expansion/node_modules/balanced-match",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/filename-reserved-regex",
+      "version": "2.0.0"
+    },
+    {
+      "path": "node_modules/filenamify",
+      "version": "4.3.0"
+    },
+    {
+      "path": "node_modules/fill-range",
+      "version": "7.1.1"
+    },
+    {
+      "path": "node_modules/find-cache-dir",
+      "version": "3.3.2"
+    },
+    {
+      "path": "node_modules/find-up",
+      "version": "4.1.0"
+    },
+    {
+      "path": "node_modules/follow-redirects",
+      "version": "1.16.0"
+    },
+    {
+      "path": "node_modules/foreground-child",
+      "version": "3.3.1"
+    },
+    {
+      "path": "node_modules/form-data",
+      "version": "4.0.6"
+    },
+    {
+      "path": "node_modules/formdata-polyfill",
+      "version": "4.0.10"
+    },
+    {
+      "path": "node_modules/fs-constants",
+      "version": "1.0.0"
+    },
+    {
+      "path": "node_modules/fs-extra",
+      "version": "10.1.0"
+    },
+    {
+      "path": "node_modules/fs-minipass",
+      "version": "2.1.0"
+    },
+    {
+      "path": "node_modules/fs-minipass/node_modules/minipass",
+      "version": "3.3.6"
+    },
+    {
+      "path": "node_modules/fs.realpath",
+      "version": "1.0.0"
+    },
+    {
+      "path": "node_modules/function-bind",
+      "version": "1.1.2"
+    },
+    {
+      "path": "node_modules/gauge",
+      "version": "4.0.4"
+    },
+    {
+      "path": "node_modules/gauge/node_modules/signal-exit",
+      "version": "3.0.7"
+    },
+    {
+      "path": "node_modules/gaxios",
+      "version": "7.3.1"
+    },
+    {
+      "path": "node_modules/gcp-metadata",
+      "version": "8.1.2"
+    },
+    {
+      "path": "node_modules/gensync",
+      "version": "1.0.0-beta.2"
+    },
+    {
+      "path": "node_modules/get-caller-file",
+      "version": "2.0.5"
+    },
+    {
+      "path": "node_modules/get-intrinsic",
+      "version": "1.3.0"
+    },
+    {
+      "path": "node_modules/get-proto",
+      "version": "1.0.1"
+    },
+    {
+      "path": "node_modules/get-stream",
+      "version": "5.2.0"
+    },
+    {
+      "path": "node_modules/gh-pages",
+      "version": "6.3.0"
+    },
+    {
+      "path": "node_modules/gh-pages/node_modules/fs-extra",
+      "version": "11.4.0"
+    },
+    {
+      "path": "node_modules/glob",
+      "version": "10.5.0"
+    },
+    {
+      "path": "node_modules/glob-parent",
+      "version": "5.1.2"
+    },
+    {
+      "path": "node_modules/glob/node_modules/minimatch",
+      "version": "9.0.9"
+    },
+    {
+      "path": "node_modules/glob/node_modules/minimatch/node_modules/brace-expansion",
+      "version": "2.1.4"
+    },
+    {
+      "path": "node_modules/glob/node_modules/minimatch/node_modules/brace-expansion/node_modules/balanced-match",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/glob/node_modules/minipass",
+      "version": "7.1.3"
+    },
+    {
+      "path": "node_modules/global-agent",
+      "version": "3.0.0"
+    },
+    {
+      "path": "node_modules/global-agent/node_modules/semver",
+      "version": "7.8.5"
+    },
+    {
+      "path": "node_modules/globalthis",
+      "version": "1.0.4"
+    },
+    {
+      "path": "node_modules/globby",
+      "version": "11.1.0"
+    },
+    {
+      "path": "node_modules/google-auth-library",
+      "version": "10.9.1"
+    },
+    {
+      "path": "node_modules/google-logging-utils",
+      "version": "1.1.3"
+    },
+    {
+      "path": "node_modules/gopd",
+      "version": "1.2.0"
+    },
+    {
+      "path": "node_modules/got",
+      "version": "11.8.6"
+    },
+    {
+      "path": "node_modules/graceful-fs",
+      "version": "4.2.11"
+    },
+    {
+      "path": "node_modules/has-flag",
+      "version": "4.0.0"
+    },
+    {
+      "path": "node_modules/has-property-descriptors",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/has-symbols",
+      "version": "1.1.0"
+    },
+    {
+      "path": "node_modules/has-tostringtag",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/has-unicode",
+      "version": "2.0.1"
+    },
+    {
+      "path": "node_modules/hasown",
+      "version": "2.0.4"
+    },
+    {
+      "path": "node_modules/hosted-git-info",
+      "version": "4.1.0"
+    },
+    {
+      "path": "node_modules/hosted-git-info/node_modules/lru-cache",
+      "version": "6.0.0"
+    },
+    {
+      "path": "node_modules/http-cache-semantics",
+      "version": "4.2.0"
+    },
+    {
+      "path": "node_modules/http-proxy-agent",
+      "version": "7.0.2"
+    },
+    {
+      "path": "node_modules/http2-wrapper",
+      "version": "1.0.3"
+    },
+    {
+      "path": "node_modules/https-proxy-agent",
+      "version": "7.0.6"
+    },
+    {
+      "path": "node_modules/humanize-ms",
+      "version": "1.2.1"
+    },
+    {
+      "path": "node_modules/iconv-lite",
+      "version": "0.6.3"
+    },
+    {
+      "path": "node_modules/ieee754",
+      "version": "1.2.1"
+    },
+    {
+      "path": "node_modules/ignore",
+      "version": "5.3.2"
+    },
+    {
+      "path": "node_modules/immediate",
+      "version": "3.0.6"
+    },
+    {
+      "path": "node_modules/imurmurhash",
+      "version": "0.1.4"
+    },
+    {
+      "path": "node_modules/indent-string",
+      "version": "4.0.0"
+    },
+    {
+      "path": "node_modules/infer-owner",
+      "version": "1.0.4"
+    },
+    {
+      "path": "node_modules/inflight",
+      "version": "1.0.6"
+    },
+    {
+      "path": "node_modules/inherits",
+      "version": "2.0.4"
+    },
+    {
+      "path": "node_modules/ip-address",
+      "version": "10.7.0"
+    },
+    {
+      "path": "node_modules/is-ci",
+      "version": "3.0.1"
+    },
+    {
+      "path": "node_modules/is-extglob",
+      "version": "2.1.1"
+    },
+    {
+      "path": "node_modules/is-fullwidth-code-point",
+      "version": "3.0.0"
+    },
+    {
+      "path": "node_modules/is-glob",
+      "version": "4.0.3"
+    },
+    {
+      "path": "node_modules/is-interactive",
+      "version": "1.0.0"
+    },
+    {
+      "path": "node_modules/is-lambda",
+      "version": "1.0.1"
+    },
+    {
+      "path": "node_modules/is-number",
+      "version": "7.0.0"
+    },
+    {
+      "path": "node_modules/is-unicode-supported",
+      "version": "0.1.0"
+    },
+    {
+      "path": "node_modules/isarray",
+      "version": "1.0.0"
+    },
+    {
+      "path": "node_modules/isbinaryfile",
+      "version": "5.0.7"
+    },
+    {
+      "path": "node_modules/isexe",
+      "version": "2.0.0"
+    },
+    {
+      "path": "node_modules/jackspeak",
+      "version": "3.4.3"
+    },
+    {
+      "path": "node_modules/jake",
+      "version": "10.9.4"
+    },
+    {
+      "path": "node_modules/joi",
+      "version": "17.13.6"
+    },
+    {
+      "path": "node_modules/js-tokens",
+      "version": "4.0.0"
+    },
+    {
+      "path": "node_modules/js-yaml",
+      "version": "4.3.2"
+    },
+    {
+      "path": "node_modules/jsesc",
+      "version": "3.1.0"
+    },
+    {
+      "path": "node_modules/json-bigint",
+      "version": "1.0.0"
+    },
+    {
+      "path": "node_modules/json-buffer",
+      "version": "3.0.1"
+    },
+    {
+      "path": "node_modules/json-schema-traverse",
+      "version": "0.4.1"
+    },
+    {
+      "path": "node_modules/json-stringify-safe",
+      "version": "5.0.1"
+    },
+    {
+      "path": "node_modules/json5",
+      "version": "2.2.3"
+    },
+    {
+      "path": "node_modules/jsonfile",
+      "version": "6.2.1"
+    },
+    {
+      "path": "node_modules/jszip",
+      "version": "3.10.1"
+    },
+    {
+      "path": "node_modules/jwa",
+      "version": "2.0.1"
+    },
+    {
+      "path": "node_modules/jws",
+      "version": "4.0.1"
+    },
+    {
+      "path": "node_modules/keyv",
+      "version": "4.5.4"
+    },
+    {
+      "path": "node_modules/lazy-val",
+      "version": "1.0.5"
+    },
+    {
+      "path": "node_modules/lazystream",
+      "version": "1.0.1"
+    },
+    {
+      "path": "node_modules/lie",
+      "version": "3.3.0"
+    },
+    {
+      "path": "node_modules/locate-path",
+      "version": "5.0.0"
+    },
+    {
+      "path": "node_modules/lodash",
+      "version": "4.18.1"
+    },
+    {
+      "path": "node_modules/lodash.defaults",
+      "version": "4.2.0"
+    },
+    {
+      "path": "node_modules/lodash.difference",
+      "version": "4.5.0"
+    },
+    {
+      "path": "node_modules/lodash.flatten",
+      "version": "4.4.0"
+    },
+    {
+      "path": "node_modules/lodash.isplainobject",
+      "version": "4.0.6"
+    },
+    {
+      "path": "node_modules/lodash.union",
+      "version": "4.6.0"
+    },
+    {
+      "path": "node_modules/log-symbols",
+      "version": "4.1.0"
+    },
+    {
+      "path": "node_modules/long",
+      "version": "5.3.2"
+    },
+    {
+      "path": "node_modules/loose-envify",
+      "version": "1.4.0"
+    },
+    {
+      "path": "node_modules/lowercase-keys",
+      "version": "2.0.0"
+    },
+    {
+      "path": "node_modules/lru-cache",
+      "version": "5.1.1"
+    },
+    {
+      "path": "node_modules/lru-cache/node_modules/yallist",
+      "version": "3.1.1"
+    },
+    {
+      "path": "node_modules/lucide-react",
+      "version": "1.37.0"
+    },
+    {
+      "path": "node_modules/make-dir",
+      "version": "3.1.0"
+    },
+    {
+      "path": "node_modules/make-fetch-happen",
+      "version": "10.2.1"
+    },
+    {
+      "path": "node_modules/make-fetch-happen/node_modules/http-proxy-agent",
+      "version": "5.0.0"
+    },
+    {
+      "path": "node_modules/make-fetch-happen/node_modules/http-proxy-agent/node_modules/agent-base",
+      "version": "6.0.2"
+    },
+    {
+      "path": "node_modules/make-fetch-happen/node_modules/https-proxy-agent",
+      "version": "5.0.1"
+    },
+    {
+      "path": "node_modules/make-fetch-happen/node_modules/https-proxy-agent/node_modules/agent-base",
+      "version": "6.0.2"
+    },
+    {
+      "path": "node_modules/make-fetch-happen/node_modules/lru-cache",
+      "version": "7.18.3"
+    },
+    {
+      "path": "node_modules/make-fetch-happen/node_modules/minipass",
+      "version": "3.3.6"
+    },
+    {
+      "path": "node_modules/matcher",
+      "version": "3.0.0"
+    },
+    {
+      "path": "node_modules/matcher/node_modules/escape-string-regexp",
+      "version": "4.0.0"
+    },
+    {
+      "path": "node_modules/math-intrinsics",
+      "version": "1.1.0"
+    },
+    {
+      "path": "node_modules/merge2",
+      "version": "1.4.1"
+    },
+    {
+      "path": "node_modules/micromatch",
+      "version": "4.0.8"
+    },
+    {
+      "path": "node_modules/mime",
+      "version": "2.6.0"
+    },
+    {
+      "path": "node_modules/mime-db",
+      "version": "1.52.0"
+    },
+    {
+      "path": "node_modules/mime-types",
+      "version": "2.1.35"
+    },
+    {
+      "path": "node_modules/mimic-fn",
+      "version": "2.1.0"
+    },
+    {
+      "path": "node_modules/mimic-response",
+      "version": "3.1.0"
+    },
+    {
+      "path": "node_modules/minimatch",
+      "version": "10.2.6"
+    },
+    {
+      "path": "node_modules/minimist",
+      "version": "1.2.8"
+    },
+    {
+      "path": "node_modules/minipass",
+      "version": "5.0.0"
+    },
+    {
+      "path": "node_modules/minipass-collect",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/minipass-collect/node_modules/minipass",
+      "version": "3.3.6"
+    },
+    {
+      "path": "node_modules/minipass-fetch",
+      "version": "2.1.2"
+    },
+    {
+      "path": "node_modules/minipass-fetch/node_modules/minipass",
+      "version": "3.3.6"
+    },
+    {
+      "path": "node_modules/minipass-flush",
+      "version": "1.0.7"
+    },
+    {
+      "path": "node_modules/minipass-flush/node_modules/minipass",
+      "version": "3.3.6"
+    },
+    {
+      "path": "node_modules/minipass-pipeline",
+      "version": "1.2.4"
+    },
+    {
+      "path": "node_modules/minipass-pipeline/node_modules/minipass",
+      "version": "3.3.6"
+    },
+    {
+      "path": "node_modules/minipass-sized",
+      "version": "1.0.3"
+    },
+    {
+      "path": "node_modules/minipass-sized/node_modules/minipass",
+      "version": "3.3.6"
+    },
+    {
+      "path": "node_modules/minizlib",
+      "version": "2.1.2"
+    },
+    {
+      "path": "node_modules/minizlib/node_modules/minipass",
+      "version": "3.3.6"
+    },
+    {
+      "path": "node_modules/mkdirp",
+      "version": "1.0.4"
+    },
+    {
+      "path": "node_modules/ms",
+      "version": "2.1.3"
+    },
+    {
+      "path": "node_modules/nanoid",
+      "version": "3.3.18"
+    },
+    {
+      "path": "node_modules/negotiator",
+      "version": "0.6.4"
+    },
+    {
+      "path": "node_modules/node-abi",
+      "version": "3.96.0"
+    },
+    {
+      "path": "node_modules/node-abi/node_modules/semver",
+      "version": "7.8.5"
+    },
+    {
+      "path": "node_modules/node-api-version",
+      "version": "0.2.1"
+    },
+    {
+      "path": "node_modules/node-api-version/node_modules/semver",
+      "version": "7.8.5"
+    },
+    {
+      "path": "node_modules/node-domexception",
+      "version": "1.0.0"
+    },
+    {
+      "path": "node_modules/node-fetch",
+      "version": "3.3.2"
+    },
+    {
+      "path": "node_modules/node-gyp",
+      "version": "9.4.1"
+    },
+    {
+      "path": "node_modules/node-gyp/node_modules/glob",
+      "version": "7.2.3"
+    },
+    {
+      "path": "node_modules/node-gyp/node_modules/glob/node_modules/minimatch",
+      "version": "3.1.5"
+    },
+    {
+      "path": "node_modules/node-gyp/node_modules/glob/node_modules/minimatch/node_modules/brace-expansion",
+      "version": "1.1.18"
+    },
+    {
+      "path": "node_modules/node-gyp/node_modules/glob/node_modules/minimatch/node_modules/brace-expansion/node_modules/balanced-match",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/node-gyp/node_modules/semver",
+      "version": "7.8.5"
+    },
+    {
+      "path": "node_modules/node-releases",
+      "version": "2.0.54"
+    },
+    {
+      "path": "node_modules/nopt",
+      "version": "6.0.0"
+    },
+    {
+      "path": "node_modules/normalize-path",
+      "version": "3.0.0"
+    },
+    {
+      "path": "node_modules/normalize-url",
+      "version": "6.1.0"
+    },
+    {
+      "path": "node_modules/npmlog",
+      "version": "6.0.2"
+    },
+    {
+      "path": "node_modules/object-keys",
+      "version": "1.1.1"
+    },
+    {
+      "path": "node_modules/once",
+      "version": "1.4.0"
+    },
+    {
+      "path": "node_modules/onetime",
+      "version": "5.1.2"
+    },
+    {
+      "path": "node_modules/ora",
+      "version": "5.4.1"
+    },
+    {
+      "path": "node_modules/p-cancelable",
+      "version": "2.1.1"
+    },
+    {
+      "path": "node_modules/p-limit",
+      "version": "3.1.0"
+    },
+    {
+      "path": "node_modules/p-locate",
+      "version": "4.1.0"
+    },
+    {
+      "path": "node_modules/p-locate/node_modules/p-limit",
+      "version": "2.3.0"
+    },
+    {
+      "path": "node_modules/p-map",
+      "version": "4.0.0"
+    },
+    {
+      "path": "node_modules/p-retry",
+      "version": "4.6.2"
+    },
+    {
+      "path": "node_modules/p-try",
+      "version": "2.2.0"
+    },
+    {
+      "path": "node_modules/package-json-from-dist",
+      "version": "1.0.1"
+    },
+    {
+      "path": "node_modules/pako",
+      "version": "1.0.11"
+    },
+    {
+      "path": "node_modules/path-exists",
+      "version": "4.0.0"
+    },
+    {
+      "path": "node_modules/path-is-absolute",
+      "version": "1.0.1"
+    },
+    {
+      "path": "node_modules/path-key",
+      "version": "3.1.1"
+    },
+    {
+      "path": "node_modules/path-scurry",
+      "version": "1.11.1"
+    },
+    {
+      "path": "node_modules/path-scurry/node_modules/lru-cache",
+      "version": "10.4.3"
+    },
+    {
+      "path": "node_modules/path-scurry/node_modules/minipass",
+      "version": "7.1.3"
+    },
+    {
+      "path": "node_modules/path-type",
+      "version": "4.0.0"
+    },
+    {
+      "path": "node_modules/pe-library",
+      "version": "0.4.1"
+    },
+    {
+      "path": "node_modules/pend",
+      "version": "1.2.0"
+    },
+    {
+      "path": "node_modules/picocolors",
+      "version": "1.1.1"
+    },
+    {
+      "path": "node_modules/picomatch",
+      "version": "2.3.2"
+    },
+    {
+      "path": "node_modules/pkg-dir",
+      "version": "4.2.0"
+    },
+    {
+      "path": "node_modules/plist",
+      "version": "3.1.1"
+    },
+    {
+      "path": "node_modules/postcss",
+      "version": "8.5.26"
+    },
+    {
+      "path": "node_modules/process-nextick-args",
+      "version": "2.0.1"
+    },
+    {
+      "path": "node_modules/progress",
+      "version": "2.0.3"
+    },
+    {
+      "path": "node_modules/promise-inflight",
+      "version": "1.0.1"
+    },
+    {
+      "path": "node_modules/promise-retry",
+      "version": "2.0.1"
+    },
+    {
+      "path": "node_modules/promise-retry/node_modules/retry",
+      "version": "0.12.0"
+    },
+    {
+      "path": "node_modules/protobufjs",
+      "version": "7.6.6"
+    },
+    {
+      "path": "node_modules/protobufjs/node_modules/@types/node",
+      "version": "26.4.0"
+    },
+    {
+      "path": "node_modules/protobufjs/node_modules/@types/node/node_modules/undici-types",
+      "version": "8.3.0"
+    },
+    {
+      "path": "node_modules/proxy-from-env",
+      "version": "2.1.0"
+    },
+    {
+      "path": "node_modules/pump",
+      "version": "3.0.4"
+    },
+    {
+      "path": "node_modules/punycode",
+      "version": "2.3.1"
+    },
+    {
+      "path": "node_modules/queue-microtask",
+      "version": "1.2.3"
+    },
+    {
+      "path": "node_modules/quick-lru",
+      "version": "5.1.1"
+    },
+    {
+      "path": "node_modules/react",
+      "version": "18.3.1"
+    },
+    {
+      "path": "node_modules/react-dom",
+      "version": "18.3.1"
+    },
+    {
+      "path": "node_modules/react-refresh",
+      "version": "0.17.0"
+    },
+    {
+      "path": "node_modules/read-binary-file-arch",
+      "version": "1.0.6"
+    },
+    {
+      "path": "node_modules/readable-stream",
+      "version": "2.3.8"
+    },
+    {
+      "path": "node_modules/readdir-glob",
+      "version": "1.1.3"
+    },
+    {
+      "path": "node_modules/readdir-glob/node_modules/minimatch",
+      "version": "5.1.9"
+    },
+    {
+      "path": "node_modules/readdir-glob/node_modules/minimatch/node_modules/brace-expansion",
+      "version": "2.1.4"
+    },
+    {
+      "path": "node_modules/readdir-glob/node_modules/minimatch/node_modules/brace-expansion/node_modules/balanced-match",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/require-directory",
+      "version": "2.1.1"
+    },
+    {
+      "path": "node_modules/resedit",
+      "version": "1.7.2"
+    },
+    {
+      "path": "node_modules/resolve-alpn",
+      "version": "1.2.1"
+    },
+    {
+      "path": "node_modules/responselike",
+      "version": "2.0.1"
+    },
+    {
+      "path": "node_modules/restore-cursor",
+      "version": "3.1.0"
+    },
+    {
+      "path": "node_modules/restore-cursor/node_modules/signal-exit",
+      "version": "3.0.7"
+    },
+    {
+      "path": "node_modules/retry",
+      "version": "0.13.1"
+    },
+    {
+      "path": "node_modules/reusify",
+      "version": "1.1.0"
+    },
+    {
+      "path": "node_modules/rimraf",
+      "version": "3.0.2"
+    },
+    {
+      "path": "node_modules/rimraf/node_modules/glob",
+      "version": "7.2.3"
+    },
+    {
+      "path": "node_modules/rimraf/node_modules/glob/node_modules/minimatch",
+      "version": "3.1.5"
+    },
+    {
+      "path": "node_modules/rimraf/node_modules/glob/node_modules/minimatch/node_modules/brace-expansion",
+      "version": "1.1.18"
+    },
+    {
+      "path": "node_modules/rimraf/node_modules/glob/node_modules/minimatch/node_modules/brace-expansion/node_modules/balanced-match",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/roarr",
+      "version": "2.15.4"
+    },
+    {
+      "path": "node_modules/rollup",
+      "version": "4.63.1"
+    },
+    {
+      "path": "node_modules/run-parallel",
+      "version": "1.2.0"
+    },
+    {
+      "path": "node_modules/rxjs",
+      "version": "7.8.2"
+    },
+    {
+      "path": "node_modules/safe-buffer",
+      "version": "5.1.2"
+    },
+    {
+      "path": "node_modules/safer-buffer",
+      "version": "2.1.2"
+    },
+    {
+      "path": "node_modules/sanitize-filename",
+      "version": "1.6.4"
+    },
+    {
+      "path": "node_modules/sax",
+      "version": "1.6.1"
+    },
+    {
+      "path": "node_modules/scheduler",
+      "version": "0.23.2"
+    },
+    {
+      "path": "node_modules/semver",
+      "version": "6.3.1"
+    },
+    {
+      "path": "node_modules/semver-compare",
+      "version": "1.0.0"
+    },
+    {
+      "path": "node_modules/serialize-error",
+      "version": "7.0.1"
+    },
+    {
+      "path": "node_modules/set-blocking",
+      "version": "2.0.0"
+    },
+    {
+      "path": "node_modules/setimmediate",
+      "version": "1.0.5"
+    },
+    {
+      "path": "node_modules/shebang-command",
+      "version": "2.0.0"
+    },
+    {
+      "path": "node_modules/shebang-regex",
+      "version": "3.0.0"
+    },
+    {
+      "path": "node_modules/shell-quote",
+      "version": "1.10.0"
+    },
+    {
+      "path": "node_modules/signal-exit",
+      "version": "4.1.0"
+    },
+    {
+      "path": "node_modules/simple-update-notifier",
+      "version": "2.0.0"
+    },
+    {
+      "path": "node_modules/simple-update-notifier/node_modules/semver",
+      "version": "7.8.5"
+    },
+    {
+      "path": "node_modules/slash",
+      "version": "3.0.0"
+    },
+    {
+      "path": "node_modules/smart-buffer",
+      "version": "4.2.0"
+    },
+    {
+      "path": "node_modules/socks",
+      "version": "2.8.9"
+    },
+    {
+      "path": "node_modules/socks-proxy-agent",
+      "version": "7.0.0"
+    },
+    {
+      "path": "node_modules/socks-proxy-agent/node_modules/agent-base",
+      "version": "6.0.2"
+    },
+    {
+      "path": "node_modules/source-map",
+      "version": "0.6.1"
+    },
+    {
+      "path": "node_modules/source-map-js",
+      "version": "1.2.1"
+    },
+    {
+      "path": "node_modules/source-map-support",
+      "version": "0.5.21"
+    },
+    {
+      "path": "node_modules/spawn-command",
+      "version": "0.0.2"
+    },
+    {
+      "path": "node_modules/sprintf-js",
+      "version": "1.1.3"
+    },
+    {
+      "path": "node_modules/ssri",
+      "version": "9.0.1"
+    },
+    {
+      "path": "node_modules/ssri/node_modules/minipass",
+      "version": "3.3.6"
+    },
+    {
+      "path": "node_modules/stat-mode",
+      "version": "1.0.0"
+    },
+    {
+      "path": "node_modules/string_decoder",
+      "version": "1.1.1"
+    },
+    {
+      "path": "node_modules/string-width",
+      "version": "4.2.3"
+    },
+    {
+      "path": "node_modules/string-width-cjs",
+      "version": "4.2.3"
+    },
+    {
+      "path": "node_modules/strip-ansi",
+      "version": "6.0.1"
+    },
+    {
+      "path": "node_modules/strip-ansi-cjs",
+      "version": "6.0.1"
+    },
+    {
+      "path": "node_modules/strip-outer",
+      "version": "1.0.1"
+    },
+    {
+      "path": "node_modules/sumchecker",
+      "version": "3.0.1"
+    },
+    {
+      "path": "node_modules/supports-color",
+      "version": "8.1.1"
+    },
+    {
+      "path": "node_modules/tar",
+      "version": "6.2.1"
+    },
+    {
+      "path": "node_modules/tar-stream",
+      "version": "2.2.0"
+    },
+    {
+      "path": "node_modules/tar-stream/node_modules/readable-stream",
+      "version": "3.6.2"
+    },
+    {
+      "path": "node_modules/temp-file",
+      "version": "3.4.0"
+    },
+    {
+      "path": "node_modules/tmp",
+      "version": "0.2.7"
+    },
+    {
+      "path": "node_modules/tmp-promise",
+      "version": "3.0.3"
+    },
+    {
+      "path": "node_modules/to-regex-range",
+      "version": "5.0.1"
+    },
+    {
+      "path": "node_modules/tree-kill",
+      "version": "1.2.2"
+    },
+    {
+      "path": "node_modules/trim-repeated",
+      "version": "1.0.0"
+    },
+    {
+      "path": "node_modules/truncate-utf8-bytes",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/tslib",
+      "version": "2.8.1"
+    },
+    {
+      "path": "node_modules/type-fest",
+      "version": "0.13.1"
+    },
+    {
+      "path": "node_modules/typescript",
+      "version": "5.9.3"
+    },
+    {
+      "path": "node_modules/undici-types",
+      "version": "5.26.5"
+    },
+    {
+      "path": "node_modules/unique-filename",
+      "version": "2.0.1"
+    },
+    {
+      "path": "node_modules/unique-slug",
+      "version": "3.0.0"
+    },
+    {
+      "path": "node_modules/universalify",
+      "version": "2.0.1"
+    },
+    {
+      "path": "node_modules/update-browserslist-db",
+      "version": "1.3.2"
+    },
+    {
+      "path": "node_modules/uri-js",
+      "version": "4.4.1"
+    },
+    {
+      "path": "node_modules/utf8-byte-length",
+      "version": "1.0.5"
+    },
+    {
+      "path": "node_modules/util-deprecate",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/vite",
+      "version": "5.4.21"
+    },
+    {
+      "path": "node_modules/wait-on",
+      "version": "7.2.0"
+    },
+    {
+      "path": "node_modules/wcwidth",
+      "version": "1.0.1"
+    },
+    {
+      "path": "node_modules/web-streams-polyfill",
+      "version": "3.3.3"
+    },
+    {
+      "path": "node_modules/which",
+      "version": "2.0.2"
+    },
+    {
+      "path": "node_modules/wide-align",
+      "version": "1.1.5"
+    },
+    {
+      "path": "node_modules/wrap-ansi",
+      "version": "7.0.0"
+    },
+    {
+      "path": "node_modules/wrap-ansi-cjs",
+      "version": "7.0.0"
+    },
+    {
+      "path": "node_modules/wrappy",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/ws",
+      "version": "8.21.3"
+    },
+    {
+      "path": "node_modules/xmlbuilder",
+      "version": "15.1.1"
+    },
+    {
+      "path": "node_modules/y18n",
+      "version": "5.0.8"
+    },
+    {
+      "path": "node_modules/yallist",
+      "version": "4.0.0"
+    },
+    {
+      "path": "node_modules/yargs",
+      "version": "17.7.3"
+    },
+    {
+      "path": "node_modules/yargs-parser",
+      "version": "21.1.1"
+    },
+    {
+      "path": "node_modules/yauzl",
+      "version": "2.10.0"
+    },
+    {
+      "path": "node_modules/yocto-queue",
+      "version": "0.1.0"
+    },
+    {
+      "path": "node_modules/zip-stream",
+      "version": "4.1.1"
+    },
+    {
+      "path": "node_modules/zip-stream/node_modules/archiver-utils",
+      "version": "3.0.4"
+    },
+    {
+      "path": "node_modules/zip-stream/node_modules/archiver-utils/node_modules/glob",
+      "version": "7.2.3"
+    },
+    {
+      "path": "node_modules/zip-stream/node_modules/archiver-utils/node_modules/glob/node_modules/minimatch",
+      "version": "3.1.5"
+    },
+    {
+      "path": "node_modules/zip-stream/node_modules/archiver-utils/node_modules/glob/node_modules/minimatch/node_modules/brace-expansion",
+      "version": "1.1.18"
+    },
+    {
+      "path": "node_modules/zip-stream/node_modules/archiver-utils/node_modules/glob/node_modules/minimatch/node_modules/brace-expansion/node_modules/balanced-match",
+      "version": "1.0.2"
+    },
+    {
+      "path": "node_modules/zip-stream/node_modules/readable-stream",
+      "version": "3.6.2"
+    }
+  ],
+  "externalRuntimeResources": "Not frozen yet: CDN scripts/fonts require M0 runtime capture"
+}

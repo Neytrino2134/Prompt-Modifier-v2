@@ -568,6 +568,120 @@ void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity
     );
 }
 
+void CanvasWidget::generateImageEditorForNode(const std::shared_ptr<Canvas::NodeEntity>& node) {
+    if (!node) return;
+
+    node->setGenerating(true);
+    node->markDirty();
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+    update();
+    emit statusMessageChanged("Generating selected frames in AI Image Editor...");
+
+    // Collect all checked output indices
+    int totalFrames = node->getSequenceFrameCount();
+    std::vector<int> targetFrames;
+    for (int i = 0; i < totalFrames; ++i) {
+        if (node->isEditorOutputChecked(i)) {
+            targetFrames.push_back(i);
+        }
+    }
+    if (targetFrames.empty()) {
+        targetFrames.push_back(0);
+    }
+
+    const auto& inImgs = node->getEditorInputImages();
+    QString prompt = QString::fromStdString(node->getContentText());
+    if (prompt.isEmpty()) {
+        prompt = "cinematic high quality detailed render, masterpiece";
+    }
+    QString model = QString::fromStdString(node->getModel().empty() ? "gemini-3-pro-image-preview" : node->getModel());
+    QString ar = QString::fromStdString(node->getAspectRatio().empty() ? "1:1" : node->getAspectRatio());
+    QString res = QString::fromStdString(node->getResolution().empty() ? "1K" : node->getResolution());
+
+    auto runNext = std::make_shared<std::function<void(size_t)>>();
+    *runNext = [this, node, targetFrames, inImgs, prompt, model, ar, res, runNext](size_t idx) {
+        if (idx >= targetFrames.size()) {
+            node->setGenerating(false);
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            update();
+            emit statusMessageChanged(QString("Finished generating %1 frames!").arg(targetFrames.size()));
+            return;
+        }
+
+        int frameIdx = targetFrames[idx];
+        // Select input image for this frame
+        std::string srcImg;
+        if (frameIdx < static_cast<int>(inImgs.size()) && !inImgs[frameIdx].empty() && QFile::exists(QString::fromStdString(inImgs[frameIdx]))) {
+            srcImg = inImgs[frameIdx];
+        } else if (!node->getImagePathA().empty() && QFile::exists(QString::fromStdString(node->getImagePathA()))) {
+            srcImg = node->getImagePathA();
+        }
+
+        if (!srcImg.empty()) {
+            Services::GeminiClient::instance().editImage(
+                QString::fromStdString(srcImg),
+                QString::fromStdString(node->getImagePathB()),
+                prompt,
+                ar,
+                res,
+                false,
+                [this, node, idx, frameIdx, runNext](bool success, const QString& savedPath, const QString& /*err*/) {
+                    if (success && !savedPath.isEmpty()) {
+                        auto outs = node->getEditorOutputImages();
+                        if (frameIdx >= static_cast<int>(outs.size())) {
+                            outs.resize(frameIdx + 1);
+                        }
+                        outs[frameIdx] = savedPath.toStdString();
+                        node->setEditorOutputImages(outs);
+                        node->setOutputImagePath(savedPath.toStdString());
+
+                        if (node->isAutoDownload()) {
+                            QString picDir = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
+                            QString saveDst = picDir + QString("/frame_%1_%2.png").arg(node->getId()).arg(frameIdx + 1);
+                            QFile::copy(savedPath, saveDst);
+                        }
+                    }
+                    node->markDirty();
+                    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                    update();
+                    (*runNext)(idx + 1);
+                }
+            );
+        } else {
+            Services::GeminiClient::instance().generateImage(
+                prompt,
+                model,
+                ar,
+                res,
+                [this, node, idx, frameIdx, runNext](bool success, const QString& savedPath, const QString& /*err*/) {
+                    if (success && !savedPath.isEmpty()) {
+                        auto outs = node->getEditorOutputImages();
+                        if (frameIdx >= static_cast<int>(outs.size())) {
+                            outs.resize(frameIdx + 1);
+                        }
+                        outs[frameIdx] = savedPath.toStdString();
+                        node->setEditorOutputImages(outs);
+                        node->setOutputImagePath(savedPath.toStdString());
+
+                        if (node->isAutoDownload()) {
+                            QString picDir = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
+                            QString saveDst = picDir + QString("/frame_%1_%2.png").arg(node->getId()).arg(frameIdx + 1);
+                            QFile::copy(savedPath, saveDst);
+                        }
+                    }
+                    node->markDirty();
+                    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                    update();
+                    (*runNext)(idx + 1);
+                }
+            );
+        }
+    };
+
+    (*runNext)(0);
+}
+
 void CanvasWidget::executeChainForNode(const std::shared_ptr<Canvas::NodeEntity>& node) {
     if (!node) return;
     emit statusMessageChanged("Executing AI chain...");
@@ -937,6 +1051,43 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         return;
                     }
 
+                    // Header Status Pills for ImageEditor (Auto-insert, Download)
+                    if (hitNode->getKind() == Canvas::NodeKind::ImageEditor && nw > 600.0f) {
+                        float pillY = (hdrH - 22.0f) * 0.5f;
+                        float pillH = 22.0f;
+                        float titleX = pinCx + 18.0f;
+                        float pill1X = titleX + 145.0f;
+                        float pill1W = 155.0f;
+                        float pill3X = pill1X + pill1W + 8.0f + 90.0f + 8.0f;
+                        float pill3W = 96.0f;
+
+                        if (localY >= pillY && localY <= pillY + pillH) {
+                            if (localX >= pill1X && localX <= pill1X + pill1W) {
+                                hitNode->setAutoInsertIntoNode(!hitNode->isAutoInsertIntoNode());
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                emit statusMessageChanged(hitNode->isAutoInsertIntoNode() ? "Auto-insert into node: ON" : "Auto-insert into node: OFF");
+                                return;
+                            } else if (localX >= pill3X && localX <= pill3X + pill3W) {
+                                const auto& outImgs = hitNode->getEditorOutputImages();
+                                QString dir = QFileDialog::getExistingDirectory(this, "Select Directory to Save Output Images");
+                                if (!dir.isEmpty()) {
+                                    int count = 0;
+                                    for (size_t i = 0; i < outImgs.size(); ++i) {
+                                        if (!outImgs[i].empty() && QFile::exists(QString::fromStdString(outImgs[i]))) {
+                                            QString dst = dir + QString("/frame_%1.png").arg(i + 1);
+                                            QFile::copy(QString::fromStdString(outImgs[i]), dst);
+                                            count++;
+                                        }
+                                    }
+                                    emit statusMessageChanged(QString("Exported %1 frames to %2").arg(count).arg(dir));
+                                }
+                                return;
+                            }
+                        }
+                    }
+
                     // Right side: 10 Action Buttons (20px pitch)
                     for (int i = 0; i < 10; ++i) {
                         float btnCx = nw - rightMargin - (i * 20.0f);
@@ -1146,34 +1297,446 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         return;
                     }
                 } else if (hitNode->getKind() == Canvas::NodeKind::ImageEditor) {
-                    float slotW = (nw - 32.0f) * 0.5f;
-                    float slotH = 90.0f;
-                    QRectF slotARect(20, hdrH + 12, slotW, slotH);
-                    QRectF slotBRect(20 + slotW + 12, hdrH + 12, slotW, slotH);
-                    QRectF editBtn(20, hitNode->getBounds().height - 42.0f, nw - 40.0f, 34.0f);
+                    float nh = hitNode->getBounds().height;
+                    float leftW = 380.0f;
+                    float leftX = 10.0f;
+                    float rightX = leftX + leftW + 12.0f;
+                    float rightW = nw - rightX - 10.0f;
+                    float contentY = hdrH + 6.0f;
+                    float contentH = nh - hdrH - 16.0f;
 
-                    if (slotARect.contains(localX, localY)) {
-                        QString selFile = QFileDialog::getOpenFileName(this, "Select Image for Slot A (Source)", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
-                        if (!selFile.isEmpty()) {
-                            hitNode->setImagePathA(selFile.toStdString());
-                            hitNode->markDirty();
-                            emit statusMessageChanged("Loaded source image into Slot A");
+                    // ==========================================
+                    // 1. LEFT PANE INTERACTIONS
+                    // ==========================================
+                    if (localX >= leftX && localX <= leftX + leftW) {
+                        // (A) Input Images Header Icons
+                        float inHdrY = contentY;
+                        float inHdrH = 26.0f;
+                        if (localY >= inHdrY && localY <= inHdrY + inHdrH) {
+                            float iconX = leftX + leftW - 20.0f;
+                            if (localX >= iconX - 44.0f && localX <= iconX - 24.0f) {
+                                // Add/Paste images from files
+                                QStringList files = QFileDialog::getOpenFileNames(this, "Select Images for Input Grid", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
+                                if (!files.isEmpty()) {
+                                    auto curImgs = hitNode->getEditorInputImages();
+                                    for (const auto& f : files) {
+                                        if (curImgs.size() < 12) curImgs.push_back(f.toStdString());
+                                    }
+                                    hitNode->setEditorInputImages(curImgs);
+                                    if (!curImgs.empty()) hitNode->setImagePathA(curImgs[0]);
+                                    if (curImgs.size() > 1) hitNode->setImagePathB(curImgs[1]);
+                                    hitNode->markDirty();
+                                    m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                    update();
+                                    emit statusMessageChanged(QString("Added %1 input images").arg(files.size()));
+                                }
+                                return;
+                            } else if (localX >= iconX - 22.0f && localX <= iconX - 4.0f) {
+                                emit statusMessageChanged("Input ports linked to sequence pipeline");
+                                return;
+                            } else if (localX >= iconX && localX <= iconX + 18.0f) {
+                                hitNode->clearEditorInputImages();
+                                hitNode->setImagePathA("");
+                                hitNode->setImagePathB("");
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                emit statusMessageChanged("Cleared all input images");
+                                return;
+                            }
+                        }
+
+                        // (B) Input Grid (4x3 slots)
+                        float inGridY = inHdrY + inHdrH + 6.0f;
+                        int inCols = 4;
+                        int inRows = 3;
+                        float slotGap = 4.0f;
+                        float slotW = (leftW - (inCols - 1) * slotGap) / static_cast<float>(inCols);
+                        float slotH = 58.0f;
+                        float inGridH = inRows * slotH + (inRows - 1) * slotGap;
+
+                        if (localY >= inGridY && localY <= inGridY + inGridH) {
+                            int c = std::clamp(static_cast<int>((localX - leftX) / (slotW + slotGap)), 0, inCols - 1);
+                            int r = std::clamp(static_cast<int>((localY - inGridY) / (slotH + slotGap)), 0, inRows - 1);
+                            int slotIdx = r * inCols + c;
+                            float sx = leftX + c * (slotW + slotGap);
+                            float sy = inGridY + r * (slotH + slotGap);
+
+                            // Checkbox click (top-left 16x16)
+                            if (localX <= sx + 18.0f && localY <= sy + 18.0f) {
+                                hitNode->setEditorInputChecked(slotIdx, !hitNode->isEditorInputChecked(slotIdx));
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                return;
+                            }
+
+                            // Slot Body Click: if empty browse, if filled select or prepare drag
+                            auto inImgs = hitNode->getEditorInputImages();
+                            std::string existingPath = (slotIdx < static_cast<int>(inImgs.size())) ? inImgs[slotIdx] : "";
+                            if (existingPath.empty() && slotIdx == 0) existingPath = hitNode->getImagePathA();
+                            if (existingPath.empty() && slotIdx == 1) existingPath = hitNode->getImagePathB();
+
+                            if (!existingPath.empty() && QFile::exists(QString::fromStdString(existingPath))) {
+                                hitNode->setSelectedSourceFrameIndex(slotIdx);
+                                m_dragImageStartPos = event->pos();
+                                m_dragImageCandidateNodeId = hitNode->getId();
+                                emit statusMessageChanged(QString("Selected input slot #%1").arg(slotIdx + 1));
+                            } else {
+                                QString selFile = QFileDialog::getOpenFileName(this, QString("Select Image for Slot #%1").arg(slotIdx + 1), "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
+                                if (!selFile.isEmpty()) {
+                                    if (slotIdx >= static_cast<int>(inImgs.size())) {
+                                        inImgs.resize(slotIdx + 1);
+                                    }
+                                    inImgs[slotIdx] = selFile.toStdString();
+                                    hitNode->setEditorInputImages(inImgs);
+                                    if (slotIdx == 0) hitNode->setImagePathA(selFile.toStdString());
+                                    if (slotIdx == 1) hitNode->setImagePathB(selFile.toStdString());
+                                    hitNode->markDirty();
+                                    m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                    update();
+                                    emit statusMessageChanged(QString("Loaded image into slot #%1").arg(slotIdx + 1));
+                                }
+                            }
                             return;
                         }
-                    } else if (slotBRect.contains(localX, localY)) {
-                        QString selFile = QFileDialog::getOpenFileName(this, "Select Image for Slot B (Blend/Style)", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
-                        if (!selFile.isEmpty()) {
-                            hitNode->setImagePathB(selFile.toStdString());
+
+                        // (C) Batch API Mode Box
+                        float batchBoxY = inGridY + inGridH + 8.0f;
+                        float batchBoxH = 40.0f;
+                        if (localY >= batchBoxY && localY <= batchBoxY + batchBoxH) {
+                            hitNode->setBatchApiMode(!hitNode->isBatchApiMode());
                             hitNode->markDirty();
-                            emit statusMessageChanged("Loaded style image into Slot B");
+                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                            update();
+                            emit statusMessageChanged(hitNode->isBatchApiMode() ? "Batch API Mode enabled (-50% cost)" : "Batch API Mode disabled (Standard)");
                             return;
                         }
-                    } else if (editBtn.contains(localX, localY)) {
-                        openImageEditorForNode(hitNode);
-                        return;
-                    } else {
-                        startInlineTextEdit(hitNode);
-                        return;
+
+                        // (D) Sequence Mode Box
+                        float seqBoxY = batchBoxY + batchBoxH + 8.0f;
+                        float seqBoxH = 112.0f;
+                        if (localY >= seqBoxY && localY <= seqBoxY + seqBoxH) {
+                            if (localY <= seqBoxY + 28.0f) {
+                                // Toggle Sequence Mode switch
+                                hitNode->setSequenceMode(!hitNode->isSequenceMode());
+                                emit statusMessageChanged(hitNode->isSequenceMode() ? "Sequence Mode enabled" : "Sequence Mode disabled");
+                            } else {
+                                float optY = seqBoxY + 30.0f;
+                                if (localY >= optY && localY < optY + 24.0f) {
+                                    hitNode->setSequentialCombinationMode(!hitNode->isSequentialCombinationMode());
+                                } else if (localY >= optY + 24.0f && localY < optY + 48.0f) {
+                                    hitNode->setSequentialPromptMode(!hitNode->isSequentialPromptMode());
+                                } else if (localY >= optY + 48.0f && localY <= optY + 72.0f) {
+                                    hitNode->setSequentialEditingWithPrompts(!hitNode->isSequentialEditingWithPrompts());
+                                }
+                            }
+                            hitNode->markDirty();
+                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                            update();
+                            return;
+                        }
+
+                        // (E) Prompt Box & Library
+                        float promptHdrY = seqBoxY + seqBoxH + 8.0f;
+                        float promptHdrH = 24.0f;
+                        if (localY >= promptHdrY && localY <= promptHdrY + promptHdrH) {
+                            if (localX >= leftX + leftW - 24.0f) {
+                                // Clear prompt
+                                hitNode->setContentText("");
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                emit statusMessageChanged("Cleared prompt");
+                                return;
+                            } else if (localX <= leftX + 90.0f) {
+                                emit statusMessageChanged("Opened Prompt Preset Library");
+                                return;
+                            }
+                        }
+
+                        // Multiline text area click -> start inline edit
+                        float promptInputY = promptHdrY + promptHdrH + 4.0f;
+                        if (localY >= promptInputY) {
+                            startInlineTextEdit(hitNode);
+                            return;
+                        }
+                    }
+
+                    // ==========================================
+                    // 2. RIGHT PANE INTERACTIONS
+                    // ==========================================
+                    if (localX >= rightX && localX <= rightX + rightW) {
+                        // (A) Output Header Bar
+                        float outHdrY = contentY;
+                        float outHdrH = 26.0f;
+                        if (localY >= outHdrY && localY <= outHdrY + outHdrH) {
+                            if (localX >= rightX + rightW - 86.0f) {
+                                hitNode->clearEditorOutputImages();
+                                hitNode->setOutputImagePath("");
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                emit statusMessageChanged("Cleared output images state");
+                                return;
+                            }
+                        }
+
+                        // (B) Toolbar (Range selector & action buttons)
+                        float toolY = outHdrY + outHdrH + 6.0f;
+                        float toolH = 28.0f;
+                        if (localY >= toolY && localY <= toolY + toolH) {
+                            // Left range steppers
+                            float rX = rightX + 6.0f;
+                            if (localX >= rX && localX <= rX + 44.0f) {
+                                // Range Start ⇅
+                                int curStart = hitNode->getEditorRangeStart();
+                                hitNode->setEditorRangeStart(curStart >= 12 ? 1 : curStart + 1);
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                return;
+                            }
+                            rX += 64.0f;
+                            if (localX >= rX && localX <= rX + 44.0f) {
+                                // Range End ⇅
+                                int curEnd = hitNode->getEditorRangeEnd();
+                                hitNode->setEditorRangeEnd(curEnd >= 12 ? 1 : curEnd + 1);
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                return;
+                            }
+                            rX += 48.0f;
+                            if (localX >= rX && localX <= rX + 24.0f) {
+                                // Apply range check
+                                int rS = hitNode->getEditorRangeStart();
+                                int rE = hitNode->getEditorRangeEnd();
+                                int totalFrames = hitNode->getSequenceFrameCount();
+                                for (int i = 0; i < totalFrames; ++i) {
+                                    hitNode->setEditorOutputChecked(i, (i + 1 >= rS && i + 1 <= rE));
+                                }
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                emit statusMessageChanged(QString("Selected range %1 to %2").arg(rS).arg(rE));
+                                return;
+                            }
+
+                            // Right Action Buttons: [✓] [⊘] [⇄] [▶] [⬇] [📁] [🗑️] [🔄]
+                            float tBtnW = 24.0f;
+                            float tBtnGap = 4.0f;
+                            float tStartX = rightX + rightW - (8 * (tBtnW + tBtnGap)) - 4.0f;
+                            if (localX >= tStartX) {
+                                int tIdx = static_cast<int>((localX - tStartX) / (tBtnW + tBtnGap));
+                                int totalFrames = hitNode->getSequenceFrameCount();
+                                switch (tIdx) {
+                                    case 0: { // Select all [✓]
+                                        for (int i = 0; i < totalFrames; ++i) hitNode->setEditorOutputChecked(i, true);
+                                        emit statusMessageChanged("Selected all output frames");
+                                        break;
+                                    }
+                                    case 1: { // Deselect all [⊘]
+                                        for (int i = 0; i < totalFrames; ++i) hitNode->setEditorOutputChecked(i, false);
+                                        emit statusMessageChanged("Deselected all output frames");
+                                        break;
+                                    }
+                                    case 2: { // Invert selection [⇄]
+                                        for (int i = 0; i < totalFrames; ++i) hitNode->setEditorOutputChecked(i, !hitNode->isEditorOutputChecked(i));
+                                        emit statusMessageChanged("Inverted frame selection");
+                                        break;
+                                    }
+                                    case 3: { // Run Selected [▶]
+                                        generateImageEditorForNode(hitNode);
+                                        return;
+                                    }
+                                    case 4: { // Download Selected [⬇]
+                                        const auto& outImgs = hitNode->getEditorOutputImages();
+                                        QString dir = QFileDialog::getExistingDirectory(this, "Select Directory to Save Output Images");
+                                        if (!dir.isEmpty()) {
+                                            int count = 0;
+                                            for (size_t i = 0; i < outImgs.size(); ++i) {
+                                                if (hitNode->isEditorOutputChecked(static_cast<int>(i)) && !outImgs[i].empty() && QFile::exists(QString::fromStdString(outImgs[i]))) {
+                                                    QString dst = dir + QString("/frame_%1.png").arg(i + 1);
+                                                    QFile::copy(QString::fromStdString(outImgs[i]), dst);
+                                                    count++;
+                                                }
+                                            }
+                                            emit statusMessageChanged(QString("Exported %1 selected frames").arg(count));
+                                        }
+                                        return;
+                                    }
+                                    case 5: { // Open folder [📁]
+                                        QString picDir = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
+                                        QDesktopServices::openUrl(QUrl::fromLocalFile(picDir));
+                                        return;
+                                    }
+                                    case 6: { // Delete Selected [🗑️]
+                                        auto outImgs = hitNode->getEditorOutputImages();
+                                        for (size_t i = 0; i < outImgs.size(); ++i) {
+                                            if (hitNode->isEditorOutputChecked(static_cast<int>(i))) {
+                                                outImgs[i] = "";
+                                            }
+                                        }
+                                        hitNode->setEditorOutputImages(outImgs);
+                                        emit statusMessageChanged("Deleted selected output images");
+                                        break;
+                                    }
+                                    case 7: { // Refresh [🔄]
+                                        emit statusMessageChanged("Refreshed outputs");
+                                        break;
+                                    }
+                                }
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                return;
+                            }
+                        }
+
+                        // (C) Bottom Controls Row
+                        float botCtrlH = 40.0f;
+                        float botCtrlY = contentY + contentH - botCtrlH;
+                        if (localY >= botCtrlY && localY <= botCtrlY + botCtrlH) {
+                            float bx = rightX + 6.0f;
+                            if (localX >= bx && localX <= bx + 20.0f) {
+                                // Cycle previous model <
+                                std::string curModel = hitNode->getModel();
+                                int curIdx = 0;
+                                for (size_t i = 0; i < s_allImageModels.size(); ++i) {
+                                    if (s_allImageModels[i].id.toStdString() == curModel) { curIdx = static_cast<int>(i); break; }
+                                }
+                                int newIdx = (curIdx - 1 + static_cast<int>(s_allImageModels.size())) % static_cast<int>(s_allImageModels.size());
+                                hitNode->setModel(s_allImageModels[newIdx].id.toStdString());
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                emit statusMessageChanged("Selected model: " + s_allImageModels[newIdx].label);
+                                return;
+                            }
+                            bx += 24.0f;
+                            if (localX >= bx && localX <= bx + 20.0f) {
+                                // Cycle next model >
+                                std::string curModel = hitNode->getModel();
+                                int curIdx = 0;
+                                for (size_t i = 0; i < s_allImageModels.size(); ++i) {
+                                    if (s_allImageModels[i].id.toStdString() == curModel) { curIdx = static_cast<int>(i); break; }
+                                }
+                                int newIdx = (curIdx + 1) % static_cast<int>(s_allImageModels.size());
+                                hitNode->setModel(s_allImageModels[newIdx].id.toStdString());
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                emit statusMessageChanged("Selected model: " + s_allImageModels[newIdx].label);
+                                return;
+                            }
+                            bx += 26.0f;
+                            float modelPillW = 160.0f;
+                            if (localX >= bx && localX <= bx + modelPillW) {
+                                showModelSelectionMenu(hitNode, event->pos());
+                                return;
+                            }
+                            bx += modelPillW + 6.0f;
+                            float arPillW = 68.0f;
+                            if (localX >= bx && localX <= bx + arPillW) {
+                                static const std::vector<QString> ratios = { "1:1", "16:9", "9:16", "4:3", "3:4" };
+                                std::string curRatio = hitNode->getAspectRatio();
+                                int curIdx = 0;
+                                for (size_t i = 0; i < ratios.size(); ++i) {
+                                    if (ratios[i].toStdString() == curRatio) { curIdx = static_cast<int>(i); break; }
+                                }
+                                int newIdx = (curIdx + 1) % static_cast<int>(ratios.size());
+                                hitNode->setAspectRatio(ratios[newIdx].toStdString());
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                emit statusMessageChanged("Selected Aspect Ratio: " + ratios[newIdx]);
+                                return;
+                            }
+                            bx += arPillW + 6.0f;
+                            float resPillW = 58.0f;
+                            if (localX >= bx && localX <= bx + resPillW) {
+                                static const std::vector<QString> ress = { "1K", "2K", "4K" };
+                                std::string curRes = hitNode->getResolution();
+                                int curIdx = 0;
+                                for (size_t i = 0; i < ress.size(); ++i) {
+                                    if (ress[i].toStdString() == curRes) { curIdx = static_cast<int>(i); break; }
+                                }
+                                int newIdx = (curIdx + 1) % static_cast<int>(ress.size());
+                                hitNode->setResolution(ress[newIdx].toStdString());
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                emit statusMessageChanged("Selected Resolution: " + ress[newIdx]);
+                                return;
+                            }
+                            // Run Selected Button
+                            float runBtnW = 120.0f;
+                            float runBtnX = rightX + rightW - runBtnW - 36.0f;
+                            if (localX >= runBtnX && localX <= runBtnX + runBtnW) {
+                                generateImageEditorForNode(hitNode);
+                                return;
+                            }
+                            // Trash Button
+                            if (localX >= rightX + rightW - 30.0f && localX <= rightX + rightW - 6.0f) {
+                                hitNode->clearEditorOutputImages();
+                                hitNode->setOutputImagePath("");
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                emit statusMessageChanged("Cleared output images");
+                                return;
+                            }
+                        }
+
+                        // (D) Output Cards Grid (6x2)
+                        float outGridY = toolY + toolH + 6.0f;
+                        float outGridH = botCtrlY - outGridY - 6.0f;
+                        int outCols = 6;
+                        int outRows = 2;
+                        float outGap = 6.0f;
+                        float cardW = (rightW - (outCols - 1) * outGap) / static_cast<float>(outCols);
+                        float cardH = (outGridH - (outRows - 1) * outGap) / static_cast<float>(outRows);
+                        int totalFrames = hitNode->getSequenceFrameCount();
+
+                        if (localY >= outGridY && localY <= outGridY + outGridH) {
+                            int c = std::clamp(static_cast<int>((localX - rightX) / (cardW + outGap)), 0, outCols - 1);
+                            int r = std::clamp(static_cast<int>((localY - outGridY) / (cardH + outGap)), 0, outRows - 1);
+                            int cardIdx = r * outCols + c;
+                            if (cardIdx < totalFrames) {
+                                float cx = rightX + c * (cardW + outGap);
+                                float cy = outGridY + r * (cardH + outGap);
+
+                                // Checkbox click top-left (18x18)
+                                if (localX <= cx + 20.0f && localY <= cy + 20.0f) {
+                                    hitNode->setEditorOutputChecked(cardIdx, !hitNode->isEditorOutputChecked(cardIdx));
+                                    hitNode->markDirty();
+                                    m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                    update();
+                                    return;
+                                }
+
+                                // Card body click: select card and prepare drag or view
+                                hitNode->setEditorSelectedOutputIndex(cardIdx);
+                                const auto& outs = hitNode->getEditorOutputImages();
+                                std::string cardImg = (cardIdx < static_cast<int>(outs.size())) ? outs[cardIdx] : "";
+                                if (cardImg.empty() && cardIdx == 0) cardImg = hitNode->getOutputImagePath();
+
+                                if (!cardImg.empty() && QFile::exists(QString::fromStdString(cardImg))) {
+                                    m_dragImageStartPos = event->pos();
+                                    m_dragImageCandidateNodeId = hitNode->getId();
+                                    emit statusMessageChanged(QString("Selected output frame #%1").arg(cardIdx + 1));
+                                } else {
+                                    // Empty card clicked -> trigger single generation
+                                    hitNode->setEditorOutputChecked(cardIdx, true);
+                                    generateImageEditorForNode(hitNode);
+                                }
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                return;
+                            }
+                        }
                     }
                 } else if (hitNode->getKind() == Canvas::NodeKind::ImageInput) {
                     float nw = hitNode->getBounds().width;

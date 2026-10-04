@@ -1,0 +1,147 @@
+Start testing: Oct 01 23:13 Западная Азия (зима)
+----------------------------------------------------------
+1/9 Testing: migration.react_roundtrip
+1/9 Test: migration.react_roundtrip
+Command: "D:/Projects/Prompt-Modifier-v2-Codex/build-verified/MigrationTests.exe" "react_roundtrip"
+Directory: D:/Projects/Prompt-Modifier-v2-Codex/build-verified
+"migration.react_roundtrip" start time: Oct 01 23:13 Западная Азия (зима)
+Output:
+----------------------------------------------------------
+PASS react_roundtrip
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"migration.react_roundtrip" end time: Oct 01 23:13 Западная Азия (зима)
+"migration.react_roundtrip" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/9 Testing: migration.react_mutation
+2/9 Test: migration.react_mutation
+Command: "D:/Projects/Prompt-Modifier-v2-Codex/build-verified/MigrationTests.exe" "react_mutation"
+Directory: D:/Projects/Prompt-Modifier-v2-Codex/build-verified
+"migration.react_mutation" start time: Oct 01 23:13 Западная Азия (зима)
+Output:
+----------------------------------------------------------
+PASS react_mutation
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"migration.react_mutation" end time: Oct 01 23:13 Западная Азия (зима)
+"migration.react_mutation" time elapsed: 00:00:00
+----------------------------------------------------------
+
+3/9 Testing: migration.react_validation
+3/9 Test: migration.react_validation
+Command: "D:/Projects/Prompt-Modifier-v2-Codex/build-verified/MigrationTests.exe" "react_validation"
+Directory: D:/Projects/Prompt-Modifier-v2-Codex/build-verified
+"migration.react_validation" start time: Oct 01 23:13 Западная Азия (зима)
+Output:
+----------------------------------------------------------
+PASS react_validation
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"migration.react_validation" end time: Oct 01 23:13 Западная Азия (зима)
+"migration.react_validation" time elapsed: 00:00:00
+----------------------------------------------------------
+
+4/9 Testing: migration.native_roundtrip
+4/9 Test: migration.native_roundtrip
+Command: "D:/Projects/Prompt-Modifier-v2-Codex/build-verified/MigrationTests.exe" "native_roundtrip"
+Directory: D:/Projects/Prompt-Modifier-v2-Codex/build-verified
+"migration.native_roundtrip" start time: Oct 01 23:13 Западная Азия (зима)
+Output:
+----------------------------------------------------------
+PASS native_roundtrip
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"migration.native_roundtrip" end time: Oct 01 23:13 Западная Азия (зима)
+"migration.native_roundtrip" time elapsed: 00:00:00
+----------------------------------------------------------
+
+5/9 Testing: migration.native_validation
+5/9 Test: migration.native_validation
+Command: "D:/Projects/Prompt-Modifier-v2-Codex/build-verified/MigrationTests.exe" "native_validation"
+Directory: D:/Projects/Prompt-Modifier-v2-Codex/build-verified
+"migration.native_validation" start time: Oct 01 23:13 Западная Азия (зима)
+Output:
+----------------------------------------------------------
+PASS native_validation
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"migration.native_validation" end time: Oct 01 23:13 Западная Азия (зима)
+"migration.native_validation" time elapsed: 00:00:00
+----------------------------------------------------------
+
+6/9 Testing: migration.scene_lifecycle
+6/9 Test: migration.scene_lifecycle
+Command: "D:/Projects/Prompt-Modifier-v2-Codex/build-verified/MigrationTests.exe" "scene_lifecycle"
+Directory: D:/Projects/Prompt-Modifier-v2-Codex/build-verified
+"migration.scene_lifecycle" start time: Oct 01 23:13 Западная Азия (зима)
+Output:
+----------------------------------------------------------
+PASS scene_lifecycle
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"migration.scene_lifecycle" end time: Oct 01 23:13 Западная Азия (зима)
+"migration.scene_lifecycle" time elapsed: 00:00:00
+----------------------------------------------------------
+
+7/9 Testing: migration.undo_delete
+7/9 Test: migration.undo_delete
+Command: "D:/Projects/Prompt-Modifier-v2-Codex/build-verified/MigrationTests.exe" "undo_delete"
+Directory: D:/Projects/Prompt-Modifier-v2-Codex/build-verified
+"migration.undo_delete" start time: Oct 01 23:13 Западная Азия (зима)
+Output:
+----------------------------------------------------------
+PASS undo_delete
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"migration.undo_delete" end time: Oct 01 23:13 Западная Азия (зима)
+"migration.undo_delete" time elapsed: 00:00:00
+----------------------------------------------------------
+
+8/9 Testing: migration.legacy_scene
+8/9 Test: migration.legacy_scene
+Command: "D:/Projects/Prompt-Modifier-v2-Codex/build-verified/MigrationTests.exe" "legacy_scene"
+Directory: D:/Projects/Prompt-Modifier-v2-Codex/build-verified
+"migration.legacy_scene" start time: Oct 01 23:13 Западная Азия (зима)
+Output:
+----------------------------------------------------------
+PASS legacy_scene
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"migration.legacy_scene" end time: Oct 01 23:13 Западная Азия (зима)
+"migration.legacy_scene" time elapsed: 00:00:00
+----------------------------------------------------------
+
+9/9 Testing: migration.native_d3d11_smoke
+9/9 Test: migration.native_d3d11_smoke
+Command: "D:/Projects/Prompt-Modifier-v2-Codex/build-verified/PromptModifier.exe" "--smoke-test"
+Directory: D:/Projects/Prompt-Modifier-v2-Codex/build-verified
+"migration.native_d3d11_smoke" start time: Oct 01 23:13 Западная Азия (зима)
+Output:
+----------------------------------------------------------
+PASS Direct3D 11 initialization and 151 render ticks
+<end of output>
+Test time =   1.53 sec
+----------------------------------------------------------
+Test Passed.
+"migration.native_d3d11_smoke" end time: Oct 01 23:13 Западная Азия (зима)
+"migration.native_d3d11_smoke" time elapsed: 00:00:01
+----------------------------------------------------------
+
+End testing: Oct 01 23:13 Западная Азия (зима)

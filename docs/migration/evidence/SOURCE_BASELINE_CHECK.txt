@@ -1,0 +1,1 @@
+PASS: 420 reference source/resource hash checks. Native files are expected to change during migration.

@@ -1,5 +1,11 @@
 # Build directories and binaries
 build/
+build-*/
+dist/
+scene.pmproj
+.env
+.env.*
+!.env.example
 bin/
 out/
 x64/

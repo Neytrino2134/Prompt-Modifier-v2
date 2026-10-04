@@ -1,0 +1,42 @@
+[
+  {
+    "path": "bun.lock",
+    "bytes": 140414,
+    "sha256": "b1079f20e3ff9cebda2f6be09e24d3b621d25169faae6d34999263918662e7c9"
+  },
+  {
+    "path": "License.md",
+    "bytes": 35067,
+    "sha256": "075fd4870bc7eb96c4c1fcc2a56ff67951cc112e59ccb4471acdeca732227e68"
+  },
+  {
+    "path": "package-lock.json",
+    "bytes": 154552,
+    "sha256": "f3100bce7f533a17aae111a21ce66dc3414ff9435bf0b7cf7e3579f07dd79da3"
+  },
+  {
+    "path": "package.json",
+    "bytes": 2332,
+    "sha256": "c86272e77927939d677d11ae946c696da6a32b91cbfb09211d173e2c8ea2663c"
+  },
+  {
+    "path": "public/favicon.png",
+    "bytes": 4134,
+    "sha256": "7c8485c10da3f529497de9d68cd6c6d17c8d35292114528ba74f20e158e13053"
+  },
+  {
+    "path": "public/icon.png",
+    "bytes": 55936,
+    "sha256": "4dcfc9647159e57b3f5695e0889999e5e1c29a4d2dc8d9c0b6a1f099b20b61f1"
+  },
+  {
+    "path": "public/tray-icon-16.png",
+    "bytes": 720,
+    "sha256": "db4165a551de964555ee250f9fa985a6304949b784ae8ac0eb49fe720505880e"
+  },
+  {
+    "path": "public/tray-icon.png",
+    "bytes": 1698,
+    "sha256": "a003d1779a733f3b5666a9cac40186b4836b5829941713fd3e76774b8c35d958"
+  }
+]

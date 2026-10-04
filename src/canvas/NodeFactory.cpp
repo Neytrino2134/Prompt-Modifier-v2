@@ -179,17 +179,23 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageEditorNode(EntityId id, floa
         id,
         NodeKind::ImageEditor,
         "AI Image Editor",
-        Rect{x, y, 380.0f, 340.0f},
+        Rect{x, y, 1040.0f, 700.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::ImageEditor)
     );
-    node->setContentText("Modify image, change style, inpaint or expand canvas");
-    node->addInputPort("in_image_a", "Image A", PortDataType::Image);
-    node->addInputPort("in_image_b", "Image B / Blend", PortDataType::Image);
-    node->addInputPort("in_prompt", "Edit Prompt", PortDataType::Text);
-    node->addInputPort("in_outpaint", "Outpaint Prompt", PortDataType::Text);
+    node->setModel("gemini-3-pro-image-preview");
+    node->setAspectRatio("1:1");
+    node->setResolution("1K");
+    node->setSequenceMode(true);
+    node->setSequenceFrameCount(12);
+    node->setAutoInsertIntoNode(true);
+    node->setContentText("Add to or edit the prompt...");
+
+    node->addInputPort("in_image_a", "Input Images", PortDataType::Image);
+    node->addInputPort("in_image_b", "Input B (Style/Mask)", PortDataType::Image);
+    node->addInputPort("in_prompt", "Prompt Stream", PortDataType::Text);
 
     node->addOutputPort("out_image", "Edited Output", PortDataType::Image);
-    node->addOutputPort("out_sequence", "Sequence", PortDataType::Image);
+    node->addOutputPort("out_sequence", "Sequence Pack", PortDataType::Image);
     return node;
 }
 

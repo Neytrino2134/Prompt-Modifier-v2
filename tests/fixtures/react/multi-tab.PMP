@@ -1,0 +1,883 @@
+{
+  "type": "prompt-modifier-project",
+  "appName": "Prompt_modifier",
+  "version": 1,
+  "activeTabId": "tab-2",
+  "tabs": [
+    {
+      "id": "tab-1",
+      "name": "Все типы",
+      "state": {
+        "nodes": [
+          {
+            "id": "node-1",
+            "type": "TEXT_INPUT",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "title": "Эталон TEXT_INPUT",
+            "value": "",
+            "width": 460,
+            "height": 300,
+            "isPinned": true,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-2",
+            "type": "IMAGE_INPUT",
+            "position": {
+              "x": 100,
+              "y": -50
+            },
+            "title": "Эталон IMAGE_INPUT",
+            "value": "{\"image\":null,\"prompt\":\"\"}",
+            "width": 520,
+            "height": 920,
+            "isPinned": false,
+            "isCollapsed": true,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-3",
+            "type": "PROMPT_PROCESSOR",
+            "position": {
+              "x": 200,
+              "y": -100
+            },
+            "title": "Эталон PROMPT_PROCESSOR",
+            "value": "{\"inputPrompt\":\"\",\"prompt\":\"\",\"safePrompt\":true}",
+            "width": 460,
+            "height": 410,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-4",
+            "type": "VIDEO_PROMPT_PROCESSOR",
+            "position": {
+              "x": 300,
+              "y": -150
+            },
+            "title": "Эталон VIDEO_PROMPT_PROCESSOR",
+            "value": "{\"inputPrompt\":\"\",\"prompt\":\"\"}",
+            "width": 460,
+            "height": 410,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-5",
+            "type": "IMAGE_OUTPUT",
+            "position": {
+              "x": 400,
+              "y": -200
+            },
+            "title": "Эталон IMAGE_OUTPUT",
+            "value": "",
+            "width": 520,
+            "height": 700,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-6",
+            "type": "VIDEO_OUTPUT",
+            "position": {
+              "x": 500,
+              "y": -250
+            },
+            "title": "Эталон VIDEO_OUTPUT",
+            "value": "",
+            "width": 460,
+            "height": 680,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-7",
+            "type": "PROMPT_ANALYZER",
+            "position": {
+              "x": 600,
+              "y": -300
+            },
+            "title": "Эталон PROMPT_ANALYZER",
+            "value": "{\"environment\":\"\",\"characters\":[],\"action\":\"\",\"emotion\":\"\",\"style\":\"\",\"softPrompt\":false}",
+            "width": 460,
+            "height": 1000,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-8",
+            "type": "CHARACTER_ANALYZER",
+            "position": {
+              "x": 700,
+              "y": -350
+            },
+            "title": "Эталон CHARACTER_ANALYZER",
+            "value": "{\"character\":\"\",\"clothing\":\"\"}",
+            "width": 460,
+            "height": 500,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-9",
+            "type": "CHARACTER_GENERATOR",
+            "position": {
+              "x": 800,
+              "y": -400
+            },
+            "title": "Эталон CHARACTER_GENERATOR",
+            "value": "{\"prompt\":\"\",\"characters\":[]}",
+            "width": 500,
+            "height": 840,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-10",
+            "type": "CHARACTER_CARD",
+            "position": {
+              "x": 900,
+              "y": -450
+            },
+            "title": "Эталон CHARACTER_CARD",
+            "value": "[{\"name\":\"New Entity 1\",\"index\":\"Entity-1\",\"image\":null,\"thumbnails\":{\"1:1\":null,\"16:9\":null,\"9:16\":null},\"selectedRatio\":\"1:1\",\"prompt\":\"\",\"fullDescription\":\"\"}]",
+            "width": 520,
+            "height": 960,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-11",
+            "type": "IMAGE_ANALYZER",
+            "position": {
+              "x": 1000,
+              "y": -500
+            },
+            "title": "Эталон IMAGE_ANALYZER",
+            "value": "{\"image\":null,\"description\":\"\",\"softPrompt\":false}",
+            "width": 460,
+            "height": 680,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-12",
+            "type": "IMAGE_EDITOR",
+            "position": {
+              "x": 1100,
+              "y": -550
+            },
+            "title": "Эталон IMAGE_EDITOR",
+            "value": "{\"inputImages\":[],\"prompt\":\"\",\"outputImage\":null,\"aspectRatio\":\"1:1\",\"enableAspectRatio\":false,\"enableOutpainting\":false,\"outpaintingPrompt\":\"{main_prompt}. Fill the background with environment - fill in the white areas to naturally expand the image area of the original scene.\",\"model\":\"gemini-3-pro-image-preview\",\"autoDownload\":true,\"autoSaveImages\":true,\"autoCrop169\":false,\"leftPaneWidth\":400,\"topPaneHeight\":330}",
+            "width": 1420,
+            "height": 920,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-13",
+            "type": "IMAGE_SEQUENCE_GENERATOR",
+            "position": {
+              "x": 1200,
+              "y": -600
+            },
+            "title": "Эталон IMAGE_SEQUENCE_GENERATOR",
+            "value": "{\"prompts\":[],\"images\":{},\"currentIndex\":-1,\"isGenerating\":false,\"autoDownload\":false,\"selectedFrameNumber\":null,\"frameStatuses\":{},\"aspectRatio\":\"16:9\",\"resolution\":\"1K\",\"characterConcepts\":[],\"model\":\"gemini-2.5-flash-image\",\"characterPromptCombination\":\"replace\",\"enableAspectRatio\":false,\"isStyleCollapsed\":true,\"checkedFrameNumbers\":[],\"topPaneHeight\":440,\"leftPaneWidth\":570,\"autoCrop169\":true}",
+            "width": 1400,
+            "height": 920,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-14",
+            "type": "PROMPT_SEQUENCE_EDITOR",
+            "position": {
+              "x": 1300,
+              "y": -650
+            },
+            "title": "Эталон PROMPT_SEQUENCE_EDITOR",
+            "value": "{\"instruction\":\"\",\"sourcePrompts\":[],\"modifiedPrompts\":[],\"leftPaneWidth\":500,\"checkedSourceFrameNumbers\":[],\"selectedFrameNumber\":null,\"targetLanguage\":\"en\",\"modificationModel\":\"gemini-3-flash-preview\",\"sceneContexts\":{},\"expandedSceneContexts\":[]}",
+            "width": 1300,
+            "height": 920,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-15",
+            "type": "GEMINI_CHAT",
+            "position": {
+              "x": 1400,
+              "y": -700
+            },
+            "title": "Эталон GEMINI_CHAT",
+            "value": "{\"messages\":[],\"currentInput\":\"\",\"lastPrompt\":\"\"}",
+            "width": 400,
+            "height": 640,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-16",
+            "type": "TRANSLATOR",
+            "position": {
+              "x": 1500,
+              "y": -750
+            },
+            "title": "Эталон TRANSLATOR",
+            "value": "{\"targetLanguage\":\"ru\",\"inputText\":\"\",\"translatedText\":\"\",\"image\":null}",
+            "width": 380,
+            "height": 640,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-17",
+            "type": "SCRIPT_GENERATOR",
+            "position": {
+              "x": 1600,
+              "y": -800
+            },
+            "title": "Эталон SCRIPT_GENERATOR",
+            "value": "{\"prompt\":\"\",\"summary\":\"\",\"detailedCharacters\":[],\"scenes\":[],\"targetLanguage\":\"en\"}",
+            "width": 500,
+            "height": 1000,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-18",
+            "type": "SCRIPT_VIEWER",
+            "position": {
+              "x": 1700,
+              "y": -850
+            },
+            "title": "Эталон SCRIPT_VIEWER",
+            "value": "{}",
+            "width": 500,
+            "height": 600,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-19",
+            "type": "NOTE",
+            "position": {
+              "x": 1800,
+              "y": -900
+            },
+            "title": "Эталон NOTE",
+            "value": "{\"text\":\"\",\"references\":[],\"activeTab\":\"note\"}",
+            "width": 460,
+            "height": 660,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-20",
+            "type": "REROUTE_DOT",
+            "position": {
+              "x": 1900,
+              "y": -950
+            },
+            "title": "Эталон REROUTE_DOT",
+            "value": "{\"type\":null}",
+            "width": 60,
+            "height": 40,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-21",
+            "type": "PROMPT_SANITIZER",
+            "position": {
+              "x": 2000,
+              "y": -1000
+            },
+            "title": "Эталон PROMPT_SANITIZER",
+            "value": "",
+            "width": 460,
+            "height": 280,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-22",
+            "type": "DATA_READER",
+            "position": {
+              "x": 2100,
+              "y": -1050
+            },
+            "title": "Эталон DATA_READER",
+            "value": "{\"text\":\"\",\"image\":null}",
+            "width": 400,
+            "height": 500,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-23",
+            "type": "VIDEO_EDITOR",
+            "position": {
+              "x": 2200,
+              "y": -1100
+            },
+            "title": "Эталон VIDEO_EDITOR",
+            "value": "{\"currentTime\":0,\"totalDuration\":30,\"clips\":[],\"tracks\":[{\"id\":2,\"name\":\"V2\",\"type\":\"video\",\"isMuted\":false,\"isVisible\":true},{\"id\":1,\"name\":\"V1\",\"type\":\"video\",\"isMuted\":false,\"isVisible\":true},{\"id\":101,\"name\":\"A1\",\"type\":\"audio\",\"isMuted\":false,\"isVisible\":true}],\"mediaFiles\":[],\"isPlaying\":false,\"zoom\":20}",
+            "width": 920,
+            "height": 640,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-24",
+            "type": "MEDIA_VIEWER",
+            "position": {
+              "x": 2300,
+              "y": -1150
+            },
+            "title": "Эталон MEDIA_VIEWER",
+            "value": "{\"src\":\"\",\"type\":\"video\",\"name\":\"\",\"markers\":[],\"volume\":0.4}",
+            "width": 480,
+            "height": 320,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-25",
+            "type": "DATA_PROTECTION",
+            "position": {
+              "x": 2400,
+              "y": -1200
+            },
+            "title": "Эталон DATA_PROTECTION",
+            "value": "{\"score\":0,\"bits\":100,\"survivedWords\":[]}",
+            "width": 800,
+            "height": 600,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-26",
+            "type": "POSE_CREATOR",
+            "position": {
+              "x": 2500,
+              "y": -1250
+            },
+            "title": "Эталон POSE_CREATOR",
+            "value": "{\"image\":null,\"aspectRatio\":\"1:1\",\"resolution\":\"1K\",\"joints\":[]}",
+            "width": 600,
+            "height": 800,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-27",
+            "type": "THREE_D_GENERATOR",
+            "position": {
+              "x": 2600,
+              "y": -1300
+            },
+            "title": "Эталон THREE_D_GENERATOR",
+            "value": "{\"mode\":\"multiview_to_3d\",\"modelVersion\":\"v2.5-20250123\",\"texture\":true,\"textureQuality\":\"standard\",\"textureAlignment\":\"original_image\",\"pbr\":true,\"quadMesh\":false,\"prompt\":\"\",\"image\":null,\"multiview\":{\"front\":null,\"left\":null,\"back\":null,\"right\":null},\"status\":\"idle\",\"progress\":0,\"activeTab\":\"preview3d\"}",
+            "width": 680,
+            "height": 480,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          }
+        ],
+        "connections": [
+          {
+            "id": "edge-text",
+            "fromNodeId": "node-1",
+            "toNodeId": "node-3"
+          },
+          {
+            "id": "edge-image",
+            "fromNodeId": "node-2",
+            "toNodeId": "node-12",
+            "fromHandleId": "",
+            "toHandleId": "image"
+          }
+        ],
+        "groups": [
+          {
+            "id": "group-1",
+            "title": "Группа",
+            "position": {
+              "x": -30,
+              "y": -70
+            },
+            "width": 1000,
+            "height": 1200,
+            "nodeIds": [
+              "node-1",
+              "node-2"
+            ]
+          }
+        ],
+        "viewTransform": {
+          "scale": 0.75,
+          "translate": {
+            "x": -123,
+            "y": 456
+          }
+        },
+        "nodeIdCounter": 127,
+        "fullSizeImageCache": {
+          "node-2": {
+            "1": "data:image/png;base64,fixture-original",
+            "2": "data:image/png;base64,fixture-second"
+          }
+        },
+        "futureState": {
+          "enabled": false
+        }
+      }
+    },
+    {
+      "id": "tab-2",
+      "name": "Вторая вкладка",
+      "state": {
+        "nodes": [
+          {
+            "id": "node-1",
+            "type": "TEXT_INPUT",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "title": "Эталон TEXT_INPUT",
+            "value": "",
+            "width": 460,
+            "height": 300,
+            "isPinned": true,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "node-2",
+            "type": "IMAGE_INPUT",
+            "position": {
+              "x": 100,
+              "y": -50
+            },
+            "title": "Эталон IMAGE_INPUT",
+            "value": "{\"image\":null,\"prompt\":\"\"}",
+            "width": 520,
+            "height": 920,
+            "isPinned": false,
+            "isCollapsed": true,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          }
+        ],
+        "connections": [],
+        "groups": [
+          {
+            "id": "group-1",
+            "title": "Группа",
+            "position": {
+              "x": -30,
+              "y": -70
+            },
+            "width": 1000,
+            "height": 1200,
+            "nodeIds": [
+              "node-1",
+              "node-2"
+            ]
+          }
+        ],
+        "viewTransform": {
+          "scale": 0.75,
+          "translate": {
+            "x": -123,
+            "y": 456
+          }
+        },
+        "nodeIdCounter": 127,
+        "fullSizeImageCache": {
+          "node-2": {
+            "1": "data:image/png;base64,fixture-original",
+            "2": "data:image/png;base64,fixture-second"
+          }
+        },
+        "futureState": {
+          "enabled": false
+        }
+      }
+    },
+    {
+      "id": "tab-3",
+      "name": "Заметка",
+      "futureTab": {
+        "preserve": true
+      },
+      "state": {
+        "nodes": [
+          {
+            "id": "node-19",
+            "type": "NOTE",
+            "position": {
+              "x": 1800,
+              "y": -900
+            },
+            "title": "Эталон NOTE",
+            "value": "{\"text\":\"\",\"references\":[],\"activeTab\":\"note\"}",
+            "width": 460,
+            "height": 660,
+            "isPinned": false,
+            "isCollapsed": false,
+            "customPrompt": "Юникод 😀",
+            "migrationUnknown": {
+              "nested": [
+                null,
+                false,
+                {
+                  "preserve": "yes"
+                }
+              ]
+            }
+          }
+        ],
+        "connections": [],
+        "groups": [],
+        "viewTransform": {
+          "scale": 0.75,
+          "translate": {
+            "x": -123,
+            "y": 456
+          }
+        },
+        "nodeIdCounter": 127,
+        "fullSizeImageCache": {
+          "node-2": {
+            "1": "data:image/png;base64,fixture-original",
+            "2": "data:image/png;base64,fixture-second"
+          }
+        },
+        "futureState": {
+          "enabled": false
+        }
+      }
+    }
+  ],
+  "settings": {
+    "language": "ru",
+    "secondaryLanguage": "en",
+    "isSnapToGrid": false,
+    "currentTheme": "dark",
+    "connectionOpacity": 0.5,
+    "futureSetting": {
+      "a": null
+    }
+  },
+  "catalogs": {
+    "groups": [],
+    "library": [
+      {
+        "id": "prompt-1",
+        "type": "PROMPT",
+        "name": "Тест",
+        "parentId": null,
+        "content": "hello"
+      }
+    ],
+    "characters": [],
+    "scripts": [],
+    "sequences": []
+  },
+  "futureProject": [
+    "untouched"
+  ]
+}

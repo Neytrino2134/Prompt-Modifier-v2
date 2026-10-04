@@ -1,0 +1,605 @@
+{
+  "provenance": {
+    "typesSha256": "7ba0b361f122e2862edea85bc3169d43c8a542ef4fd0f9bf41cb94dc734539c0",
+    "nodeUtilsSha256": "1b74425913186c5c7a0b6f2f8dfc887efd1cc0fdb2ad29ba38e4ad0382d145e4",
+    "generator": "node:module.stripTypeScriptTypes + original utilities; Node >= 24"
+  },
+  "contracts": [
+    {
+      "type": "TEXT_INPUT",
+      "emptyValue": "",
+      "duplicateEmptyValue": "",
+      "minimumSize": {
+        "minWidth": 460,
+        "minHeight": 300
+      },
+      "inputProxyHandles": [],
+      "outputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Output"
+        }
+      ]
+    },
+    {
+      "type": "IMAGE_INPUT",
+      "emptyValue": "{\"image\":null,\"prompt\":\"\"}",
+      "duplicateEmptyValue": "{}",
+      "minimumSize": {
+        "minWidth": 520,
+        "minHeight": 920
+      },
+      "inputProxyHandles": [
+        {
+          "type": "image",
+          "title": "Input"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "handleId": "image",
+          "type": "image",
+          "title": "Image Output"
+        },
+        {
+          "handleId": "text",
+          "type": "text",
+          "title": "Text Output"
+        }
+      ]
+    },
+    {
+      "type": "PROMPT_PROCESSOR",
+      "emptyValue": "{\"inputPrompt\":\"\",\"prompt\":\"\",\"safePrompt\":true}",
+      "duplicateEmptyValue": "{\"inputPrompt\":\"\",\"prompt\":\"\",\"safePrompt\":true}",
+      "minimumSize": {
+        "minWidth": 460,
+        "minHeight": 410
+      },
+      "inputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Input"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Output"
+        }
+      ]
+    },
+    {
+      "type": "VIDEO_PROMPT_PROCESSOR",
+      "emptyValue": "{\"inputPrompt\":\"\",\"prompt\":\"\"}",
+      "duplicateEmptyValue": "{\"inputPrompt\":\"\",\"prompt\":\"\"}",
+      "minimumSize": {
+        "minWidth": 460,
+        "minHeight": 410
+      },
+      "inputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Input"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Output"
+        }
+      ]
+    },
+    {
+      "type": "IMAGE_OUTPUT",
+      "emptyValue": "",
+      "duplicateEmptyValue": "",
+      "minimumSize": {
+        "minWidth": 520,
+        "minHeight": 700
+      },
+      "inputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Input"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "type": "image",
+          "title": "Output"
+        }
+      ]
+    },
+    {
+      "type": "VIDEO_OUTPUT",
+      "emptyValue": "",
+      "duplicateEmptyValue": "",
+      "minimumSize": {
+        "minWidth": 460,
+        "minHeight": 680
+      },
+      "inputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Input"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "type": "video",
+          "title": "Output"
+        }
+      ]
+    },
+    {
+      "type": "PROMPT_ANALYZER",
+      "emptyValue": "{\"environment\":\"\",\"characters\":[],\"action\":\"\",\"emotion\":\"\",\"style\":\"\",\"softPrompt\":false}",
+      "duplicateEmptyValue": "{\"environment\":\"\",\"characters\":[],\"action\":\"\",\"emotion\":\"\",\"style\":\"\",\"softPrompt\":false}",
+      "minimumSize": {
+        "minWidth": 460,
+        "minHeight": 1000
+      },
+      "inputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Input"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Output"
+        }
+      ]
+    },
+    {
+      "type": "CHARACTER_ANALYZER",
+      "emptyValue": "{\"character\":\"\",\"clothing\":\"\"}",
+      "duplicateEmptyValue": "{\"character\":\"\",\"clothing\":\"\"}",
+      "minimumSize": {
+        "minWidth": 460,
+        "minHeight": 500
+      },
+      "inputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Input"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Output"
+        }
+      ]
+    },
+    {
+      "type": "CHARACTER_GENERATOR",
+      "emptyValue": "{\"prompt\":\"\",\"characters\":[]}",
+      "duplicateEmptyValue": "{\"prompt\":\"\",\"characters\":[]}",
+      "minimumSize": {
+        "minWidth": 500,
+        "minHeight": 840
+      },
+      "inputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Input"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "handleId": "character-0",
+          "type": "character_data",
+          "title": "Characters"
+        }
+      ]
+    },
+    {
+      "type": "CHARACTER_CARD",
+      "emptyValue": "[{\"name\":\"New Entity 1\",\"index\":\"Entity-1\",\"image\":null,\"thumbnails\":{\"1:1\":null,\"16:9\":null,\"9:16\":null},\"selectedRatio\":\"1:1\",\"prompt\":\"\",\"fullDescription\":\"\"}]",
+      "duplicateEmptyValue": "{\"0\":{\"name\":\"New Entity 1\",\"index\":\"Entity-1\",\"image\":null,\"thumbnails\":{\"1:1\":null,\"16:9\":null,\"9:16\":null},\"selectedRatio\":\"1:1\",\"prompt\":\"\",\"fullDescription\":\"\"}}",
+      "minimumSize": {
+        "minWidth": 520,
+        "minHeight": 960
+      },
+      "inputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Input"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "handleId": "all_data",
+          "type": "character_data",
+          "title": "All Data"
+        }
+      ]
+    },
+    {
+      "type": "IMAGE_ANALYZER",
+      "emptyValue": "{\"image\":null,\"description\":\"\",\"softPrompt\":false}",
+      "duplicateEmptyValue": "{\"image\":null,\"description\":\"\",\"softPrompt\":false}",
+      "minimumSize": {
+        "minWidth": 460,
+        "minHeight": 680
+      },
+      "inputProxyHandles": [
+        {
+          "type": "image",
+          "title": "Input"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "handleId": "image",
+          "type": "image",
+          "title": "Image Output"
+        },
+        {
+          "handleId": "text",
+          "type": "text",
+          "title": "Text Output"
+        }
+      ]
+    },
+    {
+      "type": "IMAGE_EDITOR",
+      "emptyValue": "{\"inputImages\":[],\"prompt\":\"\",\"outputImage\":null,\"aspectRatio\":\"1:1\",\"enableAspectRatio\":false,\"enableOutpainting\":false,\"outpaintingPrompt\":\"{main_prompt}. Fill the background with environment - fill in the white areas to naturally expand the image area of the original scene.\",\"model\":\"gemini-3-pro-image-preview\",\"autoDownload\":true,\"autoSaveImages\":true,\"autoCrop169\":false,\"leftPaneWidth\":400,\"topPaneHeight\":330}",
+      "duplicateEmptyValue": "{\"inputImages\":[],\"prompt\":\"\",\"outputImage\":null,\"aspectRatio\":\"1:1\",\"enableAspectRatio\":false,\"enableOutpainting\":false,\"outpaintingPrompt\":\"{main_prompt}. Fill the background with environment - fill in the white areas to naturally expand the image area of the original scene.\",\"model\":\"gemini-3-pro-image-preview\",\"autoDownload\":true,\"autoSaveImages\":true,\"autoCrop169\":false,\"leftPaneWidth\":400,\"topPaneHeight\":330}",
+      "minimumSize": {
+        "minWidth": 1420,
+        "minHeight": 920
+      },
+      "inputProxyHandles": [
+        {
+          "handleId": "image",
+          "type": "image",
+          "title": "Image"
+        },
+        {
+          "handleId": "text",
+          "type": "text",
+          "title": "Text"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "type": "image",
+          "title": "Output"
+        }
+      ]
+    },
+    {
+      "type": "IMAGE_SEQUENCE_GENERATOR",
+      "emptyValue": "{\"prompts\":[],\"images\":{},\"currentIndex\":-1,\"isGenerating\":false,\"autoDownload\":false,\"selectedFrameNumber\":null,\"frameStatuses\":{},\"aspectRatio\":\"16:9\",\"resolution\":\"1K\",\"characterConcepts\":[],\"model\":\"gemini-2.5-flash-image\",\"characterPromptCombination\":\"replace\",\"enableAspectRatio\":false,\"isStyleCollapsed\":true,\"checkedFrameNumbers\":[],\"topPaneHeight\":440,\"leftPaneWidth\":570,\"autoCrop169\":true}",
+      "duplicateEmptyValue": "{\"prompts\":[],\"images\":{},\"currentIndex\":-1,\"isGenerating\":false,\"autoDownload\":false,\"selectedFrameNumber\":null,\"frameStatuses\":{},\"aspectRatio\":\"16:9\",\"resolution\":\"1K\",\"characterConcepts\":[],\"model\":\"gemini-2.5-flash-image\",\"characterPromptCombination\":\"replace\",\"enableAspectRatio\":false,\"isStyleCollapsed\":true,\"checkedFrameNumbers\":[],\"topPaneHeight\":440,\"leftPaneWidth\":570,\"autoCrop169\":true}",
+      "minimumSize": {
+        "minWidth": 1400,
+        "minHeight": 920
+      },
+      "inputProxyHandles": [
+        {
+          "handleId": "character_data",
+          "type": "character_data",
+          "title": "Character Data Input"
+        },
+        {
+          "handleId": "prompt_input",
+          "type": "text",
+          "title": "Text"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "handleId": "all_images",
+          "type": "image",
+          "title": "All Images"
+        }
+      ]
+    },
+    {
+      "type": "PROMPT_SEQUENCE_EDITOR",
+      "emptyValue": "{\"instruction\":\"\",\"sourcePrompts\":[],\"modifiedPrompts\":[],\"leftPaneWidth\":500,\"checkedSourceFrameNumbers\":[],\"selectedFrameNumber\":null,\"targetLanguage\":\"en\",\"modificationModel\":\"gemini-3-flash-preview\",\"sceneContexts\":{},\"expandedSceneContexts\":[]}",
+      "duplicateEmptyValue": "{\"instruction\":\"\",\"sourcePrompts\":[],\"modifiedPrompts\":[],\"leftPaneWidth\":500,\"checkedSourceFrameNumbers\":[],\"selectedFrameNumber\":null,\"sceneContexts\":{},\"expandedSceneContexts\":[]}",
+      "minimumSize": {
+        "minWidth": 1300,
+        "minHeight": 920
+      },
+      "inputProxyHandles": [
+        {
+          "handleId": "prompts_sequence",
+          "type": "text",
+          "title": "Prompts Sequence Input"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "handleId": "all_data",
+          "type": "text",
+          "title": "All Data"
+        }
+      ]
+    },
+    {
+      "type": "GEMINI_CHAT",
+      "emptyValue": "{\"messages\":[],\"currentInput\":\"\",\"lastPrompt\":\"\"}",
+      "duplicateEmptyValue": "{\"messages\":[],\"currentInput\":\"\",\"lastPrompt\":\"\"}",
+      "minimumSize": {
+        "minWidth": 400,
+        "minHeight": 640
+      },
+      "inputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Input"
+        }
+      ],
+      "outputProxyHandles": []
+    },
+    {
+      "type": "TRANSLATOR",
+      "emptyValue": "{\"targetLanguage\":\"ru\",\"inputText\":\"\",\"translatedText\":\"\",\"image\":null}",
+      "duplicateEmptyValue": "{\"targetLanguage\":\"ru\",\"inputText\":\"\",\"translatedText\":\"\",\"image\":null}",
+      "minimumSize": {
+        "minWidth": 380,
+        "minHeight": 640
+      },
+      "inputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Input"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Output"
+        }
+      ]
+    },
+    {
+      "type": "SCRIPT_GENERATOR",
+      "emptyValue": "{\"prompt\":\"\",\"summary\":\"\",\"detailedCharacters\":[],\"scenes\":[],\"targetLanguage\":\"en\"}",
+      "duplicateEmptyValue": "{\"prompt\":\"\",\"summary\":\"\",\"detailedCharacters\":[],\"scenes\":[],\"targetLanguage\":\"en\"}",
+      "minimumSize": {
+        "minWidth": 500,
+        "minHeight": 1000
+      },
+      "inputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Input"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "handleId": "summary",
+          "type": "text",
+          "title": "Summary"
+        }
+      ]
+    },
+    {
+      "type": "SCRIPT_VIEWER",
+      "emptyValue": "{}",
+      "duplicateEmptyValue": "{}",
+      "minimumSize": {
+        "minWidth": 500,
+        "minHeight": 600
+      },
+      "inputProxyHandles": [],
+      "outputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Output"
+        }
+      ]
+    },
+    {
+      "type": "NOTE",
+      "emptyValue": "{\"text\":\"\",\"references\":[],\"activeTab\":\"note\"}",
+      "duplicateEmptyValue": "{\"text\":\"\",\"references\":[],\"activeTab\":\"note\"}",
+      "minimumSize": {
+        "minWidth": 460,
+        "minHeight": 660
+      },
+      "inputProxyHandles": [
+        {
+          "handleId": "prompt_data",
+          "type": "text",
+          "title": "Prompt Input"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "handleId": "all_images",
+          "type": "image",
+          "title": "Images"
+        },
+        {
+          "handleId": "all_captions",
+          "type": "text",
+          "title": "Captions"
+        }
+      ]
+    },
+    {
+      "type": "REROUTE_DOT",
+      "emptyValue": "{\"type\":null}",
+      "duplicateEmptyValue": "{\"type\":null}",
+      "minimumSize": {
+        "minWidth": 60,
+        "minHeight": 40
+      },
+      "inputProxyHandles": [
+        {
+          "type": null,
+          "title": "Input"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "type": null,
+          "title": "Output"
+        }
+      ]
+    },
+    {
+      "type": "PROMPT_SANITIZER",
+      "emptyValue": "",
+      "duplicateEmptyValue": "",
+      "minimumSize": {
+        "minWidth": 460,
+        "minHeight": 280
+      },
+      "inputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Input"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Output"
+        }
+      ]
+    },
+    {
+      "type": "DATA_READER",
+      "emptyValue": "{\"text\":\"\",\"image\":null}",
+      "duplicateEmptyValue": "{\"text\":\"\",\"image\":null}",
+      "minimumSize": {
+        "minWidth": 400,
+        "minHeight": 500
+      },
+      "inputProxyHandles": [
+        {
+          "type": null,
+          "title": "Input"
+        }
+      ],
+      "outputProxyHandles": []
+    },
+    {
+      "type": "VIDEO_EDITOR",
+      "emptyValue": "{\"currentTime\":0,\"totalDuration\":30,\"clips\":[],\"tracks\":[{\"id\":2,\"name\":\"V2\",\"type\":\"video\",\"isMuted\":false,\"isVisible\":true},{\"id\":1,\"name\":\"V1\",\"type\":\"video\",\"isMuted\":false,\"isVisible\":true},{\"id\":101,\"name\":\"A1\",\"type\":\"audio\",\"isMuted\":false,\"isVisible\":true}],\"mediaFiles\":[],\"isPlaying\":false,\"zoom\":20}",
+      "duplicateEmptyValue": "{\"currentTime\":0,\"totalDuration\":30,\"clips\":[],\"tracks\":[{\"id\":2,\"name\":\"V2\",\"type\":\"video\",\"isMuted\":false,\"isVisible\":true},{\"id\":1,\"name\":\"V1\",\"type\":\"video\",\"isMuted\":false,\"isVisible\":true},{\"id\":101,\"name\":\"A1\",\"type\":\"audio\",\"isMuted\":false,\"isVisible\":true}],\"mediaFiles\":[],\"isPlaying\":false,\"zoom\":20}",
+      "minimumSize": {
+        "minWidth": 920,
+        "minHeight": 640
+      },
+      "inputProxyHandles": [
+        {
+          "handleId": "video",
+          "type": "video",
+          "title": "Video"
+        },
+        {
+          "handleId": "audio",
+          "type": "audio",
+          "title": "Audio"
+        },
+        {
+          "handleId": "image",
+          "type": "image",
+          "title": "Image"
+        },
+        {
+          "handleId": "text",
+          "type": "text",
+          "title": "Text"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "type": "video",
+          "title": "Output"
+        }
+      ]
+    },
+    {
+      "type": "MEDIA_VIEWER",
+      "emptyValue": "{\"src\":\"\",\"type\":\"video\",\"name\":\"\",\"markers\":[],\"volume\":0.4}",
+      "duplicateEmptyValue": "{\"src\":\"\",\"type\":\"video\",\"name\":\"\",\"markers\":[],\"volume\":0.4}",
+      "minimumSize": {
+        "minWidth": 480,
+        "minHeight": 320
+      },
+      "inputProxyHandles": [],
+      "outputProxyHandles": [
+        {
+          "type": "video",
+          "title": "Output"
+        }
+      ]
+    },
+    {
+      "type": "DATA_PROTECTION",
+      "emptyValue": "{\"score\":0,\"bits\":100,\"survivedWords\":[]}",
+      "duplicateEmptyValue": "{\"score\":0,\"bits\":100,\"survivedWords\":[]}",
+      "minimumSize": {
+        "minWidth": 800,
+        "minHeight": 600
+      },
+      "inputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Input"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Output"
+        }
+      ]
+    },
+    {
+      "type": "POSE_CREATOR",
+      "emptyValue": "{\"image\":null,\"aspectRatio\":\"1:1\",\"resolution\":\"1K\",\"joints\":[]}",
+      "duplicateEmptyValue": "{\"image\":null,\"aspectRatio\":\"1:1\",\"resolution\":\"1K\",\"joints\":[]}",
+      "minimumSize": {
+        "minWidth": 600,
+        "minHeight": 800
+      },
+      "inputProxyHandles": [],
+      "outputProxyHandles": [
+        {
+          "type": "image",
+          "title": "Output"
+        }
+      ]
+    },
+    {
+      "type": "THREE_D_GENERATOR",
+      "emptyValue": "{\"mode\":\"multiview_to_3d\",\"modelVersion\":\"v2.5-20250123\",\"texture\":true,\"textureQuality\":\"standard\",\"textureAlignment\":\"original_image\",\"pbr\":true,\"quadMesh\":false,\"prompt\":\"\",\"image\":null,\"multiview\":{\"front\":null,\"left\":null,\"back\":null,\"right\":null},\"status\":\"idle\",\"progress\":0,\"activeTab\":\"preview3d\"}",
+      "duplicateEmptyValue": "{\"mode\":\"multiview_to_3d\",\"modelVersion\":\"v2.5-20250123\",\"texture\":true,\"textureQuality\":\"standard\",\"textureAlignment\":\"original_image\",\"pbr\":true,\"quadMesh\":false,\"prompt\":\"\",\"image\":null,\"multiview\":{\"front\":null,\"left\":null,\"back\":null,\"right\":null},\"status\":\"idle\",\"progress\":0,\"activeTab\":\"preview3d\"}",
+      "minimumSize": {
+        "minWidth": 680,
+        "minHeight": 480
+      },
+      "inputProxyHandles": [
+        {
+          "handleId": "image",
+          "type": "image",
+          "title": "Image"
+        },
+        {
+          "handleId": "text",
+          "type": "text",
+          "title": "Text"
+        }
+      ],
+      "outputProxyHandles": [
+        {
+          "type": "text",
+          "title": "Output"
+        }
+      ]
+    }
+  ]
+}
