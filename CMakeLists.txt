@@ -53,6 +53,12 @@ set(SOURCES
     src/app/WelcomeScreenDialog.cpp
     src/app/NodeInspectorDialog.h
     src/app/NodeInspectorDialog.cpp
+    src/app/PromptLibraryDialog.h
+    src/app/PromptLibraryDialog.cpp
+    src/services/PromptLibrary.h
+    src/services/PromptLibrary.cpp
+    src/services/FrameExport.h
+    src/services/FrameExport.cpp
     src/app/ImageEditorSettingsDialog.h
     src/app/ImageEditorSettingsDialog.cpp
     src/app/ImageEditorModal.h
@@ -149,7 +155,12 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME generation_queue_lifecycle COMMAND GenerationQueueTests)
     add_executable(ImageContractTests tests/ImageContractTests.cpp
+        src/services/PromptLibrary.cpp src/services/PromptLibrary.h
+        src/services/FrameExport.cpp src/services/FrameExport.h
         src/services/PreviewImageCache.cpp src/services/PreviewImageCache.h
+        src/app/ImageViewerModal.cpp src/app/ImageViewerModal.h
+        src/app/ImageEditorSettingsDialog.cpp src/app/ImageEditorSettingsDialog.h
+        src/app/PromptLibraryDialog.cpp src/app/PromptLibraryDialog.h
         src/app/ImageEditorModal.cpp src/app/ImageEditorModal.h
         src/services/GeminiClient.cpp src/services/GeminiClient.h
         src/services/GenerationQueue.cpp src/services/GenerationQueue.h

@@ -395,7 +395,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
         p.drawRoundedRect(p3, 4.0, 4.0);
         p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
         p.setPen(QColor(74, 222, 128));
-        p.drawText(p3, Qt::AlignCenter, "⬇ Download");
+        p.drawText(p3, Qt::AlignCenter, node.getProperty("editor_create_zip", "0")=="1" ? "⬇ ZIP" : "⬇ Download");
     }
 
     if (node.isCollapsed()) {

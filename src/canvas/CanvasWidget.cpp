@@ -1,3 +1,5 @@
+#include "../app/PromptLibraryDialog.h"
+#include "../services/FrameExport.h"
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -6,6 +8,8 @@
 #include "NodeFactory.h"
 #include "EditorCanvasPaging.h"
 #include "../commands/EntityCommands.h"
+#include "../commands/EditorSettingsCommand.h"
+#include "../commands/EditNodeTextCommand.h"
 #include "../commands/ConnectionCommands.h"
 #include "../debug/BenchmarkGenerator.h"
 #include "../app/NodeInspectorDialog.h"
@@ -1061,19 +1065,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                 emit statusMessageChanged(hitNode->isAutoInsertIntoNode() ? "Auto-insert into node: ON" : "Auto-insert into node: OFF");
                                 return;
                             } else if (localX >= pill3X && localX <= pill3X + pill3W) {
-                                const auto& outImgs = hitNode->getEditorOutputImages();
-                                QString dir = QFileDialog::getExistingDirectory(this, "Select Directory to Save Output Images");
-                                if (!dir.isEmpty()) {
-                                    int count = 0;
-                                    for (size_t i = 0; i < outImgs.size(); ++i) {
-                                        if (!outImgs[i].empty() && QFile::exists(QString::fromStdString(outImgs[i]))) {
-                                            QString dst = dir + QString("/frame_%1.png").arg(i + 1);
-                                            QFile::copy(QString::fromStdString(outImgs[i]), dst);
-                                            count++;
-                                        }
-                                    }
-                                    emit statusMessageChanged(QString("Exported %1 frames to %2").arg(count).arg(dir));
-                                }
+                                exportEditorImages(hitNode, true);
                                 return;
                             }
                         }
@@ -1274,12 +1266,12 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         }
                         // Add to Library (x >= nw - 62 && x <= nw - 44)
                         if (localX >= nw - 62.0f && localX <= nw - 44.0f) {
-                            emit statusMessageChanged("Saved prompt to Library");
+                            openPromptLibrary(hitNode);
                             return;
                         }
                         // Library Dropdown (left side)
                         if (localX <= 110.0f) {
-                            emit statusMessageChanged("Opened Prompt Library");
+                            openPromptLibrary(hitNode);
                             return;
                         }
                     } else {
@@ -1447,14 +1439,14 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         if (localY >= promptHdrY && localY <= promptHdrY + promptHdrH) {
                             if (localX >= leftX + leftW - 24.0f) {
                                 // Clear prompt
-                                hitNode->setContentText("");
+                                m_commandHistory.executeCommand(std::make_unique<Commands::EditNodeTextCommand>(hitNode, ""));
                                 hitNode->markDirty();
                                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                                 update();
                                 emit statusMessageChanged("Cleared prompt");
                                 return;
                             } else if (localX <= leftX + 90.0f) {
-                                emit statusMessageChanged("Opened Prompt Preset Library");
+                                openPromptLibrary(hitNode);
                                 return;
                             }
                         }
@@ -1559,35 +1551,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                         return;
                                     }
                                     case 4: { // Download Selected [⬇]
-                                        const auto& outImgs = hitNode->getEditorOutputImages();
-                                        QString dir = QFileDialog::getExistingDirectory(this, "Select Directory to Save Output Images");
-                                        if (!dir.isEmpty()) {
-                                            int count = 0;
-                                            for (size_t i = 0; i < outImgs.size(); ++i) {
-                                                if (hitNode->isEditorOutputChecked(static_cast<int>(i)) && !outImgs[i].empty() && QFile::exists(QString::fromStdString(outImgs[i]))) {
-                                                    QString dst = dir + QString("/frame_%1.png").arg(i + 1);
-                                                    QFile::copy(QString::fromStdString(outImgs[i]), dst);
-                                                    count++;
-                                                }
-                                            }
-                                            emit statusMessageChanged(QString("Exported %1 selected frames").arg(count));
-                                        }
-                                        return;
-                                    }
-                                    case 5: { // Open folder [📁]
-                                        QString picDir = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
-                                        QDesktopServices::openUrl(QUrl::fromLocalFile(picDir));
-                                        return;
-                                    }
-                                    case 6: { // Delete Selected [🗑️]
-                                        auto outImgs = hitNode->getEditorOutputImages();
-                                        for (size_t i = 0; i < outImgs.size(); ++i) {
-                                            if (hitNode->isEditorOutputChecked(static_cast<int>(i))) {
-                                                outImgs[i] = "";
-                                            }
-                                        }
-                                        hitNode->setEditorOutputImages(outImgs);
-                                        emit statusMessageChanged("Deleted selected output images");
+                                        exportEditorImages(hitNode, false);
                                         break;
                                     }
                                     case 7: { // Refresh [🔄]
@@ -3345,11 +3309,34 @@ void CanvasWidget::refreshAllNodes() {
     update();
 }
 
+void CanvasWidget::openPromptLibrary(std::shared_ptr<Canvas::NodeEntity> node) {
+    UI::PromptLibraryDialog dialog(QString::fromStdString(node->getContentText()),[this,node](QString text){
+        if(m_scene.getEntity(node->getId())!=node)return;
+        auto current=QString::fromStdString(node->getContentText()).trimmed();
+        if(!current.isEmpty())text=current+", "+text;
+        m_commandHistory.executeCommand(std::make_unique<Commands::EditNodeTextCommand>(node,text.toStdString()));
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();
+    },this);dialog.exec();
+}
+void CanvasWidget::exportEditorImages(std::shared_ptr<Canvas::NodeEntity> node,bool all) {
+    const auto frames=Services::exportFrames(*node,all);
+    if(frames.isEmpty()){emit statusMessageChanged("No generated frames selected");return;}
+    const bool zip=node->getProperty("editor_create_zip","0")=="1";
+    const auto destination=zip?QFileDialog::getSaveFileName(this,"Export frames ZIP","frames.zip","ZIP archive (*.zip)"):QFileDialog::getExistingDirectory(this,"Export frames");
+    if(destination.isEmpty())return;
+    const auto result=zip?Services::exportFramesZip(frames,destination):Services::exportFramesFolder(frames,destination);
+    emit statusMessageChanged(result.error.isEmpty()?QString("Exported %1 frames to %2").arg(result.count).arg(destination):QString("Exported %1 frames. %2").arg(result.count).arg(result.error));
+}
+
 void CanvasWidget::openNodeInspector(std::shared_ptr<Canvas::NodeEntity> node) {
     if (!node) return;
 
     QDialog* dlg = node->getKind() == Canvas::NodeKind::ImageEditor
-        ? static_cast<QDialog*>(new UI::ImageEditorSettingsDialog(node, this))
+        ? static_cast<QDialog*>(new UI::ImageEditorSettingsDialog(node, this, [this,node](const Commands::EditorSettingsState& state){
+            if(m_scene.getEntity(node->getId())!=node || node->isGenerating())return false;
+            if(Commands::EditorSettingsState::capture(*node)==state)return true;
+            m_commandHistory.executeCommand(std::make_unique<Commands::EditorSettingsCommand>(node,state));return true;
+        }))
         : static_cast<QDialog*>(new NodeInspectorDialog(node, this));
     dlg->setAttribute(Qt::WA_DeleteOnClose);
     dlg->setModal(false);

@@ -33,7 +33,7 @@ QWidget* ImageEditorSettingsDialog::imageList(const QString& title,const std::ve
     connect(remove,&QPushButton::clicked,this,[list]{for(auto* item:list->selectedItems())delete item;});
     return page;
 }
-ImageEditorSettingsDialog::ImageEditorSettingsDialog(std::shared_ptr<Canvas::NodeEntity> node,QWidget* parent):QDialog(parent),m_node(std::move(node)) {
+ImageEditorSettingsDialog::ImageEditorSettingsDialog(std::shared_ptr<Canvas::NodeEntity> node,QWidget* parent,std::function<bool(const Commands::EditorSettingsState&)> commit):QDialog(parent),m_node(std::make_shared<Canvas::NodeEntity>(*node)),m_liveNode(std::move(node)),m_commit(std::move(commit)) {
     setWindowTitle("AI Image Editor — Inputs, Frames & Settings");resize(850,650);
     setStyleSheet("QDialog,QWidget{background:#18202e;color:#e2e8f0;} QLineEdit,QPlainTextEdit,QComboBox,QSpinBox,QListWidget,QTableWidget{background:#101722;color:#e2e8f0;border:1px solid #334155;padding:5px;} QPushButton{background:#334155;color:white;padding:7px;border-radius:4px;} QPushButton:hover{background:#0d9488;} QTabBar::tab{padding:8px;background:#253043;} QTabBar::tab:selected{background:#0d9488;} QHeaderView::section{background:#334155;padding:6px;}");
     auto* root=new QVBoxLayout(this);auto* tabs=new QTabWidget(this);root->addWidget(tabs,1);
@@ -65,6 +65,7 @@ ImageEditorSettingsDialog::ImageEditorSettingsDialog(std::shared_ptr<Canvas::Nod
     m_outpaintTemplate=new QLineEdit(QString::fromStdString(m_node->getProperty("outpainting_prompt","{main_prompt}. Fill white areas to expand the original scene.")),settings);form->addRow("Outpainting prompt",m_outpaintTemplate);
     m_crop=check("Auto crop landscape output to 16:9",m_node->getProperty("auto_crop_169","0")=="1");
     m_autoSave=check("Automatically export PNG images",m_node->isAutoDownload());
+    m_zip=check("Download selected frames as ZIP",m_node->getProperty("editor_create_zip","0")=="1");
     m_mask=new QLineEdit(QString::fromStdString(m_node->getProperty("editor_mask_path","")),settings);form->addRow("Mask file (empty = no mask)",m_mask);
     tabs->addTab(settings,"Generation");
     auto* sequence=new QWidget(tabs);auto* sequenceLayout=new QVBoxLayout(sequence);
@@ -92,7 +93,7 @@ ImageEditorSettingsDialog::ImageEditorSettingsDialog(std::shared_ptr<Canvas::Nod
     connect(cancel,&QPushButton::clicked,this,&QDialog::reject);connect(applyButton,&QPushButton::clicked,this,[this]{apply();});
 }
 void ImageEditorSettingsDialog::apply() {
-    if(m_node->isGenerating()) {QMessageBox::information(this,"Generation active","Stop this node before changing generation settings.");return;}
+    if(m_liveNode->isGenerating()) {QMessageBox::information(this,"Generation active","Stop this node before changing generation settings.");return;}
     if(m_start->value()>m_end->value()) {QMessageBox::warning(this,"Invalid range","The first frame must not be after the last frame.");return;}
     std::vector<std::string> a,b;
     for(int i=0;i<m_inputA->count();++i){a.push_back(m_inputA->item(i)->data(Qt::UserRole).toString().toStdString());m_node->setEditorInputChecked(i,m_inputA->item(i)->checkState()==Qt::Checked);}
@@ -112,6 +113,10 @@ void ImageEditorSettingsDialog::apply() {
         }
     }
     QJsonObject prompts;for(int i=0;i<64;++i){m_node->setEditorOutputChecked(i,m_prompts->item(i,0)->checkState()==Qt::Checked);const auto text=m_prompts->item(i,2)->text();if(!text.trimmed().isEmpty())prompts[QString::number(i)]=text;}
-    m_node->setProperty("editor_frame_prompts",QJsonDocument(prompts).toJson(QJsonDocument::Compact).toStdString());m_node->markDirty();accept();
+    m_node->setProperty("editor_frame_prompts",QJsonDocument(prompts).toJson(QJsonDocument::Compact).toStdString());m_node->setProperty("editor_create_zip",m_zip->isChecked()?"1":"0");
+    const auto state=Commands::EditorSettingsState::capture(*m_node);
+    if(m_commit) {if(!m_commit(state)){QMessageBox::warning(this,"Node unavailable","The node changed or its canvas is no longer active. Reopen its settings.");return;}}
+    else state.apply(*m_liveNode);
+    accept();
 }
 }
