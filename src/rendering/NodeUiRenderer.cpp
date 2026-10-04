@@ -1097,16 +1097,14 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
 
                     bool isChecked = node.isEditorInputChecked(slotIdx);
                     bool hasImg = (slotIdx < static_cast<int>(inImgs.size()) && !inImgs[slotIdx].empty() && QFile::exists(QString::fromStdString(inImgs[slotIdx])));
-                    // Also check fallback imagePathA / imagePathB for slot 0 and 1
+                    // Source B has its own reference list; it is never an A frame.
                     std::string sPath;
                     if (hasImg) {
                         sPath = inImgs[slotIdx];
                     } else if (slotIdx == 0 && !node.getImagePathA().empty() && QFile::exists(QString::fromStdString(node.getImagePathA()))) {
                         sPath = node.getImagePathA();
                         hasImg = true;
-                    } else if (slotIdx == 1 && !node.getImagePathB().empty() && QFile::exists(QString::fromStdString(node.getImagePathB()))) {
-                        sPath = node.getImagePathB();
-                        hasImg = true;
+
                     }
 
                     p.setPen(QPen(hasImg ? QColor(56, 189, 248, 140) : QColor(51, 65, 85, 120), 1.0, hasImg ? Qt::SolidLine : Qt::DashLine));
@@ -1197,7 +1195,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
 
             // 4. Sequence Mode Container (Purple/Indigo accent)
             float seqBoxY = batchBoxY + batchBoxH + 8.0f;
-            float seqBoxH = 112.0f;
+            float seqBoxH = node.isSequenceMode() ? 112.0f : 52.0f;
             QRectF seqBox(leftX, seqBoxY, leftW, seqBoxH);
             p.setPen(QPen(node.isSequenceMode() ? QColor(139, 92, 246) : QColor(51, 65, 85), 1.0));
             p.setBrush(node.isSequenceMode() ? QColor(30, 24, 52) : QColor(24, 30, 42));
@@ -1229,7 +1227,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             };
 
             float optY = seqBox.top() + 30.0f;
-            for (size_t i = 0; i < seqOpts.size(); ++i) {
+            for (size_t i = 0; node.isSequenceMode() && i < seqOpts.size(); ++i) {
                 QRectF oChk(seqBox.left() + 10.0f, optY + (i * 24.0f) + 4.0f, 13.0f, 13.0f);
                 p.setPen(QPen(QColor(99, 102, 241), 1.0));
                 p.setBrush(seqOpts[i].checked ? QColor(124, 58, 237) : QColor(15, 23, 42));
@@ -1475,7 +1473,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
 
             p.setFont(makeNodeFont(8.5f, QFont::Bold));
             p.setPen(Qt::white);
-            p.drawText(runBtn, Qt::AlignCenter, "▶ Run Selected");
+            p.drawText(runBtn, Qt::AlignCenter, node.isGenerating() ? "■ Stop" : (node.isSequenceMode() ? "▶ Run Selected" : "▶ Generate Image"));
 
             // Trash clear button on far right
             QRectF botTrash(rightX + rightW - 30.0f, botCtrlY + 5.0f, 24.0f, 30.0f);
@@ -1566,6 +1564,13 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
                     p.setFont(makeNodeFont(6.5f, QFont::Bold));
                     p.setPen(QColor(203, 213, 225));
                     p.drawText(bBadge, Qt::AlignCenter, QString::number(cardIdx + 1));
+                    const auto frameState=QString::fromStdString(node.getProperty("frame_status_"+std::to_string(cardIdx),""));
+                    if(!frameState.isEmpty()) {
+                        QRectF status(cardRect.left()+2,cardRect.bottom()-16,cardRect.width()-26,14);
+                        p.setPen(Qt::NoPen);p.setBrush(QColor(15,23,42,220));p.drawRoundedRect(status,2,2);
+                        p.setPen(frameState=="failed" ? QColor(248,113,113) : frameState=="done" ? QColor(52,211,153) : QColor(250,204,21));
+                        p.drawText(status,Qt::AlignCenter,frameState);
+                    }
                 }
             }
 

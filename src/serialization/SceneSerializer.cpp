@@ -92,6 +92,7 @@ QByteArray SceneSerializer::serializeToByteArray(
                 entObj["pinned"] = node->isPinned();
                 auto strings=[](const auto& values) { QJsonArray a; for(const auto& v:values) a.append(QString::fromStdString(v)); return a; };
                 entObj["editorInputImages"] = strings(node->getEditorInputImages());
+                entObj["editorInputImagesB"] = strings(node->getEditorInputImagesB());
                 entObj["editorOutputImages"] = strings(node->getEditorOutputImages());
                 entObj["generatedSlicePaths"] = strings(node->getGeneratedSlicePaths());
                 entObj["historyOutputs"] = strings(node->getHistoryOutputs());
@@ -212,6 +213,7 @@ bool SceneSerializer::deserializeFromByteArray(
                     node->setPinned(entObj["pinned"].toBool(false));
                     auto strings=[](const QJsonArray& a) { std::vector<std::string> values; for(const auto& v:a) values.push_back(v.toString().toStdString()); return values; };
                     node->setEditorInputImages(strings(entObj["editorInputImages"].toArray()));
+                    node->setEditorInputImagesB(strings(entObj["editorInputImagesB"].toArray()));
                     node->setEditorOutputImages(strings(entObj["editorOutputImages"].toArray()));
                     node->setGeneratedSlicePaths(strings(entObj["generatedSlicePaths"].toArray()));
                     for(const auto& v:entObj["historyOutputs"].toArray()) node->addHistoryOutput(v.toString().toStdString());

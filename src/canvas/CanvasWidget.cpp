@@ -8,6 +8,7 @@
 #include "../commands/ConnectionCommands.h"
 #include "../debug/BenchmarkGenerator.h"
 #include "../app/NodeInspectorDialog.h"
+#include "../app/ImageEditorSettingsDialog.h"
 #include "../app/ImageViewerModal.h"
 #include "../app/ImageEditorModal.h"
 #include "../app/StyledTooltip.h"
@@ -53,6 +54,7 @@
 #include <QPlainTextEdit>
 #include "../services/GeminiClient.h"
 #include "../services/BatchImageService.h"
+#include "../services/ImageEditorPlan.h"
 #include "../services/GraphExecutionEngine.h"
 
 namespace UI {
@@ -593,8 +595,7 @@ void CanvasWidget::generateImageEditorForNode(const std::shared_ptr<Canvas::Node
         for(const auto& id:ids) queue.cancel(id);
         return;
     }
-    QStringList imagesA,imagesB,texts;
-    std::map<int,QString> framePrompts;
+    Services::EditorInputs gathered; auto& imagesA=gathered.imagesA; auto& imagesB=gathered.imagesB;
     std::vector<std::shared_ptr<Canvas::ConnectionEntity>> inputs;
     for(const auto& [id,c]:m_scene.getAllConnections()) if(c && c->getToNodeId()==node->getId()) inputs.push_back(c);
     std::sort(inputs.begin(),inputs.end(),[](const auto& a,const auto& b){ return a->getId()<b->getId(); });
@@ -603,52 +604,19 @@ void CanvasWidget::generateImageEditorForNode(const std::shared_ptr<Canvas::Node
         if(!source) continue;
         if(c->getDataType()==Canvas::PortDataType::Text || c->getDataType()==Canvas::PortDataType::Prompt) {
             const QString text=QString::fromStdString(source->getContentText());
-            const auto doc=QJsonDocument::fromJson(text.toUtf8());
-            if(doc.isArray() || doc.isObject()) {
-                auto readPrompts=[&framePrompts](const QJsonArray& arr) {
-                    int i=0;
-                    for(const auto& p:arr) { const auto o=p.toObject(); const int frame=o["frameNumber"].toInt(i+1)-1;
-                        if(!o["prompt"].toString().isEmpty()) framePrompts[frame]=o["prompt"].toString(); ++i; }
-                };
-                if(doc.isArray()) readPrompts(doc.array());
-                else { readPrompts(doc.object()["sourcePrompts"].toArray()); readPrompts(doc.object()["modifiedPrompts"].toArray()); }
-            } else if(!text.trimmed().isEmpty()) texts<<text;
+            Services::ImageEditorPlan::addPromptInput(gathered,text);
         } else if(c->getDataType()==Canvas::PortDataType::Image) {
             QStringList paths;
-            if(source->getKind()==Canvas::NodeKind::ImageEditor) for(const auto& p:source->getEditorOutputImages()) if(!p.empty()) paths<<QString::fromStdString(p);
-            if(paths.isEmpty()) for(const auto& p:source->getGeneratedSlicePaths()) if(!p.empty()) paths<<QString::fromStdString(p);
+            if(source->getKind()==Canvas::NodeKind::ImageEditor) for(const auto& p:source->getEditorOutputImages()) paths<<QString::fromStdString(p);
+            if(paths.isEmpty()) for(const auto& p:source->getGeneratedSlicePaths()) paths<<QString::fromStdString(p);
             if(paths.isEmpty()) paths<<QString::fromStdString(source->getOutputImagePath().empty()?source->getImagePathA():source->getOutputImagePath());
             auto& dest=c->getToPortId()=="in_image_b"?imagesB:imagesA;
-            for(const auto& p:paths) if(!p.isEmpty()) dest<<p;
+            for(const auto& p:paths) if(c->getToPortId()!="in_image_b" || !p.isEmpty()) dest<<p;
         }
     }
-    for(int i=0;i<int(node->getEditorInputImages().size());++i) if(node->isEditorInputChecked(i)) imagesA<<QString::fromStdString(node->getEditorInputImages()[i]);
-    if(imagesA.isEmpty() && !node->getImagePathA().empty()) imagesA<<QString::fromStdString(node->getImagePathA());
-    if(!node->getImagePathB().empty()) imagesB<<QString::fromStdString(node->getImagePathB());
-    struct Frame { int index; Services::ImageRequest request; };
-    std::vector<Frame> frames;
-    int count=node->isSequenceMode()?node->getSequenceFrameCount():1;
-    for(int i=0;i<count;++i) {
-        if(node->isSequenceMode() && (!node->isEditorOutputChecked(i) || i<node->getEditorRangeStart()-1 || i>=node->getEditorRangeEnd())) continue;
-        Services::ImageRequest r;
-        r.owner=m_documentId+":"+QString::number(node->getId());
-        r.nodeTitle=QString::fromStdString(node->getTitle())+QString(" / Frame %1").arg(i+1);
-        r.model=QString::fromStdString(node->getModel()); r.aspectRatio=QString::fromStdString(node->getAspectRatio()); r.resolution=QString::fromStdString(node->getResolution());
-        r.maskPath=QString::fromStdString(node->getProperty("editor_mask_path","")); r.outpaint=node->getProperty("enable_outpainting","0")=="1";
-        QString base=QString::fromStdString(node->getContentText());
-        if((node->isSequentialPromptMode() || node->isSequentialEditingWithPrompts()) && framePrompts.contains(i)) base=framePrompts[i];
-        QStringList prompts=texts; if(!base.trimmed().isEmpty()) prompts.prepend(base); r.prompt=prompts.join(", ");
-        if(r.prompt.trimmed().isEmpty()) { emit statusMessageChanged("Enter or connect an image editing prompt."); return; }
-        if(!node->isSequenceMode()) { r.images=imagesA; r.images<<imagesB; }
-        else if(node->isSequentialEditingWithPrompts()) r.images=imagesB;
-        else {
-            if(i<imagesA.size()) r.images<<imagesA[i]; else if(imagesA.size()==1) r.images<<imagesA.first();
-            if(node->isSequentialCombinationMode()) r.images<<imagesB;
-            if(r.images.isEmpty() && !imagesA.isEmpty()) continue;
-        }
-        frames.push_back({i,r});
-    }
-    if(frames.empty()) { emit statusMessageChanged("No frames selected for generation."); return; }
+    const auto plan=Services::ImageEditorPlan::build(*node,std::move(gathered),m_documentId);
+    if(!plan.error.isEmpty()) {emit statusMessageChanged(plan.error);return;}
+    const auto& frames=plan.frames;
     if(node->isBatchApiMode()) {
         QVector<Services::BatchImageItem> items;
         for(const auto& frame:frames) { Services::BatchImageItem item;item.key=QString("frame-%1").arg(frame.index);item.frame=frame.index;item.request=frame.request;items.push_back(item); }
@@ -683,18 +651,14 @@ void CanvasWidget::generateImageEditorForNode(const std::shared_ptr<Canvas::Node
     QStringList ids;
     for(const auto& frame:frames) {
         node->setProperty("frame_status_"+std::to_string(frame.index),"queued");
-        const auto id=Services::GeminiClient::instance().submitImage(frame.request,
+        const auto id=Services::GeminiClient::instance().submitImage([&]{auto request=frame.request;request.generationToken=token;return request;}(),
             [guard,node,index=frame.index,remaining,failures,origin,token](bool ok,const QString& path,const QString& error) {
-                node->setProperty("frame_status_"+std::to_string(index),ok?"done":"failed");
+                node->setProperty("frame_status_"+std::to_string(index),ok?"done":(error=="Cancelled"?"cancelled":"failed"));
                 node->setProperty("frame_error_"+std::to_string(index),error.toStdString());
                 if(ok) {
                     auto outputs=node->getEditorOutputImages(); if(index>=int(outputs.size())) outputs.resize(index+1);
                     outputs[index]=path.toStdString(); node->setEditorOutputImages(outputs);
                     node->setOutputImagePath(path.toStdString()); node->addHistoryOutput(path.toStdString());
-                    if(node->isAutoDownload()) {
-                        const auto dir=QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)+"/PromptModifier2"; QDir().mkpath(dir);
-                        QFile::copy(path,dir+"/"+QFileInfo(path).fileName());
-                    }
                 } else ++*failures;
                 if(--*remaining==0) { node->setGenerating(false); node->setProperty("active_task_ids",""); }
                 node->markDirty();
@@ -1401,7 +1365,6 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                             auto inImgs = hitNode->getEditorInputImages();
                             std::string existingPath = (slotIdx < static_cast<int>(inImgs.size())) ? inImgs[slotIdx] : "";
                             if (existingPath.empty() && slotIdx == 0) existingPath = hitNode->getImagePathA();
-                            if (existingPath.empty() && slotIdx == 1) existingPath = hitNode->getImagePathB();
 
                             if (!existingPath.empty() && QFile::exists(QString::fromStdString(existingPath))) {
                                 hitNode->setSelectedSourceFrameIndex(slotIdx);
@@ -1441,13 +1404,14 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 
                         // (D) Sequence Mode Box
                         float seqBoxY = batchBoxY + batchBoxH + 8.0f;
-                        float seqBoxH = 112.0f;
+                        float seqBoxH = hitNode->isSequenceMode() ? 112.0f : 52.0f;
                         if (localY >= seqBoxY && localY <= seqBoxY + seqBoxH) {
+                            if (hitNode->isGenerating()) return;
                             if (localY <= seqBoxY + 28.0f) {
                                 // Toggle Sequence Mode switch
                                 hitNode->setSequenceMode(!hitNode->isSequenceMode());
                                 emit statusMessageChanged(hitNode->isSequenceMode() ? "Sequence Mode enabled" : "Sequence Mode disabled");
-                            } else {
+                            } else if (hitNode->isSequenceMode()) {
                                 float optY = seqBoxY + 30.0f;
                                 if (localY >= optY && localY < optY + 24.0f) {
                                     hitNode->setSequentialCombinationMode(!hitNode->isSequentialCombinationMode());
@@ -1456,6 +1420,10 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                 } else if (localY >= optY + 48.0f && localY <= optY + 72.0f) {
                                     hitNode->setSequentialEditingWithPrompts(!hitNode->isSequentialEditingWithPrompts());
                                 }
+                            }
+                            if (hitNode->isSequentialEditingWithPrompts()) {
+                                hitNode->setSequentialCombinationMode(false);
+                                hitNode->setSequentialPromptMode(true);
                             }
                             hitNode->markDirty();
                             m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
@@ -3342,10 +3310,14 @@ void CanvasWidget::refreshAllNodes() {
 void CanvasWidget::openNodeInspector(std::shared_ptr<Canvas::NodeEntity> node) {
     if (!node) return;
 
-    auto* dlg = new NodeInspectorDialog(node, this);
+    QDialog* dlg = node->getKind() == Canvas::NodeKind::ImageEditor
+        ? static_cast<QDialog*>(new UI::ImageEditorSettingsDialog(node, this))
+        : static_cast<QDialog*>(new NodeInspectorDialog(node, this));
     dlg->setAttribute(Qt::WA_DeleteOnClose);
     dlg->setModal(false);
     connect(dlg, &QDialog::accepted, this, [this, node]() {
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
         emit statusMessageChanged(QString("Updated node: %1").arg(QString::fromStdString(node->getTitle())));
     });
     dlg->show();

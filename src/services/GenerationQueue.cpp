@@ -15,7 +15,7 @@ namespace Services {
 namespace {
 QJsonObject encode(const GenerationTask& t) {
     return {{"id",t.id},{"node",t.node},{"model",t.model},{"kind",t.kind},{"prompt",t.prompt},
-        {"output",t.output},{"error",t.error},{"state",int(t.state)},{"owner",t.owner},
+        {"output",t.output},{"error",t.error},{"state",int(t.state)},{"owner",t.owner},{"frame",t.frame},{"generationToken",t.generationToken},
         {"created",t.created.toString(Qt::ISODateWithMs)}, {"started",t.started.toString(Qt::ISODateWithMs)},
         {"finished",t.finished.toString(Qt::ISODateWithMs)}};
 }
@@ -23,7 +23,7 @@ GenerationTask decode(const QJsonObject& o) {
     GenerationTask t;
     t.id=o["id"].toString(); t.node=o["node"].toString(); t.model=o["model"].toString();
     t.kind=o["kind"].toString(); t.prompt=o["prompt"].toString(); t.output=o["output"].toString(); t.error=o["error"].toString();
-    t.owner=o["owner"].toString();
+    t.owner=o["owner"].toString();t.frame=o["frame"].toInt();t.generationToken=o["generationToken"].toString();
     const int s=o["state"].toInt(int(TaskState::Interrupted));
     t.state=s>=0 && s<=int(TaskState::Interrupted) ? TaskState(s) : TaskState::Interrupted;
     t.created=QDateTime::fromString(o["created"].toString(),Qt::ISODateWithMs);

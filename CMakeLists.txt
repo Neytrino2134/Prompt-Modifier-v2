@@ -53,6 +53,8 @@ set(SOURCES
     src/app/WelcomeScreenDialog.cpp
     src/app/NodeInspectorDialog.h
     src/app/NodeInspectorDialog.cpp
+    src/app/ImageEditorSettingsDialog.h
+    src/app/ImageEditorSettingsDialog.cpp
     src/app/ImageEditorModal.h
     src/app/ImageEditorModal.cpp
     src/app/LeftToolsPanel.h
@@ -102,6 +104,10 @@ set(SOURCES
     src/services/GenerationQueue.cpp
     src/services/BatchImageService.h
     src/services/BatchImageService.cpp
+    src/services/ImageEditorPlan.h
+    src/services/ImageEditorPlan.cpp
+    src/services/ImageProcessing.h
+    src/services/ImageProcessing.cpp
     src/services/GeminiClient.cpp
     src/services/GraphExecutionEngine.h
     src/services/GraphExecutionEngine.cpp
@@ -144,6 +150,8 @@ if(BUILD_TESTING)
         src/services/GeminiClient.cpp src/services/GeminiClient.h
         src/services/GenerationQueue.cpp src/services/GenerationQueue.h
         src/services/BatchImageService.cpp src/services/BatchImageService.h
+        src/services/ImageEditorPlan.h src/services/ImageEditorPlan.cpp
+        src/services/ImageProcessing.h src/services/ImageProcessing.cpp
         src/services/LogService.cpp src/services/LogService.h
         src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp src/canvas/NodeEntity.cpp
         src/canvas/NodeFactory.cpp src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp

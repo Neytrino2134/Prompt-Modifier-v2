@@ -8,7 +8,8 @@
 namespace Services {
 enum class TaskState { Queued, Running, Completed, Failed, Cancelled, Interrupted };
 struct GenerationTask {
-    QString id, node, model, kind, prompt, output, error, owner;
+    QString id, node, model, kind, prompt, output, error, owner, generationToken;
+    int frame{0};
     QDateTime created, started, finished;
     TaskState state{TaskState::Queued};
 };

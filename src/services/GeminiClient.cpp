@@ -1,5 +1,6 @@
 #include "GeminiClient.h"
 #include "LogService.h"
+#include "ImageProcessing.h"
 #include <QSettings>
 #include <QDir>
 #include <QFile>
@@ -399,9 +400,14 @@ QJsonObject GeminiClient::buildImagePayload(const ImageRequest& r, QString* erro
     if(r.prompt.trimmed().isEmpty()) return fail("Image prompt cannot be empty.");
     if(r.images.size()>14) return fail("Too many reference images (maximum 14).");
     QJsonArray parts;
-    auto appendImage=[&parts](const QString& path) {
+    QSize primarySize;
+    auto appendImage=[&parts,&r,&primarySize](const QString& path,bool mask=false) {
         QImage image(path);
         if(image.isNull()) return false;
+        if(mask && image.size()!=primarySize)return false;
+        if(!mask && primarySize.isEmpty())primarySize=image.size();
+        if(r.fitImages)image=ImageProcessing::fitAspect(image,r.aspectRatio,mask);
+        if(image.isNull())return false;
         QByteArray bytes; QBuffer buffer(&bytes); buffer.open(QIODevice::WriteOnly);
         if(!image.save(&buffer,"PNG")) return false;
         parts.append(QJsonObject{{"inlineData",QJsonObject{{"mimeType","image/png"},{"data",QString::fromLatin1(bytes.toBase64())}}}});
@@ -412,9 +418,12 @@ QJsonObject GeminiClient::buildImagePayload(const ImageRequest& r, QString* erro
     if(!r.maskPath.isEmpty()) {
         if(r.images.isEmpty()) return fail("A mask requires a source image.");
         parts.append(QJsonObject{{"text","The next image is an edit selection mask, not a style reference. White marks the editable region; black marks areas to preserve. Apply the requested change only inside the white region."}});
-        if(!appendImage(r.maskPath)) return fail("Cannot decode mask: "+r.maskPath);
+        if(!appendImage(r.maskPath,true)) return fail("Mask must be readable and match source image dimensions: "+r.maskPath);
     }
-    if(r.outpaint) prompt+=" Expand the canvas seamlessly preserving the original subject and lighting.";
+    if(r.outpaint) {
+        if(r.outpaintPrompt.isEmpty())prompt+=" Expand the canvas seamlessly preserving the original subject and lighting.";
+        else {prompt=r.outpaintPrompt;prompt.replace("{main_prompt}",r.prompt);}
+    }
     parts.append(QJsonObject{{"text",prompt}});
     QJsonObject config{{"responseModalities",QJsonArray{"TEXT","IMAGE"}}};
     QJsonObject imageConfig;
@@ -429,7 +438,7 @@ QString GeminiClient::submitImage(const ImageRequest& request, GenerationQueue::
     ImageRequest r=request;
     if(r.model.isEmpty() || r.model=="imagen-3.0-generate-002") r.model="gemini-2.5-flash-image";
     GenerationTask t; t.node=r.nodeTitle; t.model=r.model; t.prompt=r.prompt;
-    t.owner=r.owner;
+    t.owner=r.owner;t.frame=r.frame;t.generationToken=r.generationToken;
     t.kind=r.images.isEmpty()?"Image generation":(!r.maskPath.isEmpty()?"Masked editing":"Image editing");
     return GenerationQueue::instance().enqueue(t,[this,r](GenerationQueue::Done done) {
         return dispatchImage(r,std::move(done));
@@ -449,7 +458,7 @@ GenerationQueue::Cancel GeminiClient::dispatchImage(const ImageRequest& r, Gener
     req.setTransferTimeout(180000);
     emit requestStarted("Image generation / editing");
     QNetworkReply* reply=m_nam.post(req,QJsonDocument(payload).toJson(QJsonDocument::Compact));
-    connect(reply,&QNetworkReply::finished,this,[this,reply,callback] {
+    connect(reply,&QNetworkReply::finished,this,[this,reply,callback,r] {
         const QByteArray bytes=reply->readAll(); const auto doc=QJsonDocument::fromJson(bytes);
         const auto obj=doc.object(); reply->deleteLater();
         QString error;
@@ -463,11 +472,9 @@ GenerationQueue::Cancel GeminiClient::dispatchImage(const ImageRequest& r, Gener
                     QImage image=QImage::fromData(raw);
                     if(image.isNull()) continue;
                     const QString path=getOutputDir()+"/image_"+QUuid::createUuid().toString(QUuid::WithoutBraces)+".png";
-                    QSaveFile file(path);
-                    if(file.open(QIODevice::WriteOnly) && image.save(&file,"PNG") && file.commit()) {
+                    if(ImageProcessing::saveResult(image,r,path,&error)) {
                         emit requestFinished("Image generation / editing",true); callback(true,path,{}); return;
                     }
-                    error="Cannot save generated image: "+file.errorString();
                 }
             }
             if(error.isEmpty()) error="No valid image returned. "+obj["promptFeedback"].toObject()["blockReason"].toString();

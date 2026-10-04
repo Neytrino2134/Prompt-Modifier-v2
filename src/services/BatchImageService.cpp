@@ -1,4 +1,5 @@
 #include "BatchImageService.h"
+#include "ImageProcessing.h"
 #include <QStandardPaths>
 #include <QSaveFile>
 #include <QFile>
@@ -181,8 +182,7 @@ void BatchImageService::consume(const QString& id,const QJsonObject& response) {
             QImage image=QImage::fromData(QByteArray::fromBase64(data["data"].toString().toLatin1()));
             if(image.isNull() || !item.output.isEmpty()) continue;
             const QString path=dir+"/batch_"+QUuid::createUuid().toString(QUuid::WithoutBraces)+".png";
-            QSaveFile file(path); if(file.open(QIODevice::WriteOnly) && image.save(&file,"PNG") && file.commit()) item.output=path;
-            else item.error="Cannot save batch image.";
+            if(ImageProcessing::saveResult(image,item.request,path,&item.error)) item.output=path;
         }
         if(item.output.isEmpty() && item.error.isEmpty()) item.error="Batch response has no image for key "+item.key;
         delivered.push_back(item);
@@ -211,7 +211,7 @@ void BatchImageService::cancel(const QString& id) {
 void BatchImageService::persist() {
     QJsonArray jobs;
     for(const auto& j:m_jobs) {
-        QJsonArray items; for(const auto& i:j.items) items.append(QJsonObject{{"key",i.key},{"frame",i.frame},{"prompt",i.request.prompt},{"model",i.request.model},{"output",i.output},{"error",i.error}});
+        QJsonArray items; for(const auto& i:j.items) items.append(QJsonObject{{"key",i.key},{"frame",i.frame},{"prompt",i.request.prompt},{"model",i.request.model},{"aspectRatio",i.request.aspectRatio},{"resolution",i.request.resolution},{"crop169",i.request.crop169},{"autoSave",i.request.autoSave},{"output",i.output},{"error",i.error}});
         jobs.append(QJsonObject{{"id",j.id},{"remoteName",j.remoteName},{"title",j.title},{"state",j.state},{"error",j.error},{"created",j.created.toString(Qt::ISODateWithMs)},{"items",items},
             {"document",j.document},{"nodeId",QString::number(j.nodeId)},{"originToken",j.originToken}});
     }
@@ -227,7 +227,7 @@ void BatchImageService::load() {
         j.id=o["id"].toString(); j.remoteName=o["remoteName"].toString(); j.title=o["title"].toString(); j.state=o["state"].toString(); j.error=o["error"].toString();j.created=QDateTime::fromString(o["created"].toString(),Qt::ISODateWithMs);
         j.document=o["document"].toString();j.nodeId=o["nodeId"].toString().toULongLong();j.originToken=o["originToken"].toString();
         if(j.remoteName.isEmpty() && !terminal(j.state)) { j.state="Interrupted";j.error="Submission acknowledgement was not saved; not automatically repeated."; }
-        for(const auto& p:o["items"].toArray()) { const auto a=p.toObject(); BatchImageItem i;i.key=a["key"].toString();i.frame=a["frame"].toInt();i.request.prompt=a["prompt"].toString();i.request.model=a["model"].toString();i.output=a["output"].toString();i.error=a["error"].toString();j.items.push_back(i); }
+        for(const auto& p:o["items"].toArray()) { const auto a=p.toObject(); BatchImageItem i;i.key=a["key"].toString();i.frame=a["frame"].toInt();i.request.prompt=a["prompt"].toString();i.request.model=a["model"].toString();i.request.frame=i.frame;i.request.aspectRatio=a["aspectRatio"].toString("Auto");i.request.resolution=a["resolution"].toString("1K");i.request.crop169=a["crop169"].toBool();i.request.autoSave=a["autoSave"].toBool();i.output=a["output"].toString();i.error=a["error"].toString();j.items.push_back(i); }
         if(!j.id.isEmpty()) m_jobs.push_back(j);
     }
 }

@@ -1,0 +1,75 @@
+#include "ImageEditorPlan.h"
+#include <QJsonDocument>
+#include <QJsonArray>
+#include <QJsonObject>
+
+namespace Services {
+void ImageEditorPlan::addPromptInput(EditorInputs& inputs,const QString& text) {
+    const auto doc=QJsonDocument::fromJson(text.toUtf8()); bool recognized=false;
+    auto read=[&](const QJsonArray& array) {
+        int position=0;
+        for(const auto& value:array) {
+            const auto o=value.toObject();const int index=o["frameNumber"].toInt(position+1)-1;++position;
+            if(index>=0 && index<1024 && o["prompt"].isString()) {inputs.framePrompts[index]=o["prompt"].toString();recognized=true;}
+        }
+    };
+    if(doc.isArray()) read(doc.array());
+    if(doc.isObject()) {
+        auto o=doc.object();read(o["sourcePrompts"].toArray());read(o["modifiedPrompts"].toArray());
+        if(o["type"].toString()=="script-prompt-modifier-data") read(o.contains("finalPrompts")?o["finalPrompts"].toArray():o["prompts"].toArray());
+    }
+    if(!recognized && !text.trimmed().isEmpty()) inputs.text<<text;
+}
+EditorPlan ImageEditorPlan::build(const Canvas::NodeEntity& node,EditorInputs inputs,const QString& document) {
+    EditorPlan plan;
+    // Never compact unchecked entries: their original index is also the output frame index.
+    const int connectedCount=int(inputs.imagesA.size());
+    for(const auto& p:node.getEditorInputImages()) inputs.imagesA<<QString::fromStdString(p);
+    if(inputs.imagesA.isEmpty() && !node.getImagePathA().empty()) inputs.imagesA<<QString::fromStdString(node.getImagePathA());
+    for(const auto& p:node.getEditorInputImagesB()) inputs.imagesB<<QString::fromStdString(p);
+    if(inputs.imagesB.isEmpty() && !node.getImagePathB().empty()) inputs.imagesB<<QString::fromStdString(node.getImagePathB());
+    auto selected=[&](int index){return index<connectedCount || node.isEditorInputChecked(index-connectedCount);};
+    QMap<int,QString> localPrompts;
+    const auto local=QJsonDocument::fromJson(QString::fromStdString(node.getProperty("editor_frame_prompts","{}")).toUtf8()).object();
+    for(auto it=local.begin();it!=local.end();++it) {bool ok=false;int index=it.key().toInt(&ok);if(ok && index>=0)localPrompts[index]=it.value().toString();}
+    const int count=node.isSequenceMode()?node.getSequenceFrameCount():1;
+    for(int index=0;index<count;++index) {
+        if(node.isSequenceMode() && (!node.isEditorOutputChecked(index) || index<node.getEditorRangeStart()-1 || index>=node.getEditorRangeEnd())) continue;
+        if(node.isSequenceMode() && !node.isSequentialEditingWithPrompts() && !inputs.imagesA.isEmpty()) {
+            const int sourceIndex=index<inputs.imagesA.size()?index:(inputs.imagesA.size()==1?0:-1);
+            if(sourceIndex<0 || !selected(sourceIndex) || inputs.imagesA[sourceIndex].isEmpty())continue;
+        }
+        ImageRequest r;r.nodeTitle=QString::fromStdString(node.getTitle())+QString(" / Frame %1").arg(index+1);
+        r.owner=document+":"+QString::number(node.getId());r.frame=index;
+        r.model=QString::fromStdString(node.getModel());r.aspectRatio=QString::fromStdString(node.getAspectRatio());r.resolution=QString::fromStdString(node.getResolution());
+        r.fitImages=node.getProperty("enable_aspect_ratio","0")=="1";r.crop169=node.getProperty("auto_crop_169","0")=="1";
+        r.autoSave=node.isAutoDownload();r.maskPath=QString::fromStdString(node.getProperty("editor_mask_path",""));
+        r.outpaint=node.getProperty("enable_outpainting",node.getProperty("outpaint","false"))=="1" || node.getProperty("outpaint","false")=="true";
+        r.outpaintPrompt=QString::fromStdString(node.getProperty("outpainting_prompt","{main_prompt}. Fill the white areas to naturally expand the original scene."));
+        QString base=QString::fromStdString(node.getContentText());
+        if(node.isSequenceMode() && (node.isSequentialPromptMode() || node.isSequentialEditingWithPrompts())) {
+            if(inputs.framePrompts.contains(index)) base=inputs.framePrompts[index];
+            else if(localPrompts.contains(index)) base=localPrompts[index];
+        }
+        QStringList prompts=inputs.text;if(!base.trimmed().isEmpty())prompts.prepend(base);r.prompt=prompts.join(", ");
+        if(r.prompt.trimmed().isEmpty()) {plan.frames.clear();plan.error="Enter or connect a prompt for the selected frames.";return plan;}
+        if(!node.isSequenceMode()) {
+            for(int i=0;i<inputs.imagesA.size();++i) if(selected(i) && !inputs.imagesA[i].isEmpty()) r.images<<inputs.imagesA[i];
+            r.images<<inputs.imagesB;
+        } else if(node.isSequentialEditingWithPrompts()) r.images=inputs.imagesB;
+        else {
+            if(index<inputs.imagesA.size()) {
+                if(!selected(index))continue;
+                if(inputs.imagesA[index].isEmpty())continue;
+                r.images<<inputs.imagesA[index];
+            } else if(inputs.imagesA.size()==1 && selected(0)) r.images<<inputs.imagesA.first();
+            else if(!inputs.imagesA.isEmpty())continue;
+            if(node.isSequentialCombinationMode())r.images<<inputs.imagesB;
+        }
+        if(r.images.size()>14) {plan.frames.clear();plan.error="At most 14 images may be used for one frame.";return plan;}
+        plan.frames.push_back({index,r});
+    }
+    if(plan.frames.isEmpty())plan.error="No frames selected for generation.";
+    return plan;
+}
+}

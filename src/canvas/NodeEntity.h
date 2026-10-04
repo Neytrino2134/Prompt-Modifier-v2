@@ -361,6 +361,8 @@ public:
     void clearEditorInputImages() { m_editorInputImages.clear(); markDirty(); }
 
     const std::vector<std::string>& getEditorOutputImages() const { return m_editorOutputImages; }
+    const std::vector<std::string>& getEditorInputImagesB() const { return m_editorInputImagesB; }
+    void setEditorInputImagesB(const std::vector<std::string>& imgs) { m_editorInputImagesB=imgs; markDirty(); }
     void setEditorOutputImages(const std::vector<std::string>& imgs) { m_editorOutputImages = imgs; markDirty(); }
     void addEditorOutputImage(const std::string& img) { m_editorOutputImages.push_back(img); markDirty(); }
     void clearEditorOutputImages() { m_editorOutputImages.clear(); markDirty(); }
@@ -451,6 +453,7 @@ protected:
     std::vector<std::string> m_generatedSlicePaths;
     std::vector<std::string> m_editorInputImages;
     std::vector<std::string> m_editorOutputImages;
+    std::vector<std::string> m_editorInputImagesB;
 
     std::unordered_map<std::string, std::string> m_properties;
     uint32_t m_version{0};

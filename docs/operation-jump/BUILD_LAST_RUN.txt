@@ -2,51 +2,11 @@
 -- Configuring done (0.2s)
 -- Generating done (0.1s)
 -- Build files have been written to: D:/Projects/Prompt-Modifier-v2-Codex/build-jump
-[1/6] Automatic MOC and UIC for target PromptModifier2
-[2/6] Building CXX object CMakeFiles\PromptModifier2.dir\src\services\GraphExecutionEngine.cpp.obj
-[3/6] Building CXX object CMakeFiles\PromptModifier2.dir\PromptModifier2_autogen\mocs_compilation.cpp.obj
-[4/6] Building CXX object CMakeFiles\PromptModifier2.dir\src\app\MainWindow.cpp.obj
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(540): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(541): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(543): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(544): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(548): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(552): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(553): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(555): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(556): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(557): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(558): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(559): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(596): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(597): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(598): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(599): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(600): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(602): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(610): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(618): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(633): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(656): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(662): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(677): warning C4996: 'QMenu::addAction': Use addAction(text, shortcut, object, slot) instead.
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(773): warning C4458: объявление "data" скрывает член класса
-D:\Qt\6.8.2\msvc2022_64\include\QtWidgets/qwidget.h(781): note:  см. объявление "QWidget::data"
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(818): warning C4458: объявление "data" скрывает член класса
-D:\Qt\6.8.2\msvc2022_64\include\QtWidgets/qwidget.h(781): note:  см. объявление "QWidget::data"
-D:\Projects\Prompt-Modifier-v2-Codex\src\app\MainWindow.cpp(843): warning C4458: объявление "data" скрывает член класса
-D:\Qt\6.8.2\msvc2022_64\include\QtWidgets/qwidget.h(781): note:  см. объявление "QWidget::data"
-[5/6] Building CXX object CMakeFiles\PromptModifier2.dir\src\canvas\CanvasWidget.cpp.obj
-D:\Projects\Prompt-Modifier-v2-Codex\src\canvas\CanvasWidget.cpp(1768): warning C4456: объявление "nw" скрывает предыдущее локальное объявление
-D:\Projects\Prompt-Modifier-v2-Codex\src\canvas\CanvasWidget.cpp(1056): note:  см. объявление "nw"
-D:\Projects\Prompt-Modifier-v2-Codex\src\canvas\CanvasWidget.cpp(2117): warning C4456: объявление "nw" скрывает предыдущее локальное объявление
-D:\Projects\Prompt-Modifier-v2-Codex\src\canvas\CanvasWidget.cpp(1056): note:  см. объявление "nw"
-D:\Projects\Prompt-Modifier-v2-Codex\src\canvas\CanvasWidget.cpp(2268): warning C4456: объявление "nw" скрывает предыдущее локальное объявление
-D:\Projects\Prompt-Modifier-v2-Codex\src\canvas\CanvasWidget.cpp(1056): note:  см. объявление "nw"
-D:\Projects\Prompt-Modifier-v2-Codex\src\canvas\CanvasWidget.cpp(3982): warning C4458: объявление "data" скрывает член класса
-D:\Qt\6.8.2\msvc2022_64\include\QtWidgets\qwidget.h(781): note:  см. объявление "QWidget::data"
-D:\Projects\Prompt-Modifier-v2-Codex\src\canvas\CanvasWidget.cpp(3993): warning C4458: объявление "data" скрывает член класса
-D:\Qt\6.8.2\msvc2022_64\include\QtWidgets\qwidget.h(781): note:  см. объявление "QWidget::data"
+[1/8] Automatic MOC and UIC for target ImageContractTests
+[2/7] Automatic MOC and UIC for target PromptModifier2
+[3/6] Building CXX object CMakeFiles\ImageContractTests.dir\src\services\ImageEditorPlan.cpp.obj
+[4/6] Building CXX object CMakeFiles\PromptModifier2.dir\src\services\ImageEditorPlan.cpp.obj
+[5/6] Linking CXX executable ImageContractTests.exe
 [6/6] Linking CXX executable PromptModifier2.exe; Running windeployqt to copy required Qt DLLs...
 Warning: Translations will not be available due to the following error.
 Cannot open D:/Qt/6.8.2/msvc2022_64/translations/catalogs.json
@@ -89,12 +49,12 @@ qcertonlybackend.dll is up to date.
 qschannelbackend.dll is up to date.
 Test project D:/Projects/Prompt-Modifier-v2-Codex/build-jump
     Start 1: generation_queue_lifecycle
-1/3 Test #1: generation_queue_lifecycle .......   Passed    0.04 sec
+1/3 Test #1: generation_queue_lifecycle .......   Passed    0.07 sec
     Start 2: image_and_document_contracts
 2/3 Test #2: image_and_document_contracts .....   Passed    0.03 sec
     Start 3: native_workspace_smoke
-3/3 Test #3: native_workspace_smoke ...........   Passed    2.46 sec
+3/3 Test #3: native_workspace_smoke ...........   Passed    2.58 sec
 
 100% tests passed out of 3
 
-Total Test time (real) =   2.53 sec
+Total Test time (real) =   2.68 sec

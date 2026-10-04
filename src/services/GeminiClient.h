@@ -22,6 +22,10 @@ struct ImageRequest {
     QStringList images; // References have distinct semantics from the selection mask.
     QString maskPath, nodeTitle, owner;
     bool outpaint{false};
+    bool fitImages{false}, crop169{false}, autoSave{false};
+    int frame{0};
+    QString outpaintPrompt;
+    QString generationToken;
 };
 
 class GeminiClient : public QObject {

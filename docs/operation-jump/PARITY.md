@@ -17,7 +17,7 @@ React types.ts содержит 27 NodeType. В C++ имеется отдель�
 | CHARACTER_GENERATOR | Отложено |
 | CHARACTER_CARD | Отложено |
 | IMAGE_ANALYZER | Базовый vision запрос; структурированный результат/UI ещё перенести |
-| IMAGE_EDITOR | Высший приоритет. Общая очередь/настройки/refs/mask/кадры/inline Batch подключены; полный паритет не достигнут |
+| IMAGE_EDITOR | Высший приоритет. Общая очередь, план кадров A/B, панель frame prompts/settings, mask file, crop/aspect/metadata и Batch подключены; Canvas/palette/library/undo/ZIP ещё переносить |
 | IMAGE_SEQUENCE_GENERATOR | Специализированная последовательность и outputs ещё переносить |
 | PROMPT_SEQUENCE_EDITOR | UI основы; frame data/edit/merge/export ещё сверить |
 | GEMINI_CHAT | Базовый запрос; разговор/история/системная роль/UI ещё перенести |
