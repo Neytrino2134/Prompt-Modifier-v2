@@ -171,8 +171,14 @@ void TaskQueueModal::refreshTasks() {
     m_batchTable->setRowCount(int(jobs.size()));
     for(int r=0;r<jobs.size();++r) {
         const auto& j=jobs[r];
-        QStringList values{j.id.left(8),j.title,QString::number(j.items.size()),j.state,j.error,j.remoteName};
-        for(int c=0;c<values.size();++c) { auto* item=new QTableWidgetItem(values[c]);item->setToolTip(values[c]);item->setData(Qt::UserRole,j.id);m_batchTable->setItem(r,c,item); }
+        int completed=0,failed=0;QStringList frameDetails;
+        for(const auto& frame:j.items) {
+            if(!frame.output.isEmpty())++completed;else if(!frame.error.isEmpty())++failed;
+            if(!frame.error.isEmpty())frameDetails<<QString("Frame %1: %2").arg(frame.frame+1).arg(frame.error);
+        }
+        const QString progress=QString("%1 / %2 ready%3").arg(completed).arg(j.items.size()).arg(failed?QString("; %1 failed").arg(failed):QString{});
+        QStringList values{j.id.left(8),j.title,progress,j.state,j.error,j.remoteName};
+        for(int c=0;c<values.size();++c) { auto* item=new QTableWidgetItem(values[c]);item->setToolTip(c==2 && !frameDetails.isEmpty()?frameDetails.join("\n"):values[c]);item->setData(Qt::UserRole,j.id);m_batchTable->setItem(r,c,item); }
         if(j.id==batchSelected) m_batchTable->selectRow(r);
     }
 }

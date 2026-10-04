@@ -168,6 +168,20 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME image_and_document_contracts COMMAND ImageContractTests)
     set_tests_properties(image_and_document_contracts PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_executable(BatchProtocolTests tests/BatchProtocolTests.cpp
+        src/services/BatchImageService.cpp src/services/BatchImageService.h
+        src/services/GeminiClient.cpp src/services/GeminiClient.h
+        src/services/GenerationQueue.cpp src/services/GenerationQueue.h
+        src/services/ImageProcessing.cpp src/services/ImageProcessing.h
+        src/services/LogService.cpp src/services/LogService.h)
+    target_include_directories(BatchProtocolTests PRIVATE src)
+    target_link_libraries(BatchProtocolTests PRIVATE Qt6::Core Qt6::Gui Qt6::Network)
+    if(MSVC)
+        target_compile_options(BatchProtocolTests PRIVATE /utf-8)
+        target_compile_definitions(BatchProtocolTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    endif()
+    add_test(NAME batch_http_protocol COMMAND BatchProtocolTests)
+    set_tests_properties(batch_http_protocol PROPERTIES TIMEOUT 30 ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
     add_test(NAME native_workspace_smoke COMMAND PromptModifier2 --smoke-test)
     set_tests_properties(native_workspace_smoke PROPERTIES TIMEOUT 30)
     set_tests_properties(generation_queue_lifecycle PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")

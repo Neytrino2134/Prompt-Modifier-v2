@@ -103,6 +103,7 @@ void MainWindow::setupUI() {
     m_canvasWidget = new UI::CanvasWidget(m_centralContainer);
     connect(m_canvasWidget,&UI::CanvasWidget::imageResultReady,this,&MainWindow::applyImageResult);
     connect(&Services::GenerationQueue::instance(),&Services::GenerationQueue::changed,this,[this]{restoreActiveGenerationState();m_canvasWidget->update();});
+    connect(&Services::BatchImageService::instance(),&Services::BatchImageService::storageError,this,[this](const QString& message){statusBar()->showMessage(message,15000);if(m_appHeader)m_appHeader->showToast(message,"error");});
     connect(&Services::BatchImageService::instance(),&Services::BatchImageService::changed,this,[this]{restoreActiveGenerationState();m_canvasWidget->update();});
     connect(&Services::BatchImageService::instance(),&Services::BatchImageService::itemFinished,this,
         [this](const QString& id,int frame,const QString& path,const QString&) {

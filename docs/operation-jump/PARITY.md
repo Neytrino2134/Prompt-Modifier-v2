@@ -40,7 +40,7 @@ React types.ts содержит 27 NodeType. В C++ имеется отдель�
 |---|---|
 | Image Editor | inputs A/B, checked indices, range, frame prompt merge, sequence combination/editing, outpaint, aspect fitting, auto crop169, multiple outputs, маски/инструменты, скачивание PNG с metadata, библиотека |
 | Task Queue | native IDs, узел+вкладка+кадр, FIFO/parallel/dependencies, отмена всех фаз, повтор, фильтры, состояние кадра, ошибки/429/timeouts |
-| Batch | Inline + File API, JSONL, key matching, resumed poll, retrieve/cancel/list, частичные ошибки, remote provenance, восстановление в исходный document, UI device filters/изоляция |
+| Batch | Inline/File upload, JSONL, строгие key/order matching, resume poll/retrieve/cancel, partial errors и provenance покрыты локальным HTTP suite; list/import/retry failed frames/chunking и реальные API ещё нужны |
 | History | постоянное хранилище, prompt/model/settings/time, full-size preview, поиск/фильтры, restore, download/delete/clear, thumbnail cache |
 | Документы | .pmpx все вкладки, .pmcx один канвас, безопасный legacy import, stable node type/ID, неизвестные поля, атомарная запись, autosave/backups |
 | Canvas | hit testing = render geometry, DPI/zoom, порты, move/resize/selection/pin/collapse/group, title/buttons/shortcuts, undo/redo/copy/paste |
