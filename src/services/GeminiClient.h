@@ -20,7 +20,7 @@ namespace Services {
 struct ImageRequest {
     QString prompt, model{"gemini-2.5-flash-image"}, aspectRatio{"1:1"}, resolution{"1K"};
     QStringList images; // References have distinct semantics from the selection mask.
-    QString maskPath, nodeTitle;
+    QString maskPath, nodeTitle, owner;
     bool outpaint{false};
 };
 

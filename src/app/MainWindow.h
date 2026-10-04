@@ -18,6 +18,7 @@ class MainWindow : public QMainWindow {
     Q_OBJECT
 
 public:
+    bool verifyNativeWorkspace(QString* error);
     explicit MainWindow(QWidget* parent = nullptr);
     ~MainWindow() override = default;
 
@@ -54,6 +55,12 @@ private slots:
     void onTabRenamed(const QString& tabId, const QString& newName);
 
 private:
+    QByteArray serializeWorkspace() const;
+    bool loadWorkspace(const QByteArray& data);
+    void applyImageResult(const QString& document, quint64 nodeId, int frame, const QString& path, const QString& token);
+    void restoreBatchResults();
+    void restoreActiveGenerationState();
+    QString m_projectPath;
     void setupUI();
     void createMenus();
     void applyDarkTheme();

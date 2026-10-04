@@ -35,6 +35,7 @@ public:
     void renameTab(const QString& id, const QString& newName);
     void setActiveTab(const QString& id);
     QString getActiveTabId() const { return m_activeTabId; }
+    const std::vector<ProjectTab>& tabs() const { return m_tabs; }
 
 signals:
     void tabSwitched(const QString& tabId);

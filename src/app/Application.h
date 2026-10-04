@@ -17,6 +17,7 @@ public:
     ~Application() override = default;
 
     bool initialize();
+    MainWindow* mainWindow() const { return m_mainWindow.get(); }
 
     static QString getMainFontFamily();
     static float getMainFontSize();

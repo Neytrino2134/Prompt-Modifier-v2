@@ -40,7 +40,8 @@ QByteArray SceneSerializer::serializeToByteArray(
     const Canvas::CanvasCamera& camera
 ) {
     QJsonObject root;
-    root["version"] = 2;
+    root["version"] = 3;
+    root["format"] = "PromptModifier2.Canvas";
 
     // 1. Save Camera
     QJsonObject camObj;
@@ -97,7 +98,7 @@ QByteArray SceneSerializer::serializeToByteArray(
 
                 QJsonObject propsObj;
                 for (const auto& [k, v] : node->getProperties()) {
-                    if(k=="active_task_ids" || k.starts_with("frame_status_")) continue;
+                    if(k=="active_task_ids" || k=="active_batch_id" || k.starts_with("frame_status_")) continue;
                     propsObj[QString::fromStdString(k)] = QString::fromStdString(v);
                 }
                 entObj["properties"] = propsObj;
@@ -145,6 +146,9 @@ bool SceneSerializer::deserializeFromByteArray(
     }
 
     QJsonObject root = doc.object();
+    if(!root["entities"].isArray() || !root["connections"].isArray() || !root["camera"].isObject()) return false;
+    if(root["version"].toInt()<2 || root["version"].toInt()>3) return false;
+    if(root.contains("format") && root["format"].toString()!="PromptModifier2.Canvas") return false;
     outScene.clear();
 
     // 1. Load Camera

@@ -60,7 +60,7 @@ class ImageEditorModal : public QDialog {
 
 public:
     explicit ImageEditorModal(const QString& sourceImagePath, QWidget* parent = nullptr);
-    ~ImageEditorModal() override = default;
+    ~ImageEditorModal() override;
 
     QString getPrompt() const;
     QImage getGeneratedMask() const;

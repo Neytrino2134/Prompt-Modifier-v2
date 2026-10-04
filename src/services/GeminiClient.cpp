@@ -429,6 +429,7 @@ QString GeminiClient::submitImage(const ImageRequest& request, GenerationQueue::
     ImageRequest r=request;
     if(r.model.isEmpty() || r.model=="imagen-3.0-generate-002") r.model="gemini-2.5-flash-image";
     GenerationTask t; t.node=r.nodeTitle; t.model=r.model; t.prompt=r.prompt;
+    t.owner=r.owner;
     t.kind=r.images.isEmpty()?"Image generation":(!r.maskPath.isEmpty()?"Masked editing":"Image editing");
     return GenerationQueue::instance().enqueue(t,[this,r](GenerationQueue::Done done) {
         return dispatchImage(r,std::move(done));

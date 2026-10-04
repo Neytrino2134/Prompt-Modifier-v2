@@ -41,6 +41,12 @@ int main(int argc,char** argv) {
         check(restored->getBounds().width==1250 && restored->isPinned() && restored->isBatchApiMode() && restored->isAutoDownload(),"editor flags or size lost");
         check(restored->getProperty("active_task_ids","").empty() && restored->getProperty("generation_token","")=="stable-origin","transient tasks persisted or origin lost");
         scene.clear();check(lifetime.expired(),"clear did not invalidate old graph execution");
+        const auto saved=Serialization::SceneSerializer::serializeToByteArray(loaded,loadedCamera);
+        check(!Serialization::SceneSerializer::deserializeFromByteArray("{\"version\":3}",loaded,loadedCamera),"invalid canvas accepted");
+        check(saved==Serialization::SceneSerializer::serializeToByteArray(loaded,loadedCamera),"invalid canvas erased current data");
+        const auto version=restored->getVersion();restored->setContentText("cache changed");
+        check(restored->getVersion()>version,"data setter failed to invalidate rendered texture");
+        const auto stable=restored->getVersion();restored->setContentText("cache changed");check(restored->getVersion()==stable,"unchanged data invalidated texture");
         std::cout<<"PASS: mask/reference distinction, model config, Batch payload/key validation, missing assets, editor round trip, IDs, scene lifetime\n";
         return 0;
     } catch(const std::exception& e) { std::cerr<<e.what()<<'\n';return 1; }

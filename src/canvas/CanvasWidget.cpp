@@ -523,6 +523,10 @@ void CanvasWidget::showAspectRatioMenu(const std::shared_ptr<Canvas::NodeEntity>
 
 void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity>& node) {
     if (!node) return;
+    if(node->isGenerating()) {
+        const auto ids=QString::fromStdString(node->getProperty("active_task_ids","")).split(';',Qt::SkipEmptyParts);
+        for(const auto& id:ids) Services::GenerationQueue::instance().cancel(id);return;
+    }
 
     // Find upstream prompt or own prompt
     QString prompt;
@@ -553,12 +557,14 @@ void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity
     QString ar = QString::fromStdString(node->getAspectRatio().empty() ? "1:1" : node->getAspectRatio());
     QString res = QString::fromStdString(node->getResolution().empty() ? "1K" : node->getResolution());
 
-    Services::GeminiClient::instance().generateImage(
-        prompt,
-        model,
-        ar,
-        res,
-        [guard=QPointer<CanvasWidget>(this), node](bool success, const QString& savedPath, const QString& errorMsg) {
+    const auto origin=m_documentId,token=QUuid::createUuid().toString(QUuid::WithoutBraces);
+    node->setProperty("generation_token",token.toStdString());
+    Services::ImageRequest request;request.prompt=prompt;request.model=model;request.aspectRatio=ar;request.resolution=res;
+    request.owner=origin+":"+QString::number(node->getId());request.nodeTitle=QString::fromStdString(node->getTitle());
+    const auto taskId=Services::GeminiClient::instance().submitImage(request,
+        [guard=QPointer<CanvasWidget>(this), node,origin,token](bool success, const QString& savedPath, const QString& errorMsg) {
+            node->setProperty("active_task_ids","");
+            if(guard && success) emit guard->imageResultReady(origin,node->getId(),0,savedPath,token);
             if(!guard || guard->m_scene.getEntity(node->getId())!=node) { node->setGenerating(false); return; }
             auto* self=guard.data();
             node->setGenerating(false);
@@ -574,6 +580,7 @@ void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity
             self->update();
         }
     );
+    node->setProperty("active_task_ids",taskId.toStdString());
 }
 
 void CanvasWidget::generateImageEditorForNode(const std::shared_ptr<Canvas::NodeEntity>& node) {
@@ -624,6 +631,7 @@ void CanvasWidget::generateImageEditorForNode(const std::shared_ptr<Canvas::Node
     for(int i=0;i<count;++i) {
         if(node->isSequenceMode() && (!node->isEditorOutputChecked(i) || i<node->getEditorRangeStart()-1 || i>=node->getEditorRangeEnd())) continue;
         Services::ImageRequest r;
+        r.owner=m_documentId+":"+QString::number(node->getId());
         r.nodeTitle=QString::fromStdString(node->getTitle())+QString(" / Frame %1").arg(i+1);
         r.model=QString::fromStdString(node->getModel()); r.aspectRatio=QString::fromStdString(node->getAspectRatio()); r.resolution=QString::fromStdString(node->getResolution());
         r.maskPath=QString::fromStdString(node->getProperty("editor_mask_path","")); r.outpaint=node->getProperty("enable_outpainting","0")=="1";
@@ -647,7 +655,7 @@ void CanvasWidget::generateImageEditorForNode(const std::shared_ptr<Canvas::Node
         auto& service=Services::BatchImageService::instance();
         const QString origin=m_documentId,token=QUuid::createUuid().toString(QUuid::WithoutBraces);
         node->setProperty("generation_token",token.toStdString());
-        const auto id=service.submit(items,QString::fromStdString(node->getTitle()));
+        const auto id=service.submit(items,QString::fromStdString(node->getTitle()),origin,node->getId(),token);
         node->setGenerating(true);node->setProperty("active_batch_id",id.toStdString());
         QPointer<CanvasWidget> guard(this);
         auto connection=std::make_shared<QMetaObject::Connection>();

@@ -185,7 +185,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageEditorNode(EntityId id, floa
     node->setModel("gemini-3-pro-image-preview");
     node->setAspectRatio("1:1");
     node->setResolution("1K");
-    node->setSequenceMode(true);
+    node->setSequenceMode(false);
     node->setSequenceFrameCount(12);
     node->setAutoInsertIntoNode(true);
     node->setContentText("");

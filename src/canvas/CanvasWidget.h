@@ -32,6 +32,7 @@ class CanvasWidget : public QWidget {
 public:
     explicit CanvasWidget(QWidget* parent = nullptr);
     ~CanvasWidget() override;
+    bool rendererReady() const { return m_d3dDevice && m_d3dDevice->isInitialized(); }
     void setDocumentId(const QString& id) { m_documentId=id; }
 
     Canvas::CanvasScene& getScene() { return m_scene; }

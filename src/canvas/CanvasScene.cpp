@@ -120,6 +120,8 @@ std::shared_ptr<ConnectionEntity> CanvasScene::addConnection(
 
 void CanvasScene::addConnection(std::shared_ptr<ConnectionEntity> connection) {
     if (!connection) return;
+    auto next=m_nextConnectionId.load();
+    while(next<=connection->getId() && !m_nextConnectionId.compare_exchange_weak(next,connection->getId()+1)) {}
     m_connections[connection->getId()] = connection;
     notifyChanged();
 }

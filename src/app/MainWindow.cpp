@@ -11,6 +11,7 @@
 #include "HelpModal.h"
 #include "../commands/EntityCommands.h"
 #include "../services/GraphExecutionEngine.h"
+#include "../services/BatchImageService.h"
 #include "../serialization/SceneSerializer.h"
 #include "../canvas/NodeFactory.h"
 
@@ -26,6 +27,8 @@
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QSaveFile>
+#include <QUuid>
 #include <QKeyEvent>
 #include <QGraphicsDropShadowEffect>
 
@@ -95,26 +98,16 @@ void MainWindow::setupUI() {
 
     // 1. Direct3D 11 Infinite Canvas Widget
     m_canvasWidget = new UI::CanvasWidget(m_centralContainer);
-    connect(m_canvasWidget,&UI::CanvasWidget::imageResultReady,this,
-        [this](const QString& document,quint64 id,int frame,const QString& path,const QString& token) {
-            if(!m_tabStates.contains(document)) return;
-            if(document==m_activeTabId) {
-                auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_canvasWidget->getScene().getEntity(id));
-                if(!node || node->getProperty("generation_token","")!=token.toStdString()) return;
-                auto outputs=node->getEditorOutputImages();if(frame>=int(outputs.size())) outputs.resize(frame+1);
-                outputs[frame]=path.toStdString();node->setEditorOutputImages(outputs);node->setOutputImagePath(path.toStdString());node->markDirty();m_canvasWidget->update();return;
-            }
-            auto& state=m_tabStates[document];
-            auto root=QJsonDocument::fromJson(state.data).object();auto entities=root["entities"].toArray();
-            for(int i=0;i<entities.size();++i) {
-                auto entity=entities[i].toObject();if(quint64(entity["id"].toInteger())!=id) continue;
-                auto props=entity["properties"].toObject();if(props["generation_token"].toString()!=token) return;
-                auto outputs=entity["editorOutputImages"].toArray();while(outputs.size()<=frame) outputs.append("");outputs[frame]=path;
-                entity["editorOutputImages"]=outputs;entity["outputImagePath"]=path;entities[i]=entity;root["entities"]=entities;
-                state.data=QJsonDocument(root).toJson(QJsonDocument::Compact);state.isModified=true;return;
+    connect(m_canvasWidget,&UI::CanvasWidget::imageResultReady,this,&MainWindow::applyImageResult);
+    connect(&Services::GenerationQueue::instance(),&Services::GenerationQueue::changed,this,[this]{restoreActiveGenerationState();m_canvasWidget->update();});
+    connect(&Services::BatchImageService::instance(),&Services::BatchImageService::changed,this,[this]{restoreActiveGenerationState();m_canvasWidget->update();});
+    connect(&Services::BatchImageService::instance(),&Services::BatchImageService::itemFinished,this,
+        [this](const QString& id,int frame,const QString& path,const QString&) {
+            if(path.isEmpty()) return;
+            for(const auto& job:Services::BatchImageService::instance().jobs()) if(job.id==id) {
+                applyImageResult(job.document,job.nodeId,frame,path,job.originToken);return;
             }
         });
-
     // 2. App Header (Solid Dark Slate Header across the top)
     m_appHeader = new UI::AppHeader(m_centralContainer);
     m_appHeader->setAttribute(Qt::WA_StyledBackground, true);
@@ -191,6 +184,13 @@ void MainWindow::setupUI() {
     });
     connect(m_appHeader, &UI::AppHeader::historyRequested, this, [this]() {
         auto* dlg = new UI::HistoryModal(this);
+        connect(dlg,&UI::HistoryModal::restoreToCanvasRequested,this,[this](const QString& path,const QString& prompt) {
+            if(!QFile::exists(path)) {m_appHeader->showToast("History image file is missing","error");return;}
+            const auto center=m_canvasWidget->getCamera().getPosition();
+            auto node=Canvas::NodeFactory::createImageEditorNode(m_canvasWidget->getScene().generateId(),center.x,center.y);
+            node->setImagePathA(path.toStdString());node->setEditorInputImages({path.toStdString()});node->setContentText(prompt.toStdString());
+            m_canvasWidget->getCommandHistory().executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_canvasWidget->getScene(),std::vector<std::shared_ptr<Canvas::CanvasEntity>>{node}));m_canvasWidget->update();
+        });
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         dlg->setModal(false);
         dlg->show();
@@ -425,6 +425,13 @@ void MainWindow::setupUI() {
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openHistoryRequested, this, [this]() {
         auto* dlg = new UI::HistoryModal(this);
+        connect(dlg,&UI::HistoryModal::restoreToCanvasRequested,this,[this](const QString& path,const QString& prompt) {
+            if(!QFile::exists(path)) {m_appHeader->showToast("History image file is missing","error");return;}
+            const auto center=m_canvasWidget->getCamera().getPosition();
+            auto node=Canvas::NodeFactory::createImageEditorNode(m_canvasWidget->getScene().generateId(),center.x,center.y);
+            node->setImagePathA(path.toStdString());node->setEditorInputImages({path.toStdString()});node->setContentText(prompt.toStdString());
+            m_canvasWidget->getCommandHistory().executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_canvasWidget->getScene(),std::vector<std::shared_ptr<Canvas::CanvasEntity>>{node}));m_canvasWidget->update();
+        });
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         dlg->setModal(false);
         dlg->show();
@@ -610,6 +617,13 @@ void MainWindow::createMenus() {
     }, QKeySequence("Ctrl+T"));
     viewMenu->addAction("🕒 &Generation History...", [this]() {
         auto* dlg = new UI::HistoryModal(this);
+        connect(dlg,&UI::HistoryModal::restoreToCanvasRequested,this,[this](const QString& path,const QString& prompt) {
+            if(!QFile::exists(path)) {m_appHeader->showToast("History image file is missing","error");return;}
+            const auto center=m_canvasWidget->getCamera().getPosition();
+            auto node=Canvas::NodeFactory::createImageEditorNode(m_canvasWidget->getScene().generateId(),center.x,center.y);
+            node->setImagePathA(path.toStdString());node->setEditorInputImages({path.toStdString()});node->setContentText(prompt.toStdString());
+            m_canvasWidget->getCommandHistory().executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_canvasWidget->getScene(),std::vector<std::shared_ptr<Canvas::CanvasEntity>>{node}));m_canvasWidget->update();
+        });
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         dlg->setModal(false);
         dlg->show();
@@ -727,45 +741,131 @@ void MainWindow::updateStatusInfo() {
     }
 }
 
-void MainWindow::onOpenProject() {
-    QString path = QFileDialog::getOpenFileName(this, "Open Project", "", "PromptModifier2 Project (*.pmproj *.json)");
-    if (!path.isEmpty()) {
-        if (Serialization::SceneSerializer::loadFromFile(path.toStdString(), m_canvasWidget->getScene(), m_canvasWidget->getCamera())) {
-            m_canvasWidget->getCommandHistory().clear();
-            m_statusLabel->setText("Project loaded: " + path);
-            m_tabStates[m_activeTabId].filePath = path;
-            QString baseName = QFileInfo(path).baseName();
-            m_tabStates[m_activeTabId].name = baseName;
-            if (m_appHeader->getTabsBar()) {
-                m_appHeader->getTabsBar()->renameTab(m_activeTabId, baseName);
+void MainWindow::applyImageResult(const QString& document,quint64 id,int frame,const QString& path,const QString& token) {
+    if(frame<0 || frame>1024 || path.isEmpty()) return;
+            if(!m_tabStates.contains(document)) return;
+            if(document==m_activeTabId) {
+                auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_canvasWidget->getScene().getEntity(id));
+                if(!node || node->getProperty("generation_token","")!=token.toStdString()) return;
+                auto outputs=node->getEditorOutputImages();if(frame>=int(outputs.size())) outputs.resize(frame+1);
+                outputs[frame]=path.toStdString();node->setEditorOutputImages(outputs);node->setOutputImagePath(path.toStdString());
+                if(node->getKind()==Canvas::NodeKind::ImageOutput) node->setImagePathA(path.toStdString());
+                node->markDirty();m_canvasWidget->update();return;
             }
-            m_appHeader->showToast(QString("Loaded %1").arg(baseName), "success");
-            updateStatusInfo();
-        } else {
-            QMessageBox::warning(this, "Error", "Failed to load project file.");
+            auto& state=m_tabStates[document];
+            auto root=QJsonDocument::fromJson(state.data).object();auto entities=root["entities"].toArray();
+            for(int i=0;i<entities.size();++i) {
+                auto entity=entities[i].toObject();if(quint64(entity["id"].toInteger())!=id) continue;
+                auto props=entity["properties"].toObject();if(props["generation_token"].toString()!=token) return;
+                auto outputs=entity["editorOutputImages"].toArray();while(outputs.size()<=frame) outputs.append("");outputs[frame]=path;
+                entity["editorOutputImages"]=outputs;entity["outputImagePath"]=path;
+                if(entity["kind"].toInt()==int(Canvas::NodeKind::ImageOutput)) entity["imagePathA"]=path;
+                entities[i]=entity;root["entities"]=entities;
+                state.data=QJsonDocument(root).toJson(QJsonDocument::Compact);state.isModified=true;return;
+            }
+
+}
+
+QByteArray MainWindow::serializeWorkspace() const {
+    QJsonArray tabs;
+    for(const auto& tab:m_appHeader->getTabsBar()->tabs()) {
+        auto it=m_tabStates.find(tab.id);if(it==m_tabStates.end()) continue;
+        QByteArray data=tab.id==m_activeTabId?Serialization::SceneSerializer::serializeToByteArray(m_canvasWidget->getScene(),m_canvasWidget->getCamera()):it->second.data;
+        if(data.isEmpty()) { Canvas::CanvasScene empty;Canvas::CanvasCamera camera;data=Serialization::SceneSerializer::serializeToByteArray(empty,camera); }
+        tabs.append(QJsonObject{{"id",tab.id},{"name",it->second.name},{"canvas",QJsonDocument::fromJson(data).object()}});
+    }
+    return QJsonDocument(QJsonObject{{"format","PromptModifier2.Project"},{"version",1},{"activeTabId",m_activeTabId},{"tabs",tabs}}).toJson(QJsonDocument::Indented);
+}
+
+void MainWindow::restoreBatchResults() {
+    for(const auto& job:Services::BatchImageService::instance().jobs())
+        for(const auto& item:job.items) if(!item.output.isEmpty())
+            applyImageResult(job.document,job.nodeId,item.frame,item.output,job.originToken);
+}
+
+void MainWindow::restoreActiveGenerationState() {
+    for(const auto& [id,entity]:m_canvasWidget->getScene().getAllEntities()) {
+        auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);if(!node) continue;
+        const auto owner=m_activeTabId+":"+QString::number(id);QStringList tasks;
+        for(const auto& task:Services::GenerationQueue::instance().tasks()) if(task.owner==owner && !Services::GenerationQueue::terminal(task.state)) tasks<<task.id;
+        QString batch;
+        for(const auto& job:Services::BatchImageService::instance().jobs()) if(job.document==m_activeTabId && job.nodeId==id && !Services::BatchImageService::terminal(job.state)) batch=job.id;
+        node->setProperty("active_task_ids",tasks.join(';').toStdString());node->setProperty("active_batch_id",batch.toStdString());node->setGenerating(!tasks.isEmpty() || !batch.isEmpty());
+    }
+}
+
+bool MainWindow::verifyNativeWorkspace(QString* error) {
+    auto fail=[error](const QString& message){if(error)*error=message;return false;};
+    if(!m_canvasWidget->rendererReady()) return fail("Direct3D 11 initialization failed.");
+    const QString original=m_activeTabId;
+    auto node=Canvas::NodeFactory::createImageEditorNode(m_canvasWidget->getScene().generateId(),20,30);
+    node->setEditorOutputImages({"fixture-frame.png"});
+    m_canvasWidget->getScene().addEntity(node);
+    onTabAdded();onTabAdded();
+    const auto bytes=serializeWorkspace();
+    if(QJsonDocument::fromJson(bytes).object()["tabs"].toArray().size()!=3) return fail("Workspace dropped tabs.");
+    if(!loadWorkspace(bytes) || m_tabStates.size()!=3) return fail("Workspace reload failed.");
+    onTabSwitched(original);
+    auto restored=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_canvasWidget->getScene().getEntity(node->getId()));
+    if(!restored || restored->getEditorOutputImages().size()!=1) return fail("Editor frame lost in project reload.");
+    const auto before=serializeWorkspace();
+    if(loadWorkspace("{\"format\":\"PromptModifier2.Project\",\"version\":1,\"tabs\":[{}]}")) return fail("Invalid project accepted.");
+    if(before!=serializeWorkspace()) return fail("Invalid project modified live workspace.");
+    UI::TaskQueueModal queue(this);queue.refreshTasks();UI::HistoryModal history(this);
+    return true;
+}
+
+bool MainWindow::loadWorkspace(const QByteArray& data) {
+    const auto root=QJsonDocument::fromJson(data).object();
+    if(root["format"].toString()!="PromptModifier2.Project" || root["version"].toInt()!=1 || !root["tabs"].isArray()) return false;
+    const auto tabs=root["tabs"].toArray();if(tabs.isEmpty() || tabs.size()>500) return false;
+    std::unordered_map<QString,TabState> states;std::vector<UI::ProjectTab> ui;
+    for(const auto& value:tabs) {
+        const auto tab=value.toObject();const auto id=tab["id"].toString();const auto name=tab["name"].toString();
+        if(id.isEmpty() || states.contains(id) || !tab["canvas"].isObject()) return false;
+        const auto bytes=QJsonDocument(tab["canvas"].toObject()).toJson(QJsonDocument::Compact);
+        Canvas::CanvasScene validation;Canvas::CanvasCamera camera;
+        if(!Serialization::SceneSerializer::deserializeFromByteArray(bytes,validation,camera)) return false;
+        states[id]=TabState{id,name,{},bytes,false};ui.push_back({id,name,false});
+    }
+    QString active=root["activeTabId"].toString();if(!states.contains(active)) active=ui.front().id;
+    Services::GraphExecutionEngine::instance().cancelExecution();
+    m_tabStates=std::move(states);m_activeTabId=active;m_canvasWidget->setDocumentId(active);
+    m_appHeader->getTabsBar()->setTabs(ui,active);
+    Serialization::SceneSerializer::deserializeFromByteArray(m_tabStates[active].data,m_canvasWidget->getScene(),m_canvasWidget->getCamera());
+    m_canvasWidget->getCommandHistory().clear();restoreBatchResults();restoreActiveGenerationState();m_canvasWidget->update();updateStatusInfo();return true;
+}
+
+void MainWindow::onOpenProject() {
+    const auto path=QFileDialog::getOpenFileName(this,"Open Project / Canvas",{},"Native project (*.pmpx);;Native canvas (*.pmcx);;Earlier native files (*.pmproj *.json)");
+    if(path.isEmpty()) return;
+    QFile file(path);if(!file.open(QIODevice::ReadOnly)) {QMessageBox::warning(this,"Open failed",file.errorString());return;}
+    const auto data=file.readAll();const auto root=QJsonDocument::fromJson(data).object();bool ok=false;
+    if(root["format"].toString()=="PromptModifier2.Project") {ok=loadWorkspace(data);if(ok)m_projectPath=path;}
+    else {
+        ok=Serialization::SceneSerializer::deserializeFromByteArray(data,m_canvasWidget->getScene(),m_canvasWidget->getCamera());
+        if(ok) {
+            Services::GraphExecutionEngine::instance().cancelExecution();m_canvasWidget->getCommandHistory().clear();
+            auto& state=m_tabStates[m_activeTabId];state.filePath=path;state.name=QFileInfo(path).completeBaseName();
+            m_appHeader->getTabsBar()->renameTab(m_activeTabId,state.name);m_canvasWidget->update();updateStatusInfo();
         }
     }
+    if(!ok) QMessageBox::warning(this,"Open failed","Unsupported or damaged native document. React .PMP/.PMC import is still pending.");
+    else m_appHeader->showToast("Document loaded","success");
 }
 
 void MainWindow::onSaveProject() {
-    QString defName = m_tabStates[m_activeTabId].filePath.isEmpty() ? "scene.pmproj" : m_tabStates[m_activeTabId].filePath;
-    QString path = QFileDialog::getSaveFileName(this, "Save Project", defName, "PromptModifier2 Project (*.pmproj *.json)");
-    if (!path.isEmpty()) {
-        if (Serialization::SceneSerializer::saveToFile(path.toStdString(), m_canvasWidget->getScene(), m_canvasWidget->getCamera())) {
-            m_statusLabel->setText("Project saved: " + path);
-            m_tabStates[m_activeTabId].filePath = path;
-            QString baseName = QFileInfo(path).baseName();
-            m_tabStates[m_activeTabId].name = baseName;
-            if (m_appHeader->getTabsBar()) {
-                m_appHeader->getTabsBar()->renameTab(m_activeTabId, baseName);
-            }
-            m_appHeader->showToast("Project saved successfully", "success");
-        } else {
-            QMessageBox::warning(this, "Error", "Failed to save project file.");
-        }
-    }
+    QString selected;
+    auto path=QFileDialog::getSaveFileName(this,"Save Project / Canvas",m_projectPath.isEmpty()?"project.pmpx":m_projectPath,"Native project (*.pmpx);;Native canvas (*.pmcx)",&selected);
+    if(path.isEmpty()) return;
+    const bool canvas=selected.contains("pmcx") || QFileInfo(path).suffix().compare("pmcx",Qt::CaseInsensitive)==0;
+    if(QFileInfo(path).suffix().isEmpty()) path+=canvas?".pmcx":".pmpx";
+    const auto bytes=canvas?Serialization::SceneSerializer::serializeToByteArray(m_canvasWidget->getScene(),m_canvasWidget->getCamera()):serializeWorkspace();
+    QSaveFile file(path);
+    if(!file.open(QIODevice::WriteOnly) || file.write(bytes)!=bytes.size() || !file.commit()) {QMessageBox::warning(this,"Save failed",file.errorString());return;}
+    if(canvas) m_tabStates[m_activeTabId].filePath=path;else m_projectPath=path;
+    m_appHeader->showToast(canvas?"Canvas saved (.pmcx)":"All tabs saved (.pmpx)","success");
 }
-
 void MainWindow::onImportImages() {
     QStringList files = QFileDialog::getOpenFileNames(
         this,
@@ -999,12 +1099,14 @@ void MainWindow::onAutosaveTick() {
     if (!m_canvasWidget) return;
     QString autoDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/PromptModifier2/Autosave";
     QDir().mkpath(autoDir);
-    QString autoPath = autoDir + "/session_autosave.pmproj";
-    Serialization::SceneSerializer::saveToFile(autoPath.toStdString(), m_canvasWidget->getScene(), m_canvasWidget->getCamera());
+    QString autoPath = autoDir + "/session_autosave.pmpx";
+    QSaveFile file(autoPath); const auto bytes=serializeWorkspace();
+    if(file.open(QIODevice::WriteOnly) && file.write(bytes)==bytes.size()) file.commit();
 }
 
 void MainWindow::onTabSwitched(const QString& tid) {
     if (tid == m_activeTabId) return;
+    Services::GraphExecutionEngine::instance().cancelExecution();
 
     // 1. Save current active tab state
     if (m_tabStates.find(m_activeTabId) != m_tabStates.end()) {
@@ -1030,13 +1132,14 @@ void MainWindow::onTabSwitched(const QString& tid) {
             m_canvasWidget->getScene().clear();
         }
         m_canvasWidget->getCommandHistory().clear();
+        restoreActiveGenerationState();
         updateStatusInfo();
         m_appHeader->showToast(QString("Switched to %1").arg(it->second.name), "info");
     }
 }
 
 void MainWindow::onTabAdded() {
-    QString tid = QString("tab_%1").arg(m_tabCounter);
+    QString tid = "tab_"+QUuid::createUuid().toString(QUuid::WithoutBraces);
     QString tname = QString("Canvas %1").arg(m_tabCounter++);
 
     // 1. Save current active tab state first

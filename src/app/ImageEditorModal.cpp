@@ -51,6 +51,10 @@ void ImageEditorModal::setGenerationSettings(const QString& model,const QString&
     m_model=model; m_ratio=ratio; m_resolution=resolution;
 }
 
+ImageEditorModal::~ImageEditorModal() {
+    if(!m_taskId.isEmpty()) Services::GenerationQueue::instance().cancel(m_taskId);
+}
+
 QImage MaskPaintCanvas::getCompositeImage() const {
     if (m_sourceImage.isNull()) return QImage();
     QImage composite = m_sourceImage.copy();
@@ -314,6 +318,11 @@ void ImageEditorModal::onRunInpaint() {
         });
 }
 void ImageEditorModal::onApplyAndClose() {
+    if(m_maskPath.isEmpty()) {
+        const auto dir=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/masks";
+        QDir().mkpath(dir);m_maskPath=dir+"/mask_"+QUuid::createUuid().toString(QUuid::WithoutBraces)+".png";
+        if(!getGeneratedMask().save(m_maskPath,"PNG")) {m_statusLabel->setText("Cannot save mask.");return;}
+    }
     m_applied = true;
     accept();
 }

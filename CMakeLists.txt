@@ -156,6 +156,8 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME image_and_document_contracts COMMAND ImageContractTests)
     set_tests_properties(image_and_document_contracts PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_test(NAME native_workspace_smoke COMMAND PromptModifier2 --smoke-test)
+    set_tests_properties(native_workspace_smoke PROPERTIES TIMEOUT 30)
     set_tests_properties(generation_queue_lifecycle PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
 endif()
 

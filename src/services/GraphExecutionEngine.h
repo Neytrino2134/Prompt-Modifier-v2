@@ -39,6 +39,7 @@ private:
     bool m_isRunning{false};
     bool m_cancelled{false};
     uint64_t m_runVersion{0};
+    QString m_activeImageTask;
     std::function<void(bool,const QString&)> m_completion;
     std::vector<Canvas::EntityId> m_executionOrder;
     std::map<Canvas::EntityId, QString> m_nodeOutputs; // NodeId -> Generated text or image path

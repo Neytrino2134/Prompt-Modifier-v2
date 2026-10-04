@@ -101,25 +101,25 @@ public:
 
     // Node content state & data storage
     const std::string& getContentText() const { return m_contentText; }
-    void setContentText(const std::string& text) { m_contentText = text; }
+    void setContentText(const std::string& text) { if(m_contentText != text) { m_contentText = text; markDirty(); } }
 
     const std::string& getImagePathA() const { return m_imagePathA; }
-    void setImagePathA(const std::string& path) { m_imagePathA = path; }
+    void setImagePathA(const std::string& path) { if(m_imagePathA != path) { m_imagePathA = path; markDirty(); } }
 
     const std::string& getImagePathB() const { return m_imagePathB; }
-    void setImagePathB(const std::string& path) { m_imagePathB = path; }
+    void setImagePathB(const std::string& path) { if(m_imagePathB != path) { m_imagePathB = path; markDirty(); } }
 
     const std::string& getOutputImagePath() const { return m_outputImagePath; }
-    void setOutputImagePath(const std::string& path) { m_outputImagePath = path; }
+    void setOutputImagePath(const std::string& path) { if(m_outputImagePath != path) { m_outputImagePath = path; markDirty(); } }
 
     const std::string& getAspectRatio() const { return m_aspectRatio; }
-    void setAspectRatio(const std::string& ar) { m_aspectRatio = ar; }
+    void setAspectRatio(const std::string& ar) { if(m_aspectRatio != ar) { m_aspectRatio = ar; markDirty(); } }
 
     const std::string& getResolution() const { return m_resolution; }
-    void setResolution(const std::string& res) { m_resolution = res; }
+    void setResolution(const std::string& res) { if(m_resolution != res) { m_resolution = res; markDirty(); } }
 
     const std::string& getModel() const { return m_model; }
-    void setModel(const std::string& model) { m_model = model; }
+    void setModel(const std::string& model) { if(m_model != model) { m_model = model; markDirty(); } }
 
     bool isAutoDownload() const { return m_autoDownload; }
     void setAutoDownload(bool val) { m_autoDownload = val; markDirty(); }
@@ -128,7 +128,7 @@ public:
     void setBatchApiMode(bool val) { m_batchApiMode = val; markDirty(); }
 
     bool isGenerating() const { return m_isGenerating; }
-    void setGenerating(bool val) { m_isGenerating = val; markDirty(); }
+    void setGenerating(bool val) { if(m_isGenerating!=val) {m_isGenerating=val;markDirty();} }
 
     const std::vector<std::string>& getTags() const { return m_tags; }
     void setTags(const std::vector<std::string>& tags) { m_tags = tags; }
@@ -138,7 +138,11 @@ public:
     void addHistoryOutput(const std::string& path) { m_historyOutputs.push_back(path); }
 
     const std::unordered_map<std::string, std::string>& getProperties() const { return m_properties; }
-    void setProperty(const std::string& key, const std::string& val) { m_properties[key] = val; }
+    void setProperty(const std::string& key, const std::string& val) {
+        auto it=m_properties.find(key);
+        if(it!=m_properties.end() && it->second==val) return;
+        m_properties[key]=val; markDirty();
+    }
     std::string getProperty(const std::string& key, const std::string& defVal = "") const {
         auto it = m_properties.find(key);
         return it != m_properties.end() ? it->second : defVal;
@@ -294,7 +298,7 @@ public:
 
     // AI Image Editor Node Helpers & Multi-Subwindow Mode
     bool isSequenceMode() const {
-        return getProperty("is_sequence_mode", "1") == "1";
+        return getProperty("is_sequence_mode", "0") == "1";
     }
     void setSequenceMode(bool seq) {
         setProperty("is_sequence_mode", seq ? "1" : "0");
