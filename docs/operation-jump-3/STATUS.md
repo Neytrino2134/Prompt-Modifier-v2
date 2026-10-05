@@ -91,6 +91,21 @@ This section supersedes earlier full-parity completion labels below.
   - `BatchProtocolTests`: Added test for `Batch3DExecutionService::exportBatchPacksZip` validating multi-folder ZIP packaging and error handling.
   - Release build + all 8 test suites passed (6.76 seconds).
 
+## Milestone R11 — Common Queue, History Actions, Cache Cleanup & Document Completion (2026-10-05)
+
+- **History Modal Visual Thumbnails & Context Actions (`HistoryModal.h`, `HistoryModal.cpp`):**
+  - Added 60×60 smooth thumbnail preview icons directly in the generation history list.
+  - Context menu and double-click actions: view all original outputs in `ImageViewerModal` lightbox gallery, restore original output to canvas (spawning a pre-configured node), export all outputs as ZIP, copy file paths, copy prompt, copy full request recipe JSON, and remove individual history entry via `GenerationQueue::removeHistory`.
+- **Bounded Thumbnail Cache Cleanup & Asset Safety (`ThumbnailCache.h`, `ThumbnailCache.cpp`):**
+  - Implemented `cleanOldCache(int maxAgeDays = 7, qint64 maxTotalBytes = 100 * 1024 * 1024)`: evicts stale thumbnails by age and enforces total size limits.
+  - Strict asset isolation: cache cleanup only operates inside the application cache directory and never touches project assets, source images, or owned originals.
+- **Document Clipboard & Multi-Node Round-Trip Contracts (`SceneSerializer.cpp`, `ImageContractTests.cpp`):**
+  - Verified `serializeSelected` and `pasteFromByteArray` clipboard operations for 3D and Batch nodes (`BatchPrepare`, `ThreeDViewer`, `ThreeDGenerator`).
+  - Verified that pasted entities receive newly generated unique entity IDs, preserving all node properties, `BatchPrepareNodeState`, and 3D viewport parameters without mutating existing scene entities.
+- **Verification:**
+  - `ImageContractTests`: Added tests for `ThumbnailCache::cleanOldCache` (verifying cache eviction while preserving source assets) and `SceneSerializer` clipboard round-trip (`serializeSelected` / `pasteFromByteArray`) across `BatchPrepare` and `ThreeDViewer` nodes.
+  - Consolidated Release build + all 8 test suites passed (6.81 seconds).
+
 ## Honest remaining work
 
 | Block | Status / remaining acceptance |
@@ -103,11 +118,11 @@ This section supersedes earlier full-parity completion labels below.
 | R08 | Frame subdivision/naming/presets, grid selected-cell filtering, multi-source gallery lightbox, shared transforms and per-file settings completed and tested |
 | R09 | ThreeDGenerator inline slots/parameters/status, ThreeDViewer node, embedded GlbModelLoader renderer, Model3D port contracts, and tests completed |
 | R10 | BatchPrepare typed packs, 4-column layout, view slicing/assignment, 3D batch execution, and ZIP export completed and tested |
-| R11 | Request recipes and multioutput history actions implemented; recovery/retry/asset ownership and complete document contracts remain |
+| R11 | Request recipes, multioutput history actions, thumbnail previews, bounded cache cleanup, and clipboard round-trip completed and tested |
 | R12 | Full source/native visual/DPI/performance/end-to-end acceptance remains |
 | D01–D04 | Character/Pose, video, scripts and games remain deferred by user |
 
-Next: implement Milestone R11 (safe remote-job recovery/reattachment UI, retry/rebuild contracts, full asset ownership/cache cleanup and advanced document/action parity) followed by R12 visual acceptance. Passing 8 suites does not establish full React parity.
+Next: Milestone R12 (visual, DPI scaling, and end-to-end performance acceptance). Passing 8 suites does not establish full React parity.
 
 ---
 

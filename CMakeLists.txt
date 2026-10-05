@@ -230,6 +230,7 @@ if(BUILD_TESTING)
         src/services/PromptLibrary.cpp src/services/PromptLibrary.h
         src/services/FrameExport.cpp src/services/FrameExport.h
         src/services/PreviewImageCache.cpp src/services/PreviewImageCache.h
+        src/services/ThumbnailCache.cpp src/services/ThumbnailCache.h
         src/app/ImageViewerModal.cpp src/app/ImageViewerModal.h
         src/app/ImageEditorSettingsDialog.cpp src/app/ImageEditorSettingsDialog.h
         src/app/PromptLibraryDialog.cpp src/app/PromptLibraryDialog.h

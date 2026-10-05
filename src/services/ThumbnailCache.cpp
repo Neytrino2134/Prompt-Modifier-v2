@@ -3,6 +3,8 @@
 #include <QFileInfo>
 #include <QCryptographicHash>
 #include <QStandardPaths>
+#include <QDateTime>
+#include <QFile>
 
 namespace Services {
 
@@ -55,6 +57,21 @@ void ThumbnailCache::clearDiskCache() {
     QDir dir(QString::fromStdString(m_cacheDir));
     dir.removeRecursively();
     dir.mkpath(".");
+}
+
+void ThumbnailCache::cleanOldCache(int maxAgeDays, qint64 maxTotalBytes) {
+    QDir dir(QString::fromStdString(m_cacheDir));
+    QFileInfoList files = dir.entryInfoList(QDir::Files, QDir::Time); // newest first
+    const QDateTime cutoff = QDateTime::currentDateTime().addDays(-maxAgeDays);
+
+    qint64 totalBytes = 0;
+    for (const auto& fi : files) {
+        if (fi.lastModified() < cutoff || totalBytes > maxTotalBytes) {
+            QFile::remove(fi.absoluteFilePath());
+        } else {
+            totalBytes += fi.size();
+        }
+    }
 }
 
 } // namespace Services

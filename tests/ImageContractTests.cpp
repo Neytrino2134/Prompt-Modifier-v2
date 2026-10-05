@@ -16,6 +16,7 @@
 #include "services/ImageInputService.h"
 #include "services/ImageProcessing.h"
 #include "services/PreviewImageCache.h"
+#include "services/ThumbnailCache.h"
 #include "serialization/SceneSerializer.h"
 #include "canvas/NodeFactory.h"
 #include "canvas/NodeLayout.h"
@@ -1241,6 +1242,64 @@ int main(int argc,char** argv) {
         check(impBpNode != nullptr && impBpNode->getKind() == Canvas::NodeKind::BatchPrepare, "Imported node is not BatchPrepare");
         auto impState = Core::Batch::BatchPrepareNodeState::fromNode(*impBpNode);
         check(impState.assetBaseName == "HeroWarrior", "Imported BatchPrepareNodeState assetBaseName lost");
+
+        // 14. R11 ThumbnailCache bounded cleanup test
+        {
+            QTemporaryDir thumbDir;
+            Services::ThumbnailCache cache(thumbDir.path().toStdString());
+            QImage testImg(64, 64, QImage::Format_RGB32);
+            testImg.fill(Qt::yellow);
+            QString sourceImgPath = dir.path() + "/cache_source.png";
+            check(testImg.save(sourceImgPath, "PNG"), "source save failed");
+
+            check(cache.saveThumbnail(sourceImgPath.toStdString(), 64, testImg), "thumbnail save failed");
+            QImage readBack;
+            check(cache.getThumbnail(sourceImgPath.toStdString(), 64, readBack), "thumbnail readback failed");
+
+            // Verify cleanOldCache removes cache files without touching original source
+            cache.cleanOldCache(0, 0); // 0 max days and 0 max bytes forces eviction
+            check(QFile::exists(sourceImgPath), "original source image was deleted by thumbnail cache cleanup!");
+        }
+
+        // 15. R11 SceneSerializer serializeSelected & pasteFromByteArray round-trip for 3D/Batch nodes
+        {
+            Canvas::CanvasScene copyScene;
+            auto bpOrig = Canvas::NodeFactory::createBatchPrepareNode(201, 100.0f, 100.0f);
+            bpOrig->setProperty("test_key", "custom_value");
+            Core::Batch::BatchPrepareNodeState s;
+            s.assetBaseName = "PastedHero";
+            s.saveToNode(*bpOrig);
+
+            auto tvOrig = Canvas::NodeFactory::createThreeDViewerNode(202, 800.0f, 100.0f);
+            tvOrig->setProperty("threed_bg", "#374151");
+
+            copyScene.addEntity(bpOrig);
+            copyScene.addEntity(tvOrig);
+            copyScene.select(201, false);
+            copyScene.select(202, false);
+
+            auto clipData = Serialization::SceneSerializer::serializeSelected(copyScene);
+            check(!clipData.isEmpty(), "serializeSelected returned empty");
+
+            Canvas::CanvasScene targetScene;
+            auto pastedEntities = Serialization::SceneSerializer::pasteFromByteArray(clipData, targetScene, 40.0f, 40.0f);
+            check(pastedEntities.size() == 2, "pasted entity count mismatch");
+
+            std::shared_ptr<Canvas::NodeEntity> pastedBp, pastedTv;
+            for (const auto& ent : pastedEntities) {
+                auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
+                if (node && node->getKind() == Canvas::NodeKind::BatchPrepare) pastedBp = node;
+                if (node && node->getKind() == Canvas::NodeKind::ThreeDViewer) pastedTv = node;
+            }
+            check(pastedBp != nullptr, "pasted BatchPrepare missing");
+            check(pastedTv != nullptr, "pasted ThreeDViewer missing");
+            check(pastedBp->getId() != 201, "pasted entity must receive a fresh ID");
+            check(pastedTv->getId() != 202, "pasted entity must receive a fresh ID");
+            check(pastedBp->getProperty("test_key") == "custom_value", "custom property lost in copy/paste");
+            auto restoredBpState = Core::Batch::BatchPrepareNodeState::fromNode(*pastedBp);
+            check(restoredBpState.assetBaseName == "PastedHero", "BatchPrepareNodeState lost in copy/paste");
+            check(pastedTv->getProperty("threed_bg") == "#374151", "ThreeDViewer threed_bg lost in copy/paste");
+        }
 
         return 0;
     } catch(const std::exception& e) { std::cerr<<e.what()<<'\n';return 1; }

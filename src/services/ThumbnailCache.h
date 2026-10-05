@@ -18,6 +18,7 @@ public:
     std::string getCacheFilePath(const std::string& sourcePath, int targetMaxDim) const;
 
     void clearDiskCache();
+    void cleanOldCache(int maxAgeDays = 7, qint64 maxTotalBytes = 100 * 1024 * 1024);
 
 private:
     std::string m_cacheDir;

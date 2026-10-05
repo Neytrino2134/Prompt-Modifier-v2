@@ -124,6 +124,7 @@ void HistoryModal::setupUi() {
 
     // Center List View
     m_listWidget = new QListWidget(this);
+    m_listWidget->setIconSize(QSize(60, 60));
     mainLayout->addWidget(m_listWidget, 1);
 
     // Bottom Stats & Close
@@ -217,6 +218,12 @@ void HistoryModal::refreshList() {
         m_listWidget->addItem(text);
         auto* row=m_listWidget->item(m_listWidget->count()-1);
         row->setToolTip(QString("Provider: %1\nOrigin: %2\nFrame: %3\nOriginal outputs: %4\n%5").arg(item.provider,item.owner).arg(item.frame+1).arg(item.imagePaths.size()).arg(item.imagePaths.join('\n')));
+        if (!item.imagePath.isEmpty() && QFile::exists(item.imagePath)) {
+            QPixmap pix(item.imagePath);
+            if (!pix.isNull()) {
+                row->setIcon(QIcon(pix.scaled(60, 60, Qt::KeepAspectRatio, Qt::SmoothTransformation)));
+            }
+        }
     }
 
     if (m_statsLabel) {
