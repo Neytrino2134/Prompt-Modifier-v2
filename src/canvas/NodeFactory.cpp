@@ -1,5 +1,6 @@
 #include "NodeFactory.h"
 #include "core/chat/ChatNodeState.h"
+#include "core/text/TextNodeStates.h"
 #include <filesystem>
 
 namespace Canvas {
@@ -157,13 +158,16 @@ std::shared_ptr<NodeEntity> NodeFactory::createPromptProcessorNode(EntityId id, 
         id,
         NodeKind::PromptProcessor,
         "Prompt Processor",
-        Rect{x, y, 300.0f, 200.0f},
+        Rect{x, y, 360.0f, 400.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::PromptProcessor)
     );
     node->addInputPort("in_prompt", "Base Prompt", PortDataType::Text);
     node->addInputPort("in_modifier", "Modifiers", PortDataType::Text);
     node->addInputPort("in_style", "Style / Reference", PortDataType::Text);
     node->addOutputPort("out_prompt", "Prompt Output", PortDataType::Text);
+
+    Core::Text::PromptProcessorNodeState state;
+    state.saveToNode(*node);
     return node;
 }
 
@@ -245,12 +249,14 @@ std::shared_ptr<NodeEntity> NodeFactory::createTranslatorNode(EntityId id, float
         id,
         NodeKind::Translator,
         "Translator",
-        Rect{x, y, 280.0f, 180.0f},
+        Rect{x, y, 340.0f, 380.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::Translator)
     );
-    node->setContentText("Translate prompt into high-quality English AI prompt keywords");
     node->addInputPort("in_source", "Source Text", PortDataType::Text);
-    node->addOutputPort("out_translated", "English Output", PortDataType::Text);
+    node->addOutputPort("out_translated", "Translated Prompt", PortDataType::Text);
+
+    Core::Text::TranslatorNodeState state;
+    state.saveToNode(*node);
     return node;
 }
 
@@ -473,12 +479,14 @@ std::shared_ptr<NodeEntity> NodeFactory::createPromptSanitizerNode(EntityId id, 
         id,
         NodeKind::PromptSanitizer,
         "Prompt Sanitizer",
-        Rect{x, y, 280.0f, 180.0f},
+        Rect{x, y, 300.0f, 220.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::PromptSanitizer)
     );
-    node->setContentText("Rewrites prompts for safety and compliance while preserving artistic style.");
     node->addInputPort("in_prompt", "Source Prompt", PortDataType::Text);
     node->addOutputPort("out_sanitized", "Sanitized Prompt", PortDataType::Text);
+
+    Core::Text::PromptSanitizerNodeState state;
+    state.saveToNode(*node);
     return node;
 }
 

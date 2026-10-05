@@ -7,6 +7,7 @@
 #include "canvas/CanvasTextDocument.h"
 #include "canvas/CanvasTextController.h"
 #include "core/chat/ChatNodeState.h"
+#include "core/text/TextNodeStates.h"
 
 void testNodeLayoutGeometry() {
     std::cout << "[Test] testNodeLayoutGeometry..." << std::endl;
@@ -38,6 +39,19 @@ void testNodeLayoutGeometry() {
     assert(procFields.size() == 2);
     assert(procFields[0].fieldKey == "content");
     assert(procFields[1].fieldKey == "instructions");
+
+    // Translator node layout (2 fields: content & translated_text)
+    auto nodeTrans = Canvas::NodeFactory::createTranslatorNode(4, 0.0f, 0.0f);
+    auto transFields = Canvas::NodeLayout::getTextFields(*nodeTrans);
+    assert(transFields.size() == 2);
+    assert(transFields[0].fieldKey == "content");
+    assert(transFields[1].fieldKey == "translated_text");
+
+    // PromptSanitizer node layout (1 field: content)
+    auto nodeSan = Canvas::NodeFactory::createPromptSanitizerNode(5, 0.0f, 0.0f);
+    auto sanFields = Canvas::NodeLayout::getTextFields(*nodeSan);
+    assert(sanFields.size() == 1);
+    assert(sanFields[0].fieldKey == "content");
 
     std::cout << "  -> PASSED" << std::endl;
 }
@@ -185,6 +199,89 @@ void testGeminiChatEditorAndState() {
     std::cout << "  -> PASSED" << std::endl;
 }
 
+void testTextProcessingNodesEditorAndState() {
+    std::cout << "[Test] testTextProcessingNodesEditorAndState..." << std::endl;
+    Canvas::CanvasScene scene;
+
+    // 1. PromptProcessor node state & in-node editing
+    auto procNode = Canvas::NodeFactory::createPromptProcessorNode(100, 0.0f, 0.0f);
+    scene.addEntity(procNode);
+
+    auto procState = Core::Text::PromptProcessorNodeState::fromNode(*procNode);
+    assert(procState.safePrompt == true);
+    assert(procState.technicalPrompt == false);
+    assert(procState.model == "flash");
+
+    // Random word generation
+    std::string rndWord = Core::Text::PromptProcessorNodeState::getRandomWord("en");
+    assert(!rndWord.empty());
+
+    // Edit input prompt ("content")
+    Canvas::CanvasTextController controller;
+    bool editInOk = controller.startEditing(scene, 100, "content");
+    assert(editInOk);
+    QKeyEvent keyP(QEvent::KeyPress, Qt::Key_P, Qt::NoModifier, "Prompt");
+    controller.handleKeyPress(scene, &keyP);
+    controller.finishEditing(scene);
+
+    auto stateAfterIn = Core::Text::PromptProcessorNodeState::fromNode(*procNode);
+    assert(stateAfterIn.inputPrompt == "Prompt");
+
+    // Edit enhanced result ("instructions")
+    bool editOutOk = controller.startEditing(scene, 100, "instructions");
+    assert(editOutOk);
+    QKeyEvent keyE(QEvent::KeyPress, Qt::Key_E, Qt::NoModifier, "Enhanced");
+    controller.handleKeyPress(scene, &keyE);
+    controller.finishEditing(scene);
+
+    auto stateAfterOut = Core::Text::PromptProcessorNodeState::fromNode(*procNode);
+    assert(stateAfterOut.prompt == "Enhanced");
+    assert(stateAfterOut.inputPrompt == "Prompt");
+
+    // 2. Translator node state & language cycling
+    auto transNode = Canvas::NodeFactory::createTranslatorNode(101, 0.0f, 0.0f);
+    scene.addEntity(transNode);
+
+    auto transState = Core::Text::TranslatorNodeState::fromNode(*transNode);
+    assert(transState.targetLanguage == "ru");
+    std::string nextLang = Core::Text::TranslatorNodeState::getNextLanguageCode("ru");
+    assert(nextLang == "en");
+
+    // Edit source text ("content")
+    bool editSrcOk = controller.startEditing(scene, 101, "content");
+    assert(editSrcOk);
+    QKeyEvent keyS(QEvent::KeyPress, Qt::Key_S, Qt::NoModifier, "Source");
+    controller.handleKeyPress(scene, &keyS);
+    controller.finishEditing(scene);
+
+    auto stateAfterSrc = Core::Text::TranslatorNodeState::fromNode(*transNode);
+    assert(stateAfterSrc.inputText == "Source");
+
+    // Edit translated text ("translated_text")
+    bool editTransOk = controller.startEditing(scene, 101, "translated_text");
+    assert(editTransOk);
+    QKeyEvent keyT(QEvent::KeyPress, Qt::Key_T, Qt::NoModifier, "Translated");
+    controller.handleKeyPress(scene, &keyT);
+    controller.finishEditing(scene);
+
+    auto stateAfterTrans = Core::Text::TranslatorNodeState::fromNode(*transNode);
+    assert(stateAfterTrans.translatedText == "Translated");
+    assert(stateAfterTrans.inputText == "Source");
+
+    // 3. PromptSanitizer node state
+    auto sanNode = Canvas::NodeFactory::createPromptSanitizerNode(102, 0.0f, 0.0f);
+    scene.addEntity(sanNode);
+
+    auto sanState = Core::Text::PromptSanitizerNodeState::fromNode(*sanNode);
+    sanState.sanitizedPrompt = "Safe Artistic Prompt";
+    sanState.saveToNode(*sanNode);
+
+    auto loadedSanState = Core::Text::PromptSanitizerNodeState::fromNode(*sanNode);
+    assert(loadedSanState.sanitizedPrompt == "Safe Artistic Prompt");
+
+    std::cout << "  -> PASSED" << std::endl;
+}
+
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
 
@@ -193,6 +290,7 @@ int main(int argc, char* argv[]) {
     testCanvasTextDocumentMetrics();
     testCanvasTextControllerInteraction();
     testGeminiChatEditorAndState();
+    testTextProcessingNodesEditorAndState();
 
     std::cout << "All In-Node Text Editor tests PASSED successfully!" << std::endl;
     return 0;

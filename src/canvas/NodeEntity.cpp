@@ -58,6 +58,15 @@ DirectX::XMFLOAT4 NodeEntity::getDefaultHeaderColor(NodeKind kind) {
     if (kind == NodeKind::GeminiChat) {
         return {0.063f, 0.725f, 0.506f, 1.0f}; // Emerald #10b981
     }
+    if (kind == NodeKind::PromptProcessor) {
+        return {0.388f, 0.400f, 0.945f, 1.0f}; // Indigo #6366f1
+    }
+    if (kind == NodeKind::PromptSanitizer) {
+        return {0.031f, 0.569f, 0.698f, 1.0f}; // Cyan #0891b2
+    }
+    if (kind == NodeKind::Translator) {
+        return {0.145f, 0.388f, 0.922f, 1.0f}; // Blue #2563eb
+    }
     // Unified dark slate / grey header matching the original design
     return {0.18f, 0.22f, 0.29f, 1.0f};
 }

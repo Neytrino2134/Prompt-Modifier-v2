@@ -1,5 +1,6 @@
 #include "CanvasTextController.h"
 #include "core/chat/ChatNodeState.h"
+#include "core/text/TextNodeStates.h"
 #include <QApplication>
 #include <QClipboard>
 #include <QTextBlock>
@@ -44,10 +45,31 @@ bool CanvasTextController::startEditing(
 
     QString initialText;
     if (fieldKey == "instructions") {
-        initialText = QString::fromStdString(node->getProperty("instructions", ""));
+        if (node->getKind() == NodeKind::PromptProcessor) {
+            auto state = Core::Text::PromptProcessorNodeState::fromNode(*node);
+            initialText = QString::fromStdString(state.prompt);
+        } else {
+            initialText = QString::fromStdString(node->getProperty("instructions", ""));
+        }
     } else if (fieldKey == "chat_input") {
         auto state = Core::Chat::ChatNodeState::fromNode(*node);
         initialText = QString::fromStdString(state.currentInput);
+    } else if (fieldKey == "translated_text") {
+        auto state = Core::Text::TranslatorNodeState::fromNode(*node);
+        initialText = QString::fromStdString(state.translatedText);
+    } else if (fieldKey == "content") {
+        if (node->getKind() == NodeKind::PromptProcessor) {
+            auto state = Core::Text::PromptProcessorNodeState::fromNode(*node);
+            initialText = QString::fromStdString(state.inputPrompt);
+        } else if (node->getKind() == NodeKind::Translator) {
+            auto state = Core::Text::TranslatorNodeState::fromNode(*node);
+            initialText = QString::fromStdString(state.inputText);
+        } else if (node->getKind() == NodeKind::PromptSanitizer) {
+            auto state = Core::Text::PromptSanitizerNodeState::fromNode(*node);
+            initialText = QString::fromStdString(state.sanitizedPrompt);
+        } else {
+            initialText = QString::fromStdString(node->getContentText());
+        }
     } else {
         initialText = QString::fromStdString(node->getContentText());
     }
@@ -122,11 +144,37 @@ void CanvasTextController::flushToNode(CanvasScene& scene) {
 
     QString currentText = m_session->doc.toPlainText();
     if (m_session->fieldKey == "instructions") {
-        node->setProperty("instructions", currentText.toStdString());
+        if (node->getKind() == NodeKind::PromptProcessor) {
+            auto state = Core::Text::PromptProcessorNodeState::fromNode(*node);
+            state.prompt = currentText.toStdString();
+            state.saveToNode(*node);
+        } else {
+            node->setProperty("instructions", currentText.toStdString());
+        }
     } else if (m_session->fieldKey == "chat_input") {
         auto state = Core::Chat::ChatNodeState::fromNode(*node);
         state.currentInput = currentText.toStdString();
         state.saveToNode(*node);
+    } else if (m_session->fieldKey == "translated_text") {
+        auto state = Core::Text::TranslatorNodeState::fromNode(*node);
+        state.translatedText = currentText.toStdString();
+        state.saveToNode(*node);
+    } else if (m_session->fieldKey == "content") {
+        if (node->getKind() == NodeKind::PromptProcessor) {
+            auto state = Core::Text::PromptProcessorNodeState::fromNode(*node);
+            state.inputPrompt = currentText.toStdString();
+            state.saveToNode(*node);
+        } else if (node->getKind() == NodeKind::Translator) {
+            auto state = Core::Text::TranslatorNodeState::fromNode(*node);
+            state.inputText = currentText.toStdString();
+            state.saveToNode(*node);
+        } else if (node->getKind() == NodeKind::PromptSanitizer) {
+            auto state = Core::Text::PromptSanitizerNodeState::fromNode(*node);
+            state.sanitizedPrompt = currentText.toStdString();
+            state.saveToNode(*node);
+        } else {
+            node->setContentText(currentText.toStdString());
+        }
     } else {
         node->setContentText(currentText.toStdString());
     }

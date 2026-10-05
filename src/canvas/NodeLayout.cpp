@@ -111,7 +111,101 @@ std::vector<NodeTextFieldSpec> NodeLayout::getTextFields(const NodeEntity& node)
             break;
         }
 
-        case NodeKind::PromptProcessor:
+        case NodeKind::PromptProcessor: {
+            float totalW = node.getBounds().width;
+            float totalH = node.getBounds().height;
+            float padX = 12.0f;
+            float boxW = totalW - 24.0f;
+
+            float inputY = contentY + 20.0f;
+            float boxH = std::max(50.0f, (totalH - contentY - 20.0f - 20.0f - 30.0f - 42.0f - 16.0f) * 0.5f);
+
+            NodeTextFieldSpec promptSpec;
+            promptSpec.fieldKey = "content";
+            promptSpec.bounds = QRectF(padX, inputY, boxW, boxH);
+            promptSpec.font = makeNodeFont(8.5f, QFont::Normal);
+            promptSpec.padding = QMarginsF(8.0, 6.0, 8.0, 6.0);
+            promptSpec.placeholder = "Enter input prompt or connect node...";
+            promptSpec.focusedBorderColor = QColor(99, 102, 241);
+            promptSpec.borderColor = QColor(47, 59, 82);
+            promptSpec.borderRadius = 6.0f;
+            promptSpec.backgroundColor = QColor(24, 32, 47);
+            fields.push_back(promptSpec);
+
+            float outY = promptSpec.bounds.bottom() + 24.0f;
+            NodeTextFieldSpec instrSpec;
+            instrSpec.fieldKey = "instructions";
+            instrSpec.bounds = QRectF(padX, outY, boxW, boxH);
+            instrSpec.font = makeNodeFont(8.5f, QFont::Normal);
+            instrSpec.padding = QMarginsF(8.0, 6.0, 8.0, 6.0);
+            instrSpec.placeholder = "Enhanced result will appear here...";
+            instrSpec.focusedBorderColor = QColor(139, 92, 246);
+            instrSpec.borderColor = QColor(47, 59, 82);
+            instrSpec.borderRadius = 6.0f;
+            instrSpec.backgroundColor = QColor(24, 32, 47);
+            fields.push_back(instrSpec);
+            break;
+        }
+
+        case NodeKind::Translator: {
+            float totalW = node.getBounds().width;
+            float totalH = node.getBounds().height;
+            float padX = 12.0f;
+            float boxW = totalW - 24.0f;
+
+            float topBarH = 36.0f;
+            float labelH = 18.0f;
+            float boxH = std::max(50.0f, (totalH - contentY - topBarH - (labelH * 2.0f) - 20.0f) * 0.5f);
+
+            NodeTextFieldSpec inputSpec;
+            inputSpec.fieldKey = "content";
+            inputSpec.bounds = QRectF(padX, contentY + topBarH + labelH + 4.0f, boxW, boxH);
+            inputSpec.font = makeNodeFont(8.5f, QFont::Normal);
+            inputSpec.padding = QMarginsF(8.0, 6.0, 8.0, 6.0);
+            inputSpec.placeholder = "Enter text to translate...";
+            inputSpec.focusedBorderColor = QColor(37, 99, 235);
+            inputSpec.borderColor = QColor(47, 59, 82);
+            inputSpec.borderRadius = 6.0f;
+            inputSpec.backgroundColor = QColor(24, 32, 47);
+            fields.push_back(inputSpec);
+
+            float outY = inputSpec.bounds.bottom() + labelH + 8.0f;
+            NodeTextFieldSpec outSpec;
+            outSpec.fieldKey = "translated_text";
+            outSpec.bounds = QRectF(padX, outY, boxW, boxH);
+            outSpec.font = makeNodeFont(8.5f, QFont::Normal);
+            outSpec.padding = QMarginsF(8.0, 6.0, 8.0, 6.0);
+            outSpec.placeholder = "Translated prompt will appear here...";
+            outSpec.focusedBorderColor = QColor(59, 130, 246);
+            outSpec.borderColor = QColor(47, 59, 82);
+            outSpec.borderRadius = 6.0f;
+            outSpec.backgroundColor = QColor(24, 32, 47);
+            fields.push_back(outSpec);
+            break;
+        }
+
+        case NodeKind::PromptSanitizer: {
+            float totalW = node.getBounds().width;
+            float totalH = node.getBounds().height;
+            float padX = 12.0f;
+            float boxW = totalW - 24.0f;
+            float btnH = 34.0f;
+            float boxH = totalH - contentY - btnH - 24.0f;
+
+            NodeTextFieldSpec spec;
+            spec.fieldKey = "content";
+            spec.bounds = QRectF(padX, contentY + 4.0f, boxW, boxH);
+            spec.font = makeNodeFont(8.5f, QFont::Normal);
+            spec.padding = QMarginsF(8.0, 6.0, 8.0, 6.0);
+            spec.placeholder = "Sanitized prompt will appear here...";
+            spec.focusedBorderColor = QColor(8, 145, 178);
+            spec.borderColor = QColor(47, 59, 82);
+            spec.borderRadius = 6.0f;
+            spec.backgroundColor = QColor(24, 32, 47);
+            fields.push_back(spec);
+            break;
+        }
+
         case NodeKind::VideoPromptProcessor: {
             float halfH = (contentH - 8.0f) * 0.5f;
 

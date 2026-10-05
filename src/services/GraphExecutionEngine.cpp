@@ -7,6 +7,7 @@
 #include "ComfyWorkflow.h"
 #include "GeminiChatService.h"
 #include "core/chat/ChatNodeState.h"
+#include "core/text/TextNodeStates.h"
 #include <QUuid>
 #include <queue>
 #include <set>
@@ -263,12 +264,18 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         emit stepCompleted(title, true);
         processNextNode(scene, index + 1, onComplete);
     } else if (kind == Canvas::NodeKind::PromptProcessor) {
+        auto procNode = originNode(scene, nodeId);
+        Core::Text::PromptProcessorNodeState state = procNode ? Core::Text::PromptProcessorNodeState::fromNode(*procNode) : Core::Text::PromptProcessorNodeState();
+        QString promptToEnhance = incomingText.trimmed().isEmpty() ? QString::fromStdString(state.inputPrompt) : incomingText;
+        if (procNode) procNode->setProperty("is_enhancing", "true");
         GeminiClient::instance().enhancePrompt(
-            incomingText,
-            false,
+            promptToEnhance,
+            state.technicalPrompt,
             [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
                 if(run!=m_runVersion) return;
-                if(token.expired() || !originNode(scene,nodeId) || !success) {
+                auto n = originNode(scene, nodeId);
+                if (n) n->setProperty("is_enhancing", "false");
+                if(token.expired() || !n || !success) {
                     m_isRunning=false; m_completion={};
                     const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
                     emit stepCompleted(title,false); emit pipelineFinished(false,message);
@@ -276,21 +283,28 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 }
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
-                    auto n = originNode(scene,nodeId);
-                    if (n) n->setContentText(result.toStdString());
+                    auto state = Core::Text::PromptProcessorNodeState::fromNode(*n);
+                    state.prompt = result.toStdString();
+                    state.saveToNode(*n);
                 }
                 emit stepCompleted(title, success);
                 processNextNode(scene, index + 1, onComplete);
             }
         );
     } else if (kind == Canvas::NodeKind::Translator) {
-        QString targetLang = QString::fromStdString(config->getProperty("target_language", "English"));
+        auto transNode = originNode(scene, nodeId);
+        Core::Text::TranslatorNodeState state = transNode ? Core::Text::TranslatorNodeState::fromNode(*transNode) : Core::Text::TranslatorNodeState();
+        QString sourceToTranslate = incomingText.trimmed().isEmpty() ? QString::fromStdString(state.inputText) : incomingText;
+        QString targetLang = QString::fromStdString(state.targetLanguage.empty() ? "ru" : state.targetLanguage);
+        if (transNode) transNode->setProperty("is_translating", "true");
         GeminiClient::instance().translateToPrompt(
-            incomingText,
+            sourceToTranslate,
             targetLang,
             [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
                 if(run!=m_runVersion) return;
-                if(token.expired() || !originNode(scene,nodeId) || !success) {
+                auto n = originNode(scene, nodeId);
+                if (n) n->setProperty("is_translating", "false");
+                if(token.expired() || !n || !success) {
                     m_isRunning=false; m_completion={};
                     const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
                     emit stepCompleted(title,false); emit pipelineFinished(false,message);
@@ -298,8 +312,9 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 }
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
-                    auto n = originNode(scene,nodeId);
-                    if (n) n->setContentText(result.toStdString());
+                    auto state = Core::Text::TranslatorNodeState::fromNode(*n);
+                    state.translatedText = result.toStdString();
+                    state.saveToNode(*n);
                 }
                 emit stepCompleted(title, success);
                 processNextNode(scene, index + 1, onComplete);
@@ -328,11 +343,17 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             }
         );
     } else if (kind == Canvas::NodeKind::PromptSanitizer) {
+        auto sanNode = originNode(scene, nodeId);
+        Core::Text::PromptSanitizerNodeState state = sanNode ? Core::Text::PromptSanitizerNodeState::fromNode(*sanNode) : Core::Text::PromptSanitizerNodeState();
+        QString promptToSanitize = incomingText.trimmed().isEmpty() ? QString::fromStdString(state.sanitizedPrompt) : incomingText;
+        if (sanNode) sanNode->setProperty("is_sanitizing", "true");
         GeminiClient::instance().sanitizePrompt(
-            incomingText,
+            promptToSanitize,
             [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
                 if(run!=m_runVersion) return;
-                if(token.expired() || !originNode(scene,nodeId) || !success) {
+                auto n = originNode(scene, nodeId);
+                if (n) n->setProperty("is_sanitizing", "false");
+                if(token.expired() || !n || !success) {
                     m_isRunning=false; m_completion={};
                     const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
                     emit stepCompleted(title,false); emit pipelineFinished(false,message);
@@ -340,8 +361,9 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 }
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
-                    auto n = originNode(scene,nodeId);
-                    if (n) n->setContentText(result.toStdString());
+                    auto state = Core::Text::PromptSanitizerNodeState::fromNode(*n);
+                    state.sanitizedPrompt = result.toStdString();
+                    state.saveToNode(*n);
                 }
                 emit stepCompleted(title, success);
                 processNextNode(scene, index + 1, onComplete);

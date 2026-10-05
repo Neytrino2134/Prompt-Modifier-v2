@@ -140,6 +140,12 @@ private:
     void calculateFps();
     void handleGeminiChatMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
     void sendChatMessageForNode(Canvas::EntityId nodeId);
+    void handlePromptProcessorMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
+    void triggerPromptProcessorEnhance(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void handleTranslatorMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
+    void triggerTranslatorRun(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void handlePromptSanitizerMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
+    void triggerPromptSanitizerRun(const std::shared_ptr<Canvas::NodeEntity>& node);
 
     // Core Canvas components
     Canvas::CanvasCamera m_camera;
