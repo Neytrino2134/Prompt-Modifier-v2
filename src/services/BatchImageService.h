@@ -1,5 +1,9 @@
 #pragma once
-#include "GeminiClient.h"
+#include "../core/execution/ImageRequest.h"
+#include "GenerationQueue.h"
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QJsonObject>
 #include <QTimer>
 #include <QSet>
 #include <QPointer>

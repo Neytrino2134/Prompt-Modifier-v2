@@ -1,4 +1,5 @@
 #include <QStandardPaths>
+#include "services/GeminiClient.h"
 #include <QDir>
 #include "app/ImageEditorSettingsDialog.h"
 #include "app/PromptLibraryDialog.h"
@@ -347,6 +348,16 @@ int main(int argc,char** argv) {
         const auto beforeCorrupt=Serialization::SceneSerializer::serializeToByteArray(importedScene,importedCam);
         check(!Serialization::SceneSerializer::importReactCanvas(corrupt,importedScene,importedCam),"broken image accepted");check(Serialization::SceneSerializer::serializeToByteArray(importedScene,importedCam)==beforeCorrupt,"broken embedded asset changed document");
         // Execute real DataReader path and verify failures never pass stale content downstream.
+        // Paths containing separators must survive image routing as one typed asset.
+        Canvas::CanvasScene imageScene;auto imageSource=Canvas::NodeFactory::createImageInputNode(1,0,0);
+        auto imageRelay=Canvas::NodeFactory::createRerouteDotNode(2,0,0,Canvas::PortDataType::Any);
+        auto imageSink=Canvas::NodeFactory::createImageViewerNode(3,0,0);
+        const auto semicolonPath=dir.filePath("original;unicode.png");check(image.save(semicolonPath,"PNG"),"semicolon source write");
+        imageSource->setImagePathA(semicolonPath.toStdString());imageSource->setImageInputMode(0);imageSink->addInputPort("in_image","Image",Canvas::PortDataType::Image);imageSink->setGeneratedSlicePaths({"stale.png"});imageScene.addEntity(imageSource);imageScene.addEntity(imageRelay);imageScene.addEntity(imageSink);
+        imageScene.addConnection(1,"out_image",2,"in",Canvas::PortDataType::Any);imageScene.addConnection(2,"out",3,"in_image",Canvas::PortDataType::Any);
+        bool imageGraphOK=false;Services::GraphExecutionEngine::instance().executeGraph(imageScene,[&](bool ok,const QString&){imageGraphOK=ok;});
+        check(imageGraphOK && imageSink->getImagePathA()==semicolonPath.toStdString(),"typed image/Any relay split a filename or dropped an image");
+        check(imageSink->getGeneratedSlicePaths().size()==1,"single image must reset stale collections");
         Canvas::CanvasScene dataScene;auto reader=Canvas::NodeFactory::createDataReaderNode(1,0,0);auto textSink=Canvas::NodeFactory::createRerouteDotNode(2,0,0,Canvas::PortDataType::Text);
         reader->setProperty("file_path",sampleTxt.toStdString());dataScene.addEntity(reader);dataScene.addEntity(textSink);dataScene.addConnection(1,"out_data",2,"in",Canvas::PortDataType::Text);
         bool completed=false,graphOK=false;Services::GraphExecutionEngine::instance().executeGraph(dataScene,[&](bool ok,const QString&){completed=true;graphOK=ok;});

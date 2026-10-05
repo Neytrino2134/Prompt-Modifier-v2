@@ -1,0 +1,26 @@
+{
+  "recordedOn": "2026-10-05",
+  "endpoint": "http://127.0.0.1:8188",
+  "comfyVersion": "0.38.0",
+  "pythonVersion": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "pytorchVersion": "2.11.0+cu128",
+  "qwenApiNodeCount": 19,
+  "allRequiredClassesRegistered": true,
+  "allFourModelNamesAvailable": true,
+  "originalNamedInputsAvailable": false,
+  "testInputs": [
+    "qwen_image_edit.png",
+    "qwen-image-edit_extned_image_on_the_.png"
+  ],
+  "userAuthorizedReplacementInputs": true,
+  "remoteJobId": "a2679865-0980-468c-9847-1083f0520f79",
+  "lastObservedState": "completed",
+  "localArtifactPath": "D:\\Projects\\Prompt-Modifier-v2\\build-jump2\\qwen-live\\7d63fd61b2559fc7502ef09bf44c85ee4cd5aa7669121a933159486c6e5ece7b.png",
+  "remoteDescriptor": {
+    "filename": "PM2_Qwen_NativeSmoke_00001.png",
+    "subfolder": "",
+    "type": "output"
+  },
+  "artifactSha256": "7d63fd61b2559fc7502ef09bf44c85ee4cd5aa7669121a933159486c6e5ece7b",
+  "originalBytesMatch": true
+}

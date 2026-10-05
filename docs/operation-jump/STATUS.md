@@ -191,3 +191,11 @@
 Release и 6/6 CTest suites пройдены; новый Tripo HTTP suite использует локальный сервер. Проверки assert редактора теперь активны в Release. Платных запросов не выполнялось.
 
 Подробные исправления, ограничения прежнего отчёта и обновлённый остаток глобального плана: [AUDIT_2026-10-05.md](AUDIT_2026-10-05.md). Приоритет следующей работы: parity AI Image Editor/текстового UI, затем deferred зависимости Batch и постоянный 3D журнал. Встроенный GLB renderer и 3D Batch пока не завершены.
+
+## Операция Прыжок №2: подготовка ComfyUI (2026-10-05)
+
+План обновлён под основной Qwen Image 2.1 image-edit workflow. Общий ImageRequest вынесен из GeminiClient; добавлены типизированные image-коллекции в графе, хранилище оригиналов и изолированный нативный HTTP-клиент ComfyUI с журналом/восстановлением и адресной отменой. Проверка через C++ runner: реальная Qwen-задача выполнена, результат скачан, SHA-256 совпадает с оригиналом сервера. Release и 7/7 CTest пройдены в новой папке build-jump2.
+
+Нода Workflow, подключение Comfy к AI Image Editor Node, общий scheduler, динамические порты, UI JSON importer и batch UI ещё не завершены. Следующая рабочая точка: закончить P02, затем P03/P04; транспортный прототип не означает завершение интерфейса.
+
+Подробный статус: [ComfyUI STATUS](D:/Projects/Prompt-Modifier-v2/docs/comfyui/STATUS.md). Полный план: [IMPLEMENTATION_PLAN](D:/Projects/Prompt-Modifier-v2/docs/comfyui/IMPLEMENTATION_PLAN.md).

@@ -1,5 +1,5 @@
 #pragma once
-#include "GeminiClient.h"
+#include "../core/execution/ImageRequest.h"
 #include "../canvas/NodeEntity.h"
 #include <QMap>
 

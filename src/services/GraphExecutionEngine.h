@@ -13,6 +13,7 @@
 #include <map>
 
 #include "../canvas/CanvasScene.h"
+#include "../core/execution/PortValue.h"
 
 namespace Services {
 
@@ -48,8 +49,8 @@ private:
     std::weak_ptr<Canvas::NodeEntity> m_activeTripoNode;
     std::function<void(bool,const QString&)> m_completion;
     std::vector<Canvas::EntityId> m_executionOrder;
-    std::map<std::pair<Canvas::EntityId,std::string>,QString> m_portOutputs;
-    std::map<Canvas::EntityId, QString> m_nodeOutputs; // NodeId -> Generated text or image path
+    std::map<std::pair<Canvas::EntityId,std::string>,PortValue> m_portOutputs;
+    std::map<Canvas::EntityId, PortValue> m_nodeOutputs;
 };
 
 } // namespace Services

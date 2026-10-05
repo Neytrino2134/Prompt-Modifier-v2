@@ -1,4 +1,5 @@
 #include "BatchImageService.h"
+#include "GeminiClient.h"
 #include "ImageProcessing.h"
 #include <QStandardPaths>
 #include <QSaveFile>

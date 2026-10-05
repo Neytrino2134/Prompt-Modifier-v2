@@ -1,0 +1,123 @@
+#include "services/ComfyClient.h"
+#include "services/ComfyWorkflow.h"
+#include "core/execution/PortValue.h"
+#include <QCoreApplication>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTemporaryDir>
+#include <QFile>
+#include <QImage>
+#include <QElapsedTimer>
+#include <QThread>
+#include <iostream>
+#include <stdexcept>
+#include <QBuffer>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QUuid>
+using namespace Services;
+static void check(bool ok,const char* text){if(!ok)throw std::runtime_error(text);}
+static bool waitFor(const std::function<bool()>& done,int timeout=3000){QElapsedTimer t;t.start();while(!done() && t.elapsed()<timeout){QCoreApplication::processEvents(QEventLoop::AllEvents,10);QThread::msleep(2);}return done();}
+struct Request {QByteArray method,path,body;QHash<QByteArray,QByteArray> headers;};
+struct Response {QByteArray body;int code{200};QHash<QByteArray,QByteArray> headers;int delay{0};};
+static Response json(const QJsonObject& o,int code=200){return {QJsonDocument(o).toJson(QJsonDocument::Compact),code};}
+class Fixture {
+public:
+    QTcpServer server;QVector<Request> received;std::function<Response(const Request&)> handle;
+    Fixture(){check(server.listen(QHostAddress::LocalHost,0),"fixture listen failed");QObject::connect(&server,&QTcpServer::newConnection,&server,[this]{while(auto* socket=server.nextPendingConnection()) {
+        auto data=std::make_shared<QByteArray>();auto processed=std::make_shared<bool>(false);
+        QObject::connect(socket,&QTcpSocket::disconnected,socket,&QObject::deleteLater);
+        QObject::connect(socket,&QTcpSocket::readyRead,socket,[this,socket,data,processed]{
+            data->append(socket->readAll());if(*processed)return;const auto end=data->indexOf("\r\n\r\n");if(end<0)return;
+            auto lines=data->left(end).split('\n');Request r;auto first=lines.takeFirst().trimmed().split(' ');r.method=first.value(0);r.path=first.value(1);
+            for(auto line:lines){int colon=line.indexOf(':');if(colon>0)r.headers[line.left(colon).trimmed().toLower()]=line.mid(colon+1).trimmed();}
+            const int length=r.headers.value("content-length").toInt();if(data->size()<end+4+length)return;*processed=true;r.body=data->mid(end+4,length);received.push_back(r);
+            auto response=handle?handle(r):json({{"error","unexpected request"}},404);QPointer<QTcpSocket> guard(socket);
+            QTimer::singleShot(response.delay,socket,[guard,response]{if(!guard || guard->state()!=QAbstractSocket::ConnectedState)return;
+                QByteArray bytes="HTTP/1.1 "+QByteArray::number(response.code)+" Fixture\r\nContent-Length: "+QByteArray::number(response.body.size())+"\r\nConnection: close\r\n";
+                for(auto i=response.headers.begin();i!=response.headers.end();++i)bytes+=i.key()+": "+i.value()+"\r\n";
+                guard->write(bytes+"\r\n"+response.body);guard->disconnectFromHost();});
+        });
+    }});}
+    QUrl endpoint() const{return QUrl(QString("http://127.0.0.1:%1/").arg(server.serverPort()));}
+    int count(const QByteArray& path)const{int n=0;for(const auto& r:received)if(r.path==path)++n;return n;}
+};
+
+int main(int argc,char** argv) {
+    QCoreApplication app(argc,argv);
+    try {
+        QTemporaryDir dir;check(dir.isValid(),"temp directory");
+        QJsonObject graph{{"470",QJsonObject{{"class_type","LoadImage"},{"inputs",QJsonObject{{"image","a.png"}}}}},
+            {"459:474",QJsonObject{{"class_type","Edit"},{"inputs",QJsonObject{{"images.image_1",QJsonArray{"470",0}},{"prompt","edit"}}}}},
+            {"461",QJsonObject{{"class_type","SaveImageAdvanced"},{"inputs",QJsonObject{{"images",QJsonArray{"459:474",0}}}}}}};
+        QString error;QJsonObject parsed;
+        check(ComfyWorkflow::validate(graph,&error),"nested IDs/dotted inputs");
+        check(!ComfyWorkflow::parseApi("{\"version\":0.4,\"nodes\":[]}",&parsed,&error),"UI JSON must not be submitted");
+        auto bound=graph;check(ComfyWorkflow::bind(&bound,{"459:474","prompt"},"new prompt",&error),"literal binding");
+        check(!ComfyWorkflow::bind(&bound,{"459:474","images.image_1"},"oops",&error),"binding must not sever graph");
+        auto invalid=graph;auto n=invalid["470"].toObject();n["inputs"]=QJsonObject{{"image",QJsonArray{"461",0}}};invalid["470"]=n;
+        check(!ComfyWorkflow::validate(invalid,&error),"cycle rejection");
+        QFile api(QString(PM_SOURCE_ROOT)+"/WorFlows/image_qwen_image_2_1_image_edit_API.json");check(api.open(QIODevice::ReadOnly),"Qwen fixture exists");
+        check(ComfyWorkflow::parseApi(api.readAll(),&parsed,&error) && parsed.size()==19,"real Qwen API export parsed without losing nested IDs");
+
+        QImage image(3,4,QImage::Format_RGB32);image.fill(Qt::blue);QByteArray original;QBuffer buffer(&original);buffer.open(QIODevice::WriteOnly);check(image.save(&buffer,"PNG"),"PNG fixture");
+        AssetRef asset;AssetStore store(dir.filePath("assets"));check(store.writeImage(original,&asset,&error),"asset write");
+        check(asset.id.size()==64 && asset.mime=="image/png" && asset.dimensions==QSize(3,4) && asset.bytes==original.size(),"asset identity and dimensions");
+        check(!store.writeImage("broken",&asset,&error),"corrupt asset rejected");
+        const auto value=PortValue::images({"C:/one;image.png","","C:/other.png"});check(value.imagePaths().size()==3 && value.imagePaths()[0]=="C:/one;image.png" && value.imagePaths()[1].isEmpty(),"ordered sparse image values");
+        Fixture server;QString remote;bool ready=false;int views=0;
+        server.handle=[&](const Request& r)->Response {
+            if(r.path=="/system_stats")return json({{"system",QJsonObject{{"comfyui_version","0.38.0"}}}});
+            if(r.path.startsWith("/api/jobs/") && r.method=="GET")return json({{"error","Job not found"}},404);
+            if(r.path=="/prompt"){auto body=QJsonDocument::fromJson(r.body).object();remote=body["prompt_id"].toString();check(body["prompt"].toObject()==graph,"snapshot preserved");return json({{"prompt_id",remote}});}
+            if(r.path.startsWith("/history/")) {
+                if(!ready)return json({});
+                const QJsonArray descriptors{QJsonObject{{"filename","../foreign.png"},{"type","output"},{"subfolder","nested"}},QJsonObject{{"filename","second.png"},{"type","output"},{"subfolder",""}}};
+                const QJsonObject outputs{{"461",QJsonObject{{"images",descriptors}}}};
+                const QJsonObject status{{"completed",true},{"status_str","success"}};
+                return json({{remote,QJsonObject{{"status",status},{"outputs",outputs}}}});
+            }
+            if(r.path.startsWith("/view?")){++views;check(r.path.contains("type=output"),"descriptor type passed");return {original};}
+            if(r.path.startsWith("/api/jobs/") && r.path.endsWith("/cancel"))return json({{"cancelled",true}});
+            return json({{"error","unexpected"}},404);
+        };
+        ComfyOptions options;options.endpoint=server.endpoint();options.journalPath=dir.filePath("jobs.json");options.outputDirectory=dir.filePath("originals");options.pollIntervalMs=20;
+        {
+            ComfyClient client(options);bool inspected=false;client.inspect([&](bool ok,const QJsonObject&,const QString&){check(ok,"inspect");inspected=true;});check(waitFor([&]{return inspected;}),"inspect completed");
+            const auto id=client.submit(graph,{"461"},&error);check(!id.isEmpty(),"submission accepted locally");
+            check(waitFor([&]{return client.jobs()[id].state=="QueuedRemote";}),"remote acknowledgement");
+            check(!client.cancel(QUuid::createUuid().toString(QUuid::WithoutBraces)),"foreign task cancellation denied");
+            ready=true;check(waitFor([&]{return client.jobs()[id].state=="Completed";}),"completion plus retrieval");
+            check(client.jobs()[id].files.size()==2 && views==2,"all selected images retrieved");
+            check(client.jobs()[id].artifacts.size()==2 && client.jobs()[id].artifacts[1].nodeId=="461" && client.jobs()[id].artifacts[1].imageIndex==1,"named output identity retained");
+            for(auto path:client.jobs()[id].files){check(path.startsWith(options.outputDirectory),"server path cannot escape output directory");QFile file(path);check(file.open(QIODevice::ReadOnly) && file.readAll()==original,"original bytes retained");}
+            check(server.count("/prompt")==1,"one POST per submission");
+        }
+        {
+            ComfyClient restored(options);check(restored.jobs()[remote].state=="Completed","completed journal restart");check(!restored.resume(remote),"no resubmit of completed task");check(restored.jobs()[remote].artifacts.size()==2,"typed artifacts survive restart");
+        }
+        {
+            ready=false;options.journalPath=dir.filePath("cancel.json");ComfyClient client(options);bool inspected=false;
+            client.inspect([&](bool ok,const QJsonObject&,const QString&){check(ok,"cancel capability inspect");inspected=true;});check(waitFor([&]{return inspected;}),"cancel inspect");
+            auto id=client.submit(graph,{"461"},&error);check(waitFor([&]{return client.jobs()[id].state=="QueuedRemote";}),"queued task");
+            check(client.cancel(id),"owned cancellation dispatched");check(waitFor([&]{return client.jobs()[id].state=="Cancelled";}),"scoped acknowledgement");
+            check(server.count("/interrupt")==0 && server.count("/queue")==0,"no global cancellation");
+        }
+        {
+            options.journalPath=dir.filePath("unknown.json");server.handle=[](const Request& r)->Response {
+                if(r.path=="/prompt")return json({{"error","temporarily unavailable"}},503);
+                return json({});
+            };
+            const int before=server.count("/prompt");QString id;
+            {ComfyClient client(options);id=client.submit(graph,{"461"},&error);check(waitFor([&]{return client.jobs()[id].state=="SubmissionUnknown";}),"ambiguous POST must be distinct");}
+            ComfyClient restored(options);check(restored.jobs()[id].state=="SubmissionUnknown","unknown state retained");
+            check(server.count("/prompt")==before+1,"ambiguous POST never automatically repeated");
+        }
+        {
+            const auto path=dir.filePath("damaged.json");QFile file(path);check(file.open(QIODevice::WriteOnly),"damaged journal creation");file.write("broken");file.close();
+            options.journalPath=path;ComfyClient client(options);check(client.submit(graph,{"461"},&error).isEmpty(),"damaged journal blocks overwrite/submission");
+            check(file.open(QIODevice::ReadOnly) && file.readAll()=="broken","damaged journal preserved");
+        }
+        std::cout<<"PASS: API workflows, binding safety, scoped cancellation, original downloads, journals and ambiguous submission\n";return 0;
+    } catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<"\n";return 1;}
+}

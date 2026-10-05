@@ -275,6 +275,8 @@ Never clear the shared Comfy queue, use an unscoped global interrupt, unload mod
 
 All milestones start unchecked. Execute prerequisites in order; keep a runnable application after each refactoring checkpoint. Make local milestone commits with updated evidence. Broader UI migration can continue alongside preparation, but new provider work must use the shared execution contracts rather than introducing another independent orchestration path.
 
+Operation Jump #2 progress is recorded in [STATUS.md](D:/Projects/Prompt-Modifier-v2/docs/comfyui/STATUS.md). An isolated native HTTP client/runner is used to verify the requested Qwen execution early; it is not a replacement for P02–P05 or the native Workflow node. P00/P01 are verified, P02 and the protocol prototype are in progress. The first real Qwen execution completed and its downloaded original matches the server SHA-256.
+
 ### P00 — Freeze contracts and establish fixtures
 
 Dependencies: none.

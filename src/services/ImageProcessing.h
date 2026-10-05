@@ -1,7 +1,7 @@
 #pragma once
 #include <QImage>
 #include <QString>
-#include "GeminiClient.h"
+#include "../core/execution/ImageRequest.h"
 namespace Services {
 class ImageProcessing {
 public:

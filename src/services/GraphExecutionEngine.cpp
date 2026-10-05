@@ -141,26 +141,30 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
     // Determine incoming data from upstream connections
     QString incomingText = QString::fromStdString(node->getContentText());
     QString incomingImage = QString::fromStdString(node->getImagePathA());
+    QStringList incomingImages;if(!incomingImage.isEmpty())incomingImages<<incomingImage;
+    PortValue relayValue;bool hasRelayValue=false;
 
     EditorInputs editorInputs;
     for (const auto& pair : scene.getAllConnections()) {
         const auto& conn = pair.second;
         if (conn && conn->getToNodeId() == nodeId && m_nodeOutputs.find(conn->getFromNodeId()) != m_nodeOutputs.end()) {
             const auto port=m_portOutputs.find({conn->getFromNodeId(),conn->getFromPortId()});
-            QString outVal = port==m_portOutputs.end()?m_nodeOutputs[conn->getFromNodeId()]:port->second;
-            if (conn->getDataType() == Canvas::PortDataType::Text || conn->getDataType() == Canvas::PortDataType::Prompt) {
+            const auto& value=port==m_portOutputs.end()?m_nodeOutputs[conn->getFromNodeId()]:port->second;
+            relayValue=value;hasRelayValue=true;
+            const auto outVal=value.text();
+            if (conn->getDataType() == Canvas::PortDataType::Text || conn->getDataType() == Canvas::PortDataType::Prompt || (conn->getDataType()==Canvas::PortDataType::Any && !value.isImages())) {
                 incomingText = outVal;
                 if(node->getKind()==Canvas::NodeKind::ImageEditor)ImageEditorPlan::addPromptInput(editorInputs,outVal);
                 else node->setContentText(outVal.toStdString());
-            } else if (conn->getDataType() == Canvas::PortDataType::Image) {
-                if(node->getKind()==Canvas::NodeKind::ImageEditor){auto& paths=conn->getToPortId()=="in_image_b"?editorInputs.imagesB:editorInputs.imagesA;paths<<outVal.split(';',Qt::KeepEmptyParts);continue;}
-                if(node->getKind()==Canvas::NodeKind::ThreeDGenerator && conn->getToPortId()!="in_prompt"){node->setProperty("threed_"+conn->getToPortId().substr(3)+"_path",outVal.split(';').first().toStdString());continue;}
-                if(conn->getToPortId()=="in_image_b") {node->setImagePathB(outVal.toStdString());continue;}
-                incomingImage = outVal;
-                QString firstImg = outVal.split(';').first();
+            } else if (conn->getDataType() == Canvas::PortDataType::Image || (conn->getDataType()==Canvas::PortDataType::Any && value.isImages())) {
+                const auto allImgs=value.imagePaths();
+                if(node->getKind()==Canvas::NodeKind::ImageEditor){auto& paths=conn->getToPortId()=="in_image_b"?editorInputs.imagesB:editorInputs.imagesA;paths<<allImgs;continue;}
+                const auto firstImg=allImgs.value(0);
+                if(node->getKind()==Canvas::NodeKind::ThreeDGenerator && conn->getToPortId()!="in_prompt"){node->setProperty("threed_"+conn->getToPortId().substr(3)+"_path",firstImg.toStdString());continue;}
+                if(conn->getToPortId()=="in_image_b") {node->setImagePathB(firstImg.toStdString());continue;}
+                incomingImage = firstImg;incomingImages=allImgs;
                 node->setImagePathA(firstImg.toStdString());
-                if (outVal.contains(';')) {
-                    QStringList allImgs = outVal.split(';');
+                {
                     std::vector<std::string> stdImgs;
                     for (const auto& s : allImgs) stdImgs.push_back(s.toStdString());
                     node->setGeneratedSlicePaths(stdImgs);
@@ -205,7 +209,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             std::vector<std::string> stdPaths;
             for (const auto& sp : slicePaths) stdPaths.push_back(sp.toStdString());
             node->setGeneratedSlicePaths(stdPaths);
-            m_nodeOutputs[nodeId] = slicePaths.join(";");
+            m_nodeOutputs[nodeId] = PortValue::images(slicePaths);
         } else if (mode == 1 && !primaryImg.empty() && QFile::exists(QString::fromStdString(primaryImg))) {
             // Single Crop output
             QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + "/PM2_Slices";
@@ -219,9 +223,9 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             QImage sub = srcImg.copy(sx, sy, sw, sh);
             QString p = tmpDir + QString("/crop_%1.png").arg(nodeId);
             sub.save(p, "PNG");
-            m_nodeOutputs[nodeId] = p;
+            m_nodeOutputs[nodeId] = PortValue::images({p});
         } else {
-            m_nodeOutputs[nodeId] = QString::fromStdString(primaryImg);
+            m_nodeOutputs[nodeId] = PortValue::images({QString::fromStdString(primaryImg)});
         }
         emit stepCompleted(title, true);
         processNextNode(scene, index + 1, onComplete);
@@ -448,7 +452,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 n->setProperty("threed_status","success");n->setProperty("threed_model_url",result.output.modelUrl.toStdString());n->setProperty("threed_task_id",result.taskId.toStdString());
                 n->setProperty("threed_error","");n->setOutputImagePath(result.output.renderedImageUrl.toStdString());
                 m_nodeOutputs[nodeId]=result.output.modelUrl;
-                m_portOutputs[{nodeId,"out_mesh"}]=result.output.modelUrl;m_portOutputs[{nodeId,"out_rendered"}]=result.output.renderedImageUrl;
+                m_portOutputs[{nodeId,"out_mesh"}]=result.output.modelUrl;m_portOutputs[{nodeId,"out_rendered"}]=PortValue::images({result.output.renderedImageUrl});
                 emit stepCompleted(title,true);processNextNode(scene,index+1,onComplete);
             });
     } else if (kind == Canvas::NodeKind::ImageEditor) {
@@ -479,7 +483,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                     m_activeEditorTasks.clear();m_activeEditorNode.reset();if(n){n->setGenerating(false);n->setProperty("active_task_ids","");}
                     if(!error->isEmpty()){m_isRunning=false;m_completion={};emit stepCompleted(title,false);emit pipelineFinished(false,*error);if(onComplete)onComplete(false,*error);return;}
                     QStringList paths;for(const auto& output:n->getEditorOutputImages())paths<<QString::fromStdString(output);
-                    m_nodeOutputs[nodeId]=paths.join(';');emit stepCompleted(title,true);processNextNode(scene,index+1,onComplete);
+                    m_nodeOutputs[nodeId]=PortValue::images(paths);emit stepCompleted(title,true);processNextNode(scene,index+1,onComplete);
                 });
             m_activeEditorTasks<<id;
         }
@@ -497,7 +501,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                     if(onComplete) onComplete(false,message); return;
                 }
                 if (success) {
-                    m_nodeOutputs[nodeId] = savedPath;
+                    m_nodeOutputs[nodeId] = PortValue::images({savedPath});
                     auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
                     if (n) n->setOutputImagePath(savedPath.toStdString());
                 }
@@ -506,7 +510,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             }
         );
     } else if(kind==Canvas::NodeKind::ImageViewer || kind==Canvas::NodeKind::MediaViewer || kind==Canvas::NodeKind::Note || kind==Canvas::NodeKind::RerouteDot || kind==Canvas::NodeKind::CharacterCard || kind==Canvas::NodeKind::ScriptViewer) {
-        m_nodeOutputs[nodeId]=incomingImage.isEmpty()?incomingText:incomingImage;
+        m_nodeOutputs[nodeId]=(kind==Canvas::NodeKind::RerouteDot && hasRelayValue)?relayValue:(incomingImages.isEmpty()?PortValue(incomingText):PortValue::images(incomingImages));
         emit stepCompleted(title,true);processNextNode(scene,index+1,onComplete);
     } else {
         m_isRunning=false;m_completion={};

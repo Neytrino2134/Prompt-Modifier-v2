@@ -116,6 +116,14 @@ set(SOURCES
     src/rendering/NodeUiRenderer.h
     src/rendering/NodeUiRenderer.cpp
     src/services/GeminiClient.h
+    src/core/execution/ImageRequest.h
+    src/core/execution/PortValue.h
+    src/core/assets/AssetStore.h
+    src/core/assets/AssetStore.cpp
+    src/services/ComfyWorkflow.h
+    src/services/ComfyWorkflow.cpp
+    src/services/ComfyClient.h
+    src/services/ComfyClient.cpp
     src/services/GenerationQueue.h
     src/services/GenerationQueue.cpp
     src/services/BatchImageService.h
@@ -155,8 +163,27 @@ set(SOURCES
 )
 
 add_executable(${PROJECT_NAME} ${SOURCES})
+add_executable(ComfyWorkflowRunner tools/ComfyWorkflowRunner.cpp
+    src/core/assets/AssetStore.cpp
+    src/services/ComfyWorkflow.cpp src/services/ComfyClient.cpp src/services/ComfyClient.h)
+target_include_directories(ComfyWorkflowRunner PRIVATE src)
+target_link_libraries(ComfyWorkflowRunner PRIVATE Qt6::Core Qt6::Gui Qt6::Network)
+if(MSVC)
+    target_compile_options(ComfyWorkflowRunner PRIVATE /utf-8)
+endif()
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(ComfyProtocolTests tests/ComfyProtocolTests.cpp
+        src/core/assets/AssetStore.cpp
+        src/services/ComfyWorkflow.cpp src/services/ComfyClient.cpp src/services/ComfyClient.h)
+    target_include_directories(ComfyProtocolTests PRIVATE src)
+    target_link_libraries(ComfyProtocolTests PRIVATE Qt6::Core Qt6::Gui Qt6::Network)
+    target_compile_definitions(ComfyProtocolTests PRIVATE PM_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+    if(MSVC)
+        target_compile_options(ComfyProtocolTests PRIVATE /utf-8)
+    endif()
+    add_test(NAME comfy_http_protocol COMMAND ComfyProtocolTests)
+    set_tests_properties(comfy_http_protocol PROPERTIES TIMEOUT 30 ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
     add_executable(GenerationQueueTests tests/GenerationQueueTests.cpp src/services/GenerationQueue.h src/services/GenerationQueue.cpp)
     target_include_directories(GenerationQueueTests PRIVATE src)
     target_link_libraries(GenerationQueueTests PRIVATE Qt6::Core)

@@ -1,4 +1,6 @@
 #include "services/BatchImageService.h"
+#include <QJsonDocument>
+#include <QJsonArray>
 #include <QCoreApplication>
 #include <QStandardPaths>
 #include <QTcpServer>
