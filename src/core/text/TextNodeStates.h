@@ -82,6 +82,8 @@ struct PromptAnalyzerNodeState {
     bool softPrompt{false};
     bool isAnalyzing{false};
 
+    std::string getCombinedPrompt() const;
+
     QJsonObject toJson() const;
     static PromptAnalyzerNodeState fromJson(const QJsonObject& obj);
     std::string toJsonString(bool compact = true) const;
@@ -89,6 +91,69 @@ struct PromptAnalyzerNodeState {
 
     static PromptAnalyzerNodeState fromNode(const Canvas::NodeEntity& node);
     void saveToNode(Canvas::NodeEntity& node) const;
+};
+
+struct ImageAnalyzerNodeState {
+    std::string imagePath;
+    std::string description;
+    bool softPrompt{false};
+    bool isAnalyzing{false};
+
+    QJsonObject toJson() const;
+    static ImageAnalyzerNodeState fromJson(const QJsonObject& obj);
+    std::string toJsonString(bool compact = true) const;
+    static ImageAnalyzerNodeState fromJsonString(const std::string& jsonStr);
+
+    static ImageAnalyzerNodeState fromNode(const Canvas::NodeEntity& node);
+    void saveToNode(Canvas::NodeEntity& node) const;
+};
+
+struct DataReaderNodeState {
+    std::string text;
+    std::vector<std::string> images;
+    std::string mediaUrl;
+    std::string mediaType{"video"};
+    int selectedImageIndex{0};
+
+    QJsonObject toJson() const;
+    static DataReaderNodeState fromJson(const QJsonObject& obj);
+    std::string toJsonString(bool compact = true) const;
+    static DataReaderNodeState fromJsonString(const std::string& jsonStr);
+
+    static DataReaderNodeState fromNode(const Canvas::NodeEntity& node);
+    void saveToNode(Canvas::NodeEntity& node) const;
+};
+
+struct NoteReferenceItem {
+    std::string id;
+    std::string image;
+    std::string caption;
+};
+
+struct NoteStyle {
+    int fontSize{14};
+    std::string color{"#ffffff"};
+    bool isBold{false};
+    bool isItalic{false};
+    std::string textAlign{"left"};
+};
+
+struct NoteNodeState {
+    std::string text;
+    std::vector<NoteReferenceItem> references;
+    std::string activeTab{"note"}; // "note" or "reference"
+    bool isMinimal{false};
+    NoteStyle style;
+
+    QJsonObject toJson() const;
+    static NoteNodeState fromJson(const QJsonObject& obj);
+    std::string toJsonString(bool compact = true) const;
+    static NoteNodeState fromJsonString(const std::string& jsonStr);
+
+    static NoteNodeState fromNode(const Canvas::NodeEntity& node);
+    void saveToNode(Canvas::NodeEntity& node) const;
+
+    void shuffleReferences();
 };
 
 } // namespace Text

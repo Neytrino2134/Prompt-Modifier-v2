@@ -321,22 +321,31 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             }
         );
     } else if (kind == Canvas::NodeKind::PromptAnalyzer) {
-        bool softPrompt = config->getProperty("soft_prompt", "false") == "true";
+        auto anzNode = originNode(scene, nodeId);
+        Core::Text::PromptAnalyzerNodeState state = anzNode ? Core::Text::PromptAnalyzerNodeState::fromNode(*anzNode) : Core::Text::PromptAnalyzerNodeState();
+        QString promptText = incomingText.trimmed().isEmpty() ? QString::fromStdString(state.getCombinedPrompt()) : incomingText;
+        if (promptText.trimmed().isEmpty() && anzNode) {
+            promptText = QString::fromStdString(anzNode->getContentText());
+        }
+
+        if (anzNode) anzNode->setProperty("is_analyzing", "true");
         GeminiClient::instance().analyzePromptStructure(
-            incomingText,
-            softPrompt,
+            promptText,
+            state.softPrompt,
             [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
                 if(run!=m_runVersion) return;
-                if(token.expired() || !originNode(scene,nodeId) || !success) {
+                auto n = originNode(scene, nodeId);
+                if (n) n->setProperty("is_analyzing", "false");
+                if(token.expired() || !n || !success) {
                     m_isRunning=false; m_completion={};
                     const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
                     emit stepCompleted(title,false); emit pipelineFinished(false,message);
                     if(onComplete) onComplete(false,message); return;
                 }
                 if (success) {
-                    m_nodeOutputs[nodeId] = result;
-                    auto n = originNode(scene,nodeId);
-                    if (n) n->setContentText(result.toStdString());
+                    auto s = Core::Text::PromptAnalyzerNodeState::fromJsonString(result.toStdString());
+                    s.saveToNode(*n);
+                    m_nodeOutputs[nodeId] = QString::fromStdString(s.getCombinedPrompt());
                 }
                 emit stepCompleted(title, success);
                 processNextNode(scene, index + 1, onComplete);
@@ -370,19 +379,64 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             }
         );
     } else if (kind == Canvas::NodeKind::DataReader) {
-        QString filePath = QString::fromStdString(config->getProperty("file_path", ""));
-        QFile file(filePath);
-        if(filePath.isEmpty() || !file.open(QIODevice::ReadOnly) || file.size()>16*1024*1024) {
-            m_isRunning=false;m_completion={};
-            const QString message="Cannot read data file (missing, unreadable, or larger than 16 MB): "+filePath;
-            emit stepCompleted(title,false);emit pipelineFinished(false,message);
-            if(onComplete)onComplete(false,message);return;
+        auto drNode = originNode(scene, nodeId);
+        Core::Text::DataReaderNodeState state = drNode ? Core::Text::DataReaderNodeState::fromNode(*drNode) : Core::Text::DataReaderNodeState();
+
+        bool hadIncoming = false;
+        if (!upstream.empty()) {
+            if (!incomingImages.isEmpty()) {
+                state.images.clear();
+                for (const auto& p : incomingImages) {
+                    state.images.push_back(p.toStdString());
+                }
+                hadIncoming = true;
+            } else if (!incomingImage.isEmpty()) {
+                state.images = { incomingImage.toStdString() };
+                hadIncoming = true;
+            }
+
+            if (!incomingText.isEmpty()) {
+                state.text = incomingText.toStdString();
+                hadIncoming = true;
+            }
         }
-        const QByteArray bytes=file.readAll();
-        if(file.error()!=QFileDevice::NoError){m_isRunning=false;m_completion={};const QString message=file.errorString();emit pipelineFinished(false,message);if(onComplete)onComplete(false,message);return;}
-        QString textData=QString::fromUtf8(bytes);
-        node->setContentText(textData.toStdString());
-        m_nodeOutputs[nodeId] = textData;
+
+        if (!hadIncoming) {
+            QString filePath = QString::fromStdString(config->getProperty("file_path", ""));
+            if (!filePath.isEmpty() || (state.text.empty() && state.images.empty())) {
+                QFile file(filePath);
+                if (filePath.isEmpty() || !file.open(QIODevice::ReadOnly) || file.size() > 16*1024*1024) {
+                    m_isRunning = false; m_completion = {};
+                    const QString message = "Cannot read data file (missing, unreadable, or larger than 16 MB): " + filePath;
+                    emit stepCompleted(title, false); emit pipelineFinished(false, message);
+                    if (onComplete) onComplete(false, message);
+                    return;
+                }
+                const QByteArray bytes = file.readAll();
+                if (file.error() != QFileDevice::NoError) {
+                    m_isRunning = false; m_completion = {};
+                    const QString message = file.errorString();
+                    emit pipelineFinished(false, message);
+                    if (onComplete) onComplete(false, message);
+                    return;
+                }
+                state.text = QString::fromUtf8(bytes).toStdString();
+            }
+        }
+
+        if (drNode) {
+            state.saveToNode(*drNode);
+            drNode->setContentText(state.text);
+        }
+
+        if (!state.images.empty()) {
+            QStringList qImages;
+            for (const auto& s : state.images) qImages.append(QString::fromStdString(s));
+            m_nodeOutputs[nodeId] = PortValue::images(qImages);
+        } else {
+            m_nodeOutputs[nodeId] = QString::fromStdString(state.text);
+        }
+
         emit stepCompleted(title, true);
         processNextNode(scene, index + 1, onComplete);
     } else if (kind == Canvas::NodeKind::PromptSequenceEditor) {
@@ -391,12 +445,23 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         emit stepCompleted(title, true);
         processNextNode(scene, index + 1, onComplete);
     } else if (kind == Canvas::NodeKind::ImageAnalyzer || kind == Canvas::NodeKind::CharacterAnalyzer) {
+        auto anzNode = originNode(scene, nodeId);
+        Core::Text::ImageAnalyzerNodeState state = anzNode ? Core::Text::ImageAnalyzerNodeState::fromNode(*anzNode) : Core::Text::ImageAnalyzerNodeState();
+        QString imgToAnalyze = incomingImage.isEmpty() ? QString::fromStdString(state.imagePath) : incomingImage;
+
+        if (anzNode) anzNode->setProperty("is_analyzing", "true");
+        QString instruction = state.softPrompt
+            ? "Analyze this image and describe the subjects, atmosphere, colors and lighting in poetic and safe terms for text-to-image generation."
+            : "Analyze this image and describe the subject, style, composition, colors, lighting, and detail tags for text-to-image generation.";
+
         GeminiClient::instance().analyzeImage(
-            incomingImage,
-            "Analyze this image and describe the subject, style, composition, colors, lighting, and detail tags for text-to-image generation.",
+            imgToAnalyze,
+            instruction,
             [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
                 if(run!=m_runVersion) return;
-                if(token.expired() || !originNode(scene,nodeId) || !success) {
+                auto n = originNode(scene, nodeId);
+                if (n) n->setProperty("is_analyzing", "false");
+                if(token.expired() || !n || !success) {
                     m_isRunning=false; m_completion={};
                     const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
                     emit stepCompleted(title,false); emit pipelineFinished(false,message);
@@ -404,8 +469,11 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 }
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
-                    auto n = originNode(scene,nodeId);
-                    if (n) n->setContentText(result.toStdString());
+                    if (n) {
+                        auto s = Core::Text::ImageAnalyzerNodeState::fromNode(*n);
+                        s.description = result.toStdString();
+                        s.saveToNode(*n);
+                    }
                 }
                 emit stepCompleted(title, success);
                 processNextNode(scene, index + 1, onComplete);

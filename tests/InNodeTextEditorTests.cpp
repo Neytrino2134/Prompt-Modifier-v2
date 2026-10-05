@@ -53,6 +53,39 @@ void testNodeLayoutGeometry() {
     assert(sanFields.size() == 1);
     assert(sanFields[0].fieldKey == "content");
 
+    // PromptAnalyzer node layout (5 fields: environment, characters, action, emotion, style)
+    auto nodeAnalyzer = Canvas::NodeFactory::createPromptAnalyzerNode(6, 0.0f, 0.0f);
+    auto analyzerFields = Canvas::NodeLayout::getTextFields(*nodeAnalyzer);
+    assert(analyzerFields.size() == 5);
+    assert(analyzerFields[0].fieldKey == "environment");
+    assert(analyzerFields[1].fieldKey == "characters");
+    assert(analyzerFields[2].fieldKey == "action");
+    assert(analyzerFields[3].fieldKey == "emotion");
+    assert(analyzerFields[4].fieldKey == "style");
+
+    // ImageAnalyzer node layout (1 field: content)
+    auto nodeImgAnalyzer = Canvas::NodeFactory::createImageAnalyzerNode(7, 0.0f, 0.0f);
+    auto imgAnalyzerFields = Canvas::NodeLayout::getTextFields(*nodeImgAnalyzer);
+    assert(imgAnalyzerFields.size() == 1);
+    assert(imgAnalyzerFields[0].fieldKey == "content");
+
+    // DataReader node layout (1 field: content)
+    auto nodeDataReader = Canvas::NodeFactory::createDataReaderNode(8, 0.0f, 0.0f);
+    auto dataReaderFields = Canvas::NodeLayout::getTextFields(*nodeDataReader);
+    assert(dataReaderFields.size() == 1);
+    assert(dataReaderFields[0].fieldKey == "content");
+
+    // Note node layout (1 field: content)
+    auto nodeNote = Canvas::NodeFactory::createNoteNode(9, 0.0f, 0.0f);
+    auto noteFields = Canvas::NodeLayout::getTextFields(*nodeNote);
+    assert(noteFields.size() == 1);
+    assert(noteFields[0].fieldKey == "content");
+
+    // RerouteDot node layout (0 fields)
+    auto nodeReroute = Canvas::NodeFactory::createRerouteDotNode(10, 0.0f, 0.0f);
+    auto rerouteFields = Canvas::NodeLayout::getTextFields(*nodeReroute);
+    assert(rerouteFields.empty());
+
     std::cout << "  -> PASSED" << std::endl;
 }
 
@@ -278,6 +311,90 @@ void testTextProcessingNodesEditorAndState() {
 
     auto loadedSanState = Core::Text::PromptSanitizerNodeState::fromNode(*sanNode);
     assert(loadedSanState.sanitizedPrompt == "Safe Artistic Prompt");
+
+    // 4. PromptAnalyzer node state & 5-section editing
+    auto analyzerNode = Canvas::NodeFactory::createPromptAnalyzerNode(103, 0.0f, 0.0f);
+    scene.addEntity(analyzerNode);
+
+    bool editEnvOk = controller.startEditing(scene, 103, "environment");
+    assert(editEnvOk);
+    QKeyEvent keyEnv(QEvent::KeyPress, Qt::Key_N, Qt::NoModifier, "Neon metropolis");
+    controller.handleKeyPress(scene, &keyEnv);
+    controller.finishEditing(scene);
+
+    bool editCharOk = controller.startEditing(scene, 103, "characters");
+    assert(editCharOk);
+    QKeyEvent keyChar(QEvent::KeyPress, Qt::Key_C, Qt::NoModifier, "Android courier");
+    controller.handleKeyPress(scene, &keyChar);
+    controller.finishEditing(scene);
+
+    bool editActOk = controller.startEditing(scene, 103, "action");
+    assert(editActOk);
+    QKeyEvent keyAct(QEvent::KeyPress, Qt::Key_A, Qt::NoModifier, "Delivering encrypted drive");
+    controller.handleKeyPress(scene, &keyAct);
+    controller.finishEditing(scene);
+
+    bool editEmoOk = controller.startEditing(scene, 103, "emotion");
+    assert(editEmoOk);
+    QKeyEvent keyEmo(QEvent::KeyPress, Qt::Key_E, Qt::NoModifier, "Urgent, gritty");
+    controller.handleKeyPress(scene, &keyEmo);
+    controller.finishEditing(scene);
+
+    bool editStyOk = controller.startEditing(scene, 103, "style");
+    assert(editStyOk);
+    QKeyEvent keySty(QEvent::KeyPress, Qt::Key_S, Qt::NoModifier, "Cyberpunk 2077 cinematic");
+    controller.handleKeyPress(scene, &keySty);
+    controller.finishEditing(scene);
+
+    auto analyzerState = Core::Text::PromptAnalyzerNodeState::fromNode(*analyzerNode);
+    assert(analyzerState.environment == "Neon metropolis");
+    assert(analyzerState.characters.size() == 1 && analyzerState.characters[0] == "Android courier");
+    assert(analyzerState.action == "Delivering encrypted drive");
+    assert(analyzerState.emotion == "Urgent, gritty");
+    assert(analyzerState.style == "Cyberpunk 2077 cinematic");
+    std::string comb = analyzerState.getCombinedPrompt();
+    assert(comb.find("Neon metropolis") != std::string::npos);
+    assert(comb.find("Android courier") != std::string::npos);
+
+    // 5. ImageAnalyzer node state & editing
+    auto imgAnalyzerNode = Canvas::NodeFactory::createImageAnalyzerNode(104, 0.0f, 0.0f);
+    scene.addEntity(imgAnalyzerNode);
+
+    bool editImgDescOk = controller.startEditing(scene, 104, "content");
+    assert(editImgDescOk);
+    QKeyEvent keyDesc(QEvent::KeyPress, Qt::Key_D, Qt::NoModifier, "High-tech hovering drone");
+    controller.handleKeyPress(scene, &keyDesc);
+    controller.finishEditing(scene);
+
+    auto imgAnalyzerState = Core::Text::ImageAnalyzerNodeState::fromNode(*imgAnalyzerNode);
+    assert(imgAnalyzerState.description == "High-tech hovering drone");
+
+    // 6. DataReader node state & editing
+    auto dataReaderNode = Canvas::NodeFactory::createDataReaderNode(105, 0.0f, 0.0f);
+    scene.addEntity(dataReaderNode);
+
+    bool editDataTextOk = controller.startEditing(scene, 105, "content");
+    assert(editDataTextOk);
+    QKeyEvent keyData(QEvent::KeyPress, Qt::Key_D, Qt::NoModifier, "Dataset prompt annotations");
+    controller.handleKeyPress(scene, &keyData);
+    controller.finishEditing(scene);
+
+    auto dataReaderState = Core::Text::DataReaderNodeState::fromNode(*dataReaderNode);
+    assert(dataReaderState.text == "Dataset prompt annotations");
+
+    // 7. Note node state & editing
+    auto noteNode = Canvas::NodeFactory::createNoteNode(106, 0.0f, 0.0f);
+    scene.addEntity(noteNode);
+
+    bool editNoteOk = controller.startEditing(scene, 106, "content");
+    assert(editNoteOk);
+    controller.selectAll();
+    QKeyEvent keyNote(QEvent::KeyPress, Qt::Key_N, Qt::NoModifier, "Remember to increase CFG scale");
+    controller.handleKeyPress(scene, &keyNote);
+    controller.finishEditing(scene);
+
+    auto noteState = Core::Text::NoteNodeState::fromNode(*noteNode);
+    assert(noteState.text == "Remember to increase CFG scale");
 
     std::cout << "  -> PASSED" << std::endl;
 }

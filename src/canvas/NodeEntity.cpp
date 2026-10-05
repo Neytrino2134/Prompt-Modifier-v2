@@ -67,6 +67,21 @@ DirectX::XMFLOAT4 NodeEntity::getDefaultHeaderColor(NodeKind kind) {
     if (kind == NodeKind::Translator) {
         return {0.145f, 0.388f, 0.922f, 1.0f}; // Blue #2563eb
     }
+    if (kind == NodeKind::PromptAnalyzer) {
+        return {0.549f, 0.337f, 0.898f, 1.0f}; // Violet #8b5cf6
+    }
+    if (kind == NodeKind::ImageAnalyzer) {
+        return {0.851f, 0.467f, 0.024f, 1.0f}; // Amber #d97706
+    }
+    if (kind == NodeKind::DataReader) {
+        return {0.051f, 0.600f, 0.450f, 1.0f}; // Teal #0d9488
+    }
+    if (kind == NodeKind::Note) {
+        return {0.840f, 0.600f, 0.150f, 1.0f}; // Goldenrod #d99b26
+    }
+    if (kind == NodeKind::RerouteDot) {
+        return {0.388f, 0.400f, 0.945f, 1.0f}; // Indigo #6366f1
+    }
     // Unified dark slate / grey header matching the original design
     return {0.18f, 0.22f, 0.29f, 1.0f};
 }

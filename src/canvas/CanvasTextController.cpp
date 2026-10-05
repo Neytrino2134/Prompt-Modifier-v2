@@ -57,6 +57,21 @@ bool CanvasTextController::startEditing(
     } else if (fieldKey == "translated_text") {
         auto state = Core::Text::TranslatorNodeState::fromNode(*node);
         initialText = QString::fromStdString(state.translatedText);
+    } else if (fieldKey == "environment") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
+        initialText = QString::fromStdString(state.environment);
+    } else if (fieldKey == "characters") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
+        initialText = QString::fromStdString(state.characters.empty() ? "" : state.characters[0]);
+    } else if (fieldKey == "action") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
+        initialText = QString::fromStdString(state.action);
+    } else if (fieldKey == "emotion") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
+        initialText = QString::fromStdString(state.emotion);
+    } else if (fieldKey == "style") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
+        initialText = QString::fromStdString(state.style);
     } else if (fieldKey == "content") {
         if (node->getKind() == NodeKind::PromptProcessor) {
             auto state = Core::Text::PromptProcessorNodeState::fromNode(*node);
@@ -67,6 +82,15 @@ bool CanvasTextController::startEditing(
         } else if (node->getKind() == NodeKind::PromptSanitizer) {
             auto state = Core::Text::PromptSanitizerNodeState::fromNode(*node);
             initialText = QString::fromStdString(state.sanitizedPrompt);
+        } else if (node->getKind() == NodeKind::ImageAnalyzer) {
+            auto state = Core::Text::ImageAnalyzerNodeState::fromNode(*node);
+            initialText = QString::fromStdString(state.description);
+        } else if (node->getKind() == NodeKind::DataReader) {
+            auto state = Core::Text::DataReaderNodeState::fromNode(*node);
+            initialText = QString::fromStdString(state.text);
+        } else if (node->getKind() == NodeKind::Note) {
+            auto state = Core::Text::NoteNodeState::fromNode(*node);
+            initialText = QString::fromStdString(state.text);
         } else {
             initialText = QString::fromStdString(node->getContentText());
         }
@@ -159,6 +183,27 @@ void CanvasTextController::flushToNode(CanvasScene& scene) {
         auto state = Core::Text::TranslatorNodeState::fromNode(*node);
         state.translatedText = currentText.toStdString();
         state.saveToNode(*node);
+    } else if (m_session->fieldKey == "environment") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
+        state.environment = currentText.toStdString();
+        state.saveToNode(*node);
+    } else if (m_session->fieldKey == "characters") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
+        if (state.characters.empty()) state.characters.push_back(currentText.toStdString());
+        else state.characters[0] = currentText.toStdString();
+        state.saveToNode(*node);
+    } else if (m_session->fieldKey == "action") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
+        state.action = currentText.toStdString();
+        state.saveToNode(*node);
+    } else if (m_session->fieldKey == "emotion") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
+        state.emotion = currentText.toStdString();
+        state.saveToNode(*node);
+    } else if (m_session->fieldKey == "style") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
+        state.style = currentText.toStdString();
+        state.saveToNode(*node);
     } else if (m_session->fieldKey == "content") {
         if (node->getKind() == NodeKind::PromptProcessor) {
             auto state = Core::Text::PromptProcessorNodeState::fromNode(*node);
@@ -171,6 +216,18 @@ void CanvasTextController::flushToNode(CanvasScene& scene) {
         } else if (node->getKind() == NodeKind::PromptSanitizer) {
             auto state = Core::Text::PromptSanitizerNodeState::fromNode(*node);
             state.sanitizedPrompt = currentText.toStdString();
+            state.saveToNode(*node);
+        } else if (node->getKind() == NodeKind::ImageAnalyzer) {
+            auto state = Core::Text::ImageAnalyzerNodeState::fromNode(*node);
+            state.description = currentText.toStdString();
+            state.saveToNode(*node);
+        } else if (node->getKind() == NodeKind::DataReader) {
+            auto state = Core::Text::DataReaderNodeState::fromNode(*node);
+            state.text = currentText.toStdString();
+            state.saveToNode(*node);
+        } else if (node->getKind() == NodeKind::Note) {
+            auto state = Core::Text::NoteNodeState::fromNode(*node);
+            state.text = currentText.toStdString();
             state.saveToNode(*node);
         } else {
             node->setContentText(currentText.toStdString());

@@ -146,6 +146,13 @@ private:
     void triggerTranslatorRun(const std::shared_ptr<Canvas::NodeEntity>& node);
     void handlePromptSanitizerMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
     void triggerPromptSanitizerRun(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void handlePromptAnalyzerMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
+    void triggerPromptAnalyzerRun(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void handleImageAnalyzerMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
+    void triggerImageAnalyzerRun(const std::shared_ptr<Canvas::NodeEntity>& node, bool isImageToText = false);
+    void handleDataReaderMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
+    void triggerDataReaderRun(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void handleNoteMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
 
     // Core Canvas components
     Canvas::CanvasCamera m_camera;

@@ -233,6 +233,102 @@ std::vector<NodeTextFieldSpec> NodeLayout::getTextFields(const NodeEntity& node)
             break;
         }
 
+        case NodeKind::PromptAnalyzer: {
+            float totalW = node.getBounds().width;
+            float totalH = node.getBounds().height;
+            float padX = 12.0f;
+            float boxW = totalW - 24.0f;
+
+            float btnH = 32.0f;
+            float btnY = totalH - 42.0f;
+            float chkY = btnY - 24.0f;
+            float availableH = chkY - contentY - 8.0f;
+            float subpanelH = availableH / 5.0f;
+            float labelH = 16.0f;
+            float boxH = std::max(26.0f, subpanelH - labelH - 4.0f);
+
+            const char* fieldsKeys[] = {"environment", "characters", "action", "emotion", "style"};
+            const char* placeholders[] = {
+                "Environment / setting description...",
+                "Main characters, physical appearance...",
+                "Actions and interactions...",
+                "Emotion, mood and feeling...",
+                "Art style, lighting, palette..."
+            };
+
+            for (int i = 0; i < 5; ++i) {
+                float curY = contentY + i * subpanelH + labelH + 2.0f;
+                NodeTextFieldSpec spec;
+                spec.fieldKey = fieldsKeys[i];
+                spec.bounds = QRectF(padX, curY, boxW, boxH);
+                spec.font = makeNodeFont(8.0f, QFont::Normal);
+                spec.padding = QMarginsF(6.0, 4.0, 6.0, 4.0);
+                spec.placeholder = placeholders[i];
+                spec.focusedBorderColor = QColor(139, 92, 246);
+                spec.borderColor = QColor(47, 59, 82);
+                spec.borderRadius = 5.0f;
+                spec.backgroundColor = QColor(24, 32, 47);
+                fields.push_back(spec);
+            }
+            break;
+        }
+
+        case NodeKind::ImageAnalyzer: {
+            float totalW = node.getBounds().width;
+            float totalH = node.getBounds().height;
+            float padX = 12.0f;
+            float boxW = totalW - 24.0f;
+
+            float chainBtnH = 30.0f;
+            float chainBtnY = totalH - 40.0f;
+            float chkY = chainBtnY - 22.0f;
+
+            float imgH = 130.0f;
+            float actionBtnH = 26.0f;
+            float descLabelY = contentY + imgH + actionBtnH + 14.0f;
+            float descFieldY = descLabelY + 18.0f;
+            float descFieldH = std::max(50.0f, chkY - descFieldY - 6.0f);
+
+            NodeTextFieldSpec spec;
+            spec.fieldKey = "content";
+            spec.bounds = QRectF(padX, descFieldY, boxW, descFieldH);
+            spec.font = makeNodeFont(8.5f, QFont::Normal);
+            spec.padding = QMarginsF(6.0, 6.0, 6.0, 6.0);
+            spec.placeholder = "Prompt description will appear here...";
+            spec.focusedBorderColor = QColor(217, 119, 6);
+            spec.borderColor = QColor(47, 59, 82);
+            spec.borderRadius = 5.0f;
+            spec.backgroundColor = QColor(24, 32, 47);
+            fields.push_back(spec);
+            break;
+        }
+
+        case NodeKind::DataReader: {
+            float totalW = node.getBounds().width;
+            float totalH = node.getBounds().height;
+            float padX = 12.0f;
+            float boxW = totalW - 24.0f;
+
+            float readBtnH = 32.0f;
+            float readBtnY = totalH - 42.0f;
+            float mediaAreaH = 170.0f;
+            float textY = contentY + mediaAreaH + 6.0f;
+            float textH = std::max(40.0f, readBtnY - textY - 8.0f);
+
+            NodeTextFieldSpec spec;
+            spec.fieldKey = "content";
+            spec.bounds = QRectF(padX, textY, boxW, textH);
+            spec.font = makeNodeFont(8.0f, QFont::Normal);
+            spec.padding = QMarginsF(6.0, 6.0, 6.0, 6.0);
+            spec.placeholder = "Read data will appear here...";
+            spec.focusedBorderColor = QColor(13, 148, 136);
+            spec.borderColor = QColor(47, 59, 82);
+            spec.borderRadius = 5.0f;
+            spec.backgroundColor = QColor(24, 32, 47);
+            fields.push_back(spec);
+            break;
+        }
+
         case NodeKind::GeminiChat: {
             float composerH = 92.0f;
             float composerY = node.getBounds().height - composerH - 12.0f;

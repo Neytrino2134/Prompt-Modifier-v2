@@ -392,21 +392,67 @@ PromptAnalyzerNodeState PromptAnalyzerNodeState::fromJson(const QJsonObject& obj
     return state;
 }
 
+std::string PromptAnalyzerNodeState::getCombinedPrompt() const {
+    std::vector<std::string> parts;
+    if (!characters.empty()) {
+        std::string charList;
+        for (size_t i = 0; i < characters.size(); ++i) {
+            if (i > 0) charList += ", ";
+            charList += characters[i];
+        }
+        parts.push_back(charList);
+    }
+    if (!action.empty()) parts.push_back(action);
+    if (!environment.empty()) parts.push_back(environment);
+    if (!emotion.empty()) parts.push_back(emotion);
+    if (!style.empty()) parts.push_back(style);
+
+    std::string combined;
+    for (size_t i = 0; i < parts.size(); ++i) {
+        if (i > 0) combined += ", ";
+        combined += parts[i];
+    }
+    return combined;
+}
+
 std::string PromptAnalyzerNodeState::toJsonString(bool compact) const {
     QJsonDocument doc(toJson());
     return doc.toJson(compact ? QJsonDocument::Compact : QJsonDocument::Indented).toStdString();
 }
 
 PromptAnalyzerNodeState PromptAnalyzerNodeState::fromJsonString(const std::string& jsonStr) {
+    QString qstr = QString::fromStdString(jsonStr).trimmed();
+    if (qstr.startsWith("```json")) {
+        qstr.remove(0, 7);
+        if (qstr.endsWith("```")) qstr.chop(3);
+        qstr = qstr.trimmed();
+    } else if (qstr.startsWith("```")) {
+        qstr.remove(0, 3);
+        if (qstr.endsWith("```")) qstr.chop(3);
+        qstr = qstr.trimmed();
+    }
+    int firstBrace = qstr.indexOf('{');
+    int lastBrace = qstr.lastIndexOf('}');
+    if (firstBrace != -1 && lastBrace > firstBrace) {
+        qstr = qstr.mid(firstBrace, lastBrace - firstBrace + 1);
+    }
+
     QJsonParseError err;
-    QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(jsonStr), &err);
+    QJsonDocument doc = QJsonDocument::fromJson(qstr.toUtf8(), &err);
     if (err.error == QJsonParseError::NoError && doc.isObject()) {
         return fromJson(doc.object());
     }
-    return PromptAnalyzerNodeState();
+    PromptAnalyzerNodeState fallback;
+    fallback.environment = jsonStr;
+    return fallback;
 }
 
 PromptAnalyzerNodeState PromptAnalyzerNodeState::fromNode(const Canvas::NodeEntity& node) {
+    std::string stateJson = node.getProperty("prompt_analyzer_state", "");
+    if (!stateJson.empty()) {
+        return fromJsonString(stateJson);
+    }
+
     std::string origJson = node.getProperty("react_original_node", "");
     if (!origJson.empty()) {
         QJsonParseError err;
@@ -421,12 +467,13 @@ PromptAnalyzerNodeState PromptAnalyzerNodeState::fromNode(const Canvas::NodeEnti
         }
     }
 
-    std::string stateJson = node.getProperty("prompt_analyzer_state", "");
-    if (!stateJson.empty()) {
-        return fromJsonString(stateJson);
-    }
-
     PromptAnalyzerNodeState state;
+    state.environment = node.getProperty("environment", "");
+    std::string charProp = node.getProperty("characters", "");
+    if (!charProp.empty()) state.characters.push_back(charProp);
+    state.action = node.getProperty("action", "");
+    state.emotion = node.getProperty("emotion", "");
+    state.style = node.getProperty("style", "");
     state.softPrompt = (node.getProperty("soft_prompt", "false") == "true");
     return state;
 }
@@ -435,8 +482,285 @@ void PromptAnalyzerNodeState::saveToNode(Canvas::NodeEntity& node) const {
     std::string jsonStr = toJsonString(true);
     node.setProperty("prompt_analyzer_state", jsonStr);
     node.setProperty("react_original_node", jsonStr);
+    node.setProperty("environment", environment);
+    node.setProperty("characters", characters.empty() ? "" : characters[0]);
+    node.setProperty("action", action);
+    node.setProperty("emotion", emotion);
+    node.setProperty("style", style);
     node.setProperty("soft_prompt", softPrompt ? "true" : "false");
+    std::string comb = getCombinedPrompt();
+    node.setContentText(comb.empty() ? environment : comb);
     node.markDirty();
+}
+
+// ============================================================================
+// ImageAnalyzerNodeState
+// ============================================================================
+
+QJsonObject ImageAnalyzerNodeState::toJson() const {
+    QJsonObject obj;
+    obj["image"] = QString::fromStdString(imagePath);
+    obj["description"] = QString::fromStdString(description);
+    obj["softPrompt"] = softPrompt;
+    return obj;
+}
+
+ImageAnalyzerNodeState ImageAnalyzerNodeState::fromJson(const QJsonObject& obj) {
+    ImageAnalyzerNodeState state;
+    if (obj.contains("image") && obj["image"].isString()) state.imagePath = obj["image"].toString().toStdString();
+    if (obj.contains("image_path") && obj["image_path"].isString()) state.imagePath = obj["image_path"].toString().toStdString();
+    if (obj.contains("description")) state.description = obj["description"].toString().toStdString();
+    if (obj.contains("softPrompt")) state.softPrompt = obj["softPrompt"].toBool(false);
+    return state;
+}
+
+std::string ImageAnalyzerNodeState::toJsonString(bool compact) const {
+    QJsonDocument doc(toJson());
+    return doc.toJson(compact ? QJsonDocument::Compact : QJsonDocument::Indented).toStdString();
+}
+
+ImageAnalyzerNodeState ImageAnalyzerNodeState::fromJsonString(const std::string& jsonStr) {
+    QJsonParseError err;
+    QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(jsonStr), &err);
+    if (err.error == QJsonParseError::NoError && doc.isObject()) {
+        return fromJson(doc.object());
+    }
+    ImageAnalyzerNodeState fallback;
+    fallback.description = jsonStr;
+    return fallback;
+}
+
+ImageAnalyzerNodeState ImageAnalyzerNodeState::fromNode(const Canvas::NodeEntity& node) {
+    std::string stateJson = node.getProperty("image_analyzer_state", "");
+    if (!stateJson.empty()) {
+        return fromJsonString(stateJson);
+    }
+    std::string origJson = node.getProperty("react_original_node", "");
+    if (!origJson.empty()) {
+        QJsonParseError err;
+        QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(origJson), &err);
+        if (err.error == QJsonParseError::NoError && doc.isObject()) {
+            QJsonObject obj = doc.object();
+            if (obj.contains("value") && obj["value"].isString()) {
+                return fromJsonString(obj["value"].toString().toStdString());
+            } else if (obj.contains("image") || obj.contains("description")) {
+                return fromJson(obj);
+            }
+        }
+    }
+    ImageAnalyzerNodeState state;
+    state.imagePath = node.getProperty("image_path", node.getImagePathA());
+    state.description = node.getContentText();
+    state.softPrompt = (node.getProperty("soft_prompt", "false") == "true");
+    return state;
+}
+
+void ImageAnalyzerNodeState::saveToNode(Canvas::NodeEntity& node) const {
+    std::string jsonStr = toJsonString(true);
+    node.setProperty("image_analyzer_state", jsonStr);
+    node.setProperty("react_original_node", jsonStr);
+    node.setProperty("image_path", imagePath);
+    node.setImagePathA(imagePath);
+    node.setProperty("description", description);
+    node.setProperty("soft_prompt", softPrompt ? "true" : "false");
+    node.setContentText(description);
+    node.markDirty();
+}
+
+// ============================================================================
+// DataReaderNodeState
+// ============================================================================
+
+QJsonObject DataReaderNodeState::toJson() const {
+    QJsonObject obj;
+    obj["text"] = QString::fromStdString(text);
+    QJsonArray imgsArr;
+    for (const auto& img : images) {
+        imgsArr.append(QString::fromStdString(img));
+    }
+    obj["images"] = imgsArr;
+    if (!mediaUrl.empty()) obj["mediaUrl"] = QString::fromStdString(mediaUrl);
+    obj["mediaType"] = QString::fromStdString(mediaType);
+    obj["selectedImageIndex"] = selectedImageIndex;
+    return obj;
+}
+
+DataReaderNodeState DataReaderNodeState::fromJson(const QJsonObject& obj) {
+    DataReaderNodeState state;
+    if (obj.contains("text")) state.text = obj["text"].toString().toStdString();
+    if (obj.contains("images") && obj["images"].isArray()) {
+        for (const auto& val : obj["images"].toArray()) {
+            state.images.push_back(val.toString().toStdString());
+        }
+    } else if (obj.contains("image") && obj["image"].isString()) {
+        state.images.push_back(obj["image"].toString().toStdString());
+    }
+    if (obj.contains("mediaUrl")) state.mediaUrl = obj["mediaUrl"].toString().toStdString();
+    if (obj.contains("mediaType")) state.mediaType = obj["mediaType"].toString().toStdString();
+    if (obj.contains("selectedImageIndex")) state.selectedImageIndex = obj["selectedImageIndex"].toInt(0);
+    return state;
+}
+
+std::string DataReaderNodeState::toJsonString(bool compact) const {
+    QJsonDocument doc(toJson());
+    return doc.toJson(compact ? QJsonDocument::Compact : QJsonDocument::Indented).toStdString();
+}
+
+DataReaderNodeState DataReaderNodeState::fromJsonString(const std::string& jsonStr) {
+    QJsonParseError err;
+    QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(jsonStr), &err);
+    if (err.error == QJsonParseError::NoError && doc.isObject()) {
+        return fromJson(doc.object());
+    }
+    DataReaderNodeState fallback;
+    fallback.text = jsonStr;
+    return fallback;
+}
+
+DataReaderNodeState DataReaderNodeState::fromNode(const Canvas::NodeEntity& node) {
+    std::string stateJson = node.getProperty("data_reader_state", "");
+    if (!stateJson.empty()) {
+        return fromJsonString(stateJson);
+    }
+    std::string origJson = node.getProperty("react_original_node", "");
+    if (!origJson.empty()) {
+        QJsonParseError err;
+        QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(origJson), &err);
+        if (err.error == QJsonParseError::NoError && doc.isObject()) {
+            QJsonObject obj = doc.object();
+            if (obj.contains("value") && obj["value"].isString()) {
+                return fromJsonString(obj["value"].toString().toStdString());
+            } else if (obj.contains("text") || obj.contains("images")) {
+                return fromJson(obj);
+            }
+        }
+    }
+    DataReaderNodeState state;
+    state.text = node.getContentText();
+    return state;
+}
+
+void DataReaderNodeState::saveToNode(Canvas::NodeEntity& node) const {
+    std::string jsonStr = toJsonString(true);
+    node.setProperty("data_reader_state", jsonStr);
+    node.setProperty("react_original_node", jsonStr);
+    node.setContentText(text);
+    node.markDirty();
+}
+
+// ============================================================================
+// NoteNodeState
+// ============================================================================
+
+QJsonObject NoteNodeState::toJson() const {
+    QJsonObject obj;
+    obj["text"] = QString::fromStdString(text);
+    obj["activeTab"] = QString::fromStdString(activeTab);
+    obj["isMinimal"] = isMinimal;
+
+    QJsonObject styleObj;
+    styleObj["fontSize"] = style.fontSize;
+    styleObj["color"] = QString::fromStdString(style.color);
+    styleObj["isBold"] = style.isBold;
+    styleObj["isItalic"] = style.isItalic;
+    styleObj["textAlign"] = QString::fromStdString(style.textAlign);
+    obj["style"] = styleObj;
+
+    QJsonArray refsArr;
+    for (const auto& ref : references) {
+        QJsonObject r;
+        r["id"] = QString::fromStdString(ref.id);
+        r["image"] = QString::fromStdString(ref.image);
+        r["caption"] = QString::fromStdString(ref.caption);
+        refsArr.append(r);
+    }
+    obj["references"] = refsArr;
+
+    return obj;
+}
+
+NoteNodeState NoteNodeState::fromJson(const QJsonObject& obj) {
+    NoteNodeState state;
+    if (obj.contains("text")) state.text = obj["text"].toString().toStdString();
+    if (obj.contains("activeTab")) state.activeTab = obj["activeTab"].toString("note").toStdString();
+    if (obj.contains("isMinimal")) state.isMinimal = obj["isMinimal"].toBool(false);
+
+    if (obj.contains("style") && obj["style"].isObject()) {
+        QJsonObject s = obj["style"].toObject();
+        if (s.contains("fontSize")) state.style.fontSize = s["fontSize"].toInt(14);
+        if (s.contains("color")) state.style.color = s["color"].toString("#ffffff").toStdString();
+        if (s.contains("isBold")) state.style.isBold = s["isBold"].toBool(false);
+        if (s.contains("isItalic")) state.style.isItalic = s["isItalic"].toBool(false);
+        if (s.contains("textAlign")) state.style.textAlign = s["textAlign"].toString("left").toStdString();
+    }
+
+    if (obj.contains("references") && obj["references"].isArray()) {
+        for (const auto& val : obj["references"].toArray()) {
+            QJsonObject r = val.toObject();
+            NoteReferenceItem item;
+            item.id = r["id"].toString().toStdString();
+            item.image = r["image"].toString().toStdString();
+            item.caption = r["caption"].toString().toStdString();
+            state.references.push_back(item);
+        }
+    }
+    return state;
+}
+
+std::string NoteNodeState::toJsonString(bool compact) const {
+    QJsonDocument doc(toJson());
+    return doc.toJson(compact ? QJsonDocument::Compact : QJsonDocument::Indented).toStdString();
+}
+
+NoteNodeState NoteNodeState::fromJsonString(const std::string& jsonStr) {
+    QJsonParseError err;
+    QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(jsonStr), &err);
+    if (err.error == QJsonParseError::NoError && doc.isObject()) {
+        return fromJson(doc.object());
+    }
+    NoteNodeState fallback;
+    fallback.text = jsonStr;
+    return fallback;
+}
+
+NoteNodeState NoteNodeState::fromNode(const Canvas::NodeEntity& node) {
+    std::string stateJson = node.getProperty("note_state", "");
+    if (!stateJson.empty()) {
+        return fromJsonString(stateJson);
+    }
+    std::string origJson = node.getProperty("react_original_node", "");
+    if (!origJson.empty()) {
+        QJsonParseError err;
+        QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(origJson), &err);
+        if (err.error == QJsonParseError::NoError && doc.isObject()) {
+            QJsonObject obj = doc.object();
+            if (obj.contains("value") && obj["value"].isString()) {
+                return fromJsonString(obj["value"].toString().toStdString());
+            } else if (obj.contains("text") || obj.contains("references")) {
+                return fromJson(obj);
+            }
+        }
+    }
+    NoteNodeState state;
+    state.text = node.getContentText();
+    return state;
+}
+
+void NoteNodeState::saveToNode(Canvas::NodeEntity& node) const {
+    std::string jsonStr = toJsonString(true);
+    node.setProperty("note_state", jsonStr);
+    node.setProperty("react_original_node", jsonStr);
+    node.setProperty("active_tab", activeTab);
+    node.setContentText(text);
+    node.markDirty();
+}
+
+void NoteNodeState::shuffleReferences() {
+    if (references.size() < 2) return;
+    for (size_t i = references.size() - 1; i > 0; --i) {
+        size_t j = static_cast<size_t>(rand()) % (i + 1);
+        std::swap(references[i], references[j]);
+    }
 }
 
 } // namespace Text

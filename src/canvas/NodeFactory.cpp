@@ -234,13 +234,15 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageAnalyzerNode(EntityId id, fl
         id,
         NodeKind::ImageAnalyzer,
         "Image Analyzer",
-        Rect{x, y, 300.0f, 240.0f},
+        Rect{x, y, 340.0f, 480.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::ImageAnalyzer)
     );
-    node->setContentText("Describe image composition, subjects, colors and lighting in detail");
     node->addInputPort("in_image", "Input Image", PortDataType::Image);
     node->addOutputPort("out_description", "Description", PortDataType::Text);
     node->addOutputPort("out_tags", "Extracted Tags", PortDataType::Text);
+
+    Core::Text::ImageAnalyzerNodeState state;
+    state.saveToNode(*node);
     return node;
 }
 
@@ -334,12 +336,19 @@ std::shared_ptr<NodeEntity> NodeFactory::createPromptSequenceEditorNode(EntityId
 
 std::shared_ptr<NodeEntity> NodeFactory::createPromptAnalyzerNode(EntityId id, float x, float y) {
     auto node = std::make_shared<NodeEntity>(
-        id, NodeKind::PromptAnalyzer, "Prompt Analyzer", Rect{x, y, 300.0f, 220.0f},
+        id, NodeKind::PromptAnalyzer, "Prompt Analyzer", Rect{x, y, 360.0f, 540.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::PromptAnalyzer)
     );
-    node->setContentText("Analyzing prompt weights, token density and quality metrics...");
     node->addInputPort("in_prompt", "Prompt", PortDataType::Text);
     node->addOutputPort("out_optimized", "Optimized Prompt", PortDataType::Text);
+    node->addOutputPort("out_environment", "Environment", PortDataType::Text);
+    node->addOutputPort("out_characters", "Characters", PortDataType::Text);
+    node->addOutputPort("out_action", "Action", PortDataType::Text);
+    node->addOutputPort("out_emotion", "Emotion", PortDataType::Text);
+    node->addOutputPort("out_style", "Style", PortDataType::Text);
+
+    Core::Text::PromptAnalyzerNodeState state;
+    state.saveToNode(*node);
     return node;
 }
 
@@ -431,11 +440,16 @@ std::shared_ptr<NodeEntity> NodeFactory::createThreeDGeneratorNode(EntityId id, 
 
 std::shared_ptr<NodeEntity> NodeFactory::createDataReaderNode(EntityId id, float x, float y) {
     auto node = std::make_shared<NodeEntity>(
-        id, NodeKind::DataReader, "Data Reader", Rect{x, y, 280.0f, 180.0f},
+        id, NodeKind::DataReader, "Data Reader", Rect{x, y, 360.0f, 420.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::DataReader)
     );
-    node->setContentText("Reads JSON, CSV, or prompt lists from disk");
+    node->addInputPort("in_data", "Data Stream", PortDataType::Any);
     node->addOutputPort("out_data", "Data Stream", PortDataType::Text);
+    node->addOutputPort("out_text", "Text Data", PortDataType::Text);
+    node->addOutputPort("out_images", "Images", PortDataType::Image);
+
+    Core::Text::DataReaderNodeState state;
+    state.saveToNode(*node);
     return node;
 }
 
@@ -453,9 +467,15 @@ std::shared_ptr<NodeEntity> NodeFactory::createNoteNode(EntityId id, float x, fl
         id,
         NodeKind::Note,
         "Note",
-        Rect{x, y, 240.0f, 150.0f},
+        Rect{x, y, 340.0f, 360.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::Note)
     );
+    node->addInputPort("in_prompt_data", "Sequence Prompts", PortDataType::Text);
+    node->addOutputPort("out_note", "Note Text", PortDataType::Text);
+
+    Core::Text::NoteNodeState state;
+    state.text = noteText;
+    state.saveToNode(*node);
     node->setContentText(noteText);
     return node;
 }
@@ -465,10 +485,10 @@ std::shared_ptr<NodeEntity> NodeFactory::createRerouteDotNode(EntityId id, float
         id,
         NodeKind::RerouteDot,
         "•",
-        Rect{x, y, 32.0f, 32.0f},
+        Rect{x, y, 36.0f, 36.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::RerouteDot)
     );
-    node->setHeaderHeight(32.0f);
+    node->setHeaderHeight(36.0f);
     node->addInputPort("in", "", dataType);
     node->addOutputPort("out", "", dataType);
     return node;
