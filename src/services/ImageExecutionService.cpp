@@ -14,6 +14,7 @@ QString ImageExecutionService::submit(ImageRequest request,GenerationQueue::Done
     return submitResult(std::move(request),[done=std::move(done)](bool ok,const ImageResult& result,const QString& error){if(done)done(ok,result.primary(),error);});
 }
 QString ImageExecutionService::submitResult(ImageRequest request,ResultDone done) {
+    const auto logicalProvider=request.provider;
     QString resolutionError;const auto resolver=m_resolvers.value(request.provider);
     if(resolver && !resolver(request,resolutionError) && resolutionError.isEmpty())resolutionError="Provider profile resolution failed.";
     const auto provider=m_providers.value(request.provider);if(provider.normalize)provider.normalize(request);
@@ -21,6 +22,7 @@ QString ImageExecutionService::submitResult(ImageRequest request,ResultDone done
     GenerationTask task;task.node=request.nodeTitle;task.model=request.model;task.prompt=request.prompt;
     task.owner=request.owner;task.frame=request.frame;task.generationToken=request.generationToken;
     task.provider=request.provider;task.resourceGroup=provider.resourceGroup;
+    task.requestSnapshot=request.recipe();task.requestSnapshot["provider"]=logicalProvider;task.requestSnapshot["resolvedProvider"]=request.provider;
     task.kind=request.images.isEmpty()?"Image generation":(!request.maskPath.isEmpty()?"Masked editing":"Image editing");
     struct Completion {ImageResult result;QString id;bool finished{false};};auto state=std::make_shared<Completion>();
     state->id=m_queue.enqueue(task,[this,provider,request,resolutionError,state](GenerationQueue::Done callback){

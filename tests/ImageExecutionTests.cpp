@@ -39,6 +39,8 @@ int main(int argc,char** argv) {
         bool empty=false;service.submitFrames({},"empty",{},[&](const FrameRunSummary& s){empty=!s.success() && !s.error.isEmpty();});drain();check(empty,"empty group fails asynchronously");
         QFile file(dir.filePath("queue.json"));check(file.open(QIODevice::ReadOnly),"journal read");auto stored=QJsonDocument::fromJson(file.readAll()).object();check(stored["resourceLimits"].toObject()["gpu"].toInt()==1,"resource limits persisted");
         GenerationQueue restored(dir.filePath("queue.json"));check(restored.tasks()[0].provider=="local" && restored.tasks()[0].resourceGroup=="gpu","provider/resource restored");
+        const auto recipe=restored.tasks()[0].requestSnapshot;
+        check(recipe["schemaVersion"].toInt()==1 && recipe["prompt"]=="immutable prompt" && recipe["images"].toArray().first()=="original;name.png" && recipe["generationToken"]=="run-token","Persistent request recipe drifted or omitted originals/origin");
         GenerationQueue beforeDispatch(dir.filePath("before-dispatch.json"));bool workStarted=false;
         QObject::connect(&beforeDispatch,&GenerationQueue::changed,&app,[&]{for(const auto& task:beforeDispatch.tasks())if(task.state==TaskState::Running){beforeDispatch.cancel(task.id);break;}});
         GenerationTask task;beforeDispatch.enqueue(task,[&](GenerationQueue::Done){workStarted=true;return GenerationQueue::Cancel{};},{},true);drain();

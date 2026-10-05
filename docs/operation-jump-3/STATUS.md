@@ -23,6 +23,15 @@ This section supersedes earlier full-parity completion labels below.
 - Release + all 8 suites passed (6.51 seconds); per-file dimensions, apply/reset, retained historical slices, divider/gutter geometry, native reopen and clipboard collection preservation covered.
 - Remaining R08: complete callback ledger, frame subdivision/name/selection UI, selected-cell/range exports, full provider-aware output/gallery interaction and visual comparison. This slice is not full R08 parity.
 
+## Queue/history and UI responsiveness slice
+
+- Common queue persists a versioned request recipe: logical and resolved provider, workflow/output/prompt/image bindings, server, image roles/paths, original-byte hashes where captured, dimensions/options, frame and origin token. Raw image bytes and API keys are not stored in the recipe.
+- Older journal entries load without recipes. Interrupted requests remain interrupted; no automatic paid resubmission was introduced.
+- History presents every original output via gallery, per-image restore-to-canvas, ZIP export, path/prompt/recipe copy and single-entry removal. Search includes provider/origin/all output paths. Removing a record does not delete owned originals.
+- ImageInput graph transforms execute on the worker pool with an immutable configuration, then project on the UI thread after run/lifetime/origin-instance checks. Cancellation or replacement cannot attach late slices to another node.
+- Final Release build and all 8 suites passed (6.65 seconds); persisted recipe identity/history deletion and background replacement suppression covered. CLI live Qwen evidence remains valid for the planner/provider path; full UI acceptance remains open.
+- Remaining R11: safe remote-job recovery/reattachment UI, retry/rebuild contracts, full asset ownership/cache cleanup and advanced document/action parity. History improvements do not complete R11.
+
 ## Honest remaining work
 
 | Block | Status / remaining acceptance |
@@ -35,11 +44,11 @@ This section supersedes earlier full-parity completion labels below.
 | R08 | Shared transforms/per-file settings/native clipboard repaired; advanced frame/grid actions, full gallery workflow and visual/source action coverage remain |
 | R09 | Actual embedded 3D viewer and complete inline generation UI remain |
 | R10 | BatchPrepare typed packs/four-column UI/3D batch execution remain |
-| R11 | Durable request recipes, complete multioutput history/recovery/document contracts remain |
+| R11 | Request recipes and multioutput history actions implemented; recovery/retry/asset ownership and complete document contracts remain |
 | R12 | Full source/native visual/DPI/performance/end-to-end acceptance remains |
 | D01–D04 | Character/Pose, video, scripts and games remain deferred by user |
 
-Next: verify the live editor Qwen result, then consolidate R08 image transforms/per-file settings and continue active blocks. Passing 8 suites does not establish full React parity.
+Next: finish R08 advanced frame/cell/range and gallery actions, then R09 embedded native GLB viewer, R10 BatchPrepare, remaining R11 recovery and R12 acceptance. Comfy remote recovery remains a cross-cutting priority. Passing 8 suites does not establish full React parity.
 
 ---
 

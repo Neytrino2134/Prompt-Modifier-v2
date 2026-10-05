@@ -15,6 +15,8 @@
 #include <QMouseEvent>
 #include <QPoint>
 #include <vector>
+#include <QStringList>
+#include <QJsonObject>
 
 namespace UI {
 
@@ -25,6 +27,10 @@ struct GenerationHistoryItem {
     QString timestamp;
     QString imagePath;
     double executionTimeSeconds;
+    QStringList imagePaths;
+    QString provider,owner;
+    int frame{0};
+    QJsonObject requestSnapshot;
 };
 
 class HistoryModal : public QDialog {

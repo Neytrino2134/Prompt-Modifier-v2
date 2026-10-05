@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QMap>
+#include <QCryptographicHash>
 
 namespace Services {
 // Provider-independent editor/frame input. Defaults preserve existing documents.
@@ -21,6 +22,15 @@ struct ImageRequest {
     int frame{0};
     QString outpaintPrompt;
     QString generationToken;
+    QJsonObject recipe() const {
+        QJsonObject roles;for(auto i=imageRoles.begin();i!=imageRoles.end();++i)roles[i.key()]=QJsonArray::fromStringList(i.value());
+        QJsonArray originals;for(auto i=originalInputs.begin();i!=originalInputs.end();++i)originals.append(QJsonObject{{"path",i.key()},{"sha256",QString::fromLatin1(QCryptographicHash::hash(i.value(),QCryptographicHash::Sha256).toHex())},{"bytes",qint64(i.value().size())}});
+        return {{"schemaVersion",1},{"provider",provider},{"providerOptions",providerOptions},{"prompt",prompt},{"model",model},
+            {"aspectRatio",aspectRatio},{"resolution",resolution},{"quality",quality},{"outputFormat",outputFormat},
+            {"images",QJsonArray::fromStringList(images)},{"imageRoles",roles},{"originalInputs",originals},{"maskPath",maskPath},
+            {"outpaint",outpaint},{"outpaintPrompt",outpaintPrompt},{"fitImages",fitImages},{"crop169",crop169},{"autoSave",autoSave},
+            {"nodeTitle",nodeTitle},{"owner",owner},{"frame",frame},{"generationToken",generationToken}};
+    }
 };
 
 struct ImageResult {

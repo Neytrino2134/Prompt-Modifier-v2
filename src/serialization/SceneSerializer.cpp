@@ -290,6 +290,7 @@ bool SceneSerializer::importReactCanvas(
                     for(const auto& [source,target]:std::vector<std::pair<QString,std::string>>{{"colDividers","grid_col_dividers"},{"rowDividers","grid_row_dividers"}})n->setImageInputSetting(target,QJsonDocument(grid[source].toArray()).toJson(QJsonDocument::Compact).toStdString());
                 };
                 applyGrid(vo["grid"].toObject());
+                if(n->getImageInputMode()==1 && !crop.isEmpty())n->setCropBounds(float(crop["x"].toDouble()),float(crop["y"].toDouble()),float(crop["width"].toDouble(1)),float(crop["height"].toDouble(1)));
                 const auto batchConfig=vo["batchConfig"].toObject();
                 n->setBatchSubMode(batchConfig["subMode"].toString("grid")=="crop"?0:1);
                 n->setIncludeOriginal(batchConfig["includeOriginal"].toBool(true));

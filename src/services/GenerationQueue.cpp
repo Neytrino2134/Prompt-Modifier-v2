@@ -15,7 +15,7 @@ namespace Services {
 namespace {
 QJsonObject encode(const GenerationTask& t) {
     return {{"id",t.id},{"node",t.node},{"model",t.model},{"kind",t.kind},{"prompt",t.prompt},
-        {"output",t.output},{"outputs",QJsonArray::fromStringList(t.outputs)},{"artifacts",t.artifacts},{"error",t.error},{"state",int(t.state)},{"owner",t.owner},{"frame",t.frame},{"generationToken",t.generationToken},{"provider",t.provider},{"resourceGroup",t.resourceGroup},
+        {"output",t.output},{"outputs",QJsonArray::fromStringList(t.outputs)},{"artifacts",t.artifacts},{"requestSnapshot",t.requestSnapshot},{"error",t.error},{"state",int(t.state)},{"owner",t.owner},{"frame",t.frame},{"generationToken",t.generationToken},{"provider",t.provider},{"resourceGroup",t.resourceGroup},
         {"created",t.created.toString(Qt::ISODateWithMs)}, {"started",t.started.toString(Qt::ISODateWithMs)},
         {"finished",t.finished.toString(Qt::ISODateWithMs)}};
 }
@@ -27,6 +27,7 @@ GenerationTask decode(const QJsonObject& o) {
     for(auto path:o["outputs"].toArray())t.outputs<<path.toString();
     if(t.outputs.isEmpty() && !t.output.isEmpty())t.outputs<<t.output;
     t.artifacts=o["artifacts"].toArray();
+    t.requestSnapshot=o["requestSnapshot"].toObject();
     t.provider=o["provider"].toString("gemini");t.resourceGroup=o["resourceGroup"].toString();
     const int s=o["state"].toInt(int(TaskState::Interrupted));
     t.state=s>=0 && s<=int(TaskState::Cancelling) ? TaskState(s) : TaskState::Interrupted;
@@ -132,6 +133,12 @@ void GenerationQueue::clearFinished() {
     persist(); emit changed();
 }
 void GenerationQueue::clearHistory() { m_history.clear(); persist(); emit changed(); }
+bool GenerationQueue::removeHistory(const QString& id) {
+    const auto count=m_history.size();
+    m_history.erase(std::remove_if(m_history.begin(),m_history.end(),[&](const auto& t){return t.id==id;}),m_history.end());
+    if(m_history.size()==count)return false;
+    persist();emit changed();return true;
+}
 void GenerationQueue::persist() {
     if(m_path.isEmpty()) return;
     QDir().mkpath(QFileInfo(m_path).absolutePath());

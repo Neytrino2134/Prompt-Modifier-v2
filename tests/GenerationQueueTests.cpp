@@ -20,6 +20,7 @@ int main(int argc,char** argv) {
         GenerationQueue::Done finish1,finish2;
         int started=0,cancelled=0,notifications=0;
         GenerationTask task; task.prompt="Test prompt"; task.model="offline-fixture";
+        task.requestSnapshot={{"schemaVersion",1},{"provider","comfy-local"},{"providerOptions",QJsonObject{{"serverUrl","http://localhost:8188/"}}}};
         auto id1=q.enqueue(task,[&](auto done) { ++started; finish1=done; return [&]{++cancelled;}; },[&](bool,const auto&,const auto&){++notifications;});
         auto id2=q.enqueue(task,[&](auto done) { ++started; finish2=done; return []{}; });
         drain(); check(started==1,"sequential capacity violated");
@@ -34,8 +35,11 @@ int main(int argc,char** argv) {
         {
             GenerationQueue restored(path);
             check(restored.history().size()==1,"persistent history lost");
+            check(restored.history()[0].requestSnapshot==task.requestSnapshot,"History lost provider/workflow recipe");
             check(restored.tasks().size()==2,"persistent tasks lost");
             for(const auto& t:restored.tasks()) check(t.state==TaskState::Interrupted,"restart replayed paid work");
+            const auto historyId=restored.history()[0].id;
+            check(restored.removeHistory(historyId) && restored.history().isEmpty() && !restored.removeHistory(historyId),"Individual history deletion failed");
             restored.clearHistory(); check(restored.history().isEmpty(),"history clear failed");
         }
         GenerationQueue immediate({});

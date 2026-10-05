@@ -156,7 +156,7 @@ void TaskQueueModal::refreshTasks() {
             t.prompt, Services::GenerationQueue::stateName(t.state), t.created.toLocalTime().toString("MM-dd HH:mm:ss")};
         for(int col=0;col<values.size();++col) {
             auto* item=new QTableWidgetItem(values[col]);
-            item->setToolTip(col==4?t.error:values[col]);
+            item->setToolTip(QString("%1\nProvider: %2\nOrigin: %3\nFrame: %4\nOriginal outputs: %5").arg(col==4?t.error:values[col],t.provider,t.owner).arg(t.frame+1).arg(t.outputs.size()));
             if(col==0) item->setData(Qt::UserRole,t.id);
             if(col==4) item->setForeground(t.state==Services::TaskState::Completed?QColor("#34d399"):
                 (t.state==Services::TaskState::Failed?QColor("#f87171"):QColor("#94a3b8")));

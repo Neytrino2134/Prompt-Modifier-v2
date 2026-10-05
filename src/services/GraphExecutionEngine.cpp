@@ -18,6 +18,8 @@
 #include <QDir>
 #include <QFile>
 #include <QImage>
+#include <QThreadPool>
+#include <QPointer>
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QRegularExpression>
@@ -219,15 +221,24 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         processNextNode(scene, index + 1, onComplete);
     } else if (kind == Canvas::NodeKind::ImageInput) {
         if(!incomingImage.isEmpty())config->setImagePathA(incomingImage.toStdString());
-        const auto prepared=ImageInputService::prepare(*config,QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/input-assets");
-        if(!prepared.error.isEmpty()) {
-            m_isRunning=false;m_completion={};emit stepCompleted(title,false);emit pipelineFinished(false,prepared.error);if(onComplete)onComplete(false,prepared.error);return;
-        }
-        QStringList paths;std::vector<std::string> nativePaths;
-        for(const auto& frame:prepared.frames){paths<<frame.path;nativePaths.push_back(frame.path.toStdString());}
-        node->setGeneratedSlicePaths(nativePaths);m_nodeOutputs[nodeId]=PortValue::images(paths);
-        emit stepCompleted(title, true);
-        processNextNode(scene, index + 1, onComplete);
+        const auto root=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/input-assets";
+        QPointer<GraphExecutionEngine> guard(this);const auto lifetime=scene.lifetime();const auto run=m_runVersion;
+        QThreadPool::globalInstance()->start([guard,config,root,lifetime,run,&scene,nodeId,title,index,onComplete] {
+            const auto prepared=ImageInputService::prepare(*config,root);
+            if(!guard)return;
+            QMetaObject::invokeMethod(guard,[guard,prepared,lifetime,run,&scene,nodeId,title,index,onComplete] {
+                if(!guard || run!=guard->m_runVersion)return;
+                const auto origin=lifetime.expired()?nullptr:guard->originNode(scene,nodeId);
+                const auto error=!origin?QString("Canvas changed during image processing."):prepared.error;
+                if(!error.isEmpty()) {
+                    guard->m_isRunning=false;guard->m_completion={};emit guard->stepCompleted(title,false);emit guard->pipelineFinished(false,error);if(onComplete)onComplete(false,error);return;
+                }
+                QStringList paths;std::vector<std::string> nativePaths;
+                for(const auto& frame:prepared.frames){paths<<frame.path;nativePaths.push_back(frame.path.toStdString());}
+                origin->setGeneratedSlicePaths(nativePaths);guard->m_nodeOutputs[nodeId]=PortValue::images(paths);
+                emit guard->stepCompleted(title,true);guard->processNextNode(scene,index+1,onComplete);
+            },Qt::QueuedConnection);
+        });
     } else if (kind == Canvas::NodeKind::PromptProcessor) {
         auto procNode = originNode(scene, nodeId);
         Core::Text::PromptProcessorNodeState state = Core::Text::PromptProcessorNodeState::fromNode(*config);

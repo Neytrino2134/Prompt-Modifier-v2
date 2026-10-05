@@ -1,6 +1,6 @@
 # Operation Jump #2 — checkpoint
 
-**Latest verified repair:** AI Image Editor and Image Output now prepare executable workflows and A/B/mask bindings through the shared Comfy builder. Release build and all 8 suites pass; live node-planner Qwen acceptance passed (928 x 928 PNG, original SHA256 equality). Full recovery/UI parity remains open. See [current checkpoint](../operation-jump-3/STATUS.md).
+**Latest verified repair:** AI Image Editor and Image Output now prepare executable workflows and A/B/mask bindings through the shared Comfy builder. Release build and all 8 suites pass; live node-planner Qwen acceptance passed (928 x 928 PNG, original SHA256 equality). Versioned queue request recipes and all-original history actions are implemented; full remote recovery/UI parity remains open. See [current checkpoint](../operation-jump-3/STATUS.md).
 
 **Previous Jump #3 update:** original A/B/mask uploader, installed filename-input preflight, typed multioutput delivery and queue/history persistence are implemented and covered by protocol/graph fixtures. [Details and limitations](../operation-jump-3/STATUS.md). The local server was unavailable for a real Qwen run; recovery UI, full node parity and runtime/visual acceptance remain open. Older missing-uploader notes below are historical.
 

@@ -4,6 +4,13 @@
 #include <QFileInfo>
 #include <QDateTime>
 #include <QMessageBox>
+#include <QJsonDocument>
+#include <QMenu>
+#include <QClipboard>
+#include <QGuiApplication>
+#include <QFileDialog>
+#include "ImageViewerModal.h"
+#include "../services/FrameExport.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -38,11 +45,30 @@ HistoryModal::HistoryModal(QWidget* parent)
         for(const auto& task:Services::GenerationQueue::instance().history()) {
             const double seconds=task.started.msecsTo(task.finished)/1000.0;
             m_items.push_back({task.id,task.prompt,task.model,task.finished.toLocalTime().toString("yyyy-MM-dd HH:mm:ss"),task.output,seconds});
+            auto& item=m_items.back();item.imagePaths=task.outputs;if(item.imagePaths.isEmpty() && !task.output.isEmpty())item.imagePaths<<task.output;
+            item.provider=task.provider;item.owner=task.owner;item.frame=task.frame;item.requestSnapshot=task.requestSnapshot;
         }
         onSearchChanged(m_searchEdit->text());
     };
     connect(&Services::GenerationQueue::instance(), &Services::GenerationQueue::changed, this, reload);
     reload();
+    m_listWidget->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_listWidget,&QListWidget::customContextMenuRequested,this,[this](const QPoint& position){
+        const int row=m_listWidget->row(m_listWidget->itemAt(position));if(row<0 || row>=int(m_filteredItems.size()))return;
+        const auto item=m_filteredItems[row];QMenu menu(this);
+        QStringList paths=item.imagePaths;if(paths.isEmpty() && !item.imagePath.isEmpty())paths<<item.imagePath;
+        if(!paths.isEmpty()) {
+            menu.addAction("View originals",[this,paths]{auto* viewer=new ImageViewerModal(paths,0,this);viewer->setAttribute(Qt::WA_DeleteOnClose);viewer->show();});
+            auto* restore=menu.addMenu("Restore original to canvas");
+            for(int i=0;i<paths.size();++i)restore->addAction(QString("%1 — %2").arg(i+1).arg(QFileInfo(paths[i]).fileName()),[this,path=paths[i],prompt=item.prompt]{emit restoreToCanvasRequested(path,prompt);});
+            menu.addAction("Export all originals as ZIP...",[this,paths]{const auto destination=QFileDialog::getSaveFileName(this,"Export history originals","generation.zip","ZIP archive (*.zip)");if(destination.isEmpty())return;QVector<Services::ExportFrame> frames;for(int i=0;i<paths.size();++i)frames.push_back({i+1,paths[i]});const auto result=Services::exportFramesZip(frames,destination);if(!result.error.isEmpty())QMessageBox::warning(this,"Export failed",result.error);});
+            menu.addAction("Copy original paths",[paths]{QGuiApplication::clipboard()->setText(paths.join('\n'));});
+        }
+        menu.addAction("Copy prompt",[item]{QGuiApplication::clipboard()->setText(item.prompt);});
+        if(!item.requestSnapshot.isEmpty())menu.addAction("Copy request recipe",[item]{QGuiApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(item.requestSnapshot).toJson(QJsonDocument::Indented)));});
+        menu.addSeparator();menu.addAction("Remove history entry",[item]{Services::GenerationQueue::instance().removeHistory(item.id);});
+        menu.exec(m_listWidget->viewport()->mapToGlobal(position));
+    });
     connect(m_listWidget, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem* item) {
         const int row=m_listWidget->row(item);
         if(row>=0 && row<int(m_filteredItems.size())) emit restoreToCanvasRequested(m_filteredItems[row].imagePath,m_filteredItems[row].prompt);
@@ -160,7 +186,7 @@ void HistoryModal::onSearchChanged(const QString& query) {
         m_filteredItems.clear();
         QString lower = query.toLower();
         for (const auto& it : m_items) {
-            if (it.prompt.toLower().contains(lower) || it.model.toLower().contains(lower) || it.imagePath.toLower().contains(lower)) {
+            if (it.prompt.toLower().contains(lower) || it.model.toLower().contains(lower) || it.imagePaths.join('\n').toLower().contains(lower) || it.imagePath.toLower().contains(lower) || it.provider.toLower().contains(lower) || it.owner.toLower().contains(lower)) {
                 m_filteredItems.push_back(it);
             }
         }
@@ -189,6 +215,8 @@ void HistoryModal::refreshList() {
                         .arg(item.prompt)
                         .arg(item.imagePath);
         m_listWidget->addItem(text);
+        auto* row=m_listWidget->item(m_listWidget->count()-1);
+        row->setToolTip(QString("Provider: %1\nOrigin: %2\nFrame: %3\nOriginal outputs: %4\n%5").arg(item.provider,item.owner).arg(item.frame+1).arg(item.imagePaths.size()).arg(item.imagePaths.join('\n')));
     }
 
     if (m_statsLabel) {

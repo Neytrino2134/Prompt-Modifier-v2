@@ -4,6 +4,7 @@
 #include <QVector>
 #include <QHash>
 #include <QJsonArray>
+#include <QJsonObject>
 #include <QStringList>
 #include <functional>
 
@@ -14,6 +15,7 @@ struct GenerationTask {
     QString provider, resourceGroup;
     QStringList outputs;
     QJsonArray artifacts;
+    QJsonObject requestSnapshot;
     int frame{0};
     QDateTime created, started, finished;
     TaskState state{TaskState::Queued};
@@ -33,6 +35,7 @@ public:
     void setResultDetails(const QString& id,const QStringList& outputs,const QJsonArray& artifacts);
     void clearFinished();
     void clearHistory();
+    bool removeHistory(const QString& id);
     void setConcurrency(int limit);
     void setResourceConcurrency(const QString& group,int limit);
     int concurrency() const { return m_limit; }

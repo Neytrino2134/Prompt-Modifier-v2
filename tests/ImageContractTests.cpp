@@ -2,6 +2,8 @@
 #include "services/GeminiClient.h"
 #include "services/ImageExecutionService.h"
 #include <QDir>
+#include <QElapsedTimer>
+#include <QThread>
 #include "app/ImageEditorSettingsDialog.h"
 #include "app/PromptLibraryDialog.h"
 #include <QPlainTextEdit>
@@ -411,7 +413,8 @@ int main(int argc,char** argv) {
         const auto semicolonPath=dir.filePath("original;unicode.png");check(image.save(semicolonPath,"PNG"),"semicolon source write");
         imageSource->setImagePathA(semicolonPath.toStdString());imageSource->setImageInputMode(0);imageSink->addInputPort("in_image","Image",Canvas::PortDataType::Image);imageSink->setGeneratedSlicePaths({"stale.png"});imageScene.addEntity(imageSource);imageScene.addEntity(imageRelay);imageScene.addEntity(imageSink);
         imageScene.addConnection(1,"out_image",2,"in",Canvas::PortDataType::Any);imageScene.addConnection(2,"out",3,"in_image",Canvas::PortDataType::Any);
-        bool imageGraphOK=false;Services::GraphExecutionEngine::instance().executeGraph(imageScene,[&](bool ok,const QString&){imageGraphOK=ok;});
+        bool imageGraphOK=false,imageGraphDone=false;Services::GraphExecutionEngine::instance().executeGraph(imageScene,[&](bool ok,const QString&){imageGraphOK=ok;imageGraphDone=true;});
+        QElapsedTimer imageGraphWait;imageGraphWait.start();while(!imageGraphDone && imageGraphWait.elapsed()<3000){QCoreApplication::processEvents();QThread::msleep(1);}
         check(imageGraphOK && imageSink->getImagePathA()==semicolonPath.toStdString(),"typed image/Any relay split a filename or dropped an image");
         check(imageSink->getGeneratedSlicePaths().size()==1,"single image must reset stale collections");
         Canvas::CanvasScene dataScene;auto reader=Canvas::NodeFactory::createDataReaderNode(1,0,0);auto textSink=Canvas::NodeFactory::createRerouteDotNode(2,0,0,Canvas::PortDataType::Text);
@@ -472,7 +475,8 @@ int main(int argc,char** argv) {
         auto collectionRelay=Canvas::NodeFactory::createNode(Canvas::NodeKind::RerouteDot,20,0,0);auto primaryRelay=Canvas::NodeFactory::createNode(Canvas::NodeKind::RerouteDot,21,0,0);
         comfyScene.addEntity(collectionRelay);comfyScene.addEntity(primaryRelay);comfyScene.addConnection(12,"out_images",20,"in",Canvas::PortDataType::Image);comfyScene.addConnection(12,"out_image",21,"in",Canvas::PortDataType::Image);
         bool comfyFinished=false;Services::GraphExecutionEngine::instance().executeGraph(comfyScene,[&](bool ok,const QString&){check(ok,"Comfy graph projection");comfyFinished=true;},"comfy-document");
-        for(int i=0;i<15;++i)QCoreApplication::processEvents();
+        QElapsedTimer inputWorkerWait;inputWorkerWait.start();
+        while(!pendingComfyResult && inputWorkerWait.elapsed()<3000){QCoreApplication::processEvents();QThread::msleep(1);}
         check(bool(pendingComfyResult) && !capturedComfy.images.contains("stale-local-A.png") && capturedComfy.images.contains(path) && capturedComfy.images.contains(semicolonPath),"Comfy graph dropped upstream A or local B");
         check(capturedComfy.providerOptions["serverUrl"].toString()=="http://127.0.0.1:9191/proxy/" && capturedComfy.owner=="comfy-document:12","Comfy graph profile or origin drifted");
         Services::ImageResult outputs;outputs.paths={path,semicolonPath};pendingComfyResult(true,outputs,{});
@@ -964,6 +968,14 @@ int main(int argc,char** argv) {
         check(Serialization::SceneSerializer::deserializeFromByteArray(Serialization::SceneSerializer::serializeToByteArray(batchDocument,batchCamera),reopenedBatch,batchCamera),"Batch document round trip failed");
         auto reopenedInput=std::dynamic_pointer_cast<Canvas::NodeEntity>(reopenedBatch.getEntity(79));
         check(reopenedInput && reopenedInput->getBatchFiles().size()==2 && reopenedInput->getSelectedBatchIndex()==1,"Native document lost batch sources/selection");
+        Canvas::CanvasScene workerScene;auto workerInput=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageInput,80,0,0);
+        workerInput->setImagePathA(batchA.toStdString());workerScene.addEntity(workerInput);
+        bool workerFinished=false,workerOK=true;
+        Services::GraphExecutionEngine::instance().executeGraph(workerScene,[&](bool ok,const QString&){workerFinished=true;workerOK=ok;},"input-worker",80);
+        check(!workerFinished,"Local image transform blocked the graph caller instead of dispatching background work");
+        workerScene.removeEntity(80);auto workerReplacement=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageInput,80,0,0);workerScene.addEntity(workerReplacement);
+        QElapsedTimer workerWait;workerWait.start();while(!workerFinished && workerWait.elapsed()<3000){QCoreApplication::processEvents();QThread::msleep(1);}
+        check(workerFinished && !workerOK && workerReplacement->getGeneratedSlicePaths().empty(),"Background slice result leaked into a replacement node");
 
         // Milestone R07: AI ImageEditor provider selection & parity contracts
         auto editorR07 = Canvas::NodeFactory::createImageEditorNode(77, 1200.0f, 1200.0f);
