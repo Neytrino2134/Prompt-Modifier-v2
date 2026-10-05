@@ -171,7 +171,7 @@ PromptSequenceEditorNodeState PromptSequenceEditorNodeState::fromJson(const QJso
             state.modifiedPrompts.push_back(PromptSequenceItem::fromJson(v.toObject()));
         }
     }
-
+    state.selectedFrameIndex=std::clamp(state.selectedFrameIndex,0,std::max(0,static_cast<int>(state.sourcePrompts.size())-1));
     return state;
 }
 
@@ -389,7 +389,7 @@ ImageSequenceGeneratorNodeState ImageSequenceGeneratorNodeState::fromJson(const 
             state.concepts.push_back(SequenceCharacterConcept::fromJson(v.toObject()));
         }
     }
-
+    state.selectedFrameIndex=std::clamp(state.selectedFrameIndex,0,std::max(0,static_cast<int>(state.frames.size())-1));
     return state;
 }
 

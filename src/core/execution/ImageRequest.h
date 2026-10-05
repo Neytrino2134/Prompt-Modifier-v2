@@ -11,6 +11,7 @@ struct ImageRequest {
     QString provider{"gemini"};
     QJsonObject providerOptions;
     QString prompt, model{"gemini-2.5-flash-image"}, aspectRatio{"1:1"}, resolution{"1K"};
+    QString quality{"high"}, outputFormat{"png"}; // Local result encoding, not an unsupported cloud API parameter.
     QMap<QString,QByteArray> originalInputs; // Owned immutable upload bytes captured before queue admission.
     QStringList images;
     QMap<QString,QStringList> imageRoles; // Explicit a/b roles; legacy images remain compatible.

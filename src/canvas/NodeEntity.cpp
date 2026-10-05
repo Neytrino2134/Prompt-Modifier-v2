@@ -371,7 +371,10 @@ void NodeEntity::setGallerySources(const std::vector<std::string>& srcs) {
     setProperty("gallery_sources", QJsonDocument(arr).toJson(QJsonDocument::Compact).toStdString());
     if (!srcs.empty()) {
         int idx = std::clamp(getGalleryIndex(), 0, static_cast<int>(srcs.size()) - 1);
+        setGalleryIndex(idx);
         setImagePathA(srcs[idx]);
+    } else {
+        setGalleryIndex(0);setImagePathA("");
     }
     markDirty();
 }
@@ -386,7 +389,8 @@ void NodeEntity::cycleGallery(int step) {
     auto sources = getGallerySources();
     if (sources.empty()) return;
     int cur = getGalleryIndex();
-    int next = (cur + step + static_cast<int>(sources.size())) % static_cast<int>(sources.size());
+    const auto size=static_cast<long long>(sources.size());
+    int next = static_cast<int>(((static_cast<long long>(cur)+step)%size+size)%size);
     setGalleryIndex(next);
     setImagePathA(sources[next]);
     markDirty();

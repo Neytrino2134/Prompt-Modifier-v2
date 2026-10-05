@@ -378,8 +378,8 @@ void ImageViewerModal::onDownloadImage() {
     if (m_sourceImage.isNull()) return;
     QString outPath = QFileDialog::getSaveFileName(this, "Save Image", m_imagePath, "PNG (*.png);;JPEG (*.jpg);;WebP (*.webp)");
     if (!outPath.isEmpty()) {
-        m_sourceImage.save(outPath);
-        QMessageBox::information(this, "Saved", "Image saved successfully!");
+        if(m_sourceImage.save(outPath))QMessageBox::information(this, "Saved", "Image saved successfully!");
+        else QMessageBox::warning(this,"Save failed","Cannot write the selected image format or destination.");
     }
 }
 
@@ -398,9 +398,20 @@ void ImageViewerModal::onNextImage() {
 }
 
 void ImageViewerModal::loadCurrentSource() {
+    if(m_currentIndex<0 || m_currentIndex>=m_imageSources.size()) {
+        m_imagePath.clear();m_sourceImage=QImage();
+        if(m_imageLabel){m_imageLabel->clear();m_imageLabel->setText("No image selected");}
+        if(m_infoLabel)m_infoLabel->clear();
+        if(m_dimBadge)m_dimBadge->setText("0 × 0 px");
+        if(m_sizeBadge)m_sizeBadge->setText("0 KB");
+        if(m_titleLabel)m_titleLabel->setText("LIGHTBOX VIEWER");
+        return;
+    }
     if (m_currentIndex >= 0 && m_currentIndex < m_imageSources.size()) {
         m_imagePath = m_imageSources[m_currentIndex];
         m_sourceImage.load(m_imagePath);
+        if(m_infoLabel)m_infoLabel->setText("Path: "+m_imagePath);
+        if(m_sourceImage.isNull() && m_imageLabel){m_imageLabel->clear();m_imageLabel->setText("Image unavailable: "+QFileInfo(m_imagePath).fileName());}
         if (m_titleLabel) {
             QString fileName = QFileInfo(m_imagePath).fileName();
             m_titleLabel->setText(QString("LIGHTBOX VIEWER — %1").arg(fileName));

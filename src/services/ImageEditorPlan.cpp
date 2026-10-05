@@ -1,4 +1,5 @@
 #include "ImageEditorPlan.h"
+#include "ComfyWorkflow.h"
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -43,6 +44,7 @@ EditorPlan ImageEditorPlan::build(const Canvas::NodeEntity& node,EditorInputs in
         r.owner=document+":"+QString::number(node.getId());r.frame=index;
         r.model=QString::fromStdString(node.getModel());r.provider=QString::fromStdString(node.getProperty("provider","gemini"));r.aspectRatio=QString::fromStdString(node.getAspectRatio());r.resolution=QString::fromStdString(node.getResolution());
         r.fitImages=node.getProperty("enable_aspect_ratio","0")=="1";r.crop169=node.getProperty("auto_crop_169","0")=="1";
+        r.quality=QString::fromStdString(node.getQuality());r.outputFormat=QString::fromStdString(node.getOutputFormat());
         r.autoSave=node.isAutoDownload();r.maskPath=QString::fromStdString(node.getProperty("editor_mask_path",""));
         r.outpaint=node.getProperty("enable_outpainting",node.getProperty("outpaint","false"))=="1" || node.getProperty("outpaint","false")=="true";
         r.outpaintPrompt=QString::fromStdString(node.getProperty("outpainting_prompt","{main_prompt}. Fill the white areas to naturally expand the original scene."));
@@ -52,7 +54,7 @@ EditorPlan ImageEditorPlan::build(const Canvas::NodeEntity& node,EditorInputs in
             else if(localPrompts.contains(index)) base=localPrompts[index];
         }
         QStringList prompts=inputs.text;if(!base.trimmed().isEmpty())prompts.prepend(base);r.prompt=prompts.join(", ");
-        if(r.prompt.trimmed().isEmpty()) {plan.frames.clear();plan.error="Enter or connect a prompt for the selected frames.";return plan;}
+        if(r.prompt.trimmed().isEmpty() && !(r.provider=="comfy-local" && node.getProperty("comfy_use_workflow_prompt","false")=="true")) {plan.frames.clear();plan.error="Enter or connect a prompt for the selected frames.";return plan;}
         if(!node.isSequenceMode()) {
             for(int i=0;i<inputs.imagesA.size();++i) if(selected(i) && !inputs.imagesA[i].isEmpty()) r.images<<inputs.imagesA[i];
             r.images<<inputs.imagesB;
@@ -72,6 +74,20 @@ EditorPlan ImageEditorPlan::build(const Canvas::NodeEntity& node,EditorInputs in
             if((node.isSequenceMode() && index!=maskFrame) || r.images.isEmpty() || r.images.first()!=source)r.maskPath.clear();
         }
         if(r.images.size()>14) {plan.frames.clear();plan.error="At most 14 images may be used for one frame.";return plan;}
+        if(r.provider=="comfy-local") {
+            // Retain A/B identities: a flattened list cannot bind two workflow image loaders.
+            if(!node.isSequenceMode()) {
+                for(int i=0;i<inputs.imagesA.size();++i)if(selected(i) && !inputs.imagesA[i].isEmpty())r.imageRoles["a"]<<inputs.imagesA[i];
+                if(!inputs.imagesB.isEmpty())r.imageRoles["b"]=inputs.imagesB;
+            } else if(node.isSequentialEditingWithPrompts()) {
+                if(!inputs.imagesB.isEmpty())r.imageRoles["b"]=inputs.imagesB;
+            } else {
+                if(!inputs.imagesA.isEmpty())r.imageRoles["a"]={inputs.imagesA.value(index<inputs.imagesA.size()?index:0)};
+                if(node.isSequentialCombinationMode() && !inputs.imagesB.isEmpty())r.imageRoles["b"]=inputs.imagesB;
+            }
+            if(node.isBatchApiMode()) {plan.frames.clear();plan.error="Gemini Batch API cannot execute Comfy workflows. Disable Batch API and use the generation queue.";return plan;}
+            if(!ComfyWorkflow::prepareNode(&r,node,&plan.error)) {plan.frames.clear();return plan;}
+        }
         plan.frames.push_back({index,r});
     }
     if(plan.frames.isEmpty())plan.error="No frames selected for generation.";

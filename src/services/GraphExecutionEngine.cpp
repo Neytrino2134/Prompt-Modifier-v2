@@ -303,7 +303,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         processNextNode(scene, index + 1, onComplete);
     } else if (kind == Canvas::NodeKind::PromptProcessor) {
         auto procNode = originNode(scene, nodeId);
-        Core::Text::PromptProcessorNodeState state = procNode ? Core::Text::PromptProcessorNodeState::fromNode(*procNode) : Core::Text::PromptProcessorNodeState();
+        Core::Text::PromptProcessorNodeState state = Core::Text::PromptProcessorNodeState::fromNode(*config);
         QString promptToEnhance = incomingText.trimmed().isEmpty() ? QString::fromStdString(state.inputPrompt) : incomingText;
         if (procNode) procNode->setProperty("is_enhancing", "true");
         GeminiClient::instance().enhancePrompt(
@@ -331,7 +331,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         );
     } else if (kind == Canvas::NodeKind::Translator) {
         auto transNode = originNode(scene, nodeId);
-        Core::Text::TranslatorNodeState state = transNode ? Core::Text::TranslatorNodeState::fromNode(*transNode) : Core::Text::TranslatorNodeState();
+        Core::Text::TranslatorNodeState state = Core::Text::TranslatorNodeState::fromNode(*config);
         QString sourceToTranslate = incomingText.trimmed().isEmpty() ? QString::fromStdString(state.inputText) : incomingText;
         QString targetLang = QString::fromStdString(state.targetLanguage.empty() ? "ru" : state.targetLanguage);
         if (transNode) transNode->setProperty("is_translating", "true");
@@ -360,7 +360,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         );
     } else if (kind == Canvas::NodeKind::PromptAnalyzer) {
         auto anzNode = originNode(scene, nodeId);
-        Core::Text::PromptAnalyzerNodeState state = anzNode ? Core::Text::PromptAnalyzerNodeState::fromNode(*anzNode) : Core::Text::PromptAnalyzerNodeState();
+        Core::Text::PromptAnalyzerNodeState state = Core::Text::PromptAnalyzerNodeState::fromNode(*config);
         QString promptText = incomingText.trimmed().isEmpty() ? QString::fromStdString(state.getCombinedPrompt()) : incomingText;
         if (promptText.trimmed().isEmpty() && anzNode) {
             promptText = QString::fromStdString(anzNode->getContentText());
@@ -391,7 +391,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         );
     } else if (kind == Canvas::NodeKind::PromptSanitizer) {
         auto sanNode = originNode(scene, nodeId);
-        Core::Text::PromptSanitizerNodeState state = sanNode ? Core::Text::PromptSanitizerNodeState::fromNode(*sanNode) : Core::Text::PromptSanitizerNodeState();
+        Core::Text::PromptSanitizerNodeState state = Core::Text::PromptSanitizerNodeState::fromNode(*config);
         QString promptToSanitize = incomingText.trimmed().isEmpty() ? QString::fromStdString(state.sanitizedPrompt) : incomingText;
         if (sanNode) sanNode->setProperty("is_sanitizing", "true");
         GeminiClient::instance().sanitizePrompt(
@@ -418,7 +418,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         );
     } else if (kind == Canvas::NodeKind::DataReader) {
         auto drNode = originNode(scene, nodeId);
-        Core::Text::DataReaderNodeState state = drNode ? Core::Text::DataReaderNodeState::fromNode(*drNode) : Core::Text::DataReaderNodeState();
+        Core::Text::DataReaderNodeState state = Core::Text::DataReaderNodeState::fromNode(*config);
 
         bool hadIncoming = false;
         if (!upstream.empty()) {
@@ -479,7 +479,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         processNextNode(scene, index + 1, onComplete);
     } else if (kind == Canvas::NodeKind::PromptSequenceEditor) {
         auto seqNode = originNode(scene, nodeId);
-        Core::Sequence::PromptSequenceEditorNodeState state = seqNode ? Core::Sequence::PromptSequenceEditorNodeState::fromNode(*seqNode) : Core::Sequence::PromptSequenceEditorNodeState();
+        Core::Sequence::PromptSequenceEditorNodeState state = Core::Sequence::PromptSequenceEditorNodeState::fromNode(*config);
 
         if (!upstream.empty() && !incomingText.isEmpty()) {
             QStringList lines = incomingText.split('\n', Qt::SkipEmptyParts);
@@ -512,7 +512,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         processNextNode(scene, index + 1, onComplete);
     } else if (kind == Canvas::NodeKind::ImageSequenceGenerator) {
         auto seqNode = originNode(scene, nodeId);
-        Core::Sequence::ImageSequenceGeneratorNodeState state = seqNode ? Core::Sequence::ImageSequenceGeneratorNodeState::fromNode(*seqNode) : Core::Sequence::ImageSequenceGeneratorNodeState();
+        Core::Sequence::ImageSequenceGeneratorNodeState state = Core::Sequence::ImageSequenceGeneratorNodeState::fromNode(*config);
 
         if (!upstream.empty()) {
             if (!incomingImages.isEmpty()) {
@@ -566,7 +566,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         processNextNode(scene, index + 1, onComplete);
     } else if (kind == Canvas::NodeKind::ImageAnalyzer || kind == Canvas::NodeKind::CharacterAnalyzer) {
         auto anzNode = originNode(scene, nodeId);
-        Core::Text::ImageAnalyzerNodeState state = anzNode ? Core::Text::ImageAnalyzerNodeState::fromNode(*anzNode) : Core::Text::ImageAnalyzerNodeState();
+        Core::Text::ImageAnalyzerNodeState state = Core::Text::ImageAnalyzerNodeState::fromNode(*config);
         QString imgToAnalyze = incomingImage.isEmpty() ? QString::fromStdString(state.imagePath) : incomingImage;
 
         if (anzNode) anzNode->setProperty("is_analyzing", "true");
@@ -607,7 +607,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             return;
         }
 
-        Core::Chat::ChatNodeState state = Core::Chat::ChatNodeState::fromNode(*chatNode);
+        Core::Chat::ChatNodeState state = Core::Chat::ChatNodeState::fromNode(*config);
         if (!incomingText.isEmpty()) {
             state.currentInput = incomingText.toStdString();
         }
@@ -776,10 +776,17 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         request.aspectRatio = QString::fromStdString(config->getAspectRatio());
         request.resolution = QString::fromStdString(config->getResolution());
         request.provider = QString::fromStdString(config->getProperty("provider", "gemini"));
+        request.quality=QString::fromStdString(config->getQuality());request.outputFormat=QString::fromStdString(config->getOutputFormat());
         request.nodeTitle = title;
         request.owner = m_documentId + ":" + QString::number(nodeId);
         request.generationToken = QUuid::createUuid().toString(QUuid::WithoutBraces);
         node->setProperty("generation_token", request.generationToken.toStdString());
+        if(request.provider=="comfy-local") {
+            QString error;
+            if(!ComfyWorkflow::prepareNode(&request,*config,&error)) {
+                m_isRunning=false;m_completion={};emit stepCompleted(title,false);emit pipelineFinished(false,error);if(onComplete)onComplete(false,error);return;
+            }
+        }
         m_activeImageTask = ImageExecutionService::instance().submit(request,
             [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion, weak=std::weak_ptr<Canvas::NodeEntity>(node), generationToken=request.generationToken](bool success, const QString& savedPath, const QString& error) {
                 if(run!=m_runVersion) return;
@@ -807,16 +814,11 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         request.nodeTitle=title;request.owner=m_documentId+":"+QString::number(nodeId);
         request.generationToken=QUuid::createUuid().toString(QUuid::WithoutBraces);
         request.imageRoles=comfyRoles;for(const auto& role:comfyRoles)request.images<<role;request.maskPath=comfyMask;
-        QJsonObject graph;QString error;
-        const auto outputs=QString::fromStdString(config->getProperty("comfy_output_nodes","")).split(QRegularExpression("[,;\\s]+"),Qt::SkipEmptyParts);
-        const ComfyBinding binding{QString::fromStdString(config->getProperty("comfy_prompt_binding_node","")),QString::fromStdString(config->getProperty("comfy_prompt_binding_input",""))};
-        if(!ComfyWorkflow::parseApi(QByteArray::fromStdString(config->getProperty("comfy_workflow_json","")),&graph,&error)
-           || !ComfyWorkflow::prepare(&request,graph,outputs,QString::fromStdString(config->getProperty("comfy_server_url","http://127.0.0.1:8188")),
-               config->getProperty("comfy_use_workflow_prompt","false")=="true",binding,&error)) {
+        QString error;
+        if(!ComfyWorkflow::prepareNode(&request,*config,&error)) {
             m_isRunning=false;m_completion={};node->setProperty("comfy_status","failed");node->setProperty("comfy_error",error.toStdString());
             emit stepCompleted(title,false);emit pipelineFinished(false,error);if(onComplete)onComplete(false,error);return;
         }
-        request.providerOptions["imageBindings"]=QJsonDocument::fromJson(QByteArray::fromStdString(config->getProperty("comfy_image_bindings","{}"))).object();
         node->setProperty("generation_token",request.generationToken.toStdString());
         node->setProperty("comfy_status","running");node->setProperty("comfy_error","");
 
@@ -860,6 +862,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             std::vector<std::string> stdPaths;
             for (const auto& p : incomingImages) stdPaths.push_back(p.toStdString());
             node->setGeneratedSlicePaths(stdPaths);
+            node->setGallerySources(stdPaths);
         } else if (!config->getImagePathA().empty()) {
             m_nodeOutputs[nodeId] = PortValue::images({QString::fromStdString(config->getImagePathA())});
         } else {

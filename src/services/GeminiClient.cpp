@@ -594,7 +594,8 @@ GenerationQueue::Cancel GeminiClient::dispatchImage(const ImageRequest& r, Gener
                     const QByteArray raw=QByteArray::fromBase64(data["data"].toString().toLatin1());
                     QImage image=QImage::fromData(raw);
                     if(image.isNull()) continue;
-                    const QString path=getOutputDir()+"/image_"+QUuid::createUuid().toString(QUuid::WithoutBraces)+".png";
+                    const auto extension=r.outputFormat.trimmed().toLower();
+                    const QString path=getOutputDir()+"/image_"+QUuid::createUuid().toString(QUuid::WithoutBraces)+"."+extension;
                     if(ImageProcessing::saveResult(image,r,path,&error)) {
                         emit requestFinished("Image generation / editing",true); callback(true,path,{}); return;
                     }

@@ -5,6 +5,7 @@
 #include <QHash>
 #include <functional>
 #include <cmath>
+#include <QRegularExpression>
 
 namespace Services {
 namespace { bool fail(QString* error, const QString& text) { if(error)*error=text; return false; } }
@@ -96,6 +97,42 @@ bool ComfyWorkflow::prepare(ImageRequest* request,const QJsonObject& graph,QStri
 QStringList ComfyWorkflow::classes(const QJsonObject& graph) {
     QSet<QString> result;for(auto node:graph)result.insert(node.toObject()["class_type"].toString());
     auto list=result.values();list.sort();return list;
+}
+bool ComfyWorkflow::prepareNode(ImageRequest* request,const Canvas::NodeEntity& node,QString* error) {
+    auto property=[&](const char* key,const char* fallback=""){return QString::fromStdString(node.getProperty(key,fallback));};
+    QJsonObject graph;
+    if(!parseApi(property("comfy_workflow_json").toUtf8(),&graph,error))return false;
+    const auto outputs=property("comfy_output_nodes").split(QRegularExpression("[,;\\s]+"),Qt::SkipEmptyParts);
+    if(!prepare(request,graph,outputs,property("comfy_server_url","http://127.0.0.1:8188"),
+        property("comfy_use_workflow_prompt","false")=="true",
+        {property("comfy_prompt_binding_node"),property("comfy_prompt_binding_input")},error))return false;
+    QJsonParseError parse;
+    const auto document=QJsonDocument::fromJson(property("comfy_image_bindings","{}").toUtf8(),&parse);
+    if(parse.error!=QJsonParseError::NoError || !document.isObject())return fail(error,"Image bindings must be a JSON object.");
+    const auto bindings=document.object();
+    auto roles=request->imageRoles;
+    if(roles.isEmpty() && !request->images.isEmpty())roles["a"]=request->images;
+    if(!request->maskPath.isEmpty())roles["mask"]={request->maskPath};
+    QSet<QString> targets;
+    if(property("comfy_use_workflow_prompt","false")!="true")targets.insert(property("comfy_prompt_binding_node")+"\n"+property("comfy_prompt_binding_input"));
+    for(auto it=roles.begin();it!=roles.end();++it) {
+        if(it.value().isEmpty())continue;
+        const auto raw=bindings[it.key()];
+        const QJsonArray list=raw.isArray()?raw.toArray():raw.isObject()?QJsonArray{raw}:QJsonArray{};
+        if(list.size()!=it.value().size())return fail(error,"Configure one image binding per original for role "+it.key()+".");
+        for(const auto& value:list) {
+            const auto b=value.toObject();const ComfyBinding binding{b["nodeId"].toString(),b["input"].toString()};
+            const auto key=binding.nodeId+"\n"+binding.input;
+            if(targets.contains(key))return fail(error,"Image/prompt bindings collide at "+binding.nodeId+"."+binding.input);
+            targets.insert(key);
+            auto copy=graph;
+            if(!graph[binding.nodeId].toObject()["inputs"].toObject()[binding.input].isString() || !bind(&copy,binding,"preflight",error))
+                return fail(error,"Image binding must target a filename literal: "+binding.nodeId+"."+binding.input);
+        }
+    }
+    if(request->outpaint)return fail(error,"Comfy outpaint requires an explicitly prepared workflow and canvas; automatic outpaint is unavailable.");
+    request->providerOptions["imageBindings"]=bindings;
+    if(error)error->clear();return true;
 }
 QStringList ComfyWorkflow::serverImageNames(const QJsonObject& graph) {
     QStringList images;

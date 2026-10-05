@@ -37,7 +37,12 @@ bool ImageProcessing::saveResult(QImage image,const ImageRequest& request,const 
     image.setText("aspectRatio",request.aspectRatio);image.setText("resolution",request.resolution);
     image.setText("frame",QString::number(request.frame+1));
     QSaveFile file(path);
-    if(image.isNull() || !file.open(QIODevice::WriteOnly) || !image.save(&file,"PNG") || !file.commit()) {
+    const auto format=request.outputFormat.trimmed().toLower();
+    if(format!="png" && format!="jpeg" && format!="jpg" && format!="webp") {
+        if(error)*error="Unsupported output format: "+format;return false;
+    }
+    const int quality=request.quality=="low"?70:request.quality=="standard"?85:request.quality=="ultra"?100:95;
+    if(image.isNull() || !file.open(QIODevice::WriteOnly) || !image.save(&file,format.toLatin1().constData(),quality) || !file.commit()) {
         if(error)*error="Cannot save generated image: "+file.errorString();return false;
     }
     if(request.autoSave) {

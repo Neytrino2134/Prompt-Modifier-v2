@@ -178,12 +178,15 @@ set(SOURCES
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 add_executable(ComfyWorkflowRunner tools/ComfyWorkflowRunner.cpp
+    ${COMFY_PROVIDER_SOURCES} src/services/ImageEditorPlan.cpp src/services/ImageExecutionService.cpp src/services/GenerationQueue.cpp src/services/GenerationQueue.h
+    src/canvas/CanvasEntity.cpp src/canvas/NodeEntity.cpp
     src/core/assets/AssetStore.cpp
     src/services/ComfyWorkflow.cpp src/services/ComfyClient.cpp src/services/ComfyClient.h)
 target_include_directories(ComfyWorkflowRunner PRIVATE src)
 target_link_libraries(ComfyWorkflowRunner PRIVATE Qt6::Core Qt6::Gui Qt6::Network)
 if(MSVC)
     target_compile_options(ComfyWorkflowRunner PRIVATE /utf-8)
+    target_compile_definitions(ComfyWorkflowRunner PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()
 include(CTest)
 if(BUILD_TESTING)

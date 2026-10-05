@@ -71,6 +71,7 @@
 #include "../services/GeminiClient.h"
 #include "../services/BatchImageService.h"
 #include "../services/ImageEditorPlan.h"
+#include "../services/ComfyWorkflow.h"
 #include "../services/ImageExecutionService.h"
 #include "../services/GraphExecutionEngine.h"
 
@@ -545,7 +546,7 @@ void CanvasWidget::sendImageInputSingleCropToNote(const std::shared_ptr<Canvas::
     QImage srcImg(QString::fromStdString(imgP));
     if (srcImg.isNull()) return;
 
-    QRectF cropB = node->getCropBounds();
+    QRectF cropB(node->getCropX(),node->getCropY(),node->getCropW(),node->getCropH());
     int sx = std::clamp(static_cast<int>(cropB.x() * srcImg.width()), 0, srcImg.width() - 1);
     int sy = std::clamp(static_cast<int>(cropB.y() * srcImg.height()), 0, srcImg.height() - 1);
     int sw = std::clamp(static_cast<int>(cropB.width() * srcImg.width()), 1, srcImg.width() - sx);
@@ -609,10 +610,10 @@ void CanvasWidget::sendImageInputFramesToNote(const std::shared_ptr<Canvas::Node
 
     int idx = 1;
     for (const auto& fr : frameRects) {
-        int sx = std::clamp(static_cast<int>(fr.x() * srcImg.width()), 0, srcImg.width() - 1);
-        int sy = std::clamp(static_cast<int>(fr.y() * srcImg.height()), 0, srcImg.height() - 1);
-        int sw = std::clamp(static_cast<int>(fr.width() * srcImg.width()), 1, srcImg.width() - sx);
-        int sh = std::clamp(static_cast<int>(fr.height() * srcImg.height()), 1, srcImg.height() - sy);
+        int sx = std::clamp(static_cast<int>(fr.first.x() * srcImg.width()), 0, srcImg.width() - 1);
+        int sy = std::clamp(static_cast<int>(fr.first.y() * srcImg.height()), 0, srcImg.height() - 1);
+        int sw = std::clamp(static_cast<int>(fr.first.width() * srcImg.width()), 1, srcImg.width() - sx);
+        int sh = std::clamp(static_cast<int>(fr.first.height() * srcImg.height()), 1, srcImg.height() - sy);
         QImage sub = srcImg.copy(sx, sy, sw, sh);
 
         QString framePath = tmpDir + QString("/frame_%1_%2.png").arg(node->getId()).arg(idx);
@@ -621,7 +622,7 @@ void CanvasWidget::sendImageInputFramesToNote(const std::shared_ptr<Canvas::Node
         Core::Text::NoteReferenceItem item;
         item.id = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
         item.image = framePath.toStdString();
-        item.caption = QString("Frame #%1").arg(idx++);
+        item.caption = QString("Frame #%1").arg(idx++).toStdString();
         noteState.references.push_back(item);
     }
 
@@ -697,6 +698,14 @@ void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity
     request.owner = origin + ":" + QString::number(node->getId());
     request.nodeTitle = QString::fromStdString(node->getTitle());
     request.generationToken = token;
+    if(request.provider=="comfy-local") {
+        QString error;
+        if(!Services::ComfyWorkflow::prepareNode(&request,*node,&error)) {
+            node->setGenerating(false);node->setProperty("active_task_ids","");
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();
+            emit statusMessageChanged(error);return;
+        }
+    }
     const auto taskId = Services::ImageExecutionService::instance().submit(request,
         [guard = QPointer<CanvasWidget>(this), node, origin, token](bool success, const QString& savedPath, const QString& errorMsg) {
             if (QString::fromStdString(node->getProperty("generation_token", "")) != token) return;
@@ -2174,10 +2183,10 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                         if (curMode == 2) {
                                             auto frs = hitNode->computeFrameSliceRects();
                                             for (size_t i = 0; i < frs.size(); ++i) {
-                                                int sx = std::clamp(static_cast<int>(frs[i].x() * srcImg.width()), 0, srcImg.width() - 1);
-                                                int sy = std::clamp(static_cast<int>(frs[i].y() * srcImg.height()), 0, srcImg.height() - 1);
-                                                int sw = std::clamp(static_cast<int>(frs[i].width() * srcImg.width()), 1, srcImg.width() - sx);
-                                                int sh = std::clamp(static_cast<int>(frs[i].height() * srcImg.height()), 1, srcImg.height() - sy);
+                                                int sx = std::clamp(static_cast<int>(frs[i].first.x() * srcImg.width()), 0, srcImg.width() - 1);
+                                                int sy = std::clamp(static_cast<int>(frs[i].first.y() * srcImg.height()), 0, srcImg.height() - 1);
+                                                int sw = std::clamp(static_cast<int>(frs[i].first.width() * srcImg.width()), 1, srcImg.width() - sx);
+                                                int sh = std::clamp(static_cast<int>(frs[i].first.height() * srcImg.height()), 1, srcImg.height() - sy);
                                                 QImage sub = srcImg.copy(sx, sy, sw, sh);
                                                 QString sPath = tmpDir + QString("/frame_%1_%2.png").arg(aName).arg(i + 1);
                                                 sub.save(sPath, "PNG");
@@ -2201,7 +2210,9 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                             }
                                         }
 
-                                        const auto res = Services::exportFramesZip(frameFiles, zipDest);
+                                        QVector<Services::ExportFrame> exports;
+                                        for(int i=0;i<frameFiles.size();++i)exports.push_back({i+1,frameFiles[i]});
+                                        const auto res = Services::exportFramesZip(exports, zipDest);
                                         emit statusMessageChanged(res.error.isEmpty()
                                             ? QString("Exported %1 slices to ZIP: %2").arg(res.count).arg(zipDest)
                                             : QString("Exported %1 slices. %2").arg(res.count).arg(res.error));
@@ -5387,6 +5398,10 @@ void CanvasWidget::showProviderMenu(const std::shared_ptr<Canvas::NodeEntity>& n
         m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
         update();
         emit statusMessageChanged("Switched Image Editor provider to ComfyUI");
+    });
+    menu.addSeparator();
+    menu.addAction("Configure Comfy workflow and bindings...", [this,node]() {
+        openComfyWorkflowModalForNode(node);
     });
 
     menu.exec(mapToGlobal(screenPos));

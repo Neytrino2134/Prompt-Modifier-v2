@@ -1,5 +1,7 @@
 #include "services/ComfyClient.h"
 #include "services/ComfyWorkflow.h"
+#include "services/ImageEditorPlan.h"
+#include "services/ComfyImageProvider.h"
 #include <QCoreApplication>
 #include <QCommandLineParser>
 #include <QFile>
@@ -20,6 +22,14 @@ int main(int argc,char** argv) {
     parser.addOption({"output-dir","Private job journal and original-image directory.","directory"});
     parser.addOption({"run","Submit one execution after preflight; without this flag only checks are performed."});
     parser.addOption({"resume","Reattach an existing local job without resubmission.","job-id"});
+    parser.addOption({"editor","Exercise the native AI Image Editor planner, uploader and shared queue (requires --run)."});
+    parser.addOption({"image-a","Original image A (repeatable).","path"});
+    parser.addOption({"image-b","Original image B (repeatable).","path"});
+    parser.addOption({"mask","Original selection mask.","path"});
+    parser.addOption({"image-bindings","JSON object of explicit a/b/mask loader bindings.","json","{}"});
+    parser.addOption({"prompt","External node prompt; omitted to retain workflow's own prompt.","text"});
+    parser.addOption({"prompt-node","Target node for external prompt.","id"});
+    parser.addOption({"prompt-input","Target literal input for external prompt.","input","text"});
     parser.process(app);
     QTextStream out(stdout),err(stderr);
     if(parser.value("output-dir").isEmpty() || (parser.value("workflow").isEmpty() && !parser.isSet("resume"))) {err<<"Specify --output-dir and --workflow (or --resume).\n";return 2;}
@@ -27,6 +37,31 @@ int main(int argc,char** argv) {
     if(!parser.isSet("resume")) {
         QFile file(parser.value("workflow"));
         if(!file.open(QIODevice::ReadOnly) || !ComfyWorkflow::parseApi(file.readAll(),&graph,&error)){err<<"Workflow rejected: "<<error<<"\n";return 2;}
+    }
+    if(parser.isSet("editor")) {
+        if(!parser.isSet("run") || parser.isSet("resume")){err<<"Editor acceptance requires --run and cannot resubmit a resumed job.\n";return 2;}
+        Canvas::NodeEntity node(1,Canvas::NodeKind::ImageEditor,"CLI Editor Acceptance",Canvas::Rect{0,0,400,400},DirectX::XMFLOAT4{0,0,0,1});
+        node.setProperty("provider","comfy-local");node.setProperty("comfy_server_url",parser.value("endpoint").toStdString());
+        node.setProperty("comfy_workflow_json",QJsonDocument(graph).toJson(QJsonDocument::Compact).toStdString());
+        node.setProperty("comfy_output_nodes",parser.values("output-node").join(',').toStdString());
+        node.setProperty("comfy_image_bindings",parser.value("image-bindings").toStdString());
+        node.setProperty("comfy_use_workflow_prompt",parser.isSet("prompt")?"false":"true");
+        node.setProperty("comfy_prompt_binding_node",parser.value("prompt-node").toStdString());
+        node.setProperty("comfy_prompt_binding_input",parser.value("prompt-input").toStdString());
+        node.setContentText(parser.value("prompt").toStdString());node.setProperty("editor_mask_path",parser.value("mask").toStdString());
+        std::vector<std::string> a,b;for(const auto& path:parser.values("image-a"))a.push_back(path.toStdString());for(const auto& path:parser.values("image-b"))b.push_back(path.toStdString());
+        node.setEditorInputImages(a);node.setEditorInputImagesB(b);
+        const auto plan=ImageEditorPlan::build(node,{},"native-acceptance");
+        if(!plan.error.isEmpty() || plan.frames.size()!=1){err<<"Editor plan rejected: "<<plan.error<<Qt::endl;return 2;}
+        const auto root=QDir(parser.value("output-dir")).absolutePath();QDir().mkpath(root);
+        GenerationQueue queue(root+"/queue.json");ImageExecutionService service(queue);ComfyProfileRegistry profiles(service,root);
+        QObject::connect(&queue,&GenerationQueue::changed,&app,[&]{for(const auto& task:queue.tasks())out<<task.id<<" "<<GenerationQueue::stateName(task.state)<<Qt::endl;});
+        service.submitResult(plan.frames.first().request,[&](bool ok,const ImageResult& result,const QString& message){
+            out<<(ok?"EDITOR SUCCESS":"EDITOR FAILED")<<Qt::endl;for(const auto& path:result.paths)out<<path<<Qt::endl;
+            if(!message.isEmpty())err<<message<<Qt::endl;app.exit(ok?0:3);
+        });
+        QTimer::singleShot(60*60*1000,&app,[&]{err<<"Timeout: server job journal retained; no automatic resubmission.\n";app.exit(4);});
+        return app.exec();
     }
     ComfyOptions options;options.endpoint=QUrl(parser.value("endpoint"));options.outputDirectory=QDir(parser.value("output-dir")).absolutePath();
     options.journalPath=QDir(options.outputDirectory).filePath("jobs.json");ComfyClient client(options);

@@ -93,6 +93,13 @@ int main(int argc,char** argv) {
         Services::ImageRequest savedRequest;savedRequest.prompt="Metadata prompt";savedRequest.frame=2;savedRequest.crop169=true;
         const auto savedImage=dir.path()+"/result.png";check(Services::ImageProcessing::saveResult(landscape,savedRequest,savedImage,&error),"result save failed");
         QImage decoded(savedImage);check(decoded.size()==QSize(160,90) && decoded.text("prompt")=="Metadata prompt" && decoded.text("frame")=="3","output processing or PNG metadata lost");
+        savedRequest.outputFormat="jpeg";savedRequest.quality="standard";
+        const auto jpegResult=dir.path()+"/result.jpeg";
+        check(Services::ImageProcessing::saveResult(landscape,savedRequest,jpegResult,&error),"JPEG result encoding failed");
+        QFile jpegFile(jpegResult);jpegFile.open(QIODevice::ReadOnly);
+        check(jpegFile.read(2)==QByteArray::fromHex("ffd8") && QImage(jpegResult).size()==QSize(160,90),"JPEG selector produced PNG or wrong dimensions");
+        savedRequest.outputFormat="invalid";
+        check(!Services::ImageProcessing::saveResult(landscape,savedRequest,dir.path()+"/invalid.bin",&error) && !error.isEmpty(),"Unknown result format silently accepted");
         QImage mask(8,8,QImage::Format_RGB32);mask.fill(Qt::white);const auto maskPath=dir.path()+"/mask.png";mask.save(maskPath);
         Services::ImageRequest masked;masked.prompt="Edit";masked.images<<path;masked.maskPath=maskPath;
         Services::GeminiClient::buildImagePayload(masked,&error);check(!error.isEmpty(),"mismatched mask accepted");
@@ -455,9 +462,11 @@ int main(int argc,char** argv) {
         imageService.registerResultProvider("comfy-local",[&](const Services::ImageRequest& r,Services::ImageExecutionService::ResultDone done){capturedComfy=r;pendingComfyResult=done;return Services::GenerationQueue::Cancel{};});
         Canvas::CanvasScene comfyScene;
         auto reference=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageInput,11,0,0);reference->setImagePathA(path.toStdString());
+        reference->setImageInputMode(0);
         auto comfyTarget=Canvas::NodeFactory::createNode(Canvas::NodeKind::ComfyWorkflow,12,0,0);
         comfyTarget->setImagePathA("stale-local-A.png");comfyTarget->setImagePathB(semicolonPath.toStdString());comfyTarget->setProperty("comfy_server_url","http://127.0.0.1:9191/proxy");
-        comfyTarget->setProperty("comfy_workflow_json",R"({"9":{"class_type":"PreviewImage","inputs":{"images":"fixture"}}})");
+        comfyTarget->setProperty("comfy_workflow_json",R"({"1":{"class_type":"LoadImage","inputs":{"image":"a.png"}},"2":{"class_type":"LoadImage","inputs":{"image":"b.png"}},"9":{"class_type":"PreviewImage","inputs":{"images":["1",0]}}})");
+        comfyTarget->setProperty("comfy_image_bindings",R"({"a":{"nodeId":"1","input":"image"},"b":{"nodeId":"2","input":"image"}})");
         comfyScene.addEntity(reference);comfyScene.addEntity(comfyTarget);comfyScene.addConnection(11,"out_image",12,"in_image_a",Canvas::PortDataType::Image);
         auto collectionRelay=Canvas::NodeFactory::createNode(Canvas::NodeKind::RerouteDot,20,0,0);auto primaryRelay=Canvas::NodeFactory::createNode(Canvas::NodeKind::RerouteDot,21,0,0);
         comfyScene.addEntity(collectionRelay);comfyScene.addEntity(primaryRelay);comfyScene.addConnection(12,"out_images",20,"in",Canvas::PortDataType::Image);comfyScene.addConnection(12,"out_image",21,"in",Canvas::PortDataType::Image);
@@ -925,9 +934,46 @@ int main(int argc,char** argv) {
 
         // 1. Provider routing in plan
         editorR07->setProperty("provider", "comfy-local");
+        auto missingWorkflowPlan=Services::ImageEditorPlan::build(*editorR07,{},"test_doc");
+        check(!missingWorkflowPlan.error.isEmpty() && missingWorkflowPlan.frames.isEmpty(),"Unconfigured Comfy editor admitted to queue");
+        editorR07->setProperty("comfy_workflow_json",R"({"1":{"class_type":"LoadImage","inputs":{"image":"a.png"}},"2":{"class_type":"LoadImage","inputs":{"image":"b.png"}},"3":{"class_type":"CLIPTextEncode","inputs":{"text":"Original"}},"9":{"class_type":"PreviewImage","inputs":{"images":["1",0]}}})");
+        editorR07->setProperty("comfy_image_bindings",R"({"a":{"nodeId":"1","input":"image"},"b":{"nodeId":"2","input":"image"}})");
+        editorR07->setProperty("comfy_prompt_binding_node","3");editorR07->setProperty("comfy_prompt_binding_input","text");
+        editorR07->setProperty("comfy_server_url","http://127.0.0.1:9191/proxy");
         auto comfyPlan = Services::ImageEditorPlan::build(*editorR07, {}, "test_doc");
         check(comfyPlan.error.isEmpty(), "Comfy plan failed to build");
         check(comfyPlan.frames.first().request.provider == "comfy-local", "ImageEditorPlan did not propagate comfy-local provider");
+        const auto& prepared=comfyPlan.frames.first().request;
+        check(prepared.providerOptions["workflow"].toObject().size()==4 && prepared.providerOptions["outputNodes"].toArray().contains("9"),"Editor omitted workflow/output selection");
+        check(prepared.imageRoles["a"]==QStringList{path} && prepared.imageRoles["b"]==QStringList{"ref_b.png"},"Editor flattened A/B roles");
+        check(prepared.providerOptions["serverUrl"].toString()=="http://127.0.0.1:9191/proxy/" && prepared.providerOptions["promptBinding"].toObject()["nodeId"]=="3","Editor omitted endpoint/prompt binding");
+        editorR07->setProperty("comfy_image_bindings",R"({"a":{"nodeId":"1","input":"image"},"b":{"nodeId":"1","input":"image"}})");
+        check(!Services::ImageEditorPlan::build(*editorR07,{},"test_doc").error.isEmpty(),"Colliding A/B bindings accepted");
+        editorR07->setProperty("comfy_image_bindings",R"({"a":{"nodeId":"1","input":"image"},"b":{"nodeId":"2","input":"image"}})");
+        editorR07->setBatchApiMode(true);
+        check(!Services::ImageEditorPlan::build(*editorR07,{},"test_doc").error.isEmpty(),"Comfy admitted to Gemini Batch API");
+        editorR07->setBatchApiMode(false);
+        editorR07->setProperty("comfy_use_workflow_prompt","true");editorR07->setContentText("");
+        check(Services::ImageEditorPlan::build(*editorR07,{},"test_doc").error.isEmpty(),"Workflow-owned prompt incorrectly requires editor text");
+        editorR07->setContentText("Futuristic cyberpunk city skyline");
+        UI::ComfyWorkflowModal editorSettings(editorR07);
+        check(editorSettings.windowTitle().contains("Provider Settings"),"Image editor configured as independent workflow runner");
+        QMetaObject::invokeMethod(&editorSettings,"onApplyAndClose",Qt::DirectConnection);
+        check(editorR07->getEditorInputImagesB()==std::vector<std::string>{"ref_b.png"} && editorR07->getContentText()=="Futuristic cyberpunk city skyline","Provider settings overwrote node-owned input state");
+        // Exercise the actual editor -> graph -> shared provider boundary, not just factory defaults.
+        imageService.registerResultProvider("comfy-local",[&](const Services::ImageRequest& r,Services::ImageExecutionService::ResultDone done){capturedComfy=r;pendingComfyResult=done;return Services::GenerationQueue::Cancel{};});
+        Canvas::CanvasScene editorComfyScene;editorComfyScene.addEntity(editorR07);
+        bool editorComfyDone=false;
+        Services::GraphExecutionEngine::instance().executeGraph(editorComfyScene,[&](bool ok,const QString& message){if(!ok)throw std::runtime_error(message.toStdString());editorComfyDone=true;},"editor-comfy-test",77);
+        pendingComfyResult={};for(int i=0;i<15;++i)QCoreApplication::processEvents();
+        check(bool(pendingComfyResult) && capturedComfy.providerOptions["workflow"].toObject().size()==4 && capturedComfy.imageRoles["b"]==QStringList{"ref_b.png"},"Native editor dispatch omitted executable Comfy configuration");
+        Services::ImageResult editorResult;editorResult.paths={path};pendingComfyResult(true,editorResult,{});
+        check(editorComfyDone && !editorR07->isGenerating() && editorR07->getEditorOutputImages().front()==path.toStdString(),"Comfy editor completion failed to project to node");
+        auto galleryNode=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageViewer,78,0,0);
+        galleryNode->setGalleryIndex(100);galleryNode->setGallerySources({path.toStdString(),semicolonPath.toStdString()});
+        check(galleryNode->getGalleryIndex()==1,"Gallery retained invalid selection after source replacement");
+        galleryNode->cycleGallery(-1001);check(galleryNode->getGalleryIndex()==0,"Gallery negative navigation produced invalid index");
+        galleryNode->setGallerySources({});check(galleryNode->getGallerySources().empty() && galleryNode->getImagePathA().empty(),"Cleared gallery resurrected previous image");
 
         editorR07->setProperty("provider", "gemini");
         auto geminiPlan = Services::ImageEditorPlan::build(*editorR07, {}, "test_doc");

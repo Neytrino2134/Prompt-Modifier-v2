@@ -19,8 +19,22 @@
 #include <QGroupBox>
 #include <QFormLayout>
 #include <QSplitter>
+#include <QRegularExpression>
 
 namespace UI {
+namespace {
+QJsonObject imageBindingsFromFields(QLineEdit* const* nodes,QLineEdit* const* inputs) {
+    QJsonObject bindings;const QStringList roles{"a","b","mask"};
+    for(int i=0;i<3;++i) {
+        const auto ids=nodes[i]->text().split(QRegularExpression("[,;\\s]+"),Qt::SkipEmptyParts);
+        const auto names=inputs[i]->text().split(QRegularExpression("[,;\\s]+"),Qt::SkipEmptyParts);
+        QJsonArray list;
+        for(int j=0;j<ids.size();++j)list.append(QJsonObject{{"nodeId",ids[j]},{"input",names.size()==1?names.first():names.value(j,"image")}});
+        if(list.size()==1)bindings[roles[i]]=list.first();else if(!list.isEmpty())bindings[roles[i]]=list;
+    }
+    return bindings;
+}
+}
 
 ComfyWorkflowModal::ComfyWorkflowModal(
     std::shared_ptr<Canvas::NodeEntity> node,
@@ -61,6 +75,13 @@ ComfyWorkflowModal::ComfyWorkflowModal(
         m_owner="node:"+QString::fromStdString(identity);
     }
     setupUi();
+    if(m_node && m_node->getKind()!=Canvas::NodeKind::ComfyWorkflow) {
+        setWindowTitle("ComfyUI Provider Settings");
+        m_runBtn->hide();m_stopBtn->hide();
+        m_customPromptEdit->setReadOnly(true);
+        m_customPromptEdit->setToolTip("Edit the prompt in the node. Run generation from the node after applying settings.");
+        for(auto* field:m_imagePaths) {field->setReadOnly(true);field->setToolTip("Inputs are owned by the node and its connected ports.");}
+    }
     loadFromNode();
     connect(&Services::GenerationQueue::instance(),&Services::GenerationQueue::changed,this,&ComfyWorkflowModal::syncTaskState);
     syncTaskState();
@@ -174,7 +195,7 @@ void ComfyWorkflowModal::setupUi() {
         m_imagePaths[i]=new QLineEdit(row);m_imagePaths[i]->setPlaceholderText("Original local image (or connect node port)");
         auto* browse=new QPushButton("...",row);browse->setMaximumWidth(32);
         connect(browse,&QPushButton::clicked,this,[this,i]{const auto path=QFileDialog::getOpenFileName(this,"Select original image",{},"Images (*.png *.jpg *.jpeg *.webp *.gif)");if(!path.isEmpty())m_imagePaths[i]->setText(path);});
-        m_imageNodes[i]=new QLineEdit(row);m_imageNodes[i]->setPlaceholderText("Node ID");m_imageNodes[i]->setMaximumWidth(90);
+        m_imageNodes[i]=new QLineEdit(row);m_imageNodes[i]->setPlaceholderText("IDs: 12, 13");m_imageNodes[i]->setToolTip("One node ID per original image in collection order, separated by commas.");m_imageNodes[i]->setMaximumWidth(140);
         m_imageInputs[i]=new QLineEdit("image",row);m_imageInputs[i]->setMaximumWidth(90);
         layout->addWidget(m_imagePaths[i],1);layout->addWidget(browse);layout->addWidget(m_imageNodes[i]);layout->addWidget(m_imageInputs[i]);imageLayout->addRow(roles[i],row);
     }
@@ -318,7 +339,11 @@ void ComfyWorkflowModal::loadFromNode() {
     const auto imageBindings=QJsonDocument::fromJson(QByteArray::fromStdString(m_node->getProperty("comfy_image_bindings","{}"))).object();
     const QStringList roles{"a","b","mask"};
     m_imagePaths[0]->setText(QString::fromStdString(m_node->getImagePathA()));m_imagePaths[1]->setText(QString::fromStdString(m_node->getImagePathB()));m_imagePaths[2]->setText(QString::fromStdString(m_node->getProperty("comfy_mask_path","")));
-    for(int i=0;i<3;++i){const auto binding=imageBindings[roles[i]].toObject();m_imageNodes[i]->setText(binding["nodeId"].toString());m_imageInputs[i]->setText(binding["input"].toString("image"));}
+    for(int i=0;i<3;++i){
+        const auto raw=imageBindings[roles[i]];const auto list=raw.isArray()?raw.toArray():QJsonArray{raw};QStringList ids,names;
+        for(const auto& entry:list){const auto binding=entry.toObject();if(!binding.isEmpty()){ids<<binding["nodeId"].toString();names<<binding["input"].toString("image");}}
+        m_imageNodes[i]->setText(ids.join(", "));m_imageInputs[i]->setText(names.isEmpty()?"image":names.join(", "));
+    }
     QStringList savedOutputs;for(auto path:QJsonDocument::fromJson(QByteArray::fromStdString(m_node->getProperty("comfy_outputs","[]"))).array())savedOutputs<<path.toString();
     if(!savedOutputs.isEmpty())showOutputs(savedOutputs);
     updateWorkflowSummary();
@@ -340,11 +365,12 @@ void ComfyWorkflowModal::saveToNode() {
     m_node->setProperty("comfy_prompt_binding_input", m_promptInputEdit->text().trimmed().toStdString());
     m_node->setProperty("comfy_use_workflow_prompt", m_useWorkflowPromptCheck->isChecked() ? "true" : "false");
 
-    m_node->setContentText(m_customPromptEdit->toPlainText().toStdString());
-    QJsonObject imageBindings;const QStringList roles{"a","b","mask"};
-    for(int i=0;i<3;++i)if(!m_imageNodes[i]->text().trimmed().isEmpty())imageBindings[roles[i]]=QJsonObject{{"nodeId",m_imageNodes[i]->text().trimmed()},{"input",m_imageInputs[i]->text().trimmed()}};
+    const auto imageBindings=imageBindingsFromFields(m_imageNodes,m_imageInputs);
     m_node->setProperty("comfy_image_bindings",QJsonDocument(imageBindings).toJson(QJsonDocument::Compact).toStdString());
-    m_node->setImagePathA(m_imagePaths[0]->text().trimmed().toStdString());m_node->setImagePathB(m_imagePaths[1]->text().trimmed().toStdString());m_node->setProperty("comfy_mask_path",m_imagePaths[2]->text().trimmed().toStdString());
+    if(m_node->getKind()==Canvas::NodeKind::ComfyWorkflow) {
+        m_node->setContentText(m_customPromptEdit->toPlainText().toStdString());
+        m_node->setImagePathA(m_imagePaths[0]->text().trimmed().toStdString());m_node->setImagePathB(m_imagePaths[1]->text().trimmed().toStdString());m_node->setProperty("comfy_mask_path",m_imagePaths[2]->text().trimmed().toStdString());
+    }
     m_node->markDirty();
 }
 
@@ -528,6 +554,7 @@ void ComfyWorkflowModal::syncTaskState() {
 }
 
 void ComfyWorkflowModal::onRunWorkflow() {
+    if(m_node && m_node->getKind()!=Canvas::NodeKind::ComfyWorkflow)return;
     syncTaskState();
     if(!m_activeTaskId.isEmpty())return;
     QByteArray bytes = m_workflowJsonEdit->toPlainText().toUtf8();
@@ -548,11 +575,11 @@ void ComfyWorkflowModal::onRunWorkflow() {
     if(!Services::ComfyWorkflow::prepare(&request,graph,outNodes,m_serverUrlEdit->text(),m_useWorkflowPromptCheck->isChecked(),binding,&error)){
         m_errorLabel->setText(error);m_errorLabel->show();return;
     }
-    QJsonObject imageBindings;const QStringList roles{"a","b","mask"};
+    const auto imageBindings=imageBindingsFromFields(m_imageNodes,m_imageInputs);
     for(int i=0;i<3;++i){
         const auto path=m_imagePaths[i]->text().trimmed();
-        if(!path.isEmpty()){if(i==2)request.maskPath=path;else {request.imageRoles[roles[i]]={path};request.images<<path;}}
-        if(!m_imageNodes[i]->text().trimmed().isEmpty())imageBindings[roles[i]]=QJsonObject{{"nodeId",m_imageNodes[i]->text().trimmed()},{"input",m_imageInputs[i]->text().trimmed()}};
+        if(!path.isEmpty()){if(i==2)request.maskPath=path;else {request.imageRoles[i==0?"a":"b"]={path};request.images<<path;}}
+
     }
     request.providerOptions["imageBindings"]=imageBindings;
     if(m_node){

@@ -4,6 +4,7 @@
 #include <QStringList>
 #include <QUrl>
 #include "../core/execution/ImageRequest.h"
+#include "../canvas/NodeEntity.h"
 
 namespace Services {
 struct ComfyBinding { QString nodeId, input; };
@@ -19,5 +20,6 @@ public:
                         const QString& serverUrl,bool internalPrompt,const ComfyBinding& promptBinding,QString* error);
     static QStringList classes(const QJsonObject& graph);
     static QStringList serverImageNames(const QJsonObject& graph);
+    static bool prepareNode(ImageRequest* request,const Canvas::NodeEntity& node,QString* error);
 };
 }

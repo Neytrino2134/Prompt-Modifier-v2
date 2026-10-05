@@ -1,11 +1,47 @@
 # Operation Jump #3 — execution checkpoint
 
+## Current verified repair slice (2026-10-05)
+
+This section supersedes earlier full-parity completion labels below.
+- Existing unverified R08 changes preserved in checkpoint `922a547` before repairs.
+- Shared `ComfyWorkflow::prepareNode` builds executable API graph, normalized endpoint, selected outputs, prompt binding and A/B/mask bindings for AI Image Editor, Image Output and Comfy Workflow.
+- Editor retains separate A/B identities per frame; binding count/type/collisions and unsupported Comfy + Gemini Batch/outpaint combinations fail before queue admission. Internal workflow prompt permits empty node prompt.
+- Provider menu opens reusable Comfy settings. Image node settings do not launch an independent runner or overwrite node-owned image collections/prompt. Inspector preserves ordered multi-image bindings.
+- Fixed inherited R08 compiler errors in crop/frame/ZIP controls and missing request encoding fields. Gemini local output encoding supports PNG/JPEG/WebP; cloud API is not given unsupported quality parameters. Comfy originals retain their native bytes.
+- Text/chat/sequence executors read launch configuration snapshots instead of live edited settings. Imported sequence selection and gallery navigation are bounded; empty/missing gallery sources clear the old preview.
+- `ComfyWorkflowRunner --editor --run` exercises the same editor planner, profile resolver, original uploader and common queue as the app, with private journals.
+- Consolidated Release build + 8/8 suites passed (6.58 seconds). Includes actual editor graph/provider projection, binding rejection, real JPEG bytes and gallery-state checks.
+- Live Qwen acceptance started against local portable ComfyUI on RTX 4090. Result not yet verified at this checkpoint.
+
+## Honest remaining work
+
+| Block | Status / remaining acceptance |
+|---|---|
+| R00 | Audit baseline committed |
+| R01 | Layout fixes/typed states exist; shared NodeDefinition/executor registry and comprehensive undo/action coverage remain |
+| R02 | Routing, uploader, multioutput delivery and cancellation repaired; recovery UI and durable job reattachment remain |
+| R03–R06 | Specialized cards/state/services implemented; complete React callback/UI parity requires action-level and visual acceptance |
+| R07 | Executable Comfy node request repaired; complete mask/semantic-tool/mode parity and visual acceptance remain |
+| R08 | Existing controls now compile; per-file settings and unified transforms/export, full gallery workflow and source action coverage remain |
+| R09 | Actual embedded 3D viewer and complete inline generation UI remain |
+| R10 | BatchPrepare typed packs/four-column UI/3D batch execution remain |
+| R11 | Durable request recipes, complete multioutput history/recovery/document contracts remain |
+| R12 | Full source/native visual/DPI/performance/end-to-end acceptance remains |
+| D01–D04 | Character/Pose, video, scripts and games remain deferred by user |
+
+Next: verify the live editor Qwen result, then consolidate R08 image transforms/per-file settings and continue active blocks. Passing 8 suites does not establish full React parity.
+
+---
+
+## Historical R07 report (claims narrowed by current checkpoint)
+
+
 **Latest slice:** Native AI Image Editor Parity & Provider Selection [Milestone R07 completed] (2026-10-05).
 
 ### Summary of Completed Milestone R07:
 - **Provider Routing in Plan & Execution (`ImageEditorPlan.cpp` / `ImageExecutionService`):**
   - Added `r.provider` propagation (`gemini` vs `comfy-local`) from node property to `ImageRequest`.
-  - Full compatibility with Comfy profile registry and Gemini cloud dispatcher.
+  - Provider selection was added here; executable workflow/binding preparation was missing and repaired in the current slice.
   - Added bottom-bar interactive Provider selector pill `[ ✨ Gemini ▾ ]` / `[ ⚡ Comfy ▾ ]` and popup menu `showProviderMenu`.
 - **Note Export Affordances (`CanvasWidget.h` / `CanvasWidget.cpp`):**
   - Implemented `sendEditorInputsToNote`: extracts active inputs from ImageEditor, spawns and connects a `Note` node with populated `NoteReferenceItem` thumbnails and captions.
