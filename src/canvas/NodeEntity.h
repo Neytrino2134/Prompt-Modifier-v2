@@ -42,7 +42,8 @@ enum class NodeKind {
     PromptSanitizer,
     Custom,
     ComfyWorkflow,
-    ThreeDViewer
+    ThreeDViewer,
+    BatchPrepare
 };
 
 class NodeEntity : public CanvasEntity {

@@ -29,6 +29,8 @@
 #include "../core/chat/ChatNodeState.h"
 #include "../core/text/TextNodeStates.h"
 #include "../core/sequence/SequenceNodeStates.h"
+#include "../core/batch/BatchPrepareNodeState.h"
+#include "../services/Batch3DExecutionService.h"
 #include "../serialization/SceneSerializer.h"
 #include <QFileDialog>
 #include <QBuffer>
@@ -2720,6 +2722,9 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                     return;
                 } else if (hitNode->getKind() == Canvas::NodeKind::ThreeDViewer) {
                     handleThreeDViewerMousePress(hitNode, localX, localY, event);
+                    return;
+                } else if (hitNode->getKind() == Canvas::NodeKind::BatchPrepare) {
+                    handleBatchPrepareMousePress(hitNode, localX, localY, event);
                     return;
                 } else {
                     auto hitField = Canvas::NodeLayout::hitTestTextField(*hitNode, QPointF(localX, localY));
@@ -5910,6 +5915,417 @@ void CanvasWidget::triggerThreeDViewerSnapshot(const std::shared_ptr<Canvas::Nod
     emit statusMessageChanged(QString("3D Snapshot captured and copied to clipboard: %1").arg(filePath));
 }
 
+void CanvasWidget::handleBatchPrepareMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY, QMouseEvent* event) {
+    if (!node || node->isCollapsed()) return;
+
+    Core::Batch::BatchPrepareNodeState state = Core::Batch::BatchPrepareNodeState::fromNode(*node);
+
+    float nw = node->getBounds().width;
+    float nh = node->getBounds().height;
+    float contentY = node->getHeaderHeight() + 6.0f;
+    float topBarH = 26.0f;
+    float contentW = nw - 20.0f;
+
+    // 1. Top Bar Actions
+    // Asset Name rename
+    QRectF nameBadge(10.0f, contentY, 210.0f, topBarH);
+    if (nameBadge.contains(localX, localY)) {
+        bool ok = false;
+        QString newName = QInputDialog::getText(this, "Asset Base Name", "Enter asset base name for packs:", QLineEdit::Normal, state.assetBaseName, &ok);
+        if (ok && !newName.trimmed().isEmpty()) {
+            state.assetBaseName = newName.trimmed();
+            state.saveToNode(*node);
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            update();
+        }
+        return;
+    }
+
+    // Auto-Assign toggle
+    QRectF autoAssignBtn(228.0f, contentY, 110.0f, topBarH);
+    if (autoAssignBtn.contains(localX, localY)) {
+        state.autoSendToViews = !state.autoSendToViews;
+        state.saveToNode(*node);
+        node->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+        return;
+    }
+
+    // Bake & Disconnect button
+    QRectF bakeBtn(nw - 130.0f, contentY, 120.0f, topBarH);
+    if (bakeBtn.contains(localX, localY)) {
+        auto conns = m_scene.getConnectionsForNode(node->getId());
+        for (const auto& c : conns) {
+            if (c->getToNodeId() != node->getId()) continue;
+            auto fromNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(c->getFromNodeId()));
+            if (fromNode) {
+                std::string path = fromNode->getOutputImagePath();
+                if (path.empty()) path = fromNode->getImagePathA();
+                if (!path.empty() && QFile::exists(QString::fromStdString(path))) {
+                    QString qp = QString::fromStdString(path);
+                    if (!state.inputImages.contains(qp)) {
+                        state.inputImages.append(qp);
+                    }
+                }
+            }
+            m_scene.removeConnection(c->getId());
+        }
+        state.saveToNode(*node);
+        node->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+        emit statusMessageChanged(QString("Baked %1 images and disconnected upstream inputs").arg(state.inputImages.size()));
+        return;
+    }
+
+    float colGap = 8.0f;
+    float colY = contentY + topBarH + 8.0f;
+    float colH = nh - colY - 12.0f;
+    float colW = (contentW - 3.0f * colGap) / 4.0f;
+
+    // ---- Column 1: Inputs ----
+    float col1X = 10.0f;
+    float c1BodyY = colY + 28.0f;
+    float btnH = 20.0f;
+    QRectF uploadBtn(col1X + 6.0f, c1BodyY, (colW - 16.0f) * 0.5f, btnH);
+    if (uploadBtn.contains(localX, localY)) {
+        QStringList files = QFileDialog::getOpenFileNames(this, "Select Images", "", "Image Files (*.png *.jpg *.jpeg *.webp)");
+        if (!files.isEmpty()) {
+            for (const auto& f : files) {
+                if (!state.inputImages.contains(f)) state.inputImages.append(f);
+            }
+            state.saveToNode(*node);
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            update();
+        }
+        return;
+    }
+
+    QRectF pasteBtn(uploadBtn.right() + 4.0f, c1BodyY, (colW - 16.0f) * 0.5f, btnH);
+    if (pasteBtn.contains(localX, localY)) {
+        const QClipboard* clipboard = QGuiApplication::clipboard();
+        if (clipboard->mimeData() && clipboard->mimeData()->hasImage()) {
+            QImage img = qvariant_cast<QImage>(clipboard->mimeData()->imageData());
+            if (!img.isNull()) {
+                QString folder = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/batch_inputs";
+                QDir().mkpath(folder);
+                QString filePath = folder + QString("/paste_%1.png").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+                img.save(filePath, "PNG");
+                state.inputImages.append(filePath);
+                state.saveToNode(*node);
+                node->markDirty();
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                update();
+            }
+        }
+        return;
+    }
+
+    // Input image selection click
+    float listY = c1BodyY + btnH + 6.0f;
+    float thumbH = 64.0f;
+    int maxVisible = std::min(4, static_cast<int>(state.inputImages.size()));
+    for (int i = 0; i < maxVisible; ++i) {
+        float ty = listY + i * (thumbH + 4.0f);
+        QRectF tr(col1X + 6.0f, ty, colW - 12.0f, thumbH);
+        if (tr.contains(localX, localY)) {
+            state.selectedInputIndex = i;
+            state.saveToNode(*node);
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            update();
+            return;
+        }
+    }
+
+    // ---- Column 2: Slice ----
+    float col2X = col1X + colW + colGap;
+    float c2BodyY = colY + 28.0f;
+
+    // Preset pills
+    const QStringList presets = {"2x2", "1x4", "1x3", "1x2"};
+    float pillW = (colW - 16.0f) * 0.5f;
+    float pillH = 18.0f;
+    for (int i = 0; i < presets.size(); ++i) {
+        float px = col2X + 6.0f + (i % 2) * (pillW + 4.0f);
+        float py = c2BodyY + (i / 2) * (pillH + 4.0f);
+        QRectF pr(px, py, pillW, pillH);
+        if (pr.contains(localX, localY)) {
+            state.gridConfig.applyPreset(presets[i]);
+            state.saveToNode(*node);
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            update();
+            return;
+        }
+    }
+
+    float infoY = c2BodyY + 2 * (pillH + 4.0f) + 4.0f;
+    float actionBtnY = infoY + 22.0f;
+    QRectF sliceCurrentBtn(col2X + 6.0f, actionBtnY, colW - 12.0f, 24.0f);
+    if (sliceCurrentBtn.contains(localX, localY)) {
+        triggerBatchPrepareSlice(node, false);
+        return;
+    }
+
+    QRectF sliceAllBtn(col2X + 6.0f, actionBtnY + 28.0f, colW - 12.0f, 22.0f);
+    if (sliceAllBtn.contains(localX, localY)) {
+        triggerBatchPrepareSlice(node, true);
+        return;
+    }
+
+    // ---- Column 3: Views ----
+    float col3X = col2X + colW + colGap;
+    float c3BodyY = colY + 28.0f;
+    float vSlotH = 68.0f;
+    const QString slotKeys[4] = {"front", "back", "left", "right"};
+    for (int i = 0; i < 4; ++i) {
+        float vy = c3BodyY + i * (vSlotH + 4.0f);
+        QRectF vr(col3X + 6.0f, vy, colW - 12.0f, vSlotH);
+        QRectF mutePill(vr.right() - 28.0f, vy + 3.0f, 24.0f, 14.0f);
+        if (mutePill.contains(localX, localY)) {
+            state.mutedViews.toggleMuted(slotKeys[i]);
+            state.saveToNode(*node);
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            update();
+            return;
+        }
+    }
+
+    // Save as Pack button
+    float addPackBtnY = c3BodyY + 4 * (vSlotH + 4.0f) + 4.0f;
+    QRectF addPackBtn(col3X + 6.0f, addPackBtnY, colW - 12.0f, 22.0f);
+    if (addPackBtn.contains(localX, localY)) {
+        state.addPackFromActiveViews();
+        state.saveToNode(*node);
+        node->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+        emit statusMessageChanged(QString("Saved pack: %1").arg(state.packs.back().name));
+        return;
+    }
+
+    // ---- Column 4: Packs & 3D Batch ----
+    float col4X = col3X + colW + colGap;
+    float c4BodyY = colY + 28.0f;
+
+    // All / None / Invert
+    float qbW = (colW - 20.0f) / 3.0f;
+    float qbH = 16.0f;
+    QRectF allBtn(col4X + 6.0f, c4BodyY, qbW, qbH);
+    if (allBtn.contains(localX, localY)) {
+        state.setAllPacksEnabled(true);
+        state.saveToNode(*node);
+        node->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+        return;
+    }
+    QRectF noneBtn(col4X + 6.0f + qbW + 4.0f, c4BodyY, qbW, qbH);
+    if (noneBtn.contains(localX, localY)) {
+        state.setAllPacksEnabled(false);
+        state.saveToNode(*node);
+        node->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+        return;
+    }
+    QRectF invBtn(col4X + 6.0f + 2 * (qbW + 4.0f), c4BodyY, qbW, qbH);
+    if (invBtn.contains(localX, localY)) {
+        state.invertPacksSelection();
+        state.saveToNode(*node);
+        node->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+        return;
+    }
+
+    // Packs selection / checkbox
+    float pListY = c4BodyY + qbH + 6.0f;
+    float packItemH = 26.0f;
+    int maxPacks = std::min(6, static_cast<int>(state.packs.size()));
+    for (int i = 0; i < maxPacks; ++i) {
+        float py = pListY + 4.0f + i * (packItemH + 2.0f);
+        QRectF pr(col4X + 6.0f, py, colW - 12.0f, packItemH);
+        QRectF chkR(pr.left() + 4.0f, py + 5.0f, 14.0f, 14.0f);
+        if (chkR.contains(localX, localY)) {
+            state.packs[i].enabled = !state.packs[i].enabled;
+            state.saveToNode(*node);
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            update();
+            return;
+        }
+        if (pr.contains(localX, localY)) {
+            state.selectPack(state.packs[i].id);
+            state.saveToNode(*node);
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            update();
+            return;
+        }
+    }
+
+    // Bottom actions: Export ZIP / 3D Batch
+    float btmActionY = colY + colH - 52.0f;
+    QRectF zipBtn(col4X + 6.0f, btmActionY, colW - 12.0f, 22.0f);
+    if (zipBtn.contains(localX, localY)) {
+        triggerBatchPrepareZip(node);
+        return;
+    }
+
+    QRectF batchBtn(col4X + 6.0f, btmActionY + 26.0f, colW - 12.0f, 24.0f);
+    if (batchBtn.contains(localX, localY)) {
+        triggerBatchPrepare3DBatch(node);
+        return;
+    }
+}
+
+void CanvasWidget::triggerBatchPrepareSlice(const std::shared_ptr<Canvas::NodeEntity>& node, bool sliceAll) {
+    if (!node) return;
+    Core::Batch::BatchPrepareNodeState state = Core::Batch::BatchPrepareNodeState::fromNode(*node);
+
+    QString outDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/slices";
+    QDir().mkpath(outDir);
+
+    if (sliceAll) {
+        int totalSlices = 0;
+        for (const auto& imgPath : state.inputImages) {
+            auto slices = state.sliceImage(imgPath, outDir);
+            for (const auto& s : slices) {
+                if (!state.slicedImages.contains(s)) state.slicedImages.append(s);
+            }
+            totalSlices += slices.size();
+        }
+        emit statusMessageChanged(QString("Batch sliced %1 images into %2 slices").arg(state.inputImages.size()).arg(totalSlices));
+    } else {
+        if (state.selectedInputIndex >= 0 && state.selectedInputIndex < state.inputImages.size()) {
+            QString srcPath = state.inputImages[state.selectedInputIndex];
+            auto slices = state.sliceImage(srcPath, outDir);
+            state.slicedImages = slices;
+
+            // Auto-assign to views if enabled
+            if (state.autoSendToViews && !slices.isEmpty()) {
+                state.activeViews.front = slices.value(0);
+                state.activeViews.back = slices.value(1);
+                state.activeViews.left = slices.value(2);
+                state.activeViews.right = slices.value(3);
+            }
+            emit statusMessageChanged(QString("Sliced image into %1 views").arg(slices.size()));
+        } else {
+            emit statusMessageChanged("No source image selected to slice");
+            return;
+        }
+    }
+
+    state.saveToNode(*node);
+    node->markDirty();
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+    update();
+}
+
+void CanvasWidget::triggerBatchPrepare3DBatch(const std::shared_ptr<Canvas::NodeEntity>& node) {
+    if (!node) return;
+    Core::Batch::BatchPrepareNodeState state = Core::Batch::BatchPrepareNodeState::fromNode(*node);
+
+    if (state.isBatchRunning) {
+        Services::Batch3DExecutionService::instance().cancelBatch();
+        state.isBatchRunning = false;
+        state.saveToNode(*node);
+        node->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+        emit statusMessageChanged("Cancelled 3D batch generation");
+        return;
+    }
+
+    QString error;
+    Canvas::EntityId nodeId = node->getId();
+
+    auto progressCb = [this, nodeId](const QString& packId, int percent) {
+        auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(nodeId));
+        if (!n) return;
+        auto s = Core::Batch::BatchPrepareNodeState::fromNode(*n);
+        for (auto& p : s.packs) {
+            if (p.id == packId) { p.progress = percent; p.status = "running"; break; }
+        }
+        s.saveToNode(*n);
+        n->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(nodeId);
+        update();
+    };
+
+    auto finishedCb = [this, nodeId](const QString& packId, bool ok, const QString& modelUrl, const QString& renderedUrl, const QString& err) {
+        auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(nodeId));
+        if (!n) return;
+        auto s = Core::Batch::BatchPrepareNodeState::fromNode(*n);
+        for (auto& p : s.packs) {
+            if (p.id == packId) {
+                p.status = ok ? "success" : "failed";
+                p.progress = ok ? 100 : 0;
+                p.modelUrl = modelUrl;
+                p.renderedImageUrl = renderedUrl;
+                p.error = err;
+                break;
+            }
+        }
+        s.saveToNode(*n);
+        n->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(nodeId);
+        update();
+    };
+
+    auto batchDoneCb = [this, nodeId](int succ, int fail) {
+        auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(nodeId));
+        if (!n) return;
+        auto s = Core::Batch::BatchPrepareNodeState::fromNode(*n);
+        s.isBatchRunning = false;
+        s.saveToNode(*n);
+        n->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(nodeId);
+        update();
+        emit statusMessageChanged(QString("3D Batch completed: %1 succeeded, %2 failed").arg(succ).arg(fail));
+    };
+
+    bool started = Services::Batch3DExecutionService::instance().startBatch(state, progressCb, finishedCb, batchDoneCb, &error);
+    if (!started) {
+        emit statusMessageChanged("Failed to start 3D Batch: " + error);
+        return;
+    }
+
+    state.isBatchRunning = true;
+    state.saveToNode(*node);
+    node->markDirty();
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(nodeId);
+    update();
+    emit statusMessageChanged("Started 3D Batch Generation...");
+}
+
+void CanvasWidget::triggerBatchPrepareZip(const std::shared_ptr<Canvas::NodeEntity>& node) {
+    if (!node) return;
+    Core::Batch::BatchPrepareNodeState state = Core::Batch::BatchPrepareNodeState::fromNode(*node);
+    if (state.packs.empty()) {
+        emit statusMessageChanged("No packs available to export");
+        return;
+    }
+
+    QString defaultName = QString("%1_batch_packs.zip").arg(state.assetBaseName.isEmpty() ? "asset" : state.assetBaseName);
+    QString target = QFileDialog::getSaveFileName(this, "Export Batch Packs ZIP", defaultName, "ZIP Archive (*.zip)");
+    if (target.isEmpty()) return;
+
+    QString error;
+    bool ok = Services::Batch3DExecutionService::exportBatchPacksZip(state.packs, state.assetBaseName, target, &error);
+    if (ok) {
+        emit statusMessageChanged("Exported batch packs to: " + target);
+    } else {
+        emit statusMessageChanged("ZIP export failed: " + error);
+    }
+}
+
 void CanvasWidget::showProviderMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos) {
     if (!node) return;
     QMenu menu(this);
@@ -6095,6 +6511,7 @@ void CanvasWidget::showContextMenu(const QPoint& screenPos, const Canvas::Point2
     aiSub->addAction("✂️ Video Editor", [this, worldPos]() { spawnNode(Canvas::NodeKind::VideoEditor, worldPos); });
     aiSub->addAction("🧊 3D Generation", [this, worldPos]() { spawnNode(Canvas::NodeKind::ThreeDGenerator, worldPos); });
     aiSub->addAction("📦 3D Viewer", [this, worldPos]() { spawnNode(Canvas::NodeKind::ThreeDViewer, worldPos); });
+    aiSub->addAction("🗂️ Batch Prepare", [this, worldPos]() { spawnNode(Canvas::NodeKind::BatchPrepare, worldPos); });
     aiSub->addAction("👁️ Data Reader", [this, worldPos]() { spawnNode(Canvas::NodeKind::DataReader, worldPos); });
     aiSub->addAction("⚡ ComfyUI Workflow", [this, worldPos]() { spawnNode(Canvas::NodeKind::ComfyWorkflow, worldPos); });
 

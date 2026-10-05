@@ -54,6 +54,7 @@ std::string NodeEntity::getNodeKindName(NodeKind kind) {
         case NodeKind::PromptSanitizer:        return "Prompt Sanitizer";
         case NodeKind::ComfyWorkflow:          return "ComfyUI Workflow";
         case NodeKind::ThreeDViewer:           return "3D Viewer";
+        case NodeKind::BatchPrepare:           return "Batch Prepare";
         case NodeKind::Custom:                 return "Custom Node";
         default:                               return "Node";
     }
@@ -98,6 +99,9 @@ DirectX::XMFLOAT4 NodeEntity::getDefaultHeaderColor(NodeKind kind) {
     }
     if (kind == NodeKind::ThreeDViewer) {
         return {0.051f, 0.600f, 0.450f, 1.0f}; // Teal #0d9488
+    }
+    if (kind == NodeKind::BatchPrepare) {
+        return {0.490f, 0.231f, 0.933f, 1.0f}; // Violet #7c3aed
     }
     // Unified dark slate / grey header matching the original design
     return {0.18f, 0.22f, 0.29f, 1.0f};

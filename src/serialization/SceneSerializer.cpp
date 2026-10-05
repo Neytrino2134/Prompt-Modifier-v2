@@ -2,6 +2,7 @@
 #include "../canvas/NodeEntity.h"
 #include "../canvas/NodeFactory.h"
 #include "../canvas/ConnectionEntity.h"
+#include "../core/batch/BatchPrepareNodeState.h"
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -201,6 +202,7 @@ static Canvas::NodeKind mapReactTypeToNodeKind(const QString& typeStr) {
     if (typeStr == "PROMPT_SANITIZER") return Canvas::NodeKind::PromptSanitizer;
     if (typeStr == "COMFY_WORKFLOW") return Canvas::NodeKind::ComfyWorkflow;
     if (typeStr == "THREE_D_VIEWER") return Canvas::NodeKind::ThreeDViewer;
+    if (typeStr == "BATCH_PREPARE") return Canvas::NodeKind::BatchPrepare;
     return Canvas::NodeKind::Custom;
 }
 
@@ -290,6 +292,10 @@ bool SceneSerializer::importReactCanvas(
                 if(vo["environment"].isString())n->setProperty("threed_environment",vo["environment"].toString().toStdString());
                 if(vo["snapshotUrl"].isString())n->setOutputImagePath(imagePath(vo["snapshotUrl"].toString()).toStdString());
             }
+            if(kind==Canvas::NodeKind::BatchPrepare){
+                Core::Batch::BatchPrepareNodeState state = Core::Batch::BatchPrepareNodeState::fromJson(vo);
+                state.saveToNode(*n);
+            }
             if(kind==Canvas::NodeKind::ImageInput){
                 const auto mode=vo["mode"].toString("full");n->setImageInputMode((mode=="crop" || mode=="single")?1:mode=="frames"?2:mode=="grid"?3:mode=="batch"?4:0);
                 const auto crop=vo["cropRect"].toObject();if(!crop.isEmpty())n->setCropBounds(float(crop["x"].toDouble()),float(crop["y"].toDouble()),float(crop["width"].toDouble(1)),float(crop["height"].toDouble(1)));
@@ -346,8 +352,8 @@ bool SceneSerializer::importReactCanvas(
         for(const auto& p:ports)if(p.id==handle.toStdString())return p.id;
         if(handle.isEmpty() && !ports.empty())return ports.front().id;
         QString mapped;
-        if(output){if(handle=="image" || handle=="all_images")mapped="out_image";else if(handle=="text")mapped=node->getKind()==Canvas::NodeKind::ThreeDGenerator?"out_mesh":"out_text";else if(handle=="model" || handle=="mesh" || handle=="glb")mapped=node->getKind()==Canvas::NodeKind::ThreeDViewer?"out_model":"out_mesh";else if(handle=="snapshot")mapped="out_snapshot";}
-        else {if(node->getKind()==Canvas::NodeKind::ThreeDGenerator && handle=="image")mapped="in_front";else if(node->getKind()==Canvas::NodeKind::ThreeDViewer && (handle=="model" || handle=="mesh" || handle=="glb" || handle=="input"))mapped="in_model";else if(node->getKind()==Canvas::NodeKind::ThreeDViewer && (handle=="url" || handle=="path" || handle=="text"))mapped="in_url";else if(handle=="image" || handle=="image_a" || handle=="input_a")mapped="in_image_a";else if(handle=="image_b" || handle=="input_b")mapped="in_image_b";else if(handle=="text" || handle=="prompt")mapped="in_prompt";else if(handle=="front" || handle=="left" || handle=="back" || handle=="right")mapped="in_"+handle;}
+        if(output){if(handle=="image" || handle=="all_images")mapped=node->getKind()==Canvas::NodeKind::BatchPrepare?"out_front":"out_image";else if(handle=="text")mapped=node->getKind()==Canvas::NodeKind::ThreeDGenerator?"out_mesh":"out_text";else if(handle=="model" || handle=="mesh" || handle=="glb")mapped=node->getKind()==Canvas::NodeKind::ThreeDViewer?"out_model":"out_mesh";else if(handle=="snapshot")mapped="out_snapshot";else if(handle=="front"||handle=="back"||handle=="left"||handle=="right")mapped="out_"+handle;else if(handle=="multiview"||handle=="views")mapped="out_multiview";else if(handle=="zip")mapped="out_zip";}
+        else {if(node->getKind()==Canvas::NodeKind::ThreeDGenerator && handle=="image")mapped="in_front";else if(node->getKind()==Canvas::NodeKind::BatchPrepare && (handle=="images" || handle=="batch"))mapped="in_images";else if(node->getKind()==Canvas::NodeKind::BatchPrepare && handle=="image")mapped="in_image";else if(node->getKind()==Canvas::NodeKind::ThreeDViewer && (handle=="model" || handle=="mesh" || handle=="glb" || handle=="input"))mapped="in_model";else if(node->getKind()==Canvas::NodeKind::ThreeDViewer && (handle=="url" || handle=="path" || handle=="text"))mapped="in_url";else if(handle=="image" || handle=="image_a" || handle=="input_a")mapped="in_image_a";else if(handle=="image_b" || handle=="input_b")mapped="in_image_b";else if(handle=="text" || handle=="prompt")mapped="in_prompt";else if(handle=="front" || handle=="left" || handle=="back" || handle=="right")mapped="in_"+handle;}
         for(const auto& p:ports)if(p.id==mapped.toStdString())return p.id;
         // Preserve unsupported/dynamic handle identity instead of silently connecting another output.
         const auto type=(handle.contains("model") || handle.contains("mesh") || handle.contains("glb"))?Canvas::PortDataType::Model3D:((handle.contains("image") || handle.contains("render"))?Canvas::PortDataType::Image:Canvas::PortDataType::Text);

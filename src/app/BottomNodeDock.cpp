@@ -452,7 +452,8 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     // 8. 3D MODELS Group
     auto* model3dBtn = createNodeBtn(IconType::Cube3D, "3D Generator", Canvas::NodeKind::ThreeDGenerator, "3D Mesh & Model Generator");
     auto* viewer3dBtn = createNodeBtn(IconType::Cube3D, "3D Viewer", Canvas::NodeKind::ThreeDViewer, "Interactive 3D GLB/glTF Viewport");
-    addGroupWithSeparator(DockGroupType::ThreeD, "3D Models", {model3dBtn, viewer3dBtn}, mainLayout);
+    auto* batchPrepBtn = createNodeBtn(IconType::Stack, "Batch Prepare", Canvas::NodeKind::BatchPrepare, "Batch 3D View Preparation & Slicing");
+    addGroupWithSeparator(DockGroupType::ThreeD, "3D Models", {model3dBtn, viewer3dBtn, batchPrepBtn}, mainLayout);
 
     // 9. SCRIPTS Group
     auto* scriptGenBtn = createNodeBtn(IconType::Stack, "Script Generator", Canvas::NodeKind::ScriptGenerator, "Script generator & runner");

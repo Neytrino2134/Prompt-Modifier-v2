@@ -440,6 +440,9 @@ std::vector<NodeTextFieldSpec> NodeLayout::getTextFields(const NodeEntity& node)
             break;
         }
 
+        case NodeKind::BatchPrepare:
+            break;
+
         default: {
             NodeTextFieldSpec spec;
             spec.fieldKey = "content";

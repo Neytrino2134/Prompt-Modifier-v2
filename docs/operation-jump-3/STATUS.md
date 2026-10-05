@@ -62,6 +62,35 @@ This section supersedes earlier full-parity completion labels below.
   - `ImageContractTests`: Added tests for `PortDataType::Model3D` compatibility, `ThreeDGenerator` and `ThreeDViewer` factories/ports, and SceneSerializer round-trip serialization.
   - Release build + 8/8 suites passed (6.86 seconds).
 
+## Milestone R10 — BatchPrepare Node, 4-Column Slicing UI & 3D Batch Execution (2026-10-05)
+
+- **Typed State Model & Pack Lifecycle (`BatchPrepareNodeState.h`, `BatchPrepareNodeState.cpp`):**
+  - Implemented typed structures: `BatchPrepareViews`, `BatchPrepareMutedViews`, `BatchPreparePack`, `BatchPrepareGridConfig`, and `BatchPrepareNodeState`.
+  - JSON serialization/deserialization matching React `batch-prepare/types.ts` & `DEFAULT_STATE`.
+  - Pack lifecycle management: `addPackFromActiveViews()`, `duplicatePack()`, `deletePack()`, `setPackEnabled()`, `selectPack()`, `setAllPacksEnabled()`, `invertPacksSelection()`.
+  - Image slicing geometry calculation (`computeSliceRects`) supporting preset grids (`2x2`, `1x4`, `1x3`, `1x2`), bounding box normalization, custom column/row dividers, and gutter borders (`inner` vs `all`).
+- **Batch 3D Execution & Multi-Pack ZIP Exporter (`Batch3DExecutionService.h`, `Batch3DExecutionService.cpp`):**
+  - Asynchronous 3D batch execution engine orchestrating `TripoClient` with bounded concurrency (2 parallel tasks).
+  - Dynamic mode switching: `multiview_to_3d` when all unmuted views are present, falling back to `image_to_3d` with available views.
+  - Progress callbacks and pack status tracking (`queued`, `uploading`, `running`, `success`, `failed`).
+  - Standalone multi-folder ZIP archive exporter (`exportBatchPacksZip`): creates `Asset_01/front.png`, `Asset_01/left.png`, etc., along with a complete structured `manifest.json`.
+- **BatchPrepare Node & Port Configuration (`NodeEntity`, `NodeFactory`, `NodeLayout`):**
+  - Added `NodeKind::BatchPrepare = 46` with violet theme (`#7c3aed`) and dimensions `{680.0f, 480.0f}`.
+  - Input ports: `in_image` (Image), `in_images` (Any).
+  - Output ports: `out_front`, `out_back`, `out_left`, `out_right` (Image), `out_multiview` (Any), `out_mesh` (Model3D), `out_zip` (Flow).
+  - SceneSerializer support: bi-directional React `BATCH_PREPARE` JSON envelope import/export and handle mappings (`front`, `back`, `left`, `right`, `multiview`, `mesh`, `zip`, `image`, `images`).
+- **4-Column Native Card UI (`NodeUiRenderer.cpp`, `CanvasWidget.cpp`):**
+  - Header: Asset base name badge, auto-assign toggle, and `Bake & Disconnect` button.
+  - Column 1 (Inputs): File open dialog, clipboard paste button, scrollable thumbnail cards with selection highlights.
+  - Column 2 (Slice): Preset pills (`2x2`, `1x4`, `1x3`, `1x2`), grid metrics & gutter readout, `✂️ Slice Current` and `⚡ Slice All Batch` buttons, sliced preview mini-grid.
+  - Column 3 (Views): 4 view slots (Front, Back, Left, Right) with thumbnail previews, mute toggles `[👁/🚫]`, and `➕ Save as Pack` button.
+  - Column 4 (Packs & Batch): Pack list with checkboxes, status badges, selection tools (`All`, `None`, `Invert`), `📦 Export ZIP`, and `✨ Start 3D Batch` / `⏹ Stop 3D Batch` controls with live progress counter.
+  - Bottom dock & catalog registration in `BottomNodeDock` (`DockGroupType::ThreeD`), `QuickSearchOverlay`, and canvas context menu.
+- **Verification:**
+  - `ImageContractTests`: Added tests for `createBatchPrepareNode` factory, port configuration/types, `BatchPrepareNodeState` presets (`2x2`, `1x4`), slice rectangle calculations, pack lifecycle (creation, duplicate, delete, invert selection), save/load to `NodeEntity`, SceneSerializer round-trip, and React `BATCH_PREPARE` JSON import.
+  - `BatchProtocolTests`: Added test for `Batch3DExecutionService::exportBatchPacksZip` validating multi-folder ZIP packaging and error handling.
+  - Release build + all 8 test suites passed (6.76 seconds).
+
 ## Honest remaining work
 
 | Block | Status / remaining acceptance |
@@ -73,12 +102,12 @@ This section supersedes earlier full-parity completion labels below.
 | R07 | Executable Comfy node request repaired; complete mask/semantic-tool/mode parity and visual acceptance remain |
 | R08 | Frame subdivision/naming/presets, grid selected-cell filtering, multi-source gallery lightbox, shared transforms and per-file settings completed and tested |
 | R09 | ThreeDGenerator inline slots/parameters/status, ThreeDViewer node, embedded GlbModelLoader renderer, Model3D port contracts, and tests completed |
-| R10 | BatchPrepare typed packs/four-column UI/3D batch execution remain |
+| R10 | BatchPrepare typed packs, 4-column layout, view slicing/assignment, 3D batch execution, and ZIP export completed and tested |
 | R11 | Request recipes and multioutput history actions implemented; recovery/retry/asset ownership and complete document contracts remain |
 | R12 | Full source/native visual/DPI/performance/end-to-end acceptance remains |
 | D01–D04 | Character/Pose, video, scripts and games remain deferred by user |
 
-Next: implement Milestone R10 (BatchPrepare typed packs, 4-column layout, view slicing/assignment, and 3D batch execution). Comfy remote recovery remains a cross-cutting priority. Passing 8 suites does not establish full React parity.
+Next: implement Milestone R11 (safe remote-job recovery/reattachment UI, retry/rebuild contracts, full asset ownership/cache cleanup and advanced document/action parity) followed by R12 visual acceptance. Passing 8 suites does not establish full React parity.
 
 ---
 

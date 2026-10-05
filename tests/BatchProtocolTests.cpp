@@ -1,4 +1,6 @@
 #include "services/BatchImageService.h"
+#include "core/batch/BatchPrepareNodeState.h"
+#include "services/Batch3DExecutionService.h"
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QCoreApplication>
@@ -159,6 +161,27 @@ int main(int argc,char** argv){QCoreApplication app(argc,argv);QStandardPaths::s
     {
         QTemporaryDir dir;Fixture f;auto o=options(f,dir.path());QFile blocked(dir.path()+"/blocked");blocked.open(QIODevice::WriteOnly);blocked.write("file");blocked.close();o.storagePath=dir.path()+"/blocked/journal.json";
         BatchImageService service(o);int errors=0;QObject::connect(&service,&BatchImageService::storageError,[&](auto){++errors;});const auto id=service.submit(items(),"Unwritable journal");awaitDone(service,id);check(job(service,id).state=="Submission failed" && errors==1 && f.received.isEmpty(),"paid request submitted without durable journal");
+    }
+    {
+        QTemporaryDir dir;
+        QString frontPath = dir.filePath("front.png");
+        QImage dummy(32, 32, QImage::Format_RGB32);
+        dummy.fill(Qt::red);
+        check(dummy.save(frontPath, "PNG"), "failed to save dummy front image");
+
+        Core::Batch::BatchPreparePack p;
+        p.id = "p-1";
+        p.name = "CyberSamurai";
+        p.views.front = frontPath;
+
+        QString zipPath = dir.filePath("export.zip");
+        QString err;
+        check(Services::Batch3DExecutionService::exportBatchPacksZip({p}, "SamuraiAsset", zipPath, &err), "exportBatchPacksZip failed");
+        check(QFile::exists(zipPath), "ZIP archive file not created");
+        check(QFileInfo(zipPath).size() > 64, "ZIP archive file is suspiciously small");
+
+        QString emptyErr;
+        check(!Services::Batch3DExecutionService::exportBatchPacksZip({}, "Empty", zipPath, &emptyErr), "empty packs must fail export");
     }
     std::cout<<"PASS: inline and file HTTP protocol, key/order matching, resume/retry, partial errors, upload/creation/busy cancellation, no paid submission replay\n";return 0;
 } catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

@@ -134,6 +134,10 @@ set(SOURCES
     src/core/text/TextNodeStates.cpp
     src/core/sequence/SequenceNodeStates.h
     src/core/sequence/SequenceNodeStates.cpp
+    src/core/batch/BatchPrepareNodeState.h
+    src/core/batch/BatchPrepareNodeState.cpp
+    src/services/Batch3DExecutionService.h
+    src/services/Batch3DExecutionService.cpp
     src/services/GeminiChatService.h
     src/services/GeminiChatService.cpp
     src/services/ComfyWorkflow.h
@@ -235,6 +239,8 @@ if(BUILD_TESTING)
         src/core/chat/ChatNodeState.h src/core/chat/ChatNodeState.cpp
         src/core/text/TextNodeStates.h src/core/text/TextNodeStates.cpp
         src/core/sequence/SequenceNodeStates.h src/core/sequence/SequenceNodeStates.cpp
+        src/core/batch/BatchPrepareNodeState.h src/core/batch/BatchPrepareNodeState.cpp
+        src/services/Batch3DExecutionService.h src/services/Batch3DExecutionService.cpp
         src/services/GeminiChatService.h src/services/GeminiChatService.cpp
         src/services/TripoClient.cpp src/services/TripoClient.h
         src/services/GlbModelLoader.cpp src/services/GlbModelLoader.h
@@ -260,6 +266,9 @@ if(BUILD_TESTING)
     add_executable(BatchProtocolTests tests/BatchProtocolTests.cpp
         ${IMAGE_EXECUTION_SOURCES}
         ${COMFY_PROVIDER_SOURCES} src/services/ComfyClient.cpp src/services/ComfyClient.h src/services/ComfyWorkflow.cpp src/core/assets/AssetStore.cpp
+        src/core/batch/BatchPrepareNodeState.h src/core/batch/BatchPrepareNodeState.cpp
+        src/services/Batch3DExecutionService.h src/services/Batch3DExecutionService.cpp
+        src/services/TripoClient.cpp src/services/TripoClient.h
         src/services/BatchImageService.cpp src/services/BatchImageService.h
         src/services/GeminiClient.cpp src/services/GeminiClient.h
         src/services/GenerationQueue.cpp src/services/GenerationQueue.h
@@ -282,6 +291,7 @@ if(BUILD_TESTING)
         src/core/chat/ChatNodeState.cpp src/core/chat/ChatNodeState.h
         src/core/text/TextNodeStates.cpp src/core/text/TextNodeStates.h
         src/core/sequence/SequenceNodeStates.cpp src/core/sequence/SequenceNodeStates.h
+        src/core/batch/BatchPrepareNodeState.cpp src/core/batch/BatchPrepareNodeState.h
         src/canvas/SpatialIndex.cpp)
     target_include_directories(InNodeTextEditorTests PRIVATE src)
     target_link_libraries(InNodeTextEditorTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)

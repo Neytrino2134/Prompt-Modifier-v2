@@ -2,6 +2,7 @@
 #include "core/chat/ChatNodeState.h"
 #include "core/text/TextNodeStates.h"
 #include "core/sequence/SequenceNodeStates.h"
+#include "core/batch/BatchPrepareNodeState.h"
 #include <filesystem>
 
 namespace Canvas {
@@ -75,6 +76,8 @@ std::shared_ptr<NodeEntity> NodeFactory::createNode(
             return createComfyWorkflowNode(id, worldX, worldY);
         case NodeKind::ThreeDViewer:
             return createThreeDViewerNode(id, worldX, worldY);
+        case NodeKind::BatchPrepare:
+            return createBatchPrepareNode(id, worldX, worldY);
         default: {
             std::string title = customTitle.empty() ? NodeEntity::getNodeKindName(kind) : customTitle;
             auto node = std::make_shared<NodeEntity>(
@@ -491,6 +494,26 @@ std::shared_ptr<NodeEntity> NodeFactory::createThreeDViewerNode(EntityId id, flo
     node->addInputPort("in_url", "Model URL / Path", PortDataType::Text);
     node->addOutputPort("out_model", "3D Model Relay", PortDataType::Model3D);
     node->addOutputPort("out_snapshot", "Viewport Snapshot", PortDataType::Image);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createBatchPrepareNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id, NodeKind::BatchPrepare, "Batch Prepare", Rect{x, y, 680.0f, 480.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::BatchPrepare)
+    );
+    node->addInputPort("in_image", "Source Image", PortDataType::Image);
+    node->addInputPort("in_images", "Batch Images", PortDataType::Any);
+    node->addOutputPort("out_front", "Front View", PortDataType::Image);
+    node->addOutputPort("out_back", "Back View", PortDataType::Image);
+    node->addOutputPort("out_left", "Left View", PortDataType::Image);
+    node->addOutputPort("out_right", "Right View", PortDataType::Image);
+    node->addOutputPort("out_multiview", "Multiview", PortDataType::Any);
+    node->addOutputPort("out_mesh", "3D Mesh", PortDataType::Model3D);
+    node->addOutputPort("out_zip", "Packs ZIP", PortDataType::Flow);
+
+    Core::Batch::BatchPrepareNodeState state;
+    state.saveToNode(*node);
     return node;
 }
 
