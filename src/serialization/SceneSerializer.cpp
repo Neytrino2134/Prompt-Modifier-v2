@@ -22,7 +22,7 @@ static QJsonArray serializePorts(const std::vector<Canvas::NodePort>& ports){QJs
 static void restorePorts(const QJsonObject& object,const std::shared_ptr<Canvas::NodeEntity>& node){
     for(const auto& key:{QString("inputPorts"),QString("outputPorts")})for(const auto& value:object[key].toArray()){
         const auto p=value.toObject();const auto id=p["id"].toString().toStdString();if(id.empty())continue;
-        const int type=p["dataType"].toInt();if(type<0 || type>int(Canvas::PortDataType::Any))continue;
+        const int type=p["dataType"].toInt();if(type<0 || type>int(Canvas::PortDataType::Model3D))continue;
         const auto name=p["name"].toString().toStdString();
         if(auto* existing=node->findPort(id)){existing->name=name;existing->dataType=Canvas::PortDataType(type);}
         else if(key=="inputPorts")node->addInputPort(id,name,Canvas::PortDataType(type));else node->addOutputPort(id,name,Canvas::PortDataType(type));
@@ -200,6 +200,7 @@ static Canvas::NodeKind mapReactTypeToNodeKind(const QString& typeStr) {
     if (typeStr == "REROUTE_DOT") return Canvas::NodeKind::RerouteDot;
     if (typeStr == "PROMPT_SANITIZER") return Canvas::NodeKind::PromptSanitizer;
     if (typeStr == "COMFY_WORKFLOW") return Canvas::NodeKind::ComfyWorkflow;
+    if (typeStr == "THREE_D_VIEWER") return Canvas::NodeKind::ThreeDViewer;
     return Canvas::NodeKind::Custom;
 }
 
@@ -278,6 +279,17 @@ bool SceneSerializer::importReactCanvas(
                 if(vo["renderedImageUrl"].isString())n->setOutputImagePath(imagePath(vo["renderedImageUrl"].toString()).toStdString());
                 const auto status=vo["status"].toString("idle");n->setProperty("threed_status",(status=="running" || status=="queued" || status=="uploading"?QString("interrupted"):status).toStdString());
             }
+            if(kind==Canvas::NodeKind::ThreeDViewer){
+                if(vo["modelUrl"].isString())n->setProperty("threed_model_url",vo["modelUrl"].toString().toStdString());
+                if(vo["fileName"].isString())n->setProperty("threed_file_name",vo["fileName"].toString().toStdString());
+                if(vo["modelBg"].isString())n->setProperty("threed_bg",vo["modelBg"].toString().toStdString());
+                if(vo["autoRotate"].isBool())n->setProperty("threed_auto_rotate",vo["autoRotate"].toBool()?"true":"false");
+                if(vo["wireframe"].isBool())n->setProperty("threed_wireframe",vo["wireframe"].toBool()?"true":"false");
+                if(vo["rotationSpeed"].isDouble())n->setProperty("threed_rotation_speed",std::to_string(vo["rotationSpeed"].toDouble()));
+                if(vo["exposure"].isDouble())n->setProperty("threed_exposure",std::to_string(vo["exposure"].toDouble()));
+                if(vo["environment"].isString())n->setProperty("threed_environment",vo["environment"].toString().toStdString());
+                if(vo["snapshotUrl"].isString())n->setOutputImagePath(imagePath(vo["snapshotUrl"].toString()).toStdString());
+            }
             if(kind==Canvas::NodeKind::ImageInput){
                 const auto mode=vo["mode"].toString("full");n->setImageInputMode((mode=="crop" || mode=="single")?1:mode=="frames"?2:mode=="grid"?3:mode=="batch"?4:0);
                 const auto crop=vo["cropRect"].toObject();if(!crop.isEmpty())n->setCropBounds(float(crop["x"].toDouble()),float(crop["y"].toDouble()),float(crop["width"].toDouble(1)),float(crop["height"].toDouble(1)));
@@ -334,11 +346,11 @@ bool SceneSerializer::importReactCanvas(
         for(const auto& p:ports)if(p.id==handle.toStdString())return p.id;
         if(handle.isEmpty() && !ports.empty())return ports.front().id;
         QString mapped;
-        if(output){if(handle=="image" || handle=="all_images")mapped="out_image";else if(handle=="text")mapped=node->getKind()==Canvas::NodeKind::ThreeDGenerator?"out_mesh":"out_text";}
-        else {if(node->getKind()==Canvas::NodeKind::ThreeDGenerator && handle=="image")mapped="in_front";else if(handle=="image" || handle=="image_a" || handle=="input_a")mapped="in_image_a";else if(handle=="image_b" || handle=="input_b")mapped="in_image_b";else if(handle=="text" || handle=="prompt")mapped="in_prompt";else if(handle=="front" || handle=="left" || handle=="back" || handle=="right")mapped="in_"+handle;}
+        if(output){if(handle=="image" || handle=="all_images")mapped="out_image";else if(handle=="text")mapped=node->getKind()==Canvas::NodeKind::ThreeDGenerator?"out_mesh":"out_text";else if(handle=="model" || handle=="mesh" || handle=="glb")mapped=node->getKind()==Canvas::NodeKind::ThreeDViewer?"out_model":"out_mesh";else if(handle=="snapshot")mapped="out_snapshot";}
+        else {if(node->getKind()==Canvas::NodeKind::ThreeDGenerator && handle=="image")mapped="in_front";else if(node->getKind()==Canvas::NodeKind::ThreeDViewer && (handle=="model" || handle=="mesh" || handle=="glb" || handle=="input"))mapped="in_model";else if(node->getKind()==Canvas::NodeKind::ThreeDViewer && (handle=="url" || handle=="path" || handle=="text"))mapped="in_url";else if(handle=="image" || handle=="image_a" || handle=="input_a")mapped="in_image_a";else if(handle=="image_b" || handle=="input_b")mapped="in_image_b";else if(handle=="text" || handle=="prompt")mapped="in_prompt";else if(handle=="front" || handle=="left" || handle=="back" || handle=="right")mapped="in_"+handle;}
         for(const auto& p:ports)if(p.id==mapped.toStdString())return p.id;
         // Preserve unsupported/dynamic handle identity instead of silently connecting another output.
-        const auto type=(handle.contains("image") || handle.contains("render"))?Canvas::PortDataType::Image:Canvas::PortDataType::Text;
+        const auto type=(handle.contains("model") || handle.contains("mesh") || handle.contains("glb"))?Canvas::PortDataType::Model3D:((handle.contains("image") || handle.contains("render"))?Canvas::PortDataType::Image:Canvas::PortDataType::Text);
         auto id=handle.isEmpty()?std::string(output?"react_output":"react_input"):handle.toStdString();
         if(output)node->addOutputPort(id,id,type);else node->addInputPort(id,id,type);return id;
     };

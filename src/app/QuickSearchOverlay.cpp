@@ -126,6 +126,7 @@ void QuickSearchOverlay::populateEntries() {
         { Canvas::NodeKind::VideoOutput, "Video Output Player", "AI & Video", "Video frame player, downloader and inspector", "📽️" },
         { Canvas::NodeKind::VideoEditor, "Multi-Track Timeline", "AI & Video", "Clip trimmer, audio waveform & transitions", "✂️" },
         { Canvas::NodeKind::ThreeDGenerator, "3D Mesh Generator", "3D & Tools", "Text/Image to 3D via Tripo3D API & glTF viewer", "🧊" },
+        { Canvas::NodeKind::ThreeDViewer, "3D Model Viewer", "3D & Tools", "Interactive GLB/glTF 3D viewport with orbit controls and snapshot", "📦" },
         { Canvas::NodeKind::ComfyWorkflow, "ComfyUI Workflow", "ComfyUI & Local", "Execute local ComfyUI workflow JSON with custom parameter bindings", "⚡" },
         { Canvas::NodeKind::DataReader, "JSON/CSV Dataset", "3D & Tools", "Dataset importer for automated batch workflows", "📁" },
         { Canvas::NodeKind::DataProtection, "Mini Games / Lounge", "Games (deferred)", "React DataProtection node is a mini-games wrapper; functionality not migrated", "🛡️" },

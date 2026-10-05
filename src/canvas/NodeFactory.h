@@ -44,6 +44,7 @@ public:
     static std::shared_ptr<NodeEntity> createRerouteDotNode(EntityId id, float x, float y, PortDataType dataType = PortDataType::Text);
     static std::shared_ptr<NodeEntity> createPromptSanitizerNode(EntityId id, float x, float y);
     static std::shared_ptr<NodeEntity> createComfyWorkflowNode(EntityId id, float x, float y);
+    static std::shared_ptr<NodeEntity> createThreeDViewerNode(EntityId id, float x, float y);
 };
 
 } // namespace Canvas

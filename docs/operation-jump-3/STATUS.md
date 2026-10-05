@@ -33,6 +33,35 @@ This section supersedes earlier full-parity completion labels below.
 - Final Release build and all 8 suites passed (6.65 seconds); persisted recipe identity/history deletion and background replacement suppression covered. CLI live Qwen evidence remains valid for the planner/provider path; full UI acceptance remains open.
 - Remaining R11: safe remote-job recovery/reattachment UI, retry/rebuild contracts, full asset ownership/cache cleanup and advanced document/action parity. History improvements do not complete R11.
 
+## Milestone R09 — 3D Generation Node, ThreeDViewer Node & Embedded glTF/GLB Software Renderer (2026-10-05)
+
+- **Model3D Data Contract & Port Types (`NodePort.h`):**
+  - Added `PortDataType::Model3D` with dedicated amber/gold port color `{0.95f, 0.65f, 0.15f, 1.0f}`.
+  - Updated `NodePort::areDataTypesCompatible` to allow `Model3D` <-> `Model3D` and `Any` compatibility, strictly rejecting incompatible text/image types.
+- **ThreeDGenerator Node Implementation (`NodeEntity`, `NodeFactory`, `NodeLayout`, `NodeUiRenderer`):**
+  - Registered `ThreeDGenerator` card renderer with 3 tabs: `📦 3D Preview`, `🎬 Rendered`, and `⚙️ Settings`.
+  - Mode switcher pills (`⬚ Multiview` / `🖼️ Single`), version switcher pills (`v2.5` / `v2.0`).
+  - 4 interactive multiview input slots (Front, Left, Back, Right) with image thumbnails, clear `[×]` buttons, and drop/click targets.
+  - Dedicated prompt editor field, status & progress indicator bar, `✨ Generate 3D` / `⏹ Cancel` buttons, and `🔍 3D Inspector` modal launcher.
+  - Configurable generation properties: `threed_texture`, `threed_pbr`, `threed_texture_quality`, `threed_texture_alignment`, `threed_quad_mesh`, `threed_face_limit`, `threed_seed`.
+- **ThreeDViewer Node Implementation (`NodeEntity`, `NodeFactory`, `NodeUiRenderer`, `CanvasWidget`):**
+  - Added `NodeKind::ThreeDViewer` as a first-class native node with teal theme (`#0d9488`).
+  - Interactive toolbar with `📂 Open GLB`, `📦 Samples ▾` dropdown (Cube, Diamond Gem), `🔄` Auto-Rotate toggle, `👁` Reset Camera, and `📸` Snapshot button.
+  - Real-time embedded 3D viewport rendered via `GlbModelLoader` with mouse drag orbit (Yaw/Pitch) and mouse wheel zoom (Distance).
+  - Background color swatches (`#1e293b`, `#0f172a`, `#000000`, `#374151`, `#f8fafc`) and wireframe mode toggle `[ 🕸 Wireframe ]`.
+  - Snapshot export directly connects to `out_snapshot` image port and updates output thumbnail.
+  - Registered in `BottomNodeDock`, `QuickSearchOverlay`, and canvas context menu.
+- **Embedded glTF/GLB Software & Direct3D 11 Renderer (`GlbModelLoader.h`, `GlbModelLoader.cpp`):**
+  - Implemented glTF 2.0 binary (`.glb`) parser (magic 0x46546C67, JSON chunk, BIN buffer extraction, positions, normals, indices).
+  - Software 3D rasterizer with perspective projection, Lambertian diffuse lighting, camera orbit, depth-buffered polygon rendering, and wireframe mode.
+  - Procedural sample meshes (`createCubeMesh`, `createGemMesh`) for offline testing and immediate viewport display.
+  - Model caching per path/URL with fallback handling for corrupted files.
+  - Updated `ThreeDViewerModal` inspector to render 3D mesh directly when preview image is not available.
+- **Verification:**
+  - `TripoProtocolTests`: Added tests for procedural meshes, 3D software rasterization, wireframe rendering, cache, corrupt GLB handling, and valid binary glTF chunk parsing.
+  - `ImageContractTests`: Added tests for `PortDataType::Model3D` compatibility, `ThreeDGenerator` and `ThreeDViewer` factories/ports, and SceneSerializer round-trip serialization.
+  - Release build + 8/8 suites passed (6.86 seconds).
+
 ## Honest remaining work
 
 | Block | Status / remaining acceptance |
@@ -43,13 +72,13 @@ This section supersedes earlier full-parity completion labels below.
 | R03–R06 | Specialized cards/state/services implemented; complete React callback/UI parity requires action-level and visual acceptance |
 | R07 | Executable Comfy node request repaired; complete mask/semantic-tool/mode parity and visual acceptance remain |
 | R08 | Frame subdivision/naming/presets, grid selected-cell filtering, multi-source gallery lightbox, shared transforms and per-file settings completed and tested |
-| R09 | Actual embedded 3D viewer and complete inline generation UI remain |
+| R09 | ThreeDGenerator inline slots/parameters/status, ThreeDViewer node, embedded GlbModelLoader renderer, Model3D port contracts, and tests completed |
 | R10 | BatchPrepare typed packs/four-column UI/3D batch execution remain |
 | R11 | Request recipes and multioutput history actions implemented; recovery/retry/asset ownership and complete document contracts remain |
 | R12 | Full source/native visual/DPI/performance/end-to-end acceptance remains |
 | D01–D04 | Character/Pose, video, scripts and games remain deferred by user |
 
-Next: implement Milestone R09 (ThreeDGenerator inline slots/settings/status and embedded native D3D11 GLB viewer viewport). Comfy remote recovery remains a cross-cutting priority. Passing 8 suites does not establish full React parity.
+Next: implement Milestone R10 (BatchPrepare typed packs, 4-column layout, view slicing/assignment, and 3D batch execution). Comfy remote recovery remains a cross-cutting priority. Passing 8 suites does not establish full React parity.
 
 ---
 

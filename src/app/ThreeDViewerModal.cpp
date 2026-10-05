@@ -11,6 +11,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include "services/GlbModelLoader.h"
 #include <memory>
 
 namespace UI {
@@ -130,6 +131,9 @@ void ThreeDViewerModal::onSetBackground(const QString& hex) {
             QString("background-color: %1; border: 1px solid #334155; border-radius: 8px;").arg(m_currentBg)
         );
     }
+    if (m_previewPath.isEmpty() || !QFile::exists(m_previewPath)) {
+        updatePreview();
+    }
 }
 
 void ThreeDViewerModal::updatePreview() {
@@ -138,6 +142,25 @@ void ThreeDViewerModal::updatePreview() {
         if (!pm.isNull()) {
             m_imageLabel->setPixmap(pm.scaled(640, 480, Qt::KeepAspectRatio, Qt::SmoothTransformation));
             return;
+        }
+    }
+
+    if (!m_modelPath.isEmpty()) {
+        auto mesh = Services::GlbModelLoader::instance().loadModel(m_modelPath);
+        if (mesh && !mesh->triangles.empty()) {
+            Services::GlbRenderOptions opt;
+            opt.width = 640;
+            opt.height = 480;
+            opt.yaw = 25.0f;
+            opt.pitch = 15.0f;
+            opt.distance = 2.5f;
+            opt.wireframe = false;
+            opt.backgroundColor = QColor(m_currentBg);
+            QImage rendered = Services::GlbModelLoader::renderMesh(*mesh, opt);
+            if (!rendered.isNull()) {
+                m_imageLabel->setPixmap(QPixmap::fromImage(rendered));
+                return;
+            }
         }
     }
 

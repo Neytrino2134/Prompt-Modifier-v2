@@ -418,8 +418,27 @@ std::vector<NodeTextFieldSpec> NodeLayout::getTextFields(const NodeEntity& node)
         case NodeKind::MediaViewer:
         case NodeKind::ComfyWorkflow:
         case NodeKind::RerouteDot:
+        case NodeKind::ThreeDViewer:
             // These nodes do not have primary text input areas in the body
             break;
+
+        case NodeKind::ThreeDGenerator: {
+            if (node.getProperty("threed_tab", "preview3d") == "preview3d") {
+                float promptY = contentY + 224.0f;
+                float promptH = 44.0f;
+                NodeTextFieldSpec spec;
+                spec.fieldKey = "threed_prompt";
+                spec.bounds = QRectF(10.0f, promptY, contentW, promptH);
+                spec.font = makeNodeFont(8.0f, QFont::Normal);
+                spec.padding = QMarginsF(6.0, 6.0, 6.0, 6.0);
+                spec.placeholder = "Prompt / instructions for 3D generation...";
+                spec.focusedBorderColor = QColor(0, 210, 255);
+                spec.borderColor = QColor(47, 59, 82);
+                spec.borderRadius = 4.0f;
+                fields.push_back(spec);
+            }
+            break;
+        }
 
         default: {
             NodeTextFieldSpec spec;

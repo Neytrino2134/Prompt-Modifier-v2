@@ -73,6 +73,8 @@ std::shared_ptr<NodeEntity> NodeFactory::createNode(
             return createPromptSanitizerNode(id, worldX, worldY);
         case NodeKind::ComfyWorkflow:
             return createComfyWorkflowNode(id, worldX, worldY);
+        case NodeKind::ThreeDViewer:
+            return createThreeDViewerNode(id, worldX, worldY);
         default: {
             std::string title = customTitle.empty() ? NodeEntity::getNodeKindName(kind) : customTitle;
             auto node = std::make_shared<NodeEntity>(
@@ -441,7 +443,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createVideoEditorNode(EntityId id, floa
 
 std::shared_ptr<NodeEntity> NodeFactory::createThreeDGeneratorNode(EntityId id, float x, float y) {
     auto node = std::make_shared<NodeEntity>(
-        id, NodeKind::ThreeDGenerator, "3D Generation", Rect{x, y, 340.0f, 280.0f},
+        id, NodeKind::ThreeDGenerator, "3D Generation", Rect{x, y, 420.0f, 480.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::ThreeDGenerator)
     );
     node->setContentText("Generate 3D Meshes (.glb) from multiview or image");
@@ -449,16 +451,46 @@ std::shared_ptr<NodeEntity> NodeFactory::createThreeDGeneratorNode(EntityId id, 
     node->setProperty("threed_model_version", "v2.5-20250123");
     node->setProperty("threed_texture", "true");
     node->setProperty("threed_texture_quality", "standard");
+    node->setProperty("threed_texture_alignment", "original_image");
     node->setProperty("threed_pbr", "true");
+    node->setProperty("threed_quad_mesh", "false");
+    node->setProperty("threed_face_limit", "0");
     node->setProperty("threed_status", "idle");
+    node->setProperty("threed_tab", "preview3d");
+    node->setProperty("threed_yaw", "25");
+    node->setProperty("threed_pitch", "20");
+    node->setProperty("threed_bg", "#1e293b");
 
     node->addInputPort("in_front", "Front View (Required)", PortDataType::Image);
     node->addInputPort("in_left", "Left View", PortDataType::Image);
     node->addInputPort("in_back", "Back View", PortDataType::Image);
     node->addInputPort("in_right", "Right View", PortDataType::Image);
     node->addInputPort("in_prompt", "Prompt / Instructions", PortDataType::Text);
-    node->addOutputPort("out_mesh", "3D Model (.glb)", PortDataType::Image);
+    node->addOutputPort("out_mesh", "3D Model (.glb)", PortDataType::Model3D);
     node->addOutputPort("out_rendered", "Turntable Render", PortDataType::Image);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createThreeDViewerNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id, NodeKind::ThreeDViewer, "3D Viewer", Rect{x, y, 420.0f, 480.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::ThreeDViewer)
+    );
+    node->setContentText("Inspect and render 3D GLB/glTF models in interactive viewport");
+    node->setProperty("threed_bg", "#1e293b");
+    node->setProperty("threed_auto_rotate", "true");
+    node->setProperty("threed_wireframe", "false");
+    node->setProperty("threed_rotation_speed", "30");
+    node->setProperty("threed_exposure", "1.0");
+    node->setProperty("threed_environment", "neutral");
+    node->setProperty("threed_yaw", "30");
+    node->setProperty("threed_pitch", "20");
+    node->setProperty("threed_distance", "2.5");
+
+    node->addInputPort("in_model", "3D Model (.glb)", PortDataType::Model3D);
+    node->addInputPort("in_url", "Model URL / Path", PortDataType::Text);
+    node->addOutputPort("out_model", "3D Model Relay", PortDataType::Model3D);
+    node->addOutputPort("out_snapshot", "Viewport Snapshot", PortDataType::Image);
     return node;
 }
 

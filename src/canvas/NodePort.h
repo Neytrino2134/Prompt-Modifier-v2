@@ -12,7 +12,8 @@ enum class PortDataType {
     Modifier,   // Emerald/Green
     Control,    // Orange
     Flow,       // White/Blue
-    Any         // Adaptive
+    Any,        // Adaptive
+    Model3D     // Amber/Gold
 };
 
 enum class PortDirection {
@@ -38,6 +39,7 @@ struct NodePort {
             case PortDataType::Control:  return {0.06f, 0.76f, 0.52f, 1.0f}; // Emerald
             case PortDataType::Flow:     return {0.0f, 0.82f, 1.0f, 1.0f};   // Bright Cyan
             case PortDataType::Any:      return {0.75f, 0.85f, 0.95f, 1.0f}; // Adaptive Neutral Cyan
+            case PortDataType::Model3D:  return {0.95f, 0.65f, 0.15f, 1.0f}; // Amber / Gold for 3D Mesh
             default:                     return {0.0f, 0.82f, 1.0f, 1.0f};
         }
     }
@@ -52,6 +54,8 @@ struct NodePort {
         bool isImageA = (a == PortDataType::Image || a == PortDataType::Control);
         bool isImageB = (b == PortDataType::Image || b == PortDataType::Control);
         if (isImageA && isImageB) return true;
+
+        if (a == PortDataType::Model3D && b == PortDataType::Model3D) return true;
 
         return a == b;
     }

@@ -41,7 +41,8 @@ enum class NodeKind {
     RerouteDot,
     PromptSanitizer,
     Custom,
-    ComfyWorkflow
+    ComfyWorkflow,
+    ThreeDViewer
 };
 
 class NodeEntity : public CanvasEntity {

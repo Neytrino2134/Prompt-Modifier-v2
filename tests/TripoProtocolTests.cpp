@@ -1,4 +1,5 @@
 #include "services/TripoClient.h"
+#include "services/GlbModelLoader.h"
 #include <QCoreApplication>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -81,5 +82,122 @@ int main(int argc,char** argv){QCoreApplication app(argc,argv);try {
         check(waitFor([&]{return calls==1;}),"failure workflow timed out");check(!success && !result.errorMessage.isEmpty(),"malformed/timeout/no-model/cancel succeeded");
         if(mode==0 || mode==1 || mode==3)check(f.count("/task")==0,"failed upload submitted generation");
     }
-    std::cout<<"PASS: Tripo four views, upload MIME/order, stable IDs, cancellation, preflight, malformed response, timeout and missing model\n";return 0;
+    {
+        // 1. Procedural mesh generation tests
+        auto cube = GlbModelLoader::createCubeMesh();
+        check(cube != nullptr, "GlbModelLoader::createCubeMesh returned null");
+        check(cube->vertices.size() == 24, "cube vertices count mismatch");
+        check(cube->triangles.size() == 12, "cube triangles count mismatch");
+        check(cube->boundingRadius > 0.8f && cube->boundingRadius < 1.2f, "cube bounding radius not normalized");
+
+        auto gem = GlbModelLoader::createGemMesh();
+        check(gem != nullptr, "GlbModelLoader::createGemMesh returned null");
+        check(gem->vertices.size() == 10, "gem vertices count mismatch");
+        check(gem->triangles.size() == 16, "gem triangles count mismatch");
+        check(gem->boundingRadius > 0.8f && gem->boundingRadius < 1.2f, "gem bounding radius not normalized");
+
+        // 2. Software 3D rasterization to QImage tests
+        const QColor bgColor("#1e293b");
+        GlbRenderOptions opt;
+        opt.width = 160;
+        opt.height = 160;
+        opt.yaw = 30.0f;
+        opt.pitch = 20.0f;
+        opt.distance = 2.5f;
+        opt.wireframe = false;
+        opt.backgroundColor = bgColor;
+        QImage rendered = GlbModelLoader::renderMesh(*cube, opt);
+        check(!rendered.isNull(), "rendered cube image is null");
+        check(rendered.width() == 160 && rendered.height() == 160, "rendered image dimensions mismatch");
+
+        // Verify that rasterization drew geometry (not all background pixels)
+        bool foundGeometryPixel = false;
+        const QRgb bgRgb = bgColor.rgb();
+        for (int y = 0; y < rendered.height() && !foundGeometryPixel; ++y) {
+            const QRgb* scanline = reinterpret_cast<const QRgb*>(rendered.constScanLine(y));
+            for (int x = 0; x < rendered.width(); ++x) {
+                if (scanline[x] != bgRgb) {
+                    foundGeometryPixel = true;
+                    break;
+                }
+            }
+        }
+        check(foundGeometryPixel, "rendered 3D image contained only background pixels");
+
+        // Wireframe rendering test
+        GlbRenderOptions wireOpt;
+        wireOpt.width = 120;
+        wireOpt.height = 120;
+        wireOpt.yaw = 45.0f;
+        wireOpt.pitch = 15.0f;
+        wireOpt.distance = 2.2f;
+        wireOpt.wireframe = true;
+        wireOpt.backgroundColor = QColor("#000000");
+        QImage wire = GlbModelLoader::renderMesh(*gem, wireOpt);
+        check(!wire.isNull() && wire.width() == 120 && wire.height() == 120, "wireframe render failed");
+
+        // 3. Cache & builtin samples
+        auto cachedCube = GlbModelLoader::instance().loadModel("cube");
+        check(cachedCube != nullptr && cachedCube->triangles.size() == 12, "loadModel('cube') sample failed");
+        auto cachedGem = GlbModelLoader::instance().loadModel("gem");
+        check(cachedGem != nullptr && cachedGem->triangles.size() == 16, "loadModel('gem') sample failed");
+
+        // 4. Corrupted file resilience test
+        QString corruptPath = dir.filePath("corrupt.glb");
+        QFile corruptFile(corruptPath);
+        check(corruptFile.open(QIODevice::WriteOnly), "failed to open corrupt file for write");
+        corruptFile.write("NOT_A_VALID_GLB_HEADER_12345678");
+        corruptFile.close();
+        auto fallbackMesh = GlbModelLoader::instance().loadModel(corruptPath);
+        check(fallbackMesh != nullptr && !fallbackMesh->triangles.empty(), "corrupt GLB did not return safe fallback mesh");
+
+        // 5. Valid binary glTF (GLB) file parser test
+        // Construct a minimal valid GLB containing a single triangle
+        QByteArray jsonChunk = R"({"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}],"accessors":[{"bufferView":0,"byteOffset":0,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":1,"byteOffset":0,"componentType":5123,"count":3,"type":"SCALAR"}],"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":6}],"buffers":[{"byteLength":44}]})";
+        while (jsonChunk.size() % 4 != 0) jsonChunk.append(' '); // 4-byte align JSON chunk
+
+        QByteArray binChunk;
+        // 3 vertices: (0, 0.5, 0), (-0.5, -0.5, 0), (0.5, -0.5, 0)
+        float triVerts[9] = { 0.0f, 0.5f, 0.0f,  -0.5f, -0.5f, 0.0f,  0.5f, -0.5f, 0.0f };
+        binChunk.append(reinterpret_cast<const char*>(triVerts), sizeof(triVerts));
+        // 3 indices: 0, 1, 2
+        uint16_t triIndices[3] = { 0, 1, 2 };
+        binChunk.append(reinterpret_cast<const char*>(triIndices), sizeof(triIndices));
+        while (binChunk.size() % 4 != 0) binChunk.append('\0'); // 4-byte align BIN chunk
+
+        const uint32_t totalLength = 12 + 8 + jsonChunk.size() + 8 + binChunk.size();
+        QByteArray glbBytes;
+        QDataStream s(&glbBytes, QIODevice::WriteOnly);
+        s.setByteOrder(QDataStream::LittleEndian);
+        s << static_cast<uint32_t>(0x46546C67); // magic: "glTF"
+        s << static_cast<uint32_t>(2);          // version: 2
+        s << static_cast<uint32_t>(totalLength);
+
+        // JSON chunk header
+        s << static_cast<uint32_t>(jsonChunk.size());
+        s << static_cast<uint32_t>(0x4E4F534A); // type: "JSON"
+        glbBytes.append(jsonChunk);
+
+        // BIN chunk header
+        QByteArray binHeader;
+        QDataStream bs(&binHeader, QIODevice::WriteOnly);
+        bs.setByteOrder(QDataStream::LittleEndian);
+        bs << static_cast<uint32_t>(binChunk.size());
+        bs << static_cast<uint32_t>(0x004E4942); // type: "BIN\0"
+        glbBytes.append(binHeader);
+        glbBytes.append(binChunk);
+
+        QString validGlbPath = dir.filePath("test_triangle.glb");
+        QFile glbFile(validGlbPath);
+        check(glbFile.open(QIODevice::WriteOnly), "failed to open test_triangle.glb for write");
+        glbFile.write(glbBytes);
+        glbFile.close();
+
+        auto parsedMesh = GlbModelLoader::instance().loadModel(validGlbPath);
+        check(parsedMesh != nullptr, "parsed valid GLB returned null");
+        check(parsedMesh->vertices.size() == 3, "parsed GLB vertices count != 3");
+        check(parsedMesh->triangles.size() == 1, "parsed GLB triangles count != 1");
+        check(parsedMesh->boundingRadius > 0.0f, "parsed GLB boundingRadius <= 0");
+    }
+    std::cout<<"PASS: Tripo four views, upload MIME/order, stable IDs, cancellation, preflight, malformed response, timeout, GlbModelLoader procedural/render/parse/cache\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

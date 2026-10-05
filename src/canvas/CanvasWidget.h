@@ -169,6 +169,10 @@ private:
     void triggerPromptSequenceModify(const std::shared_ptr<Canvas::NodeEntity>& node);
     void handleImageSequenceGeneratorMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
     void triggerImageSequenceGenerate(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY, QMouseEvent* event);
+    void triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void handleThreeDViewerMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY, QMouseEvent* event);
+    void triggerThreeDViewerSnapshot(const std::shared_ptr<Canvas::NodeEntity>& node);
 
     // Core Canvas components
     Canvas::CanvasCamera m_camera;
@@ -245,6 +249,13 @@ private:
     int m_draggingCropHandle{-1};
     Canvas::Point2D m_cropDragStartWorldPos{0.0f, 0.0f};
     QRectF m_cropInitialBounds{0.0f, 0.0f, 1.0f, 1.0f};
+
+    // 3D Viewport Orbiting
+    bool m_isOrbiting3D{false};
+    Canvas::EntityId m_orbitingNodeId{0};
+    QPoint m_orbitStartMousePos;
+    float m_orbitInitialYaw{0.0f};
+    float m_orbitInitialPitch{0.0f};
 
     // In-node text editing methods
     void startInlineTextEdit(const std::shared_ptr<Canvas::NodeEntity>& node);

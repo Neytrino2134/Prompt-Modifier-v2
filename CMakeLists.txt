@@ -65,6 +65,8 @@ set(SOURCES
     src/services/FrameExport.cpp
     src/services/TripoClient.h
     src/services/TripoClient.cpp
+    src/services/GlbModelLoader.h
+    src/services/GlbModelLoader.cpp
     src/app/ImageEditorSettingsDialog.h
     src/app/ImageEditorSettingsDialog.cpp
     src/app/ImageEditorModal.h
@@ -235,6 +237,7 @@ if(BUILD_TESTING)
         src/core/sequence/SequenceNodeStates.h src/core/sequence/SequenceNodeStates.cpp
         src/services/GeminiChatService.h src/services/GeminiChatService.cpp
         src/services/TripoClient.cpp src/services/TripoClient.h
+        src/services/GlbModelLoader.cpp src/services/GlbModelLoader.h
         src/services/GraphExecutionEngine.cpp src/services/GraphExecutionEngine.h
         src/services/AudioService.cpp src/services/AudioService.h
         src/services/GeminiClient.cpp src/services/GeminiClient.h
@@ -288,7 +291,7 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME in_node_text_editor COMMAND InNodeTextEditorTests)
     set_tests_properties(in_node_text_editor PROPERTIES TIMEOUT 30 ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
-    add_executable(TripoProtocolTests tests/TripoProtocolTests.cpp src/services/TripoClient.cpp src/services/TripoClient.h)
+    add_executable(TripoProtocolTests tests/TripoProtocolTests.cpp src/services/TripoClient.cpp src/services/TripoClient.h src/services/GlbModelLoader.cpp src/services/GlbModelLoader.h)
     target_include_directories(TripoProtocolTests PRIVATE src)
     target_link_libraries(TripoProtocolTests PRIVATE Qt6::Core Qt6::Gui Qt6::Network)
     if(MSVC)
