@@ -184,63 +184,65 @@ public:
         markDirty();
     }
 
+    std::string getImageInputSetting(const std::string& key,const std::string& fallback="") const;
+    void setImageInputSetting(const std::string& key,const std::string& value);
     int getGridRows() const {
-        std::string v = getProperty("grid_rows", "2");
+        std::string v = getImageInputSetting("grid_rows", "2");
         return std::clamp(std::atoi(v.c_str()), 1, 10);
     }
     void setGridRows(int r) {
-        setProperty("grid_rows", std::to_string(std::clamp(r, 1, 10)));
+        setImageInputSetting("grid_rows", std::to_string(std::clamp(r, 1, 10)));
         markDirty();
     }
 
     int getGridCols() const {
-        std::string v = getProperty("grid_cols", "2");
+        std::string v = getImageInputSetting("grid_cols", "2");
         return std::clamp(std::atoi(v.c_str()), 1, 10);
     }
     void setGridCols(int c) {
-        setProperty("grid_cols", std::to_string(std::clamp(c, 1, 10)));
+        setImageInputSetting("grid_cols", std::to_string(std::clamp(c, 1, 10)));
         markDirty();
     }
 
     float getCropX() const {
-        std::string v = getProperty("crop_x", "0.0");
+        std::string v = getImageInputSetting("crop_x", "0.0");
         return static_cast<float>(std::atof(v.c_str()));
     }
     float getCropY() const {
-        std::string v = getProperty("crop_y", "0.0");
+        std::string v = getImageInputSetting("crop_y", "0.0");
         return static_cast<float>(std::atof(v.c_str()));
     }
     float getCropW() const {
-        std::string v = getProperty("crop_w", "1.0");
+        std::string v = getImageInputSetting("crop_w", "1.0");
         float val = static_cast<float>(std::atof(v.c_str()));
         return val <= 0.0f ? 1.0f : val;
     }
     float getCropH() const {
-        std::string v = getProperty("crop_h", "1.0");
+        std::string v = getImageInputSetting("crop_h", "1.0");
         float val = static_cast<float>(std::atof(v.c_str()));
         return val <= 0.0f ? 1.0f : val;
     }
     void setCropBounds(float x, float y, float w, float h) {
-        setProperty("crop_x", std::to_string(x));
-        setProperty("crop_y", std::to_string(y));
-        setProperty("crop_w", std::to_string(w));
-        setProperty("crop_h", std::to_string(h));
+        setImageInputSetting("crop_x", std::to_string(x));
+        setImageInputSetting("crop_y", std::to_string(y));
+        setImageInputSetting("crop_w", std::to_string(w));
+        setImageInputSetting("crop_h", std::to_string(h));
         markDirty();
     }
 
     bool isBorderThicknessEnabled() const {
-        return getProperty("border_thickness_enabled", "0") == "1";
+        return getImageInputSetting("border_thickness_enabled", "0") == "1";
     }
     void setBorderThicknessEnabled(bool v) {
-        setProperty("border_thickness_enabled", v ? "1" : "0");
+        setImageInputSetting("border_thickness_enabled", v ? "1" : "0");
         markDirty();
     }
 
     bool isCustomDividersEnabled() const {
-        return getProperty("custom_dividers_enabled", "0") == "1";
+        return getImageInputSetting("custom_dividers_enabled", "0") == "1";
     }
     void setCustomDividersEnabled(bool v) {
-        setProperty("custom_dividers_enabled", v ? "1" : "0");
+        setImageInputSetting("custom_dividers_enabled", v ? "1" : "0");
         markDirty();
     }
 
@@ -306,27 +308,9 @@ public:
         markDirty();
     }
 
-    void applyCurrentGridToAll() {
-        setProperty("batch_shared_grid_rows", std::to_string(getGridRows()));
-        setProperty("batch_shared_grid_cols", std::to_string(getGridCols()));
-        setProperty("batch_shared_crop_x", std::to_string(getCropX()));
-        setProperty("batch_shared_crop_y", std::to_string(getCropY()));
-        setProperty("batch_shared_crop_w", std::to_string(getCropW()));
-        setProperty("batch_shared_crop_h", std::to_string(getCropH()));
-        markDirty();
-    }
-    void resetGridForAll() {
-        setCropBounds(0.0f, 0.0f, 1.0f, 1.0f);
-        setGridRows(2);
-        setGridCols(2);
-        applyCurrentGridToAll();
-    }
-    void resetGridForCurrent() {
-        setCropBounds(0.0f, 0.0f, 1.0f, 1.0f);
-        setGridRows(2);
-        setGridCols(2);
-        markDirty();
-    }
+    void applyCurrentGridToAll();
+    void resetGridForAll();
+    void resetGridForCurrent();
 
     // Multiple Frames Mode (Mode 2) helpers
     std::vector<QRectF> getFrames() const;

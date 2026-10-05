@@ -967,47 +967,14 @@ QImage NodeUiRenderer::renderNodeImage(
 
                         // Grid dividers and numbered cell badges
                         if (curMode == 3) {
-                            float cellW = cw / static_cast<float>(cols);
-                            float cellH = ch / static_cast<float>(rows);
-
-                            p.setPen(QPen(QColor(0, 210, 255, 200), 1.0, Qt::SolidLine));
-                            // Vertical dividing lines
-                            for (int c = 1; c < cols; ++c) {
-                                float lx = cx + c * cellW;
-                                p.drawLine(QPointF(lx, cy), QPointF(lx, cy + ch));
-                            }
-                            // Horizontal dividing lines
-                            for (int r = 1; r < rows; ++r) {
-                                float ly = cy + r * cellH;
-                                p.drawLine(QPointF(cx, ly), QPointF(cx + cw, ly));
-                            }
-
-                            // Center intersection crosshair handle
-                            if (cols >= 2 && rows >= 2) {
-                                float midX = cx + cw * 0.5f;
-                                float midY = cy + ch * 0.5f;
-                                p.setPen(QPen(QColor(0, 210, 255), 1.0));
-                                p.setBrush(QColor(15, 23, 42));
-                                p.drawRoundedRect(QRectF(midX - 7, midY - 7, 14, 14), 3.0, 3.0);
-                                p.setPen(QColor(0, 210, 255));
-                                p.drawLine(QPointF(midX - 4, midY), QPointF(midX + 4, midY));
-                                p.drawLine(QPointF(midX, midY - 4), QPointF(midX, midY + 4));
-                            }
-
-                            // Cell number badges #1, #2, #3, #4...
-                            int cellIdx = 1;
-                            for (int r = 0; r < rows; ++r) {
-                                for (int c = 0; c < cols; ++c) {
-                                    float bx = cx + c * cellW + 4.0f;
-                                    float by = cy + r * cellH + 4.0f;
-                                    QRectF badge(bx, by, 22.0f, 14.0f);
-                                    p.setPen(Qt::NoPen);
-                                    p.setBrush(QColor(0, 229, 255));
-                                    p.drawRoundedRect(badge, 2.5, 2.5);
-                                    p.setFont(makeNodeFont(6.8f, QFont::Bold));
-                                    p.setPen(QColor(15, 23, 42));
-                                    p.drawText(badge, Qt::AlignCenter, QString("#%1").arg(cellIdx++));
-                                }
+                            const auto cells=node.computeGridSliceRects();int cellIdx=1;
+                            for(const auto& [cell,label]:cells) {
+                                Q_UNUSED(label);
+                                const QRectF screenCell(tr.x()+cell.x()*tr.width(),tr.y()+cell.y()*tr.height(),cell.width()*tr.width(),cell.height()*tr.height());
+                                p.setBrush(Qt::NoBrush);p.setPen(QPen(QColor(0,210,255,200),1));p.drawRect(screenCell);
+                                QRectF badge(screenCell.left()+4,screenCell.top()+4,22,14);
+                                p.setPen(Qt::NoPen);p.setBrush(QColor(0,229,255));p.drawRoundedRect(badge,2.5,2.5);
+                                p.setFont(makeNodeFont(6.8f,QFont::Bold));p.setPen(QColor(15,23,42));p.drawText(badge,Qt::AlignCenter,QString("#%1").arg(cellIdx++));
                             }
                         }
                     }

@@ -11,7 +11,17 @@ This section supersedes earlier full-parity completion labels below.
 - Text/chat/sequence executors read launch configuration snapshots instead of live edited settings. Imported sequence selection and gallery navigation are bounded; empty/missing gallery sources clear the old preview.
 - `ComfyWorkflowRunner --editor --run` exercises the same editor planner, profile resolver, original uploader and common queue as the app, with private journals.
 - Consolidated Release build + 8/8 suites passed (6.58 seconds). Includes actual editor graph/provider projection, binding rejection, real JPEG bytes and gallery-state checks.
-- Live Qwen acceptance started against local portable ComfyUI on RTX 4090. Result not yet verified at this checkpoint.
+- Live Qwen editor-planner acceptance PASSED on RTX 4090: original A/B uploads, external prompt injection, Completed queue/job, 928 x 928 PNG, server/native SHA256 equality. See [evidence](LIVE_QWEN_EDITOR_ACCEPTANCE.md).
+
+## R08 processing slice
+
+- Added shared ImageInputService for graph, input ZIP and Note exports: full/crop/frames/grid/batch transforms use original-resolution pixels and persistent content-addressed slice assets.
+- Batch crop/grid actually applies per-file settings; selected-file changes and Apply to all / Reset now alter execution. Custom divider geometry and pixel gutters affect slices; grid preview uses the same cell geometry.
+- Missing files, invalid/outside rectangles, excessive output counts and gutters removing entire cells fail explicitly.
+- Native save/load retains batch files and selected file/frame. Clipboard serialization uses the full document schema and retains image collections/history/settings rather than a reduced duplicate serializer.
+- React import maps single/crop mode, batch file assets/per-file crop-grid configs, grid dividers/gutters and frame rectangles/selection. Advanced frame subdivision metadata/UI remains unported.
+- Release + all 8 suites passed (6.51 seconds); per-file dimensions, apply/reset, retained historical slices, divider/gutter geometry, native reopen and clipboard collection preservation covered.
+- Remaining R08: complete callback ledger, frame subdivision/name/selection UI, selected-cell/range exports, full provider-aware output/gallery interaction and visual comparison. This slice is not full R08 parity.
 
 ## Honest remaining work
 
@@ -22,7 +32,7 @@ This section supersedes earlier full-parity completion labels below.
 | R02 | Routing, uploader, multioutput delivery and cancellation repaired; recovery UI and durable job reattachment remain |
 | R03–R06 | Specialized cards/state/services implemented; complete React callback/UI parity requires action-level and visual acceptance |
 | R07 | Executable Comfy node request repaired; complete mask/semantic-tool/mode parity and visual acceptance remain |
-| R08 | Existing controls now compile; per-file settings and unified transforms/export, full gallery workflow and source action coverage remain |
+| R08 | Shared transforms/per-file settings/native clipboard repaired; advanced frame/grid actions, full gallery workflow and visual/source action coverage remain |
 | R09 | Actual embedded 3D viewer and complete inline generation UI remain |
 | R10 | BatchPrepare typed packs/four-column UI/3D batch execution remain |
 | R11 | Durable request recipes, complete multioutput history/recovery/document contracts remain |

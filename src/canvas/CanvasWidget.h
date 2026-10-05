@@ -101,6 +101,7 @@ public:
     void showQualityMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos);
     void showFormatMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos);
     void expandImageOutputRatio(const std::shared_ptr<Canvas::NodeEntity>& node, const QString& targetRatio);
+    void sendImageInputToNote(const std::shared_ptr<Canvas::NodeEntity>& node,int mode);
     void sendImageInputSingleCropToNote(const std::shared_ptr<Canvas::NodeEntity>& node);
     void sendImageInputFramesToNote(const std::shared_ptr<Canvas::NodeEntity>& node);
     void openImageEditorForNode(std::shared_ptr<Canvas::NodeEntity> node);

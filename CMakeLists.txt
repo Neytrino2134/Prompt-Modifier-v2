@@ -144,6 +144,7 @@ set(SOURCES
     src/services/BatchImageService.cpp
     src/services/ImageEditorPlan.h
     src/services/ImageEditorPlan.cpp
+    src/services/ImageInputService.cpp src/services/ImageInputService.h
     src/services/ImageProcessing.h
     src/services/ImageProcessing.cpp
     src/services/GeminiClient.cpp
@@ -239,7 +240,7 @@ if(BUILD_TESTING)
         src/services/GeminiClient.cpp src/services/GeminiClient.h
         src/services/GenerationQueue.cpp src/services/GenerationQueue.h
         src/services/BatchImageService.cpp src/services/BatchImageService.h
-        src/services/ImageEditorPlan.h src/services/ImageEditorPlan.cpp
+        src/services/ImageEditorPlan.h src/services/ImageEditorPlan.cpp src/services/ImageInputService.cpp src/services/ImageInputService.h
         src/services/ImageProcessing.h src/services/ImageProcessing.cpp
         src/services/LogService.cpp src/services/LogService.h
         src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp src/canvas/NodeEntity.cpp

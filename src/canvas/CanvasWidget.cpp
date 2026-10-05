@@ -71,6 +71,7 @@
 #include "../services/GeminiClient.h"
 #include "../services/BatchImageService.h"
 #include "../services/ImageEditorPlan.h"
+#include "../services/ImageInputService.h"
 #include "../services/ComfyWorkflow.h"
 #include "../services/ImageExecutionService.h"
 #include "../services/GraphExecutionEngine.h"
@@ -537,103 +538,21 @@ void CanvasWidget::expandImageOutputRatio(const std::shared_ptr<Canvas::NodeEnti
 }
 
 void CanvasWidget::sendImageInputSingleCropToNote(const std::shared_ptr<Canvas::NodeEntity>& node) {
-    if (!node) return;
-    std::string imgP = node->getImagePathA();
-    if (imgP.empty() || !QFile::exists(QString::fromStdString(imgP))) {
-        emit statusMessageChanged("No source image to crop and send to Note");
-        return;
-    }
-    QImage srcImg(QString::fromStdString(imgP));
-    if (srcImg.isNull()) return;
-
-    QRectF cropB(node->getCropX(),node->getCropY(),node->getCropW(),node->getCropH());
-    int sx = std::clamp(static_cast<int>(cropB.x() * srcImg.width()), 0, srcImg.width() - 1);
-    int sy = std::clamp(static_cast<int>(cropB.y() * srcImg.height()), 0, srcImg.height() - 1);
-    int sw = std::clamp(static_cast<int>(cropB.width() * srcImg.width()), 1, srcImg.width() - sx);
-    int sh = std::clamp(static_cast<int>(cropB.height() * srcImg.height()), 1, srcImg.height() - sy);
-    QImage cropped = srcImg.copy(sx, sy, sw, sh);
-
-    QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
-    QString cropPath = tmpDir + QString("/crop_%1_%2.png").arg(node->getId()).arg(QDateTime::currentMSecsSinceEpoch());
-    cropped.save(cropPath, "PNG");
-
-    Canvas::EntityId noteId = m_scene.generateId();
-    float nx = node->getBounds().x + node->getBounds().width + 40.0f;
-    float ny = node->getBounds().y;
-    auto noteNode = Canvas::NodeFactory::createNoteNode(noteId, nx, ny);
-
-    Core::Text::NoteNodeState noteState;
-    noteState.text = QString("Single Crop from %1").arg(QString::fromStdString(node->getTitle())).toStdString();
-    noteState.activeTab = "reference";
-
-    Core::Text::NoteReferenceItem item;
-    item.id = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
-    item.image = cropPath.toStdString();
-    item.caption = "Cropped Region";
-    noteState.references.push_back(item);
-
-    noteState.saveToNode(*noteNode);
-    m_scene.addEntity(noteNode);
-    m_scene.clearSelection();
-    noteNode->setSelected(true);
-
-    m_imageRenderer->getNodeUiRenderer().invalidateNode(noteId);
-    update();
-    emit statusMessageChanged("Created Note node with cropped reference image");
+    sendImageInputToNote(node,1);
 }
-
 void CanvasWidget::sendImageInputFramesToNote(const std::shared_ptr<Canvas::NodeEntity>& node) {
-    if (!node) return;
-    std::string imgP = node->getImagePathA();
-    if (imgP.empty() || !QFile::exists(QString::fromStdString(imgP))) {
-        emit statusMessageChanged("No source image to slice frames from");
-        return;
-    }
-    QImage srcImg(QString::fromStdString(imgP));
-    if (srcImg.isNull()) return;
-
-    auto frameRects = node->computeFrameSliceRects();
-    if (frameRects.empty()) {
-        emit statusMessageChanged("No frames to send to Note");
-        return;
-    }
-
-    QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
-    Canvas::EntityId noteId = m_scene.generateId();
-    float nx = node->getBounds().x + node->getBounds().width + 40.0f;
-    float ny = node->getBounds().y;
-    auto noteNode = Canvas::NodeFactory::createNoteNode(noteId, nx, ny);
-
-    Core::Text::NoteNodeState noteState;
-    noteState.text = QString("Frames from %1").arg(QString::fromStdString(node->getTitle())).toStdString();
-    noteState.activeTab = "reference";
-
-    int idx = 1;
-    for (const auto& fr : frameRects) {
-        int sx = std::clamp(static_cast<int>(fr.first.x() * srcImg.width()), 0, srcImg.width() - 1);
-        int sy = std::clamp(static_cast<int>(fr.first.y() * srcImg.height()), 0, srcImg.height() - 1);
-        int sw = std::clamp(static_cast<int>(fr.first.width() * srcImg.width()), 1, srcImg.width() - sx);
-        int sh = std::clamp(static_cast<int>(fr.first.height() * srcImg.height()), 1, srcImg.height() - sy);
-        QImage sub = srcImg.copy(sx, sy, sw, sh);
-
-        QString framePath = tmpDir + QString("/frame_%1_%2.png").arg(node->getId()).arg(idx);
-        sub.save(framePath, "PNG");
-
-        Core::Text::NoteReferenceItem item;
-        item.id = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
-        item.image = framePath.toStdString();
-        item.caption = QString("Frame #%1").arg(idx++).toStdString();
-        noteState.references.push_back(item);
-    }
-
-    noteState.saveToNode(*noteNode);
-    m_scene.addEntity(noteNode);
-    m_scene.clearSelection();
-    noteNode->setSelected(true);
-
-    m_imageRenderer->getNodeUiRenderer().invalidateNode(noteId);
-    update();
-    emit statusMessageChanged(QString("Created Note node with %1 frame references").arg(noteState.references.size()));
+    sendImageInputToNote(node,2);
+}
+void CanvasWidget::sendImageInputToNote(const std::shared_ptr<Canvas::NodeEntity>& node,int mode) {
+    if(!node)return;
+    auto config=*node;config.setImageInputMode(mode);
+    const auto result=Services::ImageInputService::prepare(config,QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/input-assets");
+    if(!result.error.isEmpty()){emit statusMessageChanged(result.error);return;}
+    auto note=Canvas::NodeFactory::createNoteNode(m_scene.generateId(),node->getBounds().x+node->getBounds().width+40,node->getBounds().y);
+    Core::Text::NoteNodeState state;state.text="Images from "+node->getTitle();state.activeTab="reference";
+    for(const auto& frame:result.frames){Core::Text::NoteReferenceItem item;item.id=QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();item.image=frame.path.toStdString();item.caption=QString("Frame #%1").arg(frame.frame).toStdString();state.references.push_back(item);}
+    state.saveToNode(*note);m_scene.addEntity(note);m_scene.select(note->getId());update();
+    emit statusMessageChanged(QString("Sent %1 original-resolution images to Note").arg(result.frames.size()));
 }
 
 void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity>& node) {
@@ -1980,14 +1899,30 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         // Row 3: Checkboxes
                         if (localY >= row3Y && localY <= row3Y + 20.0f) {
                             if (localX >= 16 && localX <= 140) {
-                                hitNode->setBorderThicknessEnabled(!hitNode->isBorderThicknessEnabled());
+                                const bool enabled=!hitNode->isBorderThicknessEnabled();
+                                if(enabled){bool ok=false;const int width=QInputDialog::getInt(this,"Grid gutters","Gutter width in original-image pixels:",QString::fromStdString(hitNode->getImageInputSetting("grid_border_width","2")).toInt(),0,200,1,&ok);if(!ok)return;hitNode->setImageInputSetting("grid_border_width",std::to_string(width));}
+                                hitNode->setBorderThicknessEnabled(enabled);
                                 hitNode->markDirty();
                                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                                 update();
                                 return;
                             }
                             if (localX >= 150 && localX <= 330) {
-                                hitNode->setCustomDividersEnabled(!hitNode->isCustomDividersEnabled());
+                                const bool enabled=!hitNode->isCustomDividersEnabled();
+                                if(enabled) {
+                                    QJsonObject values;
+                                    for(const auto& [key,count]:std::vector<std::pair<QString,int>>{{"grid_col_dividers",hitNode->getGridCols()-1},{"grid_row_dividers",hitNode->getGridRows()-1}}) {
+                                        if(count==0){values[key]=QJsonArray{};continue;}
+                                        QStringList defaults;for(int i=1;i<=count;++i)defaults<<QString::number(double(i)/(count+1),'f',3);
+                                        bool ok=false;const auto text=QInputDialog::getText(this,"Custom grid dividers",QString("%1: enter %2 split positions between 0 and 1, separated by commas").arg(key=="grid_col_dividers"?"Columns":"Rows").arg(count),QLineEdit::Normal,defaults.join(", "),&ok);if(!ok)return;
+                                        const auto parts=text.split(',',Qt::SkipEmptyParts);QJsonArray cuts;double previous=0;
+                                        if(parts.size()!=count){emit statusMessageChanged("Divider count does not match the grid.");return;}
+                                        for(const auto& part:parts){bool valid=false;const auto value=part.trimmed().toDouble(&valid);if(!valid || value<=previous || value>=1){emit statusMessageChanged("Divider positions must increase and lie between 0 and 1.");return;}cuts.append(value);previous=value;}
+                                        values[key]=cuts;
+                                    }
+                                    for(auto i=values.begin();i!=values.end();++i)hitNode->setImageInputSetting(i.key().toStdString(),QJsonDocument(i.value().toArray()).toJson(QJsonDocument::Compact).toStdString());
+                                }
+                                hitNode->setCustomDividersEnabled(enabled);
                                 hitNode->markDirty();
                                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                                 update();
@@ -2169,50 +2104,9 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                     QString defZip = QString("assets_%1.zip").arg(hitNode->getId());
                                     QString zipDest = QFileDialog::getSaveFileName(this, "Export Slices ZIP", defZip, "ZIP archive (*.zip)");
                                     if (!zipDest.isEmpty()) {
-                                        QImage srcImg(QString::fromStdString(imgP));
-                                        QString aName = QString::fromStdString(hitNode->getAssetName());
-                                        QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
-                                        QStringList frameFiles;
-
-                                        if (hitNode->isIncludeOriginal()) {
-                                            QString origF = tmpDir + QString("/original_%1.png").arg(aName);
-                                            srcImg.save(origF, "PNG");
-                                            frameFiles.append(origF);
-                                        }
-
-                                        if (curMode == 2) {
-                                            auto frs = hitNode->computeFrameSliceRects();
-                                            for (size_t i = 0; i < frs.size(); ++i) {
-                                                int sx = std::clamp(static_cast<int>(frs[i].first.x() * srcImg.width()), 0, srcImg.width() - 1);
-                                                int sy = std::clamp(static_cast<int>(frs[i].first.y() * srcImg.height()), 0, srcImg.height() - 1);
-                                                int sw = std::clamp(static_cast<int>(frs[i].first.width() * srcImg.width()), 1, srcImg.width() - sx);
-                                                int sh = std::clamp(static_cast<int>(frs[i].first.height() * srcImg.height()), 1, srcImg.height() - sy);
-                                                QImage sub = srcImg.copy(sx, sy, sw, sh);
-                                                QString sPath = tmpDir + QString("/frame_%1_%2.png").arg(aName).arg(i + 1);
-                                                sub.save(sPath, "PNG");
-                                                frameFiles.append(sPath);
-                                            }
-                                        } else {
-                                            auto slices = hitNode->computeGridSliceRects();
-                                            for (size_t i = 0; i < slices.size(); ++i) {
-                                                QRectF normR = slices[i].first;
-                                                int sx = std::clamp(static_cast<int>(normR.x() * srcImg.width()), 0, srcImg.width() - 1);
-                                                int sy = std::clamp(static_cast<int>(normR.y() * srcImg.height()), 0, srcImg.height() - 1);
-                                                int sw = std::clamp(static_cast<int>(normR.width() * srcImg.width()), 1, srcImg.width() - sx);
-                                                int sh = std::clamp(static_cast<int>(normR.height() * srcImg.height()), 1, srcImg.height() - sy);
-                                                QImage sub = srcImg.copy(sx, sy, sw, sh);
-                                                QString slicePath = tmpDir + QString("/slice_%1_%2_%3.png")
-                                                    .arg(i + 1, 3, 10, QChar('0'))
-                                                    .arg(aName)
-                                                    .arg(slices[i].second);
-                                                sub.save(slicePath, "PNG");
-                                                frameFiles.append(slicePath);
-                                            }
-                                        }
-
-                                        QVector<Services::ExportFrame> exports;
-                                        for(int i=0;i<frameFiles.size();++i)exports.push_back({i+1,frameFiles[i]});
-                                        const auto res = Services::exportFramesZip(exports, zipDest);
+                                        const auto prepared=Services::ImageInputService::prepare(*hitNode,QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/input-assets");
+                                        if(!prepared.error.isEmpty()){emit statusMessageChanged(prepared.error);return;}
+                                        const auto res=Services::exportFramesZip(prepared.frames,zipDest);
                                         emit statusMessageChanged(res.error.isEmpty()
                                             ? QString("Exported %1 slices to ZIP: %2").arg(res.count).arg(zipDest)
                                             : QString("Exported %1 slices. %2").arg(res.count).arg(res.error));

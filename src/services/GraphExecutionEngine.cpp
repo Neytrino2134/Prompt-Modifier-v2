@@ -3,6 +3,7 @@
 #include "AudioService.h"
 #include "TripoClient.h"
 #include "ImageEditorPlan.h"
+#include "ImageInputService.h"
 #include "ImageExecutionService.h"
 #include "ComfyWorkflow.h"
 #include "GeminiChatService.h"
@@ -217,88 +218,14 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         emit stepCompleted(title, true);
         processNextNode(scene, index + 1, onComplete);
     } else if (kind == Canvas::NodeKind::ImageInput) {
-        std::string primaryImg = config->getImagePathA();
-        int mode = config->getImageInputMode();
-        if (mode == 3 && !primaryImg.empty() && QFile::exists(QString::fromStdString(primaryImg))) {
-            // Cut grid slices and cache paths
-            QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + "/PM2_Slices";
-            QDir().mkpath(tmpDir);
-            QImage srcImg(QString::fromStdString(primaryImg));
-            if(srcImg.isNull()) {m_isRunning=false;if(onComplete)onComplete(false,"Cannot decode input image.");return;}
-            auto slices = config->computeGridSliceRects();
-            QStringList slicePaths;
-            if (config->isIncludeOriginal()) {
-                slicePaths.append(QString::fromStdString(primaryImg));
-            }
-            for (size_t i = 0; i < slices.size(); ++i) {
-                QRectF normR = slices[i].first;
-                int sx = std::clamp(static_cast<int>(normR.x() * srcImg.width()), 0, srcImg.width() - 1);
-                int sy = std::clamp(static_cast<int>(normR.y() * srcImg.height()), 0, srcImg.height() - 1);
-                int sw = std::clamp(static_cast<int>(normR.width() * srcImg.width()), 1, srcImg.width() - sx);
-                int sh = std::clamp(static_cast<int>(normR.height() * srcImg.height()), 1, srcImg.height() - sy);
-                QImage sub = srcImg.copy(sx, sy, sw, sh);
-                QString p = tmpDir + QString("/slice_%1_%2.png").arg(nodeId).arg(i + 1);
-                sub.save(p, "PNG");
-                slicePaths.append(p);
-            }
-            std::vector<std::string> stdPaths;
-            for (const auto& sp : slicePaths) stdPaths.push_back(sp.toStdString());
-            node->setGeneratedSlicePaths(stdPaths);
-            m_nodeOutputs[nodeId] = PortValue::images(slicePaths);
-        } else if (mode == 2 && !primaryImg.empty() && QFile::exists(QString::fromStdString(primaryImg))) {
-            // Multiple Frames output
-            QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + "/PM2_Slices";
-            QDir().mkpath(tmpDir);
-            QImage srcImg(QString::fromStdString(primaryImg));
-            if(srcImg.isNull()) {m_isRunning=false;if(onComplete)onComplete(false,"Cannot decode input image.");return;}
-            auto frames = config->computeFrameSliceRects();
-            QStringList framePaths;
-            if (config->isIncludeOriginal()) {
-                framePaths.append(QString::fromStdString(primaryImg));
-            }
-            for (size_t i = 0; i < frames.size(); ++i) {
-                QRectF normR = frames[i].first;
-                int sx = std::clamp(static_cast<int>(normR.x() * srcImg.width()), 0, srcImg.width() - 1);
-                int sy = std::clamp(static_cast<int>(normR.y() * srcImg.height()), 0, srcImg.height() - 1);
-                int sw = std::clamp(static_cast<int>(normR.width() * srcImg.width()), 1, srcImg.width() - sx);
-                int sh = std::clamp(static_cast<int>(normR.height() * srcImg.height()), 1, srcImg.height() - sy);
-                QImage sub = srcImg.copy(sx, sy, sw, sh);
-                QString p = tmpDir + QString("/frame_%1_%2.png").arg(nodeId).arg(i + 1);
-                sub.save(p, "PNG");
-                framePaths.append(p);
-            }
-            std::vector<std::string> stdPaths;
-            for (const auto& sp : framePaths) stdPaths.push_back(sp.toStdString());
-            node->setGeneratedSlicePaths(stdPaths);
-            m_nodeOutputs[nodeId] = PortValue::images(framePaths);
-        } else if (mode == 4 && !config->getBatchFiles().empty()) {
-            QStringList batchPaths;
-            for (const auto& bf : config->getBatchFiles()) {
-                if (QFile::exists(QString::fromStdString(bf))) {
-                    batchPaths.append(QString::fromStdString(bf));
-                }
-            }
-            if (batchPaths.isEmpty() && !primaryImg.empty()) {
-                batchPaths.append(QString::fromStdString(primaryImg));
-            }
-            m_nodeOutputs[nodeId] = PortValue::images(batchPaths);
-        } else if (mode == 1 && !primaryImg.empty() && QFile::exists(QString::fromStdString(primaryImg))) {
-            // Single Crop output
-            QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + "/PM2_Slices";
-            QDir().mkpath(tmpDir);
-            QImage srcImg(QString::fromStdString(primaryImg));
-            if(srcImg.isNull()) {m_isRunning=false;if(onComplete)onComplete(false,"Cannot decode input image.");return;}
-            int sx = std::clamp(static_cast<int>(config->getCropX() * srcImg.width()), 0, srcImg.width() - 1);
-            int sy = std::clamp(static_cast<int>(config->getCropY() * srcImg.height()), 0, srcImg.height() - 1);
-            int sw = std::clamp(static_cast<int>(config->getCropW() * srcImg.width()), 1, srcImg.width() - sx);
-            int sh = std::clamp(static_cast<int>(config->getCropH() * srcImg.height()), 1, srcImg.height() - sy);
-            QImage sub = srcImg.copy(sx, sy, sw, sh);
-            QString p = tmpDir + QString("/crop_%1.png").arg(nodeId);
-            sub.save(p, "PNG");
-            m_nodeOutputs[nodeId] = PortValue::images({p});
-        } else {
-            m_nodeOutputs[nodeId] = PortValue::images({QString::fromStdString(primaryImg)});
+        if(!incomingImage.isEmpty())config->setImagePathA(incomingImage.toStdString());
+        const auto prepared=ImageInputService::prepare(*config,QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/input-assets");
+        if(!prepared.error.isEmpty()) {
+            m_isRunning=false;m_completion={};emit stepCompleted(title,false);emit pipelineFinished(false,prepared.error);if(onComplete)onComplete(false,prepared.error);return;
         }
+        QStringList paths;std::vector<std::string> nativePaths;
+        for(const auto& frame:prepared.frames){paths<<frame.path;nativePaths.push_back(frame.path.toStdString());}
+        node->setGeneratedSlicePaths(nativePaths);m_nodeOutputs[nodeId]=PortValue::images(paths);
         emit stepCompleted(title, true);
         processNextNode(scene, index + 1, onComplete);
     } else if (kind == Canvas::NodeKind::PromptProcessor) {
