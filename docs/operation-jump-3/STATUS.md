@@ -1,39 +1,32 @@
 # Operation Jump #3 — execution checkpoint
 
-**Latest slice:** Native Prompt and Image Sequence Nodes (PromptSequenceEditor, ImageSequenceGenerator) [Milestone R06 completed] (2026-10-05).
+**Latest slice:** Native AI Image Editor Parity & Provider Selection [Milestone R07 completed] (2026-10-05).
 
-### Summary of Completed Milestone R06:
-- **Typed State Models & Serialization (`SequenceNodeStates.h` / `SequenceNodeStates.cpp`):**
-  - `PromptSequenceItem`: `frameNumber`, `sceneNumber`, `sceneTitle`, `prompt`, `videoPrompt`, `context`, `usedCharacters`, `isChecked`, JSON round-trip serialization.
-  - `PromptSequenceEditorNodeState`: `instruction`, `sourcePrompts`, `modifiedPrompts`, `targetLanguage`, `model`, `styleOverride`, `includeVideoPrompts`, `selectedFrameIndex`, `addSourcePrompt()`, `removeSourcePrompt()`, `reorderSourcePrompt()`, `moveModifiedToSource()`, `getCombinedSourcePrompts()`, JSON serialization with `react_original_node` fallback.
-  - `ImageSequenceItem`: `frameNumber`, `sceneNumber`, `sceneTitle`, `prompt`, `videoPrompt`, `imagePath`, `status` (`pending`, `generating`, `completed`, `error`), `errorMessage`, `isChecked`, JSON serialization.
-  - `SequenceCharacterConcept`: `id`, `alias`, `name`, `prompt`, `imagePath`, `description`, JSON serialization.
-  - `ImageSequenceGeneratorNodeState`: `frames`, `concepts`, `model`, `aspectRatio`, `resolution`, `autoCrop169`, `selectedFrameIndex`, `addFrame()`, `removeFrame()`, `clearImages()`, `clearPrompts()`, `clearAll()`, `getGeneratedImagePaths()`, JSON serialization.
-- **Node Geometry, Header Colors & Ports (`NodeEntity.cpp` / `NodeFactory.cpp`):**
-  - `PromptSequenceEditor`: 380x480 geometry, Fuchsia header (`#a855f7`), ports: `in_sequence`, `in_prompt`, `out_sequence`, `out_prompt_data`, `out_all_data`. Default 3-scene state populated.
-  - `ImageSequenceGenerator`: 400x520 geometry, Rose header (`#e11d48`), ports: `in_prompts`, `in_images`, `out_images`, `out_prompts`, `out_data`. Default 3-frame state populated.
-- **Node Layout Standardization (`NodeLayout.cpp`):**
-  - Confined text field bounds to avoid card-level button overlaps.
-  - `PromptSequenceEditor`: instructions field at top (`fieldKey = "instructions"`, 46px) and selected scene prompt at bottom (`fieldKey = "content"`, 54px).
-  - `ImageSequenceGenerator`: prompt for selected frame (`fieldKey = "content"`, 52px).
-- **In-Node Text Controller (`CanvasTextController.cpp`):**
-  - Updated `startEditing` and `flushToNode` to read and write to `PromptSequenceEditorNodeState` (`instructions` and `content` for selected scene prompt) and `ImageSequenceGeneratorNodeState` (`content` for selected frame prompt).
-- **In-Node Direct3D / QPainter Card UI Rendering (`NodeUiRenderer.cpp`):**
-  - `PromptSequenceEditor`: Model toggle pill (`⚡Flash` vs `⭐Pro`), `+ Add Scene` pill, instructions text area, middle scenes list with `[S1]`, `[S2]` badges and prompt snippets, selected scene prompt field, and bottom action buttons (`✨ Modify Sequence` and `📋 Copy`).
-  - `ImageSequenceGenerator`: Top frame preview slot with scaled image or placeholder and `🎬 Frame X / Total` badge, frame scrubber / carousel with numbered chips (rose active highlight), frame prompt field, and bottom action buttons (`▶️ Generate Sequence` and `🗑️ Clear`).
-- **Interactive Canvas Handling (`CanvasWidget.h` / `CanvasWidget.cpp`):**
-  - Mouse click interceptors and triggers: `handlePromptSequenceEditorMousePress`, `triggerPromptSequenceModify`, `handleImageSequenceGeneratorMousePress`, `triggerImageSequenceGenerate`.
-- **Graph Execution Pipeline (`GraphExecutionEngine.cpp`):**
-  - `PromptSequenceEditor`: Processes upstream prompts or instructions, outputs combined prompts and JSON `out_all_data`.
-  - `ImageSequenceGenerator`: Gathers upstream connected texts and images into frame states, outputs generated images and sequence data.
+### Summary of Completed Milestone R07:
+- **Provider Routing in Plan & Execution (`ImageEditorPlan.cpp` / `ImageExecutionService`):**
+  - Added `r.provider` propagation (`gemini` vs `comfy-local`) from node property to `ImageRequest`.
+  - Full compatibility with Comfy profile registry and Gemini cloud dispatcher.
+  - Added bottom-bar interactive Provider selector pill `[ ✨ Gemini ▾ ]` / `[ ⚡ Comfy ▾ ]` and popup menu `showProviderMenu`.
+- **Note Export Affordances (`CanvasWidget.h` / `CanvasWidget.cpp`):**
+  - Implemented `sendEditorInputsToNote`: extracts active inputs from ImageEditor, spawns and connects a `Note` node with populated `NoteReferenceItem` thumbnails and captions.
+  - Implemented `sendEditorOutputsToNote`: extracts generated output frames and creates a reference-backed `Note` node.
+  - Toolbar button `[📝]` and context menu action directly trigger note export.
+- **ZIP Export Affordances (`CanvasWidget.h` / `CanvasWidget.cpp` / `NodeUiRenderer.cpp`):**
+  - Implemented `exportEditorImagesZip`: directly opens ZIP archive save dialog and exports selected frames using `Services::exportFramesZip`.
+  - Added dedicated `[📦]` toolbar button and context menu item.
+- **Prompt Synchronization (`CanvasWidget.cpp` / `ImageEditorPlan.cpp`):**
+  - Implemented `syncEditorPrompts`: gathers upstream prompts from connected sequence nodes (`PromptSequenceEditorNodeState` / `TextInput`), extracts frame-numbered prompts into `editor_frame_prompts`, activates sequential prompt mode, and sets initial prompt text.
+  - Toolbar button `[🔄]` and context menu item trigger instant prompt synchronization.
+- **A/B Collections Manipulation (`CanvasWidget.cpp`):**
+  - Implemented `moveSelectedInputToB`: moves selected image from Input Slot A to Input Slot B with automatic selection index adjustment and UI invalidation.
+  - Context menu and toolbar actions wired.
 - **Test Suite Verification:**
-  - `ImageContractTests`: Added comprehensive contract assertions and scene round-trip serialization tests for both sequence node types.
-  - `InNodeTextEditorTests`: Added layout geometry and interactive text editing tests for all newly added sequence fields and nodes.
-  - 100% test pass rate across all 8 suites (8/8 passed).
+  - `ImageContractTests`: Added comprehensive contract tests for provider propagation (`comfy-local` vs `gemini`), upstream prompt sequence parsing, and Note reference export.
+  - 100% test pass rate across all 8 suites (8/8 passed in 6.70s real time).
 
 ## Verification
 Release built with `tools/build-native.ps1 -BuildDirectory build-jump2 -Test`.
-All 8 suites passed (6.40 seconds real time):
+All 8 suites passed (6.70 seconds real time):
 1. `shared_image_execution` — PASSED
 2. `comfy_http_protocol` — PASSED
 3. `generation_queue_lifecycle` — PASSED
@@ -44,7 +37,7 @@ All 8 suites passed (6.40 seconds real time):
 8. `native_workspace_smoke` — PASSED
 
 Build location: `D:\Projects\Prompt-Modifier-v2\build-jump2\PromptModifier2.exe`.
-Git commit: `2e52bff`.
+Git commit: `905e461`.
 
 ## Remaining work / next slice
 
@@ -57,8 +50,10 @@ Git commit: `2e52bff`.
 | R04 | Prompt Processor, Translator, Prompt Sanitizer, Prompt Analyzer, Image Analyzer completed and tested |
 | R05 | DataReader, Note, RerouteDot completed and tested |
 | R06 | Prompt Sequence Editor & Image Sequence Generator completed and tested |
-| R07 | Next: AI Image Editor node parity and provider selection (A/B collections, frame prompts, masks, semantic transforms, ZIP/library, Gemini/Comfy profiles) |
+| R07 | AI Image Editor node parity and provider selection completed and tested |
+| R08 | Next: Image Input, Image Output and ImageViewer parity (individual file settings, crop/grid/batch panels, format/size/provider options, gallery selection) |
+| R09–R12 | 3D generation/viewer, BatchPrepare, Queue/History, Consolidated Acceptance |
 | D01–D04 | Deferred character/Pose, video, screenplay and games; remain explicitly out of scope |
 
-Next: implement Milestone R07 (`ImageEditorNode` inline card enhancements, A/B collection controls, frame prompt synchronization, and provider routing).
+Next: implement Milestone R08 (`ImageInput`, `ImageOutput`, and `ImageViewer` full parity, panels, individual file configs, and provider options).
 Keep deferred nodes (Character/Pose, Video, Screenplay, Games) explicitly out of scope.
