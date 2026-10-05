@@ -199,3 +199,5 @@ Release и 6/6 CTest suites пройдены; новый Tripo HTTP suite исп
 Нода Workflow, подключение Comfy к AI Image Editor Node, общий scheduler, динамические порты, UI JSON importer и batch UI ещё не завершены. Следующая рабочая точка: закончить P02, затем P03/P04; транспортный прототип не означает завершение интерфейса.
 
 Подробный статус: [ComfyUI STATUS](D:/Projects/Prompt-Modifier-v2/docs/comfyui/STATUS.md). Полный план: [IMPLEMENTATION_PLAN](D:/Projects/Prompt-Modifier-v2/docs/comfyui/IMPLEMENTATION_PLAN.md).
+
+Следующая контрольная точка №2: прямой запуск с канваса и Image Output/Image Editor в графе переведены на общий ImageExecutionService. Запросы и обработчики провайдера фиксируются при постановке; завершение набора кадров общее. Добавлены отдельные лимиты ресурсов очереди, сохранение provider/resource identity и защита от ответа в повторно созданную ноду. Release и 8/8 CTest пройдены. Полный snapshot графа, production adapter Comfy и интерфейс Workflow пока остаются в работе.

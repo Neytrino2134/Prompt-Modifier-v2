@@ -1,4 +1,5 @@
 #include "GeminiClient.h"
+#include "ImageExecutionService.h"
 #include "LogService.h"
 #include "ImageProcessing.h"
 #include <QSettings>
@@ -564,14 +565,7 @@ QJsonObject GeminiClient::buildImagePayload(const ImageRequest& r, QString* erro
 }
 
 QString GeminiClient::submitImage(const ImageRequest& request, GenerationQueue::Done callback) {
-    ImageRequest r=request;
-    if(r.model.isEmpty() || r.model=="imagen-3.0-generate-002") r.model="gemini-2.5-flash-image";
-    GenerationTask t; t.node=r.nodeTitle; t.model=r.model; t.prompt=r.prompt;
-    t.owner=r.owner;t.frame=r.frame;t.generationToken=r.generationToken;
-    t.kind=r.images.isEmpty()?"Image generation":(!r.maskPath.isEmpty()?"Masked editing":"Image editing");
-    return GenerationQueue::instance().enqueue(t,[this,r](GenerationQueue::Done done) {
-        return dispatchImage(r,std::move(done));
-    },std::move(callback));
+    return ImageExecutionService::instance().submit(request,std::move(callback));
 }
 
 GenerationQueue::Cancel GeminiClient::dispatchImage(const ImageRequest& r, GenerationQueue::Done callback) {

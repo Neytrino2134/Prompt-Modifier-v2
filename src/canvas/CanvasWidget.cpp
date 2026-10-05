@@ -61,6 +61,7 @@
 #include "../services/GeminiClient.h"
 #include "../services/BatchImageService.h"
 #include "../services/ImageEditorPlan.h"
+#include "../services/ImageExecutionService.h"
 #include "../services/GraphExecutionEngine.h"
 
 namespace UI {
@@ -463,8 +464,10 @@ void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity
     node->setProperty("generation_token",token.toStdString());
     Services::ImageRequest request;request.prompt=prompt;request.model=model;request.aspectRatio=ar;request.resolution=res;
     request.owner=origin+":"+QString::number(node->getId());request.nodeTitle=QString::fromStdString(node->getTitle());
-    const auto taskId=Services::GeminiClient::instance().submitImage(request,
+    request.generationToken=token;
+    const auto taskId=Services::ImageExecutionService::instance().submit(request,
         [guard=QPointer<CanvasWidget>(this), node,origin,token](bool success, const QString& savedPath, const QString& errorMsg) {
+            if(QString::fromStdString(node->getProperty("generation_token",""))!=token)return;
             node->setProperty("active_task_ids","");
             if(guard && success) emit guard->imageResultReady(origin,node->getId(),0,savedPath,token);
             if(!guard || guard->m_scene.getEntity(node->getId())!=node) { node->setGenerating(false); return; }
@@ -548,30 +551,27 @@ void CanvasWidget::generateImageEditorForNode(const std::shared_ptr<Canvas::Node
     const QString origin=m_documentId, token=QUuid::createUuid().toString(QUuid::WithoutBraces);
     node->setProperty("generation_token",token.toStdString());
     node->setGenerating(true);
-    auto remaining=std::make_shared<int>(int(frames.size()));
-    auto failures=std::make_shared<int>(0);
     QPointer<CanvasWidget> guard(this);
-    QStringList ids;
-    for(const auto& frame:frames) {
-        node->setProperty("frame_status_"+std::to_string(frame.index),"queued");
-        const auto id=Services::GeminiClient::instance().submitImage([&]{auto request=frame.request;request.generationToken=token;return request;}(),
-            [guard,node,index=frame.index,remaining,failures,origin,token](bool ok,const QString& path,const QString& error) {
+    for(const auto& frame:frames)node->setProperty("frame_status_"+std::to_string(frame.index),"queued");
+    const auto ids=Services::ImageExecutionService::instance().submitFrames(frames,token,
+            [guard,node,origin,token](int index,bool ok,const QString& path,const QString& error) {
+                if(QString::fromStdString(node->getProperty("generation_token",""))!=token)return;
                 node->setProperty("frame_status_"+std::to_string(index),ok?"done":(error=="Cancelled"?"cancelled":"failed"));
                 node->setProperty("frame_error_"+std::to_string(index),error.toStdString());
                 if(ok) {
                     auto outputs=node->getEditorOutputImages(); if(index>=int(outputs.size())) outputs.resize(index+1);
                     outputs[index]=path.toStdString(); node->setEditorOutputImages(outputs);
                     node->setOutputImagePath(path.toStdString()); node->addHistoryOutput(path.toStdString());
-                } else ++*failures;
-                if(--*remaining==0) { node->setGenerating(false); node->setProperty("active_task_ids",""); }
+                }
                 node->markDirty();
                 if(guard && ok) emit guard->imageResultReady(origin,node->getId(),index,path,token);
                 if(!guard || guard->m_scene.getEntity(node->getId())!=node) return;
                 guard->m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId()); guard->update();
-                if(*remaining==0) emit guard->statusMessageChanged(QString("Editor finished: %1 failed or cancelled.").arg(*failures));
+            },[guard,node,token](const Services::FrameRunSummary& summary) {
+                if(QString::fromStdString(node->getProperty("generation_token",""))!=token)return;
+                node->setGenerating(false);node->setProperty("active_task_ids","");node->markDirty();
+                if(guard && guard->m_scene.getEntity(node->getId())==node){guard->m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());guard->update();emit guard->statusMessageChanged(QString("Editor finished: %1 failed or cancelled.").arg(summary.failed+summary.cancelled));}
             });
-        ids<<id;
-    }
     node->setProperty("active_task_ids",ids.join(';').toStdString());
     m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId()); update();
 }

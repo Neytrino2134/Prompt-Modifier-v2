@@ -92,6 +92,7 @@ signals:
     void requestFinished(const QString& actionDescription, bool success);
 
 private:
+    friend class ImageExecutionService;
     explicit GeminiClient(QObject* parent = nullptr);
     ~GeminiClient() override = default;
 

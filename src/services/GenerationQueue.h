@@ -9,6 +9,7 @@ namespace Services {
 enum class TaskState { Queued, Running, Completed, Failed, Cancelled, Interrupted };
 struct GenerationTask {
     QString id, node, model, kind, prompt, output, error, owner, generationToken;
+    QString provider, resourceGroup;
     int frame{0};
     QDateTime created, started, finished;
     TaskState state{TaskState::Queued};
@@ -28,6 +29,7 @@ public:
     void clearFinished();
     void clearHistory();
     void setConcurrency(int limit);
+    void setResourceConcurrency(const QString& group,int limit);
     int concurrency() const { return m_limit; }
     const QVector<GenerationTask>& tasks() const { return m_tasks; }
     const QVector<GenerationTask>& history() const { return m_history; }
@@ -47,6 +49,7 @@ private:
     QVector<GenerationTask> m_tasks, m_history;
     QHash<QString, Pending> m_pending;
     int m_limit{2};
+    QHash<QString,int> m_resourceLimits;
     bool m_scheduled{false};
 };
 }

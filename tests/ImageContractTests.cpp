@@ -1,5 +1,6 @@
 #include <QStandardPaths>
 #include "services/GeminiClient.h"
+#include "services/ImageExecutionService.h"
 #include <QDir>
 #include "app/ImageEditorSettingsDialog.h"
 #include "app/PromptLibraryDialog.h"
@@ -378,6 +379,14 @@ int main(int argc,char** argv) {
         check(editorCompletion==1 && !plannedEditor->isGenerating() && plannedEditor->getProperty("active_task_ids","").empty(),"graph editor cancellation left active state");
 
         std::cout<<"PASS: mask/reference distinction, model config, Batch payload/key validation, missing assets, editor round trip, IDs, scene lifetime, frame planning, B references, output processing, 3D Tripo pipeline, PromptSanitizer, DataReader, Translator, React canvas import, and metadata\n";
+        // A late successful reply must not target a replacement node with the same numeric ID.
+        Services::GenerationQueue::Done lateReply;
+        Services::ImageExecutionService::instance().registerProvider("gemini",[&](const Services::ImageRequest&,Services::GenerationQueue::Done done){lateReply=done;return Services::GenerationQueue::Cancel{};});
+        Canvas::CanvasScene replacedScene;auto originalOutput=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageOutput,20,0,0);originalOutput->setContentText("offline fixture");replacedScene.addEntity(originalOutput);
+        bool originFinished=false,originOK=true;Services::GraphExecutionEngine::instance().executeGraph(replacedScene,[&](bool ok,const QString&){originFinished=true;originOK=ok;},"replacement-test");
+        for(int i=0;i<15;++i)QCoreApplication::processEvents();check(bool(lateReply),"shared graph dispatch did not start");
+        replacedScene.removeEntity(20);auto replacementOutput=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageOutput,20,0,0);replacedScene.addEntity(replacementOutput);
+        lateReply(true,semicolonPath,{});check(originFinished && !originOK && replacementOutput->getOutputImagePath().empty(),"late result was attached to replacement node");
         return 0;
     } catch(const std::exception& e) { std::cerr<<e.what()<<'\n';return 1; }
 }

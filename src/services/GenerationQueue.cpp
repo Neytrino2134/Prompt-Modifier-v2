@@ -15,7 +15,7 @@ namespace Services {
 namespace {
 QJsonObject encode(const GenerationTask& t) {
     return {{"id",t.id},{"node",t.node},{"model",t.model},{"kind",t.kind},{"prompt",t.prompt},
-        {"output",t.output},{"error",t.error},{"state",int(t.state)},{"owner",t.owner},{"frame",t.frame},{"generationToken",t.generationToken},
+        {"output",t.output},{"error",t.error},{"state",int(t.state)},{"owner",t.owner},{"frame",t.frame},{"generationToken",t.generationToken},{"provider",t.provider},{"resourceGroup",t.resourceGroup},
         {"created",t.created.toString(Qt::ISODateWithMs)}, {"started",t.started.toString(Qt::ISODateWithMs)},
         {"finished",t.finished.toString(Qt::ISODateWithMs)}};
 }
@@ -24,6 +24,7 @@ GenerationTask decode(const QJsonObject& o) {
     t.id=o["id"].toString(); t.node=o["node"].toString(); t.model=o["model"].toString();
     t.kind=o["kind"].toString(); t.prompt=o["prompt"].toString(); t.output=o["output"].toString(); t.error=o["error"].toString();
     t.owner=o["owner"].toString();t.frame=o["frame"].toInt();t.generationToken=o["generationToken"].toString();
+    t.provider=o["provider"].toString("gemini");t.resourceGroup=o["resourceGroup"].toString();
     const int s=o["state"].toInt(int(TaskState::Interrupted));
     t.state=s>=0 && s<=int(TaskState::Interrupted) ? TaskState(s) : TaskState::Interrupted;
     t.created=QDateTime::fromString(o["created"].toString(),Qt::ISODateWithMs);
@@ -58,18 +59,25 @@ QString GenerationQueue::enqueue(GenerationTask t, Work work, Done consumer) {
     persist(); emit changed(); pump(); return id;
 }
 void GenerationQueue::setConcurrency(int n) { m_limit=std::clamp(n,1,8); persist(); emit changed(); pump(); }
+void GenerationQueue::setResourceConcurrency(const QString& group,int limit) {
+    if(group.isEmpty())return;
+    m_resourceLimits[group]=std::clamp(limit,1,8);persist();emit changed();pump();
+}
 void GenerationQueue::pump() {
     if(m_scheduled) return;
     m_scheduled=true;
     QTimer::singleShot(0,this,[this] {
         m_scheduled=false;
         int running=0;
-        for(const auto& t:m_tasks) if(t.state==TaskState::Running) ++running;
+        QHash<QString,int> resources;
+        for(const auto& t:m_tasks) if(t.state==TaskState::Running) {++running;if(!t.resourceGroup.isEmpty())++resources[t.resourceGroup];}
         QStringList start;
         for(auto& t:m_tasks) {
             if(running>=m_limit) break;
             if(t.state!=TaskState::Queued || !m_pending.contains(t.id)) continue;
+            if(!t.resourceGroup.isEmpty() && resources.value(t.resourceGroup)>=m_resourceLimits.value(t.resourceGroup,1))continue;
             t.state=TaskState::Running; t.started=QDateTime::currentDateTimeUtc(); start<<t.id; ++running;
+            if(!t.resourceGroup.isEmpty())++resources[t.resourceGroup];
         }
         if(!start.isEmpty()) { persist(); emit changed(); }
         for(const auto& id:start) {
@@ -113,7 +121,8 @@ void GenerationQueue::persist() {
     QJsonArray tasks,history;
     for(const auto& t:m_tasks) tasks.append(encode(t));
     for(const auto& t:m_history) history.append(encode(t));
-    const QByteArray data=QJsonDocument(QJsonObject{{"version",1},{"concurrency",m_limit},{"tasks",tasks},{"history",history}}).toJson(QJsonDocument::Compact);
+    QJsonObject resources;for(auto i=m_resourceLimits.begin();i!=m_resourceLimits.end();++i)resources[i.key()]=i.value();
+    const QByteArray data=QJsonDocument(QJsonObject{{"version",1},{"concurrency",m_limit},{"resourceLimits",resources},{"tasks",tasks},{"history",history}}).toJson(QJsonDocument::Compact);
     QSaveFile f(m_path);
     if(!f.open(QIODevice::WriteOnly) || f.write(data)!=data.size() || !f.commit()) emit storageError("Cannot save generation journal: "+f.errorString());
 }
@@ -121,6 +130,7 @@ void GenerationQueue::load() {
     QFile f(m_path); if(!f.open(QIODevice::ReadOnly)) return;
     const auto doc=QJsonDocument::fromJson(f.readAll()); if(!doc.isObject() || doc.object()["version"].toInt()!=1) return;
     const auto o=doc.object(); m_limit=std::clamp(o["concurrency"].toInt(2),1,8);
+    const auto resources=o["resourceLimits"].toObject();for(auto i=resources.begin();i!=resources.end();++i)m_resourceLimits[i.key()]=std::clamp(i.value().toInt(1),1,8);
     for(const auto& v:o["tasks"].toArray()) {
         auto t=decode(v.toObject()); if(t.id.isEmpty()) continue;
         if(!terminal(t.state)) { t.state=TaskState::Interrupted; t.error="Application restarted; request was not automatically repeated."; t.finished=QDateTime::currentDateTimeUtc(); }

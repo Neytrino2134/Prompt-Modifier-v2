@@ -3,6 +3,7 @@
 #include "AudioService.h"
 #include "TripoClient.h"
 #include "ImageEditorPlan.h"
+#include "ImageExecutionService.h"
 #include <QUuid>
 #include <queue>
 #include <set>
@@ -145,8 +146,10 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
     PortValue relayValue;bool hasRelayValue=false;
 
     EditorInputs editorInputs;
-    for (const auto& pair : scene.getAllConnections()) {
-        const auto& conn = pair.second;
+    std::vector<std::shared_ptr<Canvas::ConnectionEntity>> upstream;
+    for(const auto& [id,connection]:scene.getAllConnections())if(connection && connection->getToNodeId()==nodeId)upstream.push_back(connection);
+    std::sort(upstream.begin(),upstream.end(),[](const auto& a,const auto& b){return a->getId()<b->getId();});
+    for (const auto& conn : upstream) {
         if (conn && conn->getToNodeId() == nodeId && m_nodeOutputs.find(conn->getFromNodeId()) != m_nodeOutputs.end()) {
             const auto port=m_portOutputs.find({conn->getFromNodeId(),conn->getFromPortId()});
             const auto& value=port==m_portOutputs.end()?m_nodeOutputs[conn->getFromNodeId()]:port->second;
@@ -465,45 +468,48 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             m_isRunning=false;m_completion={};emit stepCompleted(title,false);emit pipelineFinished(false,plan.error);if(onComplete)onComplete(false,plan.error);return;
         }
         m_activeEditorNode=node;node->setGenerating(true);const auto generationToken=QUuid::createUuid().toString(QUuid::WithoutBraces);node->setProperty("generation_token",generationToken.toStdString());
-        auto remaining=std::make_shared<int>(int(plan.frames.size()));auto error=std::make_shared<QString>();
+        auto error=std::make_shared<QString>();
         const auto run=m_runVersion;const auto lifetime=scene.lifetime();
-        for(const auto& frame:plan.frames){
-            auto request=frame.request;request.generationToken=generationToken;node->setProperty("frame_status_"+std::to_string(frame.index),"queued");
-            const auto id=GeminiClient::instance().submitImage(request,
-                [this,&scene,index,nodeId,title,onComplete,weak=std::weak_ptr<Canvas::NodeEntity>(node),run,lifetime,remaining,error,frameIndex=frame.index](bool success,const QString& path,const QString& message){
+        for(const auto& frame:plan.frames)node->setProperty("frame_status_"+std::to_string(frame.index),"queued");
+        m_activeEditorTasks=ImageExecutionService::instance().submitFrames(plan.frames,generationToken,
+                [this,&scene,nodeId,title,weak=std::weak_ptr<Canvas::NodeEntity>(node),run,lifetime,error,generationToken](int frameIndex,bool success,const QString& path,const QString& message){
                     if(run!=m_runVersion)return;
-                    auto n=weak.lock();const bool valid=!lifetime.expired() && n && scene.getEntity(nodeId)==n;
+                    auto n=weak.lock();const bool valid=!lifetime.expired() && n && scene.getEntity(nodeId)==n && QString::fromStdString(n->getProperty("generation_token",""))==generationToken;
                     if(!valid && error->isEmpty())*error="Canvas changed during editor generation.";
                     if(valid){
-                        n->setProperty("frame_status_"+std::to_string(frameIndex),success?"done":"failed");n->setProperty("frame_error_"+std::to_string(frameIndex),message.toStdString());
+                        n->setProperty("frame_status_"+std::to_string(frameIndex),success?"done":(message=="Cancelled"?"cancelled":"failed"));n->setProperty("frame_error_"+std::to_string(frameIndex),message.toStdString());
                         if(success){auto outputs=n->getEditorOutputImages();if(frameIndex>=int(outputs.size()))outputs.resize(frameIndex+1);outputs[frameIndex]=path.toStdString();n->setEditorOutputImages(outputs);n->setOutputImagePath(path.toStdString());n->addHistoryOutput(path.toStdString());}
                         else if(error->isEmpty())*error=message.isEmpty()?"Editor frame failed: "+title:message;
                     }
-                    if(--*remaining!=0)return;
-                    m_activeEditorTasks.clear();m_activeEditorNode.reset();if(n){n->setGenerating(false);n->setProperty("active_task_ids","");}
+                },[this,&scene,index,nodeId,title,onComplete,weak=std::weak_ptr<Canvas::NodeEntity>(node),run,lifetime,error,generationToken](const FrameRunSummary& summary){
+                    if(run!=m_runVersion)return;
+                    auto n=weak.lock();const bool valid=!lifetime.expired() && n && scene.getEntity(nodeId)==n && QString::fromStdString(n->getProperty("generation_token",""))==generationToken;
+                    if(!valid && error->isEmpty())*error="Canvas changed during editor generation.";
+                    if(!summary.success() && error->isEmpty())*error=summary.error;
+                    m_activeEditorTasks.clear();m_activeEditorNode.reset();if(valid){n->setGenerating(false);n->setProperty("active_task_ids","");}
                     if(!error->isEmpty()){m_isRunning=false;m_completion={};emit stepCompleted(title,false);emit pipelineFinished(false,*error);if(onComplete)onComplete(false,*error);return;}
                     QStringList paths;for(const auto& output:n->getEditorOutputImages())paths<<QString::fromStdString(output);
                     m_nodeOutputs[nodeId]=PortValue::images(paths);emit stepCompleted(title,true);processNextNode(scene,index+1,onComplete);
                 });
-            m_activeEditorTasks<<id;
-        }
         node->setProperty("active_task_ids",m_activeEditorTasks.join(';').toStdString());
     } else if (kind == Canvas::NodeKind::ImageOutput) {
         ImageRequest request;request.prompt=incomingText;request.model=QString::fromStdString(node->getModel());
         request.aspectRatio=QString::fromStdString(node->getAspectRatio());request.resolution=QString::fromStdString(node->getResolution());request.nodeTitle=title;
-        m_activeImageTask=GeminiClient::instance().submitImage(request,
-            [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& savedPath, const QString& /*err*/) {
+        request.owner=m_documentId+":"+QString::number(nodeId);request.generationToken=QUuid::createUuid().toString(QUuid::WithoutBraces);node->setProperty("generation_token",request.generationToken.toStdString());
+        m_activeImageTask=ImageExecutionService::instance().submit(request,
+            [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion, weak=std::weak_ptr<Canvas::NodeEntity>(node), generationToken=request.generationToken](bool success, const QString& savedPath, const QString& error) {
                 if(run!=m_runVersion) return;
-                if(token.expired() || !success) {
+                auto origin=weak.lock();
+                const bool valid=!token.expired() && origin && scene.getEntity(nodeId)==origin && QString::fromStdString(origin->getProperty("generation_token",""))==generationToken;
+                if(!valid || !success) {
                     m_isRunning=false; m_completion={};
-                    const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
+                    const QString message=!valid?"Generation origin changed during execution.":("Node failed: "+title+". "+error);
                     emit stepCompleted(title,false); emit pipelineFinished(false,message);
                     if(onComplete) onComplete(false,message); return;
                 }
                 if (success) {
                     m_nodeOutputs[nodeId] = PortValue::images({savedPath});
-                    auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
-                    if (n) n->setOutputImagePath(savedPath.toStdString());
+                    origin->setOutputImagePath(savedPath.toStdString());
                 }
                 emit stepCompleted(title, success);
                 processNextNode(scene, index + 1, onComplete);

@@ -277,6 +277,8 @@ All milestones start unchecked. Execute prerequisites in order; keep a runnable 
 
 Operation Jump #2 progress is recorded in [STATUS.md](D:/Projects/Prompt-Modifier-v2/docs/comfyui/STATUS.md). An isolated native HTTP client/runner is used to verify the requested Qwen execution early; it is not a replacement for P02–P05 or the native Workflow node. P00/P01 are verified, P02 and the protocol prototype are in progress. The first real Qwen execution completed and its downloaded original matches the server SHA-256.
 
+The next checkpoint implements shared image dispatch/frame aggregation for direct canvas and graph execution, plus scheduler resource-group limits. P03/P04 remain in progress: immutable planning of the entire graph, shared result projection and the production Comfy scheduler adapter are still required. Eight regression/protocol suites now pass; do not equate the shared facade with completion of every P03 gate.
+
 ### P00 — Freeze contracts and establish fixtures
 
 Dependencies: none.

@@ -13,8 +13,8 @@ Implement the Comfy preparation plan, with the paired Qwen Image 2.1 image-edit 
 | P00 contracts / fixtures | Verified | CONTRACT_INVENTORY.md, unchanged user workflow pair, binding manifest, protocol scenarios and regression baseline |
 | P01 provider-neutral image request | Verified at initial checkpoint | Request/capabilities/error types in core; planner/processing/Batch headers no longer include GeminiClient; previous 6 suites plus Comfy protocol passed |
 | P02 typed values / assets | InProgress | Core PortValue and original-byte AssetStore; graph image collections no longer use semicolon delimiters; native persisted port-type registry, reference tracking and broader history/direct boundary migration remain |
-| P03 unified execution | NotStarted | Direct canvas and graph orchestration still need an immutable shared execution service |
-| P04 scheduling / durable jobs | InProgress, isolated prototype | Comfy client journal exists; common scheduler integration and profile/resource admission are not done |
+| P03 unified execution | InProgress; image dispatch/frame lifecycle verified | Canvas and graph Image Output/Editor share ImageExecutionService, immutable queued requests and frame aggregation. Full graph snapshot, upstream closure, deferred dependencies and centralized result projection remain |
+| P04 scheduling / durable jobs | InProgress | Scheduler now persists provider/resource identity and independent resource concurrency. Comfy journal remains isolated; production adapter and cancellation acknowledgement/recovery integration remain |
 | P05 workflow documents | NotStarted | Existing native/React documents are preserved; workflow-aware schema is pending |
 | P06 Comfy transport | InProgress | HTTP submit/history/view/scoped cancellation, discovery probe, multi-output retrieval and protocol fixtures; WebSockets/uploader/full error contracts pending |
 | P07 workflow node | NotStarted | Command-line runner exists for transport acceptance; native node and canvas UI are pending |
@@ -45,7 +45,20 @@ Transport work is an isolated protocol prototype supporting the user's requested
 1. Read Git state and this file; never assume a protocol prototype means native node UI is complete.
 2. Check `build-jump2/qwen-live/jobs.json` and the same remote UUID before submitting anything again. For ambiguous/paused/retrieval-failed jobs use `--resume`, not `--run`.
 3. Real Qwen completion/retrieval and the final 7-suite regression gates are closed for the isolated protocol prototype; do not repeat GPU generation unless new changes require it.
-4. Complete P02 typed port registry / original asset ownership, then P03 shared immutable execution and P04 scheduler adapter before building the native Workflow node. Current graph runtime propagates typed text/images; other value kinds are reserved contracts, not yet executing native ports.
+4. Complete P02 typed port registry / original asset ownership and P03 full graph planning; integrate the P04 Comfy scheduler adapter before building the native Workflow node. Current graph runtime propagates typed text/images; other value kinds are reserved contracts, not yet executing native ports.
 5. Keep deferred character/Pose, video, games and scripts outside this operation.
 
 See IMPLEMENTATION_PLAN.md for the complete gates and RUNNER.md for executable verification commands.
+
+## Shared image execution checkpoint (2026-10-05)
+
+- `ImageExecutionService` owns provider lookup, request normalization, queue admission and frame-group completion. Requests and provider handlers are copied at submission; queued work cannot drift when UI settings or registry entries change.
+- Editor frame/plan contracts moved into `core/execution/ImageExecutionPlan.h`, independent of canvas entities and networking. The dedicated execution suite links only Qt Core.
+- Direct canvas and graph Image Output/Editor use this service; Gemini `submitImage` is a compatibility facade. Existing Gemini transport and deferred Batch semantics remain intact.
+- Frame completion/failure/cancellation totals are computed centrally. Duplicate/late replies cannot complete a group twice; cancelling a frame set handles queued and running work.
+- Scheduler persists provider/resource identity and per-resource concurrency without renumbering legacy states or changing the existing global limit. A blocked local-GPU group does not block independent cloud admission. This is a preparation feature; Comfy is not registered as a production image provider yet.
+- Generation token/document owner now reach single-output queue journals too. Direct callbacks check the token; graph callbacks additionally check scene lifetime and the original node instance, preventing attachment to a replacement node with the same ID.
+- Graph input connections are ordered by connection ID, matching direct editor collection order.
+- Release and all **8/8 CTest suites** passed, including shared-image execution and actual graph node-replacement tests. The existing successful Qwen GPU run was not repeated because this slice changes the scheduler/common native execution, not the Comfy transport.
+
+Next concrete slice: full immutable graph snapshot/origin projection and the Comfy-to-common-scheduler adapter. Preserve the distinction between local stop and acknowledged remote cancellation; do not wire a remote cancel into the old immediate-cancel callback without handling acknowledgement and retained remote ownership.
