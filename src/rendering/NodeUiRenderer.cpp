@@ -7,6 +7,7 @@
 #include "canvas/CanvasTextController.h"
 #include "core/chat/ChatNodeState.h"
 #include "core/text/TextNodeStates.h"
+#include "core/sequence/SequenceNodeStates.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QFont>
@@ -2797,6 +2798,224 @@ QImage NodeUiRenderer::renderNodeImage(
             p.setBrush(grad);
             p.setPen(QPen(QColor(165, 180, 252), 1.5));
             p.drawEllipse(dotRect);
+            p.restore();
+            break;
+        }
+
+        case Canvas::NodeKind::PromptSequenceEditor: {
+            auto state = Core::Sequence::PromptSequenceEditorNodeState::fromNode(node);
+            float padX = 12.0f;
+            float totalW = nw;
+            float totalH = nh;
+            float boxW = totalW - 24.0f;
+
+            // 1. Top bar: Model toggle + Add Scene pill
+            float topBarY = contentY + 4.0f;
+            float topBarH = 26.0f;
+
+            // Model pill
+            QRectF modelPill(padX, topBarY, 80.0f, topBarH);
+            p.save();
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setBrush(QColor(30, 41, 59));
+            p.setPen(QPen(QColor(51, 65, 85), 1.0));
+            p.drawRoundedRect(modelPill, 4.0, 4.0);
+            p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
+            p.setPen(QColor(168, 85, 247));
+            p.drawText(modelPill, Qt::AlignCenter, state.model == "pro" ? "⭐ Pro" : "⚡ Flash");
+
+            // Add Scene pill
+            QRectF addScenePill(totalW - padX - 86.0f, topBarY, 86.0f, topBarH);
+            p.setBrush(QColor(30, 41, 59));
+            p.setPen(QPen(QColor(168, 85, 247, 180), 1.0));
+            p.drawRoundedRect(addScenePill, 4.0, 4.0);
+            p.setPen(QColor(226, 232, 240));
+            p.drawText(addScenePill, Qt::AlignCenter, "+ Add Scene");
+            p.restore();
+
+            // 2. Instructions text field
+            renderNodeTextField(p, node, "instructions", textController);
+
+            // 3. Middle scenes list / cards
+            float scenesY = contentY + 34.0f + 46.0f + 8.0f;
+            float promptFieldY = totalH - 42.0f - 54.0f - 6.0f;
+            float scenesH = std::max(60.0f, promptFieldY - scenesY - 8.0f);
+
+            QRectF scenesRect(padX, scenesY, boxW, scenesH);
+            p.save();
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setBrush(QColor(15, 23, 42));
+            p.setPen(QPen(QColor(30, 41, 59), 1.0));
+            p.drawRoundedRect(scenesRect, 6.0, 6.0);
+
+            // Draw up to 3 scene rows
+            float rowH = 26.0f;
+            int numScenes = static_cast<int>(state.sourcePrompts.size());
+            for (int i = 0; i < std::min(numScenes, 3); ++i) {
+                const auto& item = state.sourcePrompts[i];
+                QRectF rowRect(padX + 4.0f, scenesY + 4.0f + i * (rowH + 3.0f), boxW - 8.0f, rowH);
+                bool isSel = (i == state.selectedFrameIndex);
+
+                p.setBrush(isSel ? QColor(49, 46, 129, 180) : QColor(24, 32, 47));
+                p.setPen(QPen(isSel ? QColor(168, 85, 247) : QColor(51, 65, 85), isSel ? 1.5 : 1.0));
+                p.drawRoundedRect(rowRect, 4.0, 4.0);
+
+                // Badge [S1]
+                QRectF badgeRect(rowRect.left() + 4.0f, rowRect.top() + 3.0f, 36.0f, rowH - 6.0f);
+                p.setBrush(QColor(168, 85, 247, 80));
+                p.setPen(Qt::NoPen);
+                p.drawRoundedRect(badgeRect, 3.0, 3.0);
+                p.setFont(makeNodeFont(7.5f, QFont::Bold));
+                p.setPen(QColor(216, 180, 254));
+                p.drawText(badgeRect, Qt::AlignCenter, QString("S%1").arg(item.sceneNumber));
+
+                // Prompt preview text
+                QRectF textR(badgeRect.right() + 6.0f, rowRect.top(), rowRect.width() - 48.0f, rowH);
+                p.setFont(makeNodeFont(7.8f, QFont::Normal));
+                p.setPen(isSel ? QColor(248, 250, 252) : QColor(148, 163, 184));
+                QString promptSnippet = QString::fromStdString(item.prompt).replace("\n", " ");
+                QFontMetrics fm(p.font());
+                p.drawText(textR, Qt::AlignVCenter | Qt::AlignLeft, fm.elidedText(promptSnippet, Qt::ElideRight, int(textR.width())));
+            }
+            p.restore();
+
+            // 4. Selected scene prompt text field
+            renderNodeTextField(p, node, "content", textController);
+
+            // 5. Bottom action buttons
+            float btnY = totalH - 40.0f;
+            float btnH = 32.0f;
+            QRectF modifyBtn(padX, btnY, boxW - 84.0f, btnH);
+            p.save();
+            p.setRenderHint(QPainter::Antialiasing, true);
+            QLinearGradient modGrad(modifyBtn.topLeft(), modifyBtn.bottomRight());
+            modGrad.setColorAt(0.0, QColor(147, 51, 234));
+            modGrad.setColorAt(1.0, QColor(126, 34, 206));
+            p.setBrush(modGrad);
+            p.setPen(QPen(QColor(192, 132, 252), 1.0));
+            p.drawRoundedRect(modifyBtn, 5.0, 5.0);
+            p.setFont(makeNodeFont(8.5f, QFont::Bold));
+            p.setPen(Qt::white);
+            p.drawText(modifyBtn, Qt::AlignCenter, state.isModifying ? "⏳ Modifying..." : "✨ Modify Sequence");
+
+            QRectF copyBtn(totalW - padX - 78.0f, btnY, 78.0f, btnH);
+            p.setBrush(QColor(30, 41, 59));
+            p.setPen(QPen(QColor(51, 65, 85), 1.0));
+            p.drawRoundedRect(copyBtn, 5.0, 5.0);
+            p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
+            p.setPen(QColor(226, 232, 240));
+            p.drawText(copyBtn, Qt::AlignCenter, "📋 Copy");
+            p.restore();
+            break;
+        }
+
+        case Canvas::NodeKind::ImageSequenceGenerator: {
+            auto state = Core::Sequence::ImageSequenceGeneratorNodeState::fromNode(node);
+            float padX = 12.0f;
+            float totalW = nw;
+            float totalH = nh;
+            float boxW = totalW - 24.0f;
+
+            // 1. Top Frame Preview Slot
+            float imgAreaH = 150.0f;
+            QRectF imgBox(padX, contentY + 4.0f, boxW, imgAreaH);
+            p.save();
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setBrush(QColor(15, 23, 42));
+            p.setPen(QPen(QColor(30, 41, 59), 1.0));
+            p.drawRoundedRect(imgBox, 6.0, 6.0);
+
+            int curIdx = state.selectedFrameIndex;
+            std::string currentPath;
+            if (curIdx >= 0 && curIdx < static_cast<int>(state.frames.size())) {
+                currentPath = state.frames[curIdx].imagePath;
+            }
+
+            if (!currentPath.empty() && QFile::exists(QString::fromStdString(currentPath))) {
+                QImage previewImg(QString::fromStdString(currentPath));
+                if (!previewImg.isNull()) {
+                    QImage scaled = previewImg.scaled(imgBox.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                    QRectF drawRect(
+                        imgBox.center().x() - scaled.width() * 0.5f,
+                        imgBox.center().y() - scaled.height() * 0.5f,
+                        scaled.width(), scaled.height()
+                    );
+                    p.drawImage(drawRect, scaled);
+                }
+            } else {
+                p.setFont(makeNodeFont(9.0f, QFont::Normal));
+                p.setPen(QColor(100, 116, 139));
+                QString msg = state.frames.empty()
+                    ? "No frames configured"
+                    : QString("Frame %1: No image rendered yet").arg(curIdx + 1);
+                p.drawText(imgBox, Qt::AlignCenter, msg);
+            }
+
+            // Frame badge at top-left of image box
+            if (!state.frames.empty()) {
+                QRectF badgeRect(imgBox.left() + 6.0f, imgBox.top() + 6.0f, 90.0f, 20.0f);
+                p.setBrush(QColor(0, 0, 0, 160));
+                p.setPen(QPen(QColor(225, 29, 72, 200), 1.0));
+                p.drawRoundedRect(badgeRect, 3.0, 3.0);
+                p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
+                p.setPen(QColor(254, 205, 211));
+                p.drawText(badgeRect, Qt::AlignCenter, QString("🎬 Frame %1 / %2").arg(curIdx + 1).arg(state.frames.size()));
+            }
+            p.restore();
+
+            // 2. Frame Scrubber / Carousel
+            float scrubY = imgBox.bottom() + 6.0f;
+            float scrubH = 34.0f;
+            QRectF scrubRect(padX, scrubY, boxW, scrubH);
+            p.save();
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setBrush(QColor(24, 32, 47));
+            p.setPen(QPen(QColor(39, 49, 66), 1.0));
+            p.drawRoundedRect(scrubRect, 5.0, 5.0);
+
+            float chipW = 28.0f;
+            float chipH = 24.0f;
+            int maxChips = std::min(static_cast<int>(state.frames.size()), 8);
+            for (int i = 0; i < maxChips; ++i) {
+                QRectF chip(scrubRect.left() + 6.0f + i * (chipW + 5.0f), scrubRect.top() + 5.0f, chipW, chipH);
+                bool isSel = (i == curIdx);
+                bool hasImg = !state.frames[i].imagePath.empty();
+
+                p.setBrush(isSel ? QColor(225, 29, 72) : (hasImg ? QColor(51, 65, 85) : QColor(30, 41, 59)));
+                p.setPen(QPen(isSel ? QColor(254, 205, 211) : QColor(71, 85, 105), isSel ? 1.5 : 1.0));
+                p.drawRoundedRect(chip, 3.0, 3.0);
+                p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
+                p.setPen(isSel ? Qt::white : QColor(203, 213, 225));
+                p.drawText(chip, Qt::AlignCenter, QString::number(i + 1));
+            }
+            p.restore();
+
+            // 3. Prompt text field for selected frame
+            renderNodeTextField(p, node, "content", textController);
+
+            // 4. Bottom action controls
+            float bottomY = totalH - 40.0f;
+            float btnH = 32.0f;
+            QRectF genBtn(padX, bottomY, boxW - 84.0f, btnH);
+            p.save();
+            p.setRenderHint(QPainter::Antialiasing, true);
+            QLinearGradient genGrad(genBtn.topLeft(), genBtn.bottomRight());
+            genGrad.setColorAt(0.0, QColor(225, 29, 72));
+            genGrad.setColorAt(1.0, QColor(190, 18, 60));
+            p.setBrush(genGrad);
+            p.setPen(QPen(QColor(251, 113, 133), 1.0));
+            p.drawRoundedRect(genBtn, 5.0, 5.0);
+            p.setFont(makeNodeFont(8.5f, QFont::Bold));
+            p.setPen(Qt::white);
+            p.drawText(genBtn, Qt::AlignCenter, state.isGenerating ? "⏳ Generating..." : "▶️ Generate Sequence");
+
+            QRectF clearBtn(totalW - padX - 78.0f, bottomY, 78.0f, btnH);
+            p.setBrush(QColor(30, 41, 59));
+            p.setPen(QPen(QColor(51, 65, 85), 1.0));
+            p.drawRoundedRect(clearBtn, 5.0, 5.0);
+            p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
+            p.setPen(QColor(226, 232, 240));
+            p.drawText(clearBtn, Qt::AlignCenter, "🗑️ Clear");
             p.restore();
             break;
         }

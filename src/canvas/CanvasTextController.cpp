@@ -1,6 +1,7 @@
 #include "CanvasTextController.h"
 #include "core/chat/ChatNodeState.h"
 #include "core/text/TextNodeStates.h"
+#include "core/sequence/SequenceNodeStates.h"
 #include <QApplication>
 #include <QClipboard>
 #include <QTextBlock>
@@ -48,6 +49,9 @@ bool CanvasTextController::startEditing(
         if (node->getKind() == NodeKind::PromptProcessor) {
             auto state = Core::Text::PromptProcessorNodeState::fromNode(*node);
             initialText = QString::fromStdString(state.prompt);
+        } else if (node->getKind() == NodeKind::PromptSequenceEditor) {
+            auto state = Core::Sequence::PromptSequenceEditorNodeState::fromNode(*node);
+            initialText = QString::fromStdString(state.instruction);
         } else {
             initialText = QString::fromStdString(node->getProperty("instructions", ""));
         }
@@ -91,6 +95,18 @@ bool CanvasTextController::startEditing(
         } else if (node->getKind() == NodeKind::Note) {
             auto state = Core::Text::NoteNodeState::fromNode(*node);
             initialText = QString::fromStdString(state.text);
+        } else if (node->getKind() == NodeKind::PromptSequenceEditor) {
+            auto state = Core::Sequence::PromptSequenceEditorNodeState::fromNode(*node);
+            int idx = state.selectedFrameIndex;
+            if (idx >= 0 && idx < static_cast<int>(state.sourcePrompts.size())) {
+                initialText = QString::fromStdString(state.sourcePrompts[idx].prompt);
+            }
+        } else if (node->getKind() == NodeKind::ImageSequenceGenerator) {
+            auto state = Core::Sequence::ImageSequenceGeneratorNodeState::fromNode(*node);
+            int idx = state.selectedFrameIndex;
+            if (idx >= 0 && idx < static_cast<int>(state.frames.size())) {
+                initialText = QString::fromStdString(state.frames[idx].prompt);
+            }
         } else {
             initialText = QString::fromStdString(node->getContentText());
         }
@@ -172,6 +188,10 @@ void CanvasTextController::flushToNode(CanvasScene& scene) {
             auto state = Core::Text::PromptProcessorNodeState::fromNode(*node);
             state.prompt = currentText.toStdString();
             state.saveToNode(*node);
+        } else if (node->getKind() == NodeKind::PromptSequenceEditor) {
+            auto state = Core::Sequence::PromptSequenceEditorNodeState::fromNode(*node);
+            state.instruction = currentText.toStdString();
+            state.saveToNode(*node);
         } else {
             node->setProperty("instructions", currentText.toStdString());
         }
@@ -229,6 +249,20 @@ void CanvasTextController::flushToNode(CanvasScene& scene) {
             auto state = Core::Text::NoteNodeState::fromNode(*node);
             state.text = currentText.toStdString();
             state.saveToNode(*node);
+        } else if (node->getKind() == NodeKind::PromptSequenceEditor) {
+            auto state = Core::Sequence::PromptSequenceEditorNodeState::fromNode(*node);
+            int idx = state.selectedFrameIndex;
+            if (idx >= 0 && idx < static_cast<int>(state.sourcePrompts.size())) {
+                state.sourcePrompts[idx].prompt = currentText.toStdString();
+                state.saveToNode(*node);
+            }
+        } else if (node->getKind() == NodeKind::ImageSequenceGenerator) {
+            auto state = Core::Sequence::ImageSequenceGeneratorNodeState::fromNode(*node);
+            int idx = state.selectedFrameIndex;
+            if (idx >= 0 && idx < static_cast<int>(state.frames.size())) {
+                state.frames[idx].prompt = currentText.toStdString();
+                state.saveToNode(*node);
+            }
         } else {
             node->setContentText(currentText.toStdString());
         }

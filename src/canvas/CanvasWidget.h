@@ -153,6 +153,10 @@ private:
     void handleDataReaderMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
     void triggerDataReaderRun(const std::shared_ptr<Canvas::NodeEntity>& node);
     void handleNoteMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
+    void handlePromptSequenceEditorMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
+    void triggerPromptSequenceModify(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void handleImageSequenceGeneratorMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
+    void triggerImageSequenceGenerate(const std::shared_ptr<Canvas::NodeEntity>& node);
 
     // Core Canvas components
     Canvas::CanvasCamera m_camera;

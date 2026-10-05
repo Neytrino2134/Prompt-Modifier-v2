@@ -82,6 +82,12 @@ DirectX::XMFLOAT4 NodeEntity::getDefaultHeaderColor(NodeKind kind) {
     if (kind == NodeKind::RerouteDot) {
         return {0.388f, 0.400f, 0.945f, 1.0f}; // Indigo #6366f1
     }
+    if (kind == NodeKind::PromptSequenceEditor) {
+        return {0.659f, 0.333f, 0.969f, 1.0f}; // Purple/Fuchsia #a855f7
+    }
+    if (kind == NodeKind::ImageSequenceGenerator) {
+        return {0.882f, 0.282f, 0.545f, 1.0f}; // Rose #e11d48
+    }
     // Unified dark slate / grey header matching the original design
     return {0.18f, 0.22f, 0.29f, 1.0f};
 }

@@ -8,6 +8,7 @@
 #include "canvas/CanvasTextController.h"
 #include "core/chat/ChatNodeState.h"
 #include "core/text/TextNodeStates.h"
+#include "core/sequence/SequenceNodeStates.h"
 
 void testNodeLayoutGeometry() {
     std::cout << "[Test] testNodeLayoutGeometry..." << std::endl;
@@ -85,6 +86,19 @@ void testNodeLayoutGeometry() {
     auto nodeReroute = Canvas::NodeFactory::createRerouteDotNode(10, 0.0f, 0.0f);
     auto rerouteFields = Canvas::NodeLayout::getTextFields(*nodeReroute);
     assert(rerouteFields.empty());
+
+    // PromptSequenceEditor node layout (2 fields: instructions, content)
+    auto nodeSeqEdit = Canvas::NodeFactory::createPromptSequenceEditorNode(11, 0.0f, 0.0f);
+    auto seqEditFields = Canvas::NodeLayout::getTextFields(*nodeSeqEdit);
+    assert(seqEditFields.size() == 2);
+    assert(seqEditFields[0].fieldKey == "instructions");
+    assert(seqEditFields[1].fieldKey == "content");
+
+    // ImageSequenceGenerator node layout (1 field: content)
+    auto nodeImgSeq = Canvas::NodeFactory::createImageSequenceGeneratorNode(12, 0.0f, 0.0f);
+    auto imgSeqFields = Canvas::NodeLayout::getTextFields(*nodeImgSeq);
+    assert(imgSeqFields.size() == 1);
+    assert(imgSeqFields[0].fieldKey == "content");
 
     std::cout << "  -> PASSED" << std::endl;
 }
@@ -399,6 +413,87 @@ void testTextProcessingNodesEditorAndState() {
     std::cout << "  -> PASSED" << std::endl;
 }
 
+void testSequenceNodesEditorAndState() {
+    std::cout << "[Test] testSequenceNodesEditorAndState..." << std::endl;
+    Canvas::CanvasScene scene;
+    Canvas::CanvasTextController controller;
+
+    // 1. PromptSequenceEditor
+    auto seqNode = Canvas::NodeFactory::createPromptSequenceEditorNode(201, 0.0f, 0.0f);
+    scene.addEntity(seqNode);
+
+    // Edit instructions
+    bool editSeqInstrOk = controller.startEditing(scene, 201, "instructions");
+    assert(editSeqInstrOk);
+    controller.selectAll();
+    QKeyEvent keySeqInstr(QEvent::KeyPress, Qt::Key_I, Qt::NoModifier, "Color grade with vivid cyberpunk neon");
+    controller.handleKeyPress(scene, &keySeqInstr);
+    controller.finishEditing(scene);
+
+    auto seqState = Core::Sequence::PromptSequenceEditorNodeState::fromNode(*seqNode);
+    assert(seqState.instruction == "Color grade with vivid cyberpunk neon");
+
+    // Edit selected scene prompt (default scene index 0)
+    bool editSeqPromptOk = controller.startEditing(scene, 201, "content");
+    assert(editSeqPromptOk);
+    controller.selectAll();
+    QKeyEvent keySeqPrompt(QEvent::KeyPress, Qt::Key_P, Qt::NoModifier, "Close up on cybernetic eye reflection");
+    controller.handleKeyPress(scene, &keySeqPrompt);
+    controller.finishEditing(scene);
+
+    seqState = Core::Sequence::PromptSequenceEditorNodeState::fromNode(*seqNode);
+    assert(!seqState.sourcePrompts.empty());
+    assert(seqState.sourcePrompts[0].prompt == "Close up on cybernetic eye reflection");
+
+    // Switch selected scene to index 1 and edit prompt
+    seqState.selectedFrameIndex = 1;
+    seqState.saveToNode(*seqNode);
+
+    bool editSeqPrompt2Ok = controller.startEditing(scene, 201, "content");
+    assert(editSeqPrompt2Ok);
+    controller.selectAll();
+    QKeyEvent keySeqPrompt2(QEvent::KeyPress, Qt::Key_P, Qt::NoModifier, "Wide aerial drone shot over the glowing mega-city");
+    controller.handleKeyPress(scene, &keySeqPrompt2);
+    controller.finishEditing(scene);
+
+    seqState = Core::Sequence::PromptSequenceEditorNodeState::fromNode(*seqNode);
+    assert(seqState.sourcePrompts.size() >= 2);
+    assert(seqState.sourcePrompts[1].prompt == "Wide aerial drone shot over the glowing mega-city");
+
+    // 2. ImageSequenceGenerator
+    auto imgSeqNode = Canvas::NodeFactory::createImageSequenceGeneratorNode(202, 0.0f, 0.0f);
+    scene.addEntity(imgSeqNode);
+
+    // Edit selected frame prompt (default frame index 0)
+    bool editImgSeqPromptOk = controller.startEditing(scene, 202, "content");
+    assert(editImgSeqPromptOk);
+    controller.selectAll();
+    QKeyEvent keyImgSeqPrompt(QEvent::KeyPress, Qt::Key_F, Qt::NoModifier, "Cinematic shot of hero standing in the rain");
+    controller.handleKeyPress(scene, &keyImgSeqPrompt);
+    controller.finishEditing(scene);
+
+    auto imgSeqState = Core::Sequence::ImageSequenceGeneratorNodeState::fromNode(*imgSeqNode);
+    assert(!imgSeqState.frames.empty());
+    assert(imgSeqState.frames[0].prompt == "Cinematic shot of hero standing in the rain");
+
+    // Switch selected frame to index 1 and edit prompt
+    imgSeqState.selectedFrameIndex = 1;
+    imgSeqState.saveToNode(*imgSeqNode);
+
+    bool editImgSeqPrompt2Ok = controller.startEditing(scene, 202, "content");
+    assert(editImgSeqPrompt2Ok);
+    controller.selectAll();
+    QKeyEvent keyImgSeqPrompt2(QEvent::KeyPress, Qt::Key_F, Qt::NoModifier, "Dramatic close-up on neon reflection");
+    controller.handleKeyPress(scene, &keyImgSeqPrompt2);
+    controller.finishEditing(scene);
+
+    imgSeqState = Core::Sequence::ImageSequenceGeneratorNodeState::fromNode(*imgSeqNode);
+    assert(imgSeqState.frames.size() >= 2);
+    assert(imgSeqState.frames[1].prompt == "Dramatic close-up on neon reflection");
+
+    std::cout << "  -> PASSED" << std::endl;
+}
+
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
 
@@ -408,6 +503,7 @@ int main(int argc, char* argv[]) {
     testCanvasTextControllerInteraction();
     testGeminiChatEditorAndState();
     testTextProcessingNodesEditorAndState();
+    testSequenceNodesEditorAndState();
 
     std::cout << "All In-Node Text Editor tests PASSED successfully!" << std::endl;
     return 0;
