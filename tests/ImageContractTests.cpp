@@ -1332,6 +1332,10 @@ int main(int argc,char** argv) {
             done=false;ok=false;Services::GraphExecutionEngine::instance().executeGraph(scene,[&](bool success,const QString&){done=true;ok=success;});
             check(done && ok && modelViewer->getProperty("threed_model_url")=="cube","BatchPrepare mesh to ThreeDViewer contract failed");
 
+            state.activeViews.back=first[0];state.activeViews.left=second[0];state.mutedViews.front=true;state.saveToNode(*batch);
+            auto collectionViewer=Canvas::NodeFactory::createImageViewerNode(405,0,0);scene.addEntity(collectionViewer);scene.addConnection(401,"out_images",405,"in_image",Canvas::PortDataType::Image);
+            done=false;ok=false;Services::GraphExecutionEngine::instance().executeGraph(scene,[&](bool success,const QString&){done=true;ok=success;});
+            check(done && ok && collectionViewer->getGeneratedSlicePaths().size()==2 && collectionViewer->getImagePathA()==first[0].toStdString(),"BatchPrepare active image collection reduced to one view");
             Services::ImageRequest recipe;recipe.prompt="restore";recipe.model="test-model";recipe.provider="comfy-local";recipe.imageRoles["a"]={path};recipe.aspectRatio="16:9";recipe.providerOptions={{"serverUrl","http://localhost:8188"},{"workflow",QJsonObject{{"1",QJsonObject{{"class_type","SaveImage"}}}}},{"outputNodes",QJsonArray{"1"}}};
             auto editor=Canvas::NodeFactory::createImageEditorNode(403,0,0);Services::restoreImageRecipe(*editor,recipe.recipe());
             check(editor->getModel()=="test-model" && editor->getProperty("provider")=="comfy-local" && editor->getAspectRatio()=="16:9" && editor->getProperty("comfy_output_nodes")=="1","history recipe settings lost");

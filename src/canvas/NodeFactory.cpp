@@ -508,6 +508,8 @@ std::shared_ptr<NodeEntity> NodeFactory::createBatchPrepareNode(EntityId id, flo
     node->addOutputPort("out_back", "Back View", PortDataType::Image);
     node->addOutputPort("out_left", "Left View", PortDataType::Image);
     node->addOutputPort("out_right", "Right View", PortDataType::Image);
+    node->addOutputPort("out_image", "Primary Active View", PortDataType::Image);
+    node->addOutputPort("out_images", "All Active Views", PortDataType::Image);
     node->addOutputPort("out_multiview", "Multiview", PortDataType::Any);
     node->addOutputPort("out_mesh", "3D Mesh", PortDataType::Model3D);
     node->addOutputPort("out_zip", "Packs ZIP", PortDataType::Flow);

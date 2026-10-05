@@ -657,6 +657,9 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             const auto path=state.mutedViews.isMuted(key)?QString():state.activeViews.getView(key);
             views[key]=path;m_portOutputs[{nodeId,("out_"+key).toStdString()}]=PortValue::images(path.isEmpty()?QStringList():QStringList{path});
         }
+        QStringList allViews;for(const auto& key:{QString("front"),QString("back"),QString("left"),QString("right")})if(!views[key].toString().isEmpty())allViews<<views[key].toString();
+        const auto primary=!views["front"].toString().isEmpty()?views["front"].toString():!views["left"].toString().isEmpty()?views["left"].toString():!views["back"].toString().isEmpty()?views["back"].toString():views["right"].toString();
+        m_portOutputs[{nodeId,"out_images"}]=PortValue::images(allViews);m_portOutputs[{nodeId,"out_image"}]=PortValue::images(primary.isEmpty()?QStringList():QStringList{primary});
         auto multi=PortValue::typed(views);m_portOutputs[{nodeId,"out_multiview"}]=multi;m_nodeOutputs[nodeId]=multi;
         QString model;for(const auto& pack:state.packs)if(pack.id==state.activePackId)model=pack.modelUrl;
         m_portOutputs[{nodeId,"out_mesh"}]=model;
