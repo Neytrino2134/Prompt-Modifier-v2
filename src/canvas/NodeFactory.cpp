@@ -389,13 +389,24 @@ std::shared_ptr<NodeEntity> NodeFactory::createVideoEditorNode(EntityId id, floa
 
 std::shared_ptr<NodeEntity> NodeFactory::createThreeDGeneratorNode(EntityId id, float x, float y) {
     auto node = std::make_shared<NodeEntity>(
-        id, NodeKind::ThreeDGenerator, "3D Generation", Rect{x, y, 320.0f, 260.0f},
+        id, NodeKind::ThreeDGenerator, "3D Generation", Rect{x, y, 340.0f, 280.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::ThreeDGenerator)
     );
-    node->setContentText("Generate 3D Meshes (.obj / .glb) from text or reference images");
-    node->addInputPort("in_prompt", "Prompt / Reference", PortDataType::Text);
-    node->addInputPort("in_image", "Reference Image", PortDataType::Image);
-    node->addOutputPort("out_mesh", "3D Model Asset", PortDataType::Image);
+    node->setContentText("Generate 3D Meshes (.glb) from multiview or image");
+    node->setProperty("threed_mode", "multiview_to_3d");
+    node->setProperty("threed_model_version", "v2.5-20250123");
+    node->setProperty("threed_texture", "true");
+    node->setProperty("threed_texture_quality", "standard");
+    node->setProperty("threed_pbr", "true");
+    node->setProperty("threed_status", "idle");
+
+    node->addInputPort("in_front", "Front View (Required)", PortDataType::Image);
+    node->addInputPort("in_left", "Left View", PortDataType::Image);
+    node->addInputPort("in_back", "Back View", PortDataType::Image);
+    node->addInputPort("in_right", "Right View", PortDataType::Image);
+    node->addInputPort("in_prompt", "Prompt / Instructions", PortDataType::Text);
+    node->addOutputPort("out_mesh", "3D Model (.glb)", PortDataType::Image);
+    node->addOutputPort("out_rendered", "Turntable Render", PortDataType::Image);
     return node;
 }
 

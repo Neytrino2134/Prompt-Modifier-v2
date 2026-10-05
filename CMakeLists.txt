@@ -59,10 +59,14 @@ set(SOURCES
     src/services/PromptLibrary.cpp
     src/services/FrameExport.h
     src/services/FrameExport.cpp
+    src/services/TripoClient.h
+    src/services/TripoClient.cpp
     src/app/ImageEditorSettingsDialog.h
     src/app/ImageEditorSettingsDialog.cpp
     src/app/ImageEditorModal.h
     src/app/ImageEditorModal.cpp
+    src/app/ThreeDViewerModal.h
+    src/app/ThreeDViewerModal.cpp
     src/app/LeftToolsPanel.h
     src/app/LeftToolsPanel.cpp
     src/app/BottomNodeDock.h
@@ -168,6 +172,8 @@ if(BUILD_TESTING)
         src/app/ImageEditorSettingsDialog.cpp src/app/ImageEditorSettingsDialog.h
         src/app/PromptLibraryDialog.cpp src/app/PromptLibraryDialog.h
         src/app/ImageEditorModal.cpp src/app/ImageEditorModal.h
+        src/app/ThreeDViewerModal.cpp src/app/ThreeDViewerModal.h
+        src/services/TripoClient.cpp src/services/TripoClient.h
         src/services/GeminiClient.cpp src/services/GeminiClient.h
         src/services/GenerationQueue.cpp src/services/GenerationQueue.h
         src/services/BatchImageService.cpp src/services/BatchImageService.h

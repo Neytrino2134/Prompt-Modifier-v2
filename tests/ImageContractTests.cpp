@@ -16,6 +16,8 @@
 #include <QApplication>
 #include <QMouseEvent>
 #include "app/ImageEditorModal.h"
+#include "app/ThreeDViewerModal.h"
+#include "services/TripoClient.h"
 #include "canvas/EditorCanvasPaging.h"
 #include <QTemporaryDir>
 #include <QImage>
@@ -217,7 +219,40 @@ int main(int argc,char** argv) {
         QFile zip(zipPath);check(zip.open(QIODevice::ReadOnly),"ZIP read failed");const auto originalZip=zip.readAll();zip.close();
         check(!Services::exportFramesZip({{1,dir.path()+"/missing.png"}},zipPath).error.isEmpty(),"missing ZIP image accepted");zip.open(QIODevice::ReadOnly);check(zip.readAll()==originalZip,"failed ZIP replaced existing export");zip.close();
         check(Services::exportFramesFolder(selected,dir.path()).count==1 && Services::exportFramesFolder(selected,dir.path()).count==1,"folder collision did not preserve exports");
-        std::cout<<"PASS: mask/reference distinction, model config, Batch payload/key validation, missing assets, editor round trip, IDs, scene lifetime, frame planning, B references, output processing and metadata\n";
+        // 3D Pipeline & Tripo API Contract Tests
+        Services::TripoGenerateRequest tripoReq;
+        tripoReq.prompt = "cyberpunk hovercar";
+        tripoReq.pbr = true;
+        tripoReq.textureQuality = "detailed";
+        const auto payloadSingle = Services::TripoClient::buildImageToModelPayload("file_token_abc", tripoReq);
+        check(payloadSingle["type"].toString() == "image_to_model", "tripo single type mismatch");
+        check(payloadSingle["file"].toObject()["file_token"].toString() == "file_token_abc", "tripo file token mismatch");
+        check(payloadSingle["prompt"].toString() == "cyberpunk hovercar", "tripo prompt mismatch");
+        const auto payloadMulti = Services::TripoClient::buildMultiviewPayload({"tok_f", "tok_l", "tok_b", "tok_r"}, tripoReq);
+        check(payloadMulti["type"].toString() == "multiview_to_model", "tripo multi type mismatch");
+        check(payloadMulti["files"].toArray().size() == 4, "tripo files count mismatch");
+        QJsonObject okObj;
+        okObj["code"] = 0;
+        QJsonObject dataObj;
+        dataObj["task_id"] = "task_999";
+        dataObj["status"] = "success";
+        dataObj["progress"] = 100;
+        QJsonObject outputObj;
+        outputObj["model"] = "https://tripo3d.ai/mesh.glb";
+        outputObj["rendered_image"] = "https://tripo3d.ai/preview.webp";
+        dataObj["output"] = outputObj;
+        okObj["data"] = dataObj;
+        QString parseErr;
+        const auto res = Services::TripoClient::parseTaskResponse(okObj, &parseErr);
+        check(res.status == "success" && res.progress == 100 && res.output.modelUrl == "https://tripo3d.ai/mesh.glb" && res.output.renderedImageUrl == "https://tripo3d.ai/preview.webp", "parseTaskResponse success failed");
+        QJsonObject failObj;
+        failObj["code"] = 2001;
+        failObj["message"] = "Invalid API key";
+        const auto failRes = Services::TripoClient::parseTaskResponse(failObj, &parseErr);
+        check(failRes.status == "failed" && failRes.errorMessage.contains("Invalid API key"), "parseTaskResponse fail handling mismatch");
+        UI::ThreeDViewerModal viewerModal("https://tripo3d.ai/mesh.glb", dir.path() + "/preview.png");
+        check(viewerModal.modelPath() == "https://tripo3d.ai/mesh.glb", "ThreeDViewerModal modelPath mismatch");
+        std::cout<<"PASS: mask/reference distinction, model config, Batch payload/key validation, missing assets, editor round trip, IDs, scene lifetime, frame planning, B references, output processing, 3D Tripo pipeline, and metadata\n";
         return 0;
     } catch(const std::exception& e) { std::cerr<<e.what()<<'\n';return 1; }
 }

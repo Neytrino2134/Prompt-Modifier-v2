@@ -29,10 +29,10 @@ React types.ts содержит 27 NodeType. В C++ имеется отдель�
 | PROMPT_SANITIZER | Отсутствует явный C++ kind: перенести правила очистки и UI |
 | DATA_READER | Проверить форматы, порты/предпросмотр/ошибки |
 | VIDEO_EDITOR | Отложено |
-| MEDIA_VIEWER | Сверить image/3D разрешённые режимы; видео отложено |
+| MEDIA_VIEWER | Сверить image/3D разрешённые режимы; 3D viewer реализован в ThreeDViewerModal (open, export, background, copy url); видео отложено |
 | DATA_PROTECTION | Перенести реальную обработку данных, не считать UI выполнением |
 | POSE_CREATOR | Отложено |
-| THREE_D_GENERATOR | Новый React контракт; generation/batch preparation/viewer, mesh providers/jobs/assets ещё переносить |
+| THREE_D_GENERATOR | Tripo3D API клиент (image_to_model и multiview_to_model), upload/submit/poll/cancel, 4 ракурса ввода (front, left, back, right), ThreeDViewerModal (просмотр, экспорт, копирование, запуск в ОС, смена фона) реализованы и протестированы; batch preparation и mesh preview в ноде ещё дорабатывать |
 
 ## Общие подсистемы
 

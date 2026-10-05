@@ -16,6 +16,7 @@
 #include "../app/ImageEditorSettingsDialog.h"
 #include "../app/ImageViewerModal.h"
 #include "../app/ImageEditorModal.h"
+#include "../app/ThreeDViewerModal.h"
 #include "../app/StyledTooltip.h"
 #include "../app/Application.h"
 #include "../app/MainWindow.h"
@@ -3176,6 +3177,9 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
                         openImageViewerForNode(node);
                         return;
                     }
+                } else if (node->getKind() == Canvas::NodeKind::ThreeDGenerator) {
+                    openThreeDViewerForNode(node);
+                    return;
                 }
                 return;
             }
@@ -3236,6 +3240,23 @@ void CanvasWidget::openImageViewerForNode(std::shared_ptr<Canvas::NodeEntity> no
         dlg->raise();
         dlg->activateWindow();
     }
+}
+
+void CanvasWidget::openThreeDViewerForNode(std::shared_ptr<Canvas::NodeEntity> node) {
+    if (!node) return;
+    QString modelUrl = QString::fromStdString(node->getProperty("threed_model_url", ""));
+    if (modelUrl.isEmpty()) {
+        modelUrl = QString::fromStdString(node->getProperty("output_mesh_path", ""));
+    }
+    QString previewPath = QString::fromStdString(node->getOutputImagePath());
+    if (previewPath.isEmpty()) {
+        previewPath = QString::fromStdString(node->getImagePathA());
+    }
+    auto* dlg = new UI::ThreeDViewerModal(modelUrl, previewPath, this);
+    dlg->setAttribute(Qt::WA_DeleteOnClose);
+    dlg->show();
+    dlg->raise();
+    dlg->activateWindow();
 }
 
 void CanvasWidget::refreshAllNodes() {
