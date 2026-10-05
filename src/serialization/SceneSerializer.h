@@ -4,6 +4,7 @@
 #include "../canvas/CanvasCamera.h"
 #include <string>
 #include <QByteArray>
+#include <QJsonObject>
 
 namespace Serialization {
 
@@ -28,6 +29,12 @@ public:
 
     static bool deserializeFromByteArray(
         const QByteArray& data,
+        Canvas::CanvasScene& outScene,
+        Canvas::CanvasCamera& outCamera
+    );
+
+    static bool importReactCanvas(
+        const QJsonObject& reactCanvasObj,
         Canvas::CanvasScene& outScene,
         Canvas::CanvasCamera& outCamera
     );

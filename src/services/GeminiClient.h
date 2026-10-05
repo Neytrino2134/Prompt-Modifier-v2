@@ -55,6 +55,17 @@ public:
         std::function<void(bool success, const QString& result)> callback
     );
 
+    void analyzePromptStructure(
+        const QString& prompt,
+        bool softPrompt,
+        std::function<void(bool success, const QString& result)> callback
+    );
+
+    void sanitizePrompt(
+        const QString& prompt,
+        std::function<void(bool success, const QString& result)> callback
+    );
+
     void analyzeImage(
         const QString& imagePath,
         const QString& instruction,

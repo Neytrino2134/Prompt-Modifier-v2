@@ -425,8 +425,9 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     auto* cropBtn = createNodeBtn(IconType::CropPen, "Crop & Resize", Canvas::NodeKind::ImageAnalyzer, "Crop, Resize & Analysis");
     auto* promptProcBtn = createNodeBtn(IconType::Stack, "Prompt Processor", Canvas::NodeKind::PromptProcessor, "Enhance & process prompt");
     auto* promptAnaBtn = createNodeBtn(IconType::LetterA, "Prompt Analyzer", Canvas::NodeKind::PromptAnalyzer, "Token & sentiment analysis");
+    auto* promptSanBtn = createNodeBtn(IconType::LetterA, "Prompt Sanitizer", Canvas::NodeKind::PromptSanitizer, "Policy & safety prompt sanitizer");
     auto* moreProcBtn = createNodeBtn(IconType::MoreDots, "Translator", Canvas::NodeKind::Translator, "Multi-language translator");
-    addGroupWithSeparator(DockGroupType::Processing, "Processing", {imgEdBtn, cropBtn, promptProcBtn, promptAnaBtn, moreProcBtn}, mainLayout);
+    addGroupWithSeparator(DockGroupType::Processing, "Processing", {imgEdBtn, cropBtn, promptProcBtn, promptAnaBtn, promptSanBtn, moreProcBtn}, mainLayout);
 
     // 5. CHARACTER Group
     auto* charCardBtn = createNodeBtn(IconType::LetterA, "Character Card", Canvas::NodeKind::CharacterCard, "Define character traits & appearance");

@@ -60,6 +60,7 @@ private:
     void applyImageResult(const QString& document, quint64 nodeId, int frame, const QString& path, const QString& token);
     void restoreBatchResults();
     void restoreActiveGenerationState();
+    bool loadReactProject(const QByteArray& data);
     QString m_projectPath;
     void setupUI();
     void createMenus();

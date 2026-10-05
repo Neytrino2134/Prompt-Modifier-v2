@@ -3381,6 +3381,7 @@ void CanvasWidget::showContextMenu(const QPoint& screenPos, const Canvas::Point2
     procSub->addAction("📽️ Video Prompt Processor", [this, worldPos]() { spawnNode(Canvas::NodeKind::VideoPromptProcessor, worldPos); });
     procSub->addAction("🔍 Image Analyzer", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageAnalyzer, worldPos); });
     procSub->addAction("📊 Prompt Analyzer", [this, worldPos]() { spawnNode(Canvas::NodeKind::PromptAnalyzer, worldPos); });
+    procSub->addAction("🛡️ Prompt Sanitizer", [this, worldPos]() { spawnNode(Canvas::NodeKind::PromptSanitizer, worldPos); });
 
     // Character
     QMenu* charSub = addNodeMenu->addMenu("👤 Character Studio");

@@ -65,6 +65,8 @@ std::shared_ptr<NodeEntity> NodeFactory::createNode(
             return createNoteNode(id, worldX, worldY);
         case NodeKind::RerouteDot:
             return createRerouteDotNode(id, worldX, worldY);
+        case NodeKind::PromptSanitizer:
+            return createPromptSanitizerNode(id, worldX, worldY);
         default: {
             std::string title = customTitle.empty() ? NodeEntity::getNodeKindName(kind) : customTitle;
             auto node = std::make_shared<NodeEntity>(
@@ -452,6 +454,20 @@ std::shared_ptr<NodeEntity> NodeFactory::createRerouteDotNode(EntityId id, float
     node->setHeaderHeight(32.0f);
     node->addInputPort("in", "", dataType);
     node->addOutputPort("out", "", dataType);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createPromptSanitizerNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id,
+        NodeKind::PromptSanitizer,
+        "Prompt Sanitizer",
+        Rect{x, y, 280.0f, 180.0f},
+        NodeEntity::getDefaultHeaderColor(NodeKind::PromptSanitizer)
+    );
+    node->setContentText("Rewrites prompts for safety and compliance while preserving artistic style.");
+    node->addInputPort("in_prompt", "Source Prompt", PortDataType::Text);
+    node->addOutputPort("out_sanitized", "Sanitized Prompt", PortDataType::Text);
     return node;
 }
 

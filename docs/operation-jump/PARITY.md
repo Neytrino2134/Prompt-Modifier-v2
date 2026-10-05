@@ -12,22 +12,22 @@ React types.ts содержит 27 NodeType. В C++ имеется отдель�
 | VIDEO_PROMPT_PROCESSOR | Отложено с видео |
 | IMAGE_OUTPUT | Общая очередь подключена; Batch, metadata, история в узле, весь UI ещё сверить |
 | VIDEO_OUTPUT | Отложено |
-| PROMPT_ANALYZER | UI есть, специализированное выполнение ещё проверить/перенести |
+| PROMPT_ANALYZER | Реализовано структурированное разделение промпта (environment, characters, action, emotion, style, tokens, recommendations), интеграция в GeminiClient и GraphExecutionEngine |
 | CHARACTER_ANALYZER | Отложено |
 | CHARACTER_GENERATOR | Отложено |
 | CHARACTER_CARD | Отложено |
 | IMAGE_ANALYZER | Базовый vision запрос; структурированный результат/UI ещё перенести |
 | IMAGE_EDITOR | Высший приоритет. Общая очередь, план кадров A/B, панель frame prompts/settings, mask file, crop/aspect/metadata и Batch подключены; Canvas A/B/paging/drag/drop, modal masks/undo и preview cache подключены; persistent library/React catalog, ZIP selected/all и Undo настроек подключены; mask viewport zoom/pan/rectangle/gesture undo подключены; raster transform, цветные пометки (pencil/rectangle), палитра ColorPickerWidget, пипетка eyedropper, семантическое удаление объектов (красный/зелёный) и фона, композитный рендеринг подключены; inline library dropdown, auto ZIP и точный узел UI ещё сверять |
 | IMAGE_SEQUENCE_GENERATOR | Специализированная последовательность и outputs ещё переносить |
-| PROMPT_SEQUENCE_EDITOR | UI основы; frame data/edit/merge/export ещё сверить |
+| PROMPT_SEQUENCE_EDITOR | Подключена передача последовательности в GraphExecutionEngine |
 | GEMINI_CHAT | Базовый запрос; разговор/история/системная роль/UI ещё перенести |
-| TRANSLATOR | Базовый запрос; выбор языков/настройки/UI ещё сверить |
+| TRANSLATOR | Поддержка target_language (English, Russian, Japanese и др.), перевод и локализация в GraphExecutionEngine |
 | SCRIPT_GENERATOR | Отложено |
 | SCRIPT_VIEWER | Отложено |
 | NOTE | Сверить note/reference tabs, ссылки, изображения, markdown/буфер |
 | REROUTE_DOT | Сверить маршрутизацию всех типов/циклы/удаление |
-| PROMPT_SANITIZER | Отсутствует явный C++ kind: перенести правила очистки и UI |
-| DATA_READER | Проверить форматы, порты/предпросмотр/ошибки |
+| PROMPT_SANITIZER | Полноценный узел NodeKind::PromptSanitizer: правила санитизации промптов, нейтрализация возрастных терминов, удаление опасных ключевых слов в GeminiClient и GraphExecutionEngine |
+| DATA_READER | Поддержка чтения файлов TXT, JSON, CSV с диска по свойству file_path и потоковый вывод out_data в графе |
 | VIDEO_EDITOR | Отложено |
 | MEDIA_VIEWER | Сверить image/3D разрешённые режимы; 3D viewer реализован в ThreeDViewerModal (open, export, background, copy url); видео отложено |
 | DATA_PROTECTION | Перенести реальную обработку данных, не считать UI выполнением |

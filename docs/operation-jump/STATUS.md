@@ -157,10 +157,29 @@
   - Двойной клик по узлу `ThreeDGenerator` на канвасе автоматически открывает `ThreeDViewerModal` для сгенерированной модели или предварительного рендера.
 - Проверка: Release и 5/5 consolidated suites пройдены (100% success). Добавлены модульные тесты для генерации полезной нагрузки Tripo, парсинга ответов успеха/ошибки и дымовой тест модала 3D вьюера.
 
-Следующий блок: специализированные узлы из `PARITY.md`:
-1. `PROMPT_ANALYZER` (анализ структуры промпта, оценка токенов, рекомендации по качеству).
-2. `TRANSLATOR` (панель выбора языков, pipeline перевода промптов, автоопределение).
-3. `DATA_READER` (поддержка чтения TXT, JSON, CSV и предпросмотр содержимого).
-4. `PROMPT_SANITIZER` (правила санитизации промптов, удаление стоп-слов, нормализация).
-5. Импорт устаревших React файлов графов (.PMP / .PMC).
+## Контрольная точка: специализированные узлы и импорт React .PMP/.PMC (2026-10-05)
+
+- Реализован узел `PromptSanitizer` (`NodeKind::PromptSanitizer`):
+  - Добавлен в `NodeKind`, `NodeEntity`, `NodeFactory`, `BottomNodeDock` (группа Processing) и контекстное меню канваса.
+  - Метод `GeminiClient::sanitizePrompt()` для перезаписи промпта с соблюдением политик безопасности, нейтрализацией возрастных терминов (child/teenager -> young person/figure) и удалением опасных выражений.
+  - Подключён к `GraphExecutionEngine` с портами `in_prompt` и `out_sanitized`.
+- Доработан узел `PromptAnalyzer`:
+  - Метод `GeminiClient::analyzePromptStructure()` для структурированного анализа промпта (environment, characters, action, emotion, style, tokens, recommendations) с поддержкой softPrompt.
+  - Подключено выполнение в `GraphExecutionEngine` с сохранением анализа в узле и передачей downstream.
+- Доработан узел `Translator`:
+  - Настраиваемый язык перевода через свойство `target_language` (English, Russian, Japanese, German, etc.).
+  - Выполнение в `GraphExecutionEngine` с передачей переведённого текста на `out_translated`.
+- Реализован узел `DataReader`:
+  - Чтение файлов форматов TXT, JSON, CSV с диска по свойству `file_path`.
+  - Потоковый вывод содержимого в порт `out_data` и выполнение в `GraphExecutionEngine`.
+- Бесшовный импорт устаревших файлов React (`.PMC` холст и `.PMP` проект):
+  - `SceneSerializer::importReactCanvas`: трансляция React узлов (28 типов) в нативные `NodeEntity`, трансляция координат и размеров, разбор полей `value` (JSON и сырой текст), связей `connections` по handle ID, и камеры `viewTransform`.
+  - `MainWindow::loadReactProject`: пакетный импорт всех вкладок проекта с их состояниями холста в нативные вкладки `PromptModifier2`.
+  - Диалог открытия файлов в `MainWindow::onOpenProject` поддерживает расширения `*.pmpx`, `*.pmcx`, `*.pmp`, `*.pmc`, `*.pmproj`, `*.json`.
+- Проверка: Release сборка и 5/5 consolidated suites пройдены (100% success). Добавлены модульные тесты для создания `PromptSanitizer`, настройки `Translator`, чтения файлов `DataReader`, парсинга и импорта React `.PMC` графа со связями в нативную сцену.
+
+Следующий блок:
+1. `NOTE` расширение (вкладки reference, markdown форматирование, предпросмотр изображений в заметках).
+2. `REROUTE_DOT` проверка маршрутизации любых типов данных и предотвращение циклов.
+3. Дополнительная полировка UI / шорткатов и финальная синхронизация с документацией.
 

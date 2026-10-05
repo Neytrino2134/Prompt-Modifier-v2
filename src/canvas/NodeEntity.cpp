@@ -47,6 +47,7 @@ std::string NodeEntity::getNodeKindName(NodeKind kind) {
         case NodeKind::DataProtection:         return "Data Protection / Lounge";
         case NodeKind::Note:                   return "Note";
         case NodeKind::RerouteDot:             return "Reroute";
+        case NodeKind::PromptSanitizer:        return "Prompt Sanitizer";
         case NodeKind::Custom:                 return "Custom Node";
         default:                               return "Node";
     }

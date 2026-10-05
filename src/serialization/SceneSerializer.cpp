@@ -7,6 +7,7 @@
 #include <QJsonArray>
 #include <QFile>
 #include <QSaveFile>
+#include <unordered_map>
 
 namespace Serialization {
 
@@ -136,6 +137,137 @@ QByteArray SceneSerializer::serializeToByteArray(
     return doc.toJson(QJsonDocument::Indented);
 }
 
+static Canvas::NodeKind mapReactTypeToNodeKind(const QString& typeStr) {
+    if (typeStr == "TEXT_INPUT") return Canvas::NodeKind::TextInput;
+    if (typeStr == "IMAGE_INPUT") return Canvas::NodeKind::ImageInput;
+    if (typeStr == "IMAGE_VIEWER") return Canvas::NodeKind::ImageViewer;
+    if (typeStr == "MEDIA_VIEWER") return Canvas::NodeKind::MediaViewer;
+    if (typeStr == "PROMPT_PROCESSOR") return Canvas::NodeKind::PromptProcessor;
+    if (typeStr == "VIDEO_PROMPT_PROCESSOR") return Canvas::NodeKind::VideoPromptProcessor;
+    if (typeStr == "IMAGE_OUTPUT") return Canvas::NodeKind::ImageOutput;
+    if (typeStr == "VIDEO_OUTPUT") return Canvas::NodeKind::VideoOutput;
+    if (typeStr == "IMAGE_EDITOR") return Canvas::NodeKind::ImageEditor;
+    if (typeStr == "IMAGE_SEQUENCE_GENERATOR") return Canvas::NodeKind::ImageSequenceGenerator;
+    if (typeStr == "PROMPT_SEQUENCE_EDITOR") return Canvas::NodeKind::PromptSequenceEditor;
+    if (typeStr == "PROMPT_ANALYZER") return Canvas::NodeKind::PromptAnalyzer;
+    if (typeStr == "CHARACTER_CARD") return Canvas::NodeKind::CharacterCard;
+    if (typeStr == "CHARACTER_GENERATOR") return Canvas::NodeKind::CharacterGenerator;
+    if (typeStr == "CHARACTER_ANALYZER") return Canvas::NodeKind::CharacterAnalyzer;
+    if (typeStr == "POSE_CREATOR") return Canvas::NodeKind::PoseCreator;
+    if (typeStr == "IMAGE_ANALYZER") return Canvas::NodeKind::ImageAnalyzer;
+    if (typeStr == "TRANSLATOR") return Canvas::NodeKind::Translator;
+    if (typeStr == "GEMINI_CHAT") return Canvas::NodeKind::GeminiChat;
+    if (typeStr == "SCRIPT_GENERATOR") return Canvas::NodeKind::ScriptGenerator;
+    if (typeStr == "SCRIPT_VIEWER") return Canvas::NodeKind::ScriptViewer;
+    if (typeStr == "VIDEO_EDITOR") return Canvas::NodeKind::VideoEditor;
+    if (typeStr == "THREE_D_GENERATOR") return Canvas::NodeKind::ThreeDGenerator;
+    if (typeStr == "DATA_READER") return Canvas::NodeKind::DataReader;
+    if (typeStr == "DATA_PROTECTION") return Canvas::NodeKind::DataProtection;
+    if (typeStr == "NOTE") return Canvas::NodeKind::Note;
+    if (typeStr == "REROUTE_DOT") return Canvas::NodeKind::RerouteDot;
+    if (typeStr == "PROMPT_SANITIZER") return Canvas::NodeKind::PromptSanitizer;
+    return Canvas::NodeKind::Custom;
+}
+
+bool SceneSerializer::importReactCanvas(
+    const QJsonObject& root,
+    Canvas::CanvasScene& outScene,
+    Canvas::CanvasCamera& outCamera
+) {
+    if (!root.contains("nodes") || !root["nodes"].isArray()) return false;
+    outScene.clear();
+
+    // 1. Camera transform
+    if (root.contains("viewTransform") && root["viewTransform"].isObject()) {
+        const auto vt = root["viewTransform"].toObject();
+        float scale = static_cast<float>(vt["scale"].toDouble(1.0));
+        if (scale > 0.05f && scale < 20.0f) outCamera.setZoom(scale);
+        if (vt.contains("translate") && vt["translate"].isObject()) {
+            const auto tr = vt["translate"].toObject();
+            outCamera.setPosition(static_cast<float>(tr["x"].toDouble(0.0)), static_cast<float>(tr["y"].toDouble(0.0)));
+        }
+    }
+
+    // 2. Nodes
+    std::unordered_map<QString, Canvas::EntityId> reactIdToNativeId;
+    const auto nodesArr = root["nodes"].toArray();
+    for (const auto& val : nodesArr) {
+        if (!val.isObject()) continue;
+        const auto nodeObj = val.toObject();
+        QString reactId = nodeObj["id"].toString();
+        QString typeStr = nodeObj["type"].toString();
+        QString title = nodeObj["title"].toString();
+        if (title.isEmpty()) title = nodeObj["customTitle"].toString();
+
+        float x = static_cast<float>(nodeObj["position"].toObject()["x"].toDouble(0.0));
+        float y = static_cast<float>(nodeObj["position"].toObject()["y"].toDouble(0.0));
+        float w = static_cast<float>(nodeObj["width"].toDouble(300.0));
+        float h = static_cast<float>(nodeObj["height"].toDouble(200.0));
+
+        Canvas::EntityId nativeId = outScene.generateId();
+        bool okNum = false;
+        uint64_t numId = reactId.toULongLong(&okNum);
+        if (okNum && numId > 0) nativeId = numId;
+        reactIdToNativeId[reactId] = nativeId;
+
+        Canvas::NodeKind kind = mapReactTypeToNodeKind(typeStr);
+        auto entity = Canvas::NodeFactory::createNode(kind, nativeId, x, y, title.toStdString());
+        if (!entity) continue;
+
+        entity->setBounds({x, y, w, h});
+
+        // Value handling: parse JSON or string
+        QString valStr = nodeObj["value"].toString();
+        if (valStr.startsWith('{') && valStr.endsWith('}')) {
+            QJsonDocument valDoc = QJsonDocument::fromJson(valStr.toUtf8());
+            if (valDoc.isObject()) {
+                const auto vo = valDoc.object();
+                if (vo.contains("prompt")) entity->setContentText(vo["prompt"].toString().toStdString());
+                else if (vo.contains("text")) entity->setContentText(vo["text"].toString().toStdString());
+                if (vo.contains("model")) entity->setModel(vo["model"].toString().toStdString());
+                if (vo.contains("aspectRatio")) entity->setAspectRatio(vo["aspectRatio"].toString().toStdString());
+                if (vo.contains("resolution")) entity->setResolution(vo["resolution"].toString().toStdString());
+                if (vo.contains("targetLanguage")) entity->setProperty("target_language", vo["targetLanguage"].toString().toStdString());
+                if (vo.contains("softPrompt")) entity->setProperty("soft_prompt", vo["softPrompt"].toBool() ? "true" : "false");
+                if (vo.contains("image")) {
+                    QString img = vo["image"].toString();
+                    if (!img.isEmpty() && !img.startsWith("data:")) entity->setImagePathA(img.toStdString());
+                }
+            }
+        } else if (!valStr.isEmpty()) {
+            entity->setContentText(valStr.toStdString());
+        }
+
+        if (nodeObj.contains("collapsed")) entity->setCollapsed(nodeObj["collapsed"].toBool(false));
+        if (nodeObj.contains("pinned")) entity->setPinned(nodeObj["pinned"].toBool(false));
+
+        outScene.addEntity(entity);
+    }
+
+    // 3. Connections
+    if (root.contains("connections") && root["connections"].isArray()) {
+        const auto connArr = root["connections"].toArray();
+        for (const auto& val : connArr) {
+            if (!val.isObject()) continue;
+            const auto cObj = val.toObject();
+            QString fromId = cObj["fromNodeId"].toString();
+            QString toId = cObj["toNodeId"].toString();
+            if (!reactIdToNativeId.count(fromId) || !reactIdToNativeId.count(toId)) continue;
+
+            Canvas::EntityId fNative = reactIdToNativeId[fromId];
+            Canvas::EntityId tNative = reactIdToNativeId[toId];
+            std::string fromPort = cObj["fromHandleId"].toString().toStdString();
+            std::string toPort = cObj["toHandleId"].toString().toStdString();
+
+            Canvas::ConnectionId cid = outScene.generateId();
+            auto conn = std::make_shared<Canvas::ConnectionEntity>(cid, fNative, fromPort, tNative, toPort);
+            outScene.addConnection(conn);
+        }
+    }
+
+    return true;
+}
+
 bool SceneSerializer::deserializeFromByteArray(
     const QByteArray& data,
     Canvas::CanvasScene& outScene,
@@ -147,6 +279,12 @@ bool SceneSerializer::deserializeFromByteArray(
     }
 
     QJsonObject root = doc.object();
+    // Check if this is a React Canvas (.PMC)
+    if ((root.contains("nodes") && root["nodes"].isArray() && root.contains("connections") && root["connections"].isArray() && !root.contains("format")) ||
+        root["type"].toString() == "prompt-modifier-canvas") {
+        return importReactCanvas(root, outScene, outCamera);
+    }
+
     if(!root["entities"].isArray() || !root["connections"].isArray() || !root["camera"].isObject()) return false;
     if(root["version"].toInt()<2 || root["version"].toInt()>3) return false;
     if(root.contains("format") && root["format"].toString()!="PromptModifier2.Canvas") return false;

@@ -866,12 +866,56 @@ bool MainWindow::loadWorkspace(const QByteArray& data) {
     m_canvasWidget->getCommandHistory().clear();restoreBatchResults();restoreActiveGenerationState();m_canvasWidget->update();updateStatusInfo();return true;
 }
 
+bool MainWindow::loadReactProject(const QByteArray& data) {
+    const auto root = QJsonDocument::fromJson(data).object();
+    if (!root.contains("tabs") || !root["tabs"].isArray()) return false;
+    const auto tabs = root["tabs"].toArray();
+    if (tabs.isEmpty() || tabs.size() > 500) return false;
+
+    std::unordered_map<QString, TabState> states;
+    std::vector<UI::ProjectTab> ui;
+    for (const auto& value : tabs) {
+        const auto tab = value.toObject();
+        const auto id = tab["id"].toString();
+        const auto name = tab["name"].toString();
+        if (id.isEmpty() || states.contains(id)) return false;
+
+        QJsonObject stateObj = tab["state"].toObject();
+        Canvas::CanvasScene tabScene;
+        Canvas::CanvasCamera tabCamera;
+        if (!Serialization::SceneSerializer::importReactCanvas(stateObj, tabScene, tabCamera)) return false;
+
+        const auto bytes = Serialization::SceneSerializer::serializeToByteArray(tabScene, tabCamera);
+        states[id] = TabState{id, name, {}, bytes, false};
+        ui.push_back({id, name, false});
+    }
+
+    QString active = root["activeTabId"].toString();
+    if (!states.contains(active)) active = ui.front().id;
+
+    Services::GraphExecutionEngine::instance().cancelExecution();
+    m_tabStates = std::move(states);
+    m_activeTabId = active;
+    m_canvasWidget->setDocumentId(active);
+    m_appHeader->getTabsBar()->setTabs(ui, active);
+    Serialization::SceneSerializer::deserializeFromByteArray(m_tabStates[active].data, m_canvasWidget->getScene(), m_canvasWidget->getCamera());
+    m_canvasWidget->getCommandHistory().clear();
+    restoreBatchResults();
+    restoreActiveGenerationState();
+    m_canvasWidget->update();
+    updateStatusInfo();
+    return true;
+}
+
 void MainWindow::onOpenProject() {
-    const auto path=QFileDialog::getOpenFileName(this,"Open Project / Canvas",{},"Native project (*.pmpx);;Native canvas (*.pmcx);;Earlier native files (*.pmproj *.json)");
+    const auto path=QFileDialog::getOpenFileName(this,"Open Project / Canvas",{},"Supported files (*.pmpx *.pmcx *.pmp *.pmc *.pmproj *.json);;Native project (*.pmpx);;Native canvas (*.pmcx);;React project (*.pmp);;React canvas (*.pmc);;All files (*.*)");
     if(path.isEmpty()) return;
     QFile file(path);if(!file.open(QIODevice::ReadOnly)) {QMessageBox::warning(this,"Open failed",file.errorString());return;}
     const auto data=file.readAll();const auto root=QJsonDocument::fromJson(data).object();bool ok=false;
     if(root["format"].toString()=="PromptModifier2.Project") {ok=loadWorkspace(data);if(ok)m_projectPath=path;}
+    else if(root["type"].toString()=="prompt-modifier-project" || (root.contains("tabs") && root["tabs"].isArray() && !root.contains("format"))) {
+        ok=loadReactProject(data);if(ok)m_projectPath=path;
+    }
     else {
         ok=Serialization::SceneSerializer::deserializeFromByteArray(data,m_canvasWidget->getScene(),m_canvasWidget->getCamera());
         if(ok) {
@@ -880,7 +924,7 @@ void MainWindow::onOpenProject() {
             m_appHeader->getTabsBar()->renameTab(m_activeTabId,state.name);m_canvasWidget->update();updateStatusInfo();
         }
     }
-    if(!ok) QMessageBox::warning(this,"Open failed","Unsupported or damaged native document. React .PMP/.PMC import is still pending.");
+    if(!ok) QMessageBox::warning(this,"Open failed","Unsupported or damaged document.");
     else m_appHeader->showToast("Document loaded","success");
 }
 

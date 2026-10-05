@@ -234,9 +234,10 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             }
         );
     } else if (kind == Canvas::NodeKind::Translator) {
+        QString targetLang = QString::fromStdString(node->getProperty("target_language", "English"));
         GeminiClient::instance().translateToPrompt(
             incomingText,
-            "English",
+            targetLang,
             [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
                 if(run!=m_runVersion) return;
                 if(token.expired() || !success) {
@@ -254,6 +255,66 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 processNextNode(scene, index + 1, onComplete);
             }
         );
+    } else if (kind == Canvas::NodeKind::PromptAnalyzer) {
+        bool softPrompt = node->getProperty("soft_prompt", "false") == "true";
+        GeminiClient::instance().analyzePromptStructure(
+            incomingText,
+            softPrompt,
+            [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
+                if(run!=m_runVersion) return;
+                if(token.expired() || !success) {
+                    m_isRunning=false; m_completion={};
+                    const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
+                    emit stepCompleted(title,false); emit pipelineFinished(false,message);
+                    if(onComplete) onComplete(false,message); return;
+                }
+                if (success) {
+                    m_nodeOutputs[nodeId] = result;
+                    auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
+                    if (n) n->setContentText(result.toStdString());
+                }
+                emit stepCompleted(title, success);
+                processNextNode(scene, index + 1, onComplete);
+            }
+        );
+    } else if (kind == Canvas::NodeKind::PromptSanitizer) {
+        GeminiClient::instance().sanitizePrompt(
+            incomingText,
+            [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
+                if(run!=m_runVersion) return;
+                if(token.expired() || !success) {
+                    m_isRunning=false; m_completion={};
+                    const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
+                    emit stepCompleted(title,false); emit pipelineFinished(false,message);
+                    if(onComplete) onComplete(false,message); return;
+                }
+                if (success) {
+                    m_nodeOutputs[nodeId] = result;
+                    auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
+                    if (n) n->setContentText(result.toStdString());
+                }
+                emit stepCompleted(title, success);
+                processNextNode(scene, index + 1, onComplete);
+            }
+        );
+    } else if (kind == Canvas::NodeKind::DataReader) {
+        QString filePath = QString::fromStdString(node->getProperty("file_path", ""));
+        QString textData = QString::fromStdString(node->getContentText());
+        if (!filePath.isEmpty() && QFile::exists(filePath)) {
+            QFile f(filePath);
+            if (f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+                textData = QString::fromUtf8(f.readAll());
+                node->setContentText(textData.toStdString());
+            }
+        }
+        m_nodeOutputs[nodeId] = textData;
+        emit stepCompleted(title, true);
+        processNextNode(scene, index + 1, onComplete);
+    } else if (kind == Canvas::NodeKind::PromptSequenceEditor) {
+        QString seqText = QString::fromStdString(node->getContentText());
+        m_nodeOutputs[nodeId] = seqText;
+        emit stepCompleted(title, true);
+        processNextNode(scene, index + 1, onComplete);
     } else if (kind == Canvas::NodeKind::ImageAnalyzer || kind == Canvas::NodeKind::CharacterAnalyzer) {
         GeminiClient::instance().analyzeImage(
             incomingImage,
@@ -389,7 +450,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 processNextNode(scene, index + 1, onComplete);
             }
         );
-    } else if(kind==Canvas::NodeKind::ImageViewer || kind==Canvas::NodeKind::MediaViewer || kind==Canvas::NodeKind::Note || kind==Canvas::NodeKind::RerouteDot) {
+    } else if(kind==Canvas::NodeKind::ImageViewer || kind==Canvas::NodeKind::MediaViewer || kind==Canvas::NodeKind::Note || kind==Canvas::NodeKind::RerouteDot || kind==Canvas::NodeKind::CharacterCard || kind==Canvas::NodeKind::ScriptViewer) {
         m_nodeOutputs[nodeId]=incomingImage.isEmpty()?incomingText:incomingImage;
         emit stepCompleted(title,true);processNextNode(scene,index+1,onComplete);
     } else {

@@ -39,6 +39,7 @@ enum class NodeKind {
     DataProtection,
     Note,
     RerouteDot,
+    PromptSanitizer,
     Custom
 };
 

@@ -252,7 +252,64 @@ int main(int argc,char** argv) {
         check(failRes.status == "failed" && failRes.errorMessage.contains("Invalid API key"), "parseTaskResponse fail handling mismatch");
         UI::ThreeDViewerModal viewerModal("https://tripo3d.ai/mesh.glb", dir.path() + "/preview.png");
         check(viewerModal.modelPath() == "https://tripo3d.ai/mesh.glb", "ThreeDViewerModal modelPath mismatch");
-        std::cout<<"PASS: mask/reference distinction, model config, Batch payload/key validation, missing assets, editor round trip, IDs, scene lifetime, frame planning, B references, output processing, 3D Tripo pipeline, and metadata\n";
+
+        // PromptSanitizer, DataReader, Translator and React .PMC / .PMP Import Tests
+        auto sanitizer = Canvas::NodeFactory::createNode(Canvas::NodeKind::PromptSanitizer, 1001, 10, 20);
+        check(sanitizer != nullptr && sanitizer->getKind() == Canvas::NodeKind::PromptSanitizer, "PromptSanitizer creation failed");
+        check(sanitizer->getInputPorts().size() == 1 && sanitizer->getOutputPorts().size() == 1, "PromptSanitizer ports mismatch");
+
+        auto translator = Canvas::NodeFactory::createNode(Canvas::NodeKind::Translator, 1002, 30, 40);
+        translator->setProperty("target_language", "Japanese");
+        check(translator->getProperty("target_language", "") == "Japanese", "Translator property failed");
+
+        auto dataReader = Canvas::NodeFactory::createNode(Canvas::NodeKind::DataReader, 1003, 50, 60);
+        QString sampleTxt = dir.path() + "/data_sample.txt";
+        QFile sf(sampleTxt); check(sf.open(QIODevice::WriteOnly | QIODevice::Text), "sample file create failed");
+        sf.write("cyberpunk samurai prompt data"); sf.close();
+        dataReader->setProperty("file_path", sampleTxt.toStdString());
+        check(dataReader->getProperty("file_path", "") == sampleTxt.toStdString(), "DataReader file_path failed");
+
+        QJsonObject reactCanvas;
+        reactCanvas["type"] = "prompt-modifier-canvas";
+        QJsonArray rNodes;
+        QJsonObject rNode1;
+        rNode1["id"] = "rn-1";
+        rNode1["type"] = "TEXT_INPUT";
+        rNode1["title"] = "Imported Text";
+        rNode1["value"] = "sunset on mars";
+        QJsonObject rPos1; rPos1["x"] = 150.0; rPos1["y"] = 250.0;
+        rNode1["position"] = rPos1;
+        rNode1["width"] = 320.0; rNode1["height"] = 200.0;
+        rNodes.append(rNode1);
+
+        QJsonObject rNode2;
+        rNode2["id"] = "rn-2";
+        rNode2["type"] = "PROMPT_SANITIZER";
+        rNode2["title"] = "Imported Sanitizer";
+        rNode2["value"] = "safe keywords";
+        QJsonObject rPos2; rPos2["x"] = 550.0; rPos2["y"] = 250.0;
+        rNode2["position"] = rPos2;
+        rNode2["width"] = 280.0; rNode2["height"] = 180.0;
+        rNodes.append(rNode2);
+
+        reactCanvas["nodes"] = rNodes;
+        QJsonArray rConns;
+        QJsonObject rConn;
+        rConn["id"] = "rc-1";
+        rConn["fromNodeId"] = "rn-1";
+        rConn["toNodeId"] = "rn-2";
+        rConn["fromHandleId"] = "out_text";
+        rConn["toHandleId"] = "in_prompt";
+        rConns.append(rConn);
+        reactCanvas["connections"] = rConns;
+
+        Canvas::CanvasScene importedScene;
+        Canvas::CanvasCamera importedCam;
+        check(Serialization::SceneSerializer::deserializeFromByteArray(QJsonDocument(reactCanvas).toJson(), importedScene, importedCam), "React canvas import failed");
+        check(importedScene.getAllEntities().size() == 2, "React canvas imported node count mismatch");
+        check(importedScene.getAllConnections().size() == 1, "React canvas imported connection count mismatch");
+
+        std::cout<<"PASS: mask/reference distinction, model config, Batch payload/key validation, missing assets, editor round trip, IDs, scene lifetime, frame planning, B references, output processing, 3D Tripo pipeline, PromptSanitizer, DataReader, Translator, React canvas import, and metadata\n";
         return 0;
     } catch(const std::exception& e) { std::cerr<<e.what()<<'\n';return 1; }
 }
