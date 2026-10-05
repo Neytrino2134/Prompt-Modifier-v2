@@ -11,8 +11,11 @@
 #include <functional>
 #include <memory>
 #include "core/batch/BatchPrepareNodeState.h"
+#include <QTemporaryDir>
 
 namespace Services {
+
+class TripoClient;
 
 struct BatchJobProgress {
     int total{0};
@@ -27,6 +30,9 @@ class Batch3DExecutionService : public QObject {
 
 public:
     static Batch3DExecutionService& instance();
+    explicit Batch3DExecutionService(TripoClient& client, QObject* parent=nullptr);
+    ~Batch3DExecutionService() override;
+    using StateCallback = std::function<void(const Core::Batch::BatchPrepareNodeState&)>;
 
     using ProgressCallback = std::function<void(const QString& packId, int percent)>;
     using PackFinishedCallback = std::function<void(const QString& packId, bool ok, const QString& modelUrl, const QString& renderedUrl, const QString& error)>;
@@ -38,9 +44,12 @@ public:
         ProgressCallback onProgress,
         PackFinishedCallback onPackFinished,
         BatchFinishedCallback onBatchFinished,
-        QString* error = nullptr
+        QString* error = nullptr,
+        StateCallback onState = {},
+        const QString& checkpointId = {}
     );
 
+    bool loadCheckpoint(const QString& checkpointId, Core::Batch::BatchPrepareNodeState* state, QString* error=nullptr) const;
     void cancelBatch();
     bool isRunning() const { return m_isRunning; }
 
@@ -57,7 +66,15 @@ signals:
     void batchCompleted(int succeeded, int failed);
 
 private:
-    Batch3DExecutionService() = default;
+    TripoClient& m_client;
+    quint64 m_epoch{0};
+    QString m_checkpointId;
+    bool m_checkpointFailed{false};
+    std::unique_ptr<QTemporaryDir> m_inputSnapshot;
+    Core::Batch::BatchPrepareNodeState m_state;
+    StateCallback m_onState;
+    void publish();
+    void complete();
     void processNextQueue();
 
     bool m_isRunning{false};

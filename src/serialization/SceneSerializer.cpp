@@ -31,6 +31,11 @@ static void restorePorts(const QJsonObject& object,const std::shared_ptr<Canvas:
 }
 
 static void restoreCollections(const QJsonObject& o,Canvas::NodeEntity& node) {
+    if(node.getKind()==Canvas::NodeKind::BatchPrepare){
+        auto state=Core::Batch::BatchPrepareNodeState::fromNode(node);state.isBatchRunning=false;
+        for(auto& pack:state.packs)if(pack.status=="running" || pack.status=="uploading"){pack.status="interrupted";pack.error="Monitoring interrupted. Resume the stored remote task; do not resubmit.";}
+        state.saveToNode(node);
+    }
     auto strings=[](const QJsonArray& a){std::vector<std::string> result;for(const auto& v:a)result.push_back(v.toString().toStdString());return result;};
     node.setEditorInputImages(strings(o["editorInputImages"].toArray()));node.setEditorInputImagesB(strings(o["editorInputImagesB"].toArray()));
     node.setEditorOutputImages(strings(o["editorOutputImages"].toArray()));node.setGeneratedSlicePaths(strings(o["generatedSlicePaths"].toArray()));
@@ -294,6 +299,12 @@ bool SceneSerializer::importReactCanvas(
             }
             if(kind==Canvas::NodeKind::BatchPrepare){
                 Core::Batch::BatchPrepareNodeState state = Core::Batch::BatchPrepareNodeState::fromJson(vo);
+                for(auto& path:state.inputImages)path=imagePath(path);
+                for(auto& path:state.slicedImages)path=imagePath(path);
+                auto decodeViews=[&](Core::Batch::BatchPrepareViews& views){for(const auto& key:{QString("front"),QString("back"),QString("left"),QString("right")})views.setView(key,imagePath(views.getView(key)));};
+                decodeViews(state.activeViews);
+                state.isBatchRunning=false;
+                for(auto& pack:state.packs){decodeViews(pack.views);pack.thumbnailUrl=imagePath(pack.thumbnailUrl);pack.renderedImageUrl=imagePath(pack.renderedImageUrl);if(pack.status=="running" || pack.status=="uploading")pack.status="interrupted";}
                 state.saveToNode(*n);
             }
             if(kind==Canvas::NodeKind::ImageInput){
@@ -586,6 +597,7 @@ std::vector<std::shared_ptr<Canvas::CanvasEntity>> SceneSerializer::pasteFromByt
                     }
 
                     restoreCollections(entObj,*node);
+                    if(node->getKind()==Canvas::NodeKind::BatchPrepare)node->setProperty("batch_checkpoint_id","");
                     if (entObj.contains("tags") && entObj["tags"].isArray()) {
                         QJsonArray tagsArr = entObj["tags"].toArray();
                         std::vector<std::string> tags;

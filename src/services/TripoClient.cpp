@@ -334,6 +334,12 @@ QString TripoClient::startGeneration(const TripoGenerateRequest& request,std::fu
         if(!error.isEmpty()){TripoTaskResult result;result.status="failed";result.errorMessage=error;finish(id,false,result);return;}advance(id);
     });return id;
 }
+QString TripoClient::resumeGeneration(const QString& remoteId,std::function<void(int,const QString&)> progress,std::function<void(bool,const TripoTaskResult&)> done) {
+    if(remoteId.isEmpty())return {};
+    const auto id=QUuid::createUuid().toString(QUuid::WithoutBraces);
+    auto job=std::make_shared<Generation>();job->remoteId=remoteId;job->progress=std::move(progress);job->done=std::move(done);
+    m_generations.insert(id,job);poll(id);return id;
+}
 void TripoClient::finish(const QString& id,bool success,TripoTaskResult result) {
     auto job=m_generations.take(id);if(!job)return;if(result.taskId.isEmpty())result.taskId=job->remoteId;
     if(job->done)job->done(success,result);
@@ -352,7 +358,7 @@ void TripoClient::advance(const QString& id) {
     const auto payload=job->request.mode=="image_to_3d"?buildImageToModelPayload(job->tokens.first(),job->request):buildMultiviewPayload(job->tokens,job->request);
     job->submitting=true;job->reply=submitTask(payload,[this,id](bool ok,const QString& remote,const QString& error){auto current=m_generations.value(id);if(!current)return;
         current->reply.clear();current->submitting=false;if(!ok){TripoTaskResult result;result.status="interrupted";result.errorMessage="Submission failed; do not resend automatically. "+error;finish(id,false,result);return;}
-        current->remoteId=remote;poll(id);
+        current->remoteId=remote;emit taskSubmitted(id,remote);if(m_generations.contains(id))poll(id);
     });
 }
 void TripoClient::poll(const QString& id) {
@@ -360,7 +366,7 @@ void TripoClient::poll(const QString& id) {
     if(++job->polls>300){TripoTaskResult result;result.status="interrupted";result.errorMessage="Stopped monitoring after polling limit; remote task may still be running.";finish(id,false,result);return;}
     QTimer::singleShot(m_pollIntervalMs,this,[this,id]{auto job=m_generations.value(id);if(!job)return;
         job->reply=getTaskStatus(job->remoteId,[this,id](bool ok,const TripoTaskResult& result){auto current=m_generations.value(id);if(!current)return;current->reply.clear();
-            if(!ok){finish(id,false,result);return;}
+            if(!ok){auto interrupted=result;interrupted.status="interrupted";finish(id,false,interrupted);return;}
             if(result.status=="success") {if(result.output.modelUrl.isEmpty()){auto bad=result;bad.status="failed";bad.errorMessage="Completed task returned no model URL.";finish(id,false,bad);}else finish(id,true,result);return;}
             if(result.status=="failed" || result.status=="cancelled" || result.status=="banned" || result.status=="expired"){finish(id,false,result);return;}
             if(result.status!="queued" && result.status!="running"){auto bad=result;bad.status="failed";bad.errorMessage="Unknown task status: "+result.status;finish(id,false,bad);return;}

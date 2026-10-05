@@ -88,6 +88,7 @@ public:
         std::function<void(bool success, const TripoTaskResult& result)> doneCb
     );
 
+    QString resumeGeneration(const QString& remoteId, std::function<void(int,const QString&)> progress, std::function<void(bool,const TripoTaskResult&)> done);
     void cancelTask(const QString& taskId);
 
     // Low level API steps
@@ -108,6 +109,7 @@ public:
 
 signals:
     void configChanged();
+    void taskSubmitted(const QString& localId, const QString& remoteId);
 
 private:
     explicit TripoClient(QObject* parent = nullptr);

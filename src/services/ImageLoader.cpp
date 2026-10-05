@@ -78,6 +78,7 @@ private:
 };
 
 ImageLoader::ImageLoader() {
+    m_thumbnailCache.cleanOldCache();
     int maxThreads = std::max(2, QThread::idealThreadCount() - 1);
     m_threadPool.setMaxThreadCount(maxThreads);
 }

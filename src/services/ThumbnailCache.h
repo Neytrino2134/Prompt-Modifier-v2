@@ -3,6 +3,9 @@
 #include <string>
 #include <vector>
 #include <QImage>
+#include <QSet>
+#include <QString>
+#include <QMutex>
 
 namespace Services {
 
@@ -22,6 +25,10 @@ public:
 
 private:
     std::string m_cacheDir;
+    QSet<QString> m_ownedFiles;
+    QMutex m_mutex;
+    void loadOwnership();
+    bool saveOwnership();
 };
 
 } // namespace Services

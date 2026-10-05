@@ -14,6 +14,7 @@
 #include "HelpModal.h"
 #include "../commands/EntityCommands.h"
 #include "../services/GraphExecutionEngine.h"
+#include "../services/ImageRecipeRestore.h"
 #include "../services/BatchImageService.h"
 #include "../serialization/SceneSerializer.h"
 #include "../canvas/NodeFactory.h"
@@ -188,11 +189,12 @@ void MainWindow::setupUI() {
     });
     connect(m_appHeader, &UI::AppHeader::historyRequested, this, [this]() {
         auto* dlg = new UI::HistoryModal(this);
-        connect(dlg,&UI::HistoryModal::restoreToCanvasRequested,this,[this](const QString& path,const QString& prompt) {
+        connect(dlg,&UI::HistoryModal::restoreToCanvasRequested,this,[this](const QString& path,const QString& prompt,const QJsonObject& recipe) {
             if(!QFile::exists(path)) {m_appHeader->showToast("History image file is missing","error");return;}
             const auto center=m_canvasWidget->getCamera().getPosition();
             auto node=Canvas::NodeFactory::createImageEditorNode(m_canvasWidget->getScene().generateId(),center.x,center.y);
             node->setImagePathA(path.toStdString());node->setEditorInputImages({path.toStdString()});node->setContentText(prompt.toStdString());
+            Services::restoreImageRecipe(*node,recipe);
             m_canvasWidget->getCommandHistory().executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_canvasWidget->getScene(),std::vector<std::shared_ptr<Canvas::CanvasEntity>>{node}));m_canvasWidget->update();
         });
         dlg->setAttribute(Qt::WA_DeleteOnClose);
@@ -429,11 +431,12 @@ void MainWindow::setupUI() {
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openHistoryRequested, this, [this]() {
         auto* dlg = new UI::HistoryModal(this);
-        connect(dlg,&UI::HistoryModal::restoreToCanvasRequested,this,[this](const QString& path,const QString& prompt) {
+        connect(dlg,&UI::HistoryModal::restoreToCanvasRequested,this,[this](const QString& path,const QString& prompt,const QJsonObject& recipe) {
             if(!QFile::exists(path)) {m_appHeader->showToast("History image file is missing","error");return;}
             const auto center=m_canvasWidget->getCamera().getPosition();
             auto node=Canvas::NodeFactory::createImageEditorNode(m_canvasWidget->getScene().generateId(),center.x,center.y);
             node->setImagePathA(path.toStdString());node->setEditorInputImages({path.toStdString()});node->setContentText(prompt.toStdString());
+            Services::restoreImageRecipe(*node,recipe);
             m_canvasWidget->getCommandHistory().executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_canvasWidget->getScene(),std::vector<std::shared_ptr<Canvas::CanvasEntity>>{node}));m_canvasWidget->update();
         });
         dlg->setAttribute(Qt::WA_DeleteOnClose);
@@ -622,11 +625,12 @@ void MainWindow::createMenus() {
     }, QKeySequence("Ctrl+T"));
     viewMenu->addAction("🕒 &Generation History...", [this]() {
         auto* dlg = new UI::HistoryModal(this);
-        connect(dlg,&UI::HistoryModal::restoreToCanvasRequested,this,[this](const QString& path,const QString& prompt) {
+        connect(dlg,&UI::HistoryModal::restoreToCanvasRequested,this,[this](const QString& path,const QString& prompt,const QJsonObject& recipe) {
             if(!QFile::exists(path)) {m_appHeader->showToast("History image file is missing","error");return;}
             const auto center=m_canvasWidget->getCamera().getPosition();
             auto node=Canvas::NodeFactory::createImageEditorNode(m_canvasWidget->getScene().generateId(),center.x,center.y);
             node->setImagePathA(path.toStdString());node->setEditorInputImages({path.toStdString()});node->setContentText(prompt.toStdString());
+            Services::restoreImageRecipe(*node,recipe);
             m_canvasWidget->getCommandHistory().executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_canvasWidget->getScene(),std::vector<std::shared_ptr<Canvas::CanvasEntity>>{node}));m_canvasWidget->update();
         });
         dlg->setAttribute(Qt::WA_DeleteOnClose);

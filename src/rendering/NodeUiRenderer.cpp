@@ -3971,9 +3971,10 @@ QImage NodeUiRenderer::renderNodeImage(
                 p.drawText(QRectF(col1X + 6.0f, listY, colW - 12.0f, listH), Qt::AlignCenter, "No input images.\nDrop or connect.");
             } else {
                 float thumbH = 64.0f;
-                int maxVisible = std::min(4, static_cast<int>(state.inputImages.size()));
-                for (int i = 0; i < maxVisible; ++i) {
-                    float ty = listY + i * (thumbH + 4.0f);
+                int first=std::clamp(QString::fromStdString(node.getProperty("batch_input_scroll","0")).toInt(),0,std::max(0,int(state.inputImages.size())-4));
+                int maxVisible = std::min(first+4, static_cast<int>(state.inputImages.size()));
+                for (int i = first; i < maxVisible; ++i) {
+                    float ty = listY + (i-first) * (thumbH + 4.0f);
                     if (ty + thumbH > colY + colH - 4.0f) break;
                     QRectF tr(col1X + 6.0f, ty, colW - 12.0f, thumbH);
                     bool isSelected = (i == state.selectedInputIndex);
@@ -3984,7 +3985,7 @@ QImage NodeUiRenderer::renderNodeImage(
 
                     const QString path = state.inputImages[i];
                     if (QFile::exists(path)) {
-                        QImage img(path);
+                        QImage img=Services::PreviewImageCache::instance().get(path,192);
                         if (!img.isNull()) {
                             QRectF imgRect = tr.adjusted(3, 3, -3, -3);
                             p.save();
@@ -4065,9 +4066,10 @@ QImage NodeUiRenderer::renderNodeImage(
                     p.setBrush(QColor(15, 23, 42));
                     p.drawRoundedRect(sr, 3.0, 3.0);
 
-                    const QString sp = state.slicedImages[i];
+                    const int firstSlice=std::clamp(QString::fromStdString(node.getProperty("batch_slice_scroll","0")).toInt(),0,std::max(0,int(state.slicedImages.size())-4));
+                    const QString sp = state.slicedImages[firstSlice+i];
                     if (QFile::exists(sp)) {
-                        QImage simg(sp);
+                        QImage simg=Services::PreviewImageCache::instance().get(sp,128);
                         if (!simg.isNull()) {
                             QRectF imgR = sr.adjusted(2, 2, -2, -2);
                             p.save();
@@ -4119,7 +4121,7 @@ QImage NodeUiRenderer::renderNodeImage(
 
                 // Thumbnail if available
                 if (!viewSlots[i].path.isEmpty() && QFile::exists(viewSlots[i].path)) {
-                    QImage vthumb(viewSlots[i].path);
+                    QImage vthumb=Services::PreviewImageCache::instance().get(viewSlots[i].path,192);
                     if (!vthumb.isNull()) {
                         QRectF thumbR(vr.left() + 4.0f, vy + 18.0f, vr.width() - 8.0f, vSlotH - 22.0f);
                         p.save();
@@ -4182,9 +4184,10 @@ QImage NodeUiRenderer::renderNodeImage(
                 p.drawText(pListFrame, Qt::AlignCenter, "No packs yet.\nClick 'Save as Pack'.");
             } else {
                 float packItemH = 26.0f;
-                int maxPacks = std::min(6, static_cast<int>(state.packs.size()));
-                for (int i = 0; i < maxPacks; ++i) {
-                    float py = pListY + 4.0f + i * (packItemH + 2.0f);
+                int first=std::clamp(QString::fromStdString(node.getProperty("batch_pack_scroll","0")).toInt(),0,std::max(0,int(state.packs.size())-6));
+                int maxPacks = std::min(first+6, static_cast<int>(state.packs.size()));
+                for (int i = first; i < maxPacks; ++i) {
+                    float py = pListY + 4.0f + (i-first) * (packItemH + 2.0f);
                     if (py + packItemH > pListY + pListH - 2.0f) break;
                     QRectF pr(col4X + 6.0f, py, colW - 12.0f, packItemH);
                     const auto& pk = state.packs[i];
@@ -4242,7 +4245,7 @@ QImage NodeUiRenderer::renderNodeImage(
             p.drawRoundedRect(batchBtn, 4.0, 4.0);
             p.setFont(makeNodeFont(7.5f, QFont::Bold));
             p.setPen(Qt::white);
-            p.drawText(batchBtn, Qt::AlignCenter, state.isBatchRunning ? "⏹ Stop 3D Batch" : "✨ Start 3D Batch");
+            p.drawText(batchBtn, Qt::AlignCenter, state.isBatchRunning ? QString("Stop (%1/%2)").arg(state.batchProgressCompleted).arg(state.batchProgressTotal) : "Run / Resume 3D");
 
             break;
         }

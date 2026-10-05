@@ -173,6 +173,8 @@ private:
     void triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntity>& node);
     void handleThreeDViewerMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY, QMouseEvent* event);
     void triggerThreeDViewerSnapshot(const std::shared_ptr<Canvas::NodeEntity>& node);
+    std::weak_ptr<Canvas::NodeEntity> m_activeBatchPrepareNode;
+    void showBatchPrepareMenu(const std::shared_ptr<Canvas::NodeEntity>& node,const QPoint& screenPos);
     void handleBatchPrepareMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY, QMouseEvent* event);
     void triggerBatchPrepareSlice(const std::shared_ptr<Canvas::NodeEntity>& node, bool sliceAll = false);
     void triggerBatchPrepare3DBatch(const std::shared_ptr<Canvas::NodeEntity>& node);

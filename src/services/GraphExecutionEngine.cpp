@@ -2,6 +2,7 @@
 #include "GeminiClient.h"
 #include "AudioService.h"
 #include "TripoClient.h"
+#include "core/batch/BatchPrepareNodeState.h"
 #include "ImageEditorPlan.h"
 #include "ImageInputService.h"
 #include "ImageExecutionService.h"
@@ -179,7 +180,13 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             const auto& value=port==m_portOutputs.end()?m_nodeOutputs[conn->getFromNodeId()]:port->second;
             relayValue=value;hasRelayValue=true;
             const auto outVal=value.text();
-            if (conn->getDataType() == Canvas::PortDataType::Text || conn->getDataType() == Canvas::PortDataType::Prompt || (conn->getDataType()==Canvas::PortDataType::Any && !value.isImages())) {
+            if(config->getKind()==Canvas::NodeKind::ThreeDGenerator && std::holds_alternative<QJsonObject>(value.data())){
+                const auto views=std::get<QJsonObject>(value.data());
+                for(const auto& key:{QString("front"),QString("left"),QString("back"),QString("right")}){const auto property=("threed_"+key+"_path").toStdString();node->setProperty(property,views[key].toString().toStdString());config->setProperty(property,views[key].toString().toStdString());}
+                continue;
+            }
+
+            if (conn->getDataType() == Canvas::PortDataType::Text || conn->getDataType() == Canvas::PortDataType::Prompt || conn->getDataType()==Canvas::PortDataType::Model3D || (conn->getDataType()==Canvas::PortDataType::Any && !value.isImages())) {
                 incomingText = outVal;
                 if(config->getKind()==Canvas::NodeKind::ImageEditor)ImageEditorPlan::addPromptInput(editorInputs,outVal);
                 else {node->setContentText(outVal.toStdString());config->setContentText(outVal.toStdString());}
@@ -637,6 +644,24 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 processNextNode(scene, index + 1, onComplete);
             }
         );
+    } else if(kind==Canvas::NodeKind::ThreeDViewer){
+        const auto model=hasRelayValue?incomingText:QString::fromStdString(config->getProperty("threed_model_url"));
+        node->setProperty("threed_model_url",model.toStdString());m_nodeOutputs[nodeId]=model;m_portOutputs[{nodeId,"out_model"}]=model;
+        const auto snapshot=QString::fromStdString(config->getOutputImagePath());m_portOutputs[{nodeId,"out_snapshot"}]=PortValue::images(snapshot.isEmpty()?QStringList():QStringList{snapshot});
+        emit stepCompleted(title,true);processNextNode(scene,index+1,onComplete);
+    } else if(kind==Canvas::NodeKind::BatchPrepare){
+        auto state=Core::Batch::BatchPrepareNodeState::fromNode(*config);
+        for(const auto& path:incomingImages)if(!path.isEmpty() && !state.inputImages.contains(path))state.inputImages.append(path);
+        state.saveToNode(*node);QJsonObject views;
+        for(const auto& key:{QString("front"),QString("back"),QString("left"),QString("right")}){
+            const auto path=state.mutedViews.isMuted(key)?QString():state.activeViews.getView(key);
+            views[key]=path;m_portOutputs[{nodeId,("out_"+key).toStdString()}]=PortValue::images(path.isEmpty()?QStringList():QStringList{path});
+        }
+        auto multi=PortValue::typed(views);m_portOutputs[{nodeId,"out_multiview"}]=multi;m_nodeOutputs[nodeId]=multi;
+        QString model;for(const auto& pack:state.packs)if(pack.id==state.activePackId)model=pack.modelUrl;
+        m_portOutputs[{nodeId,"out_mesh"}]=model;
+        m_portOutputs[{nodeId,"out_zip"}]=QString::fromStdString(config->getProperty("batch_zip_path"));
+        emit stepCompleted(title,true);processNextNode(scene,index+1,onComplete);
     } else if (kind == Canvas::NodeKind::ThreeDGenerator) {
         if(config->getProperty("threed_batch_mode","false")=="true"){
             m_isRunning=false;m_completion={};const QString message="3D Batch preparation has not been migrated. No 3D request was submitted.";

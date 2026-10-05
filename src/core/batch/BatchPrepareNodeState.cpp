@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QImage>
 #include <algorithm>
+#include <cmath>
 
 namespace Core::Batch {
 
@@ -138,7 +139,7 @@ QJsonObject BatchPrepareNodeState::toJson() const {
     QJsonArray slcImgs;
     for (const auto& path : slicedImages) slcImgs.append(path);
     o["slicedImages"] = slcImgs;
-    o["selectedSliceIndex"] = selectedSliceIndex;
+    o["selectedSliceIndex"] = selectedSliceIndex<0?QJsonValue(QJsonValue::Null):QJsonValue(selectedSliceIndex);
 
     o["activeViews"] = activeViews.toJson();
     o["mutedViews"] = mutedViews.toJson();
@@ -263,21 +264,24 @@ void BatchPrepareNodeState::duplicatePack(const QString& packId) {
     copy.progress = 0;
     copy.modelUrl.clear();
     copy.renderedImageUrl.clear();
+    copy.thumbnailUrl.clear();
     copy.error.clear();
 
     packs.push_back(copy);
-    activePackId = copy.id;
+    activePackId = copy.id;activeViews=copy.views;mutedViews=copy.mutedViews;
 }
 
 void BatchPrepareNodeState::deletePack(const QString& packId) {
+    const QString stableId=packId;
     auto it = std::find_if(packs.begin(), packs.end(), [&](const BatchPreparePack& p) {
-        return p.id == packId;
+        return p.id == stableId;
     });
     if (it != packs.end()) {
         packs.erase(it);
     }
-    if (activePackId == packId) {
+    if (activePackId == stableId) {
         activePackId = packs.empty() ? QString() : packs.back().id;
+        activeViews=packs.empty()?BatchPrepareViews{}:packs.back().views;mutedViews=packs.empty()?BatchPrepareMutedViews{}:packs.back().mutedViews;
     }
 }
 
@@ -317,8 +321,8 @@ std::vector<QRectF> BatchPrepareNodeState::computeSliceRects(int imageWidth, int
     std::vector<QRectF> rects;
     if (imageWidth <= 0 || imageHeight <= 0) return rects;
 
-    const int c = std::max(1, gridConfig.cols);
-    const int r = std::max(1, gridConfig.rows);
+    const int c = std::clamp(gridConfig.cols,1,32);
+    const int r = std::clamp(gridConfig.rows,1,32);
 
     // Apply bounding box
     QRectF bounds = gridConfig.bounds;
@@ -335,15 +339,21 @@ std::vector<QRectF> BatchPrepareNodeState::computeSliceRects(int imageWidth, int
         ? static_cast<double>(gridConfig.borderWidth)
         : 0.0;
 
-    const double cellW = boundedW / c;
-    const double cellH = boundedH / r;
+    auto divisions=[](int count,const QVector<float>& custom,bool enabled){
+        QVector<double> result{0.0};
+        if(enabled && custom.size()==count-1){for(float v:custom)if(std::isfinite(v) && v>result.back() && v<1.0)result.push_back(v);}
+        if(result.size()!=count){result={0.0};for(int i=1;i<count;++i)result.push_back(double(i)/count);}
+        result.push_back(1.0);return result;
+    };
+    const auto xs=divisions(c,gridConfig.colDividers,gridConfig.customDividers);
+    const auto ys=divisions(r,gridConfig.rowDividers,gridConfig.customDividers);
 
     for (int row = 0; row < r; ++row) {
         for (int col = 0; col < c; ++col) {
-            double rx = originX + col * cellW;
-            double ry = originY + row * cellH;
-            double rw = cellW;
-            double rh = cellH;
+            double rx = originX + xs[col] * boundedW;
+            double ry = originY + ys[row] * boundedH;
+            double rw = (xs[col+1]-xs[col])*boundedW;
+            double rh = (ys[row+1]-ys[row])*boundedH;
 
             // Inset borders
             if (bw > 0.0) {
@@ -376,7 +386,7 @@ QStringList BatchPrepareNodeState::sliceImage(const QString& sourceImagePath, co
     QImage src(sourceImagePath);
     if (src.isNull()) return resultPaths;
 
-    QDir outDir(outputDir);
+    QDir outDir(QDir(outputDir).filePath(QUuid::createUuid().toString(QUuid::WithoutBraces)));
     if (!outDir.exists()) outDir.mkpath(".");
 
     auto rects = computeSliceRects(src.width(), src.height());

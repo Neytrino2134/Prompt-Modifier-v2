@@ -43,7 +43,7 @@ public:
     void addHistoryItem(const GenerationHistoryItem& item);
 
 signals:
-    void restoreToCanvasRequested(const QString& imagePath, const QString& prompt);
+    void restoreToCanvasRequested(const QString& imagePath, const QString& prompt, const QJsonObject& recipe = {});
 
 protected:
     void mousePressEvent(QMouseEvent* event) override;

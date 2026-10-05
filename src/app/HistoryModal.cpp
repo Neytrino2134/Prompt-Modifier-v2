@@ -11,6 +11,7 @@
 #include <QFileDialog>
 #include "ImageViewerModal.h"
 #include "../services/FrameExport.h"
+#include "../services/PreviewImageCache.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -64,6 +65,7 @@ HistoryModal::HistoryModal(QWidget* parent)
             menu.addAction("Export all originals as ZIP...",[this,paths]{const auto destination=QFileDialog::getSaveFileName(this,"Export history originals","generation.zip","ZIP archive (*.zip)");if(destination.isEmpty())return;QVector<Services::ExportFrame> frames;for(int i=0;i<paths.size();++i)frames.push_back({i+1,paths[i]});const auto result=Services::exportFramesZip(frames,destination);if(!result.error.isEmpty())QMessageBox::warning(this,"Export failed",result.error);});
             menu.addAction("Copy original paths",[paths]{QGuiApplication::clipboard()->setText(paths.join('\n'));});
         }
+        if(!item.requestSnapshot.isEmpty() && !paths.isEmpty())menu.addAction("Restore request settings to AI Image Editor",[this,item,paths]{emit restoreToCanvasRequested(paths.first(),item.prompt,item.requestSnapshot);});
         menu.addAction("Copy prompt",[item]{QGuiApplication::clipboard()->setText(item.prompt);});
         if(!item.requestSnapshot.isEmpty())menu.addAction("Copy request recipe",[item]{QGuiApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(item.requestSnapshot).toJson(QJsonDocument::Indented)));});
         menu.addSeparator();menu.addAction("Remove history entry",[item]{Services::GenerationQueue::instance().removeHistory(item.id);});
@@ -71,7 +73,10 @@ HistoryModal::HistoryModal(QWidget* parent)
     });
     connect(m_listWidget, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem* item) {
         const int row=m_listWidget->row(item);
-        if(row>=0 && row<int(m_filteredItems.size())) emit restoreToCanvasRequested(m_filteredItems[row].imagePath,m_filteredItems[row].prompt);
+        if(row>=0 && row<int(m_filteredItems.size())) {
+            const auto& item=m_filteredItems[row];auto paths=item.imagePaths;if(paths.isEmpty() && !item.imagePath.isEmpty())paths<<item.imagePath;
+            if(!paths.isEmpty()){auto* viewer=new ImageViewerModal(paths,0,this);viewer->setAttribute(Qt::WA_DeleteOnClose);viewer->show();}
+        }
     });
 }
 
@@ -219,7 +224,7 @@ void HistoryModal::refreshList() {
         auto* row=m_listWidget->item(m_listWidget->count()-1);
         row->setToolTip(QString("Provider: %1\nOrigin: %2\nFrame: %3\nOriginal outputs: %4\n%5").arg(item.provider,item.owner).arg(item.frame+1).arg(item.imagePaths.size()).arg(item.imagePaths.join('\n')));
         if (!item.imagePath.isEmpty() && QFile::exists(item.imagePath)) {
-            QPixmap pix(item.imagePath);
+            QPixmap pix=QPixmap::fromImage(Services::PreviewImageCache::instance().get(item.imagePath,60));
             if (!pix.isNull()) {
                 row->setIcon(QIcon(pix.scaled(60, 60, Qt::KeepAspectRatio, Qt::SmoothTransformation)));
             }

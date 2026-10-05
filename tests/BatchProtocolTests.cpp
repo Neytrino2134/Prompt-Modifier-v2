@@ -1,6 +1,7 @@
 #include "services/BatchImageService.h"
 #include "core/batch/BatchPrepareNodeState.h"
 #include "services/Batch3DExecutionService.h"
+#include "services/TripoClient.h"
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QCoreApplication>
@@ -182,6 +183,51 @@ int main(int argc,char** argv){QCoreApplication app(argc,argv);QStandardPaths::s
 
         QString emptyErr;
         check(!Services::Batch3DExecutionService::exportBatchPacksZip({}, "Empty", zipPath, &emptyErr), "empty packs must fail export");
+    }
+    // Real dispatcher lifecycle against an isolated HTTP server: no cloud credentials.
+    {
+        QTemporaryDir files;const auto view=files.filePath("view.png");QImage image(24,24,QImage::Format_RGB32);image.fill(Qt::green);check(image.save(view),"batch view write");
+        Fixture f;int submitted=0,uploads=0;bool finish=false,failThird=true;
+        f.handle=[&](const Request& r){
+            if(r.path=="/upload"){
+                const int start=r.body.indexOf(QByteArray::fromHex("89504e470d0a1a0a"));check(start>=0,"snapshot upload PNG missing");
+                const auto input=QImage::fromData(r.body.mid(start));check(!input.isNull(),"snapshot upload malformed");
+                if(uploads++<2)check(input.pixelColor(0,0)==QColor(Qt::green),"queued original changed after admission");
+                return json({{"code",0},{"data",QJsonObject{{"image_token","view-token"}}}});
+            }
+            if(r.method=="POST")return json({{"code",0},{"data",QJsonObject{{"task_id",QString("batch-%1").arg(++submitted)}}}});
+            const auto id=QString::fromUtf8(r.path.split('/').last());
+            return json({{"code",0},{"data",QJsonObject{{"task_id",id},{"status",finish?(failThird && id=="batch-3"?"failed":"success"):"running"},{"progress",25},{"output",QJsonObject{{"model","https://fixture.invalid/model.glb"}}}}}});
+        };
+        TripoClient client(f.endpoint().toString().chopped(1),"fixture-key",5,300);Batch3DExecutionService batch(client);
+        Core::Batch::BatchPrepareNodeState state,saved;for(int i=0;i<3;++i){Core::Batch::BatchPreparePack p;p.id=QString::number(i);p.name=p.id;p.views.front=view;state.packs.push_back(p);}
+        int completions=0;QString error;auto changed=[&](const auto& current){saved=current;};
+        check(batch.startBatch(state,{}, {},[&](int,int){++completions;},&error,changed,"batch-fixture"),"batch start");
+        image.fill(Qt::red);check(image.save(view),"source mutation fixture");
+        check(waitFor([&]{return submitted==2 && !saved.packs[1].taskId.isEmpty();}),"two slots did not start");
+        check(submitted==2 && saved.packs[2].taskId.isEmpty(),"concurrency bound violated");
+        batch.cancelBatch();QCoreApplication::processEvents();
+        check(!batch.isRunning() && completions==1 && submitted==2,"stop dispatched queued pack or completed twice");
+        check(saved.packs[0].status=="interrupted" && !saved.packs[0].taskId.isEmpty(),"stop lost durable remote identity");
+        Core::Batch::BatchPrepareNodeState checkpoint;
+        check(batch.loadCheckpoint("batch-fixture",&checkpoint,&error) && checkpoint.packs[0].taskId==saved.packs[0].taskId && !checkpoint.isBatchRunning,"durable checkpoint lost remote IDs");
+        finish=true;
+        check(batch.startBatch(saved,{}, {},[&](int,int){++completions;},&error,changed),"resume failed");
+        check(waitFor([&]{return completions==2;}),"resume did not finish");
+        check(submitted==3 && saved.batchProgressCompleted==3 && saved.batchProgressPercent==100,"resume re-submitted existing remote tasks");
+        check(saved.packs[2].status=="failed","partial batch failure not retained");
+        const auto firstTask=saved.packs[0].taskId,secondTask=saved.packs[1].taskId;
+        failThird=false;check(batch.startBatch(saved,{}, {},[&](int,int){++completions;},&error,changed),"failed-pack retry");
+        check(waitFor([&]{return completions==3;}),"failed-pack retry timeout");
+        check(submitted==4 && saved.packs[0].taskId==firstTask && saved.packs[1].taskId==secondTask,"retry regenerated successful packs");
+        check(!batch.startBatch(saved,{}, {},{},&error),"completed packs were submitted twice");
+        // Muted views are absent from ZIP; failures cannot replace an existing archive.
+        auto pack=saved.packs.front();pack.views.left=view;pack.mutedViews.left=true;
+        const auto zip=files.filePath("views.zip");check(Batch3DExecutionService::exportBatchPacksZip({pack},"asset",zip,&error),"view ZIP");
+        QFile archive(zip);check(archive.open(QIODevice::ReadOnly),"ZIP read");const auto bytes=archive.readAll();archive.close();
+        check(bytes.contains("Pack_1_0/front.png") && !bytes.contains("/left.png"),"ZIP layout or mute mismatch");
+        pack.views.front=files.filePath("missing.png");check(!Batch3DExecutionService::exportBatchPacksZip({pack},"asset",zip,&error),"missing ZIP source accepted");
+        archive.open(QIODevice::ReadOnly);check(archive.readAll()==bytes,"failed export replaced previous ZIP");
     }
     std::cout<<"PASS: inline and file HTTP protocol, key/order matching, resume/retry, partial errors, upload/creation/busy cancellation, no paid submission replay\n";return 0;
 } catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
