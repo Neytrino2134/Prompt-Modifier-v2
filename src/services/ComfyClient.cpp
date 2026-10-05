@@ -15,7 +15,7 @@
 
 namespace Services {
 namespace {
-bool live(const QString& state){return state=="QueuedRemote" || state=="Retrieving";}
+bool live(const QString& state){return state=="QueuedRemote" || state=="Retrieving" || state=="CancellingRemote";}
 QByteArray json(const QJsonObject& object){return QJsonDocument(object).toJson(QJsonDocument::Compact);}
 }
 ComfyClient::ComfyClient(ComfyOptions options,QObject* parent):QObject(parent),m_options(std::move(options)) {
@@ -46,18 +46,19 @@ void ComfyClient::inspect(JsonDone done) {
         // Capability probing is read-only. No global-interrupt fallback.
         request("api/jobs/"+QUuid::createUuid().toString(QUuid::WithoutBraces),nullptr,[this,done,stats](bool,const QByteArray& bytes,int code,const QString&){
             const auto response=QJsonDocument::fromJson(bytes).object();
-            m_cancelAvailable=(code==404 && response.contains("error")) || code==200;
+            m_cancelAvailable=(code==404 && response["error"].toString()=="Job not found") || code==200;
             done(true,stats,{});
         });
     });
 }
-QString ComfyClient::submit(const QJsonObject& graph,const QStringList& outputNodes,QString* error) {
+QString ComfyClient::submit(const QJsonObject& graph,const QStringList& outputNodes,QString* error,const QJsonObject& origin) {
     if(!ComfyWorkflow::validate(graph,error))return {};
     if(outputNodes.isEmpty()){if(error)*error="Select at least one output node.";return {};}
     for(const auto& node:outputNodes)if(!graph.contains(node)){if(error)*error="Selected output node does not exist: "+node;return {};}
     if(m_options.endpoint.scheme()!="http" && m_options.endpoint.scheme()!="https") {if(error)*error="Invalid Comfy endpoint.";return {};}
     const auto id=QUuid::createUuid().toString(QUuid::WithoutBraces);
     m_jobs.insert(id,{id,"Submitting",{},graph,outputNodes,{}});
+    m_jobs[id].origin=origin;
     if(!persist()){m_jobs.remove(id);if(error)*error="Cannot persist Comfy job before submission.";return {};}
     emit jobChanged(id,"Submitting");
     const auto payload=json({{"prompt",graph},{"client_id",id},{"prompt_id",id}});
@@ -83,9 +84,20 @@ void ComfyClient::poll(const QString& id) {
             return;
         }
         m_failures.remove(id);
-        if(!doc.object().contains(id))return;
+        if(!doc.object().contains(id)) {
+            if(!m_jobs[id].cancelAcknowledged)return;
+            m_busy.insert(id);
+            request("queue",nullptr,[this,id](bool ok,const QByteArray& bytes,int,const QString&){
+                m_busy.remove(id);if(!live(m_jobs[id].state))return;
+                const auto queue=QJsonDocument::fromJson(bytes).object();
+                if(!ok || !queue["queue_running"].isArray() || !queue["queue_pending"].isArray())return;
+                for(const auto& key:{"queue_running","queue_pending"})for(auto item:queue[key].toArray()){auto row=item.toArray();if(row.size()>1 && row[1].toString()==id)return;}
+                finish(id,"Cancelled","Cancelled");
+            });return;
+        }
         const auto record=doc.object()[id].toObject(),status=record["status"].toObject();
         if(status["status_str"].toString()=="error"){
+            if(m_jobs[id].cancelAcknowledged){for(auto value:status["messages"].toArray()){auto message=value.toArray();if(!message.isEmpty() && message[0].toString()=="execution_interrupted"){finish(id,"Cancelled","Cancelled");return;}}}
             finish(id,"Failed","Comfy execution failed: "+QString::fromUtf8(json(status)));return;
         }
         if(!status["completed"].toBool())return;
@@ -129,13 +141,13 @@ bool ComfyClient::cancel(const QString& id) {
     request("api/jobs/"+id+"/cancel",&payload,[this,id](bool ok,const QByteArray& bytes,int,const QString& error){
         m_cancelling.remove(id);if(!live(m_jobs[id].state))return;
         const auto response=QJsonDocument::fromJson(bytes).object();
-        if(ok && response["cancelled"].toBool())finish(id,"Cancelled","Cancelled by user.");
-        else {m_jobs[id].error=ok?"Job cancellation was not acknowledged.":error;persist();emit jobChanged(id,m_jobs[id].state);}
+        if(ok && response["cancelled"].toBool()){m_jobs[id].cancelAcknowledged=true;m_jobs[id].state="CancellingRemote";persist();emit jobChanged(id,"CancellingRemote");poll(id);}
+        else {m_jobs[id].error=ok?"Job cancellation was not acknowledged.":error;persist();emit jobChanged(id,m_jobs[id].state);emit cancellationRejected(id,m_jobs[id].error);}
     });return true;
 }
 bool ComfyClient::resume(const QString& id) {
     if(!m_jobs.contains(id) || (m_jobs[id].state!="Paused" && m_jobs[id].state!="SubmissionUnknown" && m_jobs[id].state!="RetrievalFailed"))return false;
-    m_jobs[id].state="QueuedRemote";m_jobs[id].error.clear();m_failures.remove(id);persist();poll(id);return true;
+    m_jobs[id].state="QueuedRemote";m_jobs[id].error.clear();m_failures.remove(id);persist();emit jobChanged(id,"QueuedRemote");poll(id);return true;
 }
 void ComfyClient::finish(const QString& id,const QString& state,const QString& error) {
     auto& job=m_jobs[id];job.state=state;job.error=error;persist();emit jobChanged(id,state);
@@ -146,7 +158,7 @@ bool ComfyClient::persist() {
     if(!QDir().mkpath(QFileInfo(m_options.journalPath).absolutePath()))return false;
     QJsonArray jobs;for(const auto& job:m_jobs) {
         QJsonArray artifacts;for(const auto& output:job.artifacts)artifacts.append(QJsonObject{{"nodeId",output.nodeId},{"index",output.imageIndex},{"id",output.asset.id},{"path",output.asset.path},{"mime",output.asset.mime},{"width",output.asset.dimensions.width()},{"height",output.asset.dimensions.height()},{"bytes",output.asset.bytes},{"serverDescriptor",output.serverDescriptor}});
-        jobs.append(QJsonObject{{"id",job.id},{"state",job.state},{"error",job.error},{"graph",job.graph},{"outputs",QJsonArray::fromStringList(job.selectedOutputNodes)},{"files",QJsonArray::fromStringList(job.files)},{"artifacts",artifacts}});
+        jobs.append(QJsonObject{{"id",job.id},{"state",job.state},{"error",job.error},{"graph",job.graph},{"outputs",QJsonArray::fromStringList(job.selectedOutputNodes)},{"files",QJsonArray::fromStringList(job.files)},{"artifacts",artifacts},{"origin",job.origin},{"cancelAcknowledged",job.cancelAcknowledged}});
     }
     const auto bytes=json({{"version",1},{"endpoint",m_options.endpoint.toString()},{"jobs",jobs}});QSaveFile file(m_options.journalPath);
     if(!file.open(QIODevice::WriteOnly) || file.write(bytes)!=bytes.size() || !file.commit()){emit storageError("Cannot persist Comfy job journal.");return false;}return true;
@@ -164,6 +176,7 @@ void ComfyClient::load() {
         if(QUuid(job.id).isNull())continue;
         job.state=object["state"].toString();if(job.state=="Submitting")job.state="SubmissionUnknown";
         job.error=object["error"].toString();job.graph=object["graph"].toObject();
+        job.origin=object["origin"].toObject();job.cancelAcknowledged=object["cancelAcknowledged"].toBool();
         for(auto v:object["outputs"].toArray())job.selectedOutputNodes<<v.toString();
         for(auto v:object["files"].toArray())job.files<<v.toString();
         for(auto artifactValue:object["artifacts"].toArray()) {

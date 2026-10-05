@@ -1,0 +1,24 @@
+#pragma once
+#include "ComfyClient.h"
+#include "ImageExecutionService.h"
+#include <memory>
+namespace Services {
+// One endpoint/profile owns a journal and a resource group. No server launch here.
+class ComfyImageProvider:public QObject {
+    Q_OBJECT
+public:
+    explicit ComfyImageProvider(ComfyOptions options,QObject* parent=nullptr);
+    void attach(ImageExecutionService& service,const QString& providerId,const QString& resourceGroup);
+    bool resume(const QString& remoteId);
+    ComfyClient& client(){return m_client;}
+signals:
+    void recoveryRequired(const QString& remoteId,const QString& reason);
+private:
+    struct Run {QString id;GenerationQueue::Done done;bool cancelRequested{false},cancelSent{false},finished{false};};
+    GenerationQueue::Cancel dispatch(const ImageRequest& request,GenerationQueue::Done done);
+    void requestCancel(const std::shared_ptr<Run>& run);
+    void complete(const std::shared_ptr<Run>& run,bool ok,const QString& path,const QString& error);
+    ComfyClient m_client;
+    QHash<QString,std::shared_ptr<Run>> m_runs;
+};
+}

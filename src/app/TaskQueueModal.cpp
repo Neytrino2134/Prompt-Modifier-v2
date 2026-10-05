@@ -149,7 +149,7 @@ void TaskQueueModal::refreshTasks() {
     int running=0,queued=0,finished=0;
     for(int r=0;r<tasks.size();++r) {
         const auto& t=tasks[r];
-        if(t.state==Services::TaskState::Running) ++running;
+        if(t.state==Services::TaskState::Running || t.state==Services::TaskState::Cancelling) ++running;
         else if(t.state==Services::TaskState::Queued) ++queued;
         else ++finished;
         QStringList values{t.id.left(8), t.node.isEmpty()?t.model:t.node+" / "+t.model, t.kind,

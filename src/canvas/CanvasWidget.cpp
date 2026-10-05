@@ -581,10 +581,11 @@ void CanvasWidget::executeChainForNode(const std::shared_ptr<Canvas::NodeEntity>
     emit statusMessageChanged("Executing AI chain...");
     Services::GraphExecutionEngine::instance().executeGraph(
         m_scene,
-        [this](bool success, const QString& message) {
-            emit statusMessageChanged(success ? "Chain execution finished" : "Chain failed: " + message);
-            update();
-        }, m_documentId
+        [guard=QPointer<CanvasWidget>(this)](bool success, const QString& message) {
+            if(!guard)return;
+            emit guard->statusMessageChanged(success ? "Chain execution finished" : "Chain failed: " + message);
+            guard->update();
+        }, m_documentId,node->getId()
     );
 }
 

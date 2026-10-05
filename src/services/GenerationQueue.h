@@ -6,7 +6,7 @@
 #include <functional>
 
 namespace Services {
-enum class TaskState { Queued, Running, Completed, Failed, Cancelled, Interrupted };
+enum class TaskState { Queued, Running, Completed, Failed, Cancelled, Interrupted, Cancelling };
 struct GenerationTask {
     QString id, node, model, kind, prompt, output, error, owner, generationToken;
     QString provider, resourceGroup;
@@ -24,7 +24,7 @@ public:
     using Work = std::function<Cancel(Done)>;
     static GenerationQueue& instance();
     explicit GenerationQueue(const QString& storagePath, QObject* parent = nullptr);
-    QString enqueue(GenerationTask task, Work work, Done consumer = {});
+    QString enqueue(GenerationTask task, Work work, Done consumer = {},bool awaitCancellation=false);
     bool cancel(const QString& id);
     void clearFinished();
     void clearHistory();
@@ -39,7 +39,7 @@ signals:
     void changed();
     void storageError(const QString& message);
 private:
-    struct Pending { Work work; Done consumer; Cancel cancel; };
+    struct Pending { Work work; Done consumer; Cancel cancel; bool awaitCancellation{false}, startedWork{false}; };
     void pump();
     void complete(const QString& id, bool success, const QString& output, const QString& error);
     void persist();

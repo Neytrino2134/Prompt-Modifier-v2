@@ -26,7 +26,7 @@ GenerationTask decode(const QJsonObject& o) {
     t.owner=o["owner"].toString();t.frame=o["frame"].toInt();t.generationToken=o["generationToken"].toString();
     t.provider=o["provider"].toString("gemini");t.resourceGroup=o["resourceGroup"].toString();
     const int s=o["state"].toInt(int(TaskState::Interrupted));
-    t.state=s>=0 && s<=int(TaskState::Interrupted) ? TaskState(s) : TaskState::Interrupted;
+    t.state=s>=0 && s<=int(TaskState::Cancelling) ? TaskState(s) : TaskState::Interrupted;
     t.created=QDateTime::fromString(o["created"].toString(),Qt::ISODateWithMs);
     t.started=QDateTime::fromString(o["started"].toString(),Qt::ISODateWithMs);
     t.finished=QDateTime::fromString(o["finished"].toString(),Qt::ISODateWithMs);
@@ -38,12 +38,13 @@ GenerationQueue& GenerationQueue::instance() {
     return q;
 }
 GenerationQueue::GenerationQueue(const QString& path, QObject* parent):QObject(parent),m_path(path) { load(); }
-bool GenerationQueue::terminal(TaskState s) { return s!=TaskState::Queued && s!=TaskState::Running; }
+bool GenerationQueue::terminal(TaskState s) { return s!=TaskState::Queued && s!=TaskState::Running && s!=TaskState::Cancelling; }
 QString GenerationQueue::stateName(TaskState s) {
     switch(s) {
     case TaskState::Queued:return "Queued"; case TaskState::Running:return "Running";
     case TaskState::Completed:return "Completed"; case TaskState::Failed:return "Failed";
     case TaskState::Cancelled:return "Cancelled"; case TaskState::Interrupted:return "Interrupted";
+    case TaskState::Cancelling:return "Cancelling";
     }
     return "Unknown";
 }
@@ -51,11 +52,11 @@ GenerationTask* GenerationQueue::find(const QString& id) {
     for(auto& t:m_tasks) if(t.id==id) return &t;
     return nullptr;
 }
-QString GenerationQueue::enqueue(GenerationTask t, Work work, Done consumer) {
+QString GenerationQueue::enqueue(GenerationTask t, Work work, Done consumer,bool awaitCancellation) {
     t.id=QUuid::createUuid().toString(QUuid::WithoutBraces); t.state=TaskState::Queued;
     t.created=QDateTime::currentDateTimeUtc(); t.started={}; t.finished={}; t.output.clear(); t.error.clear();
     const auto id=t.id;
-    m_tasks.push_back(std::move(t)); m_pending.insert(id,{std::move(work),std::move(consumer),{}});
+    m_tasks.push_back(std::move(t)); m_pending.insert(id,{std::move(work),std::move(consumer),{},awaitCancellation});
     persist(); emit changed(); pump(); return id;
 }
 void GenerationQueue::setConcurrency(int n) { m_limit=std::clamp(n,1,8); persist(); emit changed(); pump(); }
@@ -70,7 +71,7 @@ void GenerationQueue::pump() {
         m_scheduled=false;
         int running=0;
         QHash<QString,int> resources;
-        for(const auto& t:m_tasks) if(t.state==TaskState::Running) {++running;if(!t.resourceGroup.isEmpty())++resources[t.resourceGroup];}
+        for(const auto& t:m_tasks) if(t.state==TaskState::Running || t.state==TaskState::Cancelling) {++running;if(!t.resourceGroup.isEmpty())++resources[t.resourceGroup];}
         QStringList start;
         for(auto& t:m_tasks) {
             if(running>=m_limit) break;
@@ -85,16 +86,20 @@ void GenerationQueue::pump() {
             if(!task || task->state!=TaskState::Running || !m_pending.contains(id)) continue;
             // Copy before invoking: synchronous completion may erase Pending or enqueue more work.
             auto work=m_pending.value(id).work;
+            m_pending[id].startedWork=true;
             auto cancelWork=work([this,id](bool ok,const QString& out,const QString& err) { complete(id,ok,out,err); });
             task=find(id);
-            if(task && task->state==TaskState::Running && m_pending.contains(id)) m_pending[id].cancel=std::move(cancelWork);
+            if(task && (task->state==TaskState::Running || task->state==TaskState::Cancelling) && m_pending.contains(id)) {
+                m_pending[id].cancel=std::move(cancelWork);
+                if(task->state==TaskState::Cancelling){const auto cancel=m_pending.value(id).cancel;if(cancel)cancel();}
+            }
         }
     });
 }
 void GenerationQueue::complete(const QString& id,bool ok,const QString& output,const QString& error) {
     auto* t=find(id);
-    if(!t || t->state!=TaskState::Running) return; // Late replies cannot resurrect cancelled tasks.
-    t->state=ok?TaskState::Completed:TaskState::Failed; t->output=output; t->error=error; t->finished=QDateTime::currentDateTimeUtc();
+    if(!t || (t->state!=TaskState::Running && t->state!=TaskState::Cancelling)) return;
+    t->state=ok?TaskState::Completed:(error=="Cancelled"?TaskState::Cancelled:TaskState::Failed); t->output=output; t->error=error; t->finished=QDateTime::currentDateTimeUtc();
     if(ok && !output.isEmpty()) { m_history.push_back(*t); while(m_history.size()>2000) m_history.removeFirst(); }
     auto consumer=m_pending.take(id).consumer;
     persist(); emit changed(); pump();
@@ -103,6 +108,11 @@ void GenerationQueue::complete(const QString& id,bool ok,const QString& output,c
 bool GenerationQueue::cancel(const QString& id) {
     auto* t=find(id);
     if(!t || terminal(t->state)) return false;
+    if(t->state==TaskState::Cancelling)return false;
+    if(t->state==TaskState::Running && m_pending.value(id).awaitCancellation && m_pending.value(id).startedWork) {
+        t->state=TaskState::Cancelling;t->error="Waiting for remote cancellation confirmation.";
+        const auto cancelWork=m_pending.value(id).cancel;persist();emit changed();if(cancelWork)cancelWork();return true;
+    }
     t->state=TaskState::Cancelled; t->finished=QDateTime::currentDateTimeUtc(); t->error="Cancelled";
     auto pending=m_pending.take(id);
     persist(); emit changed();

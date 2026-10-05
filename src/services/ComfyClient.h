@@ -23,6 +23,8 @@ struct ComfyJob {
     QJsonObject graph;
     QStringList selectedOutputNodes, files;
     QVector<ComfyArtifact> artifacts;
+    QJsonObject origin;
+    bool cancelAcknowledged{false};
 };
 class ComfyClient : public QObject {
     Q_OBJECT
@@ -30,7 +32,7 @@ public:
     using JsonDone=std::function<void(bool,const QJsonObject&,const QString&)>;
     explicit ComfyClient(ComfyOptions options,QObject* parent=nullptr);
     void inspect(JsonDone done);
-    QString submit(const QJsonObject& graph,const QStringList& outputNodes,QString* error=nullptr);
+    QString submit(const QJsonObject& graph,const QStringList& outputNodes,QString* error=nullptr,const QJsonObject& origin={});
     bool cancel(const QString& id);
     bool resume(const QString& id);
     const QHash<QString,ComfyJob>& jobs() const {return m_jobs;}
@@ -38,6 +40,7 @@ signals:
     void jobChanged(const QString& id,const QString& state);
     void jobFinished(const QString& id,bool success,const QStringList& paths,const QString& error);
     void storageError(const QString& error);
+    void cancellationRejected(const QString& id,const QString& reason);
 private:
     using ReplyDone=std::function<void(bool,const QByteArray&,int,const QString&)>;
     void request(const QString& path,const QByteArray* body,ReplyDone done);

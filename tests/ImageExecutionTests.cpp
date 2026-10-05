@@ -39,6 +39,10 @@ int main(int argc,char** argv) {
         bool empty=false;service.submitFrames({},"empty",{},[&](const FrameRunSummary& s){empty=!s.success() && !s.error.isEmpty();});drain();check(empty,"empty group fails asynchronously");
         QFile file(dir.filePath("queue.json"));check(file.open(QIODevice::ReadOnly),"journal read");auto stored=QJsonDocument::fromJson(file.readAll()).object();check(stored["resourceLimits"].toObject()["gpu"].toInt()==1,"resource limits persisted");
         GenerationQueue restored(dir.filePath("queue.json"));check(restored.tasks()[0].provider=="local" && restored.tasks()[0].resourceGroup=="gpu","provider/resource restored");
+        GenerationQueue beforeDispatch(dir.filePath("before-dispatch.json"));bool workStarted=false;
+        QObject::connect(&beforeDispatch,&GenerationQueue::changed,&app,[&]{for(const auto& task:beforeDispatch.tasks())if(task.state==TaskState::Running){beforeDispatch.cancel(task.id);break;}});
+        GenerationTask task;beforeDispatch.enqueue(task,[&](GenerationQueue::Done){workStarted=true;return GenerationQueue::Cancel{};},{},true);drain();
+        check(!workStarted && beforeDispatch.tasks()[0].state==TaskState::Cancelled,"cancel before transport dispatch must not hang awaiting acknowledgement");
         std::cout<<"PASS: immutable requests, sparse frame groups, provider registry, resource admission and cancellation\n";return 0;
     }catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}
 }

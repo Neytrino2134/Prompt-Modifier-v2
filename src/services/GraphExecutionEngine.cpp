@@ -40,7 +40,11 @@ void GraphExecutionEngine::cancelExecution() {
     m_isRunning = false;
 }
 
-void GraphExecutionEngine::executeGraph(Canvas::CanvasScene& scene, std::function<void(bool success, const QString& message)> onComplete, const QString& documentId) {
+std::shared_ptr<Canvas::NodeEntity> GraphExecutionEngine::originNode(Canvas::CanvasScene& scene,Canvas::EntityId id) const {
+    auto it=m_origins.find(id);if(it==m_origins.end())return {};
+    auto node=it->second.lock();return node && scene.getEntity(id)==node?node:nullptr;
+}
+void GraphExecutionEngine::executeGraph(Canvas::CanvasScene& scene, std::function<void(bool success, const QString& message)> onComplete, const QString& documentId,Canvas::EntityId targetNode) {
     if (m_isRunning) {
         if (onComplete) onComplete(false, "Graph execution already in progress.");
         return;
@@ -52,27 +56,32 @@ void GraphExecutionEngine::executeGraph(Canvas::CanvasScene& scene, std::functio
     m_executionOrder.clear();
     m_nodeOutputs.clear();m_portOutputs.clear();m_activeImageTask.clear();m_activeTripoTask.clear();
 
-    const auto& connections = scene.getAllConnections();
+    m_configurations.clear();m_origins.clear();m_connections.clear();
+    for(const auto& [id,entity]:scene.getAllEntities())if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity)) {
+        m_configurations[id]=std::make_shared<const Canvas::NodeEntity>(*node);m_origins[id]=node;
+    }
+    for(const auto& [id,connection]:scene.getAllConnections())if(connection)m_connections.push_back(std::make_shared<const Canvas::ConnectionEntity>(*connection));
+    std::sort(m_connections.begin(),m_connections.end(),[](const auto& a,const auto& b){return a->getId()<b->getId();});
+    std::set<Canvas::EntityId> selected;
+    if(targetNode) {
+        if(!m_configurations.contains(targetNode)){m_isRunning=false;m_completion={};if(onComplete)onComplete(false,"Execution target does not exist.");return;}
+        std::vector<Canvas::EntityId> pending{targetNode};
+        while(!pending.empty()){auto id=pending.back();pending.pop_back();if(!selected.insert(id).second)continue;for(const auto& connection:m_connections)if(connection->getToNodeId()==id)pending.push_back(connection->getFromNodeId());}
+    }else for(const auto& [id,node]:m_configurations)selected.insert(id);
 
     // 1. Collect all node entities
     std::map<Canvas::EntityId, int> inDegree;
     std::map<Canvas::EntityId, std::vector<Canvas::EntityId>> adj;
 
     // Iterate through entities to initialize graph nodes
-    const auto& allEntities = scene.getAllEntities();
-    for (const auto& [entityId, ent] : allEntities) {
-        if (ent && std::dynamic_pointer_cast<Canvas::NodeEntity>(ent)) {
-            inDegree[ent->getId()] = 0;
-            adj[ent->getId()] = {};
-        }
-    }
+    for(auto id:selected){if(!m_configurations.contains(id)){m_isRunning=false;m_completion={};if(onComplete)onComplete(false,"Graph contains a dangling dependency.");return;}inDegree[id]=0;adj[id]={};}
 
-    for (const auto& pair : connections) {
-        const auto& conn = pair.second;
+    for (const auto& conn : m_connections) {
         if (!conn) continue;
         Canvas::EntityId fromId = conn->getFromNodeId();
         Canvas::EntityId toId = conn->getToNodeId();
         if (inDegree.find(toId) != inDegree.end()) {
+            if(!inDegree.contains(fromId)){m_isRunning=false;m_completion={};if(onComplete)onComplete(false,"Graph contains a dangling dependency.");return;}
             inDegree[toId]++;
             adj[fromId].push_back(toId);
         }
@@ -133,22 +142,22 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
     }
 
     Canvas::EntityId nodeId = m_executionOrder[index];
-    auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
+    auto node = originNode(scene,nodeId);
     if (!node) {
-        processNextNode(scene, index + 1, onComplete);
+        m_isRunning=false;m_completion={};emit pipelineFinished(false,"Graph origin changed during execution.");if(onComplete)onComplete(false,"Graph origin changed during execution.");
         return;
     }
+    auto config=std::make_shared<Canvas::NodeEntity>(*m_configurations.at(nodeId));
 
     // Determine incoming data from upstream connections
-    QString incomingText = QString::fromStdString(node->getContentText());
-    QString incomingImage = QString::fromStdString(node->getImagePathA());
+    QString incomingText = QString::fromStdString(config->getContentText());
+    QString incomingImage = QString::fromStdString(config->getImagePathA());
     QStringList incomingImages;if(!incomingImage.isEmpty())incomingImages<<incomingImage;
     PortValue relayValue;bool hasRelayValue=false;
 
     EditorInputs editorInputs;
-    std::vector<std::shared_ptr<Canvas::ConnectionEntity>> upstream;
-    for(const auto& [id,connection]:scene.getAllConnections())if(connection && connection->getToNodeId()==nodeId)upstream.push_back(connection);
-    std::sort(upstream.begin(),upstream.end(),[](const auto& a,const auto& b){return a->getId()<b->getId();});
+    std::vector<std::shared_ptr<const Canvas::ConnectionEntity>> upstream;
+    for(const auto& connection:m_connections)if(connection->getToNodeId()==nodeId)upstream.push_back(connection);
     for (const auto& conn : upstream) {
         if (conn && conn->getToNodeId() == nodeId && m_nodeOutputs.find(conn->getFromNodeId()) != m_nodeOutputs.end()) {
             const auto port=m_portOutputs.find({conn->getFromNodeId(),conn->getFromPortId()});
@@ -157,45 +166,47 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             const auto outVal=value.text();
             if (conn->getDataType() == Canvas::PortDataType::Text || conn->getDataType() == Canvas::PortDataType::Prompt || (conn->getDataType()==Canvas::PortDataType::Any && !value.isImages())) {
                 incomingText = outVal;
-                if(node->getKind()==Canvas::NodeKind::ImageEditor)ImageEditorPlan::addPromptInput(editorInputs,outVal);
-                else node->setContentText(outVal.toStdString());
+                if(config->getKind()==Canvas::NodeKind::ImageEditor)ImageEditorPlan::addPromptInput(editorInputs,outVal);
+                else {node->setContentText(outVal.toStdString());config->setContentText(outVal.toStdString());}
             } else if (conn->getDataType() == Canvas::PortDataType::Image || (conn->getDataType()==Canvas::PortDataType::Any && value.isImages())) {
                 const auto allImgs=value.imagePaths();
-                if(node->getKind()==Canvas::NodeKind::ImageEditor){auto& paths=conn->getToPortId()=="in_image_b"?editorInputs.imagesB:editorInputs.imagesA;paths<<allImgs;continue;}
+                if(config->getKind()==Canvas::NodeKind::ImageEditor){auto& paths=conn->getToPortId()=="in_image_b"?editorInputs.imagesB:editorInputs.imagesA;paths<<allImgs;continue;}
                 const auto firstImg=allImgs.value(0);
-                if(node->getKind()==Canvas::NodeKind::ThreeDGenerator && conn->getToPortId()!="in_prompt"){node->setProperty("threed_"+conn->getToPortId().substr(3)+"_path",firstImg.toStdString());continue;}
+                if(config->getKind()==Canvas::NodeKind::ThreeDGenerator && conn->getToPortId()!="in_prompt"){const auto key="threed_"+conn->getToPortId().substr(3)+"_path";node->setProperty(key,firstImg.toStdString());config->setProperty(key,firstImg.toStdString());continue;}
                 if(conn->getToPortId()=="in_image_b") {node->setImagePathB(firstImg.toStdString());continue;}
                 incomingImage = firstImg;incomingImages=allImgs;
                 node->setImagePathA(firstImg.toStdString());
+                config->setImagePathA(firstImg.toStdString());
                 {
                     std::vector<std::string> stdImgs;
                     for (const auto& s : allImgs) stdImgs.push_back(s.toStdString());
                     node->setGeneratedSlicePaths(stdImgs);
+                    config->setGeneratedSlicePaths(stdImgs);
                 }
             }
         }
     }
 
-    QString title = QString::fromStdString(node->getTitle());
+    QString title = QString::fromStdString(config->getTitle());
     emit stepStarted(title, "Processing node...");
 
-    auto kind = node->getKind();
+    auto kind = config->getKind();
     if (kind == Canvas::NodeKind::TextInput) {
-        m_nodeOutputs[nodeId] = QString::fromStdString(node->getContentText());
+        m_nodeOutputs[nodeId] = QString::fromStdString(config->getContentText());
         emit stepCompleted(title, true);
         processNextNode(scene, index + 1, onComplete);
     } else if (kind == Canvas::NodeKind::ImageInput) {
-        std::string primaryImg = node->getImagePathA();
-        int mode = node->getImageInputMode();
+        std::string primaryImg = config->getImagePathA();
+        int mode = config->getImageInputMode();
         if (mode == 3 && !primaryImg.empty() && QFile::exists(QString::fromStdString(primaryImg))) {
             // Cut grid slices and cache paths
             QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + "/PM2_Slices";
             QDir().mkpath(tmpDir);
             QImage srcImg(QString::fromStdString(primaryImg));
             if(srcImg.isNull()) {m_isRunning=false;if(onComplete)onComplete(false,"Cannot decode input image.");return;}
-            auto slices = node->computeGridSliceRects();
+            auto slices = config->computeGridSliceRects();
             QStringList slicePaths;
-            if (node->isIncludeOriginal()) {
+            if (config->isIncludeOriginal()) {
                 slicePaths.append(QString::fromStdString(primaryImg));
             }
             for (size_t i = 0; i < slices.size(); ++i) {
@@ -219,10 +230,10 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             QDir().mkpath(tmpDir);
             QImage srcImg(QString::fromStdString(primaryImg));
             if(srcImg.isNull()) {m_isRunning=false;if(onComplete)onComplete(false,"Cannot decode input image.");return;}
-            int sx = std::clamp(static_cast<int>(node->getCropX() * srcImg.width()), 0, srcImg.width() - 1);
-            int sy = std::clamp(static_cast<int>(node->getCropY() * srcImg.height()), 0, srcImg.height() - 1);
-            int sw = std::clamp(static_cast<int>(node->getCropW() * srcImg.width()), 1, srcImg.width() - sx);
-            int sh = std::clamp(static_cast<int>(node->getCropH() * srcImg.height()), 1, srcImg.height() - sy);
+            int sx = std::clamp(static_cast<int>(config->getCropX() * srcImg.width()), 0, srcImg.width() - 1);
+            int sy = std::clamp(static_cast<int>(config->getCropY() * srcImg.height()), 0, srcImg.height() - 1);
+            int sw = std::clamp(static_cast<int>(config->getCropW() * srcImg.width()), 1, srcImg.width() - sx);
+            int sh = std::clamp(static_cast<int>(config->getCropH() * srcImg.height()), 1, srcImg.height() - sy);
             QImage sub = srcImg.copy(sx, sy, sw, sh);
             QString p = tmpDir + QString("/crop_%1.png").arg(nodeId);
             sub.save(p, "PNG");
@@ -238,7 +249,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             false,
             [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
                 if(run!=m_runVersion) return;
-                if(token.expired() || !success) {
+                if(token.expired() || !originNode(scene,nodeId) || !success) {
                     m_isRunning=false; m_completion={};
                     const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
                     emit stepCompleted(title,false); emit pipelineFinished(false,message);
@@ -246,7 +257,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 }
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
-                    auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
+                    auto n = originNode(scene,nodeId);
                     if (n) n->setContentText(result.toStdString());
                 }
                 emit stepCompleted(title, success);
@@ -254,13 +265,13 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             }
         );
     } else if (kind == Canvas::NodeKind::Translator) {
-        QString targetLang = QString::fromStdString(node->getProperty("target_language", "English"));
+        QString targetLang = QString::fromStdString(config->getProperty("target_language", "English"));
         GeminiClient::instance().translateToPrompt(
             incomingText,
             targetLang,
             [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
                 if(run!=m_runVersion) return;
-                if(token.expired() || !success) {
+                if(token.expired() || !originNode(scene,nodeId) || !success) {
                     m_isRunning=false; m_completion={};
                     const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
                     emit stepCompleted(title,false); emit pipelineFinished(false,message);
@@ -268,7 +279,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 }
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
-                    auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
+                    auto n = originNode(scene,nodeId);
                     if (n) n->setContentText(result.toStdString());
                 }
                 emit stepCompleted(title, success);
@@ -276,13 +287,13 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             }
         );
     } else if (kind == Canvas::NodeKind::PromptAnalyzer) {
-        bool softPrompt = node->getProperty("soft_prompt", "false") == "true";
+        bool softPrompt = config->getProperty("soft_prompt", "false") == "true";
         GeminiClient::instance().analyzePromptStructure(
             incomingText,
             softPrompt,
             [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
                 if(run!=m_runVersion) return;
-                if(token.expired() || !success) {
+                if(token.expired() || !originNode(scene,nodeId) || !success) {
                     m_isRunning=false; m_completion={};
                     const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
                     emit stepCompleted(title,false); emit pipelineFinished(false,message);
@@ -290,7 +301,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 }
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
-                    auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
+                    auto n = originNode(scene,nodeId);
                     if (n) n->setContentText(result.toStdString());
                 }
                 emit stepCompleted(title, success);
@@ -302,7 +313,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             incomingText,
             [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
                 if(run!=m_runVersion) return;
-                if(token.expired() || !success) {
+                if(token.expired() || !originNode(scene,nodeId) || !success) {
                     m_isRunning=false; m_completion={};
                     const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
                     emit stepCompleted(title,false); emit pipelineFinished(false,message);
@@ -310,7 +321,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 }
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
-                    auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
+                    auto n = originNode(scene,nodeId);
                     if (n) n->setContentText(result.toStdString());
                 }
                 emit stepCompleted(title, success);
@@ -318,7 +329,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             }
         );
     } else if (kind == Canvas::NodeKind::DataReader) {
-        QString filePath = QString::fromStdString(node->getProperty("file_path", ""));
+        QString filePath = QString::fromStdString(config->getProperty("file_path", ""));
         QFile file(filePath);
         if(filePath.isEmpty() || !file.open(QIODevice::ReadOnly) || file.size()>16*1024*1024) {
             m_isRunning=false;m_completion={};
@@ -334,7 +345,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         emit stepCompleted(title, true);
         processNextNode(scene, index + 1, onComplete);
     } else if (kind == Canvas::NodeKind::PromptSequenceEditor) {
-        QString seqText = QString::fromStdString(node->getContentText());
+        QString seqText = QString::fromStdString(config->getContentText());
         m_nodeOutputs[nodeId] = seqText;
         emit stepCompleted(title, true);
         processNextNode(scene, index + 1, onComplete);
@@ -344,7 +355,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             "Analyze this image and describe the subject, style, composition, colors, lighting, and detail tags for text-to-image generation.",
             [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
                 if(run!=m_runVersion) return;
-                if(token.expired() || !success) {
+                if(token.expired() || !originNode(scene,nodeId) || !success) {
                     m_isRunning=false; m_completion={};
                     const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
                     emit stepCompleted(title,false); emit pipelineFinished(false,message);
@@ -352,7 +363,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 }
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
-                    auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
+                    auto n = originNode(scene,nodeId);
                     if (n) n->setContentText(result.toStdString());
                 }
                 emit stepCompleted(title, success);
@@ -365,7 +376,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             true,
             [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
                 if(run!=m_runVersion) return;
-                if(token.expired() || !success) {
+                if(token.expired() || !originNode(scene,nodeId) || !success) {
                     m_isRunning=false; m_completion={};
                     const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
                     emit stepCompleted(title,false); emit pipelineFinished(false,message);
@@ -373,7 +384,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 }
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
-                    auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
+                    auto n = originNode(scene,nodeId);
                     if (n) n->setContentText(result.toStdString());
                 }
                 emit stepCompleted(title, success);
@@ -386,7 +397,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             false,
             [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
                 if(run!=m_runVersion) return;
-                if(token.expired() || !success) {
+                if(token.expired() || !originNode(scene,nodeId) || !success) {
                     m_isRunning=false; m_completion={};
                     const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
                     emit stepCompleted(title,false); emit pipelineFinished(false,message);
@@ -394,7 +405,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 }
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
-                    auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
+                    auto n = originNode(scene,nodeId);
                     if (n) n->setContentText(result.toStdString());
                 }
                 emit stepCompleted(title, success);
@@ -407,7 +418,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             false,
             [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
                 if(run!=m_runVersion) return;
-                if(token.expired() || !success) {
+                if(token.expired() || !originNode(scene,nodeId) || !success) {
                     m_isRunning=false; m_completion={};
                     const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
                     emit stepCompleted(title,false); emit pipelineFinished(false,message);
@@ -415,7 +426,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 }
                 if (success) {
                     m_nodeOutputs[nodeId] = result;
-                    auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(nodeId));
+                    auto n = originNode(scene,nodeId);
                     if (n) n->setContentText(result.toStdString());
                 }
                 emit stepCompleted(title, success);
@@ -423,12 +434,12 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             }
         );
     } else if (kind == Canvas::NodeKind::ThreeDGenerator) {
-        if(node->getProperty("threed_batch_mode","false")=="true"){
+        if(config->getProperty("threed_batch_mode","false")=="true"){
             m_isRunning=false;m_completion={};const QString message="3D Batch preparation has not been migrated. No 3D request was submitted.";
             emit stepCompleted(title,false);emit pipelineFinished(false,message);if(onComplete)onComplete(false,message);return;
         }
         TripoGenerateRequest request;
-        auto property=[&](const char* key,const char* fallback=""){return QString::fromStdString(node->getProperty(key,fallback));};
+        auto property=[&](const char* key,const char* fallback=""){return QString::fromStdString(config->getProperty(key,fallback));};
         request.mode=property("threed_mode","multiview_to_3d");
         request.frontImagePath=property("threed_front_path");if(request.frontImagePath.isEmpty())request.frontImagePath=incomingImage.split(';').first();
         request.leftImagePath=property("threed_left_path");request.backImagePath=property("threed_back_path");request.rightImagePath=property("threed_right_path");
@@ -459,11 +470,11 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 emit stepCompleted(title,true);processNextNode(scene,index+1,onComplete);
             });
     } else if (kind == Canvas::NodeKind::ImageEditor) {
-        if(node->isBatchApiMode()) {
+        if(config->isBatchApiMode()) {
             m_isRunning=false;m_completion={};
             if(onComplete) onComplete(false,"Run deferred editor generation from the node; graph Batch dependencies require migration."); return;
         }
-        const auto plan=ImageEditorPlan::build(*node,std::move(editorInputs),m_documentId);
+        const auto plan=ImageEditorPlan::build(*config,std::move(editorInputs),m_documentId);
         if(!plan.error.isEmpty()){
             m_isRunning=false;m_completion={};emit stepCompleted(title,false);emit pipelineFinished(false,plan.error);if(onComplete)onComplete(false,plan.error);return;
         }
@@ -493,8 +504,8 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 });
         node->setProperty("active_task_ids",m_activeEditorTasks.join(';').toStdString());
     } else if (kind == Canvas::NodeKind::ImageOutput) {
-        ImageRequest request;request.prompt=incomingText;request.model=QString::fromStdString(node->getModel());
-        request.aspectRatio=QString::fromStdString(node->getAspectRatio());request.resolution=QString::fromStdString(node->getResolution());request.nodeTitle=title;
+        ImageRequest request;request.prompt=incomingText;request.model=QString::fromStdString(config->getModel());
+        request.aspectRatio=QString::fromStdString(config->getAspectRatio());request.resolution=QString::fromStdString(config->getResolution());request.nodeTitle=title;
         request.owner=m_documentId+":"+QString::number(nodeId);request.generationToken=QUuid::createUuid().toString(QUuid::WithoutBraces);node->setProperty("generation_token",request.generationToken.toStdString());
         m_activeImageTask=ImageExecutionService::instance().submit(request,
             [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion, weak=std::weak_ptr<Canvas::NodeEntity>(node), generationToken=request.generationToken](bool success, const QString& savedPath, const QString& error) {

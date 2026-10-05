@@ -1,5 +1,6 @@
 #include "services/ComfyClient.h"
 #include "services/ComfyWorkflow.h"
+#include "services/ComfyImageProvider.h"
 #include "core/execution/PortValue.h"
 #include <QCoreApplication>
 #include <QTcpServer>
@@ -65,7 +66,7 @@ int main(int argc,char** argv) {
         check(asset.id.size()==64 && asset.mime=="image/png" && asset.dimensions==QSize(3,4) && asset.bytes==original.size(),"asset identity and dimensions");
         check(!store.writeImage("broken",&asset,&error),"corrupt asset rejected");
         const auto value=PortValue::images({"C:/one;image.png","","C:/other.png"});check(value.imagePaths().size()==3 && value.imagePaths()[0]=="C:/one;image.png" && value.imagePaths()[1].isEmpty(),"ordered sparse image values");
-        Fixture server;QString remote;bool ready=false;int views=0;
+        Fixture server;QString remote;bool ready=false,remoteStopped=true;int views=0;
         server.handle=[&](const Request& r)->Response {
             if(r.path=="/system_stats")return json({{"system",QJsonObject{{"comfyui_version","0.38.0"}}}});
             if(r.path.startsWith("/api/jobs/") && r.method=="GET")return json({{"error","Job not found"}},404);
@@ -79,6 +80,7 @@ int main(int argc,char** argv) {
             }
             if(r.path.startsWith("/view?")){++views;check(r.path.contains("type=output"),"descriptor type passed");return {original};}
             if(r.path.startsWith("/api/jobs/") && r.path.endsWith("/cancel"))return json({{"cancelled",true}});
+            if(r.path=="/queue")return json({{"queue_running",remoteStopped?QJsonArray{}:QJsonArray{QJsonArray{0,remote}}},{"queue_pending",QJsonArray{}}});
             return json({{"error","unexpected"}},404);
         };
         ComfyOptions options;options.endpoint=server.endpoint();options.journalPath=dir.filePath("jobs.json");options.outputDirectory=dir.filePath("originals");options.pollIntervalMs=20;
@@ -101,7 +103,26 @@ int main(int argc,char** argv) {
             client.inspect([&](bool ok,const QJsonObject&,const QString&){check(ok,"cancel capability inspect");inspected=true;});check(waitFor([&]{return inspected;}),"cancel inspect");
             auto id=client.submit(graph,{"461"},&error);check(waitFor([&]{return client.jobs()[id].state=="QueuedRemote";}),"queued task");
             check(client.cancel(id),"owned cancellation dispatched");check(waitFor([&]{return client.jobs()[id].state=="Cancelled";}),"scoped acknowledgement");
-            check(server.count("/interrupt")==0 && server.count("/queue")==0,"no global cancellation");
+            bool destructive=false;for(const auto& request:server.received)if(request.method=="POST" && (request.path=="/interrupt" || request.path=="/queue"))destructive=true;
+            check(!destructive,"no global cancellation");
+        }
+        {
+            ready=false;remoteStopped=false;options.journalPath=dir.filePath("adapter.json");
+            GenerationQueue queue(dir.filePath("adapter-queue.json"));queue.setConcurrency(2);queue.setResourceConcurrency("gpu",1);
+            ImageExecutionService service(queue);ComfyImageProvider provider(options);provider.attach(service,"comfy-test","gpu");
+            ImageRequest request;request.provider="comfy-test";request.owner="tab:42";request.generationToken="origin-token";request.frame=7;
+            request.providerOptions={{"workflow",graph},{"outputNodes",QJsonArray{"461"}}};
+            const int posts=server.count("/prompt");auto first=service.submit(request,{});
+            check(waitFor([&]{return provider.client().jobs().contains(remote) && provider.client().jobs()[remote].state=="QueuedRemote";}),"adapter submitted through common queue");
+            check(queue.cancel(first),"deferred cancellation accepted locally");
+            auto second=service.submit(request,{});
+            check(waitFor([&]{return provider.client().jobs()[remote].state=="CancellingRemote";}),"remote cancellation acknowledged");
+            check(queue.tasks()[0].state==TaskState::Cancelling && queue.tasks()[1].state==TaskState::Queued && server.count("/prompt")==posts+1,"acknowledgement must not release GPU before terminal evidence");
+            remoteStopped=true;
+            check(waitFor([&]{return queue.tasks()[0].state==TaskState::Cancelled && server.count("/prompt")==posts+2;}),"terminal queue evidence releases next GPU job");
+            ready=true;check(waitFor([&]{return queue.tasks()[1].state==TaskState::Completed;}),"adapter retrieves original through scheduler");
+            const auto job=provider.client().jobs()[remote];check(job.origin["owner"].toString()=="tab:42" && job.origin["token"].toString()=="origin-token" && job.origin["frame"].toInt()==7,"remote origin journal retained");
+            check(server.count("/interrupt")==0,"adapter never interrupts foreign jobs");
         }
         {
             options.journalPath=dir.filePath("unknown.json");server.handle=[](const Request& r)->Response {
@@ -114,9 +135,36 @@ int main(int argc,char** argv) {
             check(server.count("/prompt")==before+1,"ambiguous POST never automatically repeated");
         }
         {
+            GenerationQueue queue(dir.filePath("restart-queue.json"));ImageExecutionService service(queue);ComfyImageProvider provider(options);provider.attach(service,"restart-comfy","gpu");
+            ImageRequest request;request.provider="restart-comfy";request.providerOptions={{"workflow",graph},{"outputNodes",QJsonArray{"461"}}};
+            const int posts=server.count("/prompt");bool rejected=false;service.submit(request,[&](bool ok,const QString&,const QString& error){rejected=!ok && error.contains("Reattach");});
+            check(waitFor([&]{return rejected;}),"unresolved restart journal blocks fresh submissions");check(server.count("/prompt")==posts,"restart does not submit over unresolved ownership");
+        }
+        {
             const auto path=dir.filePath("damaged.json");QFile file(path);check(file.open(QIODevice::WriteOnly),"damaged journal creation");file.write("broken");file.close();
             options.journalPath=path;ComfyClient client(options);check(client.submit(graph,{"461"},&error).isEmpty(),"damaged journal blocks overwrite/submission");
             check(file.open(QIODevice::ReadOnly) && file.readAll()=="broken","damaged journal preserved");
+        }
+        {
+            options.journalPath=dir.filePath("uncertain-adapter.json");bool reconnected=false;
+            server.handle=[&](const Request& r)->Response {
+                if(r.path=="/system_stats")return json({{"system",QJsonObject{{"comfyui_version","0.38.0"}}}});
+                if(r.path.startsWith("/api/jobs/"))return json({{"error","Job not found"}},404);
+                if(r.path=="/prompt")return json({{"error","lost acknowledgement"}},503);
+                if(r.path.startsWith("/history/") && reconnected) {
+                    const auto id=QString::fromUtf8(r.path.mid(9));const QJsonObject outputs{{"461",QJsonObject{{"images",QJsonArray{QJsonObject{{"filename","original.png"},{"type","output"}}}}}}};
+                    return json({{id,QJsonObject{{"status",QJsonObject{{"completed",true},{"status_str","success"}}},{"outputs",outputs}}}});
+                }
+                if(r.path.startsWith("/view?"))return {original};return json({});
+            };
+            GenerationQueue queue(dir.filePath("uncertain-queue.json"));ImageExecutionService service(queue);ComfyImageProvider provider(options);provider.attach(service,"comfy-recovery","gpu");
+            int attention=0,done=0;QObject::connect(&provider,&ComfyImageProvider::recoveryRequired,&app,[&](const QString&,const QString&){++attention;});
+            ImageRequest request;request.provider="comfy-recovery";request.providerOptions={{"workflow",graph},{"outputNodes",QJsonArray{"461"}}};
+            const int posts=server.count("/prompt");service.submit(request,[&](bool ok,const QString&,const QString&){check(ok,"resume must retrieve original");++done;});
+            check(waitFor([&]{return attention==1;}),"unknown submission requires recovery");
+            check(queue.tasks()[0].state==TaskState::Running && done==0,"unknown remote ownership must retain resource slot");
+            reconnected=true;const auto id=provider.client().jobs().keys().value(0);check(provider.resume(id),"reattach uncertain owned job");
+            check(waitFor([&]{return done==1;}),"resumed job completed");check(server.count("/prompt")==posts+1,"recovery did not submit a duplicate");
         }
         std::cout<<"PASS: API workflows, binding safety, scoped cancellation, original downloads, journals and ambiguous submission\n";return 0;
     } catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<"\n";return 1;}

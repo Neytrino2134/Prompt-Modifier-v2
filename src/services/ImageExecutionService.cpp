@@ -3,8 +3,8 @@
 #include <memory>
 
 namespace Services {
-void ImageExecutionService::registerProvider(const QString& id,Dispatch dispatch,Normalize normalize,const QString& resourceGroup) {
-    m_providers.insert(id,{std::move(dispatch),std::move(normalize),resourceGroup});
+void ImageExecutionService::registerProvider(const QString& id,Dispatch dispatch,Normalize normalize,const QString& resourceGroup,bool awaitCancellation) {
+    m_providers.insert(id,{std::move(dispatch),std::move(normalize),resourceGroup,awaitCancellation});
 }
 QString ImageExecutionService::submit(ImageRequest request,GenerationQueue::Done done) {
     // Snapshot provider and request together; queued work never rereads UI/registry.
@@ -17,7 +17,7 @@ QString ImageExecutionService::submit(ImageRequest request,GenerationQueue::Done
     return m_queue.enqueue(task,[provider,request](GenerationQueue::Done callback) {
         if(!provider.dispatch){callback(false,{},"Image provider is not registered: "+request.provider);return GenerationQueue::Cancel{};}
         return provider.dispatch(request,std::move(callback));
-    },std::move(done));
+    },std::move(done),provider.awaitCancellation);
 }
 QStringList ImageExecutionService::submitFrames(QVector<EditorFrame> frames,const QString& token,FrameDone onFrame,RunDone onRun) {
     struct Run {FrameRunSummary summary;FrameDone onFrame;RunDone onRun;};

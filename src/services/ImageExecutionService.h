@@ -13,12 +13,12 @@ public:
     using RunDone=std::function<void(const FrameRunSummary&)>;
     static ImageExecutionService& instance();
     explicit ImageExecutionService(GenerationQueue& queue):m_queue(queue) {}
-    void registerProvider(const QString& id,Dispatch dispatch,Normalize normalize={},const QString& resourceGroup={});
+    void registerProvider(const QString& id,Dispatch dispatch,Normalize normalize={},const QString& resourceGroup={},bool awaitCancellation=false);
     QString submit(ImageRequest request,GenerationQueue::Done done);
     QStringList submitFrames(QVector<EditorFrame> frames,const QString& token,FrameDone onFrame,RunDone onRun);
     void cancel(const QStringList& ids);
 private:
-    struct Provider {Dispatch dispatch;Normalize normalize;QString resourceGroup;};
+    struct Provider {Dispatch dispatch;Normalize normalize;QString resourceGroup;bool awaitCancellation{false};};
     GenerationQueue& m_queue;
     QHash<QString,Provider> m_providers;
 };

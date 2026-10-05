@@ -279,6 +279,8 @@ Operation Jump #2 progress is recorded in [STATUS.md](D:/Projects/Prompt-Modifie
 
 The next checkpoint implements shared image dispatch/frame aggregation for direct canvas and graph execution, plus scheduler resource-group limits. P03/P04 remain in progress: immutable planning of the entire graph, shared result projection and the production Comfy scheduler adapter are still required. Eight regression/protocol suites now pass; do not equate the shared facade with completion of every P03 gate.
 
+Subsequent checkpoint: graph node configurations/connections are copied before execution, node-specific runs compile their upstream closure, and Comfy has a shared-scheduler adapter with terminal-evidence cancellation and explicit reattachment. P03/P04 remain partial for deferred dependencies, common typed multi-output history and complete recovery UI. See STATUS.md for tested behavior and the remaining file-byte/asset boundaries.
+
 ### P00 — Freeze contracts and establish fixtures
 
 Dependencies: none.

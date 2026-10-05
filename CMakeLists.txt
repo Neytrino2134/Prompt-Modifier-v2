@@ -18,9 +18,11 @@ endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network Svg)
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
+set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
 set(SOURCES
     ${IMAGE_EXECUTION_SOURCES}
+    ${COMFY_PROVIDER_SOURCES}
     resources.qrc
     src/main.cpp
     src/app/Application.h
@@ -184,6 +186,7 @@ if(BUILD_TESTING)
     add_test(NAME shared_image_execution COMMAND ImageExecutionTests)
     set_tests_properties(shared_image_execution PROPERTIES TIMEOUT 30 ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
     add_executable(ComfyProtocolTests tests/ComfyProtocolTests.cpp
+        ${COMFY_PROVIDER_SOURCES} src/services/ImageExecutionService.cpp src/services/GenerationQueue.cpp src/services/GenerationQueue.h
         src/core/assets/AssetStore.cpp
         src/services/ComfyWorkflow.cpp src/services/ComfyClient.cpp src/services/ComfyClient.h)
     target_include_directories(ComfyProtocolTests PRIVATE src)
@@ -203,6 +206,7 @@ if(BUILD_TESTING)
     add_test(NAME generation_queue_lifecycle COMMAND GenerationQueueTests)
     add_executable(ImageContractTests tests/ImageContractTests.cpp
         ${IMAGE_EXECUTION_SOURCES}
+        ${COMFY_PROVIDER_SOURCES} src/services/ComfyClient.cpp src/services/ComfyClient.h src/services/ComfyWorkflow.cpp src/core/assets/AssetStore.cpp
         src/services/PromptLibrary.cpp src/services/PromptLibrary.h
         src/services/FrameExport.cpp src/services/FrameExport.h
         src/services/PreviewImageCache.cpp src/services/PreviewImageCache.h
@@ -233,6 +237,7 @@ if(BUILD_TESTING)
     set_tests_properties(image_and_document_contracts PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
     add_executable(BatchProtocolTests tests/BatchProtocolTests.cpp
         ${IMAGE_EXECUTION_SOURCES}
+        ${COMFY_PROVIDER_SOURCES} src/services/ComfyClient.cpp src/services/ComfyClient.h src/services/ComfyWorkflow.cpp src/core/assets/AssetStore.cpp
         src/services/BatchImageService.cpp src/services/BatchImageService.h
         src/services/GeminiClient.cpp src/services/GeminiClient.h
         src/services/GenerationQueue.cpp src/services/GenerationQueue.h

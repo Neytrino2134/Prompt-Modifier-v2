@@ -387,6 +387,21 @@ int main(int argc,char** argv) {
         for(int i=0;i<15;++i)QCoreApplication::processEvents();check(bool(lateReply),"shared graph dispatch did not start");
         replacedScene.removeEntity(20);auto replacementOutput=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageOutput,20,0,0);replacedScene.addEntity(replacementOutput);
         lateReply(true,semicolonPath,{});check(originFinished && !originOK && replacementOutput->getOutputImagePath().empty(),"late result was attached to replacement node");
+        // Whole-run configuration/edges are captured before the first async node.
+        QVector<Services::ImageRequest> snapshots;Services::GenerationQueue::Done pendingSnapshot;
+        Services::ImageExecutionService::instance().registerProvider("gemini",[&](const Services::ImageRequest& request,Services::GenerationQueue::Done done){snapshots<<request;pendingSnapshot=done;return Services::GenerationQueue::Cancel{};});
+        Canvas::CanvasScene snapshotScene;auto sourceOutput=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageOutput,1,0,0);sourceOutput->setContentText("first stage");
+        auto frozenText=Canvas::NodeFactory::createNode(Canvas::NodeKind::TextInput,2,0,0);frozenText->setContentText("frozen text");
+        auto targetOutput=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageOutput,3,0,0);targetOutput->setModel("frozen-model");targetOutput->addInputPort("in_image","Image",Canvas::PortDataType::Image);
+        auto unrelated=Canvas::NodeFactory::createNode(Canvas::NodeKind::VideoEditor,9,0,0);
+        for(const auto& n:{sourceOutput,frozenText,targetOutput,unrelated})snapshotScene.addEntity(n);
+        snapshotScene.addConnection(1,"out_image",3,"in_image",Canvas::PortDataType::Image);auto frozenEdge=snapshotScene.addConnection(2,"out_text",3,"in_prompt",Canvas::PortDataType::Text);
+        bool snapshotFinished=false,snapshotOK=false;Services::GraphExecutionEngine::instance().executeGraph(snapshotScene,[&](bool ok,const QString&){snapshotFinished=true;snapshotOK=ok;},"snapshot-test",3);
+        for(int i=0;i<15;++i)QCoreApplication::processEvents();check(snapshots.size()==1,"snapshot first stage");
+        frozenText->setContentText("edited while running");targetOutput->setModel("edited-model");snapshotScene.removeConnection(frozenEdge->getId());
+        pendingSnapshot(true,semicolonPath,{});for(int i=0;i<15;++i)QCoreApplication::processEvents();
+        check(snapshots.size()==2 && snapshots[1].prompt=="frozen text" && snapshots[1].model=="frozen-model","whole graph snapshot drifted after UI edits");
+        pendingSnapshot(true,semicolonPath,{});check(snapshotFinished && snapshotOK,"selected target ran unrelated unsupported nodes");
         return 0;
     } catch(const std::exception& e) { std::cerr<<e.what()<<'\n';return 1; }
 }
