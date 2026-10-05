@@ -490,6 +490,8 @@ std::shared_ptr<NodeEntity> NodeFactory::createComfyWorkflowNode(EntityId id, fl
     node->setProperty("comfy_workflow_name", "");
     node->setProperty("comfy_workflow_json", "");
     node->setProperty("comfy_output_nodes", "");
+    node->setProperty("comfy_image_bindings", "{}");
+    node->setProperty("comfy_outputs", "[]");
     node->setProperty("comfy_prompt_binding_node", "");
     node->setProperty("comfy_prompt_binding_input", "");
     node->setProperty("comfy_use_workflow_prompt", "true");

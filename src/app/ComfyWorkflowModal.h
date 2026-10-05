@@ -11,6 +11,8 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QCheckBox>
+#include <QComboBox>
+#include <QStringList>
 #include <QTabWidget>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -49,6 +51,7 @@ private:
     void loadFromNode();
     void saveToNode();
     void updatePreviewImage(const QString& path);
+    void showOutputs(const QStringList& paths);
     void updateWorkflowSummary();
     void setRunningState(bool running);
     void syncTaskState();
@@ -58,6 +61,11 @@ private:
     QString m_activeTaskId;
     QString m_owner;
     QString m_currentOutputPath;
+    QStringList m_outputPaths;
+    QComboBox* m_outputSelect{nullptr};
+    QLineEdit* m_imagePaths[3]{};
+    QLineEdit* m_imageNodes[3]{};
+    QLineEdit* m_imageInputs[3]{};
 
     // UI Widgets
     QLineEdit* m_serverUrlEdit{nullptr};

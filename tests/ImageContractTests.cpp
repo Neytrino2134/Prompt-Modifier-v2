@@ -447,19 +447,24 @@ int main(int argc,char** argv) {
         pendingSnapshot(true,semicolonPath,{});check(snapshotFinished && snapshotOK,"selected target ran unrelated unsupported nodes");
         // Shared graph builder preserves all input references and endpoint, rather than silently dropping them.
         auto& imageService=Services::ImageExecutionService::instance();imageService.registerResolver("comfy-local",{});
-        Services::ImageRequest capturedComfy;Services::GenerationQueue::Done pendingComfy;
-        imageService.registerProvider("comfy-local",[&](const Services::ImageRequest& r,Services::GenerationQueue::Done done){capturedComfy=r;pendingComfy=done;return Services::GenerationQueue::Cancel{};});
+        Services::ImageRequest capturedComfy;Services::GenerationQueue::Done pendingComfy;Services::ImageExecutionService::ResultDone pendingComfyResult;
+        imageService.registerResultProvider("comfy-local",[&](const Services::ImageRequest& r,Services::ImageExecutionService::ResultDone done){capturedComfy=r;pendingComfyResult=done;return Services::GenerationQueue::Cancel{};});
         Canvas::CanvasScene comfyScene;
         auto reference=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageInput,11,0,0);reference->setImagePathA(path.toStdString());
         auto comfyTarget=Canvas::NodeFactory::createNode(Canvas::NodeKind::ComfyWorkflow,12,0,0);
-        comfyTarget->setImagePathB(semicolonPath.toStdString());comfyTarget->setProperty("comfy_server_url","http://127.0.0.1:9191/proxy");
+        comfyTarget->setImagePathA("stale-local-A.png");comfyTarget->setImagePathB(semicolonPath.toStdString());comfyTarget->setProperty("comfy_server_url","http://127.0.0.1:9191/proxy");
         comfyTarget->setProperty("comfy_workflow_json",R"({"9":{"class_type":"PreviewImage","inputs":{"images":"fixture"}}})");
         comfyScene.addEntity(reference);comfyScene.addEntity(comfyTarget);comfyScene.addConnection(11,"out_image",12,"in_image_a",Canvas::PortDataType::Image);
-        bool comfyFinished=false;Services::GraphExecutionEngine::instance().executeGraph(comfyScene,[&](bool ok,const QString&){check(ok,"Comfy graph projection");comfyFinished=true;},"comfy-document",12);
+        auto collectionRelay=Canvas::NodeFactory::createNode(Canvas::NodeKind::RerouteDot,20,0,0);auto primaryRelay=Canvas::NodeFactory::createNode(Canvas::NodeKind::RerouteDot,21,0,0);
+        comfyScene.addEntity(collectionRelay);comfyScene.addEntity(primaryRelay);comfyScene.addConnection(12,"out_images",20,"in",Canvas::PortDataType::Image);comfyScene.addConnection(12,"out_image",21,"in",Canvas::PortDataType::Image);
+        bool comfyFinished=false;Services::GraphExecutionEngine::instance().executeGraph(comfyScene,[&](bool ok,const QString&){check(ok,"Comfy graph projection");comfyFinished=true;},"comfy-document");
         for(int i=0;i<15;++i)QCoreApplication::processEvents();
-        check(bool(pendingComfy) && capturedComfy.images.contains(path) && capturedComfy.images.contains(semicolonPath),"Comfy graph dropped upstream A or local B");
+        check(bool(pendingComfyResult) && !capturedComfy.images.contains("stale-local-A.png") && capturedComfy.images.contains(path) && capturedComfy.images.contains(semicolonPath),"Comfy graph dropped upstream A or local B");
         check(capturedComfy.providerOptions["serverUrl"].toString()=="http://127.0.0.1:9191/proxy/" && capturedComfy.owner=="comfy-document:12","Comfy graph profile or origin drifted");
-        pendingComfy(true,path,{});check(comfyFinished && comfyTarget->getOutputImagePath()==path.toStdString(),"Comfy result projection missing");
+        Services::ImageResult outputs;outputs.paths={path,semicolonPath};pendingComfyResult(true,outputs,{});
+        check(comfyFinished && comfyTarget->getOutputImagePath()==path.toStdString(),"Comfy result projection missing");
+        check(collectionRelay->getGeneratedSlicePaths().size()==2 && primaryRelay->getGeneratedSlicePaths().size()==1,"out_images and out_image must have distinct collection semantics");
+        check(QJsonDocument::fromJson(QByteArray::fromStdString(comfyTarget->getProperty("comfy_outputs","[]"))).array().size()==2,"all Comfy outputs must survive native node serialization");
         // Inspector cancellation retains Run lock until remote completion, even after a Stop click.
         auto modalNode=Canvas::NodeFactory::createNode(Canvas::NodeKind::ComfyWorkflow,13,0,0);
         modalNode->setProperty("comfy_workflow_json",comfyTarget->getProperty("comfy_workflow_json",""));

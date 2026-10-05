@@ -215,10 +215,59 @@ int main(int argc,char** argv) {
             service.submit(invalidRequest,[&](bool ok,const QString&,const QString& reason){rejected=!ok && reason.contains("HTTP(S)");});
             check(waitFor([&]{return rejected;}),"profile resolution fails through task lifecycle");
             check(second.count("/prompt")==1,"invalid endpoint cannot submit to previous server");
-            ImageRequest unsupported=b;unsupported.images<<"reference.png";bool unsupportedFailed=false;
-            service.submit(unsupported,[&](bool ok,const QString&,const QString& reason){unsupportedFailed=!ok && reason.contains("uploader");});
+            const auto referencePath=dir.filePath("reference.png");{QFile f(referencePath);check(f.open(QIODevice::WriteOnly),"reference write");f.write(original);}
+            ImageRequest unsupported=b;unsupported.images<<referencePath;bool unsupportedFailed=false;
+            service.submit(unsupported,[&](bool ok,const QString&,const QString& reason){unsupportedFailed=!ok && reason.contains("binding");});
             check(waitFor([&]{return unsupportedFailed;}),"references must fail explicitly until uploader exists");
             check(second.count("/prompt")==1,"unsupported references cannot be silently dropped");
+        }
+        {
+            Fixture uploadServer;QString remoteId;int uploadNumber=0;bool failUpload=false;int uploadDelay=0;
+            QJsonObject uploadGraph=graph;uploadGraph["471"]=QJsonObject{{"class_type","LoadImage"},{"inputs",QJsonObject{{"image","old-b.png"}}}};
+            uploadGraph["472"]=QJsonObject{{"class_type","LoadImageMask"},{"inputs",QJsonObject{{"image","old-mask.png"},{"channel","red"}}}};
+            uploadServer.handle=[&](const Request& r)->Response{
+                if(r.path=="/system_stats")return json({{"system",QJsonObject{}}});
+                if(r.path.startsWith("/api/jobs/"))return json({{"error","Job not found"}},404);
+                if(r.path=="/object_info"){
+                    const auto input=QJsonObject{{"required",QJsonObject{{"image",QJsonArray{QJsonArray{"old.png"},QJsonObject{{"image_upload",true}}}}}}};
+                    return json({{"LoadImage",QJsonObject{{"input",input}}},{"LoadImageMask",QJsonObject{{"input",input}}}});
+                }
+                if(r.path=="/upload/image"){
+                    check(r.headers.value("content-type").startsWith("multipart/form-data"),"multipart content type");
+                    check(r.body.contains(original) && r.body.contains("name=\"overwrite\"") && r.body.contains("false"),"original bytes and no overwrite upload");
+                    ++uploadNumber;if(failUpload)return json({{"error","upload failure"}},500);
+                    auto response=json({{"name",QString("uploaded-%1.png").arg(uploadNumber)},{"subfolder","nested"},{"type","input"}});response.delay=uploadDelay;return response;
+                }
+                if(r.path=="/prompt"){
+                    const auto body=QJsonDocument::fromJson(r.body).object();remoteId=body["prompt_id"].toString();const auto submitted=body["prompt"].toObject();
+                    check(submitted["459:474"].toObject()["inputs"].toObject()["prompt"].toString().isEmpty(),"explicit empty external prompt must clear workflow literal");
+                    check(submitted["470"].toObject()["inputs"].toObject()["image"].toString().startsWith("nested/uploaded-"),"A binds returned descriptor");
+                    check(submitted["471"].toObject()["inputs"].toObject()["image"].toString()!=submitted["470"].toObject()["inputs"].toObject()["image"].toString(),"A/B remain distinct uploads");
+                    check(submitted["472"].toObject()["inputs"].toObject()["channel"].toString()=="red","mask loader semantics must not be rewritten");
+                    return json({{"prompt_id",remoteId}});
+                }
+                if(r.path.startsWith("/history/"))return json({{remoteId,QJsonObject{{"status",QJsonObject{{"completed",true},{"status_str","success"}}},{"outputs",QJsonObject{{"461",QJsonObject{{"images",QJsonArray{QJsonObject{{"filename","one.png"},{"type","output"}},QJsonObject{{"filename","two.png"},{"type","output"}}}}}}}}}}});
+                if(r.path.startsWith("/view?"))return {original};return json({},404);
+            };
+            const auto local=dir.filePath("upload-original.png");auto write=[&](const QByteArray& bytes){QFile f(local);check(f.open(QIODevice::WriteOnly),"upload fixture write");f.write(bytes);};write(original);
+            GenerationQueue queue(dir.filePath("upload-queue.json"));ImageExecutionService service(queue);ComfyOptions options;options.endpoint=uploadServer.endpoint();options.journalPath=dir.filePath("upload-jobs.json");options.outputDirectory=dir.filePath("upload-results");options.pollIntervalMs=20;
+            ComfyImageProvider provider(options);provider.attach(service,"uploads","gpu");ImageRequest request;request.provider="uploads";
+            request.imageRoles={{"a",{local}},{"b",{local}}};request.images={local,local};request.maskPath=local;
+            request.providerOptions={{"workflow",uploadGraph},{"promptBinding",QJsonObject{{"nodeId","459:474"},{"input","prompt"}}},{"outputNodes",QJsonArray{"461"}},{"imageBindings",QJsonObject{
+                {"a",QJsonObject{{"nodeId","470"},{"input","image"}}},{"b",QJsonObject{{"nodeId","471"},{"input","image"}}},{"mask",QJsonObject{{"nodeId","472"},{"input","image"}}}}}};
+            bool completed=false;ImageResult result;service.submitResult(request,[&](bool ok,const ImageResult& r,const QString&){check(ok,"upload execution");result=r;completed=true;});
+            write("changed after enqueue");check(waitFor([&]{return completed;}),"upload run completed from immutable originals");
+            check(uploadNumber==3 && result.paths.size()==2 && result.artifacts.size()==2,"roles upload and complete named results");
+            check(result.artifacts[1].toObject()["index"].toInt()==1 && result.artifacts[0].toObject()["remoteJobId"].toString()==remoteId,"named provenance");
+            check(queue.history().last().outputs.size()==2 && queue.history().last().artifacts.size()==2,"shared history retains all originals");
+            GenerationQueue restored(dir.filePath("upload-queue.json"));check(restored.history().last().outputs==result.paths && restored.history().last().artifacts==result.artifacts,"typed results survive queue restart");
+            write(original);uploadDelay=300;bool cancelled=false;const int posts=uploadServer.count("/prompt");const int uploads=uploadNumber;
+            const auto id=service.submitResult(request,[&](bool ok,const ImageResult&,const QString& error){cancelled=!ok && error=="Cancelled";});
+            check(waitFor([&]{return uploadNumber>uploads;}),"upload in flight");queue.cancel(id);check(waitFor([&]{return cancelled;}),"cancel upload acknowledged locally");
+            QElapsedTimer pause;pause.start();while(pause.elapsed()<350){QCoreApplication::processEvents();QThread::msleep(2);}
+            check(uploadServer.count("/prompt")==posts,"upload cancellation must prevent prompt submission");
+            uploadDelay=0;failUpload=true;bool failed=false;service.submitResult(request,[&](bool ok,const ImageResult&,const QString& error){failed=!ok && error.contains("upload failed");});
+            check(waitFor([&]{return failed;}),"upload error settles queue");check(uploadServer.count("/prompt")==posts,"failed upload cannot submit prompt");
         }
         std::cout<<"PASS: API workflows, binding safety, scoped cancellation, original downloads, journals and ambiguous submission\n";return 0;
     } catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<"\n";return 1;}

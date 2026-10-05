@@ -14,10 +14,12 @@ public:
 signals:
     void recoveryRequired(const QString& remoteId,const QString& reason);
 private:
-    struct Run {QString id;GenerationQueue::Done done;bool cancelRequested{false},cancelSent{false},finished{false};};
-    GenerationQueue::Cancel dispatch(const ImageRequest& request,GenerationQueue::Done done);
+    struct Run {QString id;ImageExecutionService::ResultDone done;GenerationQueue::Cancel uploadCancel;bool cancelRequested{false},cancelSent{false},finished{false};};
+    GenerationQueue::Cancel dispatch(const ImageRequest& request,ImageExecutionService::ResultDone done);
     void requestCancel(const std::shared_ptr<Run>& run);
-    void complete(const std::shared_ptr<Run>& run,bool ok,const QString& path,const QString& error);
+    void complete(const std::shared_ptr<Run>& run,bool ok,const ImageResult& result,const QString& error);
+    static bool snapshotOriginals(ImageRequest& request,QString& error);
+    void uploadAndSubmit(const std::shared_ptr<Run>& run,QJsonObject graph,const QStringList& outputs,const ImageRequest& request);
     ComfyClient m_client;
     QHash<QString,std::shared_ptr<Run>> m_runs;
 };

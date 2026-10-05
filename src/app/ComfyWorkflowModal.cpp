@@ -167,6 +167,19 @@ void ComfyWorkflowModal::setupUi() {
     m_customPromptEdit->setMaximumHeight(70);
     promptLayout->addWidget(m_customPromptEdit);
 
+    auto* imageBox=new QGroupBox("Original image / mask bindings",bindingsTab);auto* imageLayout=new QFormLayout(imageBox);
+    const QStringList roles{"Image A","Image B","Mask"};
+    for(int i=0;i<3;++i){
+        auto* row=new QWidget(imageBox);auto* layout=new QHBoxLayout(row);layout->setContentsMargins(0,0,0,0);
+        m_imagePaths[i]=new QLineEdit(row);m_imagePaths[i]->setPlaceholderText("Original local image (or connect node port)");
+        auto* browse=new QPushButton("...",row);browse->setMaximumWidth(32);
+        connect(browse,&QPushButton::clicked,this,[this,i]{const auto path=QFileDialog::getOpenFileName(this,"Select original image",{},"Images (*.png *.jpg *.jpeg *.webp *.gif)");if(!path.isEmpty())m_imagePaths[i]->setText(path);});
+        m_imageNodes[i]=new QLineEdit(row);m_imageNodes[i]->setPlaceholderText("Node ID");m_imageNodes[i]->setMaximumWidth(90);
+        m_imageInputs[i]=new QLineEdit("image",row);m_imageInputs[i]->setMaximumWidth(90);
+        layout->addWidget(m_imagePaths[i],1);layout->addWidget(browse);layout->addWidget(m_imageNodes[i]);layout->addWidget(m_imageInputs[i]);imageLayout->addRow(roles[i],row);
+    }
+    auto* maskHelp=new QLabel("Mask is uploaded unchanged to a dedicated filename input. Set the workflow mask loader/channel explicitly; no implicit alpha conversion.",imageBox);maskHelp->setWordWrap(true);imageLayout->addRow(maskHelp);
+    bindingsLayout->addWidget(imageBox);
     bindingsLayout->addWidget(promptBox);
     tabWidget->addTab(bindingsTab, "Sockets & Bindings");
 
@@ -241,6 +254,8 @@ void ComfyWorkflowModal::setupUi() {
     m_imagePreviewLabel->setMinimumSize(280, 240);
     m_imagePreviewLabel->setText("No output generated yet");
     previewLayout->addWidget(m_imagePreviewLabel, 1);
+    m_outputSelect=new QComboBox(previewBox);previewLayout->addWidget(m_outputSelect);
+    connect(m_outputSelect,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int index){if(index>=0 && index<m_outputPaths.size())updatePreviewImage(m_outputPaths[index]);});
 
     m_imageInfoLabel = new QLabel(previewBox);
     m_imageInfoLabel->setStyleSheet("color: #64748b; font-size: 11px;");
@@ -300,6 +315,12 @@ void ComfyWorkflowModal::loadFromNode() {
     QString prompt = QString::fromStdString(m_node->getContentText());
     m_customPromptEdit->setPlainText(prompt);
 
+    const auto imageBindings=QJsonDocument::fromJson(QByteArray::fromStdString(m_node->getProperty("comfy_image_bindings","{}"))).object();
+    const QStringList roles{"a","b","mask"};
+    m_imagePaths[0]->setText(QString::fromStdString(m_node->getImagePathA()));m_imagePaths[1]->setText(QString::fromStdString(m_node->getImagePathB()));m_imagePaths[2]->setText(QString::fromStdString(m_node->getProperty("comfy_mask_path","")));
+    for(int i=0;i<3;++i){const auto binding=imageBindings[roles[i]].toObject();m_imageNodes[i]->setText(binding["nodeId"].toString());m_imageInputs[i]->setText(binding["input"].toString("image"));}
+    QStringList savedOutputs;for(auto path:QJsonDocument::fromJson(QByteArray::fromStdString(m_node->getProperty("comfy_outputs","[]"))).array())savedOutputs<<path.toString();
+    if(!savedOutputs.isEmpty())showOutputs(savedOutputs);
     updateWorkflowSummary();
 
     QString outImg = QString::fromStdString(m_node->getOutputImagePath());
@@ -320,10 +341,10 @@ void ComfyWorkflowModal::saveToNode() {
     m_node->setProperty("comfy_use_workflow_prompt", m_useWorkflowPromptCheck->isChecked() ? "true" : "false");
 
     m_node->setContentText(m_customPromptEdit->toPlainText().toStdString());
-    if (!m_currentOutputPath.isEmpty()) {
-        m_node->setOutputImagePath(m_currentOutputPath.toStdString());
-        m_node->addHistoryOutput(m_currentOutputPath.toStdString());
-    }
+    QJsonObject imageBindings;const QStringList roles{"a","b","mask"};
+    for(int i=0;i<3;++i)if(!m_imageNodes[i]->text().trimmed().isEmpty())imageBindings[roles[i]]=QJsonObject{{"nodeId",m_imageNodes[i]->text().trimmed()},{"input",m_imageInputs[i]->text().trimmed()}};
+    m_node->setProperty("comfy_image_bindings",QJsonDocument(imageBindings).toJson(QJsonDocument::Compact).toStdString());
+    m_node->setImagePathA(m_imagePaths[0]->text().trimmed().toStdString());m_node->setImagePathB(m_imagePaths[1]->text().trimmed().toStdString());m_node->setProperty("comfy_mask_path",m_imagePaths[2]->text().trimmed().toStdString());
     m_node->markDirty();
 }
 
@@ -499,7 +520,7 @@ void ComfyWorkflowModal::syncTaskState() {
         m_stopBtn->setEnabled(!terminal && task.state!=Services::TaskState::Cancelling);
         if(terminal){
             m_activeTaskId.clear();
-            if(task.state==Services::TaskState::Completed)updatePreviewImage(task.output);
+            if(task.state==Services::TaskState::Completed)showOutputs(task.outputs.isEmpty()?QStringList{task.output}:task.outputs);
             if(!task.error.isEmpty()){m_errorLabel->setText(task.error);m_errorLabel->show();}
         }
         return;
@@ -527,23 +548,31 @@ void ComfyWorkflowModal::onRunWorkflow() {
     if(!Services::ComfyWorkflow::prepare(&request,graph,outNodes,m_serverUrlEdit->text(),m_useWorkflowPromptCheck->isChecked(),binding,&error)){
         m_errorLabel->setText(error);m_errorLabel->show();return;
     }
+    QJsonObject imageBindings;const QStringList roles{"a","b","mask"};
+    for(int i=0;i<3;++i){
+        const auto path=m_imagePaths[i]->text().trimmed();
+        if(!path.isEmpty()){if(i==2)request.maskPath=path;else {request.imageRoles[roles[i]]={path};request.images<<path;}}
+        if(!m_imageNodes[i]->text().trimmed().isEmpty())imageBindings[roles[i]]=QJsonObject{{"nodeId",m_imageNodes[i]->text().trimmed()},{"input",m_imageInputs[i]->text().trimmed()}};
+    }
+    request.providerOptions["imageBindings"]=imageBindings;
     if(m_node){
-        for(const auto& path:{m_node->getImagePathA(),m_node->getImagePathB()})if(!path.empty())request.images<<QString::fromStdString(path);
-        request.maskPath=QString::fromStdString(m_node->getProperty("comfy_mask_path",""));
         m_node->setProperty("generation_token",request.generationToken.toStdString());
         m_node->setProperty("comfy_status","running");m_node->setProperty("comfy_error","");
     }
     m_errorLabel->hide();setRunningState(true);
     const auto weak=std::weak_ptr<Canvas::NodeEntity>(m_node);const auto token=request.generationToken;
     QPointer<ComfyWorkflowModal> guard(this);
-    m_activeTaskId = Services::ImageExecutionService::instance().submit(
+    m_activeTaskId = Services::ImageExecutionService::instance().submitResult(
         request,
-        [guard,weak,token](bool ok, const QString& savedPath, const QString& err) {
+        [guard,weak,token](bool ok, const Services::ImageResult& result, const QString& err) {
+            const auto savedPath=result.primary();
             auto origin=weak.lock();
             if(origin && QString::fromStdString(origin->getProperty("generation_token",""))==token){
                 origin->setProperty("comfy_status",ok?"done":err=="Cancelled"?"cancelled":"failed");
                 origin->setProperty("comfy_error",err.toStdString());
-                if(ok){origin->setOutputImagePath(savedPath.toStdString());origin->addHistoryOutput(savedPath.toStdString());}
+                if(ok){origin->setOutputImagePath(savedPath.toStdString());for(const auto& path:result.paths)origin->addHistoryOutput(path.toStdString());
+                    origin->setProperty("comfy_outputs",QJsonDocument(QJsonArray::fromStringList(result.paths)).toJson(QJsonDocument::Compact).toStdString());
+                    origin->setProperty("comfy_artifacts",QJsonDocument(result.artifacts).toJson(QJsonDocument::Compact).toStdString());}
             }
             if (!guard) return;
             guard->m_activeTaskId.clear();
@@ -551,7 +580,7 @@ void ComfyWorkflowModal::onRunWorkflow() {
             if (ok) {
                 guard->m_statusBadgeLabel->setText("Completed");
                 guard->m_statusBadgeLabel->setStyleSheet("background-color: #065f46; color: #34d399; padding: 4px 10px; border-radius: 4px; font-weight: bold;");
-                guard->updatePreviewImage(savedPath);
+                guard->showOutputs(result.paths);
             } else {
                 guard->m_statusBadgeLabel->setText(err == "Cancelled" ? "Cancelled" : "Failed");
                 guard->m_statusBadgeLabel->setStyleSheet("background-color: #7f1d1d; color: #f87171; padding: 4px 10px; border-radius: 4px; font-weight: bold;");
@@ -572,6 +601,12 @@ void ComfyWorkflowModal::onStopWorkflow() {
     if(m_node)m_node->setProperty("comfy_status","cancelling");
     m_statusBadgeLabel->setText("Stopping...");
     m_statusBadgeLabel->setStyleSheet("background-color: #7f1d1d; color: #f87171; padding: 4px 10px; border-radius: 4px; font-weight: bold;");
+}
+
+void ComfyWorkflowModal::showOutputs(const QStringList& paths){
+    m_outputPaths=paths;m_outputSelect->blockSignals(true);m_outputSelect->clear();
+    for(int i=0;i<paths.size();++i)m_outputSelect->addItem(QString("Output %1 — %2").arg(i+1).arg(QFileInfo(paths[i]).fileName()));
+    m_outputSelect->blockSignals(false);if(!paths.isEmpty())updatePreviewImage(paths.first());
 }
 
 void ComfyWorkflowModal::updatePreviewImage(const QString& path) {

@@ -3,6 +3,8 @@
 #include <QDateTime>
 #include <QVector>
 #include <QHash>
+#include <QJsonArray>
+#include <QStringList>
 #include <functional>
 
 namespace Services {
@@ -10,6 +12,8 @@ enum class TaskState { Queued, Running, Completed, Failed, Cancelled, Interrupte
 struct GenerationTask {
     QString id, node, model, kind, prompt, output, error, owner, generationToken;
     QString provider, resourceGroup;
+    QStringList outputs;
+    QJsonArray artifacts;
     int frame{0};
     QDateTime created, started, finished;
     TaskState state{TaskState::Queued};
@@ -26,6 +30,7 @@ public:
     explicit GenerationQueue(const QString& storagePath, QObject* parent = nullptr);
     QString enqueue(GenerationTask task, Work work, Done consumer = {},bool awaitCancellation=false);
     bool cancel(const QString& id);
+    void setResultDetails(const QString& id,const QStringList& outputs,const QJsonArray& artifacts);
     void clearFinished();
     void clearHistory();
     void setConcurrency(int limit);

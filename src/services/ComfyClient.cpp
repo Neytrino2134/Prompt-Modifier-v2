@@ -2,6 +2,8 @@
 #include "ComfyWorkflow.h"
 #include "../core/assets/AssetStore.h"
 #include <QNetworkReply>
+#include <QHttpMultiPart>
+#include <QRegularExpression>
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QSaveFile>
@@ -50,6 +52,31 @@ void ComfyClient::inspect(JsonDone done) {
             done(true,stats,{});
         });
     });
+}
+void ComfyClient::objectInfo(JsonDone done) {
+    request("object_info",nullptr,[done](bool ok,const QByteArray& bytes,int,const QString& error){
+        auto doc=QJsonDocument::fromJson(bytes);done(ok && doc.isObject(),doc.object(),ok && doc.isObject()?QString():error.isEmpty()?"Invalid object_info response.":error);
+    });
+}
+std::function<void()> ComfyClient::uploadImage(const QByteArray& original,const QString& fileName,const QString& mime,UploadDone done) {
+    auto multipart=new QHttpMultiPart(QHttpMultiPart::FormDataType);
+    QHttpPart image;image.setHeader(QNetworkRequest::ContentDispositionHeader,"form-data; name=\"image\"; filename=\""+fileName+"\"");
+    image.setHeader(QNetworkRequest::ContentTypeHeader,mime);image.setBody(original);multipart->append(image);
+    for(const auto& field:{std::pair<const char*,QByteArray>{"type","input"},{"overwrite","false"}}){
+        QHttpPart part;part.setHeader(QNetworkRequest::ContentDispositionHeader,QString("form-data; name=\"%1\"").arg(field.first));part.setBody(field.second);multipart->append(part);
+    }
+    QNetworkRequest request(m_options.endpoint.resolved(QUrl("upload/image")));request.setTransferTimeout(m_options.timeoutMs);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::SameOriginRedirectPolicy);
+    auto reply=m_network.post(request,multipart);multipart->setParent(reply);QPointer<QNetworkReply> guard(reply);
+    connect(reply,&QNetworkReply::finished,this,[reply,done]{
+        const auto doc=QJsonDocument::fromJson(reply->readAll()).object();const auto name=doc["name"].toString();const auto folder=doc["subfolder"].toString();
+        const bool safe=!name.isEmpty() && !name.contains('/') && !name.contains('\\') && !name.contains('[') && !name.contains(']') && !name.contains(':') && name!=".."
+            && !folder.startsWith('/') && !folder.contains('\\') && !folder.contains(':') && !folder.contains('[') && !folder.contains(']') && !folder.split('/').contains("..");
+        const bool ok=reply->error()==QNetworkReply::NoError && doc["type"].toString()=="input" && safe;
+        const auto error=reply->error()==QNetworkReply::NoError?QString("Invalid upload descriptor."):reply->errorString();reply->deleteLater();
+        done(ok,ok?(folder.isEmpty()?name:folder+"/"+name):QString(),ok?QString():error);
+    });
+    return [guard]{if(guard)guard->abort();};
 }
 QString ComfyClient::submit(const QJsonObject& graph,const QStringList& outputNodes,QString* error,const QJsonObject& origin) {
     if(!ComfyWorkflow::validate(graph,error))return {};

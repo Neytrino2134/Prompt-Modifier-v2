@@ -1,5 +1,18 @@
 # Operation Jump #3 — execution checkpoint
 
+**Latest slice:** original uploads and named multioutput delivery (2026-10-05). This section supersedes the first slice's missing-uploader statements below; R02 remains partial.
+
+- Added immutable original snapshots before queue admission, explicit A/B roles and a separate mask. Connected roles replace their local stored role; collections require one explicit binding per image. Native inspector exposes original file + target node/input rows for A, B and mask. Bindings persist as `comfy_image_bindings`; array bindings are supported in the contract, while inspector rows currently expose one image per role.
+- Added multipart `/upload/image` using the installed `E:\ComfyUI_windows_portable\ComfyUI\server.py` contract. Uploads preserve PNG/JPEG/WebP/GIF original bytes, use content-derived names and never overwrite existing server files. Returned input descriptors are validated before binding. No thumbnails or implicit mask conversion. Masks require a dedicated filename loader and the workflow's own explicit channel semantics.
+- Preflight checks literal targets, collisions between roles/prompt and installed input definitions via `/object_info`. A filename STRING or upload-enabled enumeration is accepted. This is not general validation of every custom-node input/link/model in the workflow.
+- Upload abort/error prevents prompt submission. A completed upload left on the server after a later abort is retained; automatic deletion of server inputs is not implemented. Remote generation cancellation still uses owned-job confirmation.
+- Added ImageResult / submitResult and provider-specific original snapshot hooks. Existing single-output callbacks and Gemini frame submission remain compatible. All Comfy originals and named artifact metadata now flow through provider → service → queue journal/history → native node. Both paths and artifact metadata survive queue restart.
+- Graph `out_image` is the primary original; `out_images` is the whole ordered collection. Full collection ports retain AssetRef identity when available. Native node stores `comfy_outputs` / `comfy_artifacts`; inspector can select each output for full-size preview/export without replacing the primary graph output. Shared HistoryModal still displays a primary preview per task; a multioutput history browser remains pending.
+- Tests added for multipart original byte identity, three distinct role uploads/bindings, immutable input bytes after file mutation, mask channel preservation, all-output provenance/history restart, upload cancellation/failure without POST prompt, connected A overriding stale local A, and separate primary/collection port propagation.
+- Release and all eight suites passed in the consolidated verification. No real Qwen generation: `http://127.0.0.1:8188/system_stats` was unavailable in this session. The existing Comfy installation/models and running user app were not changed. Runtime Qwen and visual acceptance remain open.
+
+**Next:** shared node registry/layout and the actual Gemini Chat conversation model/service/in-node UI (R01/R03); complete Comfy recovery/profile UI and run Qwen with A/B original uploads when the server is available. Generic outpainting, UI JSON conversion, undoable inspector configuration, full document result ownership and the remaining nodes remain incomplete. Do not report all node migration as finished.
+
 Date: 2026-10-05. Checkout: `D:\Projects\Prompt-Modifier-v2`. Existing Git history and branch `codex/operation-jump` retained. Scope and requirements: [node recovery plan](../migration/node-recovery/NODE_RECOVERY_PLAN.md). No full-parity claim.
 
 ## First implementation slice: Comfy routing and lifecycle

@@ -7,22 +7,34 @@ void ImageExecutionService::registerProvider(const QString& id,Dispatch dispatch
     m_providers.insert(id,{std::move(dispatch),std::move(normalize),resourceGroup,awaitCancellation});
 }
 void ImageExecutionService::registerResolver(const QString& id,Resolve resolve) { m_resolvers.insert(id,std::move(resolve)); }
+void ImageExecutionService::registerResultProvider(const QString& id,ResultDispatch dispatch,const QString& resourceGroup,bool awaitCancellation,Snapshot snapshot) {
+    Provider provider;provider.snapshot=std::move(snapshot);provider.resultDispatch=std::move(dispatch);provider.resourceGroup=resourceGroup;provider.awaitCancellation=awaitCancellation;m_providers.insert(id,std::move(provider));
+}
 QString ImageExecutionService::submit(ImageRequest request,GenerationQueue::Done done) {
-    QString resolutionError;
-    const auto resolver=m_resolvers.value(request.provider);
+    return submitResult(std::move(request),[done=std::move(done)](bool ok,const ImageResult& result,const QString& error){if(done)done(ok,result.primary(),error);});
+}
+QString ImageExecutionService::submitResult(ImageRequest request,ResultDone done) {
+    QString resolutionError;const auto resolver=m_resolvers.value(request.provider);
     if(resolver && !resolver(request,resolutionError) && resolutionError.isEmpty())resolutionError="Provider profile resolution failed.";
-    // Snapshot provider and request together; queued work never rereads UI/registry.
-    const auto provider=m_providers.value(request.provider);
-    if(provider.normalize)provider.normalize(request);
+    const auto provider=m_providers.value(request.provider);if(provider.normalize)provider.normalize(request);
+    if(resolutionError.isEmpty() && provider.snapshot && !provider.snapshot(request,resolutionError) && resolutionError.isEmpty())resolutionError="Input snapshot failed.";
     GenerationTask task;task.node=request.nodeTitle;task.model=request.model;task.prompt=request.prompt;
     task.owner=request.owner;task.frame=request.frame;task.generationToken=request.generationToken;
     task.provider=request.provider;task.resourceGroup=provider.resourceGroup;
     task.kind=request.images.isEmpty()?"Image generation":(!request.maskPath.isEmpty()?"Masked editing":"Image editing");
-    return m_queue.enqueue(task,[provider,request,resolutionError](GenerationQueue::Done callback) {
+    struct Completion {ImageResult result;QString id;bool finished{false};};auto state=std::make_shared<Completion>();
+    state->id=m_queue.enqueue(task,[this,provider,request,resolutionError,state](GenerationQueue::Done callback){
         if(!resolutionError.isEmpty()){callback(false,{},resolutionError);return GenerationQueue::Cancel{};}
+        auto finish=[this,state,callback](bool ok,const ImageResult& result,const QString& error){
+            if(state->finished)return;state->finished=true;state->result=ok?result:ImageResult{};
+            if(ok)m_queue.setResultDetails(state->id,result.paths,result.artifacts);
+            callback(ok,ok?result.primary():QString(),error);
+        };
+        if(provider.resultDispatch)return provider.resultDispatch(request,std::move(finish));
         if(!provider.dispatch){callback(false,{},"Image provider is not registered: "+request.provider);return GenerationQueue::Cancel{};}
-        return provider.dispatch(request,std::move(callback));
-    },std::move(done),provider.awaitCancellation);
+        return provider.dispatch(request,[finish](bool ok,const QString& path,const QString& error){ImageResult result;if(ok)result.paths<<path;finish(ok,result,error);});
+    },[state,done=std::move(done)](bool ok,const QString&,const QString& error){if(done)done(ok,ok?state->result:ImageResult{},error);},provider.awaitCancellation);
+    return state->id;
 }
 QStringList ImageExecutionService::submitFrames(QVector<EditorFrame> frames,const QString& token,FrameDone onFrame,RunDone onRun) {
     struct Run {FrameRunSummary summary;FrameDone onFrame;RunDone onRun;};

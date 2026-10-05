@@ -157,8 +157,9 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
     QString incomingText = QString::fromStdString(config->getContentText());
     QString incomingImage = QString::fromStdString(config->getImagePathA());
     QStringList incomingImages;if(!incomingImage.isEmpty())incomingImages<<incomingImage;
-    QStringList comfyImages=incomingImages;
-    const auto comfyImageB=QString::fromStdString(config->getImagePathB());if(!comfyImageB.isEmpty())comfyImages<<comfyImageB;
+    QMap<QString,QStringList> comfyRoles;if(!incomingImages.isEmpty())comfyRoles["a"]=incomingImages;
+    QSet<QString> connectedComfyRoles;
+    const auto comfyImageB=QString::fromStdString(config->getImagePathB());if(!comfyImageB.isEmpty())comfyRoles["b"]={comfyImageB};
     QString comfyMask=QString::fromStdString(config->getProperty("comfy_mask_path",""));
     PortValue relayValue;bool hasRelayValue=false;
 
@@ -179,7 +180,11 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 const auto allImgs=value.imagePaths();
                 if(config->getKind()==Canvas::NodeKind::ComfyWorkflow) {
                     if(conn->getToPortId()=="in_mask")comfyMask=allImgs.value(0);
-                    else comfyImages<<allImgs;
+                    else {
+                        const auto role=conn->getToPortId()=="in_image_b"?QString("b"):QString("a");
+                        if(!connectedComfyRoles.contains(role)){comfyRoles[role].clear();connectedComfyRoles.insert(role);}
+                        comfyRoles[role]<<allImgs;
+                    }
                     continue;
                 }
                 if(config->getKind()==Canvas::NodeKind::ImageEditor){auto& paths=conn->getToPortId()=="in_image_b"?editorInputs.imagesB:editorInputs.imagesA;paths<<allImgs;continue;}
@@ -543,7 +548,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
         request.prompt=incomingText;
         request.nodeTitle=title;request.owner=m_documentId+":"+QString::number(nodeId);
         request.generationToken=QUuid::createUuid().toString(QUuid::WithoutBraces);
-        request.images=comfyImages;request.maskPath=comfyMask;
+        request.imageRoles=comfyRoles;for(const auto& role:comfyRoles)request.images<<role;request.maskPath=comfyMask;
         QJsonObject graph;QString error;
         const auto outputs=QString::fromStdString(config->getProperty("comfy_output_nodes","")).split(QRegularExpression("[,;\\s]+"),Qt::SkipEmptyParts);
         const ComfyBinding binding{QString::fromStdString(config->getProperty("comfy_prompt_binding_node","")),QString::fromStdString(config->getProperty("comfy_prompt_binding_input",""))};
@@ -553,11 +558,12 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             m_isRunning=false;m_completion={};node->setProperty("comfy_status","failed");node->setProperty("comfy_error",error.toStdString());
             emit stepCompleted(title,false);emit pipelineFinished(false,error);if(onComplete)onComplete(false,error);return;
         }
+        request.providerOptions["imageBindings"]=QJsonDocument::fromJson(QByteArray::fromStdString(config->getProperty("comfy_image_bindings","{}"))).object();
         node->setProperty("generation_token",request.generationToken.toStdString());
         node->setProperty("comfy_status","running");node->setProperty("comfy_error","");
 
-        m_activeImageTask = ImageExecutionService::instance().submit(request,
-            [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion, weak=std::weak_ptr<Canvas::NodeEntity>(node), generationToken=request.generationToken](bool success, const QString& savedPath, const QString& error) {
+        m_activeImageTask = ImageExecutionService::instance().submitResult(request,
+            [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion, weak=std::weak_ptr<Canvas::NodeEntity>(node), generationToken=request.generationToken](bool success, const ImageResult& result, const QString& error) {
                 if (run != m_runVersion) return;
                 auto origin = weak.lock();
                 const bool valid = !token.expired() && origin && scene.getEntity(nodeId) == origin && QString::fromStdString(origin->getProperty("generation_token", "")) == generationToken;
@@ -571,12 +577,20 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                     emit stepCompleted(title, false); emit pipelineFinished(false, message);
                     if (onComplete) onComplete(false, message); return;
                 }
+                const auto savedPath=result.primary();
                 if (origin) {
                     origin->setProperty("comfy_status", "done");
                     origin->setOutputImagePath(savedPath.toStdString());
-                    origin->addHistoryOutput(savedPath.toStdString());
+                    for(const auto& path:result.paths)origin->addHistoryOutput(path.toStdString());
+                    origin->setProperty("comfy_outputs",QJsonDocument(QJsonArray::fromStringList(result.paths)).toJson(QJsonDocument::Compact).toStdString());
+                    origin->setProperty("comfy_artifacts",QJsonDocument(result.artifacts).toJson(QJsonDocument::Compact).toStdString());
                 }
-                m_nodeOutputs[nodeId] = PortValue::images({savedPath});
+                PortValue all=PortValue::images(result.paths);
+                if(result.artifacts.size()==result.paths.size()){
+                    PortValue::Images assets;for(auto item:result.artifacts){auto a=item.toObject();assets.push_back({a["id"].toString(),a["path"].toString(),a["mime"].toString(),QSize(a["width"].toInt(),a["height"].toInt()),qint64(a["bytes"].toDouble())});}all=PortValue::assets(assets);
+                }
+                m_nodeOutputs[nodeId]=all;m_portOutputs[{nodeId,"out_images"}]=all;
+                m_portOutputs[{nodeId,"out_image"}]=PortValue::images({savedPath});
                 emit stepCompleted(title, true);
                 processNextNode(scene, index + 1, onComplete);
             }

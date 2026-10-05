@@ -32,6 +32,9 @@ public:
     using JsonDone=std::function<void(bool,const QJsonObject&,const QString&)>;
     explicit ComfyClient(ComfyOptions options,QObject* parent=nullptr);
     void inspect(JsonDone done);
+    void objectInfo(JsonDone done);
+    using UploadDone=std::function<void(bool,const QString&,const QString&)>;
+    std::function<void()> uploadImage(const QByteArray& original,const QString& fileName,const QString& mime,UploadDone done);
     QString submit(const QJsonObject& graph,const QStringList& outputNodes,QString* error=nullptr,const QJsonObject& origin={});
     bool cancel(const QString& id);
     bool resume(const QString& id);

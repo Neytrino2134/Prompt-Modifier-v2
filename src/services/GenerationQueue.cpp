@@ -15,7 +15,7 @@ namespace Services {
 namespace {
 QJsonObject encode(const GenerationTask& t) {
     return {{"id",t.id},{"node",t.node},{"model",t.model},{"kind",t.kind},{"prompt",t.prompt},
-        {"output",t.output},{"error",t.error},{"state",int(t.state)},{"owner",t.owner},{"frame",t.frame},{"generationToken",t.generationToken},{"provider",t.provider},{"resourceGroup",t.resourceGroup},
+        {"output",t.output},{"outputs",QJsonArray::fromStringList(t.outputs)},{"artifacts",t.artifacts},{"error",t.error},{"state",int(t.state)},{"owner",t.owner},{"frame",t.frame},{"generationToken",t.generationToken},{"provider",t.provider},{"resourceGroup",t.resourceGroup},
         {"created",t.created.toString(Qt::ISODateWithMs)}, {"started",t.started.toString(Qt::ISODateWithMs)},
         {"finished",t.finished.toString(Qt::ISODateWithMs)}};
 }
@@ -24,6 +24,9 @@ GenerationTask decode(const QJsonObject& o) {
     t.id=o["id"].toString(); t.node=o["node"].toString(); t.model=o["model"].toString();
     t.kind=o["kind"].toString(); t.prompt=o["prompt"].toString(); t.output=o["output"].toString(); t.error=o["error"].toString();
     t.owner=o["owner"].toString();t.frame=o["frame"].toInt();t.generationToken=o["generationToken"].toString();
+    for(auto path:o["outputs"].toArray())t.outputs<<path.toString();
+    if(t.outputs.isEmpty() && !t.output.isEmpty())t.outputs<<t.output;
+    t.artifacts=o["artifacts"].toArray();
     t.provider=o["provider"].toString("gemini");t.resourceGroup=o["resourceGroup"].toString();
     const int s=o["state"].toInt(int(TaskState::Interrupted));
     t.state=s>=0 && s<=int(TaskState::Cancelling) ? TaskState(s) : TaskState::Interrupted;
@@ -96,10 +99,14 @@ void GenerationQueue::pump() {
         }
     });
 }
+void GenerationQueue::setResultDetails(const QString& id,const QStringList& outputs,const QJsonArray& artifacts) {
+    auto* task=find(id);if(task && !terminal(task->state)){task->outputs=outputs;task->artifacts=artifacts;}
+}
 void GenerationQueue::complete(const QString& id,bool ok,const QString& output,const QString& error) {
     auto* t=find(id);
     if(!t || (t->state!=TaskState::Running && t->state!=TaskState::Cancelling)) return;
     t->state=ok?TaskState::Completed:(error=="Cancelled"?TaskState::Cancelled:TaskState::Failed); t->output=output; t->error=error; t->finished=QDateTime::currentDateTimeUtc();
+    if(ok && t->outputs.isEmpty() && !output.isEmpty())t->outputs<<output;
     if(ok && !output.isEmpty()) { m_history.push_back(*t); while(m_history.size()>2000) m_history.removeFirst(); }
     auto consumer=m_pending.take(id).consumer;
     persist(); emit changed(); pump();

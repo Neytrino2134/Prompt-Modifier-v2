@@ -1,5 +1,7 @@
 # Operation Jump #2 — checkpoint
 
+**Latest Jump #3 update:** original A/B/mask uploader, installed filename-input preflight, typed multioutput delivery and queue/history persistence are implemented and covered by protocol/graph fixtures. [Details and limitations](../operation-jump-3/STATUS.md). The local server was unavailable for a real Qwen run; recovery UI, full node parity and runtime/visual acceptance remain open. Older missing-uploader notes below are historical.
+
 **Continued in Operation Jump #3:** [execution checkpoint](../operation-jump-3/STATUS.md). Selected endpoint execution, common prompt/output validation, Comfy text-field overlap and inspector cancellation/window lifetime were repaired in the first slice. Upload A/B/mask, all-output projection, full recovery UI and node parity remain incomplete.
 
 **Node audit override (2026-10-05):** [actual node state](../migration/node-recovery/AUDIT_RU.md) and [recovery plan](../migration/node-recovery/NODE_RECOVERY_PLAN.md) supersede any implication of full node parity. Comfy card/inspector exists after `41c9e11`, but selected endpoint execution, A/B/mask upload, complete multioutput projection, shared layout and modal cancellation/recovery ownership remain incomplete. Passing client protocol tests do not establish node UI parity.
