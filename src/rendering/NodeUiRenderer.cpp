@@ -724,7 +724,10 @@ QImage NodeUiRenderer::renderNodeImage(
                 p.setBrush(QColor(15, 23, 42, 180));
                 p.drawRoundedRect(ctrlBox, 4.0, 4.0);
 
-                QRectF btnAddF(16, ctrlY + 4, 115, 20);
+                auto frames = node.getFrames();
+                int fCount = static_cast<int>(frames.size());
+
+                QRectF btnAddF(16, ctrlY + 4, 110, 20);
                 p.setPen(QPen(QColor(14, 165, 233), 1.0));
                 p.setBrush(QColor(14, 116, 144));
                 p.drawRoundedRect(btnAddF, 3.0, 3.0);
@@ -732,17 +735,37 @@ QImage NodeUiRenderer::renderNodeImage(
                 p.setPen(QColor(255, 255, 255));
                 p.drawText(btnAddF, Qt::AlignCenter, "+ Добавить фрейм");
 
-                QRectF btnDelF(138, ctrlY + 4, 105, 20);
+                QRectF btnDupF(132, ctrlY + 4, 95, 20);
+                p.setPen(QPen(QColor(51, 65, 85), 1.0));
+                p.setBrush(QColor(23, 33, 49));
+                p.drawRoundedRect(btnDupF, 3.0, 3.0);
+                p.setFont(makeNodeFont(7.0f, QFont::Normal));
+                p.setPen(QColor(148, 163, 184));
+                p.drawText(btnDupF, Qt::AlignCenter, "📋 Дублировать");
+
+                QRectF btnDelF(233, ctrlY + 4, 85, 20);
                 p.setPen(QPen(QColor(51, 65, 85), 1.0));
                 p.setBrush(QColor(23, 33, 49));
                 p.drawRoundedRect(btnDelF, 3.0, 3.0);
                 p.setFont(makeNodeFont(7.0f, QFont::Normal));
                 p.setPen(QColor(148, 163, 184));
-                p.drawText(btnDelF, Qt::AlignCenter, "Удалить фрейм");
+                p.drawText(btnDelF, Qt::AlignCenter, "🗑 Удалить");
+
+                QRectF btnClrF(324, ctrlY + 4, 85, 20);
+                p.setPen(QPen(QColor(51, 65, 85), 1.0));
+                p.setBrush(QColor(23, 33, 49));
+                p.drawRoundedRect(btnClrF, 3.0, 3.0);
+                p.setFont(makeNodeFont(7.0f, QFont::Normal));
+                p.setPen(QColor(148, 163, 184));
+                p.drawText(btnClrF, Qt::AlignCenter, "✕ Сброс");
+
+                p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
+                p.setPen(QColor(0, 210, 255));
+                p.drawText(QRectF(10, ctrlY + 4, contentW - 14, 20), Qt::AlignRight | Qt::AlignVCenter, QString("%1 фреймов").arg(fCount));
 
             } else if (curMode == 4) {
                 // Batch Controls
-                ctrlH = 28.0f;
+                ctrlH = 54.0f;
                 QRectF ctrlBox(10, ctrlY, contentW, ctrlH);
                 p.setPen(QPen(QColor(30, 41, 59), 1.0));
                 p.setBrush(QColor(15, 23, 42, 180));
@@ -765,13 +788,73 @@ QImage NodeUiRenderer::renderNodeImage(
                 p.setPen(sm == 1 ? QColor(255, 255, 255) : QColor(148, 163, 184));
                 p.drawText(smGrid, Qt::AlignCenter, "■ Сетка (Grid)");
 
-                QRectF btnAddB(200, ctrlY + 4, 120, 20);
+                QRectF btnAddB(200, ctrlY + 4, 115, 20);
                 p.setPen(QPen(QColor(14, 165, 233), 1.0));
                 p.setBrush(QColor(14, 116, 144));
                 p.drawRoundedRect(btnAddB, 3.0, 3.0);
                 p.setFont(makeNodeFont(7.0f, QFont::Bold));
                 p.setPen(QColor(255, 255, 255));
                 p.drawText(btnAddB, Qt::AlignCenter, "+ Добавить файлы");
+
+                QRectF btnClrB(321, ctrlY + 4, 85, 20);
+                p.setPen(QPen(QColor(51, 65, 85), 1.0));
+                p.setBrush(QColor(23, 33, 49));
+                p.drawRoundedRect(btnClrB, 3.0, 3.0);
+                p.setFont(makeNodeFont(7.0f, QFont::Normal));
+                p.setPen(QColor(148, 163, 184));
+                p.drawText(btnClrB, Qt::AlignCenter, "🗑 Очистить");
+
+                // Row 2: File Navigation & Individual settings
+                float row2Y = ctrlY + 28.0f;
+                int bCount = static_cast<int>(node.getBatchFiles().size());
+                int bIdx = node.getSelectedBatchIndex() + 1;
+
+                QRectF navBox(16, row2Y, 110, 20);
+                p.setPen(QPen(QColor(51, 65, 85), 1.0));
+                p.setBrush(QColor(19, 27, 41));
+                p.drawRoundedRect(navBox, 3.0, 3.0);
+
+                QRectF bLeft(16, row2Y, 24, 20);
+                QRectF bTxt(40, row2Y, 62, 20);
+                QRectF bRight(102, row2Y, 24, 20);
+                p.setFont(makeNodeFont(7.0f, QFont::Bold));
+                p.setPen(QColor(56, 189, 248));
+                p.drawText(bLeft, Qt::AlignCenter, "◀");
+                p.drawText(bRight, Qt::AlignCenter, "▶");
+                p.setFont(makeNodeFont(6.8f, QFont::Normal));
+                p.setPen(QColor(226, 232, 240));
+                p.drawText(bTxt, Qt::AlignCenter, bCount > 0 ? QString("%1 / %2").arg(bIdx).arg(bCount) : "Пусто");
+
+                // Individual Grid Settings checkbox
+                bool indGrid = node.isIndividualGridSettings();
+                QRectF cbInd(135, row2Y + 4, 12, 12);
+                p.setPen(QPen(QColor(71, 85, 105), 1.0));
+                p.setBrush(indGrid ? QColor(14, 165, 233) : QColor(30, 41, 59));
+                p.drawRoundedRect(cbInd, 2.0, 2.0);
+                if (indGrid) {
+                    p.setPen(QPen(QColor(255, 255, 255), 1.5));
+                    p.drawLine(QPointF(137, row2Y + 10), QPointF(140, row2Y + 13));
+                    p.drawLine(QPointF(140, row2Y + 13), QPointF(145, row2Y + 7));
+                }
+                p.setFont(makeNodeFont(7.0f, QFont::Normal));
+                p.setPen(QColor(226, 232, 240));
+                p.drawText(QRectF(151, row2Y, 120, 20), Qt::AlignVCenter | Qt::AlignLeft, "Индивидуальная сетка");
+
+                QRectF btnAppAll(276, row2Y, 110, 20);
+                p.setPen(QPen(QColor(51, 65, 85), 1.0));
+                p.setBrush(QColor(23, 33, 49));
+                p.drawRoundedRect(btnAppAll, 3.0, 3.0);
+                p.setFont(makeNodeFont(6.8f, QFont::Normal));
+                p.setPen(QColor(148, 163, 184));
+                p.drawText(btnAppAll, Qt::AlignCenter, "Применить ко всем");
+
+                QRectF btnRstCur(392, row2Y, 80, 20);
+                p.setPen(QPen(QColor(51, 65, 85), 1.0));
+                p.setBrush(QColor(23, 33, 49));
+                p.drawRoundedRect(btnRstCur, 3.0, 3.0);
+                p.setFont(makeNodeFont(6.8f, QFont::Normal));
+                p.setPen(QColor(148, 163, 184));
+                p.drawText(btnRstCur, Qt::AlignCenter, "Сброс");
             }
 
             // 3. Bottom Slices Drawer Layout
@@ -806,7 +889,47 @@ QImage NodeUiRenderer::renderNodeImage(
                     p.drawImage(tr, scaled);
 
                     // LIVE OVERLAY ON IMAGE
-                    if (curMode == 3 || curMode == 1 || curMode == 2) {
+                    if (curMode == 2) {
+                        // MULTIPLE FRAMES OVERLAY
+                        auto frames = node.getFrames();
+                        int selIdx = node.getSelectedFrameIndex();
+                        for (size_t i = 0; i < frames.size(); ++i) {
+                            QRectF fr = frames[i];
+                            float fx = tr.x() + fr.x() * tr.width();
+                            float fy = tr.y() + fr.y() * tr.height();
+                            float fw = fr.width() * tr.width();
+                            float fh = fr.height() * tr.height();
+                            QRectF fRect(fx, fy, fw, fh);
+                            bool isSel = (static_cast<int>(i) == selIdx);
+
+                            p.setPen(QPen(isSel ? QColor(0, 229, 255) : QColor(148, 163, 184, 200), isSel ? 2.0 : 1.2));
+                            p.setBrush(Qt::NoBrush);
+                            p.drawRect(fRect);
+
+                            // Corner brackets for selected frame
+                            if (isSel) {
+                                float cornerLen = 8.0f;
+                                p.setPen(QPen(QColor(255, 255, 255), 2.2, Qt::SolidLine, Qt::SquareCap));
+                                p.drawLine(QPointF(fx, fy), QPointF(fx + cornerLen, fy));
+                                p.drawLine(QPointF(fx, fy), QPointF(fx, fy + cornerLen));
+                                p.drawLine(QPointF(fx + fw, fy), QPointF(fx + fw - cornerLen, fy));
+                                p.drawLine(QPointF(fx + fw, fy), QPointF(fx + fw, fy + cornerLen));
+                                p.drawLine(QPointF(fx, fy + fh), QPointF(fx + cornerLen, fy + fh));
+                                p.drawLine(QPointF(fx, fy + fh), QPointF(fx, fy + fh - cornerLen));
+                                p.drawLine(QPointF(fx + fw, fy + fh), QPointF(fx + fw - cornerLen, fy + fh));
+                                p.drawLine(QPointF(fx + fw, fy + fh), QPointF(fx + fw, fy + fh - cornerLen));
+                            }
+
+                            // Frame badge
+                            QRectF badge(fx + 3, fy + 3, 20, 14);
+                            p.setPen(Qt::NoPen);
+                            p.setBrush(isSel ? QColor(0, 229, 255) : QColor(30, 41, 59, 220));
+                            p.drawRoundedRect(badge, 2.5, 2.5);
+                            p.setFont(makeNodeFont(6.8f, QFont::Bold));
+                            p.setPen(isSel ? QColor(15, 23, 42) : QColor(241, 245, 249));
+                            p.drawText(badge, Qt::AlignCenter, QString("#%1").arg(i + 1));
+                        }
+                    } else if (curMode == 3 || curMode == 1) {
                         float cx = tr.x() + node.getCropX() * tr.width();
                         float cy = tr.y() + node.getCropY() * tr.height();
                         float cw = node.getCropW() * tr.width();
@@ -1085,6 +1208,29 @@ QImage NodeUiRenderer::renderNodeImage(
                     p.drawRoundedRect(badgeRect, 4.0, 4.0);
                     p.setPen(QColor(148, 163, 184));
                     p.drawText(badgeRect, Qt::AlignCenter, resText);
+
+                    // Gallery navigation pill at bottom-right
+                    auto gallery = node.getGallerySources();
+                    if (gallery.size() > 1) {
+                        float pillW = 86.0f;
+                        float pillH = 20.0f;
+                        QRectF gPill(dropZone.right() - pillW - 8.0f, dropZone.bottom() - pillH - 8.0f, pillW, pillH);
+                        p.setPen(QPen(QColor(51, 65, 85), 1.0));
+                        p.setBrush(QColor(15, 23, 42, 220));
+                        p.drawRoundedRect(gPill, 4.0, 4.0);
+
+                        QRectF btnL(gPill.left(), gPill.top(), 22.0f, pillH);
+                        QRectF txtM(gPill.left() + 22.0f, gPill.top(), 42.0f, pillH);
+                        QRectF btnR(gPill.left() + 64.0f, gPill.top(), 22.0f, pillH);
+
+                        p.setFont(makeNodeFont(7.0f, QFont::Bold));
+                        p.setPen(QColor(56, 189, 248));
+                        p.drawText(btnL, Qt::AlignCenter, "◀");
+                        p.drawText(btnR, Qt::AlignCenter, "▶");
+                        p.setFont(makeNodeFont(6.8f, QFont::Normal));
+                        p.setPen(QColor(226, 232, 240));
+                        p.drawText(txtM, Qt::AlignCenter, QString("%1 / %2").arg(node.getGalleryIndex() + 1).arg(gallery.size()));
+                    }
 
                     // Floating action pill at top-right when hovered
                     if (node.isImageAreaHovered()) {
@@ -1660,8 +1806,37 @@ QImage NodeUiRenderer::renderNodeImage(
             float promptBoxH = 44.0f;
             float promptBoxY = modelLabelY - promptBoxH - 8.0f;
 
-            float imageBoxY = contentY;
+            float topBarH = 22.0f;
+            float topBarY = contentY;
+            float imageBoxY = topBarY + topBarH + 6.0f;
             float imageBoxH = std::max(60.0f, promptBoxY - imageBoxY - 8.0f);
+
+            // Provider Pill on Left: [ ✨ Gemini ▾ ] or [ ⚡ Comfy ▾ ]
+            std::string prov = node.getProperty("provider", "gemini");
+            bool isComfy = (prov == "comfy-local");
+            QRectF provPill(10, topBarY, 86, topBarH);
+            p.setPen(QPen(isComfy ? QColor(245, 158, 11) : QColor(56, 189, 248), 1.0));
+            p.setBrush(isComfy ? QColor(45, 30, 15) : QColor(15, 30, 48));
+            p.drawRoundedRect(provPill, 4.0, 4.0);
+            p.setFont(makeNodeFont(7.0f, QFont::Bold));
+            p.setPen(isComfy ? QColor(251, 191, 36) : QColor(56, 189, 248));
+            p.drawText(provPill, Qt::AlignCenter, isComfy ? "⚡ Comfy ▾" : "✨ Gemini ▾");
+
+            // Quality & Format Pill on Right: [ High • PNG ▾ ]
+            QString qText = QString::fromStdString(node.getQuality());
+            if (qText.isEmpty()) qText = "High";
+            qText[0] = qText[0].toUpper();
+            QString fmtText = QString::fromStdString(node.getOutputFormat()).toUpper();
+            if (fmtText.isEmpty()) fmtText = "PNG";
+            QString qfLabel = QString("%1 • %2 ▾").arg(qText).arg(fmtText);
+            float qfW = 96.0f;
+            QRectF qfPill(10 + contentW - qfW, topBarY, qfW, topBarH);
+            p.setPen(QPen(QColor(51, 65, 85), 1.0));
+            p.setBrush(QColor(15, 23, 42));
+            p.drawRoundedRect(qfPill, 4.0, 4.0);
+            p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
+            p.setPen(QColor(226, 232, 240));
+            p.drawText(qfPill, Qt::AlignCenter, qfLabel);
 
             // 1. Image Preview Box
             QRectF imgContainer(10, imageBoxY, contentW, imageBoxH);
@@ -1689,6 +1864,32 @@ QImage NodeUiRenderer::renderNodeImage(
                     // Floating action pill at top-right when hovered
                     if (node.isImageAreaHovered() && !node.isGenerating()) {
                         drawImageActionBar(p, imgContainer, node.getHoveredImageActionBtn());
+
+                        // Centered large copy and download buttons (matching React)
+                        float cx = imgContainer.center().x();
+                        float cy = imgContainer.center().y();
+                        QRectF bigCopy(cx - 36, cy - 16, 32, 32);
+                        QRectF bigSave(cx + 4, cy - 16, 32, 32);
+                        p.setPen(QPen(QColor(51, 65, 85), 1.0));
+                        p.setBrush(QColor(15, 23, 42, 220));
+                        p.drawRoundedRect(bigCopy, 16.0, 16.0);
+                        p.drawRoundedRect(bigSave, 16.0, 16.0);
+                        p.setFont(makeNodeFont(10.0f));
+                        p.drawText(bigCopy, Qt::AlignCenter, "📋");
+                        p.drawText(bigSave, Qt::AlignCenter, "💾");
+
+                        // Ratio expand pills at bottom right
+                        float exY = imgContainer.bottom() - 24.0f;
+                        QRectF exp169(imgContainer.right() - 86.0f, exY, 38.0f, 18.0f);
+                        QRectF exp916(imgContainer.right() - 44.0f, exY, 38.0f, 18.0f);
+                        p.setPen(QPen(QColor(71, 85, 105), 1.0));
+                        p.setBrush(QColor(15, 23, 42, 230));
+                        p.drawRoundedRect(exp169, 3.0, 3.0);
+                        p.drawRoundedRect(exp916, 3.0, 3.0);
+                        p.setFont(makeNodeFont(6.8f, QFont::Bold));
+                        p.setPen(QColor(226, 232, 240));
+                        p.drawText(exp169, Qt::AlignCenter, "16:9");
+                        p.drawText(exp916, Qt::AlignCenter, "9:16");
                     }
                 }
             } else {
@@ -1829,11 +2030,19 @@ QImage NodeUiRenderer::renderNodeImage(
             // 7. Bottom Action Row
             QRectF genBtn(10, actionRowY, contentW - 40.0f, actionRowH);
             p.setPen(Qt::NoPen);
-            p.setBrush(node.isBatchApiMode() ? QColor(8, 145, 178) : QColor(2, 132, 199));
-            p.drawRoundedRect(genBtn, 6.0, 6.0);
-            p.setFont(makeNodeFont(9.0f, QFont::Bold));
-            p.setPen(Qt::white);
-            p.drawText(genBtn, Qt::AlignCenter, node.isBatchApiMode() ? "Generate Image (Batch)" : "Generate Image");
+            if (node.isGenerating()) {
+                p.setBrush(QColor(225, 29, 72));
+                p.drawRoundedRect(genBtn, 6.0, 6.0);
+                p.setFont(makeNodeFont(9.0f, QFont::Bold));
+                p.setPen(Qt::white);
+                p.drawText(genBtn, Qt::AlignCenter, "🛑 Cancel Generation");
+            } else {
+                p.setBrush(node.isBatchApiMode() ? QColor(8, 145, 178) : QColor(2, 132, 199));
+                p.drawRoundedRect(genBtn, 6.0, 6.0);
+                p.setFont(makeNodeFont(9.0f, QFont::Bold));
+                p.setPen(Qt::white);
+                p.drawText(genBtn, Qt::AlignCenter, node.isBatchApiMode() ? "Generate Image (Batch)" : "Generate Image");
+            }
 
             // Right Play/Execute Chain Button
             QRectF chainBtn(10 + contentW - 34.0f, actionRowY, 34.0f, actionRowH);

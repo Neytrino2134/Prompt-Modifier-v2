@@ -298,6 +298,103 @@ public:
 
     std::vector<std::pair<QRectF, QString>> computeGridSliceRects() const;
 
+    bool isIndividualGridSettings() const {
+        return getProperty("individual_grid_settings", "0") == "1";
+    }
+    void setIndividualGridSettings(bool val) {
+        setProperty("individual_grid_settings", val ? "1" : "0");
+        markDirty();
+    }
+
+    void applyCurrentGridToAll() {
+        setProperty("batch_shared_grid_rows", std::to_string(getGridRows()));
+        setProperty("batch_shared_grid_cols", std::to_string(getGridCols()));
+        setProperty("batch_shared_crop_x", std::to_string(getCropX()));
+        setProperty("batch_shared_crop_y", std::to_string(getCropY()));
+        setProperty("batch_shared_crop_w", std::to_string(getCropW()));
+        setProperty("batch_shared_crop_h", std::to_string(getCropH()));
+        markDirty();
+    }
+    void resetGridForAll() {
+        setCropBounds(0.0f, 0.0f, 1.0f, 1.0f);
+        setGridRows(2);
+        setGridCols(2);
+        applyCurrentGridToAll();
+    }
+    void resetGridForCurrent() {
+        setCropBounds(0.0f, 0.0f, 1.0f, 1.0f);
+        setGridRows(2);
+        setGridCols(2);
+        markDirty();
+    }
+
+    // Multiple Frames Mode (Mode 2) helpers
+    std::vector<QRectF> getFrames() const;
+    void setFrames(const std::vector<QRectF>& frames);
+    void addFrame(const QRectF& r);
+    void deleteSelectedFrame();
+    void duplicateSelectedFrame();
+    void clearAllFrames();
+    int getSelectedFrameIndex() const { return m_selectedFrameIndex; }
+    void setSelectedFrameIndex(int idx) { m_selectedFrameIndex = idx; markDirty(); }
+    std::vector<std::pair<QRectF, QString>> computeFrameSliceRects() const;
+
+    // ImageOutput Node Helpers
+    std::string getProvider() const {
+        return getProperty("provider", "gemini");
+    }
+    void setProvider(const std::string& prov) {
+        setProperty("provider", prov);
+        markDirty();
+    }
+
+    std::string getQuality() const {
+        return getProperty("quality", "high");
+    }
+    void setQuality(const std::string& q) {
+        setProperty("quality", q);
+        markDirty();
+    }
+
+    std::string getOutputFormat() const {
+        return getProperty("output_format", "png");
+    }
+    void setOutputFormat(const std::string& fmt) {
+        setProperty("output_format", fmt);
+        markDirty();
+    }
+
+    std::string getCustomPrompt() const {
+        return getProperty("custom_prompt", "");
+    }
+    void setCustomPrompt(const std::string& p) {
+        setProperty("custom_prompt", p);
+        markDirty();
+    }
+
+    int getSelectedHistoryIndex() const {
+        std::string v = getProperty("selected_history_idx", "0");
+        return std::atoi(v.c_str());
+    }
+    void setSelectedHistoryIndex(int idx) {
+        setProperty("selected_history_idx", std::to_string(idx));
+        markDirty();
+    }
+
+    // ImageViewer Multi-Asset & Gallery Support
+    std::vector<std::string> getGallerySources() const;
+    void setGallerySources(const std::vector<std::string>& srcs);
+    void addGallerySource(const std::string& src);
+    int getGalleryIndex() const {
+        std::string v = getProperty("gallery_index", "0");
+        return std::atoi(v.c_str());
+    }
+    void setGalleryIndex(int idx) {
+        setProperty("gallery_index", std::to_string(idx));
+        markDirty();
+    }
+    void cycleGallery(int step);
+
     // AI Image Editor Node Helpers & Multi-Subwindow Mode
     bool isSequenceMode() const {
         return getProperty("is_sequence_mode", "0") == "1";
@@ -451,6 +548,7 @@ protected:
     std::vector<std::string> m_historyOutputs;
     std::vector<std::string> m_batchFiles;
     int m_selectedBatchIndex{0};
+    int m_selectedFrameIndex{0};
     int m_hoveredSliceIndex{-1};
     std::vector<std::string> m_generatedSlicePaths;
     std::vector<std::string> m_editorInputImages;

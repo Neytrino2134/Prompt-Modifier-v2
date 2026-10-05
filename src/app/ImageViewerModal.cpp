@@ -12,7 +12,15 @@
 namespace UI {
 
 ImageViewerModal::ImageViewerModal(const QString& imagePath, QWidget* parent)
-    : QDialog(parent), m_imagePath(imagePath) {
+    : ImageViewerModal(QStringList{imagePath}, 0, parent) {
+}
+
+ImageViewerModal::ImageViewerModal(const QStringList& imageSources, int initialIndex, QWidget* parent)
+    : QDialog(parent), m_imageSources(imageSources),
+      m_currentIndex(std::clamp(initialIndex, 0, std::max(0, static_cast<int>(imageSources.size()) - 1))) {
+    if (!m_imageSources.isEmpty()) {
+        m_imagePath = m_imageSources[m_currentIndex];
+    }
     setWindowFlags(Qt::Window | Qt::FramelessWindowHint | Qt::WindowMinMaxButtonsHint);
     setAttribute(Qt::WA_DeleteOnClose, true);
     setModal(false);
@@ -50,7 +58,9 @@ ImageViewerModal::ImageViewerModal(const QString& imagePath, QWidget* parent)
         "QSlider::handle:horizontal { background: #38bdf8; border: 1px solid #0284c7; width: 12px; margin: -4px 0; border-radius: 6px; }"
     );
 
-    m_sourceImage.load(m_imagePath);
+    if (!m_imagePath.isEmpty()) {
+        m_sourceImage.load(m_imagePath);
+    }
     setupUi();
 }
 
@@ -78,8 +88,8 @@ void ImageViewerModal::setupUi() {
     iconLabel->setStyleSheet("font-size: 14px;");
 
     QString fileName = QFileInfo(m_imagePath).fileName();
-    auto* titleLabel = new QLabel(QString("LIGHTBOX VIEWER — %1").arg(fileName), m_headerBar);
-    titleLabel->setStyleSheet("color: #f1f5f9; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;");
+    m_titleLabel = new QLabel(QString("LIGHTBOX VIEWER — %1").arg(fileName), m_headerBar);
+    m_titleLabel->setStyleSheet("color: #f1f5f9; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;");
 
     m_dimBadge = new QLabel(QString("%1 × %2 px").arg(m_sourceImage.width()).arg(m_sourceImage.height()), m_headerBar);
     m_dimBadge->setStyleSheet("background-color: #1e293b; color: #38bdf8; font-size: 10px; font-family: 'Consolas', monospace; font-weight: bold; padding: 2px 8px; border-radius: 4px; border: 1px solid #334155;");
@@ -90,9 +100,33 @@ void ImageViewerModal::setupUi() {
     m_sizeBadge->setStyleSheet("background-color: #1e293b; color: #94a3b8; font-size: 10px; font-family: 'Consolas', monospace; padding: 2px 8px; border-radius: 4px;");
 
     headerLayout->addWidget(iconLabel);
-    headerLayout->addWidget(titleLabel);
+    headerLayout->addWidget(m_titleLabel);
     headerLayout->addWidget(m_dimBadge);
     headerLayout->addWidget(m_sizeBadge);
+
+    // Gallery navigation controls
+    m_prevBtn = new QPushButton("◀", m_headerBar);
+    m_prevBtn->setToolTip("Previous Image (Left Arrow)");
+    m_prevBtn->setFixedWidth(28);
+    connect(m_prevBtn, &QPushButton::clicked, this, &ImageViewerModal::onPreviousImage);
+
+    m_indexBadge = new QLabel(QString("%1 / %2").arg(m_currentIndex + 1).arg(std::max(1, static_cast<int>(m_imageSources.size()))), m_headerBar);
+    m_indexBadge->setStyleSheet("background-color: #0f172a; color: #38bdf8; font-size: 10px; font-family: monospace; font-weight: bold; padding: 2px 6px; border-radius: 4px; border: 1px solid #1e293b;");
+
+    m_nextBtn = new QPushButton("▶", m_headerBar);
+    m_nextBtn->setToolTip("Next Image (Right Arrow)");
+    m_nextBtn->setFixedWidth(28);
+    connect(m_nextBtn, &QPushButton::clicked, this, &ImageViewerModal::onNextImage);
+
+    bool hasMulti = m_imageSources.size() > 1;
+    m_prevBtn->setVisible(hasMulti);
+    m_indexBadge->setVisible(hasMulti);
+    m_nextBtn->setVisible(hasMulti);
+
+    headerLayout->addWidget(m_prevBtn);
+    headerLayout->addWidget(m_indexBadge);
+    headerLayout->addWidget(m_nextBtn);
+
     headerLayout->addSpacing(16);
 
     // Center Controls (Zoom slider, reset, fit, copy, save)
@@ -323,6 +357,12 @@ void ImageViewerModal::keyPressEvent(QKeyEvent* event) {
     } else if (event->key() == Qt::Key_F) {
         onFitToWindow();
         return;
+    } else if (event->key() == Qt::Key_Left) {
+        onPreviousImage();
+        return;
+    } else if (event->key() == Qt::Key_Right) {
+        onNextImage();
+        return;
     }
     QDialog::keyPressEvent(event);
 }
@@ -341,6 +381,53 @@ void ImageViewerModal::onDownloadImage() {
         m_sourceImage.save(outPath);
         QMessageBox::information(this, "Saved", "Image saved successfully!");
     }
+}
+
+void ImageViewerModal::onPreviousImage() {
+    if (m_imageSources.size() > 1) {
+        m_currentIndex = (m_currentIndex - 1 + static_cast<int>(m_imageSources.size())) % static_cast<int>(m_imageSources.size());
+        loadCurrentSource();
+    }
+}
+
+void ImageViewerModal::onNextImage() {
+    if (m_imageSources.size() > 1) {
+        m_currentIndex = (m_currentIndex + 1) % static_cast<int>(m_imageSources.size());
+        loadCurrentSource();
+    }
+}
+
+void ImageViewerModal::loadCurrentSource() {
+    if (m_currentIndex >= 0 && m_currentIndex < m_imageSources.size()) {
+        m_imagePath = m_imageSources[m_currentIndex];
+        m_sourceImage.load(m_imagePath);
+        if (m_titleLabel) {
+            QString fileName = QFileInfo(m_imagePath).fileName();
+            m_titleLabel->setText(QString("LIGHTBOX VIEWER — %1").arg(fileName));
+        }
+        if (m_dimBadge) {
+            m_dimBadge->setText(QString("%1 × %2 px").arg(m_sourceImage.width()).arg(m_sourceImage.height()));
+        }
+        if (m_sizeBadge) {
+            qint64 fileBytes = QFileInfo(m_imagePath).size();
+            QString sizeStr = fileBytes > 1024 * 1024 ? QString("%1 MB").arg(fileBytes / (1024.0 * 1024.0), 0, 'f', 1) : QString("%1 KB").arg(fileBytes / 1024);
+            m_sizeBadge->setText(sizeStr);
+        }
+        if (m_indexBadge) {
+            m_indexBadge->setText(QString("%1 / %2").arg(m_currentIndex + 1).arg(m_imageSources.size()));
+        }
+        updateImageTransform();
+    }
+}
+
+void ImageViewerModal::setSources(const QStringList& sources, int initialIndex) {
+    m_imageSources = sources;
+    m_currentIndex = std::clamp(initialIndex, 0, std::max(0, static_cast<int>(sources.size()) - 1));
+    bool hasMulti = m_imageSources.size() > 1;
+    if (m_prevBtn) m_prevBtn->setVisible(hasMulti);
+    if (m_nextBtn) m_nextBtn->setVisible(hasMulti);
+    if (m_indexBadge) m_indexBadge->setVisible(hasMulti);
+    loadCurrentSource();
 }
 
 } // namespace UI

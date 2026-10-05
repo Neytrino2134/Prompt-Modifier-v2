@@ -25,7 +25,10 @@ class ImageViewerModal : public QDialog {
 
 public:
     explicit ImageViewerModal(const QString& imagePath, QWidget* parent = nullptr);
+    explicit ImageViewerModal(const QStringList& imageSources, int initialIndex = 0, QWidget* parent = nullptr);
     ~ImageViewerModal() override = default;
+
+    void setSources(const QStringList& sources, int initialIndex = 0);
 
 protected:
     void mousePressEvent(QMouseEvent* event) override;
@@ -42,11 +45,14 @@ private slots:
     void onResetZoom();
     void onFitToWindow();
     void onToggleMaximize();
+    void onPreviousImage();
+    void onNextImage();
 
 private:
     void setupUi();
     void updateImageTransform();
     void updateMaximizeIcon();
+    void loadCurrentSource();
 
     QString m_imagePath;
     QImage m_sourceImage;
@@ -70,6 +76,14 @@ private:
     QLabel* m_dimBadge{nullptr};
     QLabel* m_sizeBadge{nullptr};
     QLabel* m_infoLabel{nullptr};
+    QLabel* m_titleLabel{nullptr};
+
+    // Gallery Support
+    QStringList m_imageSources;
+    int m_currentIndex{0};
+    QPushButton* m_prevBtn{nullptr};
+    QPushButton* m_nextBtn{nullptr};
+    QLabel* m_indexBadge{nullptr};
 };
 
 } // namespace UI

@@ -150,6 +150,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageViewerNode(EntityId id, floa
         node->setImagePathA(imagePath);
         node->setProperty("image_path", imagePath);
     }
+    node->addInputPort("in_image", "Image", PortDataType::Image);
     node->addOutputPort("out_image", "Image", PortDataType::Image);
     return node;
 }
@@ -183,6 +184,9 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageOutputNode(EntityId id, floa
     node->setModel("gemini-2.5-flash-image");
     node->setAspectRatio("1:1");
     node->setResolution("1K");
+    node->setProperty("provider", "gemini");
+    node->setProperty("quality", "high");
+    node->setProperty("output_format", "png");
     node->addInputPort("in_prompt", "Prompt", PortDataType::Text);
     node->addOutputPort("out_generated", "Generated Image", PortDataType::Image);
     return node;

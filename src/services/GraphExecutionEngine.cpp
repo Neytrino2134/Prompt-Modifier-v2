@@ -245,6 +245,43 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             for (const auto& sp : slicePaths) stdPaths.push_back(sp.toStdString());
             node->setGeneratedSlicePaths(stdPaths);
             m_nodeOutputs[nodeId] = PortValue::images(slicePaths);
+        } else if (mode == 2 && !primaryImg.empty() && QFile::exists(QString::fromStdString(primaryImg))) {
+            // Multiple Frames output
+            QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + "/PM2_Slices";
+            QDir().mkpath(tmpDir);
+            QImage srcImg(QString::fromStdString(primaryImg));
+            if(srcImg.isNull()) {m_isRunning=false;if(onComplete)onComplete(false,"Cannot decode input image.");return;}
+            auto frames = config->computeFrameSliceRects();
+            QStringList framePaths;
+            if (config->isIncludeOriginal()) {
+                framePaths.append(QString::fromStdString(primaryImg));
+            }
+            for (size_t i = 0; i < frames.size(); ++i) {
+                QRectF normR = frames[i].first;
+                int sx = std::clamp(static_cast<int>(normR.x() * srcImg.width()), 0, srcImg.width() - 1);
+                int sy = std::clamp(static_cast<int>(normR.y() * srcImg.height()), 0, srcImg.height() - 1);
+                int sw = std::clamp(static_cast<int>(normR.width() * srcImg.width()), 1, srcImg.width() - sx);
+                int sh = std::clamp(static_cast<int>(normR.height() * srcImg.height()), 1, srcImg.height() - sy);
+                QImage sub = srcImg.copy(sx, sy, sw, sh);
+                QString p = tmpDir + QString("/frame_%1_%2.png").arg(nodeId).arg(i + 1);
+                sub.save(p, "PNG");
+                framePaths.append(p);
+            }
+            std::vector<std::string> stdPaths;
+            for (const auto& sp : framePaths) stdPaths.push_back(sp.toStdString());
+            node->setGeneratedSlicePaths(stdPaths);
+            m_nodeOutputs[nodeId] = PortValue::images(framePaths);
+        } else if (mode == 4 && !config->getBatchFiles().empty()) {
+            QStringList batchPaths;
+            for (const auto& bf : config->getBatchFiles()) {
+                if (QFile::exists(QString::fromStdString(bf))) {
+                    batchPaths.append(QString::fromStdString(bf));
+                }
+            }
+            if (batchPaths.isEmpty() && !primaryImg.empty()) {
+                batchPaths.append(QString::fromStdString(primaryImg));
+            }
+            m_nodeOutputs[nodeId] = PortValue::images(batchPaths);
         } else if (mode == 1 && !primaryImg.empty() && QFile::exists(QString::fromStdString(primaryImg))) {
             // Single Crop output
             QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + "/PM2_Slices";
@@ -733,10 +770,17 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 });
         node->setProperty("active_task_ids",m_activeEditorTasks.join(';').toStdString());
     } else if (kind == Canvas::NodeKind::ImageOutput) {
-        ImageRequest request;request.prompt=incomingText;request.model=QString::fromStdString(config->getModel());
-        request.aspectRatio=QString::fromStdString(config->getAspectRatio());request.resolution=QString::fromStdString(config->getResolution());request.nodeTitle=title;
-        request.owner=m_documentId+":"+QString::number(nodeId);request.generationToken=QUuid::createUuid().toString(QUuid::WithoutBraces);node->setProperty("generation_token",request.generationToken.toStdString());
-        m_activeImageTask=ImageExecutionService::instance().submit(request,
+        ImageRequest request;
+        request.prompt = !incomingText.isEmpty() ? incomingText : QString::fromStdString(config->getProperty("custom_prompt", config->getContentText()));
+        request.model = QString::fromStdString(config->getModel());
+        request.aspectRatio = QString::fromStdString(config->getAspectRatio());
+        request.resolution = QString::fromStdString(config->getResolution());
+        request.provider = QString::fromStdString(config->getProperty("provider", "gemini"));
+        request.nodeTitle = title;
+        request.owner = m_documentId + ":" + QString::number(nodeId);
+        request.generationToken = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        node->setProperty("generation_token", request.generationToken.toStdString());
+        m_activeImageTask = ImageExecutionService::instance().submit(request,
             [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion, weak=std::weak_ptr<Canvas::NodeEntity>(node), generationToken=request.generationToken](bool success, const QString& savedPath, const QString& error) {
                 if(run!=m_runVersion) return;
                 auto origin=weak.lock();
@@ -750,6 +794,8 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 if (success) {
                     m_nodeOutputs[nodeId] = PortValue::images({savedPath});
                     origin->setOutputImagePath(savedPath.toStdString());
+                    origin->setImagePathA(savedPath.toStdString());
+                    origin->addHistoryOutput(savedPath.toStdString());
                 }
                 emit stepCompleted(title, success);
                 processNextNode(scene, index + 1, onComplete);
@@ -807,7 +853,21 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 processNextNode(scene, index + 1, onComplete);
             }
         );
-    } else if(kind==Canvas::NodeKind::ImageViewer || kind==Canvas::NodeKind::MediaViewer || kind==Canvas::NodeKind::Note || kind==Canvas::NodeKind::RerouteDot || kind==Canvas::NodeKind::CharacterCard || kind==Canvas::NodeKind::ScriptViewer) {
+    } else if (kind == Canvas::NodeKind::ImageViewer) {
+        if (!incomingImages.isEmpty()) {
+            m_nodeOutputs[nodeId] = PortValue::images(incomingImages);
+            node->setImagePathA(incomingImages.first().toStdString());
+            std::vector<std::string> stdPaths;
+            for (const auto& p : incomingImages) stdPaths.push_back(p.toStdString());
+            node->setGeneratedSlicePaths(stdPaths);
+        } else if (!config->getImagePathA().empty()) {
+            m_nodeOutputs[nodeId] = PortValue::images({QString::fromStdString(config->getImagePathA())});
+        } else {
+            m_nodeOutputs[nodeId] = PortValue(incomingText);
+        }
+        emit stepCompleted(title, true);
+        processNextNode(scene, index + 1, onComplete);
+    } else if (kind==Canvas::NodeKind::MediaViewer || kind==Canvas::NodeKind::Note || kind==Canvas::NodeKind::RerouteDot || kind==Canvas::NodeKind::CharacterCard || kind==Canvas::NodeKind::ScriptViewer) {
         m_nodeOutputs[nodeId]=(kind==Canvas::NodeKind::RerouteDot && hasRelayValue)?relayValue:(incomingImages.isEmpty()?PortValue(incomingText):PortValue::images(incomingImages));
         emit stepCompleted(title,true);processNextNode(scene,index+1,onComplete);
     } else {

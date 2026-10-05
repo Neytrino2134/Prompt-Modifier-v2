@@ -436,17 +436,223 @@ void CanvasWidget::showAspectRatioMenu(const std::shared_ptr<Canvas::NodeEntity>
     menu.exec(mapToGlobal(screenPos));
 }
 
+void CanvasWidget::showQualityMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos) {
+    if (!node) return;
+    QMenu menu(this);
+    menu.setStyleSheet(
+        "QMenu {"
+        "  background-color: #0f172a;"
+        "  color: #f8fafc;"
+        "  border: 1px solid #334155;"
+        "  border-radius: 6px;"
+        "  padding: 4px;"
+        "  font-size: 13px;"
+        "}"
+        "QMenu::item {"
+        "  padding: 6px 20px 6px 12px;"
+        "  border-radius: 4px;"
+        "  margin: 1px 2px;"
+        "}"
+        "QMenu::item:selected {"
+        "  background-color: #0284c7;"
+        "  color: #ffffff;"
+        "}"
+    );
+
+    QStringList qualities = { "Low", "Standard", "High", "Ultra" };
+    std::string curQ = node->getQuality();
+    if (curQ.empty()) curQ = "high";
+
+    for (const auto& q : qualities) {
+        QAction* act = menu.addAction(q);
+        act->setCheckable(true);
+        if (q.toLower().toStdString() == curQ) {
+            act->setChecked(true);
+        }
+        connect(act, &QAction::triggered, this, [this, node, q]() {
+            node->setQuality(q.toLower().toStdString());
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            update();
+            emit statusMessageChanged("Selected Quality: " + q);
+        });
+    }
+
+    menu.addSeparator();
+    QMenu* fmtSub = menu.addMenu("Output Format");
+    fmtSub->setStyleSheet(menu.styleSheet());
+    QStringList fmts = { "PNG", "JPEG", "WebP" };
+    std::string curF = node->getOutputFormat();
+    if (curF.empty()) curF = "png";
+    for (const auto& f : fmts) {
+        QAction* fact = fmtSub->addAction(f);
+        fact->setCheckable(true);
+        if (f.toLower().toStdString() == curF) fact->setChecked(true);
+        connect(fact, &QAction::triggered, this, [this, node, f]() {
+            node->setOutputFormat(f.toLower().toStdString());
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            update();
+            emit statusMessageChanged("Selected Output Format: " + f);
+        });
+    }
+
+    menu.exec(mapToGlobal(screenPos));
+}
+
+void CanvasWidget::showFormatMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos) {
+    if (!node) return;
+    QMenu menu(this);
+    menu.setStyleSheet(
+        "QMenu { background-color: #0f172a; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 4px; font-size: 13px; }"
+        "QMenu::item { padding: 6px 20px 6px 12px; border-radius: 4px; margin: 1px 2px; }"
+        "QMenu::item:selected { background-color: #0284c7; color: #ffffff; }"
+    );
+    QStringList fmts = { "PNG", "JPEG", "WebP" };
+    std::string curF = node->getOutputFormat();
+    if (curF.empty()) curF = "png";
+    for (const auto& f : fmts) {
+        QAction* fact = menu.addAction(f);
+        fact->setCheckable(true);
+        if (f.toLower().toStdString() == curF) fact->setChecked(true);
+        connect(fact, &QAction::triggered, this, [this, node, f]() {
+            node->setOutputFormat(f.toLower().toStdString());
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            update();
+            emit statusMessageChanged("Selected Output Format: " + f);
+        });
+    }
+    menu.exec(mapToGlobal(screenPos));
+}
+
+void CanvasWidget::expandImageOutputRatio(const std::shared_ptr<Canvas::NodeEntity>& node, const QString& targetRatio) {
+    if (!node) return;
+    node->setAspectRatio(targetRatio.toStdString());
+    node->markDirty();
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+    update();
+    emit statusMessageChanged(QString("Aspect ratio expanded to %1").arg(targetRatio));
+}
+
+void CanvasWidget::sendImageInputSingleCropToNote(const std::shared_ptr<Canvas::NodeEntity>& node) {
+    if (!node) return;
+    std::string imgP = node->getImagePathA();
+    if (imgP.empty() || !QFile::exists(QString::fromStdString(imgP))) {
+        emit statusMessageChanged("No source image to crop and send to Note");
+        return;
+    }
+    QImage srcImg(QString::fromStdString(imgP));
+    if (srcImg.isNull()) return;
+
+    QRectF cropB = node->getCropBounds();
+    int sx = std::clamp(static_cast<int>(cropB.x() * srcImg.width()), 0, srcImg.width() - 1);
+    int sy = std::clamp(static_cast<int>(cropB.y() * srcImg.height()), 0, srcImg.height() - 1);
+    int sw = std::clamp(static_cast<int>(cropB.width() * srcImg.width()), 1, srcImg.width() - sx);
+    int sh = std::clamp(static_cast<int>(cropB.height() * srcImg.height()), 1, srcImg.height() - sy);
+    QImage cropped = srcImg.copy(sx, sy, sw, sh);
+
+    QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+    QString cropPath = tmpDir + QString("/crop_%1_%2.png").arg(node->getId()).arg(QDateTime::currentMSecsSinceEpoch());
+    cropped.save(cropPath, "PNG");
+
+    Canvas::EntityId noteId = m_scene.generateId();
+    float nx = node->getBounds().x + node->getBounds().width + 40.0f;
+    float ny = node->getBounds().y;
+    auto noteNode = Canvas::NodeFactory::createNoteNode(noteId, nx, ny);
+
+    Core::Text::NoteNodeState noteState;
+    noteState.text = QString("Single Crop from %1").arg(QString::fromStdString(node->getTitle())).toStdString();
+    noteState.activeTab = "reference";
+
+    Core::Text::NoteReferenceItem item;
+    item.id = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
+    item.image = cropPath.toStdString();
+    item.caption = "Cropped Region";
+    noteState.references.push_back(item);
+
+    noteState.saveToNode(*noteNode);
+    m_scene.addEntity(noteNode);
+    m_scene.clearSelection();
+    noteNode->setSelected(true);
+
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(noteId);
+    update();
+    emit statusMessageChanged("Created Note node with cropped reference image");
+}
+
+void CanvasWidget::sendImageInputFramesToNote(const std::shared_ptr<Canvas::NodeEntity>& node) {
+    if (!node) return;
+    std::string imgP = node->getImagePathA();
+    if (imgP.empty() || !QFile::exists(QString::fromStdString(imgP))) {
+        emit statusMessageChanged("No source image to slice frames from");
+        return;
+    }
+    QImage srcImg(QString::fromStdString(imgP));
+    if (srcImg.isNull()) return;
+
+    auto frameRects = node->computeFrameSliceRects();
+    if (frameRects.empty()) {
+        emit statusMessageChanged("No frames to send to Note");
+        return;
+    }
+
+    QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+    Canvas::EntityId noteId = m_scene.generateId();
+    float nx = node->getBounds().x + node->getBounds().width + 40.0f;
+    float ny = node->getBounds().y;
+    auto noteNode = Canvas::NodeFactory::createNoteNode(noteId, nx, ny);
+
+    Core::Text::NoteNodeState noteState;
+    noteState.text = QString("Frames from %1").arg(QString::fromStdString(node->getTitle())).toStdString();
+    noteState.activeTab = "reference";
+
+    int idx = 1;
+    for (const auto& fr : frameRects) {
+        int sx = std::clamp(static_cast<int>(fr.x() * srcImg.width()), 0, srcImg.width() - 1);
+        int sy = std::clamp(static_cast<int>(fr.y() * srcImg.height()), 0, srcImg.height() - 1);
+        int sw = std::clamp(static_cast<int>(fr.width() * srcImg.width()), 1, srcImg.width() - sx);
+        int sh = std::clamp(static_cast<int>(fr.height() * srcImg.height()), 1, srcImg.height() - sy);
+        QImage sub = srcImg.copy(sx, sy, sw, sh);
+
+        QString framePath = tmpDir + QString("/frame_%1_%2.png").arg(node->getId()).arg(idx);
+        sub.save(framePath, "PNG");
+
+        Core::Text::NoteReferenceItem item;
+        item.id = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
+        item.image = framePath.toStdString();
+        item.caption = QString("Frame #%1").arg(idx++);
+        noteState.references.push_back(item);
+    }
+
+    noteState.saveToNode(*noteNode);
+    m_scene.addEntity(noteNode);
+    m_scene.clearSelection();
+    noteNode->setSelected(true);
+
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(noteId);
+    update();
+    emit statusMessageChanged(QString("Created Note node with %1 frame references").arg(noteState.references.size()));
+}
+
 void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity>& node) {
     if (!node) return;
     if (m_textController.isActive()) {
         m_textController.flushToNode(m_scene);
     }
-    if(node->isGenerating()) {
-        const auto ids=QString::fromStdString(node->getProperty("active_task_ids","")).split(';',Qt::SkipEmptyParts);
-        for(const auto& id:ids) Services::GenerationQueue::instance().cancel(id);return;
+    if (node->isGenerating()) {
+        const auto ids = QString::fromStdString(node->getProperty("active_task_ids", "")).split(';', Qt::SkipEmptyParts);
+        for (const auto& id : ids) Services::GenerationQueue::instance().cancel(id);
+        node->setGenerating(false);
+        node->setProperty("active_task_ids", "");
+        node->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+        emit statusMessageChanged("Cancelled image generation");
+        return;
     }
 
-    // Find upstream prompt or own prompt
+    // Find upstream prompt or own prompt / custom prompt
     QString prompt;
     for (const auto& [cid, conn] : m_scene.getAllConnections()) {
         if (conn->getToNodeId() == node->getId()) {
@@ -457,6 +663,9 @@ void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity
                 break;
             }
         }
+    }
+    if (prompt.isEmpty() && !node->getCustomPrompt().empty()) {
+        prompt = QString::fromStdString(node->getCustomPrompt());
     }
     if (prompt.isEmpty() && !node->getContentText().empty()) {
         prompt = QString::fromStdString(node->getContentText());
@@ -475,22 +684,31 @@ void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity
     QString ar = QString::fromStdString(node->getAspectRatio().empty() ? "1:1" : node->getAspectRatio());
     QString res = QString::fromStdString(node->getResolution().empty() ? "1K" : node->getResolution());
 
-    const auto origin=m_documentId,token=QUuid::createUuid().toString(QUuid::WithoutBraces);
-    node->setProperty("generation_token",token.toStdString());
-    Services::ImageRequest request;request.prompt=prompt;request.model=model;request.aspectRatio=ar;request.resolution=res;
-    request.owner=origin+":"+QString::number(node->getId());request.nodeTitle=QString::fromStdString(node->getTitle());
-    request.generationToken=token;
-    const auto taskId=Services::ImageExecutionService::instance().submit(request,
-        [guard=QPointer<CanvasWidget>(this), node,origin,token](bool success, const QString& savedPath, const QString& errorMsg) {
-            if(QString::fromStdString(node->getProperty("generation_token",""))!=token)return;
-            node->setProperty("active_task_ids","");
-            if(guard && success) emit guard->imageResultReady(origin,node->getId(),0,savedPath,token);
-            if(!guard || guard->m_scene.getEntity(node->getId())!=node) { node->setGenerating(false); return; }
-            auto* self=guard.data();
+    const auto origin = m_documentId, token = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    node->setProperty("generation_token", token.toStdString());
+    Services::ImageRequest request;
+    request.prompt = prompt;
+    request.model = model;
+    request.aspectRatio = ar;
+    request.resolution = res;
+    request.provider = QString::fromStdString(node->getProperty("provider", "gemini"));
+    request.quality = QString::fromStdString(node->getQuality());
+    request.outputFormat = QString::fromStdString(node->getOutputFormat());
+    request.owner = origin + ":" + QString::number(node->getId());
+    request.nodeTitle = QString::fromStdString(node->getTitle());
+    request.generationToken = token;
+    const auto taskId = Services::ImageExecutionService::instance().submit(request,
+        [guard = QPointer<CanvasWidget>(this), node, origin, token](bool success, const QString& savedPath, const QString& errorMsg) {
+            if (QString::fromStdString(node->getProperty("generation_token", "")) != token) return;
+            node->setProperty("active_task_ids", "");
+            if (guard && success) emit guard->imageResultReady(origin, node->getId(), 0, savedPath, token);
+            if (!guard || guard->m_scene.getEntity(node->getId()) != node) { node->setGenerating(false); return; }
+            auto* self = guard.data();
             node->setGenerating(false);
             if (success && !savedPath.isEmpty()) {
                 node->setImagePathA(savedPath.toStdString());
                 node->setOutputImagePath(savedPath.toStdString());
+                node->addHistoryOutput(savedPath.toStdString());
                 emit self->statusMessageChanged("Image generated successfully!");
             } else {
                 emit self->statusMessageChanged("Image generation failed: " + errorMsg);
@@ -500,7 +718,7 @@ void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity
             self->update();
         }
     );
-    node->setProperty("active_task_ids",taskId.toStdString());
+    node->setProperty("active_task_ids", taskId.toStdString());
 }
 
 void CanvasWidget::generateImageEditorForNode(const std::shared_ptr<Canvas::NodeEntity>& node) {
@@ -1683,7 +1901,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 
                     // 2. Check Control Toolstrip Click
                     float ctrlY = tabsY + tabsH + 6.0f;
-                    float ctrlH = (curMode == 3) ? 78.0f : ((curMode > 0) ? 28.0f : 0.0f);
+                    float ctrlH = (curMode == 3) ? 78.0f : ((curMode == 4) ? 54.0f : ((curMode > 0) ? 28.0f : 0.0f));
 
                     if (curMode == 3 && localY >= ctrlY && localY <= ctrlY + ctrlH) {
                         float row1Y = ctrlY + 5.0f;
@@ -1734,7 +1952,6 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                             for (const auto& pr : presets) {
                                 if (localX >= px && localX <= px + pr.w) {
                                     if (pr.r == 0) {
-                                        // Reset bounds
                                         hitNode->setCropBounds(0.0f, 0.0f, 1.0f, 1.0f);
                                         emit statusMessageChanged("Reset grid crop bounds");
                                     } else {
@@ -1781,6 +1998,128 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                         update();
                         return;
+                    } else if (curMode == 2 && localY >= ctrlY && localY <= ctrlY + ctrlH) {
+                        // Multiple Frames Controls
+                        if (localX >= 16 && localX <= 126) {
+                            hitNode->addFrame(QRectF(0.2f, 0.2f, 0.6f, 0.6f));
+                            hitNode->markDirty();
+                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                            update();
+                            emit statusMessageChanged(QString("Added frame (%1 total)").arg(hitNode->getFrames().size()));
+                            return;
+                        } else if (localX >= 132 && localX <= 227) {
+                            hitNode->duplicateSelectedFrame();
+                            hitNode->markDirty();
+                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                            update();
+                            emit statusMessageChanged("Duplicated selected frame");
+                            return;
+                        } else if (localX >= 233 && localX <= 318) {
+                            hitNode->deleteSelectedFrame();
+                            hitNode->markDirty();
+                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                            update();
+                            emit statusMessageChanged("Deleted frame");
+                            return;
+                        } else if (localX >= 324 && localX <= 409) {
+                            hitNode->clearAllFrames();
+                            hitNode->markDirty();
+                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                            update();
+                            emit statusMessageChanged("Cleared all frames");
+                            return;
+                        }
+                    } else if (curMode == 4 && localY >= ctrlY && localY <= ctrlY + ctrlH) {
+                        // Batch Controls
+                        if (localY <= ctrlY + 26.0f) {
+                            // Row 1: Submode & Add / Clear
+                            if (localX >= 16 && localX <= 101) {
+                                hitNode->setBatchSubMode(0);
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                return;
+                            } else if (localX >= 105 && localX <= 190) {
+                                hitNode->setBatchSubMode(1);
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                return;
+                            } else if (localX >= 200 && localX <= 315) {
+                                QStringList files = QFileDialog::getOpenFileNames(this, "Select Batch Images", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif)");
+                                if (!files.isEmpty()) {
+                                    for (const auto& f : files) {
+                                        hitNode->addBatchFile(f.toStdString());
+                                    }
+                                    if (hitNode->getImagePathA().empty() && !files.isEmpty()) {
+                                        hitNode->setImagePathA(files[0].toStdString());
+                                        m_imageLoader.queueLoad(hitNode->getId(), files[0].toStdString(), true);
+                                    }
+                                    hitNode->markDirty();
+                                    m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                    update();
+                                    emit statusMessageChanged(QString("Added %1 batch files").arg(files.size()));
+                                }
+                                return;
+                            } else if (localX >= 321 && localX <= 406) {
+                                hitNode->clearBatchFiles();
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                emit statusMessageChanged("Cleared batch files");
+                                return;
+                            }
+                        } else {
+                            // Row 2: Navigation & Individual Grid
+                            if (localX >= 16 && localX <= 40) {
+                                auto bFiles = hitNode->getBatchFiles();
+                                if (!bFiles.empty()) {
+                                    int cur = hitNode->getSelectedBatchIndex();
+                                    int prev = std::max(0, cur - 1);
+                                    hitNode->setSelectedBatchIndex(prev);
+                                    hitNode->setImagePathA(bFiles[prev]);
+                                    m_imageLoader.queueLoad(hitNode->getId(), bFiles[prev], true);
+                                    hitNode->markDirty();
+                                    m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                    update();
+                                }
+                                return;
+                            } else if (localX >= 102 && localX <= 126) {
+                                auto bFiles = hitNode->getBatchFiles();
+                                if (!bFiles.empty()) {
+                                    int cur = hitNode->getSelectedBatchIndex();
+                                    int nxt = std::min(static_cast<int>(bFiles.size()) - 1, cur + 1);
+                                    hitNode->setSelectedBatchIndex(nxt);
+                                    hitNode->setImagePathA(bFiles[nxt]);
+                                    m_imageLoader.queueLoad(hitNode->getId(), bFiles[nxt], true);
+                                    hitNode->markDirty();
+                                    m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                    update();
+                                }
+                                return;
+                            } else if (localX >= 135 && localX <= 265) {
+                                hitNode->setIndividualGridSettings(!hitNode->isIndividualGridSettings());
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                emit statusMessageChanged(hitNode->isIndividualGridSettings() ? "Individual grid enabled" : "Individual grid disabled");
+                                return;
+                            } else if (localX >= 276 && localX <= 386) {
+                                hitNode->applyCurrentGridToAll();
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                emit statusMessageChanged("Applied current grid settings to all batch images");
+                                return;
+                            } else if (localX >= 392 && localX <= 472) {
+                                hitNode->resetGridForCurrent();
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                                emit statusMessageChanged("Reset grid for current image");
+                                return;
+                            }
+                        }
                     }
 
                     // 3. Bottom Slices Drawer Clicks
@@ -1789,7 +2128,6 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                     float drawerY = nh - drawerH - 8.0f;
 
                     if (localY >= drawerY) {
-                        // Check asset name rename box (drawerY .. drawerY + 20)
                         float assetNameX = 10 + contentW - 180.0f;
                         if (localY <= drawerY + 20.0f && localX >= assetNameX + 75.0f && localX <= assetNameX + 180.0f) {
                             bool ok = false;
@@ -1819,37 +2157,54 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                             if (localY >= btnRowY && localY <= btnRowY + 22.0f && localX >= 165 && localX <= 295) {
                                 std::string imgP = hitNode->getImagePathA();
                                 if (!imgP.empty() && QFile::exists(QString::fromStdString(imgP))) {
-                                    QString saveDir = QFileDialog::getExistingDirectory(this, "Select Folder to Export Sliced Assets");
-                                    if (!saveDir.isEmpty()) {
+                                    QString defZip = QString("assets_%1.zip").arg(hitNode->getId());
+                                    QString zipDest = QFileDialog::getSaveFileName(this, "Export Slices ZIP", defZip, "ZIP archive (*.zip)");
+                                    if (!zipDest.isEmpty()) {
                                         QImage srcImg(QString::fromStdString(imgP));
-                                        auto slices = hitNode->computeGridSliceRects();
                                         QString aName = QString::fromStdString(hitNode->getAssetName());
-                                        int savedCount = 0;
+                                        QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+                                        QStringList frameFiles;
 
-                                        // Save original if requested
                                         if (hitNode->isIncludeOriginal()) {
-                                            QString origPath = saveDir + QString("/original_%1.png").arg(aName);
-                                            srcImg.save(origPath, "PNG");
-                                            savedCount++;
+                                            QString origF = tmpDir + QString("/original_%1.png").arg(aName);
+                                            srcImg.save(origF, "PNG");
+                                            frameFiles.append(origF);
                                         }
 
-                                        // Save all slices
-                                        for (size_t i = 0; i < slices.size(); ++i) {
-                                            QRectF normR = slices[i].first;
-                                            int sx = std::clamp(static_cast<int>(normR.x() * srcImg.width()), 0, srcImg.width() - 1);
-                                            int sy = std::clamp(static_cast<int>(normR.y() * srcImg.height()), 0, srcImg.height() - 1);
-                                            int sw = std::clamp(static_cast<int>(normR.width() * srcImg.width()), 1, srcImg.width() - sx);
-                                            int sh = std::clamp(static_cast<int>(normR.height() * srcImg.height()), 1, srcImg.height() - sy);
-                                            QImage sub = srcImg.copy(sx, sy, sw, sh);
-                                            QString slicePath = saveDir + QString("/slice_%1_%2_%3.png")
-                                                .arg(i + 1, 3, 10, QChar('0'))
-                                                .arg(aName)
-                                                .arg(slices[i].second);
-                                            if (sub.save(slicePath, "PNG")) {
-                                                savedCount++;
+                                        if (curMode == 2) {
+                                            auto frs = hitNode->computeFrameSliceRects();
+                                            for (size_t i = 0; i < frs.size(); ++i) {
+                                                int sx = std::clamp(static_cast<int>(frs[i].x() * srcImg.width()), 0, srcImg.width() - 1);
+                                                int sy = std::clamp(static_cast<int>(frs[i].y() * srcImg.height()), 0, srcImg.height() - 1);
+                                                int sw = std::clamp(static_cast<int>(frs[i].width() * srcImg.width()), 1, srcImg.width() - sx);
+                                                int sh = std::clamp(static_cast<int>(frs[i].height() * srcImg.height()), 1, srcImg.height() - sy);
+                                                QImage sub = srcImg.copy(sx, sy, sw, sh);
+                                                QString sPath = tmpDir + QString("/frame_%1_%2.png").arg(aName).arg(i + 1);
+                                                sub.save(sPath, "PNG");
+                                                frameFiles.append(sPath);
+                                            }
+                                        } else {
+                                            auto slices = hitNode->computeGridSliceRects();
+                                            for (size_t i = 0; i < slices.size(); ++i) {
+                                                QRectF normR = slices[i].first;
+                                                int sx = std::clamp(static_cast<int>(normR.x() * srcImg.width()), 0, srcImg.width() - 1);
+                                                int sy = std::clamp(static_cast<int>(normR.y() * srcImg.height()), 0, srcImg.height() - 1);
+                                                int sw = std::clamp(static_cast<int>(normR.width() * srcImg.width()), 1, srcImg.width() - sx);
+                                                int sh = std::clamp(static_cast<int>(normR.height() * srcImg.height()), 1, srcImg.height() - sy);
+                                                QImage sub = srcImg.copy(sx, sy, sw, sh);
+                                                QString slicePath = tmpDir + QString("/slice_%1_%2_%3.png")
+                                                    .arg(i + 1, 3, 10, QChar('0'))
+                                                    .arg(aName)
+                                                    .arg(slices[i].second);
+                                                sub.save(slicePath, "PNG");
+                                                frameFiles.append(slicePath);
                                             }
                                         }
-                                        emit statusMessageChanged(QString("Successfully exported %1 asset slices to %2").arg(savedCount).arg(saveDir));
+
+                                        const auto res = Services::exportFramesZip(frameFiles, zipDest);
+                                        emit statusMessageChanged(res.error.isEmpty()
+                                            ? QString("Exported %1 slices to ZIP: %2").arg(res.count).arg(zipDest)
+                                            : QString("Exported %1 slices. %2").arg(res.count).arg(res.error));
                                     }
                                 }
                                 return;
@@ -1857,22 +2212,51 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 
                             // [ 📋 Отправить в заметку ]
                             if (localY >= btnRowY && localY <= btnRowY + 22.0f && localX >= 302 && localX <= 442) {
-                                QString aName = QString::fromStdString(hitNode->getAssetName());
-                                auto slices = hitNode->computeGridSliceRects();
-                                QString noteText = QString("# Asset Pack: %1\n- Grid Size: %2x%3 (%4 slices)\n- Include Original: %5\n\n### Slices List:\n")
-                                    .arg(aName)
-                                    .arg(cols).arg(rows).arg(slices.size())
-                                    .arg(hitNode->isIncludeOriginal() ? "Yes" : "No");
-                                for (size_t i = 0; i < slices.size(); ++i) {
-                                    noteText += QString("- **#%1** (%2): slice_%3_%4\n").arg(i + 1).arg(slices[i].second).arg(aName).arg(slices[i].second);
+                                if (curMode == 1) {
+                                    sendImageInputSingleCropToNote(hitNode);
+                                } else if (curMode == 2) {
+                                    sendImageInputFramesToNote(hitNode);
+                                } else {
+                                    QString aName = QString::fromStdString(hitNode->getAssetName());
+                                    auto slices = hitNode->computeGridSliceRects();
+                                    Canvas::EntityId noteId = m_scene.generateId();
+                                    auto noteNode = Canvas::NodeFactory::createNoteNode(noteId, hitNode->getBounds().x + hitNode->getBounds().width + 40.0f, hitNode->getBounds().y);
+
+                                    Core::Text::NoteNodeState noteState;
+                                    noteState.text = QString("# Asset Pack: %1\n- Grid Size: %2x%3 (%4 slices)\n- Include Original: %5\n")
+                                        .arg(aName).arg(cols).arg(rows).arg(slices.size()).arg(hitNode->isIncludeOriginal() ? "Yes" : "No").toStdString();
+                                    noteState.activeTab = "reference";
+
+                                    std::string imgP = hitNode->getImagePathA();
+                                    if (!imgP.empty() && QFile::exists(QString::fromStdString(imgP))) {
+                                        QImage srcImg(QString::fromStdString(imgP));
+                                        QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+                                        for (size_t i = 0; i < slices.size(); ++i) {
+                                            QRectF normR = slices[i].first;
+                                            int sx = std::clamp(static_cast<int>(normR.x() * srcImg.width()), 0, srcImg.width() - 1);
+                                            int sy = std::clamp(static_cast<int>(normR.y() * srcImg.height()), 0, srcImg.height() - 1);
+                                            int sw = std::clamp(static_cast<int>(normR.width() * srcImg.width()), 1, srcImg.width() - sx);
+                                            int sh = std::clamp(static_cast<int>(normR.height() * srcImg.height()), 1, srcImg.height() - sy);
+                                            QImage sub = srcImg.copy(sx, sy, sw, sh);
+                                            QString sPath = tmpDir + QString("/slice_%1_%2.png").arg(hitNode->getId()).arg(i + 1);
+                                            sub.save(sPath, "PNG");
+
+                                            Core::Text::NoteReferenceItem item;
+                                            item.id = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
+                                            item.image = sPath.toStdString();
+                                            item.caption = slices[i].second.toStdString();
+                                            noteState.references.push_back(item);
+                                        }
+                                    }
+
+                                    noteState.saveToNode(*noteNode);
+                                    m_scene.addEntity(noteNode);
+                                    m_scene.clearSelection();
+                                    noteNode->setSelected(true);
+                                    m_imageRenderer->getNodeUiRenderer().invalidateNode(noteId);
+                                    update();
+                                    emit statusMessageChanged(QString("Created Note node with %1 grid slice references").arg(noteState.references.size()));
                                 }
-                                auto noteNode = Canvas::NodeFactory::createNoteNode(m_scene.generateId(), hitNode->getBounds().x + hitNode->getBounds().width + 40.0f, hitNode->getBounds().y);
-                                noteNode->setContentText(noteText.toStdString());
-                                m_scene.addEntity(noteNode);
-                                m_scene.clearSelection();
-                                noteNode->setSelected(true);
-                                update();
-                                emit statusMessageChanged("Created Sticky Note with Asset Grid documentation");
                                 return;
                             }
 
@@ -1894,14 +2278,13 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                             int sh = std::clamp(static_cast<int>(normR.height() * srcImg.height()), 1, srcImg.height() - sy);
                                             QImage sub = srcImg.copy(sx, sy, sw, sh);
 
-                                            // Save slice to temp file for dragging
                                             QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
                                             QString tmpSlice = tmpDir + QString("/slice_%1_%2.png").arg(hitNode->getId()).arg(i + 1);
                                             sub.save(tmpSlice, "PNG");
 
                                             m_dragImageStartPos = event->pos();
                                             m_dragImageCandidateNodeId = hitNode->getId();
-                                            hitNode->setImagePathB(tmpSlice.toStdString()); // Cache slice for dragging
+                                            hitNode->setImagePathB(tmpSlice.toStdString());
                                         }
                                         return;
                                     }
@@ -1922,7 +2305,6 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                     if (localX >= pillX && localX <= pillX + 86.0f && localY >= pillY && localY <= pillY + 20.0f) {
                         float relPx = localX - pillX;
                         if (relPx < 21) {
-                            // Copy
                             std::string imgP = hitNode->getImagePathA();
                             if (!imgP.empty()) {
                                 QImage img(QString::fromStdString(imgP));
@@ -1930,13 +2312,10 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                 emit statusMessageChanged("Image copied to clipboard");
                             }
                         } else if (relPx < 42) {
-                            // Edit in modal
                             openImageEditorForNode(hitNode);
                         } else if (relPx < 63) {
-                            // AI Magic / Enhance
                             emit statusMessageChanged("AI Image Analysis started...");
                         } else {
-                            // Toggle drawer
                             hitNode->setSlicesDrawerExpanded(!hitNode->isSlicesDrawerExpanded());
                             hitNode->markDirty();
                             m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
@@ -1963,7 +2342,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         }
                     }
 
-                    // Interactive Live Crop Dragging Handle hit test
+                    // Interactive Live Crop Dragging / Frame Selection hit test
                     if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
                         QImage imgFile(QString::fromStdString(imgPath));
                         if (!imgFile.isNull()) {
@@ -1973,29 +2352,83 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                 dropZone.y() + (dropZone.height() - scaled.height()) * 0.5f,
                                 scaled.width(), scaled.height()
                             );
-                            float cx = tr.x() + hitNode->getCropX() * tr.width();
-                            float cy = tr.y() + hitNode->getCropY() * tr.height();
-                            float cw = hitNode->getCropW() * tr.width();
-                            float ch = hitNode->getCropH() * tr.height();
 
-                            const float handleDist = 12.0f;
-                            int handle = -1;
-                            if (std::abs(localX - cx) <= handleDist && std::abs(localY - cy) <= handleDist) handle = 0; // NW
-                            else if (std::abs(localX - (cx + cw)) <= handleDist && std::abs(localY - cy) <= handleDist) handle = 1; // NE
-                            else if (std::abs(localX - (cx + cw)) <= handleDist && std::abs(localY - (cy + ch)) <= handleDist) handle = 2; // SE
-                            else if (std::abs(localX - cx) <= handleDist && std::abs(localY - (cy + ch)) <= handleDist) handle = 3; // SW
-                            else if (std::abs(localY - cy) <= handleDist && localX >= cx && localX <= cx + cw) handle = 4; // N
-                            else if (std::abs(localY - (cy + ch)) <= handleDist && localX >= cx && localX <= cx + cw) handle = 5; // S
-                            else if (std::abs(localX - cx) <= handleDist && localY >= cy && localY <= cy + ch) handle = 6; // W
-                            else if (std::abs(localX - (cx + cw)) <= handleDist && localY >= cy && localY <= cy + ch) handle = 7; // E
-                            else if (localX >= cx && localX <= cx + cw && localY >= cy && localY <= cy + ch) handle = 8; // Move
+                            if (curMode == 2) {
+                                auto frames = hitNode->getFrames();
+                                int sIdx = hitNode->getSelectedFrameIndex();
+                                const float handleDist = 12.0f;
 
-                            if (handle >= 0) {
-                                m_draggingCropNodeId = hitNode->getId();
-                                m_draggingCropHandle = handle;
-                                m_cropDragStartWorldPos = worldPos;
-                                m_cropInitialBounds = QRectF(hitNode->getCropX(), hitNode->getCropY(), hitNode->getCropW(), hitNode->getCropH());
-                                return;
+                                // Check handles of selected frame first
+                                if (sIdx >= 0 && sIdx < static_cast<int>(frames.size())) {
+                                    QRectF curF = frames[sIdx];
+                                    float cx = tr.x() + curF.x() * tr.width();
+                                    float cy = tr.y() + curF.y() * tr.height();
+                                    float cw = curF.width() * tr.width();
+                                    float ch = curF.height() * tr.height();
+                                    int handle = -1;
+                                    if (std::abs(localX - cx) <= handleDist && std::abs(localY - cy) <= handleDist) handle = 0;
+                                    else if (std::abs(localX - (cx + cw)) <= handleDist && std::abs(localY - cy) <= handleDist) handle = 1;
+                                    else if (std::abs(localX - (cx + cw)) <= handleDist && std::abs(localY - (cy + ch)) <= handleDist) handle = 2;
+                                    else if (std::abs(localX - cx) <= handleDist && std::abs(localY - (cy + ch)) <= handleDist) handle = 3;
+                                    else if (std::abs(localY - cy) <= handleDist && localX >= cx && localX <= cx + cw) handle = 4;
+                                    else if (std::abs(localY - (cy + ch)) <= handleDist && localX >= cx && localX <= cx + cw) handle = 5;
+                                    else if (std::abs(localX - cx) <= handleDist && localY >= cy && localY <= cy + ch) handle = 6;
+                                    else if (std::abs(localX - (cx + cw)) <= handleDist && localY >= cy && localY <= cy + ch) handle = 7;
+                                    else if (localX >= cx && localX <= cx + cw && localY >= cy && localY <= cy + ch) handle = 8;
+
+                                    if (handle >= 0) {
+                                        m_draggingCropNodeId = hitNode->getId();
+                                        m_draggingCropHandle = handle;
+                                        m_cropDragStartWorldPos = worldPos;
+                                        m_cropInitialBounds = curF;
+                                        return;
+                                    }
+                                }
+
+                                // Check click to select another frame
+                                for (size_t i = 0; i < frames.size(); ++i) {
+                                    QRectF curF = frames[i];
+                                    float fx = tr.x() + curF.x() * tr.width();
+                                    float fy = tr.y() + curF.y() * tr.height();
+                                    float fw = curF.width() * tr.width();
+                                    float fh = curF.height() * tr.height();
+                                    if (localX >= fx && localX <= fx + fw && localY >= fy && localY <= fy + fh) {
+                                        hitNode->setSelectedFrameIndex(static_cast<int>(i));
+                                        m_draggingCropNodeId = hitNode->getId();
+                                        m_draggingCropHandle = 8; // Move
+                                        m_cropDragStartWorldPos = worldPos;
+                                        m_cropInitialBounds = curF;
+                                        hitNode->markDirty();
+                                        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                        update();
+                                        return;
+                                    }
+                                }
+                            } else {
+                                float cx = tr.x() + hitNode->getCropX() * tr.width();
+                                float cy = tr.y() + hitNode->getCropY() * tr.height();
+                                float cw = hitNode->getCropW() * tr.width();
+                                float ch = hitNode->getCropH() * tr.height();
+
+                                const float handleDist = 12.0f;
+                                int handle = -1;
+                                if (std::abs(localX - cx) <= handleDist && std::abs(localY - cy) <= handleDist) handle = 0;
+                                else if (std::abs(localX - (cx + cw)) <= handleDist && std::abs(localY - cy) <= handleDist) handle = 1;
+                                else if (std::abs(localX - (cx + cw)) <= handleDist && std::abs(localY - (cy + ch)) <= handleDist) handle = 2;
+                                else if (std::abs(localX - cx) <= handleDist && std::abs(localY - (cy + ch)) <= handleDist) handle = 3;
+                                else if (std::abs(localY - cy) <= handleDist && localX >= cx && localX <= cx + cw) handle = 4;
+                                else if (std::abs(localY - (cy + ch)) <= handleDist && localX >= cx && localX <= cx + cw) handle = 5;
+                                else if (std::abs(localX - cx) <= handleDist && localY >= cy && localY <= cy + ch) handle = 6;
+                                else if (std::abs(localX - (cx + cw)) <= handleDist && localY >= cy && localY <= cy + ch) handle = 7;
+                                else if (localX >= cx && localX <= cx + cw && localY >= cy && localY <= cy + ch) handle = 8;
+
+                                if (handle >= 0) {
+                                    m_draggingCropNodeId = hitNode->getId();
+                                    m_draggingCropHandle = handle;
+                                    m_cropDragStartWorldPos = worldPos;
+                                    m_cropInitialBounds = QRectF(hitNode->getCropX(), hitNode->getCropY(), hitNode->getCropW(), hitNode->getCropH());
+                                    return;
+                                }
                             }
                         }
                     }
@@ -2019,15 +2452,73 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                     float modelLabelY = modelBoxY - modelLabelH - 2.0f;
                     float promptBoxH = 44.0f;
                     float promptBoxY = modelLabelY - promptBoxH - 8.0f;
-                    float imageBoxY = hdrH + 6.0f;
+
+                    // Top Bar (Provider & Quality/Format Pills)
+                    float topBarY = hdrH + 6.0f;
+                    float topBarH = 24.0f;
+                    float imageBoxY = topBarY + topBarH + 6.0f;
                     float imageBoxH = std::max(60.0f, promptBoxY - imageBoxY - 8.0f);
 
-                    // 1. Click / Drag on Image Preview Box
+                    if (localY >= topBarY && localY <= topBarY + topBarH) {
+                        if (localX >= 10.0f && localX <= 96.0f) {
+                            showProviderMenu(hitNode, event->pos());
+                            return;
+                        } else if (localX >= 10.0f + contentW - 96.0f && localX <= 10.0f + contentW) {
+                            showQualityMenu(hitNode, event->pos());
+                            return;
+                        }
+                    }
+
+                    // 1. Click / Drag on Image Preview Box & Ratio Expands
                     if (localY >= imageBoxY && localY < imageBoxY + imageBoxH) {
+                        if (hitNode->isGenerating()) {
+                            generateImageForNode(hitNode); // Cancels generation
+                            return;
+                        }
+
+                        std::string curImg = !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath() : hitNode->getImagePathA();
+                        if (!curImg.empty() && QFile::exists(QString::fromStdString(curImg))) {
+                            // Check Large Copy & Save Centered Buttons
+                            float cx = 10.0f + contentW * 0.5f;
+                            float cy = imageBoxY + imageBoxH * 0.5f;
+                            QRectF bigCopy(cx - 36, cy - 16, 32, 32);
+                            QRectF bigSave(cx + 4, cy - 16, 32, 32);
+
+                            if (bigCopy.contains(localX, localY)) {
+                                QImage img(QString::fromStdString(curImg));
+                                if (!img.isNull()) QApplication::clipboard()->setImage(img);
+                                emit statusMessageChanged("Image copied to clipboard");
+                                return;
+                            }
+                            if (bigSave.contains(localX, localY)) {
+                                QString defName = QFileInfo(QString::fromStdString(curImg)).fileName();
+                                QString savePath = QFileDialog::getSaveFileName(this, "Save Image", defName, "Images (*.png *.jpg *.webp *.bmp);;All Files (*.*)");
+                                if (!savePath.isEmpty()) {
+                                    if (QFile::exists(savePath)) QFile::remove(savePath);
+                                    if (QFile::copy(QString::fromStdString(curImg), savePath)) {
+                                        emit statusMessageChanged(QString("Saved image to: %1").arg(savePath));
+                                    }
+                                }
+                                return;
+                            }
+
+                            // Ratio expand pills at bottom right
+                            float exY = imageBoxY + imageBoxH - 24.0f;
+                            QRectF exp169(10.0f + contentW - 86.0f, exY, 38.0f, 18.0f);
+                            QRectF exp916(10.0f + contentW - 44.0f, exY, 38.0f, 18.0f);
+                            if (exp169.contains(localX, localY)) {
+                                expandImageOutputRatio(hitNode, "16:9");
+                                return;
+                            }
+                            if (exp916.contains(localX, localY)) {
+                                expandImageOutputRatio(hitNode, "9:16");
+                                return;
+                            }
+                        }
+
                         m_clickCandidateImageBox = true;
                         m_clickCandidateNodeId = hitNode->getId();
                         m_clickCandidateMousePos = event->pos();
-                        std::string curImg = !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath() : hitNode->getImagePathA();
                         if (!curImg.empty() && QFile::exists(QString::fromStdString(curImg))) {
                             m_dragImageStartPos = event->pos();
                             m_dragImageCandidateNodeId = hitNode->getId();
@@ -2057,7 +2548,6 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         }
 
                         if (localX <= 10.0f + leftArrowW) {
-                            // Cycle previous model
                             int newIdx = (curIdx - 1 + static_cast<int>(s_allImageModels.size())) % static_cast<int>(s_allImageModels.size());
                             hitNode->setModel(s_allImageModels[newIdx].id.toStdString());
                             hitNode->markDirty();
@@ -2066,7 +2556,6 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                             emit statusMessageChanged("Selected model: " + s_allImageModels[newIdx].label);
                             return;
                         } else if (localX >= 10.0f + contentW - rightArrowW) {
-                            // Cycle next model
                             int newIdx = (curIdx + 1) % static_cast<int>(s_allImageModels.size());
                             hitNode->setModel(s_allImageModels[newIdx].id.toStdString());
                             hitNode->markDirty();
@@ -2097,7 +2586,6 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         }
 
                         if (localX <= 10.0f + leftArrowW) {
-                            // Cycle previous aspect ratio
                             int newIdx = (curIdx - 1 + static_cast<int>(ratios.size())) % static_cast<int>(ratios.size());
                             hitNode->setAspectRatio(ratios[newIdx].toStdString());
                             hitNode->markDirty();
@@ -2106,7 +2594,6 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                             emit statusMessageChanged("Selected Aspect Ratio: " + ratios[newIdx]);
                             return;
                         } else if (localX >= 10.0f + contentW - rightArrowW) {
-                            // Cycle next aspect ratio
                             int newIdx = (curIdx + 1) % static_cast<int>(ratios.size());
                             hitNode->setAspectRatio(ratios[newIdx].toStdString());
                             hitNode->markDirty();
@@ -2154,6 +2641,35 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                     float nw = hitNode->getBounds().width;
                     float nh = hitNode->getBounds().height;
                     QRectF imgBox(10, hdrH + 6.0f, nw - 20.0f, nh - (hdrH + 6.0f) - 10.0f);
+
+                    if (hitNode->getKind() == Canvas::NodeKind::ImageViewer) {
+                        auto gallery = hitNode->getGallerySources();
+                        if (gallery.size() > 1) {
+                            float pillW = 86.0f;
+                            float pillH = 20.0f;
+                            QRectF gPill(imgBox.right() - pillW - 8.0f, imgBox.bottom() - pillH - 8.0f, pillW, pillH);
+                            if (gPill.contains(localX, localY)) {
+                                if (localX <= gPill.left() + 22.0f) {
+                                    hitNode->cycleGallery(-1);
+                                    hitNode->markDirty();
+                                    m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                    m_imageLoader.queueLoad(hitNode->getId(), hitNode->getImagePathA(), true);
+                                    update();
+                                    emit statusMessageChanged(QString("Gallery %1 / %2").arg(hitNode->getGalleryIndex() + 1).arg(gallery.size()));
+                                    return;
+                                } else if (localX >= gPill.left() + 64.0f) {
+                                    hitNode->cycleGallery(1);
+                                    hitNode->markDirty();
+                                    m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                    m_imageLoader.queueLoad(hitNode->getId(), hitNode->getImagePathA(), true);
+                                    update();
+                                    emit statusMessageChanged(QString("Gallery %1 / %2").arg(hitNode->getGalleryIndex() + 1).arg(gallery.size()));
+                                    return;
+                                }
+                            }
+                        }
+                    }
+
                     if (imgBox.contains(localX, localY)) {
                         m_clickCandidateImageBox = true;
                         m_clickCandidateNodeId = hitNode->getId();

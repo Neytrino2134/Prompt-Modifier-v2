@@ -1,6 +1,9 @@
 #include "NodeEntity.h"
 #include <algorithm>
 #include <cmath>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QJsonDocument>
 
 namespace Canvas {
 
@@ -105,6 +108,11 @@ void NodeEntity::setCollapsed(bool col) {
 }
 
 void NodeEntity::addInputPort(const std::string& portId, const std::string& name, PortDataType type) {
+    if (auto* existing = findPort(portId)) {
+        existing->name = name;
+        existing->dataType = type;
+        return;
+    }
     NodePort port;
     port.id = portId;
     port.name = name;
@@ -115,6 +123,11 @@ void NodeEntity::addInputPort(const std::string& portId, const std::string& name
 }
 
 void NodeEntity::addOutputPort(const std::string& portId, const std::string& name, PortDataType type) {
+    if (auto* existing = findPort(portId)) {
+        existing->name = name;
+        existing->dataType = type;
+        return;
+    }
     NodePort port;
     port.id = portId;
     port.name = name;
@@ -243,6 +256,140 @@ std::vector<std::pair<QRectF, QString>> NodeEntity::computeGridSliceRects() cons
         }
     }
     return result;
+}
+
+std::vector<QRectF> NodeEntity::getFrames() const {
+    std::vector<QRectF> frames;
+    std::string jsonStr = getProperty("frames_config", "");
+    if (jsonStr.empty()) {
+        frames.push_back(QRectF(0.1, 0.1, 0.8, 0.8));
+        return frames;
+    }
+    auto doc = QJsonDocument::fromJson(QByteArray::fromStdString(jsonStr));
+    if (doc.isArray()) {
+        for (const auto& val : doc.array()) {
+            auto obj = val.toObject();
+            frames.emplace_back(
+                obj["x"].toDouble(0.1),
+                obj["y"].toDouble(0.1),
+                obj["w"].toDouble(0.8),
+                obj["h"].toDouble(0.8)
+            );
+        }
+    }
+    if (frames.empty()) {
+        frames.push_back(QRectF(0.1, 0.1, 0.8, 0.8));
+    }
+    return frames;
+}
+
+void NodeEntity::setFrames(const std::vector<QRectF>& frames) {
+    QJsonArray arr;
+    for (const auto& f : frames) {
+        QJsonObject obj;
+        obj["x"] = f.x();
+        obj["y"] = f.y();
+        obj["w"] = f.width();
+        obj["h"] = f.height();
+        arr.append(obj);
+    }
+    setProperty("frames_config", QJsonDocument(arr).toJson(QJsonDocument::Compact).toStdString());
+    markDirty();
+}
+
+void NodeEntity::addFrame(const QRectF& r) {
+    auto frames = getFrames();
+    frames.push_back(r);
+    setFrames(frames);
+    m_selectedFrameIndex = static_cast<int>(frames.size() - 1);
+    markDirty();
+}
+
+void NodeEntity::deleteSelectedFrame() {
+    auto frames = getFrames();
+    if (frames.size() <= 1) return; // Keep at least 1 frame
+    if (m_selectedFrameIndex >= 0 && m_selectedFrameIndex < static_cast<int>(frames.size())) {
+        frames.erase(frames.begin() + m_selectedFrameIndex);
+        if (m_selectedFrameIndex >= static_cast<int>(frames.size())) {
+            m_selectedFrameIndex = static_cast<int>(frames.size()) - 1;
+        }
+        setFrames(frames);
+        markDirty();
+    }
+}
+
+void NodeEntity::duplicateSelectedFrame() {
+    auto frames = getFrames();
+    if (m_selectedFrameIndex >= 0 && m_selectedFrameIndex < static_cast<int>(frames.size())) {
+        QRectF cur = frames[m_selectedFrameIndex];
+        QRectF dup(std::min(0.8, cur.x() + 0.05), std::min(0.8, cur.y() + 0.05), cur.width(), cur.height());
+        frames.push_back(dup);
+        setFrames(frames);
+        m_selectedFrameIndex = static_cast<int>(frames.size() - 1);
+        markDirty();
+    }
+}
+
+void NodeEntity::clearAllFrames() {
+    std::vector<QRectF> single = { QRectF(0.1, 0.1, 0.8, 0.8) };
+    setFrames(single);
+    m_selectedFrameIndex = 0;
+    markDirty();
+}
+
+std::vector<std::pair<QRectF, QString>> NodeEntity::computeFrameSliceRects() const {
+    std::vector<std::pair<QRectF, QString>> result;
+    auto frames = getFrames();
+    for (size_t i = 0; i < frames.size(); ++i) {
+        result.push_back({frames[i], QString("frame_%1").arg(i + 1)});
+    }
+    return result;
+}
+
+std::vector<std::string> NodeEntity::getGallerySources() const {
+    std::vector<std::string> sources;
+    std::string jsonStr = getProperty("gallery_sources", "");
+    if (!jsonStr.empty()) {
+        auto doc = QJsonDocument::fromJson(QByteArray::fromStdString(jsonStr));
+        if (doc.isArray()) {
+            for (const auto& v : doc.array()) {
+                sources.push_back(v.toString().toStdString());
+            }
+        }
+    }
+    if (sources.empty() && !m_imagePathA.empty()) {
+        sources.push_back(m_imagePathA);
+    }
+    return sources;
+}
+
+void NodeEntity::setGallerySources(const std::vector<std::string>& srcs) {
+    QJsonArray arr;
+    for (const auto& s : srcs) {
+        arr.append(QString::fromStdString(s));
+    }
+    setProperty("gallery_sources", QJsonDocument(arr).toJson(QJsonDocument::Compact).toStdString());
+    if (!srcs.empty()) {
+        int idx = std::clamp(getGalleryIndex(), 0, static_cast<int>(srcs.size()) - 1);
+        setImagePathA(srcs[idx]);
+    }
+    markDirty();
+}
+
+void NodeEntity::addGallerySource(const std::string& src) {
+    auto sources = getGallerySources();
+    sources.push_back(src);
+    setGallerySources(sources);
+}
+
+void NodeEntity::cycleGallery(int step) {
+    auto sources = getGallerySources();
+    if (sources.empty()) return;
+    int cur = getGalleryIndex();
+    int next = (cur + step + static_cast<int>(sources.size())) % static_cast<int>(sources.size());
+    setGalleryIndex(next);
+    setImagePathA(sources[next]);
+    markDirty();
 }
 
 } // namespace Canvas
