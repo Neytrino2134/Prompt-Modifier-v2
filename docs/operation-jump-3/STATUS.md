@@ -1,60 +1,39 @@
 # Operation Jump #3 — execution checkpoint
 
-**Latest slice:** Native Text, Analysis, and Data Nodes (PromptProcessor, Translator, PromptSanitizer, PromptAnalyzer, ImageAnalyzer, DataReader, Note, RerouteDot) [Milestones R04 & R05 completed] (2026-10-05).
+**Latest slice:** Native Prompt and Image Sequence Nodes (PromptSequenceEditor, ImageSequenceGenerator) [Milestone R06 completed] (2026-10-05).
 
-### Summary of Completed Milestones R04 & R05:
-- **Typed State Models & Serialization (`TextNodeStates.h` / `TextNodeStates.cpp`):**
-  - `PromptProcessorNodeState`: `inputPrompt`, `prompt`, `safePrompt`, `technicalPrompt`, `model`, dictionary-based random word generator, JSON round-trip serialization.
-  - `TranslatorNodeState`: `inputText`, `translatedText`, `targetLanguage`, `model`, 11 supported languages with flags (`ru`, `en`, `es`, `fr`, `de`, `it`, `pt`, `zh`, `ja`, `ko`, `uz`), cyclic switching, JSON round-trip serialization.
-  - `PromptSanitizerNodeState`: `sanitizedPrompt`, `isSanitizing`, JSON round-trip serialization.
-  - `PromptAnalyzerNodeState`: 5 structured sections (`environment`, `characters`, `action`, `emotion`, `style`), `softPrompt`, `isAnalyzing`, `getCombinedPrompt()`, robust markdown code fence stripping (`json ... `) in JSON parser.
-  - `ImageAnalyzerNodeState`: `imagePath`, `description`, `softPrompt`, `isAnalyzing`, JSON serialization.
-  - `DataReaderNodeState`: `text`, `images`, `mediaUrl`, `mediaType`, `selectedImageIndex`, JSON serialization.
-  - `NoteNodeState`: `text`, `references` (`NoteReferenceItem` with thumbnails/captions), `activeTab` ("note" vs "reference"), `isMinimal`, `shuffleReferences()`, JSON serialization.
+### Summary of Completed Milestone R06:
+- **Typed State Models & Serialization (`SequenceNodeStates.h` / `SequenceNodeStates.cpp`):**
+  - `PromptSequenceItem`: `frameNumber`, `sceneNumber`, `sceneTitle`, `prompt`, `videoPrompt`, `context`, `usedCharacters`, `isChecked`, JSON round-trip serialization.
+  - `PromptSequenceEditorNodeState`: `instruction`, `sourcePrompts`, `modifiedPrompts`, `targetLanguage`, `model`, `styleOverride`, `includeVideoPrompts`, `selectedFrameIndex`, `addSourcePrompt()`, `removeSourcePrompt()`, `reorderSourcePrompt()`, `moveModifiedToSource()`, `getCombinedSourcePrompts()`, JSON serialization with `react_original_node` fallback.
+  - `ImageSequenceItem`: `frameNumber`, `sceneNumber`, `sceneTitle`, `prompt`, `videoPrompt`, `imagePath`, `status` (`pending`, `generating`, `completed`, `error`), `errorMessage`, `isChecked`, JSON serialization.
+  - `SequenceCharacterConcept`: `id`, `alias`, `name`, `prompt`, `imagePath`, `description`, JSON serialization.
+  - `ImageSequenceGeneratorNodeState`: `frames`, `concepts`, `model`, `aspectRatio`, `resolution`, `autoCrop169`, `selectedFrameIndex`, `addFrame()`, `removeFrame()`, `clearImages()`, `clearPrompts()`, `clearAll()`, `getGeneratedImagePaths()`, JSON serialization.
 - **Node Geometry, Header Colors & Ports (`NodeEntity.cpp` / `NodeFactory.cpp`):**
-  - `PromptProcessor`: 360x400 geometry, Indigo header (`#6366f1`), ports: `in_prompt`, `in_modifier`, `in_style`, `out_prompt`.
-  - `Translator`: 340x380 geometry, Blue header (`#2563eb`), ports: `in_source`, `out_translated`.
-  - `PromptSanitizer`: 300x220 geometry, Cyan header (`#0891b2`), ports: `in_prompt`, `out_sanitized`.
-  - `PromptAnalyzer`: 360x540 geometry, Violet header (`#8b5cf6`), ports: `in_prompt`, `out_optimized`, `out_environment`, `out_characters`, `out_action`, `out_emotion`, `out_style`.
-  - `ImageAnalyzer`: 340x480 geometry, Amber header (`#d97706`), ports: `in_image`, `out_description`, `out_tags`.
-  - `DataReader`: 360x420 geometry, Teal header (`#0d9488`), ports: `in_data`, `out_data`, `out_text`, `out_images`.
-  - `Note`: 340x360 geometry, Goldenrod header (`#d99b26`), ports: `in_prompt_data`, `out_note`.
-  - `RerouteDot`: 36x36 geometry, Indigo header (`#6366f1`), ports: `in`, `out`.
+  - `PromptSequenceEditor`: 380x480 geometry, Fuchsia header (`#a855f7`), ports: `in_sequence`, `in_prompt`, `out_sequence`, `out_prompt_data`, `out_all_data`. Default 3-scene state populated.
+  - `ImageSequenceGenerator`: 400x520 geometry, Rose header (`#e11d48`), ports: `in_prompts`, `in_images`, `out_images`, `out_prompts`, `out_data`. Default 3-frame state populated.
 - **Node Layout Standardization (`NodeLayout.cpp`):**
   - Confined text field bounds to avoid card-level button overlaps.
-  - `PromptProcessor`: `content` (source prompt) and `instructions` (enhanced result) bounded boxes.
-  - `Translator`: `content` (source) and `translated_text` (result) bounded boxes.
-  - `PromptSanitizer`: `content` (sanitized output) bounded box.
-  - `PromptAnalyzer`: 5 distinct bounded text areas for `environment`, `characters`, `action`, `emotion`, and `style`.
-  - `ImageAnalyzer`: `content` bounded text area below image viewer slot and action bar.
-  - `DataReader`: `content` bounded text area below media preview and thumbnail carousel.
-  - `Note`: `content` text area below tab header.
-  - `RerouteDot`: excluded from text fields.
+  - `PromptSequenceEditor`: instructions field at top (`fieldKey = "instructions"`, 46px) and selected scene prompt at bottom (`fieldKey = "content"`, 54px).
+  - `ImageSequenceGenerator`: prompt for selected frame (`fieldKey = "content"`, 52px).
+- **In-Node Text Controller (`CanvasTextController.cpp`):**
+  - Updated `startEditing` and `flushToNode` to read and write to `PromptSequenceEditorNodeState` (`instructions` and `content` for selected scene prompt) and `ImageSequenceGeneratorNodeState` (`content` for selected frame prompt).
 - **In-Node Direct3D / QPainter Card UI Rendering (`NodeUiRenderer.cpp`):**
-  - Rendered interactive controls for each node type:
-    - Model switches, Safe/Technical checkboxes, and Dice (🎲) random word trigger on PromptProcessor.
-    - Target language selector pill with flag icon, model toggle, and Translate button on Translator.
-    - Status badges, Clean/Sanitize action button on PromptSanitizer.
-    - 5 structured subpanels with headers, Copy (📋) and Save to Library (💾) buttons, Soft Prompt checkbox, and Analyze button on PromptAnalyzer.
-    - Top image preview slot (drag & drop upload, clear, copy), action bar ("🔍 Analyze Image", "📝 Image to Text"), description box with copy/save, and chain button ("➔ Analyze Prompt (Chain)") on ImageAnalyzer.
-    - Media box with count/dimensions stats, scaled active preview, thumbnail carousel, text data display, and "📊 Read Data" action button on DataReader.
-    - Tab bar ("📝 Note" vs "🖼️ References"), references list with thumbnails/captions, and in-note text editing on Note.
-    - Radial glowing connection pill on RerouteDot.
+  - `PromptSequenceEditor`: Model toggle pill (`⚡Flash` vs `⭐Pro`), `+ Add Scene` pill, instructions text area, middle scenes list with `[S1]`, `[S2]` badges and prompt snippets, selected scene prompt field, and bottom action buttons (`✨ Modify Sequence` and `📋 Copy`).
+  - `ImageSequenceGenerator`: Top frame preview slot with scaled image or placeholder and `🎬 Frame X / Total` badge, frame scrubber / carousel with numbered chips (rose active highlight), frame prompt field, and bottom action buttons (`▶️ Generate Sequence` and `🗑️ Clear`).
 - **Interactive Canvas Handling (`CanvasWidget.h` / `CanvasWidget.cpp`):**
-  - Mouse click interceptors and triggers for PromptProcessor, Translator, PromptSanitizer, PromptAnalyzer, ImageAnalyzer, DataReader, Note.
-  - File picker upload and drag-and-drop image file support for ImageAnalyzer.
-  - One-click chaining from ImageAnalyzer description into a spawned PromptAnalyzer node.
+  - Mouse click interceptors and triggers: `handlePromptSequenceEditorMousePress`, `triggerPromptSequenceModify`, `handleImageSequenceGeneratorMousePress`, `triggerImageSequenceGenerate`.
 - **Graph Execution Pipeline (`GraphExecutionEngine.cpp`):**
-  - Added native processing routes for `PromptProcessor`, `Translator`, `PromptSanitizer`, `PromptAnalyzer`, `ImageAnalyzer`, and `DataReader`.
-  - Upstream data routing across connections, preserving file reading error contracts and typed state properties.
+  - `PromptSequenceEditor`: Processes upstream prompts or instructions, outputs combined prompts and JSON `out_all_data`.
+  - `ImageSequenceGenerator`: Gathers upstream connected texts and images into frame states, outputs generated images and sequence data.
 - **Test Suite Verification:**
-  - `ImageContractTests`: Added comprehensive contract assertions and scene round-trip serialization tests for all 8 node types.
-  - `InNodeTextEditorTests`: Added layout geometry and interactive text editing tests for all newly added fields and nodes.
+  - `ImageContractTests`: Added comprehensive contract assertions and scene round-trip serialization tests for both sequence node types.
+  - `InNodeTextEditorTests`: Added layout geometry and interactive text editing tests for all newly added sequence fields and nodes.
   - 100% test pass rate across all 8 suites (8/8 passed).
 
 ## Verification
 Release built with `tools/build-native.ps1 -BuildDirectory build-jump2 -Test`.
-All 8 suites passed (6.37 seconds real time):
+All 8 suites passed (6.40 seconds real time):
 1. `shared_image_execution` — PASSED
 2. `comfy_http_protocol` — PASSED
 3. `generation_queue_lifecycle` — PASSED
@@ -65,7 +44,7 @@ All 8 suites passed (6.37 seconds real time):
 8. `native_workspace_smoke` — PASSED
 
 Build location: `D:\Projects\Prompt-Modifier-v2\build-jump2\PromptModifier2.exe`.
-Git commit: `b549b22`.
+Git commit: `2e52bff`.
 
 ## Remaining work / next slice
 
@@ -77,8 +56,9 @@ Git commit: `b549b22`.
 | R03 | Gemini Chat native conversation model, multi-turn service, personas, and rich in-node card interface completed |
 | R04 | Prompt Processor, Translator, Prompt Sanitizer, Prompt Analyzer, Image Analyzer completed and tested |
 | R05 | DataReader, Note, RerouteDot completed and tested |
-| R06 | Next: Prompt Sequence Editor & Image Sequence Generator (structured prompt scenes, gallery, frame controls) |
+| R06 | Prompt Sequence Editor & Image Sequence Generator completed and tested |
+| R07 | Next: AI Image Editor node parity and provider selection (A/B collections, frame prompts, masks, semantic transforms, ZIP/library, Gemini/Comfy profiles) |
 | D01–D04 | Deferred character/Pose, video, screenplay and games; remain explicitly out of scope |
 
-Next: implement Milestone R06 (`PromptSequenceEditor` & `ImageSequenceGenerator` scene models, frame range navigation, gallery controls, and sequence execution).
+Next: implement Milestone R07 (`ImageEditorNode` inline card enhancements, A/B collection controls, frame prompt synchronization, and provider routing).
 Keep deferred nodes (Character/Pose, Video, Screenplay, Games) explicitly out of scope.
