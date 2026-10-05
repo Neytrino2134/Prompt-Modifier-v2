@@ -1,0 +1,36 @@
+{
+  "id": "qwen-image-2.1-edit",
+  "apiFile": "WorFlows/image_qwen_image_2_1_image_edit_API.json",
+  "uiFile": "WorFlows/image_qwen_image_2_1_image_edit.json",
+  "outputNodes": [
+    "461"
+  ],
+  "bindings": {
+    "imageA": {
+      "input": "image",
+      "nodeId": "470"
+    },
+    "imageB": {
+      "input": "image",
+      "nodeId": "475"
+    },
+    "prompt": {
+      "input": "on_false",
+      "nodeId": "459:484"
+    },
+    "enhance": {
+      "input": "switch",
+      "nodeId": "459:484"
+    },
+    "seed": {
+      "input": "seed",
+      "nodeId": "459:458"
+    },
+    "steps": {
+      "input": "steps",
+      "nodeId": "459:458"
+    }
+  },
+  "apiSha256": "04d0019ef93637c3a2a3d1944005e2ef5ee62d9d6fd26c9ff3f69af7a4841d0e",
+  "uiSha256": "57c166224cf17c42db75a9ef0f6cd136b430a033cccf6ce16cb49f234b6d5b45"
+}

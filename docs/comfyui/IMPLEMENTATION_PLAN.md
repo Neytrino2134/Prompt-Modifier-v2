@@ -1,6 +1,6 @@
 # ComfyUI support: system preparation, refactoring, and implementation plan
 
-Status: PLANNED; application implementation has not started.
+Status: IN PROGRESS — Operation Jump #2. Follow milestone evidence in STATUS.md.
 Prepared: 2026-10-05. Native baseline: `e401175` on `codex/operation-jump`.
 Project: `D:\Projects\Prompt-Modifier-v2`.
 User's portable installation: `E:\ComfyUI_windows_portable`.
@@ -17,13 +17,27 @@ This document is the implementation contract for subsequent work. It defines cha
 6. Full native display of individual Comfy nodes comes after reliable execution of encapsulated workflows. It requires a dynamic node registry and graph compiler, not a new handwritten C++ class for every custom node.
 7. Native execution of existing Gemini/Tripo features must continue throughout refactoring. Provider-specific features stay distinguishable: deferred Gemini Batch API and local Comfy frame batches are different mechanisms.
 8. Existing character/Pose, video, games, and script deferrals remain in effect. Imported workflows may preserve their unknown data, but the application must not label unsupported modes as working.
-9. This planning request authorizes documentation only. Do not start ComfyUI, install modules, run workflows, alter its configuration, or refactor application sources as part of this document change.
+9. Operation Jump #2 authorizes implementation and real Qwen workflow execution. Attach to the existing server first; preserve the portable environment and models. Record real-run evidence separately from build and fixture checks.
 
 ### First useful release
 
 Import an API workflow, expose its prompt/image/mask/seed parameters, execute it against the user's existing ComfyUI, show task progress, retrieve selected image outputs, integrate them into native history, and save/reopen the configuration in `.pmpx`/`.pmcx`.
 
-The user's two UI-format Flux workflows are explicit follow-up compatibility targets. API export provides the initial execution path; a tested UI-to-API importer is a separate milestone. A workflow that cannot be lowered faithfully is retained with an actionable diagnostic.
+The primary acceptance target is now the user's Qwen Image 2.1 image-edit pair in `WorFlows/`: `image_qwen_image_2_1_image_edit.json` and `image_qwen_image_2_1_image_edit_API.json`. The API export has 19 executable nodes and already flattens its nested graph into IDs such as `459:474`; retain these IDs verbatim. The UI export has eight top-level nodes plus nested definitions. Keep both files unchanged and preserve their relationship.
+
+The initial execution path uses the API export directly. A tested UI-to-API importer remains a separate milestone. The two Flux workflows are secondary compatibility targets. A workflow that cannot be lowered faithfully is retained with an actionable diagnostic.
+
+### Operation Jump #2: Qwen-specific acceptance contract
+
+- Existing portable ComfyUI at `E:\ComfyUI_windows_portable` is the execution host; prefer attachment to the already running server at `127.0.0.1:8188`.
+- Main output: `461` (`SaveImageAdvanced`); retrieve original image bytes, not the comparison preview at `472`.
+- Image A binding: `470.image`; image B binding: `475.image`.
+- Direct edit instruction binding: `459:484.on_false`; prompt enhancement switch: `459:484.switch`. Preserve its optional TextGenerate branch and system prompt; do not remove or enable it silently.
+- Seed/steps bindings: `459:458.seed` / `459:458.steps`. Preserve exported values for the first reproduction run.
+- Model contracts include Qwen diffusion, VAE, Qwen3-VL and optional Qwen3.5 prompt-enhancer CLIP. Validate their literal names against runtime schema.
+- Verify nested IDs, dotted dynamic inputs (`images.image_1`, `format.bit_depth`), custom classes and lazy switches without rewriting the graph.
+- UI JSON does not contain input image bytes. A successful generation inside ComfyUI is user-reported baseline evidence; a new native-client run needs accessible files or explicitly selected replacements.
+- First native-client gate: schema preflight, one real submission, remote completion and byte-preserving original download. This gate is foundational evidence; it does not close native node UI, shared scheduler integration, masks, batching or full migration milestones.
 
 ## 2. Verified local baseline and unresolved facts
 
