@@ -1,4 +1,5 @@
 #include "CanvasTextController.h"
+#include "core/chat/ChatNodeState.h"
 #include <QApplication>
 #include <QClipboard>
 #include <QTextBlock>
@@ -44,6 +45,9 @@ bool CanvasTextController::startEditing(
     QString initialText;
     if (fieldKey == "instructions") {
         initialText = QString::fromStdString(node->getProperty("instructions", ""));
+    } else if (fieldKey == "chat_input") {
+        auto state = Core::Chat::ChatNodeState::fromNode(*node);
+        initialText = QString::fromStdString(state.currentInput);
     } else {
         initialText = QString::fromStdString(node->getContentText());
     }
@@ -119,6 +123,10 @@ void CanvasTextController::flushToNode(CanvasScene& scene) {
     QString currentText = m_session->doc.toPlainText();
     if (m_session->fieldKey == "instructions") {
         node->setProperty("instructions", currentText.toStdString());
+    } else if (m_session->fieldKey == "chat_input") {
+        auto state = Core::Chat::ChatNodeState::fromNode(*node);
+        state.currentInput = currentText.toStdString();
+        state.saveToNode(*node);
     } else {
         node->setContentText(currentText.toStdString());
     }
@@ -394,6 +402,13 @@ bool CanvasTextController::handleKeyPress(CanvasScene& scene, QKeyEvent* event) 
 
     // 10. Enter / Return
     if (key == Qt::Key_Return || key == Qt::Key_Enter) {
+        if (m_session->fieldKey == "chat_input" && !(mods & Qt::ShiftModifier)) {
+            EntityId nid = m_session->nodeId;
+            std::string fkey = m_session->fieldKey;
+            finishEditing(scene);
+            emit submitRequested(nid, fkey);
+            return true;
+        }
         if (m_session->spec.multiline && !(mods & Qt::ControlModifier)) {
             applyTextModification(scene, [](QTextCursor& cur) {
                 cur.insertText("\n");

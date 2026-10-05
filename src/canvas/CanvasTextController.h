@@ -72,6 +72,7 @@ signals:
     void editingStarted(EntityId nodeId, const std::string& fieldKey);
     void editingFinished(EntityId nodeId, const std::string& fieldKey);
     void textChanged(EntityId nodeId, const std::string& fieldKey, const QString& text);
+    void submitRequested(EntityId nodeId, const std::string& fieldKey);
     void redrawNeeded();
 
 private slots:

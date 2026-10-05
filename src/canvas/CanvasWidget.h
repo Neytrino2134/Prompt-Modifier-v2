@@ -138,6 +138,8 @@ private:
     QString m_documentId{"tab_main"};
     void initDirect3D();
     void calculateFps();
+    void handleGeminiChatMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
+    void sendChatMessageForNode(Canvas::EntityId nodeId);
 
     // Core Canvas components
     Canvas::CanvasCamera m_camera;

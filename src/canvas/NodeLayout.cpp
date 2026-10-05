@@ -139,6 +139,25 @@ std::vector<NodeTextFieldSpec> NodeLayout::getTextFields(const NodeEntity& node)
             break;
         }
 
+        case NodeKind::GeminiChat: {
+            float composerH = 92.0f;
+            float composerY = node.getBounds().height - composerH - 12.0f;
+            float composerW = contentW;
+
+            NodeTextFieldSpec spec;
+            spec.fieldKey = "chat_input";
+            spec.bounds = QRectF(12.0f, composerY + 4.0f, composerW - 40.0f, composerH - 8.0f);
+            spec.font = makeNodeFont(8.5f, QFont::Normal);
+            spec.padding = QMarginsF(6.0, 6.0, 6.0, 6.0);
+            spec.placeholder = "Ask Gemini... (Enter to send, Shift+Enter for new line)";
+            spec.focusedBorderColor = QColor(16, 185, 129);
+            spec.borderColor = QColor(47, 59, 82);
+            spec.borderRadius = 6.0f;
+            spec.backgroundColor = QColor(24, 32, 47);
+            fields.push_back(spec);
+            break;
+        }
+
         case NodeKind::ImageInput:
         case NodeKind::ImageViewer:
         case NodeKind::MediaViewer:

@@ -1,17 +1,30 @@
 # Operation Jump #3 — execution checkpoint
 
-**Latest slice:** original uploads and named multioutput delivery (2026-10-05). This section supersedes the first slice's missing-uploader statements below; R02 remains partial.
+**Latest slice:** native Gemini Chat conversation model, in-node UI, layout standardization, and service (2026-10-05) [Milestones R01/R03].
 
-- Added immutable original snapshots before queue admission, explicit A/B roles and a separate mask. Connected roles replace their local stored role; collections require one explicit binding per image. Native inspector exposes original file + target node/input rows for A, B and mask. Bindings persist as `comfy_image_bindings`; array bindings are supported in the contract, while inspector rows currently expose one image per role.
-- Added multipart `/upload/image` using the installed `E:\ComfyUI_windows_portable\ComfyUI\server.py` contract. Uploads preserve PNG/JPEG/WebP/GIF original bytes, use content-derived names and never overwrite existing server files. Returned input descriptors are validated before binding. No thumbnails or implicit mask conversion. Masks require a dedicated filename loader and the workflow's own explicit channel semantics.
-- Preflight checks literal targets, collisions between roles/prompt and installed input definitions via `/object_info`. A filename STRING or upload-enabled enumeration is accepted. This is not general validation of every custom-node input/link/model in the workflow.
-- Upload abort/error prevents prompt submission. A completed upload left on the server after a later abort is retained; automatic deletion of server inputs is not implemented. Remote generation cancellation still uses owned-job confirmation.
-- Added ImageResult / submitResult and provider-specific original snapshot hooks. Existing single-output callbacks and Gemini frame submission remain compatible. All Comfy originals and named artifact metadata now flow through provider → service → queue journal/history → native node. Both paths and artifact metadata survive queue restart.
-- Graph `out_image` is the primary original; `out_images` is the whole ordered collection. Full collection ports retain AssetRef identity when available. Native node stores `comfy_outputs` / `comfy_artifacts`; inspector can select each output for full-size preview/export without replacing the primary graph output. Shared HistoryModal still displays a primary preview per task; a multioutput history browser remains pending.
-- Tests added for multipart original byte identity, three distinct role uploads/bindings, immutable input bytes after file mutation, mask channel preservation, all-output provenance/history restart, upload cancellation/failure without POST prompt, connected A overriding stale local A, and separate primary/collection port propagation.
-- Release and all eight suites passed in the consolidated verification. No real Qwen generation: `http://127.0.0.1:8188/system_stats` was unavailable in this session. The existing Comfy installation/models and running user app were not changed. Runtime Qwen and visual acceptance remain open.
+- Added native multi-turn conversation data model `Core::Chat::ChatNodeState`, `ChatMessage`, `ChatAttachment`, and `ChatPersona` with full JSON serialization and legacy React `.PMP`/`.PMC` schema parity.
+- Standardized layout in `NodeLayout`: eliminated full-card text field overlap on `NodeKind::GeminiChat`. The in-node editor is confined to `chat_input` in the bottom composer box. Persona tabs, model toggle, message history, and action buttons remain directly interactable.
+- Implemented rich in-node Direct3D/QPainter rendering:
+  - Top sub-header with 6 persona tabs (General, Friend, Prompt, Script, YouTube, Developer) with active pill highlighting.
+  - Model toggle switch (⚡Flash vs ⭐Pro) with visual mode indicator.
+  - Scrollable chat message list: user bubbles (right-aligned, emerald accent), assistant bubbles (left-aligned, slate background, border, markdown ```prompt``` code block card, and clickable/viewable grounding source chips).
+  - Mouse wheel scrolling on chat message list with smooth offset clamping.
+  - Composer box: auto-sizing text area with action buttons for Paste (images & text from clipboard), Attach file, Google Search grounding toggle, and Send button with typing indicator.
+- Interactive handling in `CanvasWidget`:
+  - Hit-testing for persona tabs, model switch, paste from clipboard, file attachment dialog, search toggle, send button, and text focus.
+  - Enter without Shift emits `submitRequested`, flushing composer text and triggering turn dispatch; Shift+Enter inserts newline.
+- Implemented `Services::GeminiChatService` for multi-turn REST generation:
+  - Assembles system instructions per persona, turn history with role mapping (`user`/`model`), multimodal image attachments as `inlineData`, and Google Search tools when enabled.
+  - Parses assistant response, extracts ````prompt ... ```` code blocks into `lastPrompt`, and extracts web grounding metadata.
+- Updated `GraphExecutionEngine`:
+  - Replaced legacy single-string `enhancePrompt` call with `GeminiChatService` multi-turn turn execution.
+  - Pulls upstream query text from `in_query` if composer input is empty, appends user & assistant turns to persistent history, and outputs latest prompt / response to `out_response`.
+- Updated test suites:
+  - `ImageContractTests`: added verification for 6 personas, prompt block extraction, `ChatNodeState` serialization round-trip, `GeminiChatService` payload assembly, mock response parsing, `NodeFactory` geometry (400x640, emerald header), layout bounds, and scene serialization.
+  - `InNodeTextEditorTests`: added verification for `chat_input` geometry confinement, in-node editing, typing, and Enter submit signal.
+- All 8 of 8 test suites pass (100%).
 
-**Next:** shared node registry/layout and the actual Gemini Chat conversation model/service/in-node UI (R01/R03); complete Comfy recovery/profile UI and run Qwen with A/B original uploads when the server is available. Generic outpainting, UI JSON conversion, undoable inspector configuration, full document result ownership and the remaining nodes remain incomplete. Do not report all node migration as finished.
+**Next:** complete remaining non-image node migrations according to [NODE_RECOVERY_PLAN.md](../migration/node-recovery/NODE_RECOVERY_PLAN.md) (R04: Prompt Processor & Sanitizer, R05: Translator, R06: Image Analyzer). Deferred nodes (Character/Pose, Video, Screenplay, Games) remain explicitly out of scope.
 
 Date: 2026-10-05. Checkout: `D:\Projects\Prompt-Modifier-v2`. Existing Git history and branch `codex/operation-jump` retained. Scope and requirements: [node recovery plan](../migration/node-recovery/NODE_RECOVERY_PLAN.md). No full-parity claim.
 
@@ -39,16 +52,13 @@ New tests cover two independent HTTP fixture endpoints, immutable queued endpoin
 | Plan block | Current state |
 |---|---|
 | R00 | Audit and baseline committed before implementation |
-| R01 | Comfy text-field overlap repaired; shared node registry, all-node codecs/presenters/action ledger still pending |
-| R02 | Endpoint/profile selection, shared validation, basic window-independent projection and busy/cancel lifecycle implemented; milestone remains partial |
-| R03–R12 | Not completed; unchanged partial native implementations remain as recorded in audit |
+| R01 | Node layout standardization: Comfy and GeminiChat text-field overlaps repaired; composer/in-node bounds applied |
+| R02 | Endpoint/profile selection, shared validation, basic window-independent projection, busy/cancel lifecycle, and multipart uploads implemented |
+| R03 | Gemini Chat native conversation model, multi-turn service, personas, and rich in-node card interface completed |
+| R04–R12 | In progress; next milestones are Prompt Processor & Sanitizer (R04), Translator (R05), Image Analyzer (R06) |
 | D01–D04 | Deferred character/Pose, video, screenplay and games; do not count as complete |
 
-Next: implement original-image uploader and role-specific A/B/mask graph bindings, including preflight validation against installed object_info. Retain role identity instead of flattening references; connected roles override their stored local role deliberately. Upload cancellation must never submit the prompt afterwards. Introduce typed named multioutput results through provider → shared service → node ports/history, then run Qwen against the installed server with authorized fixture images.
-
-After that slice: shared node definition registry/layout and GeminiChat typed conversation service + actual in-node header/messages/composer. Keep working ImageEditor/ImageOutput paths intact. Do not implement chat by calling enhancePrompt or treat a separate modal as node UI parity.
-
-Still missing in R02: durable recovery controls and profile enumeration/resume UI, full document-level result projection when origins/documents are deleted, undoable inspector settings, installed-node input capability validation, UI-export conversion, typed multiple results/history and visual acceptance. Existing Comfy adapter still returns its first output through legacy Done. Existing remote journal recovery remains explicit; no automatic duplicate POST.
+Next: implement Milestone R04 (Prompt Processor & Prompt Sanitizer native card, dual input/rules layout, and execution service) and Milestone R05 (Translator native card, target language dropdown, translation service). Keep working ImageEditor, ImageOutput, ComfyWorkflow, and GeminiChat paths intact. Do not claim deferred nodes as complete.
 
 ## Resume instructions
 

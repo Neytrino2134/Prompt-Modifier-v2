@@ -55,7 +55,9 @@ std::string NodeEntity::getNodeKindName(NodeKind kind) {
 }
 
 DirectX::XMFLOAT4 NodeEntity::getDefaultHeaderColor(NodeKind kind) {
-    (void)kind;
+    if (kind == NodeKind::GeminiChat) {
+        return {0.063f, 0.725f, 0.506f, 1.0f}; // Emerald #10b981
+    }
     // Unified dark slate / grey header matching the original design
     return {0.18f, 0.22f, 0.29f, 1.0f};
 }

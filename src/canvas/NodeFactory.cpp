@@ -1,4 +1,5 @@
 #include "NodeFactory.h"
+#include "core/chat/ChatNodeState.h"
 #include <filesystem>
 
 namespace Canvas {
@@ -258,10 +259,14 @@ std::shared_ptr<NodeEntity> NodeFactory::createGeminiChatNode(EntityId id, float
         id,
         NodeKind::GeminiChat,
         "Gemini Chat",
-        Rect{x, y, 320.0f, 260.0f},
+        Rect{x, y, 400.0f, 640.0f},
         NodeEntity::getDefaultHeaderColor(NodeKind::GeminiChat)
     );
-    node->setContentText("You are an expert prompt engineer and creative director.");
+    Core::Chat::ChatNodeState state;
+    state.style = "general";
+    state.model = "flash";
+    state.saveToNode(*node);
+
     node->addInputPort("in_query", "User Query", PortDataType::Text);
     node->addInputPort("in_context_image", "Context Image", PortDataType::Image);
     node->addOutputPort("out_response", "AI Response", PortDataType::Text);

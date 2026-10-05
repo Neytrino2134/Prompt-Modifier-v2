@@ -6,6 +6,7 @@
 #include "canvas/NodeLayout.h"
 #include "canvas/CanvasTextDocument.h"
 #include "canvas/CanvasTextController.h"
+#include "core/chat/ChatNodeState.h"
 
 void testNodeLayoutGeometry() {
     std::cout << "[Test] testNodeLayoutGeometry..." << std::endl;
@@ -130,6 +131,60 @@ void testSceneReplacementAndIME() {
     const auto y=fields[0].bounds.y();editor->setSequenceMode(true);fields=Canvas::NodeLayout::getTextFields(*editor);assert(fields[0].bounds.y()==y+60);
 }
 
+void testGeminiChatEditorAndState() {
+    std::cout << "[Test] testGeminiChatEditorAndState..." << std::endl;
+    Canvas::CanvasScene scene;
+    auto chatNode = Canvas::NodeFactory::createGeminiChatNode(42, 100.0f, 100.0f);
+    assert(chatNode != nullptr);
+    assert(chatNode->getBounds().width == 400.0f);
+    assert(chatNode->getBounds().height == 640.0f);
+    scene.addEntity(chatNode);
+
+    // Verify text field geometry: only chat_input in composer at bottom
+    auto fields = Canvas::NodeLayout::getTextFields(*chatNode);
+    assert(fields.size() == 1);
+    assert(fields[0].fieldKey == "chat_input");
+    assert(fields[0].bounds.y() > 500.0f);
+    assert(fields[0].bounds.height() < 100.0f);
+
+    // Initial state
+    auto state = Core::Chat::ChatNodeState::fromNode(*chatNode);
+    assert(state.style == "general");
+    assert(state.model == "flash");
+    assert(state.messages.empty());
+    assert(state.currentInput.empty());
+
+    // Start in-node text editing on chat_input
+    Canvas::CanvasTextController controller;
+    bool started = controller.startEditing(scene, 42, "chat_input");
+    assert(started);
+    assert(controller.isActive());
+    assert(controller.getActiveFieldKey() == "chat_input");
+
+    // Type a prompt
+    QKeyEvent keyH(QEvent::KeyPress, Qt::Key_H, Qt::NoModifier, "H");
+    controller.handleKeyPress(scene, &keyH);
+    QKeyEvent keyI(QEvent::KeyPress, Qt::Key_I, Qt::NoModifier, "i");
+    controller.handleKeyPress(scene, &keyI);
+
+    auto typingState = Core::Chat::ChatNodeState::fromNode(*chatNode);
+    assert(typingState.currentInput == "Hi");
+
+    // Press Enter without shift -> triggers submitRequested and finishes editing
+    bool submitted = false;
+    QObject::connect(&controller, &Canvas::CanvasTextController::submitRequested, [&](Canvas::EntityId nid, const std::string& fkey) {
+        if (nid == 42 && fkey == "chat_input") submitted = true;
+    });
+
+    QKeyEvent enterKey(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+    controller.handleKeyPress(scene, &enterKey);
+
+    assert(submitted);
+    assert(!controller.isActive());
+
+    std::cout << "  -> PASSED" << std::endl;
+}
+
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
 
@@ -137,6 +192,7 @@ int main(int argc, char* argv[]) {
     testNodeLayoutGeometry();
     testCanvasTextDocumentMetrics();
     testCanvasTextControllerInteraction();
+    testGeminiChatEditorAndState();
 
     std::cout << "All In-Node Text Editor tests PASSED successfully!" << std::endl;
     return 0;

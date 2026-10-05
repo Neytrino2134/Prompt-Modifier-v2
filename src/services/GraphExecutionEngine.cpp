@@ -5,6 +5,8 @@
 #include "ImageEditorPlan.h"
 #include "ImageExecutionService.h"
 #include "ComfyWorkflow.h"
+#include "GeminiChatService.h"
+#include "core/chat/ChatNodeState.h"
 #include <QUuid>
 #include <queue>
 #include <set>
@@ -388,23 +390,60 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             }
         );
     } else if (kind == Canvas::NodeKind::GeminiChat) {
-        GeminiClient::instance().enhancePrompt(
-            "User message: " + incomingText,
-            true,
-            [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
-                if(run!=m_runVersion) return;
-                if(token.expired() || !originNode(scene,nodeId) || !success) {
-                    m_isRunning=false; m_completion={};
-                    const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
-                    emit stepCompleted(title,false); emit pipelineFinished(false,message);
-                    if(onComplete) onComplete(false,message); return;
+        auto chatNode = originNode(scene, nodeId);
+        if (!chatNode) {
+            emit stepCompleted(title, false);
+            processNextNode(scene, index + 1, onComplete);
+            return;
+        }
+
+        Core::Chat::ChatNodeState state = Core::Chat::ChatNodeState::fromNode(*chatNode);
+        if (!incomingText.isEmpty()) {
+            state.currentInput = incomingText.toStdString();
+        }
+
+        if (state.currentInput.empty() && state.attachments.empty()) {
+            QString latestText = QString::fromStdString(!state.lastPrompt.empty() ? state.lastPrompt : (state.messages.empty() ? chatNode->getContentText() : state.messages.back().content));
+            m_nodeOutputs[nodeId] = latestText;
+            emit stepCompleted(title, true);
+            processNextNode(scene, index + 1, onComplete);
+            return;
+        }
+
+        Core::Chat::ChatMessage userMsg;
+        userMsg.role = "user";
+        userMsg.content = state.currentInput;
+        for (const auto& att : state.attachments) {
+            if (!att.data.empty()) userMsg.images.push_back(att.data);
+        }
+        state.messages.push_back(userMsg);
+        state.currentInput.clear();
+        state.attachments.clear();
+
+        chatNode->setGenerating(true);
+        state.saveToNode(*chatNode);
+
+        Services::GeminiChatService::instance().sendChatTurn(
+            state,
+            [this, &scene, index, nodeId, title, onComplete, token = scene.lifetime(), run = m_runVersion](bool success, const Core::Chat::ChatNodeState& newState, const QString& errorMsg) {
+                if (run != m_runVersion) return;
+                auto n = originNode(scene, nodeId);
+                if (token.expired() || !n || !success) {
+                    if (n) n->setGenerating(false);
+                    m_isRunning = false;
+                    m_completion = {};
+                    const QString message = token.expired() ? "Canvas changed during execution." : (errorMsg.isEmpty() ? ("Node failed: " + title) : errorMsg);
+                    emit stepCompleted(title, false);
+                    emit pipelineFinished(false, message);
+                    if (onComplete) onComplete(false, message);
+                    return;
                 }
-                if (success) {
-                    m_nodeOutputs[nodeId] = result;
-                    auto n = originNode(scene,nodeId);
-                    if (n) n->setContentText(result.toStdString());
-                }
-                emit stepCompleted(title, success);
+
+                n->setGenerating(false);
+                newState.saveToNode(*n);
+                QString resultText = QString::fromStdString(!newState.lastPrompt.empty() ? newState.lastPrompt : (newState.messages.empty() ? "" : newState.messages.back().content));
+                m_nodeOutputs[nodeId] = resultText;
+                emit stepCompleted(title, true);
                 processNextNode(scene, index + 1, onComplete);
             }
         );

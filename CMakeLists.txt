@@ -126,6 +126,10 @@ set(SOURCES
     src/core/execution/PortValue.h
     src/core/assets/AssetStore.h
     src/core/assets/AssetStore.cpp
+    src/core/chat/ChatNodeState.h
+    src/core/chat/ChatNodeState.cpp
+    src/services/GeminiChatService.h
+    src/services/GeminiChatService.cpp
     src/services/ComfyWorkflow.h
     src/services/ComfyWorkflow.cpp
     src/services/ComfyClient.h
@@ -218,6 +222,8 @@ if(BUILD_TESTING)
         src/app/ImageEditorModal.cpp src/app/ImageEditorModal.h
         src/app/ThreeDViewerModal.cpp src/app/ThreeDViewerModal.h
         src/app/ComfyWorkflowModal.cpp src/app/ComfyWorkflowModal.h
+        src/core/chat/ChatNodeState.h src/core/chat/ChatNodeState.cpp
+        src/services/GeminiChatService.h src/services/GeminiChatService.cpp
         src/services/TripoClient.cpp src/services/TripoClient.h
         src/services/GraphExecutionEngine.cpp src/services/GraphExecutionEngine.h
         src/services/AudioService.cpp src/services/AudioService.h
@@ -260,6 +266,7 @@ if(BUILD_TESTING)
         src/canvas/CanvasTextController.cpp src/canvas/CanvasTextController.h
         src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp src/canvas/NodeEntity.cpp
         src/canvas/NodeFactory.cpp src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
+        src/core/chat/ChatNodeState.cpp src/core/chat/ChatNodeState.h
         src/canvas/SpatialIndex.cpp)
     target_include_directories(InNodeTextEditorTests PRIVATE src)
     target_link_libraries(InNodeTextEditorTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
