@@ -416,13 +416,13 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     auto* textInBtn = createNodeBtn(IconType::LetterT, "Text Input", Canvas::NodeKind::TextInput, "Text Input / Base Prompt");
     auto* imgViewerBtn = createNodeBtn(IconType::Eye, "Image Viewer", Canvas::NodeKind::ImageViewer, "Image Viewer (Output Source)");
     auto* imgInBtn = createNodeBtn(IconType::Image, "Image Input", Canvas::NodeKind::ImageInput, "Image Input Loader");
-    auto* vidInBtn = createNodeBtn(IconType::VideoPlay, "Video Input", Canvas::NodeKind::ImageSequenceGenerator, "Video Frame Input");
+    auto* vidInBtn = createNodeBtn(IconType::VideoPlay, "Image Sequence Generator", Canvas::NodeKind::ImageSequenceGenerator, "Image Sequence Generator (not migrated)");
     auto* promptInBtn = createNodeBtn(IconType::Stack, "Prompt Sequence", Canvas::NodeKind::PromptSequenceEditor, "Multi-step Prompt Sequencer");
     addGroupWithSeparator(DockGroupType::Input, "Input", {textInBtn, imgViewerBtn, imgInBtn, vidInBtn, promptInBtn}, mainLayout);
 
     // 4. PROCESSING Group
     auto* imgEdBtn = createNodeBtn(IconType::Camera, "Image Editor", Canvas::NodeKind::ImageEditor, "Image Inpainting & Brush Editor");
-    auto* cropBtn = createNodeBtn(IconType::CropPen, "Crop & Resize", Canvas::NodeKind::ImageAnalyzer, "Crop, Resize & Analysis");
+    auto* cropBtn = createNodeBtn(IconType::CropPen, "Image Analyzer", Canvas::NodeKind::ImageAnalyzer, "Image Analyzer (basic execution; node UI pending)");
     auto* promptProcBtn = createNodeBtn(IconType::Stack, "Prompt Processor", Canvas::NodeKind::PromptProcessor, "Enhance & process prompt");
     auto* promptAnaBtn = createNodeBtn(IconType::LetterA, "Prompt Analyzer", Canvas::NodeKind::PromptAnalyzer, "Token & sentiment analysis");
     auto* promptSanBtn = createNodeBtn(IconType::LetterA, "Prompt Sanitizer", Canvas::NodeKind::PromptSanitizer, "Policy & safety prompt sanitizer");
@@ -437,13 +437,13 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     addGroupWithSeparator(DockGroupType::Character, "Character", {charCardBtn, charAnaBtn, charGenBtn, poseBtn}, mainLayout);
 
     // 6. OUTPUT Group
-    auto* textOutBtn = createNodeBtn(IconType::LetterT, "Gemini Output", Canvas::NodeKind::GeminiChat, "Gemini LLM Output");
+    auto* textOutBtn = createNodeBtn(IconType::LetterT, "Gemini Chat", Canvas::NodeKind::GeminiChat, "Gemini Chat (conversation UI not migrated)");
     auto* imgOutBtn = createNodeBtn(IconType::Image, "Image Output", Canvas::NodeKind::ImageOutput, "Image Result Preview & Save");
     auto* vidOutBtn = createNodeBtn(IconType::VideoPlay, "Video Output", Canvas::NodeKind::VideoOutput, "Video Result Renderer");
     addGroupWithSeparator(DockGroupType::Output, "Output", {textOutBtn, imgOutBtn, vidOutBtn}, mainLayout);
 
     // 7. AI TOOLS Group
-    auto* geminiBtn = createNodeBtn(IconType::LetterA, "Gemini Assistant", Canvas::NodeKind::GeminiChat, "Gemini Assistant / AI Refiner");
+    auto* geminiBtn = createNodeBtn(IconType::LetterA, "Gemini Chat", Canvas::NodeKind::GeminiChat, "Gemini Chat (conversation UI not migrated)");
     auto* imgAnaBtn = createNodeBtn(IconType::Camera, "Image Analyzer", Canvas::NodeKind::ImageAnalyzer, "Vision AI & OCR Analysis");
     auto* transBtn = createNodeBtn(IconType::MoreDots, "Translator", Canvas::NodeKind::Translator, "Translate & localize prompts");
     auto* comfyBtn = createNodeBtn(IconType::Stack, "ComfyUI", Canvas::NodeKind::ComfyWorkflow, "ComfyUI Workflow Runner & Inspector");
@@ -464,7 +464,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     addGroupWithSeparator(DockGroupType::Video, "Video", {vidProcBtn, vidEditBtn}, mainLayout);
 
     // 11. GAMES Group
-    auto* gameGenBtn = createNodeBtn(IconType::Gamepad, "Game Assets", Canvas::NodeKind::CharacterGenerator, "Game Sprite & Asset Generator");
+    auto* gameGenBtn = createNodeBtn(IconType::Gamepad, "Mini Games", Canvas::NodeKind::DataProtection, "Mini Games / Lounge (deferred; not migrated)");
     addGroupWithSeparator(DockGroupType::Games, "Games", {gameGenBtn}, mainLayout);
 
     // 12. FILE Group

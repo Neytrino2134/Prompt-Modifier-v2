@@ -128,7 +128,7 @@ void QuickSearchOverlay::populateEntries() {
         { Canvas::NodeKind::ThreeDGenerator, "3D Mesh Generator", "3D & Tools", "Text/Image to 3D via Tripo3D API & glTF viewer", "🧊" },
         { Canvas::NodeKind::ComfyWorkflow, "ComfyUI Workflow", "ComfyUI & Local", "Execute local ComfyUI workflow JSON with custom parameter bindings", "⚡" },
         { Canvas::NodeKind::DataReader, "JSON/CSV Dataset", "3D & Tools", "Dataset importer for automated batch workflows", "📁" },
-        { Canvas::NodeKind::DataProtection, "PII & Safety Guard", "3D & Tools", "Filters sensitive tokens and API key leaks", "🛡️" },
+        { Canvas::NodeKind::DataProtection, "Mini Games / Lounge", "Games (deferred)", "React DataProtection node is a mini-games wrapper; functionality not migrated", "🛡️" },
         { Canvas::NodeKind::ScriptGenerator, "Screenplay Writer", "AI & Chat", "Automated movie script and shot breakdown generator", "📜" },
         { Canvas::NodeKind::ScriptViewer, "Screenplay Reader", "AI & Chat", "Formatted script viewer with shot generator triggers", "📖" },
         { Canvas::NodeKind::Note, "Sticky Markdown Note", "3D & Tools", "Rich Markdown canvas documentation and annotations", "📝" },

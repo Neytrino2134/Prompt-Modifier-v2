@@ -1,5 +1,7 @@
 # Матрица актуального объёма
 
+**Повторный аудит 2026-10-05:** полный перенос нод не завершён. Актуальное состояние UI, обработчиков и маршрутов создания — [AUDIT_RU.md](../migration/node-recovery/AUDIT_RU.md). Новый обязательный план — [NODE_RECOVERY_PLAN.md](../migration/node-recovery/NODE_RECOVERY_PLAN.md). Формулировки ниже о реализованных API/передаче данных не означают реализованный интерфейс ноды. Из 29 конкретных native типов 19 используют общий renderer. Новые BatchPrepare/ThreeDViewer компоненты React учитываются отдельно.
+
 React types.ts содержит 27 NodeType. В C++ имеется отдельный ImageViewer; 3D batch/viewer следует сверять также как режимы ThreeDGenerationNode, а не придумывать enum по имени скриншота. SHA256 текущего React эталона: REACT_BASELINE.json.
 
 Наличие класса/отрисовки не означает перенесённый функционал. Для каждого узла требуется: порты и типизированное распространение данных, все настройки/режимы, UI/состояния, отмена/повтор/ошибки, сохранение/восстановление, undo/буфер, проверки по сценариям.
@@ -30,7 +32,7 @@ React types.ts содержит 27 NodeType. В C++ имеется отдель�
 | DATA_READER | Поддержка чтения файлов TXT, JSON, CSV с диска по свойству file_path и потоковый вывод out_data в графе |
 | VIDEO_EDITOR | Отложено |
 | MEDIA_VIEWER | Сверить image/3D разрешённые режимы; 3D viewer реализован в ThreeDViewerModal (open, export, background, copy url); видео отложено |
-| DATA_PROTECTION | Перенести реальную обработку данных, не считать UI выполнением |
+| DATA_PROTECTION | В актуальном React оборачивает MiniGamesNode; игры отложены. Это не PII-фильтр и не обработчик защиты данных |
 | POSE_CREATOR | Отложено |
 | THREE_D_GENERATOR | Аудит 2026-10-05: four-view upload/submit/poll, локальная отмена/таймауты, отдельные outputs и запуск в графе, инспектор параметров, атомарный экспорт. Локальный HTTP suite. Встроенный GLB renderer, persistent tasks/resume и 3D Batch не завершены; cloud cancellation не подтверждена |
 

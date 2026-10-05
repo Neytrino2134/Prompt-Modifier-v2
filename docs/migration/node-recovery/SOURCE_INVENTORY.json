@@ -1,0 +1,2300 @@
+{
+  "date": "2026-10-05",
+  "root": "D:\\Projects\\Prompt-Modifier-v2",
+  "baseline_commit": "41c9e1139d6ed11f771a4041480e1cb935e81168",
+  "method": "Static source audit. A factory/execution reference is not proof of behavior or UI parity. No runtime visual acceptance performed.",
+  "react_enum_count": 27,
+  "react_enum": [
+    [
+      "TEXT_INPUT",
+      "TEXT_INPUT"
+    ],
+    [
+      "IMAGE_INPUT",
+      "IMAGE_INPUT"
+    ],
+    [
+      "PROMPT_PROCESSOR",
+      "PROMPT_PROCESSOR"
+    ],
+    [
+      "VIDEO_PROMPT_PROCESSOR",
+      "VIDEO_PROMPT_PROCESSOR"
+    ],
+    [
+      "IMAGE_OUTPUT",
+      "IMAGE_OUTPUT"
+    ],
+    [
+      "VIDEO_OUTPUT",
+      "VIDEO_OUTPUT"
+    ],
+    [
+      "PROMPT_ANALYZER",
+      "PROMPT_ANALYZER"
+    ],
+    [
+      "CHARACTER_ANALYZER",
+      "CHARACTER_ANALYZER"
+    ],
+    [
+      "CHARACTER_GENERATOR",
+      "CHARACTER_GENERATOR"
+    ],
+    [
+      "CHARACTER_CARD",
+      "CHARACTER_CARD"
+    ],
+    [
+      "IMAGE_ANALYZER",
+      "IMAGE_ANALYZER"
+    ],
+    [
+      "IMAGE_EDITOR",
+      "IMAGE_EDITOR"
+    ],
+    [
+      "IMAGE_SEQUENCE_GENERATOR",
+      "IMAGE_SEQUENCE_GENERATOR"
+    ],
+    [
+      "PROMPT_SEQUENCE_EDITOR",
+      "PROMPT_SEQUENCE_EDITOR"
+    ],
+    [
+      "GEMINI_CHAT",
+      "GEMINI_CHAT"
+    ],
+    [
+      "TRANSLATOR",
+      "TRANSLATOR"
+    ],
+    [
+      "SCRIPT_GENERATOR",
+      "SCRIPT_GENERATOR"
+    ],
+    [
+      "SCRIPT_VIEWER",
+      "SCRIPT_VIEWER"
+    ],
+    [
+      "NOTE",
+      "NOTE"
+    ],
+    [
+      "REROUTE_DOT",
+      "REROUTE_DOT"
+    ],
+    [
+      "PROMPT_SANITIZER",
+      "PROMPT_SANITIZER"
+    ],
+    [
+      "DATA_READER",
+      "DATA_READER"
+    ],
+    [
+      "VIDEO_EDITOR",
+      "VIDEO_EDITOR"
+    ],
+    [
+      "MEDIA_VIEWER",
+      "MEDIA_VIEWER"
+    ],
+    [
+      "DATA_PROTECTION",
+      "DATA_PROTECTION"
+    ],
+    [
+      "POSE_CREATOR",
+      "POSE_CREATOR"
+    ],
+    [
+      "THREE_D_GENERATOR",
+      "THREE_D_GENERATOR"
+    ]
+  ],
+  "native_kinds": [
+    {
+      "kind": "TextInput",
+      "factory_case": true,
+      "dedicated_canvas_render": true,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": true
+    },
+    {
+      "kind": "ImageInput",
+      "factory_case": true,
+      "dedicated_canvas_render": true,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": true
+    },
+    {
+      "kind": "ImageViewer",
+      "factory_case": true,
+      "dedicated_canvas_render": true,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "MediaViewer",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "PromptProcessor",
+      "factory_case": true,
+      "dedicated_canvas_render": true,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": true
+    },
+    {
+      "kind": "VideoPromptProcessor",
+      "factory_case": true,
+      "dedicated_canvas_render": true,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "ImageOutput",
+      "factory_case": true,
+      "dedicated_canvas_render": true,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": true
+    },
+    {
+      "kind": "VideoOutput",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": false,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "ImageEditor",
+      "factory_case": true,
+      "dedicated_canvas_render": true,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": true
+    },
+    {
+      "kind": "ImageSequenceGenerator",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": false,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "PromptSequenceEditor",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "PromptAnalyzer",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "CharacterCard",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "CharacterGenerator",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": false,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "CharacterAnalyzer",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "PoseCreator",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": false,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "ImageAnalyzer",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "Translator",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "GeminiChat",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "ScriptGenerator",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "ScriptViewer",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "VideoEditor",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": false,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "ThreeDGenerator",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "DataReader",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "DataProtection",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": false,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "Note",
+      "factory_case": true,
+      "dedicated_canvas_render": true,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": true
+    },
+    {
+      "kind": "RerouteDot",
+      "factory_case": true,
+      "dedicated_canvas_render": true,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "PromptSanitizer",
+      "factory_case": true,
+      "dedicated_canvas_render": false,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "Custom",
+      "factory_case": false,
+      "dedicated_canvas_render": false,
+      "execution_reference": false,
+      "dedicated_generic_inspector_case": false
+    },
+    {
+      "kind": "ComfyWorkflow",
+      "factory_case": true,
+      "dedicated_canvas_render": true,
+      "execution_reference": true,
+      "dedicated_generic_inspector_case": false
+    }
+  ],
+  "react_components": [
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/BatchPrepareNode.tsx",
+      "sha256": "b926c3e71debc9005a41cc7538a32944aa673cc74905efebee5f8585704a529d",
+      "lines": 1295,
+      "local_modules": [
+        "./batch-prepare/types",
+        "./batch-prepare/BatchPrepareHeader",
+        "./batch-prepare/BatchPrepareInputColumn",
+        "./batch-prepare/BatchPrepareSliceColumn",
+        "./batch-prepare/BatchPrepareViewsColumn",
+        "./batch-prepare/BatchPreparePacksColumn"
+      ],
+      "handlers": [
+        "updateState",
+        "handleBakeAndDisconnectInput",
+        "handlePerformSlice",
+        "handleBatchSliceAllToPackBuffer",
+        "handleSetGridPreset",
+        "handleResetGrid",
+        "handleAutoAssignToViews",
+        "handleSetSingleView",
+        "handleToggleMuteView",
+        "handleSwapLeftRight",
+        "handleSwapFrontBack",
+        "handleRotateViews",
+        "handleFlipView",
+        "handleClearAllViews",
+        "handleBaseNameChange",
+        "handleClearAllPacks",
+        "handleSaveCurrentToPack",
+        "handleSelectActivePack",
+        "handleDeletePack",
+        "handleDuplicatePack",
+        "handleTogglePackEnabled",
+        "handleSelectAllPacks",
+        "handleDeselectAllPacks",
+        "handleInvertPackSelection",
+        "handleSelectPackRange",
+        "handleDownloadPackZip",
+        "handleDownloadAllPacksZip",
+        "handleUploadInputFiles",
+        "handlePasteFromClipboard",
+        "handleDropOnViewSlot",
+        "handleStop3DBatch",
+        "handleStart3DBatch"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onJobUpdated",
+        "onItemTaskCreated",
+        "onItemCompleted",
+        "onItemFailed",
+        "onBatchFinished",
+        "onDownloadAllPacksZip",
+        "onSelectInput",
+        "onBakeAndDisconnect",
+        "onUploadFiles",
+        "onPasteFromClipboard",
+        "onClearLocalInputs",
+        "onAutoAssignToViews",
+        "onDropFiles",
+        "onOpenImageViewer",
+        "onLocalBorderWidthChange",
+        "onCommitBorderWidth",
+        "onSetGridPreset",
+        "onPerformSlice",
+        "onResetGrid",
+        "onToggleBorderMode",
+        "onChangeGridOverlayConfig",
+        "onToggleAutoSend",
+        "onSendTo3DViews",
+        "onBatchSliceAll",
+        "onSwapLeftRight",
+        "onSwapFrontBack",
+        "onRotateViews",
+        "onClearAllViews",
+        "onToggleMuteView",
+        "onFlipView",
+        "onSetSingleView",
+        "onDropOnViewSlot",
+        "onSaveCurrentToPack",
+        "onBaseNameChange",
+        "onClearAllPacks",
+        "onSelectActivePack",
+        "onDuplicatePack",
+        "onDownloadPackZip",
+        "onDeletePack",
+        "onTogglePackEnabled",
+        "onSelectAllPacks",
+        "onDeselectAllPacks",
+        "onInvertPackSelection",
+        "onSelectPackRange",
+        "onStart3DBatch",
+        "onStop3DBatch"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/CharacterAnalyzerNode.tsx",
+      "sha256": "69d739023ee69487a6e63dcdf1ff2637a1581c59ba992fd52fa7e9b6a2ea31a2",
+      "lines": 53,
+      "local_modules": [],
+      "handlers": [
+        "handleValueUpdate"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onAnalyzeCharacter",
+        "onSelectNode",
+        "onChange",
+        "onWheel",
+        "onMouseDown",
+        "onKeyDown",
+        "onClick"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/CharacterCardNode.tsx",
+      "sha256": "09164d6a553880c11a1e3509b45cf23d4984fcfd4fdc8d599e590c91a2a2693b",
+      "lines": 946,
+      "local_modules": [
+        "./character-card/types",
+        "./character-card/CharacterCardItem"
+      ],
+      "handlers": [
+        "handleValueUpdate",
+        "handleUpdateCard",
+        "handleSetAsOutput",
+        "handleToggleActive",
+        "handleCardDragStart",
+        "handleSmartCardDragOver",
+        "handleZoneDragOver",
+        "handleZoneDragLeave",
+        "handleDrop",
+        "handleAddCard",
+        "handleRemoveCard",
+        "handleCopySpecificCard",
+        "handlePasteToSpecificCard",
+        "handlePasteImageToSlot",
+        "handleRatioChange",
+        "handleSyncFromConnection",
+        "handleFileChange",
+        "handleModifyRequest",
+        "handleUpdatePromptFromImage",
+        "handleUpdatePersonalityRequest",
+        "handleUpdateAppearanceRequest",
+        "handleUpdateClothingRequest",
+        "handleOpenInEditor",
+        "handleOpenInRasterEditor",
+        "handleRatioExpandLocal",
+        "handleCrop1x1Local",
+        "handleDetach",
+        "handleContainerDragOver"
+      ],
+      "callbacks": [
+        "onDragOver",
+        "onDrop",
+        "onDragLeave",
+        "onValueChange",
+        "onSaveCharacterCard",
+        "onLoadCharacterCard",
+        "onSaveCharacterToCatalog",
+        "onCopyImageToClipboard",
+        "onDownloadImageFromUrl",
+        "onUpdateCharacterDescription",
+        "onModifyCharacter",
+        "onDetachCharacter",
+        "onGenerateImage",
+        "onAddNode",
+        "onDeleteNode",
+        "onWheel",
+        "onClose",
+        "onApply",
+        "onChange",
+        "onUpdate",
+        "onRemove",
+        "onSetAsOutput",
+        "onToggleActive",
+        "onDragStart",
+        "onDragEnd",
+        "onSmartDragOver",
+        "onRatioChange",
+        "onPasteImage",
+        "onClearImage",
+        "onCopyImage",
+        "onEditRaster",
+        "onEditAI",
+        "onCrop1x1",
+        "onExpandRatio",
+        "onSetEditingIndex",
+        "onSyncFromConnection",
+        "onLoad",
+        "onSave",
+        "onSaveToCatalog",
+        "onCopySpecific",
+        "onPasteSpecific",
+        "onDetach",
+        "onModify",
+        "onUpdateDescription",
+        "onUpdatePersonality",
+        "onUpdateAppearance",
+        "onUpdateClothing",
+        "onCopyIndex",
+        "onClick"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/CharacterGeneratorNode.tsx",
+      "sha256": "e9544757c185cafb08e7c31508f516e7facab3090162ee6ded706230262540d8",
+      "lines": 764,
+      "local_modules": [],
+      "handlers": [
+        "handleStep",
+        "handleChange",
+        "handleSectionChange",
+        "handleValueUpdate",
+        "handleCharacterClick",
+        "handleToggleCharacterCollapse",
+        "handleSaveCharacter",
+        "handleSaveToCatalog",
+        "handleDetach",
+        "handleSyncFromConnection",
+        "handleTranslatePrompt",
+        "handleImageClick"
+      ],
+      "callbacks": [
+        "onChange",
+        "onMouseDown",
+        "onKeyDown",
+        "onClick",
+        "onDescriptionChange",
+        "onFocus",
+        "onWheel",
+        "onValueChange",
+        "onGenerateCharacters",
+        "onStopGeneration",
+        "onGenerateCharacterImage",
+        "onDetachCharacter",
+        "onSaveGeneratedCharacterToCatalog",
+        "onAddNode"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/DataProtectionNode.tsx",
+      "sha256": "6d294731f3f8d2c5b01f578c13b81e60e4f2f1564790fb1adfe7a1577a6314b4",
+      "lines": 9,
+      "local_modules": [
+        "./mini-games/MiniGamesNode"
+      ],
+      "handlers": [],
+      "callbacks": []
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/DataReaderNode.tsx",
+      "sha256": "7c1f119f3a1421008663bad7c211c5e55a3cc501c1343502e0c82b2b1096e773",
+      "lines": 325,
+      "local_modules": [],
+      "handlers": [],
+      "callbacks": [
+        "onReadData",
+        "onSelectNode",
+        "onMouseDown",
+        "onClick",
+        "onWheel"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/GeminiChatNode.tsx",
+      "sha256": "8aa414c683d2d25282aabee759e52b16d32e07eaebfdd988728259e45c2ee501",
+      "lines": 198,
+      "local_modules": [
+        "./gemini-chat/constants",
+        "./gemini-chat/ChatHeader",
+        "./gemini-chat/ChatMessageList",
+        "./gemini-chat/ChatInput",
+        "./gemini-chat/types"
+      ],
+      "handlers": [
+        "handleValueUpdate",
+        "handleSend",
+        "handleStyleChange",
+        "handleModelChange",
+        "handleToggleSearch",
+        "handleFileClick",
+        "handleFileChange",
+        "handlePasteClipboard"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onSendMessage",
+        "onSelectNode",
+        "onChange",
+        "onStyleChange",
+        "onModelChange",
+        "onMouseDown",
+        "onImagePreview",
+        "onSelectionChange",
+        "onInputChange",
+        "onSend",
+        "onAttachmentsChange",
+        "onPasteClipboard",
+        "onAddFileClick",
+        "onToggleSearch",
+        "onFocus"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/ImageAnalyzerNode.tsx",
+      "sha256": "fe9b3e5db51e8fe69b730a12155d69303f0072de6d05947eeed1d38f0ed11381",
+      "lines": 344,
+      "local_modules": [],
+      "handlers": [
+        "handleAnalyzePrompt",
+        "handleValueUpdate",
+        "handleFileChange",
+        "handleDragEnter",
+        "handleDragOver",
+        "handleDragLeave",
+        "handleDrop",
+        "handleImageClick",
+        "handleCopyImage",
+        "handleClearImage",
+        "handleCopyText",
+        "handleSaveToLibrary",
+        "handleChainAnalysis"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onAnalyzeImage",
+        "onImageToText",
+        "onSaveToLibrary",
+        "onCopyImageToClipboard",
+        "onPasteImage",
+        "onOutputHandleMouseDown",
+        "onOutputHandleTouchStart",
+        "onAddNode",
+        "onChange",
+        "onClick",
+        "onDragEnter",
+        "onDragOver",
+        "onDragLeave",
+        "onDrop",
+        "onMouseDown",
+        "onDragStart",
+        "onWheel",
+        "onFocus"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/ImageEditorNode.tsx",
+      "sha256": "38f72ce48f044af20eb71ee0eb196a22f8a01d588048a157fea2135759532ce1",
+      "lines": 1179,
+      "local_modules": [
+        "./image-editor/OutputPanel",
+        "./image-editor/types",
+        "./image-editor/ImageEditorLeftPane",
+        "./image-editor/SequencedPromptList"
+      ],
+      "handlers": [
+        "handleValueUpdate",
+        "handleClearOutputs",
+        "handleStop",
+        "handleManualRefresh",
+        "handleHorizontalResize",
+        "handleDrag",
+        "handleDragEnd",
+        "handleAddImagesToInput",
+        "handleReorderInput",
+        "handleMoveToB",
+        "handleReplaceImage",
+        "handleStartEdit",
+        "handleUseAsInput",
+        "handleInputClick",
+        "handleDetachAndPasteInput",
+        "handleApplyEditor",
+        "handleDeleteFramePrompt",
+        "handleClearAllFramePrompts",
+        "handleMoveFramePrompt",
+        "handleSelectFramePrompt",
+        "handleEditPrompt",
+        "handleEditInSource",
+        "handleSyncPrompts",
+        "handleSendInputsToNote",
+        "handleSendOutputsToNote"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onEditImage",
+        "onStopEdit",
+        "onPasteImage",
+        "onSetImageEditorOutputToInput",
+        "onCopyImageToClipboard",
+        "onDownloadImage",
+        "onDetachImageToNode",
+        "onDownloadImageFromUrl",
+        "onRefreshUpstreamData",
+        "onCutConnections",
+        "onAddNode",
+        "onCheck",
+        "onSelectAll",
+        "onSelectNone",
+        "onClear",
+        "onClick",
+        "onMove",
+        "onRemove",
+        "onMoveToB",
+        "onFileClick",
+        "onDropFiles",
+        "onDropData",
+        "onSlotDrop",
+        "onDragStart",
+        "onClose",
+        "onApply",
+        "onChange",
+        "onUpdateState",
+        "onCleanupInputB",
+        "onSyncPrompts",
+        "onDeleteFrame",
+        "onMoveFrame",
+        "onSelectFrame",
+        "onClearFrames",
+        "onSendInputsToNote",
+        "onMouseDown",
+        "onRunSelected",
+        "onDownloadSelected",
+        "onDownloadSelectedZip",
+        "onStartQueue",
+        "onStop",
+        "onEdit",
+        "onOpenEditor",
+        "onSetOutputToInput",
+        "onDownload",
+        "onCopy",
+        "onInvertSelection",
+        "onManualRefresh",
+        "onOutputClick",
+        "onSequenceOutputClick",
+        "onCheckOutput",
+        "onCopyFrame",
+        "onDownloadFrame",
+        "onRegenerateFrame",
+        "onStopFrame",
+        "onEditPrompt",
+        "onEditInSource",
+        "onClearOutputs",
+        "onSendToNote"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/ImageInputNode.tsx",
+      "sha256": "08ed3dfba35a9e3eeb8e7fea3c2af758e652bfc8b565e09f7300e975e38943a2",
+      "lines": 3432,
+      "local_modules": [
+        "./image-input/ImageCropOverlay",
+        "./image-input/ImageGridOverlay",
+        "./image-input/ImageFramesOverlay",
+        "./image-input/ImageSlicesPreview",
+        "./image-input/SingleCropPreview",
+        "./image-input/ImageFramesPreview",
+        "./image-input/BatchProcessingPanel",
+        "./image-input/ArchiveFolderModal",
+        "./image-input/types"
+      ],
+      "handlers": [
+        "handleValueUpdate",
+        "handleImageChange",
+        "handlePasteFromClipboard",
+        "handleSelectReferenceIndex",
+        "handleNavigateBatch",
+        "handleKeyDown",
+        "handleRemoveBatchFile",
+        "handleClearBatch",
+        "handleBatchSubModeChange",
+        "handleIncludeOriginalChange",
+        "handleAssetNameChange",
+        "handleGridAssetNameChange",
+        "handleIndividualGridSettingsChange",
+        "handleApplyCurrentGridToAll",
+        "handleResetGridForAll",
+        "handleResetGridForCurrent",
+        "handleStartBatchProcess",
+        "handleCancelBatchProcess",
+        "handleDownloadZip",
+        "handleFileChange",
+        "handleBatchFileInputChange",
+        "handleDragEnter",
+        "handleDragOver",
+        "handleDragLeave",
+        "handleDrop",
+        "handleApplyEdit",
+        "handleImageClick",
+        "handleCopyImage",
+        "handleDownload",
+        "handleClearImage",
+        "handleRatioExpand",
+        "handleOpenInNode",
+        "handleSendGridSlicesToNote",
+        "handleSendFramesToNote",
+        "handleSendSingleCropToNote",
+        "handleToggleControls",
+        "handleAddFrame",
+        "handleDuplicateFrame",
+        "handleDeleteSelectedFrame",
+        "handleClearAllFrames",
+        "handleResetCrop",
+        "handleBorderWidthInputChange",
+        "handleBorderWidthInputCommit"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onProcessImage",
+        "onPasteImage",
+        "onCopyImageToClipboard",
+        "onDownloadImage",
+        "onAddNode",
+        "onDeleteNode",
+        "onImageToText",
+        "onMouseEnter",
+        "onMouseLeave",
+        "onPaste",
+        "onClose",
+        "onApply",
+        "onChange",
+        "onClick",
+        "onBlur",
+        "onKeyDown",
+        "onDragEnter",
+        "onDragOver",
+        "onDragLeave",
+        "onDrop",
+        "onMouseDown",
+        "onDragStart",
+        "onChangeCropRect",
+        "onChangeGridConfig",
+        "onGetCellImage",
+        "onChangeFramesConfig",
+        "onSelectFrame",
+        "onImageClick",
+        "onSendToNote",
+        "onChangeIncludeOriginal",
+        "onChangeAssetName",
+        "onAddFrame",
+        "onDeleteFrame",
+        "onDuplicateFrame",
+        "onSelectReferenceIndex",
+        "onNavigatePrev",
+        "onNavigateNext",
+        "onRemoveBatchFile",
+        "onClearBatch",
+        "onAddBatchFiles",
+        "onChangeSubMode",
+        "onChangeIndividualGridSettings",
+        "onApplyCurrentGridToAll",
+        "onResetGridForAll",
+        "onResetGridForCurrent",
+        "onStartBatchProcess",
+        "onCancelBatchProcess",
+        "onDownloadZip",
+        "onOpenArchiveFolder",
+        "onSyncFromUpstream",
+        "onPasteClipboard",
+        "onWheel",
+        "onFocus"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/ImageOutputNode.tsx",
+      "sha256": "621865b132b850c0ae45e07c67674ff6ac70213eb31b285575f7b56f19b80c76",
+      "lines": 582,
+      "local_modules": [],
+      "handlers": [
+        "handleQualitySelect",
+        "handleOutputFormatSelect",
+        "handleSizeSelect",
+        "handleCustomPromptChange",
+        "handleGenerateClick",
+        "handleCopyLarge",
+        "handleRatioExpand",
+        "handleClick"
+      ],
+      "callbacks": [
+        "onModelChange",
+        "onQualityChange",
+        "onOutputFormatChange",
+        "onSizeChange",
+        "onAspectRatioChange",
+        "onResolutionChange",
+        "onAutoDownloadChange",
+        "onGenerateImage",
+        "onStopChainExecution",
+        "onExecuteChain",
+        "onDownloadImage",
+        "onValueChange",
+        "onCopyImageToClipboard",
+        "onClick",
+        "onWheel",
+        "onMouseDown",
+        "onDragStart",
+        "onChange",
+        "onSkip"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/ImageSequenceGeneratorNode.tsx",
+      "sha256": "908376ab5a6fa5a2a4d3025d9b16c5e343b5ef67a6e488b84844f29bc1b9cbcc",
+      "lines": 1424,
+      "local_modules": [
+        "./image-sequence/CharacterConceptsPanel",
+        "./image-sequence/SourcePromptList",
+        "./image-sequence/OutputGalleryPanel",
+        "./image-sequence/GenerationControls"
+      ],
+      "handlers": [
+        "handleValueUpdate",
+        "handleUpdateConcept",
+        "handleDeleteConcept",
+        "handleAddConcept",
+        "handleClearConcepts",
+        "handleDetachConcept",
+        "handleMoveConcept",
+        "handleToggleConceptsMode",
+        "handleDetachToEditorWithToast",
+        "handleClearAllWithToast",
+        "handleClearImages",
+        "handleClearTextOnly",
+        "handleAddPrompt",
+        "handleAddScene",
+        "handleEditInSource",
+        "handleEditPrompt",
+        "handleUnlink",
+        "handleCopyCombinedPrompt",
+        "handleFrameDoubleClick",
+        "handleOpenAI",
+        "handleSelectByAspectRatio",
+        "handleSelectSceneByAspectRatio",
+        "handleDownloadSelected",
+        "handleForceRefresh",
+        "handleExpandFrame",
+        "handleBatchExpand",
+        "handleHorizontalResize",
+        "handleMouseMove",
+        "handleMouseUp",
+        "handleApplyEditor",
+        "handleUpdateUsedCharacterName",
+        "handleToggleUsedCharsCollapse",
+        "handleToggleStyleCollapse",
+        "handleToggleInsertStyle",
+        "handleToggleInsertSceneContext",
+        "handleToggleIntegrationSettings",
+        "handleToggleCharacterPromptCombinationCollapse",
+        "handleReportDimensions",
+        "handleUpdateSceneContext",
+        "handleToggleSceneContext",
+        "handleToggleSceneContextCheck"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onLoadImageSequenceFile",
+        "onGenerateImageSequence",
+        "onGenerateSelectedFrames",
+        "onStopImageSequence",
+        "onRegenerateFrame",
+        "onDownloadImageFromUrl",
+        "onCopyImageToClipboard",
+        "onDetachAndPasteConcept",
+        "onDetachImageToNode",
+        "onSaveSequenceToCatalog",
+        "onRefreshUpstreamData",
+        "onSaveScriptToDisk",
+        "onAddNode",
+        "onCopyPrompt",
+        "onCopyVideoPrompt",
+        "onWheel",
+        "onClose",
+        "onApply",
+        "onUpdateConcept",
+        "onDeleteConcept",
+        "onMoveConcept",
+        "onAddConcept",
+        "onDetachConnectedConcept",
+        "onClearConcepts",
+        "onToggleMode",
+        "onClick",
+        "onChange",
+        "onMouseDown",
+        "onDebouncedChange",
+        "onUpdatePrompts",
+        "onLoadFile",
+        "onSaveToCatalog",
+        "onSaveToDisk",
+        "onSelect",
+        "onToggleCollapse",
+        "onToggleScene",
+        "onDetachToEditor",
+        "onClearAll",
+        "onAddPrompt",
+        "onAddScene",
+        "onDeletePrompt",
+        "onMovePromptUp",
+        "onMovePromptDown",
+        "onMoveToStart",
+        "onMoveToEnd",
+        "onRegenerate",
+        "onEditInSource",
+        "onEditPrompt",
+        "onUnlink",
+        "onClearTextOnly",
+        "onUpdateSceneContext",
+        "onToggleSceneContext",
+        "onCopyCombinedPrompt",
+        "onToggleContextCheck",
+        "onUpdateState",
+        "onDownload",
+        "onCopy",
+        "onStopFrame",
+        "onFrameSelect",
+        "onFrameDoubleClick",
+        "onCheckFrame",
+        "onOpenRaster",
+        "onOpenAI",
+        "onReplaceImage",
+        "onSelectByAspectRatio",
+        "onSelectSceneByAspectRatio",
+        "onSelectAll",
+        "onSelectNone",
+        "onInvertSelection",
+        "onRunSelected",
+        "onDownloadSelected",
+        "onForceRefresh",
+        "onExpandFrame",
+        "onExpandSelected",
+        "onReportDimensions",
+        "onClearImages",
+        "onGenerateSelected",
+        "onStartQueue"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/MediaViewerNode.tsx",
+      "sha256": "8352b9e28d73492eef9ad5b80f356374824ab711b215676c4eb2174cb62d463a",
+      "lines": 422,
+      "local_modules": [
+        "./media-viewer/types",
+        "./media-viewer/useMediaState",
+        "./media-viewer/useAudioVisualizer",
+        "./media-viewer/MediaControls",
+        "./media-viewer/AudioPlayer",
+        "./media-viewer/VideoPlayer"
+      ],
+      "handlers": [
+        "handleTogglePlay",
+        "handleStop",
+        "handleSeek",
+        "handleChangeVolume",
+        "handleAddMarker",
+        "handleUpdateMarker",
+        "handleDeleteMarker",
+        "handleDeleteAllMarkers",
+        "handleKeyDown",
+        "handleFileChange",
+        "handleRelinkChange",
+        "handleFileUpload",
+        "handleUrlSubmit",
+        "handleRelinkUpload",
+        "handleTriggerRelink",
+        "handleSaveMarkers",
+        "handleLoadMarkersTrigger",
+        "handleMarkersFileChange",
+        "handleDragEnter",
+        "handleDragLeave",
+        "handleDrop",
+        "handleClear"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onSelectNode",
+        "onChange",
+        "onDragEnter",
+        "onDragOver",
+        "onDragLeave",
+        "onDrop",
+        "onTimeUpdate",
+        "onLoadedMetadata",
+        "onEnded",
+        "onTogglePlay",
+        "onClick",
+        "onSeek",
+        "onVolumeChange",
+        "onClear",
+        "onRelink",
+        "onSelect",
+        "onKeyDown",
+        "onMouseDown",
+        "onStop",
+        "onAddMarker",
+        "onUpdateMarker",
+        "onDeleteMarker",
+        "onDeleteAllMarkers",
+        "onSaveMarkers",
+        "onLoadMarkers"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/NoteNode.tsx",
+      "sha256": "f47b6f0a531b66f0bf2ebcfbffadcd40925cb182ed2df307e8fdc1fd4eaf6b96",
+      "lines": 361,
+      "local_modules": [
+        "./note/NoteTab",
+        "./note/ReferencesTab"
+      ],
+      "handlers": [
+        "updateData",
+        "handleStyleChange",
+        "handleDetach",
+        "handleAddImages",
+        "handleReorder",
+        "handleUpdateCaption",
+        "handleRemoveReference",
+        "handleShuffle",
+        "handleUndoShuffle"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onClick",
+        "onTextChange",
+        "onStyleChange",
+        "onAddImages",
+        "onReorder",
+        "onUpdateCaption",
+        "onRemoveReference",
+        "onDetach",
+        "onShuffle",
+        "onUndoShuffle"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/PoseCreatorNode.tsx",
+      "sha256": "fc9a5d227f4286978a9b9b0e4430174ef344785579f0163198c08db13e4dee99",
+      "lines": 392,
+      "local_modules": [
+        "./pose-creator/RigLogic"
+      ],
+      "handlers": [
+        "handleAIGenerate",
+        "handleMouseDown",
+        "handleMouseMove",
+        "handleMouseUp",
+        "handleRender",
+        "handleReset",
+        "handleLoadClick",
+        "handleFileChange",
+        "handleDownload",
+        "handleCopy"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onSelectNode",
+        "onDownloadImageFromUrl",
+        "onCopyImageToClipboard",
+        "onWheel",
+        "onChange",
+        "onKeyDown",
+        "onMouseDown",
+        "onClick",
+        "onMouseMove",
+        "onMouseUp",
+        "onMouseLeave"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/PromptAnalyzerNode.tsx",
+      "sha256": "2e34e4c7c69d714406c0b9c82ab81f701d5bac9ed5ec67894ff15223d3153ebd",
+      "lines": 126,
+      "local_modules": [],
+      "handlers": [
+        "handleValueUpdate",
+        "handleCharacterChange",
+        "handleMouseDown",
+        "handleSave"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onAnalyze",
+        "onOutputHandleMouseDown",
+        "onSaveToLibrary",
+        "onChange",
+        "onClick",
+        "onWheel",
+        "onMouseDown",
+        "onFocus"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/PromptProcessorNode.tsx",
+      "sha256": "2500bba779eff393ea7c7c5f3e22172ff953808cc6af8bfa598c5494ac0e5e4e",
+      "lines": 306,
+      "local_modules": [],
+      "handlers": [
+        "handleEnhanceClick",
+        "handleCheckboxChange",
+        "handleTechnicalCheckboxChange",
+        "handleModelChange",
+        "handleInputChange",
+        "handleOutputChange",
+        "handlePaste",
+        "handleRandomWord",
+        "handleSave",
+        "handleCopy"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onEnhance",
+        "onProcessChainForward",
+        "onSelectNode",
+        "onSavePromptToLibrary",
+        "onClick",
+        "onDebouncedChange",
+        "onWheel",
+        "onMouseDown",
+        "onChange",
+        "onSkip"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/PromptSanitizerNode.tsx",
+      "sha256": "929e7b38a6f196a73e0438a90a8878bfd721df34eef8401241a8b8c804f0c4b2",
+      "lines": 25,
+      "local_modules": [],
+      "handlers": [],
+      "callbacks": [
+        "onSanitize",
+        "onSelectNode",
+        "onWheel",
+        "onMouseDown",
+        "onClick"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/PromptSequenceEditorNode.tsx",
+      "sha256": "636af6757da4fb1b33bd12ac95f77c499c009baddf9cbea27afdc2fe23647eda",
+      "lines": 491,
+      "local_modules": [
+        "./prompt-sequence/PromptSequenceControls",
+        "./prompt-sequence/SourcePromptList",
+        "./prompt-sequence/ModifiedPromptList"
+      ],
+      "handlers": [
+        "handleValueUpdate",
+        "handleAddPrompt",
+        "handleAddScene",
+        "handleDeletePrompt",
+        "handleMovePromptUp",
+        "handleMovePromptDown",
+        "handleMoveToStart",
+        "handleMoveToEnd",
+        "handleEditPrompt",
+        "handleMoveModifiedToSource",
+        "handleMoveAllModifiedToSource",
+        "handleHorizontalResize",
+        "handleMouseMove",
+        "handleMouseUp",
+        "handleToggleStyleCollapse",
+        "handleToggleUsedCharsCollapse",
+        "handleUpdateUsedCharacterName",
+        "handleUpdateSceneContext",
+        "handleUpdateModifiedSceneContext",
+        "handleToggleSceneContext",
+        "handleToggleSceneContextCheck"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onModifyPromptSequence",
+        "onLoadPromptSequenceFile",
+        "onSaveSequenceToCatalog",
+        "onSaveScriptToDisk",
+        "onMouseDown",
+        "onWheel",
+        "onInstructionChange",
+        "onLanguageChange",
+        "onModelChange",
+        "onToggleVideoPrompts",
+        "onToggleSceneContextOption",
+        "onModify",
+        "onClick",
+        "onChange",
+        "onDebouncedChange",
+        "onUpdatePrompts",
+        "onLoadFile",
+        "onSaveToCatalog",
+        "onSaveToDisk",
+        "onSelect",
+        "onToggleCollapse",
+        "onToggleScene",
+        "onClearAll",
+        "onAddPrompt",
+        "onAddScene",
+        "onDeletePrompt",
+        "onMovePromptUp",
+        "onMovePromptDown",
+        "onMoveToStart",
+        "onMoveToEnd",
+        "onRegenerate",
+        "onEditInSource",
+        "onEditPrompt",
+        "onUpdateSceneContext",
+        "onToggleSceneContext",
+        "onToggleContextCheck",
+        "onMoveAllToSource",
+        "onClear",
+        "onMoveToSource"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/RerouteDotNode.tsx",
+      "sha256": "7054c3748fe481ad40d12ddf0ae03e128b321966e14e8224998b651d8b01350d",
+      "lines": 4,
+      "local_modules": [],
+      "handlers": [],
+      "callbacks": []
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/ScriptGeneratorNode.tsx",
+      "sha256": "99d6539d54c1484ce57be5ca371af3810157935f2dc54cca65b2e8d4798b9961",
+      "lines": 85,
+      "local_modules": [],
+      "handlers": [
+        "handleValueUpdate"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onGenerateScript",
+        "onChange",
+        "onWheel",
+        "onMouseDown",
+        "onFocus",
+        "onClick"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/ScriptViewerNode.tsx",
+      "sha256": "865c8e0fd4d8781e2ccfcafcd86c9736f5467bf51182a4a251d0bd8386df1898",
+      "lines": 548,
+      "local_modules": [],
+      "handlers": [
+        "handleLanguageChange"
+      ],
+      "callbacks": [
+        "onClick",
+        "onValueChange",
+        "onLoadScriptFile",
+        "onSaveScriptToCatalog",
+        "onSaveScriptToDisk",
+        "onTranslateScript",
+        "onChange",
+        "onWheel"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/TextInputNode.tsx",
+      "sha256": "79ab5f6422290be1f0409a0ef774c8780d006c3e01c6b0cf228bd31ba454ff41",
+      "lines": 591,
+      "local_modules": [],
+      "handlers": [
+        "handleStartRecording",
+        "handleStopRecording",
+        "handleCancelRecording",
+        "handleToggleRecord",
+        "handleAddRandomWord",
+        "handleSaveToLibrary"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onSelectNode",
+        "onPromptInsert",
+        "onClick",
+        "onSkip",
+        "onMouseDown",
+        "onClose",
+        "onSave",
+        "onDebouncedChange",
+        "onWheel"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/ThreeDGenerationNode.tsx",
+      "sha256": "2365ef1e7f22ab207cea8aa433878e2c8bd997d9295851b1b46f4c6803b2a78d",
+      "lines": 1054,
+      "local_modules": [],
+      "handlers": [
+        "updateState",
+        "handleFileUpload",
+        "handleDrop",
+        "handleClearSlot",
+        "handleGenerate",
+        "handleCancel",
+        "handleDownloadGlb",
+        "handleCopyGlbUrl"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onDownloadImageFromUrl",
+        "onClick",
+        "onDragOver",
+        "onDrop",
+        "onChange"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/ThreeDViewerNode.tsx",
+      "sha256": "cd87a16053355d102459ad8dd0002a65855c8be56730fae198f9c1784334a784",
+      "lines": 801,
+      "local_modules": [],
+      "handlers": [
+        "updateState",
+        "handleLoad",
+        "handleFileUpload",
+        "handleViewportDrop",
+        "handleBakeAndDisconnect",
+        "handleTakeSnapshot",
+        "handleDownloadGlb",
+        "handleCopyLink",
+        "handleResetCamera",
+        "handleUnloadModel"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onChange",
+        "onClick",
+        "onKeyDown",
+        "onDragOver",
+        "onDragLeave",
+        "onDrop"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/TranslatorNode.tsx",
+      "sha256": "df9126d1eb733c0e6f7991f92ac9c4dec7fd251996533e7ea9534b118738cbd0",
+      "lines": 186,
+      "local_modules": [],
+      "handlers": [
+        "handleValueUpdate",
+        "handlePaste",
+        "handleClearInput",
+        "handleClearImage",
+        "handleImageClick"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onTranslate",
+        "onSelectNode",
+        "onPasteImage",
+        "onMouseDown",
+        "onChange",
+        "onClick",
+        "onWheel"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/VideoEditorNode.tsx",
+      "sha256": "6053c4fd29ee24001ce8679480320ccbb12f1a5eb630e7d392218580384be57d",
+      "lines": 528,
+      "local_modules": [
+        "./video-editor/Timeline",
+        "./video-editor/PreviewPlayer",
+        "./video-editor/MediaPanel",
+        "./video-editor/types",
+        "./video-editor/useClipAudioData"
+      ],
+      "handlers": [
+        "updateState",
+        "handlePlayPause",
+        "handleSeek",
+        "handleTimeUpdate",
+        "handleZoom",
+        "handleFileUpload",
+        "handleDeleteMedia",
+        "handleCreateFolder",
+        "handleNavigate",
+        "handleRenameMedia",
+        "handleViewModeToggle",
+        "handleMediaDragStart",
+        "handleResizeStart",
+        "handleResizeMove",
+        "handleResizeEnd",
+        "handleDrop",
+        "handleClipSelect",
+        "handleDeleteSelected",
+        "handleMouseDown",
+        "handleKeyDown"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onSelectNode",
+        "onMouseDown",
+        "onWheel",
+        "onDragOver",
+        "onDrop",
+        "onUpload",
+        "onDragStart",
+        "onDelete",
+        "onNavigate",
+        "onCreateFolder",
+        "onRename",
+        "onToggleView",
+        "onTimeUpdate",
+        "onClick",
+        "onSeek",
+        "onScroll",
+        "onClipSelect"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/VideoOutputNode.tsx",
+      "sha256": "3cd33e429d8149d5ffc33be6ebd41ad2cf537e48799b2d0bf3c8268ab0487038",
+      "lines": 392,
+      "local_modules": [],
+      "handlers": [
+        "handleConfigChange",
+        "handleDownload",
+        "handleCopy"
+      ],
+      "callbacks": [
+        "onAspectRatioChange",
+        "onResolutionChange",
+        "onModelChange",
+        "onDurationChange",
+        "onUseBatchChange",
+        "onVideoModeChange",
+        "onAutoDownloadChange",
+        "onGenerateVideo",
+        "onStopVideo",
+        "onStopChainExecution",
+        "onExecuteChain",
+        "onMouseDown",
+        "onClick",
+        "onChange"
+      ]
+    },
+    {
+      "file": "prompt-modifier-0.2.9-electron-css-vite/components/nodes/VideoPromptProcessorNode.tsx",
+      "sha256": "a361faf1d126b321b2de11d5ce298d327ebd866532de525247109e8e6bee5b5e",
+      "lines": 92,
+      "local_modules": [],
+      "handlers": [
+        "handleInputChange"
+      ],
+      "callbacks": [
+        "onValueChange",
+        "onEnhanceVideo",
+        "onProcessChainForward",
+        "onSelectNode",
+        "onDebouncedChange",
+        "onWheel",
+        "onMouseDown",
+        "onClick"
+      ]
+    }
+  ],
+  "creation_routes": [
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 411,
+      "source": "auto* promptDocBtn = createNodeBtn(IconType::PromptDoc, \"Note\", Canvas::NodeKind::Note, \"Sticky Note / Comment\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 412,
+      "source": "auto* viewerBtn = createNodeBtn(IconType::Eye, \"Media Viewer\", Canvas::NodeKind::MediaViewer, \"Image & Video Viewer\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 416,
+      "source": "auto* textInBtn = createNodeBtn(IconType::LetterT, \"Text Input\", Canvas::NodeKind::TextInput, \"Text Input / Base Prompt\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 417,
+      "source": "auto* imgViewerBtn = createNodeBtn(IconType::Eye, \"Image Viewer\", Canvas::NodeKind::ImageViewer, \"Image Viewer (Output Source)\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 418,
+      "source": "auto* imgInBtn = createNodeBtn(IconType::Image, \"Image Input\", Canvas::NodeKind::ImageInput, \"Image Input Loader\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 419,
+      "source": "auto* vidInBtn = createNodeBtn(IconType::VideoPlay, \"Video Input\", Canvas::NodeKind::ImageSequenceGenerator, \"Video Frame Input\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 420,
+      "source": "auto* promptInBtn = createNodeBtn(IconType::Stack, \"Prompt Sequence\", Canvas::NodeKind::PromptSequenceEditor, \"Multi-step Prompt Sequencer\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 424,
+      "source": "auto* imgEdBtn = createNodeBtn(IconType::Camera, \"Image Editor\", Canvas::NodeKind::ImageEditor, \"Image Inpainting & Brush Editor\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 425,
+      "source": "auto* cropBtn = createNodeBtn(IconType::CropPen, \"Crop & Resize\", Canvas::NodeKind::ImageAnalyzer, \"Crop, Resize & Analysis\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 426,
+      "source": "auto* promptProcBtn = createNodeBtn(IconType::Stack, \"Prompt Processor\", Canvas::NodeKind::PromptProcessor, \"Enhance & process prompt\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 427,
+      "source": "auto* promptAnaBtn = createNodeBtn(IconType::LetterA, \"Prompt Analyzer\", Canvas::NodeKind::PromptAnalyzer, \"Token & sentiment analysis\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 428,
+      "source": "auto* promptSanBtn = createNodeBtn(IconType::LetterA, \"Prompt Sanitizer\", Canvas::NodeKind::PromptSanitizer, \"Policy & safety prompt sanitizer\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 429,
+      "source": "auto* moreProcBtn = createNodeBtn(IconType::MoreDots, \"Translator\", Canvas::NodeKind::Translator, \"Multi-language translator\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 433,
+      "source": "auto* charCardBtn = createNodeBtn(IconType::LetterA, \"Character Card\", Canvas::NodeKind::CharacterCard, \"Define character traits & appearance\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 434,
+      "source": "auto* charAnaBtn = createNodeBtn(IconType::MoreDots, \"Character Analyzer\", Canvas::NodeKind::CharacterAnalyzer, \"Extract traits & consistency features\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 435,
+      "source": "auto* charGenBtn = createNodeBtn(IconType::User, \"Character Generator\", Canvas::NodeKind::CharacterGenerator, \"Generate consistent characters\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 436,
+      "source": "auto* poseBtn = createNodeBtn(IconType::Camera, \"Pose Creator\", Canvas::NodeKind::PoseCreator, \"Pose and skeleton generator\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 440,
+      "source": "auto* textOutBtn = createNodeBtn(IconType::LetterT, \"Gemini Output\", Canvas::NodeKind::GeminiChat, \"Gemini LLM Output\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 441,
+      "source": "auto* imgOutBtn = createNodeBtn(IconType::Image, \"Image Output\", Canvas::NodeKind::ImageOutput, \"Image Result Preview & Save\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 442,
+      "source": "auto* vidOutBtn = createNodeBtn(IconType::VideoPlay, \"Video Output\", Canvas::NodeKind::VideoOutput, \"Video Result Renderer\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 446,
+      "source": "auto* geminiBtn = createNodeBtn(IconType::LetterA, \"Gemini Assistant\", Canvas::NodeKind::GeminiChat, \"Gemini Assistant / AI Refiner\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 447,
+      "source": "auto* imgAnaBtn = createNodeBtn(IconType::Camera, \"Image Analyzer\", Canvas::NodeKind::ImageAnalyzer, \"Vision AI & OCR Analysis\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 448,
+      "source": "auto* transBtn = createNodeBtn(IconType::MoreDots, \"Translator\", Canvas::NodeKind::Translator, \"Translate & localize prompts\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 449,
+      "source": "auto* comfyBtn = createNodeBtn(IconType::Stack, \"ComfyUI\", Canvas::NodeKind::ComfyWorkflow, \"ComfyUI Workflow Runner & Inspector\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 453,
+      "source": "auto* model3dBtn = createNodeBtn(IconType::Cube3D, \"3D Generator\", Canvas::NodeKind::ThreeDGenerator, \"3D Mesh & Model Generator\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 457,
+      "source": "auto* scriptGenBtn = createNodeBtn(IconType::Stack, \"Script Generator\", Canvas::NodeKind::ScriptGenerator, \"Script generator & runner\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 458,
+      "source": "auto* scriptViewBtn = createNodeBtn(IconType::Document, \"Script Viewer\", Canvas::NodeKind::ScriptViewer, \"View & edit script outputs\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 462,
+      "source": "auto* vidProcBtn = createNodeBtn(IconType::FilmReel, \"Video Processor\", Canvas::NodeKind::VideoPromptProcessor, \"Video timeline & processing\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 463,
+      "source": "auto* vidEditBtn = createNodeBtn(IconType::VideoPlay, \"Video Editor\", Canvas::NodeKind::VideoEditor, \"Video editor & clip merger\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 467,
+      "source": "auto* gameGenBtn = createNodeBtn(IconType::Gamepad, \"Game Assets\", Canvas::NodeKind::CharacterGenerator, \"Game Sprite & Asset Generator\");"
+    },
+    {
+      "file": "src/app/BottomNodeDock.cpp",
+      "line": 524,
+      "source": "QPushButton* BottomNodeDock::createNodeBtn(IconType iconType, const QString& title, Canvas::NodeKind kind, const QString& tooltip) {"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 109,
+      "source": "{ Canvas::NodeKind::ImageEditor, \"AI Image Editor\", \"AI & Core\", \"Dual-slot inpainting, outpainting, generation canvas\", \"🎨\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 110,
+      "source": "{ Canvas::NodeKind::TextInput, \"Text Prompt Input\", \"Input\", \"Multi-line prompt editor with token analysis\", \"✍️\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 111,
+      "source": "{ Canvas::NodeKind::ImageViewer, \"Image Viewer\", \"Input\", \"Display source image with output port\", \"🖼️\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 112,
+      "source": "{ Canvas::NodeKind::ImageInput, \"Image File Input\", \"Input\", \"Upload or paste reference images & EXIF viewer\", \"📥\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 113,
+      "source": "{ Canvas::NodeKind::PromptProcessor, \"Prompt Enhancer\", \"Processing\", \"Gemini-powered prompt modifier and style tags\", \"✨\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 114,
+      "source": "{ Canvas::NodeKind::ImageOutput, \"Image Output\", \"Output\", \"High-res Imagen 3 generator & gallery exporter\", \"💾\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 115,
+      "source": "{ Canvas::NodeKind::MediaViewer, \"Media Viewer\", \"Output\", \"Pan-and-zoom media viewer with comparison slider\", \"👁️\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 116,
+      "source": "{ Canvas::NodeKind::CharacterCard, \"Character Studio\", \"Character\", \"Multi-trait character sheet & avatar manager\", \"👤\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 117,
+      "source": "{ Canvas::NodeKind::CharacterGenerator, \"Character Sheet Gen\", \"Character\", \"Multi-angle consistent character views\", \"👥\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 118,
+      "source": "{ Canvas::NodeKind::CharacterAnalyzer, \"Character Analyzer\", \"Character\", \"Vision AI trait and palette extraction\", \"🔍\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 119,
+      "source": "{ Canvas::NodeKind::PoseCreator, \"2D Pose Skeletal Rig\", \"Character\", \"Interactive OpenPose mannequin joints editor\", \"🕺\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 120,
+      "source": "{ Canvas::NodeKind::ImageAnalyzer, \"Vision Image Analyzer\", \"Processing\", \"Deep multimodal analysis & prompt reverse-engineer\", \"🔬\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 121,
+      "source": "{ Canvas::NodeKind::Translator, \"Multi-Lang Translator\", \"Processing\", \"AI prompt translator with terminology preservation\", \"🌐\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 122,
+      "source": "{ Canvas::NodeKind::GeminiChat, \"Gemini AI Chat\", \"AI & Chat\", \"Conversational AI assistant with chat branch logs\", \"💬\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 123,
+      "source": "{ Canvas::NodeKind::PromptSequenceEditor, \"Prompt Matrix\", \"Processing\", \"Batch prompt template and seed variation matrix\", \"📊\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 124,
+      "source": "{ Canvas::NodeKind::ImageSequenceGenerator, \"Storyboard Sequencer\", \"AI & Video\", \"Multi-frame sequence and GIF/APNG generator\", \"🎞️\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 125,
+      "source": "{ Canvas::NodeKind::VideoPromptProcessor, \"Video Director Prompt\", \"AI & Video\", \"Structured camera motion and lighting prompts\", \"🎬\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 126,
+      "source": "{ Canvas::NodeKind::VideoOutput, \"Video Output Player\", \"AI & Video\", \"Video frame player, downloader and inspector\", \"📽️\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 127,
+      "source": "{ Canvas::NodeKind::VideoEditor, \"Multi-Track Timeline\", \"AI & Video\", \"Clip trimmer, audio waveform & transitions\", \"✂️\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 128,
+      "source": "{ Canvas::NodeKind::ThreeDGenerator, \"3D Mesh Generator\", \"3D & Tools\", \"Text/Image to 3D via Tripo3D API & glTF viewer\", \"🧊\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 129,
+      "source": "{ Canvas::NodeKind::ComfyWorkflow, \"ComfyUI Workflow\", \"ComfyUI & Local\", \"Execute local ComfyUI workflow JSON with custom parameter bindings\", \"⚡\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 130,
+      "source": "{ Canvas::NodeKind::DataReader, \"JSON/CSV Dataset\", \"3D & Tools\", \"Dataset importer for automated batch workflows\", \"📁\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 131,
+      "source": "{ Canvas::NodeKind::DataProtection, \"PII & Safety Guard\", \"3D & Tools\", \"Filters sensitive tokens and API key leaks\", \"🛡️\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 132,
+      "source": "{ Canvas::NodeKind::ScriptGenerator, \"Screenplay Writer\", \"AI & Chat\", \"Automated movie script and shot breakdown generator\", \"📜\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 133,
+      "source": "{ Canvas::NodeKind::ScriptViewer, \"Screenplay Reader\", \"AI & Chat\", \"Formatted script viewer with shot generator triggers\", \"📖\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 134,
+      "source": "{ Canvas::NodeKind::Note, \"Sticky Markdown Note\", \"3D & Tools\", \"Rich Markdown canvas documentation and annotations\", \"📝\" },"
+    },
+    {
+      "file": "src/app/QuickSearchOverlay.cpp",
+      "line": 135,
+      "source": "{ Canvas::NodeKind::RerouteDot, \"Reroute Junction\", \"3D & Tools\", \"Compact wire routing dot with direction flip\", \"🔘\" }"
+    },
+    {
+      "file": "src/app/MainWindow.cpp",
+      "line": 376,
+      "source": "m_canvasWidget->spawnNode(kind, centerWorld);"
+    },
+    {
+      "file": "src/app/MainWindow.cpp",
+      "line": 381,
+      "source": "m_canvasWidget->spawnNode(kind, worldPos);"
+    },
+    {
+      "file": "src/app/MainWindow.cpp",
+      "line": 583,
+      "source": "nodesMenu->addAction(\"⚡ &AI Image Editor\", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageEditor, Canvas::Point2D{0, 0}); });"
+    },
+    {
+      "file": "src/app/MainWindow.cpp",
+      "line": 585,
+      "source": "nodesMenu->addAction(\"📝 &Text Input\", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::TextInput, Canvas::Point2D{0, 0}); });"
+    },
+    {
+      "file": "src/app/MainWindow.cpp",
+      "line": 586,
+      "source": "nodesMenu->addAction(\"🖼️ &Image Viewer\", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageViewer, Canvas::Point2D{0, 0}); });"
+    },
+    {
+      "file": "src/app/MainWindow.cpp",
+      "line": 587,
+      "source": "nodesMenu->addAction(\"📥 Image &Input\", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageInput, Canvas::Point2D{0, 0}); });"
+    },
+    {
+      "file": "src/app/MainWindow.cpp",
+      "line": 588,
+      "source": "nodesMenu->addAction(\"⚙️ &Prompt Processor\", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::PromptProcessor, Canvas::Point2D{0, 0}); });"
+    },
+    {
+      "file": "src/app/MainWindow.cpp",
+      "line": 589,
+      "source": "nodesMenu->addAction(\"🎨 Image &Output\", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageOutput, Canvas::Point2D{0, 0}); });"
+    },
+    {
+      "file": "src/app/MainWindow.cpp",
+      "line": 591,
+      "source": "nodesMenu->addAction(\"👤 &Character Card\", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::CharacterCard, Canvas::Point2D{0, 0}); });"
+    },
+    {
+      "file": "src/app/MainWindow.cpp",
+      "line": 592,
+      "source": "nodesMenu->addAction(\"🔍 Image &Analyzer\", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageAnalyzer, Canvas::Point2D{0, 0}); });"
+    },
+    {
+      "file": "src/app/MainWindow.cpp",
+      "line": 593,
+      "source": "nodesMenu->addAction(\"🌐 &Translator\", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::Translator, Canvas::Point2D{0, 0}); });"
+    },
+    {
+      "file": "src/app/MainWindow.cpp",
+      "line": 594,
+      "source": "nodesMenu->addAction(\"💬 &Gemini Chat\", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::GeminiChat, Canvas::Point2D{0, 0}); });"
+    },
+    {
+      "file": "src/app/MainWindow.cpp",
+      "line": 596,
+      "source": "nodesMenu->addAction(\"📌 &Note\", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::Note, Canvas::Point2D{0, 0}); });"
+    },
+    {
+      "file": "src/app/MainWindow.cpp",
+      "line": 597,
+      "source": "nodesMenu->addAction(\"• &Reroute Dot\", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::RerouteDot, Canvas::Point2D{0, 0}); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 824,
+      "source": "spawnNode(Canvas::NodeKind::RerouteDot, worldPos);"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3350,
+      "source": "void CanvasWidget::spawnNode(Canvas::NodeKind kind, const Canvas::Point2D& worldPos) {"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3385,
+      "source": "spawnNode(hitNode->getKind(), Canvas::Point2D{worldPos.x + 40.0f, worldPos.y + 40.0f});"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3410,
+      "source": "addNodeMenu->addAction(\"⚡ AI Image Editor\", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageEditor, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3416,
+      "source": "inSub->addAction(\"📝 Text Input (T)\", [this, worldPos]() { spawnNode(Canvas::NodeKind::TextInput, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3417,
+      "source": "inSub->addAction(\"🖼️ Image Viewer (W)\", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageViewer, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3418,
+      "source": "inSub->addAction(\"📥 Image Input (I)\", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageInput, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3419,
+      "source": "inSub->addAction(\"🎬 Media Viewer\", [this, worldPos]() { spawnNode(Canvas::NodeKind::MediaViewer, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3420,
+      "source": "inSub->addAction(\"📜 Prompt Sequence Editor\", [this, worldPos]() { spawnNode(Canvas::NodeKind::PromptSequenceEditor, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3425,
+      "source": "procSub->addAction(\"⚙️ Prompt Processor\", [this, worldPos]() { spawnNode(Canvas::NodeKind::PromptProcessor, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3426,
+      "source": "procSub->addAction(\"📽️ Video Prompt Processor\", [this, worldPos]() { spawnNode(Canvas::NodeKind::VideoPromptProcessor, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3427,
+      "source": "procSub->addAction(\"🔍 Image Analyzer\", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageAnalyzer, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3428,
+      "source": "procSub->addAction(\"📊 Prompt Analyzer\", [this, worldPos]() { spawnNode(Canvas::NodeKind::PromptAnalyzer, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3429,
+      "source": "procSub->addAction(\"🛡️ Prompt Sanitizer\", [this, worldPos]() { spawnNode(Canvas::NodeKind::PromptSanitizer, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3434,
+      "source": "charSub->addAction(\"👤 Character Card\", [this, worldPos]() { spawnNode(Canvas::NodeKind::CharacterCard, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3435,
+      "source": "charSub->addAction(\"🧙 Character Generator\", [this, worldPos]() { spawnNode(Canvas::NodeKind::CharacterGenerator, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3436,
+      "source": "charSub->addAction(\"🔎 Character Analyzer\", [this, worldPos]() { spawnNode(Canvas::NodeKind::CharacterAnalyzer, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3437,
+      "source": "charSub->addAction(\"🧍 Pose Creator (OpenPose)\", [this, worldPos]() { spawnNode(Canvas::NodeKind::PoseCreator, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3442,
+      "source": "outSub->addAction(\"🎨 Image Output\", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageOutput, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3443,
+      "source": "outSub->addAction(\"🎥 Video Output\", [this, worldPos]() { spawnNode(Canvas::NodeKind::VideoOutput, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3444,
+      "source": "outSub->addAction(\"🎞️ Image Sequence Generator\", [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageSequenceGenerator, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3449,
+      "source": "aiSub->addAction(\"🌐 Translator\", [this, worldPos]() { spawnNode(Canvas::NodeKind::Translator, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3450,
+      "source": "aiSub->addAction(\"💬 Gemini Chat\", [this, worldPos]() { spawnNode(Canvas::NodeKind::GeminiChat, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3451,
+      "source": "aiSub->addAction(\"📜 Script Generator\", [this, worldPos]() { spawnNode(Canvas::NodeKind::ScriptGenerator, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3452,
+      "source": "aiSub->addAction(\"📄 Script Viewer\", [this, worldPos]() { spawnNode(Canvas::NodeKind::ScriptViewer, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3453,
+      "source": "aiSub->addAction(\"✂️ Video Editor\", [this, worldPos]() { spawnNode(Canvas::NodeKind::VideoEditor, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3454,
+      "source": "aiSub->addAction(\"🧊 3D Generation\", [this, worldPos]() { spawnNode(Canvas::NodeKind::ThreeDGenerator, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3455,
+      "source": "aiSub->addAction(\"👁️ Data Reader\", [this, worldPos]() { spawnNode(Canvas::NodeKind::DataReader, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3456,
+      "source": "aiSub->addAction(\"⚡ ComfyUI Workflow\", [this, worldPos]() { spawnNode(Canvas::NodeKind::ComfyWorkflow, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3459,
+      "source": "addNodeMenu->addAction(\"📌 Note\", [this, worldPos]() { spawnNode(Canvas::NodeKind::Note, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3460,
+      "source": "addNodeMenu->addAction(\"• Reroute Dot\", [this, worldPos]() { spawnNode(Canvas::NodeKind::RerouteDot, worldPos); });"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3616,
+      "source": "spawnNode(Canvas::NodeKind::CharacterCard, cursorWorld);"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3620,
+      "source": "spawnNode(Canvas::NodeKind::CharacterAnalyzer, cursorWorld);"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3671,
+      "source": "if (key == Qt::Key_I) { spawnNode(Canvas::NodeKind::ImageEditor, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3672,
+      "source": "if (key == Qt::Key_A) { spawnNode(Canvas::NodeKind::ImageAnalyzer, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3673,
+      "source": "if (key == Qt::Key_C) { spawnNode(Canvas::NodeKind::CharacterGenerator, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3674,
+      "source": "if (key == Qt::Key_R) { spawnNode(Canvas::NodeKind::DataReader, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3675,
+      "source": "if (key == Qt::Key_V) { spawnNode(Canvas::NodeKind::ScriptViewer, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3676,
+      "source": "if (key == Qt::Key_Q) { spawnNode(Canvas::NodeKind::PromptSequenceEditor, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3677,
+      "source": "if (key == Qt::Key_T) { spawnNode(Canvas::NodeKind::ThreeDGenerator, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3678,
+      "source": "if (key == Qt::Key_P) { spawnNode(Canvas::NodeKind::VideoPromptProcessor, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3679,
+      "source": "if (key == Qt::Key_O) { spawnNode(Canvas::NodeKind::VideoOutput, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3703,
+      "source": "if (key == Qt::Key_T) { spawnNode(Canvas::NodeKind::TextInput, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3704,
+      "source": "if (key == Qt::Key_W) { spawnNode(Canvas::NodeKind::ImageViewer, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3705,
+      "source": "if (key == Qt::Key_I) { spawnNode(Canvas::NodeKind::ImageInput, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3706,
+      "source": "if (key == Qt::Key_P) { spawnNode(Canvas::NodeKind::PromptProcessor, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3707,
+      "source": "if (key == Qt::Key_O) { spawnNode(Canvas::NodeKind::ImageOutput, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3708,
+      "source": "if (key == Qt::Key_A) { spawnNode(Canvas::NodeKind::PromptAnalyzer, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3709,
+      "source": "if (key == Qt::Key_M) { spawnNode(Canvas::NodeKind::MediaViewer, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3710,
+      "source": "if (key == Qt::Key_L) { spawnNode(Canvas::NodeKind::Translator, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3711,
+      "source": "if (key == Qt::Key_N) { spawnNode(Canvas::NodeKind::Note, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3712,
+      "source": "if (key == Qt::Key_Q) { spawnNode(Canvas::NodeKind::PromptSequenceEditor, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3713,
+      "source": "if (key == Qt::Key_E) { spawnNode(Canvas::NodeKind::VideoEditor, cursorWorld); return; }"
+    },
+    {
+      "file": "src/canvas/CanvasWidget.cpp",
+      "line": 3714,
+      "source": "if (key == Qt::Key_G) { spawnNode(Canvas::NodeKind::GeminiChat, cursorWorld); return; }"
+    },
+    {
+      "file": "src/app/CatalogModal.cpp",
+      "line": 205,
+      "source": "m_entries.push_back({\"p_cinematic\", \"Cinematic 8k Photorealism\", \"prompts\", \"Hyper-detailed cinematic lighting with 85mm lens f/1.4 depth of field\", \"hyperrealistic, 8k resolution, cinematic lighting, 85mm lens, photorealistic reflections, octane render, masterpiece, intricate detail\", Canvas::NodeKind::TextInput, \"🎬\"});"
+    },
+    {
+      "file": "src/app/CatalogModal.cpp",
+      "line": 206,
+      "source": "m_entries.push_back({\"p_cyberpunk\", \"Neon Cyberpunk Aesthetic\", \"prompts\", \"Futuristic neon rain streets, glowing holograms, reflections and chrome\", \"cyberpunk city, neon rain reflections, glowing holographic signs, high tech low life, dark atmosphere, volumetric fog\", Canvas::NodeKind::TextInput, \"🌃\"});"
+    },
+    {
+      "file": "src/app/CatalogModal.cpp",
+      "line": 207,
+      "source": "m_entries.push_back({\"p_anime\", \"Makoto Shinkai Anime Style\", \"prompts\", \"Vibrant anime sky, fluffy cloudscapes, painterly soft lighting\", \"makoto shinkai style, vibrant anime illustration, lush cloudscapes, gorgeous golden hour backlight, painterly, masterpiece\", Canvas::NodeKind::TextInput, \"🎨\"});"
+    },
+    {
+      "file": "src/app/CatalogModal.cpp",
+      "line": 208,
+      "source": "m_entries.push_back({\"p_dark_fantasy\", \"Dark Gothic Fantasy\", \"prompts\", \"Atmospheric grimdark gothic mood with ominous mist and ancient stone\", \"dark fantasy, gothic cathedral ruins, ethereal moonlight, ominous fog, dark atmospheric masterpiece, oil painting texture\", Canvas::NodeKind::TextInput, \"🏰\"});"
+    },
+    {
+      "file": "src/app/CatalogModal.cpp",
+      "line": 209,
+      "source": "m_entries.push_back({\"p_analog_35mm\", \"Vintage 35mm Film Grain\", \"prompts\", \"Analog film texture, nostalgic Kodachrome color palette\", \"35mm film photograph, subtle grain, vintage color grade, nostalgic mood, natural sunlight, kodak portra 400\", Canvas::NodeKind::TextInput, \"📷\"});"
+    },
+    {
+      "file": "src/app/CatalogModal.cpp",
+      "line": 212,
+      "source": "m_entries.push_back({\"g_ai_editor\", \"AI Inpainting & Outpainting Workflow\", \"groups\", \"Full dual-slot inpainting pipeline with base image and mask brush\", \"Dual-slot Image Editor connected with Text Prompt and Image Output for targeted generative inpainting.\", Canvas::NodeKind::ImageEditor, \"⚡\"});"
+    },
+    {
+      "file": "src/app/CatalogModal.cpp",
+      "line": 213,
+      "source": "m_entries.push_back({\"g_char_studio\", \"Consistent Character Studio Sheet\", \"groups\", \"Character Card -> Analyzer -> 4-angle consistent generator pipeline\", \"Full character studio graph with name, traits, visual analyzer, and multi-pose generator.\", Canvas::NodeKind::CharacterCard, \"👤\"});"
+    },
+    {
+      "file": "src/app/CatalogModal.cpp",
+      "line": 214,
+      "source": "m_entries.push_back({\"g_video_flow\", \"Motion Video Prompt Pipeline\", \"groups\", \"Prompt Processor -> Video Processor -> Video Output generator\", \"Full video prompt graph with camera motions, speed controls, and format rendering.\", Canvas::NodeKind::VideoOutput, \"🎥\"});"
+    },
+    {
+      "file": "src/app/CatalogModal.cpp",
+      "line": 217,
+      "source": "m_entries.push_back({\"c_cyber_samurai\", \"Cyber Samurai Jin\", \"characters\", \"Cybernetic ronin warrior with glowing katana and neon ocular implant\", \"Name: Jin, Age: 28, Role: Cyber Ronin, Appearance: Sleek carbon fiber armor, glowing cyan visor, dual plasma blades.\", Canvas::NodeKind::CharacterCard, \"⚔️\"});"
+    },
+    {
+      "file": "src/app/CatalogModal.cpp",
+      "line": 218,
+      "source": "m_entries.push_back({\"c_astro_pilot\", \"Captain Elena Vance\", \"characters\", \"Starship captain in tactical spacesuit with helmet reflections\", \"Name: Elena Vance, Role: Deep Space Explorer, Appearance: White & gold EVA flight suit, determined expression.\", Canvas::NodeKind::CharacterCard, \"🚀\"});"
+    },
+    {
+      "file": "src/app/CatalogModal.cpp",
+      "line": 219,
+      "source": "m_entries.push_back({\"c_mage_elven\", \"Archmage Lyra\", \"characters\", \"High elf sorceress with crystalline staff and arcane runes\", \"Name: Lyra, Role: Arcane Sorceress, Appearance: Silver hair, glowing violet eyes, embroidered velvet robes.\", Canvas::NodeKind::CharacterCard, \"✨\"});"
+    },
+    {
+      "file": "src/app/CatalogModal.cpp",
+      "line": 222,
+      "source": "m_entries.push_back({\"s_day_night\", \"Day to Night Timelapse Sequence\", \"sequences\", \"4-frame progressive lighting shift from sunrise to starry night\", \"Frame 1: Dawn golden hour -> Frame 2: Bright noon -> Frame 3: Purple sunset -> Frame 4: Midnight starry sky.\", Canvas::NodeKind::ImageSequenceGenerator, \"🌅\"});"
+    },
+    {
+      "file": "src/app/CatalogModal.cpp",
+      "line": 223,
+      "source": "m_entries.push_back({\"s_action_combo\", \"Martial Arts Strike Sequence\", \"sequences\", \"3-frame fast dynamic martial arts attack animation\", \"Frame 1: Windup stance -> Frame 2: High speed kick impact -> Frame 3: Recovery landing pose.\", Canvas::NodeKind::ImageSequenceGenerator, \"🥋\"});"
+    }
+  ],
+  "source_hashes": {
+    "src/canvas/NodeEntity.h": "c614bdc1af404aa000040184bde52a1f6df5dcc7b7d7e3f12e53f5360b8e706d",
+    "src/canvas/NodeFactory.cpp": "ebbab34cd0e694ac2d768d3a1c059db40597e0811773f276cb73cafcc877a615",
+    "src/canvas/NodeLayout.cpp": "ebb90dd844db83f9064a22ddec29678f6220b5c812c58a1b2bebdcfe4d930ea4",
+    "src/rendering/NodeUiRenderer.cpp": "700c45aea336d389bbf001266cf44aba38d188d4a2d51d42b9fbc1cc6673981e",
+    "src/app/BottomNodeDock.cpp": "a462d39c95036ed1413d095e261e6478b1aaf52913aa7f9573da1a7d93197578",
+    "src/app/QuickSearchOverlay.cpp": "619f17b540276d326e4c46cf0f9ee4a245e03c9733d44a4975e05408bb2b8615",
+    "src/app/NodeInspectorDialog.cpp": "a02f4a136869201ca27bc21a5aa4ea55e56ebeed5074127f511db5012d7550cb",
+    "src/app/ComfyWorkflowModal.cpp": "ae2ac5949bb871178aa97631b7e18bae95432be23bf8ffe0bc2d7b249a4d7da3",
+    "src/canvas/CanvasWidget.cpp": "be8db0caf551037fc19721287b7770faa84fcc029a7231db2488a232d500cc74",
+    "src/services/GraphExecutionEngine.cpp": "9fd8b45db25679a20bbdfd42acdc8288db278aad5e93022f84759d2b3d9a0720",
+    "src/services/ComfyImageProvider.cpp": "55e63110e851ce1bdf14f71f68175caba5c9dab17f52f30c6834ceb4d308b091",
+    "src/services/ImageProviders.cpp": "2fad156aff85c80b0168aac01b72f5783f79d23c36b393ee85c532030338e389",
+    "src/serialization/SceneSerializer.cpp": "71a23b63f2fe910fd0bc69d5914ee2b10bdad7bb217c29150e6e494f4870fec6",
+    "prompt-modifier-0.2.9-electron-css-vite/types.ts": "7ba0b361f122e2862edea85bc3169d43c8a542ef4fd0f9bf41cb94dc734539c0"
+  }
+}

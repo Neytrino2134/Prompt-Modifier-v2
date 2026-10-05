@@ -1,5 +1,7 @@
 # Operation Jump #2 — checkpoint
 
+**Node audit override (2026-10-05):** [actual node state](../migration/node-recovery/AUDIT_RU.md) and [recovery plan](../migration/node-recovery/NODE_RECOVERY_PLAN.md) supersede any implication of full node parity. Comfy card/inspector exists after `41c9e11`, but selected endpoint execution, A/B/mask upload, complete multioutput projection, shared layout and modal cancellation/recovery ownership remain incomplete. Passing client protocol tests do not establish node UI parity.
+
 Date: 2026-10-05. Active checkout: `D:\Projects\Prompt-Modifier-v2`, branch `codex/operation-jump`.
 
 ## Current scope
@@ -89,4 +91,3 @@ Remaining boundaries: external file bytes are not yet snapshotted just because a
 - **Verification:** Release build succeeds cleanly; all **8 of 8 CTest suites** pass, including new contract tests covering factory creation, modal instantiation, serialization roundtrip, and React import.
 
 Next concrete slice: P08 (UI JSON conversion for workflow imports) / P09 (AI Image Editor node provider integration with Qwen image-edit bindings).
-
