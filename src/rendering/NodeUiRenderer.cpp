@@ -2,6 +2,9 @@
 #include "canvas/EditorCanvasPaging.h"
 #include "services/PreviewImageCache.h"
 #include "app/Application.h"
+#include "canvas/NodeLayout.h"
+#include "canvas/CanvasTextDocument.h"
+#include "canvas/CanvasTextController.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QFont>
@@ -21,7 +24,7 @@ void NodeUiRenderer::clearCache() {
     m_nodeVersions.clear();
 }
 
-static size_t computeContentHash(const Canvas::NodeEntity& node) {
+static size_t computeContentHash(const Canvas::NodeEntity& node, const Canvas::CanvasTextController* textController) {
     std::string s = std::to_string(node.getVersion()) + ":" +
                     (node.isCollapsed() ? "C1" : "C0") + ":" +
                     (node.isPinned() ? "P1" : "P0") + ":" +
@@ -34,6 +37,16 @@ static size_t computeContentHash(const Canvas::NodeEntity& node) {
                     node.getTitle() + ":" + node.getSubtitle() + ":" + node.getContentText() + ":" +
                     node.getImagePathA() + ":" + node.getImagePathB() + ":" + node.getOutputImagePath() + ":" +
                     node.getAspectRatio() + ":" + node.getResolution() + ":" + node.getModel();
+    if (textController && textController->getActiveNodeId() == node.getId()) {
+        const auto* session = textController->getSession();
+        if (session) {
+            s += ":TXT:" + session->fieldKey + ":" +
+                 std::to_string(session->cursorPosition) + ":" +
+                 std::to_string(session->anchorPosition) + ":" +
+                 (session->caretVisible ? "V1" : "V0") + ":" +
+                 std::to_string(session->scrollY);
+        }
+    }
     for (const auto& [k, v] : node.getProperties()) {
         s += ";" + k + "=" + v;
     }
@@ -50,11 +63,12 @@ ID3D11ShaderResourceView* NodeUiRenderer::getNodeTexture(
     const std::shared_ptr<Canvas::NodeEntity>& node,
     TextureManager* textureManager,
     bool isSelected,
-    bool isHovered
+    bool isHovered,
+    const Canvas::CanvasTextController* textController
 ) {
     if (!node || !textureManager) return nullptr;
 
-    size_t contentHash = computeContentHash(*node);
+    size_t contentHash = computeContentHash(*node, textController);
     int w = static_cast<int>(std::max(32.0f, node->getBounds().width));
     int h = static_cast<int>(std::max(32.0f, node->getBounds().height));
 
@@ -69,7 +83,7 @@ ID3D11ShaderResourceView* NodeUiRenderer::getNodeTexture(
     }
 
     // Render node card to QImage
-    QImage img = renderNodeImage(*node, isSelected, isHovered);
+    QImage img = renderNodeImage(*node, isSelected, isHovered, textController);
     if (img.isNull()) return textureManager->getPlaceholderSRV();
 
     return textureManager->createTextureRGBA(
@@ -79,6 +93,52 @@ ID3D11ShaderResourceView* NodeUiRenderer::getNodeTexture(
         img.height(),
         false
     );
+}
+
+static void renderNodeTextField(
+    QPainter& p,
+    const Canvas::NodeEntity& node,
+    const std::string& fieldKey,
+    const Canvas::CanvasTextController* textController
+) {
+    auto fieldOpt = Canvas::NodeLayout::findTextField(node, fieldKey);
+    if (!fieldOpt) return;
+    const auto& spec = *fieldOpt;
+
+    bool isActive = textController && textController->isFieldActive(node.getId(), fieldKey);
+    const auto* session = isActive ? textController->getSession() : nullptr;
+
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+
+    // Background & Border
+    p.setPen(QPen(isActive ? spec.focusedBorderColor : spec.borderColor, isActive ? 1.2 : 1.0));
+    p.setBrush(spec.backgroundColor);
+    p.drawRoundedRect(spec.bounds, spec.borderRadius, spec.borderRadius);
+
+    // Text & Caret
+    if (session) {
+        const_cast<Canvas::CanvasTextDocument&>(session->doc).draw(
+            &p,
+            spec.innerRect(),
+            session->cursorPosition,
+            session->anchorPosition,
+            session->caretVisible,
+            session->scrollY
+        );
+    } else {
+        Canvas::CanvasTextDocument doc;
+        QString text;
+        if (fieldKey == "instructions") {
+            text = QString::fromStdString(node.getProperty("instructions", ""));
+        } else {
+            text = QString::fromStdString(node.getContentText());
+        }
+        doc.setup(spec, text);
+        doc.draw(&p, spec.innerRect(), -1, -1, false, 0.0f);
+    }
+
+    p.restore();
 }
 
 static QFont makeNodeFont(float pointSize, QFont::Weight weight = QFont::Normal) {
@@ -241,7 +301,12 @@ static void drawImageActionBar(QPainter& p, const QRectF& imgContainer, int hove
     p.restore();
 }
 
-QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSelected, bool isHovered) {
+QImage NodeUiRenderer::renderNodeImage(
+    const Canvas::NodeEntity& node,
+    bool isSelected,
+    bool isHovered,
+    const Canvas::CanvasTextController* textController
+) {
     // 4.0x supersampling for high-DPI retina rendering with Direct3D GPU mipmaps - razor sharp at 300% zoom
     const float scale = 4.0f;
     int w = static_cast<int>(std::max(32.0f, node.getBounds().width) * scale);
@@ -462,25 +527,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             p.drawLine(QPointF(rx, contentY + 10), QPointF(rx, contentY + 16));
 
             // Multiline Text Area Box
-            float textY = contentY + libH + 6.0f;
-            float textH = contentH - libH - 8.0f;
-            QRectF textContainer(10, textY, contentW, textH);
-            p.setPen(node.isTextEditing() ? Qt::NoPen : QPen(QColor(30, 41, 59), 1.0));
-            p.setBrush(QColor(15, 21, 32));
-            p.drawRoundedRect(textContainer, 5.0, 5.0);
-
-            // Text Content (suppressed while interactive inline editor is active to avoid ghosting/echo)
-            if (!node.isTextEditing()) {
-                p.setFont(makeNodeFont(9.5f, QFont::Normal));
-                QString txt = QString::fromStdString(node.getContentText());
-                if (txt.isEmpty()) {
-                    p.setPen(QColor(100, 116, 139));
-                    txt = "Type your notes here...";
-                } else {
-                    p.setPen(QColor(248, 250, 252));
-                }
-                p.drawText(textContainer.adjusted(8, 8, -8, -8), Qt::AlignTop | Qt::AlignLeft | Qt::TextWordWrap, txt);
-            }
+            renderNodeTextField(p, node, "content", textController);
             break;
         }
 
@@ -1269,24 +1316,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             p.setPen(QColor(148, 163, 184));
             p.drawText(QRectF(leftX + leftW - 22.0f, promptHdrY, 18.0f, promptHdrH), Qt::AlignCenter, "🗑️");
 
-            float promptInputY = promptHdrY + promptHdrH + 4.0f;
-            float promptInputH = std::max(50.0f, (contentY + contentH) - promptInputY);
-            QRectF promptInputBox(leftX, promptInputY, leftW, promptInputH);
-            p.setPen(node.isTextEditing() ? QPen(QColor(139, 92, 246), 1.2) : QPen(QColor(51, 65, 85), 1.0));
-            p.setBrush(QColor(15, 21, 32));
-            p.drawRoundedRect(promptInputBox, 5.0, 5.0);
-
-            if (!node.isTextEditing()) {
-                p.setFont(makeNodeFont(8.0f));
-                QString pTxt = QString::fromStdString(node.getContentText());
-                if (pTxt.isEmpty()) {
-                    p.setPen(QColor(100, 116, 139));
-                    pTxt = "Add to or edit the prompt...";
-                } else {
-                    p.setPen(QColor(248, 250, 252));
-                }
-                p.drawText(promptInputBox.adjusted(8, 6, -8, -6), Qt::AlignTop | Qt::AlignLeft | Qt::TextWordWrap, pTxt);
-            }
+            renderNodeTextField(p, node, "content", textController);
 
             // ==========================================
             // RIGHT PANE (OUTPUT PANEL & CONTROLS)
@@ -1664,22 +1694,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             }
 
             // 2. Prompt Text Area Box
-            QRectF promptContainer(10, promptBoxY, contentW, promptBoxH);
-            p.setPen(node.isTextEditing() ? Qt::NoPen : QPen(QColor(51, 65, 85), 1.0));
-            p.setBrush(QColor(15, 21, 32));
-            p.drawRoundedRect(promptContainer, 6.0, 6.0);
-
-            if (!node.isTextEditing()) {
-                p.setFont(makeNodeFont(8.5f));
-                QString pTxt = QString::fromStdString(node.getContentText());
-                if (pTxt.isEmpty()) {
-                    p.setPen(QColor(100, 116, 139));
-                    pTxt = "Enter prompt here...";
-                } else {
-                    p.setPen(QColor(248, 250, 252));
-                }
-                p.drawText(promptContainer.adjusted(8, 6, -8, -6), Qt::AlignTop | Qt::AlignLeft | Qt::TextWordWrap, pTxt);
-            }
+            renderNodeTextField(p, node, "content", textController);
 
             // 3. Generation Model Field
             p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
@@ -1824,19 +1839,20 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity& node, bool isSe
             break;
         }
 
-        default: {
-            QRectF defRect(10, contentY, contentW, contentH);
-            p.setPen(QPen(node.isTextEditing() ? QColor(56, 189, 248) : QColor(47, 59, 82), 1.0));
-            p.setBrush(QColor(15, 21, 32));
-            p.drawRoundedRect(defRect, 5.0, 5.0);
+        case Canvas::NodeKind::Note: {
+            renderNodeTextField(p, node, "content", textController);
+            break;
+        }
 
-            if (!node.isTextEditing()) {
-                p.setFont(makeNodeFont(8.5f));
-                p.setPen(QColor(226, 232, 240));
-                QString txt = QString::fromStdString(node.getContentText());
-                if (txt.isEmpty()) txt = QString::fromStdString(node.getSubtitle());
-                p.drawText(defRect.adjusted(8, 8, -8, -8), Qt::AlignTop | Qt::AlignLeft | Qt::TextWordWrap, txt);
-            }
+        case Canvas::NodeKind::PromptProcessor:
+        case Canvas::NodeKind::VideoPromptProcessor: {
+            renderNodeTextField(p, node, "content", textController);
+            renderNodeTextField(p, node, "instructions", textController);
+            break;
+        }
+
+        default: {
+            renderNodeTextField(p, node, "content", textController);
             break;
         }
     }

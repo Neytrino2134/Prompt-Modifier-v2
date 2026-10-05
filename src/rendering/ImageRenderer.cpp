@@ -49,7 +49,8 @@ void ImageRenderer::render(
     Canvas::EntityId hoveredNodeId,
     const std::string& hoveredPortId,
     const std::vector<SmartGuide>* smartGuides,
-    const std::vector<GlassOverlay>* glassOverlays
+    const std::vector<GlassOverlay>* glassOverlays,
+    const Canvas::CanvasTextController* textController
 ) {
     if (!m_initialized || viewportWidth <= 0 || viewportHeight <= 0) return;
 
@@ -92,7 +93,7 @@ void ImageRenderer::render(
     }
 
     // 4. Render visible entities (images, nodes) and their grouped ports in Z-order
-    renderEntities(scene, camera, viewportWidth, viewportHeight, hoveredNodeId, hoveredPortId);
+    renderEntities(scene, camera, viewportWidth, viewportHeight, hoveredNodeId, hoveredPortId, textController);
 
     // 5. Render marquee selection if active
     if (marqueeBox) {
@@ -141,7 +142,8 @@ void ImageRenderer::renderEntities(
     float viewportWidth,
     float viewportHeight,
     Canvas::EntityId hoveredNodeId,
-    const std::string& hoveredPortId
+    const std::string& hoveredPortId,
+    const Canvas::CanvasTextController* textController
 ) {
     ID3D11DeviceContext* ctx = m_device->getContext();
 
@@ -186,21 +188,26 @@ void ImageRenderer::renderEntities(
         } else {
             auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
             if (node) {
-                renderNode(node, entity->isSelected());
+                renderNode(node, entity->isSelected(), textController);
                 renderNodePorts(node, hoveredNodeId, hoveredPortId);
             }
         }
     }
 }
 
-void ImageRenderer::renderNode(const std::shared_ptr<Canvas::NodeEntity>& node, bool isSelected) {
+void ImageRenderer::renderNode(
+    const std::shared_ptr<Canvas::NodeEntity>& node,
+    bool isSelected,
+    const Canvas::CanvasTextController* textController
+) {
     if (!node) return;
 
     ID3D11ShaderResourceView* nodeSrv = m_nodeUiRenderer.getNodeTexture(
         node,
         m_textureManager,
         isSelected,
-        node->isHovered()
+        node->isHovered(),
+        textController
     );
 
     if (!nodeSrv) {

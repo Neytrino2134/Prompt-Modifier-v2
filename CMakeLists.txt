@@ -91,6 +91,12 @@ set(SOURCES
     src/canvas/CanvasScene.cpp
     src/canvas/SpatialIndex.h
     src/canvas/SpatialIndex.cpp
+    src/canvas/NodeLayout.h
+    src/canvas/NodeLayout.cpp
+    src/canvas/CanvasTextDocument.h
+    src/canvas/CanvasTextDocument.cpp
+    src/canvas/CanvasTextController.h
+    src/canvas/CanvasTextController.cpp
     src/canvas/CanvasWidget.h
     src/canvas/CanvasWidget.cpp
     src/rendering/D3D11Device.h
@@ -193,6 +199,21 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME batch_http_protocol COMMAND BatchProtocolTests)
     set_tests_properties(batch_http_protocol PROPERTIES TIMEOUT 30 ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_executable(InNodeTextEditorTests tests/InNodeTextEditorTests.cpp
+        src/canvas/NodeLayout.cpp src/canvas/NodeLayout.h
+        src/canvas/CanvasTextDocument.cpp src/canvas/CanvasTextDocument.h
+        src/canvas/CanvasTextController.cpp src/canvas/CanvasTextController.h
+        src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp src/canvas/NodeEntity.cpp
+        src/canvas/NodeFactory.cpp src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
+        src/canvas/SpatialIndex.cpp)
+    target_include_directories(InNodeTextEditorTests PRIVATE src)
+    target_link_libraries(InNodeTextEditorTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
+    if(MSVC)
+        target_compile_options(InNodeTextEditorTests PRIVATE /utf-8)
+        target_compile_definitions(InNodeTextEditorTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    endif()
+    add_test(NAME in_node_text_editor COMMAND InNodeTextEditorTests)
+    set_tests_properties(in_node_text_editor PROPERTIES TIMEOUT 30 ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
     add_test(NAME native_workspace_smoke COMMAND PromptModifier2 --smoke-test)
     set_tests_properties(native_workspace_smoke PROPERTIES TIMEOUT 30)
     set_tests_properties(generation_queue_lifecycle PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")

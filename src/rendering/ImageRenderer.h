@@ -57,7 +57,8 @@ public:
         Canvas::EntityId hoveredNodeId = 0,
         const std::string& hoveredPortId = "",
         const std::vector<SmartGuide>* smartGuides = nullptr,
-        const std::vector<GlassOverlay>* glassOverlays = nullptr
+        const std::vector<GlassOverlay>* glassOverlays = nullptr,
+        const Canvas::CanvasTextController* textController = nullptr
     );
 
     const RenderStats& getStats() const { return m_stats; }
@@ -69,8 +70,8 @@ public:
 
 private:
     void renderGrid(const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight);
-    void renderEntities(const Canvas::CanvasScene& scene, const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight, Canvas::EntityId hoveredNodeId, const std::string& hoveredPortId);
-    void renderNode(const std::shared_ptr<Canvas::NodeEntity>& node, bool isSelected);
+    void renderEntities(const Canvas::CanvasScene& scene, const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight, Canvas::EntityId hoveredNodeId, const std::string& hoveredPortId, const Canvas::CanvasTextController* textController = nullptr);
+    void renderNode(const std::shared_ptr<Canvas::NodeEntity>& node, bool isSelected, const Canvas::CanvasTextController* textController = nullptr);
     void renderNodePorts(const std::shared_ptr<Canvas::NodeEntity>& node, Canvas::EntityId hoveredNodeId, const std::string& hoveredPortId);
     void renderMarquee(const Canvas::Rect& marquee, const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight);
     void renderSmartGuides(const std::vector<SmartGuide>& guides, const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight);

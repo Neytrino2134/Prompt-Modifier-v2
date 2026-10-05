@@ -1,0 +1,130 @@
+#include <cassert>
+#include <iostream>
+#include <QApplication>
+#include "canvas/CanvasScene.h"
+#include "canvas/NodeFactory.h"
+#include "canvas/NodeLayout.h"
+#include "canvas/CanvasTextDocument.h"
+#include "canvas/CanvasTextController.h"
+
+void testNodeLayoutGeometry() {
+    std::cout << "[Test] testNodeLayoutGeometry..." << std::endl;
+    auto nodeText = Canvas::NodeFactory::createTextInputNode(1, 0.0f, 0.0f, "Hello Canvas Text");
+    auto fields = Canvas::NodeLayout::getTextFields(*nodeText);
+    assert(fields.size() == 1);
+    assert(fields[0].fieldKey == "content");
+    assert(fields[0].bounds.width() > 100.0f);
+    assert(fields[0].bounds.height() > 50.0f);
+
+    // Hit test inside content field
+    auto hit = Canvas::NodeLayout::hitTestTextField(*nodeText, QPointF(fields[0].bounds.center()));
+    assert(hit.has_value());
+    assert(hit->fieldKey == "content");
+
+    // Hit test in header (should be nullopt)
+    auto hitHdr = Canvas::NodeLayout::hitTestTextField(*nodeText, QPointF(10.0f, 10.0f));
+    assert(!hitHdr.has_value());
+
+    // ImageEditor node layout
+    auto nodeEditor = Canvas::NodeFactory::createImageEditorNode(2, 0.0f, 0.0f);
+    auto editorFields = Canvas::NodeLayout::getTextFields(*nodeEditor);
+    assert(editorFields.size() == 1);
+    assert(editorFields[0].fieldKey == "content");
+
+    // PromptProcessor node layout (2 fields: content & instructions)
+    auto nodeProc = Canvas::NodeFactory::createPromptProcessorNode(3, 0.0f, 0.0f);
+    auto procFields = Canvas::NodeLayout::getTextFields(*nodeProc);
+    assert(procFields.size() == 2);
+    assert(procFields[0].fieldKey == "content");
+    assert(procFields[1].fieldKey == "instructions");
+
+    std::cout << "  -> PASSED" << std::endl;
+}
+
+void testCanvasTextDocumentMetrics() {
+    std::cout << "[Test] testCanvasTextDocumentMetrics..." << std::endl;
+    Canvas::NodeTextFieldSpec spec;
+    spec.fieldKey = "content";
+    spec.bounds = QRectF(10, 50, 300, 150);
+    spec.font = QFont("Segoe UI", 10);
+    spec.padding = QMarginsF(8, 8, 8, 8);
+    spec.multiline = true;
+
+    Canvas::CanvasTextDocument doc;
+    doc.setup(spec, "Line 1: The quick brown fox\nLine 2: jumps over the lazy dog");
+
+    assert(doc.toPlainText() == "Line 1: The quick brown fox\nLine 2: jumps over the lazy dog");
+    assert(doc.documentHeight() > 20.0f);
+
+    // Cursor rect test
+    QRectF r0 = doc.cursorRect(0);
+    assert(r0.isValid());
+    assert(r0.top() >= 0.0f);
+
+    // Hit test test
+    int pos0 = doc.hitTest(QPointF(2, 2));
+    assert(pos0 == 0);
+
+    std::cout << "  -> PASSED" << std::endl;
+}
+
+void testCanvasTextControllerInteraction() {
+    std::cout << "[Test] testCanvasTextControllerInteraction..." << std::endl;
+    Canvas::CanvasScene scene;
+    auto node = Canvas::NodeFactory::createTextInputNode(10, 100.0f, 100.0f, "Initial prompt text");
+    scene.addEntity(node);
+
+    Canvas::CanvasTextController controller;
+    assert(!controller.isActive());
+
+    // Start editing
+    bool ok = controller.startEditing(scene, 10, "content");
+    assert(ok);
+    assert(controller.isActive());
+    assert(controller.getActiveNodeId() == 10);
+    assert(controller.getActiveFieldKey() == "content");
+
+    // Select all
+    controller.selectAll();
+    const auto* session = controller.getSession();
+    assert(session != nullptr);
+    assert(session->cursorPosition == session->doc.toPlainText().length());
+    assert(session->anchorPosition == 0);
+
+    // Type new text
+    QKeyEvent keyEventA(QEvent::KeyPress, Qt::Key_A, Qt::NoModifier, "A");
+    controller.handleKeyPress(scene, &keyEventA);
+
+    assert(node->getContentText() == "A");
+
+    // Type more characters
+    QKeyEvent keyEventB(QEvent::KeyPress, Qt::Key_B, Qt::NoModifier, "B");
+    controller.handleKeyPress(scene, &keyEventB);
+    QKeyEvent keyEventC(QEvent::KeyPress, Qt::Key_C, Qt::NoModifier, "C");
+    controller.handleKeyPress(scene, &keyEventC);
+
+    assert(node->getContentText() == "ABC");
+
+    // Backspace
+    QKeyEvent keyBack(QEvent::KeyPress, Qt::Key_Backspace, Qt::NoModifier);
+    controller.handleKeyPress(scene, &keyBack);
+    assert(node->getContentText() == "AB");
+
+    // Finish editing
+    controller.finishEditing(scene);
+    assert(!controller.isActive());
+    assert(node->getContentText() == "AB");
+
+    std::cout << "  -> PASSED" << std::endl;
+}
+
+int main(int argc, char* argv[]) {
+    QApplication app(argc, argv);
+
+    testNodeLayoutGeometry();
+    testCanvasTextDocumentMetrics();
+    testCanvasTextControllerInteraction();
+
+    std::cout << "All In-Node Text Editor tests PASSED successfully!" << std::endl;
+    return 0;
+}

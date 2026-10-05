@@ -1,0 +1,519 @@
+#include "CanvasTextController.h"
+#include <QApplication>
+#include <QClipboard>
+#include <QTextBlock>
+#include <algorithm>
+
+namespace Canvas {
+
+const std::string CanvasTextController::s_emptyString = "";
+
+CanvasTextController::CanvasTextController(QObject* parent)
+    : QObject(parent)
+{
+    connect(&m_blinkTimer, &QTimer::timeout, this, &CanvasTextController::onBlinkTimeout);
+}
+
+CanvasTextController::~CanvasTextController() {
+    m_blinkTimer.stop();
+}
+
+bool CanvasTextController::startEditing(
+    CanvasScene& scene,
+    EntityId nodeId,
+    const std::string& fieldKey,
+    const QPointF& clickPosInNode
+) {
+    auto entity = scene.getEntity(nodeId);
+    auto node = std::dynamic_pointer_cast<NodeEntity>(entity);
+    if (!node || node->isCollapsed()) return false;
+
+    auto fieldOpt = NodeLayout::findTextField(*node, fieldKey);
+    if (!fieldOpt) return false;
+
+    if (m_session && (m_session->nodeId != nodeId || m_session->fieldKey != fieldKey)) {
+        finishEditing(scene);
+    }
+
+    ActiveTextSession s;
+    s.nodeId = nodeId;
+    s.fieldKey = fieldKey;
+    s.spec = *fieldOpt;
+
+    QString initialText;
+    if (fieldKey == "instructions") {
+        initialText = QString::fromStdString(node->getProperty("instructions", ""));
+    } else {
+        initialText = QString::fromStdString(node->getContentText());
+    }
+
+    s.doc.setup(s.spec, initialText);
+
+    if (clickPosInNode.x() >= 0 && clickPosInNode.y() >= 0) {
+        QPointF innerPoint = clickPosInNode - s.spec.innerRect().topLeft() + QPointF(0, s.scrollY);
+        int pos = s.doc.hitTest(innerPoint);
+        s.cursorPosition = pos;
+        s.anchorPosition = pos;
+    } else {
+        int len = s.doc.toPlainText().length();
+        s.cursorPosition = len;
+        s.anchorPosition = len;
+    }
+
+    s.caretVisible = true;
+    m_session = std::move(s);
+    m_blinkTimer.start(500);
+
+    node->setTextEditing(true);
+    node->markDirty();
+
+    emit editingStarted(nodeId, fieldKey);
+    emit redrawNeeded();
+    return true;
+}
+
+void CanvasTextController::finishEditing(CanvasScene& scene) {
+    if (!m_session) return;
+
+    EntityId nid = m_session->nodeId;
+    std::string fkey = m_session->fieldKey;
+
+    flushToNode(scene);
+
+    auto entity = scene.getEntity(nid);
+    auto node = std::dynamic_pointer_cast<NodeEntity>(entity);
+    if (node) {
+        node->setTextEditing(false);
+        node->markDirty();
+    }
+
+    m_blinkTimer.stop();
+    m_session.reset();
+
+    emit editingFinished(nid, fkey);
+    emit redrawNeeded();
+}
+
+void CanvasTextController::cancelEditing() {
+    if (!m_session) return;
+    EntityId nid = m_session->nodeId;
+    std::string fkey = m_session->fieldKey;
+    m_blinkTimer.stop();
+    m_session.reset();
+    emit editingFinished(nid, fkey);
+    emit redrawNeeded();
+}
+
+void CanvasTextController::flushToNode(CanvasScene& scene) {
+    if (!m_session) return;
+
+    auto entity = scene.getEntity(m_session->nodeId);
+    auto node = std::dynamic_pointer_cast<NodeEntity>(entity);
+    if (!node) return;
+
+    QString currentText = m_session->doc.toPlainText();
+    if (m_session->fieldKey == "instructions") {
+        node->setProperty("instructions", currentText.toStdString());
+    } else {
+        node->setContentText(currentText.toStdString());
+    }
+    node->markDirty();
+    emit textChanged(m_session->nodeId, m_session->fieldKey, currentText);
+}
+
+void CanvasTextController::updateFieldWidth(float width) {
+    if (m_session) {
+        m_session->doc.setDocumentWidth(width);
+    }
+}
+
+void CanvasTextController::onBlinkTimeout() {
+    if (m_session) {
+        m_session->caretVisible = !m_session->caretVisible;
+        emit redrawNeeded();
+    }
+}
+
+void CanvasTextController::ensureCursorVisible() {
+    if (!m_session) return;
+    QRectF cr = m_session->doc.cursorRect(m_session->cursorPosition);
+    float viewH = static_cast<float>(m_session->spec.innerRect().height());
+    if (cr.bottom() > m_session->scrollY + viewH) {
+        m_session->scrollY = static_cast<float>(cr.bottom() - viewH + 4.0);
+    } else if (cr.top() < m_session->scrollY) {
+        m_session->scrollY = std::max(0.0f, static_cast<float>(cr.top() - 4.0));
+    }
+}
+
+void CanvasTextController::applyTextModification(
+    CanvasScene& scene,
+    const std::function<void(QTextCursor&)>& editAction
+) {
+    if (!m_session || m_session->spec.readOnly) return;
+
+    QTextDocument* doc = m_session->doc.getDocument();
+    if (!doc) return;
+
+    QTextCursor cur(doc);
+    cur.setPosition(m_session->anchorPosition);
+    cur.setPosition(m_session->cursorPosition, QTextCursor::KeepAnchor);
+
+    editAction(cur);
+
+    m_session->cursorPosition = cur.position();
+    m_session->anchorPosition = cur.position();
+    m_session->caretVisible = true;
+    m_blinkTimer.start(500);
+
+    ensureCursorVisible();
+    flushToNode(scene);
+    emit redrawNeeded();
+}
+
+bool CanvasTextController::handleMousePress(
+    CanvasScene& scene,
+    EntityId clickedNodeId,
+    const QPointF& nodeLocalPos,
+    Qt::MouseButton button,
+    Qt::KeyboardModifiers modifiers
+) {
+    if (button != Qt::LeftButton) return false;
+
+    auto entity = scene.getEntity(clickedNodeId);
+    auto node = std::dynamic_pointer_cast<NodeEntity>(entity);
+    if (!node) {
+        if (m_session) finishEditing(scene);
+        return false;
+    }
+
+    auto hitField = NodeLayout::hitTestTextField(*node, nodeLocalPos);
+    if (!hitField) {
+        if (m_session) finishEditing(scene);
+        return false;
+    }
+
+    // Click inside a field
+    if (!m_session || m_session->nodeId != clickedNodeId || m_session->fieldKey != hitField->fieldKey) {
+        startEditing(scene, clickedNodeId, hitField->fieldKey, nodeLocalPos);
+        m_session->isSelecting = true;
+        return true;
+    }
+
+    // Already editing this field -> move cursor and setup selection
+    QPointF innerPoint = nodeLocalPos - m_session->spec.innerRect().topLeft() + QPointF(0, m_session->scrollY);
+    int pos = m_session->doc.hitTest(innerPoint);
+
+    if (modifiers & Qt::ShiftModifier) {
+        m_session->cursorPosition = pos;
+    } else {
+        m_session->cursorPosition = pos;
+        m_session->anchorPosition = pos;
+    }
+
+    m_session->isSelecting = true;
+    m_session->caretVisible = true;
+    m_blinkTimer.start(500);
+    ensureCursorVisible();
+    emit redrawNeeded();
+    return true;
+}
+
+bool CanvasTextController::handleMouseMove(const QPointF& nodeLocalPos, Qt::MouseButtons buttons) {
+    if (!m_session || !m_session->isSelecting || !(buttons & Qt::LeftButton)) return false;
+
+    QPointF innerPoint = nodeLocalPos - m_session->spec.innerRect().topLeft() + QPointF(0, m_session->scrollY);
+    int pos = m_session->doc.hitTest(innerPoint);
+
+    if (pos != m_session->cursorPosition) {
+        m_session->cursorPosition = pos;
+        m_session->caretVisible = true;
+        ensureCursorVisible();
+        emit redrawNeeded();
+    }
+    return true;
+}
+
+bool CanvasTextController::handleMouseRelease(const QPointF& /*nodeLocalPos*/, Qt::MouseButton button) {
+    if (m_session && button == Qt::LeftButton && m_session->isSelecting) {
+        m_session->isSelecting = false;
+        return true;
+    }
+    return false;
+}
+
+bool CanvasTextController::handleMouseDoubleClick(const QPointF& nodeLocalPos) {
+    if (!m_session) return false;
+
+    QPointF innerPoint = nodeLocalPos - m_session->spec.innerRect().topLeft() + QPointF(0, m_session->scrollY);
+    int pos = m_session->doc.hitTest(innerPoint);
+
+    QTextDocument* doc = m_session->doc.getDocument();
+    if (!doc) return false;
+
+    QTextCursor cur(doc);
+    cur.setPosition(pos);
+    cur.select(QTextCursor::WordUnderCursor);
+
+    m_session->anchorPosition = cur.anchor();
+    m_session->cursorPosition = cur.position();
+    m_session->caretVisible = true;
+    emit redrawNeeded();
+    return true;
+}
+
+bool CanvasTextController::handleMouseTripleClick(const QPointF& nodeLocalPos) {
+    if (!m_session) return false;
+
+    QPointF innerPoint = nodeLocalPos - m_session->spec.innerRect().topLeft() + QPointF(0, m_session->scrollY);
+    int pos = m_session->doc.hitTest(innerPoint);
+
+    QTextDocument* doc = m_session->doc.getDocument();
+    if (!doc) return false;
+
+    QTextCursor cur(doc);
+    cur.setPosition(pos);
+    cur.select(QTextCursor::BlockUnderCursor);
+
+    m_session->anchorPosition = cur.anchor();
+    m_session->cursorPosition = cur.position();
+    m_session->caretVisible = true;
+    emit redrawNeeded();
+    return true;
+}
+
+bool CanvasTextController::handleWheel(EntityId nodeId, const QPointF& nodeLocalPos, float deltaY) {
+    if (!m_session || m_session->nodeId != nodeId) return false;
+
+    if (m_session->spec.bounds.contains(nodeLocalPos)) {
+        float maxScroll = std::max(0.0f, m_session->doc.documentHeight() - static_cast<float>(m_session->spec.innerRect().height()));
+        float newScroll = std::clamp(m_session->scrollY - (deltaY * 0.5f), 0.0f, maxScroll);
+        if (std::abs(newScroll - m_session->scrollY) > 0.5f) {
+            m_session->scrollY = newScroll;
+            emit redrawNeeded();
+            return true;
+        }
+    }
+    return false;
+}
+
+bool CanvasTextController::handleKeyPress(CanvasScene& scene, QKeyEvent* event) {
+    if (!m_session) return false;
+
+    int key = event->key();
+    Qt::KeyboardModifiers mods = event->modifiers();
+
+    // 1. Select All (Ctrl+A)
+    if (key == Qt::Key_A && (mods & Qt::ControlModifier)) {
+        selectAll();
+        return true;
+    }
+
+    // 2. Copy (Ctrl+C)
+    if (key == Qt::Key_C && (mods & Qt::ControlModifier)) {
+        copySelection();
+        return true;
+    }
+
+    // 3. Cut (Ctrl+X)
+    if (key == Qt::Key_X && (mods & Qt::ControlModifier)) {
+        cutSelection(scene);
+        return true;
+    }
+
+    // 4. Paste (Ctrl+V)
+    if (key == Qt::Key_V && (mods & Qt::ControlModifier)) {
+        pasteFromClipboard(scene);
+        return true;
+    }
+
+    // 5. Undo (Ctrl+Z)
+    if (key == Qt::Key_Z && (mods & Qt::ControlModifier) && !(mods & Qt::ShiftModifier)) {
+        if (m_session->doc.getDocument()) {
+            m_session->doc.getDocument()->undo();
+            int len = m_session->doc.toPlainText().length();
+            m_session->cursorPosition = std::min(m_session->cursorPosition, len);
+            m_session->anchorPosition = m_session->cursorPosition;
+            flushToNode(scene);
+            emit redrawNeeded();
+        }
+        return true;
+    }
+
+    // 6. Redo (Ctrl+Y or Ctrl+Shift+Z)
+    if ((key == Qt::Key_Y && (mods & Qt::ControlModifier)) || (key == Qt::Key_Z && (mods & (Qt::ControlModifier | Qt::ShiftModifier)) == (Qt::ControlModifier | Qt::ShiftModifier))) {
+        if (m_session->doc.getDocument()) {
+            m_session->doc.getDocument()->redo();
+            int len = m_session->doc.toPlainText().length();
+            m_session->cursorPosition = std::min(m_session->cursorPosition, len);
+            m_session->anchorPosition = m_session->cursorPosition;
+            flushToNode(scene);
+            emit redrawNeeded();
+        }
+        return true;
+    }
+
+    // 7. Escape -> Finish editing
+    if (key == Qt::Key_Escape) {
+        finishEditing(scene);
+        return true;
+    }
+
+    // 8. Backspace
+    if (key == Qt::Key_Backspace) {
+        applyTextModification(scene, [&](QTextCursor& cur) {
+            if (m_session->cursorPosition != m_session->anchorPosition) {
+                cur.removeSelectedText();
+            } else {
+                cur.deletePreviousChar();
+            }
+        });
+        return true;
+    }
+
+    // 9. Delete
+    if (key == Qt::Key_Delete) {
+        applyTextModification(scene, [&](QTextCursor& cur) {
+            if (m_session->cursorPosition != m_session->anchorPosition) {
+                cur.removeSelectedText();
+            } else {
+                cur.deleteChar();
+            }
+        });
+        return true;
+    }
+
+    // 10. Enter / Return
+    if (key == Qt::Key_Return || key == Qt::Key_Enter) {
+        if (m_session->spec.multiline && !(mods & Qt::ControlModifier)) {
+            applyTextModification(scene, [](QTextCursor& cur) {
+                cur.insertText("\n");
+            });
+        } else {
+            finishEditing(scene);
+        }
+        return true;
+    }
+
+    // 11. Tab
+    if (key == Qt::Key_Tab) {
+        if (m_session->spec.multiline) {
+            applyTextModification(scene, [](QTextCursor& cur) {
+                cur.insertText("    ");
+            });
+            return true;
+        } else {
+            finishEditing(scene);
+            return true;
+        }
+    }
+
+    // 12. Arrow Navigation (Left, Right, Up, Down, Home, End)
+    QTextDocument* doc = m_session->doc.getDocument();
+    if (doc) {
+        QTextCursor cur(doc);
+        cur.setPosition(m_session->cursorPosition);
+        QTextCursor::MoveMode mode = (mods & Qt::ShiftModifier) ? QTextCursor::KeepAnchor : QTextCursor::MoveAnchor;
+
+        bool handled = false;
+        if (key == Qt::Key_Left) {
+            if (mods & Qt::ControlModifier) cur.movePosition(QTextCursor::PreviousWord, mode);
+            else cur.movePosition(QTextCursor::Left, mode);
+            handled = true;
+        } else if (key == Qt::Key_Right) {
+            if (mods & Qt::ControlModifier) cur.movePosition(QTextCursor::NextWord, mode);
+            else cur.movePosition(QTextCursor::Right, mode);
+            handled = true;
+        } else if (key == Qt::Key_Up) {
+            cur.movePosition(QTextCursor::Up, mode);
+            handled = true;
+        } else if (key == Qt::Key_Down) {
+            cur.movePosition(QTextCursor::Down, mode);
+            handled = true;
+        } else if (key == Qt::Key_Home) {
+            if (mods & Qt::ControlModifier) cur.movePosition(QTextCursor::Start, mode);
+            else cur.movePosition(QTextCursor::StartOfLine, mode);
+            handled = true;
+        } else if (key == Qt::Key_End) {
+            if (mods & Qt::ControlModifier) cur.movePosition(QTextCursor::End, mode);
+            else cur.movePosition(QTextCursor::EndOfLine, mode);
+            handled = true;
+        }
+
+        if (handled) {
+            m_session->cursorPosition = cur.position();
+            if (!(mods & Qt::ShiftModifier)) {
+                m_session->anchorPosition = cur.position();
+            }
+            m_session->caretVisible = true;
+            m_blinkTimer.start(500);
+            ensureCursorVisible();
+            emit redrawNeeded();
+            return true;
+        }
+    }
+
+    // 13. Printable Text input
+    QString txt = event->text();
+    if (!txt.isEmpty() && txt.at(0).isPrint()) {
+        applyTextModification(scene, [&txt](QTextCursor& cur) {
+            cur.insertText(txt);
+        });
+        return true;
+    }
+
+    return false;
+}
+
+bool CanvasTextController::handleInputMethod(CanvasScene& scene, QInputMethodEvent* event) {
+    if (!m_session) return false;
+
+    QString commit = event->commitString();
+    if (!commit.isEmpty()) {
+        applyTextModification(scene, [&commit](QTextCursor& cur) {
+            cur.insertText(commit);
+        });
+    }
+
+    m_session->preeditText = event->preeditString();
+    emit redrawNeeded();
+    return true;
+}
+
+void CanvasTextController::copySelection() const {
+    if (!m_session) return;
+    int p1 = std::min(m_session->cursorPosition, m_session->anchorPosition);
+    int p2 = std::max(m_session->cursorPosition, m_session->anchorPosition);
+    if (p1 == p2) return;
+
+    QString full = m_session->doc.toPlainText();
+    QString sel = full.mid(p1, p2 - p1);
+    QApplication::clipboard()->setText(sel);
+}
+
+void CanvasTextController::cutSelection(CanvasScene& scene) {
+    if (!m_session) return;
+    copySelection();
+    applyTextModification(scene, [](QTextCursor& cur) {
+        cur.removeSelectedText();
+    });
+}
+
+void CanvasTextController::pasteFromClipboard(CanvasScene& scene) {
+    if (!m_session) return;
+    QString txt = QApplication::clipboard()->text();
+    if (txt.isEmpty()) return;
+
+    applyTextModification(scene, [&txt](QTextCursor& cur) {
+        cur.insertText(txt);
+    });
+}
+
+void CanvasTextController::selectAll() {
+    if (!m_session) return;
+    m_session->anchorPosition = 0;
+    m_session->cursorPosition = m_session->doc.toPlainText().length();
+    m_session->caretVisible = true;
+    emit redrawNeeded();
+}
+
+} // namespace Canvas

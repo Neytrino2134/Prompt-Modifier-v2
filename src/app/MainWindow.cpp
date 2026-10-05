@@ -885,6 +885,7 @@ void MainWindow::onOpenProject() {
 }
 
 void MainWindow::onSaveProject() {
+    if (m_canvasWidget) m_canvasWidget->finishInNodeTextEdit();
     QString selected;
     auto path=QFileDialog::getSaveFileName(this,"Save Project / Canvas",m_projectPath.isEmpty()?"project.pmpx":m_projectPath,"Native project (*.pmpx);;Native canvas (*.pmcx)",&selected);
     if(path.isEmpty()) return;
@@ -1127,6 +1128,7 @@ void MainWindow::onExportCanvasImage() {
 
 void MainWindow::onAutosaveTick() {
     if (!m_canvasWidget) return;
+    m_canvasWidget->getTextController().flushToNode(m_canvasWidget->getScene());
     QString autoDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/PromptModifier2/Autosave";
     QDir().mkpath(autoDir);
     QString autoPath = autoDir + "/session_autosave.pmpx";
@@ -1136,6 +1138,7 @@ void MainWindow::onAutosaveTick() {
 
 void MainWindow::onTabSwitched(const QString& tid) {
     if (tid == m_activeTabId) return;
+    if (m_canvasWidget) m_canvasWidget->finishInNodeTextEdit();
     Services::GraphExecutionEngine::instance().cancelExecution();
 
     // 1. Save current active tab state
@@ -1169,6 +1172,7 @@ void MainWindow::onTabSwitched(const QString& tid) {
 }
 
 void MainWindow::onTabAdded() {
+    if (m_canvasWidget) m_canvasWidget->finishInNodeTextEdit();
     QString tid = "tab_"+QUuid::createUuid().toString(QUuid::WithoutBraces);
     QString tname = QString("Canvas %1").arg(m_tabCounter++);
 

@@ -14,6 +14,8 @@
 
 #include "CanvasCamera.h"
 #include "CanvasScene.h"
+#include "CanvasTextController.h"
+#include "NodeLayout.h"
 #include "../app/LeftToolsPanel.h"
 #include "../rendering/D3D11Device.h"
 #include "../rendering/ShaderManager.h"
@@ -52,6 +54,12 @@ public:
         DistributeHorizontally,
         DistributeVertically
     };
+
+    Canvas::CanvasTextController& getTextController() { return m_textController; }
+    const Canvas::CanvasTextController& getTextController() const { return m_textController; }
+
+    void startInNodeTextEdit(const std::shared_ptr<Canvas::NodeEntity>& node, const std::string& fieldKey = "content", const QPointF& clickPosInNode = QPointF(-1, -1));
+    void finishInNodeTextEdit();
 
     void alignSelectedNodes(NodeAlignMode mode);
     void importImageFiles(const QStringList& filePaths, const Canvas::Point2D& centerWorldPos);
@@ -118,6 +126,8 @@ protected:
     void dragMoveEvent(QDragMoveEvent* event) override;
     void dropEvent(QDropEvent* event) override;
     bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
+    void inputMethodEvent(QInputMethodEvent* event) override;
+    QVariant inputMethodQuery(Qt::InputMethodQuery query) const override;
 
 private slots:
     void onRenderTick();
@@ -130,6 +140,7 @@ private:
     // Core Canvas components
     Canvas::CanvasCamera m_camera;
     Canvas::CanvasScene m_scene;
+    Canvas::CanvasTextController m_textController;
     Commands::CommandHistory m_commandHistory;
 
     // Rendering subsystems
@@ -202,13 +213,9 @@ private:
     Canvas::Point2D m_cropDragStartWorldPos{0.0f, 0.0f};
     QRectF m_cropInitialBounds{0.0f, 0.0f, 1.0f, 1.0f};
 
-    // Single-click inline text editing
-    QPlainTextEdit* m_inlineEditor{nullptr};
-    Canvas::EntityId m_editingNodeId{0};
+    // In-node text editing methods
     void startInlineTextEdit(const std::shared_ptr<Canvas::NodeEntity>& node);
     void finishInlineTextEdit();
-    void updateInlineEditorGeometry();
-    bool eventFilter(QObject* watched, QEvent* event) override;
 
     // Node interactive menus & actions
     void showModelSelectionMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos);

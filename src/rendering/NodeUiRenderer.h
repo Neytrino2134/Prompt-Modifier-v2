@@ -6,6 +6,10 @@
 #include <memory>
 #include <unordered_map>
 
+namespace Canvas {
+class CanvasTextController;
+}
+
 namespace Rendering {
 
 class NodeUiRenderer {
@@ -17,13 +21,19 @@ public:
         const std::shared_ptr<Canvas::NodeEntity>& node,
         TextureManager* textureManager,
         bool isSelected,
-        bool isHovered
+        bool isHovered,
+        const Canvas::CanvasTextController* textController = nullptr
     );
 
     void invalidateNode(Canvas::EntityId id);
     void clearCache();
 
-    QImage renderNodeImage(const Canvas::NodeEntity& node, bool isSelected = false, bool isHovered = false);
+    QImage renderNodeImage(
+        const Canvas::NodeEntity& node,
+        bool isSelected = false,
+        bool isHovered = false,
+        const Canvas::CanvasTextController* textController = nullptr
+    );
 
 private:
     struct NodeRenderCacheKey {
