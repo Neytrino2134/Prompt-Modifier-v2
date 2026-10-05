@@ -1,5 +1,7 @@
 # Native Node Recovery and Complete Parity Plan
 
+Execution started as **Operation Jump #3**. Current implementation evidence and remaining work: [checkpoint](../../operation-jump-3/STATUS.md). The first Comfy routing/lifecycle slice is verified; R01/R02 remain partial and no node receives full parity from this slice.
+
 Date: 2026-10-05. Workspace: `D:\Projects\Prompt-Modifier-v2`. Source: the React/Electron folder within this workspace. Baseline: `41c9e11`. This plan supersedes completion claims for node migration in older plans/status documents. Those documents remain useful as requirements, not as completion evidence.
 
 ## Objective and scope

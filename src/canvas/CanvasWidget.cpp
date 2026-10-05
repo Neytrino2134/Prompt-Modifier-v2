@@ -3285,7 +3285,7 @@ void CanvasWidget::openThreeDViewerForNode(std::shared_ptr<Canvas::NodeEntity> n
 
 void CanvasWidget::openComfyWorkflowModalForNode(std::shared_ptr<Canvas::NodeEntity> node) {
     if (!node) return;
-    auto* dlg = new UI::ComfyWorkflowModal(node, this);
+    auto* dlg = new UI::ComfyWorkflowModal(node, this, m_documentId+":"+QString::number(node->getId()));
     dlg->setAttribute(Qt::WA_DeleteOnClose);
     connect(dlg, &QDialog::accepted, this, [this, node]() {
         m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());

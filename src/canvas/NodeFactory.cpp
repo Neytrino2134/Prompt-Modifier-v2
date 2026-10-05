@@ -485,14 +485,14 @@ std::shared_ptr<NodeEntity> NodeFactory::createComfyWorkflowNode(EntityId id, fl
         Rect{x, y, 340.0f, 280.0f},
         DirectX::XMFLOAT4{0.11f, 0.38f, 0.30f, 1.0f}
     );
-    node->setContentText("Execute local ComfyUI workflow JSON with custom parameter bindings");
+    node->setContentText("");
     node->setProperty("comfy_server_url", "http://127.0.0.1:8188");
     node->setProperty("comfy_workflow_name", "");
     node->setProperty("comfy_workflow_json", "");
     node->setProperty("comfy_output_nodes", "");
     node->setProperty("comfy_prompt_binding_node", "");
     node->setProperty("comfy_prompt_binding_input", "");
-    node->setProperty("comfy_use_workflow_prompt", "false");
+    node->setProperty("comfy_use_workflow_prompt", "true");
     node->setProperty("comfy_status", "idle");
     node->setProperty("comfy_error", "");
 

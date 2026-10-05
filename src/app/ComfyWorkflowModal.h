@@ -27,7 +27,8 @@ class ComfyWorkflowModal : public QDialog {
 public:
     explicit ComfyWorkflowModal(
         std::shared_ptr<Canvas::NodeEntity> node,
-        QWidget* parent = nullptr
+        QWidget* parent = nullptr,
+        const QString& owner = {}
     );
     ~ComfyWorkflowModal() override = default;
 
@@ -50,10 +51,12 @@ private:
     void updatePreviewImage(const QString& path);
     void updateWorkflowSummary();
     void setRunningState(bool running);
+    void syncTaskState();
 
     std::shared_ptr<Canvas::NodeEntity> m_node;
     QNetworkAccessManager m_network;
     QString m_activeTaskId;
+    QString m_owner;
     QString m_currentOutputPath;
 
     // UI Widgets

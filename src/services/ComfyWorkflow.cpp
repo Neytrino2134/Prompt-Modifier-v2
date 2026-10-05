@@ -55,6 +55,44 @@ bool ComfyWorkflow::bind(QJsonObject* graph,const ComfyBinding& binding,const QJ
     inputs[binding.input]=value;node["inputs"]=inputs;(*graph)[binding.nodeId]=node;
     if(error)error->clear();return true;
 }
+bool ComfyWorkflow::endpoint(const QString& text,QUrl* normalized,QString* error) {
+    QUrl url(text.trimmed(),QUrl::StrictMode);
+    if(!url.isValid() || (url.scheme()!="http" && url.scheme()!="https") || url.host().isEmpty()
+       || !url.userInfo().isEmpty() || url.hasQuery() || url.hasFragment())
+        return fail(error,"Comfy server requires an HTTP(S) URL without credentials, query or fragment.");
+    url.setScheme(url.scheme().toLower());url.setHost(url.host().toLower());
+    if((url.scheme()=="http" && url.port()==80) || (url.scheme()=="https" && url.port()==443))url.setPort(-1);
+    url=url.adjusted(QUrl::NormalizePathSegments);
+    auto path=url.path();if(!path.endsWith('/'))path+='/';url.setPath(path);
+    if(normalized)*normalized=url;if(error)error->clear();return true;
+}
+QStringList ComfyWorkflow::outputNodes(const QJsonObject& graph) {
+    QStringList outputs;for(auto it=graph.begin();it!=graph.end();++it){
+        const auto type=it.value().toObject()["class_type"].toString();
+        if(type=="SaveImage" || type=="SaveImageAdvanced" || type=="PreviewImage")outputs<<it.key();
+    }return outputs;
+}
+bool ComfyWorkflow::prepare(ImageRequest* request,const QJsonObject& graph,QStringList outputs,
+                           const QString& serverUrl,bool internalPrompt,const ComfyBinding& promptBinding,QString* error) {
+    if(!request)return fail(error,"Missing Comfy request.");
+    if(!validate(graph,error))return false;
+    QUrl url;if(!endpoint(serverUrl,&url,error))return false;
+    outputs.removeDuplicates();if(outputs.isEmpty())outputs=outputNodes(graph);
+    if(outputs.isEmpty())return fail(error,"Select at least one image output node.");
+    for(const auto& id:outputs)if(!graph.contains(id))return fail(error,"Output node not found: "+id);
+    if(!internalPrompt){
+        if(promptBinding.nodeId.trimmed().isEmpty() || promptBinding.input.trimmed().isEmpty())
+            return fail(error,"External prompt mode requires a target node and input. Select internal prompt explicitly to keep the workflow prompt.");
+        auto copy=graph;const auto node=graph[promptBinding.nodeId].toObject();
+        if(!node["inputs"].toObject()[promptBinding.input].isString())return fail(error,"Prompt binding must target a text literal.");
+        if(!bind(&copy,promptBinding,request->prompt,error))return false;
+    }
+    request->provider="comfy-local";
+    request->providerOptions={{"workflow",graph},{"outputNodes",QJsonArray::fromStringList(outputs)},
+        {"serverUrl",url.toString(QUrl::FullyEncoded)},{"useWorkflowPrompt",internalPrompt}};
+    if(!internalPrompt)request->providerOptions["promptBinding"]=QJsonObject{{"nodeId",promptBinding.nodeId},{"input",promptBinding.input}};
+    if(error)error->clear();return true;
+}
 QStringList ComfyWorkflow::classes(const QJsonObject& graph) {
     QSet<QString> result;for(auto node:graph)result.insert(node.toObject()["class_type"].toString());
     auto list=result.values();list.sort();return list;

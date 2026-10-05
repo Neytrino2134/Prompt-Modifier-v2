@@ -4,6 +4,7 @@
 #include "TripoClient.h"
 #include "ImageEditorPlan.h"
 #include "ImageExecutionService.h"
+#include "ComfyWorkflow.h"
 #include <QUuid>
 #include <queue>
 #include <set>
@@ -156,6 +157,9 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
     QString incomingText = QString::fromStdString(config->getContentText());
     QString incomingImage = QString::fromStdString(config->getImagePathA());
     QStringList incomingImages;if(!incomingImage.isEmpty())incomingImages<<incomingImage;
+    QStringList comfyImages=incomingImages;
+    const auto comfyImageB=QString::fromStdString(config->getImagePathB());if(!comfyImageB.isEmpty())comfyImages<<comfyImageB;
+    QString comfyMask=QString::fromStdString(config->getProperty("comfy_mask_path",""));
     PortValue relayValue;bool hasRelayValue=false;
 
     EditorInputs editorInputs;
@@ -173,6 +177,11 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 else {node->setContentText(outVal.toStdString());config->setContentText(outVal.toStdString());}
             } else if (conn->getDataType() == Canvas::PortDataType::Image || (conn->getDataType()==Canvas::PortDataType::Any && value.isImages())) {
                 const auto allImgs=value.imagePaths();
+                if(config->getKind()==Canvas::NodeKind::ComfyWorkflow) {
+                    if(conn->getToPortId()=="in_mask")comfyMask=allImgs.value(0);
+                    else comfyImages<<allImgs;
+                    continue;
+                }
                 if(config->getKind()==Canvas::NodeKind::ImageEditor){auto& paths=conn->getToPortId()=="in_image_b"?editorInputs.imagesB:editorInputs.imagesA;paths<<allImgs;continue;}
                 const auto firstImg=allImgs.value(0);
                 if(config->getKind()==Canvas::NodeKind::ThreeDGenerator && conn->getToPortId()!="in_prompt"){const auto key="threed_"+conn->getToPortId().substr(3)+"_path";node->setProperty(key,firstImg.toStdString());config->setProperty(key,firstImg.toStdString());continue;}
@@ -530,57 +539,22 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
             }
         );
     } else if (kind == Canvas::NodeKind::ComfyWorkflow) {
-        std::string wfJsonStr = config->getProperty("comfy_workflow_json", "");
-        QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(wfJsonStr));
-        QJsonObject graph = doc.object();
-        if (graph.isEmpty()) {
-            m_isRunning = false; m_completion = {};
-            const QString message = "ComfyUI Workflow has no valid API JSON loaded: " + title;
-            emit stepCompleted(title, false); emit pipelineFinished(false, message);
-            if (onComplete) onComplete(false, message); return;
-        }
-
-        QString outNodesStr = QString::fromStdString(config->getProperty("comfy_output_nodes", ""));
-        QStringList outputNodes = outNodesStr.split(QRegularExpression("[,;\\s]+"), Qt::SkipEmptyParts);
-        if (outputNodes.isEmpty()) {
-            for (auto it = graph.begin(); it != graph.end(); ++it) {
-                QString cls = it.value().toObject()["class_type"].toString();
-                if (cls == "SaveImage" || cls == "SaveImageAdvanced") outputNodes.append(it.key());
-            }
-        }
-        if (outputNodes.isEmpty()) {
-            m_isRunning = false; m_completion = {};
-            const QString message = "No ComfyUI output node specified: " + title;
-            emit stepCompleted(title, false); emit pipelineFinished(false, message);
-            if (onComplete) onComplete(false, message); return;
-        }
-
         ImageRequest request;
-        request.provider = "comfy-local";
-        request.prompt = incomingText.isEmpty() ? QString::fromStdString(config->getContentText()) : incomingText;
-        request.nodeTitle = title;
-        request.owner = m_documentId + ":" + QString::number(nodeId);
-        request.generationToken = QUuid::createUuid().toString(QUuid::WithoutBraces);
-        node->setProperty("generation_token", request.generationToken.toStdString());
-        node->setProperty("comfy_status", "running");
-        node->setProperty("comfy_error", "");
-
-        QJsonObject providerOpts;
-        providerOpts["workflow"] = graph;
-        providerOpts["outputNodes"] = QJsonArray::fromStringList(outputNodes);
-
-        bool useWfPrompt = config->getProperty("comfy_use_workflow_prompt", "false") == "true";
-        QString promptNode = QString::fromStdString(config->getProperty("comfy_prompt_binding_node", ""));
-        QString promptInput = QString::fromStdString(config->getProperty("comfy_prompt_binding_input", ""));
-        if (!useWfPrompt && !promptNode.isEmpty() && !promptInput.isEmpty()) {
-            QJsonObject binding;
-            binding["nodeId"] = promptNode;
-            binding["input"] = promptInput;
-            providerOpts["promptBinding"] = binding;
-        } else {
-            providerOpts["useWorkflowPrompt"] = true;
+        request.prompt=incomingText;
+        request.nodeTitle=title;request.owner=m_documentId+":"+QString::number(nodeId);
+        request.generationToken=QUuid::createUuid().toString(QUuid::WithoutBraces);
+        request.images=comfyImages;request.maskPath=comfyMask;
+        QJsonObject graph;QString error;
+        const auto outputs=QString::fromStdString(config->getProperty("comfy_output_nodes","")).split(QRegularExpression("[,;\\s]+"),Qt::SkipEmptyParts);
+        const ComfyBinding binding{QString::fromStdString(config->getProperty("comfy_prompt_binding_node","")),QString::fromStdString(config->getProperty("comfy_prompt_binding_input",""))};
+        if(!ComfyWorkflow::parseApi(QByteArray::fromStdString(config->getProperty("comfy_workflow_json","")),&graph,&error)
+           || !ComfyWorkflow::prepare(&request,graph,outputs,QString::fromStdString(config->getProperty("comfy_server_url","http://127.0.0.1:8188")),
+               config->getProperty("comfy_use_workflow_prompt","false")=="true",binding,&error)) {
+            m_isRunning=false;m_completion={};node->setProperty("comfy_status","failed");node->setProperty("comfy_error",error.toStdString());
+            emit stepCompleted(title,false);emit pipelineFinished(false,error);if(onComplete)onComplete(false,error);return;
         }
-        request.providerOptions = providerOpts;
+        node->setProperty("generation_token",request.generationToken.toStdString());
+        node->setProperty("comfy_status","running");node->setProperty("comfy_error","");
 
         m_activeImageTask = ImageExecutionService::instance().submit(request,
             [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion, weak=std::weak_ptr<Canvas::NodeEntity>(node), generationToken=request.generationToken](bool success, const QString& savedPath, const QString& error) {
@@ -590,7 +564,7 @@ void GraphExecutionEngine::processNextNode(Canvas::CanvasScene& scene, size_t in
                 if (!valid || !success) {
                     m_isRunning = false; m_completion = {};
                     if (origin) {
-                        origin->setProperty("comfy_status", "failed");
+                        origin->setProperty("comfy_status", error=="Cancelled"?"cancelled":"failed");
                         origin->setProperty("comfy_error", error.toStdString());
                     }
                     const QString message = !valid ? "Generation origin changed during execution." : ("Node failed: " + title + ". " + error);

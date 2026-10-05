@@ -206,7 +206,7 @@ if(BUILD_TESTING)
         target_compile_options(GenerationQueueTests PRIVATE /utf-8)
     endif()
     add_test(NAME generation_queue_lifecycle COMMAND GenerationQueueTests)
-    add_executable(ImageContractTests tests/ImageContractTests.cpp
+    add_executable(ImageContractTests tests/ImageContractTests.cpp src/canvas/NodeLayout.cpp
         ${IMAGE_EXECUTION_SOURCES}
         ${COMFY_PROVIDER_SOURCES} src/services/ComfyClient.cpp src/services/ComfyClient.h src/services/ComfyWorkflow.cpp src/core/assets/AssetStore.cpp
         src/services/PromptLibrary.cpp src/services/PromptLibrary.h

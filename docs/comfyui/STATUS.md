@@ -1,5 +1,7 @@
 # Operation Jump #2 — checkpoint
 
+**Continued in Operation Jump #3:** [execution checkpoint](../operation-jump-3/STATUS.md). Selected endpoint execution, common prompt/output validation, Comfy text-field overlap and inspector cancellation/window lifetime were repaired in the first slice. Upload A/B/mask, all-output projection, full recovery UI and node parity remain incomplete.
+
 **Node audit override (2026-10-05):** [actual node state](../migration/node-recovery/AUDIT_RU.md) and [recovery plan](../migration/node-recovery/NODE_RECOVERY_PLAN.md) supersede any implication of full node parity. Comfy card/inspector exists after `41c9e11`, but selected endpoint execution, A/B/mask upload, complete multioutput projection, shared layout and modal cancellation/recovery ownership remain incomplete. Passing client protocol tests do not establish node UI parity.
 
 Date: 2026-10-05. Active checkout: `D:\Projects\Prompt-Modifier-v2`, branch `codex/operation-jump`.

@@ -142,6 +142,7 @@ std::vector<NodeTextFieldSpec> NodeLayout::getTextFields(const NodeEntity& node)
         case NodeKind::ImageInput:
         case NodeKind::ImageViewer:
         case NodeKind::MediaViewer:
+        case NodeKind::ComfyWorkflow:
         case NodeKind::RerouteDot:
             // These nodes do not have primary text input areas in the body
             break;

@@ -24,7 +24,8 @@ namespace UI {
 
 ComfyWorkflowModal::ComfyWorkflowModal(
     std::shared_ptr<Canvas::NodeEntity> node,
-    QWidget* parent
+    QWidget* parent,
+    const QString& owner
 ) : QDialog(parent), m_node(std::move(node)) {
     setWindowTitle("ComfyUI Workflow Inspector & Runner");
     resize(1000, 720);
@@ -53,8 +54,16 @@ ComfyWorkflowModal::ComfyWorkflowModal(
         "QTabBar::tab:selected { background-color: #1e293b; color: #38bdf8; border-bottom: 2px solid #38bdf8; }"
     );
 
+    m_owner=owner;
+    if(m_owner.isEmpty() && m_node){
+        auto identity=m_node->getProperty("comfy_origin_id","");
+        if(identity.empty()){identity=QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();m_node->setProperty("comfy_origin_id",identity);}
+        m_owner="node:"+QString::fromStdString(identity);
+    }
     setupUi();
     loadFromNode();
+    connect(&Services::GenerationQueue::instance(),&Services::GenerationQueue::changed,this,&ComfyWorkflowModal::syncTaskState);
+    syncTaskState();
 }
 
 void ComfyWorkflowModal::setupUi() {
@@ -310,9 +319,7 @@ void ComfyWorkflowModal::saveToNode() {
     m_node->setProperty("comfy_prompt_binding_input", m_promptInputEdit->text().trimmed().toStdString());
     m_node->setProperty("comfy_use_workflow_prompt", m_useWorkflowPromptCheck->isChecked() ? "true" : "false");
 
-    if (!m_customPromptEdit->toPlainText().isEmpty()) {
-        m_node->setContentText(m_customPromptEdit->toPlainText().toStdString());
-    }
+    m_node->setContentText(m_customPromptEdit->toPlainText().toStdString());
     if (!m_currentOutputPath.isEmpty()) {
         m_node->setOutputImagePath(m_currentOutputPath.toStdString());
         m_node->addHistoryOutput(m_currentOutputPath.toStdString());
@@ -326,15 +333,19 @@ void ComfyWorkflowModal::onApplyAndClose() {
 }
 
 void ComfyWorkflowModal::onTestConnection() {
-    QString urlStr = m_serverUrlEdit->text().trimmed();
-    if (!urlStr.endsWith('/')) urlStr += '/';
-    QUrl url(urlStr + "system_stats");
+    QUrl endpoint;QString validationError;
+    if(!Services::ComfyWorkflow::endpoint(m_serverUrlEdit->text(),&endpoint,&validationError)){
+        m_serverStatusLabel->setText(validationError);return;
+    }
+    const auto url=endpoint.resolved(QUrl("system_stats"));
 
     m_serverStatusLabel->setText("Testing connection...");
     m_serverStatusLabel->setStyleSheet("color: #38bdf8; font-weight: 600;");
 
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+    request.setTransferTimeout(30000);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::SameOriginRedirectPolicy);
 
     QNetworkReply* reply = m_network.get(request);
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
@@ -430,14 +441,7 @@ void ComfyWorkflowModal::onAutoDetectOutputs() {
     QString error;
     if (!Services::ComfyWorkflow::parseApi(bytes, &graph, &error)) return;
 
-    QStringList outputNodeIds;
-    for (auto it = graph.begin(); it != graph.end(); ++it) {
-        QJsonObject nodeObj = it.value().toObject();
-        QString classType = nodeObj["class_type"].toString();
-        if (classType == "SaveImage" || classType == "SaveImageAdvanced" || classType == "PreviewImage") {
-            outputNodeIds.append(it.key());
-        }
-    }
+    const auto outputNodeIds=Services::ComfyWorkflow::outputNodes(graph);
 
     if (!outputNodeIds.isEmpty()) {
         m_outputNodesEdit->setText(outputNodeIds.join(", "));
@@ -481,7 +485,30 @@ void ComfyWorkflowModal::setRunningState(bool running) {
     }
 }
 
+void ComfyWorkflowModal::syncTaskState() {
+    const auto& tasks=Services::GenerationQueue::instance().tasks();
+    for(const auto& task:tasks){
+        if(m_activeTaskId.isEmpty()){
+            if(task.owner!=m_owner || Services::GenerationQueue::terminal(task.state))continue;
+            m_activeTaskId=task.id;
+        }
+        if(task.id!=m_activeTaskId)continue;
+        const bool terminal=Services::GenerationQueue::terminal(task.state);
+        setRunningState(!terminal);
+        m_statusBadgeLabel->setText(Services::GenerationQueue::stateName(task.state));
+        m_stopBtn->setEnabled(!terminal && task.state!=Services::TaskState::Cancelling);
+        if(terminal){
+            m_activeTaskId.clear();
+            if(task.state==Services::TaskState::Completed)updatePreviewImage(task.output);
+            if(!task.error.isEmpty()){m_errorLabel->setText(task.error);m_errorLabel->show();}
+        }
+        return;
+    }
+}
+
 void ComfyWorkflowModal::onRunWorkflow() {
+    syncTaskState();
+    if(!m_activeTaskId.isEmpty())return;
     QByteArray bytes = m_workflowJsonEdit->toPlainText().toUtf8();
     QJsonObject graph;
     QString error;
@@ -493,47 +520,33 @@ void ComfyWorkflowModal::onRunWorkflow() {
     }
 
     QStringList outNodes = m_outputNodesEdit->text().split(QRegularExpression("[,;\\s]+"), Qt::SkipEmptyParts);
-    if (outNodes.isEmpty()) {
-        m_errorLabel->setText("Please specify at least one Output Node ID (e.g. 461).");
-        m_errorLabel->show();
-        return;
-    }
-
-    m_errorLabel->hide();
-    setRunningState(true);
-
     Services::ImageRequest request;
-    request.provider = "comfy-local";
-    request.prompt = m_customPromptEdit->toPlainText();
-    request.nodeTitle = m_node ? QString::fromStdString(m_node->getTitle()) : "ComfyUI Workflow";
-    request.owner = "modal:" + QUuid::createUuid().toString(QUuid::WithoutBraces);
-    request.generationToken = QUuid::createUuid().toString(QUuid::WithoutBraces);
-
-    QJsonObject providerOpts;
-    providerOpts["workflow"] = graph;
-    providerOpts["outputNodes"] = QJsonArray::fromStringList(outNodes);
-
-    if (m_useWorkflowPromptCheck->isChecked()) {
-        providerOpts["useWorkflowPrompt"] = true;
-    } else {
-        QString promptNode = m_promptNodeEdit->text().trimmed();
-        QString promptInput = m_promptInputEdit->text().trimmed();
-        if (!promptNode.isEmpty() && !promptInput.isEmpty()) {
-            QJsonObject binding;
-            binding["nodeId"] = promptNode;
-            binding["input"] = promptInput;
-            providerOpts["promptBinding"] = binding;
-        } else {
-            providerOpts["useWorkflowPrompt"] = true;
-        }
+    request.prompt=m_customPromptEdit->toPlainText();request.nodeTitle=m_node?QString::fromStdString(m_node->getTitle()):"ComfyUI Workflow";
+    request.owner=m_owner;request.generationToken=QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const Services::ComfyBinding binding{m_promptNodeEdit->text().trimmed(),m_promptInputEdit->text().trimmed()};
+    if(!Services::ComfyWorkflow::prepare(&request,graph,outNodes,m_serverUrlEdit->text(),m_useWorkflowPromptCheck->isChecked(),binding,&error)){
+        m_errorLabel->setText(error);m_errorLabel->show();return;
     }
-    request.providerOptions = providerOpts;
-
+    if(m_node){
+        for(const auto& path:{m_node->getImagePathA(),m_node->getImagePathB()})if(!path.empty())request.images<<QString::fromStdString(path);
+        request.maskPath=QString::fromStdString(m_node->getProperty("comfy_mask_path",""));
+        m_node->setProperty("generation_token",request.generationToken.toStdString());
+        m_node->setProperty("comfy_status","running");m_node->setProperty("comfy_error","");
+    }
+    m_errorLabel->hide();setRunningState(true);
+    const auto weak=std::weak_ptr<Canvas::NodeEntity>(m_node);const auto token=request.generationToken;
     QPointer<ComfyWorkflowModal> guard(this);
     m_activeTaskId = Services::ImageExecutionService::instance().submit(
         request,
-        [guard](bool ok, const QString& savedPath, const QString& err) {
+        [guard,weak,token](bool ok, const QString& savedPath, const QString& err) {
+            auto origin=weak.lock();
+            if(origin && QString::fromStdString(origin->getProperty("generation_token",""))==token){
+                origin->setProperty("comfy_status",ok?"done":err=="Cancelled"?"cancelled":"failed");
+                origin->setProperty("comfy_error",err.toStdString());
+                if(ok){origin->setOutputImagePath(savedPath.toStdString());origin->addHistoryOutput(savedPath.toStdString());}
+            }
             if (!guard) return;
+            guard->m_activeTaskId.clear();
             guard->setRunningState(false);
             if (ok) {
                 guard->m_statusBadgeLabel->setText("Completed");
@@ -550,11 +563,13 @@ void ComfyWorkflowModal::onRunWorkflow() {
 }
 
 void ComfyWorkflowModal::onStopWorkflow() {
-    if (!m_activeTaskId.isEmpty()) {
-        Services::GenerationQueue::instance().cancel(m_activeTaskId);
-        m_activeTaskId.clear();
-    }
-    setRunningState(false);
+    if(m_activeTaskId.isEmpty())return;
+    const auto task=m_activeTaskId;
+    if(!Services::GenerationQueue::instance().cancel(task))return;
+    // Queued cancellation can complete synchronously. Do not overwrite its terminal badge.
+    if(m_activeTaskId.isEmpty())return;
+    setRunningState(true);m_stopBtn->setEnabled(false);
+    if(m_node)m_node->setProperty("comfy_status","cancelling");
     m_statusBadgeLabel->setText("Stopping...");
     m_statusBadgeLabel->setStyleSheet("background-color: #7f1d1d; color: #f87171; padding: 4px 10px; border-radius: 4px; font-weight: bold;");
 }

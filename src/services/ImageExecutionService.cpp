@@ -6,7 +6,11 @@ namespace Services {
 void ImageExecutionService::registerProvider(const QString& id,Dispatch dispatch,Normalize normalize,const QString& resourceGroup,bool awaitCancellation) {
     m_providers.insert(id,{std::move(dispatch),std::move(normalize),resourceGroup,awaitCancellation});
 }
+void ImageExecutionService::registerResolver(const QString& id,Resolve resolve) { m_resolvers.insert(id,std::move(resolve)); }
 QString ImageExecutionService::submit(ImageRequest request,GenerationQueue::Done done) {
+    QString resolutionError;
+    const auto resolver=m_resolvers.value(request.provider);
+    if(resolver && !resolver(request,resolutionError) && resolutionError.isEmpty())resolutionError="Provider profile resolution failed.";
     // Snapshot provider and request together; queued work never rereads UI/registry.
     const auto provider=m_providers.value(request.provider);
     if(provider.normalize)provider.normalize(request);
@@ -14,7 +18,8 @@ QString ImageExecutionService::submit(ImageRequest request,GenerationQueue::Done
     task.owner=request.owner;task.frame=request.frame;task.generationToken=request.generationToken;
     task.provider=request.provider;task.resourceGroup=provider.resourceGroup;
     task.kind=request.images.isEmpty()?"Image generation":(!request.maskPath.isEmpty()?"Masked editing":"Image editing");
-    return m_queue.enqueue(task,[provider,request](GenerationQueue::Done callback) {
+    return m_queue.enqueue(task,[provider,request,resolutionError](GenerationQueue::Done callback) {
+        if(!resolutionError.isEmpty()){callback(false,{},resolutionError);return GenerationQueue::Cancel{};}
         if(!provider.dispatch){callback(false,{},"Image provider is not registered: "+request.provider);return GenerationQueue::Cancel{};}
         return provider.dispatch(request,std::move(callback));
     },std::move(done),provider.awaitCancellation);

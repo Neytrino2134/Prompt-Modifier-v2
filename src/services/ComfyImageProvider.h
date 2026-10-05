@@ -21,4 +21,14 @@ private:
     ComfyClient m_client;
     QHash<QString,std::shared_ptr<Run>> m_runs;
 };
+// Resolve and snapshot an endpoint before queue admission. Profiles never retarget live clients.
+class ComfyProfileRegistry:public QObject {
+public:
+    ComfyProfileRegistry(ImageExecutionService& service,const QString& storageRoot,QObject* parent=nullptr);
+    bool resolve(ImageRequest& request,QString& error);
+private:
+    ImageExecutionService& m_service;
+    QString m_storageRoot;
+    QHash<QString,std::shared_ptr<ComfyImageProvider>> m_profiles;
+};
 }

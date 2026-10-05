@@ -2,6 +2,8 @@
 #include "ComfyWorkflow.h"
 #include <QJsonArray>
 #include <QFile>
+#include <QCryptographicHash>
+#include <QDir>
 namespace Services {
 ComfyImageProvider::ComfyImageProvider(ComfyOptions options,QObject* parent):QObject(parent),m_client(std::move(options),this) {
     connect(&m_client,&ComfyClient::cancellationRejected,this,&ComfyImageProvider::recoveryRequired);
@@ -76,5 +78,29 @@ GenerationQueue::Cancel ComfyImageProvider::dispatch(const ImageRequest& request
     });
     QPointer<ComfyImageProvider> guard(this);
     return [guard,run]{if(!guard || run->finished)return;run->cancelRequested=true;guard->requestCancel(run);};
+}
+}
+
+namespace Services {
+ComfyProfileRegistry::ComfyProfileRegistry(ImageExecutionService& service,const QString& storageRoot,QObject* parent)
+    :QObject(parent),m_service(service),m_storageRoot(storageRoot) {
+    QPointer<ComfyProfileRegistry> guard(this);
+    service.registerResolver("comfy-local",[guard](ImageRequest& request,QString& error){
+        if(!guard){error="Comfy profile registry unavailable.";return false;}return guard->resolve(request,error);
+    });
+}
+bool ComfyProfileRegistry::resolve(ImageRequest& request,QString& error) {
+    QUrl endpoint;if(!ComfyWorkflow::endpoint(request.providerOptions["serverUrl"].toString("http://127.0.0.1:8188/"),&endpoint,&error))return false;
+    const auto key=endpoint.toString(QUrl::FullyEncoded);
+    const auto digest=QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(),QCryptographicHash::Sha256).toHex());
+    const auto id="comfy-profile-"+digest;
+    if(!m_profiles.contains(key)){
+        ComfyOptions options;options.endpoint=endpoint;
+        const auto directory=QDir(m_storageRoot).filePath(key=="http://127.0.0.1:8188/"?"comfy-local":"comfy-profiles/"+digest);
+        options.journalPath=directory+"/jobs.json";options.outputDirectory=directory+"/originals";
+        auto profile=std::make_shared<ComfyImageProvider>(options);
+        profile->attach(m_service,id,"comfy-gpu-"+digest);m_profiles.insert(key,profile);
+    }
+    request.provider=id;request.providerOptions["serverUrl"]=key;error.clear();return true;
 }
 }

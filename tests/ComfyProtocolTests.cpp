@@ -168,6 +168,58 @@ int main(int argc,char** argv) {
             reconnected=true;const auto id=provider.client().jobs().keys().value(0);check(provider.resume(id),"reattach uncertain owned job");
             check(waitFor([&]{return done==1;}),"resumed job completed");check(server.count("/prompt")==posts+1,"recovery did not submit a duplicate");
         }
+        {
+            ImageRequest request;request.prompt="external text";QUrl url;
+            check(ComfyWorkflow::endpoint("HTTP://LOCALHOST:80/proxy",&url,&error) && url.toString()=="http://localhost/proxy/","endpoint normalization");
+            check(!ComfyWorkflow::endpoint("file:///tmp/comfy",&url,&error),"non HTTP endpoint rejected");
+            check(!ComfyWorkflow::endpoint("http://user:secret@localhost/",&url,&error),"credentials cannot enter profile identity");
+            check(!ComfyWorkflow::endpoint("http://localhost/?token=secret",&url,&error),"endpoint query rejected");
+            auto preview=graph;auto output=preview["461"].toObject();output["class_type"]="PreviewImage";preview["461"]=output;
+            check(ComfyWorkflow::outputNodes(preview)==QStringList{"461"},"PreviewImage autodetect must match graph and inspector");
+            check(!ComfyWorkflow::prepare(&request,graph,{},server.endpoint().toString(),false,{},&error),"external prompt must not silently fall back");
+            check(ComfyWorkflow::prepare(&request,graph,{},server.endpoint().toString(),false,{"459:474","prompt"},&error),"external prompt with nested ID");
+            check(request.providerOptions["serverUrl"].toString()==server.endpoint().toString() && request.providerOptions["outputNodes"].toArray()==QJsonArray{"461"},"shared request profile and output snapshot");
+            check(!ComfyWorkflow::prepare(&request,graph,{"missing"},server.endpoint().toString(),true,{},&error),"missing output rejection before submission");
+        }
+        {
+            Fixture first,second;
+            auto install=[&](Fixture& fixture){fixture.handle=[&](const Request& r)->Response {
+                if(r.path=="/system_stats")return json({{"system",QJsonObject{{"comfyui_version","fixture"}}}});
+                if(r.path.startsWith("/api/jobs/"))return json({{"error","Job not found"}},404);
+                if(r.path=="/prompt")return json({{"prompt_id",QJsonDocument::fromJson(r.body).object()["prompt_id"]}});
+                if(r.path.startsWith("/history/")){
+                    const auto id=QString::fromUtf8(r.path.mid(9));
+                    return json({{id,QJsonObject{{"status",QJsonObject{{"completed",true},{"status_str","success"}}},
+                        {"outputs",QJsonObject{{"461",QJsonObject{{"images",QJsonArray{QJsonObject{{"filename","image.png"},{"type","output"}}}}}}}}}}});
+                }
+                if(r.path.startsWith("/view?"))return {original};return json({},404);
+            };};install(first);install(second);
+            GenerationQueue queue(dir.filePath("profiles-queue.json"));ImageExecutionService service(queue);
+            ComfyProfileRegistry registry(service,dir.filePath("profiles"));ImageRequest a,b;
+            a.prompt="first prompt";b.prompt="second prompt";
+            check(ComfyWorkflow::prepare(&a,graph,{},first.endpoint().toString(),false,{"459:474","prompt"},&error),"first profile request");
+            check(ComfyWorkflow::prepare(&b,graph,{},second.endpoint().toString(),false,{"459:474","prompt"},&error),"second profile request");
+            int completed=0;service.submit(a,[&](bool ok,const QString&,const QString&){check(ok,"first endpoint execution");++completed;});
+            service.submit(b,[&](bool ok,const QString&,const QString&){check(ok,"second endpoint execution");++completed;});
+            a.providerOptions["serverUrl"]=second.endpoint().toString();
+            check(waitFor([&]{return completed==2;}),"both endpoint profiles completed");
+            check(first.count("/prompt")==1 && second.count("/prompt")==1,"selected endpoint must own exactly its submission");
+            check(queue.tasks()[0].provider!=queue.tasks()[1].provider && queue.tasks()[0].resourceGroup!=queue.tasks()[1].resourceGroup,"server profiles isolate scheduler admission");
+            auto verifyPrompt=[&](const Fixture& fixture,const QString& prompt){for(const auto& r:fixture.received)if(r.path=="/prompt")
+                check(QJsonDocument::fromJson(r.body).object()["prompt"].toObject()["459:474"].toObject()["inputs"].toObject()["prompt"].toString()==prompt,"queued endpoint/request snapshot drifted");};
+            verifyPrompt(first,"first prompt");verifyPrompt(second,"second prompt");
+            check(queue.history()[0].output!=queue.history()[1].output,"server original caches must be isolated");
+            ImageRequest equivalent=b;equivalent.providerOptions["serverUrl"]=second.endpoint().toString().chopped(1);QString resolveError;
+            check(registry.resolve(equivalent,resolveError) && equivalent.provider==queue.tasks()[1].provider,"trailing slash must reuse same profile");
+            ImageRequest invalidRequest=b;invalidRequest.providerOptions["serverUrl"]="bad endpoint";bool rejected=false;
+            service.submit(invalidRequest,[&](bool ok,const QString&,const QString& reason){rejected=!ok && reason.contains("HTTP(S)");});
+            check(waitFor([&]{return rejected;}),"profile resolution fails through task lifecycle");
+            check(second.count("/prompt")==1,"invalid endpoint cannot submit to previous server");
+            ImageRequest unsupported=b;unsupported.images<<"reference.png";bool unsupportedFailed=false;
+            service.submit(unsupported,[&](bool ok,const QString&,const QString& reason){unsupportedFailed=!ok && reason.contains("uploader");});
+            check(waitFor([&]{return unsupportedFailed;}),"references must fail explicitly until uploader exists");
+            check(second.count("/prompt")==1,"unsupported references cannot be silently dropped");
+        }
         std::cout<<"PASS: API workflows, binding safety, scoped cancellation, original downloads, journals and ambiguous submission\n";return 0;
     } catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<"\n";return 1;}
 }
