@@ -1,6 +1,28 @@
 # Operation Jump #3 — execution checkpoint
 
-## Current verified repair slice (2026-10-05)
+## Current checkpoint — R10/R11 audit repairs (2026-10-05)
+
+Implementation commits: `b46be0b` and `88dc4d4`.
+
+- Fixed reentrant Batch3D cancellation, stale callbacks and canvas ownership. A stopped/deleted origin cannot dispatch queued packs or cancel a different canvas's later batch.
+- Added immutable input snapshots, unique slice directories, custom divider geometry, stable pack deletion and stale-result invalidation after editing active pack views.
+- Added durable atomic batch checkpoints, remote task IDs, endpoint-checked recovery, GET-only resume and retries restricted to unfinished enabled packs. Poll transport errors remain interrupted rather than becoming automatic paid retries. Unknown submission outcomes require explicit remote verification.
+- BatchPrepare now executes local preparation/projection in the graph: per-view outputs, separate primary/image collection outputs, named multiview object, active model and last successful ZIP path. Graph evaluation does not implicitly start a paid 3D batch; the explicit Run/Resume action does. ThreeDViewer accepts/relays the model output.
+- Added scrolling, manual assignment/load/clear/rotate/flip/swap, grid/divider/gutter/bounds controls, pack deletion/duplication/range/failed selection, single-pack ZIP and checkpoint recovery. Secondary controls are currently exposed through in-node clicks and the node context menu, not pixel-identical React panes.
+- Slice All creates one pack per source. State edits have undo commands; network state is not replayed by undo. React embedded images are materialized for inputs, slices and pack views. Pasted nodes cannot overwrite the original node's checkpoint file.
+- ZIP respects muted views and React folder naming, writes full-resolution PNGs, aborts on missing/invalid sources and ZIP32 limits, and preserves an existing archive on failure.
+- History double-click opens all originals; an explicit action restores the request recipe's editor/provider/workflow/bindings/settings without starting execution. Previews use bounded caches.
+- Thumbnail cleanup runs at image-loader startup, uses an ownership index and exact quota accounting, skips foreign files/symlinks, and writes thumbnails/index atomically.
+
+Verification: Release build plus **8/8 suites passed in 7.30 s** at implementation commit `88dc4d4`; `git diff --check` clean. New behavior coverage includes mocked two-slot batch execution, cancel, immutable input bytes, durable checkpoint, no-POST resume, partial failure/retry without repeating successes, ZIP content/mutes/failure atomicity, divider/slice identity, cache ownership/quota, named graph image/model outputs, React inline assets, recipe restoration, and populated clipboard round-trip for BatchPrepare/ThreeDViewer/ThreeDGenerator with a Model3D edge.
+
+Executable: `D:\Projects\Prompt-Modifier-v2\build-jump2\PromptModifier2.exe`.
+Detailed findings/fixes/file manifest: [R10_R11_AUDIT_FIXES.md](R10_R11_AUDIT_FIXES.md).
+
+**Remaining:** real cloud Tripo acceptance; visual/DPI/hit-region acceptance; complete source action-ledger parity; full R02 Comfy recovery UI; R11 common queue/rebuild/recovery, unknown-field/document and comprehensive undo acceptance. R10/R11 are not declared globally complete. D01-D04 remain deferred.
+
+
+## Earlier repair slice (2026-10-05; superseded by the current checkpoint)
 
 This section supersedes earlier full-parity completion labels below.
 - Existing unverified R08 changes preserved in checkpoint `922a547` before repairs.
@@ -117,12 +139,12 @@ This section supersedes earlier full-parity completion labels below.
 | R07 | Executable Comfy node request repaired; complete mask/semantic-tool/mode parity and visual acceptance remain |
 | R08 | Frame subdivision/naming/presets, grid selected-cell filtering, multi-source gallery lightbox, shared transforms and per-file settings completed and tested |
 | R09 | ThreeDGenerator inline slots/parameters/status, ThreeDViewer node, embedded GlbModelLoader renderer, Model3D port contracts, and tests completed |
-| R10 | BatchPrepare typed packs, 4-column layout, view slicing/assignment, 3D batch execution, and ZIP export completed and tested |
-| R11 | Request recipes, multioutput history actions, thumbnail previews, bounded cache cleanup, and clipboard round-trip completed and tested |
+| R10 | Audit defects repaired; mocked lifecycle and asset/graph/clipboard contracts pass. Full visual/action-ledger and real Tripo acceptance remain |
+| R11 | History/cache/clipboard defects repaired. Common recovery UI, full document/unknown-field/undo acceptance and queue/rebuild parity remain |
 | R12 | Full source/native visual/DPI/performance/end-to-end acceptance remains |
 | D01–D04 | Character/Pose, video, scripts and games remain deferred by user |
 
-Next: Milestone R12 (visual, DPI scaling, and end-to-end performance acceptance). Passing 8 suites does not establish full React parity.
+Next: close remaining source action-ledger and common recovery/document contracts, then R12 visual/DPI/end-to-end acceptance. Passing 8 suites does not establish full React parity.
 
 ---
 
@@ -168,21 +190,4 @@ All 8 suites passed (6.70 seconds real time):
 Build location: `D:\Projects\Prompt-Modifier-v2\build-jump2\PromptModifier2.exe`.
 Git commit: `905e461`.
 
-## Remaining work / next slice
-
-| Plan block | Current state |
-|---|---|
-| R00 | Audit and baseline committed before implementation |
-| R01 | Node layout standardization: Comfy and GeminiChat text-field overlaps repaired; composer/in-node bounds applied |
-| R02 | Endpoint/profile selection, shared validation, basic window-independent projection, busy/cancel lifecycle, and multipart uploads implemented |
-| R03 | Gemini Chat native conversation model, multi-turn service, personas, and rich in-node card interface completed |
-| R04 | Prompt Processor, Translator, Prompt Sanitizer, Prompt Analyzer, Image Analyzer completed and tested |
-| R05 | DataReader, Note, RerouteDot completed and tested |
-| R06 | Prompt Sequence Editor & Image Sequence Generator completed and tested |
-| R07 | AI Image Editor node parity and provider selection completed and tested |
-| R08 | Next: Image Input, Image Output and ImageViewer parity (individual file settings, crop/grid/batch panels, format/size/provider options, gallery selection) |
-| R09–R12 | 3D generation/viewer, BatchPrepare, Queue/History, Consolidated Acceptance |
-| D01–D04 | Deferred character/Pose, video, screenplay and games; remain explicitly out of scope |
-
-Next: implement Milestone R08 (`ImageInput`, `ImageOutput`, and `ImageViewer` full parity, panels, individual file configs, and provider options).
-Keep deferred nodes (Character/Pose, Video, Screenplay, Games) explicitly out of scope.
+Historical next-step tables removed; use the current checkpoint and honest remaining-work table above.
