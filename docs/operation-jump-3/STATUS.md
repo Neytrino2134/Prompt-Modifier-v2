@@ -1,51 +1,71 @@
 # Operation Jump #3 — execution checkpoint
 
-**Latest slice:** native Gemini Chat conversation model, in-node UI, layout standardization, and service (2026-10-05) [Milestones R01/R03].
+**Latest slice:** Native Text, Analysis, and Data Nodes (PromptProcessor, Translator, PromptSanitizer, PromptAnalyzer, ImageAnalyzer, DataReader, Note, RerouteDot) [Milestones R04 & R05 completed] (2026-10-05).
 
-- Added native multi-turn conversation data model `Core::Chat::ChatNodeState`, `ChatMessage`, `ChatAttachment`, and `ChatPersona` with full JSON serialization and legacy React `.PMP`/`.PMC` schema parity.
-- Standardized layout in `NodeLayout`: eliminated full-card text field overlap on `NodeKind::GeminiChat`. The in-node editor is confined to `chat_input` in the bottom composer box. Persona tabs, model toggle, message history, and action buttons remain directly interactable.
-- Implemented rich in-node Direct3D/QPainter rendering:
-  - Top sub-header with 6 persona tabs (General, Friend, Prompt, Script, YouTube, Developer) with active pill highlighting.
-  - Model toggle switch (⚡Flash vs ⭐Pro) with visual mode indicator.
-  - Scrollable chat message list: user bubbles (right-aligned, emerald accent), assistant bubbles (left-aligned, slate background, border, markdown ```prompt``` code block card, and clickable/viewable grounding source chips).
-  - Mouse wheel scrolling on chat message list with smooth offset clamping.
-  - Composer box: auto-sizing text area with action buttons for Paste (images & text from clipboard), Attach file, Google Search grounding toggle, and Send button with typing indicator.
-- Interactive handling in `CanvasWidget`:
-  - Hit-testing for persona tabs, model switch, paste from clipboard, file attachment dialog, search toggle, send button, and text focus.
-  - Enter without Shift emits `submitRequested`, flushing composer text and triggering turn dispatch; Shift+Enter inserts newline.
-- Implemented `Services::GeminiChatService` for multi-turn REST generation:
-  - Assembles system instructions per persona, turn history with role mapping (`user`/`model`), multimodal image attachments as `inlineData`, and Google Search tools when enabled.
-  - Parses assistant response, extracts ````prompt ... ```` code blocks into `lastPrompt`, and extracts web grounding metadata.
-- Updated `GraphExecutionEngine`:
-  - Replaced legacy single-string `enhancePrompt` call with `GeminiChatService` multi-turn turn execution.
-  - Pulls upstream query text from `in_query` if composer input is empty, appends user & assistant turns to persistent history, and outputs latest prompt / response to `out_response`.
-- Updated test suites:
-  - `ImageContractTests`: added verification for 6 personas, prompt block extraction, `ChatNodeState` serialization round-trip, `GeminiChatService` payload assembly, mock response parsing, `NodeFactory` geometry (400x640, emerald header), layout bounds, and scene serialization.
-  - `InNodeTextEditorTests`: added verification for `chat_input` geometry confinement, in-node editing, typing, and Enter submit signal.
-- All 8 of 8 test suites pass (100%).
-
-**Next:** complete remaining non-image node migrations according to [NODE_RECOVERY_PLAN.md](../migration/node-recovery/NODE_RECOVERY_PLAN.md) (R04: Prompt Processor & Sanitizer, R05: Translator, R06: Image Analyzer). Deferred nodes (Character/Pose, Video, Screenplay, Games) remain explicitly out of scope.
-
-Date: 2026-10-05. Checkout: `D:\Projects\Prompt-Modifier-v2`. Existing Git history and branch `codex/operation-jump` retained. Scope and requirements: [node recovery plan](../migration/node-recovery/NODE_RECOVERY_PLAN.md). No full-parity claim.
-
-## First implementation slice: Comfy routing and lifecycle
-
-Completed in this slice:
-
-- ComfyWorkflow::prepare builds and validates requests for both GraphExecutionEngine and ComfyWorkflowModal. API graph, endpoint, output IDs and external prompt literal binding are checked together. PreviewImage autodetection matches both paths.
-- External prompt mode without a valid target no longer silently uses the workflow prompt. New Comfy nodes explicitly default to internal prompt with an empty content field instead of submitting descriptive placeholder text.
-- ImageExecutionService resolves logical providers before capturing queued work. ComfyProfileRegistry normalizes endpoints and assigns stable SHA256 profile/resource IDs, isolated journals and originals directories. Existing localhost journals retain the `comfy-local` directory. Switching UI endpoint never retargets a live client or an already queued request.
-- Test Connection and execution share endpoint normalization and HTTP(S) policy. Query/fragment/userinfo endpoints are rejected with an explicit error; authentication profiles are not implemented.
-- NodeLayout no longer declares a catch-all body text field for ComfyWorkflow. Specialized buttons/previews are not covered by that field.
-- Inspector owner is document/node identity when opened from CanvasWidget. Standalone inspectors use a persisted node origin identity. Callbacks project to the node independently of window lifetime, guarded by weak origin and generation token. This is a compatibility step, not the final document result projector.
-- Closing/reopening the inspector reattaches busy UI by queue ownership. Run remains locked while an owned task is queued/running/cancelling. Stop retains task identity until terminal confirmation; synchronous queued cancellation cannot overwrite the terminal badge with Stopping.
-- Graph and inspector retain supplied local/upstream references in ImageRequest. Because uploader/bindings are still missing, the provider rejects them explicitly before POST; it does not generate while silently ignoring supplied images/masks.
+### Summary of Completed Milestones R04 & R05:
+- **Typed State Models & Serialization (`TextNodeStates.h` / `TextNodeStates.cpp`):**
+  - `PromptProcessorNodeState`: `inputPrompt`, `prompt`, `safePrompt`, `technicalPrompt`, `model`, dictionary-based random word generator, JSON round-trip serialization.
+  - `TranslatorNodeState`: `inputText`, `translatedText`, `targetLanguage`, `model`, 11 supported languages with flags (`ru`, `en`, `es`, `fr`, `de`, `it`, `pt`, `zh`, `ja`, `ko`, `uz`), cyclic switching, JSON round-trip serialization.
+  - `PromptSanitizerNodeState`: `sanitizedPrompt`, `isSanitizing`, JSON round-trip serialization.
+  - `PromptAnalyzerNodeState`: 5 structured sections (`environment`, `characters`, `action`, `emotion`, `style`), `softPrompt`, `isAnalyzing`, `getCombinedPrompt()`, robust markdown code fence stripping (`json ... `) in JSON parser.
+  - `ImageAnalyzerNodeState`: `imagePath`, `description`, `softPrompt`, `isAnalyzing`, JSON serialization.
+  - `DataReaderNodeState`: `text`, `images`, `mediaUrl`, `mediaType`, `selectedImageIndex`, JSON serialization.
+  - `NoteNodeState`: `text`, `references` (`NoteReferenceItem` with thumbnails/captions), `activeTab` ("note" vs "reference"), `isMinimal`, `shuffleReferences()`, JSON serialization.
+- **Node Geometry, Header Colors & Ports (`NodeEntity.cpp` / `NodeFactory.cpp`):**
+  - `PromptProcessor`: 360x400 geometry, Indigo header (`#6366f1`), ports: `in_prompt`, `in_modifier`, `in_style`, `out_prompt`.
+  - `Translator`: 340x380 geometry, Blue header (`#2563eb`), ports: `in_source`, `out_translated`.
+  - `PromptSanitizer`: 300x220 geometry, Cyan header (`#0891b2`), ports: `in_prompt`, `out_sanitized`.
+  - `PromptAnalyzer`: 360x540 geometry, Violet header (`#8b5cf6`), ports: `in_prompt`, `out_optimized`, `out_environment`, `out_characters`, `out_action`, `out_emotion`, `out_style`.
+  - `ImageAnalyzer`: 340x480 geometry, Amber header (`#d97706`), ports: `in_image`, `out_description`, `out_tags`.
+  - `DataReader`: 360x420 geometry, Teal header (`#0d9488`), ports: `in_data`, `out_data`, `out_text`, `out_images`.
+  - `Note`: 340x360 geometry, Goldenrod header (`#d99b26`), ports: `in_prompt_data`, `out_note`.
+  - `RerouteDot`: 36x36 geometry, Indigo header (`#6366f1`), ports: `in`, `out`.
+- **Node Layout Standardization (`NodeLayout.cpp`):**
+  - Confined text field bounds to avoid card-level button overlaps.
+  - `PromptProcessor`: `content` (source prompt) and `instructions` (enhanced result) bounded boxes.
+  - `Translator`: `content` (source) and `translated_text` (result) bounded boxes.
+  - `PromptSanitizer`: `content` (sanitized output) bounded box.
+  - `PromptAnalyzer`: 5 distinct bounded text areas for `environment`, `characters`, `action`, `emotion`, and `style`.
+  - `ImageAnalyzer`: `content` bounded text area below image viewer slot and action bar.
+  - `DataReader`: `content` bounded text area below media preview and thumbnail carousel.
+  - `Note`: `content` text area below tab header.
+  - `RerouteDot`: excluded from text fields.
+- **In-Node Direct3D / QPainter Card UI Rendering (`NodeUiRenderer.cpp`):**
+  - Rendered interactive controls for each node type:
+    - Model switches, Safe/Technical checkboxes, and Dice (🎲) random word trigger on PromptProcessor.
+    - Target language selector pill with flag icon, model toggle, and Translate button on Translator.
+    - Status badges, Clean/Sanitize action button on PromptSanitizer.
+    - 5 structured subpanels with headers, Copy (📋) and Save to Library (💾) buttons, Soft Prompt checkbox, and Analyze button on PromptAnalyzer.
+    - Top image preview slot (drag & drop upload, clear, copy), action bar ("🔍 Analyze Image", "📝 Image to Text"), description box with copy/save, and chain button ("➔ Analyze Prompt (Chain)") on ImageAnalyzer.
+    - Media box with count/dimensions stats, scaled active preview, thumbnail carousel, text data display, and "📊 Read Data" action button on DataReader.
+    - Tab bar ("📝 Note" vs "🖼️ References"), references list with thumbnails/captions, and in-note text editing on Note.
+    - Radial glowing connection pill on RerouteDot.
+- **Interactive Canvas Handling (`CanvasWidget.h` / `CanvasWidget.cpp`):**
+  - Mouse click interceptors and triggers for PromptProcessor, Translator, PromptSanitizer, PromptAnalyzer, ImageAnalyzer, DataReader, Note.
+  - File picker upload and drag-and-drop image file support for ImageAnalyzer.
+  - One-click chaining from ImageAnalyzer description into a spawned PromptAnalyzer node.
+- **Graph Execution Pipeline (`GraphExecutionEngine.cpp`):**
+  - Added native processing routes for `PromptProcessor`, `Translator`, `PromptSanitizer`, `PromptAnalyzer`, `ImageAnalyzer`, and `DataReader`.
+  - Upstream data routing across connections, preserving file reading error contracts and typed state properties.
+- **Test Suite Verification:**
+  - `ImageContractTests`: Added comprehensive contract assertions and scene round-trip serialization tests for all 8 node types.
+  - `InNodeTextEditorTests`: Added layout geometry and interactive text editing tests for all newly added fields and nodes.
+  - 100% test pass rate across all 8 suites (8/8 passed).
 
 ## Verification
+Release built with `tools/build-native.ps1 -BuildDirectory build-jump2 -Test`.
+All 8 suites passed (6.37 seconds real time):
+1. `shared_image_execution` — PASSED
+2. `comfy_http_protocol` — PASSED
+3. `generation_queue_lifecycle` — PASSED
+4. `image_and_document_contracts` — PASSED
+5. `batch_http_protocol` — PASSED
+6. `in_node_text_editor` — PASSED
+7. `tripo_http_protocol` — PASSED
+8. `native_workspace_smoke` — PASSED
 
-Release built with `tools/build-native.ps1 -BuildDirectory build-jump2 -Test`. All eight suites passed, 5.69 seconds. Build location: `D:\Projects\Prompt-Modifier-v2\build-jump2\PromptModifier2.exe`. Existing build-jump instance and run.bat were not changed.
-
-New tests cover two independent HTTP fixture endpoints, immutable queued endpoint/prompt snapshots, isolated task resources/original caches, canonical profile reuse, invalid endpoint/no fallback, explicit unsupported-reference failure, PreviewImage outputs, invalid external prompt, graph A/B reference preservation, inspector cancellation confirmation, node projection without Apply, closed/reopened inspector ownership, and absence of the overlapping body field. No GPU generation or paid API request was made. These tests are not full visual acceptance.
+Build location: `D:\Projects\Prompt-Modifier-v2\build-jump2\PromptModifier2.exe`.
+Git commit: `b549b22`.
 
 ## Remaining work / next slice
 
@@ -55,11 +75,10 @@ New tests cover two independent HTTP fixture endpoints, immutable queued endpoin
 | R01 | Node layout standardization: Comfy and GeminiChat text-field overlaps repaired; composer/in-node bounds applied |
 | R02 | Endpoint/profile selection, shared validation, basic window-independent projection, busy/cancel lifecycle, and multipart uploads implemented |
 | R03 | Gemini Chat native conversation model, multi-turn service, personas, and rich in-node card interface completed |
-| R04–R12 | In progress; next milestones are Prompt Processor & Sanitizer (R04), Translator (R05), Image Analyzer (R06) |
-| D01–D04 | Deferred character/Pose, video, screenplay and games; do not count as complete |
+| R04 | Prompt Processor, Translator, Prompt Sanitizer, Prompt Analyzer, Image Analyzer completed and tested |
+| R05 | DataReader, Note, RerouteDot completed and tested |
+| R06 | Next: Prompt Sequence Editor & Image Sequence Generator (structured prompt scenes, gallery, frame controls) |
+| D01–D04 | Deferred character/Pose, video, screenplay and games; remain explicitly out of scope |
 
-Next: implement Milestone R04 (Prompt Processor & Prompt Sanitizer native card, dual input/rules layout, and execution service) and Milestone R05 (Translator native card, target language dropdown, translation service). Keep working ImageEditor, ImageOutput, ComfyWorkflow, and GeminiChat paths intact. Do not claim deferred nodes as complete.
-
-## Resume instructions
-
-Read this checkpoint and the new plan, inspect current Git/files, then continue the uploader slice. Run one consolidated verification after the coherent slice and commit locally. Never close the user's running application to overwrite its executable; use the separate verified build. Do not change Comfy installation/models or submit paid cloud jobs just to obtain green tests.
+Next: implement Milestone R06 (`PromptSequenceEditor` & `ImageSequenceGenerator` scene models, frame range navigation, gallery controls, and sequence execution).
+Keep deferred nodes (Character/Pose, Video, Screenplay, Games) explicitly out of scope.
