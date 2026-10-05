@@ -48,6 +48,7 @@ std::string NodeEntity::getNodeKindName(NodeKind kind) {
         case NodeKind::Note:                   return "Note";
         case NodeKind::RerouteDot:             return "Reroute";
         case NodeKind::PromptSanitizer:        return "Prompt Sanitizer";
+        case NodeKind::ComfyWorkflow:          return "ComfyUI Workflow";
         case NodeKind::Custom:                 return "Custom Node";
         default:                               return "Node";
     }

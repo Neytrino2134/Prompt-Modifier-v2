@@ -95,6 +95,7 @@ public:
     void openImageEditorForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void openImageViewerForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void openThreeDViewerForNode(std::shared_ptr<Canvas::NodeEntity> node);
+    void openComfyWorkflowModalForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void refreshAllNodes();
 
 signals:

@@ -446,7 +446,8 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     auto* geminiBtn = createNodeBtn(IconType::LetterA, "Gemini Assistant", Canvas::NodeKind::GeminiChat, "Gemini Assistant / AI Refiner");
     auto* imgAnaBtn = createNodeBtn(IconType::Camera, "Image Analyzer", Canvas::NodeKind::ImageAnalyzer, "Vision AI & OCR Analysis");
     auto* transBtn = createNodeBtn(IconType::MoreDots, "Translator", Canvas::NodeKind::Translator, "Translate & localize prompts");
-    addGroupWithSeparator(DockGroupType::AiTools, "AI Tools", {geminiBtn, imgAnaBtn, transBtn}, mainLayout);
+    auto* comfyBtn = createNodeBtn(IconType::Stack, "ComfyUI", Canvas::NodeKind::ComfyWorkflow, "ComfyUI Workflow Runner & Inspector");
+    addGroupWithSeparator(DockGroupType::AiTools, "AI Tools", {geminiBtn, imgAnaBtn, transBtn, comfyBtn}, mainLayout);
 
     // 8. 3D MODELS Group
     auto* model3dBtn = createNodeBtn(IconType::Cube3D, "3D Generator", Canvas::NodeKind::ThreeDGenerator, "3D Mesh & Model Generator");

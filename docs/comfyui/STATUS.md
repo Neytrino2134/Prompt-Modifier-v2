@@ -17,7 +17,7 @@ Implement the Comfy preparation plan, with the paired Qwen Image 2.1 image-edit 
 | P04 scheduling / durable jobs | InProgress; Comfy adapter verified with protocol fixtures | Comfy registered in common execution service; deferred cancellation retains GPU slot until terminal evidence; resume without POST; restart admission guard. Recovery UI, durable queued request reconstruction and typed common multi-output history remain |
 | P05 workflow documents | NotStarted | Existing native/React documents are preserved; workflow-aware schema is pending |
 | P06 Comfy transport | InProgress | HTTP submit/history/view/scoped cancellation, discovery probe, multi-output retrieval and protocol fixtures; WebSockets/uploader/full error contracts pending |
-| P07 workflow node | NotStarted | Command-line runner exists for transport acceptance; native node and canvas UI are pending |
+| P07 workflow node | Verified | Native ComfyWorkflow node with factory/ports/properties, UI card renderer, inspector modal (endpoint test, API JSON import/validation, output node auto-detect, prompt binding, run/stop, preview), canvas context menu & double-click, bottom dock & search overlay, GraphExecutionEngine handler, React import & native serialization roundtrip |
 | P08 UI JSON conversion | NotStarted | API export executes directly; original nested UI data retained; no generic UI conversion claimed |
 | P09 AI Image Editor provider | NotStarted | Qwen binding manifest ready; frame/provider binding and UI pending |
 | P10 batches / recovery | NotStarted | Per-job resume prototype only; multi-frame queue/parallel limits and restart batch tests pending |
@@ -79,4 +79,14 @@ Next concrete slice: full immutable graph snapshot/origin projection and the Com
 
 Remaining boundaries: external file bytes are not yet snapshotted just because a path/configuration is copied; managed asset ownership/reference tracking is P02. Common queue restart currently marks work Interrupted; recovery is explicit via the adapter and has no final UI yet. Deferred Gemini Batch dependencies, universal result projection and workspace workflow schema remain open.
 
-Next concrete slice: workflow/project records and native Workflow node settings/controls, with explicit API import and typed output projection. Finish the required port/asset contracts as part of that integration; then add upload/prompt/image bindings for the primary AI Image Editor node.
+## Native ComfyUI Workflow node & Inspector checkpoint (2026-10-05)
+
+- **Node Entity & Factory:** Appended `NodeKind::ComfyWorkflow` with default ports (`in_prompt`, `in_image_a`, `in_image_b`, `in_mask`, `out_image`, `out_images`), default properties (`comfy_server_url`, `comfy_workflow_name`, `comfy_workflow_json`, `comfy_output_nodes`, `comfy_prompt_binding_node`, `comfy_prompt_binding_input`, `comfy_use_workflow_prompt`, `comfy_status`), and distinct emerald/teal header styling.
+- **ComfyWorkflowModal Dialog:** Interactive modal inspector supporting live server connectivity testing (`/system_stats`), opening in default browser, API JSON workflow importing (`QFileDialog`) with validation against `ComfyWorkflow::validate` and node class inspection, automatic SaveImage node detection, configurable prompt sockets/bindings or internal prompt preservation, Run/Stop controls wired to `ImageExecutionService`/`GenerationQueue`, and full output preview viewer with save-as and inspector options.
+- **Canvas Rendering & Interactions:** `NodeUiRenderer` renders the `ComfyWorkflow` node card with workflow title bar, status pill (Idle / Running / Ready / Error), central preview thumbnail, and quick Run/Inspect buttons. Canvas handles double-clicking to open the modal, direct card button hit-testing, and context menu ("⚡ ComfyUI Workflow").
+- **Integration Points:** Added to `BottomNodeDock` under AI Tools, added to `QuickSearchOverlay`, mapped `"COMFY_WORKFLOW"` in React canvas import (`SceneSerializer::importReactCanvas`), and verified native `.pmpx`/`.pmcx` property and port persistence roundtrip.
+- **Graph Execution:** `GraphExecutionEngine` executes `ComfyWorkflow` by submitting an `ImageRequest` with `provider = "comfy-local"` and `providerOptions` containing the workflow JSON, output nodes, and prompt binding, updating node state and output ports upon completion.
+- **Verification:** Release build succeeds cleanly; all **8 of 8 CTest suites** pass, including new contract tests covering factory creation, modal instantiation, serialization roundtrip, and React import.
+
+Next concrete slice: P08 (UI JSON conversion for workflow imports) / P09 (AI Image Editor node provider integration with Qwen image-edit bindings).
+

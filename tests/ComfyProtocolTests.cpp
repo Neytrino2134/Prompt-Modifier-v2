@@ -60,6 +60,8 @@ int main(int argc,char** argv) {
         check(!ComfyWorkflow::validate(invalid,&error),"cycle rejection");
         QFile api(QString(PM_SOURCE_ROOT)+"/WorFlows/image_qwen_image_2_1_image_edit_API.json");check(api.open(QIODevice::ReadOnly),"Qwen fixture exists");
         check(ComfyWorkflow::parseApi(api.readAll(),&parsed,&error) && parsed.size()==19,"real Qwen API export parsed without losing nested IDs");
+        const auto parsedClasses = ComfyWorkflow::classes(parsed);
+        check(parsedClasses.contains("SaveImageAdvanced"), "Qwen classes contain SaveImageAdvanced");
 
         QImage image(3,4,QImage::Format_RGB32);image.fill(Qt::blue);QByteArray original;QBuffer buffer(&original);buffer.open(QIODevice::WriteOnly);check(image.save(&buffer,"PNG"),"PNG fixture");
         AssetRef asset;AssetStore store(dir.filePath("assets"));check(store.writeImage(original,&asset,&error),"asset write");

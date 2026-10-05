@@ -17,6 +17,7 @@
 #include "../app/ImageViewerModal.h"
 #include "../app/ImageEditorModal.h"
 #include "../app/ThreeDViewerModal.h"
+#include "../app/ComfyWorkflowModal.h"
 #include "../app/StyledTooltip.h"
 #include "../app/Application.h"
 #include "../app/MainWindow.h"
@@ -2136,6 +2137,24 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         }
                         return;
                     }
+                } else if (hitNode->getKind() == Canvas::NodeKind::ComfyWorkflow) {
+                    float nw = hitNode->getBounds().width;
+                    float nh = hitNode->getBounds().height;
+                    float contentW = nw - 20.0f;
+                    float btnH = 28.0f;
+                    float btnY = nh - 12.0f - btnH;
+                    QRectF runBtn(10, btnY, (contentW - 8.0f) * 0.65f, btnH);
+                    QRectF cfgBtn(runBtn.right() + 8.0f, btnY, contentW - runBtn.width() - 8.0f, btnH);
+
+                    if (runBtn.contains(localX, localY)) {
+                        executeChainForNode(hitNode);
+                        return;
+                    }
+                    if (cfgBtn.contains(localX, localY)) {
+                        openComfyWorkflowModalForNode(hitNode);
+                        return;
+                    }
+                    return;
                 } else {
                     startInNodeTextEdit(hitNode, "content", QPointF(localX, localY));
                     return;
@@ -3179,6 +3198,9 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
                         openImageViewerForNode(node);
                         return;
                     }
+                } else if (node->getKind() == Canvas::NodeKind::ComfyWorkflow) {
+                    openComfyWorkflowModalForNode(node);
+                    return;
                 } else if (node->getKind() == Canvas::NodeKind::ThreeDGenerator) {
                     openThreeDViewerForNode(node);
                     return;
@@ -3256,6 +3278,19 @@ void CanvasWidget::openThreeDViewerForNode(std::shared_ptr<Canvas::NodeEntity> n
     }
     auto* dlg = new UI::ThreeDViewerModal(modelUrl, previewPath, this);
     dlg->setAttribute(Qt::WA_DeleteOnClose);
+    dlg->show();
+    dlg->raise();
+    dlg->activateWindow();
+}
+
+void CanvasWidget::openComfyWorkflowModalForNode(std::shared_ptr<Canvas::NodeEntity> node) {
+    if (!node) return;
+    auto* dlg = new UI::ComfyWorkflowModal(node, this);
+    dlg->setAttribute(Qt::WA_DeleteOnClose);
+    connect(dlg, &QDialog::accepted, this, [this, node]() {
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+    });
     dlg->show();
     dlg->raise();
     dlg->activateWindow();
@@ -3354,6 +3389,14 @@ void CanvasWidget::showContextMenu(const QPoint& screenPos, const Canvas::Point2
             deleteSelected();
         });
 
+        if (hitNode->getKind() == Canvas::NodeKind::ComfyWorkflow) {
+            menu.addAction("⚡ Open ComfyUI Inspector (Double Click)", [this, hitNode]() {
+                openComfyWorkflowModalForNode(hitNode);
+            });
+            menu.addAction("▶️ Run ComfyUI Workflow", [this, hitNode]() {
+                executeChainForNode(hitNode);
+            });
+        }
         menu.addSeparator();
     }
 
@@ -3410,6 +3453,7 @@ void CanvasWidget::showContextMenu(const QPoint& screenPos, const Canvas::Point2
     aiSub->addAction("✂️ Video Editor", [this, worldPos]() { spawnNode(Canvas::NodeKind::VideoEditor, worldPos); });
     aiSub->addAction("🧊 3D Generation", [this, worldPos]() { spawnNode(Canvas::NodeKind::ThreeDGenerator, worldPos); });
     aiSub->addAction("👁️ Data Reader", [this, worldPos]() { spawnNode(Canvas::NodeKind::DataReader, worldPos); });
+    aiSub->addAction("⚡ ComfyUI Workflow", [this, worldPos]() { spawnNode(Canvas::NodeKind::ComfyWorkflow, worldPos); });
 
     addNodeMenu->addSeparator();
     addNodeMenu->addAction("📌 Note", [this, worldPos]() { spawnNode(Canvas::NodeKind::Note, worldPos); });

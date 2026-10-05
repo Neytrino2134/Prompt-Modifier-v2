@@ -19,6 +19,7 @@
 #include <QMouseEvent>
 #include "app/ImageEditorModal.h"
 #include "app/ThreeDViewerModal.h"
+#include "app/ComfyWorkflowModal.h"
 #include "services/TripoClient.h"
 #include "services/GraphExecutionEngine.h"
 #include "canvas/EditorCanvasPaging.h"
@@ -273,6 +274,37 @@ int main(int argc,char** argv) {
         dataReader->setProperty("file_path", sampleTxt.toStdString());
         check(dataReader->getProperty("file_path", "") == sampleTxt.toStdString(), "DataReader file_path failed");
 
+        // ComfyWorkflow Node Factory, Properties, Ports & Modal Smoke Test
+        auto comfyNode = Canvas::NodeFactory::createNode(Canvas::NodeKind::ComfyWorkflow, 1004, 80, 90);
+        check(comfyNode != nullptr && comfyNode->getKind() == Canvas::NodeKind::ComfyWorkflow, "ComfyWorkflow creation failed");
+        check(comfyNode->getTitle() == "ComfyUI Workflow", "ComfyWorkflow title mismatch");
+        check(comfyNode->getProperty("comfy_server_url", "") == "http://127.0.0.1:8188", "ComfyWorkflow default server URL mismatch");
+        check(comfyNode->getProperty("comfy_status", "") == "idle", "ComfyWorkflow default status mismatch");
+        check(comfyNode->findPort("in_prompt") != nullptr, "ComfyWorkflow in_prompt port missing");
+        check(comfyNode->findPort("in_image_a") != nullptr, "ComfyWorkflow in_image_a port missing");
+        check(comfyNode->findPort("in_image_b") != nullptr, "ComfyWorkflow in_image_b port missing");
+        check(comfyNode->findPort("in_mask") != nullptr, "ComfyWorkflow in_mask port missing");
+        check(comfyNode->findPort("out_image") != nullptr, "ComfyWorkflow out_image port missing");
+        check(comfyNode->findPort("out_images") != nullptr, "ComfyWorkflow out_images port missing");
+
+        UI::ComfyWorkflowModal comfyModal(comfyNode);
+        check(comfyModal.windowTitle().contains("ComfyUI"), "ComfyWorkflowModal window title mismatch");
+
+        // Native Scene Serialization Roundtrip for ComfyWorkflow
+        comfyNode->setProperty("comfy_workflow_name", "test_workflow.json");
+        comfyNode->setProperty("comfy_output_nodes", "461");
+        Canvas::CanvasScene testScene;
+        Canvas::CanvasCamera testCam;
+        testScene.addEntity(comfyNode);
+        QByteArray serialized = Serialization::SceneSerializer::serializeToByteArray(testScene, testCam);
+        Canvas::CanvasScene deserializedScene;
+        Canvas::CanvasCamera deserializedCam;
+        check(Serialization::SceneSerializer::deserializeFromByteArray(serialized, deserializedScene, deserializedCam), "ComfyWorkflow scene deserialization failed");
+        auto restoredComfy = std::dynamic_pointer_cast<Canvas::NodeEntity>(deserializedScene.getEntity(1004));
+        check(restoredComfy != nullptr && restoredComfy->getKind() == Canvas::NodeKind::ComfyWorkflow, "ComfyWorkflow restored node mismatch");
+        check(restoredComfy->getProperty("comfy_workflow_name", "") == "test_workflow.json", "ComfyWorkflow restored property mismatch");
+        check(restoredComfy->getProperty("comfy_output_nodes", "") == "461", "ComfyWorkflow restored output nodes mismatch");
+
         QJsonObject reactCanvas;
         reactCanvas["type"] = "prompt-modifier-canvas";
         QJsonArray rNodes;
@@ -296,6 +328,15 @@ int main(int argc,char** argv) {
         rNode2["width"] = 280.0; rNode2["height"] = 180.0;
         rNodes.append(rNode2);
 
+        QJsonObject rNode3;
+        rNode3["id"] = "rn-3";
+        rNode3["type"] = "COMFY_WORKFLOW";
+        rNode3["title"] = "Imported Comfy";
+        QJsonObject rPos3; rPos3["x"] = 850.0; rPos3["y"] = 250.0;
+        rNode3["position"] = rPos3;
+        rNode3["width"] = 340.0; rNode3["height"] = 280.0;
+        rNodes.append(rNode3);
+
         reactCanvas["nodes"] = rNodes;
         QJsonArray rConns;
         QJsonObject rConn;
@@ -310,7 +351,7 @@ int main(int argc,char** argv) {
         Canvas::CanvasScene importedScene;
         Canvas::CanvasCamera importedCam;
         check(Serialization::SceneSerializer::deserializeFromByteArray(QJsonDocument(reactCanvas).toJson(), importedScene, importedCam), "React canvas import failed");
-        check(importedScene.getAllEntities().size() == 2, "React canvas imported node count mismatch");
+        check(importedScene.getAllEntities().size() == 3, "React canvas imported node count mismatch");
         check(importedScene.getAllConnections().size() == 1, "React canvas imported connection count mismatch");
 
         // Import is transactional, preserves JSON user text, and restores image port typing.

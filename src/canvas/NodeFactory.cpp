@@ -68,6 +68,8 @@ std::shared_ptr<NodeEntity> NodeFactory::createNode(
             return createRerouteDotNode(id, worldX, worldY);
         case NodeKind::PromptSanitizer:
             return createPromptSanitizerNode(id, worldX, worldY);
+        case NodeKind::ComfyWorkflow:
+            return createComfyWorkflowNode(id, worldX, worldY);
         default: {
             std::string title = customTitle.empty() ? NodeEntity::getNodeKindName(kind) : customTitle;
             auto node = std::make_shared<NodeEntity>(
@@ -472,6 +474,34 @@ std::shared_ptr<NodeEntity> NodeFactory::createPromptSanitizerNode(EntityId id, 
     node->setContentText("Rewrites prompts for safety and compliance while preserving artistic style.");
     node->addInputPort("in_prompt", "Source Prompt", PortDataType::Text);
     node->addOutputPort("out_sanitized", "Sanitized Prompt", PortDataType::Text);
+    return node;
+}
+
+std::shared_ptr<NodeEntity> NodeFactory::createComfyWorkflowNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(
+        id,
+        NodeKind::ComfyWorkflow,
+        "ComfyUI Workflow",
+        Rect{x, y, 340.0f, 280.0f},
+        DirectX::XMFLOAT4{0.11f, 0.38f, 0.30f, 1.0f}
+    );
+    node->setContentText("Execute local ComfyUI workflow JSON with custom parameter bindings");
+    node->setProperty("comfy_server_url", "http://127.0.0.1:8188");
+    node->setProperty("comfy_workflow_name", "");
+    node->setProperty("comfy_workflow_json", "");
+    node->setProperty("comfy_output_nodes", "");
+    node->setProperty("comfy_prompt_binding_node", "");
+    node->setProperty("comfy_prompt_binding_input", "");
+    node->setProperty("comfy_use_workflow_prompt", "false");
+    node->setProperty("comfy_status", "idle");
+    node->setProperty("comfy_error", "");
+
+    node->addInputPort("in_prompt", "Prompt", PortDataType::Text);
+    node->addInputPort("in_image_a", "Image A", PortDataType::Image);
+    node->addInputPort("in_image_b", "Image B", PortDataType::Image);
+    node->addInputPort("in_mask", "Mask", PortDataType::Image);
+    node->addOutputPort("out_image", "Output Image", PortDataType::Image);
+    node->addOutputPort("out_images", "Image List", PortDataType::Image);
     return node;
 }
 

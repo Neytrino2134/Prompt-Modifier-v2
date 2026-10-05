@@ -71,6 +71,8 @@ set(SOURCES
     src/app/ImageEditorModal.cpp
     src/app/ThreeDViewerModal.h
     src/app/ThreeDViewerModal.cpp
+    src/app/ComfyWorkflowModal.h
+    src/app/ComfyWorkflowModal.cpp
     src/app/LeftToolsPanel.h
     src/app/LeftToolsPanel.cpp
     src/app/BottomNodeDock.h
@@ -215,6 +217,7 @@ if(BUILD_TESTING)
         src/app/PromptLibraryDialog.cpp src/app/PromptLibraryDialog.h
         src/app/ImageEditorModal.cpp src/app/ImageEditorModal.h
         src/app/ThreeDViewerModal.cpp src/app/ThreeDViewerModal.h
+        src/app/ComfyWorkflowModal.cpp src/app/ComfyWorkflowModal.h
         src/services/TripoClient.cpp src/services/TripoClient.h
         src/services/GraphExecutionEngine.cpp src/services/GraphExecutionEngine.h
         src/services/AudioService.cpp src/services/AudioService.h

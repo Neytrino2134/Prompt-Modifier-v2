@@ -40,7 +40,8 @@ enum class NodeKind {
     Note,
     RerouteDot,
     PromptSanitizer,
-    Custom
+    Custom,
+    ComfyWorkflow
 };
 
 class NodeEntity : public CanvasEntity {

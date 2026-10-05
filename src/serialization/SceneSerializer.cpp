@@ -186,6 +186,7 @@ static Canvas::NodeKind mapReactTypeToNodeKind(const QString& typeStr) {
     if (typeStr == "NOTE") return Canvas::NodeKind::Note;
     if (typeStr == "REROUTE_DOT") return Canvas::NodeKind::RerouteDot;
     if (typeStr == "PROMPT_SANITIZER") return Canvas::NodeKind::PromptSanitizer;
+    if (typeStr == "COMFY_WORKFLOW") return Canvas::NodeKind::ComfyWorkflow;
     return Canvas::NodeKind::Custom;
 }
 
