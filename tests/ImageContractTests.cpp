@@ -917,6 +917,47 @@ int main(int argc,char** argv) {
         check(restoredImgSeqState.frames.size() == 2, "Restored ImageSequenceGenerator frames mismatch");
         check(restoredImgSeqState.concepts.size() == 1, "Restored ImageSequenceGenerator concepts mismatch");
 
+        // Milestone R07: AI ImageEditor provider selection & parity contracts
+        auto editorR07 = Canvas::NodeFactory::createImageEditorNode(77, 1200.0f, 1200.0f);
+        editorR07->setContentText("Futuristic cyberpunk city skyline");
+        editorR07->setEditorInputImages({path.toStdString()});
+        editorR07->setEditorInputImagesB({"ref_b.png"});
+
+        // 1. Provider routing in plan
+        editorR07->setProperty("provider", "comfy-local");
+        auto comfyPlan = Services::ImageEditorPlan::build(*editorR07, {}, "test_doc");
+        check(comfyPlan.error.isEmpty(), "Comfy plan failed to build");
+        check(comfyPlan.frames.first().request.provider == "comfy-local", "ImageEditorPlan did not propagate comfy-local provider");
+
+        editorR07->setProperty("provider", "gemini");
+        auto geminiPlan = Services::ImageEditorPlan::build(*editorR07, {}, "test_doc");
+        check(geminiPlan.frames.first().request.provider == "gemini", "ImageEditorPlan did not propagate gemini provider");
+
+        // 2. Upstream sequence prompt sync test
+        Services::EditorInputs seqInputs;
+        Core::Sequence::PromptSequenceEditorNodeState upstreamSeq;
+        upstreamSeq.addSourcePrompt(1, "Scene 1: Rainy alley");
+        upstreamSeq.addSourcePrompt(2, "Scene 2: Neon bridge");
+        Services::ImageEditorPlan::addPromptInput(seqInputs, QString::fromStdString(upstreamSeq.toJsonString()));
+        check(seqInputs.framePrompts.size() == 2, "ImageEditorPlan failed to extract upstream sequence prompts");
+        check(seqInputs.framePrompts[0] == "Scene 1: Rainy alley", "Synced frame prompt 0 mismatch");
+        check(seqInputs.framePrompts[1] == "Scene 2: Neon bridge", "Synced frame prompt 1 mismatch");
+
+        // 3. Note export contract for ImageEditor
+        Core::Text::NoteNodeState noteExportState;
+        noteExportState.text = "References from ImageEditor (Generated Outputs)";
+        noteExportState.activeTab = "reference";
+        Core::Text::NoteReferenceItem ref1;
+        ref1.id = "out_ref_1";
+        ref1.image = path.toStdString();
+        ref1.caption = "Frame #1 Output";
+        noteExportState.references.push_back(ref1);
+        auto noteNodeR07 = Canvas::NodeFactory::createNoteNode(78, 1600.0f, 1200.0f);
+        noteExportState.saveToNode(*noteNodeR07);
+        auto parsedNoteExport = Core::Text::NoteNodeState::fromNode(*noteNodeR07);
+        check(parsedNoteExport.references.size() == 1, "ImageEditor Note export references count mismatch");
+        check(parsedNoteExport.references[0].caption == "Frame #1 Output", "ImageEditor Note export caption mismatch");
+
         return 0;
     } catch(const std::exception& e) { std::cerr<<e.what()<<'\n';return 1; }
 }

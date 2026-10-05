@@ -92,6 +92,12 @@ public:
     void openNodeInspector(std::shared_ptr<Canvas::NodeEntity> node);
     void openPromptLibrary(std::shared_ptr<Canvas::NodeEntity> node);
     void exportEditorImages(std::shared_ptr<Canvas::NodeEntity> node, bool all);
+    void exportEditorImagesZip(std::shared_ptr<Canvas::NodeEntity> node, bool all);
+    void sendEditorInputsToNote(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void sendEditorOutputsToNote(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void syncEditorPrompts(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void moveSelectedInputToB(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void showProviderMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos);
     void openImageEditorForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void openImageViewerForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void openThreeDViewerForNode(std::shared_ptr<Canvas::NodeEntity> node);

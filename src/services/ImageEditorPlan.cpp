@@ -41,7 +41,7 @@ EditorPlan ImageEditorPlan::build(const Canvas::NodeEntity& node,EditorInputs in
         }
         ImageRequest r;r.nodeTitle=QString::fromStdString(node.getTitle())+QString(" / Frame %1").arg(index+1);
         r.owner=document+":"+QString::number(node.getId());r.frame=index;
-        r.model=QString::fromStdString(node.getModel());r.aspectRatio=QString::fromStdString(node.getAspectRatio());r.resolution=QString::fromStdString(node.getResolution());
+        r.model=QString::fromStdString(node.getModel());r.provider=QString::fromStdString(node.getProperty("provider","gemini"));r.aspectRatio=QString::fromStdString(node.getAspectRatio());r.resolution=QString::fromStdString(node.getResolution());
         r.fitImages=node.getProperty("enable_aspect_ratio","0")=="1";r.crop169=node.getProperty("auto_crop_169","0")=="1";
         r.autoSave=node.isAutoDownload();r.maskPath=QString::fromStdString(node.getProperty("editor_mask_path",""));
         r.outpaint=node.getProperty("enable_outpainting",node.getProperty("outpaint","false"))=="1" || node.getProperty("outpaint","false")=="true";

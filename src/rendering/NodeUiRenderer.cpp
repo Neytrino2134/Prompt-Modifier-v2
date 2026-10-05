@@ -1415,9 +1415,9 @@ QImage NodeUiRenderer::renderNodeImage(
                 { "⇄", QColor(30, 41, 59), QColor(241, 245, 249) },   // Invert selection
                 { "▶", QColor(16, 185, 129, 180), QColor(255, 255, 255) }, // Run
                 { "⬇", QColor(30, 41, 59), QColor(241, 245, 249) },   // Download selected
-                { "📁", QColor(30, 41, 59), QColor(241, 245, 249) },   // Open folder
-                { "🗑️", QColor(30, 41, 59), QColor(248, 113, 113) },   // Delete selected
-                { "🔄", QColor(30, 41, 59), QColor(241, 245, 249) }    // Refresh
+                { "📦", QColor(30, 41, 59), QColor(241, 245, 249) },   // Export ZIP
+                { "📝", QColor(30, 41, 59), QColor(241, 245, 249) },   // Send to Note
+                { "🔄", QColor(30, 41, 59), QColor(241, 245, 249) }    // Sync Prompts / Refresh
             };
 
             float tBtnW = 24.0f;
@@ -1504,6 +1504,23 @@ QImage NodeUiRenderer::renderNodeImage(
             p.setFont(makeNodeFont(6.5f));
             p.setPen(QColor(148, 163, 184));
             p.drawText(QRectF(resPill.right() - 14.0f, botCtrlY + 6.0f, 12.0f, 28.0f), Qt::AlignCenter, "▾");
+
+            // Provider Pill [ ✨ Gemini ▾ ] / [ ⚡ Comfy ▾ ]
+            bx += resPillW + 6.0f;
+            float provPillW = 84.0f;
+            QRectF provPill(bx, botCtrlY + 6.0f, provPillW, 28.0f);
+            p.setPen(QPen(QColor(71, 85, 105), 1.0));
+            std::string curProv = node.getProperty("provider", "gemini");
+            bool isComfy = (curProv == "comfy-local");
+            p.setBrush(isComfy ? QColor(20, 45, 35) : QColor(15, 21, 32));
+            p.drawRoundedRect(provPill, 4.0, 4.0);
+
+            p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
+            p.setPen(isComfy ? QColor(52, 211, 153) : QColor(248, 250, 252));
+            p.drawText(provPill.adjusted(6, 0, -14, 0), Qt::AlignLeft | Qt::AlignVCenter, isComfy ? "⚡ Comfy" : "✨ Gemini");
+            p.setFont(makeNodeFont(6.5f));
+            p.setPen(QColor(148, 163, 184));
+            p.drawText(QRectF(provPill.right() - 14.0f, botCtrlY + 6.0f, 12.0f, 28.0f), Qt::AlignCenter, "▾");
 
             // Run Selected Button (Blue / Indigo Accent)
             float runBtnW = 120.0f;

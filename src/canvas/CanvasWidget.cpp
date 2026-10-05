@@ -1481,8 +1481,16 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                         exportEditorImages(hitNode, false);
                                         break;
                                     }
-                                    case 7: { // Refresh [🔄]
-                                        emit statusMessageChanged("Refreshed outputs");
+                                    case 5: { // Export Selected as ZIP [📦]
+                                        exportEditorImagesZip(hitNode, false);
+                                        break;
+                                    }
+                                    case 6: { // Send Outputs to Note [📝]
+                                        sendEditorOutputsToNote(hitNode);
+                                        break;
+                                    }
+                                    case 7: { // Sync Prompts from Sequence / Refresh [🔄]
+                                        syncEditorPrompts(hitNode);
                                         break;
                                     }
                                 }
@@ -1567,6 +1575,12 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                                 update();
                                 emit statusMessageChanged("Selected Resolution: " + ress[newIdx]);
+                                return;
+                            }
+                            bx += resPillW + 6.0f;
+                            float provPillW = 84.0f;
+                            if (localX >= bx && localX <= bx + provPillW) {
+                                showProviderMenu(hitNode, event->pos());
                                 return;
                             }
                             // Run Selected Button
@@ -4657,6 +4671,211 @@ void CanvasWidget::exportEditorImages(std::shared_ptr<Canvas::NodeEntity> node,b
     emit statusMessageChanged(result.error.isEmpty()?QString("Exported %1 frames to %2").arg(result.count).arg(destination):QString("Exported %1 frames. %2").arg(result.count).arg(result.error));
 }
 
+void CanvasWidget::exportEditorImagesZip(std::shared_ptr<Canvas::NodeEntity> node, bool all) {
+    if (!node) return;
+    const auto frames = Services::exportFrames(*node, all);
+    if (frames.isEmpty()) {
+        emit statusMessageChanged("No generated frames selected for ZIP export");
+        return;
+    }
+    QString defaultName = QString("frames_%1.zip").arg(node->getId());
+    QString destination = QFileDialog::getSaveFileName(this, "Export frames ZIP", defaultName, "ZIP archive (*.zip)");
+    if (destination.isEmpty()) return;
+    const auto result = Services::exportFramesZip(frames, destination);
+    emit statusMessageChanged(result.error.isEmpty()
+        ? QString("Exported %1 frames to ZIP: %2").arg(result.count).arg(destination)
+        : QString("Exported %1 frames. %2").arg(result.count).arg(result.error));
+}
+
+void CanvasWidget::sendEditorInputsToNote(const std::shared_ptr<Canvas::NodeEntity>& node) {
+    if (!node) return;
+    auto imgs = node->getEditorInputImages();
+    if (imgs.empty() && !node->getImagePathA().empty()) imgs.push_back(node->getImagePathA());
+    if (imgs.empty()) {
+        emit statusMessageChanged("No input images to send to Note");
+        return;
+    }
+
+    Canvas::EntityId noteId = m_scene.generateId();
+    float nx = node->getBounds().x + node->getBounds().width + 40.0f;
+    float ny = node->getBounds().y;
+    auto noteNode = Canvas::NodeFactory::createNoteNode(noteId, nx, ny);
+
+    Core::Text::NoteNodeState noteState;
+    noteState.text = QString("References from %1 (Inputs)").arg(QString::fromStdString(node->getTitle())).toStdString();
+    noteState.activeTab = "reference";
+
+    int idx = 1;
+    for (const auto& img : imgs) {
+        if (img.empty() || !QFile::exists(QString::fromStdString(img))) continue;
+        Core::Text::NoteReferenceItem item;
+        item.id = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
+        item.image = img;
+        item.caption = QString("Input Image #%1").arg(idx++).toStdString();
+        noteState.references.push_back(item);
+    }
+
+    noteState.saveToNode(*noteNode);
+    m_scene.addEntity(noteNode);
+    m_scene.clearSelection();
+    noteNode->setSelected(true);
+
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(noteId);
+    update();
+    emit statusMessageChanged(QString("Created Note node with %1 input references").arg(noteState.references.size()));
+}
+
+void CanvasWidget::sendEditorOutputsToNote(const std::shared_ptr<Canvas::NodeEntity>& node) {
+    if (!node) return;
+    const auto& imgs = node->getEditorOutputImages();
+    std::vector<std::string> validImgs;
+    for (const auto& img : imgs) {
+        if (!img.empty() && QFile::exists(QString::fromStdString(img))) {
+            validImgs.push_back(img);
+        }
+    }
+    if (validImgs.empty() && !node->getOutputImagePath().empty() && QFile::exists(QString::fromStdString(node->getOutputImagePath()))) {
+        validImgs.push_back(node->getOutputImagePath());
+    }
+    if (validImgs.empty()) {
+        emit statusMessageChanged("No output images to send to Note");
+        return;
+    }
+
+    Canvas::EntityId noteId = m_scene.generateId();
+    float nx = node->getBounds().x + node->getBounds().width + 40.0f;
+    float ny = node->getBounds().y;
+    auto noteNode = Canvas::NodeFactory::createNoteNode(noteId, nx, ny);
+
+    Core::Text::NoteNodeState noteState;
+    noteState.text = QString("References from %1 (Generated Outputs)").arg(QString::fromStdString(node->getTitle())).toStdString();
+    noteState.activeTab = "reference";
+
+    int idx = 1;
+    for (const auto& img : validImgs) {
+        Core::Text::NoteReferenceItem item;
+        item.id = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
+        item.image = img;
+        item.caption = QString("Frame #%1").arg(idx++).toStdString();
+        noteState.references.push_back(item);
+    }
+
+    noteState.saveToNode(*noteNode);
+    m_scene.addEntity(noteNode);
+    m_scene.clearSelection();
+    noteNode->setSelected(true);
+
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(noteId);
+    update();
+    emit statusMessageChanged(QString("Created Note node with %1 output frame references").arg(noteState.references.size()));
+}
+
+void CanvasWidget::syncEditorPrompts(const std::shared_ptr<Canvas::NodeEntity>& node) {
+    if (!node) return;
+    Services::EditorInputs gathered;
+    for (const auto& [id, c] : m_scene.getAllConnections()) {
+        if (c && c->getToNodeId() == node->getId()) {
+            auto srcNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(c->getFromNodeId()));
+            if (srcNode) {
+                if (c->getDataType() == Canvas::PortDataType::Text || c->getDataType() == Canvas::PortDataType::Prompt || c->getDataType() == Canvas::PortDataType::Any) {
+                    QString text = QString::fromStdString(srcNode->getContentText());
+                    Services::ImageEditorPlan::addPromptInput(gathered, text);
+                    if (srcNode->getKind() == Canvas::NodeKind::PromptSequenceEditor) {
+                        auto seqState = Core::Sequence::PromptSequenceEditorNodeState::fromNode(*srcNode);
+                        int pIdx = 0;
+                        for (const auto& p : seqState.sourcePrompts) {
+                            if (!p.prompt.empty()) gathered.framePrompts[pIdx] = QString::fromStdString(p.prompt);
+                            pIdx++;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (!gathered.framePrompts.isEmpty()) {
+        QJsonObject localObj;
+        for (auto it = gathered.framePrompts.begin(); it != gathered.framePrompts.end(); ++it) {
+            localObj[QString::number(it.key())] = it.value();
+        }
+        node->setProperty("editor_frame_prompts", QJsonDocument(localObj).toJson(QJsonDocument::Compact).toStdString());
+        node->setSequentialPromptMode(true);
+        node->setSequenceMode(true);
+        if (!gathered.framePrompts.value(0).isEmpty()) {
+            node->setContentText(gathered.framePrompts.value(0).toStdString());
+        }
+        node->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+        emit statusMessageChanged(QString("Synced %1 frame prompts from upstream sequence").arg(gathered.framePrompts.size()));
+    } else if (!gathered.text.isEmpty()) {
+        node->setContentText(gathered.text.join(", ").toStdString());
+        node->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+        emit statusMessageChanged("Synced prompt from upstream text");
+    } else {
+        emit statusMessageChanged("No upstream sequence prompts found to sync");
+    }
+}
+
+void CanvasWidget::moveSelectedInputToB(const std::shared_ptr<Canvas::NodeEntity>& node) {
+    if (!node) return;
+    auto inImgs = node->getEditorInputImages();
+    int selIdx = node->getSelectedSourceFrameIndex();
+    if (selIdx >= 0 && selIdx < static_cast<int>(inImgs.size())) {
+        std::string imgPath = inImgs[selIdx];
+        if (!imgPath.empty()) {
+            auto bImgs = node->getEditorInputImagesB();
+            bImgs.push_back(imgPath);
+            node->setEditorInputImagesB(bImgs);
+            if (bImgs.size() == 1) node->setImagePathB(imgPath);
+
+            inImgs.erase(inImgs.begin() + selIdx);
+            node->setEditorInputImages(inImgs);
+            if (!inImgs.empty()) node->setImagePathA(inImgs[0]);
+            else node->setImagePathA("");
+            node->setSelectedSourceFrameIndex(std::max(0, std::min(selIdx, static_cast<int>(inImgs.size()) - 1)));
+
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            update();
+            emit statusMessageChanged("Moved input image to Slot B");
+            return;
+        }
+    }
+    emit statusMessageChanged("No valid input image selected in Slot A to move to B");
+}
+
+void CanvasWidget::showProviderMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos) {
+    if (!node) return;
+    QMenu menu(this);
+    menu.setStyleSheet(
+        "QMenu { background-color: #1a1e27; color: #d0d4dc; border: 1px solid #333842; font-size: 13px; padding: 4px; }"
+        "QMenu::item { padding: 6px 24px 6px 12px; border-radius: 4px; }"
+        "QMenu::item:selected { background-color: #0078d4; color: #ffffff; }"
+    );
+
+    std::string curProvider = node->getProperty("provider", "gemini");
+    menu.addAction(curProvider == "gemini" ? "✓ ✨ Gemini Cloud API" : "✨ Gemini Cloud API", [this, node]() {
+        node->setProperty("provider", "gemini");
+        node->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+        emit statusMessageChanged("Switched Image Editor provider to Gemini Cloud API");
+    });
+
+    menu.addAction(curProvider == "comfy-local" ? "✓ ⚡ ComfyUI (Local / Remote)" : "⚡ ComfyUI (Local / Remote)", [this, node]() {
+        node->setProperty("provider", "comfy-local");
+        node->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+        emit statusMessageChanged("Switched Image Editor provider to ComfyUI");
+    });
+
+    menu.exec(mapToGlobal(screenPos));
+}
+
 void CanvasWidget::openNodeInspector(std::shared_ptr<Canvas::NodeEntity> node) {
     if (!node) return;
 
@@ -4727,6 +4946,30 @@ void CanvasWidget::showContextMenu(const QPoint& screenPos, const Canvas::Point2
             });
             menu.addAction("▶️ Run ComfyUI Workflow", [this, hitNode]() {
                 executeChainForNode(hitNode);
+            });
+        }
+
+        if (hitNode->getKind() == Canvas::NodeKind::ImageEditor) {
+            menu.addAction("▶️ Generate Images (Run Selected)", [this, hitNode]() {
+                generateImageEditorForNode(hitNode);
+            });
+            menu.addAction("📝 Send Inputs to Note", [this, hitNode]() {
+                sendEditorInputsToNote(hitNode);
+            });
+            menu.addAction("📝 Send Outputs to Note", [this, hitNode]() {
+                sendEditorOutputsToNote(hitNode);
+            });
+            menu.addAction("🔄 Sync Prompts with Sequence", [this, hitNode]() {
+                syncEditorPrompts(hitNode);
+            });
+            menu.addAction("⇄ Move Selected Input to B", [this, hitNode]() {
+                moveSelectedInputToB(hitNode);
+            });
+            menu.addAction("📦 Export Frames as ZIP", [this, hitNode]() {
+                exportEditorImagesZip(hitNode, false);
+            });
+            menu.addAction("⚡ Select Provider (Gemini / ComfyUI)", [this, hitNode, screenPos]() {
+                showProviderMenu(hitNode, screenPos);
             });
         }
         menu.addSeparator();
