@@ -1055,6 +1055,49 @@ int main(int argc,char** argv) {
         check(parsedNoteExport.references.size() == 1, "ImageEditor Note export references count mismatch");
         check(parsedNoteExport.references[0].caption == "Frame #1 Output", "ImageEditor Note export caption mismatch");
 
+        // 4. R08 Frame subdivision contract
+        auto framesNode = Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageInput, 90, 0, 0);
+        Canvas::NodeEntity::FrameItem fItem;
+        fItem.rect = QRectF(0.0, 0.0, 1.0, 1.0);
+        fItem.name = "sub_frame";
+        fItem.cols = 2;
+        fItem.rows = 3;
+        framesNode->setFrameItems({ fItem });
+        auto subSlices = framesNode->computeFrameSliceRects();
+        check(subSlices.size() == 6, "Frame subdivision failed to compute 2x3=6 subcells");
+        check(subSlices[0].second == "sub_frame_r1c1", "Subcell naming mismatch");
+        check(subSlices[5].second == "sub_frame_r3c2", "Subcell naming mismatch");
+        check(std::abs(subSlices[0].first.width() - 0.5) < 1e-4 && std::abs(subSlices[0].first.height() - 1.0/3.0) < 1e-4, "Subcell geometry mismatch");
+
+        // 5. R08 Frame layout and aspect presets
+        framesNode->applyFramesPresetLayout(2, 2);
+        check(framesNode->getFrameItems().size() == 4, "applyFramesPresetLayout 2x2 failed");
+        check(framesNode->getSelectedFrameIndex() == 0, "preset layout did not reset selection to 0");
+        framesNode->applyAspectToSelectedFrame("16:9");
+        auto itemsAfterAspect = framesNode->getFrameItems();
+        check(std::abs(itemsAfterAspect[0].rect.height() - (itemsAfterAspect[0].rect.width() * 9.0 / 16.0)) < 1e-4, "applyAspectToSelectedFrame 16:9 mismatch");
+
+        // 6. R08 Grid selectedCells filtering
+        auto gridNode = Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageInput, 91, 0, 0);
+        gridNode->setImageInputMode(3);
+        gridNode->setGridRows(2);
+        gridNode->setGridCols(2);
+        auto allGridSlices = gridNode->computeGridSliceRects();
+        check(allGridSlices.size() == 4, "Unfiltered grid should produce 4 slices");
+
+        // Select only cells #0 and #3
+        gridNode->setSelectedGridCells({ 0, 3 });
+        check(gridNode->isGridCellSelected(0) && !gridNode->isGridCellSelected(1) && gridNode->isGridCellSelected(3), "isGridCellSelected mismatch");
+        auto filteredGridSlices = gridNode->computeGridSliceRects();
+        check(filteredGridSlices.size() == 2, "computeGridSliceRects failed to filter by selectedCells");
+        check(filteredGridSlices[0].second == "r1c1" && filteredGridSlices[1].second == "r2c2", "Filtered slice names mismatch");
+
+        // Toggle cell selection
+        gridNode->toggleGridCellSelected(1);
+        check(gridNode->isGridCellSelected(1), "toggleGridCellSelected failed to enable cell 1");
+        gridNode->clearSelectedGridCells();
+        check(gridNode->computeGridSliceRects().size() == 4, "clearSelectedGridCells failed to restore all 4 cells");
+
         return 0;
     } catch(const std::exception& e) { std::cerr<<e.what()<<'\n';return 1; }
 }

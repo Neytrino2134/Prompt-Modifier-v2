@@ -312,16 +312,40 @@ public:
     void resetGridForAll();
     void resetGridForCurrent();
 
+    struct FrameItem {
+        QRectF rect{0.1, 0.1, 0.8, 0.8};
+        std::string name;
+        int cols{1};
+        int rows{1};
+        std::vector<float> colDividers;
+        std::vector<float> rowDividers;
+    };
+
     // Multiple Frames Mode (Mode 2) helpers
     std::vector<QRectF> getFrames() const;
     void setFrames(const std::vector<QRectF>& frames);
+    std::vector<FrameItem> getFrameItems() const;
+    void setFrameItems(const std::vector<FrameItem>& items);
     void addFrame(const QRectF& r);
     void deleteSelectedFrame();
     void duplicateSelectedFrame();
     void clearAllFrames();
     int getSelectedFrameIndex() const { return m_selectedFrameIndex; }
     void setSelectedFrameIndex(int idx) { m_selectedFrameIndex = idx; markDirty(); }
+    void updateSelectedFrameDimensions(float w, float h);
+    void applyAspectToSelectedFrame(const std::string& aspect);
+    void updateSelectedFrameGrid(int cols, int rows);
+    void applyFramesPresetLayout(int rows, int cols);
+    void setSelectedFrameName(const std::string& name);
+    std::string getSelectedFrameName() const;
     std::vector<std::pair<QRectF, QString>> computeFrameSliceRects() const;
+
+    // Grid Selected Cells (Mode 3) helpers
+    std::vector<int> getSelectedGridCells() const;
+    void setSelectedGridCells(const std::vector<int>& cells);
+    bool isGridCellSelected(int cellIndex) const;
+    void toggleGridCellSelected(int cellIndex);
+    void clearSelectedGridCells();
 
     // ImageOutput Node Helpers
     std::string getProvider() const {

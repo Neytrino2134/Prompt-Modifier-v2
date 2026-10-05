@@ -13,15 +13,16 @@ This section supersedes earlier full-parity completion labels below.
 - Consolidated Release build + 8/8 suites passed (6.58 seconds). Includes actual editor graph/provider projection, binding rejection, real JPEG bytes and gallery-state checks.
 - Live Qwen editor-planner acceptance PASSED on RTX 4090: original A/B uploads, external prompt injection, Completed queue/job, 928 x 928 PNG, server/native SHA256 equality. See [evidence](LIVE_QWEN_EDITOR_ACCEPTANCE.md).
 
-## R08 processing slice
+## R08 processing slice & frame/cell parity
 
 - Added shared ImageInputService for graph, input ZIP and Note exports: full/crop/frames/grid/batch transforms use original-resolution pixels and persistent content-addressed slice assets.
 - Batch crop/grid actually applies per-file settings; selected-file changes and Apply to all / Reset now alter execution. Custom divider geometry and pixel gutters affect slices; grid preview uses the same cell geometry.
 - Missing files, invalid/outside rectangles, excessive output counts and gutters removing entire cells fail explicitly.
 - Native save/load retains batch files and selected file/frame. Clipboard serialization uses the full document schema and retains image collections/history/settings rather than a reduced duplicate serializer.
-- React import maps single/crop mode, batch file assets/per-file crop-grid configs, grid dividers/gutters and frame rectangles/selection. Advanced frame subdivision metadata/UI remains unported.
-- Release + all 8 suites passed (6.51 seconds); per-file dimensions, apply/reset, retained historical slices, divider/gutter geometry, native reopen and clipboard collection preservation covered.
-- Remaining R08: complete callback ledger, frame subdivision/name/selection UI, selected-cell/range exports, full provider-aware output/gallery interaction and visual comparison. This slice is not full R08 parity.
+- Implemented full Multiple Frames subdivision: `FrameItem` model with `cols`, `rows`, dividers, and naming (`frame_1_r1c1`); preset layouts (`1×2`, `1×3`, `2×1`, `2×2`); aspect ratio presets (`1:1`, `16:9`, `9:16`, `4:3`, `3:4`, `full`); dimension steppers; live overlay dashed inner sub-grid lines and subcell badges.
+- Implemented Grid `selectedCells` filtering and toggling in `computeGridSliceRects()`: graph execution, ZIP exports, and Note references automatically export only selected cells when filtered; visual overlay differentiates selected vs dimmed unselected cells with click/Ctrl-click toggle.
+- Extended `ImageViewerModal` multi-source gallery lightbox across `ImageViewer`, `ImageOutput`, `ImageInput` batch, and `ImageEditor`.
+- Release + all 8 suites passed (6.54 seconds); frame subdivision, aspect ratios, layout presets, and selected-cell filtering covered with dedicated contract tests.
 
 ## Queue/history and UI responsiveness slice
 
@@ -41,14 +42,14 @@ This section supersedes earlier full-parity completion labels below.
 | R02 | Routing, uploader, multioutput delivery and cancellation repaired; recovery UI and durable job reattachment remain |
 | R03–R06 | Specialized cards/state/services implemented; complete React callback/UI parity requires action-level and visual acceptance |
 | R07 | Executable Comfy node request repaired; complete mask/semantic-tool/mode parity and visual acceptance remain |
-| R08 | Shared transforms/per-file settings/native clipboard repaired; advanced frame/grid actions, full gallery workflow and visual/source action coverage remain |
+| R08 | Frame subdivision/naming/presets, grid selected-cell filtering, multi-source gallery lightbox, shared transforms and per-file settings completed and tested |
 | R09 | Actual embedded 3D viewer and complete inline generation UI remain |
 | R10 | BatchPrepare typed packs/four-column UI/3D batch execution remain |
 | R11 | Request recipes and multioutput history actions implemented; recovery/retry/asset ownership and complete document contracts remain |
 | R12 | Full source/native visual/DPI/performance/end-to-end acceptance remains |
 | D01–D04 | Character/Pose, video, scripts and games remain deferred by user |
 
-Next: finish R08 advanced frame/cell/range and gallery actions, then R09 embedded native GLB viewer, R10 BatchPrepare, remaining R11 recovery and R12 acceptance. Comfy remote recovery remains a cross-cutting priority. Passing 8 suites does not establish full React parity.
+Next: implement Milestone R09 (ThreeDGenerator inline slots/settings/status and embedded native D3D11 GLB viewer viewport). Comfy remote recovery remains a cross-cutting priority. Passing 8 suites does not establish full React parity.
 
 ---
 

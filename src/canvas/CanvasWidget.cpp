@@ -1829,7 +1829,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 
                     // 2. Check Control Toolstrip Click
                     float ctrlY = tabsY + tabsH + 6.0f;
-                    float ctrlH = (curMode == 3) ? 78.0f : ((curMode == 4) ? 54.0f : ((curMode > 0) ? 28.0f : 0.0f));
+                    float ctrlH = (curMode == 3) ? 78.0f : ((curMode == 2) ? 76.0f : ((curMode == 4) ? 54.0f : ((curMode > 0) ? 28.0f : 0.0f)));
 
                     if (curMode == 3 && localY >= ctrlY && localY <= ctrlY + ctrlH) {
                         float row1Y = ctrlY + 5.0f;
@@ -1943,34 +1943,97 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         update();
                         return;
                     } else if (curMode == 2 && localY >= ctrlY && localY <= ctrlY + ctrlH) {
-                        // Multiple Frames Controls
-                        if (localX >= 16 && localX <= 126) {
-                            hitNode->addFrame(QRectF(0.2f, 0.2f, 0.6f, 0.6f));
+                        // Multiple Frames Controls (3 Rows)
+                        float row1Y = ctrlY + 4.0f;
+                        float row2Y = ctrlY + 28.0f;
+                        float row3Y = ctrlY + 52.0f;
+
+                        if (localY >= row1Y && localY <= row1Y + 22.0f) {
+                            // Row 1: Actions & Layout Presets
+                            if (localX >= 14 && localX <= 99) {
+                                hitNode->addFrame(QRectF(0.2f, 0.2f, 0.6f, 0.6f));
+                                emit statusMessageChanged(QString("Added frame (%1 total)").arg(hitNode->getFrameItems().size()));
+                            } else if (localX >= 103 && localX <= 178) {
+                                hitNode->duplicateSelectedFrame();
+                                emit statusMessageChanged("Duplicated selected frame");
+                            } else if (localX >= 182 && localX <= 242) {
+                                hitNode->deleteSelectedFrame();
+                                emit statusMessageChanged("Deleted frame");
+                            } else if (localX >= 246 && localX <= 296) {
+                                hitNode->clearAllFrames();
+                                emit statusMessageChanged("Cleared all frames");
+                            } else if (localX >= 350 && localX <= 372) {
+                                hitNode->applyFramesPresetLayout(1, 2);
+                                emit statusMessageChanged("Applied 1×2 frames layout");
+                            } else if (localX >= 374 && localX <= 396) {
+                                hitNode->applyFramesPresetLayout(1, 3);
+                                emit statusMessageChanged("Applied 1×3 frames layout");
+                            } else if (localX >= 398 && localX <= 420) {
+                                hitNode->applyFramesPresetLayout(2, 1);
+                                emit statusMessageChanged("Applied 2×1 frames layout");
+                            } else if (localX >= 422 && localX <= 444) {
+                                hitNode->applyFramesPresetLayout(2, 2);
+                                emit statusMessageChanged("Applied 2×2 frames layout");
+                            }
                             hitNode->markDirty();
                             m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                             update();
-                            emit statusMessageChanged(QString("Added frame (%1 total)").arg(hitNode->getFrames().size()));
                             return;
-                        } else if (localX >= 132 && localX <= 227) {
-                            hitNode->duplicateSelectedFrame();
-                            hitNode->markDirty();
-                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                            update();
-                            emit statusMessageChanged("Duplicated selected frame");
+                        } else if (localY >= row2Y && localY <= row2Y + 22.0f) {
+                            // Row 2: Selected Frame Dimensions & Aspect Ratios
+                            auto fItems = hitNode->getFrameItems();
+                            int sIdx = hitNode->getSelectedFrameIndex();
+                            if (sIdx >= 0 && sIdx < static_cast<int>(fItems.size())) {
+                                float curW = fItems[sIdx].rect.width();
+                                float curH = fItems[sIdx].rect.height();
+                                if (localX >= 86 && localX <= 102) {
+                                    hitNode->updateSelectedFrameDimensions(curW - 0.05f, curH);
+                                } else if (localX >= 128 && localX <= 144) {
+                                    hitNode->updateSelectedFrameDimensions(curW + 0.05f, curH);
+                                } else if (localX >= 148 && localX <= 164) {
+                                    hitNode->updateSelectedFrameDimensions(curW, curH - 0.05f);
+                                } else if (localX >= 190 && localX <= 206) {
+                                    hitNode->updateSelectedFrameDimensions(curW, curH + 0.05f);
+                                } else if (localX >= 212 && localX <= 238) {
+                                    hitNode->applyAspectToSelectedFrame("1:1");
+                                } else if (localX >= 241 && localX <= 271) {
+                                    hitNode->applyAspectToSelectedFrame("16:9");
+                                } else if (localX >= 274 && localX <= 304) {
+                                    hitNode->applyAspectToSelectedFrame("9:16");
+                                } else if (localX >= 307 && localX <= 333) {
+                                    hitNode->applyAspectToSelectedFrame("4:3");
+                                } else if (localX >= 336 && localX <= 362) {
+                                    hitNode->applyAspectToSelectedFrame("3:4");
+                                } else if (localX >= 365 && localX <= 401) {
+                                    hitNode->applyAspectToSelectedFrame("full");
+                                }
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                            }
                             return;
-                        } else if (localX >= 233 && localX <= 318) {
-                            hitNode->deleteSelectedFrame();
-                            hitNode->markDirty();
-                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                            update();
-                            emit statusMessageChanged("Deleted frame");
-                            return;
-                        } else if (localX >= 324 && localX <= 409) {
-                            hitNode->clearAllFrames();
-                            hitNode->markDirty();
-                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                            update();
-                            emit statusMessageChanged("Cleared all frames");
+                        } else if (localY >= row3Y && localY <= row3Y + 22.0f) {
+                            // Row 3: Sub-Grid Division for Selected Frame
+                            auto fItems = hitNode->getFrameItems();
+                            int sIdx = hitNode->getSelectedFrameIndex();
+                            if (sIdx >= 0 && sIdx < static_cast<int>(fItems.size())) {
+                                int curCols = fItems[sIdx].cols;
+                                int curRows = fItems[sIdx].rows;
+                                if (localX >= 130 && localX <= 146) {
+                                    hitNode->updateSelectedFrameGrid(std::max(1, curCols - 1), curRows);
+                                } else if (localX >= 168 && localX <= 184) {
+                                    hitNode->updateSelectedFrameGrid(std::min(20, curCols + 1), curRows);
+                                } else if (localX >= 236 && localX <= 252) {
+                                    hitNode->updateSelectedFrameGrid(curCols, std::max(1, curRows - 1));
+                                } else if (localX >= 274 && localX <= 290) {
+                                    hitNode->updateSelectedFrameGrid(curCols, std::min(20, curRows + 1));
+                                } else if (localX >= 374 && localX <= 442) {
+                                    hitNode->updateSelectedFrameGrid(1, 1);
+                                }
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                update();
+                            }
                             return;
                         }
                     } else if (curMode == 4 && localY >= ctrlY && localY <= ctrlY + ctrlH) {
@@ -2310,6 +2373,22 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                     }
                                 }
                             } else {
+                                if (curMode == 3) {
+                                    const auto cells = hitNode->computeGridSliceRects();
+                                    for (size_t i = 0; i < cells.size(); ++i) {
+                                        const auto& cell = cells[i].first;
+                                        QRectF sc(tr.x() + cell.x() * tr.width(), tr.y() + cell.y() * tr.height(), cell.width() * tr.width(), cell.height() * tr.height());
+                                        QRectF badge(sc.left() + 4, sc.top() + 4, 24, 16);
+                                        if (badge.contains(localX, localY) || ((event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) && sc.contains(localX, localY))) {
+                                            hitNode->toggleGridCellSelected(static_cast<int>(i));
+                                            hitNode->markDirty();
+                                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                            update();
+                                            emit statusMessageChanged(QString("Toggled cell #%1 selection").arg(i + 1));
+                                            return;
+                                        }
+                                    }
+                                }
                                 float cx = tr.x() + hitNode->getCropX() * tr.width();
                                 float cy = tr.y() + hitNode->getCropY() * tr.height();
                                 float cw = hitNode->getCropW() * tr.width();
@@ -3739,9 +3818,53 @@ void CanvasWidget::openImageEditorForNode(std::shared_ptr<Canvas::NodeEntity> no
 
 void CanvasWidget::openImageViewerForNode(std::shared_ptr<Canvas::NodeEntity> node) {
     if (!node) return;
-    std::string path = !node->getOutputImagePath().empty() ? node->getOutputImagePath() : node->getImagePathA();
-    if (!path.empty() && QFile::exists(QString::fromStdString(path))) {
-        auto* dlg = new ImageViewerModal(QString::fromStdString(path), this);
+    QStringList sources;
+    int initialIdx = 0;
+
+    // 1. Check if node has multiple gallery sources
+    auto gallery = node->getGallerySources();
+    if (!gallery.empty()) {
+        for (const auto& g : gallery) {
+            if (QFile::exists(QString::fromStdString(g))) {
+                sources << QString::fromStdString(g);
+            }
+        }
+        initialIdx = std::clamp(node->getGalleryIndex(), 0, std::max(0, static_cast<int>(sources.size() - 1)));
+    }
+
+    // 2. Check if node has output images collection (e.g. ImageOutput or AI Image Editor)
+    if (sources.isEmpty()) {
+        auto outImgs = node->getEditorOutputImages();
+        for (const auto& oi : outImgs) {
+            if (QFile::exists(QString::fromStdString(oi))) {
+                sources << QString::fromStdString(oi);
+            }
+        }
+        initialIdx = 0;
+    }
+
+    // 3. Check batch files if ImageInput in batch mode
+    if (sources.isEmpty() && node->getImageInputMode() == 4) {
+        auto bFiles = node->getBatchFiles();
+        for (const auto& bf : bFiles) {
+            if (QFile::exists(QString::fromStdString(bf))) {
+                sources << QString::fromStdString(bf);
+            }
+        }
+        initialIdx = std::clamp(node->getSelectedBatchIndex(), 0, std::max(0, static_cast<int>(sources.size() - 1)));
+    }
+
+    // 4. Fallback to single primary image path
+    if (sources.isEmpty()) {
+        std::string path = !node->getOutputImagePath().empty() ? node->getOutputImagePath() : node->getImagePathA();
+        if (!path.empty() && QFile::exists(QString::fromStdString(path))) {
+            sources << QString::fromStdString(path);
+            initialIdx = 0;
+        }
+    }
+
+    if (!sources.isEmpty()) {
+        auto* dlg = new ImageViewerModal(sources, initialIdx, this);
         dlg->show();
         dlg->raise();
         dlg->activateWindow();
