@@ -134,6 +134,51 @@ int main(int argc,char** argv) {
         check(promptField->text()=="original" && modalCanvas->getMask()==markedMask,"prompt Undo consumed mask history");
         maskDialog.grab().save(QCoreApplication::applicationDirPath()+"/mask-editor-viewport.png");maskDialog.hide();
 
+        // Extended Raster & Transform Parity Contracts
+        painter.setImage(visual);
+        painter.setResolution("1920x1080");
+        check(painter.canvasSize() == QSize(1920, 1080), "canvas resolution 1920x1080 failed");
+        painter.setResolution("auto");
+        painter.setAspectRatio("16:9");
+        check(painter.canvasSize() == QSize(800, 450), "aspect ratio 16:9 auto sizing failed");
+        painter.setBackgroundType("#000000");
+        check(painter.backgroundType() == "#000000", "background type set failed");
+        painter.setFlipped(true);
+        check(painter.isFlipped(), "horizontal flip enable failed");
+        painter.toggleFlip();
+        check(!painter.isFlipped(), "horizontal flip toggle failed");
+        painter.fitImageToCanvas();
+        check(painter.imageState().width() == 800 && painter.imageState().height() == 450, "fit image to canvas failed");
+        painter.fillImageToCanvas();
+        check(painter.imageState().width() >= 800, "fill image to canvas failed");
+
+        // Color Pencil & Color Rectangle raster tools
+        painter.setTool(UI::MaskPaintCanvas::Tool::Pencil);
+        painter.setDrawColor(QColor("#ef4444"));
+        painter.setBrushSize(12);
+        const auto pencilPt = painter.viewportPosition({150, 120});
+        mouse(QEvent::MouseButtonPress, pencilPt, Qt::LeftButton, Qt::LeftButton);
+        mouse(QEvent::MouseMove, painter.viewportPosition({160, 120}), Qt::NoButton, Qt::LeftButton);
+        mouse(QEvent::MouseButtonRelease, painter.viewportPosition({160, 120}), Qt::LeftButton, Qt::NoButton);
+        check(painter.getRasterEdits().pixelColor(150, 120).red() > 200, "color pencil raster draw failed");
+        painter.undo();
+        check(painter.getRasterEdits().pixelColor(150, 120).alpha() == 0, "color pencil undo failed");
+        painter.redo();
+        check(painter.getRasterEdits().pixelColor(150, 120).red() > 200, "color pencil redo failed");
+
+        painter.setTool(UI::MaskPaintCanvas::Tool::ColorRectangle);
+        painter.setDrawColor(QColor("#10b981"));
+        mouse(QEvent::MouseButtonPress, painter.viewportPosition({200, 200}), Qt::LeftButton, Qt::LeftButton);
+        mouse(QEvent::MouseButtonRelease, painter.viewportPosition({260, 260}), Qt::LeftButton, Qt::NoButton);
+        check(painter.getRasterEdits().pixelColor(230, 200).green() > 150, "color rectangle outline raster draw failed");
+
+        const auto renderedComp = painter.renderComposite();
+        check(renderedComp.size() == painter.canvasSize() && !renderedComp.isNull(), "renderComposite output size mismatch");
+
+        // ColorPickerWidget test
+        UI::ColorPickerWidget colorPicker;
+        colorPicker.setColor(QColor("#10b981"));
+        check(colorPicker.color() == QColor("#10b981"), "ColorPickerWidget setColor failed");
 
         editor->setProperty("editor_source_bank","A");editor->setSequenceFrameCount(3);editor->setEditorRangeEnd(3);editor->setEditorInputImages({"first","second","third"});editor->setEditorInputChecked(1,true);
         editor->setProperty("editor_mask_source","second");editor->setProperty("editor_mask_frame","1");editor->setProperty("editor_mask_path","mask.png");
