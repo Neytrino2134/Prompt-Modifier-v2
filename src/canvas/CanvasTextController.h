@@ -25,6 +25,8 @@ struct ActiveTextSession {
     float scrollY{0.0f};
     bool isSelecting{false};
     QString preeditText;
+    std::weak_ptr<int> sceneLifetime;
+    std::weak_ptr<NodeEntity> node;
 };
 
 class CanvasTextController : public QObject {
@@ -34,13 +36,13 @@ public:
     explicit CanvasTextController(QObject* parent = nullptr);
     ~CanvasTextController() override;
 
-    bool isActive() const { return m_session.has_value(); }
-    EntityId getActiveNodeId() const { return m_session ? m_session->nodeId : 0; }
-    const std::string& getActiveFieldKey() const { return m_session ? m_session->fieldKey : s_emptyString; }
-    const ActiveTextSession* getSession() const { return m_session ? &(*m_session) : nullptr; }
+    bool isActive() const { return m_session && !m_session->sceneLifetime.expired() && !m_session->node.expired(); }
+    EntityId getActiveNodeId() const { return isActive() ? m_session->nodeId : 0; }
+    const std::string& getActiveFieldKey() const { return isActive() ? m_session->fieldKey : s_emptyString; }
+    const ActiveTextSession* getSession() const { return isActive() ? &(*m_session) : nullptr; }
 
     bool isFieldActive(EntityId nodeId, const std::string& fieldKey) const {
-        return m_session && m_session->nodeId == nodeId && m_session->fieldKey == fieldKey;
+        return isActive() && m_session->nodeId == nodeId && m_session->fieldKey == fieldKey;
     }
 
     bool startEditing(CanvasScene& scene, EntityId nodeId, const std::string& fieldKey, const QPointF& clickPosInNode = QPointF(-1, -1));
@@ -58,7 +60,7 @@ public:
     bool handleInputMethod(CanvasScene& scene, QInputMethodEvent* event);
 
     void flushToNode(CanvasScene& scene);
-    void updateFieldWidth(float width);
+    void refreshFieldLayout(CanvasScene& scene);
 
     // Clipboard and selection actions
     void copySelection() const;

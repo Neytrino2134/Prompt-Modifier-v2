@@ -1,11 +1,12 @@
 #include "NodeLayout.h"
 #include <QFont>
+#include <QGuiApplication>
 #include <algorithm>
 
 namespace Canvas {
 
 static QFont makeNodeFont(float pointSize, QFont::Weight weight = QFont::Normal) {
-    QFont font("PT Root UI");
+    QFont font=QGuiApplication::font();
     font.setPointSizeF(pointSize);
     font.setWeight(weight);
     font.setStyleStrategy(QFont::PreferAntialias);
@@ -41,19 +42,14 @@ std::vector<NodeTextFieldSpec> NodeLayout::getTextFields(const NodeEntity& node)
         }
 
         case NodeKind::ImageEditor: {
-            float leftW = (contentW - 12.0f) * 0.46f;
-            float leftX = 10.0f;
-            float modeTabsH = 26.0f;
-            float modelSelectY = contentY + modeTabsH + 6.0f;
-            float modelSelectH = 26.0f;
-            float arSelectY = modelSelectY + modelSelectH + 6.0f;
-            float arSelectH = 26.0f;
-            float seqBoxY = arSelectY + arSelectH + 6.0f;
-            float seqBoxH = 68.0f;
-            float promptHdrY = seqBoxY + seqBoxH + 8.0f;
-            float promptHdrH = 24.0f;
-            float promptInputY = promptHdrY + promptHdrH + 4.0f;
-            float promptInputH = std::max(50.0f, (contentY + contentH) - promptInputY);
+            const float leftW=380.0f,leftX=10.0f;
+            const float inGridY=contentY+26.0f+6.0f;
+            const float inGridH=3*58.0f+2*4.0f;
+            const float batchBoxY=inGridY+inGridH+8.0f;
+            const float seqBoxY=batchBoxY+40.0f+8.0f;
+            const float seqBoxH=node.isSequenceMode()?112.0f:52.0f;
+            const float promptInputY=seqBoxY+seqBoxH+8.0f+24.0f+4.0f;
+            const float promptInputH=std::max(50.0f,contentY+contentH-promptInputY);
 
             NodeTextFieldSpec spec;
             spec.fieldKey = "content";
@@ -61,6 +57,7 @@ std::vector<NodeTextFieldSpec> NodeLayout::getTextFields(const NodeEntity& node)
             spec.font = makeNodeFont(8.0f, QFont::Normal);
             spec.padding = QMarginsF(8.0, 6.0, 8.0, 6.0);
             spec.placeholder = "Add to or edit the prompt...";
+            for(const auto& port:node.getInputPorts())if(port.id=="in_prompt")spec.readOnly=port.isConnected;
             spec.focusedBorderColor = QColor(139, 92, 246);
             spec.borderColor = QColor(51, 65, 85);
             spec.borderRadius = 5.0f;

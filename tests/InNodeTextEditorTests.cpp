@@ -118,9 +118,22 @@ void testCanvasTextControllerInteraction() {
     std::cout << "  -> PASSED" << std::endl;
 }
 
+void testSceneReplacementAndIME() {
+    Canvas::CanvasScene scene;auto node=Canvas::NodeFactory::createTextInputNode(1,0,0,"ABCDE");scene.addEntity(node);
+    Canvas::CanvasTextController controller;assert(controller.startEditing(scene,1,"content"));
+    QInputMethodEvent replacement;replacement.setCommitString("X",-2,2);controller.handleInputMethod(scene,&replacement);assert(node->getContentText()=="ABCX");
+    QInputMethodEvent deletion;deletion.setCommitString("",-1,1);controller.handleInputMethod(scene,&deletion);assert(node->getContentText()=="ABC");
+    scene.clear();auto newNode=Canvas::NodeFactory::createTextInputNode(1,0,0,"NEW");scene.addEntity(newNode);
+    controller.finishEditing(scene);assert(newNode->getContentText()=="NEW" && !controller.isActive());
+    auto editor=Canvas::NodeFactory::createImageEditorNode(2,0,0);auto fields=Canvas::NodeLayout::getTextFields(*editor);
+    assert(fields[0].bounds.width()==380 && fields[0].bounds.x()==10);
+    const auto y=fields[0].bounds.y();editor->setSequenceMode(true);fields=Canvas::NodeLayout::getTextFields(*editor);assert(fields[0].bounds.y()==y+60);
+}
+
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
 
+    testSceneReplacementAndIME();
     testNodeLayoutGeometry();
     testCanvasTextDocumentMetrics();
     testCanvasTextControllerInteraction();

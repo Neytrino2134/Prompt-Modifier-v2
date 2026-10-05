@@ -18,9 +18,11 @@
 #include "app/ImageEditorModal.h"
 #include "app/ThreeDViewerModal.h"
 #include "services/TripoClient.h"
+#include "services/GraphExecutionEngine.h"
 #include "canvas/EditorCanvasPaging.h"
 #include <QTemporaryDir>
 #include <QImage>
+#include <QBuffer>
 #include <iostream>
 #include <stdexcept>
 static void check(bool ok,const char* message) { if(!ok) throw std::runtime_error(message); }
@@ -308,6 +310,61 @@ int main(int argc,char** argv) {
         check(Serialization::SceneSerializer::deserializeFromByteArray(QJsonDocument(reactCanvas).toJson(), importedScene, importedCam), "React canvas import failed");
         check(importedScene.getAllEntities().size() == 2, "React canvas imported node count mismatch");
         check(importedScene.getAllConnections().size() == 1, "React canvas imported connection count mismatch");
+
+        // Import is transactional, preserves JSON user text, and restores image port typing.
+        auto invalid=reactCanvas;auto invalidNodes=rNodes;invalidNodes.append(rNode1);invalid["nodes"]=invalidNodes;
+        const auto beforeImport=Serialization::SceneSerializer::serializeToByteArray(importedScene,importedCam);
+        check(!Serialization::SceneSerializer::importReactCanvas(invalid,importedScene,importedCam),"duplicate React ID accepted");
+        check(Serialization::SceneSerializer::serializeToByteArray(importedScene,importedCam)==beforeImport,"failed import damaged current document");
+        auto jsonNode=rNode1;jsonNode["id"]="1";jsonNode["value"]="{\"text\":\"must remain JSON\"}";jsonNode["isPinned"]=true;jsonNode["isCollapsed"]=true;
+        auto imageNode=rNode2;imageNode["id"]="2";imageNode["type"]="IMAGE_INPUT";
+        auto sink=rNode2;sink["id"]="foo";sink["type"]="IMAGE_EDITOR";sink["model"]="fixture-model";
+        sink["value"]=QString::fromUtf8(QJsonDocument(QJsonObject{{"prompt","fixture"},{"isSequenceMode",true},{"inputImages",QJsonArray{"a.png",QJsonValue::Null,"c.png"}},{"checkedInputIndices",QJsonArray{2}}}).toJson(QJsonDocument::Compact));
+        auto edge=rConn;edge["fromNodeId"]="2";edge["toNodeId"]="foo";edge["fromHandleId"]="out_image";edge["toHandleId"]="in_image_a";
+        auto exact=reactCanvas;exact["nodes"]=QJsonArray{jsonNode,imageNode,sink};exact["connections"]=QJsonArray{edge};
+        check(Serialization::SceneSerializer::importReactCanvas(exact,importedScene,importedCam),"numeric and nonnumeric React ID import failed");
+        for(const auto& [id,entity]:importedScene.getAllEntities()){
+            auto n=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);check(bool(n),"imported non-node");
+            if(n->getProperty("react_original_id","")=="1")check(n->getContentText()=="{\"text\":\"must remain JSON\"}" && n->isPinned() && n->isCollapsed(),"JSON text or React flags lost");
+            if(n->getKind()==Canvas::NodeKind::ImageEditor)check(n->getModel()=="fixture-model" && n->isSequenceMode() && n->getEditorInputImages().size()==3 && n->getEditorInputImages()[1].empty(),"editor settings or sparse slots lost");
+        }
+        const auto importedConnection=importedScene.getAllConnections().begin()->second;
+        check(importedConnection->getDataType()==Canvas::PortDataType::Image,"React image edge imported as text");
+        auto full=QImage(32,24,QImage::Format_RGB32);full.fill(Qt::green);QByteArray png;QBuffer buffer(&png);buffer.open(QIODevice::WriteOnly);check(full.save(&buffer,"PNG"),"import fixture encoding failed");
+        const auto dataUrl="data:image/png;base64,"+QString::fromLatin1(png.toBase64());
+        auto assetNode=imageNode;assetNode["title"]="Restored title";assetNode["value"]=dataUrl;
+        auto custom=sink;custom["type"]="FUTURE_IMAGE_NODE";custom["value"]="future settings";
+        auto customEdge=edge;customEdge["toHandleId"]="new_image_slot";
+        exact["nodes"]=QJsonArray{assetNode,custom};exact["connections"]=QJsonArray{customEdge};exact["viewTransform"]=QJsonObject{{"scale",2},{"translate",QJsonObject{{"x",40},{"y",60}}}};
+        check(Serialization::SceneSerializer::importReactCanvas(exact,importedScene,importedCam,QSizeF(800,600)),"embedded asset/custom port import failed");
+        for(const auto& [id,entity]:importedScene.getAllEntities()){
+            auto n=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
+            if(n->getKind()==Canvas::NodeKind::ImageInput)check(n->getTitle()=="Restored title" && QImage(QString::fromStdString(n->getImagePathA())).size()==QSize(32,24),"title or embedded image lost");
+            if(n->getKind()==Canvas::NodeKind::Custom)check(n->findPort("new_image_slot")!=nullptr,"dynamic port lost during native conversion");
+        }
+        const auto screen=importedCam.worldToScreen(0,0,800,600);check(screen.x==40 && screen.y==60,"React camera viewport compensation failed");
+        auto corruptAsset=assetNode;corruptAsset["value"]="data:image/png;base64,broken";auto corrupt=exact;corrupt["nodes"]=QJsonArray{corruptAsset,custom};
+        const auto beforeCorrupt=Serialization::SceneSerializer::serializeToByteArray(importedScene,importedCam);
+        check(!Serialization::SceneSerializer::importReactCanvas(corrupt,importedScene,importedCam),"broken image accepted");check(Serialization::SceneSerializer::serializeToByteArray(importedScene,importedCam)==beforeCorrupt,"broken embedded asset changed document");
+        // Execute real DataReader path and verify failures never pass stale content downstream.
+        Canvas::CanvasScene dataScene;auto reader=Canvas::NodeFactory::createDataReaderNode(1,0,0);auto textSink=Canvas::NodeFactory::createRerouteDotNode(2,0,0,Canvas::PortDataType::Text);
+        reader->setProperty("file_path",sampleTxt.toStdString());dataScene.addEntity(reader);dataScene.addEntity(textSink);dataScene.addConnection(1,"out_data",2,"in",Canvas::PortDataType::Text);
+        bool completed=false,graphOK=false;Services::GraphExecutionEngine::instance().executeGraph(dataScene,[&](bool ok,const QString&){completed=true;graphOK=ok;});
+        check(completed && graphOK && textSink->getContentText()=="cyberpunk samurai prompt data","DataReader execution did not propagate file contents");
+        reader->setProperty("file_path",dir.filePath("missing.txt").toStdString());textSink->setContentText("unchanged");completed=false;
+        Services::GraphExecutionEngine::instance().executeGraph(dataScene,[&](bool ok,const QString&){completed=true;graphOK=ok;});
+        check(completed && !graphOK && textSink->getContentText()=="unchanged","missing file falsely succeeded or changed downstream");
+
+        // Graph editor uses the same sparse frame plan and provenance as direct generation.
+        // Cancel queued work synchronously before processing events: no external requests.
+        Canvas::CanvasScene editorScene;auto plannedEditor=Canvas::NodeFactory::createImageEditorNode(77,0,0);
+        plannedEditor->setContentText("fixture prompt");plannedEditor->setSequenceMode(true);plannedEditor->setSequenceFrameCount(3);plannedEditor->setEditorRangeStart(2);plannedEditor->setEditorRangeEnd(3);plannedEditor->setEditorOutputChecked(1,false);editorScene.addEntity(plannedEditor);
+        int editorCompletion=0;Services::GraphExecutionEngine::instance().executeGraph(editorScene,[&](bool ok,const QString&){check(!ok,"cancelled graph editor succeeded");++editorCompletion;},"audit-tab");
+        check(Services::GraphExecutionEngine::instance().isRunning() && plannedEditor->isGenerating(),"graph editor plan did not enqueue");
+        const auto ids=QString::fromStdString(plannedEditor->getProperty("active_task_ids","")).split(';',Qt::SkipEmptyParts);check(ids.size()==1,"graph ignored sparse frame selection");
+        bool foundTask=false;for(const auto& task:Services::GenerationQueue::instance().tasks())if(task.id==ids.first()){foundTask=true;check(task.owner=="audit-tab:77" && task.frame==2 && task.prompt=="fixture prompt","graph editor provenance or frame lost");}
+        check(foundTask,"graph editor task missing");Services::GraphExecutionEngine::instance().cancelExecution();
+        check(editorCompletion==1 && !plannedEditor->isGenerating() && plannedEditor->getProperty("active_task_ids","").empty(),"graph editor cancellation left active state");
 
         std::cout<<"PASS: mask/reference distinction, model config, Batch payload/key validation, missing assets, editor round trip, IDs, scene lifetime, frame planning, B references, output processing, 3D Tripo pipeline, PromptSanitizer, DataReader, Translator, React canvas import, and metadata\n";
         return 0;

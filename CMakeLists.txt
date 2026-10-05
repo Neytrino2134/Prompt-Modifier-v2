@@ -174,6 +174,8 @@ if(BUILD_TESTING)
         src/app/ImageEditorModal.cpp src/app/ImageEditorModal.h
         src/app/ThreeDViewerModal.cpp src/app/ThreeDViewerModal.h
         src/services/TripoClient.cpp src/services/TripoClient.h
+        src/services/GraphExecutionEngine.cpp src/services/GraphExecutionEngine.h
+        src/services/AudioService.cpp src/services/AudioService.h
         src/services/GeminiClient.cpp src/services/GeminiClient.h
         src/services/GenerationQueue.cpp src/services/GenerationQueue.h
         src/services/BatchImageService.cpp src/services/BatchImageService.h
@@ -184,7 +186,7 @@ if(BUILD_TESTING)
         src/canvas/NodeFactory.cpp src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
         src/canvas/SpatialIndex.cpp src/serialization/SceneSerializer.cpp)
     target_include_directories(ImageContractTests PRIVATE src)
-    target_link_libraries(ImageContractTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)
+    target_link_libraries(ImageContractTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network winmm)
     if(MSVC)
         target_compile_options(ImageContractTests PRIVATE /utf-8)
         target_compile_definitions(ImageContractTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
@@ -215,11 +217,19 @@ if(BUILD_TESTING)
     target_include_directories(InNodeTextEditorTests PRIVATE src)
     target_link_libraries(InNodeTextEditorTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
     if(MSVC)
-        target_compile_options(InNodeTextEditorTests PRIVATE /utf-8)
+        target_compile_options(InNodeTextEditorTests PRIVATE /utf-8 /UNDEBUG)
         target_compile_definitions(InNodeTextEditorTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
     endif()
     add_test(NAME in_node_text_editor COMMAND InNodeTextEditorTests)
     set_tests_properties(in_node_text_editor PROPERTIES TIMEOUT 30 ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_executable(TripoProtocolTests tests/TripoProtocolTests.cpp src/services/TripoClient.cpp src/services/TripoClient.h)
+    target_include_directories(TripoProtocolTests PRIVATE src)
+    target_link_libraries(TripoProtocolTests PRIVATE Qt6::Core Qt6::Gui Qt6::Network)
+    if(MSVC)
+        target_compile_options(TripoProtocolTests PRIVATE /utf-8)
+    endif()
+    add_test(NAME tripo_http_protocol COMMAND TripoProtocolTests)
+    set_tests_properties(tripo_http_protocol PROPERTIES TIMEOUT 30 ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
     add_test(NAME native_workspace_smoke COMMAND PromptModifier2 --smoke-test)
     set_tests_properties(native_workspace_smoke PROPERTIES TIMEOUT 30)
     set_tests_properties(generation_queue_lifecycle PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")

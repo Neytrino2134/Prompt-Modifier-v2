@@ -50,7 +50,7 @@ void CanvasTextDocument::setDocumentWidth(float width) {
 
 int CanvasTextDocument::hitTest(const QPointF& innerPoint) const {
     if (!m_document || !m_document->documentLayout()) return 0;
-    return m_document->documentLayout()->hitTest(innerPoint, Qt::FuzzyHit);
+    return std::clamp(m_document->documentLayout()->hitTest(innerPoint, Qt::FuzzyHit),0,m_document->characterCount()-1);
 }
 
 QRectF CanvasTextDocument::cursorRect(int position) const {

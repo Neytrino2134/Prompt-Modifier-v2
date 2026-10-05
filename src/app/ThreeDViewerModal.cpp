@@ -7,6 +7,11 @@
 #include <QClipboard>
 #include <QMessageBox>
 #include <QFrame>
+#include <QSaveFile>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <memory>
 
 namespace UI {
 
@@ -60,7 +65,7 @@ void ThreeDViewerModal::setupUi() {
     QString name = fi.fileName();
     if (name.isEmpty()) name = m_modelPath;
 
-    m_infoLabel = new QLabel(QString("Asset: <b>%1</b>").arg(name), topBar);
+    m_infoLabel = new QLabel(QString("Asset: <b>%1</b>").arg(name.toHtmlEscaped()), topBar);
     m_infoLabel->setStyleSheet("color: #38bdf8; font-size: 12px;");
     topLayout->addWidget(m_infoLabel);
 
@@ -137,7 +142,7 @@ void ThreeDViewerModal::updatePreview() {
     }
 
     // Default 3D Asset illustration
-    m_imageLabel->setText("<b>📦 3D Model Asset Ready</b><br><br>" + m_modelPath + "<br><br><span style='color: #64748b;'>Click 'Open in 3D App' to inspect in full interactive 3D with turntable lighting.</span>");
+    m_imageLabel->setText("<b>📦 3D Model Asset Ready</b><br><br>" + m_modelPath.toHtmlEscaped() + "<br><br><span style='color: #64748b;'>Click 'Open in 3D App' to inspect in full interactive 3D with turntable lighting.</span>");
 }
 
 void ThreeDViewerModal::onOpenInSystemApp() {
@@ -153,15 +158,28 @@ void ThreeDViewerModal::onOpenInSystemApp() {
 void ThreeDViewerModal::onExportModel() {
     if (m_modelPath.isEmpty()) return;
     QString target = QFileDialog::getSaveFileName(this, "Save 3D Model Asset", "model.glb", "3D Models (*.glb *.gltf *.obj)");
-    if (!target.isEmpty()) {
-        if (QFile::exists(m_modelPath)) {
-            QFile::copy(m_modelPath, target);
-            QMessageBox::information(this, "Exported", "Saved 3D model to:\n" + target);
-        } else {
-            QMessageBox::information(this, "Remote Model", "Model is hosted at remote URL. Opening download link...");
-            QDesktopServices::openUrl(QUrl(m_modelPath));
-        }
+    if(target.isEmpty())return;
+    auto output=std::make_shared<QSaveFile>(target);
+    if(!output->open(QIODevice::WriteOnly)){QMessageBox::warning(this,"Export failed",output->errorString());return;}
+    if(QFile::exists(m_modelPath)){
+        QFile source(m_modelPath);bool ok=source.open(QIODevice::ReadOnly);
+        while(ok && !source.atEnd()){const auto chunk=source.read(1024*1024);if(source.error()!=QFileDevice::NoError || output->write(chunk)!=chunk.size()){ok=false;break;}}
+        if(!ok || !output->commit()){QMessageBox::warning(this,"Export failed","Cannot read or save the model. Existing destination was preserved.");return;}
+        QMessageBox::information(this,"Exported","Saved 3D model to:\n"+target);return;
     }
+    const QUrl url(m_modelPath);
+    if(url.scheme()!="https" && url.scheme()!="http"){QMessageBox::warning(this,"Export failed","Model file is missing or URL is invalid.");return;}
+    auto* network=new QNetworkAccessManager(this);QNetworkRequest request(url);request.setTransferTimeout(60000);
+    auto* reply=network->get(request);auto failure=std::make_shared<QString>();m_exportBtn->setEnabled(false);m_exportBtn->setText("Downloading model...");
+    const auto consume=[reply,output,failure]{const auto chunk=reply->readAll();if(output->size()+chunk.size()>512LL*1024*1024 || output->write(chunk)!=chunk.size()){*failure="Download exceeds 512 MB or destination write failed.";reply->abort();}};
+    connect(reply,&QNetworkReply::readyRead,this,consume);
+    connect(reply,&QNetworkReply::finished,this,[this,reply,network,output,failure,target,consume]{
+        consume();m_exportBtn->setEnabled(true);m_exportBtn->setText("Export GLB / Save As...");
+        if(reply->error()!=QNetworkReply::NoError || !failure->isEmpty() || output->size()==0 || !output->commit()){
+            output->cancelWriting();QMessageBox::warning(this,"Export failed",failure->isEmpty()?"Model download or save failed: "+reply->errorString():*failure);
+        }else QMessageBox::information(this,"Exported","Saved 3D model to:\n"+target);
+        network->deleteLater();
+    });
 }
 
 void ThreeDViewerModal::onCopyUrl() {

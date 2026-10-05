@@ -36,6 +36,7 @@ bool CanvasTextController::startEditing(
     }
 
     ActiveTextSession s;
+    s.sceneLifetime=scene.lifetime();s.node=node;
     s.nodeId = nodeId;
     s.fieldKey = fieldKey;
     s.spec = *fieldOpt;
@@ -78,11 +79,13 @@ void CanvasTextController::finishEditing(CanvasScene& scene) {
     EntityId nid = m_session->nodeId;
     std::string fkey = m_session->fieldKey;
 
+    const auto editedNode=m_session->node.lock();
     flushToNode(scene);
+    if(!m_session)return;
 
     auto entity = scene.getEntity(nid);
     auto node = std::dynamic_pointer_cast<NodeEntity>(entity);
-    if (node) {
+    if (node && node==editedNode) {
         node->setTextEditing(false);
         node->markDirty();
     }
@@ -98,6 +101,7 @@ void CanvasTextController::cancelEditing() {
     if (!m_session) return;
     EntityId nid = m_session->nodeId;
     std::string fkey = m_session->fieldKey;
+    if(auto node=m_session->node.lock())node->setTextEditing(false);
     m_blinkTimer.stop();
     m_session.reset();
     emit editingFinished(nid, fkey);
@@ -109,7 +113,8 @@ void CanvasTextController::flushToNode(CanvasScene& scene) {
 
     auto entity = scene.getEntity(m_session->nodeId);
     auto node = std::dynamic_pointer_cast<NodeEntity>(entity);
-    if (!node) return;
+    if (m_session->sceneLifetime.expired() || !node || node!=m_session->node.lock()) {cancelEditing();return;}
+    if(m_session->spec.readOnly)return;
 
     QString currentText = m_session->doc.toPlainText();
     if (m_session->fieldKey == "instructions") {
@@ -121,10 +126,13 @@ void CanvasTextController::flushToNode(CanvasScene& scene) {
     emit textChanged(m_session->nodeId, m_session->fieldKey, currentText);
 }
 
-void CanvasTextController::updateFieldWidth(float width) {
-    if (m_session) {
-        m_session->doc.setDocumentWidth(width);
-    }
+void CanvasTextController::refreshFieldLayout(CanvasScene& scene) {
+    if(!m_session)return;
+    auto node=m_session->node.lock();
+    if(!node || m_session->sceneLifetime.expired() || scene.getEntity(m_session->nodeId)!=node){cancelEditing();return;}
+    auto spec=NodeLayout::findTextField(*node,m_session->fieldKey);
+    if(!spec){finishEditing(scene);return;}
+    m_session->spec=*spec;m_session->doc.setDocumentWidth(float(spec->innerRect().width()));ensureCursorVisible();
 }
 
 void CanvasTextController::onBlinkTimeout() {
@@ -150,6 +158,7 @@ void CanvasTextController::applyTextModification(
     const std::function<void(QTextCursor&)>& editAction
 ) {
     if (!m_session || m_session->spec.readOnly) return;
+    if(m_session->sceneLifetime.expired() || scene.getEntity(m_session->nodeId)!=m_session->node.lock()){cancelEditing();return;}
 
     QTextDocument* doc = m_session->doc.getDocument();
     if (!doc) return;
@@ -298,6 +307,7 @@ bool CanvasTextController::handleWheel(EntityId nodeId, const QPointF& nodeLocal
 
 bool CanvasTextController::handleKeyPress(CanvasScene& scene, QKeyEvent* event) {
     if (!m_session) return false;
+    if(m_session->sceneLifetime.expired() || scene.getEntity(m_session->nodeId)!=m_session->node.lock()){cancelEditing();return true;}
 
     int key = event->key();
     Qt::KeyboardModifiers mods = event->modifiers();
@@ -328,7 +338,7 @@ bool CanvasTextController::handleKeyPress(CanvasScene& scene, QKeyEvent* event) 
 
     // 5. Undo (Ctrl+Z)
     if (key == Qt::Key_Z && (mods & Qt::ControlModifier) && !(mods & Qt::ShiftModifier)) {
-        if (m_session->doc.getDocument()) {
+        if (!m_session->spec.readOnly && m_session->doc.getDocument()) {
             m_session->doc.getDocument()->undo();
             int len = m_session->doc.toPlainText().length();
             m_session->cursorPosition = std::min(m_session->cursorPosition, len);
@@ -341,7 +351,7 @@ bool CanvasTextController::handleKeyPress(CanvasScene& scene, QKeyEvent* event) 
 
     // 6. Redo (Ctrl+Y or Ctrl+Shift+Z)
     if ((key == Qt::Key_Y && (mods & Qt::ControlModifier)) || (key == Qt::Key_Z && (mods & (Qt::ControlModifier | Qt::ShiftModifier)) == (Qt::ControlModifier | Qt::ShiftModifier))) {
-        if (m_session->doc.getDocument()) {
+        if (!m_session->spec.readOnly && m_session->doc.getDocument()) {
             m_session->doc.getDocument()->redo();
             int len = m_session->doc.toPlainText().length();
             m_session->cursorPosition = std::min(m_session->cursorPosition, len);
@@ -454,27 +464,32 @@ bool CanvasTextController::handleKeyPress(CanvasScene& scene, QKeyEvent* event) 
 
     // 13. Printable Text input
     QString txt = event->text();
-    if (!txt.isEmpty() && txt.at(0).isPrint()) {
+    if (!(mods & (Qt::ControlModifier | Qt::AltModifier)) && !txt.isEmpty() && txt.at(0).isPrint()) {
         applyTextModification(scene, [&txt](QTextCursor& cur) {
             cur.insertText(txt);
         });
         return true;
     }
 
-    return false;
+    return true; // Editing owns keyboard focus; shortcuts must not reach the canvas.
 }
 
 bool CanvasTextController::handleInputMethod(CanvasScene& scene, QInputMethodEvent* event) {
     if (!m_session) return false;
 
-    QString commit = event->commitString();
-    if (!commit.isEmpty()) {
-        applyTextModification(scene, [&commit](QTextCursor& cur) {
+    if(m_session->spec.readOnly)return true;
+    const auto commit=event->commitString();
+    if(!commit.isEmpty() || event->replacementLength()>0) {
+        const int cursor=m_session->cursorPosition;
+        const int start=std::clamp(cursor+event->replacementStart(),0,int(m_session->doc.toPlainText().size()));
+        const int end=std::clamp(start+event->replacementLength(),0,int(m_session->doc.toPlainText().size()));
+        applyTextModification(scene,[&](QTextCursor& cur){
+            if(event->replacementStart()!=0 || event->replacementLength()>0){cur.setPosition(start);cur.setPosition(end,QTextCursor::KeepAnchor);}
             cur.insertText(commit);
         });
+        if(!m_session)return true;
     }
-
-    m_session->preeditText = event->preeditString();
+    m_session->preeditText=event->preeditString();
     emit redrawNeeded();
     return true;
 }

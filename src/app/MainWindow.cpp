@@ -453,6 +453,7 @@ void MainWindow::setupUI() {
     });
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::runPipelineRequested, this, [this]() {
+        m_canvasWidget->finishInNodeTextEdit();
         m_appHeader->startExecutionTimer();
         m_appHeader->setSystemStatus("Running Pipeline...", true);
         m_appHeader->showToast("Executing Canvas Graph Pipeline...", "info");
@@ -464,7 +465,7 @@ void MainWindow::setupUI() {
                 m_appHeader->setSystemStatus(success ? "Ready" : "Error", false);
                 m_appHeader->showToast(msg, success ? "success" : "error");
                 updateStatusInfo();
-            }
+            }, m_activeTabId
         );
     });
 
@@ -883,7 +884,7 @@ bool MainWindow::loadReactProject(const QByteArray& data) {
         QJsonObject stateObj = tab["state"].toObject();
         Canvas::CanvasScene tabScene;
         Canvas::CanvasCamera tabCamera;
-        if (!Serialization::SceneSerializer::importReactCanvas(stateObj, tabScene, tabCamera)) return false;
+        if (!Serialization::SceneSerializer::importReactCanvas(stateObj, tabScene, tabCamera, m_canvasWidget->size())) return false;
 
         const auto bytes = Serialization::SceneSerializer::serializeToByteArray(tabScene, tabCamera);
         states[id] = TabState{id, name, {}, bytes, false};
@@ -917,7 +918,8 @@ void MainWindow::onOpenProject() {
         ok=loadReactProject(data);if(ok)m_projectPath=path;
     }
     else {
-        ok=Serialization::SceneSerializer::deserializeFromByteArray(data,m_canvasWidget->getScene(),m_canvasWidget->getCamera());
+        const bool reactCanvas=root["type"].toString()=="prompt-modifier-canvas" || (!root.contains("format") && root["nodes"].isArray());
+        ok=reactCanvas?Serialization::SceneSerializer::importReactCanvas(root,m_canvasWidget->getScene(),m_canvasWidget->getCamera(),m_canvasWidget->size()):Serialization::SceneSerializer::deserializeFromByteArray(data,m_canvasWidget->getScene(),m_canvasWidget->getCamera());
         if(ok) {
             Services::GraphExecutionEngine::instance().cancelExecution();m_canvasWidget->getCommandHistory().clear();
             auto& state=m_tabStates[m_activeTabId];state.filePath=path;state.name=QFileInfo(path).completeBaseName();

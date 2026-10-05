@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QDateTime>
 #include <QMimeData>
+#include <QScrollArea>
 
 namespace UI {
 
@@ -62,28 +63,31 @@ void NodeInspectorDialog::setupUi() {
 
     mainLayout->addWidget(infoGroup);
 
+    auto* body=new QWidget(this);auto* bodyLayout=new QVBoxLayout(body);
+    auto* scroll=new QScrollArea(this);scroll->setWidgetResizable(true);scroll->setWidget(body);scroll->setFrameShape(QFrame::NoFrame);mainLayout->addWidget(scroll,1);
+
     // 2. Kind-specific UI section
     switch (m_node->getKind()) {
         case Canvas::NodeKind::TextInput:
-            setupTextInputUi(mainLayout);
+            setupTextInputUi(bodyLayout);
             break;
         case Canvas::NodeKind::ImageInput:
-            setupImageInputUi(mainLayout);
+            setupImageInputUi(bodyLayout);
             break;
         case Canvas::NodeKind::PromptProcessor:
-            setupPromptProcessorUi(mainLayout);
+            setupPromptProcessorUi(bodyLayout);
             break;
         case Canvas::NodeKind::ImageOutput:
-            setupImageOutputUi(mainLayout);
+            setupImageOutputUi(bodyLayout);
             break;
         case Canvas::NodeKind::ImageEditor:
-            setupImageEditorUi(mainLayout);
+            setupImageEditorUi(bodyLayout);
             break;
         case Canvas::NodeKind::Note:
-            setupNoteUi(mainLayout);
+            setupNoteUi(bodyLayout);
             break;
         default:
-            setupGenericUi(mainLayout);
+            setupGenericUi(bodyLayout);
             break;
     }
 
@@ -411,6 +415,32 @@ void NodeInspectorDialog::setupGenericUi(QVBoxLayout* layout) {
         genLayout->addWidget(aBtn);
     }
 
+    if(m_node->getKind()==Canvas::NodeKind::ThreeDGenerator || m_node->getKind()==Canvas::NodeKind::DataReader || m_node->getKind()==Canvas::NodeKind::Translator) {
+        auto* properties=new QGroupBox("Execution settings",this);auto* grid=new QGridLayout(properties);int row=0;
+        auto textProperty=[&](const char* label,const char* key,const char* fallback,bool browse){
+            auto* edit=new QLineEdit(QString::fromStdString(m_node->getProperty(key,fallback)),properties);
+            edit->setProperty("nodePropertyKey",key);grid->addWidget(new QLabel(label,properties),row,0);grid->addWidget(edit,row,1);
+            if(browse){auto* button=new QPushButton("Browse",properties);grid->addWidget(button,row,2);connect(button,&QPushButton::clicked,this,[this,edit]{auto path=QFileDialog::getOpenFileName(this,"Select input file",{},"All files (*.*)");if(!path.isEmpty())edit->setText(path);});}++row;
+        };
+        auto choiceProperty=[&](const char* label,const char* key,const QStringList& options,const char* fallback){
+            auto* combo=new QComboBox(properties);combo->addItems(options);combo->setCurrentText(QString::fromStdString(m_node->getProperty(key,fallback)));combo->setProperty("nodePropertyKey",key);
+            grid->addWidget(new QLabel(label,properties),row,0);grid->addWidget(combo,row++,1);
+        };
+        auto boolProperty=[&](const char* label,const char* key,bool fallback){auto* check=new QCheckBox(label,properties);check->setChecked(m_node->getProperty(key,fallback?"true":"false")=="true");check->setProperty("nodePropertyKey",key);grid->addWidget(check,row++,0,1,2);};
+        if(m_node->getKind()==Canvas::NodeKind::ThreeDGenerator){
+            choiceProperty("Mode","threed_mode",{"image_to_3d","multiview_to_3d"},"multiview_to_3d");
+            textProperty("Front (required)","threed_front_path","",true);textProperty("Left","threed_left_path","",true);textProperty("Back","threed_back_path","",true);textProperty("Right","threed_right_path","",true);
+            textProperty("Model version","threed_model_version","v2.5-20250123",false);
+            choiceProperty("Texture quality","threed_texture_quality",{"standard","detailed","extreme"},"standard");
+            choiceProperty("Texture alignment","threed_texture_alignment",{"original_image","geometry"},"original_image");
+            boolProperty("Generate texture","threed_texture",true);boolProperty("PBR","threed_pbr",true);boolProperty("Quad mesh","threed_quad_mesh",false);
+            textProperty("Face limit (0 = automatic)","threed_face_limit","0",false);textProperty("Geometry seed (-1 = automatic)","threed_model_seed","-1",false);textProperty("Texture seed (-1 = automatic)","threed_texture_seed","-1",false);
+            auto* hint=new QLabel("Apply settings, then run the canvas graph. Connected view ports override file inputs.",properties);hint->setWordWrap(true);grid->addWidget(hint,row++,0,1,3);
+        }else if(m_node->getKind()==Canvas::NodeKind::DataReader)textProperty("TXT / JSON / CSV file","file_path","",true);
+        else choiceProperty("Target language","target_language",{"English","Russian","Japanese","German","French","Spanish","Chinese","Korean"},"English");
+        layout->addWidget(properties);
+    }
+
     layout->addWidget(genGroup);
 }
 
@@ -562,6 +592,15 @@ void NodeInspectorDialog::onApplyAndClose() {
     }
     if (m_seedEdit) {
         m_node->setProperty("seed", m_seedEdit->text().toStdString());
+    }
+
+    for(auto* widget:findChildren<QWidget*>()){
+        const auto key=widget->property("nodePropertyKey").toString();if(key.isEmpty())continue;
+        QString value;
+        if(auto* edit=qobject_cast<QLineEdit*>(widget))value=edit->text().trimmed();
+        else if(auto* combo=qobject_cast<QComboBox*>(widget))value=combo->currentText();
+        else if(auto* check=qobject_cast<QCheckBox*>(widget))value=check->isChecked()?"true":"false";
+        m_node->setProperty(key.toStdString(),value.toStdString());
     }
 
     // Force node texture cache invalidation so updated content is immediately re-rendered on GPU

@@ -1,4 +1,5 @@
 #pragma once
+#include <QSizeF>
 
 #include "../canvas/CanvasScene.h"
 #include "../canvas/CanvasCamera.h"
@@ -36,7 +37,8 @@ public:
     static bool importReactCanvas(
         const QJsonObject& reactCanvasObj,
         Canvas::CanvasScene& outScene,
-        Canvas::CanvasCamera& outCamera
+        Canvas::CanvasCamera& outCamera,
+        QSizeF viewportSize = {}
     );
 
     static QByteArray serializeSelected(const Canvas::CanvasScene& scene);

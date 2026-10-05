@@ -1,3 +1,4 @@
+#include "../services/TripoClient.h"
 #include "SettingsDialog.h"
 #include "VectorIcons.h"
 #include "Application.h"
@@ -463,7 +464,7 @@ void SettingsDialog::saveSettings() {
     QSettings settings("PromptModifier2", "PromptModifierApp");
     settings.setValue("gemini_api_key", m_geminiKeyEdit->text().trimmed());
     settings.setValue("openai_api_key", m_openaiKeyEdit->text().trimmed());
-    settings.setValue("tripo_api_key", m_tripoKeyEdit->text().trimmed());
+    Services::TripoClient::instance().setApiKey(m_tripoKeyEdit->text().trimmed());
     settings.setValue("theme", m_themeCombo->currentText());
     settings.setValue("autosave_interval", m_autosaveSlider->value());
     settings.setValue("download_path", m_downloadPathEdit->text().trimmed());

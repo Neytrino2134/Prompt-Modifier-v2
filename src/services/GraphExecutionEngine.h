@@ -6,6 +6,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <memory>
 #include <vector>
 #include <functional>
@@ -21,7 +22,7 @@ class GraphExecutionEngine : public QObject {
 public:
     static GraphExecutionEngine& instance();
 
-    void executeGraph(Canvas::CanvasScene& scene, std::function<void(bool success, const QString& message)> onComplete = nullptr);
+    void executeGraph(Canvas::CanvasScene& scene, std::function<void(bool success, const QString& message)> onComplete = nullptr, const QString& documentId = {});
     void cancelExecution();
     bool isRunning() const { return m_isRunning; }
 
@@ -40,8 +41,14 @@ private:
     bool m_cancelled{false};
     uint64_t m_runVersion{0};
     QString m_activeImageTask;
+    QStringList m_activeEditorTasks;
+    QString m_documentId;
+    std::weak_ptr<Canvas::NodeEntity> m_activeEditorNode;
+    QString m_activeTripoTask;
+    std::weak_ptr<Canvas::NodeEntity> m_activeTripoNode;
     std::function<void(bool,const QString&)> m_completion;
     std::vector<Canvas::EntityId> m_executionOrder;
+    std::map<std::pair<Canvas::EntityId,std::string>,QString> m_portOutputs;
     std::map<Canvas::EntityId, QString> m_nodeOutputs; // NodeId -> Generated text or image path
 };
 

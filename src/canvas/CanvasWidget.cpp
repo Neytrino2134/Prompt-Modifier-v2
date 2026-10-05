@@ -577,13 +577,14 @@ void CanvasWidget::generateImageEditorForNode(const std::shared_ptr<Canvas::Node
 }
 void CanvasWidget::executeChainForNode(const std::shared_ptr<Canvas::NodeEntity>& node) {
     if (!node) return;
+    finishInNodeTextEdit();
     emit statusMessageChanged("Executing AI chain...");
     Services::GraphExecutionEngine::instance().executeGraph(
         m_scene,
         [this](bool success, const QString& message) {
             emit statusMessageChanged(success ? "Chain execution finished" : "Chain failed: " + message);
             update();
-        }
+        }, m_documentId
     );
 }
 
@@ -2361,7 +2362,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
             node->markDirty();
             m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
             if (m_textController.isActive() && m_textController.getActiveNodeId() == node->getId()) {
-                m_textController.updateFieldWidth(newW - 20.0f);
+                m_textController.refreshFieldLayout(m_scene);
             }
         }
         return;

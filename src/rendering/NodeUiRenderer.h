@@ -61,6 +61,7 @@ private:
     };
 
     std::unordered_map<Canvas::EntityId, size_t> m_nodeVersions;
+    std::unordered_map<Canvas::EntityId, size_t> m_renderHashes;
 };
 
 } // namespace Rendering

@@ -21,7 +21,7 @@ void NodeUiRenderer::invalidateNode(Canvas::EntityId id) {
 }
 
 void NodeUiRenderer::clearCache() {
-    m_nodeVersions.clear();
+    m_nodeVersions.clear();m_renderHashes.clear();
 }
 
 static size_t computeContentHash(const Canvas::NodeEntity& node, const Canvas::CanvasTextController* textController) {
@@ -48,7 +48,7 @@ static size_t computeContentHash(const Canvas::NodeEntity& node, const Canvas::C
         }
     }
     for (const auto& [k, v] : node.getProperties()) {
-        s += ";" + k + "=" + v;
+        if(k.rfind("react_",0)!=0)s += ";" + k + "=" + v;
     }
     for (const auto& p : node.getInputPorts()) {
         s += ";" + p.id + ":" + p.name + ":" + (p.isConnected ? "1" : "0");
@@ -72,27 +72,25 @@ ID3D11ShaderResourceView* NodeUiRenderer::getNodeTexture(
     int w = static_cast<int>(std::max(32.0f, node->getBounds().width));
     int h = static_cast<int>(std::max(32.0f, node->getBounds().height));
 
-    std::string texKey = "node_tex_" + std::to_string(node->getId()) + "_" +
-                         std::to_string(w) + "x" + std::to_string(h) + "_" +
-                         (isSelected ? "1" : "0") + "_" + (isHovered ? "1" : "0") + "_" +
-                         std::to_string(contentHash);
-
-    ID3D11ShaderResourceView* srv = textureManager->getTextureSRV(texKey);
-    if (srv) {
-        return srv;
-    }
+    const std::string texKey="node_tex_"+std::to_string(node->getId());
+    contentHash ^= std::hash<std::string>{}(std::to_string(w)+":"+std::to_string(h)+":"+std::to_string(isSelected)+":"+std::to_string(isHovered)+":"+std::to_string(m_nodeVersions[node->getId()]));
+    auto* srv=textureManager->getTextureSRV(texKey);
+    const auto cached=m_renderHashes.find(node->getId());
+    if(srv && cached!=m_renderHashes.end() && cached->second==contentHash)return srv;
 
     // Render node card to QImage
     QImage img = renderNodeImage(*node, isSelected, isHovered, textController);
     if (img.isNull()) return textureManager->getPlaceholderSRV();
 
-    return textureManager->createTextureRGBA(
+    auto* rendered=textureManager->createTextureRGBA(
         texKey,
         img.constBits(),
         img.width(),
         img.height(),
         false
     );
+    if(rendered)m_renderHashes[node->getId()]=contentHash;
+    return rendered;
 }
 
 static void renderNodeTextField(

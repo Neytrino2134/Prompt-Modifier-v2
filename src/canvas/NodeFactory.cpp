@@ -10,6 +10,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createNode(
     float worldY,
     const std::string& customTitle
 ) {
+    auto result=[&]() -> std::shared_ptr<NodeEntity> {
     switch (kind) {
         case NodeKind::TextInput:
             return createTextInputNode(id, worldX, worldY);
@@ -81,6 +82,9 @@ std::shared_ptr<NodeEntity> NodeFactory::createNode(
             return node;
         }
     }
+    }();
+    if(result && !customTitle.empty())result->setTitle(customTitle);
+    return result;
 }
 
 std::shared_ptr<NodeEntity> NodeFactory::createTextInputNode(EntityId id, float x, float y, const std::string& defaultText) {

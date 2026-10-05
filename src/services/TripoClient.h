@@ -16,6 +16,7 @@
 #include <memory>
 #include <QHash>
 #include <QTimer>
+#include <QPointer>
 
 namespace Services {
 
@@ -48,8 +49,8 @@ struct TripoGenerateRequest {
     bool pbr{true};
     bool quadMesh{false};
     int faceLimit{0};
-    int modelSeed{0};
-    int textureSeed{0};
+    int modelSeed{-1};
+    int textureSeed{-1};
 };
 
 class TripoClient : public QObject {
@@ -58,6 +59,9 @@ class TripoClient : public QObject {
 public:
     static TripoClient& instance();
 
+    // Isolated transport for local protocol tests; never reads or writes user settings.
+    TripoClient(QString apiBase,QString apiKey,int pollIntervalMs=2000,int timeoutMs=30000,QObject* parent=nullptr);
+    ~TripoClient() override;
     void setApiKey(const QString& apiKey);
     QString getApiKey() const;
     bool hasApiKey() const;
@@ -87,17 +91,17 @@ public:
     void cancelTask(const QString& taskId);
 
     // Low level API steps
-    void uploadImage(
+    QNetworkReply* uploadImage(
         const QString& filePath,
         std::function<void(bool success, const QString& fileToken, const QString& error)> callback
     );
 
-    void submitTask(
+    QNetworkReply* submitTask(
         const QJsonObject& payload,
         std::function<void(bool success, const QString& taskId, const QString& error)> callback
     );
 
-    void getTaskStatus(
+    QNetworkReply* getTaskStatus(
         const QString& taskId,
         std::function<void(bool success, const TripoTaskResult& result)> callback
     );
@@ -107,21 +111,29 @@ signals:
 
 private:
     explicit TripoClient(QObject* parent = nullptr);
-    ~TripoClient() override = default;
-
-    void pollTask(
-        const QString& taskId,
-        int attempt,
-        std::function<void(int progress, const QString& statusMsg)> progressCb,
-        std::function<void(bool success, const TripoTaskResult& result)> doneCb
-    );
+    struct Generation {
+        TripoGenerateRequest request;
+        QStringList paths,tokens;
+        QString remoteId;
+        int view{0}, polls{0};
+        bool submitting{false};
+        QPointer<QNetworkReply> reply;
+        std::function<void(int,const QString&)> progress;
+        std::function<void(bool,const TripoTaskResult&)> done;
+    };
+    void advance(const QString& id);
+    void poll(const QString& id);
+    void finish(const QString& id,bool success,TripoTaskResult result);
+    bool m_persistSettings{true};
+    int m_pollIntervalMs{2000},m_timeoutMs{30000};
+    QHash<QString,std::shared_ptr<Generation>> m_generations;
 
     QString m_apiKey;
     QString m_apiBase{"https://api.tripo3d.ai/v2/openapi"};
     QString m_modelVersion{"v2.5-20250123"};
     bool m_enabled{true};
     std::unique_ptr<QNetworkAccessManager> m_net;
-    QHash<QString, bool> m_activeTasks;
+
 };
 
 } // namespace Services

@@ -32,7 +32,7 @@ React types.ts содержит 27 NodeType. В C++ имеется отдель�
 | MEDIA_VIEWER | Сверить image/3D разрешённые режимы; 3D viewer реализован в ThreeDViewerModal (open, export, background, copy url); видео отложено |
 | DATA_PROTECTION | Перенести реальную обработку данных, не считать UI выполнением |
 | POSE_CREATOR | Отложено |
-| THREE_D_GENERATOR | Tripo3D API клиент (image_to_model и multiview_to_model), upload/submit/poll/cancel, 4 ракурса ввода (front, left, back, right), ThreeDViewerModal (просмотр, экспорт, копирование, запуск в ОС, смена фона) реализованы и протестированы; batch preparation и mesh preview в ноде ещё дорабатывать |
+| THREE_D_GENERATOR | Аудит 2026-10-05: four-view upload/submit/poll, локальная отмена/таймауты, отдельные outputs и запуск в графе, инспектор параметров, атомарный экспорт. Локальный HTTP suite. Встроенный GLB renderer, persistent tasks/resume и 3D Batch не завершены; cloud cancellation не подтверждена |
 
 ## Общие подсистемы
 
@@ -48,3 +48,5 @@ React types.ts содержит 27 NodeType. В C++ имеется отдель�
 | D3D11 | кэш версий/текстур/миниатюр, освобождение GPU ресурсов, device loss/resize, отсутствие постоянных загрузок/ненужной перерисовки, большие графы |
 
 Пропуски функционала и блокирующие ограничения фиксируются в STATUS.md. Реальные удалённые генерации и визуальная сверка не заменяются зелёной компиляцией.
+
+Аудит обновлённой версии и точный остаток работ: [AUDIT_2026-10-05.md](AUDIT_2026-10-05.md). Старые строки о выполнении отдельных блоков не означают полную parity; ограничения аудита имеют приоритет.
