@@ -14,7 +14,7 @@ std::vector<std::string> NodeEntity::getGallerySources() const {
     if (!jsonStr.empty()) {
         auto doc = QJsonDocument::fromJson(QByteArray::fromStdString(jsonStr));
         if (doc.isArray()) {
-            for (const auto& v : doc.array()) {
+            for (const auto &v : doc.array()) {
                 sources.push_back(v.toString().toStdString());
             }
         }
@@ -25,9 +25,9 @@ std::vector<std::string> NodeEntity::getGallerySources() const {
     return sources;
 }
 
-void NodeEntity::setGallerySources(const std::vector<std::string>& srcs) {
+void NodeEntity::setGallerySources(const std::vector<std::string> &srcs) {
     QJsonArray arr;
-    for (const auto& s : srcs) {
+    for (const auto &s : srcs) {
         arr.append(QString::fromStdString(s));
     }
     setProperty("gallery_sources", QJsonDocument(arr).toJson(QJsonDocument::Compact).toStdString());
@@ -36,12 +36,13 @@ void NodeEntity::setGallerySources(const std::vector<std::string>& srcs) {
         setGalleryIndex(idx);
         setImagePathA(srcs[idx]);
     } else {
-        setGalleryIndex(0);setImagePathA("");
+        setGalleryIndex(0);
+        setImagePathA("");
     }
     markDirty();
 }
 
-void NodeEntity::addGallerySource(const std::string& src) {
+void NodeEntity::addGallerySource(const std::string &src) {
     auto sources = getGallerySources();
     sources.push_back(src);
     setGallerySources(sources);
@@ -49,10 +50,11 @@ void NodeEntity::addGallerySource(const std::string& src) {
 
 void NodeEntity::cycleGallery(int step) {
     auto sources = getGallerySources();
-    if (sources.empty()) return;
+    if (sources.empty())
+        return;
     int cur = getGalleryIndex();
-    const auto size=static_cast<long long>(sources.size());
-    int next = static_cast<int>(((static_cast<long long>(cur)+step)%size+size)%size);
+    const auto size = static_cast<long long>(sources.size());
+    int next = static_cast<int>(((static_cast<long long>(cur) + step) % size + size) % size);
     setGalleryIndex(next);
     setImagePathA(sources[next]);
     markDirty();

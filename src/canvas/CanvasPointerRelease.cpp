@@ -2,13 +2,14 @@
 
 namespace UI {
 
-void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
+void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
     if (m_textController.isActive()) {
         auto ent = m_scene.getEntity(m_textController.getActiveNodeId());
         if (ent) {
             float w = static_cast<float>(width());
             float h = static_cast<float>(height());
-            Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()), static_cast<float>(event->pos().y()), w, h);
+            Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()),
+                                                              static_cast<float>(event->pos().y()), w, h);
             float localX = worldPos.x - ent->getBounds().x;
             float localY = worldPos.y - ent->getBounds().y;
             m_textController.handleMouseRelease(QPointF(localX, localY), event->button());
@@ -20,7 +21,8 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
     m_orbitingNodeId = 0;
 
     if (m_clickCandidateImageBox && m_clickCandidateNodeId != 0) {
-        bool wasClick = (event->pos() - m_clickCandidateMousePos).manhattanLength() < QApplication::startDragDistance();
+        bool wasClick =
+            (event->pos() - m_clickCandidateMousePos).manhattanLength() < QApplication::startDragDistance();
         Canvas::EntityId candId = m_clickCandidateNodeId;
         m_clickCandidateImageBox = false;
         m_clickCandidateNodeId = 0;
@@ -28,14 +30,17 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
         if (wasClick && event->button() == Qt::LeftButton) {
             auto candNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(candId));
             if (candNode) {
-                std::string curImg = !candNode->getOutputImagePath().empty() ? candNode->getOutputImagePath() : candNode->getImagePathA();
+                std::string curImg = !candNode->getOutputImagePath().empty() ? candNode->getOutputImagePath()
+                                                                             : candNode->getImagePathA();
                 if (!curImg.empty() && QFile::exists(QString::fromStdString(curImg))) {
                     openImageViewerForNode(candNode);
                 } else {
-                    QString selFile = QFileDialog::getOpenFileName(this, "Select Image", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tiff)");
+                    QString selFile = QFileDialog::getOpenFileName(
+                        this, "Select Image", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tiff)");
                     if (!selFile.isEmpty()) {
                         candNode->setImagePathA(selFile.toStdString());
-                        if (candNode->getKind() == Canvas::NodeKind::ImageViewer || candNode->getKind() == Canvas::NodeKind::ImageInput) {
+                        if (candNode->getKind() == Canvas::NodeKind::ImageViewer ||
+                            candNode->getKind() == Canvas::NodeKind::ImageInput) {
                             candNode->setTitle(QFileInfo(selFile).fileName().toStdString());
                         }
                         candNode->markDirty();
@@ -80,15 +85,19 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
         m_isCutting = false;
         float w = static_cast<float>(width());
         float h = static_cast<float>(height());
-        Canvas::Point2D endWorld = m_camera.screenToWorld(static_cast<float>(event->pos().x()), static_cast<float>(event->pos().y()), w, h);
+        Canvas::Point2D endWorld = m_camera.screenToWorld(static_cast<float>(event->pos().x()),
+                                                          static_cast<float>(event->pos().y()), w, h);
         Canvas::Point2D startWorld = m_cutStartWorldPos;
 
         // Check intersections with all connections (orthogonal & bezier)
         std::vector<Canvas::ConnectionId> toRemove;
-        for (const auto& [cid, conn] : m_scene.getAllConnections()) {
-            auto fromNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(conn->getFromNodeId()));
-            auto toNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(conn->getToNodeId()));
-            if (!fromNode || !toNode) continue;
+        for (const auto &[cid, conn] : m_scene.getAllConnections()) {
+            auto fromNode =
+                std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(conn->getFromNodeId()));
+            auto toNode =
+                std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(conn->getToNodeId()));
+            if (!fromNode || !toNode)
+                continue;
 
             Canvas::Point2D p0 = fromNode->getPortWorldPosition(conn->getFromPortId());
             Canvas::Point2D p3 = toNode->getPortWorldPosition(conn->getToPortId());
@@ -129,10 +138,10 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
                 for (int i = 1; i <= 16; ++i) {
                     float t = static_cast<float>(i) / 16.0f;
                     float omt = 1.0f - t;
-                    Canvas::Point2D pt{
-                        omt*omt*omt * p0.x + 3*omt*omt*t * p1.x + 3*omt*t*t * p2.x + t*t*t * p3.x,
-                        omt*omt*omt * p0.y + 3*omt*omt*t * p1.y + 3*omt*t*t * p2.y + t*t*t * p3.y
-                    };
+                    Canvas::Point2D pt{omt * omt * omt * p0.x + 3 * omt * omt * t * p1.x +
+                                           3 * omt * t * t * p2.x + t * t * t * p3.x,
+                                       omt * omt * omt * p0.y + 3 * omt * omt * t * p1.y +
+                                           3 * omt * t * t * p2.y + t * t * t * p3.y};
                     if (lineSegmentsIntersect(startWorld, endWorld, prevPt, pt)) {
                         hit = true;
                         break;
@@ -150,7 +159,8 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
             for (auto cid : toRemove) {
                 auto conn = m_scene.getConnection(cid);
                 if (conn) {
-                    m_commandHistory.executeCommand(std::make_unique<Commands::DeleteConnectionCommand>(&m_scene, conn));
+                    m_commandHistory.executeCommand(
+                        std::make_unique<Commands::DeleteConnectionCommand>(&m_scene, conn));
                 }
             }
             Services::AudioService::instance().playSound(Services::SoundEffect::WireCut);
@@ -168,39 +178,61 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
     if (m_isConnecting) {
         float w = static_cast<float>(width());
         float h = static_cast<float>(height());
-        Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()), static_cast<float>(event->pos().y()), w, h);
+        Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()),
+                                                          static_cast<float>(event->pos().y()), w, h);
 
         auto nearby = m_scene.queryInRect(Canvas::Rect{worldPos.x - 30.0f, worldPos.y - 30.0f, 60.0f, 60.0f});
-        for (const auto& targetEntity : nearby) {
+        for (const auto &targetEntity : nearby) {
             if (targetEntity && targetEntity->getId() != m_connectingStartNodeId) {
                 auto targetNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(targetEntity);
                 if (targetNode && !targetNode->isCollapsed()) {
-                    const auto* targetPort = targetNode->hitTestPort(worldPos.x, worldPos.y, 22.0f);
+                    const auto *targetPort = targetNode->hitTestPort(worldPos.x, worldPos.y, 22.0f);
                     if (targetPort) {
                         auto startEntity = m_scene.getEntity(m_connectingStartNodeId);
                         auto startNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(startEntity);
                         if (startNode) {
-                            const auto* startPort = startNode->findPort(m_connectingStartPortId);
-                            if (startPort && m_scene.canConnect(startNode->getId(), startPort->id, targetNode->getId(), targetPort->id)) {
+                            const auto *startPort = startNode->findPort(m_connectingStartPortId);
+                            if (startPort && m_scene.canConnect(startNode->getId(), startPort->id,
+                                                                targetNode->getId(), targetPort->id)) {
                                 // Ensure from is output and to is input
-                                Canvas::EntityId fromId = (startPort->direction == Canvas::PortDirection::Output) ? startNode->getId() : targetNode->getId();
-                                std::string fromPId = (startPort->direction == Canvas::PortDirection::Output) ? startPort->id : targetPort->id;
-                                Canvas::EntityId toId = (startPort->direction == Canvas::PortDirection::Output) ? targetNode->getId() : startNode->getId();
-                                std::string toPId = (startPort->direction == Canvas::PortDirection::Output) ? targetPort->id : startPort->id;
+                                Canvas::EntityId fromId =
+                                    (startPort->direction == Canvas::PortDirection::Output)
+                                        ? startNode->getId()
+                                        : targetNode->getId();
+                                std::string fromPId = (startPort->direction == Canvas::PortDirection::Output)
+                                                          ? startPort->id
+                                                          : targetPort->id;
+                                Canvas::EntityId toId =
+                                    (startPort->direction == Canvas::PortDirection::Output)
+                                        ? targetNode->getId()
+                                        : startNode->getId();
+                                std::string toPId = (startPort->direction == Canvas::PortDirection::Output)
+                                                        ? targetPort->id
+                                                        : startPort->id;
 
                                 // If target input already has a connection, disconnect existing first
-                                for (const auto& [cid, existingConn] : m_scene.getAllConnections()) {
-                                    if (existingConn->getToNodeId() == toId && existingConn->getToPortId() == toPId) {
-                                        m_commandHistory.executeCommand(std::make_unique<Commands::DeleteConnectionCommand>(&m_scene, existingConn));
+                                for (const auto &[cid, existingConn] : m_scene.getAllConnections()) {
+                                    if (existingConn->getToNodeId() == toId &&
+                                        existingConn->getToPortId() == toPId) {
+                                        m_commandHistory.executeCommand(
+                                            std::make_unique<Commands::DeleteConnectionCommand>(
+                                                &m_scene, existingConn));
                                         break;
                                     }
                                 }
 
-                                Canvas::PortDataType connType = (startPort->direction == Canvas::PortDirection::Output) ? startPort->dataType : targetPort->dataType;
+                                Canvas::PortDataType connType =
+                                    (startPort->direction == Canvas::PortDirection::Output)
+                                        ? startPort->dataType
+                                        : targetPort->dataType;
                                 auto conn = m_scene.addConnection(fromId, fromPId, toId, toPId, connType);
-                                m_commandHistory.executeCommand(std::make_unique<Commands::AddConnectionCommand>(&m_scene, conn));
-                                Services::AudioService::instance().playSound(Services::SoundEffect::WireConnect);
-                                emit statusMessageChanged(QString("Connected %1 to %2").arg(QString::fromStdString(fromPId)).arg(QString::fromStdString(toPId)));
+                                m_commandHistory.executeCommand(
+                                    std::make_unique<Commands::AddConnectionCommand>(&m_scene, conn));
+                                Services::AudioService::instance().playSound(
+                                    Services::SoundEffect::WireConnect);
+                                emit statusMessageChanged(QString("Connected %1 to %2")
+                                                              .arg(QString::fromStdString(fromPId))
+                                                              .arg(QString::fromStdString(toPId)));
                                 break;
                             }
                         }
@@ -219,18 +251,20 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
 
         // Record a single MoveEntitiesCommand for undo/redo
         std::vector<Commands::EntityMoveDelta> moves;
-        for (const auto& item : m_draggingInitialPositions) {
+        for (const auto &item : m_draggingInitialPositions) {
             auto entity = m_scene.getEntity(item.id);
             if (entity) {
                 Canvas::Point2D endPos{entity->getBounds().x, entity->getBounds().y};
-                if (std::abs(endPos.x - item.initialPos.x) > 0.1f || std::abs(endPos.y - item.initialPos.y) > 0.1f) {
+                if (std::abs(endPos.x - item.initialPos.x) > 0.1f ||
+                    std::abs(endPos.y - item.initialPos.y) > 0.1f) {
                     moves.push_back({item.id, item.initialPos, endPos});
                 }
             }
         }
 
         if (!moves.empty()) {
-            m_commandHistory.executeCommand(std::make_unique<Commands::MoveEntitiesCommand>(&m_scene, std::move(moves)));
+            m_commandHistory.executeCommand(
+                std::make_unique<Commands::MoveEntitiesCommand>(&m_scene, std::move(moves)));
         }
         m_draggingInitialPositions.clear();
     }
@@ -245,7 +279,7 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
     }
 }
 
-void CanvasWidget::focusOutEvent(QFocusEvent* event) {
+void CanvasWidget::focusOutEvent(QFocusEvent *event) {
     m_isSpacePanning = false;
     m_isPanning = false;
     m_isDollyZooming = false;
@@ -259,7 +293,8 @@ void CanvasWidget::focusOutEvent(QFocusEvent* event) {
     m_clickCandidateNodeId = 0;
     m_activeSmartGuides.clear();
     if (m_hoveredResizeNodeId != 0) {
-        auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredResizeNodeId));
+        auto prevNode =
+            std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredResizeNodeId));
         if (prevNode) {
             prevNode->setResizeGripHovered(false);
         }
@@ -267,7 +302,8 @@ void CanvasWidget::focusOutEvent(QFocusEvent* event) {
         update();
     }
     if (m_hoveredImageNodeId != 0) {
-        auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredImageNodeId));
+        auto prevNode =
+            std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredImageNodeId));
         if (prevNode) {
             prevNode->setImageAreaHovered(false);
             prevNode->setHoveredImageActionBtn(-1);
@@ -281,12 +317,13 @@ void CanvasWidget::focusOutEvent(QFocusEvent* event) {
     QWidget::focusOutEvent(event);
 }
 
-void CanvasWidget::leaveEvent(QEvent* event) {
+void CanvasWidget::leaveEvent(QEvent *event) {
     m_dragImageCandidateNodeId = 0;
     m_clickCandidateImageBox = false;
     m_clickCandidateNodeId = 0;
     if (m_hoveredResizeNodeId != 0) {
-        auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredResizeNodeId));
+        auto prevNode =
+            std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredResizeNodeId));
         if (prevNode) {
             prevNode->setResizeGripHovered(false);
         }
@@ -294,7 +331,8 @@ void CanvasWidget::leaveEvent(QEvent* event) {
         update();
     }
     if (m_hoveredHeaderNodeId != 0) {
-        auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredHeaderNodeId));
+        auto prevNode =
+            std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredHeaderNodeId));
         if (prevNode) {
             prevNode->setHoveredHeaderButton(-1);
             m_imageRenderer->getNodeUiRenderer().invalidateNode(prevNode->getId());
@@ -304,7 +342,8 @@ void CanvasWidget::leaveEvent(QEvent* event) {
         update();
     }
     if (m_hoveredImageNodeId != 0) {
-        auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredImageNodeId));
+        auto prevNode =
+            std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredImageNodeId));
         if (prevNode) {
             prevNode->setImageAreaHovered(false);
             prevNode->setHoveredImageActionBtn(-1);

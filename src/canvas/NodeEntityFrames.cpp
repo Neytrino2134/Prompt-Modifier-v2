@@ -21,25 +21,21 @@ std::vector<NodeEntity::FrameItem> NodeEntity::getFrameItems() const {
     auto doc = QJsonDocument::fromJson(QByteArray::fromStdString(jsonStr));
     if (doc.isArray()) {
         int idx = 1;
-        for (const auto& val : doc.array()) {
+        for (const auto &val : doc.array()) {
             auto obj = val.toObject();
             FrameItem fi;
-            fi.rect = QRectF(
-                obj["x"].toDouble(0.1),
-                obj["y"].toDouble(0.1),
-                obj["w"].toDouble(0.8),
-                obj["h"].toDouble(0.8)
-            );
+            fi.rect = QRectF(obj["x"].toDouble(0.1), obj["y"].toDouble(0.1), obj["w"].toDouble(0.8),
+                             obj["h"].toDouble(0.8));
             fi.name = obj["name"].toString(QString("frame_%1").arg(idx++)).toStdString();
             fi.cols = std::clamp(obj["cols"].toInt(1), 1, 20);
             fi.rows = std::clamp(obj["rows"].toInt(1), 1, 20);
             if (obj["col_dividers"].isArray()) {
-                for (const auto& cd : obj["col_dividers"].toArray()) {
+                for (const auto &cd : obj["col_dividers"].toArray()) {
                     fi.colDividers.push_back(static_cast<float>(cd.toDouble()));
                 }
             }
             if (obj["row_dividers"].isArray()) {
-                for (const auto& rd : obj["row_dividers"].toArray()) {
+                for (const auto &rd : obj["row_dividers"].toArray()) {
                     fi.rowDividers.push_back(static_cast<float>(rd.toDouble()));
                 }
             }
@@ -55,25 +51,30 @@ std::vector<NodeEntity::FrameItem> NodeEntity::getFrameItems() const {
     return items;
 }
 
-void NodeEntity::setFrameItems(const std::vector<FrameItem>& items) {
+void NodeEntity::setFrameItems(const std::vector<FrameItem> &items) {
     QJsonArray arr;
-    for (const auto& f : items) {
+    for (const auto &f : items) {
         QJsonObject obj;
         obj["x"] = f.rect.x();
         obj["y"] = f.rect.y();
         obj["w"] = f.rect.width();
         obj["h"] = f.rect.height();
-        if (!f.name.empty()) obj["name"] = QString::fromStdString(f.name);
-        if (f.cols > 1) obj["cols"] = f.cols;
-        if (f.rows > 1) obj["rows"] = f.rows;
+        if (!f.name.empty())
+            obj["name"] = QString::fromStdString(f.name);
+        if (f.cols > 1)
+            obj["cols"] = f.cols;
+        if (f.rows > 1)
+            obj["rows"] = f.rows;
         if (!f.colDividers.empty()) {
             QJsonArray cArr;
-            for (float d : f.colDividers) cArr.append(d);
+            for (float d : f.colDividers)
+                cArr.append(d);
             obj["col_dividers"] = cArr;
         }
         if (!f.rowDividers.empty()) {
             QJsonArray rArr;
-            for (float d : f.rowDividers) rArr.append(d);
+            for (float d : f.rowDividers)
+                rArr.append(d);
             obj["row_dividers"] = rArr;
         }
         arr.append(obj);
@@ -85,13 +86,13 @@ void NodeEntity::setFrameItems(const std::vector<FrameItem>& items) {
 std::vector<QRectF> NodeEntity::getFrames() const {
     auto items = getFrameItems();
     std::vector<QRectF> rects;
-    for (const auto& item : items) {
+    for (const auto &item : items) {
         rects.push_back(item.rect);
     }
     return rects;
 }
 
-void NodeEntity::setFrames(const std::vector<QRectF>& frames) {
+void NodeEntity::setFrames(const std::vector<QRectF> &frames) {
     auto existing = getFrameItems();
     std::vector<FrameItem> newItems;
     for (size_t i = 0; i < frames.size(); ++i) {
@@ -108,7 +109,7 @@ void NodeEntity::setFrames(const std::vector<QRectF>& frames) {
     setFrameItems(newItems);
 }
 
-void NodeEntity::addFrame(const QRectF& r) {
+void NodeEntity::addFrame(const QRectF &r) {
     auto items = getFrameItems();
     FrameItem fi;
     fi.rect = r;
@@ -121,7 +122,8 @@ void NodeEntity::addFrame(const QRectF& r) {
 
 void NodeEntity::deleteSelectedFrame() {
     auto items = getFrameItems();
-    if (items.size() <= 1) return;
+    if (items.size() <= 1)
+        return;
     if (m_selectedFrameIndex >= 0 && m_selectedFrameIndex < static_cast<int>(items.size())) {
         items.erase(items.begin() + m_selectedFrameIndex);
         if (m_selectedFrameIndex >= static_cast<int>(items.size())) {
@@ -136,12 +138,8 @@ void NodeEntity::duplicateSelectedFrame() {
     auto items = getFrameItems();
     if (m_selectedFrameIndex >= 0 && m_selectedFrameIndex < static_cast<int>(items.size())) {
         FrameItem copy = items[m_selectedFrameIndex];
-        copy.rect = QRectF(
-            std::min(0.85, copy.rect.x() + 0.05),
-            std::min(0.85, copy.rect.y() + 0.05),
-            copy.rect.width(),
-            copy.rect.height()
-        );
+        copy.rect = QRectF(std::min(0.85, copy.rect.x() + 0.05), std::min(0.85, copy.rect.y() + 0.05),
+                           copy.rect.width(), copy.rect.height());
         copy.name = QString("%1_copy").arg(QString::fromStdString(copy.name)).toStdString();
         items.push_back(copy);
         setFrameItems(items);
@@ -173,19 +171,25 @@ void NodeEntity::updateSelectedFrameDimensions(float w, float h) {
     }
 }
 
-void NodeEntity::applyAspectToSelectedFrame(const std::string& aspect) {
+void NodeEntity::applyAspectToSelectedFrame(const std::string &aspect) {
     auto items = getFrameItems();
-    if (m_selectedFrameIndex < 0 || m_selectedFrameIndex >= static_cast<int>(items.size())) return;
-    auto& fi = items[m_selectedFrameIndex];
+    if (m_selectedFrameIndex < 0 || m_selectedFrameIndex >= static_cast<int>(items.size()))
+        return;
+    auto &fi = items[m_selectedFrameIndex];
     if (aspect == "full") {
         fi.rect = QRectF(0.0, 0.0, 1.0, 1.0);
     } else {
         float ratio = 1.0f;
-        if (aspect == "16:9") ratio = 9.0f / 16.0f;
-        else if (aspect == "9:16") ratio = 16.0f / 9.0f;
-        else if (aspect == "4:3") ratio = 3.0f / 4.0f;
-        else if (aspect == "3:4") ratio = 4.0f / 3.0f;
-        else if (aspect == "1:1") ratio = 1.0f;
+        if (aspect == "16:9")
+            ratio = 9.0f / 16.0f;
+        else if (aspect == "9:16")
+            ratio = 16.0f / 9.0f;
+        else if (aspect == "4:3")
+            ratio = 3.0f / 4.0f;
+        else if (aspect == "3:4")
+            ratio = 4.0f / 3.0f;
+        else if (aspect == "1:1")
+            ratio = 1.0f;
         float newH = fi.rect.width() * ratio;
         if (fi.rect.y() + newH > 1.0) {
             newH = 1.0 - fi.rect.y();
@@ -210,7 +214,8 @@ void NodeEntity::updateSelectedFrameGrid(int cols, int rows) {
 }
 
 void NodeEntity::applyFramesPresetLayout(int rows, int cols) {
-    if (rows <= 0 || cols <= 0) return;
+    if (rows <= 0 || cols <= 0)
+        return;
     std::vector<FrameItem> newFrames;
     float w = 1.0f / cols;
     float h = 1.0f / rows;
@@ -227,7 +232,7 @@ void NodeEntity::applyFramesPresetLayout(int rows, int cols) {
     markDirty();
 }
 
-void NodeEntity::setSelectedFrameName(const std::string& name) {
+void NodeEntity::setSelectedFrameName(const std::string &name) {
     auto items = getFrameItems();
     if (m_selectedFrameIndex >= 0 && m_selectedFrameIndex < static_cast<int>(items.size())) {
         items[m_selectedFrameIndex].name = name;
@@ -248,8 +253,9 @@ std::vector<std::pair<QRectF, QString>> NodeEntity::computeFrameSliceRects() con
     std::vector<std::pair<QRectF, QString>> result;
     auto items = getFrameItems();
     for (size_t i = 0; i < items.size(); ++i) {
-        const auto& f = items[i];
-        QString framePrefix = f.name.empty() ? QString("frame_%1").arg(i + 1) : QString::fromStdString(f.name);
+        const auto &f = items[i];
+        QString framePrefix =
+            f.name.empty() ? QString("frame_%1").arg(i + 1) : QString::fromStdString(f.name);
         int cols = std::clamp(f.cols, 1, 20);
         int rows = std::clamp(f.rows, 1, 20);
         if (cols == 1 && rows == 1) {
@@ -257,18 +263,22 @@ std::vector<std::pair<QRectF, QString>> NodeEntity::computeFrameSliceRects() con
         } else {
             std::vector<double> xs{0.0};
             if (f.colDividers.size() == size_t(cols - 1)) {
-                for (float d : f.colDividers) xs.push_back(std::clamp(double(d), 0.0, 1.0));
+                for (float d : f.colDividers)
+                    xs.push_back(std::clamp(double(d), 0.0, 1.0));
             } else {
-                for (int c = 1; c < cols; ++c) xs.push_back(double(c) / cols);
+                for (int c = 1; c < cols; ++c)
+                    xs.push_back(double(c) / cols);
             }
             std::sort(xs.begin(), xs.end());
             xs.push_back(1.0);
 
             std::vector<double> ys{0.0};
             if (f.rowDividers.size() == size_t(rows - 1)) {
-                for (float d : f.rowDividers) ys.push_back(std::clamp(double(d), 0.0, 1.0));
+                for (float d : f.rowDividers)
+                    ys.push_back(std::clamp(double(d), 0.0, 1.0));
             } else {
-                for (int r = 1; r < rows; ++r) ys.push_back(double(r) / rows);
+                for (int r = 1; r < rows; ++r)
+                    ys.push_back(double(r) / rows);
             }
             std::sort(ys.begin(), ys.end());
             ys.push_back(1.0);
@@ -279,7 +289,8 @@ std::vector<std::pair<QRectF, QString>> NodeEntity::computeFrameSliceRects() con
                     float subY = f.rect.y() + float(ys[r]) * f.rect.height();
                     float subW = float(xs[c + 1] - xs[c]) * f.rect.width();
                     float subH = float(ys[r + 1] - ys[r]) * f.rect.height();
-                    result.push_back({QRectF(subX, subY, subW, subH), QString("%1_r%2c%3").arg(framePrefix).arg(r + 1).arg(c + 1)});
+                    result.push_back({QRectF(subX, subY, subW, subH),
+                                      QString("%1_r%2c%3").arg(framePrefix).arg(r + 1).arg(c + 1)});
                 }
             }
         }

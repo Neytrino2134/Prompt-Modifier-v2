@@ -1,0 +1,161 @@
+{
+  "methods": [
+    {
+      "source": "src\\app\\AppHeader.cpp",
+      "methods": 24,
+      "unchanged": 24,
+      "changed": [],
+      "missing": []
+    },
+    {
+      "source": "src\\app\\ComfyWorkflowModal.cpp",
+      "methods": 19,
+      "unchanged": 19,
+      "changed": [],
+      "missing": []
+    },
+    {
+      "source": "src\\app\\ImageEditorModal.cpp",
+      "methods": 30,
+      "unchanged": 30,
+      "changed": [],
+      "missing": []
+    },
+    {
+      "source": "src\\app\\MainWindow.cpp",
+      "methods": 39,
+      "unchanged": 39,
+      "changed": [],
+      "missing": []
+    },
+    {
+      "source": "src\\app\\MainWindowUi.cpp",
+      "methods": 4,
+      "unchanged": 4,
+      "changed": [],
+      "missing": []
+    },
+    {
+      "source": "src\\app\\MaskPaintCanvas.cpp",
+      "methods": 50,
+      "unchanged": 50,
+      "changed": [],
+      "missing": []
+    },
+    {
+      "source": "src\\app\\NodeInspectorDialog.cpp",
+      "methods": 25,
+      "unchanged": 25,
+      "changed": [],
+      "missing": []
+    },
+    {
+      "source": "src\\canvas\\CanvasBatchActions.cpp",
+      "methods": 5,
+      "unchanged": 5,
+      "changed": [],
+      "missing": []
+    },
+    {
+      "source": "src\\canvas\\CanvasImageEditorActions.cpp",
+      "methods": 9,
+      "unchanged": 9,
+      "changed": [],
+      "missing": []
+    },
+    {
+      "source": "src\\canvas\\CanvasTextController.cpp",
+      "methods": 22,
+      "unchanged": 22,
+      "changed": [],
+      "missing": []
+    },
+    {
+      "source": "src\\canvas\\CanvasTextNodeActions.cpp",
+      "methods": 14,
+      "unchanged": 14,
+      "changed": [],
+      "missing": []
+    },
+    {
+      "source": "src\\canvas\\CanvasWidget.cpp",
+      "methods": 98,
+      "unchanged": 97,
+      "changed": [
+        "mousePressEvent"
+      ],
+      "missing": []
+    },
+    {
+      "source": "src\\canvas\\NodeEntity.cpp",
+      "methods": 41,
+      "unchanged": 41,
+      "changed": [],
+      "missing": []
+    },
+    {
+      "source": "src\\canvas\\NodeFactory.cpp",
+      "methods": 32,
+      "unchanged": 32,
+      "changed": [],
+      "missing": []
+    },
+    {
+      "source": "src\\canvas\\NodeLayout.cpp",
+      "methods": 3,
+      "unchanged": 2,
+      "changed": [
+        "getTextFields"
+      ],
+      "missing": []
+    },
+    {
+      "source": "src\\rendering\\NodeUiRenderer.cpp",
+      "methods": 4,
+      "unchanged": 4,
+      "changed": [],
+      "missing": []
+    },
+    {
+      "source": "src\\serialization\\SceneSerializer.cpp",
+      "methods": 7,
+      "unchanged": 7,
+      "changed": [],
+      "missing": []
+    },
+    {
+      "source": "src\\services\\BatchImageService.cpp",
+      "methods": 26,
+      "unchanged": 26,
+      "changed": [],
+      "missing": []
+    },
+    {
+      "source": "src\\services\\GeminiClient.cpp",
+      "methods": 19,
+      "unchanged": 19,
+      "changed": [],
+      "missing": []
+    },
+    {
+      "source": "src\\services\\GraphExecutionEngine.cpp",
+      "methods": 6,
+      "unchanged": 5,
+      "changed": [
+        "processNextNode"
+      ],
+      "missing": []
+    },
+    {
+      "source": "src\\core\\text\\TextNodeStates.cpp",
+      "methods": 48,
+      "unchanged": 48,
+      "changed": [],
+      "missing": []
+    }
+  ],
+  "originalChecks": 460,
+  "retainedChecks": 460,
+  "missingChecks": {},
+  "additionalChecks": {}
+}

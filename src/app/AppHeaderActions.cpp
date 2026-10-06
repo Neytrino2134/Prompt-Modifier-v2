@@ -16,7 +16,7 @@
 
 namespace UI {
 
-void AppHeader::mousePressEvent(QMouseEvent* event) {
+void AppHeader::mousePressEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
         if (window()) {
             if (window()->isMaximized() || window()->isFullScreen()) {
@@ -25,7 +25,8 @@ void AppHeader::mousePressEvent(QMouseEvent* event) {
             }
             QPoint winLocal = window()->mapFromGlobal(event->globalPosition().toPoint());
             const int border = 10;
-            if (winLocal.y() <= border || winLocal.x() <= border || winLocal.x() >= window()->width() - border) {
+            if (winLocal.y() <= border || winLocal.x() <= border ||
+                winLocal.x() >= window()->width() - border) {
                 QWidget::mousePressEvent(event);
                 return;
             }
@@ -46,7 +47,7 @@ void AppHeader::mousePressEvent(QMouseEvent* event) {
     QWidget::mousePressEvent(event);
 }
 
-void AppHeader::mouseDoubleClickEvent(QMouseEvent* event) {
+void AppHeader::mouseDoubleClickEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
         if (window()->isMaximized()) {
             window()->showNormal();
@@ -59,10 +60,10 @@ void AppHeader::mouseDoubleClickEvent(QMouseEvent* event) {
     QWidget::mouseDoubleClickEvent(event);
 }
 
-bool AppHeader::eventFilter(QObject* watched, QEvent* event) {
+bool AppHeader::eventFilter(QObject *watched, QEvent *event) {
     if (watched == m_row1Widget) {
         if (event->type() == QEvent::MouseButtonPress) {
-            auto* me = static_cast<QMouseEvent*>(event);
+            auto *me = static_cast<QMouseEvent *>(event);
             if (me->button() == Qt::LeftButton) {
                 if (window()) {
                     if (window()->isMaximized() || window()->isFullScreen()) {
@@ -70,7 +71,8 @@ bool AppHeader::eventFilter(QObject* watched, QEvent* event) {
                     }
                     QPoint winLocal = window()->mapFromGlobal(me->globalPosition().toPoint());
                     const int border = 10;
-                    if (winLocal.y() <= border || winLocal.x() <= border || winLocal.x() >= window()->width() - border) {
+                    if (winLocal.y() <= border || winLocal.x() <= border ||
+                        winLocal.x() >= window()->width() - border) {
                         return false;
                     }
                 }
@@ -86,10 +88,12 @@ bool AppHeader::eventFilter(QObject* watched, QEvent* event) {
 #endif
             }
         } else if (event->type() == QEvent::MouseButtonDblClick) {
-            auto* me = static_cast<QMouseEvent*>(event);
+            auto *me = static_cast<QMouseEvent *>(event);
             if (me->button() == Qt::LeftButton) {
-                if (window()->isMaximized()) window()->showNormal();
-                else window()->showMaximized();
+                if (window()->isMaximized())
+                    window()->showNormal();
+                else
+                    window()->showMaximized();
                 return true;
             }
         }
@@ -102,15 +106,15 @@ void AppHeader::onModePillClicked() {
     if (m_isBatchMode) {
         m_modePillBtn->setText("📦 Batch API (-50%)   [Queued]");
         m_modePillBtn->setStyleSheet(
-            "QPushButton { background: #1e1b4b; color: #a5b4fc; border: 1px solid #6366f1; border-radius: 8px; padding: 0 12px; font-size: 11px; font-weight: bold; }"
-            "QPushButton:hover { background: #2e2870; border-color: #818cf8; color: #ffffff; }"
-        );
+            "QPushButton { background: #1e1b4b; color: #a5b4fc; border: 1px solid #6366f1; border-radius: "
+            "8px; padding: 0 12px; font-size: 11px; font-weight: bold; }"
+            "QPushButton:hover { background: #2e2870; border-color: #818cf8; color: #ffffff; }");
     } else {
         m_modePillBtn->setText("⚡ Realtime Direct   [Direct]");
         m_modePillBtn->setStyleSheet(
-            "QPushButton { background: #141d2b; color: #cbd5e1; border: 1px solid #28374d; border-radius: 8px; padding: 0 12px; font-size: 11px; font-weight: 600; }"
-            "QPushButton:hover { background: #1e2a3c; border-color: #38bdf8; color: #ffffff; }"
-        );
+            "QPushButton { background: #141d2b; color: #cbd5e1; border: 1px solid #28374d; border-radius: "
+            "8px; padding: 0 12px; font-size: 11px; font-weight: 600; }"
+            "QPushButton:hover { background: #1e2a3c; border-color: #38bdf8; color: #ffffff; }");
     }
     emit batchModeToggled(m_isBatchMode);
 }
@@ -118,7 +122,8 @@ void AppHeader::onModePillClicked() {
 void AppHeader::onPinClicked() {
     m_isAlwaysOnTop = !m_isAlwaysOnTop;
     if (m_isAlwaysOnTop) {
-        m_pinBtn->setStyleSheet("background: #0c4a6e; color: #38bdf8; border: 1px solid #0284c7; border-radius: 6px;");
+        m_pinBtn->setStyleSheet(
+            "background: #0c4a6e; color: #38bdf8; border: 1px solid #0284c7; border-radius: 6px;");
         showToast("Window Pinned Always on Top", "info");
     } else {
         m_pinBtn->setStyleSheet("");

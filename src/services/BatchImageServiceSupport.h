@@ -15,40 +15,28 @@
 
 namespace Services {
 namespace {
-QString canonical(QString state) {return state.replace("JOB_STATE_","BATCH_STATE_");}
-bool resource(const QString& name,const QString& prefix) {return QRegularExpression("^"+prefix+"/[a-zA-Z0-9._-]+$").match(name).hasMatch();}
-bool transient(QNetworkReply* r) {const int code=r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();return code==0 || code==429 || code>=500;}
-QString message(QNetworkReply* r,const QJsonObject& body={}) {return body["error"].toObject()["message"].toString(r->errorString());}
+QString canonical(QString state) {
+    return state.replace("JOB_STATE_", "BATCH_STATE_");
+}
+bool resource(const QString &name, const QString &prefix) {
+    return QRegularExpression("^" + prefix + "/[a-zA-Z0-9._-]+$").match(name).hasMatch();
+}
+bool transient(QNetworkReply *r) {
+    const int code = r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    return code == 0 || code == 429 || code >= 500;
+}
+QString message(QNetworkReply *r, const QJsonObject &body = {}) {
+    return body["error"].toObject()["message"].toString(r->errorString());
+}
 BatchServiceOptions defaults() {
-    BatchServiceOptions o;o.storagePath=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/batch-journal.json";
-    o.outputDirectory=QDir::homePath()+"/PromptModifier2/Outputs";
-    o.apiKey=[]{return GeminiClient::instance().getApiKey();};o.historyQueue=&GenerationQueue::instance();return o;
+    BatchServiceOptions o;
+    o.storagePath =
+        QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/batch-journal.json";
+    o.outputDirectory = QDir::homePath() + "/PromptModifier2/Outputs";
+    o.apiKey = [] { return GeminiClient::instance().getApiKey(); };
+    o.historyQueue = &GenerationQueue::instance();
+    return o;
 }
-}
+} // namespace
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-}
+} // namespace Services

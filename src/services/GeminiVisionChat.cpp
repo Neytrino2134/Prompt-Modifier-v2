@@ -17,27 +17,28 @@
 
 namespace Services {
 
-void GeminiClient::analyzeImage(
-    const QString& imagePath,
-    const QString& instruction,
-    std::function<void(bool success, const QString& result)> callback
-) {
+void GeminiClient::analyzeImage(const QString &imagePath, const QString &instruction,
+                                std::function<void(bool success, const QString &result)> callback) {
     if (!hasApiKey()) {
-        if (callback) callback(false, "API Key required");
+        if (callback)
+            callback(false, "API Key required");
         return;
     }
 
     QString mimeType;
     QString base64Img = imageToBase64(imagePath, &mimeType);
     if (base64Img.isEmpty()) {
-        if (callback) callback(false, "Failed to load image file");
+        if (callback)
+            callback(false, "Failed to load image file");
         return;
     }
 
     emit requestStarted("Analyzing image with Gemini Vision...");
-    LogService::instance().logInfo("Vision", QString("Analyzing image: %1").arg(QFileInfo(imagePath).fileName()));
+    LogService::instance().logInfo("Vision",
+                                   QString("Analyzing image: %1").arg(QFileInfo(imagePath).fileName()));
 
-    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + m_apiKey);
+    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" +
+             m_apiKey);
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
 
@@ -57,15 +58,16 @@ void GeminiClient::analyzeImage(
     // Text query part
     QJsonObject textPart;
     textPart["text"] = instruction.isEmpty()
-        ? "Describe this image in detailed generative prompt tokens (subject, clothing, art style, environment, lighting, colors)."
-        : instruction;
+                           ? "Describe this image in detailed generative prompt tokens (subject, clothing, "
+                             "art style, environment, lighting, colors)."
+                           : instruction;
     parts.append(textPart);
 
     contentObj["parts"] = parts;
     contents.append(contentObj);
     root["contents"] = contents;
 
-    QNetworkReply* reply = m_nam.post(req, QJsonDocument(root).toJson());
+    QNetworkReply *reply = m_nam.post(req, QJsonDocument(root).toJson());
     connect(reply, &QNetworkReply::finished, [this, reply, callback]() {
         reply->deleteLater();
         if (reply->error() == QNetworkReply::NoError) {
@@ -80,29 +82,30 @@ void GeminiClient::analyzeImage(
             }
             emit requestFinished("Image analysis", true);
             LogService::instance().logSuccess("Vision", "Image analysis complete", text);
-            if (callback) callback(true, text);
+            if (callback)
+                callback(true, text);
         } else {
             QString err = reply->errorString();
             emit requestFinished("Image analysis", false);
             LogService::instance().logError("Vision", "Image analysis failed: " + err);
-            if (callback) callback(false, err);
+            if (callback)
+                callback(false, err);
         }
     });
 }
 
-void GeminiClient::sendChatMessage(
-    const QString& userMessage,
-    const QString& systemInstruction,
-    std::function<void(bool success, const QString& result)> callback
-) {
+void GeminiClient::sendChatMessage(const QString &userMessage, const QString &systemInstruction,
+                                   std::function<void(bool success, const QString &result)> callback) {
     if (!hasApiKey()) {
-        if (callback) callback(false, "API Key required");
+        if (callback)
+            callback(false, "API Key required");
         return;
     }
 
     LogService::instance().logInfo("Chat", QString("Sending chat message: '%1'").arg(userMessage.left(50)));
 
-    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + m_apiKey);
+    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" +
+             m_apiKey);
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
 
@@ -127,7 +130,7 @@ void GeminiClient::sendChatMessage(
     contents.append(contentObj);
     root["contents"] = contents;
 
-    QNetworkReply* reply = m_nam.post(req, QJsonDocument(root).toJson());
+    QNetworkReply *reply = m_nam.post(req, QJsonDocument(root).toJson());
     connect(reply, &QNetworkReply::finished, [reply, callback]() {
         reply->deleteLater();
         if (reply->error() == QNetworkReply::NoError) {
@@ -141,11 +144,13 @@ void GeminiClient::sendChatMessage(
                 }
             }
             LogService::instance().logSuccess("Chat", "Chat response received");
-            if (callback) callback(true, text);
+            if (callback)
+                callback(true, text);
         } else {
             QString err = reply->errorString();
             LogService::instance().logError("Chat", "Chat request failed: " + err);
-            if (callback) callback(false, err);
+            if (callback)
+                callback(false, err);
         }
     });
 }

@@ -13,10 +13,11 @@ namespace UI {
 
 void NodeInspectorDialog::onRandomizeSeed() {
     quint32 seed = QRandomGenerator::global()->generate();
-    if (m_seedEdit) m_seedEdit->setText(QString::number(seed));
+    if (m_seedEdit)
+        m_seedEdit->setText(QString::number(seed));
 }
 
-void NodeInspectorDialog::onInsertTag(const QString& tag) {
+void NodeInspectorDialog::onInsertTag(const QString &tag) {
     if (m_promptEdit) {
         QString cur = m_promptEdit->toPlainText();
         if (!cur.isEmpty() && !cur.endsWith(", ") && !cur.endsWith(",")) {
@@ -79,13 +80,18 @@ void NodeInspectorDialog::onApplyAndClose() {
         m_node->setProperty("seed", m_seedEdit->text().toStdString());
     }
 
-    for(auto* widget:findChildren<QWidget*>()){
-        const auto key=widget->property("nodePropertyKey").toString();if(key.isEmpty())continue;
+    for (auto *widget : findChildren<QWidget *>()) {
+        const auto key = widget->property("nodePropertyKey").toString();
+        if (key.isEmpty())
+            continue;
         QString value;
-        if(auto* edit=qobject_cast<QLineEdit*>(widget))value=edit->text().trimmed();
-        else if(auto* combo=qobject_cast<QComboBox*>(widget))value=combo->currentText();
-        else if(auto* check=qobject_cast<QCheckBox*>(widget))value=check->isChecked()?"true":"false";
-        m_node->setProperty(key.toStdString(),value.toStdString());
+        if (auto *edit = qobject_cast<QLineEdit *>(widget))
+            value = edit->text().trimmed();
+        else if (auto *combo = qobject_cast<QComboBox *>(widget))
+            value = combo->currentText();
+        else if (auto *check = qobject_cast<QCheckBox *>(widget))
+            value = check->isChecked() ? "true" : "false";
+        m_node->setProperty(key.toStdString(), value.toStdString());
     }
 
     // Force node texture cache invalidation so updated content is immediately re-rendered on GPU
@@ -105,7 +111,9 @@ void NodeInspectorDialog::onTriggerAiEdit() {
 
     QString pathA = m_pathAEdit ? m_pathAEdit->text().trimmed() : "";
     if (pathA.isEmpty() || !QFile::exists(pathA)) {
-        QMessageBox::warning(this, "Slot A Required", "Please select or paste an image into Slot A (Source Image) before running AI Edit.");
+        QMessageBox::warning(
+            this, "Slot A Required",
+            "Please select or paste an image into Slot A (Source Image) before running AI Edit.");
         return;
     }
 
@@ -120,22 +128,24 @@ void NodeInspectorDialog::onTriggerAiEdit() {
 
     Services::GeminiClient::instance().editImage(
         pathA, pathB, prompt, ar, res, outpaint,
-        [this](bool success, const QString& savedPath, const QString& errorMsg) {
+        [this](bool success, const QString &savedPath, const QString &errorMsg) {
             setEnabled(true);
             setWindowTitle(QString("Node Inspector — %1").arg(QString::fromStdString(m_node->getTitle())));
 
             if (success && !savedPath.isEmpty()) {
                 m_node->setOutputImagePath(savedPath.toStdString());
                 m_node->setImagePathA(savedPath.toStdString());
-                if (m_pathAEdit) m_pathAEdit->setText(savedPath);
+                if (m_pathAEdit)
+                    m_pathAEdit->setText(savedPath);
                 updatePreviewA(savedPath);
                 m_node->markDirty();
-                QMessageBox::information(this, "AI Edit Complete", QString("Edited image created successfully:\n%1").arg(savedPath));
+                QMessageBox::information(this, "AI Edit Complete",
+                                         QString("Edited image created successfully:\n%1").arg(savedPath));
             } else {
-                QMessageBox::warning(this, "AI Edit Failed", errorMsg.isEmpty() ? "Generation failed" : errorMsg);
+                QMessageBox::warning(this, "AI Edit Failed",
+                                     errorMsg.isEmpty() ? "Generation failed" : errorMsg);
             }
-        }
-    );
+        });
 }
 
 void NodeInspectorDialog::onTriggerGenerateImage() {
@@ -160,20 +170,20 @@ void NodeInspectorDialog::onTriggerGenerateImage() {
     setWindowTitle("Generating Image via Imagen 3...");
 
     Services::GeminiClient::instance().generateImage(
-        prompt, model, ar, res,
-        [this](bool success, const QString& savedPath, const QString& errorMsg) {
+        prompt, model, ar, res, [this](bool success, const QString &savedPath, const QString &errorMsg) {
             setEnabled(true);
             setWindowTitle(QString("Node Inspector — %1").arg(QString::fromStdString(m_node->getTitle())));
 
             if (success && !savedPath.isEmpty()) {
                 m_node->setOutputImagePath(savedPath.toStdString());
                 m_node->markDirty();
-                QMessageBox::information(this, "Image Generated", QString("Image generated successfully:\n%1").arg(savedPath));
+                QMessageBox::information(this, "Image Generated",
+                                         QString("Image generated successfully:\n%1").arg(savedPath));
             } else {
-                QMessageBox::warning(this, "Generation Failed", errorMsg.isEmpty() ? "Generation failed" : errorMsg);
+                QMessageBox::warning(this, "Generation Failed",
+                                     errorMsg.isEmpty() ? "Generation failed" : errorMsg);
             }
-        }
-    );
+        });
 }
 
 void NodeInspectorDialog::onTriggerEnhancePrompt() {
@@ -185,22 +195,25 @@ void NodeInspectorDialog::onTriggerEnhancePrompt() {
     }
 
     QString text = m_promptEdit ? m_promptEdit->toPlainText().trimmed() : "";
-    if (text.isEmpty() && m_prefixEdit) text = m_prefixEdit->toPlainText().trimmed();
-    if (text.isEmpty()) text = "a futuristic cyberpunk cityscape";
+    if (text.isEmpty() && m_prefixEdit)
+        text = m_prefixEdit->toPlainText().trimmed();
+    if (text.isEmpty())
+        text = "a futuristic cyberpunk cityscape";
 
     setEnabled(false);
-    Services::GeminiClient::instance().enhancePrompt(text, false, [this](bool success, const QString& result) {
-        setEnabled(true);
-        if (success && !result.isEmpty()) {
-            if (m_modifiersEdit) {
-                m_modifiersEdit->setPlainText(result);
-            } else if (m_promptEdit) {
-                m_promptEdit->setPlainText(result);
+    Services::GeminiClient::instance().enhancePrompt(
+        text, false, [this](bool success, const QString &result) {
+            setEnabled(true);
+            if (success && !result.isEmpty()) {
+                if (m_modifiersEdit) {
+                    m_modifiersEdit->setPlainText(result);
+                } else if (m_promptEdit) {
+                    m_promptEdit->setPlainText(result);
+                }
+            } else {
+                QMessageBox::warning(this, "Enhancement Failed", "Failed to enhance prompt with Gemini AI.");
             }
-        } else {
-            QMessageBox::warning(this, "Enhancement Failed", "Failed to enhance prompt with Gemini AI.");
-        }
-    });
+        });
 }
 
 void NodeInspectorDialog::onTriggerTranslate() {
@@ -212,15 +225,17 @@ void NodeInspectorDialog::onTriggerTranslate() {
     }
 
     QString text = m_promptEdit ? m_promptEdit->toPlainText().trimmed() : "";
-    if (text.isEmpty()) return;
+    if (text.isEmpty())
+        return;
 
     setEnabled(false);
-    Services::GeminiClient::instance().translateToPrompt(text, "English", [this](bool success, const QString& result) {
-        setEnabled(true);
-        if (success && !result.isEmpty() && m_promptEdit) {
-            m_promptEdit->setPlainText(result);
-        }
-    });
+    Services::GeminiClient::instance().translateToPrompt(
+        text, "English", [this](bool success, const QString &result) {
+            setEnabled(true);
+            if (success && !result.isEmpty() && m_promptEdit) {
+                m_promptEdit->setPlainText(result);
+            }
+        });
 }
 
 void NodeInspectorDialog::onTriggerAnalyze() {
@@ -238,7 +253,7 @@ void NodeInspectorDialog::onTriggerAnalyze() {
     }
 
     setEnabled(false);
-    Services::GeminiClient::instance().analyzeImage(pathA, "", [this](bool success, const QString& result) {
+    Services::GeminiClient::instance().analyzeImage(pathA, "", [this](bool success, const QString &result) {
         setEnabled(true);
         if (success && !result.isEmpty() && m_promptEdit) {
             m_promptEdit->setPlainText(result);

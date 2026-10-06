@@ -46,7 +46,7 @@
 #pragma comment(lib, "dwmapi.lib")
 #endif
 
-namespace UI {
+namespace App {
 
 void MainWindow::toggleFullScreenMode() {
     if (isFullScreen()) {
@@ -62,7 +62,8 @@ void MainWindow::toggleFullScreenMode() {
 }
 
 void MainWindow::repositionOverlayPanels() {
-    if (!m_centralContainer || !m_canvasWidget) return;
+    if (!m_centralContainer || !m_canvasWidget)
+        return;
     int winW = m_centralContainer->width();
     int winH = m_centralContainer->height();
     if (winW <= 0 || winH <= 0) {
@@ -153,10 +154,12 @@ void MainWindow::repositionOverlayPanels() {
         int consoleH = m_debugConsolePanel->isExpanded() ? qMin(520, canvasH - 60) : 260;
         int consoleX = (winW - (margin * 2) - consoleW) / 2;
         int dockH = 0;
-        if (m_bottomNodeDock && m_bottomNodeDock->getMainDockWidget() && m_bottomNodeDock->getMainDockWidget()->isVisible()) {
+        if (m_bottomNodeDock && m_bottomNodeDock->getMainDockWidget() &&
+            m_bottomNodeDock->getMainDockWidget()->isVisible()) {
             dockH += m_bottomNodeDock->getMainDockWidget()->height();
         }
-        if (m_bottomNodeDock && m_bottomNodeDock->getTopPillWidget() && m_bottomNodeDock->getTopPillWidget()->isVisible()) {
+        if (m_bottomNodeDock && m_bottomNodeDock->getTopPillWidget() &&
+            m_bottomNodeDock->getTopPillWidget()->isVisible()) {
             dockH += m_bottomNodeDock->getTopPillWidget()->height();
         }
         int consoleY = qMax(16, canvasH - consoleH - dockH - bottomMargin - 8);
@@ -165,24 +168,25 @@ void MainWindow::repositionOverlayPanels() {
     }
 }
 
-void MainWindow::resizeEvent(QResizeEvent* event) {
+void MainWindow::resizeEvent(QResizeEvent *event) {
     QMainWindow::resizeEvent(event);
     repositionOverlayPanels();
 }
 
-void MainWindow::showEvent(QShowEvent* event) {
+void MainWindow::showEvent(QShowEvent *event) {
     QMainWindow::showEvent(event);
     repositionOverlayPanels();
 #ifdef _WIN32
     HWND hwnd = reinterpret_cast<HWND>(winId());
     int cornerPreference = 2; // DWMWCP_ROUND
-    DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &cornerPreference, sizeof(cornerPreference));
+    DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &cornerPreference,
+                          sizeof(cornerPreference));
     COLORREF darkBorder = RGB(0x28, 0x37, 0x4d);
     DwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */, &darkBorder, sizeof(darkBorder));
 #endif
 }
 
-void MainWindow::changeEvent(QEvent* event) {
+void MainWindow::changeEvent(QEvent *event) {
     if (event->type() == QEvent::WindowStateChange) {
         if (isMinimized()) {
             if (m_trayManager) {
@@ -191,16 +195,18 @@ void MainWindow::changeEvent(QEvent* event) {
         }
         if (m_centralContainer) {
             if (isMaximized() || isFullScreen()) {
-                m_centralContainer->setStyleSheet("#centralContainer { background-color: #0b0f17; border: none; border-radius: 0px; }");
+                m_centralContainer->setStyleSheet(
+                    "#centralContainer { background-color: #0b0f17; border: none; border-radius: 0px; }");
             } else {
-                m_centralContainer->setStyleSheet("#centralContainer { background-color: #0b0f17; border: 1px solid #28374d; border-radius: 10px; }");
+                m_centralContainer->setStyleSheet("#centralContainer { background-color: #0b0f17; border: "
+                                                  "1px solid #28374d; border-radius: 10px; }");
             }
         }
     }
     QMainWindow::changeEvent(event);
 }
 
-void MainWindow::closeEvent(QCloseEvent* event) {
+void MainWindow::closeEvent(QCloseEvent *event) {
     if (m_trayManager && m_trayManager->handleCloseEvent()) {
         event->ignore();
         return;
@@ -209,9 +215,10 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     event->accept();
 }
 
-bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
     if (!isMaximized() && !isFullScreen()) {
-        if (event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonPress || event->type() == QEvent::HoverMove) {
+        if (event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonPress ||
+            event->type() == QEvent::HoverMove) {
             QPoint globalPos = QCursor::pos();
             QPoint localPos = mapFromGlobal(globalPos);
 
@@ -273,7 +280,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
                     }
 
                     if (event->type() == QEvent::MouseButtonPress) {
-                        auto* me = static_cast<QMouseEvent*>(event);
+                        auto *me = static_cast<QMouseEvent *>(event);
                         if (me->button() == Qt::LeftButton && scDir > 0) {
 #ifdef _WIN32
                             ReleaseCapture();
@@ -288,7 +295,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
                     }
 
                     // Set resize cursor on hover
-                    auto* widget = qobject_cast<QWidget*>(watched);
+                    auto *widget = qobject_cast<QWidget *>(watched);
                     if (widget) {
                         widget->setCursor(cursorShape);
                     }
@@ -297,10 +304,12 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
                     if (m_isBorderHovered) {
                         updateBorderHover(false);
                     }
-                    // If over header/titlebar area (y > edgeTop and y < 80), ensure arrow or appropriate child cursor
+                    // If over header/titlebar area (y > edgeTop and y < 80), ensure arrow or appropriate
+                    // child cursor
                     if (localPos.y() > edgeTop && localPos.y() < 80) {
-                        auto* widget = qobject_cast<QWidget*>(watched);
-                        if (widget && widget->cursor().shape() != Qt::PointingHandCursor && widget->cursor().shape() != Qt::IBeamCursor) {
+                        auto *widget = qobject_cast<QWidget *>(watched);
+                        if (widget && widget->cursor().shape() != Qt::PointingHandCursor &&
+                            widget->cursor().shape() != Qt::IBeamCursor) {
                             widget->setCursor(Qt::ArrowCursor);
                         }
                     }
@@ -320,8 +329,9 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     return QMainWindow::eventFilter(watched, event);
 }
 
-void MainWindow::keyPressEvent(QKeyEvent* event) {
-    if (event->key() == Qt::Key_F12 || (event->modifiers() & Qt::ControlModifier && event->key() == Qt::Key_QuoteLeft)) {
+void MainWindow::keyPressEvent(QKeyEvent *event) {
+    if (event->key() == Qt::Key_F12 ||
+        (event->modifiers() & Qt::ControlModifier && event->key() == Qt::Key_QuoteLeft)) {
         if (m_debugConsolePanel) {
             m_debugConsolePanel->toggleVisible();
             repositionOverlayPanels();
@@ -329,7 +339,8 @@ void MainWindow::keyPressEvent(QKeyEvent* event) {
         event->accept();
         return;
     }
-    if ((event->modifiers() & Qt::ControlModifier && event->key() == Qt::Key_F) || event->key() == Qt::Key_F11) {
+    if ((event->modifiers() & Qt::ControlModifier && event->key() == Qt::Key_F) ||
+        event->key() == Qt::Key_F11) {
         toggleFullScreenMode();
         event->accept();
         return;
@@ -338,40 +349,39 @@ void MainWindow::keyPressEvent(QKeyEvent* event) {
 }
 
 void MainWindow::updateBorderHover(bool hovered) {
-    if (m_isBorderHovered == hovered) return;
+    if (m_isBorderHovered == hovered)
+        return;
     m_isBorderHovered = hovered;
     if (isMaximized() || isFullScreen()) {
         if (m_centralContainer) {
-            m_centralContainer->setStyleSheet("#centralContainer { background-color: #0b0f17; border: none; border-radius: 0px; }");
+            m_centralContainer->setStyleSheet(
+                "#centralContainer { background-color: #0b0f17; border: none; border-radius: 0px; }");
         }
         return;
     }
-    if (!m_centralContainer) return;
+    if (!m_centralContainer)
+        return;
     if (hovered) {
-        m_centralContainer->setStyleSheet(
-            "#centralContainer {"
-            "  background-color: #0b0f17;"
-            "  border: 1.5px solid #00d2ff;"
-            "  border-radius: 10px;"
-            "}"
-        );
+        m_centralContainer->setStyleSheet("#centralContainer {"
+                                          "  background-color: #0b0f17;"
+                                          "  border: 1.5px solid #00d2ff;"
+                                          "  border-radius: 10px;"
+                                          "}");
     } else {
-        m_centralContainer->setStyleSheet(
-            "#centralContainer {"
-            "  background-color: #0b0f17;"
-            "  border: 1px solid #28374d;"
-            "  border-radius: 10px;"
-            "}"
-        );
+        m_centralContainer->setStyleSheet("#centralContainer {"
+                                          "  background-color: #0b0f17;"
+                                          "  border: 1px solid #28374d;"
+                                          "  border-radius: 10px;"
+                                          "}");
     }
 }
 
-bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr* result) {
+bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr *result) {
 #ifdef _WIN32
     if (eventType == "windows_generic_MSG") {
-        MSG* msg = static_cast<MSG*>(message);
+        MSG *msg = static_cast<MSG *>(message);
         if (msg->message == WM_GETMINMAXINFO) {
-            MINMAXINFO* mmi = reinterpret_cast<MINMAXINFO*>(msg->lParam);
+            MINMAXINFO *mmi = reinterpret_cast<MINMAXINFO *>(msg->lParam);
             mmi->ptMinTrackSize.x = 1020;
             mmi->ptMinTrackSize.y = 720;
             *result = 0;
@@ -398,14 +408,38 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
 
             if (left || right || top || bottom) {
                 updateBorderHover(true);
-                if (top && left) { *result = HTTOPLEFT; return true; }
-                if (top && right) { *result = HTTOPRIGHT; return true; }
-                if (bottom && left) { *result = HTBOTTOMLEFT; return true; }
-                if (bottom && right) { *result = HTBOTTOMRIGHT; return true; }
-                if (left) { *result = HTLEFT; return true; }
-                if (right) { *result = HTRIGHT; return true; }
-                if (top) { *result = HTTOP; return true; }
-                if (bottom) { *result = HTBOTTOM; return true; }
+                if (top && left) {
+                    *result = HTTOPLEFT;
+                    return true;
+                }
+                if (top && right) {
+                    *result = HTTOPRIGHT;
+                    return true;
+                }
+                if (bottom && left) {
+                    *result = HTBOTTOMLEFT;
+                    return true;
+                }
+                if (bottom && right) {
+                    *result = HTBOTTOMRIGHT;
+                    return true;
+                }
+                if (left) {
+                    *result = HTLEFT;
+                    return true;
+                }
+                if (right) {
+                    *result = HTRIGHT;
+                    return true;
+                }
+                if (top) {
+                    *result = HTTOP;
+                    return true;
+                }
+                if (bottom) {
+                    *result = HTBOTTOM;
+                    return true;
+                }
             } else {
                 updateBorderHover(false);
             }
@@ -417,4 +451,4 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
     return QMainWindow::nativeEvent(eventType, message, result);
 }
 
-} // namespace UI
+} // namespace App

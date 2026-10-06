@@ -48,8 +48,7 @@
 
 namespace App {
 
-MainWindow::MainWindow(QWidget* parent)
-    : QMainWindow(parent) {
+MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     setWindowTitle("PromptModifier2 - GPU Infinite Canvas");
     setWindowFlags(Qt::FramelessWindowHint | Qt::WindowMinMaxButtonsHint | Qt::WindowSystemMenuHint);
     resize(1400, 900);
@@ -70,10 +69,11 @@ MainWindow::MainWindow(QWidget* parent)
     m_trayManager = std::make_unique<TrayManager>(this);
     connect(m_trayManager.get(), &TrayManager::newTabRequested, this, &MainWindow::onTabAdded);
     connect(m_trayManager.get(), &TrayManager::openSettingsRequested, this, [this]() {
-        auto* dlg = new UI::SettingsDialog(this);
+        auto *dlg = new UI::SettingsDialog(this);
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         connect(dlg, &QDialog::accepted, this, [this]() {
-            if (m_trayManager) m_trayManager->loadSettings();
+            if (m_trayManager)
+                m_trayManager->loadSettings();
         });
         dlg->show();
         dlg->raise();
@@ -86,24 +86,24 @@ MainWindow::MainWindow(QWidget* parent)
     });
 
     // Spawn starter AI node graph (TextInput -> ImageOutput)
-    auto& scene = m_canvasWidget->getScene();
-    auto nodeText = Canvas::NodeFactory::createTextInputNode(scene.generateId(), -360.0f, -180.0f, "cyberpunk samurai with glowing katana, neon city rain reflections, 8k resolution, cinematic lighting");
+    auto &scene = m_canvasWidget->getScene();
+    auto nodeText =
+        Canvas::NodeFactory::createTextInputNode(scene.generateId(), -360.0f, -180.0f,
+                                                 "cyberpunk samurai with glowing katana, neon city rain "
+                                                 "reflections, 8k resolution, cinematic lighting");
     auto nodeOutput = Canvas::NodeFactory::createImageOutputNode(scene.generateId(), 100.0f, -220.0f);
 
     scene.addEntity(nodeText);
     scene.addEntity(nodeOutput);
 
     // Connect spline wires
-    scene.addConnection(nodeText->getId(), "out_text", nodeOutput->getId(), "in_prompt", Canvas::PortDataType::Text);
+    scene.addConnection(nodeText->getId(), "out_text", nodeOutput->getId(), "in_prompt",
+                        Canvas::PortDataType::Text);
 
     // Initialize default tab state
     m_tabStates["tab_main"] = TabState{
-        "tab_main",
-        "Default Canvas",
-        "",
-        Serialization::SceneSerializer::serializeToByteArray(scene, m_canvasWidget->getCamera()),
-        false
-    };
+        "tab_main", "Default Canvas", "",
+        Serialization::SceneSerializer::serializeToByteArray(scene, m_canvasWidget->getCamera()), false};
 
     // Autosave background timer (every 30 seconds)
     connect(&m_autosaveTimer, &QTimer::timeout, this, &MainWindow::onAutosaveTick);

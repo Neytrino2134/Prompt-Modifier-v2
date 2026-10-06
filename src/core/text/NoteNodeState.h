@@ -11,7 +11,8 @@ namespace Canvas {
 class NodeEntity;
 }
 
-namespace Core { namespace Text {
+namespace Core {
+namespace Text {
 struct NoteReferenceItem {
     std::string id;
     std::string image;
@@ -34,13 +35,14 @@ struct NoteNodeState {
     NoteStyle style;
 
     QJsonObject toJson() const;
-    static NoteNodeState fromJson(const QJsonObject& obj);
+    static NoteNodeState fromJson(const QJsonObject &obj);
     std::string toJsonString(bool compact = true) const;
-    static NoteNodeState fromJsonString(const std::string& jsonStr);
+    static NoteNodeState fromJsonString(const std::string &jsonStr);
 
-    static NoteNodeState fromNode(const Canvas::NodeEntity& node);
-    void saveToNode(Canvas::NodeEntity& node) const;
+    static NoteNodeState fromNode(const Canvas::NodeEntity &node);
+    void saveToNode(Canvas::NodeEntity &node) const;
 
     void shuffleReferences();
 };
-}}
+} // namespace Text
+} // namespace Core

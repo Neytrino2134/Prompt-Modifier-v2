@@ -2,27 +2,29 @@
 
 namespace UI {
 
-void CanvasWidget::dragEnterEvent(QDragEnterEvent* event) {
+void CanvasWidget::dragEnterEvent(QDragEnterEvent *event) {
     if (event->mimeData()->hasUrls() || event->mimeData()->hasImage() || event->mimeData()->hasText()) {
         event->acceptProposedAction();
     }
 }
 
-void CanvasWidget::dragMoveEvent(QDragMoveEvent* event) {
+void CanvasWidget::dragMoveEvent(QDragMoveEvent *event) {
     event->acceptProposedAction();
 }
 
-void CanvasWidget::dropEvent(QDropEvent* event) {
-    const QMimeData* mimeData = event->mimeData();
-    if (!mimeData) return;
+void CanvasWidget::dropEvent(QDropEvent *event) {
+    const QMimeData *mimeData = event->mimeData();
+    if (!mimeData)
+        return;
 
     QStringList files;
     if (mimeData->hasUrls()) {
-        for (const QUrl& url : mimeData->urls()) {
+        for (const QUrl &url : mimeData->urls()) {
             QString localFile = url.toLocalFile();
             QFileInfo fi(localFile);
             QString ext = fi.suffix().toLower();
-            if (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "webp" || ext == "bmp" || ext == "gif" || ext == "tiff") {
+            if (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "webp" || ext == "bmp" ||
+                ext == "gif" || ext == "tiff") {
                 files.append(localFile);
             }
         }
@@ -34,7 +36,8 @@ void CanvasWidget::dropEvent(QDropEvent* event) {
         if (QFile::exists(txt)) {
             QFileInfo fi(txt);
             QString ext = fi.suffix().toLower();
-            if (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "webp" || ext == "bmp" || ext == "gif" || ext == "tiff") {
+            if (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "webp" || ext == "bmp" ||
+                ext == "gif" || ext == "tiff") {
                 files.append(txt);
             }
         }
@@ -43,11 +46,8 @@ void CanvasWidget::dropEvent(QDropEvent* event) {
     if (!files.isEmpty()) {
         float w = static_cast<float>(width());
         float h = static_cast<float>(height());
-        Canvas::Point2D dropWorld = m_camera.screenToWorld(
-            static_cast<float>(event->position().x()),
-            static_cast<float>(event->position().y()),
-            w, h
-        );
+        Canvas::Point2D dropWorld = m_camera.screenToWorld(static_cast<float>(event->position().x()),
+                                                           static_cast<float>(event->position().y()), w, h);
 
         auto hitEnt = m_scene.hitTest(dropWorld.x, dropWorld.y);
         auto hitNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEnt);
@@ -56,7 +56,9 @@ void CanvasWidget::dropEvent(QDropEvent* event) {
             QString firstFile = files.first();
             std::string pathStd = firstFile.toStdString();
 
-            if (hitNode->getKind() == Canvas::NodeKind::ImageViewer || hitNode->getKind() == Canvas::NodeKind::ImageInput || hitNode->getKind() == Canvas::NodeKind::ImageAnalyzer) {
+            if (hitNode->getKind() == Canvas::NodeKind::ImageViewer ||
+                hitNode->getKind() == Canvas::NodeKind::ImageInput ||
+                hitNode->getKind() == Canvas::NodeKind::ImageAnalyzer) {
                 hitNode->setImagePathA(pathStd);
                 if (hitNode->getKind() == Canvas::NodeKind::ImageAnalyzer) {
                     auto state = Core::Text::ImageAnalyzerNodeState::fromNode(*hitNode);
@@ -67,27 +69,51 @@ void CanvasWidget::dropEvent(QDropEvent* event) {
                 hitNode->markDirty();
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                 m_imageLoader.queueLoad(hitNode->getId(), pathStd, true);
-                emit statusMessageChanged(QString("Assigned image to %1").arg(QString::fromStdString(hitNode->getTitle())));
+                emit statusMessageChanged(
+                    QString("Assigned image to %1").arg(QString::fromStdString(hitNode->getTitle())));
                 update();
                 event->acceptProposedAction();
                 return;
             } else if (hitNode->getKind() == Canvas::NodeKind::ImageEditor) {
-                if(hitNode->isGenerating()) {event->ignore();return;}
-                const QPointF local(dropWorld.x-hitNode->getBounds().x,dropWorld.y-hitNode->getBounds().y);
-                int slot=Canvas::EditorCanvasPaging::inputCell(*hitNode,local);
-                if(slot<0) {event->ignore();return;}
-                auto images=Canvas::EditorCanvasPaging::editableInputs(*hitNode);
-                int added=0;
-                for(const auto& file:files) {
-                    if(slot>=Canvas::EditorCanvasPaging::limit)break;
-                    if(slot>=int(images.size()))images.resize(slot+1);
-                    if(!Canvas::EditorCanvasPaging::sourceB(*hitNode))hitNode->setEditorInputChecked(slot,true);
-                    images[slot++]=file.toStdString();++added;
+                if (hitNode->isGenerating()) {
+                    event->ignore();
+                    return;
                 }
-                if(Canvas::EditorCanvasPaging::sourceB(*hitNode)) {hitNode->setEditorInputImagesB(images);if(!images.empty())hitNode->setImagePathB(images.front());}
-                else {hitNode->setEditorInputImages(images);if(!images.empty())hitNode->setImagePathA(images.front());}
-                update();emit statusMessageChanged(QString("Loaded %1 images into source %2").arg(added).arg(Canvas::EditorCanvasPaging::sourceB(*hitNode)?"B":"A"));
-                event->acceptProposedAction();return;
+                const QPointF local(dropWorld.x - hitNode->getBounds().x,
+                                    dropWorld.y - hitNode->getBounds().y);
+                int slot = Canvas::EditorCanvasPaging::inputCell(*hitNode, local);
+                if (slot < 0) {
+                    event->ignore();
+                    return;
+                }
+                auto images = Canvas::EditorCanvasPaging::editableInputs(*hitNode);
+                int added = 0;
+                for (const auto &file : files) {
+                    if (slot >= Canvas::EditorCanvasPaging::limit)
+                        break;
+                    if (slot >= int(images.size()))
+                        images.resize(slot + 1);
+                    if (!Canvas::EditorCanvasPaging::sourceB(*hitNode))
+                        hitNode->setEditorInputChecked(slot, true);
+                    images[slot++] = file.toStdString();
+                    ++added;
+                }
+                if (Canvas::EditorCanvasPaging::sourceB(*hitNode)) {
+                    hitNode->setEditorInputImagesB(images);
+                    if (!images.empty())
+                        hitNode->setImagePathB(images.front());
+                } else {
+                    hitNode->setEditorInputImages(images);
+                    if (!images.empty())
+                        hitNode->setImagePathA(images.front());
+                }
+                update();
+                emit statusMessageChanged(
+                    QString("Loaded %1 images into source %2")
+                        .arg(added)
+                        .arg(Canvas::EditorCanvasPaging::sourceB(*hitNode) ? "B" : "A"));
+                event->acceptProposedAction();
+                return;
             } else if (hitNode->getKind() == Canvas::NodeKind::ImageOutput) {
                 hitNode->setImagePathA(pathStd);
                 hitNode->setOutputImagePath(pathStd);
@@ -105,7 +131,8 @@ void CanvasWidget::dropEvent(QDropEvent* event) {
                 hitNode->markDirty();
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                 m_imageLoader.queueLoad(hitNode->getId(), pathStd, true);
-                emit statusMessageChanged(QString("Assigned reference image to %1").arg(QString::fromStdString(hitNode->getTitle())));
+                emit statusMessageChanged(QString("Assigned reference image to %1")
+                                              .arg(QString::fromStdString(hitNode->getTitle())));
                 update();
                 event->acceptProposedAction();
                 return;
@@ -117,8 +144,9 @@ void CanvasWidget::dropEvent(QDropEvent* event) {
     }
 }
 
-void CanvasWidget::importImageFiles(const QStringList& filePaths, const Canvas::Point2D& centerWorldPos) {
-    if (filePaths.isEmpty()) return;
+void CanvasWidget::importImageFiles(const QStringList &filePaths, const Canvas::Point2D &centerWorldPos) {
+    if (filePaths.isEmpty())
+        return;
 
     int count = filePaths.size();
     int cols = static_cast<int>(std::ceil(std::sqrt(static_cast<double>(count))));
@@ -158,7 +186,8 @@ void CanvasWidget::importImageFiles(const QStringList& filePaths, const Canvas::
     }
 
     if (!newEntities.empty()) {
-        m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(newEntities)));
+        m_commandHistory.executeCommand(
+            std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(newEntities)));
         Services::AudioService::instance().playSound(Services::SoundEffect::NodeSpawn);
         emit statusMessageChanged(QString("Imported %1 image(s) as Image Viewer node(s)").arg(count));
     }
@@ -166,7 +195,7 @@ void CanvasWidget::importImageFiles(const QStringList& filePaths, const Canvas::
     update();
 }
 
-void CanvasWidget::exportCanvasToImage(const QString& filePath) {
+void CanvasWidget::exportCanvasToImage(const QString &filePath) {
     Canvas::Rect b = m_scene.computeTotalBounds();
     if (b.width <= 10.0f || b.height <= 10.0f) {
         emit statusMessageChanged("Canvas is empty. Nothing to export.");
@@ -206,7 +235,7 @@ void CanvasWidget::exportCanvasToImage(const QString& filePath) {
     }
 
     // Draw connection spline wires
-    for (const auto& [cid, conn] : m_scene.getAllConnections()) {
+    for (const auto &[cid, conn] : m_scene.getAllConnections()) {
         auto fromEntity = m_scene.getEntity(conn->getFromNodeId());
         auto toEntity = m_scene.getEntity(conn->getToNodeId());
         auto fromNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(fromEntity);
@@ -225,18 +254,22 @@ void CanvasWidget::exportCanvasToImage(const QString& filePath) {
     }
 
     // Draw entities
-    for (const auto& [id, ent] : m_scene.getAllEntities()) {
+    for (const auto &[id, ent] : m_scene.getAllEntities()) {
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
         if (node) {
             Rendering::NodeUiRenderer uiRenderer;
             QImage nodeImg = uiRenderer.renderNodeImage(*node, false, false);
-            p.drawImage(QRectF(node->getBounds().x, node->getBounds().y, node->getBounds().width, node->getBounds().height), nodeImg);
+            p.drawImage(QRectF(node->getBounds().x, node->getBounds().y, node->getBounds().width,
+                               node->getBounds().height),
+                        nodeImg);
         } else {
             auto img = std::dynamic_pointer_cast<Canvas::ImageEntity>(ent);
             if (img && !img->getFilePath().empty()) {
                 QImage imgFile(QString::fromStdString(img->getFilePath()));
                 if (!imgFile.isNull()) {
-                    p.drawImage(QRectF(img->getBounds().x, img->getBounds().y, img->getBounds().width, img->getBounds().height), imgFile);
+                    p.drawImage(QRectF(img->getBounds().x, img->getBounds().y, img->getBounds().width,
+                                       img->getBounds().height),
+                                imgFile);
                 }
             }
         }

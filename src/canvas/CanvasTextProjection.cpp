@@ -9,13 +9,18 @@
 
 namespace Canvas {
 
-void CanvasTextController::flushToNode(CanvasScene& scene) {
-    if (!m_session) return;
+void CanvasTextController::flushToNode(CanvasScene &scene) {
+    if (!m_session)
+        return;
 
     auto entity = scene.getEntity(m_session->nodeId);
     auto node = std::dynamic_pointer_cast<NodeEntity>(entity);
-    if (m_session->sceneLifetime.expired() || !node || node!=m_session->node.lock()) {cancelEditing();return;}
-    if(m_session->spec.readOnly)return;
+    if (m_session->sceneLifetime.expired() || !node || node != m_session->node.lock()) {
+        cancelEditing();
+        return;
+    }
+    if (m_session->spec.readOnly)
+        return;
 
     QString currentText = m_session->doc.toPlainText();
     if (m_session->fieldKey == "instructions") {
@@ -44,8 +49,10 @@ void CanvasTextController::flushToNode(CanvasScene& scene) {
         state.saveToNode(*node);
     } else if (m_session->fieldKey == "characters") {
         auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
-        if (state.characters.empty()) state.characters.push_back(currentText.toStdString());
-        else state.characters[0] = currentText.toStdString();
+        if (state.characters.empty())
+            state.characters.push_back(currentText.toStdString());
+        else
+            state.characters[0] = currentText.toStdString();
         state.saveToNode(*node);
     } else if (m_session->fieldKey == "action") {
         auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
@@ -108,13 +115,22 @@ void CanvasTextController::flushToNode(CanvasScene& scene) {
     emit textChanged(m_session->nodeId, m_session->fieldKey, currentText);
 }
 
-void CanvasTextController::refreshFieldLayout(CanvasScene& scene) {
-    if(!m_session)return;
-    auto node=m_session->node.lock();
-    if(!node || m_session->sceneLifetime.expired() || scene.getEntity(m_session->nodeId)!=node){cancelEditing();return;}
-    auto spec=NodeLayout::findTextField(*node,m_session->fieldKey);
-    if(!spec){finishEditing(scene);return;}
-    m_session->spec=*spec;m_session->doc.setDocumentWidth(float(spec->innerRect().width()));ensureCursorVisible();
+void CanvasTextController::refreshFieldLayout(CanvasScene &scene) {
+    if (!m_session)
+        return;
+    auto node = m_session->node.lock();
+    if (!node || m_session->sceneLifetime.expired() || scene.getEntity(m_session->nodeId) != node) {
+        cancelEditing();
+        return;
+    }
+    auto spec = NodeLayout::findTextField(*node, m_session->fieldKey);
+    if (!spec) {
+        finishEditing(scene);
+        return;
+    }
+    m_session->spec = *spec;
+    m_session->doc.setDocumentWidth(float(spec->innerRect().width()));
+    ensureCursorVisible();
 }
 
 void CanvasTextController::onBlinkTimeout() {
@@ -125,7 +141,8 @@ void CanvasTextController::onBlinkTimeout() {
 }
 
 void CanvasTextController::ensureCursorVisible() {
-    if (!m_session) return;
+    if (!m_session)
+        return;
     QRectF cr = m_session->doc.cursorRect(m_session->cursorPosition);
     float viewH = static_cast<float>(m_session->spec.innerRect().height());
     if (cr.bottom() > m_session->scrollY + viewH) {
@@ -135,15 +152,18 @@ void CanvasTextController::ensureCursorVisible() {
     }
 }
 
-void CanvasTextController::applyTextModification(
-    CanvasScene& scene,
-    const std::function<void(QTextCursor&)>& editAction
-) {
-    if (!m_session || m_session->spec.readOnly) return;
-    if(m_session->sceneLifetime.expired() || scene.getEntity(m_session->nodeId)!=m_session->node.lock()){cancelEditing();return;}
+void CanvasTextController::applyTextModification(CanvasScene &scene,
+                                                 const std::function<void(QTextCursor &)> &editAction) {
+    if (!m_session || m_session->spec.readOnly)
+        return;
+    if (m_session->sceneLifetime.expired() || scene.getEntity(m_session->nodeId) != m_session->node.lock()) {
+        cancelEditing();
+        return;
+    }
 
-    QTextDocument* doc = m_session->doc.getDocument();
-    if (!doc) return;
+    QTextDocument *doc = m_session->doc.getDocument();
+    if (!doc)
+        return;
 
     QTextCursor cur(doc);
     cur.setPosition(m_session->anchorPosition);

@@ -12,22 +12,26 @@ QRectF MaskPaintCanvas::computeImageBoardRect() const {
     return QRectF(imgX, imgY, imgW, imgH);
 }
 
-QPointF MaskPaintCanvas::imagePosition(const QPointF& viewportPoint) const {
-    if (m_sourceImage.isNull() || m_zoom <= 0.0) return {};
+QPointF MaskPaintCanvas::imagePosition(const QPointF &viewportPoint) const {
+    if (m_sourceImage.isNull() || m_zoom <= 0.0)
+        return {};
     const QPointF boardPt = (viewportPoint - m_viewOffset) / m_zoom;
     const QRectF imgRect = computeImageBoardRect();
     const double scaleX = imgRect.width() / double(m_sourceImage.width() > 0 ? m_sourceImage.width() : 1);
     const double scaleY = imgRect.height() / double(m_sourceImage.height() > 0 ? m_sourceImage.height() : 1);
-    if (scaleX <= 0.0 || scaleY <= 0.0) return {};
+    if (scaleX <= 0.0 || scaleY <= 0.0)
+        return {};
 
     double xInImg = (boardPt.x() - imgRect.left()) / scaleX;
     double yInImg = (boardPt.y() - imgRect.top()) / scaleY;
-    if (m_isFlipped) xInImg = m_sourceImage.width() - xInImg;
+    if (m_isFlipped)
+        xInImg = m_sourceImage.width() - xInImg;
     return QPointF(xInImg, yInImg);
 }
 
-QPointF MaskPaintCanvas::viewportPosition(const QPointF& imagePoint) const {
-    if (m_sourceImage.isNull()) return m_viewOffset;
+QPointF MaskPaintCanvas::viewportPosition(const QPointF &imagePoint) const {
+    if (m_sourceImage.isNull())
+        return m_viewOffset;
     const QRectF imgRect = computeImageBoardRect();
     const double scaleX = imgRect.width() / double(m_sourceImage.width() > 0 ? m_sourceImage.width() : 1);
     const double scaleY = imgRect.height() / double(m_sourceImage.height() > 0 ? m_sourceImage.height() : 1);
@@ -38,8 +42,9 @@ QPointF MaskPaintCanvas::viewportPosition(const QPointF& imagePoint) const {
     return m_viewOffset + QPointF(bx, by) * m_zoom;
 }
 
-void MaskPaintCanvas::zoomAt(double value, const QPointF& anchor) {
-    if (m_sourceImage.isNull() || !std::isfinite(value)) return;
+void MaskPaintCanvas::zoomAt(double value, const QPointF &anchor) {
+    if (m_sourceImage.isNull() || !std::isfinite(value))
+        return;
     finishGesture();
     const QPointF boardAnchor = (anchor - m_viewOffset) / m_zoom;
     m_zoom = std::clamp(value, 0.05, 8.0);
@@ -49,9 +54,14 @@ void MaskPaintCanvas::zoomAt(double value, const QPointF& anchor) {
 }
 
 void MaskPaintCanvas::fitView() {
-    const double boardW = m_canvasSize.width() > 0 ? m_canvasSize.width() : (m_sourceImage.width() > 0 ? m_sourceImage.width() : 800);
-    const double boardH = m_canvasSize.height() > 0 ? m_canvasSize.height() : (m_sourceImage.height() > 0 ? m_sourceImage.height() : 600);
-    if (width() <= 0 || height() <= 0) return;
+    const double boardW = m_canvasSize.width() > 0
+                              ? m_canvasSize.width()
+                              : (m_sourceImage.width() > 0 ? m_sourceImage.width() : 800);
+    const double boardH = m_canvasSize.height() > 0
+                              ? m_canvasSize.height()
+                              : (m_sourceImage.height() > 0 ? m_sourceImage.height() : 600);
+    if (width() <= 0 || height() <= 0)
+        return;
 
     finishGesture();
     m_zoom = std::clamp(std::min(double(width()) / boardW, double(height()) / boardH), 0.05, 8.0);
@@ -64,20 +74,21 @@ void MaskPaintCanvas::actualSize() {
     zoomAt(1.0, QPointF(width() / 2.0, height() / 2.0));
 }
 
-void MaskPaintCanvas::setCanvasSize(const QSize& sz) {
-    if (!sz.isValid() || sz.isEmpty()) return;
+void MaskPaintCanvas::setCanvasSize(const QSize &sz) {
+    if (!sz.isValid() || sz.isEmpty())
+        return;
     rememberSnapshot();
     m_canvasSize = sz;
     emit canvasSizeChanged(m_canvasSize);
     update();
 }
 
-void MaskPaintCanvas::setResolution(const QString& res) {
+void MaskPaintCanvas::setResolution(const QString &res) {
     m_resolution = res;
     recalculateCanvasSize();
 }
 
-void MaskPaintCanvas::setAspectRatio(const QString& ratio) {
+void MaskPaintCanvas::setAspectRatio(const QString &ratio) {
     m_aspectRatio = ratio;
     recalculateCanvasSize();
 }
@@ -107,10 +118,12 @@ void MaskPaintCanvas::recalculateCanvasSize() {
                     newW = qRound(imgH * targetRatio);
                 }
             } else {
-                newW = imgW; newH = imgH;
+                newW = imgW;
+                newH = imgH;
             }
         } else {
-            newW = imgW; newH = imgH;
+            newW = imgW;
+            newH = imgH;
         }
     }
     m_canvasSize = QSize(std::max(16, newW), std::max(16, newH));
@@ -118,28 +131,31 @@ void MaskPaintCanvas::recalculateCanvasSize() {
     update();
 }
 
-void MaskPaintCanvas::setBackgroundType(const QString& bg) {
-    if (m_backgroundType == bg) return;
+void MaskPaintCanvas::setBackgroundType(const QString &bg) {
+    if (m_backgroundType == bg)
+        return;
     rememberSnapshot();
     m_backgroundType = bg;
     update();
 }
 
 void MaskPaintCanvas::setFlipped(bool flipped) {
-    if (m_isFlipped == flipped) return;
+    if (m_isFlipped == flipped)
+        return;
     rememberSnapshot();
     m_isFlipped = flipped;
     update();
 }
 
-void MaskPaintCanvas::setImageState(const QRectF& state) {
+void MaskPaintCanvas::setImageState(const QRectF &state) {
     rememberSnapshot();
     m_imageState = state;
     update();
 }
 
 void MaskPaintCanvas::fitImageToCanvas() {
-    if (m_sourceImage.isNull()) return;
+    if (m_sourceImage.isNull())
+        return;
     rememberSnapshot();
     const double ratio = std::min(double(m_canvasSize.width()) / m_sourceImage.width(),
                                   double(m_canvasSize.height()) / m_sourceImage.height());
@@ -148,7 +164,8 @@ void MaskPaintCanvas::fitImageToCanvas() {
 }
 
 void MaskPaintCanvas::fillImageToCanvas() {
-    if (m_sourceImage.isNull()) return;
+    if (m_sourceImage.isNull())
+        return;
     rememberSnapshot();
     const double ratio = std::max(double(m_canvasSize.width()) / m_sourceImage.width(),
                                   double(m_canvasSize.height()) / m_sourceImage.height());
@@ -157,14 +174,16 @@ void MaskPaintCanvas::fillImageToCanvas() {
 }
 
 void MaskPaintCanvas::resetCanvas() {
-    if (m_sourceImage.isNull()) return;
+    if (m_sourceImage.isNull())
+        return;
     rememberSnapshot();
     m_imageState = QRectF(0, 0, m_sourceImage.width(), m_sourceImage.height());
     m_isFlipped = false;
     m_aspectRatio = "free";
     m_resolution = "auto";
     m_canvasSize = m_sourceImage.size();
-    if (!m_rasterEdits.isNull()) m_rasterEdits.fill(Qt::transparent);
+    if (!m_rasterEdits.isNull())
+        m_rasterEdits.fill(Qt::transparent);
     fitView();
     emit canvasSizeChanged(m_canvasSize);
     update();

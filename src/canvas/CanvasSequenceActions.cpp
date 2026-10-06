@@ -2,8 +2,10 @@
 
 namespace UI {
 
-void CanvasWidget::handlePromptSequenceEditorMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY) {
-    if (!node || node->isCollapsed()) return;
+void CanvasWidget::handlePromptSequenceEditorMousePress(const std::shared_ptr<Canvas::NodeEntity> &node,
+                                                        float localX, float localY) {
+    if (!node || node->isCollapsed())
+        return;
     auto state = Core::Sequence::PromptSequenceEditorNodeState::fromNode(*node);
     float nw = node->getBounds().width;
     float nh = node->getBounds().height;
@@ -73,10 +75,12 @@ void CanvasWidget::handlePromptSequenceEditorMousePress(const std::shared_ptr<Ca
     }
 }
 
-void CanvasWidget::triggerPromptSequenceModify(const std::shared_ptr<Canvas::NodeEntity>& node) {
-    if (!node || node->getProperty("is_modifying", "false") == "true") return;
+void CanvasWidget::triggerPromptSequenceModify(const std::shared_ptr<Canvas::NodeEntity> &node) {
+    if (!node || node->getProperty("is_modifying", "false") == "true")
+        return;
     auto state = Core::Sequence::PromptSequenceEditorNodeState::fromNode(*node);
-    if (state.sourcePrompts.empty()) return;
+    if (state.sourcePrompts.empty())
+        return;
 
     node->setProperty("is_modifying", "true");
     m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
@@ -85,23 +89,24 @@ void CanvasWidget::triggerPromptSequenceModify(const std::shared_ptr<Canvas::Nod
 
     QString basePrompt = QString::fromStdString(state.getCombinedSourcePrompts());
     QString instruction = QString::fromStdString(state.instruction);
-    QString fullRequest = QString("Instructions: %1\n\nSequence Prompts to Modify:\n%2")
-        .arg(instruction.isEmpty() ? "Refine and harmonize atmospheric continuity across scenes." : instruction)
-        .arg(basePrompt);
+    QString fullRequest =
+        QString("Instructions: %1\n\nSequence Prompts to Modify:\n%2")
+            .arg(instruction.isEmpty() ? "Refine and harmonize atmospheric continuity across scenes."
+                                       : instruction)
+            .arg(basePrompt);
 
     Services::GeminiClient::instance().enhancePrompt(
-        fullRequest,
-        false,
-        [this, node](bool success, const QString& result) {
+        fullRequest, false, [this, node](bool success, const QString &result) {
             node->setProperty("is_modifying", "false");
             if (success) {
                 auto s = Core::Sequence::PromptSequenceEditorNodeState::fromNode(*node);
                 QStringList lines = result.split('\n', Qt::SkipEmptyParts);
                 s.modifiedPrompts.clear();
                 int fNum = 1;
-                for (const auto& line : lines) {
+                for (const auto &line : lines) {
                     QString clean = line.trimmed();
-                    if (clean.isEmpty()) continue;
+                    if (clean.isEmpty())
+                        continue;
                     Core::Sequence::PromptSequenceItem item;
                     item.frameNumber = fNum++;
                     item.sceneNumber = item.frameNumber;
@@ -122,12 +127,13 @@ void CanvasWidget::triggerPromptSequenceModify(const std::shared_ptr<Canvas::Nod
             }
             m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
             update();
-        }
-    );
+        });
 }
 
-void CanvasWidget::handleImageSequenceGeneratorMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY) {
-    if (!node || node->isCollapsed()) return;
+void CanvasWidget::handleImageSequenceGeneratorMousePress(const std::shared_ptr<Canvas::NodeEntity> &node,
+                                                          float localX, float localY) {
+    if (!node || node->isCollapsed())
+        return;
     auto state = Core::Sequence::ImageSequenceGeneratorNodeState::fromNode(*node);
     float nw = node->getBounds().width;
     float nh = node->getBounds().height;
@@ -176,20 +182,24 @@ void CanvasWidget::handleImageSequenceGeneratorMousePress(const std::shared_ptr<
     }
 }
 
-void CanvasWidget::triggerImageSequenceGenerate(const std::shared_ptr<Canvas::NodeEntity>& node) {
-    if (!node || node->getProperty("is_generating", "false") == "true") return;
+void CanvasWidget::triggerImageSequenceGenerate(const std::shared_ptr<Canvas::NodeEntity> &node) {
+    if (!node || node->getProperty("is_generating", "false") == "true")
+        return;
     auto state = Core::Sequence::ImageSequenceGeneratorNodeState::fromNode(*node);
-    if (state.frames.empty()) return;
+    if (state.frames.empty())
+        return;
 
     int idx = state.selectedFrameIndex;
-    if (idx < 0 || idx >= static_cast<int>(state.frames.size())) return;
+    if (idx < 0 || idx >= static_cast<int>(state.frames.size()))
+        return;
 
     node->setProperty("is_generating", "true");
     state.frames[idx].status = "generating";
     state.saveToNode(*node);
     m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
     update();
-    emit statusMessageChanged(QString("Generating Frame %1 with %2...").arg(idx + 1).arg(QString::fromStdString(state.model)));
+    emit statusMessageChanged(
+        QString("Generating Frame %1 with %2...").arg(idx + 1).arg(QString::fromStdString(state.model)));
 
     Services::ImageRequest req;
     req.prompt = QString::fromStdString(state.frames[idx].prompt);
@@ -199,8 +209,7 @@ void CanvasWidget::triggerImageSequenceGenerate(const std::shared_ptr<Canvas::No
     req.owner = QString("seq_%1").arg(node->getId());
 
     Services::ImageExecutionService::instance().submit(
-        req,
-        [this, node, idx](bool success, const QString& savedPath, const QString& error) {
+        req, [this, node, idx](bool success, const QString &savedPath, const QString &error) {
             node->setProperty("is_generating", "false");
             auto s = Core::Sequence::ImageSequenceGeneratorNodeState::fromNode(*node);
             if (idx >= 0 && idx < static_cast<int>(s.frames.size())) {
@@ -218,8 +227,7 @@ void CanvasWidget::triggerImageSequenceGenerate(const std::shared_ptr<Canvas::No
             s.saveToNode(*node);
             m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
             update();
-        }
-    );
+        });
 }
 
 } // namespace UI

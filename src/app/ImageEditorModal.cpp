@@ -15,34 +15,39 @@
 
 namespace UI {
 
-ImageEditorModal::ImageEditorModal(const QString& sourceImagePath, QWidget* parent)
+ImageEditorModal::ImageEditorModal(const QString &sourceImagePath, QWidget *parent)
     : QDialog(parent), m_sourcePath(sourceImagePath) {
     setWindowTitle("Inpainting Mask & AI Image Editor — Precision Canvas");
     resize(1280, 820);
     setMinimumSize(960, 640);
     setStyleSheet(
         "QDialog { background-color: #0f172a; color: #e2e8f0; font-family: 'Segoe UI', sans-serif; }"
-        "QPushButton { background-color: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 6px 12px; font-weight: 600; font-size: 12px; }"
+        "QPushButton { background-color: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: "
+        "6px; padding: 6px 12px; font-weight: 600; font-size: 12px; }"
         "QPushButton:hover { background-color: #0284c7; border-color: #38bdf8; color: #ffffff; }"
         "QPushButton:pressed { background-color: #0369a1; }"
         "QPushButton:disabled { color: #64748b; background-color: #172033; border-color: #263449; }"
-        "QComboBox { background-color: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; padding: 5px; min-width: 120px; font-size: 11px; }"
+        "QComboBox { background-color: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: "
+        "6px; padding: 5px; min-width: 120px; font-size: 11px; }"
         "QComboBox::drop-down { border: none; }"
-        "QComboBox QAbstractItemView { background-color: #1e293b; color: #f8fafc; selection-background-color: #0284c7; }"
-        "QPushButton#primaryBtn { background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #0284c7, stop:1 #06b6d4); color: #ffffff; border: none; font-weight: bold; }"
+        "QComboBox QAbstractItemView { background-color: #1e293b; color: #f8fafc; "
+        "selection-background-color: #0284c7; }"
+        "QPushButton#primaryBtn { background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #0284c7, "
+        "stop:1 #06b6d4); color: #ffffff; border: none; font-weight: bold; }"
         "QPushButton#primaryBtn:hover { background-color: #0ea5e9; }"
         "QPushButton#dangerBtn { background-color: #dc2626; color: #ffffff; border: 1px solid #ef4444; }"
         "QPushButton#dangerBtn:hover { background-color: #b91c1c; }"
         "QPushButton#tealBtn { background-color: #0d9488; color: #ffffff; border: 1px solid #14b8a6; }"
         "QPushButton#tealBtn:hover { background-color: #0f766e; }"
-        "QLineEdit, QTextEdit { background-color: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 6px; font-size: 12px; }"
+        "QLineEdit, QTextEdit { background-color: #1e293b; color: #f8fafc; border: 1px solid #334155; "
+        "border-radius: 6px; padding: 6px; font-size: 12px; }"
         "QLineEdit:focus, QTextEdit:focus { border-color: #00d2ff; }"
         "QLabel { color: #94a3b8; font-size: 11px; }"
         "QCheckBox { color: #cbd5e1; font-size: 11px; spacing: 6px; }"
         "QSlider::groove:horizontal { height: 6px; background: #334155; border-radius: 3px; }"
         "QSlider::sub-page:horizontal { background: #00d2ff; border-radius: 3px; }"
-        "QSlider::handle:horizontal { background: #38bdf8; border: 1px solid #0284c7; width: 14px; margin: -4px 0; border-radius: 7px; }"
-    );
+        "QSlider::handle:horizontal { background: #38bdf8; border: 1px solid #0284c7; width: 14px; margin: "
+        "-4px 0; border-radius: 7px; }");
 
     m_sourceImage.load(m_sourcePath);
     setupUi();
@@ -54,15 +59,18 @@ ImageEditorModal::~ImageEditorModal() {
     }
 }
 
-void ImageEditorModal::setInitialMask(const QString& path) {
-    if (m_paintCanvas) m_paintCanvas->setMask(QImage(path));
+void ImageEditorModal::setInitialMask(const QString &path) {
+    if (m_paintCanvas)
+        m_paintCanvas->setMask(QImage(path));
 }
 
-void ImageEditorModal::setInitialPrompt(const QString& prompt) {
-    if (m_promptEdit) m_promptEdit->setText(prompt);
+void ImageEditorModal::setInitialPrompt(const QString &prompt) {
+    if (m_promptEdit)
+        m_promptEdit->setText(prompt);
 }
 
-void ImageEditorModal::setGenerationSettings(const QString& model, const QString& ratio, const QString& resolution) {
+void ImageEditorModal::setGenerationSettings(const QString &model, const QString &ratio,
+                                             const QString &resolution) {
     m_model = model;
     m_ratio = ratio;
     m_resolution = resolution;
@@ -76,14 +84,22 @@ void ImageEditorModal::updateCanvasSizeDisplay() {
 }
 
 void ImageEditorModal::updateToolButtonsState() {
-    const MaskPaintCanvas::Tool curTool = m_paintCanvas ? m_paintCanvas->tool() : MaskPaintCanvas::Tool::Transform;
-    if (m_transformBtn) m_transformBtn->setChecked(curTool == MaskPaintCanvas::Tool::Transform);
-    if (m_handBtn) m_handBtn->setChecked(curTool == MaskPaintCanvas::Tool::Hand);
-    if (m_zoomBtn) m_zoomBtn->setChecked(curTool == MaskPaintCanvas::Tool::Zoom);
-    if (m_pencilBtn) m_pencilBtn->setChecked(curTool == MaskPaintCanvas::Tool::Pencil);
-    if (m_colorRectBtn) m_colorRectBtn->setChecked(curTool == MaskPaintCanvas::Tool::ColorRectangle);
-    if (m_eyedropperBtn) m_eyedropperBtn->setChecked(curTool == MaskPaintCanvas::Tool::Eyedropper);
-    if (m_brushBtn) m_brushBtn->setChecked(curTool == MaskPaintCanvas::Tool::Brush && !m_paintCanvas->isEraser());
+    const MaskPaintCanvas::Tool curTool =
+        m_paintCanvas ? m_paintCanvas->tool() : MaskPaintCanvas::Tool::Transform;
+    if (m_transformBtn)
+        m_transformBtn->setChecked(curTool == MaskPaintCanvas::Tool::Transform);
+    if (m_handBtn)
+        m_handBtn->setChecked(curTool == MaskPaintCanvas::Tool::Hand);
+    if (m_zoomBtn)
+        m_zoomBtn->setChecked(curTool == MaskPaintCanvas::Tool::Zoom);
+    if (m_pencilBtn)
+        m_pencilBtn->setChecked(curTool == MaskPaintCanvas::Tool::Pencil);
+    if (m_colorRectBtn)
+        m_colorRectBtn->setChecked(curTool == MaskPaintCanvas::Tool::ColorRectangle);
+    if (m_eyedropperBtn)
+        m_eyedropperBtn->setChecked(curTool == MaskPaintCanvas::Tool::Eyedropper);
+    if (m_brushBtn)
+        m_brushBtn->setChecked(curTool == MaskPaintCanvas::Tool::Brush && !m_paintCanvas->isEraser());
 }
 
 void ImageEditorModal::onApplyAndClose() {

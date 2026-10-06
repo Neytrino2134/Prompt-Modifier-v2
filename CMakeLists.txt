@@ -17,6 +17,28 @@ if(NOT DEFINED CMAKE_PREFIX_PATH)
 endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network Svg)
+set(MAIN_WINDOW_UI_REFACTOR_SOURCES
+    src/app/MainWindowUi.cpp
+    src/app/MainWindowMenus.cpp
+)
+
+set(CANVAS_TEXT_NODE_ACTIONS_REFACTOR_SOURCES
+    src/canvas/CanvasTextNodeActions.cpp
+    src/canvas/CanvasPromptActions.cpp
+    src/canvas/CanvasAnalysisActions.cpp
+)
+
+set(CANVAS_IMAGE_EDITOR_ACTIONS_REFACTOR_SOURCES
+    src/canvas/CanvasImageEditorActions.cpp
+    src/canvas/CanvasEditorExports.cpp
+    src/canvas/CanvasEditorPromptActions.cpp
+)
+
+set(CANVAS_BATCH_ACTIONS_REFACTOR_SOURCES
+    src/canvas/CanvasBatchActions.cpp
+    src/canvas/CanvasBatchExecution.cpp
+)
+
 set(CANVAS_WIDGET_REFACTOR_SOURCES
     src/canvas/CanvasWidget.cpp
     src/canvas/CanvasWidgetSupport.h
@@ -191,28 +213,6 @@ set(IMAGE_CONTRACT_TESTS_REFACTOR_SOURCES
     tests/MaskRasterContractTests.cpp
     tests/PromptLibraryContractTests.cpp
     tests/ReactImportContractTests.cpp
-)
-
-set(MAIN_WINDOW_UI_REFACTOR_SOURCES
-    src/app/MainWindowUi.cpp
-    src/app/MainWindowMenus.cpp
-)
-
-set(CANVAS_TEXT_NODE_ACTIONS_REFACTOR_SOURCES
-    src/canvas/CanvasTextNodeActions.cpp
-    src/canvas/CanvasPromptActions.cpp
-    src/canvas/CanvasAnalysisActions.cpp
-)
-
-set(CANVAS_IMAGE_EDITOR_ACTIONS_REFACTOR_SOURCES
-    src/canvas/CanvasImageEditorActions.cpp
-    src/canvas/CanvasEditorExports.cpp
-    src/canvas/CanvasEditorPromptActions.cpp
-)
-
-set(CANVAS_BATCH_ACTIONS_REFACTOR_SOURCES
-    src/canvas/CanvasBatchActions.cpp
-    src/canvas/CanvasBatchExecution.cpp
 )
 
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)

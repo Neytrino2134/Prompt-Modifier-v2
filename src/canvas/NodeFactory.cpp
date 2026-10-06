@@ -7,15 +7,10 @@
 
 namespace Canvas {
 
-std::shared_ptr<NodeEntity> NodeFactory::createNode(
-    NodeKind kind,
-    EntityId id,
-    float worldX,
-    float worldY,
-    const std::string& customTitle
-) {
-    auto result=[&]() -> std::shared_ptr<NodeEntity> {
-    switch (kind) {
+std::shared_ptr<NodeEntity> NodeFactory::createNode(NodeKind kind, EntityId id, float worldX, float worldY,
+                                                    const std::string &customTitle) {
+    auto result = [&]() -> std::shared_ptr<NodeEntity> {
+        switch (kind) {
         case NodeKind::TextInput:
             return createTextInputNode(id, worldX, worldY);
         case NodeKind::ImageInput:
@@ -80,31 +75,23 @@ std::shared_ptr<NodeEntity> NodeFactory::createNode(
             return createBatchPrepareNode(id, worldX, worldY);
         default: {
             std::string title = customTitle.empty() ? NodeEntity::getNodeKindName(kind) : customTitle;
-            auto node = std::make_shared<NodeEntity>(
-                id,
-                kind,
-                title,
-                Rect{worldX, worldY, 260.0f, 180.0f},
-                NodeEntity::getDefaultHeaderColor(kind)
-            );
+            auto node = std::make_shared<NodeEntity>(id, kind, title, Rect{worldX, worldY, 260.0f, 180.0f},
+                                                     NodeEntity::getDefaultHeaderColor(kind));
             node->addInputPort("in_data", "Input", PortDataType::Any);
             node->addOutputPort("out_data", "Output", PortDataType::Any);
             return node;
         }
-    }
+        }
     }();
-    if(result && !customTitle.empty())result->setTitle(customTitle);
+    if (result && !customTitle.empty())
+        result->setTitle(customTitle);
     return result;
 }
 
-std::shared_ptr<NodeEntity> NodeFactory::createRerouteDotNode(EntityId id, float x, float y, PortDataType dataType) {
-    auto node = std::make_shared<NodeEntity>(
-        id,
-        NodeKind::RerouteDot,
-        "•",
-        Rect{x, y, 36.0f, 36.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::RerouteDot)
-    );
+std::shared_ptr<NodeEntity> NodeFactory::createRerouteDotNode(EntityId id, float x, float y,
+                                                              PortDataType dataType) {
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::RerouteDot, "•", Rect{x, y, 36.0f, 36.0f},
+                                             NodeEntity::getDefaultHeaderColor(NodeKind::RerouteDot));
     node->setHeaderHeight(36.0f);
     node->addInputPort("in", "", dataType);
     node->addOutputPort("out", "", dataType);

@@ -20,17 +20,17 @@ void AppHeader::createRow1Titlebar() {
     m_row1Widget = new QWidget(this);
     m_row1Widget->setFixedHeight(32);
     m_row1Widget->installEventFilter(this);
-    auto* layout = new QHBoxLayout(m_row1Widget);
+    auto *layout = new QHBoxLayout(m_row1Widget);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(6);
 
     // 1. Logo & App Title (Vector Sparkle + Prompt bold white + Modifier cyan)
-    auto* logoBox = new QWidget(m_row1Widget);
-    auto* logoLayout = new QHBoxLayout(logoBox);
+    auto *logoBox = new QWidget(m_row1Widget);
+    auto *logoLayout = new QHBoxLayout(logoBox);
     logoLayout->setContentsMargins(0, 0, 0, 0);
     logoLayout->setSpacing(6);
 
-    auto* iconLabel = new QLabel(logoBox);
+    auto *iconLabel = new QLabel(logoBox);
     QPixmap appLogoPix(":/icons/icon.png");
     if (!appLogoPix.isNull()) {
         iconLabel->setPixmap(appLogoPix.scaled(18, 18, Qt::KeepAspectRatio, Qt::SmoothTransformation));
@@ -42,16 +42,22 @@ void AppHeader::createRow1Titlebar() {
     m_logoLabel = new QLabel(logoBox);
     m_logoLabel->setFont(App::Application::getTitleFont(13.5f, QFont::Bold));
     m_logoLabel->setTextFormat(Qt::RichText);
-    m_logoLabel->setText(QString("<span style=\"font-family:'%1'; color:#ffffff; font-size:13.5px; font-weight:700;\">Prompt</span><span style=\"font-family:'%1'; color:#00d2ff; font-size:13.5px; font-weight:700;\">Modifier</span> <span style=\"font-family:'%1'; color:#38bdf8; font-size:11px; font-weight:600;\">2</span>").arg(App::Application::getTitleFontFamily()));
+    m_logoLabel->setText(
+        QString("<span style=\"font-family:'%1'; color:#ffffff; font-size:13.5px; "
+                "font-weight:700;\">Prompt</span><span style=\"font-family:'%1'; color:#00d2ff; "
+                "font-size:13.5px; font-weight:700;\">Modifier</span> <span style=\"font-family:'%1'; "
+                "color:#38bdf8; font-size:11px; font-weight:600;\">2</span>")
+            .arg(App::Application::getTitleFontFamily()));
     logoLayout->addWidget(m_logoLabel);
 
-    auto* verLabel = new QLabel("v0.1.0", logoBox);
-    verLabel->setStyleSheet("background: #182232; color: #9ca3af; border: 1px solid #28374d; border-radius: 4px; padding: 2px 6px; font-size: 10px; font-family: 'Consolas', monospace;");
+    auto *verLabel = new QLabel("v0.1.0", logoBox);
+    verLabel->setStyleSheet("background: #182232; color: #9ca3af; border: 1px solid #28374d; border-radius: "
+                            "4px; padding: 2px 6px; font-size: 10px; font-family: 'Consolas', monospace;");
     logoLayout->addWidget(verLabel);
 
     layout->addWidget(logoBox);
 
-    auto* sep1 = new QLabel("|", m_row1Widget);
+    auto *sep1 = new QLabel("|", m_row1Widget);
     sep1->setStyleSheet("color: #28374d; font-size: 14px;");
     layout->addWidget(sep1);
 
@@ -59,10 +65,9 @@ void AppHeader::createRow1Titlebar() {
     m_langBtn = new QPushButton(m_currentLanguage, m_row1Widget);
     m_langBtn->setFixedSize(32, 28);
     m_langBtn->setToolTip("Toggle Language (RU / EN)");
-    m_langBtn->setStyleSheet(
-        "QPushButton { background: #141d2a; color: #cbd5e1; border: 1px solid #28374d; border-radius: 6px; font-size: 11px; font-weight: 700; }"
-        "QPushButton:hover { background: #202d42; color: #00d2ff; }"
-    );
+    m_langBtn->setStyleSheet("QPushButton { background: #141d2a; color: #cbd5e1; border: 1px solid #28374d; "
+                             "border-radius: 6px; font-size: 11px; font-weight: 700; }"
+                             "QPushButton:hover { background: #202d42; color: #00d2ff; }");
     connect(m_langBtn, &QPushButton::clicked, this, [this]() {
         m_currentLanguage = (m_currentLanguage == "RU") ? "EN" : "RU";
         m_langBtn->setText(m_currentLanguage);
@@ -79,7 +84,8 @@ void AppHeader::createRow1Titlebar() {
 
     m_clearCacheBtn = new QPushButton(m_row1Widget);
     m_clearCacheBtn->setFixedSize(28, 28);
-    m_clearCacheBtn->setIcon(VectorIcons::get(IconType::ClearCacheBroom, 16, "#94a3b8", "#ffffff", "#00d2ff"));
+    m_clearCacheBtn->setIcon(
+        VectorIcons::get(IconType::ClearCacheBroom, 16, "#94a3b8", "#ffffff", "#00d2ff"));
     m_clearCacheBtn->setToolTip("Clear Unused Full-Size Image Cache");
     connect(m_clearCacheBtn, &QPushButton::clicked, this, &AppHeader::clearCacheRequested);
     layout->addWidget(m_clearCacheBtn);
@@ -98,9 +104,9 @@ void AppHeader::createRow1Titlebar() {
     m_modePillBtn->setFixedHeight(28);
     m_modePillBtn->setCursor(Qt::PointingHandCursor);
     m_modePillBtn->setStyleSheet(
-        "QPushButton { background: #141d2b; color: #cbd5e1; border: 1px solid #28374d; border-radius: 8px; padding: 0 12px; font-size: 11px; font-weight: 600; }"
-        "QPushButton:hover { background: #1a2538; border-color: #00d2ff; color: #ffffff; }"
-    );
+        "QPushButton { background: #141d2b; color: #cbd5e1; border: 1px solid #28374d; border-radius: 8px; "
+        "padding: 0 12px; font-size: 11px; font-weight: 600; }"
+        "QPushButton:hover { background: #1a2538; border-color: #00d2ff; color: #ffffff; }");
     m_modePillBtn->setText("⚡ Realtime Direct   [Direct]");
     m_modePillBtn->setToolTip("Click to toggle Realtime Direct Mode / Deferred Batch API Mode (-50% Cost)");
     connect(m_modePillBtn, &QPushButton::clicked, this, &AppHeader::onModePillClicked);
@@ -108,7 +114,8 @@ void AppHeader::createRow1Titlebar() {
 
     layout->addStretch();
 
-    // 4. Right Controls (Menu toggle, Status toggle, History, Queue, Theme, Bg, Cursor, Fullscreen, Reload, Pin, Win Controls)
+    // 4. Right Controls (Menu toggle, Status toggle, History, Queue, Theme, Bg, Cursor, Fullscreen, Reload,
+    // Pin, Win Controls)
     m_mainMenuToggleBtn = new QPushButton(m_row1Widget);
     m_mainMenuToggleBtn->setFixedSize(28, 28);
     m_mainMenuToggleBtn->setIcon(VectorIcons::get(IconType::MenuBurger, 16, "#94a3b8", "#ffffff", "#00d2ff"));
@@ -120,7 +127,8 @@ void AppHeader::createRow1Titlebar() {
 
     m_statusLineToggleBtn = new QPushButton(m_row1Widget);
     m_statusLineToggleBtn->setFixedSize(28, 28);
-    m_statusLineToggleBtn->setIcon(VectorIcons::get(IconType::StatusToggleBars, 16, "#94a3b8", "#ffffff", "#00d2ff"));
+    m_statusLineToggleBtn->setIcon(
+        VectorIcons::get(IconType::StatusToggleBars, 16, "#94a3b8", "#ffffff", "#00d2ff"));
     m_statusLineToggleBtn->setToolTip("Toggle Queue & Batch Status Line");
     m_statusLineToggleBtn->setCheckable(true);
     m_statusLineToggleBtn->setChecked(true);
@@ -136,7 +144,8 @@ void AppHeader::createRow1Titlebar() {
 
     m_queueDrawerBtn = new QPushButton(m_row1Widget);
     m_queueDrawerBtn->setFixedSize(28, 28);
-    m_queueDrawerBtn->setIcon(VectorIcons::get(IconType::QueueDrawerDoc, 16, "#94a3b8", "#ffffff", "#ffffff"));
+    m_queueDrawerBtn->setIcon(
+        VectorIcons::get(IconType::QueueDrawerDoc, 16, "#94a3b8", "#ffffff", "#ffffff"));
     m_queueDrawerBtn->setToolTip("Task Queue Drawer (Ctrl + T)");
     connect(m_queueDrawerBtn, &QPushButton::clicked, this, &AppHeader::taskQueueRequested);
     layout->addWidget(m_queueDrawerBtn);
@@ -145,8 +154,11 @@ void AppHeader::createRow1Titlebar() {
     m_themeBtn->setFixedSize(28, 28);
     m_themeBtn->setIcon(VectorIcons::get(IconType::PalettePicker, 16, "#94a3b8", "#ffffff", "#ffffff"));
     m_themeBtn->setToolTip("Theme Palette");
-    auto* themeMenu = new QMenu(this);
-    themeMenu->setStyleSheet("QMenu { background-color: #111827; color: #f3f4f6; border: 1px solid #374151; border-radius: 6px; padding: 4px; } QMenu::item { padding: 6px 20px; border-radius: 4px; } QMenu::item:selected { background-color: #00d2ff; color: #0f172a; }");
+    auto *themeMenu = new QMenu(this);
+    themeMenu->setStyleSheet(
+        "QMenu { background-color: #111827; color: #f3f4f6; border: 1px solid #374151; border-radius: 6px; "
+        "padding: 4px; } QMenu::item { padding: 6px 20px; border-radius: 4px; } QMenu::item:selected { "
+        "background-color: #00d2ff; color: #0f172a; }");
     themeMenu->addAction("Neon Cyberpunk", [this]() { emit themeChanged("cyberpunk"); });
     themeMenu->addAction("Midnight Blue", [this]() { emit themeChanged("midnight"); });
     themeMenu->addAction("Obsidian Dark", [this]() { emit themeChanged("obsidian"); });
@@ -159,8 +171,11 @@ void AppHeader::createRow1Titlebar() {
     m_panelBgBtn->setFixedSize(28, 28);
     m_panelBgBtn->setIcon(VectorIcons::get(IconType::PanelAnimationBg, 16, "#94a3b8", "#ffffff", "#ffffff"));
     m_panelBgBtn->setToolTip("Panel Animation Background");
-    auto* bgMenu = new QMenu(this);
-    bgMenu->setStyleSheet("QMenu { background-color: #111827; color: #f3f4f6; border: 1px solid #374151; border-radius: 6px; padding: 4px; } QMenu::item { padding: 6px 20px; border-radius: 4px; } QMenu::item:selected { background-color: #00d2ff; color: #0f172a; }");
+    auto *bgMenu = new QMenu(this);
+    bgMenu->setStyleSheet(
+        "QMenu { background-color: #111827; color: #f3f4f6; border: 1px solid #374151; border-radius: 6px; "
+        "padding: 4px; } QMenu::item { padding: 6px 20px; border-radius: 4px; } QMenu::item:selected { "
+        "background-color: #00d2ff; color: #0f172a; }");
     bgMenu->addAction("Cyber Grid", [this]() { emit panelBgChanged("cyber-grid"); });
     bgMenu->addAction("Procedural Bubbles", [this]() { emit panelBgChanged("bubbles"); });
     bgMenu->addAction("Gradient Pulse", [this]() { emit panelBgChanged("pulse"); });
@@ -170,10 +185,14 @@ void AppHeader::createRow1Titlebar() {
 
     m_cursorSkinBtn = new QPushButton(m_row1Widget);
     m_cursorSkinBtn->setFixedSize(28, 28);
-    m_cursorSkinBtn->setIcon(VectorIcons::get(IconType::CursorSkinArrow, 16, "#94a3b8", "#ffffff", "#ffffff"));
+    m_cursorSkinBtn->setIcon(
+        VectorIcons::get(IconType::CursorSkinArrow, 16, "#94a3b8", "#ffffff", "#ffffff"));
     m_cursorSkinBtn->setToolTip("Cursor Skin");
-    auto* cursorMenu = new QMenu(this);
-    cursorMenu->setStyleSheet("QMenu { background-color: #111827; color: #f3f4f6; border: 1px solid #374151; border-radius: 6px; padding: 4px; } QMenu::item { padding: 6px 20px; border-radius: 4px; } QMenu::item:selected { background-color: #00d2ff; color: #0f172a; }");
+    auto *cursorMenu = new QMenu(this);
+    cursorMenu->setStyleSheet(
+        "QMenu { background-color: #111827; color: #f3f4f6; border: 1px solid #374151; border-radius: 6px; "
+        "padding: 4px; } QMenu::item { padding: 6px 20px; border-radius: 4px; } QMenu::item:selected { "
+        "background-color: #00d2ff; color: #0f172a; }");
     cursorMenu->addAction("Cyberpunk Cyan", [this]() { emit cursorSkinChanged("cyan"); });
     cursorMenu->addAction("Neon Gold", [this]() { emit cursorSkinChanged("gold"); });
     cursorMenu->addAction("Minimal Glow", [this]() { emit cursorSkinChanged("glow"); });
@@ -194,7 +213,7 @@ void AppHeader::createRow1Titlebar() {
     connect(m_reloadBtn, &QPushButton::clicked, this, &AppHeader::reloadProjectRequested);
     layout->addWidget(m_reloadBtn);
 
-    auto* sep2 = new QLabel("|", m_row1Widget);
+    auto *sep2 = new QLabel("|", m_row1Widget);
     sep2->setStyleSheet("color: rgba(75, 85, 99, 0.6); font-size: 14px;");
     layout->addWidget(sep2);
 
@@ -222,7 +241,8 @@ void AppHeader::createRow1Titlebar() {
     m_closeBtn = new QPushButton(m_row1Widget);
     m_closeBtn->setFixedSize(28, 28);
     m_closeBtn->setIcon(VectorIcons::get(IconType::WinClose, 14, "#94a3b8", "#ffffff", "#ffffff"));
-    m_closeBtn->setStyleSheet("QPushButton:hover { background: #e11d48; color: white; border-color: #e11d48; }");
+    m_closeBtn->setStyleSheet(
+        "QPushButton:hover { background: #e11d48; color: white; border-color: #e11d48; }");
     connect(m_closeBtn, &QPushButton::clicked, this, &AppHeader::closeRequested);
     layout->addWidget(m_closeBtn);
 
@@ -232,39 +252,43 @@ void AppHeader::createRow1Titlebar() {
 void AppHeader::createRow2StatusLine() {
     m_row2Widget = new QWidget(this);
     m_row2Widget->setFixedHeight(32);
-    auto* layout = new QHBoxLayout(m_row2Widget);
+    auto *layout = new QHBoxLayout(m_row2Widget);
     layout->setContentsMargins(2, 0, 2, 0);
     layout->setSpacing(8);
 
     // Realtime Section
     m_realtimeStatusBox = new QWidget(m_row2Widget);
-    auto* rtLayout = new QHBoxLayout(m_realtimeStatusBox);
+    auto *rtLayout = new QHBoxLayout(m_realtimeStatusBox);
     rtLayout->setContentsMargins(10, 4, 10, 4);
     rtLayout->setSpacing(6);
     m_realtimeStatusBox->setStyleSheet("background: #141d2b; border: 1px solid #28374d; border-radius: 8px;");
 
     m_realtimePulseDot = new QLabel("⚡", m_realtimeStatusBox);
-    m_realtimePulseDot->setStyleSheet("color: #00d2ff; font-weight: bold; font-size: 12px; background: transparent; border: none;");
+    m_realtimePulseDot->setStyleSheet(
+        "color: #00d2ff; font-weight: bold; font-size: 12px; background: transparent; border: none;");
     rtLayout->addWidget(m_realtimePulseDot);
 
-    auto* rtTitle = new QLabel("<b style='color:#e2e8f0; font-size:11px;'>Generation (Queue)</b>", m_realtimeStatusBox);
+    auto *rtTitle =
+        new QLabel("<b style='color:#e2e8f0; font-size:11px;'>Generation (Queue)</b>", m_realtimeStatusBox);
     rtTitle->setTextFormat(Qt::RichText);
     rtTitle->setStyleSheet("background: transparent; border: none;");
     rtLayout->addWidget(rtTitle);
 
     m_realtimeCountsLabel = new QLabel("Queue idle", m_realtimeStatusBox);
-    m_realtimeCountsLabel->setStyleSheet("color: #94a3b8; font-size: 11px; background: transparent; border: none;");
+    m_realtimeCountsLabel->setStyleSheet(
+        "color: #94a3b8; font-size: 11px; background: transparent; border: none;");
     rtLayout->addWidget(m_realtimeCountsLabel);
 
     m_activeSnippetLabel = new QLabel("", m_realtimeStatusBox);
-    m_activeSnippetLabel->setStyleSheet("color: #38bdf8; font-size: 11px; font-family: 'Consolas', monospace; background: transparent; border: none;");
+    m_activeSnippetLabel->setStyleSheet("color: #38bdf8; font-size: 11px; font-family: 'Consolas', "
+                                        "monospace; background: transparent; border: none;");
     rtLayout->addWidget(m_activeSnippetLabel);
 
     layout->addWidget(m_realtimeStatusBox);
 
     // Batch API Section
     m_batchStatusBox = new QWidget(m_row2Widget);
-    auto* batchLayout = new QHBoxLayout(m_batchStatusBox);
+    auto *batchLayout = new QHBoxLayout(m_batchStatusBox);
     batchLayout->setContentsMargins(10, 4, 10, 4);
     batchLayout->setSpacing(6);
     m_batchStatusBox->setStyleSheet("background: #141d2b; border: 1px solid #28374d; border-radius: 8px;");
@@ -273,13 +297,15 @@ void AppHeader::createRow2StatusLine() {
     m_batchPulseDot->setStyleSheet("background: transparent; border: none;");
     batchLayout->addWidget(m_batchPulseDot);
 
-    auto* batchTitle = new QLabel("<b style='color:#e2e8f0; font-size:11px;'>Deferred Batch API</b>", m_batchStatusBox);
+    auto *batchTitle =
+        new QLabel("<b style='color:#e2e8f0; font-size:11px;'>Deferred Batch API</b>", m_batchStatusBox);
     batchTitle->setTextFormat(Qt::RichText);
     batchTitle->setStyleSheet("background: transparent; border: none;");
     batchLayout->addWidget(batchTitle);
 
     m_batchCountsLabel = new QLabel("No active batches", m_batchStatusBox);
-    m_batchCountsLabel->setStyleSheet("color: #94a3b8; font-size: 11px; background: transparent; border: none;");
+    m_batchCountsLabel->setStyleSheet(
+        "color: #94a3b8; font-size: 11px; background: transparent; border: none;");
     batchLayout->addWidget(m_batchCountsLabel);
 
     m_pollBatchBtn = new QPushButton(m_batchStatusBox);
@@ -296,12 +322,16 @@ void AppHeader::createRow2StatusLine() {
     // Toast Notification Label (in row 2)
     m_toastNotificationLabel = new QLabel("", m_row2Widget);
     m_toastNotificationLabel->setVisible(false);
-    m_toastNotificationLabel->setStyleSheet("background: #0c4a6e; color: #7dd3fc; border: 1px solid #0284c7; border-radius: 6px; padding: 4px 12px; font-size: 11px; font-weight: 600;");
+    m_toastNotificationLabel->setStyleSheet(
+        "background: #0c4a6e; color: #7dd3fc; border: 1px solid #0284c7; border-radius: 6px; padding: 4px "
+        "12px; font-size: 11px; font-weight: 600;");
     layout->addWidget(m_toastNotificationLabel);
 
     // Auto-Save Indicator
     m_autoSaveLabel = new QLabel("● Saved", m_row2Widget);
-    m_autoSaveLabel->setStyleSheet("background: #141d2b; color: #10b981; border: 1px solid #28374d; border-radius: 8px; padding: 4px 10px; font-size: 11px; font-family: 'Consolas', monospace;");
+    m_autoSaveLabel->setStyleSheet(
+        "background: #141d2b; color: #10b981; border: 1px solid #28374d; border-radius: 8px; padding: 4px "
+        "10px; font-size: 11px; font-family: 'Consolas', monospace;");
     layout->addWidget(m_autoSaveLabel);
 
     m_mainLayout->addWidget(m_row2Widget);
@@ -310,17 +340,20 @@ void AppHeader::createRow2StatusLine() {
 void AppHeader::createRow3Toolbar() {
     m_row3Widget = new QWidget(this);
     m_row3Widget->setFixedHeight(36);
-    auto* layout = new QHBoxLayout(m_row3Widget);
+    auto *layout = new QHBoxLayout(m_row3Widget);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(6);
 
     m_collapseToolbarBtn = new QPushButton(m_row3Widget);
     m_collapseToolbarBtn->setFixedSize(28, 28);
-    m_collapseToolbarBtn->setIcon(VectorIcons::get(IconType::ChevronLeft, 14, "#94a3b8", "#ffffff", "#ffffff"));
+    m_collapseToolbarBtn->setIcon(
+        VectorIcons::get(IconType::ChevronLeft, 14, "#94a3b8", "#ffffff", "#ffffff"));
     m_collapseToolbarBtn->setToolTip("Expand / Collapse Toolbar");
     connect(m_collapseToolbarBtn, &QPushButton::clicked, this, [this]() {
         m_isToolbarCollapsed = !m_isToolbarCollapsed;
-        m_collapseToolbarBtn->setIcon(VectorIcons::get(m_isToolbarCollapsed ? IconType::ChevronRight : IconType::ChevronLeft, 14, "#94a3b8", "#ffffff", "#ffffff"));
+        m_collapseToolbarBtn->setIcon(
+            VectorIcons::get(m_isToolbarCollapsed ? IconType::ChevronRight : IconType::ChevronLeft, 14,
+                             "#94a3b8", "#ffffff", "#ffffff"));
         m_homeBtn->setVisible(!m_isToolbarCollapsed);
         m_resetCanvasBtn->setVisible(!m_isToolbarCollapsed);
         m_clearCanvasBtn->setVisible(!m_isToolbarCollapsed);
@@ -336,7 +369,8 @@ void AppHeader::createRow3Toolbar() {
 
     m_resetCanvasBtn = new QPushButton(m_row3Widget);
     m_resetCanvasBtn->setFixedSize(28, 28);
-    m_resetCanvasBtn->setIcon(VectorIcons::get(IconType::ResetCanvasLoop, 16, "#94a3b8", "#ffffff", "#00d2ff"));
+    m_resetCanvasBtn->setIcon(
+        VectorIcons::get(IconType::ResetCanvasLoop, 16, "#94a3b8", "#ffffff", "#00d2ff"));
     m_resetCanvasBtn->setToolTip("Reset Canvas View");
     connect(m_resetCanvasBtn, &QPushButton::clicked, this, &AppHeader::resetCanvasRequested);
     layout->addWidget(m_resetCanvasBtn);
@@ -345,7 +379,8 @@ void AppHeader::createRow3Toolbar() {
     m_clearCanvasBtn->setFixedSize(28, 28);
     m_clearCanvasBtn->setIcon(VectorIcons::get(IconType::TrashCan, 16, "#94a3b8", "#ffffff", "#ef4444"));
     m_clearCanvasBtn->setToolTip("Clear Canvas Content");
-    m_clearCanvasBtn->setStyleSheet("QPushButton:hover { background: #dc2626; color: white; border-color: #ef4444; }");
+    m_clearCanvasBtn->setStyleSheet(
+        "QPushButton:hover { background: #dc2626; color: white; border-color: #ef4444; }");
     connect(m_clearCanvasBtn, &QPushButton::clicked, this, &AppHeader::clearCanvasRequested);
     layout->addWidget(m_clearCanvasBtn);
 
@@ -357,23 +392,30 @@ void AppHeader::createRow3Toolbar() {
 
     // Telemetry: System Status
     m_systemStatusLabel = new QLabel("System: Ready", m_row3Widget);
-    m_systemStatusLabel->setStyleSheet("background: #141d2b; color: #10b981; border: 1px solid #28374d; border-radius: 8px; padding: 4px 10px; font-size: 11px; font-weight: bold;");
+    m_systemStatusLabel->setStyleSheet(
+        "background: #141d2b; color: #10b981; border: 1px solid #28374d; border-radius: 8px; padding: 4px "
+        "10px; font-size: 11px; font-weight: bold;");
     layout->addWidget(m_systemStatusLabel);
 
     // Telemetry: Execution Time
     m_timerDisplayLabel = new QLabel("0.00s", m_row3Widget);
-    m_timerDisplayLabel->setStyleSheet("background: #141d2b; color: #f3f4f6; border: 1px solid #28374d; border-radius: 8px; padding: 4px 10px; font-size: 11px; font-family: 'Consolas', monospace; font-weight: bold;");
+    m_timerDisplayLabel->setStyleSheet(
+        "background: #141d2b; color: #f3f4f6; border: 1px solid #28374d; border-radius: 8px; padding: 4px "
+        "10px; font-size: 11px; font-family: 'Consolas', monospace; font-weight: bold;");
     layout->addWidget(m_timerDisplayLabel);
 
     // Telemetry: Live FPS
     m_fpsDisplayLabel = new QLabel("60 FPS", m_row3Widget);
-    m_fpsDisplayLabel->setStyleSheet("background: #141d2b; color: #00d2ff; border: 1px solid #28374d; border-radius: 8px; padding: 4px 10px; font-size: 11px; font-family: 'Consolas', monospace; font-weight: bold;");
+    m_fpsDisplayLabel->setStyleSheet(
+        "background: #141d2b; color: #00d2ff; border: 1px solid #28374d; border-radius: 8px; padding: 4px "
+        "10px; font-size: 11px; font-family: 'Consolas', monospace; font-weight: bold;");
     layout->addWidget(m_fpsDisplayLabel);
 
     // Debug Console Button
     m_debugConsoleBtn = new QPushButton(m_row3Widget);
     m_debugConsoleBtn->setFixedSize(28, 28);
-    m_debugConsoleBtn->setIcon(VectorIcons::get(IconType::TerminalConsole, 16, "#94a3b8", "#ffffff", "#00d2ff"));
+    m_debugConsoleBtn->setIcon(
+        VectorIcons::get(IconType::TerminalConsole, 16, "#94a3b8", "#ffffff", "#00d2ff"));
     m_debugConsoleBtn->setToolTip("Open Debug Console Log");
     connect(m_debugConsoleBtn, &QPushButton::clicked, this, &AppHeader::debugConsoleRequested);
     layout->addWidget(m_debugConsoleBtn);

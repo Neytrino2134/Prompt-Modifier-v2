@@ -2,8 +2,10 @@
 
 namespace UI {
 
-void CanvasWidget::expandImageOutputRatio(const std::shared_ptr<Canvas::NodeEntity>& node, const QString& targetRatio) {
-    if (!node) return;
+void CanvasWidget::expandImageOutputRatio(const std::shared_ptr<Canvas::NodeEntity> &node,
+                                          const QString &targetRatio) {
+    if (!node)
+        return;
     node->setAspectRatio(targetRatio.toStdString());
     node->markDirty();
     m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
@@ -11,14 +13,17 @@ void CanvasWidget::expandImageOutputRatio(const std::shared_ptr<Canvas::NodeEnti
     emit statusMessageChanged(QString("Aspect ratio expanded to %1").arg(targetRatio));
 }
 
-void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity>& node) {
-    if (!node) return;
+void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity> &node) {
+    if (!node)
+        return;
     if (m_textController.isActive()) {
         m_textController.flushToNode(m_scene);
     }
     if (node->isGenerating()) {
-        const auto ids = QString::fromStdString(node->getProperty("active_task_ids", "")).split(';', Qt::SkipEmptyParts);
-        for (const auto& id : ids) Services::GenerationQueue::instance().cancel(id);
+        const auto ids =
+            QString::fromStdString(node->getProperty("active_task_ids", "")).split(';', Qt::SkipEmptyParts);
+        for (const auto &id : ids)
+            Services::GenerationQueue::instance().cancel(id);
         node->setGenerating(false);
         node->setProperty("active_task_ids", "");
         node->markDirty();
@@ -30,7 +35,7 @@ void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity
 
     // Find upstream prompt or own prompt / custom prompt
     QString prompt;
-    for (const auto& [cid, conn] : m_scene.getAllConnections()) {
+    for (const auto &[cid, conn] : m_scene.getAllConnections()) {
         if (conn->getToNodeId() == node->getId()) {
             auto srcEntity = m_scene.getEntity(conn->getFromNodeId());
             auto srcNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(srcEntity);
@@ -47,16 +52,19 @@ void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity
         prompt = QString::fromStdString(node->getContentText());
     }
     if (prompt.isEmpty()) {
-        prompt = "cyberpunk samurai with glowing katana, neon city rain reflections, 8k resolution, cinematic lighting";
+        prompt = "cyberpunk samurai with glowing katana, neon city rain reflections, 8k resolution, "
+                 "cinematic lighting";
     }
 
     node->setGenerating(true);
     node->markDirty();
     m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
     update();
-    emit statusMessageChanged("Generating image with model " + QString::fromStdString(node->getModel()) + "...");
+    emit statusMessageChanged("Generating image with model " + QString::fromStdString(node->getModel()) +
+                              "...");
 
-    QString model = QString::fromStdString(node->getModel().empty() ? "gemini-2.5-flash-image" : node->getModel());
+    QString model =
+        QString::fromStdString(node->getModel().empty() ? "gemini-2.5-flash-image" : node->getModel());
     QString ar = QString::fromStdString(node->getAspectRatio().empty() ? "1:1" : node->getAspectRatio());
     QString res = QString::fromStdString(node->getResolution().empty() ? "1K" : node->getResolution());
 
@@ -73,21 +81,30 @@ void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity
     request.owner = origin + ":" + QString::number(node->getId());
     request.nodeTitle = QString::fromStdString(node->getTitle());
     request.generationToken = token;
-    if(request.provider=="comfy-local") {
+    if (request.provider == "comfy-local") {
         QString error;
-        if(!Services::ComfyWorkflow::prepareNode(&request,*node,&error)) {
-            node->setGenerating(false);node->setProperty("active_task_ids","");
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();
-            emit statusMessageChanged(error);return;
+        if (!Services::ComfyWorkflow::prepareNode(&request, *node, &error)) {
+            node->setGenerating(false);
+            node->setProperty("active_task_ids", "");
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            update();
+            emit statusMessageChanged(error);
+            return;
         }
     }
-    const auto taskId = Services::ImageExecutionService::instance().submit(request,
-        [guard = QPointer<CanvasWidget>(this), node, origin, token](bool success, const QString& savedPath, const QString& errorMsg) {
-            if (QString::fromStdString(node->getProperty("generation_token", "")) != token) return;
+    const auto taskId = Services::ImageExecutionService::instance().submit(
+        request, [guard = QPointer<CanvasWidget>(this), node, origin,
+                  token](bool success, const QString &savedPath, const QString &errorMsg) {
+            if (QString::fromStdString(node->getProperty("generation_token", "")) != token)
+                return;
             node->setProperty("active_task_ids", "");
-            if (guard && success) emit guard->imageResultReady(origin, node->getId(), 0, savedPath, token);
-            if (!guard || guard->m_scene.getEntity(node->getId()) != node) { node->setGenerating(false); return; }
-            auto* self = guard.data();
+            if (guard && success)
+                emit guard->imageResultReady(origin, node->getId(), 0, savedPath, token);
+            if (!guard || guard->m_scene.getEntity(node->getId()) != node) {
+                node->setGenerating(false);
+                return;
+            }
+            auto *self = guard.data();
             node->setGenerating(false);
             if (success && !savedPath.isEmpty()) {
                 node->setImagePathA(savedPath.toStdString());
@@ -100,45 +117,49 @@ void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity
             node->markDirty();
             self->m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
             self->update();
-        }
-    );
+        });
     node->setProperty("active_task_ids", taskId.toStdString());
 }
 
-void CanvasWidget::executeChainForNode(const std::shared_ptr<Canvas::NodeEntity>& node) {
-    if (!node) return;
+void CanvasWidget::executeChainForNode(const std::shared_ptr<Canvas::NodeEntity> &node) {
+    if (!node)
+        return;
     finishInNodeTextEdit();
     emit statusMessageChanged("Executing AI chain...");
     Services::GraphExecutionEngine::instance().executeGraph(
         m_scene,
-        [guard=QPointer<CanvasWidget>(this)](bool success, const QString& message) {
-            if(!guard)return;
-            emit guard->statusMessageChanged(success ? "Chain execution finished" : "Chain failed: " + message);
+        [guard = QPointer<CanvasWidget>(this)](bool success, const QString &message) {
+            if (!guard)
+                return;
+            emit guard->statusMessageChanged(success ? "Chain execution finished"
+                                                     : "Chain failed: " + message);
             guard->update();
-        }, m_documentId,node->getId()
-    );
+        },
+        m_documentId, node->getId());
 }
 
 void CanvasWidget::openImageViewerForNode(std::shared_ptr<Canvas::NodeEntity> node) {
-    if (!node) return;
+    if (!node)
+        return;
     QStringList sources;
     int initialIdx = 0;
 
     // 1. Check if node has multiple gallery sources
     auto gallery = node->getGallerySources();
     if (!gallery.empty()) {
-        for (const auto& g : gallery) {
+        for (const auto &g : gallery) {
             if (QFile::exists(QString::fromStdString(g))) {
                 sources << QString::fromStdString(g);
             }
         }
-        initialIdx = std::clamp(node->getGalleryIndex(), 0, std::max(0, static_cast<int>(sources.size() - 1)));
+        initialIdx =
+            std::clamp(node->getGalleryIndex(), 0, std::max(0, static_cast<int>(sources.size() - 1)));
     }
 
     // 2. Check if node has output images collection (e.g. ImageOutput or AI Image Editor)
     if (sources.isEmpty()) {
         auto outImgs = node->getEditorOutputImages();
-        for (const auto& oi : outImgs) {
+        for (const auto &oi : outImgs) {
             if (QFile::exists(QString::fromStdString(oi))) {
                 sources << QString::fromStdString(oi);
             }
@@ -149,17 +170,19 @@ void CanvasWidget::openImageViewerForNode(std::shared_ptr<Canvas::NodeEntity> no
     // 3. Check batch files if ImageInput in batch mode
     if (sources.isEmpty() && node->getImageInputMode() == 4) {
         auto bFiles = node->getBatchFiles();
-        for (const auto& bf : bFiles) {
+        for (const auto &bf : bFiles) {
             if (QFile::exists(QString::fromStdString(bf))) {
                 sources << QString::fromStdString(bf);
             }
         }
-        initialIdx = std::clamp(node->getSelectedBatchIndex(), 0, std::max(0, static_cast<int>(sources.size() - 1)));
+        initialIdx =
+            std::clamp(node->getSelectedBatchIndex(), 0, std::max(0, static_cast<int>(sources.size() - 1)));
     }
 
     // 4. Fallback to single primary image path
     if (sources.isEmpty()) {
-        std::string path = !node->getOutputImagePath().empty() ? node->getOutputImagePath() : node->getImagePathA();
+        std::string path =
+            !node->getOutputImagePath().empty() ? node->getOutputImagePath() : node->getImagePathA();
         if (!path.empty() && QFile::exists(QString::fromStdString(path))) {
             sources << QString::fromStdString(path);
             initialIdx = 0;
@@ -167,7 +190,7 @@ void CanvasWidget::openImageViewerForNode(std::shared_ptr<Canvas::NodeEntity> no
     }
 
     if (!sources.isEmpty()) {
-        auto* dlg = new ImageViewerModal(sources, initialIdx, this);
+        auto *dlg = new ImageViewerModal(sources, initialIdx, this);
         dlg->show();
         dlg->raise();
         dlg->activateWindow();
@@ -175,8 +198,9 @@ void CanvasWidget::openImageViewerForNode(std::shared_ptr<Canvas::NodeEntity> no
 }
 
 void CanvasWidget::openComfyWorkflowModalForNode(std::shared_ptr<Canvas::NodeEntity> node) {
-    if (!node) return;
-    auto* dlg = new UI::ComfyWorkflowModal(node, this, m_documentId+":"+QString::number(node->getId()));
+    if (!node)
+        return;
+    auto *dlg = new UI::ComfyWorkflowModal(node, this, m_documentId + ":" + QString::number(node->getId()));
     dlg->setAttribute(Qt::WA_DeleteOnClose);
     connect(dlg, &QDialog::accepted, this, [this, node]() {
         m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
@@ -187,8 +211,9 @@ void CanvasWidget::openComfyWorkflowModalForNode(std::shared_ptr<Canvas::NodeEnt
     dlg->activateWindow();
 }
 
-bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::NodeEntity>& hitNode, float localX, float localY, QMouseEvent* event, const Canvas::Point2D& worldPos) {
-    const float nw = hitNode->getBounds().width;
+bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode,
+                                              float localX, float localY, QMouseEvent *event,
+                                              const Canvas::Point2D &worldPos) {
     const float hdrH = hitNode->getHeaderHeight();
     float nw = hitNode->getBounds().width;
     float contentW = nw - 20.0f;
@@ -233,7 +258,8 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
             return true;
         }
 
-        std::string curImg = !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath() : hitNode->getImagePathA();
+        std::string curImg =
+            !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath() : hitNode->getImagePathA();
         if (!curImg.empty() && QFile::exists(QString::fromStdString(curImg))) {
             // Check Large Copy & Save Centered Buttons
             float cx = 10.0f + contentW * 0.5f;
@@ -243,15 +269,18 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
 
             if (bigCopy.contains(localX, localY)) {
                 QImage img(QString::fromStdString(curImg));
-                if (!img.isNull()) QApplication::clipboard()->setImage(img);
+                if (!img.isNull())
+                    QApplication::clipboard()->setImage(img);
                 emit statusMessageChanged("Image copied to clipboard");
                 return true;
             }
             if (bigSave.contains(localX, localY)) {
                 QString defName = QFileInfo(QString::fromStdString(curImg)).fileName();
-                QString savePath = QFileDialog::getSaveFileName(this, "Save Image", defName, "Images (*.png *.jpg *.webp *.bmp);;All Files (*.*)");
+                QString savePath = QFileDialog::getSaveFileName(
+                    this, "Save Image", defName, "Images (*.png *.jpg *.webp *.bmp);;All Files (*.*)");
                 if (!savePath.isEmpty()) {
-                    if (QFile::exists(savePath)) QFile::remove(savePath);
+                    if (QFile::exists(savePath))
+                        QFile::remove(savePath);
                     if (QFile::copy(QString::fromStdString(curImg), savePath)) {
                         emit statusMessageChanged(QString("Saved image to: %1").arg(savePath));
                     }
@@ -294,7 +323,8 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
         float leftArrowW = 28.0f;
         float rightArrowW = 28.0f;
         std::string curModel = hitNode->getModel();
-        if (curModel.empty()) curModel = "gemini-2.5-flash-image";
+        if (curModel.empty())
+            curModel = "gemini-2.5-flash-image";
 
         int curIdx = 0;
         for (size_t i = 0; i < s_allImageModels.size(); ++i) {
@@ -305,7 +335,8 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
         }
 
         if (localX <= 10.0f + leftArrowW) {
-            int newIdx = (curIdx - 1 + static_cast<int>(s_allImageModels.size())) % static_cast<int>(s_allImageModels.size());
+            int newIdx = (curIdx - 1 + static_cast<int>(s_allImageModels.size())) %
+                         static_cast<int>(s_allImageModels.size());
             hitNode->setModel(s_allImageModels[newIdx].id.toStdString());
             hitNode->markDirty();
             m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
@@ -330,9 +361,10 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
     if (localY >= aspectBoxY && localY < aspectBoxY + aspectBoxH) {
         float leftArrowW = 28.0f;
         float rightArrowW = 28.0f;
-        static const std::vector<QString> ratios = { "1:1", "16:9", "9:16", "4:3", "3:4" };
+        static const std::vector<QString> ratios = {"1:1", "16:9", "9:16", "4:3", "3:4"};
         std::string curRatio = hitNode->getAspectRatio();
-        if (curRatio.empty()) curRatio = "1:1";
+        if (curRatio.empty())
+            curRatio = "1:1";
 
         int curIdx = 0;
         for (size_t i = 0; i < ratios.size(); ++i) {
@@ -370,7 +402,8 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
         hitNode->markDirty();
         m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
         update();
-        emit statusMessageChanged(hitNode->isAutoDownload() ? "Auto Download enabled" : "Auto Download disabled");
+        emit statusMessageChanged(hitNode->isAutoDownload() ? "Auto Download enabled"
+                                                            : "Auto Download disabled");
         return true;
     }
 
@@ -380,7 +413,8 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
         hitNode->markDirty();
         m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
         update();
-        emit statusMessageChanged(hitNode->isBatchApiMode() ? "Batch API Mode enabled (-50% cost)" : "Batch API Mode disabled (Real-time)");
+        emit statusMessageChanged(hitNode->isBatchApiMode() ? "Batch API Mode enabled (-50% cost)"
+                                                            : "Batch API Mode disabled (Real-time)");
         return true;
     }
 

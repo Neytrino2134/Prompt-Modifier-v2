@@ -3,7 +3,8 @@
 namespace UI {
 
 void CanvasWidget::openThreeDViewerForNode(std::shared_ptr<Canvas::NodeEntity> node) {
-    if (!node) return;
+    if (!node)
+        return;
     QString modelUrl = QString::fromStdString(node->getProperty("threed_model_url", ""));
     if (modelUrl.isEmpty()) {
         modelUrl = QString::fromStdString(node->getProperty("output_mesh_path", ""));
@@ -12,15 +13,17 @@ void CanvasWidget::openThreeDViewerForNode(std::shared_ptr<Canvas::NodeEntity> n
     if (previewPath.isEmpty()) {
         previewPath = QString::fromStdString(node->getImagePathA());
     }
-    auto* dlg = new UI::ThreeDViewerModal(modelUrl, previewPath, this);
+    auto *dlg = new UI::ThreeDViewerModal(modelUrl, previewPath, this);
     dlg->setAttribute(Qt::WA_DeleteOnClose);
     dlg->show();
     dlg->raise();
     dlg->activateWindow();
 }
 
-void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY, QMouseEvent* event) {
-    if (!node || node->isCollapsed()) return;
+void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas::NodeEntity> &node,
+                                                   float localX, float localY, QMouseEvent *event) {
+    if (!node || node->isCollapsed())
+        return;
 
     float nw = node->getBounds().width;
     float nh = node->getBounds().height;
@@ -64,7 +67,7 @@ void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas:
     float tabH = 24.0f;
     float tabW = (contentW - 8.0f) / 3.0f;
 
-    const char* tabs[3] = {"preview3d", "rendered", "settings"};
+    const char *tabs[3] = {"preview3d", "rendered", "settings"};
     for (int t = 0; t < 3; ++t) {
         QRectF tr(10 + t * (tabW + 4.0f), tabY, tabW, tabH);
         if (tr.contains(localX, localY)) {
@@ -87,7 +90,7 @@ void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas:
         if (isMulti) {
             float slotW = (contentW - 6.0f) * 0.5f;
             float slotH = (slotsH - 6.0f) * 0.5f;
-            const char* slotKeys[4] = {"front", "left", "back", "right"};
+            const char *slotKeys[4] = {"front", "left", "back", "right"};
             int rows[4] = {0, 0, 1, 1};
             int cols[4] = {0, 1, 0, 1};
 
@@ -101,17 +104,21 @@ void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas:
                     QRectF clrR(sx + slotW - 16.0f, sy + 3.0f, 13.0f, 13.0f);
                     if (clrR.contains(localX, localY)) {
                         node->setProperty(std::string("threed_") + slotKeys[i] + "_path", "");
-                        if (i == 0) node->setImagePathA("");
+                        if (i == 0)
+                            node->setImagePathA("");
                         node->markDirty();
                         m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
                         update();
                         return;
                     }
                     // Choose image file
-                    QString file = QFileDialog::getOpenFileName(this, QString("Select %1 View Image").arg(slotKeys[i]), QString(), "Images (*.png *.jpg *.jpeg *.webp)");
+                    QString file =
+                        QFileDialog::getOpenFileName(this, QString("Select %1 View Image").arg(slotKeys[i]),
+                                                     QString(), "Images (*.png *.jpg *.jpeg *.webp)");
                     if (!file.isEmpty()) {
                         node->setProperty(std::string("threed_") + slotKeys[i] + "_path", file.toStdString());
-                        if (i == 0) node->setImagePathA(file.toStdString());
+                        if (i == 0)
+                            node->setImagePathA(file.toStdString());
                         node->markDirty();
                         m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
                         update();
@@ -123,7 +130,8 @@ void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas:
             // Single slot
             QRectF singleSlot(10, bodyY, contentW, slotsH);
             if (singleSlot.contains(localX, localY)) {
-                QString file = QFileDialog::getOpenFileName(this, "Select Image for 3D Generation", QString(), "Images (*.png *.jpg *.jpeg *.webp)");
+                QString file = QFileDialog::getOpenFileName(this, "Select Image for 3D Generation", QString(),
+                                                            "Images (*.png *.jpg *.jpeg *.webp)");
                 if (!file.isEmpty()) {
                     node->setProperty("threed_front_path", file.toStdString());
                     node->setImagePathA(file.toStdString());
@@ -173,7 +181,7 @@ void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas:
         // Quality
         rowY += rowH + 8.0f;
         float qx = marginX + 85.0f;
-        for (const auto& q : {std::string("standard"), std::string("detailed")}) {
+        for (const auto &q : {std::string("standard"), std::string("detailed")}) {
             QRectF qr(qx, rowY, 70, rowH);
             if (qr.contains(localX, localY)) {
                 node->setProperty("threed_texture_quality", q);
@@ -230,23 +238,22 @@ void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas:
         float inspectW = contentW - genW - 8.0f;
         QRectF inspectBtn(genBtn.right() + 8.0f, btnY, inspectW, btnH);
         if (inspectBtn.contains(localX, localY)) {
-            auto* modal = new UI::ThreeDViewerModal(
-                QString::fromStdString(modelUrl),
-                QString::fromStdString(node->getOutputImagePath()),
-                this
-            );
+            auto *modal = new UI::ThreeDViewerModal(QString::fromStdString(modelUrl),
+                                                    QString::fromStdString(node->getOutputImagePath()), this);
             modal->show();
             return;
         }
     }
 }
 
-void CanvasWidget::triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntity>& node) {
-    if (!node) return;
+void CanvasWidget::triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntity> &node) {
+    if (!node)
+        return;
 
     Services::TripoGenerateRequest req;
     req.mode = QString::fromStdString(node->getProperty("threed_mode", "multiview_to_3d"));
-    req.frontImagePath = QString::fromStdString(node->getProperty("threed_front_path", node->getImagePathA()));
+    req.frontImagePath =
+        QString::fromStdString(node->getProperty("threed_front_path", node->getImagePathA()));
     req.leftImagePath = QString::fromStdString(node->getProperty("threed_left_path", ""));
     req.backImagePath = QString::fromStdString(node->getProperty("threed_back_path", ""));
     req.rightImagePath = QString::fromStdString(node->getProperty("threed_right_path", ""));
@@ -254,11 +261,13 @@ void CanvasWidget::triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntit
     req.texture = (node->getProperty("threed_texture", "true") == "true");
     req.pbr = (node->getProperty("threed_pbr", "true") == "true");
     req.textureQuality = QString::fromStdString(node->getProperty("threed_texture_quality", "standard"));
-    req.textureAlignment = QString::fromStdString(node->getProperty("threed_texture_alignment", "original_image"));
+    req.textureAlignment =
+        QString::fromStdString(node->getProperty("threed_texture_alignment", "original_image"));
     req.quadMesh = (node->getProperty("threed_quad_mesh", "false") == "true");
 
     std::string prompt = node->getProperty("threed_prompt", "");
-    if (prompt.empty()) prompt = node->getContentText();
+    if (prompt.empty())
+        prompt = node->getContentText();
     req.prompt = QString::fromStdString(prompt);
 
     if (req.mode == "multiview_to_3d" && req.frontImagePath.isEmpty()) {
@@ -280,9 +289,10 @@ void CanvasWidget::triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntit
     Canvas::EntityId nodeId = node->getId();
     Services::TripoClient::instance().startGeneration(
         req,
-        [this, nodeId](int progress, const QString& statusMsg) {
+        [this, nodeId](int progress, const QString &statusMsg) {
             auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(nodeId));
-            if (!n) return;
+            if (!n)
+                return;
             n->setProperty("threed_status", statusMsg.toLower().toStdString());
             n->setProperty("threed_progress", std::to_string(progress));
             n->markDirty();
@@ -290,9 +300,10 @@ void CanvasWidget::triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntit
             update();
             emit statusMessageChanged(QString("3D Generation: %1 (%2%)").arg(statusMsg).arg(progress));
         },
-        [this, nodeId](bool success, const Services::TripoTaskResult& result) {
+        [this, nodeId](bool success, const Services::TripoTaskResult &result) {
             auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(nodeId));
-            if (!n) return;
+            if (!n)
+                return;
             if (success && !result.output.modelUrl.isEmpty()) {
                 n->setProperty("threed_status", "success");
                 n->setProperty("threed_progress", "100");
@@ -312,12 +323,13 @@ void CanvasWidget::triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntit
                 update();
                 emit statusMessageChanged(QString("3D Generation failed: %1").arg(result.errorMessage));
             }
-        }
-    );
+        });
 }
 
-void CanvasWidget::handleThreeDViewerMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY, QMouseEvent* event) {
-    if (!node || node->isCollapsed()) return;
+void CanvasWidget::handleThreeDViewerMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
+                                                float localY, QMouseEvent *event) {
+    if (!node || node->isCollapsed())
+        return;
 
     float nw = node->getBounds().width;
     float nh = node->getBounds().height;
@@ -339,7 +351,8 @@ void CanvasWidget::handleThreeDViewerMousePress(const std::shared_ptr<Canvas::No
     QRectF snapBtn(curX, contentY, 32, barH);
 
     if (openBtn.contains(localX, localY)) {
-        QString file = QFileDialog::getOpenFileName(this, "Open 3D Model File", QString(), "3D Models (*.glb *.gltf)");
+        QString file =
+            QFileDialog::getOpenFileName(this, "Open 3D Model File", QString(), "3D Models (*.glb *.gltf)");
         if (!file.isEmpty()) {
             node->setProperty("threed_model_url", file.toStdString());
             node->setProperty("threed_file_name", QFileInfo(file).fileName().toStdString());
@@ -353,7 +366,8 @@ void CanvasWidget::handleThreeDViewerMousePress(const std::shared_ptr<Canvas::No
 
     if (samplesBtn.contains(localX, localY)) {
         QMenu menu(this);
-        menu.setStyleSheet("QMenu { background-color: #1e293b; color: #f8fafc; border: 1px solid #475569; } QMenu::item:selected { background-color: #0284c7; }");
+        menu.setStyleSheet("QMenu { background-color: #1e293b; color: #f8fafc; border: 1px solid #475569; } "
+                           "QMenu::item:selected { background-color: #0284c7; }");
         menu.addAction("💎 Procedural Diamond (Built-in)", [this, node]() {
             node->setProperty("threed_model_url", "gem");
             node->setProperty("threed_file_name", "Diamond.glb");
@@ -370,21 +384,25 @@ void CanvasWidget::handleThreeDViewerMousePress(const std::shared_ptr<Canvas::No
         });
         menu.addSeparator();
         menu.addAction("🧑‍🚀 Astronaut (Khronos)", [this, node]() {
-            node->setProperty("threed_model_url", "https://modelviewer.dev/shared-assets/models/Astronaut.glb");
+            node->setProperty("threed_model_url",
+                              "https://modelviewer.dev/shared-assets/models/Astronaut.glb");
             node->setProperty("threed_file_name", "Astronaut.glb");
             node->markDirty();
             m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
             update();
         });
         menu.addAction("🤖 Robot Expressive", [this, node]() {
-            node->setProperty("threed_model_url", "https://modelviewer.dev/shared-assets/models/RobotExpressive.glb");
+            node->setProperty("threed_model_url",
+                              "https://modelviewer.dev/shared-assets/models/RobotExpressive.glb");
             node->setProperty("threed_file_name", "RobotExpressive.glb");
             node->markDirty();
             m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
             update();
         });
         menu.addAction("🛸 Drone Quadcopter", [this, node]() {
-            node->setProperty("threed_model_url", "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/Drone/glTF-Binary/Drone.glb");
+            node->setProperty("threed_model_url",
+                              "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/"
+                              "Drone/glTF-Binary/Drone.glb");
             node->setProperty("threed_file_name", "Drone.glb");
             node->markDirty();
             m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
@@ -437,8 +455,8 @@ void CanvasWidget::handleThreeDViewerMousePress(const std::shared_ptr<Canvas::No
     // 3. Bottom Bar: Swatches, Wireframe, Inspector
     float btmY = vpRect.bottom() + 6.0f;
     float swatchX = 14.0f;
-    const char* colors[] = {"#1e293b", "#0f172a", "#000000", "#374151", "#f8fafc"};
-    for (const char* c : colors) {
+    const char *colors[] = {"#1e293b", "#0f172a", "#000000", "#374151", "#f8fafc"};
+    for (const char *c : colors) {
         QRectF sw(swatchX, btmY + 4.0f, 18.0f, 18.0f);
         if (sw.contains(localX, localY)) {
             node->setProperty("threed_bg", c);
@@ -463,18 +481,17 @@ void CanvasWidget::handleThreeDViewerMousePress(const std::shared_ptr<Canvas::No
     float modalW = 86.0f;
     QRectF modalBtn(10 + contentW - modalW, btmY + 2.0f, modalW, 22.0f);
     if (modalBtn.contains(localX, localY)) {
-        auto* modal = new UI::ThreeDViewerModal(
-            QString::fromStdString(node->getProperty("threed_model_url", "")),
-            QString::fromStdString(node->getOutputImagePath()),
-            this
-        );
+        auto *modal =
+            new UI::ThreeDViewerModal(QString::fromStdString(node->getProperty("threed_model_url", "")),
+                                      QString::fromStdString(node->getOutputImagePath()), this);
         modal->show();
         return;
     }
 }
 
-void CanvasWidget::triggerThreeDViewerSnapshot(const std::shared_ptr<Canvas::NodeEntity>& node) {
-    if (!node) return;
+void CanvasWidget::triggerThreeDViewerSnapshot(const std::shared_ptr<Canvas::NodeEntity> &node) {
+    if (!node)
+        return;
 
     std::string modelUrl = node->getProperty("threed_model_url", "");
     auto mesh = Services::GlbModelLoader::instance().loadModel(QString::fromStdString(modelUrl));
@@ -495,7 +512,8 @@ void CanvasWidget::triggerThreeDViewerSnapshot(const std::shared_ptr<Canvas::Nod
     opt.meshColor = QColor(0, 210, 255);
 
     QImage snapshot = Services::GlbModelLoader::renderMesh(*mesh, opt);
-    if (snapshot.isNull()) return;
+    if (snapshot.isNull())
+        return;
 
     // Copy to clipboard
     QGuiApplication::clipboard()->setImage(snapshot);
@@ -503,7 +521,8 @@ void CanvasWidget::triggerThreeDViewerSnapshot(const std::shared_ptr<Canvas::Nod
     // Save to temp image file
     QString folder = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/snapshots";
     QDir().mkpath(folder);
-    QString filePath = folder + QString("/3d_snap_%1.png").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+    QString filePath =
+        folder + QString("/3d_snap_%1.png").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
     snapshot.save(filePath, "PNG");
 
     node->setOutputImagePath(filePath.toStdString());

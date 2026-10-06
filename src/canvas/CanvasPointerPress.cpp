@@ -2,26 +2,28 @@
 
 namespace UI {
 
-std::shared_ptr<Canvas::ConnectionEntity> CanvasWidget::hitTestConnection(const Canvas::Point2D& worldPos, float hitThreshold) const {
+std::shared_ptr<Canvas::ConnectionEntity> CanvasWidget::hitTestConnection(const Canvas::Point2D &worldPos,
+                                                                          float hitThreshold) const {
     std::shared_ptr<Canvas::ConnectionEntity> bestConn = nullptr;
     float minDistance = hitThreshold;
 
-    for (const auto& [cid, conn] : m_scene.getAllConnections()) {
-        auto fromNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(conn->getFromNodeId()));
+    for (const auto &[cid, conn] : m_scene.getAllConnections()) {
+        auto fromNode =
+            std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(conn->getFromNodeId()));
         auto toNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(conn->getToNodeId()));
-        if (!fromNode || !toNode) continue;
+        if (!fromNode || !toNode)
+            continue;
 
         Canvas::Point2D p0 = fromNode->getPortWorldPosition(conn->getFromPortId());
         Canvas::Point2D p3 = toNode->getPortWorldPosition(conn->getToPortId());
 
         // Fast bounding box check
-        Canvas::Rect connBounds{
-            std::min(p0.x, p3.x) - hitThreshold - 20.0f,
-            std::min(p0.y, p3.y) - hitThreshold - 20.0f,
-            std::abs(p3.x - p0.x) + (hitThreshold + 20.0f) * 2.0f,
-            std::abs(p3.y - p0.y) + (hitThreshold + 20.0f) * 2.0f
-        };
-        if (!connBounds.contains(worldPos.x, worldPos.y)) continue;
+        Canvas::Rect connBounds{std::min(p0.x, p3.x) - hitThreshold - 20.0f,
+                                std::min(p0.y, p3.y) - hitThreshold - 20.0f,
+                                std::abs(p3.x - p0.x) + (hitThreshold + 20.0f) * 2.0f,
+                                std::abs(p3.y - p0.y) + (hitThreshold + 20.0f) * 2.0f};
+        if (!connBounds.contains(worldPos.x, worldPos.y))
+            continue;
 
         float d = hitThreshold + 1.0f;
         if (m_orthogonalWires) {
@@ -45,7 +47,8 @@ std::shared_ptr<Canvas::ConnectionEntity> CanvasWidget::hitTestConnection(const 
 
             for (size_t i = 0; i < pts.size() - 1; ++i) {
                 float segDist = distanceToSegment(worldPos, pts[i], pts[i + 1]);
-                if (segDist < d) d = segDist;
+                if (segDist < d)
+                    d = segDist;
             }
         } else {
             float dx = std::abs(p3.x - p0.x);
@@ -59,11 +62,11 @@ std::shared_ptr<Canvas::ConnectionEntity> CanvasWidget::hitTestConnection(const 
                 float t = static_cast<float>(i) / static_cast<float>(segments);
                 float u = 1.0f - t;
                 Canvas::Point2D pt{
-                    u*u*u * p0.x + 3.0f*u*u*t * p1.x + 3.0f*u*t*t * p2.x + t*t*t * p3.x,
-                    u*u*u * p0.y + 3.0f*u*u*t * p1.y + 3.0f*u*t*t * p2.y + t*t*t * p3.y
-                };
+                    u * u * u * p0.x + 3.0f * u * u * t * p1.x + 3.0f * u * t * t * p2.x + t * t * t * p3.x,
+                    u * u * u * p0.y + 3.0f * u * u * t * p1.y + 3.0f * u * t * t * p2.y + t * t * t * p3.y};
                 float segDist = distanceToSegment(worldPos, prevPt, pt);
-                if (segDist < d) d = segDist;
+                if (segDist < d)
+                    d = segDist;
                 prevPt = pt;
             }
         }
@@ -77,12 +80,13 @@ std::shared_ptr<Canvas::ConnectionEntity> CanvasWidget::hitTestConnection(const 
     return bestConn;
 }
 
-void CanvasWidget::mousePressEvent(QMouseEvent* event) {
+void CanvasWidget::mousePressEvent(QMouseEvent *event) {
     StyledTooltip::hideTooltip();
     m_lastMousePos = event->pos();
     float w = static_cast<float>(width());
     float h = static_cast<float>(height());
-    Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()), static_cast<float>(event->pos().y()), w, h);
+    Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()),
+                                                      static_cast<float>(event->pos().y()), w, h);
 
     // If in-node text editing is active and user clicked outside the active field, finish editing
     if (m_textController.isActive()) {
@@ -106,14 +110,18 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 
     // 1. Right Click -> Context Menu (Add Node Palette)
     if (event->button() == Qt::RightButton) {
-        auto batch=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(worldPos.x,worldPos.y));
-        if(batch && batch->getKind()==Canvas::NodeKind::BatchPrepare){showBatchPrepareMenu(batch,event->globalPosition().toPoint());return;}
+        auto batch = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(worldPos.x, worldPos.y));
+        if (batch && batch->getKind() == Canvas::NodeKind::BatchPrepare) {
+            showBatchPrepareMenu(batch, event->globalPosition().toPoint());
+            return;
+        }
         showContextMenu(event->pos(), worldPos);
         return;
     }
 
     // 2. Space / Alt or Middle Mouse Button -> Pan
-    if (event->button() == Qt::MiddleButton || m_isSpacePanning || (event->button() == Qt::LeftButton && (event->modifiers() & Qt::AltModifier))) {
+    if (event->button() == Qt::MiddleButton || m_isSpacePanning ||
+        (event->button() == Qt::LeftButton && (event->modifiers() & Qt::AltModifier))) {
         m_isPanning = true;
         setCursor(Qt::ClosedHandCursor);
         return;
@@ -135,7 +143,8 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
         if (m_currentTool == CanvasTool::Cutter) {
             auto hitConn = hitTestConnection(worldPos, 14.0f);
             if (hitConn) {
-                m_commandHistory.executeCommand(std::make_unique<Commands::DeleteConnectionCommand>(&m_scene, hitConn));
+                m_commandHistory.executeCommand(
+                    std::make_unique<Commands::DeleteConnectionCommand>(&m_scene, hitConn));
                 Services::AudioService::instance().playSound(Services::SoundEffect::WireCut);
                 emit statusMessageChanged("Cut connection wire");
                 m_hoveredConnectionId = 0;
@@ -169,13 +178,13 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
         }
 
         // Check bottom-right corner resize on all entities
-        for (const auto& ent : m_scene.getAllEntities()) {
+        for (const auto &ent : m_scene.getAllEntities()) {
             auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent.second);
             if (node && !node->isCollapsed() && node->getKind() != Canvas::NodeKind::RerouteDot) {
                 float rx = node->getBounds().x + node->getBounds().width;
                 float ry = node->getBounds().y + node->getBounds().height;
-                if (worldPos.x >= rx - 18.0f && worldPos.x <= rx + 6.0f &&
-                    worldPos.y >= ry - 18.0f && worldPos.y <= ry + 6.0f) {
+                if (worldPos.x >= rx - 18.0f && worldPos.x <= rx + 6.0f && worldPos.y >= ry - 18.0f &&
+                    worldPos.y <= ry + 6.0f) {
                     m_isResizingNode = true;
                     m_resizingNodeId = node->getId();
                     m_resizeStartWorldPos = worldPos;
@@ -192,10 +201,10 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 
         // Check port connection wire dragging
         auto nearby = m_scene.queryInRect(Canvas::Rect{worldPos.x - 30.0f, worldPos.y - 30.0f, 60.0f, 60.0f});
-        for (const auto& ent : nearby) {
+        for (const auto &ent : nearby) {
             auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
             if (node && !node->isCollapsed()) {
-                const auto* hitPort = node->hitTestPort(worldPos.x, worldPos.y, 18.0f);
+                const auto *hitPort = node->hitTestPort(worldPos.x, worldPos.y, 18.0f);
                 if (hitPort) {
                     if (hitPort->direction == Canvas::PortDirection::Output) {
                         // Start dragging from output port
@@ -210,7 +219,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                     } else if (hitPort->direction == Canvas::PortDirection::Input) {
                         // Dragging on input port: disconnect attached wire if connected
                         std::shared_ptr<Canvas::ConnectionEntity> connToDisconnect = nullptr;
-                        for (const auto& [cid, conn] : m_scene.getAllConnections()) {
+                        for (const auto &[cid, conn] : m_scene.getAllConnections()) {
                             if (conn->getToNodeId() == node->getId() && conn->getToPortId() == hitPort->id) {
                                 connToDisconnect = conn;
                                 break;
@@ -220,15 +229,19 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         if (connToDisconnect) {
                             Canvas::EntityId fromNodeId = connToDisconnect->getFromNodeId();
                             std::string fromPortId = connToDisconnect->getFromPortId();
-                            auto fromNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(fromNodeId));
+                            auto fromNode =
+                                std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(fromNodeId));
 
                             // Disconnect the wire and re-route dragging from its source output port
-                            m_commandHistory.executeCommand(std::make_unique<Commands::DeleteConnectionCommand>(&m_scene, connToDisconnect));
+                            m_commandHistory.executeCommand(
+                                std::make_unique<Commands::DeleteConnectionCommand>(&m_scene,
+                                                                                    connToDisconnect));
                             Services::AudioService::instance().playSound(Services::SoundEffect::WireCut);
-                            emit statusMessageChanged("Disconnected wire from " + QString::fromStdString(hitPort->id));
+                            emit statusMessageChanged("Disconnected wire from " +
+                                                      QString::fromStdString(hitPort->id));
 
                             if (fromNode) {
-                                const auto* fromPort = fromNode->findPort(fromPortId);
+                                const auto *fromPort = fromNode->findPort(fromPortId);
                                 m_isConnecting = true;
                                 m_connectingStartNodeId = fromNodeId;
                                 m_connectingStartPortId = fromPortId;
@@ -281,14 +294,16 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                     if (std::abs(localX - chevCx) <= 10.0f) {
                         hitNode->setCollapsed(!hitNode->isCollapsed());
                         m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                        emit statusMessageChanged(hitNode->isCollapsed() ? "Node collapsed" : "Node expanded");
+                        emit statusMessageChanged(hitNode->isCollapsed() ? "Node collapsed"
+                                                                         : "Node expanded");
                         return;
                     }
                     // Left side: Pin Button
                     if (std::abs(localX - pinCx) <= 10.0f) {
                         hitNode->setPinned(!hitNode->isPinned());
                         m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                        emit statusMessageChanged(hitNode->isPinned() ? "Node pinned to top" : "Node unpinned");
+                        emit statusMessageChanged(hitNode->isPinned() ? "Node pinned to top"
+                                                                      : "Node unpinned");
                         return;
                     }
 
@@ -308,7 +323,9 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                 hitNode->markDirty();
                                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                                 update();
-                                emit statusMessageChanged(hitNode->isAutoInsertIntoNode() ? "Auto-insert into node: ON" : "Auto-insert into node: OFF");
+                                emit statusMessageChanged(hitNode->isAutoInsertIntoNode()
+                                                              ? "Auto-insert into node: ON"
+                                                              : "Auto-insert into node: OFF");
                                 return;
                             } else if (localX >= pill3X && localX <= pill3X + pill3W) {
                                 exportEditorImages(hitNode, true);
@@ -322,101 +339,108 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         float btnCx = nw - rightMargin - (i * 20.0f);
                         if (std::abs(localX - btnCx) <= 10.0f) {
                             switch (i) {
-                                case 0: { // Close ✕
-                                    Canvas::EntityId nid = hitNode->getId();
-                                    m_scene.removeEntity(nid);
-                                    emit statusMessageChanged("Node closed");
-                                    return;
+                            case 0: { // Close ✕
+                                Canvas::EntityId nid = hitNode->getId();
+                                m_scene.removeEntity(nid);
+                                emit statusMessageChanged("Node closed");
+                                return;
+                            }
+                            case 1: { // Detach / Mini-App ↗
+                                openNodeInspector(hitNode);
+                                return;
+                            }
+                            case 2: { // Cut Connections ✂
+                                m_scene.removeConnectionsForNode(hitNode->getId());
+                                emit statusMessageChanged(
+                                    QString("Severed connections for %1")
+                                        .arg(QString::fromStdString(hitNode->getTitle())));
+                                return;
+                            }
+                            case 3: { // Duplicate Node 🔲
+                                Canvas::EntityId newId = m_scene.generateId();
+                                auto cloned = Canvas::NodeFactory::createNode(
+                                    hitNode->getKind(), newId, hitNode->getBounds().x + 30.0f,
+                                    hitNode->getBounds().y + 30.0f, hitNode->getTitle());
+                                if (cloned) {
+                                    m_scene.clearSelection();
+                                    cloned->setSelected(true);
+                                    std::vector<std::shared_ptr<Canvas::CanvasEntity>> ents = {cloned};
+                                    m_commandHistory.executeCommand(
+                                        std::make_unique<Commands::AddEntitiesCommand>(&m_scene,
+                                                                                       std::move(ents)));
+                                    emit statusMessageChanged("Duplicated node");
                                 }
-                                case 1: { // Detach / Mini-App ↗
-                                    openNodeInspector(hitNode);
-                                    return;
+                                return;
+                            }
+                            case 4: { // Duplicate with Content ➕
+                                Canvas::EntityId newId = m_scene.generateId();
+                                auto cloned = Canvas::NodeFactory::createNode(
+                                    hitNode->getKind(), newId, hitNode->getBounds().x + 30.0f,
+                                    hitNode->getBounds().y + 30.0f, hitNode->getTitle());
+                                if (cloned) {
+                                    cloned->setContentText(hitNode->getContentText());
+                                    cloned->setImagePathA(hitNode->getImagePathA());
+                                    cloned->setImagePathB(hitNode->getImagePathB());
+                                    cloned->setOutputImagePath(hitNode->getOutputImagePath());
+                                    m_scene.clearSelection();
+                                    cloned->setSelected(true);
+                                    std::vector<std::shared_ptr<Canvas::CanvasEntity>> ents = {cloned};
+                                    m_commandHistory.executeCommand(
+                                        std::make_unique<Commands::AddEntitiesCommand>(&m_scene,
+                                                                                       std::move(ents)));
+                                    emit statusMessageChanged("Duplicated node with content");
                                 }
-                                case 2: { // Cut Connections ✂
-                                    m_scene.removeConnectionsForNode(hitNode->getId());
-                                    emit statusMessageChanged(QString("Severed connections for %1").arg(QString::fromStdString(hitNode->getTitle())));
-                                    return;
-                                }
-                                case 3: { // Duplicate Node 🔲
-                                    Canvas::EntityId newId = m_scene.generateId();
-                                    auto cloned = Canvas::NodeFactory::createNode(hitNode->getKind(), newId, hitNode->getBounds().x + 30.0f, hitNode->getBounds().y + 30.0f, hitNode->getTitle());
-                                    if (cloned) {
-                                        m_scene.clearSelection();
-                                        cloned->setSelected(true);
-                                        std::vector<std::shared_ptr<Canvas::CanvasEntity>> ents = { cloned };
-                                        m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(ents)));
-                                        emit statusMessageChanged("Duplicated node");
-                                    }
-                                    return;
-                                }
-                                case 4: { // Duplicate with Content ➕
-                                    Canvas::EntityId newId = m_scene.generateId();
-                                    auto cloned = Canvas::NodeFactory::createNode(hitNode->getKind(), newId, hitNode->getBounds().x + 30.0f, hitNode->getBounds().y + 30.0f, hitNode->getTitle());
-                                    if (cloned) {
-                                        cloned->setContentText(hitNode->getContentText());
-                                        cloned->setImagePathA(hitNode->getImagePathA());
-                                        cloned->setImagePathB(hitNode->getImagePathB());
-                                        cloned->setOutputImagePath(hitNode->getOutputImagePath());
-                                        m_scene.clearSelection();
-                                        cloned->setSelected(true);
-                                        std::vector<std::shared_ptr<Canvas::CanvasEntity>> ents = { cloned };
-                                        m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(ents)));
-                                        emit statusMessageChanged("Duplicated node with content");
-                                    }
-                                    return;
-                                }
-                                case 5: { // Copy 📄
-                                    QString textToCopy = QString::fromStdString(hitNode->getContentText());
-                                    if (textToCopy.isEmpty()) textToCopy = QString::fromStdString(hitNode->getTitle());
-                                    QApplication::clipboard()->setText(textToCopy);
-                                    emit statusMessageChanged("Copied node content to clipboard");
-                                    return;
-                                }
-                                case 6: { // Paste 📋
-                                    QString clip = QApplication::clipboard()->text();
-                                    if (!clip.isEmpty()) {
-                                        hitNode->setContentText(clip.toStdString());
-                                        hitNode->markDirty();
-                                        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                                        emit statusMessageChanged("Pasted content into node");
-                                    }
-                                    return;
-                                }
-                                case 7: { // Clear 🗑
-                                    hitNode->setContentText("");
-                                    hitNode->setImagePathA("");
-                                    hitNode->setImagePathB("");
-                                    hitNode->setOutputImagePath("");
+                                return;
+                            }
+                            case 5: { // Copy 📄
+                                QString textToCopy = QString::fromStdString(hitNode->getContentText());
+                                if (textToCopy.isEmpty())
+                                    textToCopy = QString::fromStdString(hitNode->getTitle());
+                                QApplication::clipboard()->setText(textToCopy);
+                                emit statusMessageChanged("Copied node content to clipboard");
+                                return;
+                            }
+                            case 6: { // Paste 📋
+                                QString clip = QApplication::clipboard()->text();
+                                if (!clip.isEmpty()) {
+                                    hitNode->setContentText(clip.toStdString());
                                     hitNode->markDirty();
                                     m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                                    emit statusMessageChanged("Cleared node content");
-                                    return;
+                                    emit statusMessageChanged("Pasted content into node");
                                 }
-                                case 8: { // Rename ✏
-                                    bool ok = false;
-                                    QString newTitle = QInputDialog::getText(
-                                        this,
-                                        "Rename Node",
-                                        "Enter new title for node:",
-                                        QLineEdit::Normal,
-                                        QString::fromStdString(hitNode->getTitle()),
-                                        &ok
-                                    );
-                                    if (ok && !newTitle.isEmpty()) {
-                                        hitNode->setTitle(newTitle.toStdString());
-                                        hitNode->markDirty();
-                                        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                                        emit statusMessageChanged("Renamed node to: " + newTitle);
-                                    }
-                                    return;
+                                return;
+                            }
+                            case 7: { // Clear 🗑
+                                hitNode->setContentText("");
+                                hitNode->setImagePathA("");
+                                hitNode->setImagePathB("");
+                                hitNode->setOutputImagePath("");
+                                hitNode->markDirty();
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                emit statusMessageChanged("Cleared node content");
+                                return;
+                            }
+                            case 8: { // Rename ✏
+                                bool ok = false;
+                                QString newTitle = QInputDialog::getText(
+                                    this, "Rename Node", "Enter new title for node:", QLineEdit::Normal,
+                                    QString::fromStdString(hitNode->getTitle()), &ok);
+                                if (ok && !newTitle.isEmpty()) {
+                                    hitNode->setTitle(newTitle.toStdString());
+                                    hitNode->markDirty();
+                                    m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                                    emit statusMessageChanged("Renamed node to: " + newTitle);
                                 }
-                                case 9: { // Help ?
-                                    emit statusMessageChanged(QString("Node: %1 (%2)").arg(
-                                        QString::fromStdString(hitNode->getTitle()),
-                                        QString::fromStdString(Canvas::NodeEntity::getNodeKindName(hitNode->getKind()))
-                                    ));
-                                    return;
-                                }
+                                return;
+                            }
+                            case 9: { // Help ?
+                                emit statusMessageChanged(
+                                    QString("Node: %1 (%2)")
+                                        .arg(QString::fromStdString(hitNode->getTitle()),
+                                             QString::fromStdString(
+                                                 Canvas::NodeEntity::getNodeKindName(hitNode->getKind()))));
+                                return;
+                            }
                             }
                         }
                     }
@@ -427,11 +451,9 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                     m_draggingInitialPositions.clear();
 
                     auto selected = m_scene.getSelectedEntities();
-                    for (const auto& sEnt : selected) {
-                        m_draggingInitialPositions.push_back({
-                            sEnt->getId(),
-                            Canvas::Point2D{sEnt->getBounds().x, sEnt->getBounds().y}
-                        });
+                    for (const auto &sEnt : selected) {
+                        m_draggingInitialPositions.push_back(
+                            {sEnt->getId(), Canvas::Point2D{sEnt->getBounds().x, sEnt->getBounds().y}});
                     }
                     return;
                 }
@@ -440,13 +462,18 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                 // Check floating image action pill buttons
                 if (hitNode->isImageAreaHovered() && hitNode->getHoveredImageActionBtn() >= 0) {
                     int btn = hitNode->getHoveredImageActionBtn();
-                    std::string imgPath = !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath() : hitNode->getImagePathA();
+                    std::string imgPath = !hitNode->getOutputImagePath().empty()
+                                              ? hitNode->getOutputImagePath()
+                                              : hitNode->getImagePathA();
                     if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
                         if (btn == 0) { // Download / Save
                             QString defName = QFileInfo(QString::fromStdString(imgPath)).fileName();
-                            QString savePath = QFileDialog::getSaveFileName(this, "Save Image", defName, "Images (*.png *.jpg *.webp *.bmp);;All Files (*.*)");
+                            QString savePath = QFileDialog::getSaveFileName(
+                                this, "Save Image", defName,
+                                "Images (*.png *.jpg *.webp *.bmp);;All Files (*.*)");
                             if (!savePath.isEmpty()) {
-                                if (QFile::exists(savePath)) QFile::remove(savePath);
+                                if (QFile::exists(savePath))
+                                    QFile::remove(savePath);
                                 if (QFile::copy(QString::fromStdString(imgPath), savePath)) {
                                     emit statusMessageChanged(QString("Saved image to: %1").arg(savePath));
                                 } else {
@@ -476,21 +503,27 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                 }
 
                 // If clicked inside body with an image, prepare for dragging the image out
-                std::string currImg = !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath() : hitNode->getImagePathA();
+                std::string currImg = !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath()
+                                                                             : hitNode->getImagePathA();
                 if (!currImg.empty() && QFile::exists(QString::fromStdString(currImg))) {
                     m_dragImageStartPos = event->pos();
                     m_dragImageCandidateNodeId = hitNode->getId();
                 }
 
                 if (hitNode->getKind() == Canvas::NodeKind::TextInput) {
-                    if (handleTextInputBodyPress(hitNode, localX, localY, event, worldPos)) return;
+                    if (handleTextInputBodyPress(hitNode, localX, localY, event, worldPos))
+                        return;
                 } else if (hitNode->getKind() == Canvas::NodeKind::ImageEditor) {
-                    if (handleImageEditorBodyPress(hitNode, localX, localY, event, worldPos)) return;
+                    if (handleImageEditorBodyPress(hitNode, localX, localY, event, worldPos))
+                        return;
                 } else if (hitNode->getKind() == Canvas::NodeKind::ImageInput) {
-                    if (handleImageInputBodyPress(hitNode, localX, localY, event, worldPos)) return;
+                    if (handleImageInputBodyPress(hitNode, localX, localY, event, worldPos))
+                        return;
                 } else if (hitNode->getKind() == Canvas::NodeKind::ImageOutput) {
-                    if (handleImageOutputBodyPress(hitNode, localX, localY, event, worldPos)) return;
-                } else if (hitNode->getKind() == Canvas::NodeKind::ImageViewer || hitNode->getKind() == Canvas::NodeKind::ImageInput) {
+                    if (handleImageOutputBodyPress(hitNode, localX, localY, event, worldPos))
+                        return;
+                } else if (hitNode->getKind() == Canvas::NodeKind::ImageViewer ||
+                           hitNode->getKind() == Canvas::NodeKind::ImageInput) {
                     float nw = hitNode->getBounds().width;
                     float nh = hitNode->getBounds().height;
                     QRectF imgBox(10, hdrH + 6.0f, nw - 20.0f, nh - (hdrH + 6.0f) - 10.0f);
@@ -500,7 +533,8 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         if (gallery.size() > 1) {
                             float pillW = 86.0f;
                             float pillH = 20.0f;
-                            QRectF gPill(imgBox.right() - pillW - 8.0f, imgBox.bottom() - pillH - 8.0f, pillW, pillH);
+                            QRectF gPill(imgBox.right() - pillW - 8.0f, imgBox.bottom() - pillH - 8.0f, pillW,
+                                         pillH);
                             if (gPill.contains(localX, localY)) {
                                 if (localX <= gPill.left() + 22.0f) {
                                     hitNode->cycleGallery(-1);
@@ -508,7 +542,9 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                     m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                                     m_imageLoader.queueLoad(hitNode->getId(), hitNode->getImagePathA(), true);
                                     update();
-                                    emit statusMessageChanged(QString("Gallery %1 / %2").arg(hitNode->getGalleryIndex() + 1).arg(gallery.size()));
+                                    emit statusMessageChanged(QString("Gallery %1 / %2")
+                                                                  .arg(hitNode->getGalleryIndex() + 1)
+                                                                  .arg(gallery.size()));
                                     return;
                                 } else if (localX >= gPill.left() + 64.0f) {
                                     hitNode->cycleGallery(1);
@@ -516,7 +552,9 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                     m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                                     m_imageLoader.queueLoad(hitNode->getId(), hitNode->getImagePathA(), true);
                                     update();
-                                    emit statusMessageChanged(QString("Gallery %1 / %2").arg(hitNode->getGalleryIndex() + 1).arg(gallery.size()));
+                                    emit statusMessageChanged(QString("Gallery %1 / %2")
+                                                                  .arg(hitNode->getGalleryIndex() + 1)
+                                                                  .arg(gallery.size()));
                                     return;
                                 }
                             }
@@ -527,7 +565,9 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                         m_clickCandidateImageBox = true;
                         m_clickCandidateNodeId = hitNode->getId();
                         m_clickCandidateMousePos = event->pos();
-                        std::string curImg = !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath() : hitNode->getImagePathA();
+                        std::string curImg = !hitNode->getOutputImagePath().empty()
+                                                 ? hitNode->getOutputImagePath()
+                                                 : hitNode->getImagePathA();
                         if (!curImg.empty() && QFile::exists(QString::fromStdString(curImg))) {
                             m_dragImageStartPos = event->pos();
                             m_dragImageCandidateNodeId = hitNode->getId();
@@ -604,11 +644,9 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                 m_dragStartWorldPos = worldPos;
                 m_draggingInitialPositions.clear();
                 auto selected = m_scene.getSelectedEntities();
-                for (const auto& sEnt : selected) {
-                    m_draggingInitialPositions.push_back({
-                        sEnt->getId(),
-                        Canvas::Point2D{sEnt->getBounds().x, sEnt->getBounds().y}
-                    });
+                for (const auto &sEnt : selected) {
+                    m_draggingInitialPositions.push_back(
+                        {sEnt->getId(), Canvas::Point2D{sEnt->getBounds().x, sEnt->getBounds().y}});
                 }
             }
         } else {
@@ -632,11 +670,12 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
     }
 }
 
-void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
+void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
         float w = static_cast<float>(width());
         float h = static_cast<float>(height());
-        Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()), static_cast<float>(event->pos().y()), w, h);
+        Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()),
+                                                          static_cast<float>(event->pos().y()), w, h);
 
         auto hitEntity = m_scene.hitTest(worldPos.x, worldPos.y);
         if (hitEntity) {
@@ -676,7 +715,8 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
 
                 auto hitField = Canvas::NodeLayout::hitTestTextField(*node, QPointF(localX, localY));
                 if (hitField) {
-                    if (!m_textController.isActive() || m_textController.getActiveNodeId() != node->getId() || m_textController.getActiveFieldKey() != hitField->fieldKey) {
+                    if (!m_textController.isActive() || m_textController.getActiveNodeId() != node->getId() ||
+                        m_textController.getActiveFieldKey() != hitField->fieldKey) {
                         startInNodeTextEdit(node, hitField->fieldKey, QPointF(localX, localY));
                     }
                     m_textController.handleMouseDoubleClick(QPointF(localX, localY));
@@ -684,26 +724,48 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
                 }
 
                 // If double-clicking body of text/note node -> activate inline editor
-                if (node->getKind() == Canvas::NodeKind::TextInput || node->getKind() == Canvas::NodeKind::Note) {
+                if (node->getKind() == Canvas::NodeKind::TextInput ||
+                    node->getKind() == Canvas::NodeKind::Note) {
                     startInlineTextEdit(node);
                     return;
                 }
 
                 if (node->getKind() == Canvas::NodeKind::ImageEditor) {
-                    if(localX>=402) {
-                        const auto& images=node->getEditorOutputImages();const int frame=node->getEditorSelectedOutputIndex();
-                        const auto path=QString::fromStdString(frame>=0 && frame<int(images.size())?images[frame]:(frame==0?node->getOutputImagePath():""));
-                        if(!path.isEmpty()){auto* viewer=new ImageViewerModal(path,this);viewer->setAttribute(Qt::WA_DeleteOnClose);viewer->show();}
-                    } else if(Canvas::EditorCanvasPaging::inputCell(*node,QPointF(localX,localY))>=0) {
-                        if(Canvas::EditorCanvasPaging::sourceB(*node)) {
-                            const int index=Canvas::EditorCanvasPaging::inputCell(*node,QPointF(localX,localY));const auto& inputs=Canvas::EditorCanvasPaging::inputs(*node);
-                            const auto path=QString::fromStdString(index<int(inputs.size())?inputs[index]:(index==0?node->getImagePathB():""));
-                            if(!path.isEmpty()){auto* viewer=new ImageViewerModal(path,this);viewer->setAttribute(Qt::WA_DeleteOnClose);viewer->show();}
-                        } else openImageEditorForNode(node);
-                    } else openNodeInspector(node);
+                    if (localX >= 402) {
+                        const auto &images = node->getEditorOutputImages();
+                        const int frame = node->getEditorSelectedOutputIndex();
+                        const auto path =
+                            QString::fromStdString(frame >= 0 && frame < int(images.size())
+                                                       ? images[frame]
+                                                       : (frame == 0 ? node->getOutputImagePath() : ""));
+                        if (!path.isEmpty()) {
+                            auto *viewer = new ImageViewerModal(path, this);
+                            viewer->setAttribute(Qt::WA_DeleteOnClose);
+                            viewer->show();
+                        }
+                    } else if (Canvas::EditorCanvasPaging::inputCell(*node, QPointF(localX, localY)) >= 0) {
+                        if (Canvas::EditorCanvasPaging::sourceB(*node)) {
+                            const int index =
+                                Canvas::EditorCanvasPaging::inputCell(*node, QPointF(localX, localY));
+                            const auto &inputs = Canvas::EditorCanvasPaging::inputs(*node);
+                            const auto path = QString::fromStdString(
+                                index < int(inputs.size()) ? inputs[index]
+                                                           : (index == 0 ? node->getImagePathB() : ""));
+                            if (!path.isEmpty()) {
+                                auto *viewer = new ImageViewerModal(path, this);
+                                viewer->setAttribute(Qt::WA_DeleteOnClose);
+                                viewer->show();
+                            }
+                        } else
+                            openImageEditorForNode(node);
+                    } else
+                        openNodeInspector(node);
                     return;
-                } else if (node->getKind() == Canvas::NodeKind::ImageViewer || node->getKind() == Canvas::NodeKind::ImageInput || node->getKind() == Canvas::NodeKind::MediaViewer) {
-                    if (!node->getImagePathA().empty() && QFile::exists(QString::fromStdString(node->getImagePathA()))) {
+                } else if (node->getKind() == Canvas::NodeKind::ImageViewer ||
+                           node->getKind() == Canvas::NodeKind::ImageInput ||
+                           node->getKind() == Canvas::NodeKind::MediaViewer) {
+                    if (!node->getImagePathA().empty() &&
+                        QFile::exists(QString::fromStdString(node->getImagePathA()))) {
                         openImageViewerForNode(node);
                         return;
                     }
@@ -719,7 +781,7 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
 
             auto img = std::dynamic_pointer_cast<Canvas::ImageEntity>(hitEntity);
             if (img && !img->getFilePath().empty()) {
-                auto* dlg = new ImageViewerModal(QString::fromStdString(img->getFilePath()), this);
+                auto *dlg = new ImageViewerModal(QString::fromStdString(img->getFilePath()), this);
                 dlg->show();
                 dlg->raise();
                 dlg->activateWindow();

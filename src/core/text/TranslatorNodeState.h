@@ -11,7 +11,8 @@ namespace Canvas {
 class NodeEntity;
 }
 
-namespace Core { namespace Text {
+namespace Core {
+namespace Text {
 struct TranslatorLanguage {
     std::string code;
     std::string name;
@@ -27,15 +28,16 @@ struct TranslatorNodeState {
     bool isTranslating{false};
 
     QJsonObject toJson() const;
-    static TranslatorNodeState fromJson(const QJsonObject& obj);
+    static TranslatorNodeState fromJson(const QJsonObject &obj);
     std::string toJsonString(bool compact = true) const;
-    static TranslatorNodeState fromJsonString(const std::string& jsonStr);
+    static TranslatorNodeState fromJsonString(const std::string &jsonStr);
 
-    static TranslatorNodeState fromNode(const Canvas::NodeEntity& node);
-    void saveToNode(Canvas::NodeEntity& node) const;
+    static TranslatorNodeState fromNode(const Canvas::NodeEntity &node);
+    void saveToNode(Canvas::NodeEntity &node) const;
 
-    static const std::vector<TranslatorLanguage>& getSupportedLanguages();
-    static const TranslatorLanguage* findLanguage(const std::string& code);
-    static std::string getNextLanguageCode(const std::string& currentCode);
+    static const std::vector<TranslatorLanguage> &getSupportedLanguages();
+    static const TranslatorLanguage *findLanguage(const std::string &code);
+    static std::string getNextLanguageCode(const std::string &currentCode);
 };
-}}
+} // namespace Text
+} // namespace Core

@@ -2,17 +2,19 @@
 
 namespace UI {
 
-void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
+void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
     float w = static_cast<float>(width());
     float h = static_cast<float>(height());
-    Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()), static_cast<float>(event->pos().y()), w, h);
+    Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()),
+                                                      static_cast<float>(event->pos().y()), w, h);
 
     if (m_isOrbiting3D && (event->buttons() & Qt::LeftButton)) {
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_orbitingNodeId));
         if (node) {
             QPoint diff = event->pos() - m_orbitStartMousePos;
             float newYaw = m_orbitInitialYaw + static_cast<float>(diff.x()) * 0.75f;
-            float newPitch = std::clamp(m_orbitInitialPitch + static_cast<float>(diff.y()) * 0.75f, -85.0f, 85.0f);
+            float newPitch =
+                std::clamp(m_orbitInitialPitch + static_cast<float>(diff.y()) * 0.75f, -85.0f, 85.0f);
             node->setProperty("threed_yaw", std::to_string(newYaw));
             node->setProperty("threed_pitch", std::to_string(newPitch));
             node->markDirty();
@@ -47,17 +49,29 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
 
             auto candNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(dragNodeId));
             if (candNode) {
-                std::string imgPath = !candNode->getOutputImagePath().empty() ? candNode->getOutputImagePath() : candNode->getImagePathA();
-                if(candNode->getKind()==Canvas::NodeKind::ImageEditor) {
-                    const auto bank=candNode->getProperty("editor_drag_source","output");
-                    const auto& images=bank=="output"?candNode->getEditorOutputImages():(bank=="B"?candNode->getEditorInputImagesB():candNode->getEditorInputImages());
-                    const int index=bank=="output"?candNode->getEditorSelectedOutputIndex():(bank=="B"?QString::fromStdString(candNode->getProperty("editor_selected_b_index","0")).toInt():candNode->getSelectedSourceFrameIndex());
-                    imgPath=index>=0 && index<int(images.size())?images[index]:"";
-                    if(imgPath.empty() && index==0)imgPath=bank=="output"?candNode->getOutputImagePath():(bank=="B"?candNode->getImagePathB():candNode->getImagePathA());
+                std::string imgPath = !candNode->getOutputImagePath().empty() ? candNode->getOutputImagePath()
+                                                                              : candNode->getImagePathA();
+                if (candNode->getKind() == Canvas::NodeKind::ImageEditor) {
+                    const auto bank = candNode->getProperty("editor_drag_source", "output");
+                    const auto &images = bank == "output" ? candNode->getEditorOutputImages()
+                                                          : (bank == "B" ? candNode->getEditorInputImagesB()
+                                                                         : candNode->getEditorInputImages());
+                    const int index =
+                        bank == "output"
+                            ? candNode->getEditorSelectedOutputIndex()
+                            : (bank == "B" ? QString::fromStdString(
+                                                 candNode->getProperty("editor_selected_b_index", "0"))
+                                                 .toInt()
+                                           : candNode->getSelectedSourceFrameIndex());
+                    imgPath = index >= 0 && index < int(images.size()) ? images[index] : "";
+                    if (imgPath.empty() && index == 0)
+                        imgPath = bank == "output"
+                                      ? candNode->getOutputImagePath()
+                                      : (bank == "B" ? candNode->getImagePathB() : candNode->getImagePathA());
                 }
                 if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
-                    auto* drag = new QDrag(this);
-                    auto* mimeData = new QMimeData();
+                    auto *drag = new QDrag(this);
+                    auto *mimeData = new QMimeData();
 
                     QList<QUrl> urls;
                     urls.append(QUrl::fromLocalFile(QString::fromStdString(imgPath)));
@@ -67,7 +81,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
                     QImage fullImg(QString::fromStdString(imgPath));
                     if (!fullImg.isNull()) {
                         mimeData->setImageData(fullImg);
-                        QImage preview = fullImg.scaled(100, 100, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                        QImage preview =
+                            fullImg.scaled(100, 100, Qt::KeepAspectRatio, Qt::SmoothTransformation);
                         drag->setPixmap(QPixmap::fromImage(preview));
                         drag->setHotSpot(QPoint(preview.width() / 2, preview.height() / 2));
                     }
@@ -80,7 +95,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         }
     }
 
-    if (m_isDraggingEntities && (event->pos() - m_clickCandidateMousePos).manhattanLength() >= QApplication::startDragDistance()) {
+    if (m_isDraggingEntities &&
+        (event->pos() - m_clickCandidateMousePos).manhattanLength() >= QApplication::startDragDistance()) {
         m_clickCandidateImageBox = false;
         m_clickCandidateNodeId = 0;
     }
@@ -124,14 +140,15 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         Canvas::ConnectionId hitCid = hitConn ? hitConn->getId() : 0;
 
         if (m_hoveredConnectionId != hitCid) {
-            for (const auto& [cid, conn] : m_scene.getAllConnections()) {
+            for (const auto &[cid, conn] : m_scene.getAllConnections()) {
                 conn->setHovered(cid == hitCid);
             }
             m_hoveredConnectionId = hitCid;
         }
 
         if (hitCid != 0) {
-            StyledTooltip::showTooltip("Sever Connection", event->globalPosition().toPoint(), TooltipPlacement::AboveCursor, "Click to Cut");
+            StyledTooltip::showTooltip("Sever Connection", event->globalPosition().toPoint(),
+                                       TooltipPlacement::AboveCursor, "Click to Cut");
             setCursor(Qt::PointingHandCursor);
         } else {
             StyledTooltip::hideCanvasTooltip();
@@ -140,7 +157,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         m_lastMousePos = event->pos();
         return;
     } else if (m_hoveredConnectionId != 0) {
-        for (const auto& [cid, conn] : m_scene.getAllConnections()) {
+        for (const auto &[cid, conn] : m_scene.getAllConnections()) {
             conn->setHovered(false);
         }
         m_hoveredConnectionId = 0;
@@ -153,18 +170,19 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
 
         auto startEntity = m_scene.getEntity(m_connectingStartNodeId);
         auto startNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(startEntity);
-        const auto* startPort = startNode ? startNode->findPort(m_connectingStartPortId) : nullptr;
+        const auto *startPort = startNode ? startNode->findPort(m_connectingStartPortId) : nullptr;
 
         // Find candidate compatible input port under cursor to highlight and magnetic-snap
         auto nearby = m_scene.queryInRect(Canvas::Rect{worldPos.x - 40.0f, worldPos.y - 40.0f, 80.0f, 80.0f});
-        for (const auto& ent : nearby) {
+        for (const auto &ent : nearby) {
             if (ent && ent->getId() != m_connectingStartNodeId) {
                 auto targetNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
                 if (targetNode && !targetNode->isCollapsed()) {
-                    const auto* targetPort = targetNode->hitTestPort(worldPos.x, worldPos.y, 22.0f);
+                    const auto *targetPort = targetNode->hitTestPort(worldPos.x, worldPos.y, 22.0f);
                     if (targetPort && targetPort->direction == Canvas::PortDirection::Input) {
                         // Strict type compatibility check
-                        if (startPort && m_scene.canConnect(startNode->getId(), startPort->id, targetNode->getId(), targetPort->id)) {
+                        if (startPort && m_scene.canConnect(startNode->getId(), startPort->id,
+                                                            targetNode->getId(), targetPort->id)) {
                             m_hoveredNodeId = targetNode->getId();
                             m_hoveredPortId = targetPort->id;
                             // Magnetic snap wire to port center
@@ -192,9 +210,18 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         auto ent = m_scene.getEntity(m_resizingNodeId);
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
         if (node) {
-            float minW = (node->getKind() == Canvas::NodeKind::TextInput) ? 380.0f : ((node->getKind() == Canvas::NodeKind::ImageOutput) ? 360.0f : 220.0f);
-            float minH = (node->getKind() == Canvas::NodeKind::TextInput) ? 240.0f : ((node->getKind() == Canvas::NodeKind::ImageOutput) ? 460.0f : (node->getHeaderHeight() + 70.0f));
-            if(node->getKind()==Canvas::NodeKind::ImageEditor) {minW=1040.0f;minH=700.0f;}
+            float minW = (node->getKind() == Canvas::NodeKind::TextInput)
+                             ? 380.0f
+                             : ((node->getKind() == Canvas::NodeKind::ImageOutput) ? 360.0f : 220.0f);
+            float minH = (node->getKind() == Canvas::NodeKind::TextInput)
+                             ? 240.0f
+                             : ((node->getKind() == Canvas::NodeKind::ImageOutput)
+                                    ? 460.0f
+                                    : (node->getHeaderHeight() + 70.0f));
+            if (node->getKind() == Canvas::NodeKind::ImageEditor) {
+                minW = 1040.0f;
+                minH = 700.0f;
+            }
             float newW = std::max(minW, m_resizeInitialBounds.width + dx);
             float newH = std::max(minH, m_resizeInitialBounds.height + dy);
 
@@ -230,20 +257,24 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
                 nx = std::clamp(nx + dx, 0.0f, 1.0f - nw);
                 ny = std::clamp(ny + dy, 0.0f, 1.0f - nh);
             } else {
-                if (m_draggingCropHandle == 0 || m_draggingCropHandle == 3 || m_draggingCropHandle == 6) { // Left (NW, SW, W)
+                if (m_draggingCropHandle == 0 || m_draggingCropHandle == 3 ||
+                    m_draggingCropHandle == 6) { // Left (NW, SW, W)
                     float newX = std::clamp(nx + dx, 0.0f, nx + nw - 0.05f);
                     nw += nx - newX;
                     nx = newX;
                 }
-                if (m_draggingCropHandle == 1 || m_draggingCropHandle == 2 || m_draggingCropHandle == 7) { // Right (NE, SE, E)
+                if (m_draggingCropHandle == 1 || m_draggingCropHandle == 2 ||
+                    m_draggingCropHandle == 7) { // Right (NE, SE, E)
                     nw = std::clamp(nw + dx, 0.05f, 1.0f - nx);
                 }
-                if (m_draggingCropHandle == 0 || m_draggingCropHandle == 1 || m_draggingCropHandle == 4) { // Top (NW, NE, N)
+                if (m_draggingCropHandle == 0 || m_draggingCropHandle == 1 ||
+                    m_draggingCropHandle == 4) { // Top (NW, NE, N)
                     float newY = std::clamp(ny + dy, 0.0f, ny + nh - 0.05f);
                     nh += ny - newY;
                     ny = newY;
                 }
-                if (m_draggingCropHandle == 2 || m_draggingCropHandle == 3 || m_draggingCropHandle == 5) { // Bottom (SE, SW, S)
+                if (m_draggingCropHandle == 2 || m_draggingCropHandle == 3 ||
+                    m_draggingCropHandle == 5) { // Bottom (SE, SW, S)
                     nh = std::clamp(nh + dy, 0.05f, 1.0f - ny);
                 }
             }
@@ -287,15 +318,16 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
                     float snapDeltaY = 0.0f;
                     Rendering::SmartGuide bestGuideY;
 
-                    float myPointsX[3] = { curTargetX, curTargetX + targetW * 0.5f, curTargetX + targetW };
-                    float myPointsY[3] = { curTargetY, curTargetY + targetH * 0.5f, curTargetY + targetH };
+                    float myPointsX[3] = {curTargetX, curTargetX + targetW * 0.5f, curTargetX + targetW};
+                    float myPointsY[3] = {curTargetY, curTargetY + targetH * 0.5f, curTargetY + targetH};
 
-                    for (const auto& [otherId, otherEnt] : m_scene.getAllEntities()) {
-                        if (otherId == draggedEnt->getId() || !otherEnt) continue;
-                        const Canvas::Rect& ob = otherEnt->getBounds();
+                    for (const auto &[otherId, otherEnt] : m_scene.getAllEntities()) {
+                        if (otherId == draggedEnt->getId() || !otherEnt)
+                            continue;
+                        const Canvas::Rect &ob = otherEnt->getBounds();
 
-                        float otherPointsX[3] = { ob.x, ob.x + ob.width * 0.5f, ob.x + ob.width };
-                        float otherPointsY[3] = { ob.y, ob.y + ob.height * 0.5f, ob.y + ob.height };
+                        float otherPointsX[3] = {ob.x, ob.x + ob.width * 0.5f, ob.x + ob.width};
+                        float otherPointsY[3] = {ob.y, ob.y + ob.height * 0.5f, ob.y + ob.height};
 
                         // Check X alignment
                         for (int i = 0; i < 3; ++i) {
@@ -308,7 +340,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
                                     float guidePos = otherPointsX[j];
                                     float yStart = std::min(curTargetY, ob.y) - 40.0f;
                                     float yEnd = std::max(curTargetY + targetH, ob.y + ob.height) + 40.0f;
-                                    bestGuideX = { true, guidePos, yStart, yEnd };
+                                    bestGuideX = {true, guidePos, yStart, yEnd};
                                 }
                             }
                         }
@@ -324,7 +356,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
                                     float guidePos = otherPointsY[j];
                                     float xStart = std::min(curTargetX, ob.x) - 40.0f;
                                     float xEnd = std::max(curTargetX + targetW, ob.x + ob.width) + 40.0f;
-                                    bestGuideY = { false, guidePos, xStart, xEnd };
+                                    bestGuideY = {false, guidePos, xStart, xEnd};
                                 }
                             }
                         }
@@ -343,11 +375,15 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
                 // Grid snap if not magnetically snapped by smart guides
                 if (m_snapToGrid) {
                     if (!snappedX) {
-                        float finalX = std::round((m_draggingInitialPositions[0].initialPos.x + effectiveDx) / 20.0f) * 20.0f;
+                        float finalX =
+                            std::round((m_draggingInitialPositions[0].initialPos.x + effectiveDx) / 20.0f) *
+                            20.0f;
                         effectiveDx = finalX - m_draggingInitialPositions[0].initialPos.x;
                     }
                     if (!snappedY) {
-                        float finalY = std::round((m_draggingInitialPositions[0].initialPos.y + effectiveDy) / 20.0f) * 20.0f;
+                        float finalY =
+                            std::round((m_draggingInitialPositions[0].initialPos.y + effectiveDy) / 20.0f) *
+                            20.0f;
                         effectiveDy = finalY - m_draggingInitialPositions[0].initialPos.y;
                     }
                 }
@@ -360,7 +396,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
             effectiveDy = finalY - m_draggingInitialPositions[0].initialPos.y;
         }
 
-        for (const auto& item : m_draggingInitialPositions) {
+        for (const auto &item : m_draggingInitialPositions) {
             auto entity = m_scene.getEntity(item.id);
             if (entity) {
                 Canvas::Rect b = entity->getBounds();
@@ -378,12 +414,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         float currX = worldPos.x;
         float currY = worldPos.y;
 
-        m_currentMarqueeWorldRect = Canvas::Rect{
-            std::min(startX, currX),
-            std::min(startY, currY),
-            std::abs(currX - startX),
-            std::abs(currY - startY)
-        };
+        m_currentMarqueeWorldRect = Canvas::Rect{std::min(startX, currX), std::min(startY, currY),
+                                                 std::abs(currX - startX), std::abs(currY - startY)};
 
         bool isAdditive = (event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier));
         m_scene.selectInRect(m_currentMarqueeWorldRect, isAdditive);
@@ -393,8 +425,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
     if (window() && !window()->isMaximized() && !window()->isFullScreen()) {
         QPoint winLocal = window()->mapFromGlobal(event->globalPosition().toPoint());
         const int border = 10;
-        if (winLocal.x() <= border || winLocal.x() >= window()->width() - border ||
-            winLocal.y() <= border || winLocal.y() >= window()->height() - border) {
+        if (winLocal.x() <= border || winLocal.x() >= window()->width() - border || winLocal.y() <= border ||
+            winLocal.y() >= window()->height() - border) {
             m_lastMousePos = event->pos();
             return;
         }
@@ -406,10 +438,10 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
     // 1. Check Ports
     Canvas::EntityId hitPortNodeId = 0;
     std::string hitPortId = "";
-    for (const auto& ent : nearby) {
+    for (const auto &ent : nearby) {
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
         if (node) {
-            const auto* hp = node->hitTestPort(worldPos.x, worldPos.y, 14.0f);
+            const auto *hp = node->hitTestPort(worldPos.x, worldPos.y, 14.0f);
             if (hp) {
                 hitPortNodeId = node->getId();
                 hitPortId = hp->id;
@@ -425,17 +457,20 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
 
         auto targetNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(hitPortNodeId));
         if (targetNode) {
-            const auto* p = targetNode->findPort(hitPortId);
+            const auto *p = targetNode->findPort(hitPortId);
             if (p) {
-                QString typeStr = (p->dataType == Canvas::PortDataType::Image || p->dataType == Canvas::PortDataType::Control) ? "Image" : "Text";
-                QString dirStr = (p->direction == Canvas::PortDirection::Output) ? "Output Port" : "Input Port";
-                QString hintStr = (p->direction == Canvas::PortDirection::Output) ? "Drag to Connect" : (p->isConnected ? "Drag to Disconnect" : "Accepts " + typeStr);
+                QString typeStr = (p->dataType == Canvas::PortDataType::Image ||
+                                   p->dataType == Canvas::PortDataType::Control)
+                                      ? "Image"
+                                      : "Text";
+                QString dirStr =
+                    (p->direction == Canvas::PortDirection::Output) ? "Output Port" : "Input Port";
+                QString hintStr = (p->direction == Canvas::PortDirection::Output)
+                                      ? "Drag to Connect"
+                                      : (p->isConnected ? "Drag to Disconnect" : "Accepts " + typeStr);
                 StyledTooltip::showTooltip(
                     QString("%1: %2 (%3)").arg(dirStr, QString::fromStdString(p->name), typeStr),
-                    event->globalPosition().toPoint(),
-                    TooltipPlacement::AboveCursor,
-                    hintStr
-                );
+                    event->globalPosition().toPoint(), TooltipPlacement::AboveCursor, hintStr);
             }
         }
 
@@ -448,13 +483,13 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
 
     // 2. Check Resize Grip at Bottom-Right Corner
     Canvas::EntityId hitResizeId = 0;
-    for (const auto& ent : nearby) {
+    for (const auto &ent : nearby) {
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
         if (node && !node->isCollapsed() && node->getKind() != Canvas::NodeKind::RerouteDot) {
             float rx = node->getBounds().x + node->getBounds().width;
             float ry = node->getBounds().y + node->getBounds().height;
-            if (worldPos.x >= rx - 18.0f && worldPos.x <= rx + 4.0f &&
-                worldPos.y >= ry - 18.0f && worldPos.y <= ry + 4.0f) {
+            if (worldPos.x >= rx - 18.0f && worldPos.x <= rx + 4.0f && worldPos.y >= ry - 18.0f &&
+                worldPos.y <= ry + 4.0f) {
                 hitResizeId = node->getId();
                 break;
             }
@@ -463,14 +498,16 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
 
     if (m_hoveredResizeNodeId != hitResizeId) {
         if (m_hoveredResizeNodeId != 0) {
-            auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredResizeNodeId));
+            auto prevNode =
+                std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredResizeNodeId));
             if (prevNode) {
                 prevNode->setResizeGripHovered(false);
             }
         }
         m_hoveredResizeNodeId = hitResizeId;
         if (m_hoveredResizeNodeId != 0) {
-            auto currNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredResizeNodeId));
+            auto currNode =
+                std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredResizeNodeId));
             if (currNode) {
                 currNode->setResizeGripHovered(true);
             }
@@ -479,7 +516,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
     }
 
     if (hitResizeId != 0) {
-        StyledTooltip::showTooltip("Resize Node", event->globalPosition().toPoint(), TooltipPlacement::AboveCursor, "Drag Corner");
+        StyledTooltip::showTooltip("Resize Node", event->globalPosition().toPoint(),
+                                   TooltipPlacement::AboveCursor, "Drag Corner");
         setCursor(Qt::SizeFDiagCursor); // Resize diagonal cursor
         m_lastMousePos = event->pos();
         return;
@@ -514,8 +552,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
                     hitHeaderNodeId = node->getId();
                     hitHeaderBtn = 11;
                     setCursor(Qt::PointingHandCursor);
-                }
-                else {
+                } else {
                     // Check Right Action Buttons (0..9) (20px pitch)
                     bool foundBtn = false;
                     for (int i = 0; i < 10; ++i) {
@@ -546,7 +583,9 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
                     } else {
                         setCursor(Qt::IBeamCursor);
                     }
-                } else if (node->getKind() == Canvas::NodeKind::ImageOutput || node->getKind() == Canvas::NodeKind::ImageViewer || node->getKind() == Canvas::NodeKind::ImageInput) {
+                } else if (node->getKind() == Canvas::NodeKind::ImageOutput ||
+                           node->getKind() == Canvas::NodeKind::ImageViewer ||
+                           node->getKind() == Canvas::NodeKind::ImageInput) {
                     setCursor(Qt::PointingHandCursor);
                 } else {
                     setCursor(Qt::IBeamCursor);
@@ -569,10 +608,12 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
             float hdrH = node->getHeaderHeight();
 
             if (localY > hdrH) {
-                std::string imgPath = !node->getOutputImagePath().empty() ? node->getOutputImagePath() : node->getImagePathA();
+                std::string imgPath =
+                    !node->getOutputImagePath().empty() ? node->getOutputImagePath() : node->getImagePathA();
                 if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
                     QRectF imgBox;
-                    if (node->getKind() == Canvas::NodeKind::ImageViewer || node->getKind() == Canvas::NodeKind::ImageInput) {
+                    if (node->getKind() == Canvas::NodeKind::ImageViewer ||
+                        node->getKind() == Canvas::NodeKind::ImageInput) {
                         imgBox = QRectF(10, hdrH + 6.0f, nw - 20.0f, nh - (hdrH + 6.0f) - 10.0f);
                     } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
                         float contentH = nh - hdrH - 16.0f;
@@ -621,7 +662,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
     // Update Hovered Image Action Bar across nodes
     if (m_hoveredImageNodeId != hitImageNodeId || m_hoveredImageActionBtn != hitImageBtn) {
         if (m_hoveredImageNodeId != 0) {
-            auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredImageNodeId));
+            auto prevNode =
+                std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredImageNodeId));
             if (prevNode) {
                 prevNode->setImageAreaHovered(false);
                 prevNode->setHoveredImageActionBtn(-1);
@@ -631,7 +673,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         m_hoveredImageNodeId = hitImageNodeId;
         m_hoveredImageActionBtn = hitImageBtn;
         if (m_hoveredImageNodeId != 0) {
-            auto currNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredImageNodeId));
+            auto currNode =
+                std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredImageNodeId));
             if (currNode) {
                 currNode->setImageAreaHovered(true);
                 currNode->setHoveredImageActionBtn(hitImageBtn);
@@ -644,7 +687,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
     // Update Hovered Header Button state across nodes & show StyledTooltip
     if (m_hoveredHeaderNodeId != hitHeaderNodeId || m_hoveredHeaderButton != hitHeaderBtn) {
         if (m_hoveredHeaderNodeId != 0) {
-            auto prevNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredHeaderNodeId));
+            auto prevNode =
+                std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredHeaderNodeId));
             if (prevNode) {
                 prevNode->setHoveredHeaderButton(-1);
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(prevNode->getId());
@@ -653,7 +697,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
         m_hoveredHeaderNodeId = hitHeaderNodeId;
         m_hoveredHeaderButton = hitHeaderBtn;
         if (m_hoveredHeaderNodeId != 0) {
-            auto currNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredHeaderNodeId));
+            auto currNode =
+                std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredHeaderNodeId));
             if (currNode) {
                 currNode->setHoveredHeaderButton(hitHeaderBtn);
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(currNode->getId());
@@ -665,25 +710,69 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
     if (hitImageBtn >= 0) {
         QPoint gp = event->globalPosition().toPoint();
         switch (hitImageBtn) {
-            case 0: StyledTooltip::showTooltip("Download Image", gp, TooltipPlacement::AboveCursor, "Save", "Save image to disk"); break;
-            case 1: StyledTooltip::showTooltip("Copy Image", gp, TooltipPlacement::AboveCursor, "Ctrl+C", "Copy image to clipboard"); break;
-            case 2: StyledTooltip::showTooltip("Clear Image", gp, TooltipPlacement::AboveCursor, "Delete", "Remove image from node"); break;
+        case 0:
+            StyledTooltip::showTooltip("Download Image", gp, TooltipPlacement::AboveCursor, "Save",
+                                       "Save image to disk");
+            break;
+        case 1:
+            StyledTooltip::showTooltip("Copy Image", gp, TooltipPlacement::AboveCursor, "Ctrl+C",
+                                       "Copy image to clipboard");
+            break;
+        case 2:
+            StyledTooltip::showTooltip("Clear Image", gp, TooltipPlacement::AboveCursor, "Delete",
+                                       "Remove image from node");
+            break;
         }
     } else if (hitHeaderBtn >= 0) {
         QPoint gp = event->globalPosition().toPoint();
         switch (hitHeaderBtn) {
-            case 10: StyledTooltip::showTooltip("Collapse / Expand Node", gp, TooltipPlacement::AboveCursor, "Click"); break;
-            case 11: StyledTooltip::showTooltip("Pin Node (Always on Top)", gp, TooltipPlacement::AboveCursor, "Click"); break;
-            case 0: StyledTooltip::showTooltip("Close Node", gp, TooltipPlacement::AboveCursor, "Delete", "Remove node from canvas"); break;
-            case 1: StyledTooltip::showTooltip("Detach Mini-App Inspector", gp, TooltipPlacement::AboveCursor, "Popout", "Open node in standalone dialog"); break;
-            case 2: StyledTooltip::showTooltip("Sever All Connections", gp, TooltipPlacement::AboveCursor, "Cut", "Disconnect all wires"); break;
-            case 3: StyledTooltip::showTooltip("Duplicate Node", gp, TooltipPlacement::AboveCursor, "Ctrl+D", "Create copy of node"); break;
-            case 4: StyledTooltip::showTooltip("Duplicate with Content", gp, TooltipPlacement::AboveCursor, "+", "Clone node including prompt and outputs"); break;
-            case 5: StyledTooltip::showTooltip("Copy Node Content", gp, TooltipPlacement::AboveCursor, "Ctrl+C", "Copy prompt/image to clipboard"); break;
-            case 6: StyledTooltip::showTooltip("Paste Clipboard Content", gp, TooltipPlacement::AboveCursor, "Ctrl+V", "Paste text/image into node"); break;
-            case 7: StyledTooltip::showTooltip("Clear Node Content", gp, TooltipPlacement::AboveCursor, "Trash", "Reset prompt and generated images"); break;
-            case 8: StyledTooltip::showTooltip("Rename Node", gp, TooltipPlacement::AboveCursor, "F2", "Edit node title"); break;
-            case 9: StyledTooltip::showTooltip("Node Help & Presets", gp, TooltipPlacement::AboveCursor, "?", "Show parameters and guidance"); break;
+        case 10:
+            StyledTooltip::showTooltip("Collapse / Expand Node", gp, TooltipPlacement::AboveCursor, "Click");
+            break;
+        case 11:
+            StyledTooltip::showTooltip("Pin Node (Always on Top)", gp, TooltipPlacement::AboveCursor,
+                                       "Click");
+            break;
+        case 0:
+            StyledTooltip::showTooltip("Close Node", gp, TooltipPlacement::AboveCursor, "Delete",
+                                       "Remove node from canvas");
+            break;
+        case 1:
+            StyledTooltip::showTooltip("Detach Mini-App Inspector", gp, TooltipPlacement::AboveCursor,
+                                       "Popout", "Open node in standalone dialog");
+            break;
+        case 2:
+            StyledTooltip::showTooltip("Sever All Connections", gp, TooltipPlacement::AboveCursor, "Cut",
+                                       "Disconnect all wires");
+            break;
+        case 3:
+            StyledTooltip::showTooltip("Duplicate Node", gp, TooltipPlacement::AboveCursor, "Ctrl+D",
+                                       "Create copy of node");
+            break;
+        case 4:
+            StyledTooltip::showTooltip("Duplicate with Content", gp, TooltipPlacement::AboveCursor, "+",
+                                       "Clone node including prompt and outputs");
+            break;
+        case 5:
+            StyledTooltip::showTooltip("Copy Node Content", gp, TooltipPlacement::AboveCursor, "Ctrl+C",
+                                       "Copy prompt/image to clipboard");
+            break;
+        case 6:
+            StyledTooltip::showTooltip("Paste Clipboard Content", gp, TooltipPlacement::AboveCursor, "Ctrl+V",
+                                       "Paste text/image into node");
+            break;
+        case 7:
+            StyledTooltip::showTooltip("Clear Node Content", gp, TooltipPlacement::AboveCursor, "Trash",
+                                       "Reset prompt and generated images");
+            break;
+        case 8:
+            StyledTooltip::showTooltip("Rename Node", gp, TooltipPlacement::AboveCursor, "F2",
+                                       "Edit node title");
+            break;
+        case 9:
+            StyledTooltip::showTooltip("Node Help & Presets", gp, TooltipPlacement::AboveCursor, "?",
+                                       "Show parameters and guidance");
+            break;
         }
     } else if (hitPortNodeId == 0 && hitResizeId == 0) {
         StyledTooltip::hideCanvasTooltip();

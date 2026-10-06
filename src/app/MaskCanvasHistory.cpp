@@ -8,7 +8,8 @@ void MaskPaintCanvas::notifyHistory() {
 
 void MaskPaintCanvas::clearMask() {
     finishGesture();
-    if (m_maskImage.isNull()) return;
+    if (m_maskImage.isNull())
+        return;
     rememberSnapshot();
     m_maskImage.fill(Qt::transparent);
     notifyHistory();
@@ -17,7 +18,8 @@ void MaskPaintCanvas::clearMask() {
 
 void MaskPaintCanvas::clearRasterEdits() {
     finishGesture();
-    if (m_rasterEdits.isNull()) return;
+    if (m_rasterEdits.isNull())
+        return;
     rememberSnapshot();
     m_rasterEdits.fill(Qt::transparent);
     notifyHistory();
@@ -35,7 +37,7 @@ MaskPaintCanvas::Snapshot MaskPaintCanvas::takeSnapshot() const {
     return s;
 }
 
-void MaskPaintCanvas::applySnapshot(const Snapshot& s) {
+void MaskPaintCanvas::applySnapshot(const Snapshot &s) {
     m_maskImage = s.mask;
     m_rasterEdits = s.rasterEdits;
     m_imageState = s.imageState;
@@ -50,9 +52,12 @@ void MaskPaintCanvas::trimHistory() {
     const qint64 maskBytes = m_maskImage.sizeInBytes() + m_rasterEdits.sizeInBytes();
     const int count = maskBytes > 0 ? std::clamp(int((128LL * 1024 * 1024) / maskBytes), 2, 16) : 16;
     while (m_undo.size() + m_redo.size() > count) {
-        if (m_undo.size() > 1) m_undo.removeFirst();
-        else if (!m_redo.isEmpty()) m_redo.removeFirst();
-        else break;
+        if (m_undo.size() > 1)
+            m_undo.removeFirst();
+        else if (!m_redo.isEmpty())
+            m_redo.removeFirst();
+        else
+            break;
     }
 }
 
@@ -65,7 +70,8 @@ void MaskPaintCanvas::rememberSnapshot() {
 
 void MaskPaintCanvas::undo() {
     finishGesture();
-    if (m_undo.isEmpty()) return;
+    if (m_undo.isEmpty())
+        return;
     m_redo.push_back(takeSnapshot());
     applySnapshot(m_undo.takeLast());
     notifyHistory();
@@ -73,20 +79,22 @@ void MaskPaintCanvas::undo() {
 
 void MaskPaintCanvas::redo() {
     finishGesture();
-    if (m_redo.isEmpty()) return;
+    if (m_redo.isEmpty())
+        return;
     m_undo.push_back(takeSnapshot());
     applySnapshot(m_redo.takeLast());
     notifyHistory();
 }
 
-void MaskPaintCanvas::setMask(const QImage& mask) {
-    if (mask.isNull() || m_sourceImage.isNull() || mask.size() != m_sourceImage.size()) return;
+void MaskPaintCanvas::setMask(const QImage &mask) {
+    if (mask.isNull() || m_sourceImage.isNull() || mask.size() != m_sourceImage.size())
+        return;
     finishGesture(true);
     m_maskImage = QImage(mask.size(), QImage::Format_ARGB32_Premultiplied);
     const auto rgb = mask.convertToFormat(QImage::Format_RGB32);
     for (int y = 0; y < rgb.height(); ++y) {
-        const auto* source = reinterpret_cast<const QRgb*>(rgb.constScanLine(y));
-        auto* target = reinterpret_cast<QRgb*>(m_maskImage.scanLine(y));
+        const auto *source = reinterpret_cast<const QRgb *>(rgb.constScanLine(y));
+        auto *target = reinterpret_cast<QRgb *>(m_maskImage.scanLine(y));
         for (int x = 0; x < rgb.width(); ++x) {
             const int alpha = qGray(source[x]);
             target[x] = qPremultiply(qRgba(0, 210, 255, alpha));
@@ -98,19 +106,21 @@ void MaskPaintCanvas::setMask(const QImage& mask) {
     update();
 }
 
-void MaskPaintCanvas::setRasterEdits(const QImage& edits) {
-    if (edits.isNull() || m_sourceImage.isNull()) return;
+void MaskPaintCanvas::setRasterEdits(const QImage &edits) {
+    if (edits.isNull() || m_sourceImage.isNull())
+        return;
     finishGesture(true);
     m_rasterEdits = edits.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     update();
 }
 
 QImage MaskPaintCanvas::getMask() const {
-    if (m_maskImage.isNull()) return {};
+    if (m_maskImage.isNull())
+        return {};
     QImage mask(m_maskImage.size(), QImage::Format_RGB32);
     for (int y = 0; y < mask.height(); ++y) {
-        const auto* source = reinterpret_cast<const QRgb*>(m_maskImage.constScanLine(y));
-        auto* row = reinterpret_cast<QRgb*>(mask.scanLine(y));
+        const auto *source = reinterpret_cast<const QRgb *>(m_maskImage.constScanLine(y));
+        auto *row = reinterpret_cast<QRgb *>(mask.scanLine(y));
         for (int x = 0; x < mask.width(); ++x) {
             const int a = qAlpha(source[x]);
             row[x] = qRgb(a, a, a);

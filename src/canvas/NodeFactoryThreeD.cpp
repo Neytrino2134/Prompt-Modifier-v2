@@ -8,13 +8,9 @@
 namespace Canvas {
 
 std::shared_ptr<NodeEntity> NodeFactory::createCharacterCardNode(EntityId id, float x, float y) {
-    auto node = std::make_shared<NodeEntity>(
-        id,
-        NodeKind::CharacterCard,
-        "Character Card",
-        Rect{x, y, 320.0f, 260.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::CharacterCard)
-    );
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::CharacterCard, "Character Card",
+                                             Rect{x, y, 320.0f, 260.0f},
+                                             NodeEntity::getDefaultHeaderColor(NodeKind::CharacterCard));
     node->setContentText("A charismatic protagonist with cybernetic implants");
     node->setProperty("name", "Cyber Hero");
     node->addInputPort("in_avatar", "Avatar Image", PortDataType::Image);
@@ -25,10 +21,9 @@ std::shared_ptr<NodeEntity> NodeFactory::createCharacterCardNode(EntityId id, fl
 }
 
 std::shared_ptr<NodeEntity> NodeFactory::createCharacterGeneratorNode(EntityId id, float x, float y) {
-    auto node = std::make_shared<NodeEntity>(
-        id, NodeKind::CharacterGenerator, "Character Generator", Rect{x, y, 340.0f, 280.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::CharacterGenerator)
-    );
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::CharacterGenerator, "Character Generator",
+                                             Rect{x, y, 340.0f, 280.0f},
+                                             NodeEntity::getDefaultHeaderColor(NodeKind::CharacterGenerator));
     node->setContentText("Generate consistent character sheets with multiple viewpoints");
     node->addInputPort("in_concept", "Concept", PortDataType::Text);
     node->addOutputPort("out_sheet", "Character Sheet", PortDataType::Image);
@@ -36,10 +31,9 @@ std::shared_ptr<NodeEntity> NodeFactory::createCharacterGeneratorNode(EntityId i
 }
 
 std::shared_ptr<NodeEntity> NodeFactory::createCharacterAnalyzerNode(EntityId id, float x, float y) {
-    auto node = std::make_shared<NodeEntity>(
-        id, NodeKind::CharacterAnalyzer, "Character Analyzer", Rect{x, y, 300.0f, 240.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::CharacterAnalyzer)
-    );
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::CharacterAnalyzer, "Character Analyzer",
+                                             Rect{x, y, 300.0f, 240.0f},
+                                             NodeEntity::getDefaultHeaderColor(NodeKind::CharacterAnalyzer));
     node->setContentText("Extracts facial traits, hair color, outfit style and pose");
     node->addInputPort("in_avatar", "Character Image", PortDataType::Image);
     node->addOutputPort("out_traits", "Character Traits", PortDataType::Text);
@@ -47,20 +41,18 @@ std::shared_ptr<NodeEntity> NodeFactory::createCharacterAnalyzerNode(EntityId id
 }
 
 std::shared_ptr<NodeEntity> NodeFactory::createPoseCreatorNode(EntityId id, float x, float y) {
-    auto node = std::make_shared<NodeEntity>(
-        id, NodeKind::PoseCreator, "Pose Creator", Rect{x, y, 300.0f, 260.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::PoseCreator)
-    );
+    auto node =
+        std::make_shared<NodeEntity>(id, NodeKind::PoseCreator, "Pose Creator", Rect{x, y, 300.0f, 260.0f},
+                                     NodeEntity::getDefaultHeaderColor(NodeKind::PoseCreator));
     node->setContentText("ControlNet OpenPose skeletal reference generator");
     node->addOutputPort("out_pose", "Pose Map", PortDataType::Image);
     return node;
 }
 
 std::shared_ptr<NodeEntity> NodeFactory::createThreeDGeneratorNode(EntityId id, float x, float y) {
-    auto node = std::make_shared<NodeEntity>(
-        id, NodeKind::ThreeDGenerator, "3D Generation", Rect{x, y, 420.0f, 480.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::ThreeDGenerator)
-    );
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::ThreeDGenerator, "3D Generation",
+                                             Rect{x, y, 420.0f, 480.0f},
+                                             NodeEntity::getDefaultHeaderColor(NodeKind::ThreeDGenerator));
     node->setContentText("Generate 3D Meshes (.glb) from multiview or image");
     node->setProperty("threed_mode", "multiview_to_3d");
     node->setProperty("threed_model_version", "v2.5-20250123");
@@ -87,10 +79,9 @@ std::shared_ptr<NodeEntity> NodeFactory::createThreeDGeneratorNode(EntityId id, 
 }
 
 std::shared_ptr<NodeEntity> NodeFactory::createThreeDViewerNode(EntityId id, float x, float y) {
-    auto node = std::make_shared<NodeEntity>(
-        id, NodeKind::ThreeDViewer, "3D Viewer", Rect{x, y, 420.0f, 480.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::ThreeDViewer)
-    );
+    auto node =
+        std::make_shared<NodeEntity>(id, NodeKind::ThreeDViewer, "3D Viewer", Rect{x, y, 420.0f, 480.0f},
+                                     NodeEntity::getDefaultHeaderColor(NodeKind::ThreeDViewer));
     node->setContentText("Inspect and render 3D GLB/glTF models in interactive viewport");
     node->setProperty("threed_bg", "#1e293b");
     node->setProperty("threed_auto_rotate", "true");
@@ -110,10 +101,9 @@ std::shared_ptr<NodeEntity> NodeFactory::createThreeDViewerNode(EntityId id, flo
 }
 
 std::shared_ptr<NodeEntity> NodeFactory::createBatchPrepareNode(EntityId id, float x, float y) {
-    auto node = std::make_shared<NodeEntity>(
-        id, NodeKind::BatchPrepare, "Batch Prepare", Rect{x, y, 680.0f, 480.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::BatchPrepare)
-    );
+    auto node =
+        std::make_shared<NodeEntity>(id, NodeKind::BatchPrepare, "Batch Prepare", Rect{x, y, 680.0f, 480.0f},
+                                     NodeEntity::getDefaultHeaderColor(NodeKind::BatchPrepare));
     node->addInputPort("in_image", "Source Image", PortDataType::Image);
     node->addInputPort("in_images", "Batch Images", PortDataType::Any);
     node->addOutputPort("out_front", "Front View", PortDataType::Image);

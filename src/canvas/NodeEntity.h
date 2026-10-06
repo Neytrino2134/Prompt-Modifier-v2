@@ -12,37 +12,55 @@
 
 namespace Canvas {
 
-
-
 class NodeEntity : public CanvasEntity {
-public:
-    NodeEntity(
-        EntityId id,
-        NodeKind kind,
-        const std::string& title,
-        const Rect& bounds,
-        const DirectX::XMFLOAT4& headerColor = {0.15f, 0.45f, 0.85f, 1.0f}
-    );
+  public:
+    NodeEntity(EntityId id, NodeKind kind, const std::string &title, const Rect &bounds,
+               const DirectX::XMFLOAT4 &headerColor = {0.15f, 0.45f, 0.85f, 1.0f});
 
-    NodeKind getKind() const { return m_kind; }
-    void setKind(NodeKind kind) { m_kind = kind; }
+    NodeKind getKind() const {
+        return m_kind;
+    }
+    void setKind(NodeKind kind) {
+        m_kind = kind;
+    }
 
-    const std::string& getSubtitle() const { return m_subtitle; }
-    void setSubtitle(const std::string& sub) { m_subtitle = sub; }
+    const std::string &getSubtitle() const {
+        return m_subtitle;
+    }
+    void setSubtitle(const std::string &sub) {
+        m_subtitle = sub;
+    }
 
-    const DirectX::XMFLOAT4& getHeaderColor() const { return m_headerColor; }
-    void setHeaderColor(const DirectX::XMFLOAT4& col) { m_headerColor = col; }
+    const DirectX::XMFLOAT4 &getHeaderColor() const {
+        return m_headerColor;
+    }
+    void setHeaderColor(const DirectX::XMFLOAT4 &col) {
+        m_headerColor = col;
+    }
 
-    float getHeaderHeight() const { return m_headerHeight; }
-    void setHeaderHeight(float h) { m_headerHeight = h; }
+    float getHeaderHeight() const {
+        return m_headerHeight;
+    }
+    void setHeaderHeight(float h) {
+        m_headerHeight = h;
+    }
 
-    bool isCollapsed() const { return m_isCollapsed; }
+    bool isCollapsed() const {
+        return m_isCollapsed;
+    }
     void setCollapsed(bool col);
 
-    bool isPinned() const { return m_isPinned; }
-    void setPinned(bool pin) { m_isPinned = pin; markDirty(); }
+    bool isPinned() const {
+        return m_isPinned;
+    }
+    void setPinned(bool pin) {
+        m_isPinned = pin;
+        markDirty();
+    }
 
-    bool isResizeGripHovered() const { return m_isResizeGripHovered; }
+    bool isResizeGripHovered() const {
+        return m_isResizeGripHovered;
+    }
     void setResizeGripHovered(bool hovered) {
         if (m_isResizeGripHovered != hovered) {
             m_isResizeGripHovered = hovered;
@@ -50,7 +68,9 @@ public:
         }
     }
 
-    bool isTextEditing() const { return m_isTextEditing; }
+    bool isTextEditing() const {
+        return m_isTextEditing;
+    }
     void setTextEditing(bool editing) {
         if (m_isTextEditing != editing) {
             m_isTextEditing = editing;
@@ -59,68 +79,154 @@ public:
     }
 
     // Port management
-    void addInputPort(const std::string& portId, const std::string& name, PortDataType type);
-    void addOutputPort(const std::string& portId, const std::string& name, PortDataType type);
+    void addInputPort(const std::string &portId, const std::string &name, PortDataType type);
+    void addOutputPort(const std::string &portId, const std::string &name, PortDataType type);
 
-    const std::vector<NodePort>& getInputPorts() const { return m_inputPorts; }
-    const std::vector<NodePort>& getOutputPorts() const { return m_outputPorts; }
+    const std::vector<NodePort> &getInputPorts() const {
+        return m_inputPorts;
+    }
+    const std::vector<NodePort> &getOutputPorts() const {
+        return m_outputPorts;
+    }
 
-    NodePort* findPort(const std::string& portId);
-    const NodePort* findPort(const std::string& portId) const;
+    NodePort *findPort(const std::string &portId);
+    const NodePort *findPort(const std::string &portId) const;
 
-    Point2D getPortWorldPosition(const std::string& portId) const;
-    const NodePort* hitTestPort(float worldX, float worldY, float hitRadius = 18.0f) const;
+    Point2D getPortWorldPosition(const std::string &portId) const;
+    const NodePort *hitTestPort(float worldX, float worldY, float hitRadius = 18.0f) const;
 
     // Node content state & data storage
-    const std::string& getContentText() const { return m_contentText; }
-    void setContentText(const std::string& text) { if(m_contentText != text) { m_contentText = text; markDirty(); } }
-
-    const std::string& getImagePathA() const { return m_imagePathA; }
-    void setImagePathA(const std::string& path) { if(m_imagePathA != path) { m_imagePathA = path; markDirty(); } }
-
-    const std::string& getImagePathB() const { return m_imagePathB; }
-    void setImagePathB(const std::string& path) { if(m_imagePathB != path) { m_imagePathB = path; markDirty(); } }
-
-    const std::string& getOutputImagePath() const { return m_outputImagePath; }
-    void setOutputImagePath(const std::string& path) { if(m_outputImagePath != path) { m_outputImagePath = path; markDirty(); } }
-
-    const std::string& getAspectRatio() const { return m_aspectRatio; }
-    void setAspectRatio(const std::string& ar) { if(m_aspectRatio != ar) { m_aspectRatio = ar; markDirty(); } }
-
-    const std::string& getResolution() const { return m_resolution; }
-    void setResolution(const std::string& res) { if(m_resolution != res) { m_resolution = res; markDirty(); } }
-
-    const std::string& getModel() const { return m_model; }
-    void setModel(const std::string& model) { if(m_model != model) { m_model = model; markDirty(); } }
-
-    bool isAutoDownload() const { return m_autoDownload; }
-    void setAutoDownload(bool val) { m_autoDownload = val; markDirty(); }
-
-    bool isBatchApiMode() const { return m_batchApiMode; }
-    void setBatchApiMode(bool val) { m_batchApiMode = val; markDirty(); }
-
-    bool isGenerating() const { return m_isGenerating; }
-    void setGenerating(bool val) { if(m_isGenerating!=val) {m_isGenerating=val;markDirty();} }
-
-    const std::vector<std::string>& getTags() const { return m_tags; }
-    void setTags(const std::vector<std::string>& tags) { m_tags = tags; }
-    void addTag(const std::string& tag) { m_tags.push_back(tag); }
-
-    const std::vector<std::string>& getHistoryOutputs() const { return m_historyOutputs; }
-    void addHistoryOutput(const std::string& path) { m_historyOutputs.push_back(path); }
-
-    const std::unordered_map<std::string, std::string>& getProperties() const { return m_properties; }
-    void setProperty(const std::string& key, const std::string& val) {
-        auto it=m_properties.find(key);
-        if(it!=m_properties.end() && it->second==val) return;
-        m_properties[key]=val; markDirty();
+    const std::string &getContentText() const {
+        return m_contentText;
     }
-    std::string getProperty(const std::string& key, const std::string& defVal = "") const {
+    void setContentText(const std::string &text) {
+        if (m_contentText != text) {
+            m_contentText = text;
+            markDirty();
+        }
+    }
+
+    const std::string &getImagePathA() const {
+        return m_imagePathA;
+    }
+    void setImagePathA(const std::string &path) {
+        if (m_imagePathA != path) {
+            m_imagePathA = path;
+            markDirty();
+        }
+    }
+
+    const std::string &getImagePathB() const {
+        return m_imagePathB;
+    }
+    void setImagePathB(const std::string &path) {
+        if (m_imagePathB != path) {
+            m_imagePathB = path;
+            markDirty();
+        }
+    }
+
+    const std::string &getOutputImagePath() const {
+        return m_outputImagePath;
+    }
+    void setOutputImagePath(const std::string &path) {
+        if (m_outputImagePath != path) {
+            m_outputImagePath = path;
+            markDirty();
+        }
+    }
+
+    const std::string &getAspectRatio() const {
+        return m_aspectRatio;
+    }
+    void setAspectRatio(const std::string &ar) {
+        if (m_aspectRatio != ar) {
+            m_aspectRatio = ar;
+            markDirty();
+        }
+    }
+
+    const std::string &getResolution() const {
+        return m_resolution;
+    }
+    void setResolution(const std::string &res) {
+        if (m_resolution != res) {
+            m_resolution = res;
+            markDirty();
+        }
+    }
+
+    const std::string &getModel() const {
+        return m_model;
+    }
+    void setModel(const std::string &model) {
+        if (m_model != model) {
+            m_model = model;
+            markDirty();
+        }
+    }
+
+    bool isAutoDownload() const {
+        return m_autoDownload;
+    }
+    void setAutoDownload(bool val) {
+        m_autoDownload = val;
+        markDirty();
+    }
+
+    bool isBatchApiMode() const {
+        return m_batchApiMode;
+    }
+    void setBatchApiMode(bool val) {
+        m_batchApiMode = val;
+        markDirty();
+    }
+
+    bool isGenerating() const {
+        return m_isGenerating;
+    }
+    void setGenerating(bool val) {
+        if (m_isGenerating != val) {
+            m_isGenerating = val;
+            markDirty();
+        }
+    }
+
+    const std::vector<std::string> &getTags() const {
+        return m_tags;
+    }
+    void setTags(const std::vector<std::string> &tags) {
+        m_tags = tags;
+    }
+    void addTag(const std::string &tag) {
+        m_tags.push_back(tag);
+    }
+
+    const std::vector<std::string> &getHistoryOutputs() const {
+        return m_historyOutputs;
+    }
+    void addHistoryOutput(const std::string &path) {
+        m_historyOutputs.push_back(path);
+    }
+
+    const std::unordered_map<std::string, std::string> &getProperties() const {
+        return m_properties;
+    }
+    void setProperty(const std::string &key, const std::string &val) {
+        auto it = m_properties.find(key);
+        if (it != m_properties.end() && it->second == val)
+            return;
+        m_properties[key] = val;
+        markDirty();
+    }
+    std::string getProperty(const std::string &key, const std::string &defVal = "") const {
         auto it = m_properties.find(key);
         return it != m_properties.end() ? it->second : defVal;
     }
 
-    int getHoveredHeaderButton() const { return m_hoveredHeaderButton; }
+    int getHoveredHeaderButton() const {
+        return m_hoveredHeaderButton;
+    }
     void setHoveredHeaderButton(int btn) {
         if (m_hoveredHeaderButton != btn) {
             m_hoveredHeaderButton = btn;
@@ -128,7 +234,9 @@ public:
         }
     }
 
-    bool isImageAreaHovered() const { return m_isImageAreaHovered; }
+    bool isImageAreaHovered() const {
+        return m_isImageAreaHovered;
+    }
     void setImageAreaHovered(bool h) {
         if (m_isImageAreaHovered != h) {
             m_isImageAreaHovered = h;
@@ -136,7 +244,9 @@ public:
         }
     }
 
-    int getHoveredImageActionBtn() const { return m_hoveredImageActionBtn; }
+    int getHoveredImageActionBtn() const {
+        return m_hoveredImageActionBtn;
+    }
     void setHoveredImageActionBtn(int btn) {
         if (m_hoveredImageActionBtn != btn) {
             m_hoveredImageActionBtn = btn;
@@ -154,8 +264,8 @@ public:
         markDirty();
     }
 
-    std::string getImageInputSetting(const std::string& key,const std::string& fallback="") const;
-    void setImageInputSetting(const std::string& key,const std::string& value);
+    std::string getImageInputSetting(const std::string &key, const std::string &fallback = "") const;
+    void setImageInputSetting(const std::string &key, const std::string &value);
     int getGridRows() const {
         std::string v = getImageInputSetting("grid_rows", "2");
         return std::clamp(std::atoi(v.c_str()), 1, 10);
@@ -227,7 +337,7 @@ public:
     std::string getAssetName() const {
         return getProperty("asset_name", "Asset_Name");
     }
-    void setAssetName(const std::string& name) {
+    void setAssetName(const std::string &name) {
         setProperty("asset_name", name.empty() ? "Asset_Name" : name);
         markDirty();
     }
@@ -249,15 +359,33 @@ public:
         markDirty();
     }
 
-    const std::vector<std::string>& getBatchFiles() const { return m_batchFiles; }
-    void setBatchFiles(const std::vector<std::string>& files) { m_batchFiles = files; markDirty(); }
-    void addBatchFile(const std::string& file) { m_batchFiles.push_back(file); markDirty(); }
-    void clearBatchFiles() { m_batchFiles.clear(); markDirty(); }
+    const std::vector<std::string> &getBatchFiles() const {
+        return m_batchFiles;
+    }
+    void setBatchFiles(const std::vector<std::string> &files) {
+        m_batchFiles = files;
+        markDirty();
+    }
+    void addBatchFile(const std::string &file) {
+        m_batchFiles.push_back(file);
+        markDirty();
+    }
+    void clearBatchFiles() {
+        m_batchFiles.clear();
+        markDirty();
+    }
 
-    int getSelectedBatchIndex() const { return m_selectedBatchIndex; }
-    void setSelectedBatchIndex(int idx) { m_selectedBatchIndex = idx; markDirty(); }
+    int getSelectedBatchIndex() const {
+        return m_selectedBatchIndex;
+    }
+    void setSelectedBatchIndex(int idx) {
+        m_selectedBatchIndex = idx;
+        markDirty();
+    }
 
-    int getHoveredSliceIndex() const { return m_hoveredSliceIndex; }
+    int getHoveredSliceIndex() const {
+        return m_hoveredSliceIndex;
+    }
     void setHoveredSliceIndex(int idx) {
         if (m_hoveredSliceIndex != idx) {
             m_hoveredSliceIndex = idx;
@@ -265,8 +393,12 @@ public:
         }
     }
 
-    const std::vector<std::string>& getGeneratedSlicePaths() const { return m_generatedSlicePaths; }
-    void setGeneratedSlicePaths(const std::vector<std::string>& paths) { m_generatedSlicePaths = paths; }
+    const std::vector<std::string> &getGeneratedSlicePaths() const {
+        return m_generatedSlicePaths;
+    }
+    void setGeneratedSlicePaths(const std::vector<std::string> &paths) {
+        m_generatedSlicePaths = paths;
+    }
 
     std::vector<std::pair<QRectF, QString>> computeGridSliceRects() const;
 
@@ -293,26 +425,31 @@ public:
 
     // Multiple Frames Mode (Mode 2) helpers
     std::vector<QRectF> getFrames() const;
-    void setFrames(const std::vector<QRectF>& frames);
+    void setFrames(const std::vector<QRectF> &frames);
     std::vector<FrameItem> getFrameItems() const;
-    void setFrameItems(const std::vector<FrameItem>& items);
-    void addFrame(const QRectF& r);
+    void setFrameItems(const std::vector<FrameItem> &items);
+    void addFrame(const QRectF &r);
     void deleteSelectedFrame();
     void duplicateSelectedFrame();
     void clearAllFrames();
-    int getSelectedFrameIndex() const { return m_selectedFrameIndex; }
-    void setSelectedFrameIndex(int idx) { m_selectedFrameIndex = idx; markDirty(); }
+    int getSelectedFrameIndex() const {
+        return m_selectedFrameIndex;
+    }
+    void setSelectedFrameIndex(int idx) {
+        m_selectedFrameIndex = idx;
+        markDirty();
+    }
     void updateSelectedFrameDimensions(float w, float h);
-    void applyAspectToSelectedFrame(const std::string& aspect);
+    void applyAspectToSelectedFrame(const std::string &aspect);
     void updateSelectedFrameGrid(int cols, int rows);
     void applyFramesPresetLayout(int rows, int cols);
-    void setSelectedFrameName(const std::string& name);
+    void setSelectedFrameName(const std::string &name);
     std::string getSelectedFrameName() const;
     std::vector<std::pair<QRectF, QString>> computeFrameSliceRects() const;
 
     // Grid Selected Cells (Mode 3) helpers
     std::vector<int> getSelectedGridCells() const;
-    void setSelectedGridCells(const std::vector<int>& cells);
+    void setSelectedGridCells(const std::vector<int> &cells);
     bool isGridCellSelected(int cellIndex) const;
     void toggleGridCellSelected(int cellIndex);
     void clearSelectedGridCells();
@@ -321,7 +458,7 @@ public:
     std::string getProvider() const {
         return getProperty("provider", "gemini");
     }
-    void setProvider(const std::string& prov) {
+    void setProvider(const std::string &prov) {
         setProperty("provider", prov);
         markDirty();
     }
@@ -329,7 +466,7 @@ public:
     std::string getQuality() const {
         return getProperty("quality", "high");
     }
-    void setQuality(const std::string& q) {
+    void setQuality(const std::string &q) {
         setProperty("quality", q);
         markDirty();
     }
@@ -337,7 +474,7 @@ public:
     std::string getOutputFormat() const {
         return getProperty("output_format", "png");
     }
-    void setOutputFormat(const std::string& fmt) {
+    void setOutputFormat(const std::string &fmt) {
         setProperty("output_format", fmt);
         markDirty();
     }
@@ -345,7 +482,7 @@ public:
     std::string getCustomPrompt() const {
         return getProperty("custom_prompt", "");
     }
-    void setCustomPrompt(const std::string& p) {
+    void setCustomPrompt(const std::string &p) {
         setProperty("custom_prompt", p);
         markDirty();
     }
@@ -361,8 +498,8 @@ public:
 
     // ImageViewer Multi-Asset & Gallery Support
     std::vector<std::string> getGallerySources() const;
-    void setGallerySources(const std::vector<std::string>& srcs);
-    void addGallerySource(const std::string& src);
+    void setGallerySources(const std::vector<std::string> &srcs);
+    void addGallerySource(const std::string &src);
     int getGalleryIndex() const {
         std::string v = getProperty("gallery_index", "0");
         return std::atoi(v.c_str());
@@ -432,17 +569,44 @@ public:
         markDirty();
     }
 
-    const std::vector<std::string>& getEditorInputImages() const { return m_editorInputImages; }
-    void setEditorInputImages(const std::vector<std::string>& imgs) { m_editorInputImages = imgs; markDirty(); }
-    void addEditorInputImage(const std::string& img) { m_editorInputImages.push_back(img); markDirty(); }
-    void clearEditorInputImages() { m_editorInputImages.clear(); markDirty(); }
+    const std::vector<std::string> &getEditorInputImages() const {
+        return m_editorInputImages;
+    }
+    void setEditorInputImages(const std::vector<std::string> &imgs) {
+        m_editorInputImages = imgs;
+        markDirty();
+    }
+    void addEditorInputImage(const std::string &img) {
+        m_editorInputImages.push_back(img);
+        markDirty();
+    }
+    void clearEditorInputImages() {
+        m_editorInputImages.clear();
+        markDirty();
+    }
 
-    const std::vector<std::string>& getEditorOutputImages() const { return m_editorOutputImages; }
-    const std::vector<std::string>& getEditorInputImagesB() const { return m_editorInputImagesB; }
-    void setEditorInputImagesB(const std::vector<std::string>& imgs) { m_editorInputImagesB=imgs; markDirty(); }
-    void setEditorOutputImages(const std::vector<std::string>& imgs) { m_editorOutputImages = imgs; markDirty(); }
-    void addEditorOutputImage(const std::string& img) { m_editorOutputImages.push_back(img); markDirty(); }
-    void clearEditorOutputImages() { m_editorOutputImages.clear(); markDirty(); }
+    const std::vector<std::string> &getEditorOutputImages() const {
+        return m_editorOutputImages;
+    }
+    const std::vector<std::string> &getEditorInputImagesB() const {
+        return m_editorInputImagesB;
+    }
+    void setEditorInputImagesB(const std::vector<std::string> &imgs) {
+        m_editorInputImagesB = imgs;
+        markDirty();
+    }
+    void setEditorOutputImages(const std::vector<std::string> &imgs) {
+        m_editorOutputImages = imgs;
+        markDirty();
+    }
+    void addEditorOutputImage(const std::string &img) {
+        m_editorOutputImages.push_back(img);
+        markDirty();
+    }
+    void clearEditorOutputImages() {
+        m_editorOutputImages.clear();
+        markDirty();
+    }
 
     bool isEditorInputChecked(int idx) const {
         std::string v = getProperty("editor_in_chk_" + std::to_string(idx), "1");
@@ -486,8 +650,12 @@ public:
         markDirty();
     }
 
-    void markDirty() { m_version++; }
-    uint32_t getVersion() const { return m_version; }
+    void markDirty() {
+        m_version++;
+    }
+    uint32_t getVersion() const {
+        return m_version;
+    }
 
     // Refresh layout of input/output sockets along the sides of the node
     void updatePortLayout();
@@ -495,7 +663,7 @@ public:
     static std::string getNodeKindName(NodeKind kind);
     static DirectX::XMFLOAT4 getDefaultHeaderColor(NodeKind kind);
 
-protected:
+  protected:
     NodeKind m_kind{NodeKind::Custom};
     std::string m_subtitle;
     DirectX::XMFLOAT4 m_headerColor{0.15f, 0.45f, 0.85f, 1.0f};

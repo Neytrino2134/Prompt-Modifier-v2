@@ -8,8 +8,8 @@
 
 namespace Canvas {
 
-void NodeEntity::addInputPort(const std::string& portId, const std::string& name, PortDataType type) {
-    if (auto* existing = findPort(portId)) {
+void NodeEntity::addInputPort(const std::string &portId, const std::string &name, PortDataType type) {
+    if (auto *existing = findPort(portId)) {
         existing->name = name;
         existing->dataType = type;
         return;
@@ -23,8 +23,8 @@ void NodeEntity::addInputPort(const std::string& portId, const std::string& name
     updatePortLayout();
 }
 
-void NodeEntity::addOutputPort(const std::string& portId, const std::string& name, PortDataType type) {
-    if (auto* existing = findPort(portId)) {
+void NodeEntity::addOutputPort(const std::string &portId, const std::string &name, PortDataType type) {
+    if (auto *existing = findPort(portId)) {
         existing->name = name;
         existing->dataType = type;
         return;
@@ -38,22 +38,26 @@ void NodeEntity::addOutputPort(const std::string& portId, const std::string& nam
     updatePortLayout();
 }
 
-NodePort* NodeEntity::findPort(const std::string& portId) {
-    for (auto& p : m_inputPorts) {
-        if (p.id == portId) return &p;
+NodePort *NodeEntity::findPort(const std::string &portId) {
+    for (auto &p : m_inputPorts) {
+        if (p.id == portId)
+            return &p;
     }
-    for (auto& p : m_outputPorts) {
-        if (p.id == portId) return &p;
+    for (auto &p : m_outputPorts) {
+        if (p.id == portId)
+            return &p;
     }
     return nullptr;
 }
 
-const NodePort* NodeEntity::findPort(const std::string& portId) const {
-    for (const auto& p : m_inputPorts) {
-        if (p.id == portId) return &p;
+const NodePort *NodeEntity::findPort(const std::string &portId) const {
+    for (const auto &p : m_inputPorts) {
+        if (p.id == portId)
+            return &p;
     }
-    for (const auto& p : m_outputPorts) {
-        if (p.id == portId) return &p;
+    for (const auto &p : m_outputPorts) {
+        if (p.id == portId)
+            return &p;
     }
     return nullptr;
 }
@@ -82,7 +86,8 @@ void NodeEntity::updatePortLayout() {
 
     // Input ports aligned on the left edge
     if (m_inputPorts.size() == 1) {
-        m_inputPorts[0].localPos = DirectX::XMFLOAT2(0.0f, m_headerHeight + (m_bounds.height - m_headerHeight) * 0.5f);
+        m_inputPorts[0].localPos =
+            DirectX::XMFLOAT2(0.0f, m_headerHeight + (m_bounds.height - m_headerHeight) * 0.5f);
     } else if (m_inputPorts.size() > 1) {
         float availableH = m_bounds.height - m_headerHeight - 24.0f;
         float step = availableH / static_cast<float>(m_inputPorts.size() - 1);
@@ -94,7 +99,8 @@ void NodeEntity::updatePortLayout() {
 
     // Output ports aligned on the right edge
     if (m_outputPorts.size() == 1) {
-        m_outputPorts[0].localPos = DirectX::XMFLOAT2(m_bounds.width, m_headerHeight + (m_bounds.height - m_headerHeight) * 0.5f);
+        m_outputPorts[0].localPos =
+            DirectX::XMFLOAT2(m_bounds.width, m_headerHeight + (m_bounds.height - m_headerHeight) * 0.5f);
     } else if (m_outputPorts.size() > 1) {
         float availableH = m_bounds.height - m_headerHeight - 24.0f;
         float step = availableH / static_cast<float>(m_outputPorts.size() - 1);
@@ -105,19 +111,19 @@ void NodeEntity::updatePortLayout() {
     }
 }
 
-Point2D NodeEntity::getPortWorldPosition(const std::string& portId) const {
-    const NodePort* port = findPort(portId);
+Point2D NodeEntity::getPortWorldPosition(const std::string &portId) const {
+    const NodePort *port = findPort(portId);
     if (!port) {
         return Point2D{m_bounds.x, m_bounds.y};
     }
     return Point2D{m_bounds.x + port->localPos.x, m_bounds.y + port->localPos.y};
 }
 
-const NodePort* NodeEntity::hitTestPort(float worldX, float worldY, float hitRadius) const {
+const NodePort *NodeEntity::hitTestPort(float worldX, float worldY, float hitRadius) const {
     float localX = worldX - m_bounds.x;
     float localY = worldY - m_bounds.y;
 
-    for (const auto& p : m_inputPorts) {
+    for (const auto &p : m_inputPorts) {
         float dx = localX - p.localPos.x;
         float dy = localY - p.localPos.y;
         if (std::sqrt(dx * dx + dy * dy) <= (p.radius + hitRadius)) {
@@ -125,7 +131,7 @@ const NodePort* NodeEntity::hitTestPort(float worldX, float worldY, float hitRad
         }
     }
 
-    for (const auto& p : m_outputPorts) {
+    for (const auto &p : m_outputPorts) {
         float dx = localX - p.localPos.x;
         float dy = localY - p.localPos.y;
         if (std::sqrt(dx * dx + dy * dy) <= (p.radius + hitRadius)) {

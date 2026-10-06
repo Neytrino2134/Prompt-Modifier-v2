@@ -2,13 +2,13 @@
 
 namespace UI {
 
-MaskPaintCanvas::MaskPaintCanvas(QWidget* parent) : QWidget(parent) {
+MaskPaintCanvas::MaskPaintCanvas(QWidget *parent) : QWidget(parent) {
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     updateCursor();
 }
 
-void MaskPaintCanvas::setImage(const QImage& img) {
+void MaskPaintCanvas::setImage(const QImage &img) {
     finishGesture(true);
     m_sourceImage = img;
     m_undo.clear();

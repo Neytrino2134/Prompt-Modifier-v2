@@ -16,7 +16,8 @@
 namespace UI {
 
 void ImageEditorModal::onRemoveObject() {
-    if (!m_paintCanvas || m_isProcessing) return;
+    if (!m_paintCanvas || m_isProcessing)
+        return;
     m_isProcessing = true;
     m_statusLabel->setStyleSheet("color: #38bdf8;");
     m_statusLabel->setText("⚡ Sending image + markings to REMOVE RED objects and KEEP GREEN objects...");
@@ -34,10 +35,13 @@ void ImageEditorModal::onRemoveObject() {
 
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/masks";
     QDir().mkpath(dir);
-    const QString tempMarked = dir + "/obj_remove_" + QUuid::createUuid().toString(QUuid::WithoutBraces) + ".png";
+    const QString tempMarked =
+        dir + "/obj_remove_" + QUuid::createUuid().toString(QUuid::WithoutBraces) + ".png";
     composite.save(tempMarked, "PNG");
 
-    const QString prompt = "Modify the image based on the colored markings: 1. REMOVE objects covered in RED. 2. STRICTLY PRESERVE and do NOT change objects covered in GREEN. Fill the removed red areas naturally to match the surroundings.";
+    const QString prompt = "Modify the image based on the colored markings: 1. REMOVE objects covered in "
+                           "RED. 2. STRICTLY PRESERVE and do NOT change objects covered in GREEN. Fill the "
+                           "removed red areas naturally to match the surroundings.";
 
     Services::ImageRequest request;
     request.images << tempMarked;
@@ -48,13 +52,15 @@ void ImageEditorModal::onRemoveObject() {
     request.nodeTitle = "Image Editor: Remove Object";
 
     QPointer<ImageEditorModal> guard(this);
-    m_taskId = Services::GeminiClient::instance().submitImage(request,
-        [guard, tempMarked](bool success, const QString& path, const QString& error) {
+    m_taskId = Services::GeminiClient::instance().submitImage(
+        request, [guard, tempMarked](bool success, const QString &path, const QString &error) {
             QFile::remove(tempMarked);
-            if (!guard) return;
+            if (!guard)
+                return;
             guard->m_taskId.clear();
             guard->m_isProcessing = false;
-            guard->m_statusLabel->setText(success ? "Object removal complete: " + path : "Removal failed: " + error);
+            guard->m_statusLabel->setText(success ? "Object removal complete: " + path
+                                                  : "Removal failed: " + error);
             if (success) {
                 guard->m_outputPath = path;
                 guard->m_sourcePath = path;
@@ -66,14 +72,16 @@ void ImageEditorModal::onRemoveObject() {
 }
 
 void ImageEditorModal::onRemoveBackground() {
-    if (!m_paintCanvas || m_isProcessing) return;
+    if (!m_paintCanvas || m_isProcessing)
+        return;
     m_isProcessing = true;
     m_statusLabel->setStyleSheet("color: #38bdf8;");
     m_statusLabel->setText("⚡ Sending image to replace background with solid pure black...");
 
     m_paintCanvas->commitStroke();
 
-    const QString prompt = "Replace the background with solid pure black color (#000000). Keep the main subject exactly identical.";
+    const QString prompt = "Replace the background with solid pure black color (#000000). Keep the main "
+                           "subject exactly identical.";
 
     Services::ImageRequest request;
     request.images << m_sourcePath;
@@ -84,12 +92,14 @@ void ImageEditorModal::onRemoveBackground() {
     request.nodeTitle = "Image Editor: Remove Background";
 
     QPointer<ImageEditorModal> guard(this);
-    m_taskId = Services::GeminiClient::instance().submitImage(request,
-        [guard](bool success, const QString& path, const QString& error) {
-            if (!guard) return;
+    m_taskId = Services::GeminiClient::instance().submitImage(
+        request, [guard](bool success, const QString &path, const QString &error) {
+            if (!guard)
+                return;
             guard->m_taskId.clear();
             guard->m_isProcessing = false;
-            guard->m_statusLabel->setText(success ? "Background removal complete: " + path : "Removal failed: " + error);
+            guard->m_statusLabel->setText(success ? "Background removal complete: " + path
+                                                  : "Removal failed: " + error);
             if (success) {
                 guard->m_outputPath = path;
                 guard->m_sourcePath = path;
@@ -107,7 +117,8 @@ void ImageEditorModal::onRequestModification() {
         return;
     }
 
-    if (!m_paintCanvas || m_isProcessing) return;
+    if (!m_paintCanvas || m_isProcessing)
+        return;
     m_isProcessing = true;
     m_statusLabel->setStyleSheet("color: #38bdf8;");
     m_statusLabel->setText("⚡ Requesting image modifications from Gemini engine...");
@@ -136,13 +147,15 @@ void ImageEditorModal::onRequestModification() {
     request.nodeTitle = "Image Editor: Modification";
 
     QPointer<ImageEditorModal> guard(this);
-    m_taskId = Services::GeminiClient::instance().submitImage(request,
-        [guard, tempMarked](bool success, const QString& path, const QString& error) {
+    m_taskId = Services::GeminiClient::instance().submitImage(
+        request, [guard, tempMarked](bool success, const QString &path, const QString &error) {
             QFile::remove(tempMarked);
-            if (!guard) return;
+            if (!guard)
+                return;
             guard->m_taskId.clear();
             guard->m_isProcessing = false;
-            guard->m_statusLabel->setText(success ? "Modification complete: " + path : "Modification failed: " + error);
+            guard->m_statusLabel->setText(success ? "Modification complete: " + path
+                                                  : "Modification failed: " + error);
             if (success) {
                 guard->m_outputPath = path;
                 guard->m_sourcePath = path;
@@ -184,9 +197,10 @@ void ImageEditorModal::onRunInpaint() {
     request.nodeTitle = "Mask Editor";
 
     QPointer<ImageEditorModal> guard(this);
-    m_taskId = Services::GeminiClient::instance().submitImage(request,
-        [guard](bool success, const QString& path, const QString& error) {
-            if (!guard) return;
+    m_taskId = Services::GeminiClient::instance().submitImage(
+        request, [guard](bool success, const QString &path, const QString &error) {
+            if (!guard)
+                return;
             guard->m_taskId.clear();
             guard->m_runInpaintBtn->setEnabled(true);
             guard->m_statusLabel->setText(success ? "Image edited: " + path : "Editing failed: " + error);

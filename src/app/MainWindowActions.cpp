@@ -46,15 +46,12 @@
 #pragma comment(lib, "dwmapi.lib")
 #endif
 
-namespace UI {
+namespace App {
 
 void MainWindow::onImportImages() {
     QStringList files = QFileDialog::getOpenFileNames(
-        this,
-        "Import Images",
-        "",
-        "Image Files (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tiff);;All Files (*.*)"
-    );
+        this, "Import Images", "",
+        "Image Files (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tiff);;All Files (*.*)");
 
     if (!files.isEmpty()) {
         Canvas::Point2D center = m_canvasWidget->getCamera().getPosition();
@@ -63,7 +60,9 @@ void MainWindow::onImportImages() {
 }
 
 void MainWindow::onClearCanvas() {
-    if (QMessageBox::question(this, "Clear Canvas", "Are you sure you want to clear all entities from the canvas?", QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes) {
+    if (QMessageBox::question(this, "Clear Canvas",
+                              "Are you sure you want to clear all entities from the canvas?",
+                              QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes) {
         m_canvasWidget->getScene().clear();
         m_canvasWidget->getCommandHistory().clear();
         m_statusLabel->setText("Canvas cleared.");
@@ -105,7 +104,7 @@ void MainWindow::onSpawnBenchmark(int count) {
 }
 
 void MainWindow::onOpenApiKeySettings() {
-    auto* dlg = new UI::ApiKeyDialog(this);
+    auto *dlg = new UI::ApiKeyDialog(this);
     dlg->setAttribute(Qt::WA_DeleteOnClose);
     dlg->setModal(false);
     dlg->show();
@@ -114,7 +113,7 @@ void MainWindow::onOpenApiKeySettings() {
 }
 
 void MainWindow::onShowHelp() {
-    auto* dlg = new UI::HelpModal(this);
+    auto *dlg = new UI::HelpModal(this);
     dlg->setAttribute(Qt::WA_DeleteOnClose);
     dlg->setModal(false);
     dlg->show();
@@ -123,11 +122,12 @@ void MainWindow::onShowHelp() {
 }
 
 void MainWindow::onExportCanvasImage() {
-    QString path = QFileDialog::getSaveFileName(this, "Export Canvas to High-Res Image", "canvas_export.png", "PNG Image (*.png);;JPEG Image (*.jpg *.jpeg)");
+    QString path = QFileDialog::getSaveFileName(this, "Export Canvas to High-Res Image", "canvas_export.png",
+                                                "PNG Image (*.png);;JPEG Image (*.jpg *.jpeg)");
     if (!path.isEmpty()) {
         m_canvasWidget->exportCanvasToImage(path);
         m_appHeader->showToast("Exported canvas image!", "success");
     }
 }
 
-} // namespace UI
+} // namespace App

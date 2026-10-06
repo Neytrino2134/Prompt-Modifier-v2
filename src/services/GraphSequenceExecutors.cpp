@@ -29,26 +29,29 @@
 
 namespace Services {
 
-void GraphExecutionEngine::executePromptSequenceEditor(NodeExecutionContext& context) {
-    auto& config = context.config;
-    auto& incomingText = context.incomingText;
-    auto& index = context.index;
-    auto& nodeId = context.nodeId;
-    auto& onComplete = context.onComplete;
-    auto& scene = context.scene;
-    auto& title = context.title;
+void GraphExecutionEngine::executePromptSequenceEditor(NodeExecutionContext &context) {
+    auto &upstream = context.upstream;
+    auto &config = context.config;
+    auto &incomingText = context.incomingText;
+    auto &index = context.index;
+    auto &nodeId = context.nodeId;
+    auto &onComplete = context.onComplete;
+    auto &scene = context.scene;
+    auto &title = context.title;
 
     auto seqNode = originNode(scene, nodeId);
-    Core::Sequence::PromptSequenceEditorNodeState state = Core::Sequence::PromptSequenceEditorNodeState::fromNode(*config);
+    Core::Sequence::PromptSequenceEditorNodeState state =
+        Core::Sequence::PromptSequenceEditorNodeState::fromNode(*config);
 
     if (!upstream.empty() && !incomingText.isEmpty()) {
         QStringList lines = incomingText.split('\n', Qt::SkipEmptyParts);
         if (lines.size() > 1) {
             state.sourcePrompts.clear();
             int fNum = 1;
-            for (const auto& line : lines) {
+            for (const auto &line : lines) {
                 QString clean = line.trimmed();
-                if (clean.isEmpty()) continue;
+                if (clean.isEmpty())
+                    continue;
                 Core::Sequence::PromptSequenceItem item;
                 item.frameNumber = fNum++;
                 item.sceneNumber = item.frameNumber;
@@ -58,7 +61,8 @@ void GraphExecutionEngine::executePromptSequenceEditor(NodeExecutionContext& con
         } else {
             state.instruction = incomingText.toStdString();
         }
-        if (seqNode) state.saveToNode(*seqNode);
+        if (seqNode)
+            state.saveToNode(*seqNode);
     }
 
     std::string combined = state.getCombinedSourcePrompts();
@@ -72,19 +76,21 @@ void GraphExecutionEngine::executePromptSequenceEditor(NodeExecutionContext& con
     processNextNode(scene, index + 1, onComplete);
 }
 
-void GraphExecutionEngine::executeImageSequenceGenerator(NodeExecutionContext& context) {
-    auto& config = context.config;
-    auto& incomingImage = context.incomingImage;
-    auto& incomingImages = context.incomingImages;
-    auto& incomingText = context.incomingText;
-    auto& index = context.index;
-    auto& nodeId = context.nodeId;
-    auto& onComplete = context.onComplete;
-    auto& scene = context.scene;
-    auto& title = context.title;
+void GraphExecutionEngine::executeImageSequenceGenerator(NodeExecutionContext &context) {
+    auto &upstream = context.upstream;
+    auto &config = context.config;
+    auto &incomingImage = context.incomingImage;
+    auto &incomingImages = context.incomingImages;
+    auto &incomingText = context.incomingText;
+    auto &index = context.index;
+    auto &nodeId = context.nodeId;
+    auto &onComplete = context.onComplete;
+    auto &scene = context.scene;
+    auto &title = context.title;
 
     auto seqNode = originNode(scene, nodeId);
-    Core::Sequence::ImageSequenceGeneratorNodeState state = Core::Sequence::ImageSequenceGeneratorNodeState::fromNode(*config);
+    Core::Sequence::ImageSequenceGeneratorNodeState state =
+        Core::Sequence::ImageSequenceGeneratorNodeState::fromNode(*config);
 
     if (!upstream.empty()) {
         if (!incomingImages.isEmpty()) {
@@ -118,12 +124,14 @@ void GraphExecutionEngine::executeImageSequenceGenerator(NodeExecutionContext& c
             }
         }
 
-        if (seqNode) state.saveToNode(*seqNode);
+        if (seqNode)
+            state.saveToNode(*seqNode);
     }
 
     auto genPaths = state.getGeneratedImagePaths();
     QStringList qPaths;
-    for (const auto& p : genPaths) qPaths.append(QString::fromStdString(p));
+    for (const auto &p : genPaths)
+        qPaths.append(QString::fromStdString(p));
 
     if (!qPaths.isEmpty()) {
         m_nodeOutputs[nodeId] = PortValue::images(qPaths);
@@ -131,7 +139,8 @@ void GraphExecutionEngine::executeImageSequenceGenerator(NodeExecutionContext& c
     } else {
         m_nodeOutputs[nodeId] = QString::fromStdString(state.frames.empty() ? "" : state.frames[0].prompt);
     }
-    m_portOutputs[{nodeId, "out_prompts"}] = QString::fromStdString(state.frames.empty() ? "" : state.frames[0].prompt);
+    m_portOutputs[{nodeId, "out_prompts"}] =
+        QString::fromStdString(state.frames.empty() ? "" : state.frames[0].prompt);
     m_portOutputs[{nodeId, "out_data"}] = QString::fromStdString(state.toJsonString());
 
     emit stepCompleted(title, true);

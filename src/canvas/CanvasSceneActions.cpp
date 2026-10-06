@@ -8,8 +8,8 @@ void CanvasWidget::frameSelectionOrAll() {
 
     if (!selected.empty()) {
         float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
-        for (const auto& ent : selected) {
-            const Canvas::Rect& b = ent->getBounds();
+        for (const auto &ent : selected) {
+            const Canvas::Rect &b = ent->getBounds();
             minX = std::min(minX, b.left());
             minY = std::min(minY, b.top());
             maxX = std::max(maxX, b.right());
@@ -28,10 +28,12 @@ void CanvasWidget::frameSelectionOrAll() {
 
 void CanvasWidget::deleteSelected() {
     auto selected = m_scene.getSelectedEntities();
-    if (selected.empty()) return;
+    if (selected.empty())
+        return;
 
     size_t count = selected.size();
-    m_commandHistory.executeCommand(std::make_unique<Commands::DeleteEntitiesCommand>(&m_scene, std::move(selected)));
+    m_commandHistory.executeCommand(
+        std::make_unique<Commands::DeleteEntitiesCommand>(&m_scene, std::move(selected)));
     Services::AudioService::instance().playSound(Services::SoundEffect::WireCut);
     emit statusMessageChanged(QString("Deleted %1 entities").arg(count));
 }
@@ -45,7 +47,7 @@ void CanvasWidget::spawnBenchmarkGrid(int count) {
 
 void CanvasWidget::alignSelectedNodes(NodeAlignMode mode) {
     Canvas::alignSelectedEntities(m_scene, m_commandHistory, mode,
-        [this](const QString& message) { emit statusMessageChanged(message); });
+                                  [this](const QString &message) { emit statusMessageChanged(message); });
 }
 
 } // namespace UI

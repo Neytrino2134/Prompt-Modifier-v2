@@ -11,7 +11,8 @@ namespace Canvas {
 class NodeEntity;
 }
 
-namespace Core { namespace Text {
+namespace Core {
+namespace Text {
 struct PromptProcessorNodeState {
     std::string inputPrompt;
     std::string prompt; // Enhanced result prompt
@@ -21,13 +22,14 @@ struct PromptProcessorNodeState {
     bool isEnhancing{false};
 
     QJsonObject toJson() const;
-    static PromptProcessorNodeState fromJson(const QJsonObject& obj);
+    static PromptProcessorNodeState fromJson(const QJsonObject &obj);
     std::string toJsonString(bool compact = true) const;
-    static PromptProcessorNodeState fromJsonString(const std::string& jsonStr);
+    static PromptProcessorNodeState fromJsonString(const std::string &jsonStr);
 
-    static PromptProcessorNodeState fromNode(const Canvas::NodeEntity& node);
-    void saveToNode(Canvas::NodeEntity& node) const;
+    static PromptProcessorNodeState fromNode(const Canvas::NodeEntity &node);
+    void saveToNode(Canvas::NodeEntity &node) const;
 
-    static std::string getRandomWord(const std::string& lang = "en");
+    static std::string getRandomWord(const std::string &lang = "en");
 };
-}}
+} // namespace Text
+} // namespace Core

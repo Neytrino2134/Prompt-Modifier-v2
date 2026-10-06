@@ -11,9 +11,7 @@ namespace Canvas {
 
 const std::string CanvasTextController::s_emptyString = "";
 
-CanvasTextController::CanvasTextController(QObject* parent)
-    : QObject(parent)
-{
+CanvasTextController::CanvasTextController(QObject *parent) : QObject(parent) {
     connect(&m_blinkTimer, &QTimer::timeout, this, &CanvasTextController::onBlinkTimeout);
 }
 
@@ -21,25 +19,24 @@ CanvasTextController::~CanvasTextController() {
     m_blinkTimer.stop();
 }
 
-bool CanvasTextController::startEditing(
-    CanvasScene& scene,
-    EntityId nodeId,
-    const std::string& fieldKey,
-    const QPointF& clickPosInNode
-) {
+bool CanvasTextController::startEditing(CanvasScene &scene, EntityId nodeId, const std::string &fieldKey,
+                                        const QPointF &clickPosInNode) {
     auto entity = scene.getEntity(nodeId);
     auto node = std::dynamic_pointer_cast<NodeEntity>(entity);
-    if (!node || node->isCollapsed()) return false;
+    if (!node || node->isCollapsed())
+        return false;
 
     auto fieldOpt = NodeLayout::findTextField(*node, fieldKey);
-    if (!fieldOpt) return false;
+    if (!fieldOpt)
+        return false;
 
     if (m_session && (m_session->nodeId != nodeId || m_session->fieldKey != fieldKey)) {
         finishEditing(scene);
     }
 
     ActiveTextSession s;
-    s.sceneLifetime=scene.lifetime();s.node=node;
+    s.sceneLifetime = scene.lifetime();
+    s.node = node;
     s.nodeId = nodeId;
     s.fieldKey = fieldKey;
     s.spec = *fieldOpt;
@@ -141,19 +138,21 @@ bool CanvasTextController::startEditing(
     return true;
 }
 
-void CanvasTextController::finishEditing(CanvasScene& scene) {
-    if (!m_session) return;
+void CanvasTextController::finishEditing(CanvasScene &scene) {
+    if (!m_session)
+        return;
 
     EntityId nid = m_session->nodeId;
     std::string fkey = m_session->fieldKey;
 
-    const auto editedNode=m_session->node.lock();
+    const auto editedNode = m_session->node.lock();
     flushToNode(scene);
-    if(!m_session)return;
+    if (!m_session)
+        return;
 
     auto entity = scene.getEntity(nid);
     auto node = std::dynamic_pointer_cast<NodeEntity>(entity);
-    if (node && node==editedNode) {
+    if (node && node == editedNode) {
         node->setTextEditing(false);
         node->markDirty();
     }
@@ -166,10 +165,12 @@ void CanvasTextController::finishEditing(CanvasScene& scene) {
 }
 
 void CanvasTextController::cancelEditing() {
-    if (!m_session) return;
+    if (!m_session)
+        return;
     EntityId nid = m_session->nodeId;
     std::string fkey = m_session->fieldKey;
-    if(auto node=m_session->node.lock())node->setTextEditing(false);
+    if (auto node = m_session->node.lock())
+        node->setTextEditing(false);
     m_blinkTimer.stop();
     m_session.reset();
     emit editingFinished(nid, fkey);

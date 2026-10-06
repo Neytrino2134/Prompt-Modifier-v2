@@ -41,4 +41,7 @@
 #include <QBuffer>
 #include <iostream>
 #include <stdexcept>
-inline void check(bool ok,const char* message) { if(!ok) throw std::runtime_error(message); }
+inline void check(bool ok, const char *message) {
+    if (!ok)
+        throw std::runtime_error(message);
+}

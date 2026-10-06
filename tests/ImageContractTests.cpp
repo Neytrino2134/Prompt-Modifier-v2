@@ -1,144 +1,349 @@
-int runReactImportContracts(int argc,char** argv);
-int runPromptLibraryContracts(int argc,char** argv);
-int runMaskRasterContracts(int argc,char** argv);
-int runImagePayloadContracts(int argc,char** argv);
-int runGraphExecutionContracts(int argc,char** argv);
-int runEditorDocumentContracts(int argc,char** argv);
-int runComfyTripoContracts(int argc,char** argv);
+int runReactImportContracts(int argc, char **argv);
+int runPromptLibraryContracts(int argc, char **argv);
+int runMaskRasterContracts(int argc, char **argv);
+int runImagePayloadContracts(int argc, char **argv);
+int runGraphExecutionContracts(int argc, char **argv);
+int runEditorDocumentContracts(int argc, char **argv);
+int runComfyTripoContracts(int argc, char **argv);
 #include "ImageContractSupport.h"
-void ChatStateContracts(QTemporaryDir& dir, QImage& image, const QString& path, QString& error);
-void TextStateContracts(QTemporaryDir& dir, QImage& image, const QString& path, QString& error);
-void AnalysisStateContracts(QTemporaryDir& dir, QImage& image, const QString& path, QString& error);
-void SequenceStateContracts(QTemporaryDir& dir, QImage& image, const QString& path, QString& error);
-void ImageInputTransformContracts(QTemporaryDir& dir, QImage& image, const QString& path, QString& error);
-void EditorProviderContracts(QTemporaryDir& dir, QImage& image, const QString& path, QString& error);
-void ThreeDBatchStateContracts(QTemporaryDir& dir, QImage& image, const QString& path, QString& error);
-void CacheClipboardContracts(QTemporaryDir& dir, QImage& image, const QString& path, QString& error);
-int main(int argc,char** argv) {
-    if (argc > 1 && std::string(argv[1]) == "ComfyTripo") return runComfyTripoContracts(argc,argv);
-    if (argc > 1 && std::string(argv[1]) == "EditorDocument") return runEditorDocumentContracts(argc,argv);
-    if (argc > 1 && std::string(argv[1]) == "GraphExecution") return runGraphExecutionContracts(argc,argv);
-    if (argc > 1 && std::string(argv[1]) == "ImagePayload") return runImagePayloadContracts(argc,argv);
-    if (argc > 1 && std::string(argv[1]) == "MaskRaster") return runMaskRasterContracts(argc,argv);
-    if (argc > 1 && std::string(argv[1]) == "PromptLibrary") return runPromptLibraryContracts(argc,argv);
-    if (argc > 1 && std::string(argv[1]) == "ReactImport") return runReactImportContracts(argc,argv);
-    QApplication app(argc,argv);
+void ChatStateContracts(QTemporaryDir &dir, QImage &image, const QString &path, QString &error, Canvas::CanvasCamera &camera);
+void TextStateContracts(QTemporaryDir &dir, QImage &image, const QString &path, QString &error, Canvas::CanvasCamera &camera);
+void AnalysisStateContracts(QTemporaryDir &dir, QImage &image, const QString &path, QString &error, Canvas::CanvasCamera &camera);
+void SequenceStateContracts(QTemporaryDir &dir, QImage &image, const QString &path, QString &error, Canvas::CanvasCamera &camera);
+void ImageInputTransformContracts(QTemporaryDir &dir, QImage &image, const QString &path, QString &error);
+void EditorProviderContracts(QTemporaryDir &dir, QImage &image, const QString &path, QString &error, Services::ImageExecutionService &imageService, Services::ImageRequest &capturedComfy, Services::ImageExecutionService::ResultDone &pendingComfyResult, const QString &semicolonPath);
+void ThreeDBatchStateContracts(QTemporaryDir &dir, QImage &image, const QString &path, QString &error);
+void CacheClipboardContracts(QTemporaryDir &dir, QImage &image, const QString &path, QString &error);
+int main(int argc, char **argv) {
+    if (argc > 1 && std::string(argv[1]) == "ComfyTripo")
+        return runComfyTripoContracts(argc, argv);
+    if (argc > 1 && std::string(argv[1]) == "EditorDocument")
+        return runEditorDocumentContracts(argc, argv);
+    if (argc > 1 && std::string(argv[1]) == "GraphExecution")
+        return runGraphExecutionContracts(argc, argv);
+    if (argc > 1 && std::string(argv[1]) == "ImagePayload")
+        return runImagePayloadContracts(argc, argv);
+    if (argc > 1 && std::string(argv[1]) == "MaskRaster")
+        return runMaskRasterContracts(argc, argv);
+    if (argc > 1 && std::string(argv[1]) == "PromptLibrary")
+        return runPromptLibraryContracts(argc, argv);
+    if (argc > 1 && std::string(argv[1]) == "ReactImport")
+        return runReactImportContracts(argc, argv);
+    QApplication app(argc, argv);
     try {
-        QTemporaryDir dir; QImage image(16,12,QImage::Format_RGB32);image.fill(Qt::white);
-        const auto path=dir.path()+"/image.png";check(image.save(path),"fixture write failed");
-        Services::ImageRequest r;r.prompt="Replace selected area";r.images<<path;r.maskPath=path;
-        QString error;auto payload=Services::GeminiClient::buildImagePayload(r,&error);
-        check(error.isEmpty(),"valid editor rejected");
-        auto parts=payload["contents"].toArray()[0].toObject()["parts"].toArray();
-        check(parts.size()==4 && parts[1].toObject().contains("text"),"mask has no distinct role instruction");
-        check(!payload["generationConfig"].toObject()["imageConfig"].toObject().contains("imageSize"),"Flash 2.5 received unsupported resolution");
-        r.model="gemini-3-pro-image-preview";r.resolution="4K";
-        payload=Services::GeminiClient::buildImagePayload(r,&error);
-        check(payload["generationConfig"].toObject()["imageConfig"].toObject()["imageSize"].toString()=="4K","Pro resolution lost");
-        Services::BatchImageItem a;a.key="frame-0";a.request=r;Services::BatchImageItem b=a;b.key="frame-1";b.frame=1;
-        auto batch=Services::BatchImageService::buildPayload({a,b},"Fixture",&error);
-        check(error.isEmpty() && batch["batch"].toObject()["inputConfig"].toObject()["requests"].toObject()["requests"].toArray().size()==2,"batch request contract failed");
-        Services::BatchImageService::buildPayload({a,a},"Duplicate",&error);check(!error.isEmpty(),"duplicate batch keys accepted");
-        r.images<<dir.path()+"/missing.png";Services::GeminiClient::buildImagePayload(r,&error);check(!error.isEmpty(),"missing image silently omitted");
-        Canvas::CanvasScene scene;Canvas::CanvasCamera camera;
-        auto node=Canvas::NodeFactory::createImageEditorNode(900,10,20);
-        node->setEditorInputImages({path.toStdString()});node->setEditorInputImagesB({path.toStdString()});node->setEditorOutputImages({"one.png","two.png"});node->setBounds({10,20,1250,810});
-        node->setPinned(true);node->setBatchApiMode(true);node->setAutoDownload(true);node->setProperty("active_task_ids","transient");
-        node->setProperty("generation_token","stable-origin");scene.addEntity(node);
-        check(scene.generateId()>900,"loaded ID collides with new node");
-        auto lifetime=scene.lifetime();
-        auto data=Serialization::SceneSerializer::serializeToByteArray(scene,camera);
-        Canvas::CanvasScene loaded;Canvas::CanvasCamera loadedCamera;
-        check(Serialization::SceneSerializer::deserializeFromByteArray(data,loaded,loadedCamera),"scene load failed");
-        auto restored=std::dynamic_pointer_cast<Canvas::NodeEntity>(loaded.getEntity(900));
-        check(restored && restored->getEditorOutputImages().size()==2 && restored->getEditorInputImages().size()==1,"editor assets lost");
-        check(restored->getEditorInputImagesB().size()==1,"source B references lost");
-        check(restored->getBounds().width==1250 && restored->isPinned() && restored->isBatchApiMode() && restored->isAutoDownload(),"editor flags or size lost");
-        check(restored->getProperty("active_task_ids","").empty() && restored->getProperty("generation_token","")=="stable-origin","transient tasks persisted or origin lost");
-        auto editor=Canvas::NodeFactory::createImageEditorNode(1,0,0);
-        editor->setContentText("Base");editor->setSequenceMode(true);editor->setSequenceFrameCount(3);editor->setEditorRangeEnd(3);
-        editor->setEditorInputImages({"first","second","third"});editor->setEditorInputChecked(1,false);
-        auto plan=Services::ImageEditorPlan::build(*editor,{},"test");
-        check(plan.error.isEmpty() && plan.frames.size()==2 && plan.frames[1].index==2 && plan.frames[1].request.images.first()=="third","unchecked inputs compacted frame indices");
-        editor->setSequentialCombinationMode(true);editor->setEditorInputImagesB({"reference"});
-        plan=Services::ImageEditorPlan::build(*editor,{},"test");check(plan.frames.first().request.images==QStringList({"first","reference"}),"B combination lost");
-        editor->setSequentialEditingWithPrompts(true);editor->setSequentialPromptMode(true);
-        editor->setProperty("editor_frame_prompts",R"({"0":"Local"})");
-        Services::EditorInputs inputs;Services::ImageEditorPlan::addPromptInput(inputs,R"({"sourcePrompts":[{"frameNumber":1,"prompt":"Source"}],"modifiedPrompts":[{"frameNumber":1,"prompt":"Modified"}]})");
-        Services::ImageEditorPlan::addPromptInput(inputs,"Connected");plan=Services::ImageEditorPlan::build(*editor,inputs,"test");
-        check(plan.frames.first().request.prompt=="Modified, Connected" && plan.frames.first().request.images==QStringList({"reference"}),"frame prompt priority or B-only editing failed");
-        editor->setEditorInputImages({});editor->setSequentialEditingWithPrompts(false);editor->setSequentialCombinationMode(false);
-        Services::EditorInputs sparse;sparse.imagesA={"upstream-first","","upstream-third"};
-        plan=Services::ImageEditorPlan::build(*editor,sparse,"test");
-        check(plan.frames.size()==2 && plan.frames[1].index==2 && plan.frames[1].request.images.first()=="upstream-third","upstream missing frame compacted indices");
-        Services::EditorInputs literal;Services::ImageEditorPlan::addPromptInput(literal,"[1,2,3]");check(literal.text.size()==1,"literal JSON text swallowed");
-        const auto padded=Services::ImageProcessing::fitAspect(image,"1:1");
-        check(padded.size()==QSize(16,16) && padded.pixelColor(0,0)==QColor(Qt::white),"aspect padding contract failed");
-        QImage landscape(160,100,QImage::Format_RGB32);landscape.fill(Qt::red);
-        check(Services::ImageProcessing::cropLandscape169(landscape).size()==QSize(160,90),"landscape crop incorrect");
-        check(Services::ImageProcessing::cropLandscape169(padded).size()==padded.size(),"square image unexpectedly cropped");
-        Services::ImageRequest savedRequest;savedRequest.prompt="Metadata prompt";savedRequest.frame=2;savedRequest.crop169=true;
-        const auto savedImage=dir.path()+"/result.png";check(Services::ImageProcessing::saveResult(landscape,savedRequest,savedImage,&error),"result save failed");
-        QImage decoded(savedImage);check(decoded.size()==QSize(160,90) && decoded.text("prompt")=="Metadata prompt" && decoded.text("frame")=="3","output processing or PNG metadata lost");
-        savedRequest.outputFormat="jpeg";savedRequest.quality="standard";
-        const auto jpegResult=dir.path()+"/result.jpeg";
-        check(Services::ImageProcessing::saveResult(landscape,savedRequest,jpegResult,&error),"JPEG result encoding failed");
-        QFile jpegFile(jpegResult);jpegFile.open(QIODevice::ReadOnly);
-        check(jpegFile.read(2)==QByteArray::fromHex("ffd8") && QImage(jpegResult).size()==QSize(160,90),"JPEG selector produced PNG or wrong dimensions");
-        savedRequest.outputFormat="invalid";
-        check(!Services::ImageProcessing::saveResult(landscape,savedRequest,dir.path()+"/invalid.bin",&error) && !error.isEmpty(),"Unknown result format silently accepted");
-        QImage mask(8,8,QImage::Format_RGB32);mask.fill(Qt::white);const auto maskPath=dir.path()+"/mask.png";mask.save(maskPath);
-        Services::ImageRequest masked;masked.prompt="Edit";masked.images<<path;masked.maskPath=maskPath;
-        Services::GeminiClient::buildImagePayload(masked,&error);check(!error.isEmpty(),"mismatched mask accepted");
-        editor->setSequenceFrameCount(64);editor->setEditorInputImages(std::vector<std::string>(25,"fixture"));
-        Canvas::EditorCanvasPaging::turn(*editor,false,1);check(Canvas::EditorCanvasPaging::index(*editor,false,0)==12,"input paging lost index");
-        Canvas::EditorCanvasPaging::turn(*editor,true,5);check(Canvas::EditorCanvasPaging::index(*editor,true,3)==63,"last output frame inaccessible");
-        Canvas::EditorCanvasPaging::turn(*editor,true,1);check(Canvas::EditorCanvasPaging::page(*editor,true)==5,"output page exceeded limit");
-        editor->setProperty("editor_source_bank","B");check(Canvas::EditorCanvasPaging::page(*editor,false)==0 && Canvas::EditorCanvasPaging::inputs(*editor).front()=="reference","A/B pages or sources mixed");
-        const double gridY=editor->getHeaderHeight()+38;
-        check(Canvas::EditorCanvasPaging::inputCell(*editor,{11,gridY+2})==0 && Canvas::EditorCanvasPaging::inputCell(*editor,{103,gridY+2})==-1,"input hit geometry disagrees with cell gap");
-        UI::MaskPaintCanvas painter;painter.setImage(image);painter.setBrushSize(5);painter.setBrushOpacity(1);
-        QMouseEvent press(QEvent::MouseButtonPress,QPointF(8,6),QPointF(8,6),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
-        QMouseEvent release(QEvent::MouseButtonRelease,QPointF(8,6),QPointF(8,6),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
-        QApplication::sendEvent(&painter,&press);QApplication::sendEvent(&painter,&release);
-        check(qGray(painter.getMask().pixel(8,6))>240 && painter.getMask().size()==image.size(),"mask brush or size contract failed");
-        painter.undoMask();check(qGray(painter.getMask().pixel(8,6))==0,"mask undo failed");painter.redoMask();check(qGray(painter.getMask().pixel(8,6))>240,"mask redo failed");
-        painter.clearMask();check(qGray(painter.getMask().pixel(8,6))==0,"mask clear failed");painter.undoMask();check(qGray(painter.getMask().pixel(8,6))>240,"clear was not undoable");
-        auto painted=painter.getMask();painter.setMask(painted);check(painter.getMask()==painted,"saved mask did not round trip");
-        QImage precision(128,96,QImage::Format_RGB32);precision.fill(Qt::white);painter.setImage(precision);painter.resize(512,384);painter.setBrushSize(6);painter.zoomAt(2,{0,0});
-        auto mouse=[&](QEvent::Type type,QPointF point,Qt::MouseButton button,Qt::MouseButtons buttons,Qt::KeyboardModifiers modifiers=Qt::NoModifier){QMouseEvent event(type,point,point,button,buttons,modifiers);QApplication::sendEvent(&painter,&event);};
-        mouse(QEvent::MouseButtonPress,painter.viewportPosition({20,20}),Qt::LeftButton,Qt::LeftButton);mouse(QEvent::MouseButtonRelease,painter.viewportPosition({20,20}),Qt::LeftButton,Qt::NoButton);
-        check(qGray(painter.getMask().pixel(20,20))>240 && qGray(painter.getMask().pixel(40,40))==0,"zoom painted viewport coordinates into mask");
-        const auto exactMask=painter.getMask();const QPointF zoomAnchor(95,75);const auto beforeAnchor=painter.imagePosition(zoomAnchor);painter.zoomAt(3,zoomAnchor);
-        check(QLineF(painter.imagePosition(zoomAnchor),beforeAnchor).length()<0.001 && painter.getMask()==exactMask,"zoom changed source mask or anchor");
-        auto beforePan=painter.viewportPosition({20,20});mouse(QEvent::MouseButtonPress,{100,100},Qt::MiddleButton,Qt::MiddleButton);mouse(QEvent::MouseMove,{140,120},Qt::NoButton,Qt::MiddleButton);mouse(QEvent::MouseButtonRelease,{140,120},Qt::MiddleButton,Qt::NoButton);
-        check(QLineF(painter.viewportPosition({20,20}),beforePan+QPointF(40,20)).length()<0.001 && painter.getMask()==exactMask,"middle pan changed mask or lost viewport offset");
-        painter.clearMask();painter.setTool(UI::MaskPaintCanvas::Tool::Rectangle);painter.setBrushSize(4);
-        mouse(QEvent::MouseButtonPress,painter.viewportPosition({10,10}),Qt::LeftButton,Qt::LeftButton);mouse(QEvent::MouseMove,painter.viewportPosition({50,40}),Qt::NoButton,Qt::LeftButton);
-        check(qGray(painter.getMask().pixel(30,10))==0,"rectangle preview mutated saved mask");
-        mouse(QEvent::MouseButtonRelease,painter.viewportPosition({50,40}),Qt::LeftButton,Qt::NoButton);
-        check(qGray(painter.getMask().pixel(30,10))>240 && qGray(painter.getMask().pixel(30,25))==0,"rectangle outline is not in source coordinates");
-        painter.undoMask();check(qGray(painter.getMask().pixel(30,10))==0 && painter.canRedo(),"rectangle undo failed");
-        const auto beforeCancel=painter.getMask();painter.setTool(UI::MaskPaintCanvas::Tool::Brush);
-        mouse(QEvent::MouseButtonPress,painter.viewportPosition({80,60}),Qt::LeftButton,Qt::LeftButton);QKeyEvent escape(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);QApplication::sendEvent(&painter,&escape);
-        check(painter.getMask()==beforeCancel && painter.canRedo(),"cancelled stroke damaged mask or redo history");painter.redoMask();
-        painter.setEraser(true);mouse(QEvent::MouseButtonPress,painter.viewportPosition({30,10}),Qt::LeftButton,Qt::LeftButton);mouse(QEvent::MouseButtonRelease,painter.viewportPosition({30,10}),Qt::LeftButton,Qt::NoButton);
-        check(qGray(painter.getMask().pixel(30,10))==0,"scaled eraser failed");painter.undoMask();check(qGray(painter.getMask().pixel(30,10))>240,"eraser undo failed");
-        const auto beforeFit=painter.getMask();painter.fitView();check(painter.getMask()==beforeFit && painter.zoom()==4,"fit resampled mask");painter.actualSize();check(painter.zoom()==1 && painter.getMask()==beforeFit,"100 percent view changed mask");
-        const auto beforeWheel=painter.imagePosition({100,100});QWheelEvent wheel({100,100},{100,100},{},{0,120},Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);QApplication::sendEvent(&painter,&wheel);
-        check(painter.zoom()>1 && QLineF(beforeWheel,painter.imagePosition({100,100})).length()<0.001,"wheel zoom lost cursor anchor");
-        painter.zoomAt(100,{0,0});check(painter.zoom()==8,"zoom upper limit failed");painter.zoomAt(0.001,{0,0});check(painter.zoom()==0.05,"zoom lower limit failed");
-        QImage grayscale(128,96,QImage::Format_Grayscale8);grayscale.fill(128);painter.setMask(grayscale);check(qGray(painter.getMask().pixel(40,40))==128,"grayscale mask alpha import failed");
-        painter.setEraser(false);painter.setBrushOpacity(0.25);painter.clearMask();painter.zoomAt(1,{0,0});mouse(QEvent::MouseButtonPress,painter.viewportPosition({40,40}),Qt::LeftButton,Qt::LeftButton);mouse(QEvent::MouseButtonRelease,painter.viewportPosition({40,40}),Qt::LeftButton,Qt::NoButton);
-        check(qGray(painter.getMask().pixel(40,40))>=60 && qGray(painter.getMask().pixel(40,40))<=65,"brush opacity lost in exported mask");
-        QImage visual(800,450,QImage::Format_RGB32);visual.fill(QColor("#26364a"));
-        {QPainter fixture(&visual);fixture.fillRect(QRect(120,100,240,220),QColor("#38bdf8"));fixture.setPen(QPen(Qt::white,4));fixture.drawEllipse(QPoint(560,230),110,110);fixture.setPen(Qt::white);fixture.drawText(QPoint(20,30),"Native mask viewport: source pixels remain unchanged");}
-        const auto visualPath=dir.path()+"/mask-visual.png";visual.save(visualPath);UI::ImageEditorModal maskDialog(visualPath);maskDialog.show();QApplication::processEvents();
-        auto* modalCanvas=maskDialog.findChild<UI::MaskPaintCanvas*>();check(modalCanvas && modalCanvas->zoom()>0,"mask modal viewport missing");modalCanvas->setBrushSize(60);modalCanvas->setBrushOpacity(0.8);
-        const auto mark=modalCanvas->viewportPosition({220,180});QMouseEvent markPress(QEvent::MouseButtonPress,mark,mark,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);QMouseEvent markRelease(QEvent::MouseButtonRelease,mark,mark,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);QApplication::sendEvent(modalCanvas,&markPress);QApplication::sendEvent(modalCanvas,&markRelease);
-        auto* promptField=maskDialog.findChild<QLineEdit*>();promptField->setText("original");promptField->insert(" changed");const auto markedMask=modalCanvas->getMask();QKeyEvent textUndo(QEvent::KeyPress,Qt::Key_Z,Qt::ControlModifier);QApplication::sendEvent(promptField,&textUndo);
-        check(promptField->text()=="original" && modalCanvas->getMask()==markedMask,"prompt Undo consumed mask history");
-        maskDialog.grab().save(QCoreApplication::applicationDirPath()+"/mask-editor-viewport.png");maskDialog.hide();
+        QTemporaryDir dir;
+        QImage image(16, 12, QImage::Format_RGB32);
+        image.fill(Qt::white);
+        const auto path = dir.path() + "/image.png";
+        check(image.save(path), "fixture write failed");
+        Services::ImageRequest r;
+        r.prompt = "Replace selected area";
+        r.images << path;
+        r.maskPath = path;
+        QString error;
+        auto payload = Services::GeminiClient::buildImagePayload(r, &error);
+        check(error.isEmpty(), "valid editor rejected");
+        auto parts = payload["contents"].toArray()[0].toObject()["parts"].toArray();
+        check(parts.size() == 4 && parts[1].toObject().contains("text"),
+              "mask has no distinct role instruction");
+        check(!payload["generationConfig"].toObject()["imageConfig"].toObject().contains("imageSize"),
+              "Flash 2.5 received unsupported resolution");
+        r.model = "gemini-3-pro-image-preview";
+        r.resolution = "4K";
+        payload = Services::GeminiClient::buildImagePayload(r, &error);
+        check(payload["generationConfig"].toObject()["imageConfig"].toObject()["imageSize"].toString() ==
+                  "4K",
+              "Pro resolution lost");
+        Services::BatchImageItem a;
+        a.key = "frame-0";
+        a.request = r;
+        Services::BatchImageItem b = a;
+        b.key = "frame-1";
+        b.frame = 1;
+        auto batch = Services::BatchImageService::buildPayload({a, b}, "Fixture", &error);
+        check(error.isEmpty() && batch["batch"]
+                                         .toObject()["inputConfig"]
+                                         .toObject()["requests"]
+                                         .toObject()["requests"]
+                                         .toArray()
+                                         .size() == 2,
+              "batch request contract failed");
+        Services::BatchImageService::buildPayload({a, a}, "Duplicate", &error);
+        check(!error.isEmpty(), "duplicate batch keys accepted");
+        r.images << dir.path() + "/missing.png";
+        Services::GeminiClient::buildImagePayload(r, &error);
+        check(!error.isEmpty(), "missing image silently omitted");
+        Canvas::CanvasScene scene;
+        Canvas::CanvasCamera camera;
+        auto node = Canvas::NodeFactory::createImageEditorNode(900, 10, 20);
+        node->setEditorInputImages({path.toStdString()});
+        node->setEditorInputImagesB({path.toStdString()});
+        node->setEditorOutputImages({"one.png", "two.png"});
+        node->setBounds({10, 20, 1250, 810});
+        node->setPinned(true);
+        node->setBatchApiMode(true);
+        node->setAutoDownload(true);
+        node->setProperty("active_task_ids", "transient");
+        node->setProperty("generation_token", "stable-origin");
+        scene.addEntity(node);
+        check(scene.generateId() > 900, "loaded ID collides with new node");
+        auto lifetime = scene.lifetime();
+        auto data = Serialization::SceneSerializer::serializeToByteArray(scene, camera);
+        Canvas::CanvasScene loaded;
+        Canvas::CanvasCamera loadedCamera;
+        check(Serialization::SceneSerializer::deserializeFromByteArray(data, loaded, loadedCamera),
+              "scene load failed");
+        auto restored = std::dynamic_pointer_cast<Canvas::NodeEntity>(loaded.getEntity(900));
+        check(restored && restored->getEditorOutputImages().size() == 2 &&
+                  restored->getEditorInputImages().size() == 1,
+              "editor assets lost");
+        check(restored->getEditorInputImagesB().size() == 1, "source B references lost");
+        check(restored->getBounds().width == 1250 && restored->isPinned() && restored->isBatchApiMode() &&
+                  restored->isAutoDownload(),
+              "editor flags or size lost");
+        check(restored->getProperty("active_task_ids", "").empty() &&
+                  restored->getProperty("generation_token", "") == "stable-origin",
+              "transient tasks persisted or origin lost");
+        auto editor = Canvas::NodeFactory::createImageEditorNode(1, 0, 0);
+        editor->setContentText("Base");
+        editor->setSequenceMode(true);
+        editor->setSequenceFrameCount(3);
+        editor->setEditorRangeEnd(3);
+        editor->setEditorInputImages({"first", "second", "third"});
+        editor->setEditorInputChecked(1, false);
+        auto plan = Services::ImageEditorPlan::build(*editor, {}, "test");
+        check(plan.error.isEmpty() && plan.frames.size() == 2 && plan.frames[1].index == 2 &&
+                  plan.frames[1].request.images.first() == "third",
+              "unchecked inputs compacted frame indices");
+        editor->setSequentialCombinationMode(true);
+        editor->setEditorInputImagesB({"reference"});
+        plan = Services::ImageEditorPlan::build(*editor, {}, "test");
+        check(plan.frames.first().request.images == QStringList({"first", "reference"}),
+              "B combination lost");
+        editor->setSequentialEditingWithPrompts(true);
+        editor->setSequentialPromptMode(true);
+        editor->setProperty("editor_frame_prompts", R"({"0":"Local"})");
+        Services::EditorInputs inputs;
+        Services::ImageEditorPlan::addPromptInput(
+            inputs,
+            R"({"sourcePrompts":[{"frameNumber":1,"prompt":"Source"}],"modifiedPrompts":[{"frameNumber":1,"prompt":"Modified"}]})");
+        Services::ImageEditorPlan::addPromptInput(inputs, "Connected");
+        plan = Services::ImageEditorPlan::build(*editor, inputs, "test");
+        check(plan.frames.first().request.prompt == "Modified, Connected" &&
+                  plan.frames.first().request.images == QStringList({"reference"}),
+              "frame prompt priority or B-only editing failed");
+        editor->setEditorInputImages({});
+        editor->setSequentialEditingWithPrompts(false);
+        editor->setSequentialCombinationMode(false);
+        Services::EditorInputs sparse;
+        sparse.imagesA = {"upstream-first", "", "upstream-third"};
+        plan = Services::ImageEditorPlan::build(*editor, sparse, "test");
+        check(plan.frames.size() == 2 && plan.frames[1].index == 2 &&
+                  plan.frames[1].request.images.first() == "upstream-third",
+              "upstream missing frame compacted indices");
+        Services::EditorInputs literal;
+        Services::ImageEditorPlan::addPromptInput(literal, "[1,2,3]");
+        check(literal.text.size() == 1, "literal JSON text swallowed");
+        const auto padded = Services::ImageProcessing::fitAspect(image, "1:1");
+        check(padded.size() == QSize(16, 16) && padded.pixelColor(0, 0) == QColor(Qt::white),
+              "aspect padding contract failed");
+        QImage landscape(160, 100, QImage::Format_RGB32);
+        landscape.fill(Qt::red);
+        check(Services::ImageProcessing::cropLandscape169(landscape).size() == QSize(160, 90),
+              "landscape crop incorrect");
+        check(Services::ImageProcessing::cropLandscape169(padded).size() == padded.size(),
+              "square image unexpectedly cropped");
+        Services::ImageRequest savedRequest;
+        savedRequest.prompt = "Metadata prompt";
+        savedRequest.frame = 2;
+        savedRequest.crop169 = true;
+        const auto savedImage = dir.path() + "/result.png";
+        check(Services::ImageProcessing::saveResult(landscape, savedRequest, savedImage, &error),
+              "result save failed");
+        QImage decoded(savedImage);
+        check(decoded.size() == QSize(160, 90) && decoded.text("prompt") == "Metadata prompt" &&
+                  decoded.text("frame") == "3",
+              "output processing or PNG metadata lost");
+        savedRequest.outputFormat = "jpeg";
+        savedRequest.quality = "standard";
+        const auto jpegResult = dir.path() + "/result.jpeg";
+        check(Services::ImageProcessing::saveResult(landscape, savedRequest, jpegResult, &error),
+              "JPEG result encoding failed");
+        QFile jpegFile(jpegResult);
+        jpegFile.open(QIODevice::ReadOnly);
+        check(jpegFile.read(2) == QByteArray::fromHex("ffd8") && QImage(jpegResult).size() == QSize(160, 90),
+              "JPEG selector produced PNG or wrong dimensions");
+        savedRequest.outputFormat = "invalid";
+        check(!Services::ImageProcessing::saveResult(landscape, savedRequest, dir.path() + "/invalid.bin",
+                                                     &error) &&
+                  !error.isEmpty(),
+              "Unknown result format silently accepted");
+        QImage mask(8, 8, QImage::Format_RGB32);
+        mask.fill(Qt::white);
+        const auto maskPath = dir.path() + "/mask.png";
+        mask.save(maskPath);
+        Services::ImageRequest masked;
+        masked.prompt = "Edit";
+        masked.images << path;
+        masked.maskPath = maskPath;
+        Services::GeminiClient::buildImagePayload(masked, &error);
+        check(!error.isEmpty(), "mismatched mask accepted");
+        editor->setSequenceFrameCount(64);
+        editor->setEditorInputImages(std::vector<std::string>(25, "fixture"));
+        Canvas::EditorCanvasPaging::turn(*editor, false, 1);
+        check(Canvas::EditorCanvasPaging::index(*editor, false, 0) == 12, "input paging lost index");
+        Canvas::EditorCanvasPaging::turn(*editor, true, 5);
+        check(Canvas::EditorCanvasPaging::index(*editor, true, 3) == 63, "last output frame inaccessible");
+        Canvas::EditorCanvasPaging::turn(*editor, true, 1);
+        check(Canvas::EditorCanvasPaging::page(*editor, true) == 5, "output page exceeded limit");
+        editor->setProperty("editor_source_bank", "B");
+        check(Canvas::EditorCanvasPaging::page(*editor, false) == 0 &&
+                  Canvas::EditorCanvasPaging::inputs(*editor).front() == "reference",
+              "A/B pages or sources mixed");
+        const double gridY = editor->getHeaderHeight() + 38;
+        check(Canvas::EditorCanvasPaging::inputCell(*editor, {11, gridY + 2}) == 0 &&
+                  Canvas::EditorCanvasPaging::inputCell(*editor, {103, gridY + 2}) == -1,
+              "input hit geometry disagrees with cell gap");
+        UI::MaskPaintCanvas painter;
+        painter.setImage(image);
+        painter.setBrushSize(5);
+        painter.setBrushOpacity(1);
+        QMouseEvent press(QEvent::MouseButtonPress, QPointF(8, 6), QPointF(8, 6), Qt::LeftButton,
+                          Qt::LeftButton, Qt::NoModifier);
+        QMouseEvent release(QEvent::MouseButtonRelease, QPointF(8, 6), QPointF(8, 6), Qt::LeftButton,
+                            Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(&painter, &press);
+        QApplication::sendEvent(&painter, &release);
+        check(qGray(painter.getMask().pixel(8, 6)) > 240 && painter.getMask().size() == image.size(),
+              "mask brush or size contract failed");
+        painter.undoMask();
+        check(qGray(painter.getMask().pixel(8, 6)) == 0, "mask undo failed");
+        painter.redoMask();
+        check(qGray(painter.getMask().pixel(8, 6)) > 240, "mask redo failed");
+        painter.clearMask();
+        check(qGray(painter.getMask().pixel(8, 6)) == 0, "mask clear failed");
+        painter.undoMask();
+        check(qGray(painter.getMask().pixel(8, 6)) > 240, "clear was not undoable");
+        auto painted = painter.getMask();
+        painter.setMask(painted);
+        check(painter.getMask() == painted, "saved mask did not round trip");
+        QImage precision(128, 96, QImage::Format_RGB32);
+        precision.fill(Qt::white);
+        painter.setImage(precision);
+        painter.resize(512, 384);
+        painter.setBrushSize(6);
+        painter.zoomAt(2, {0, 0});
+        auto mouse = [&](QEvent::Type type, QPointF point, Qt::MouseButton button, Qt::MouseButtons buttons,
+                         Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+            QMouseEvent event(type, point, point, button, buttons, modifiers);
+            QApplication::sendEvent(&painter, &event);
+        };
+        mouse(QEvent::MouseButtonPress, painter.viewportPosition({20, 20}), Qt::LeftButton, Qt::LeftButton);
+        mouse(QEvent::MouseButtonRelease, painter.viewportPosition({20, 20}), Qt::LeftButton, Qt::NoButton);
+        check(qGray(painter.getMask().pixel(20, 20)) > 240 && qGray(painter.getMask().pixel(40, 40)) == 0,
+              "zoom painted viewport coordinates into mask");
+        const auto exactMask = painter.getMask();
+        const QPointF zoomAnchor(95, 75);
+        const auto beforeAnchor = painter.imagePosition(zoomAnchor);
+        painter.zoomAt(3, zoomAnchor);
+        check(QLineF(painter.imagePosition(zoomAnchor), beforeAnchor).length() < 0.001 &&
+                  painter.getMask() == exactMask,
+              "zoom changed source mask or anchor");
+        auto beforePan = painter.viewportPosition({20, 20});
+        mouse(QEvent::MouseButtonPress, {100, 100}, Qt::MiddleButton, Qt::MiddleButton);
+        mouse(QEvent::MouseMove, {140, 120}, Qt::NoButton, Qt::MiddleButton);
+        mouse(QEvent::MouseButtonRelease, {140, 120}, Qt::MiddleButton, Qt::NoButton);
+        check(QLineF(painter.viewportPosition({20, 20}), beforePan + QPointF(40, 20)).length() < 0.001 &&
+                  painter.getMask() == exactMask,
+              "middle pan changed mask or lost viewport offset");
+        painter.clearMask();
+        painter.setTool(UI::MaskPaintCanvas::Tool::Rectangle);
+        painter.setBrushSize(4);
+        mouse(QEvent::MouseButtonPress, painter.viewportPosition({10, 10}), Qt::LeftButton, Qt::LeftButton);
+        mouse(QEvent::MouseMove, painter.viewportPosition({50, 40}), Qt::NoButton, Qt::LeftButton);
+        check(qGray(painter.getMask().pixel(30, 10)) == 0, "rectangle preview mutated saved mask");
+        mouse(QEvent::MouseButtonRelease, painter.viewportPosition({50, 40}), Qt::LeftButton, Qt::NoButton);
+        check(qGray(painter.getMask().pixel(30, 10)) > 240 && qGray(painter.getMask().pixel(30, 25)) == 0,
+              "rectangle outline is not in source coordinates");
+        painter.undoMask();
+        check(qGray(painter.getMask().pixel(30, 10)) == 0 && painter.canRedo(), "rectangle undo failed");
+        const auto beforeCancel = painter.getMask();
+        painter.setTool(UI::MaskPaintCanvas::Tool::Brush);
+        mouse(QEvent::MouseButtonPress, painter.viewportPosition({80, 60}), Qt::LeftButton, Qt::LeftButton);
+        QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+        QApplication::sendEvent(&painter, &escape);
+        check(painter.getMask() == beforeCancel && painter.canRedo(),
+              "cancelled stroke damaged mask or redo history");
+        painter.redoMask();
+        painter.setEraser(true);
+        mouse(QEvent::MouseButtonPress, painter.viewportPosition({30, 10}), Qt::LeftButton, Qt::LeftButton);
+        mouse(QEvent::MouseButtonRelease, painter.viewportPosition({30, 10}), Qt::LeftButton, Qt::NoButton);
+        check(qGray(painter.getMask().pixel(30, 10)) == 0, "scaled eraser failed");
+        painter.undoMask();
+        check(qGray(painter.getMask().pixel(30, 10)) > 240, "eraser undo failed");
+        const auto beforeFit = painter.getMask();
+        painter.fitView();
+        check(painter.getMask() == beforeFit && painter.zoom() == 4, "fit resampled mask");
+        painter.actualSize();
+        check(painter.zoom() == 1 && painter.getMask() == beforeFit, "100 percent view changed mask");
+        const auto beforeWheel = painter.imagePosition({100, 100});
+        QWheelEvent wheel({100, 100}, {100, 100}, {}, {0, 120}, Qt::NoButton, Qt::NoModifier,
+                          Qt::NoScrollPhase, false);
+        QApplication::sendEvent(&painter, &wheel);
+        check(painter.zoom() > 1 && QLineF(beforeWheel, painter.imagePosition({100, 100})).length() < 0.001,
+              "wheel zoom lost cursor anchor");
+        painter.zoomAt(100, {0, 0});
+        check(painter.zoom() == 8, "zoom upper limit failed");
+        painter.zoomAt(0.001, {0, 0});
+        check(painter.zoom() == 0.05, "zoom lower limit failed");
+        QImage grayscale(128, 96, QImage::Format_Grayscale8);
+        grayscale.fill(128);
+        painter.setMask(grayscale);
+        check(qGray(painter.getMask().pixel(40, 40)) == 128, "grayscale mask alpha import failed");
+        painter.setEraser(false);
+        painter.setBrushOpacity(0.25);
+        painter.clearMask();
+        painter.zoomAt(1, {0, 0});
+        mouse(QEvent::MouseButtonPress, painter.viewportPosition({40, 40}), Qt::LeftButton, Qt::LeftButton);
+        mouse(QEvent::MouseButtonRelease, painter.viewportPosition({40, 40}), Qt::LeftButton, Qt::NoButton);
+        check(qGray(painter.getMask().pixel(40, 40)) >= 60 && qGray(painter.getMask().pixel(40, 40)) <= 65,
+              "brush opacity lost in exported mask");
+        QImage visual(800, 450, QImage::Format_RGB32);
+        visual.fill(QColor("#26364a"));
+        {
+            QPainter fixture(&visual);
+            fixture.fillRect(QRect(120, 100, 240, 220), QColor("#38bdf8"));
+            fixture.setPen(QPen(Qt::white, 4));
+            fixture.drawEllipse(QPoint(560, 230), 110, 110);
+            fixture.setPen(Qt::white);
+            fixture.drawText(QPoint(20, 30), "Native mask viewport: source pixels remain unchanged");
+        }
+        const auto visualPath = dir.path() + "/mask-visual.png";
+        visual.save(visualPath);
+        UI::ImageEditorModal maskDialog(visualPath);
+        maskDialog.show();
+        QApplication::processEvents();
+        auto *modalCanvas = maskDialog.findChild<UI::MaskPaintCanvas *>();
+        check(modalCanvas && modalCanvas->zoom() > 0, "mask modal viewport missing");
+        modalCanvas->setBrushSize(60);
+        modalCanvas->setBrushOpacity(0.8);
+        const auto mark = modalCanvas->viewportPosition({220, 180});
+        QMouseEvent markPress(QEvent::MouseButtonPress, mark, mark, Qt::LeftButton, Qt::LeftButton,
+                              Qt::NoModifier);
+        QMouseEvent markRelease(QEvent::MouseButtonRelease, mark, mark, Qt::LeftButton, Qt::NoButton,
+                                Qt::NoModifier);
+        QApplication::sendEvent(modalCanvas, &markPress);
+        QApplication::sendEvent(modalCanvas, &markRelease);
+        auto *promptField = maskDialog.findChild<QLineEdit *>();
+        promptField->setText("original");
+        promptField->insert(" changed");
+        const auto markedMask = modalCanvas->getMask();
+        QKeyEvent textUndo(QEvent::KeyPress, Qt::Key_Z, Qt::ControlModifier);
+        QApplication::sendEvent(promptField, &textUndo);
+        check(promptField->text() == "original" && modalCanvas->getMask() == markedMask,
+              "prompt Undo consumed mask history");
+        maskDialog.grab().save(QCoreApplication::applicationDirPath() + "/mask-editor-viewport.png");
+        maskDialog.hide();
 
         // Extended Raster & Transform Parity Contracts
         painter.setImage(visual);
@@ -154,7 +359,8 @@ int main(int argc,char** argv) {
         painter.toggleFlip();
         check(!painter.isFlipped(), "horizontal flip toggle failed");
         painter.fitImageToCanvas();
-        check(painter.imageState().width() == 800 && painter.imageState().height() == 450, "fit image to canvas failed");
+        check(painter.imageState().width() == 800 && painter.imageState().height() == 450,
+              "fit image to canvas failed");
         painter.fillImageToCanvas();
         check(painter.imageState().width() >= 800, "fill image to canvas failed");
 
@@ -176,63 +382,135 @@ int main(int argc,char** argv) {
         painter.setDrawColor(QColor("#10b981"));
         mouse(QEvent::MouseButtonPress, painter.viewportPosition({200, 200}), Qt::LeftButton, Qt::LeftButton);
         mouse(QEvent::MouseButtonRelease, painter.viewportPosition({260, 260}), Qt::LeftButton, Qt::NoButton);
-        check(painter.getRasterEdits().pixelColor(230, 200).green() > 150, "color rectangle outline raster draw failed");
+        check(painter.getRasterEdits().pixelColor(230, 200).green() > 150,
+              "color rectangle outline raster draw failed");
 
         const auto renderedComp = painter.renderComposite();
-        check(renderedComp.size() == painter.canvasSize() && !renderedComp.isNull(), "renderComposite output size mismatch");
+        check(renderedComp.size() == painter.canvasSize() && !renderedComp.isNull(),
+              "renderComposite output size mismatch");
 
         // ColorPickerWidget test
         UI::ColorPickerWidget colorPicker;
         colorPicker.setColor(QColor("#10b981"));
         check(colorPicker.color() == QColor("#10b981"), "ColorPickerWidget setColor failed");
 
-        editor->setProperty("editor_source_bank","A");editor->setSequenceFrameCount(3);editor->setEditorRangeEnd(3);editor->setEditorInputImages({"first","second","third"});editor->setEditorInputChecked(1,true);
-        editor->setProperty("editor_mask_source","second");editor->setProperty("editor_mask_frame","1");editor->setProperty("editor_mask_path","mask.png");
-        plan=Services::ImageEditorPlan::build(*editor,{},"test");check(plan.frames.size()==3 && plan.frames[0].request.maskPath.isEmpty() && plan.frames[1].request.maskPath=="mask.png" && plan.frames[2].request.maskPath.isEmpty(),"mask leaked to other frames");
+        editor->setProperty("editor_source_bank", "A");
+        editor->setSequenceFrameCount(3);
+        editor->setEditorRangeEnd(3);
+        editor->setEditorInputImages({"first", "second", "third"});
+        editor->setEditorInputChecked(1, true);
+        editor->setProperty("editor_mask_source", "second");
+        editor->setProperty("editor_mask_frame", "1");
+        editor->setProperty("editor_mask_path", "mask.png");
+        plan = Services::ImageEditorPlan::build(*editor, {}, "test");
+        check(plan.frames.size() == 3 && plan.frames[0].request.maskPath.isEmpty() &&
+                  plan.frames[1].request.maskPath == "mask.png" && plan.frames[2].request.maskPath.isEmpty(),
+              "mask leaked to other frames");
         Services::PreviewImageCache previews;
-        check(!previews.get(path,100).isNull(),"preview decode failed");const auto reads=previews.decodeCount();
-        previews.get(path,100);check(previews.decodeCount()==reads,"repaint decoded the original again");
-        QImage replacement(32,24,QImage::Format_RGB32);replacement.fill(Qt::blue);replacement.save(path);
-        check(previews.get(path,100).size()==replacement.size() && previews.decodeCount()==reads+1,"changed image reused stale preview");
-        scene.clear();check(lifetime.expired(),"clear did not invalidate old graph execution");
-        const auto saved=Serialization::SceneSerializer::serializeToByteArray(loaded,loadedCamera);
-        check(!Serialization::SceneSerializer::deserializeFromByteArray("{\"version\":3}",loaded,loadedCamera),"invalid canvas accepted");
-        check(saved==Serialization::SceneSerializer::serializeToByteArray(loaded,loadedCamera),"invalid canvas erased current data");
-        const auto version=restored->getVersion();restored->setContentText("cache changed");
-        check(restored->getVersion()>version,"data setter failed to invalidate rendered texture");
-        const auto stable=restored->getVersion();restored->setContentText("cache changed");check(restored->getVersion()==stable,"unchanged data invalidated texture");
-        Services::PromptLibrary library(dir.path()+"/library.json");
-        const auto folder=library.add("Folder",{}, {},true);const auto prompt=library.add("Prompt","Unicode текст",folder);
-        check(!prompt.isEmpty(),"library save failed");Services::PromptLibrary reopened(dir.path()+"/library.json");
-        check(reopened.items().size()==library.items().size(),"library persistence failed");
-        const auto catalog=library.exportCatalog(folder);check(reopened.importCatalog(catalog),"React library catalog round trip failed");
-        const auto beforeCount=reopened.items().size();check(!reopened.importCatalog("{}") && reopened.items().size()==beforeCount,"bad catalog changed library");
-        check(library.remove(folder) && library.items().size()==4,"folder deletion lost unrelated prompts");
-        QFile damaged(dir.path()+"/damaged-library.json");check(damaged.open(QIODevice::WriteOnly),"corrupt fixture open failed");damaged.write("damaged");damaged.close();
-        Services::PromptLibrary recovery(damaged.fileName());check(!recovery.error().isEmpty() && !recovery.add("Recovered","text").isEmpty(),"damaged library recovery failed");
-        check(QDir(dir.path()).entryList({"damaged-library.json.corrupt-*"},QDir::Files).size()==1,"damaged library was not preserved");
-        const auto originalPrompt=editor->getContentText();{UI::ImageEditorSettingsDialog dialog(editor);auto* field=dialog.findChild<QPlainTextEdit*>();check(field!=nullptr,"settings prompt missing");field->setPlainText("cancelled draft");dialog.reject();}
-        check(editor->getContentText()==originalPrompt,"cancelled settings changed live node");
-        QStandardPaths::setTestModeEnabled(true);{UI::PromptLibraryDialog dialog("test",{},nullptr);check(dialog.findChild<QTreeWidget*>()->topLevelItemCount()>0,"library dialog tree empty");}
-        const auto beforeState=Commands::EditorSettingsState::capture(*editor);auto afterState=beforeState;afterState.prompt="new prompt";afterState.inputsA={"new source"};
-        Commands::EditorSettingsCommand change(editor,afterState);change.execute();editor->setEditorOutputImages({path.toStdString(),"",path.toStdString()});editor->setProperty("generation_token","new job");change.undo();
-        check(editor->getContentText()==beforeState.prompt && editor->getEditorOutputImages().size()==3 && editor->getProperty("generation_token","")=="new job","settings undo rolled back generated results");change.execute();check(editor->getContentText()=="new prompt","settings redo failed");
-        editor->setEditorOutputChecked(0,false);editor->setEditorOutputChecked(2,true);auto selected=Services::exportFrames(*editor,false);check(selected.size()==1 && selected[0].frame==3,"export compacted or ignored selection");
-        const auto zipPath=QCoreApplication::applicationDirPath()+"/editor-export-fixture.zip";
-        check(Services::exportFramesZip(selected,zipPath).count==1,"ZIP export failed");
-        QFile zip(zipPath);check(zip.open(QIODevice::ReadOnly),"ZIP read failed");const auto originalZip=zip.readAll();zip.close();
-        check(!Services::exportFramesZip({{1,dir.path()+"/missing.png"}},zipPath).error.isEmpty(),"missing ZIP image accepted");zip.open(QIODevice::ReadOnly);check(zip.readAll()==originalZip,"failed ZIP replaced existing export");zip.close();
-        check(Services::exportFramesFolder(selected,dir.path()).count==1 && Services::exportFramesFolder(selected,dir.path()).count==1,"folder collision did not preserve exports");
+        check(!previews.get(path, 100).isNull(), "preview decode failed");
+        const auto reads = previews.decodeCount();
+        previews.get(path, 100);
+        check(previews.decodeCount() == reads, "repaint decoded the original again");
+        QImage replacement(32, 24, QImage::Format_RGB32);
+        replacement.fill(Qt::blue);
+        replacement.save(path);
+        check(previews.get(path, 100).size() == replacement.size() && previews.decodeCount() == reads + 1,
+              "changed image reused stale preview");
+        scene.clear();
+        check(lifetime.expired(), "clear did not invalidate old graph execution");
+        const auto saved = Serialization::SceneSerializer::serializeToByteArray(loaded, loadedCamera);
+        check(!Serialization::SceneSerializer::deserializeFromByteArray("{\"version\":3}", loaded,
+                                                                        loadedCamera),
+              "invalid canvas accepted");
+        check(saved == Serialization::SceneSerializer::serializeToByteArray(loaded, loadedCamera),
+              "invalid canvas erased current data");
+        const auto version = restored->getVersion();
+        restored->setContentText("cache changed");
+        check(restored->getVersion() > version, "data setter failed to invalidate rendered texture");
+        const auto stable = restored->getVersion();
+        restored->setContentText("cache changed");
+        check(restored->getVersion() == stable, "unchanged data invalidated texture");
+        Services::PromptLibrary library(dir.path() + "/library.json");
+        const auto folder = library.add("Folder", {}, {}, true);
+        const auto prompt = library.add("Prompt", "Unicode текст", folder);
+        check(!prompt.isEmpty(), "library save failed");
+        Services::PromptLibrary reopened(dir.path() + "/library.json");
+        check(reopened.items().size() == library.items().size(), "library persistence failed");
+        const auto catalog = library.exportCatalog(folder);
+        check(reopened.importCatalog(catalog), "React library catalog round trip failed");
+        const auto beforeCount = reopened.items().size();
+        check(!reopened.importCatalog("{}") && reopened.items().size() == beforeCount,
+              "bad catalog changed library");
+        check(library.remove(folder) && library.items().size() == 4,
+              "folder deletion lost unrelated prompts");
+        QFile damaged(dir.path() + "/damaged-library.json");
+        check(damaged.open(QIODevice::WriteOnly), "corrupt fixture open failed");
+        damaged.write("damaged");
+        damaged.close();
+        Services::PromptLibrary recovery(damaged.fileName());
+        check(!recovery.error().isEmpty() && !recovery.add("Recovered", "text").isEmpty(),
+              "damaged library recovery failed");
+        check(QDir(dir.path()).entryList({"damaged-library.json.corrupt-*"}, QDir::Files).size() == 1,
+              "damaged library was not preserved");
+        const auto originalPrompt = editor->getContentText();
+        {
+            UI::ImageEditorSettingsDialog dialog(editor);
+            auto *field = dialog.findChild<QPlainTextEdit *>();
+            check(field != nullptr, "settings prompt missing");
+            field->setPlainText("cancelled draft");
+            dialog.reject();
+        }
+        check(editor->getContentText() == originalPrompt, "cancelled settings changed live node");
+        QStandardPaths::setTestModeEnabled(true);
+        {
+            UI::PromptLibraryDialog dialog("test", {}, nullptr);
+            check(dialog.findChild<QTreeWidget *>()->topLevelItemCount() > 0, "library dialog tree empty");
+        }
+        const auto beforeState = Commands::EditorSettingsState::capture(*editor);
+        auto afterState = beforeState;
+        afterState.prompt = "new prompt";
+        afterState.inputsA = {"new source"};
+        Commands::EditorSettingsCommand change(editor, afterState);
+        change.execute();
+        editor->setEditorOutputImages({path.toStdString(), "", path.toStdString()});
+        editor->setProperty("generation_token", "new job");
+        change.undo();
+        check(editor->getContentText() == beforeState.prompt && editor->getEditorOutputImages().size() == 3 &&
+                  editor->getProperty("generation_token", "") == "new job",
+              "settings undo rolled back generated results");
+        change.execute();
+        check(editor->getContentText() == "new prompt", "settings redo failed");
+        editor->setEditorOutputChecked(0, false);
+        editor->setEditorOutputChecked(2, true);
+        auto selected = Services::exportFrames(*editor, false);
+        check(selected.size() == 1 && selected[0].frame == 3, "export compacted or ignored selection");
+        const auto zipPath = QCoreApplication::applicationDirPath() + "/editor-export-fixture.zip";
+        check(Services::exportFramesZip(selected, zipPath).count == 1, "ZIP export failed");
+        QFile zip(zipPath);
+        check(zip.open(QIODevice::ReadOnly), "ZIP read failed");
+        const auto originalZip = zip.readAll();
+        zip.close();
+        check(!Services::exportFramesZip({{1, dir.path() + "/missing.png"}}, zipPath).error.isEmpty(),
+              "missing ZIP image accepted");
+        zip.open(QIODevice::ReadOnly);
+        check(zip.readAll() == originalZip, "failed ZIP replaced existing export");
+        zip.close();
+        check(Services::exportFramesFolder(selected, dir.path()).count == 1 &&
+                  Services::exportFramesFolder(selected, dir.path()).count == 1,
+              "folder collision did not preserve exports");
         // 3D Pipeline & Tripo API Contract Tests
         Services::TripoGenerateRequest tripoReq;
         tripoReq.prompt = "cyberpunk hovercar";
         tripoReq.pbr = true;
         tripoReq.textureQuality = "detailed";
-        const auto payloadSingle = Services::TripoClient::buildImageToModelPayload("file_token_abc", tripoReq);
+        const auto payloadSingle =
+            Services::TripoClient::buildImageToModelPayload("file_token_abc", tripoReq);
         check(payloadSingle["type"].toString() == "image_to_model", "tripo single type mismatch");
-        check(payloadSingle["file"].toObject()["file_token"].toString() == "file_token_abc", "tripo file token mismatch");
+        check(payloadSingle["file"].toObject()["file_token"].toString() == "file_token_abc",
+              "tripo file token mismatch");
         check(payloadSingle["prompt"].toString() == "cyberpunk hovercar", "tripo prompt mismatch");
-        const auto payloadMulti = Services::TripoClient::buildMultiviewPayload({"tok_f", "tok_l", "tok_b", "tok_r"}, tripoReq);
+        const auto payloadMulti =
+            Services::TripoClient::buildMultiviewPayload({"tok_f", "tok_l", "tok_b", "tok_r"}, tripoReq);
         check(payloadMulti["type"].toString() == "multiview_to_model", "tripo multi type mismatch");
         check(payloadMulti["files"].toArray().size() == 4, "tripo files count mismatch");
         QJsonObject okObj;
@@ -248,19 +526,26 @@ int main(int argc,char** argv) {
         okObj["data"] = dataObj;
         QString parseErr;
         const auto res = Services::TripoClient::parseTaskResponse(okObj, &parseErr);
-        check(res.status == "success" && res.progress == 100 && res.output.modelUrl == "https://tripo3d.ai/mesh.glb" && res.output.renderedImageUrl == "https://tripo3d.ai/preview.webp", "parseTaskResponse success failed");
+        check(res.status == "success" && res.progress == 100 &&
+                  res.output.modelUrl == "https://tripo3d.ai/mesh.glb" &&
+                  res.output.renderedImageUrl == "https://tripo3d.ai/preview.webp",
+              "parseTaskResponse success failed");
         QJsonObject failObj;
         failObj["code"] = 2001;
         failObj["message"] = "Invalid API key";
         const auto failRes = Services::TripoClient::parseTaskResponse(failObj, &parseErr);
-        check(failRes.status == "failed" && failRes.errorMessage.contains("Invalid API key"), "parseTaskResponse fail handling mismatch");
+        check(failRes.status == "failed" && failRes.errorMessage.contains("Invalid API key"),
+              "parseTaskResponse fail handling mismatch");
         UI::ThreeDViewerModal viewerModal("https://tripo3d.ai/mesh.glb", dir.path() + "/preview.png");
-        check(viewerModal.modelPath() == "https://tripo3d.ai/mesh.glb", "ThreeDViewerModal modelPath mismatch");
+        check(viewerModal.modelPath() == "https://tripo3d.ai/mesh.glb",
+              "ThreeDViewerModal modelPath mismatch");
 
         // PromptSanitizer, DataReader, Translator and React .PMC / .PMP Import Tests
         auto sanitizer = Canvas::NodeFactory::createNode(Canvas::NodeKind::PromptSanitizer, 1001, 10, 20);
-        check(sanitizer != nullptr && sanitizer->getKind() == Canvas::NodeKind::PromptSanitizer, "PromptSanitizer creation failed");
-        check(sanitizer->getInputPorts().size() == 1 && sanitizer->getOutputPorts().size() == 1, "PromptSanitizer ports mismatch");
+        check(sanitizer != nullptr && sanitizer->getKind() == Canvas::NodeKind::PromptSanitizer,
+              "PromptSanitizer creation failed");
+        check(sanitizer->getInputPorts().size() == 1 && sanitizer->getOutputPorts().size() == 1,
+              "PromptSanitizer ports mismatch");
 
         auto translator = Canvas::NodeFactory::createNode(Canvas::NodeKind::Translator, 1002, 30, 40);
         translator->setProperty("target_language", "Japanese");
@@ -268,16 +553,21 @@ int main(int argc,char** argv) {
 
         auto dataReader = Canvas::NodeFactory::createNode(Canvas::NodeKind::DataReader, 1003, 50, 60);
         QString sampleTxt = dir.path() + "/data_sample.txt";
-        QFile sf(sampleTxt); check(sf.open(QIODevice::WriteOnly | QIODevice::Text), "sample file create failed");
-        sf.write("cyberpunk samurai prompt data"); sf.close();
+        QFile sf(sampleTxt);
+        check(sf.open(QIODevice::WriteOnly | QIODevice::Text), "sample file create failed");
+        sf.write("cyberpunk samurai prompt data");
+        sf.close();
         dataReader->setProperty("file_path", sampleTxt.toStdString());
-        check(dataReader->getProperty("file_path", "") == sampleTxt.toStdString(), "DataReader file_path failed");
+        check(dataReader->getProperty("file_path", "") == sampleTxt.toStdString(),
+              "DataReader file_path failed");
 
         // ComfyWorkflow Node Factory, Properties, Ports & Modal Smoke Test
         auto comfyNode = Canvas::NodeFactory::createNode(Canvas::NodeKind::ComfyWorkflow, 1004, 80, 90);
-        check(comfyNode != nullptr && comfyNode->getKind() == Canvas::NodeKind::ComfyWorkflow, "ComfyWorkflow creation failed");
+        check(comfyNode != nullptr && comfyNode->getKind() == Canvas::NodeKind::ComfyWorkflow,
+              "ComfyWorkflow creation failed");
         check(comfyNode->getTitle() == "ComfyUI Workflow", "ComfyWorkflow title mismatch");
-        check(comfyNode->getProperty("comfy_server_url", "") == "http://127.0.0.1:8188", "ComfyWorkflow default server URL mismatch");
+        check(comfyNode->getProperty("comfy_server_url", "") == "http://127.0.0.1:8188",
+              "ComfyWorkflow default server URL mismatch");
         check(comfyNode->getProperty("comfy_status", "") == "idle", "ComfyWorkflow default status mismatch");
         check(comfyNode->findPort("in_prompt") != nullptr, "ComfyWorkflow in_prompt port missing");
         check(comfyNode->findPort("in_image_a") != nullptr, "ComfyWorkflow in_image_a port missing");
@@ -286,7 +576,8 @@ int main(int argc,char** argv) {
         check(comfyNode->findPort("out_image") != nullptr, "ComfyWorkflow out_image port missing");
         check(comfyNode->findPort("out_images") != nullptr, "ComfyWorkflow out_images port missing");
 
-        check(Canvas::NodeLayout::getTextFields(*comfyNode).empty(),"Comfy specialized card must not have a full-body text editor");
+        check(Canvas::NodeLayout::getTextFields(*comfyNode).empty(),
+              "Comfy specialized card must not have a full-body text editor");
         UI::ComfyWorkflowModal comfyModal(comfyNode);
         check(comfyModal.windowTitle().contains("ComfyUI"), "ComfyWorkflowModal window title mismatch");
 
@@ -299,11 +590,16 @@ int main(int argc,char** argv) {
         QByteArray serialized = Serialization::SceneSerializer::serializeToByteArray(testScene, testCam);
         Canvas::CanvasScene deserializedScene;
         Canvas::CanvasCamera deserializedCam;
-        check(Serialization::SceneSerializer::deserializeFromByteArray(serialized, deserializedScene, deserializedCam), "ComfyWorkflow scene deserialization failed");
+        check(Serialization::SceneSerializer::deserializeFromByteArray(serialized, deserializedScene,
+                                                                       deserializedCam),
+              "ComfyWorkflow scene deserialization failed");
         auto restoredComfy = std::dynamic_pointer_cast<Canvas::NodeEntity>(deserializedScene.getEntity(1004));
-        check(restoredComfy != nullptr && restoredComfy->getKind() == Canvas::NodeKind::ComfyWorkflow, "ComfyWorkflow restored node mismatch");
-        check(restoredComfy->getProperty("comfy_workflow_name", "") == "test_workflow.json", "ComfyWorkflow restored property mismatch");
-        check(restoredComfy->getProperty("comfy_output_nodes", "") == "461", "ComfyWorkflow restored output nodes mismatch");
+        check(restoredComfy != nullptr && restoredComfy->getKind() == Canvas::NodeKind::ComfyWorkflow,
+              "ComfyWorkflow restored node mismatch");
+        check(restoredComfy->getProperty("comfy_workflow_name", "") == "test_workflow.json",
+              "ComfyWorkflow restored property mismatch");
+        check(restoredComfy->getProperty("comfy_output_nodes", "") == "461",
+              "ComfyWorkflow restored output nodes mismatch");
 
         QJsonObject reactCanvas;
         reactCanvas["type"] = "prompt-modifier-canvas";
@@ -313,9 +609,12 @@ int main(int argc,char** argv) {
         rNode1["type"] = "TEXT_INPUT";
         rNode1["title"] = "Imported Text";
         rNode1["value"] = "sunset on mars";
-        QJsonObject rPos1; rPos1["x"] = 150.0; rPos1["y"] = 250.0;
+        QJsonObject rPos1;
+        rPos1["x"] = 150.0;
+        rPos1["y"] = 250.0;
         rNode1["position"] = rPos1;
-        rNode1["width"] = 320.0; rNode1["height"] = 200.0;
+        rNode1["width"] = 320.0;
+        rNode1["height"] = 200.0;
         rNodes.append(rNode1);
 
         QJsonObject rNode2;
@@ -323,18 +622,24 @@ int main(int argc,char** argv) {
         rNode2["type"] = "PROMPT_SANITIZER";
         rNode2["title"] = "Imported Sanitizer";
         rNode2["value"] = "safe keywords";
-        QJsonObject rPos2; rPos2["x"] = 550.0; rPos2["y"] = 250.0;
+        QJsonObject rPos2;
+        rPos2["x"] = 550.0;
+        rPos2["y"] = 250.0;
         rNode2["position"] = rPos2;
-        rNode2["width"] = 280.0; rNode2["height"] = 180.0;
+        rNode2["width"] = 280.0;
+        rNode2["height"] = 180.0;
         rNodes.append(rNode2);
 
         QJsonObject rNode3;
         rNode3["id"] = "rn-3";
         rNode3["type"] = "COMFY_WORKFLOW";
         rNode3["title"] = "Imported Comfy";
-        QJsonObject rPos3; rPos3["x"] = 850.0; rPos3["y"] = 250.0;
+        QJsonObject rPos3;
+        rPos3["x"] = 850.0;
+        rPos3["y"] = 250.0;
         rNode3["position"] = rPos3;
-        rNode3["width"] = 340.0; rNode3["height"] = 280.0;
+        rNode3["width"] = 340.0;
+        rNode3["height"] = 280.0;
         rNodes.append(rNode3);
 
         reactCanvas["nodes"] = rNodes;
@@ -350,156 +655,411 @@ int main(int argc,char** argv) {
 
         Canvas::CanvasScene importedScene;
         Canvas::CanvasCamera importedCam;
-        check(Serialization::SceneSerializer::deserializeFromByteArray(QJsonDocument(reactCanvas).toJson(), importedScene, importedCam), "React canvas import failed");
+        check(Serialization::SceneSerializer::deserializeFromByteArray(QJsonDocument(reactCanvas).toJson(),
+                                                                       importedScene, importedCam),
+              "React canvas import failed");
         check(importedScene.getAllEntities().size() == 3, "React canvas imported node count mismatch");
-        check(importedScene.getAllConnections().size() == 1, "React canvas imported connection count mismatch");
+        check(importedScene.getAllConnections().size() == 1,
+              "React canvas imported connection count mismatch");
 
         // Import is transactional, preserves JSON user text, and restores image port typing.
-        auto invalid=reactCanvas;auto invalidNodes=rNodes;invalidNodes.append(rNode1);invalid["nodes"]=invalidNodes;
-        const auto beforeImport=Serialization::SceneSerializer::serializeToByteArray(importedScene,importedCam);
-        check(!Serialization::SceneSerializer::importReactCanvas(invalid,importedScene,importedCam),"duplicate React ID accepted");
-        check(Serialization::SceneSerializer::serializeToByteArray(importedScene,importedCam)==beforeImport,"failed import damaged current document");
-        auto jsonNode=rNode1;jsonNode["id"]="1";jsonNode["value"]="{\"text\":\"must remain JSON\"}";jsonNode["isPinned"]=true;jsonNode["isCollapsed"]=true;
-        auto imageNode=rNode2;imageNode["id"]="2";imageNode["type"]="IMAGE_INPUT";
-        auto sink=rNode2;sink["id"]="foo";sink["type"]="IMAGE_EDITOR";sink["model"]="fixture-model";
-        sink["value"]=QString::fromUtf8(QJsonDocument(QJsonObject{{"prompt","fixture"},{"isSequenceMode",true},{"inputImages",QJsonArray{"a.png",QJsonValue::Null,"c.png"}},{"checkedInputIndices",QJsonArray{2}}}).toJson(QJsonDocument::Compact));
-        auto edge=rConn;edge["fromNodeId"]="2";edge["toNodeId"]="foo";edge["fromHandleId"]="out_image";edge["toHandleId"]="in_image_a";
-        auto exact=reactCanvas;exact["nodes"]=QJsonArray{jsonNode,imageNode,sink};exact["connections"]=QJsonArray{edge};
-        check(Serialization::SceneSerializer::importReactCanvas(exact,importedScene,importedCam),"numeric and nonnumeric React ID import failed");
-        for(const auto& [id,entity]:importedScene.getAllEntities()){
-            auto n=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);check(bool(n),"imported non-node");
-            if(n->getProperty("react_original_id","")=="1")check(n->getContentText()=="{\"text\":\"must remain JSON\"}" && n->isPinned() && n->isCollapsed(),"JSON text or React flags lost");
-            if(n->getKind()==Canvas::NodeKind::ImageEditor)check(n->getModel()=="fixture-model" && n->isSequenceMode() && n->getEditorInputImages().size()==3 && n->getEditorInputImages()[1].empty(),"editor settings or sparse slots lost");
+        auto invalid = reactCanvas;
+        auto invalidNodes = rNodes;
+        invalidNodes.append(rNode1);
+        invalid["nodes"] = invalidNodes;
+        const auto beforeImport =
+            Serialization::SceneSerializer::serializeToByteArray(importedScene, importedCam);
+        check(!Serialization::SceneSerializer::importReactCanvas(invalid, importedScene, importedCam),
+              "duplicate React ID accepted");
+        check(Serialization::SceneSerializer::serializeToByteArray(importedScene, importedCam) ==
+                  beforeImport,
+              "failed import damaged current document");
+        auto jsonNode = rNode1;
+        jsonNode["id"] = "1";
+        jsonNode["value"] = "{\"text\":\"must remain JSON\"}";
+        jsonNode["isPinned"] = true;
+        jsonNode["isCollapsed"] = true;
+        auto imageNode = rNode2;
+        imageNode["id"] = "2";
+        imageNode["type"] = "IMAGE_INPUT";
+        auto sink = rNode2;
+        sink["id"] = "foo";
+        sink["type"] = "IMAGE_EDITOR";
+        sink["model"] = "fixture-model";
+        sink["value"] = QString::fromUtf8(
+            QJsonDocument(QJsonObject{{"prompt", "fixture"},
+                                      {"isSequenceMode", true},
+                                      {"inputImages", QJsonArray{"a.png", QJsonValue::Null, "c.png"}},
+                                      {"checkedInputIndices", QJsonArray{2}}})
+                .toJson(QJsonDocument::Compact));
+        auto edge = rConn;
+        edge["fromNodeId"] = "2";
+        edge["toNodeId"] = "foo";
+        edge["fromHandleId"] = "out_image";
+        edge["toHandleId"] = "in_image_a";
+        auto exact = reactCanvas;
+        exact["nodes"] = QJsonArray{jsonNode, imageNode, sink};
+        exact["connections"] = QJsonArray{edge};
+        check(Serialization::SceneSerializer::importReactCanvas(exact, importedScene, importedCam),
+              "numeric and nonnumeric React ID import failed");
+        for (const auto &[id, entity] : importedScene.getAllEntities()) {
+            auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
+            check(bool(n), "imported non-node");
+            if (n->getProperty("react_original_id", "") == "1")
+                check(n->getContentText() == "{\"text\":\"must remain JSON\"}" && n->isPinned() &&
+                          n->isCollapsed(),
+                      "JSON text or React flags lost");
+            if (n->getKind() == Canvas::NodeKind::ImageEditor)
+                check(n->getModel() == "fixture-model" && n->isSequenceMode() &&
+                          n->getEditorInputImages().size() == 3 && n->getEditorInputImages()[1].empty(),
+                      "editor settings or sparse slots lost");
         }
-        const auto importedConnection=importedScene.getAllConnections().begin()->second;
-        check(importedConnection->getDataType()==Canvas::PortDataType::Image,"React image edge imported as text");
-        auto full=QImage(32,24,QImage::Format_RGB32);full.fill(Qt::green);QByteArray png;QBuffer buffer(&png);buffer.open(QIODevice::WriteOnly);check(full.save(&buffer,"PNG"),"import fixture encoding failed");
-        const auto dataUrl="data:image/png;base64,"+QString::fromLatin1(png.toBase64());
-        auto assetNode=imageNode;assetNode["title"]="Restored title";assetNode["value"]=dataUrl;
-        auto custom=sink;custom["type"]="FUTURE_IMAGE_NODE";custom["value"]="future settings";
-        auto customEdge=edge;customEdge["toHandleId"]="new_image_slot";
-        exact["nodes"]=QJsonArray{assetNode,custom};exact["connections"]=QJsonArray{customEdge};exact["viewTransform"]=QJsonObject{{"scale",2},{"translate",QJsonObject{{"x",40},{"y",60}}}};
-        check(Serialization::SceneSerializer::importReactCanvas(exact,importedScene,importedCam,QSizeF(800,600)),"embedded asset/custom port import failed");
-        for(const auto& [id,entity]:importedScene.getAllEntities()){
-            auto n=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
-            if(n->getKind()==Canvas::NodeKind::ImageInput)check(n->getTitle()=="Restored title" && QImage(QString::fromStdString(n->getImagePathA())).size()==QSize(32,24),"title or embedded image lost");
-            if(n->getKind()==Canvas::NodeKind::Custom)check(n->findPort("new_image_slot")!=nullptr,"dynamic port lost during native conversion");
+        const auto importedConnection = importedScene.getAllConnections().begin()->second;
+        check(importedConnection->getDataType() == Canvas::PortDataType::Image,
+              "React image edge imported as text");
+        auto full = QImage(32, 24, QImage::Format_RGB32);
+        full.fill(Qt::green);
+        QByteArray png;
+        QBuffer buffer(&png);
+        buffer.open(QIODevice::WriteOnly);
+        check(full.save(&buffer, "PNG"), "import fixture encoding failed");
+        const auto dataUrl = "data:image/png;base64," + QString::fromLatin1(png.toBase64());
+        auto assetNode = imageNode;
+        assetNode["title"] = "Restored title";
+        assetNode["value"] = dataUrl;
+        auto custom = sink;
+        custom["type"] = "FUTURE_IMAGE_NODE";
+        custom["value"] = "future settings";
+        auto customEdge = edge;
+        customEdge["toHandleId"] = "new_image_slot";
+        exact["nodes"] = QJsonArray{assetNode, custom};
+        exact["connections"] = QJsonArray{customEdge};
+        exact["viewTransform"] = QJsonObject{{"scale", 2}, {"translate", QJsonObject{{"x", 40}, {"y", 60}}}};
+        check(Serialization::SceneSerializer::importReactCanvas(exact, importedScene, importedCam,
+                                                                QSizeF(800, 600)),
+              "embedded asset/custom port import failed");
+        for (const auto &[id, entity] : importedScene.getAllEntities()) {
+            auto n = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
+            if (n->getKind() == Canvas::NodeKind::ImageInput)
+                check(n->getTitle() == "Restored title" &&
+                          QImage(QString::fromStdString(n->getImagePathA())).size() == QSize(32, 24),
+                      "title or embedded image lost");
+            if (n->getKind() == Canvas::NodeKind::Custom)
+                check(n->findPort("new_image_slot") != nullptr, "dynamic port lost during native conversion");
         }
-        const auto screen=importedCam.worldToScreen(0,0,800,600);check(screen.x==40 && screen.y==60,"React camera viewport compensation failed");
-        auto corruptAsset=assetNode;corruptAsset["value"]="data:image/png;base64,broken";auto corrupt=exact;corrupt["nodes"]=QJsonArray{corruptAsset,custom};
-        const auto beforeCorrupt=Serialization::SceneSerializer::serializeToByteArray(importedScene,importedCam);
-        check(!Serialization::SceneSerializer::importReactCanvas(corrupt,importedScene,importedCam),"broken image accepted");check(Serialization::SceneSerializer::serializeToByteArray(importedScene,importedCam)==beforeCorrupt,"broken embedded asset changed document");
+        const auto screen = importedCam.worldToScreen(0, 0, 800, 600);
+        check(screen.x == 40 && screen.y == 60, "React camera viewport compensation failed");
+        auto corruptAsset = assetNode;
+        corruptAsset["value"] = "data:image/png;base64,broken";
+        auto corrupt = exact;
+        corrupt["nodes"] = QJsonArray{corruptAsset, custom};
+        const auto beforeCorrupt =
+            Serialization::SceneSerializer::serializeToByteArray(importedScene, importedCam);
+        check(!Serialization::SceneSerializer::importReactCanvas(corrupt, importedScene, importedCam),
+              "broken image accepted");
+        check(Serialization::SceneSerializer::serializeToByteArray(importedScene, importedCam) ==
+                  beforeCorrupt,
+              "broken embedded asset changed document");
         // Execute real DataReader path and verify failures never pass stale content downstream.
         // Paths containing separators must survive image routing as one typed asset.
-        Canvas::CanvasScene imageScene;auto imageSource=Canvas::NodeFactory::createImageInputNode(1,0,0);
-        auto imageRelay=Canvas::NodeFactory::createRerouteDotNode(2,0,0,Canvas::PortDataType::Any);
-        auto imageSink=Canvas::NodeFactory::createImageViewerNode(3,0,0);
-        const auto semicolonPath=dir.filePath("original;unicode.png");check(image.save(semicolonPath,"PNG"),"semicolon source write");
-        imageSource->setImagePathA(semicolonPath.toStdString());imageSource->setImageInputMode(0);imageSink->addInputPort("in_image","Image",Canvas::PortDataType::Image);imageSink->setGeneratedSlicePaths({"stale.png"});imageScene.addEntity(imageSource);imageScene.addEntity(imageRelay);imageScene.addEntity(imageSink);
-        imageScene.addConnection(1,"out_image",2,"in",Canvas::PortDataType::Any);imageScene.addConnection(2,"out",3,"in_image",Canvas::PortDataType::Any);
-        bool imageGraphOK=false,imageGraphDone=false;Services::GraphExecutionEngine::instance().executeGraph(imageScene,[&](bool ok,const QString&){imageGraphOK=ok;imageGraphDone=true;});
-        QElapsedTimer imageGraphWait;imageGraphWait.start();while(!imageGraphDone && imageGraphWait.elapsed()<3000){QCoreApplication::processEvents();QThread::msleep(1);}
-        check(imageGraphOK && imageSink->getImagePathA()==semicolonPath.toStdString(),"typed image/Any relay split a filename or dropped an image");
-        check(imageSink->getGeneratedSlicePaths().size()==1,"single image must reset stale collections");
-        Canvas::CanvasScene dataScene;auto reader=Canvas::NodeFactory::createDataReaderNode(1,0,0);auto textSink=Canvas::NodeFactory::createRerouteDotNode(2,0,0,Canvas::PortDataType::Text);
-        reader->setProperty("file_path",sampleTxt.toStdString());dataScene.addEntity(reader);dataScene.addEntity(textSink);dataScene.addConnection(1,"out_data",2,"in",Canvas::PortDataType::Text);
-        bool completed=false,graphOK=false;Services::GraphExecutionEngine::instance().executeGraph(dataScene,[&](bool ok,const QString&){completed=true;graphOK=ok;});
-        check(completed && graphOK && textSink->getContentText()=="cyberpunk samurai prompt data","DataReader execution did not propagate file contents");
-        reader->setProperty("file_path",dir.filePath("missing.txt").toStdString());textSink->setContentText("unchanged");completed=false;
-        Services::GraphExecutionEngine::instance().executeGraph(dataScene,[&](bool ok,const QString&){completed=true;graphOK=ok;});
-        check(completed && !graphOK && textSink->getContentText()=="unchanged","missing file falsely succeeded or changed downstream");
+        Canvas::CanvasScene imageScene;
+        auto imageSource = Canvas::NodeFactory::createImageInputNode(1, 0, 0);
+        auto imageRelay = Canvas::NodeFactory::createRerouteDotNode(2, 0, 0, Canvas::PortDataType::Any);
+        auto imageSink = Canvas::NodeFactory::createImageViewerNode(3, 0, 0);
+        const auto semicolonPath = dir.filePath("original;unicode.png");
+        check(image.save(semicolonPath, "PNG"), "semicolon source write");
+        imageSource->setImagePathA(semicolonPath.toStdString());
+        imageSource->setImageInputMode(0);
+        imageSink->addInputPort("in_image", "Image", Canvas::PortDataType::Image);
+        imageSink->setGeneratedSlicePaths({"stale.png"});
+        imageScene.addEntity(imageSource);
+        imageScene.addEntity(imageRelay);
+        imageScene.addEntity(imageSink);
+        imageScene.addConnection(1, "out_image", 2, "in", Canvas::PortDataType::Any);
+        imageScene.addConnection(2, "out", 3, "in_image", Canvas::PortDataType::Any);
+        bool imageGraphOK = false, imageGraphDone = false;
+        Services::GraphExecutionEngine::instance().executeGraph(imageScene, [&](bool ok, const QString &) {
+            imageGraphOK = ok;
+            imageGraphDone = true;
+        });
+        QElapsedTimer imageGraphWait;
+        imageGraphWait.start();
+        while (!imageGraphDone && imageGraphWait.elapsed() < 3000) {
+            QCoreApplication::processEvents();
+            QThread::msleep(1);
+        }
+        check(imageGraphOK && imageSink->getImagePathA() == semicolonPath.toStdString(),
+              "typed image/Any relay split a filename or dropped an image");
+        check(imageSink->getGeneratedSlicePaths().size() == 1, "single image must reset stale collections");
+        Canvas::CanvasScene dataScene;
+        auto reader = Canvas::NodeFactory::createDataReaderNode(1, 0, 0);
+        auto textSink = Canvas::NodeFactory::createRerouteDotNode(2, 0, 0, Canvas::PortDataType::Text);
+        reader->setProperty("file_path", sampleTxt.toStdString());
+        dataScene.addEntity(reader);
+        dataScene.addEntity(textSink);
+        dataScene.addConnection(1, "out_data", 2, "in", Canvas::PortDataType::Text);
+        bool completed = false, graphOK = false;
+        Services::GraphExecutionEngine::instance().executeGraph(dataScene, [&](bool ok, const QString &) {
+            completed = true;
+            graphOK = ok;
+        });
+        check(completed && graphOK && textSink->getContentText() == "cyberpunk samurai prompt data",
+              "DataReader execution did not propagate file contents");
+        reader->setProperty("file_path", dir.filePath("missing.txt").toStdString());
+        textSink->setContentText("unchanged");
+        completed = false;
+        Services::GraphExecutionEngine::instance().executeGraph(dataScene, [&](bool ok, const QString &) {
+            completed = true;
+            graphOK = ok;
+        });
+        check(completed && !graphOK && textSink->getContentText() == "unchanged",
+              "missing file falsely succeeded or changed downstream");
 
         // Graph editor uses the same sparse frame plan and provenance as direct generation.
         // Cancel queued work synchronously before processing events: no external requests.
-        Canvas::CanvasScene editorScene;auto plannedEditor=Canvas::NodeFactory::createImageEditorNode(77,0,0);
-        plannedEditor->setContentText("fixture prompt");plannedEditor->setSequenceMode(true);plannedEditor->setSequenceFrameCount(3);plannedEditor->setEditorRangeStart(2);plannedEditor->setEditorRangeEnd(3);plannedEditor->setEditorOutputChecked(1,false);editorScene.addEntity(plannedEditor);
-        int editorCompletion=0;Services::GraphExecutionEngine::instance().executeGraph(editorScene,[&](bool ok,const QString&){check(!ok,"cancelled graph editor succeeded");++editorCompletion;},"audit-tab");
-        check(Services::GraphExecutionEngine::instance().isRunning() && plannedEditor->isGenerating(),"graph editor plan did not enqueue");
-        const auto ids=QString::fromStdString(plannedEditor->getProperty("active_task_ids","")).split(';',Qt::SkipEmptyParts);check(ids.size()==1,"graph ignored sparse frame selection");
-        bool foundTask=false;for(const auto& task:Services::GenerationQueue::instance().tasks())if(task.id==ids.first()){foundTask=true;check(task.owner=="audit-tab:77" && task.frame==2 && task.prompt=="fixture prompt","graph editor provenance or frame lost");}
-        check(foundTask,"graph editor task missing");Services::GraphExecutionEngine::instance().cancelExecution();
-        check(editorCompletion==1 && !plannedEditor->isGenerating() && plannedEditor->getProperty("active_task_ids","").empty(),"graph editor cancellation left active state");
+        Canvas::CanvasScene editorScene;
+        auto plannedEditor = Canvas::NodeFactory::createImageEditorNode(77, 0, 0);
+        plannedEditor->setContentText("fixture prompt");
+        plannedEditor->setSequenceMode(true);
+        plannedEditor->setSequenceFrameCount(3);
+        plannedEditor->setEditorRangeStart(2);
+        plannedEditor->setEditorRangeEnd(3);
+        plannedEditor->setEditorOutputChecked(1, false);
+        editorScene.addEntity(plannedEditor);
+        int editorCompletion = 0;
+        Services::GraphExecutionEngine::instance().executeGraph(
+            editorScene,
+            [&](bool ok, const QString &) {
+                check(!ok, "cancelled graph editor succeeded");
+                ++editorCompletion;
+            },
+            "audit-tab");
+        check(Services::GraphExecutionEngine::instance().isRunning() && plannedEditor->isGenerating(),
+              "graph editor plan did not enqueue");
+        const auto ids = QString::fromStdString(plannedEditor->getProperty("active_task_ids", ""))
+                             .split(';', Qt::SkipEmptyParts);
+        check(ids.size() == 1, "graph ignored sparse frame selection");
+        bool foundTask = false;
+        for (const auto &task : Services::GenerationQueue::instance().tasks())
+            if (task.id == ids.first()) {
+                foundTask = true;
+                check(task.owner == "audit-tab:77" && task.frame == 2 && task.prompt == "fixture prompt",
+                      "graph editor provenance or frame lost");
+            }
+        check(foundTask, "graph editor task missing");
+        Services::GraphExecutionEngine::instance().cancelExecution();
+        check(editorCompletion == 1 && !plannedEditor->isGenerating() &&
+                  plannedEditor->getProperty("active_task_ids", "").empty(),
+              "graph editor cancellation left active state");
 
-        std::cout<<"PASS: mask/reference distinction, model config, Batch payload/key validation, missing assets, editor round trip, IDs, scene lifetime, frame planning, B references, output processing, 3D Tripo pipeline, PromptSanitizer, DataReader, Translator, React canvas import, and metadata\n";
+        std::cout << "PASS: mask/reference distinction, model config, Batch payload/key validation, missing "
+                     "assets, editor round trip, IDs, scene lifetime, frame planning, B references, output "
+                     "processing, 3D Tripo pipeline, PromptSanitizer, DataReader, Translator, React canvas "
+                     "import, and metadata\n";
         // A late successful reply must not target a replacement node with the same numeric ID.
         Services::GenerationQueue::Done lateReply;
-        Services::ImageExecutionService::instance().registerProvider("gemini",[&](const Services::ImageRequest&,Services::GenerationQueue::Done done){lateReply=done;return Services::GenerationQueue::Cancel{};});
-        Canvas::CanvasScene replacedScene;auto originalOutput=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageOutput,20,0,0);originalOutput->setContentText("offline fixture");replacedScene.addEntity(originalOutput);
-        bool originFinished=false,originOK=true;Services::GraphExecutionEngine::instance().executeGraph(replacedScene,[&](bool ok,const QString&){originFinished=true;originOK=ok;},"replacement-test");
-        for(int i=0;i<15;++i)QCoreApplication::processEvents();check(bool(lateReply),"shared graph dispatch did not start");
-        replacedScene.removeEntity(20);auto replacementOutput=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageOutput,20,0,0);replacedScene.addEntity(replacementOutput);
-        lateReply(true,semicolonPath,{});check(originFinished && !originOK && replacementOutput->getOutputImagePath().empty(),"late result was attached to replacement node");
+        Services::ImageExecutionService::instance().registerProvider(
+            "gemini", [&](const Services::ImageRequest &, Services::GenerationQueue::Done done) {
+                lateReply = done;
+                return Services::GenerationQueue::Cancel{};
+            });
+        Canvas::CanvasScene replacedScene;
+        auto originalOutput = Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageOutput, 20, 0, 0);
+        originalOutput->setContentText("offline fixture");
+        replacedScene.addEntity(originalOutput);
+        bool originFinished = false, originOK = true;
+        Services::GraphExecutionEngine::instance().executeGraph(
+            replacedScene,
+            [&](bool ok, const QString &) {
+                originFinished = true;
+                originOK = ok;
+            },
+            "replacement-test");
+        for (int i = 0; i < 15; ++i)
+            QCoreApplication::processEvents();
+        check(bool(lateReply), "shared graph dispatch did not start");
+        replacedScene.removeEntity(20);
+        auto replacementOutput = Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageOutput, 20, 0, 0);
+        replacedScene.addEntity(replacementOutput);
+        lateReply(true, semicolonPath, {});
+        check(originFinished && !originOK && replacementOutput->getOutputImagePath().empty(),
+              "late result was attached to replacement node");
         // Whole-run configuration/edges are captured before the first async node.
-        QVector<Services::ImageRequest> snapshots;Services::GenerationQueue::Done pendingSnapshot;
-        Services::ImageExecutionService::instance().registerProvider("gemini",[&](const Services::ImageRequest& request,Services::GenerationQueue::Done done){snapshots<<request;pendingSnapshot=done;return Services::GenerationQueue::Cancel{};});
-        Canvas::CanvasScene snapshotScene;auto sourceOutput=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageOutput,1,0,0);sourceOutput->setContentText("first stage");
-        auto frozenText=Canvas::NodeFactory::createNode(Canvas::NodeKind::TextInput,2,0,0);frozenText->setContentText("frozen text");
-        auto targetOutput=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageOutput,3,0,0);targetOutput->setModel("frozen-model");targetOutput->addInputPort("in_image","Image",Canvas::PortDataType::Image);
-        auto unrelated=Canvas::NodeFactory::createNode(Canvas::NodeKind::VideoEditor,9,0,0);
-        for(const auto& n:{sourceOutput,frozenText,targetOutput,unrelated})snapshotScene.addEntity(n);
-        snapshotScene.addConnection(1,"out_image",3,"in_image",Canvas::PortDataType::Image);auto frozenEdge=snapshotScene.addConnection(2,"out_text",3,"in_prompt",Canvas::PortDataType::Text);
-        bool snapshotFinished=false,snapshotOK=false;Services::GraphExecutionEngine::instance().executeGraph(snapshotScene,[&](bool ok,const QString&){snapshotFinished=true;snapshotOK=ok;},"snapshot-test",3);
-        for(int i=0;i<15;++i)QCoreApplication::processEvents();check(snapshots.size()==1,"snapshot first stage");
-        frozenText->setContentText("edited while running");targetOutput->setModel("edited-model");snapshotScene.removeConnection(frozenEdge->getId());
-        pendingSnapshot(true,semicolonPath,{});for(int i=0;i<15;++i)QCoreApplication::processEvents();
-        check(snapshots.size()==2 && snapshots[1].prompt=="frozen text" && snapshots[1].model=="frozen-model","whole graph snapshot drifted after UI edits");
-        pendingSnapshot(true,semicolonPath,{});check(snapshotFinished && snapshotOK,"selected target ran unrelated unsupported nodes");
-        // Shared graph builder preserves all input references and endpoint, rather than silently dropping them.
-        auto& imageService=Services::ImageExecutionService::instance();imageService.registerResolver("comfy-local",{});
-        Services::ImageRequest capturedComfy;Services::GenerationQueue::Done pendingComfy;Services::ImageExecutionService::ResultDone pendingComfyResult;
-        imageService.registerResultProvider("comfy-local",[&](const Services::ImageRequest& r,Services::ImageExecutionService::ResultDone done){capturedComfy=r;pendingComfyResult=done;return Services::GenerationQueue::Cancel{};});
+        QVector<Services::ImageRequest> snapshots;
+        Services::GenerationQueue::Done pendingSnapshot;
+        Services::ImageExecutionService::instance().registerProvider(
+            "gemini", [&](const Services::ImageRequest &request, Services::GenerationQueue::Done done) {
+                snapshots << request;
+                pendingSnapshot = done;
+                return Services::GenerationQueue::Cancel{};
+            });
+        Canvas::CanvasScene snapshotScene;
+        auto sourceOutput = Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageOutput, 1, 0, 0);
+        sourceOutput->setContentText("first stage");
+        auto frozenText = Canvas::NodeFactory::createNode(Canvas::NodeKind::TextInput, 2, 0, 0);
+        frozenText->setContentText("frozen text");
+        auto targetOutput = Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageOutput, 3, 0, 0);
+        targetOutput->setModel("frozen-model");
+        targetOutput->addInputPort("in_image", "Image", Canvas::PortDataType::Image);
+        auto unrelated = Canvas::NodeFactory::createNode(Canvas::NodeKind::VideoEditor, 9, 0, 0);
+        for (const auto &n : {sourceOutput, frozenText, targetOutput, unrelated})
+            snapshotScene.addEntity(n);
+        snapshotScene.addConnection(1, "out_image", 3, "in_image", Canvas::PortDataType::Image);
+        auto frozenEdge =
+            snapshotScene.addConnection(2, "out_text", 3, "in_prompt", Canvas::PortDataType::Text);
+        bool snapshotFinished = false, snapshotOK = false;
+        Services::GraphExecutionEngine::instance().executeGraph(
+            snapshotScene,
+            [&](bool ok, const QString &) {
+                snapshotFinished = true;
+                snapshotOK = ok;
+            },
+            "snapshot-test", 3);
+        for (int i = 0; i < 15; ++i)
+            QCoreApplication::processEvents();
+        check(snapshots.size() == 1, "snapshot first stage");
+        frozenText->setContentText("edited while running");
+        targetOutput->setModel("edited-model");
+        snapshotScene.removeConnection(frozenEdge->getId());
+        pendingSnapshot(true, semicolonPath, {});
+        for (int i = 0; i < 15; ++i)
+            QCoreApplication::processEvents();
+        check(snapshots.size() == 2 && snapshots[1].prompt == "frozen text" &&
+                  snapshots[1].model == "frozen-model",
+              "whole graph snapshot drifted after UI edits");
+        pendingSnapshot(true, semicolonPath, {});
+        check(snapshotFinished && snapshotOK, "selected target ran unrelated unsupported nodes");
+        // Shared graph builder preserves all input references and endpoint, rather than silently dropping
+        // them.
+        auto &imageService = Services::ImageExecutionService::instance();
+        imageService.registerResolver("comfy-local", {});
+        Services::ImageRequest capturedComfy;
+        Services::GenerationQueue::Done pendingComfy;
+        Services::ImageExecutionService::ResultDone pendingComfyResult;
+        imageService.registerResultProvider(
+            "comfy-local",
+            [&](const Services::ImageRequest &r, Services::ImageExecutionService::ResultDone done) {
+                capturedComfy = r;
+                pendingComfyResult = done;
+                return Services::GenerationQueue::Cancel{};
+            });
         Canvas::CanvasScene comfyScene;
-        auto reference=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageInput,11,0,0);reference->setImagePathA(path.toStdString());
+        auto reference = Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageInput, 11, 0, 0);
+        reference->setImagePathA(path.toStdString());
         reference->setImageInputMode(0);
-        auto comfyTarget=Canvas::NodeFactory::createNode(Canvas::NodeKind::ComfyWorkflow,12,0,0);
-        comfyTarget->setImagePathA("stale-local-A.png");comfyTarget->setImagePathB(semicolonPath.toStdString());comfyTarget->setProperty("comfy_server_url","http://127.0.0.1:9191/proxy");
-        comfyTarget->setProperty("comfy_workflow_json",R"({"1":{"class_type":"LoadImage","inputs":{"image":"a.png"}},"2":{"class_type":"LoadImage","inputs":{"image":"b.png"}},"9":{"class_type":"PreviewImage","inputs":{"images":["1",0]}}})");
-        comfyTarget->setProperty("comfy_image_bindings",R"({"a":{"nodeId":"1","input":"image"},"b":{"nodeId":"2","input":"image"}})");
-        comfyScene.addEntity(reference);comfyScene.addEntity(comfyTarget);comfyScene.addConnection(11,"out_image",12,"in_image_a",Canvas::PortDataType::Image);
-        auto collectionRelay=Canvas::NodeFactory::createNode(Canvas::NodeKind::RerouteDot,20,0,0);auto primaryRelay=Canvas::NodeFactory::createNode(Canvas::NodeKind::RerouteDot,21,0,0);
-        comfyScene.addEntity(collectionRelay);comfyScene.addEntity(primaryRelay);comfyScene.addConnection(12,"out_images",20,"in",Canvas::PortDataType::Image);comfyScene.addConnection(12,"out_image",21,"in",Canvas::PortDataType::Image);
-        bool comfyFinished=false;Services::GraphExecutionEngine::instance().executeGraph(comfyScene,[&](bool ok,const QString&){check(ok,"Comfy graph projection");comfyFinished=true;},"comfy-document");
-        QElapsedTimer inputWorkerWait;inputWorkerWait.start();
-        while(!pendingComfyResult && inputWorkerWait.elapsed()<3000){QCoreApplication::processEvents();QThread::msleep(1);}
-        check(bool(pendingComfyResult) && !capturedComfy.images.contains("stale-local-A.png") && capturedComfy.images.contains(path) && capturedComfy.images.contains(semicolonPath),"Comfy graph dropped upstream A or local B");
-        check(capturedComfy.providerOptions["serverUrl"].toString()=="http://127.0.0.1:9191/proxy/" && capturedComfy.owner=="comfy-document:12","Comfy graph profile or origin drifted");
-        Services::ImageResult outputs;outputs.paths={path,semicolonPath};pendingComfyResult(true,outputs,{});
-        check(comfyFinished && comfyTarget->getOutputImagePath()==path.toStdString(),"Comfy result projection missing");
-        check(collectionRelay->getGeneratedSlicePaths().size()==2 && primaryRelay->getGeneratedSlicePaths().size()==1,"out_images and out_image must have distinct collection semantics");
-        check(QJsonDocument::fromJson(QByteArray::fromStdString(comfyTarget->getProperty("comfy_outputs","[]"))).array().size()==2,"all Comfy outputs must survive native node serialization");
+        auto comfyTarget = Canvas::NodeFactory::createNode(Canvas::NodeKind::ComfyWorkflow, 12, 0, 0);
+        comfyTarget->setImagePathA("stale-local-A.png");
+        comfyTarget->setImagePathB(semicolonPath.toStdString());
+        comfyTarget->setProperty("comfy_server_url", "http://127.0.0.1:9191/proxy");
+        comfyTarget->setProperty(
+            "comfy_workflow_json",
+            R"({"1":{"class_type":"LoadImage","inputs":{"image":"a.png"}},"2":{"class_type":"LoadImage","inputs":{"image":"b.png"}},"9":{"class_type":"PreviewImage","inputs":{"images":["1",0]}}})");
+        comfyTarget->setProperty(
+            "comfy_image_bindings",
+            R"({"a":{"nodeId":"1","input":"image"},"b":{"nodeId":"2","input":"image"}})");
+        comfyScene.addEntity(reference);
+        comfyScene.addEntity(comfyTarget);
+        comfyScene.addConnection(11, "out_image", 12, "in_image_a", Canvas::PortDataType::Image);
+        auto collectionRelay = Canvas::NodeFactory::createNode(Canvas::NodeKind::RerouteDot, 20, 0, 0);
+        auto primaryRelay = Canvas::NodeFactory::createNode(Canvas::NodeKind::RerouteDot, 21, 0, 0);
+        comfyScene.addEntity(collectionRelay);
+        comfyScene.addEntity(primaryRelay);
+        comfyScene.addConnection(12, "out_images", 20, "in", Canvas::PortDataType::Image);
+        comfyScene.addConnection(12, "out_image", 21, "in", Canvas::PortDataType::Image);
+        bool comfyFinished = false;
+        Services::GraphExecutionEngine::instance().executeGraph(
+            comfyScene,
+            [&](bool ok, const QString &) {
+                check(ok, "Comfy graph projection");
+                comfyFinished = true;
+            },
+            "comfy-document");
+        QElapsedTimer inputWorkerWait;
+        inputWorkerWait.start();
+        while (!pendingComfyResult && inputWorkerWait.elapsed() < 3000) {
+            QCoreApplication::processEvents();
+            QThread::msleep(1);
+        }
+        check(bool(pendingComfyResult) && !capturedComfy.images.contains("stale-local-A.png") &&
+                  capturedComfy.images.contains(path) && capturedComfy.images.contains(semicolonPath),
+              "Comfy graph dropped upstream A or local B");
+        check(capturedComfy.providerOptions["serverUrl"].toString() == "http://127.0.0.1:9191/proxy/" &&
+                  capturedComfy.owner == "comfy-document:12",
+              "Comfy graph profile or origin drifted");
+        Services::ImageResult outputs;
+        outputs.paths = {path, semicolonPath};
+        pendingComfyResult(true, outputs, {});
+        check(comfyFinished && comfyTarget->getOutputImagePath() == path.toStdString(),
+              "Comfy result projection missing");
+        check(collectionRelay->getGeneratedSlicePaths().size() == 2 &&
+                  primaryRelay->getGeneratedSlicePaths().size() == 1,
+              "out_images and out_image must have distinct collection semantics");
+        check(QJsonDocument::fromJson(
+                  QByteArray::fromStdString(comfyTarget->getProperty("comfy_outputs", "[]")))
+                      .array()
+                      .size() == 2,
+              "all Comfy outputs must survive native node serialization");
         // Inspector cancellation retains Run lock until remote completion, even after a Stop click.
-        auto modalNode=Canvas::NodeFactory::createNode(Canvas::NodeKind::ComfyWorkflow,13,0,0);
-        modalNode->setProperty("comfy_workflow_json",comfyTarget->getProperty("comfy_workflow_json",""));
-        UI::ComfyWorkflowModal cancellingModal(modalNode,nullptr,"comfy-document:13");
-        imageService.registerProvider("comfy-local",[&](const Services::ImageRequest&,Services::GenerationQueue::Done done){pendingComfy=done;return []{};},{},"modal-test-gpu",true);
-        check(QMetaObject::invokeMethod(&cancellingModal,"onRunWorkflow",Qt::DirectConnection),"invoke inspector Run");
-        for(int i=0;i<15;++i)QCoreApplication::processEvents();
-        auto runButton=cancellingModal.findChild<QPushButton*>("runBtn");check(runButton && !runButton->isEnabled(),"Run should lock during execution");
-        check(QMetaObject::invokeMethod(&cancellingModal,"onStopWorkflow",Qt::DirectConnection),"invoke inspector Stop");
-        check(!runButton->isEnabled() && modalNode->getProperty("comfy_status","")=="cancelling","Stop unlocked before confirmation");
-        pendingComfy(false,{},"Cancelled");check(runButton->isEnabled() && modalNode->getProperty("comfy_status","")=="cancelled","confirmed cancellation did not settle UI");
-        check(QMetaObject::invokeMethod(&cancellingModal,"onRunWorkflow",Qt::DirectConnection),"run again after terminal cancellation");
-        for(int i=0;i<15;++i)QCoreApplication::processEvents();pendingComfy(true,path,{});
-        check(modalNode->getOutputImagePath()==path.toStdString(),"inspector must project result to node without Apply");
-        auto closingNode=Canvas::NodeFactory::createNode(Canvas::NodeKind::ComfyWorkflow,14,0,0);
-        closingNode->setProperty("comfy_workflow_json",comfyTarget->getProperty("comfy_workflow_json",""));
-        auto closingModal=new UI::ComfyWorkflowModal(closingNode,nullptr,"comfy-document:14");
-        check(QMetaObject::invokeMethod(closingModal,"onRunWorkflow",Qt::DirectConnection),"run from closing inspector");
-        for(int i=0;i<15;++i)QCoreApplication::processEvents();auto closedCompletion=pendingComfy;delete closingModal;
-        UI::ComfyWorkflowModal reopenedModal(closingNode,nullptr,"comfy-document:14");
-        check(!reopenedModal.findChild<QPushButton*>("runBtn")->isEnabled(),"reopening must reattach busy UI");
-        check(QMetaObject::invokeMethod(&reopenedModal,"onRunWorkflow",Qt::DirectConnection),"invoke busy inspector");
-        closedCompletion(true,path,{});
-        check(closingNode->getOutputImagePath()==path.toStdString() && reopenedModal.findChild<QPushButton*>("runBtn")->isEnabled(),"closed inspector lost projection or reopened state");
+        auto modalNode = Canvas::NodeFactory::createNode(Canvas::NodeKind::ComfyWorkflow, 13, 0, 0);
+        modalNode->setProperty("comfy_workflow_json", comfyTarget->getProperty("comfy_workflow_json", ""));
+        UI::ComfyWorkflowModal cancellingModal(modalNode, nullptr, "comfy-document:13");
+        imageService.registerProvider(
+            "comfy-local",
+            [&](const Services::ImageRequest &, Services::GenerationQueue::Done done) {
+                pendingComfy = done;
+                return [] {};
+            },
+            {}, "modal-test-gpu", true);
+        check(QMetaObject::invokeMethod(&cancellingModal, "onRunWorkflow", Qt::DirectConnection),
+              "invoke inspector Run");
+        for (int i = 0; i < 15; ++i)
+            QCoreApplication::processEvents();
+        auto runButton = cancellingModal.findChild<QPushButton *>("runBtn");
+        check(runButton && !runButton->isEnabled(), "Run should lock during execution");
+        check(QMetaObject::invokeMethod(&cancellingModal, "onStopWorkflow", Qt::DirectConnection),
+              "invoke inspector Stop");
+        check(!runButton->isEnabled() && modalNode->getProperty("comfy_status", "") == "cancelling",
+              "Stop unlocked before confirmation");
+        pendingComfy(false, {}, "Cancelled");
+        check(runButton->isEnabled() && modalNode->getProperty("comfy_status", "") == "cancelled",
+              "confirmed cancellation did not settle UI");
+        check(QMetaObject::invokeMethod(&cancellingModal, "onRunWorkflow", Qt::DirectConnection),
+              "run again after terminal cancellation");
+        for (int i = 0; i < 15; ++i)
+            QCoreApplication::processEvents();
+        pendingComfy(true, path, {});
+        check(modalNode->getOutputImagePath() == path.toStdString(),
+              "inspector must project result to node without Apply");
+        auto closingNode = Canvas::NodeFactory::createNode(Canvas::NodeKind::ComfyWorkflow, 14, 0, 0);
+        closingNode->setProperty("comfy_workflow_json", comfyTarget->getProperty("comfy_workflow_json", ""));
+        auto closingModal = new UI::ComfyWorkflowModal(closingNode, nullptr, "comfy-document:14");
+        check(QMetaObject::invokeMethod(closingModal, "onRunWorkflow", Qt::DirectConnection),
+              "run from closing inspector");
+        for (int i = 0; i < 15; ++i)
+            QCoreApplication::processEvents();
+        auto closedCompletion = pendingComfy;
+        delete closingModal;
+        UI::ComfyWorkflowModal reopenedModal(closingNode, nullptr, "comfy-document:14");
+        check(!reopenedModal.findChild<QPushButton *>("runBtn")->isEnabled(),
+              "reopening must reattach busy UI");
+        check(QMetaObject::invokeMethod(&reopenedModal, "onRunWorkflow", Qt::DirectConnection),
+              "invoke busy inspector");
+        closedCompletion(true, path, {});
+        check(closingNode->getOutputImagePath() == path.toStdString() &&
+                  reopenedModal.findChild<QPushButton *>("runBtn")->isEnabled(),
+              "closed inspector lost projection or reopened state");
 
-        ChatStateContracts(dir,image,path,error);
-        TextStateContracts(dir,image,path,error);
-        AnalysisStateContracts(dir,image,path,error);
-        SequenceStateContracts(dir,image,path,error);
-        ImageInputTransformContracts(dir,image,path,error);
-        EditorProviderContracts(dir,image,path,error);
-        ThreeDBatchStateContracts(dir,image,path,error);
-        CacheClipboardContracts(dir,image,path,error);
+        ChatStateContracts(dir, image, path, error, camera);
+        TextStateContracts(dir, image, path, error, camera);
+        AnalysisStateContracts(dir, image, path, error, camera);
+        SequenceStateContracts(dir, image, path, error, camera);
+        ImageInputTransformContracts(dir, image, path, error);
+        EditorProviderContracts(dir, image, path, error, imageService, capturedComfy, pendingComfyResult, semicolonPath);
+        ThreeDBatchStateContracts(dir, image, path, error);
+        CacheClipboardContracts(dir, image, path, error);
         return 0;
-    } catch(const std::exception& e) { std::cerr<<e.what()<<'\n';return 1; }
+    } catch (const std::exception &e) {
+        std::cerr << e.what() << '\n';
+        return 1;
+    }
 }

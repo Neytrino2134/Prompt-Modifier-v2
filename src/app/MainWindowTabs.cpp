@@ -46,28 +46,33 @@
 #pragma comment(lib, "dwmapi.lib")
 #endif
 
-namespace UI {
+namespace App {
 
 void MainWindow::onAutosaveTick() {
-    if (!m_canvasWidget) return;
+    if (!m_canvasWidget)
+        return;
     m_canvasWidget->getTextController().flushToNode(m_canvasWidget->getScene());
-    QString autoDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/PromptModifier2/Autosave";
+    QString autoDir =
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/PromptModifier2/Autosave";
     QDir().mkpath(autoDir);
     QString autoPath = autoDir + "/session_autosave.pmpx";
-    QSaveFile file(autoPath); const auto bytes=serializeWorkspace();
-    if(file.open(QIODevice::WriteOnly) && file.write(bytes)==bytes.size()) file.commit();
+    QSaveFile file(autoPath);
+    const auto bytes = serializeWorkspace();
+    if (file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size())
+        file.commit();
 }
 
-void MainWindow::onTabSwitched(const QString& tid) {
-    if (tid == m_activeTabId) return;
-    if (m_canvasWidget) m_canvasWidget->finishInNodeTextEdit();
+void MainWindow::onTabSwitched(const QString &tid) {
+    if (tid == m_activeTabId)
+        return;
+    if (m_canvasWidget)
+        m_canvasWidget->finishInNodeTextEdit();
     Services::GraphExecutionEngine::instance().cancelExecution();
 
     // 1. Save current active tab state
     if (m_tabStates.find(m_activeTabId) != m_tabStates.end()) {
         m_tabStates[m_activeTabId].data = Serialization::SceneSerializer::serializeToByteArray(
-            m_canvasWidget->getScene(), m_canvasWidget->getCamera()
-        );
+            m_canvasWidget->getScene(), m_canvasWidget->getCamera());
     }
 
     // 2. Switch to target tab
@@ -81,8 +86,7 @@ void MainWindow::onTabSwitched(const QString& tid) {
     if (it != m_tabStates.end()) {
         if (!it->second.data.isEmpty()) {
             Serialization::SceneSerializer::deserializeFromByteArray(
-                it->second.data, m_canvasWidget->getScene(), m_canvasWidget->getCamera()
-            );
+                it->second.data, m_canvasWidget->getScene(), m_canvasWidget->getCamera());
         } else {
             m_canvasWidget->getScene().clear();
         }
@@ -94,25 +98,19 @@ void MainWindow::onTabSwitched(const QString& tid) {
 }
 
 void MainWindow::onTabAdded() {
-    if (m_canvasWidget) m_canvasWidget->finishInNodeTextEdit();
-    QString tid = "tab_"+QUuid::createUuid().toString(QUuid::WithoutBraces);
+    if (m_canvasWidget)
+        m_canvasWidget->finishInNodeTextEdit();
+    QString tid = "tab_" + QUuid::createUuid().toString(QUuid::WithoutBraces);
     QString tname = QString("Canvas %1").arg(m_tabCounter++);
 
     // 1. Save current active tab state first
     if (m_tabStates.find(m_activeTabId) != m_tabStates.end()) {
         m_tabStates[m_activeTabId].data = Serialization::SceneSerializer::serializeToByteArray(
-            m_canvasWidget->getScene(), m_canvasWidget->getCamera()
-        );
+            m_canvasWidget->getScene(), m_canvasWidget->getCamera());
     }
 
     // 2. Create empty state
-    m_tabStates[tid] = TabState{
-        tid,
-        tname,
-        "",
-        QByteArray(),
-        false
-    };
+    m_tabStates[tid] = TabState{tid, tname, "", QByteArray(), false};
 
     if (m_appHeader->getTabsBar()) {
         m_appHeader->getTabsBar()->addTab(tid, tname);
@@ -126,7 +124,7 @@ void MainWindow::onTabAdded() {
     m_appHeader->showToast(QString("Created %1").arg(tname), "success");
 }
 
-void MainWindow::onTabClosed(const QString& tid) {
+void MainWindow::onTabClosed(const QString &tid) {
     if (m_tabStates.size() <= 1) {
         m_appHeader->showToast("Cannot close the only canvas tab", "warning");
         return;
@@ -147,7 +145,7 @@ void MainWindow::onTabClosed(const QString& tid) {
     m_appHeader->showToast("Closed tab", "info");
 }
 
-void MainWindow::onTabRenamed(const QString& tid, const QString& newName) {
+void MainWindow::onTabRenamed(const QString &tid, const QString &newName) {
     auto it = m_tabStates.find(tid);
     if (it != m_tabStates.end()) {
         it->second.name = newName;
@@ -155,4 +153,4 @@ void MainWindow::onTabRenamed(const QString& tid, const QString& newName) {
     }
 }
 
-} // namespace UI
+} // namespace App

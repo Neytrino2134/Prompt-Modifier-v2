@@ -7,7 +7,7 @@ QJsonObject PromptAnalyzerNodeState::toJson() const {
     QJsonObject obj;
     obj["environment"] = QString::fromStdString(environment);
     QJsonArray charsArr;
-    for (const auto& ch : characters) {
+    for (const auto &ch : characters) {
         charsArr.append(QString::fromStdString(ch));
     }
     obj["characters"] = charsArr;
@@ -18,18 +18,23 @@ QJsonObject PromptAnalyzerNodeState::toJson() const {
     return obj;
 }
 
-PromptAnalyzerNodeState PromptAnalyzerNodeState::fromJson(const QJsonObject& obj) {
+PromptAnalyzerNodeState PromptAnalyzerNodeState::fromJson(const QJsonObject &obj) {
     PromptAnalyzerNodeState state;
-    if (obj.contains("environment")) state.environment = obj["environment"].toString().toStdString();
+    if (obj.contains("environment"))
+        state.environment = obj["environment"].toString().toStdString();
     if (obj.contains("characters") && obj["characters"].isArray()) {
-        for (const auto& val : obj["characters"].toArray()) {
+        for (const auto &val : obj["characters"].toArray()) {
             state.characters.push_back(val.toString().toStdString());
         }
     }
-    if (obj.contains("action")) state.action = obj["action"].toString().toStdString();
-    if (obj.contains("emotion")) state.emotion = obj["emotion"].toString().toStdString();
-    if (obj.contains("style")) state.style = obj["style"].toString().toStdString();
-    if (obj.contains("softPrompt")) state.softPrompt = obj["softPrompt"].toBool(false);
+    if (obj.contains("action"))
+        state.action = obj["action"].toString().toStdString();
+    if (obj.contains("emotion"))
+        state.emotion = obj["emotion"].toString().toStdString();
+    if (obj.contains("style"))
+        state.style = obj["style"].toString().toStdString();
+    if (obj.contains("softPrompt"))
+        state.softPrompt = obj["softPrompt"].toBool(false);
     return state;
 }
 
@@ -38,19 +43,25 @@ std::string PromptAnalyzerNodeState::getCombinedPrompt() const {
     if (!characters.empty()) {
         std::string charList;
         for (size_t i = 0; i < characters.size(); ++i) {
-            if (i > 0) charList += ", ";
+            if (i > 0)
+                charList += ", ";
             charList += characters[i];
         }
         parts.push_back(charList);
     }
-    if (!action.empty()) parts.push_back(action);
-    if (!environment.empty()) parts.push_back(environment);
-    if (!emotion.empty()) parts.push_back(emotion);
-    if (!style.empty()) parts.push_back(style);
+    if (!action.empty())
+        parts.push_back(action);
+    if (!environment.empty())
+        parts.push_back(environment);
+    if (!emotion.empty())
+        parts.push_back(emotion);
+    if (!style.empty())
+        parts.push_back(style);
 
     std::string combined;
     for (size_t i = 0; i < parts.size(); ++i) {
-        if (i > 0) combined += ", ";
+        if (i > 0)
+            combined += ", ";
         combined += parts[i];
     }
     return combined;
@@ -61,15 +72,17 @@ std::string PromptAnalyzerNodeState::toJsonString(bool compact) const {
     return doc.toJson(compact ? QJsonDocument::Compact : QJsonDocument::Indented).toStdString();
 }
 
-PromptAnalyzerNodeState PromptAnalyzerNodeState::fromJsonString(const std::string& jsonStr) {
+PromptAnalyzerNodeState PromptAnalyzerNodeState::fromJsonString(const std::string &jsonStr) {
     QString qstr = QString::fromStdString(jsonStr).trimmed();
     if (qstr.startsWith("```json")) {
         qstr.remove(0, 7);
-        if (qstr.endsWith("```")) qstr.chop(3);
+        if (qstr.endsWith("```"))
+            qstr.chop(3);
         qstr = qstr.trimmed();
     } else if (qstr.startsWith("```")) {
         qstr.remove(0, 3);
-        if (qstr.endsWith("```")) qstr.chop(3);
+        if (qstr.endsWith("```"))
+            qstr.chop(3);
         qstr = qstr.trimmed();
     }
     int firstBrace = qstr.indexOf('{');
@@ -88,7 +101,7 @@ PromptAnalyzerNodeState PromptAnalyzerNodeState::fromJsonString(const std::strin
     return fallback;
 }
 
-PromptAnalyzerNodeState PromptAnalyzerNodeState::fromNode(const Canvas::NodeEntity& node) {
+PromptAnalyzerNodeState PromptAnalyzerNodeState::fromNode(const Canvas::NodeEntity &node) {
     std::string stateJson = node.getProperty("prompt_analyzer_state", "");
     if (!stateJson.empty()) {
         return fromJsonString(stateJson);
@@ -111,7 +124,8 @@ PromptAnalyzerNodeState PromptAnalyzerNodeState::fromNode(const Canvas::NodeEnti
     PromptAnalyzerNodeState state;
     state.environment = node.getProperty("environment", "");
     std::string charProp = node.getProperty("characters", "");
-    if (!charProp.empty()) state.characters.push_back(charProp);
+    if (!charProp.empty())
+        state.characters.push_back(charProp);
     state.action = node.getProperty("action", "");
     state.emotion = node.getProperty("emotion", "");
     state.style = node.getProperty("style", "");
@@ -119,7 +133,7 @@ PromptAnalyzerNodeState PromptAnalyzerNodeState::fromNode(const Canvas::NodeEnti
     return state;
 }
 
-void PromptAnalyzerNodeState::saveToNode(Canvas::NodeEntity& node) const {
+void PromptAnalyzerNodeState::saveToNode(Canvas::NodeEntity &node) const {
     std::string jsonStr = toJsonString(true);
     node.setProperty("prompt_analyzer_state", jsonStr);
     node.setProperty("react_original_node", jsonStr);

@@ -18,7 +18,7 @@ QJsonObject NoteNodeState::toJson() const {
     obj["style"] = styleObj;
 
     QJsonArray refsArr;
-    for (const auto& ref : references) {
+    for (const auto &ref : references) {
         QJsonObject r;
         r["id"] = QString::fromStdString(ref.id);
         r["image"] = QString::fromStdString(ref.image);
@@ -30,23 +30,31 @@ QJsonObject NoteNodeState::toJson() const {
     return obj;
 }
 
-NoteNodeState NoteNodeState::fromJson(const QJsonObject& obj) {
+NoteNodeState NoteNodeState::fromJson(const QJsonObject &obj) {
     NoteNodeState state;
-    if (obj.contains("text")) state.text = obj["text"].toString().toStdString();
-    if (obj.contains("activeTab")) state.activeTab = obj["activeTab"].toString("note").toStdString();
-    if (obj.contains("isMinimal")) state.isMinimal = obj["isMinimal"].toBool(false);
+    if (obj.contains("text"))
+        state.text = obj["text"].toString().toStdString();
+    if (obj.contains("activeTab"))
+        state.activeTab = obj["activeTab"].toString("note").toStdString();
+    if (obj.contains("isMinimal"))
+        state.isMinimal = obj["isMinimal"].toBool(false);
 
     if (obj.contains("style") && obj["style"].isObject()) {
         QJsonObject s = obj["style"].toObject();
-        if (s.contains("fontSize")) state.style.fontSize = s["fontSize"].toInt(14);
-        if (s.contains("color")) state.style.color = s["color"].toString("#ffffff").toStdString();
-        if (s.contains("isBold")) state.style.isBold = s["isBold"].toBool(false);
-        if (s.contains("isItalic")) state.style.isItalic = s["isItalic"].toBool(false);
-        if (s.contains("textAlign")) state.style.textAlign = s["textAlign"].toString("left").toStdString();
+        if (s.contains("fontSize"))
+            state.style.fontSize = s["fontSize"].toInt(14);
+        if (s.contains("color"))
+            state.style.color = s["color"].toString("#ffffff").toStdString();
+        if (s.contains("isBold"))
+            state.style.isBold = s["isBold"].toBool(false);
+        if (s.contains("isItalic"))
+            state.style.isItalic = s["isItalic"].toBool(false);
+        if (s.contains("textAlign"))
+            state.style.textAlign = s["textAlign"].toString("left").toStdString();
     }
 
     if (obj.contains("references") && obj["references"].isArray()) {
-        for (const auto& val : obj["references"].toArray()) {
+        for (const auto &val : obj["references"].toArray()) {
             QJsonObject r = val.toObject();
             NoteReferenceItem item;
             item.id = r["id"].toString().toStdString();
@@ -63,7 +71,7 @@ std::string NoteNodeState::toJsonString(bool compact) const {
     return doc.toJson(compact ? QJsonDocument::Compact : QJsonDocument::Indented).toStdString();
 }
 
-NoteNodeState NoteNodeState::fromJsonString(const std::string& jsonStr) {
+NoteNodeState NoteNodeState::fromJsonString(const std::string &jsonStr) {
     QJsonParseError err;
     QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(jsonStr), &err);
     if (err.error == QJsonParseError::NoError && doc.isObject()) {
@@ -74,7 +82,7 @@ NoteNodeState NoteNodeState::fromJsonString(const std::string& jsonStr) {
     return fallback;
 }
 
-NoteNodeState NoteNodeState::fromNode(const Canvas::NodeEntity& node) {
+NoteNodeState NoteNodeState::fromNode(const Canvas::NodeEntity &node) {
     std::string stateJson = node.getProperty("note_state", "");
     if (!stateJson.empty()) {
         return fromJsonString(stateJson);
@@ -97,7 +105,7 @@ NoteNodeState NoteNodeState::fromNode(const Canvas::NodeEntity& node) {
     return state;
 }
 
-void NoteNodeState::saveToNode(Canvas::NodeEntity& node) const {
+void NoteNodeState::saveToNode(Canvas::NodeEntity &node) const {
     std::string jsonStr = toJsonString(true);
     node.setProperty("note_state", jsonStr);
     node.setProperty("react_original_node", jsonStr);
@@ -107,7 +115,8 @@ void NoteNodeState::saveToNode(Canvas::NodeEntity& node) const {
 }
 
 void NoteNodeState::shuffleReferences() {
-    if (references.size() < 2) return;
+    if (references.size() < 2)
+        return;
     for (size_t i = references.size() - 1; i > 0; --i) {
         size_t j = static_cast<size_t>(rand()) % (i + 1);
         std::swap(references[i], references[j]);

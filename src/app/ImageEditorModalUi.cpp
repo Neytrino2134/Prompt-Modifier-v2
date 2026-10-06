@@ -20,41 +20,43 @@ void ImageEditorModal::setupUi() {
     m_promptEdit->setObjectName("promptEdit");
     m_promptEdit->setPlaceholderText("Inpaint / modification prompt (e.g. 'cybernetic arm')...");
 
-    auto* mainLayout = new QVBoxLayout(this);
+    auto *mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(12, 12, 12, 12);
     mainLayout->setSpacing(8);
 
     // ========================================================================
     // Center Row: Left Sidebar (260px) + Viewport (Flex 1) + Right Panel (230px)
     // ========================================================================
-    auto* centerRow = new QHBoxLayout();
+    auto *centerRow = new QHBoxLayout();
     centerRow->setSpacing(8);
 
     // ------------------------------------------------------------------------
     // LEFT SIDEBAR: Canvas Resolution, Aspect, Background, Transforms & AI
     // ------------------------------------------------------------------------
-    auto* leftSidebar = new QWidget(this);
+    auto *leftSidebar = new QWidget(this);
     leftSidebar->setFixedWidth(260);
     leftSidebar->setStyleSheet("background-color: #1e293b; border: 1px solid #334155; border-radius: 8px;");
-    auto* sideScroll = new QScrollArea(this);
+    auto *sideScroll = new QScrollArea(this);
     sideScroll->setWidgetResizable(true);
     sideScroll->setFrameShape(QFrame::NoFrame);
     sideScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     sideScroll->setFixedWidth(260);
     sideScroll->setStyleSheet("background: transparent; border: none;");
 
-    auto* leftLayout = new QVBoxLayout(leftSidebar);
+    auto *leftLayout = new QVBoxLayout(leftSidebar);
     leftLayout->setContentsMargins(12, 12, 12, 12);
     leftLayout->setSpacing(10);
 
     // 1. Canvas Resolution
     leftLayout->addWidget(new QLabel("CANVAS RESOLUTION", leftSidebar));
     m_resCombo = new QComboBox(leftSidebar);
-    m_resCombo->addItems({"Auto (Fit Image)", "1920x1080", "1080x1920", "512x512", "1024x1024", "2048x2048", "4096x4096"});
+    m_resCombo->addItems(
+        {"Auto (Fit Image)", "1920x1080", "1080x1920", "512x512", "1024x1024", "2048x2048", "4096x4096"});
     connect(m_resCombo, &QComboBox::currentIndexChanged, this, &ImageEditorModal::onResolutionChanged);
     leftLayout->addWidget(m_resCombo);
 
-    m_canvasDimLabel = new QLabel(QString("%1 x %2 px").arg(m_sourceImage.width()).arg(m_sourceImage.height()), leftSidebar);
+    m_canvasDimLabel =
+        new QLabel(QString("%1 x %2 px").arg(m_sourceImage.width()).arg(m_sourceImage.height()), leftSidebar);
     m_canvasDimLabel->setAlignment(Qt::AlignRight);
     m_canvasDimLabel->setStyleSheet("color: #64748b; font-size: 10px; font-family: monospace;");
     leftLayout->addWidget(m_canvasDimLabel);
@@ -68,11 +70,12 @@ void ImageEditorModal::setupUi() {
 
     // 3. Canvas Background
     leftLayout->addWidget(new QLabel("BACKGROUND", leftSidebar));
-    auto* bgRow = new QHBoxLayout();
+    auto *bgRow = new QHBoxLayout();
     bgRow->setSpacing(5);
 
-    auto addBgBtn = [this, bgRow, leftSidebar](const QString& title, const QString& val, const QString& style) {
-        auto* btn = new QPushButton(title, leftSidebar);
+    auto addBgBtn = [this, bgRow, leftSidebar](const QString &title, const QString &val,
+                                               const QString &style) {
+        auto *btn = new QPushButton(title, leftSidebar);
         btn->setFixedSize(26, 26);
         btn->setToolTip(val);
         btn->setStyleSheet(style);
@@ -81,16 +84,18 @@ void ImageEditorModal::setupUi() {
         m_bgButtons.push_back(btn);
     };
 
-    addBgBtn("🏁", "checkerboard", "background: #334155; border: 1px solid #475569; border-radius: 4px; font-size: 11px;");
+    addBgBtn("🏁", "checkerboard",
+             "background: #334155; border: 1px solid #475569; border-radius: 4px; font-size: 11px;");
     addBgBtn("", "#ffffff", "background-color: #ffffff; border: 1px solid #475569; border-radius: 13px;");
     addBgBtn("", "#808080", "background-color: #808080; border: 1px solid #475569; border-radius: 13px;");
     addBgBtn("", "#000000", "background-color: #000000; border: 1px solid #475569; border-radius: 13px;");
     addBgBtn("", "#1f2937", "background-color: #1f2937; border: 1px solid #475569; border-radius: 13px;");
 
-    auto* customBgBtn = new QPushButton("🎨", leftSidebar);
+    auto *customBgBtn = new QPushButton("🎨", leftSidebar);
     customBgBtn->setFixedSize(26, 26);
     customBgBtn->setToolTip("Custom Background Color");
-    customBgBtn->setStyleSheet("background: #0f172a; border: 1px solid #475569; border-radius: 4px; font-size: 11px;");
+    customBgBtn->setStyleSheet(
+        "background: #0f172a; border: 1px solid #475569; border-radius: 4px; font-size: 11px;");
     connect(customBgBtn, &QPushButton::clicked, this, &ImageEditorModal::onPickCustomBackground);
     bgRow->addWidget(customBgBtn);
 
@@ -101,20 +106,22 @@ void ImageEditorModal::setupUi() {
     m_snapCheck = new QCheckBox("Snap to edges & center", leftSidebar);
     m_snapCheck->setChecked(true);
     connect(m_snapCheck, &QCheckBox::toggled, this, [this](bool val) {
-        if (m_paintCanvas) m_paintCanvas->setSnappingEnabled(val);
+        if (m_paintCanvas)
+            m_paintCanvas->setSnappingEnabled(val);
     });
     leftLayout->addWidget(m_snapCheck);
 
     m_freeAspectCheck = new QCheckBox("Free aspect ratio resize", leftSidebar);
     m_freeAspectCheck->setChecked(false);
     connect(m_freeAspectCheck, &QCheckBox::toggled, this, [this](bool val) {
-        if (m_paintCanvas) m_paintCanvas->setFreeAspect(val);
+        if (m_paintCanvas)
+            m_paintCanvas->setFreeAspect(val);
     });
     leftLayout->addWidget(m_freeAspectCheck);
 
     // 5. Brush Settings
     leftLayout->addWidget(new QLabel("BRUSH / PENCIL SETTINGS", leftSidebar));
-    auto* brushSizeRow = new QHBoxLayout();
+    auto *brushSizeRow = new QHBoxLayout();
     brushSizeRow->addWidget(new QLabel("Size:", leftSidebar));
     m_brushSizeSlider = new QSlider(Qt::Horizontal, leftSidebar);
     m_brushSizeSlider->setRange(1, 500);
@@ -126,7 +133,7 @@ void ImageEditorModal::setupUi() {
     brushSizeRow->addWidget(m_brushSizeLabel);
     leftLayout->addLayout(brushSizeRow);
 
-    auto* opacityRow = new QHBoxLayout();
+    auto *opacityRow = new QHBoxLayout();
     opacityRow->addWidget(new QLabel("Opacity:", leftSidebar));
     m_opacitySlider = new QSlider(Qt::Horizontal, leftSidebar);
     m_opacitySlider->setRange(10, 100);
@@ -146,7 +153,7 @@ void ImageEditorModal::setupUi() {
     connect(m_sendModificationBtn, &QPushButton::clicked, this, &ImageEditorModal::onRequestModification);
     leftLayout->addWidget(m_sendModificationBtn);
 
-    auto* aiRow = new QHBoxLayout();
+    auto *aiRow = new QHBoxLayout();
     aiRow->setSpacing(6);
     m_removeObjectBtn = new QPushButton("Remove Object", leftSidebar);
     m_removeObjectBtn->setObjectName("dangerBtn");
@@ -173,24 +180,29 @@ void ImageEditorModal::setupUi() {
     // ------------------------------------------------------------------------
     // CENTER VIEWPORT: Canvas with Floating Toolbars
     // ------------------------------------------------------------------------
-    auto* canvasContainer = new QWidget(this);
-    canvasContainer->setStyleSheet("background-color: #030712; border: 1px solid #334155; border-radius: 8px;");
-    auto* canvasContainerLayout = new QVBoxLayout(canvasContainer);
+    auto *canvasContainer = new QWidget(this);
+    canvasContainer->setStyleSheet(
+        "background-color: #030712; border: 1px solid #334155; border-radius: 8px;");
+    auto *canvasContainerLayout = new QVBoxLayout(canvasContainer);
     canvasContainerLayout->setContentsMargins(0, 0, 0, 0);
     canvasContainerLayout->setSpacing(0);
 
     // Floating Toolbars Container (Top overlay bar)
-    auto* floatingBar = new QWidget(canvasContainer);
-    floatingBar->setStyleSheet("background-color: rgba(15, 23, 42, 0.85); border-bottom: 1px solid #334155; padding: 4px;");
-    auto* floatingLayout = new QHBoxLayout(floatingBar);
+    auto *floatingBar = new QWidget(canvasContainer);
+    floatingBar->setStyleSheet(
+        "background-color: rgba(15, 23, 42, 0.85); border-bottom: 1px solid #334155; padding: 4px;");
+    auto *floatingLayout = new QHBoxLayout(floatingBar);
     floatingLayout->setContentsMargins(8, 4, 8, 4);
     floatingLayout->setSpacing(6);
 
-    auto addToolBtn = [this, floatingLayout, floatingBar](const QString& title, MaskPaintCanvas::Tool tool) -> QPushButton* {
-        auto* btn = new QPushButton(title, floatingBar);
+    auto addToolBtn = [this, floatingLayout, floatingBar](const QString &title,
+                                                          MaskPaintCanvas::Tool tool) -> QPushButton * {
+        auto *btn = new QPushButton(title, floatingBar);
         btn->setCheckable(true);
-        btn->setStyleSheet("QPushButton { background-color: #1e293b; color: #f8fafc; border: 1px solid #334155; padding: 4px 8px; border-radius: 4px; font-size: 11px; } "
-                           "QPushButton:checked { background-color: #0284c7; border-color: #38bdf8; color: #ffffff; font-weight: bold; }");
+        btn->setStyleSheet("QPushButton { background-color: #1e293b; color: #f8fafc; border: 1px solid "
+                           "#334155; padding: 4px 8px; border-radius: 4px; font-size: 11px; } "
+                           "QPushButton:checked { background-color: #0284c7; border-color: #38bdf8; color: "
+                           "#ffffff; font-weight: bold; }");
         connect(btn, &QPushButton::clicked, this, [this, tool]() { onToolButtonClicked(tool); });
         floatingLayout->addWidget(btn);
         m_toolButtons.push_back(btn);
@@ -204,7 +216,7 @@ void ImageEditorModal::setupUi() {
     m_colorRectBtn = addToolBtn("▢ Rectangle", MaskPaintCanvas::Tool::ColorRectangle);
     m_eyedropperBtn = addToolBtn("💉 Eyedropper", MaskPaintCanvas::Tool::Eyedropper);
 
-    auto* sep1 = new QFrame(floatingBar);
+    auto *sep1 = new QFrame(floatingBar);
     sep1->setFrameShape(QFrame::VLine);
     sep1->setStyleSheet("color: #475569;");
     floatingLayout->addWidget(sep1);
@@ -212,8 +224,10 @@ void ImageEditorModal::setupUi() {
     m_brushBtn = addToolBtn("🖌️ Mask Brush", MaskPaintCanvas::Tool::Brush);
     m_eraserBtn = new QPushButton("🧹 Mask Eraser", floatingBar);
     m_eraserBtn->setCheckable(true);
-    m_eraserBtn->setStyleSheet("QPushButton { background-color: #1e293b; color: #f8fafc; border: 1px solid #334155; padding: 4px 8px; border-radius: 4px; font-size: 11px; } "
-                               "QPushButton:checked { background-color: #ef4444; border-color: #f87171; color: #ffffff; font-weight: bold; }");
+    m_eraserBtn->setStyleSheet("QPushButton { background-color: #1e293b; color: #f8fafc; border: 1px solid "
+                               "#334155; padding: 4px 8px; border-radius: 4px; font-size: 11px; } "
+                               "QPushButton:checked { background-color: #ef4444; border-color: #f87171; "
+                               "color: #ffffff; font-weight: bold; }");
     connect(m_eraserBtn, &QPushButton::toggled, this, &ImageEditorModal::onToggleEraser);
     floatingLayout->addWidget(m_eraserBtn);
 
@@ -224,17 +238,17 @@ void ImageEditorModal::setupUi() {
     floatingLayout->addStretch(1);
 
     // Transform Fit/Fill/Flip buttons
-    auto* fitImgBtn = new QPushButton("⛶ Fit", floatingBar);
+    auto *fitImgBtn = new QPushButton("⛶ Fit", floatingBar);
     fitImgBtn->setToolTip("Fit Image to Canvas Bounds");
     connect(fitImgBtn, &QPushButton::clicked, this, &ImageEditorModal::onFitImage);
     floatingLayout->addWidget(fitImgBtn);
 
-    auto* fillImgBtn = new QPushButton("⬛ Fill", floatingBar);
+    auto *fillImgBtn = new QPushButton("⬛ Fill", floatingBar);
     fillImgBtn->setToolTip("Scale Image to Fill Canvas");
     connect(fillImgBtn, &QPushButton::clicked, this, &ImageEditorModal::onFillImage);
     floatingLayout->addWidget(fillImgBtn);
 
-    auto* flipImgBtn = new QPushButton("↔ Flip", floatingBar);
+    auto *flipImgBtn = new QPushButton("↔ Flip", floatingBar);
     flipImgBtn->setToolTip("Flip Image Horizontally");
     connect(flipImgBtn, &QPushButton::clicked, this, &ImageEditorModal::onFlipImage);
     floatingLayout->addWidget(flipImgBtn);
@@ -252,10 +266,10 @@ void ImageEditorModal::setupUi() {
     // ------------------------------------------------------------------------
     // RIGHT PANEL: Palette & Color Swatches
     // ------------------------------------------------------------------------
-    auto* rightPanel = new QWidget(this);
+    auto *rightPanel = new QWidget(this);
     rightPanel->setFixedWidth(230);
     rightPanel->setStyleSheet("background-color: #1e293b; border: 1px solid #334155; border-radius: 8px;");
-    auto* rightLayout = new QVBoxLayout(rightPanel);
+    auto *rightLayout = new QVBoxLayout(rightPanel);
     rightLayout->setContentsMargins(12, 12, 12, 12);
     rightLayout->setSpacing(12);
 
@@ -265,18 +279,19 @@ void ImageEditorModal::setupUi() {
     rightLayout->addWidget(m_colorPicker);
 
     // Tips box
-    auto* tipsBox = new QFrame(rightPanel);
-    tipsBox->setStyleSheet("background-color: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 8px;");
-    auto* tipsLayout = new QVBoxLayout(tipsBox);
+    auto *tipsBox = new QFrame(rightPanel);
+    tipsBox->setStyleSheet(
+        "background-color: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 8px;");
+    auto *tipsLayout = new QVBoxLayout(tipsBox);
     tipsLayout->setContentsMargins(6, 6, 6, 6);
     tipsLayout->setSpacing(6);
 
-    auto* tipsTitle = new QLabel("🎨 AI Marking Tips:", tipsBox);
+    auto *tipsTitle = new QLabel("🎨 AI Marking Tips:", tipsBox);
     tipsTitle->setStyleSheet("color: #38bdf8; font-weight: bold; font-size: 11px;");
     tipsLayout->addWidget(tipsTitle);
 
-    auto addTip = [tipsLayout, tipsBox](const QString& text) {
-        auto* lbl = new QLabel(text, tipsBox);
+    auto addTip = [tipsLayout, tipsBox](const QString &text) {
+        auto *lbl = new QLabel(text, tipsBox);
         lbl->setWordWrap(true);
         lbl->setStyleSheet("color: #94a3b8; font-size: 10px;");
         tipsLayout->addWidget(lbl);
@@ -298,16 +313,16 @@ void ImageEditorModal::setupUi() {
     // ========================================================================
     // Bottom Controls & Status Bar
     // ========================================================================
-    auto* bottomControls = new QWidget(this);
-    auto* bottomLayout = new QHBoxLayout(bottomControls);
+    auto *bottomControls = new QWidget(this);
+    auto *bottomLayout = new QHBoxLayout(bottomControls);
     bottomLayout->setContentsMargins(0, 0, 0, 0);
     bottomLayout->setSpacing(8);
 
     m_fitBtn = new QPushButton("Fit view", bottomControls);
     m_actualBtn = new QPushButton("100%", bottomControls);
-    auto* zoomOut = new QPushButton("−", bottomControls);
+    auto *zoomOut = new QPushButton("−", bottomControls);
     zoomOut->setFixedWidth(28);
-    auto* zoomIn = new QPushButton("+", bottomControls);
+    auto *zoomIn = new QPushButton("+", bottomControls);
     zoomIn->setFixedWidth(28);
 
     m_zoomSlider = new QSlider(Qt::Horizontal, bottomControls);
@@ -357,14 +372,16 @@ void ImageEditorModal::setupUi() {
     connect(m_fitBtn, &QPushButton::clicked, m_paintCanvas, &MaskPaintCanvas::fitView);
     connect(m_actualBtn, &QPushButton::clicked, m_paintCanvas, &MaskPaintCanvas::actualSize);
     auto zoomFunc = [this](double factor) {
-        m_paintCanvas->zoomAt(m_paintCanvas->zoom() * factor, QPointF(m_paintCanvas->width() / 2.0, m_paintCanvas->height() / 2.0));
+        m_paintCanvas->zoomAt(m_paintCanvas->zoom() * factor,
+                              QPointF(m_paintCanvas->width() / 2.0, m_paintCanvas->height() / 2.0));
     };
     connect(zoomOut, &QPushButton::clicked, this, [zoomFunc]() { zoomFunc(0.8); });
     connect(zoomIn, &QPushButton::clicked, this, [zoomFunc]() { zoomFunc(1.25); });
 
     connect(m_zoomSlider, &QSlider::valueChanged, this, [this](int val) {
         if (m_paintCanvas && std::abs(m_paintCanvas->zoom() * 100.0 - val) > 1.0) {
-            m_paintCanvas->zoomAt(val / 100.0, QPointF(m_paintCanvas->width() / 2.0, m_paintCanvas->height() / 2.0));
+            m_paintCanvas->zoomAt(val / 100.0,
+                                  QPointF(m_paintCanvas->width() / 2.0, m_paintCanvas->height() / 2.0));
         }
     });
 
@@ -374,7 +391,8 @@ void ImageEditorModal::setupUi() {
 
     connect(m_paintCanvas, &MaskPaintCanvas::viewChanged, this, [this](double val) {
         m_zoomLabel->setText(QString("%1%").arg(qRound(val * 100)));
-        if (!m_zoomSlider->isSliderDown()) m_zoomSlider->setValue(qRound(val * 100));
+        if (!m_zoomSlider->isSliderDown())
+            m_zoomSlider->setValue(qRound(val * 100));
     });
 
     connect(m_paintCanvas, &MaskPaintCanvas::historyChanged, this, [this](bool u, bool r) {
@@ -384,7 +402,8 @@ void ImageEditorModal::setupUi() {
 
     connect(m_paintCanvas, &MaskPaintCanvas::brushSizeChanged, m_brushSizeSlider, &QSlider::setValue);
     connect(m_paintCanvas, &MaskPaintCanvas::colorPicked, this, &ImageEditorModal::onColorPickedFromCanvas);
-    connect(m_paintCanvas, &MaskPaintCanvas::canvasSizeChanged, this, [this](const QSize&) { updateCanvasSizeDisplay(); });
+    connect(m_paintCanvas, &MaskPaintCanvas::canvasSizeChanged, this,
+            [this](const QSize &) { updateCanvasSizeDisplay(); });
 
     m_undoBtn->setEnabled(false);
     m_redoBtn->setEnabled(false);

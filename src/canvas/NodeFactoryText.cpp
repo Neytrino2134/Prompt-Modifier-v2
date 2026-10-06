@@ -7,27 +7,20 @@
 
 namespace Canvas {
 
-std::shared_ptr<NodeEntity> NodeFactory::createTextInputNode(EntityId id, float x, float y, const std::string& defaultText) {
-    auto node = std::make_shared<NodeEntity>(
-        id,
-        NodeKind::TextInput,
-        "Text Input",
-        Rect{x, y, 380.0f, 240.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::TextInput)
-    );
+std::shared_ptr<NodeEntity> NodeFactory::createTextInputNode(EntityId id, float x, float y,
+                                                             const std::string &defaultText) {
+    auto node =
+        std::make_shared<NodeEntity>(id, NodeKind::TextInput, "Text Input", Rect{x, y, 380.0f, 240.0f},
+                                     NodeEntity::getDefaultHeaderColor(NodeKind::TextInput));
     node->setContentText(defaultText);
     node->addOutputPort("out_text", "Text", PortDataType::Text);
     return node;
 }
 
 std::shared_ptr<NodeEntity> NodeFactory::createPromptProcessorNode(EntityId id, float x, float y) {
-    auto node = std::make_shared<NodeEntity>(
-        id,
-        NodeKind::PromptProcessor,
-        "Prompt Processor",
-        Rect{x, y, 360.0f, 400.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::PromptProcessor)
-    );
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::PromptProcessor, "Prompt Processor",
+                                             Rect{x, y, 360.0f, 400.0f},
+                                             NodeEntity::getDefaultHeaderColor(NodeKind::PromptProcessor));
     node->addInputPort("in_prompt", "Base Prompt", PortDataType::Text);
     node->addInputPort("in_modifier", "Modifiers", PortDataType::Text);
     node->addInputPort("in_style", "Style / Reference", PortDataType::Text);
@@ -39,13 +32,9 @@ std::shared_ptr<NodeEntity> NodeFactory::createPromptProcessorNode(EntityId id, 
 }
 
 std::shared_ptr<NodeEntity> NodeFactory::createImageAnalyzerNode(EntityId id, float x, float y) {
-    auto node = std::make_shared<NodeEntity>(
-        id,
-        NodeKind::ImageAnalyzer,
-        "Image Analyzer",
-        Rect{x, y, 340.0f, 480.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::ImageAnalyzer)
-    );
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::ImageAnalyzer, "Image Analyzer",
+                                             Rect{x, y, 340.0f, 480.0f},
+                                             NodeEntity::getDefaultHeaderColor(NodeKind::ImageAnalyzer));
     node->addInputPort("in_image", "Input Image", PortDataType::Image);
     node->addOutputPort("out_description", "Description", PortDataType::Text);
     node->addOutputPort("out_tags", "Extracted Tags", PortDataType::Text);
@@ -56,13 +45,9 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageAnalyzerNode(EntityId id, fl
 }
 
 std::shared_ptr<NodeEntity> NodeFactory::createTranslatorNode(EntityId id, float x, float y) {
-    auto node = std::make_shared<NodeEntity>(
-        id,
-        NodeKind::Translator,
-        "Translator",
-        Rect{x, y, 340.0f, 380.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::Translator)
-    );
+    auto node =
+        std::make_shared<NodeEntity>(id, NodeKind::Translator, "Translator", Rect{x, y, 340.0f, 380.0f},
+                                     NodeEntity::getDefaultHeaderColor(NodeKind::Translator));
     node->addInputPort("in_source", "Source Text", PortDataType::Text);
     node->addOutputPort("out_translated", "Translated Prompt", PortDataType::Text);
 
@@ -72,10 +57,9 @@ std::shared_ptr<NodeEntity> NodeFactory::createTranslatorNode(EntityId id, float
 }
 
 std::shared_ptr<NodeEntity> NodeFactory::createPromptAnalyzerNode(EntityId id, float x, float y) {
-    auto node = std::make_shared<NodeEntity>(
-        id, NodeKind::PromptAnalyzer, "Prompt Analyzer", Rect{x, y, 360.0f, 540.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::PromptAnalyzer)
-    );
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::PromptAnalyzer, "Prompt Analyzer",
+                                             Rect{x, y, 360.0f, 540.0f},
+                                             NodeEntity::getDefaultHeaderColor(NodeKind::PromptAnalyzer));
     node->addInputPort("in_prompt", "Prompt", PortDataType::Text);
     node->addOutputPort("out_optimized", "Optimized Prompt", PortDataType::Text);
     node->addOutputPort("out_environment", "Environment", PortDataType::Text);
@@ -90,10 +74,9 @@ std::shared_ptr<NodeEntity> NodeFactory::createPromptAnalyzerNode(EntityId id, f
 }
 
 std::shared_ptr<NodeEntity> NodeFactory::createDataReaderNode(EntityId id, float x, float y) {
-    auto node = std::make_shared<NodeEntity>(
-        id, NodeKind::DataReader, "Data Reader", Rect{x, y, 360.0f, 420.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::DataReader)
-    );
+    auto node =
+        std::make_shared<NodeEntity>(id, NodeKind::DataReader, "Data Reader", Rect{x, y, 360.0f, 420.0f},
+                                     NodeEntity::getDefaultHeaderColor(NodeKind::DataReader));
     node->addInputPort("in_data", "Data Stream", PortDataType::Any);
     node->addOutputPort("out_data", "Data Stream", PortDataType::Text);
     node->addOutputPort("out_text", "Text Data", PortDataType::Text);
@@ -105,22 +88,17 @@ std::shared_ptr<NodeEntity> NodeFactory::createDataReaderNode(EntityId id, float
 }
 
 std::shared_ptr<NodeEntity> NodeFactory::createDataProtectionNode(EntityId id, float x, float y) {
-    auto node = std::make_shared<NodeEntity>(
-        id, NodeKind::DataProtection, "Data Protection / Lounge", Rect{x, y, 300.0f, 200.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::DataProtection)
-    );
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::DataProtection, "Data Protection / Lounge",
+                                             Rect{x, y, 300.0f, 200.0f},
+                                             NodeEntity::getDefaultHeaderColor(NodeKind::DataProtection));
     node->setContentText("Session data protection, mini-games & relaxation lounge");
     return node;
 }
 
-std::shared_ptr<NodeEntity> NodeFactory::createNoteNode(EntityId id, float x, float y, const std::string& noteText) {
-    auto node = std::make_shared<NodeEntity>(
-        id,
-        NodeKind::Note,
-        "Note",
-        Rect{x, y, 340.0f, 360.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::Note)
-    );
+std::shared_ptr<NodeEntity> NodeFactory::createNoteNode(EntityId id, float x, float y,
+                                                        const std::string &noteText) {
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::Note, "Note", Rect{x, y, 340.0f, 360.0f},
+                                             NodeEntity::getDefaultHeaderColor(NodeKind::Note));
     node->addInputPort("in_prompt_data", "Sequence Prompts", PortDataType::Text);
     node->addOutputPort("out_note", "Note Text", PortDataType::Text);
 
@@ -132,13 +110,9 @@ std::shared_ptr<NodeEntity> NodeFactory::createNoteNode(EntityId id, float x, fl
 }
 
 std::shared_ptr<NodeEntity> NodeFactory::createPromptSanitizerNode(EntityId id, float x, float y) {
-    auto node = std::make_shared<NodeEntity>(
-        id,
-        NodeKind::PromptSanitizer,
-        "Prompt Sanitizer",
-        Rect{x, y, 300.0f, 220.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::PromptSanitizer)
-    );
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::PromptSanitizer, "Prompt Sanitizer",
+                                             Rect{x, y, 300.0f, 220.0f},
+                                             NodeEntity::getDefaultHeaderColor(NodeKind::PromptSanitizer));
     node->addInputPort("in_prompt", "Source Prompt", PortDataType::Text);
     node->addOutputPort("out_sanitized", "Sanitized Prompt", PortDataType::Text);
 

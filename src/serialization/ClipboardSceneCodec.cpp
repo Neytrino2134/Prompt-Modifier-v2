@@ -2,28 +2,38 @@
 
 namespace Serialization {
 
-QByteArray SceneSerializer::serializeSelected(const Canvas::CanvasScene& scene) {
-    const auto selected=scene.getSelectedEntities();if(selected.empty())return {};
-    std::unordered_set<Canvas::EntityId> ids;for(const auto& entity:selected)if(entity)ids.insert(entity->getId());
-    auto root=QJsonDocument::fromJson(serializeToByteArray(scene,Canvas::CanvasCamera{})).object();
-    QJsonArray entities,connections;
-    for(const auto& value:root["entities"].toArray())if(ids.contains(static_cast<Canvas::EntityId>(value.toObject()["id"].toInteger())))entities.append(value);
-    for(const auto& value:root["connections"].toArray()) {
-        const auto c=value.toObject();if(ids.contains(static_cast<Canvas::EntityId>(c["fromNodeId"].toInteger())) && ids.contains(static_cast<Canvas::EntityId>(c["toNodeId"].toInteger())))connections.append(value);
+QByteArray SceneSerializer::serializeSelected(const Canvas::CanvasScene &scene) {
+    const auto selected = scene.getSelectedEntities();
+    if (selected.empty())
+        return {};
+    std::unordered_set<Canvas::EntityId> ids;
+    for (const auto &entity : selected)
+        if (entity)
+            ids.insert(entity->getId());
+    auto root = QJsonDocument::fromJson(serializeToByteArray(scene, Canvas::CanvasCamera{})).object();
+    QJsonArray entities, connections;
+    for (const auto &value : root["entities"].toArray())
+        if (ids.contains(static_cast<Canvas::EntityId>(value.toObject()["id"].toInteger())))
+            entities.append(value);
+    for (const auto &value : root["connections"].toArray()) {
+        const auto c = value.toObject();
+        if (ids.contains(static_cast<Canvas::EntityId>(c["fromNodeId"].toInteger())) &&
+            ids.contains(static_cast<Canvas::EntityId>(c["toNodeId"].toInteger())))
+            connections.append(value);
     }
-    root["entities"]=entities;root["connections"]=connections;root.remove("camera");
+    root["entities"] = entities;
+    root["connections"] = connections;
+    root.remove("camera");
     return QJsonDocument(root).toJson(QJsonDocument::Compact);
 }
 
-std::vector<std::shared_ptr<Canvas::CanvasEntity>> SceneSerializer::pasteFromByteArray(
-    const QByteArray& data,
-    Canvas::CanvasScene& scene,
-    float offsetX,
-    float offsetY
-) {
+std::vector<std::shared_ptr<Canvas::CanvasEntity>>
+SceneSerializer::pasteFromByteArray(const QByteArray &data, Canvas::CanvasScene &scene, float offsetX,
+                                    float offsetY) {
     std::vector<std::shared_ptr<Canvas::CanvasEntity>> createdEntities;
     QJsonDocument doc = QJsonDocument::fromJson(data);
-    if (doc.isNull() || !doc.isObject()) return createdEntities;
+    if (doc.isNull() || !doc.isObject())
+        return createdEntities;
 
     QJsonObject root = doc.object();
     std::unordered_map<Canvas::EntityId, Canvas::EntityId> idMapping;
@@ -32,8 +42,9 @@ std::vector<std::shared_ptr<Canvas::CanvasEntity>> SceneSerializer::pasteFromByt
 
     if (root.contains("entities") && root["entities"].isArray()) {
         QJsonArray entityArray = root["entities"].toArray();
-        for (const auto& val : entityArray) {
-            if (!val.isObject()) continue;
+        for (const auto &val : entityArray) {
+            if (!val.isObject())
+                continue;
             QJsonObject entObj = val.toObject();
 
             Canvas::EntityId oldId = static_cast<Canvas::EntityId>(entObj["id"].toInteger(0));
@@ -54,8 +65,7 @@ std::vector<std::shared_ptr<Canvas::CanvasEntity>> SceneSerializer::pasteFromByt
                 int origH = entObj["origHeight"].toInt(0);
 
                 auto imgEntity = std::make_shared<Canvas::ImageEntity>(
-                    newId, imgPath, Canvas::Rect{x, y, w, h}, origW, origH
-                );
+                    newId, imgPath, Canvas::Rect{x, y, w, h}, origW, origH);
                 imgEntity->setZOrder(zOrder);
                 imgEntity->setTitle(title);
                 imgEntity->setSelected(true);
@@ -65,19 +75,29 @@ std::vector<std::shared_ptr<Canvas::CanvasEntity>> SceneSerializer::pasteFromByt
                 Canvas::NodeKind kind = static_cast<Canvas::NodeKind>(entObj["kind"].toInt(0));
                 auto node = Canvas::NodeFactory::createNode(kind, newId, x, y, title);
                 if (node) {
-                    restorePorts(entObj,node);
-                    node->setBounds({x,y,w,h});
-                    node->setAutoDownload(entObj["autoDownload"].toBool(false));node->setBatchApiMode(entObj["batchApiMode"].toBool(false));
-                    node->setCollapsed(entObj["collapsed"].toBool(false));node->setPinned(entObj["pinned"].toBool(false));
+                    restorePorts(entObj, node);
+                    node->setBounds({x, y, w, h});
+                    node->setAutoDownload(entObj["autoDownload"].toBool(false));
+                    node->setBatchApiMode(entObj["batchApiMode"].toBool(false));
+                    node->setCollapsed(entObj["collapsed"].toBool(false));
+                    node->setPinned(entObj["pinned"].toBool(false));
                     node->setZOrder(zOrder);
-                    if (entObj.contains("subtitle")) node->setSubtitle(entObj["subtitle"].toString().toStdString());
-                    if (entObj.contains("contentText")) node->setContentText(entObj["contentText"].toString().toStdString());
-                    if (entObj.contains("imagePathA")) node->setImagePathA(entObj["imagePathA"].toString().toStdString());
-                    if (entObj.contains("imagePathB")) node->setImagePathB(entObj["imagePathB"].toString().toStdString());
-                    if (entObj.contains("outputImagePath")) node->setOutputImagePath(entObj["outputImagePath"].toString().toStdString());
-                    if (entObj.contains("aspectRatio")) node->setAspectRatio(entObj["aspectRatio"].toString().toStdString());
-                    if (entObj.contains("resolution")) node->setResolution(entObj["resolution"].toString().toStdString());
-                    if (entObj.contains("model")) node->setModel(entObj["model"].toString().toStdString());
+                    if (entObj.contains("subtitle"))
+                        node->setSubtitle(entObj["subtitle"].toString().toStdString());
+                    if (entObj.contains("contentText"))
+                        node->setContentText(entObj["contentText"].toString().toStdString());
+                    if (entObj.contains("imagePathA"))
+                        node->setImagePathA(entObj["imagePathA"].toString().toStdString());
+                    if (entObj.contains("imagePathB"))
+                        node->setImagePathB(entObj["imagePathB"].toString().toStdString());
+                    if (entObj.contains("outputImagePath"))
+                        node->setOutputImagePath(entObj["outputImagePath"].toString().toStdString());
+                    if (entObj.contains("aspectRatio"))
+                        node->setAspectRatio(entObj["aspectRatio"].toString().toStdString());
+                    if (entObj.contains("resolution"))
+                        node->setResolution(entObj["resolution"].toString().toStdString());
+                    if (entObj.contains("model"))
+                        node->setModel(entObj["model"].toString().toStdString());
 
                     if (entObj.contains("properties") && entObj["properties"].isObject()) {
                         QJsonObject propsObj = entObj["properties"].toObject();
@@ -86,12 +106,13 @@ std::vector<std::shared_ptr<Canvas::CanvasEntity>> SceneSerializer::pasteFromByt
                         }
                     }
 
-                    restoreCollections(entObj,*node);
-                    if(node->getKind()==Canvas::NodeKind::BatchPrepare)node->setProperty("batch_checkpoint_id","");
+                    restoreCollections(entObj, *node);
+                    if (node->getKind() == Canvas::NodeKind::BatchPrepare)
+                        node->setProperty("batch_checkpoint_id", "");
                     if (entObj.contains("tags") && entObj["tags"].isArray()) {
                         QJsonArray tagsArr = entObj["tags"].toArray();
                         std::vector<std::string> tags;
-                        for (const auto& t : tagsArr) {
+                        for (const auto &t : tagsArr) {
                             tags.push_back(t.toString().toStdString());
                         }
                         node->setTags(tags);
@@ -107,8 +128,9 @@ std::vector<std::shared_ptr<Canvas::CanvasEntity>> SceneSerializer::pasteFromByt
 
     if (root.contains("connections") && root["connections"].isArray()) {
         QJsonArray connArray = root["connections"].toArray();
-        for (const auto& val : connArray) {
-            if (!val.isObject()) continue;
+        for (const auto &val : connArray) {
+            if (!val.isObject())
+                continue;
             QJsonObject cObj = val.toObject();
 
             Canvas::EntityId oldFrom = static_cast<Canvas::EntityId>(cObj["fromNodeId"].toInteger(0));

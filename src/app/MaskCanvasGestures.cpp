@@ -2,19 +2,24 @@
 
 namespace UI {
 
-MaskPaintCanvas::TransformHandle MaskPaintCanvas::hitTestHandle(const QPointF& boardPt) const {
+MaskPaintCanvas::TransformHandle MaskPaintCanvas::hitTestHandle(const QPointF &boardPt) const {
     const QRectF imgRect = computeImageBoardRect();
     const double handleSize = 12.0 / m_zoom;
 
-    const auto nearPt = [handleSize](const QPointF& p1, const QPointF& p2) {
+    const auto nearPt = [handleSize](const QPointF &p1, const QPointF &p2) {
         return QLineF(p1, p2).length() <= handleSize;
     };
 
-    if (nearPt(boardPt, imgRect.topLeft())) return TransformHandle::TopLeft;
-    if (nearPt(boardPt, imgRect.topRight())) return TransformHandle::TopRight;
-    if (nearPt(boardPt, imgRect.bottomLeft())) return TransformHandle::BottomLeft;
-    if (nearPt(boardPt, imgRect.bottomRight())) return TransformHandle::BottomRight;
-    if (imgRect.contains(boardPt)) return TransformHandle::Body;
+    if (nearPt(boardPt, imgRect.topLeft()))
+        return TransformHandle::TopLeft;
+    if (nearPt(boardPt, imgRect.topRight()))
+        return TransformHandle::TopRight;
+    if (nearPt(boardPt, imgRect.bottomLeft()))
+        return TransformHandle::BottomLeft;
+    if (nearPt(boardPt, imgRect.bottomRight()))
+        return TransformHandle::BottomRight;
+    if (imgRect.contains(boardPt))
+        return TransformHandle::Body;
     return TransformHandle::None;
 }
 
@@ -26,7 +31,8 @@ void MaskPaintCanvas::finishGesture(bool cancel) {
             if (!m_maskImage.isNull()) {
                 QPainter p(&m_maskImage);
                 p.setRenderHint(QPainter::Antialiasing);
-                if (m_isEraser) p.setCompositionMode(QPainter::CompositionMode_Clear);
+                if (m_isEraser)
+                    p.setCompositionMode(QPainter::CompositionMode_Clear);
                 p.setPen(QPen(QColor(0, 210, 255, int(m_brushOpacity * 255)), m_brushSize));
                 p.setBrush(Qt::NoBrush);
                 p.drawRect(QRectF(m_startPos, m_lastPos).normalized());
@@ -64,12 +70,14 @@ void MaskPaintCanvas::finishGesture(bool cancel) {
     update();
 }
 
-void MaskPaintCanvas::mousePressEvent(QMouseEvent* event) {
-    if (m_sourceImage.isNull()) return;
+void MaskPaintCanvas::mousePressEvent(QMouseEvent *event) {
+    if (m_sourceImage.isNull())
+        return;
     setFocus();
 
     // Pan with Middle Click, or Left Click in Hand tool / Space held
-    if (event->button() == Qt::MiddleButton || (event->button() == Qt::LeftButton && (m_tool == Tool::Hand || m_spaceHeld))) {
+    if (event->button() == Qt::MiddleButton ||
+        (event->button() == Qt::LeftButton && (m_tool == Tool::Hand || m_spaceHeld))) {
         finishGesture();
         m_isPanning = true;
         m_panStart = event->position();
@@ -79,7 +87,8 @@ void MaskPaintCanvas::mousePressEvent(QMouseEvent* event) {
         return;
     }
 
-    if (event->button() != Qt::LeftButton) return;
+    if (event->button() != Qt::LeftButton)
+        return;
 
     // Eyedropper tool: sample exact pixel color under cursor
     if (m_tool == Tool::Eyedropper) {
@@ -112,7 +121,8 @@ void MaskPaintCanvas::mousePressEvent(QMouseEvent* event) {
             m_activeHandle = handle;
             m_transformStartMouse = event->position();
             m_transformStartRect = m_imageState;
-            m_transformStartAspect = (m_imageState.height() > 0.0) ? (m_imageState.width() / m_imageState.height()) : 1.0;
+            m_transformStartAspect =
+                (m_imageState.height() > 0.0) ? (m_imageState.width() / m_imageState.height()) : 1.0;
             updateCursor();
             event->accept();
             return;
@@ -121,7 +131,8 @@ void MaskPaintCanvas::mousePressEvent(QMouseEvent* event) {
 
     // Mask & Raster Drawing Tools
     const QPointF point = imagePosition(event->position());
-    if (!QRectF(QPointF{}, m_sourceImage.size()).contains(point)) return;
+    if (!QRectF(QPointF{}, m_sourceImage.size()).contains(point))
+        return;
 
     m_gestureBefore = takeSnapshot();
     m_isDrawing = true;
@@ -135,7 +146,7 @@ void MaskPaintCanvas::mousePressEvent(QMouseEvent* event) {
     event->accept();
 }
 
-void MaskPaintCanvas::mouseMoveEvent(QMouseEvent* event) {
+void MaskPaintCanvas::mouseMoveEvent(QMouseEvent *event) {
     m_hovering = true;
     m_hoverPos = event->position();
 
@@ -166,17 +177,27 @@ void MaskPaintCanvas::mouseMoveEvent(QMouseEvent* event) {
                 const double topEdge = newY - imgHalfH;
                 const double bottomEdge = newY + imgHalfH;
 
-                if (std::abs(leftEdge - (-canvHalfW)) < snapDist) newX = -canvHalfW + imgHalfW;
-                else if (std::abs(rightEdge - canvHalfW) < snapDist) newX = canvHalfW - imgHalfW;
-                else if (std::abs(leftEdge) < snapDist) newX = imgHalfW;
-                else if (std::abs(rightEdge) < snapDist) newX = -imgHalfW;
-                else if (std::abs(newX) < snapDist) newX = 0;
+                if (std::abs(leftEdge - (-canvHalfW)) < snapDist)
+                    newX = -canvHalfW + imgHalfW;
+                else if (std::abs(rightEdge - canvHalfW) < snapDist)
+                    newX = canvHalfW - imgHalfW;
+                else if (std::abs(leftEdge) < snapDist)
+                    newX = imgHalfW;
+                else if (std::abs(rightEdge) < snapDist)
+                    newX = -imgHalfW;
+                else if (std::abs(newX) < snapDist)
+                    newX = 0;
 
-                if (std::abs(topEdge - (-canvHalfH)) < snapDist) newY = -canvHalfH + imgHalfH;
-                else if (std::abs(bottomEdge - canvHalfH) < snapDist) newY = canvHalfH - imgHalfH;
-                else if (std::abs(topEdge) < snapDist) newY = imgHalfH;
-                else if (std::abs(bottomEdge) < snapDist) newY = -imgHalfH;
-                else if (std::abs(newY) < snapDist) newY = 0;
+                if (std::abs(topEdge - (-canvHalfH)) < snapDist)
+                    newY = -canvHalfH + imgHalfH;
+                else if (std::abs(bottomEdge - canvHalfH) < snapDist)
+                    newY = canvHalfH - imgHalfH;
+                else if (std::abs(topEdge) < snapDist)
+                    newY = imgHalfH;
+                else if (std::abs(bottomEdge) < snapDist)
+                    newY = -imgHalfH;
+                else if (std::abs(newY) < snapDist)
+                    newY = 0;
             }
             m_imageState = QRectF(newX, newY, m_transformStartRect.width(), m_transformStartRect.height());
         } else {
@@ -188,25 +209,41 @@ void MaskPaintCanvas::mouseMoveEvent(QMouseEvent* event) {
             double top = m_transformStartRect.y() - origHalfH;
             double bottom = m_transformStartRect.y() + origHalfH;
 
-            if (m_activeHandle == TransformHandle::TopLeft) { left += dx; top += dy; }
-            if (m_activeHandle == TransformHandle::TopRight) { right += dx; top += dy; }
-            if (m_activeHandle == TransformHandle::BottomLeft) { left += dx; bottom += dy; }
-            if (m_activeHandle == TransformHandle::BottomRight) { right += dx; bottom += dy; }
+            if (m_activeHandle == TransformHandle::TopLeft) {
+                left += dx;
+                top += dy;
+            }
+            if (m_activeHandle == TransformHandle::TopRight) {
+                right += dx;
+                top += dy;
+            }
+            if (m_activeHandle == TransformHandle::BottomLeft) {
+                left += dx;
+                bottom += dy;
+            }
+            if (m_activeHandle == TransformHandle::BottomRight) {
+                right += dx;
+                bottom += dy;
+            }
 
             if (m_isSnappingEnabled) {
-                if (m_activeHandle == TransformHandle::TopLeft || m_activeHandle == TransformHandle::BottomLeft) {
+                if (m_activeHandle == TransformHandle::TopLeft ||
+                    m_activeHandle == TransformHandle::BottomLeft) {
                     left = snapValue(left, -canvHalfW, snapDist);
                     left = snapValue(left, 0, snapDist);
                 }
-                if (m_activeHandle == TransformHandle::TopRight || m_activeHandle == TransformHandle::BottomRight) {
+                if (m_activeHandle == TransformHandle::TopRight ||
+                    m_activeHandle == TransformHandle::BottomRight) {
                     right = snapValue(right, canvHalfW, snapDist);
                     right = snapValue(right, 0, snapDist);
                 }
-                if (m_activeHandle == TransformHandle::TopLeft || m_activeHandle == TransformHandle::TopRight) {
+                if (m_activeHandle == TransformHandle::TopLeft ||
+                    m_activeHandle == TransformHandle::TopRight) {
                     top = snapValue(top, -canvHalfH, snapDist);
                     top = snapValue(top, 0, snapDist);
                 }
-                if (m_activeHandle == TransformHandle::BottomLeft || m_activeHandle == TransformHandle::BottomRight) {
+                if (m_activeHandle == TransformHandle::BottomLeft ||
+                    m_activeHandle == TransformHandle::BottomRight) {
                     bottom = snapValue(bottom, canvHalfH, snapDist);
                     bottom = snapValue(bottom, 0, snapDist);
                 }
@@ -216,16 +253,31 @@ void MaskPaintCanvas::mouseMoveEvent(QMouseEvent* event) {
             double newH = std::abs(bottom - top);
 
             if (!m_isFreeAspect && m_transformStartAspect > 0.0) {
-                if (newW / m_transformStartAspect > newH) newH = newW / m_transformStartAspect;
-                else newW = newH * m_transformStartAspect;
+                if (newW / m_transformStartAspect > newH)
+                    newH = newW / m_transformStartAspect;
+                else
+                    newW = newH * m_transformStartAspect;
 
-                if (m_activeHandle == TransformHandle::TopLeft) { left = right - newW; top = bottom - newH; }
-                if (m_activeHandle == TransformHandle::TopRight) { right = left + newW; top = bottom - newH; }
-                if (m_activeHandle == TransformHandle::BottomLeft) { left = right - newW; bottom = top + newH; }
-                if (m_activeHandle == TransformHandle::BottomRight) { right = left + newW; bottom = top + newH; }
+                if (m_activeHandle == TransformHandle::TopLeft) {
+                    left = right - newW;
+                    top = bottom - newH;
+                }
+                if (m_activeHandle == TransformHandle::TopRight) {
+                    right = left + newW;
+                    top = bottom - newH;
+                }
+                if (m_activeHandle == TransformHandle::BottomLeft) {
+                    left = right - newW;
+                    bottom = top + newH;
+                }
+                if (m_activeHandle == TransformHandle::BottomRight) {
+                    right = left + newW;
+                    bottom = top + newH;
+                }
             }
 
-            m_imageState = QRectF((left + right) / 2.0, (top + bottom) / 2.0, std::max(10.0, newW), std::max(10.0, newH));
+            m_imageState = QRectF((left + right) / 2.0, (top + bottom) / 2.0, std::max(10.0, newW),
+                                  std::max(10.0, newH));
         }
         update();
         return;
@@ -253,7 +305,7 @@ void MaskPaintCanvas::mouseMoveEvent(QMouseEvent* event) {
     update();
 }
 
-void MaskPaintCanvas::mouseReleaseEvent(QMouseEvent* event) {
+void MaskPaintCanvas::mouseReleaseEvent(QMouseEvent *event) {
     if (m_isDrawing && event->button() == Qt::LeftButton) {
         const QPointF point = imagePosition(event->position());
         if (m_tool == Tool::Brush && point != m_lastPos) {
@@ -271,20 +323,26 @@ void MaskPaintCanvas::mouseReleaseEvent(QMouseEvent* event) {
     }
 }
 
-void MaskPaintCanvas::wheelEvent(QWheelEvent* event) {
+void MaskPaintCanvas::wheelEvent(QWheelEvent *event) {
     const double delta = event->pixelDelta().isNull() ? event->angleDelta().y() : event->pixelDelta().y();
     zoomAt(m_zoom * std::pow(1.0015, delta), event->position());
     event->accept();
 }
 
-void MaskPaintCanvas::keyPressEvent(QKeyEvent* event) {
+void MaskPaintCanvas::keyPressEvent(QKeyEvent *event) {
     if (event->key() == Qt::Key_Escape && (m_isDrawing || m_isPanning || m_isTransforming)) {
         finishGesture(true);
         event->accept();
         return;
     }
-    if (event->matches(QKeySequence::Undo)) { undo(); return; }
-    if (event->matches(QKeySequence::Redo)) { redo(); return; }
+    if (event->matches(QKeySequence::Undo)) {
+        undo();
+        return;
+    }
+    if (event->matches(QKeySequence::Redo)) {
+        redo();
+        return;
+    }
     if (event->key() == Qt::Key_Space) {
         if (!event->isAutoRepeat()) {
             finishGesture();
@@ -293,13 +351,22 @@ void MaskPaintCanvas::keyPressEvent(QKeyEvent* event) {
         }
         return;
     }
-    if (event->key() == Qt::Key_BracketLeft) { setBrushSize(m_brushSize - 5); return; }
-    if (event->key() == Qt::Key_BracketRight) { setBrushSize(m_brushSize + 5); return; }
-    if (event->key() == Qt::Key_F) { fitView(); return; }
+    if (event->key() == Qt::Key_BracketLeft) {
+        setBrushSize(m_brushSize - 5);
+        return;
+    }
+    if (event->key() == Qt::Key_BracketRight) {
+        setBrushSize(m_brushSize + 5);
+        return;
+    }
+    if (event->key() == Qt::Key_F) {
+        fitView();
+        return;
+    }
     QWidget::keyPressEvent(event);
 }
 
-void MaskPaintCanvas::keyReleaseEvent(QKeyEvent* event) {
+void MaskPaintCanvas::keyReleaseEvent(QKeyEvent *event) {
     if (event->key() == Qt::Key_Space) {
         if (!event->isAutoRepeat()) {
             m_spaceHeld = false;
@@ -310,13 +377,13 @@ void MaskPaintCanvas::keyReleaseEvent(QKeyEvent* event) {
     QWidget::keyReleaseEvent(event);
 }
 
-void MaskPaintCanvas::leaveEvent(QEvent* event) {
+void MaskPaintCanvas::leaveEvent(QEvent *event) {
     m_hovering = false;
     update();
     QWidget::leaveEvent(event);
 }
 
-void MaskPaintCanvas::focusOutEvent(QFocusEvent* event) {
+void MaskPaintCanvas::focusOutEvent(QFocusEvent *event) {
     finishGesture();
     m_spaceHeld = false;
     updateCursor();

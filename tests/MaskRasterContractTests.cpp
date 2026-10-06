@@ -15,9 +15,12 @@
 #include <iostream>
 #include <stdexcept>
 
-static void check(bool ok, const char* message) { if (!ok) throw std::runtime_error(message); }
+static void check(bool ok, const char *message) {
+    if (!ok)
+        throw std::runtime_error(message);
+}
 
-int runMaskRasterContracts(int argc, char** argv) {
+int runMaskRasterContracts(int argc, char **argv) {
     QApplication app(argc, argv);
     try {
         QTemporaryDir dir;
@@ -30,11 +33,14 @@ int runMaskRasterContracts(int argc, char** argv) {
         painter.setImage(image);
         painter.setBrushSize(5);
         painter.setBrushOpacity(1);
-        QMouseEvent press(QEvent::MouseButtonPress, QPointF(8, 6), QPointF(8, 6), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-        QMouseEvent release(QEvent::MouseButtonRelease, QPointF(8, 6), QPointF(8, 6), Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        QMouseEvent press(QEvent::MouseButtonPress, QPointF(8, 6), QPointF(8, 6), Qt::LeftButton,
+                          Qt::LeftButton, Qt::NoModifier);
+        QMouseEvent release(QEvent::MouseButtonRelease, QPointF(8, 6), QPointF(8, 6), Qt::LeftButton,
+                            Qt::NoButton, Qt::NoModifier);
         QApplication::sendEvent(&painter, &press);
         QApplication::sendEvent(&painter, &release);
-        check(qGray(painter.getMask().pixel(8, 6)) > 240 && painter.getMask().size() == image.size(), "mask brush or size contract failed");
+        check(qGray(painter.getMask().pixel(8, 6)) > 240 && painter.getMask().size() == image.size(),
+              "mask brush or size contract failed");
         painter.undoMask();
         check(qGray(painter.getMask().pixel(8, 6)) == 0, "mask undo failed");
         painter.redoMask();
@@ -52,23 +58,29 @@ int runMaskRasterContracts(int argc, char** argv) {
         painter.resize(512, 384);
         painter.setBrushSize(6);
         painter.zoomAt(2, {0, 0});
-        auto mouse = [&](QEvent::Type type, QPointF point, Qt::MouseButton button, Qt::MouseButtons buttons, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+        auto mouse = [&](QEvent::Type type, QPointF point, Qt::MouseButton button, Qt::MouseButtons buttons,
+                         Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
             QMouseEvent event(type, point, point, button, buttons, modifiers);
             QApplication::sendEvent(&painter, &event);
         };
         mouse(QEvent::MouseButtonPress, painter.viewportPosition({20, 20}), Qt::LeftButton, Qt::LeftButton);
         mouse(QEvent::MouseButtonRelease, painter.viewportPosition({20, 20}), Qt::LeftButton, Qt::NoButton);
-        check(qGray(painter.getMask().pixel(20, 20)) > 240 && qGray(painter.getMask().pixel(40, 40)) == 0, "zoom painted viewport coordinates into mask");
+        check(qGray(painter.getMask().pixel(20, 20)) > 240 && qGray(painter.getMask().pixel(40, 40)) == 0,
+              "zoom painted viewport coordinates into mask");
         const auto exactMask = painter.getMask();
         const QPointF zoomAnchor(95, 75);
         const auto beforeAnchor = painter.imagePosition(zoomAnchor);
         painter.zoomAt(3, zoomAnchor);
-        check(QLineF(painter.imagePosition(zoomAnchor), beforeAnchor).length() < 0.001 && painter.getMask() == exactMask, "zoom changed source mask or anchor");
+        check(QLineF(painter.imagePosition(zoomAnchor), beforeAnchor).length() < 0.001 &&
+                  painter.getMask() == exactMask,
+              "zoom changed source mask or anchor");
         auto beforePan = painter.viewportPosition({20, 20});
         mouse(QEvent::MouseButtonPress, {100, 100}, Qt::MiddleButton, Qt::MiddleButton);
         mouse(QEvent::MouseMove, {140, 120}, Qt::NoButton, Qt::MiddleButton);
         mouse(QEvent::MouseButtonRelease, {140, 120}, Qt::MiddleButton, Qt::NoButton);
-        check(QLineF(painter.viewportPosition({20, 20}), beforePan + QPointF(40, 20)).length() < 0.001 && painter.getMask() == exactMask, "middle pan changed mask or lost viewport offset");
+        check(QLineF(painter.viewportPosition({20, 20}), beforePan + QPointF(40, 20)).length() < 0.001 &&
+                  painter.getMask() == exactMask,
+              "middle pan changed mask or lost viewport offset");
         painter.clearMask();
         painter.setTool(UI::MaskPaintCanvas::Tool::Rectangle);
         painter.setBrushSize(4);
@@ -76,7 +88,8 @@ int runMaskRasterContracts(int argc, char** argv) {
         mouse(QEvent::MouseMove, painter.viewportPosition({50, 40}), Qt::NoButton, Qt::LeftButton);
         check(qGray(painter.getMask().pixel(30, 10)) == 0, "rectangle preview mutated saved mask");
         mouse(QEvent::MouseButtonRelease, painter.viewportPosition({50, 40}), Qt::LeftButton, Qt::NoButton);
-        check(qGray(painter.getMask().pixel(30, 10)) > 240 && qGray(painter.getMask().pixel(30, 25)) == 0, "rectangle outline is not in source coordinates");
+        check(qGray(painter.getMask().pixel(30, 10)) > 240 && qGray(painter.getMask().pixel(30, 25)) == 0,
+              "rectangle outline is not in source coordinates");
         painter.undoMask();
         check(qGray(painter.getMask().pixel(30, 10)) == 0 && painter.canRedo(), "rectangle undo failed");
         const auto beforeCancel = painter.getMask();
@@ -84,7 +97,8 @@ int runMaskRasterContracts(int argc, char** argv) {
         mouse(QEvent::MouseButtonPress, painter.viewportPosition({80, 60}), Qt::LeftButton, Qt::LeftButton);
         QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
         QApplication::sendEvent(&painter, &escape);
-        check(painter.getMask() == beforeCancel && painter.canRedo(), "cancelled stroke damaged mask or redo history");
+        check(painter.getMask() == beforeCancel && painter.canRedo(),
+              "cancelled stroke damaged mask or redo history");
         painter.redoMask();
         painter.setEraser(true);
         mouse(QEvent::MouseButtonPress, painter.viewportPosition({30, 10}), Qt::LeftButton, Qt::LeftButton);
@@ -98,9 +112,11 @@ int runMaskRasterContracts(int argc, char** argv) {
         painter.actualSize();
         check(painter.zoom() == 1 && painter.getMask() == beforeFit, "100 percent view changed mask");
         const auto beforeWheel = painter.imagePosition({100, 100});
-        QWheelEvent wheel({100, 100}, {100, 100}, {}, {0, 120}, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        QWheelEvent wheel({100, 100}, {100, 100}, {}, {0, 120}, Qt::NoButton, Qt::NoModifier,
+                          Qt::NoScrollPhase, false);
         QApplication::sendEvent(&painter, &wheel);
-        check(painter.zoom() > 1 && QLineF(beforeWheel, painter.imagePosition({100, 100})).length() < 0.001, "wheel zoom lost cursor anchor");
+        check(painter.zoom() > 1 && QLineF(beforeWheel, painter.imagePosition({100, 100})).length() < 0.001,
+              "wheel zoom lost cursor anchor");
         painter.zoomAt(100, {0, 0});
         check(painter.zoom() == 8, "zoom upper limit failed");
         painter.zoomAt(0.001, {0, 0});
@@ -115,7 +131,8 @@ int runMaskRasterContracts(int argc, char** argv) {
         painter.zoomAt(1, {0, 0});
         mouse(QEvent::MouseButtonPress, painter.viewportPosition({40, 40}), Qt::LeftButton, Qt::LeftButton);
         mouse(QEvent::MouseButtonRelease, painter.viewportPosition({40, 40}), Qt::LeftButton, Qt::NoButton);
-        check(qGray(painter.getMask().pixel(40, 40)) >= 60 && qGray(painter.getMask().pixel(40, 40)) <= 65, "brush opacity lost in exported mask");
+        check(qGray(painter.getMask().pixel(40, 40)) >= 60 && qGray(painter.getMask().pixel(40, 40)) <= 65,
+              "brush opacity lost in exported mask");
         QImage visual(800, 450, QImage::Format_RGB32);
         visual.fill(QColor("#26364a"));
         {
@@ -131,22 +148,25 @@ int runMaskRasterContracts(int argc, char** argv) {
         UI::ImageEditorModal maskDialog(visualPath);
         maskDialog.show();
         QApplication::processEvents();
-        auto* modalCanvas = maskDialog.findChild<UI::MaskPaintCanvas*>();
+        auto *modalCanvas = maskDialog.findChild<UI::MaskPaintCanvas *>();
         check(modalCanvas && modalCanvas->zoom() > 0, "mask modal viewport missing");
         modalCanvas->setBrushSize(60);
         modalCanvas->setBrushOpacity(0.8);
         const auto mark = modalCanvas->viewportPosition({220, 180});
-        QMouseEvent markPress(QEvent::MouseButtonPress, mark, mark, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-        QMouseEvent markRelease(QEvent::MouseButtonRelease, mark, mark, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        QMouseEvent markPress(QEvent::MouseButtonPress, mark, mark, Qt::LeftButton, Qt::LeftButton,
+                              Qt::NoModifier);
+        QMouseEvent markRelease(QEvent::MouseButtonRelease, mark, mark, Qt::LeftButton, Qt::NoButton,
+                                Qt::NoModifier);
         QApplication::sendEvent(modalCanvas, &markPress);
         QApplication::sendEvent(modalCanvas, &markRelease);
-        auto* promptField = maskDialog.findChild<QLineEdit*>();
+        auto *promptField = maskDialog.findChild<QLineEdit *>();
         promptField->setText("original");
         promptField->insert(" changed");
         const auto markedMask = modalCanvas->getMask();
         QKeyEvent textUndo(QEvent::KeyPress, Qt::Key_Z, Qt::ControlModifier);
         QApplication::sendEvent(promptField, &textUndo);
-        check(promptField->text() == "original" && modalCanvas->getMask() == markedMask, "prompt Undo consumed mask history");
+        check(promptField->text() == "original" && modalCanvas->getMask() == markedMask,
+              "prompt Undo consumed mask history");
         maskDialog.grab().save(QCoreApplication::applicationDirPath() + "/mask-editor-viewport.png");
         maskDialog.hide();
 
@@ -164,7 +184,8 @@ int runMaskRasterContracts(int argc, char** argv) {
         painter.toggleFlip();
         check(!painter.isFlipped(), "horizontal flip toggle failed");
         painter.fitImageToCanvas();
-        check(painter.imageState().width() == 800 && painter.imageState().height() == 450, "fit image to canvas failed");
+        check(painter.imageState().width() == 800 && painter.imageState().height() == 450,
+              "fit image to canvas failed");
         painter.fillImageToCanvas();
         check(painter.imageState().width() >= 800, "fill image to canvas failed");
 
@@ -186,19 +207,23 @@ int runMaskRasterContracts(int argc, char** argv) {
         painter.setDrawColor(QColor("#10b981"));
         mouse(QEvent::MouseButtonPress, painter.viewportPosition({200, 200}), Qt::LeftButton, Qt::LeftButton);
         mouse(QEvent::MouseButtonRelease, painter.viewportPosition({260, 260}), Qt::LeftButton, Qt::NoButton);
-        check(painter.getRasterEdits().pixelColor(230, 200).green() > 150, "color rectangle outline raster draw failed");
+        check(painter.getRasterEdits().pixelColor(230, 200).green() > 150,
+              "color rectangle outline raster draw failed");
 
         const auto renderedComp = painter.renderComposite();
-        check(renderedComp.size() == painter.canvasSize() && !renderedComp.isNull(), "renderComposite output size mismatch");
+        check(renderedComp.size() == painter.canvasSize() && !renderedComp.isNull(),
+              "renderComposite output size mismatch");
 
         // ColorPickerWidget test
         UI::ColorPickerWidget colorPicker;
         colorPicker.setColor(QColor("#10b981"));
         check(colorPicker.color() == QColor("#10b981"), "ColorPickerWidget setColor failed");
 
-        std::cout << "PASS: mask brush/undo/redo/clear, zoom/pan/wheel anchors, rectangle tool, eraser, opacity, modal mask history isolation, resolution/aspect/flip/fit/fill parity, pencil and rectangle raster tools, renderComposite, color picker\n";
+        std::cout << "PASS: mask brush/undo/redo/clear, zoom/pan/wheel anchors, rectangle tool, eraser, "
+                     "opacity, modal mask history isolation, resolution/aspect/flip/fit/fill parity, pencil "
+                     "and rectangle raster tools, renderComposite, color picker\n";
         return 0;
-    } catch (const std::exception& e) {
+    } catch (const std::exception &e) {
         std::cerr << "mask_raster_contracts: " << e.what() << '\n';
         return 1;
     }

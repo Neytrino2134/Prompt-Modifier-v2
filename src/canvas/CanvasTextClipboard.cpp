@@ -10,7 +10,8 @@
 namespace Canvas {
 
 void CanvasTextController::copySelection() const {
-    if (!m_session) return;
+    if (!m_session)
+        return;
     int p1 = std::min(m_session->cursorPosition, m_session->anchorPosition);
     int p2 = std::max(m_session->cursorPosition, m_session->anchorPosition);
     QString full = m_session->doc.toPlainText();
@@ -25,26 +26,26 @@ void CanvasTextController::copySelection() const {
     QApplication::clipboard()->setText(sel);
 }
 
-void CanvasTextController::cutSelection(CanvasScene& scene) {
-    if (!m_session) return;
+void CanvasTextController::cutSelection(CanvasScene &scene) {
+    if (!m_session)
+        return;
     copySelection();
-    applyTextModification(scene, [](QTextCursor& cur) {
-        cur.removeSelectedText();
-    });
+    applyTextModification(scene, [](QTextCursor &cur) { cur.removeSelectedText(); });
 }
 
-void CanvasTextController::pasteFromClipboard(CanvasScene& scene) {
-    if (!m_session) return;
+void CanvasTextController::pasteFromClipboard(CanvasScene &scene) {
+    if (!m_session)
+        return;
     QString txt = QApplication::clipboard()->text();
-    if (txt.isEmpty()) return;
+    if (txt.isEmpty())
+        return;
 
-    applyTextModification(scene, [&txt](QTextCursor& cur) {
-        cur.insertText(txt);
-    });
+    applyTextModification(scene, [&txt](QTextCursor &cur) { cur.insertText(txt); });
 }
 
 void CanvasTextController::selectAll() {
-    if (!m_session) return;
+    if (!m_session)
+        return;
     m_session->anchorPosition = 0;
     m_session->cursorPosition = m_session->doc.toPlainText().length();
     m_session->caretVisible = true;

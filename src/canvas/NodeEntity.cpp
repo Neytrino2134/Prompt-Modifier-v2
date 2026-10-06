@@ -8,55 +8,82 @@
 
 namespace Canvas {
 
-NodeEntity::NodeEntity(
-    EntityId id,
-    NodeKind kind,
-    const std::string& title,
-    const Rect& bounds,
-    const DirectX::XMFLOAT4& headerColor
-) : CanvasEntity(id, EntityType::Node, bounds),
-    m_kind(kind),
-    m_headerColor(headerColor),
-    m_expandedHeight(bounds.height > 60.0f ? bounds.height : 180.0f) {
+NodeEntity::NodeEntity(EntityId id, NodeKind kind, const std::string &title, const Rect &bounds,
+                       const DirectX::XMFLOAT4 &headerColor)
+    : CanvasEntity(id, EntityType::Node, bounds), m_kind(kind), m_headerColor(headerColor),
+      m_expandedHeight(bounds.height > 60.0f ? bounds.height : 180.0f) {
     m_title = title;
     m_subtitle = getNodeKindName(kind);
 }
 
 std::string NodeEntity::getNodeKindName(NodeKind kind) {
     switch (kind) {
-        case NodeKind::TextInput:              return "Text Input";
-        case NodeKind::ImageInput:             return "Image Input";
-        case NodeKind::ImageViewer:            return "Image Viewer";
-        case NodeKind::MediaViewer:            return "Media Viewer";
-        case NodeKind::PromptProcessor:        return "Prompt Processor";
-        case NodeKind::VideoPromptProcessor:   return "Video Prompt Processor";
-        case NodeKind::ImageOutput:            return "Image Output";
-        case NodeKind::VideoOutput:            return "Video Output";
-        case NodeKind::ImageEditor:            return "AI Image Editor";
-        case NodeKind::ImageSequenceGenerator: return "Image Sequence Generator";
-        case NodeKind::PromptSequenceEditor:   return "Prompt Sequence Editor";
-        case NodeKind::PromptAnalyzer:         return "Prompt Analyzer";
-        case NodeKind::CharacterCard:          return "Character Card";
-        case NodeKind::CharacterGenerator:     return "Character Generator";
-        case NodeKind::CharacterAnalyzer:      return "Character Analyzer";
-        case NodeKind::PoseCreator:            return "Pose Creator";
-        case NodeKind::ImageAnalyzer:          return "Image Analyzer";
-        case NodeKind::Translator:             return "Translator";
-        case NodeKind::GeminiChat:             return "Gemini Chat";
-        case NodeKind::ScriptGenerator:        return "Script Generator";
-        case NodeKind::ScriptViewer:           return "Script Viewer";
-        case NodeKind::VideoEditor:            return "Video Editor";
-        case NodeKind::ThreeDGenerator:        return "3D Generation";
-        case NodeKind::DataReader:             return "Data Reader";
-        case NodeKind::DataProtection:         return "Data Protection / Lounge";
-        case NodeKind::Note:                   return "Note";
-        case NodeKind::RerouteDot:             return "Reroute";
-        case NodeKind::PromptSanitizer:        return "Prompt Sanitizer";
-        case NodeKind::ComfyWorkflow:          return "ComfyUI Workflow";
-        case NodeKind::ThreeDViewer:           return "3D Viewer";
-        case NodeKind::BatchPrepare:           return "Batch Prepare";
-        case NodeKind::Custom:                 return "Custom Node";
-        default:                               return "Node";
+    case NodeKind::TextInput:
+        return "Text Input";
+    case NodeKind::ImageInput:
+        return "Image Input";
+    case NodeKind::ImageViewer:
+        return "Image Viewer";
+    case NodeKind::MediaViewer:
+        return "Media Viewer";
+    case NodeKind::PromptProcessor:
+        return "Prompt Processor";
+    case NodeKind::VideoPromptProcessor:
+        return "Video Prompt Processor";
+    case NodeKind::ImageOutput:
+        return "Image Output";
+    case NodeKind::VideoOutput:
+        return "Video Output";
+    case NodeKind::ImageEditor:
+        return "AI Image Editor";
+    case NodeKind::ImageSequenceGenerator:
+        return "Image Sequence Generator";
+    case NodeKind::PromptSequenceEditor:
+        return "Prompt Sequence Editor";
+    case NodeKind::PromptAnalyzer:
+        return "Prompt Analyzer";
+    case NodeKind::CharacterCard:
+        return "Character Card";
+    case NodeKind::CharacterGenerator:
+        return "Character Generator";
+    case NodeKind::CharacterAnalyzer:
+        return "Character Analyzer";
+    case NodeKind::PoseCreator:
+        return "Pose Creator";
+    case NodeKind::ImageAnalyzer:
+        return "Image Analyzer";
+    case NodeKind::Translator:
+        return "Translator";
+    case NodeKind::GeminiChat:
+        return "Gemini Chat";
+    case NodeKind::ScriptGenerator:
+        return "Script Generator";
+    case NodeKind::ScriptViewer:
+        return "Script Viewer";
+    case NodeKind::VideoEditor:
+        return "Video Editor";
+    case NodeKind::ThreeDGenerator:
+        return "3D Generation";
+    case NodeKind::DataReader:
+        return "Data Reader";
+    case NodeKind::DataProtection:
+        return "Data Protection / Lounge";
+    case NodeKind::Note:
+        return "Note";
+    case NodeKind::RerouteDot:
+        return "Reroute";
+    case NodeKind::PromptSanitizer:
+        return "Prompt Sanitizer";
+    case NodeKind::ComfyWorkflow:
+        return "ComfyUI Workflow";
+    case NodeKind::ThreeDViewer:
+        return "3D Viewer";
+    case NodeKind::BatchPrepare:
+        return "Batch Prepare";
+    case NodeKind::Custom:
+        return "Custom Node";
+    default:
+        return "Node";
     }
 }
 
@@ -108,7 +135,8 @@ DirectX::XMFLOAT4 NodeEntity::getDefaultHeaderColor(NodeKind kind) {
 }
 
 void NodeEntity::setCollapsed(bool col) {
-    if (m_isCollapsed == col) return;
+    if (m_isCollapsed == col)
+        return;
     m_isCollapsed = col;
     if (m_isCollapsed) {
         m_expandedHeight = m_bounds.height;

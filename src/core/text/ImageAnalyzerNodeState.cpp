@@ -11,12 +11,16 @@ QJsonObject ImageAnalyzerNodeState::toJson() const {
     return obj;
 }
 
-ImageAnalyzerNodeState ImageAnalyzerNodeState::fromJson(const QJsonObject& obj) {
+ImageAnalyzerNodeState ImageAnalyzerNodeState::fromJson(const QJsonObject &obj) {
     ImageAnalyzerNodeState state;
-    if (obj.contains("image") && obj["image"].isString()) state.imagePath = obj["image"].toString().toStdString();
-    if (obj.contains("image_path") && obj["image_path"].isString()) state.imagePath = obj["image_path"].toString().toStdString();
-    if (obj.contains("description")) state.description = obj["description"].toString().toStdString();
-    if (obj.contains("softPrompt")) state.softPrompt = obj["softPrompt"].toBool(false);
+    if (obj.contains("image") && obj["image"].isString())
+        state.imagePath = obj["image"].toString().toStdString();
+    if (obj.contains("image_path") && obj["image_path"].isString())
+        state.imagePath = obj["image_path"].toString().toStdString();
+    if (obj.contains("description"))
+        state.description = obj["description"].toString().toStdString();
+    if (obj.contains("softPrompt"))
+        state.softPrompt = obj["softPrompt"].toBool(false);
     return state;
 }
 
@@ -25,7 +29,7 @@ std::string ImageAnalyzerNodeState::toJsonString(bool compact) const {
     return doc.toJson(compact ? QJsonDocument::Compact : QJsonDocument::Indented).toStdString();
 }
 
-ImageAnalyzerNodeState ImageAnalyzerNodeState::fromJsonString(const std::string& jsonStr) {
+ImageAnalyzerNodeState ImageAnalyzerNodeState::fromJsonString(const std::string &jsonStr) {
     QJsonParseError err;
     QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(jsonStr), &err);
     if (err.error == QJsonParseError::NoError && doc.isObject()) {
@@ -36,7 +40,7 @@ ImageAnalyzerNodeState ImageAnalyzerNodeState::fromJsonString(const std::string&
     return fallback;
 }
 
-ImageAnalyzerNodeState ImageAnalyzerNodeState::fromNode(const Canvas::NodeEntity& node) {
+ImageAnalyzerNodeState ImageAnalyzerNodeState::fromNode(const Canvas::NodeEntity &node) {
     std::string stateJson = node.getProperty("image_analyzer_state", "");
     if (!stateJson.empty()) {
         return fromJsonString(stateJson);
@@ -61,7 +65,7 @@ ImageAnalyzerNodeState ImageAnalyzerNodeState::fromNode(const Canvas::NodeEntity
     return state;
 }
 
-void ImageAnalyzerNodeState::saveToNode(Canvas::NodeEntity& node) const {
+void ImageAnalyzerNodeState::saveToNode(Canvas::NodeEntity &node) const {
     std::string jsonStr = toJsonString(true);
     node.setProperty("image_analyzer_state", jsonStr);
     node.setProperty("react_original_node", jsonStr);

@@ -2,43 +2,77 @@
 
 namespace Services {
 
-BatchImageService& BatchImageService::instance() {static BatchImageService service;return service;}
-
-BatchImageService::BatchImageService():BatchImageService(defaults()) {
-    connect(&GeminiClient::instance(),&GeminiClient::apiKeyChanged,this,[this]{refresh();});
+BatchImageService &BatchImageService::instance() {
+    static BatchImageService service;
+    return service;
 }
 
-BatchImageService::BatchImageService(BatchServiceOptions options,QObject* parent):QObject(parent),m_options(std::move(options)),m_path(m_options.storagePath) {
-    load();connect(&m_timer,&QTimer::timeout,this,&BatchImageService::refresh);
-    m_timer.start(std::max(1,m_options.pollIntervalMs));QTimer::singleShot(0,this,&BatchImageService::refresh);
+BatchImageService::BatchImageService() : BatchImageService(defaults()) {
+    connect(&GeminiClient::instance(), &GeminiClient::apiKeyChanged, this, [this] { refresh(); });
+}
+
+BatchImageService::BatchImageService(BatchServiceOptions options, QObject *parent)
+    : QObject(parent), m_options(std::move(options)), m_path(m_options.storagePath) {
+    load();
+    connect(&m_timer, &QTimer::timeout, this, &BatchImageService::refresh);
+    m_timer.start(std::max(1, m_options.pollIntervalMs));
+    QTimer::singleShot(0, this, &BatchImageService::refresh);
 }
 
 BatchImageService::~BatchImageService() {
     m_timer.stop();
-    for(const auto& reply:m_replies)if(reply){reply->disconnect(this);for(auto* file:reply->findChildren<QFile*>())file->close();reply->abort();}
-    for(const auto& path:m_spoolPaths)QFile::remove(path);
+    for (const auto &reply : m_replies)
+        if (reply) {
+            reply->disconnect(this);
+            for (auto *file : reply->findChildren<QFile *>())
+                file->close();
+            reply->abort();
+        }
+    for (const auto &path : m_spoolPaths)
+        QFile::remove(path);
 }
 
-bool BatchImageService::terminal(const QString& state) {
-    const auto s=canonical(state);return s=="BATCH_STATE_SUCCEEDED" || s=="BATCH_STATE_FAILED" || s=="BATCH_STATE_CANCELLED" || s=="BATCH_STATE_EXPIRED" || s=="Interrupted" || s=="Submission failed";
+bool BatchImageService::terminal(const QString &state) {
+    const auto s = canonical(state);
+    return s == "BATCH_STATE_SUCCEEDED" || s == "BATCH_STATE_FAILED" || s == "BATCH_STATE_CANCELLED" ||
+           s == "BATCH_STATE_EXPIRED" || s == "Interrupted" || s == "Submission failed";
 }
 
-BatchImageJob* BatchImageService::find(const QString& id) {for(auto& j:m_jobs)if(j.id==id)return &j;return nullptr;}
-
-QNetworkRequest BatchImageService::request(const QString& path) const {
-    QNetworkRequest r(m_options.endpoint.resolved(QUrl("v1beta/"+path)));
-    r.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");r.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::SameOriginRedirectPolicy);
-    r.setRawHeader("x-goog-api-key",m_options.apiKey?m_options.apiKey().toUtf8():QByteArray{});r.setTransferTimeout(m_options.timeoutMs);return r;
+BatchImageJob *BatchImageService::find(const QString &id) {
+    for (auto &j : m_jobs)
+        if (j.id == id)
+            return &j;
+    return nullptr;
 }
 
-void BatchImageService::track(const QString& id,QNetworkReply* reply) {m_busy.insert(id);m_replies[id]=reply;}
-
-bool BatchImageService::release(const QString& id,QNetworkReply* reply) {
-    reply->deleteLater();if(m_replies.value(id)!=reply)return false;m_replies.remove(id);m_busy.remove(id);return true;
+QNetworkRequest BatchImageService::request(const QString &path) const {
+    QNetworkRequest r(m_options.endpoint.resolved(QUrl("v1beta/" + path)));
+    r.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+    r.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::SameOriginRedirectPolicy);
+    r.setRawHeader("x-goog-api-key", m_options.apiKey ? m_options.apiKey().toUtf8() : QByteArray{});
+    r.setTransferTimeout(m_options.timeoutMs);
+    return r;
 }
 
-void BatchImageService::stopNetwork(const QString& id) {
-    const auto reply=m_replies.take(id);m_busy.remove(id);if(reply)reply->abort();
+void BatchImageService::track(const QString &id, QNetworkReply *reply) {
+    m_busy.insert(id);
+    m_replies[id] = reply;
+}
+
+bool BatchImageService::release(const QString &id, QNetworkReply *reply) {
+    reply->deleteLater();
+    if (m_replies.value(id) != reply)
+        return false;
+    m_replies.remove(id);
+    m_busy.remove(id);
+    return true;
+}
+
+void BatchImageService::stopNetwork(const QString &id) {
+    const auto reply = m_replies.take(id);
+    m_busy.remove(id);
+    if (reply)
+        reply->abort();
 }
 
 } // namespace Services

@@ -86,71 +86,21 @@
 
 namespace UI {
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 struct ImageModelDef {
     QString id;
     QString label;
 };
 
 inline const std::vector<ImageModelDef> s_allImageModels = {
-    { "imagen-4.0-generate-001", "Imagen 4.0 (Quality)" },
-    { "imagen-4.0-ultra-generate-preview-06-06", "Imagen 4.0 Ultra (Preview)" },
-    { "imagen-3.0-generate-002", "Imagen 3.0" },
-    { "gemini-3-pro-image-preview", "Gemini 3.0 Pro Image (Nano Banana Pro)" },
-    { "gemini-3.1-flash-image", "Gemini 3.1 Flash Image (Nano Banana 2)" },
-    { "gemini-3.1-flash-image-preview", "Gemini 3.1 Flash Image Preview (Nano Banana 2 Lite)" },
-    { "gemini-2.5-flash-image", "Gemini 2.5 Flash Image (Nano Banana)" },
-    { "gpt-image-2.5-flare", "GPT-Image-2.5 Flare (Fast / Primary)" },
-    { "gpt-image-2.5-sunburst", "GPT-Image-2.5 Sunburst (High Precision / Edits)" }
-};
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+    {"imagen-4.0-generate-001", "Imagen 4.0 (Quality)"},
+    {"imagen-4.0-ultra-generate-preview-06-06", "Imagen 4.0 Ultra (Preview)"},
+    {"imagen-3.0-generate-002", "Imagen 3.0"},
+    {"gemini-3-pro-image-preview", "Gemini 3.0 Pro Image (Nano Banana Pro)"},
+    {"gemini-3.1-flash-image", "Gemini 3.1 Flash Image (Nano Banana 2)"},
+    {"gemini-3.1-flash-image-preview", "Gemini 3.1 Flash Image Preview (Nano Banana 2 Lite)"},
+    {"gemini-2.5-flash-image", "Gemini 2.5 Flash Image (Nano Banana)"},
+    {"gpt-image-2.5-flare", "GPT-Image-2.5 Flare (Fast / Primary)"},
+    {"gpt-image-2.5-sunburst", "GPT-Image-2.5 Sunburst (High Precision / Edits)"}};
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -167,15 +117,16 @@ inline bool isPhysicalModifierDown(int vKey) {
 }
 #endif
 
-inline bool ccw(const Canvas::Point2D& A, const Canvas::Point2D& B, const Canvas::Point2D& C) {
+inline bool ccw(const Canvas::Point2D &A, const Canvas::Point2D &B, const Canvas::Point2D &C) {
     return (C.y - A.y) * (B.x - A.x) > (B.y - A.y) * (C.x - A.x);
 }
 
-inline bool lineSegmentsIntersect(const Canvas::Point2D& A, const Canvas::Point2D& B, const Canvas::Point2D& C, const Canvas::Point2D& D) {
+inline bool lineSegmentsIntersect(const Canvas::Point2D &A, const Canvas::Point2D &B,
+                                  const Canvas::Point2D &C, const Canvas::Point2D &D) {
     return (ccw(A, C, D) != ccw(B, C, D)) && (ccw(A, B, C) != ccw(A, B, D));
 }
 
-inline float distanceToSegment(const Canvas::Point2D& p, const Canvas::Point2D& a, const Canvas::Point2D& b) {
+inline float distanceToSegment(const Canvas::Point2D &p, const Canvas::Point2D &a, const Canvas::Point2D &b) {
     float l2 = (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y);
     if (l2 < 1e-6f) {
         float dx = p.x - a.x;
@@ -189,114 +140,7 @@ inline float distanceToSegment(const Canvas::Point2D& p, const Canvas::Point2D& 
     return std::sqrt(dx * dx + dy * dy);
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-inline int getNormalizedKey(const QKeyEvent* event) {
+inline int getNormalizedKey(const QKeyEvent *event) {
     quint32 vk = event->nativeVirtualKey();
     if (vk >= 'A' && vk <= 'Z') {
         return Qt::Key_A + (vk - 'A');
@@ -305,65 +149,34 @@ inline int getNormalizedKey(const QKeyEvent* event) {
         return Qt::Key_0 + (vk - '0');
     }
     switch (vk) {
-        case 0x20: return Qt::Key_Space;
-        case 0x09: return Qt::Key_Tab;
-        case 0x08: return Qt::Key_Backspace;
-        case 0x2E: return Qt::Key_Delete;
-        case 0x10: return Qt::Key_Shift;
-        case 0x11: return Qt::Key_Control;
-        case 0x12: return Qt::Key_Alt;
-        case 0x70: return Qt::Key_F1;
-        case 0x71: return Qt::Key_F2;
-        case 0x72: return Qt::Key_F3;
-        case 0x73: return Qt::Key_F4;
-        case 0x74: return Qt::Key_F5;
-        default: break;
+    case 0x20:
+        return Qt::Key_Space;
+    case 0x09:
+        return Qt::Key_Tab;
+    case 0x08:
+        return Qt::Key_Backspace;
+    case 0x2E:
+        return Qt::Key_Delete;
+    case 0x10:
+        return Qt::Key_Shift;
+    case 0x11:
+        return Qt::Key_Control;
+    case 0x12:
+        return Qt::Key_Alt;
+    case 0x70:
+        return Qt::Key_F1;
+    case 0x71:
+        return Qt::Key_F2;
+    case 0x72:
+        return Qt::Key_F3;
+    case 0x73:
+        return Qt::Key_F4;
+    case 0x74:
+        return Qt::Key_F5;
+    default:
+        break;
     }
     return event->key();
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 } // namespace UI

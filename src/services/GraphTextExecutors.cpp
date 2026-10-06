@@ -29,31 +29,40 @@
 
 namespace Services {
 
-void GraphExecutionEngine::executePromptProcessor(NodeExecutionContext& context) {
-    auto& config = context.config;
-    auto& incomingText = context.incomingText;
-    auto& index = context.index;
-    auto& nodeId = context.nodeId;
-    auto& onComplete = context.onComplete;
-    auto& scene = context.scene;
-    auto& title = context.title;
+void GraphExecutionEngine::executePromptProcessor(NodeExecutionContext &context) {
+    auto &config = context.config;
+    auto &incomingText = context.incomingText;
+    auto &index = context.index;
+    auto &nodeId = context.nodeId;
+    auto &onComplete = context.onComplete;
+    auto &scene = context.scene;
+    auto &title = context.title;
 
     auto procNode = originNode(scene, nodeId);
     Core::Text::PromptProcessorNodeState state = Core::Text::PromptProcessorNodeState::fromNode(*config);
-    QString promptToEnhance = incomingText.trimmed().isEmpty() ? QString::fromStdString(state.inputPrompt) : incomingText;
-    if (procNode) procNode->setProperty("is_enhancing", "true");
+    QString promptToEnhance =
+        incomingText.trimmed().isEmpty() ? QString::fromStdString(state.inputPrompt) : incomingText;
+    if (procNode)
+        procNode->setProperty("is_enhancing", "true");
     GeminiClient::instance().enhancePrompt(
-        promptToEnhance,
-        state.technicalPrompt,
-        [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
-            if(run!=m_runVersion) return;
+        promptToEnhance, state.technicalPrompt,
+        [this, &scene, index, nodeId, title, onComplete, token = scene.lifetime(),
+         run = m_runVersion](bool success, const QString &result) {
+            if (run != m_runVersion)
+                return;
             auto n = originNode(scene, nodeId);
-            if (n) n->setProperty("is_enhancing", "false");
-            if(token.expired() || !n || !success) {
-                m_isRunning=false; m_completion={};
-                const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
-                emit stepCompleted(title,false); emit pipelineFinished(false,message);
-                if(onComplete) onComplete(false,message); return;
+            if (n)
+                n->setProperty("is_enhancing", "false");
+            if (token.expired() || !n || !success) {
+                m_isRunning = false;
+                m_completion = {};
+                const QString message =
+                    token.expired() ? "Canvas changed during execution." : "Node failed: " + title;
+                emit stepCompleted(title, false);
+                emit pipelineFinished(false, message);
+                if (onComplete)
+                    onComplete(false, message);
+                return;
             }
             if (success) {
                 m_nodeOutputs[nodeId] = result;
@@ -63,36 +72,44 @@ void GraphExecutionEngine::executePromptProcessor(NodeExecutionContext& context)
             }
             emit stepCompleted(title, success);
             processNextNode(scene, index + 1, onComplete);
-        }
-    );
+        });
 }
 
-void GraphExecutionEngine::executeTranslator(NodeExecutionContext& context) {
-    auto& config = context.config;
-    auto& incomingText = context.incomingText;
-    auto& index = context.index;
-    auto& nodeId = context.nodeId;
-    auto& onComplete = context.onComplete;
-    auto& scene = context.scene;
-    auto& title = context.title;
+void GraphExecutionEngine::executeTranslator(NodeExecutionContext &context) {
+    auto &config = context.config;
+    auto &incomingText = context.incomingText;
+    auto &index = context.index;
+    auto &nodeId = context.nodeId;
+    auto &onComplete = context.onComplete;
+    auto &scene = context.scene;
+    auto &title = context.title;
 
     auto transNode = originNode(scene, nodeId);
     Core::Text::TranslatorNodeState state = Core::Text::TranslatorNodeState::fromNode(*config);
-    QString sourceToTranslate = incomingText.trimmed().isEmpty() ? QString::fromStdString(state.inputText) : incomingText;
+    QString sourceToTranslate =
+        incomingText.trimmed().isEmpty() ? QString::fromStdString(state.inputText) : incomingText;
     QString targetLang = QString::fromStdString(state.targetLanguage.empty() ? "ru" : state.targetLanguage);
-    if (transNode) transNode->setProperty("is_translating", "true");
+    if (transNode)
+        transNode->setProperty("is_translating", "true");
     GeminiClient::instance().translateToPrompt(
-        sourceToTranslate,
-        targetLang,
-        [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
-            if(run!=m_runVersion) return;
+        sourceToTranslate, targetLang,
+        [this, &scene, index, nodeId, title, onComplete, token = scene.lifetime(),
+         run = m_runVersion](bool success, const QString &result) {
+            if (run != m_runVersion)
+                return;
             auto n = originNode(scene, nodeId);
-            if (n) n->setProperty("is_translating", "false");
-            if(token.expired() || !n || !success) {
-                m_isRunning=false; m_completion={};
-                const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
-                emit stepCompleted(title,false); emit pipelineFinished(false,message);
-                if(onComplete) onComplete(false,message); return;
+            if (n)
+                n->setProperty("is_translating", "false");
+            if (token.expired() || !n || !success) {
+                m_isRunning = false;
+                m_completion = {};
+                const QString message =
+                    token.expired() ? "Canvas changed during execution." : "Node failed: " + title;
+                emit stepCompleted(title, false);
+                emit pipelineFinished(false, message);
+                if (onComplete)
+                    onComplete(false, message);
+                return;
             }
             if (success) {
                 m_nodeOutputs[nodeId] = result;
@@ -102,39 +119,47 @@ void GraphExecutionEngine::executeTranslator(NodeExecutionContext& context) {
             }
             emit stepCompleted(title, success);
             processNextNode(scene, index + 1, onComplete);
-        }
-    );
+        });
 }
 
-void GraphExecutionEngine::executePromptAnalyzer(NodeExecutionContext& context) {
-    auto& config = context.config;
-    auto& incomingText = context.incomingText;
-    auto& index = context.index;
-    auto& nodeId = context.nodeId;
-    auto& onComplete = context.onComplete;
-    auto& scene = context.scene;
-    auto& title = context.title;
+void GraphExecutionEngine::executePromptAnalyzer(NodeExecutionContext &context) {
+    auto &config = context.config;
+    auto &incomingText = context.incomingText;
+    auto &index = context.index;
+    auto &nodeId = context.nodeId;
+    auto &onComplete = context.onComplete;
+    auto &scene = context.scene;
+    auto &title = context.title;
 
     auto anzNode = originNode(scene, nodeId);
     Core::Text::PromptAnalyzerNodeState state = Core::Text::PromptAnalyzerNodeState::fromNode(*config);
-    QString promptText = incomingText.trimmed().isEmpty() ? QString::fromStdString(state.getCombinedPrompt()) : incomingText;
+    QString promptText =
+        incomingText.trimmed().isEmpty() ? QString::fromStdString(state.getCombinedPrompt()) : incomingText;
     if (promptText.trimmed().isEmpty() && anzNode) {
         promptText = QString::fromStdString(anzNode->getContentText());
     }
 
-    if (anzNode) anzNode->setProperty("is_analyzing", "true");
+    if (anzNode)
+        anzNode->setProperty("is_analyzing", "true");
     GeminiClient::instance().analyzePromptStructure(
-        promptText,
-        state.softPrompt,
-        [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
-            if(run!=m_runVersion) return;
+        promptText, state.softPrompt,
+        [this, &scene, index, nodeId, title, onComplete, token = scene.lifetime(),
+         run = m_runVersion](bool success, const QString &result) {
+            if (run != m_runVersion)
+                return;
             auto n = originNode(scene, nodeId);
-            if (n) n->setProperty("is_analyzing", "false");
-            if(token.expired() || !n || !success) {
-                m_isRunning=false; m_completion={};
-                const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
-                emit stepCompleted(title,false); emit pipelineFinished(false,message);
-                if(onComplete) onComplete(false,message); return;
+            if (n)
+                n->setProperty("is_analyzing", "false");
+            if (token.expired() || !n || !success) {
+                m_isRunning = false;
+                m_completion = {};
+                const QString message =
+                    token.expired() ? "Canvas changed during execution." : "Node failed: " + title;
+                emit stepCompleted(title, false);
+                emit pipelineFinished(false, message);
+                if (onComplete)
+                    onComplete(false, message);
+                return;
             }
             if (success) {
                 auto s = Core::Text::PromptAnalyzerNodeState::fromJsonString(result.toStdString());
@@ -143,34 +168,42 @@ void GraphExecutionEngine::executePromptAnalyzer(NodeExecutionContext& context) 
             }
             emit stepCompleted(title, success);
             processNextNode(scene, index + 1, onComplete);
-        }
-    );
+        });
 }
 
-void GraphExecutionEngine::executePromptSanitizer(NodeExecutionContext& context) {
-    auto& config = context.config;
-    auto& incomingText = context.incomingText;
-    auto& index = context.index;
-    auto& nodeId = context.nodeId;
-    auto& onComplete = context.onComplete;
-    auto& scene = context.scene;
-    auto& title = context.title;
+void GraphExecutionEngine::executePromptSanitizer(NodeExecutionContext &context) {
+    auto &config = context.config;
+    auto &incomingText = context.incomingText;
+    auto &index = context.index;
+    auto &nodeId = context.nodeId;
+    auto &onComplete = context.onComplete;
+    auto &scene = context.scene;
+    auto &title = context.title;
 
     auto sanNode = originNode(scene, nodeId);
     Core::Text::PromptSanitizerNodeState state = Core::Text::PromptSanitizerNodeState::fromNode(*config);
-    QString promptToSanitize = incomingText.trimmed().isEmpty() ? QString::fromStdString(state.sanitizedPrompt) : incomingText;
-    if (sanNode) sanNode->setProperty("is_sanitizing", "true");
+    QString promptToSanitize =
+        incomingText.trimmed().isEmpty() ? QString::fromStdString(state.sanitizedPrompt) : incomingText;
+    if (sanNode)
+        sanNode->setProperty("is_sanitizing", "true");
     GeminiClient::instance().sanitizePrompt(
-        promptToSanitize,
-        [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
-            if(run!=m_runVersion) return;
+        promptToSanitize, [this, &scene, index, nodeId, title, onComplete, token = scene.lifetime(),
+                           run = m_runVersion](bool success, const QString &result) {
+            if (run != m_runVersion)
+                return;
             auto n = originNode(scene, nodeId);
-            if (n) n->setProperty("is_sanitizing", "false");
-            if(token.expired() || !n || !success) {
-                m_isRunning=false; m_completion={};
-                const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
-                emit stepCompleted(title,false); emit pipelineFinished(false,message);
-                if(onComplete) onComplete(false,message); return;
+            if (n)
+                n->setProperty("is_sanitizing", "false");
+            if (token.expired() || !n || !success) {
+                m_isRunning = false;
+                m_completion = {};
+                const QString message =
+                    token.expired() ? "Canvas changed during execution." : "Node failed: " + title;
+                emit stepCompleted(title, false);
+                emit pipelineFinished(false, message);
+                if (onComplete)
+                    onComplete(false, message);
+                return;
             }
             if (success) {
                 m_nodeOutputs[nodeId] = result;
@@ -180,20 +213,20 @@ void GraphExecutionEngine::executePromptSanitizer(NodeExecutionContext& context)
             }
             emit stepCompleted(title, success);
             processNextNode(scene, index + 1, onComplete);
-        }
-    );
+        });
 }
 
-void GraphExecutionEngine::executeDataReader(NodeExecutionContext& context) {
-    auto& config = context.config;
-    auto& incomingImage = context.incomingImage;
-    auto& incomingImages = context.incomingImages;
-    auto& incomingText = context.incomingText;
-    auto& index = context.index;
-    auto& nodeId = context.nodeId;
-    auto& onComplete = context.onComplete;
-    auto& scene = context.scene;
-    auto& title = context.title;
+void GraphExecutionEngine::executeDataReader(NodeExecutionContext &context) {
+    auto &upstream = context.upstream;
+    auto &config = context.config;
+    auto &incomingImage = context.incomingImage;
+    auto &incomingImages = context.incomingImages;
+    auto &incomingText = context.incomingText;
+    auto &index = context.index;
+    auto &nodeId = context.nodeId;
+    auto &onComplete = context.onComplete;
+    auto &scene = context.scene;
+    auto &title = context.title;
 
     auto drNode = originNode(scene, nodeId);
     Core::Text::DataReaderNodeState state = Core::Text::DataReaderNodeState::fromNode(*config);
@@ -202,12 +235,12 @@ void GraphExecutionEngine::executeDataReader(NodeExecutionContext& context) {
     if (!upstream.empty()) {
         if (!incomingImages.isEmpty()) {
             state.images.clear();
-            for (const auto& p : incomingImages) {
+            for (const auto &p : incomingImages) {
                 state.images.push_back(p.toStdString());
             }
             hadIncoming = true;
         } else if (!incomingImage.isEmpty()) {
-            state.images = { incomingImage.toStdString() };
+            state.images = {incomingImage.toStdString()};
             hadIncoming = true;
         }
 
@@ -221,19 +254,25 @@ void GraphExecutionEngine::executeDataReader(NodeExecutionContext& context) {
         QString filePath = QString::fromStdString(config->getProperty("file_path", ""));
         if (!filePath.isEmpty() || (state.text.empty() && state.images.empty())) {
             QFile file(filePath);
-            if (filePath.isEmpty() || !file.open(QIODevice::ReadOnly) || file.size() > 16*1024*1024) {
-                m_isRunning = false; m_completion = {};
-                const QString message = "Cannot read data file (missing, unreadable, or larger than 16 MB): " + filePath;
-                emit stepCompleted(title, false); emit pipelineFinished(false, message);
-                if (onComplete) onComplete(false, message);
+            if (filePath.isEmpty() || !file.open(QIODevice::ReadOnly) || file.size() > 16 * 1024 * 1024) {
+                m_isRunning = false;
+                m_completion = {};
+                const QString message =
+                    "Cannot read data file (missing, unreadable, or larger than 16 MB): " + filePath;
+                emit stepCompleted(title, false);
+                emit pipelineFinished(false, message);
+                if (onComplete)
+                    onComplete(false, message);
                 return;
             }
             const QByteArray bytes = file.readAll();
             if (file.error() != QFileDevice::NoError) {
-                m_isRunning = false; m_completion = {};
+                m_isRunning = false;
+                m_completion = {};
                 const QString message = file.errorString();
                 emit pipelineFinished(false, message);
-                if (onComplete) onComplete(false, message);
+                if (onComplete)
+                    onComplete(false, message);
                 return;
             }
             state.text = QString::fromUtf8(bytes).toStdString();
@@ -247,7 +286,8 @@ void GraphExecutionEngine::executeDataReader(NodeExecutionContext& context) {
 
     if (!state.images.empty()) {
         QStringList qImages;
-        for (const auto& s : state.images) qImages.append(QString::fromStdString(s));
+        for (const auto &s : state.images)
+            qImages.append(QString::fromStdString(s));
         m_nodeOutputs[nodeId] = PortValue::images(qImages);
     } else {
         m_nodeOutputs[nodeId] = QString::fromStdString(state.text);
@@ -257,36 +297,46 @@ void GraphExecutionEngine::executeDataReader(NodeExecutionContext& context) {
     processNextNode(scene, index + 1, onComplete);
 }
 
-void GraphExecutionEngine::executeImageAnalyzer(NodeExecutionContext& context) {
-    auto& config = context.config;
-    auto& incomingImage = context.incomingImage;
-    auto& index = context.index;
-    auto& nodeId = context.nodeId;
-    auto& onComplete = context.onComplete;
-    auto& scene = context.scene;
-    auto& title = context.title;
+void GraphExecutionEngine::executeImageAnalyzer(NodeExecutionContext &context) {
+    auto &config = context.config;
+    auto &incomingImage = context.incomingImage;
+    auto &index = context.index;
+    auto &nodeId = context.nodeId;
+    auto &onComplete = context.onComplete;
+    auto &scene = context.scene;
+    auto &title = context.title;
 
     auto anzNode = originNode(scene, nodeId);
     Core::Text::ImageAnalyzerNodeState state = Core::Text::ImageAnalyzerNodeState::fromNode(*config);
     QString imgToAnalyze = incomingImage.isEmpty() ? QString::fromStdString(state.imagePath) : incomingImage;
 
-    if (anzNode) anzNode->setProperty("is_analyzing", "true");
+    if (anzNode)
+        anzNode->setProperty("is_analyzing", "true");
     QString instruction = state.softPrompt
-        ? "Analyze this image and describe the subjects, atmosphere, colors and lighting in poetic and safe terms for text-to-image generation."
-        : "Analyze this image and describe the subject, style, composition, colors, lighting, and detail tags for text-to-image generation.";
+                              ? "Analyze this image and describe the subjects, atmosphere, colors and "
+                                "lighting in poetic and safe terms for text-to-image generation."
+                              : "Analyze this image and describe the subject, style, composition, colors, "
+                                "lighting, and detail tags for text-to-image generation.";
 
     GeminiClient::instance().analyzeImage(
-        imgToAnalyze,
-        instruction,
-        [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
-            if(run!=m_runVersion) return;
+        imgToAnalyze, instruction,
+        [this, &scene, index, nodeId, title, onComplete, token = scene.lifetime(),
+         run = m_runVersion](bool success, const QString &result) {
+            if (run != m_runVersion)
+                return;
             auto n = originNode(scene, nodeId);
-            if (n) n->setProperty("is_analyzing", "false");
-            if(token.expired() || !n || !success) {
-                m_isRunning=false; m_completion={};
-                const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
-                emit stepCompleted(title,false); emit pipelineFinished(false,message);
-                if(onComplete) onComplete(false,message); return;
+            if (n)
+                n->setProperty("is_analyzing", "false");
+            if (token.expired() || !n || !success) {
+                m_isRunning = false;
+                m_completion = {};
+                const QString message =
+                    token.expired() ? "Canvas changed during execution." : "Node failed: " + title;
+                emit stepCompleted(title, false);
+                emit pipelineFinished(false, message);
+                if (onComplete)
+                    onComplete(false, message);
+                return;
             }
             if (success) {
                 m_nodeOutputs[nodeId] = result;
@@ -298,18 +348,17 @@ void GraphExecutionEngine::executeImageAnalyzer(NodeExecutionContext& context) {
             }
             emit stepCompleted(title, success);
             processNextNode(scene, index + 1, onComplete);
-        }
-    );
+        });
 }
 
-void GraphExecutionEngine::executeGeminiChat(NodeExecutionContext& context) {
-    auto& config = context.config;
-    auto& incomingText = context.incomingText;
-    auto& index = context.index;
-    auto& nodeId = context.nodeId;
-    auto& onComplete = context.onComplete;
-    auto& scene = context.scene;
-    auto& title = context.title;
+void GraphExecutionEngine::executeGeminiChat(NodeExecutionContext &context) {
+    auto &config = context.config;
+    auto &incomingText = context.incomingText;
+    auto &index = context.index;
+    auto &nodeId = context.nodeId;
+    auto &onComplete = context.onComplete;
+    auto &scene = context.scene;
+    auto &title = context.title;
 
     auto chatNode = originNode(scene, nodeId);
     if (!chatNode) {
@@ -324,7 +373,10 @@ void GraphExecutionEngine::executeGeminiChat(NodeExecutionContext& context) {
     }
 
     if (state.currentInput.empty() && state.attachments.empty()) {
-        QString latestText = QString::fromStdString(!state.lastPrompt.empty() ? state.lastPrompt : (state.messages.empty() ? chatNode->getContentText() : state.messages.back().content));
+        QString latestText = QString::fromStdString(
+            !state.lastPrompt.empty()
+                ? state.lastPrompt
+                : (state.messages.empty() ? chatNode->getContentText() : state.messages.back().content));
         m_nodeOutputs[nodeId] = latestText;
         emit stepCompleted(title, true);
         processNextNode(scene, index + 1, onComplete);
@@ -334,8 +386,9 @@ void GraphExecutionEngine::executeGeminiChat(NodeExecutionContext& context) {
     Core::Chat::ChatMessage userMsg;
     userMsg.role = "user";
     userMsg.content = state.currentInput;
-    for (const auto& att : state.attachments) {
-        if (!att.data.empty()) userMsg.images.push_back(att.data);
+    for (const auto &att : state.attachments) {
+        if (!att.data.empty())
+            userMsg.images.push_back(att.data);
     }
     state.messages.push_back(userMsg);
     state.currentInput.clear();
@@ -345,89 +398,108 @@ void GraphExecutionEngine::executeGeminiChat(NodeExecutionContext& context) {
     state.saveToNode(*chatNode);
 
     Services::GeminiChatService::instance().sendChatTurn(
-        state,
-        [this, &scene, index, nodeId, title, onComplete, token = scene.lifetime(), run = m_runVersion](bool success, const Core::Chat::ChatNodeState& newState, const QString& errorMsg) {
-            if (run != m_runVersion) return;
+        state, [this, &scene, index, nodeId, title, onComplete, token = scene.lifetime(), run = m_runVersion](
+                   bool success, const Core::Chat::ChatNodeState &newState, const QString &errorMsg) {
+            if (run != m_runVersion)
+                return;
             auto n = originNode(scene, nodeId);
             if (token.expired() || !n || !success) {
-                if (n) n->setGenerating(false);
+                if (n)
+                    n->setGenerating(false);
                 m_isRunning = false;
                 m_completion = {};
-                const QString message = token.expired() ? "Canvas changed during execution." : (errorMsg.isEmpty() ? ("Node failed: " + title) : errorMsg);
+                const QString message = token.expired()
+                                            ? "Canvas changed during execution."
+                                            : (errorMsg.isEmpty() ? ("Node failed: " + title) : errorMsg);
                 emit stepCompleted(title, false);
                 emit pipelineFinished(false, message);
-                if (onComplete) onComplete(false, message);
+                if (onComplete)
+                    onComplete(false, message);
                 return;
             }
 
             n->setGenerating(false);
             newState.saveToNode(*n);
-            QString resultText = QString::fromStdString(!newState.lastPrompt.empty() ? newState.lastPrompt : (newState.messages.empty() ? "" : newState.messages.back().content));
+            QString resultText = QString::fromStdString(
+                !newState.lastPrompt.empty()
+                    ? newState.lastPrompt
+                    : (newState.messages.empty() ? "" : newState.messages.back().content));
             m_nodeOutputs[nodeId] = resultText;
             emit stepCompleted(title, true);
             processNextNode(scene, index + 1, onComplete);
-        }
-    );
+        });
 }
 
-void GraphExecutionEngine::executeScriptGenerator(NodeExecutionContext& context) {
-    auto& incomingText = context.incomingText;
-    auto& index = context.index;
-    auto& nodeId = context.nodeId;
-    auto& onComplete = context.onComplete;
-    auto& scene = context.scene;
-    auto& title = context.title;
+void GraphExecutionEngine::executeScriptGenerator(NodeExecutionContext &context) {
+    auto &incomingText = context.incomingText;
+    auto &index = context.index;
+    auto &nodeId = context.nodeId;
+    auto &onComplete = context.onComplete;
+    auto &scene = context.scene;
+    auto &title = context.title;
 
     GeminiClient::instance().enhancePrompt(
-        "Write a screenplay script scene breakdown with shot list for: " + incomingText,
-        false,
-        [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
-            if(run!=m_runVersion) return;
-            if(token.expired() || !originNode(scene,nodeId) || !success) {
-                m_isRunning=false; m_completion={};
-                const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
-                emit stepCompleted(title,false); emit pipelineFinished(false,message);
-                if(onComplete) onComplete(false,message); return;
+        "Write a screenplay script scene breakdown with shot list for: " + incomingText, false,
+        [this, &scene, index, nodeId, title, onComplete, token = scene.lifetime(),
+         run = m_runVersion](bool success, const QString &result) {
+            if (run != m_runVersion)
+                return;
+            if (token.expired() || !originNode(scene, nodeId) || !success) {
+                m_isRunning = false;
+                m_completion = {};
+                const QString message =
+                    token.expired() ? "Canvas changed during execution." : "Node failed: " + title;
+                emit stepCompleted(title, false);
+                emit pipelineFinished(false, message);
+                if (onComplete)
+                    onComplete(false, message);
+                return;
             }
             if (success) {
                 m_nodeOutputs[nodeId] = result;
-                auto n = originNode(scene,nodeId);
-                if (n) n->setContentText(result.toStdString());
+                auto n = originNode(scene, nodeId);
+                if (n)
+                    n->setContentText(result.toStdString());
             }
             emit stepCompleted(title, success);
             processNextNode(scene, index + 1, onComplete);
-        }
-    );
+        });
 }
 
-void GraphExecutionEngine::executeVideoPromptProcessor(NodeExecutionContext& context) {
-    auto& incomingText = context.incomingText;
-    auto& index = context.index;
-    auto& nodeId = context.nodeId;
-    auto& onComplete = context.onComplete;
-    auto& scene = context.scene;
-    auto& title = context.title;
+void GraphExecutionEngine::executeVideoPromptProcessor(NodeExecutionContext &context) {
+    auto &incomingText = context.incomingText;
+    auto &index = context.index;
+    auto &nodeId = context.nodeId;
+    auto &onComplete = context.onComplete;
+    auto &scene = context.scene;
+    auto &title = context.title;
 
     GeminiClient::instance().enhancePrompt(
-        "Convert to structured cinematic video camera prompt: " + incomingText,
-        false,
-        [this, &scene, index, nodeId, title, onComplete, token=scene.lifetime(), run=m_runVersion](bool success, const QString& result) {
-            if(run!=m_runVersion) return;
-            if(token.expired() || !originNode(scene,nodeId) || !success) {
-                m_isRunning=false; m_completion={};
-                const QString message=token.expired()?"Canvas changed during execution.":"Node failed: "+title;
-                emit stepCompleted(title,false); emit pipelineFinished(false,message);
-                if(onComplete) onComplete(false,message); return;
+        "Convert to structured cinematic video camera prompt: " + incomingText, false,
+        [this, &scene, index, nodeId, title, onComplete, token = scene.lifetime(),
+         run = m_runVersion](bool success, const QString &result) {
+            if (run != m_runVersion)
+                return;
+            if (token.expired() || !originNode(scene, nodeId) || !success) {
+                m_isRunning = false;
+                m_completion = {};
+                const QString message =
+                    token.expired() ? "Canvas changed during execution." : "Node failed: " + title;
+                emit stepCompleted(title, false);
+                emit pipelineFinished(false, message);
+                if (onComplete)
+                    onComplete(false, message);
+                return;
             }
             if (success) {
                 m_nodeOutputs[nodeId] = result;
-                auto n = originNode(scene,nodeId);
-                if (n) n->setContentText(result.toStdString());
+                auto n = originNode(scene, nodeId);
+                if (n)
+                    n->setContentText(result.toStdString());
             }
             emit stepCompleted(title, success);
             processNextNode(scene, index + 1, onComplete);
-        }
-    );
+        });
 }
 
 } // namespace Services

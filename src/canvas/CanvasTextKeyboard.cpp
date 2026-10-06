@@ -9,9 +9,13 @@
 
 namespace Canvas {
 
-bool CanvasTextController::handleKeyPress(CanvasScene& scene, QKeyEvent* event) {
-    if (!m_session) return false;
-    if(m_session->sceneLifetime.expired() || scene.getEntity(m_session->nodeId)!=m_session->node.lock()){cancelEditing();return true;}
+bool CanvasTextController::handleKeyPress(CanvasScene &scene, QKeyEvent *event) {
+    if (!m_session)
+        return false;
+    if (m_session->sceneLifetime.expired() || scene.getEntity(m_session->nodeId) != m_session->node.lock()) {
+        cancelEditing();
+        return true;
+    }
 
     int key = event->key();
     Qt::KeyboardModifiers mods = event->modifiers();
@@ -54,7 +58,9 @@ bool CanvasTextController::handleKeyPress(CanvasScene& scene, QKeyEvent* event) 
     }
 
     // 6. Redo (Ctrl+Y or Ctrl+Shift+Z)
-    if ((key == Qt::Key_Y && (mods & Qt::ControlModifier)) || (key == Qt::Key_Z && (mods & (Qt::ControlModifier | Qt::ShiftModifier)) == (Qt::ControlModifier | Qt::ShiftModifier))) {
+    if ((key == Qt::Key_Y && (mods & Qt::ControlModifier)) ||
+        (key == Qt::Key_Z &&
+         (mods & (Qt::ControlModifier | Qt::ShiftModifier)) == (Qt::ControlModifier | Qt::ShiftModifier))) {
         if (!m_session->spec.readOnly && m_session->doc.getDocument()) {
             m_session->doc.getDocument()->redo();
             int len = m_session->doc.toPlainText().length();
@@ -74,7 +80,7 @@ bool CanvasTextController::handleKeyPress(CanvasScene& scene, QKeyEvent* event) 
 
     // 8. Backspace
     if (key == Qt::Key_Backspace) {
-        applyTextModification(scene, [&](QTextCursor& cur) {
+        applyTextModification(scene, [&](QTextCursor &cur) {
             if (m_session->cursorPosition != m_session->anchorPosition) {
                 cur.removeSelectedText();
             } else {
@@ -86,7 +92,7 @@ bool CanvasTextController::handleKeyPress(CanvasScene& scene, QKeyEvent* event) 
 
     // 9. Delete
     if (key == Qt::Key_Delete) {
-        applyTextModification(scene, [&](QTextCursor& cur) {
+        applyTextModification(scene, [&](QTextCursor &cur) {
             if (m_session->cursorPosition != m_session->anchorPosition) {
                 cur.removeSelectedText();
             } else {
@@ -106,9 +112,7 @@ bool CanvasTextController::handleKeyPress(CanvasScene& scene, QKeyEvent* event) 
             return true;
         }
         if (m_session->spec.multiline && !(mods & Qt::ControlModifier)) {
-            applyTextModification(scene, [](QTextCursor& cur) {
-                cur.insertText("\n");
-            });
+            applyTextModification(scene, [](QTextCursor &cur) { cur.insertText("\n"); });
         } else {
             finishEditing(scene);
         }
@@ -118,9 +122,7 @@ bool CanvasTextController::handleKeyPress(CanvasScene& scene, QKeyEvent* event) 
     // 11. Tab
     if (key == Qt::Key_Tab) {
         if (m_session->spec.multiline) {
-            applyTextModification(scene, [](QTextCursor& cur) {
-                cur.insertText("    ");
-            });
+            applyTextModification(scene, [](QTextCursor &cur) { cur.insertText("    "); });
             return true;
         } else {
             finishEditing(scene);
@@ -129,20 +131,25 @@ bool CanvasTextController::handleKeyPress(CanvasScene& scene, QKeyEvent* event) 
     }
 
     // 12. Arrow Navigation (Left, Right, Up, Down, Home, End)
-    QTextDocument* doc = m_session->doc.getDocument();
+    QTextDocument *doc = m_session->doc.getDocument();
     if (doc) {
         QTextCursor cur(doc);
         cur.setPosition(m_session->cursorPosition);
-        QTextCursor::MoveMode mode = (mods & Qt::ShiftModifier) ? QTextCursor::KeepAnchor : QTextCursor::MoveAnchor;
+        QTextCursor::MoveMode mode =
+            (mods & Qt::ShiftModifier) ? QTextCursor::KeepAnchor : QTextCursor::MoveAnchor;
 
         bool handled = false;
         if (key == Qt::Key_Left) {
-            if (mods & Qt::ControlModifier) cur.movePosition(QTextCursor::PreviousWord, mode);
-            else cur.movePosition(QTextCursor::Left, mode);
+            if (mods & Qt::ControlModifier)
+                cur.movePosition(QTextCursor::PreviousWord, mode);
+            else
+                cur.movePosition(QTextCursor::Left, mode);
             handled = true;
         } else if (key == Qt::Key_Right) {
-            if (mods & Qt::ControlModifier) cur.movePosition(QTextCursor::NextWord, mode);
-            else cur.movePosition(QTextCursor::Right, mode);
+            if (mods & Qt::ControlModifier)
+                cur.movePosition(QTextCursor::NextWord, mode);
+            else
+                cur.movePosition(QTextCursor::Right, mode);
             handled = true;
         } else if (key == Qt::Key_Up) {
             cur.movePosition(QTextCursor::Up, mode);
@@ -151,12 +158,16 @@ bool CanvasTextController::handleKeyPress(CanvasScene& scene, QKeyEvent* event) 
             cur.movePosition(QTextCursor::Down, mode);
             handled = true;
         } else if (key == Qt::Key_Home) {
-            if (mods & Qt::ControlModifier) cur.movePosition(QTextCursor::Start, mode);
-            else cur.movePosition(QTextCursor::StartOfLine, mode);
+            if (mods & Qt::ControlModifier)
+                cur.movePosition(QTextCursor::Start, mode);
+            else
+                cur.movePosition(QTextCursor::StartOfLine, mode);
             handled = true;
         } else if (key == Qt::Key_End) {
-            if (mods & Qt::ControlModifier) cur.movePosition(QTextCursor::End, mode);
-            else cur.movePosition(QTextCursor::EndOfLine, mode);
+            if (mods & Qt::ControlModifier)
+                cur.movePosition(QTextCursor::End, mode);
+            else
+                cur.movePosition(QTextCursor::EndOfLine, mode);
             handled = true;
         }
 
@@ -176,31 +187,37 @@ bool CanvasTextController::handleKeyPress(CanvasScene& scene, QKeyEvent* event) 
     // 13. Printable Text input
     QString txt = event->text();
     if (!(mods & (Qt::ControlModifier | Qt::AltModifier)) && !txt.isEmpty() && txt.at(0).isPrint()) {
-        applyTextModification(scene, [&txt](QTextCursor& cur) {
-            cur.insertText(txt);
-        });
+        applyTextModification(scene, [&txt](QTextCursor &cur) { cur.insertText(txt); });
         return true;
     }
 
     return true; // Editing owns keyboard focus; shortcuts must not reach the canvas.
 }
 
-bool CanvasTextController::handleInputMethod(CanvasScene& scene, QInputMethodEvent* event) {
-    if (!m_session) return false;
+bool CanvasTextController::handleInputMethod(CanvasScene &scene, QInputMethodEvent *event) {
+    if (!m_session)
+        return false;
 
-    if(m_session->spec.readOnly)return true;
-    const auto commit=event->commitString();
-    if(!commit.isEmpty() || event->replacementLength()>0) {
-        const int cursor=m_session->cursorPosition;
-        const int start=std::clamp(cursor+event->replacementStart(),0,int(m_session->doc.toPlainText().size()));
-        const int end=std::clamp(start+event->replacementLength(),0,int(m_session->doc.toPlainText().size()));
-        applyTextModification(scene,[&](QTextCursor& cur){
-            if(event->replacementStart()!=0 || event->replacementLength()>0){cur.setPosition(start);cur.setPosition(end,QTextCursor::KeepAnchor);}
+    if (m_session->spec.readOnly)
+        return true;
+    const auto commit = event->commitString();
+    if (!commit.isEmpty() || event->replacementLength() > 0) {
+        const int cursor = m_session->cursorPosition;
+        const int start =
+            std::clamp(cursor + event->replacementStart(), 0, int(m_session->doc.toPlainText().size()));
+        const int end =
+            std::clamp(start + event->replacementLength(), 0, int(m_session->doc.toPlainText().size()));
+        applyTextModification(scene, [&](QTextCursor &cur) {
+            if (event->replacementStart() != 0 || event->replacementLength() > 0) {
+                cur.setPosition(start);
+                cur.setPosition(end, QTextCursor::KeepAnchor);
+            }
             cur.insertText(commit);
         });
-        if(!m_session)return true;
+        if (!m_session)
+            return true;
     }
-    m_session->preeditText=event->preeditString();
+    m_session->preeditText = event->preeditString();
     emit redrawNeeded();
     return true;
 }

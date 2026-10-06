@@ -9,7 +9,7 @@ QJsonObject PromptSanitizerNodeState::toJson() const {
     return obj;
 }
 
-PromptSanitizerNodeState PromptSanitizerNodeState::fromJson(const QJsonObject& obj) {
+PromptSanitizerNodeState PromptSanitizerNodeState::fromJson(const QJsonObject &obj) {
     PromptSanitizerNodeState state;
     if (obj.contains("sanitizedPrompt")) {
         state.sanitizedPrompt = obj["sanitizedPrompt"].toString().toStdString();
@@ -24,7 +24,7 @@ std::string PromptSanitizerNodeState::toJsonString(bool compact) const {
     return doc.toJson(compact ? QJsonDocument::Compact : QJsonDocument::Indented).toStdString();
 }
 
-PromptSanitizerNodeState PromptSanitizerNodeState::fromJsonString(const std::string& jsonStr) {
+PromptSanitizerNodeState PromptSanitizerNodeState::fromJsonString(const std::string &jsonStr) {
     QJsonParseError err;
     QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(jsonStr), &err);
     if (err.error == QJsonParseError::NoError && doc.isObject()) {
@@ -35,7 +35,7 @@ PromptSanitizerNodeState PromptSanitizerNodeState::fromJsonString(const std::str
     return fallback;
 }
 
-PromptSanitizerNodeState PromptSanitizerNodeState::fromNode(const Canvas::NodeEntity& node) {
+PromptSanitizerNodeState PromptSanitizerNodeState::fromNode(const Canvas::NodeEntity &node) {
     std::string stateJson = node.getProperty("prompt_sanitizer_state", "");
     if (!stateJson.empty()) {
         return fromJsonString(stateJson);
@@ -49,7 +49,7 @@ PromptSanitizerNodeState PromptSanitizerNodeState::fromNode(const Canvas::NodeEn
     return state;
 }
 
-void PromptSanitizerNodeState::saveToNode(Canvas::NodeEntity& node) const {
+void PromptSanitizerNodeState::saveToNode(Canvas::NodeEntity &node) const {
     std::string jsonStr = toJsonString(true);
     node.setProperty("prompt_sanitizer_state", jsonStr);
     node.setProperty("react_original_node", jsonStr);

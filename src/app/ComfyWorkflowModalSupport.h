@@ -24,55 +24,23 @@
 
 namespace UI {
 namespace {
-QJsonObject imageBindingsFromFields(QLineEdit* const* nodes,QLineEdit* const* inputs) {
-    QJsonObject bindings;const QStringList roles{"a","b","mask"};
-    for(int i=0;i<3;++i) {
-        const auto ids=nodes[i]->text().split(QRegularExpression("[,;\\s]+"),Qt::SkipEmptyParts);
-        const auto names=inputs[i]->text().split(QRegularExpression("[,;\\s]+"),Qt::SkipEmptyParts);
+QJsonObject imageBindingsFromFields(QLineEdit *const *nodes, QLineEdit *const *inputs) {
+    QJsonObject bindings;
+    const QStringList roles{"a", "b", "mask"};
+    for (int i = 0; i < 3; ++i) {
+        const auto ids = nodes[i]->text().split(QRegularExpression("[,;\\s]+"), Qt::SkipEmptyParts);
+        const auto names = inputs[i]->text().split(QRegularExpression("[,;\\s]+"), Qt::SkipEmptyParts);
         QJsonArray list;
-        for(int j=0;j<ids.size();++j)list.append(QJsonObject{{"nodeId",ids[j]},{"input",names.size()==1?names.first():names.value(j,"image")}});
-        if(list.size()==1)bindings[roles[i]]=list.first();else if(!list.isEmpty())bindings[roles[i]]=list;
+        for (int j = 0; j < ids.size(); ++j)
+            list.append(QJsonObject{{"nodeId", ids[j]},
+                                    {"input", names.size() == 1 ? names.first() : names.value(j, "image")}});
+        if (list.size() == 1)
+            bindings[roles[i]] = list.first();
+        else if (!list.isEmpty())
+            bindings[roles[i]] = list;
     }
     return bindings;
 }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+} // namespace
 
 } // namespace UI

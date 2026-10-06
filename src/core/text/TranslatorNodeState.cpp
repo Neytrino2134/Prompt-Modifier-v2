@@ -3,18 +3,19 @@
 namespace Core {
 namespace Text {
 
-const std::vector<TranslatorLanguage>& TranslatorNodeState::getSupportedLanguages() {
+const std::vector<TranslatorLanguage> &TranslatorNodeState::getSupportedLanguages() {
     return s_supportedLanguages;
 }
 
-const TranslatorLanguage* TranslatorNodeState::findLanguage(const std::string& code) {
-    for (const auto& lang : s_supportedLanguages) {
-        if (lang.code == code) return &lang;
+const TranslatorLanguage *TranslatorNodeState::findLanguage(const std::string &code) {
+    for (const auto &lang : s_supportedLanguages) {
+        if (lang.code == code)
+            return &lang;
     }
     return nullptr;
 }
 
-std::string TranslatorNodeState::getNextLanguageCode(const std::string& currentCode) {
+std::string TranslatorNodeState::getNextLanguageCode(const std::string &currentCode) {
     for (size_t i = 0; i < s_supportedLanguages.size(); ++i) {
         if (s_supportedLanguages[i].code == currentCode) {
             size_t nextIdx = (i + 1) % s_supportedLanguages.size();
@@ -36,7 +37,7 @@ QJsonObject TranslatorNodeState::toJson() const {
     return obj;
 }
 
-TranslatorNodeState TranslatorNodeState::fromJson(const QJsonObject& obj) {
+TranslatorNodeState TranslatorNodeState::fromJson(const QJsonObject &obj) {
     TranslatorNodeState state;
     if (obj.contains("inputText")) {
         state.inputText = obj["inputText"].toString().toStdString();
@@ -62,7 +63,7 @@ std::string TranslatorNodeState::toJsonString(bool compact) const {
     return doc.toJson(compact ? QJsonDocument::Compact : QJsonDocument::Indented).toStdString();
 }
 
-TranslatorNodeState TranslatorNodeState::fromJsonString(const std::string& jsonStr) {
+TranslatorNodeState TranslatorNodeState::fromJsonString(const std::string &jsonStr) {
     QJsonParseError err;
     QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(jsonStr), &err);
     if (err.error == QJsonParseError::NoError && doc.isObject()) {
@@ -73,7 +74,7 @@ TranslatorNodeState TranslatorNodeState::fromJsonString(const std::string& jsonS
     return fallback;
 }
 
-TranslatorNodeState TranslatorNodeState::fromNode(const Canvas::NodeEntity& node) {
+TranslatorNodeState TranslatorNodeState::fromNode(const Canvas::NodeEntity &node) {
     std::string origJson = node.getProperty("react_original_node", "");
     if (!origJson.empty()) {
         QJsonParseError err;
@@ -101,7 +102,7 @@ TranslatorNodeState TranslatorNodeState::fromNode(const Canvas::NodeEntity& node
     return state;
 }
 
-void TranslatorNodeState::saveToNode(Canvas::NodeEntity& node) const {
+void TranslatorNodeState::saveToNode(Canvas::NodeEntity &node) const {
     std::string jsonStr = toJsonString(true);
     node.setProperty("translator_state", jsonStr);
     node.setProperty("react_original_node", jsonStr);

@@ -13,7 +13,7 @@ QJsonObject PromptProcessorNodeState::toJson() const {
     return obj;
 }
 
-PromptProcessorNodeState PromptProcessorNodeState::fromJson(const QJsonObject& obj) {
+PromptProcessorNodeState PromptProcessorNodeState::fromJson(const QJsonObject &obj) {
     PromptProcessorNodeState state;
     if (obj.contains("inputPrompt")) {
         state.inputPrompt = obj["inputPrompt"].toString().toStdString();
@@ -43,7 +43,7 @@ std::string PromptProcessorNodeState::toJsonString(bool compact) const {
     return doc.toJson(compact ? QJsonDocument::Compact : QJsonDocument::Indented).toStdString();
 }
 
-PromptProcessorNodeState PromptProcessorNodeState::fromJsonString(const std::string& jsonStr) {
+PromptProcessorNodeState PromptProcessorNodeState::fromJsonString(const std::string &jsonStr) {
     QJsonParseError err;
     QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(jsonStr), &err);
     if (err.error == QJsonParseError::NoError && doc.isObject()) {
@@ -55,7 +55,7 @@ PromptProcessorNodeState PromptProcessorNodeState::fromJsonString(const std::str
     return fallback;
 }
 
-PromptProcessorNodeState PromptProcessorNodeState::fromNode(const Canvas::NodeEntity& node) {
+PromptProcessorNodeState PromptProcessorNodeState::fromNode(const Canvas::NodeEntity &node) {
     // 1. Try react_original_node
     std::string origJson = node.getProperty("react_original_node", "");
     if (!origJson.empty()) {
@@ -90,7 +90,7 @@ PromptProcessorNodeState PromptProcessorNodeState::fromNode(const Canvas::NodeEn
     return state;
 }
 
-void PromptProcessorNodeState::saveToNode(Canvas::NodeEntity& node) const {
+void PromptProcessorNodeState::saveToNode(Canvas::NodeEntity &node) const {
     std::string jsonStr = toJsonString(true);
     node.setProperty("prompt_processor_state", jsonStr);
     node.setProperty("react_original_node", jsonStr);
@@ -106,51 +106,51 @@ void PromptProcessorNodeState::saveToNode(Canvas::NodeEntity& node) const {
     node.markDirty();
 }
 
-std::string PromptProcessorNodeState::getRandomWord(const std::string& lang) {
+std::string PromptProcessorNodeState::getRandomWord(const std::string &lang) {
     static const QStringList enSubjects = {
-        "a majestic lion", "a futuristic robot", "a wise old wizard", "a curious alien",
-        "a brave knight", "a mythical dragon", "a cyberpunk detective", "a goddess of nature",
-        "a talking squirrel", "an ancient golem", "a pirate captain", "a stealthy ninja",
-        "a lonely astronaut", "a phantom queen", "a clockwork beast"
-    };
+        "a majestic lion",    "a futuristic robot", "a wise old wizard",     "a curious alien",
+        "a brave knight",     "a mythical dragon",  "a cyberpunk detective", "a goddess of nature",
+        "a talking squirrel", "an ancient golem",   "a pirate captain",      "a stealthy ninja",
+        "a lonely astronaut", "a phantom queen",    "a clockwork beast"};
     static const QStringList enObjects = {
-        "a glowing crystal", "an enchanted sword", "a rusty key", "a mysterious book",
-        "a floating lantern", "a time-traveling watch", "a powerful artifact", "a forgotten map",
-        "a steampunk airship", "a magical potion", "a shard of a fallen star", "the crown of a forgotten king"
-    };
+        "a glowing crystal",   "an enchanted sword",       "a rusty key",
+        "a mysterious book",   "a floating lantern",       "a time-traveling watch",
+        "a powerful artifact", "a forgotten map",          "a steampunk airship",
+        "a magical potion",    "a shard of a fallen star", "the crown of a forgotten king"};
     static const QStringList enActions = {
-        "exploring a hidden cave", "casting a powerful spell", "flying through the clouds",
-        "solving a complex puzzle", "standing on a cliff edge", "sailing across a stormy sea",
+        "exploring a hidden cave",    "casting a powerful spell",        "flying through the clouds",
+        "solving a complex puzzle",   "standing on a cliff edge",        "sailing across a stormy sea",
         "building a futuristic city", "meditating in a peaceful forest", "leading an army into battle",
-        "discovering a lost secret", "dancing in the moonlight"
-    };
+        "discovering a lost secret",  "dancing in the moonlight"};
     static const QStringList enEnvironments = {
-        "in a neon-lit cyberpunk city", "in an enchanted forest at night", "on a volcanic planet",
-        "in a lost underwater city", "in a grand gothic castle", "in a tranquil zen garden",
+        "in a neon-lit cyberpunk city",    "in an enchanted forest at night", "on a volcanic planet",
+        "in a lost underwater city",       "in a grand gothic castle",        "in a tranquil zen garden",
         "on a floating island in the sky", "in a post-apocalyptic wasteland", "inside a massive spaceship",
-        "at the edge of a black hole", "in a victorian-era library"
-    };
+        "at the edge of a black hole",     "in a victorian-era library"};
 
     static const QStringList ruSubjects = {
         "величественный лев", "футуристический робот", "мудрый старый волшебник", "любопытный инопланетянин",
-        "храбрый рыцарь", "мифический дракон", "киберпанк-детектив", "богиня природы",
-        "говорящая белка", "древний голем", "пиратский капитан", "скрытный ниндзя",
-        "одинокий астронавт", "королева-призрак", "заводной зверь"
-    };
+        "храбрый рыцарь",     "мифический дракон",     "киберпанк-детектив",      "богиня природы",
+        "говорящая белка",    "древний голем",         "пиратский капитан",       "скрытный ниндзя",
+        "одинокий астронавт", "королева-призрак",      "заводной зверь"};
     static const QStringList ruActions = {
-        "исследует скрытую пещеру", "произносит мощное заклинание", "летит сквозь облака",
-        "решает сложную головоломку", "стоит на краю утеса", "плывет по штормовому морю",
-        "строит футуристический город", "медитирует в мирном лесу", "ведет армию в бой",
-        "раскрывает древнюю тайну", "танцует в лунном свете"
-    };
-    static const QStringList ruEnvironments = {
-        "в неоновом киберпанк-городе", "в зачарованном лесу ночью", "на вулканической планете",
-        "в затерянном подводном городе", "в грандиозном готическом замке", "в безмятежном дзен-саду",
-        "на парящем острове в небе", "в постапокалиптической пустоши", "внутри огромного космического корабля",
-        "на краю черной дыры", "в библиотеке викторианской эпохи"
-    };
+        "исследует скрытую пещеру",     "произносит мощное заклинание", "летит сквозь облака",
+        "решает сложную головоломку",   "стоит на краю утеса",          "плывет по штормовому морю",
+        "строит футуристический город", "медитирует в мирном лесу",     "ведет армию в бой",
+        "раскрывает древнюю тайну",     "танцует в лунном свете"};
+    static const QStringList ruEnvironments = {"в неоновом киберпанк-городе",
+                                               "в зачарованном лесу ночью",
+                                               "на вулканической планете",
+                                               "в затерянном подводном городе",
+                                               "в грандиозном готическом замке",
+                                               "в безмятежном дзен-саду",
+                                               "на парящем острове в небе",
+                                               "в постапокалиптической пустоши",
+                                               "внутри огромного космического корабля",
+                                               "на краю черной дыры",
+                                               "в библиотеке викторианской эпохи"};
 
-    auto* rng = QRandomGenerator::global();
+    auto *rng = QRandomGenerator::global();
     if (lang == "ru") {
         QString s = ruSubjects[rng->bounded(ruSubjects.size())];
         QString a = ruActions[rng->bounded(ruActions.size())];

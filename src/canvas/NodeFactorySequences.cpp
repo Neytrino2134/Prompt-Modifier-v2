@@ -10,8 +10,7 @@ namespace Canvas {
 std::shared_ptr<NodeEntity> NodeFactory::createImageSequenceGeneratorNode(EntityId id, float x, float y) {
     auto node = std::make_shared<NodeEntity>(
         id, NodeKind::ImageSequenceGenerator, "Image Sequence Generator", Rect{x, y, 400.0f, 520.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::ImageSequenceGenerator)
-    );
+        NodeEntity::getDefaultHeaderColor(NodeKind::ImageSequenceGenerator));
     node->addInputPort("in_prompts", "Prompt Stream", PortDataType::Text);
     node->addInputPort("in_images", "Reference Images", PortDataType::Image);
     node->addOutputPort("out_images", "Frame Images", PortDataType::Image);
@@ -29,8 +28,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageSequenceGeneratorNode(Entity
 std::shared_ptr<NodeEntity> NodeFactory::createPromptSequenceEditorNode(EntityId id, float x, float y) {
     auto node = std::make_shared<NodeEntity>(
         id, NodeKind::PromptSequenceEditor, "Prompt Sequence Editor", Rect{x, y, 380.0f, 480.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::PromptSequenceEditor)
-    );
+        NodeEntity::getDefaultHeaderColor(NodeKind::PromptSequenceEditor));
     node->addInputPort("in_sequence", "Prompts Sequence", PortDataType::Text);
     node->addInputPort("in_prompt", "Base Prompt", PortDataType::Text);
     node->addOutputPort("out_sequence", "Sequence Output", PortDataType::Text);

@@ -29,43 +29,50 @@
 
 namespace Services {
 
-void GraphExecutionEngine::executeTextInput(NodeExecutionContext& context) {
-    auto& config = context.config;
-    auto& index = context.index;
-    auto& nodeId = context.nodeId;
-    auto& onComplete = context.onComplete;
-    auto& scene = context.scene;
-    auto& title = context.title;
+void GraphExecutionEngine::executeTextInput(NodeExecutionContext &context) {
+    auto &config = context.config;
+    auto &index = context.index;
+    auto &nodeId = context.nodeId;
+    auto &onComplete = context.onComplete;
+    auto &scene = context.scene;
+    auto &title = context.title;
 
     m_nodeOutputs[nodeId] = QString::fromStdString(config->getContentText());
     emit stepCompleted(title, true);
     processNextNode(scene, index + 1, onComplete);
 }
 
-void GraphExecutionEngine::executeMediaViewer(NodeExecutionContext& context) {
-    auto& hasRelayValue = context.hasRelayValue;
-    auto& incomingImages = context.incomingImages;
-    auto& incomingText = context.incomingText;
-    auto& index = context.index;
-    auto& kind = context.kind;
-    auto& nodeId = context.nodeId;
-    auto& onComplete = context.onComplete;
-    auto& relayValue = context.relayValue;
-    auto& scene = context.scene;
-    auto& title = context.title;
+void GraphExecutionEngine::executeMediaViewer(NodeExecutionContext &context) {
+    auto &hasRelayValue = context.hasRelayValue;
+    auto &incomingImages = context.incomingImages;
+    auto &incomingText = context.incomingText;
+    auto &index = context.index;
+    auto &kind = context.kind;
+    auto &nodeId = context.nodeId;
+    auto &onComplete = context.onComplete;
+    auto &relayValue = context.relayValue;
+    auto &scene = context.scene;
+    auto &title = context.title;
 
-    m_nodeOutputs[nodeId]=(kind==Canvas::NodeKind::RerouteDot && hasRelayValue)?relayValue:(incomingImages.isEmpty()?PortValue(incomingText):PortValue::images(incomingImages));
-    emit stepCompleted(title,true);processNextNode(scene,index+1,onComplete);
+    m_nodeOutputs[nodeId] =
+        (kind == Canvas::NodeKind::RerouteDot && hasRelayValue)
+            ? relayValue
+            : (incomingImages.isEmpty() ? PortValue(incomingText) : PortValue::images(incomingImages));
+    emit stepCompleted(title, true);
+    processNextNode(scene, index + 1, onComplete);
 }
 
-void GraphExecutionEngine::executeUnsupported(NodeExecutionContext& context) {
-    auto& onComplete = context.onComplete;
-    auto& title = context.title;
+void GraphExecutionEngine::executeUnsupported(NodeExecutionContext &context) {
+    auto &onComplete = context.onComplete;
+    auto &title = context.title;
 
-    m_isRunning=false;m_completion={};
-    const QString message="Execution of this node has not been migrated: "+title;
-    emit stepCompleted(title,false);emit pipelineFinished(false,message);
-    if(onComplete)onComplete(false,message);
+    m_isRunning = false;
+    m_completion = {};
+    const QString message = "Execution of this node has not been migrated: " + title;
+    emit stepCompleted(title, false);
+    emit pipelineFinished(false, message);
+    if (onComplete)
+        onComplete(false, message);
 }
 
 } // namespace Services

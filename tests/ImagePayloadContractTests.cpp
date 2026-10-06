@@ -9,9 +9,12 @@
 #include <iostream>
 #include <stdexcept>
 
-static void check(bool ok, const char* message) { if (!ok) throw std::runtime_error(message); }
+static void check(bool ok, const char *message) {
+    if (!ok)
+        throw std::runtime_error(message);
+}
 
-int runImagePayloadContracts(int argc, char** argv) {
+int runImagePayloadContracts(int argc, char **argv) {
     QApplication app(argc, argv);
     try {
         QTemporaryDir dir;
@@ -28,13 +31,17 @@ int runImagePayloadContracts(int argc, char** argv) {
         auto payload = Services::GeminiClient::buildImagePayload(r, &error);
         check(error.isEmpty(), "valid editor rejected");
         auto parts = payload["contents"].toArray()[0].toObject()["parts"].toArray();
-        check(parts.size() == 4 && parts[1].toObject().contains("text"), "mask has no distinct role instruction");
-        check(!payload["generationConfig"].toObject()["imageConfig"].toObject().contains("imageSize"), "Flash 2.5 received unsupported resolution");
+        check(parts.size() == 4 && parts[1].toObject().contains("text"),
+              "mask has no distinct role instruction");
+        check(!payload["generationConfig"].toObject()["imageConfig"].toObject().contains("imageSize"),
+              "Flash 2.5 received unsupported resolution");
 
         r.model = "gemini-3-pro-image-preview";
         r.resolution = "4K";
         payload = Services::GeminiClient::buildImagePayload(r, &error);
-        check(payload["generationConfig"].toObject()["imageConfig"].toObject()["imageSize"].toString() == "4K", "Pro resolution lost");
+        check(payload["generationConfig"].toObject()["imageConfig"].toObject()["imageSize"].toString() ==
+                  "4K",
+              "Pro resolution lost");
 
         Services::BatchImageItem a;
         a.key = "frame-0";
@@ -43,7 +50,13 @@ int runImagePayloadContracts(int argc, char** argv) {
         b.key = "frame-1";
         b.frame = 1;
         auto batch = Services::BatchImageService::buildPayload({a, b}, "Fixture", &error);
-        check(error.isEmpty() && batch["batch"].toObject()["inputConfig"].toObject()["requests"].toObject()["requests"].toArray().size() == 2, "batch request contract failed");
+        check(error.isEmpty() && batch["batch"]
+                                         .toObject()["inputConfig"]
+                                         .toObject()["requests"]
+                                         .toObject()["requests"]
+                                         .toArray()
+                                         .size() == 2,
+              "batch request contract failed");
 
         Services::BatchImageService::buildPayload({a, a}, "Duplicate", &error);
         check(!error.isEmpty(), "duplicate batch keys accepted");
@@ -52,9 +65,10 @@ int runImagePayloadContracts(int argc, char** argv) {
         Services::GeminiClient::buildImagePayload(r, &error);
         check(!error.isEmpty(), "missing image silently omitted");
 
-        std::cout << "PASS: mask role instruction, model resolution config, batch payload assembly, duplicate key rejection, missing asset rejection\n";
+        std::cout << "PASS: mask role instruction, model resolution config, batch payload assembly, "
+                     "duplicate key rejection, missing asset rejection\n";
         return 0;
-    } catch (const std::exception& e) {
+    } catch (const std::exception &e) {
         std::cerr << "image_payload_contracts: " << e.what() << '\n';
         return 1;
     }

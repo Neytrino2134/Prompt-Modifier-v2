@@ -11,7 +11,8 @@ namespace Canvas {
 class NodeEntity;
 }
 
-namespace Core { namespace Text {
+namespace Core {
+namespace Text {
 struct PromptAnalyzerNodeState {
     std::string environment;
     std::vector<std::string> characters;
@@ -24,11 +25,12 @@ struct PromptAnalyzerNodeState {
     std::string getCombinedPrompt() const;
 
     QJsonObject toJson() const;
-    static PromptAnalyzerNodeState fromJson(const QJsonObject& obj);
+    static PromptAnalyzerNodeState fromJson(const QJsonObject &obj);
     std::string toJsonString(bool compact = true) const;
-    static PromptAnalyzerNodeState fromJsonString(const std::string& jsonStr);
+    static PromptAnalyzerNodeState fromJsonString(const std::string &jsonStr);
 
-    static PromptAnalyzerNodeState fromNode(const Canvas::NodeEntity& node);
-    void saveToNode(Canvas::NodeEntity& node) const;
+    static PromptAnalyzerNodeState fromNode(const Canvas::NodeEntity &node);
+    void saveToNode(Canvas::NodeEntity &node) const;
 };
-}}
+} // namespace Text
+} // namespace Core

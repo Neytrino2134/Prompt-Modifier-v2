@@ -32,150 +32,205 @@ namespace UI {
 class CanvasWidget : public QWidget {
     Q_OBJECT
 
-public:
-    explicit CanvasWidget(QWidget* parent = nullptr);
+  public:
+    explicit CanvasWidget(QWidget *parent = nullptr);
     ~CanvasWidget() override;
-    bool rendererReady() const { return m_d3dDevice && m_d3dDevice->isInitialized(); }
-    void setDocumentId(const QString& id) { if(id!=m_documentId)finishInNodeTextEdit();m_documentId=id; }
+    bool rendererReady() const {
+        return m_d3dDevice && m_d3dDevice->isInitialized();
+    }
+    void setDocumentId(const QString &id) {
+        if (id != m_documentId)
+            finishInNodeTextEdit();
+        m_documentId = id;
+    }
 
-    Canvas::CanvasScene& getScene() { return m_scene; }
-    const Canvas::CanvasScene& getScene() const { return m_scene; }
+    Canvas::CanvasScene &getScene() {
+        return m_scene;
+    }
+    const Canvas::CanvasScene &getScene() const {
+        return m_scene;
+    }
 
-    Canvas::CanvasCamera& getCamera() { return m_camera; }
-    const Canvas::CanvasCamera& getCamera() const { return m_camera; }
+    Canvas::CanvasCamera &getCamera() {
+        return m_camera;
+    }
+    const Canvas::CanvasCamera &getCamera() const {
+        return m_camera;
+    }
 
-    Commands::CommandHistory& getCommandHistory() { return m_commandHistory; }
+    Commands::CommandHistory &getCommandHistory() {
+        return m_commandHistory;
+    }
     using NodeAlignMode = Canvas::NodeAlignMode;
 
-    Canvas::CanvasTextController& getTextController() { return m_textController; }
-    const Canvas::CanvasTextController& getTextController() const { return m_textController; }
+    Canvas::CanvasTextController &getTextController() {
+        return m_textController;
+    }
+    const Canvas::CanvasTextController &getTextController() const {
+        return m_textController;
+    }
 
-    void startInNodeTextEdit(const std::shared_ptr<Canvas::NodeEntity>& node, const std::string& fieldKey = "content", const QPointF& clickPosInNode = QPointF(-1, -1));
+    void startInNodeTextEdit(const std::shared_ptr<Canvas::NodeEntity> &node,
+                             const std::string &fieldKey = "content",
+                             const QPointF &clickPosInNode = QPointF(-1, -1));
     void finishInNodeTextEdit();
 
     void alignSelectedNodes(NodeAlignMode mode);
-    void importImageFiles(const QStringList& filePaths, const Canvas::Point2D& centerWorldPos);
+    void importImageFiles(const QStringList &filePaths, const Canvas::Point2D &centerWorldPos);
     void copySelectionToClipboard();
-    void pasteFromClipboard(const std::optional<Canvas::Point2D>& targetPos = std::nullopt);
+    void pasteFromClipboard(const std::optional<Canvas::Point2D> &targetPos = std::nullopt);
     void duplicateSelected();
-    void exportCanvasToImage(const QString& filePath);
+    void exportCanvasToImage(const QString &filePath);
     void frameSelectionOrAll();
     void deleteSelected();
     void toggleDebugOverlay();
     void spawnBenchmarkGrid(int count = 500);
 
-    float getCurrentFps() const { return m_currentFps; }
-    float getCurrentFrameTimeMs() const { return m_currentFrameTimeMs; }
+    float getCurrentFps() const {
+        return m_currentFps;
+    }
+    float getCurrentFrameTimeMs() const {
+        return m_currentFrameTimeMs;
+    }
 
     void setActiveTool(CanvasTool tool);
-    CanvasTool getActiveTool() const { return m_currentTool; }
+    CanvasTool getActiveTool() const {
+        return m_currentTool;
+    }
 
     void setSnapToGrid(bool enabled);
-    bool isSnapToGrid() const { return m_snapToGrid; }
+    bool isSnapToGrid() const {
+        return m_snapToGrid;
+    }
     void setSmartGuidesEnabled(bool enabled);
-    bool isSmartGuidesEnabled() const { return m_smartGuidesEnabled; }
+    bool isSmartGuidesEnabled() const {
+        return m_smartGuidesEnabled;
+    }
     void setOrthogonalWires(bool orthogonal);
-    bool isOrthogonalWires() const { return m_orthogonalWires; }
+    bool isOrthogonalWires() const {
+        return m_orthogonalWires;
+    }
 
-    void setGlassOverlays(const std::vector<Rendering::GlassOverlay>& overlays) { m_glassOverlays = overlays; }
+    void setGlassOverlays(const std::vector<Rendering::GlassOverlay> &overlays) {
+        m_glassOverlays = overlays;
+    }
 
-    void spawnNode(Canvas::NodeKind kind, const Canvas::Point2D& worldPos);
-    void showContextMenu(const QPoint& screenPos, const Canvas::Point2D& worldPos);
+    void spawnNode(Canvas::NodeKind kind, const Canvas::Point2D &worldPos);
+    void showContextMenu(const QPoint &screenPos, const Canvas::Point2D &worldPos);
     void openNodeInspector(std::shared_ptr<Canvas::NodeEntity> node);
     void openPromptLibrary(std::shared_ptr<Canvas::NodeEntity> node);
-    void showLibraryDropdownMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos);
+    void showLibraryDropdownMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
     void exportEditorImages(std::shared_ptr<Canvas::NodeEntity> node, bool all);
     void exportEditorImagesZip(std::shared_ptr<Canvas::NodeEntity> node, bool all);
-    void sendEditorInputsToNote(const std::shared_ptr<Canvas::NodeEntity>& node);
-    void sendEditorOutputsToNote(const std::shared_ptr<Canvas::NodeEntity>& node);
-    void syncEditorPrompts(const std::shared_ptr<Canvas::NodeEntity>& node);
-    void moveSelectedInputToB(const std::shared_ptr<Canvas::NodeEntity>& node);
-    void showProviderMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos);
-    void showQualityMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos);
-    void showFormatMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos);
-    void expandImageOutputRatio(const std::shared_ptr<Canvas::NodeEntity>& node, const QString& targetRatio);
-    void sendImageInputToNote(const std::shared_ptr<Canvas::NodeEntity>& node,int mode);
-    void sendImageInputSingleCropToNote(const std::shared_ptr<Canvas::NodeEntity>& node);
-    void sendImageInputFramesToNote(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void sendEditorInputsToNote(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void sendEditorOutputsToNote(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void syncEditorPrompts(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void moveSelectedInputToB(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void showProviderMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
+    void showQualityMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
+    void showFormatMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
+    void expandImageOutputRatio(const std::shared_ptr<Canvas::NodeEntity> &node, const QString &targetRatio);
+    void sendImageInputToNote(const std::shared_ptr<Canvas::NodeEntity> &node, int mode);
+    void sendImageInputSingleCropToNote(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void sendImageInputFramesToNote(const std::shared_ptr<Canvas::NodeEntity> &node);
     void openImageEditorForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void openImageViewerForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void openThreeDViewerForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void openComfyWorkflowModalForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void refreshAllNodes();
 
-signals:
-    void imageResultReady(const QString& document, quint64 nodeId, int frame, const QString& path, const QString& token);
-    void statusMessageChanged(const QString& msg);
+  signals:
+    void imageResultReady(const QString &document, quint64 nodeId, int frame, const QString &path,
+                          const QString &token);
+    void statusMessageChanged(const QString &msg);
     void zoomChanged(float zoom);
     void toolChanged(CanvasTool tool);
     void snapToGridToggled(bool enabled);
     void smartGuidesToggled(bool enabled);
     void wireStyleToggled(bool orthogonal);
-    void quickSearchRequested(const QPoint& screenPos, const Canvas::Point2D& worldPos);
+    void quickSearchRequested(const QPoint &screenPos, const Canvas::Point2D &worldPos);
 
-protected:
-    QPaintEngine* paintEngine() const override { return nullptr; } // Direct3D 11 handles painting
-    void paintEvent(QPaintEvent* event) override;
-    void resizeEvent(QResizeEvent* event) override;
-    void showEvent(QShowEvent* event) override;
+  protected:
+    QPaintEngine *paintEngine() const override {
+        return nullptr;
+    } // Direct3D 11 handles painting
+    void paintEvent(QPaintEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
+    void showEvent(QShowEvent *event) override;
 
-    void mousePressEvent(QMouseEvent* event) override;
-    void mouseDoubleClickEvent(QMouseEvent* event) override;
-    void mouseMoveEvent(QMouseEvent* event) override;
-    void mouseReleaseEvent(QMouseEvent* event) override;
-    void wheelEvent(QWheelEvent* event) override;
-    void keyPressEvent(QKeyEvent* event) override;
-    void keyReleaseEvent(QKeyEvent* event) override;
-    void focusOutEvent(QFocusEvent* event) override;
-    void leaveEvent(QEvent* event) override;
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseDoubleClickEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
+    void wheelEvent(QWheelEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
+    void keyReleaseEvent(QKeyEvent *event) override;
+    void focusOutEvent(QFocusEvent *event) override;
+    void leaveEvent(QEvent *event) override;
 
-    void dragEnterEvent(QDragEnterEvent* event) override;
-    void dragMoveEvent(QDragMoveEvent* event) override;
-    void dropEvent(QDropEvent* event) override;
-    bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
-    void inputMethodEvent(QInputMethodEvent* event) override;
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dragMoveEvent(QDragMoveEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
+    bool nativeEvent(const QByteArray &eventType, void *message, qintptr *result) override;
+    void inputMethodEvent(QInputMethodEvent *event) override;
     QVariant inputMethodQuery(Qt::InputMethodQuery query) const override;
 
-private slots:
+  private slots:
     void onRenderTick();
 
-private:
-    bool handleTextInputBodyPress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY, QMouseEvent* event, const Canvas::Point2D& worldPos);
-    bool handleImageEditorBodyPress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY, QMouseEvent* event, const Canvas::Point2D& worldPos);
-    bool handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY, QMouseEvent* event, const Canvas::Point2D& worldPos);
-    bool handleImageOutputBodyPress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY, QMouseEvent* event, const Canvas::Point2D& worldPos);
+  private:
+    bool handleTextInputBodyPress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY,
+                                  QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool handleImageEditorBodyPress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
+                                    float localY, QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
+                                   float localY, QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool handleImageOutputBodyPress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
+                                    float localY, QMouseEvent *event, const Canvas::Point2D &worldPos);
     QString m_documentId{"tab_main"};
     void initDirect3D();
     void calculateFps();
-    void handleGeminiChatMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
+    void handleGeminiChatMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
+                                    float localY);
     void sendChatMessageForNode(Canvas::EntityId nodeId);
-    void handlePromptProcessorMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
-    void triggerPromptProcessorEnhance(const std::shared_ptr<Canvas::NodeEntity>& node);
-    void handleTranslatorMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
-    void triggerTranslatorRun(const std::shared_ptr<Canvas::NodeEntity>& node);
-    void handlePromptSanitizerMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
-    void triggerPromptSanitizerRun(const std::shared_ptr<Canvas::NodeEntity>& node);
-    void handlePromptAnalyzerMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
-    void triggerPromptAnalyzerRun(const std::shared_ptr<Canvas::NodeEntity>& node);
-    void handleImageAnalyzerMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
-    void triggerImageAnalyzerRun(const std::shared_ptr<Canvas::NodeEntity>& node, bool isImageToText = false);
-    void handleDataReaderMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
-    void triggerDataReaderRun(const std::shared_ptr<Canvas::NodeEntity>& node);
-    void handleNoteMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
-    void handlePromptSequenceEditorMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
-    void triggerPromptSequenceModify(const std::shared_ptr<Canvas::NodeEntity>& node);
-    void handleImageSequenceGeneratorMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY);
-    void triggerImageSequenceGenerate(const std::shared_ptr<Canvas::NodeEntity>& node);
-    void handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY, QMouseEvent* event);
-    void triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntity>& node);
-    void handleThreeDViewerMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY, QMouseEvent* event);
-    void triggerThreeDViewerSnapshot(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void handlePromptProcessorMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
+                                         float localY);
+    void triggerPromptProcessorEnhance(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void handleTranslatorMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
+                                    float localY);
+    void triggerTranslatorRun(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void handlePromptSanitizerMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
+                                         float localY);
+    void triggerPromptSanitizerRun(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void handlePromptAnalyzerMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
+                                        float localY);
+    void triggerPromptAnalyzerRun(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void handleImageAnalyzerMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
+                                       float localY);
+    void triggerImageAnalyzerRun(const std::shared_ptr<Canvas::NodeEntity> &node, bool isImageToText = false);
+    void handleDataReaderMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
+                                    float localY);
+    void triggerDataReaderRun(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void handleNoteMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY);
+    void handlePromptSequenceEditorMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
+                                              float localY);
+    void triggerPromptSequenceModify(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void handleImageSequenceGeneratorMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
+                                                float localY);
+    void triggerImageSequenceGenerate(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
+                                         float localY, QMouseEvent *event);
+    void triggerThreeDGenerate(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void handleThreeDViewerMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
+                                      float localY, QMouseEvent *event);
+    void triggerThreeDViewerSnapshot(const std::shared_ptr<Canvas::NodeEntity> &node);
     std::weak_ptr<Canvas::NodeEntity> m_activeBatchPrepareNode;
-    void showBatchPrepareMenu(const std::shared_ptr<Canvas::NodeEntity>& node,const QPoint& screenPos);
-    void handleBatchPrepareMousePress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY, QMouseEvent* event);
-    void triggerBatchPrepareSlice(const std::shared_ptr<Canvas::NodeEntity>& node, bool sliceAll = false);
-    void triggerBatchPrepare3DBatch(const std::shared_ptr<Canvas::NodeEntity>& node);
-    void triggerBatchPrepareZip(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void showBatchPrepareMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
+    void handleBatchPrepareMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
+                                      float localY, QMouseEvent *event);
+    void triggerBatchPrepareSlice(const std::shared_ptr<Canvas::NodeEntity> &node, bool sliceAll = false);
+    void triggerBatchPrepare3DBatch(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void triggerBatchPrepareZip(const std::shared_ptr<Canvas::NodeEntity> &node);
 
     // Core Canvas components
     Canvas::CanvasCamera m_camera;
@@ -239,7 +294,8 @@ private:
     Canvas::EntityId m_clickCandidateNodeId{0};
     QPoint m_clickCandidateMousePos;
     Canvas::ConnectionId m_hoveredConnectionId{0};
-    std::shared_ptr<Canvas::ConnectionEntity> hitTestConnection(const Canvas::Point2D& worldPos, float hitThreshold = 14.0f) const;
+    std::shared_ptr<Canvas::ConnectionEntity> hitTestConnection(const Canvas::Point2D &worldPos,
+                                                                float hitThreshold = 14.0f) const;
 
     // Node Resizing
     bool m_isResizingNode{false};
@@ -261,15 +317,15 @@ private:
     float m_orbitInitialPitch{0.0f};
 
     // In-node text editing methods
-    void startInlineTextEdit(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void startInlineTextEdit(const std::shared_ptr<Canvas::NodeEntity> &node);
     void finishInlineTextEdit();
 
     // Node interactive menus & actions
-    void showModelSelectionMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos);
-    void showAspectRatioMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos);
-    void generateImageForNode(const std::shared_ptr<Canvas::NodeEntity>& node);
-    void generateImageEditorForNode(const std::shared_ptr<Canvas::NodeEntity>& node);
-    void executeChainForNode(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void showModelSelectionMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
+    void showAspectRatioMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
+    void generateImageForNode(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void generateImageEditorForNode(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void executeChainForNode(const std::shared_ptr<Canvas::NodeEntity> &node);
 
     CanvasTool m_baseTool{CanvasTool::Edit};
     CanvasTool m_currentTool{CanvasTool::Edit};

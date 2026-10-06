@@ -7,14 +7,11 @@
 
 namespace Canvas {
 
-std::shared_ptr<NodeEntity> NodeFactory::createImageInputNode(EntityId id, float x, float y, const std::string& imagePath) {
-    auto node = std::make_shared<NodeEntity>(
-        id,
-        NodeKind::ImageInput,
-        "Image Input",
-        Rect{x, y, 460.0f, 640.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::ImageInput)
-    );
+std::shared_ptr<NodeEntity> NodeFactory::createImageInputNode(EntityId id, float x, float y,
+                                                              const std::string &imagePath) {
+    auto node =
+        std::make_shared<NodeEntity>(id, NodeKind::ImageInput, "Image Input", Rect{x, y, 460.0f, 640.0f},
+                                     NodeEntity::getDefaultHeaderColor(NodeKind::ImageInput));
     if (!imagePath.empty()) {
         node->setImagePathA(imagePath);
         node->setProperty("image_path", imagePath);
@@ -29,25 +26,22 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageInputNode(EntityId id, float
     return node;
 }
 
-std::shared_ptr<NodeEntity> NodeFactory::createImageViewerNode(EntityId id, float x, float y, const std::string& imagePath) {
+std::shared_ptr<NodeEntity> NodeFactory::createImageViewerNode(EntityId id, float x, float y,
+                                                               const std::string &imagePath) {
     std::string title = "Image Viewer";
     if (!imagePath.empty()) {
         try {
             std::filesystem::path p(imagePath);
             std::string fn = p.filename().string();
-            if (!fn.empty()) title = fn;
+            if (!fn.empty())
+                title = fn;
         } catch (...) {
             title = "Image Viewer";
         }
     }
 
-    auto node = std::make_shared<NodeEntity>(
-        id,
-        NodeKind::ImageViewer,
-        title,
-        Rect{x, y, 320.0f, 260.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::ImageViewer)
-    );
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::ImageViewer, title, Rect{x, y, 320.0f, 260.0f},
+                                             NodeEntity::getDefaultHeaderColor(NodeKind::ImageViewer));
     if (!imagePath.empty()) {
         node->setImagePathA(imagePath);
         node->setProperty("image_path", imagePath);
@@ -58,13 +52,9 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageViewerNode(EntityId id, floa
 }
 
 std::shared_ptr<NodeEntity> NodeFactory::createImageOutputNode(EntityId id, float x, float y) {
-    auto node = std::make_shared<NodeEntity>(
-        id,
-        NodeKind::ImageOutput,
-        "Image Output",
-        Rect{x, y, 380.0f, 530.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::ImageOutput)
-    );
+    auto node =
+        std::make_shared<NodeEntity>(id, NodeKind::ImageOutput, "Image Output", Rect{x, y, 380.0f, 530.0f},
+                                     NodeEntity::getDefaultHeaderColor(NodeKind::ImageOutput));
     node->setModel("gemini-2.5-flash-image");
     node->setAspectRatio("1:1");
     node->setResolution("1K");
@@ -77,13 +67,9 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageOutputNode(EntityId id, floa
 }
 
 std::shared_ptr<NodeEntity> NodeFactory::createImageEditorNode(EntityId id, float x, float y) {
-    auto node = std::make_shared<NodeEntity>(
-        id,
-        NodeKind::ImageEditor,
-        "AI Image Editor",
-        Rect{x, y, 1040.0f, 700.0f},
-        NodeEntity::getDefaultHeaderColor(NodeKind::ImageEditor)
-    );
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::ImageEditor, "AI Image Editor",
+                                             Rect{x, y, 1040.0f, 700.0f},
+                                             NodeEntity::getDefaultHeaderColor(NodeKind::ImageEditor));
     node->setModel("gemini-3-pro-image-preview");
     node->setAspectRatio("1:1");
     node->setResolution("1K");
@@ -102,13 +88,9 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageEditorNode(EntityId id, floa
 }
 
 std::shared_ptr<NodeEntity> NodeFactory::createComfyWorkflowNode(EntityId id, float x, float y) {
-    auto node = std::make_shared<NodeEntity>(
-        id,
-        NodeKind::ComfyWorkflow,
-        "ComfyUI Workflow",
-        Rect{x, y, 340.0f, 280.0f},
-        DirectX::XMFLOAT4{0.11f, 0.38f, 0.30f, 1.0f}
-    );
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::ComfyWorkflow, "ComfyUI Workflow",
+                                             Rect{x, y, 340.0f, 280.0f},
+                                             DirectX::XMFLOAT4{0.11f, 0.38f, 0.30f, 1.0f});
     node->setContentText("");
     node->setProperty("comfy_server_url", "http://127.0.0.1:8188");
     node->setProperty("comfy_workflow_name", "");

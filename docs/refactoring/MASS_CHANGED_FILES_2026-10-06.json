@@ -1,0 +1,747 @@
+[
+  {
+    "status": "M",
+    "path": "CMakeLists.txt",
+    "lines": 627
+  },
+  {
+    "status": "A",
+    "path": "docs/refactoring/CPP_REFACTORING_AUDIT_RU_2026-10-06.md",
+    "lines": 162
+  },
+  {
+    "status": "M",
+    "path": "docs/refactoring/CPP_REFACTORING_PLAN_RU_2026-10-06.md",
+    "lines": 44
+  },
+  {
+    "status": "M",
+    "path": "src/app/AppHeader.cpp",
+    "lines": 87
+  },
+  {
+    "status": "A",
+    "path": "src/app/AppHeaderActions.cpp",
+    "lines": 154
+  },
+  {
+    "status": "A",
+    "path": "src/app/AppHeaderRows.cpp",
+    "lines": 426
+  },
+  {
+    "status": "A",
+    "path": "src/app/AppHeaderStatus.cpp",
+    "lines": 144
+  },
+  {
+    "status": "A",
+    "path": "src/app/ComfyWorkflowEditing.cpp",
+    "lines": 230
+  },
+  {
+    "status": "A",
+    "path": "src/app/ComfyWorkflowExecution.cpp",
+    "lines": 163
+  },
+  {
+    "status": "M",
+    "path": "src/app/ComfyWorkflowModal.cpp",
+    "lines": 72
+  },
+  {
+    "status": "A",
+    "path": "src/app/ComfyWorkflowModalSupport.h",
+    "lines": 46
+  },
+  {
+    "status": "A",
+    "path": "src/app/ComfyWorkflowOutputs.cpp",
+    "lines": 67
+  },
+  {
+    "status": "A",
+    "path": "src/app/ComfyWorkflowUi.cpp",
+    "lines": 268
+  },
+  {
+    "status": "M",
+    "path": "src/app/ImageEditorModal.cpp",
+    "lines": 142
+  },
+  {
+    "status": "A",
+    "path": "src/app/ImageEditorModalGeneration.cpp",
+    "lines": 219
+  },
+  {
+    "status": "A",
+    "path": "src/app/ImageEditorModalTools.cpp",
+    "lines": 126
+  },
+  {
+    "status": "A",
+    "path": "src/app/ImageEditorModalUi.cpp",
+    "lines": 418
+  },
+  {
+    "status": "M",
+    "path": "src/app/MainWindow.cpp",
+    "lines": 115
+  },
+  {
+    "status": "A",
+    "path": "src/app/MainWindowActions.cpp",
+    "lines": 133
+  },
+  {
+    "status": "A",
+    "path": "src/app/MainWindowFrame.cpp",
+    "lines": 454
+  },
+  {
+    "status": "A",
+    "path": "src/app/MainWindowMenus.cpp",
+    "lines": 313
+  },
+  {
+    "status": "A",
+    "path": "src/app/MainWindowTabs.cpp",
+    "lines": 156
+  },
+  {
+    "status": "A",
+    "path": "src/app/MainWindowUi.cpp",
+    "lines": 653
+  },
+  {
+    "status": "A",
+    "path": "src/app/MainWindowWorkspace.cpp",
+    "lines": 408
+  },
+  {
+    "status": "A",
+    "path": "src/app/MaskCanvasGestures.cpp",
+    "lines": 393
+  },
+  {
+    "status": "A",
+    "path": "src/app/MaskCanvasHistory.cpp",
+    "lines": 132
+  },
+  {
+    "status": "A",
+    "path": "src/app/MaskCanvasPainting.cpp",
+    "lines": 209
+  },
+  {
+    "status": "A",
+    "path": "src/app/MaskCanvasTransform.cpp",
+    "lines": 192
+  },
+  {
+    "status": "M",
+    "path": "src/app/MaskPaintCanvas.cpp",
+    "lines": 86
+  },
+  {
+    "status": "A",
+    "path": "src/app/MaskPaintCanvasSupport.h",
+    "lines": 29
+  },
+  {
+    "status": "A",
+    "path": "src/app/NodeInspectorActions.cpp",
+    "lines": 264
+  },
+  {
+    "status": "M",
+    "path": "src/app/NodeInspectorDialog.cpp",
+    "lines": 124
+  },
+  {
+    "status": "A",
+    "path": "src/app/NodeInspectorImages.cpp",
+    "lines": 112
+  },
+  {
+    "status": "A",
+    "path": "src/app/NodeInspectorPanels.cpp",
+    "lines": 418
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasAnalysisActions.cpp",
+    "lines": 450
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasBatchActions.cpp",
+    "lines": 562
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasBatchExecution.cpp",
+    "lines": 169
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasChatActions.cpp",
+    "lines": 202
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasClipboardActions.cpp",
+    "lines": 200
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasEditorExports.cpp",
+    "lines": 136
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasEditorPromptActions.cpp",
+    "lines": 94
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasImageEditorActions.cpp",
+    "lines": 762
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasImageInputActions.cpp",
+    "lines": 783
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasImageOutputActions.cpp",
+    "lines": 434
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasKeyboard.cpp",
+    "lines": 598
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasMediaTransfer.cpp",
+    "lines": 287
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasNodeMenus.cpp",
+    "lines": 534
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasPointerMove.cpp",
+    "lines": 800
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasPointerPress.cpp",
+    "lines": 795
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasPointerRelease.cpp",
+    "lines": 365
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasPromptActions.cpp",
+    "lines": 433
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasSceneActions.cpp",
+    "lines": 53
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasSequenceActions.cpp",
+    "lines": 233
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasTextClipboard.cpp",
+    "lines": 55
+  },
+  {
+    "status": "M",
+    "path": "src/canvas/CanvasTextController.cpp",
+    "lines": 180
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasTextKeyboard.cpp",
+    "lines": 225
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasTextNodeActions.cpp",
+    "lines": 207
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasTextPointer.cpp",
+    "lines": 148
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasTextProjection.cpp",
+    "lines": 184
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasThreeDActions.cpp",
+    "lines": 535
+  },
+  {
+    "status": "M",
+    "path": "src/canvas/CanvasWidget.cpp",
+    "lines": 196
+  },
+  {
+    "status": "M",
+    "path": "src/canvas/CanvasWidget.h",
+    "lines": 356
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/CanvasWidgetSupport.h",
+    "lines": 182
+  },
+  {
+    "status": "M",
+    "path": "src/canvas/NodeEntity.cpp",
+    "lines": 150
+  },
+  {
+    "status": "M",
+    "path": "src/canvas/NodeEntity.h",
+    "lines": 708
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/NodeEntityFrames.cpp",
+    "lines": 301
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/NodeEntityGallery.cpp",
+    "lines": 63
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/NodeEntityGrid.cpp",
+    "lines": 187
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/NodeEntityPorts.cpp",
+    "lines": 145
+  },
+  {
+    "status": "M",
+    "path": "src/canvas/NodeFactory.cpp",
+    "lines": 101
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/NodeFactoryImages.cpp",
+    "lines": 116
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/NodeFactoryMedia.cpp",
+    "lines": 83
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/NodeFactorySequences.cpp",
+    "lines": 47
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/NodeFactoryText.cpp",
+    "lines": 124
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/NodeFactoryThreeD.cpp",
+    "lines": 124
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/NodeKind.h",
+    "lines": 37
+  },
+  {
+    "status": "M",
+    "path": "src/canvas/NodeLayout.cpp",
+    "lines": 103
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/NodeLayoutFamilies.h",
+    "lines": 40
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/NodeLayoutImages.cpp",
+    "lines": 71
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/NodeLayoutMedia.cpp",
+    "lines": 32
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/NodeLayoutSequences.cpp",
+    "lines": 75
+  },
+  {
+    "status": "A",
+    "path": "src/canvas/NodeLayoutText.cpp",
+    "lines": 338
+  },
+  {
+    "status": "A",
+    "path": "src/core/text/DataReaderNodeState.cpp",
+    "lines": 89
+  },
+  {
+    "status": "A",
+    "path": "src/core/text/DataReaderNodeState.h",
+    "lines": 32
+  },
+  {
+    "status": "A",
+    "path": "src/core/text/ImageAnalyzerNodeState.cpp",
+    "lines": 81
+  },
+  {
+    "status": "A",
+    "path": "src/core/text/ImageAnalyzerNodeState.h",
+    "lines": 31
+  },
+  {
+    "status": "A",
+    "path": "src/core/text/NoteNodeState.cpp",
+    "lines": 127
+  },
+  {
+    "status": "A",
+    "path": "src/core/text/NoteNodeState.h",
+    "lines": 48
+  },
+  {
+    "status": "A",
+    "path": "src/core/text/PromptAnalyzerNodeState.cpp",
+    "lines": 152
+  },
+  {
+    "status": "A",
+    "path": "src/core/text/PromptAnalyzerNodeState.h",
+    "lines": 36
+  },
+  {
+    "status": "A",
+    "path": "src/core/text/PromptProcessorNodeState.cpp",
+    "lines": 168
+  },
+  {
+    "status": "A",
+    "path": "src/core/text/PromptProcessorNodeState.h",
+    "lines": 35
+  },
+  {
+    "status": "A",
+    "path": "src/core/text/PromptSanitizerNodeState.cpp",
+    "lines": 61
+  },
+  {
+    "status": "A",
+    "path": "src/core/text/PromptSanitizerNodeState.h",
+    "lines": 29
+  },
+  {
+    "status": "M",
+    "path": "src/core/text/TextNodeStates.cpp",
+    "lines": 5
+  },
+  {
+    "status": "M",
+    "path": "src/core/text/TextNodeStates.h",
+    "lines": 9
+  },
+  {
+    "status": "A",
+    "path": "src/core/text/TextNodeStatesSupport.h",
+    "lines": 44
+  },
+  {
+    "status": "A",
+    "path": "src/core/text/TranslatorNodeState.cpp",
+    "lines": 119
+  },
+  {
+    "status": "A",
+    "path": "src/core/text/TranslatorNodeState.h",
+    "lines": 43
+  },
+  {
+    "status": "A",
+    "path": "src/rendering/NodeRenderFingerprint.cpp",
+    "lines": 35
+  },
+  {
+    "status": "A",
+    "path": "src/rendering/NodeRenderFingerprint.h",
+    "lines": 5
+  },
+  {
+    "status": "M",
+    "path": "src/rendering/NodeUiRenderer.cpp",
+    "lines": 222
+  },
+  {
+    "status": "A",
+    "path": "src/serialization/ClipboardSceneCodec.cpp",
+    "lines": 154
+  },
+  {
+    "status": "A",
+    "path": "src/serialization/NativeCanvasCodec.cpp",
+    "lines": 249
+  },
+  {
+    "status": "A",
+    "path": "src/serialization/ReactCanvasImporter.cpp",
+    "lines": 446
+  },
+  {
+    "status": "M",
+    "path": "src/serialization/SceneSerializer.cpp",
+    "lines": 24
+  },
+  {
+    "status": "A",
+    "path": "src/serialization/SceneSerializerSupport.h",
+    "lines": 148
+  },
+  {
+    "status": "M",
+    "path": "src/services/BatchImageService.cpp",
+    "lines": 78
+  },
+  {
+    "status": "A",
+    "path": "src/services/BatchImageServiceSupport.h",
+    "lines": 42
+  },
+  {
+    "status": "A",
+    "path": "src/services/BatchJournal.cpp",
+    "lines": 114
+  },
+  {
+    "status": "A",
+    "path": "src/services/BatchMonitoring.cpp",
+    "lines": 148
+  },
+  {
+    "status": "A",
+    "path": "src/services/BatchResults.cpp",
+    "lines": 157
+  },
+  {
+    "status": "A",
+    "path": "src/services/BatchSubmission.cpp",
+    "lines": 253
+  },
+  {
+    "status": "M",
+    "path": "src/services/GeminiClient.cpp",
+    "lines": 105
+  },
+  {
+    "status": "A",
+    "path": "src/services/GeminiImagePayload.cpp",
+    "lines": 115
+  },
+  {
+    "status": "A",
+    "path": "src/services/GeminiImageTransport.cpp",
+    "lines": 112
+  },
+  {
+    "status": "A",
+    "path": "src/services/GeminiText.cpp",
+    "lines": 302
+  },
+  {
+    "status": "A",
+    "path": "src/services/GeminiVisionChat.cpp",
+    "lines": 158
+  },
+  {
+    "status": "A",
+    "path": "src/services/GraphExecutionContext.h",
+    "lines": 35
+  },
+  {
+    "status": "M",
+    "path": "src/services/GraphExecutionEngine.cpp",
+    "lines": 171
+  },
+  {
+    "status": "M",
+    "path": "src/services/GraphExecutionEngine.h",
+    "lines": 89
+  },
+  {
+    "status": "A",
+    "path": "src/services/GraphExecutionPlan.cpp",
+    "lines": 164
+  },
+  {
+    "status": "A",
+    "path": "src/services/GraphImageExecutors.cpp",
+    "lines": 381
+  },
+  {
+    "status": "A",
+    "path": "src/services/GraphNodeInputs.cpp",
+    "lines": 152
+  },
+  {
+    "status": "A",
+    "path": "src/services/GraphRelayExecutors.cpp",
+    "lines": 78
+  },
+  {
+    "status": "A",
+    "path": "src/services/GraphSequenceExecutors.cpp",
+    "lines": 150
+  },
+  {
+    "status": "A",
+    "path": "src/services/GraphTextExecutors.cpp",
+    "lines": 505
+  },
+  {
+    "status": "A",
+    "path": "src/services/GraphThreeDExecutors.cpp",
+    "lines": 194
+  },
+  {
+    "status": "A",
+    "path": "tests/AnalysisStateContracts.cpp",
+    "lines": 161
+  },
+  {
+    "status": "A",
+    "path": "tests/CacheClipboardContracts.cpp",
+    "lines": 216
+  },
+  {
+    "status": "A",
+    "path": "tests/ChatStateContracts.cpp",
+    "lines": 137
+  },
+  {
+    "status": "A",
+    "path": "tests/ComfyTripoContractTests.cpp",
+    "lines": 138
+  },
+  {
+    "status": "A",
+    "path": "tests/EditorDocumentContractTests.cpp",
+    "lines": 274
+  },
+  {
+    "status": "A",
+    "path": "tests/EditorProviderContracts.cpp",
+    "lines": 180
+  },
+  {
+    "status": "A",
+    "path": "tests/GraphExecutionContractTests.cpp",
+    "lines": 338
+  },
+  {
+    "status": "A",
+    "path": "tests/ImageContractSupport.h",
+    "lines": 47
+  },
+  {
+    "status": "M",
+    "path": "tests/ImageContractTests.cpp",
+    "lines": 1065
+  },
+  {
+    "status": "A",
+    "path": "tests/ImageInputTransformContracts.cpp",
+    "lines": 112
+  },
+  {
+    "status": "A",
+    "path": "tests/ImagePayloadContractTests.cpp",
+    "lines": 75
+  },
+  {
+    "status": "A",
+    "path": "tests/MaskRasterContractTests.cpp",
+    "lines": 230
+  },
+  {
+    "status": "A",
+    "path": "tests/PromptLibraryContractTests.cpp",
+    "lines": 58
+  },
+  {
+    "status": "A",
+    "path": "tests/ReactImportContractTests.cpp",
+    "lines": 192
+  },
+  {
+    "status": "A",
+    "path": "tests/SequenceStateContracts.cpp",
+    "lines": 117
+  },
+  {
+    "status": "A",
+    "path": "tests/TextStateContracts.cpp",
+    "lines": 95
+  },
+  {
+    "status": "A",
+    "path": "tests/ThreeDBatchStateContracts.cpp",
+    "lines": 194
+  },
+  {
+    "status": "A",
+    "path": "docs/refactoring/MASS_CHANGED_FILES_2026-10-06.json",
+    "lines": null
+  },
+  {
+    "status": "A",
+    "path": "docs/refactoring/MASS_REFACTORING_REPORT_2026-10-06.md",
+    "lines": 95
+  },
+  {
+    "status": "A",
+    "path": "docs/refactoring/MASS_TRANSFER_AUDIT_2026-10-06.json",
+    "lines": null
+  },
+  {
+    "status": "A",
+    "path": "docs/refactoring/STAGE1_STATUS_2026-10-06.md",
+    "lines": 97
+  }
+]

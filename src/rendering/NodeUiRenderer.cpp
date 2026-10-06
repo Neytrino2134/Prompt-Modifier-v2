@@ -14,51 +14,44 @@ void NodeUiRenderer::invalidateNode(Canvas::EntityId id) {
 }
 
 void NodeUiRenderer::clearCache() {
-    m_nodeVersions.clear();m_renderHashes.clear();
+    m_nodeVersions.clear();
+    m_renderHashes.clear();
 }
 
-
-
-ID3D11ShaderResourceView* NodeUiRenderer::getNodeTexture(
-    const std::shared_ptr<Canvas::NodeEntity>& node,
-    TextureManager* textureManager,
-    bool isSelected,
-    bool isHovered,
-    const Canvas::CanvasTextController* textController
-) {
-    if (!node || !textureManager) return nullptr;
+ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<Canvas::NodeEntity> &node,
+                                                         TextureManager *textureManager, bool isSelected,
+                                                         bool isHovered,
+                                                         const Canvas::CanvasTextController *textController) {
+    if (!node || !textureManager)
+        return nullptr;
 
     size_t contentHash = computeContentHash(*node, textController);
     int w = static_cast<int>(std::max(32.0f, node->getBounds().width));
     int h = static_cast<int>(std::max(32.0f, node->getBounds().height));
 
-    const std::string texKey="node_tex_"+std::to_string(node->getId());
-    contentHash ^= std::hash<std::string>{}(std::to_string(w)+":"+std::to_string(h)+":"+std::to_string(isSelected)+":"+std::to_string(isHovered)+":"+std::to_string(m_nodeVersions[node->getId()]));
-    auto* srv=textureManager->getTextureSRV(texKey);
-    const auto cached=m_renderHashes.find(node->getId());
-    if(srv && cached!=m_renderHashes.end() && cached->second==contentHash)return srv;
+    const std::string texKey = "node_tex_" + std::to_string(node->getId());
+    contentHash ^= std::hash<std::string>{}(std::to_string(w) + ":" + std::to_string(h) + ":" +
+                                            std::to_string(isSelected) + ":" + std::to_string(isHovered) +
+                                            ":" + std::to_string(m_nodeVersions[node->getId()]));
+    auto *srv = textureManager->getTextureSRV(texKey);
+    const auto cached = m_renderHashes.find(node->getId());
+    if (srv && cached != m_renderHashes.end() && cached->second == contentHash)
+        return srv;
 
     // Render node card to QImage
     QImage img = renderNodeImage(*node, isSelected, isHovered, textController);
-    if (img.isNull()) return textureManager->getPlaceholderSRV();
+    if (img.isNull())
+        return textureManager->getPlaceholderSRV();
 
-    auto* rendered=textureManager->createTextureRGBA(
-        texKey,
-        img.constBits(),
-        img.width(),
-        img.height(),
-        false
-    );
-    if(rendered)m_renderHashes[node->getId()]=contentHash;
+    auto *rendered =
+        textureManager->createTextureRGBA(texKey, img.constBits(), img.width(), img.height(), false);
+    if (rendered)
+        m_renderHashes[node->getId()] = contentHash;
     return rendered;
 }
 
-QImage NodeUiRenderer::renderNodeImage(
-    const Canvas::NodeEntity& node,
-    bool isSelected,
-    bool isHovered,
-    const Canvas::CanvasTextController* textController
-) {
+QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSelected, bool isHovered,
+                                       const Canvas::CanvasTextController *textController) {
     // 4.0x supersampling for high-DPI retina rendering with Direct3D GPU mipmaps - razor sharp at 300% zoom
     const float scale = 4.0f;
     int w = static_cast<int>(std::max(32.0f, node.getBounds().width) * scale);
@@ -87,7 +80,8 @@ QImage NodeUiRenderer::renderNodeImage(
             p.setBrush(Qt::NoBrush);
             p.drawEllipse(nodeRect);
         }
-        p.setPen(QPen(isSelected ? QColor(0, 210, 255) : (isHovered ? QColor(70, 85, 110) : QColor(43, 53, 72)), 1.5));
+        p.setPen(QPen(
+            isSelected ? QColor(0, 210, 255) : (isHovered ? QColor(70, 85, 110) : QColor(43, 53, 72)), 1.5));
         p.setBrush(QColor(21, 28, 40));
         p.drawEllipse(nodeRect);
         p.setPen(Qt::NoPen);
@@ -116,7 +110,8 @@ QImage NodeUiRenderer::renderNodeImage(
             p.setPen(QPen(QColor(0, 210, 255, 255), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             p.drawPath(bodyPath);
         } else {
-            p.setPen(QPen(isHovered ? QColor(70, 85, 110) : QColor(43, 53, 72), 1.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.setPen(QPen(isHovered ? QColor(70, 85, 110) : QColor(43, 53, 72), 1.3, Qt::SolidLine,
+                          Qt::RoundCap, Qt::RoundJoin));
             p.setBrush(Qt::NoBrush);
             p.drawPath(bodyPath);
         }
@@ -125,28 +120,72 @@ QImage NodeUiRenderer::renderNodeImage(
 
     // Family painters inherit the existing painter state and clipping.
     switch (node.getKind()) {
-        case Canvas::NodeKind::TextInput: Nodes::paintTextInput(context); break;
-        case Canvas::NodeKind::ImageInput: Nodes::paintImageInput(context); break;
-        case Canvas::NodeKind::ImageViewer: Nodes::paintImageViewer(context); break;
-        case Canvas::NodeKind::ImageEditor: Nodes::paintImageEditor(context); break;
-        case Canvas::NodeKind::ImageOutput: Nodes::paintImageOutput(context); break;
-        case Canvas::NodeKind::ComfyWorkflow: Nodes::paintComfyWorkflow(context); break;
-        case Canvas::NodeKind::GeminiChat: Nodes::paintGeminiChat(context); break;
-        case Canvas::NodeKind::Note: Nodes::paintNote(context); break;
-        case Canvas::NodeKind::PromptProcessor: Nodes::paintPromptProcessor(context); break;
-        case Canvas::NodeKind::Translator: Nodes::paintTranslator(context); break;
-        case Canvas::NodeKind::PromptSanitizer: Nodes::paintPromptSanitizer(context); break;
-        case Canvas::NodeKind::PromptAnalyzer: Nodes::paintPromptAnalyzer(context); break;
-        case Canvas::NodeKind::ImageAnalyzer: Nodes::paintImageAnalyzer(context); break;
-        case Canvas::NodeKind::DataReader: Nodes::paintDataReader(context); break;
-        case Canvas::NodeKind::RerouteDot: Nodes::paintRerouteDot(context); break;
-        case Canvas::NodeKind::PromptSequenceEditor: Nodes::paintPromptSequenceEditor(context); break;
-        case Canvas::NodeKind::ImageSequenceGenerator: Nodes::paintImageSequenceGenerator(context); break;
-        case Canvas::NodeKind::VideoPromptProcessor: Nodes::paintVideoPromptProcessor(context); break;
-        case Canvas::NodeKind::ThreeDGenerator: Nodes::paintThreeDGenerator(context); break;
-        case Canvas::NodeKind::ThreeDViewer: Nodes::paintThreeDViewer(context); break;
-        case Canvas::NodeKind::BatchPrepare: Nodes::paintBatchPrepare(context); break;
-        default: Nodes::paintDefault(context); break;
+    case Canvas::NodeKind::TextInput:
+        Nodes::paintTextInput(context);
+        break;
+    case Canvas::NodeKind::ImageInput:
+        Nodes::paintImageInput(context);
+        break;
+    case Canvas::NodeKind::ImageViewer:
+        Nodes::paintImageViewer(context);
+        break;
+    case Canvas::NodeKind::ImageEditor:
+        Nodes::paintImageEditor(context);
+        break;
+    case Canvas::NodeKind::ImageOutput:
+        Nodes::paintImageOutput(context);
+        break;
+    case Canvas::NodeKind::ComfyWorkflow:
+        Nodes::paintComfyWorkflow(context);
+        break;
+    case Canvas::NodeKind::GeminiChat:
+        Nodes::paintGeminiChat(context);
+        break;
+    case Canvas::NodeKind::Note:
+        Nodes::paintNote(context);
+        break;
+    case Canvas::NodeKind::PromptProcessor:
+        Nodes::paintPromptProcessor(context);
+        break;
+    case Canvas::NodeKind::Translator:
+        Nodes::paintTranslator(context);
+        break;
+    case Canvas::NodeKind::PromptSanitizer:
+        Nodes::paintPromptSanitizer(context);
+        break;
+    case Canvas::NodeKind::PromptAnalyzer:
+        Nodes::paintPromptAnalyzer(context);
+        break;
+    case Canvas::NodeKind::ImageAnalyzer:
+        Nodes::paintImageAnalyzer(context);
+        break;
+    case Canvas::NodeKind::DataReader:
+        Nodes::paintDataReader(context);
+        break;
+    case Canvas::NodeKind::RerouteDot:
+        Nodes::paintRerouteDot(context);
+        break;
+    case Canvas::NodeKind::PromptSequenceEditor:
+        Nodes::paintPromptSequenceEditor(context);
+        break;
+    case Canvas::NodeKind::ImageSequenceGenerator:
+        Nodes::paintImageSequenceGenerator(context);
+        break;
+    case Canvas::NodeKind::VideoPromptProcessor:
+        Nodes::paintVideoPromptProcessor(context);
+        break;
+    case Canvas::NodeKind::ThreeDGenerator:
+        Nodes::paintThreeDGenerator(context);
+        break;
+    case Canvas::NodeKind::ThreeDViewer:
+        Nodes::paintThreeDViewer(context);
+        break;
+    case Canvas::NodeKind::BatchPrepare:
+        Nodes::paintBatchPrepare(context);
+        break;
+    default:
+        Nodes::paintDefault(context);
+        break;
     }
 
     // 5. Bottom-Right Resize Grip Indicator (matching React /// grip)
@@ -171,7 +210,8 @@ QImage NodeUiRenderer::renderNodeImage(
         p.setPen(QPen(QColor(0, 210, 255, 255), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.drawPath(bodyPath);
     } else {
-        p.setPen(QPen(isHovered ? QColor(70, 85, 110) : QColor(43, 53, 72), 1.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setPen(QPen(isHovered ? QColor(70, 85, 110) : QColor(43, 53, 72), 1.3, Qt::SolidLine, Qt::RoundCap,
+                      Qt::RoundJoin));
         p.setBrush(Qt::NoBrush);
         p.drawPath(bodyPath);
     }
