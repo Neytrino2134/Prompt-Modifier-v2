@@ -1,4 +1,5 @@
-param([string]$BuildDirectory = 'build-verified', [switch]$Test, [switch]$Clean)
+param([string]$BuildDirectory = 'build-jump', [switch]$Test, [switch]$Clean)
+# Keep the default output aligned with build.bat and run.bat.
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
