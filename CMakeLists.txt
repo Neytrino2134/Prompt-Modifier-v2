@@ -160,6 +160,15 @@ set(TEXT_NODE_STATES_REFACTOR_SOURCES
     src/core/text/NoteNodeState.cpp
 )
 
+set(MASK_PAINT_CANVAS_REFACTOR_SOURCES
+    src/app/MaskPaintCanvas.cpp
+    src/app/MaskPaintCanvasSupport.h
+    src/app/MaskCanvasGestures.cpp
+    src/app/MaskCanvasPainting.cpp
+    src/app/MaskCanvasHistory.cpp
+    src/app/MaskCanvasTransform.cpp
+)
+
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
@@ -186,7 +195,7 @@ set(NODE_UI_RENDERING_SOURCES
 set(IMAGE_EDITOR_MODAL_SOURCES
     src/app/ImageEditorModal.h ${IMAGE_EDITOR_MODAL_REFACTOR_SOURCES}
     src/app/ColorPickerWidget.h src/app/ColorPickerWidget.cpp
-    src/app/MaskPaintCanvas.h src/app/MaskPaintCanvas.cpp
+    src/app/MaskPaintCanvas.h ${MASK_PAINT_CANVAS_REFACTOR_SOURCES}
 )
 
 set(SOURCES
