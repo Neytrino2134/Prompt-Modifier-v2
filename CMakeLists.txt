@@ -26,7 +26,7 @@ set(CANVAS_WIDGET_REFACTOR_SOURCES
     src/canvas/CanvasKeyboard.cpp
     src/canvas/CanvasNodeMenus.cpp
     src/canvas/CanvasImageInputActions.cpp
-    src/canvas/CanvasImageEditorActions.cpp
+    ${CANVAS_IMAGE_EDITOR_ACTIONS_REFACTOR_SOURCES}
     src/canvas/CanvasImageOutputActions.cpp
     src/canvas/CanvasChatActions.cpp
     ${CANVAS_TEXT_NODE_ACTIONS_REFACTOR_SOURCES}
@@ -202,6 +202,12 @@ set(CANVAS_TEXT_NODE_ACTIONS_REFACTOR_SOURCES
     src/canvas/CanvasTextNodeActions.cpp
     src/canvas/CanvasPromptActions.cpp
     src/canvas/CanvasAnalysisActions.cpp
+)
+
+set(CANVAS_IMAGE_EDITOR_ACTIONS_REFACTOR_SOURCES
+    src/canvas/CanvasImageEditorActions.cpp
+    src/canvas/CanvasEditorExports.cpp
+    src/canvas/CanvasEditorPromptActions.cpp
 )
 
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
