@@ -38,6 +38,18 @@ set(CANVAS_WIDGET_REFACTOR_SOURCES
     src/canvas/CanvasSceneActions.cpp
 )
 
+set(GRAPH_EXECUTION_ENGINE_REFACTOR_SOURCES
+    src/services/GraphExecutionEngine.cpp
+    src/services/GraphExecutionPlan.cpp
+    src/services/GraphExecutionContext.h
+    src/services/GraphTextExecutors.cpp
+    src/services/GraphImageExecutors.cpp
+    src/services/GraphSequenceExecutors.cpp
+    src/services/GraphThreeDExecutors.cpp
+    src/services/GraphRelayExecutors.cpp
+    src/services/GraphNodeInputs.cpp
+)
+
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
@@ -205,7 +217,7 @@ set(SOURCES
     src/services/ImageProcessing.cpp
     src/services/GeminiClient.cpp
     src/services/GraphExecutionEngine.h
-    src/services/GraphExecutionEngine.cpp
+    ${GRAPH_EXECUTION_ENGINE_REFACTOR_SOURCES}
     src/services/PreviewImageCache.h
     src/services/PreviewImageCache.cpp
     src/services/ThumbnailCache.h
@@ -329,7 +341,7 @@ if(BUILD_TESTING)
         src/services/GeminiChatService.h src/services/GeminiChatService.cpp
         src/services/TripoClient.cpp src/services/TripoClient.h
         src/services/GlbModelLoader.cpp src/services/GlbModelLoader.h
-        src/services/GraphExecutionEngine.cpp src/services/GraphExecutionEngine.h
+        ${GRAPH_EXECUTION_ENGINE_REFACTOR_SOURCES} src/services/GraphExecutionEngine.h
         src/services/AudioService.cpp src/services/AudioService.h
         src/services/GeminiClient.cpp src/services/GeminiClient.h
         src/services/GenerationQueue.cpp src/services/GenerationQueue.h

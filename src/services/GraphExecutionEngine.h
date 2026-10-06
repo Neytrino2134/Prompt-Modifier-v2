@@ -33,6 +33,30 @@ signals:
     void pipelineFinished(bool success, const QString& summary);
 
 private:
+    struct NodeExecutionContext;
+    void resolveNodeInputs(NodeExecutionContext& context);
+    void executeTextInput(NodeExecutionContext& context);
+    void executeImageInput(NodeExecutionContext& context);
+    void executePromptProcessor(NodeExecutionContext& context);
+    void executeTranslator(NodeExecutionContext& context);
+    void executePromptAnalyzer(NodeExecutionContext& context);
+    void executePromptSanitizer(NodeExecutionContext& context);
+    void executeDataReader(NodeExecutionContext& context);
+    void executePromptSequenceEditor(NodeExecutionContext& context);
+    void executeImageSequenceGenerator(NodeExecutionContext& context);
+    void executeImageAnalyzer(NodeExecutionContext& context);
+    void executeGeminiChat(NodeExecutionContext& context);
+    void executeScriptGenerator(NodeExecutionContext& context);
+    void executeVideoPromptProcessor(NodeExecutionContext& context);
+    void executeThreeDViewer(NodeExecutionContext& context);
+    void executeBatchPrepare(NodeExecutionContext& context);
+    void executeThreeDGenerator(NodeExecutionContext& context);
+    void executeImageEditor(NodeExecutionContext& context);
+    void executeImageOutput(NodeExecutionContext& context);
+    void executeComfyWorkflow(NodeExecutionContext& context);
+    void executeImageViewer(NodeExecutionContext& context);
+    void executeMediaViewer(NodeExecutionContext& context);
+    void executeUnsupported(NodeExecutionContext& context);
     explicit GraphExecutionEngine(QObject* parent = nullptr);
     ~GraphExecutionEngine() override = default;
 
