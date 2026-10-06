@@ -43,10 +43,10 @@ int main(int argc, char** argv) {
         hover();
         check(tip->geometry().bottom() < button.mapToGlobal(QPoint()).y(),
               "Nested horizontal-panel button tooltip must be above the button");
-        panel.setProperty("tooltipPlacement", "Left");
+        panel.setProperty("tooltipPlacement", "Right");
         hover();
-        check(tip->geometry().right() < button.mapToGlobal(QPoint()).x(),
-              "Vertical-panel tooltip must move to the left without changing its text");
+        check(tip->geometry().left() > button.mapToGlobal(QPoint(button.width(), 0)).x(),
+              "Vertical-panel tooltip must move to the right without changing its text");
         panel.setProperty("tooltipPlacement", "Bottom");
         hover();
         check(tip->geometry().top() > button.mapToGlobal(QPoint(0, button.height())).y(),
