@@ -17,6 +17,27 @@ if(NOT DEFINED CMAKE_PREFIX_PATH)
 endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network Svg)
+set(CANVAS_WIDGET_REFACTOR_SOURCES
+    src/canvas/CanvasWidget.cpp
+    src/canvas/CanvasWidgetSupport.h
+    src/canvas/CanvasPointerPress.cpp
+    src/canvas/CanvasPointerMove.cpp
+    src/canvas/CanvasPointerRelease.cpp
+    src/canvas/CanvasKeyboard.cpp
+    src/canvas/CanvasNodeMenus.cpp
+    src/canvas/CanvasImageInputActions.cpp
+    src/canvas/CanvasImageEditorActions.cpp
+    src/canvas/CanvasImageOutputActions.cpp
+    src/canvas/CanvasChatActions.cpp
+    src/canvas/CanvasTextNodeActions.cpp
+    src/canvas/CanvasSequenceActions.cpp
+    src/canvas/CanvasThreeDActions.cpp
+    src/canvas/CanvasBatchActions.cpp
+    src/canvas/CanvasClipboardActions.cpp
+    src/canvas/CanvasMediaTransfer.cpp
+    src/canvas/CanvasSceneActions.cpp
+)
+
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
@@ -141,7 +162,7 @@ set(SOURCES
     src/canvas/CanvasSelectionActions.h
     src/canvas/CanvasSelectionActions.cpp
     src/canvas/CanvasWidget.h
-    src/canvas/CanvasWidget.cpp
+    ${CANVAS_WIDGET_REFACTOR_SOURCES}
     src/rendering/D3D11Device.h
     src/rendering/D3D11Device.cpp
     src/rendering/ShaderManager.h

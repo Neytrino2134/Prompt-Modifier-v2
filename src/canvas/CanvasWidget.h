@@ -140,6 +140,10 @@ private slots:
     void onRenderTick();
 
 private:
+    bool handleTextInputBodyPress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY, QMouseEvent* event, const Canvas::Point2D& worldPos);
+    bool handleImageEditorBodyPress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY, QMouseEvent* event, const Canvas::Point2D& worldPos);
+    bool handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY, QMouseEvent* event, const Canvas::Point2D& worldPos);
+    bool handleImageOutputBodyPress(const std::shared_ptr<Canvas::NodeEntity>& node, float localX, float localY, QMouseEvent* event, const Canvas::Point2D& worldPos);
     QString m_documentId{"tab_main"};
     void initDirect3D();
     void calculateFps();
