@@ -46,84 +46,94 @@
 #pragma comment(lib, "dwmapi.lib")
 #endif
 
-namespace UI {
+namespace App {
 
 void MainWindow::setupUI() {
     m_centralContainer = new QWidget(this);
     m_centralContainer->setObjectName("centralContainer");
     m_centralContainer->setAttribute(Qt::WA_StyledBackground, true);
-    m_centralContainer->setStyleSheet(
-        "#centralContainer {"
-        "  background-color: #0b0f17;"
-        "  border: 1px solid #28374d;"
-        "  border-radius: 10px;"
-        "}"
-    );
+    m_centralContainer->setStyleSheet("#centralContainer {"
+                                      "  background-color: #0b0f17;"
+                                      "  border: 1px solid #28374d;"
+                                      "  border-radius: 10px;"
+                                      "}");
 
     // 1. Direct3D 11 Infinite Canvas Widget
     m_canvasWidget = new UI::CanvasWidget(m_centralContainer);
-    connect(m_canvasWidget,&UI::CanvasWidget::imageResultReady,this,&MainWindow::applyImageResult);
-    connect(&Services::GenerationQueue::instance(),&Services::GenerationQueue::changed,this,[this]{restoreActiveGenerationState();m_canvasWidget->update();});
-    connect(&Services::BatchImageService::instance(),&Services::BatchImageService::storageError,this,[this](const QString& message){statusBar()->showMessage(message,15000);if(m_appHeader)m_appHeader->showToast(message,"error");});
-    connect(&Services::BatchImageService::instance(),&Services::BatchImageService::changed,this,[this]{restoreActiveGenerationState();m_canvasWidget->update();});
-    connect(&Services::BatchImageService::instance(),&Services::BatchImageService::itemFinished,this,
-        [this](const QString& id,int frame,const QString& path,const QString&) {
-            if(path.isEmpty()) return;
-            for(const auto& job:Services::BatchImageService::instance().jobs()) if(job.id==id) {
-                applyImageResult(job.document,job.nodeId,frame,path,job.originToken);return;
-            }
-        });
+    connect(m_canvasWidget, &UI::CanvasWidget::imageResultReady, this, &MainWindow::applyImageResult);
+    connect(&Services::GenerationQueue::instance(), &Services::GenerationQueue::changed, this, [this] {
+        restoreActiveGenerationState();
+        m_canvasWidget->update();
+    });
+    connect(&Services::BatchImageService::instance(), &Services::BatchImageService::storageError, this,
+            [this](const QString &message) {
+                statusBar()->showMessage(message, 15000);
+                if (m_appHeader)
+                    m_appHeader->showToast(message, "error");
+            });
+    connect(&Services::BatchImageService::instance(), &Services::BatchImageService::changed, this, [this] {
+        restoreActiveGenerationState();
+        m_canvasWidget->update();
+    });
+    connect(&Services::BatchImageService::instance(), &Services::BatchImageService::itemFinished, this,
+            [this](const QString &id, int frame, const QString &path, const QString &) {
+                if (path.isEmpty())
+                    return;
+                for (const auto &job : Services::BatchImageService::instance().jobs())
+                    if (job.id == id) {
+                        applyImageResult(job.document, job.nodeId, frame, path, job.originToken);
+                        return;
+                    }
+            });
     // 2. App Header (Solid Dark Slate Header across the top)
     m_appHeader = new UI::AppHeader(m_centralContainer);
     m_appHeader->setAttribute(Qt::WA_StyledBackground, true);
 
     // 3. Custom Collapsible Menu Bar (positioned right below AppHeader / TabsBar)
     m_customMenuBar = new QMenuBar(m_centralContainer);
-    m_customMenuBar->setStyleSheet(
-        "QMenuBar {"
-        "  background-color: #111827;"
-        "  color: #cbd5e1;"
-        "  border-bottom: 1px solid #28374d;"
-        "  padding: 2px 8px;"
-        "  font-size: 12px;"
-        "  font-weight: 500;"
-        "}"
-        "QMenuBar::item {"
-        "  background: transparent;"
-        "  padding: 4px 10px;"
-        "  border-radius: 4px;"
-        "  margin-right: 2px;"
-        "}"
-        "QMenuBar::item:selected {"
-        "  background: rgba(255, 255, 255, 0.12);"
-        "  color: #00d2ff;"
-        "}"
-        "QMenuBar::item:pressed {"
-        "  background: #0284c7;"
-        "  color: #ffffff;"
-        "}"
-        "QMenu {"
-        "  background-color: #111827;"
-        "  color: #e2e8f0;"
-        "  border: 1px solid rgba(255, 255, 255, 0.15);"
-        "  padding: 4px;"
-        "  font-size: 12px;"
-        "  border-radius: 8px;"
-        "}"
-        "QMenu::item {"
-        "  padding: 6px 24px 6px 12px;"
-        "  border-radius: 4px;"
-        "}"
-        "QMenu::item:selected {"
-        "  background-color: #0284c7;"
-        "  color: #ffffff;"
-        "}"
-        "QMenu::separator {"
-        "  height: 1px;"
-        "  background: rgba(255, 255, 255, 0.10);"
-        "  margin: 4px 0px;"
-        "}"
-    );
+    m_customMenuBar->setStyleSheet("QMenuBar {"
+                                   "  background-color: #111827;"
+                                   "  color: #cbd5e1;"
+                                   "  border-bottom: 1px solid #28374d;"
+                                   "  padding: 2px 8px;"
+                                   "  font-size: 12px;"
+                                   "  font-weight: 500;"
+                                   "}"
+                                   "QMenuBar::item {"
+                                   "  background: transparent;"
+                                   "  padding: 4px 10px;"
+                                   "  border-radius: 4px;"
+                                   "  margin-right: 2px;"
+                                   "}"
+                                   "QMenuBar::item:selected {"
+                                   "  background: rgba(255, 255, 255, 0.12);"
+                                   "  color: #00d2ff;"
+                                   "}"
+                                   "QMenuBar::item:pressed {"
+                                   "  background: #0284c7;"
+                                   "  color: #ffffff;"
+                                   "}"
+                                   "QMenu {"
+                                   "  background-color: #111827;"
+                                   "  color: #e2e8f0;"
+                                   "  border: 1px solid rgba(255, 255, 255, 0.15);"
+                                   "  padding: 4px;"
+                                   "  font-size: 12px;"
+                                   "  border-radius: 8px;"
+                                   "}"
+                                   "QMenu::item {"
+                                   "  padding: 6px 24px 6px 12px;"
+                                   "  border-radius: 4px;"
+                                   "}"
+                                   "QMenu::item:selected {"
+                                   "  background-color: #0284c7;"
+                                   "  color: #ffffff;"
+                                   "}"
+                                   "QMenu::separator {"
+                                   "  height: 1px;"
+                                   "  background: rgba(255, 255, 255, 0.10);"
+                                   "  margin: 4px 0px;"
+                                   "}");
     m_customMenuBar->hide(); // Hidden by default, toggled on Alt key
 
     setCentralWidget(m_centralContainer);
@@ -140,26 +150,38 @@ void MainWindow::setupUI() {
     // Connect AppHeader actions
     connect(m_appHeader, &UI::AppHeader::helpRequested, this, &MainWindow::onShowHelp);
     connect(m_appHeader, &UI::AppHeader::settingsRequested, this, [this]() {
-        auto* dlg = new UI::SettingsDialog(this);
+        auto *dlg = new UI::SettingsDialog(this);
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         dlg->setModal(false);
         connect(dlg, &QDialog::accepted, this, [this]() {
-            if (m_trayManager) m_trayManager->loadSettings();
+            if (m_trayManager)
+                m_trayManager->loadSettings();
         });
         dlg->show();
         dlg->raise();
         dlg->activateWindow();
     });
     connect(m_appHeader, &UI::AppHeader::historyRequested, this, [this]() {
-        auto* dlg = new UI::HistoryModal(this);
-        connect(dlg,&UI::HistoryModal::restoreToCanvasRequested,this,[this](const QString& path,const QString& prompt,const QJsonObject& recipe) {
-            if(!QFile::exists(path)) {m_appHeader->showToast("History image file is missing","error");return;}
-            const auto center=m_canvasWidget->getCamera().getPosition();
-            auto node=Canvas::NodeFactory::createImageEditorNode(m_canvasWidget->getScene().generateId(),center.x,center.y);
-            node->setImagePathA(path.toStdString());node->setEditorInputImages({path.toStdString()});node->setContentText(prompt.toStdString());
-            Services::restoreImageRecipe(*node,recipe);
-            m_canvasWidget->getCommandHistory().executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_canvasWidget->getScene(),std::vector<std::shared_ptr<Canvas::CanvasEntity>>{node}));m_canvasWidget->update();
-        });
+        auto *dlg = new UI::HistoryModal(this);
+        connect(dlg, &UI::HistoryModal::restoreToCanvasRequested, this,
+                [this](const QString &path, const QString &prompt, const QJsonObject &recipe) {
+                    if (!QFile::exists(path)) {
+                        m_appHeader->showToast("History image file is missing", "error");
+                        return;
+                    }
+                    const auto center = m_canvasWidget->getCamera().getPosition();
+                    auto node = Canvas::NodeFactory::createImageEditorNode(
+                        m_canvasWidget->getScene().generateId(), center.x, center.y);
+                    node->setImagePathA(path.toStdString());
+                    node->setEditorInputImages({path.toStdString()});
+                    node->setContentText(prompt.toStdString());
+                    Services::restoreImageRecipe(*node, recipe);
+                    m_canvasWidget->getCommandHistory().executeCommand(
+                        std::make_unique<Commands::AddEntitiesCommand>(
+                            &m_canvasWidget->getScene(),
+                            std::vector<std::shared_ptr<Canvas::CanvasEntity>>{node}));
+                    m_canvasWidget->update();
+                });
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         dlg->setModal(false);
         dlg->show();
@@ -167,7 +189,7 @@ void MainWindow::setupUI() {
         dlg->activateWindow();
     });
     connect(m_appHeader, &UI::AppHeader::taskQueueRequested, this, [this]() {
-        auto* dlg = new UI::TaskQueueModal(this);
+        auto *dlg = new UI::TaskQueueModal(this);
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         dlg->setModal(false);
         dlg->show();
@@ -179,11 +201,11 @@ void MainWindow::setupUI() {
         m_appHeader->showToast("Image cache cleared", "success");
     });
     connect(m_appHeader, &UI::AppHeader::batchModeToggled, this, [this](bool isBatch) {
-        m_appHeader->showToast(isBatch ? "Switched to Batch API Mode (-50% Cost)" : "Switched to Realtime Direct Mode", "info");
+        m_appHeader->showToast(
+            isBatch ? "Switched to Batch API Mode (-50% Cost)" : "Switched to Realtime Direct Mode", "info");
     });
-    connect(m_appHeader, &UI::AppHeader::statusLineToggleRequested, this, [this](bool) {
-        repositionOverlayPanels();
-    });
+    connect(m_appHeader, &UI::AppHeader::statusLineToggleRequested, this,
+            [this](bool) { repositionOverlayPanels(); });
     connect(m_appHeader, &UI::AppHeader::mainMenuToggleRequested, this, [this](bool isVisible) {
         if (m_customMenuBar) {
             m_customMenuBar->setVisible(isVisible);
@@ -204,44 +226,71 @@ void MainWindow::setupUI() {
         }
     });
     connect(m_appHeader, &UI::AppHeader::maximizeRequested, this, [this]() {
-        if (isMaximized()) showNormal();
-        else showMaximized();
+        if (isMaximized())
+            showNormal();
+        else
+            showMaximized();
     });
     connect(m_appHeader, &UI::AppHeader::closeRequested, this, &QWidget::close);
     connect(m_appHeader, &UI::AppHeader::homeRequested, this, [this]() {
         UI::WelcomeScreenDialog dlg(this);
         if (dlg.exec() == QDialog::Accepted && dlg.isTemplateSelected()) {
             auto tmpl = dlg.getSelectedTemplate();
-            auto& scene = m_canvasWidget->getScene();
+            auto &scene = m_canvasWidget->getScene();
             scene.clear();
             if (tmpl == UI::QuickTemplate::CyberpunkScene) {
-                auto tNode = Canvas::NodeFactory::createTextInputNode(scene.generateId(), -460.0f, -80.0f, "cyberpunk samurai with glowing katana, neon city rain reflections, 8k resolution");
+                auto tNode = Canvas::NodeFactory::createTextInputNode(
+                    scene.generateId(), -460.0f, -80.0f,
+                    "cyberpunk samurai with glowing katana, neon city rain reflections, 8k resolution");
                 auto eNode = Canvas::NodeFactory::createImageEditorNode(scene.generateId(), -120.0f, -170.0f);
                 auto oNode = Canvas::NodeFactory::createImageOutputNode(scene.generateId(), 320.0f, -140.0f);
-                scene.addEntity(tNode); scene.addEntity(eNode); scene.addEntity(oNode);
-                scene.addConnection(tNode->getId(), "out_text", eNode->getId(), "in_prompt", Canvas::PortDataType::Text);
-                scene.addConnection(eNode->getId(), "out_image", oNode->getId(), "in_ref_image", Canvas::PortDataType::Image);
+                scene.addEntity(tNode);
+                scene.addEntity(eNode);
+                scene.addEntity(oNode);
+                scene.addConnection(tNode->getId(), "out_text", eNode->getId(), "in_prompt",
+                                    Canvas::PortDataType::Text);
+                scene.addConnection(eNode->getId(), "out_image", oNode->getId(), "in_ref_image",
+                                    Canvas::PortDataType::Image);
             } else if (tmpl == UI::QuickTemplate::CharacterConceptSheet) {
-                auto cNode = Canvas::NodeFactory::createCharacterCardNode(scene.generateId(), -460.0f, -100.0f);
-                auto aNode = Canvas::NodeFactory::createCharacterAnalyzerNode(scene.generateId(), -120.0f, -100.0f);
-                auto gNode = Canvas::NodeFactory::createCharacterGeneratorNode(scene.generateId(), 240.0f, -100.0f);
-                scene.addEntity(cNode); scene.addEntity(aNode); scene.addEntity(gNode);
-                scene.addConnection(cNode->getId(), "out_char_data", aNode->getId(), "in_char_data", Canvas::PortDataType::Text);
-                scene.addConnection(aNode->getId(), "out_char_data", gNode->getId(), "in_char_data", Canvas::PortDataType::Text);
+                auto cNode =
+                    Canvas::NodeFactory::createCharacterCardNode(scene.generateId(), -460.0f, -100.0f);
+                auto aNode =
+                    Canvas::NodeFactory::createCharacterAnalyzerNode(scene.generateId(), -120.0f, -100.0f);
+                auto gNode =
+                    Canvas::NodeFactory::createCharacterGeneratorNode(scene.generateId(), 240.0f, -100.0f);
+                scene.addEntity(cNode);
+                scene.addEntity(aNode);
+                scene.addEntity(gNode);
+                scene.addConnection(cNode->getId(), "out_char_data", aNode->getId(), "in_char_data",
+                                    Canvas::PortDataType::Text);
+                scene.addConnection(aNode->getId(), "out_char_data", gNode->getId(), "in_char_data",
+                                    Canvas::PortDataType::Text);
             } else if (tmpl == UI::QuickTemplate::ImageInpaintingWorkflow) {
                 auto inNode = Canvas::NodeFactory::createImageInputNode(scene.generateId(), -460.0f, -100.0f);
-                auto edNode = Canvas::NodeFactory::createImageEditorNode(scene.generateId(), -120.0f, -170.0f);
-                auto outNode = Canvas::NodeFactory::createImageOutputNode(scene.generateId(), 320.0f, -140.0f);
-                scene.addEntity(inNode); scene.addEntity(edNode); scene.addEntity(outNode);
-                scene.addConnection(inNode->getId(), "out_image", edNode->getId(), "in_base_image", Canvas::PortDataType::Image);
-                scene.addConnection(edNode->getId(), "out_image", outNode->getId(), "in_ref_image", Canvas::PortDataType::Image);
+                auto edNode =
+                    Canvas::NodeFactory::createImageEditorNode(scene.generateId(), -120.0f, -170.0f);
+                auto outNode =
+                    Canvas::NodeFactory::createImageOutputNode(scene.generateId(), 320.0f, -140.0f);
+                scene.addEntity(inNode);
+                scene.addEntity(edNode);
+                scene.addEntity(outNode);
+                scene.addConnection(inNode->getId(), "out_image", edNode->getId(), "in_base_image",
+                                    Canvas::PortDataType::Image);
+                scene.addConnection(edNode->getId(), "out_image", outNode->getId(), "in_ref_image",
+                                    Canvas::PortDataType::Image);
             } else {
-                auto pNode = Canvas::NodeFactory::createPromptProcessorNode(scene.generateId(), -460.0f, -100.0f);
-                auto sNode = Canvas::NodeFactory::createImageSequenceGeneratorNode(scene.generateId(), -120.0f, -120.0f);
+                auto pNode =
+                    Canvas::NodeFactory::createPromptProcessorNode(scene.generateId(), -460.0f, -100.0f);
+                auto sNode = Canvas::NodeFactory::createImageSequenceGeneratorNode(scene.generateId(),
+                                                                                   -120.0f, -120.0f);
                 auto vNode = Canvas::NodeFactory::createVideoOutputNode(scene.generateId(), 260.0f, -120.0f);
-                scene.addEntity(pNode); scene.addEntity(sNode); scene.addEntity(vNode);
-                scene.addConnection(pNode->getId(), "out_enhanced_prompt", sNode->getId(), "in_base_prompt", Canvas::PortDataType::Text);
-                scene.addConnection(sNode->getId(), "out_sequence", vNode->getId(), "in_video_prompt", Canvas::PortDataType::Text);
+                scene.addEntity(pNode);
+                scene.addEntity(sNode);
+                scene.addEntity(vNode);
+                scene.addConnection(pNode->getId(), "out_enhanced_prompt", sNode->getId(), "in_base_prompt",
+                                    Canvas::PortDataType::Text);
+                scene.addConnection(sNode->getId(), "out_sequence", vNode->getId(), "in_video_prompt",
+                                    Canvas::PortDataType::Text);
             }
             onFrameAll();
             m_appHeader->showToast("Template loaded into canvas!", "success");
@@ -249,9 +298,8 @@ void MainWindow::setupUI() {
     });
     connect(m_appHeader, &UI::AppHeader::resetCanvasRequested, this, &MainWindow::onResetZoom);
     connect(m_appHeader, &UI::AppHeader::clearCanvasRequested, this, &MainWindow::onClearCanvas);
-    connect(m_appHeader, &UI::AppHeader::pollBatchRequested, this, [this]() {
-        m_appHeader->showToast("Polling server for batch results...", "info");
-    });
+    connect(m_appHeader, &UI::AppHeader::pollBatchRequested, this,
+            [this]() { m_appHeader->showToast("Polling server for batch results...", "info"); });
     connect(m_appHeader, &UI::AppHeader::debugConsoleRequested, this, [this]() {
         if (m_debugConsolePanel) {
             m_debugConsolePanel->toggleVisible();
@@ -259,9 +307,9 @@ void MainWindow::setupUI() {
         }
     });
 
-    auto* appInstance = qobject_cast<App::Application*>(qApp);
+    auto *appInstance = qobject_cast<App::Application *>(qApp);
     if (appInstance) {
-        connect(appInstance, &App::Application::fontChanged, this, [this](const QString&, float) {
+        connect(appInstance, &App::Application::fontChanged, this, [this](const QString &, float) {
             if (m_canvasWidget) {
                 m_canvasWidget->refreshAllNodes();
             }
@@ -275,9 +323,12 @@ void MainWindow::setupUI() {
             m_canvasWidget->setActiveTool(tool);
         }
         QString toolName = "Edit";
-        if (tool == UI::CanvasTool::Cutter) toolName = "Cutter";
-        else if (tool == UI::CanvasTool::Selection) toolName = "Selection";
-        else if (tool == UI::CanvasTool::Reroute) toolName = "Reroute";
+        if (tool == UI::CanvasTool::Cutter)
+            toolName = "Cutter";
+        else if (tool == UI::CanvasTool::Selection)
+            toolName = "Selection";
+        else if (tool == UI::CanvasTool::Reroute)
+            toolName = "Reroute";
         m_statusLabel->setText(QString("Tool: %1").arg(toolName));
         updateStatusInfo();
     });
@@ -288,10 +339,14 @@ void MainWindow::setupUI() {
         }
         m_viewControlsBar->setDollyZoomActive(tool == UI::CanvasTool::DollyZoom);
         QString toolName = "Edit";
-        if (tool == UI::CanvasTool::Cutter) toolName = "Cutter";
-        else if (tool == UI::CanvasTool::Selection) toolName = "Selection";
-        else if (tool == UI::CanvasTool::Reroute) toolName = "Reroute";
-        else if (tool == UI::CanvasTool::DollyZoom) toolName = "Dolly Zoom";
+        if (tool == UI::CanvasTool::Cutter)
+            toolName = "Cutter";
+        else if (tool == UI::CanvasTool::Selection)
+            toolName = "Selection";
+        else if (tool == UI::CanvasTool::Reroute)
+            toolName = "Reroute";
+        else if (tool == UI::CanvasTool::DollyZoom)
+            toolName = "Dolly Zoom";
         m_statusLabel->setText(QString("Tool: %1").arg(toolName));
         updateStatusInfo();
     });
@@ -309,7 +364,8 @@ void MainWindow::setupUI() {
     connect(m_viewControlsBar, &UI::ViewControlsBar::saveProjectRequested, this, &MainWindow::onSaveProject);
     connect(m_viewControlsBar, &UI::ViewControlsBar::loadProjectRequested, this, &MainWindow::onOpenProject);
     connect(m_viewControlsBar, &UI::ViewControlsBar::clearCanvasRequested, this, &MainWindow::onClearCanvas);
-    connect(m_viewControlsBar, &UI::ViewControlsBar::controlsBarToggled, this, &MainWindow::repositionOverlayPanels);
+    connect(m_viewControlsBar, &UI::ViewControlsBar::controlsBarToggled, this,
+            &MainWindow::repositionOverlayPanels);
     connect(m_viewControlsBar, &UI::ViewControlsBar::previewToggled, this, [this]() {
         if (m_bottomMediaDock) {
             bool isVis = m_bottomMediaDock->isVisible();
@@ -319,13 +375,19 @@ void MainWindow::setupUI() {
         }
     });
 
-    connect(m_viewControlsBar, &UI::ViewControlsBar::snapToGridToggled, m_canvasWidget, &UI::CanvasWidget::setSnapToGrid);
-    connect(m_viewControlsBar, &UI::ViewControlsBar::smartGuidesToggled, m_canvasWidget, &UI::CanvasWidget::setSmartGuidesEnabled);
-    connect(m_viewControlsBar, &UI::ViewControlsBar::wireStyleToggled, m_canvasWidget, &UI::CanvasWidget::setOrthogonalWires);
+    connect(m_viewControlsBar, &UI::ViewControlsBar::snapToGridToggled, m_canvasWidget,
+            &UI::CanvasWidget::setSnapToGrid);
+    connect(m_viewControlsBar, &UI::ViewControlsBar::smartGuidesToggled, m_canvasWidget,
+            &UI::CanvasWidget::setSmartGuidesEnabled);
+    connect(m_viewControlsBar, &UI::ViewControlsBar::wireStyleToggled, m_canvasWidget,
+            &UI::CanvasWidget::setOrthogonalWires);
 
-    connect(m_canvasWidget, &UI::CanvasWidget::snapToGridToggled, m_viewControlsBar, &UI::ViewControlsBar::setSnapToGrid);
-    connect(m_canvasWidget, &UI::CanvasWidget::smartGuidesToggled, m_viewControlsBar, &UI::ViewControlsBar::setSmartGuides);
-    connect(m_canvasWidget, &UI::CanvasWidget::wireStyleToggled, m_viewControlsBar, &UI::ViewControlsBar::setOrthogonalWire);
+    connect(m_canvasWidget, &UI::CanvasWidget::snapToGridToggled, m_viewControlsBar,
+            &UI::ViewControlsBar::setSnapToGrid);
+    connect(m_canvasWidget, &UI::CanvasWidget::smartGuidesToggled, m_viewControlsBar,
+            &UI::ViewControlsBar::setSmartGuides);
+    connect(m_canvasWidget, &UI::CanvasWidget::wireStyleToggled, m_viewControlsBar,
+            &UI::ViewControlsBar::setOrthogonalWire);
     connect(m_canvasWidget, &UI::CanvasWidget::zoomChanged, this, [this](float z) {
         m_viewControlsBar->updateZoom(z);
         m_zoomLabel->setText(QString("Zoom: %1%").arg(static_cast<int>(std::round(z * 100.0f))));
@@ -349,14 +411,16 @@ void MainWindow::setupUI() {
     });
 
     m_quickSearchOverlay = new UI::QuickSearchOverlay(this);
-    connect(m_quickSearchOverlay, &UI::QuickSearchOverlay::nodeSelected, this, [this](Canvas::NodeKind kind, const Canvas::Point2D& worldPos) {
-        m_canvasWidget->spawnNode(kind, worldPos);
-        m_appHeader->showToast("Spawned node via Quick Search", "success");
-    });
+    connect(m_quickSearchOverlay, &UI::QuickSearchOverlay::nodeSelected, this,
+            [this](Canvas::NodeKind kind, const Canvas::Point2D &worldPos) {
+                m_canvasWidget->spawnNode(kind, worldPos);
+                m_appHeader->showToast("Spawned node via Quick Search", "success");
+            });
 
-    connect(m_canvasWidget, &UI::CanvasWidget::quickSearchRequested, this, [this](const QPoint& screenPos, const Canvas::Point2D& worldPos) {
-        m_quickSearchOverlay->showAt(screenPos, worldPos);
-    });
+    connect(m_canvasWidget, &UI::CanvasWidget::quickSearchRequested, this,
+            [this](const QPoint &screenPos, const Canvas::Point2D &worldPos) {
+                m_quickSearchOverlay->showAt(screenPos, worldPos);
+            });
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openSearchRequested, this, [this]() {
         QPoint centerScreen = mapToGlobal(QPoint(width() / 2, height() / 2));
@@ -373,24 +437,31 @@ void MainWindow::setupUI() {
     // 5. Debug Console Panel (Floating Debug Logs Overlay)
     m_debugConsolePanel = new UI::DebugConsolePanel(m_canvasWidget);
     m_debugConsolePanel->hide();
-    connect(m_debugConsolePanel, &UI::DebugConsolePanel::expandedChanged, this, &MainWindow::repositionOverlayPanels);
-    connect(m_debugConsolePanel, &UI::DebugConsolePanel::visibilityChanged, this, &MainWindow::repositionOverlayPanels);
+    connect(m_debugConsolePanel, &UI::DebugConsolePanel::expandedChanged, this,
+            &MainWindow::repositionOverlayPanels);
+    connect(m_debugConsolePanel, &UI::DebugConsolePanel::visibilityChanged, this,
+            &MainWindow::repositionOverlayPanels);
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openCatalogRequested, this, [this]() {
-        auto* dlg = new UI::CatalogModal(this);
+        auto *dlg = new UI::CatalogModal(this);
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         dlg->setModal(false);
-        connect(dlg, &UI::CatalogModal::spawnPresetRequested, this, [this](const UI::CatalogEntry& entry) {
+        connect(dlg, &UI::CatalogModal::spawnPresetRequested, this, [this](const UI::CatalogEntry &entry) {
             float w = static_cast<float>(m_canvasWidget->width());
             float h = static_cast<float>(m_canvasWidget->height());
             Canvas::Point2D centerWorld = m_canvasWidget->getCamera().screenToWorld(w * 0.5f, h * 0.5f, w, h);
-            auto node = Canvas::NodeFactory::createNode(entry.defaultKind, m_canvasWidget->getScene().generateId(), centerWorld.x, centerWorld.y, entry.title.toStdString());
+            auto node =
+                Canvas::NodeFactory::createNode(entry.defaultKind, m_canvasWidget->getScene().generateId(),
+                                                centerWorld.x, centerWorld.y, entry.title.toStdString());
             if (node) {
-                if (!entry.promptSnippet.isEmpty()) node->setContentText(entry.promptSnippet.toStdString());
+                if (!entry.promptSnippet.isEmpty())
+                    node->setContentText(entry.promptSnippet.toStdString());
                 m_canvasWidget->getScene().clearSelection();
                 node->setSelected(true);
-                std::vector<std::shared_ptr<Canvas::CanvasEntity>> ents = { node };
-                m_canvasWidget->getCommandHistory().executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_canvasWidget->getScene(), std::move(ents)));
+                std::vector<std::shared_ptr<Canvas::CanvasEntity>> ents = {node};
+                m_canvasWidget->getCommandHistory().executeCommand(
+                    std::make_unique<Commands::AddEntitiesCommand>(&m_canvasWidget->getScene(),
+                                                                   std::move(ents)));
                 m_appHeader->showToast(QString("Spawned %1").arg(entry.title), "success");
             }
         });
@@ -400,15 +471,26 @@ void MainWindow::setupUI() {
     });
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openHistoryRequested, this, [this]() {
-        auto* dlg = new UI::HistoryModal(this);
-        connect(dlg,&UI::HistoryModal::restoreToCanvasRequested,this,[this](const QString& path,const QString& prompt,const QJsonObject& recipe) {
-            if(!QFile::exists(path)) {m_appHeader->showToast("History image file is missing","error");return;}
-            const auto center=m_canvasWidget->getCamera().getPosition();
-            auto node=Canvas::NodeFactory::createImageEditorNode(m_canvasWidget->getScene().generateId(),center.x,center.y);
-            node->setImagePathA(path.toStdString());node->setEditorInputImages({path.toStdString()});node->setContentText(prompt.toStdString());
-            Services::restoreImageRecipe(*node,recipe);
-            m_canvasWidget->getCommandHistory().executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_canvasWidget->getScene(),std::vector<std::shared_ptr<Canvas::CanvasEntity>>{node}));m_canvasWidget->update();
-        });
+        auto *dlg = new UI::HistoryModal(this);
+        connect(dlg, &UI::HistoryModal::restoreToCanvasRequested, this,
+                [this](const QString &path, const QString &prompt, const QJsonObject &recipe) {
+                    if (!QFile::exists(path)) {
+                        m_appHeader->showToast("History image file is missing", "error");
+                        return;
+                    }
+                    const auto center = m_canvasWidget->getCamera().getPosition();
+                    auto node = Canvas::NodeFactory::createImageEditorNode(
+                        m_canvasWidget->getScene().generateId(), center.x, center.y);
+                    node->setImagePathA(path.toStdString());
+                    node->setEditorInputImages({path.toStdString()});
+                    node->setContentText(prompt.toStdString());
+                    Services::restoreImageRecipe(*node, recipe);
+                    m_canvasWidget->getCommandHistory().executeCommand(
+                        std::make_unique<Commands::AddEntitiesCommand>(
+                            &m_canvasWidget->getScene(),
+                            std::vector<std::shared_ptr<Canvas::CanvasEntity>>{node}));
+                    m_canvasWidget->update();
+                });
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         dlg->setModal(false);
         dlg->show();
@@ -417,7 +499,7 @@ void MainWindow::setupUI() {
     });
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openQueueRequested, this, [this]() {
-        auto* dlg = new UI::TaskQueueModal(this);
+        auto *dlg = new UI::TaskQueueModal(this);
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         dlg->setModal(false);
         dlg->show();
@@ -433,17 +515,17 @@ void MainWindow::setupUI() {
 
         Services::GraphExecutionEngine::instance().executeGraph(
             m_canvasWidget->getScene(),
-            [this](bool success, const QString& msg) {
+            [this](bool success, const QString &msg) {
                 m_appHeader->stopExecutionTimer();
                 m_appHeader->setSystemStatus(success ? "Ready" : "Error", false);
                 m_appHeader->showToast(msg, success ? "success" : "error");
                 updateStatusInfo();
-            }, m_activeTabId
-        );
+            },
+            m_activeTabId);
     });
 
     // Status bar setup (hidden for modern floating canvas HUD)
-    QStatusBar* sbar = statusBar();
+    QStatusBar *sbar = statusBar();
     sbar->hide();
 
     // 5. Canvas Status HUD (Floating bottom-right indicator)
@@ -461,32 +543,34 @@ void MainWindow::setupUI() {
         "  font-weight: 500;"
         "  background: transparent;"
         "  border: none;"
-        "}"
-    );
+        "}");
 
-    auto* hudShadow = new QGraphicsDropShadowEffect(m_canvasStatusHud);
+    auto *hudShadow = new QGraphicsDropShadowEffect(m_canvasStatusHud);
     hudShadow->setBlurRadius(20);
     hudShadow->setColor(QColor(0, 0, 0, 160));
     hudShadow->setOffset(0, 4);
     m_canvasStatusHud->setGraphicsEffect(hudShadow);
 
-    auto* hudLayout = new QHBoxLayout(m_canvasStatusHud);
+    auto *hudLayout = new QHBoxLayout(m_canvasStatusHud);
     hudLayout->setContentsMargins(10, 4, 10, 4);
     hudLayout->setSpacing(8);
 
     m_statusLabel = new QLabel("Ready", m_canvasStatusHud);
-    m_statusLabel->setStyleSheet("color: #38bdf8; font-weight: 600; background: transparent; border: none; font-size: 11px;");
+    m_statusLabel->setStyleSheet(
+        "color: #38bdf8; font-weight: 600; background: transparent; border: none; font-size: 11px;");
     hudLayout->addWidget(m_statusLabel);
 
-    auto* sep1 = new QLabel("•", m_canvasStatusHud);
-    sep1->setStyleSheet("color: rgba(148, 163, 184, 0.35); background: transparent; border: none; font-size: 10px;");
+    auto *sep1 = new QLabel("•", m_canvasStatusHud);
+    sep1->setStyleSheet(
+        "color: rgba(148, 163, 184, 0.35); background: transparent; border: none; font-size: 10px;");
     hudLayout->addWidget(sep1);
 
     m_entityCountLabel = new QLabel("Entities: 0", m_canvasStatusHud);
     hudLayout->addWidget(m_entityCountLabel);
 
-    auto* sep2 = new QLabel("•", m_canvasStatusHud);
-    sep2->setStyleSheet("color: rgba(148, 163, 184, 0.35); background: transparent; border: none; font-size: 10px;");
+    auto *sep2 = new QLabel("•", m_canvasStatusHud);
+    sep2->setStyleSheet(
+        "color: rgba(148, 163, 184, 0.35); background: transparent; border: none; font-size: 10px;");
     hudLayout->addWidget(sep2);
 
     m_zoomLabel = new QLabel("Zoom: 100%", m_canvasStatusHud);
@@ -494,190 +578,19 @@ void MainWindow::setupUI() {
 
     m_canvasStatusHud->adjustSize();
 
-    connect(m_canvasWidget, &UI::CanvasWidget::statusMessageChanged, this, [this](const QString& msg) {
+    connect(m_canvasWidget, &UI::CanvasWidget::statusMessageChanged, this, [this](const QString &msg) {
         m_statusLabel->setText(msg);
         updateStatusInfo();
     });
 
     connect(m_canvasWidget, &UI::CanvasWidget::zoomChanged, this, [this](float zoom) {
         m_zoomLabel->setText(QString("Zoom: %1%").arg(static_cast<int>(zoom * 100.0f)));
-        if (m_viewControlsBar) m_viewControlsBar->updateZoom(zoom);
+        if (m_viewControlsBar)
+            m_viewControlsBar->updateZoom(zoom);
         updateStatusInfo();
     });
 
-    m_canvasWidget->getScene().setOnSceneChanged([this]() {
-        updateStatusInfo();
-    });
-}
-
-void MainWindow::createMenus() {
-    QMenuBar* mb = m_customMenuBar ? m_customMenuBar : menuBar();
-
-    // File Menu
-    QMenu* fileMenu = mb->addMenu("&File");
-    fileMenu->addAction("&Import Images...", this, &MainWindow::onImportImages, QKeySequence("Ctrl+I"));
-    fileMenu->addAction("&Export Canvas Image...", this, &MainWindow::onExportCanvasImage, QKeySequence("Ctrl+E"));
-    fileMenu->addSeparator();
-    fileMenu->addAction("&Open Project...", this, &MainWindow::onOpenProject, QKeySequence::Open);
-    fileMenu->addAction("&Save Project...", this, &MainWindow::onSaveProject, QKeySequence::Save);
-    fileMenu->addSeparator();
-    fileMenu->addAction("&Clear Canvas", this, &MainWindow::onClearCanvas);
-    fileMenu->addSeparator();
-    fileMenu->addAction("E&xit", this, &QWidget::close, QKeySequence::Quit);
-
-    // Edit Menu
-    QMenu* editMenu = mb->addMenu("&Edit");
-    editMenu->addAction("&Undo", [this]() { m_canvasWidget->getCommandHistory().undo(); }, QKeySequence::Undo);
-    editMenu->addAction("&Redo", [this]() { m_canvasWidget->getCommandHistory().redo(); }, QKeySequence::Redo);
-    editMenu->addSeparator();
-    editMenu->addAction("&Copy Selection", [this]() {
-        if (m_canvasWidget->getTextController().isActive()) {
-            m_canvasWidget->getTextController().copySelection();
-        } else {
-            m_canvasWidget->copySelectionToClipboard();
-        }
-    }, QKeySequence::Copy);
-    editMenu->addAction("&Duplicate Selection", [this]() { m_canvasWidget->duplicateSelected(); }, QKeySequence("Ctrl+D"));
-    editMenu->addAction("&Paste", [this]() {
-        if (m_canvasWidget->getTextController().isActive()) {
-            m_canvasWidget->getTextController().pasteFromClipboard(m_canvasWidget->getScene());
-        } else {
-            m_canvasWidget->pasteFromClipboard();
-        }
-    }, QKeySequence::Paste);
-    editMenu->addAction("&Select All", [this]() {
-        if (m_canvasWidget->getTextController().isActive()) {
-            m_canvasWidget->getTextController().selectAll();
-        } else {
-            m_canvasWidget->getScene().selectAll();
-        }
-    }, QKeySequence::SelectAll);
-    editMenu->addAction("&Delete Selected", [this]() { m_canvasWidget->deleteSelected(); }, QKeySequence::Delete);
-    editMenu->addSeparator();
-
-    // Align Nodes Submenu
-    QMenu* alignMenu = editMenu->addMenu("📐 &Align Selected Nodes");
-    alignMenu->setStyleSheet(mb->styleSheet());
-    alignMenu->addAction("Align &Left", [this]() { m_canvasWidget->alignSelectedNodes(UI::CanvasWidget::NodeAlignMode::Left); });
-    alignMenu->addAction("Align &Center Horizontal", [this]() { m_canvasWidget->alignSelectedNodes(UI::CanvasWidget::NodeAlignMode::CenterHorizontal); });
-    alignMenu->addAction("Align &Right", [this]() { m_canvasWidget->alignSelectedNodes(UI::CanvasWidget::NodeAlignMode::Right); });
-    alignMenu->addSeparator();
-    alignMenu->addAction("Align &Top", [this]() { m_canvasWidget->alignSelectedNodes(UI::CanvasWidget::NodeAlignMode::Top); });
-    alignMenu->addAction("Align &Center Vertical", [this]() { m_canvasWidget->alignSelectedNodes(UI::CanvasWidget::NodeAlignMode::CenterVertical); });
-    alignMenu->addAction("Align &Bottom", [this]() { m_canvasWidget->alignSelectedNodes(UI::CanvasWidget::NodeAlignMode::Bottom); });
-    alignMenu->addSeparator();
-    alignMenu->addAction("Distribute &Horizontally", [this]() { m_canvasWidget->alignSelectedNodes(UI::CanvasWidget::NodeAlignMode::DistributeHorizontally); });
-    alignMenu->addAction("Distribute &Vertically", [this]() { m_canvasWidget->alignSelectedNodes(UI::CanvasWidget::NodeAlignMode::DistributeVertically); });
-
-    // Nodes Menu
-    QMenu* nodesMenu = mb->addMenu("&Nodes");
-    nodesMenu->addAction("⚡ &AI Image Editor", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageEditor, Canvas::Point2D{0, 0}); });
-    nodesMenu->addSeparator();
-    nodesMenu->addAction("📝 &Text Input", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::TextInput, Canvas::Point2D{0, 0}); });
-    nodesMenu->addAction("🖼️ &Image Viewer", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageViewer, Canvas::Point2D{0, 0}); });
-    nodesMenu->addAction("📥 Image &Input", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageInput, Canvas::Point2D{0, 0}); });
-    nodesMenu->addAction("⚙️ &Prompt Processor", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::PromptProcessor, Canvas::Point2D{0, 0}); });
-    nodesMenu->addAction("🎨 Image &Output", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageOutput, Canvas::Point2D{0, 0}); });
-    nodesMenu->addSeparator();
-    nodesMenu->addAction("👤 &Character Card", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::CharacterCard, Canvas::Point2D{0, 0}); });
-    nodesMenu->addAction("🔍 Image &Analyzer", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::ImageAnalyzer, Canvas::Point2D{0, 0}); });
-    nodesMenu->addAction("🌐 &Translator", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::Translator, Canvas::Point2D{0, 0}); });
-    nodesMenu->addAction("💬 &Gemini Chat", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::GeminiChat, Canvas::Point2D{0, 0}); });
-    nodesMenu->addSeparator();
-    nodesMenu->addAction("📌 &Note", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::Note, Canvas::Point2D{0, 0}); });
-    nodesMenu->addAction("• &Reroute Dot", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::RerouteDot, Canvas::Point2D{0, 0}); });
-
-    // View Menu
-    QMenu* viewMenu = mb->addMenu("&View");
-    viewMenu->addAction("⛶ Toggle &Full Screen", this, &MainWindow::toggleFullScreenMode, QKeySequence("Ctrl+F"));
-    viewMenu->addAction("&Frame Selection / All", this, &MainWindow::onFrameAll, QKeySequence(Qt::Key_F));
-    viewMenu->addAction("&Reset Zoom (100%)", this, &MainWindow::onResetZoom, QKeySequence("Ctrl+0"));
-    viewMenu->addAction("Zoom &In", this, &MainWindow::onZoomIn, QKeySequence::ZoomIn);
-    viewMenu->addAction("Zoom &Out", this, &MainWindow::onZoomOut, QKeySequence::ZoomOut);
-    viewMenu->addSeparator();
-    viewMenu->addAction("📊 &Graph Statistics & Telemetry...", [this]() {
-        auto* dlg = new UI::StatisticsModal(m_canvasWidget->getScene(), m_canvasWidget->getCamera(), m_canvasWidget->getCurrentFps(), m_canvasWidget->getCurrentFrameTimeMs(), this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->setModal(false);
-        dlg->show();
-        dlg->raise();
-        dlg->activateWindow();
-    }, QKeySequence(Qt::Key_F2));
-    viewMenu->addAction("⏳ &Task Queue...", [this]() {
-        auto* dlg = new UI::TaskQueueModal(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->setModal(false);
-        dlg->show();
-        dlg->raise();
-        dlg->activateWindow();
-    }, QKeySequence("Ctrl+T"));
-    viewMenu->addAction("🕒 &Generation History...", [this]() {
-        auto* dlg = new UI::HistoryModal(this);
-        connect(dlg,&UI::HistoryModal::restoreToCanvasRequested,this,[this](const QString& path,const QString& prompt,const QJsonObject& recipe) {
-            if(!QFile::exists(path)) {m_appHeader->showToast("History image file is missing","error");return;}
-            const auto center=m_canvasWidget->getCamera().getPosition();
-            auto node=Canvas::NodeFactory::createImageEditorNode(m_canvasWidget->getScene().generateId(),center.x,center.y);
-            node->setImagePathA(path.toStdString());node->setEditorInputImages({path.toStdString()});node->setContentText(prompt.toStdString());
-            Services::restoreImageRecipe(*node,recipe);
-            m_canvasWidget->getCommandHistory().executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_canvasWidget->getScene(),std::vector<std::shared_ptr<Canvas::CanvasEntity>>{node}));m_canvasWidget->update();
-        });
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->setModal(false);
-        dlg->show();
-        dlg->raise();
-        dlg->activateWindow();
-    }, QKeySequence("Ctrl+H"));
-    viewMenu->addAction("💡 &Preset & Prompt Catalog...", [this]() {
-        auto* dlg = new UI::CatalogModal(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->setModal(false);
-        connect(dlg, &UI::CatalogModal::spawnPresetRequested, this, [this](const UI::CatalogEntry& entry) {
-            float w = static_cast<float>(m_canvasWidget->width());
-            float h = static_cast<float>(m_canvasWidget->height());
-            Canvas::Point2D centerWorld = m_canvasWidget->getCamera().screenToWorld(w * 0.5f, h * 0.5f, w, h);
-            auto node = Canvas::NodeFactory::createNode(entry.defaultKind, m_canvasWidget->getScene().generateId(), centerWorld.x, centerWorld.y, entry.title.toStdString());
-            if (node) {
-                if (!entry.promptSnippet.isEmpty()) node->setContentText(entry.promptSnippet.toStdString());
-                m_canvasWidget->getScene().clearSelection();
-                node->setSelected(true);
-                std::vector<std::shared_ptr<Canvas::CanvasEntity>> ents = { node };
-                m_canvasWidget->getCommandHistory().executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_canvasWidget->getScene(), std::move(ents)));
-                m_appHeader->showToast(QString("Spawned %1").arg(entry.title), "success");
-            }
-        });
-        dlg->show();
-        dlg->raise();
-        dlg->activateWindow();
-    }, QKeySequence("Ctrl+K"));
-    viewMenu->addSeparator();
-    viewMenu->addAction("🖥️ &Debug Console Log...", [this]() {
-        if (m_debugConsolePanel) {
-            m_debugConsolePanel->toggleVisible();
-            repositionOverlayPanels();
-        }
-    }, QKeySequence(Qt::Key_F12));
-    viewMenu->addAction("Toggle &Performance HUD (F3)", [this]() { m_canvasWidget->toggleDebugOverlay(); }, QKeySequence(Qt::Key_F3));
-
-    // Benchmark Menu
-    QMenu* benchmarkMenu = mb->addMenu("&Benchmark");
-    benchmarkMenu->addAction("Spawn &100 Entities", [this]() { onSpawnBenchmark(100); });
-    benchmarkMenu->addAction("Spawn &500 Entities", [this]() { onSpawnBenchmark(500); });
-    benchmarkMenu->addAction("Spawn &1,000 Entities", [this]() { onSpawnBenchmark(1000); });
-    benchmarkMenu->addAction("Spawn &5,000 Entities", [this]() { onSpawnBenchmark(5000); });
-
-    // Settings Menu
-    QMenu* settingsMenu = mb->addMenu("&Settings");
-    settingsMenu->addAction("🔑 &API Keys & AI Config...", this, &MainWindow::onOpenApiKeySettings);
-
-    // Help Menu
-    QMenu* helpMenu = mb->addMenu("&Help");
-    helpMenu->addAction("&Controls & Shortcuts...", this, &MainWindow::onShowHelp, QKeySequence::HelpContents);
-    helpMenu->addAction("&About PromptModifier2", [this]() {
-        QMessageBox::about(this, "About PromptModifier2 Canvas",
-            "<h3>PromptModifier2 - GPU Infinite Canvas (v0.1.0)</h3>"
-            "<p>Milestone 1 Architecture Prototype</p>"
-            "<p>Native C++20 + Qt 6 + Direct3D 11 GPU-accelerated infinite reference canvas with Google Gemini & Imagen 3 AI integration.</p>");
-    });
+    m_canvasWidget->getScene().setOnSceneChanged([this]() { updateStatusInfo(); });
 }
 
 void MainWindow::applyDarkTheme() {
@@ -696,21 +609,20 @@ void MainWindow::applyDarkTheme() {
     darkPalette.setColor(QPalette::HighlightedText, Qt::white);
     qApp->setPalette(darkPalette);
 
-    qApp->setStyleSheet(
-        "QToolTip {"
-        "  background-color: #171f2c;"
-        "  color: #f1f5f9;"
-        "  border: 1px solid #334155;"
-        "  border-radius: 7px;"
-        "  padding: 6px 10px;"
-        "  font-size: 11px;"
-        "  font-weight: 500;"
-        "}"
-    );
+    qApp->setStyleSheet("QToolTip {"
+                        "  background-color: #171f2c;"
+                        "  color: #f1f5f9;"
+                        "  border: 1px solid #334155;"
+                        "  border-radius: 7px;"
+                        "  padding: 6px 10px;"
+                        "  font-size: 11px;"
+                        "  font-weight: 500;"
+                        "}");
 }
 
 void MainWindow::updateStatusInfo() {
-    if (!m_canvasWidget) return;
+    if (!m_canvasWidget)
+        return;
     size_t total = m_canvasWidget->getScene().getTotalEntityCount();
     size_t selected = m_canvasWidget->getScene().getSelectedCount();
 
@@ -738,4 +650,4 @@ void MainWindow::updateStatusInfo() {
     }
 }
 
-} // namespace UI
+} // namespace App

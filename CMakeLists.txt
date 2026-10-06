@@ -61,7 +61,7 @@ set(NODE_LAYOUT_REFACTOR_SOURCES
 
 set(MAIN_WINDOW_REFACTOR_SOURCES
     src/app/MainWindow.cpp
-    src/app/MainWindowUi.cpp
+    ${MAIN_WINDOW_UI_REFACTOR_SOURCES}
     src/app/MainWindowWorkspace.cpp
     src/app/MainWindowTabs.cpp
     src/app/MainWindowFrame.cpp
@@ -191,6 +191,11 @@ set(IMAGE_CONTRACT_TESTS_REFACTOR_SOURCES
     tests/MaskRasterContractTests.cpp
     tests/PromptLibraryContractTests.cpp
     tests/ReactImportContractTests.cpp
+)
+
+set(MAIN_WINDOW_UI_REFACTOR_SOURCES
+    src/app/MainWindowUi.cpp
+    src/app/MainWindowMenus.cpp
 )
 
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
