@@ -82,6 +82,15 @@ set(NODE_INSPECTOR_DIALOG_REFACTOR_SOURCES
     src/app/NodeInspectorActions.cpp
 )
 
+set(COMFY_WORKFLOW_MODAL_REFACTOR_SOURCES
+    src/app/ComfyWorkflowModal.cpp
+    src/app/ComfyWorkflowModalSupport.h
+    src/app/ComfyWorkflowUi.cpp
+    src/app/ComfyWorkflowEditing.cpp
+    src/app/ComfyWorkflowExecution.cpp
+    src/app/ComfyWorkflowOutputs.cpp
+)
+
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
@@ -168,7 +177,7 @@ set(SOURCES
     src/app/ThreeDViewerModal.h
     src/app/ThreeDViewerModal.cpp
     src/app/ComfyWorkflowModal.h
-    src/app/ComfyWorkflowModal.cpp
+    ${COMFY_WORKFLOW_MODAL_REFACTOR_SOURCES}
     src/app/LeftToolsPanel.h
     src/app/LeftToolsPanel.cpp
     src/app/BottomNodeDock.h
@@ -364,7 +373,7 @@ if(BUILD_TESTING)
         src/app/PromptLibraryDialog.cpp src/app/PromptLibraryDialog.h
         ${IMAGE_EDITOR_MODAL_SOURCES}
         src/app/ThreeDViewerModal.cpp src/app/ThreeDViewerModal.h
-        src/app/ComfyWorkflowModal.cpp src/app/ComfyWorkflowModal.h
+        ${COMFY_WORKFLOW_MODAL_REFACTOR_SOURCES} src/app/ComfyWorkflowModal.h
         src/core/chat/ChatNodeState.h src/core/chat/ChatNodeState.cpp
         src/core/text/TextNodeStates.h src/core/text/TextNodeStates.cpp
         src/core/sequence/SequenceNodeStates.h src/core/sequence/SequenceNodeStates.cpp
