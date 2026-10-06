@@ -91,6 +91,13 @@ set(COMFY_WORKFLOW_MODAL_REFACTOR_SOURCES
     src/app/ComfyWorkflowOutputs.cpp
 )
 
+set(IMAGE_EDITOR_MODAL_REFACTOR_SOURCES
+    src/app/ImageEditorModal.cpp
+    src/app/ImageEditorModalUi.cpp
+    src/app/ImageEditorModalGeneration.cpp
+    src/app/ImageEditorModalTools.cpp
+)
+
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
@@ -115,7 +122,7 @@ set(NODE_UI_RENDERING_SOURCES
 )
 
 set(IMAGE_EDITOR_MODAL_SOURCES
-    src/app/ImageEditorModal.h src/app/ImageEditorModal.cpp
+    src/app/ImageEditorModal.h ${IMAGE_EDITOR_MODAL_REFACTOR_SOURCES}
     src/app/ColorPickerWidget.h src/app/ColorPickerWidget.cpp
     src/app/MaskPaintCanvas.h src/app/MaskPaintCanvas.cpp
 )
