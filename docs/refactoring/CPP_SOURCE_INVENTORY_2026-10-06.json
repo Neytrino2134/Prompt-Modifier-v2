@@ -1,0 +1,1558 @@
+{
+  "capturedUtc": "2026-10-06T05:41:08.8170753Z",
+  "scope": "src, tests, tools: .cpp/.h/.hpp/.cc/.cxx; physical lines including blanks and comments",
+  "files": [
+    {
+      "path": "src/canvas/CanvasWidget.cpp",
+      "lines": 7616,
+      "bytes": 392122,
+      "sha256": "e0a66d7ffab44165e4090f6f571ded0c5da368a4c99c85346aa3d3aef590e974",
+      "modified": "2026-10-05T17:12:54.2170874Z",
+      "longLinesOver180": 50
+    },
+    {
+      "path": "src/rendering/NodeUiRenderer.cpp",
+      "lines": 4442,
+      "bytes": 231672,
+      "sha256": "4df02635907bb412356f03cf6064ec4c885f78668022f103852b0b0692cd380e",
+      "modified": "2026-10-06T05:40:52.1311720Z",
+      "longLinesOver180": 10
+    },
+    {
+      "path": "src/app/ImageEditorModal.cpp",
+      "lines": 1791,
+      "bytes": 72583,
+      "sha256": "72fa7e80556066f4ceaf48103a8ad599da19137d4c6d1c036e5999b918b59b75",
+      "modified": "2026-10-05T00:44:06.0656342Z",
+      "longLinesOver180": 1
+    },
+    {
+      "path": "src/app/MainWindow.cpp",
+      "lines": 1547,
+      "bytes": 77959,
+      "sha256": "b01ec8c818328434ece21aa0731d876d44e7e192c54aa404afb482d4e4f99d27",
+      "modified": "2026-10-06T04:45:52.3196067Z",
+      "longLinesOver180": 13
+    },
+    {
+      "path": "tests/ImageContractTests.cpp",
+      "lines": 1350,
+      "bytes": 122484,
+      "sha256": "6a2159975f8bba030088d5687d105f0cf026f6c05fb5bd9e9dff8c0c351fd24d",
+      "modified": "2026-10-05T17:15:19.8800461Z",
+      "longLinesOver180": 98
+    },
+    {
+      "path": "src/services/GraphExecutionEngine.cpp",
+      "lines": 849,
+      "bytes": 53542,
+      "sha256": "0a6d0c97f391f1c780db7afca65fc527864997155db674380b62adec861bb0ec",
+      "modified": "2026-10-05T17:15:19.8790457Z",
+      "longLinesOver180": 34
+    },
+    {
+      "path": "src/core/text/TextNodeStates.cpp",
+      "lines": 767,
+      "bytes": 32279,
+      "sha256": "dcc3b125be735499bdeec8569b44d13be6351792daad2f454278cb437de2578d",
+      "modified": "2026-10-05T09:57:14.4670515Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/NodeInspectorDialog.cpp",
+      "lines": 764,
+      "bytes": 36142,
+      "sha256": "a02f4a136869201ca27bc21a5aa4ea55e56ebeed5074127f511db5012d7550cb",
+      "modified": "2026-10-05T01:30:40.9632274Z",
+      "longLinesOver180": 7
+    },
+    {
+      "path": "src/app/ComfyWorkflowModal.cpp",
+      "lines": 697,
+      "bytes": 34112,
+      "sha256": "b524db9c743b09dd6d114e0ec67182e48d382ed4a98ab79c2e4f9af1cc545936",
+      "modified": "2026-10-05T11:04:33.7687411Z",
+      "longLinesOver180": 7
+    },
+    {
+      "path": "src/canvas/NodeEntity.cpp",
+      "lines": 696,
+      "bytes": 27794,
+      "sha256": "6255637a105fb9913cc0a0b4b87c466b8b6eb889b16e74defc87dfab6015fdd7",
+      "modified": "2026-10-05T15:06:04.0289551Z",
+      "longLinesOver180": 2
+    },
+    {
+      "path": "src/canvas/CanvasTextController.cpp",
+      "lines": 695,
+      "bytes": 27550,
+      "sha256": "6c86c5526b5e2521727824b485dd488e3140dd83999537f5ba2624262c440834",
+      "modified": "2026-10-06T05:39:54.8148329Z",
+      "longLinesOver180": 1
+    },
+    {
+      "path": "src/app/AppHeader.cpp",
+      "lines": 679,
+      "bytes": 31667,
+      "sha256": "03f46f3ae103cbcb908c603d3438132f98003b38f90c7e4eb2fe10fec9e873e5",
+      "modified": "2026-10-06T04:46:28.9687245Z",
+      "longLinesOver180": 18
+    },
+    {
+      "path": "src/serialization/SceneSerializer.cpp",
+      "lines": 642,
+      "bytes": 44743,
+      "sha256": "695b72a6f3a8e6725680dac6e9d93785ff0382249a27bac0a23635371e41a232",
+      "modified": "2026-10-05T17:15:19.8780458Z",
+      "longLinesOver180": 28
+    },
+    {
+      "path": "src/canvas/NodeFactory.cpp",
+      "lines": 624,
+      "bytes": 28195,
+      "sha256": "0f20a31936dd9c09c1754d5c786aae63fa31730584214b91c87a60cf314d72c3",
+      "modified": "2026-10-05T17:15:19.8780458Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/GeminiClient.cpp",
+      "lines": 611,
+      "bytes": 27352,
+      "sha256": "8256914b984afdaad76232afb1b199cddd3a81b0da054e276b6d1e64a11be689",
+      "modified": "2026-10-05T11:06:27.1775365Z",
+      "longLinesOver180": 6
+    },
+    {
+      "path": "src/canvas/NodeEntity.h",
+      "lines": 572,
+      "bytes": 21223,
+      "sha256": "7900fe95d4fa11d726f332ce8229fc46b555126e3aaa630e1778406f9da00268",
+      "modified": "2026-10-05T15:05:40.0708268Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/BottomNodeDock.cpp",
+      "lines": 549,
+      "bytes": 25680,
+      "sha256": "2721d79ca99a1f9aa2b6c9d4cb325a94d92e1a10d51f5b72fe1ea7b0fbb78cf9",
+      "modified": "2026-10-05T15:12:48.4042903Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/SettingsDialog.cpp",
+      "lines": 547,
+      "bytes": 23991,
+      "sha256": "e092a4b0320e723bd59bde70f548eec80419cab9f901a9e4cca94ad896e85291",
+      "modified": "2026-10-06T04:41:27.8582084Z",
+      "longLinesOver180": 1
+    },
+    {
+      "path": "src/rendering/ImageRenderer.cpp",
+      "lines": 527,
+      "bytes": 19629,
+      "sha256": "fa9b5c488180aff51f617899fb0e0285a5eab75da4c759616522464f7c5bcf94",
+      "modified": "2026-10-05T00:07:51.6540636Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "tests/InNodeTextEditorTests.cpp",
+      "lines": 510,
+      "bytes": 22910,
+      "sha256": "bec5d19b92f8b1b93a4fe47948a1d3a7b5fc42d8ff3e1de2f292559801660a91",
+      "modified": "2026-10-05T10:16:00.3724791Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/canvas/NodeLayout.cpp",
+      "lines": 506,
+      "bytes": 21849,
+      "sha256": "6289532898cb1b6f1ccb76da9766c1f93407957d9484b1a2c388f7ca10d614df",
+      "modified": "2026-10-06T05:40:11.6698335Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/StyledTooltip.cpp",
+      "lines": 501,
+      "bytes": 16063,
+      "sha256": "f754ebaa2c2caaa4a31c3ea600a39733e6ec95bc6f0c7bd28b3509a5a3801994",
+      "modified": "2026-10-03T05:58:11.5490014Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/DebugConsolePanel.cpp",
+      "lines": 498,
+      "bytes": 18638,
+      "sha256": "3c7aaa4d42dc90b94f2a7d1b6ec65922ae41cc5017159be41e9bffc1d570367f",
+      "modified": "2026-10-03T07:54:18.1568944Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/GlbModelLoader.cpp",
+      "lines": 487,
+      "bytes": 17535,
+      "sha256": "3acbf65f811ca4c3213c757f0a007a0ab5a09f65cbffd1d43d447871f75e20c6",
+      "modified": "2026-10-05T14:49:53.2500246Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/VectorIcons.cpp",
+      "lines": 464,
+      "bytes": 26955,
+      "sha256": "fb7e84cac363a56ecd7b054d52311790b918ef5d7449521c4e9b1135f1f0d316",
+      "modified": "2026-10-02T16:44:54.6568831Z",
+      "longLinesOver180": 8
+    },
+    {
+      "path": "src/app/TrayManager.cpp",
+      "lines": 462,
+      "bytes": 17128,
+      "sha256": "1237b986e83630d0336d2e49dc478ad2be734c90cc93a4d95ef5a022f489e22e",
+      "modified": "2026-10-06T04:40:35.2008629Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/core/sequence/SequenceNodeStates.cpp",
+      "lines": 446,
+      "bytes": 18199,
+      "sha256": "6aa1b653a778923fed97d3c37009a950349fedd9959866003b31ecb20f351a16",
+      "modified": "2026-10-05T11:11:48.0695050Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/ImageViewerModal.cpp",
+      "lines": 444,
+      "bytes": 18116,
+      "sha256": "d2b36f472439074fa3a33bbeb711a4317e5ec54d60ffa2c802535f232c924932",
+      "modified": "2026-10-05T11:11:48.0705095Z",
+      "longLinesOver180": 2
+    },
+    {
+      "path": "src/rendering/ShaderManager.cpp",
+      "lines": 437,
+      "bytes": 14137,
+      "sha256": "dcde2053798d5522b6f66f3431eec52473e6edad1203b2b04128e1b0788a6b7f",
+      "modified": "2026-10-02T12:25:48.8616305Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "tests/MigrationTests.cpp",
+      "lines": 435,
+      "bytes": 38045,
+      "sha256": "d9e1d6dce113b01351f3a0a84adb6c2ef832f90f670bfa94ea53e2c2e0cbc712",
+      "modified": "2026-10-01T20:16:31.5118682Z",
+      "longLinesOver180": 12
+    },
+    {
+      "path": "src/app/ViewControlsBar.cpp",
+      "lines": 430,
+      "bytes": 16878,
+      "sha256": "6eefcc1206c269d035694486d690926816b01189625830baa145357ee806f36f",
+      "modified": "2026-10-03T06:32:30.4768511Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/core/batch/BatchPrepareNodeState.cpp",
+      "lines": 410,
+      "bytes": 14509,
+      "sha256": "7fd395e57f4a735871ab62163d2536d9ee85ce451580c5f5831b587ca405668d",
+      "modified": "2026-10-05T17:12:54.2180886Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/TripoClient.cpp",
+      "lines": 384,
+      "bytes": 18370,
+      "sha256": "ea130b055e38629d882986238b2a777c95beeffaa71aa3942b1d1e818427f7bf",
+      "modified": "2026-10-05T17:03:38.6442860Z",
+      "longLinesOver180": 8
+    },
+    {
+      "path": "src/app/ImageEditorModal.h",
+      "lines": 360,
+      "bytes": 10487,
+      "sha256": "f449097e87272dd6e2f9cedd22c73a8876642a189f62173d6b0a0152edd82b3d",
+      "modified": "2026-10-05T00:43:21.3303837Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/canvas/CanvasScene.cpp",
+      "lines": 350,
+      "bytes": 9971,
+      "sha256": "97a3a2c4724e21f82437bcfb25808db39a59ee0a190e2a1bbf610abd99acbf81",
+      "modified": "2026-10-04T21:33:29.5712990Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/rendering/ConnectionRenderer.cpp",
+      "lines": 348,
+      "bytes": 12779,
+      "sha256": "b8f746fb94a26f2e26e7cf9ea0d32af7eb6a6f0f4fe12bb5a6830073a1e06a1b",
+      "modified": "2026-10-02T19:55:16.8822058Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/HelpModal.cpp",
+      "lines": 330,
+      "bytes": 13038,
+      "sha256": "e70c540e596900d5333e88d55ea170d8aca7420748d0339acd3fe9249b6bb24e",
+      "modified": "2026-10-03T09:34:36.7575210Z",
+      "longLinesOver180": 3
+    },
+    {
+      "path": "src/document/ProjectWorkspace.cpp",
+      "lines": 309,
+      "bytes": 20967,
+      "sha256": "95aa9405ae254f2fe65778af01c22f96a9cc19f7a606dba96c043383f5327b77",
+      "modified": "2026-10-01T20:09:34.3174691Z",
+      "longLinesOver180": 3
+    },
+    {
+      "path": "src/core/chat/ChatNodeState.cpp",
+      "lines": 308,
+      "bytes": 13028,
+      "sha256": "b74af8a0e9694f103a23c6aed041fd8fa86b0c991deedeeb71e41767b749744d",
+      "modified": "2026-10-05T09:30:49.9232506Z",
+      "longLinesOver180": 2
+    },
+    {
+      "path": "src/canvas/CanvasWidget.h",
+      "lines": 304,
+      "bytes": 14565,
+      "sha256": "20efa86c03dcd1386d7e166d435c8912e7271fd3c8befe9ac0f293da7dba71fd",
+      "modified": "2026-10-06T05:40:57.7804298Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/rendering/TextureManager.cpp",
+      "lines": 297,
+      "bytes": 10199,
+      "sha256": "b5beff0152dccb4e0e5a974b3c6fd586a43ca7aea315002a35023ed53e554d60",
+      "modified": "2026-10-02T11:53:07.5891259Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/GeminiChatService.cpp",
+      "lines": 287,
+      "bytes": 10752,
+      "sha256": "40558e614b3f7757b001db072673d449defedbbe93a5e92b6c8c2e73fba1debb",
+      "modified": "2026-10-05T09:37:30.3427893Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/Batch3DExecutionService.cpp",
+      "lines": 277,
+      "bytes": 15807,
+      "sha256": "dd4dd6a3d0f99d47dfe855ef970d580338ca6ede18ed42004f9f702611e61b90",
+      "modified": "2026-10-05T17:12:54.2190869Z",
+      "longLinesOver180": 5
+    },
+    {
+      "path": "src/app/BottomMediaDock.cpp",
+      "lines": 274,
+      "bytes": 8998,
+      "sha256": "e7741d0e66f5e85b0a4e3c77e13838c81b54d83718bc942291d8cc7a1dbf935b",
+      "modified": "2026-10-01T20:10:42.3968162Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "tests/ComfyProtocolTests.cpp",
+      "lines": 274,
+      "bytes": 28651,
+      "sha256": "cf27ca4f1fdcc83c3c04169022ef033e0c0be8fc1b6d929e011579074a503f2a",
+      "modified": "2026-10-05T09:19:18.9964280Z",
+      "longLinesOver180": 33
+    },
+    {
+      "path": "src/app/CatalogModal.cpp",
+      "lines": 273,
+      "bytes": 12657,
+      "sha256": "c28e3e074e5443d8102e4c4f2b9f7ea30261cce3435fb9ca9dc38363e5e9691f",
+      "modified": "2026-10-01T20:04:10.9747985Z",
+      "longLinesOver180": 14
+    },
+    {
+      "path": "src/app/TabsBar.cpp",
+      "lines": 270,
+      "bytes": 8650,
+      "sha256": "8a8b04ddd526670af874de56607407ffc0f3860a26166a4e06ce4edc1aff3c4d",
+      "modified": "2026-10-02T12:46:43.8906859Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/BatchImageService.cpp",
+      "lines": 246,
+      "bytes": 24450,
+      "sha256": "962ca68f10c1a303632558dc3e94cde4d3c649e7009210996fee7d9e1abf8bb8",
+      "modified": "2026-10-05T02:20:42.5296719Z",
+      "longLinesOver180": 35
+    },
+    {
+      "path": "src/app/HistoryModal.cpp",
+      "lines": 241,
+      "bytes": 11558,
+      "sha256": "b0abddc08be9cdc668a5323b626b0256701c4ba15da0cc114d83b43d32c3aa83",
+      "modified": "2026-10-05T16:58:44.9976692Z",
+      "longLinesOver180": 6
+    },
+    {
+      "path": "tests/BatchProtocolTests.cpp",
+      "lines": 233,
+      "bytes": 25535,
+      "sha256": "c1bee06bb78f83cf98a3f7068f060032e50476cdaf30d81c1ad70b70d4bf3bfc",
+      "modified": "2026-10-05T17:10:43.1107851Z",
+      "longLinesOver180": 48
+    },
+    {
+      "path": "src/app/QuickSearchOverlay.cpp",
+      "lines": 232,
+      "bytes": 11348,
+      "sha256": "c7ebf7b971cbae9e3aaf32398988a43f2edd4791aec8069400f54da411829143",
+      "modified": "2026-10-05T15:12:53.3469258Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/ThreeDViewerModal.cpp",
+      "lines": 222,
+      "bytes": 10242,
+      "sha256": "38a7554d3d046f0754866385f8a66a65edb822a4b76746bbcab61a8ea7c4a563",
+      "modified": "2026-10-05T15:01:08.9906681Z",
+      "longLinesOver180": 2
+    },
+    {
+      "path": "src/services/ComfyClient.cpp",
+      "lines": 217,
+      "bytes": 16065,
+      "sha256": "cdb7df07a597b240684caaaaefd8acb1dac7ab44b9fe777e8801d963b6abd534",
+      "modified": "2026-10-05T09:17:35.8726597Z",
+      "longLinesOver180": 5
+    },
+    {
+      "path": "src/rendering/D3D11Device.cpp",
+      "lines": 215,
+      "bytes": 6772,
+      "sha256": "941da02d8a4bc140b9323c679123ee938971e15308c37e19fc47156ebb11995a",
+      "modified": "2026-10-02T11:53:30.2939637Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/Application.cpp",
+      "lines": 213,
+      "bytes": 6942,
+      "sha256": "a2b9d89a3c1643f919a415c92e4c8653bb48d18db23a768e42ee98c624df0bbb",
+      "modified": "2026-10-03T05:42:21.3210792Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "tests/TripoProtocolTests.cpp",
+      "lines": 203,
+      "bytes": 14352,
+      "sha256": "d2bc5696c1ba011c5c30128883e049fc2cc0dd6850319bdaf34e15dd55c084b8",
+      "modified": "2026-10-05T15:02:04.7288223Z",
+      "longLinesOver180": 10
+    },
+    {
+      "path": "src/app/TaskQueueModal.cpp",
+      "lines": 194,
+      "bytes": 9294,
+      "sha256": "2d315eb8d3a7084cfa063da9cf23ed7ad4cb98cb8fb3b1a8a5444022c83780f8",
+      "modified": "2026-10-05T11:34:28.0273032Z",
+      "longLinesOver180": 2
+    },
+    {
+      "path": "src/document/ReactDocument.cpp",
+      "lines": 188,
+      "bytes": 11413,
+      "sha256": "6c548b586fdb75d3189db238231632469f8da498173996de1d4114c0331502d3",
+      "modified": "2026-10-01T17:56:32.6977271Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/LeftToolsPanel.cpp",
+      "lines": 179,
+      "bytes": 5805,
+      "sha256": "e83c2471954d1d51f564d26cdba5b18ca20399ccb3a29e7078460bf04b45cefa",
+      "modified": "2026-10-03T06:32:13.6495839Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/ComfyImageProvider.cpp",
+      "lines": 177,
+      "bytes": 13872,
+      "sha256": "f8d4a75345f811f3ab88442e53ec77ef9198180a519304800eeaa5466a179aef",
+      "modified": "2026-10-05T09:19:18.9954291Z",
+      "longLinesOver180": 6
+    },
+    {
+      "path": "src/app/ApiKeyDialog.cpp",
+      "lines": 175,
+      "bytes": 6393,
+      "sha256": "d6aa2076281ced663f334191ca389e2e3600af67eb2305371d8e70b5ab527923",
+      "modified": "2026-10-02T08:30:48.5246674Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/core/batch/BatchPrepareNodeState.h",
+      "lines": 174,
+      "bytes": 5070,
+      "sha256": "793d129a9ea63ebf4bac8ae20ba84792fc24077ceb9b4281b55c7e05c9105364",
+      "modified": "2026-10-05T15:04:43.2827220Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/ImageLoader.cpp",
+      "lines": 172,
+      "bytes": 5837,
+      "sha256": "f68e9eba74d366d58701484e7a5fa1565e3a5e5a2cc0761c6b81e69d18b2d6d4",
+      "modified": "2026-10-05T16:47:44.9880778Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/GenerationQueue.cpp",
+      "lines": 166,
+      "bytes": 9864,
+      "sha256": "73a73aa194531b31ab079303f18619f6d396a51b2052992ddc925d2941a12252",
+      "modified": "2026-10-05T11:31:42.9397569Z",
+      "longLinesOver180": 3
+    },
+    {
+      "path": "src/app/StatisticsModal.cpp",
+      "lines": 162,
+      "bytes": 5747,
+      "sha256": "9e808979cfa25d25b85d80e584fa9b3576f652da6fd5ac34b6409982319e61c8",
+      "modified": "2026-10-01T20:04:33.3765480Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/core/text/TextNodeStates.h",
+      "lines": 160,
+      "bytes": 4929,
+      "sha256": "eb7c5563da89564064166d9306f7ffa948bbee3ba0fefe8d2f9227502fdb53ae",
+      "modified": "2026-10-05T09:56:53.1119186Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/AppHeader.h",
+      "lines": 156,
+      "bytes": 4720,
+      "sha256": "333c9eafa1d176a423e6ee04bb1bde4315711043f25eab60473186d0e45b2bc7",
+      "modified": "2026-10-02T18:13:53.1293641Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/ClipboardService.cpp",
+      "lines": 148,
+      "bytes": 5073,
+      "sha256": "841b6ca825f741bbfad3ed25241350f6fa7c24f105935c09c5dca1c085228c13",
+      "modified": "2026-10-03T09:20:05.3951567Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/canvas/CanvasTextDocument.cpp",
+      "lines": 144,
+      "bytes": 5068,
+      "sha256": "f871afecb1e14c2aee4cbff5eba9ddbfabea4f5e9b2f7f214cfca0810480340b",
+      "modified": "2026-10-05T01:06:33.1849025Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/ComfyWorkflow.cpp",
+      "lines": 143,
+      "bytes": 9362,
+      "sha256": "dc0c3d80925beaab597b797a3eaeeb52c78a350b8b7f360596125364242fd7fc",
+      "modified": "2026-10-05T11:01:16.5550811Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/TripoClient.h",
+      "lines": 141,
+      "bytes": 4721,
+      "sha256": "6f4ac32287dee344cfe5b87fa842ff39dc397d334ddf1b63dbfc2fee41fe18cd",
+      "modified": "2026-10-05T16:46:41.8848667Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/canvas/SpatialIndex.cpp",
+      "lines": 138,
+      "bytes": 4071,
+      "sha256": "20009d47edd5f90961b0b986c0874ab09015483bfed9e2343fa7632826517472",
+      "modified": "2026-10-01T15:37:31.5593601Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/TrayManager.h",
+      "lines": 123,
+      "bytes": 3022,
+      "sha256": "caefbfc892015e51ed4303fde32b723fe4df8c338c1ca05ef87245e1d4f14e9a",
+      "modified": "2026-10-06T04:40:02.5162904Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/ImageEditorSettingsDialog.cpp",
+      "lines": 122,
+      "bytes": 13329,
+      "sha256": "3fe70bca7b8d09957931ba830359153148c1f124320cebd3468d4717702ee6e3",
+      "modified": "2026-10-04T23:02:50.9441818Z",
+      "longLinesOver180": 21
+    },
+    {
+      "path": "src/ui/NodeHeaderOverlay.cpp",
+      "lines": 122,
+      "bytes": 8971,
+      "sha256": "352c0c71c9897e8faff5caa527c6b2c26257472bff969cc2962fb13e7398f9a3",
+      "modified": "2026-10-01T20:10:53.8043700Z",
+      "longLinesOver180": 2
+    },
+    {
+      "path": "src/core/sequence/SequenceNodeStates.h",
+      "lines": 115,
+      "bytes": 3471,
+      "sha256": "a152ed727c14aece0a16fda0e7612c2c81a05bb303b563b2e72ebde4f8ff48f5",
+      "modified": "2026-10-05T10:16:32.9585209Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/rendering/ShaderManager.h",
+      "lines": 110,
+      "bytes": 3609,
+      "sha256": "59d893c3193e0cd8d8d333689380bceb6b26ecf2670f22b13a5e0501ef93c35d",
+      "modified": "2026-10-02T12:24:58.0914580Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/StyledTooltip.h",
+      "lines": 109,
+      "bytes": 2743,
+      "sha256": "85eafe57a508ce770e606bf9f07ef6e4b8b70b620b5181367fc00d74785cf032",
+      "modified": "2026-10-03T05:57:58.9779250Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/MainWindow.h",
+      "lines": 109,
+      "bytes": 3292,
+      "sha256": "a0bc48694c267f7bdba760e316146fae74c667d773af6fc4b52de40d5f00a419",
+      "modified": "2026-10-06T04:42:01.9946487Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "tools/ComfyWorkflowRunner.cpp",
+      "lines": 108,
+      "bytes": 8571,
+      "sha256": "1fcda3e4bc49f6a23634c6db142e7b10ec9314510b7417e47749b12473d306dd",
+      "modified": "2026-10-05T11:10:44.7891312Z",
+      "longLinesOver180": 2
+    },
+    {
+      "path": "src/app/SettingsDialog.h",
+      "lines": 107,
+      "bytes": 2717,
+      "sha256": "511d03cef82d681420bf23085bda12d561e49b4e48025b5a9fd678dacd0eefae",
+      "modified": "2026-10-06T04:41:00.6736574Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/GeminiClient.h",
+      "lines": 107,
+      "bytes": 3242,
+      "sha256": "c92a7b0d3d49113a0759680a346c47784490810798f5f1ca5bbfedcb1d2f64fb",
+      "modified": "2026-10-05T02:44:27.2050099Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/canvas/CanvasCamera.cpp",
+      "lines": 103,
+      "bytes": 4139,
+      "sha256": "89e3e494ddad4a4510b018d49421cd73eb1efbbbd93c8b251859d23ca8b5a42e",
+      "modified": "2026-10-01T15:37:09.3444430Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/ComfyWorkflowModal.h",
+      "lines": 100,
+      "bytes": 2699,
+      "sha256": "50ae750e7a8e38056293c9950808200645c93d49fbebc2a975cdb83f20233cfa",
+      "modified": "2026-10-05T09:13:26.3667948Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/ThumbnailCache.cpp",
+      "lines": 100,
+      "bytes": 4395,
+      "sha256": "f9a20dad02f30cfd5ae1493f743e6a0435b6d0d059cc7f4fb750d5992528dbc1",
+      "modified": "2026-10-05T17:05:53.1959277Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/WelcomeScreenDialog.cpp",
+      "lines": 99,
+      "bytes": 4304,
+      "sha256": "d5a6a447ff8eb32193f12a767c8118b82716124ae2380a12b652bb3d26943e08",
+      "modified": "2026-10-02T17:51:08.5803119Z",
+      "longLinesOver180": 5
+    },
+    {
+      "path": "src/app/BottomNodeDock.h",
+      "lines": 99,
+      "bytes": 2617,
+      "sha256": "a39b6a66ba3d420d2d96db14e07978e8b60f6656dc9c4d1967218533c6475c47",
+      "modified": "2026-10-01T21:43:50.8341412Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/NodeInspectorDialog.h",
+      "lines": 98,
+      "bytes": 2621,
+      "sha256": "22fa53cf8e8c69bc199919f91a75b6d7dd24172852caa9b70ae51c9d6308799a",
+      "modified": "2026-10-01T18:10:09.2172045Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/ImageEditorPlan.cpp",
+      "lines": 96,
+      "bytes": 7290,
+      "sha256": "6cf38fb0d42771482fd90b8dfe4ba411d39ef3617b120ffcabf87310e8425e45",
+      "modified": "2026-10-05T11:06:27.1760338Z",
+      "longLinesOver180": 3
+    },
+    {
+      "path": "src/ui/InlineEditorSmoke.cpp",
+      "lines": 94,
+      "bytes": 7258,
+      "sha256": "1a9a48f445f64b19df89dd45c6bf9c1c74b1640b8afbac912466201e462c5f3b",
+      "modified": "2026-10-01T20:14:29.3792351Z",
+      "longLinesOver180": 1
+    },
+    {
+      "path": "src/app/VectorIcons.h",
+      "lines": 94,
+      "bytes": 1587,
+      "sha256": "8ba19bd26ea7d9d81d32cfd42010c075fe1715f8e670714d09b428193e3e134c",
+      "modified": "2026-10-02T16:44:48.1369253Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/canvas/CanvasTextController.h",
+      "lines": 94,
+      "bytes": 3530,
+      "sha256": "3617467c2eabcd62fd9813985436ae9f1e27370a53c1a39c017f8b4a38fa6d08",
+      "modified": "2026-10-06T05:39:41.1047054Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/Batch3DExecutionService.h",
+      "lines": 92,
+      "bytes": 2889,
+      "sha256": "98aa1a4a65e773a4643a354ea6754853d6bebd88cd8d90f4f44d525c09763ef4",
+      "modified": "2026-10-05T17:06:47.2871759Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/rendering/ImageRenderer.h",
+      "lines": 92,
+      "bytes": 3958,
+      "sha256": "f841b4e4ba595db9eba43d0b5ce53dc6f1f5fb0d237b5d53a2ceffbb2dc698bd",
+      "modified": "2026-10-05T00:07:28.2556032Z",
+      "longLinesOver180": 2
+    },
+    {
+      "path": "src/rendering/TextureManager.h",
+      "lines": 92,
+      "bytes": 2772,
+      "sha256": "3fc75d359c52ee4069eeb6fc0e5b5dce7100d128f98818d5021fe5c78576bbf6",
+      "modified": "2026-10-02T09:35:34.1777009Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/debug/BenchmarkGenerator.cpp",
+      "lines": 91,
+      "bytes": 3104,
+      "sha256": "3e1f7babbe49fe43db51df95cfc21e1b973478ef2dab3beee757bba679a78b7a",
+      "modified": "2026-10-01T15:39:53.3404073Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/ImageViewerModal.h",
+      "lines": 89,
+      "bytes": 2263,
+      "sha256": "622cbe92cd913d114e14e71f5d4b74b140cad9b6e6b0c262d6b3b81cef316b1c",
+      "modified": "2026-10-05T10:32:25.8587235Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/canvas/CanvasScene.h",
+      "lines": 88,
+      "bytes": 3427,
+      "sha256": "526cf662af111681cbf565b32752ffc3d181f60cd448792b2a7b846a67e10f54",
+      "modified": "2026-10-04T21:20:56.2245676Z",
+      "longLinesOver180": 1
+    },
+    {
+      "path": "src/ui/NodeHeaderSmoke.cpp",
+      "lines": 87,
+      "bytes": 6403,
+      "sha256": "c5ba77bd926425360019cac53c579441f2a89ec3709229e36664425588e8ddcf",
+      "modified": "2026-10-01T20:14:28.7593130Z",
+      "longLinesOver180": 1
+    },
+    {
+      "path": "src/canvas/CanvasCamera.h",
+      "lines": 87,
+      "bytes": 2552,
+      "sha256": "95ed4371ff7cdadf9a14fab8530b203f021246de4e32583ebf885d573d6a0c43",
+      "modified": "2026-10-02T10:20:05.6559271Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/DebugConsolePanel.h",
+      "lines": 81,
+      "bytes": 2016,
+      "sha256": "d00303c0e05d15d0fab714e7df1cfad206775fbc8e9df1ab117cbe58dd8b45c5",
+      "modified": "2026-10-03T07:53:18.1395441Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/ViewControlsBar.h",
+      "lines": 80,
+      "bytes": 2173,
+      "sha256": "17873e286cc5a04788458397d6b8d4a0b835b6bdbb500d209000c848c1c93471",
+      "modified": "2026-10-02T18:22:24.8126166Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/ui/NodeTextOverlay.cpp",
+      "lines": 79,
+      "bytes": 4868,
+      "sha256": "269345a36ab585aad86491bba32c896d6490d3ccb9c8d9a28afb3f0c1cf23e31",
+      "modified": "2026-10-01T20:01:44.9877397Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/GlbModelLoader.h",
+      "lines": 79,
+      "bytes": 1885,
+      "sha256": "7c9e888b4049e62d21ed64fa56ba9c1c4a4372c11a815f40f05f051bac5191f7",
+      "modified": "2026-10-05T14:49:34.1182082Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/BatchImageService.h",
+      "lines": 78,
+      "bytes": 3217,
+      "sha256": "98d1877a27bce03eb81d641475851a8f1da3e2b2021e3660a31f549ad3613160",
+      "modified": "2026-10-05T02:20:42.5291468Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/commands/EntityCommands.cpp",
+      "lines": 77,
+      "bytes": 2148,
+      "sha256": "2c947cebc7b3c0e341674ea33d8f213994c2ddc37588ff409974a052f7550fff",
+      "modified": "2026-10-01T15:39:34.6654313Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/HistoryModal.h",
+      "lines": 74,
+      "bytes": 1735,
+      "sha256": "a06f2751924e3f4581bf0777ba667d26bd1e5b3c3522224ceae222af3973ff80",
+      "modified": "2026-10-05T16:56:20.2297393Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/BottomMediaDock.h",
+      "lines": 74,
+      "bytes": 1706,
+      "sha256": "9f747a9da6e3033bd71155eb9d83321fd59e4ffcb39c7132701e7799f5c98894",
+      "modified": "2026-10-01T20:10:37.8051607Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/canvas/CanvasEntity.h",
+      "lines": 74,
+      "bytes": 2019,
+      "sha256": "fedf9b0cb4551791419b5c1a18e8bf00c631cef20782b56e7f7b43a477950f83",
+      "modified": "2026-10-01T19:57:08.3468289Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/CatalogModal.h",
+      "lines": 73,
+      "bytes": 1724,
+      "sha256": "0b9c99b719ddc295b4f78f7adc7a059626a578f3fdafeadab09036c98f46cdc2",
+      "modified": "2026-10-01T20:03:57.2880212Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/document/ReactDocument.h",
+      "lines": 72,
+      "bytes": 2852,
+      "sha256": "7dcca70953c82da8145642262653ff1e1d3eeb06d0bdc10d48b9a83c841a5962",
+      "modified": "2026-10-01T18:03:52.6101132Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/debug/PerformanceOverlay.cpp",
+      "lines": 72,
+      "bytes": 2592,
+      "sha256": "714f6a54a0cc36a140d2defb16f04f5fffabb8ef138177ff18032abf4eb5c504",
+      "modified": "2026-10-02T09:00:51.7919222Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/core/chat/ChatNodeState.h",
+      "lines": 70,
+      "bytes": 1911,
+      "sha256": "13fb0d66cee65574c8f3e60ae158c1759f5b2e99b1344e34fb84f05c55a2bacc",
+      "modified": "2026-10-05T09:30:38.1498479Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/rendering/ConnectionRenderer.h",
+      "lines": 68,
+      "bytes": 1933,
+      "sha256": "52861322190f91060d81aa11fba2df710cca842b97b1db2a4edf128c7415e59f",
+      "modified": "2026-10-02T18:28:17.9910331Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/canvas/NodePort.h",
+      "lines": 68,
+      "bytes": 2568,
+      "sha256": "c278ff3cd67471e8349116e8afd2f120fb25d37414b4c99ce5a2fa7afb76b70c",
+      "modified": "2026-10-05T14:50:12.2556247Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/serialization/NativeFormat.h",
+      "lines": 67,
+      "bytes": 4189,
+      "sha256": "db9cac2369d1d9ed842fb0474069948536788c1e3c71376cd0eff0f9f1ae5444",
+      "modified": "2026-10-01T19:20:42.7496322Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/commands/CommandHistory.cpp",
+      "lines": 67,
+      "bytes": 1417,
+      "sha256": "3365085a59f81c938e89aaaa839c2fd1bcb46d2aa9f791983e00d830e182fd72",
+      "modified": "2026-10-01T15:39:26.4342459Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/rendering/NodeUiRenderer.h",
+      "lines": 67,
+      "bytes": 1850,
+      "sha256": "d7105d97c5dac9f6e4b6fdc3fbb21a70b760a458f764fdbbec8b1a94ecbb5426",
+      "modified": "2026-10-05T01:07:16.0432025Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/document/ProjectWorkspace.h",
+      "lines": 67,
+      "bytes": 2814,
+      "sha256": "60759fdc83175cd63ebfb2ab01d93c7d7e17863232045cdd4f924c665dbfa365",
+      "modified": "2026-10-01T20:09:33.6439412Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/LogService.cpp",
+      "lines": 66,
+      "bytes": 1818,
+      "sha256": "b5e4986d84cc290b049d69cb40c9def2fa1b2967aa99d43e950df5ae9461ade0",
+      "modified": "2026-10-03T07:49:14.2018695Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/canvas/ConnectionEntity.h",
+      "lines": 65,
+      "bytes": 1848,
+      "sha256": "fe30aa9b90ee98da4dfc37c0cc15651971535cc706af3515124b86e9d4c989ba",
+      "modified": "2026-10-01T16:02:24.8340116Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/ComfyClient.h",
+      "lines": 64,
+      "bytes": 2535,
+      "sha256": "045f4ba82ffc1c07d3f3cd31250e5fac9822d5fbe0da36cc778b31b5d9f73700",
+      "modified": "2026-10-05T09:08:56.9366404Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/PromptLibrary.cpp",
+      "lines": 64,
+      "bytes": 6853,
+      "sha256": "3ac0203c1e73f3b824ee5a6d4e232f8b2518483b4ecc04fa3b39d65e9a3ac5d4",
+      "modified": "2026-10-04T23:08:47.7420162Z",
+      "longLinesOver180": 16
+    },
+    {
+      "path": "src/services/ImageExecutionService.cpp",
+      "lines": 63,
+      "bytes": 5049,
+      "sha256": "ae625a593972b2e212f2b3b312468f03106d78daf4f0aeea818c1b10875ee1a5",
+      "modified": "2026-10-05T11:31:42.9397569Z",
+      "longLinesOver180": 1
+    },
+    {
+      "path": "src/services/GenerationQueue.h",
+      "lines": 63,
+      "bytes": 2440,
+      "sha256": "fffba341333bceca217e7262f99f2f9d8e158781537d31da7037f2e89df3612a",
+      "modified": "2026-10-05T11:31:42.9382450Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/LeftToolsPanel.h",
+      "lines": 63,
+      "bytes": 1438,
+      "sha256": "4fafb5f453c1b5267e26fae816f3a67aba0cbd91a23c6d5098697a7ba0f37837",
+      "modified": "2026-10-02T17:07:10.5586953Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/GraphExecutionEngine.h",
+      "lines": 60,
+      "bytes": 2151,
+      "sha256": "ad2f4a3cade0dc15fcb79d248343bf4c59cc87565785f9c4e0339003b339f54e",
+      "modified": "2026-10-05T02:53:04.6599435Z",
+      "longLinesOver180": 1
+    },
+    {
+      "path": "src/services/LogService.h",
+      "lines": 59,
+      "bytes": 1329,
+      "sha256": "cdac7b17feacdb812b0f4c6acd438c2e42fd97fae29e52c81c8a4f688fa0e482",
+      "modified": "2026-10-03T07:49:08.3581461Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/ImageInputService.cpp",
+      "lines": 59,
+      "bytes": 4156,
+      "sha256": "84fe830ee5d1fe7cfcde25df3a30d406c3d21a1082461fbb488be40684aa398d",
+      "modified": "2026-10-05T11:30:09.7478075Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/TabsBar.h",
+      "lines": 59,
+      "bytes": 1462,
+      "sha256": "1043ef8720fb719dbd3178664923195e94459796593c388e40161bc06733ddea",
+      "modified": "2026-10-04T21:32:10.5533853Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/ImageProcessing.cpp",
+      "lines": 57,
+      "bytes": 3176,
+      "sha256": "3bc6c63e35bf2ac201b7734df4c209ab3c60ff7b8263ea965f1908523f4ad972",
+      "modified": "2026-10-05T11:06:27.1760338Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/ThreeDViewerModal.h",
+      "lines": 56,
+      "bytes": 1221,
+      "sha256": "5d211e1844dd0bf1c7122f4a53432e2a35173e66628914f67dd081aa0d8f36a2",
+      "modified": "2026-10-05T00:46:28.0294176Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/TaskQueueModal.h",
+      "lines": 55,
+      "bytes": 1123,
+      "sha256": "0e548d27278f872a91cdd2e72e8e390da21098273e616a49882bf0ba1b469d76",
+      "modified": "2026-10-04T21:25:26.0021976Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/commands/EntityCommands.h",
+      "lines": 55,
+      "bytes": 1468,
+      "sha256": "829576a2bbde9b5d7b927e83f35175b892d8679968e1825886cf3b6c2ed1f799",
+      "modified": "2026-10-01T15:39:31.3086634Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/GeminiChatService.h",
+      "lines": 55,
+      "bytes": 1389,
+      "sha256": "f14e9c7adc8d389208323ec195757dbf298ea2316391efe06ec08706ce81f0c7",
+      "modified": "2026-10-05T09:31:00.5236043Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/canvas/ImageEntity.h",
+      "lines": 54,
+      "bytes": 1780,
+      "sha256": "3dabf7fa0f8789e6d34fdcbe4cfd4b7112f175f60af531e408e7dcefd143d53f",
+      "modified": "2026-10-01T15:37:17.9509733Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "tests/GenerationQueueTests.cpp",
+      "lines": 54,
+      "bytes": 3536,
+      "sha256": "2632bab5be7fe5309df86e0c19399aade14cf67f9f78116c7010181995140a0f",
+      "modified": "2026-10-05T11:32:25.2309373Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/canvas/SpatialIndex.h",
+      "lines": 54,
+      "bytes": 1461,
+      "sha256": "e2b746c20c55d9eaa92ca5e7c3aca69b15e76a3e6494da72c428e31720c562e6",
+      "modified": "2026-10-01T15:37:25.7111527Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/rendering/D3D11Device.h",
+      "lines": 54,
+      "bytes": 1714,
+      "sha256": "82da075fab2a94f258ce7e28bd675be551088bb124da91200cad8ef9e9ba9240",
+      "modified": "2026-10-01T15:37:48.4256580Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/serialization/SceneSerializer.h",
+      "lines": 53,
+      "bytes": 1414,
+      "sha256": "3c9f96efebcda9ca4834407729b82d4ed89acf23f6b382c00a2ba796e5a1aa8a",
+      "modified": "2026-10-05T01:22:04.5816167Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/canvas/NodeFactory.h",
+      "lines": 51,
+      "bytes": 3533,
+      "sha256": "0e1a742512440459cbe1203faaa4099221ea1469b477426ccd78e8f6cceb6d79",
+      "modified": "2026-10-05T15:06:22.5073814Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/ImageLoader.h",
+      "lines": 50,
+      "bytes": 1364,
+      "sha256": "1f521dc9dcdb1a2ebdd2d91d875c39c0839481297450726e1b2dbaac10bc543c",
+      "modified": "2026-10-01T15:38:59.0529023Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "tests/ImageExecutionTests.cpp",
+      "lines": 50,
+      "bytes": 5554,
+      "sha256": "a71e97c23600df807149743e098c72b186a31e5b872a6b8bb2232b2b5e6f9d64",
+      "modified": "2026-10-05T11:32:25.2299368Z",
+      "longLinesOver180": 6
+    },
+    {
+      "path": "src/core/execution/ImageRequest.h",
+      "lines": 49,
+      "bytes": 2723,
+      "sha256": "d5d88c28f7ee94e976bcdb7bf57eb8634726e502a84a28948912e59842cc0ed7",
+      "modified": "2026-10-05T11:31:42.9382450Z",
+      "longLinesOver180": 1
+    },
+    {
+      "path": "src/app/QuickSearchOverlay.h",
+      "lines": 49,
+      "bytes": 1103,
+      "sha256": "78eb9a4ab5f445871d6be126da666b7d95a36d006d52a9f96442a7fdf260c7df",
+      "modified": "2026-10-01T20:10:25.4058186Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/canvas/CanvasTextDocument.h",
+      "lines": 49,
+      "bytes": 1374,
+      "sha256": "c448587bac82c8647e8e2639ede381969aa787f7bde053fa9f25e4dd2240da9e",
+      "modified": "2026-10-05T00:15:05.1901164Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/FrameExport.cpp",
+      "lines": 49,
+      "bytes": 4763,
+      "sha256": "3ef2ead4dde5220a2b216b028d06dc5835d08e195e7619e197aa836f3daa9eaa",
+      "modified": "2026-10-04T23:11:40.6334170Z",
+      "longLinesOver180": 7
+    },
+    {
+      "path": "src/app/ApiKeyDialog.h",
+      "lines": 48,
+      "bytes": 939,
+      "sha256": "017a22381913a4c05b72423d024bcbbc2a218ca68e7809c04a7f0cc82331296f",
+      "modified": "2026-10-02T08:27:34.6012199Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/AudioService.cpp",
+      "lines": 48,
+      "bytes": 1267,
+      "sha256": "1d28fdcb8c9d1e08881fa916ceefac2d44bb4b09d48eefef6b87978bf4501a5c",
+      "modified": "2026-10-01T20:17:34.0878018Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/WelcomeScreenDialog.h",
+      "lines": 47,
+      "bytes": 1050,
+      "sha256": "8b94f2b2e14513913b32ebbc98a80ac6887be2e297dadbdb18a8963756eac606",
+      "modified": "2026-10-01T19:29:31.3597347Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/canvas/NodeLayout.h",
+      "lines": 42,
+      "bytes": 1307,
+      "sha256": "a040d074ee0457fdd0e05cdf79d955449a8393c9f7ce7788657c12a0a069e95d",
+      "modified": "2026-10-05T00:06:22.5695574Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/main.cpp",
+      "lines": 42,
+      "bytes": 1270,
+      "sha256": "a50193e52f27bbb500409cac34cf2fe578d1a7d4266cad38ede35c5683b121a2",
+      "modified": "2026-10-06T04:43:15.3440949Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/commands/ConnectionCommands.h",
+      "lines": 42,
+      "bytes": 1041,
+      "sha256": "667b4f8a684ab80f70ddc4dbbd82b4ea980d8e3d06a19becdf2211e4476396be",
+      "modified": "2026-10-01T16:03:46.0223394Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/Application.h",
+      "lines": 41,
+      "bytes": 1089,
+      "sha256": "585986b40402a625731997ab04c0be1ce7bea516162e67dcb15ca30047f1f959",
+      "modified": "2026-10-04T21:32:56.2522546Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/commands/ConnectionCommands.cpp",
+      "lines": 41,
+      "bytes": 991,
+      "sha256": "4ea34c748db58a4f96c31f7e297f22551331e558138f84fe7ef92bcfd1877bc6",
+      "modified": "2026-10-01T16:03:49.5959423Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/ui/NodeHeaderOverlay.h",
+      "lines": 40,
+      "bytes": 1391,
+      "sha256": "395fda501baf3ef4cde31726b8e836a2529607f4d1de3cb7be0454a34ac12304",
+      "modified": "2026-10-01T20:10:53.1234564Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/commands/EditorSettingsCommand.h",
+      "lines": 38,
+      "bytes": 2781,
+      "sha256": "82a58be2f9e292a4339043498dd953f6abd2687e02de5a6aa3efbd07c799083a",
+      "modified": "2026-10-04T23:11:40.6299116Z",
+      "longLinesOver180": 4
+    },
+    {
+      "path": "src/app/PromptLibraryDialog.cpp",
+      "lines": 37,
+      "bytes": 5807,
+      "sha256": "9cd89dd04e4f3a93bd0bc7cb5ee1947669630c037e7996903f0a773c288883dc",
+      "modified": "2026-10-04T23:08:47.7420162Z",
+      "longLinesOver180": 14
+    },
+    {
+      "path": "src/services/AudioService.h",
+      "lines": 36,
+      "bytes": 642,
+      "sha256": "9d6885b176f78cbb3a03d1cc072c73396aef4485ce35509762ed8020480f6dba",
+      "modified": "2026-10-01T20:17:30.9749062Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/ComfyImageProvider.h",
+      "lines": 36,
+      "bytes": 1837,
+      "sha256": "3645a18d6bc8e73f05ac8e6266600afabeaa7020921f7e48778f849cf33a7d30",
+      "modified": "2026-10-05T09:11:02.9958688Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/canvas/EditorCanvasPaging.h",
+      "lines": 36,
+      "bytes": 2753,
+      "sha256": "4a68bfed3af35248f9d96d95a8fbec2083e14bf288e233b84232194d8e64fd63",
+      "modified": "2026-10-04T22:40:22.0558322Z",
+      "longLinesOver180": 1
+    },
+    {
+      "path": "src/services/ThumbnailCache.h",
+      "lines": 34,
+      "bytes": 938,
+      "sha256": "3c593e1988f83b1ec413d672919891ca19e7a8cdf0d5f8ba4966d49f0b467fab",
+      "modified": "2026-10-05T17:01:40.8703188Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/HelpModal.h",
+      "lines": 34,
+      "bytes": 788,
+      "sha256": "ba8e11fad1f5b6207df250584381db5820e15265d7992db35dcf7ee545b10d75",
+      "modified": "2026-10-02T08:26:33.0193233Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/commands/CommandHistory.h",
+      "lines": 33,
+      "bytes": 728,
+      "sha256": "bd2f75aa8ebc357f8eb44364e0f23676185c0e1158a18712b37131024e21fae0",
+      "modified": "2026-10-01T15:39:23.3610438Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/ImageExecutionService.h",
+      "lines": 33,
+      "bytes": 1957,
+      "sha256": "de9fde3be77213f71616570f5fa5e9a90454ee131e183ab5cf53288c0d3c644c",
+      "modified": "2026-10-05T09:11:02.9933631Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/commands/NodeHeaderCommands.h",
+      "lines": 33,
+      "bytes": 1280,
+      "sha256": "0ea7a9c517d423c111f1eba29b54611e844c63a7996748c074ffc9675797a622",
+      "modified": "2026-10-01T20:09:31.5965239Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/ClipboardService.h",
+      "lines": 32,
+      "bytes": 524,
+      "sha256": "68a5bf457735cf02283668039e6534b1b590cedef8c33f09b28d53ba3937dd9d",
+      "modified": "2026-10-01T15:39:07.7244322Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/core/execution/PortValue.h",
+      "lines": 32,
+      "bytes": 1476,
+      "sha256": "2fe5e41d5355cd37a7bb9343db1eb974043fe1ad495f47438b91c93e002c0d9a",
+      "modified": "2026-10-05T02:33:23.7531871Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/core/assets/AssetStore.cpp",
+      "lines": 31,
+      "bytes": 1882,
+      "sha256": "61e8a08177c762040686a915a10ea5d114e4f496b1a58c4151e16d09736cbf21",
+      "modified": "2026-10-05T02:33:23.7531871Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/StatisticsModal.h",
+      "lines": 31,
+      "bytes": 808,
+      "sha256": "c589757952e56480ff9ec6e05e0b672bdeac4467378e7fdfff4775807f44ecfd",
+      "modified": "2026-10-01T20:04:25.6814727Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/ImageEditorSettingsDialog.h",
+      "lines": 30,
+      "bytes": 1253,
+      "sha256": "5cf9fa54e284231cdc0a044cb0405d6e4bccbc34755b24ce338dc15651aa5b9f",
+      "modified": "2026-10-04T23:02:50.9431761Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/canvas/ImageEntity.cpp",
+      "lines": 29,
+      "bytes": 902,
+      "sha256": "bc2fe20df393bc4164c329fd9e1feadc4de1ff8ae4ab7668868e44e446ac6940",
+      "modified": "2026-10-01T15:37:21.5517364Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/PromptLibrary.h",
+      "lines": 29,
+      "bytes": 1123,
+      "sha256": "a4fe685820120054a99adbeffe17fb0612a97bbee656800b3c1ea61ad1b6e8a4",
+      "modified": "2026-10-04T23:08:47.7420162Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/ImageRecipeRestore.h",
+      "lines": 28,
+      "bytes": 2820,
+      "sha256": "3faa9925bb3cb019e79f9b5f7de68c4ac29f53c8eb4fe146bce7678984085597",
+      "modified": "2026-10-05T16:56:20.2312423Z",
+      "longLinesOver180": 4
+    },
+    {
+      "path": "src/commands/BatchPrepareSettingsCommand.h",
+      "lines": 25,
+      "bytes": 1777,
+      "sha256": "8cd757c43aed066175648ca3060cf24dbe8a358a5d1235d9cc70b9eb3281a16e",
+      "modified": "2026-10-05T17:12:54.2180886Z",
+      "longLinesOver180": 2
+    },
+    {
+      "path": "src/services/ComfyWorkflow.h",
+      "lines": 25,
+      "bytes": 1227,
+      "sha256": "8f6f59b51c9c3d4d76bd9221e089744d1071d6a40d049ffc11abbd667622c70d",
+      "modified": "2026-10-05T11:01:16.5540785Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/PreviewImageCache.cpp",
+      "lines": 23,
+      "bytes": 1294,
+      "sha256": "e611ca42e86d1e167ebc513de1c51e78fd5ca1a263136c1687acf7e6aeb02ea9",
+      "modified": "2026-10-04T22:41:58.1205287Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/debug/PerformanceOverlay.h",
+      "lines": 23,
+      "bytes": 522,
+      "sha256": "f0058a97c8a1975ac2821a9ee43faddb4ab13f123a697e5063f3a16f358eca11",
+      "modified": "2026-10-01T15:39:38.1001144Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/ui/NodeTextOverlay.h",
+      "lines": 23,
+      "bytes": 712,
+      "sha256": "a31f2c009a6d264ce8351cc8ae40816e75bcbcdc67dc4c18b7a0ad751ff83362",
+      "modified": "2026-10-01T19:54:33.5315455Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/core/assets/AssetStore.h",
+      "lines": 22,
+      "bytes": 579,
+      "sha256": "607b8c4cccf35a4e9a2886a8bb469728ecb02abc91e62d29895df3c8c87d9fc2",
+      "modified": "2026-10-05T02:33:23.7516828Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/debug/BenchmarkGenerator.h",
+      "lines": 21,
+      "bytes": 405,
+      "sha256": "48df58362c29c15a1960bab2cadd8362c845a1bd41c91850bac4ce2ac376f21b",
+      "modified": "2026-10-01T15:39:49.0876377Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/app/PromptLibraryDialog.h",
+      "lines": 20,
+      "bytes": 662,
+      "sha256": "ad78ed4130be613653fb8ab8ad20dd66869dd265f6b00a688f6bd282ff91d700",
+      "modified": "2026-10-04T23:05:15.9807671Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/PreviewImageCache.h",
+      "lines": 19,
+      "bytes": 547,
+      "sha256": "68ae3818298cee0b3534a61fb84dffef346edcf118f0f49dd2087d885d586456",
+      "modified": "2026-10-04T22:41:58.1205287Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/commands/ICommand.h",
+      "lines": 18,
+      "bytes": 290,
+      "sha256": "9c1bb6a9934b0854510b96f0b1d7c2eafd0669b546f38424a3de5db7e2f14218",
+      "modified": "2026-10-01T15:39:14.5822468Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/commands/EditNodeTextCommand.h",
+      "lines": 18,
+      "bytes": 647,
+      "sha256": "670e45244389789d8b81f7870f00ecd35cd9c42eecebf6bf8b481ca517c7f760",
+      "modified": "2026-10-01T19:30:35.4726040Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/ImageProviders.cpp",
+      "lines": 16,
+      "bytes": 826,
+      "sha256": "511ae6d46175e90e47b46e585985cc93efd95c77d403f030269255cb0326c74a",
+      "modified": "2026-10-05T08:53:52.2379498Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/ImageEditorPlan.h",
+      "lines": 13,
+      "bytes": 444,
+      "sha256": "f64dc9d15a75cab552ba25cdbca47b31805cc566d1d7a2f1799acb51a0906de4",
+      "modified": "2026-10-05T02:44:27.1947825Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/core/execution/ImageExecutionPlan.h",
+      "lines": 12,
+      "bytes": 366,
+      "sha256": "d1b04b54bc3872148ab892aa6d6d274b2f87540ba5bde4e3d895749ca42d04b2",
+      "modified": "2026-10-05T02:44:27.1937813Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/ImageProcessing.h",
+      "lines": 12,
+      "bytes": 403,
+      "sha256": "d488f8c9180404a651ace9a54bf6012cf5aefa700c0a2af5d1bf726e6b9e1ccb",
+      "modified": "2026-10-05T02:20:42.5280906Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/ImageInputService.h",
+      "lines": 11,
+      "bytes": 396,
+      "sha256": "94c0b84651f7aca45d0c9b94e220b185e7ff35f3521483cc116e01d2f54267af",
+      "modified": "2026-10-05T11:19:04.7075914Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/services/FrameExport.h",
+      "lines": 11,
+      "bytes": 482,
+      "sha256": "8df4219c4d20131df636de510926d8ce0858a71086aa6efa0881e5bbf40d0912",
+      "modified": "2026-10-04T23:08:47.7940995Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/canvas/CanvasEntity.cpp",
+      "lines": 9,
+      "bytes": 198,
+      "sha256": "3bb5626aa7c24a2389e5e44c9ad56fbb97b72bad62a070410dfd9352aefaee3f",
+      "modified": "2026-10-01T15:37:14.5763916Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/ui/NodeHeaderSmoke.h",
+      "lines": 3,
+      "bytes": 137,
+      "sha256": "62c490222f2352cfe23a09adc0772d2af317e74ed86df8c14b9f6118bbdbd51f",
+      "modified": "2026-10-01T20:14:28.1502031Z",
+      "longLinesOver180": 0
+    },
+    {
+      "path": "src/ui/InlineEditorSmoke.h",
+      "lines": 3,
+      "bytes": 141,
+      "sha256": "70951b8e38a3d7946c74ae2a51670add82f451b94fd3ebcf2c899387ae181587",
+      "modified": "2026-10-01T19:57:48.5214335Z",
+      "longLinesOver180": 0
+    }
+  ]
+}

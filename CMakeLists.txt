@@ -20,7 +20,34 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network Svg)
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
+set(NODE_UI_RENDERING_SOURCES
+    src/rendering/NodeUiRenderer.h
+    src/rendering/NodeUiRenderer.cpp
+    src/rendering/nodes/BasicNodePainter.cpp
+    src/rendering/nodes/BatchPrepareNodePainter.cpp
+    src/rendering/nodes/ChatNodePainter.cpp
+    src/rendering/nodes/ComfyNodePainter.cpp
+    src/rendering/nodes/ImageEditorNodePainter.cpp
+    src/rendering/nodes/ImageInputNodePainter.cpp
+    src/rendering/nodes/ImagePreviewNodePainter.cpp
+    src/rendering/nodes/NodeChromePainter.cpp
+    src/rendering/nodes/NodePaintContext.h
+    src/rendering/nodes/NodePainters.h
+    src/rendering/nodes/NodePaintPrimitives.cpp
+    src/rendering/nodes/NodePaintPrimitives.h
+    src/rendering/nodes/SequenceNodePainter.cpp
+    src/rendering/nodes/TextNodePainter.cpp
+    src/rendering/nodes/ThreeDNodePainter.cpp
+)
+
+set(IMAGE_EDITOR_MODAL_SOURCES
+    src/app/ImageEditorModal.h src/app/ImageEditorModal.cpp
+    src/app/ColorPickerWidget.h src/app/ColorPickerWidget.cpp
+    src/app/MaskPaintCanvas.h src/app/MaskPaintCanvas.cpp
+)
+
 set(SOURCES
+    ${NODE_UI_RENDERING_SOURCES}
     ${IMAGE_EXECUTION_SOURCES}
     ${COMFY_PROVIDER_SOURCES}
     resources.qrc
@@ -72,8 +99,7 @@ set(SOURCES
     src/services/GlbModelLoader.cpp
     src/app/ImageEditorSettingsDialog.h
     src/app/ImageEditorSettingsDialog.cpp
-    src/app/ImageEditorModal.h
-    src/app/ImageEditorModal.cpp
+    ${IMAGE_EDITOR_MODAL_SOURCES}
     src/app/ThreeDViewerModal.h
     src/app/ThreeDViewerModal.cpp
     src/app/ComfyWorkflowModal.h
@@ -112,6 +138,8 @@ set(SOURCES
     src/canvas/CanvasTextDocument.cpp
     src/canvas/CanvasTextController.h
     src/canvas/CanvasTextController.cpp
+    src/canvas/CanvasSelectionActions.h
+    src/canvas/CanvasSelectionActions.cpp
     src/canvas/CanvasWidget.h
     src/canvas/CanvasWidget.cpp
     src/rendering/D3D11Device.h
@@ -124,8 +152,6 @@ set(SOURCES
     src/rendering/ImageRenderer.cpp
     src/rendering/ConnectionRenderer.h
     src/rendering/ConnectionRenderer.cpp
-    src/rendering/NodeUiRenderer.h
-    src/rendering/NodeUiRenderer.cpp
     src/services/GeminiClient.h
     src/core/execution/ImageRequest.h
     src/core/execution/PortValue.h
@@ -200,6 +226,40 @@ if(MSVC)
 endif()
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(CanvasSelectionTests tests/CanvasSelectionTests.cpp
+        src/canvas/CanvasSelectionActions.cpp src/canvas/CanvasEntity.cpp
+        src/canvas/ImageEntity.cpp src/canvas/NodeEntity.cpp src/canvas/CanvasScene.cpp
+        src/canvas/SpatialIndex.cpp src/commands/CommandHistory.cpp src/commands/EntityCommands.cpp)
+    target_include_directories(CanvasSelectionTests PRIVATE src)
+    target_link_libraries(CanvasSelectionTests PRIVATE Qt6::Core Qt6::Gui)
+    if(MSVC)
+        target_compile_options(CanvasSelectionTests PRIVATE /utf-8)
+        target_compile_definitions(CanvasSelectionTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    endif()
+    add_test(NAME canvas_selection_actions COMMAND CanvasSelectionTests)
+    set_tests_properties(canvas_selection_actions PROPERTIES TIMEOUT 30
+        ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_executable(NodeRenderingTests tests/NodeRenderingTests.cpp
+        ${NODE_UI_RENDERING_SOURCES} src/rendering/TextureManager.cpp
+        src/services/PreviewImageCache.cpp src/services/GlbModelLoader.cpp
+        src/canvas/NodeLayout.cpp src/canvas/CanvasTextDocument.cpp
+        src/canvas/CanvasTextController.cpp src/canvas/CanvasTextController.h
+        src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp src/canvas/NodeEntity.cpp
+        src/canvas/NodeFactory.cpp src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
+        src/canvas/SpatialIndex.cpp
+        src/core/chat/ChatNodeState.cpp src/core/text/TextNodeStates.cpp
+        src/core/sequence/SequenceNodeStates.cpp src/core/batch/BatchPrepareNodeState.cpp)
+    target_include_directories(NodeRenderingTests PRIVATE src)
+    target_compile_definitions(NodeRenderingTests PRIVATE PM_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(NodeRenderingTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets d3d11)
+    if(MSVC)
+        target_compile_options(NodeRenderingTests PRIVATE /utf-8)
+        target_compile_definitions(NodeRenderingTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    endif()
+    add_test(NAME node_rendering_pixel_contracts COMMAND NodeRenderingTests --compare
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/node-rendering-baseline.json")
+    set_tests_properties(node_rendering_pixel_contracts PROPERTIES TIMEOUT 120
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=D:/Qt/6.8.2/msvc2022_64/plugins/platforms;QT_FONT_DPI=96;PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
     add_executable(ImageExecutionTests tests/ImageExecutionTests.cpp src/services/ImageExecutionService.cpp src/services/GenerationQueue.cpp src/services/GenerationQueue.h)
     target_include_directories(ImageExecutionTests PRIVATE src)
     target_link_libraries(ImageExecutionTests PRIVATE Qt6::Core)
@@ -237,7 +297,7 @@ if(BUILD_TESTING)
         src/app/ImageViewerModal.cpp src/app/ImageViewerModal.h
         src/app/ImageEditorSettingsDialog.cpp src/app/ImageEditorSettingsDialog.h
         src/app/PromptLibraryDialog.cpp src/app/PromptLibraryDialog.h
-        src/app/ImageEditorModal.cpp src/app/ImageEditorModal.h
+        ${IMAGE_EDITOR_MODAL_SOURCES}
         src/app/ThreeDViewerModal.cpp src/app/ThreeDViewerModal.h
         src/app/ComfyWorkflowModal.cpp src/app/ComfyWorkflowModal.h
         src/core/chat/ChatNodeState.h src/core/chat/ChatNodeState.cpp

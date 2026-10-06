@@ -14,6 +14,7 @@
 
 #include "CanvasCamera.h"
 #include "CanvasScene.h"
+#include "CanvasSelectionActions.h"
 #include "CanvasTextController.h"
 #include "NodeLayout.h"
 #include "../app/LeftToolsPanel.h"
@@ -44,16 +45,7 @@ public:
     const Canvas::CanvasCamera& getCamera() const { return m_camera; }
 
     Commands::CommandHistory& getCommandHistory() { return m_commandHistory; }
-    enum class NodeAlignMode {
-        Left,
-        CenterHorizontal,
-        Right,
-        Top,
-        CenterVertical,
-        Bottom,
-        DistributeHorizontally,
-        DistributeVertically
-    };
+    using NodeAlignMode = Canvas::NodeAlignMode;
 
     Canvas::CanvasTextController& getTextController() { return m_textController; }
     const Canvas::CanvasTextController& getTextController() const { return m_textController; }
