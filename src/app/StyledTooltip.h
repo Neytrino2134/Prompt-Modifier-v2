@@ -92,7 +92,6 @@ private:
 
     QGraphicsDropShadowEffect* m_shadowEffect{nullptr};
     QPropertyAnimation* m_fadeAnim{nullptr};
-    QTimer m_delayTimer;
     QTimer m_autoDismissTimer;
 
     QPoint m_targetAnchor;
@@ -103,7 +102,7 @@ private:
     QPointer<QWidget> m_targetWidget;
 
     bool m_isFadingOut{false};
-    qint64 m_lastDismissTime{0};
+    bool m_isDisplaying{false};
 };
 
 } // namespace UI

@@ -199,6 +199,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     // 1. Top Mini Pill Switcher
     m_topPillWidget = new QWidget(parent);
     m_topPillWidget->setObjectName("TopPillWidget");
+    m_topPillWidget->setProperty("tooltipPlacement", "Top");
     m_topPillWidget->setAttribute(Qt::WA_StyledBackground, true);
     m_topPillWidget->setStyleSheet(
         "QWidget#TopPillWidget {"
@@ -351,6 +352,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     // 2. Main Dock Widget
     m_mainDockWidget = new QWidget(parent);
     m_mainDockWidget->setObjectName("MainDockWidget");
+    m_mainDockWidget->setProperty("tooltipPlacement", "Top");
     m_mainDockWidget->setAttribute(Qt::WA_StyledBackground, true);
     m_mainDockWidget->setStyleSheet(
         "QWidget#MainDockWidget {"

@@ -228,18 +228,21 @@ void AppHeader::createRow1Titlebar() {
     // Window controls
     m_minBtn = new QPushButton(m_row1Widget);
     m_minBtn->setFixedSize(28, 28);
+    m_minBtn->setToolTip("Minimize Window");
     m_minBtn->setIcon(VectorIcons::get(IconType::WinMinimize, 14, "#94a3b8", "#ffffff", "#ffffff"));
     connect(m_minBtn, &QPushButton::clicked, this, &AppHeader::minimizeRequested);
     layout->addWidget(m_minBtn);
 
     m_maxBtn = new QPushButton(m_row1Widget);
     m_maxBtn->setFixedSize(28, 28);
+    m_maxBtn->setToolTip("Maximize / Restore Window");
     m_maxBtn->setIcon(VectorIcons::get(IconType::WinMaximize, 14, "#94a3b8", "#ffffff", "#ffffff"));
     connect(m_maxBtn, &QPushButton::clicked, this, &AppHeader::maximizeRequested);
     layout->addWidget(m_maxBtn);
 
     m_closeBtn = new QPushButton(m_row1Widget);
     m_closeBtn->setFixedSize(28, 28);
+    m_closeBtn->setToolTip("Close Application");
     m_closeBtn->setIcon(VectorIcons::get(IconType::WinClose, 14, "#94a3b8", "#ffffff", "#ffffff"));
     m_closeBtn->setStyleSheet(
         "QPushButton:hover { background: #e11d48; color: white; border-color: #e11d48; }");

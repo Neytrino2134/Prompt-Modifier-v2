@@ -14,6 +14,7 @@ LeftToolsPanel::LeftToolsPanel(QWidget* parent)
 void LeftToolsPanel::setupUi() {
     setAttribute(Qt::WA_StyledBackground, true);
     setObjectName("LeftToolsPanel");
+    setProperty("tooltipPlacement", "Left");
     setMouseTracking(true);
     setStyleSheet(
         "QWidget#LeftToolsPanel {"

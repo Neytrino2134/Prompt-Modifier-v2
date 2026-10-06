@@ -424,6 +424,15 @@ if(MSVC)
 endif()
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(TooltipTests tests/TooltipTests.cpp src/app/StyledTooltip.cpp src/app/StyledTooltip.h)
+    target_include_directories(TooltipTests PRIVATE src)
+    target_link_libraries(TooltipTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
+    if(MSVC)
+        target_compile_options(TooltipTests PRIVATE /utf-8)
+        target_compile_definitions(TooltipTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    endif()
+    add_test(NAME immediate_tooltip_placement COMMAND TooltipTests)
+    set_tests_properties(immediate_tooltip_placement PROPERTIES TIMEOUT 15 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=D:/Qt/6.8.2/msvc2022_64/plugins/platforms;PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
     add_executable(CanvasSelectionTests tests/CanvasSelectionTests.cpp
         src/canvas/CanvasSelectionActions.cpp src/canvas/CanvasEntity.cpp
         src/canvas/ImageEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES} src/canvas/CanvasScene.cpp

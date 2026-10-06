@@ -8,8 +8,8 @@
 #include <QEvent>
 #include <QHelpEvent>
 #include <QMouseEvent>
-#include <QDateTime>
 #include <QRegularExpression>
+#include <QScopedValueRollback>
 #include <algorithm>
 
 namespace UI {
@@ -51,11 +51,6 @@ StyledTooltip::StyledTooltip(QWidget* parent)
             QWidget::hide();
             m_isFadingOut = false;
         }
-    });
-
-    m_delayTimer.setSingleShot(true);
-    connect(&m_delayTimer, &QTimer::timeout, this, [this]() {
-        display(m_currentTitle, m_targetAnchor, m_targetPlacement, m_currentShortcut, m_currentDescription);
     });
 
     m_autoDismissTimer.setSingleShot(true);
@@ -201,8 +196,9 @@ void StyledTooltip::showTooltip(
         d = description;
     }
 
-    // If currently visible and displaying identical content, do not re-animate or reposition
-    if (inst->isVisible() && !inst->m_isFadingOut &&
+    // Keep a stationary tooltip, but move it when an identical label has a new anchor.
+    if (!inst->m_targetWidget && inst->m_targetAnchor == globalPos &&
+        inst->m_targetPlacement == placement && inst->isVisible() && !inst->m_isFadingOut &&
         inst->m_currentTitle == t &&
         inst->m_currentShortcut == s &&
         inst->m_currentDescription == d) {
@@ -217,14 +213,7 @@ void StyledTooltip::showTooltip(
     inst->m_targetAnchor = globalPos;
     inst->m_targetPlacement = placement;
 
-    // Fast chaining: if was visible recently (< 350ms) or is currently visible, show without delay
-    qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (inst->isVisible() || (now - inst->m_lastDismissTime < 350)) {
-        inst->m_delayTimer.stop();
-        inst->display(t, globalPos, placement, s, d);
-    } else {
-        inst->m_delayTimer.start(160);
-    }
+    inst->display(t, globalPos, placement, s, d);
 }
 
 void StyledTooltip::showForWidget(
@@ -247,7 +236,7 @@ void StyledTooltip::showForWidget(
     }
 
     // If currently showing for this widget and identical content, keep showing smoothly without restart
-    if (inst->m_targetWidget == widget && inst->isVisible() && !inst->m_isFadingOut &&
+    if (inst->m_targetWidget == widget && inst->m_targetPlacement == placement && inst->isVisible() && !inst->m_isFadingOut &&
         inst->m_currentTitle == t &&
         inst->m_currentShortcut == s &&
         inst->m_currentDescription == d) {
@@ -276,13 +265,7 @@ void StyledTooltip::showForWidget(
     inst->m_targetAnchor = anchor;
     inst->m_targetPlacement = placement;
 
-    qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (inst->isVisible() || (now - inst->m_lastDismissTime < 350)) {
-        inst->m_delayTimer.stop();
-        inst->display(t, anchor, placement, s, d);
-    } else {
-        inst->m_delayTimer.start(160);
-    }
+    inst->display(t, anchor, placement, s, d);
 }
 
 void StyledTooltip::hideTooltip() {
@@ -304,7 +287,8 @@ void StyledTooltip::display(
     const QString& shortcut,
     const QString& description
 ) {
-    m_delayTimer.stop();
+    if (m_isDisplaying) return;
+    QScopedValueRollback<bool> displaying(m_isDisplaying, true);
     m_isFadingOut = false;
 
     m_titleLabel->setText(text);
@@ -337,24 +321,19 @@ void StyledTooltip::display(
     move(targetPos);
 
     if (!isVisible()) {
-        setWindowOpacity(0.0);
+        setWindowOpacity(0.98);
         QWidget::show();
         QWidget::raise();
     }
 
     m_fadeAnim->stop();
-    m_fadeAnim->setDuration(120);
-    m_fadeAnim->setStartValue(windowOpacity());
-    m_fadeAnim->setEndValue(0.98);
-    m_fadeAnim->start();
+    setWindowOpacity(0.98);
 
     m_autoDismissTimer.start(8000);
 }
 
 void StyledTooltip::dismiss() {
-    m_delayTimer.stop();
     m_autoDismissTimer.stop();
-    m_lastDismissTime = QDateTime::currentMSecsSinceEpoch();
 
     if (!isVisible() || m_isFadingOut) {
         return;
@@ -389,11 +368,13 @@ QPoint StyledTooltip::calculatePosition(const QSize& tipSize, const QPoint& anch
     switch (placement) {
         case TooltipPlacement::Left: {
             targetX = anchor.x() - tw - cursorGapX;
+            if (targetX < screenGeom.left() + margin) targetX = anchor.x() + cursorGapX;
             targetY = anchor.y() - th / 2;
             break;
         }
         case TooltipPlacement::Right: {
             targetX = anchor.x() + cursorGapX;
+            if (targetX + tw > screenGeom.right() - margin) targetX = anchor.x() - tw - cursorGapX;
             targetY = anchor.y() - th / 2;
             break;
         }
@@ -401,12 +382,14 @@ QPoint StyledTooltip::calculatePosition(const QSize& tipSize, const QPoint& anch
         case TooltipPlacement::AboveCursor: {
             targetX = anchor.x() - tw / 2;
             targetY = anchor.y() - th - cursorGapY;
+            if (targetY < screenGeom.top() + margin) targetY = anchor.y() + cursorGapY + 8;
             break;
         }
         case TooltipPlacement::Bottom:
         case TooltipPlacement::BelowCursor: {
             targetX = anchor.x() - tw / 2;
             targetY = anchor.y() + cursorGapY + 8;
+            if (targetY + th > screenGeom.bottom() - margin) targetY = anchor.y() - th - cursorGapY;
             break;
         }
         case TooltipPlacement::Auto:
@@ -446,28 +429,29 @@ void StyledTooltip::paintEvent(QPaintEvent* event) {
 }
 
 bool StyledTooltip::eventFilter(QObject* watched, QEvent* event) {
+    if (m_isDisplaying) return QObject::eventFilter(watched, event);
     auto* widget = qobject_cast<QWidget*>(watched);
     if (!widget) {
         return QObject::eventFilter(watched, event);
     }
 
     switch (event->type()) {
+        case QEvent::Enter:
         case QEvent::ToolTip: {
-            QString tipText = widget->toolTip();
+            const QString tipText = widget->toolTip();
             if (!tipText.isEmpty()) {
                 TooltipPlacement place = TooltipPlacement::Auto;
-                if (widget->parentWidget() && widget->parentWidget()->objectName().contains("leftTools", Qt::CaseInsensitive)) {
-                    place = TooltipPlacement::Right;
-                } else if (widget->parentWidget() && widget->parentWidget()->objectName().contains("viewControls", Qt::CaseInsensitive)) {
-                    place = TooltipPlacement::Right;
-                } else if (widget->parentWidget() && widget->parentWidget()->objectName().contains("bottomNodeDock", Qt::CaseInsensitive)) {
-                    place = TooltipPlacement::Top;
-                } else if (widget->parentWidget() && widget->parentWidget()->objectName().contains("appHeader", Qt::CaseInsensitive)) {
-                    place = TooltipPlacement::BelowCursor;
+                for (auto* owner = widget; owner; owner = owner->parentWidget()) {
+                    const QString preference = owner->property("tooltipPlacement").toString();
+                    if (preference == "Left") place = TooltipPlacement::Left;
+                    else if (preference == "Right") place = TooltipPlacement::Right;
+                    else if (preference == "Top") place = TooltipPlacement::Top;
+                    else if (preference == "Bottom") place = TooltipPlacement::Bottom;
+                    else continue;
+                    break;
                 }
-
                 showForWidget(widget, tipText, place);
-                return true; // Suppress native default OS tooltip
+                if (event->type() == QEvent::ToolTip) return true;
             }
             break;
         }
@@ -479,11 +463,12 @@ bool StyledTooltip::eventFilter(QObject* watched, QEvent* event) {
             break;
         }
 
+        case QEvent::Hide:
         case QEvent::Leave: {
             if (m_targetWidget == widget) {
                 // Verify that the mouse cursor has truly left the widget geometry
                 QPoint localPos = widget->mapFromGlobal(QCursor::pos());
-                if (!widget->rect().contains(localPos)) {
+                if (event->type() == QEvent::Hide || !widget->rect().contains(localPos)) {
                     m_targetWidget = nullptr;
                     dismiss();
                 }

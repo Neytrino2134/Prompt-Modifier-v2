@@ -3,6 +3,11 @@
 namespace UI {
 
 void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
+    const auto globalAnchor = [this](float worldX, float worldY) {
+        const auto screen = m_camera.worldToScreen(worldX, worldY,
+                                                   static_cast<float>(width()), static_cast<float>(height()));
+        return mapToGlobal(QPoint(qRound(screen.x), qRound(screen.y)));
+    };
     float w = static_cast<float>(width());
     float h = static_cast<float>(height());
     Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()),
@@ -470,7 +475,9 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
                                       : (p->isConnected ? "Drag to Disconnect" : "Accepts " + typeStr);
                 StyledTooltip::showTooltip(
                     QString("%1: %2 (%3)").arg(dirStr, QString::fromStdString(p->name), typeStr),
-                    event->globalPosition().toPoint(), TooltipPlacement::AboveCursor, hintStr);
+                    globalAnchor(targetNode->getPortWorldPosition(hitPortId).x,
+                                 targetNode->getPortWorldPosition(hitPortId).y),
+                    TooltipPlacement::Top, hintStr);
             }
         }
 
@@ -597,6 +604,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
     // 3.5 Check Image Area & Floating Action Pill Hover
     Canvas::EntityId hitImageNodeId = 0;
     int hitImageBtn = -1;
+    QPoint imageButtonAnchor;
 
     if (hitEntity) {
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
@@ -649,6 +657,9 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
                         if (pillRect.contains(localX, localY)) {
                             int bIdx = static_cast<int>((localX - (pillX + 4.0f)) / 23.0f);
                             hitImageBtn = std::clamp(bIdx, 0, 2);
+                            imageButtonAnchor = globalAnchor(node->getBounds().x + pillX + 4.0f +
+                                                                 hitImageBtn * 23.0f + 11.5f,
+                                                             node->getBounds().y + pillY);
                             setCursor(Qt::PointingHandCursor);
                         } else {
                             setCursor(Qt::OpenHandCursor);
@@ -708,7 +719,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
     }
 
     if (hitImageBtn >= 0) {
-        QPoint gp = event->globalPosition().toPoint();
+        QPoint gp = imageButtonAnchor;
         switch (hitImageBtn) {
         case 0:
             StyledTooltip::showTooltip("Download Image", gp, TooltipPlacement::AboveCursor, "Save",
@@ -724,7 +735,11 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
             break;
         }
     } else if (hitHeaderBtn >= 0) {
-        QPoint gp = event->globalPosition().toPoint();
+        const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(hitHeaderNodeId));
+        const auto bounds = node->getBounds();
+        const float buttonX = hitHeaderBtn == 10 ? 21.0f : hitHeaderBtn == 11 ? 43.0f :
+                              bounds.width - 22.0f - hitHeaderBtn * 20.0f;
+        QPoint gp = globalAnchor(bounds.x + buttonX, bounds.y);
         switch (hitHeaderBtn) {
         case 10:
             StyledTooltip::showTooltip("Collapse / Expand Node", gp, TooltipPlacement::AboveCursor, "Click");

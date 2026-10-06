@@ -269,6 +269,7 @@ void ViewControlsBar::updateCollapseIcon() {
 }
 
 void ViewControlsBar::rebuildLayout() {
+    setProperty("tooltipPlacement", m_orientation == Qt::Vertical ? "Left" : "Top");
     // Delete existing layouts if present
     if (layout()) {
         delete layout();

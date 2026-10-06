@@ -18,6 +18,7 @@ namespace UI {
 
 AppHeader::AppHeader(QWidget *parent) : QWidget(parent) {
     setObjectName("AppHeader");
+    setProperty("tooltipPlacement", "Bottom");
     setAttribute(Qt::WA_StyledBackground, true);
     setStyleSheet("#AppHeader {"
                   "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #161f2f, stop:0.6 #111824, "

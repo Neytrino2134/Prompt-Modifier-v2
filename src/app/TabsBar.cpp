@@ -26,12 +26,14 @@ public:
 
         // Label
         m_nameLabel = new QLabel(m_name, this);
+        m_nameLabel->setToolTip(m_name + "\nDouble-click to rename");
         layout->addWidget(m_nameLabel);
 
         // Close button
         if (m_canClose) {
             m_closeBtn = new QPushButton("×", this);
             m_closeBtn->setFixedSize(16, 16);
+            m_closeBtn->setToolTip("Close Canvas Tab");
             m_closeBtn->setCursor(Qt::PointingHandCursor);
             m_closeBtn->setStyleSheet(
                 "QPushButton { background: transparent; color: #94a3b8; border: none; border-radius: 3px; font-size: 13px; font-weight: bold; line-height: 14px; padding: 0; }"
@@ -53,6 +55,7 @@ public:
         m_name = name;
         if (m_nameLabel) {
             m_nameLabel->setText(m_name);
+            m_nameLabel->setToolTip(m_name + "\nDouble-click to rename");
         }
     }
 
@@ -141,6 +144,7 @@ private:
 TabsBar::TabsBar(QWidget* parent)
     : QWidget(parent) {
     setFixedHeight(34);
+    setProperty("tooltipPlacement", "Bottom");
     
     m_mainLayout = new QHBoxLayout(this);
     m_mainLayout->setContentsMargins(0, 0, 0, 0);
