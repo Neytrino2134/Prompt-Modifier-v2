@@ -1,4 +1,5 @@
 #pragma once
+#include "NodeKind.h"
 
 #include "CanvasEntity.h"
 #include "NodePort.h"
@@ -11,40 +12,7 @@
 
 namespace Canvas {
 
-enum class NodeKind {
-    TextInput,
-    ImageInput,
-    ImageViewer,
-    MediaViewer,
-    PromptProcessor,
-    VideoPromptProcessor,
-    ImageOutput,
-    VideoOutput,
-    ImageEditor,
-    ImageSequenceGenerator,
-    PromptSequenceEditor,
-    PromptAnalyzer,
-    CharacterCard,
-    CharacterGenerator,
-    CharacterAnalyzer,
-    PoseCreator,
-    ImageAnalyzer,
-    Translator,
-    GeminiChat,
-    ScriptGenerator,
-    ScriptViewer,
-    VideoEditor,
-    ThreeDGenerator,
-    DataReader,
-    DataProtection,
-    Note,
-    RerouteDot,
-    PromptSanitizer,
-    Custom,
-    ComfyWorkflow,
-    ThreeDViewer,
-    BatchPrepare
-};
+
 
 class NodeEntity : public CanvasEntity {
 public:

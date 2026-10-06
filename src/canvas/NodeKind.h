@@ -1,0 +1,37 @@
+#pragma once
+namespace Canvas {
+enum class NodeKind {
+    TextInput,
+    ImageInput,
+    ImageViewer,
+    MediaViewer,
+    PromptProcessor,
+    VideoPromptProcessor,
+    ImageOutput,
+    VideoOutput,
+    ImageEditor,
+    ImageSequenceGenerator,
+    PromptSequenceEditor,
+    PromptAnalyzer,
+    CharacterCard,
+    CharacterGenerator,
+    CharacterAnalyzer,
+    PoseCreator,
+    ImageAnalyzer,
+    Translator,
+    GeminiChat,
+    ScriptGenerator,
+    ScriptViewer,
+    VideoEditor,
+    ThreeDGenerator,
+    DataReader,
+    DataProtection,
+    Note,
+    RerouteDot,
+    PromptSanitizer,
+    Custom,
+    ComfyWorkflow,
+    ThreeDViewer,
+    BatchPrepare
+};
+}
