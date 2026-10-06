@@ -148,6 +148,18 @@ set(BATCH_IMAGE_SERVICE_REFACTOR_SOURCES
     src/services/BatchJournal.cpp
 )
 
+set(TEXT_NODE_STATES_REFACTOR_SOURCES
+    src/core/text/TextNodeStates.cpp
+    src/core/text/TextNodeStatesSupport.h
+    src/core/text/PromptProcessorNodeState.cpp
+    src/core/text/PromptSanitizerNodeState.cpp
+    src/core/text/TranslatorNodeState.cpp
+    src/core/text/PromptAnalyzerNodeState.cpp
+    src/core/text/ImageAnalyzerNodeState.cpp
+    src/core/text/DataReaderNodeState.cpp
+    src/core/text/NoteNodeState.cpp
+)
+
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
@@ -291,7 +303,7 @@ set(SOURCES
     src/core/chat/ChatNodeState.h
     src/core/chat/ChatNodeState.cpp
     src/core/text/TextNodeStates.h
-    src/core/text/TextNodeStates.cpp
+    ${TEXT_NODE_STATES_REFACTOR_SOURCES}
     src/core/sequence/SequenceNodeStates.h
     src/core/sequence/SequenceNodeStates.cpp
     src/core/batch/BatchPrepareNodeState.h
@@ -378,7 +390,7 @@ if(BUILD_TESTING)
         src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES}
         ${NODE_FACTORY_REFACTOR_SOURCES} src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
         src/canvas/SpatialIndex.cpp
-        src/core/chat/ChatNodeState.cpp src/core/text/TextNodeStates.cpp
+        src/core/chat/ChatNodeState.cpp ${TEXT_NODE_STATES_REFACTOR_SOURCES}
         src/core/sequence/SequenceNodeStates.cpp src/core/batch/BatchPrepareNodeState.cpp)
     target_include_directories(NodeRenderingTests PRIVATE src)
     target_compile_definitions(NodeRenderingTests PRIVATE PM_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
@@ -432,7 +444,7 @@ if(BUILD_TESTING)
         src/app/ThreeDViewerModal.cpp src/app/ThreeDViewerModal.h
         ${COMFY_WORKFLOW_MODAL_REFACTOR_SOURCES} src/app/ComfyWorkflowModal.h
         src/core/chat/ChatNodeState.h src/core/chat/ChatNodeState.cpp
-        src/core/text/TextNodeStates.h src/core/text/TextNodeStates.cpp
+        src/core/text/TextNodeStates.h ${TEXT_NODE_STATES_REFACTOR_SOURCES}
         src/core/sequence/SequenceNodeStates.h src/core/sequence/SequenceNodeStates.cpp
         src/core/batch/BatchPrepareNodeState.h src/core/batch/BatchPrepareNodeState.cpp
         src/services/Batch3DExecutionService.h src/services/Batch3DExecutionService.cpp
@@ -484,7 +496,7 @@ if(BUILD_TESTING)
         src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES}
         ${NODE_FACTORY_REFACTOR_SOURCES} src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
         src/core/chat/ChatNodeState.cpp src/core/chat/ChatNodeState.h
-        src/core/text/TextNodeStates.cpp src/core/text/TextNodeStates.h
+        ${TEXT_NODE_STATES_REFACTOR_SOURCES} src/core/text/TextNodeStates.h
         src/core/sequence/SequenceNodeStates.cpp src/core/sequence/SequenceNodeStates.h
         src/core/batch/BatchPrepareNodeState.cpp src/core/batch/BatchPrepareNodeState.h
         src/canvas/SpatialIndex.cpp)
