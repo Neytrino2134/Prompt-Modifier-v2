@@ -169,12 +169,17 @@ set(MASK_PAINT_CANVAS_REFACTOR_SOURCES
     src/app/MaskCanvasTransform.cpp
 )
 
+set(NODE_UI_RENDERER_REFACTOR_SOURCES
+    src/rendering/NodeUiRenderer.cpp
+    src/rendering/NodeRenderFingerprint.cpp
+)
+
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
 set(NODE_UI_RENDERING_SOURCES
     src/rendering/NodeUiRenderer.h
-    src/rendering/NodeUiRenderer.cpp
+    ${NODE_UI_RENDERER_REFACTOR_SOURCES}
     src/rendering/nodes/BasicNodePainter.cpp
     src/rendering/nodes/BatchPrepareNodePainter.cpp
     src/rendering/nodes/ChatNodePainter.cpp
