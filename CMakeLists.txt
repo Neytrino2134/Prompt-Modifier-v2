@@ -32,7 +32,7 @@ set(CANVAS_WIDGET_REFACTOR_SOURCES
     ${CANVAS_TEXT_NODE_ACTIONS_REFACTOR_SOURCES}
     src/canvas/CanvasSequenceActions.cpp
     src/canvas/CanvasThreeDActions.cpp
-    src/canvas/CanvasBatchActions.cpp
+    ${CANVAS_BATCH_ACTIONS_REFACTOR_SOURCES}
     src/canvas/CanvasClipboardActions.cpp
     src/canvas/CanvasMediaTransfer.cpp
     src/canvas/CanvasSceneActions.cpp
@@ -208,6 +208,11 @@ set(CANVAS_IMAGE_EDITOR_ACTIONS_REFACTOR_SOURCES
     src/canvas/CanvasImageEditorActions.cpp
     src/canvas/CanvasEditorExports.cpp
     src/canvas/CanvasEditorPromptActions.cpp
+)
+
+set(CANVAS_BATCH_ACTIONS_REFACTOR_SOURCES
+    src/canvas/CanvasBatchActions.cpp
+    src/canvas/CanvasBatchExecution.cpp
 )
 
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
