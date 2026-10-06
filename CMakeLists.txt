@@ -75,6 +75,13 @@ set(APP_HEADER_REFACTOR_SOURCES
     src/app/AppHeaderActions.cpp
 )
 
+set(NODE_INSPECTOR_DIALOG_REFACTOR_SOURCES
+    src/app/NodeInspectorDialog.cpp
+    src/app/NodeInspectorPanels.cpp
+    src/app/NodeInspectorImages.cpp
+    src/app/NodeInspectorActions.cpp
+)
+
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
@@ -144,7 +151,7 @@ set(SOURCES
     src/app/WelcomeScreenDialog.h
     src/app/WelcomeScreenDialog.cpp
     src/app/NodeInspectorDialog.h
-    src/app/NodeInspectorDialog.cpp
+    ${NODE_INSPECTOR_DIALOG_REFACTOR_SOURCES}
     src/app/PromptLibraryDialog.h
     src/app/PromptLibraryDialog.cpp
     src/services/PromptLibrary.h
