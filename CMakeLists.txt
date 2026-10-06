@@ -139,6 +139,15 @@ set(GEMINI_CLIENT_REFACTOR_SOURCES
     src/services/GeminiImageTransport.cpp
 )
 
+set(BATCH_IMAGE_SERVICE_REFACTOR_SOURCES
+    src/services/BatchImageService.cpp
+    src/services/BatchImageServiceSupport.h
+    src/services/BatchSubmission.cpp
+    src/services/BatchMonitoring.cpp
+    src/services/BatchResults.cpp
+    src/services/BatchJournal.cpp
+)
+
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
@@ -298,7 +307,7 @@ set(SOURCES
     src/services/GenerationQueue.h
     src/services/GenerationQueue.cpp
     src/services/BatchImageService.h
-    src/services/BatchImageService.cpp
+    ${BATCH_IMAGE_SERVICE_REFACTOR_SOURCES}
     src/services/ImageEditorPlan.h
     src/services/ImageEditorPlan.cpp
     src/services/ImageInputService.cpp src/services/ImageInputService.h
@@ -434,7 +443,7 @@ if(BUILD_TESTING)
         src/services/AudioService.cpp src/services/AudioService.h
         ${GEMINI_CLIENT_REFACTOR_SOURCES} src/services/GeminiClient.h
         src/services/GenerationQueue.cpp src/services/GenerationQueue.h
-        src/services/BatchImageService.cpp src/services/BatchImageService.h
+        ${BATCH_IMAGE_SERVICE_REFACTOR_SOURCES} src/services/BatchImageService.h
         src/services/ImageEditorPlan.h src/services/ImageEditorPlan.cpp src/services/ImageInputService.cpp src/services/ImageInputService.h
         src/services/ImageProcessing.h src/services/ImageProcessing.cpp
         src/services/LogService.cpp src/services/LogService.h
@@ -455,7 +464,7 @@ if(BUILD_TESTING)
         src/core/batch/BatchPrepareNodeState.h src/core/batch/BatchPrepareNodeState.cpp
         src/services/Batch3DExecutionService.h src/services/Batch3DExecutionService.cpp
         src/services/TripoClient.cpp src/services/TripoClient.h
-        src/services/BatchImageService.cpp src/services/BatchImageService.h
+        ${BATCH_IMAGE_SERVICE_REFACTOR_SOURCES} src/services/BatchImageService.h
         ${GEMINI_CLIENT_REFACTOR_SOURCES} src/services/GeminiClient.h
         src/services/GenerationQueue.cpp src/services/GenerationQueue.h
         src/services/ImageProcessing.cpp src/services/ImageProcessing.h
