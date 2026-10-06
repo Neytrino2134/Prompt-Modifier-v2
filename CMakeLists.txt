@@ -59,6 +59,15 @@ set(NODE_LAYOUT_REFACTOR_SOURCES
     src/canvas/NodeLayoutMedia.cpp
 )
 
+set(MAIN_WINDOW_REFACTOR_SOURCES
+    src/app/MainWindow.cpp
+    src/app/MainWindowUi.cpp
+    src/app/MainWindowWorkspace.cpp
+    src/app/MainWindowTabs.cpp
+    src/app/MainWindowFrame.cpp
+    src/app/MainWindowActions.cpp
+)
+
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
@@ -102,7 +111,7 @@ set(SOURCES
     src/app/VectorIcons.h
     src/app/VectorIcons.cpp
     src/app/MainWindow.h
-    src/app/MainWindow.cpp
+    ${MAIN_WINDOW_REFACTOR_SOURCES}
     src/app/AppHeader.h
     src/app/AppHeader.cpp
     src/app/StyledTooltip.h
