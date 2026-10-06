@@ -131,6 +131,14 @@ set(SCENE_SERIALIZER_REFACTOR_SOURCES
     src/serialization/ClipboardSceneCodec.cpp
 )
 
+set(GEMINI_CLIENT_REFACTOR_SOURCES
+    src/services/GeminiClient.cpp
+    src/services/GeminiText.cpp
+    src/services/GeminiVisionChat.cpp
+    src/services/GeminiImagePayload.cpp
+    src/services/GeminiImageTransport.cpp
+)
+
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
@@ -296,7 +304,7 @@ set(SOURCES
     src/services/ImageInputService.cpp src/services/ImageInputService.h
     src/services/ImageProcessing.h
     src/services/ImageProcessing.cpp
-    src/services/GeminiClient.cpp
+    ${GEMINI_CLIENT_REFACTOR_SOURCES}
     src/services/GraphExecutionEngine.h
     ${GRAPH_EXECUTION_ENGINE_REFACTOR_SOURCES}
     src/services/PreviewImageCache.h
@@ -424,7 +432,7 @@ if(BUILD_TESTING)
         src/services/GlbModelLoader.cpp src/services/GlbModelLoader.h
         ${GRAPH_EXECUTION_ENGINE_REFACTOR_SOURCES} src/services/GraphExecutionEngine.h
         src/services/AudioService.cpp src/services/AudioService.h
-        src/services/GeminiClient.cpp src/services/GeminiClient.h
+        ${GEMINI_CLIENT_REFACTOR_SOURCES} src/services/GeminiClient.h
         src/services/GenerationQueue.cpp src/services/GenerationQueue.h
         src/services/BatchImageService.cpp src/services/BatchImageService.h
         src/services/ImageEditorPlan.h src/services/ImageEditorPlan.cpp src/services/ImageInputService.cpp src/services/ImageInputService.h
@@ -448,7 +456,7 @@ if(BUILD_TESTING)
         src/services/Batch3DExecutionService.h src/services/Batch3DExecutionService.cpp
         src/services/TripoClient.cpp src/services/TripoClient.h
         src/services/BatchImageService.cpp src/services/BatchImageService.h
-        src/services/GeminiClient.cpp src/services/GeminiClient.h
+        ${GEMINI_CLIENT_REFACTOR_SOURCES} src/services/GeminiClient.h
         src/services/GenerationQueue.cpp src/services/GenerationQueue.h
         src/services/ImageProcessing.cpp src/services/ImageProcessing.h
         src/services/LogService.cpp src/services/LogService.h)
