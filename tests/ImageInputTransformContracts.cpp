@@ -1,0 +1,51 @@
+#include "ImageContractSupport.h"
+
+void ImageInputTransformContracts(QTemporaryDir& dir, QImage& image, const QString& path, QString& error) {
+        // R08: per-file batch transforms, apply/reset, divider geometry and durable output identities.
+        QImage batchFixture(120,80,QImage::Format_RGB32);batchFixture.fill(Qt::red);
+        const auto batchA=dir.path()+"/batchA.png",batchB=dir.path()+"/batchB.png";
+        batchFixture.save(batchA);batchFixture.fill(Qt::blue);batchFixture.save(batchB);
+        auto batchInput=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageInput,79,0,0);
+        batchInput->setBatchFiles({batchA.toStdString(),batchB.toStdString()});batchInput->setImageInputMode(4);batchInput->setBatchSubMode(1);batchInput->setIndividualGridSettings(true);batchInput->setIncludeOriginal(false);
+        batchInput->setSelectedBatchIndex(0);batchInput->setGridRows(1);batchInput->setGridCols(1);batchInput->setCropBounds(0,0,0.5f,1);
+        batchInput->setSelectedBatchIndex(1);batchInput->setGridRows(1);batchInput->setGridCols(2);batchInput->setCropBounds(0,0,1,1);
+        auto batchSlices=Services::ImageInputService::prepare(*batchInput,dir.path()+"/owned-inputs");
+        check(batchSlices.error.isEmpty() && batchSlices.frames.size()==3,"Batch grid did not apply each file's settings");
+        check(QImage(batchSlices.frames[0].path).size()==QSize(60,80) && QImage(batchSlices.frames[2].path).size()==QSize(60,80),"Batch per-file crop dimensions lost");
+        const auto retainedSlice=batchSlices.frames[0].path;
+        batchInput->setSelectedBatchIndex(0);batchInput->applyCurrentGridToAll();
+        batchSlices=Services::ImageInputService::prepare(*batchInput,dir.path()+"/owned-inputs");
+        check(batchSlices.frames.size()==2,"Apply current grid to all did not update actual transforms");
+        batchInput->resetGridForAll();batchSlices=Services::ImageInputService::prepare(*batchInput,dir.path()+"/owned-inputs");
+        check(batchSlices.frames.size()==8 && QImage(retainedSlice).size()==QSize(60,80),"Reset-all failed or subsequent run overwrote historical slice");
+        batchInput->setImageInputMode(3);batchInput->setImagePathA(batchA.toStdString());batchInput->setGridRows(1);batchInput->setGridCols(2);batchInput->setCustomDividersEnabled(true);batchInput->setImageInputSetting("grid_col_dividers","[0.25]");
+        auto customSlices=Services::ImageInputService::prepare(*batchInput,dir.path()+"/owned-inputs");
+        check(customSlices.frames.size()==2 && QImage(customSlices.frames[0].path).width()==30 && QImage(customSlices.frames[1].path).width()==90,"Custom divider ignored by actual slicing");
+        batchInput->setBorderThicknessEnabled(true);batchInput->setImageInputSetting("grid_border_width","4");
+        auto borderSlices=Services::ImageInputService::prepare(*batchInput,dir.path()+"/owned-inputs");
+        check(QImage(borderSlices.frames[0].path).width()==28 && QImage(borderSlices.frames[1].path).width()==88,"Grid gutters not applied to outputs");
+        batchInput->setImagePathA(dir.path().toStdString()+"/missing.png");
+        check(!Services::ImageInputService::prepare(*batchInput,dir.path()+"/owned-inputs").error.isEmpty(),"Missing batch source silently omitted");
+
+        batchInput->setImagePathA(batchA.toStdString());batchInput->setImageInputMode(4);batchInput->setSelectedBatchIndex(1);
+        Canvas::CanvasScene batchDocument;batchDocument.addEntity(batchInput);batchDocument.select(batchInput->getId());
+        const auto copiedBatch=Serialization::SceneSerializer::serializeSelected(batchDocument);
+        Canvas::CanvasScene pastedBatchScene;const auto pastedBatch=Serialization::SceneSerializer::pasteFromByteArray(copiedBatch,pastedBatchScene);
+        check(pastedBatch.size()==1,"Batch clipboard paste failed");
+        auto pastedInput=std::dynamic_pointer_cast<Canvas::NodeEntity>(pastedBatch.front());
+        check(pastedInput && pastedInput->getBatchFiles()==batchInput->getBatchFiles() && pastedInput->getSelectedBatchIndex()==1 && pastedInput->getProperty("batch_file_settings")==batchInput->getProperty("batch_file_settings"),"Clipboard dropped batch files, selection or per-file settings");
+        Canvas::CanvasScene reopenedBatch;Canvas::CanvasCamera batchCamera;
+        check(Serialization::SceneSerializer::deserializeFromByteArray(Serialization::SceneSerializer::serializeToByteArray(batchDocument,batchCamera),reopenedBatch,batchCamera),"Batch document round trip failed");
+        auto reopenedInput=std::dynamic_pointer_cast<Canvas::NodeEntity>(reopenedBatch.getEntity(79));
+        check(reopenedInput && reopenedInput->getBatchFiles().size()==2 && reopenedInput->getSelectedBatchIndex()==1,"Native document lost batch sources/selection");
+        Canvas::CanvasScene workerScene;auto workerInput=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageInput,80,0,0);
+        workerInput->setImagePathA(batchA.toStdString());workerScene.addEntity(workerInput);
+        bool workerFinished=false,workerOK=true;
+        Services::GraphExecutionEngine::instance().executeGraph(workerScene,[&](bool ok,const QString&){workerFinished=true;workerOK=ok;},"input-worker",80);
+        check(!workerFinished,"Local image transform blocked the graph caller instead of dispatching background work");
+        workerScene.removeEntity(80);auto workerReplacement=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageInput,80,0,0);workerScene.addEntity(workerReplacement);
+        QElapsedTimer workerWait;workerWait.start();while(!workerFinished && workerWait.elapsed()<3000){QCoreApplication::processEvents();QThread::msleep(1);}
+        check(workerFinished && !workerOK && workerReplacement->getGeneratedSlicePaths().empty(),"Background slice result leaked into a replacement node");
+
+
+}

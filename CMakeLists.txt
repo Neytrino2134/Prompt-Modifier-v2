@@ -174,6 +174,25 @@ set(NODE_UI_RENDERER_REFACTOR_SOURCES
     src/rendering/NodeRenderFingerprint.cpp
 )
 
+set(IMAGE_CONTRACT_TESTS_REFACTOR_SOURCES
+    tests/ImageContractTests.cpp
+    tests/ChatStateContracts.cpp
+    tests/TextStateContracts.cpp
+    tests/AnalysisStateContracts.cpp
+    tests/SequenceStateContracts.cpp
+    tests/ImageInputTransformContracts.cpp
+    tests/EditorProviderContracts.cpp
+    tests/ThreeDBatchStateContracts.cpp
+    tests/CacheClipboardContracts.cpp
+    tests/ComfyTripoContractTests.cpp
+    tests/EditorDocumentContractTests.cpp
+    tests/GraphExecutionContractTests.cpp
+    tests/ImagePayloadContractTests.cpp
+    tests/MaskRasterContractTests.cpp
+    tests/PromptLibraryContractTests.cpp
+    tests/ReactImportContractTests.cpp
+)
+
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
@@ -444,7 +463,7 @@ if(BUILD_TESTING)
         target_compile_options(GenerationQueueTests PRIVATE /utf-8)
     endif()
     add_test(NAME generation_queue_lifecycle COMMAND GenerationQueueTests)
-    add_executable(ImageContractTests tests/ImageContractTests.cpp ${NODE_LAYOUT_REFACTOR_SOURCES}
+    add_executable(ImageContractTests ${IMAGE_CONTRACT_TESTS_REFACTOR_SOURCES} ${NODE_LAYOUT_REFACTOR_SOURCES}
         ${IMAGE_EXECUTION_SOURCES}
         ${COMFY_PROVIDER_SOURCES} src/services/ComfyClient.cpp src/services/ComfyClient.h src/services/ComfyWorkflow.cpp src/core/assets/AssetStore.cpp
         src/services/PromptLibrary.cpp src/services/PromptLibrary.h
@@ -483,6 +502,20 @@ if(BUILD_TESTING)
         target_compile_definitions(ImageContractTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
     endif()
     add_test(NAME image_and_document_contracts COMMAND ImageContractTests)
+    add_test(NAME supplemental_comfytripo_contracts COMMAND ImageContractTests ComfyTripo)
+    set_tests_properties(supplemental_comfytripo_contracts PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_test(NAME supplemental_editordocument_contracts COMMAND ImageContractTests EditorDocument)
+    set_tests_properties(supplemental_editordocument_contracts PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_test(NAME supplemental_graphexecution_contracts COMMAND ImageContractTests GraphExecution)
+    set_tests_properties(supplemental_graphexecution_contracts PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_test(NAME supplemental_imagepayload_contracts COMMAND ImageContractTests ImagePayload)
+    set_tests_properties(supplemental_imagepayload_contracts PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_test(NAME supplemental_maskraster_contracts COMMAND ImageContractTests MaskRaster)
+    set_tests_properties(supplemental_maskraster_contracts PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_test(NAME supplemental_promptlibrary_contracts COMMAND ImageContractTests PromptLibrary)
+    set_tests_properties(supplemental_promptlibrary_contracts PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_test(NAME supplemental_reactimport_contracts COMMAND ImageContractTests ReactImport)
+    set_tests_properties(supplemental_reactimport_contracts PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
     set_tests_properties(image_and_document_contracts PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
     add_executable(BatchProtocolTests tests/BatchProtocolTests.cpp
         ${IMAGE_EXECUTION_SOURCES}
