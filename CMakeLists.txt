@@ -68,6 +68,13 @@ set(MAIN_WINDOW_REFACTOR_SOURCES
     src/app/MainWindowActions.cpp
 )
 
+set(APP_HEADER_REFACTOR_SOURCES
+    src/app/AppHeader.cpp
+    src/app/AppHeaderRows.cpp
+    src/app/AppHeaderStatus.cpp
+    src/app/AppHeaderActions.cpp
+)
+
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
@@ -113,7 +120,7 @@ set(SOURCES
     src/app/MainWindow.h
     ${MAIN_WINDOW_REFACTOR_SOURCES}
     src/app/AppHeader.h
-    src/app/AppHeader.cpp
+    ${APP_HEADER_REFACTOR_SOURCES}
     src/app/StyledTooltip.h
     src/app/StyledTooltip.cpp
     src/app/TabsBar.h
