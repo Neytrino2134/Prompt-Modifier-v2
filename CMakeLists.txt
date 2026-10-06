@@ -98,6 +98,14 @@ set(IMAGE_EDITOR_MODAL_REFACTOR_SOURCES
     src/app/ImageEditorModalTools.cpp
 )
 
+set(CANVAS_TEXT_CONTROLLER_REFACTOR_SOURCES
+    src/canvas/CanvasTextController.cpp
+    src/canvas/CanvasTextPointer.cpp
+    src/canvas/CanvasTextKeyboard.cpp
+    src/canvas/CanvasTextClipboard.cpp
+    src/canvas/CanvasTextProjection.cpp
+)
+
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
@@ -218,7 +226,7 @@ set(SOURCES
     src/canvas/CanvasTextDocument.h
     src/canvas/CanvasTextDocument.cpp
     src/canvas/CanvasTextController.h
-    src/canvas/CanvasTextController.cpp
+    ${CANVAS_TEXT_CONTROLLER_REFACTOR_SOURCES}
     src/canvas/CanvasSelectionActions.h
     src/canvas/CanvasSelectionActions.cpp
     src/canvas/CanvasWidget.h
@@ -324,7 +332,7 @@ if(BUILD_TESTING)
         ${NODE_UI_RENDERING_SOURCES} src/rendering/TextureManager.cpp
         src/services/PreviewImageCache.cpp src/services/GlbModelLoader.cpp
         ${NODE_LAYOUT_REFACTOR_SOURCES} src/canvas/CanvasTextDocument.cpp
-        src/canvas/CanvasTextController.cpp src/canvas/CanvasTextController.h
+        ${CANVAS_TEXT_CONTROLLER_REFACTOR_SOURCES} src/canvas/CanvasTextController.h
         src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp src/canvas/NodeEntity.cpp
         src/canvas/NodeFactory.cpp src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
         src/canvas/SpatialIndex.cpp
@@ -430,7 +438,7 @@ if(BUILD_TESTING)
     add_executable(InNodeTextEditorTests tests/InNodeTextEditorTests.cpp
         ${NODE_LAYOUT_REFACTOR_SOURCES} src/canvas/NodeLayout.h
         src/canvas/CanvasTextDocument.cpp src/canvas/CanvasTextDocument.h
-        src/canvas/CanvasTextController.cpp src/canvas/CanvasTextController.h
+        ${CANVAS_TEXT_CONTROLLER_REFACTOR_SOURCES} src/canvas/CanvasTextController.h
         src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp src/canvas/NodeEntity.cpp
         src/canvas/NodeFactory.cpp src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
         src/core/chat/ChatNodeState.cpp src/core/chat/ChatNodeState.h

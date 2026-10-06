@@ -1,0 +1,164 @@
+#include "CanvasTextController.h"
+#include "core/chat/ChatNodeState.h"
+#include "core/text/TextNodeStates.h"
+#include "core/sequence/SequenceNodeStates.h"
+#include <QApplication>
+#include <QClipboard>
+#include <QTextBlock>
+#include <algorithm>
+
+namespace Canvas {
+
+void CanvasTextController::flushToNode(CanvasScene& scene) {
+    if (!m_session) return;
+
+    auto entity = scene.getEntity(m_session->nodeId);
+    auto node = std::dynamic_pointer_cast<NodeEntity>(entity);
+    if (m_session->sceneLifetime.expired() || !node || node!=m_session->node.lock()) {cancelEditing();return;}
+    if(m_session->spec.readOnly)return;
+
+    QString currentText = m_session->doc.toPlainText();
+    if (m_session->fieldKey == "instructions") {
+        if (node->getKind() == NodeKind::PromptProcessor) {
+            auto state = Core::Text::PromptProcessorNodeState::fromNode(*node);
+            state.prompt = currentText.toStdString();
+            state.saveToNode(*node);
+        } else if (node->getKind() == NodeKind::PromptSequenceEditor) {
+            auto state = Core::Sequence::PromptSequenceEditorNodeState::fromNode(*node);
+            state.instruction = currentText.toStdString();
+            state.saveToNode(*node);
+        } else {
+            node->setProperty("instructions", currentText.toStdString());
+        }
+    } else if (m_session->fieldKey == "chat_input") {
+        auto state = Core::Chat::ChatNodeState::fromNode(*node);
+        state.currentInput = currentText.toStdString();
+        state.saveToNode(*node);
+    } else if (m_session->fieldKey == "translated_text") {
+        auto state = Core::Text::TranslatorNodeState::fromNode(*node);
+        state.translatedText = currentText.toStdString();
+        state.saveToNode(*node);
+    } else if (m_session->fieldKey == "environment") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
+        state.environment = currentText.toStdString();
+        state.saveToNode(*node);
+    } else if (m_session->fieldKey == "characters") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
+        if (state.characters.empty()) state.characters.push_back(currentText.toStdString());
+        else state.characters[0] = currentText.toStdString();
+        state.saveToNode(*node);
+    } else if (m_session->fieldKey == "action") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
+        state.action = currentText.toStdString();
+        state.saveToNode(*node);
+    } else if (m_session->fieldKey == "emotion") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
+        state.emotion = currentText.toStdString();
+        state.saveToNode(*node);
+    } else if (m_session->fieldKey == "style") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
+        state.style = currentText.toStdString();
+        state.saveToNode(*node);
+    } else if (m_session->fieldKey == "content") {
+        if (node->getKind() == NodeKind::PromptProcessor) {
+            auto state = Core::Text::PromptProcessorNodeState::fromNode(*node);
+            state.inputPrompt = currentText.toStdString();
+            state.saveToNode(*node);
+        } else if (node->getKind() == NodeKind::Translator) {
+            auto state = Core::Text::TranslatorNodeState::fromNode(*node);
+            state.inputText = currentText.toStdString();
+            state.saveToNode(*node);
+        } else if (node->getKind() == NodeKind::PromptSanitizer) {
+            auto state = Core::Text::PromptSanitizerNodeState::fromNode(*node);
+            state.sanitizedPrompt = currentText.toStdString();
+            state.saveToNode(*node);
+        } else if (node->getKind() == NodeKind::ImageAnalyzer) {
+            auto state = Core::Text::ImageAnalyzerNodeState::fromNode(*node);
+            state.description = currentText.toStdString();
+            state.saveToNode(*node);
+        } else if (node->getKind() == NodeKind::DataReader) {
+            auto state = Core::Text::DataReaderNodeState::fromNode(*node);
+            state.text = currentText.toStdString();
+            state.saveToNode(*node);
+        } else if (node->getKind() == NodeKind::Note) {
+            auto state = Core::Text::NoteNodeState::fromNode(*node);
+            state.text = currentText.toStdString();
+            state.saveToNode(*node);
+        } else if (node->getKind() == NodeKind::PromptSequenceEditor) {
+            auto state = Core::Sequence::PromptSequenceEditorNodeState::fromNode(*node);
+            int idx = state.selectedFrameIndex;
+            if (idx >= 0 && idx < static_cast<int>(state.sourcePrompts.size())) {
+                state.sourcePrompts[idx].prompt = currentText.toStdString();
+                state.saveToNode(*node);
+            }
+        } else if (node->getKind() == NodeKind::ImageSequenceGenerator) {
+            auto state = Core::Sequence::ImageSequenceGeneratorNodeState::fromNode(*node);
+            int idx = state.selectedFrameIndex;
+            if (idx >= 0 && idx < static_cast<int>(state.frames.size())) {
+                state.frames[idx].prompt = currentText.toStdString();
+                state.saveToNode(*node);
+            }
+        } else {
+            node->setContentText(currentText.toStdString());
+        }
+    } else {
+        node->setContentText(currentText.toStdString());
+    }
+    node->markDirty();
+    emit textChanged(m_session->nodeId, m_session->fieldKey, currentText);
+}
+
+void CanvasTextController::refreshFieldLayout(CanvasScene& scene) {
+    if(!m_session)return;
+    auto node=m_session->node.lock();
+    if(!node || m_session->sceneLifetime.expired() || scene.getEntity(m_session->nodeId)!=node){cancelEditing();return;}
+    auto spec=NodeLayout::findTextField(*node,m_session->fieldKey);
+    if(!spec){finishEditing(scene);return;}
+    m_session->spec=*spec;m_session->doc.setDocumentWidth(float(spec->innerRect().width()));ensureCursorVisible();
+}
+
+void CanvasTextController::onBlinkTimeout() {
+    if (m_session) {
+        m_session->caretVisible = !m_session->caretVisible;
+        emit redrawNeeded();
+    }
+}
+
+void CanvasTextController::ensureCursorVisible() {
+    if (!m_session) return;
+    QRectF cr = m_session->doc.cursorRect(m_session->cursorPosition);
+    float viewH = static_cast<float>(m_session->spec.innerRect().height());
+    if (cr.bottom() > m_session->scrollY + viewH) {
+        m_session->scrollY = static_cast<float>(cr.bottom() - viewH + 4.0);
+    } else if (cr.top() < m_session->scrollY) {
+        m_session->scrollY = std::max(0.0f, static_cast<float>(cr.top() - 4.0));
+    }
+}
+
+void CanvasTextController::applyTextModification(
+    CanvasScene& scene,
+    const std::function<void(QTextCursor&)>& editAction
+) {
+    if (!m_session || m_session->spec.readOnly) return;
+    if(m_session->sceneLifetime.expired() || scene.getEntity(m_session->nodeId)!=m_session->node.lock()){cancelEditing();return;}
+
+    QTextDocument* doc = m_session->doc.getDocument();
+    if (!doc) return;
+
+    QTextCursor cur(doc);
+    cur.setPosition(m_session->anchorPosition);
+    cur.setPosition(m_session->cursorPosition, QTextCursor::KeepAnchor);
+
+    editAction(cur);
+
+    m_session->cursorPosition = cur.position();
+    m_session->anchorPosition = cur.position();
+    m_session->caretVisible = true;
+    m_blinkTimer.start(500);
+
+    ensureCursorVisible();
+    flushToNode(scene);
+    emit redrawNeeded();
+}
+
+} // namespace Canvas
