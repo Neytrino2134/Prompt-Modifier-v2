@@ -114,6 +114,15 @@ set(NODE_ENTITY_REFACTOR_SOURCES
     src/canvas/NodeEntityGallery.cpp
 )
 
+set(NODE_FACTORY_REFACTOR_SOURCES
+    src/canvas/NodeFactory.cpp
+    src/canvas/NodeFactoryImages.cpp
+    src/canvas/NodeFactoryText.cpp
+    src/canvas/NodeFactorySequences.cpp
+    src/canvas/NodeFactoryMedia.cpp
+    src/canvas/NodeFactoryThreeD.cpp
+)
+
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
@@ -224,7 +233,7 @@ set(SOURCES
     src/canvas/NodeEntity.h
     ${NODE_ENTITY_REFACTOR_SOURCES}
     src/canvas/NodeFactory.h
-    src/canvas/NodeFactory.cpp
+    ${NODE_FACTORY_REFACTOR_SOURCES}
     src/canvas/CanvasScene.h
     src/canvas/CanvasScene.cpp
     src/canvas/SpatialIndex.h
@@ -342,7 +351,7 @@ if(BUILD_TESTING)
         ${NODE_LAYOUT_REFACTOR_SOURCES} src/canvas/CanvasTextDocument.cpp
         ${CANVAS_TEXT_CONTROLLER_REFACTOR_SOURCES} src/canvas/CanvasTextController.h
         src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES}
-        src/canvas/NodeFactory.cpp src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
+        ${NODE_FACTORY_REFACTOR_SOURCES} src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
         src/canvas/SpatialIndex.cpp
         src/core/chat/ChatNodeState.cpp src/core/text/TextNodeStates.cpp
         src/core/sequence/SequenceNodeStates.cpp src/core/batch/BatchPrepareNodeState.cpp)
@@ -414,7 +423,7 @@ if(BUILD_TESTING)
         src/services/ImageProcessing.h src/services/ImageProcessing.cpp
         src/services/LogService.cpp src/services/LogService.h
         src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES}
-        src/canvas/NodeFactory.cpp src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
+        ${NODE_FACTORY_REFACTOR_SOURCES} src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
         src/canvas/SpatialIndex.cpp src/serialization/SceneSerializer.cpp)
     target_include_directories(ImageContractTests PRIVATE src)
     target_link_libraries(ImageContractTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network winmm)
@@ -448,7 +457,7 @@ if(BUILD_TESTING)
         src/canvas/CanvasTextDocument.cpp src/canvas/CanvasTextDocument.h
         ${CANVAS_TEXT_CONTROLLER_REFACTOR_SOURCES} src/canvas/CanvasTextController.h
         src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES}
-        src/canvas/NodeFactory.cpp src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
+        ${NODE_FACTORY_REFACTOR_SOURCES} src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
         src/core/chat/ChatNodeState.cpp src/core/chat/ChatNodeState.h
         src/core/text/TextNodeStates.cpp src/core/text/TextNodeStates.h
         src/core/sequence/SequenceNodeStates.cpp src/core/sequence/SequenceNodeStates.h
