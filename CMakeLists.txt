@@ -50,6 +50,15 @@ set(GRAPH_EXECUTION_ENGINE_REFACTOR_SOURCES
     src/services/GraphNodeInputs.cpp
 )
 
+set(NODE_LAYOUT_REFACTOR_SOURCES
+    src/canvas/NodeLayout.cpp
+    src/canvas/NodeLayoutFamilies.h
+    src/canvas/NodeLayoutText.cpp
+    src/canvas/NodeLayoutImages.cpp
+    src/canvas/NodeLayoutSequences.cpp
+    src/canvas/NodeLayoutMedia.cpp
+)
+
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
@@ -166,7 +175,7 @@ set(SOURCES
     src/canvas/SpatialIndex.h
     src/canvas/SpatialIndex.cpp
     src/canvas/NodeLayout.h
-    src/canvas/NodeLayout.cpp
+    ${NODE_LAYOUT_REFACTOR_SOURCES}
     src/canvas/CanvasTextDocument.h
     src/canvas/CanvasTextDocument.cpp
     src/canvas/CanvasTextController.h
@@ -275,7 +284,7 @@ if(BUILD_TESTING)
     add_executable(NodeRenderingTests tests/NodeRenderingTests.cpp
         ${NODE_UI_RENDERING_SOURCES} src/rendering/TextureManager.cpp
         src/services/PreviewImageCache.cpp src/services/GlbModelLoader.cpp
-        src/canvas/NodeLayout.cpp src/canvas/CanvasTextDocument.cpp
+        ${NODE_LAYOUT_REFACTOR_SOURCES} src/canvas/CanvasTextDocument.cpp
         src/canvas/CanvasTextController.cpp src/canvas/CanvasTextController.h
         src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp src/canvas/NodeEntity.cpp
         src/canvas/NodeFactory.cpp src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
@@ -320,7 +329,7 @@ if(BUILD_TESTING)
         target_compile_options(GenerationQueueTests PRIVATE /utf-8)
     endif()
     add_test(NAME generation_queue_lifecycle COMMAND GenerationQueueTests)
-    add_executable(ImageContractTests tests/ImageContractTests.cpp src/canvas/NodeLayout.cpp
+    add_executable(ImageContractTests tests/ImageContractTests.cpp ${NODE_LAYOUT_REFACTOR_SOURCES}
         ${IMAGE_EXECUTION_SOURCES}
         ${COMFY_PROVIDER_SOURCES} src/services/ComfyClient.cpp src/services/ComfyClient.h src/services/ComfyWorkflow.cpp src/core/assets/AssetStore.cpp
         src/services/PromptLibrary.cpp src/services/PromptLibrary.h
@@ -380,7 +389,7 @@ if(BUILD_TESTING)
     add_test(NAME batch_http_protocol COMMAND BatchProtocolTests)
     set_tests_properties(batch_http_protocol PROPERTIES TIMEOUT 30 ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
     add_executable(InNodeTextEditorTests tests/InNodeTextEditorTests.cpp
-        src/canvas/NodeLayout.cpp src/canvas/NodeLayout.h
+        ${NODE_LAYOUT_REFACTOR_SOURCES} src/canvas/NodeLayout.h
         src/canvas/CanvasTextDocument.cpp src/canvas/CanvasTextDocument.h
         src/canvas/CanvasTextController.cpp src/canvas/CanvasTextController.h
         src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp src/canvas/NodeEntity.cpp
