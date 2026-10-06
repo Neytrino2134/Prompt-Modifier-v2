@@ -11,6 +11,7 @@
 #include "QuickSearchOverlay.h"
 #include "BottomMediaDock.h"
 #include "DebugConsolePanel.h"
+#include "TrayManager.h"
 
 namespace App {
 
@@ -22,10 +23,13 @@ public:
     explicit MainWindow(QWidget* parent = nullptr);
     ~MainWindow() override = default;
 
+    TrayManager* trayManager() const { return m_trayManager.get(); }
+
 protected:
     void resizeEvent(QResizeEvent* event) override;
     void showEvent(QShowEvent* event) override;
     void changeEvent(QEvent* event) override;
+    void closeEvent(QCloseEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     bool eventFilter(QObject* watched, QEvent* event) override;
     bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
@@ -98,6 +102,8 @@ private:
     QLabel* m_statusLabel{nullptr};
     QLabel* m_zoomLabel{nullptr};
     QLabel* m_entityCountLabel{nullptr};
+
+    std::unique_ptr<TrayManager> m_trayManager;
 };
 
 } // namespace App

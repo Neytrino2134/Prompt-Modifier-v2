@@ -60,4 +60,12 @@
     <file alias="Golos_Text/static/GolosText-ExtraBold.ttf">Fonts/Golos_Text/static/GolosText-ExtraBold.ttf</file>
     <file alias="Golos_Text/static/GolosText-Black.ttf">Fonts/Golos_Text/static/GolosText-Black.ttf</file>
 </qresource>
+<qresource prefix="/icons">
+    <file alias="icon.ico">resources/icon.ico</file>
+    <file alias="icon.png">resources/icon.png</file>
+    <file alias="tray-icon.png">resources/tray-icon.png</file>
+    <file alias="tray-icon-16.png">resources/tray-icon-16.png</file>
+    <file alias="folder-icon.ico">resources/Icon Folder Promp2.ico</file>
+</qresource>
 </RCC>
+

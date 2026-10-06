@@ -1,4 +1,5 @@
 #include "NodeLayout.h"
+#include "../core/text/TextNodeStates.h"
 #include <QFont>
 #include <QGuiApplication>
 #include <algorithm>
@@ -98,16 +99,37 @@ std::vector<NodeTextFieldSpec> NodeLayout::getTextFields(const NodeEntity& node)
         }
 
         case NodeKind::Note: {
-            NodeTextFieldSpec spec;
-            spec.fieldKey = "content";
-            spec.bounds = QRectF(10.0f, contentY, contentW, contentH);
-            spec.font = makeNodeFont(9.0f, QFont::Normal);
-            spec.padding = QMarginsF(8.0, 8.0, 8.0, 8.0);
-            spec.placeholder = "Write a note...";
-            spec.focusedBorderColor = QColor(251, 191, 36);
-            spec.borderColor = QColor(47, 59, 82);
-            spec.borderRadius = 5.0f;
-            fields.push_back(spec);
+            auto noteState = Core::Text::NoteNodeState::fromNode(node);
+            if (noteState.activeTab != "reference") {
+                float tabH = 26.0f;
+                float libH = 24.0f;
+                float fmtH = 24.0f;
+                float textY = contentY + tabH + 4.0f + libH + 4.0f + fmtH + 6.0f;
+                float textH = std::max(40.0f, contentH - (tabH + 4.0f + libH + 4.0f + fmtH + 8.0f));
+
+                NodeTextFieldSpec spec;
+                spec.fieldKey = "content";
+                spec.bounds = QRectF(10.0f, textY, contentW, textH);
+
+                float ptSize = std::clamp(static_cast<float>(noteState.style.fontSize) * 0.75f, 7.5f, 36.0f);
+                QFont::Weight weight = noteState.style.isBold ? QFont::Bold : QFont::Normal;
+                QFont f = makeNodeFont(ptSize, weight);
+                f.setItalic(noteState.style.isItalic);
+                spec.font = f;
+
+                if (!noteState.style.color.empty()) {
+                    spec.textColor = QColor(QString::fromStdString(noteState.style.color));
+                } else {
+                    spec.textColor = QColor(248, 250, 252);
+                }
+
+                spec.padding = QMarginsF(8.0, 8.0, 8.0, 8.0);
+                spec.placeholder = "Write a note...";
+                spec.focusedBorderColor = QColor(8, 145, 178);
+                spec.borderColor = QColor(30, 41, 59);
+                spec.borderRadius = 5.0f;
+                fields.push_back(spec);
+            }
             break;
         }
 

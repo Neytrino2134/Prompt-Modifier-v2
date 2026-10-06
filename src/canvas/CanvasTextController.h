@@ -45,6 +45,10 @@ public:
         return isActive() && m_session->nodeId == nodeId && m_session->fieldKey == fieldKey;
     }
 
+    bool hasSelection() const {
+        return isActive() && m_session->cursorPosition != m_session->anchorPosition;
+    }
+
     bool startEditing(CanvasScene& scene, EntityId nodeId, const std::string& fieldKey, const QPointF& clickPosInNode = QPointF(-1, -1));
     void finishEditing(CanvasScene& scene);
     void cancelEditing();

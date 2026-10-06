@@ -2,14 +2,30 @@
 #include <iostream>
 #include <QTimer>
 #include <QStandardPaths>
+#include <QIcon>
 #include <cstring>
 
+#ifdef _WIN32
+#include <windows.h>
+#include <shobjidl.h>
+#pragma comment(lib, "shell32.lib")
+#endif
+
 int main(int argc, char* argv[]) {
+#ifdef _WIN32
+    SetCurrentProcessExplicitAppUserModelID(L"PromptModifier.PromptModifier2.Canvas");
+#endif
+
     bool smoke=false;
     for(int i=1;i<argc;++i) if(std::strcmp(argv[i],"--smoke-test")==0) smoke=true;
     if(smoke) QStandardPaths::setTestModeEnabled(true);
     // High DPI scaling is default in Qt 6
     App::Application app(argc, argv);
+
+    QIcon appIcon;
+    appIcon.addFile(":/icons/icon.png");
+    appIcon.addFile(":/icons/icon.ico");
+    app.setWindowIcon(appIcon);
 
     if (!app.initialize()) {
         std::cerr << "Failed to initialize PromptModifier2 application." << std::endl;

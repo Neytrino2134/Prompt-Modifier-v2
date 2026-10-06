@@ -1110,6 +1110,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 
                 // 1. Header Controls & Dragging (localY <= hdrH)
                 if (localY <= hdrH) {
+                    finishInNodeTextEdit();
                     float chevCx = 21.0f;
                     float pinCx = 43.0f;
                     float rightMargin = 22.0f;
@@ -1320,15 +1321,30 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                 }
 
                 if (hitNode->getKind() == Canvas::NodeKind::TextInput) {
-                    if (localY <= hdrH + 34.0f) {
-                        // Check Library Toolbar buttons
-                        // Mic (x >= nw - 24)
-                        if (localX >= nw - 24.0f) {
-                            emit statusMessageChanged("Dictation recording started...");
+                    float contentW = nw - 20.0f;
+                    float btnW = 24.0f;
+                    float btnGap = 4.0f;
+                    float rightButtonsW = 3 * btnW + 2 * btnGap;
+                    float libW = std::max(80.0f, contentW - rightButtonsW - 8.0f);
+                    float libH = 26.0f;
+
+                    if (localY >= hdrH + 6.0f && localY <= hdrH + 6.0f + libH) {
+                        // 1. Library Dropdown Button (left)
+                        if (localX >= 10.0f && localX <= 10.0f + libW) {
+                            showLibraryDropdownMenu(hitNode, event->pos());
                             return;
                         }
-                        // Random Word (x >= nw - 42 && x <= nw - 24)
-                        if (localX >= nw - 42.0f && localX <= nw - 24.0f) {
+
+                        // 2. Right Action Buttons: [+] [🗘] [🎤]
+                        float btnStartX = 10.0f + contentW - rightButtonsW;
+                        // (1) [+] Add to Library
+                        if (localX >= btnStartX && localX <= btnStartX + btnW) {
+                            openPromptLibrary(hitNode);
+                            return;
+                        }
+                        // (2) [🗘] Shuffle / Random Keyword
+                        float randX = btnStartX + btnW + btnGap;
+                        if (localX >= randX && localX <= randX + btnW) {
                             static const std::vector<std::string> keywords = {
                                 "cyberpunk samurai", "neon city rain reflections", "8k resolution", "cinematic lighting",
                                 "octane render", "photorealistic", "volumetric fog", "dramatic lighting", "hyperdetailed",
@@ -1344,17 +1360,14 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                             hitNode->setContentText(cur);
                             hitNode->markDirty();
                             m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                            update();
                             emit statusMessageChanged("Added creative keyword: " + QString::fromStdString(kw));
                             return;
                         }
-                        // Add to Library (x >= nw - 62 && x <= nw - 44)
-                        if (localX >= nw - 62.0f && localX <= nw - 44.0f) {
-                            openPromptLibrary(hitNode);
-                            return;
-                        }
-                        // Library Dropdown (left side)
-                        if (localX <= 110.0f) {
-                            openPromptLibrary(hitNode);
+                        // (3) [🎤] Dictate / Mic
+                        float micX = randX + btnW + btnGap;
+                        if (localX >= micX && localX <= micX + btnW) {
+                            emit statusMessageChanged("Dictation recording started...");
                             return;
                         }
                     } else {
@@ -2799,6 +2812,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
             float localX = worldPos.x - ent->getBounds().x;
             float localY = worldPos.y - ent->getBounds().y;
             if (m_textController.handleMouseMove(QPointF(localX, localY), event->buttons())) {
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(ent->getId());
+                update();
                 m_lastMousePos = event->pos();
                 return;
             }
@@ -4967,13 +4982,15 @@ void CanvasWidget::handleNoteMousePress(const std::shared_ptr<Canvas::NodeEntity
     if (!node || node->isCollapsed()) return;
     auto state = Core::Text::NoteNodeState::fromNode(*node);
     float nw = node->getBounds().width;
+    float contentW = nw - 20.0f;
     float contentY = node->getHeaderHeight() + 6.0f;
 
+    // 1. Top Tabs
     float tabY = contentY;
-    float tabH = 22.0f;
-    float tabW = (nw - 24.0f) * 0.5f;
-    QRectF noteTabRect(12.0f, tabY, tabW, tabH);
-    QRectF refTabRect(noteTabRect.right(), tabY, tabW, tabH);
+    float tabH = 26.0f;
+    float tabW = (contentW - 6.0f) * 0.5f;
+    QRectF noteTabRect(10.0f, tabY, tabW, tabH);
+    QRectF refTabRect(noteTabRect.right() + 6.0f, tabY, tabW, tabH);
 
     if (noteTabRect.contains(localX, localY)) {
         state.activeTab = "note";
@@ -4992,6 +5009,100 @@ void CanvasWidget::handleNoteMousePress(const std::shared_ptr<Canvas::NodeEntity
     }
 
     if (state.activeTab != "reference") {
+        // 2. Library Dropdown Button
+        float libY = tabY + tabH + 4.0f;
+        float libH = 24.0f;
+        QRectF libRect(10.0f, libY, contentW, libH);
+        if (libRect.contains(localX, localY)) {
+            showLibraryDropdownMenu(node, mapFromGlobal(QCursor::pos()));
+            return;
+        }
+
+        // 3. Formatting Toolbar
+        float fmtY = libY + libH + 4.0f;
+        float fmtH = 24.0f;
+        QRectF fmtRect(10.0f, fmtY, contentW, fmtH);
+        if (fmtRect.contains(localX, localY)) {
+            // (a) Font Size: [- 14 +]
+            float curFmtX = 14.0f;
+            QRectF decBtn(curFmtX, fmtY + 3.0f, 16.0f, 18.0f);
+            curFmtX += 18.0f;
+            QRectF szLbl(curFmtX, fmtY + 3.0f, 20.0f, 18.0f);
+            curFmtX += 22.0f;
+            QRectF incBtn(curFmtX, fmtY + 3.0f, 16.0f, 18.0f);
+
+            if (decBtn.contains(localX, localY)) {
+                state.style.fontSize = std::max(10, state.style.fontSize - 2);
+                state.saveToNode(*node);
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                update();
+                return;
+            }
+            if (incBtn.contains(localX, localY)) {
+                state.style.fontSize = std::min(72, state.style.fontSize + 2);
+                state.saveToNode(*node);
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                update();
+                return;
+            }
+
+            // (b) Bold [B] & Italic [I]
+            curFmtX += 25.0f;
+            QRectF boldBtn(curFmtX, fmtY + 3.0f, 18.0f, 18.0f);
+            curFmtX += 21.0f;
+            QRectF italicBtn(curFmtX, fmtY + 3.0f, 18.0f, 18.0f);
+
+            if (boldBtn.contains(localX, localY)) {
+                state.style.isBold = !state.style.isBold;
+                state.saveToNode(*node);
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                update();
+                return;
+            }
+            if (italicBtn.contains(localX, localY)) {
+                state.style.isItalic = !state.style.isItalic;
+                state.saveToNode(*node);
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                update();
+                return;
+            }
+
+            // (c) Alignment: [L] [C] [R]
+            curFmtX += 27.0f;
+            const char* aligns[] = {"left", "center", "right"};
+            for (int a = 0; a < 3; ++a) {
+                QRectF alBtn(curFmtX, fmtY + 3.0f, 17.0f, 18.0f);
+                if (alBtn.contains(localX, localY)) {
+                    state.style.textAlign = aligns[a];
+                    state.saveToNode(*node);
+                    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                    update();
+                    return;
+                }
+                curFmtX += 19.0f;
+            }
+
+            // (d) Color Swatches (9 dots)
+            curFmtX += 8.0f;
+            static const std::vector<const char*> noteColors = {
+                "#ffffff", "#9ca3af", "#ef4444", "#f97316", "#facc15",
+                "#22d3ee", "#3b82f6", "#a855f7", "#10b981"
+            };
+            for (size_t c = 0; c < noteColors.size() && curFmtX + 12.0f <= fmtRect.right() - 2.0f; ++c) {
+                QRectF dotR(curFmtX, fmtY + 6.0f, 11.0f, 11.0f);
+                if (dotR.contains(localX, localY)) {
+                    state.style.color = noteColors[c];
+                    state.saveToNode(*node);
+                    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                    update();
+                    return;
+                }
+                curFmtX += 14.0f;
+            }
+            return;
+        }
+
+        // 4. Hit test text field
         auto fields = Canvas::NodeLayout::getTextFields(*node);
         for (const auto& f : fields) {
             if (f.fieldKey == "content" && f.bounds.contains(localX, localY)) {
@@ -5240,6 +5351,71 @@ void CanvasWidget::openPromptLibrary(std::shared_ptr<Canvas::NodeEntity> node) {
         m_commandHistory.executeCommand(std::make_unique<Commands::EditNodeTextCommand>(node,text.toStdString()));
         m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();
     },this);dialog.exec();
+}
+
+void CanvasWidget::showLibraryDropdownMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos) {
+    if (!node) return;
+
+    QMenu menu(this);
+    menu.setStyleSheet(
+        "QMenu { background-color: #1a1e27; color: #d0d4dc; border: 1px solid #333842; font-size: 12px; padding: 4px; }"
+        "QMenu::item { padding: 6px 20px 6px 10px; border-radius: 4px; }"
+        "QMenu::item:selected { background-color: #0891b2; color: #ffffff; }"
+        "QMenu::separator { height: 1px; background: #2f3440; margin: 4px 0px; }"
+    );
+
+    auto& lib = Services::PromptLibrary::instance();
+    auto allItems = lib.items();
+
+    auto insertTextIntoNode = [this, node](const QString& snippet) {
+        if (m_scene.getEntity(node->getId()) != node) return;
+        if (m_textController.isFieldActive(node->getId(), "content")) {
+            m_textController.pasteFromClipboard(m_scene); // or direct insertion
+        }
+        auto cur = QString::fromStdString(node->getContentText()).trimmed();
+        QString nextText = cur.isEmpty() ? snippet : cur + ", " + snippet;
+        m_commandHistory.executeCommand(std::make_unique<Commands::EditNodeTextCommand>(node, nextText.toStdString()));
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+        emit statusMessageChanged("Inserted prompt: " + snippet.left(30) + "...");
+    };
+
+    // Recursive helper to populate folder submenus
+    std::function<void(QMenu*, const QString&)> buildMenuLevel = [&](QMenu* parentMenu, const QString& parentId) {
+        auto childItems = lib.children(parentId);
+        // Sort folders first, then items
+        std::sort(childItems.begin(), childItems.end(), [](const Services::PromptLibraryItem& a, const Services::PromptLibraryItem& b) {
+            if (a.folder != b.folder) return a.folder > b.folder;
+            return QString::compare(a.name, b.name, Qt::CaseInsensitive) < 0;
+        });
+
+        for (const auto& item : childItems) {
+            if (item.folder) {
+                QMenu* sub = parentMenu->addMenu("📁 " + item.name);
+                sub->setStyleSheet(parentMenu->styleSheet());
+                buildMenuLevel(sub, item.id);
+            } else {
+                QString snippet = item.content.isEmpty() ? item.name : item.content;
+                parentMenu->addAction("📝 " + item.name, [insertTextIntoNode, snippet]() {
+                    insertTextIntoNode(snippet);
+                });
+            }
+        }
+    };
+
+    buildMenuLevel(&menu, QString());
+
+    if (allItems.isEmpty()) {
+        auto* act = menu.addAction("(Library is empty)");
+        act->setEnabled(false);
+    }
+
+    menu.addSeparator();
+    menu.addAction("📚 Open Full Library Manager...", [this, node]() {
+        openPromptLibrary(node);
+    });
+
+    menu.exec(mapToGlobal(screenPos));
 }
 void CanvasWidget::exportEditorImages(std::shared_ptr<Canvas::NodeEntity> node,bool all) {
     const auto frames=Services::exportFrames(*node,all);
@@ -6447,6 +6623,35 @@ void CanvasWidget::showContextMenu(const QPoint& screenPos, const Canvas::Point2
     auto hitNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
 
     if (hitNode) {
+        float localX = worldPos.x - hitNode->getBounds().x;
+        float localY = worldPos.y - hitNode->getBounds().y;
+        auto hitField = Canvas::NodeLayout::hitTestTextField(*hitNode, QPointF(localX, localY));
+
+        if (hitField) {
+            // Ensure this text field is active
+            if (!m_textController.isFieldActive(hitNode->getId(), hitField->fieldKey)) {
+                startInNodeTextEdit(hitNode, hitField->fieldKey, QPointF(localX, localY));
+            }
+
+            menu.addAction("✂️ Cut", [this]() {
+                m_textController.cutSelection(m_scene);
+            }, QKeySequence::Cut);
+
+            menu.addAction("📄 Copy", [this]() {
+                m_textController.copySelection();
+            }, QKeySequence::Copy);
+
+            menu.addAction("📋 Paste", [this]() {
+                m_textController.pasteFromClipboard(m_scene);
+            }, QKeySequence::Paste);
+
+            menu.addAction("Select All", [this]() {
+                m_textController.selectAll();
+            }, QKeySequence::SelectAll);
+
+            menu.addSeparator();
+        }
+
         if (!hitNode->isSelected()) {
             m_scene.clearSelection();
             hitNode->setSelected(true);

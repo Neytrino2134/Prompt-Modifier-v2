@@ -176,7 +176,12 @@ void AppHeader::createRow1Titlebar() {
     logoLayout->setSpacing(6);
 
     auto* iconLabel = new QLabel(logoBox);
-    iconLabel->setPixmap(VectorIcons::getPixmap(IconType::SparkleLogo, 16, "#00d2ff"));
+    QPixmap appLogoPix(":/icons/icon.png");
+    if (!appLogoPix.isNull()) {
+        iconLabel->setPixmap(appLogoPix.scaled(18, 18, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    } else {
+        iconLabel->setPixmap(VectorIcons::getPixmap(IconType::SparkleLogo, 16, "#00d2ff"));
+    }
     logoLayout->addWidget(iconLabel);
 
     m_logoLabel = new QLabel(logoBox);

@@ -387,13 +387,37 @@ QWidget* SettingsDialog::createTrayTab() {
     auto* grpLayout = new QGridLayout(grp);
     grpLayout->setSpacing(10);
 
-    m_minimizeToTrayCheck = new QCheckBox("Minimize to system tray on close", grp);
+    m_minimizeToTrayCheck = new QCheckBox("Сворачивать в трей при закрытии (крестик)", grp);
     grpLayout->addWidget(m_minimizeToTrayCheck, 0, 0, 1, 2);
 
-    grpLayout->addWidget(new QLabel("Window Close Button Action:"), 1, 0);
+    grpLayout->addWidget(new QLabel("Действие при закрытии окна:"), 1, 0);
     m_closeActionCombo = new QComboBox(grp);
-    m_closeActionCombo->addItems({"Ask to save before exiting", "Save project & exit immediately", "Minimize to tray"});
+    m_closeActionCombo->addItems({"Спрашивать действие (Диалог)", "Сворачивать в трей", "Закрывать приложение"});
     grpLayout->addWidget(m_closeActionCombo, 1, 1);
+
+    m_minimizeToTrayOnMinCheck = new QCheckBox("Сворачивать в трей при сворачивании окна", grp);
+    grpLayout->addWidget(m_minimizeToTrayOnMinCheck, 2, 0, 1, 2);
+
+    grpLayout->addWidget(new QLabel("Действие при сворачивании окна:"), 3, 0);
+    m_minimizeActionCombo = new QComboBox(grp);
+    m_minimizeActionCombo->addItems({"Сворачивать на панель задач", "Сворачивать в трей"});
+    grpLayout->addWidget(m_minimizeActionCombo, 3, 1);
+
+    connect(m_minimizeToTrayCheck, &QCheckBox::toggled, [this](bool checked) {
+        m_closeActionCombo->setCurrentIndex(checked ? 1 : 0);
+    });
+
+    connect(m_closeActionCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), [this](int idx) {
+        m_minimizeToTrayCheck->setChecked(idx == 1);
+    });
+
+    connect(m_minimizeToTrayOnMinCheck, &QCheckBox::toggled, [this](bool checked) {
+        m_minimizeActionCombo->setCurrentIndex(checked ? 1 : 0);
+    });
+
+    connect(m_minimizeActionCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), [this](int idx) {
+        m_minimizeToTrayOnMinCheck->setChecked(idx == 1);
+    });
 
     layout->addWidget(grp);
     layout->addStretch();
@@ -458,6 +482,20 @@ void SettingsDialog::loadSettings() {
     QString curTitle = App::Application::getTitleFontFamily();
     int tIdx = m_titleFontCombo->findText(curTitle);
     if (tIdx >= 0) m_titleFontCombo->setCurrentIndex(tIdx);
+
+    // Tray loading
+    QString closeAct = settings.value("tray/close_action", "ask").toString();
+    bool minOnClose = settings.value("tray/minimize_to_tray_on_close", closeAct == "tray").toBool();
+    m_minimizeToTrayCheck->setChecked(minOnClose);
+    if (closeAct == "tray") m_closeActionCombo->setCurrentIndex(1);
+    else if (closeAct == "quit") m_closeActionCombo->setCurrentIndex(2);
+    else m_closeActionCombo->setCurrentIndex(0);
+
+    QString minAct = settings.value("tray/minimize_action", "taskbar").toString();
+    bool minOnMin = settings.value("tray/minimize_to_tray_on_minimize", minAct == "tray").toBool();
+    m_minimizeToTrayOnMinCheck->setChecked(minOnMin);
+    if (minAct == "tray") m_minimizeActionCombo->setCurrentIndex(1);
+    else m_minimizeActionCombo->setCurrentIndex(0);
 }
 
 void SettingsDialog::saveSettings() {
@@ -468,6 +506,17 @@ void SettingsDialog::saveSettings() {
     settings.setValue("theme", m_themeCombo->currentText());
     settings.setValue("autosave_interval", m_autosaveSlider->value());
     settings.setValue("download_path", m_downloadPathEdit->text().trimmed());
+
+    // Tray saving
+    QString closeStr = "ask";
+    if (m_closeActionCombo->currentIndex() == 1) closeStr = "tray";
+    else if (m_closeActionCombo->currentIndex() == 2) closeStr = "quit";
+    settings.setValue("tray/close_action", closeStr);
+    settings.setValue("tray/minimize_to_tray_on_close", m_minimizeToTrayCheck->isChecked());
+
+    QString minStr = (m_minimizeActionCombo->currentIndex() == 1) ? "tray" : "taskbar";
+    settings.setValue("tray/minimize_action", minStr);
+    settings.setValue("tray/minimize_to_tray_on_minimize", m_minimizeToTrayOnMinCheck->isChecked());
 
     // Save & apply typography
     QString chosenFamily = m_fontFamilyCombo->currentText();

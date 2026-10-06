@@ -24,9 +24,12 @@ set(SOURCES
     ${IMAGE_EXECUTION_SOURCES}
     ${COMFY_PROVIDER_SOURCES}
     resources.qrc
+    resources/app.rc
     src/main.cpp
     src/app/Application.h
     src/app/Application.cpp
+    src/app/TrayManager.h
+    src/app/TrayManager.cpp
     src/app/VectorIcons.h
     src/app/VectorIcons.cpp
     src/app/MainWindow.h
@@ -317,6 +320,7 @@ endif()
 
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/resources
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
@@ -329,6 +333,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     dxgi
     d3dcompiler
     winmm
+    shell32
 )
 
 if(MSVC)

@@ -92,7 +92,9 @@ private:
 
     // Tab 7: Tray
     QCheckBox* m_minimizeToTrayCheck{nullptr};
+    QCheckBox* m_minimizeToTrayOnMinCheck{nullptr};
     QComboBox* m_closeActionCombo{nullptr};
+    QComboBox* m_minimizeActionCombo{nullptr};
 
     // Action buttons
     QPushButton* m_saveBtn{nullptr};

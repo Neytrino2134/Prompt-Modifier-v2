@@ -121,10 +121,12 @@ bool CanvasTextController::startEditing(
         int pos = s.doc.hitTest(innerPoint);
         s.cursorPosition = pos;
         s.anchorPosition = pos;
+        s.isSelecting = true;
     } else {
         int len = s.doc.toPlainText().length();
         s.cursorPosition = len;
         s.anchorPosition = len;
+        s.isSelecting = false;
     }
 
     s.caretVisible = true;
@@ -652,9 +654,14 @@ void CanvasTextController::copySelection() const {
     if (!m_session) return;
     int p1 = std::min(m_session->cursorPosition, m_session->anchorPosition);
     int p2 = std::max(m_session->cursorPosition, m_session->anchorPosition);
-    if (p1 == p2) return;
-
     QString full = m_session->doc.toPlainText();
+    if (p1 == p2) {
+        if (!full.isEmpty()) {
+            QApplication::clipboard()->setText(full);
+        }
+        return;
+    }
+
     QString sel = full.mid(p1, p2 - p1);
     QApplication::clipboard()->setText(sel);
 }

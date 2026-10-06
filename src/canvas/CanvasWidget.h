@@ -91,6 +91,7 @@ public:
     void showContextMenu(const QPoint& screenPos, const Canvas::Point2D& worldPos);
     void openNodeInspector(std::shared_ptr<Canvas::NodeEntity> node);
     void openPromptLibrary(std::shared_ptr<Canvas::NodeEntity> node);
+    void showLibraryDropdownMenu(const std::shared_ptr<Canvas::NodeEntity>& node, const QPoint& screenPos);
     void exportEditorImages(std::shared_ptr<Canvas::NodeEntity> node, bool all);
     void exportEditorImagesZip(std::shared_ptr<Canvas::NodeEntity> node, bool all);
     void sendEditorInputsToNote(const std::shared_ptr<Canvas::NodeEntity>& node);

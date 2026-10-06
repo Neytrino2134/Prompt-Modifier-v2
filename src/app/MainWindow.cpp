@@ -55,11 +55,35 @@ MainWindow::MainWindow(QWidget* parent)
     resize(1400, 900);
     setMinimumSize(1020, 720);
 
+    QIcon appIcon;
+    appIcon.addFile(":/icons/icon.png");
+    appIcon.addFile(":/icons/icon.ico");
+    setWindowIcon(appIcon);
+
     qApp->installEventFilter(this);
 
     setupUI();
     createMenus();
     applyDarkTheme();
+
+    // Initialize System Tray Manager
+    m_trayManager = std::make_unique<TrayManager>(this);
+    connect(m_trayManager.get(), &TrayManager::newTabRequested, this, &MainWindow::onTabAdded);
+    connect(m_trayManager.get(), &TrayManager::openSettingsRequested, this, [this]() {
+        auto* dlg = new UI::SettingsDialog(this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        connect(dlg, &QDialog::accepted, this, [this]() {
+            if (m_trayManager) m_trayManager->loadSettings();
+        });
+        dlg->show();
+        dlg->raise();
+        dlg->activateWindow();
+    });
+    connect(m_trayManager.get(), &TrayManager::clearCanvasRequested, this, &MainWindow::onClearCanvas);
+    connect(m_trayManager.get(), &TrayManager::saveAndExitRequested, this, [this]() {
+        onAutosaveTick();
+        QApplication::quit();
+    });
 
     // Spawn starter AI node graph (TextInput -> ImageOutput)
     auto& scene = m_canvasWidget->getScene();
@@ -183,6 +207,9 @@ void MainWindow::setupUI() {
         auto* dlg = new UI::SettingsDialog(this);
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         dlg->setModal(false);
+        connect(dlg, &QDialog::accepted, this, [this]() {
+            if (m_trayManager) m_trayManager->loadSettings();
+        });
         dlg->show();
         dlg->raise();
         dlg->activateWindow();
@@ -232,7 +259,14 @@ void MainWindow::setupUI() {
         setWindowFlag(Qt::WindowStaysOnTopHint, onTop);
         show();
     });
-    connect(m_appHeader, &UI::AppHeader::minimizeRequested, this, &QWidget::showMinimized);
+    connect(m_appHeader, &UI::AppHeader::minimizeRequested, this, [this]() {
+        if (m_trayManager && (m_trayManager->settings().minimizeAction == MinimizeAction::Tray ||
+                              m_trayManager->settings().minimizeToTrayOnMinimize)) {
+            hide();
+        } else {
+            showMinimized();
+        }
+    });
     connect(m_appHeader, &UI::AppHeader::maximizeRequested, this, [this]() {
         if (isMaximized()) showNormal();
         else showMaximized();
@@ -560,10 +594,28 @@ void MainWindow::createMenus() {
     editMenu->addAction("&Undo", [this]() { m_canvasWidget->getCommandHistory().undo(); }, QKeySequence::Undo);
     editMenu->addAction("&Redo", [this]() { m_canvasWidget->getCommandHistory().redo(); }, QKeySequence::Redo);
     editMenu->addSeparator();
-    editMenu->addAction("&Copy Selection", [this]() { m_canvasWidget->copySelectionToClipboard(); }, QKeySequence::Copy);
+    editMenu->addAction("&Copy Selection", [this]() {
+        if (m_canvasWidget->getTextController().isActive()) {
+            m_canvasWidget->getTextController().copySelection();
+        } else {
+            m_canvasWidget->copySelectionToClipboard();
+        }
+    }, QKeySequence::Copy);
     editMenu->addAction("&Duplicate Selection", [this]() { m_canvasWidget->duplicateSelected(); }, QKeySequence("Ctrl+D"));
-    editMenu->addAction("&Paste", [this]() { m_canvasWidget->pasteFromClipboard(); }, QKeySequence::Paste);
-    editMenu->addAction("&Select All", [this]() { m_canvasWidget->getScene().selectAll(); }, QKeySequence::SelectAll);
+    editMenu->addAction("&Paste", [this]() {
+        if (m_canvasWidget->getTextController().isActive()) {
+            m_canvasWidget->getTextController().pasteFromClipboard(m_canvasWidget->getScene());
+        } else {
+            m_canvasWidget->pasteFromClipboard();
+        }
+    }, QKeySequence::Paste);
+    editMenu->addAction("&Select All", [this]() {
+        if (m_canvasWidget->getTextController().isActive()) {
+            m_canvasWidget->getTextController().selectAll();
+        } else {
+            m_canvasWidget->getScene().selectAll();
+        }
+    }, QKeySequence::SelectAll);
     editMenu->addAction("&Delete Selected", [this]() { m_canvasWidget->deleteSelected(); }, QKeySequence::Delete);
     editMenu->addSeparator();
 
@@ -847,6 +899,11 @@ bool MainWindow::verifyNativeWorkspace(QString* error) {
     if(!preview.renderNodeImage(*restored).save(previewRoot+"/editor-canvas-page2.png"))return fail("Editor canvas rendering failed.");
     restored->setProperty("editor_source_bank","B");
     if(!preview.renderNodeImage(*restored).save(previewRoot+"/editor-canvas-source-b.png"))return fail("Editor B rendering failed.");
+    if (!m_trayManager) return fail("TrayManager not initialized.");
+    QIcon iconCheck(":/icons/icon.png");
+    if (iconCheck.isNull()) return fail("Application icon resource :/icons/icon.png missing.");
+    QIcon trayCheck(":/icons/tray-icon.png");
+    if (trayCheck.isNull()) return fail("Tray icon resource :/icons/tray-icon.png missing.");
     return true;
 }
 
@@ -1157,6 +1214,11 @@ void MainWindow::showEvent(QShowEvent* event) {
 
 void MainWindow::changeEvent(QEvent* event) {
     if (event->type() == QEvent::WindowStateChange) {
+        if (isMinimized()) {
+            if (m_trayManager) {
+                m_trayManager->handleMinimizeEvent();
+            }
+        }
         if (m_centralContainer) {
             if (isMaximized() || isFullScreen()) {
                 m_centralContainer->setStyleSheet("#centralContainer { background-color: #0b0f17; border: none; border-radius: 0px; }");
@@ -1166,6 +1228,15 @@ void MainWindow::changeEvent(QEvent* event) {
         }
     }
     QMainWindow::changeEvent(event);
+}
+
+void MainWindow::closeEvent(QCloseEvent* event) {
+    if (m_trayManager && m_trayManager->handleCloseEvent()) {
+        event->ignore();
+        return;
+    }
+    onAutosaveTick();
+    event->accept();
 }
 
 void MainWindow::onExportCanvasImage() {
