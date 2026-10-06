@@ -1,0 +1,139 @@
+#include "NodeEntity.h"
+#include <algorithm>
+#include <cmath>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QJsonDocument>
+#include <QVariant>
+
+namespace Canvas {
+
+void NodeEntity::addInputPort(const std::string& portId, const std::string& name, PortDataType type) {
+    if (auto* existing = findPort(portId)) {
+        existing->name = name;
+        existing->dataType = type;
+        return;
+    }
+    NodePort port;
+    port.id = portId;
+    port.name = name;
+    port.dataType = type;
+    port.direction = PortDirection::Input;
+    m_inputPorts.push_back(port);
+    updatePortLayout();
+}
+
+void NodeEntity::addOutputPort(const std::string& portId, const std::string& name, PortDataType type) {
+    if (auto* existing = findPort(portId)) {
+        existing->name = name;
+        existing->dataType = type;
+        return;
+    }
+    NodePort port;
+    port.id = portId;
+    port.name = name;
+    port.dataType = type;
+    port.direction = PortDirection::Output;
+    m_outputPorts.push_back(port);
+    updatePortLayout();
+}
+
+NodePort* NodeEntity::findPort(const std::string& portId) {
+    for (auto& p : m_inputPorts) {
+        if (p.id == portId) return &p;
+    }
+    for (auto& p : m_outputPorts) {
+        if (p.id == portId) return &p;
+    }
+    return nullptr;
+}
+
+const NodePort* NodeEntity::findPort(const std::string& portId) const {
+    for (const auto& p : m_inputPorts) {
+        if (p.id == portId) return &p;
+    }
+    for (const auto& p : m_outputPorts) {
+        if (p.id == portId) return &p;
+    }
+    return nullptr;
+}
+
+void NodeEntity::updatePortLayout() {
+    if (m_kind == NodeKind::RerouteDot) {
+        // Minimal dot socket centered
+        if (!m_inputPorts.empty()) {
+            m_inputPorts[0].localPos = DirectX::XMFLOAT2(0.0f, m_bounds.height * 0.5f);
+        }
+        if (!m_outputPorts.empty()) {
+            m_outputPorts[0].localPos = DirectX::XMFLOAT2(m_bounds.width, m_bounds.height * 0.5f);
+        }
+        return;
+    }
+
+    if (m_isCollapsed) {
+        for (size_t i = 0; i < m_inputPorts.size(); ++i) {
+            m_inputPorts[i].localPos = DirectX::XMFLOAT2(0.0f, m_headerHeight * 0.5f);
+        }
+        for (size_t i = 0; i < m_outputPorts.size(); ++i) {
+            m_outputPorts[i].localPos = DirectX::XMFLOAT2(m_bounds.width, m_headerHeight * 0.5f);
+        }
+        return;
+    }
+
+    // Input ports aligned on the left edge
+    if (m_inputPorts.size() == 1) {
+        m_inputPorts[0].localPos = DirectX::XMFLOAT2(0.0f, m_headerHeight + (m_bounds.height - m_headerHeight) * 0.5f);
+    } else if (m_inputPorts.size() > 1) {
+        float availableH = m_bounds.height - m_headerHeight - 24.0f;
+        float step = availableH / static_cast<float>(m_inputPorts.size() - 1);
+        for (size_t i = 0; i < m_inputPorts.size(); ++i) {
+            float py = m_headerHeight + 12.0f + i * step;
+            m_inputPorts[i].localPos = DirectX::XMFLOAT2(0.0f, py);
+        }
+    }
+
+    // Output ports aligned on the right edge
+    if (m_outputPorts.size() == 1) {
+        m_outputPorts[0].localPos = DirectX::XMFLOAT2(m_bounds.width, m_headerHeight + (m_bounds.height - m_headerHeight) * 0.5f);
+    } else if (m_outputPorts.size() > 1) {
+        float availableH = m_bounds.height - m_headerHeight - 24.0f;
+        float step = availableH / static_cast<float>(m_outputPorts.size() - 1);
+        for (size_t i = 0; i < m_outputPorts.size(); ++i) {
+            float py = m_headerHeight + 12.0f + i * step;
+            m_outputPorts[i].localPos = DirectX::XMFLOAT2(m_bounds.width, py);
+        }
+    }
+}
+
+Point2D NodeEntity::getPortWorldPosition(const std::string& portId) const {
+    const NodePort* port = findPort(portId);
+    if (!port) {
+        return Point2D{m_bounds.x, m_bounds.y};
+    }
+    return Point2D{m_bounds.x + port->localPos.x, m_bounds.y + port->localPos.y};
+}
+
+const NodePort* NodeEntity::hitTestPort(float worldX, float worldY, float hitRadius) const {
+    float localX = worldX - m_bounds.x;
+    float localY = worldY - m_bounds.y;
+
+    for (const auto& p : m_inputPorts) {
+        float dx = localX - p.localPos.x;
+        float dy = localY - p.localPos.y;
+        if (std::sqrt(dx * dx + dy * dy) <= (p.radius + hitRadius)) {
+            return &p;
+        }
+    }
+
+    for (const auto& p : m_outputPorts) {
+        float dx = localX - p.localPos.x;
+        float dy = localY - p.localPos.y;
+        if (std::sqrt(dx * dx + dy * dy) <= (p.radius + hitRadius)) {
+            return &p;
+        }
+    }
+
+    return nullptr;
+}
+
+} // namespace Canvas

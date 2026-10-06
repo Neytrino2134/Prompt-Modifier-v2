@@ -106,6 +106,14 @@ set(CANVAS_TEXT_CONTROLLER_REFACTOR_SOURCES
     src/canvas/CanvasTextProjection.cpp
 )
 
+set(NODE_ENTITY_REFACTOR_SOURCES
+    src/canvas/NodeEntity.cpp
+    src/canvas/NodeEntityPorts.cpp
+    src/canvas/NodeEntityGrid.cpp
+    src/canvas/NodeEntityFrames.cpp
+    src/canvas/NodeEntityGallery.cpp
+)
+
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
@@ -214,7 +222,7 @@ set(SOURCES
     src/canvas/NodePort.h
     src/canvas/ConnectionEntity.h
     src/canvas/NodeEntity.h
-    src/canvas/NodeEntity.cpp
+    ${NODE_ENTITY_REFACTOR_SOURCES}
     src/canvas/NodeFactory.h
     src/canvas/NodeFactory.cpp
     src/canvas/CanvasScene.h
@@ -304,7 +312,7 @@ set(SOURCES
 add_executable(${PROJECT_NAME} ${SOURCES})
 add_executable(ComfyWorkflowRunner tools/ComfyWorkflowRunner.cpp
     ${COMFY_PROVIDER_SOURCES} src/services/ImageEditorPlan.cpp src/services/ImageExecutionService.cpp src/services/GenerationQueue.cpp src/services/GenerationQueue.h
-    src/canvas/CanvasEntity.cpp src/canvas/NodeEntity.cpp
+    src/canvas/CanvasEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES}
     src/core/assets/AssetStore.cpp
     src/services/ComfyWorkflow.cpp src/services/ComfyClient.cpp src/services/ComfyClient.h)
 target_include_directories(ComfyWorkflowRunner PRIVATE src)
@@ -317,7 +325,7 @@ include(CTest)
 if(BUILD_TESTING)
     add_executable(CanvasSelectionTests tests/CanvasSelectionTests.cpp
         src/canvas/CanvasSelectionActions.cpp src/canvas/CanvasEntity.cpp
-        src/canvas/ImageEntity.cpp src/canvas/NodeEntity.cpp src/canvas/CanvasScene.cpp
+        src/canvas/ImageEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES} src/canvas/CanvasScene.cpp
         src/canvas/SpatialIndex.cpp src/commands/CommandHistory.cpp src/commands/EntityCommands.cpp)
     target_include_directories(CanvasSelectionTests PRIVATE src)
     target_link_libraries(CanvasSelectionTests PRIVATE Qt6::Core Qt6::Gui)
@@ -333,7 +341,7 @@ if(BUILD_TESTING)
         src/services/PreviewImageCache.cpp src/services/GlbModelLoader.cpp
         ${NODE_LAYOUT_REFACTOR_SOURCES} src/canvas/CanvasTextDocument.cpp
         ${CANVAS_TEXT_CONTROLLER_REFACTOR_SOURCES} src/canvas/CanvasTextController.h
-        src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp src/canvas/NodeEntity.cpp
+        src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES}
         src/canvas/NodeFactory.cpp src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
         src/canvas/SpatialIndex.cpp
         src/core/chat/ChatNodeState.cpp src/core/text/TextNodeStates.cpp
@@ -405,7 +413,7 @@ if(BUILD_TESTING)
         src/services/ImageEditorPlan.h src/services/ImageEditorPlan.cpp src/services/ImageInputService.cpp src/services/ImageInputService.h
         src/services/ImageProcessing.h src/services/ImageProcessing.cpp
         src/services/LogService.cpp src/services/LogService.h
-        src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp src/canvas/NodeEntity.cpp
+        src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES}
         src/canvas/NodeFactory.cpp src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
         src/canvas/SpatialIndex.cpp src/serialization/SceneSerializer.cpp)
     target_include_directories(ImageContractTests PRIVATE src)
@@ -439,7 +447,7 @@ if(BUILD_TESTING)
         ${NODE_LAYOUT_REFACTOR_SOURCES} src/canvas/NodeLayout.h
         src/canvas/CanvasTextDocument.cpp src/canvas/CanvasTextDocument.h
         ${CANVAS_TEXT_CONTROLLER_REFACTOR_SOURCES} src/canvas/CanvasTextController.h
-        src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp src/canvas/NodeEntity.cpp
+        src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES}
         src/canvas/NodeFactory.cpp src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
         src/core/chat/ChatNodeState.cpp src/core/chat/ChatNodeState.h
         src/core/text/TextNodeStates.cpp src/core/text/TextNodeStates.h
