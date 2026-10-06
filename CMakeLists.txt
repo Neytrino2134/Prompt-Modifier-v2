@@ -29,7 +29,7 @@ set(CANVAS_WIDGET_REFACTOR_SOURCES
     src/canvas/CanvasImageEditorActions.cpp
     src/canvas/CanvasImageOutputActions.cpp
     src/canvas/CanvasChatActions.cpp
-    src/canvas/CanvasTextNodeActions.cpp
+    ${CANVAS_TEXT_NODE_ACTIONS_REFACTOR_SOURCES}
     src/canvas/CanvasSequenceActions.cpp
     src/canvas/CanvasThreeDActions.cpp
     src/canvas/CanvasBatchActions.cpp
@@ -196,6 +196,12 @@ set(IMAGE_CONTRACT_TESTS_REFACTOR_SOURCES
 set(MAIN_WINDOW_UI_REFACTOR_SOURCES
     src/app/MainWindowUi.cpp
     src/app/MainWindowMenus.cpp
+)
+
+set(CANVAS_TEXT_NODE_ACTIONS_REFACTOR_SOURCES
+    src/canvas/CanvasTextNodeActions.cpp
+    src/canvas/CanvasPromptActions.cpp
+    src/canvas/CanvasAnalysisActions.cpp
 )
 
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
