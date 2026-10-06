@@ -123,6 +123,14 @@ set(NODE_FACTORY_REFACTOR_SOURCES
     src/canvas/NodeFactoryThreeD.cpp
 )
 
+set(SCENE_SERIALIZER_REFACTOR_SOURCES
+    src/serialization/SceneSerializer.cpp
+    src/serialization/SceneSerializerSupport.h
+    src/serialization/NativeCanvasCodec.cpp
+    src/serialization/ReactCanvasImporter.cpp
+    src/serialization/ClipboardSceneCodec.cpp
+)
+
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
 set(COMFY_PROVIDER_SOURCES src/services/ComfyImageProvider.h src/services/ComfyImageProvider.cpp)
 
@@ -311,7 +319,7 @@ set(SOURCES
     src/commands/ConnectionCommands.h
     src/commands/ConnectionCommands.cpp
     src/serialization/SceneSerializer.h
-    src/serialization/SceneSerializer.cpp
+    ${SCENE_SERIALIZER_REFACTOR_SOURCES}
     src/debug/PerformanceOverlay.h
     src/debug/PerformanceOverlay.cpp
     src/debug/BenchmarkGenerator.h
@@ -424,7 +432,7 @@ if(BUILD_TESTING)
         src/services/LogService.cpp src/services/LogService.h
         src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES}
         ${NODE_FACTORY_REFACTOR_SOURCES} src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
-        src/canvas/SpatialIndex.cpp src/serialization/SceneSerializer.cpp)
+        src/canvas/SpatialIndex.cpp ${SCENE_SERIALIZER_REFACTOR_SOURCES})
     target_include_directories(ImageContractTests PRIVATE src)
     target_link_libraries(ImageContractTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network winmm)
     if(MSVC)
