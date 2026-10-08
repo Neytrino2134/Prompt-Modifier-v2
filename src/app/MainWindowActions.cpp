@@ -1,3 +1,4 @@
+#include "services/StoragePaths.h"
 #include "MainWindow.h"
 #include "ImageEditorSettingsDialog.h"
 #include "../rendering/NodeUiRenderer.h"
@@ -50,7 +51,7 @@ namespace App {
 
 void MainWindow::onImportImages() {
     QStringList files = QFileDialog::getOpenFileNames(
-        this, "Import Images", "",
+        this, "Import Images", Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
         "Image Files (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tiff);;All Files (*.*)");
 
     if (!files.isEmpty()) {
@@ -122,11 +123,11 @@ void MainWindow::onShowHelp() {
 }
 
 void MainWindow::onExportCanvasImage() {
-    QString path = QFileDialog::getSaveFileName(this, "Export Canvas to High-Res Image", "canvas_export.png",
+    QString path = QFileDialog::getSaveFileName(this, "Export Canvas to High-Res Image", QDir(Services::StoragePaths::directory(Services::StoragePaths::Category::Images)).filePath("canvas_export.png"),
                                                 "PNG Image (*.png);;JPEG Image (*.jpg *.jpeg)");
     if (!path.isEmpty()) {
         m_canvasWidget->exportCanvasToImage(path);
-        m_appHeader->showToast("Exported canvas image!", "success");
+
     }
 }
 

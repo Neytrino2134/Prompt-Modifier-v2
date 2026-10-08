@@ -1,9 +1,10 @@
 #include "CanvasWidgetSupport.h"
+#include "services/ImageDrop.h"
 
 namespace UI {
 
 void CanvasWidget::dragEnterEvent(QDragEnterEvent *event) {
-    if (event->mimeData()->hasUrls() || event->mimeData()->hasImage() || event->mimeData()->hasText()) {
+    if (event->mimeData()->hasUrls() || event->mimeData()->hasImage() || event->mimeData()->hasHtml() || event->mimeData()->hasText() || !Services::ImageDrop::extract(*event->mimeData()).bytes.isEmpty()) {
         event->acceptProposedAction();
     }
 }
@@ -41,6 +42,19 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
                 files.append(txt);
             }
         }
+    }
+
+    if(files.isEmpty()) {
+        const auto dropWorld=m_camera.screenToWorld(float(event->position().x()),float(event->position().y()),float(width()),float(height()));
+        const auto document=m_documentId;
+        const bool accepted=Services::ImageDrop::materialize(*mimeData,this,[this,dropWorld,document](const QStringList& paths) {
+            if(m_documentId!=document) {emit statusMessageChanged("Импорт отменён: активный холст изменился");return;}
+            QMimeData local;QList<QUrl> urls;for(const auto& path:paths)urls.append(QUrl::fromLocalFile(path));local.setUrls(urls);
+            const auto screen=m_camera.worldToScreen(dropWorld.x,dropWorld.y,float(width()),float(height()));
+            QDropEvent localDrop(QPointF(screen.x,screen.y),Qt::CopyAction,&local,Qt::LeftButton,Qt::NoModifier);dropEvent(&localDrop);
+        },[this](const QString& message){emit statusMessageChanged(message);});
+        if(accepted)event->acceptProposedAction();
+        return;
     }
 
     if (!files.isEmpty()) {
@@ -176,12 +190,12 @@ void CanvasWidget::importImageFiles(const QStringList &filePaths, const Canvas::
         std::string pathStd = filePaths[i].toStdString();
 
         auto node = Canvas::NodeFactory::createImageViewerNode(id, x, y, pathStd);
+        node->setHeaderHidden(count>=2);
         node->setSelected(true);
 
         // Queue async decoding for GPU texture cache
         m_imageLoader.queueLoad(id, pathStd, true);
 
-        m_scene.addEntity(node);
         newEntities.push_back(node);
     }
 
@@ -278,6 +292,7 @@ void CanvasWidget::exportCanvasToImage(const QString &filePath) {
     p.end();
 
     if (exportImg.save(filePath)) {
+        Services::Notifications::fileSaved(filePath, "Изображение холста сохранено");
         emit statusMessageChanged("Exported canvas image to: " + filePath);
     } else {
         emit statusMessageChanged("Failed to export canvas image.");

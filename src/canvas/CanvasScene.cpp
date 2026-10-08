@@ -100,21 +100,7 @@ std::shared_ptr<ConnectionEntity> CanvasScene::addConnection(
 ) {
     ConnectionId cid = generateConnectionId();
     auto conn = std::make_shared<ConnectionEntity>(cid, fromNodeId, fromPortId, toNodeId, toPortId, type);
-    m_connections[cid] = conn;
-
-    // Mark ports as connected
-    auto fromEnt = std::dynamic_pointer_cast<NodeEntity>(getEntity(fromNodeId));
-    if (fromEnt) {
-        auto p = fromEnt->findPort(fromPortId);
-        if (p) p->isConnected = true;
-    }
-    auto toEnt = std::dynamic_pointer_cast<NodeEntity>(getEntity(toNodeId));
-    if (toEnt) {
-        auto p = toEnt->findPort(toPortId);
-        if (p) p->isConnected = true;
-    }
-
-    notifyChanged();
+    addConnection(conn);
     return conn;
 }
 
@@ -123,13 +109,16 @@ void CanvasScene::addConnection(std::shared_ptr<ConnectionEntity> connection) {
     auto next=m_nextConnectionId.load();
     while(next<=connection->getId() && !m_nextConnectionId.compare_exchange_weak(next,connection->getId()+1)) {}
     m_connections[connection->getId()] = connection;
+    refreshConnectionPorts(connection);
     notifyChanged();
 }
 
 void CanvasScene::removeConnection(ConnectionId id) {
     auto it = m_connections.find(id);
     if (it != m_connections.end()) {
+        const auto connection=it->second;
         m_connections.erase(it);
+        refreshConnectionPorts(connection);
         notifyChanged();
     }
 }
@@ -142,7 +131,20 @@ void CanvasScene::removeConnectionsForNode(EntityId nodeId) {
         }
     }
     for (ConnectionId cid : toRemove) {
-        m_connections.erase(cid);
+        removeConnection(cid);
+    }
+}
+
+void CanvasScene::refreshConnectionPorts(const std::shared_ptr<ConnectionEntity>& connection) {
+    for(auto id:{connection->getFromNodeId(),connection->getToNodeId()}) {
+        auto node=std::dynamic_pointer_cast<NodeEntity>(getEntity(id));
+        if(!node) continue;
+        const auto& portId=id==connection->getFromNodeId()?connection->getFromPortId():connection->getToPortId();
+        auto* port=node->findPort(portId); if(!port) continue;
+        port->isConnected=false;
+        for(const auto& [cid,c]:m_connections) if((c->getFromNodeId()==id && c->getFromPortId()==portId) ||
+            (c->getToNodeId()==id && c->getToPortId()==portId)) {port->isConnected=true;break;}
+        node->markDirty();
     }
 }
 
@@ -243,25 +245,20 @@ std::vector<std::shared_ptr<CanvasEntity>> CanvasScene::queryInRect(const Rect& 
 }
 
 void CanvasScene::select(EntityId id, bool clearOthers) {
-    if (clearOthers) {
-        clearSelection();
+    bool changed=false;
+    if(clearOthers)for(auto it=m_selectedIds.begin();it!=m_selectedIds.end();) {
+        if(*it==id) {++it;continue;}
+        if(auto entity=getEntity(*it))entity->setSelected(false);
+        it=m_selectedIds.erase(it);changed=true;
     }
-
-    auto it = m_entities.find(id);
-    if (it != m_entities.end()) {
-        it->second->setSelected(true);
-        m_selectedIds.insert(id);
-        notifyChanged();
-    }
+    if(auto entity=getEntity(id);entity && m_selectedIds.insert(id).second) {entity->setSelected(true);changed=true;}
+    if(changed)notifyChanged();
 }
 
 void CanvasScene::deselect(EntityId id) {
-    auto it = m_entities.find(id);
-    if (it != m_entities.end()) {
-        it->second->setSelected(false);
-        m_selectedIds.erase(id);
-        notifyChanged();
-    }
+    if(!m_selectedIds.erase(id))return;
+    if(auto entity=getEntity(id))entity->setSelected(false);
+    notifyChanged();
 }
 
 void CanvasScene::toggleSelect(EntityId id) {
@@ -279,35 +276,27 @@ void CanvasScene::toggleSelect(EntityId id) {
 }
 
 void CanvasScene::selectInRect(const Rect& rect, bool additive) {
-    if (!additive) {
-        clearSelection();
-    }
-
-    std::vector<std::shared_ptr<CanvasEntity>> inRect = queryInRect(rect);
-    for (auto& entity : inRect) {
-        entity->setSelected(true);
-        m_selectedIds.insert(entity->getId());
-    }
+    auto next=additive?m_selectedIds:std::unordered_set<EntityId>{};
+    const auto candidates=queryInRect(rect);
+    next.reserve(next.size()+candidates.size());
+    for(const auto& entity:candidates)next.insert(entity->getId());
+    if(next==m_selectedIds)return;
+    for(auto id:m_selectedIds)if(!next.contains(id))if(auto entity=getEntity(id))entity->setSelected(false);
+    for(auto id:next)if(!m_selectedIds.contains(id))if(auto entity=getEntity(id))entity->setSelected(true);
+    m_selectedIds.swap(next);
     notifyChanged();
 }
 
 void CanvasScene::selectAll() {
-    for (auto& [id, entity] : m_entities) {
-        entity->setSelected(true);
-        m_selectedIds.insert(id);
-    }
-    notifyChanged();
+    bool changed=false;
+    for(auto& [id,entity]:m_entities)if(m_selectedIds.insert(id).second) {entity->setSelected(true);changed=true;}
+    if(changed)notifyChanged();
 }
 
 void CanvasScene::clearSelection() {
-    for (EntityId id : m_selectedIds) {
-        auto it = m_entities.find(id);
-        if (it != m_entities.end()) {
-            it->second->setSelected(false);
-        }
-    }
-    m_selectedIds.clear();
-    notifyChanged();
+    if(m_selectedIds.empty())return;
+    for(auto id:m_selectedIds)if(auto entity=getEntity(id))entity->setSelected(false);
+    m_selectedIds.clear();notifyChanged();
 }
 
 std::vector<std::shared_ptr<CanvasEntity>> CanvasScene::getSelectedEntities() const {

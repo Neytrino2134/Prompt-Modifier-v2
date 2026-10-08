@@ -1,9 +1,12 @@
+#include "canvas/ImageOutputLayout.h"
+#include "canvas/NodeLayout.h"
 #include "app/Application.h"
 #include "canvas/CanvasScene.h"
 #include "canvas/CanvasTextController.h"
 #include "canvas/EditorCanvasPaging.h"
 #include "canvas/NodeFactory.h"
 #include "rendering/NodeUiRenderer.h"
+#include "rendering/NodeAppearance.h"
 #include <QApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -13,6 +16,7 @@
 #include <QJsonObject>
 #include <QPainter>
 #include <QTemporaryDir>
+#include <QElapsedTimer>
 #include <iostream>
 #include <stdexcept>
 
@@ -41,6 +45,107 @@ QString imageHash(const QImage& image) {
     for (int y = 0; y < image.height(); ++y)
         hash.addData(QByteArrayView(reinterpret_cast<const char*>(image.constScanLine(y)), image.width() * 4));
     return QString::fromLatin1(hash.result().toHex());
+}
+
+void testSocketResizeInvariant() {
+    auto node = Canvas::NodeFactory::createImageOutputNode(2199, 100, 200);
+    Canvas::CanvasEntity* entity = node.get();
+    for (float height : {530.0f, 900.0f}) {
+        entity->setBounds({100, 200, 640, height});
+        const auto& ports = node->getInputPorts();
+        check(!ports.empty(), "Socket fixture has no inputs");
+        const auto p = node->getPortWorldPosition(ports.front().id);
+        const float y = ports.size() == 1 ? (node->getHeaderHeight() + height) * 0.5f
+                                        : node->getHeaderHeight() + 12;
+        check(p.x == 100 + Canvas::NodeVisualGeometry::frameInset && p.y == 200 + y, "Sockets stale after base setBounds");
+        node->setCollapsed(true);
+        check(node->getPortWorldPosition(ports.front().id).y == 200 + node->getHeaderHeight()*0.5f,
+              "Collapsed socket layout stale");
+        node->setCollapsed(false);
+        check(node->getBounds().height == height, "Expanded resized height lost");
+        check(node->getPortWorldPosition(ports.front().id).y == p.y, "Expanded socket layout stale");
+    }
+    entity->setSize(700, 800);
+    for (const auto& port : node->getOutputPorts())
+        check(node->getPortWorldPosition(port.id).x == 800 - Canvas::NodeVisualGeometry::frameInset, "Output socket stale after base setSize");
+}
+
+void testImageOutputInteractionLayout() {
+    auto node=Canvas::NodeFactory::createImageOutputNode(2200,100,200);
+    for(float height:{530.0f,800.0f}) {
+        node->setSize(380,height);
+        const Canvas::ImageOutputLayout layout(*node);
+        const auto field=Canvas::NodeLayout::findTextField(*node,"content");
+        check(field && field->bounds==layout.promptRect(),"Output prompt editing and painting disagree");
+        check(layout.cursorAt(layout.promptRect().center(),true)==Qt::IBeamCursor,"Output prompt cursor is not text");
+        check(layout.cursorAt(QPointF(5,layout.promptBoxY),true)==Qt::ArrowCursor,"Output padding cursor is not arrow");
+        check(layout.cursorAt(QPointF(50,layout.autoDownloadY+20),true)==Qt::PointingHandCursor,"Download switch cursor is not hand");
+        check(layout.cursorAt(layout.centerCopy().center(),true)==Qt::PointingHandCursor,"Center copy cursor is not hand");
+        for(int i=0;i<3;++i) {
+            const QPointF actual=layout.actionButton(i).center();
+            check(layout.actionAt(actual)==i,"Rendered output action button cannot be hit");
+            check(layout.actionAt(actual-QPointF(0,28))==-1,"Output action still hits above rendered button");
+            check(layout.cursorAt(actual,true)==Qt::PointingHandCursor,"Output action cursor is not hand");
+        }
+        check(layout.cursorAt(QPointF(20,layout.imageBoxY+40),true)==Qt::ArrowCursor,"Output image background cursor is not arrow");
+    }
+}
+
+void testOriginalImageLayers() {
+    QTemporaryDir fixtures;
+    check(fixtures.isValid(),"Cannot create original image fixture");
+    QImage original(2048,1024,QImage::Format_RGBA8888);
+    original.fill(QColor(211,87,33));
+    const QString path=fixtures.filePath("original.png");
+    check(original.save(path),"Cannot save original image fixture");
+    Rendering::ComPtr<ID3D11Device> device;
+    Rendering::ComPtr<ID3D11DeviceContext> gpu;
+    check(SUCCEEDED(D3D11CreateDevice(nullptr,D3D_DRIVER_TYPE_WARP,nullptr,0,nullptr,0,D3D11_SDK_VERSION,&device,nullptr,&gpu)),"Cannot initialize WARP");
+    Rendering::TextureManager textures;
+    check(textures.initialize(device.Get(),gpu.Get()),"Cannot initialize texture manager");
+    Rendering::NodeUiRenderer renderer;
+    QImage groupImage(32,32,QImage::Format_RGBA8888);groupImage.fill(Qt::blue);
+    const auto smallPath=fixtures.filePath("small.png");check(groupImage.save(smallPath),"Cannot save group fixture");
+    std::vector<std::shared_ptr<Canvas::NodeEntity>> group;
+    std::vector<Rendering::ComPtr<ID3D11ShaderResourceView>> cardCache;
+    for(int i=0;i<64;++i) {
+        auto node=Canvas::NodeFactory::createImageViewerNode(5000+i,0,0,smallPath.toStdString());
+        node->setSize(160,120);node->setHeaderHidden(true);
+        group.push_back(node);cardCache.emplace_back(renderer.getNodeTexture(node,&textures,false,false));
+        check(cardCache.back()!=nullptr,"Cannot warm group cache");
+    }
+    const auto textureCount=textures.getLoadedTextureCount();QElapsedTimer selectionTimer;selectionTimer.start();
+    for(int frame=0;frame<30;++frame)for(size_t i=0;i<group.size();++i) {
+        const bool selected=frame%2==0;group[i]->setSelected(selected);group[i]->setHovered(frame%3==0);
+        check(renderer.getNodeTexture(group[i],&textures,selected,group[i]->isHovered())==cardCache[i].Get(),"Group selection or deselection reuploaded a card");
+    }
+    check(textures.getLoadedTextureCount()==textureCount,"Group selection allocated new textures");
+    std::cout<<"64-node selection cache: 30 toggles, zero texture replacements, "<<selectionTimer.elapsed()<<" ms\n";
+    for (auto kind : {Canvas::NodeKind::ImageInput,Canvas::NodeKind::ImageViewer,Canvas::NodeKind::ImageOutput}) {
+        auto node=Canvas::NodeFactory::createNode(kind,1000+int(kind),0,0);
+        node->setImagePathA(path.toStdString());
+        node->setOutputImagePath(path.toStdString());
+        check(renderer.getNodeTexture(node,&textures,false,false)!=nullptr,"Cannot render original image node");
+        const auto& layers=renderer.originalImageLayers(node->getId());
+        check(layers.size()==1,"Original image is still baked into the card thumbnail");
+        const auto key=layers.front().textureKey;
+        const auto bounds=layers.front().rect;
+        auto* resource=textures.getTextureResource(key);
+        check(resource && !resource->isThumbnail && resource->width==2048 && resource->height==1024,"Original resolution was lost on GPU upload");
+        D3D11_TEXTURE2D_DESC desc{}; resource->texture->GetDesc(&desc);
+        check(desc.MipLevels==12,"Zoom-out mip chain missing");
+        Rendering::ComPtr<ID3D11ShaderResourceView> cached=resource->srv;
+        node->setHoveredHeaderButton(1); renderer.invalidateNode(node->getId());
+        renderer.getNodeTexture(node,&textures,false,true);
+        check(textures.getTextureSRV(key)==cached.Get(),"Hover unnecessarily reuploaded original pixels");
+        Rendering::Nodes::ImagePreviewSink hole=[](const QImage&,const QString&,const QRectF&,const QColor&){return true;};
+        const auto card=renderer.renderNodeImage(*node,false,false,nullptr,&hole);
+        // Sample inside a grid cell, away from the deliberately opaque center guides.
+        check(card.pixelColor(qRound((bounds.x()+bounds.width()*0.3)*4),
+                              qRound((bounds.y()+bounds.height()*0.4)*4)).alpha()==0,
+              "Card hides the original GPU image");
+        check(card.pixelColor(80,80).alpha()!=0,"Card chrome became transparent");
+    }
 }
 
 QJsonObject renderCases(const QString& outputDirectory) {
@@ -117,6 +222,7 @@ QJsonObject renderCases(const QString& outputDirectory) {
         node->setImagePathA(imagePath.toStdString());
         node->setOutputImagePath(imagePath.toStdString());
         node->addHistoryOutput(imagePath.toStdString());
+        if (kind==Canvas::NodeKind::ImageOutput) node->setImageAreaHovered(true);
         record(QString("image-preview-%1").arg(int(kind)), *node, true, true);
     }
     Canvas::CanvasScene scene;
@@ -126,6 +232,20 @@ QJsonObject renderCases(const QString& outputDirectory) {
     check(controller.startEditing(scene, text->getId(), "content"), "Cannot start text editing fixture");
     record("text-active-selection", *text, true, false, &controller);
     controller.cancelEditing();
+    auto filled=Canvas::NodeFactory::createNode(Canvas::NodeKind::Note,5101,0,0);
+    Rendering::NodeAppearance::filledIcons=true;
+    record("header-filled",*filled);
+    filled->setHoveredHeaderButton(2);record("header-filled-selected",*filled,true,true);
+    filled->setHeaderHidden(true);record("header-filled-hidden",*filled);
+    Rendering::NodeAppearance::filledIcons=false;
+    for(int size:{32,24,18})for(int mode=0;mode<4;++mode) {
+        Canvas::NodeVisualGeometry::buttonSize=size;
+        Canvas::NodeVisualGeometry::controlRadius=std::array<float,4>{0,3,7,10}[mode];
+        Canvas::NodeVisualGeometry::frameRadius=std::array<float,4>{0,8,15,22}[mode];
+        filled->setHeaderHidden(false);filled->updatePortLayout();
+        record(QString("geometry-%1-radius-%2").arg(size).arg(mode),*filled,true);
+    }
+    Canvas::NodeVisualGeometry::buttonSize=32;Canvas::NodeVisualGeometry::controlRadius=7;Canvas::NodeVisualGeometry::frameRadius=15;
     return cases;
 }
 }
@@ -140,6 +260,47 @@ int main(int argc, char** argv) {
         testFontFamily = QFontDatabase::applicationFontFamilies(fontId).value(0);
         check(!testFontFamily.isEmpty(), "Bundled font has no family");
         application.setFont(QFont(testFontFamily, 10));
+        testSocketResizeInvariant();
+        testImageOutputInteractionLayout();
+        testOriginalImageLayers();
+        for(int size:{32,24,18}) for(float width:{220.f,260.f,320.f,360.f,380.f,680.f,1040.f,1600.f}) {
+            Canvas::NodeVisualGeometry::buttonSize=size;
+            const Canvas::NodeHeaderLayout layout(width);
+            check(std::abs(width-layout.button(0).right()-layout.button(0).top())<0.001,"Close button padding is asymmetric");
+            if(!layout.singleRow()) {
+                for(int id:{0,1,2})check(layout.button(id).top()==10,"Window and connection actions left the first row");
+                check(layout.button(3).top()>=layout.secondRowY(),"Duplicate Node did not remain on the second row");
+            }
+            for(int id=0;id<13;++id) {
+                const auto r=layout.button(id);
+                check(r.width()==size && r.height()==size,"Header button is not the requested square size");
+                check(r.left()>=0 && r.right()<=width && r.bottom()<=layout.height(),"Header control outside panel");
+                check(layout.hit(r.center().x(),r.center().y())==id,"Header hit area does not match drawing");
+                for(int other=id+1;other<13;++other)check(!r.intersects(layout.button(other)),"Header controls overlap");
+                check(!r.intersects(layout.title()),"Header controls overlap title");
+            }
+        }
+        Canvas::NodeVisualGeometry::buttonSize=32;
+        {
+            Canvas::NodeEntity node(5001,Canvas::NodeKind::Note,"Header fixture",{0,0,360,260});
+            Rendering::NodeUiRenderer renderer;
+            const auto shown=renderer.renderNodeImage(node,false,false);
+            node.setHeaderHidden(true);
+            const auto hidden=renderer.renderNodeImage(node,false,false);
+            check(hidden.size()==shown.size(),"Hide Panel resized the node");
+            const float pixelScale=hidden.width()/node.getBounds().width;
+            const int sampleX=qRound(180*pixelScale);
+            check(hidden.pixelColor(sampleX,qRound(10*pixelScale))!=shown.pixelColor(sampleX,qRound(10*pixelScale)),"Header banner is still painted");
+            check(hidden.pixelColor(sampleX,qRound(10*pixelScale))==QColor(22,34,49),"Hidden panel drag strip is missing");
+            check(hidden.pixelColor(sampleX,qRound(24*pixelScale))==QColor(21,28,40),"Hidden panel strip overlaps body");
+            check(Canvas::NodeHeaderLayout::restoreButton().bottom()<node.getHeaderHeight(),"Compact eye overlaps node body");
+            const auto previewDirectory=application.arguments().value(3);
+            if(!previewDirectory.isEmpty()) {QDir().mkpath(previewDirectory);hidden.save(previewDirectory+"/header-hidden-preview.png");}
+            node.setHoveredHeaderButton(12);
+            check(renderer.renderNodeImage(node,false,false)!=hidden,"Show Panel hover control is missing");
+            node.setHoveredHeaderButton(-1);node.setHeaderHidden(false);
+            check(renderer.renderNodeImage(node,false,false)==shown,"Show Panel failed to restore original pixels");
+        }
         const auto args = application.arguments();
         const auto actual = renderCases(args.value(3));
         const QJsonObject manifest{{"qtVersion", qVersion()}, {"font", testFontFamily}, {"cases", actual}};

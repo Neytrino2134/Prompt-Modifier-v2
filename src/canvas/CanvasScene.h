@@ -73,6 +73,7 @@ public:
 
 private:
     void notifyChanged();
+    void refreshConnectionPorts(const std::shared_ptr<ConnectionEntity>& connection);
 
     std::atomic<EntityId> m_nextId{1};
     std::atomic<ConnectionId> m_nextConnectionId{1};

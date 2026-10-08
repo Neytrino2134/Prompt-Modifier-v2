@@ -20,7 +20,7 @@ void ImageEditorModal::setupUi() {
     m_promptEdit->setObjectName("promptEdit");
     m_promptEdit->setPlaceholderText("Inpaint / modification prompt (e.g. 'cybernetic arm')...");
 
-    auto *mainLayout = new QVBoxLayout(this);
+    auto *mainLayout = new QVBoxLayout(m_aiPage);
     mainLayout->setContentsMargins(12, 12, 12, 12);
     mainLayout->setSpacing(8);
 

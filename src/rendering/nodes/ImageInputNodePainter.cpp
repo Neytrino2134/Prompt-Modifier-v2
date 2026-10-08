@@ -500,13 +500,7 @@ void paintImageInput(const NodePaintContext& context) {
             clip.addRoundedRect(dropZone.adjusted(2, 2, -2, -2), 4.0, 4.0);
             p.setClipPath(clip);
 
-            QImage scaled = imgFile.scaled(dropZone.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-            QRectF tr(
-                dropZone.x() + (dropZone.width() - scaled.width()) * 0.5f,
-                dropZone.y() + (dropZone.height() - scaled.height()) * 0.5f,
-                scaled.width(), scaled.height()
-            );
-            p.drawImage(tr, scaled);
+            const QRectF tr = drawOriginalImagePreview(context,imgFile,QString::fromStdString(imgPath),dropZone);
 
             // LIVE OVERLAY ON IMAGE
             if (curMode == 2) {

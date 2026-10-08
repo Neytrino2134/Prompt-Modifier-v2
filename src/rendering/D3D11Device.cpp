@@ -27,7 +27,7 @@ bool D3D11Device::initialize(HWND hwnd, uint32_t width, uint32_t height) {
     scd.BufferDesc.Width = m_width;
     scd.BufferDesc.Height = m_height;
     scd.BufferDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-    scd.BufferDesc.RefreshRate.Numerator = 60;
+    scd.BufferDesc.RefreshRate.Numerator = 0; // Windowed mode uses the monitor, no forced 60 Hz mode.
     scd.BufferDesc.RefreshRate.Denominator = 1;
     scd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
     scd.OutputWindow = m_hwnd;
@@ -87,6 +87,10 @@ bool D3D11Device::initialize(HWND hwnd, uint32_t width, uint32_t height) {
     if (FAILED(hr)) {
         return false;
     }
+
+    // Keep the driver from queuing several frames of stale pointer positions.
+    ComPtr<IDXGIDevice1> dxgiDevice;
+    if (SUCCEEDED(m_device.As(&dxgiDevice))) dxgiDevice->SetMaximumFrameLatency(1);
 
     // Create BackBuffer RenderTargetView
     ComPtr<ID3D11Texture2D> backBuffer;
@@ -196,9 +200,11 @@ void D3D11Device::beginFrame(float r, float g, float b, float a) {
     m_context->PSSetSamplers(0, 1, m_linearSampler.GetAddressOf());
 }
 
-void D3D11Device::endFrame(bool vsync) {
-    if (!m_initialized || !m_swapChain) return;
-    m_swapChain->Present(vsync ? 1 : 0, 0);
+bool D3D11Device::endFrame(bool vsync) {
+    if (!m_initialized || !m_swapChain) return false;
+    // Occluded/failed presents are not displayed frames and must not count toward FPS.
+    const HRESULT result = m_swapChain->Present(vsync ? 1 : 0, 0);
+    return result == S_OK;
 }
 
 void D3D11Device::cleanup() {

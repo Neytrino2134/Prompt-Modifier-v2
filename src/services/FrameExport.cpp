@@ -1,4 +1,5 @@
 #include "FrameExport.h"
+#include "NotificationEvents.h"
 #include "../canvas/NodeEntity.h"
 #include <QFile>
 #include <QBuffer>
@@ -23,7 +24,7 @@ static QString validate(const QVector<ExportFrame>& frames){if(frames.isEmpty())
 ExportResult exportFramesFolder(const QVector<ExportFrame>& frames,const QString& directory) {
     auto error=validate(frames);if(!error.isEmpty())return {0,error};int count=0;
     for(const auto& f:frames){auto target=QDir(directory).filePath(name(f));int suffix=1;while(QFile::exists(target))target=QDir(directory).filePath(QFileInfo(name(f)).completeBaseName()+QString("_%1.").arg(suffix++)+QFileInfo(f.path).suffix());
-        if(!QFile::copy(f.path,target))return {count,"Could not export "+target};++count;}return {count,{}};
+        if(!QFile::copy(f.path,target))return {count,"Could not export "+target};++count;} Notifications::fileSaved(directory,"Изображения успешно скачаны"); return {count,{}};
 }
 ExportResult exportFramesZip(const QVector<ExportFrame>& frames,const QString& destination) {
     auto error=validate(frames);if(!error.isEmpty())return {0,error};if(frames.size()>65534)return {0,"Too many ZIP entries."};
@@ -44,6 +45,6 @@ ExportResult exportFramesZip(const QVector<ExportFrame>& frames,const QString& d
     const auto start=file.pos();for(const auto& e:entries){stream<<quint32(0x02014b50)<<quint16(20)<<quint16(20)<<quint16(0x808)<<quint16(0)<<quint16(0)<<quint16(0x21)<<e.crc<<e.size<<e.size<<quint16(e.name.size())<<quint16(0)<<quint16(0)<<quint16(0)<<quint16(0)<<quint32(0)<<e.offset;file.write(e.name);}
     if(file.pos()>std::numeric_limits<quint32>::max())return {0,"ZIP exceeds 4 GiB."};const auto centralSize=file.pos()-start;
     stream<<quint32(0x06054b50)<<quint16(0)<<quint16(0)<<quint16(entries.size())<<quint16(entries.size())<<quint32(centralSize)<<quint32(start)<<quint16(0);
-    if(stream.status()!=QDataStream::Ok || !file.commit())return {0,file.errorString()};return {int(frames.size()),{}};
+    if(stream.status()!=QDataStream::Ok || !file.commit())return {0,file.errorString()}; Notifications::fileSaved(destination,"ZIP-архив успешно сохранён"); return {int(frames.size()),{}};
 }
 }

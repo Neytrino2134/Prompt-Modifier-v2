@@ -232,6 +232,20 @@ void CanvasWidget::keyPressEvent(QKeyEvent *event) {
         }
     }
 
+    if (key==Qt::Key_H && event->modifiers()==Qt::NoModifier) {
+        if(event->isAutoRepeat()) return;
+        finishNodeGeometryGesture();finishConnectionGesture();
+        auto command=std::make_unique<Commands::CompositeCommand>("Hide / Show Node Panels");
+        std::vector<std::shared_ptr<Canvas::NodeEntity>> nodes;
+        bool hide=false;
+        for(const auto& entity:m_scene.getSelectedEntities())
+            if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);node && node->getKind()!=Canvas::NodeKind::RerouteDot) {nodes.push_back(node);hide=hide||!node->isHeaderHidden();}
+        for(const auto& node:nodes) if(node->isHeaderHidden()!=hide)
+            command->add(std::make_unique<Commands::SetNodeHeaderHiddenCommand>(&m_scene,node,hide));
+        if(!nodes.empty())m_commandHistory.executeCommand(std::move(command));
+        update();return;
+    }
+
     // 2. Delete / Close Selection (Delete, Backspace, or X)
     if (key == Qt::Key_Delete || key == Qt::Key_Backspace ||
         (key == Qt::Key_X && event->modifiers() == Qt::NoModifier)) {
@@ -321,6 +335,8 @@ void CanvasWidget::keyPressEvent(QKeyEvent *event) {
             return;
         }
         if (key == Qt::Key_Z) {
+            finishNodeGeometryGesture();
+            finishConnectionGesture();
             m_commandHistory.redo();
             return;
         }
@@ -342,10 +358,14 @@ void CanvasWidget::keyPressEvent(QKeyEvent *event) {
             return;
         }
         if (key == Qt::Key_Z) {
+            finishNodeGeometryGesture();
+            finishConnectionGesture();
             m_commandHistory.undo();
             return;
         }
         if (key == Qt::Key_Y) {
+            finishNodeGeometryGesture();
+            finishConnectionGesture();
             m_commandHistory.redo();
             return;
         }

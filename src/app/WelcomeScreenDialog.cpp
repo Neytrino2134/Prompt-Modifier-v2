@@ -1,3 +1,4 @@
+#include "DialogChrome.h"
 #include "WelcomeScreenDialog.h"
 #include "Application.h"
 
@@ -15,6 +16,8 @@ WelcomeScreenDialog::WelcomeScreenDialog(QWidget* parent)
     );
 
     setupUi();
+    installDialogChrome(this,static_cast<QVBoxLayout*>(layout()));
+    Design::applyDialog(this);
 }
 
 void WelcomeScreenDialog::setupUi() {

@@ -1,3 +1,4 @@
+#include "UiDesign.h"
 #include "DebugConsolePanel.h"
 #include <QClipboard>
 #include <QApplication>
@@ -25,8 +26,8 @@ void DebugConsolePanel::setupUI() {
     setObjectName("debugConsolePanel");
     setStyleSheet(
         "#debugConsolePanel {"
-        "  background-color: #0b0f19;"
-        "  border: 1px solid #28374d;"
+        "  background-color: #0d1725;"
+        "  border: 1px solid #304962;"
         "  border-radius: 12px;"
         "}"
     );
@@ -37,8 +38,8 @@ void DebugConsolePanel::setupUI() {
 
     // 1. Header Bar
     auto* headerBar = new QWidget(this);
-    headerBar->setFixedHeight(38);
-    headerBar->setStyleSheet("background-color: #111827; border-top-left-radius: 11px; border-top-right-radius: 11px; border-bottom: 1px solid #1e293b;");
+    headerBar->setFixedHeight(60);
+    headerBar->setStyleSheet("background-color: #0d1725; border-top-left-radius: 11px; border-top-right-radius: 11px; border-bottom: 1px solid #304962;");
     auto* headerLayout = new QHBoxLayout(headerBar);
     headerLayout->setContentsMargins(12, 0, 10, 0);
     headerLayout->setSpacing(8);
@@ -135,7 +136,7 @@ void DebugConsolePanel::setupUI() {
 
     // 2. Filter & Search Toolbar
     auto* toolbar = new QWidget(this);
-    toolbar->setFixedHeight(36);
+    toolbar->setFixedHeight(48);
     toolbar->setStyleSheet("background-color: #0d1320; border-bottom: 1px solid #1e293b;");
     auto* toolLayout = new QHBoxLayout(toolbar);
     toolLayout->setContentsMargins(10, 4, 10, 4);
@@ -235,6 +236,18 @@ void DebugConsolePanel::setupUI() {
 
     m_scrollArea->setWidget(m_logListContainer);
 
+    titleIcon->setText({});titleIcon->setPixmap(VectorIcons::getPixmap(IconType::TerminalConsole,28,"#9ad8ff"));
+    m_titleLabel->setText("System Logs");m_titleLabel->setStyleSheet("color:#e2ecfa;font-size:15px;font-weight:600;");
+    m_copyAllBtn->setText("Copy all");m_copyAllBtn->setStyleSheet(Design::buttons());m_copyAllBtn->setMinimumHeight(40);m_copyAllBtn->setCursor(Qt::PointingHandCursor);
+    m_copyAllBtn->setIcon(VectorIcons::get(IconType::Copy,24));m_copyAllBtn->setIconSize(QSize(24,24));
+    Design::iconButton(m_clearBtn,IconType::TrashCan);Design::role(m_clearBtn,"danger");
+    Design::iconButton(m_expandBtn,IconType::FullscreenBox);
+    Design::iconButton(m_closeBtn,IconType::WinClose);Design::role(m_closeBtn,"danger");
+    for(auto* button:{m_filterAllBtn,m_filterSuccessBtn,m_filterInfoBtn,m_filterWarningBtn,m_filterErrorBtn}) {
+        button->setStyleSheet(Design::buttons()+"QPushButton {padding:5px 10px;font-size:11px;}");button->setCursor(Qt::PointingHandCursor);
+    }
+    m_searchInput->setStyleSheet("background:#0b1420;color:#d6e4f5;border:1px solid #304962;border-radius:7px;padding:7px;");
+    m_autoScrollChk->setStyleSheet(Design::content());
     mainLayout->addWidget(headerBar);
     mainLayout->addWidget(toolbar);
     mainLayout->addWidget(m_scrollArea);
@@ -243,8 +256,8 @@ void DebugConsolePanel::setupUI() {
 void DebugConsolePanel::paintEvent(QPaintEvent* /*event*/) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
-    p.setPen(QPen(QColor(40, 55, 77), 1.0));
-    p.setBrush(QColor(11, 15, 25));
+    p.setPen(QPen(QColor(48, 73, 98), 1.0));
+    p.setBrush(QColor(13, 23, 37));
     p.drawRoundedRect(rect().adjusted(0, 0, -1, -1), 12.0, 12.0);
 }
 
@@ -262,7 +275,7 @@ void DebugConsolePanel::toggleVisible() {
 
 void DebugConsolePanel::setExpanded(bool expanded) {
     m_isExpanded = expanded;
-    m_expandBtn->setText(m_isExpanded ? "⤡" : "⤢");
+    m_expandBtn->setIcon(VectorIcons::get(m_isExpanded?IconType::WinRestore:IconType::FullscreenBox,24));
     emit expandedChanged(m_isExpanded);
 }
 

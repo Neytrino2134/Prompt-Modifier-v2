@@ -1,3 +1,4 @@
+#include "services/StoragePaths.h"
 #include "ComfyWorkflowModalSupport.h"
 
 namespace UI {
@@ -131,7 +132,7 @@ void ComfyWorkflowModal::onOpenInBrowser() {
 }
 
 void ComfyWorkflowModal::onImportWorkflow() {
-    QString filePath = QFileDialog::getOpenFileName(this, "Import ComfyUI API Workflow", "",
+    QString filePath = QFileDialog::getOpenFileName(this, "Import ComfyUI API Workflow", Services::StoragePaths::directory(Services::StoragePaths::Category::Projects),
                                                     "JSON Files (*.json);;All Files (*)");
     if (filePath.isEmpty())
         return;

@@ -1,3 +1,4 @@
+#include "canvas/ImageOutputLayout.h"
 #include "CanvasWidgetSupport.h"
 
 namespace UI {
@@ -214,32 +215,27 @@ void CanvasWidget::openComfyWorkflowModalForNode(std::shared_ptr<Canvas::NodeEnt
 bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode,
                                               float localX, float localY, QMouseEvent *event,
                                               const Canvas::Point2D &worldPos) {
-    const float hdrH = hitNode->getHeaderHeight();
     float nw = hitNode->getBounds().width;
     float contentW = nw - 20.0f;
-    float contentH = hitNode->getBounds().height - hdrH - 16.0f;
-    float actionRowH = 34.0f;
-    float actionRowY = hdrH + 6.0f + contentH - actionRowH;
-    float batchBoxH = 42.0f;
-    float batchBoxY = actionRowY - batchBoxH - 8.0f;
-    float autoDownloadH = 18.0f;
-    float autoDownloadY = batchBoxY - autoDownloadH - 6.0f;
-    float aspectBoxH = 30.0f;
-    float aspectLabelH = 14.0f;
-    float aspectBoxY = autoDownloadY - aspectBoxH - 6.0f;
-    float aspectLabelY = aspectBoxY - aspectLabelH - 2.0f;
-    float modelBoxH = 30.0f;
-    float modelLabelH = 14.0f;
-    float modelBoxY = aspectLabelY - modelBoxH - 6.0f;
-    float modelLabelY = modelBoxY - modelLabelH - 2.0f;
-    float promptBoxH = 44.0f;
-    float promptBoxY = modelLabelY - promptBoxH - 8.0f;
+    const Canvas::ImageOutputLayout layout(*hitNode);
+    const float actionRowH = layout.actionRowH;
+    const float actionRowY = layout.actionRowY;
+    const float batchBoxH = layout.batchBoxH;
+    const float batchBoxY = layout.batchBoxY;
+    const float autoDownloadH = layout.autoDownloadH;
+    const float autoDownloadY = layout.autoDownloadY;
+    const float aspectBoxH = layout.aspectBoxH;
+    const float aspectBoxY = layout.aspectBoxY;
+    const float modelBoxH = layout.modelBoxH;
+    const float modelBoxY = layout.modelBoxY;
+    const float promptBoxH = layout.promptBoxH;
+    const float promptBoxY = layout.promptBoxY;
+    const float topBarH = layout.topBarH;
+    const float topBarY = layout.topBarY;
+    const float imageBoxY = layout.imageBoxY;
+    const float imageBoxH = layout.imageBoxH;
 
-    // Top Bar (Provider & Quality/Format Pills)
-    float topBarY = hdrH + 6.0f;
-    float topBarH = 24.0f;
-    float imageBoxY = topBarY + topBarH + 6.0f;
-    float imageBoxH = std::max(60.0f, promptBoxY - imageBoxY - 8.0f);
+    if (localX < 10 || localX > 10+contentW) return false;
 
     if (localY >= topBarY && localY <= topBarY + topBarH) {
         if (localX >= 10.0f && localX <= 96.0f) {
@@ -275,16 +271,9 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
                 return true;
             }
             if (bigSave.contains(localX, localY)) {
-                QString defName = QFileInfo(QString::fromStdString(curImg)).fileName();
-                QString savePath = QFileDialog::getSaveFileName(
-                    this, "Save Image", defName, "Images (*.png *.jpg *.webp *.bmp);;All Files (*.*)");
-                if (!savePath.isEmpty()) {
-                    if (QFile::exists(savePath))
-                        QFile::remove(savePath);
-                    if (QFile::copy(QString::fromStdString(curImg), savePath)) {
-                        emit statusMessageChanged(QString("Saved image to: %1").arg(savePath));
-                    }
-                }
+                QString error;
+                const auto savePath = Services::StoragePaths::copyFile(QString::fromStdString(curImg), Services::StoragePaths::Category::Images, &error);
+                emit statusMessageChanged(savePath.isEmpty() ? error : "Saved image to: " + savePath);
                 return true;
             }
 
@@ -396,7 +385,7 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
         }
     }
 
-    // 5. Click on Auto Download Checkbox
+    // 5. Click on Auto Download panel
     if (localY >= autoDownloadY && localY < autoDownloadY + autoDownloadH) {
         hitNode->setAutoDownload(!hitNode->isAutoDownload());
         hitNode->markDirty();

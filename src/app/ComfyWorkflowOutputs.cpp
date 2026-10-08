@@ -1,3 +1,4 @@
+#include "services/StoragePaths.h"
 #include "ComfyWorkflowModalSupport.h"
 
 namespace UI {
@@ -56,12 +57,9 @@ void ComfyWorkflowModal::onSaveImageAs() {
     if (m_currentOutputPath.isEmpty() || !QFile::exists(m_currentOutputPath))
         return;
 
-    QString savePath =
-        QFileDialog::getSaveFileName(this, "Save Output Image", QFileInfo(m_currentOutputPath).fileName(),
-                                     "PNG Image (*.png);;JPEG Image (*.jpg);;All Files (*)");
-    if (!savePath.isEmpty()) {
-        QFile::copy(m_currentOutputPath, savePath);
-    }
+    QString error;
+    if (Services::StoragePaths::copyFile(m_currentOutputPath, Services::StoragePaths::Category::Images, &error).isEmpty())
+        QMessageBox::warning(this, "Save failed", error);
 }
 
 } // namespace UI

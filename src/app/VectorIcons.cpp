@@ -1,11 +1,44 @@
 #include "VectorIcons.h"
 #include <QSvgRenderer>
 #include <QPainter>
+#include <QHash>
 
 namespace UI {
 
 QString VectorIcons::getSvgTemplate(IconType type) {
+    QString body;
+    switch(type) {
+    case IconType::GenerationBolt: body=R"(<path fill="COLOR" stroke="none" d="M13.5 2 5 13h6l-1 9L20 10h-6z"/>)";break;
+    case IconType::HelpQuestion: body=R"(<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 0 1 5 .7c0 2-2.5 2-2.5 4"/><circle cx="12" cy="17" r=".9" fill="COLOR" stroke="none"/>)";break;
+    case IconType::SettingsGear: body=R"(<path d="m9.2 3-.8 2.5-2.6.5-1.9 3.3 1.7 2v1.4l-1.7 2 1.9 3.3 2.6.5.8 2.5h3.6l.8-2.5 2.6-.5 1.9-3.3-1.7-2v-1.4l1.7-2-1.9-3.3-2.6-.5L12.8 3z"/><circle cx="11" cy="12" r="3"/>)";break;
+    case IconType::HistoryClock: body=R"(<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>)";break;
+    case IconType::QueueDrawerDoc: body=R"(<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/>)";break;
+    case IconType::MenuBurger: body=R"(<path d="M4 6h16M4 12h16M4 18h16"/>)";break;
+    case IconType::StatusToggleBars: body=R"(<path d="M4 6h10M4 12h16M4 18h10"/><circle cx="19" cy="6" r="1.5" fill="COLOR" stroke="none"/>)";break;
+    case IconType::PushPin: body=R"(<path fill="COLOR" stroke="none" d="M7 3h10v2h-1v5l3 4v2h-6v6h-2v-6H5v-2l3-4V5H7z"/>)";break;
+    case IconType::Copy: body=R"(<rect x="8" y="3" width="12" height="14" rx="2"/><path d="M5 7H3v14h13v-2"/>)";break;
+    case IconType::Save: body=R"(<path d="M4 3h13l3 3v15H4zM8 3v6h8V3M8 21v-7h8v7"/>)";break;
+    case IconType::Folder: body=R"(<path d="M3 8V5h6l2 3h10v3M3 8v13h16l3-10H7z"/>)";break;
+    case IconType::Image: body=R"(<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5" fill="COLOR" stroke="none"/><path d="m4 18 5-5 4 4 3-7 5 8"/>)";break;
+    case IconType::Camera: body=R"(<path d="M3 7h5l2-3h4l2 3h5v14H3z"/><circle cx="12" cy="13" r="4"/>)";break;
+    case IconType::CropPen: body=R"(<path d="M3 8V4h4M17 4h4v4M21 17v4h-4M7 21H3v-4M8 16l2-5 7-7 3 3-7 7zM10 11l3 3"/>)";break;
+    case IconType::TrashCan: body=R"(<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/>)";break;
+    case IconType::Trash: body=R"(<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/>)";break;
+    case IconType::HomeHouse: body=R"(<path d="m3 11 9-8 9 8M5 10v11h14V10M9 21v-7h6v7"/>)";break;
+    case IconType::FullscreenBox: body=R"(<path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/>)";break;
+    case IconType::WinClose: body=R"(<path d="m5 5 14 14M19 5 5 19"/>)";break;
+    case IconType::WinMaximize: body=R"(<rect x="4" y="4" width="16" height="16" rx="1"/>)";break;
+    case IconType::WinMinimize: body=R"(<path d="M4 12h16"/>)";break;
+    case IconType::TerminalConsole: body=R"(<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/>)";break;
+    case IconType::Cube3D: body=R"(<path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/>)";break;
+    default:break;
+    }
+    if(!body.isEmpty())return QString(R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="COLOR" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">%1</svg>)").arg(body);
     switch (type) {
+    case IconType::Undo:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 4 4 9l5 5M4 9h10a6 6 0 0 1 0 12" stroke="COLOR" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>)";
+    case IconType::Redo:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="m15 4 5 5-5 5M20 9H10a6 6 0 0 0 0 12" stroke="COLOR" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>)";
     case IconType::EditPointer:
         // Triangle arrow cursor with central seam line (matching reference screenshot)
         return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -31,6 +64,11 @@ QString VectorIcons::getSvgTemplate(IconType type) {
         return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M6 5 L13 12 L6 19 M12 5 L19 12 L12 19" stroke="COLOR" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>)";
+
+    case IconType::Copy:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="8" width="12" height="13" rx="2" stroke="COLOR" stroke-width="1.8"/><path d="M5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1" stroke="COLOR" stroke-width="1.8" stroke-linecap="round"/></svg>)";
+    case IconType::Hand:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7 12V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v6-4a1.5 1.5 0 0 1 3 0v8c0 4-2 6-6 6h-1c-2 0-3-1-4-3l-4-6c-1-2 1-3 2-2l1 2Z" stroke="COLOR" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>)";
 
     case IconType::Search:
         // Magnifying glass
@@ -452,13 +490,20 @@ QPixmap VectorIcons::getPixmap(IconType type, int size, const QString& color) {
 }
 
 QIcon VectorIcons::get(IconType type, int size, const QString& normalColor, const QString& activeColor, const QString& hoverColor) {
+    static QHash<QString,QIcon> cache;
+    const auto key=QString("%1/%2/%3/%4/%5").arg(int(type)).arg(size).arg(normalColor,activeColor,hoverColor);
+    if(auto it=cache.constFind(key);it!=cache.cend())return *it;
     QIcon icon;
-    icon.addPixmap(getPixmap(type, size, normalColor), QIcon::Normal, QIcon::Off);
-    icon.addPixmap(getPixmap(type, size, hoverColor), QIcon::Active, QIcon::Off);
-    icon.addPixmap(getPixmap(type, size, activeColor), QIcon::Normal, QIcon::On);
-    icon.addPixmap(getPixmap(type, size, activeColor), QIcon::Active, QIcon::On);
-    icon.addPixmap(getPixmap(type, size, activeColor), QIcon::Selected, QIcon::On);
-    return icon;
+    for(int scale:{1,2,3}) {
+        const auto pix=[&](const QString& color){auto result=getPixmap(type,size*scale,color);result.setDevicePixelRatio(scale);return result;};
+        icon.addPixmap(pix(normalColor),QIcon::Normal,QIcon::Off);
+        icon.addPixmap(pix(hoverColor),QIcon::Active,QIcon::Off);
+        icon.addPixmap(pix(activeColor),QIcon::Normal,QIcon::On);
+        icon.addPixmap(pix(activeColor),QIcon::Active,QIcon::On);
+        icon.addPixmap(pix("#53677d"),QIcon::Disabled,QIcon::Off);
+    }
+    if(cache.size()>512)cache.clear();
+    cache.insert(key,icon);return icon;
 }
 
 } // namespace UI

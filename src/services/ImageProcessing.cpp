@@ -1,3 +1,4 @@
+#include "services/StoragePaths.h"
 #include "ImageProcessing.h"
 #include "LogService.h"
 #include <QPainter>
@@ -46,11 +47,9 @@ bool ImageProcessing::saveResult(QImage image,const ImageRequest& request,const 
         if(error)*error="Cannot save generated image: "+file.errorString();return false;
     }
     if(request.autoSave) {
-        const auto dir=QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)+"/PromptModifier2";QDir().mkpath(dir);
-        if(!QFile::copy(path,dir+"/"+QFileInfo(path).fileName())) {
-            // Primary output is durable even if the optional export directory is unavailable.
-            LogService::instance().logWarning("Images","Image saved; automatic export could not be written.");
-        }
+        QString exportError;
+        if (Services::StoragePaths::copyFile(path, Services::StoragePaths::Category::Images, &exportError).isEmpty())
+            LogService::instance().logWarning("Images", "Image saved; automatic export failed: " + exportError);
     }
     return true;
 }

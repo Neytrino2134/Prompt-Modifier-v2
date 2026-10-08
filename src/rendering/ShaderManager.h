@@ -27,6 +27,8 @@ struct QuadBuffer {
     DirectX::XMFLOAT2 quadSize;       // width, height in world coords
     float borderWidth;                // in world or screen coords
     float isSelected;                 // 1.0 if selected, 0.0 otherwise
+    float imageZoom{0};
+    float padding[3]{};
 };
 
 // Constant buffer for Grid Shader (b0)
@@ -51,6 +53,12 @@ struct GlassBuffer {
     DirectX::XMFLOAT2 rectSize;
     float cornerRadius;
     float topSpecular;
+    float blurRadius;
+    float timeSeconds;
+    float shimmerStrength;
+    float backdropEnabled;
+    DirectX::XMFLOAT2 blurDirection;
+    DirectX::XMFLOAT2 blurPadding;
 };
 
 class ShaderManager {
@@ -62,7 +70,9 @@ public:
     void cleanup();
 
     ID3D11VertexShader* getQuadVS() const { return m_quadVS.Get(); }
+    ID3D11PixelShader* getOriginalImagePS() const { return m_originalImagePS.Get(); }
     ID3D11PixelShader* getQuadPS() const { return m_quadPS.Get(); }
+    ID3D11PixelShader* getPortPS() const { return m_portPS.Get(); }
     ID3D11PixelShader* getWirePS() const { return m_wirePS.Get(); }
     ID3D11InputLayout* getInputLayout() const { return m_inputLayout.Get(); }
 
@@ -70,6 +80,7 @@ public:
     ID3D11PixelShader* getGridPS() const { return m_gridPS.Get(); }
 
     ID3D11VertexShader* getScreenVS() const { return m_screenVS.Get(); }
+    ID3D11PixelShader* getBlurPS() const { return m_blurPS.Get(); }
     ID3D11PixelShader* getGlassPS() const { return m_glassPS.Get(); }
 
     ID3D11Buffer* getCameraConstantBuffer() const { return m_cameraBuffer.Get(); }
@@ -89,7 +100,9 @@ private:
 
     ComPtr<ID3D11VertexShader> m_quadVS;
     ComPtr<ID3D11PixelShader> m_quadPS;
+    ComPtr<ID3D11PixelShader> m_originalImagePS;
     ComPtr<ID3D11PixelShader> m_wirePS;
+    ComPtr<ID3D11PixelShader> m_portPS;
     ComPtr<ID3D11InputLayout> m_inputLayout;
 
     ComPtr<ID3D11VertexShader> m_gridVS;
@@ -97,6 +110,7 @@ private:
 
     ComPtr<ID3D11VertexShader> m_screenVS;
     ComPtr<ID3D11PixelShader> m_glassPS;
+    ComPtr<ID3D11PixelShader> m_blurPS;
 
     ComPtr<ID3D11Buffer> m_cameraBuffer;
     ComPtr<ID3D11Buffer> m_quadBuffer;

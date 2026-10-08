@@ -1,3 +1,4 @@
+#include "DialogChrome.h"
 #include "StatisticsModal.h"
 #include <QScrollArea>
 
@@ -11,52 +12,11 @@ StatisticsModal::StatisticsModal(const Canvas::CanvasScene& scene, const Canvas:
     setModal(true);
 
     setupUi(scene, camera, fps, frameTimeMs);
+    installDialogChrome(this,static_cast<QVBoxLayout*>(layout()));
+    Design::applyDialog(this);
 }
 
 void StatisticsModal::setupUi(const Canvas::CanvasScene& scene, const Canvas::CanvasCamera& camera, float fps, float frameTimeMs) {
-    setStyleSheet(
-        "QDialog {"
-        "  background-color: #12151c;"
-        "  color: #e2e8f0;"
-        "}"
-        "QGroupBox {"
-        "  background-color: #161a23;"
-        "  border: 1px solid #283040;"
-        "  border-radius: 8px;"
-        "  margin-top: 14px;"
-        "  padding: 14px;"
-        "  font-weight: bold;"
-        "  color: #38bdf8;"
-        "  font-size: 13px;"
-        "}"
-        "QGroupBox::title {"
-        "  subcontrol-origin: margin;"
-        "  subcontrol-position: top left;"
-        "  padding: 0 8px;"
-        "}"
-        "QLabel {"
-        "  color: #cbd5e1;"
-        "  font-size: 12px;"
-        "}"
-        "QLabel#valLabel {"
-        "  color: #f8fafc;"
-        "  font-weight: bold;"
-        "  font-size: 13px;"
-        "}"
-        "QPushButton#closeBtn {"
-        "  background-color: #0284c7;"
-        "  color: #ffffff;"
-        "  font-weight: bold;"
-        "  border: none;"
-        "  border-radius: 6px;"
-        "  padding: 8px 24px;"
-        "  font-size: 13px;"
-        "}"
-        "QPushButton#closeBtn:hover {"
-        "  background-color: #0369a1;"
-        "}"
-    );
-
     auto* rootLayout = new QVBoxLayout(this);
     rootLayout->setContentsMargins(20, 20, 20, 20);
     rootLayout->setSpacing(16);

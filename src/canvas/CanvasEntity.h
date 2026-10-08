@@ -30,9 +30,9 @@ public:
     EntityType getType() const { return m_type; }
 
     const Rect& getBounds() const { return m_bounds; }
-    void setBounds(const Rect& bounds) { m_bounds = bounds; }
+    virtual void setBounds(const Rect& bounds) { m_bounds = bounds; }
     void setPosition(float x, float y) { m_bounds.x = x; m_bounds.y = y; }
-    void setSize(float w, float h) { m_bounds.width = w; m_bounds.height = h; }
+    virtual void setSize(float w, float h) { m_bounds.width = w; m_bounds.height = h; }
 
     float getZOrder() const { return m_zOrder; }
     void setZOrder(float z) { m_zOrder = z; }

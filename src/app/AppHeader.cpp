@@ -1,3 +1,4 @@
+#include "UiDesign.h"
 #include "AppHeader.h"
 #include "VectorIcons.h"
 #include "Application.h"
@@ -20,34 +21,7 @@ AppHeader::AppHeader(QWidget *parent) : QWidget(parent) {
     setObjectName("AppHeader");
     setProperty("tooltipPlacement", "Bottom");
     setAttribute(Qt::WA_StyledBackground, true);
-    setStyleSheet("#AppHeader {"
-                  "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #161f2f, stop:0.6 #111824, "
-                  "stop:1 #0c121c);"
-                  "  border-bottom: 1px solid #222f42;"
-                  "  border-top-left-radius: 9px;"
-                  "  border-top-right-radius: 9px;"
-                  "}"
-                  "QPushButton {"
-                  "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #223046, stop:0.12 #1e2a3c, "
-                  "stop:1 #141c29);"
-                  "  color: #cbd5e1;"
-                  "  border: 1px solid #28374d;"
-                  "  border-radius: 6px;"
-                  "  padding: 0px;"
-                  "  font-size: 11px;"
-                  "  font-weight: 600;"
-                  "}"
-                  "QPushButton:hover {"
-                  "  background: #0096c7;"
-                  "  color: #ffffff;"
-                  "  border: 1px solid #38bdf8;"
-                  "}"
-                  "QPushButton:pressed {"
-                  "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #0284c7, stop:1 #0369a1);"
-                  "  color: #ffffff;"
-                  "  border-color: #38bdf8;"
-                  "}"
-                  "QLabel { color: #cbd5e1; }");
+    setStyleSheet(Design::buttons()+"#AppHeader { background:transparent;border-bottom:1px solid #304962; } QPushButton {padding:0;} QLabel {color:#b8d2f0;background:transparent;}");
 
     setupUi();
 
@@ -65,20 +39,21 @@ AppHeader::AppHeader(QWidget *parent) : QWidget(parent) {
 
 void AppHeader::updateTitleFont() {
     if (m_logoLabel) {
-        m_logoLabel->setFont(App::Application::getTitleFont(13.5f, QFont::Bold));
+        m_logoLabel->setFont(App::Application::getTitleFont(16.0f, QFont::Bold));
         m_logoLabel->setText(
-            QString("<span style=\"font-family:'%1'; color:#ffffff; font-size:13.5px; "
+            QString("<span style=\"font-family:'%1'; color:#ffffff; font-size:16px; "
                     "font-weight:700;\">Prompt</span><span style=\"font-family:'%1'; color:#00d2ff; "
-                    "font-size:13.5px; font-weight:700;\">Modifier</span> <span style=\"font-family:'%1'; "
-                    "color:#38bdf8; font-size:11px; font-weight:600;\">2</span>")
+                    "font-size:16px; font-weight:700;\">Modifier</span> <span style=\"font-family:'%1'; "
+                    "color:#38bdf8; font-size:13px; font-weight:600;\">2</span>")
                 .arg(App::Application::getTitleFontFamily()));
     }
 }
 
 void AppHeader::setupUi() {
     m_mainLayout = new QVBoxLayout(this);
-    m_mainLayout->setContentsMargins(10, 6, 10, 6);
-    m_mainLayout->setSpacing(5);
+    m_mainLayout->setSizeConstraint(QLayout::SetNoConstraint);
+    m_mainLayout->setContentsMargins(12, 10, 12, 10);
+    m_mainLayout->setSpacing(8);
 
     createRow1Titlebar();
     createRow2StatusLine();

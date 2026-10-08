@@ -38,7 +38,12 @@ private slots:
 private:
     void populateEntries();
     void renderFilteredList();
+    void fitResultsToScreen();
 
+    QLabel* m_dragHeader{nullptr};
+    QPoint m_dragOffset;
+    QRect m_availableGeometry;
+    bool m_dragging{false};
     QLineEdit* m_searchEdit{nullptr};
     QListWidget* m_listWidget{nullptr};
     Canvas::Point2D m_targetWorldPos{0.0f, 0.0f};

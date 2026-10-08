@@ -57,6 +57,7 @@ QByteArray SceneSerializer::serializeToByteArray(const Canvas::CanvasScene &scen
                 entObj["autoDownload"] = node->isAutoDownload();
                 entObj["batchApiMode"] = node->isBatchApiMode();
                 entObj["collapsed"] = node->isCollapsed();
+                entObj["headerHidden"] = node->isHeaderHidden();
                 entObj["pinned"] = node->isPinned();
                 auto strings = [](const auto &values) {
                     QJsonArray a;
@@ -201,6 +202,7 @@ bool SceneSerializer::deserializeFromByteArray(const QByteArray &data, Canvas::C
                     node->setAutoDownload(entObj["autoDownload"].toBool(false));
                     node->setBatchApiMode(entObj["batchApiMode"].toBool(false));
                     node->setCollapsed(entObj["collapsed"].toBool(false));
+                    node->setHeaderHidden(entObj["headerHidden"].toBool(false));
                     node->setPinned(entObj["pinned"].toBool(false));
                     if (entObj.contains("properties") && entObj["properties"].isObject()) {
                         QJsonObject propsObj = entObj["properties"].toObject();

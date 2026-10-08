@@ -1,3 +1,4 @@
+#include "NotificationEvents.h"
 #include "GenerationQueue.h"
 #include <QStandardPaths>
 #include <QDir>
@@ -61,6 +62,7 @@ QString GenerationQueue::enqueue(GenerationTask t, Work work, Done consumer,bool
     t.created=QDateTime::currentDateTimeUtc(); t.started={}; t.finished={}; t.output.clear(); t.error.clear();
     const auto id=t.id;
     m_tasks.push_back(std::move(t)); m_pending.insert(id,{std::move(work),std::move(consumer),{},awaitCancellation});
+    Notifications::post("Отправлено на генерацию: " + m_tasks.last().node, "info");
     persist(); emit changed(); pump(); return id;
 }
 void GenerationQueue::setConcurrency(int n) { m_limit=std::clamp(n,1,8); persist(); emit changed(); pump(); }
@@ -109,6 +111,9 @@ void GenerationQueue::complete(const QString& id,bool ok,const QString& output,c
     t->state=ok?TaskState::Completed:(error=="Cancelled"?TaskState::Cancelled:TaskState::Failed); t->output=output; t->error=error; t->finished=QDateTime::currentDateTimeUtc();
     if(ok && t->outputs.isEmpty() && !output.isEmpty())t->outputs<<output;
     if(ok && !output.isEmpty()) { m_history.push_back(*t); while(m_history.size()>2000) m_history.removeFirst(); }
+    Notifications::post(ok ? "Генерация завершена: " + t->node
+        : error=="Cancelled" ? "Генерация отменена: " + t->node : "Ошибка генерации: " + error,
+        ok ? "success" : error=="Cancelled" ? "info" : "error");
     auto consumer=m_pending.take(id).consumer;
     persist(); emit changed(); pump();
     if(consumer) consumer(ok,output,error);

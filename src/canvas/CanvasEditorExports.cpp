@@ -10,8 +10,8 @@ void CanvasWidget::exportEditorImages(std::shared_ptr<Canvas::NodeEntity> node, 
     }
     const bool zip = node->getProperty("editor_create_zip", "0") == "1";
     const auto destination =
-        zip ? QFileDialog::getSaveFileName(this, "Export frames ZIP", "frames.zip", "ZIP archive (*.zip)")
-            : QFileDialog::getExistingDirectory(this, "Export frames");
+        zip ? Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Zip, "frames.zip")
+            : Services::StoragePaths::directory(Services::StoragePaths::Category::Images);
     if (destination.isEmpty())
         return;
     const auto result = zip ? Services::exportFramesZip(frames, destination)
@@ -31,7 +31,7 @@ void CanvasWidget::exportEditorImagesZip(std::shared_ptr<Canvas::NodeEntity> nod
     }
     QString defaultName = QString("frames_%1.zip").arg(node->getId());
     QString destination =
-        QFileDialog::getSaveFileName(this, "Export frames ZIP", defaultName, "ZIP archive (*.zip)");
+        Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Zip, defaultName);
     if (destination.isEmpty())
         return;
     const auto result = Services::exportFramesZip(frames, destination);

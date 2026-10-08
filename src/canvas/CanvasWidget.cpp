@@ -1,6 +1,19 @@
 #include "CanvasWidgetSupport.h"
+#include <QSettings>
+#include "rendering/NodeAppearance.h"
 
 namespace UI {
+namespace {
+QRect glassVisibleRect(CanvasWidget* canvas, QWidget* surface) {
+    const QPoint position=canvas->mapFromGlobal(surface->mapToGlobal(QPoint()));
+    QRect visible=QRect(position,surface->size()).intersected(canvas->rect());
+    if (surface->property("glassClipToParent").toBool() && surface->parentWidget()) {
+        auto* clip=surface->parentWidget();
+        visible=visible.intersected(QRect(canvas->mapFromGlobal(clip->mapToGlobal(QPoint())),clip->size()));
+    }
+    return visible;
+}
+}
 
 CanvasWidget::CanvasWidget(QWidget *parent) : QWidget(parent) {
     setAttribute(Qt::WA_PaintOnScreen, true);
@@ -8,6 +21,9 @@ CanvasWidget::CanvasWidget(QWidget *parent) : QWidget(parent) {
     setAttribute(Qt::WA_NoSystemBackground, true);
     setAttribute(Qt::WA_InputMethodEnabled, true);
     setFocusPolicy(Qt::StrongFocus);
+    m_commandHistory.setOnHistoryChanged([this]() {
+        emit historyAvailabilityChanged(m_commandHistory.canUndo(), m_commandHistory.canRedo());
+    });
     setAcceptDrops(true);
     setMouseTracking(true);
 
@@ -28,12 +44,36 @@ CanvasWidget::CanvasWidget(QWidget *parent) : QWidget(parent) {
     m_textureManager = std::make_unique<Rendering::TextureManager>();
     m_imageRenderer = std::make_unique<Rendering::ImageRenderer>();
 
-    m_fpsTimer.start();
+    m_glassEnabled = QSettings("PromptModifier2", "PromptModifierApp").value("interface/panel_style", "glass").toString() == "glass";
+    const QSettings appearance("PromptModifier2","PromptModifierApp");
+    Rendering::NodeAppearance::glowEnabled=appearance.value("interface/node_glow",true).toBool();
+    Rendering::NodeAppearance::filledIcons=appearance.value("interface/node_icon_style","outline").toString()=="filled";
+    Canvas::NodeVisualGeometry::buttonSize=appearance.value("interface/node_button_size",32).toInt();
+    Canvas::NodeVisualGeometry::controlRadius=appearance.value("interface/node_button_radius",7).toFloat();
+    Canvas::NodeVisualGeometry::frameRadius=appearance.value("interface/node_frame_radius",15).toFloat();
+    m_glassAnimationTimer.start();
     m_frameTimer.start();
 
-    // 60-120 FPS high performance render loop
+    // Leave an event-loop turn for pointer/Qt paints; presentation follows monitor refresh.
     connect(&m_renderTimer, &QTimer::timeout, this, &CanvasWidget::onRenderTick);
-    m_renderTimer.start(8); // ~120 Hz timer tick
+    m_renderTimer.setTimerType(Qt::PreciseTimer);
+    m_renderTimer.start(1);
+}
+
+void CanvasWidget::undoAction() {
+    finishInNodeTextEdit();
+    finishNodeGeometryGesture();
+    finishConnectionGesture();
+    m_commandHistory.undo();
+    update();
+}
+
+void CanvasWidget::redoAction() {
+    finishInNodeTextEdit();
+    finishNodeGeometryGesture();
+    finishConnectionGesture();
+    m_commandHistory.redo();
+    update();
 }
 
 CanvasWidget::~CanvasWidget() {
@@ -79,6 +119,8 @@ void CanvasWidget::initDirect3D() {
     }
     m_imageRenderer->setWireStyleOrthogonal(m_orthogonalWires);
 
+    m_frameTimer.restart();
+    m_presentedFrames.reset(0);
     m_d3dInitialized = true;
 }
 
@@ -99,19 +141,21 @@ void CanvasWidget::resizeEvent(QResizeEvent *event) {
             }
         }
 
-        // Live render without vsync blocking for rock-solid silky smooth resizing
+        // Present once per monitor refresh, including live resize frames.
         float fw = static_cast<float>(w);
         float fh = static_cast<float>(h);
         m_d3dDevice->beginFrame(0.12f, 0.12f, 0.14f, 1.0f);
         m_imageRenderer->updateFps(m_currentFps, m_currentFrameTimeMs);
+        const auto glass = glassOverlaysForFrame();
         m_imageRenderer->render(
             m_scene, m_camera, fw, fh, m_isMarqueeSelecting ? &m_currentMarqueeWorldRect : nullptr,
             m_isConnecting ? &m_connectingStartWorldPos : nullptr,
             m_isConnecting ? &m_connectingCurrentWorldPos : nullptr,
             m_isConnecting ? &m_connectingColor : nullptr, m_hoveredNodeId, m_hoveredPortId,
             (!m_activeSmartGuides.empty()) ? &m_activeSmartGuides : nullptr,
-            (!m_glassOverlays.empty()) ? &m_glassOverlays : nullptr, &m_textController);
-        m_d3dDevice->endFrame(false);
+            (!glass.empty()) ? &glass : nullptr, &m_textController);
+        captureGlassSurfaces();
+        calculateFps(m_d3dDevice->endFrame(true));
     }
 }
 
@@ -146,11 +190,14 @@ void CanvasWidget::onRenderTick() {
     // 1. Process asynchronous image loads and upload ready textures to GPU
     m_imageLoader.processReadyImages(m_textureManager.get(), &m_scene);
 
-    // 2. Compute FPS
-    calculateFps();
+    // Hidden windows do not render or contribute timer ticks to FPS.
+    const bool active = isVisible() && !window()->isMinimized();
+    const int interval = active ? 1 : 100;
+    if (m_renderTimer.interval() != interval) m_renderTimer.setInterval(interval);
+    if (!active) m_presentedFrames.reset(m_frameTimer.nsecsElapsed());
 
     // 3. Render Direct3D frame
-    if (m_d3dInitialized && m_d3dDevice && isVisible()) {
+    if (m_d3dInitialized && m_d3dDevice && active) {
         float w = static_cast<float>(width());
         float h = static_cast<float>(height());
 
@@ -162,30 +209,166 @@ void CanvasWidget::onRenderTick() {
         const DirectX::XMFLOAT4 *wireColPtr = m_isConnecting ? &m_connectingColor : nullptr;
         const std::vector<Rendering::SmartGuide> *guidesPtr =
             (!m_activeSmartGuides.empty()) ? &m_activeSmartGuides : nullptr;
-        const std::vector<Rendering::GlassOverlay> *glassPtr =
-            (!m_glassOverlays.empty()) ? &m_glassOverlays : nullptr;
+        const auto glass = glassOverlaysForFrame();
+        const auto* glassPtr = glass.empty() ? nullptr : &glass;
 
         m_imageRenderer->updateFps(m_currentFps, m_currentFrameTimeMs);
         m_imageRenderer->render(m_scene, m_camera, w, h, marqueePtr, wireStartPtr, wireEndPtr, wireColPtr,
                                 m_hoveredNodeId, m_hoveredPortId, guidesPtr, glassPtr, &m_textController);
 
-        m_d3dDevice->endFrame(true);
+        captureGlassSurfaces();
+        calculateFps(m_d3dDevice->endFrame(true));
     }
+}
+
+void CanvasWidget::applyGlassSurface(QWidget* surface, float cornerRadius) {
+    if (!surface || surface->property("canvasGlassSurface").toBool()) return;
+    surface->setProperty("canvasGlassSurface", true);
+    surface->setAutoFillBackground(false);
+    auto* effect = new GlassSurfaceEffect(surface, cornerRadius);
+    if (!dynamic_cast<GlassMenu*>(surface) && !dynamic_cast<GlassPanel*>(surface))
+        surface->setGraphicsEffect(effect); // Replaces the opaque drop-shadow backing layer.
+    m_glassSurfaces.emplace_back(effect);
+    effect->setGlassEnabled(m_glassEnabled);
+}
+
+void CanvasWidget::setGlassEnabled(bool enabled) {
+    m_glassEnabled = enabled;
+    for (const auto& effect : m_glassSurfaces) if (effect) effect->setGlassEnabled(enabled);
+    if (!enabled) { m_glassReadback.Reset(); m_glassCaptureTimeMs = 0; m_glassReadbackBytes = 0; }
+    update();
+}
+
+void CanvasWidget::captureGlassSurfaces() {
+    if (!m_glassEnabled) { m_glassReadbackBytes=0; m_glassCaptureTimeMs=0; return; }
+    QElapsedTimer cost; cost.start();
+    m_glassReadbackBytes=0;
+    // Pack only visible panel rectangles into one staging atlas, then map once.
+    // Use the current presented frame so moving panels never freeze on discarded snapshots.
+    std::vector<GlassCaptureRegion> regions;
+    int atlasWidth = 0, atlasHeight = 0;
+    for (const auto& effect : m_glassSurfaces) {
+        if (!effect || !effect->widget || !effect->widget->isVisible()) continue;
+        const QPoint pos = mapFromGlobal(effect->widget->mapToGlobal(QPoint()));
+        const QRect clipped = glassVisibleRect(this,effect->widget);
+        if (clipped.isEmpty()) continue;
+        regions.push_back({effect, clipped, clipped.topLeft()-pos, atlasHeight});
+        atlasWidth = std::max(atlasWidth, clipped.width());
+        atlasHeight += clipped.height();
+    }
+    if (regions.empty()) return;
+    Rendering::ComPtr<ID3D11Texture2D> buffer;
+    if (FAILED(m_d3dDevice->getSwapChain()->GetBuffer(0, IID_PPV_ARGS(buffer.GetAddressOf())))) return;
+    D3D11_TEXTURE2D_DESC desc{}, old{};
+    buffer->GetDesc(&desc);
+    desc.Width = atlasWidth; desc.Height = atlasHeight;
+    if (m_glassReadback) m_glassReadback->GetDesc(&old);
+    // Retain capacity while panels move/show/hide to avoid reallocations during dragging.
+    if (!m_glassReadback || old.Width < desc.Width || old.Height < desc.Height || old.Format != desc.Format) {
+        m_glassReadback.Reset();
+        desc.BindFlags = desc.MiscFlags = 0;
+        desc.Usage = D3D11_USAGE_STAGING;
+        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        if (FAILED(m_d3dDevice->getDevice()->CreateTexture2D(&desc, nullptr, &m_glassReadback))) return;
+    }
+    auto* ctx = m_d3dDevice->getContext();
+    ctx->OMSetRenderTargets(0,nullptr,nullptr);
+    for (const auto& region : regions) {
+        const auto& r = region.source;
+        D3D11_BOX box{UINT(r.left()), UINT(r.top()), 0, UINT(r.right()+1), UINT(r.bottom()+1), 1};
+        ctx->CopySubresourceRegion(m_glassReadback.Get(),0,0,region.row,0,buffer.Get(),0,&box);
+        m_glassReadbackBytes += quint64(r.width()) * r.height() * 4;
+    }
+    auto* target = m_d3dDevice->getRenderTargetView();
+    ctx->OMSetRenderTargets(1,&target,nullptr);
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    if (FAILED(ctx->Map(m_glassReadback.Get(),0,D3D11_MAP_READ,0,&mapped))) return;
+    for (const auto& region : regions) {
+        if (!region.effect || !region.effect->widget || !region.effect->widget->isVisible()) continue;
+        auto* surface=region.effect->widget.data();
+        const auto* pixels=static_cast<const uchar*>(mapped.pData)+region.row*mapped.RowPitch;
+        const QImage image(pixels,region.source.width(),region.source.height(),int(mapped.RowPitch),QImage::Format_ARGB32);
+        if (region.offset.isNull() && region.source.size()==surface->size()) region.effect->setBackdrop(image.copy());
+        else {
+            QImage crop(surface->size(),QImage::Format_ARGB32_Premultiplied);
+            crop.fill(QColor(22,32,48));
+            QPainter painter(&crop); painter.drawImage(region.offset,image); painter.end();
+            region.effect->setBackdrop(crop);
+        }
+    }
+    ctx->Unmap(m_glassReadback.Get(),0);
+    m_glassCaptureTimeMs = float(cost.nsecsElapsed()) / 1000000.0f;
+}
+
+Canvas::Rect CanvasWidget::glassTestRect() const {
+    const float w = std::min(680.0f, std::max(1.0f, float(width()) - 32.0f));
+    const float h = std::min(260.0f, std::max(1.0f, float(height()) - 32.0f));
+    return {std::clamp(float(m_glassTestPosition.x()), 0.0f, std::max(0.0f, width()-w)),
+            std::clamp(float(m_glassTestPosition.y()), 0.0f, std::max(0.0f, height()-h)), w, h};
+}
+
+void CanvasWidget::setGlassTestPanelVisible(bool visible) {
+    m_glassTestVisible = visible;
+    if (m_glassTestDragging) { m_glassTestDragging = false; unsetCursor(); }
+    update();
+}
+
+std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame() {
+    auto overlays = m_glassOverlays;
+    std::erase_if(m_glassSurfaces, [](const auto& effect) { return effect.isNull(); });
+    for (const auto& effect : m_glassSurfaces) {
+        if (!m_glassEnabled) break;
+        if (!effect->widget || !effect->widget->isVisible()) continue;
+        const QPoint pos = mapFromGlobal(effect->widget->mapToGlobal(QPoint()));
+        Rendering::GlassOverlay glass;
+        glass.rect = {float(pos.x()),float(pos.y()),float(effect->widget->width()),float(effect->widget->height())};
+        const QRect visible=glassVisibleRect(this,effect->widget);
+        if (visible.isEmpty()) continue;
+        if (effect->widget->property("glassClipToParent").toBool())
+            glass.clipRect={float(visible.x()),float(visible.y()),float(visible.width()),float(visible.height())};
+        glass.cornerRadius = effect->cornerRadius;
+        glass.topColor = {0.12f,0.19f,0.29f,0.38f};
+        glass.bottomColor = {0.05f,0.09f,0.16f,0.48f};
+        glass.borderColor = {0.65f,0.78f,0.95f,0.24f};
+        glass.topSpecular = 0.08f;
+        if (effect->widget->property("glassBorderless").toBool()) {
+            glass.borderColor.w = 0.0f;
+            glass.topSpecular = 0.0f;
+        }
+        glass.blurRadius = 18.0f;
+        overlays.push_back(glass);
+    }
+    if (m_glassTestVisible) {
+        Rendering::GlassOverlay glass;
+        glass.rect = glassTestRect();
+        glass.cornerRadius = 24.0f;
+        glass.topColor = {0.30f, 0.39f, 0.52f, 0.20f};
+        glass.bottomColor = {0.12f, 0.16f, 0.25f, 0.26f};
+        glass.borderColor = {0.78f, 0.87f, 1.0f, 0.40f};
+        glass.topSpecular = 0.24f;
+        glass.blurRadius = 18.0f;
+        glass.timeSeconds = float(m_glassAnimationTimer.elapsed() % 600000) / 1000.0f;
+        glass.shimmerStrength = 0.12f;
+        overlays.push_back(glass);
+    }
+    if (!m_glassEnabled) for (auto& glass : overlays) {
+        glass.topColor.w = glass.bottomColor.w = 1.0f;
+        glass.blurRadius = glass.shimmerStrength = glass.topSpecular = 0.0f;
+    }
+    return overlays;
 }
 
 void CanvasWidget::paintEvent(QPaintEvent *event) {
     Q_UNUSED(event);
-    onRenderTick();
+    // The render timer owns presentation. Qt repaint requests must not submit extra frames.
 }
 
-void CanvasWidget::calculateFps() {
-    m_frameCount++;
-    qint64 elapsedMs = m_fpsTimer.elapsed();
-    if (elapsedMs >= 500) {
-        m_currentFps = static_cast<float>(m_frameCount) * 1000.0f / static_cast<float>(elapsedMs);
-        m_currentFrameTimeMs = 1000.0f / (m_currentFps > 0.1f ? m_currentFps : 1.0f);
-        m_frameCount = 0;
-        m_fpsTimer.restart();
+void CanvasWidget::calculateFps(bool presented) {
+    if (m_presentedFrames.record(m_frameTimer.nsecsElapsed(),presented)) {
+        m_currentFps = m_presentedFrames.fps;
+        m_currentFrameTimeMs = m_presentedFrames.averageMs;
+        m_lastWorstFrameMs = m_presentedFrames.worstMs;
+        emit frameStatsChanged(m_currentFps, m_currentFrameTimeMs);
     }
 }
 

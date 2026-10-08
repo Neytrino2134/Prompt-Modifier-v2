@@ -1,12 +1,17 @@
+#include "DialogChrome.h"
+#include "services/StoragePaths.h"
 #include "../services/TripoClient.h"
 #include "SettingsDialog.h"
 #include "VectorIcons.h"
 #include "Application.h"
+#include "../canvas/CanvasWidget.h"
 #include "../services/GeminiClient.h"
 #include <QSettings>
 #include <QFileDialog>
 #include <QDir>
 #include <QMessageBox>
+#include <QScrollArea>
+#include "rendering/NodeAppearance.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -22,31 +27,12 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     setWindowTitle("Preferences & System Settings (Ctrl + K)");
     setWindowFlags(Qt::FramelessWindowHint | Qt::Dialog);
     setAttribute(Qt::WA_StyledBackground, true);
-    resize(740, 560);
-    setStyleSheet(
-        "QDialog { background-color: #0f172a; color: #e2e8f0; font-size: 12px; border: 1px solid #334155; border-radius: 8px; }"
-        "QTabWidget::pane { border: 1px solid #334155; background: #1e293b; border-radius: 6px; top: -1px; }"
-        "QTabBar::tab { background: #0f172a; color: #94a3b8; border: 1px solid #334155; padding: 8px 16px; border-top-left-radius: 6px; border-top-right-radius: 6px; margin-right: 2px; font-weight: 600; }"
-        "QTabBar::tab:selected { background: #1e293b; color: #00d2ff; border-bottom: 1px solid #1e293b; font-weight: bold; }"
-        "QGroupBox { font-weight: bold; border: 1px solid #334155; border-radius: 6px; margin-top: 14px; padding-top: 10px; color: #38bdf8; }"
-        "QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 5px; }"
-        "QLineEdit, QComboBox { background-color: #0f172a; color: #f8fafc; border: 1px solid #334155; border-radius: 4px; padding: 6px; }"
-        "QLineEdit:focus, QComboBox:focus { border-color: #00d2ff; }"
-        "QPushButton { background-color: #0284c7; color: #ffffff; border: none; border-radius: 4px; padding: 7px 16px; font-weight: bold; }"
-        "QPushButton:hover { background-color: #0369a1; }"
-        "QPushButton#secondaryBtn { background-color: #334155; color: #cbd5e1; }"
-        "QPushButton#secondaryBtn:hover { background-color: #475569; }"
-        "QLabel { color: #cbd5e1; }"
-        "QCheckBox { color: #f8fafc; spacing: 8px; }"
-        "QCheckBox::indicator { width: 16px; height: 16px; background-color: #0f172a; border: 1px solid #475569; border-radius: 3px; }"
-        "QCheckBox::indicator:checked { background-color: #00d2ff; border-color: #38bdf8; }"
-        "QSlider::groove:horizontal { height: 6px; background: #334155; border-radius: 3px; }"
-        "QSlider::sub-page:horizontal { background: #00d2ff; border-radius: 3px; }"
-        "QSlider::handle:horizontal { background: #38bdf8; border: 1px solid #0284c7; width: 14px; margin: -4px 0; border-radius: 7px; }"
-    );
-
+    resize(1040, 720);
+    setMinimumSize(920,600);
     setupUi();
+    Design::applyDialog(this);
     loadSettings();
+    connectLiveSettings();
 }
 
 void SettingsDialog::setupUi() {
@@ -54,34 +40,7 @@ void SettingsDialog::setupUi() {
     mainLayout->setContentsMargins(14, 12, 14, 14);
     mainLayout->setSpacing(12);
 
-    // Custom Flat Draggable Header
-    auto* headerBox = new QWidget(this);
-    headerBox->setFixedHeight(32);
-    headerBox->setStyleSheet("background: transparent;");
-    auto* headerLayout = new QHBoxLayout(headerBox);
-    headerLayout->setContentsMargins(4, 0, 0, 0);
-    headerLayout->setSpacing(8);
-
-    auto* iconLabel = new QLabel(headerBox);
-    iconLabel->setPixmap(VectorIcons::getPixmap(IconType::SettingsGear, 16, "#38bdf8"));
-    headerLayout->addWidget(iconLabel);
-
-    auto* titleLabel = new QLabel("Preferences & System Settings (Ctrl + K)", headerBox);
-    titleLabel->setStyleSheet("font-size: 13px; font-weight: bold; color: #f1f5f9; background: transparent;");
-    headerLayout->addWidget(titleLabel);
-    headerLayout->addStretch();
-
-    auto* closeBtn = new QPushButton("✕", headerBox);
-    closeBtn->setFixedSize(26, 24);
-    closeBtn->setCursor(Qt::PointingHandCursor);
-    closeBtn->setStyleSheet(
-        "QPushButton { background: rgba(30, 41, 59, 0.6); color: #94a3b8; border-radius: 4px; font-size: 12px; font-weight: bold; padding: 0; border: none; }"
-        "QPushButton:hover { background: #ef4444; color: #ffffff; }"
-    );
-    connect(closeBtn, &QPushButton::clicked, this, &QDialog::reject);
-    headerLayout->addWidget(closeBtn);
-
-    mainLayout->addWidget(headerBox);
+    mainLayout->addWidget(new DialogTitleBar(this));
 
     m_tabWidget = new QTabWidget(this);
     m_tabWidget->addTab(createApiTab(), "🔑 API Keys");
@@ -97,14 +56,12 @@ void SettingsDialog::setupUi() {
     auto* btnLayout = new QHBoxLayout();
     btnLayout->addStretch();
 
-    m_cancelBtn = new QPushButton("Cancel", this);
+    m_cancelBtn = new QPushButton("Close", this);
     m_cancelBtn->setObjectName("secondaryBtn");
     connect(m_cancelBtn, &QPushButton::clicked, this, &QDialog::reject);
     btnLayout->addWidget(m_cancelBtn);
 
-    m_saveBtn = new QPushButton("Save Preferences", this);
-    connect(m_saveBtn, &QPushButton::clicked, this, &SettingsDialog::onSaveAndClose);
-    btnLayout->addWidget(m_saveBtn);
+    btnLayout->insertWidget(0,new QLabel("Changes are applied and saved automatically",this));
 
     mainLayout->addLayout(btnLayout);
 }
@@ -197,10 +154,12 @@ QWidget* SettingsDialog::createAppearanceTab() {
     m_themeCombo->addItems({"Neon Cyberpunk", "Midnight Blue", "Obsidian Dark", "Emerald Matrix", "Deep Violet", "Solarized Dark", "Slate Minimal"});
     grpLayout->addWidget(m_themeCombo, 0, 1);
 
-    grpLayout->addWidget(new QLabel("Panel Background Effect:"), 1, 0);
-    m_panelAnimCombo = new QComboBox(grp);
-    m_panelAnimCombo->addItems({"Cyber Grid", "Procedural Bubbles", "Gradient Pulse", "Static Glass"});
-    grpLayout->addWidget(m_panelAnimCombo, 1, 1);
+    grpLayout->addWidget(new QLabel("Panel Style:"), 1, 0);
+    m_panelStyleCombo = new QComboBox(grp);
+    m_panelStyleCombo->setObjectName("panelStyleCombo");
+    m_panelStyleCombo->addItem("Flat / Gradient — Maximum performance", "flat");
+    m_panelStyleCombo->addItem("Glass Effect — Blurred panels", "glass");
+    grpLayout->addWidget(m_panelStyleCombo, 1, 1);
 
     grpLayout->addWidget(new QLabel("Cursor Skin:"), 2, 0);
     m_cursorSkinCombo = new QComboBox(grp);
@@ -213,8 +172,28 @@ QWidget* SettingsDialog::createAppearanceTab() {
     grpLayout->addWidget(m_wireStyleCombo, 3, 1);
 
     m_hoverHighlightCheck = new QCheckBox("Enable Node Hover Glow & Bring to Front", grp);
+    m_hoverHighlightCheck->setObjectName("nodeGlowEnabled");
     m_hoverHighlightCheck->setChecked(true);
     grpLayout->addWidget(m_hoverHighlightCheck, 4, 0, 1, 2);
+    m_nodeIconStyleCombo=new QComboBox(grp);
+    m_nodeIconStyleCombo->setObjectName("nodeIconStyleCombo");
+    m_nodeIconStyleCombo->addItem("Outline — Contour icons","outline");
+    m_nodeIconStyleCombo->addItem("Flat Filled — Solid icons","filled");
+    grpLayout->addWidget(new QLabel("Node Header Icons:"),5,0);
+    grpLayout->addWidget(m_nodeIconStyleCombo,5,1);
+    m_nodeButtonSizeCombo=new QComboBox(grp);m_nodeButtonSizeCombo->setObjectName("nodeButtonSizeCombo");
+    for(int size:{32,24,18})m_nodeButtonSizeCombo->addItem(size==32?"Large — 32 × 32 px":size==24?"Medium — 24 × 24 px":"Small — 18 × 18 px",size);
+    grpLayout->addWidget(new QLabel("Header Button Size:"),6,0);grpLayout->addWidget(m_nodeButtonSizeCombo,6,1);
+    auto radiusCombo=[&](const QString& name,const QList<int>& radii) {
+        auto* combo=new QComboBox(grp);combo->setObjectName(name);
+        const QStringList labels{"Square","Small","Medium","Large"};
+        for(int i=0;i<radii.size();++i)combo->addItem(labels[i]+QString(" — %1 px").arg(radii[i]),radii[i]);
+        return combo;
+    };
+    m_nodeButtonRadiusCombo=radiusCombo("nodeButtonRadiusCombo",{0,3,7,10});
+    m_nodeFrameRadiusCombo=radiusCombo("nodeFrameRadiusCombo",{0,8,15,22});
+    grpLayout->addWidget(new QLabel("Button Corner Radius:"),7,0);grpLayout->addWidget(m_nodeButtonRadiusCombo,7,1);
+    grpLayout->addWidget(new QLabel("Node Corner Radius:"),8,0);grpLayout->addWidget(m_nodeFrameRadiusCombo,8,1);
 
     layout->addWidget(grp);
 
@@ -240,7 +219,8 @@ QWidget* SettingsDialog::createAppearanceTab() {
 
     layout->addWidget(fontGrp);
     layout->addStretch();
-    return w;
+    auto* scroll=new QScrollArea();scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);scroll->setWidget(w);
+    return scroll;
 }
 
 QWidget* SettingsDialog::createAutosaveTab() {
@@ -255,20 +235,22 @@ QWidget* SettingsDialog::createAutosaveTab() {
 
     grpLayout->addWidget(new QLabel("Autosave Interval:"), 0, 0);
     m_autosaveSlider = new QSlider(Qt::Horizontal, grp);
-    m_autosaveSlider->setRange(10, 300);
-    m_autosaveSlider->setValue(30);
+    m_autosaveSlider->setObjectName("autosaveIntervalMinutes");
+    m_autosaveSlider->setRange(1, 60);
+    m_autosaveSlider->setValue(1);
     grpLayout->addWidget(m_autosaveSlider, 0, 1);
 
-    m_autosaveLabel = new QLabel("30s", grp);
-    m_autosaveLabel->setFixedWidth(40);
+    m_autosaveLabel = new QLabel("1 min", grp);
+    m_autosaveLabel->setFixedWidth(55);
     connect(m_autosaveSlider, &QSlider::valueChanged, [this](int val) {
-        m_autosaveLabel->setText(QString("%1s").arg(val));
+        m_autosaveLabel->setText(QString("%1 min").arg(val));
     });
     grpLayout->addWidget(m_autosaveLabel, 0, 2);
 
-    grpLayout->addWidget(new QLabel("Output Export Directory:"), 1, 0);
+    grpLayout->addWidget(new QLabel("Default Storage Folder:"), 1, 0);
     m_downloadPathEdit = new QLineEdit(grp);
-    m_downloadPathEdit->setText(QDir::homePath() + "/PromptModifier2/Outputs");
+    m_downloadPathEdit->setText(Services::StoragePaths::defaultRoot());
+    m_downloadPathEdit->setObjectName("storageRootDirectory");
     grpLayout->addWidget(m_downloadPathEdit, 1, 1);
 
     auto* browseBtn = new QPushButton("Browse...", grp);
@@ -276,6 +258,9 @@ QWidget* SettingsDialog::createAutosaveTab() {
     connect(browseBtn, &QPushButton::clicked, this, &SettingsDialog::onBrowseDownloadPath);
     grpLayout->addWidget(browseBtn, 1, 2);
 
+    auto* folders = new QLabel("Images / Projects / Canvas / ZIP / 3D Models / Screenshots\nDownloads save automatically. File pickers open in the matching folder.", grp);
+    folders->setWordWrap(true);
+    grpLayout->addWidget(folders, 2, 0, 1, 3);
     layout->addWidget(grp);
     layout->addStretch();
     return w;
@@ -451,6 +436,7 @@ void SettingsDialog::onBrowseDownloadPath() {
     QString dir = QFileDialog::getExistingDirectory(this, "Select Output Directory", m_downloadPathEdit->text());
     if (!dir.isEmpty()) {
         m_downloadPathEdit->setText(dir);
+        emit m_downloadPathEdit->editingFinished();
     }
 }
 
@@ -460,8 +446,23 @@ void SettingsDialog::loadSettings() {
     m_openaiKeyEdit->setText(settings.value("openai_api_key", "").toString());
     m_tripoKeyEdit->setText(settings.value("tripo_api_key", "").toString());
     m_themeCombo->setCurrentText(settings.value("theme", "Neon Cyberpunk").toString());
-    m_autosaveSlider->setValue(settings.value("autosave_interval", 30).toInt());
-    m_downloadPathEdit->setText(settings.value("download_path", QDir::homePath() + "/PromptModifier2/Outputs").toString());
+    m_panelStyleCombo->setCurrentIndex(settings.value("interface/panel_style", "glass").toString() == "glass" ? 1 : 0);
+    m_hoverHighlightCheck->setChecked(settings.value("interface/node_glow",true).toBool());
+    m_nodeIconStyleCombo->setCurrentIndex(settings.value("interface/node_icon_style","outline").toString()=="filled"?1:0);
+    for(auto pair:{qMakePair(m_nodeButtonSizeCombo,settings.value("interface/node_button_size",32).toInt()),qMakePair(m_nodeButtonRadiusCombo,settings.value("interface/node_button_radius",7).toInt()),qMakePair(m_nodeFrameRadiusCombo,settings.value("interface/node_frame_radius",15).toInt())}) {
+        const int index=pair.first->findData(pair.second);pair.first->setCurrentIndex(index>=0?index:pair.first==m_nodeButtonSizeCombo?0:2);
+    }
+    m_cursorSkinCombo->setCurrentIndex(settings.value("interface/cursor_skin",0).toInt());
+    m_wireStyleCombo->setCurrentIndex(settings.value("interface/wire_style",0).toInt());
+    m_defaultTextModelCombo->setCurrentText(settings.value("models/default_text",m_defaultTextModelCombo->currentText()).toString());
+    m_defaultImageModelCombo->setCurrentText(settings.value("models/default_image",m_defaultImageModelCombo->currentText()).toString());
+    m_temperatureSlider->setValue(settings.value("models/temperature",70).toInt());
+    m_soundCompleteCheck->setChecked(settings.value("sound/complete",true).toBool());
+    m_soundErrorCheck->setChecked(settings.value("sound/error",true).toBool());
+    m_soundVolumeSlider->setValue(settings.value("sound/volume",75).toInt());
+    m_autoBackupCheck->setChecked(settings.value("cloud/auto_backup",false).toBool());
+    m_autosaveSlider->setValue(settings.value("autosave_interval_minutes",std::max(1,(settings.value("autosave_interval",30).toInt()+59)/60)).toInt());
+    m_downloadPathEdit->setText(Services::StoragePaths::root());
 
     // Typography loading
     QString curMain = App::Application::getMainFontFamily();
@@ -499,13 +500,48 @@ void SettingsDialog::loadSettings() {
 }
 
 void SettingsDialog::saveSettings() {
+    if(m_applying)return;
+    m_applying=true;
     QSettings settings("PromptModifier2", "PromptModifierApp");
     settings.setValue("gemini_api_key", m_geminiKeyEdit->text().trimmed());
     settings.setValue("openai_api_key", m_openaiKeyEdit->text().trimmed());
     Services::TripoClient::instance().setApiKey(m_tripoKeyEdit->text().trimmed());
     settings.setValue("theme", m_themeCombo->currentText());
-    settings.setValue("autosave_interval", m_autosaveSlider->value());
-    settings.setValue("download_path", m_downloadPathEdit->text().trimmed());
+    settings.setValue("interface/panel_style", m_panelStyleCombo->currentData());
+    settings.setValue("interface/node_glow",m_hoverHighlightCheck->isChecked());
+    settings.setValue("interface/node_icon_style",m_nodeIconStyleCombo->currentData());
+    Rendering::NodeAppearance::glowEnabled=m_hoverHighlightCheck->isChecked();
+    Rendering::NodeAppearance::filledIcons=m_nodeIconStyleCombo->currentData()=="filled";
+    const bool geometryChanged=Canvas::NodeVisualGeometry::buttonSize!=m_nodeButtonSizeCombo->currentData().toInt();
+    Canvas::NodeVisualGeometry::buttonSize=m_nodeButtonSizeCombo->currentData().toInt();
+    Canvas::NodeVisualGeometry::controlRadius=m_nodeButtonRadiusCombo->currentData().toInt();
+    Canvas::NodeVisualGeometry::frameRadius=m_nodeFrameRadiusCombo->currentData().toInt();
+    settings.setValue("interface/node_button_size",Canvas::NodeVisualGeometry::buttonSize);
+    settings.setValue("interface/node_button_radius",Canvas::NodeVisualGeometry::controlRadius);
+    settings.setValue("interface/node_frame_radius",Canvas::NodeVisualGeometry::frameRadius);
+    settings.setValue("interface/cursor_skin",m_cursorSkinCombo->currentIndex());
+    settings.setValue("interface/wire_style",m_wireStyleCombo->currentIndex());
+    settings.setValue("models/default_text",m_defaultTextModelCombo->currentText());
+    settings.setValue("models/default_image",m_defaultImageModelCombo->currentText());
+    settings.setValue("models/temperature",m_temperatureSlider->value());
+    settings.setValue("sound/complete",m_soundCompleteCheck->isChecked());
+    settings.setValue("sound/error",m_soundErrorCheck->isChecked());
+    settings.setValue("sound/volume",m_soundVolumeSlider->value());
+    settings.setValue("cloud/auto_backup",m_autoBackupCheck->isChecked());
+    for (auto* widget : QApplication::allWidgets())
+        if (auto* canvas = qobject_cast<CanvasWidget*>(widget)) {
+            canvas->setGlassEnabled(m_panelStyleCombo->currentData().toString() == "glass");
+            if(!Rendering::NodeAppearance::glowEnabled)for(const auto& [id,entity]:canvas->getScene().getAllEntities())entity->setHovered(false);
+            if(geometryChanged)for(const auto& [id,entity]:canvas->getScene().getAllEntities())if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity)) {
+                node->updatePortLayout();
+                if(node->isCollapsed() && node->getKind()!=Canvas::NodeKind::RerouteDot) {
+                    auto bounds=node->getBounds();bounds.height=node->getHeaderHeight();canvas->getScene().updateEntityBounds(id,bounds);
+                }
+            }
+            canvas->update();
+        }
+    settings.setValue("autosave_interval_minutes", m_autosaveSlider->value());
+    settings.setValue("autosave_interval", m_autosaveSlider->value()*60);
 
     // Tray saving
     QString closeStr = "ask";
@@ -533,13 +569,36 @@ void SettingsDialog::saveSettings() {
 
     QString chosenTitle = m_titleFontCombo->currentText();
 
-    App::Application::setMainFontFamily(chosenFamily, chosenSize);
-    App::Application::setTitleFontFamily(chosenTitle);
+    if(chosenFamily!=App::Application::getMainFontFamily() || chosenSize!=App::Application::getMainFontSize())
+        App::Application::setMainFontFamily(chosenFamily, chosenSize);
+    if(chosenTitle!=App::Application::getTitleFontFamily())App::Application::setTitleFontFamily(chosenTitle);
 
     Services::GeminiClient::instance().setApiKey(m_geminiKeyEdit->text().trimmed());
+    settings.sync();m_applying=false;emit preferencesChanged();
+}
+
+void SettingsDialog::connectLiveSettings() {
+    for(auto* combo:findChildren<QComboBox*>())connect(combo,&QComboBox::currentIndexChanged,this,[this]{saveSettings();});
+    for(auto* check:findChildren<QCheckBox*>())connect(check,&QCheckBox::toggled,this,[this]{saveSettings();});
+    for(auto* slider:findChildren<QSlider*>())connect(slider,&QSlider::valueChanged,this,[this]{saveSettings();});
+    for(auto* edit:{m_geminiKeyEdit,m_openaiKeyEdit,m_tripoKeyEdit})connect(edit,&QLineEdit::textChanged,this,[this]{saveSettings();});
+    connect(m_downloadPathEdit,&QLineEdit::editingFinished,this,[this]{
+        QString error;if(Services::StoragePaths::prepareRoot(m_downloadPathEdit->text().trimmed(),&error)) {
+            QSettings settings("PromptModifier2","PromptModifierApp");
+            const auto path=QDir::cleanPath(m_downloadPathEdit->text().trimmed());
+            settings.setValue("storage/root_directory",path);settings.setValue("download_path",path);
+            saveSettings();
+        }
+        else {m_downloadPathEdit->setToolTip(error);m_downloadPathEdit->setText(Services::StoragePaths::root());}
+    });
 }
 
 void SettingsDialog::onSaveAndClose() {
+    QString error;
+    if (!Services::StoragePaths::prepareRoot(m_downloadPathEdit->text().trimmed(), &error)) {
+        QMessageBox::warning(this, "Storage folder", error);
+        return;
+    }
     saveSettings();
     accept();
 }

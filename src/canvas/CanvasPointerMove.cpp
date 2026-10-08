@@ -1,8 +1,26 @@
+#include "ImageOutputLayout.h"
 #include "CanvasWidgetSupport.h"
+#include "rendering/NodeAppearance.h"
 
 namespace UI {
 
 void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
+    if (m_glassTestDragging) {
+        const auto r = glassTestRect();
+        const QPoint p = event->pos() - m_glassDragOffset;
+        m_glassTestPosition = QPoint(std::clamp(p.x(), 0, std::max(0, width()-qRound(r.width))),
+                                    std::clamp(p.y(), 0, std::max(0, height()-qRound(r.height))));
+        update();
+        event->accept();
+        return;
+    }
+    if (m_glassTestVisible && event->buttons() == Qt::NoButton &&
+        glassTestRect().contains(float(event->pos().x()), float(event->pos().y()))) {
+        StyledTooltip::hideTooltip();
+        setCursor(Qt::OpenHandCursor);
+        event->accept();
+        return;
+    }
     const auto globalAnchor = [this](float worldX, float worldY) {
         const auto screen = m_camera.worldToScreen(worldX, worldY,
                                                    static_cast<float>(width()), static_cast<float>(height()));
@@ -535,6 +553,17 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
     int hitHeaderBtn = -1;
 
     auto hitEntity = m_scene.hitTest(worldPos.x, worldPos.y);
+    const auto hoverId=hitEntity?hitEntity->getId():0;
+    const auto previousHover=property("appearanceHoverNode").toULongLong();
+    if(previousHover!=hoverId) {
+        if(auto previous=m_scene.getEntity(previousHover))previous->setHovered(false);
+        setProperty("appearanceHoverNode",QVariant::fromValue(qulonglong(hoverId)));
+        if(hitEntity && Rendering::NodeAppearance::glowEnabled) {
+            hitEntity->setHovered(true);
+            if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);node && !node->isPinned())m_scene.bringToFront(hoverId);
+        }
+        update();
+    } else if(hitEntity)hitEntity->setHovered(Rendering::NodeAppearance::glowEnabled);
     if (hitEntity) {
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
         if (node) {
@@ -543,40 +572,19 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
             float nw = node->getBounds().width;
             float hdrH = node->getHeaderHeight();
 
-            if (localY <= hdrH) {
-                float chevCx = 21.0f;
-                float pinCx = 43.0f;
-                float rightMargin = 22.0f;
-
-                // Check Left Controls: Collapse Chevron
-                if (std::abs(localX - chevCx) <= 10.0f) {
-                    hitHeaderNodeId = node->getId();
-                    hitHeaderBtn = 10;
-                    setCursor(Qt::PointingHandCursor);
-                }
-                // Pin Button
-                else if (std::abs(localX - pinCx) <= 10.0f) {
-                    hitHeaderNodeId = node->getId();
-                    hitHeaderBtn = 11;
-                    setCursor(Qt::PointingHandCursor);
-                } else {
-                    // Check Right Action Buttons (0..9) (20px pitch)
-                    bool foundBtn = false;
-                    for (int i = 0; i < 10; ++i) {
-                        float btnCx = nw - rightMargin - (i * 20.0f);
-                        if (std::abs(localX - btnCx) <= 10.0f) {
-                            hitHeaderNodeId = node->getId();
-                            hitHeaderBtn = i;
-                            foundBtn = true;
-                            setCursor(Qt::PointingHandCursor);
-                            break;
-                        }
-                    }
-                    if (!foundBtn) {
-                        setCursor(Qt::ArrowCursor);
-                    }
-                }
-            } else {
+            if (node->isHeaderHidden() && Canvas::NodeHeaderLayout::restoreButton().contains(localX,localY)) {
+                hitHeaderNodeId=node->getId();hitHeaderBtn=12;setCursor(Qt::PointingHandCursor);
+            }
+            if (!node->isHeaderHidden() && localY <= hdrH) {
+                const Canvas::NodeHeaderLayout headerLayout(nw);
+                const int button=headerLayout.hit(localX,localY);
+                if(button>=0) {hitHeaderNodeId=node->getId();hitHeaderBtn=button;setCursor(Qt::PointingHandCursor);}
+                else if(node->getKind()==Canvas::NodeKind::ImageEditor && headerLayout.hasStatusPills() &&
+                        (headerLayout.statusPill(0).contains(localX,localY) || headerLayout.statusPill(2).contains(localX,localY)))setCursor(Qt::PointingHandCursor);
+                else setCursor(Qt::ArrowCursor);
+            } else if (node->isHeaderHidden() && localY<=hdrH && hitHeaderBtn!=12) {
+                setCursor(Qt::OpenHandCursor);
+            } else if (hitHeaderBtn != 12) {
                 // Body: Buttons / Links vs Text input
                 if (node->getKind() == Canvas::NodeKind::TextInput) {
                     if (localY <= hdrH + 34.0f) {
@@ -590,7 +598,11 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
                     } else {
                         setCursor(Qt::IBeamCursor);
                     }
-                } else if (node->getKind() == Canvas::NodeKind::ImageOutput ||
+                } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
+                    const std::string path=!node->getOutputImagePath().empty()?node->getOutputImagePath():node->getImagePathA();
+                    const bool hasImage=!node->isGenerating() && !path.empty() && QFile::exists(QString::fromStdString(path));
+                    setCursor(Canvas::ImageOutputLayout(*node).cursorAt(QPointF(localX,localY),hasImage));
+                } else if (
                            node->getKind() == Canvas::NodeKind::ImageViewer ||
                            node->getKind() == Canvas::NodeKind::ImageInput) {
                     setCursor(Qt::PointingHandCursor);
@@ -624,26 +636,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
                         node->getKind() == Canvas::NodeKind::ImageInput) {
                         imgBox = QRectF(10, hdrH + 6.0f, nw - 20.0f, nh - (hdrH + 6.0f) - 10.0f);
                     } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
-                        float contentH = nh - hdrH - 16.0f;
-                        float actionRowH = 34.0f;
-                        float actionRowY = hdrH + 6.0f + contentH - actionRowH;
-                        float batchBoxH = 42.0f;
-                        float batchBoxY = actionRowY - batchBoxH - 8.0f;
-                        float autoDownloadH = 18.0f;
-                        float autoDownloadY = batchBoxY - autoDownloadH - 6.0f;
-                        float aspectBoxH = 30.0f;
-                        float aspectLabelH = 14.0f;
-                        float aspectBoxY = autoDownloadY - aspectBoxH - 6.0f;
-                        float aspectLabelY = aspectBoxY - aspectLabelH - 2.0f;
-                        float modelBoxH = 30.0f;
-                        float modelLabelH = 14.0f;
-                        float modelBoxY = aspectLabelY - modelBoxH - 6.0f;
-                        float modelLabelY = modelBoxY - modelLabelH - 2.0f;
-                        float promptBoxH = 44.0f;
-                        float promptBoxY = modelLabelY - promptBoxH - 8.0f;
-                        float imageBoxY = hdrH + 6.0f;
-                        float imageBoxH = std::max(60.0f, promptBoxY - imageBoxY - 8.0f);
-                        imgBox = QRectF(10, imageBoxY, nw - 20.0f, imageBoxH);
+                        imgBox = Canvas::ImageOutputLayout(*node).imageRect();
                     }
 
                     if (imgBox.isValid() && imgBox.contains(localX, localY)) {
@@ -654,7 +647,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
                         float pillY = imgBox.top() + 6.0f;
                         QRectF pillRect(pillX, pillY, pillW, pillH);
 
-                        if (pillRect.contains(localX, localY)) {
+                        if (pillRect.contains(localX, localY) && (node->getKind()!=Canvas::NodeKind::ImageOutput || (!node->isGenerating() && Canvas::ImageOutputLayout(*node).actionAt(QPointF(localX,localY))>=0))) {
                             int bIdx = static_cast<int>((localX - (pillX + 4.0f)) / 23.0f);
                             hitImageBtn = std::clamp(bIdx, 0, 2);
                             imageButtonAnchor = globalAnchor(node->getBounds().x + pillX + 4.0f +
@@ -662,7 +655,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
                                                              node->getBounds().y + pillY);
                             setCursor(Qt::PointingHandCursor);
                         } else {
-                            setCursor(Qt::OpenHandCursor);
+                            if (node->getKind()!=Canvas::NodeKind::ImageOutput) setCursor(Qt::OpenHandCursor);
                         }
                     }
                 }
@@ -737,10 +730,12 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
     } else if (hitHeaderBtn >= 0) {
         const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(hitHeaderNodeId));
         const auto bounds = node->getBounds();
-        const float buttonX = hitHeaderBtn == 10 ? 21.0f : hitHeaderBtn == 11 ? 43.0f :
-                              bounds.width - 22.0f - hitHeaderBtn * 20.0f;
-        QPoint gp = globalAnchor(bounds.x + buttonX, bounds.y);
+        const auto buttonRect=node->isHeaderHidden()?Canvas::NodeHeaderLayout::restoreButton():Canvas::NodeHeaderLayout(bounds.width).button(hitHeaderBtn);
+        const QPoint gp=globalAnchor(bounds.x+float(buttonRect.center().x()),bounds.y+float(buttonRect.top()));
         switch (hitHeaderBtn) {
+        case 12:
+            StyledTooltip::showTooltip(node->isHeaderHidden() ? "Show Panel" : "Hide Panel",gp,TooltipPlacement::AboveCursor,"H","Toggle node header");
+            break;
         case 10:
             StyledTooltip::showTooltip("Collapse / Expand Node", gp, TooltipPlacement::AboveCursor, "Click");
             break;

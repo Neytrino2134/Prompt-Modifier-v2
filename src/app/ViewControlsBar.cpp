@@ -1,3 +1,4 @@
+#include "UiDesign.h"
 #include "ViewControlsBar.h"
 #include <QFrame>
 #include <QGraphicsDropShadowEffect>
@@ -10,6 +11,7 @@ namespace UI {
 ViewControlsBar::ViewControlsBar(QWidget* parent)
     : QWidget(parent) {
     setupUi();
+    setStyleSheet(styleSheet()+Design::buttons()+"QPushButton {min-width:28px;max-width:28px;min-height:28px;max-height:28px;padding:0;border-radius:7px;} #ViewControlsBar {border-color:#304962;border-radius:14px;}");
 }
 
 void ViewControlsBar::setupUi() {
@@ -17,7 +19,7 @@ void ViewControlsBar::setupUi() {
     setObjectName("ViewControlsBar");
     setStyleSheet(
         "QWidget#ViewControlsBar {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #151e2d, stop:0.5 #101723, stop:1 #0c121c);"
+        "  background: transparent;"
         "  border: 1px solid #263348;"
         "  border-radius: 10px;"
         "}"

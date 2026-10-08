@@ -1,4 +1,5 @@
 #pragma once
+#include "../rendering/PresentedFrameStatistics.h"
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -12,6 +13,7 @@
 #include <vector>
 #include <optional>
 
+#include "../app/GlassSurfaceEffect.h"
 #include "CanvasCamera.h"
 #include "CanvasScene.h"
 #include "CanvasSelectionActions.h"
@@ -61,6 +63,8 @@ class CanvasWidget : public QWidget {
     Commands::CommandHistory &getCommandHistory() {
         return m_commandHistory;
     }
+    void undoAction();
+    void redoAction();
     using NodeAlignMode = Canvas::NodeAlignMode;
 
     Canvas::CanvasTextController &getTextController() {
@@ -83,6 +87,7 @@ class CanvasWidget : public QWidget {
     void exportCanvasToImage(const QString &filePath);
     void frameSelectionOrAll();
     void deleteSelected();
+    bool verifyUndoRedoInteractions(QString* error);
     void toggleDebugOverlay();
     void spawnBenchmarkGrid(int count = 500);
 
@@ -115,6 +120,15 @@ class CanvasWidget : public QWidget {
         m_glassOverlays = overlays;
     }
 
+    void applyGlassSurface(QWidget* surface, float cornerRadius = 10.0f);
+    void setGlassEnabled(bool enabled);
+    bool isGlassEnabled() const { return m_glassEnabled; }
+    float worstFrameTimeMs() const { return m_lastWorstFrameMs; }
+    float glassCaptureTimeMs() const { return m_glassCaptureTimeMs; }
+    quint64 glassReadbackBytes() const { return m_glassReadbackBytes; }
+    void setGlassTestPanelVisible(bool visible);
+    bool isGlassTestPanelVisible() const { return m_glassTestVisible; }
+
     void spawnNode(Canvas::NodeKind kind, const Canvas::Point2D &worldPos);
     void showContextMenu(const QPoint &screenPos, const Canvas::Point2D &worldPos);
     void openNodeInspector(std::shared_ptr<Canvas::NodeEntity> node);
@@ -140,6 +154,8 @@ class CanvasWidget : public QWidget {
     void refreshAllNodes();
 
   signals:
+    void historyAvailabilityChanged(bool canUndo, bool canRedo);
+    void frameStatsChanged(float fps, float frameTimeMs);
     void imageResultReady(const QString &document, quint64 nodeId, int frame, const QString &path,
                           const QString &token);
     void statusMessageChanged(const QString &msg);
@@ -189,7 +205,7 @@ class CanvasWidget : public QWidget {
                                     float localY, QMouseEvent *event, const Canvas::Point2D &worldPos);
     QString m_documentId{"tab_main"};
     void initDirect3D();
-    void calculateFps();
+    void calculateFps(bool presented);
     void handleGeminiChatMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
                                     float localY);
     void sendChatMessageForNode(Canvas::EntityId nodeId);
@@ -252,10 +268,8 @@ class CanvasWidget : public QWidget {
     // Render loop timer
     QTimer m_renderTimer;
     QElapsedTimer m_frameTimer;
-    QElapsedTimer m_fpsTimer;
-    int m_frameCount{0};
-    float m_currentFps{60.0f};
-    float m_currentFrameTimeMs{16.6f};
+    float m_currentFps{0.0f};
+    float m_currentFrameTimeMs{0.0f};
 
     // Interaction states
     bool m_isPanning{false};
@@ -275,6 +289,9 @@ class CanvasWidget : public QWidget {
 
     // Interactive connection wire dragging
     bool m_isConnecting{false};
+    std::shared_ptr<Canvas::ConnectionEntity> m_detachedConnection;
+    void finishConnectionGesture();
+    void finishNodeGeometryGesture();
     Canvas::EntityId m_connectingStartNodeId{0};
     std::string m_connectingStartPortId;
     Canvas::Point2D m_connectingStartWorldPos;
@@ -349,6 +366,23 @@ class CanvasWidget : public QWidget {
     bool m_orthogonalWires{true};
     std::vector<Rendering::SmartGuide> m_activeSmartGuides;
     std::vector<Rendering::GlassOverlay> m_glassOverlays;
+
+    std::vector<Rendering::GlassOverlay> glassOverlaysForFrame();
+    Canvas::Rect glassTestRect() const;
+    QPoint m_glassTestPosition{160, 100};
+    QPoint m_glassDragOffset;
+    QElapsedTimer m_glassAnimationTimer;
+    std::vector<QPointer<GlassSurfaceEffect>> m_glassSurfaces;
+    struct GlassCaptureRegion { QPointer<GlassSurfaceEffect> effect; QRect source; QPoint offset; int row; };
+    Rendering::ComPtr<ID3D11Texture2D> m_glassReadback;
+    bool m_glassEnabled{true};
+    float m_glassCaptureTimeMs{0};
+    quint64 m_glassReadbackBytes{0};
+    Rendering::PresentedFrameStatistics m_presentedFrames;
+    float m_lastWorstFrameMs{0};
+    void captureGlassSurfaces();
+    bool m_glassTestVisible{false};
+    bool m_glassTestDragging{false};
 
     bool m_d3dInitialized{false};
 };

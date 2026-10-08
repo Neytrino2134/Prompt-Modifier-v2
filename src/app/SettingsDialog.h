@@ -40,6 +40,7 @@ private slots:
     void onBrowseDownloadPath();
 
 private:
+    void connectLiveSettings();
     void setupUi();
     QWidget* createApiTab();
     QWidget* createAppearanceTab();
@@ -62,7 +63,11 @@ private:
 
     // Tab 2: Appearance & Typography
     QComboBox* m_themeCombo{nullptr};
-    QComboBox* m_panelAnimCombo{nullptr};
+    QComboBox* m_panelStyleCombo{nullptr};
+    QComboBox* m_nodeIconStyleCombo{nullptr};
+    QComboBox* m_nodeButtonSizeCombo{nullptr};
+    QComboBox* m_nodeButtonRadiusCombo{nullptr};
+    QComboBox* m_nodeFrameRadiusCombo{nullptr};
     QComboBox* m_cursorSkinCombo{nullptr};
     QComboBox* m_wireStyleCombo{nullptr};
     QCheckBox* m_hoverHighlightCheck{nullptr};
@@ -102,6 +107,9 @@ private:
 
     QPoint m_dragPos;
     bool m_isDragging{false};
+    bool m_applying{false};
+signals:
+    void preferencesChanged();
 };
 
 } // namespace UI

@@ -25,6 +25,12 @@ void AddEntitiesCommand::undo() {
 
 DeleteEntitiesCommand::DeleteEntitiesCommand(Canvas::CanvasScene* scene, std::vector<std::shared_ptr<Canvas::CanvasEntity>> entities)
     : m_scene(scene), m_entities(std::move(entities)) {
+    std::unordered_set<Canvas::ConnectionId> captured;
+    for(const auto& entity : m_entities) {
+        m_zOrders.push_back(entity->getZOrder());
+        if(m_scene) for(const auto& connection : m_scene->getConnectionsForNode(entity->getId()))
+            if(captured.insert(connection->getId()).second) m_connections.push_back(connection);
+    }
 }
 
 void DeleteEntitiesCommand::execute() {
@@ -39,9 +45,11 @@ void DeleteEntitiesCommand::execute() {
 
 void DeleteEntitiesCommand::undo() {
     if (!m_scene) return;
-    for (auto& entity : m_entities) {
-        m_scene->addEntity(entity);
+    for (size_t i=0; i<m_entities.size(); ++i) {
+        m_scene->addEntity(m_entities[i]);
+        m_entities[i]->setZOrder(m_zOrders[i]);
     }
+    for(const auto& connection : m_connections) m_scene->addConnection(connection);
 }
 
 MoveEntitiesCommand::MoveEntitiesCommand(Canvas::CanvasScene* scene, std::vector<EntityMoveDelta> moves)

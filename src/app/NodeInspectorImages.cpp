@@ -1,3 +1,4 @@
+#include "services/StoragePaths.h"
 #include "NodeInspectorDialog.h"
 #include "ApiKeyDialog.h"
 #include "ImageEditorModal.h"
@@ -12,7 +13,7 @@
 namespace UI {
 
 void NodeInspectorDialog::onBrowseSlotA() {
-    QString file = QFileDialog::getOpenFileName(this, "Select Slot A Image", "",
+    QString file = QFileDialog::getOpenFileName(this, "Select Slot A Image", Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
                                                 "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
     if (!file.isEmpty()) {
         if (m_pathAEdit)
@@ -50,7 +51,7 @@ void NodeInspectorDialog::onClearSlotA() {
 }
 
 void NodeInspectorDialog::onBrowseSlotB() {
-    QString file = QFileDialog::getOpenFileName(this, "Select Slot B Image", "",
+    QString file = QFileDialog::getOpenFileName(this, "Select Slot B Image", Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
                                                 "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
     if (!file.isEmpty()) {
         if (m_pathBEdit)

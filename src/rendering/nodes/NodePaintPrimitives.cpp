@@ -1,10 +1,32 @@
 #include "NodePaintPrimitives.h"
+#include "rendering/NodeAppearance.h"
+#include <QPainterPathStroker>
 #include "app/Application.h"
 #include "canvas/NodeLayout.h"
 #include "canvas/CanvasTextDocument.h"
 #include "canvas/CanvasTextController.h"
 
 namespace Rendering::Nodes {
+
+QRectF drawOriginalImagePreview(const NodePaintContext& context, const QImage& image,
+                               const QString& path, const QRectF& container) {
+    const QSize fitted = image.size().scaled(container.size().toSize(),Qt::KeepAspectRatio);
+    const QRectF target(container.center()-QPointF(fitted.width()/2.0,fitted.height()/2.0),QSizeF(fitted));
+    auto& painter = context.painter;
+    if (context.imagePreviewSink && (*context.imagePreviewSink)(image,path,target,painter.brush().color())) {
+        // The original GPU image is drawn behind the card. Punch out only its rounded
+        // clipped aperture; subsequent badges, crop guides and buttons remain on top.
+        painter.save();
+        painter.setCompositionMode(QPainter::CompositionMode_Clear);
+        painter.fillRect(target,Qt::transparent);
+        painter.restore();
+    } else {
+        // Standalone CPU exports/tests preserve the existing card layout and rendering.
+        painter.drawImage(target,image.scaled(fitted,Qt::IgnoreAspectRatio,Qt::SmoothTransformation));
+    }
+    return target;
+}
+
 
 void renderNodeTextField(
     QPainter& p,
@@ -76,77 +98,75 @@ QString getModelDisplayName(const std::string& modelId) {
     return QString::fromStdString(modelId);
 }
 
-void drawHeaderIcon(QPainter& p, float cx, float cy, int iconIdx, const QColor& color) {
-    p.save();
-    p.setRenderHint(QPainter::Antialiasing, true);
-    p.setPen(QPen(color, 1.25, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.setBrush(Qt::NoBrush);
-
-    switch (iconIdx) {
-        case 0: { // Close ✕
-            p.drawLine(QPointF(cx - 2.8, cy - 2.8), QPointF(cx + 2.8, cy + 2.8));
-            p.drawLine(QPointF(cx + 2.8, cy - 2.8), QPointF(cx - 2.8, cy + 2.8));
-            break;
-        }
-        case 1: { // Detach / Popout ↗
-            p.drawRoundedRect(QRectF(cx - 3.8, cy - 2.0, 5.8, 5.8), 0.8, 0.8);
-            p.drawLine(QPointF(cx + 0.2, cy - 3.8), QPointF(cx + 3.8, cy - 3.8));
-            p.drawLine(QPointF(cx + 3.8, cy - 3.8), QPointF(cx + 3.8, cy - 0.2));
-            p.drawLine(QPointF(cx - 0.5, cy + 0.5), QPointF(cx + 3.8, cy - 3.8));
-            break;
-        }
-        case 2: { // Cut Connections ✂ (Crossing lines)
-            p.drawLine(QPointF(cx - 3.2, cy - 3.2), QPointF(cx + 3.2, cy + 3.2));
-            p.drawLine(QPointF(cx + 3.2, cy - 3.2), QPointF(cx - 3.2, cy + 3.2));
-            p.drawEllipse(QPointF(cx - 2.8, cy + 2.8), 1.0, 1.0);
-            p.drawEllipse(QPointF(cx + 2.8, cy + 2.8), 1.0, 1.0);
-            break;
-        }
-        case 3: { // Duplicate Node 🔲
-            p.drawRoundedRect(QRectF(cx - 3.2, cy - 3.2, 6.4, 6.4), 1.2, 1.2);
-            break;
-        }
-        case 4: { // Duplicate with Content ➕ [+]
-            p.drawRoundedRect(QRectF(cx - 3.8, cy - 3.8, 7.6, 7.6), 1.2, 1.2);
-            p.drawLine(QPointF(cx - 2.0, cy), QPointF(cx + 2.0, cy));
-            p.drawLine(QPointF(cx, cy - 2.0), QPointF(cx, cy + 2.0));
-            break;
-        }
-        case 5: { // Copy 📄
-            p.drawRoundedRect(QRectF(cx - 3.6, cy - 2.0, 4.8, 5.6), 0.8, 0.8);
-            p.drawRoundedRect(QRectF(cx - 1.2, cy - 3.6, 4.8, 5.6), 0.8, 0.8);
-            break;
-        }
-        case 6: { // Paste 📋
-            p.drawRoundedRect(QRectF(cx - 3.4, cy - 2.2, 6.8, 6.2), 0.8, 0.8);
-            p.drawRoundedRect(QRectF(cx - 1.6, cy - 3.8, 3.2, 1.6), 0.4, 0.4);
-            p.drawLine(QPointF(cx - 1.2, cy + 0.8), QPointF(cx + 0.0, cy + 2.0));
-            p.drawLine(QPointF(cx + 0.0, cy + 2.0), QPointF(cx + 2.0, cy - 0.4));
-            break;
-        }
-        case 7: { // Clear / Trash 🗑
-            p.drawLine(QPointF(cx - 3.4, cy - 2.5), QPointF(cx + 3.4, cy - 2.5));
-            p.drawLine(QPointF(cx - 1.2, cy - 3.8), QPointF(cx + 1.2, cy - 3.8));
-            p.drawRoundedRect(QRectF(cx - 2.5, cy - 2.5, 5.0, 6.2), 0.8, 0.8);
-            p.drawLine(QPointF(cx - 0.8, cy - 0.8), QPointF(cx - 0.8, cy + 2.5));
-            p.drawLine(QPointF(cx + 0.8, cy - 0.8), QPointF(cx + 0.8, cy + 2.5));
-            break;
-        }
-        case 8: { // Rename ✏
-            p.drawLine(QPointF(cx - 2.8, cy + 2.8), QPointF(cx - 0.8, cy + 2.8));
-            p.drawLine(QPointF(cx - 2.8, cy + 2.8), QPointF(cx - 2.8, cy + 0.8));
-            p.drawLine(QPointF(cx - 2.8, cy + 2.8), QPointF(cx + 2.0, cy - 2.0));
-            p.drawLine(QPointF(cx + 2.0, cy - 2.0), QPointF(cx + 3.2, cy - 0.8));
-            p.drawLine(QPointF(cx + 3.2, cy - 0.8), QPointF(cx - 0.8, cy + 3.2));
-            break;
-        }
-        case 9: { // Help ?
-            p.drawEllipse(QPointF(cx, cy), 3.8, 3.8);
-            p.setFont(makeNodeFont(5.5f, QFont::Bold));
-            p.setPen(color);
-            p.drawText(QRectF(cx - 3.5, cy - 4.5, 7.0, 9.0), Qt::AlignCenter, "?");
-            break;
-        }
+namespace {
+void filledHeaderIcon(QPainter& p,int id,const QColor& color) {
+    QPainterPath silhouette,cutouts,lines;
+    auto box=[&](QPainterPath& path,double x,double y,double w,double h,double r=0.7){path.addRoundedRect(QRectF(x,y,w,h),r,r);};
+    auto line=[&](double x,double y,double xx,double yy){lines.moveTo(x,y);lines.lineTo(xx,yy);};
+    switch(id) {
+    case 0: line(-3.5,-3.5,3.5,3.5);line(3.5,-3.5,-3.5,3.5);break;
+    case 1: lines.moveTo(0,-2.8);lines.lineTo(-3.8,-2.8);lines.lineTo(-3.8,3.8);lines.lineTo(2.8,3.8);lines.lineTo(2.8,0);line(-0.5,0.5,4,-4);line(0.8,-4,4,-4);line(4,-4,4,-0.8);break;
+    case 2: silhouette.addEllipse(QPointF(-2.8,2.8),2,2);silhouette.addEllipse(QPointF(2.8,2.8),2,2);cutouts.addEllipse(QPointF(-2.8,2.8),0.85,0.85);cutouts.addEllipse(QPointF(2.8,2.8),0.85,0.85);line(-1.6,1.6,3.8,-4);line(1.6,1.6,-3.8,-4);break;
+    case 3: box(silhouette,-3.8,-3.8,7.6,7.6);break;
+    case 4: box(silhouette,-4,-4,8,8);cutouts.moveTo(-0.65,-2.4);cutouts.lineTo(0.65,-2.4);cutouts.lineTo(0.65,-0.65);cutouts.lineTo(2.4,-0.65);cutouts.lineTo(2.4,0.65);cutouts.lineTo(0.65,0.65);cutouts.lineTo(0.65,2.4);cutouts.lineTo(-0.65,2.4);cutouts.lineTo(-0.65,0.65);cutouts.lineTo(-2.4,0.65);cutouts.lineTo(-2.4,-0.65);cutouts.lineTo(-0.65,-0.65);cutouts.closeSubpath();break;
+    case 5: box(silhouette,-4.4,-2.4,6.2,6.8);box(cutouts,-3.2,-1.2,3.8,4.4);box(silhouette,-1.5,-4.3,6,6.7);break;
+    case 6: box(silhouette,-3.8,-2.7,7.6,7.2);box(silhouette,-1.8,-4.3,3.6,2.5);box(cutouts,-0.9,-3.6,1.8,0.8,0.3);break;
+    case 7: box(silhouette,-3,-2.3,6,6.6);box(cutouts,-1.65,-0.8,0.8,3.6,0.3);box(cutouts,0.85,-0.8,0.8,3.6,0.3);box(silhouette,-4.3,-3.3,8.6,1.2,0.4);box(silhouette,-1.6,-4.5,3.2,1.2,0.4);break;
+    case 8: silhouette.moveTo(-4.4,4.4);silhouette.lineTo(-3.4,1.1);silhouette.lineTo(2.3,-4.4);silhouette.lineTo(4.4,-2.3);silhouette.lineTo(-1.1,3.4);silhouette.closeSubpath();cutouts.moveTo(1.3,-3.4);cutouts.lineTo(3.4,-1.3);cutouts.lineTo(2.8,-0.7);cutouts.lineTo(0.7,-2.8);cutouts.closeSubpath();break;
+    case 9: {
+        silhouette.addEllipse(QPointF(0,0),4.4,4.4);
+        QPainterPath question;question.moveTo(-1.5,-1.6);question.cubicTo(-1.5,-3.4,2.1,-3.2,1.8,-1.2);question.cubicTo(1.7,-0.1,0,0.1,0,1);
+        QPainterPathStroker stroke;stroke.setWidth(1.1);stroke.setCapStyle(Qt::RoundCap);cutouts=stroke.createStroke(question);cutouts.addEllipse(QPointF(0,2.5),0.65,0.65);break;
+    }
+    case 10: line(-3.7,1.8,0,-1.8);line(0,-1.8,3.7,1.8);break;
+    case 13: line(-3.7,-1.8,0,1.8);line(0,1.8,3.7,-1.8);break;
+    case 11: silhouette.moveTo(-2.6,-4);silhouette.lineTo(2.6,-4);silhouette.lineTo(1.7,-3);silhouette.lineTo(1.7,-0.5);silhouette.lineTo(3.5,1.2);silhouette.lineTo(-3.5,1.2);silhouette.lineTo(-1.7,-0.5);silhouette.lineTo(-1.7,-3);silhouette.closeSubpath();box(silhouette,-0.65,1,1.3,3.7,0.4);break;
+    case 12: silhouette.moveTo(-5,0);silhouette.cubicTo(-2.3,-4.4,2.3,-4.4,5,0);silhouette.cubicTo(2.3,4.4,-2.3,4.4,-5,0);cutouts.addEllipse(QPointF(0,0),2,2);break;
+    }
+    QPainterPathStroker stroke;stroke.setWidth(id==2?1.4:1.7);stroke.setCapStyle(Qt::RoundCap);stroke.setJoinStyle(Qt::RoundJoin);
+    // Preserve Bezier curves instead of boolean operations, which flatten circles
+    // into polygons before supersampling and become visible at 300% canvas zoom.
+    silhouette.addPath(cutouts.toReversed());silhouette.setFillRule(Qt::WindingFill);
+    p.setPen(Qt::NoPen);p.setBrush(color);p.drawPath(silhouette);
+    p.drawPath(stroke.createStroke(lines));
+    if(id==12)p.drawEllipse(QPointF(0,0),1,1);
+}
+}
+void drawHeaderIcon(QPainter& p,float cx,float cy,int iconIdx,const QColor& color) {
+    p.save();p.translate(cx,cy);p.setRenderHint(QPainter::Antialiasing,true);
+    if(NodeAppearance::filledIcons) {filledHeaderIcon(p,iconIdx,color);p.restore();return;}
+    p.setPen(QPen(color,1.1,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
+    auto line=[&](double x,double y,double xx,double yy){p.drawLine(QPointF(x,y),QPointF(xx,yy));};
+    switch(iconIdx) {
+    case 0: line(-3.5,-3.5,3.5,3.5);line(3.5,-3.5,-3.5,3.5);break;
+    case 1: {
+        QPainterPath path;path.moveTo(0,-2.8);path.lineTo(-3.8,-2.8);path.lineTo(-3.8,3.8);path.lineTo(2.8,3.8);path.lineTo(2.8,0);p.drawPath(path);
+        line(-0.5,0.5,4,-4);line(0.8,-4,4,-4);line(4,-4,4,-0.8);break;
+    }
+    case 2: p.drawEllipse(QPointF(-2.8,2.8),1.6,1.6);p.drawEllipse(QPointF(2.8,2.8),1.6,1.6);line(-1.6,1.6,3.8,-4);line(1.6,1.6,-3.8,-4);break;
+    case 3: p.drawRoundedRect(QRectF(-3.6,-3.6,7.2,7.2),0.8,0.8);break;
+    case 4: p.drawRoundedRect(QRectF(-3.7,-3.7,7.4,7.4),0.8,0.8);line(-2,0,2,0);line(0,-2,0,2);break;
+    case 5: {
+        QPainterPath back;back.moveTo(-2,-2);back.lineTo(-4,-2);back.lineTo(-4,4);back.lineTo(2,4);back.lineTo(2,2);p.drawPath(back);
+        p.drawRoundedRect(QRectF(-1.4,-4,5.4,6),0.7,0.7);break;
+    }
+    case 6: p.drawRoundedRect(QRectF(-3.5,-2.8,7,7),0.7,0.7);p.drawRoundedRect(QRectF(-1.7,-4.1,3.4,2),0.6,0.6);break;
+    case 7: line(-4,-2.5,4,-2.5);p.drawRoundedRect(QRectF(-2.9,-2.5,5.8,6.6),0.7,0.7);p.drawRoundedRect(QRectF(-1.4,-4.2,2.8,1.7),0.4,0.4);line(-1,0,-1,2.5);line(1,0,1,2.5);break;
+    case 8: {
+        QPainterPath pencil;pencil.moveTo(-4,4);pencil.lineTo(-3.2,1.2);pencil.lineTo(2.4,-4.2);pencil.lineTo(4.1,-2.5);pencil.lineTo(-1.4,3.2);pencil.closeSubpath();p.drawPath(pencil);line(1.2,-3,2.9,-1.3);break;
+    }
+    case 9: {
+        p.drawEllipse(QPointF(0,0),4.3,4.3);
+        QPainterPath question;question.moveTo(-1.5,-1.5);question.cubicTo(-1.5,-3.2,2.1,-3.1,1.8,-1.2);question.cubicTo(1.7,-0.1,0,0.1,0,1);p.drawPath(question);p.drawPoint(QPointF(0,2.6));break;
+    }
+    case 10: line(-3.7,1.8,0,-1.8);line(0,-1.8,3.7,1.8);break;
+    case 13: line(-3.7,-1.8,0,1.8);line(0,1.8,3.7,-1.8);break;
+    case 11: {
+        QPainterPath pin;pin.moveTo(-2.7,-4);pin.lineTo(2.7,-4);pin.moveTo(-1.7,-4);pin.lineTo(-1.7,-0.6);pin.lineTo(-3.3,1.1);pin.lineTo(3.3,1.1);pin.lineTo(1.7,-0.6);pin.lineTo(1.7,-4);pin.moveTo(0,1.1);pin.lineTo(0,4.4);p.drawPath(pin);break;
+    }
+    case 12: {
+        QPainterPath eye;eye.moveTo(-4.8,0);eye.cubicTo(-2.3,-4,2.3,-4,4.8,0);eye.cubicTo(2.3,4,-2.3,4,-4.8,0);p.drawPath(eye);p.drawEllipse(QPointF(0,0),1.6,1.6);break;
+    }
     }
     p.restore();
 }

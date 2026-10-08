@@ -12,7 +12,7 @@
 #include <QSlider>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
-#include <QScrollArea>
+#include "ImageViewerCanvas.h"
 #include <QPoint>
 #include <QMouseEvent>
 #include <QWheelEvent>
@@ -34,7 +34,8 @@ protected:
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
-    void wheelEvent(QWheelEvent* event) override;
+    void showEvent(QShowEvent* event) override;
+    void closeEvent(QCloseEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void changeEvent(QEvent* event) override;
 
@@ -50,13 +51,13 @@ private slots:
 
 private:
     void setupUi();
-    void updateImageTransform();
+    void saveWindowGeometry();
     void updateMaximizeIcon();
     void loadCurrentSource();
 
     QString m_imagePath;
     QImage m_sourceImage;
-    float m_zoomScale{1.0f};
+    bool m_firstShow{true};
 
     // Header & Window State
     QWidget* m_headerBar{nullptr};
@@ -64,13 +65,8 @@ private:
     bool m_isDraggingHeader{false};
     QPoint m_dragPosition;
 
-    // Viewport & Pan State
-    bool m_isPanning{false};
-    QPoint m_panStartMousePos;
-    QPoint m_panStartScrollPos;
+    ImageViewerCanvas* m_canvas{nullptr};
 
-    QLabel* m_imageLabel{nullptr};
-    QScrollArea* m_scrollArea{nullptr};
     QSlider* m_zoomSlider{nullptr};
     QLabel* m_zoomLabel{nullptr};
     QLabel* m_dimBadge{nullptr};

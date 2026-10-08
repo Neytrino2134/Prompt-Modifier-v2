@@ -183,7 +183,7 @@ void CanvasWidget::openImageEditorForNode(std::shared_ptr<Canvas::NodeEntity> no
     QString imgPath = QString::fromStdString(
         frame < int(sources.size()) ? sources[frame] : (frame == 0 ? node->getImagePathA() : ""));
     if (imgPath.isEmpty() || !QFile::exists(imgPath)) {
-        imgPath = QFileDialog::getOpenFileName(this, "Select Base Image for Inpainting", "",
+        imgPath = QFileDialog::getOpenFileName(this, "Select Base Image for Inpainting", Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
                                                "Image Files (*.png *.jpg *.jpeg *.webp)");
         if (imgPath.isEmpty())
             return;
@@ -278,7 +278,7 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
             float iconX = leftX + leftW - 20.0f;
             if (localX >= iconX - 44.0f && localX <= iconX - 24.0f) {
                 // Add/Paste images from files
-                QStringList files = QFileDialog::getOpenFileNames(this, "Select Images for Input Grid", "",
+                QStringList files = QFileDialog::getOpenFileNames(this, "Select Images for Input Grid", Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
                                                                   "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
                 if (!files.isEmpty()) {
                     auto curImgs = Canvas::EditorCanvasPaging::editableInputs(*hitNode);
@@ -372,8 +372,7 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
                 emit statusMessageChanged(QString("Selected input slot #%1").arg(slotIdx + 1));
             } else {
                 QString selFile =
-                    QFileDialog::getOpenFileName(this, QString("Select Image for Slot #%1").arg(slotIdx + 1),
-                                                 "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
+                    QFileDialog::getOpenFileName(this, QString("Select Image for Slot #%1").arg(slotIdx + 1), Services::StoragePaths::directory(Services::StoragePaths::Category::Images), "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
                 if (!selFile.isEmpty()) {
                     if (slotIdx >= static_cast<int>(inImgs.size())) {
                         inImgs.resize(slotIdx + 1);

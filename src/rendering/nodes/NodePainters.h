@@ -3,6 +3,7 @@
 
 namespace Rendering::Nodes {
 void paintHeader(const NodePaintContext& context);
+void paintHiddenHeaderControl(const NodePaintContext& context);
 void paintTextInput(const NodePaintContext& context);
 void paintImageInput(const NodePaintContext& context);
 void paintImageViewer(const NodePaintContext& context);

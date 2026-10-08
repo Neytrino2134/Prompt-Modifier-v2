@@ -32,6 +32,9 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QSaveFile>
+#include <QSettings>
+#include <QFileInfo>
+#include <algorithm>
 #include <QUuid>
 #include <QKeyEvent>
 #include <QGraphicsDropShadowEffect>
@@ -48,18 +51,67 @@
 
 namespace App {
 
-void MainWindow::onAutosaveTick() {
-    if (!m_canvasWidget)
-        return;
+void MainWindow::reloadAutosaveSettings() {
+    QSettings settings("PromptModifier2","PromptModifierApp");
+    const int legacyMinutes = std::max(1,(settings.value("autosave_interval",30).toInt()+59)/60);
+    const int minutes=std::clamp(settings.value("autosave_interval_minutes",legacyMinutes).toInt(),1,60);
+    m_autosaveTimer.start(minutes*60000);
+}
+
+bool MainWindow::saveSession() {
+    if (!m_canvasWidget || !m_sessionWritable) return false;
     m_canvasWidget->getTextController().flushToNode(m_canvasWidget->getScene());
-    QString autoDir =
-        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/PromptModifier2/Autosave";
-    QDir().mkpath(autoDir);
-    QString autoPath = autoDir + "/session_autosave.pmpx";
-    QSaveFile file(autoPath);
-    const auto bytes = serializeWorkspace();
-    if (file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size())
-        file.commit();
+    auto root=QJsonDocument::fromJson(serializeWorkspace()).object();
+    root["session"]=QJsonObject{{"projectPath",m_projectPath},{"tabCounter",m_tabCounter},
+                                 {"windowGeometry",QString::fromLatin1(saveGeometry().toBase64())}};
+    const auto bytes=QJsonDocument(root).toJson(QJsonDocument::Indented);
+    if (!QDir().mkpath(QFileInfo(m_sessionPath).absolutePath())) {
+        m_sessionError="Cannot create autosave directory: "+QFileInfo(m_sessionPath).absolutePath();
+        return false;
+    }
+    QSaveFile file(m_sessionPath);
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes)!=bytes.size() || !file.commit()) {
+        m_sessionError=file.errorString();
+        return false;
+    }
+    m_sessionError.clear();
+    return true;
+}
+
+void MainWindow::onAutosaveTick() {
+    if (!saveSession()) {
+        qWarning("Session autosave failed: %s",qPrintable(m_sessionError));
+        if (m_appHeader) m_appHeader->showToast("Autosave failed: "+m_sessionError,"warning");
+    } else if (sender()==&m_autosaveTimer) {
+        m_appHeader->showToast("Автосохранение завершено", "success");
+    }
+}
+
+bool MainWindow::restoreSession() {
+    QFile file(m_sessionPath);
+    if (!file.exists()) return false;
+    if (!file.open(QIODevice::ReadOnly)) {
+        m_sessionWritable=false;
+        m_sessionError="Cannot read existing session: "+file.errorString();
+        return false;
+    }
+    const auto bytes=file.readAll(); file.close();
+    if (!loadWorkspace(bytes)) {
+        // Keep the damaged snapshot before any timer can replace it with starter nodes.
+        const QString backup=m_sessionPath+".corrupt-"+QUuid::createUuid().toString(QUuid::WithoutBraces);
+        m_sessionWritable=QFile::copy(m_sessionPath,backup);
+        m_sessionError=m_sessionWritable ? "Damaged session preserved at "+backup : "Cannot preserve damaged session; autosave blocked.";
+        qWarning("%s",qPrintable(m_sessionError));
+        m_appHeader->showToast(m_sessionError,"warning");
+        return false;
+    }
+    const auto session=QJsonDocument::fromJson(bytes).object()["session"].toObject();
+    m_projectPath=session["projectPath"].toString();
+    m_tabCounter=std::max(int(m_tabStates.size())+1,session["tabCounter"].toInt(2));
+    const auto geometry=QByteArray::fromBase64(session["windowGeometry"].toString().toLatin1());
+    if (!geometry.isEmpty()) restoreGeometry(geometry);
+    m_appHeader->showToast("Previous workspace restored","success");
+    return true;
 }
 
 void MainWindow::onTabSwitched(const QString &tid) {

@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QPointer>
+#include <QTemporaryDir>
 #include <QMenuBar>
 #include <QLabel>
 #include "../canvas/CanvasWidget.h"
@@ -13,6 +15,9 @@
 #include "DebugConsolePanel.h"
 #include "TrayManager.h"
 
+namespace UI { class ImageEditorModal; class NotificationCenter; }
+namespace QuickCanvas { class CaptureOverlayWidget; }
+
 namespace App {
 
 class MainWindow : public QMainWindow {
@@ -20,8 +25,8 @@ class MainWindow : public QMainWindow {
 
 public:
     bool verifyNativeWorkspace(QString* error);
-    explicit MainWindow(QWidget* parent = nullptr);
-    ~MainWindow() override = default;
+    explicit MainWindow(QWidget* parent = nullptr, const QString& sessionPath = {});
+    ~MainWindow() override;
 
     TrayManager* trayManager() const { return m_trayManager.get(); }
 
@@ -36,8 +41,10 @@ protected:
 
 public slots:
     void toggleFullScreenMode();
+    void reloadAutosaveSettings();
 
 private slots:
+    void startRegionScreenshot();
     void onOpenProject();
     void onSaveProject();
     void onImportImages();
@@ -59,6 +66,11 @@ private slots:
     void onTabRenamed(const QString& tabId, const QString& newName);
 
 private:
+    bool saveSession();
+    bool restoreSession();
+    QString m_sessionPath, m_sessionError;
+    std::unique_ptr<QTemporaryDir> m_testSessionDirectory;
+    bool m_sessionWritable{true};
     QByteArray serializeWorkspace() const;
     bool loadWorkspace(const QByteArray& data);
     void applyImageResult(const QString& document, quint64 nodeId, int frame, const QString& path, const QString& token);
@@ -67,6 +79,14 @@ private:
     bool loadReactProject(const QByteArray& data);
     QString m_projectPath;
     void setupUI();
+    QPointer<UI::ImageEditorModal> m_standaloneEditor;
+    QPointer<QuickCanvas::CaptureOverlayWidget> m_regionCapture;
+    QList<QPointer<QWidget>> m_captureHiddenWindows;
+    bool m_regionCaptureInProgress{false};
+    bool m_captureHotkeyRegistered{false};
+    static constexpr int CaptureHotkeyId=0x504d;
+    void restoreCaptureWindows();
+    bool addCapturedImage(const QImage& image, bool insertOnCanvas = true);
     void createMenus();
     void applyDarkTheme();
     void repositionOverlayPanels();
@@ -89,6 +109,7 @@ private:
 
     QWidget* m_centralContainer{nullptr};
     UI::AppHeader* m_appHeader{nullptr};
+    UI::NotificationCenter* m_notifications{nullptr};
     QMenuBar* m_customMenuBar{nullptr};
     UI::CanvasWidget* m_canvasWidget{nullptr};
     UI::LeftToolsPanel* m_leftToolsPanel{nullptr};

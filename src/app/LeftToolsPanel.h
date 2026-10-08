@@ -32,6 +32,7 @@ public:
     CanvasTool getActiveTool() const { return m_activeTool; }
     void setActiveTool(CanvasTool tool);
 
+    void setTopLimit(int topLimitY) { m_topLimitY = topLimitY; }
     void setBottomLimit(int bottomLimitY);
     void clampPosition(int parentHeight, int bottomLimitY);
     int getCurrentY() const { return m_savedY; }
@@ -57,6 +58,7 @@ private:
     int m_dragStartPanelY{0};
     int m_savedY{16};
     int m_bottomLimitY{0};
+    int m_topLimitY{16};
     QFrame* m_handlePill{nullptr};
 };
 

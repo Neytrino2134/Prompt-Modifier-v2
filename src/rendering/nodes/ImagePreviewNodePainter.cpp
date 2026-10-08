@@ -1,3 +1,4 @@
+#include "canvas/ImageOutputLayout.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
 #include <QPainterPath>
@@ -25,13 +26,7 @@ void paintImageViewer(const NodePaintContext& context) {
             QPainterPath clip;
             clip.addRoundedRect(dropZone.adjusted(2, 2, -2, -2), 5.0, 5.0);
             p.setClipPath(clip);
-            QImage scaled = imgFile.scaled(dropZone.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-            QRectF tr(
-                dropZone.x() + (dropZone.width() - scaled.width()) * 0.5f,
-                dropZone.y() + (dropZone.height() - scaled.height()) * 0.5f,
-                scaled.width(), scaled.height()
-            );
-            p.drawImage(tr, scaled);
+            drawOriginalImagePreview(context,imgFile,QString::fromStdString(imgPath),dropZone);
             p.restore();
 
             // Resolution badge at bottom-left
@@ -86,37 +81,28 @@ void paintImageOutput(const NodePaintContext& context) {
     auto& p = context.painter;
     const auto& node = context.node;
     const auto* textController = context.textController;
-    const float contentY = context.contentY;
     const float contentW = context.contentWidth;
-    const float contentH = context.contentHeight;
 
     // Layout dimensions matching React design
-    float actionRowH = 34.0f;
-    float actionRowY = contentY + contentH - actionRowH;
-
-    float batchBoxH = 42.0f;
-    float batchBoxY = actionRowY - batchBoxH - 8.0f;
-
-    float autoDownloadH = 18.0f;
-    float autoDownloadY = batchBoxY - autoDownloadH - 6.0f;
-
-    float aspectBoxH = 30.0f;
-    float aspectLabelH = 14.0f;
-    float aspectBoxY = autoDownloadY - aspectBoxH - 6.0f;
-    float aspectLabelY = aspectBoxY - aspectLabelH - 2.0f;
-
-    float modelBoxH = 30.0f;
-    float modelLabelH = 14.0f;
-    float modelBoxY = aspectLabelY - modelBoxH - 6.0f;
-    float modelLabelY = modelBoxY - modelLabelH - 2.0f;
-
-    float promptBoxH = 44.0f;
-    float promptBoxY = modelLabelY - promptBoxH - 8.0f;
-
-    float topBarH = 22.0f;
-    float topBarY = contentY;
-    float imageBoxY = topBarY + topBarH + 6.0f;
-    float imageBoxH = std::max(60.0f, promptBoxY - imageBoxY - 8.0f);
+    const Canvas::ImageOutputLayout layout(node);
+    const float actionRowH = layout.actionRowH;
+    const float actionRowY = layout.actionRowY;
+    const float batchBoxH = layout.batchBoxH;
+    const float batchBoxY = layout.batchBoxY;
+    const float autoDownloadH = layout.autoDownloadH;
+    const float autoDownloadY = layout.autoDownloadY;
+    const float aspectBoxH = layout.aspectBoxH;
+    const float aspectLabelH = layout.aspectLabelH;
+    const float aspectBoxY = layout.aspectBoxY;
+    const float aspectLabelY = layout.aspectLabelY;
+    const float modelBoxH = layout.modelBoxH;
+    const float modelLabelH = layout.modelLabelH;
+    const float modelBoxY = layout.modelBoxY;
+    const float modelLabelY = layout.modelLabelY;
+    const float topBarH = layout.topBarH;
+    const float topBarY = layout.topBarY;
+    const float imageBoxY = layout.imageBoxY;
+    const float imageBoxH = layout.imageBoxH;
 
     // Provider Pill on Left: [ ✨ Gemini ▾ ] or [ ⚡ Comfy ▾ ]
     std::string prov = node.getProperty("provider", "gemini");
@@ -159,13 +145,7 @@ void paintImageOutput(const NodePaintContext& context) {
             QPainterPath clip;
             clip.addRoundedRect(imgContainer.adjusted(1, 1, -1, -1), 5.0, 5.0);
             p.setClipPath(clip);
-            QImage scaled = preview.scaled(imgContainer.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-            QRectF tr(
-                imgContainer.x() + (imgContainer.width() - scaled.width()) * 0.5f,
-                imgContainer.y() + (imgContainer.height() - scaled.height()) * 0.5f,
-                scaled.width(), scaled.height()
-            );
-            p.drawImage(tr, scaled);
+            drawOriginalImagePreview(context,preview,QString::fromStdString(dispImg),imgContainer);
             p.restore();
 
             // Floating action pill at top-right when hovered
@@ -181,9 +161,19 @@ void paintImageOutput(const NodePaintContext& context) {
                 p.setBrush(QColor(15, 23, 42, 220));
                 p.drawRoundedRect(bigCopy, 16.0, 16.0);
                 p.drawRoundedRect(bigSave, 16.0, 16.0);
-                p.setFont(makeNodeFont(10.0f));
-                p.drawText(bigCopy, Qt::AlignCenter, "📋");
-                p.drawText(bigSave, Qt::AlignCenter, "💾");
+                // Single-color vector paths, matching the application's flat icons.
+                p.setPen(QPen(QColor(203,213,225),1.6,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+                p.setBrush(Qt::NoBrush);
+                const QPointF copyCenter=bigCopy.center(), saveCenter=bigSave.center();
+                p.drawRoundedRect(QRectF(copyCenter.x()-6,copyCenter.y()-3,9,10),1.5,1.5);
+                p.drawRoundedRect(QRectF(copyCenter.x()-2,copyCenter.y()-7,9,10),1.5,1.5);
+                p.drawLine(saveCenter+QPointF(0,-7),saveCenter+QPointF(0,2));
+                p.drawLine(saveCenter+QPointF(-4,-2),saveCenter+QPointF(0,2));
+                p.drawLine(saveCenter+QPointF(4,-2),saveCenter+QPointF(0,2));
+                QPainterPath tray;
+                tray.moveTo(saveCenter+QPointF(-6,3)); tray.lineTo(saveCenter+QPointF(-6,7));
+                tray.lineTo(saveCenter+QPointF(6,7)); tray.lineTo(saveCenter+QPointF(6,3));
+                p.drawPath(tray);
 
                 // Ratio expand pills at bottom right
                 float exY = imgContainer.bottom() - 24.0f;
@@ -278,19 +268,23 @@ void paintImageOutput(const NodePaintContext& context) {
     QString arDisplay = QString::fromStdString(node.getAspectRatio().empty() ? "1:1" : node.getAspectRatio());
     p.drawText(aspectSelectBox.adjusted(26, 0, -26, 0), Qt::AlignLeft | Qt::AlignVCenter, arDisplay);
 
-    // 5. Auto Download Checkbox
-    QRectF chkBox(10, autoDownloadY + 2.0f, 14.0f, 14.0f);
-    p.setPen(QPen(QColor(71, 85, 105), 1.2));
-    p.setBrush(node.isAutoDownload() ? QColor(2, 132, 199) : QColor(30, 41, 59));
-    p.drawRoundedRect(chkBox, 3.0, 3.0);
-    if (node.isAutoDownload()) {
-        p.setPen(QPen(Qt::white, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        p.drawLine(QPointF(chkBox.left() + 3.0, chkBox.top() + 7.0), QPointF(chkBox.left() + 6.0, chkBox.top() + 10.5));
-        p.drawLine(QPointF(chkBox.left() + 6.0, chkBox.top() + 10.5), QPointF(chkBox.left() + 11.0, chkBox.top() + 3.5));
-    }
-    p.setFont(makeNodeFont(8.0f));
-    p.setPen(QColor(203, 213, 225));
-    p.drawText(QRectF(30, autoDownloadY, contentW - 20, autoDownloadH), Qt::AlignLeft | Qt::AlignVCenter, "Auto Download");
+    // 5. Auto Download panel: independent from Batch API request mode.
+    QRectF downloadBox(10, autoDownloadY, contentW, autoDownloadH);
+    const bool autoDownload=node.isAutoDownload();
+    p.setPen(QPen(autoDownload?QColor(8,145,178):QColor(51,65,85,160),1));
+    p.setBrush(autoDownload?QColor(15,23,42):QColor(30,41,59,100));
+    p.drawRoundedRect(downloadBox,6,6);
+    p.setPen(Qt::NoPen); p.setBrush(autoDownload?QColor(6,182,212):QColor(100,116,139));
+    p.drawEllipse(QPointF(downloadBox.left()+14,downloadBox.top()+12),3,3);
+    p.setFont(makeNodeFont(8.0f,QFont::DemiBold)); p.setPen(QColor(203,213,225));
+    p.drawText(downloadBox.adjusted(24,4,-44,-22),Qt::AlignLeft|Qt::AlignVCenter,"Auto Download");
+    QRectF downloadSwitch(downloadBox.right()-36,downloadBox.top()+5,28,14);
+    p.setPen(Qt::NoPen); p.setBrush(autoDownload?QColor(2,132,199):QColor(71,85,105));
+    p.drawRoundedRect(downloadSwitch,7,7); p.setBrush(Qt::white);
+    p.drawEllipse(QRectF(autoDownload?downloadSwitch.right()-11:downloadSwitch.left()+3,downloadSwitch.top()+2,10,10));
+    p.setFont(makeNodeFont(7.0f)); p.setPen(autoDownload?QColor(56,189,248):QColor(100,116,139));
+    p.drawText(downloadBox.adjusted(10,22,-10,-4),Qt::AlignLeft|Qt::AlignVCenter,
+               autoDownload?"Save generated images automatically":"Enable to save generated images to disk");
 
     // 6. Batch API Mode Container
     QRectF batchBox(10, batchBoxY, contentW, batchBoxH);

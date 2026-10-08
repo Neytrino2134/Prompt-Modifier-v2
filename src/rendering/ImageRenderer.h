@@ -29,12 +29,16 @@ struct SmartGuide {
 };
 
 struct GlassOverlay {
+    Canvas::Rect clipRect{}; // Optional parent clip in canvas pixels; UVs retain the full rounded shape.
     Canvas::Rect rect; // Screen space pixels: left, top, width, height
     float cornerRadius{8.0f};
     DirectX::XMFLOAT4 topColor{0.06f, 0.09f, 0.16f, 0.75f};
     DirectX::XMFLOAT4 bottomColor{0.03f, 0.06f, 0.12f, 0.85f};
     DirectX::XMFLOAT4 borderColor{1.0f, 1.0f, 1.0f, 0.18f};
     float topSpecular{0.30f};
+    float blurRadius{0.0f};
+    float timeSeconds{0.0f};
+    float shimmerStrength{0.0f};
 };
 
 class ImageRenderer {
@@ -71,12 +75,12 @@ public:
 private:
     void renderGrid(const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight);
     void renderEntities(const Canvas::CanvasScene& scene, const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight, Canvas::EntityId hoveredNodeId, const std::string& hoveredPortId, const Canvas::CanvasTextController* textController = nullptr);
-    void renderNode(const std::shared_ptr<Canvas::NodeEntity>& node, bool isSelected, const Canvas::CanvasTextController* textController = nullptr);
+    void renderNode(const std::shared_ptr<Canvas::NodeEntity>& node, bool isSelected, float zoom, const Canvas::CanvasTextController* textController = nullptr);
     void renderNodePorts(const std::shared_ptr<Canvas::NodeEntity>& node, Canvas::EntityId hoveredNodeId, const std::string& hoveredPortId);
     void renderMarquee(const Canvas::Rect& marquee, const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight);
     void renderSmartGuides(const std::vector<SmartGuide>& guides, const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight);
     void renderGlassOverlays(const std::vector<GlassOverlay>& overlays, float viewportWidth, float viewportHeight);
-    void drawQuad(const Canvas::Rect& bounds, ID3D11ShaderResourceView* srv, bool isSelected, float borderWidth = 3.0f, const DirectX::XMFLOAT4& borderColor = {0.2f, 0.6f, 1.0f, 1.0f}, const DirectX::XMFLOAT4& fillColor = {1.0f, 1.0f, 1.0f, 1.0f});
+    void drawQuad(const Canvas::Rect& bounds, ID3D11ShaderResourceView* srv, bool isSelected, float borderWidth = 3.0f, const DirectX::XMFLOAT4& borderColor = {0.2f, 0.6f, 1.0f, 1.0f}, const DirectX::XMFLOAT4& fillColor = {1.0f, 1.0f, 1.0f, 1.0f}, float imageZoom = 0.0f);
 
     D3D11Device* m_device{nullptr};
     ShaderManager* m_shaderManager{nullptr};
@@ -85,6 +89,12 @@ private:
     NodeUiRenderer m_nodeUiRenderer;
 
     ComPtr<ID3D11Buffer> m_dynamicVertexBuffer;
+    ComPtr<ID3D11Texture2D> m_glassBackdrop;
+    ComPtr<ID3D11ShaderResourceView> m_glassBackdropView;
+    ComPtr<ID3D11Texture2D> m_glassBlurTextures[2];
+    ComPtr<ID3D11ShaderResourceView> m_glassBlurViews[2];
+    ComPtr<ID3D11RenderTargetView> m_glassBlurTargets[2];
+    ComPtr<ID3D11SamplerState> m_glassSampler;
     RenderStats m_stats;
     bool m_initialized{false};
 };

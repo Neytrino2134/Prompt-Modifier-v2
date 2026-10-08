@@ -1,5 +1,6 @@
 #pragma once
 #include "NodeKind.h"
+#include "NodeHeaderLayout.h"
 
 #include "CanvasEntity.h"
 #include "NodePort.h"
@@ -38,11 +39,22 @@ class NodeEntity : public CanvasEntity {
         m_headerColor = col;
     }
 
+    void setBounds(const Rect &bounds) override;
+    void setSize(float w, float h) override;
+
     float getHeaderHeight() const {
-        return m_headerHeight;
+        return m_headerHidden ? NodeHeaderLayout::hiddenHeight : (m_kind==NodeKind::RerouteDot ? m_headerHeight : NodeHeaderLayout(m_bounds.width).height());
     }
     void setHeaderHeight(float h) {
         m_headerHeight = h;
+        updatePortLayout();
+        markDirty();
+    }
+
+    bool isHeaderHidden() const { return m_headerHidden; }
+    void setHeaderHidden(bool hidden) {
+        if (m_headerHidden==hidden) return;
+        m_headerHidden=hidden; updatePortLayout(); markDirty();
     }
 
     bool isCollapsed() const {
@@ -668,6 +680,7 @@ class NodeEntity : public CanvasEntity {
     std::string m_subtitle;
     DirectX::XMFLOAT4 m_headerColor{0.15f, 0.45f, 0.85f, 1.0f};
     float m_headerHeight{36.0f};
+    bool m_headerHidden{false};
     bool m_isCollapsed{false};
     bool m_isPinned{false};
     bool m_isResizeGripHovered{false};

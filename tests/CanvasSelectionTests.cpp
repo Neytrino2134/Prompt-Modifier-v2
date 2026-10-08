@@ -101,6 +101,28 @@ int main(int argc, char** argv) {
         testMode(Mode::CenterVertical, {{{-100, 40}, {10, 15}, {90, 35}}});
         testMode(Mode::DistributeHorizontally, {{{-100, 40}, {-20, -20}, {90, 90}}});
         testMode(Mode::DistributeVertically, {{{-100, 60}, {10, -20}, {90, 90}}});
+        // Drag inside a cell, across cell boundaries, then remove: no stale membership.
+        Canvas::CanvasScene dragging;
+        auto moved=std::make_shared<Canvas::ImageEntity>(1,"",Canvas::Rect{10,10,40,40});
+        dragging.addEntity(moved);
+        for (float x : {30.f,60.f,480.f,510.f,-60.f,-520.f}) {
+            dragging.updateEntityBounds(1,{x,10,40,40});
+            const auto hit=dragging.queryInRect({x+5,15,2,2});
+            check(hit.size()==1 && hit.front()->getId()==1,"Drag lost spatial membership");
+            check(dragging.queryInRect({2000,2000,1,1}).empty(),"Stale drag geometry");
+        }
+        dragging.removeEntity(1);
+        check(dragging.queryInRect({-1000,-1000,3000,3000}).empty(),"Removal after drag left stale pointers");
+        // Repeated marquee frames must not clear/reselect or emit duplicate callbacks.
+        Canvas::CanvasScene groups;
+        for(int i=0;i<64;++i)groups.addEntity(std::make_shared<Canvas::ImageEntity>(i+1,"",Canvas::Rect{float(i*20),0,10,10}));
+        int selectionUpdates=0;groups.setOnSceneChanged([&]{++selectionUpdates;});
+        groups.selectInRect({0,0,2000,20});check(groups.getSelectedCount()==64 && selectionUpdates==1,"Group selection emits more than one change");
+        for(int frame=0;frame<100;++frame)groups.selectInRect({0,0,2000,20});
+        check(selectionUpdates==1,"Unchanged marquee rebuilds selection");
+        groups.selectInRect({0,0,100,20});check(groups.getSelectedCount()==6 && selectionUpdates==2,"Shrinking marquee lost differential selection");
+        groups.selectInRect({120,0,100,20},true);check(groups.getSelectedCount()==12 && selectionUpdates==3,"Additive marquee dropped earlier selection");
+        groups.clearSelection();groups.clearSelection();check(groups.getSelectedCount()==0 && selectionUpdates==4,"Deselection repeats callbacks");
         testSmallSelection();
         testOverlappingDistribution();
         std::cout << "8 alignment modes, undo/redo, spatial index and edge cases passed\n";

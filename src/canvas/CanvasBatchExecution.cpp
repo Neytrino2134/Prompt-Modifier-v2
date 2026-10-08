@@ -151,7 +151,7 @@ void CanvasWidget::triggerBatchPrepareZip(const std::shared_ptr<Canvas::NodeEnti
     QString defaultName =
         QString("%1_batch_packs.zip").arg(state.assetBaseName.isEmpty() ? "asset" : state.assetBaseName);
     QString target =
-        QFileDialog::getSaveFileName(this, "Export Batch Packs ZIP", defaultName, "ZIP Archive (*.zip)");
+        Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Zip, defaultName);
     if (target.isEmpty())
         return;
 

@@ -179,6 +179,10 @@ void MainWindow::createMenus() {
 
     // View Menu
     QMenu *viewMenu = mb->addMenu("&View");
+    auto* glassTestAction = viewMenu->addAction(QString::fromUtf8("Тестовая стеклянная панель"));
+    glassTestAction->setCheckable(true);
+    glassTestAction->setChecked(m_canvasWidget->isGlassTestPanelVisible());
+    connect(glassTestAction, &QAction::toggled, m_canvasWidget, &UI::CanvasWidget::setGlassTestPanelVisible);
     viewMenu->addAction("⛶ Toggle &Full Screen", this, &MainWindow::toggleFullScreenMode,
                         QKeySequence("Ctrl+F"));
     viewMenu->addAction("&Frame Selection / All", this, &MainWindow::onFrameAll, QKeySequence(Qt::Key_F));

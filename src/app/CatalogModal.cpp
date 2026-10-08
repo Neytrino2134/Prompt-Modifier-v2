@@ -1,9 +1,37 @@
 #include "CatalogModal.h"
+#include "DialogChrome.h"
 #include <QGroupBox>
 #include <QScrollArea>
 #include <QSplitter>
+#include <QPainterPath>
+#include <QPainter>
+#include <QRegion>
+#include <QResizeEvent>
 
 namespace UI {
+namespace {
+// The border sits above the header/content so their backgrounds cannot erase
+// the arcs of the thin rounded outline.
+class CatalogWindowOutline final : public QWidget {
+public:
+    explicit CatalogWindowOutline(QWidget* parent) : QWidget(parent) {
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setAttribute(Qt::WA_NoSystemBackground);
+        setFocusPolicy(Qt::NoFocus);
+    }
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(QPen(QColor("#304962"), 1));
+        painter.setBrush(Qt::NoBrush);
+        const QRectF frame=QRectF(rect()).adjusted(0.5,0.5,-0.5,-0.5);
+        const double radius=window()->isMaximized()?0.0:Design::windowRadius-.5;
+        painter.drawRoundedRect(frame,radius,radius);
+    }
+};
+}
+
 
 CatalogModal::CatalogModal(QWidget* parent)
     : QDialog(parent) {
@@ -12,95 +40,32 @@ CatalogModal::CatalogModal(QWidget* parent)
     resize(920, 620);
     setModal(true);
 
+    setStyleSheet(Design::content());
     setupUi();
+    Design::applyDialog(this);
+    setStyleSheet(styleSheet()+"QDialog#CatalogModal {border:0;} #CatalogBody {background:#0d1725;}");
     populatePresets();
+    m_windowOutline = new CatalogWindowOutline(this);
+    m_windowOutline->show();
+    updateWindowShape();
 }
 
 void CatalogModal::setupUi() {
-    setStyleSheet(
-        "QDialog {"
-        "  background-color: #12151c;"
-        "  color: #e2e8f0;"
-        "}"
-        "QLineEdit {"
-        "  background-color: #1a1e28;"
-        "  color: #f1f5f9;"
-        "  border: 1px solid #334155;"
-        "  border-radius: 6px;"
-        "  padding: 8px 12px;"
-        "  font-size: 13px;"
-        "}"
-        "QLineEdit:focus {"
-        "  border: 1px solid #0284c7;"
-        "}"
-        "QTabWidget::pane {"
-        "  border: 1px solid #283040;"
-        "  background-color: #161a23;"
-        "  border-radius: 6px;"
-        "}"
-        "QTabBar::tab {"
-        "  background-color: #1a1f2b;"
-        "  color: #94a3b8;"
-        "  padding: 8px 16px;"
-        "  margin-right: 4px;"
-        "  border-top-left-radius: 6px;"
-        "  border-top-right-radius: 6px;"
-        "  font-weight: 600;"
-        "  font-size: 12px;"
-        "}"
-        "QTabBar::tab:selected {"
-        "  background-color: #0284c7;"
-        "  color: #ffffff;"
-        "}"
-        "QListWidget {"
-        "  background-color: transparent;"
-        "  border: none;"
-        "  outline: none;"
-        "  font-size: 13px;"
-        "}"
-        "QListWidget::item {"
-        "  padding: 10px 12px;"
-        "  border-bottom: 1px solid #1e2430;"
-        "  border-radius: 6px;"
-        "  margin-bottom: 3px;"
-        "  color: #cbd5e1;"
-        "}"
-        "QListWidget::item:hover {"
-        "  background-color: #1e2536;"
-        "  color: #ffffff;"
-        "}"
-        "QListWidget::item:selected {"
-        "  background-color: #0369a1;"
-        "  color: #ffffff;"
-        "}"
-        "QPushButton#addBtn {"
-        "  background-color: #0284c7;"
-        "  color: #ffffff;"
-        "  font-weight: bold;"
-        "  border: none;"
-        "  border-radius: 6px;"
-        "  padding: 8px 20px;"
-        "  font-size: 13px;"
-        "}"
-        "QPushButton#addBtn:hover {"
-        "  background-color: #0369a1;"
-        "}"
-        "QPushButton#closeBtn {"
-        "  background-color: #334155;"
-        "  color: #cbd5e1;"
-        "  border: none;"
-        "  border-radius: 6px;"
-        "  padding: 8px 16px;"
-        "  font-size: 13px;"
-        "}"
-        "QPushButton#closeBtn:hover {"
-        "  background-color: #475569;"
-        "}"
-    );
+    setObjectName("CatalogModal");
+    setWindowFlag(Qt::FramelessWindowHint);
 
-    auto* rootLayout = new QVBoxLayout(this);
-    rootLayout->setContentsMargins(18, 18, 18, 18);
+
+    // Only the content has padding; the title and the thin outer frame join.
+    auto* windowLayout = new QVBoxLayout(this);
+    windowLayout->setContentsMargins(1, 1, 1, 1);
+    windowLayout->setSpacing(0);
+    windowLayout->addWidget(new DialogTitleBar(this));
+    auto* body = new QWidget(this);
+    body->setObjectName("CatalogBody");
+    auto* rootLayout = new QVBoxLayout(body);
+    rootLayout->setContentsMargins(16, 14, 16, 10);
     rootLayout->setSpacing(14);
+    windowLayout->addWidget(body, 1);
 
     // Header Search Bar
     auto* topRow = new QHBoxLayout();
@@ -113,7 +78,11 @@ void CatalogModal::setupUi() {
     // Splitter: Tabs on Left, Details on Right
     auto* splitter = new QSplitter(Qt::Horizontal, this);
 
-    m_tabWidget = new QTabWidget(splitter);
+    auto* tabContainer = new QWidget(splitter);
+    auto* tabLayout = new QVBoxLayout(tabContainer);
+    tabLayout->setContentsMargins(0,0,0,0);
+    tabLayout->setSpacing(8);
+    m_tabWidget = new QTabWidget(tabContainer);
 
     m_promptsList = new QListWidget(this);
     m_groupsList = new QListWidget(this);
@@ -148,11 +117,13 @@ void CatalogModal::setupUi() {
     setupListConnect(m_charactersList);
     setupListConnect(m_sequencesList);
 
-    splitter->addWidget(m_tabWidget);
+    tabLayout->addWidget(createTabNavigation(m_tabWidget,tabContainer));
+    tabLayout->addWidget(m_tabWidget,1);
+    splitter->addWidget(tabContainer);
 
     // Right Preview Panel
     auto* previewContainer = new QWidget(splitter);
-    previewContainer->setStyleSheet("background-color: #161a23; border: 1px solid #283040; border-radius: 6px; padding: 12px;");
+    previewContainer->setStyleSheet("background-color: #101c2b; border: 1px solid #304962; border-radius: 10px;");
     auto* prevLayout = new QVBoxLayout(previewContainer);
     prevLayout->setSpacing(10);
 
@@ -170,7 +141,7 @@ void CatalogModal::setupUi() {
     prevLayout->addWidget(snipTitle);
 
     m_previewSnippet = new QLabel("", previewContainer);
-    m_previewSnippet->setStyleSheet("background-color: #0f1218; border: 1px solid #262e3d; border-radius: 5px; padding: 10px; color: #e2e8f0; font-family: monospace; font-size: 11px;");
+    m_previewSnippet->setStyleSheet("background-color: #0b1420; border: 1px solid #304962; border-radius: 7px; padding: 10px; color: #e2e8f0; font-family: monospace; font-size: 11px;");
     m_previewSnippet->setWordWrap(true);
     prevLayout->addWidget(m_previewSnippet, 1);
 
@@ -186,6 +157,7 @@ void CatalogModal::setupUi() {
 
     m_closeBtn = new QPushButton("Close", this);
     m_closeBtn->setObjectName("closeBtn");
+    m_closeBtn->setAutoDefault(false);
     connect(m_closeBtn, &QPushButton::clicked, this, &QDialog::reject);
     bottomRow->addWidget(m_closeBtn);
 
@@ -195,7 +167,30 @@ void CatalogModal::setupUi() {
     connect(m_addBtn, &QPushButton::clicked, this, &CatalogModal::onAddClicked);
     bottomRow->addWidget(m_addBtn);
 
+    bottomRow->addWidget(new QSizeGrip(body), 0, Qt::AlignBottom);
     rootLayout->addLayout(bottomRow);
+    for (auto* button : findChildren<QAbstractButton*>())
+        button->setCursor(Qt::PointingHandCursor);
+}
+
+void CatalogModal::updateWindowShape() {
+    if (m_windowOutline) {
+        m_windowOutline->setGeometry(rect());
+        m_windowOutline->raise();
+        m_windowOutline->update();
+    }
+    if (isMaximized()) { clearMask(); return; }
+    QPainterPath outline;
+    outline.addRoundedRect(QRectF(rect()), Design::windowRadius, Design::windowRadius);
+    setMask(QRegion(outline.toFillPolygon().toPolygon()));
+}
+void CatalogModal::resizeEvent(QResizeEvent* event) {
+    QDialog::resizeEvent(event);
+    updateWindowShape();
+}
+void CatalogModal::changeEvent(QEvent* event) {
+    QDialog::changeEvent(event);
+    if (event->type() == QEvent::WindowStateChange) updateWindowShape();
 }
 
 void CatalogModal::populatePresets() {

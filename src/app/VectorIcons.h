@@ -19,6 +19,8 @@ enum class IconType {
 
     // Node palette / Dock
     Search,
+    Hand,
+    Copy,
     Lines,
     Clock,
     Document,
@@ -81,6 +83,9 @@ enum class IconType {
     HomeHouse,
     ResetCanvasLoop,
     TrashCan,
+    Undo,
+    Redo,
+    GenerationBolt,
     TerminalConsole
 };
 

@@ -1,0 +1,121 @@
+#pragma once
+#include <QGraphicsEffect>
+#include <QMenu>
+#include <QFrame>
+#include <QPointer>
+#include <QWidget>
+#include <QPainter>
+#include <QPainterPath>
+
+namespace UI {
+// Top-level QMenu does not reliably compose QWidget graphics effects on Windows.
+// Paint its backdrop directly, then let QMenu draw actions normally.
+class GlassMenu : public QMenu {
+public:
+    using QMenu::QMenu;
+    void setBackdrop(const QImage& image) { backdrop = image; update(); }
+    void setGlassEnabled(bool enabled) { glassEnabled = enabled; backdrop = {}; update(); }
+protected:
+    void paintEvent(QPaintEvent* event) override {
+        {
+            QPainter painter(this);
+            QPainterPath shape;
+            shape.addRoundedRect(QRectF(rect()),6,6);
+            painter.setClipPath(shape);
+            if (!glassEnabled) {
+                QLinearGradient gradient(0,0,0,height());
+                gradient.setColorAt(0,QColor(28,40,58));
+                gradient.setColorAt(1,QColor(15,23,37));
+                painter.fillRect(rect(),gradient);
+            } else if (!backdrop.isNull()) painter.drawImage(rect(),backdrop);
+            else painter.fillRect(rect(),QColor(22,32,48,215));
+        }
+        QMenu::paintEvent(event);
+    }
+private:
+    bool glassEnabled{true};
+    QImage backdrop;
+};
+
+// Paint only the backdrop; child controls keep their own Qt backing-store cache.
+class GlassPanel : public QFrame {
+public:
+    explicit GlassPanel(QWidget* parent = nullptr, float radius = 12) : QFrame(parent), m_radius(radius) {}
+    void setBackdrop(const QImage& image) { m_backdrop=image; update(); }
+    void setGlassEnabled(bool enabled) { m_glass=enabled; m_backdrop={}; update(); }
+protected:
+    void paintEvent(QPaintEvent* event) override {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        QPainterPath shape; shape.addRoundedRect(QRectF(rect()),m_radius,m_radius);
+        painter.setClipPath(shape);
+        if (m_glass && !m_backdrop.isNull()) painter.drawImage(rect(),m_backdrop);
+        else {
+            QLinearGradient gradient(0,0,0,height());
+            gradient.setColorAt(0,QColor(28,40,58)); gradient.setColorAt(1,QColor(15,23,37));
+            painter.fillRect(rect(),gradient);
+        }
+        painter.end();
+        QFrame::paintEvent(event);
+    }
+private:
+    float m_radius; bool m_glass{false}; QImage m_backdrop;
+};
+
+// Qt controls retain their normal rendering; their backdrop comes from the D3D canvas.
+class GlassSurfaceEffect final : public QGraphicsEffect {
+public:
+    explicit GlassSurfaceEffect(QWidget* surface, float radius)
+        : QGraphicsEffect(surface), widget(surface), cornerRadius(radius) {}
+    bool hasBackdrop() const { return !backdrop.isNull(); }
+    QPointer<QWidget> widget;
+    float cornerRadius;
+    void setGlassEnabled(bool enabled) {
+        if (!widget) return;
+        if (!styleCaptured) {
+            originalStyle = widget->styleSheet();
+            if (widget->objectName().isEmpty()) widget->setObjectName("CanvasGlassSurface");
+            styleCaptured = true;
+        }
+        backdrop = {};
+        if (auto* menu = dynamic_cast<GlassMenu*>(widget.data())) menu->setGlassEnabled(enabled);
+        if (auto* panel = dynamic_cast<GlassPanel*>(widget.data())) panel->setGlassEnabled(enabled);
+        setEnabled(enabled);
+        widget->setStyleSheet(enabled ? originalStyle : originalStyle +
+            QString("\nQWidget#%1 { background: qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #1c283a,stop:1 #0f1725); }").arg(widget->objectName()));
+        widget->update();
+    }
+    void setBackdrop(const QImage& image) {
+        backdrop = image;
+        if (auto* menu = dynamic_cast<GlassMenu*>(widget.data())) menu->setBackdrop(image);
+        if (auto* panel = dynamic_cast<GlassPanel*>(widget.data())) panel->setBackdrop(image);
+        update();
+    }
+protected:
+    void draw(QPainter* painter) override {
+        if (!widget) return;
+        painter->save();
+        // The D3D snapshot already includes the GPU's rounded glass outline and
+        // the unchanged canvas in its corners. Qt cannot repaint that native
+        // canvas through a transparent backing-store pixel: clipping the snapshot
+        // a second time leaves black corners. Restore the entire captured area.
+        const bool nativeCanvas = widget->property("canvasGlassSurface").toBool();
+        if (nativeCanvas && !backdrop.isNull())
+            painter->drawImage(widget->rect(), backdrop);
+        painter->setRenderHint(QPainter::Antialiasing);
+        QPainterPath shape;
+        shape.addRoundedRect(QRectF(widget->rect()), cornerRadius, cornerRadius);
+        painter->setClipPath(shape, Qt::IntersectClip);
+        if (!backdrop.isNull()) {
+            if (!nativeCanvas) painter->drawImage(widget->rect(), backdrop);
+        }
+        else painter->fillRect(widget->rect(), QColor(22, 32, 48, 210));
+        drawSource(painter);
+        painter->restore();
+    }
+private:
+    QString originalStyle;
+    bool styleCaptured{false};
+    QImage backdrop;
+};
+}

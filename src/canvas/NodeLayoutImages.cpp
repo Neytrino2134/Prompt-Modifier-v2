@@ -1,3 +1,4 @@
+#include "ImageOutputLayout.h"
 #include "NodeLayoutFamilies.h"
 #include "core/text/TextNodeStates.h"
 #include <algorithm>
@@ -35,26 +36,9 @@ void appendImageEditorFields(const Context &context) {
 
 void appendImageOutputFields(const Context &context) {
     auto &fields = context.fields;
-    const float contentY = context.contentY;
     const float contentW = context.contentWidth;
-    const float contentH = context.contentHeight;
-    float actionRowH = 34.0f;
-    float batchBoxH = 42.0f;
-    float autoDownloadH = 18.0f;
-    float aspectBoxH = 30.0f;
-    float aspectLabelH = 14.0f;
-    float modelBoxH = 30.0f;
-    float modelLabelH = 14.0f;
-    float promptBoxH = 44.0f;
-
-    float actionRowY = contentY + contentH - actionRowH;
-    float batchBoxY = actionRowY - batchBoxH - 8.0f;
-    float autoDownloadY = batchBoxY - autoDownloadH - 6.0f;
-    float aspectBoxY = autoDownloadY - aspectBoxH - 6.0f;
-    float aspectLabelY = aspectBoxY - aspectLabelH - 2.0f;
-    float modelBoxY = aspectLabelY - modelBoxH - 6.0f;
-    float modelLabelY = modelBoxY - modelLabelH - 2.0f;
-    float promptBoxY = modelLabelY - promptBoxH - 8.0f;
+    const ImageOutputLayout layout(context.node);
+    const float promptBoxY=layout.promptBoxY, promptBoxH=layout.promptBoxH;
 
     NodeTextFieldSpec spec;
     spec.fieldKey = "content";

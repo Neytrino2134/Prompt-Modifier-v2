@@ -196,6 +196,7 @@ void GraphExecutionEngine::executeImageOutput(NodeExecutionContext &context) {
     auto &title = context.title;
 
     ImageRequest request;
+    request.autoSave = config->isAutoDownload();
     request.prompt =
         !incomingText.isEmpty()
             ? incomingText

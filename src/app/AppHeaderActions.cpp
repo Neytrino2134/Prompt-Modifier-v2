@@ -1,3 +1,4 @@
+#include "UiDesign.h"
 #include "AppHeader.h"
 #include "VectorIcons.h"
 #include "Application.h"
@@ -103,32 +104,16 @@ bool AppHeader::eventFilter(QObject *watched, QEvent *event) {
 
 void AppHeader::onModePillClicked() {
     m_isBatchMode = !m_isBatchMode;
-    if (m_isBatchMode) {
-        m_modePillBtn->setText("📦 Batch API (-50%)   [Queued]");
-        m_modePillBtn->setStyleSheet(
-            "QPushButton { background: #1e1b4b; color: #a5b4fc; border: 1px solid #6366f1; border-radius: "
-            "8px; padding: 0 12px; font-size: 11px; font-weight: bold; }"
-            "QPushButton:hover { background: #2e2870; border-color: #818cf8; color: #ffffff; }");
-    } else {
-        m_modePillBtn->setText("⚡ Realtime Direct   [Direct]");
-        m_modePillBtn->setStyleSheet(
-            "QPushButton { background: #141d2b; color: #cbd5e1; border: 1px solid #28374d; border-radius: "
-            "8px; padding: 0 12px; font-size: 11px; font-weight: 600; }"
-            "QPushButton:hover { background: #1e2a3c; border-color: #38bdf8; color: #ffffff; }");
-    }
+    m_modePillBtn->setText(m_isBatchMode ? "Deferred · Batch" : "Normal · Direct");
+    m_modePillBtn->setIcon(VectorIcons::get(m_isBatchMode?IconType::Cube3D:IconType::GenerationBolt,24,"#ffce6f"));
+    m_modePillBtn->setStyleSheet(Design::buttons()+"QPushButton {padding:0 12px;}");
     emit batchModeToggled(m_isBatchMode);
 }
 
 void AppHeader::onPinClicked() {
     m_isAlwaysOnTop = !m_isAlwaysOnTop;
-    if (m_isAlwaysOnTop) {
-        m_pinBtn->setStyleSheet(
-            "background: #0c4a6e; color: #38bdf8; border: 1px solid #0284c7; border-radius: 6px;");
-        showToast("Window Pinned Always on Top", "info");
-    } else {
-        m_pinBtn->setStyleSheet("");
-        showToast("Window Unpinned", "info");
-    }
+    m_pinBtn->setChecked(m_isAlwaysOnTop);
+    showToast(m_isAlwaysOnTop?"Window Pinned Always on Top":"Window Unpinned","info");
     emit alwaysOnTopToggled(m_isAlwaysOnTop);
 }
 

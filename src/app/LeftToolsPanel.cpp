@@ -1,3 +1,4 @@
+#include "UiDesign.h"
 #include "LeftToolsPanel.h"
 #include "VectorIcons.h"
 #include <QFrame>
@@ -18,7 +19,7 @@ void LeftToolsPanel::setupUi() {
     setMouseTracking(true);
     setStyleSheet(
         "QWidget#LeftToolsPanel {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #151e2d, stop:0.5 #101723, stop:1 #0c121c);"
+        "  background: transparent;"
         "  border: 1px solid #263348;"
         "  border-radius: 10px;"
         "}"
@@ -82,13 +83,24 @@ void LeftToolsPanel::setupUi() {
     layout->addWidget(selectBtn);
     layout->addWidget(rerouteBtn);
 
+    setStyleSheet(Design::buttons()+"#LeftToolsPanel {background:transparent;border:1px solid #304962;border-radius:10px;} QPushButton {min-width:26px;max-width:26px;min-height:26px;max-height:26px;border-radius:6px;padding:0;} #handlePill {background:#53677d;border:0;border-radius:2px;min-height:3px;max-height:3px;}");
+    ensurePolished();
+    // QSS min-width describes the content box, adding the border to the hit area.
+    // 26 px content plus the 1 px border keeps the outer geometry at 28 px,
+    // including when the glass/flat switch repolishes the stylesheet.
+    for(auto* button:findChildren<QPushButton*>()) {
+        button->ensurePolished();
+        button->setFixedSize(28,28);
+    }
+    layout->activate();
     adjustSize();
 }
 
 QPushButton* LeftToolsPanel::createToolButton(IconType iconType, const QString& tooltip, const QString& shortcut, CanvasTool tool) {
     auto* btn = new QPushButton(this);
-    btn->setIcon(VectorIcons::get(iconType, 14, "#cbd5e1", "#ffffff", "#f1f5f9"));
-    btn->setIconSize(QSize(14, 14));
+    btn->setFixedSize(28, 28);
+    btn->setIcon(VectorIcons::get(iconType, 18, "#cbd5e1", "#ffffff", "#f1f5f9"));
+    btn->setIconSize(QSize(18, 18));
     btn->setToolTip(shortcut.isEmpty() ? tooltip : QString("%1 [%2]").arg(tooltip, shortcut));
     btn->setCheckable(true);
     btn->setCursor(Qt::PointingHandCursor);
@@ -129,7 +141,7 @@ void LeftToolsPanel::mouseMoveEvent(QMouseEvent* event) {
         int deltaY = static_cast<int>(event->globalPosition().y()) - m_dragStartGlobalY;
         int targetY = m_dragStartPanelY + deltaY;
 
-        int minY = 16;
+        int minY = m_topLimitY;
         int parentH = parentWidget() ? parentWidget()->height() : 800;
         int maxY = parentH - height() - 16;
         if (m_bottomLimitY > 0) {
@@ -167,7 +179,7 @@ void LeftToolsPanel::setBottomLimit(int bottomLimitY) {
 
 void LeftToolsPanel::clampPosition(int parentHeight, int bottomLimitY) {
     m_bottomLimitY = bottomLimitY;
-    int minY = 16;
+    int minY = m_topLimitY;
     int maxY = parentHeight - height() - 16;
     if (bottomLimitY > 0) {
         maxY = std::min(maxY, bottomLimitY - height() - 12);

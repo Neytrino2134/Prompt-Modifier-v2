@@ -42,6 +42,10 @@ public:
 signals:
     void spawnPresetRequested(const CatalogEntry& entry);
 
+protected:
+    void resizeEvent(QResizeEvent* event) override;
+    void changeEvent(QEvent* event) override;
+
 private slots:
     void onSearchTextChanged(const QString& query);
     void onItemDoubleClicked(QListWidgetItem* item);
@@ -49,9 +53,11 @@ private slots:
 
 private:
     void setupUi();
+    void updateWindowShape();
     void populatePresets();
     void filterList(QListWidget* list, const QString& query, const QString& category);
 
+    QWidget* m_windowOutline{nullptr};
     QLineEdit* m_searchEdit{nullptr};
     QTabWidget* m_tabWidget{nullptr};
     QListWidget* m_groupsList{nullptr};

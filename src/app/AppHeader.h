@@ -28,6 +28,7 @@ public:
 
     TabsBar* getTabsBar() const { return m_tabsBar; }
 
+    void setHistoryAvailability(bool canUndo, bool canRedo);
     void setFps(int fps);
     void setSystemStatus(const QString& status, bool isProcessing = false);
     void setAutoSaveCountdown(int seconds);
@@ -48,6 +49,8 @@ signals:
     void helpRequested();
     void clearCacheRequested();
     void settingsRequested();
+    void imageEditorRequested();
+    void screenCaptureRequested();
     void batchModeToggled(bool isBatch);
     void statusLineToggleRequested(bool isVisible);
     void mainMenuToggleRequested(bool isVisible);
@@ -65,6 +68,8 @@ signals:
     void homeRequested();
     void resetCanvasRequested();
     void clearCanvasRequested();
+    void undoRequested();
+    void redoRequested();
     void pollBatchRequested();
     void debugConsoleRequested();
 
@@ -145,6 +150,8 @@ private:
     QPushButton* m_homeBtn{nullptr};
     QPushButton* m_resetCanvasBtn{nullptr};
     QPushButton* m_clearCanvasBtn{nullptr};
+    QPushButton* m_undoBtn{nullptr};
+    QPushButton* m_redoBtn{nullptr};
     TabsBar* m_tabsBar{nullptr};
     QLabel* m_toastNotificationLabel{nullptr};
     QLabel* m_systemStatusLabel{nullptr};

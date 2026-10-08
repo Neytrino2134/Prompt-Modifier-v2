@@ -80,6 +80,7 @@ bool SceneSerializer::importReactCanvas(const QJsonObject &root, Canvas::CanvasS
         n->setBounds({float(x), float(y), float(w), float(h)});
         n->setCollapsed(o["isCollapsed"].toBool(o["collapsed"].toBool()));
         n->setPinned(o["isPinned"].toBool(o["pinned"].toBool()));
+        n->setHeaderHidden(o["headerHidden"].toBool(false));
         n->setProperty("react_original_id", id.toStdString());
         n->setProperty("react_original_node", QJsonDocument(o).toJson(QJsonDocument::Compact).toStdString());
         const auto text = o["value"].toString();

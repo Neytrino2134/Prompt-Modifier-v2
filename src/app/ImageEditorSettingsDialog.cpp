@@ -1,3 +1,5 @@
+#include "DialogChrome.h"
+#include "services/StoragePaths.h"
 #include "ImageEditorSettingsDialog.h"
 #include "ImageViewerModal.h"
 #include <QImageReader>
@@ -29,13 +31,12 @@ QWidget* ImageEditorSettingsDialog::imageList(const QString& title,const std::ve
     connect(up,&QPushButton::clicked,this,[list]{const int row=list->currentRow();if(row>0){auto* item=list->takeItem(row);list->insertItem(row-1,item);list->setCurrentItem(item);}});
     connect(down,&QPushButton::clicked,this,[list]{const int row=list->currentRow();if(row>=0 && row+1<list->count()){auto* item=list->takeItem(row);list->insertItem(row+1,item);list->setCurrentItem(item);}});
     row->addWidget(browse);row->addWidget(remove);row->addWidget(up);row->addWidget(down);row->addStretch();layout->addLayout(row);
-    connect(browse,&QPushButton::clicked,this,[this,title,add]{for(const auto& file:QFileDialog::getOpenFileNames(this,title,{},"Images (*.png *.jpg *.jpeg *.webp *.bmp)"))add(file,true);});
+    connect(browse,&QPushButton::clicked,this,[this,title,add]{for(const auto& file:QFileDialog::getOpenFileNames(this,title, Services::StoragePaths::directory(Services::StoragePaths::Category::Images),"Images (*.png *.jpg *.jpeg *.webp *.bmp)"))add(file,true);});
     connect(remove,&QPushButton::clicked,this,[list]{for(auto* item:list->selectedItems())delete item;});
     return page;
 }
 ImageEditorSettingsDialog::ImageEditorSettingsDialog(std::shared_ptr<Canvas::NodeEntity> node,QWidget* parent,std::function<bool(const Commands::EditorSettingsState&)> commit):QDialog(parent),m_node(std::make_shared<Canvas::NodeEntity>(*node)),m_liveNode(std::move(node)),m_commit(std::move(commit)) {
     setWindowTitle("AI Image Editor — Inputs, Frames & Settings");resize(850,650);
-    setStyleSheet("QDialog,QWidget{background:#18202e;color:#e2e8f0;} QLineEdit,QPlainTextEdit,QComboBox,QSpinBox,QListWidget,QTableWidget{background:#101722;color:#e2e8f0;border:1px solid #334155;padding:5px;} QPushButton{background:#334155;color:white;padding:7px;border-radius:4px;} QPushButton:hover{background:#0d9488;} QTabBar::tab{padding:8px;background:#253043;} QTabBar::tab:selected{background:#0d9488;} QHeaderView::section{background:#334155;padding:6px;}");
     auto* root=new QVBoxLayout(this);auto* tabs=new QTabWidget(this);root->addWidget(tabs,1);
     auto inputsA=m_node->getEditorInputImages();if(inputsA.empty() && !m_node->getImagePathA().empty())inputsA.push_back(m_node->getImagePathA());
     auto inputsB=m_node->getEditorInputImagesB();if(inputsB.empty() && !m_node->getImagePathB().empty())inputsB.push_back(m_node->getImagePathB());
@@ -91,6 +92,8 @@ ImageEditorSettingsDialog::ImageEditorSettingsDialog(std::shared_ptr<Canvas::Nod
     sequenceLayout->addWidget(m_prompts,1);tabs->addTab(sequence,"Frames & Prompts");
     auto* buttons=new QHBoxLayout();buttons->addStretch();auto* cancel=new QPushButton("Cancel",this);auto* applyButton=new QPushButton("Apply",this);buttons->addWidget(cancel);buttons->addWidget(applyButton);root->addLayout(buttons);
     connect(cancel,&QPushButton::clicked,this,&QDialog::reject);connect(applyButton,&QPushButton::clicked,this,[this]{apply();});
+    installDialogChrome(this,root);
+    Design::applyDialog(this);
 }
 void ImageEditorSettingsDialog::apply() {
     if(m_liveNode->isGenerating()) {QMessageBox::information(this,"Generation active","Stop this node before changing generation settings.");return;}

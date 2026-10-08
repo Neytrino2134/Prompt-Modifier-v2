@@ -359,7 +359,7 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
                 return true;
             } else if (localX >= 200 && localX <= 315) {
                 QStringList files = QFileDialog::getOpenFileNames(
-                    this, "Select Batch Images", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif)");
+                    this, "Select Batch Images", Services::StoragePaths::directory(Services::StoragePaths::Category::Images), "Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif)");
                 if (!files.isEmpty()) {
                     for (const auto &f : files) {
                         hitNode->addBatchFile(f.toStdString());
@@ -473,8 +473,7 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
                 std::string imgP = hitNode->getImagePathA();
                 if (!imgP.empty() && QFile::exists(QString::fromStdString(imgP))) {
                     QString defZip = QString("assets_%1.zip").arg(hitNode->getId());
-                    QString zipDest = QFileDialog::getSaveFileName(this, "Export Slices ZIP", defZip,
-                                                                   "ZIP archive (*.zip)");
+                    QString zipDest = Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Zip, defZip);
                     if (!zipDest.isEmpty()) {
                         const auto prepared = Services::ImageInputService::prepare(
                             *hitNode, QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) +
@@ -631,7 +630,7 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
     std::string imgPath = hitNode->getImagePathA();
     if (imgPath.empty() || !QFile::exists(QString::fromStdString(imgPath))) {
         if (dropZone.contains(localX, localY)) {
-            QString selFile = QFileDialog::getOpenFileName(this, "Select Image", "",
+            QString selFile = QFileDialog::getOpenFileName(this, "Select Image", Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
                                                            "Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif)");
             if (!selFile.isEmpty()) {
                 hitNode->setImagePathA(selFile.toStdString());

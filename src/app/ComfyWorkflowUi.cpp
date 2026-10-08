@@ -1,3 +1,4 @@
+#include "services/StoragePaths.h"
 #include "ComfyWorkflowModalSupport.h"
 
 namespace UI {
@@ -117,7 +118,7 @@ void ComfyWorkflowModal::setupUi() {
         auto *browse = new QPushButton("...", row);
         browse->setMaximumWidth(32);
         connect(browse, &QPushButton::clicked, this, [this, i] {
-            const auto path = QFileDialog::getOpenFileName(this, "Select original image", {},
+            const auto path = QFileDialog::getOpenFileName(this, "Select original image", Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
                                                            "Images (*.png *.jpg *.jpeg *.webp *.gif)");
             if (!path.isEmpty())
                 m_imagePaths[i]->setText(path);

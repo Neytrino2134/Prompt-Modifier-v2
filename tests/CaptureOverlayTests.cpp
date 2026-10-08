@@ -1,0 +1,104 @@
+#include "pixflow/capture/CaptureOverlayWidget.h"
+#include <QApplication>
+#include <QClipboard>
+#include <QMouseEvent>
+#include <QKeyEvent>
+#include <memory>
+#include <QMimeData>
+#include <QScopeGuard>
+#include <QPlainTextEdit>
+#include <QComboBox>
+#include <QShortcut>
+#include <iostream>
+#include <stdexcept>
+static void check(bool value,const char* message){if(!value)throw std::runtime_error(message);}
+int main(int argc,char**argv){
+    QApplication app(argc,argv);
+    auto backup=std::make_unique<QMimeData>();if(const auto* source=app.clipboard()->mimeData())for(const auto& format:source->formats())backup->setData(format,source->data(format));
+    const auto restore=qScopeGuard([&]{app.clipboard()->setMimeData(backup.release());});
+    try{
+        QuickCanvas::CaptureOverlayWidget overlay;QImage source(1600,1200,QImage::Format_ARGB32_Premultiplied);source.fill(QColor(20,40,60));source.setDevicePixelRatio(2);
+        int sent=0,copied=0,cancelled=0;QImage output;
+        QObject::connect(&overlay,&QuickCanvas::CaptureOverlayWidget::regionCaptured,[&](const QImage& image){++sent;output=image;});
+        QObject::connect(&overlay,&QuickCanvas::CaptureOverlayWidget::regionCopied,[&](const QImage& image){++copied;output=image;});
+        QObject::connect(&overlay,&QuickCanvas::CaptureOverlayWidget::captureCancelled,[&]{++cancelled;});
+        overlay.startCapture(source,QRect(-800,0,800,600));app.processEvents();
+        auto drag=[&](QPoint from,QPoint to){
+            QMouseEvent press(QEvent::MouseButtonPress,QPointF(from),QPointF(overlay.mapToGlobal(from)),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);app.sendEvent(&overlay,&press);
+            QMouseEvent move(QEvent::MouseMove,QPointF(to),QPointF(overlay.mapToGlobal(to)),Qt::NoButton,Qt::LeftButton,Qt::NoModifier);app.sendEvent(&overlay,&move);
+            if(overlay.selection().topLeft()==QPoint(100,100) && to==QPoint(400,300)) {
+                const auto preview=overlay.grab().toImage();const qreal ratio=preview.devicePixelRatio();
+                const auto pixel=preview.pixelColor(qRound(482*ratio),qRound(441*ratio));
+                check(pixel.green()>80 && pixel.blue()>100,"Magnifier disappeared while dragging the capture selection");
+            }
+            QMouseEvent release(QEvent::MouseButtonRelease,QPointF(to),QPointF(overlay.mapToGlobal(to)),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);app.sendEvent(&overlay,&release);
+        };
+        auto button=[&](QString name){auto* b=overlay.findChild<QPushButton*>(name);check(b!=nullptr,"toolbar action missing");return b;};
+        drag({100,100},{400,300});check(overlay.isVisible()&&sent==0&&copied==0,"release must keep editable capture open");
+        const auto selected=overlay.selection();check(selected==QRect(QPoint(100,100),QPoint(400,300)),"selection bounds");
+        check(overlay.resultImage().size()==QSize(selected.width()*2,selected.height()*2),"original HiDPI capture resolution");
+        check(overlay.resultImage().pixelColor(0,0)==QColor(20,40,60),"selection border not exported");
+        drag({200,200},{240,220});check(overlay.selection().topLeft()==QPoint(140,120),"move frame by interior");
+        button("captureUndo")->click();check(overlay.selection()==selected,"undo pan");button("captureRedo")->click();const auto moved=overlay.selection();
+        drag({moved.right(),moved.center().y()},{moved.right()+80,moved.center().y()});check(overlay.selection().width()==moved.width()+80,"resize edge");
+        button("captureUndo")->click();check(overlay.selection()==moved,"undo resize");button("captureRedo")->click();
+        for(int tool=1;tool<=4;++tool){
+            const auto before=overlay.resultImage();button("captureTool"+QString::number(tool))->click();const auto origin=overlay.selection().topLeft();drag(origin+QPoint(25,30),origin+QPoint(230,110));const auto after=overlay.resultImage();
+            check(after!=before,"annotation tool changes pixels");button("captureUndo")->click();check(overlay.resultImage()==before,"annotation undo original pixels");button("captureRedo")->click();check(overlay.resultImage()==after,"annotation redo pixels");
+        }
+        const auto beforeText=overlay.resultImage();
+        QKeyEvent textTool(QEvent::KeyPress,Qt::Key_T,Qt::NoModifier);app.sendEvent(&overlay,&textTool);
+        check(button("captureTool5")->isChecked() && !button("captureTool5")->icon().isNull(),"text tool hotkey and vector icon");
+        overlay.findChild<QComboBox*>("captureColor")->setCurrentIndex(3);
+        auto* textSize=overlay.findChild<QComboBox*>("captureTextSize");check(textSize && textSize->isVisible(),"text size control visible");textSize->setCurrentIndex(3);
+        const auto anchor=overlay.selection().topLeft()+QPoint(30,35);
+        drag(anchor,anchor);
+        auto* editor=overlay.findChild<QPlainTextEdit*>("captureTextEditor");
+        check(editor && editor->isVisible() && overlay.selection().contains(editor->geometry()),"inline text field stays inside screenshot");
+        for(auto* key:overlay.findChildren<QShortcut*>())check(!key->isEnabled(),"capture shortcuts suspended during text editing");
+        editor->insertPlainText(QString::fromUtf8("Быстрый текст"));
+        QKeyEvent newline(QEvent::KeyPress,Qt::Key_Return,Qt::ShiftModifier);app.sendEvent(editor,&newline);editor->insertPlainText("Second line");
+        check(editor->toPlainText().contains('\n'),"Shift Enter creates multiline text");
+        editor->selectAll();QKeyEvent copyText(QEvent::KeyPress,Qt::Key_C,Qt::ControlModifier);app.sendEvent(editor,&copyText);
+        check(app.clipboard()->text().contains("Second line") && copied==0 && overlay.isVisible(),"Ctrl C copies text without completing capture");
+        QKeyEvent commit(QEvent::KeyPress,Qt::Key_Return,Qt::NoModifier);app.sendEvent(editor,&commit);
+        const auto withText=overlay.resultImage();check(!editor->isVisible() && withText!=beforeText && sent==0,"Enter commits text without sending capture");
+        for(auto* key:overlay.findChildren<QShortcut*>())check(key->isEnabled(),"capture shortcuts restored after text editing");
+        int whitePixels=0;for(int y=0;y<withText.height();++y)for(int x=0;x<withText.width();++x)if(withText.pixelColor(x,y)==QColor(Qt::white))++whitePixels;
+        check(whitePixels>20,"text uses selected color at original HiDPI resolution");
+        button("captureUndo")->click();check(overlay.resultImage()==beforeText,"text annotation undo");button("captureRedo")->click();check(overlay.resultImage()==withText,"text annotation redo");
+        drag(anchor,anchor);editor->insertPlainText("Discard this");QKeyEvent discard(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);app.sendEvent(editor,&discard);
+        check(!editor->isVisible() && overlay.isVisible() && overlay.resultImage()==withText,"Esc cancels draft without cancelling screenshot");
+        const auto exportAnchor=anchor+QPoint(0,100);
+        drag(exportAnchor,exportAnchor);check(editor->isVisible(),"pending text editor reopened");editor->insertPlainText("Pending export");
+        check(editor->toPlainText()=="Pending export","pending text contents");
+        button("captureCopy")->click();const auto annotated=overlay.resultImage();check(annotated!=withText,"copy commits pending text");check(!overlay.isVisible()&&copied==1&&sent==0&&output==annotated,"copy route distinct from canvas");check(app.clipboard()->image()==annotated,"edited pixels copied to clipboard");
+        overlay.startCapture(source,QRect(0,0,800,600));drag({30,40},{300,250});const auto result=overlay.resultImage();button("captureSend")->click();check(sent==1&&copied==1&&output==result&&!overlay.isVisible(),"canvas route explicit");
+        overlay.startCapture(source,QRect(0,0,800,600));drag({50,50},{150,120});button("captureCancel")->click();check(cancelled==1&&sent==1,"cancel does not send");
+        overlay.startCapture(source,QRect(0,0,800,600));drag({20,20},{100,100});button("captureUndo")->click();check(overlay.selection().isEmpty(),"initial selection undo");
+        QKeyEvent redo(QEvent::KeyPress,Qt::Key_Y,Qt::ControlModifier);app.sendEvent(&overlay,&redo);check(!overlay.selection().isEmpty(),"keyboard redo selection");
+        drag({25,25},{400,200});check(overlay.selection().left()>=0&&overlay.selection().right()<800,"resize clamped to screenshot");
+        // Initial selection in all directions, including reverse drag and screen
+        // edges: inspect the geometry before release while the magnifier is visible.
+        for(const auto& points:QVector<QPair<QPoint,QPoint>>{
+                {{720,480},{100,100}},{{100,100},{720,480}},
+                {{720,100},{100,480}},{{100,480},{720,100}},
+                {{500,350},{5,5}},{{100,100},{795,595}}}) {
+            overlay.startCapture(source,QRect(0,0,800,600));app.processEvents();
+            QMouseEvent press(QEvent::MouseButtonPress,QPointF(points.first),QPointF(overlay.mapToGlobal(points.first)),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);app.sendEvent(&overlay,&press);
+            QMouseEvent move(QEvent::MouseMove,QPointF(points.second),QPointF(overlay.mapToGlobal(points.second)),Qt::NoButton,Qt::LeftButton,Qt::NoModifier);app.sendEvent(&overlay,&move);
+            const auto loupe=overlay.magnifierRect();
+            check(overlay.rect().contains(loupe),"magnifier outside capture screen");
+            check(!loupe.intersects(overlay.selection().adjusted(-8,-8,8,8)),"magnifier overlaps selection during reverse or edge drag");
+            const auto preview=overlay.grab().toImage();const auto ratio=preview.devicePixelRatio();
+            const auto cross=preview.pixelColor(qRound(loupe.center().x()*ratio),qRound((loupe.top()+15)*ratio));
+            check(cross.green()>80 && cross.blue()>100,"adaptive magnifier not painted at chosen location");
+            QMouseEvent release(QEvent::MouseButtonRelease,QPointF(points.second),QPointF(overlay.mapToGlobal(points.second)),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);app.sendEvent(&overlay,&release);app.processEvents();
+            auto* toolbar=overlay.findChild<QWidget*>("captureToolbar");
+            check(toolbar && toolbar->isVisible() && overlay.rect().contains(toolbar->geometry()),"capture toolbar outside screen");
+            if(overlay.selection().right()+1>=toolbar->width())
+                check(toolbar->geometry().right()==overlay.selection().right(),"capture toolbar not aligned to right selection edge");
+        }
+        std::cout<<"PASS capture adjustment, annotations, Undo/Redo, original DPR, copy/send/cancel routes\n";return 0;
+    }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+}

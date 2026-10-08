@@ -1,3 +1,4 @@
+#include "DialogChrome.h"
 #include "ApiKeyDialog.h"
 #include "VectorIcons.h"
 #include "../services/GeminiClient.h"
@@ -19,18 +20,8 @@ ApiKeyDialog::ApiKeyDialog(QWidget* parent)
     setWindowFlags(Qt::FramelessWindowHint | Qt::Dialog);
     setAttribute(Qt::WA_StyledBackground, true);
     setMinimumWidth(500);
-    setStyleSheet(
-        "QDialog { background-color: #14171f; color: #d0d7de; font-family: 'Segoe UI', sans-serif; font-size: 13px; border: 1px solid #334155; border-radius: 8px; }"
-        "QLineEdit { background-color: #1e2433; color: #e2e8f0; border: 1px solid #334155; border-radius: 4px; padding: 8px; font-family: monospace; }"
-        "QLineEdit:focus { border: 1px solid #38bdf8; }"
-        "QPushButton { background-color: #0284c7; color: #ffffff; border: none; border-radius: 4px; padding: 8px 18px; font-weight: bold; }"
-        "QPushButton:hover { background-color: #0369a1; }"
-        "QPushButton#secondaryBtn { background-color: #334155; color: #cbd5e1; }"
-        "QPushButton#secondaryBtn:hover { background-color: #475569; }"
-        "QLabel { color: #94a3b8; }"
-    );
-
     setupUi();
+    Design::applyDialog(this);
 }
 
 void ApiKeyDialog::setupUi() {
@@ -38,34 +29,7 @@ void ApiKeyDialog::setupUi() {
     layout->setContentsMargins(16, 14, 16, 16);
     layout->setSpacing(12);
 
-    // Custom Flat Draggable Header
-    auto* headerBox = new QWidget(this);
-    headerBox->setFixedHeight(32);
-    headerBox->setStyleSheet("background: transparent;");
-    auto* headerLayout = new QHBoxLayout(headerBox);
-    headerLayout->setContentsMargins(4, 0, 0, 0);
-    headerLayout->setSpacing(8);
-
-    auto* iconLabel = new QLabel(headerBox);
-    iconLabel->setPixmap(VectorIcons::getPixmap(IconType::SparkleLogo, 16, "#38bdf8"));
-    headerLayout->addWidget(iconLabel);
-
-    auto* titleLabel = new QLabel("Google Gemini API Configuration", headerBox);
-    titleLabel->setStyleSheet("font-size: 13px; font-weight: bold; color: #f1f5f9; background: transparent;");
-    headerLayout->addWidget(titleLabel);
-    headerLayout->addStretch();
-
-    auto* closeBtn = new QPushButton("✕", headerBox);
-    closeBtn->setFixedSize(26, 24);
-    closeBtn->setCursor(Qt::PointingHandCursor);
-    closeBtn->setStyleSheet(
-        "QPushButton { background: rgba(30, 41, 59, 0.6); color: #94a3b8; border-radius: 4px; font-size: 12px; font-weight: bold; padding: 0; border: none; }"
-        "QPushButton:hover { background: #ef4444; color: #ffffff; }"
-    );
-    connect(closeBtn, &QPushButton::clicked, this, &QDialog::reject);
-    headerLayout->addWidget(closeBtn);
-
-    layout->addWidget(headerBox);
+    layout->addWidget(new DialogTitleBar(this));
 
     auto* desc = new QLabel("Enter your Google Gemini API key to enable AI image generation (Imagen 3), prompt enhancement, vision analysis and inpainting.", this);
     desc->setWordWrap(true);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "TextureManager.h"
+#include "nodes/NodePaintContext.h"
 #include "../canvas/NodeEntity.h"
 #include <QImage>
 #include <memory>
@@ -11,6 +12,12 @@ class CanvasTextController;
 }
 
 namespace Rendering {
+
+struct OriginalImageLayer {
+    std::string textureKey;
+    QRectF rect;
+    QColor background;
+};
 
 class NodeUiRenderer {
 public:
@@ -25,6 +32,7 @@ public:
         const Canvas::CanvasTextController* textController = nullptr
     );
 
+    const std::vector<OriginalImageLayer>& originalImageLayers(Canvas::EntityId id) const;
     void invalidateNode(Canvas::EntityId id);
     void clearCache();
 
@@ -32,7 +40,8 @@ public:
         const Canvas::NodeEntity& node,
         bool isSelected = false,
         bool isHovered = false,
-        const Canvas::CanvasTextController* textController = nullptr
+        const Canvas::CanvasTextController* textController = nullptr,
+        const Nodes::ImagePreviewSink* imagePreviewSink = nullptr
     );
 
 private:
@@ -60,6 +69,8 @@ private:
         }
     };
 
+    std::unordered_map<Canvas::EntityId,std::vector<OriginalImageLayer>> m_originalLayers;
+    std::unordered_map<std::string,QString> m_originalStamps;
     std::unordered_map<Canvas::EntityId, size_t> m_nodeVersions;
     std::unordered_map<Canvas::EntityId, size_t> m_renderHashes;
 };

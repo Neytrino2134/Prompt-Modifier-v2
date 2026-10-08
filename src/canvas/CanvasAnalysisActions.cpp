@@ -189,7 +189,7 @@ void CanvasWidget::handleImageAnalyzerMousePress(const std::shared_ptr<Canvas::N
 
     // Click on image box (open file dialog if empty)
     if (imgBox.contains(localX, localY)) {
-        QString file = QFileDialog::getOpenFileName(this, "Select Image to Analyze", QString(),
+        QString file = QFileDialog::getOpenFileName(this, "Select Image to Analyze", Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
                                                     "Image Files (*.png *.jpg *.jpeg *.webp *.bmp)");
         if (!file.isEmpty()) {
             state.imagePath = file.toStdString();
@@ -285,11 +285,11 @@ void CanvasWidget::handleImageAnalyzerMousePress(const std::shared_ptr<Canvas::N
             Canvas::EntityId id = m_scene.generateId();
             targetPromptAnalyzer = Canvas::NodeFactory::createPromptAnalyzerNode(id, spawnX, spawnY);
             if (targetPromptAnalyzer) {
-                std::vector<std::shared_ptr<Canvas::CanvasEntity>> ents = {targetPromptAnalyzer};
-                m_commandHistory.executeCommand(
-                    std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(ents)));
-                m_scene.addConnection(node->getId(), "out_description", targetPromptAnalyzer->getId(),
-                                      "in_prompt");
+                auto command=std::make_unique<Commands::CompositeCommand>("Add Connected Prompt Analyzer");
+                command->add(std::make_unique<Commands::AddEntitiesCommand>(&m_scene,std::vector<std::shared_ptr<Canvas::CanvasEntity>>{targetPromptAnalyzer}));
+                command->add(std::make_unique<Commands::AddConnectionCommand>(&m_scene,std::make_shared<Canvas::ConnectionEntity>(
+                    m_scene.generateConnectionId(),node->getId(),"out_description",targetPromptAnalyzer->getId(),"in_prompt",Canvas::PortDataType::Text)));
+                m_commandHistory.executeCommand(std::move(command));
             }
         }
 

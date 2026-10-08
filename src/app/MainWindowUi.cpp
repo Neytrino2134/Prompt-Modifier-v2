@@ -1,4 +1,6 @@
+#include "NotificationCenter.h"
 #include "MainWindow.h"
+#include "ImageEditorModal.h"
 #include "ImageEditorSettingsDialog.h"
 #include "../rendering/NodeUiRenderer.h"
 #include "../canvas/EditorCanvasPaging.h"
@@ -86,11 +88,24 @@ void MainWindow::setupUI() {
                     }
             });
     // 2. App Header (Solid Dark Slate Header across the top)
-    m_appHeader = new UI::AppHeader(m_centralContainer);
+    m_appHeader = new UI::AppHeader(m_canvasWidget);
+    m_notifications = new UI::NotificationCenter(m_canvasWidget, {}, [this](QWidget* card) {
+        m_canvasWidget->applyGlassSurface(card, 9.0f);
+    });
+    m_appHeader->setProperty("glassBorderless", true);
+    m_canvasWidget->applyGlassSurface(m_appHeader, 0.0f);
+    connect(m_canvasWidget, &UI::CanvasWidget::frameStatsChanged, m_appHeader,
+            [this](float fps, float frameMs) {
+                m_appHeader->setFps(qRound(fps));
+                if (auto* label = m_appHeader->findChild<QLabel*>("canvasFpsDisplay"))
+                    label->setToolTip(QString("Presented canvas frames / second (VSync)\nAverage: %1 ms; worst in last 0.5 s: %2 ms\nGlass capture: %3 ms; copied: %4 KiB / frame")
+                        .arg(frameMs,0,'f',2).arg(m_canvasWidget->worstFrameTimeMs(),0,'f',2)
+                        .arg(m_canvasWidget->glassCaptureTimeMs(),0,'f',2).arg(m_canvasWidget->glassReadbackBytes()/1024));
+            });
     m_appHeader->setAttribute(Qt::WA_StyledBackground, true);
 
     // 3. Custom Collapsible Menu Bar (positioned right below AppHeader / TabsBar)
-    m_customMenuBar = new QMenuBar(m_centralContainer);
+    m_customMenuBar = new QMenuBar(m_canvasWidget);
     m_customMenuBar->setStyleSheet("QMenuBar {"
                                    "  background-color: #111827;"
                                    "  color: #cbd5e1;"
@@ -147,15 +162,37 @@ void MainWindow::setupUI() {
         connect(m_appHeader->getTabsBar(), &UI::TabsBar::tabRenamed, this, &MainWindow::onTabRenamed);
     }
 
+    auto openEditor = [this]() {
+        if (!m_standaloneEditor) {
+            m_standaloneEditor = new UI::ImageEditorModal(QString(), this);
+            m_standaloneEditor->setAttribute(Qt::WA_DeleteOnClose);
+            m_standaloneEditor->setModal(false);
+            connect(m_standaloneEditor, &QDialog::accepted, this, [this]() {
+                if (!m_standaloneEditor || !m_standaloneEditor->isApplied()) return;
+                const QString path = m_standaloneEditor->outputPath();
+                if (!path.isEmpty()) {
+                    const auto center = m_canvasWidget->getCamera().getPosition();
+                    m_canvasWidget->importImageFiles({path}, center);
+                }
+            });
+        }
+        m_standaloneEditor->show();
+        m_standaloneEditor->raise();
+        m_standaloneEditor->activateWindow();
+    };
+    connect(m_appHeader, &UI::AppHeader::imageEditorRequested, this, openEditor);
+    connect(m_appHeader, &UI::AppHeader::screenCaptureRequested, this, &MainWindow::startRegionScreenshot);
+
     // Connect AppHeader actions
     connect(m_appHeader, &UI::AppHeader::helpRequested, this, &MainWindow::onShowHelp);
     connect(m_appHeader, &UI::AppHeader::settingsRequested, this, [this]() {
         auto *dlg = new UI::SettingsDialog(this);
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         dlg->setModal(false);
-        connect(dlg, &QDialog::accepted, this, [this]() {
+        connect(dlg, &UI::SettingsDialog::preferencesChanged, this, [this]() {
             if (m_trayManager)
                 m_trayManager->loadSettings();
+            reloadAutosaveSettings();
         });
         dlg->show();
         dlg->raise();
@@ -298,6 +335,12 @@ void MainWindow::setupUI() {
     });
     connect(m_appHeader, &UI::AppHeader::resetCanvasRequested, this, &MainWindow::onResetZoom);
     connect(m_appHeader, &UI::AppHeader::clearCanvasRequested, this, &MainWindow::onClearCanvas);
+    connect(m_appHeader, &UI::AppHeader::undoRequested, m_canvasWidget, &UI::CanvasWidget::undoAction);
+    connect(m_appHeader, &UI::AppHeader::redoRequested, m_canvasWidget, &UI::CanvasWidget::redoAction);
+    connect(m_canvasWidget, &UI::CanvasWidget::historyAvailabilityChanged,
+            m_appHeader, &UI::AppHeader::setHistoryAvailability);
+    m_appHeader->setHistoryAvailability(m_canvasWidget->getCommandHistory().canUndo(),
+                                      m_canvasWidget->getCommandHistory().canRedo());
     connect(m_appHeader, &UI::AppHeader::pollBatchRequested, this,
             [this]() { m_appHeader->showToast("Polling server for batch results...", "info"); });
     connect(m_appHeader, &UI::AppHeader::debugConsoleRequested, this, [this]() {
@@ -399,7 +442,11 @@ void MainWindow::setupUI() {
     });
 
     // 3. Bottom Node Dock (Floating center bottom)
+    m_canvasWidget->applyGlassSurface(m_leftToolsPanel);
+    m_canvasWidget->applyGlassSurface(m_viewControlsBar, 14.0f);
     m_bottomNodeDock = new UI::BottomNodeDock(m_canvasWidget);
+    m_canvasWidget->applyGlassSurface(m_bottomNodeDock->getMainDockWidget());
+    m_canvasWidget->applyGlassSurface(m_bottomNodeDock->getTopPillWidget(), 7.0f);
     connect(m_bottomNodeDock, &UI::BottomNodeDock::dockToggled, this, &MainWindow::repositionOverlayPanels);
     connect(m_bottomNodeDock, &UI::BottomNodeDock::saveRequested, this, &MainWindow::onSaveProject);
     connect(m_bottomNodeDock, &UI::BottomNodeDock::loadRequested, this, &MainWindow::onOpenProject);
@@ -580,6 +627,14 @@ void MainWindow::setupUI() {
 
     connect(m_canvasWidget, &UI::CanvasWidget::statusMessageChanged, this, [this](const QString &msg) {
         m_statusLabel->setText(msg);
+        const auto text=msg.toLower();
+        // File exports already publish a structured event with the exact saved path.
+        if (!msg.startsWith("Saved image to:") && !msg.startsWith("Exported ") &&
+            !text.startsWith("selected ") && !text.contains("drag ")) {
+            const auto type=text.contains("failed") || text.contains("error") || text.contains("cannot") || text.contains("не удалось") ? "error"
+                : text.contains("copied") || text.contains("completed") ? "success" : "info";
+            Services::Notifications::post(msg,type);
+        }
         updateStatusInfo();
     });
 
@@ -626,27 +681,28 @@ void MainWindow::updateStatusInfo() {
     size_t total = m_canvasWidget->getScene().getTotalEntityCount();
     size_t selected = m_canvasWidget->getScene().getSelectedCount();
 
+    bool textChanged = false;
     if (m_entityCountLabel) {
-        if (selected > 0) {
-            m_entityCountLabel->setText(QString("Entities: %1 (%2 selected)").arg(total).arg(selected));
-        } else {
-            m_entityCountLabel->setText(QString("Entities: %1").arg(total));
-        }
+        const QString text = selected > 0 ? QString("Entities: %1 (%2 selected)").arg(total).arg(selected)
+                                          : QString("Entities: %1").arg(total);
+        if (m_entityCountLabel->text()!=text) { m_entityCountLabel->setText(text); textChanged = true; }
     }
-
-    float zoom = m_canvasWidget->getCamera().getZoom();
     if (m_zoomLabel) {
-        m_zoomLabel->setText(QString("Zoom: %1%").arg(static_cast<int>(zoom * 100.0f)));
+        const QString text = QString("Zoom: %1%").arg(int(m_canvasWidget->getCamera().getZoom()*100.0f));
+        if (m_zoomLabel->text()!=text) { m_zoomLabel->setText(text); textChanged = true; }
     }
 
     if (m_canvasStatusHud) {
-        m_canvasStatusHud->adjustSize();
+        if (textChanged) m_canvasStatusHud->adjustSize();
         int canW = m_canvasWidget->width();
         int canH = m_canvasWidget->height();
         int hudW = m_canvasStatusHud->width();
         int hudH = m_canvasStatusHud->height();
-        m_canvasStatusHud->move(canW - hudW - 16, canH - hudH - 16);
-        m_canvasStatusHud->raise();
+        const QPoint target(canW-hudW-16,canH-hudH-16);
+        if (m_canvasStatusHud->pos()!=target) {
+            m_canvasStatusHud->move(target);
+            m_canvasStatusHud->raise();
+        }
     }
 }
 

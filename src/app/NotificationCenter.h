@@ -1,0 +1,194 @@
+#pragma once
+#include "services/NotificationEvents.h"
+#include "GlassSurfaceEffect.h"
+#include <QVariantAnimation>
+#include <QWidget>
+#include <QFrame>
+#include <QLabel>
+#include <QPushButton>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QTimer>
+#include <QElapsedTimer>
+#include <QFileInfo>
+#include <QDesktopServices>
+#include <QUrl>
+#include <QVector>
+#include <functional>
+#include <algorithm>
+
+namespace UI {
+// Bounded backdrop panels with clipped, independently animated contents.
+class NotificationCenter : public QWidget {
+public:
+    explicit NotificationCenter(QWidget* canvas, std::function<void(const QString&)> openFolder = {}, std::function<void(QWidget*)> applyGlass = {})
+        : QWidget(canvas, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus), m_openFolder(std::move(openFolder)), m_applyGlass(std::move(applyGlass)) {
+        setObjectName("canvasNotifications");
+        // Own an alpha backing store: Qt must never scroll/blit toast pixels into
+        // the backing store of a WA_PaintOnScreen Direct3D canvas.
+        setAttribute(Qt::WA_TranslucentBackground);
+        setAttribute(Qt::WA_ShowWithoutActivating);
+        setAttribute(Qt::WA_StaticContents, false);
+        setAutoFillBackground(false);
+        setFocusPolicy(Qt::NoFocus);
+        setAttribute(Qt::WA_StyledBackground, false);
+        canvas->window()->installEventFilter(this);
+        m_layout = new QVBoxLayout(this); m_layout->setContentsMargins(0,0,0,0); m_layout->setSpacing(8);
+        m_layout->setSizeConstraint(QLayout::SetNoConstraint);
+        m_clock.start();
+        m_timer.setInterval(200);
+        connect(&m_timer, &QTimer::timeout, this, [this] {
+            const auto now = m_clock.elapsed();
+            for (int i=m_cards.size()-1; i>=0; --i) {
+                if (m_cards[i].widget->underMouse()) m_cards[i].deadline = std::max(m_cards[i].deadline, now+1000);
+                else if (m_cards[i].deadline<=now) removeCard(m_cards[i].widget);
+            }
+        });
+        canvas->installEventFilter(this);
+        if (qApp) qApp->installEventFilter(this);
+        hide();
+    }
+    void setTopOffset(int offset) { m_topOffset=offset; reposition(); }
+    int count() const { return m_cards.size(); }
+    void showNotification(const QString& message, const QString& severity="info", const QString& filePath={}, int durationMs=0) {
+        if (message.trimmed().isEmpty()) return;
+        const qint64 lifetime = durationMs>0 ? durationMs : severity=="error" || severity=="warning" ? 10000 : filePath.isEmpty() ? 6000 : 9000;
+        for (auto& card : m_cards) if (card.message==message && card.path==filePath) {
+            card.deadline=m_clock.elapsed()+lifetime; syncVisibility(); return;
+        }
+        while (m_cards.size()>=4) removeCard(m_cards.first().widget, false);
+        auto* slot = new QWidget(this);
+        slot->setAutoFillBackground(false);
+        slot->setAttribute(Qt::WA_StaticContents, false);
+        auto* card = new GlassPanel(slot, 9.0f); card->setObjectName("toastCard");
+        card->setProperty("glassClipToParent", true);
+        card->setAttribute(Qt::WA_StaticContents, false);
+        const QString accent = severity=="error" ? "#f87171" : severity=="warning" ? "#fbbf24" : severity=="success" ? "#34d399" : "#38bdf8";
+        card->setStyleSheet("QFrame#toastCard, QFrame#toastClosingCard { background: transparent; border: 1px solid #33465f; border-left: 3px solid "+accent+"; border-radius: 9px; } QLabel { background: transparent; border: none; color: #e2e8f0; } QPushButton { background: #1e3048; color: #7dd3fc; border: 1px solid #354c68; border-radius: 5px; padding: 5px 10px; } QPushButton:hover { background: #29425e; border-color: #38bdf8; } QPushButton:focus { outline: none; }");
+        auto* body=new QVBoxLayout(card); body->setContentsMargins(12,10,10,10); body->setSpacing(7);
+        auto* row=new QHBoxLayout; auto* label=new QLabel(message,card);
+        label->setObjectName("toastMessage"); label->setTextFormat(Qt::PlainText); label->setWordWrap(true);
+        row->addWidget(label,1);
+        auto* close=new QPushButton(QString::fromUtf8("×"),card); close->setObjectName("toastClose"); close->setFixedSize(24,24); close->setStyleSheet("padding: 0; background: transparent; border: none; color: #94a3b8; font-size: 18px;"); close->setCursor(Qt::PointingHandCursor); close->setToolTip("Закрыть уведомление");
+        row->addWidget(close,0,Qt::AlignTop); body->addLayout(row);
+        connect(close,&QPushButton::clicked,this,[this,card]{removeCard(card);});
+        if (!filePath.isEmpty()) {
+            auto* file=new QLabel(QFileInfo(filePath).fileName(),card); file->setObjectName("toastFile"); file->setTextFormat(Qt::PlainText); file->setWordWrap(true); file->setToolTip(filePath); file->setStyleSheet("color: #94a3b8;"); body->addWidget(file);
+            auto* open=new QPushButton("Открыть папку",card); open->setObjectName("toastOpenFolder"); open->setCursor(Qt::PointingHandCursor); body->addWidget(open,0,Qt::AlignLeft);
+            connect(open,&QPushButton::clicked,this,[this,filePath] {
+                const QFileInfo info(filePath); const auto folder=info.isDir()?info.absoluteFilePath():info.absolutePath();
+                if (m_openFolder) m_openFolder(folder);
+                else if (!QDesktopServices::openUrl(QUrl::fromLocalFile(folder))) showNotification("Не удалось открыть папку", "error");
+            });
+        }
+        if (m_applyGlass) m_applyGlass(card);
+        m_cards.push_back({card,message,filePath,m_clock.elapsed()+lifetime});
+        m_layout->addWidget(slot); reposition();
+        slot->setFixedHeight(card->heightForWidth(width())>=0 ? card->heightForWidth(width()) : card->sizeHint().height());
+        card->resize(width(),slot->height());
+        reposition(); slot->show(); card->show(); syncVisibility(); m_timer.start();
+        animateCard(card, true);
+    }
+protected:
+    void paintEvent(QPaintEvent*) override {
+        // Source replaces old alpha, including the exposed region and rounded
+        // corners. SourceOver/transparent fill would leave previous pixels intact.
+        QPainter painter(this);
+        painter.setCompositionMode(QPainter::CompositionMode_Source);
+        painter.fillRect(rect(),Qt::transparent);
+    }
+    bool eventFilter(QObject* object,QEvent* event) override {
+        if (object==QCoreApplication::instance() && event->type()==Services::Notifications::eventType()) {
+            const auto* notification=static_cast<Services::Notifications::Event*>(event);
+            showNotification(notification->message,notification->severity,notification->filePath); return true;
+        }
+        if (parentWidget() && (object==parentWidget() || object==parentWidget()->window())) {
+            if (event->type()==QEvent::Resize || event->type()==QEvent::Move) reposition();
+            if (event->type()==QEvent::Hide || event->type()==QEvent::WindowDeactivate) hide();
+            if (event->type()==QEvent::WindowStateChange && parentWidget()->window()->isMinimized()) hide();
+            // Activation/show/state events arrive before Qt finishes updating the
+            // owner flags. Check the completed state without activating this layer.
+            if (event->type()==QEvent::Show || event->type()==QEvent::WindowActivate || event->type()==QEvent::WindowStateChange)
+                QTimer::singleShot(0,this,[this]{reposition();syncVisibility();});
+        }
+        if (object==QCoreApplication::instance()) {
+            if(event->type()==QEvent::ApplicationDeactivate)hide();
+            if(event->type()==QEvent::ApplicationActivate || event->type()==QEvent::ApplicationStateChange)
+                QTimer::singleShot(0,this,[this]{syncVisibility();});
+        }
+        return QWidget::eventFilter(object,event);
+    }
+private:
+    struct Card {QFrame* widget; QString message,path; qint64 deadline;};
+    QVector<Card> m_cards; QVBoxLayout* m_layout{}; QTimer m_timer; QElapsedTimer m_clock; int m_topOffset{150};
+    std::function<void(const QString&)> m_openFolder;
+    std::function<void(QWidget*)> m_applyGlass;
+    void syncVisibility() {
+        const auto* canvas=parentWidget();
+        const auto* owner=canvas?canvas->window():nullptr;
+        // isVisible() remains true for a minimized owner. A Qt::Tool window also
+        // has its own native stacking, so explicitly bind it to the active canvas.
+        if(canvas && canvas->isVisible() && owner && owner->isVisible() &&
+           !owner->isMinimized() && owner->isActiveWindow() && m_layout->count()>0) {
+            show();raise();
+        } else hide();
+    }
+    void animateCard(QFrame* card, bool entering) {
+        auto* slot=card->parentWidget();
+        auto* animation=new QVariantAnimation(slot);
+        animation->setDuration(entering ? 220 : 180);
+        animation->setEasingCurve(entering ? QEasingCurve::OutCubic : QEasingCurve::InCubic);
+        animation->setStartValue(entering ? slot->width() : card->x());
+        animation->setEndValue(entering ? 0 : slot->width());
+        card->move(animation->startValue().toInt(),0);
+        update();
+        connect(animation,&QVariantAnimation::valueChanged,card,[this,card,slot](const QVariant& value) {
+            const QRect old=card->geometry();
+            card->move(value.toInt(),0);
+            const QRect dirty=old.united(card->geometry()).adjusted(-2,-2,2,2).intersected(slot->rect());
+            slot->update(dirty); card->update();
+            // Full alpha-layer invalidation also clears gaps between cards and
+            // avoids QWidget's incremental move/scroll optimization.
+            update();
+            if (parentWidget()) parentWidget()->update();
+        });
+        connect(animation,&QVariantAnimation::finished,this,[this,slot,animation,entering] {
+            animation->deleteLater();
+            if (!entering) {
+                m_layout->removeWidget(slot); slot->hide(); slot->deleteLater();
+                update(); if (parentWidget()) parentWidget()->update();
+                if (m_cards.isEmpty() && m_layout->count()==0) hide();
+                else reposition();
+            }
+        });
+        animation->start();
+    }
+    void removeCard(QFrame* card, bool animated = true) {
+        for(int i=0;i<m_cards.size();++i) if(m_cards[i].widget==card) {m_cards.removeAt(i);break;}
+        card->setObjectName("toastClosingCard");
+        for (auto* button : card->findChildren<QPushButton*>()) { button->setObjectName("toastClosingButton"); button->setEnabled(false); }
+        for (auto* animation : card->parentWidget()->findChildren<QVariantAnimation*>()) { animation->stop(); animation->deleteLater(); }
+        if (animated) animateCard(card,false);
+        else { auto* slot=card->parentWidget(); m_layout->removeWidget(slot); slot->hide(); slot->deleteLater(); reposition(); }
+        if(m_cards.isEmpty()) m_timer.stop();
+    }
+    void reposition() {
+        if(!parentWidget()) return;
+        const int width=std::max(1,std::min(380,parentWidget()->width()-32));
+        setFixedWidth(width);
+        for (const auto& card : m_cards) {
+            const int height=card.widget->heightForWidth(width)>=0 ? card.widget->heightForWidth(width) : card.widget->sizeHint().height();
+            card.widget->parentWidget()->setFixedHeight(std::max(1,height));
+            card.widget->resize(width,std::max(1,height));
+        }
+        m_layout->activate();
+        const int height=m_layout->heightForWidth(width)>=0?m_layout->heightForWidth(width):m_layout->sizeHint().height();
+        const int top=std::clamp(m_topOffset,0,std::max(0,parentWidget()->height()-1));
+        const int visibleHeight=std::max(1,std::min(height,parentWidget()->height()-top));
+        const QPoint position=parentWidget()->mapToGlobal(QPoint(std::max(0,parentWidget()->width()-width-16),top));
+        setGeometry(QRect(position,QSize(width,visibleHeight)));
+        update();
+        if(isVisible())syncVisibility();
+    }
+};
+}

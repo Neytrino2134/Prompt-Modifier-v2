@@ -1,3 +1,4 @@
+#include "DialogChrome.h"
 #include "NodeInspectorDialog.h"
 #include "ApiKeyDialog.h"
 #include "ImageEditorModal.h"
@@ -17,34 +18,9 @@ NodeInspectorDialog::NodeInspectorDialog(std::shared_ptr<Canvas::NodeEntity> nod
         QString("Node Inspector — %1").arg(QString::fromStdString(node ? node->getTitle() : "Node")));
     setMinimumWidth(540);
     setMinimumHeight(480);
-    setStyleSheet("QDialog { background-color: #14171f; color: #d0d7de; font-family: 'Segoe UI', sans-serif; "
-                  "font-size: 13px; }"
-                  "QGroupBox { font-weight: bold; border: 1px solid #2b3245; border-radius: 6px; margin-top: "
-                  "14px; padding-top: 10px; color: #60a5fa; }"
-                  "QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 5px; }"
-                  "QLineEdit, QTextEdit, QComboBox { background-color: #1e2433; color: #e2e8f0; border: 1px "
-                  "solid #334155; border-radius: 4px; padding: 6px; }"
-                  "QLineEdit:focus, QTextEdit:focus, QComboBox:focus { border: 1px solid #3b82f6; }"
-                  "QPushButton { background-color: #2563eb; color: #ffffff; border: none; border-radius: "
-                  "4px; padding: 7px 16px; font-weight: bold; }"
-                  "QPushButton:hover { background-color: #1d4ed8; }"
-                  "QPushButton:pressed { background-color: #1e40af; }"
-                  "QPushButton#secondaryBtn { background-color: #334155; color: #cbd5e1; }"
-                  "QPushButton#secondaryBtn:hover { background-color: #475569; }"
-                  "QPushButton#tagBtn { background-color: #1e293b; color: #38bdf8; border: 1px solid "
-                  "#334155; padding: 3px 8px; font-size: 11px; font-weight: normal; border-radius: 10px; }"
-                  "QPushButton#tagBtn:hover { background-color: #0369a1; color: white; }"
-                  "QLabel { color: #94a3b8; }"
-                  "QSlider::groove:horizontal { height: 6px; background: #334155; border-radius: 3px; }"
-                  "QSlider::sub-page:horizontal { background: #3b82f6; border-radius: 3px; }"
-                  "QSlider::handle:horizontal { background: #60a5fa; border: 1px solid #1d4ed8; width: 14px; "
-                  "margin-top: -4px; margin-bottom: -4px; border-radius: 7px; }"
-                  "QCheckBox { color: #e2e8f0; spacing: 8px; }"
-                  "QCheckBox::indicator { width: 16px; height: 16px; background-color: #1e2433; border: 1px "
-                  "solid #475569; border-radius: 3px; }"
-                  "QCheckBox::indicator:checked { background-color: #2563eb; border: 1px solid #60a5fa; }");
-
     setupUi();
+    installDialogChrome(this,static_cast<QVBoxLayout*>(layout()));
+    Design::applyDialog(this);
 }
 
 void NodeInspectorDialog::setupUi() {

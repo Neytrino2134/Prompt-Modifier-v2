@@ -113,8 +113,7 @@ void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas:
                     }
                     // Choose image file
                     QString file =
-                        QFileDialog::getOpenFileName(this, QString("Select %1 View Image").arg(slotKeys[i]),
-                                                     QString(), "Images (*.png *.jpg *.jpeg *.webp)");
+                        QFileDialog::getOpenFileName(this, QString("Select %1 View Image").arg(slotKeys[i]), Services::StoragePaths::directory(Services::StoragePaths::Category::Images), "Images (*.png *.jpg *.jpeg *.webp)");
                     if (!file.isEmpty()) {
                         node->setProperty(std::string("threed_") + slotKeys[i] + "_path", file.toStdString());
                         if (i == 0)
@@ -130,7 +129,7 @@ void CanvasWidget::handleThreeDGeneratorMousePress(const std::shared_ptr<Canvas:
             // Single slot
             QRectF singleSlot(10, bodyY, contentW, slotsH);
             if (singleSlot.contains(localX, localY)) {
-                QString file = QFileDialog::getOpenFileName(this, "Select Image for 3D Generation", QString(),
+                QString file = QFileDialog::getOpenFileName(this, "Select Image for 3D Generation", Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
                                                             "Images (*.png *.jpg *.jpeg *.webp)");
                 if (!file.isEmpty()) {
                     node->setProperty("threed_front_path", file.toStdString());
@@ -352,7 +351,7 @@ void CanvasWidget::handleThreeDViewerMousePress(const std::shared_ptr<Canvas::No
 
     if (openBtn.contains(localX, localY)) {
         QString file =
-            QFileDialog::getOpenFileName(this, "Open 3D Model File", QString(), "3D Models (*.glb *.gltf)");
+            QFileDialog::getOpenFileName(this, "Open 3D Model File", Services::StoragePaths::directory(Services::StoragePaths::Category::Models), "3D Models (*.glb *.gltf)");
         if (!file.isEmpty()) {
             node->setProperty("threed_model_url", file.toStdString());
             node->setProperty("threed_file_name", QFileInfo(file).fileName().toStdString());

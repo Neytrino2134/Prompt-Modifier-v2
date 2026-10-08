@@ -1,0 +1,111 @@
+#include "app/NotificationCenter.h"
+#include "services/StoragePaths.h"
+#include <QApplication>
+#include <QTemporaryDir>
+#include <QEventLoop>
+#include <iostream>
+#include <stdexcept>
+static void check(bool value,const char* message) {if(!value) throw std::runtime_error(message);}
+static void wait(int ms) { QEventLoop loop; QTimer::singleShot(ms,&loop,&QEventLoop::quit); loop.exec(); }
+int main(int argc,char** argv) {
+    QApplication app(argc,argv);
+    try {
+        QTemporaryDir temp;
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,temp.filePath("settings"));
+        QSettings settings(QSettings::IniFormat,QSettings::UserScope,"PromptModifier2","PromptModifierApp");
+        settings.setValue("storage/root_directory",temp.filePath("storage"));
+        QWidget canvas;canvas.resize(1000,800);canvas.show();
+        QString opened;
+        UI::NotificationCenter center(&canvas,[&](const QString& folder){opened=folder;});center.setTopOffset(140);
+        // Hold the foreground scenario deterministic while testing rendering.
+        // Native process exits under CTest can otherwise steal Windows focus.
+        QTimer foregroundFixture;
+        foregroundFixture.setInterval(5);
+        QObject::connect(&foregroundFixture,&QTimer::timeout,[&]{if(!canvas.isActiveWindow())QApplication::setActiveWindow(&canvas);});
+        foregroundFixture.start();
+        canvas.activateWindow();wait(50);
+        check(center.isWindow() && center.testAttribute(Qt::WA_TranslucentBackground),"independent translucent compositing layer");
+        auto checkCleared=[&](QFrame* card) {
+            const auto image=center.grab().toImage();
+            const QPoint pos=card->mapTo(&center,QPoint());
+            const int y=std::clamp(pos.y()+card->height()/2,0,image.height()-1);
+            for(int x=0;x<std::min(image.width(),std::max(0,pos.x()-2));++x)
+                check(image.pixelColor(x,y).alpha()==0,"old card position must be fully transparent");
+            check(image.pixelColor(0,image.height()-1).alpha()==0,"rounded/exposed alpha region is cleared");
+        };
+        center.showNotification("Animation compositing regression");
+        auto* animated=center.findChild<QFrame*>("toastCard");
+        int enteringFrames=0;
+        for(int i=0;i<24;++i) {wait(8);checkCleared(animated);if(animated->x()>2)++enteringFrames;}
+        check(enteringFrames>1,"slide-in retains intermediate frames");wait(80);
+        check(animated->x()==0,"slide-in reaches final position");
+        center.findChild<QPushButton*>("toastClose")->click();
+        int leavingFrames=0;
+        for(int i=0;i<16;++i) {wait(8);checkCleared(animated);if(animated->x()>2)++leavingFrames;}
+        check(leavingFrames>1,"slide-out retains intermediate frames");wait(100);
+        check(!center.isVisible(),"completed exit removes layer");
+        QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
+        canvas.activateWindow();wait(50);
+        center.showNotification("Automatic glass exit regression","info",{},360);
+        QPointer<UI::GlassPanel> autoCard=dynamic_cast<UI::GlassPanel*>(center.findChild<QFrame*>("toastCard"));
+        check(!autoCard.isNull(),"glass card exists");
+        autoCard->setGlassEnabled(true);
+        QImage glassImage(autoCard->size(),QImage::Format_ARGB32_Premultiplied);
+        glassImage.fill(QColor(45,65,90)); autoCard->setBackdrop(glassImage);
+        int autoExitFrames=0;
+        // CTest's preceding native processes can deliver a delayed foreground
+        // transition on Windows. Keep the animation fixture explicitly active;
+        // deactivation behavior is exercised separately below.
+        for(int i=0;i<100 && autoCard;++i) {
+            if(!canvas.isActiveWindow())QApplication::setActiveWindow(&canvas);
+            wait(8);
+            if(autoCard && center.isVisible()) {
+                autoCard->setAttribute(Qt::WA_UnderMouse,false);
+                checkCleared(autoCard);
+                if(autoCard->objectName()=="toastClosingCard" && autoCard->x()>2) ++autoExitFrames;
+            }
+        }
+        check(autoExitFrames>1 && !center.isVisible(),"automatic glass exit clears intermediate frames and completes");
+        QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
+        canvas.activateWindow();wait(50);
+        QFile file(temp.filePath("original.png"));check(file.open(QIODevice::WriteOnly),"source open");file.write("original bytes");file.close();
+        const auto saved=Services::StoragePaths::copyFile(file.fileName(),Services::StoragePaths::Category::Images);
+        check(!saved.isEmpty(),"export success");app.processEvents();wait(20);
+        check(center.count()==1 && center.isVisible(),"file event creates visible notification");
+        check(canvas.mapFromGlobal(center.pos()).x()+center.width()+16==canvas.width() && canvas.mapFromGlobal(center.pos()).y()==140,"top-right canvas positioning");
+        auto* open=center.findChild<QPushButton*>("toastOpenFolder");check(open && open->cursor().shape()==Qt::PointingHandCursor,"folder action exists");
+        open->click();check(opened==QFileInfo(saved).absolutePath(),"exact saved folder opened");
+        Services::Notifications::fileSaved(saved,"Файл успешно скачан");app.processEvents();check(center.count()==1,"duplicate event coalesced");
+        canvas.resize(700,800);app.processEvents();check(canvas.mapFromGlobal(center.pos()).x()+center.width()+16==canvas.width(),"resize preserves anchor");
+        center.findChild<QPushButton*>("toastClose")->click();check(center.count()==0 && center.isVisible(),"dismiss starts exit animation"); wait(250); check(!center.isVisible(),"dismiss hides after animation");
+        QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
+        for(int i=0;i<7;++i)center.showNotification(QString::number(i));check(center.count()==4,"bounded stack");
+        while(center.count()) {center.findChild<QPushButton*>("toastClose")->click();QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);}
+        center.showNotification("timer", "info", {}, 200);
+        auto* card=center.findChild<QFrame*>("toastCard");card->setAttribute(Qt::WA_UnderMouse,true);
+        wait(500);check(center.count()==1,"hover pauses expiry");card->setAttribute(Qt::WA_UnderMouse,false);
+        wait(1400);check(center.count()==0 && !center.isVisible(),"automatic expiry");
+        Services::Notifications::post("Ошибка генерации","error");app.processEvents();check(center.count()==1,"generation/error events delivered");
+        foregroundFixture.stop();
+        QWidget otherWindow;otherWindow.resize(900,700);otherWindow.show();otherWindow.activateWindow();wait(80);QApplication::setActiveWindow(&otherWindow);wait(10);
+        check(!canvas.isActiveWindow() && !center.isVisible(),"notifications must hide behind another window");
+        center.showNotification("Background completion","success",{},10000);
+        center.showNotification("Background completion","success",{},10000);
+        check(center.count()==2 && !center.isVisible(),"new and duplicate notifications must not surface above another window");
+        canvas.showMinimized();wait(50);
+        check(canvas.isVisible() && canvas.isMinimized() && !center.isVisible(),"minimized owner must hide its notification layer");
+        center.showNotification("Minimized completion","success",{},10000);
+        check(!center.isVisible(),"notifications created while minimized stay hidden");
+        canvas.showNormal();canvas.activateWindow();wait(80);QApplication::setActiveWindow(&canvas);wait(10);
+        check(canvas.isActiveWindow() && center.isVisible(),"returning to canvas restores pending notifications");
+        canvas.hide();wait(30);center.showNotification("Hidden completion","info",{},10000);
+        check(!center.isVisible(),"hidden or tray owner cannot surface notifications");
+        canvas.show();canvas.activateWindow();wait(80);QApplication::setActiveWindow(&canvas);wait(10);
+        check(center.isVisible(),"showing active canvas restores notification layer");
+        canvas.resize(400,180);app.processEvents();
+        check(canvas.rect().contains(QRect(canvas.mapFromGlobal(center.pos()),center.size())),"notification stack must be clipped inside canvas bounds");
+        std::cout<<"PASS: file notification, exact folder action, anchoring, deduplication, bounded stack, dismiss, hover and expiry\n";
+        return 0;
+    } catch(const std::exception& e) {std::cerr<<e.what()<<"\n";return 1;}
+}

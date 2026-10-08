@@ -7,6 +7,7 @@
 #include "ColorPickerWidget.h"
 #include "MaskPaintCanvas.h"
 #include <QDialog>
+#include <QPointer>
 #include <QImage>
 #include <QPixmap>
 #include <QLabel>
@@ -30,6 +31,9 @@
 #include <functional>
 #include <algorithm>
 
+namespace QuickCanvas { class MainWindow; class CaptureOverlayWidget; }
+class QTabWidget;
+
 namespace UI {
 
 class ImageEditorModal : public QDialog {
@@ -48,6 +52,8 @@ public:
     void setGenerationSettings(const QString& model, const QString& aspectRatio, const QString& resolution);
     void setInitialMask(const QString& path);
     void setInitialPrompt(const QString& prompt);
+    void openImage(const QImage& image, const QString& title = "Screenshot");
+    void startScreenCapture();
 
 signals:
     void inpaintRequested(const QString& prompt, const QImage& baseImg, const QImage& maskImg);
@@ -78,6 +84,17 @@ private slots:
 
 private:
     void setupUi();
+    void setupRasterEditor();
+    void startCapture(bool fullScreen);
+    void sendRasterToAi();
+    void sendAiToRaster();
+    void applyRasterAndClose();
+    QWidget* m_aiPage{nullptr};
+    QTabWidget* m_editorTabs{nullptr};
+    QuickCanvas::MainWindow* m_rasterEditor{nullptr};
+    std::unique_ptr<QuickCanvas::CaptureOverlayWidget> m_screenCapture;
+    QVector<QPointer<QWidget>> m_captureWindows;
+    bool m_captureInProgress{false};
     void updateCanvasSizeDisplay();
     void updateToolButtonsState();
 

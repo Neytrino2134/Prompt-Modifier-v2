@@ -16,6 +16,20 @@ NodeEntity::NodeEntity(EntityId id, NodeKind kind, const std::string &title, con
     m_subtitle = getNodeKindName(kind);
 }
 
+void NodeEntity::setBounds(const Rect &bounds) {
+    const bool resized = m_bounds.width != bounds.width || m_bounds.height != bounds.height;
+    CanvasEntity::setBounds(bounds);
+    if (resized) {
+        if (!m_isCollapsed) m_expandedHeight = bounds.height;
+        updatePortLayout();
+        markDirty();
+    }
+}
+
+void NodeEntity::setSize(float w, float h) {
+    setBounds({m_bounds.x, m_bounds.y, w, h});
+}
+
 std::string NodeEntity::getNodeKindName(NodeKind kind) {
     switch (kind) {
     case NodeKind::TextInput:
@@ -140,7 +154,7 @@ void NodeEntity::setCollapsed(bool col) {
     m_isCollapsed = col;
     if (m_isCollapsed) {
         m_expandedHeight = m_bounds.height;
-        m_bounds.height = m_headerHeight;
+        m_bounds.height = m_kind==NodeKind::RerouteDot ? m_headerHeight : NodeHeaderLayout(m_bounds.width).height();
     } else {
         m_bounds.height = m_expandedHeight;
     }

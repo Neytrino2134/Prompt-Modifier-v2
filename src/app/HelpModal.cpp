@@ -1,3 +1,4 @@
+#include "DialogChrome.h"
 #include "HelpModal.h"
 #include <QHeaderView>
 #include <QScrollArea>
@@ -23,48 +24,10 @@ HelpModal::HelpModal(QWidget* parent)
     setWindowTitle("Help & Shortcuts Reference");
     setWindowFlags(Qt::FramelessWindowHint | Qt::Dialog);
     setAttribute(Qt::WA_StyledBackground, true);
-    setFixedSize(680, 740);
-    setStyleSheet(
-        "QDialog {"
-        "  background: #0f172a;"
-        "  color: #f1f5f9;"
-        "  border: 1px solid #334155;"
-        "  border-radius: 8px;"
-        "}"
-        "QTabWidget::pane {"
-        "  border: 1px solid #1e293b;"
-        "  background: #0b0f17;"
-        "  border-radius: 6px;"
-        "}"
-        "QTabBar::tab {"
-        "  background: #18202f;"
-        "  color: #94a3b8;"
-        "  padding: 8px 18px;"
-        "  font-weight: 600;"
-        "  font-size: 12px;"
-        "  border-top-left-radius: 6px;"
-        "  border-top-right-radius: 6px;"
-        "  margin-right: 4px;"
-        "}"
-        "QTabBar::tab:selected {"
-        "  background: #0284c7;"
-        "  color: #ffffff;"
-        "  border-bottom: 2px solid #00d2ff;"
-        "}"
-        "QScrollBar:vertical {"
-        "  background: #0e131d;"
-        "  width: 8px;"
-        "  border-radius: 4px;"
-        "}"
-        "QScrollBar::handle:vertical {"
-        "  background: #334155;"
-        "  min-height: 20px;"
-        "  border-radius: 4px;"
-        "}"
-        "QScrollBar::handle:vertical:hover { background: #00d2ff; }"
-    );
-
+    resize(800, 760);
+    setMinimumSize(720, 600);
     setupUI();
+    Design::applyDialog(this);
 }
 
 void HelpModal::setupUI() {
@@ -72,34 +35,7 @@ void HelpModal::setupUI() {
     mainLayout->setContentsMargins(14, 12, 14, 14);
     mainLayout->setSpacing(10);
 
-    // Custom Flat Draggable Header
-    auto headerBox = new QWidget(this);
-    headerBox->setFixedHeight(32);
-    headerBox->setStyleSheet("background: transparent;");
-    auto headerLayout = new QHBoxLayout(headerBox);
-    headerLayout->setContentsMargins(4, 0, 0, 0);
-    headerLayout->setSpacing(8);
-
-    auto iconLabel = new QLabel(headerBox);
-    iconLabel->setPixmap(VectorIcons::getPixmap(IconType::HelpQuestion, 16, "#38bdf8"));
-    headerLayout->addWidget(iconLabel);
-
-    auto titleLabel = new QLabel("PromptModifier2 Reference & Shortcuts", headerBox);
-    titleLabel->setStyleSheet("font-size: 13px; font-weight: bold; color: #f1f5f9; background: transparent;");
-    headerLayout->addWidget(titleLabel);
-    headerLayout->addStretch();
-
-    auto closeBtn = new QPushButton("✕", headerBox);
-    closeBtn->setFixedSize(26, 24);
-    closeBtn->setCursor(Qt::PointingHandCursor);
-    closeBtn->setStyleSheet(
-        "QPushButton { background: rgba(30, 41, 59, 0.6); color: #94a3b8; border-radius: 4px; font-size: 12px; font-weight: bold; padding: 0; border: none; }"
-        "QPushButton:hover { background: #ef4444; color: #ffffff; }"
-    );
-    connect(closeBtn, &QPushButton::clicked, this, &QDialog::accept);
-    headerLayout->addWidget(closeBtn);
-
-    mainLayout->addWidget(headerBox);
+    mainLayout->addWidget(new DialogTitleBar(this));
 
     // Tabs
     auto tabs = new QTabWidget(this);
@@ -140,7 +76,7 @@ void HelpModal::mouseReleaseEvent(QMouseEvent* event) {
 }
 
 void HelpModal::addShortcutSection(QVBoxLayout* layout, const QString& title, const std::vector<std::pair<QString, QString>>& shortcuts) {
-    auto secLabel = new QLabel(QString("<b>%1</b>").arg(title));
+    auto secLabel = new QLabel(QString("<b>%1</b>").arg(Design::plainLabel(title)));
     secLabel->setStyleSheet("color: #00d2ff; font-size: 13px; margin-top: 12px; margin-bottom: 4px; border-bottom: 1px solid #1e293b; padding-bottom: 4px;");
     layout->addWidget(secLabel);
 
@@ -204,6 +140,7 @@ QWidget* HelpModal::createShortcutsTab() {
         { "Help & Shortcuts Reference", "F1 / ?" },
         { "Frame All / Frame Selection", "F" },
         { "Reset Zoom (100%)", "Ctrl + 0" },
+        { "Hide / Show Selected Node Panels", "H" },
         { "Undo / Redo", "Ctrl + Z / Ctrl + Y" },
         { "Select All / Deselect All", "Ctrl + A / Alt + A" },
         { "Save Project / Open Project", "Ctrl + S / Ctrl + O" }

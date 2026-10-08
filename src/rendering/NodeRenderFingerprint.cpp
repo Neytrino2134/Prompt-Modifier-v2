@@ -1,9 +1,10 @@
 #include "NodeRenderFingerprint.h"
+#include "NodeAppearance.h"
 #include "canvas/CanvasTextController.h"
 namespace Rendering {
 size_t computeContentHash(const Canvas::NodeEntity &node,
                           const Canvas::CanvasTextController *textController) {
-    std::string s = std::to_string(node.getVersion()) + ":" + (node.isCollapsed() ? "C1" : "C0") + ":" +
+    std::string s = std::to_string(Canvas::NodeVisualGeometry::buttonSize)+":"+std::to_string(Canvas::NodeVisualGeometry::controlRadius)+":"+std::to_string(Canvas::NodeVisualGeometry::frameRadius)+":"+std::string(NodeAppearance::filledIcons?"FILLED:":"OUTLINE:")+std::to_string(node.getVersion()) + ":" + (node.isCollapsed() ? "C1" : "C0") + ":" +
                     (node.isPinned() ? "P1" : "P0") + ":" + (node.isResizeGripHovered() ? "GH1" : "GH0") +
                     ":" + (node.isTextEditing() ? "E1" : "E0") + ":" +
                     (node.isAutoDownload() ? "AD1" : "AD0") + ":" + (node.isBatchApiMode() ? "BM1" : "BM0") +

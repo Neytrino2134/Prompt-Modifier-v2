@@ -1,3 +1,4 @@
+#include "DialogChrome.h"
 #include "TaskQueueModal.h"
 #include <QHeaderView>
 #include <QDateTime>
@@ -11,10 +12,12 @@ TaskQueueModal::TaskQueueModal(QWidget* parent)
     : QDialog(parent) {
     setWindowTitle("AI Generation Task Queue");
     setMinimumSize(800, 480);
-    resize(860, 520);
+    resize(1060, 640);
     setModal(true);
 
     setupUi();
+    installDialogChrome(this,static_cast<QVBoxLayout*>(layout()));
+    Design::applyDialog(this);
     refreshTasks();
 
     connect(&m_refreshTimer, &QTimer::timeout, this, &TaskQueueModal::refreshTasks);
@@ -23,49 +26,6 @@ TaskQueueModal::TaskQueueModal(QWidget* parent)
 }
 
 void TaskQueueModal::setupUi() {
-    setStyleSheet(
-        "QDialog {"
-        "  background-color: #12151c;"
-        "  color: #e2e8f0;"
-        "}"
-        "QTableWidget {"
-        "  background-color: #161a23;"
-        "  color: #f1f5f9;"
-        "  border: 1px solid #283040;"
-        "  border-radius: 6px;"
-        "  gridline-color: #1e2536;"
-        "  selection-background-color: #0369a1;"
-        "  font-size: 12px;"
-        "}"
-        "QHeaderView::section {"
-        "  background-color: #1a1f2b;"
-        "  color: #94a3b8;"
-        "  padding: 8px 10px;"
-        "  border: none;"
-        "  border-bottom: 1px solid #334155;"
-        "  font-weight: 600;"
-        "  font-size: 11px;"
-        "}"
-        "QPushButton {"
-        "  background-color: #334155;"
-        "  color: #cbd5e1;"
-        "  border: none;"
-        "  border-radius: 6px;"
-        "  padding: 8px 16px;"
-        "  font-size: 12px;"
-        "}"
-        "QPushButton:hover {"
-        "  background-color: #475569;"
-        "}"
-        "QPushButton#cancelBtn {"
-        "  background-color: #dc2626;"
-        "  color: #ffffff;"
-        "}"
-        "QPushButton#cancelBtn:hover {"
-        "  background-color: #ef4444;"
-        "}"
-    );
-
     auto* rootLayout = new QVBoxLayout(this);
     rootLayout->setContentsMargins(18, 18, 18, 18);
     rootLayout->setSpacing(14);

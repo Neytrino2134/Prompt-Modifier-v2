@@ -1,3 +1,4 @@
+#include "services/StoragePaths.h"
 #include "NodeInspectorDialog.h"
 #include "ApiKeyDialog.h"
 #include "ImageEditorModal.h"
@@ -358,7 +359,7 @@ void NodeInspectorDialog::setupGenericUi(QVBoxLayout *layout) {
                 grid->addWidget(button, row, 2);
                 connect(button, &QPushButton::clicked, this, [this, edit] {
                     auto path =
-                        QFileDialog::getOpenFileName(this, "Select input file", {}, "All files (*.*)");
+                        QFileDialog::getOpenFileName(this, "Select input file", Services::StoragePaths::root(), "All files (*.*)");
                     if (!path.isEmpty())
                         edit->setText(path);
                 });

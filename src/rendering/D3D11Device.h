@@ -2,7 +2,7 @@
 
 #include <windows.h>
 #include <d3d11.h>
-#include <dxgi.h>
+#include <dxgi1_2.h>
 #include <wrl/client.h>
 #include <cstdint>
 
@@ -20,7 +20,7 @@ public:
     void cleanup();
 
     void beginFrame(float r = 0.12f, float g = 0.12f, float b = 0.14f, float a = 1.0f);
-    void endFrame(bool vsync = true);
+    bool endFrame(bool vsync = true);
 
     ID3D11Device* getDevice() const { return m_device.Get(); }
     ID3D11DeviceContext* getContext() const { return m_context.Get(); }

@@ -1,3 +1,4 @@
+#include "NotificationEvents.h"
 #include "Batch3DExecutionService.h"
 #include "TripoClient.h"
 #include <QFile>
@@ -271,6 +272,7 @@ bool Batch3DExecutionService::exportBatchPacksZip(
         if (error) *error = file.errorString();
         return false;
     }
+    Notifications::fileSaved(destinationZipPath, "ZIP-архив успешно сохранён");
     return true;
 }
 

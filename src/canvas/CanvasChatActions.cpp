@@ -99,7 +99,7 @@ void CanvasWidget::handleGeminiChatMousePress(const std::shared_ptr<Canvas::Node
 
         if (attachBtn.contains(localX, localY)) {
             QString path = QFileDialog::getOpenFileName(
-                this, "Attach Image", QString(), "Images (*.png *.jpg *.jpeg *.webp);;All Files (*.*)");
+                this, "Attach Image", Services::StoragePaths::directory(Services::StoragePaths::Category::Images), "Images (*.png *.jpg *.jpeg *.webp);;All Files (*.*)");
             if (!path.isEmpty()) {
                 Core::Chat::ChatAttachment att;
                 att.name = QFileInfo(path).fileName().toStdString();

@@ -1,25 +1,99 @@
 #include "QuickSearchOverlay.h"
+#include "../canvas/CanvasWidget.h"
 #include <QGraphicsDropShadowEffect>
 #include <QKeyEvent>
 #include <QApplication>
 #include <QScreen>
+#include <QStyledItemDelegate>
+#include <QPainter>
+#include <QMouseEvent>
+#include <QTextLayout>
+#include <QCache>
+#include <QSignalBlocker>
+#include <cmath>
+#include <algorithm>
 
 namespace UI {
+namespace {
+// Use the same wrapped layout for measuring and painting, including long words.
+qreal wrappedText(const QString& text, const QFont& font, int width,
+                  QPainter* painter = nullptr, const QPointF& origin = {}) {
+    // Backdrop paints must not shape and wrap every title/description again.
+    // Entries, fonts and width are stable; Qt owns the cached glyph layouts.
+    static QCache<QString,QTextLayout> cache(128);
+    const QString key=font.toString()+QString::number(width)+QChar(0x1f)+text;
+    auto* layout=cache.object(key);
+    if (!layout) {
+        layout=new QTextLayout(text,font);
+        layout->setCacheEnabled(true);
+        QTextOption option;
+        option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+        layout->setTextOption(option);
+        qreal y=0;
+        layout->beginLayout();
+        while (true) {
+            auto line=layout->createLine(); if (!line.isValid()) break;
+            line.setLineWidth(std::max(1,width)); line.setPosition({0,y}); y+=line.height();
+        }
+        layout->endLayout(); cache.insert(key,layout);
+    }
+    const auto last=layout->lineCount()>0 ? layout->lineAt(layout->lineCount()-1) : QTextLine();
+    const qreal height=last.isValid() ? last.y()+last.height() : 0;
+    if (painter) layout->draw(painter,origin);
+    return height;
+}
+
+class SearchCardDelegate final : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+    void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing);
+        const QRect card=option.rect.adjusted(2,2,-2,-2);
+        const bool selected=option.state.testFlag(QStyle::State_Selected);
+        const bool hovered=option.state.testFlag(QStyle::State_MouseOver);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(selected ? QColor(0,150,199,215) : hovered ? QColor(255,255,255,32) : QColor(255,255,255,16));
+        painter->drawRoundedRect(card,6,6);
+        const QRect text=card.adjusted(10,6,-10,-6);
+        painter->setClipRect(text,Qt::IntersectClip);
+        QFont titleFont=option.font;
+        titleFont.setBold(true);
+        painter->setPen(selected ? QColor("#ffffff") : QColor("#dce8f5"));
+        const auto titleHeight=wrappedText(index.data(Qt::UserRole+1).toString(),titleFont,text.width(),painter,text.topLeft());
+        painter->setPen(selected ? QColor("#e0f2fe") : QColor("#94a3b8"));
+        wrappedText(index.data(Qt::UserRole+2).toString(),option.font,text.width(),painter,
+                    {qreal(text.x()),text.y()+titleHeight+3});
+        painter->restore(); // No native focus rectangle or item outline.
+    }
+    QSize sizeHint(const QStyleOptionViewItem& option,const QModelIndex& index) const override {
+        const auto* list=qobject_cast<const QListWidget*>(parent());
+        const int width=list ? list->viewport()->width() : option.rect.width();
+        const int textWidth=std::max(1,width-24);
+        QFont titleFont=option.font; titleFont.setBold(true);
+        const qreal height=wrappedText(index.data(Qt::UserRole+1).toString(),titleFont,textWidth)
+                         +wrappedText(index.data(Qt::UserRole+2).toString(),option.font,textWidth)+19;
+        return {width,int(std::ceil(height))};
+    }
+};
+}
+
 
 QuickSearchOverlay::QuickSearchOverlay(QWidget* parent)
     : QWidget(parent, Qt::Popup | Qt::FramelessWindowHint) {
     setAttribute(Qt::WA_TranslucentBackground);
-    setFixedSize(360, 420);
+    setFixedSize(320,480);
 
     auto mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(10, 10, 10, 10);
 
-    auto container = new QWidget(this);
+    auto container = new GlassPanel(this, 12.0f);
+    container->setProperty("glassBorderless", true);
     container->setObjectName("searchContainer");
     container->setStyleSheet(
         "#searchContainer {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(20, 30, 48, 0.96), stop:1 rgba(10, 16, 30, 0.96));"
-        "  border: 1px solid rgba(255, 255, 255, 0.16);"
+        "  background: transparent;"
+        "  border: none;"
         "  border-radius: 12px;"
         "}"
     );
@@ -28,7 +102,10 @@ QuickSearchOverlay::QuickSearchOverlay(QWidget* parent)
     shadow->setBlurRadius(32);
     shadow->setColor(QColor(0, 0, 0, 180));
     shadow->setOffset(0, 8);
-    container->setGraphicsEffect(shadow);
+    if (auto* canvas = parent ? parent->findChild<CanvasWidget*>() : nullptr) {
+        delete shadow;
+        canvas->applyGlassSurface(container, 12.0f);
+    } else container->setGraphicsEffect(shadow);
 
     auto containerLayout = new QVBoxLayout(container);
     containerLayout->setContentsMargins(12, 12, 12, 12);
@@ -36,16 +113,20 @@ QuickSearchOverlay::QuickSearchOverlay(QWidget* parent)
 
     // Header & Search input
     auto headerLabel = new QLabel("⚡ Quick Node Search", container);
+    m_dragHeader = headerLabel;
+    headerLabel->setObjectName("quickSearchDragHeader");
+    headerLabel->setCursor(Qt::OpenHandCursor);
+    headerLabel->installEventFilter(this);
     headerLabel->setStyleSheet("color: #38bdf8; font-weight: bold; font-size: 13px;");
     containerLayout->addWidget(headerLabel);
 
     m_searchEdit = new QLineEdit(container);
-    m_searchEdit->setPlaceholderText("Type node name (e.g. Inpaint, Gemini, Pose, 3D)...");
+    m_searchEdit->setPlaceholderText("Search nodes...");
     m_searchEdit->setStyleSheet(
         "QLineEdit {"
         "  background: rgba(10, 15, 26, 0.75);"
         "  color: #f1f5f9;"
-        "  border: 1px solid rgba(255, 255, 255, 0.16);"
+        "  border: none;"
         "  border-radius: 6px;"
         "  padding: 8px 12px;"
         "  font-size: 13px;"
@@ -59,38 +140,25 @@ QuickSearchOverlay::QuickSearchOverlay(QWidget* parent)
 
     // Node List
     m_listWidget = new QListWidget(container);
-    m_listWidget->setStyleSheet(
-        "QListWidget {"
-        "  background: transparent;"
-        "  border: none;"
-        "  color: #cbd5e1;"
-        "  font-size: 12px;"
-        "}"
-        "QListWidget::item {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255, 255, 255, 0.08), stop:1 rgba(255, 255, 255, 0.02));"
-        "  border: 1px solid rgba(255, 255, 255, 0.10);"
-        "  border-radius: 6px;"
-        "  padding: 8px;"
-        "  margin-bottom: 4px;"
-        "}"
-        "QListWidget::item:hover {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255, 255, 255, 0.14), stop:1 rgba(255, 255, 255, 0.06));"
-        "  border: 1px solid rgba(56, 189, 248, 0.6);"
-        "  color: #ffffff;"
-        "}"
-        "QListWidget::item:selected {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #0284c7, stop:1 #0369a1);"
-        "  border: 1px solid #38bdf8;"
-        "  color: #ffffff;"
-        "  font-weight: bold;"
-        "}"
-    );
-    m_listWidget->setSpacing(3);
+    m_listWidget->setStyleSheet("QListWidget { background: transparent; border: none; color: #cbd5e1; font-size: 12px; }");
+    m_listWidget->setObjectName("quickSearchResults");
+    m_listWidget->setItemDelegate(new SearchCardDelegate(m_listWidget));
+    m_listWidget->setViewMode(QListView::ListMode);
+    m_listWidget->setFlow(QListView::TopToBottom);
+    m_listWidget->setWrapping(false);
+    m_listWidget->setMovement(QListView::Static);
+    m_listWidget->setResizeMode(QListView::Adjust);
+    m_listWidget->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_listWidget->setMouseTracking(true);
+    m_listWidget->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_listWidget->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_listWidget->setSpacing(0);
     containerLayout->addWidget(m_listWidget);
 
     auto tipLabel = new QLabel("Press ↑ / ↓ to navigate, Enter to spawn, Esc to cancel", container);
     tipLabel->setStyleSheet("color: #64748b; font-size: 10px; font-style: italic;");
     tipLabel->setAlignment(Qt::AlignCenter);
+    tipLabel->setWordWrap(true);
     containerLayout->addWidget(tipLabel);
 
     mainLayout->addWidget(container);
@@ -141,6 +209,7 @@ void QuickSearchOverlay::populateEntries() {
 }
 
 void QuickSearchOverlay::renderFilteredList() {
+    m_listWidget->setUpdatesEnabled(false);
     m_listWidget->clear();
     QString filter = m_searchEdit->text().trimmed().toLower();
 
@@ -153,14 +222,19 @@ void QuickSearchOverlay::renderFilteredList() {
             auto item = new QListWidgetItem();
             item->setText(QString("%1  %2\n   [%3] - %4")
                               .arg(entry.icon, entry.title, entry.category, entry.description));
+            item->setData(Qt::UserRole+1,entry.icon + "  " + entry.title);
+            item->setData(Qt::UserRole+2,"[" + entry.category + "] · " + entry.description);
+            item->setToolTip(entry.title + "\n[" + entry.category + "] " + entry.description);
             item->setData(Qt::UserRole, static_cast<int>(entry.kind));
             m_listWidget->addItem(item);
         }
     }
 
+    fitResultsToScreen();
     if (m_listWidget->count() > 0) {
         m_listWidget->setCurrentRow(0);
     }
+    m_listWidget->setUpdatesEnabled(true);
 }
 
 void QuickSearchOverlay::onFilterChanged(const QString& /*text*/) {
@@ -176,7 +250,8 @@ void QuickSearchOverlay::onItemActivated(QListWidgetItem* item) {
 
 void QuickSearchOverlay::showAt(const QPoint& screenPos, const Canvas::Point2D& worldPos) {
     m_targetWorldPos = worldPos;
-    m_searchEdit->clear();
+    m_availableGeometry = (QApplication::screenAt(screenPos) ? QApplication::screenAt(screenPos) : QApplication::primaryScreen())->availableGeometry();
+    { const QSignalBlocker blocked(m_searchEdit); m_searchEdit->clear(); }
     renderFilteredList();
 
     // Adjust position to stay on screen
@@ -204,7 +279,37 @@ void QuickSearchOverlay::keyPressEvent(QKeyEvent* event) {
     }
 }
 
+void QuickSearchOverlay::fitResultsToScreen() {
+    if (m_availableGeometry.isEmpty()) m_availableGeometry=QApplication::primaryScreen()->availableGeometry();
+    setFixedSize(320,480);
+    layout()->activate();
+    m_listWidget->setGridSize(QSize());
+    m_listWidget->doItemsLayout();
+    if (isVisible()) move(std::clamp(x(),m_availableGeometry.left(),std::max(m_availableGeometry.left(),m_availableGeometry.right()-width()+1)),
+                          std::clamp(y(),m_availableGeometry.top(),std::max(m_availableGeometry.top(),m_availableGeometry.bottom()-height()+1)));
+}
+
 bool QuickSearchOverlay::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == m_dragHeader) {
+        if (event->type() == QEvent::MouseButtonPress) {
+            auto* mouse=static_cast<QMouseEvent*>(event);
+            if (mouse->button()==Qt::LeftButton) {
+                m_dragging=true;
+                m_dragOffset=mouse->globalPosition().toPoint()-pos();
+                m_dragHeader->setCursor(Qt::ClosedHandCursor);
+                return true;
+            }
+        } else if (event->type()==QEvent::MouseMove && m_dragging) {
+            const QPoint target=static_cast<QMouseEvent*>(event)->globalPosition().toPoint()-m_dragOffset;
+            move(std::clamp(target.x(),m_availableGeometry.left(),std::max(m_availableGeometry.left(),m_availableGeometry.right()-width()+1)),
+                 std::clamp(target.y(),m_availableGeometry.top(),std::max(m_availableGeometry.top(),m_availableGeometry.bottom()-height()+1)));
+            return true;
+        } else if (event->type()==QEvent::MouseButtonRelease && m_dragging) {
+            m_dragging=false;
+            m_dragHeader->setCursor(Qt::OpenHandCursor);
+            return true;
+        }
+    }
     if (watched == m_searchEdit && event->type() == QEvent::KeyPress) {
         auto keyEvent = static_cast<QKeyEvent*>(event);
         if (keyEvent->key() == Qt::Key_Down) {

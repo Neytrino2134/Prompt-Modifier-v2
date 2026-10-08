@@ -1,3 +1,5 @@
+#include "UiDesign.h"
+#include "services/NotificationEvents.h"
 #include "AppHeader.h"
 #include "VectorIcons.h"
 #include "Application.h"
@@ -25,33 +27,15 @@ void AppHeader::setFps(int fps) {
 void AppHeader::setSystemStatus(const QString &status, bool isProcessing) {
     if (!m_systemStatusLabel)
         return;
-    if (isProcessing) {
-        m_systemStatusLabel->setText("System: " + status);
-        m_systemStatusLabel->setStyleSheet(
-            "background: #141d2b; color: #38bdf8; border: 1px solid #38bdf8; border-radius: 8px; padding: "
-            "4px 10px; font-size: 11px; font-weight: bold;");
-    } else {
-        m_systemStatusLabel->setText("System: " + status);
-        m_systemStatusLabel->setStyleSheet(
-            "background: #141d2b; color: #10b981; border: 1px solid #28374d; border-radius: 8px; padding: "
-            "4px 10px; font-size: 11px; font-weight: bold;");
-    }
+    m_systemStatusLabel->setText("System: " + status);
+    m_systemStatusLabel->setStyleSheet(Design::badge(isProcessing?"#38bdf8":"#00dbc4"));
 }
 
 void AppHeader::setAutoSaveCountdown(int seconds) {
     if (!m_autoSaveLabel)
         return;
-    if (seconds <= 0) {
-        m_autoSaveLabel->setText("● Saved");
-        m_autoSaveLabel->setStyleSheet(
-            "background: #141d2b; color: #10b981; border: 1px solid #28374d; border-radius: 8px; padding: "
-            "4px 10px; font-size: 11px; font-family: 'Consolas', monospace;");
-    } else {
-        m_autoSaveLabel->setText(QString("● Auto-save: %1s").arg(seconds));
-        m_autoSaveLabel->setStyleSheet(
-            "background: #141d2b; color: #94a3b8; border: 1px solid #28374d; border-radius: 8px; padding: "
-            "4px 10px; font-size: 11px; font-family: 'Consolas', monospace;");
-    }
+    m_autoSaveLabel->setText(seconds<=0?"Saved":QString("Auto-save: %1s").arg(seconds));
+    m_autoSaveLabel->setStyleSheet(Design::badge(seconds<=0?"#00dbc4":"#a6bdd7"));
 }
 
 void AppHeader::setTaskQueueStats(int running, int queued, int completed, int failed,
@@ -115,24 +99,7 @@ void AppHeader::updateTimerDisplay() {
 }
 
 void AppHeader::showToast(const QString &message, const QString &type) {
-    if (!m_toastNotificationLabel)
-        return;
-    m_toastNotificationLabel->setText(message);
-    if (type == "error") {
-        m_toastNotificationLabel->setStyleSheet(
-            "background: #451a1a; color: #fca5a5; border: 1px solid #ef4444; border-radius: 6px; padding: "
-            "4px 12px; font-size: 11px; font-weight: 600;");
-    } else if (type == "success") {
-        m_toastNotificationLabel->setStyleSheet(
-            "background: #064e3b; color: #6ee7b7; border: 1px solid #10b981; border-radius: 6px; padding: "
-            "4px 12px; font-size: 11px; font-weight: 600;");
-    } else {
-        m_toastNotificationLabel->setStyleSheet(
-            "background: #0c4a6e; color: #7dd3fc; border: 1px solid #0284c7; border-radius: 6px; padding: "
-            "4px 12px; font-size: 11px; font-weight: 600;");
-    }
-    m_toastNotificationLabel->setVisible(true);
-    m_toastTimer.start(3500);
+    Services::Notifications::post(message, type);
 }
 
 void AppHeader::onToastTimeout() {

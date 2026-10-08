@@ -1,10 +1,19 @@
+#include "DialogChrome.h"
+#include "services/StoragePaths.h"
 #include "ImageViewerModal.h"
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QMessageBox>
-#include <QScrollBar>
+#include "VectorIcons.h"
+#include <QApplication>
+#include <QButtonGroup>
+#include <QSettings>
+#include <QSignalBlocker>
+#include <QShowEvent>
+#include <QCloseEvent>
+#include <QTimer>
 #include <QPainter>
 #include <QPainterPath>
 #include <algorithm>
@@ -24,6 +33,7 @@ ImageViewerModal::ImageViewerModal(const QStringList& imageSources, int initialI
     setWindowFlags(Qt::Window | Qt::FramelessWindowHint | Qt::WindowMinMaxButtonsHint);
     setAttribute(Qt::WA_DeleteOnClose, true);
     setModal(false);
+    setSizeGripEnabled(true);
     resize(1260, 840);
     setMinimumSize(640, 480);
 
@@ -62,6 +72,11 @@ ImageViewerModal::ImageViewerModal(const QStringList& imageSources, int initialI
         m_sourceImage.load(m_imagePath);
     }
     setupUi();
+    Design::applyDialog(this);
+    new DialogOutline(this);
+    const auto geometry = QSettings().value("image_viewer/window_geometry").toByteArray();
+    if (!geometry.isEmpty()) restoreGeometry(geometry);
+    connect(qApp, &QCoreApplication::aboutToQuit, this, &ImageViewerModal::saveWindowGeometry);
 }
 
 void ImageViewerModal::setupUi() {
@@ -71,12 +86,12 @@ void ImageViewerModal::setupUi() {
 
     // 1. App-Styled Custom Header Bar (Unified Dark Slate #111827)
     m_headerBar = new QWidget(this);
-    m_headerBar->setFixedHeight(40);
+    m_headerBar->setFixedHeight(60);
     m_headerBar->setStyleSheet(
-        "background-color: #111827;"
-        "border-top-left-radius: 9px;"
-        "border-top-right-radius: 9px;"
-        "border-bottom: 1px solid #1e293b;"
+        "background-color: #0d1725;"
+        "border-top-left-radius: 13px;"
+        "border-top-right-radius: 13px;"
+        "border-bottom: 1px solid #304962;"
     );
 
     auto* headerLayout = new QHBoxLayout(m_headerBar);
@@ -100,73 +115,13 @@ void ImageViewerModal::setupUi() {
     m_sizeBadge->setStyleSheet("background-color: #1e293b; color: #94a3b8; font-size: 10px; font-family: 'Consolas', monospace; padding: 2px 8px; border-radius: 4px;");
 
     headerLayout->addWidget(iconLabel);
-    headerLayout->addWidget(m_titleLabel);
+    m_titleLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    headerLayout->addWidget(m_titleLabel, 1);
     headerLayout->addWidget(m_dimBadge);
     headerLayout->addWidget(m_sizeBadge);
 
-    // Gallery navigation controls
-    m_prevBtn = new QPushButton("◀", m_headerBar);
-    m_prevBtn->setToolTip("Previous Image (Left Arrow)");
-    m_prevBtn->setFixedWidth(28);
-    connect(m_prevBtn, &QPushButton::clicked, this, &ImageViewerModal::onPreviousImage);
-
-    m_indexBadge = new QLabel(QString("%1 / %2").arg(m_currentIndex + 1).arg(std::max(1, static_cast<int>(m_imageSources.size()))), m_headerBar);
-    m_indexBadge->setStyleSheet("background-color: #0f172a; color: #38bdf8; font-size: 10px; font-family: monospace; font-weight: bold; padding: 2px 6px; border-radius: 4px; border: 1px solid #1e293b;");
-
-    m_nextBtn = new QPushButton("▶", m_headerBar);
-    m_nextBtn->setToolTip("Next Image (Right Arrow)");
-    m_nextBtn->setFixedWidth(28);
-    connect(m_nextBtn, &QPushButton::clicked, this, &ImageViewerModal::onNextImage);
-
-    bool hasMulti = m_imageSources.size() > 1;
-    m_prevBtn->setVisible(hasMulti);
-    m_indexBadge->setVisible(hasMulti);
-    m_nextBtn->setVisible(hasMulti);
-
-    headerLayout->addWidget(m_prevBtn);
-    headerLayout->addWidget(m_indexBadge);
-    headerLayout->addWidget(m_nextBtn);
-
-    headerLayout->addSpacing(16);
-
-    // Center Controls (Zoom slider, reset, fit, copy, save)
-    auto* zoomTitle = new QLabel("Zoom:", m_headerBar);
-    headerLayout->addWidget(zoomTitle);
-
-    m_zoomSlider = new QSlider(Qt::Horizontal, m_headerBar);
-    m_zoomSlider->setRange(10, 500);
-    m_zoomSlider->setValue(100);
-    m_zoomSlider->setFixedWidth(120);
-    connect(m_zoomSlider, &QSlider::valueChanged, this, &ImageViewerModal::onZoomChanged);
-    headerLayout->addWidget(m_zoomSlider);
-
-    m_zoomLabel = new QLabel("100%", m_headerBar);
-    m_zoomLabel->setFixedWidth(38);
-    m_zoomLabel->setStyleSheet("color: #00d2ff; font-weight: bold; font-family: monospace;");
-    headerLayout->addWidget(m_zoomLabel);
-
-    auto* resetZoomBtn = new QPushButton("1:1", m_headerBar);
-    resetZoomBtn->setToolTip("Reset Zoom to 100%");
-    connect(resetZoomBtn, &QPushButton::clicked, this, &ImageViewerModal::onResetZoom);
-    headerLayout->addWidget(resetZoomBtn);
-
-    auto* fitBtn = new QPushButton("Fit", m_headerBar);
-    fitBtn->setToolTip("Fit Image to Window");
-    connect(fitBtn, &QPushButton::clicked, this, &ImageViewerModal::onFitToWindow);
-    headerLayout->addWidget(fitBtn);
-
-    auto* copyBtn = new QPushButton("📋 Copy", m_headerBar);
-    copyBtn->setToolTip("Copy full-res image to clipboard");
-    connect(copyBtn, &QPushButton::clicked, this, &ImageViewerModal::onCopyImage);
-    headerLayout->addWidget(copyBtn);
-
-    auto* saveBtn = new QPushButton("💾 Save As", m_headerBar);
-    saveBtn->setToolTip("Export image to disk");
-    connect(saveBtn, &QPushButton::clicked, this, &ImageViewerModal::onDownloadImage);
-    headerLayout->addWidget(saveBtn);
-
-    headerLayout->addStretch();
-
+    iconLabel->setText({});iconLabel->setPixmap(VectorIcons::getPixmap(IconType::Image,28,"#9ad8ff"));
+    m_titleLabel->setStyleSheet("color:#e2ecfa;font-size:14px;font-weight:600;");
     // Right Window Controls (Minimize, Maximize, Close)
     auto* minBtn = new QPushButton("—", m_headerBar);
     minBtn->setFixedSize(28, 24);
@@ -186,67 +141,154 @@ void ImageViewerModal::setupUi() {
     connect(closeBtn, &QPushButton::clicked, this, &QWidget::close);
     headerLayout->addWidget(closeBtn);
 
+    Design::iconButton(minBtn,IconType::WinMinimize);minBtn->setProperty("designIconOnly",true);
+    Design::iconButton(m_maxBtn,IconType::WinMaximize);m_maxBtn->setProperty("designIconOnly",true);
+    Design::iconButton(closeBtn,IconType::WinClose);closeBtn->setProperty("designIconOnly",true);Design::role(closeBtn,"danger");
     mainLayout->addWidget(m_headerBar);
 
-    // 2. Center Image Viewport (Dark Ambient Canvas)
-    m_scrollArea = new QScrollArea(this);
-    m_scrollArea->setWidgetResizable(true);
-    m_scrollArea->setStyleSheet(
-        "QScrollArea { background-color: #030712; border: none; }"
-        "QScrollBar:vertical, QScrollBar:horizontal { background: #0b0f19; width: 10px; height: 10px; margin: 0; }"
-        "QScrollBar::handle:vertical, QScrollBar::handle:horizontal { background: #1e293b; border-radius: 5px; min-height: 20px; }"
-        "QScrollBar::handle:vertical:hover, QScrollBar::handle:horizontal:hover { background: #334155; }"
-        "QScrollBar::add-line, QScrollBar::sub-line { height: 0px; width: 0px; }"
-    );
-    m_scrollArea->setAlignment(Qt::AlignCenter);
+    auto* toolbar = new QWidget(this);
+    auto* tools = new QHBoxLayout(toolbar);
+    tools->setContentsMargins(8, 6, 8, 6);
+    tools->setSpacing(5);
+    auto* group = new QButtonGroup(this);
+    group->setExclusive(true);
+    auto* hand = new QPushButton(toolbar);
+    hand->setObjectName("viewerHand"); hand->setIcon(VectorIcons::get(IconType::Hand, 20));
+    hand->setToolTip("Hand (H): drag to pan");
+    auto* magnifier = new QPushButton(toolbar);
+    magnifier->setObjectName("viewerMagnifier"); magnifier->setIcon(VectorIcons::get(IconType::Search, 20));
+    magnifier->setToolTip("Magnifier (Z): drag left/right to zoom at the contact point");
+    for (auto* button : {hand, magnifier}) {
+        button->setCheckable(true); button->setFixedSize(30, 30);
+        button->setStyleSheet("QPushButton { padding:2px; } QPushButton:checked { background:#075985; border-color:#00d2ff; }");
+        group->addButton(button); tools->addWidget(button);
+    }
+    Design::iconButton(hand,IconType::Hand);Design::iconButton(magnifier,IconType::Search);
+    hand->setProperty("designIconOnly",true);magnifier->setProperty("designIconOnly",true);
+    hand->setChecked(true);
+    connect(hand, &QPushButton::clicked, this, [this]{m_canvas->setTool(ImageViewerCanvas::Tool::Hand);});
+    connect(magnifier, &QPushButton::clicked, this, [this]{m_canvas->setTool(ImageViewerCanvas::Tool::Magnifier);});
+    // Gallery navigation controls
+    m_prevBtn = new QPushButton("◀", toolbar);
+    m_prevBtn->setToolTip("Previous Image (Left Arrow)");
+    m_prevBtn->setFixedWidth(28);
+    connect(m_prevBtn, &QPushButton::clicked, this, &ImageViewerModal::onPreviousImage);
 
-    m_imageLabel = new QLabel(m_scrollArea);
-    m_imageLabel->setAlignment(Qt::AlignCenter);
-    m_imageLabel->setStyleSheet("background: transparent;");
-    updateImageTransform();
-    m_scrollArea->setWidget(m_imageLabel);
-    mainLayout->addWidget(m_scrollArea, 1);
+    m_indexBadge = new QLabel(QString("%1 / %2").arg(m_currentIndex + 1).arg(std::max(1, static_cast<int>(m_imageSources.size()))), toolbar);
+    m_indexBadge->setStyleSheet("background-color: #0f172a; color: #38bdf8; font-size: 10px; font-family: monospace; font-weight: bold; padding: 2px 6px; border-radius: 4px; border: 1px solid #1e293b;");
+
+    m_nextBtn = new QPushButton("▶", toolbar);
+    m_nextBtn->setToolTip("Next Image (Right Arrow)");
+    m_nextBtn->setFixedWidth(28);
+    connect(m_nextBtn, &QPushButton::clicked, this, &ImageViewerModal::onNextImage);
+
+    bool hasMulti = m_imageSources.size() > 1;
+    m_prevBtn->setVisible(hasMulti);
+    m_indexBadge->setVisible(hasMulti);
+    m_nextBtn->setVisible(hasMulti);
+
+    Design::iconButton(m_prevBtn,IconType::ChevronLeft);m_prevBtn->setProperty("designIconOnly",true);
+    tools->addWidget(m_prevBtn);
+    tools->addWidget(m_indexBadge);
+    Design::iconButton(m_nextBtn,IconType::ChevronRight);m_nextBtn->setProperty("designIconOnly",true);
+    tools->addWidget(m_nextBtn);
+
+
+
+    // Center Controls (Zoom slider, reset, fit, copy, save)
+
+
+    m_zoomSlider = new QSlider(Qt::Horizontal, toolbar);
+    m_zoomSlider->setObjectName("viewerZoom");
+    m_zoomSlider->setRange(1, 2000);
+    m_zoomSlider->setValue(100);
+    m_zoomSlider->setMinimumWidth(40);
+    m_zoomSlider->setMaximumWidth(160);
+    connect(m_zoomSlider, &QSlider::valueChanged, this, &ImageViewerModal::onZoomChanged);
+    tools->addWidget(m_zoomSlider, 1);
+
+    m_zoomLabel = new QLabel("100%", toolbar);
+    m_zoomLabel->setFixedWidth(64);
+    m_zoomLabel->setStyleSheet("color: #00d2ff; font-weight: bold; font-family: monospace;");
+    tools->addWidget(m_zoomLabel);
+
+    auto* resetZoomBtn = new QPushButton("1:1", toolbar);
+    resetZoomBtn->setToolTip("Reset Zoom to 100%");
+    connect(resetZoomBtn, &QPushButton::clicked, this, &ImageViewerModal::onResetZoom);
+    tools->addWidget(resetZoomBtn);
+
+    auto* fitBtn = new QPushButton("Fit", toolbar);
+    fitBtn->setToolTip("Fit Image to Window");
+    connect(fitBtn, &QPushButton::clicked, this, &ImageViewerModal::onFitToWindow);
+    tools->addWidget(fitBtn);
+
+    auto* copyBtn = new QPushButton(toolbar);
+    copyBtn->setFixedSize(32,30);
+    copyBtn->setStyleSheet("padding:2px;");
+    copyBtn->setObjectName("viewerCopy");
+    copyBtn->setIcon(VectorIcons::get(IconType::Copy, 18));
+    copyBtn->setToolTip("Copy full-res image to clipboard");
+    connect(copyBtn, &QPushButton::clicked, this, &ImageViewerModal::onCopyImage);
+    Design::iconButton(copyBtn,IconType::Copy);copyBtn->setProperty("designIconOnly",true);
+    tools->addWidget(copyBtn);
+
+    auto* saveBtn = new QPushButton(toolbar);
+    saveBtn->setFixedSize(32,30);
+    saveBtn->setStyleSheet("padding:2px;");
+    saveBtn->setObjectName("viewerSave");
+    saveBtn->setIcon(VectorIcons::get(IconType::Save, 18));
+    saveBtn->setToolTip("Export image to disk");
+    connect(saveBtn, &QPushButton::clicked, this, &ImageViewerModal::onDownloadImage);
+    Design::iconButton(saveBtn,IconType::Save);saveBtn->setProperty("designIconOnly",true);
+    tools->addWidget(saveBtn);
+
+    tools->addStretch();
+
+    mainLayout->addWidget(toolbar);
+
+    // 2. Center Image Viewport (Dark Ambient Canvas)
+    m_canvas = new ImageViewerCanvas(this);
+    m_canvas->zoomChanged = [this](double zoom) {
+        QSignalBlocker block(m_zoomSlider);
+        m_zoomSlider->setValue(std::clamp(qRound(zoom*100),1,2000));
+        m_zoomLabel->setText(QString::number(zoom*100,'f',zoom<0.1 ? 2 : 1)+"%");
+    };
+    m_canvas->setImage(m_sourceImage);
+    mainLayout->addWidget(m_canvas, 1);
 
     // 3. Bottom Status Bar (Info & Shortcut Tips)
     auto* bottomBar = new QWidget(this);
-    bottomBar->setFixedHeight(28);
+    bottomBar->setMinimumHeight(42);
     bottomBar->setStyleSheet("background-color: #0d1320; border-top: 1px solid #1e293b; border-bottom-left-radius: 9px; border-bottom-right-radius: 9px;");
-    auto* bottomLayout = new QHBoxLayout(bottomBar);
+    auto* bottomLayout = new QVBoxLayout(bottomBar);
+    bottomLayout->setSpacing(2);
     bottomLayout->setContentsMargins(12, 0, 12, 0);
 
     m_infoLabel = new QLabel(QString("Path: %1").arg(m_imagePath), bottomBar);
     m_infoLabel->setStyleSheet("color: #64748b; font-size: 10.5px; font-family: 'Consolas', monospace;");
-    bottomLayout->addWidget(m_infoLabel, 1);
+    m_infoLabel->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+    bottomLayout->addWidget(m_infoLabel);
 
-    auto* hintsLabel = new QLabel("Mouse Wheel: Zoom | Left-Drag: Pan | Esc: Close", bottomBar);
+    auto* hintsLabel = new QLabel("Wheel: zoom at cursor | Ctrl: horizontal | Alt: vertical | H: hand | Z: magnifier | F: fit", bottomBar);
+    hintsLabel->setWordWrap(true);
     hintsLabel->setStyleSheet("color: #475569; font-size: 10px;");
     bottomLayout->addWidget(hintsLabel);
 
     mainLayout->addWidget(bottomBar);
 }
 
-void ImageViewerModal::onZoomChanged(int val) {
-    m_zoomScale = val / 100.0f;
-    m_zoomLabel->setText(QString("%1%").arg(val));
-    updateImageTransform();
+void ImageViewerModal::onZoomChanged(int val) { m_canvas->zoomFromImageCenter(val / 100.0); }
+void ImageViewerModal::onResetZoom() { m_canvas->zoomFromImageCenter(1.0); }
+void ImageViewerModal::onFitToWindow() { m_canvas->fit(); }
+void ImageViewerModal::saveWindowGeometry() {
+    QSettings().setValue("image_viewer/window_geometry", saveGeometry());
 }
-
-void ImageViewerModal::onResetZoom() {
-    m_zoomSlider->setValue(100);
+void ImageViewerModal::closeEvent(QCloseEvent* event) {
+    saveWindowGeometry(); QDialog::closeEvent(event);
 }
-
-void ImageViewerModal::onFitToWindow() {
-    if (m_sourceImage.isNull() || !m_scrollArea) return;
-    int availW = m_scrollArea->viewport()->width() - 32;
-    int availH = m_scrollArea->viewport()->height() - 32;
-    if (availW <= 0 || availH <= 0) return;
-
-    float scaleW = static_cast<float>(availW) / m_sourceImage.width();
-    float scaleH = static_cast<float>(availH) / m_sourceImage.height();
-    float fitScale = std::min(scaleW, scaleH);
-    int pct = static_cast<int>(std::round(fitScale * 100.0f));
-    pct = std::clamp(pct, 10, 500);
-    m_zoomSlider->setValue(pct);
+void ImageViewerModal::showEvent(QShowEvent* event) {
+    QDialog::showEvent(event);
+    if (m_firstShow) { m_firstShow = false; QTimer::singleShot(0, this, &ImageViewerModal::onFitToWindow); }
 }
 
 void ImageViewerModal::onToggleMaximize() {
@@ -260,7 +302,7 @@ void ImageViewerModal::onToggleMaximize() {
 
 void ImageViewerModal::updateMaximizeIcon() {
     if (m_maxBtn) {
-        m_maxBtn->setText(isMaximized() ? "🗗" : "🗖");
+        m_maxBtn->setIcon(VectorIcons::get(isMaximized()?IconType::WinRestore:IconType::WinMaximize,24));
     }
 }
 
@@ -271,80 +313,23 @@ void ImageViewerModal::changeEvent(QEvent* event) {
     QDialog::changeEvent(event);
 }
 
-void ImageViewerModal::updateImageTransform() {
-    if (m_sourceImage.isNull() || !m_imageLabel) return;
-    int targetW = static_cast<int>(m_sourceImage.width() * m_zoomScale);
-    int targetH = static_cast<int>(m_sourceImage.height() * m_zoomScale);
-    if (targetW <= 0 || targetH <= 0) return;
-
-    QImage scaled = m_sourceImage.scaled(targetW, targetH, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-    m_imageLabel->setPixmap(QPixmap::fromImage(scaled));
-    m_imageLabel->resize(scaled.size());
-}
-
 void ImageViewerModal::mousePressEvent(QMouseEvent* event) {
-    if (event->button() == Qt::LeftButton) {
-        // Dragging on header bar moves the frameless window
-        if (m_headerBar && m_headerBar->geometry().contains(event->pos())) {
-            m_isDraggingHeader = true;
-            m_dragPosition = event->globalPosition().toPoint() - frameGeometry().topLeft();
-            event->accept();
-            return;
-        }
-
-        // Dragging in viewport pans the image
-        if (m_scrollArea && m_scrollArea->geometry().contains(event->pos())) {
-            m_isPanning = true;
-            m_panStartMousePos = event->pos();
-            m_panStartScrollPos = QPoint(m_scrollArea->horizontalScrollBar()->value(), m_scrollArea->verticalScrollBar()->value());
-            setCursor(Qt::ClosedHandCursor);
-            event->accept();
-            return;
-        }
+    if (event->button()==Qt::LeftButton && m_headerBar->geometry().contains(event->pos())) {
+        m_isDraggingHeader=true;
+        m_dragPosition=event->globalPosition().toPoint()-frameGeometry().topLeft();
+        event->accept(); return;
     }
     QDialog::mousePressEvent(event);
 }
-
 void ImageViewerModal::mouseMoveEvent(QMouseEvent* event) {
     if (m_isDraggingHeader && (event->buttons() & Qt::LeftButton)) {
-        if (!isMaximized()) {
-            move(event->globalPosition().toPoint() - m_dragPosition);
-        }
-        event->accept();
-        return;
-    }
-
-    if (m_isPanning && (event->buttons() & Qt::LeftButton)) {
-        QPoint delta = event->pos() - m_panStartMousePos;
-        m_scrollArea->horizontalScrollBar()->setValue(m_panStartScrollPos.x() - delta.x());
-        m_scrollArea->verticalScrollBar()->setValue(m_panStartScrollPos.y() - delta.y());
-        event->accept();
-        return;
+        if (!isMaximized()) move(event->globalPosition().toPoint()-m_dragPosition);
+        event->accept(); return;
     }
     QDialog::mouseMoveEvent(event);
 }
-
 void ImageViewerModal::mouseReleaseEvent(QMouseEvent* event) {
-    if (m_isDraggingHeader) {
-        m_isDraggingHeader = false;
-    }
-    if (m_isPanning) {
-        m_isPanning = false;
-        setCursor(Qt::ArrowCursor);
-    }
-    QDialog::mouseReleaseEvent(event);
-}
-
-void ImageViewerModal::wheelEvent(QWheelEvent* event) {
-    if (m_scrollArea && m_scrollArea->geometry().contains(event->position().toPoint())) {
-        int delta = event->angleDelta().y();
-        int step = (delta > 0) ? 15 : -15;
-        int currentVal = m_zoomSlider->value();
-        m_zoomSlider->setValue(std::clamp(currentVal + step, 10, 500));
-        event->accept();
-        return;
-    }
-    QDialog::wheelEvent(event);
+    m_isDraggingHeader=false; QDialog::mouseReleaseEvent(event);
 }
 
 void ImageViewerModal::keyPressEvent(QKeyEvent* event) {
@@ -354,6 +339,10 @@ void ImageViewerModal::keyPressEvent(QKeyEvent* event) {
     } else if (event->key() == Qt::Key_0 && (event->modifiers() & Qt::ControlModifier)) {
         onResetZoom();
         return;
+    } else if (event->key() == Qt::Key_H) {
+        findChild<QPushButton*>("viewerHand")->click(); return;
+    } else if (event->key() == Qt::Key_Z) {
+        findChild<QPushButton*>("viewerMagnifier")->click(); return;
     } else if (event->key() == Qt::Key_F) {
         onFitToWindow();
         return;
@@ -370,17 +359,18 @@ void ImageViewerModal::keyPressEvent(QKeyEvent* event) {
 void ImageViewerModal::onCopyImage() {
     if (!m_sourceImage.isNull()) {
         QGuiApplication::clipboard()->setImage(m_sourceImage);
-        QMessageBox::information(this, "Copied", "Image copied to clipboard!");
+
     }
 }
 
 void ImageViewerModal::onDownloadImage() {
     if (m_sourceImage.isNull()) return;
-    QString outPath = QFileDialog::getSaveFileName(this, "Save Image", m_imagePath, "PNG (*.png);;JPEG (*.jpg);;WebP (*.webp)");
-    if (!outPath.isEmpty()) {
-        if(m_sourceImage.save(outPath))QMessageBox::information(this, "Saved", "Image saved successfully!");
-        else QMessageBox::warning(this,"Save failed","Cannot write the selected image format or destination.");
-    }
+    QString error;
+    const auto outPath = QFileInfo(m_imagePath).isFile()
+        ? Services::StoragePaths::copyFile(m_imagePath, Services::StoragePaths::Category::Images, &error)
+        : Services::StoragePaths::saveImage(m_sourceImage, Services::StoragePaths::Category::Images, "image.png", &error);
+    if (outPath.isEmpty()) QMessageBox::warning(this, "Save failed", error);
+
 }
 
 void ImageViewerModal::onPreviousImage() {
@@ -400,7 +390,7 @@ void ImageViewerModal::onNextImage() {
 void ImageViewerModal::loadCurrentSource() {
     if(m_currentIndex<0 || m_currentIndex>=m_imageSources.size()) {
         m_imagePath.clear();m_sourceImage=QImage();
-        if(m_imageLabel){m_imageLabel->clear();m_imageLabel->setText("No image selected");}
+        m_canvas->setImage(QImage());
         if(m_infoLabel)m_infoLabel->clear();
         if(m_dimBadge)m_dimBadge->setText("0 × 0 px");
         if(m_sizeBadge)m_sizeBadge->setText("0 KB");
@@ -411,7 +401,7 @@ void ImageViewerModal::loadCurrentSource() {
         m_imagePath = m_imageSources[m_currentIndex];
         m_sourceImage.load(m_imagePath);
         if(m_infoLabel)m_infoLabel->setText("Path: "+m_imagePath);
-        if(m_sourceImage.isNull() && m_imageLabel){m_imageLabel->clear();m_imageLabel->setText("Image unavailable: "+QFileInfo(m_imagePath).fileName());}
+
         if (m_titleLabel) {
             QString fileName = QFileInfo(m_imagePath).fileName();
             m_titleLabel->setText(QString("LIGHTBOX VIEWER — %1").arg(fileName));
@@ -427,7 +417,7 @@ void ImageViewerModal::loadCurrentSource() {
         if (m_indexBadge) {
             m_indexBadge->setText(QString("%1 / %2").arg(m_currentIndex + 1).arg(m_imageSources.size()));
         }
-        updateImageTransform();
+        m_canvas->setImage(m_sourceImage);
     }
 }
 
@@ -439,6 +429,7 @@ void ImageViewerModal::setSources(const QStringList& sources, int initialIndex) 
     if (m_nextBtn) m_nextBtn->setVisible(hasMulti);
     if (m_indexBadge) m_indexBadge->setVisible(hasMulti);
     loadCurrentSource();
+    if (isVisible()) { layout()->activate(); m_canvas->fit(); }
 }
 
 } // namespace UI

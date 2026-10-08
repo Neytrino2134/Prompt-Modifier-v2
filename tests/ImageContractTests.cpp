@@ -1,3 +1,4 @@
+int runPixFlowIntegrationTests(int argc, char **argv);
 int runReactImportContracts(int argc, char **argv);
 int runPromptLibraryContracts(int argc, char **argv);
 int runMaskRasterContracts(int argc, char **argv);
@@ -29,6 +30,8 @@ int main(int argc, char **argv) {
         return runPromptLibraryContracts(argc, argv);
     if (argc > 1 && std::string(argv[1]) == "ReactImport")
         return runReactImportContracts(argc, argv);
+    if (argc > 1 && std::string(argv[1]) == "PixFlow")
+        return runPixFlowIntegrationTests(argc, argv);
     QApplication app(argc, argv);
     try {
         QTemporaryDir dir;

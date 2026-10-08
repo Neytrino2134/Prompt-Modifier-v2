@@ -1,13 +1,22 @@
 #include "NodeUiRenderer.h"
+#include "NodeAppearance.h"
 #include "NodeRenderFingerprint.h"
 #include "nodes/NodePainters.h"
 #include "canvas/CanvasTextController.h"
 #include <QPainter>
 #include <QPainterPath>
+#include <QFileInfo>
+#include <QDateTime>
 
 namespace Rendering {
 
 NodeUiRenderer::NodeUiRenderer() = default;
+
+const std::vector<OriginalImageLayer>& NodeUiRenderer::originalImageLayers(Canvas::EntityId id) const {
+    static const std::vector<OriginalImageLayer> empty;
+    const auto found=m_originalLayers.find(id);
+    return found==m_originalLayers.end() ? empty : found->second;
+}
 
 void NodeUiRenderer::invalidateNode(Canvas::EntityId id) {
     m_nodeVersions[id]++;
@@ -16,6 +25,8 @@ void NodeUiRenderer::invalidateNode(Canvas::EntityId id) {
 void NodeUiRenderer::clearCache() {
     m_nodeVersions.clear();
     m_renderHashes.clear();
+    m_originalLayers.clear();
+    m_originalStamps.clear();
 }
 
 ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<Canvas::NodeEntity> &node,
@@ -25,21 +36,37 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
     if (!node || !textureManager)
         return nullptr;
 
+    // Selection and entity hover are GPU overlays; keep the expensive card immutable.
+    (void)isSelected;(void)isHovered;
     size_t contentHash = computeContentHash(*node, textController);
     int w = static_cast<int>(std::max(32.0f, node->getBounds().width));
     int h = static_cast<int>(std::max(32.0f, node->getBounds().height));
 
     const std::string texKey = "node_tex_" + std::to_string(node->getId());
-    contentHash ^= std::hash<std::string>{}(std::to_string(w) + ":" + std::to_string(h) + ":" +
-                                            std::to_string(isSelected) + ":" + std::to_string(isHovered) +
-                                            ":" + std::to_string(m_nodeVersions[node->getId()]));
+    contentHash ^= std::hash<std::string>{}(std::to_string(w) + ":" + std::to_string(h) + ":" + std::to_string(m_nodeVersions[node->getId()]));
     auto *srv = textureManager->getTextureSRV(texKey);
     const auto cached = m_renderHashes.find(node->getId());
     if (srv && cached != m_renderHashes.end() && cached->second == contentHash)
         return srv;
 
-    // Render node card to QImage
-    QImage img = renderNodeImage(*node, isSelected, isHovered, textController);
+    auto& layers = m_originalLayers[node->getId()];
+    layers.clear();
+    Nodes::ImagePreviewSink sink = [&](const QImage& original,const QString& path,const QRectF& rect,const QColor& background) {
+        const std::string key = "node_original_"+std::to_string(node->getId())+"_"+std::to_string(layers.size());
+        const QFileInfo file(path);
+        const QString stamp = path + ":" + QString::number(file.size()) + ":" + QString::number(file.lastModified().toMSecsSinceEpoch());
+        auto* imageSrv = textureManager->getTextureSRV(key);
+        if (!imageSrv || m_originalStamps[key]!=stamp) {
+            const QImage rgba = original.convertToFormat(QImage::Format_RGBA8888);
+            imageSrv = textureManager->createTextureRGBA(key,rgba.constBits(),rgba.width(),rgba.height(),false);
+            if (!imageSrv) return false;
+            m_originalStamps[key] = stamp;
+        }
+        layers.push_back({key,rect,background});
+        return true;
+    };
+    // Card and original photo are independent textures; zoom never re-decodes the file.
+    QImage img = renderNodeImage(*node, false, false, textController, &sink);
     if (img.isNull())
         return textureManager->getPlaceholderSRV();
 
@@ -51,7 +78,7 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
 }
 
 QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSelected, bool isHovered,
-                                       const Canvas::CanvasTextController *textController) {
+                                       const Canvas::CanvasTextController *textController, const Nodes::ImagePreviewSink* imagePreviewSink) {
     // 4.0x supersampling for high-DPI retina rendering with Direct3D GPU mipmaps - razor sharp at 300% zoom
     const float scale = 4.0f;
     int w = static_cast<int>(std::max(32.0f, node.getBounds().width) * scale);
@@ -68,9 +95,10 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
 
     float nw = node.getBounds().width;
     float nh = node.getBounds().height;
-    float cornerRadius = (node.getKind() == Canvas::NodeKind::RerouteDot) ? 16.0f : 8.0f;
+    float cornerRadius = (node.getKind() == Canvas::NodeKind::RerouteDot) ? 16.0f : Canvas::NodeVisualGeometry::frameRadius;
 
-    QRectF nodeRect(2.0, 2.0, nw - 4.0, nh - 4.0);
+    const auto inset=Canvas::NodeVisualGeometry::frameInset;
+    QRectF nodeRect(inset, inset, nw - 2*inset, nh - 2*inset);
     QPainterPath bodyPath;
     bodyPath.addRoundedRect(nodeRect, cornerRadius, cornerRadius);
 
@@ -97,16 +125,17 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
     // 1. Fill entire body background
     p.fillRect(QRectF(0, 0, nw, nh), QColor(21, 28, 40));
 
-    const Nodes::NodePaintContext context(p, node, textController);
+    const Nodes::NodePaintContext context(p, node, textController, imagePreviewSink);
     Nodes::paintHeader(context);
 
     if (node.isCollapsed()) {
+        Nodes::paintHiddenHeaderControl(context);
         p.restore();
         // Outer border
         if (isSelected) {
             p.setPen(QPen(QColor(0, 210, 255, 70), 3.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             p.setBrush(Qt::NoBrush);
-            p.drawPath(bodyPath);
+            if(NodeAppearance::glowEnabled)p.drawPath(bodyPath);
             p.setPen(QPen(QColor(0, 210, 255, 255), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             p.drawPath(bodyPath);
         } else {
@@ -200,13 +229,14 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
         p.restore();
     }
 
+    Nodes::paintHiddenHeaderControl(context);
     p.restore(); // Restore clip path
 
     // 6. Draw pristine outer border and selection glow around bodyPath
     if (isSelected) {
         p.setPen(QPen(QColor(0, 210, 255, 70), 3.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.setBrush(Qt::NoBrush);
-        p.drawPath(bodyPath);
+        if(NodeAppearance::glowEnabled)p.drawPath(bodyPath);
         p.setPen(QPen(QColor(0, 210, 255, 255), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.drawPath(bodyPath);
     } else {

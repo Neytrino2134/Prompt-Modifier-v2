@@ -1,3 +1,4 @@
+#include "services/StoragePaths.h"
 #include "MainWindow.h"
 #include "ImageEditorSettingsDialog.h"
 #include "../rendering/NodeUiRenderer.h"
@@ -35,6 +36,9 @@
 #include <QUuid>
 #include <QKeyEvent>
 #include <QGraphicsDropShadowEffect>
+#include <QClipboard>
+#include <QTimer>
+#include "../pixflow/capture/CaptureOverlayWidget.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -48,7 +52,17 @@
 
 namespace App {
 
-MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
+MainWindow::MainWindow(QWidget *parent, const QString& sessionPath) : QMainWindow(parent) {
+    m_sessionPath = sessionPath;
+    if (m_sessionPath.isEmpty()) {
+        if (qApp->arguments().contains("--smoke-test")) {
+            m_testSessionDirectory = std::make_unique<QTemporaryDir>();
+            m_sessionPath = m_testSessionDirectory->filePath("session_autosave.pmpx");
+        } else {
+            m_sessionPath = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+                          + "/PromptModifier2/Autosave/session_autosave.pmpx";
+        }
+    }
     setWindowTitle("PromptModifier2 - GPU Infinite Canvas");
     setWindowFlags(Qt::FramelessWindowHint | Qt::WindowMinMaxButtonsHint | Qt::WindowSystemMenuHint);
     resize(1400, 900);
@@ -71,9 +85,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connect(m_trayManager.get(), &TrayManager::openSettingsRequested, this, [this]() {
         auto *dlg = new UI::SettingsDialog(this);
         dlg->setAttribute(Qt::WA_DeleteOnClose);
-        connect(dlg, &QDialog::accepted, this, [this]() {
+        connect(dlg, &UI::SettingsDialog::preferencesChanged, this, [this]() {
             if (m_trayManager)
                 m_trayManager->loadSettings();
+            reloadAutosaveSettings();
         });
         dlg->show();
         dlg->raise();
@@ -81,8 +96,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     });
     connect(m_trayManager.get(), &TrayManager::clearCanvasRequested, this, &MainWindow::onClearCanvas);
     connect(m_trayManager.get(), &TrayManager::saveAndExitRequested, this, [this]() {
-        onAutosaveTick();
-        QApplication::quit();
+        if (saveSession()) QApplication::quit();
+        else QMessageBox::warning(this,"Session save failed",m_sessionError);
     });
 
     // Spawn starter AI node graph (TextInput -> ImageOutput)
@@ -105,11 +120,90 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         "tab_main", "Default Canvas", "",
         Serialization::SceneSerializer::serializeToByteArray(scene, m_canvasWidget->getCamera()), false};
 
-    // Autosave background timer (every 30 seconds)
+    restoreSession();
+    // All regular exit paths also save, including QApplication::quit from menus.
+    connect(qApp,&QCoreApplication::aboutToQuit,this,[this] { saveSession(); });
     connect(&m_autosaveTimer, &QTimer::timeout, this, &MainWindow::onAutosaveTick);
-    m_autosaveTimer.start(30000);
+    reloadAutosaveSettings();
 
+#ifdef _WIN32
+    if (!qApp->arguments().contains("--smoke-test")) {
+        m_captureHotkeyRegistered=RegisterHotKey(reinterpret_cast<HWND>(winId()),CaptureHotkeyId,MOD_CONTROL|MOD_NOREPEAT,VK_SNAPSHOT);
+        if (!m_captureHotkeyRegistered) {
+            qWarning("Cannot register Ctrl+PrintScreen: Windows error %lu", GetLastError());
+            statusBar()->showMessage("Ctrl + Print Screen занят другим приложением. Скриншот доступен кнопкой в заголовке.",10000);
+        }
+    }
+#endif
     updateStatusInfo();
+}
+
+MainWindow::~MainWindow() {
+#ifdef _WIN32
+    if (m_captureHotkeyRegistered) UnregisterHotKey(reinterpret_cast<HWND>(winId()),CaptureHotkeyId);
+#endif
+}
+
+void MainWindow::restoreCaptureWindows() {
+    for (const auto& widget:m_captureHiddenWindows) if(widget) widget->show();
+    m_captureHiddenWindows.clear();
+    m_regionCaptureInProgress=false;
+}
+
+void MainWindow::startRegionScreenshot() {
+    if(m_regionCaptureInProgress) return;
+    // An editor capture uses the same selection overlay; never stack two.
+    for(auto* widget:QApplication::topLevelWidgets())
+        if(qobject_cast<QuickCanvas::CaptureOverlayWidget*>(widget) && widget->isVisible()) return;
+    if(!m_regionCapture) {
+        m_regionCapture=new QuickCanvas::CaptureOverlayWidget(this);
+        m_regionCapture->setObjectName("headerRegionCapture");
+        connect(m_regionCapture,&QuickCanvas::CaptureOverlayWidget::captureCancelled,this,&MainWindow::restoreCaptureWindows);
+        connect(m_regionCapture,&QuickCanvas::CaptureOverlayWidget::regionCopied,this,[this](const QImage& image) {
+            // Copy keeps the application visibility and activation unchanged.
+            m_regionCaptureInProgress=false; m_captureHiddenWindows.clear();
+            addCapturedImage(image,false);
+        });
+        connect(m_regionCapture,&QuickCanvas::CaptureOverlayWidget::regionCaptured,this,[this](const QImage& image) {
+            restoreCaptureWindows();
+            if(addCapturedImage(image)) {
+                if(isMinimized()) showNormal(); else show();
+                raise(); activateWindow();
+            }
+        });
+    }
+    m_regionCaptureInProgress=true;
+    m_captureHiddenWindows.clear();
+    // Capture the desktop as it is, including visible Prompt Modifier windows.
+    QTimer::singleShot(200,this,[this] {
+        if(m_regionCaptureInProgress && m_regionCapture) m_regionCapture->startCapture();
+    });
+}
+
+bool MainWindow::addCapturedImage(const QImage& image, bool insertOnCanvas) {
+    if(image.isNull()) return false;
+    QApplication::clipboard()->setImage(image);
+    const QString folder=m_testSessionDirectory ? m_testSessionDirectory->filePath("Screenshots")
+        : Services::StoragePaths::directory(Services::StoragePaths::Category::Screenshots);
+    const QString path=folder+"/screenshot_"+QUuid::createUuid().toString(QUuid::WithoutBraces)+".png";
+    QSaveFile file(path);
+    if(folder.isEmpty() || !QDir().mkpath(folder) || !file.open(QIODevice::WriteOnly) || !image.save(&file,"PNG") || !file.commit()) {
+        statusBar()->showMessage("Не удалось сохранить скриншот. Изображение скопировано в буфер обмена.",10000);
+        return false;
+    }
+    Services::Notifications::fileSaved(path, "Скриншот сохранён и скопирован в буфер обмена");
+    if (!insertOnCanvas) return true;
+    auto& scene=m_canvasWidget->getScene();
+    auto& camera=m_canvasWidget->getCamera();
+    const auto center=camera.screenToWorld(m_canvasWidget->width()*0.5f,m_canvasWidget->height()*0.5f,m_canvasWidget->width(),m_canvasWidget->height());
+    auto node=Canvas::NodeFactory::createImageViewerNode(scene.generateId(),center.x-160,center.y-130,path.toStdString());
+    node->setTitle("Скриншот области");
+    scene.clearSelection(); node->setSelected(true);
+    std::vector<std::shared_ptr<Canvas::CanvasEntity>> nodes{node};
+    m_canvasWidget->getCommandHistory().executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&scene,std::move(nodes)));
+    m_canvasWidget->update(); updateStatusInfo();
+    statusBar()->showMessage("Скриншот добавлен в Image Viewer и скопирован в буфер обмена.",5000);
+    return true;
 }
 
 } // namespace App

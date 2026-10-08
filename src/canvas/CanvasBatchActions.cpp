@@ -97,7 +97,7 @@ void CanvasWidget::showBatchPrepareMenu(const std::shared_ptr<Canvas::NodeEntity
         });
         slot->addAction("Load view image...", [this, &state, key] {
             const auto path =
-                QFileDialog::getOpenFileName(this, "View image", {}, "Images (*.png *.jpg *.jpeg *.webp)");
+                QFileDialog::getOpenFileName(this, "View image", Services::StoragePaths::directory(Services::StoragePaths::Category::Images), "Images (*.png *.jpg *.jpeg *.webp)");
             if (!path.isEmpty())
                 state.activeViews.setView(key, path);
         });
@@ -166,7 +166,7 @@ void CanvasWidget::showBatchPrepareMenu(const std::shared_ptr<Canvas::NodeEntity
         for (const auto &p : state.packs)
             if (p.id == state.activePackId) {
                 const auto path =
-                    QFileDialog::getSaveFileName(this, "Export pack", p.name + ".zip", "ZIP (*.zip)");
+                    Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Zip, p.name + ".zip");
                 if (path.isEmpty())
                     return;
                 QString error;
@@ -266,6 +266,7 @@ void CanvasWidget::handleBatchPrepareMousePress(const std::shared_ptr<Canvas::No
     // Bake original collections before disconnecting; unresolved inputs stay connected.
     QRectF bakeBtn(nw - 130, contentY, 120, topBarH);
     if (bakeBtn.contains(localX, localY)) {
+        Commands::ChangeConnectionsCommand::Connections removed;
         const auto connections = m_scene.getConnectionsForNode(node->getId());
         for (const auto &c : connections) {
             if (c->getToNodeId() != node->getId())
@@ -306,11 +307,12 @@ void CanvasWidget::handleBatchPrepareMousePress(const std::shared_ptr<Canvas::No
                     if (!state.inputImages.contains(image))
                         state.inputImages.append(image);
                 }
-            if (resolved)
-                m_commandHistory.executeCommand(
-                    std::make_unique<Commands::DeleteConnectionCommand>(&m_scene, c));
+            if (resolved) removed.push_back(c);
         }
-        m_commandHistory.executeCommand(std::make_unique<Commands::BatchPrepareSettingsCommand>(node, state));
+        auto command=std::make_unique<Commands::CompositeCommand>("Bake Inputs / Disconnect");
+        if(!removed.empty()) command->add(std::make_unique<Commands::ChangeConnectionsCommand>(&m_scene,std::move(removed)));
+        command->add(std::make_unique<Commands::BatchPrepareSettingsCommand>(node,state));
+        m_commandHistory.executeCommand(std::move(command));
         m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
         update();
         return;
@@ -327,7 +329,7 @@ void CanvasWidget::handleBatchPrepareMousePress(const std::shared_ptr<Canvas::No
     float btnH = 20.0f;
     QRectF uploadBtn(col1X + 6.0f, c1BodyY, (colW - 16.0f) * 0.5f, btnH);
     if (uploadBtn.contains(localX, localY)) {
-        QStringList files = QFileDialog::getOpenFileNames(this, "Select Images", "",
+        QStringList files = QFileDialog::getOpenFileNames(this, "Select Images", Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
                                                           "Image Files (*.png *.jpg *.jpeg *.webp)");
         if (!files.isEmpty()) {
             for (const auto &f : files) {

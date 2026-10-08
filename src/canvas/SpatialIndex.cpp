@@ -58,6 +58,19 @@ void SpatialIndex::remove(CanvasEntity* entity) {
 
 void SpatialIndex::update(CanvasEntity* entity) {
     if (!entity) return;
+    const auto cached = m_entityBoundsCache.find(entity->getId());
+    if (cached != m_entityBoundsCache.end()) {
+        int oldL, oldT, oldR, oldB, newL, newT, newR, newB;
+        const Rect bounds = entity->getBounds().normalized();
+        getCellRange(cached->second,oldL,oldT,oldR,oldB);
+        getCellRange(bounds,newL,newT,newR,newB);
+        if (oldL==newL && oldT==newT && oldR==newR && oldB==newB) {
+            // Most drag steps stay in the same cells. Queries read live geometry;
+            // retain memberships and update the cache used by later removal.
+            cached->second = bounds;
+            return;
+        }
+    }
     remove(entity);
     insert(entity);
 }

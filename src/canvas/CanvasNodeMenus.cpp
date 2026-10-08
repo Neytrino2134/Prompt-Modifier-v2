@@ -6,7 +6,7 @@ void CanvasWidget::showModelSelectionMenu(const std::shared_ptr<Canvas::NodeEnti
                                           const QPoint &screenPos) {
     if (!node)
         return;
-    QMenu menu(this);
+    GlassMenu menu(this);
     menu.setStyleSheet("QMenu {"
                        "  background-color: #0f172a;"
                        "  color: #f8fafc;"
@@ -46,6 +46,13 @@ void CanvasWidget::showModelSelectionMenu(const std::shared_ptr<Canvas::NodeEnti
         });
     }
 
+    const auto glassMenu = [this](QMenu* surface) {
+        surface->setAttribute(Qt::WA_TranslucentBackground);
+        surface->setStyleSheet(surface->styleSheet() + " QMenu { background: transparent; }");
+        applyGlassSurface(surface, 6.0f);
+    };
+    glassMenu(&menu);
+    for (auto* child : menu.findChildren<QMenu*>()) glassMenu(child);
     menu.exec(mapToGlobal(screenPos));
 }
 
@@ -53,7 +60,7 @@ void CanvasWidget::showAspectRatioMenu(const std::shared_ptr<Canvas::NodeEntity>
                                        const QPoint &screenPos) {
     if (!node)
         return;
-    QMenu menu(this);
+    GlassMenu menu(this);
     menu.setStyleSheet("QMenu {"
                        "  background-color: #0f172a;"
                        "  color: #f8fafc;"
@@ -92,13 +99,20 @@ void CanvasWidget::showAspectRatioMenu(const std::shared_ptr<Canvas::NodeEntity>
         });
     }
 
+    const auto glassMenu = [this](QMenu* surface) {
+        surface->setAttribute(Qt::WA_TranslucentBackground);
+        surface->setStyleSheet(surface->styleSheet() + " QMenu { background: transparent; }");
+        applyGlassSurface(surface, 6.0f);
+    };
+    glassMenu(&menu);
+    for (auto* child : menu.findChildren<QMenu*>()) glassMenu(child);
     menu.exec(mapToGlobal(screenPos));
 }
 
 void CanvasWidget::showQualityMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos) {
     if (!node)
         return;
-    QMenu menu(this);
+    GlassMenu menu(this);
     menu.setStyleSheet("QMenu {"
                        "  background-color: #0f172a;"
                        "  color: #f8fafc;"
@@ -138,7 +152,8 @@ void CanvasWidget::showQualityMenu(const std::shared_ptr<Canvas::NodeEntity> &no
     }
 
     menu.addSeparator();
-    QMenu *fmtSub = menu.addMenu("Output Format");
+    QMenu *fmtSub = new GlassMenu("Output Format", &menu);
+    menu.addMenu(fmtSub);
     fmtSub->setStyleSheet(menu.styleSheet());
     QStringList fmts = {"PNG", "JPEG", "WebP"};
     std::string curF = node->getOutputFormat();
@@ -158,13 +173,20 @@ void CanvasWidget::showQualityMenu(const std::shared_ptr<Canvas::NodeEntity> &no
         });
     }
 
+    const auto glassMenu = [this](QMenu* surface) {
+        surface->setAttribute(Qt::WA_TranslucentBackground);
+        surface->setStyleSheet(surface->styleSheet() + " QMenu { background: transparent; }");
+        applyGlassSurface(surface, 6.0f);
+    };
+    glassMenu(&menu);
+    for (auto* child : menu.findChildren<QMenu*>()) glassMenu(child);
     menu.exec(mapToGlobal(screenPos));
 }
 
 void CanvasWidget::showFormatMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos) {
     if (!node)
         return;
-    QMenu menu(this);
+    GlassMenu menu(this);
     menu.setStyleSheet("QMenu { background-color: #0f172a; color: #f8fafc; border: 1px solid #334155; "
                        "border-radius: 6px; padding: 4px; font-size: 13px; }"
                        "QMenu::item { padding: 6px 20px 6px 12px; border-radius: 4px; margin: 1px 2px; }"
@@ -186,6 +208,13 @@ void CanvasWidget::showFormatMenu(const std::shared_ptr<Canvas::NodeEntity> &nod
             emit statusMessageChanged("Selected Output Format: " + f);
         });
     }
+    const auto glassMenu = [this](QMenu* surface) {
+        surface->setAttribute(Qt::WA_TranslucentBackground);
+        surface->setStyleSheet(surface->styleSheet() + " QMenu { background: transparent; }");
+        applyGlassSurface(surface, 6.0f);
+    };
+    glassMenu(&menu);
+    for (auto* child : menu.findChildren<QMenu*>()) glassMenu(child);
     menu.exec(mapToGlobal(screenPos));
 }
 
@@ -222,7 +251,7 @@ void CanvasWidget::showLibraryDropdownMenu(const std::shared_ptr<Canvas::NodeEnt
     if (!node)
         return;
 
-    QMenu menu(this);
+    GlassMenu menu(this);
     menu.setStyleSheet("QMenu { background-color: #1a1e27; color: #d0d4dc; border: 1px solid #333842; "
                        "font-size: 12px; padding: 4px; }"
                        "QMenu::item { padding: 6px 20px 6px 10px; border-radius: 4px; }"
@@ -261,7 +290,8 @@ void CanvasWidget::showLibraryDropdownMenu(const std::shared_ptr<Canvas::NodeEnt
 
         for (const auto &item : childItems) {
             if (item.folder) {
-                QMenu *sub = parentMenu->addMenu("📁 " + item.name);
+                QMenu *sub = new GlassMenu("📁 " + item.name, parentMenu);
+    parentMenu->addMenu(sub);
                 sub->setStyleSheet(parentMenu->styleSheet());
                 buildMenuLevel(sub, item.id);
             } else {
@@ -282,6 +312,13 @@ void CanvasWidget::showLibraryDropdownMenu(const std::shared_ptr<Canvas::NodeEnt
     menu.addSeparator();
     menu.addAction("📚 Open Full Library Manager...", [this, node]() { openPromptLibrary(node); });
 
+    const auto glassMenu = [this](QMenu* surface) {
+        surface->setAttribute(Qt::WA_TranslucentBackground);
+        surface->setStyleSheet(surface->styleSheet() + " QMenu { background: transparent; }");
+        applyGlassSurface(surface, 6.0f);
+    };
+    glassMenu(&menu);
+    for (auto* child : menu.findChildren<QMenu*>()) glassMenu(child);
     menu.exec(mapToGlobal(screenPos));
 }
 
@@ -289,7 +326,7 @@ void CanvasWidget::showProviderMenu(const std::shared_ptr<Canvas::NodeEntity> &n
                                     const QPoint &screenPos) {
     if (!node)
         return;
-    QMenu menu(this);
+    GlassMenu menu(this);
     menu.setStyleSheet("QMenu { background-color: #1a1e27; color: #d0d4dc; border: 1px solid #333842; "
                        "font-size: 13px; padding: 4px; }"
                        "QMenu::item { padding: 6px 24px 6px 12px; border-radius: 4px; }"
@@ -317,6 +354,13 @@ void CanvasWidget::showProviderMenu(const std::shared_ptr<Canvas::NodeEntity> &n
     menu.addAction("Configure Comfy workflow and bindings...",
                    [this, node]() { openComfyWorkflowModalForNode(node); });
 
+    const auto glassMenu = [this](QMenu* surface) {
+        surface->setAttribute(Qt::WA_TranslucentBackground);
+        surface->setStyleSheet(surface->styleSheet() + " QMenu { background: transparent; }");
+        applyGlassSurface(surface, 6.0f);
+    };
+    glassMenu(&menu);
+    for (auto* child : menu.findChildren<QMenu*>()) glassMenu(child);
     menu.exec(mapToGlobal(screenPos));
 }
 
@@ -364,7 +408,7 @@ void CanvasWidget::spawnNode(Canvas::NodeKind kind, const Canvas::Point2D &world
 }
 
 void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2D &worldPos) {
-    QMenu menu(this);
+    GlassMenu menu(this);
     menu.setStyleSheet("QMenu { background-color: #1a1e27; color: #d0d4dc; border: 1px solid #333842; "
                        "font-size: 13px; padding: 4px; }"
                        "QMenu::item { padding: 6px 24px 6px 12px; border-radius: 4px; }"
@@ -375,6 +419,12 @@ void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2
     auto hitNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
 
     if (hitNode) {
+        menu.addAction(hitNode->isHeaderHidden()?"Show Panel (H)":"Hide Panel (H)",[this,hitNode]{
+            finishInNodeTextEdit();
+            m_commandHistory.executeCommand(std::make_unique<Commands::SetNodeHeaderHiddenCommand>(&m_scene,hitNode,!hitNode->isHeaderHidden()));
+            update();
+        });
+        menu.addSeparator();
         float localX = worldPos.x - hitNode->getBounds().x;
         float localY = worldPos.y - hitNode->getBounds().y;
         auto hitField = Canvas::NodeLayout::hitTestTextField(*hitNode, QPointF(localX, localY));
@@ -437,7 +487,8 @@ void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2
     menu.addAction("⚡ Quick Search Node... (Tab / Shift+A)",
                    [this, screenPos, worldPos]() { emit quickSearchRequested(screenPos, worldPos); });
 
-    QMenu *addNodeMenu = menu.addMenu("➕ Add Node Category");
+    QMenu *addNodeMenu = new GlassMenu("➕ Add Node Category", &menu);
+    menu.addMenu(addNodeMenu);
     addNodeMenu->setStyleSheet(menu.styleSheet());
 
     addNodeMenu->addAction("⚡ AI Image Editor",
@@ -445,7 +496,8 @@ void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2
     addNodeMenu->addSeparator();
 
     // Input
-    QMenu *inSub = addNodeMenu->addMenu("📥 Input Nodes");
+    QMenu *inSub = new GlassMenu("📥 Input Nodes", addNodeMenu);
+    addNodeMenu->addMenu(inSub);
     inSub->setStyleSheet(menu.styleSheet());
     inSub->addAction("📝 Text Input (T)",
                      [this, worldPos]() { spawnNode(Canvas::NodeKind::TextInput, worldPos); });
@@ -459,7 +511,8 @@ void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2
                      [this, worldPos]() { spawnNode(Canvas::NodeKind::PromptSequenceEditor, worldPos); });
 
     // Processing
-    QMenu *procSub = addNodeMenu->addMenu("⚡ Processing & Analysis");
+    QMenu *procSub = new GlassMenu("⚡ Processing & Analysis", addNodeMenu);
+    addNodeMenu->addMenu(procSub);
     procSub->setStyleSheet(menu.styleSheet());
     procSub->addAction("⚙️ Prompt Processor",
                        [this, worldPos]() { spawnNode(Canvas::NodeKind::PromptProcessor, worldPos); });
@@ -473,7 +526,8 @@ void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2
                        [this, worldPos]() { spawnNode(Canvas::NodeKind::PromptSanitizer, worldPos); });
 
     // Character
-    QMenu *charSub = addNodeMenu->addMenu("👤 Character Studio");
+    QMenu *charSub = new GlassMenu("👤 Character Studio", addNodeMenu);
+    addNodeMenu->addMenu(charSub);
     charSub->setStyleSheet(menu.styleSheet());
     charSub->addAction("👤 Character Card",
                        [this, worldPos]() { spawnNode(Canvas::NodeKind::CharacterCard, worldPos); });
@@ -485,7 +539,8 @@ void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2
                        [this, worldPos]() { spawnNode(Canvas::NodeKind::PoseCreator, worldPos); });
 
     // Output
-    QMenu *outSub = addNodeMenu->addMenu("🎨 Output & Generation");
+    QMenu *outSub = new GlassMenu("🎨 Output & Generation", addNodeMenu);
+    addNodeMenu->addMenu(outSub);
     outSub->setStyleSheet(menu.styleSheet());
     outSub->addAction("🎨 Image Output",
                       [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageOutput, worldPos); });
@@ -495,7 +550,8 @@ void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2
                       [this, worldPos]() { spawnNode(Canvas::NodeKind::ImageSequenceGenerator, worldPos); });
 
     // AI & Advanced Tools
-    QMenu *aiSub = addNodeMenu->addMenu("🤖 AI & Creative Tools");
+    QMenu *aiSub = new GlassMenu("🤖 AI & Creative Tools", addNodeMenu);
+    addNodeMenu->addMenu(aiSub);
     aiSub->setStyleSheet(menu.styleSheet());
     aiSub->addAction("🌐 Translator",
                      [this, worldPos]() { spawnNode(Canvas::NodeKind::Translator, worldPos); });
@@ -528,6 +584,13 @@ void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2
     menu.addAction("🔍 Frame View (F)", [this]() { frameSelectionOrAll(); });
     menu.addAction("⚡ Spawn 500 Benchmark Items", [this]() { spawnBenchmarkGrid(500); });
 
+    const auto glassMenu = [this](QMenu* surface) {
+        surface->setAttribute(Qt::WA_TranslucentBackground);
+        surface->setStyleSheet(surface->styleSheet() + " QMenu { background: transparent; }");
+        applyGlassSurface(surface, 6.0f);
+    };
+    glassMenu(&menu);
+    for (auto* child : menu.findChildren<QMenu*>()) glassMenu(child);
     menu.exec(mapToGlobal(screenPos));
 }
 

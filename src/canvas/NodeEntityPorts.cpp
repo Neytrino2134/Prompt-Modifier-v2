@@ -63,23 +63,26 @@ const NodePort *NodeEntity::findPort(const std::string &portId) const {
 }
 
 void NodeEntity::updatePortLayout() {
+    const float headerHeight=getHeaderHeight();
+    const float inset=m_kind==NodeKind::RerouteDot?0.f:NodeVisualGeometry::frameInset;
+    const float left=inset, right=m_bounds.width-inset;
     if (m_kind == NodeKind::RerouteDot) {
         // Minimal dot socket centered
         if (!m_inputPorts.empty()) {
-            m_inputPorts[0].localPos = DirectX::XMFLOAT2(0.0f, m_bounds.height * 0.5f);
+            m_inputPorts[0].localPos = DirectX::XMFLOAT2(left, m_bounds.height * 0.5f);
         }
         if (!m_outputPorts.empty()) {
-            m_outputPorts[0].localPos = DirectX::XMFLOAT2(m_bounds.width, m_bounds.height * 0.5f);
+            m_outputPorts[0].localPos = DirectX::XMFLOAT2(right, m_bounds.height * 0.5f);
         }
         return;
     }
 
     if (m_isCollapsed) {
         for (size_t i = 0; i < m_inputPorts.size(); ++i) {
-            m_inputPorts[i].localPos = DirectX::XMFLOAT2(0.0f, m_headerHeight * 0.5f);
+            m_inputPorts[i].localPos = DirectX::XMFLOAT2(left, m_bounds.height * 0.5f);
         }
         for (size_t i = 0; i < m_outputPorts.size(); ++i) {
-            m_outputPorts[i].localPos = DirectX::XMFLOAT2(m_bounds.width, m_headerHeight * 0.5f);
+            m_outputPorts[i].localPos = DirectX::XMFLOAT2(right, m_bounds.height * 0.5f);
         }
         return;
     }
@@ -87,26 +90,26 @@ void NodeEntity::updatePortLayout() {
     // Input ports aligned on the left edge
     if (m_inputPorts.size() == 1) {
         m_inputPorts[0].localPos =
-            DirectX::XMFLOAT2(0.0f, m_headerHeight + (m_bounds.height - m_headerHeight) * 0.5f);
+            DirectX::XMFLOAT2(left, headerHeight + (m_bounds.height - headerHeight) * 0.5f);
     } else if (m_inputPorts.size() > 1) {
-        float availableH = m_bounds.height - m_headerHeight - 24.0f;
+        float availableH = m_bounds.height - headerHeight - 24.0f;
         float step = availableH / static_cast<float>(m_inputPorts.size() - 1);
         for (size_t i = 0; i < m_inputPorts.size(); ++i) {
-            float py = m_headerHeight + 12.0f + i * step;
-            m_inputPorts[i].localPos = DirectX::XMFLOAT2(0.0f, py);
+            float py = headerHeight + 12.0f + i * step;
+            m_inputPorts[i].localPos = DirectX::XMFLOAT2(left, py);
         }
     }
 
     // Output ports aligned on the right edge
     if (m_outputPorts.size() == 1) {
         m_outputPorts[0].localPos =
-            DirectX::XMFLOAT2(m_bounds.width, m_headerHeight + (m_bounds.height - m_headerHeight) * 0.5f);
+            DirectX::XMFLOAT2(right, headerHeight + (m_bounds.height - headerHeight) * 0.5f);
     } else if (m_outputPorts.size() > 1) {
-        float availableH = m_bounds.height - m_headerHeight - 24.0f;
+        float availableH = m_bounds.height - headerHeight - 24.0f;
         float step = availableH / static_cast<float>(m_outputPorts.size() - 1);
         for (size_t i = 0; i < m_outputPorts.size(); ++i) {
-            float py = m_headerHeight + 12.0f + i * step;
-            m_outputPorts[i].localPos = DirectX::XMFLOAT2(m_bounds.width, py);
+            float py = headerHeight + 12.0f + i * step;
+            m_outputPorts[i].localPos = DirectX::XMFLOAT2(right, py);
         }
     }
 }

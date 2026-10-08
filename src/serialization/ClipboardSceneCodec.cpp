@@ -80,6 +80,7 @@ SceneSerializer::pasteFromByteArray(const QByteArray &data, Canvas::CanvasScene 
                     node->setAutoDownload(entObj["autoDownload"].toBool(false));
                     node->setBatchApiMode(entObj["batchApiMode"].toBool(false));
                     node->setCollapsed(entObj["collapsed"].toBool(false));
+                    node->setHeaderHidden(entObj["headerHidden"].toBool(false));
                     node->setPinned(entObj["pinned"].toBool(false));
                     node->setZOrder(zOrder);
                     if (entObj.contains("subtitle"))

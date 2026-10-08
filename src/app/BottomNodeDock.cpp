@@ -203,7 +203,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     m_topPillWidget->setAttribute(Qt::WA_StyledBackground, true);
     m_topPillWidget->setStyleSheet(
         "QWidget#TopPillWidget {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #182232, stop:1 #101724);"
+        "  background: transparent;"
         "  border: 1px solid #28364c;"
         "  border-radius: 7px;"
         "}"
@@ -356,7 +356,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     m_mainDockWidget->setAttribute(Qt::WA_StyledBackground, true);
     m_mainDockWidget->setStyleSheet(
         "QWidget#MainDockWidget {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #151e2d, stop:0.5 #101723, stop:1 #0c121c);"
+        "  background: transparent;"
         "  border: 1px solid #263348;"
         "  border-radius: 10px;"
         "}"

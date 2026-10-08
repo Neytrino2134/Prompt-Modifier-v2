@@ -1,4 +1,7 @@
+#include "HeaderActionRow.h"
+#include "services/StoragePaths.h"
 #include "MainWindow.h"
+#include "ImageEditorModal.h"
 #include "ImageEditorSettingsDialog.h"
 #include "../rendering/NodeUiRenderer.h"
 #include "../canvas/EditorCanvasPaging.h"
@@ -7,6 +10,15 @@
 #include "SettingsDialog.h"
 #include "HistoryModal.h"
 #include "CatalogModal.h"
+#include "PromptLibraryDialog.h"
+#include <QEventLoop>
+#include <QTimer>
+#include <QScrollBar>
+#include <QSettings>
+#include <QStyleOptionButton>
+#include "rendering/NodeAppearance.h"
+#include <QSlider>
+#include <cmath>
 #include "TaskQueueModal.h"
 #include "StatisticsModal.h"
 #include "WelcomeScreenDialog.h"
@@ -25,6 +37,10 @@
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QApplication>
+#include <QClipboard>
+#include <QMimeData>
+#include <QScopeGuard>
+#include "../pixflow/capture/CaptureOverlayWidget.h"
 #include <QStyleFactory>
 #include <QStandardPaths>
 #include <QDir>
@@ -112,7 +128,7 @@ QByteArray MainWindow::serializeWorkspace() const {
             data = Serialization::SceneSerializer::serializeToByteArray(empty, camera);
         }
         tabs.append(QJsonObject{
-            {"id", tab.id}, {"name", it->second.name}, {"canvas", QJsonDocument::fromJson(data).object()}});
+            {"id", tab.id}, {"name", it->second.name}, {"filePath",it->second.filePath}, {"canvas", QJsonDocument::fromJson(data).object()}});
     }
     return QJsonDocument(QJsonObject{{"format", "PromptModifier2.Project"},
                                      {"version", 1},
@@ -182,9 +198,182 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
     };
     if (!m_canvasWidget->rendererReady())
         return fail("Direct3D 11 initialization failed.");
+    if (!m_canvasWidget->verifyUndoRedoInteractions(error)) return false;
+    const bool savedGlass = m_canvasWidget->isGlassEnabled();
+    struct RestoreStyle { UI::CanvasWidget* canvas; bool enabled; ~RestoreStyle() { canvas->setGlassEnabled(enabled); } } restore{m_canvasWidget,savedGlass};
+    auto settleFrames = [](int ms) { QEventLoop loop; QTimer::singleShot(ms,&loop,&QEventLoop::quit); loop.exec(); };
+    m_canvasWidget->setGlassEnabled(true);
+    settleFrames(600);
+    for (QWidget* surface : {static_cast<QWidget*>(m_appHeader), static_cast<QWidget*>(m_leftToolsPanel), static_cast<QWidget*>(m_viewControlsBar),
+                             m_bottomNodeDock->getMainDockWidget(), m_bottomNodeDock->getTopPillWidget()}) {
+        auto* glass = dynamic_cast<UI::GlassSurfaceEffect*>(surface->graphicsEffect());
+        if (!glass || (surface->isVisible() && !glass->hasBackdrop()))
+            return fail("Qt panel did not receive its Direct3D glass backdrop.");
+    }
+    if (m_canvasWidget->geometry().top() != m_canvasWidget->geometry().left() ||
+        m_appHeader->parentWidget() != m_canvasWidget || m_appHeader->pos() != QPoint(0,0))
+        return fail("Canvas does not extend beneath the glass header.");
+    auto* headerGlass = dynamic_cast<UI::GlassSurfaceEffect*>(m_appHeader->graphicsEffect());
+    if (!headerGlass || headerGlass->cornerRadius != 0.0f || !m_appHeader->property("glassBorderless").toBool())
+        return fail("Header glass has an extra rounded frame.");
+    const auto* fpsLabel = m_appHeader->findChild<QLabel*>("canvasFpsDisplay");
+    if (!fpsLabel || m_canvasWidget->getCurrentFps() < 0 ||
+        fpsLabel->text() != QString("%1 FPS").arg(qRound(m_canvasWidget->getCurrentFps())))
+        return fail(QString("Header FPS mismatch: value=%1 label=%2 visible=%3 minimized=%4").arg(m_canvasWidget->getCurrentFps()).arg(fpsLabel ? fpsLabel->text() : "missing").arg(m_canvasWidget->isVisible()).arg(isMinimized()));
+    if (m_canvasWidget->glassReadbackBytes()==0 || fpsLabel->toolTip().isEmpty())
+        return fail("Glass staging capture or FPS diagnostics missing.");
+    qInfo("Glass: %.1f FPS, worst %.2f ms, capture %.2f ms, %llu bytes/frame",m_canvasWidget->getCurrentFps(),m_canvasWidget->worstFrameTimeMs(),m_canvasWidget->glassCaptureTimeMs(),static_cast<unsigned long long>(m_canvasWidget->glassReadbackBytes()));
+    m_canvasWidget->setGlassEnabled(false);
+    settleFrames(600);
+    if (m_canvasWidget->glassReadbackBytes()!=0 || m_canvasWidget->glassCaptureTimeMs()!=0 || headerGlass->isEnabled() || headerGlass->hasBackdrop())
+        return fail("Flat mode still runs GPU readback/effects.");
+    qInfo("Flat: %.1f FPS, worst %.2f ms, capture %.2f ms",m_canvasWidget->getCurrentFps(),m_canvasWidget->worstFrameTimeMs(),m_canvasWidget->glassCaptureTimeMs());
+    UI::SettingsDialog preferences(this);
+    auto* styles=preferences.findChild<QComboBox*>("panelStyleCombo");
+    if (!styles || styles->count()!=2 || styles->itemData(0)!="flat" || styles->itemData(1)!="glass")
+        return fail("Appearance mode selector missing.");
+    {
+        QSettings appearanceSettings("PromptModifier2","PromptModifierApp");
+        struct RestorePreferences {
+            QSettings& settings;QMap<QString,QVariant> values;bool glow,filled,glass;UI::CanvasWidget* canvas;int size=Canvas::NodeVisualGeometry::buttonSize;float controlRadius=Canvas::NodeVisualGeometry::controlRadius,frameRadius=Canvas::NodeVisualGeometry::frameRadius;
+            ~RestorePreferences(){settings.clear();for(auto i=values.begin();i!=values.end();++i)settings.setValue(i.key(),i.value());settings.sync();Rendering::NodeAppearance::glowEnabled=glow;Rendering::NodeAppearance::filledIcons=filled;canvas->setGlassEnabled(glass);Canvas::NodeVisualGeometry::buttonSize=size;Canvas::NodeVisualGeometry::controlRadius=controlRadius;Canvas::NodeVisualGeometry::frameRadius=frameRadius;for(const auto& [id,entity]:canvas->getScene().getAllEntities())if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity))node->updatePortLayout();}
+        } restorePreferences{appearanceSettings,{},Rendering::NodeAppearance::glowEnabled,Rendering::NodeAppearance::filledIcons,m_canvasWidget->isGlassEnabled(),m_canvasWidget};
+        for(const auto& key:appearanceSettings.allKeys())restorePreferences.values.insert(key,appearanceSettings.value(key));
+        auto* glow=preferences.findChild<QCheckBox*>("nodeGlowEnabled");
+        auto* icons=preferences.findChild<QComboBox*>("nodeIconStyleCombo");
+        if(!glow || !icons || icons->count()!=2)return fail("Live appearance controls missing.");
+        preferences.findChild<QTabWidget*>()->setCurrentIndex(1);preferences.show();glow->setChecked(true);settleFrames(20);
+        QStyleOptionButton checkOption;checkOption.initFrom(glow);checkOption.state|=QStyle::State_On;
+        const auto indicator=glow->style()->subElementRect(QStyle::SE_CheckBoxIndicator,&checkOption,glow);
+        const auto checkedImage=glow->grab().toImage();int tickPixels=0,cyanPixels=0;
+        for(int y=indicator.top()+3;y<indicator.bottom()-2;++y)for(int x=indicator.left()+3;x<indicator.right()-2;++x) {
+            const auto color=checkedImage.pixelColor(x,y);
+            if(color.blue()<120)++tickPixels;else if(color.green()>150 && color.blue()>150)++cyanPixels;
+        }
+        preferences.hide();
+        if(tickPixels<3 || cyanPixels<3)return fail("Checked checkbox has no visible tick.");
+        glow->setChecked(true);glow->setChecked(false);icons->setCurrentIndex(1);
+        if(Rendering::NodeAppearance::glowEnabled || !Rendering::NodeAppearance::filledIcons || appearanceSettings.value("interface/node_glow").toBool() || appearanceSettings.value("interface/node_icon_style")!="filled")return fail("Appearance preferences did not apply immediately.");
+        UI::SettingsDialog reopened(this);
+        if(reopened.findChild<QCheckBox*>("nodeGlowEnabled")->isChecked() || reopened.findChild<QComboBox*>("nodeIconStyleCombo")->currentIndex()!=1)return fail("Appearance preferences did not persist.");
+        if(QImage(":/icons/checkbox-check.svg").isNull())return fail("Checkbox tick asset missing.");
+        auto* sizes=preferences.findChild<QComboBox*>("nodeButtonSizeCombo");
+        auto* corners=preferences.findChild<QComboBox*>("nodeButtonRadiusCombo");
+        auto* frames=preferences.findChild<QComboBox*>("nodeFrameRadiusCombo");
+        if(!sizes || sizes->count()!=3 || !corners || corners->count()!=4 || !frames || frames->count()!=4)return fail("Node geometry options missing");
+        sizes->setCurrentIndex(2);corners->setCurrentIndex(0);frames->setCurrentIndex(3);
+        if(Canvas::NodeVisualGeometry::buttonSize!=18 || Canvas::NodeVisualGeometry::controlRadius!=0 || Canvas::NodeVisualGeometry::frameRadius!=22)return fail("Node geometry options did not apply live");
+        UI::SettingsDialog geometryReopened(this);
+        if(geometryReopened.findChild<QComboBox*>("nodeButtonSizeCombo")->currentData()!=18 || geometryReopened.findChild<QComboBox*>("nodeFrameRadiusCombo")->currentData()!=22)return fail("Node geometry options did not persist");
+
+    }
+    UI::GlassMenu flatMenu;
+    flatMenu.setStyleSheet("QMenu { background: transparent; }");
+    m_canvasWidget->applyGlassSurface(&flatMenu);
+    flatMenu.resize(120,100); flatMenu.show(); settleFrames(30);
+    if (flatMenu.grab().toImage().pixelColor(60,80).alpha()!=255)
+        return fail("New menu in flat mode remains transparent.");
+    flatMenu.hide();
+    m_canvasWidget->setGlassEnabled(true);
+    settleFrames(30);
+    UI::CatalogModal catalog(this);
+    UI::PromptLibraryDialog library(QString(),[](QString){},this);
+    for(QDialog* dialog:{static_cast<QDialog*>(&catalog),static_cast<QDialog*>(&library)})
+        if(!dialog->windowFlags().testFlag(Qt::FramelessWindowHint) || !dialog->findChild<QWidget*>("DialogTitleBar"))
+            return fail("Catalog/library custom title bar missing.");
+    auto* tabs=catalog.findChild<QTabWidget*>();
+    auto* next=catalog.findChild<QPushButton*>("nextCatalogTab");
+    auto* previous=catalog.findChild<QPushButton*>("previousCatalogTab");
+    if(!tabs || !next || !previous || next->width()<40 || previous->width()<40) return fail("Catalog tab arrows missing.");
+    next->click();
+    if(tabs->currentIndex()!=1 || !previous->isEnabled()) return fail("Catalog tab navigation failed.");
+    previous->click();
+    m_quickSearchOverlay->showAt(mapToGlobal(QPoint(100,160)),{0,0});
+    QEventLoop settle;
+    QTimer::singleShot(80,&settle,&QEventLoop::quit); settle.exec();
+    auto* results=m_quickSearchOverlay->findChild<QListWidget*>("quickSearchResults");
+    if(m_quickSearchOverlay->size()!=QSize(320,480)) return fail("Quick search must stay 320 x 480.");
+    if(!results || results->count()<20 || results->verticalScrollBar()->maximum()<=0 ||
+        results->horizontalScrollBar()->maximum()!=0 || results->viewMode()!=QListView::ListMode ||
+        results->horizontalScrollBarPolicy()!=Qt::ScrollBarAlwaysOff || results->verticalScrollBarPolicy()!=Qt::ScrollBarAlwaysOff)
+        return fail("Quick search must be a vertical list with hidden scrollbars.");
+    if(results->visualItemRect(results->item(0)).height()<=56)
+        return fail("Quick search descriptions must wrap into multiple lines.");
+    auto* search=m_quickSearchOverlay->findChild<QLineEdit*>();
+    if(!search) return fail("Quick search input missing.");
+    search->setText("ComfyUI Workflow");
+    if(results->count()!=1 || m_quickSearchOverlay->size()!=QSize(320,480))
+        return fail("Filtering resized the fixed quick search window.");
+    search->clear();
+    settleFrames(30);
+    results->scrollToItem(results->item(results->count()-1));
+    if(results->verticalScrollBar()->value()<=0) return fail("Quick search vertical scrolling failed.");
+    auto* dragHeader=m_quickSearchOverlay->findChild<QLabel*>("quickSearchDragHeader");
+    if(!dragHeader) return fail("Quick search drag header missing.");
+    const QPoint beforeMove=m_quickSearchOverlay->pos();
+    const QPoint start=dragHeader->mapToGlobal(QPoint(12,8));
+    QMouseEvent press(QEvent::MouseButtonPress,QPointF(12,8),QPointF(start),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+    QApplication::sendEvent(dragHeader,&press);
+    QMouseEvent motion(QEvent::MouseMove,QPointF(12,8),QPointF(start-QPoint(20,20)),Qt::NoButton,Qt::LeftButton,Qt::NoModifier);
+    QApplication::sendEvent(dragHeader,&motion);
+    QMouseEvent release(QEvent::MouseButtonRelease,QPointF(12,8),QPointF(start-QPoint(20,20)),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
+    QApplication::sendEvent(dragHeader,&release);
+    if(m_quickSearchOverlay->pos()==beforeMove) return fail("Quick search title drag did not move the popup.");
+    m_quickSearchOverlay->close();
+    // Test the capture completion path with synthetic pixels, leaving the user's
+    // clipboard and desktop untouched by the smoke test.
+    {
+        auto backup=std::make_unique<QMimeData>();
+        if(const auto* clipboardBefore=QApplication::clipboard()->mimeData())
+            for(const auto& format:clipboardBefore->formats()) backup->setData(format,clipboardBefore->data(format));
+        const auto restoreClipboard=qScopeGuard([&]{QApplication::clipboard()->setMimeData(backup.release());});
+        QImage screenshot(80,60,QImage::Format_ARGB32); screenshot.fill(QColor(20,80,150));
+        auto& captureScene=m_canvasWidget->getScene();
+        const auto count=captureScene.getAllEntities().size();
+        hide();
+        const bool copiedQuietly=addCapturedImage(screenshot,false);
+        QCoreApplication::sendPostedEvents(QCoreApplication::instance(),Services::Notifications::eventType());
+        const bool remainedHidden=!isVisible();
+        show();
+        if(!copiedQuietly || !remainedHidden || captureScene.getAllEntities().size()!=count)
+            return fail("Clipboard-only screenshot restored the app or inserted a node.");
+        if(!addCapturedImage(screenshot) || captureScene.getAllEntities().size()!=count+1)
+            return fail("Screenshot was not added to the canvas.");
+        bool found=false;
+        for(const auto& [id,entity]:captureScene.getAllEntities()) {
+            auto viewer=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
+            if(viewer && viewer->getKind()==Canvas::NodeKind::ImageViewer && viewer->getTitle()=="Скриншот области") {
+                const QImage saved(QString::fromStdString(viewer->getImagePathA()));
+                found=saved.size()==screenshot.size() && saved.pixelColor(0,0)==screenshot.pixelColor(0,0);
+            }
+        }
+        if(!found || QApplication::clipboard()->image().size()!=screenshot.size() || m_standaloneEditor)
+            return fail("Screenshot viewer/original clipboard route failed or opened an editor.");
+        m_canvasWidget->getCommandHistory().undo();
+        if(captureScene.getAllEntities().size()!=count) return fail("Screenshot insertion cannot be undone.");
+        auto* settingsButton=m_appHeader->findChild<QPushButton*>("settingsButton");
+        auto* editorButton=m_appHeader->findChild<QPushButton*>("openImageEditorButton");
+        auto* captureButton=m_appHeader->findChild<QPushButton*>("screenCaptureButton");
+        if(!settingsButton || !editorButton || !captureButton || editorButton->text().isEmpty() || captureButton->text().isEmpty()
+           || settingsButton->geometry().right()>=editorButton->x() || editorButton->geometry().right()>=captureButton->x())
+            return fail("Labeled capture/editor header buttons are not to the right of settings.");
+#ifdef _WIN32
+        MSG hotkey{}; hotkey.message=WM_HOTKEY; hotkey.wParam=CaptureHotkeyId; qintptr result=0;
+        if(!nativeEvent("windows_generic_MSG",&hotkey,&result)) return fail("Global screenshot hotkey message not handled.");
+        if(!isVisible())return fail("Region screenshot hid Prompt Modifier.");
+        QApplication::processEvents();
+        if(!m_regionCaptureInProgress || !m_regionCapture) return fail("Hotkey did not start header capture.");
+        emit m_regionCapture->captureCancelled();
+        if(m_regionCaptureInProgress || !isVisible()) return fail("Cancelled capture did not restore app windows.");
+#endif
+
+    }
     const QString original = m_activeTabId;
     auto node = Canvas::NodeFactory::createImageEditorNode(m_canvasWidget->getScene().generateId(), 20, 30);
     node->setEditorOutputImages({"fixture-frame.png"});
+    // Resize through the base interface, as undo/restore code can do.
+    std::shared_ptr<Canvas::CanvasEntity> resizedEntity = node;
+    resizedEntity->setSize(640, 900);
     m_canvasWidget->getScene().addEntity(node);
     onTabAdded();
     onTabAdded();
@@ -198,6 +387,24 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         std::dynamic_pointer_cast<Canvas::NodeEntity>(m_canvasWidget->getScene().getEntity(node->getId()));
     if (!restored || restored->getEditorOutputImages().size() != 1)
         return fail("Editor frame lost in project reload.");
+    if (restored->getBounds().width != 640 || restored->getBounds().height != 900)
+        return fail("Saved node size was not restored.");
+    auto checkSockets = [&](const auto& ports, bool output) {
+        const auto& bounds = restored->getBounds();
+        for (size_t i = 0; i < ports.size(); ++i) {
+            const auto& port = ports[i];
+            const float header = restored->getHeaderHeight();
+            const float expectedY = ports.size() == 1 ? (header + bounds.height) * 0.5f
+                : header + 12 + float(i) * (bounds.height - header - 24) / float(ports.size() - 1);
+            const auto point = restored->getPortWorldPosition(port.id);
+            if (std::abs(point.x - (bounds.x + (output ? bounds.width-Canvas::NodeVisualGeometry::frameInset : Canvas::NodeVisualGeometry::frameInset))) > 0.01f ||
+                std::abs(point.y - (bounds.y + expectedY)) > 0.01f ||
+                restored->hitTestPort(point.x, point.y, 0) != restored->findPort(port.id)) return false;
+        }
+        return true;
+    };
+    if (!checkSockets(restored->getInputPorts(), false) || !checkSockets(restored->getOutputPorts(), true))
+        return fail("Restored sockets do not match saved node dimensions.");
     const auto before = serializeWorkspace();
     if (loadWorkspace("{\"format\":\"PromptModifier2.Project\",\"version\":1,\"tabs\":[{}]}"))
         return fail("Invalid project accepted.");
@@ -207,6 +414,82 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
     queue.refreshTasks();
     UI::HistoryModal history(this);
     UI::ImageEditorSettingsDialog editorSettings(restored, this);
+    UI::HelpModal help(this);
+    const auto captureDirectory=qEnvironmentVariable("PM_UI_CAPTURE");
+    if(!captureDirectory.isEmpty() && !QDir().mkpath(captureDirectory))return fail("Cannot create UI review directory.");
+    int dialogNumber=0;
+    for(QDialog* dialog:{static_cast<QDialog*>(&help),static_cast<QDialog*>(&preferences),static_cast<QDialog*>(&history),static_cast<QDialog*>(&queue),static_cast<QDialog*>(&catalog),static_cast<QDialog*>(&library),static_cast<QDialog*>(&editorSettings)}) {
+        if(!dialog->windowFlags().testFlag(Qt::FramelessWindowHint) || !dialog->findChild<QWidget*>("DialogTitleBar") || dialog->property("designSystem")!="midnight-cyan")return fail("Unified dialog design/chrome missing.");
+        auto* close=dialog->findChild<QPushButton*>("dialogClose");
+        if(!close || close->size()!=QSize(40,40) || close->icon().isNull() || close->cursor().shape()!=Qt::PointingHandCursor || close->property("role")!="danger")return fail("Dialog close action has inconsistent design.");
+        dialog->show();settleFrames(20);
+        const auto surface=dialog->grab();
+        const auto background=surface.toImage().pixelColor(qRound(dialog->width()*.5*surface.devicePixelRatio()),qRound((dialog->height()-6)*surface.devicePixelRatio()));
+        if(qAbs(background.red()-13)>3 || qAbs(background.green()-23)>3 || qAbs(background.blue()-37)>3)return fail("Dialog background lost its opaque design surface: "+dialog->windowTitle());
+        const auto titleSurface=dialog->findChild<QWidget*>("DialogTitleBar")->grab();
+        const auto titleBackground=titleSurface.toImage().pixelColor(qRound(5*titleSurface.devicePixelRatio()),qRound(30*titleSurface.devicePixelRatio()));
+        if(titleBackground!=background)return fail("Dialog title background differs from its outer frame: "+dialog->windowTitle());
+        if(!captureDirectory.isEmpty()) {
+            dialog->show();settleFrames(80);
+            if(!dialog->grab().save(captureDirectory+QString("/dialog-%1.png").arg(++dialogNumber)))return fail("Dialog capture failed.");
+
+        }
+        dialog->hide();
+    }
+    UI::AppHeader designHeader;
+    designHeader.getTabsBar()->setTabs({{"one","Default Canvas",false},{"two","New Canvas",false}},"one");
+    designHeader.show();
+    for(int width:{1440,940,1440}) {
+        designHeader.resize(width,designHeader.sizeHint().height());settleFrames(30);
+        if(designHeader.width()!=width)return fail("Header layout prevented resizing to requested width.");
+        for(auto* widget:designHeader.findChildren<QWidget*>()) if(auto* row=dynamic_cast<UI::HeaderActionRow*>(widget)) {
+            const auto passes=row->layoutPasses();settleFrames(30);
+            if(row->layoutPasses()-passes>4)return fail("Header overflow keeps relaying out while idle.");
+            const auto buttons=row->findChildren<QPushButton*>(QString(),Qt::FindDirectChildrenOnly);
+            for(auto* button:buttons)if(!button->isHidden() && (button->x()<0 || button->geometry().right()>=row->width()))return fail(QString("Header control outside row at %1px: %2").arg(width).arg(button->toolTip()));
+        }
+        if(!captureDirectory.isEmpty() && !designHeader.grab().save(captureDirectory+QString("/header-%1.png").arg(width)))return fail("Header capture failed.");
+    }
+    // Rebuild while visible: newly created scroll-area children used to stay hidden,
+    // collapsing the entire tab strip after Ctrl+T.
+    auto* liveTabs=designHeader.getTabsBar();
+    auto verifyLiveTabs=[&](int count) {
+        settleFrames(30);
+        const auto items=liveTabs->findChildren<QWidget*>("TabItemWidget");
+        auto* scroll=liveTabs->findChild<QScrollArea*>("canvasTabsScroll");
+        if(items.size()!=count || !scroll || scroll->viewport()->width()<70)return false;
+        for(auto* item:items)if(!item->isVisible() || item->width()<40)return false;
+        return liveTabs->width()>=124;
+    };
+    liveTabs->addTab("three","Third Canvas");
+    if(!verifyLiveTabs(3))return fail("Adding a canvas hid the live tab strip.");
+    liveTabs->renameTab("three","Renamed Canvas With A Longer Title");
+    if(!verifyLiveTabs(3))return fail("Renaming a canvas collapsed the live tab strip.");
+    liveTabs->removeTab("two");
+    if(!verifyLiveTabs(2))return fail("Closing a canvas hid remaining tabs.");
+    if(!captureDirectory.isEmpty() && !designHeader.grab().save(captureDirectory+"/header-live-tabs.png"))return fail("Live tabs capture failed.");
+    if(!captureDirectory.isEmpty() && !m_leftToolsPanel->grab().save(captureDirectory+"/left-tools.png"))return fail("Canvas tools capture failed.");
+    for(auto* button:m_leftToolsPanel->findChildren<QPushButton*>())
+        if(button->size()!=QSize(28,28) || button->iconSize()!=QSize(18,18) || !m_leftToolsPanel->rect().contains(button->geometry()))return fail(QString("Compact tool geometry: panel %1x%2, button %3,%4 %5x%6, icon %7x%8.").arg(m_leftToolsPanel->width()).arg(m_leftToolsPanel->height()).arg(button->x()).arg(button->y()).arg(button->width()).arg(button->height()).arg(button->iconSize().width()).arg(button->iconSize().height()));
+    int queueOpens=0;
+    connect(&designHeader,&UI::AppHeader::taskQueueRequested,&designHeader,[&]{++queueOpens;});
+    auto* generation=designHeader.findChild<QPushButton*>("generationModule");
+    auto* batch=designHeader.findChild<QPushButton*>("batchModule");
+    if(!generation || !batch || generation->width()<200 || batch->width()<200)return fail("Generation cards were compressed.");
+    generation->click();batch->click();
+    if(queueOpens!=2)return fail("Generation/Batch cards do not open queue.");
+    QPushButton* statusToggle=nullptr;
+    for(auto* button:designHeader.findChildren<QPushButton*>())if(button->toolTip()=="Toggle Queue & Batch Status Line")statusToggle=button;
+    if(!statusToggle || statusToggle->parentWidget()==generation->parentWidget())return fail("Hidden status row cannot be reopened.");
+    statusToggle->click();statusToggle->click();
+    designHeader.hide();
+    if(!captureDirectory.isEmpty()) {
+        const bool logsVisible=m_debugConsolePanel->isVisible();
+        m_debugConsolePanel->show();repositionOverlayPanels();settleFrames(40);
+        if(!m_debugConsolePanel->grab().save(captureDirectory+"/system-logs.png"))return fail("System logs capture failed.");
+        m_debugConsolePanel->setVisible(logsVisible);
+    }
+
     const auto previewRoot = QCoreApplication::applicationDirPath();
     QImage fixture(128, 96, QImage::Format_RGB32);
     fixture.fill(QColor(28, 120, 160));
@@ -235,6 +518,60 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
     QIcon trayCheck(":/icons/tray-icon.png");
     if (trayCheck.isNull())
         return fail("Tray icon resource :/icons/tray-icon.png missing.");
+    // Exercise the real timer connection and a fresh MainWindow startup with the same
+    // session file. Smoke tests use a temporary directory, never the user's session.
+    QSettings timerSettings("PromptModifier2","PromptModifierApp");
+    struct RestoreInterval {
+        QSettings& settings; bool existed; QVariant value; MainWindow* window;
+        ~RestoreInterval() {
+            if(existed) settings.setValue("autosave_interval_minutes",value);
+            else settings.remove("autosave_interval_minutes");
+            settings.sync(); window->reloadAutosaveSettings();
+        }
+    } restoreInterval{timerSettings,timerSettings.contains("autosave_interval_minutes"),timerSettings.value("autosave_interval_minutes"),this};
+    timerSettings.setValue("autosave_interval_minutes",3);
+    reloadAutosaveSettings();
+    if(m_autosaveTimer.interval()!=180000 || !m_autosaveTimer.isActive())
+        return fail("Configured autosave interval does not control the timer.");
+    auto* interval=preferences.findChild<QSlider*>("autosaveIntervalMinutes");
+    if(!interval || interval->minimum()!=1 || interval->maximum()!=60)
+        return fail("Autosave interval must be expressed in minutes.");
+    onTabAdded(); onTabRenamed(m_activeTabId,QString::fromUtf8("Сохранённый холст"));
+    auto savedNode=Canvas::NodeFactory::createTextInputNode(m_canvasWidget->getScene().generateId(),37,91,"Before timer");
+    m_canvasWidget->getScene().addEntity(savedNode);
+    m_canvasWidget->getCamera().setPosition(123,456);
+    m_canvasWidget->getCamera().setZoom(2.5f);
+    m_projectPath="saved-project.pmpx";
+    m_tabStates[m_activeTabId].filePath="saved-canvas.pmcx";
+    savedNode->setContentText("Recovered by timer / текст");
+    m_autosaveTimer.start(20); settleFrames(120); m_autosaveTimer.stop();
+    QFile snapshot(m_sessionPath);
+    if(!snapshot.open(QIODevice::ReadOnly) || !snapshot.readAll().contains("Recovered by timer"))
+        return fail("Autosave timer did not write current state.");
+    snapshot.close();
+    {
+        MainWindow restarted(nullptr,m_sessionPath);
+        const auto recovered=std::dynamic_pointer_cast<Canvas::NodeEntity>(restarted.m_canvasWidget->getScene().getEntity(savedNode->getId()));
+        const auto camera=restarted.m_canvasWidget->getCamera().getPosition();
+        if(restarted.m_tabStates.size()!=m_tabStates.size() || restarted.m_activeTabId!=m_activeTabId ||
+           restarted.m_projectPath!=m_projectPath || restarted.m_tabStates[m_activeTabId].filePath!="saved-canvas.pmcx" ||
+           restarted.m_tabStates[m_activeTabId].name!=m_tabStates[m_activeTabId].name ||
+           !recovered || recovered->getContentText()!=savedNode->getContentText() ||
+           camera.x!=123 || camera.y!=456 || std::abs(restarted.m_canvasWidget->getCamera().getZoom()-2.5f)>0.001f)
+            return fail("Fresh startup lost tabs, text, camera or document paths.");
+    }
+    QTemporaryDir damagedDirectory;
+    const QString damagedPath=damagedDirectory.filePath("session.pmpx");
+    QFile damaged(damagedPath);
+    if(!damaged.open(QIODevice::WriteOnly) || damaged.write("broken snapshot")<0)
+        return fail("Cannot write damaged session fixture.");
+    damaged.close();
+    {
+        MainWindow recovery(nullptr,damagedPath);
+        if(QDir(damagedDirectory.path()).entryList({"session.pmpx.corrupt-*"},QDir::Files).size()!=1 ||
+           !recovery.saveSession())
+            return fail("Damaged session was not preserved before replacement.");
+    }
     return true;
 }
 
@@ -259,7 +596,7 @@ bool MainWindow::loadWorkspace(const QByteArray &data) {
         Canvas::CanvasCamera camera;
         if (!Serialization::SceneSerializer::deserializeFromByteArray(bytes, validation, camera))
             return false;
-        states[id] = TabState{id, name, {}, bytes, false};
+        states[id] = TabState{id, name, tab["filePath"].toString(), bytes, false};
         ui.push_back({id, name, false});
     }
     QString active = root["activeTabId"].toString();
@@ -330,7 +667,7 @@ bool MainWindow::loadReactProject(const QByteArray &data) {
 
 void MainWindow::onOpenProject() {
     const auto path = QFileDialog::getOpenFileName(
-        this, "Open Project / Canvas", {},
+        this, "Open Project / Canvas", Services::StoragePaths::directory(Services::StoragePaths::Category::Projects),
         "Supported files (*.pmpx *.pmcx *.pmp *.pmc *.pmproj *.json);;Native project (*.pmpx);;Native canvas "
         "(*.pmcx);;React project (*.pmp);;React canvas (*.pmc);;All files (*.*)");
     if (path.isEmpty())
@@ -373,21 +710,40 @@ void MainWindow::onOpenProject() {
     }
     if (!ok)
         QMessageBox::warning(this, "Open failed", "Unsupported or damaged document.");
-    else
+    else {
+        onAutosaveTick();
         m_appHeader->showToast("Document loaded", "success");
+    }
 }
 
 void MainWindow::onSaveProject() {
     if (m_canvasWidget)
         m_canvasWidget->finishInNodeTextEdit();
-    QString selected;
-    auto path = QFileDialog::getSaveFileName(this, "Save Project / Canvas",
-                                             m_projectPath.isEmpty() ? "project.pmpx" : m_projectPath,
-                                             "Native project (*.pmpx);;Native canvas (*.pmcx)", &selected);
-    if (path.isEmpty())
+    const auto projectDirectory = Services::StoragePaths::directory(Services::StoragePaths::Category::Projects);
+    const auto canvasDirectory = Services::StoragePaths::directory(Services::StoragePaths::Category::Canvas);
+    if (projectDirectory.isEmpty() || canvasDirectory.isEmpty()) {
+        QMessageBox::warning(this, "Save failed", "Cannot create project/canvas storage folders.");
         return;
+    }
+    QFileDialog dialog(this, "Save Project / Canvas",
+        m_projectPath.isEmpty() ? QDir(projectDirectory).filePath("project.pmpx") : m_projectPath,
+        "Native project (*.pmpx);;Native canvas (*.pmcx)");
+    dialog.setAcceptMode(QFileDialog::AcceptSave);
+    dialog.setDefaultSuffix("pmpx");
+    connect(&dialog, &QFileDialog::filterSelected, &dialog, [&dialog, projectDirectory, canvasDirectory](const QString& filter) {
+        const bool canvas = filter.contains("pmcx");
+        dialog.setDefaultSuffix(canvas ? "pmcx" : "pmpx");
+        const auto currentDirectory = dialog.directory().absolutePath();
+        if (currentDirectory == projectDirectory || currentDirectory == canvasDirectory)
+            dialog.setDirectory(canvas ? canvasDirectory : projectDirectory);
+    });
+    if (dialog.exec() != QDialog::Accepted || dialog.selectedFiles().isEmpty()) return;
+    const QString selected = dialog.selectedNameFilter();
+    auto path = dialog.selectedFiles().first();
     const bool canvas =
         selected.contains("pmcx") || QFileInfo(path).suffix().compare("pmcx", Qt::CaseInsensitive) == 0;
+    if (canvas && QFileInfo(path).suffix().compare("pmpx", Qt::CaseInsensitive) == 0)
+        path = QFileInfo(path).path()+"/"+QFileInfo(path).completeBaseName()+".pmcx";
     if (QFileInfo(path).suffix().isEmpty())
         path += canvas ? ".pmcx" : ".pmpx";
     const auto bytes = canvas ? Serialization::SceneSerializer::serializeToByteArray(
@@ -402,7 +758,8 @@ void MainWindow::onSaveProject() {
         m_tabStates[m_activeTabId].filePath = path;
     else
         m_projectPath = path;
-    m_appHeader->showToast(canvas ? "Canvas saved (.pmcx)" : "All tabs saved (.pmpx)", "success");
+    onAutosaveTick();
+    Services::Notifications::fileSaved(path, canvas ? "Холст сохранён" : "Проект сохранён");
 }
 
 } // namespace App

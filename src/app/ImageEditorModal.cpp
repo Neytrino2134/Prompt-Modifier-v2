@@ -1,4 +1,7 @@
+#include "DialogChrome.h"
 #include "ImageEditorModal.h"
+#include "../pixflow/ui/MainWindow.h"
+#include "../pixflow/capture/CaptureOverlayWidget.h"
 #include "../services/GeminiClient.h"
 #include <QPainterPath>
 #include <QColor>
@@ -9,6 +12,7 @@
 #include <QUuid>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QTabWidget>
 #include <QGroupBox>
 #include <QScrollArea>
 #include <cmath>
@@ -17,7 +21,7 @@ namespace UI {
 
 ImageEditorModal::ImageEditorModal(const QString &sourceImagePath, QWidget *parent)
     : QDialog(parent), m_sourcePath(sourceImagePath) {
-    setWindowTitle("Inpainting Mask & AI Image Editor — Precision Canvas");
+    setWindowTitle("Image Editor — Prompt Modifier 2");
     resize(1280, 820);
     setMinimumSize(960, 640);
     setStyleSheet(
@@ -50,10 +54,13 @@ ImageEditorModal::ImageEditorModal(const QString &sourceImagePath, QWidget *pare
         "-4px 0; border-radius: 7px; }");
 
     m_sourceImage.load(m_sourcePath);
-    setupUi();
+    setupRasterEditor();
+    installDialogChrome(this,static_cast<QVBoxLayout*>(layout()));
+    Design::applyDialog(this);
 }
 
 ImageEditorModal::~ImageEditorModal() {
+    for (const auto& window : m_captureWindows) if (window) window->show();
     if (!m_taskId.isEmpty()) {
         Services::GenerationQueue::instance().cancel(m_taskId);
     }
@@ -62,6 +69,7 @@ ImageEditorModal::~ImageEditorModal() {
 void ImageEditorModal::setInitialMask(const QString &path) {
     if (m_paintCanvas)
         m_paintCanvas->setMask(QImage(path));
+    if (!path.isEmpty()) m_editorTabs->setCurrentIndex(1);
 }
 
 void ImageEditorModal::setInitialPrompt(const QString &prompt) {

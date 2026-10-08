@@ -118,6 +118,7 @@ set(IMAGE_EDITOR_MODAL_REFACTOR_SOURCES
     src/app/ImageEditorModalUi.cpp
     src/app/ImageEditorModalGeneration.cpp
     src/app/ImageEditorModalTools.cpp
+    src/app/ImageEditorModalRaster.cpp
 )
 
 set(CANVAS_TEXT_CONTROLLER_REFACTOR_SOURCES
@@ -213,6 +214,7 @@ set(IMAGE_CONTRACT_TESTS_REFACTOR_SOURCES
     tests/MaskRasterContractTests.cpp
     tests/PromptLibraryContractTests.cpp
     tests/ReactImportContractTests.cpp
+    tests/PixFlowIntegrationTests.cpp
 )
 
 set(IMAGE_EXECUTION_SOURCES src/services/ImageExecutionService.h src/services/ImageExecutionService.cpp src/services/ImageProviders.cpp src/core/execution/ImageExecutionPlan.h)
@@ -410,7 +412,9 @@ set(SOURCES
     src/debug/BenchmarkGenerator.cpp
 )
 
+include(cmake/PixFlowEditor.cmake)
 add_executable(${PROJECT_NAME} ${SOURCES})
+target_link_libraries(${PROJECT_NAME} PRIVATE PixFlowEditor)
 add_executable(ComfyWorkflowRunner tools/ComfyWorkflowRunner.cpp
     ${COMFY_PROVIDER_SOURCES} src/services/ImageEditorPlan.cpp src/services/ImageExecutionService.cpp src/services/GenerationQueue.cpp src/services/GenerationQueue.h
     src/canvas/CanvasEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES}
@@ -501,7 +505,7 @@ if(BUILD_TESTING)
         src/services/FrameExport.cpp src/services/FrameExport.h
         src/services/PreviewImageCache.cpp src/services/PreviewImageCache.h
         src/services/ThumbnailCache.cpp src/services/ThumbnailCache.h
-        src/app/ImageViewerModal.cpp src/app/ImageViewerModal.h
+        src/app/ImageViewerModal.cpp src/app/ImageViewerModal.h src/app/VectorIcons.cpp
         src/app/ImageEditorSettingsDialog.cpp src/app/ImageEditorSettingsDialog.h
         src/app/PromptLibraryDialog.cpp src/app/PromptLibraryDialog.h
         ${IMAGE_EDITOR_MODAL_SOURCES}
@@ -527,11 +531,13 @@ if(BUILD_TESTING)
         ${NODE_FACTORY_REFACTOR_SOURCES} src/canvas/CanvasScene.cpp src/canvas/CanvasCamera.cpp
         src/canvas/SpatialIndex.cpp ${SCENE_SERIALIZER_REFACTOR_SOURCES})
     target_include_directories(ImageContractTests PRIVATE src)
-    target_link_libraries(ImageContractTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network winmm)
+    target_link_libraries(ImageContractTests PRIVATE PixFlowEditor Qt6::Svg Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network winmm)
     if(MSVC)
         target_compile_options(ImageContractTests PRIVATE /utf-8)
         target_compile_definitions(ImageContractTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
     endif()
+    add_test(NAME pixflow_modal_integration COMMAND ImageContractTests PixFlow)
+    set_tests_properties(pixflow_modal_integration PROPERTIES TIMEOUT 30 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=D:/Qt/6.8.2/msvc2022_64/plugins/platforms;PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
     add_test(NAME image_and_document_contracts COMMAND ImageContractTests)
     add_test(NAME supplemental_comfytripo_contracts COMMAND ImageContractTests ComfyTripo)
     set_tests_properties(supplemental_comfytripo_contracts PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
@@ -594,6 +600,72 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME tripo_http_protocol COMMAND TripoProtocolTests)
     set_tests_properties(tripo_http_protocol PROPERTIES TIMEOUT 30 ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_executable(ImageViewerInteractionTests tests/ImageViewerInteractionTests.cpp
+        src/app/ImageViewerModal.cpp src/app/ImageViewerModal.h src/app/VectorIcons.cpp)
+    target_include_directories(ImageViewerInteractionTests PRIVATE src)
+    target_link_libraries(ImageViewerInteractionTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Svg)
+    if(MSVC)
+        target_compile_options(ImageViewerInteractionTests PRIVATE /utf-8)
+        target_compile_definitions(ImageViewerInteractionTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    endif()
+    add_test(NAME image_viewer_interaction COMMAND ImageViewerInteractionTests)
+    set_tests_properties(image_viewer_interaction PROPERTIES TIMEOUT 30 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=D:/Qt/6.8.2/msvc2022_64/plugins/platforms;PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_executable(GlassSurfaceTests tests/GlassSurfaceTests.cpp)
+    target_include_directories(GlassSurfaceTests PRIVATE src)
+    target_link_libraries(GlassSurfaceTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
+    if(MSVC)
+        target_compile_options(GlassSurfaceTests PRIVATE /utf-8 /UNDEBUG)
+    endif()
+    add_test(NAME glass_qt_surfaces COMMAND GlassSurfaceTests)
+    set_tests_properties(glass_qt_surfaces PROPERTIES TIMEOUT 30 ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_executable(GlassRenderingTests tests/GlassRenderingTests.cpp src/rendering/ShaderManager.cpp)
+    target_include_directories(GlassRenderingTests PRIVATE src)
+    target_link_libraries(GlassRenderingTests PRIVATE d3d11 dxgi d3dcompiler)
+    if(MSVC)
+        target_compile_options(GlassRenderingTests PRIVATE /utf-8 /UNDEBUG)
+        target_compile_definitions(GlassRenderingTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    endif()
+    add_test(NAME glass_rendering COMMAND GlassRenderingTests)
+    set_tests_properties(glass_rendering PROPERTIES TIMEOUT 30)
+    add_executable(StoragePathsTests tests/StoragePathsTests.cpp)
+    target_include_directories(StoragePathsTests PRIVATE src)
+    target_link_libraries(StoragePathsTests PRIVATE Qt6::Core Qt6::Gui)
+    if(MSVC)
+        target_compile_options(StoragePathsTests PRIVATE /utf-8)
+    endif()
+    add_test(NAME storage_paths COMMAND StoragePathsTests)
+    set_tests_properties(storage_paths PROPERTIES TIMEOUT 30 ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_executable(NotificationCenterTests tests/NotificationCenterTests.cpp)
+    target_include_directories(NotificationCenterTests PRIVATE src)
+    target_link_libraries(NotificationCenterTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
+    if(MSVC)
+        target_compile_options(NotificationCenterTests PRIVATE /utf-8)
+    endif()
+    add_test(NAME canvas_notifications COMMAND NotificationCenterTests)
+    set_tests_properties(canvas_notifications PROPERTIES TIMEOUT 15 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=D:/Qt/6.8.2/msvc2022_64/plugins/platforms;PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_executable(CanvasHistoryTests tests/CanvasHistoryTests.cpp
+        src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES}
+        src/canvas/CanvasScene.cpp src/canvas/SpatialIndex.cpp src/commands/CommandHistory.cpp
+        src/commands/EntityCommands.cpp src/commands/ConnectionCommands.cpp)
+    target_include_directories(CanvasHistoryTests PRIVATE src)
+    target_link_libraries(CanvasHistoryTests PRIVATE Qt6::Core Qt6::Gui)
+    if(MSVC)
+        target_compile_options(CanvasHistoryTests PRIVATE /utf-8)
+        target_compile_definitions(CanvasHistoryTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    endif()
+    add_test(NAME canvas_undo_redo COMMAND CanvasHistoryTests)
+    set_tests_properties(canvas_undo_redo PROPERTIES TIMEOUT 15 ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_executable(CaptureOverlayTests tests/CaptureOverlayTests.cpp
+        src/pixflow/capture/CaptureOverlayWidget.cpp src/pixflow/capture/CaptureOverlayWidget.h
+        src/pixflow/capture/ScreenCaptureEngine.cpp)
+    target_include_directories(CaptureOverlayTests PRIVATE src)
+    target_link_libraries(CaptureOverlayTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets user32 gdi32)
+    if(MSVC)
+        target_compile_options(CaptureOverlayTests PRIVATE /utf-8)
+        target_compile_definitions(CaptureOverlayTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    endif()
+    add_test(NAME screenshot_mini_editor COMMAND CaptureOverlayTests)
+    set_tests_properties(screenshot_mini_editor PROPERTIES TIMEOUT 20 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=D:/Qt/6.8.2/msvc2022_64/plugins/platforms;PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
     add_test(NAME native_workspace_smoke COMMAND PromptModifier2 --smoke-test)
     set_tests_properties(native_workspace_smoke PROPERTIES TIMEOUT 30)
     set_tests_properties(generation_queue_lifecycle PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")

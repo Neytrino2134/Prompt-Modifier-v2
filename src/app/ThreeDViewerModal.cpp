@@ -1,3 +1,5 @@
+#include "DialogChrome.h"
+#include "services/StoragePaths.h"
 #include "ThreeDViewerModal.h"
 #include <QFileInfo>
 #include <QDesktopServices>
@@ -24,16 +26,9 @@ ThreeDViewerModal::ThreeDViewerModal(
     setWindowTitle("3D Asset Viewer & Inspector — .GLB / .OBJ");
     resize(880, 680);
     setMinimumSize(640, 480);
-    setStyleSheet(
-        "QDialog { background-color: #0f172a; color: #e2e8f0; font-family: 'Segoe UI', sans-serif; }"
-        "QPushButton { background-color: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 6px 14px; font-weight: 600; font-size: 12px; }"
-        "QPushButton:hover { background-color: #0284c7; border-color: #38bdf8; color: #ffffff; }"
-        "QPushButton:pressed { background-color: #0369a1; }"
-        "QPushButton#primaryBtn { background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #0284c7, stop:1 #06b6d4); color: #ffffff; border: none; font-weight: bold; }"
-        "QPushButton#primaryBtn:hover { background-color: #0ea5e9; }"
-        "QLabel { color: #94a3b8; font-size: 12px; }"
-    );
     setupUi();
+    installDialogChrome(this,static_cast<QVBoxLayout*>(layout()));
+    Design::applyDialog(this);
 }
 
 void ThreeDViewerModal::setupUi() {
@@ -180,7 +175,10 @@ void ThreeDViewerModal::onOpenInSystemApp() {
 
 void ThreeDViewerModal::onExportModel() {
     if (m_modelPath.isEmpty()) return;
-    QString target = QFileDialog::getSaveFileName(this, "Save 3D Model Asset", "model.glb", "3D Models (*.glb *.gltf *.obj)");
+    QString name = QFileInfo(QUrl(m_modelPath).path()).fileName();
+    if (name.isEmpty() || QFileInfo(name).suffix().isEmpty()) name = "model.glb";
+    QString target = Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Models, name);
+    if (target.isEmpty()) { QMessageBox::warning(this,"Export failed","Cannot create 3D Models storage folder."); return; }
     if(target.isEmpty())return;
     auto output=std::make_shared<QSaveFile>(target);
     if(!output->open(QIODevice::WriteOnly)){QMessageBox::warning(this,"Export failed",output->errorString());return;}
@@ -188,7 +186,7 @@ void ThreeDViewerModal::onExportModel() {
         QFile source(m_modelPath);bool ok=source.open(QIODevice::ReadOnly);
         while(ok && !source.atEnd()){const auto chunk=source.read(1024*1024);if(source.error()!=QFileDevice::NoError || output->write(chunk)!=chunk.size()){ok=false;break;}}
         if(!ok || !output->commit()){QMessageBox::warning(this,"Export failed","Cannot read or save the model. Existing destination was preserved.");return;}
-        QMessageBox::information(this,"Exported","Saved 3D model to:\n"+target);return;
+        Services::Notifications::fileSaved(target,"3D-модель успешно скачана");return;
     }
     const QUrl url(m_modelPath);
     if(url.scheme()!="https" && url.scheme()!="http"){QMessageBox::warning(this,"Export failed","Model file is missing or URL is invalid.");return;}
@@ -200,7 +198,7 @@ void ThreeDViewerModal::onExportModel() {
         consume();m_exportBtn->setEnabled(true);m_exportBtn->setText("Export GLB / Save As...");
         if(reply->error()!=QNetworkReply::NoError || !failure->isEmpty() || output->size()==0 || !output->commit()){
             output->cancelWriting();QMessageBox::warning(this,"Export failed",failure->isEmpty()?"Model download or save failed: "+reply->errorString():*failure);
-        }else QMessageBox::information(this,"Exported","Saved 3D model to:\n"+target);
+        }else Services::Notifications::fileSaved(target,"3D-модель успешно скачана");
         network->deleteLater();
     });
 }

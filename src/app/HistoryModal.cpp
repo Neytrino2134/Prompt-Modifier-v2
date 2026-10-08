@@ -1,3 +1,5 @@
+#include "DialogChrome.h"
+#include "services/StoragePaths.h"
 #include "HistoryModal.h"
 #include "VectorIcons.h"
 #include "../services/GenerationQueue.h"
@@ -28,19 +30,8 @@ HistoryModal::HistoryModal(QWidget* parent)
     setWindowFlags(Qt::FramelessWindowHint | Qt::Dialog);
     setAttribute(Qt::WA_StyledBackground, true);
     resize(850, 600);
-    setStyleSheet(
-        "QDialog { background-color: #0f172a; color: #e2e8f0; font-family: 'Segoe UI', sans-serif; border: 1px solid #334155; border-radius: 8px; }"
-        "QLineEdit { background-color: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 8px 12px; font-size: 13px; }"
-        "QLineEdit:focus { border-color: #00d2ff; }"
-        "QListWidget { background-color: #020617; border: 1px solid #1e293b; border-radius: 6px; color: #f8fafc; }"
-        "QListWidget::item { padding: 10px; border-bottom: 1px solid #1e293b; }"
-        "QListWidget::item:selected { background-color: rgba(2, 132, 199, 0.25); color: #ffffff; border-left: 3px solid #00d2ff; }"
-        "QPushButton { background-color: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 6px 14px; font-weight: 600; font-size: 12px; }"
-        "QPushButton:hover { background-color: #0284c7; border-color: #38bdf8; color: #ffffff; }"
-        "QLabel { color: #94a3b8; font-size: 12px; }"
-    );
-
     setupUi();
+    Design::applyDialog(this);
     auto reload = [this] {
         m_items.clear();
         for(const auto& task:Services::GenerationQueue::instance().history()) {
@@ -62,7 +53,7 @@ HistoryModal::HistoryModal(QWidget* parent)
             menu.addAction("View originals",[this,paths]{auto* viewer=new ImageViewerModal(paths,0,this);viewer->setAttribute(Qt::WA_DeleteOnClose);viewer->show();});
             auto* restore=menu.addMenu("Restore original to canvas");
             for(int i=0;i<paths.size();++i)restore->addAction(QString("%1 — %2").arg(i+1).arg(QFileInfo(paths[i]).fileName()),[this,path=paths[i],prompt=item.prompt]{emit restoreToCanvasRequested(path,prompt);});
-            menu.addAction("Export all originals as ZIP...",[this,paths]{const auto destination=QFileDialog::getSaveFileName(this,"Export history originals","generation.zip","ZIP archive (*.zip)");if(destination.isEmpty())return;QVector<Services::ExportFrame> frames;for(int i=0;i<paths.size();++i)frames.push_back({i+1,paths[i]});const auto result=Services::exportFramesZip(frames,destination);if(!result.error.isEmpty())QMessageBox::warning(this,"Export failed",result.error);});
+            menu.addAction("Export all originals as ZIP...",[this,paths]{const auto destination=Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Zip,"generation.zip");if(destination.isEmpty())return;QVector<Services::ExportFrame> frames;for(int i=0;i<paths.size();++i)frames.push_back({i+1,paths[i]});const auto result=Services::exportFramesZip(frames,destination);if(!result.error.isEmpty())QMessageBox::warning(this,"Export failed",result.error);});
             menu.addAction("Copy original paths",[paths]{QGuiApplication::clipboard()->setText(paths.join('\n'));});
         }
         if(!item.requestSnapshot.isEmpty() && !paths.isEmpty())menu.addAction("Restore request settings to AI Image Editor",[this,item,paths]{emit restoreToCanvasRequested(paths.first(),item.prompt,item.requestSnapshot);});
@@ -85,34 +76,7 @@ void HistoryModal::setupUi() {
     mainLayout->setContentsMargins(14, 12, 14, 14);
     mainLayout->setSpacing(12);
 
-    // Custom Flat Draggable Header
-    auto* headerBox = new QWidget(this);
-    headerBox->setFixedHeight(32);
-    headerBox->setStyleSheet("background: transparent;");
-    auto* headerLayout = new QHBoxLayout(headerBox);
-    headerLayout->setContentsMargins(4, 0, 0, 0);
-    headerLayout->setSpacing(8);
-
-    auto* iconLabel = new QLabel(headerBox);
-    iconLabel->setPixmap(VectorIcons::getPixmap(IconType::HistoryClock, 16, "#38bdf8"));
-    headerLayout->addWidget(iconLabel);
-
-    auto* titleLabel = new QLabel("Generation History & Timeline", headerBox);
-    titleLabel->setStyleSheet("font-size: 13px; font-weight: bold; color: #f1f5f9; background: transparent;");
-    headerLayout->addWidget(titleLabel);
-    headerLayout->addStretch();
-
-    auto* closeBtn = new QPushButton("✕", headerBox);
-    closeBtn->setFixedSize(26, 24);
-    closeBtn->setCursor(Qt::PointingHandCursor);
-    closeBtn->setStyleSheet(
-        "QPushButton { background: rgba(30, 41, 59, 0.6); color: #94a3b8; border-radius: 4px; font-size: 12px; font-weight: bold; padding: 0; border: none; }"
-        "QPushButton:hover { background: #ef4444; color: #ffffff; }"
-    );
-    connect(closeBtn, &QPushButton::clicked, this, &QDialog::accept);
-    headerLayout->addWidget(closeBtn);
-
-    mainLayout->addWidget(headerBox);
+    mainLayout->addWidget(new DialogTitleBar(this));
 
     // Top Search & Stats
     auto* topRow = new QHBoxLayout();

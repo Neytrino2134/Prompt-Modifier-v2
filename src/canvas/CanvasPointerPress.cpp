@@ -1,3 +1,4 @@
+#include "ImageOutputLayout.h"
 #include "CanvasWidgetSupport.h"
 
 namespace UI {
@@ -82,6 +83,16 @@ std::shared_ptr<Canvas::ConnectionEntity> CanvasWidget::hitTestConnection(const 
 
 void CanvasWidget::mousePressEvent(QMouseEvent *event) {
     StyledTooltip::hideTooltip();
+    if (m_glassTestVisible && event->button() == Qt::LeftButton &&
+        glassTestRect().contains(float(event->pos().x()), float(event->pos().y()))) {
+        const auto r = glassTestRect();
+        m_glassTestPosition = QPoint(qRound(r.x), qRound(r.y));
+        m_glassDragOffset = event->pos() - m_glassTestPosition;
+        m_glassTestDragging = true;
+        setCursor(Qt::ClosedHandCursor);
+        event->accept();
+        return;
+    }
     m_lastMousePos = event->pos();
     float w = static_cast<float>(width());
     float h = static_cast<float>(height());
@@ -233,9 +244,8 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
                                 std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(fromNodeId));
 
                             // Disconnect the wire and re-route dragging from its source output port
-                            m_commandHistory.executeCommand(
-                                std::make_unique<Commands::DeleteConnectionCommand>(&m_scene,
-                                                                                    connToDisconnect));
+                            m_detachedConnection=connToDisconnect;
+                            m_scene.removeConnection(connToDisconnect->getId());
                             Services::AudioService::instance().playSound(Services::SoundEffect::WireCut);
                             emit statusMessageChanged("Disconnected wire from " +
                                                       QString::fromStdString(hitPort->id));
@@ -283,23 +293,31 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
                 float nw = hitNode->getBounds().width;
                 float hdrH = hitNode->getHeaderHeight();
 
-                // 1. Header Controls & Dragging (localY <= hdrH)
-                if (localY <= hdrH) {
+                // The small restore control only appears on hover in headerless mode.
+                if (hitNode->isHeaderHidden() && Canvas::NodeHeaderLayout::restoreButton().contains(localX,localY)) {
                     finishInNodeTextEdit();
-                    float chevCx = 21.0f;
-                    float pinCx = 43.0f;
-                    float rightMargin = 22.0f;
+                    m_commandHistory.executeCommand(std::make_unique<Commands::SetNodeHeaderHiddenCommand>(&m_scene,hitNode,false));
+                    update();return;
+                }
+                // 1. Header Controls & Dragging (localY <= hdrH)
+                if (!hitNode->isHeaderHidden() && localY <= hdrH) {
+                    finishInNodeTextEdit();
+                    const Canvas::NodeHeaderLayout headerLayout(nw);
 
                     // Left side: Collapse Chevron
-                    if (std::abs(localX - chevCx) <= 10.0f) {
-                        hitNode->setCollapsed(!hitNode->isCollapsed());
+                    if (headerLayout.button(10).contains(localX,localY)) {
+                        m_commandHistory.executeCommand(std::make_unique<Commands::CollapseNodeCommand>(&m_scene,hitNode));
                         m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                         emit statusMessageChanged(hitNode->isCollapsed() ? "Node collapsed"
                                                                          : "Node expanded");
                         return;
                     }
+                    if (headerLayout.button(12).contains(localX,localY)) {
+                        m_commandHistory.executeCommand(std::make_unique<Commands::SetNodeHeaderHiddenCommand>(&m_scene,hitNode,true));
+                        update();return;
+                    }
                     // Left side: Pin Button
-                    if (std::abs(localX - pinCx) <= 10.0f) {
+                    if (headerLayout.button(11).contains(localX,localY)) {
                         hitNode->setPinned(!hitNode->isPinned());
                         m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                         emit statusMessageChanged(hitNode->isPinned() ? "Node pinned to top"
@@ -308,14 +326,9 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
                     }
 
                     // Header Status Pills for ImageEditor (Auto-insert, Download)
-                    if (hitNode->getKind() == Canvas::NodeKind::ImageEditor && nw > 600.0f) {
-                        float pillY = (hdrH - 22.0f) * 0.5f;
-                        float pillH = 22.0f;
-                        float titleX = pinCx + 18.0f;
-                        float pill1X = titleX + 145.0f;
-                        float pill1W = 155.0f;
-                        float pill3X = pill1X + pill1W + 8.0f + 90.0f + 8.0f;
-                        float pill3W = 96.0f;
+                    if (hitNode->getKind() == Canvas::NodeKind::ImageEditor && headerLayout.hasStatusPills()) {
+                        const auto insertPill=headerLayout.statusPill(0),downloadPill=headerLayout.statusPill(2);
+                        const float pillY=insertPill.y(),pillH=insertPill.height(),pill1X=insertPill.x(),pill1W=insertPill.width(),pill3X=downloadPill.x(),pill3W=downloadPill.width();
 
                         if (localY >= pillY && localY <= pillY + pillH) {
                             if (localX >= pill1X && localX <= pill1X + pill1W) {
@@ -334,14 +347,12 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
                         }
                     }
 
-                    // Right side: 10 Action Buttons (20px pitch)
+                    // Action controls use the same rectangles as the painter.
                     for (int i = 0; i < 10; ++i) {
-                        float btnCx = nw - rightMargin - (i * 20.0f);
-                        if (std::abs(localX - btnCx) <= 10.0f) {
+                        if (headerLayout.button(i).contains(localX,localY)) {
                             switch (i) {
                             case 0: { // Close ✕
-                                Canvas::EntityId nid = hitNode->getId();
-                                m_scene.removeEntity(nid);
+                                m_commandHistory.executeCommand(std::make_unique<Commands::DeleteEntitiesCommand>(&m_scene, std::vector<std::shared_ptr<Canvas::CanvasEntity>>{hitNode}));
                                 emit statusMessageChanged("Node closed");
                                 return;
                             }
@@ -350,7 +361,9 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
                                 return;
                             }
                             case 2: { // Cut Connections ✂
-                                m_scene.removeConnectionsForNode(hitNode->getId());
+                                auto connections=m_scene.getConnectionsForNode(hitNode->getId());
+                                if(!connections.empty()) m_commandHistory.executeCommand(
+                                    std::make_unique<Commands::ChangeConnectionsCommand>(&m_scene,std::move(connections),Commands::ChangeConnectionsCommand::Connections{},"Disconnect Node"));
                                 emit statusMessageChanged(
                                     QString("Severed connections for %1")
                                         .arg(QString::fromStdString(hitNode->getTitle())));
@@ -458,28 +471,29 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
                     return;
                 }
 
+                if (hitNode->isHeaderHidden() && (localY<=hdrH || localX<=4 || localX>=nw-4)) {
+                    finishInNodeTextEdit();
+                    m_isDraggingEntities=true;m_dragStartWorldPos=worldPos;m_draggingInitialPositions.clear();
+                    setCursor(Qt::ClosedHandCursor);
+                    for(const auto& entity:m_scene.getSelectedEntities())
+                        m_draggingInitialPositions.push_back({entity->getId(),{entity->getBounds().x,entity->getBounds().y}});
+                    return;
+                }
                 // 2. Node Body Interactions (localY > hdrH)
                 // Check floating image action pill buttons
-                if (hitNode->isImageAreaHovered() && hitNode->getHoveredImageActionBtn() >= 0) {
-                    int btn = hitNode->getHoveredImageActionBtn();
+                const int imageAction = hitNode->getKind()==Canvas::NodeKind::ImageOutput
+                    ? (hitNode->isGenerating()?-1:Canvas::ImageOutputLayout(*hitNode).actionAt(QPointF(localX,localY)))
+                    : (hitNode->isImageAreaHovered()?hitNode->getHoveredImageActionBtn():-1);
+                if (imageAction >= 0) {
+                    int btn = imageAction;
                     std::string imgPath = !hitNode->getOutputImagePath().empty()
                                               ? hitNode->getOutputImagePath()
                                               : hitNode->getImagePathA();
                     if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
                         if (btn == 0) { // Download / Save
-                            QString defName = QFileInfo(QString::fromStdString(imgPath)).fileName();
-                            QString savePath = QFileDialog::getSaveFileName(
-                                this, "Save Image", defName,
-                                "Images (*.png *.jpg *.webp *.bmp);;All Files (*.*)");
-                            if (!savePath.isEmpty()) {
-                                if (QFile::exists(savePath))
-                                    QFile::remove(savePath);
-                                if (QFile::copy(QString::fromStdString(imgPath), savePath)) {
-                                    emit statusMessageChanged(QString("Saved image to: %1").arg(savePath));
-                                } else {
-                                    emit statusMessageChanged("Failed to save image");
-                                }
-                            }
+                            QString error;
+                            const auto savePath = Services::StoragePaths::copyFile(QString::fromStdString(imgPath), Services::StoragePaths::Category::Images, &error);
+                            emit statusMessageChanged(savePath.isEmpty() ? error : "Saved image to: " + savePath);
                             return;
                         } else if (btn == 1) { // Copy
                             QImage img(QString::fromStdString(imgPath));
@@ -686,26 +700,14 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                 float hdrH = node->getHeaderHeight();
                 float nw = node->getBounds().width;
 
-                if (localY <= hdrH) {
-                    float chevCx = 21.0f;
-                    float pinCx = 43.0f;
-                    float rightMargin = 22.0f;
+                if (!node->isHeaderHidden() && localY <= hdrH) {
+                    const Canvas::NodeHeaderLayout headerLayout(nw);
 
-                    // Check if double-click hit any of the header buttons
-                    bool hitBtn = (std::abs(localX - chevCx) <= 10.0f) || (std::abs(localX - pinCx) <= 10.0f);
-                    if (!hitBtn) {
-                        for (int i = 0; i < 10; ++i) {
-                            float btnCx = nw - rightMargin - (i * 20.0f);
-                            if (std::abs(localX - btnCx) <= 10.0f) {
-                                hitBtn = true;
-                                break;
-                            }
-                        }
-                    }
+                    const bool hitBtn=headerLayout.hit(localX,localY)>=0 || (headerLayout.hasStatusPills() && (headerLayout.statusPill(0).contains(localX,localY) || headerLayout.statusPill(1).contains(localX,localY) || headerLayout.statusPill(2).contains(localX,localY)));
 
                     // Only toggle collapse when double-clicking FREE header space (not buttons)
                     if (!hitBtn) {
-                        node->setCollapsed(!node->isCollapsed());
+                        m_commandHistory.executeCommand(std::make_unique<Commands::CollapseNodeCommand>(&m_scene,node));
                         node->markDirty();
                         m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
                         emit statusMessageChanged(node->isCollapsed() ? "Node collapsed" : "Node expanded");

@@ -1,6 +1,10 @@
+#include "UiDesign.h"
 #include "TabsBar.h"
 #include <QMouseEvent>
 #include <QInputDialog>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <algorithm>
 
 namespace UI {
 
@@ -11,7 +15,7 @@ public:
         : QWidget(parent), m_id(id), m_name(name), m_isActive(isActive), m_canClose(canClose)
     {
         setObjectName("TabItemWidget");
-        setFixedHeight(26);
+        setFixedHeight(40);
         setCursor(Qt::PointingHandCursor);
         setAttribute(Qt::WA_StyledBackground, true);
 
@@ -39,6 +43,9 @@ public:
                 "QPushButton { background: transparent; color: #94a3b8; border: none; border-radius: 3px; font-size: 13px; font-weight: bold; line-height: 14px; padding: 0; }"
                 "QPushButton:hover { background: #dc2626; color: #ffffff; }"
             );
+            Design::iconButton(m_closeBtn,IconType::WinClose,24);
+            m_closeBtn->setIconSize(QSize(16,16));
+            Design::role(m_closeBtn,"danger");
             connect(m_closeBtn, &QPushButton::clicked, this, [this]() {
                 emit closeClicked(m_id);
             });
@@ -106,7 +113,7 @@ private:
         }
         if (m_nameLabel) {
             m_nameLabel->setStyleSheet(QString(
-                "color: %1; font-size: 11px; font-weight: %2; background: transparent;"
+                "color: %1; font-size: 13px; font-weight: %2; background: transparent;"
             ).arg(m_isActive ? "#ffffff" : "#cbd5e1", m_isActive ? "700" : "500"));
         }
         if (m_isActive) {
@@ -114,7 +121,7 @@ private:
                 "QWidget#TabItemWidget {"
                 "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #0284c7, stop:1 #0369a1);"
                 "  border: 1px solid #38bdf8;"
-                "  border-radius: 6px;"
+                "  border-radius: 8px;"
                 "}"
             );
         } else {
@@ -122,7 +129,7 @@ private:
                 "QWidget#TabItemWidget {"
                 "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1a2536, stop:1 #121a26);"
                 "  border: 1px solid #28374d;"
-                "  border-radius: 6px;"
+                "  border-radius: 8px;"
                 "}"
                 "QWidget#TabItemWidget:hover {"
                 "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #253348, stop:1 #182333);"
@@ -143,7 +150,7 @@ private:
 
 TabsBar::TabsBar(QWidget* parent)
     : QWidget(parent) {
-    setFixedHeight(34);
+    setFixedHeight(44);
     setProperty("tooltipPlacement", "Bottom");
     
     m_mainLayout = new QHBoxLayout(this);
@@ -155,21 +162,30 @@ TabsBar::TabsBar(QWidget* parent)
     m_tabsLayout->setContentsMargins(0, 0, 0, 0);
     m_tabsLayout->setSpacing(4);
     m_tabsLayout->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    m_tabsLayout->setSizeConstraint(QLayout::SetNoConstraint);
+    m_tabsContainer->setFixedHeight(44);
 
-    m_mainLayout->addWidget(m_tabsContainer);
+    auto* scroll=new QScrollArea(this);scroll->setObjectName("canvasTabsScroll");
+    scroll->setFrameShape(QFrame::NoFrame);scroll->setStyleSheet("QScrollArea {background:transparent;border:0;}");
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->viewport()->setAutoFillBackground(false);scroll->setWidget(m_tabsContainer);
+    scroll->setMinimumWidth(80);scroll->setFixedHeight(44);
+    m_mainLayout->addWidget(scroll,1);
 
     m_addTabBtn = new QPushButton("+", this);
-    m_addTabBtn->setFixedSize(26, 26);
+    m_addTabBtn->setFixedSize(40, 40);
     m_addTabBtn->setToolTip("New Canvas Tab (Ctrl+T)");
     m_addTabBtn->setCursor(Qt::PointingHandCursor);
     m_addTabBtn->setStyleSheet(
-        "QPushButton { background: #1a2536; color: #94a3b8; border: 1px solid #28374d; border-radius: 6px; font-weight: bold; font-size: 14px; padding: 0; }"
+        "QPushButton { background: #1a2536; color: #94a3b8; border: 1px solid #28374d; border-radius: 8px; font-weight: bold; font-size: 14px; padding: 0; }"
         "QPushButton:hover { background: #0284c7; color: #ffffff; border-color: #38bdf8; }"
     );
+    Design::iconButton(m_addTabBtn,IconType::Plus);
     connect(m_addTabBtn, &QPushButton::clicked, this, &TabsBar::tabAddRequested);
     m_mainLayout->addWidget(m_addTabBtn);
 
-    m_mainLayout->addStretch();
+    m_mainLayout->setSizeConstraint(QLayout::SetNoConstraint);
+    setMinimumWidth(124);
 }
 
 void TabsBar::setTabs(const std::vector<ProjectTab>& tabs, const QString& activeTabId) {
@@ -213,6 +229,7 @@ void TabsBar::renameTab(const QString& id, const QString& newName) {
             }
         }
     }
+    updateTabGeometry();
 }
 
 void TabsBar::setActiveTab(const QString& id) {
@@ -224,6 +241,7 @@ void TabsBar::setActiveTab(const QString& id) {
             auto* tabWidget = qobject_cast<TabItemWidget*>(item->widget());
             if (tabWidget) {
                 tabWidget->setActive(tabWidget->getId() == id);
+                if(tabWidget->getId()==id)if(auto* scroll=findChild<QScrollArea*>("canvasTabsScroll"))scroll->ensureWidgetVisible(tabWidget,0,0);
             }
         }
     }
@@ -266,7 +284,20 @@ void TabsBar::rebuildTabButtons() {
         });
 
         m_tabsLayout->addWidget(tabWidget);
+        // Children created after the scroll container is shown need an explicit show.
+        tabWidget->show();
     }
+    updateTabGeometry();
+}
+
+void TabsBar::updateTabGeometry() {
+    m_tabsLayout->invalidate();
+    const int contentWidth = m_tabsLayout->sizeHint().width();
+    m_tabsContainer->resize(contentWidth, 44);
+    m_tabsLayout->activate();
+    auto* scroll=findChild<QScrollArea*>("canvasTabsScroll");
+    setMaximumWidth(std::max(124, contentWidth + 44));
+    for(auto* tab:m_tabsContainer->findChildren<TabItemWidget*>())if(tab->getId()==m_activeTabId)scroll->ensureWidgetVisible(tab,0,0);
 }
 
 } // namespace UI

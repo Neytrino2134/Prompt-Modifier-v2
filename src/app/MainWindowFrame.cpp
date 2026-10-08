@@ -1,3 +1,4 @@
+#include "NotificationCenter.h"
 #include "MainWindow.h"
 #include "ImageEditorSettingsDialog.h"
 #include "../rendering/NodeUiRenderer.h"
@@ -75,26 +76,26 @@ void MainWindow::repositionOverlayPanels() {
     int margin = isMax ? 0 : 3;
 
     // 1. App Header across the top
-    int topOffset = margin;
+    int topOffset = 0;
     if (m_appHeader) {
         int hdrH = m_appHeader->sizeHint().height();
-        m_appHeader->setGeometry(margin, margin, winW - (margin * 2), hdrH);
+        m_appHeader->setGeometry(0, 0, winW - (margin * 2), hdrH);
         m_appHeader->show();
         m_appHeader->raise();
-        topOffset = margin + hdrH;
+        topOffset = hdrH;
     }
 
     // 2. Custom Collapsible Menu Bar (if revealed via Alt key)
     if (m_customMenuBar && m_customMenuBar->isVisible()) {
-        m_customMenuBar->setGeometry(margin, topOffset, winW - (margin * 2), 28);
+        m_customMenuBar->setGeometry(0, topOffset, winW - (margin * 2), 28);
         m_customMenuBar->show();
         m_customMenuBar->raise();
         topOffset += 28;
     }
 
-    // 3. Direct3D 11 Canvas occupies the area below header
-    int canvasH = qMax(100, winH - topOffset - margin);
-    m_canvasWidget->setGeometry(margin, topOffset, winW - (margin * 2), canvasH);
+    // 3. The canvas extends behind the header; controls are overlays on the same native surface.
+    int canvasH = qMax(100, winH - margin * 2);
+    m_canvasWidget->setGeometry(margin, margin, winW - (margin * 2), canvasH);
     m_canvasWidget->lower();
 
     int bottomMargin = 16;
@@ -115,6 +116,7 @@ void MainWindow::repositionOverlayPanels() {
 
     // 4. Left Tools Panel (Floating Pill inside Canvas with vertical rail dragging)
     if (m_leftToolsPanel) {
+        m_leftToolsPanel->setTopLimit(topOffset + 16);
         m_leftToolsPanel->clampPosition(canvasH, vcY);
         m_leftToolsPanel->show();
         m_leftToolsPanel->raise();
@@ -166,6 +168,8 @@ void MainWindow::repositionOverlayPanels() {
         m_debugConsolePanel->setGeometry(consoleX, consoleY, consoleW, consoleH);
         m_debugConsolePanel->raise();
     }
+    if (m_notifications) m_notifications->setTopOffset(topOffset + 16);
+
 }
 
 void MainWindow::resizeEvent(QResizeEvent *event) {
@@ -211,7 +215,11 @@ void MainWindow::closeEvent(QCloseEvent *event) {
         event->ignore();
         return;
     }
-    onAutosaveTick();
+    if (!saveSession()) {
+        QMessageBox::warning(this,"Session save failed",m_sessionError);
+        event->ignore();
+        return;
+    }
     event->accept();
 }
 
@@ -364,7 +372,7 @@ void MainWindow::updateBorderHover(bool hovered) {
     if (hovered) {
         m_centralContainer->setStyleSheet("#centralContainer {"
                                           "  background-color: #0b0f17;"
-                                          "  border: 1.5px solid #00d2ff;"
+                                          "  border: 1px solid #536b84;"
                                           "  border-radius: 10px;"
                                           "}");
     } else {
@@ -380,6 +388,11 @@ bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr
 #ifdef _WIN32
     if (eventType == "windows_generic_MSG") {
         MSG *msg = static_cast<MSG *>(message);
+        if (msg->message == WM_HOTKEY && msg->wParam == CaptureHotkeyId) {
+            QTimer::singleShot(0,this,&MainWindow::startRegionScreenshot);
+            *result=0;
+            return true;
+        }
         if (msg->message == WM_GETMINMAXINFO) {
             MINMAXINFO *mmi = reinterpret_cast<MINMAXINFO *>(msg->lParam);
             mmi->ptMinTrackSize.x = 1020;

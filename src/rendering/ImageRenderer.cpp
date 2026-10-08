@@ -1,4 +1,6 @@
 #include "ImageRenderer.h"
+#include "NodeAppearance.h"
+#include "canvas/NodeVisualGeometry.h"
 #include <algorithm>
 
 namespace Rendering {
@@ -188,7 +190,7 @@ void ImageRenderer::renderEntities(
         } else {
             auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
             if (node) {
-                renderNode(node, entity->isSelected(), textController);
+                renderNode(node, entity->isSelected(), camera.getZoom(), textController);
                 renderNodePorts(node, hoveredNodeId, hoveredPortId);
             }
         }
@@ -198,6 +200,7 @@ void ImageRenderer::renderEntities(
 void ImageRenderer::renderNode(
     const std::shared_ptr<Canvas::NodeEntity>& node,
     bool isSelected,
+    float zoom,
     const Canvas::CanvasTextController* textController
 ) {
     if (!node) return;
@@ -214,6 +217,20 @@ void ImageRenderer::renderNode(
         nodeSrv = m_textureManager->getPlaceholderSRV();
     }
 
+    auto* ctx=m_device->getContext();
+    for (const auto& image : m_nodeUiRenderer.originalImageLayers(node->getId())) {
+        auto* source=m_textureManager->getTextureSRV(image.textureKey);
+        if (!source) continue;
+        const auto& b=node->getBounds();
+        const Canvas::Rect target{b.x+float(image.rect.x()),b.y+float(image.rect.y()),float(image.rect.width()),float(image.rect.height())};
+        const auto& color=image.background;
+        drawQuad(target,m_textureManager->getWhiteSRV(),false,0,{},
+                 {float(color.redF()),float(color.greenF()),float(color.blueF()),1});
+        ctx->PSSetShader(m_shaderManager->getOriginalImagePS(),nullptr,0);
+        drawQuad(target,source,false,0,{}, {1,1,1,1},zoom);
+        ctx->PSSetShader(m_shaderManager->getQuadPS(),nullptr,0);
+    }
+
     drawQuad(
         node->getBounds(),
         nodeSrv,
@@ -222,6 +239,12 @@ void ImageRenderer::renderNode(
         {0.0f, 0.0f, 0.0f, 0.0f},
         {1.0f, 1.0f, 1.0f, 1.0f}
     );
+    if(isSelected || (NodeAppearance::glowEnabled && node->isHovered())) {
+        const DirectX::XMFLOAT4 color=isSelected ? DirectX::XMFLOAT4(0,210.f/255,1,1) : DirectX::XMFLOAT4(70.f/255,85.f/255,110.f/255,1);
+        drawQuad(node->getBounds(),m_textureManager->getWhiteSRV(),isSelected,isSelected?1.8f:1.3f,color,{0,0,0,0},
+                 node->getKind()==Canvas::NodeKind::RerouteDot?-2.f:-1.f);
+    }
+
 }
 
 void ImageRenderer::renderNodePorts(
@@ -231,6 +254,9 @@ void ImageRenderer::renderNodePorts(
 ) {
     if (!node || node->isCollapsed()) return;
 
+    auto* ctx = m_device->getContext();
+    ctx->PSSetShader(m_shaderManager->getPortPS(), nullptr, 0);
+
     // Render Input Ports
     for (const auto& port : node->getInputPorts()) {
         bool isHovered = (node->getId() == hoveredNodeId && port.id == hoveredPortId);
@@ -238,8 +264,7 @@ void ImageRenderer::renderNodePorts(
         Canvas::Point2D pt = node->getPortWorldPosition(port.id);
         Canvas::Rect portRect{ pt.x - r, pt.y - r, r * 2.0f, r * 2.0f };
 
-        ID3D11ShaderResourceView* srv = isHovered ? m_textureManager->getPortHoveredSRV() : m_textureManager->getPortNormalSRV();
-        if (!srv) srv = m_textureManager->getWhiteSRV();
+        auto* srv = m_textureManager->getWhiteSRV();
 
         DirectX::XMFLOAT4 col = port.getColor();
         if (isHovered) {
@@ -248,7 +273,7 @@ void ImageRenderer::renderNodePorts(
             col.z = std::min(1.0f, col.z * 1.3f + 0.1f);
         }
 
-        drawQuad(portRect, srv, false, 0.0f, {0,0,0,0}, col);
+        drawQuad(portRect, srv, false, isHovered ? 1.0f : 0.0f, {0,0,0,0}, col);
     }
 
     // Render Output Ports
@@ -258,8 +283,7 @@ void ImageRenderer::renderNodePorts(
         Canvas::Point2D pt = node->getPortWorldPosition(port.id);
         Canvas::Rect portRect{ pt.x - r, pt.y - r, r * 2.0f, r * 2.0f };
 
-        ID3D11ShaderResourceView* srv = isHovered ? m_textureManager->getPortHoveredSRV() : m_textureManager->getPortNormalSRV();
-        if (!srv) srv = m_textureManager->getWhiteSRV();
+        auto* srv = m_textureManager->getWhiteSRV();
 
         DirectX::XMFLOAT4 col = port.getColor();
         if (isHovered) {
@@ -268,8 +292,9 @@ void ImageRenderer::renderNodePorts(
             col.z = std::min(1.0f, col.z * 1.3f + 0.1f);
         }
 
-        drawQuad(portRect, srv, false, 0.0f, {0,0,0,0}, col);
+        drawQuad(portRect, srv, false, isHovered ? 1.0f : 0.0f, {0,0,0,0}, col);
     }
+    ctx->PSSetShader(m_shaderManager->getQuadPS(), nullptr, 0);
 }
 
 void ImageRenderer::drawQuad(
@@ -278,7 +303,8 @@ void ImageRenderer::drawQuad(
     bool isSelected,
     float borderWidth,
     const DirectX::XMFLOAT4& borderColor,
-    const DirectX::XMFLOAT4& fillColor
+    const DirectX::XMFLOAT4& fillColor,
+    float imageZoom
 ) {
     ID3D11DeviceContext* ctx = m_device->getContext();
 
@@ -305,6 +331,10 @@ void ImageRenderer::drawQuad(
     qb.fillColor = fillColor;
     qb.quadSize = DirectX::XMFLOAT2(bounds.width, bounds.height);
     qb.borderWidth = borderWidth;
+    qb.padding[0] = Canvas::NodeVisualGeometry::frameRadius;
+    qb.padding[1] = Canvas::NodeVisualGeometry::frameInset;
+    qb.padding[2] = NodeAppearance::glowEnabled?1.f:0.f;
+    qb.imageZoom = imageZoom;
     qb.isSelected = isSelected ? 1.0f : 0.0f;
 
     m_shaderManager->updateQuadBuffer(ctx, qb);
@@ -455,6 +485,64 @@ void ImageRenderer::renderGlassOverlays(
 
     ID3D11DeviceContext* ctx = m_device->getContext();
 
+    // Copy the completed scene, never sample the render target while writing into it.
+    bool backdropReady = false;
+    if (std::any_of(overlays.begin(), overlays.end(), [](const auto& o) { return o.blurRadius > 0.0f; })) {
+        ComPtr<ID3D11Texture2D> backBuffer;
+        if (SUCCEEDED(m_device->getSwapChain()->GetBuffer(0, IID_PPV_ARGS(backBuffer.GetAddressOf())))) {
+            D3D11_TEXTURE2D_DESC desc{};
+            backBuffer->GetDesc(&desc);
+            D3D11_TEXTURE2D_DESC cached{};
+            if (m_glassBackdrop) m_glassBackdrop->GetDesc(&cached);
+            if (!m_glassBackdrop || cached.Width != desc.Width || cached.Height != desc.Height || cached.Format != desc.Format) {
+                for (int i = 0; i < 2; ++i) {
+                    m_glassBlurTargets[i].Reset();
+                    m_glassBlurViews[i].Reset();
+                    m_glassBlurTextures[i].Reset();
+                }
+                m_glassBackdropView.Reset();
+                m_glassBackdrop.Reset();
+                desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+                desc.Usage = D3D11_USAGE_DEFAULT;
+                desc.CPUAccessFlags = 0;
+                desc.MiscFlags = 0;
+                if (SUCCEEDED(m_device->getDevice()->CreateTexture2D(&desc, nullptr, &m_glassBackdrop)))
+                    m_device->getDevice()->CreateShaderResourceView(m_glassBackdrop.Get(), nullptr, &m_glassBackdropView);
+            }
+            if (m_glassBackdropView && !m_glassBlurTargets[1]) {
+                m_glassBackdrop->GetDesc(&desc);
+                desc.Width = (desc.Width + 1) / 2;
+                desc.Height = (desc.Height + 1) / 2;
+                desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+                for (int i = 0; i < 2; ++i) {
+                    if (FAILED(m_device->getDevice()->CreateTexture2D(&desc, nullptr, &m_glassBlurTextures[i])) ||
+                        FAILED(m_device->getDevice()->CreateShaderResourceView(m_glassBlurTextures[i].Get(), nullptr, &m_glassBlurViews[i])) ||
+                        FAILED(m_device->getDevice()->CreateRenderTargetView(m_glassBlurTextures[i].Get(), nullptr, &m_glassBlurTargets[i]))) break;
+                }
+            }
+            if (m_glassBackdropView && m_glassBlurTargets[0] && m_glassBlurTargets[1]) {
+                ID3D11ShaderResourceView* none = nullptr;
+                ctx->PSSetShaderResources(0, 1, &none);
+                ctx->OMSetRenderTargets(0, nullptr, nullptr);
+                ctx->CopyResource(m_glassBackdrop.Get(), backBuffer.Get());
+                auto* target = m_device->getRenderTargetView();
+                ctx->OMSetRenderTargets(1, &target, nullptr);
+                backdropReady = true;
+            }
+        }
+    }
+    auto* backdrop = backdropReady ? m_glassBackdropView.Get() : nullptr;
+    ctx->PSSetShaderResources(0, 1, &backdrop);
+    if (!m_glassSampler) {
+        D3D11_SAMPLER_DESC desc{};
+        desc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+        desc.AddressU = desc.AddressV = desc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+        desc.MaxLOD = D3D11_FLOAT32_MAX;
+        m_device->getDevice()->CreateSamplerState(&desc, &m_glassSampler);
+    }
+    auto* sampler = m_glassSampler.Get();
+    ctx->PSSetSamplers(0, 1, &sampler);
+
     // Set dynamic vertex buffer & input layout
     UINT stride = sizeof(Vertex2D);
     UINT offset = 0;
@@ -475,6 +563,7 @@ void ImageRenderer::renderGlassOverlays(
     ID3D11Buffer* screenCb = m_shaderManager->getScreenConstantBuffer();
     ID3D11Buffer* glassCb = m_shaderManager->getGlassConstantBuffer();
     ctx->VSSetConstantBuffers(0, 1, &screenCb);
+    ctx->PSSetConstantBuffers(0, 1, &screenCb);
     ctx->PSSetConstantBuffers(1, 1, &glassCb);
 
     for (const auto& overlay : overlays) {
@@ -490,6 +579,16 @@ void ImageRenderer::renderGlassOverlays(
             { DirectX::XMFLOAT2(overlay.rect.left(), overlay.rect.bottom()),    DirectX::XMFLOAT2(0.0f, 1.0f) }
         };
 
+        if (overlay.clipRect.width>0 && overlay.clipRect.height>0) {
+            const auto& bounds=overlay.rect; const auto& clip=overlay.clipRect;
+            for (auto& vertex : vertices) {
+                vertex.position.x=std::clamp(vertex.position.x,clip.left(),clip.right());
+                vertex.position.y=std::clamp(vertex.position.y,clip.top(),clip.bottom());
+                vertex.uv.x=(vertex.position.x-bounds.left())/bounds.width;
+                vertex.uv.y=(vertex.position.y-bounds.top())/bounds.height;
+            }
+        }
+
         D3D11_MAPPED_SUBRESOURCE mapped;
         if (SUCCEEDED(ctx->Map(m_dynamicVertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
             memcpy(mapped.pData, vertices, sizeof(vertices));
@@ -503,12 +602,60 @@ void ImageRenderer::renderGlassOverlays(
         gb.rectSize = DirectX::XMFLOAT2(overlay.rect.width, overlay.rect.height);
         gb.cornerRadius = overlay.cornerRadius;
         gb.topSpecular = overlay.topSpecular;
+        gb.blurRadius = overlay.blurRadius;
+        gb.timeSeconds = overlay.timeSeconds;
+        gb.shimmerStrength = overlay.shimmerStrength;
+        gb.backdropEnabled = backdropReady && overlay.blurRadius > 0.0f ? 1.0f : 0.0f;
 
+        if (gb.backdropEnabled > 0.5f) {
+            // Half-resolution separable Gaussian: four times fewer filtered pixels.
+            // Linear reconstruction preserves a smooth blur without the old mosaic artifacts.
+            const float l = std::max(0.0f, overlay.rect.left() - overlay.blurRadius);
+            const float t = std::max(0.0f, overlay.rect.top() - overlay.blurRadius);
+            const float r = std::min(viewportWidth, overlay.rect.right() + overlay.blurRadius);
+            const float b = std::min(viewportHeight, overlay.rect.bottom() + overlay.blurRadius);
+            Vertex2D blurVertices[6] = {{{l,t},{0,0}},{{r,t},{1,0}},{{l,b},{0,1}},
+                                       {{r,t},{1,0}},{{r,b},{1,1}},{{l,b},{0,1}}};
+            if (FAILED(ctx->Map(m_dynamicVertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) continue;
+            memcpy(mapped.pData, blurVertices, sizeof(blurVertices));
+            ctx->Unmap(m_dynamicVertexBuffer.Get(), 0);
+            D3D11_VIEWPORT blurViewport{0,0,float((UINT(viewportWidth)+1)/2),float((UINT(viewportHeight)+1)/2),0,1};
+            ctx->RSSetViewports(1,&blurViewport);
+            ctx->PSSetShader(m_shaderManager->getBlurPS(), nullptr, 0);
+            ctx->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+            for (int pass = 0; pass < 2; ++pass) {
+                ID3D11ShaderResourceView* none = nullptr;
+                ctx->PSSetShaderResources(0, 1, &none);
+                auto* target = m_glassBlurTargets[pass].Get();
+                ctx->OMSetRenderTargets(1, &target, nullptr);
+                auto* source = pass == 0 ? m_glassBackdropView.Get() : m_glassBlurViews[0].Get();
+                ctx->PSSetShaderResources(0, 1, &source);
+                gb.blurDirection = pass == 0 ? DirectX::XMFLOAT2(1,0) : DirectX::XMFLOAT2(0,1);
+                m_shaderManager->updateGlassBuffer(ctx, gb);
+                ctx->Draw(6, 0);
+                m_stats.drawCalls++;
+            }
+            ID3D11ShaderResourceView* none = nullptr;
+            ctx->PSSetShaderResources(0, 1, &none);
+            auto* target = m_device->getRenderTargetView();
+            ctx->OMSetRenderTargets(1, &target, nullptr);
+            D3D11_VIEWPORT fullViewport{0,0,viewportWidth,viewportHeight,0,1};
+            ctx->RSSetViewports(1,&fullViewport);
+            auto* blurred = m_glassBlurViews[1].Get();
+            ctx->PSSetShaderResources(0, 1, &blurred);
+            ctx->OMSetBlendState(m_device->getAlphaBlendState(), nullptr, 0xffffffff);
+            ctx->PSSetShader(m_shaderManager->getGlassPS(), nullptr, 0);
+            if (FAILED(ctx->Map(m_dynamicVertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) continue;
+            memcpy(mapped.pData, vertices, sizeof(vertices));
+            ctx->Unmap(m_dynamicVertexBuffer.Get(), 0);
+        }
         m_shaderManager->updateGlassBuffer(ctx, gb);
 
         ctx->Draw(6, 0);
         m_stats.drawCalls++;
     }
+    ID3D11ShaderResourceView* none = nullptr;
+    ctx->PSSetShaderResources(0, 1, &none);
 }
 
 void ImageRenderer::updateFps(float fps, float frameTimeMs) {
@@ -517,6 +664,14 @@ void ImageRenderer::updateFps(float fps, float frameTimeMs) {
 }
 
 void ImageRenderer::cleanup() {
+    m_glassSampler.Reset();
+    for (int i = 0; i < 2; ++i) {
+        m_glassBlurTargets[i].Reset();
+        m_glassBlurViews[i].Reset();
+        m_glassBlurTextures[i].Reset();
+    }
+    m_glassBackdropView.Reset();
+    m_glassBackdrop.Reset();
     m_dynamicVertexBuffer.Reset();
     m_device = nullptr;
     m_shaderManager = nullptr;

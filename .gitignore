@@ -52,3 +52,6 @@ cache/
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# PixFlow reference application (integrated sources live in src/pixflow)
+/PixFlow - Screen Capture Editing Tool/

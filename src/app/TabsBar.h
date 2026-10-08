@@ -45,6 +45,7 @@ signals:
 
 private:
     void rebuildTabButtons();
+    void updateTabGeometry();
     void startRenaming(const QString& tabId, QWidget* tabWidget, QLabel* label);
 
     std::vector<ProjectTab> m_tabs;

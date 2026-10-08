@@ -1,4 +1,5 @@
 #pragma once
+#include "services/StoragePaths.h"
 #include "../app/PromptLibraryDialog.h"
 #include "../services/FrameExport.h"
 #ifndef NOMINMAX
