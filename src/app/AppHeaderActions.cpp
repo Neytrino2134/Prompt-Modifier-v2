@@ -3,6 +3,7 @@
 #include "VectorIcons.h"
 #include "Application.h"
 #include <QMenu>
+#include <QMenuBar>
 #include <QAction>
 #include <QGraphicsDropShadowEffect>
 #include <QMouseEvent>
@@ -62,7 +63,12 @@ void AppHeader::mouseDoubleClickEvent(QMouseEvent *event) {
 }
 
 bool AppHeader::eventFilter(QObject *watched, QEvent *event) {
-    if (watched == m_row1Widget || watched == m_row2Widget || watched == m_row3Widget) {
+    auto* menuBar=qobject_cast<QMenuBar*>(watched);
+    if(menuBar && (event->type()==QEvent::MouseButtonPress || event->type()==QEvent::MouseButtonDblClick)) {
+        auto* mouse=static_cast<QMouseEvent*>(event);
+        if(menuBar->actionAt(mouse->position().toPoint()))return false;
+    }
+    if (menuBar || watched == m_row1Widget || watched == m_row2Widget || watched == m_row3Widget) {
         if (event->type() == QEvent::MouseButtonPress) {
             auto *me = static_cast<QMouseEvent *>(event);
             if (me->button() == Qt::LeftButton) {

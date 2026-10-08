@@ -36,23 +36,13 @@ public:
         layout->addWidget(m_nameLabel);
 
         // Close button
-        if (m_canClose) {
-            m_closeBtn = new QPushButton("×", this);
-            m_closeBtn->setFixedSize(16, 16);
-            m_closeBtn->setToolTip("Close Canvas Tab");
-            m_closeBtn->setCursor(Qt::PointingHandCursor);
-            m_closeBtn->setStyleSheet(
-                "QPushButton { background: transparent; color: #94a3b8; border: none; border-radius: 3px; font-size: 13px; font-weight: bold; line-height: 14px; padding: 0; }"
-                "QPushButton:hover { background: #dc2626; color: #ffffff; }"
-            );
-            Design::iconButton(m_closeBtn,IconType::WinClose,18);
-            m_closeBtn->setIconSize(QSize(9,9));
-            Design::role(m_closeBtn,"danger");
-            connect(m_closeBtn, &QPushButton::clicked, this, [this]() {
-                emit closeClicked(m_id);
-            });
-            layout->addWidget(m_closeBtn);
-        }
+        m_closeBtn = new QPushButton(this);
+        m_closeBtn->setObjectName("canvasTabCloseButton");
+        Design::iconButton(m_closeBtn,IconType::WinClose,18);
+        m_closeBtn->setEnabled(m_canClose);
+        m_closeBtn->setToolTip(m_canClose?"Close Canvas Tab":"The last canvas tab stays open");
+        connect(m_closeBtn,&QPushButton::clicked,this,[this]{if(m_canClose)emit closeClicked(m_id);});
+        layout->addWidget(m_closeBtn);
 
         updateStyles();
         new HeaderAppearance::Observer(this,[this] {
@@ -84,7 +74,8 @@ public:
         if (m_canClose == canClose) return;
         m_canClose = canClose;
         if (m_closeBtn) {
-            m_closeBtn->setVisible(m_canClose);
+            m_closeBtn->setEnabled(m_canClose);
+            updateStyles();
         }
     }
 
@@ -123,6 +114,10 @@ private:
             m_nameLabel->setStyleSheet(QString(
                 "color: %1; font-size: %3px; font-weight: %2; background: transparent;"
             ).arg(m_isActive ? "#ffffff" : "#cbd5e1", m_isActive ? "700" : "500").arg(11));
+        }
+        if(m_closeBtn) {
+            m_closeBtn->setIconSize(QSize(9,9));
+            m_closeBtn->setStyleSheet(Design::buttons()+QString("QPushButton {padding:0;border-radius:4px;background:%1;} QPushButton:hover {background:#dc2626;} QPushButton:disabled {background:%1;}").arg(m_isActive?"#007dbd":"#142438"));
         }
         if (m_isActive) {
             setStyleSheet(

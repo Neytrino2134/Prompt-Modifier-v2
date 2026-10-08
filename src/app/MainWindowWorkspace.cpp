@@ -382,6 +382,7 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         if(geometryReopened.findChild<QComboBox*>("nodeButtonSizeCombo")->currentData()!=18 || geometryReopened.findChild<QComboBox*>("nodeFrameRadiusCombo")->currentData()!=22)return fail("Node geometry options did not persist");
 
     }
+    m_canvasWidget->setGlassEnabled(false);
     UI::GlassMenu flatMenu;
     flatMenu.setStyleSheet("QMenu { background: transparent; }");
     m_canvasWidget->applyGlassSurface(&flatMenu);
@@ -584,6 +585,10 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
     if(!verifyLiveTabs(3))return fail("Renaming a canvas collapsed the live tab strip.");
     liveTabs->removeTab("two");
     if(!verifyLiveTabs(2))return fail("Closing a canvas hid remaining tabs.");
+    liveTabs->removeTab("one");
+    auto* lastTabClose=liveTabs->findChild<QPushButton*>("canvasTabCloseButton");
+    if(!verifyLiveTabs(1) || !lastTabClose || !lastTabClose->isVisible() || lastTabClose->isEnabled())return fail("Last canvas tab must retain its disabled close icon.");
+    liveTabs->addTab("one","Default Canvas");
     if(!captureDirectory.isEmpty() && !designHeader.grab().save(captureDirectory+"/header-live-tabs.png"))return fail("Live tabs capture failed.");
     if(!captureDirectory.isEmpty() && !m_leftToolsPanel->grab().save(captureDirectory+"/left-tools.png"))return fail("Canvas tools capture failed.");
     for(auto* button:m_leftToolsPanel->findChildren<QPushButton*>())

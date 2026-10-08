@@ -167,7 +167,7 @@ void AppHeader::createRow1Titlebar() {
     m_historyBtn->setIcon(VectorIcons::get(IconType::HistoryClock, 24, "#94a3b8", "#ffffff", "#ffffff"));
     m_historyBtn->setToolTip("Generation History & Statistics");
     connect(m_historyBtn, &QPushButton::clicked, this, &AppHeader::historyRequested);
-    layout->addWidget(m_historyBtn);
+
 
     m_queueDrawerBtn = new QPushButton(m_row1Widget);
     m_queueDrawerBtn->setFixedSize(40, 40);
@@ -176,6 +176,9 @@ void AppHeader::createRow1Titlebar() {
     m_queueDrawerBtn->setToolTip("Task Queue Drawer (Ctrl + T)");
     connect(m_queueDrawerBtn, &QPushButton::clicked, this, &AppHeader::taskQueueRequested);
 
+
+    layout->addWidget(m_queueDrawerBtn);
+    layout->addWidget(m_historyBtn);
 
     m_themeBtn = new QPushButton(m_row1Widget);
     m_themeBtn->setFixedSize(40, 40);
@@ -231,7 +234,7 @@ void AppHeader::createRow1Titlebar() {
     connect(m_reloadBtn, &QPushButton::clicked, this, &AppHeader::reloadProjectRequested);
 
 
-    for (auto *tool : {m_clearCacheBtn, m_themeBtn, m_panelBgBtn, m_cursorSkinBtn, m_fullscreenBtn, m_reloadBtn, m_queueDrawerBtn})
+    for (auto *tool : {m_clearCacheBtn, m_themeBtn, m_panelBgBtn, m_cursorSkinBtn, m_fullscreenBtn, m_reloadBtn})
         layout->addWidget(tool);
 
     auto *sep2 = new QFrame(m_row1Widget);
@@ -275,6 +278,12 @@ void AppHeader::createRow1Titlebar() {
         button->setIconSize(QSize(24,24));button->setCursor(Qt::PointingHandCursor);
         button->setAutoDefault(false);
     }
+    for(auto* button:{m_notificationsBtn,m_mainMenuToggleBtn,m_statusLineToggleBtn,m_queueDrawerBtn,m_historyBtn})button->setProperty("iconToggle",true);
+    m_mainMenuToggleBtn->setIcon(VectorIcons::get(IconType::MenuBurger,24,"#94a3b8","#00d2ff","#ffffff"));
+    m_statusLineToggleBtn->setIcon(VectorIcons::get(IconType::StatusToggleBars,24,"#94a3b8","#00d2ff","#ffffff"));
+    m_queueDrawerBtn->setIcon(VectorIcons::get(IconType::QueueDrawerDoc,24,"#94a3b8","#00d2ff","#ffffff"));
+    m_historyBtn->setIcon(VectorIcons::get(IconType::HistoryClock,24,"#94a3b8","#00d2ff","#ffffff"));
+    for(auto* button:{m_themeBtn,m_panelBgBtn,m_cursorSkinBtn})button->setProperty("hideMenuIndicator",true);
     Design::role(m_closeBtn,"danger");
     m_modePillBtn->setIcon(VectorIcons::get(IconType::GenerationBolt,24,"#ffce6f"));
     m_modePillBtn->setText("Normal · Direct");

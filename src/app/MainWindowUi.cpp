@@ -110,6 +110,7 @@ void MainWindow::setupUI() {
 
     // 3. Custom Collapsible Menu Bar (positioned right below AppHeader / TabsBar)
     m_customMenuBar = new QMenuBar(m_appHeader);
+    m_customMenuBar->installEventFilter(m_appHeader);
     m_customMenuBar->setStyleSheet("QMenuBar {"
                                    "  background-color: transparent;"
                                    "  color: #cbd5e1;"
