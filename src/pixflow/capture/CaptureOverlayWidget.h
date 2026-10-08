@@ -52,7 +52,7 @@ private:
     void record(); void undo(); void redo(); void complete(bool copy);
     void drawMark(QPainter&,const Mark&) const;
     void setTool(Tool);
-    void beginText(const QPoint&);
+    void beginText(const QPoint&,const QSize& size = {});
     void finishText(bool apply);
 };
 }

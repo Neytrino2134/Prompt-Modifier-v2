@@ -46,15 +46,27 @@ int main(int argc,char**argv){
             const auto before=overlay.resultImage();button("captureTool"+QString::number(tool))->click();const auto origin=overlay.selection().topLeft();drag(origin+QPoint(25,30),origin+QPoint(230,110));const auto after=overlay.resultImage();
             check(after!=before,"annotation tool changes pixels");button("captureUndo")->click();check(overlay.resultImage()==before,"annotation undo original pixels");button("captureRedo")->click();check(overlay.resultImage()==after,"annotation redo pixels");
         }
+        auto* focusedControl=overlay.findChild<QComboBox*>("captureStrokeWidth");
+        focusedControl->setFocus();
+        const auto annotatedBeforeUndo=overlay.resultImage();
+        QKeyEvent overrideUndo(QEvent::ShortcutOverride,Qt::Key_Z,Qt::ControlModifier);overrideUndo.ignore();app.sendEvent(focusedControl,&overrideUndo);
+        check(overrideUndo.isAccepted(),"capture undo overrides application shortcut while toolbar has focus");
+        QKeyEvent childUndo(QEvent::KeyPress,Qt::Key_Z,Qt::ControlModifier);app.sendEvent(focusedControl,&childUndo);
+        check(overlay.resultImage()!=annotatedBeforeUndo,"Ctrl Z works from focused toolbar control");
+        QKeyEvent childRedo(QEvent::KeyPress,Qt::Key_Y,Qt::ControlModifier);app.sendEvent(focusedControl,&childRedo);
+        check(overlay.resultImage()==annotatedBeforeUndo,"Ctrl Y restores annotation from focused toolbar control");
+        check(button("captureTool4")->size()==QSize(28,28),"compact screenshot tool size");
         const auto beforeText=overlay.resultImage();
         QKeyEvent textTool(QEvent::KeyPress,Qt::Key_T,Qt::NoModifier);app.sendEvent(&overlay,&textTool);
         check(button("captureTool5")->isChecked() && !button("captureTool5")->icon().isNull(),"text tool hotkey and vector icon");
         overlay.findChild<QComboBox*>("captureColor")->setCurrentIndex(3);
         auto* textSize=overlay.findChild<QComboBox*>("captureTextSize");check(textSize && textSize->isVisible(),"text size control visible");textSize->setCurrentIndex(3);
         const auto anchor=overlay.selection().topLeft()+QPoint(30,35);
-        drag(anchor,anchor);
+        drag(anchor+QPoint(240,90),anchor);
         auto* editor=overlay.findChild<QPlainTextEdit*>("captureTextEditor");
         check(editor && editor->isVisible() && overlay.selection().contains(editor->geometry()),"inline text field stays inside screenshot");
+        check(editor->geometry()==QRect(anchor,QSize(240,90)),"reverse drag defines text box position and size");
+        check(editor->lineWrapMode()==QPlainTextEdit::WidgetWidth,"text wraps inside dragged box");
         for(auto* key:overlay.findChildren<QShortcut*>())check(!key->isEnabled(),"capture shortcuts suspended during text editing");
         editor->insertPlainText(QString::fromUtf8("Быстрый текст"));
         QKeyEvent newline(QEvent::KeyPress,Qt::Key_Return,Qt::ShiftModifier);app.sendEvent(editor,&newline);editor->insertPlainText("Second line");
