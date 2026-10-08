@@ -97,7 +97,7 @@ public:
                 card->setProperty("gpuContent",image);card->setProperty("gpuCapturedHover",hovered);
             }
             const float scale=0.92f+0.08f*progress;
-            const QPoint pos=parentWidget()->mapFromGlobal(card->mapToGlobal(QPoint()));
+            const QPoint pos=gpuAnchor()+slot->pos()+card->pos();
             const float w=card->width()*scale,h=card->height()*scale;
             const float slide=card->objectName()=="toastClosingCard"?0.f:12.f*(1-progress);
             result.push_back({card->property("gpuId").toULongLong(),
@@ -182,7 +182,7 @@ protected:
                 if(!card)continue;
                 auto* reveal=static_cast<NotificationRevealEffect*>(card->graphicsEffect());
                 const qreal scale=.92+.08*reveal->progress();
-                QPointF local=card->mapFromGlobal(mouse->globalPosition().toPoint());
+                QPointF local=parentWidget()->mapFromGlobal(mouse->globalPosition().toPoint())-gpuAnchor()-slot->pos()-card->pos();
                 local-=QPointF(card->width()*(1-scale)*.5,card->height()*(1-scale)*.5+
                     (card->objectName()=="toastClosingCard"?0:12*(1-reveal->progress())));
                 local/=scale;
@@ -228,6 +228,11 @@ private:
     bool m_gpuEnabled=false;
     quint64 m_nextGpuId=0;
     QPointer<QPushButton> m_gpuPressed;
+    QPoint gpuAnchor() const {
+        if(!parentWidget())return {};
+        return {std::max(0,parentWidget()->width()-width()-16),
+                std::clamp(m_topOffset,0,std::max(0,parentWidget()->height()-1))};
+    }
     bool gpuVisible() const {
         const auto* canvas=parentWidget();
         const auto* owner=canvas?canvas->window():nullptr;
