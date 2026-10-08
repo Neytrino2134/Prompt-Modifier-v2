@@ -1,3 +1,4 @@
+#include "HeaderAppearance.h"
 #pragma once
 #include <QDialog>
 #include <QLabel>
@@ -77,6 +78,14 @@ public:
         button(IconType::WinMaximize,"Maximize / Restore",[dialog]{dialog->isMaximized()?dialog->showNormal():dialog->showMaximized();});
         auto* close=button(IconType::WinClose,"Close",[dialog]{dialog->reject();});
         close->setObjectName("dialogClose");Design::role(close,"danger");
+        new HeaderAppearance::Observer(this,[this,badge,title,icon,row] {
+            const int size=HeaderAppearance::size();setFixedHeight(size+16);
+            row->setContentsMargins(12,8,10,8);row->setSpacing(size==18?4:6);
+            badge->setFixedSize(size,size);badge->setPixmap(VectorIcons::getPixmap(icon,HeaderAppearance::iconSize(),"#9ad8ff"));
+            badge->setStyleSheet(QString("background:#102e48;border:1px solid #304962;border-radius:%1px;").arg(HeaderAppearance::radius()));
+            title->setStyleSheet(QString("color:#e2ecfa;font-size:%1px;font-weight:600;background:transparent;").arg(size==18?12:14));
+            for(auto* b:findChildren<QPushButton*>())HeaderAppearance::button(b);
+        });
     }
 protected:
     void mousePressEvent(QMouseEvent* e) override {

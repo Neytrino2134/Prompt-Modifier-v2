@@ -1,3 +1,5 @@
+#include "HeaderAppearance.h"
+#include <QTimer>
 #include "UiDesign.h"
 #include "TabsBar.h"
 #include <QMouseEvent>
@@ -53,6 +55,12 @@ public:
         }
 
         updateStyles();
+        new HeaderAppearance::Observer(this,[this] {
+            setFixedHeight(HeaderAppearance::size());
+            if(m_closeBtn)HeaderAppearance::button(m_closeBtn);
+            updateStyles();
+            updateGeometry();
+        });
     }
 
     QString getId() const { return m_id; }
@@ -113,8 +121,8 @@ private:
         }
         if (m_nameLabel) {
             m_nameLabel->setStyleSheet(QString(
-                "color: %1; font-size: 13px; font-weight: %2; background: transparent;"
-            ).arg(m_isActive ? "#ffffff" : "#cbd5e1", m_isActive ? "700" : "500"));
+                "color: %1; font-size: %3px; font-weight: %2; background: transparent;"
+            ).arg(m_isActive ? "#ffffff" : "#cbd5e1", m_isActive ? "700" : "500").arg(HeaderAppearance::size()==18?10:12));
         }
         if (m_isActive) {
             setStyleSheet(
@@ -137,6 +145,7 @@ private:
                 "}"
             );
         }
+        setStyleSheet(styleSheet()+QString(" QWidget#TabItemWidget {border-radius:%1px;}").arg(HeaderAppearance::radius()));
     }
 
     QString m_id;
@@ -186,6 +195,12 @@ TabsBar::TabsBar(QWidget* parent)
 
     m_mainLayout->setSizeConstraint(QLayout::SetNoConstraint);
     setMinimumWidth(124);
+    new HeaderAppearance::Observer(this,[this,scroll] {
+        const int height=HeaderAppearance::size()+4;
+        setFixedHeight(height);m_tabsContainer->setFixedHeight(height);scroll->setFixedHeight(height);
+        HeaderAppearance::button(m_addTabBtn);updateTabGeometry();
+        QTimer::singleShot(0,this,[this]{updateTabGeometry();});
+    });
 }
 
 void TabsBar::setTabs(const std::vector<ProjectTab>& tabs, const QString& activeTabId) {
@@ -293,10 +308,10 @@ void TabsBar::rebuildTabButtons() {
 void TabsBar::updateTabGeometry() {
     m_tabsLayout->invalidate();
     const int contentWidth = m_tabsLayout->sizeHint().width();
-    m_tabsContainer->resize(contentWidth, 44);
+    m_tabsContainer->resize(contentWidth, HeaderAppearance::size()+4);
     m_tabsLayout->activate();
     auto* scroll=findChild<QScrollArea*>("canvasTabsScroll");
-    setMaximumWidth(std::max(124, contentWidth + 44));
+    setMaximumWidth(std::max(124, contentWidth + HeaderAppearance::size()+4));
     for(auto* tab:m_tabsContainer->findChildren<TabItemWidget*>())if(tab->getId()==m_activeTabId)scroll->ensureWidgetVisible(tab,0,0);
 }
 

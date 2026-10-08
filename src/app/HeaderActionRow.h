@@ -1,3 +1,4 @@
+#include "HeaderAppearance.h"
 #pragma once
 #include "UiDesign.h"
 #include <QHBoxLayout>
@@ -39,7 +40,7 @@ public:
         });
         arrange();
     }
-    QSize minimumSizeHint() const override {return QSize(0,44);}
+    QSize minimumSizeHint() const override {return QSize(0,HeaderAppearance::size()+4);}
     int layoutPasses() const {return m_layoutPasses;}
 protected:
     void resizeEvent(QResizeEvent* event) override { QWidget::resizeEvent(event);arrange(); }
@@ -54,14 +55,14 @@ private:
         m_arranging=true;
         auto* row=static_cast<QHBoxLayout*>(layout());
         int needed=row->minimumSize().width();
-        if(!m_more->isHidden())needed-=Design::controlSize+row->spacing();
+        if(!m_more->isHidden())needed-=m_more->width()+row->spacing();
         for(auto* button:m_optional)if(button->isHidden())needed+=qMax(button->minimumWidth(),button->minimumSizeHint().width())+row->spacing();
         int hidden=0;
         for(int i=0;i<m_optional.size();++i) {
             if(needed<=width())break;
             auto* button=m_optional[i];
             needed-=qMax(button->minimumWidth(),button->minimumSizeHint().width())+row->spacing();
-            if(!hidden)needed+=Design::controlSize+row->spacing();
+            if(!hidden)needed+=m_more->width()+row->spacing();
             ++hidden;
         }
         for(int i=0;i<m_optional.size();++i) {

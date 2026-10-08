@@ -1,3 +1,4 @@
+#include "HeaderAppearance.h"
 #include "DialogChrome.h"
 #include "services/StoragePaths.h"
 #include "../services/TripoClient.h"
@@ -195,6 +196,11 @@ QWidget* SettingsDialog::createAppearanceTab() {
     grpLayout->addWidget(new QLabel("Button Corner Radius:"),7,0);grpLayout->addWidget(m_nodeButtonRadiusCombo,7,1);
     grpLayout->addWidget(new QLabel("Node Corner Radius:"),8,0);grpLayout->addWidget(m_nodeFrameRadiusCombo,8,1);
 
+    m_windowHeaderSizeCombo=new QComboBox(grp);m_windowHeaderSizeCombo->setObjectName("windowHeaderSizeCombo");
+    for(int size:{18,24,32})m_windowHeaderSizeCombo->addItem(QString("%1 × %1 px").arg(size),size);
+    m_windowHeaderRadiusCombo=radiusCombo("windowHeaderRadiusCombo",{0,3,7,10});
+    grpLayout->addWidget(new QLabel("App / Modal Header Button Size:"),9,0);grpLayout->addWidget(m_windowHeaderSizeCombo,9,1);
+    grpLayout->addWidget(new QLabel("App / Modal Button Corner Radius:"),10,0);grpLayout->addWidget(m_windowHeaderRadiusCombo,10,1);
     layout->addWidget(grp);
 
     // Typography & Font System
@@ -452,6 +458,9 @@ void SettingsDialog::loadSettings() {
     for(auto pair:{qMakePair(m_nodeButtonSizeCombo,settings.value("interface/node_button_size",32).toInt()),qMakePair(m_nodeButtonRadiusCombo,settings.value("interface/node_button_radius",7).toInt()),qMakePair(m_nodeFrameRadiusCombo,settings.value("interface/node_frame_radius",15).toInt())}) {
         const int index=pair.first->findData(pair.second);pair.first->setCurrentIndex(index>=0?index:pair.first==m_nodeButtonSizeCombo?0:2);
     }
+    m_windowHeaderSizeCombo->setCurrentIndex(m_windowHeaderSizeCombo->findData(HeaderAppearance::size()));
+    const int headerRadiusIndex=m_windowHeaderRadiusCombo->findData(settings.value("interface/window_header_button_radius",7).toInt());
+    m_windowHeaderRadiusCombo->setCurrentIndex(headerRadiusIndex>=0?headerRadiusIndex:2);
     m_cursorSkinCombo->setCurrentIndex(settings.value("interface/cursor_skin",0).toInt());
     m_wireStyleCombo->setCurrentIndex(settings.value("interface/wire_style",0).toInt());
     m_defaultTextModelCombo->setCurrentText(settings.value("models/default_text",m_defaultTextModelCombo->currentText()).toString());
@@ -516,6 +525,11 @@ void SettingsDialog::saveSettings() {
     Canvas::NodeVisualGeometry::buttonSize=m_nodeButtonSizeCombo->currentData().toInt();
     Canvas::NodeVisualGeometry::controlRadius=m_nodeButtonRadiusCombo->currentData().toInt();
     Canvas::NodeVisualGeometry::frameRadius=m_nodeFrameRadiusCombo->currentData().toInt();
+    const bool headerChanged=HeaderAppearance::size()!=m_windowHeaderSizeCombo->currentData().toInt()
+        || settings.value("interface/window_header_button_radius",7).toInt()!=m_windowHeaderRadiusCombo->currentData().toInt();
+    settings.setValue("interface/window_header_button_size",m_windowHeaderSizeCombo->currentData());
+    settings.setValue("interface/window_header_button_radius",m_windowHeaderRadiusCombo->currentData());
+    if(headerChanged)HeaderAppearance::notify();
     settings.setValue("interface/node_button_size",Canvas::NodeVisualGeometry::buttonSize);
     settings.setValue("interface/node_button_radius",Canvas::NodeVisualGeometry::controlRadius);
     settings.setValue("interface/node_frame_radius",Canvas::NodeVisualGeometry::frameRadius);

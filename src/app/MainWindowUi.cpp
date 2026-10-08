@@ -105,9 +105,9 @@ void MainWindow::setupUI() {
     m_appHeader->setAttribute(Qt::WA_StyledBackground, true);
 
     // 3. Custom Collapsible Menu Bar (positioned right below AppHeader / TabsBar)
-    m_customMenuBar = new QMenuBar(m_canvasWidget);
+    m_customMenuBar = new QMenuBar(m_appHeader);
     m_customMenuBar->setStyleSheet("QMenuBar {"
-                                   "  background-color: #111827;"
+                                   "  background-color: transparent;"
                                    "  color: #cbd5e1;"
                                    "  border-bottom: 1px solid #28374d;"
                                    "  padding: 2px 8px;"
@@ -149,6 +149,7 @@ void MainWindow::setupUI() {
                                    "  background: rgba(255, 255, 255, 0.10);"
                                    "  margin: 4px 0px;"
                                    "}");
+    m_appHeader->layout()->addWidget(m_customMenuBar);
     m_customMenuBar->hide(); // Hidden by default, toggled on Alt key
 
     setCentralWidget(m_centralContainer);
@@ -193,6 +194,7 @@ void MainWindow::setupUI() {
             if (m_trayManager)
                 m_trayManager->loadSettings();
             reloadAutosaveSettings();
+            QTimer::singleShot(0,this,&MainWindow::repositionOverlayPanels);
         });
         dlg->show();
         dlg->raise();

@@ -65,6 +65,8 @@ private:
     QComboBox* m_themeCombo{nullptr};
     QComboBox* m_panelStyleCombo{nullptr};
     QComboBox* m_nodeIconStyleCombo{nullptr};
+    QComboBox* m_windowHeaderSizeCombo{nullptr};
+    QComboBox* m_windowHeaderRadiusCombo{nullptr};
     QComboBox* m_nodeButtonSizeCombo{nullptr};
     QComboBox* m_nodeButtonRadiusCombo{nullptr};
     QComboBox* m_nodeFrameRadiusCombo{nullptr};

@@ -85,13 +85,7 @@ void MainWindow::repositionOverlayPanels() {
         topOffset = hdrH;
     }
 
-    // 2. Custom Collapsible Menu Bar (if revealed via Alt key)
-    if (m_customMenuBar && m_customMenuBar->isVisible()) {
-        m_customMenuBar->setGeometry(0, topOffset, winW - (margin * 2), 28);
-        m_customMenuBar->show();
-        m_customMenuBar->raise();
-        topOffset += 28;
-    }
+    // The menu is part of the header layout and shares its glass background.
 
     // 3. The canvas extends behind the header; controls are overlays on the same native surface.
     int canvasH = qMax(100, winH - margin * 2);

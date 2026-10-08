@@ -1,3 +1,5 @@
+#include "HeaderAppearance.h"
+#include "HeaderActionRow.h"
 #include "UiDesign.h"
 #include "AppHeader.h"
 #include "VectorIcons.h"
@@ -24,6 +26,31 @@ AppHeader::AppHeader(QWidget *parent) : QWidget(parent) {
     setStyleSheet(Design::buttons()+"#AppHeader { background:transparent;border-bottom:1px solid #304962; } QPushButton {padding:0;} QLabel {color:#b8d2f0;background:transparent;}");
 
     setupUi();
+    new HeaderAppearance::Observer(this,[this] {
+        const int size=HeaderAppearance::size();
+        m_mainLayout->setContentsMargins(12,6,12,6);m_mainLayout->setSpacing(4);
+        for(auto* row:{m_row1Widget,m_row2Widget,m_row3Widget})row->setFixedHeight(size+4);
+        for(auto* b:findChildren<QPushButton*>()) {
+            if(dynamic_cast<HeaderModuleButton*>(b))continue;
+            HeaderAppearance::button(b,b->text().isEmpty() || b==m_langBtn);
+        }
+        for(auto* box:{m_realtimeStatusBox,m_batchStatusBox}) {
+            box->setFixedHeight(size);
+            if(box->layout())box->layout()->setContentsMargins(8,0,8,0);
+        }
+        for(auto* label:{m_systemStatusLabel,m_timerDisplayLabel,m_fpsDisplayLabel,m_autoSaveLabel}) {
+            label->setFixedHeight(size);
+            label->setStyleSheet(Design::badge()+QString("padding:0 8px;border-radius:%1px;font-size:%2px;").arg(HeaderAppearance::radius()).arg(size==18?10:12));
+        }
+        for(auto* label:{m_realtimePulseDot,m_batchPulseDot}) {
+            label->setFixedSize(HeaderAppearance::iconSize(),HeaderAppearance::iconSize());
+            label->setPixmap(VectorIcons::getPixmap(label==m_realtimePulseDot?IconType::GenerationBolt:IconType::Cube3D,HeaderAppearance::iconSize(),"#ffce6f"));
+        }
+        for(auto* label:m_row1Widget->findChildren<QLabel*>())if(!label->pixmap().isNull()) {
+            label->setFixedSize(size,size);label->setPixmap(QPixmap(":/icons/icon.png").scaled(size,size,Qt::KeepAspectRatio,Qt::SmoothTransformation));
+        }
+        updateGeometry();
+    });
 
     connect(&m_timerRefresh, &QTimer::timeout, this, &AppHeader::updateTimerDisplay);
     m_timerRefresh.setInterval(50); // 20 FPS timer update

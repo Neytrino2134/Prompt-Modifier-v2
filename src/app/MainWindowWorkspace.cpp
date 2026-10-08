@@ -1,3 +1,4 @@
+#include "HeaderAppearance.h"
 #include "HeaderActionRow.h"
 #include "services/StoragePaths.h"
 #include "MainWindow.h"
@@ -421,7 +422,7 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
     for(QDialog* dialog:{static_cast<QDialog*>(&help),static_cast<QDialog*>(&preferences),static_cast<QDialog*>(&history),static_cast<QDialog*>(&queue),static_cast<QDialog*>(&catalog),static_cast<QDialog*>(&library),static_cast<QDialog*>(&editorSettings)}) {
         if(!dialog->windowFlags().testFlag(Qt::FramelessWindowHint) || !dialog->findChild<QWidget*>("DialogTitleBar") || dialog->property("designSystem")!="midnight-cyan")return fail("Unified dialog design/chrome missing.");
         auto* close=dialog->findChild<QPushButton*>("dialogClose");
-        if(!close || close->size()!=QSize(40,40) || close->icon().isNull() || close->cursor().shape()!=Qt::PointingHandCursor || close->property("role")!="danger")return fail("Dialog close action has inconsistent design.");
+        if(!close || close->size()!=QSize(UI::HeaderAppearance::size(),UI::HeaderAppearance::size()) || close->icon().isNull() || close->cursor().shape()!=Qt::PointingHandCursor || close->property("role")!="danger")return fail("Dialog close action has inconsistent design.");
         dialog->show();settleFrames(20);
         const auto surface=dialog->grab();
         const auto background=surface.toImage().pixelColor(qRound(dialog->width()*.5*surface.devicePixelRatio()),qRound((dialog->height()-6)*surface.devicePixelRatio()));
