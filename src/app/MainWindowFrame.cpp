@@ -394,6 +394,13 @@ bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr
             *result = 0;
             return true;
         }
+        // System title dragging converts the second click into a non-client event.
+        if (msg->message == WM_NCLBUTTONDBLCLK && msg->wParam == HTCAPTION) {
+            if (isMaximized() || isFullScreen()) showNormal();
+            else showMaximized();
+            *result = 0;
+            return true;
+        }
         if (msg->message == WM_NCHITTEST) {
             if (isMaximized() || isFullScreen()) {
                 updateBorderHover(false);

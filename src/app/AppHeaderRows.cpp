@@ -224,6 +224,9 @@ void AppHeader::createRow1Titlebar() {
     connect(m_reloadBtn, &QPushButton::clicked, this, &AppHeader::reloadProjectRequested);
 
 
+    for (auto *tool : {m_clearCacheBtn, m_themeBtn, m_panelBgBtn, m_cursorSkinBtn, m_fullscreenBtn, m_reloadBtn, m_queueDrawerBtn})
+        layout->addWidget(tool);
+
     auto *sep2 = new QFrame(m_row1Widget);
     sep2->setFixedSize(1,28);
     sep2->setStyleSheet("background:#304962;border:0;");
@@ -268,13 +271,14 @@ void AppHeader::createRow1Titlebar() {
     Design::role(m_closeBtn,"danger");
     m_modePillBtn->setIcon(VectorIcons::get(IconType::GenerationBolt,24,"#ffce6f"));
     m_modePillBtn->setText("Normal · Direct");
-    static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_pinBtn,m_historyBtn,editorBtn,captureBtn,m_modePillBtn,m_statusLineToggleBtn});
+    static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_clearCacheBtn,m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_fullscreenBtn,m_reloadBtn,m_queueDrawerBtn,m_pinBtn,m_historyBtn,editorBtn,captureBtn,m_modePillBtn,m_statusLineToggleBtn});
     m_mainLayout->addWidget(m_row1Widget);
 }
 
 void AppHeader::createRow2StatusLine() {
     m_row2Widget = new HeaderActionRow(this);
     m_row2Widget->setFixedHeight(44);
+    m_row2Widget->installEventFilter(this);
     auto *layout = new QHBoxLayout(m_row2Widget);
     layout->setContentsMargins(2, 0, 2, 0);
     layout->setSpacing(8);
@@ -349,9 +353,6 @@ void AppHeader::createRow2StatusLine() {
     batchLayout->addWidget(m_pollBatchBtn);
 
     layout->addWidget(m_batchStatusBox);
-    for(auto* tool:{m_clearCacheBtn,m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_fullscreenBtn,m_reloadBtn,m_queueDrawerBtn}) {
-        tool->setParent(m_row2Widget);layout->addWidget(tool);
-    }
 
     layout->addStretch();
 
@@ -377,7 +378,6 @@ void AppHeader::createRow2StatusLine() {
     m_batchStatusBox->setStyleSheet("#batchModule {background:#102034;border:1px solid #304962;border-radius:8px;padding:0;} QLabel {background:transparent;border:0;}");
     m_realtimeCountsLabel->setMaximumWidth(240);m_activeSnippetLabel->setMaximumWidth(140);
     m_batchCountsLabel->setMaximumWidth(220);
-    static_cast<HeaderActionRow*>(m_row2Widget)->enableOverflow({m_clearCacheBtn,m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_fullscreenBtn,m_reloadBtn,m_queueDrawerBtn});
     for(auto* module:{m_realtimeStatusBox,m_batchStatusBox}) {
         for(auto* label:module->findChildren<QLabel*>())label->setAttribute(Qt::WA_TransparentForMouseEvents);
     }
@@ -392,6 +392,7 @@ void AppHeader::setHistoryAvailability(bool canUndo, bool canRedo) {
 void AppHeader::createRow3Toolbar() {
     m_row3Widget = new QWidget(this);
     m_row3Widget->setFixedHeight(44);
+    m_row3Widget->installEventFilter(this);
     auto *layout = new QHBoxLayout(m_row3Widget);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(6);

@@ -62,7 +62,7 @@ void AppHeader::mouseDoubleClickEvent(QMouseEvent *event) {
 }
 
 bool AppHeader::eventFilter(QObject *watched, QEvent *event) {
-    if (watched == m_row1Widget) {
+    if (watched == m_row1Widget || watched == m_row2Widget || watched == m_row3Widget) {
         if (event->type() == QEvent::MouseButtonPress) {
             auto *me = static_cast<QMouseEvent *>(event);
             if (me->button() == Qt::LeftButton) {
