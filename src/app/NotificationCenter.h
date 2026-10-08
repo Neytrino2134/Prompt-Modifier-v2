@@ -2,6 +2,7 @@
 #include "services/NotificationEvents.h"
 #include "GlassSurfaceEffect.h"
 #include <QVariantAnimation>
+#include <QGraphicsEffect>
 #include <QWidget>
 #include <QFrame>
 #include <QLabel>
@@ -18,6 +19,29 @@
 #include <algorithm>
 
 namespace UI {
+class NotificationRevealEffect final : public QGraphicsEffect {
+public:
+    explicit NotificationRevealEffect(QObject* parent) : QGraphicsEffect(parent) {}
+    void setProgress(qreal value, bool entering) { m_progress=value; m_entering=entering; update(); }
+    qreal progress() const { return m_progress; }
+protected:
+    void draw(QPainter* painter) override {
+        QPoint offset;
+        const auto pixmap=sourcePixmap(Qt::LogicalCoordinates,&offset,QGraphicsEffect::NoPad);
+        painter->save();
+        const auto bounds=sourceBoundingRect(Qt::LogicalCoordinates);
+        const qreal scale=0.92+0.08*m_progress;
+        painter->setOpacity(m_progress);
+        painter->translate(bounds.center()+QPointF(0,m_entering?12*(1-m_progress):0));
+        painter->scale(scale,scale);
+        painter->translate(-bounds.center());
+        painter->drawPixmap(offset,pixmap);
+        painter->restore();
+    }
+private:
+    qreal m_progress=0;
+    bool m_entering=true;
+};
 // Bounded backdrop panels with clipped, independently animated contents.
 class NotificationCenter : public QWidget {
 public:
@@ -82,6 +106,7 @@ public:
             });
         }
         if (m_applyGlass) m_applyGlass(card);
+        card->setGraphicsEffect(new NotificationRevealEffect(card));
         m_cards.push_back({card,message,filePath,m_clock.elapsed()+lifetime});
         m_layout->addWidget(slot); reposition();
         slot->setFixedHeight(card->heightForWidth(width())>=0 ? card->heightForWidth(width()) : card->sizeHint().height());
@@ -136,21 +161,16 @@ private:
     void animateCard(QFrame* card, bool entering) {
         auto* slot=card->parentWidget();
         auto* animation=new QVariantAnimation(slot);
-        animation->setDuration(entering ? 220 : 180);
-        animation->setEasingCurve(entering ? QEasingCurve::OutCubic : QEasingCurve::InCubic);
-        animation->setStartValue(entering ? slot->width() : card->x());
-        animation->setEndValue(entering ? 0 : slot->width());
-        card->move(animation->startValue().toInt(),0);
-        update();
-        connect(animation,&QVariantAnimation::valueChanged,card,[this,card,slot](const QVariant& value) {
-            const QRect old=card->geometry();
-            card->move(value.toInt(),0);
-            const QRect dirty=old.united(card->geometry()).adjusted(-2,-2,2,2).intersected(slot->rect());
-            slot->update(dirty); card->update();
-            // Full alpha-layer invalidation also clears gaps between cards and
-            // avoids QWidget's incremental move/scroll optimization.
-            update();
-            if (parentWidget()) parentWidget()->update();
+        animation->setDuration(entering ? 360 : 260);
+        animation->setEasingCurve(entering ? QEasingCurve::OutCubic : QEasingCurve::InOutCubic);
+        auto* effect=static_cast<NotificationRevealEffect*>(card->graphicsEffect());
+        animation->setStartValue(entering ? 0.0 : effect->progress());
+        animation->setEndValue(entering ? 1.0 : 0.0);
+        card->move(0,0);
+        effect->setProgress(animation->startValue().toReal(),entering);
+        connect(animation,&QVariantAnimation::valueChanged,card,[this,effect,slot,entering](const QVariant& value) {
+            effect->setProgress(value.toReal(),entering);
+            slot->update(); update();
         });
         connect(animation,&QVariantAnimation::finished,this,[this,slot,animation,entering] {
             animation->deleteLater();
@@ -176,17 +196,29 @@ private:
         if(!parentWidget()) return;
         const int width=std::max(1,std::min(380,parentWidget()->width()-32));
         setFixedWidth(width);
-        for (const auto& card : m_cards) {
-            const int height=card.widget->heightForWidth(width)>=0 ? card.widget->heightForWidth(width) : card.widget->sizeHint().height();
-            card.widget->parentWidget()->setFixedHeight(std::max(1,height));
-            card.widget->resize(width,std::max(1,height));
+        // Reserve the full height for every slot, including cards fading out.
+        // Explicit positions avoid stale layout geometry after the tool window resizes.
+        int height=0;
+        for (int i=0;i<m_layout->count();++i) {
+            auto* slot=m_layout->itemAt(i)->widget();
+            auto* card=slot->findChild<QFrame*>(QString(),Qt::FindDirectChildrenOnly);
+            if (!card) continue;
+            const int cardHeight=std::max(1,card->heightForWidth(width)>=0 ? card->heightForWidth(width) : card->sizeHint().height());
+            slot->setFixedHeight(cardHeight);
+            card->resize(width,cardHeight);
+            height+=cardHeight+(i>0?8:0);
         }
-        m_layout->activate();
-        const int height=m_layout->heightForWidth(width)>=0?m_layout->heightForWidth(width):m_layout->sizeHint().height();
         const int top=std::clamp(m_topOffset,0,std::max(0,parentWidget()->height()-1));
         const int visibleHeight=std::max(1,std::min(height,parentWidget()->height()-top));
         const QPoint position=parentWidget()->mapToGlobal(QPoint(std::max(0,parentWidget()->width()-width-16),top));
         setGeometry(QRect(position,QSize(width,visibleHeight)));
+        m_layout->invalidate(); m_layout->activate();
+        int y=0;
+        for (int i=0;i<m_layout->count();++i) {
+            auto* slot=m_layout->itemAt(i)->widget();
+            slot->setGeometry(0,y,width,slot->height());
+            y+=slot->height()+8;
+        }
         update();
         if(isVisible())syncVisibility();
     }

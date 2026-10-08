@@ -37,16 +37,25 @@ int main(int argc,char** argv) {
         center.showNotification("Animation compositing regression");
         auto* animated=center.findChild<QFrame*>("toastCard");
         int enteringFrames=0;
-        for(int i=0;i<24;++i) {wait(8);checkCleared(animated);if(animated->x()>2)++enteringFrames;}
-        check(enteringFrames>1,"slide-in retains intermediate frames");wait(80);
-        check(animated->x()==0,"slide-in reaches final position");
+        for(int i=0;i<24;++i) {wait(8);checkCleared(animated);if(static_cast<UI::NotificationRevealEffect*>(animated->graphicsEffect())->progress()>0.05 && static_cast<UI::NotificationRevealEffect*>(animated->graphicsEffect())->progress()<0.99)++enteringFrames;}
+        check(enteringFrames>1,"zoom/fade entry retains intermediate frames");wait(200);
+        check(animated->x()==0,"entry keeps its reserved stack position");
         center.findChild<QPushButton*>("toastClose")->click();
         int leavingFrames=0;
-        for(int i=0;i<16;++i) {wait(8);checkCleared(animated);if(animated->x()>2)++leavingFrames;}
-        check(leavingFrames>1,"slide-out retains intermediate frames");wait(100);
+        for(int i=0;i<16;++i) {wait(8);checkCleared(animated);if(static_cast<UI::NotificationRevealEffect*>(animated->graphicsEffect())->progress()>0.05 && static_cast<UI::NotificationRevealEffect*>(animated->graphicsEffect())->progress()<0.99)++leavingFrames;}
+        check(leavingFrames>1,"zoom/fade exit retains intermediate frames");wait(180);
         check(!center.isVisible(),"completed exit removes layer");
         QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
         canvas.activateWindow();wait(50);
+        center.showNotification("First stacked notification with a long message that wraps onto multiple lines");
+        center.showNotification("Second stacked notification");
+        center.showNotification("Third stacked notification");
+        wait(400);
+        const auto stacked=center.findChildren<QFrame*>("toastCard");
+        for (int i=1;i<stacked.size();++i)
+            check(stacked[i]->mapTo(&center,QPoint()).y()>=stacked[i-1]->mapTo(&center,QPoint()).y()+stacked[i-1]->height()+8,"notification slots must not overlap");
+        for(auto* close:center.findChildren<QPushButton*>("toastClose"))close->click();
+        wait(300);
         center.showNotification("Automatic glass exit regression","info",{},360);
         QPointer<UI::GlassPanel> autoCard=dynamic_cast<UI::GlassPanel*>(center.findChild<QFrame*>("toastCard"));
         check(!autoCard.isNull(),"glass card exists");
@@ -63,7 +72,7 @@ int main(int argc,char** argv) {
             if(autoCard && center.isVisible()) {
                 autoCard->setAttribute(Qt::WA_UnderMouse,false);
                 checkCleared(autoCard);
-                if(autoCard->objectName()=="toastClosingCard" && autoCard->x()>2) ++autoExitFrames;
+                if(autoCard->objectName()=="toastClosingCard" && static_cast<UI::NotificationRevealEffect*>(autoCard->graphicsEffect())->progress()<0.99) ++autoExitFrames;
             }
         }
         check(autoExitFrames>1 && !center.isVisible(),"automatic glass exit clears intermediate frames and completes");
@@ -78,7 +87,7 @@ int main(int argc,char** argv) {
         open->click();check(opened==QFileInfo(saved).absolutePath(),"exact saved folder opened");
         Services::Notifications::fileSaved(saved,"Файл успешно скачан");app.processEvents();check(center.count()==1,"duplicate event coalesced");
         canvas.resize(700,800);app.processEvents();check(canvas.mapFromGlobal(center.pos()).x()+center.width()+16==canvas.width(),"resize preserves anchor");
-        center.findChild<QPushButton*>("toastClose")->click();check(center.count()==0 && center.isVisible(),"dismiss starts exit animation"); wait(250); check(!center.isVisible(),"dismiss hides after animation");
+        center.findChild<QPushButton*>("toastClose")->click();check(center.count()==0 && center.isVisible(),"dismiss starts exit animation"); wait(330); check(!center.isVisible(),"dismiss hides after animation");
         QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
         for(int i=0;i<7;++i)center.showNotification(QString::number(i));check(center.count()==4,"bounded stack");
         while(center.count()) {center.findChild<QPushButton*>("toastClose")->click();QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);}
@@ -88,7 +97,7 @@ int main(int argc,char** argv) {
         wait(1400);check(center.count()==0 && !center.isVisible(),"automatic expiry");
         Services::Notifications::post("Ошибка генерации","error");app.processEvents();check(center.count()==1,"generation/error events delivered");
         foregroundFixture.stop();
-        QWidget otherWindow;otherWindow.resize(900,700);otherWindow.show();otherWindow.activateWindow();wait(80);QApplication::setActiveWindow(&otherWindow);wait(10);
+        QWidget otherWindow;otherWindow.resize(900,700);otherWindow.show();otherWindow.activateWindow();wait(200);QApplication::setActiveWindow(&otherWindow);wait(10);
         check(!canvas.isActiveWindow() && !center.isVisible(),"notifications must hide behind another window");
         center.showNotification("Background completion","success",{},10000);
         center.showNotification("Background completion","success",{},10000);
@@ -97,11 +106,11 @@ int main(int argc,char** argv) {
         check(canvas.isVisible() && canvas.isMinimized() && !center.isVisible(),"minimized owner must hide its notification layer");
         center.showNotification("Minimized completion","success",{},10000);
         check(!center.isVisible(),"notifications created while minimized stay hidden");
-        canvas.showNormal();canvas.activateWindow();wait(80);QApplication::setActiveWindow(&canvas);wait(10);
+        canvas.showNormal();canvas.activateWindow();wait(200);QApplication::setActiveWindow(&canvas);wait(10);
         check(canvas.isActiveWindow() && center.isVisible(),"returning to canvas restores pending notifications");
         canvas.hide();wait(30);center.showNotification("Hidden completion","info",{},10000);
         check(!center.isVisible(),"hidden or tray owner cannot surface notifications");
-        canvas.show();canvas.activateWindow();wait(80);QApplication::setActiveWindow(&canvas);wait(10);
+        canvas.show();canvas.activateWindow();wait(200);QApplication::setActiveWindow(&canvas);wait(10);
         check(center.isVisible(),"showing active canvas restores notification layer");
         canvas.resize(400,180);app.processEvents();
         check(canvas.rect().contains(QRect(canvas.mapFromGlobal(center.pos()),center.size())),"notification stack must be clipped inside canvas bounds");
