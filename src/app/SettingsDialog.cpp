@@ -1,3 +1,5 @@
+#include "NotificationPreferences.h"
+#include <QSignalBlocker>
 #include "SettingsControls.h"
 #include <QListWidget>
 #include <QTabBar>
@@ -38,6 +40,12 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     Design::applyDialog(this);
     loadSettings();
     connectLiveSettings();
+    new NotificationPreferences::Observer(this,[this]{
+        const QSignalBlocker a(m_notificationsCheck),b(m_notificationDurationSlider);
+        m_notificationsCheck->setChecked(NotificationPreferences::enabled());
+        m_notificationDurationSlider->setValue(NotificationPreferences::seconds());
+        m_notificationDurationLabel->setText(QString("%1 s").arg(NotificationPreferences::seconds()));
+    });
 }
 
 void SettingsDialog::setupUi() {
@@ -179,6 +187,12 @@ QWidget* SettingsDialog::createAppearanceTab() {
         if(!label.isEmpty()){auto* heading=new QLabel(label,w);heading->setStyleSheet("font-size:12px;font-weight:600;color:#afc7e0;");section->addWidget(heading);}
         section->addWidget(settingChoices(value,icon,w,columns,themes));
     };
+    auto* notices=section("Notifications","Popup visibility and duration. The header bell controls the same setting.",IconType::NotificationBell);
+    m_notificationsCheck=new SwitchSetting("Show popup notifications",w);m_notificationsCheck->setObjectName("notificationsEnabled");notices->addWidget(m_notificationsCheck);
+    auto* timing=new QHBoxLayout;timing->addWidget(new QLabel("Display duration",w));
+    m_notificationDurationSlider=new QSlider(Qt::Horizontal,w);m_notificationDurationSlider->setObjectName("notificationDurationSeconds");m_notificationDurationSlider->setRange(1,30);m_notificationDurationSlider->setSingleStep(1);timing->addWidget(m_notificationDurationSlider,1);
+    m_notificationDurationLabel=new QLabel(w);m_notificationDurationLabel->setMinimumWidth(40);timing->addWidget(m_notificationDurationLabel);
+    connect(m_notificationDurationSlider,&QSlider::valueChanged,this,[this](int value){m_notificationDurationLabel->setText(QString("%1 s").arg(value));});notices->addLayout(timing);
     auto* visual=section("Visual Theme","Choose the application color palette.",IconType::PalettePicker);
     m_themeCombo=combo("themeCombo",{"Neon Cyberpunk","Midnight Blue","Obsidian Dark","Emerald Matrix","Deep Violet","Solarized Dark","Slate Minimal"});
     choices(visual,{},m_themeCombo,IconType::PalettePicker,4,true);
@@ -480,6 +494,8 @@ void SettingsDialog::loadSettings() {
     int tIdx = m_titleFontCombo->findText(curTitle);
     if (tIdx >= 0) m_titleFontCombo->setCurrentIndex(tIdx);
 
+    m_notificationsCheck->setChecked(NotificationPreferences::enabled());
+    m_notificationDurationSlider->setValue(NotificationPreferences::seconds());
     // Tray loading
     QString closeAct = settings.value("tray/close_action", "ask").toString();
     bool minOnClose = settings.value("tray/minimize_to_tray_on_close", closeAct == "tray").toBool();
@@ -579,7 +595,9 @@ void SettingsDialog::saveSettings() {
     if(chosenTitle!=App::Application::getTitleFontFamily())App::Application::setTitleFontFamily(chosenTitle);
 
     Services::GeminiClient::instance().setApiKey(m_geminiKeyEdit->text().trimmed());
-    settings.sync();m_applying=false;emit preferencesChanged();
+    settings.sync();
+    NotificationPreferences::set(m_notificationsCheck->isChecked(),m_notificationDurationSlider->value());
+    m_applying=false;emit preferencesChanged();
 }
 
 void SettingsDialog::connectLiveSettings() {

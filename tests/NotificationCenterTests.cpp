@@ -148,6 +148,13 @@ int main(int argc,char** argv) {
         QCoreApplication::sendEvent(&canvas,&release);
         check(gpu.count()==1,"GPU control hit testing dismisses the correct card");
         wait(300);check(gpu.gpuOverlays().size()==1,"GPU exit removes the completed card");
+        UI::NotificationPreferences::set(false,1);
+        check(center.count()==0 && gpu.count()==0,"muting clears active notification stacks");
+        gpu.showNotification("Muted event");check(gpu.count()==0,"muted notifications are suppressed");
+        UI::NotificationPreferences::set(true,1);
+        gpu.showNotification("One-second notification");check(gpu.count()==1,"unmuting restores notifications");
+        wait(1500);check(gpu.count()==0 && gpu.gpuOverlays().empty(),"configured seconds control popup lifetime");
+        UI::NotificationPreferences::set(true,6);
         std::cout<<"PASS: file notification, exact folder action, anchoring, deduplication, bounded stack, dismiss, hover and expiry\n";
         return 0;
     } catch(const std::exception& e) {std::cerr<<e.what()<<"\n";return 1;}

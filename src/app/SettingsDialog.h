@@ -92,6 +92,9 @@ private:
     QLabel* m_temperatureLabel{nullptr};
 
     // Tab 5: Sound
+    QCheckBox* m_notificationsCheck{nullptr};
+    QSlider* m_notificationDurationSlider{nullptr};
+    QLabel* m_notificationDurationLabel{nullptr};
     QCheckBox* m_soundCompleteCheck{nullptr};
     QCheckBox* m_soundErrorCheck{nullptr};
     QSlider* m_soundVolumeSlider{nullptr};

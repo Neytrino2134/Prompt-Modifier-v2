@@ -1,5 +1,6 @@
 #pragma once
 #include "services/NotificationEvents.h"
+#include "NotificationPreferences.h"
 #include "rendering/NotificationOverlay.h"
 #include <QMouseEvent>
 #include "GlassSurfaceEffect.h"
@@ -73,6 +74,12 @@ public:
         canvas->installEventFilter(this);
         if (qApp) qApp->installEventFilter(this);
         hide();
+        new NotificationPreferences::Observer(this,[this]{
+            m_notificationsEnabled=NotificationPreferences::enabled();m_durationMs=NotificationPreferences::seconds()*1000;
+            if(!m_notificationsEnabled){while(!m_cards.isEmpty())removeCard(m_cards.first().widget,false);}
+            else for(auto& card:m_cards)card.deadline=m_clock.elapsed()+m_durationMs;
+            syncVisibility();
+        });
     }
     void setGpuEnabled(bool enabled) { m_gpuEnabled=enabled; syncVisibility(); }
     std::vector<Rendering::NotificationOverlay> gpuOverlays() {
@@ -109,8 +116,8 @@ public:
     void setTopOffset(int offset) { m_topOffset=offset; reposition(); }
     int count() const { return m_cards.size(); }
     void showNotification(const QString& message, const QString& severity="info", const QString& filePath={}, int durationMs=0) {
-        if (message.trimmed().isEmpty()) return;
-        const qint64 lifetime = durationMs>0 ? durationMs : severity=="error" || severity=="warning" ? 10000 : filePath.isEmpty() ? 6000 : 9000;
+        if (!m_notificationsEnabled || message.trimmed().isEmpty()) return;
+        const qint64 lifetime = durationMs>0 ? durationMs : m_durationMs;
         for (auto& card : m_cards) if (card.message==message && card.path==filePath) {
             card.deadline=m_clock.elapsed()+lifetime; syncVisibility(); return;
         }
@@ -225,6 +232,8 @@ private:
     QVector<Card> m_cards; QVBoxLayout* m_layout{}; QTimer m_timer; QElapsedTimer m_clock; int m_topOffset{150};
     std::function<void(const QString&)> m_openFolder;
     std::function<void(QWidget*)> m_applyGlass;
+    bool m_notificationsEnabled=true;
+    int m_durationMs=6000;
     bool m_gpuEnabled=false;
     quint64 m_nextGpuId=0;
     QPointer<QPushButton> m_gpuPressed;
@@ -236,7 +245,7 @@ private:
     bool gpuVisible() const {
         const auto* canvas=parentWidget();
         const auto* owner=canvas?canvas->window():nullptr;
-        return canvas && canvas->isVisible() && owner && owner->isVisible() &&
+        return m_notificationsEnabled && canvas && canvas->isVisible() && owner && owner->isVisible() &&
             !owner->isMinimized() && owner->isActiveWindow() && m_layout->count()>0;
     }
     void syncVisibility() {
@@ -246,7 +255,7 @@ private:
         const auto* owner=canvas?canvas->window():nullptr;
         // isVisible() remains true for a minimized owner. A Qt::Tool window also
         // has its own native stacking, so explicitly bind it to the active canvas.
-        if(canvas && canvas->isVisible() && owner && owner->isVisible() &&
+        if(m_notificationsEnabled && canvas && canvas->isVisible() && owner && owner->isVisible() &&
            !owner->isMinimized() && owner->isActiveWindow() && m_layout->count()>0) {
             show();raise();
         } else hide();

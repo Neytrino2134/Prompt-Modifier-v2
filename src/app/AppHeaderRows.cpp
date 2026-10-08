@@ -1,3 +1,5 @@
+#include "NotificationPreferences.h"
+#include <QSignalBlocker>
 #include "HeaderActionRow.h"
 #include "UiDesign.h"
 #include "AppHeader.h"
@@ -135,6 +137,11 @@ void AppHeader::createRow1Titlebar() {
 
     // 4. Right Controls (Menu toggle, Status toggle, History, Queue, Theme, Bg, Cursor, Fullscreen, Reload,
     // Pin, Win Controls)
+    m_notificationsBtn=new QPushButton(m_row1Widget);m_notificationsBtn->setObjectName("notificationsToggleButton");m_notificationsBtn->setFixedSize(40,40);m_notificationsBtn->setCheckable(true);
+    m_notificationsBtn->setIcon(VectorIcons::get(IconType::NotificationBell,24,"#94a3b8","#00d2ff","#ffffff"));
+    connect(m_notificationsBtn,&QPushButton::toggled,this,[](bool show){NotificationPreferences::set(show,NotificationPreferences::seconds());});
+    new NotificationPreferences::Observer(m_notificationsBtn,[this]{const QSignalBlocker blocker(m_notificationsBtn);m_notificationsBtn->setChecked(NotificationPreferences::enabled());m_notificationsBtn->setToolTip(NotificationPreferences::enabled()?"Mute popup notifications":"Enable popup notifications");});
+    layout->addWidget(m_notificationsBtn);
     m_mainMenuToggleBtn = new QPushButton(m_row1Widget);
     m_mainMenuToggleBtn->setFixedSize(40, 40);
     m_mainMenuToggleBtn->setIcon(VectorIcons::get(IconType::MenuBurger, 24, "#94a3b8", "#ffffff", "#00d2ff"));

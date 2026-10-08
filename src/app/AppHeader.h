@@ -120,6 +120,7 @@ private:
     QPushButton* m_settingsBtn{nullptr};
     QPushButton* m_modePillBtn{nullptr};
     QLabel* m_modePillThumb{nullptr};
+    QPushButton* m_notificationsBtn{nullptr};
     QPushButton* m_mainMenuToggleBtn{nullptr};
     QPushButton* m_statusLineToggleBtn{nullptr};
     QPushButton* m_historyBtn{nullptr};

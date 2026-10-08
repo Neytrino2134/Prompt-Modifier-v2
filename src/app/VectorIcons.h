@@ -62,6 +62,7 @@ enum class IconType {
     User,
 
     // Header & Window Icons
+    NotificationBell,
     SparkleLogo,
     HelpQuestion,
     ClearCacheBroom,

@@ -32,6 +32,7 @@ QString VectorIcons::getSvgTemplate(IconType type) {
     case IconType::WinMinimize: body=R"(<path d="M4 12h16"/>)";break;
     case IconType::TerminalConsole: body=R"(<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/>)";break;
     case IconType::Cube3D: body=R"(<path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/>)";break;
+    case IconType::NotificationBell: body=R"(<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>)";break;
     default:break;
     }
     if(!body.isEmpty())return QString(R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="COLOR" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">%1</svg>)").arg(body);

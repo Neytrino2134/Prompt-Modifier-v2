@@ -203,6 +203,11 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
     if (!m_canvasWidget->rendererReady())
         return fail("Direct3D 11 initialization failed.");
     if (!m_canvasWidget->verifyUndoRedoInteractions(error)) return false;
+    struct RestoreNotifications {
+        bool enabled=UI::NotificationPreferences::enabled();int duration=UI::NotificationPreferences::seconds();
+        ~RestoreNotifications(){UI::NotificationPreferences::set(enabled,duration);}
+    } restoreNotifications;
+    UI::NotificationPreferences::set(true,6);
     const bool savedGlass = m_canvasWidget->isGlassEnabled();
     struct RestoreStyle { UI::CanvasWidget* canvas; bool enabled; ~RestoreStyle() { canvas->setGlassEnabled(enabled); } } restore{m_canvasWidget,savedGlass};
     auto settleFrames = [](int ms) { QEventLoop loop; QTimer::singleShot(ms,&loop,&QEventLoop::quit); loop.exec(); };
@@ -287,6 +292,17 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
     settleFrames(300);
     if(!m_notifications->gpuOverlays().empty())return fail("Completed notification animations leave GPU frames behind.");
     UI::SettingsDialog preferences(this);
+    auto* notificationSwitch=preferences.findChild<QCheckBox*>("notificationsEnabled");
+    auto* notificationDuration=preferences.findChild<QSlider*>("notificationDurationSeconds");
+    auto* notificationBell=m_appHeader->findChild<QPushButton*>("notificationsToggleButton");
+    if(!notificationSwitch || !notificationDuration || !notificationBell)return fail("Notification controls missing.");
+    notificationSwitch->setChecked(false);
+    if(notificationBell->isChecked() || UI::NotificationPreferences::enabled())return fail("Settings notification switch did not sync header bell.");
+    notificationBell->click();
+    if(!notificationSwitch->isChecked() || !UI::NotificationPreferences::enabled())return fail("Header notification bell did not sync settings.");
+    notificationDuration->setValue(2);
+    if(UI::NotificationPreferences::seconds()!=2)return fail("Notification duration was not persisted live.");
+    notificationDuration->setValue(6);
     auto* styles=preferences.findChild<QComboBox*>("panelStyleCombo");
     if (!styles || styles->count()!=2 || styles->itemData(0)!="flat" || styles->itemData(1)!="glass")
         return fail("Appearance mode selector missing.");
