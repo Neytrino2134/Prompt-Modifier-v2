@@ -8,6 +8,7 @@ namespace UI {
 QString VectorIcons::getSvgTemplate(IconType type) {
     QString body;
     switch(type) {
+    case IconType::PalettePicker: body=R"(<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 0-4h-1a2 2 0 0 1 0-4h4a5 5 0 0 0 5-5c0-3-4-5-9-5z"/><circle cx="7" cy="9" r="1" fill="COLOR"/><circle cx="11" cy="6.5" r="1" fill="COLOR"/><circle cx="16" cy="8" r="1" fill="COLOR"/><circle cx="6.5" cy="14" r="1" fill="COLOR"/>)";break;
     case IconType::GenerationBolt: body=R"(<path fill="COLOR" stroke="none" d="M13.5 2 5 13h6l-1 9L20 10h-6z"/>)";break;
     case IconType::HelpQuestion: body=R"(<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 0 1 5 .7c0 2-2.5 2-2.5 4"/><circle cx="12" cy="17" r=".9" fill="COLOR" stroke="none"/>)";break;
     case IconType::SettingsGear: body=R"(<path d="M18.929 9.130 L19.332 10.421 L21.877 10.436 L21.877 13.564 L19.332 13.579 L18.929 14.870 L18.929 14.870 L18.301 16.068 L20.090 17.878 L17.878 20.090 L16.068 18.301 L14.870 18.929 L14.870 18.929 L13.579 19.332 L13.564 21.877 L10.436 21.877 L10.421 19.332 L9.130 18.929 L9.130 18.929 L7.932 18.301 L6.122 20.090 L3.910 17.878 L5.699 16.068 L5.071 14.870 L5.071 14.870 L4.668 13.579 L2.123 13.564 L2.123 10.436 L4.668 10.421 L5.071 9.130 L5.071 9.130 L5.699 7.932 L3.910 6.122 L6.122 3.910 L7.932 5.699 L9.130 5.071 L9.130 5.071 L10.421 4.668 L10.436 2.123 L13.564 2.123 L13.579 4.668 L14.870 5.071 L14.870 5.071 L16.068 5.699 L17.878 3.910 L20.090 6.122 L18.301 7.932 L18.929 9.130 Z"/><circle cx="12" cy="12" r="3.2"/>)";break;

@@ -1,0 +1,110 @@
+#pragma once
+#include "VectorIcons.h"
+#include <QCheckBox>
+#include <QPushButton>
+#include <QComboBox>
+#include <QButtonGroup>
+#include <QGridLayout>
+#include <QVBoxLayout>
+#include <QLabel>
+#include <QFrame>
+#include <QPainter>
+#include <QPainterPath>
+#include <QKeyEvent>
+
+namespace UI {
+class SwitchSetting final : public QCheckBox {
+public:
+    explicit SwitchSetting(const QString& text,QWidget* parent=nullptr):QCheckBox(text,parent) {
+        setMinimumHeight(66);setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);setCursor(Qt::PointingHandCursor);
+        setProperty("settingSwitch",true);
+        setAccessibleDescription(description());
+    }
+    QString description() const {
+        const auto name=text().toLower();
+        if(name.contains("glow"))return "Highlight hovered nodes and bring them to the front.";
+        if(name.contains("outline"))return "Display an outline around the tool panels.";
+        if(name.contains("shimmer"))return "One shared light effect across panels and the app header.";
+        if(name.contains("complete"))return "Play a notification when generation finishes.";
+        if(name.contains("error"))return "Play a notification when generation fails.";
+        if(name.contains("backup"))return "Keep a daily local copy of your project.";
+        if(name.contains("закрытии"))return "Keep the app running in the system tray after closing.";
+        return "Keep the app available in the system tray.";
+    }
+protected:
+    bool hitButton(const QPoint& point) const override {return rect().contains(point);}
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(hasFocus()?QColor("#38bdf8"):QColor("#263b52"),1));p.setBrush(QColor("#101e30"));p.drawRoundedRect(QRectF(rect()).adjusted(.5,.5,-.5,-.5),9,9);
+        const QRectF track(14,height()/2.-11,40,22);
+        p.setPen(Qt::NoPen);p.setBrush(isChecked()?QColor("#00bddd"):QColor("#33465c"));p.drawRoundedRect(track,11,11);
+        p.setBrush(isEnabled()?QColor("#e2f1ff"):QColor("#63778d"));p.drawEllipse(QPointF(isChecked()?43:25,height()/2.),8,8);
+        auto font=p.font();font.setPixelSize(12);font.setBold(true);p.setFont(font);p.setPen(QColor("#e2ecfa"));
+        p.drawText(QRect(66,8,width()-80,24),Qt::AlignVCenter|Qt::AlignLeft,p.fontMetrics().elidedText(text(),Qt::ElideRight,width()-80));
+        font.setPixelSize(11);font.setBold(false);p.setFont(font);p.setPen(QColor("#90abc7"));p.drawText(QRect(66,32,width()-80,29),Qt::AlignTop|Qt::TextWordWrap,description());
+    }
+};
+class SettingChoice final : public QPushButton {
+public:
+    SettingChoice(QString label,IconType icon,bool theme,QWidget* parent):QPushButton(label,parent),m_icon(icon),m_theme(theme) {
+        setCheckable(true);setAutoDefault(false);setCursor(Qt::PointingHandCursor);
+        setProperty("designIconOnly",true);setProperty("settingChoice",true);
+        setMinimumSize(116,94);setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);setToolTip(label);
+    }
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(isChecked()?QPen(Qt::NoPen):QPen(QColor(hasFocus()?"#38bdf8":"#2c435b"),1));
+        p.setBrush(QColor(isChecked()?"#075782":underMouse()?"#172f46":"#101e30"));p.drawRoundedRect(QRectF(rect()).adjusted(.5,.5,-.5,-.5),9,9);
+        QColor accent("#38bdf8");
+        if(text().contains("Midnight Blue"))accent=QColor("#6a95d1");
+        if(text()=="Dark Blue")accent=QColor("#48698c");
+        if(text().contains("Black /"))accent=QColor("#425168");
+        if(text().contains("White /"))accent=QColor("#c7deff");
+        if(text().contains("Emerald"))accent=QColor("#30c4a7");else if(text().contains("Violet"))accent=QColor("#ac8ff0");else if(text().contains("Gold") || text().contains("Solarized"))accent=QColor("#d8b75a");else if(text().contains("Obsidian") || text().contains("Slate"))accent=QColor("#91a7be");
+        if(m_theme) {
+            const QRectF preview(12,10,width()-24,42);p.setPen(Qt::NoPen);p.setBrush(QColor("#0b1624"));p.drawRoundedRect(preview,5,5);
+            p.setBrush(accent);p.drawRoundedRect(QRectF(19,17,width()-38,4),2,2);
+            p.setBrush(QColor("#243c53"));for(int i=0;i<3;++i)p.drawRoundedRect(QRectF(19,27+i*6,18,3),1,1);
+            p.setBrush(accent.darker(180));p.drawRoundedRect(QRectF(44,28,width()-64,16),3,3);
+        } else if(text().contains("Spline") || text().contains("Orthogonal") || text()=="Straight Line") {
+            p.setPen(QPen(accent,2,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
+            const float start=width()/2.f-28,end=width()/2.f+28;
+            QPainterPath wire;wire.moveTo(start,39);
+            if(text().contains("Spline"))wire.cubicTo(start+28,39,end-28,15,end,15);
+            else if(text().contains("Orthogonal")){wire.lineTo(width()/2.f,39);wire.lineTo(width()/2.f,15);wire.lineTo(end,15);}
+            else wire.lineTo(end,15);
+            p.drawPath(wire);p.setBrush(accent);p.drawEllipse(QPointF(start,39),2,2);p.drawEllipse(QPointF(end,15),2,2);
+        } else p.drawPixmap((width()-28)/2,13,VectorIcons::getPixmap(m_icon,28,accent.name()));
+        auto font=p.font();font.setPixelSize(12);font.setBold(isChecked());p.setFont(font);p.setPen(QColor("#e2ecfa"));
+        p.drawText(QRect(8,56,width()-16,32),Qt::AlignCenter|Qt::TextWordWrap,text());
+        if(isChecked()) {p.setPen(QPen(QColor("#baf3ff"),1.6,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.drawLine(QPointF(width()-22,14),QPointF(width()-18,18));p.drawLine(QPointF(width()-18,18),QPointF(width()-12,10));}
+    }
+private:
+    IconType m_icon;bool m_theme;
+};
+inline QWidget* settingChoices(QComboBox* source,IconType icon,QWidget* parent,int columns=3,bool themes=false) {
+    auto* panel=new QWidget(parent);panel->setObjectName(source->objectName()+"Cards");
+    auto* grid=new QGridLayout(panel);grid->setContentsMargins(0,0,0,0);grid->setSpacing(8);
+    auto* group=new QButtonGroup(panel);group->setExclusive(true);
+    source->setParent(panel);source->hide(); // Existing settings contracts retain one authoritative value.
+    for(int i=0;i<source->count();++i) {
+        QString label=source->itemText(i);label=label.split(QString::fromUtf8(" — ")).first();
+        auto* card=new SettingChoice(label,icon,themes,panel);card->setAccessibleName(source->itemText(i));
+        group->addButton(card,i);grid->addWidget(card,i/columns,i%columns);
+        card->setChecked(i==source->currentIndex());
+    }
+    QObject::connect(group,&QButtonGroup::idClicked,source,&QComboBox::setCurrentIndex);
+    QObject::connect(source,&QComboBox::currentIndexChanged,panel,[group](int index){if(auto* button=group->button(index))button->setChecked(true);});
+    return panel;
+}
+inline QWidget* settingSection(const QString& title,const QString& description,IconType icon,QWidget* parent,QVBoxLayout** content) {
+    auto* frame=new QFrame(parent);frame->setObjectName("settingSection");frame->setAttribute(Qt::WA_StyledBackground);
+    frame->setStyleSheet("QFrame#settingSection {background:#101b2a;border:1px solid #2a4057;border-radius:12px;}");
+    auto* layout=new QVBoxLayout(frame);layout->setContentsMargins(16,14,16,16);layout->setSpacing(12);
+    auto* row=new QHBoxLayout;auto* badge=new QLabel(frame);badge->setPixmap(VectorIcons::getPixmap(icon,28,"#52c5ec"));row->addWidget(badge);
+    auto* text=new QVBoxLayout;auto* heading=new QLabel(title,frame);heading->setStyleSheet("font-size:15px;font-weight:600;color:#e2ecfa;");
+    auto* detail=new QLabel(description,frame);detail->setWordWrap(true);detail->setStyleSheet("font-size:11px;color:#90abc7;");text->addWidget(heading);text->addWidget(detail);row->addLayout(text,1);layout->addLayout(row);
+    *content=layout;return frame;
+}
+}

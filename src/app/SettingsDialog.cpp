@@ -1,3 +1,6 @@
+#include "SettingsControls.h"
+#include <QListWidget>
+#include <QTabBar>
 #include "GlassAppearance.h"
 #include "HeaderAppearance.h"
 #include "DialogChrome.h"
@@ -29,7 +32,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     setWindowTitle("Preferences & System Settings (Ctrl + K)");
     setWindowFlags(Qt::FramelessWindowHint | Qt::Dialog);
     setAttribute(Qt::WA_StyledBackground, true);
-    resize(1040, 720);
+    resize(1280, 860);
     setMinimumSize(920,600);
     setupUi();
     Design::applyDialog(this);
@@ -45,14 +48,37 @@ void SettingsDialog::setupUi() {
     mainLayout->addWidget(new DialogTitleBar(this));
 
     m_tabWidget = new QTabWidget(this);
-    m_tabWidget->addTab(createApiTab(), "🔑 API Keys");
-    m_tabWidget->addTab(createAppearanceTab(), "🎨 Appearance");
-    m_tabWidget->addTab(createAutosaveTab(), "💾 Autosave & Storage");
-    m_tabWidget->addTab(createModelsTab(), "🧠 Models & AI");
-    m_tabWidget->addTab(createSoundTab(), "🔊 Sound");
-    m_tabWidget->addTab(createCloudTab(), "☁️ Cloud & Backup");
-    m_tabWidget->addTab(createTrayTab(), "🗔 Tray & Window");
-    mainLayout->addWidget(m_tabWidget, 1);
+    const auto addPage=[this](QWidget* page,const QString& title) {
+        if(!qobject_cast<QScrollArea*>(page)) {
+            auto* scroll=new QScrollArea;scroll->setFrameShape(QFrame::NoFrame);scroll->setWidgetResizable(true);scroll->setWidget(page);page=scroll;
+        }
+        m_tabWidget->addTab(page,title);
+    };
+    addPage(createApiTab(), "🔑 API Keys");
+    addPage(createAppearanceTab(), "🎨 Appearance");
+    addPage(createAutosaveTab(), "💾 Autosave & Storage");
+    addPage(createModelsTab(), "🧠 Models & AI");
+    addPage(createSoundTab(), "🔊 Sound");
+    addPage(createCloudTab(), "☁️ Cloud & Backup");
+    addPage(createTrayTab(), "🗔 Tray & Window");
+    for(auto* source:{m_defaultTextModelCombo,m_defaultImageModelCombo,m_closeActionCombo,m_minimizeActionCombo}) {
+        auto* grid=qobject_cast<QGridLayout*>(source->parentWidget()->layout());
+        if(!grid)continue;
+        int row,column,rowSpan,columnSpan;grid->getItemPosition(grid->indexOf(source),&row,&column,&rowSpan,&columnSpan);
+        grid->removeWidget(source);auto* cards=settingChoices(source,IconType::SettingsGear,source->parentWidget(),2);
+        grid->addWidget(cards,row,column,rowSpan,columnSpan);
+    }
+    m_tabWidget->tabBar()->hide();
+    auto* categories=new QListWidget(this);categories->setObjectName("settingsCategoryList");categories->setFixedWidth(206);
+    categories->setIconSize(QSize(22,22));categories->setSpacing(3);
+    categories->setStyleSheet("QListWidget {background:#0d1725;border:0;} QListWidget::item {padding:12px 10px;border:0;border-radius:8px;color:#afc7e0;} QListWidget::item:selected {background:#075782;color:#e4f5ff;} QListWidget::item:hover {background:#172e44;}");
+    const QList<IconType> icons{IconType::SettingsGear,IconType::PalettePicker,IconType::Save,IconType::GenerationBolt,IconType::StatusToggleBars,IconType::ArchiveBox,IconType::WinMinimize};
+    for(int i=0;i<m_tabWidget->count();++i) {
+        auto* item=new QListWidgetItem(VectorIcons::get(icons[i],22,"#57bfe9"),Design::plainLabel(m_tabWidget->tabText(i)),categories);item->setSizeHint(QSize(186,50));
+    }
+    connect(categories,&QListWidget::currentRowChanged,m_tabWidget,&QTabWidget::setCurrentIndex);
+    connect(m_tabWidget,&QTabWidget::currentChanged,categories,[categories](int row){categories->setCurrentRow(row);});categories->setCurrentRow(1);
+    auto* body=new QHBoxLayout;body->setSpacing(12);body->addWidget(categories);body->addWidget(m_tabWidget,1);mainLayout->addLayout(body,1);
 
     // Bottom Action Row
     auto* btnLayout = new QHBoxLayout();
@@ -142,99 +168,48 @@ QWidget* SettingsDialog::createApiTab() {
 }
 
 QWidget* SettingsDialog::createAppearanceTab() {
-    auto* w = new QWidget();
-    auto* layout = new QVBoxLayout(w);
-    layout->setContentsMargins(14, 14, 14, 14);
-    layout->setSpacing(12);
-
-    auto* grp = new QGroupBox("Visual Styling & Canvas Themes", w);
-    auto* grpLayout = new QGridLayout(grp);
-    grpLayout->setSpacing(10);
-
-    grpLayout->addWidget(new QLabel("Color Theme:"), 0, 0);
-    m_themeCombo = new QComboBox(grp);
-    m_themeCombo->addItems({"Neon Cyberpunk", "Midnight Blue", "Obsidian Dark", "Emerald Matrix", "Deep Violet", "Solarized Dark", "Slate Minimal"});
-    grpLayout->addWidget(m_themeCombo, 0, 1);
-
-    grpLayout->addWidget(new QLabel("Panel Style:"), 1, 0);
-    m_panelStyleCombo = new QComboBox(grp);
-    m_panelStyleCombo->setObjectName("panelStyleCombo");
-    m_panelStyleCombo->addItem("Flat / Gradient — Maximum performance", "flat");
-    m_panelStyleCombo->addItem("Glass Effect — Blurred panels", "glass");
-    grpLayout->addWidget(m_panelStyleCombo, 1, 1);
-
-    grpLayout->addWidget(new QLabel("Cursor Skin:"), 2, 0);
-    m_cursorSkinCombo = new QComboBox(grp);
-    m_cursorSkinCombo->addItems({"Cyberpunk Cyan", "Neon Gold", "Minimal Glow", "Standard"});
-    grpLayout->addWidget(m_cursorSkinCombo, 2, 1);
-
-    grpLayout->addWidget(new QLabel("Connection Wire Style:"), 3, 0);
-    m_wireStyleCombo = new QComboBox(grp);
-    m_wireStyleCombo->addItems({"Cubic Bezier Spline", "Orthogonal (Right-Angle)", "Straight Line"});
-    grpLayout->addWidget(m_wireStyleCombo, 3, 1);
-
-    m_hoverHighlightCheck = new QCheckBox("Enable Node Hover Glow & Bring to Front", grp);
-    m_hoverHighlightCheck->setObjectName("nodeGlowEnabled");
-    m_hoverHighlightCheck->setChecked(true);
-    grpLayout->addWidget(m_hoverHighlightCheck, 4, 0, 1, 2);
-    m_nodeIconStyleCombo=new QComboBox(grp);
-    m_nodeIconStyleCombo->setObjectName("nodeIconStyleCombo");
-    m_nodeIconStyleCombo->addItem("Outline — Contour icons","outline");
-    m_nodeIconStyleCombo->addItem("Flat Filled — Solid icons","filled");
-    grpLayout->addWidget(new QLabel("Node Header Icons:"),5,0);
-    grpLayout->addWidget(m_nodeIconStyleCombo,5,1);
-    m_nodeButtonSizeCombo=new QComboBox(grp);m_nodeButtonSizeCombo->setObjectName("nodeButtonSizeCombo");
-    for(int size:{32,24,18})m_nodeButtonSizeCombo->addItem(size==32?"Large — 32 × 32 px":size==24?"Medium — 24 × 24 px":"Small — 18 × 18 px",size);
-    grpLayout->addWidget(new QLabel("Header Button Size:"),6,0);grpLayout->addWidget(m_nodeButtonSizeCombo,6,1);
-    auto radiusCombo=[&](const QString& name,const QList<int>& radii) {
-        auto* combo=new QComboBox(grp);combo->setObjectName(name);
-        const QStringList labels{"Square","Small","Medium","Large"};
-        for(int i=0;i<radii.size();++i)combo->addItem(labels[i]+QString(" — %1 px").arg(radii[i]),radii[i]);
-        return combo;
+    auto* w=new QWidget;w->setObjectName("appearanceSettingsPage");
+    auto* layout=new QVBoxLayout(w);layout->setContentsMargins(12,12,12,12);layout->setSpacing(12);
+    auto* title=new QLabel("Appearance",w);title->setStyleSheet("font-size:24px;font-weight:600;color:#e2ecfa;");layout->addWidget(title);
+    auto* subtitle=new QLabel("Themes, panel rendering, cursors, node controls and typography. Changes apply immediately.",w);subtitle->setWordWrap(true);subtitle->setStyleSheet("color:#90abc7;font-size:12px;");layout->addWidget(subtitle);
+    const auto combo=[w](const QString& name,const QStringList& values) {auto* c=new QComboBox(w);c->setObjectName(name);c->addItems(values);return c;};
+    const auto numbers=[w](const QString& name,const QList<int>& values) {auto* c=new QComboBox(w);c->setObjectName(name);for(int v:values)c->addItem(QString("%1 px").arg(v),v);return c;};
+    const auto section=[&](const QString& name,const QString& description,IconType icon) {QVBoxLayout* content=nullptr;layout->addWidget(settingSection(name,description,icon,w,&content));return content;};
+    const auto choices=[&](QVBoxLayout* section,const QString& label,QComboBox* value,IconType icon,int columns=3,bool themes=false) {
+        if(!label.isEmpty()){auto* heading=new QLabel(label,w);heading->setStyleSheet("font-size:12px;font-weight:600;color:#afc7e0;");section->addWidget(heading);}
+        section->addWidget(settingChoices(value,icon,w,columns,themes));
     };
-    m_nodeButtonRadiusCombo=radiusCombo("nodeButtonRadiusCombo",{0,3,7,10});
-    m_nodeFrameRadiusCombo=radiusCombo("nodeFrameRadiusCombo",{0,8,15,22});
-    grpLayout->addWidget(new QLabel("Button Corner Radius:"),7,0);grpLayout->addWidget(m_nodeButtonRadiusCombo,7,1);
-    grpLayout->addWidget(new QLabel("Node Corner Radius:"),8,0);grpLayout->addWidget(m_nodeFrameRadiusCombo,8,1);
-
-    m_windowHeaderSizeCombo=new QComboBox(grp);m_windowHeaderSizeCombo->setObjectName("windowHeaderSizeCombo");
-    for(int size:{18,24,32})m_windowHeaderSizeCombo->addItem(QString("%1 × %1 px").arg(size),size);
-    m_windowHeaderRadiusCombo=radiusCombo("windowHeaderRadiusCombo",{0,3,7,10});
-    grpLayout->addWidget(new QLabel("App / Modal Header Button Size:"),9,0);grpLayout->addWidget(m_windowHeaderSizeCombo,9,1);
-    grpLayout->addWidget(new QLabel("App / Modal Button Corner Radius:"),10,0);grpLayout->addWidget(m_windowHeaderRadiusCombo,10,1);
-    m_glassBorderCheck=new QCheckBox("Show Glass Panel Outline",grp);m_glassBorderCheck->setObjectName("glassBorderEnabled");
-    m_glassBorderColorCombo=new QComboBox(grp);m_glassBorderColorCombo->setObjectName("glassBorderColorCombo");
+    auto* visual=section("Visual Theme","Choose the application color palette.",IconType::PalettePicker);
+    m_themeCombo=combo("themeCombo",{"Neon Cyberpunk","Midnight Blue","Obsidian Dark","Emerald Matrix","Deep Violet","Solarized Dark","Slate Minimal"});
+    choices(visual,{},m_themeCombo,IconType::PalettePicker,4,true);
+    auto* panels=section("Panels & Glass","Choose the panel material and its shared visual effects.",IconType::Cube3D);
+    m_panelStyleCombo=new QComboBox(w);m_panelStyleCombo->setObjectName("panelStyleCombo");
+    m_panelStyleCombo->addItem("Flat / Gradient — Opaque panels","flat");m_panelStyleCombo->addItem("Glass Effect — Blurred panels","glass");
+    choices(panels,{},m_panelStyleCombo,IconType::TwoCapsules,2);
+    m_glassBorderCheck=new SwitchSetting("Show Glass Panel Outline",w);m_glassBorderCheck->setObjectName("glassBorderEnabled");panels->addWidget(m_glassBorderCheck);
+    m_glassBorderColorCombo=new QComboBox(w);m_glassBorderColorCombo->setObjectName("glassBorderColorCombo");
     for(const auto& pair:{qMakePair("White / Ice Blue","white"),qMakePair("Gray / Slate","gray"),qMakePair("Dark Blue","navy"),qMakePair("Black / Midnight","black")})m_glassBorderColorCombo->addItem(pair.first,pair.second);
-    grpLayout->addWidget(m_glassBorderCheck,11,0,1,2);
-    grpLayout->addWidget(new QLabel("Glass Outline Color:"),12,0);grpLayout->addWidget(m_glassBorderColorCombo,12,1);
-    m_glassShimmerCheck=new QCheckBox("Enable Shared Window Shimmer",grp);m_glassShimmerCheck->setObjectName("glassShimmerEnabled");
-    grpLayout->addWidget(m_glassShimmerCheck,13,0,1,2);
-    layout->addWidget(grp);
-
-    // Typography & Font System
-    auto* fontGrp = new QGroupBox("Typography & Font Engine", w);
-    auto* fontLayout = new QGridLayout(fontGrp);
-    fontLayout->setSpacing(10);
-
-    fontLayout->addWidget(new QLabel("Main UI Font:"), 0, 0);
-    m_fontFamilyCombo = new QComboBox(fontGrp);
-    m_fontFamilyCombo->addItems(App::Application::getAvailableFontFamilies());
-    fontLayout->addWidget(m_fontFamilyCombo, 0, 1);
-
-    fontLayout->addWidget(new QLabel("UI Font Size:"), 1, 0);
-    m_fontSizeCombo = new QComboBox(fontGrp);
-    m_fontSizeCombo->addItems({"9 pt (Compact)", "9.5 pt", "10 pt (Default)", "10.5 pt", "11 pt (Medium)", "12 pt (Large)", "13 pt", "14 pt (Extra Large)"});
-    fontLayout->addWidget(m_fontSizeCombo, 1, 1);
-
-    fontLayout->addWidget(new QLabel("Header Title / Logo Font:"), 2, 0);
-    m_titleFontCombo = new QComboBox(fontGrp);
-    m_titleFontCombo->addItems(App::Application::getAvailableFontFamilies());
-    fontLayout->addWidget(m_titleFontCombo, 2, 1);
-
-    layout->addWidget(fontGrp);
-    layout->addStretch();
-    auto* scroll=new QScrollArea();scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);scroll->setWidget(w);
-    return scroll;
+    choices(panels,"Outline color",m_glassBorderColorCombo,IconType::Grid2x2,4);
+    m_glassShimmerCheck=new SwitchSetting("Enable Shared Window Shimmer",w);m_glassShimmerCheck->setObjectName("glassShimmerEnabled");panels->addWidget(m_glassShimmerCheck);
+    auto* cursors=section("Cursor Style","Choose the canvas pointer appearance.",IconType::CursorSkinArrow);
+    m_cursorSkinCombo=combo("cursorSkinCombo",{"Cyberpunk Cyan","Neon Gold","Minimal Glow","Standard"});choices(cursors,{},m_cursorSkinCombo,IconType::CursorSkinArrow,4);
+    auto* wires=section("Connections","Choose how connections travel between nodes.",IconType::SplineWire);
+    m_wireStyleCombo=combo("wireStyleCombo",{"Cubic Bezier Spline","Orthogonal (Right-Angle)","Straight Line"});choices(wires,{},m_wireStyleCombo,IconType::SplineWire);
+    auto* nodes=section("Node Appearance","Node icons, controls, corners and hover behavior.",IconType::Grid2x2);
+    m_nodeIconStyleCombo=new QComboBox(w);m_nodeIconStyleCombo->setObjectName("nodeIconStyleCombo");
+    m_nodeIconStyleCombo->addItem("Outline — Contour icons","outline");m_nodeIconStyleCombo->addItem("Flat Filled — Solid icons","filled");choices(nodes,"Header icons",m_nodeIconStyleCombo,IconType::Cube3D,2);
+    m_nodeButtonSizeCombo=numbers("nodeButtonSizeCombo",{32,24,18});choices(nodes,"Header button size",m_nodeButtonSizeCombo,IconType::Grid2x2);
+    m_nodeButtonRadiusCombo=numbers("nodeButtonRadiusCombo",{0,3,7,10});choices(nodes,"Button corner radius",m_nodeButtonRadiusCombo,IconType::TwoCapsules,4);
+    m_nodeFrameRadiusCombo=numbers("nodeFrameRadiusCombo",{0,8,15,22});choices(nodes,"Node corner radius",m_nodeFrameRadiusCombo,IconType::Grid2x2,4);
+    m_hoverHighlightCheck=new SwitchSetting("Enable Node Hover Glow & Bring to Front",w);m_hoverHighlightCheck->setObjectName("nodeGlowEnabled");nodes->addWidget(m_hoverHighlightCheck);
+    auto* headers=section("App & Modal Headers","Shared control sizes for the main window and modal title bars.",IconType::WinMaximize);
+    m_windowHeaderSizeCombo=numbers("windowHeaderSizeCombo",{18,24,32});choices(headers,"Button size",m_windowHeaderSizeCombo,IconType::Grid2x2);
+    m_windowHeaderRadiusCombo=numbers("windowHeaderRadiusCombo",{0,3,7,10});choices(headers,"Button corner radius",m_windowHeaderRadiusCombo,IconType::TwoCapsules,4);
+    auto* fonts=section("Typography","Choose text fonts and size independently from the panel controls.",IconType::LetterT);
+    m_fontFamilyCombo=combo("fontFamilyCombo",App::Application::getAvailableFontFamilies());choices(fonts,"Interface font",m_fontFamilyCombo,IconType::LetterT);
+    m_fontSizeCombo=combo("fontSizeCombo",{"9 pt (Compact)","9.5 pt","10 pt (Default)","10.5 pt","11 pt (Medium)","12 pt (Large)","13 pt","14 pt (Extra Large)"});choices(fonts,"Interface font size",m_fontSizeCombo,IconType::LetterT,4);
+    m_titleFontCombo=combo("titleFontCombo",App::Application::getAvailableFontFamilies());choices(fonts,"Title / logo font",m_titleFontCombo,IconType::LetterT);
+    layout->addStretch();auto* scroll=new QScrollArea;scroll->setObjectName("appearanceSettingsScroll");scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);scroll->setWidget(w);return scroll;
 }
 
 QWidget* SettingsDialog::createAutosaveTab() {
@@ -328,11 +303,11 @@ QWidget* SettingsDialog::createSoundTab() {
     auto* grpLayout = new QGridLayout(grp);
     grpLayout->setSpacing(10);
 
-    m_soundCompleteCheck = new QCheckBox("Play chime sound on generation complete", grp);
+    m_soundCompleteCheck = new SwitchSetting("Play chime sound on generation complete", grp);
     m_soundCompleteCheck->setChecked(true);
     grpLayout->addWidget(m_soundCompleteCheck, 0, 0, 1, 2);
 
-    m_soundErrorCheck = new QCheckBox("Play alert sound on generation error", grp);
+    m_soundErrorCheck = new SwitchSetting("Play alert sound on generation error", grp);
     m_soundErrorCheck->setChecked(true);
     grpLayout->addWidget(m_soundErrorCheck, 1, 0, 1, 2);
 
@@ -363,7 +338,7 @@ QWidget* SettingsDialog::createCloudTab() {
     auto* grpLayout = new QVBoxLayout(grp);
     grpLayout->setSpacing(10);
 
-    m_autoBackupCheck = new QCheckBox("Enable automatic daily local project backup (.PMP)", grp);
+    m_autoBackupCheck = new SwitchSetting("Enable automatic daily local project backup (.PMP)", grp);
     m_autoBackupCheck->setChecked(true);
     grpLayout->addWidget(m_autoBackupCheck);
 
@@ -386,7 +361,7 @@ QWidget* SettingsDialog::createTrayTab() {
     auto* grpLayout = new QGridLayout(grp);
     grpLayout->setSpacing(10);
 
-    m_minimizeToTrayCheck = new QCheckBox("Сворачивать в трей при закрытии (крестик)", grp);
+    m_minimizeToTrayCheck = new SwitchSetting("Сворачивать в трей при закрытии (крестик)", grp);
     grpLayout->addWidget(m_minimizeToTrayCheck, 0, 0, 1, 2);
 
     grpLayout->addWidget(new QLabel("Действие при закрытии окна:"), 1, 0);
@@ -394,7 +369,7 @@ QWidget* SettingsDialog::createTrayTab() {
     m_closeActionCombo->addItems({"Спрашивать действие (Диалог)", "Сворачивать в трей", "Закрывать приложение"});
     grpLayout->addWidget(m_closeActionCombo, 1, 1);
 
-    m_minimizeToTrayOnMinCheck = new QCheckBox("Сворачивать в трей при сворачивании окна", grp);
+    m_minimizeToTrayOnMinCheck = new SwitchSetting("Сворачивать в трей при сворачивании окна", grp);
     grpLayout->addWidget(m_minimizeToTrayOnMinCheck, 2, 0, 1, 2);
 
     grpLayout->addWidget(new QLabel("Действие при сворачивании окна:"), 3, 0);

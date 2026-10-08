@@ -1,3 +1,4 @@
+#include <QListWidget>
 #include "GlassAppearance.h"
 #include "HeaderAppearance.h"
 #include "HeaderActionRow.h"
@@ -283,15 +284,21 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         auto* icons=preferences.findChild<QComboBox*>("nodeIconStyleCombo");
         if(!glow || !icons || icons->count()!=2)return fail("Live appearance controls missing.");
         preferences.findChild<QTabWidget*>()->setCurrentIndex(1);preferences.show();glow->setChecked(true);settleFrames(20);
-        QStyleOptionButton checkOption;checkOption.initFrom(glow);checkOption.state|=QStyle::State_On;
-        const auto indicator=glow->style()->subElementRect(QStyle::SE_CheckBoxIndicator,&checkOption,glow);
-        const auto checkedImage=glow->grab().toImage();int tickPixels=0,cyanPixels=0;
-        for(int y=indicator.top()+3;y<indicator.bottom()-2;++y)for(int x=indicator.left()+3;x<indicator.right()-2;++x) {
-            const auto color=checkedImage.pixelColor(x,y);
-            if(color.blue()<120)++tickPixels;else if(color.green()>150 && color.blue()>150)++cyanPixels;
+        auto* categories=preferences.findChild<QListWidget*>("settingsCategoryList");
+        if(!categories || categories->count()!=7 || categories->currentRow()!=1)return fail("Settings sidebar did not synchronize with Appearance.");
+        auto* themeCards=preferences.findChild<QWidget*>("themeComboCards");
+        if(!themeCards || themeCards->findChildren<QPushButton*>().size()!=7)return fail("Theme option cards missing.");
+        auto* sourceTheme=preferences.findChild<QComboBox*>("themeCombo");
+        themeCards->findChildren<QPushButton*>().last()->click();
+        if(sourceTheme->currentIndex()!=6 || appearanceSettings.value("theme")!="Slate Minimal")return fail("Theme card selection did not apply and persist.");
+        categories->setCurrentRow(0);if(preferences.findChild<QTabWidget*>()->currentIndex()!=0)return fail("Settings category navigation failed.");
+        categories->setCurrentRow(1);
+        const auto checkedImage=glow->grab().toImage();int cyanPixels=0;
+        for(int y=glow->height()/2-10;y<glow->height()/2+10;++y)for(int x=15;x<53;++x) {
+            const auto color=checkedImage.pixelColor(x,y);if(color.green()>140 && color.blue()>140 && color.red()<80)++cyanPixels;
         }
         preferences.hide();
-        if(tickPixels<3 || cyanPixels<3)return fail("Checked checkbox has no visible tick.");
+        if(cyanPixels<20)return fail("Enabled setting switch is not visibly active.");
         glow->setChecked(true);glow->setChecked(false);icons->setCurrentIndex(1);
         if(Rendering::NodeAppearance::glowEnabled || !Rendering::NodeAppearance::filledIcons || appearanceSettings.value("interface/node_glow").toBool() || appearanceSettings.value("interface/node_icon_style")!="filled")return fail("Appearance preferences did not apply immediately.");
         UI::SettingsDialog reopened(this);
