@@ -127,7 +127,7 @@ void ViewControlsBar::setupUi() {
     // Reset Camera Position (Eye button)
     m_resetCameraBtn = new QPushButton(m_contentWidget);
     m_resetCameraBtn->setIcon(VectorIcons::get(IconType::Eye, 15, "#cbd5e1", "#ffffff", "#38bdf8"));
-    m_resetCameraBtn->setIconSize(QSize(15, 15));
+    m_resetCameraBtn->setIconSize(QSize(14, 14));
     m_resetCameraBtn->setToolTip("Reset Camera Position (100%)");
     m_resetCameraBtn->setCursor(Qt::PointingHandCursor);
     connect(m_resetCameraBtn, &QPushButton::clicked, this, &ViewControlsBar::resetCameraRequested);
@@ -279,12 +279,12 @@ void ViewControlsBar::rebuildLayout() {
 
         auto* rootLayout = new QVBoxLayout(this);
         rootLayout->setContentsMargins(4, 4, 4, 4);
-        rootLayout->setSpacing(4);
+        rootLayout->setSpacing(2);
         m_rootLayout = rootLayout;
 
         auto* contentLayout = new QVBoxLayout(m_contentWidget);
         contentLayout->setContentsMargins(0, 0, 0, 0);
-        contentLayout->setSpacing(4);
+        contentLayout->setSpacing(2);
         m_contentLayout = contentLayout;
 
         m_zoomBadgeBtn->setFixedSize(28, 28);
@@ -328,12 +328,12 @@ void ViewControlsBar::rebuildLayout() {
 
         auto* rootLayout = new QHBoxLayout(this);
         rootLayout->setContentsMargins(4, 4, 4, 4);
-        rootLayout->setSpacing(4);
+        rootLayout->setSpacing(2);
         m_rootLayout = rootLayout;
 
         auto* contentLayout = new QHBoxLayout(m_contentWidget);
         contentLayout->setContentsMargins(0, 0, 0, 0);
-        contentLayout->setSpacing(4);
+        contentLayout->setSpacing(2);
         m_contentLayout = contentLayout;
 
         m_zoomSlider->setOrientation(Qt::Horizontal);

@@ -29,9 +29,12 @@ AppHeader::AppHeader(QWidget *parent) : QWidget(parent) {
     new HeaderAppearance::Observer(this,[this] {
         const int size=HeaderAppearance::size();
         m_mainLayout->setContentsMargins(12,6,12,6);m_mainLayout->setSpacing(4);
-        for(auto* row:{m_row1Widget,m_row2Widget,m_row3Widget})row->setFixedHeight(size+4);
+        for(auto* row:{m_row1Widget,m_row2Widget,m_row3Widget}) {
+            row->setFixedHeight(row==m_row3Widget?qMax(28,size+4):size+4);
+            if(row->layout())row->layout()->setSpacing(2);
+        }
         for(auto* b:findChildren<QPushButton*>()) {
-            if(dynamic_cast<HeaderModuleButton*>(b))continue;
+            if(dynamic_cast<HeaderModuleButton*>(b) || (m_tabsBar && m_tabsBar->isAncestorOf(b)))continue;
             HeaderAppearance::button(b,b->text().isEmpty() || b==m_langBtn);
         }
         for(auto* box:{m_realtimeStatusBox,m_batchStatusBox}) {

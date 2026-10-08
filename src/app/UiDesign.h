@@ -10,7 +10,7 @@
 
 namespace UI::Design {
 inline constexpr int controlSize = 40;
-inline constexpr int iconSize = 24;
+inline constexpr int iconSize = 20;
 inline constexpr int windowRadius = 14;
 
 // Shared by native chrome and dialog content. Glass remains owned by the canvas;
@@ -35,7 +35,7 @@ QWidget { background:transparent; color:#d6e4f5; font-size:12px; }
 QDialog { background:#0d1725; color:#d6e4f5; border:1px solid #304962; border-radius:14px; }
 QLabel { background:transparent; }
 QTabWidget::pane { background:#101c2b; border:1px solid #2b4158; border-radius:8px; top:4px; }
-QTabBar::tab { background:#142438; color:#a6bdd7; border:1px solid #2b4158; border-radius:7px; padding:9px 14px; margin-right:4px; margin-bottom:5px; min-height:18px; font-weight:600; }
+QTabBar::tab { background:#142438; color:#a6bdd7; border:1px solid #2b4158; border-radius:7px; padding:4px 8px; margin-right:2px; margin-bottom:3px; min-height:16px; font-weight:600; }
 QTabBar::tab:hover { background:#1b3651; color:white; border-color:transparent; }
 QTabBar::tab:selected { background:#007dbd; color:white; border-color:transparent; }
 QGroupBox { border:1px solid #2b4158; border-radius:10px; margin-top:18px; padding:14px 10px 10px; font-weight:600; color:#9dc7f0; }
@@ -70,8 +70,8 @@ inline void role(QPushButton* button, const char* value) {
 }
 inline void iconButton(QPushButton* button, IconType icon, int size=controlSize) {
     button->setText({}); button->setFixedSize(size,size);
-    button->setIcon(VectorIcons::get(icon,iconSize,"#b8d2f0","#ffffff","#e3f4ff"));
-    button->setIconSize(QSize(iconSize,iconSize));
+    button->setIcon(VectorIcons::get(icon,qMax(8,size/2),"#b8d2f0","#ffffff","#e3f4ff"));
+    button->setIconSize(QSize(qMax(8,size/2),qMax(8,size/2)));
     button->setCursor(Qt::PointingHandCursor); button->setAutoDefault(false);
     button->setStyleSheet(buttons()+"QPushButton { padding:0; }");
 }
@@ -105,7 +105,7 @@ inline void polishActions(QWidget* root) {
         else if(lower.contains("down"))icon=IconType::ChevronDown;
         else if(lower.contains("generate") || lower.contains("apply") || lower.contains("применить") || lower.contains("use prompt"))role(button,"primary");
         if(button->objectName()=="addBtn")role(button,"primary");
-        button->setIcon(VectorIcons::get(icon,22,"#b8d2f0","#ffffff","#e3f4ff"));button->setIconSize(QSize(22,22));
+        button->setIcon(VectorIcons::get(icon,19,"#b8d2f0","#ffffff","#e3f4ff"));button->setIconSize(QSize(19,19));
     }
     for(auto* tabs:root->findChildren<QTabWidget*>())for(int i=0;i<tabs->count();++i)tabs->setTabText(i,plainLabel(tabs->tabText(i)));
 }

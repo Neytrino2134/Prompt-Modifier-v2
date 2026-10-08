@@ -8,7 +8,7 @@
 namespace UI::HeaderAppearance {
 inline int size() { QSettings s("PromptModifier2","PromptModifierApp"); int v=s.value("interface/window_header_button_size",32).toInt(); return v==18 || v==24 ? v : 32; }
 inline int radius() { QSettings s("PromptModifier2","PromptModifierApp"); return qBound(0,s.value("interface/window_header_button_radius",7).toInt(),size()/2); }
-inline int iconSize() { return qMax(12,size()-8); }
+inline int iconSize() { return qMax(8,size()/2); }
 inline QEvent::Type changeEvent() { static auto type=static_cast<QEvent::Type>(QEvent::registerEventType()); return type; }
 class Observer final : public QObject {
 public:

@@ -17,13 +17,13 @@ public:
         : QWidget(parent), m_id(id), m_name(name), m_isActive(isActive), m_canClose(canClose)
     {
         setObjectName("TabItemWidget");
-        setFixedHeight(40);
+        setFixedHeight(24);
         setCursor(Qt::PointingHandCursor);
         setAttribute(Qt::WA_StyledBackground, true);
 
         auto* layout = new QHBoxLayout(this);
-        layout->setContentsMargins(8, 0, 4, 0);
-        layout->setSpacing(6);
+        layout->setContentsMargins(6, 0, 4, 0);
+        layout->setSpacing(3);
 
         // Dot indicator
         m_dot = new QLabel(this);
@@ -45,8 +45,8 @@ public:
                 "QPushButton { background: transparent; color: #94a3b8; border: none; border-radius: 3px; font-size: 13px; font-weight: bold; line-height: 14px; padding: 0; }"
                 "QPushButton:hover { background: #dc2626; color: #ffffff; }"
             );
-            Design::iconButton(m_closeBtn,IconType::WinClose,24);
-            m_closeBtn->setIconSize(QSize(16,16));
+            Design::iconButton(m_closeBtn,IconType::WinClose,18);
+            m_closeBtn->setIconSize(QSize(9,9));
             Design::role(m_closeBtn,"danger");
             connect(m_closeBtn, &QPushButton::clicked, this, [this]() {
                 emit closeClicked(m_id);
@@ -56,8 +56,8 @@ public:
 
         updateStyles();
         new HeaderAppearance::Observer(this,[this] {
-            setFixedHeight(HeaderAppearance::size());
-            if(m_closeBtn)HeaderAppearance::button(m_closeBtn);
+            setFixedHeight(24);
+            if(m_closeBtn)Design::iconButton(m_closeBtn,IconType::WinClose,18);
             updateStyles();
             updateGeometry();
         });
@@ -122,7 +122,7 @@ private:
         if (m_nameLabel) {
             m_nameLabel->setStyleSheet(QString(
                 "color: %1; font-size: %3px; font-weight: %2; background: transparent;"
-            ).arg(m_isActive ? "#ffffff" : "#cbd5e1", m_isActive ? "700" : "500").arg(HeaderAppearance::size()==18?10:12));
+            ).arg(m_isActive ? "#ffffff" : "#cbd5e1", m_isActive ? "700" : "500").arg(11));
         }
         if (m_isActive) {
             setStyleSheet(
@@ -164,12 +164,12 @@ TabsBar::TabsBar(QWidget* parent)
     
     m_mainLayout = new QHBoxLayout(this);
     m_mainLayout->setContentsMargins(0, 0, 0, 0);
-    m_mainLayout->setSpacing(4);
+    m_mainLayout->setSpacing(2);
 
     m_tabsContainer = new QWidget(this);
     m_tabsLayout = new QHBoxLayout(m_tabsContainer);
     m_tabsLayout->setContentsMargins(0, 0, 0, 0);
-    m_tabsLayout->setSpacing(4);
+    m_tabsLayout->setSpacing(2);
     m_tabsLayout->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     m_tabsLayout->setSizeConstraint(QLayout::SetNoConstraint);
     m_tabsContainer->setFixedHeight(44);
@@ -196,9 +196,9 @@ TabsBar::TabsBar(QWidget* parent)
     m_mainLayout->setSizeConstraint(QLayout::SetNoConstraint);
     setMinimumWidth(124);
     new HeaderAppearance::Observer(this,[this,scroll] {
-        const int height=HeaderAppearance::size()+4;
+        const int height=28;
         setFixedHeight(height);m_tabsContainer->setFixedHeight(height);scroll->setFixedHeight(height);
-        HeaderAppearance::button(m_addTabBtn);updateTabGeometry();
+        Design::iconButton(m_addTabBtn,IconType::Plus,24);updateTabGeometry();
         QTimer::singleShot(0,this,[this]{updateTabGeometry();});
     });
 }
@@ -308,10 +308,10 @@ void TabsBar::rebuildTabButtons() {
 void TabsBar::updateTabGeometry() {
     m_tabsLayout->invalidate();
     const int contentWidth = m_tabsLayout->sizeHint().width();
-    m_tabsContainer->resize(contentWidth, HeaderAppearance::size()+4);
+    m_tabsContainer->resize(contentWidth,28);
     m_tabsLayout->activate();
     auto* scroll=findChild<QScrollArea*>("canvasTabsScroll");
-    setMaximumWidth(std::max(124, contentWidth + HeaderAppearance::size()+4));
+    setMaximumWidth(std::max(124, contentWidth + 26));
     for(auto* tab:m_tabsContainer->findChildren<TabItemWidget*>())if(tab->getId()==m_activeTabId)scroll->ensureWidgetVisible(tab,0,0);
 }
 

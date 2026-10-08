@@ -13,7 +13,7 @@ void control(QPainter& p,const QRectF& r,int id,bool hovered,bool active) {
     p.setPen(Qt::NoPen);p.setBrush(fill);p.drawRoundedRect(r,Canvas::NodeVisualGeometry::controlRadius,Canvas::NodeVisualGeometry::controlRadius);
     QColor icon=(hovered || active)?QColor(235,247,255):QColor(213,226,240);
     const auto c=r.center();
-    p.save();p.translate(c);const double iconScale=std::min(1.65,r.width()/17.);p.scale(iconScale,iconScale);
+    p.save();p.translate(c);const double iconScale=r.width()/20.;p.scale(iconScale,iconScale);
     drawHeaderIcon(p,0,0,id,icon);p.restore();
 }
 }

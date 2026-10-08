@@ -232,7 +232,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
 
     auto* topLayout = new QHBoxLayout(m_topPillWidget);
     topLayout->setContentsMargins(4, 2, 4, 2);
-    topLayout->setSpacing(3);
+    topLayout->setSpacing(2);
 
     m_topModeGroup = new QButtonGroup(m_topPillWidget);
     m_topModeGroup->setExclusive(true);
@@ -240,7 +240,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     // Button 1: Full View (All Tools)
     auto* fullViewBtn = new QPushButton(m_topPillWidget);
     fullViewBtn->setIcon(VectorIcons::get(IconType::Grid2x2, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
-    fullViewBtn->setIconSize(QSize(14, 14));
+    fullViewBtn->setIconSize(QSize(11, 11));
     fullViewBtn->setToolTip("Full View (All Tools)");
     fullViewBtn->setCheckable(true);
     fullViewBtn->setCursor(Qt::PointingHandCursor);
@@ -254,7 +254,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     // Button 2: Simple View
     auto* simpleViewBtn = new QPushButton(m_topPillWidget);
     simpleViewBtn->setIcon(VectorIcons::get(IconType::TwoCapsules, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
-    simpleViewBtn->setIconSize(QSize(14, 14));
+    simpleViewBtn->setIconSize(QSize(11, 11));
     simpleViewBtn->setToolTip("Simple View (Catalog, General, Input, Output, AI Tools, 3D, File)");
     simpleViewBtn->setCheckable(true);
     simpleViewBtn->setChecked(true);
@@ -269,7 +269,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     // Button 3: Analysis View
     auto* analysisViewBtn = new QPushButton(m_topPillWidget);
     analysisViewBtn->setIcon(VectorIcons::get(IconType::Search, 13, "#94a3b8", "#ffffff", "#f1f5f9"));
-    analysisViewBtn->setIconSize(QSize(13, 13));
+    analysisViewBtn->setIconSize(QSize(11, 11));
     analysisViewBtn->setToolTip("Analysis View (Simple + Processing)");
     analysisViewBtn->setCheckable(true);
     analysisViewBtn->setCursor(Qt::PointingHandCursor);
@@ -283,7 +283,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     // Button 4: Video View
     auto* videoViewBtn = new QPushButton(m_topPillWidget);
     videoViewBtn->setIcon(VectorIcons::get(IconType::VideoCamera, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
-    videoViewBtn->setIconSize(QSize(14, 14));
+    videoViewBtn->setIconSize(QSize(11, 11));
     videoViewBtn->setToolTip("Video View (Simple + Scripts & Video)");
     videoViewBtn->setCheckable(true);
     videoViewBtn->setCursor(Qt::PointingHandCursor);
@@ -297,7 +297,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     // Button 5: Characters View
     auto* charViewBtn = new QPushButton(m_topPillWidget);
     charViewBtn->setIcon(VectorIcons::get(IconType::User, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
-    charViewBtn->setIconSize(QSize(14, 14));
+    charViewBtn->setIconSize(QSize(11, 11));
     charViewBtn->setToolTip("Characters View (Simple + Characters)");
     charViewBtn->setCheckable(true);
     charViewBtn->setCursor(Qt::PointingHandCursor);
@@ -316,7 +316,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     // Eye button: Toggle show/hide view modes
     m_eyeBtn = new QPushButton(m_topPillWidget);
     m_eyeBtn->setIcon(VectorIcons::get(IconType::Eye, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
-    m_eyeBtn->setIconSize(QSize(14, 14));
+    m_eyeBtn->setIconSize(QSize(11, 11));
     m_eyeBtn->setToolTip("Hide View Modes");
     m_eyeBtn->setCursor(Qt::PointingHandCursor);
     connect(m_eyeBtn, &QPushButton::clicked, this, &BottomNodeDock::toggleCompactControls);
@@ -330,7 +330,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     // Collapse toggle button
     m_collapseBtn = new QPushButton(m_topPillWidget);
     m_collapseBtn->setIcon(VectorIcons::get(IconType::ChevronDown, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
-    m_collapseBtn->setIconSize(QSize(12, 12));
+    m_collapseBtn->setIconSize(QSize(11, 11));
     m_collapseBtn->setToolTip("Collapse Node Palette");
     m_collapseBtn->setCursor(Qt::PointingHandCursor);
     connect(m_collapseBtn, &QPushButton::clicked, this, [this]() {
@@ -387,7 +387,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
 
     auto* mainLayout = new QHBoxLayout(m_mainDockWidget);
     mainLayout->setContentsMargins(6, 3, 6, 4);
-    mainLayout->setSpacing(5);
+    mainLayout->setSpacing(2);
 
     // 1. CATALOG Group
     auto* searchBtn = createActionBtn(IconType::Search, "Quick Search (Tab)", "Search & add any node");
@@ -505,7 +505,7 @@ QWidget* BottomNodeDock::createGroup(const QString& title, const QList<QWidget*>
     btnRow->setObjectName("BtnRow");
     auto* btnLayout = new QHBoxLayout(btnRow);
     btnLayout->setContentsMargins(0, 0, 0, 0);
-    btnLayout->setSpacing(3);
+    btnLayout->setSpacing(2);
 
     for (auto* btn : buttons) {
         btnLayout->addWidget(btn);
@@ -518,7 +518,7 @@ QWidget* BottomNodeDock::createGroup(const QString& title, const QList<QWidget*>
 QPushButton* BottomNodeDock::createNodeBtn(IconType iconType, const QString& title, Canvas::NodeKind kind, const QString& tooltip) {
     auto* btn = new QPushButton(m_mainDockWidget);
     btn->setIcon(VectorIcons::get(iconType, 16, "#cbd5e1", "#ffffff", "#38bdf8"));
-    btn->setIconSize(QSize(16, 16));
+    btn->setIconSize(QSize(14, 14));
     btn->setToolTip(tooltip.isEmpty() ? title : tooltip);
     btn->setCursor(Qt::PointingHandCursor);
 
@@ -532,7 +532,7 @@ QPushButton* BottomNodeDock::createNodeBtn(IconType iconType, const QString& tit
 QPushButton* BottomNodeDock::createActionBtn(IconType iconType, const QString& title, const QString& tooltip) {
     auto* btn = new QPushButton(m_mainDockWidget);
     btn->setIcon(VectorIcons::get(iconType, 16, "#cbd5e1", "#ffffff", "#38bdf8"));
-    btn->setIconSize(QSize(16, 16));
+    btn->setIconSize(QSize(14, 14));
     btn->setToolTip(tooltip.isEmpty() ? title : tooltip);
     btn->setCursor(Qt::PointingHandCursor);
     return btn;

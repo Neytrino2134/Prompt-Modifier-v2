@@ -239,7 +239,7 @@ void DebugConsolePanel::setupUI() {
     titleIcon->setText({});titleIcon->setPixmap(VectorIcons::getPixmap(IconType::TerminalConsole,28,"#9ad8ff"));
     m_titleLabel->setText("System Logs");m_titleLabel->setStyleSheet("color:#e2ecfa;font-size:15px;font-weight:600;");
     m_copyAllBtn->setText("Copy all");m_copyAllBtn->setStyleSheet(Design::buttons());m_copyAllBtn->setMinimumHeight(40);m_copyAllBtn->setCursor(Qt::PointingHandCursor);
-    m_copyAllBtn->setIcon(VectorIcons::get(IconType::Copy,24));m_copyAllBtn->setIconSize(QSize(24,24));
+    m_copyAllBtn->setIcon(VectorIcons::get(IconType::Copy,24));m_copyAllBtn->setIconSize(QSize(20,20));
     Design::iconButton(m_clearBtn,IconType::TrashCan);Design::role(m_clearBtn,"danger");
     Design::iconButton(m_expandBtn,IconType::FullscreenBox);
     Design::iconButton(m_closeBtn,IconType::WinClose);Design::role(m_closeBtn,"danger");

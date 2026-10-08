@@ -498,7 +498,7 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
     if(!captureDirectory.isEmpty() && !designHeader.grab().save(captureDirectory+"/header-live-tabs.png"))return fail("Live tabs capture failed.");
     if(!captureDirectory.isEmpty() && !m_leftToolsPanel->grab().save(captureDirectory+"/left-tools.png"))return fail("Canvas tools capture failed.");
     for(auto* button:m_leftToolsPanel->findChildren<QPushButton*>())
-        if(button->size()!=QSize(28,28) || button->iconSize()!=QSize(18,18) || !m_leftToolsPanel->rect().contains(button->geometry()))return fail(QString("Compact tool geometry: panel %1x%2, button %3,%4 %5x%6, icon %7x%8.").arg(m_leftToolsPanel->width()).arg(m_leftToolsPanel->height()).arg(button->x()).arg(button->y()).arg(button->width()).arg(button->height()).arg(button->iconSize().width()).arg(button->iconSize().height()));
+        if(button->size()!=QSize(28,28) || button->iconSize()!=QSize(14,14) || !m_leftToolsPanel->rect().contains(button->geometry()))return fail(QString("Compact tool geometry: panel %1x%2, button %3,%4 %5x%6, icon %7x%8.").arg(m_leftToolsPanel->width()).arg(m_leftToolsPanel->height()).arg(button->x()).arg(button->y()).arg(button->width()).arg(button->height()).arg(button->iconSize().width()).arg(button->iconSize().height()));
     int queueOpens=0;
     connect(&designHeader,&UI::AppHeader::taskQueueRequested,&designHeader,[&]{++queueOpens;});
     auto* generation=designHeader.findChild<QPushButton*>("generationModule");

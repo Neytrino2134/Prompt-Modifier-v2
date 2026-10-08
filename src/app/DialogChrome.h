@@ -80,7 +80,7 @@ public:
         close->setObjectName("dialogClose");Design::role(close,"danger");
         new HeaderAppearance::Observer(this,[this,badge,title,icon,row] {
             const int size=HeaderAppearance::size();setFixedHeight(size+16);
-            row->setContentsMargins(12,8,10,8);row->setSpacing(size==18?4:6);
+            row->setContentsMargins(12,8,10,8);row->setSpacing(2);
             badge->setFixedSize(size,size);badge->setPixmap(VectorIcons::getPixmap(icon,HeaderAppearance::iconSize(),"#9ad8ff"));
             badge->setStyleSheet(QString("background:#102e48;border:1px solid #304962;border-radius:%1px;").arg(HeaderAppearance::radius()));
             title->setStyleSheet(QString("color:#e2ecfa;font-size:%1px;font-weight:600;background:transparent;").arg(size==18?12:14));
@@ -134,7 +134,7 @@ inline QWidget* createTabNavigation(QTabWidget* tabs,QWidget* parent) {
         "#CatalogTabNavigation QPushButton { background: #1a2536; color: #38bdf8; border: 1px solid #28374d; border-radius: 6px; padding: 0; font-size: 22px; }"
         "#CatalogTabNavigation QPushButton:hover { background: #0096c7; color: white; }"
         "#CatalogTabNavigation QPushButton:disabled { color: #475569; }");
-    auto* row=new QHBoxLayout(navigation); row->setContentsMargins(0,2,0,14); row->setSpacing(6);
+    auto* row=new QHBoxLayout(navigation); row->setContentsMargins(0,2,0,14); row->setSpacing(2);
     auto* previous=new QPushButton("‹",navigation); previous->setObjectName("previousCatalogTab");
     auto* next=new QPushButton("›",navigation); next->setObjectName("nextCatalogTab");
     for(auto* b:{previous,next}) { b->setFixedSize(44,36); b->setCursor(Qt::PointingHandCursor); b->setAutoDefault(false); }

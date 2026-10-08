@@ -52,7 +52,7 @@ void LeftToolsPanel::setupUi() {
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(4, 4, 4, 4);
-    layout->setSpacing(4);
+    layout->setSpacing(2);
 
     // Drag handle pill at the top (acts like a rail handle)
     m_handlePill = new QFrame(this);
@@ -94,7 +94,7 @@ QPushButton* LeftToolsPanel::createToolButton(IconType iconType, const QString& 
     auto* btn = new QPushButton(this);
     btn->setFixedSize(28, 28);
     btn->setIcon(VectorIcons::get(iconType, 18, "#cbd5e1", "#ffffff", "#f1f5f9"));
-    btn->setIconSize(QSize(18, 18));
+    btn->setIconSize(QSize(14, 14));
     btn->setToolTip(shortcut.isEmpty() ? tooltip : QString("%1 [%2]").arg(tooltip, shortcut));
     btn->setCheckable(true);
     btn->setCursor(Qt::PointingHandCursor);
