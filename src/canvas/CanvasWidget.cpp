@@ -241,12 +241,12 @@ void CanvasWidget::applyGlassSurface(QWidget* surface, float cornerRadius) {
 void CanvasWidget::setGlassEnabled(bool enabled) {
     m_glassEnabled = enabled;
     for (const auto& effect : m_glassSurfaces) if (effect) effect->setGlassEnabled(enabled);
-    if (!enabled) { m_glassReadback.Reset(); m_glassCaptureTimeMs = 0; m_glassReadbackBytes = 0; }
+    // Opaque tool panels retain the same GPU edge/capture path; only blur stops.
     update();
 }
 
 void CanvasWidget::captureGlassSurfaces() {
-    if (!m_glassEnabled) { m_glassReadbackBytes=0; m_glassCaptureTimeMs=0; return; }
+
     QElapsedTimer cost; cost.start();
     m_glassReadbackBytes=0;
     // Pack only visible panel rectangles into one staging atlas, then map once.
@@ -255,6 +255,7 @@ void CanvasWidget::captureGlassSurfaces() {
     int atlasWidth = 0, atlasHeight = 0;
     for (const auto& effect : m_glassSurfaces) {
         if (!effect || !effect->widget || !effect->widget->isVisible()) continue;
+        if(!m_glassEnabled && !dynamic_cast<ToolPanelSurface*>(effect->widget.data()))continue;
         const QPoint pos = mapFromGlobal(effect->widget->mapToGlobal(QPoint()));
         const QRect clipped = glassVisibleRect(this,effect->widget);
         if (clipped.isEmpty()) continue;
@@ -320,10 +321,11 @@ void CanvasWidget::setGlassTestPanelVisible(bool visible) {
 }
 
 std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame() {
+    const float frameTime=float(m_glassAnimationTimer.elapsed()%600000)/1000.0f;
     auto overlays = m_glassOverlays;
     std::erase_if(m_glassSurfaces, [](const auto& effect) { return effect.isNull(); });
     for (const auto& effect : m_glassSurfaces) {
-        if (!m_glassEnabled) break;
+        if(!m_glassEnabled && !dynamic_cast<ToolPanelSurface*>(effect->widget.data()))continue;
         if (!effect->widget || !effect->widget->isVisible()) continue;
         const QPoint pos = mapFromGlobal(effect->widget->mapToGlobal(QPoint()));
         Rendering::GlassOverlay glass;
@@ -354,9 +356,12 @@ std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame() {
         const auto& color=GlassAppearance::borderColor;
         glass.borderColor.x=float(color.redF());glass.borderColor.y=float(color.greenF());glass.borderColor.z=float(color.blueF());
         if(!GlassAppearance::borderEnabled)glass.borderColor.w=0.0f;
+        glass.topSpecular=0.0f;
+        glass.timeSeconds=frameTime;
+        glass.shimmerStrength=GlassAppearance::shimmerEnabled?0.12f:0.0f;
     }
     if (!m_glassEnabled) for (auto& glass : overlays) {
-        glass.topColor.w = glass.bottomColor.w = 1.0f;
+        glass.topColor={28.f/255,40.f/255,58.f/255,1.f};glass.bottomColor={15.f/255,23.f/255,37.f/255,1.f};
         glass.blurRadius = glass.shimmerStrength = glass.topSpecular = 0.0f;
     }
     return overlays;

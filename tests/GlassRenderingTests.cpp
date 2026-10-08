@@ -150,6 +150,17 @@ int main() {
     glass.shimmerStrength=0.3f; glass.timeSeconds=4;
     const int shimmer=render();
     assert(shimmer>blurred+15); // moving highlight actually affects GPU output
+    // Mirroring panel-local UVs preserves its rounded shape but must not mirror
+    // the shared window-space light field. Inspect the entire centre scanline.
+    const auto globalShimmer=lastRow;
+    for(auto& vertex:vertices)vertex.uv.x=1.f-vertex.uv.x;
+    ctx->UpdateSubresource(vb.Get(),0,nullptr,vertices,0,0);
+    render();
+    for(size_t i=0;i<lastRow.size();++i)assert(std::abs(int(lastRow[i])-int(globalShimmer[i]))<=1);
+    for(auto& vertex:vertices)vertex.uv.x=1.f-vertex.uv.x;
+    ctx->UpdateSubresource(vb.Get(),0,nullptr,vertices,0,0);
+    glass.shimmerStrength=0;glass.timeSeconds=1;render();const auto disabledShimmer=lastRow;
+    glass.timeSeconds=7;render();assert(lastRow==disabledShimmer);
     D3D11_TEXTURE2D_DESC lodDesc{};
     lodDesc.Width=512; lodDesc.Height=384; lodDesc.MipLevels=3; lodDesc.ArraySize=1;
     lodDesc.Format=DXGI_FORMAT_R8G8B8A8_UNORM; lodDesc.SampleDesc.Count=1;

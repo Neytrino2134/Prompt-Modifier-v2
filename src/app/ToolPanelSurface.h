@@ -24,11 +24,11 @@ protected:
     void paintEvent(QPaintEvent*) override {
         // Moving/resizing must never stretch or reuse the old canvas crop. Refresh
         // on the first paint at the new geometry; all following paints reuse it.
-        if(m_glass && (m_backdrop.size()!=size() || m_capturePosition!=mapToGlobal(QPoint())) && m_refresh && !m_refreshing) {
+        if((m_glass || property("canvasGlassSurface").toBool()) && (m_backdrop.size()!=size() || m_capturePosition!=mapToGlobal(QPoint())) && m_refresh && !m_refreshing) {
             m_refreshing=true;m_refresh();m_refreshing=false;
         }
         QPainter painter(this);
-        if(m_glass && m_backdrop.size()==size() && m_capturePosition==mapToGlobal(QPoint())) {
+        if((m_glass || property("canvasGlassSurface").toBool()) && m_backdrop.size()==size() && m_capturePosition==mapToGlobal(QPoint())) {
             painter.drawImage(QPoint(),m_backdrop); // exact GPU pixels, no second clip/border/filter
             return;
         }

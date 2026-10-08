@@ -207,6 +207,8 @@ QWidget* SettingsDialog::createAppearanceTab() {
     for(const auto& pair:{qMakePair("White / Ice Blue","white"),qMakePair("Gray / Slate","gray"),qMakePair("Dark Blue","navy"),qMakePair("Black / Midnight","black")})m_glassBorderColorCombo->addItem(pair.first,pair.second);
     grpLayout->addWidget(m_glassBorderCheck,11,0,1,2);
     grpLayout->addWidget(new QLabel("Glass Outline Color:"),12,0);grpLayout->addWidget(m_glassBorderColorCombo,12,1);
+    m_glassShimmerCheck=new QCheckBox("Enable Shared Window Shimmer",grp);m_glassShimmerCheck->setObjectName("glassShimmerEnabled");
+    grpLayout->addWidget(m_glassShimmerCheck,13,0,1,2);
     layout->addWidget(grp);
 
     // Typography & Font System
@@ -459,6 +461,7 @@ void SettingsDialog::loadSettings() {
     m_tripoKeyEdit->setText(settings.value("tripo_api_key", "").toString());
     m_themeCombo->setCurrentText(settings.value("theme", "Neon Cyberpunk").toString());
     m_panelStyleCombo->setCurrentIndex(settings.value("interface/panel_style", "glass").toString() == "glass" ? 1 : 0);
+    m_glassShimmerCheck->setChecked(settings.value("interface/glass_shimmer_enabled",true).toBool());
     m_glassBorderCheck->setChecked(settings.value("interface/glass_border_enabled",true).toBool());
     const int glassColor=m_glassBorderColorCombo->findData(settings.value("interface/glass_border_color","white").toString());
     m_glassBorderColorCombo->setCurrentIndex(glassColor>=0?glassColor:0);
@@ -528,6 +531,7 @@ void SettingsDialog::saveSettings() {
     settings.setValue("interface/panel_style", m_panelStyleCombo->currentData());
     settings.setValue("interface/glass_border_enabled",m_glassBorderCheck->isChecked());
     settings.setValue("interface/glass_border_color",m_glassBorderColorCombo->currentData());
+    settings.setValue("interface/glass_shimmer_enabled",m_glassShimmerCheck->isChecked());
     GlassAppearance::load();
     settings.setValue("interface/node_glow",m_hoverHighlightCheck->isChecked());
     settings.setValue("interface/node_icon_style",m_nodeIconStyleCombo->currentData());

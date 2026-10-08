@@ -142,5 +142,12 @@ int main(int argc, char** argv) {
     toolImage=host.grab().toImage();assert(toolImage.pixelColor(70,95)!=QColor(31,79,142));
     assert(refreshed==2 && !toolGlass->hasBackdrop());
     toolGlass->setGlassEnabled(true);app.processEvents();host.grab();assert(refreshed==3);
+    // Native opaque mode uses the same captured GPU corners as glass mode.
+    tools.setProperty("canvasGlassSurface",true);toolGlass->setGlassEnabled(false);
+    QImage opaque(tools.size(),QImage::Format_ARGB32);opaque.fill(QColor(28,40,58));
+    opaque.setPixelColor(0,0,QColor(32,65,98));toolGlass->setBackdrop(opaque);
+    app.processEvents();toolImage=host.grab().toImage();
+    assert(toolImage.pixelColor(tools.x(),tools.y())==QColor(32,65,98));
+    tools.move(27,27);app.processEvents();host.grab();assert(refreshed==4);
     std::cout<<"PASS: Qt glass composition, rounded transparency, opaque controls\n";
 }

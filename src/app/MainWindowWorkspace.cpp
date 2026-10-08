@@ -243,8 +243,15 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
     qInfo("Glass: %.1f FPS, worst %.2f ms, capture %.2f ms, %llu bytes/frame",m_canvasWidget->getCurrentFps(),m_canvasWidget->worstFrameTimeMs(),m_canvasWidget->glassCaptureTimeMs(),static_cast<unsigned long long>(m_canvasWidget->glassReadbackBytes()));
     m_canvasWidget->setGlassEnabled(false);
     settleFrames(600);
-    if (m_canvasWidget->glassReadbackBytes()!=0 || m_canvasWidget->glassCaptureTimeMs()!=0 || headerGlass->isEnabled() || headerGlass->hasBackdrop())
-        return fail("Flat mode still runs GPU readback/effects.");
+    if (headerGlass->isEnabled() || headerGlass->hasBackdrop())return fail("Flat header still runs a glass effect.");
+    for(auto* surface:{static_cast<QWidget*>(m_leftToolsPanel),static_cast<QWidget*>(m_viewControlsBar),m_bottomNodeDock->getMainDockWidget(),m_bottomNodeDock->getTopPillWidget()}) {
+        UI::GlassSurfaceEffect* backing=nullptr;
+        for(auto* child:surface->children())if(auto* effect=dynamic_cast<UI::GlassSurfaceEffect*>(child))backing=effect;
+        if(!backing || backing->cornerRadius!=10 || !backing->hasBackdrop() || surface->graphicsEffect())return fail("Flat panel lost unified GPU edges/radius.");
+        const auto original=surface->pos();surface->move(original+QPoint(0,-3));surface->grab();surface->move(original);surface->grab();
+        const auto review=qEnvironmentVariable("PM_UI_CAPTURE");
+        if(!review.isEmpty())surface->grab().save(review+"/flat-"+surface->objectName()+".png");
+    }
     qInfo("Flat: %.1f FPS, worst %.2f ms, capture %.2f ms",m_canvasWidget->getCurrentFps(),m_canvasWidget->worstFrameTimeMs(),m_canvasWidget->glassCaptureTimeMs());
     UI::SettingsDialog preferences(this);
     auto* styles=preferences.findChild<QComboBox*>("panelStyleCombo");
@@ -257,6 +264,13 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
             ~RestorePreferences(){settings.clear();for(auto i=values.begin();i!=values.end();++i)settings.setValue(i.key(),i.value());settings.sync();UI::GlassAppearance::load();Rendering::NodeAppearance::glowEnabled=glow;Rendering::NodeAppearance::filledIcons=filled;canvas->setGlassEnabled(glass);Canvas::NodeVisualGeometry::buttonSize=size;Canvas::NodeVisualGeometry::controlRadius=controlRadius;Canvas::NodeVisualGeometry::frameRadius=frameRadius;for(const auto& [id,entity]:canvas->getScene().getAllEntities())if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity))node->updatePortLayout();}
         } restorePreferences{appearanceSettings,{},Rendering::NodeAppearance::glowEnabled,Rendering::NodeAppearance::filledIcons,m_canvasWidget->isGlassEnabled(),m_canvasWidget};
         for(const auto& key:appearanceSettings.allKeys())restorePreferences.values.insert(key,appearanceSettings.value(key));
+        auto* shimmer=preferences.findChild<QCheckBox*>("glassShimmerEnabled");
+        if(!shimmer)return fail("Shared shimmer control missing.");
+        shimmer->setChecked(false);
+        if(UI::GlassAppearance::shimmerEnabled)return fail("Shimmer disable did not apply live.");
+        UI::SettingsDialog shimmerReopened(this);
+        if(shimmerReopened.findChild<QCheckBox*>("glassShimmerEnabled")->isChecked())return fail("Shimmer setting did not persist.");
+        shimmer->setChecked(true);
         auto* border=preferences.findChild<QCheckBox*>("glassBorderEnabled");
         auto* borderColor=preferences.findChild<QComboBox*>("glassBorderColorCombo");
         if(!border || !borderColor || borderColor->count()!=4)return fail("Glass outline controls missing.");

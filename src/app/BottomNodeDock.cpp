@@ -197,7 +197,7 @@ void BottomNodeDock::setVisible(bool visible) {
 
 void BottomNodeDock::setupUi(QWidget* parent) {
     // 1. Top Mini Pill Switcher
-    m_topPillWidget = new ToolPanelSurface(parent,7);
+    m_topPillWidget = new ToolPanelSurface(parent,10);
     m_topPillWidget->setObjectName("TopPillWidget");
     m_topPillWidget->setProperty("tooltipPlacement", "Top");
     m_topPillWidget->setAttribute(Qt::WA_StyledBackground, false);

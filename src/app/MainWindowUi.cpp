@@ -445,10 +445,10 @@ void MainWindow::setupUI() {
 
     // 3. Bottom Node Dock (Floating center bottom)
     m_canvasWidget->applyGlassSurface(m_leftToolsPanel);
-    m_canvasWidget->applyGlassSurface(m_viewControlsBar, 14.0f);
+    m_canvasWidget->applyGlassSurface(m_viewControlsBar, 10.0f);
     m_bottomNodeDock = new UI::BottomNodeDock(m_canvasWidget);
     m_canvasWidget->applyGlassSurface(m_bottomNodeDock->getMainDockWidget());
-    m_canvasWidget->applyGlassSurface(m_bottomNodeDock->getTopPillWidget(), 7.0f);
+    m_canvasWidget->applyGlassSurface(m_bottomNodeDock->getTopPillWidget(), 10.0f);
     connect(m_bottomNodeDock, &UI::BottomNodeDock::dockToggled, this, &MainWindow::repositionOverlayPanels);
     connect(m_bottomNodeDock, &UI::BottomNodeDock::saveRequested, this, &MainWindow::onSaveProject);
     connect(m_bottomNodeDock, &UI::BottomNodeDock::loadRequested, this, &MainWindow::onOpenProject);

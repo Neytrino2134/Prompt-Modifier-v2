@@ -303,9 +303,12 @@ float4 PS_ScreenGlass(PS_SCREEN_INPUT input) : SV_TARGET
         // The sampled scene supplies transparency; output coverage only, avoiding double blending.
         baseColor.a = 1.0f;
     }
+    // A single window-space light field crosses every panel and the header.
+    // Panel UVs are used only for its shape and material gradient.
+    float2 windowUV = input.pixelPos / g_ScreenViewportSize;
     float sweep = -0.5f + 2.0f * frac(g_TimeSeconds * 0.12f);
-    float band = exp(-pow((input.uv.x + input.uv.y * 0.35f - sweep) * 5.0f, 2.0f));
-    float3 iridescence = 0.5f + 0.5f * cos(float3(0.0f,2.1f,4.2f) + input.uv.x * 4.0f + g_TimeSeconds);
+    float band = exp(-pow((windowUV.x + windowUV.y * 0.35f - sweep) * 5.0f, 2.0f));
+    float3 iridescence = 0.5f + 0.5f * cos(float3(0.0f,2.1f,4.2f) + windowUV.x * 4.0f + g_TimeSeconds);
     baseColor.rgb += band * (0.35f + iridescence) * g_ShimmerStrength;
 
     // Specular top highlight edge (macOS/iOS frosted glass rim light)

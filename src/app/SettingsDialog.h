@@ -63,6 +63,7 @@ private:
 
     // Tab 2: Appearance & Typography
     QComboBox* m_themeCombo{nullptr};
+    QCheckBox* m_glassShimmerCheck{nullptr};
     QCheckBox* m_glassBorderCheck{nullptr};
     QComboBox* m_glassBorderColorCombo{nullptr};
     QComboBox* m_panelStyleCombo{nullptr};
