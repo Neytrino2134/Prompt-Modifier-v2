@@ -4,6 +4,7 @@
 #include "HeaderActionRow.h"
 #include "services/StoragePaths.h"
 #include "MainWindow.h"
+#include "NotificationCenter.h"
 #include "ImageEditorModal.h"
 #include "ImageEditorSettingsDialog.h"
 #include "../rendering/NodeUiRenderer.h"
@@ -254,6 +255,37 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         if(!review.isEmpty())surface->grab().save(review+"/flat-"+surface->objectName()+".png");
     }
     qInfo("Flat: %.1f FPS, worst %.2f ms, capture %.2f ms",m_canvasWidget->getCurrentFps(),m_canvasWidget->worstFrameTimeMs(),m_canvasWidget->glassCaptureTimeMs());
+    // Exercise the production GPU path, not only the standalone Qt fallback.
+    while(m_notifications->count())m_notifications->findChild<QPushButton*>("toastClose")->click();
+    settleFrames(300);
+    activateWindow();QApplication::setActiveWindow(this);
+    m_notifications->showNotification("GPU notification - first card","success");
+    m_notifications->showNotification("Second card below the first","info");
+    for(bool glass:{true,false}) {
+        m_canvasWidget->setGlassEnabled(glass);settleFrames(400);
+        const auto frames=m_notifications->gpuOverlays();
+        if(m_notifications->isVisible() || frames.size()!=2 || frames[0].content.isNull())
+            return fail("Production notification GPU frames missing or Qt overlay is still visible.");
+        const auto image=m_canvasWidget->captureGpuFrame();
+        if(image.isNull())return fail("GPU notification frame readback failed.");
+        int brightPixels=0;
+        const auto& bounds=frames[0].rect;
+        for(int y=int(bounds.y)+12;y<int(bounds.bottom())-8;++y)
+            for(int x=int(bounds.x)+12;x<int(bounds.right())-35;++x) {
+                const auto pixel=image.pixelColor(x,y);
+                if(pixel.red()>150 && pixel.green()>150 && pixel.blue()>150)++brightPixels;
+            }
+        if(brightPixels<20)return fail("Notification text was not drawn into the GPU frame.");
+        const auto review=qEnvironmentVariable("PM_UI_CAPTURE");
+        if(!review.isEmpty()) {
+            QDir().mkpath(review);
+            if(!image.save(review+(glass?"/notifications-glass.png":"/notifications-flat.png")))
+                return fail("GPU notification screenshot failed.");
+        }
+    }
+    while(m_notifications->count())m_notifications->findChild<QPushButton*>("toastClose")->click();
+    settleFrames(300);
+    if(!m_notifications->gpuOverlays().empty())return fail("Completed notification animations leave GPU frames behind.");
     UI::SettingsDialog preferences(this);
     auto* styles=preferences.findChild<QComboBox*>("panelStyleCombo");
     if (!styles || styles->count()!=2 || styles->itemData(0)!="flat" || styles->itemData(1)!="glass")

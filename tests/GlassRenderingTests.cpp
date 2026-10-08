@@ -161,6 +161,16 @@ int main() {
     ctx->UpdateSubresource(vb.Get(),0,nullptr,vertices,0,0);
     glass.shimmerStrength=0;glass.timeSeconds=1;render();const auto disabledShimmer=lastRow;
     glass.timeSeconds=7;render();assert(lastRow==disabledShimmer);
+    // Notification fade modulates coverage in both production materials.
+    for(bool frosted:{false,true}) {
+        glass.backdropEnabled=frosted?1.f:0.f;glass.blurRadius=frosted?18.f:0.f;
+        glass.topColor.w=glass.bottomColor.w=1.f;
+        glass.blurPadding.x=0;render();const int opaque=lastRow[64*4+3];
+        glass.blurPadding.x=.5f;render();const int half=lastRow[64*4+3];
+        glass.blurPadding.x=1.f;render();const int invisible=lastRow[64*4+3];
+        assert(opaque>250 && half>120 && half<135 && invisible==0);
+    }
+    glass.blurPadding.x=0;
     D3D11_TEXTURE2D_DESC lodDesc{};
     lodDesc.Width=512; lodDesc.Height=384; lodDesc.MipLevels=3; lodDesc.ArraySize=1;
     lodDesc.Format=DXGI_FORMAT_R8G8B8A8_UNORM; lodDesc.SampleDesc.Count=1;

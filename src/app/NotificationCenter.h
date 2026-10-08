@@ -1,5 +1,7 @@
 #pragma once
 #include "services/NotificationEvents.h"
+#include "rendering/NotificationOverlay.h"
+#include <QMouseEvent>
 #include "GlassSurfaceEffect.h"
 #include <QVariantAnimation>
 #include <QGraphicsEffect>
@@ -64,13 +66,45 @@ public:
         connect(&m_timer, &QTimer::timeout, this, [this] {
             const auto now = m_clock.elapsed();
             for (int i=m_cards.size()-1; i>=0; --i) {
-                if (m_cards[i].widget->underMouse()) m_cards[i].deadline = std::max(m_cards[i].deadline, now+1000);
+                if (m_cards[i].widget->underMouse() || m_cards[i].widget->property("gpuHovered").toBool()) m_cards[i].deadline = std::max(m_cards[i].deadline, now+1000);
                 else if (m_cards[i].deadline<=now) removeCard(m_cards[i].widget);
             }
         });
         canvas->installEventFilter(this);
         if (qApp) qApp->installEventFilter(this);
         hide();
+    }
+    void setGpuEnabled(bool enabled) { m_gpuEnabled=enabled; syncVisibility(); }
+    std::vector<Rendering::NotificationOverlay> gpuOverlays() {
+        std::vector<Rendering::NotificationOverlay> result;
+        if (!m_gpuEnabled || !gpuVisible()) return result;
+        for (int i=0;i<m_layout->count();++i) {
+            auto* slot=m_layout->itemAt(i)->widget();
+            auto* card=slot->findChild<QFrame*>(QString(),Qt::FindDirectChildrenOnly);
+            if (!card) continue;
+            auto* effect=static_cast<NotificationRevealEffect*>(card->graphicsEffect());
+            const float progress=float(effect->progress());
+            if(progress<=0.001f)continue;
+            auto image=card->property("gpuContent").value<QImage>();
+            const bool hovered=card->property("gpuHovered").toBool();
+            if (image.size()!=card->size() || hovered!=card->property("gpuCapturedHover").toBool() || image.isNull()) {
+                card->ensurePolished(); card->layout()->activate();
+                image=QImage(card->size(),QImage::Format_RGBA8888);image.fill(Qt::transparent);
+                QPainter painter(&image);
+                for(auto* child:card->findChildren<QWidget*>(QString(),Qt::FindDirectChildrenOnly))
+                    if(!child->isHidden())child->render(&painter,child->pos(),QRegion(),QWidget::DrawChildren);
+                painter.end();
+                card->setProperty("gpuContent",image);card->setProperty("gpuCapturedHover",hovered);
+            }
+            const float scale=0.92f+0.08f*progress;
+            const QPoint pos=parentWidget()->mapFromGlobal(card->mapToGlobal(QPoint()));
+            const float w=card->width()*scale,h=card->height()*scale;
+            const float slide=card->objectName()=="toastClosingCard"?0.f:12.f*(1-progress);
+            result.push_back({card->property("gpuId").toULongLong(),
+                {float(pos.x())+(card->width()-w)*.5f,float(pos.y())+(card->height()-h)*.5f+slide,w,h},
+                image,card->property("gpuAccent").value<QColor>(),progress,scale});
+        }
+        return result;
     }
     void setTopOffset(int offset) { m_topOffset=offset; reposition(); }
     int count() const { return m_cards.size(); }
@@ -86,8 +120,10 @@ public:
         slot->setAttribute(Qt::WA_StaticContents, false);
         auto* card = new GlassPanel(slot, 9.0f); card->setObjectName("toastCard");
         card->setProperty("glassClipToParent", true);
+        card->setProperty("gpuId",++m_nextGpuId);
         card->setAttribute(Qt::WA_StaticContents, false);
         const QString accent = severity=="error" ? "#f87171" : severity=="warning" ? "#fbbf24" : severity=="success" ? "#34d399" : "#38bdf8";
+        card->setProperty("gpuAccent",QColor(accent));
         card->setStyleSheet("QFrame#toastCard, QFrame#toastClosingCard { background: transparent; border: 1px solid #33465f; border-left: 3px solid "+accent+"; border-radius: 9px; } QLabel { background: transparent; border: none; color: #e2e8f0; } QPushButton { background: #1e3048; color: #7dd3fc; border: 1px solid #354c68; border-radius: 5px; padding: 5px 10px; } QPushButton:hover { background: #29425e; border-color: #38bdf8; } QPushButton:focus { outline: none; }");
         auto* body=new QVBoxLayout(card); body->setContentsMargins(12,10,10,10); body->setSpacing(7);
         auto* row=new QHBoxLayout; auto* label=new QLabel(message,card);
@@ -127,6 +163,47 @@ protected:
             const auto* notification=static_cast<Services::Notifications::Event*>(event);
             showNotification(notification->message,notification->severity,notification->filePath); return true;
         }
+        if(m_gpuEnabled && parentWidget() && (object==parentWidget() || object==parentWidget()->window()) &&
+            (event->type()==QEvent::Leave || event->type()==QEvent::WindowDeactivate || event->type()==QEvent::Hide)) {
+            m_gpuPressed.clear();
+            for(const auto& card:m_cards) {
+                card.widget->setProperty("gpuHovered",false);
+                card.widget->setProperty("gpuContent",QImage());
+                for(auto* button:card.widget->findChildren<QPushButton*>())button->setAttribute(Qt::WA_UnderMouse,false);
+            }
+        }
+        if (m_gpuEnabled && object==parentWidget() && gpuVisible() &&
+            (event->type()==QEvent::MouseMove || event->type()==QEvent::MouseButtonPress || event->type()==QEvent::MouseButtonRelease)) {
+            auto* mouse=static_cast<QMouseEvent*>(event);
+            bool inside=false;
+            for(int i=0;i<m_layout->count();++i) {
+                auto* slot=m_layout->itemAt(i)->widget();
+                auto* card=slot->findChild<QFrame*>(QString(),Qt::FindDirectChildrenOnly);
+                if(!card)continue;
+                auto* reveal=static_cast<NotificationRevealEffect*>(card->graphicsEffect());
+                const qreal scale=.92+.08*reveal->progress();
+                QPointF local=card->mapFromGlobal(mouse->globalPosition().toPoint());
+                local-=QPointF(card->width()*(1-scale)*.5,card->height()*(1-scale)*.5+
+                    (card->objectName()=="toastClosingCard"?0:12*(1-reveal->progress())));
+                local/=scale;
+                const bool hovered=card->rect().contains(local.toPoint());
+                card->setProperty("gpuHovered",hovered);
+                for(auto* button:card->findChildren<QPushButton*>()) {
+                    const bool buttonHover=hovered && button->geometry().contains(local.toPoint());
+                    if(buttonHover!=button->testAttribute(Qt::WA_UnderMouse)) {
+                        button->setAttribute(Qt::WA_UnderMouse,buttonHover);
+                        card->setProperty("gpuContent",QImage());
+                    }
+                    if(buttonHover && button->isEnabled() && mouse->button()==Qt::LeftButton) {
+                        if(event->type()==QEvent::MouseButtonPress)m_gpuPressed=button;
+                        if(event->type()==QEvent::MouseButtonRelease && m_gpuPressed==button){m_gpuPressed.clear();button->click();}
+                    }
+                }
+                inside|=hovered;
+            }
+            if(event->type()==QEvent::MouseButtonRelease)m_gpuPressed.clear();
+            if(inside){mouse->accept();return true;}
+        }
         if (parentWidget() && (object==parentWidget() || object==parentWidget()->window())) {
             if (event->type()==QEvent::Resize || event->type()==QEvent::Move) reposition();
             if (event->type()==QEvent::Hide || event->type()==QEvent::WindowDeactivate) hide();
@@ -148,7 +225,18 @@ private:
     QVector<Card> m_cards; QVBoxLayout* m_layout{}; QTimer m_timer; QElapsedTimer m_clock; int m_topOffset{150};
     std::function<void(const QString&)> m_openFolder;
     std::function<void(QWidget*)> m_applyGlass;
+    bool m_gpuEnabled=false;
+    quint64 m_nextGpuId=0;
+    QPointer<QPushButton> m_gpuPressed;
+    bool gpuVisible() const {
+        const auto* canvas=parentWidget();
+        const auto* owner=canvas?canvas->window():nullptr;
+        return canvas && canvas->isVisible() && owner && owner->isVisible() &&
+            !owner->isMinimized() && owner->isActiveWindow() && m_layout->count()>0;
+    }
     void syncVisibility() {
+        if(m_gpuEnabled){hide();return;}
+
         const auto* canvas=parentWidget();
         const auto* owner=canvas?canvas->window():nullptr;
         // isVisible() remains true for a minimized owner. A Qt::Tool window also

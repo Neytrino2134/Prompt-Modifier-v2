@@ -1,5 +1,6 @@
 #include "ImageRenderer.h"
 #include "NodeAppearance.h"
+#include "app/GlassAppearance.h"
 #include "canvas/NodeVisualGeometry.h"
 #include <algorithm>
 
@@ -596,6 +597,7 @@ void ImageRenderer::renderGlassOverlays(
         }
 
         GlassBuffer gb = {};
+        gb.blurPadding.x = 1.f-overlay.opacity;
         gb.topColor = overlay.topColor;
         gb.bottomColor = overlay.bottomColor;
         gb.borderColor = overlay.borderColor;
@@ -656,6 +658,47 @@ void ImageRenderer::renderGlassOverlays(
     }
     ID3D11ShaderResourceView* none = nullptr;
     ctx->PSSetShaderResources(0, 1, &none);
+}
+
+void ImageRenderer::renderNotifications(const std::vector<NotificationOverlay>& overlays,float width,float height,bool glass,float timeSeconds) {
+    if(!m_initialized)return;
+    std::vector<GlassOverlay> backgrounds;
+    std::vector<std::string> active;
+    for(const auto& overlay:overlays) {
+        auto material=testPanelGlass(overlay.rect,9.f*overlay.scale,timeSeconds);
+        material.opacity=overlay.opacity;material.topSpecular=0;
+        material.shimmerStrength=glass && UI::GlassAppearance::shimmerEnabled?.12f:0;
+        const auto border=UI::GlassAppearance::borderColor;
+        material.borderColor={float(border.redF()),float(border.greenF()),float(border.blueF()),UI::GlassAppearance::borderEnabled?.4f:0.f};
+        if(!glass){material.blurRadius=0;material.topColor={28.f/255,40.f/255,58.f/255,1};material.bottomColor={15.f/255,23.f/255,37.f/255,1};}
+        backgrounds.push_back(material);
+        active.push_back("notification-"+std::to_string(overlay.id));
+    }
+    for(auto it=m_notificationTextureVersions.begin();it!=m_notificationTextureVersions.end();) {
+        if(std::find(active.begin(),active.end(),it->first)==active.end()){m_textureManager->removeTexture(it->first);it=m_notificationTextureVersions.erase(it);}
+        else ++it;
+    }
+    renderGlassOverlays(backgrounds,width,height);
+    auto* ctx=m_device->getContext();
+    ctx->VSSetShader(m_shaderManager->getScreenVS(),nullptr,0);
+    ctx->PSSetShader(m_shaderManager->getOriginalImagePS(),nullptr,0);
+    auto* quadCb=m_shaderManager->getQuadConstantBuffer();ctx->PSSetConstantBuffers(1,1,&quadCb);
+    ctx->OMSetBlendState(m_device->getAlphaBlendState(),nullptr,0xffffffff);
+    for(size_t i=0;i<overlays.size();++i) {
+        const auto& overlay=overlays[i];const auto& key=active[i];
+        if(m_notificationTextureVersions[key]!=overlay.content.cacheKey() || !m_textureManager->getTextureSRV(key)) {
+            auto image=overlay.content.convertToFormat(QImage::Format_RGBA8888);
+            m_textureManager->removeTexture(key);
+            if(m_textureManager->createTextureRGBA(key,image.constBits(),image.width(),image.height()))m_notificationTextureVersions[key]=overlay.content.cacheKey();
+        }
+        auto* srv=m_textureManager->getTextureSRV(key);
+        const auto& accent=overlay.accent;
+        Canvas::Rect stripe{overlay.rect.x+2*overlay.scale,overlay.rect.y+9*overlay.scale,2*overlay.scale,overlay.rect.height-18*overlay.scale};
+        drawQuad(stripe,m_textureManager->getWhiteSRV(),false,0,{},
+            {float(accent.redF()),float(accent.greenF()),float(accent.blueF()),overlay.opacity},1);
+        if(srv)drawQuad(overlay.rect,srv,false,0,{}, {1,1,1,overlay.opacity},1);
+    }
+    ID3D11ShaderResourceView* none=nullptr;ctx->PSSetShaderResources(0,1,&none);
 }
 
 void ImageRenderer::updateFps(float fps, float frameTimeMs) {

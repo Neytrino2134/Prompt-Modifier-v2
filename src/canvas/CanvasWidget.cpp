@@ -156,7 +156,9 @@ void CanvasWidget::resizeEvent(QResizeEvent *event) {
             m_isConnecting ? &m_connectingColor : nullptr, m_hoveredNodeId, m_hoveredPortId,
             (!m_activeSmartGuides.empty()) ? &m_activeSmartGuides : nullptr,
             (!glass.empty()) ? &glass : nullptr, &m_textController);
+        if(m_notificationProvider) m_imageRenderer->renderNotifications(m_notificationProvider(),float(width()),float(height()),m_glassEnabled,float(m_glassAnimationTimer.elapsed()%600000)/1000.f);
         captureGlassSurfaces();
+        if(m_captureGpuFrameRequested) readGpuFrame();
         calculateFps(m_d3dDevice->endFrame(true));
     }
 }
@@ -218,9 +220,33 @@ void CanvasWidget::onRenderTick() {
         m_imageRenderer->render(m_scene, m_camera, w, h, marqueePtr, wireStartPtr, wireEndPtr, wireColPtr,
                                 m_hoveredNodeId, m_hoveredPortId, guidesPtr, glassPtr, &m_textController);
 
+        if(m_notificationProvider) m_imageRenderer->renderNotifications(m_notificationProvider(),float(width()),float(height()),m_glassEnabled,float(m_glassAnimationTimer.elapsed()%600000)/1000.f);
         captureGlassSurfaces();
+        if(m_captureGpuFrameRequested) readGpuFrame();
         calculateFps(m_d3dDevice->endFrame(true));
     }
+}
+
+QImage CanvasWidget::captureGpuFrame() {
+    m_capturedGpuFrame={};m_captureGpuFrameRequested=true;
+    onRenderTick();m_captureGpuFrameRequested=false;
+    return m_capturedGpuFrame;
+}
+
+void CanvasWidget::readGpuFrame() {
+    Rendering::ComPtr<ID3D11Texture2D> buffer,staging;
+    if(FAILED(m_d3dDevice->getSwapChain()->GetBuffer(0,IID_PPV_ARGS(buffer.GetAddressOf()))))return;
+    D3D11_TEXTURE2D_DESC desc{};buffer->GetDesc(&desc);
+    desc.BindFlags=desc.MiscFlags=0;desc.Usage=D3D11_USAGE_STAGING;desc.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
+    if(FAILED(m_d3dDevice->getDevice()->CreateTexture2D(&desc,nullptr,&staging)))return;
+    auto* ctx=m_d3dDevice->getContext();ctx->OMSetRenderTargets(0,nullptr,nullptr);
+    ctx->CopyResource(staging.Get(),buffer.Get());
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    if(SUCCEEDED(ctx->Map(staging.Get(),0,D3D11_MAP_READ,0,&mapped))) {
+        m_capturedGpuFrame=QImage(static_cast<const uchar*>(mapped.pData),int(desc.Width),int(desc.Height),int(mapped.RowPitch),QImage::Format_ARGB32).copy();
+        ctx->Unmap(staging.Get(),0);
+    }
+    auto* target=m_d3dDevice->getRenderTargetView();ctx->OMSetRenderTargets(1,&target,nullptr);
 }
 
 void CanvasWidget::applyGlassSurface(QWidget* surface, float cornerRadius) {

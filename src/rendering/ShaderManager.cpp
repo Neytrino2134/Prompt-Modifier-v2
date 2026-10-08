@@ -324,7 +324,7 @@ float4 PS_ScreenGlass(PS_SCREEN_INPUT input) : SV_TARGET
     }
 
     if (g_BackdropEnabled > 0.5f) baseColor.a = 1.0f;
-    baseColor.a *= alpha;
+    baseColor.a *= alpha * (1.0f - saturate(g_BlurPadding.x));
     return baseColor;
 }
 )";

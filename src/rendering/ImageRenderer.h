@@ -1,6 +1,7 @@
 #pragma once
 
 #include "D3D11Device.h"
+#include "NotificationOverlay.h"
 #include "ShaderManager.h"
 #include "TextureManager.h"
 #include "ConnectionRenderer.h"
@@ -32,6 +33,7 @@ struct GlassOverlay {
     Canvas::Rect clipRect{}; // Optional parent clip in canvas pixels; UVs retain the full rounded shape.
     Canvas::Rect rect; // Screen space pixels: left, top, width, height
     float cornerRadius{8.0f};
+    float opacity{1.0f};
     DirectX::XMFLOAT4 topColor{0.06f, 0.09f, 0.16f, 0.75f};
     DirectX::XMFLOAT4 bottomColor{0.03f, 0.06f, 0.12f, 0.85f};
     DirectX::XMFLOAT4 borderColor{1.0f, 1.0f, 1.0f, 0.18f};
@@ -76,6 +78,8 @@ public:
         const Canvas::CanvasTextController* textController = nullptr
     );
 
+    void renderNotifications(const std::vector<NotificationOverlay>& overlays,float width,float height,bool glass,float timeSeconds);
+
     const RenderStats& getStats() const { return m_stats; }
     void updateFps(float fps, float frameTimeMs);
     NodeUiRenderer& getNodeUiRenderer() { return m_nodeUiRenderer; }
@@ -93,6 +97,7 @@ private:
     void renderGlassOverlays(const std::vector<GlassOverlay>& overlays, float viewportWidth, float viewportHeight);
     void drawQuad(const Canvas::Rect& bounds, ID3D11ShaderResourceView* srv, bool isSelected, float borderWidth = 3.0f, const DirectX::XMFLOAT4& borderColor = {0.2f, 0.6f, 1.0f, 1.0f}, const DirectX::XMFLOAT4& fillColor = {1.0f, 1.0f, 1.0f, 1.0f}, float imageZoom = 0.0f);
 
+    std::unordered_map<std::string,qint64> m_notificationTextureVersions;
     D3D11Device* m_device{nullptr};
     ShaderManager* m_shaderManager{nullptr};
     TextureManager* m_textureManager{nullptr};

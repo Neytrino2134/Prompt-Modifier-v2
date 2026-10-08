@@ -24,6 +24,7 @@
 #include "../rendering/ShaderManager.h"
 #include "../rendering/TextureManager.h"
 #include "../rendering/ImageRenderer.h"
+#include "../rendering/NotificationOverlay.h"
 #include "../services/ImageLoader.h"
 #include "../services/ClipboardService.h"
 #include "../commands/CommandHistory.h"
@@ -122,6 +123,8 @@ class CanvasWidget : public QWidget {
 
     void applyGlassSurface(QWidget* surface, float cornerRadius = 10.0f);
     void setGlassEnabled(bool enabled);
+    void setNotificationProvider(std::function<std::vector<Rendering::NotificationOverlay>()> provider) { m_notificationProvider=std::move(provider); }
+    QImage captureGpuFrame();
     bool isGlassEnabled() const { return m_glassEnabled; }
     float worstFrameTimeMs() const { return m_lastWorstFrameMs; }
     float glassCaptureTimeMs() const { return m_glassCaptureTimeMs; }
@@ -365,6 +368,10 @@ class CanvasWidget : public QWidget {
     bool m_smartGuidesEnabled{false};
     bool m_orthogonalWires{true};
     std::vector<Rendering::SmartGuide> m_activeSmartGuides;
+    bool m_captureGpuFrameRequested=false;
+    QImage m_capturedGpuFrame;
+    void readGpuFrame();
+    std::function<std::vector<Rendering::NotificationOverlay>()> m_notificationProvider;
     std::vector<Rendering::GlassOverlay> m_glassOverlays;
 
     std::vector<Rendering::GlassOverlay> glassOverlaysForFrame();

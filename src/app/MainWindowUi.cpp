@@ -89,8 +89,11 @@ void MainWindow::setupUI() {
             });
     // 2. App Header (Solid Dark Slate Header across the top)
     m_appHeader = new UI::AppHeader(m_canvasWidget);
-    m_notifications = new UI::NotificationCenter(m_canvasWidget, {}, [this](QWidget* card) {
-        m_canvasWidget->applyGlassSurface(card, 9.0f);
+    m_notifications = new UI::NotificationCenter(m_canvasWidget);
+    m_notifications->setGpuEnabled(true);
+    const QPointer<UI::NotificationCenter> notifications(m_notifications);
+    m_canvasWidget->setNotificationProvider([notifications] {
+        return notifications ? notifications->gpuOverlays() : std::vector<Rendering::NotificationOverlay>{};
     });
     m_appHeader->setProperty("glassBorderless", true);
     m_canvasWidget->applyGlassSurface(m_appHeader, 0.0f);

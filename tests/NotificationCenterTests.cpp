@@ -114,6 +114,29 @@ int main(int argc,char** argv) {
         check(center.isVisible(),"showing active canvas restores notification layer");
         canvas.resize(400,180);app.processEvents();
         check(canvas.rect().contains(QRect(canvas.mapFromGlobal(center.pos()),center.size())),"notification stack must be clipped inside canvas bounds");
+        canvas.resize(1000,800);canvas.activateWindow();QApplication::setActiveWindow(&canvas);wait(30);
+        UI::NotificationCenter gpu(&canvas);gpu.setTopOffset(140);gpu.setGpuEnabled(true);
+        gpu.showNotification("GPU first message");gpu.showNotification("GPU second message");
+        wait(100);
+        auto gpuFrames=gpu.gpuOverlays();
+        check(!gpu.isVisible() && gpuFrames.size()==2,"GPU mode has no visible Qt compositing window");
+        check(gpuFrames[0].opacity>0 && gpuFrames[0].opacity<1 && gpuFrames[0].scale<1,"GPU animation exposes intermediate opacity and scale");
+        wait(300);gpuFrames=gpu.gpuOverlays();
+        check(gpuFrames[1].rect.y>=gpuFrames[0].rect.bottom()+8,"GPU cards reserve nonoverlapping slots");
+        bool hasText=false;
+        for(int y=0;y<gpuFrames[0].content.height();++y)for(int x=0;x<gpuFrames[0].content.width();++x)
+            hasText|=gpuFrames[0].content.pixelColor(x,y).alpha()>0;
+        check(hasText,"GPU content texture contains text and controls");
+        const auto cachedKey=gpuFrames[0].content.cacheKey();
+        check(gpu.gpuOverlays()[0].content.cacheKey()==cachedKey,"animation does not rerasterize text each frame");
+        auto* gpuClose=gpu.findChild<QPushButton*>("toastClose");
+        const QPoint global=gpuClose->mapToGlobal(gpuClose->rect().center());
+        QMouseEvent press(QEvent::MouseButtonPress,QPointF(canvas.mapFromGlobal(global)),QPointF(global),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+        QCoreApplication::sendEvent(&canvas,&press);
+        QMouseEvent release(QEvent::MouseButtonRelease,QPointF(canvas.mapFromGlobal(global)),QPointF(global),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
+        QCoreApplication::sendEvent(&canvas,&release);
+        check(gpu.count()==1,"GPU control hit testing dismisses the correct card");
+        wait(300);check(gpu.gpuOverlays().size()==1,"GPU exit removes the completed card");
         std::cout<<"PASS: file notification, exact folder action, anchoring, deduplication, bounded stack, dismiss, hover and expiry\n";
         return 0;
     } catch(const std::exception& e) {std::cerr<<e.what()<<"\n";return 1;}
