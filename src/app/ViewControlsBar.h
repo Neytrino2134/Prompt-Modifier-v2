@@ -1,3 +1,4 @@
+#include "ToolPanelSurface.h"
 #pragma once
 
 #ifndef NOMINMAX
@@ -14,7 +15,7 @@
 
 namespace UI {
 
-class ViewControlsBar : public QWidget {
+class ViewControlsBar : public ToolPanelSurface {
     Q_OBJECT
 
 public:

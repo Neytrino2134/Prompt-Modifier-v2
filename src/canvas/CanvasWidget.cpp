@@ -226,7 +226,11 @@ void CanvasWidget::applyGlassSurface(QWidget* surface, float cornerRadius) {
     surface->setProperty("canvasGlassSurface", true);
     surface->setAutoFillBackground(false);
     auto* effect = new GlassSurfaceEffect(surface, cornerRadius);
-    if (!dynamic_cast<GlassMenu*>(surface) && !dynamic_cast<GlassPanel*>(surface))
+    if (auto* panel=dynamic_cast<ToolPanelSurface*>(surface)) {
+        const QPointer<CanvasWidget> canvas(this);
+        panel->setBackdropRefresh([canvas] {if(canvas)canvas->onRenderTick();});
+    }
+    if (!dynamic_cast<GlassMenu*>(surface) && !dynamic_cast<GlassPanel*>(surface) && !dynamic_cast<ToolPanelSurface*>(surface))
         surface->setGraphicsEffect(effect); // Replaces the opaque drop-shadow backing layer.
     m_glassSurfaces.emplace_back(effect);
     effect->setGlassEnabled(m_glassEnabled);
@@ -336,20 +340,13 @@ std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame() {
             glass.topSpecular = 0.0f;
         }
         glass.blurRadius = 18.0f;
+        if(effect->widget->property("testPanelGlass").toBool())
+            glass=Rendering::testPanelGlass(glass.rect,effect->cornerRadius,float(m_glassAnimationTimer.elapsed()%600000)/1000.0f);
         overlays.push_back(glass);
     }
     if (m_glassTestVisible) {
-        Rendering::GlassOverlay glass;
-        glass.rect = glassTestRect();
-        glass.cornerRadius = 24.0f;
-        glass.topColor = {0.30f, 0.39f, 0.52f, 0.20f};
-        glass.bottomColor = {0.12f, 0.16f, 0.25f, 0.26f};
-        glass.borderColor = {0.78f, 0.87f, 1.0f, 0.40f};
-        glass.topSpecular = 0.24f;
-        glass.blurRadius = 18.0f;
-        glass.timeSeconds = float(m_glassAnimationTimer.elapsed() % 600000) / 1000.0f;
-        glass.shimmerStrength = 0.12f;
-        overlays.push_back(glass);
+        overlays.push_back(Rendering::testPanelGlass(glassTestRect(),24.0f,
+            float(m_glassAnimationTimer.elapsed()%600000)/1000.0f));
     }
     if (!m_glassEnabled) for (auto& glass : overlays) {
         glass.topColor.w = glass.bottomColor.w = 1.0f;

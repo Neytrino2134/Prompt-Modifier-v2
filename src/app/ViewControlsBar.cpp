@@ -1,7 +1,6 @@
 #include "UiDesign.h"
 #include "ViewControlsBar.h"
 #include <QFrame>
-#include <QGraphicsDropShadowEffect>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <cmath>
@@ -9,18 +8,18 @@
 namespace UI {
 
 ViewControlsBar::ViewControlsBar(QWidget* parent)
-    : QWidget(parent) {
+    : ToolPanelSurface(parent,14) {
     setupUi();
-    setStyleSheet(styleSheet()+Design::buttons()+"QPushButton {min-width:28px;max-width:28px;min-height:28px;max-height:28px;padding:0;border-radius:7px;} #ViewControlsBar {border-color:#304962;border-radius:14px;}");
+    setStyleSheet(styleSheet()+Design::buttons()+"QPushButton {min-width:28px;max-width:28px;min-height:28px;max-height:28px;padding:0;border-radius:7px;} #ViewControlsBar {background:transparent;border:0;}");
 }
 
 void ViewControlsBar::setupUi() {
-    setAttribute(Qt::WA_StyledBackground, true);
+    setAttribute(Qt::WA_StyledBackground, false);
     setObjectName("ViewControlsBar");
     setStyleSheet(
         "QWidget#ViewControlsBar {"
         "  background: transparent;"
-        "  border: 1px solid #263348;"
+        "  border: none;"
         "  border-radius: 10px;"
         "}"
         "QPushButton {"
@@ -105,11 +104,6 @@ void ViewControlsBar::setupUi() {
         "}"
     );
 
-    auto* shadow = new QGraphicsDropShadowEffect(this);
-    shadow->setBlurRadius(28);
-    shadow->setColor(QColor(0, 0, 0, 180));
-    shadow->setOffset(0, 6);
-    setGraphicsEffect(shadow);
 
     // 1. Collapse / Expand '<'
     m_collapseBtn = new QPushButton(this);

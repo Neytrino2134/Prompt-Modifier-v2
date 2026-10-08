@@ -2,25 +2,24 @@
 #include "LeftToolsPanel.h"
 #include "VectorIcons.h"
 #include <QFrame>
-#include <QGraphicsDropShadowEffect>
 #include <algorithm>
 
 namespace UI {
 
 LeftToolsPanel::LeftToolsPanel(QWidget* parent)
-    : QWidget(parent) {
+    : ToolPanelSurface(parent,10) {
     setupUi();
 }
 
 void LeftToolsPanel::setupUi() {
-    setAttribute(Qt::WA_StyledBackground, true);
+    setAttribute(Qt::WA_StyledBackground, false);
     setObjectName("LeftToolsPanel");
     setProperty("tooltipPlacement", "Right");
     setMouseTracking(true);
     setStyleSheet(
         "QWidget#LeftToolsPanel {"
         "  background: transparent;"
-        "  border: 1px solid #263348;"
+        "  border: none;"
         "  border-radius: 10px;"
         "}"
         "QFrame#handlePill {"
@@ -50,11 +49,6 @@ void LeftToolsPanel::setupUi() {
         "}"
     );
 
-    auto* shadow = new QGraphicsDropShadowEffect(this);
-    shadow->setBlurRadius(28);
-    shadow->setColor(QColor(0, 0, 0, 180));
-    shadow->setOffset(0, 6);
-    setGraphicsEffect(shadow);
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(4, 4, 4, 4);
@@ -83,7 +77,7 @@ void LeftToolsPanel::setupUi() {
     layout->addWidget(selectBtn);
     layout->addWidget(rerouteBtn);
 
-    setStyleSheet(Design::buttons()+"#LeftToolsPanel {background:transparent;border:1px solid #304962;border-radius:10px;} QPushButton {min-width:26px;max-width:26px;min-height:26px;max-height:26px;border-radius:6px;padding:0;} #handlePill {background:#53677d;border:0;border-radius:2px;min-height:3px;max-height:3px;}");
+    setStyleSheet(Design::buttons()+"#LeftToolsPanel {background:transparent;border:0;} QPushButton {min-width:26px;max-width:26px;min-height:26px;max-height:26px;border-radius:6px;padding:0;} #handlePill {background:#53677d;border:0;border-radius:2px;min-height:3px;max-height:3px;}");
     ensurePolished();
     // QSS min-width describes the content box, adding the border to the hit area.
     // 26 px content plus the 1 px border keeps the outer geometry at 28 px,

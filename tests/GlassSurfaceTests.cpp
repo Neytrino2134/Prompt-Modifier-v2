@@ -110,5 +110,37 @@ int main(int argc, char** argv) {
     assert(host.grab().toImage().pixelColor(70,90)!=QColor(70,100,130));
     directEffect->setGlassEnabled(true); directEffect->setBackdrop(backdrop); app.processEvents();
     assert(host.grab().toImage().pixelColor(70,90)==QColor(70,100,130));
+    // Production tool panels preserve every GPU edge pixel and never apply a
+    // second rounded clip or a subtree effect. Refresh before painting a moved crop.
+    direct.hide();surface.hide();
+    UI::ToolPanelSurface tools(&host,12);tools.setGeometry(20,20,100,100);
+    tools.setObjectName("tools");tools.setStyleSheet("QWidget#tools {background:transparent;border:none;}");
+    auto* toolGlass=new UI::GlassSurfaceEffect(&tools,12);
+    toolGlass->setGlassEnabled(true);
+    QImage gpu(100,100,QImage::Format_ARGB32);gpu.fill(QColor(70,100,130));
+    for(int y=0;y<100;++y)for(int x=0;x<100;++x)
+        if(x<12 || y<12 || x>=88 || y>=88)gpu.setPixelColor(x,y,QColor(x+30,y+40,110));
+    toolGlass->setBackdrop(gpu);tools.show();app.processEvents();
+    auto toolImage=host.grab().toImage();
+    assert(tools.graphicsEffect()==nullptr);
+    for(int y=0;y<100;++y)for(int x=0;x<100;++x)
+        assert(toolImage.pixelColor(x+20,y+20)==gpu.pixelColor(x,y));
+    int refreshed=0;
+    tools.setBackdropRefresh([&] {
+        ++refreshed;QImage fresh(tools.size(),QImage::Format_ARGB32);
+        fresh.fill(QColor(31,79,142));toolGlass->setBackdrop(fresh);
+    });
+    tools.move(25,25);app.processEvents();toolImage=host.grab().toImage();
+    assert(refreshed==1 && toolImage.pixelColor(25,25)==QColor(31,79,142));
+    assert(toolImage.pixelColor(20,20)==QColor(16,24,32));
+    tools.resize(95,90);app.processEvents();host.grab();assert(refreshed==2);
+    QPushButton liveControl("Tool",&tools);liveControl.setGeometry(15,15,60,25);
+    liveControl.setStyleSheet("background:#0096c7;color:white;");liveControl.show();app.processEvents();
+    assert(host.grab().toImage().pixelColor(50,50)!=QColor(31,79,142));
+    assert(refreshed==2); // child updates do not trigger a new GPU crop
+    toolGlass->setGlassEnabled(false);app.processEvents();
+    toolImage=host.grab().toImage();assert(toolImage.pixelColor(70,95)!=QColor(31,79,142));
+    assert(refreshed==2 && !toolGlass->hasBackdrop());
+    toolGlass->setGlassEnabled(true);app.processEvents();host.grab();assert(refreshed==3);
     std::cout<<"PASS: Qt glass composition, rounded transparency, opaque controls\n";
 }

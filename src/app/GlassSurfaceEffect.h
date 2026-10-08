@@ -1,3 +1,4 @@
+#include "ToolPanelSurface.h"
 #pragma once
 #include <QGraphicsEffect>
 #include <QMenu>
@@ -80,8 +81,9 @@ public:
         backdrop = {};
         if (auto* menu = dynamic_cast<GlassMenu*>(widget.data())) menu->setGlassEnabled(enabled);
         if (auto* panel = dynamic_cast<GlassPanel*>(widget.data())) panel->setGlassEnabled(enabled);
+        if (auto* panel = dynamic_cast<ToolPanelSurface*>(widget.data())) panel->setGlassEnabled(enabled);
         setEnabled(enabled);
-        widget->setStyleSheet(enabled ? originalStyle : originalStyle +
+        widget->setStyleSheet((enabled || dynamic_cast<ToolPanelSurface*>(widget.data())) ? originalStyle : originalStyle +
             QString("\nQWidget#%1 { background: qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #1c283a,stop:1 #0f1725); }").arg(widget->objectName()));
         widget->update();
     }
@@ -89,6 +91,7 @@ public:
         backdrop = image;
         if (auto* menu = dynamic_cast<GlassMenu*>(widget.data())) menu->setBackdrop(image);
         if (auto* panel = dynamic_cast<GlassPanel*>(widget.data())) panel->setBackdrop(image);
+        if (auto* panel = dynamic_cast<ToolPanelSurface*>(widget.data())) panel->setBackdrop(image);
         update();
     }
 protected:

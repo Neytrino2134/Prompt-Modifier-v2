@@ -1,5 +1,5 @@
+#include "ToolPanelSurface.h"
 #include "BottomNodeDock.h"
-#include <QGraphicsDropShadowEffect>
 
 namespace UI {
 
@@ -197,14 +197,14 @@ void BottomNodeDock::setVisible(bool visible) {
 
 void BottomNodeDock::setupUi(QWidget* parent) {
     // 1. Top Mini Pill Switcher
-    m_topPillWidget = new QWidget(parent);
+    m_topPillWidget = new ToolPanelSurface(parent,7);
     m_topPillWidget->setObjectName("TopPillWidget");
     m_topPillWidget->setProperty("tooltipPlacement", "Top");
-    m_topPillWidget->setAttribute(Qt::WA_StyledBackground, true);
+    m_topPillWidget->setAttribute(Qt::WA_StyledBackground, false);
     m_topPillWidget->setStyleSheet(
         "QWidget#TopPillWidget {"
         "  background: transparent;"
-        "  border: 1px solid #28364c;"
+        "  border: none;"
         "  border-radius: 7px;"
         "}"
         "QPushButton {"
@@ -229,11 +229,6 @@ void BottomNodeDock::setupUi(QWidget* parent) {
         "}"
     );
 
-    auto* pillShadow = new QGraphicsDropShadowEffect(m_topPillWidget);
-    pillShadow->setBlurRadius(20);
-    pillShadow->setColor(QColor(0, 0, 0, 160));
-    pillShadow->setOffset(0, 4);
-    m_topPillWidget->setGraphicsEffect(pillShadow);
 
     auto* topLayout = new QHBoxLayout(m_topPillWidget);
     topLayout->setContentsMargins(4, 2, 4, 2);
@@ -350,14 +345,14 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     topLayout->addWidget(m_collapseBtn);
 
     // 2. Main Dock Widget
-    m_mainDockWidget = new QWidget(parent);
+    m_mainDockWidget = new ToolPanelSurface(parent,10);
     m_mainDockWidget->setObjectName("MainDockWidget");
     m_mainDockWidget->setProperty("tooltipPlacement", "Top");
-    m_mainDockWidget->setAttribute(Qt::WA_StyledBackground, true);
+    m_mainDockWidget->setAttribute(Qt::WA_StyledBackground, false);
     m_mainDockWidget->setStyleSheet(
         "QWidget#MainDockWidget {"
         "  background: transparent;"
-        "  border: 1px solid #263348;"
+        "  border: none;"
         "  border-radius: 10px;"
         "}"
         "QLabel {"
@@ -389,11 +384,6 @@ void BottomNodeDock::setupUi(QWidget* parent) {
         "}"
     );
 
-    auto* dockShadow = new QGraphicsDropShadowEffect(m_mainDockWidget);
-    dockShadow->setBlurRadius(32);
-    dockShadow->setColor(QColor(0, 0, 0, 180));
-    dockShadow->setOffset(0, 8);
-    m_mainDockWidget->setGraphicsEffect(dockShadow);
 
     auto* mainLayout = new QHBoxLayout(m_mainDockWidget);
     mainLayout->setContentsMargins(6, 3, 6, 4);

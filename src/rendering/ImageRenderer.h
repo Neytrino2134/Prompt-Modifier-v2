@@ -41,6 +41,17 @@ struct GlassOverlay {
     float shimmerStrength{0.0f};
 };
 
+// Shared material for the reference glass panel and production tool panels.
+inline GlassOverlay testPanelGlass(const Canvas::Rect& rect,float radius,float timeSeconds) {
+    GlassOverlay glass;glass.rect=rect;glass.cornerRadius=radius;
+    glass.topColor={0.30f,0.39f,0.52f,0.20f};
+    glass.bottomColor={0.12f,0.16f,0.25f,0.26f};
+    glass.borderColor={0.78f,0.87f,1.0f,0.40f};
+    glass.topSpecular=0.24f;glass.blurRadius=18.0f;
+    glass.timeSeconds=timeSeconds;glass.shimmerStrength=0.12f;
+    return glass;
+}
+
 class ImageRenderer {
 public:
     ImageRenderer();

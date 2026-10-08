@@ -1,3 +1,4 @@
+#include "ToolPanelSurface.h"
 #pragma once
 
 #ifndef NOMINMAX
@@ -22,7 +23,7 @@ enum class CanvasTool {
     DollyZoom
 };
 
-class LeftToolsPanel : public QWidget {
+class LeftToolsPanel : public ToolPanelSurface {
     Q_OBJECT
 
 public:

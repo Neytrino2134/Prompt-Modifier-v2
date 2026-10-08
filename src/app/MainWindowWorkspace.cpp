@@ -207,9 +207,25 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
     settleFrames(600);
     for (QWidget* surface : {static_cast<QWidget*>(m_appHeader), static_cast<QWidget*>(m_leftToolsPanel), static_cast<QWidget*>(m_viewControlsBar),
                              m_bottomNodeDock->getMainDockWidget(), m_bottomNodeDock->getTopPillWidget()}) {
-        auto* glass = dynamic_cast<UI::GlassSurfaceEffect*>(surface->graphicsEffect());
+        auto* panel=dynamic_cast<UI::ToolPanelSurface*>(surface);
+        auto* glass = panel ? ([surface] { for(auto* child:surface->children())if(auto* effect=dynamic_cast<UI::GlassSurfaceEffect*>(child))return effect;return static_cast<UI::GlassSurfaceEffect*>(nullptr); })()
+                            : dynamic_cast<UI::GlassSurfaceEffect*>(surface->graphicsEffect());
+        if(panel && surface->graphicsEffect())return fail("Tool panel still caches its controls in a graphics effect.");
         if (!glass || (surface->isVisible() && !glass->hasBackdrop()))
             return fail("Qt panel did not receive its Direct3D glass backdrop.");
+        if(panel && surface->isVisible()) {
+            const auto originalPosition=surface->pos();
+            for(int delta:{1,5,11,0}) {
+                surface->move(originalPosition+QPoint(0,-delta));
+                const auto frame=surface->grab(); // first paint must refresh after movement
+                if(frame.isNull() || !glass->hasBackdrop())return fail("Moved tool panel lost its GPU background.");
+            }
+            const auto review=qEnvironmentVariable("PM_UI_CAPTURE");
+            if(!review.isEmpty()) {
+                QDir().mkpath(review);
+                if(!surface->grab().save(review+"/glass-"+surface->objectName()+".png"))return fail("Tool glass capture failed.");
+            }
+        }
     }
     if (m_canvasWidget->geometry().top() != m_canvasWidget->geometry().left() ||
         m_appHeader->parentWidget() != m_canvasWidget || m_appHeader->pos() != QPoint(0,0))
