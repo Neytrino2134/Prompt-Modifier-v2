@@ -38,6 +38,7 @@ public:
     QString submit(const QVector<BatchImageItem>& items, const QString& title, const QString& document={}, quint64 nodeId=0, const QString& token={});
     void cancel(const QString& id);
     void refresh();
+    bool removeFinished(const QString& id);
     const QVector<BatchImageJob>& jobs() const { return m_jobs; }
     static bool terminal(const QString& state);
     static QJsonObject buildPayload(const QVector<BatchImageItem>& items,const QString& title,QString* error);

@@ -1,3 +1,4 @@
+#include "GenerationPanels.h"
 #include "NotificationCenter.h"
 #include "MainWindow.h"
 #include "ImageEditorModal.h"
@@ -203,10 +204,17 @@ void MainWindow::setupUI() {
         dlg->raise();
         dlg->activateWindow();
     });
-    connect(m_appHeader, &UI::AppHeader::historyRequested, this, [this]() {
-        auto *dlg = new UI::HistoryModal(this);
-        connect(dlg, &UI::HistoryModal::restoreToCanvasRequested, this,
-                [this](const QString &path, const QString &prompt, const QJsonObject &recipe) {
+    m_historyPanel=new UI::GenerationPanel(true,m_canvasWidget);
+    m_taskPanel=new UI::GenerationPanel(false,m_canvasWidget);
+    for(auto* panel:{m_historyPanel,m_taskPanel}) {
+        m_canvasWidget->applyGlassSurface(panel,10);
+        connect(panel,&UI::GenerationPanel::closed,this,[this]{m_appHeader->setGenerationPanelState(false,false);});
+    }
+    connect(m_historyPanel,&UI::GenerationPanel::switchPanelRequested,this,[this]{toggleGenerationPanel(false);});
+    connect(m_taskPanel,&UI::GenerationPanel::switchPanelRequested,this,[this]{toggleGenerationPanel(true);});
+    connect(m_taskPanel,&UI::GenerationPanel::batchModeRequested,this,[this](bool enabled){if(m_appHeader->isBatchMode()!=enabled)QMetaObject::invokeMethod(m_appHeader,"onModePillClicked");});
+    connect(m_historyPanel,&UI::GenerationPanel::restoreRequested,this,
+[this](const QString &path, const QString &prompt, const QJsonObject &recipe) {
                     if (!QFile::exists(path)) {
                         m_appHeader->showToast("History image file is missing", "error");
                         return;
@@ -224,20 +232,8 @@ void MainWindow::setupUI() {
                             std::vector<std::shared_ptr<Canvas::CanvasEntity>>{node}));
                     m_canvasWidget->update();
                 });
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->setModal(false);
-        dlg->show();
-        dlg->raise();
-        dlg->activateWindow();
-    });
-    connect(m_appHeader, &UI::AppHeader::taskQueueRequested, this, [this]() {
-        auto *dlg = new UI::TaskQueueModal(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->setModal(false);
-        dlg->show();
-        dlg->raise();
-        dlg->activateWindow();
-    });
+    connect(m_appHeader,&UI::AppHeader::historyRequested,this,[this]{toggleGenerationPanel(true);});
+    connect(m_appHeader,&UI::AppHeader::taskQueueRequested,this,[this]{toggleGenerationPanel(false);});
     connect(m_appHeader, &UI::AppHeader::clearCacheRequested, this, [this]() {
         m_canvasWidget->getScene().clear();
         m_appHeader->showToast("Image cache cleared", "success");
@@ -522,42 +518,8 @@ void MainWindow::setupUI() {
         dlg->activateWindow();
     });
 
-    connect(m_bottomNodeDock, &UI::BottomNodeDock::openHistoryRequested, this, [this]() {
-        auto *dlg = new UI::HistoryModal(this);
-        connect(dlg, &UI::HistoryModal::restoreToCanvasRequested, this,
-                [this](const QString &path, const QString &prompt, const QJsonObject &recipe) {
-                    if (!QFile::exists(path)) {
-                        m_appHeader->showToast("History image file is missing", "error");
-                        return;
-                    }
-                    const auto center = m_canvasWidget->getCamera().getPosition();
-                    auto node = Canvas::NodeFactory::createImageEditorNode(
-                        m_canvasWidget->getScene().generateId(), center.x, center.y);
-                    node->setImagePathA(path.toStdString());
-                    node->setEditorInputImages({path.toStdString()});
-                    node->setContentText(prompt.toStdString());
-                    Services::restoreImageRecipe(*node, recipe);
-                    m_canvasWidget->getCommandHistory().executeCommand(
-                        std::make_unique<Commands::AddEntitiesCommand>(
-                            &m_canvasWidget->getScene(),
-                            std::vector<std::shared_ptr<Canvas::CanvasEntity>>{node}));
-                    m_canvasWidget->update();
-                });
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->setModal(false);
-        dlg->show();
-        dlg->raise();
-        dlg->activateWindow();
-    });
-
-    connect(m_bottomNodeDock, &UI::BottomNodeDock::openQueueRequested, this, [this]() {
-        auto *dlg = new UI::TaskQueueModal(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->setModal(false);
-        dlg->show();
-        dlg->raise();
-        dlg->activateWindow();
-    });
+    connect(m_bottomNodeDock,&UI::BottomNodeDock::openHistoryRequested,this,[this]{toggleGenerationPanel(true);});
+    connect(m_bottomNodeDock,&UI::BottomNodeDock::openQueueRequested,this,[this]{toggleGenerationPanel(false);});
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::runPipelineRequested, this, [this]() {
         m_canvasWidget->finishInNodeTextEdit();

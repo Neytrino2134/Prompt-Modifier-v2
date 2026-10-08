@@ -1,3 +1,4 @@
+#include "GenerationPanels.h"
 #include <QListWidget>
 #include "GlassAppearance.h"
 #include "HeaderAppearance.h"
@@ -208,6 +209,25 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         ~RestoreNotifications(){UI::NotificationPreferences::set(enabled,duration);}
     } restoreNotifications;
     UI::NotificationPreferences::set(true,6);
+    toggleGenerationPanel(false);
+    if(!m_taskPanel->isVisible()||m_historyPanel->isVisible()||m_taskPanel->tabs()->count()!=3)return fail("Task queue must open as a side panel with Queue, Batch and 3D tabs.");
+    QMetaObject::invokeMethod(m_taskPanel,"switchPanelRequested");
+    if(!m_historyPanel->isVisible()||m_taskPanel->isVisible()||m_historyPanel->tabs()->count()!=2)return fail("History cross-navigation must open Gallery and Statistics panel.");
+    if(m_historyPanel->geometry().right()!=m_canvasWidget->width()-9)return fail("History panel is not anchored to canvas right edge.");
+    m_historyPanel->tabs()->setCurrentIndex(1);
+    m_historyPanel->openDetailedStatistics();
+    bool details=false;for(auto* dialog:findChildren<QDialog*>())if(dialog->windowTitle()=="Detailed Generation Statistics & Filters"){details=true;dialog->close();}
+    if(!details)return fail("Detailed generation statistics modal missing.");
+    const auto panelReview=qEnvironmentVariable("PM_UI_CAPTURE");
+    if(!panelReview.isEmpty()) {
+        QDir().mkpath(panelReview);m_historyPanel->grab().save(panelReview+"/history-statistics-panel.png");
+        m_historyPanel->tabs()->setCurrentIndex(0);m_historyPanel->grab().save(panelReview+"/history-gallery-panel.png");
+        toggleGenerationPanel(false);m_taskPanel->grab().save(panelReview+"/task-queue-panel.png");
+        m_taskPanel->tabs()->setCurrentIndex(1);m_taskPanel->grab().save(panelReview+"/batch-jobs-panel.png");
+        m_taskPanel->tabs()->setCurrentIndex(2);m_taskPanel->grab().save(panelReview+"/3d-models-panel.png");
+        toggleGenerationPanel(false);toggleGenerationPanel(true);
+    }
+    m_historyPanel->tabs()->setCurrentIndex(0);toggleGenerationPanel(true);
     const bool savedGlass = m_canvasWidget->isGlassEnabled();
     struct RestoreStyle { UI::CanvasWidget* canvas; bool enabled; ~RestoreStyle() { canvas->setGlassEnabled(enabled); } } restore{m_canvasWidget,savedGlass};
     auto settleFrames = [](int ms) { QEventLoop loop; QTimer::singleShot(ms,&loop,&QEventLoop::quit); loop.exec(); };

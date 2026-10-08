@@ -22,6 +22,7 @@ public:
     }
     QString description() const {
         const auto name=text().toLower();
+        if(name.contains("batch api"))return "Deferred processing up to 24 hours with reduced API cost.";
         if(name.contains("popup"))return "Show messages about actions, results and errors on the canvas.";
         if(name.contains("glow"))return "Highlight hovered nodes and bring them to the front.";
         if(name.contains("outline"))return "Display an outline around the tool panels.";

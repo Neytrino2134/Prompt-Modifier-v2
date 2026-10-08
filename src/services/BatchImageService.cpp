@@ -75,4 +75,11 @@ void BatchImageService::stopNetwork(const QString &id) {
         reply->abort();
 }
 
+bool BatchImageService::removeFinished(const QString& id) {
+    for(int i=0;i<m_jobs.size();++i)if(m_jobs[i].id==id){
+        if(!terminal(m_jobs[i].state)||m_busy.contains(id))return false;
+        auto previous=m_jobs;m_jobs.removeAt(i);
+        if(!persist()){m_jobs=previous;return false;}emit changed();return true;
+    }return false;
+}
 } // namespace Services

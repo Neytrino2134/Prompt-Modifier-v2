@@ -391,6 +391,11 @@ void AppHeader::createRow2StatusLine() {
     m_mainLayout->addWidget(m_row2Widget);
 }
 
+void AppHeader::setGenerationPanelState(bool history,bool tasks) {
+    m_historyBtn->setCheckable(true);m_historyBtn->setChecked(history);
+    m_queueDrawerBtn->setCheckable(true);m_queueDrawerBtn->setChecked(tasks);
+}
+
 void AppHeader::setHistoryAvailability(bool canUndo, bool canRedo) {
     m_undoBtn->setEnabled(canUndo);
     m_redoBtn->setEnabled(canRedo);

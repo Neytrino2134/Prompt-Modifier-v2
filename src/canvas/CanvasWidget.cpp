@@ -350,7 +350,12 @@ std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame() {
     const float frameTime=float(m_glassAnimationTimer.elapsed()%600000)/1000.0f;
     auto overlays = m_glassOverlays;
     std::erase_if(m_glassSurfaces, [](const auto& effect) { return effect.isNull(); });
-    for (const auto& effect : m_glassSurfaces) {
+    auto orderedSurfaces=m_glassSurfaces;
+    std::stable_sort(orderedSurfaces.begin(),orderedSurfaces.end(),[](const auto& a,const auto& b){
+        return (a && a->widget ? a->widget->property("glassOverlayPriority").toInt():0) <
+               (b && b->widget ? b->widget->property("glassOverlayPriority").toInt():0);
+    });
+    for (const auto& effect : orderedSurfaces) {
         if(!m_glassEnabled && !dynamic_cast<ToolPanelSurface*>(effect->widget.data()))continue;
         if (!effect->widget || !effect->widget->isVisible()) continue;
         const QPoint pos = mapFromGlobal(effect->widget->mapToGlobal(QPoint()));

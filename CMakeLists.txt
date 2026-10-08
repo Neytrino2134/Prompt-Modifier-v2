@@ -277,6 +277,10 @@ set(SOURCES
     src/app/HistoryModal.cpp
     src/app/CatalogModal.h
     src/app/CatalogModal.cpp
+    src/app/GenerationPanels.h
+    src/app/GenerationPanels.cpp
+    src/services/GenerationStatistics.h
+    src/services/GenerationStatistics.cpp
     src/app/TaskQueueModal.h
     src/app/TaskQueueModal.cpp
     src/app/StatisticsModal.h
@@ -491,6 +495,10 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME comfy_http_protocol COMMAND ComfyProtocolTests)
     set_tests_properties(comfy_http_protocol PROPERTIES TIMEOUT 30 ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_executable(GenerationStatisticsTests tests/GenerationStatisticsTests.cpp src/services/GenerationStatistics.cpp src/services/GenerationStatistics.h src/services/GenerationQueue.cpp src/services/GenerationQueue.h)
+    target_include_directories(GenerationStatisticsTests PRIVATE src)
+    target_link_libraries(GenerationStatisticsTests PRIVATE Qt6::Core Qt6::Gui)
+    add_test(NAME generation_statistics COMMAND GenerationStatisticsTests)
     add_executable(GenerationQueueTests tests/GenerationQueueTests.cpp src/services/GenerationQueue.h src/services/GenerationQueue.cpp)
     target_include_directories(GenerationQueueTests PRIVATE src)
     target_link_libraries(GenerationQueueTests PRIVATE Qt6::Core)

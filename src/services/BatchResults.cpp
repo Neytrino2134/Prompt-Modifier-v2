@@ -140,6 +140,8 @@ void BatchImageService::consume(const QString &id, const QJsonObject &response) 
             t.model = item.request.model;
             t.prompt = item.request.prompt;
             t.kind = "Batch result";
+            t.provider = item.request.provider;
+            t.requestSnapshot = item.request.recipe();
             t.owner = owner;
             t.frame = item.frame;
             t.generationToken = token;

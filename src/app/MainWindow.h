@@ -15,7 +15,7 @@
 #include "DebugConsolePanel.h"
 #include "TrayManager.h"
 
-namespace UI { class ImageEditorModal; class NotificationCenter; }
+namespace UI { class ImageEditorModal; class NotificationCenter; class GenerationPanel; }
 namespace QuickCanvas { class CaptureOverlayWidget; }
 
 namespace App {
@@ -79,6 +79,9 @@ private:
     bool loadReactProject(const QByteArray& data);
     QString m_projectPath;
     void setupUI();
+    void toggleGenerationPanel(bool history);
+    UI::GenerationPanel* m_historyPanel{nullptr};
+    UI::GenerationPanel* m_taskPanel{nullptr};
     QPointer<UI::ImageEditorModal> m_standaloneEditor;
     QPointer<QuickCanvas::CaptureOverlayWidget> m_regionCapture;
     QList<QPointer<QWidget>> m_captureHiddenWindows;

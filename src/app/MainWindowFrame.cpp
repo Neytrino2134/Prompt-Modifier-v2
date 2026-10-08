@@ -1,3 +1,4 @@
+#include "GenerationPanels.h"
 #include "NotificationCenter.h"
 #include "MainWindow.h"
 #include "ImageEditorSettingsDialog.h"
@@ -60,6 +61,16 @@ void MainWindow::toggleFullScreenMode() {
         m_wasMaximizedBeforeFullScreen = isMaximized();
         showFullScreen();
     }
+}
+
+void MainWindow::toggleGenerationPanel(bool history) {
+    auto* selected=history?m_historyPanel:m_taskPanel;
+    auto* other=history?m_taskPanel:m_historyPanel;
+    if(!selected)return;
+    if(selected->isVisible())selected->hide();
+    else {other->hide();selected->refresh();selected->show();selected->raise();}
+    m_appHeader->setGenerationPanelState(m_historyPanel->isVisible(),m_taskPanel->isVisible());
+    repositionOverlayPanels();
 }
 
 void MainWindow::repositionOverlayPanels() {
@@ -161,6 +172,11 @@ void MainWindow::repositionOverlayPanels() {
         int consoleY = qMax(16, canvasH - consoleH - dockH - bottomMargin - 8);
         m_debugConsolePanel->setGeometry(consoleX, consoleY, consoleW, consoleH);
         m_debugConsolePanel->raise();
+    }
+    for(auto* panel:{m_historyPanel,m_taskPanel})if(panel) {
+        const int panelWidth=qMin(400,qMax(320,winW-32));
+        panel->setGeometry(m_canvasWidget->width()-panelWidth-8,topOffset+8,panelWidth,qMax(100,m_canvasWidget->height()-topOffset-16));
+        if(panel->isVisible())panel->raise();
     }
     if (m_notifications) m_notifications->setTopOffset(topOffset + 16);
 
