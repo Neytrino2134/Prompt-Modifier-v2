@@ -127,21 +127,21 @@ private:
         if (m_isActive) {
             setStyleSheet(
                 "QWidget#TabItemWidget {"
-                "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #0284c7, stop:1 #0369a1);"
-                "  border: 1px solid #38bdf8;"
+                "  background: #007dbd;"
+                "  border: 1px solid transparent;"
                 "  border-radius: 8px;"
                 "}"
             );
         } else {
             setStyleSheet(
                 "QWidget#TabItemWidget {"
-                "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1a2536, stop:1 #121a26);"
-                "  border: 1px solid #28374d;"
+                "  background: #142438;"
+                "  border: 1px solid transparent;"
                 "  border-radius: 8px;"
                 "}"
                 "QWidget#TabItemWidget:hover {"
-                "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #253348, stop:1 #182333);"
-                "  border: 1px solid #38bdf8;"
+                "  background: #163e60;"
+                "  border: 1px solid transparent;"
                 "}"
             );
         }
@@ -186,8 +186,8 @@ TabsBar::TabsBar(QWidget* parent)
     m_addTabBtn->setToolTip("New Canvas Tab (Ctrl+T)");
     m_addTabBtn->setCursor(Qt::PointingHandCursor);
     m_addTabBtn->setStyleSheet(
-        "QPushButton { background: #1a2536; color: #94a3b8; border: 1px solid #28374d; border-radius: 8px; font-weight: bold; font-size: 14px; padding: 0; }"
-        "QPushButton:hover { background: #0284c7; color: #ffffff; border-color: #38bdf8; }"
+        "QPushButton { background: #1a2536; color: #94a3b8; border: 1px solid transparent; border-radius: 8px; font-weight: bold; font-size: 14px; padding: 0; }"
+        "QPushButton:hover { background: #0284c7; color: #ffffff; border-color: transparent; }"
     );
     Design::iconButton(m_addTabBtn,IconType::Plus);
     connect(m_addTabBtn, &QPushButton::clicked, this, &TabsBar::tabAddRequested);

@@ -1,3 +1,4 @@
+#include "GlassAppearance.h"
 #include "HeaderAppearance.h"
 #include "DialogChrome.h"
 #include "services/StoragePaths.h"
@@ -201,6 +202,11 @@ QWidget* SettingsDialog::createAppearanceTab() {
     m_windowHeaderRadiusCombo=radiusCombo("windowHeaderRadiusCombo",{0,3,7,10});
     grpLayout->addWidget(new QLabel("App / Modal Header Button Size:"),9,0);grpLayout->addWidget(m_windowHeaderSizeCombo,9,1);
     grpLayout->addWidget(new QLabel("App / Modal Button Corner Radius:"),10,0);grpLayout->addWidget(m_windowHeaderRadiusCombo,10,1);
+    m_glassBorderCheck=new QCheckBox("Show Glass Panel Outline",grp);m_glassBorderCheck->setObjectName("glassBorderEnabled");
+    m_glassBorderColorCombo=new QComboBox(grp);m_glassBorderColorCombo->setObjectName("glassBorderColorCombo");
+    for(const auto& pair:{qMakePair("White / Ice Blue","white"),qMakePair("Gray / Slate","gray"),qMakePair("Dark Blue","navy"),qMakePair("Black / Midnight","black")})m_glassBorderColorCombo->addItem(pair.first,pair.second);
+    grpLayout->addWidget(m_glassBorderCheck,11,0,1,2);
+    grpLayout->addWidget(new QLabel("Glass Outline Color:"),12,0);grpLayout->addWidget(m_glassBorderColorCombo,12,1);
     layout->addWidget(grp);
 
     // Typography & Font System
@@ -453,6 +459,9 @@ void SettingsDialog::loadSettings() {
     m_tripoKeyEdit->setText(settings.value("tripo_api_key", "").toString());
     m_themeCombo->setCurrentText(settings.value("theme", "Neon Cyberpunk").toString());
     m_panelStyleCombo->setCurrentIndex(settings.value("interface/panel_style", "glass").toString() == "glass" ? 1 : 0);
+    m_glassBorderCheck->setChecked(settings.value("interface/glass_border_enabled",true).toBool());
+    const int glassColor=m_glassBorderColorCombo->findData(settings.value("interface/glass_border_color","white").toString());
+    m_glassBorderColorCombo->setCurrentIndex(glassColor>=0?glassColor:0);
     m_hoverHighlightCheck->setChecked(settings.value("interface/node_glow",true).toBool());
     m_nodeIconStyleCombo->setCurrentIndex(settings.value("interface/node_icon_style","outline").toString()=="filled"?1:0);
     for(auto pair:{qMakePair(m_nodeButtonSizeCombo,settings.value("interface/node_button_size",32).toInt()),qMakePair(m_nodeButtonRadiusCombo,settings.value("interface/node_button_radius",7).toInt()),qMakePair(m_nodeFrameRadiusCombo,settings.value("interface/node_frame_radius",15).toInt())}) {
@@ -517,6 +526,9 @@ void SettingsDialog::saveSettings() {
     Services::TripoClient::instance().setApiKey(m_tripoKeyEdit->text().trimmed());
     settings.setValue("theme", m_themeCombo->currentText());
     settings.setValue("interface/panel_style", m_panelStyleCombo->currentData());
+    settings.setValue("interface/glass_border_enabled",m_glassBorderCheck->isChecked());
+    settings.setValue("interface/glass_border_color",m_glassBorderColorCombo->currentData());
+    GlassAppearance::load();
     settings.setValue("interface/node_glow",m_hoverHighlightCheck->isChecked());
     settings.setValue("interface/node_icon_style",m_nodeIconStyleCombo->currentData());
     Rendering::NodeAppearance::glowEnabled=m_hoverHighlightCheck->isChecked();

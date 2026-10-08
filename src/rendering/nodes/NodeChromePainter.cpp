@@ -7,18 +7,11 @@ namespace Rendering::Nodes {
 namespace {
 void control(QPainter& p,const QRectF& r,int id,bool hovered,bool active) {
     const bool danger=id==0 || id==7;
-    QColor edge=danger?QColor(103,47,57):QColor(48,69,91);
-    QColor top=danger?QColor(36,29,40):QColor(25,39,56);
-    QColor bottom=danger?QColor(27,26,36):QColor(17,28,42);
-    if(hovered || active) {
-        edge=danger?QColor(228,65,78):QColor(0,164,244);
-        top=danger?QColor(96,35,48):QColor(16,86,136);
-        bottom=danger?QColor(59,26,38):QColor(12,49,80);
-    }
-    QLinearGradient gradient(r.topLeft(),r.bottomLeft());gradient.setColorAt(0,top);gradient.setColorAt(1,bottom);
-    p.setPen(QPen(edge,0.85));p.setBrush(gradient);p.drawRoundedRect(r,Canvas::NodeVisualGeometry::controlRadius,Canvas::NodeVisualGeometry::controlRadius);
-    QColor icon=id==0?QColor(250,83,95):(active?QColor(56,189,248):QColor(213,226,240));
-    if(hovered)icon=id==0?QColor(255,117,128):QColor(235,247,255);
+    QColor fill(20,36,56);
+    if(active)fill=QColor(0,125,189);
+    if(hovered)fill=danger?QColor(220,38,38):QColor(22,62,96);
+    p.setPen(Qt::NoPen);p.setBrush(fill);p.drawRoundedRect(r,Canvas::NodeVisualGeometry::controlRadius,Canvas::NodeVisualGeometry::controlRadius);
+    QColor icon=(hovered || active)?QColor(235,247,255):QColor(213,226,240);
     const auto c=r.center();
     p.save();p.translate(c);const double iconScale=std::min(1.65,r.width()/17.);p.scale(iconScale,iconScale);
     drawHeaderIcon(p,0,0,id,icon);p.restore();

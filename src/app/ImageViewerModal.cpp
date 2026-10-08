@@ -56,7 +56,7 @@ ImageViewerModal::ImageViewerModal(const QStringList& imageSources, int initialI
         "}"
         "QPushButton:hover {"
         "  background-color: #0284c7;"
-        "  border-color: #38bdf8;"
+        "  border-color: transparent;"
         "  color: #ffffff;"
         "}"
         "QPushButton:pressed {"
@@ -160,7 +160,7 @@ void ImageViewerModal::setupUi() {
     magnifier->setToolTip("Magnifier (Z): drag left/right to zoom at the contact point");
     for (auto* button : {hand, magnifier}) {
         button->setCheckable(true); button->setFixedSize(30, 30);
-        button->setStyleSheet("QPushButton { padding:2px; } QPushButton:checked { background:#075985; border-color:#00d2ff; }");
+        button->setStyleSheet("QPushButton { padding:2px; } QPushButton:checked { background:#075985; border-color: transparent; }");
         group->addButton(button); tools->addWidget(button);
     }
     Design::iconButton(hand,IconType::Hand);Design::iconButton(magnifier,IconType::Search);

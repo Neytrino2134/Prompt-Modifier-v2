@@ -17,15 +17,15 @@ inline constexpr int windowRadius = 14;
 // these tokens do not start another backdrop capture or animation pipeline.
 inline QString buttons() {
     return QStringLiteral(R"(
-QPushButton { color:#d6e4f5; background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #172b40,stop:1 #0d1928); border:1px solid #304962; border-radius:8px; padding:8px 14px; font-size:12px; font-weight:600; }
-QPushButton:hover { background:#163e60; border-color:#47b9ed; color:white; }
-QPushButton:pressed { background:#075e98; border-color:#00d2ff; }
-QPushButton:checked, QPushButton[role="primary"] { background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #008dd8,stop:1 #0068ac); border-color:#22c6ff; color:white; }
+QPushButton { color:#d6e4f5; background:#142438; border:1px solid transparent; border-radius:8px; padding:8px 14px; font-size:12px; font-weight:600; }
+QPushButton:hover { background:#163e60; border-color:transparent; color:white; }
+QPushButton:pressed { background:#075e98; border-color:transparent; }
+QPushButton:checked, QPushButton[role="primary"] { background:#007dbd; border-color:transparent; color:white; }
 QPushButton[role="primary"]:hover { background:#009fea; }
-QPushButton[role="danger"] { background:#251b29; border-color:#602b35; color:#f4a1ad; }
-QPushButton[role="danger"]:hover, QPushButton[role="danger"]:focus { background:#401b27; border-color:#8f3444; color:#ffced5; }
-QPushButton[role="danger"]:pressed { background:#662334; border-color:#f15a70; }
-QPushButton:disabled { color:#53677d; background:#101c2a; border-color:#223247; }
+QPushButton[role="danger"] { background:#142438; border-color:transparent; color:#d6e4f5; }
+QPushButton[role="danger"]:hover { background:#dc2626; border-color:transparent; color:white; }
+QPushButton[role="danger"]:pressed { background:#991b1b; border-color:transparent; }
+QPushButton:disabled { color:#53677d; background:#101c2a; border-color:transparent; }
 QPushButton::menu-indicator { subcontrol-position:bottom right; right:5px; bottom:5px; }
 )");
 }
@@ -36,8 +36,8 @@ QDialog { background:#0d1725; color:#d6e4f5; border:1px solid #304962; border-ra
 QLabel { background:transparent; }
 QTabWidget::pane { background:#101c2b; border:1px solid #2b4158; border-radius:8px; top:4px; }
 QTabBar::tab { background:#142438; color:#a6bdd7; border:1px solid #2b4158; border-radius:7px; padding:9px 14px; margin-right:4px; margin-bottom:5px; min-height:18px; font-weight:600; }
-QTabBar::tab:hover { background:#1b3651; color:white; }
-QTabBar::tab:selected { background:#007dbd; color:white; border-color:#24c4f5; }
+QTabBar::tab:hover { background:#1b3651; color:white; border-color:transparent; }
+QTabBar::tab:selected { background:#007dbd; color:white; border-color:transparent; }
 QGroupBox { border:1px solid #2b4158; border-radius:10px; margin-top:18px; padding:14px 10px 10px; font-weight:600; color:#9dc7f0; }
 QGroupBox::title { subcontrol-origin:margin; left:12px; padding:0 6px; }
 QLineEdit,QComboBox,QSpinBox,QDoubleSpinBox,QTextEdit,QPlainTextEdit { background:#0b1420; color:#e2ecfa; border:1px solid #304962; border-radius:7px; padding:7px 10px; selection-background-color:#007dbd; }

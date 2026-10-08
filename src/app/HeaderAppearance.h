@@ -22,6 +22,7 @@ inline void notify() { for(auto* widget:QApplication::allWidgets()) { QEvent eve
 inline void button(QPushButton* b,bool square=true) {
     if(square)b->setFixedSize(size(),size()); else b->setFixedHeight(size());
     b->setIconSize(QSize(iconSize(),iconSize()));
-    b->setStyleSheet(Design::buttons()+QString("QPushButton {border-radius:%1px;padding:%2;font-size:%3px;}").arg(radius()).arg(square?"0":"0 8px").arg(size()==18?10:12));
+    QString geometry=square?QString("min-width:%1px;max-width:%1px;min-height:%1px;max-height:%1px;").arg(size()-2):QString();
+    b->setStyleSheet(Design::buttons()+QString("QPushButton {%4 border-radius:%1px;padding:%2;font-size:%3px;}").arg(radius()).arg(square?"0":"0 8px").arg(size()==18?10:12).arg(geometry));
 }
 }

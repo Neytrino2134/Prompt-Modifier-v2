@@ -109,7 +109,7 @@ void MainWindow::setupUI() {
     m_customMenuBar->setStyleSheet("QMenuBar {"
                                    "  background-color: transparent;"
                                    "  color: #cbd5e1;"
-                                   "  border-bottom: 1px solid #28374d;"
+                                   "  border: none;"
                                    "  padding: 2px 8px;"
                                    "  font-size: 12px;"
                                    "  font-weight: 500;"

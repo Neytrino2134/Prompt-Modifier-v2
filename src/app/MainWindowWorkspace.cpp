@@ -1,3 +1,4 @@
+#include "GlassAppearance.h"
 #include "HeaderAppearance.h"
 #include "HeaderActionRow.h"
 #include "services/StoragePaths.h"
@@ -253,9 +254,17 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         QSettings appearanceSettings("PromptModifier2","PromptModifierApp");
         struct RestorePreferences {
             QSettings& settings;QMap<QString,QVariant> values;bool glow,filled,glass;UI::CanvasWidget* canvas;int size=Canvas::NodeVisualGeometry::buttonSize;float controlRadius=Canvas::NodeVisualGeometry::controlRadius,frameRadius=Canvas::NodeVisualGeometry::frameRadius;
-            ~RestorePreferences(){settings.clear();for(auto i=values.begin();i!=values.end();++i)settings.setValue(i.key(),i.value());settings.sync();Rendering::NodeAppearance::glowEnabled=glow;Rendering::NodeAppearance::filledIcons=filled;canvas->setGlassEnabled(glass);Canvas::NodeVisualGeometry::buttonSize=size;Canvas::NodeVisualGeometry::controlRadius=controlRadius;Canvas::NodeVisualGeometry::frameRadius=frameRadius;for(const auto& [id,entity]:canvas->getScene().getAllEntities())if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity))node->updatePortLayout();}
+            ~RestorePreferences(){settings.clear();for(auto i=values.begin();i!=values.end();++i)settings.setValue(i.key(),i.value());settings.sync();UI::GlassAppearance::load();Rendering::NodeAppearance::glowEnabled=glow;Rendering::NodeAppearance::filledIcons=filled;canvas->setGlassEnabled(glass);Canvas::NodeVisualGeometry::buttonSize=size;Canvas::NodeVisualGeometry::controlRadius=controlRadius;Canvas::NodeVisualGeometry::frameRadius=frameRadius;for(const auto& [id,entity]:canvas->getScene().getAllEntities())if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity))node->updatePortLayout();}
         } restorePreferences{appearanceSettings,{},Rendering::NodeAppearance::glowEnabled,Rendering::NodeAppearance::filledIcons,m_canvasWidget->isGlassEnabled(),m_canvasWidget};
         for(const auto& key:appearanceSettings.allKeys())restorePreferences.values.insert(key,appearanceSettings.value(key));
+        auto* border=preferences.findChild<QCheckBox*>("glassBorderEnabled");
+        auto* borderColor=preferences.findChild<QComboBox*>("glassBorderColorCombo");
+        if(!border || !borderColor || borderColor->count()!=4)return fail("Glass outline controls missing.");
+        border->setChecked(false);borderColor->setCurrentIndex(2);
+        if(UI::GlassAppearance::borderEnabled || UI::GlassAppearance::borderColor!=QColor("#233b57"))return fail("Glass outline preferences did not apply live.");
+        UI::SettingsDialog outlineReopened(this);
+        if(outlineReopened.findChild<QCheckBox*>("glassBorderEnabled")->isChecked() || outlineReopened.findChild<QComboBox*>("glassBorderColorCombo")->currentIndex()!=2)return fail("Glass outline preferences did not persist.");
+        border->setChecked(true);borderColor->setCurrentIndex(0);
         auto* glow=preferences.findChild<QCheckBox*>("nodeGlowEnabled");
         auto* icons=preferences.findChild<QComboBox*>("nodeIconStyleCombo");
         if(!glow || !icons || icons->count()!=2)return fail("Live appearance controls missing.");
@@ -459,6 +468,8 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
     for(int width:{1440,940,1440}) {
         designHeader.resize(width,designHeader.sizeHint().height());settleFrames(30);
         if(designHeader.width()!=width)return fail("Header layout prevented resizing to requested width.");
+        auto* gear=designHeader.findChild<QPushButton*>("settingsButton");
+        if(!gear || gear->width()!=gear->height() || gear->size()!=QSize(UI::HeaderAppearance::size(),UI::HeaderAppearance::size()) || gear->iconSize().width()!=gear->iconSize().height())return fail("Settings gear/button is not square.");
         for(auto* widget:designHeader.findChildren<QWidget*>()) if(auto* row=dynamic_cast<UI::HeaderActionRow*>(widget)) {
             const auto passes=row->layoutPasses();settleFrames(30);
             if(row->layoutPasses()-passes>4)return fail("Header overflow keeps relaying out while idle.");

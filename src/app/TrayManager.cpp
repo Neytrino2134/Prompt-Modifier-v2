@@ -416,7 +416,7 @@ bool TrayManager::handleCloseEvent() {
         "  background-color: #1e293b; color: #e2e8f0; border: 1px solid #334155;"
         "  border-radius: 6px; padding: 6px 14px; font-weight: 500;"
         "}"
-        "QPushButton:hover { background-color: #0284c7; color: #ffffff; border-color: #0284c7; }"
+        "QPushButton:hover { background-color: #0284c7; color: #ffffff; border-color: transparent; }"
         "QPushButton:pressed { background-color: #0369a1; }"
     );
 

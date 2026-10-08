@@ -1,3 +1,4 @@
+#include "app/GlassAppearance.h"
 #include "CanvasWidgetSupport.h"
 #include <QSettings>
 #include "rendering/NodeAppearance.h"
@@ -44,6 +45,7 @@ CanvasWidget::CanvasWidget(QWidget *parent) : QWidget(parent) {
     m_textureManager = std::make_unique<Rendering::TextureManager>();
     m_imageRenderer = std::make_unique<Rendering::ImageRenderer>();
 
+    GlassAppearance::load();
     m_glassEnabled = QSettings("PromptModifier2", "PromptModifierApp").value("interface/panel_style", "glass").toString() == "glass";
     const QSettings appearance("PromptModifier2","PromptModifierApp");
     Rendering::NodeAppearance::glowEnabled=appearance.value("interface/node_glow",true).toBool();
@@ -347,6 +349,11 @@ std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame() {
     if (m_glassTestVisible) {
         overlays.push_back(Rendering::testPanelGlass(glassTestRect(),24.0f,
             float(m_glassAnimationTimer.elapsed()%600000)/1000.0f));
+    }
+    for(auto& glass:overlays) {
+        const auto& color=GlassAppearance::borderColor;
+        glass.borderColor.x=float(color.redF());glass.borderColor.y=float(color.greenF());glass.borderColor.z=float(color.blueF());
+        if(!GlassAppearance::borderEnabled)glass.borderColor.w=0.0f;
     }
     if (!m_glassEnabled) for (auto& glass : overlays) {
         glass.topColor.w = glass.bottomColor.w = 1.0f;

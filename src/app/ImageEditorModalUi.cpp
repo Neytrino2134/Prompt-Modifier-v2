@@ -201,7 +201,7 @@ void ImageEditorModal::setupUi() {
         btn->setCheckable(true);
         btn->setStyleSheet("QPushButton { background-color: #1e293b; color: #f8fafc; border: 1px solid "
                            "#334155; padding: 4px 8px; border-radius: 4px; font-size: 11px; } "
-                           "QPushButton:checked { background-color: #0284c7; border-color: #38bdf8; color: "
+                           "QPushButton:checked { background-color: #0284c7; border-color: transparent; color: "
                            "#ffffff; font-weight: bold; }");
         connect(btn, &QPushButton::clicked, this, [this, tool]() { onToolButtonClicked(tool); });
         floatingLayout->addWidget(btn);
@@ -226,7 +226,7 @@ void ImageEditorModal::setupUi() {
     m_eraserBtn->setCheckable(true);
     m_eraserBtn->setStyleSheet("QPushButton { background-color: #1e293b; color: #f8fafc; border: 1px solid "
                                "#334155; padding: 4px 8px; border-radius: 4px; font-size: 11px; } "
-                               "QPushButton:checked { background-color: #ef4444; border-color: #f87171; "
+                               "QPushButton:checked { background-color: #ef4444; border-color: transparent; "
                                "color: #ffffff; font-weight: bold; }");
     connect(m_eraserBtn, &QPushButton::toggled, this, &ImageEditorModal::onToggleEraser);
     floatingLayout->addWidget(m_eraserBtn);
