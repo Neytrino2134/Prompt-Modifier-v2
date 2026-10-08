@@ -268,7 +268,6 @@ private:
         auto* effect=static_cast<NotificationRevealEffect*>(card->graphicsEffect());
         animation->setStartValue(entering ? 0.0 : effect->progress());
         animation->setEndValue(entering ? 1.0 : 0.0);
-        card->move(0,0);
         effect->setProgress(animation->startValue().toReal(),entering);
         connect(animation,&QVariantAnimation::valueChanged,card,[this,effect,slot,entering](const QVariant& value) {
             effect->setProgress(value.toReal(),entering);
@@ -300,6 +299,12 @@ private:
         setFixedWidth(width);
         // Reserve the full height for every slot, including cards fading out.
         // Explicit positions avoid stale layout geometry after the tool window resizes.
+        QVector<QPoint> visualPositions;
+        for(int i=0;i<m_layout->count();++i) {
+            auto* slot=m_layout->itemAt(i)->widget();
+            auto* card=slot->findChild<QFrame*>(QString(),Qt::FindDirectChildrenOnly);
+            visualPositions.push_back(slot->pos()+(card?card->pos():QPoint()));
+        }
         int height=0;
         for (int i=0;i<m_layout->count();++i) {
             auto* slot=m_layout->itemAt(i)->widget();
@@ -318,7 +323,27 @@ private:
         int y=0;
         for (int i=0;i<m_layout->count();++i) {
             auto* slot=m_layout->itemAt(i)->widget();
-            slot->setGeometry(0,y,width,slot->height());
+            const QPoint target(0,y);
+            auto* card=slot->findChild<QFrame*>(QString(),Qt::FindDirectChildrenOnly);
+            const bool initialized=slot->property("toastPositionInitialized").toBool();
+            const bool changed=!initialized || slot->property("toastTargetPosition").toPoint()!=target;
+            slot->setGeometry(QRect(target,QSize(width,slot->height())));
+            if(card && changed) {
+                for(auto* animation:card->findChildren<QVariantAnimation*>("toastReflowAnimation",Qt::FindDirectChildrenOnly)) {animation->stop();animation->deleteLater();}
+                const QPoint displacement=initialized?visualPositions[i]-target:QPoint();
+                card->move(displacement);
+                if(!displacement.isNull()) {
+                    auto* motion=new QVariantAnimation(card);
+                    motion->setObjectName("toastReflowAnimation");
+                    motion->setDuration(360);motion->setEasingCurve(QEasingCurve::OutCubic);
+                    motion->setStartValue(displacement);motion->setEndValue(QPoint());
+                    connect(motion,&QVariantAnimation::valueChanged,card,[this,card](const QVariant& value){card->move(value.toPoint());if(parentWidget())parentWidget()->update();});
+                    connect(motion,&QVariantAnimation::finished,motion,&QObject::deleteLater);
+                    motion->start();
+                }
+            }
+            slot->setProperty("toastPositionInitialized",true);
+            slot->setProperty("toastTargetPosition",target);
             y+=slot->height()+8;
         }
         update();

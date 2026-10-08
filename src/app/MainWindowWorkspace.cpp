@@ -234,7 +234,7 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
     m_canvasWidget->setGlassEnabled(true);
     settleFrames(600);
     for (QWidget* surface : {static_cast<QWidget*>(m_appHeader), static_cast<QWidget*>(m_leftToolsPanel), static_cast<QWidget*>(m_viewControlsBar),
-                             m_bottomNodeDock->getMainDockWidget(), m_bottomNodeDock->getTopPillWidget()}) {
+                             m_bottomNodeDock->getMainDockWidget(), m_bottomNodeDock->getTopPillWidget(), m_canvasStatusHud}) {
         auto* panel=dynamic_cast<UI::ToolPanelSurface*>(surface);
         auto* glass = panel ? ([surface] { for(auto* child:surface->children())if(auto* effect=dynamic_cast<UI::GlassSurfaceEffect*>(child))return effect;return static_cast<UI::GlassSurfaceEffect*>(nullptr); })()
                             : dynamic_cast<UI::GlassSurfaceEffect*>(surface->graphicsEffect());

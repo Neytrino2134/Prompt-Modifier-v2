@@ -1,5 +1,6 @@
 #include "GenerationPanels.h"
 #include "NotificationCenter.h"
+#include "ToolPanelSurface.h"
 #include "MainWindow.h"
 #include "ImageEditorModal.h"
 #include "ImageEditorSettingsDialog.h"
@@ -544,27 +545,11 @@ void MainWindow::setupUI() {
     sbar->hide();
 
     // 5. Canvas Status HUD (Floating bottom-right indicator)
-    m_canvasStatusHud = new QWidget(m_canvasWidget);
-    m_canvasStatusHud->setAttribute(Qt::WA_StyledBackground, true);
-    m_canvasStatusHud->setStyleSheet(
-        "QWidget {"
-        "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #151e2d, stop:1 #0c121c);"
-        "  border: 1px solid #263348;"
-        "  border-radius: 8px;"
-        "}"
-        "QLabel {"
-        "  color: #8395ad;"
-        "  font-size: 11px;"
-        "  font-weight: 500;"
-        "  background: transparent;"
-        "  border: none;"
-        "}");
-
-    auto *hudShadow = new QGraphicsDropShadowEffect(m_canvasStatusHud);
-    hudShadow->setBlurRadius(20);
-    hudShadow->setColor(QColor(0, 0, 0, 160));
-    hudShadow->setOffset(0, 4);
-    m_canvasStatusHud->setGraphicsEffect(hudShadow);
+    m_canvasStatusHud = new UI::ToolPanelSurface(m_canvasWidget,8.0f);
+    m_canvasStatusHud->setObjectName("canvasStatusHud");
+    m_canvasStatusHud->setProperty("glassOverlayPriority",-10);
+    m_canvasStatusHud->setStyleSheet("QLabel {color:#8395ad;font-size:11px;font-weight:500;background:transparent;border:none;}");
+    m_canvasWidget->applyGlassSurface(m_canvasStatusHud,8.0f);
 
     auto *hudLayout = new QHBoxLayout(m_canvasStatusHud);
     hudLayout->setContentsMargins(10, 4, 10, 4);

@@ -147,7 +147,12 @@ int main(int argc,char** argv) {
         QMouseEvent release(QEvent::MouseButtonRelease,QPointF(canvas.mapFromGlobal(global)),QPointF(global),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
         QCoreApplication::sendEvent(&canvas,&release);
         check(gpu.count()==1,"GPU control hit testing dismisses the correct card");
+        const float oldStackY=gpuFrames[1].rect.y;
         wait(300);check(gpu.gpuOverlays().size()==1,"GPU exit removes the completed card");
+        const float movingY=gpu.gpuOverlays()[0].rect.y;
+        check(movingY>140 && movingY<oldStackY,"remaining GPU card slides upward through intermediate positions");
+        wait(100);check(gpu.gpuOverlays()[0].rect.y<movingY,"GPU stack movement continues smoothly upward");
+        wait(300);check(int(gpu.gpuOverlays()[0].rect.y)==140,"GPU stack movement settles at top anchor");
         UI::NotificationPreferences::set(false,1);
         check(center.count()==0 && gpu.count()==0,"muting clears active notification stacks");
         gpu.showNotification("Muted event");check(gpu.count()==0,"muted notifications are suppressed");

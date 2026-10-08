@@ -152,7 +152,7 @@ void MainWindow::repositionOverlayPanels() {
         int hudY = canvasH - hudH - bottomMargin;
         m_canvasStatusHud->move(hudX, qMax(16, hudY));
         m_canvasStatusHud->show();
-        m_canvasStatusHud->raise();
+        m_canvasStatusHud->lower();
     }
 
     // 9. Debug Console Panel (Floating above bottom dock inside Canvas)
