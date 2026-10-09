@@ -10,6 +10,7 @@
 #include <iostream>
 
 #include "StyledTooltip.h"
+#include "UnifiedMenuStyle.h"
 
 namespace App {
 
@@ -204,6 +205,7 @@ Application::Application(int& argc, char** argv)
 
 bool Application::initialize() {
     UI::StyledTooltip::installGlobalFilter();
+    UI::UnifiedMenuStyle::instance();
 
     m_mainWindow = std::make_unique<MainWindow>();
     m_mainWindow->show();

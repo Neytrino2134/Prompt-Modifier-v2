@@ -149,5 +149,35 @@ int main(int argc, char** argv) {
     app.processEvents();toolImage=host.grab().toImage();
     assert(toolImage.pixelColor(tools.x(),tools.y())==QColor(32,65,98));
     tools.move(27,27);app.processEvents();host.grab();assert(refreshed==4);
+    // All popup classes share transparent corners and live GPU backgrounds.
+    UI::UnifiedMenuStyle::instance();
+    QMenu plain;
+    UI::GlassMenu canvasMenu;
+    for (QMenu* popup : {&plain,static_cast<QMenu*>(&canvasMenu)}) {
+        popup->addAction("Command");
+        popup->ensurePolished();
+        popup->show();app.processEvents();
+        popup->resize(180,80);app.processEvents();
+        assert(popup->property("unifiedMenuStyle").toBool());
+        assert(popup->testAttribute(Qt::WA_TranslucentBackground));
+        QImage menuImage(popup->size(),QImage::Format_ARGB32_Premultiplied);
+        menuImage.fill(Qt::transparent);
+        menuImage=popup->grab().toImage();
+        assert(menuImage.pixelColor(0,0).alpha()==0);
+        assert(menuImage.pixelColor(90,70).alpha()>0);
+        QImage menuGpu(popup->size(),QImage::Format_ARGB32);
+        menuGpu.fill(QColor(30,80,130));
+        UI::GlassSurfaceEffect menuEffect(popup,UI::UnifiedMenuStyle::radius);
+        menuEffect.setGlassEnabled(true);
+        menuEffect.setBackdrop(menuGpu);
+        menuImage=popup->grab().toImage();
+        assert(menuImage.pixelColor(90,70)==QColor(30,80,130));
+        assert(menuImage.pixelColor(0,0).alpha()==0);
+        menuEffect.setGlassEnabled(false);
+        menuImage=popup->grab().toImage();
+        assert(menuImage.pixelColor(90,70).alpha()==255);
+        assert(menuImage.pixelColor(0,0).alpha()==0);
+        popup->hide();
+    }
     std::cout<<"PASS: Qt glass composition, rounded transparency, opaque controls\n";
 }

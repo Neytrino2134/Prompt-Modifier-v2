@@ -1,6 +1,7 @@
 #include "GenerationPanels.h"
 #include "NotificationCenter.h"
 #include "ToolPanelSurface.h"
+#include "UnifiedMenuStyle.h"
 #include "MainWindow.h"
 #include "ImageEditorModal.h"
 #include "ImageEditorSettingsDialog.h"
@@ -64,6 +65,9 @@ void MainWindow::setupUI() {
 
     // 1. Direct3D 11 Infinite Canvas Widget
     m_canvasWidget = new UI::CanvasWidget(m_centralContainer);
+    UI::UnifiedMenuStyle::instance().setSurfaceProvider([canvas=QPointer<UI::CanvasWidget>(m_canvasWidget)](QMenu* menu) {
+        if (canvas) canvas->applyGlassSurface(menu,UI::UnifiedMenuStyle::radius);
+    });
     connect(m_canvasWidget, &UI::CanvasWidget::imageResultReady, this, &MainWindow::applyImageResult);
     connect(&Services::GenerationQueue::instance(), &Services::GenerationQueue::changed, this, [this] {
         restoreActiveGenerationState();
@@ -133,27 +137,6 @@ void MainWindow::setupUI() {
                                    "QMenuBar::item:pressed {"
                                    "  background: #0284c7;"
                                    "  color: #ffffff;"
-                                   "}"
-                                   "QMenu {"
-                                   "  background-color: #111827;"
-                                   "  color: #e2e8f0;"
-                                   "  border: 1px solid rgba(255, 255, 255, 0.15);"
-                                   "  padding: 4px;"
-                                   "  font-size: 12px;"
-                                   "  border-radius: 8px;"
-                                   "}"
-                                   "QMenu::item {"
-                                   "  padding: 6px 24px 6px 12px;"
-                                   "  border-radius: 4px;"
-                                   "}"
-                                   "QMenu::item:selected {"
-                                   "  background-color: #0284c7;"
-                                   "  color: #ffffff;"
-                                   "}"
-                                   "QMenu::separator {"
-                                   "  height: 1px;"
-                                   "  background: rgba(255, 255, 255, 0.10);"
-                                   "  margin: 4px 0px;"
                                    "}");
     m_appHeader->layout()->addWidget(m_customMenuBar);
     m_customMenuBar->hide(); // Hidden by default, toggled on Alt key

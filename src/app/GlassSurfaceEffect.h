@@ -1,4 +1,5 @@
 #include "ToolPanelSurface.h"
+#include "UnifiedMenuStyle.h"
 #pragma once
 #include <QGraphicsEffect>
 #include <QMenu>
@@ -18,18 +19,9 @@ public:
     void setGlassEnabled(bool enabled) { glassEnabled = enabled; backdrop = {}; update(); }
 protected:
     void paintEvent(QPaintEvent* event) override {
-        {
-            QPainter painter(this);
-            QPainterPath shape;
-            shape.addRoundedRect(QRectF(rect()),6,6);
-            painter.setClipPath(shape);
-            if (!glassEnabled) {
-                QLinearGradient gradient(0,0,0,height());
-                gradient.setColorAt(0,QColor(28,40,58));
-                gradient.setColorAt(1,QColor(15,23,37));
-                painter.fillRect(rect(),gradient);
-            } else if (!backdrop.isNull()) painter.drawImage(rect(),backdrop);
-            else painter.fillRect(rect(),QColor(22,32,48,215));
+        if (!property("unifiedMenuStyle").toBool()) {
+            setProperty("menuGlassEnabled",glassEnabled);
+            UnifiedMenuStyle::paint(this,backdrop);
         }
         QMenu::paintEvent(event);
     }
@@ -82,6 +74,12 @@ public:
         if (auto* menu = dynamic_cast<GlassMenu*>(widget.data())) menu->setGlassEnabled(enabled);
         if (auto* panel = dynamic_cast<GlassPanel*>(widget.data())) panel->setGlassEnabled(enabled);
         if (auto* panel = dynamic_cast<ToolPanelSurface*>(widget.data())) panel->setGlassEnabled(enabled);
+        if (auto* menu = qobject_cast<QMenu*>(widget.data())) {
+            menu->setProperty("menuGlassEnabled",enabled);
+            menu->setProperty("menuBackdrop",QImage());
+            menu->update();
+            return;
+        }
         setEnabled(enabled);
         widget->setStyleSheet((enabled || dynamic_cast<ToolPanelSurface*>(widget.data())) ? originalStyle : originalStyle +
             QString("\nQWidget#%1 { background: qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #1c283a,stop:1 #0f1725); }").arg(widget->objectName()));
@@ -89,6 +87,7 @@ public:
     }
     void setBackdrop(const QImage& image) {
         backdrop = image;
+        if (auto* popup = qobject_cast<QMenu*>(widget.data())) { popup->setProperty("menuBackdrop",image); popup->update(); }
         if (auto* menu = dynamic_cast<GlassMenu*>(widget.data())) menu->setBackdrop(image);
         if (auto* panel = dynamic_cast<GlassPanel*>(widget.data())) panel->setBackdrop(image);
         if (auto* panel = dynamic_cast<ToolPanelSurface*>(widget.data())) panel->setBackdrop(image);

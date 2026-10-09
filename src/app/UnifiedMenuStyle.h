@@ -1,0 +1,114 @@
+#pragma once
+#include "GlassAppearance.h"
+#include <QApplication>
+#include <QMenu>
+#include <QPainter>
+#include <QPainterPath>
+#include <QActionGroup>
+#include <QStyleOptionMenuItem>
+#include <QStyle>
+#include <functional>
+
+namespace UI {
+// Every popup, including menus created by libraries, uses the same surface.
+class UnifiedMenuStyle final : public QObject {
+public:
+    static UnifiedMenuStyle& instance() {
+        static auto* filter = new UnifiedMenuStyle(qApp);
+        return *filter;
+    }
+    void setSurfaceProvider(std::function<void(QMenu*)> provider) { m_provider = std::move(provider); }
+    static constexpr float radius = 10.0f;
+    static void paint(QMenu* menu, const QImage& backdrop = {}) {
+        QPainter painter(menu);
+        painter.setCompositionMode(QPainter::CompositionMode_Source);
+        painter.fillRect(menu->rect(),Qt::transparent);
+        painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+        painter.setRenderHint(QPainter::Antialiasing);
+        QPainterPath shape;
+        shape.addRoundedRect(QRectF(menu->rect()).adjusted(.5,.5,-.5,-.5),radius,radius);
+        if (!backdrop.isNull()) {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QBrush(backdrop));
+            painter.drawPath(shape);
+        } else {
+            const bool glass = menu->property("menuGlassEnabled").toBool();
+            painter.setBrush(QColor(18,29,46,glass ? 220 : 255));
+            QColor border = GlassAppearance::borderColor;
+            border.setAlpha(65);
+            painter.setPen(GlassAppearance::borderEnabled ? QPen(border,1) : QPen(Qt::NoPen));
+            painter.drawPath(shape);
+        }
+    }
+    static void paintItems(QMenu* menu) {
+        QPainter painter(menu);
+        const auto actions = menu->actions();
+        bool checkable = false;
+        int shortcutWidth = 0;
+        for (auto* action : actions) {
+            checkable |= action->isCheckable();
+            shortcutWidth = qMax(shortcutWidth,menu->fontMetrics().horizontalAdvance(action->shortcut().toString(QKeySequence::NativeText)));
+        }
+        for (auto* action : actions) {
+            if (!action->isVisible()) continue;
+            QStyleOptionMenuItem option;
+            option.initFrom(menu);
+            option.rect = menu->actionGeometry(action);
+            option.menuRect = menu->rect();
+            option.font = action->font();
+            option.fontMetrics = QFontMetrics(option.font);
+            option.text = action->text();
+            if (!action->shortcut().isEmpty() && !option.text.contains('\t'))
+                option.text += '\t' + action->shortcut().toString(QKeySequence::NativeText);
+            option.icon = action->icon();
+            option.maxIconWidth = 18;
+            option.reservedShortcutWidth = shortcutWidth;
+            option.menuHasCheckableItems = checkable;
+            option.checked = action->isChecked();
+            option.checkType = !action->isCheckable() ? QStyleOptionMenuItem::NotCheckable :
+                action->actionGroup() && action->actionGroup()->isExclusive() ? QStyleOptionMenuItem::Exclusive : QStyleOptionMenuItem::NonExclusive;
+            option.menuItemType = action->isSeparator() ? QStyleOptionMenuItem::Separator :
+                action->menu() ? QStyleOptionMenuItem::SubMenu : action == menu->defaultAction() ? QStyleOptionMenuItem::DefaultItem : QStyleOptionMenuItem::Normal;
+            option.state.setFlag(QStyle::State_Enabled,action->isEnabled());
+            option.state.setFlag(QStyle::State_Selected,menu->activeAction()==action);
+            menu->style()->drawControl(QStyle::CE_MenuItem,&option,&painter,menu);
+        }
+    }
+protected:
+    bool eventFilter(QObject* object, QEvent* event) override {
+        auto* menu = qobject_cast<QMenu*>(object);
+        if (!menu) return false;
+        if (event->type() == QEvent::Polish || event->type() == QEvent::Show) {
+            if (!menu->property("unifiedMenuStyle").toBool()) {
+                menu->setProperty("unifiedMenuStyle",true);
+                if (!menu->property("menuGlassEnabled").isValid())
+                    menu->setProperty("menuGlassEnabled",true);
+                menu->setProperty("testPanelGlass",true);
+                menu->setAttribute(Qt::WA_TranslucentBackground);
+                menu->setAttribute(Qt::WA_OpaquePaintEvent,false);
+                menu->setAutoFillBackground(false);
+                menu->setStyleSheet(QStringLiteral(
+                    "QMenu { background: transparent; border: none; padding: 6px; color: #dce8f8; font-size: 12px; }"
+                    "QMenu::item { padding: 7px 26px 7px 12px; margin: 1px 0; border: none; border-radius: 5px; background: transparent; }"
+                    "QMenu::item:selected { background: #007dbd; color: #ffffff; }"
+                    "QMenu::item:disabled { color: #708298; }"
+                    "QMenu::separator { height: 1px; background: rgba(125,155,192,40); margin: 4px 8px; }"));
+                menu->setProperty("unifiedMenuSheet",menu->styleSheet());
+            }
+            const auto sheet = menu->property("unifiedMenuSheet").toString();
+            if (menu->styleSheet()!=sheet) menu->setStyleSheet(sheet);
+            if (m_provider) m_provider(menu);
+        } else if (event->type() == QEvent::Paint) {
+            paint(menu,menu->property("menuBackdrop").value<QImage>());
+            paintItems(menu);
+            return true;
+        } else if (event->type() == QEvent::Hide) {
+            menu->setProperty("menuBackdrop",QImage());
+        }
+        return false;
+    }
+private:
+    explicit UnifiedMenuStyle(QObject* parent) : QObject(parent) { qApp->installEventFilter(this); }
+    std::function<void(QMenu*)> m_provider;
+};
+}

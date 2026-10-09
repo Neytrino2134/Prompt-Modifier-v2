@@ -254,12 +254,13 @@ void CanvasWidget::applyGlassSurface(QWidget* surface, float cornerRadius) {
     if (!surface || surface->property("canvasGlassSurface").toBool()) return;
     surface->setProperty("canvasGlassSurface", true);
     surface->setAutoFillBackground(false);
+    if (qobject_cast<QMenu*>(surface)) cornerRadius = UnifiedMenuStyle::radius;
     auto* effect = new GlassSurfaceEffect(surface, cornerRadius);
     if (auto* panel=dynamic_cast<ToolPanelSurface*>(surface)) {
         const QPointer<CanvasWidget> canvas(this);
         panel->setBackdropRefresh([canvas] {if(canvas)canvas->onRenderTick();});
     }
-    if (!dynamic_cast<GlassMenu*>(surface) && !dynamic_cast<GlassPanel*>(surface) && !dynamic_cast<ToolPanelSurface*>(surface))
+    if (!qobject_cast<QMenu*>(surface) && !dynamic_cast<GlassPanel*>(surface) && !dynamic_cast<ToolPanelSurface*>(surface))
         surface->setGraphicsEffect(effect); // Replaces the opaque drop-shadow backing layer.
     m_glassSurfaces.emplace_back(effect);
     effect->setGlassEnabled(m_glassEnabled);
