@@ -19,7 +19,10 @@
 #include <QClipboard>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
-#include <QComboBox>
+#include <QMenu>
+#include <QActionGroup>
+#include <QVariantAnimation>
+#include <QGraphicsOpacityEffect>
 #include <QAbstractItemView>
 #include <QButtonGroup>
 #include <QShortcut>
@@ -50,6 +53,9 @@ QIcon toolIcon(int type) {
     if(type==12){p.drawRoundedRect(QRectF(3,3,18,18),2,2);p.drawLine(3,8,21,8);p.drawLine(8,8,8,21);p.drawLine(11,12,18,12);p.drawLine(11,16,18,16);}
     if(type==13){p.setPen(QPen(QColor("#00d2ff"),2,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.drawPolyline(QPolygonF{{4,12},{10,18},{20,6}});}
     if(type==14){p.setPen(QPen(QColor("#ff5a50"),2,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.drawEllipse(QRectF(3,3,18,18));p.drawLine(12,7,12,13);p.drawPoint(12,17);}
+    if(type==15){p.drawEllipse(QRectF(4,4,16,16));p.setBrush(QColor("#00d2ff"));p.drawEllipse(QRectF(7,7,4,4));p.setBrush(QColor("#ff5a50"));p.drawEllipse(QRectF(13,7,4,4));p.setBrush(QColor("#ffd43b"));p.drawEllipse(QRectF(10,13,4,4));}
+    if(type==16){for(int i=0;i<3;++i){p.setPen(QPen(QColor("#d6e5f5"),1+i*1.5,Qt::SolidLine,Qt::RoundCap));p.drawLine(5,6+i*6,19,6+i*6);}}
+    if(type==17){p.drawLine(3,5,13,5);p.drawLine(8,5,8,20);p.drawLine(5,20,11,20);p.drawLine(19,4,19,20);p.drawPolyline(QPolygonF{{16,7},{19,4},{22,7}});p.drawPolyline(QPolygonF{{16,17},{19,20},{22,17}});}
     return QIcon(image);
 }
 }
@@ -70,19 +76,17 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     auto* tools=new QVBoxLayout(m_drawingToolbar);tools->setContentsMargins(5,5,5,5);tools->setSpacing(3); auto* group=new QButtonGroup(this);group->setExclusive(true);
     const QStringList tips={"Переместить рамку (V)","Прямоугольник (R)","Стрелка (A)","Линия (L)","Карандаш (P)","Текст (T) — протяните область по снимку"};
     for(int i=0;i<6;++i){auto* b=new QPushButton(m_drawingToolbar);b->setIcon(toolIcon(i));b->setIconSize({14,14});b->setFixedSize(28,28);b->setFocusPolicy(Qt::NoFocus);b->setCheckable(true);b->setObjectName("captureTool"+QString::number(i));b->setToolTip(tips[i]);b->setCursor(Qt::PointingHandCursor);group->addButton(b);tools->addWidget(b,0,Qt::AlignHCenter);m_tools.append(b);connect(b,&QPushButton::clicked,this,[this,i]{setTool(static_cast<Tool>(i));});}
-    auto* color=new QComboBox(m_drawingToolbar);color->setObjectName("captureColor");
-    for(const auto& entry:QVector<QPair<QString,QColor>>{{"Красный",QColor("#ff5a50")},{"Голубой",QColor("#00d2ff")},{"Жёлтый",QColor("#ffd43b")},{"Белый",Qt::white},{"Чёрный",Qt::black}})color->addItem(entry.first,entry.second);
-    connect(color,&QComboBox::currentIndexChanged,this,[this,color]{m_color=color->currentData().value<QColor>();if(m_textEditor)m_textEditor->setStyleSheet(textEditorStyle(m_color));});tools->addWidget(color);
-    auto* thickness=new QComboBox(m_drawingToolbar);thickness->setObjectName("captureStrokeWidth");for(int n:{2,3,5,8})thickness->addItem(QString::number(n)+" px",n);thickness->setCurrentIndex(1);
-    connect(thickness,&QComboBox::currentIndexChanged,this,[this,thickness]{m_width=thickness->currentData().toInt();});tools->addWidget(thickness);
+    auto option=[&](const char* name,int icon,const QString& tip){auto* button=new QPushButton(m_drawingToolbar);button->setObjectName(name);button->setFixedSize(28,28);button->setIcon(toolIcon(icon));button->setIconSize({14,14});button->setToolTip(tip);button->setFocusPolicy(Qt::NoFocus);button->setCursor(Qt::PointingHandCursor);button->setStyleSheet("QPushButton {padding:0;} QPushButton::menu-indicator {image:none;width:0;height:0;}");button->setMenu(new QMenu(button));tools->addWidget(button,0,Qt::AlignHCenter);return button;};
+    m_colorButton=option("captureColor",15,"Цвет: Красный");auto* colors=new QActionGroup(this);colors->setExclusive(true);
+    for(const auto& entry:QVector<QPair<QString,QColor>>{{"Красный",QColor("#ff5a50")},{"Голубой",QColor("#00d2ff")},{"Жёлтый",QColor("#ffd43b")},{"Белый",Qt::white},{"Чёрный",Qt::black}}){auto* action=m_colorButton->menu()->addAction(entry.first);action->setCheckable(true);action->setData(entry.second);colors->addAction(action);action->setChecked(entry.first=="Красный");connect(action,&QAction::triggered,this,[this,entry]{m_color=entry.second;m_colorButton->setToolTip("Цвет: "+entry.first);if(m_textEditor)m_textEditor->setStyleSheet(textEditorStyle(m_color));});}
+    m_strokeButton=option("captureStrokeWidth",16,"Толщина линии: 3 px");auto* widths=new QActionGroup(this);widths->setExclusive(true);
+    for(int value:{2,3,5,8}){auto* action=m_strokeButton->menu()->addAction(QString::number(value)+" px");action->setCheckable(true);action->setData(value);widths->addAction(action);action->setChecked(value==3);connect(action,&QAction::triggered,this,[this,value]{m_width=value;m_strokeButton->setToolTip(QString("Толщина линии: %1 px").arg(value));});}
+    m_textSizeButton=option("captureTextSize",17,"Размер текста: 24 px — доступен для инструмента Текст");auto* sizes=new QActionGroup(this);sizes->setExclusive(true);
+    for(int value:{14,18,24,32,48}){auto* action=m_textSizeButton->menu()->addAction(QString::number(value)+" px");action->setCheckable(true);action->setData(value);sizes->addAction(action);action->setChecked(value==24);connect(action,&QAction::triggered,this,[this,value]{m_textSize=value;m_textSizeButton->setToolTip(QString("Размер текста: %1 px").arg(value));if(m_textEditor){auto font=m_textEditor->font();font.setPixelSize(value);m_textEditor->setFont(font);}});}
     m_undoButton=new QPushButton(m_drawingToolbar);m_redoButton=new QPushButton(m_drawingToolbar);
     int index=6;for(auto* b:{m_undoButton,m_redoButton}){b->setIcon(toolIcon(index++));b->setIconSize({14,14});b->setFixedSize(28,28);b->setFocusPolicy(Qt::NoFocus);b->setCursor(Qt::PointingHandCursor);tools->addWidget(b,0,Qt::AlignHCenter);}
     m_undoButton->setObjectName("captureUndo");m_redoButton->setObjectName("captureRedo");m_undoButton->setToolTip("Отменить (Ctrl+Z)");m_redoButton->setToolTip("Повторить (Ctrl+Y)");
     connect(m_undoButton,&QPushButton::clicked,this,&CaptureOverlayWidget::undo);connect(m_redoButton,&QPushButton::clicked,this,&CaptureOverlayWidget::redo);
-    auto* textSize=new QComboBox(m_drawingToolbar);textSize->setObjectName("captureTextSize");textSize->setToolTip("Размер текста");
-    for(int size:{14,18,24,32,48})textSize->addItem(QString::number(size)+" px",size);
-    textSize->setCurrentIndex(2);textSize->hide();tools->insertWidget(8,textSize);
-    connect(textSize,&QComboBox::currentIndexChanged,this,[this,textSize]{m_textSize=textSize->currentData().toInt();if(m_textEditor){auto font=m_textEditor->font();font.setPixelSize(m_textSize);m_textEditor->setFont(font);}});
     auto* actions=new QHBoxLayout;
     auto add=[&](int icon,const QString& tip,const QString& name,auto callback){
         auto* button=new QPushButton(m_toolbar);button->setObjectName(name);button->setIcon(toolIcon(icon));button->setIconSize({14,14});button->setFixedSize(28,28);
@@ -105,7 +109,13 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     m_textEditor->installEventFilter(this);m_textEditor->hide();
     layout->addLayout(actions);
     tools->setSpacing(3);actions->setSpacing(3);
-    for(auto* combo:m_drawingToolbar->findChildren<QComboBox*>()){combo->setFixedHeight(28);combo->setCursor(Qt::PointingHandCursor);if(combo->view())combo->view()->setCursor(Qt::PointingHandCursor);}
+    m_actionsOpacity=new QGraphicsOpacityEffect(m_toolbar);m_drawingOpacity=new QGraphicsOpacityEffect(m_drawingToolbar);m_toolbar->setGraphicsEffect(m_actionsOpacity);m_drawingToolbar->setGraphicsEffect(m_drawingOpacity);
+    m_panelFade=new QVariantAnimation(this);m_panelFade->setEasingCurve(QEasingCurve::InOutCubic);
+    connect(m_panelFade,&QVariantAnimation::valueChanged,this,[this](const QVariant& value){setPanelOpacity(value.toReal());});
+    connect(m_panelFade,&QVariantAnimation::finished,this,[this]{
+        if(m_panelOpacity<0.01){m_toolbar->hide();m_drawingToolbar->hide();m_placingHub=true;if(m_clipboardHub && m_hubOpen)m_clipboardHub->hide();m_placingHub=false;if(!m_dragging)revealPanels();}
+    });
+    setPanelOpacity(1);
     qApp->installEventFilter(this);
     m_toolbar->hide();m_drawingToolbar->hide();setTool(Tool::Move);
 }
@@ -124,21 +134,21 @@ void CaptureOverlayWidget::attachClipboardHub(QWidget* hub) {
 }
 void CaptureOverlayWidget::detachClipboardHub() {
     m_hubOpen=false;
-    if(m_clipboardHub){m_clipboardHub->removeEventFilter(this);m_clipboardHub->hide();if(m_clipboardHub->windowHandle())m_clipboardHub->windowHandle()->setTransientParent(nullptr);}
+    if(m_clipboardHub){m_clipboardHub->removeEventFilter(this);m_clipboardHub->hide();m_clipboardHub->setWindowOpacity(1);if(m_clipboardHub->windowHandle())m_clipboardHub->windowHandle()->setTransientParent(nullptr);}
     m_clipboardHub.clear();
 }
-void CaptureOverlayWidget::hideEvent(QHideEvent* event){detachClipboardHub();QWidget::hideEvent(event);}
+void CaptureOverlayWidget::hideEvent(QHideEvent* event){m_panelFade->stop();m_panelsSuppressed=false;detachClipboardHub();setPanelOpacity(1);QWidget::hideEvent(event);}
 void CaptureOverlayWidget::placeClipboardHub() {
-    if(!m_clipboardHub || !m_hubOpen)return;
+    if(!m_clipboardHub || !m_hubOpen || m_panelsSuppressed || m_dragging)return;
     m_placingHub=true;
-    if(m_state.area.isEmpty() || (m_dragging && !m_drawing)){m_clipboardHub->hide();m_placingHub=false;return;}
+    if(m_state.area.isEmpty()){m_clipboardHub->hide();m_placingHub=false;return;}
     const QRect selected(mapToGlobal(m_state.area.topLeft()),m_state.area.size());
     auto* monitor=QGuiApplication::screenAt(selected.center());
     const auto available=(monitor?monitor->availableGeometry():geometry()).intersected(geometry());
     const QRect toolbar=m_toolbar->isVisible()?QRect(m_toolbar->mapToGlobal(QPoint()),m_toolbar->size()):QRect();
     const QRect drawing=m_drawingToolbar->isVisible()?QRect(m_drawingToolbar->mapToGlobal(QPoint()),m_drawingToolbar->size()):QRect();
     const auto target=captureHubGeometry(selected,available,m_hubSize,toolbar,drawing);
-    m_clipboardHub->setGeometry(target);m_clipboardHub->show();
+    m_clipboardHub->setWindowOpacity(m_panelOpacity);m_clipboardHub->setGeometry(target);m_clipboardHub->show();
 #ifdef _WIN32
     SetWindowPos(reinterpret_cast<HWND>(m_clipboardHub->winId()),HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
 #else
@@ -155,7 +165,7 @@ void CaptureOverlayWidget::startCapture(const QImage& image,const QRect& geometr
 #endif
     setGeometry(geometry);show();raise();activateWindow();setFocus();update();
 }
-void CaptureOverlayWidget::setTool(Tool tool){finishText(true);m_tool=tool;m_tools[int(tool)]->setChecked(true);setCursor(tool==Tool::Move?Qt::SizeAllCursor:tool==Tool::Text?Qt::IBeamCursor:Qt::CrossCursor);if(auto* size=findChild<QComboBox*>("captureTextSize"))size->setVisible(tool==Tool::Text);placeToolbar();}
+void CaptureOverlayWidget::setTool(Tool tool){finishText(true);m_tool=tool;m_tools[int(tool)]->setChecked(true);setCursor(tool==Tool::Move?Qt::SizeAllCursor:tool==Tool::Text?Qt::IBeamCursor:Qt::CrossCursor);m_textSizeButton->setEnabled(tool==Tool::Text);placeToolbar();}
 void CaptureOverlayWidget::beginText(const QPoint& point,const QSize& requested) {
     const auto area=m_state.area;
     const QSize size(std::min(requested.isEmpty()?360:requested.width(),area.width()),std::min(requested.isEmpty()?100:requested.height(),area.height()));
@@ -263,8 +273,24 @@ void CaptureOverlayWidget::paintEvent(QPaintEvent*) {
         const QRect loupe=magnifierRect();p.drawImage(loupe,pixels);p.setPen(QPen(QColor("#00d2ff"),1));p.drawRect(loupe);p.drawLine(loupe.center().x(),loupe.top(),loupe.center().x(),loupe.bottom());p.drawLine(loupe.left(),loupe.center().y(),loupe.right(),loupe.center().y());
     }
 }
+void CaptureOverlayWidget::setPanelOpacity(qreal opacity) {
+    m_panelOpacity=opacity;setProperty("capturePanelOpacity",opacity);
+    m_actionsOpacity->setOpacity(opacity);m_drawingOpacity->setOpacity(opacity);
+    if(m_clipboardHub && m_hubOpen)m_clipboardHub->setWindowOpacity(opacity);
+}
+void CaptureOverlayWidget::fadePanelsOut() {
+    m_panelFade->stop();m_panelsSuppressed=true;
+    if(!m_toolbar->isVisible() && !m_drawingToolbar->isVisible() && (!m_clipboardHub || !m_clipboardHub->isVisible())){setPanelOpacity(0);return;}
+    m_panelFade->setDuration(140);m_panelFade->setStartValue(m_panelOpacity);m_panelFade->setEndValue(0.);m_panelFade->start();
+}
+void CaptureOverlayWidget::revealPanels() {
+    if(m_dragging)return;
+    m_panelsSuppressed=false;setPanelOpacity(0);placeToolbar();
+    m_panelFade->setDuration(180);m_panelFade->setStartValue(0.);m_panelFade->setEndValue(1.);m_panelFade->start();
+}
 void CaptureOverlayWidget::placeToolbar(){
-    if(m_state.area.isEmpty()||m_dragging){m_toolbar->hide();m_drawingToolbar->hide();placeClipboardHub();return;}
+    if(m_dragging || m_panelsSuppressed)return;
+    if(m_state.area.isEmpty()){m_toolbar->hide();m_drawingToolbar->hide();placeClipboardHub();return;}
     m_toolbar->adjustSize();m_drawingToolbar->adjustSize();
     const QRect selected(mapToGlobal(m_state.area.topLeft()),m_state.area.size());
     auto* monitor=QGuiApplication::screenAt(selected.center());
@@ -281,11 +307,11 @@ void CaptureOverlayWidget::mousePressEvent(QMouseEvent* e){
     finishText(e->button()!=Qt::RightButton);
     if(e->button()==Qt::RightButton){cancelCapture();return;}if(e->button()!=Qt::LeftButton)return;
     setFocus();
-    m_before=m_state;m_start=e->pos();m_hover=m_start;m_edges=edgeAt(m_start);m_dragging=true;m_initial=m_state.area.isEmpty();m_drawing=false;m_toolbar->hide();m_drawingToolbar->hide();
+    m_before=m_state;m_start=e->pos();m_hover=m_start;m_edges=edgeAt(m_start);m_dragging=true;m_initial=m_state.area.isEmpty();m_drawing=false;
     if(m_initial){m_state.area=QRect(m_start,QSize(1,1));}
     else if(!m_edges&&m_state.area.contains(m_start)&&m_tool!=Tool::Move){m_drawing=true;const QPointF local=m_start-m_state.area.topLeft();m_preview={m_tool,{},local,local,m_color,m_width};m_preview.path.moveTo(local);}
     else if(!m_edges&&!m_state.area.contains(m_start)){m_dragging=false;placeToolbar();}
-    placeClipboardHub();update();
+    if(m_dragging && !m_drawing)fadePanelsOut();update();
 }
 void CaptureOverlayWidget::mouseMoveEvent(QMouseEvent* e){
     const auto pos=e->pos();m_hover=pos;
@@ -295,10 +321,11 @@ void CaptureOverlayWidget::mouseMoveEvent(QMouseEvent* e){
     else if(m_drawing){const QPoint clipped(std::clamp(pos.x(),m_state.area.left(),m_state.area.right()),std::clamp(pos.y(),m_state.area.top(),m_state.area.bottom()));m_preview.last=clipped-m_state.area.topLeft();if(m_tool==Tool::Pencil)m_preview.path.lineTo(m_preview.last);}
     else if(m_edges){QRect area=m_before.area;if(m_edges&1)area.setLeft(std::clamp(pos.x(),0,area.right()-3));if(m_edges&2)area.setRight(std::clamp(pos.x(),area.left()+3,width()-1));if(m_edges&4)area.setTop(std::clamp(pos.y(),0,area.bottom()-3));if(m_edges&8)area.setBottom(std::clamp(pos.y(),area.top()+3,height()-1));m_state=m_before;m_state.area=area;const auto shift=m_before.area.topLeft()-area.topLeft();for(auto& mark:m_state.marks){mark.first+=shift;mark.last+=shift;mark.path.translate(shift);}}
     else {const auto delta=pos-m_start;auto area=m_before.area.translated(delta);area.moveLeft(std::clamp(area.left(),0,std::max(0,width()-area.width())));area.moveTop(std::clamp(area.top(),0,std::max(0,height()-area.height())));m_state.area=area;}
-    placeClipboardHub();update();
+    update();
 }
 void CaptureOverlayWidget::mouseReleaseEvent(QMouseEvent* e){
     if(e->button()!=Qt::LeftButton||!m_dragging)return;mouseMoveEvent(e);m_dragging=false;
+    if(m_panelsSuppressed && m_panelFade->state()!=QAbstractAnimation::Running)revealPanels();
     if(m_state.area.width()<4||m_state.area.height()<4){m_state=m_before;m_initial=false;placeToolbar();update();return;}
     if(m_drawing && m_tool==Tool::Text) {
         const QRect region=QRectF(m_preview.first,m_preview.last).normalized().toAlignedRect().translated(m_state.area.topLeft()).intersected(m_state.area);

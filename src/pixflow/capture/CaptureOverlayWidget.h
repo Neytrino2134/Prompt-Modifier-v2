@@ -7,7 +7,7 @@
 #include <QVector>
 #include <QPointer>
 class QPlainTextEdit;
-class QShortcut;
+class QShortcut;class QVariantAnimation;class QGraphicsOpacityEffect;
 namespace QuickCanvas {
 class CaptureOverlayWidget : public QWidget {
     Q_OBJECT
@@ -44,6 +44,10 @@ private:
     QImage m_backgroundImage;
     QWidget* m_toolbar{};
     QWidget* m_drawingToolbar{};
+    QPushButton *m_colorButton{},*m_strokeButton{},*m_textSizeButton{};
+    QVariantAnimation* m_panelFade{};QGraphicsOpacityEffect *m_actionsOpacity{},*m_drawingOpacity{};
+    qreal m_panelOpacity=1;bool m_panelsSuppressed=false;
+    void setPanelOpacity(qreal opacity);void fadePanelsOut();void revealPanels();
     QPushButton *m_undoButton{},*m_redoButton{},*m_historyButton{};
     QPointer<QWidget> m_clipboardHub;
     QSize m_hubSize;

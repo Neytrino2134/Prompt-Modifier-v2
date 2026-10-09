@@ -638,10 +638,13 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
             const auto area=m_regionCapture->selection();const QPoint from=resize?QPoint(area.right(),area.center().y()):area.center(),to=from+QPoint(16,8);
             auto mouse=[&](QEvent::Type type,QPoint point,Qt::MouseButtons buttons){QMouseEvent event(type,QPointF(point),QPointF(m_regionCapture->mapToGlobal(point)),type==QEvent::MouseMove?Qt::NoButton:Qt::LeftButton,buttons,Qt::NoModifier);QApplication::sendEvent(m_regionCapture,&event);};
             mouse(QEvent::MouseButtonPress,from,Qt::LeftButton);
-            if(m_captureClipboardHub->isVisible())return fail("HUB not hidden at frame move/resize press.");
+            const auto oldHub=m_captureClipboardHub->geometry(),oldTools=drawingTools->geometry(),oldActions=bottomActions->geometry();
+            settleFrames(55);const auto fading=m_regionCapture->property("capturePanelOpacity").toReal();
+            if(fading<=0 || fading>=1)return fail("Capture panels did not fade through intermediate opacity.");
+            settleFrames(120);if(m_captureClipboardHub->isVisible())return fail("HUB not hidden after fade at frame move/resize.");
             mouse(QEvent::MouseMove,to,Qt::LeftButton);
-            if(m_captureClipboardHub->isVisible())return fail("HUB reappeared while moving/resizing frame.");
-            mouse(QEvent::MouseButtonRelease,to,Qt::NoButton);settleFrames(10);
+            if(m_captureClipboardHub->isVisible() || m_captureClipboardHub->geometry()!=oldHub || drawingTools->geometry()!=oldTools || bottomActions->geometry()!=oldActions)return fail("Panels moved before frame release.");
+            mouse(QEvent::MouseButtonRelease,to,Qt::NoButton);settleFrames(220);
             if(!m_captureClipboardHub->isVisible() || !noPanelOverlap())return fail("HUB not restored without overlapping panels after frame drag.");
             m_regionCapture->findChild<QPushButton*>("captureUndo")->click();
         }

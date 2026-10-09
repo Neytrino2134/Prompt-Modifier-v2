@@ -8,7 +8,9 @@
 #include <QMimeData>
 #include <QScopeGuard>
 #include <QPlainTextEdit>
-#include <QComboBox>
+#include <QMenu>
+#include <QEventLoop>
+#include <QTimer>
 #include <QShortcut>
 #include <iostream>
 #include <stdexcept>
@@ -46,6 +48,7 @@ int main(int argc,char**argv){
             }
         }
         overlay.startCapture(source,QRect(-800,0,800,600));app.processEvents();
+        auto settle=[&](int milliseconds){QEventLoop loop;QTimer::singleShot(milliseconds,&loop,&QEventLoop::quit);loop.exec();};
         auto drag=[&](QPoint from,QPoint to){
             QMouseEvent press(QEvent::MouseButtonPress,QPointF(from),QPointF(overlay.mapToGlobal(from)),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);app.sendEvent(&overlay,&press);
             QMouseEvent move(QEvent::MouseMove,QPointF(to),QPointF(overlay.mapToGlobal(to)),Qt::NoButton,Qt::LeftButton,Qt::NoModifier);app.sendEvent(&overlay,&move);
@@ -54,44 +57,53 @@ int main(int argc,char**argv){
                 const auto pixel=preview.pixelColor(qRound(482*ratio),qRound(441*ratio));
                 check(pixel.green()>80 && pixel.blue()>100,"Magnifier disappeared while dragging the capture selection");
             }
-            QMouseEvent release(QEvent::MouseButtonRelease,QPointF(to),QPointF(overlay.mapToGlobal(to)),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);app.sendEvent(&overlay,&release);
+            QMouseEvent release(QEvent::MouseButtonRelease,QPointF(to),QPointF(overlay.mapToGlobal(to)),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);app.sendEvent(&overlay,&release);settle(350);
         };
         auto button=[&](QString name){auto* b=overlay.findChild<QPushButton*>(name);check(b!=nullptr,"toolbar action missing");return b;};
         drag({100,100},{400,300});check(overlay.isVisible()&&sent==0&&copied==0,"release must keep editable capture open");
         const auto selected=overlay.selection();check(selected==QRect(QPoint(100,100),QPoint(400,300)),"selection bounds");
         check(overlay.resultImage().size()==QSize(selected.width()*2,selected.height()*2),"original HiDPI capture resolution");
         check(overlay.resultImage().pixelColor(0,0)==QColor(20,40,60),"selection border not exported");
-        check(button("captureTool0")->cursor().shape()==Qt::PointingHandCursor && overlay.findChild<QComboBox*>("captureColor")->cursor().shape()==Qt::PointingHandCursor,"toolbar controls use pointing cursor");
+        check(button("captureTool0")->cursor().shape()==Qt::PointingHandCursor && overlay.findChild<QPushButton*>("captureColor")->cursor().shape()==Qt::PointingHandCursor,"toolbar controls use pointing cursor");
         auto* actionsPanel=overlay.findChild<QWidget*>("captureToolbar");auto* drawingPanel=overlay.findChild<QWidget*>("captureDrawingToolbar");
         check(actionsPanel && drawingPanel && actionsPanel->isVisible() && drawingPanel->isVisible(),"split screenshot panels visible");
         check(actionsPanel->isAncestorOf(button("captureCopy")) && drawingPanel->isAncestorOf(button("captureTool1")),"actions and drawing tools have separate panels");
-        check(drawingPanel->geometry().left()>overlay.selection().right() && !drawingPanel->geometry().intersects(actionsPanel->geometry()),"drawing column beside frame does not overlap bottom actions");
+        check(drawingPanel->geometry().right()<overlay.selection().left() && !drawingPanel->geometry().intersects(actionsPanel->geometry()),"drawing column beside frame does not overlap bottom actions");
         check(button("captureTool2")->y()>button("captureTool1")->y(),"drawing buttons arranged vertically");
-        QWidget companion;companion.setMinimumSize(320,300);companion.resize(420,540);overlay.attachClipboardHub(&companion);app.processEvents();
+        check(drawingPanel->width()<=44 && button("captureColor")->text().isEmpty() && button("captureStrokeWidth")->text().isEmpty() && button("captureTextSize")->isVisible() && !button("captureTextSize")->isEnabled(),"compact icon option buttons and disabled visible text size");
+        QWidget companion;companion.setWindowFlag(Qt::FramelessWindowHint);companion.setMinimumSize(320,300);companion.resize(420,540);overlay.attachClipboardHub(&companion);app.processEvents();
         auto checkCompanion=[&]{
             const QRect globalActions(actionsPanel->mapToGlobal(QPoint()),actionsPanel->size()),globalDrawing(drawingPanel->mapToGlobal(QPoint()),drawingPanel->size());
             check(companion.isVisible() && overlay.geometry().contains(companion.geometry()) && !companion.geometry().intersects(globalActions) && !companion.geometry().intersects(globalDrawing),"HUB and both tool panels remain on screen without overlap");
         };
         checkCompanion();
         QMouseEvent movingPress(QEvent::MouseButtonPress,QPointF(200,200),QPointF(overlay.mapToGlobal(QPoint(200,200))),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);app.sendEvent(&overlay,&movingPress);
-        check(!companion.isVisible(),"HUB hides immediately when frame move begins");
+        const auto oldHubPosition=companion.geometry(),oldDrawingPosition=drawingPanel->geometry(),oldActionsPosition=actionsPanel->geometry();
+        settle(55);check(overlay.property("capturePanelOpacity").toReal()>0 && overlay.property("capturePanelOpacity").toReal()<1,"panels fade out through intermediate opacity");
+        settle(120);check(!companion.isVisible(),"HUB hidden after fade during frame move");
         QMouseEvent movingMove(QEvent::MouseMove,QPointF(240,220),QPointF(overlay.mapToGlobal(QPoint(240,220))),Qt::NoButton,Qt::LeftButton,Qt::NoModifier);app.sendEvent(&overlay,&movingMove);
-        check(!companion.isVisible(),"HUB remains hidden during frame move");
+        check(!companion.isVisible() && companion.geometry()==oldHubPosition && drawingPanel->geometry()==oldDrawingPosition && actionsPanel->geometry()==oldActionsPosition,"panels stay in original places during frame drag");
         const auto noLoupe=overlay.grab().toImage();const auto probe=overlay.magnifierRect().center();const qreal probeDpr=noLoupe.devicePixelRatio();
         check(noLoupe.pixelColor(qRound(probe.x()*probeDpr),qRound(probe.y()*probeDpr))!=QColor("#00d2ff"),"moving existing selection must not paint magnifier crosshair");
         QMouseEvent movingRelease(QEvent::MouseButtonRelease,QPointF(240,220),QPointF(overlay.mapToGlobal(QPoint(240,220))),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);app.sendEvent(&overlay,&movingRelease);
-        checkCompanion();
+        settle(55);check(overlay.property("capturePanelOpacity").toReal()>0 && overlay.property("capturePanelOpacity").toReal()<1,"panels fade in after hidden relocation");settle(170);checkCompanion();
 check(overlay.selection().topLeft()==QPoint(140,120),"move frame by interior");
         button("captureUndo")->click();check(overlay.selection()==selected,"undo pan");button("captureRedo")->click();const auto moved=overlay.selection();
         checkCompanion();
         drag({moved.right(),moved.center().y()},{moved.right()+80,moved.center().y()});check(overlay.selection().width()==moved.width()+80,"resize edge");
         button("captureUndo")->click();check(overlay.selection()==moved,"undo resize");button("captureRedo")->click();
-        checkCompanion();companion.hide();
+        checkCompanion();button("captureTool1")->click();
+        const auto panelBeforeDrawing=drawingPanel->geometry(),hubBeforeDrawing=companion.geometry();
+        const QPoint drawPoint=overlay.selection().topLeft()+QPoint(20,20);
+        QMouseEvent drawingPress(QEvent::MouseButtonPress,QPointF(drawPoint),QPointF(overlay.mapToGlobal(drawPoint)),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);app.sendEvent(&overlay,&drawingPress);
+        check(companion.isVisible() && actionsPanel->isVisible() && drawingPanel->isVisible() && companion.geometry()==hubBeforeDrawing && drawingPanel->geometry()==panelBeforeDrawing,"drawing gesture keeps all panels stationary and visible");
+        QMouseEvent drawingRelease(QEvent::MouseButtonRelease,QPointF(drawPoint),QPointF(overlay.mapToGlobal(drawPoint)),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);app.sendEvent(&overlay,&drawingRelease);companion.hide();
         for(int tool=1;tool<=4;++tool){
             const auto before=overlay.resultImage();button("captureTool"+QString::number(tool))->click();const auto origin=overlay.selection().topLeft();drag(origin+QPoint(25,30),origin+QPoint(230,110));const auto after=overlay.resultImage();
+            check(actionsPanel->isVisible() && drawingPanel->isVisible() && overlay.property("capturePanelOpacity").toReal()>0.99,"drawing keeps panels visible");
             check(after!=before,"annotation tool changes pixels");button("captureUndo")->click();check(overlay.resultImage()==before,"annotation undo original pixels");button("captureRedo")->click();check(overlay.resultImage()==after,"annotation redo pixels");
         }
-        auto* focusedControl=overlay.findChild<QComboBox*>("captureStrokeWidth");
+        auto* focusedControl=overlay.findChild<QPushButton*>("captureStrokeWidth");
         focusedControl->setFocus();
         const auto annotatedBeforeUndo=overlay.resultImage();
         QKeyEvent overrideUndo(QEvent::ShortcutOverride,Qt::Key_Z,Qt::ControlModifier);overrideUndo.ignore();app.sendEvent(focusedControl,&overrideUndo);
@@ -104,8 +116,8 @@ check(overlay.selection().topLeft()==QPoint(140,120),"move frame by interior");
         const auto beforeText=overlay.resultImage();
         QKeyEvent textTool(QEvent::KeyPress,Qt::Key_T,Qt::NoModifier);app.sendEvent(&overlay,&textTool);
         check(button("captureTool5")->isChecked() && !button("captureTool5")->icon().isNull(),"text tool hotkey and vector icon");
-        overlay.findChild<QComboBox*>("captureColor")->setCurrentIndex(3);
-        auto* textSize=overlay.findChild<QComboBox*>("captureTextSize");check(textSize && textSize->isVisible(),"text size control visible");textSize->setCurrentIndex(3);
+        overlay.findChild<QPushButton*>("captureColor")->menu()->actions()[3]->trigger();
+        auto* textSize=overlay.findChild<QPushButton*>("captureTextSize");check(textSize && textSize->isVisible() && textSize->isEnabled(),"text size control visible and enabled for text");textSize->menu()->actions()[3]->trigger();
         const auto anchor=overlay.selection().topLeft()+QPoint(30,35);
         drag(anchor+QPoint(240,90),anchor);
         auto* editor=overlay.findChild<QPlainTextEdit*>("captureTextEditor");

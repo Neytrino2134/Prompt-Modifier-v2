@@ -13,7 +13,7 @@ inline CapturePanelGeometry capturePanelGeometry(const QRect& selection,const QR
     if(bottom+actions.height()>available.bottom()+1)bottom=selection.bottom()+1-inset-actions.height();
     const QRect action=fit(QPoint(selection.right()+1-actions.width(),bottom),actions);
     const int y=std::clamp(selection.top(),available.top(),available.bottom()+1-drawing.height());
-    const QVector<int> xs{selection.right()+1+gap,selection.right()+1-inset-drawing.width(),selection.left()-gap-drawing.width(),selection.left()+inset,available.left()};
+    const QVector<int> xs{selection.left()-gap-drawing.width(),selection.left()+inset,selection.right()+1+gap,selection.right()+1-inset-drawing.width(),available.left()};
     for(int x:xs)for(int top:{y,action.top()-gap-drawing.height(),action.bottom()+1+gap}) {
         const QRect candidate(QPoint(x,top),drawing);
         if(available.contains(candidate) && !candidate.intersects(action.adjusted(-4,-4,4,4)))return {action,candidate};
