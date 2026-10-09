@@ -597,6 +597,33 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         settleFrames(20);if(!m_clipboardHub->isVisible())return fail("Clipboard hotkey did not show HUB.");m_clipboardHub->hide();
 
         if(m_trayManager->isTrayAvailable() && !m_trayManager->findChild<QAction*>("trayScreenCapture"))return fail("Tray screenshot action missing.");
+        {
+            const auto mainGeometry=geometry();
+            const auto oldCursor=QCursor::pos();
+            const auto restoreCursor=qScopeGuard([&]{QCursor::setPos(oldCursor);});
+            QuickCanvas::CaptureOverlayWidget edgeCapture;
+            QImage desktopFixture(size(),QImage::Format_ARGB32);desktopFixture.fill(QColor(20,40,60));
+            edgeCapture.startCapture(desktopFixture,mainGeometry);settleFrames(30);
+            const QPoint from(2,height()/2),to(160,height()/2+80);
+            QCursor::setPos(edgeCapture.mapToGlobal(from));
+            QMouseEvent hover(QEvent::MouseMove,QPointF(from),QPointF(edgeCapture.mapToGlobal(from)),Qt::NoButton,Qt::NoButton,Qt::NoModifier);
+            QApplication::sendEvent(&edgeCapture,&hover);
+            if(edgeCapture.cursor().shape()!=Qt::SizeAllCursor)return fail("Main window resize filter changed screenshot cursor over its border.");
+            POINT nativeCursor{};GetCursorPos(&nativeCursor);
+            const auto hit=WindowFromPoint(nativeCursor);
+            const auto captureHwnd=reinterpret_cast<HWND>(edgeCapture.winId());
+            if(hit!=captureHwnd && !IsChild(captureHwnd,hit))return fail("Screenshot surface did not intercept desktop border hit testing.");
+            auto dragEvent=[&](QEvent::Type type,QPoint point,Qt::MouseButtons buttons){
+                QMouseEvent event(type,QPointF(point),QPointF(edgeCapture.mapToGlobal(point)),type==QEvent::MouseMove?Qt::NoButton:Qt::LeftButton,buttons,Qt::NoModifier);
+                QApplication::sendEvent(&edgeCapture,&event);
+            };
+            dragEvent(QEvent::MouseButtonPress,from,Qt::LeftButton);
+            dragEvent(QEvent::MouseMove,to,Qt::LeftButton);
+            dragEvent(QEvent::MouseButtonRelease,to,Qt::NoButton);
+            if(edgeCapture.selection()!=QRect(from,to).normalized() || geometry()!=mainGeometry)
+                return fail("Drawing capture across main window border resized the underlying window.");
+            edgeCapture.findChild<QPushButton*>("captureCancel")->click();settleFrames(20);
+        }
         QWidget foreground;foreground.resize(320,180);foreground.setWindowTitle("Capture foreground fixture");
         hide();foreground.show();foreground.raise();foreground.activateWindow();settleFrames(80);
         SetForegroundWindow(reinterpret_cast<HWND>(foreground.winId()));settleFrames(40);

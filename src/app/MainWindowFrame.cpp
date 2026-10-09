@@ -244,6 +244,11 @@ void MainWindow::closeEvent(QCloseEvent *event) {
 }
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
+    // This filter is installed on QApplication. Resize only this window's
+    // widgets; capture overlays and independent dialogs own their mouse input.
+    auto* target = qobject_cast<QWidget*>(watched);
+    if (!target || target->window() != this)
+        return QMainWindow::eventFilter(watched, event);
     if (!isMaximized() && !isFullScreen()) {
         if (event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonPress ||
             event->type() == QEvent::HoverMove) {
