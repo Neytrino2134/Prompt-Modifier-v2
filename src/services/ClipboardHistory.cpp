@@ -42,6 +42,7 @@ bool ClipboardHistory::persist() {
 }
 bool ClipboardHistory::ingest(const QMimeData* data) {
     if(!data || !m_writable)return false;
+    if(!m_restoreToken.isEmpty() && data->data("application/x-promptmodifier-clipboard-origin")==m_restoreToken)return false;
     const auto before=m_entries;QStringList created;
     const auto timestamp=QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
     const auto eventId=QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -73,6 +74,7 @@ bool ClipboardHistory::restore(const QString& id) {
         auto* data=new QMimeData;
         if(entry["type"]=="text"){data->setText(entry["text"].toString());if(entry.contains("html"))data->setHtml(entry["html"].toString());}
         else {QFile file(filePath(entry));if(!file.open(QIODevice::ReadOnly)){delete data;return false;}const auto bytes=file.readAll();const auto image=QImage::fromData(bytes);if(image.isNull()){delete data;return false;}data->setImageData(image);data->setData("image/"+entry["format"].toString(),bytes);}
+        m_restoreToken=QUuid::createUuid().toByteArray();data->setData("application/x-promptmodifier-clipboard-origin",m_restoreToken);
         QScopedValueRollback<bool> guard(m_restoring,true);QApplication::clipboard()->setMimeData(data);return true;
     }
     return false;

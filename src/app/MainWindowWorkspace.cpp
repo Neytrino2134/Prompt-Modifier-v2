@@ -488,6 +488,7 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         auto* hubButton=m_appHeader->findChild<QPushButton*>("clipboardHubButton");if(!hubButton)return fail("Clipboard hub header button missing.");
         hide();hubButton->click();settleFrames(40);
         if(!m_clipboardHub || !m_clipboardHub->isVisible() || m_clipboardHub->parentWidget() || m_clipboardHub->isModal() || isVisible())return fail("Clipboard HUB is not independent from canvas window.");
+        m_clipboardHub->setCompactMode(false,false);
         QMimeData hubText;hubText.setText("Hub filtering fixture");m_clipboardHistory->ingest(&hubText);settleFrames(20);
         auto* hubList=m_clipboardHub->findChild<QTreeWidget*>("clipboardHistoryList");auto* hubType=m_clipboardHub->findChild<QComboBox*>("clipboardType");
         if(!hubList || !hubType || hubType->count()!=3 || hubList->topLevelItemCount()!=1)return fail("Clipboard HUB history and type filters missing.");
@@ -507,6 +508,22 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
 
         hubType->setCurrentIndex(2);if(hubList->topLevelItemCount()!=0)return fail("Clipboard image filter includes text.");
         hubType->setCurrentIndex(1);if(hubList->topLevelItemCount()!=1)return fail("Clipboard text filter drops text.");
+        const auto fullHubGeometry=m_clipboardHub->geometry();
+        auto* compactToggle=m_clipboardHub->findChild<QPushButton*>("clipboardCompactToggle");
+        if(!compactToggle || !m_clipboardHub->findChild<QWidget*>("DialogTitleBar")->isAncestorOf(compactToggle))return fail("Clipboard compact toggle missing from title bar.");
+        m_clipboardHub->setCompactMode(true,false);settleFrames(20);
+        if(!m_clipboardHub->isCompactMode() || m_clipboardHub->width()>500 || m_clipboardHub->height()>600 || !m_clipboardHub->findChild<QLineEdit*>("clipboardSearch")->isHidden() || !hubList->isHeaderHidden() || hubList->topLevelItemCount()!=1)return fail("Mini HUB is not a compact flat list with type filter.");
+        const int countBeforeActivation=m_clipboardHistory->entries().size();
+        emit hubList->itemClicked(hubList->topLevelItem(0),0);settleFrames(20);
+        if(QApplication::clipboard()->text()!=hubText.text() || m_clipboardHistory->entries().size()!=countBeforeActivation)return fail("Mini HUB activation did not restore text without a duplicate.");
+        QImage miniImage(480,320,QImage::Format_ARGB32);miniImage.fill(QColor(19,75,143));QMimeData miniImageData;miniImageData.setImageData(miniImage);m_clipboardHistory->ingest(&miniImageData);hubType->setCurrentIndex(2);settleFrames(20);
+        if(hubList->topLevelItemCount()!=1)return fail("Mini HUB image filter missing saved original.");
+        const int imageCount=m_clipboardHistory->entries().size();hubList->setCurrentItem(hubList->topLevelItem(0));
+        QKeyEvent activateImage(QEvent::KeyPress,Qt::Key_Return,Qt::NoModifier);QApplication::sendEvent(hubList,&activateImage);settleFrames(20);
+        if(QApplication::clipboard()->image().size()!=miniImage.size() || m_clipboardHistory->entries().size()!=imageCount)return fail("Mini HUB keyboard activation changed image resolution or duplicated history.");
+        const auto miniReview=qEnvironmentVariable("PM_UI_CAPTURE");if(!miniReview.isEmpty() && !m_clipboardHub->grab().save(miniReview+"/clipboard-hub-mini.png"))return fail("Mini HUB capture failed.");
+        m_clipboardHub->setCompactMode(false,false);hubType->setCurrentIndex(1);
+        if(m_clipboardHub->geometry()!=fullHubGeometry || m_clipboardHub->findChild<QLineEdit*>("clipboardSearch")->isHidden())return fail("Full HUB layout/geometry was not restored after mini mode.");
         m_clipboardHub->hide();show();
         if(m_trayManager->isTrayAvailable() && !m_trayManager->findChild<QAction*>("trayClipboardHub"))return fail("Clipboard HUB tray entry missing.");
         MSG hubHotkey{};hubHotkey.message=WM_HOTKEY;hubHotkey.wParam=ClipboardHotkeyId;

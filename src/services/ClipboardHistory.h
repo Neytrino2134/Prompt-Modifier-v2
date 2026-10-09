@@ -20,6 +20,7 @@ signals:
     void failed(const QString& message);
 private:
     QString m_directory,m_error;QJsonArray m_entries;bool m_writable=true,m_restoring=false;
+    QByteArray m_restoreToken;
     bool persist();
 };
 }

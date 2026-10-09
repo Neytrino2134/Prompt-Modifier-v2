@@ -15,38 +15,72 @@
 #include <QMap>
 #include <QSaveFile>
 #include <QSignalBlocker>
+#include <QSettings>
+#include <QScrollBar>
+#include <QHeaderView>
 namespace UI {
 ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr),m_history(history) {
     setObjectName("ClipboardHub");setWindowTitle("Clipboard HUB • Alt + Shift + V");setWindowFlags(Qt::Window|Qt::FramelessWindowHint|Qt::WindowMinMaxButtonsHint);setAttribute(Qt::WA_QuitOnClose,false);setModal(false);resize(1000,720);setMinimumSize(720,480);
-    auto* root=new QVBoxLayout(this);root->setContentsMargins(1,1,1,1);root->addWidget(new DialogTitleBar(this));
+    auto* root=new QVBoxLayout(this);root->setContentsMargins(1,1,1,1);auto* titleBar=new DialogTitleBar(this);root->addWidget(titleBar);
+    m_compactToggle=new QPushButton(titleBar);m_compactToggle->setObjectName("clipboardCompactToggle");m_compactToggle->setProperty("designIconOnly",true);m_compactToggle->setCheckable(true);
+    static_cast<QHBoxLayout*>(titleBar->layout())->insertWidget(2,m_compactToggle);
+    new HeaderAppearance::Observer(m_compactToggle,[this]{HeaderAppearance::button(m_compactToggle,false);m_compactToggle->setFixedWidth(54);m_compactToggle->setCursor(Qt::PointingHandCursor);m_compactToggle->setAutoDefault(false);});
+    connect(m_compactToggle,&QPushButton::clicked,this,[this](bool compact){setCompactMode(compact);});
     auto* content=new QWidget(this);auto* body=new QVBoxLayout(content);body->setContentsMargins(10,4,10,10);root->addWidget(content,1);
     auto* filters=new QHBoxLayout;m_search=new QLineEdit(this);m_search->setObjectName("clipboardSearch");m_search->setPlaceholderText("Поиск в полной истории текста и изображений…");filters->addWidget(m_search,1);
     m_type=new QComboBox(this);m_type->setObjectName("clipboardType");m_type->addItem("Все типы","");m_type->addItem("Текст","text");m_type->addItem("Изображения","image");filters->addWidget(m_type);
     m_group=new QComboBox(this);m_group->addItems({"По дате","По типу","Без группировки"});filters->addWidget(m_group);body->addLayout(filters);
-    auto* split=new QSplitter(this);m_list=new QTreeWidget(split);m_list->setObjectName("clipboardHistoryList");m_list->setHeaderLabels({"История буфера обмена","Время"});m_list->setSelectionMode(QAbstractItemView::ExtendedSelection);m_list->setIconSize({76,60});m_list->setColumnWidth(0,360);
-    auto* detail=new QWidget(split);auto* detailLayout=new QVBoxLayout(detail);m_text=new QPlainTextEdit(detail);m_text->setReadOnly(true);m_text->setObjectName("clipboardTextPreview");detailLayout->addWidget(m_text);m_image=new QLabel(detail);m_image->setAlignment(Qt::AlignCenter);m_image->setMinimumSize(240,240);detailLayout->addWidget(m_image);split->setStretchFactor(0,3);split->setStretchFactor(1,2);body->addWidget(split,1);
-    auto* actions=new QHBoxLayout;
+    auto* split=new QSplitter(this);m_split=split;m_list=new QTreeWidget(split);m_list->setObjectName("clipboardHistoryList");m_list->setHeaderLabels({"История буфера обмена","Время"});m_list->setSelectionMode(QAbstractItemView::ExtendedSelection);m_list->setIconSize({76,60});m_list->setColumnWidth(0,360);
+    auto* detail=new QWidget(split);m_detail=detail;auto* detailLayout=new QVBoxLayout(detail);m_text=new QPlainTextEdit(detail);m_text->setReadOnly(true);m_text->setObjectName("clipboardTextPreview");detailLayout->addWidget(m_text);m_image=new QLabel(detail);m_image->setAlignment(Qt::AlignCenter);m_image->setMinimumSize(240,240);detailLayout->addWidget(m_image);split->setStretchFactor(0,3);split->setStretchFactor(1,2);body->addWidget(split,1);
+    m_actions=new QWidget(this);auto* actions=new QHBoxLayout(m_actions);actions->setContentsMargins(0,0,0,0);
     auto action=[&](const QString& name,const QString& object,auto callback){auto* b=new QPushButton(name,this);b->setObjectName(object);actions->addWidget(b);connect(b,&QPushButton::clicked,this,callback);return b;};
     action("Скопировать","clipboardRestore",[this]{const auto item=selected();if(!item.isEmpty()){if(m_history->restore(item["id"].toString()))m_status->setText("Запись скопирована в системный буфер");else m_status->setText("Не удалось восстановить запись");}});
     action("Сохранить…","clipboardExport",[this]{const auto entry=selected();if(entry.isEmpty())return;const bool image=entry["type"]=="image";const auto target=QFileDialog::getSaveFileName(this,"Сохранить оригинал",image?entry["file"].toString():"clipboard.txt");if(target.isEmpty())return;QSaveFile output(target);QByteArray bytes;if(image){QFile input(m_history->filePath(entry));if(!input.open(QIODevice::ReadOnly)){m_status->setText(input.errorString());return;}bytes=input.readAll();}else bytes=entry["text"].toString().toUtf8();if(!output.open(QIODevice::WriteOnly)||output.write(bytes)!=bytes.size()||!output.commit())m_status->setText("Ошибка сохранения");else m_status->setText("Оригинал сохранён");});
     action("Удалить выбранное","clipboardDelete",[this]{QStringList ids;for(auto* item:m_list->selectedItems())if(!item->data(0,Qt::UserRole).toString().isEmpty())ids.append(item->data(0,Qt::UserRole).toString());if(!ids.isEmpty() && QMessageBox::question(this,"Удалить записи?","Удалить выбранные записи и их сохранённые изображения из истории HUB?")==QMessageBox::Yes)m_history->remove(ids);});
-    m_more=action("Показать ещё","clipboardMore",[this]{m_limit+=100;refresh();});body->addLayout(actions);m_status=new QLabel(this);m_status->setWordWrap(true);body->addWidget(m_status);
+    m_more=action("Показать ещё","clipboardMore",[this]{m_limit+=100;refresh();});body->addWidget(m_actions);m_status=new QLabel(this);m_status->setWordWrap(true);body->addWidget(m_status);
     connect(m_search,&QLineEdit::textChanged,this,[this]{m_limit=100;refresh();});connect(m_type,&QComboBox::currentIndexChanged,this,[this]{m_limit=100;refresh();});connect(m_group,&QComboBox::currentIndexChanged,this,[this]{refresh();});connect(m_list,&QTreeWidget::itemSelectionChanged,this,[this]{preview();});
-    connect(m_list,&QTreeWidget::itemDoubleClicked,this,[this](QTreeWidgetItem* item,int){const auto id=item->data(0,Qt::UserRole).toString();if(!id.isEmpty())m_history->restore(id);});
-    connect(history,&Services::ClipboardHistory::changed,this,[this]{if(isVisible())refresh();});connect(history,&Services::ClipboardHistory::failed,this,[this](const QString& error){m_status->setText(error);});Design::applyDialog(this);refresh();
+    connect(m_list,&QTreeWidget::itemActivated,this,[this](QTreeWidgetItem* item,int){activateEntry(item);});
+    connect(m_list,&QTreeWidget::itemClicked,this,[this](QTreeWidgetItem* item,int){if(m_compact)activateEntry(item);});
+    connect(m_list->verticalScrollBar(),&QScrollBar::valueChanged,this,[this](int value){if(m_compact && m_hasMore && value>0 && value>=m_list->verticalScrollBar()->maximum()){m_limit+=100;refresh();}});
+    connect(history,&Services::ClipboardHistory::changed,this,[this]{if(isVisible())refresh();});connect(history,&Services::ClipboardHistory::failed,this,[this](const QString& error){m_status->setText(error);});Design::applyDialog(this);m_fullGeometry=geometry();setCompactMode(QSettings("PromptModifier2","PromptModifierApp").value("clipboard/compact_mode",false).toBool(),false);
+}
+void ClipboardHub::setCompactMode(bool compact,bool persist) {
+    if(compact!=m_compact) {
+        if(compact){m_fullMaximized=isMaximized();m_fullGeometry=m_fullMaximized?normalGeometry():geometry();if(isMaximized())showNormal();}
+        else {m_miniGeometry=isMaximized()?normalGeometry():geometry();if(isMaximized())showNormal();}
+    }
+    const bool changed=compact!=m_compact;m_compact=compact;
+    setProperty("compactClipboardHub",compact);m_compactToggle->setChecked(compact);m_compactToggle->setText(compact?"Full":"Mini");m_compactToggle->setToolTip(compact?"Полное окно HUB":"Мини HUB — компактный список");
+    setWindowTitle(compact?"Clipboard HUB":"Clipboard HUB • Alt + Shift + V");
+    m_search->setVisible(!compact);m_group->setVisible(!compact);m_detail->setVisible(!compact);m_actions->setVisible(!compact);m_status->setVisible(!compact);
+    m_list->setHeaderHidden(compact);m_list->setColumnHidden(1,compact);m_list->setRootIsDecorated(!compact);m_list->setIconSize(compact?QSize(52,40):QSize(76,60));
+    m_list->setSelectionMode(compact?QAbstractItemView::SingleSelection:QAbstractItemView::ExtendedSelection);
+    m_list->setCursor(compact?Qt::PointingHandCursor:Qt::ArrowCursor);m_type->setCursor(Qt::PointingHandCursor);
+    m_list->setStyleSheet(compact?"QTreeWidget::item {padding:6px;border-bottom:1px solid #203148;} QTreeWidget::item:hover {background:#163e60;}":QString());
+    m_list->header()->setSectionResizeMode(0,compact?QHeaderView::Stretch:QHeaderView::Interactive);
+    if(compact){setMinimumSize(320,300);if(changed)setGeometry(m_miniGeometry.isValid()?m_miniGeometry:QRect(pos(),QSize(420,540)));}
+    else {setMinimumSize(720,480);if(changed){setGeometry(m_fullGeometry);if(m_fullMaximized)showMaximized();}}
+    if(persist)QSettings("PromptModifier2","PromptModifierApp").setValue("clipboard/compact_mode",compact);
+    refresh();
+}
+void ClipboardHub::activateEntry(QTreeWidgetItem* item) {
+    if(!item)return;const auto id=item->data(0,Qt::UserRole).toString();if(id.isEmpty())return;
+    const bool copied=m_history->restore(id);m_status->setText(copied?"Запись скопирована в системный буфер":"Не удалось восстановить запись");
+    if(!copied)m_list->setToolTip("Не удалось восстановить запись из истории");
 }
 void ClipboardHub::showEvent(QShowEvent* event){QDialog::showEvent(event);refresh();}
 QJsonObject ClipboardHub::selected() const {auto* item=m_list->currentItem();if(!item)return {};const auto id=item->data(0,Qt::UserRole).toString();for(const auto& value:m_history->entries())if(value.toObject()["id"]==id)return value.toObject();return {};}
 void ClipboardHub::refresh() {
-    const auto previous=selected()["id"].toString();const QSignalBlocker block(m_list);m_list->clear();QMap<QString,QTreeWidgetItem*> groups;QTreeWidgetItem* first=nullptr;int total=0,shown=0;const auto entries=m_history->entries();
-    for(int i=entries.size()-1;i>=0;--i){const auto entry=entries[i].toObject();const auto type=entry["type"].toString();const auto text=type=="text"?entry["text"].toString():QString("Изображение %1 × %2 • %3").arg(entry["width"].toInt()).arg(entry["height"].toInt()).arg(entry["file"].toString());if(!m_type->currentData().toString().isEmpty() && m_type->currentData()!=type)continue;if(!text.contains(m_search->text(),Qt::CaseInsensitive))continue;++total;if(shown>=m_limit)continue;++shown;
-        const auto time=QDateTime::fromString(entry["timestamp"].toString(),Qt::ISODateWithMs).toLocalTime();const auto key=m_group->currentIndex()==0?time.date().toString("dd.MM.yyyy"):m_group->currentIndex()==1?(type=="text"?"Текст":"Изображения"):QString();QTreeWidgetItem* item;
+    const auto previous=selected()["id"].toString();const int scroll=m_list->verticalScrollBar()->value();const QSignalBlocker scrollBlock(m_list->verticalScrollBar());const QSignalBlocker block(m_list);m_list->clear();QMap<QString,QTreeWidgetItem*> groups;QTreeWidgetItem* first=nullptr;int total=0,shown=0;const auto entries=m_history->entries();
+    for(int i=entries.size()-1;i>=0;--i){const auto entry=entries[i].toObject();const auto type=entry["type"].toString();const auto text=type=="text"?entry["text"].toString():QString("Изображение %1 × %2").arg(entry["width"].toInt()).arg(entry["height"].toInt())+(m_compact?QString():QString(" • %1").arg(entry["file"].toString()));if(!m_type->currentData().toString().isEmpty() && m_type->currentData()!=type)continue;if(!m_compact && !text.contains(m_search->text(),Qt::CaseInsensitive))continue;++total;if(shown>=m_limit)continue;++shown;
+        const auto time=QDateTime::fromString(entry["timestamp"].toString(),Qt::ISODateWithMs).toLocalTime();const auto key=m_compact?QString():m_group->currentIndex()==0?time.date().toString("dd.MM.yyyy"):m_group->currentIndex()==1?(type=="text"?"Текст":"Изображения"):QString();QTreeWidgetItem* item;
         if(key.isEmpty()){item=new QTreeWidgetItem(m_list);}else {if(!groups.contains(key)){groups[key]=new QTreeWidgetItem(m_list,{key});groups[key]->setFlags(groups[key]->flags()&~Qt::ItemIsSelectable);groups[key]->setExpanded(true);}item=new QTreeWidgetItem(groups[key]);}
         if(!first)first=item;item->setText(0,text.left(180).replace('\n',' '));item->setText(1,time.toString("HH:mm:ss"));item->setData(0,Qt::UserRole,entry["id"].toString());item->setToolTip(0,type=="text"?text.left(2000):text);
         if(type=="image"){QImageReader reader(m_history->filePath(entry));const auto size=reader.size();reader.setScaledSize(size.scaled(76,60,Qt::KeepAspectRatio));item->setIcon(0,QPixmap::fromImage(reader.read()));}else item->setIcon(0,VectorIcons::get(IconType::Document,20,"#9ad8ff"));if(entry["id"]==previous)m_list->setCurrentItem(item);
     }
     if(!m_list->currentItem() && first)m_list->setCurrentItem(first);
-    m_more->setVisible(shown<total);m_status->setText(m_history->error().isEmpty()?QString("Показано %1 из %2 • Всего записей: %3 • История сохраняется на диске").arg(shown).arg(total).arg(entries.size()):m_history->error());preview();
+    m_list->verticalScrollBar()->setValue(scroll);m_hasMore=shown<total;
+    m_more->setVisible(m_hasMore);m_status->setText(m_history->error().isEmpty()?QString("Показано %1 из %2 • Всего записей: %3 • История сохраняется на диске").arg(shown).arg(total).arg(entries.size()):m_history->error());preview();
 }
-void ClipboardHub::preview(){const auto entry=selected();const bool image=entry["type"]=="image";m_text->setVisible(!image);m_image->setVisible(image);m_text->setPlainText(entry["text"].toString());if(image){QImageReader reader(m_history->filePath(entry));reader.setScaledSize(reader.size().scaled(420,460,Qt::KeepAspectRatio));m_image->setPixmap(QPixmap::fromImage(reader.read()));}}
+void ClipboardHub::preview(){if(m_compact)return;const auto entry=selected();const bool image=entry["type"]=="image";m_text->setVisible(!image);m_image->setVisible(image);m_text->setPlainText(entry["text"].toString());if(image){QImageReader reader(m_history->filePath(entry));reader.setScaledSize(reader.size().scaled(420,460,Qt::KeepAspectRatio));m_image->setPixmap(QPixmap::fromImage(reader.read()));}}
 }
