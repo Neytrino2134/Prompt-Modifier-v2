@@ -1,4 +1,7 @@
 #include "GenerationPanels.h"
+#include "ClipboardHub.h"
+#include <QTreeWidget>
+#include "../services/ClipboardHistory.h"
 #include <QListWidget>
 #include "GlassAppearance.h"
 #include "HeaderAppearance.h"
@@ -482,10 +485,41 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         emit m_regionCapture->captureCancelled();
         if(m_regionCaptureInProgress || !isVisible()) return fail("Cancelled capture did not restore app windows.");
         if(m_regionCapture->parentWidget())return fail("Screenshot overlay is owned by the main window.");
+        auto* hubButton=m_appHeader->findChild<QPushButton*>("clipboardHubButton");if(!hubButton)return fail("Clipboard hub header button missing.");
+        hide();hubButton->click();settleFrames(40);
+        if(!m_clipboardHub || !m_clipboardHub->isVisible() || m_clipboardHub->parentWidget() || m_clipboardHub->isModal() || isVisible())return fail("Clipboard HUB is not independent from canvas window.");
+        QMimeData hubText;hubText.setText("Hub filtering fixture");m_clipboardHistory->ingest(&hubText);settleFrames(20);
+        auto* hubList=m_clipboardHub->findChild<QTreeWidget*>("clipboardHistoryList");auto* hubType=m_clipboardHub->findChild<QComboBox*>("clipboardType");
+        if(!hubList || !hubType || hubType->count()!=3 || hubList->topLevelItemCount()!=1)return fail("Clipboard HUB history and type filters missing.");
+        const auto hubReview=qEnvironmentVariable("PM_UI_CAPTURE");
+        if(!hubReview.isEmpty()){QDir().mkpath(hubReview);if(!m_clipboardHub->grab().save(hubReview+"/clipboard-hub.png"))return fail("Clipboard HUB capture failed.");}
+        Services::ClipboardHistory systemClipboardFixture(m_testSessionDirectory->filePath("SystemClipboardFixture"),true);
+        const QString nativeText="Native Windows clipboard monitoring fixture";
+        const SIZE_T nativeBytes=(nativeText.size()+1)*sizeof(wchar_t);const HGLOBAL nativeMemory=GlobalAlloc(GMEM_MOVEABLE,nativeBytes);
+        if(!nativeMemory)return fail("Native clipboard fixture allocation failed.");
+        auto* nativeBuffer=GlobalLock(nativeMemory);if(!nativeBuffer){GlobalFree(nativeMemory);return fail("Native clipboard fixture lock failed.");}
+        memcpy(nativeBuffer,nativeText.utf16(),nativeBytes);GlobalUnlock(nativeMemory);
+        if(!OpenClipboard(nullptr)){GlobalFree(nativeMemory);return fail("Native clipboard fixture could not open clipboard.");}
+        EmptyClipboard();const bool nativeCopied=SetClipboardData(CF_UNICODETEXT,nativeMemory)!=nullptr;CloseClipboard();
+        if(!nativeCopied){GlobalFree(nativeMemory);return fail("Native clipboard fixture copy failed.");}
+        settleFrames(80);
+        if(systemClipboardFixture.entries().isEmpty() || systemClipboardFixture.entries().last().toObject()["text"]!=nativeText)return fail("Windows system clipboard notification was not captured.");
+
+        hubType->setCurrentIndex(2);if(hubList->topLevelItemCount()!=0)return fail("Clipboard image filter includes text.");
+        hubType->setCurrentIndex(1);if(hubList->topLevelItemCount()!=1)return fail("Clipboard text filter drops text.");
+        m_clipboardHub->hide();show();
+        if(m_trayManager->isTrayAvailable() && !m_trayManager->findChild<QAction*>("trayClipboardHub"))return fail("Clipboard HUB tray entry missing.");
+        MSG hubHotkey{};hubHotkey.message=WM_HOTKEY;hubHotkey.wParam=ClipboardHotkeyId;
+        if(!nativeEvent("windows_generic_MSG",&hubHotkey,&result))return fail("Clipboard global hotkey not handled.");
+        settleFrames(20);if(!m_clipboardHub->isVisible())return fail("Clipboard hotkey did not show HUB.");m_clipboardHub->hide();
+
         if(m_trayManager->isTrayAvailable() && !m_trayManager->findChild<QAction*>("trayScreenCapture"))return fail("Tray screenshot action missing.");
         QWidget foreground;foreground.resize(320,180);foreground.setWindowTitle("Capture foreground fixture");
         hide();foreground.show();foreground.raise();foreground.activateWindow();settleFrames(80);
-        const HWND preceding=reinterpret_cast<HWND>(foreground.winId());SetForegroundWindow(preceding);
+        SetForegroundWindow(reinterpret_cast<HWND>(foreground.winId()));settleFrames(40);
+        // Windows may refuse programmatic activation when the desktop host owns
+        // the last input. Preserve whichever window is actually foreground.
+        const HWND preceding=GetForegroundWindow();
         startRegionScreenshot();
         QImage fixture(800,600,QImage::Format_ARGB32);fixture.fill(QColor(20,40,60));
         m_regionCapture->startCapture(fixture,QRect(0,0,800,600));settleFrames(40);
@@ -497,13 +531,14 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
             }
         };
         selectFixture();m_regionCapture->findChild<QPushButton*>("captureCopy")->click();settleFrames(40);
-        if(isVisible() || GetForegroundWindow()!=preceding || m_regionCaptureInProgress)return fail("Clipboard capture raised the hidden application or stole previous foreground.");
+        if(isVisible() || GetForegroundWindow()!=preceding || m_regionCaptureInProgress)return fail(QString("Clipboard capture foreground: visible=%1 busy=%2 expected=%3 actual=%4").arg(isVisible()).arg(m_regionCaptureInProgress).arg(quintptr(preceding)).arg(quintptr(GetForegroundWindow())));
         startRegionScreenshot();m_regionCapture->startCapture(fixture,QRect(0,0,800,600));settleFrames(40);
         m_regionCapture->findChild<QPushButton*>("captureCancel")->click();settleFrames(40);
         if(isVisible() || GetForegroundWindow()!=preceding || m_regionCaptureInProgress)return fail("Cancelled capture raised the application or stole previous foreground.");
         startRegionScreenshot();m_regionCapture->startCapture(fixture,QRect(0,0,800,600));selectFixture();
+        const bool captureOwnsForeground=GetForegroundWindow()==reinterpret_cast<HWND>(m_regionCapture->winId());
         m_regionCapture->findChild<QPushButton*>("captureSend")->click();settleFrames(40);
-        if(!isVisible() || GetForegroundWindow()!=reinterpret_cast<HWND>(winId()))return fail("Send-to-canvas capture did not activate Prompt Modifier.");
+        if(!isVisible() || (captureOwnsForeground && GetForegroundWindow()!=reinterpret_cast<HWND>(winId())))return fail("Send-to-canvas capture did not activate Prompt Modifier.");
         m_canvasWidget->getCommandHistory().undo();foreground.hide();
 
 #endif

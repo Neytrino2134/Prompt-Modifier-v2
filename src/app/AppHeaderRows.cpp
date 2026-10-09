@@ -119,6 +119,9 @@ void AppHeader::createRow1Titlebar() {
     captureBtn->setToolTip("Скриншот области → Image Viewer + буфер обмена (Ctrl + Print Screen)");
     connect(captureBtn, &QPushButton::clicked, this, &AppHeader::screenCaptureRequested);
     layout->addWidget(captureBtn);
+    auto* clipboardBtn=new QPushButton(m_row1Widget);clipboardBtn->setObjectName("clipboardHubButton");
+    Design::iconButton(clipboardBtn,IconType::Copy);clipboardBtn->setToolTip("Clipboard HUB (Alt + Shift + V)");
+    connect(clipboardBtn,&QPushButton::clicked,this,&AppHeader::clipboardHubRequested);layout->addWidget(clipboardBtn);
 
 
 
@@ -287,7 +290,7 @@ void AppHeader::createRow1Titlebar() {
     Design::role(m_closeBtn,"danger");
     m_modePillBtn->setIcon(VectorIcons::get(IconType::GenerationBolt,24,"#ffce6f"));
     m_modePillBtn->setText("Normal · Direct");
-    static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_clearCacheBtn,m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_fullscreenBtn,m_reloadBtn,m_queueDrawerBtn,m_pinBtn,m_historyBtn,editorBtn,captureBtn,m_modePillBtn,m_statusLineToggleBtn});
+    static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_clearCacheBtn,m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_fullscreenBtn,m_reloadBtn,m_queueDrawerBtn,m_pinBtn,m_historyBtn,editorBtn,captureBtn,clipboardBtn,m_modePillBtn,m_statusLineToggleBtn});
     m_mainLayout->addWidget(m_row1Widget);
 }
 

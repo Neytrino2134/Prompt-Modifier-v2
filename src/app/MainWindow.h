@@ -15,7 +15,8 @@
 #include "DebugConsolePanel.h"
 #include "TrayManager.h"
 
-namespace UI { class ImageEditorModal; class NotificationCenter; class GenerationPanel; }
+namespace UI { class ImageEditorModal; class NotificationCenter; class GenerationPanel; class ClipboardHub; }
+namespace Services {class ClipboardHistory;}
 namespace QuickCanvas { class CaptureOverlayWidget; }
 
 namespace App {
@@ -45,6 +46,7 @@ public slots:
 
 private slots:
     void startRegionScreenshot();
+    void showClipboardHub();
     void onOpenProject();
     void onSaveProject();
     void onImportImages();
@@ -86,6 +88,11 @@ private:
     QPointer<QuickCanvas::CaptureOverlayWidget> m_regionCapture;
     QList<QPointer<QWidget>> m_captureHiddenWindows;
     bool m_regionCaptureInProgress{false};
+    quint64 m_captureRequestCounter=0;
+    Services::ClipboardHistory* m_clipboardHistory{};
+    QPointer<UI::ClipboardHub> m_clipboardHub;
+    bool m_clipboardHotkeyRegistered=false;
+    static constexpr int ClipboardHotkeyId=0x504e;
     bool m_captureHotkeyRegistered{false};
     static constexpr int CaptureHotkeyId=0x504d;
     void restoreCaptureWindows();

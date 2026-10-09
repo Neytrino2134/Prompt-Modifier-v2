@@ -1,5 +1,7 @@
 #include "services/StoragePaths.h"
 #include "MainWindow.h"
+#include "ClipboardHub.h"
+#include "../services/ClipboardHistory.h"
 #include "ImageEditorSettingsDialog.h"
 #include "../rendering/NodeUiRenderer.h"
 #include "../canvas/EditorCanvasPaging.h"
@@ -79,8 +81,11 @@ MainWindow::MainWindow(QWidget *parent, const QString& sessionPath) : QMainWindo
     createMenus();
     applyDarkTheme();
 
+    m_clipboardHistory=new Services::ClipboardHistory(m_testSessionDirectory?m_testSessionDirectory->filePath("ClipboardHub"):QString(),!m_testSessionDirectory,this);
+
     // Initialize System Tray Manager
     m_trayManager = std::make_unique<TrayManager>(this);
+    connect(m_trayManager.get(), &TrayManager::clipboardHubRequested,this,&MainWindow::showClipboardHub);
     connect(m_trayManager.get(), &TrayManager::screenCaptureRequested, this, &MainWindow::startRegionScreenshot);
     connect(m_trayManager.get(), &TrayManager::newTabRequested, this, &MainWindow::onTabAdded);
     connect(m_trayManager.get(), &TrayManager::openSettingsRequested, this, [this]() {
@@ -129,6 +134,8 @@ MainWindow::MainWindow(QWidget *parent, const QString& sessionPath) : QMainWindo
 
 #ifdef _WIN32
     if (!qApp->arguments().contains("--smoke-test")) {
+        m_clipboardHotkeyRegistered=RegisterHotKey(reinterpret_cast<HWND>(winId()),ClipboardHotkeyId,MOD_ALT|MOD_SHIFT|MOD_NOREPEAT,'V');
+        if(!m_clipboardHotkeyRegistered)statusBar()->showMessage("Alt + Shift + V занят другим приложением. HUB доступен в заголовке и трее.",10000);
         m_captureHotkeyRegistered=RegisterHotKey(reinterpret_cast<HWND>(winId()),CaptureHotkeyId,MOD_CONTROL|MOD_NOREPEAT,VK_SNAPSHOT);
         if (!m_captureHotkeyRegistered) {
             qWarning("Cannot register Ctrl+PrintScreen: Windows error %lu", GetLastError());
@@ -141,9 +148,17 @@ MainWindow::MainWindow(QWidget *parent, const QString& sessionPath) : QMainWindo
 
 MainWindow::~MainWindow() {
     delete m_regionCapture.data();
+    delete m_clipboardHub.data();
 #ifdef _WIN32
+    if(m_clipboardHotkeyRegistered)UnregisterHotKey(reinterpret_cast<HWND>(winId()),ClipboardHotkeyId);
     if (m_captureHotkeyRegistered) UnregisterHotKey(reinterpret_cast<HWND>(winId()),CaptureHotkeyId);
 #endif
+}
+
+void MainWindow::showClipboardHub() {
+    if(!m_clipboardHub)m_clipboardHub=new UI::ClipboardHub(m_clipboardHistory);
+    if(m_clipboardHub->isMinimized())m_clipboardHub->showNormal();else m_clipboardHub->show();
+    m_clipboardHub->raise();m_clipboardHub->activateWindow();
 }
 
 void MainWindow::restoreCaptureWindows() {
@@ -171,14 +186,18 @@ void MainWindow::startRegionScreenshot() {
             if(addCapturedImage(image)) {
                 if(isMinimized()) showNormal(); else show();
                 raise(); activateWindow();
+#ifdef _WIN32
+                SetForegroundWindow(reinterpret_cast<HWND>(winId()));
+#endif
             }
         });
     }
     m_regionCaptureInProgress=true;
     m_captureHiddenWindows.clear();
     // Capture the desktop as it is, including visible Prompt Modifier windows.
-    QTimer::singleShot(200,this,[this] {
-        if(m_regionCaptureInProgress && m_regionCapture) m_regionCapture->startCapture();
+    const auto request=++m_captureRequestCounter;
+    QTimer::singleShot(200,this,[this,request] {
+        if(request==m_captureRequestCounter && m_regionCaptureInProgress && m_regionCapture) m_regionCapture->startCapture();
     });
 }
 

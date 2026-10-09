@@ -188,6 +188,7 @@ void MainWindow::setupUI() {
         m_standaloneEditor->activateWindow();
     };
     connect(m_appHeader, &UI::AppHeader::imageEditorRequested, this, openEditor);
+    connect(m_appHeader,&UI::AppHeader::clipboardHubRequested,this,&MainWindow::showClipboardHub);
     connect(m_appHeader, &UI::AppHeader::screenCaptureRequested, this, &MainWindow::startRegionScreenshot);
 
     // Connect AppHeader actions

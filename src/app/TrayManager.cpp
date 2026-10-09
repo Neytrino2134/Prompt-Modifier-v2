@@ -173,6 +173,9 @@ void TrayManager::createActions() {
     screenshot->setParent(this);
     connect(screenshot,&QAction::triggered,this,&TrayManager::screenCaptureRequested);
 
+    auto* hub=m_trayMenu->addAction("HUB буфера обмена (Alt + Shift + V)");hub->setObjectName("trayClipboardHub");hub->setParent(this);
+    connect(hub,&QAction::triggered,this,&TrayManager::clipboardHubRequested);
+
     // Maximize action
     m_maximizeAction = m_trayMenu->addAction("Развернуть на весь экран", [this]() {
         if (m_mainWindow) {

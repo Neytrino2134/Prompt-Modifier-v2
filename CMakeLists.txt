@@ -277,6 +277,10 @@ set(SOURCES
     src/app/HistoryModal.cpp
     src/app/CatalogModal.h
     src/app/CatalogModal.cpp
+    src/app/ClipboardHub.h
+    src/app/ClipboardHub.cpp
+    src/services/ClipboardHistory.h
+    src/services/ClipboardHistory.cpp
     src/app/GenerationPanels.h
     src/app/GenerationPanels.cpp
     src/services/GenerationStatistics.h
@@ -495,6 +499,11 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME comfy_http_protocol COMMAND ComfyProtocolTests)
     set_tests_properties(comfy_http_protocol PROPERTIES TIMEOUT 30 ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_executable(ClipboardHistoryTests tests/ClipboardHistoryTests.cpp src/services/ClipboardHistory.cpp src/services/ClipboardHistory.h)
+    target_include_directories(ClipboardHistoryTests PRIVATE src)
+    target_link_libraries(ClipboardHistoryTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
+    add_test(NAME clipboard_history COMMAND ClipboardHistoryTests)
+    set_tests_properties(clipboard_history PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=D:/Qt/6.8.2/msvc2022_64/plugins/platforms;PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
     add_executable(GenerationStatisticsTests tests/GenerationStatisticsTests.cpp src/services/GenerationStatistics.cpp src/services/GenerationStatistics.h src/services/GenerationQueue.cpp src/services/GenerationQueue.h)
     target_include_directories(GenerationStatisticsTests PRIVATE src)
     target_link_libraries(GenerationStatisticsTests PRIVATE Qt6::Core Qt6::Gui)

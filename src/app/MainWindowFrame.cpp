@@ -398,6 +398,7 @@ bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr
 #ifdef _WIN32
     if (eventType == "windows_generic_MSG") {
         MSG *msg = static_cast<MSG *>(message);
+        if(msg->message==WM_HOTKEY && msg->wParam==ClipboardHotkeyId){QTimer::singleShot(0,this,&MainWindow::showClipboardHub);*result=0;return true;}
         if (msg->message == WM_HOTKEY && msg->wParam == CaptureHotkeyId) {
             QTimer::singleShot(0,this,&MainWindow::startRegionScreenshot);
             *result=0;
