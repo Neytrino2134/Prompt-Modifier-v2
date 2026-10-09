@@ -36,6 +36,15 @@ int main(int argc,char**argv){
         const QRect fullFrame(0,0,800,600),largeToolbar(300,0,500,102);
         const auto compactInside=QuickCanvas::captureHubGeometry(fullFrame,fullFrame,QSize(420,540),largeToolbar);
         check(fullFrame.contains(compactInside) && !compactInside.intersects(largeToolbar) && compactInside.height()>=300,"inside HUB avoids screenshot toolbar and remains usable");
+        for(const QRect available:{QRect(-800,-200,800,600),QRect(0,0,1280,720)}) {
+            for(const QRect relative:{QRect(0,0,800,600),QRect(10,10,200,140),QRect(620,410,170,180),QRect(200,100,580,490)}) {
+                const auto frame=relative.translated(available.topLeft()).intersected(available);
+                const auto panels=QuickCanvas::capturePanelGeometry(frame,available,QSize(162,40),QSize(108,380));
+                check(available.contains(panels.actions) && available.contains(panels.drawing) && !panels.actions.intersects(panels.drawing),"edge panel geometry overlaps or goes off screen");
+                const auto hub=QuickCanvas::captureHubGeometry(frame,available,QSize(420,540),panels.actions,panels.drawing);
+                check(available.contains(hub) && !hub.intersects(panels.actions) && !hub.intersects(panels.drawing),"HUB geometry overlaps split panels near monitor edges");
+            }
+        }
         overlay.startCapture(source,QRect(-800,0,800,600));app.processEvents();
         auto drag=[&](QPoint from,QPoint to){
             QMouseEvent press(QEvent::MouseButtonPress,QPointF(from),QPointF(overlay.mapToGlobal(from)),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);app.sendEvent(&overlay,&press);
@@ -53,15 +62,31 @@ int main(int argc,char**argv){
         check(overlay.resultImage().size()==QSize(selected.width()*2,selected.height()*2),"original HiDPI capture resolution");
         check(overlay.resultImage().pixelColor(0,0)==QColor(20,40,60),"selection border not exported");
         check(button("captureTool0")->cursor().shape()==Qt::PointingHandCursor && overlay.findChild<QComboBox*>("captureColor")->cursor().shape()==Qt::PointingHandCursor,"toolbar controls use pointing cursor");
+        auto* actionsPanel=overlay.findChild<QWidget*>("captureToolbar");auto* drawingPanel=overlay.findChild<QWidget*>("captureDrawingToolbar");
+        check(actionsPanel && drawingPanel && actionsPanel->isVisible() && drawingPanel->isVisible(),"split screenshot panels visible");
+        check(actionsPanel->isAncestorOf(button("captureCopy")) && drawingPanel->isAncestorOf(button("captureTool1")),"actions and drawing tools have separate panels");
+        check(drawingPanel->geometry().left()>overlay.selection().right() && !drawingPanel->geometry().intersects(actionsPanel->geometry()),"drawing column beside frame does not overlap bottom actions");
+        check(button("captureTool2")->y()>button("captureTool1")->y(),"drawing buttons arranged vertically");
+        QWidget companion;companion.setMinimumSize(320,300);companion.resize(420,540);overlay.attachClipboardHub(&companion);app.processEvents();
+        auto checkCompanion=[&]{
+            const QRect globalActions(actionsPanel->mapToGlobal(QPoint()),actionsPanel->size()),globalDrawing(drawingPanel->mapToGlobal(QPoint()),drawingPanel->size());
+            check(companion.isVisible() && overlay.geometry().contains(companion.geometry()) && !companion.geometry().intersects(globalActions) && !companion.geometry().intersects(globalDrawing),"HUB and both tool panels remain on screen without overlap");
+        };
+        checkCompanion();
         QMouseEvent movingPress(QEvent::MouseButtonPress,QPointF(200,200),QPointF(overlay.mapToGlobal(QPoint(200,200))),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);app.sendEvent(&overlay,&movingPress);
+        check(!companion.isVisible(),"HUB hides immediately when frame move begins");
         QMouseEvent movingMove(QEvent::MouseMove,QPointF(240,220),QPointF(overlay.mapToGlobal(QPoint(240,220))),Qt::NoButton,Qt::LeftButton,Qt::NoModifier);app.sendEvent(&overlay,&movingMove);
+        check(!companion.isVisible(),"HUB remains hidden during frame move");
         const auto noLoupe=overlay.grab().toImage();const auto probe=overlay.magnifierRect().center();const qreal probeDpr=noLoupe.devicePixelRatio();
         check(noLoupe.pixelColor(qRound(probe.x()*probeDpr),qRound(probe.y()*probeDpr))!=QColor("#00d2ff"),"moving existing selection must not paint magnifier crosshair");
         QMouseEvent movingRelease(QEvent::MouseButtonRelease,QPointF(240,220),QPointF(overlay.mapToGlobal(QPoint(240,220))),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);app.sendEvent(&overlay,&movingRelease);
+        checkCompanion();
 check(overlay.selection().topLeft()==QPoint(140,120),"move frame by interior");
         button("captureUndo")->click();check(overlay.selection()==selected,"undo pan");button("captureRedo")->click();const auto moved=overlay.selection();
+        checkCompanion();
         drag({moved.right(),moved.center().y()},{moved.right()+80,moved.center().y()});check(overlay.selection().width()==moved.width()+80,"resize edge");
         button("captureUndo")->click();check(overlay.selection()==moved,"undo resize");button("captureRedo")->click();
+        checkCompanion();companion.hide();
         for(int tool=1;tool<=4;++tool){
             const auto before=overlay.resultImage();button("captureTool"+QString::number(tool))->click();const auto origin=overlay.selection().topLeft();drag(origin+QPoint(25,30),origin+QPoint(230,110));const auto after=overlay.resultImage();
             check(after!=before,"annotation tool changes pixels");button("captureUndo")->click();check(overlay.resultImage()==before,"annotation undo original pixels");button("captureRedo")->click();check(overlay.resultImage()==after,"annotation redo pixels");
@@ -132,7 +157,9 @@ check(overlay.selection().topLeft()==QPoint(140,120),"move frame by interior");
             const auto cross=preview.pixelColor(qRound(loupe.center().x()*ratio),qRound((loupe.top()+15)*ratio));
             check(cross.green()>80 && cross.blue()>100,"adaptive magnifier not painted at chosen location");
             QMouseEvent release(QEvent::MouseButtonRelease,QPointF(points.second),QPointF(overlay.mapToGlobal(points.second)),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);app.sendEvent(&overlay,&release);app.processEvents();
+            auto* drawing=overlay.findChild<QWidget*>("captureDrawingToolbar");
             auto* toolbar=overlay.findChild<QWidget*>("captureToolbar");
+            check(drawing && drawing->isVisible() && overlay.rect().contains(drawing->geometry()) && !drawing->geometry().intersects(toolbar->geometry()),"split panels overlap or leave screen near selection edges");
             check(toolbar && toolbar->isVisible() && overlay.rect().contains(toolbar->geometry()),"capture toolbar outside screen");
             if(overlay.selection().right()+1>=toolbar->width())
                 check(toolbar->geometry().right()==overlay.selection().right(),"capture toolbar not aligned to right selection edge");

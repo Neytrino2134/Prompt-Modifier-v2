@@ -43,6 +43,7 @@ private:
     QVector<State> m_undo,m_redo;
     QImage m_backgroundImage;
     QWidget* m_toolbar{};
+    QWidget* m_drawingToolbar{};
     QPushButton *m_undoButton{},*m_redoButton{},*m_historyButton{};
     QPointer<QWidget> m_clipboardHub;
     QSize m_hubSize;

@@ -57,31 +57,33 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     : QWidget(parent,Qt::Window|Qt::FramelessWindowHint|Qt::WindowStaysOnTopHint|Qt::Tool) {
     setAttribute(Qt::WA_QuitOnClose,false);setAttribute(Qt::WA_OpaquePaintEvent); setMouseTracking(true);setFocusPolicy(Qt::StrongFocus);
     m_toolbar=new QWidget(this);m_toolbar->setObjectName("captureToolbar");m_toolbar->setProperty("tooltipPlacement","Top");
-    m_toolbar->setStyleSheet(UI::Design::buttons()+QStringLiteral(
-        "QWidget#captureToolbar {background:#111c2b;border:1px solid #354b64;border-radius:9px;}"
+    m_drawingToolbar=new QWidget(this);m_drawingToolbar->setObjectName("captureDrawingToolbar");m_drawingToolbar->setProperty("tooltipPlacement","Top");
+    const auto panelStyle=UI::Design::buttons()+QStringLiteral(
+        "QWidget#captureToolbar,QWidget#captureDrawingToolbar {background:#111c2b;border:1px solid #354b64;border-radius:9px;}"
         "QPushButton {padding:0 6px;font-size:12px;border:0;border-radius:5px;}"
         "QPushButton:hover,QPushButton:checked {background:#007dbd;border:0;}"
         "QComboBox {background:#142438;color:#dce8f5;border:0;border-radius:5px;padding:2px 5px;font-size:12px;}"
         "QComboBox:hover {background:#007dbd;}"
-        "QComboBox QAbstractItemView {background:#142438;color:#dce8f5;selection-background-color:#007dbd;border:0;}"));
+        "QComboBox QAbstractItemView {background:#142438;color:#dce8f5;selection-background-color:#007dbd;border:0;}");
+    m_toolbar->setStyleSheet(panelStyle);m_drawingToolbar->setStyleSheet(panelStyle);
     auto* layout=new QVBoxLayout(m_toolbar);layout->setContentsMargins(5,5,5,5);layout->setSpacing(3);
-    auto* tools=new QHBoxLayout; auto* group=new QButtonGroup(this);group->setExclusive(true);
+    auto* tools=new QVBoxLayout(m_drawingToolbar);tools->setContentsMargins(5,5,5,5);tools->setSpacing(3); auto* group=new QButtonGroup(this);group->setExclusive(true);
     const QStringList tips={"Переместить рамку (V)","Прямоугольник (R)","Стрелка (A)","Линия (L)","Карандаш (P)","Текст (T) — протяните область по снимку"};
-    for(int i=0;i<6;++i){auto* b=new QPushButton(m_toolbar);b->setIcon(toolIcon(i));b->setIconSize({14,14});b->setFixedSize(28,28);b->setFocusPolicy(Qt::NoFocus);b->setCheckable(true);b->setObjectName("captureTool"+QString::number(i));b->setToolTip(tips[i]);b->setCursor(Qt::PointingHandCursor);group->addButton(b);tools->addWidget(b);m_tools.append(b);connect(b,&QPushButton::clicked,this,[this,i]{setTool(static_cast<Tool>(i));});}
-    auto* color=new QComboBox(m_toolbar);color->setObjectName("captureColor");
+    for(int i=0;i<6;++i){auto* b=new QPushButton(m_drawingToolbar);b->setIcon(toolIcon(i));b->setIconSize({14,14});b->setFixedSize(28,28);b->setFocusPolicy(Qt::NoFocus);b->setCheckable(true);b->setObjectName("captureTool"+QString::number(i));b->setToolTip(tips[i]);b->setCursor(Qt::PointingHandCursor);group->addButton(b);tools->addWidget(b,0,Qt::AlignHCenter);m_tools.append(b);connect(b,&QPushButton::clicked,this,[this,i]{setTool(static_cast<Tool>(i));});}
+    auto* color=new QComboBox(m_drawingToolbar);color->setObjectName("captureColor");
     for(const auto& entry:QVector<QPair<QString,QColor>>{{"Красный",QColor("#ff5a50")},{"Голубой",QColor("#00d2ff")},{"Жёлтый",QColor("#ffd43b")},{"Белый",Qt::white},{"Чёрный",Qt::black}})color->addItem(entry.first,entry.second);
     connect(color,&QComboBox::currentIndexChanged,this,[this,color]{m_color=color->currentData().value<QColor>();if(m_textEditor)m_textEditor->setStyleSheet(textEditorStyle(m_color));});tools->addWidget(color);
-    auto* thickness=new QComboBox(m_toolbar);thickness->setObjectName("captureStrokeWidth");for(int n:{2,3,5,8})thickness->addItem(QString::number(n)+" px",n);thickness->setCurrentIndex(1);
+    auto* thickness=new QComboBox(m_drawingToolbar);thickness->setObjectName("captureStrokeWidth");for(int n:{2,3,5,8})thickness->addItem(QString::number(n)+" px",n);thickness->setCurrentIndex(1);
     connect(thickness,&QComboBox::currentIndexChanged,this,[this,thickness]{m_width=thickness->currentData().toInt();});tools->addWidget(thickness);
-    m_undoButton=new QPushButton(m_toolbar);m_redoButton=new QPushButton(m_toolbar);
-    int index=6;for(auto* b:{m_undoButton,m_redoButton}){b->setIcon(toolIcon(index++));b->setIconSize({14,14});b->setFixedSize(28,28);b->setFocusPolicy(Qt::NoFocus);b->setCursor(Qt::PointingHandCursor);tools->addWidget(b);}
+    m_undoButton=new QPushButton(m_drawingToolbar);m_redoButton=new QPushButton(m_drawingToolbar);
+    int index=6;for(auto* b:{m_undoButton,m_redoButton}){b->setIcon(toolIcon(index++));b->setIconSize({14,14});b->setFixedSize(28,28);b->setFocusPolicy(Qt::NoFocus);b->setCursor(Qt::PointingHandCursor);tools->addWidget(b,0,Qt::AlignHCenter);}
     m_undoButton->setObjectName("captureUndo");m_redoButton->setObjectName("captureRedo");m_undoButton->setToolTip("Отменить (Ctrl+Z)");m_redoButton->setToolTip("Повторить (Ctrl+Y)");
-    connect(m_undoButton,&QPushButton::clicked,this,&CaptureOverlayWidget::undo);connect(m_redoButton,&QPushButton::clicked,this,&CaptureOverlayWidget::redo);layout->addLayout(tools);
-    auto* textSize=new QComboBox(m_toolbar);textSize->setObjectName("captureTextSize");textSize->setToolTip("Размер текста");
+    connect(m_undoButton,&QPushButton::clicked,this,&CaptureOverlayWidget::undo);connect(m_redoButton,&QPushButton::clicked,this,&CaptureOverlayWidget::redo);
+    auto* textSize=new QComboBox(m_drawingToolbar);textSize->setObjectName("captureTextSize");textSize->setToolTip("Размер текста");
     for(int size:{14,18,24,32,48})textSize->addItem(QString::number(size)+" px",size);
     textSize->setCurrentIndex(2);textSize->hide();tools->insertWidget(8,textSize);
     connect(textSize,&QComboBox::currentIndexChanged,this,[this,textSize]{m_textSize=textSize->currentData().toInt();if(m_textEditor){auto font=m_textEditor->font();font.setPixelSize(m_textSize);m_textEditor->setFont(font);}});
-    auto* actions=new QHBoxLayout;actions->addStretch();
+    auto* actions=new QHBoxLayout;
     auto add=[&](int icon,const QString& tip,const QString& name,auto callback){
         auto* button=new QPushButton(m_toolbar);button->setObjectName(name);button->setIcon(toolIcon(icon));button->setIconSize({14,14});button->setFixedSize(28,28);
         button->setToolTip(tip);button->setAccessibleName(tip.section('\n',0,0));button->setProperty("designIconOnly",true);button->setFocusPolicy(Qt::NoFocus);button->setCursor(Qt::PointingHandCursor);
@@ -103,9 +105,9 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     m_textEditor->installEventFilter(this);m_textEditor->hide();
     layout->addLayout(actions);
     tools->setSpacing(3);actions->setSpacing(3);
-    for(auto* combo:m_toolbar->findChildren<QComboBox*>()){combo->setFixedHeight(28);combo->setCursor(Qt::PointingHandCursor);if(combo->view())combo->view()->setCursor(Qt::PointingHandCursor);}
+    for(auto* combo:m_drawingToolbar->findChildren<QComboBox*>()){combo->setFixedHeight(28);combo->setCursor(Qt::PointingHandCursor);if(combo->view())combo->view()->setCursor(Qt::PointingHandCursor);}
     qApp->installEventFilter(this);
-    m_toolbar->hide();setTool(Tool::Move);
+    m_toolbar->hide();m_drawingToolbar->hide();setTool(Tool::Move);
 }
 CaptureOverlayWidget::~CaptureOverlayWidget(){detachClipboardHub();}
 void CaptureOverlayWidget::reportHistoryResult(bool saved,const QString& error) {
@@ -129,12 +131,13 @@ void CaptureOverlayWidget::hideEvent(QHideEvent* event){detachClipboardHub();QWi
 void CaptureOverlayWidget::placeClipboardHub() {
     if(!m_clipboardHub || !m_hubOpen)return;
     m_placingHub=true;
-    if(m_state.area.isEmpty()){m_clipboardHub->hide();m_placingHub=false;return;}
+    if(m_state.area.isEmpty() || (m_dragging && !m_drawing)){m_clipboardHub->hide();m_placingHub=false;return;}
     const QRect selected(mapToGlobal(m_state.area.topLeft()),m_state.area.size());
     auto* monitor=QGuiApplication::screenAt(selected.center());
     const auto available=(monitor?monitor->availableGeometry():geometry()).intersected(geometry());
     const QRect toolbar=m_toolbar->isVisible()?QRect(m_toolbar->mapToGlobal(QPoint()),m_toolbar->size()):QRect();
-    const auto target=captureHubGeometry(selected,available,m_hubSize,toolbar);
+    const QRect drawing=m_drawingToolbar->isVisible()?QRect(m_drawingToolbar->mapToGlobal(QPoint()),m_drawingToolbar->size()):QRect();
+    const auto target=captureHubGeometry(selected,available,m_hubSize,toolbar,drawing);
     m_clipboardHub->setGeometry(target);m_clipboardHub->show();
 #ifdef _WIN32
     SetWindowPos(reinterpret_cast<HWND>(m_clipboardHub->winId()),HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
@@ -145,7 +148,7 @@ void CaptureOverlayWidget::placeClipboardHub() {
 }
 void CaptureOverlayWidget::startCapture(){QRect geometry;const auto image=ScreenCaptureEngine::captureVirtualScreen(&geometry);startCapture(image,geometry);}
 void CaptureOverlayWidget::startCapture(const QImage& image,const QRect& geometry){
-    finishText(false);hide();m_backgroundImage=image;m_state={};m_undo.clear();m_redo.clear();m_dragging=m_drawing=m_initial=false;m_toolbar->hide();setTool(Tool::Move);m_hover={};
+    finishText(false);hide();m_backgroundImage=image;m_state={};m_undo.clear();m_redo.clear();m_dragging=m_drawing=m_initial=false;m_toolbar->hide();m_drawingToolbar->hide();setTool(Tool::Move);m_hover={};
     if(image.isNull()){emit captureCancelled();return;}
 #ifdef _WIN32
     m_previousForeground=reinterpret_cast<quintptr>(GetForegroundWindow());
@@ -261,9 +264,14 @@ void CaptureOverlayWidget::paintEvent(QPaintEvent*) {
     }
 }
 void CaptureOverlayWidget::placeToolbar(){
-    if(m_state.area.isEmpty()||m_dragging){m_toolbar->hide();placeClipboardHub();return;}
-    m_toolbar->adjustSize();const auto a=m_state.area;int y=a.bottom()+14;if(y+m_toolbar->height()>height())y=a.top()-m_toolbar->height()-14;
-    m_toolbar->move(std::clamp(a.right()+1-m_toolbar->width(),0,std::max(0,width()-m_toolbar->width())),std::clamp(y,0,std::max(0,height()-m_toolbar->height())));m_toolbar->show();m_toolbar->raise();
+    if(m_state.area.isEmpty()||m_dragging){m_toolbar->hide();m_drawingToolbar->hide();placeClipboardHub();return;}
+    m_toolbar->adjustSize();m_drawingToolbar->adjustSize();
+    const QRect selected(mapToGlobal(m_state.area.topLeft()),m_state.area.size());
+    auto* monitor=QGuiApplication::screenAt(selected.center());
+    const auto available=(monitor?monitor->availableGeometry():geometry()).intersected(geometry());
+    const auto panels=capturePanelGeometry(selected,available,m_toolbar->size(),m_drawingToolbar->size());
+    m_toolbar->move(mapFromGlobal(panels.actions.topLeft()));m_drawingToolbar->move(mapFromGlobal(panels.drawing.topLeft()));
+    m_toolbar->show();m_toolbar->raise();m_drawingToolbar->show();m_drawingToolbar->raise();
     m_undoButton->setEnabled(!m_undo.isEmpty());m_redoButton->setEnabled(!m_redo.isEmpty());placeClipboardHub();
 }
 void CaptureOverlayWidget::record(){m_undo.append(m_before);if(m_undo.size()>100)m_undo.removeFirst();m_redo.clear();placeToolbar();update();}
@@ -273,11 +281,11 @@ void CaptureOverlayWidget::mousePressEvent(QMouseEvent* e){
     finishText(e->button()!=Qt::RightButton);
     if(e->button()==Qt::RightButton){cancelCapture();return;}if(e->button()!=Qt::LeftButton)return;
     setFocus();
-    m_before=m_state;m_start=e->pos();m_hover=m_start;m_edges=edgeAt(m_start);m_dragging=true;m_initial=m_state.area.isEmpty();m_drawing=false;m_toolbar->hide();
+    m_before=m_state;m_start=e->pos();m_hover=m_start;m_edges=edgeAt(m_start);m_dragging=true;m_initial=m_state.area.isEmpty();m_drawing=false;m_toolbar->hide();m_drawingToolbar->hide();
     if(m_initial){m_state.area=QRect(m_start,QSize(1,1));}
     else if(!m_edges&&m_state.area.contains(m_start)&&m_tool!=Tool::Move){m_drawing=true;const QPointF local=m_start-m_state.area.topLeft();m_preview={m_tool,{},local,local,m_color,m_width};m_preview.path.moveTo(local);}
     else if(!m_edges&&!m_state.area.contains(m_start)){m_dragging=false;placeToolbar();}
-    update();
+    placeClipboardHub();update();
 }
 void CaptureOverlayWidget::mouseMoveEvent(QMouseEvent* e){
     const auto pos=e->pos();m_hover=pos;

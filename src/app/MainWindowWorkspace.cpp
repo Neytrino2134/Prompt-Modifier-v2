@@ -595,6 +595,24 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         const auto selectionGlobal=QRect(m_regionCapture->mapToGlobal(m_regionCapture->selection().topLeft()),m_regionCapture->selection().size());
         if(m_captureClipboardHub->geometry().left()<=selectionGlobal.right() || !m_regionCapture->geometry().contains(m_captureClipboardHub->geometry()))return fail("Screenshot mini HUB not placed beside frame within screen.");
         if(m_regionCapture->resultImage()!=originalCapture)return fail("Mini HUB UI leaked into exported screenshot.");
+        auto* bottomActions=m_regionCapture->findChild<QWidget*>("captureToolbar");auto* drawingTools=m_regionCapture->findChild<QWidget*>("captureDrawingToolbar");
+        auto noPanelOverlap=[&]{
+            const QRect actions(bottomActions->mapToGlobal(QPoint()),bottomActions->size()),drawing(drawingTools->mapToGlobal(QPoint()),drawingTools->size());
+            return !actions.intersects(drawing) && !m_captureClipboardHub->geometry().intersects(actions) && !m_captureClipboardHub->geometry().intersects(drawing);
+        };
+        if(!bottomActions || !drawingTools || !noPanelOverlap())return fail("Native screenshot panels and HUB overlap.");
+        for(bool resize:{false,true}) {
+            const auto area=m_regionCapture->selection();const QPoint from=resize?QPoint(area.right(),area.center().y()):area.center(),to=from+QPoint(16,8);
+            auto mouse=[&](QEvent::Type type,QPoint point,Qt::MouseButtons buttons){QMouseEvent event(type,QPointF(point),QPointF(m_regionCapture->mapToGlobal(point)),type==QEvent::MouseMove?Qt::NoButton:Qt::LeftButton,buttons,Qt::NoModifier);QApplication::sendEvent(m_regionCapture,&event);};
+            mouse(QEvent::MouseButtonPress,from,Qt::LeftButton);
+            if(m_captureClipboardHub->isVisible())return fail("HUB not hidden at frame move/resize press.");
+            mouse(QEvent::MouseMove,to,Qt::LeftButton);
+            if(m_captureClipboardHub->isVisible())return fail("HUB reappeared while moving/resizing frame.");
+            mouse(QEvent::MouseButtonRelease,to,Qt::NoButton);settleFrames(10);
+            if(!m_captureClipboardHub->isVisible() || !noPanelOverlap())return fail("HUB not restored without overlapping panels after frame drag.");
+            m_regionCapture->findChild<QPushButton*>("captureUndo")->click();
+        }
+        if(m_regionCapture->resultImage()!=originalCapture)return fail("Frame drag/undo changed capture pixels.");
         m_captureClipboardHub->findChild<QPushButton*>("dialogClose")->click();settleFrames(10);
         if(m_captureClipboardHub->isVisible() || !m_regionCapture->isVisible())return fail("Closing companion HUB also closed screenshot.");
         m_regionCapture->findChild<QPushButton*>("captureClipboardHub")->click();settleFrames(10);
