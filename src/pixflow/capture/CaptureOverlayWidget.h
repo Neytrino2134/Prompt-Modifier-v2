@@ -48,7 +48,7 @@ private:
     QVariantAnimation* m_panelFade{};QGraphicsOpacityEffect *m_actionsOpacity{},*m_drawingOpacity{};
     qreal m_panelOpacity=1;bool m_panelsSuppressed=false;
     void setPanelOpacity(qreal opacity);void fadePanelsOut();void revealPanels();
-    QPushButton *m_undoButton{},*m_redoButton{},*m_historyButton{};
+    QPushButton *m_undoButton{},*m_redoButton{},*m_historyButton{},*m_hubButton{};
     QPointer<QWidget> m_clipboardHub;
     QSize m_hubSize;
     bool m_hubOpen=false,m_placingHub=false;

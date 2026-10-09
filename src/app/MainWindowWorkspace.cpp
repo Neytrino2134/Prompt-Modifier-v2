@@ -625,6 +625,12 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         if(persistedCapture.entries().size()!=m_clipboardHistory->entries().size())return fail("Screenshot not persisted in Clipboard HUB history.");
         m_regionCapture->findChild<QPushButton*>("captureClipboardHub")->click();settleFrames(20);
         if(!m_captureClipboardHub || !m_captureClipboardHub->isVisible() || !m_captureClipboardHub->isCompactMode() || !m_regionCapture->isVisible() || isVisible())return fail("Screenshot did not open independent mini HUB without closing capture.");
+        auto* hubToggle=m_regionCapture->findChild<QPushButton*>("captureClipboardHub");
+        if(!hubToggle->isChecked())return fail("Screenshot HUB toggle did not become active.");
+        hubToggle->click();settleFrames(10);
+        if(m_captureClipboardHub->isVisible() || hubToggle->isChecked() || !m_regionCapture->isVisible())return fail("Screenshot HUB toggle did not hide companion independently.");
+        hubToggle->click();settleFrames(10);
+        if(!m_captureClipboardHub->isVisible() || !hubToggle->isChecked())return fail("Screenshot HUB toggle did not reopen companion.");
         const auto selectionGlobal=QRect(m_regionCapture->mapToGlobal(m_regionCapture->selection().topLeft()),m_regionCapture->selection().size());
         if(m_captureClipboardHub->geometry().left()<=selectionGlobal.right() || !m_regionCapture->geometry().contains(m_captureClipboardHub->geometry()))return fail("Screenshot mini HUB not placed beside frame within screen.");
         if(m_regionCapture->resultImage()!=originalCapture)return fail("Mini HUB UI leaked into exported screenshot.");
@@ -642,6 +648,7 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
             settleFrames(55);const auto fading=m_regionCapture->property("capturePanelOpacity").toReal();
             if(fading<=0 || fading>=1)return fail("Capture panels did not fade through intermediate opacity.");
             settleFrames(120);if(m_captureClipboardHub->isVisible())return fail("HUB not hidden after fade at frame move/resize.");
+            if(!hubToggle->isChecked())return fail("Temporary frame-drag fade reset HUB toggle.");
             mouse(QEvent::MouseMove,to,Qt::LeftButton);
             if(m_captureClipboardHub->isVisible() || m_captureClipboardHub->geometry()!=oldHub || drawingTools->geometry()!=oldTools || bottomActions->geometry()!=oldActions)return fail("Panels moved before frame release.");
             mouse(QEvent::MouseButtonRelease,to,Qt::NoButton);settleFrames(220);
@@ -651,6 +658,7 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         if(m_regionCapture->resultImage()!=originalCapture)return fail("Frame drag/undo changed capture pixels.");
         m_captureClipboardHub->findChild<QPushButton*>("dialogClose")->click();settleFrames(10);
         if(m_captureClipboardHub->isVisible() || !m_regionCapture->isVisible())return fail("Closing companion HUB also closed screenshot.");
+        if(hubToggle->isChecked())return fail("Closing companion HUB left screenshot toggle active.");
         m_regionCapture->findChild<QPushButton*>("captureClipboardHub")->click();settleFrames(10);
         Services::ClipboardHistory screenshotWatch(m_testSessionDirectory->filePath("ScreenshotSingleCopyFixture"),true);
         m_regionCapture->findChild<QPushButton*>("captureCopy")->click();settleFrames(40);

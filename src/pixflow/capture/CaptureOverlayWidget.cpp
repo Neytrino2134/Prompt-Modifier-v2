@@ -95,17 +95,25 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
         button->setStyleSheet("QPushButton {padding:0;border:0;border-radius:5px;background:#142438;} QPushButton:hover {background:#007dbd;} QPushButton:pressed {background:#006da5;}");
         actions->addWidget(button);connect(button,&QPushButton::clicked,this,callback);return button;
     };
-    add(8,"Копировать (Ctrl+C)","captureCopy",[this]{complete(true);});
-    m_historyButton=add(9,"В Clipboard\nСохранить снимок в историю, продолжить редактирование","captureHistory",[this]{finishText(true);const auto image=resultImage();if(!image.isNull())emit clipboardHistoryRequested(image);});
     add(10,"На холст (Enter)","captureSend",[this]{complete(false);});
+    m_historyButton=add(9,"В Clipboard\nСохранить снимок в историю, продолжить редактирование","captureHistory",[this]{finishText(true);const auto image=resultImage();if(!image.isNull())emit clipboardHistoryRequested(image);});
+    add(8,"Копировать (Ctrl+C)","captureCopy",[this]{complete(true);});
+    m_hubButton=add(12,"Показать / скрыть мини Clipboard HUB","captureClipboardHub",[this]{
+        finishText(true);
+        if(m_hubOpen){detachClipboardHub();return;}
+        // Only mark the toggle active once the host actually attaches the HUB.
+        m_hubButton->setChecked(false);
+        emit clipboardHubRequested();
+    });
+    m_hubButton->setCheckable(true);
+    m_hubButton->setStyleSheet(m_hubButton->styleSheet()+" QPushButton:checked {background:#007dbd;}");
     add(11,"Отмена (Esc)","captureCancel",[this]{cancelCapture();});
-    add(12,"Открыть мини Clipboard HUB","captureClipboardHub",[this]{finishText(true);emit clipboardHubRequested();});
     auto shortcut=[&](QString id,QString title,QList<QKeySequence> defaults,auto callback){auto& registry=UI::ShortcutRegistry::instance();registry.add(id,"Скриншот",title,defaults,this,callback);auto* key=new QShortcut(this);key->setKeys(registry.command(id)->keys);key->setContext(Qt::WidgetWithChildrenShortcut);connect(key,&QShortcut::activated,this,callback);connect(&registry,&UI::ShortcutRegistry::changed,key,[key,id]{key->setKeys(UI::ShortcutRegistry::instance().command(id)->keys);});m_shortcuts.append(key);};
     shortcut("capture.undo","Отменить",{QKeySequence::Undo},[this]{undo();});shortcut("capture.redo","Повторить",{QKeySequence("Ctrl+Y"),QKeySequence("Ctrl+Shift+Z")},[this]{redo();});
     shortcut("capture.copy","Копировать снимок",{QKeySequence::Copy},[this]{complete(true);});shortcut("capture.canvas","На холст",{QKeySequence(Qt::Key_Return),QKeySequence(Qt::Key_Enter)},[this]{complete(false);});
     shortcut("capture.cancel","Отмена",{QKeySequence(Qt::Key_Escape)},[this]{cancelCapture();});
     const QStringList toolKeys={"V","R","A","L","P","T"};for(int i=0;i<6;++i){const QString id="capture.tool"+QString::number(i);shortcut(id,tips[i],{QKeySequence(toolKeys[i])},[this,i]{setTool(static_cast<Tool>(i));});UI::ShortcutRegistry::instance().bindWidget(m_tools[i],id);}
-    for(const auto& pair:QList<QPair<QString,QString>>{{"captureUndo","capture.undo"},{"captureRedo","capture.redo"},{"captureCopy","capture.copy"},{"captureCanvas","capture.canvas"},{"captureCancel","capture.cancel"}})UI::ShortcutRegistry::instance().bindWidget(findChild<QPushButton*>(pair.first),pair.second);
+    for(const auto& pair:QList<QPair<QString,QString>>{{"captureUndo","capture.undo"},{"captureRedo","capture.redo"},{"captureCopy","capture.copy"},{"captureSend","capture.canvas"},{"captureCancel","capture.cancel"}})UI::ShortcutRegistry::instance().bindWidget(findChild<QPushButton*>(pair.first),pair.second);
     m_textEditor=new QPlainTextEdit(this);m_textEditor->setObjectName("captureTextEditor");
     m_textEditor->setPlaceholderText("Введите текст…\nEnter — добавить · Shift+Enter — новая строка · Esc — отмена");
     m_textEditor->setStyleSheet(textEditorStyle(m_color));m_textEditor->setLineWrapMode(QPlainTextEdit::WidgetWidth);
@@ -131,12 +139,14 @@ void CaptureOverlayWidget::reportHistoryResult(bool saved,const QString& error) 
 void CaptureOverlayWidget::attachClipboardHub(QWidget* hub) {
     if(m_clipboardHub!=hub)detachClipboardHub();
     m_clipboardHub=hub;m_hubSize=hub->size();m_hubOpen=true;
+    m_hubButton->setChecked(true);
     hub->installEventFilter(this);hub->setAttribute(Qt::WA_ShowWithoutActivating,true);
     hub->winId();if(hub->windowHandle())hub->windowHandle()->setTransientParent(windowHandle());
     placeClipboardHub();
 }
 void CaptureOverlayWidget::detachClipboardHub() {
     m_hubOpen=false;
+    m_hubButton->setChecked(false);
     if(m_clipboardHub){m_clipboardHub->removeEventFilter(this);m_clipboardHub->hide();m_clipboardHub->setWindowOpacity(1);if(m_clipboardHub->windowHandle())m_clipboardHub->windowHandle()->setTransientParent(nullptr);}
     m_clipboardHub.clear();
 }
@@ -189,7 +199,7 @@ void CaptureOverlayWidget::finishText(bool apply) {
     setFocus();update();
 }
 bool CaptureOverlayWidget::eventFilter(QObject* object,QEvent* event) {
-    if(object==m_clipboardHub && !m_placingHub && event->type()==QEvent::Hide)m_hubOpen=false;
+    if(object==m_clipboardHub && !m_placingHub && event->type()==QEvent::Hide){m_hubOpen=false;m_hubButton->setChecked(false);}
     if(object==m_textEditor && event->type()==QEvent::KeyPress) {
         auto* key=static_cast<QKeyEvent*>(event);
         if(key->key()==Qt::Key_Escape){finishText(false);return true;}
