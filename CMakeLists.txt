@@ -17,6 +17,12 @@ if(NOT DEFINED CMAKE_PREFIX_PATH)
 endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network Svg)
+add_library(ShortcutSystem STATIC src/app/ShortcutRegistry.cpp src/app/ShortcutRegistry.h)
+target_include_directories(ShortcutSystem PUBLIC src)
+target_link_libraries(ShortcutSystem PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets)
+if(WIN32)
+    target_link_libraries(ShortcutSystem PUBLIC user32)
+endif()
 set(MAIN_WINDOW_UI_REFACTOR_SOURCES
     src/app/MainWindowUi.cpp
     src/app/MainWindowMenus.cpp
@@ -725,4 +731,26 @@ if(WIN32)
             COMMENT "Running windeployqt to copy required Qt DLLs..."
         )
     endif()
+endif()
+
+foreach(shortcut_target PromptModifier2 PixFlowEditor TooltipTests CaptureOverlayTests ImageViewerInteractionTests)
+    if(TARGET ${shortcut_target})
+        target_link_libraries(${shortcut_target} PRIVATE ShortcutSystem)
+    endif()
+endforeach()
+
+if(MSVC)
+ target_compile_options(ShortcutSystem PRIVATE /utf-8)
+ target_compile_definitions(ShortcutSystem PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
+
+if(BUILD_TESTING)
+ add_executable(ShortcutRegistryTests tests/ShortcutRegistryTests.cpp src/pixflow/capture/CaptureOverlayWidget.cpp src/pixflow/capture/CaptureOverlayWidget.h src/pixflow/capture/ScreenCaptureEngine.cpp)
+ target_link_libraries(ShortcutRegistryTests PRIVATE ShortcutSystem user32 gdi32)
+ if(MSVC)
+  target_compile_options(ShortcutRegistryTests PRIVATE /utf-8)
+  target_compile_definitions(ShortcutRegistryTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+ endif()
+ add_test(NAME unified_shortcuts COMMAND ShortcutRegistryTests)
+ set_tests_properties(unified_shortcuts PROPERTIES TIMEOUT 20 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=D:/Qt/6.8.2/msvc2022_64/plugins/platforms;PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
 endif()

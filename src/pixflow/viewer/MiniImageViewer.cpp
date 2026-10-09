@@ -1,3 +1,4 @@
+#include "app/ShortcutRegistry.h"
 #include "MiniImageViewer.h"
 #include "../platform/windows/WindowsPlatform.h"
 #include "../clipboard/ClipboardManager.h"
@@ -142,6 +143,15 @@ void MiniImageViewer::wheelEvent(QWheelEvent* event) {
 }
 
 void MiniImageViewer::keyPressEvent(QKeyEvent* event) {
+    auto& registry=UI::ShortcutRegistry::instance();
+    registry.add("QuickCanvas::MiniImageViewer.close","Мини просмотр","Закрыть",{QKeySequence("Esc")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("Esc")[0].key(),QKeySequence("Esc")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    registry.add("QuickCanvas::MiniImageViewer.through","Мини просмотр","Пропускать клики",{QKeySequence("F8"),QKeySequence("Ctrl+T")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("F8")[0].key(),QKeySequence("F8")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    registry.add("QuickCanvas::MiniImageViewer.copy","Мини просмотр","Копировать",{QKeySequence("Ctrl+C")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("Ctrl+C")[0].key(),QKeySequence("Ctrl+C")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    registry.add("QuickCanvas::MiniImageViewer.rotate","Мини просмотр","Поворот",{QKeySequence("R")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("R")[0].key(),QKeySequence("R")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    registry.add("QuickCanvas::MiniImageViewer.flipH","Мини просмотр","Отразить горизонтально",{QKeySequence("H")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("H")[0].key(),QKeySequence("H")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    registry.add("QuickCanvas::MiniImageViewer.flipV","Мини просмотр","Отразить вертикально",{QKeySequence("V")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("V")[0].key(),QKeySequence("V")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    bool blocked=false;const auto input=QKeySequence(event->keyCombination());const auto translated=property("shortcutBypass").toBool()?input:registry.translate({"Мини просмотр"},input,&blocked);if(blocked){event->accept();return;}QKeyEvent mapped(event->type(),translated[0].key(),translated[0].keyboardModifiers());if(translated!=input)event=&mapped;
+
     if (event->key() == Qt::Key_Escape) {
         close();
     } else if (event->key() == Qt::Key_F8 || (event->key() == Qt::Key_T && event->modifiers() & Qt::ControlModifier)) {

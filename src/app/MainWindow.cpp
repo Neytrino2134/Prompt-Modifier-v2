@@ -1,3 +1,5 @@
+#include "ShortcutCatalog.h"
+#include "ShortcutRegistry.h"
 #include "services/StoragePaths.h"
 #include "MainWindow.h"
 #include "ClipboardHub.h"
@@ -80,6 +82,11 @@ MainWindow::MainWindow(QWidget *parent, const QString& sessionPath) : QMainWindo
 
     setupUI();
     createMenus();
+    UI::ShortcutRegistry::instance().install();
+    UI::registerPixFlowShortcutCatalog();
+    {QuickCanvas::CaptureOverlayWidget shortcutCatalog(this);}
+    UI::ShortcutRegistry::instance().discover(this);
+    UI::ShortcutRegistry::instance().add("app.favorites","Общие","Quick Favorites",{QKeySequence("Q")});
     applyDarkTheme();
 
     m_clipboardHistory=new Services::ClipboardHistory(m_testSessionDirectory?m_testSessionDirectory->filePath("ClipboardHub"):QString(),!m_testSessionDirectory,this);
@@ -133,17 +140,9 @@ MainWindow::MainWindow(QWidget *parent, const QString& sessionPath) : QMainWindo
     connect(&m_autosaveTimer, &QTimer::timeout, this, &MainWindow::onAutosaveTick);
     reloadAutosaveSettings();
 
-#ifdef _WIN32
-    if (!qApp->arguments().contains("--smoke-test")) {
-        m_clipboardHotkeyRegistered=RegisterHotKey(reinterpret_cast<HWND>(winId()),ClipboardHotkeyId,MOD_ALT|MOD_SHIFT|MOD_NOREPEAT,'V');
-        if(!m_clipboardHotkeyRegistered)statusBar()->showMessage("Alt + Shift + V занят другим приложением. HUB доступен в заголовке и трее.",10000);
-        m_captureHotkeyRegistered=RegisterHotKey(reinterpret_cast<HWND>(winId()),CaptureHotkeyId,MOD_CONTROL|MOD_NOREPEAT,VK_SNAPSHOT);
-        if (!m_captureHotkeyRegistered) {
-            qWarning("Cannot register Ctrl+PrintScreen: Windows error %lu", GetLastError());
-            statusBar()->showMessage("Ctrl + Print Screen занят другим приложением. Скриншот доступен кнопкой в заголовке.",10000);
-        }
-    }
-#endif
+    auto& shortcuts=UI::ShortcutRegistry::instance();
+    shortcuts.add("global.clipboard","Windows","Clipboard HUB",{QKeySequence("Alt+Shift+V")},this,[this]{showClipboardHub();},true);
+    shortcuts.add("global.capture","Windows","Скриншот области",{QKeySequence("Ctrl+Print")},this,[this]{startRegionScreenshot();},true);
     updateStatusInfo();
 }
 

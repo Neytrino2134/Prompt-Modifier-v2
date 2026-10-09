@@ -4,6 +4,8 @@
 #include <QEnterEvent>
 #include <QPushButton>
 #include <QScreen>
+#include <QTimer>
+#include <QEventLoop>
 #include <iostream>
 #include <stdexcept>
 
@@ -36,8 +38,9 @@ int main(int argc, char** argv) {
         const auto hover = [&] {
             QEnterEvent enter(QPointF(5, 5), QPointF(5, 5), button.mapToGlobal(QPoint(5, 5)));
             QApplication::sendEvent(&button, &enter);
-            check(tip->isVisible() && tip->windowOpacity() > 0.9,
-                  "Hover must show a fully visible tooltip synchronously");
+            check(tip->isVisible(), "Hover starts showing tooltip synchronously");
+            QEventLoop loop;QTimer::singleShot(110,&loop,&QEventLoop::quit);loop.exec();
+            check(tip->windowOpacity()>0.9,"Tooltip completes short fade in");
         };
         panel.setProperty("tooltipPlacement", "Top");
         hover();

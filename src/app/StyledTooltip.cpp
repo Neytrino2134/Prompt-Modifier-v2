@@ -1,3 +1,5 @@
+#include <QMenu>
+#include "ShortcutRegistry.h"
 #include "StyledTooltip.h"
 #include "app/Application.h"
 #include <QApplication>
@@ -196,6 +198,7 @@ void StyledTooltip::showTooltip(
         d = description;
     }
 
+    if(!s.isEmpty())s=ShortcutRegistry::instance().shortcutForDefault("Холст",s);
     // Keep a stationary tooltip, but move it when an identical label has a new anchor.
     if (!inst->m_targetWidget && inst->m_targetAnchor == globalPos &&
         inst->m_targetPlacement == placement && inst->isVisible() && !inst->m_isFadingOut &&
@@ -234,6 +237,8 @@ void StyledTooltip::showForWidget(
         s = shortcut;
         d = description;
     }
+
+    s = ShortcutRegistry::instance().tooltipShortcut(widget,s);
 
     // If currently showing for this widget and identical content, keep showing smoothly without restart
     if (inst->m_targetWidget == widget && inst->m_targetPlacement == placement && inst->isVisible() && !inst->m_isFadingOut &&
@@ -321,13 +326,16 @@ void StyledTooltip::display(
     move(targetPos);
 
     if (!isVisible()) {
-        setWindowOpacity(0.98);
+        setWindowOpacity(0.0);
         QWidget::show();
         QWidget::raise();
     }
 
     m_fadeAnim->stop();
-    setWindowOpacity(0.98);
+    m_fadeAnim->setDuration(85);
+    m_fadeAnim->setStartValue(windowOpacity());
+    m_fadeAnim->setEndValue(0.98);
+    m_fadeAnim->start();
 
     m_autoDismissTimer.start(8000);
 }
@@ -341,7 +349,7 @@ void StyledTooltip::dismiss() {
 
     m_isFadingOut = true;
     m_fadeAnim->stop();
-    m_fadeAnim->setDuration(90);
+    m_fadeAnim->setDuration(65);
     m_fadeAnim->setStartValue(windowOpacity());
     m_fadeAnim->setEndValue(0.0);
     m_fadeAnim->start();
@@ -435,6 +443,12 @@ bool StyledTooltip::eventFilter(QObject* watched, QEvent* event) {
         return QObject::eventFilter(watched, event);
     }
 
+    if(auto* menu=qobject_cast<QMenu*>(widget);menu && event->type()==QEvent::MouseMove) {
+        auto* mouse=static_cast<QMouseEvent*>(event);if(auto* action=menu->actionAt(mouse->position().toPoint());action && !action->isSeparator()) {
+            const auto id=action->property("shortcutCommand").toString();
+            if(const auto* command=ShortcutRegistry::instance().command(id))showTooltip(command->title,mouse->globalPosition().toPoint(),TooltipPlacement::Top,ShortcutRegistry::instance().badge(id));
+        }else dismiss();
+    }
     switch (event->type()) {
         case QEvent::Enter:
         case QEvent::ToolTip: {

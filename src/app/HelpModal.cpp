@@ -1,3 +1,4 @@
+#include "ShortcutRegistry.h"
 #include "DialogChrome.h"
 #include "HelpModal.h"
 #include <QHeaderView>
@@ -100,96 +101,7 @@ void HelpModal::addShortcutSection(QVBoxLayout* layout, const QString& title, co
 }
 
 QWidget* HelpModal::createShortcutsTab() {
-    auto scrollArea = new QScrollArea(this);
-    scrollArea->setWidgetResizable(true);
-    scrollArea->setStyleSheet("QScrollArea { border: none; background: transparent; }");
-
-    auto container = new QWidget();
-    auto layout = new QVBoxLayout(container);
-    layout->setContentsMargins(14, 10, 14, 14);
-    layout->setSpacing(2);
-
-    // 1. Tools & Modifier Switching
-    addShortcutSection(layout, "🛠️ Tools & Modifier Key Switching", {
-        { "Select & Move Tool", "V" },
-        { "Cutter Tool (Slice connection wires)", "C" },
-        { "Marquee Box Selection Tool", "S" },
-        { "Reroute Junction Tool", "R" },
-        { "Temporary Pan Canvas (Hand Tool)", "Hold Space / Hold Alt" },
-        { "Temporary Laser Cutter Tool", "Hold Ctrl + Alt" },
-        { "Additive Multi-Select / Marquee", "Hold Shift" },
-        { "Toggle Selection / Duplicate on Drag", "Hold Ctrl" },
-        { "Toggle Snap to Grid", "Shift + W" },
-        { "Toggle Connection Wire Style (Curved / Orthogonal)", "Shift + E" },
-        { "Group Selected Nodes / Gemini Chat", "G" },
-        { "Duplicate Selected Node", "D" },
-        { "Duplicate Node with Content", "Ctrl + D" },
-        { "Delete Selected Nodes / Wires", "Delete / Backspace / X" }
-    });
-
-    // 2. Windows & Overlays
-    addShortcutSection(layout, "🪟 Windows, Overlays & Navigation", {
-        { "Quick Search & Spawn Node Popover", "Space / Tab / Shift+A" },
-        { "Preset & Prompt Catalog Library", "Ctrl + Space / Ctrl + K" },
-        { "Reveal Main Menu Bar (Under Tabs)", "Alt" },
-        { "Close Active Canvas Tab", "Ctrl + W" },
-        { "Task Queue & Scheduler Drawer", "Ctrl + T" },
-        { "Generation History Timeline", "Ctrl + H" },
-        { "Toggle Fullscreen Mode", "Ctrl + F / F11" },
-        { "Toggle GPU Performance HUD Overlay", "F3" },
-        { "Help & Shortcuts Reference", "F1 / ?" },
-        { "Frame All / Frame Selection", "F" },
-        { "Reset Zoom (100%)", "Ctrl + 0" },
-        { "Hide / Show Selected Node Panels", "H" },
-        { "Undo / Redo", "Ctrl + Z / Ctrl + Y" },
-        { "Select All / Deselect All", "Ctrl + A / Alt + A" },
-        { "Save Project / Open Project", "Ctrl + S / Ctrl + O" }
-    });
-
-    // 3. Alignment
-    addShortcutSection(layout, "📐 Node Alignment (When 2+ Nodes Selected)", {
-        { "Align Left", "F" },
-        { "Align Center Horizontal (X)", "E" },
-        { "Align Right", "R" },
-        { "Align Top", "T" },
-        { "Align Center Vertical (Y)", "D" },
-        { "Align Bottom", "B" },
-        { "Distribute Horizontally", "Ctrl + D" },
-        { "Distribute Vertically", "Ctrl + E" }
-    });
-
-    // 4. Node Creation Hotkeys
-    addShortcutSection(layout, "⚡ Direct Node Spawning Hotkeys (Single Keys)", {
-        { "Text Input Node", "T" },
-        { "Image Viewer Node", "W" },
-        { "Image Input Node", "I" },
-        { "Prompt Processor (Enhancer) Node", "P" },
-        { "Image Output (Imagen 3) Node", "O" },
-        { "Prompt Analyzer Node", "A" },
-        { "Media Viewer Node", "M" },
-        { "Translator Node", "L" },
-        { "Sticky Markdown Note", "N" },
-        { "Prompt Sequence Editor", "Q" },
-        { "Video Timeline Editor", "E" },
-        { "Quick Slot Preset Spawning", "1 - 8" }
-    });
-
-    addShortcutSection(layout, "✨ Direct Node Spawning Hotkeys (Shift / Ctrl+Shift)", {
-        { "AI Image Editor (Inpainting / Dual-Slot)", "Shift + I" },
-        { "Image Analyzer (Vision AI)", "Shift + A" },
-        { "Character Generator (Consistent Multi-Angle)", "Shift + C" },
-        { "Data Reader (JSON / CSV)", "Shift + R" },
-        { "Script / Screenplay Viewer", "Shift + V" },
-        { "Storyboard Sequence Generator", "Shift + Q" },
-        { "3D Mesh Generator (Tripo3D)", "Shift + T" },
-        { "Video Prompt Processor (Director)", "Shift + P" },
-        { "Video Output Player", "Shift + O" },
-        { "Character Studio Card", "Ctrl + Shift + C" },
-        { "Character Analyzer", "Ctrl + Shift + A" }
-    });
-
-    scrollArea->setWidget(container);
-    return scrollArea;
+    return ShortcutRegistry::instance().createEditor(this,true);
 }
 
 QWidget* HelpModal::createLinksTab() {

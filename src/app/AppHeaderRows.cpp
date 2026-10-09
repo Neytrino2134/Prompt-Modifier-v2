@@ -1,3 +1,4 @@
+#include "ShortcutRegistry.h"
 #include "NotificationPreferences.h"
 #include <QSignalBlocker>
 #include "HeaderActionRow.h"
@@ -81,7 +82,7 @@ void AppHeader::createRow1Titlebar() {
     m_helpBtn = new QPushButton(m_row1Widget);
     m_helpBtn->setFixedSize(40, 40);
     m_helpBtn->setIcon(VectorIcons::get(IconType::HelpQuestion, 24, "#94a3b8", "#ffffff", "#00d2ff"));
-    m_helpBtn->setToolTip("Help & Shortcuts");
+    m_helpBtn->setToolTip("Help & Shortcuts (F1)");
     connect(m_helpBtn, &QPushButton::clicked, this, &AppHeader::helpRequested);
     layout->addWidget(m_helpBtn);
 
@@ -97,7 +98,7 @@ void AppHeader::createRow1Titlebar() {
     m_settingsBtn->setObjectName("settingsButton");
     m_settingsBtn->setFixedSize(40, 40);
     m_settingsBtn->setIcon(VectorIcons::get(IconType::SettingsGear, 24, "#94a3b8", "#ffffff", "#00d2ff"));
-    m_settingsBtn->setToolTip("Settings (Ctrl + K)");
+    m_settingsBtn->setToolTip("Settings");
     connect(m_settingsBtn, &QPushButton::clicked, this, &AppHeader::settingsRequested);
     layout->addWidget(m_settingsBtn);
 
@@ -116,11 +117,11 @@ void AppHeader::createRow1Titlebar() {
     captureBtn->setMinimumWidth(152);
     captureBtn->setCursor(Qt::PointingHandCursor);
     captureBtn->setIcon(VectorIcons::get(IconType::Camera, 24, "#94a3b8", "#ffffff", "#00d2ff"));
-    captureBtn->setToolTip("Скриншот области → Image Viewer + буфер обмена (Ctrl + Print Screen)");
+    captureBtn->setToolTip("Скриншот области → Image Viewer + буфер обмена");ShortcutRegistry::instance().bindWidget(captureBtn,"global.capture");
     connect(captureBtn, &QPushButton::clicked, this, &AppHeader::screenCaptureRequested);
     layout->addWidget(captureBtn);
     auto* clipboardBtn=new QPushButton(m_row1Widget);clipboardBtn->setObjectName("clipboardHubButton");
-    Design::iconButton(clipboardBtn,IconType::Copy);clipboardBtn->setToolTip("Clipboard HUB (Alt + Shift + V)");
+    Design::iconButton(clipboardBtn,IconType::Copy);clipboardBtn->setToolTip("Clipboard HUB");ShortcutRegistry::instance().bindWidget(clipboardBtn,"global.clipboard");
     connect(clipboardBtn,&QPushButton::clicked,this,&AppHeader::clipboardHubRequested);layout->addWidget(clipboardBtn);
 
 
@@ -168,7 +169,7 @@ void AppHeader::createRow1Titlebar() {
     m_historyBtn = new QPushButton(m_row1Widget);
     m_historyBtn->setFixedSize(40, 40);
     m_historyBtn->setIcon(VectorIcons::get(IconType::HistoryClock, 24, "#94a3b8", "#ffffff", "#ffffff"));
-    m_historyBtn->setToolTip("Generation History & Statistics");
+    m_historyBtn->setToolTip("Generation History & Statistics (Ctrl+H)");
     connect(m_historyBtn, &QPushButton::clicked, this, &AppHeader::historyRequested);
 
 

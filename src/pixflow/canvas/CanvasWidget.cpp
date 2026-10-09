@@ -1,3 +1,4 @@
+#include "app/ShortcutRegistry.h"
 #include "CanvasWidget.h"
 #include "../layers/BitmapLayer.h"
 #include "../hotkeys/QuickFavoritesPopup.h"
@@ -274,11 +275,13 @@ void CanvasWidget::wheelEvent(QWheelEvent* event) {
 }
 
 void CanvasWidget::keyPressEvent(QKeyEvent* event) {
+    bool blocked=false;const auto input=QKeySequence(event->keyCombination());const auto translated=UI::ShortcutRegistry::instance().translate({"PixFlow: Вид"},input,&blocked);if(blocked){event->accept();return;}QKeyEvent mapped(event->type(),translated[0].key(),translated[0].keyboardModifiers());if(translated!=input)event=&mapped;
+
     if (event->key() == Qt::Key_Space && !event->isAutoRepeat()) {
         m_spacePressed = true;
         updateCursor();
-    } else if (event->key() == Qt::Key_Q && event->modifiers() == Qt::NoModifier) {
-        QuickFavoritesPopup::showAtCursor(this);
+    } else if (UI::ShortcutRegistry::instance().matches("app.favorites",event)) {
+        UI::ShortcutRegistry::instance().showFavorites(this,QCursor::pos());
         event->accept();
         return;
     } else if (event->key() == Qt::Key_1 && event->modifiers() == Qt::NoModifier) {

@@ -1,3 +1,4 @@
+#include "app/ShortcutRegistry.h"
 #include "MaskPaintCanvasSupport.h"
 
 namespace UI {
@@ -330,6 +331,15 @@ void MaskPaintCanvas::wheelEvent(QWheelEvent *event) {
 }
 
 void MaskPaintCanvas::keyPressEvent(QKeyEvent *event) {
+    auto& registry=UI::ShortcutRegistry::instance();
+    registry.add("UI::MaskPaintCanvas.cancel","Маска","Отменить жест",{QKeySequence("Esc")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("Esc")[0].key(),QKeySequence("Esc")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    registry.add("UI::MaskPaintCanvas.undo","Маска","Отменить",{QKeySequence("Ctrl+Z")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("Ctrl+Z")[0].key(),QKeySequence("Ctrl+Z")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    registry.add("UI::MaskPaintCanvas.redo","Маска","Повторить",{QKeySequence("Ctrl+Y"),QKeySequence("Ctrl+Shift+Z")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("Ctrl+Y")[0].key(),QKeySequence("Ctrl+Y")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    registry.add("UI::MaskPaintCanvas.smaller","Маска","Уменьшить кисть",{QKeySequence("[")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("[")[0].key(),QKeySequence("[")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    registry.add("UI::MaskPaintCanvas.larger","Маска","Увеличить кисть",{QKeySequence("]")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("]")[0].key(),QKeySequence("]")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    registry.add("UI::MaskPaintCanvas.fit","Маска","Вписать",{QKeySequence("F")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("F")[0].key(),QKeySequence("F")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    bool blocked=false;const auto input=QKeySequence(event->keyCombination());const auto translated=property("shortcutBypass").toBool()?input:registry.translate({"Маска"},input,&blocked);if(blocked){event->accept();return;}QKeyEvent mapped(event->type(),translated[0].key(),translated[0].keyboardModifiers());if(translated!=input)event=&mapped;
+
     if (event->key() == Qt::Key_Escape && (m_isDrawing || m_isPanning || m_isTransforming)) {
         finishGesture(true);
         event->accept();

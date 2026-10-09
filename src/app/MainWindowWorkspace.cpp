@@ -356,7 +356,7 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         if(!glow || !icons || icons->count()!=2)return fail("Live appearance controls missing.");
         preferences.findChild<QTabWidget*>()->setCurrentIndex(1);preferences.show();glow->setChecked(true);settleFrames(20);
         auto* categories=preferences.findChild<QListWidget*>("settingsCategoryList");
-        if(!categories || categories->count()!=7 || categories->currentRow()!=1)return fail("Settings sidebar did not synchronize with Appearance.");
+        if(!categories || categories->count()!=8 || categories->currentRow()!=1)return fail("Settings sidebar did not synchronize with Appearance.");
         auto* themeCards=preferences.findChild<QWidget*>("themeComboCards");
         if(!themeCards || themeCards->findChildren<QPushButton*>().size()!=7)return fail("Theme option cards missing.");
         auto* sourceTheme=preferences.findChild<QComboBox*>("themeCombo");

@@ -1,0 +1,178 @@
+#include "ShortcutRegistry.h"
+#include <QApplication>
+#include <QWidget>
+#include <QAbstractButton>
+#include <QMenu>
+#include <QMenuBar>
+#include <QShortcut>
+#include <QKeyEvent>
+#include <QContextMenuEvent>
+#include <QMouseEvent>
+#include <QLineEdit>
+#include <QPlainTextEdit>
+#include <QTextEdit>
+#include <QKeySequenceEdit>
+#include <QTableWidget>
+#include <QHeaderView>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QPushButton>
+#include <QComboBox>
+#include <QCheckBox>
+#include <QLabel>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QMessageBox>
+#include <QInputDialog>
+#include <QSettings>
+#include <QTimer>
+#include <QRegularExpression>
+#include <QJsonObject>
+#include <QJsonArray>
+#include <QJsonDocument>
+#ifdef _WIN32
+#include <windows.h>
+#endif
+namespace UI {
+namespace {
+QString clean(QString text){text.remove('&');text.remove(QRegularExpression("\\s*\\([^)]*\\)\\s*$"));return text.trimmed();}
+QStringList serialized(const QList<QKeySequence>& keys){QStringList result;for(const auto& key:keys)if(!key.isEmpty())result<<key.toString(QKeySequence::PortableText);return result;}
+QList<QKeySequence> sequences(const QStringList& values){QList<QKeySequence> result;for(const auto& v:values){QKeySequence key(v,QKeySequence::PortableText);if(!key.isEmpty()&&!result.contains(key))result<<key;}return result;}
+bool editorObject(QObject* object){for(auto* p=object;p;p=p->parent())if(p->property("shortcutEditor").toBool())return true;return false;}
+QWidget* contextWindow(QObject* object){auto* w=qobject_cast<QWidget*>(object);if(!w && object)w=qobject_cast<QWidget*>(object->parent());while(w && qobject_cast<QMenu*>(w) && w->parentWidget())w=w->parentWidget();return w?w->window():nullptr;}
+bool typing(QWidget* w){return qobject_cast<QLineEdit*>(w)||qobject_cast<QTextEdit*>(w)||qobject_cast<QPlainTextEdit*>(w)||qobject_cast<QKeySequenceEdit*>(w);}
+}
+ShortcutRegistry& ShortcutRegistry::instance(){static auto* registry=new ShortcutRegistry;return *registry;}
+ShortcutRegistry::ShortcutRegistry():QObject(qApp){}
+void ShortcutRegistry::install(){if(m_installed)return;add("app.favorites","Общие","Quick Favorites",{QKeySequence("Q")});m_installed=true;qApp->installEventFilter(this);qApp->installNativeEventFilter(this);}
+const ShortcutCommand* ShortcutRegistry::command(const QString& id)const{auto it=m_commands.constFind(id);return it==m_commands.cend()?nullptr:&it.value();}
+void ShortcutRegistry::add(const QString& id,const QString& category,const QString& title,const QList<QKeySequence>& defaults,QObject* owner,std::function<void()> run,bool global){
+    if(!m_commands.contains(id)){
+        ShortcutCommand c;c.id=id;c.category=category;c.title=clean(title);c.defaults=defaults;c.keys=defaults;c.global=global;
+        QSettings s("PromptModifier2","PromptModifierApp");const QString path="shortcuts/bindings/"+id;
+        if(s.contains(path))c.keys=sequences(s.value(path).toStringList());c.favorite=s.value("shortcuts/favorites/"+id,false).toBool();m_commands.insert(id,c);
+    }
+    if(owner && run){auto& targets=m_commands[id].targets;for(auto it=targets.begin();it!=targets.end();)if(!it->owner || it->owner==owner)it=targets.erase(it);else ++it;targets.append({owner,std::move(run)});}
+    apply(id);
+}
+void ShortcutRegistry::bind(QAction* action,const QString& id,const QString& category){
+    if(!action || action->isSeparator())return;
+    const bool first=!action->property("shortcutCommand").isValid();
+    if(first && category=="App::MainWindow" && action->shortcut()==QKeySequence("F12"))action->setShortcuts({QKeySequence("F12"),QKeySequence("Ctrl+`")});
+    QString unified=id;
+    if(category=="App::MainWindow"&&!action->shortcut().isEmpty())for(const auto& c:m_commands)if(c.category=="Холст"&&c.defaults.contains(action->shortcut())){unified=c.id;break;}
+    action->setProperty("shortcutCommand",unified);
+    if(first){add(unified,category,action->text(),action->shortcuts(),action,[guard=QPointer<QAction>(action)]{if(guard&&guard->isEnabled()){if(guard->menu())guard->menu()->popup(QCursor::pos());else guard->trigger();}});m_actions[unified].append(action);}
+    apply(unified);
+}
+void ShortcutRegistry::bindWidget(QWidget* widget,const QString& id){if(widget)widget->setProperty("shortcutCommand",id);}
+void ShortcutRegistry::apply(const QString& id){
+    auto& c=m_commands[id];for(auto a:m_actions.value(id))if(a){a->setShortcuts(c.keys);a->setToolTip(c.title+(badge(id).isEmpty()?QString():" ["+badge(id)+"]"));}
+#ifdef _WIN32
+    for(auto it=m_nativeKeys.begin();it!=m_nativeKeys.end();)if(it.value()==id){UnregisterHotKey(nullptr,it.key());it=m_nativeKeys.erase(it);}else ++it;
+    c.error.clear();
+    if(c.global&&!qApp->arguments().contains("--smoke-test"))for(const auto& key:c.keys){
+        if(key.count()!=1){c.error="Глобальная клавиша должна быть одним сочетанием";continue;}
+        const auto combination=key[0];const auto mods=combination.keyboardModifiers();int vk=combination.key();
+        if(vk>=Qt::Key_F1&&vk<=Qt::Key_F24)vk=VK_F1+vk-Qt::Key_F1;
+        else if(vk==Qt::Key_Print)vk=VK_SNAPSHOT;
+        else if(vk==Qt::Key_Space)vk=VK_SPACE;
+        else if(vk==Qt::Key_Escape)vk=VK_ESCAPE;
+        else if(vk==Qt::Key_Return)vk=VK_RETURN;
+        else if(vk==Qt::Key_Tab)vk=VK_TAB;
+        else if(vk<32||vk>126){c.error="Эта клавиша не поддерживается глобально";continue;}
+        const UINT flags=MOD_NOREPEAT|((mods&Qt::ControlModifier)?MOD_CONTROL:0)|((mods&Qt::AltModifier)?MOD_ALT:0)|((mods&Qt::ShiftModifier)?MOD_SHIFT:0)|((mods&Qt::MetaModifier)?MOD_WIN:0);
+        const int nativeId=m_nextNativeId++;if(RegisterHotKey(nullptr,nativeId,flags,vk))m_nativeKeys[nativeId]=id;else c.error="Сочетание занято Windows или другим приложением";
+    }
+#endif
+}
+QString ShortcutRegistry::badge(const QString& id)const{QStringList values;if(const auto* c=command(id))for(const auto& key:c->keys)values<<key.toString(QKeySequence::NativeText);return values.join(" / ");}
+bool ShortcutRegistry::matches(const QString& id,const QKeyEvent* event)const{const auto* c=command(id);return c&&c->keys.contains(QKeySequence(event->keyCombination()));}
+QKeySequence ShortcutRegistry::translate(const QStringList& scopes,const QKeySequence& input,bool* blocked)const{
+    if(blocked)*blocked=false;
+    for(const auto& scope:scopes)for(const auto& c:m_commands)if(c.category==scope&&c.keys.contains(input)&&!c.defaults.isEmpty())return c.defaults.first();
+    for(const auto& scope:scopes)for(const auto& c:m_commands)if(c.category==scope&&c.defaults.contains(input)&&!c.keys.contains(input)){if(blocked)*blocked=true;return {};}
+    return input;
+}
+QString ShortcutRegistry::shortcutForDefault(const QString& scope,const QString& value)const{QKeySequence original(value);for(const auto& c:m_commands)if(c.category==scope&&c.defaults.contains(original))return badge(c.id);return value;}
+QString ShortcutRegistry::tooltipShortcut(QWidget* widget,const QString& raw)const{
+    if(widget && widget->property("shortcutCommand").isValid())return badge(widget->property("shortcutCommand").toString());
+    return raw;
+}
+bool ShortcutRegistry::setKeys(const QString& id,const QList<QKeySequence>& keys,QString* error){
+    if(!m_commands.contains(id))return false;auto& c=m_commands[id];
+    QList<QKeySequence> unique;for(const auto& key:keys)if(!key.isEmpty()&&!unique.contains(key))unique<<key;
+    if(c.global)for(const auto& key:unique)if(key.count()!=1){if(error)*error="Глобальные клавиши не поддерживают последовательности";return false;}
+    for(const auto& other:m_commands)if(other.id!=id&&(other.category==c.category||(other.category.startsWith("PixFlow:")&&c.category.startsWith("PixFlow:"))||(QStringList{"Холст","App::MainWindow","Общие","Windows"}.contains(other.category)&&QStringList{"Холст","App::MainWindow","Общие","Windows"}.contains(c.category))))for(const auto& key:unique)if(other.keys.contains(key)){if(error)*error="Сочетание уже назначено: "+other.title;return false;}
+    c.keys=unique;QSettings("PromptModifier2","PromptModifierApp").setValue("shortcuts/bindings/"+id,serialized(unique));apply(id);emit changed();return true;
+}
+void ShortcutRegistry::setFavorite(const QString& id,bool on){if(!m_commands.contains(id))return;m_commands[id].favorite=on;QSettings("PromptModifier2","PromptModifierApp").setValue("shortcuts/favorites/"+id,on);emit changed();}
+void ShortcutRegistry::reset(){QSettings s("PromptModifier2","PromptModifierApp");s.remove("shortcuts/bindings");s.remove("shortcuts/favorites");for(auto& c:m_commands){c.keys=c.defaults;c.favorite=false;apply(c.id);}emit changed();}
+QStringList ShortcutRegistry::presets()const{QSettings s("PromptModifier2","PromptModifierApp");s.beginGroup("shortcuts/presets");return s.childKeys();}
+void ShortcutRegistry::savePreset(const QString& name){if(name.trimmed().isEmpty())return;QJsonObject root;QSettings stored("PromptModifier2","PromptModifierApp");stored.beginGroup("shortcuts/bindings");const auto storedIds=stored.allKeys();for(const auto& id:storedIds){QJsonArray values;for(const auto& value:stored.value(id).toStringList())values.append(value);QSettings favorites("PromptModifier2","PromptModifierApp");root[id]=QJsonObject{{"keys",values},{"favorite",favorites.value("shortcuts/favorites/"+id,false).toBool()}};}stored.endGroup();for(const auto& c:m_commands){QJsonArray values;for(const auto& v:serialized(c.keys))values.append(v);root[c.id]=QJsonObject{{"keys",values},{"favorite",c.favorite}};}QSettings("PromptModifier2","PromptModifierApp").setValue("shortcuts/presets/"+name,QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Compact)));emit changed();}
+void ShortcutRegistry::loadPreset(const QString& name){QSettings s("PromptModifier2","PromptModifierApp");const auto root=QJsonDocument::fromJson(s.value("shortcuts/presets/"+name).toString().toUtf8()).object();if(root.isEmpty())return;s.remove("shortcuts/bindings");s.remove("shortcuts/favorites");for(auto it=root.begin();it!=root.end();++it){const auto obj=it.value().toObject();QStringList values;for(const auto& value:obj["keys"].toArray())values<<value.toString();s.setValue("shortcuts/bindings/"+it.key(),values);s.setValue("shortcuts/favorites/"+it.key(),obj["favorite"].toBool());}for(auto& c:m_commands){const auto obj=root[c.id].toObject();QStringList keys;for(const auto& v:obj["keys"].toArray())keys<<v.toString();c.keys=root.contains(c.id)?sequences(keys):c.defaults;c.favorite=obj["favorite"].toBool();s.setValue("shortcuts/bindings/"+c.id,serialized(c.keys));s.setValue("shortcuts/favorites/"+c.id,c.favorite);apply(c.id);}emit changed();}
+void ShortcutRegistry::invoke(const QString& id,QWidget* context){const auto* c=command(id);if(!c)return;auto targets=c->targets;for(auto it=targets.crbegin();it!=targets.crend();++it)if(it->owner){auto* w=qobject_cast<QWidget*>(it->owner.data());if(!w)w=qobject_cast<QWidget*>(it->owner->parent());if(c->global||!context||!w||contextWindow(it->owner)==contextWindow(context)){it->run();return;}}}
+void ShortcutRegistry::showFavorites(QWidget* context,const QPoint& position){auto* menu=new QMenu(context);menu->setAttribute(Qt::WA_DeleteOnClose);menu->setProperty("shortcutEditor",true);for(const auto& c:m_commands)if(c.favorite){auto* action=menu->addAction(c.title+(badge(c.id).isEmpty()?QString():"\t"+badge(c.id)));bool available=false;for(const auto& t:c.targets)if(t.owner){auto* w=qobject_cast<QWidget*>(t.owner.data());if(!w)w=qobject_cast<QWidget*>(t.owner->parent());if(!w||!context||contextWindow(t.owner)==contextWindow(context))available=true;}action->setEnabled(available);connect(action,&QAction::triggered,menu,[this,id=c.id,context]{invoke(id,context);});}if(menu->actions().isEmpty()){auto* a=menu->addAction("Добавьте команды через правый клик");a->setEnabled(false);}menu->popup(position);}
+void ShortcutRegistry::assign(const QString& id,QWidget* parent){
+    const auto* c=command(id);if(!c)return;QDialog dialog(parent);dialog.setProperty("shortcutEditor",true);dialog.setWindowTitle("Назначить горячие клавиши — "+c->title);auto* layout=new QVBoxLayout(&dialog);layout->addWidget(new QLabel(c->title));QList<QKeySequenceEdit*> edits;for(int i=0;i<3;++i){auto* e=new QKeySequenceEdit(c->keys.value(i),&dialog);e->setMaximumSequenceLength(1);layout->addWidget(e);edits<<e;}auto* error=new QLabel;error->setStyleSheet("color:#ff7777");layout->addWidget(error);auto* buttons=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel|QDialogButtonBox::Reset);layout->addWidget(buttons);connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);connect(buttons->button(QDialogButtonBox::Reset),&QPushButton::clicked,&dialog,[=]{for(int i=0;i<edits.size();++i)edits[i]->setKeySequence(c->defaults.value(i));});connect(buttons,&QDialogButtonBox::accepted,&dialog,[&]{QList<QKeySequence> keys;for(auto* e:edits)keys<<e->keySequence();QString message;if(setKeys(id,keys,&message))dialog.accept();else error->setText(message);});dialog.exec();
+}
+void ShortcutRegistry::contextMenu(const QString& id,QWidget* widget,const QPoint& position){const auto* c=command(id);if(!c)return;QMenu menu(widget);menu.setProperty("shortcutEditor",true);menu.addAction("Назначить горячие клавиши…",[this,id,widget]{assign(id,widget);});menu.addAction(c->favorite?"Убрать из Quick Favorites":"Добавить в Quick Favorites",[this,id,on=!c->favorite]{setFavorite(id,on);});menu.exec(position);}
+QString ShortcutRegistry::widgetId(QWidget* widget)const{QString path=QString::fromLatin1(widget->window()->metaObject()->className());QString label=widget->objectName();if(label.isEmpty()){auto* b=qobject_cast<QAbstractButton*>(widget);label=b?b->text():QString();if(label.isEmpty())label=widget->toolTip().section('\n',0,0);}return "button/"+path+"/"+clean(label);}
+void ShortcutRegistry::discover(QWidget* root){
+    if(!root||editorObject(root))return;
+    const QString scope=QString::fromLatin1(contextWindow(root)->metaObject()->className());
+    const QString legacyPrefix=QString::fromLatin1(root->metaObject()->className())+".";
+    const auto ids=m_commands.keys();for(const auto& id:ids)if(id.startsWith(legacyPrefix)&&!m_commands[id].defaults.isEmpty()) {
+        const auto original=m_commands[id].defaults.first();add(id,m_commands[id].category,m_commands[id].title,m_commands[id].defaults,root,[guard=QPointer<QWidget>(root),original]{if(!guard)return;guard->setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,original[0].key(),original[0].keyboardModifiers());QApplication::sendEvent(guard,&key);guard->setProperty("shortcutBypass",false);});
+    }
+
+    QList<QMenu*> menus=root->findChildren<QMenu*>();if(auto* menu=qobject_cast<QMenu*>(root))menus.prepend(menu);
+    for(auto* menu:menus){if(editorObject(menu))continue;QString path=clean(menu->title());for(auto* p=menu->parent();p;p=p->parent())if(auto* pm=qobject_cast<QMenu*>(p))path=clean(pm->title())+"/"+path;for(auto* action:menu->actions())if(!action->isSeparator()&&!action->property("shortcutCommand").isValid())bind(action,"menu/"+scope+"/"+path+"/"+clean(action->text()),scope);}
+    for(auto* button:root->findChildren<QAbstractButton*>()){
+        if(editorObject(button)||button->property("shortcutCommand").isValid())continue;
+        const auto id=widgetId(button);QString title=clean(button->toolTip().section('\n',0,0));if(title.isEmpty())title=clean(button->text());if(title.isEmpty())title=button->objectName();if(title.isEmpty())continue;
+        QString shared;
+        const auto match=QRegularExpression("[\\(\\[]([^()\\[\\]]*)[\\)\\]]").match(button->toolTip());
+        if(match.hasMatch()){const auto shortcutText=match.captured(1).split('/').first().trimmed();const QKeySequence hint(shortcutText);for(const auto& c:m_commands)if(!hint.isEmpty()&&c.defaults.contains(hint)&&((scope=="App::MainWindow"&&(c.category=="Холст"||c.category==scope||c.category=="Windows"))||c.category==scope)){shared=c.id;break;}}
+        if(!shared.isEmpty()){bindWidget(button,shared);continue;}
+        add(id,scope,title,{},button,[guard=QPointer<QAbstractButton>(button)]{if(guard&&guard->isEnabled()){if(auto* menuButton=qobject_cast<QPushButton*>(guard.data());menuButton && menuButton->menu())menuButton->showMenu();else guard->click();}});bindWidget(button,id);
+    }
+}
+bool ShortcutRegistry::eventFilter(QObject* object,QEvent* event){
+    auto* widget=qobject_cast<QWidget*>(object);if(!widget||editorObject(widget))return false;
+    if(event->type()==QEvent::Show){QTimer::singleShot(0,widget,[this,guard=QPointer<QWidget>(widget)]{if(guard)discover(guard);});}
+    if(event->type()==QEvent::MouseButtonPress && static_cast<QMouseEvent*>(event)->button()==Qt::RightButton){
+        QString id=widget->property("shortcutCommand").toString();auto* mouse=static_cast<QMouseEvent*>(event);
+        if(auto* menu=qobject_cast<QMenu*>(widget)){if(auto* action=menu->actionAt(mouse->position().toPoint()))id=action->property("shortcutCommand").toString();}
+        if(auto* bar=qobject_cast<QMenuBar*>(widget)){if(auto* action=bar->actionAt(mouse->position().toPoint())){if(!action->property("shortcutCommand").isValid())bind(action,"menu/"+QString::fromLatin1(bar->window()->metaObject()->className())+"/"+clean(action->text()),QString::fromLatin1(bar->window()->metaObject()->className()));id=action->property("shortcutCommand").toString();}}
+        if(!id.isEmpty()){contextMenu(id,widget,mouse->globalPosition().toPoint());return true;}
+    }
+    if(event->type()==QEvent::ContextMenu&&!widget->property("shortcutCommand").toString().isEmpty())return true;
+    if((event->type()==QEvent::KeyPress||event->type()==QEvent::ShortcutOverride)&&!typing(widget)&&!widget->property("shortcutBypass").toBool()&&!widget->property("shortcutTextEditing").toBool()){
+        auto* key=static_cast<QKeyEvent*>(event);if(matches("app.favorites",key) && !widget->property("suppressQuickFavorites").toBool()){
+            key->accept();if(event->type()==QEvent::KeyPress)showFavorites(widget,QCursor::pos());return true;
+        }
+        for(const auto& c:m_commands)if(c.id.startsWith("button/")&&c.keys.contains(QKeySequence(key->keyCombination()))){for(const auto& t:c.targets)if(auto* owner=qobject_cast<QWidget*>(t.owner.data());owner&&owner->window()==widget->window()&&owner->isVisible()&&owner->isEnabled()){key->accept();if(event->type()==QEvent::KeyPress)t.run();return true;}}
+    }
+    return false;
+}
+bool ShortcutRegistry::nativeEventFilter(const QByteArray&,void* message,qintptr* result){
+#ifdef _WIN32
+    auto* msg=static_cast<MSG*>(message);if(msg->message==WM_HOTKEY&&m_nativeKeys.contains(int(msg->wParam))){const auto id=m_nativeKeys.value(int(msg->wParam));QTimer::singleShot(0,this,[this,id]{invoke(id,nullptr);});*result=0;return true;}
+#endif
+    return false;
+}
+QWidget* ShortcutRegistry::createEditor(QWidget* parent,bool readOnly){
+    auto* page=new QWidget(parent);page->setProperty("shortcutEditor",true);page->setObjectName("shortcutSettings");auto* layout=new QVBoxLayout(page);
+    auto* top=new QHBoxLayout;auto* search=new QLineEdit;search->setPlaceholderText("Поиск команды, категории или сочетания…");top->addWidget(search,1);
+    auto* favorites=new QCheckBox("Quick Favorites");top->addWidget(favorites);layout->addLayout(top);
+    auto* table=new QTableWidget(page);table->setObjectName("shortcutTable");table->setColumnCount(readOnly?3:6);table->setHorizontalHeaderLabels(readOnly?QStringList{"Категория","Команда","Сочетания"}:QStringList{"Категория","Команда","Основное","Дополнительное 1","Дополнительное 2","Избранное"});table->verticalHeader()->hide();table->setEditTriggers(QAbstractItemView::NoEditTriggers);table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);table->horizontalHeader()->setSectionResizeMode(1,QHeaderView::Stretch);layout->addWidget(table,1);
+    auto rebuild=[this,table,search,favorites,readOnly]{table->setRowCount(0);for(const auto& c:m_commands){if(favorites->isChecked()&&!c.favorite)continue;if(!(c.category+" "+c.title+" "+badge(c.id)).contains(search->text(),Qt::CaseInsensitive))continue;const int row=table->rowCount();table->insertRow(row);table->setItem(row,0,new QTableWidgetItem(c.category.contains("::")?QString("Окна и панели"):c.category));auto* title=new QTableWidgetItem(c.title);title->setToolTip(c.error.isEmpty()?c.id:c.error);table->setItem(row,1,title);if(readOnly){table->setItem(row,2,new QTableWidgetItem(badge(c.id)));continue;}
+        for(int col=0;col<3;++col){auto* edit=new QKeySequenceEdit(c.keys.value(col),table);edit->setMaximumSequenceLength(1);table->setCellWidget(row,col+2,edit);connect(edit,&QKeySequenceEdit::editingFinished,table,[this,id=c.id,col,edit]{auto* current=command(id);if(!current)return;auto keys=current->keys;while(keys.size()<=col)keys.append(QKeySequence());keys[col]=edit->keySequence();QString error;if(!setKeys(id,keys,&error)){edit->setKeySequence(current->keys.value(col));QMessageBox::warning(edit,"Конфликт горячих клавиш",error);}});}
+        auto* favorite=new QCheckBox(table);favorite->setChecked(c.favorite);table->setCellWidget(row,5,favorite);connect(favorite,&QCheckBox::toggled,table,[this,id=c.id](bool on){setFavorite(id,on);});
+    }};
+    connect(search,&QLineEdit::textChanged,page,[rebuild]{rebuild();});connect(favorites,&QCheckBox::toggled,page,[rebuild]{rebuild();});connect(this,&ShortcutRegistry::changed,page,[page,rebuild]{QTimer::singleShot(0,page,rebuild);});
+    if(!readOnly){auto* bottom=new QHBoxLayout;auto* presetsCombo=new QComboBox;presetsCombo->addItems(presets());bottom->addWidget(new QLabel("Пресеты"));bottom->addWidget(presetsCombo,1);auto* save=new QPushButton("Сохранить пресет…");auto* load=new QPushButton("Применить");auto* resetButton=new QPushButton("Сбросить всё");bottom->addWidget(save);bottom->addWidget(load);bottom->addWidget(resetButton);layout->addLayout(bottom);connect(save,&QPushButton::clicked,page,[this,page,presetsCombo]{bool ok=false;const auto name=QInputDialog::getText(page,"Пресет горячих клавиш","Название",QLineEdit::Normal,{},&ok).trimmed();if(ok&&!name.isEmpty()&&!name.contains('/')){savePreset(name);presetsCombo->clear();presetsCombo->addItems(presets());presetsCombo->setCurrentText(name);}});connect(load,&QPushButton::clicked,page,[this,presetsCombo]{loadPreset(presetsCombo->currentText());});connect(resetButton,&QPushButton::clicked,page,[this,page]{if(QMessageBox::question(page,"Сброс настроек","Вернуть все сочетания по умолчанию и очистить Quick Favorites?")==QMessageBox::Yes)reset();});layout->addWidget(new QLabel("Правый клик по кнопке или пункту меню: назначить сочетание / добавить в Quick Favorites. Q — избранное."));}
+    rebuild();return page;
+}
+}

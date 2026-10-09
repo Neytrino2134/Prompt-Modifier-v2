@@ -1,3 +1,4 @@
+#include "app/ShortcutRegistry.h"
 #include "HotkeyManager.h"
 #include <QSettings>
 #include <QJsonDocument>
@@ -7,6 +8,7 @@
 #include <QDebug>
 
 namespace QuickCanvas {
+namespace {QString centralId(const QString& id){return id=="file.quick_favorites"?QString("app.favorites"):"pixflow."+id;}}
 
 HotkeyManager& HotkeyManager::instance(QObject* context) {
     for (QObject* owner = context; owner; owner = owner->parent()) {
@@ -19,6 +21,10 @@ HotkeyManager& HotkeyManager::instance(QObject* context) {
 
 HotkeyManager::HotkeyManager(QObject* parent)
     : QObject(parent) {
+    connect(&UI::ShortcutRegistry::instance(),&UI::ShortcutRegistry::changed,this,[this]{
+        for(auto& command:m_commands){updateActionShortcut(command);emit shortcutChanged(command.id,command.currentShortcut);}
+        emit allShortcutsReset();
+    });
     m_categoriesOrder = {
         "Инструменты",
         "Файл",
@@ -69,6 +75,7 @@ void HotkeyManager::registerCommand(const QString& id,
     }
     s.endGroup();
 
+    if(!isGlobal || cmd.callback || action)UI::ShortcutRegistry::instance().add(centralId(id),"PixFlow: "+category,name,{defaultShortcut},this,[this,id]{executeCommand(id);});
     m_commands[id] = cmd;
 
     if (action) {
@@ -140,6 +147,10 @@ bool HotkeyManager::setShortcut(const QString& id, const QKeySequence& shortcut)
     if (!m_commands.contains(id)) return false;
 
     CommandInfo& cmd = m_commands[id];
+    const auto* entry=UI::ShortcutRegistry::instance().command(centralId(id));if(!entry)return false;
+    auto keys=entry->keys;
+    if(keys.isEmpty())keys.append(shortcut);else keys[0]=shortcut;
+    if(!UI::ShortcutRegistry::instance().setKeys(centralId(id),keys))return false;
     cmd.currentShortcut = shortcut;
     updateActionShortcut(cmd);
 
@@ -165,6 +176,7 @@ void HotkeyManager::clearShortcut(const QString& id) {
 
 void HotkeyManager::resetAllToDefaults() {
     for (auto it = m_commands.begin(); it != m_commands.end(); ++it) {
+        UI::ShortcutRegistry::instance().setKeys(centralId(it.key()),{it.value().defaultShortcut});
         it.value().currentShortcut = it.value().defaultShortcut;
         updateActionShortcut(it.value());
     }
@@ -177,6 +189,7 @@ void HotkeyManager::resetAllToDefaults() {
 
 void HotkeyManager::setQuickFavorite(const QString& id, bool favorite) {
     if (!m_commands.contains(id)) return;
+    UI::ShortcutRegistry::instance().setFavorite(centralId(id),favorite);
     m_commands[id].isQuickFavorite = favorite;
 
     QSettings s("PromptModifier", "ImageEditor");
@@ -308,6 +321,8 @@ bool HotkeyManager::importFromFile(const QString& filePath) {
         QString id = obj["id"].toString();
         if (m_commands.contains(id)) {
             QString sc = obj["shortcut"].toString();
+            UI::ShortcutRegistry::instance().setKeys(centralId(id),{QKeySequence(sc)});
+            UI::ShortcutRegistry::instance().setFavorite(centralId(id),obj["favorite"].toBool());
             m_commands[id].currentShortcut = QKeySequence(sc);
             m_commands[id].isQuickFavorite = obj["favorite"].toBool();
             updateActionShortcut(m_commands[id]);
@@ -320,9 +335,11 @@ bool HotkeyManager::importFromFile(const QString& filePath) {
 }
 
 void HotkeyManager::updateActionShortcut(CommandInfo& cmd) {
+    if(const auto* central=UI::ShortcutRegistry::instance().command(centralId(cmd.id))){cmd.currentShortcut=central->keys.value(0);cmd.isQuickFavorite=central->favorite;}
+
     if (cmd.action) {
         if (!cmd.isGlobal) {
-            cmd.action->setShortcut(cmd.currentShortcut);
+            UI::ShortcutRegistry::instance().bind(cmd.action,centralId(cmd.id),"PixFlow: "+cmd.category);
             cmd.action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
         }
         // Update tooltip with hotkey

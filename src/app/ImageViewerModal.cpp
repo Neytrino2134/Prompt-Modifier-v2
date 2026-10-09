@@ -1,3 +1,4 @@
+#include "app/ShortcutRegistry.h"
 #include "DialogChrome.h"
 #include "services/StoragePaths.h"
 #include "ImageViewerModal.h"
@@ -333,6 +334,16 @@ void ImageViewerModal::mouseReleaseEvent(QMouseEvent* event) {
 }
 
 void ImageViewerModal::keyPressEvent(QKeyEvent* event) {
+    auto& registry=UI::ShortcutRegistry::instance();
+    registry.add("UI::ImageViewerModal.close","Просмотр изображения","Закрыть",{QKeySequence("Esc")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("Esc")[0].key(),QKeySequence("Esc")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    registry.add("UI::ImageViewerModal.reset","Просмотр изображения","Масштаб 100%",{QKeySequence("Ctrl+0")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("Ctrl+0")[0].key(),QKeySequence("Ctrl+0")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    registry.add("UI::ImageViewerModal.hand","Просмотр изображения","Рука",{QKeySequence("H")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("H")[0].key(),QKeySequence("H")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    registry.add("UI::ImageViewerModal.zoom","Просмотр изображения","Лупа",{QKeySequence("Z")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("Z")[0].key(),QKeySequence("Z")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    registry.add("UI::ImageViewerModal.fit","Просмотр изображения","Вписать в окно",{QKeySequence("F")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("F")[0].key(),QKeySequence("F")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    registry.add("UI::ImageViewerModal.previous","Просмотр изображения","Предыдущее",{QKeySequence("Left")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("Left")[0].key(),QKeySequence("Left")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    registry.add("UI::ImageViewerModal.next","Просмотр изображения","Следующее",{QKeySequence("Right")},this,[this]{setProperty("shortcutBypass",true);QKeyEvent key(QEvent::KeyPress,QKeySequence("Right")[0].key(),QKeySequence("Right")[0].keyboardModifiers());keyPressEvent(&key);setProperty("shortcutBypass",false);});
+    bool blocked=false;const auto input=QKeySequence(event->keyCombination());const auto translated=property("shortcutBypass").toBool()?input:registry.translate({"Просмотр изображения"},input,&blocked);if(blocked){event->accept();return;}QKeyEvent mapped(event->type(),translated[0].key(),translated[0].keyboardModifiers());if(translated!=input)event=&mapped;
+
     if (event->key() == Qt::Key_Escape) {
         close();
         return;

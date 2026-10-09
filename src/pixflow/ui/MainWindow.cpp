@@ -1,3 +1,4 @@
+#include "app/ShortcutRegistry.h"
 #include "services/StoragePaths.h"
 #include "MainWindow.h"
 #include "../platform/windows/WindowsPlatform.h"
@@ -851,6 +852,7 @@ void MainWindow::updateToolButtonTooltips() {
                     tip += QString(" (%1)").arg(cmd->currentShortcut.toString(QKeySequence::NativeText));
                 }
                 it->second->setToolTip(tip);
+                UI::ShortcutRegistry::instance().bindWidget(it->second,"pixflow."+QString(m.cmdId));
             }
         }
     }
@@ -1178,11 +1180,11 @@ void MainWindow::showSettings() {
 }
 
 void MainWindow::showQuickFavorites() {
-    QuickFavoritesPopup::showAtCursor(this);
+    UI::ShortcutRegistry::instance().showFavorites(this,QCursor::pos());
 }
 
 void MainWindow::keyPressEvent(QKeyEvent* event) {
-    if (event->key() == Qt::Key_Q && event->modifiers() == Qt::NoModifier) {
+    if (UI::ShortcutRegistry::instance().matches("app.favorites",event)) {
         showQuickFavorites();
         event->accept();
         return;

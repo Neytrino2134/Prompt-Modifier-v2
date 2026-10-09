@@ -1,3 +1,4 @@
+#include "ShortcutRegistry.h"
 #include "NotificationPreferences.h"
 #include <QSignalBlocker>
 #include "SettingsControls.h"
@@ -69,6 +70,7 @@ void SettingsDialog::setupUi() {
     addPage(createSoundTab(), "🔊 Sound");
     addPage(createCloudTab(), "☁️ Cloud & Backup");
     addPage(createTrayTab(), "🗔 Tray & Window");
+    m_tabWidget->addTab(ShortcutRegistry::instance().createEditor(this), "Горячие клавиши");
     for(auto* source:{m_defaultTextModelCombo,m_defaultImageModelCombo,m_closeActionCombo,m_minimizeActionCombo}) {
         auto* grid=qobject_cast<QGridLayout*>(source->parentWidget()->layout());
         if(!grid)continue;
@@ -82,7 +84,7 @@ void SettingsDialog::setupUi() {
     categories->setStyleSheet("QListWidget {background:#0d1725;border:0;} QListWidget::item {padding:12px 10px;border:0;border-radius:8px;color:#afc7e0;} QListWidget::item:selected {background:#075782;color:#e4f5ff;} QListWidget::item:hover {background:#172e44;}");
     const QList<IconType> icons{IconType::SettingsGear,IconType::PalettePicker,IconType::Save,IconType::GenerationBolt,IconType::StatusToggleBars,IconType::ArchiveBox,IconType::WinMinimize};
     for(int i=0;i<m_tabWidget->count();++i) {
-        auto* item=new QListWidgetItem(VectorIcons::get(icons[i],22,"#57bfe9"),Design::plainLabel(m_tabWidget->tabText(i)),categories);item->setSizeHint(QSize(186,50));
+        auto* item=new QListWidgetItem(VectorIcons::get(icons.value(i,IconType::SettingsGear),22,"#57bfe9"),Design::plainLabel(m_tabWidget->tabText(i)),categories);item->setSizeHint(QSize(186,50));
     }
     connect(categories,&QListWidget::currentRowChanged,m_tabWidget,&QTabWidget::setCurrentIndex);
     connect(m_tabWidget,&QTabWidget::currentChanged,categories,[categories](int row){categories->setCurrentRow(row);});categories->setCurrentRow(1);

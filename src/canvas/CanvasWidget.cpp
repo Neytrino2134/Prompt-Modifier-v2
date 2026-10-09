@@ -60,6 +60,7 @@ CanvasWidget::CanvasWidget(QWidget *parent) : QWidget(parent) {
     connect(&m_renderTimer, &QTimer::timeout, this, &CanvasWidget::onRenderTick);
     m_renderTimer.setTimerType(Qt::PreciseTimer);
     m_renderTimer.start(1);
+    registerShortcuts();
 }
 
 void CanvasWidget::undoAction() {

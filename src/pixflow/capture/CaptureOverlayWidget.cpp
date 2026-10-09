@@ -1,3 +1,4 @@
+#include "app/ShortcutRegistry.h"
 #include "CaptureOverlayWidget.h"
 #include "CaptureHubPlacement.h"
 #include <QScreen>
@@ -99,10 +100,12 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     add(10,"На холст (Enter)","captureSend",[this]{complete(false);});
     add(11,"Отмена (Esc)","captureCancel",[this]{cancelCapture();});
     add(12,"Открыть мини Clipboard HUB","captureClipboardHub",[this]{finishText(true);emit clipboardHubRequested();});
-    auto shortcut=[&](QKeySequence sequence,auto callback){auto* key=new QShortcut(sequence,this);key->setContext(Qt::WidgetWithChildrenShortcut);connect(key,&QShortcut::activated,this,callback);m_shortcuts.append(key);};
-    shortcut(QKeySequence::Undo,[this]{undo();});shortcut(QKeySequence("Ctrl+Y"),[this]{redo();});shortcut(QKeySequence("Ctrl+Shift+Z"),[this]{redo();});
-    shortcut(QKeySequence::Copy,[this]{complete(true);});shortcut(QKeySequence(Qt::Key_Return),[this]{complete(false);});
-    shortcut(QKeySequence(Qt::Key_Escape),[this]{cancelCapture();});
+    auto shortcut=[&](QString id,QString title,QList<QKeySequence> defaults,auto callback){auto& registry=UI::ShortcutRegistry::instance();registry.add(id,"Скриншот",title,defaults,this,callback);auto* key=new QShortcut(this);key->setKeys(registry.command(id)->keys);key->setContext(Qt::WidgetWithChildrenShortcut);connect(key,&QShortcut::activated,this,callback);connect(&registry,&UI::ShortcutRegistry::changed,key,[key,id]{key->setKeys(UI::ShortcutRegistry::instance().command(id)->keys);});m_shortcuts.append(key);};
+    shortcut("capture.undo","Отменить",{QKeySequence::Undo},[this]{undo();});shortcut("capture.redo","Повторить",{QKeySequence("Ctrl+Y"),QKeySequence("Ctrl+Shift+Z")},[this]{redo();});
+    shortcut("capture.copy","Копировать снимок",{QKeySequence::Copy},[this]{complete(true);});shortcut("capture.canvas","На холст",{QKeySequence(Qt::Key_Return),QKeySequence(Qt::Key_Enter)},[this]{complete(false);});
+    shortcut("capture.cancel","Отмена",{QKeySequence(Qt::Key_Escape)},[this]{cancelCapture();});
+    const QStringList toolKeys={"V","R","A","L","P","T"};for(int i=0;i<6;++i){const QString id="capture.tool"+QString::number(i);shortcut(id,tips[i],{QKeySequence(toolKeys[i])},[this,i]{setTool(static_cast<Tool>(i));});UI::ShortcutRegistry::instance().bindWidget(m_tools[i],id);}
+    for(const auto& pair:QList<QPair<QString,QString>>{{"captureUndo","capture.undo"},{"captureRedo","capture.redo"},{"captureCopy","capture.copy"},{"captureCanvas","capture.canvas"},{"captureCancel","capture.cancel"}})UI::ShortcutRegistry::instance().bindWidget(findChild<QPushButton*>(pair.first),pair.second);
     m_textEditor=new QPlainTextEdit(this);m_textEditor->setObjectName("captureTextEditor");
     m_textEditor->setPlaceholderText("Введите текст…\nEnter — добавить · Shift+Enter — новая строка · Esc — отмена");
     m_textEditor->setStyleSheet(textEditorStyle(m_color));m_textEditor->setLineWrapMode(QPlainTextEdit::WidgetWidth);
@@ -197,10 +200,7 @@ bool CaptureOverlayWidget::eventFilter(QObject* object,QEvent* event) {
     if(isVisible() && target && (target==this || isAncestorOf(target)) && !editing &&
        (event->type()==QEvent::ShortcutOverride || event->type()==QEvent::KeyPress)) {
         auto* key=static_cast<QKeyEvent*>(event);
-        const bool control=key->modifiers().testFlag(Qt::ControlModifier);
-        const bool command=key->matches(QKeySequence::Undo) || key->matches(QKeySequence::Redo) || (control && (key->key()==Qt::Key_Y || key->key()==Qt::Key_C)) ||
-            key->key()==Qt::Key_Escape || key->key()==Qt::Key_Return || key->key()==Qt::Key_Enter ||
-            (key->modifiers()==Qt::NoModifier && QStringLiteral("VRALPT").contains(QChar(key->key())));
+        bool command=false;for(const auto& entry:UI::ShortcutRegistry::instance().commands())if(entry.category=="Скриншот"&&UI::ShortcutRegistry::instance().matches(entry.id,key)){command=true;break;}
         if(command) {key->accept();if(event->type()==QEvent::KeyPress)keyPressEvent(key);return true;}
     }
     return QWidget::eventFilter(object,event);
@@ -358,11 +358,13 @@ void CaptureOverlayWidget::dismiss(bool restoreFocus) {
 void CaptureOverlayWidget::cancelCapture(){finishText(false);dismiss(true);emit captureCancelled();}
 void CaptureOverlayWidget::complete(bool copy){finishText(true);const auto image=resultImage();if(image.isNull())return;dismiss(copy);if(copy){QApplication::clipboard()->setImage(image);emit regionCopied(image);}else emit regionCaptured(image);}
 void CaptureOverlayWidget::keyPressEvent(QKeyEvent* e){
-    if(e->matches(QKeySequence::Undo)){undo();return;}if(e->matches(QKeySequence::Redo)||(e->key()==Qt::Key_Y && e->modifiers().testFlag(Qt::ControlModifier))){redo();return;}
-    if(e->matches(QKeySequence::Copy)){complete(true);return;}
-    if(e->key()==Qt::Key_Escape){cancelCapture();return;}
-    if(e->key()==Qt::Key_Return||e->key()==Qt::Key_Enter){complete(false);return;}
-    if(e->key()==Qt::Key_V)setTool(Tool::Move);if(e->key()==Qt::Key_R)setTool(Tool::Rectangle);if(e->key()==Qt::Key_A)setTool(Tool::Arrow);if(e->key()==Qt::Key_L)setTool(Tool::Line);if(e->key()==Qt::Key_P)setTool(Tool::Pencil);
-    if(e->key()==Qt::Key_T)setTool(Tool::Text);
+    auto& registry=UI::ShortcutRegistry::instance();
+    if(registry.matches("capture.undo",e)){undo();return;}
+    if(registry.matches("capture.redo",e)){redo();return;}
+    if(registry.matches("capture.copy",e)){complete(true);return;}
+    if(registry.matches("capture.cancel",e)){cancelCapture();return;}
+    if(registry.matches("capture.canvas",e)){complete(false);return;}
+    for(int i=0;i<6;++i)if(registry.matches("capture.tool"+QString::number(i),e)){setTool(static_cast<Tool>(i));return;}
+    QWidget::keyPressEvent(e);
 }
 }
