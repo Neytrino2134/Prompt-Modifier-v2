@@ -43,13 +43,20 @@ QIcon toolIcon(int type) {
     if(type==4){p.drawPolyline(QPolygonF{{4,19},{5,14},{16,3},{21,8},{10,19},{4,19}});p.drawLine(14,5,19,10);}
     if(type==5){p.drawLine(5,5,19,5);p.drawLine(12,5,12,20);p.drawLine(8,20,16,20);}
     if(type==6||type==7){const bool right=type==7;p.translate(right?24:0,0);p.scale(right?-1:1,1);p.drawPolyline(QPolygonF{{9,4},{4,9},{9,14}});QPainterPath arc;arc.moveTo(4,9);arc.lineTo(14,9);arc.cubicTo(23,9,23,21,13,21);p.drawPath(arc);}
+    if(type==8){p.drawRoundedRect(QRectF(8,8,12,12),1.5,1.5);p.drawPolyline(QPolygonF{{16,5},{16,3},{3,3},{3,16},{5,16}});}
+    if(type==9){p.drawRoundedRect(QRectF(5,5,14,16),2,2);p.fillRect(QRectF(9,3,6,4),QColor("#142438"));p.drawRoundedRect(QRectF(9,3,6,4),1,1);p.drawLine(8,12,16,12);p.drawLine(12,8,12,16);}
+    if(type==10){p.drawRoundedRect(QRectF(3,3,18,18),2,2);p.drawLine(7,7,16,16);p.drawPolyline(QPolygonF{{10,16},{16,16},{16,10}});}
+    if(type==11){p.drawLine(5,5,19,19);p.drawLine(19,5,5,19);}
+    if(type==12){p.drawRoundedRect(QRectF(3,3,18,18),2,2);p.drawLine(3,8,21,8);p.drawLine(8,8,8,21);p.drawLine(11,12,18,12);p.drawLine(11,16,18,16);}
+    if(type==13){p.setPen(QPen(QColor("#00d2ff"),2,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.drawPolyline(QPolygonF{{4,12},{10,18},{20,6}});}
+    if(type==14){p.setPen(QPen(QColor("#ff5a50"),2,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.drawEllipse(QRectF(3,3,18,18));p.drawLine(12,7,12,13);p.drawPoint(12,17);}
     return QIcon(image);
 }
 }
 CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     : QWidget(parent,Qt::Window|Qt::FramelessWindowHint|Qt::WindowStaysOnTopHint|Qt::Tool) {
     setAttribute(Qt::WA_QuitOnClose,false);setAttribute(Qt::WA_OpaquePaintEvent); setMouseTracking(true);setFocusPolicy(Qt::StrongFocus);
-    m_toolbar=new QWidget(this);m_toolbar->setObjectName("captureToolbar");
+    m_toolbar=new QWidget(this);m_toolbar->setObjectName("captureToolbar");m_toolbar->setProperty("tooltipPlacement","Top");
     m_toolbar->setStyleSheet(UI::Design::buttons()+QStringLiteral(
         "QWidget#captureToolbar {background:#111c2b;border:1px solid #354b64;border-radius:9px;}"
         "QPushButton {padding:0 6px;font-size:12px;border:0;border-radius:5px;}"
@@ -74,18 +81,18 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     for(int size:{14,18,24,32,48})textSize->addItem(QString::number(size)+" px",size);
     textSize->setCurrentIndex(2);textSize->hide();tools->insertWidget(8,textSize);
     connect(textSize,&QComboBox::currentIndexChanged,this,[this,textSize]{m_textSize=textSize->currentData().toInt();if(m_textEditor){auto font=m_textEditor->font();font.setPixelSize(m_textSize);m_textEditor->setFont(font);}});
-    auto* actions=new QHBoxLayout;
-    auto add=[&](QString text,QString name,auto callback){auto* b=new QPushButton(text,m_toolbar);b->setObjectName(name);b->setFixedHeight(28);b->setFocusPolicy(Qt::NoFocus);b->setCursor(Qt::PointingHandCursor);actions->addWidget(b);connect(b,&QPushButton::clicked,this,callback);};
-    add("Копировать (Ctrl+C)","captureCopy",[this]{complete(true);});
-    add("На холст (Enter)","captureSend",[this]{complete(false);});
-    add("Отмена (Esc)","captureCancel",[this]{cancelCapture();});
-    auto* clipboardActions=new QHBoxLayout;clipboardActions->setSpacing(3);
-    m_historyButton=new QPushButton("В Clipboard",m_toolbar);m_historyButton->setObjectName("captureHistory");
-    m_historyButton->setToolTip("Сохранить отредактированный снимок в историю Clipboard, продолжить редактирование");
-    auto* hubButton=new QPushButton("Clipboard HUB",m_toolbar);hubButton->setObjectName("captureClipboardHub");hubButton->setToolTip("Открыть мини-HUB рядом с рамкой");
-    for(auto* button:{m_historyButton,hubButton}){button->setFixedHeight(28);button->setFocusPolicy(Qt::NoFocus);button->setCursor(Qt::PointingHandCursor);clipboardActions->addWidget(button);}
-    connect(m_historyButton,&QPushButton::clicked,this,[this]{finishText(true);const auto image=resultImage();if(!image.isNull())emit clipboardHistoryRequested(image);});
-    connect(hubButton,&QPushButton::clicked,this,[this]{finishText(true);emit clipboardHubRequested();});
+    auto* actions=new QHBoxLayout;actions->addStretch();
+    auto add=[&](int icon,const QString& tip,const QString& name,auto callback){
+        auto* button=new QPushButton(m_toolbar);button->setObjectName(name);button->setIcon(toolIcon(icon));button->setIconSize({14,14});button->setFixedSize(28,28);
+        button->setToolTip(tip);button->setAccessibleName(tip.section('\n',0,0));button->setProperty("designIconOnly",true);button->setFocusPolicy(Qt::NoFocus);button->setCursor(Qt::PointingHandCursor);
+        button->setStyleSheet("QPushButton {padding:0;border:0;border-radius:5px;background:#142438;} QPushButton:hover {background:#007dbd;} QPushButton:pressed {background:#006da5;}");
+        actions->addWidget(button);connect(button,&QPushButton::clicked,this,callback);return button;
+    };
+    add(8,"Копировать (Ctrl+C)","captureCopy",[this]{complete(true);});
+    m_historyButton=add(9,"В Clipboard\nСохранить снимок в историю, продолжить редактирование","captureHistory",[this]{finishText(true);const auto image=resultImage();if(!image.isNull())emit clipboardHistoryRequested(image);});
+    add(10,"На холст (Enter)","captureSend",[this]{complete(false);});
+    add(11,"Отмена (Esc)","captureCancel",[this]{cancelCapture();});
+    add(12,"Открыть мини Clipboard HUB","captureClipboardHub",[this]{finishText(true);emit clipboardHubRequested();});
     auto shortcut=[&](QKeySequence sequence,auto callback){auto* key=new QShortcut(sequence,this);key->setContext(Qt::WidgetWithChildrenShortcut);connect(key,&QShortcut::activated,this,callback);m_shortcuts.append(key);};
     shortcut(QKeySequence::Undo,[this]{undo();});shortcut(QKeySequence("Ctrl+Y"),[this]{redo();});shortcut(QKeySequence("Ctrl+Shift+Z"),[this]{redo();});
     shortcut(QKeySequence::Copy,[this]{complete(true);});shortcut(QKeySequence(Qt::Key_Return),[this]{complete(false);});
@@ -94,7 +101,7 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     m_textEditor->setPlaceholderText("Введите текст…\nEnter — добавить · Shift+Enter — новая строка · Esc — отмена");
     m_textEditor->setStyleSheet(textEditorStyle(m_color));m_textEditor->setLineWrapMode(QPlainTextEdit::WidgetWidth);
     m_textEditor->installEventFilter(this);m_textEditor->hide();
-    layout->addLayout(actions);layout->addLayout(clipboardActions);
+    layout->addLayout(actions);
     tools->setSpacing(3);actions->setSpacing(3);
     for(auto* combo:m_toolbar->findChildren<QComboBox*>()){combo->setFixedHeight(28);combo->setCursor(Qt::PointingHandCursor);if(combo->view())combo->view()->setCursor(Qt::PointingHandCursor);}
     qApp->installEventFilter(this);
@@ -102,10 +109,9 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
 }
 CaptureOverlayWidget::~CaptureOverlayWidget(){detachClipboardHub();}
 void CaptureOverlayWidget::reportHistoryResult(bool saved,const QString& error) {
-    m_historyButton->setText(saved?"Сохранено ✓":"Ошибка сохранения");
-    if(!saved)QToolTip::showText(m_historyButton->mapToGlobal(QPoint(0,m_historyButton->height())),error,m_historyButton);
-    QTimer::singleShot(1800,this,[this]{m_historyButton->setText("В Clipboard");placeToolbar();});
-    placeToolbar();
+    m_historyButton->setIcon(toolIcon(saved?13:14));
+    m_historyButton->setToolTip(saved?"Сохранено в Clipboard\nМожно продолжить редактирование":QString("Ошибка сохранения\n%1").arg(error));
+    QTimer::singleShot(1800,this,[this]{m_historyButton->setIcon(toolIcon(9));m_historyButton->setToolTip("В Clipboard\nСохранить снимок в историю, продолжить редактирование");});
 }
 void CaptureOverlayWidget::attachClipboardHub(QWidget* hub) {
     if(m_clipboardHub!=hub)detachClipboardHub();
