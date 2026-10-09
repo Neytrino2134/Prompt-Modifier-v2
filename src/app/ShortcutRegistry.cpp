@@ -125,7 +125,8 @@ void ShortcutRegistry::assign(const QString& id,QWidget* parent){
     const QStringList labels={"Основное сочетание","Дополнительное сочетание 1","Дополнительное сочетание 2"};
     for(int i=0;i<3;++i){
         auto* row=new QHBoxLayout;row->addWidget(new QLabel(labels[i],body),1);
-        auto* edit=new QKeySequenceEdit(c->keys.value(i),body);edit->setMaximumSequenceLength(1);edit->setMinimumWidth(210);
+        auto* edit=new QKeySequenceEdit(c->keys.value(i),body);edit->setMaximumSequenceLength(1);edit->setMinimumWidth(210);edit->setFixedHeight(40);edit->setAttribute(Qt::WA_StyledBackground);
+        if(auto* input=edit->findChild<QLineEdit*>())input->setPlaceholderText("Нажмите сочетание");
         row->addWidget(edit,1);layout->addLayout(row);edits<<edit;
     }
     auto* error=new QLabel(body);error->setWordWrap(true);error->setStyleSheet("color:#ff7777");layout->addWidget(error);
@@ -133,11 +134,28 @@ void ShortcutRegistry::assign(const QString& id,QWidget* parent){
     buttons->button(QDialogButtonBox::Save)->setText("Сохранить");buttons->button(QDialogButtonBox::Cancel)->setText("Отмена");buttons->button(QDialogButtonBox::Reset)->setText("По умолчанию");
     Design::role(buttons->button(QDialogButtonBox::Save),"primary");layout->addWidget(buttons);root->addWidget(body,1);
     installDialogChrome(&dialog,root);Design::applyDialog(&dialog);
-    dialog.setStyleSheet(dialog.styleSheet()+" QKeySequenceEdit {background:#0b1420;border:1px solid #304962;border-radius:7px;padding:2px;} QKeySequenceEdit QLineEdit {border:0;background:transparent;}");
+    for(auto* button:buttons->buttons()) {
+        button->ensurePolished();
+        const int width=qMax(112,button->fontMetrics().horizontalAdvance(button->text())+button->iconSize().width()+38);
+        button->setMinimumWidth(width);button->setFixedHeight(38);
+        button->setSizePolicy(QSizePolicy::Minimum,QSizePolicy::Fixed);
+    }
+    dialog.setStyleSheet(dialog.styleSheet()+
+        " QKeySequenceEdit {background:#0b1420;border:1px solid #304962;border-radius:7px;padding:2px;}"
+        " QKeySequenceEdit[shortcutFocused=\"true\"] {background:#112c42;border:1px solid #25baf0;}"
+        " QKeySequenceEdit QLineEdit {border:0;background:transparent;padding:5px 8px;color:#e2ecfa;selection-background-color:#007dbd;}");
+    auto highlight=[edits](QWidget* focus) {
+        for(auto* edit:edits) {
+            const bool active=focus && (focus==edit || edit->isAncestorOf(focus));
+            if(edit->property("shortcutFocused").isValid() && edit->property("shortcutFocused").toBool()==active)continue;
+            edit->setProperty("shortcutFocused",active);edit->style()->unpolish(edit);edit->style()->polish(edit);edit->update();
+        }
+    };
+    connect(qApp,&QApplication::focusChanged,&dialog,[highlight](QWidget*,QWidget* focus){highlight(focus);});
     connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     connect(buttons->button(QDialogButtonBox::Reset),&QPushButton::clicked,&dialog,[=]{for(int i=0;i<edits.size();++i)edits[i]->setKeySequence(c->defaults.value(i));});
     connect(buttons,&QDialogButtonBox::accepted,&dialog,[&]{QList<QKeySequence> keys;for(auto* edit:edits)keys<<edit->keySequence();QString message;if(setKeys(id,keys,&message))dialog.accept();else error->setText(message);});
-    edits.first()->setFocus();dialog.exec();
+    edits.first()->setFocus();highlight(edits.first());dialog.exec();
 }
 void ShortcutRegistry::contextMenu(const QString& id,QWidget* widget,const QPoint& position){const auto* c=command(id);if(!c)return;QMenu menu(widget);menu.setProperty("shortcutEditor",true);menu.addAction("Назначить горячие клавиши…",[this,id,widget]{assign(id,widget);});menu.addAction(c->favorite?"Убрать из Quick Favorites":"Добавить в Quick Favorites",[this,id,on=!c->favorite]{setFavorite(id,on);});menu.exec(position);}
 QString ShortcutRegistry::widgetId(QWidget* widget)const{QString path=QString::fromLatin1(widget->window()->metaObject()->className());QString label=widget->objectName();if(label.isEmpty()){auto* b=qobject_cast<QAbstractButton*>(widget);label=b?b->text():QString();if(label.isEmpty())label=widget->toolTip().section('\n',0,0);}return "button/"+path+"/"+clean(label);}

@@ -1,6 +1,7 @@
 #include "app/ShortcutRegistry.h"
 #include "app/TextEntryDialog.h"
 #include <QKeySequenceEdit>
+#include <QDialogButtonBox>
 #include "pixflow/capture/CaptureOverlayWidget.h"
 #include <QApplication>
 #include <QSettings>
@@ -31,14 +32,27 @@ int main(int argc,char** argv){
         bool blocked=false;check(registry.translate({"Test"},QKeySequence("Ctrl+J"),&blocked).isEmpty()&&blocked,"old key stops working after reassignment");check(registry.translate({"Test"},QKeySequence("Alt+J"))==QKeySequence("Ctrl+J"),"secondary key dispatches original command");
         registry.setFavorite("test.execute",true);registry.savePreset("Рабочий");registry.reset();check(action->shortcut()==QKeySequence("Ctrl+J")&&!registry.command("test.execute")->favorite,"reset restores defaults and favorites");registry.loadPreset("Рабочий");check(action->shortcuts().size()==3&&registry.command("test.execute")->favorite,"preset restores alternatives and favorites");
         QSettings settings("PromptModifier2","PromptModifierApp");check(settings.value("shortcuts/bindings/test.execute").toStringList().size()==3,"all keys persist");
-        bool styledAssignment=false;
+        bool styledAssignment=false,assignmentButtonsFit=false,assignmentFocusVisible=false;
         const auto keysBefore=registry.command("test.execute")->keys;
         QTimer::singleShot(0,&window,[&]{
             auto* dialog=qobject_cast<QDialog*>(app.activeModalWidget());
             styledAssignment=dialog && dialog->windowFlags().testFlag(Qt::FramelessWindowHint) && dialog->findChild<QWidget*>("DialogTitleBar") && dialog->findChildren<QKeySequenceEdit*>().size()==3 && dialog->property("designSystem")=="midnight-cyan";
-            if(dialog)dialog->findChild<QPushButton*>("dialogClose")->click();
+            if(dialog) {
+                const auto edits=dialog->findChildren<QKeySequenceEdit*>();
+                auto* box=dialog->findChild<QDialogButtonBox*>();
+                assignmentButtonsFit=box!=nullptr;
+                if(box)for(auto* button:box->buttons())assignmentButtonsFit &= button->width()>=button->fontMetrics().horizontalAdvance(button->text())+button->iconSize().width()+28 && box->rect().contains(button->geometry());
+                if(edits.size()==3) {
+                    edits[1]->setFocus();app.processEvents();
+                    assignmentFocusVisible=edits[1]->property("shortcutFocused").toBool() && !edits[0]->property("shortcutFocused").toBool() && edits[1]->testAttribute(Qt::WA_StyledBackground);
+                    const auto review=qEnvironmentVariable("PM_UI_CAPTURE");if(!review.isEmpty())dialog->grab().save(review+"/shortcut-assignment.png");
+                }
+                dialog->findChild<QPushButton*>("dialogClose")->click();
+            }
         });
         registry.assign("test.execute",&window);
+        check(assignmentButtonsFit,"assignment button labels and icons fit without clipping");
+        check(assignmentFocusVisible,"active shortcut field has an exclusive visible focus state");
         check(styledAssignment && registry.command("test.execute")->keys==keysBefore,"assignment uses shared dialog chrome and close keeps bindings");
         UI::TextEntryDialog rename("Переименовать вкладку","Название вкладки","Canvas",&window);
         rename.show();app.processEvents();
