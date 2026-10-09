@@ -156,9 +156,17 @@ bool ShortcutRegistry::eventFilter(QObject* object,QEvent* event){
     }
     return false;
 }
-bool ShortcutRegistry::nativeEventFilter(const QByteArray&,void* message,qintptr* result){
+bool ShortcutRegistry::nativeEventFilter(const QByteArray& eventType,void* message,qintptr* result){
 #ifdef _WIN32
-    auto* msg=static_cast<MSG*>(message);if(msg->message==WM_HOTKEY&&m_nativeKeys.contains(int(msg->wParam))){const auto id=m_nativeKeys.value(int(msg->wParam));QTimer::singleShot(0,this,[this,id]{invoke(id,nullptr);});*result=0;return true;}
+    if(!message || (eventType!="windows_generic_MSG" && eventType!="windows_dispatcher_MSG"))return false;
+    auto* msg=static_cast<MSG*>(message);
+    if(msg->message==WM_HOTKEY&&m_nativeKeys.contains(int(msg->wParam))){
+        const auto id=m_nativeKeys.value(int(msg->wParam));
+        QTimer::singleShot(0,this,[this,id]{invoke(id,nullptr);});
+        // Qt's thread-message dispatcher calls native filters without a result pointer.
+        if(result)*result=0;
+        return true;
+    }
 #endif
     return false;
 }

@@ -12,6 +12,9 @@
 #include <QTimer>
 #include <iostream>
 #include <stdexcept>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 static void check(bool value,const char* text){if(!value)throw std::runtime_error(text);}
 int main(int argc,char** argv){
     QApplication app(argc,argv);QTemporaryDir storage;
@@ -35,6 +38,26 @@ int main(int argc,char** argv){
         QuickCanvas::CaptureOverlayWidget overlay;QImage image(800,600,QImage::Format_ARGB32);image.fill(Qt::black);overlay.startCapture(image,QRect(0,0,800,600));
         check(registry.setKeys("capture.tool1",{QKeySequence("Alt+R"),QKeySequence("Shift+R")}),"screenshot tool remap accepted");
         auto* move=overlay.findChild<QPushButton*>("captureTool0");auto* rectangle=overlay.findChild<QPushButton*>("captureTool1");move->click();QKeyEvent oldKey(QEvent::KeyPress,Qt::Key_R,Qt::NoModifier);app.sendEvent(&overlay,&oldKey);check(move->isChecked(),"screenshot old tool key no longer activates");QKeyEvent newKey(QEvent::KeyPress,Qt::Key_R,Qt::AltModifier);app.sendEvent(&overlay,&newKey);check(rectangle->isChecked(),"screenshot primary replacement activates");move->click();QKeyEvent secondary(QEvent::KeyPress,Qt::Key_R,Qt::ShiftModifier);app.sendEvent(&overlay,&secondary);check(rectangle->isChecked(),"screenshot secondary key activates");
-        overlay.hide();std::cout<<"Unified shortcuts, alternate dispatch, conflicts, presets, persistence and live help passed\n";return 0;
+        overlay.hide();
+#ifdef _WIN32
+        int hubCalls=0,captureCalls=0;
+        registry.add("test.globalHub","Windows","Test global HUB",{QKeySequence("Ctrl+Alt+Shift+F23")},&window,[&]{++hubCalls;},true);
+        registry.add("test.globalCapture","Windows","Test global capture",{QKeySequence("Ctrl+Alt+Shift+F24")},&window,[&]{++captureCalls;},true);
+        check(registry.command("test.globalHub")->error.isEmpty()&&registry.command("test.globalCapture")->error.isEmpty(),"test global hotkeys registered with Windows");
+        QAbstractNativeEventFilter& native=registry;
+        check(!native.nativeEventFilter("windows_dispatcher_MSG",nullptr,nullptr),"null native message ignored");
+        // First native registrations in this isolated registry use IDs 0x6000/0x6001.
+        MSG hubMessage{};hubMessage.message=WM_HOTKEY;hubMessage.wParam=0x6000;
+        MSG captureMessage=hubMessage;captureMessage.wParam=0x6001;
+        check(native.nativeEventFilter("windows_dispatcher_MSG",&hubMessage,nullptr),"HUB dispatcher hotkey accepts null result pointer");
+        check(native.nativeEventFilter("windows_dispatcher_MSG",&captureMessage,nullptr),"capture dispatcher hotkey accepts null result pointer");
+        check(hubCalls==0&&captureCalls==0,"global actions remain deferred outside native filter");
+        app.processEvents();check(hubCalls==1&&captureCalls==1,"both global callbacks execute exactly once without a result pointer");
+        qintptr result=99;check(native.nativeEventFilter("windows_generic_MSG",&hubMessage,&result)&&result==0,"window message result written when supplied");app.processEvents();
+        check(PostThreadMessage(GetCurrentThreadId(),WM_HOTKEY,0x6000,0)&&PostThreadMessage(GetCurrentThreadId(),WM_HOTKEY,0x6001,0),"post hotkeys to real Windows thread dispatcher");
+        QEventLoop nativeLoop;QTimer::singleShot(100,&nativeLoop,&QEventLoop::quit);nativeLoop.exec();
+        check(hubCalls==3&&captureCalls==2,"real Windows dispatcher invokes both global actions without crashing");
+#endif
+        std::cout<<"Unified shortcuts, global Windows dispatch, alternate dispatch, conflicts, presets, persistence and live help passed\n";return 0;
     } catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
