@@ -26,7 +26,6 @@
 #include <QStyleOptionButton>
 #include "rendering/NodeAppearance.h"
 #include <QSlider>
-#include <QSpinBox>
 #include <cmath>
 #include "TaskQueueModal.h"
 #include "StatisticsModal.h"
@@ -526,6 +525,8 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         auto* hubList=m_clipboardHub->findChild<QTreeWidget*>("clipboardHistoryList");auto* hubType=m_clipboardHub->findChild<QComboBox*>("clipboardType");
         if(!hubList || !hubType || hubType->count()!=3 || hubList->topLevelItemCount()!=1)return fail("Clipboard HUB history and type filters missing.");
         auto* fullTextItem=hubList->topLevelItem(0)->child(0);if(!fullTextItem)return fail("Full Clipboard HUB entry missing.");
+        const auto* groupHeading=hubList->topLevelItem(0);
+        if(groupHeading->text(0).isEmpty() || !groupHeading->isFirstColumnSpanned() || fullTextItem->text(1)!=hubText.text() || hubList->columnWidth(1)<150 || hubList->columnWidth(2)>130)return fail("Full HUB group/content collapsed or action column stretched.");
         const int beforeFullCopy=m_clipboardHistory->entries().size();emit hubList->itemClicked(fullTextItem,0);settleFrames(10);
         if(QApplication::clipboard()->text()!=hubText.text() || m_clipboardHistory->entries().size()!=beforeFullCopy)return fail("Full HUB item click did not copy without duplicate.");
         const auto textId=fullTextItem->data(0,Qt::UserRole).toString();
@@ -534,18 +535,26 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         if(!entryCopy || !entryPin || !rowButton("clipboardEntryDelete",textId))return fail("Full HUB per-record actions missing.");
         entryCopy->click();entryPin->click();settleFrames(10);entryPin=rowButton("clipboardEntryPin",textId);
         if(!entryPin || !entryPin->isChecked() || !m_clipboardHistory->entries().first().toObject()["pinned"].toBool())return fail("HUB per-entry pin did not persist.");
+        if(hubList->topLevelItem(0)->text(0)!="Закреплённые" || !hubList->topLevelItem(0)->isFirstColumnSpanned())return fail("Pinned group heading missing.");
+        if(!qEnvironmentVariable("PM_UI_CAPTURE").isEmpty()){QDir().mkpath(qEnvironmentVariable("PM_UI_CAPTURE"));m_clipboardHub->grab().save(qEnvironmentVariable("PM_UI_CAPTURE")+"/clipboard-hub-pinned.png");}
         entryPin->click();settleFrames(10);
         if(m_clipboardHistory->entries().first().toObject()["pinned"].toBool())return fail("HUB per-entry unpin failed.");
         QMimeData removable;removable.setText("HUB delete action fixture");m_clipboardHistory->ingest(&removable);settleFrames(10);
         const auto removableId=m_clipboardHistory->entries().last().toObject()["id"].toString();auto* entryDelete=rowButton("clipboardEntryDelete",removableId);
         if(!entryDelete)return fail("HUB delete icon missing.");entryDelete->click();settleFrames(10);
         if(m_clipboardHistory->entries().size()!=beforeFullCopy)return fail("HUB delete icon did not remove record.");
-        auto* retentionCount=m_clipboardHub->findChild<QSpinBox*>("clipboardRetentionCount");auto* retentionDays=m_clipboardHub->findChild<QSpinBox*>("clipboardRetentionDays");
+        auto* retentionCount=m_clipboardHub->findChild<QSlider*>("clipboardRetentionCount");auto* retentionDays=m_clipboardHub->findChild<QSlider*>("clipboardRetentionDays");
         if(!retentionCount || !retentionDays || retentionCount->minimum()!=50 || retentionCount->maximum()!=500 || retentionDays->minimum()!=1 || retentionDays->maximum()!=7 || !m_clipboardHub->findChild<QPushButton*>("clipboardClearAll"))return fail("HUB retention controls missing or ranges wrong.");
-        retentionCount->setValue(50);retentionDays->setValue(1);m_clipboardHub->findChild<QPushButton*>("clipboardRetentionApply")->click();
+        auto* settingsToggle=m_clipboardHub->findChild<QPushButton*>("clipboardSettingsToggle");auto* retentionPanel=m_clipboardHub->findChild<QWidget*>("clipboardRetention");
+        if(!settingsToggle || !retentionPanel || !settingsToggle->isVisible() || !retentionPanel->isHidden())return fail("HUB header settings toggle missing or panel not initially hidden.");
+        settingsToggle->click();settleFrames(10);if(!retentionPanel->isVisible())return fail("HUB settings toggle did not reveal panel.");
+        retentionCount->setValue(50);retentionDays->setValue(1);
+        if(!m_clipboardHub->findChild<QLabel*>("clipboardRetentionCountValue")->text().contains("50") || !m_clipboardHub->findChild<QLabel*>("clipboardRetentionDaysValue")->text().contains("1"))return fail("HUB retention slider value labels out of sync.");m_clipboardHub->findChild<QPushButton*>("clipboardRetentionApply")->click();
         if(m_clipboardHistory->maxEntries()!=50 || m_clipboardHistory->maxDays()!=1)return fail("HUB retention settings not applied.");
+        settingsToggle->click();settleFrames(10);if(!retentionPanel->isHidden())return fail("HUB settings toggle did not hide panel.");
         const auto hubReview=qEnvironmentVariable("PM_UI_CAPTURE");
         if(!hubReview.isEmpty()){QDir().mkpath(hubReview);if(!m_clipboardHub->grab().save(hubReview+"/clipboard-hub.png"))return fail("Clipboard HUB capture failed.");}
+        if(!hubReview.isEmpty()){settingsToggle->click();settleFrames(10);m_clipboardHub->grab().save(hubReview+"/clipboard-hub-settings.png");settingsToggle->click();}
         Services::ClipboardHistory systemClipboardFixture(m_testSessionDirectory->filePath("SystemClipboardFixture"),true);
         const QString nativeText="Native Windows clipboard monitoring fixture";
         const SIZE_T nativeBytes=(nativeText.size()+1)*sizeof(wchar_t);const HGLOBAL nativeMemory=GlobalAlloc(GMEM_MOVEABLE,nativeBytes);
@@ -575,7 +584,11 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         QKeyEvent activateImage(QEvent::KeyPress,Qt::Key_Return,Qt::NoModifier);QApplication::sendEvent(hubList,&activateImage);settleFrames(20);
         if(QApplication::clipboard()->image().size()!=miniImage.size() || m_clipboardHistory->entries().size()!=imageCount)return fail("Mini HUB keyboard activation changed image resolution or duplicated history.");
         const auto miniReview=qEnvironmentVariable("PM_UI_CAPTURE");if(!miniReview.isEmpty() && !m_clipboardHub->grab().save(miniReview+"/clipboard-hub-mini.png"))return fail("Mini HUB capture failed.");
-        m_clipboardHub->setCompactMode(false,false);hubType->setCurrentIndex(1);
+        m_clipboardHub->setCompactMode(false,false);
+        if(!hubReview.isEmpty()){hubType->setCurrentIndex(2);settleFrames(10);m_clipboardHub->grab().save(hubReview+"/clipboard-hub-images.png");}
+        hubType->setCurrentIndex(1);
+        settleFrames(10);
+        if(hubList->columnWidth(1)<150 || hubList->columnWidth(2)>130 || hubList->topLevelItem(0)->text(0).isEmpty())return fail("HUB column/group layout collapsed after mini mode.");
         if(m_clipboardHub->geometry()!=fullHubGeometry || m_clipboardHub->findChild<QLineEdit*>("clipboardSearch")->isHidden())return fail("Full HUB layout/geometry was not restored after mini mode.");
         m_clipboardHub->hide();show();
         if(m_trayManager->isTrayAvailable() && !m_trayManager->findChild<QAction*>("trayClipboardHub"))return fail("Clipboard HUB tray entry missing.");

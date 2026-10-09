@@ -1,7 +1,7 @@
 #pragma once
 #include <QDialog>
 #include <QJsonObject>
-class QSpinBox;class QTreeWidget;class QTreeWidgetItem;class QLineEdit;class QComboBox;class QPlainTextEdit;class QLabel;class QPushButton;class QSplitter;
+class QSlider;class QTreeWidget;class QTreeWidgetItem;class QLineEdit;class QComboBox;class QPlainTextEdit;class QLabel;class QPushButton;class QSplitter;
 namespace Services {class ClipboardHistory;}
 namespace UI {
 class ClipboardHub final : public QDialog {
@@ -16,8 +16,9 @@ protected:
 private:
     Services::ClipboardHistory* m_history;
     QTreeWidget* m_list;QLineEdit* m_search;QComboBox *m_type,*m_group;QPlainTextEdit* m_text;QLabel *m_image,*m_status;QPushButton* m_more;int m_limit=100;
-    QWidget *m_detail{},*m_actions{};QSplitter* m_split{};QPushButton* m_compactToggle{};QPushButton* m_pinToggle{};
-    QWidget* m_retentionPanel{};QSpinBox *m_retentionCount{},*m_retentionDays{};
+    QWidget *m_detail{},*m_actions{};QSplitter* m_split{};QPushButton* m_compactToggle{};QPushButton* m_pinToggle{};QPushButton* m_settingsToggle{};
+    QWidget* m_retentionPanel{};QSlider *m_retentionCount{},*m_retentionDays{};
+    bool m_settingsOpen=false;
     bool m_compact=false,m_hasMore=false,m_fullMaximized=false;QRect m_fullGeometry,m_miniGeometry;
     void activateEntry(QTreeWidgetItem* item);
     void refresh();void preview();QJsonObject selected() const;
