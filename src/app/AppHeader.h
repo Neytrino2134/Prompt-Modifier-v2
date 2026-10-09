@@ -39,6 +39,7 @@ public:
     void resetExecutionTimer();
     void showToast(const QString& message, const QString& type = "info");
 
+    void setAlwaysOnTopState(bool pinned);
     void setGenerationPanelState(bool history,bool tasks);
     bool isBatchMode() const { return m_isBatchMode; }
     bool isAlwaysOnTop() const { return m_isAlwaysOnTop; }

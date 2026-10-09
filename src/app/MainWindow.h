@@ -41,6 +41,8 @@ protected:
     bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
 
 public slots:
+    void setAlwaysOnTop(bool pinned);
+    bool isAlwaysOnTop() const;
     void toggleFullScreenMode();
     void reloadAutosaveSettings();
 

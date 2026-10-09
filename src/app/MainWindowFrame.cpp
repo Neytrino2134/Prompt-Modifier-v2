@@ -1,6 +1,7 @@
 #include "GenerationPanels.h"
 #include "NotificationCenter.h"
 #include "MainWindow.h"
+#include "WindowPin.h"
 #include "ImageEditorSettingsDialog.h"
 #include "../rendering/NodeUiRenderer.h"
 #include "../canvas/EditorCanvasPaging.h"
@@ -187,8 +188,16 @@ void MainWindow::resizeEvent(QResizeEvent *event) {
     repositionOverlayPanels();
 }
 
+bool MainWindow::isAlwaysOnTop() const {return UI::WindowPin::enabled(this);}
+void MainWindow::setAlwaysOnTop(bool pinned) {
+    UI::WindowPin::apply(this,pinned);
+    m_appHeader->setAlwaysOnTopState(isAlwaysOnTop());
+    if(m_trayManager)m_trayManager->setAlwaysOnTopState(isAlwaysOnTop());
+}
+
 void MainWindow::showEvent(QShowEvent *event) {
     QMainWindow::showEvent(event);
+    UI::WindowPin::apply(this,isAlwaysOnTop());
     repositionOverlayPanels();
 #ifdef _WIN32
     HWND hwnd = reinterpret_cast<HWND>(winId());

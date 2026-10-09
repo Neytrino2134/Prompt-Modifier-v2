@@ -1,4 +1,5 @@
 #include "ClipboardHub.h"
+#include "WindowPin.h"
 #include "../services/ClipboardHistory.h"
 #include "DialogChrome.h"
 #include "UiDesign.h"
@@ -26,6 +27,13 @@ ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr)
     static_cast<QHBoxLayout*>(titleBar->layout())->insertWidget(2,m_compactToggle);
     new HeaderAppearance::Observer(m_compactToggle,[this]{HeaderAppearance::button(m_compactToggle,false);m_compactToggle->setFixedWidth(54);m_compactToggle->setCursor(Qt::PointingHandCursor);m_compactToggle->setAutoDefault(false);});
     connect(m_compactToggle,&QPushButton::clicked,this,[this](bool compact){setCompactMode(compact);});
+    m_pinToggle=new QPushButton(titleBar);m_pinToggle->setObjectName("clipboardPinToggle");m_pinToggle->setProperty("designIconOnly",true);
+    Design::iconButton(m_pinToggle,IconType::PushPin);m_pinToggle->setCheckable(true);m_pinToggle->setToolTip("PIN — Поверх всех окон");
+    m_pinToggle->setIcon(VectorIcons::get(IconType::PushPin,24,"#94a3b8","#00d2ff","#00d2ff"));
+    static_cast<QHBoxLayout*>(titleBar->layout())->insertWidget(3,m_pinToggle);
+    HeaderAppearance::button(m_pinToggle);
+    connect(m_pinToggle,&QPushButton::clicked,this,[this](bool pinned){setAlwaysOnTop(pinned);});
+    setAlwaysOnTop(QSettings("PromptModifier2","PromptModifierApp").value("clipboard/always_on_top",false).toBool(),false);
     auto* content=new QWidget(this);auto* body=new QVBoxLayout(content);body->setContentsMargins(10,4,10,10);root->addWidget(content,1);
     auto* filters=new QHBoxLayout;m_search=new QLineEdit(this);m_search->setObjectName("clipboardSearch");m_search->setPlaceholderText("Поиск в полной истории текста и изображений…");filters->addWidget(m_search,1);
     m_type=new QComboBox(this);m_type->setObjectName("clipboardType");m_type->addItem("Все типы","");m_type->addItem("Текст","text");m_type->addItem("Изображения","image");filters->addWidget(m_type);
@@ -68,7 +76,12 @@ void ClipboardHub::activateEntry(QTreeWidgetItem* item) {
     const bool copied=m_history->restore(id);m_status->setText(copied?"Запись скопирована в системный буфер":"Не удалось восстановить запись");
     if(!copied)m_list->setToolTip("Не удалось восстановить запись из истории");
 }
-void ClipboardHub::showEvent(QShowEvent* event){QDialog::showEvent(event);refresh();}
+bool ClipboardHub::isAlwaysOnTop() const {return WindowPin::enabled(this);}
+void ClipboardHub::setAlwaysOnTop(bool pinned,bool persist) {
+    WindowPin::apply(this,pinned);m_pinToggle->setChecked(isAlwaysOnTop());
+    if(persist)QSettings("PromptModifier2","PromptModifierApp").setValue("clipboard/always_on_top",isAlwaysOnTop());
+}
+void ClipboardHub::showEvent(QShowEvent* event){QDialog::showEvent(event);WindowPin::apply(this,isAlwaysOnTop());refresh();}
 QJsonObject ClipboardHub::selected() const {auto* item=m_list->currentItem();if(!item)return {};const auto id=item->data(0,Qt::UserRole).toString();for(const auto& value:m_history->entries())if(value.toObject()["id"]==id)return value.toObject();return {};}
 void ClipboardHub::refresh() {
     const auto previous=selected()["id"].toString();const int scroll=m_list->verticalScrollBar()->value();const QSignalBlocker scrollBlock(m_list->verticalScrollBar());const QSignalBlocker block(m_list);m_list->clear();QMap<QString,QTreeWidgetItem*> groups;QTreeWidgetItem* first=nullptr;int total=0,shown=0;const auto entries=m_history->entries();

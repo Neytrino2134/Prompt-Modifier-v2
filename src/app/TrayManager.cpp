@@ -1,4 +1,5 @@
 #include "TrayManager.h"
+#include <QSignalBlocker>
 #include "MainWindow.h"
 
 #include <QApplication>
@@ -187,10 +188,11 @@ void TrayManager::createActions() {
     // Always on top action
     m_alwaysOnTopAction = m_trayMenu->addAction("Поверх всех окон (PIN)");
     m_alwaysOnTopAction->setCheckable(true);
+    m_alwaysOnTopAction->setObjectName("trayAlwaysOnTop");
+    m_alwaysOnTopAction->setParent(this);
     connect(m_alwaysOnTopAction, &QAction::toggled, [this](bool checked) {
         if (m_mainWindow) {
-            m_mainWindow->setWindowFlag(Qt::WindowStaysOnTopHint, checked);
-            m_mainWindow->show();
+            m_mainWindow->setAlwaysOnTop(checked);
         }
     });
 
@@ -351,11 +353,14 @@ void TrayManager::onAboutToShowMenu() {
     }
 
     if (m_alwaysOnTopAction) {
-        bool onTop = (m_mainWindow->windowFlags() & Qt::WindowStaysOnTopHint) != 0;
-        m_alwaysOnTopAction->setChecked(onTop);
+        setAlwaysOnTopState(m_mainWindow->isAlwaysOnTop());
     }
 
     syncMenuStates();
+}
+
+void TrayManager::setAlwaysOnTopState(bool pinned) {
+    if(m_alwaysOnTopAction){const QSignalBlocker block(m_alwaysOnTopAction);m_alwaysOnTopAction->setChecked(pinned);}
 }
 
 void TrayManager::onTrayActivated(QSystemTrayIcon::ActivationReason reason) {

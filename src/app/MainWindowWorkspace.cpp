@@ -477,6 +477,33 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
            || settingsButton->geometry().right()>=editorButton->x() || editorButton->geometry().right()>=captureButton->x())
             return fail("Labeled capture/editor header buttons are not to the right of settings.");
 #ifdef _WIN32
+        class PinVisibilityProbe final : public QObject {
+        public:
+            int transitions=0;
+            bool eventFilter(QObject*,QEvent* event) override {
+                if(event->type()==QEvent::Hide || event->type()==QEvent::Show)++transitions;
+                return false;
+            }
+        };
+        auto verifyPin=[&](QWidget* window,auto toggle,auto state) {
+            PinVisibilityProbe probe;window->installEventFilter(&probe);
+            const auto handle=window->winId();const auto rect=window->geometry();const auto visible=window->isVisible();
+            const auto windowState=window->windowState();const auto foreground=GetForegroundWindow();
+            bool valid=true;
+            for(bool pinned:{true,false,true,false}) {
+                toggle(pinned);settleFrames(10);
+                const bool nativePinned=(GetWindowLongPtr(reinterpret_cast<HWND>(window->winId()),GWL_EXSTYLE)&WS_EX_TOPMOST)!=0;
+                valid=valid && state()==pinned && nativePinned==pinned && window->winId()==handle
+                    && window->geometry()==rect && window->isVisible()==visible && window->windowState()==windowState
+                    && GetForegroundWindow()==foreground && probe.transitions==0;
+            }
+            window->removeEventFilter(&probe);return valid;
+        };
+        auto* mainPin=m_appHeader->findChild<QPushButton*>("mainWindowPinButton");
+        if(!mainPin || !verifyPin(this,[&](bool pinned){if(mainPin->isChecked()!=pinned)mainPin->click();},[&]{return isAlwaysOnTop() && mainPin->isChecked();}))return fail("Header PIN recreated, hid, moved or activated the main window.");
+        if(auto* trayPin=m_trayManager->findChild<QAction*>("trayAlwaysOnTop")) {
+            if(!verifyPin(this,[&](bool pinned){trayPin->setChecked(pinned);},[&]{return isAlwaysOnTop() && mainPin->isChecked();}))return fail("Tray PIN did not seamlessly synchronize main window/header.");
+        }
         MSG hotkey{}; hotkey.message=WM_HOTKEY; hotkey.wParam=CaptureHotkeyId; qintptr result=0;
         if(!nativeEvent("windows_generic_MSG",&hotkey,&result)) return fail("Global screenshot hotkey message not handled.");
         if(!isVisible())return fail("Region screenshot hid Prompt Modifier.");
@@ -488,7 +515,12 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         auto* hubButton=m_appHeader->findChild<QPushButton*>("clipboardHubButton");if(!hubButton)return fail("Clipboard hub header button missing.");
         hide();hubButton->click();settleFrames(40);
         if(!m_clipboardHub || !m_clipboardHub->isVisible() || m_clipboardHub->parentWidget() || m_clipboardHub->isModal() || isVisible())return fail("Clipboard HUB is not independent from canvas window.");
+        auto* hubPin=m_clipboardHub->findChild<QPushButton*>("clipboardPinToggle");
+        if(!hubPin)return fail("Clipboard PIN missing from title bar.");
+        const bool savedHubPin=m_clipboardHub->isAlwaysOnTop();
+        const auto restoreHubPin=qScopeGuard([&]{m_clipboardHub->setAlwaysOnTop(savedHubPin,false);});
         m_clipboardHub->setCompactMode(false,false);
+        if(!verifyPin(m_clipboardHub,[&](bool pinned){m_clipboardHub->setAlwaysOnTop(pinned,false);},[&]{return m_clipboardHub->isAlwaysOnTop() && hubPin->isChecked();}))return fail("Full Clipboard HUB PIN blinked or changed focus/geometry.");
         QMimeData hubText;hubText.setText("Hub filtering fixture");m_clipboardHistory->ingest(&hubText);settleFrames(20);
         auto* hubList=m_clipboardHub->findChild<QTreeWidget*>("clipboardHistoryList");auto* hubType=m_clipboardHub->findChild<QComboBox*>("clipboardType");
         if(!hubList || !hubType || hubType->count()!=3 || hubList->topLevelItemCount()!=1)return fail("Clipboard HUB history and type filters missing.");
@@ -513,6 +545,7 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         if(!compactToggle || !m_clipboardHub->findChild<QWidget*>("DialogTitleBar")->isAncestorOf(compactToggle))return fail("Clipboard compact toggle missing from title bar.");
         m_clipboardHub->setCompactMode(true,false);settleFrames(20);
         if(!m_clipboardHub->isCompactMode() || m_clipboardHub->width()>500 || m_clipboardHub->height()>600 || !m_clipboardHub->findChild<QLineEdit*>("clipboardSearch")->isHidden() || !hubList->isHeaderHidden() || hubList->topLevelItemCount()!=1)return fail("Mini HUB is not a compact flat list with type filter.");
+        if(!hubPin->isVisible() || !verifyPin(m_clipboardHub,[&](bool pinned){m_clipboardHub->setAlwaysOnTop(pinned,false);},[&]{return m_clipboardHub->isAlwaysOnTop() && hubPin->isChecked();}))return fail("Mini Clipboard HUB PIN failed seamless toggle.");
         const int countBeforeActivation=m_clipboardHistory->entries().size();
         emit hubList->itemClicked(hubList->topLevelItem(0),0);settleFrames(20);
         if(QApplication::clipboard()->text()!=hubText.text() || m_clipboardHistory->entries().size()!=countBeforeActivation)return fail("Mini HUB activation did not restore text without a duplicate.");

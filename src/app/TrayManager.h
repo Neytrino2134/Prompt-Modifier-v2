@@ -55,6 +55,7 @@ public:
                      QSystemTrayIcon::MessageIcon icon = QSystemTrayIcon::Information,
                      int msecs = 3000);
 
+    void setAlwaysOnTopState(bool pinned);
     void updateTrayMenu();
     void updateTooltip(const QString& extraStatus = QString());
 

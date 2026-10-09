@@ -116,6 +116,10 @@ void AppHeader::onModePillClicked() {
     emit batchModeToggled(m_isBatchMode);
 }
 
+void AppHeader::setAlwaysOnTopState(bool pinned) {
+    m_isAlwaysOnTop=pinned;m_pinBtn->setChecked(pinned);
+}
+
 void AppHeader::onPinClicked() {
     m_isAlwaysOnTop = !m_isAlwaysOnTop;
     m_pinBtn->setChecked(m_isAlwaysOnTop);

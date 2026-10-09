@@ -254,10 +254,7 @@ void MainWindow::setupUI() {
         }
     });
     connect(m_appHeader, &UI::AppHeader::fullscreenToggled, this, &MainWindow::toggleFullScreenMode);
-    connect(m_appHeader, &UI::AppHeader::alwaysOnTopToggled, this, [this](bool onTop) {
-        setWindowFlag(Qt::WindowStaysOnTopHint, onTop);
-        show();
-    });
+    connect(m_appHeader, &UI::AppHeader::alwaysOnTopToggled, this, &MainWindow::setAlwaysOnTop);
     connect(m_appHeader, &UI::AppHeader::minimizeRequested, this, [this]() {
         if (m_trayManager && (m_trayManager->settings().minimizeAction == MinimizeAction::Tray ||
                               m_trayManager->settings().minimizeToTrayOnMinimize)) {

@@ -247,6 +247,7 @@ void AppHeader::createRow1Titlebar() {
 
     // PIN (Always on Top)
     m_pinBtn = new QPushButton(m_row1Widget);
+    m_pinBtn->setObjectName("mainWindowPinButton");
     m_pinBtn->setFixedSize(40, 40);
     m_pinBtn->setCheckable(true);
     m_pinBtn->setIcon(VectorIcons::get(IconType::PushPin, 24, "#94a3b8", "#00d2ff", "#00d2ff"));
