@@ -1,4 +1,6 @@
 #include "app/ShortcutRegistry.h"
+#include "app/TextEntryDialog.h"
+#include <QKeySequenceEdit>
 #include "pixflow/capture/CaptureOverlayWidget.h"
 #include <QApplication>
 #include <QSettings>
@@ -29,6 +31,21 @@ int main(int argc,char** argv){
         bool blocked=false;check(registry.translate({"Test"},QKeySequence("Ctrl+J"),&blocked).isEmpty()&&blocked,"old key stops working after reassignment");check(registry.translate({"Test"},QKeySequence("Alt+J"))==QKeySequence("Ctrl+J"),"secondary key dispatches original command");
         registry.setFavorite("test.execute",true);registry.savePreset("Рабочий");registry.reset();check(action->shortcut()==QKeySequence("Ctrl+J")&&!registry.command("test.execute")->favorite,"reset restores defaults and favorites");registry.loadPreset("Рабочий");check(action->shortcuts().size()==3&&registry.command("test.execute")->favorite,"preset restores alternatives and favorites");
         QSettings settings("PromptModifier2","PromptModifierApp");check(settings.value("shortcuts/bindings/test.execute").toStringList().size()==3,"all keys persist");
+        bool styledAssignment=false;
+        const auto keysBefore=registry.command("test.execute")->keys;
+        QTimer::singleShot(0,&window,[&]{
+            auto* dialog=qobject_cast<QDialog*>(app.activeModalWidget());
+            styledAssignment=dialog && dialog->windowFlags().testFlag(Qt::FramelessWindowHint) && dialog->findChild<QWidget*>("DialogTitleBar") && dialog->findChildren<QKeySequenceEdit*>().size()==3 && dialog->property("designSystem")=="midnight-cyan";
+            if(dialog)dialog->findChild<QPushButton*>("dialogClose")->click();
+        });
+        registry.assign("test.execute",&window);
+        check(styledAssignment && registry.command("test.execute")->keys==keysBefore,"assignment uses shared dialog chrome and close keeps bindings");
+        UI::TextEntryDialog rename("Переименовать вкладку","Название вкладки","Canvas",&window);
+        rename.show();app.processEvents();
+        check(rename.findChild<QWidget*>("DialogTitleBar") && rename.windowFlags().testFlag(Qt::FramelessWindowHint),"rename uses shared header");
+        rename.findChild<QLineEdit*>("dialogTextInput")->setText("  Renamed canvas  ");
+        QKeyEvent acceptName(QEvent::KeyPress,Qt::Key_Return,Qt::NoModifier);app.sendEvent(&rename,&acceptName);
+        check(rename.result()==QDialog::Accepted && rename.text()=="Renamed canvas","rename accepts trimmed text with Enter");
         registry.setFavorite("test.execute",false);
         QTimer::singleShot(0,&window,[&]{if(auto* popup=qobject_cast<QMenu*>(app.activePopupWidget())){for(auto* item:popup->actions())if(item->text().contains("Quick Favorites")){item->trigger();break;}popup->close();}});
         QMouseEvent rightClick(QEvent::MouseButtonPress,QPointF(4,4),QPointF(button.mapToGlobal(QPoint(4,4))),Qt::RightButton,Qt::RightButton,Qt::NoModifier);app.sendEvent(&button,&rightClick);

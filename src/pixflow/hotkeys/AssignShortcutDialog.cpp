@@ -1,5 +1,6 @@
 #include "AssignShortcutDialog.h"
 #include "HotkeyManager.h"
+#include "app/DialogChrome.h"
 
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -13,7 +14,10 @@ AssignShortcutDialog::AssignShortcutDialog(const QString& commandId, QWidget* pa
     setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);
     setAttribute(Qt::WA_DeleteOnClose, false);
     setAttribute(Qt::WA_TranslucentBackground, false);
-    setFixedSize(380, 240);
+    setWindowTitle("Назначить горячую клавишу");
+    setObjectName("AssignShortcutDialog");
+    setProperty("shortcutEditor",true);
+    setMinimumSize(500,360);
 
     const auto* cmd = HotkeyManager::instance(this).getCommand(commandId);
     if (cmd) {
@@ -27,34 +31,9 @@ AssignShortcutDialog::AssignShortcutDialog(const QString& commandId, QWidget* pa
 }
 
 void AssignShortcutDialog::setupUI() {
-    setStyleSheet(
-        "QDialog {"
-        "  background-color: #121824;"
-        "  border: 1px solid #38BDF8;"
-        "  border-radius: 8px;"
-        "  font-family: 'Segoe UI', sans-serif;"
-        "}"
-        "QLabel {"
-        "  color: #E2E8F0;"
-        "  background: transparent;"
-        "}"
-        "QPushButton {"
-        "  background-color: #1E293B;"
-        "  border: 1px solid #334155;"
-        "  border-radius: 6px;"
-        "  padding: 6px 14px;"
-        "  color: #CBD5E1;"
-        "  font-size: 11px;"
-        "  font-weight: 500;"
-        "}"
-        "QPushButton:hover {"
-        "  background-color: #2D3E5F;"
-        "  color: #FFFFFF;"
-        "  border-color: #38BDF8;"
-        "}"
-    );
-
-    auto* mainLayout = new QVBoxLayout(this);
+    auto* root=new QVBoxLayout(this);root->setContentsMargins(0,0,0,0);root->setSpacing(0);
+    auto* body=new QWidget(this);auto* mainLayout = new QVBoxLayout(body);
+    root->addWidget(body,1);
     mainLayout->setContentsMargins(18, 16, 18, 16);
     mainLayout->setSpacing(12);
 
@@ -135,6 +114,8 @@ void AssignShortcutDialog::setupUI() {
     btnLayout->addWidget(m_btnApply);
 
     mainLayout->addLayout(btnLayout);
+    UI::installDialogChrome(this,root);UI::Design::applyDialog(this);
+    m_btnApply->setStyleSheet({});UI::Design::role(m_btnApply,"primary");
 }
 
 void AssignShortcutDialog::updateShortcutDisplay() {

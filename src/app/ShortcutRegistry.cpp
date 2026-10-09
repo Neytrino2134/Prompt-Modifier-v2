@@ -1,4 +1,5 @@
 #include "ShortcutRegistry.h"
+#include "DialogChrome.h"
 #include <QApplication>
 #include <QWidget>
 #include <QAbstractButton>
@@ -114,7 +115,29 @@ void ShortcutRegistry::loadPreset(const QString& name){QSettings s("PromptModifi
 void ShortcutRegistry::invoke(const QString& id,QWidget* context){const auto* c=command(id);if(!c)return;auto targets=c->targets;for(auto it=targets.crbegin();it!=targets.crend();++it)if(it->owner){auto* w=qobject_cast<QWidget*>(it->owner.data());if(!w)w=qobject_cast<QWidget*>(it->owner->parent());if(c->global||!context||!w||contextWindow(it->owner)==contextWindow(context)){it->run();return;}}}
 void ShortcutRegistry::showFavorites(QWidget* context,const QPoint& position){auto* menu=new QMenu(context);menu->setAttribute(Qt::WA_DeleteOnClose);menu->setProperty("shortcutEditor",true);for(const auto& c:m_commands)if(c.favorite){auto* action=menu->addAction(c.title+(badge(c.id).isEmpty()?QString():"\t"+badge(c.id)));bool available=false;for(const auto& t:c.targets)if(t.owner){auto* w=qobject_cast<QWidget*>(t.owner.data());if(!w)w=qobject_cast<QWidget*>(t.owner->parent());if(!w||!context||contextWindow(t.owner)==contextWindow(context))available=true;}action->setEnabled(available);connect(action,&QAction::triggered,menu,[this,id=c.id,context]{invoke(id,context);});}if(menu->actions().isEmpty()){auto* a=menu->addAction("Добавьте команды через правый клик");a->setEnabled(false);}menu->popup(position);}
 void ShortcutRegistry::assign(const QString& id,QWidget* parent){
-    const auto* c=command(id);if(!c)return;QDialog dialog(parent);dialog.setProperty("shortcutEditor",true);dialog.setWindowTitle("Назначить горячие клавиши — "+c->title);auto* layout=new QVBoxLayout(&dialog);layout->addWidget(new QLabel(c->title));QList<QKeySequenceEdit*> edits;for(int i=0;i<3;++i){auto* e=new QKeySequenceEdit(c->keys.value(i),&dialog);e->setMaximumSequenceLength(1);layout->addWidget(e);edits<<e;}auto* error=new QLabel;error->setStyleSheet("color:#ff7777");layout->addWidget(error);auto* buttons=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel|QDialogButtonBox::Reset);layout->addWidget(buttons);connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);connect(buttons->button(QDialogButtonBox::Reset),&QPushButton::clicked,&dialog,[=]{for(int i=0;i<edits.size();++i)edits[i]->setKeySequence(c->defaults.value(i));});connect(buttons,&QDialogButtonBox::accepted,&dialog,[&]{QList<QKeySequence> keys;for(auto* e:edits)keys<<e->keySequence();QString message;if(setKeys(id,keys,&message))dialog.accept();else error->setText(message);});dialog.exec();
+    const auto* c=command(id);if(!c)return;
+    QDialog dialog(parent);dialog.setObjectName("AssignShortcutDialog");dialog.setProperty("shortcutEditor",true);
+    dialog.setWindowTitle("Назначить горячие клавиши");dialog.setMinimumWidth(520);
+    auto* root=new QVBoxLayout(&dialog);root->setContentsMargins(0,0,0,0);root->setSpacing(0);
+    auto* body=new QWidget(&dialog);auto* layout=new QVBoxLayout(body);layout->setContentsMargins(18,16,18,12);layout->setSpacing(12);
+    auto* title=new QLabel(c->title,body);title->setWordWrap(true);layout->addWidget(title);
+    QList<QKeySequenceEdit*> edits;
+    const QStringList labels={"Основное сочетание","Дополнительное сочетание 1","Дополнительное сочетание 2"};
+    for(int i=0;i<3;++i){
+        auto* row=new QHBoxLayout;row->addWidget(new QLabel(labels[i],body),1);
+        auto* edit=new QKeySequenceEdit(c->keys.value(i),body);edit->setMaximumSequenceLength(1);edit->setMinimumWidth(210);
+        row->addWidget(edit,1);layout->addLayout(row);edits<<edit;
+    }
+    auto* error=new QLabel(body);error->setWordWrap(true);error->setStyleSheet("color:#ff7777");layout->addWidget(error);
+    auto* buttons=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel|QDialogButtonBox::Reset,body);
+    buttons->button(QDialogButtonBox::Save)->setText("Сохранить");buttons->button(QDialogButtonBox::Cancel)->setText("Отмена");buttons->button(QDialogButtonBox::Reset)->setText("По умолчанию");
+    Design::role(buttons->button(QDialogButtonBox::Save),"primary");layout->addWidget(buttons);root->addWidget(body,1);
+    installDialogChrome(&dialog,root);Design::applyDialog(&dialog);
+    dialog.setStyleSheet(dialog.styleSheet()+" QKeySequenceEdit {background:#0b1420;border:1px solid #304962;border-radius:7px;padding:2px;} QKeySequenceEdit QLineEdit {border:0;background:transparent;}");
+    connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    connect(buttons->button(QDialogButtonBox::Reset),&QPushButton::clicked,&dialog,[=]{for(int i=0;i<edits.size();++i)edits[i]->setKeySequence(c->defaults.value(i));});
+    connect(buttons,&QDialogButtonBox::accepted,&dialog,[&]{QList<QKeySequence> keys;for(auto* edit:edits)keys<<edit->keySequence();QString message;if(setKeys(id,keys,&message))dialog.accept();else error->setText(message);});
+    edits.first()->setFocus();dialog.exec();
 }
 void ShortcutRegistry::contextMenu(const QString& id,QWidget* widget,const QPoint& position){const auto* c=command(id);if(!c)return;QMenu menu(widget);menu.setProperty("shortcutEditor",true);menu.addAction("Назначить горячие клавиши…",[this,id,widget]{assign(id,widget);});menu.addAction(c->favorite?"Убрать из Quick Favorites":"Добавить в Quick Favorites",[this,id,on=!c->favorite]{setFavorite(id,on);});menu.exec(position);}
 QString ShortcutRegistry::widgetId(QWidget* widget)const{QString path=QString::fromLatin1(widget->window()->metaObject()->className());QString label=widget->objectName();if(label.isEmpty()){auto* b=qobject_cast<QAbstractButton*>(widget);label=b?b->text():QString();if(label.isEmpty())label=widget->toolTip().section('\n',0,0);}return "button/"+path+"/"+clean(label);}

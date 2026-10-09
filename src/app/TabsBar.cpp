@@ -3,7 +3,7 @@
 #include "UiDesign.h"
 #include "TabsBar.h"
 #include <QMouseEvent>
-#include <QInputDialog>
+#include "TextEntryDialog.h"
 #include <QScrollArea>
 #include <QScrollBar>
 #include <algorithm>
@@ -285,9 +285,11 @@ void TabsBar::rebuildTabButtons() {
             for (const auto& t : m_tabs) {
                 if (t.id == tid) { curName = t.name; break; }
             }
-            bool ok = false;
-            QString newName = QInputDialog::getText(this, "Rename Tab", "Tab Name:", QLineEdit::Normal, curName, &ok);
-            if (ok && !newName.trimmed().isEmpty()) {
+            TextEntryDialog dialog("Переименовать вкладку", "Название вкладки", curName, this);
+            dialog.setObjectName("RenameTabDialog");
+            const bool ok = dialog.exec()==QDialog::Accepted;
+            const QString newName = dialog.text();
+            if (ok && !newName.isEmpty()) {
                 renameTab(tid, newName.trimmed());
                 emit tabRenamed(tid, newName.trimmed());
             }
