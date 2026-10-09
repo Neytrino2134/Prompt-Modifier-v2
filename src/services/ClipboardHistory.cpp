@@ -13,6 +13,17 @@
 #include <QImage>
 #include <QPixmap>
 #include <QScopedValueRollback>
+#include <QSet>
+#include <QTimer>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 namespace Services {
 ClipboardHistory::ClipboardHistory(QString directory,bool watch,QObject* parent):QObject(parent),m_directory(directory) {
     if(m_directory.isEmpty())m_directory=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/ClipboardHub";
@@ -22,10 +33,28 @@ ClipboardHistory::ClipboardHistory(QString directory,bool watch,QObject* parent)
         if(!file.open(QIODevice::ReadOnly)){m_writable=false;m_error=file.errorString();}
         else {QJsonParseError error;const auto json=QJsonDocument::fromJson(file.readAll(),&error);
             if(error.error!=QJsonParseError::NoError || !json.isObject() || !json.object()["entries"].isArray()){m_writable=false;m_error="Clipboard history is damaged; existing files were preserved.";}
-            else m_entries=json.object()["entries"].toArray();
+            else {m_entries=json.object()["entries"].toArray();
+                const auto settings=json.object()["retention"].toObject();
+                m_maxEntries=qBound(50,settings.value("maxEntries").toInt(500),500);m_maxDays=qBound(1,settings.value("days").toInt(7),7);
+            }
         }
     }
-    if(watch)connect(QApplication::clipboard(),&QClipboard::dataChanged,this,[this]{if(!m_restoring)ingest(QApplication::clipboard()->mimeData());});
+    file.close(); // Release the journal before startup retention replaces it.
+    prune();
+    auto* expiry=new QTimer(this);expiry->setInterval(60000);connect(expiry,&QTimer::timeout,this,[this]{prune();});expiry->start();
+    if(watch)connect(QApplication::clipboard(),&QClipboard::dataChanged,this,[this]{
+        if(m_processingClipboard)return;
+        const QScopedValueRollback<bool> processing(m_processingClipboard,true);
+#ifdef _WIN32
+        const bool native=QApplication::platformName()!=QStringLiteral("offscreen");
+        if(native && m_lastClipboardSequence==GetClipboardSequenceNumber())return;
+#endif
+        if(!m_restoring)ingest(QApplication::clipboard()->mimeData());
+#ifdef _WIN32
+        // Reading delayed image formats can advance the sequence; latch after ingest.
+        m_lastClipboardSequence=GetClipboardSequenceNumber();
+#endif
+    });
 }
 QString ClipboardHistory::filePath(const QJsonObject& entry) const {
     const auto name=entry["file"].toString();
@@ -36,7 +65,7 @@ bool ClipboardHistory::persist() {
     if(!m_writable){emit failed(m_error);return false;}
     QSaveFile file(m_directory+"/history.json");
     if(!file.open(QIODevice::WriteOnly)){m_error=file.errorString();emit failed(m_error);return false;}
-    const auto bytes=QJsonDocument(QJsonObject{{"version",1},{"entries",m_entries}}).toJson(QJsonDocument::Compact);
+    const auto bytes=QJsonDocument(QJsonObject{{"version",2},{"entries",m_entries},{"retention",QJsonObject{{"maxEntries",m_maxEntries},{"days",m_maxDays}}}}).toJson(QJsonDocument::Compact);
     if(file.write(bytes)!=bytes.size() || !file.commit()){m_error=file.errorString();emit failed(m_error);return false;}
     m_error.clear();return true;
 }
@@ -66,8 +95,8 @@ bool ClipboardHistory::ingest(const QMimeData* data) {
         created.append(path);entry["file"]=name;entry["width"]=image.width();entry["height"]=image.height();entry["format"]=extension;entry["bytes"]=QFileInfo(path).size();m_entries.append(entry);
     }
     if(m_entries.size()==before.size())return false;
-    if(!persist()){m_entries=before;for(const auto& path:created)QFile::remove(path);return false;}
-    emit changed();return true;
+    const auto next=retained(m_entries,QDateTime::currentDateTimeUtc());m_entries=before;
+    return commitEntries(next,created);
 }
 bool ClipboardHistory::restore(const QString& id) {
     for(const auto& value:m_entries) {const auto entry=value.toObject();if(entry["id"]!=id)continue;
@@ -79,11 +108,45 @@ bool ClipboardHistory::restore(const QString& id) {
     }
     return false;
 }
+bool ClipboardHistory::commitEntries(const QJsonArray& next,const QStringList& created) {
+    const auto before=m_entries;m_entries=next;
+    if(!persist()){m_entries=before;for(const auto& path:created)QFile::remove(path);return false;}
+    QSet<QString> keep;for(const auto& value:next){const auto path=filePath(value.toObject());if(!path.isEmpty())keep.insert(path);}
+    for(const auto& value:before){const auto path=filePath(value.toObject());if(!path.isEmpty() && !keep.contains(path))QFile::remove(path);}
+    for(const auto& path:created)if(!keep.contains(path))QFile::remove(path);
+    emit changed();return true;
+}
+QJsonArray ClipboardHistory::retained(const QJsonArray& entries,const QDateTime& now) const {
+    const auto oldest=now.addDays(-m_maxDays);int pins=0;
+    for(const auto& value:entries)if(value.toObject()["pinned"].toBool())++pins;
+    int remaining=qMax(0,m_maxEntries-pins);QJsonArray result;
+    for(int i=entries.size()-1;i>=0;--i){const auto entry=entries[i].toObject();
+        if(entry["pinned"].toBool()){result.prepend(entry);continue;}
+        const auto time=QDateTime::fromString(entry["timestamp"].toString(),Qt::ISODateWithMs);
+        if(time.isValid() && time<oldest)continue;
+        if(remaining>0){result.prepend(entry);--remaining;}
+    }
+    return result;
+}
+bool ClipboardHistory::prune(const QDateTime& now) {
+    const auto next=retained(m_entries,now);if(next==m_entries)return true;
+    return commitEntries(next);
+}
+bool ClipboardHistory::setRetention(int maxEntries,int days) {
+    const int oldCount=m_maxEntries,oldDays=m_maxDays;m_maxEntries=qBound(50,maxEntries,500);m_maxDays=qBound(1,days,7);
+    if(!commitEntries(retained(m_entries,QDateTime::currentDateTimeUtc()))){m_maxEntries=oldCount;m_maxDays=oldDays;return false;}
+    emit retentionChanged();return true;
+}
+bool ClipboardHistory::setPinned(const QString& id,bool pinned) {
+    auto next=m_entries;
+    for(int i=0;i<next.size();++i){auto entry=next[i].toObject();if(entry["id"]!=id)continue;
+        entry["pinned"]=pinned;next[i]=entry;return commitEntries(retained(next,QDateTime::currentDateTimeUtc()));
+    }
+    return false;
+}
+bool ClipboardHistory::clear() {return commitEntries({});}
 bool ClipboardHistory::remove(const QStringList& ids) {
-    const auto before=m_entries;QJsonArray kept;QStringList files;
-    for(const auto& value:m_entries){const auto entry=value.toObject();if(ids.contains(entry["id"].toString())){const auto path=filePath(entry);if(!path.isEmpty())files.append(path);}else kept.append(entry);}
-    if(kept.size()==before.size())return false;
-    m_entries=kept;if(!persist()){m_entries=before;return false;}
-    for(const auto& path:files)QFile::remove(path);emit changed();return true;
+    QJsonArray kept;for(const auto& value:m_entries)if(!ids.contains(value.toObject()["id"].toString()))kept.append(value);
+    if(kept.size()==m_entries.size())return false;return commitEntries(kept);
 }
 }

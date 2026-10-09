@@ -26,6 +26,7 @@
 #include <QStyleOptionButton>
 #include "rendering/NodeAppearance.h"
 #include <QSlider>
+#include <QSpinBox>
 #include <cmath>
 #include "TaskQueueModal.h"
 #include "StatisticsModal.h"
@@ -524,6 +525,25 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         QMimeData hubText;hubText.setText("Hub filtering fixture");m_clipboardHistory->ingest(&hubText);settleFrames(20);
         auto* hubList=m_clipboardHub->findChild<QTreeWidget*>("clipboardHistoryList");auto* hubType=m_clipboardHub->findChild<QComboBox*>("clipboardType");
         if(!hubList || !hubType || hubType->count()!=3 || hubList->topLevelItemCount()!=1)return fail("Clipboard HUB history and type filters missing.");
+        auto* fullTextItem=hubList->topLevelItem(0)->child(0);if(!fullTextItem)return fail("Full Clipboard HUB entry missing.");
+        const int beforeFullCopy=m_clipboardHistory->entries().size();emit hubList->itemClicked(fullTextItem,0);settleFrames(10);
+        if(QApplication::clipboard()->text()!=hubText.text() || m_clipboardHistory->entries().size()!=beforeFullCopy)return fail("Full HUB item click did not copy without duplicate.");
+        const auto textId=fullTextItem->data(0,Qt::UserRole).toString();
+        auto rowButton=[&](const char* object,const QString& id)->QPushButton*{for(auto* button:m_clipboardHub->findChildren<QPushButton*>(object))if(button->property("entryId")==id && button->isVisible())return button;return nullptr;};
+        auto* entryCopy=rowButton("clipboardEntryCopy",textId);auto* entryPin=rowButton("clipboardEntryPin",textId);
+        if(!entryCopy || !entryPin || !rowButton("clipboardEntryDelete",textId))return fail("Full HUB per-record actions missing.");
+        entryCopy->click();entryPin->click();settleFrames(10);entryPin=rowButton("clipboardEntryPin",textId);
+        if(!entryPin || !entryPin->isChecked() || !m_clipboardHistory->entries().first().toObject()["pinned"].toBool())return fail("HUB per-entry pin did not persist.");
+        entryPin->click();settleFrames(10);
+        if(m_clipboardHistory->entries().first().toObject()["pinned"].toBool())return fail("HUB per-entry unpin failed.");
+        QMimeData removable;removable.setText("HUB delete action fixture");m_clipboardHistory->ingest(&removable);settleFrames(10);
+        const auto removableId=m_clipboardHistory->entries().last().toObject()["id"].toString();auto* entryDelete=rowButton("clipboardEntryDelete",removableId);
+        if(!entryDelete)return fail("HUB delete icon missing.");entryDelete->click();settleFrames(10);
+        if(m_clipboardHistory->entries().size()!=beforeFullCopy)return fail("HUB delete icon did not remove record.");
+        auto* retentionCount=m_clipboardHub->findChild<QSpinBox*>("clipboardRetentionCount");auto* retentionDays=m_clipboardHub->findChild<QSpinBox*>("clipboardRetentionDays");
+        if(!retentionCount || !retentionDays || retentionCount->minimum()!=50 || retentionCount->maximum()!=500 || retentionDays->minimum()!=1 || retentionDays->maximum()!=7 || !m_clipboardHub->findChild<QPushButton*>("clipboardClearAll"))return fail("HUB retention controls missing or ranges wrong.");
+        retentionCount->setValue(50);retentionDays->setValue(1);m_clipboardHub->findChild<QPushButton*>("clipboardRetentionApply")->click();
+        if(m_clipboardHistory->maxEntries()!=50 || m_clipboardHistory->maxDays()!=1)return fail("HUB retention settings not applied.");
         const auto hubReview=qEnvironmentVariable("PM_UI_CAPTURE");
         if(!hubReview.isEmpty()){QDir().mkpath(hubReview);if(!m_clipboardHub->grab().save(hubReview+"/clipboard-hub.png"))return fail("Clipboard HUB capture failed.");}
         Services::ClipboardHistory systemClipboardFixture(m_testSessionDirectory->filePath("SystemClipboardFixture"),true);
@@ -616,7 +636,11 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         m_captureClipboardHub->findChild<QPushButton*>("dialogClose")->click();settleFrames(10);
         if(m_captureClipboardHub->isVisible() || !m_regionCapture->isVisible())return fail("Closing companion HUB also closed screenshot.");
         m_regionCapture->findChild<QPushButton*>("captureClipboardHub")->click();settleFrames(10);
+        Services::ClipboardHistory screenshotWatch(m_testSessionDirectory->filePath("ScreenshotSingleCopyFixture"),true);
         m_regionCapture->findChild<QPushButton*>("captureCopy")->click();settleFrames(40);
+        if(screenshotWatch.entries().size()!=1 || QImage(screenshotWatch.filePath(screenshotWatch.entries().first().toObject()))!=originalCapture)return fail("Screenshot copy made duplicate history entries or changed pixels.");
+        QMetaObject::invokeMethod(QApplication::clipboard(),"dataChanged",Qt::QueuedConnection);settleFrames(10);
+        if(screenshotWatch.entries().size()!=1)return fail("Repeated Windows clipboard notification duplicated screenshot.");
         if(m_captureClipboardHub->isVisible())return fail("Companion HUB stayed over desktop after screenshot completed.");
         if(isVisible() || GetForegroundWindow()!=preceding || m_regionCaptureInProgress)return fail(QString("Clipboard capture foreground: visible=%1 busy=%2 expected=%3 actual=%4").arg(isVisible()).arg(m_regionCaptureInProgress).arg(quintptr(preceding)).arg(quintptr(GetForegroundWindow())));
         startRegionScreenshot();m_regionCapture->startCapture(fixture,QRect(0,0,800,600));settleFrames(40);

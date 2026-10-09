@@ -129,7 +129,6 @@ void ImageEditorModal::startCapture(bool fullScreen) {
         connect(m_screenCapture.get(), &QuickCanvas::CaptureOverlayWidget::regionCopied, this,
                 [this](const QImage& image) {
                     m_captureInProgress=false; m_captureWindows.clear();
-                    QApplication::clipboard()->setImage(image);
                     Services::StoragePaths::saveImage(image, Services::StoragePaths::Category::Screenshots, "screenshot.png");
                 });
         connect(m_screenCapture.get(), &QuickCanvas::CaptureOverlayWidget::regionCaptured, this,

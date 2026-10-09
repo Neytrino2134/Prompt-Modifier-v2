@@ -221,7 +221,8 @@ void MainWindow::startRegionScreenshot() {
 
 bool MainWindow::addCapturedImage(const QImage& image, bool insertOnCanvas) {
     if(image.isNull()) return false;
-    QApplication::clipboard()->setImage(image);
+    // Copy completion has already published the image in the capture overlay.
+    if(insertOnCanvas)QApplication::clipboard()->setImage(image);
     const QString folder=m_testSessionDirectory ? m_testSessionDirectory->filePath("Screenshots")
         : Services::StoragePaths::directory(Services::StoragePaths::Category::Screenshots);
     const QString path=folder+"/screenshot_"+QUuid::createUuid().toString(QUuid::WithoutBraces)+".png";
