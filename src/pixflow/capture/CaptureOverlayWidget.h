@@ -5,6 +5,7 @@
 #include <QPainterPath>
 #include <QPushButton>
 #include <QVector>
+#include <QPointer>
 class QPlainTextEdit;
 class QShortcut;
 namespace QuickCanvas {
@@ -12,6 +13,9 @@ class CaptureOverlayWidget : public QWidget {
     Q_OBJECT
 public:
     explicit CaptureOverlayWidget(QWidget* parent=nullptr);
+    ~CaptureOverlayWidget() override;
+    void attachClipboardHub(QWidget* hub);
+    void reportHistoryResult(bool saved,const QString& error={});
     void startCapture();
     void startCapture(const QImage& image,const QRect& geometry);
     QImage resultImage() const;
@@ -21,8 +25,11 @@ signals:
     void regionCaptured(const QImage& image);
     void regionCopied(const QImage& image);
     void captureCancelled();
+    void clipboardHistoryRequested(const QImage& image);
+    void clipboardHubRequested();
 protected:
     void paintEvent(QPaintEvent*) override;
+    void hideEvent(QHideEvent*) override;
     void mousePressEvent(QMouseEvent*) override;
     void mouseMoveEvent(QMouseEvent*) override;
     void mouseReleaseEvent(QMouseEvent*) override;
@@ -36,7 +43,12 @@ private:
     QVector<State> m_undo,m_redo;
     QImage m_backgroundImage;
     QWidget* m_toolbar{};
-    QPushButton *m_undoButton{},*m_redoButton{};
+    QPushButton *m_undoButton{},*m_redoButton{},*m_historyButton{};
+    QPointer<QWidget> m_clipboardHub;
+    QSize m_hubSize;
+    bool m_hubOpen=false,m_placingHub=false;
+    void placeClipboardHub();
+    void detachClipboardHub();
     QVector<QPushButton*> m_tools;
     QPlainTextEdit* m_textEditor{};
     QVector<QShortcut*> m_shortcuts;

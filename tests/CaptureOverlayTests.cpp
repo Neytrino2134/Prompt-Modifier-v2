@@ -1,4 +1,5 @@
 #include "pixflow/capture/CaptureOverlayWidget.h"
+#include "pixflow/capture/CaptureHubPlacement.h"
 #include <QApplication>
 #include <QClipboard>
 #include <QMouseEvent>
@@ -18,10 +19,23 @@ int main(int argc,char**argv){
     const auto restore=qScopeGuard([&]{app.clipboard()->setMimeData(backup.release());});
     try{
         QuickCanvas::CaptureOverlayWidget overlay;QImage source(1600,1200,QImage::Format_ARGB32_Premultiplied);source.fill(QColor(20,40,60));source.setDevicePixelRatio(2);
-        int sent=0,copied=0,cancelled=0;QImage output;
+        int sent=0,copied=0,cancelled=0,historySaved=0,hubRequests=0;QImage output,historyImage;
         QObject::connect(&overlay,&QuickCanvas::CaptureOverlayWidget::regionCaptured,[&](const QImage& image){++sent;output=image;});
         QObject::connect(&overlay,&QuickCanvas::CaptureOverlayWidget::regionCopied,[&](const QImage& image){++copied;output=image;});
         QObject::connect(&overlay,&QuickCanvas::CaptureOverlayWidget::captureCancelled,[&]{++cancelled;});
+        QObject::connect(&overlay,&QuickCanvas::CaptureOverlayWidget::clipboardHistoryRequested,[&](const QImage& image){++historySaved;historyImage=image;});
+        QObject::connect(&overlay,&QuickCanvas::CaptureOverlayWidget::clipboardHubRequested,[&]{++hubRequests;});
+        const QRect desktop(-1200,-200,1200,900);
+        const auto rightHub=QuickCanvas::captureHubGeometry(QRect(-1150,-150,300,400),desktop,QSize(420,540));
+        check(desktop.contains(rightHub) && rightHub.left()==-838,"mini HUB right placement handles negative monitor origin");
+        const auto leftHub=QuickCanvas::captureHubGeometry(QRect(-500,-100,470,650),desktop,QSize(420,540));
+        check(desktop.contains(leftHub) && leftHub.right()==-513,"mini HUB falls back to left");
+        const QRect large(-1190,-190,1180,870);
+        const auto insideHub=QuickCanvas::captureHubGeometry(large,desktop,QSize(420,540));
+        check(large.contains(insideHub) && desktop.contains(insideHub),"mini HUB stays inside large selection");
+        const QRect fullFrame(0,0,800,600),largeToolbar(300,0,500,102);
+        const auto compactInside=QuickCanvas::captureHubGeometry(fullFrame,fullFrame,QSize(420,540),largeToolbar);
+        check(fullFrame.contains(compactInside) && !compactInside.intersects(largeToolbar) && compactInside.height()>=300,"inside HUB avoids screenshot toolbar and remains usable");
         overlay.startCapture(source,QRect(-800,0,800,600));app.processEvents();
         auto drag=[&](QPoint from,QPoint to){
             QMouseEvent press(QEvent::MouseButtonPress,QPointF(from),QPointF(overlay.mapToGlobal(from)),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);app.sendEvent(&overlay,&press);
@@ -90,6 +104,12 @@ check(overlay.selection().topLeft()==QPoint(140,120),"move frame by interior");
         const auto exportAnchor=anchor+QPoint(0,100);
         drag(exportAnchor,exportAnchor);check(editor->isVisible(),"pending text editor reopened");editor->insertPlainText("Pending export");
         check(editor->toPlainText()=="Pending export","pending text contents");
+        const auto clipboardBeforeHistory=app.clipboard()->text();
+        button("captureHistory")->click();
+        check(historySaved==1 && historyImage==overlay.resultImage() && overlay.isVisible() && !editor->isVisible() && sent==0 && copied==0,"history action commits annotations and keeps screenshot editor open");
+        check(historyImage!=withText && historyImage.size()==overlay.resultImage().size(),"history uses pending text and original pixel size");
+        check(app.clipboard()->text()==clipboardBeforeHistory,"direct history action does not overwrite system clipboard");
+        button("captureClipboardHub")->click();check(hubRequests==1 && overlay.isVisible(),"HUB action keeps screenshot open");
         button("captureCopy")->click();const auto annotated=overlay.resultImage();check(annotated!=withText,"copy commits pending text");check(!overlay.isVisible()&&copied==1&&sent==0&&output==annotated,"copy route distinct from canvas");check(app.clipboard()->image()==annotated,"edited pixels copied to clipboard");
         overlay.startCapture(source,QRect(0,0,800,600));drag({30,40},{300,250});const auto result=overlay.resultImage();button("captureSend")->click();check(sent==1&&copied==1&&output==result&&!overlay.isVisible(),"canvas route explicit");
         overlay.startCapture(source,QRect(0,0,800,600));drag({50,50},{150,120});button("captureCancel")->click();check(cancelled==1&&sent==1,"cancel does not send");
@@ -117,6 +137,6 @@ check(overlay.selection().topLeft()==QPoint(140,120),"move frame by interior");
             if(overlay.selection().right()+1>=toolbar->width())
                 check(toolbar->geometry().right()==overlay.selection().right(),"capture toolbar not aligned to right selection edge");
         }
-        std::cout<<"PASS capture adjustment, annotations, Undo/Redo, original DPR, copy/send/cancel routes\n";return 0;
+        std::cout<<"PASS capture adjustment, annotations, Undo/Redo, original DPR, copy/send/cancel/history and HUB placement routes\n";return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

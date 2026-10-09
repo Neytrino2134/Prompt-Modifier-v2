@@ -41,6 +41,7 @@ protected:
     bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
 
 public slots:
+    void configureCaptureClipboard(QuickCanvas::CaptureOverlayWidget* capture);
     void setAlwaysOnTop(bool pinned);
     bool isAlwaysOnTop() const;
     void toggleFullScreenMode();
@@ -93,6 +94,7 @@ private:
     quint64 m_captureRequestCounter=0;
     Services::ClipboardHistory* m_clipboardHistory{};
     QPointer<UI::ClipboardHub> m_clipboardHub;
+    QPointer<UI::ClipboardHub> m_captureClipboardHub;
     bool m_clipboardHotkeyRegistered=false;
     static constexpr int ClipboardHotkeyId=0x504e;
     bool m_captureHotkeyRegistered{false};

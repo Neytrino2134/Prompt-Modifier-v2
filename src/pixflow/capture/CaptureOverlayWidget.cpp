@@ -1,4 +1,8 @@
 #include "CaptureOverlayWidget.h"
+#include "CaptureHubPlacement.h"
+#include <QScreen>
+#include <QWindow>
+#include <QHideEvent>
 #include "ScreenCaptureEngine.h"
 #include "../../app/UiDesign.h"
 #include <QTimer>
@@ -75,6 +79,13 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     add("Копировать (Ctrl+C)","captureCopy",[this]{complete(true);});
     add("На холст (Enter)","captureSend",[this]{complete(false);});
     add("Отмена (Esc)","captureCancel",[this]{cancelCapture();});
+    auto* clipboardActions=new QHBoxLayout;clipboardActions->setSpacing(3);
+    m_historyButton=new QPushButton("В Clipboard",m_toolbar);m_historyButton->setObjectName("captureHistory");
+    m_historyButton->setToolTip("Сохранить отредактированный снимок в историю Clipboard, продолжить редактирование");
+    auto* hubButton=new QPushButton("Clipboard HUB",m_toolbar);hubButton->setObjectName("captureClipboardHub");hubButton->setToolTip("Открыть мини-HUB рядом с рамкой");
+    for(auto* button:{m_historyButton,hubButton}){button->setFixedHeight(28);button->setFocusPolicy(Qt::NoFocus);button->setCursor(Qt::PointingHandCursor);clipboardActions->addWidget(button);}
+    connect(m_historyButton,&QPushButton::clicked,this,[this]{finishText(true);const auto image=resultImage();if(!image.isNull())emit clipboardHistoryRequested(image);});
+    connect(hubButton,&QPushButton::clicked,this,[this]{finishText(true);emit clipboardHubRequested();});
     auto shortcut=[&](QKeySequence sequence,auto callback){auto* key=new QShortcut(sequence,this);key->setContext(Qt::WidgetWithChildrenShortcut);connect(key,&QShortcut::activated,this,callback);m_shortcuts.append(key);};
     shortcut(QKeySequence::Undo,[this]{undo();});shortcut(QKeySequence("Ctrl+Y"),[this]{redo();});shortcut(QKeySequence("Ctrl+Shift+Z"),[this]{redo();});
     shortcut(QKeySequence::Copy,[this]{complete(true);});shortcut(QKeySequence(Qt::Key_Return),[this]{complete(false);});
@@ -83,11 +94,48 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     m_textEditor->setPlaceholderText("Введите текст…\nEnter — добавить · Shift+Enter — новая строка · Esc — отмена");
     m_textEditor->setStyleSheet(textEditorStyle(m_color));m_textEditor->setLineWrapMode(QPlainTextEdit::WidgetWidth);
     m_textEditor->installEventFilter(this);m_textEditor->hide();
-    layout->addLayout(actions);
+    layout->addLayout(actions);layout->addLayout(clipboardActions);
     tools->setSpacing(3);actions->setSpacing(3);
     for(auto* combo:m_toolbar->findChildren<QComboBox*>()){combo->setFixedHeight(28);combo->setCursor(Qt::PointingHandCursor);if(combo->view())combo->view()->setCursor(Qt::PointingHandCursor);}
     qApp->installEventFilter(this);
     m_toolbar->hide();setTool(Tool::Move);
+}
+CaptureOverlayWidget::~CaptureOverlayWidget(){detachClipboardHub();}
+void CaptureOverlayWidget::reportHistoryResult(bool saved,const QString& error) {
+    m_historyButton->setText(saved?"Сохранено ✓":"Ошибка сохранения");
+    if(!saved)QToolTip::showText(m_historyButton->mapToGlobal(QPoint(0,m_historyButton->height())),error,m_historyButton);
+    QTimer::singleShot(1800,this,[this]{m_historyButton->setText("В Clipboard");placeToolbar();});
+    placeToolbar();
+}
+void CaptureOverlayWidget::attachClipboardHub(QWidget* hub) {
+    if(m_clipboardHub!=hub)detachClipboardHub();
+    m_clipboardHub=hub;m_hubSize=hub->size();m_hubOpen=true;
+    hub->installEventFilter(this);hub->setAttribute(Qt::WA_ShowWithoutActivating,true);
+    hub->winId();if(hub->windowHandle())hub->windowHandle()->setTransientParent(windowHandle());
+    placeClipboardHub();
+}
+void CaptureOverlayWidget::detachClipboardHub() {
+    m_hubOpen=false;
+    if(m_clipboardHub){m_clipboardHub->removeEventFilter(this);m_clipboardHub->hide();if(m_clipboardHub->windowHandle())m_clipboardHub->windowHandle()->setTransientParent(nullptr);}
+    m_clipboardHub.clear();
+}
+void CaptureOverlayWidget::hideEvent(QHideEvent* event){detachClipboardHub();QWidget::hideEvent(event);}
+void CaptureOverlayWidget::placeClipboardHub() {
+    if(!m_clipboardHub || !m_hubOpen)return;
+    m_placingHub=true;
+    if(m_state.area.isEmpty()){m_clipboardHub->hide();m_placingHub=false;return;}
+    const QRect selected(mapToGlobal(m_state.area.topLeft()),m_state.area.size());
+    auto* monitor=QGuiApplication::screenAt(selected.center());
+    const auto available=(monitor?monitor->availableGeometry():geometry()).intersected(geometry());
+    const QRect toolbar=m_toolbar->isVisible()?QRect(m_toolbar->mapToGlobal(QPoint()),m_toolbar->size()):QRect();
+    const auto target=captureHubGeometry(selected,available,m_hubSize,toolbar);
+    m_clipboardHub->setGeometry(target);m_clipboardHub->show();
+#ifdef _WIN32
+    SetWindowPos(reinterpret_cast<HWND>(m_clipboardHub->winId()),HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+#else
+    m_clipboardHub->raise();
+#endif
+    m_placingHub=false;
 }
 void CaptureOverlayWidget::startCapture(){QRect geometry;const auto image=ScreenCaptureEngine::captureVirtualScreen(&geometry);startCapture(image,geometry);}
 void CaptureOverlayWidget::startCapture(const QImage& image,const QRect& geometry){
@@ -119,6 +167,7 @@ void CaptureOverlayWidget::finishText(bool apply) {
     setFocus();update();
 }
 bool CaptureOverlayWidget::eventFilter(QObject* object,QEvent* event) {
+    if(object==m_clipboardHub && !m_placingHub && event->type()==QEvent::Hide)m_hubOpen=false;
     if(object==m_textEditor && event->type()==QEvent::KeyPress) {
         auto* key=static_cast<QKeyEvent*>(event);
         if(key->key()==Qt::Key_Escape){finishText(false);return true;}
@@ -206,10 +255,10 @@ void CaptureOverlayWidget::paintEvent(QPaintEvent*) {
     }
 }
 void CaptureOverlayWidget::placeToolbar(){
-    if(m_state.area.isEmpty()||m_dragging){m_toolbar->hide();return;}
+    if(m_state.area.isEmpty()||m_dragging){m_toolbar->hide();placeClipboardHub();return;}
     m_toolbar->adjustSize();const auto a=m_state.area;int y=a.bottom()+14;if(y+m_toolbar->height()>height())y=a.top()-m_toolbar->height()-14;
     m_toolbar->move(std::clamp(a.right()+1-m_toolbar->width(),0,std::max(0,width()-m_toolbar->width())),std::clamp(y,0,std::max(0,height()-m_toolbar->height())));m_toolbar->show();m_toolbar->raise();
-    m_undoButton->setEnabled(!m_undo.isEmpty());m_redoButton->setEnabled(!m_redo.isEmpty());
+    m_undoButton->setEnabled(!m_undo.isEmpty());m_redoButton->setEnabled(!m_redo.isEmpty());placeClipboardHub();
 }
 void CaptureOverlayWidget::record(){m_undo.append(m_before);if(m_undo.size()>100)m_undo.removeFirst();m_redo.clear();placeToolbar();update();}
 void CaptureOverlayWidget::undo(){finishText(true);if(m_undo.isEmpty()||m_dragging)return;m_redo.append(m_state);m_state=m_undo.takeLast();placeToolbar();update();}
@@ -232,7 +281,7 @@ void CaptureOverlayWidget::mouseMoveEvent(QMouseEvent* e){
     else if(m_drawing){const QPoint clipped(std::clamp(pos.x(),m_state.area.left(),m_state.area.right()),std::clamp(pos.y(),m_state.area.top(),m_state.area.bottom()));m_preview.last=clipped-m_state.area.topLeft();if(m_tool==Tool::Pencil)m_preview.path.lineTo(m_preview.last);}
     else if(m_edges){QRect area=m_before.area;if(m_edges&1)area.setLeft(std::clamp(pos.x(),0,area.right()-3));if(m_edges&2)area.setRight(std::clamp(pos.x(),area.left()+3,width()-1));if(m_edges&4)area.setTop(std::clamp(pos.y(),0,area.bottom()-3));if(m_edges&8)area.setBottom(std::clamp(pos.y(),area.top()+3,height()-1));m_state=m_before;m_state.area=area;const auto shift=m_before.area.topLeft()-area.topLeft();for(auto& mark:m_state.marks){mark.first+=shift;mark.last+=shift;mark.path.translate(shift);}}
     else {const auto delta=pos-m_start;auto area=m_before.area.translated(delta);area.moveLeft(std::clamp(area.left(),0,std::max(0,width()-area.width())));area.moveTop(std::clamp(area.top(),0,std::max(0,height()-area.height())));m_state.area=area;}
-    update();
+    placeClipboardHub();update();
 }
 void CaptureOverlayWidget::mouseReleaseEvent(QMouseEvent* e){
     if(e->button()!=Qt::LeftButton||!m_dragging)return;mouseMoveEvent(e);m_dragging=false;

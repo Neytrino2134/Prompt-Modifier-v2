@@ -39,6 +39,7 @@
 #include <QKeyEvent>
 #include <QGraphicsDropShadowEffect>
 #include <QClipboard>
+#include <QMimeData>
 #include <QTimer>
 #include "../pixflow/capture/CaptureOverlayWidget.h"
 
@@ -149,6 +150,7 @@ MainWindow::MainWindow(QWidget *parent, const QString& sessionPath) : QMainWindo
 MainWindow::~MainWindow() {
     delete m_regionCapture.data();
     delete m_clipboardHub.data();
+    delete m_captureClipboardHub.data();
 #ifdef _WIN32
     if(m_clipboardHotkeyRegistered)UnregisterHotKey(reinterpret_cast<HWND>(winId()),ClipboardHotkeyId);
     if (m_captureHotkeyRegistered) UnregisterHotKey(reinterpret_cast<HWND>(winId()),CaptureHotkeyId);
@@ -159,6 +161,21 @@ void MainWindow::showClipboardHub() {
     if(!m_clipboardHub)m_clipboardHub=new UI::ClipboardHub(m_clipboardHistory);
     if(m_clipboardHub->isMinimized())m_clipboardHub->showNormal();else m_clipboardHub->show();
     m_clipboardHub->raise();m_clipboardHub->activateWindow();
+}
+
+void MainWindow::configureCaptureClipboard(QuickCanvas::CaptureOverlayWidget* capture) {
+    connect(capture,&QuickCanvas::CaptureOverlayWidget::clipboardHistoryRequested,this,[this,capture](const QImage& image){
+        QMimeData data;data.setImageData(image);
+        const bool saved=m_clipboardHistory->ingest(&data);
+        capture->reportHistoryResult(saved,m_clipboardHistory->error());
+    });
+    connect(capture,&QuickCanvas::CaptureOverlayWidget::clipboardHubRequested,this,[this,capture]{
+        if(!m_captureClipboardHub){m_captureClipboardHub=new UI::ClipboardHub(m_clipboardHistory);m_captureClipboardHub->setObjectName("captureClipboardHubWindow");}
+        if(m_captureClipboardHub->isMinimized() || m_captureClipboardHub->isMaximized())m_captureClipboardHub->showNormal();
+        m_captureClipboardHub->setCompactMode(true,false);m_captureClipboardHub->resize(420,540);
+        m_captureClipboardHub->setAlwaysOnTop(true,false);
+        capture->attachClipboardHub(m_captureClipboardHub);
+    });
 }
 
 void MainWindow::restoreCaptureWindows() {
@@ -175,6 +192,7 @@ void MainWindow::startRegionScreenshot() {
     if(!m_regionCapture) {
         m_regionCapture=new QuickCanvas::CaptureOverlayWidget();
         m_regionCapture->setObjectName("headerRegionCapture");
+        configureCaptureClipboard(m_regionCapture);
         connect(m_regionCapture,&QuickCanvas::CaptureOverlayWidget::captureCancelled,this,&MainWindow::restoreCaptureWindows);
         connect(m_regionCapture,&QuickCanvas::CaptureOverlayWidget::regionCopied,this,[this](const QImage& image) {
             // Copy keeps the application visibility and activation unchanged.

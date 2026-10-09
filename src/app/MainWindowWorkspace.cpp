@@ -580,7 +580,26 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
                 QApplication::sendEvent(m_regionCapture,&event);
             }
         };
-        selectFixture();m_regionCapture->findChild<QPushButton*>("captureCopy")->click();settleFrames(40);
+        ++m_captureRequestCounter; // The fixture replaces the delayed desktop capture.
+        selectFixture();
+        const auto originalCapture=m_regionCapture->resultImage();
+        const int beforeCaptureHistory=m_clipboardHistory->entries().size();
+        const auto clipboardBeforeCapture=QApplication::clipboard()->text();
+        m_regionCapture->findChild<QPushButton*>("captureHistory")->click();settleFrames(20);
+        const auto savedCapture=m_clipboardHistory->entries().last().toObject();
+        if(!m_regionCapture->isVisible() || !m_regionCaptureInProgress || isVisible() || m_clipboardHistory->entries().size()!=beforeCaptureHistory+1 || QImage(m_clipboardHistory->filePath(savedCapture))!=originalCapture || QApplication::clipboard()->text()!=clipboardBeforeCapture)return fail("Screenshot history action lost original pixels, closed capture, raised main window or changed system clipboard.");
+        Services::ClipboardHistory persistedCapture(m_testSessionDirectory->filePath("ClipboardHub"),false);
+        if(persistedCapture.entries().size()!=m_clipboardHistory->entries().size())return fail("Screenshot not persisted in Clipboard HUB history.");
+        m_regionCapture->findChild<QPushButton*>("captureClipboardHub")->click();settleFrames(20);
+        if(!m_captureClipboardHub || !m_captureClipboardHub->isVisible() || !m_captureClipboardHub->isCompactMode() || !m_regionCapture->isVisible() || isVisible())return fail("Screenshot did not open independent mini HUB without closing capture.");
+        const auto selectionGlobal=QRect(m_regionCapture->mapToGlobal(m_regionCapture->selection().topLeft()),m_regionCapture->selection().size());
+        if(m_captureClipboardHub->geometry().left()<=selectionGlobal.right() || !m_regionCapture->geometry().contains(m_captureClipboardHub->geometry()))return fail("Screenshot mini HUB not placed beside frame within screen.");
+        if(m_regionCapture->resultImage()!=originalCapture)return fail("Mini HUB UI leaked into exported screenshot.");
+        m_captureClipboardHub->findChild<QPushButton*>("dialogClose")->click();settleFrames(10);
+        if(m_captureClipboardHub->isVisible() || !m_regionCapture->isVisible())return fail("Closing companion HUB also closed screenshot.");
+        m_regionCapture->findChild<QPushButton*>("captureClipboardHub")->click();settleFrames(10);
+        m_regionCapture->findChild<QPushButton*>("captureCopy")->click();settleFrames(40);
+        if(m_captureClipboardHub->isVisible())return fail("Companion HUB stayed over desktop after screenshot completed.");
         if(isVisible() || GetForegroundWindow()!=preceding || m_regionCaptureInProgress)return fail(QString("Clipboard capture foreground: visible=%1 busy=%2 expected=%3 actual=%4").arg(isVisible()).arg(m_regionCaptureInProgress).arg(quintptr(preceding)).arg(quintptr(GetForegroundWindow())));
         startRegionScreenshot();m_regionCapture->startCapture(fixture,QRect(0,0,800,600));settleFrames(40);
         m_regionCapture->findChild<QPushButton*>("captureCancel")->click();settleFrames(40);

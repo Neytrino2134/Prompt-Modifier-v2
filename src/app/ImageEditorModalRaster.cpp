@@ -113,6 +113,13 @@ void ImageEditorModal::startCapture(bool fullScreen) {
     m_captureInProgress = true;
     if (!m_screenCapture) {
         m_screenCapture = std::make_unique<QuickCanvas::CaptureOverlayWidget>();
+        // The raster editor is also linked into standalone image-contract tests.
+        // Request the host's optional clipboard integration through its Qt slot.
+        for(auto* window:QApplication::topLevelWidgets())if(window->inherits("App::MainWindow")) {
+            QMetaObject::invokeMethod(window,"configureCaptureClipboard",Qt::DirectConnection,
+                                     Q_ARG(QuickCanvas::CaptureOverlayWidget*,m_screenCapture.get()));
+            break;
+        }
         auto restore = [this]() {
             for (const auto& widget : m_captureWindows) if (widget) widget->show();
             m_captureWindows.clear();
