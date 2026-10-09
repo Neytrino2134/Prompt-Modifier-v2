@@ -1,5 +1,13 @@
 #include "CaptureOverlayWidget.h"
 #include "ScreenCaptureEngine.h"
+#include "../../app/UiDesign.h"
+#include <QTimer>
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 #include <QPainter>
 #include <QMouseEvent>
 #include <QKeyEvent>
@@ -8,6 +16,7 @@
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QComboBox>
+#include <QAbstractItemView>
 #include <QButtonGroup>
 #include <QShortcut>
 #include <QToolTip>
@@ -35,9 +44,15 @@ QIcon toolIcon(int type) {
 }
 CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     : QWidget(parent,Qt::Window|Qt::FramelessWindowHint|Qt::WindowStaysOnTopHint|Qt::Tool) {
-    setAttribute(Qt::WA_OpaquePaintEvent); setMouseTracking(true);setFocusPolicy(Qt::StrongFocus);
+    setAttribute(Qt::WA_QuitOnClose,false);setAttribute(Qt::WA_OpaquePaintEvent); setMouseTracking(true);setFocusPolicy(Qt::StrongFocus);
     m_toolbar=new QWidget(this);m_toolbar->setObjectName("captureToolbar");
-    m_toolbar->setStyleSheet("QWidget#captureToolbar { background: #111c2b; border: 1px solid #354b64; border-radius: 9px; } QPushButton,QComboBox { background: #1c2b3e; color: #dce8f5; border: 1px solid #354b64; border-radius: 5px; padding: 2px 5px; } QPushButton:hover { border-color: #00d2ff; } QPushButton:checked { background: #007da5; border-color: #00d2ff; } QPushButton:disabled { color: #57677c; } ");
+    m_toolbar->setStyleSheet(UI::Design::buttons()+QStringLiteral(
+        "QWidget#captureToolbar {background:#111c2b;border:1px solid #354b64;border-radius:9px;}"
+        "QPushButton {padding:0 6px;font-size:12px;border:0;border-radius:5px;}"
+        "QPushButton:hover,QPushButton:checked {background:#007dbd;border:0;}"
+        "QComboBox {background:#142438;color:#dce8f5;border:0;border-radius:5px;padding:2px 5px;font-size:12px;}"
+        "QComboBox:hover {background:#007dbd;}"
+        "QComboBox QAbstractItemView {background:#142438;color:#dce8f5;selection-background-color:#007dbd;border:0;}"));
     auto* layout=new QVBoxLayout(m_toolbar);layout->setContentsMargins(5,5,5,5);layout->setSpacing(3);
     auto* tools=new QHBoxLayout; auto* group=new QButtonGroup(this);group->setExclusive(true);
     const QStringList tips={"Переместить рамку (V)","Прямоугольник (R)","Стрелка (A)","Линия (L)","Карандаш (P)","Текст (T) — протяните область по снимку"};
@@ -59,18 +74,18 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     auto add=[&](QString text,QString name,auto callback){auto* b=new QPushButton(text,m_toolbar);b->setObjectName(name);b->setFixedHeight(28);b->setFocusPolicy(Qt::NoFocus);b->setCursor(Qt::PointingHandCursor);actions->addWidget(b);connect(b,&QPushButton::clicked,this,callback);};
     add("Копировать (Ctrl+C)","captureCopy",[this]{complete(true);});
     add("На холст (Enter)","captureSend",[this]{complete(false);});
-    add("Отмена (Esc)","captureCancel",[this]{hide();emit captureCancelled();});
+    add("Отмена (Esc)","captureCancel",[this]{cancelCapture();});
     auto shortcut=[&](QKeySequence sequence,auto callback){auto* key=new QShortcut(sequence,this);key->setContext(Qt::WidgetWithChildrenShortcut);connect(key,&QShortcut::activated,this,callback);m_shortcuts.append(key);};
     shortcut(QKeySequence::Undo,[this]{undo();});shortcut(QKeySequence("Ctrl+Y"),[this]{redo();});shortcut(QKeySequence("Ctrl+Shift+Z"),[this]{redo();});
     shortcut(QKeySequence::Copy,[this]{complete(true);});shortcut(QKeySequence(Qt::Key_Return),[this]{complete(false);});
-    shortcut(QKeySequence(Qt::Key_Escape),[this]{hide();emit captureCancelled();});
+    shortcut(QKeySequence(Qt::Key_Escape),[this]{cancelCapture();});
     m_textEditor=new QPlainTextEdit(this);m_textEditor->setObjectName("captureTextEditor");
     m_textEditor->setPlaceholderText("Введите текст…\nEnter — добавить · Shift+Enter — новая строка · Esc — отмена");
     m_textEditor->setStyleSheet(textEditorStyle(m_color));m_textEditor->setLineWrapMode(QPlainTextEdit::WidgetWidth);
     m_textEditor->installEventFilter(this);m_textEditor->hide();
     layout->addLayout(actions);
     tools->setSpacing(3);actions->setSpacing(3);
-    for(auto* combo:m_toolbar->findChildren<QComboBox*>())combo->setFixedHeight(28);
+    for(auto* combo:m_toolbar->findChildren<QComboBox*>()){combo->setFixedHeight(28);combo->setCursor(Qt::PointingHandCursor);if(combo->view())combo->view()->setCursor(Qt::PointingHandCursor);}
     qApp->installEventFilter(this);
     m_toolbar->hide();setTool(Tool::Move);
 }
@@ -78,6 +93,9 @@ void CaptureOverlayWidget::startCapture(){QRect geometry;const auto image=Screen
 void CaptureOverlayWidget::startCapture(const QImage& image,const QRect& geometry){
     finishText(false);hide();m_backgroundImage=image;m_state={};m_undo.clear();m_redo.clear();m_dragging=m_drawing=m_initial=false;m_toolbar->hide();setTool(Tool::Move);m_hover={};
     if(image.isNull()){emit captureCancelled();return;}
+#ifdef _WIN32
+    m_previousForeground=reinterpret_cast<quintptr>(GetForegroundWindow());
+#endif
     setGeometry(geometry);show();raise();activateWindow();setFocus();update();
 }
 void CaptureOverlayWidget::setTool(Tool tool){finishText(true);m_tool=tool;m_tools[int(tool)]->setChecked(true);setCursor(tool==Tool::Move?Qt::SizeAllCursor:tool==Tool::Text?Qt::IBeamCursor:Qt::CrossCursor);if(auto* size=findChild<QComboBox*>("captureTextSize"))size->setVisible(tool==Tool::Text);placeToolbar();}
@@ -180,7 +198,7 @@ void CaptureOverlayWidget::paintEvent(QPaintEvent*) {
     }else{
         p.setPen(QColor("#dce8f5"));p.drawText(rect().adjusted(20,20,-20,-20),Qt::AlignTop|Qt::AlignHCenter,"Выделите область • Esc — отмена");
     }
-    if(area.isEmpty() || (m_dragging && !m_drawing)) {
+    if(area.isEmpty() || (m_dragging && m_initial)) {
         const qreal scale=m_backgroundImage.devicePixelRatio();
         const QRect sample(qRound((m_hover.x()-10)*scale),qRound((m_hover.y()-10)*scale),qRound(20*scale),qRound(20*scale));
         auto pixels=m_backgroundImage.copy(sample.intersected(m_backgroundImage.rect()));pixels.setDevicePixelRatio(1);
@@ -198,7 +216,7 @@ void CaptureOverlayWidget::undo(){finishText(true);if(m_undo.isEmpty()||m_draggi
 void CaptureOverlayWidget::redo(){finishText(true);if(m_redo.isEmpty()||m_dragging)return;m_undo.append(m_state);m_state=m_redo.takeLast();placeToolbar();update();}
 void CaptureOverlayWidget::mousePressEvent(QMouseEvent* e){
     finishText(e->button()!=Qt::RightButton);
-    if(e->button()==Qt::RightButton){hide();emit captureCancelled();return;}if(e->button()!=Qt::LeftButton)return;
+    if(e->button()==Qt::RightButton){cancelCapture();return;}if(e->button()!=Qt::LeftButton)return;
     setFocus();
     m_before=m_state;m_start=e->pos();m_hover=m_start;m_edges=edgeAt(m_start);m_dragging=true;m_initial=m_state.area.isEmpty();m_drawing=false;m_toolbar->hide();
     if(m_initial){m_state.area=QRect(m_start,QSize(1,1));}
@@ -235,11 +253,24 @@ QImage CaptureOverlayWidget::resultImage() const {
     QImage image=m_backgroundImage.copy(QRect(qRound(area.x()*scale),qRound(area.y()*scale),qRound(area.width()*scale),qRound(area.height()*scale)).intersected(m_backgroundImage.rect()));image.setDevicePixelRatio(1);
     QPainter p(&image);p.setRenderHint(QPainter::Antialiasing);p.scale(scale,scale);for(const auto& mark:m_state.marks)drawMark(p,mark);p.end();return image;
 }
-void CaptureOverlayWidget::complete(bool copy){finishText(true);const auto image=resultImage();if(image.isNull())return;hide();if(copy){QApplication::clipboard()->setImage(image);emit regionCopied(image);}else emit regionCaptured(image);}
+void CaptureOverlayWidget::dismiss(bool restoreFocus) {
+    hide();
+#ifdef _WIN32
+    const auto previous=reinterpret_cast<HWND>(m_previousForeground);
+    if(restoreFocus && previous && IsWindow(previous)) {
+        SetForegroundWindow(previous);
+        QTimer::singleShot(0,this,[previous]{if(IsWindow(previous))SetForegroundWindow(previous);});
+    }
+#else
+    Q_UNUSED(restoreFocus);
+#endif
+}
+void CaptureOverlayWidget::cancelCapture(){finishText(false);dismiss(true);emit captureCancelled();}
+void CaptureOverlayWidget::complete(bool copy){finishText(true);const auto image=resultImage();if(image.isNull())return;dismiss(copy);if(copy){QApplication::clipboard()->setImage(image);emit regionCopied(image);}else emit regionCaptured(image);}
 void CaptureOverlayWidget::keyPressEvent(QKeyEvent* e){
     if(e->matches(QKeySequence::Undo)){undo();return;}if(e->matches(QKeySequence::Redo)||(e->key()==Qt::Key_Y && e->modifiers().testFlag(Qt::ControlModifier))){redo();return;}
     if(e->matches(QKeySequence::Copy)){complete(true);return;}
-    if(e->key()==Qt::Key_Escape){hide();emit captureCancelled();return;}
+    if(e->key()==Qt::Key_Escape){cancelCapture();return;}
     if(e->key()==Qt::Key_Return||e->key()==Qt::Key_Enter){complete(false);return;}
     if(e->key()==Qt::Key_V)setTool(Tool::Move);if(e->key()==Qt::Key_R)setTool(Tool::Rectangle);if(e->key()==Qt::Key_A)setTool(Tool::Arrow);if(e->key()==Qt::Key_L)setTool(Tool::Line);if(e->key()==Qt::Key_P)setTool(Tool::Pencil);
     if(e->key()==Qt::Key_T)setTool(Tool::Text);

@@ -481,6 +481,31 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         if(!m_regionCaptureInProgress || !m_regionCapture) return fail("Hotkey did not start header capture.");
         emit m_regionCapture->captureCancelled();
         if(m_regionCaptureInProgress || !isVisible()) return fail("Cancelled capture did not restore app windows.");
+        if(m_regionCapture->parentWidget())return fail("Screenshot overlay is owned by the main window.");
+        if(m_trayManager->isTrayAvailable() && !m_trayManager->findChild<QAction*>("trayScreenCapture"))return fail("Tray screenshot action missing.");
+        QWidget foreground;foreground.resize(320,180);foreground.setWindowTitle("Capture foreground fixture");
+        hide();foreground.show();foreground.raise();foreground.activateWindow();settleFrames(80);
+        const HWND preceding=reinterpret_cast<HWND>(foreground.winId());SetForegroundWindow(preceding);
+        startRegionScreenshot();
+        QImage fixture(800,600,QImage::Format_ARGB32);fixture.fill(QColor(20,40,60));
+        m_regionCapture->startCapture(fixture,QRect(0,0,800,600));settleFrames(40);
+        auto selectFixture=[&]{
+            for(auto type:{QEvent::MouseButtonPress,QEvent::MouseButtonRelease}) {
+                const QPoint point=type==QEvent::MouseButtonPress?QPoint(40,40):QPoint(200,160);
+                QMouseEvent event(type,QPointF(point),QPointF(m_regionCapture->mapToGlobal(point)),Qt::LeftButton,type==QEvent::MouseButtonPress?Qt::LeftButton:Qt::NoButton,Qt::NoModifier);
+                QApplication::sendEvent(m_regionCapture,&event);
+            }
+        };
+        selectFixture();m_regionCapture->findChild<QPushButton*>("captureCopy")->click();settleFrames(40);
+        if(isVisible() || GetForegroundWindow()!=preceding || m_regionCaptureInProgress)return fail("Clipboard capture raised the hidden application or stole previous foreground.");
+        startRegionScreenshot();m_regionCapture->startCapture(fixture,QRect(0,0,800,600));settleFrames(40);
+        m_regionCapture->findChild<QPushButton*>("captureCancel")->click();settleFrames(40);
+        if(isVisible() || GetForegroundWindow()!=preceding || m_regionCaptureInProgress)return fail("Cancelled capture raised the application or stole previous foreground.");
+        startRegionScreenshot();m_regionCapture->startCapture(fixture,QRect(0,0,800,600));selectFixture();
+        m_regionCapture->findChild<QPushButton*>("captureSend")->click();settleFrames(40);
+        if(!isVisible() || GetForegroundWindow()!=reinterpret_cast<HWND>(winId()))return fail("Send-to-canvas capture did not activate Prompt Modifier.");
+        m_canvasWidget->getCommandHistory().undo();foreground.hide();
+
 #endif
 
     }

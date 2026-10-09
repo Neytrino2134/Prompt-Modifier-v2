@@ -168,6 +168,11 @@ void TrayManager::createActions() {
     // Toggle visibility action
     m_toggleVisibilityAction = m_trayMenu->addAction("Показать Prompt Modifier", this, &TrayManager::toggleWindowVisibility);
 
+    auto* screenshot=m_trayMenu->addAction("Скриншот области (Ctrl + Print Screen)");
+    screenshot->setObjectName("trayScreenCapture");
+    screenshot->setParent(this);
+    connect(screenshot,&QAction::triggered,this,&TrayManager::screenCaptureRequested);
+
     // Maximize action
     m_maximizeAction = m_trayMenu->addAction("Развернуть на весь экран", [this]() {
         if (m_mainWindow) {

@@ -38,7 +38,13 @@ int main(int argc,char**argv){
         const auto selected=overlay.selection();check(selected==QRect(QPoint(100,100),QPoint(400,300)),"selection bounds");
         check(overlay.resultImage().size()==QSize(selected.width()*2,selected.height()*2),"original HiDPI capture resolution");
         check(overlay.resultImage().pixelColor(0,0)==QColor(20,40,60),"selection border not exported");
-        drag({200,200},{240,220});check(overlay.selection().topLeft()==QPoint(140,120),"move frame by interior");
+        check(button("captureTool0")->cursor().shape()==Qt::PointingHandCursor && overlay.findChild<QComboBox*>("captureColor")->cursor().shape()==Qt::PointingHandCursor,"toolbar controls use pointing cursor");
+        QMouseEvent movingPress(QEvent::MouseButtonPress,QPointF(200,200),QPointF(overlay.mapToGlobal(QPoint(200,200))),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);app.sendEvent(&overlay,&movingPress);
+        QMouseEvent movingMove(QEvent::MouseMove,QPointF(240,220),QPointF(overlay.mapToGlobal(QPoint(240,220))),Qt::NoButton,Qt::LeftButton,Qt::NoModifier);app.sendEvent(&overlay,&movingMove);
+        const auto noLoupe=overlay.grab().toImage();const auto probe=overlay.magnifierRect().center();const qreal probeDpr=noLoupe.devicePixelRatio();
+        check(noLoupe.pixelColor(qRound(probe.x()*probeDpr),qRound(probe.y()*probeDpr))!=QColor("#00d2ff"),"moving existing selection must not paint magnifier crosshair");
+        QMouseEvent movingRelease(QEvent::MouseButtonRelease,QPointF(240,220),QPointF(overlay.mapToGlobal(QPoint(240,220))),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);app.sendEvent(&overlay,&movingRelease);
+check(overlay.selection().topLeft()==QPoint(140,120),"move frame by interior");
         button("captureUndo")->click();check(overlay.selection()==selected,"undo pan");button("captureRedo")->click();const auto moved=overlay.selection();
         drag({moved.right(),moved.center().y()},{moved.right()+80,moved.center().y()});check(overlay.selection().width()==moved.width()+80,"resize edge");
         button("captureUndo")->click();check(overlay.selection()==moved,"undo resize");button("captureRedo")->click();

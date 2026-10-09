@@ -81,6 +81,7 @@ MainWindow::MainWindow(QWidget *parent, const QString& sessionPath) : QMainWindo
 
     // Initialize System Tray Manager
     m_trayManager = std::make_unique<TrayManager>(this);
+    connect(m_trayManager.get(), &TrayManager::screenCaptureRequested, this, &MainWindow::startRegionScreenshot);
     connect(m_trayManager.get(), &TrayManager::newTabRequested, this, &MainWindow::onTabAdded);
     connect(m_trayManager.get(), &TrayManager::openSettingsRequested, this, [this]() {
         auto *dlg = new UI::SettingsDialog(this);
@@ -139,6 +140,7 @@ MainWindow::MainWindow(QWidget *parent, const QString& sessionPath) : QMainWindo
 }
 
 MainWindow::~MainWindow() {
+    delete m_regionCapture.data();
 #ifdef _WIN32
     if (m_captureHotkeyRegistered) UnregisterHotKey(reinterpret_cast<HWND>(winId()),CaptureHotkeyId);
 #endif
@@ -156,7 +158,7 @@ void MainWindow::startRegionScreenshot() {
     for(auto* widget:QApplication::topLevelWidgets())
         if(qobject_cast<QuickCanvas::CaptureOverlayWidget*>(widget) && widget->isVisible()) return;
     if(!m_regionCapture) {
-        m_regionCapture=new QuickCanvas::CaptureOverlayWidget(this);
+        m_regionCapture=new QuickCanvas::CaptureOverlayWidget();
         m_regionCapture->setObjectName("headerRegionCapture");
         connect(m_regionCapture,&QuickCanvas::CaptureOverlayWidget::captureCancelled,this,&MainWindow::restoreCaptureWindows);
         connect(m_regionCapture,&QuickCanvas::CaptureOverlayWidget::regionCopied,this,[this](const QImage& image) {

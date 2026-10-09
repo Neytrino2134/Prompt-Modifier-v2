@@ -117,9 +117,6 @@ void ImageEditorModal::startCapture(bool fullScreen) {
             for (const auto& widget : m_captureWindows) if (widget) widget->show();
             m_captureWindows.clear();
             m_captureInProgress = false;
-            show();
-            raise();
-            activateWindow();
         };
         connect(m_screenCapture.get(), &QuickCanvas::CaptureOverlayWidget::captureCancelled, this, restore);
         connect(m_screenCapture.get(), &QuickCanvas::CaptureOverlayWidget::regionCopied, this,
@@ -131,6 +128,7 @@ void ImageEditorModal::startCapture(bool fullScreen) {
         connect(m_screenCapture.get(), &QuickCanvas::CaptureOverlayWidget::regionCaptured, this,
                 [this, restore](const QImage& image) {
                     restore();
+                    show();raise();activateWindow();
                     QString error;
                     const auto path = Services::StoragePaths::saveImage(image, Services::StoragePaths::Category::Screenshots, "screenshot.png", &error);
                     QApplication::clipboard()->setImage(image);

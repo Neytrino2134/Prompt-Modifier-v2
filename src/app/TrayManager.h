@@ -64,6 +64,7 @@ public:
 signals:
     void settingsChanged(const TraySettings& settings);
     void newTabRequested();
+    void screenCaptureRequested();
     void openSettingsRequested();
     void clearCanvasRequested();
     void saveAndExitRequested();

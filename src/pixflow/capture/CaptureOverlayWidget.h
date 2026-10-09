@@ -54,5 +54,8 @@ private:
     void setTool(Tool);
     void beginText(const QPoint&,const QSize& size = {});
     void finishText(bool apply);
+    void cancelCapture();
+    void dismiss(bool restoreFocus);
+    quintptr m_previousForeground{};
 };
 }
