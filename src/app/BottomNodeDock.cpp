@@ -1,7 +1,14 @@
 #include "ToolPanelSurface.h"
 #include "BottomNodeDock.h"
+#include "ShortcutRegistry.h"
 
 namespace UI {
+
+void BottomNodeDock::setCatalogVisible(bool visible) {
+    if(!m_catalogButton)return;
+    m_catalogButton->setChecked(visible);
+    m_catalogButton->setToolTip(QString(visible?"Hide Catalog (Ctrl+Space)":"Open Catalog (Ctrl+Space)"));
+}
 
 BottomNodeDock::BottomNodeDock(QWidget* parent)
     : QObject(parent) {
@@ -391,7 +398,9 @@ void BottomNodeDock::setupUi(QWidget* parent) {
 
     // 1. CATALOG Group
     auto* searchBtn = createActionBtn(IconType::Search, "Quick Search (Tab)", "Search & add any node");
-    auto* catBtn = createActionBtn(IconType::Lines, "Node Catalog", "Browse node template catalog");
+    auto* catBtn = createActionBtn(IconType::Lines, "Open Catalog (Ctrl+Space)", "Show / hide the node catalog");
+    m_catalogButton=catBtn;catBtn->setObjectName("catalogToggle");catBtn->setCheckable(true);
+    ShortcutRegistry::instance().bindWidget(catBtn,"app.catalog");
     auto* histBtn = createActionBtn(IconType::Clock, "Generation History", "View past prompt & image generations");
     auto* docsBtn = createActionBtn(IconType::Document, "Documentation", "Open documentation & guides");
     connect(searchBtn, &QPushButton::clicked, this, &BottomNodeDock::openSearchRequested);

@@ -55,6 +55,7 @@ public:
     QWidget* getMainDockWidget() const { return m_mainDockWidget; }
     void reposition(int winW, int winH, int bottomMargin = 16);
     void setVisible(bool visible);
+    void setCatalogVisible(bool visible);
 
 signals:
     void spawnNodeRequested(Canvas::NodeKind kind);
@@ -84,6 +85,7 @@ private:
     QButtonGroup* m_topModeGroup{nullptr};
     std::vector<QPushButton*> m_modeButtons;
     QFrame* m_miniSep{nullptr};
+    QPushButton* m_catalogButton{nullptr};
     QPushButton* m_eyeBtn{nullptr};
     QPushButton* m_collapseBtn{nullptr};
 

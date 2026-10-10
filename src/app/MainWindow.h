@@ -15,7 +15,7 @@
 #include "DebugConsolePanel.h"
 #include "TrayManager.h"
 
-namespace UI { class ImageEditorModal; class NotificationCenter; class GenerationPanel; class ClipboardHub; }
+namespace UI { class ImageEditorModal; class NotificationCenter; class GenerationPanel; class ClipboardHub; class CatalogModal; }
 namespace Services {class ClipboardHistory;}
 namespace QuickCanvas { class CaptureOverlayWidget; }
 
@@ -50,6 +50,7 @@ public slots:
 private slots:
     void startRegionScreenshot();
     void showClipboardHub();
+    void toggleCatalog();
     void onOpenProject();
     void onSaveProject();
     void onImportImages();
@@ -87,6 +88,7 @@ private:
     void toggleGenerationPanel(bool history);
     UI::GenerationPanel* m_historyPanel{nullptr};
     UI::GenerationPanel* m_taskPanel{nullptr};
+    QPointer<UI::CatalogModal> m_catalogModal;
     QPointer<UI::ImageEditorModal> m_standaloneEditor;
     QPointer<QuickCanvas::CaptureOverlayWidget> m_regionCapture;
     QList<QPointer<QWidget>> m_captureHiddenWindows;

@@ -244,6 +244,10 @@ void MainWindow::closeEvent(QCloseEvent *event) {
 }
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
+    if(m_catalogModal && watched==m_catalogModal && m_bottomNodeDock) {
+        if(event->type()==QEvent::Show)m_bottomNodeDock->setCatalogVisible(true);
+        else if(event->type()==QEvent::Hide || event->type()==QEvent::Close)m_bottomNodeDock->setCatalogVisible(false);
+    }
     // This filter is installed on QApplication. Resize only this window's
     // widgets; capture overlays and independent dialogs own their mouse input.
     auto* target = qobject_cast<QWidget*>(watched);

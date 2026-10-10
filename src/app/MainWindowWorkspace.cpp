@@ -395,6 +395,29 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
     flatMenu.hide();
     m_canvasWidget->setGlassEnabled(true);
     settleFrames(30);
+    {
+        auto* button=m_bottomNodeDock->getMainDockWidget()->findChild<QPushButton*>("catalogToggle");
+        auto* action=findChild<QAction*>("toggleCatalogAction");
+        if(!button || !button->isCheckable() || !action || !action->shortcuts().contains(QKeySequence("Ctrl+Space")))return fail("Catalog toggle/default shortcut missing.");
+        button->click();settleFrames(30);
+        const auto opened=m_catalogModal;
+        if(!opened || !opened->isVisible() || !button->isChecked())return fail("Catalog button did not show checked reusable catalog.");
+        button->click();settleFrames(10);
+        if(opened->isVisible() || button->isChecked())return fail("Catalog button did not hide catalog.");
+        action->trigger();settleFrames(30);
+        if(m_catalogModal!=opened || !opened->isVisible() || !button->isChecked())return fail("Catalog shortcut action recreated window.");
+        QApplication::setActiveWindow(opened);opened->activateWindow();
+        auto* search=opened->findChild<QLineEdit*>();if(search)search->setFocus();settleFrames(10);
+        QKeyEvent catalogKey(QEvent::KeyPress,Qt::Key_Space,Qt::ControlModifier);
+        QApplication::sendEvent(search?static_cast<QWidget*>(search):opened.data(),&catalogKey);settleFrames(20);
+        if(opened->isVisible() || button->isChecked())return fail("Ctrl+Space in catalog did not hide it.");
+        QApplication::setActiveWindow(this);m_canvasWidget->setFocus();
+        QKeyEvent canvasKey(QEvent::KeyPress,Qt::Key_Space,Qt::ControlModifier);
+        QApplication::sendEvent(m_canvasWidget,&canvasKey);settleFrames(20);
+        if(!opened->isVisible() || !button->isChecked())return fail("Ctrl+Space on canvas did not reopen catalog.");
+        opened->findChild<QPushButton*>("dialogClose")->click();settleFrames(10);
+        if(opened->isVisible() || button->isChecked())return fail("Catalog title close did not reset toggle.");
+    }
     UI::CatalogModal catalog(this);
     UI::PromptLibraryDialog library(QString(),[](QString){},this);
     for(QDialog* dialog:{static_cast<QDialog*>(&catalog),static_cast<QDialog*>(&library)})
