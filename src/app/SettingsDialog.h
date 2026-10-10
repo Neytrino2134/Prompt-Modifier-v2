@@ -88,6 +88,8 @@ private:
     // Tab 4: Models
     QComboBox* m_defaultTextModelCombo{nullptr};
     QComboBox* m_defaultImageModelCombo{nullptr};
+    QComboBox* m_defaultProModelCombo{nullptr};
+    QComboBox* m_defaultEditorModelCombo{nullptr};
     QSlider* m_temperatureSlider{nullptr};
     QLabel* m_temperatureLabel{nullptr};
 

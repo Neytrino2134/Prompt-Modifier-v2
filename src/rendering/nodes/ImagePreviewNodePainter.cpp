@@ -240,33 +240,15 @@ void paintImageOutput(const NodePaintContext& context) {
     QString modelDisplay = getModelDisplayName(node.getModel());
     p.drawText(modelSelectBox.adjusted(26, 0, -26, 0), Qt::AlignLeft | Qt::AlignVCenter, modelDisplay);
 
-    // 4. Aspect Ratio Field
-    p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
-    p.setPen(QColor(148, 163, 184));
-    p.drawText(QRectF(10, aspectLabelY, contentW, aspectLabelH), Qt::AlignLeft | Qt::AlignVCenter, "Aspect Ratio");
-
-    QRectF aspectSelectBox(10, aspectBoxY, contentW, aspectBoxH);
-    p.setPen(QPen(QColor(51, 65, 85), 1.0));
-    p.setBrush(QColor(15, 21, 32));
-    p.drawRoundedRect(aspectSelectBox, 6.0, 6.0);
-
-    // Left Arrow (<)
-    leftChvX = aspectSelectBox.left() + 14.0f;
-    leftChvY = aspectSelectBox.center().y();
-    p.setPen(QPen(QColor(56, 189, 248), 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.drawLine(QPointF(leftChvX + 2.5, leftChvY - 4.5), QPointF(leftChvX - 2.5, leftChvY));
-    p.drawLine(QPointF(leftChvX - 2.5, leftChvY), QPointF(leftChvX + 2.5, leftChvY + 4.5));
-
-    // Right Arrow (>)
-    rightChvX = aspectSelectBox.right() - 14.0f;
-    rightChvY = aspectSelectBox.center().y();
-    p.drawLine(QPointF(rightChvX - 2.5, rightChvY - 4.5), QPointF(rightChvX + 2.5, rightChvY));
-    p.drawLine(QPointF(rightChvX + 2.5, rightChvY), QPointF(rightChvX - 2.5, rightChvY + 4.5));
-
-    p.setFont(makeNodeFont(8.5f, QFont::Normal));
-    p.setPen(QColor(248, 250, 252));
-    QString arDisplay = QString::fromStdString(node.getAspectRatio().empty() ? "1:1" : node.getAspectRatio());
-    p.drawText(aspectSelectBox.adjusted(26, 0, -26, 0), Qt::AlignLeft | Qt::AlignVCenter, arDisplay);
+    p.setFont(makeNodeFont(7.5f,QFont::DemiBold));p.setPen(QColor(148,163,184));
+    p.drawText(QRectF(10,aspectLabelY,contentW,aspectLabelH),Qt::AlignLeft|Qt::AlignVCenter,"Aspect Ratio / Resolution");
+    auto choice=[&](QRectF rect,QString text){
+        p.setPen(Qt::NoPen);p.setBrush(QColor(20,36,54));p.drawRoundedRect(rect,6,6);
+        p.setFont(makeNodeFont(8.5f,QFont::DemiBold));p.setPen(QColor(225,242,255));p.drawText(rect.adjusted(12,0,-22,0),Qt::AlignLeft|Qt::AlignVCenter,text);
+        const auto center=rect.center();const auto x=rect.right()-12;p.setPen(QPen(QColor(56,189,248),1.5,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.drawLine(QPointF(x-3,center.y()-2),QPointF(x,center.y()+1));p.drawLine(QPointF(x,center.y()+1),QPointF(x+3,center.y()-2));
+    };
+    choice(layout.ratioRect(),QString::fromStdString(node.getAspectRatio().empty()?"1:1":node.getAspectRatio()));
+    choice(layout.resolutionRect(),QString::fromStdString(node.getResolution().empty()?"1K":node.getResolution()));
 
     // 5. Auto Download panel: independent from Batch API request mode.
     QRectF downloadBox(10, autoDownloadY, contentW, autoDownloadH);

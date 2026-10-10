@@ -1,3 +1,4 @@
+#include "services/ModelCatalog.h"
 #include "NodePaintPrimitives.h"
 #include "rendering/NodeAppearance.h"
 #include <QPainterPathStroker>
@@ -81,22 +82,7 @@ QFont makeNodeFont(float pointSize, QFont::Weight weight) {
     return App::Application::getMainFont(pointSize, weight);
 }
 
-QString getModelDisplayName(const std::string& modelId) {
-    if (modelId == "imagen-4.0-generate-001") return "Imagen 4.0 (Quality)";
-    if (modelId == "imagen-4.0-ultra-generate-preview-06-06") return "Imagen 4.0 Ultra (Preview)";
-    if (modelId == "imagen-3.0-generate-002" || modelId == "imagen-3") return "Imagen 3.0";
-    if (modelId == "gemini-3-pro-image-preview") return "Gemini 3.0 Pro Image (Nano Banana Pro)";
-    if (modelId == "gemini-3.1-flash-image") return "Gemini 3.1 Flash Image (Nano Banana 2)";
-    if (modelId == "gemini-3.1-flash-image-preview") return "Gemini 3.1 Flash Image Preview (Nano Banana 2 Lite)";
-    if (modelId == "gemini-2.5-flash-image") return "Gemini 2.5 Flash Image (Nano Banana)";
-    if (modelId == "gpt-image-2.5-flare") return "GPT-Image-2.5 Flare (Fast / Primary)";
-    if (modelId == "gpt-image-2.5-sunburst") return "GPT-Image-2.5 Sunburst (High Precision / Edits)";
-    if (modelId == "gpt-image-2") return "GPT-Image-2 (OpenAI)";
-    if (modelId == "dall-e-3") return "DALL·E 3 (OpenAI - Natural/HD)";
-    if (modelId == "dall-e-2") return "DALL·E 2 (OpenAI - Fast)";
-    if (modelId.empty()) return "Gemini 2.5 Flash Image (Nano Banana)";
-    return QString::fromStdString(modelId);
-}
+QString getModelDisplayName(const std::string& modelId) {return Services::Models::label(QString::fromStdString(modelId));}
 
 namespace {
 void filledHeaderIcon(QPainter& p,int id,const QColor& color) {

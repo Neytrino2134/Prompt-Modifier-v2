@@ -327,6 +327,8 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
             int newIdx = (curIdx - 1 + static_cast<int>(s_allImageModels.size())) %
                          static_cast<int>(s_allImageModels.size());
             hitNode->setModel(s_allImageModels[newIdx].id.toStdString());
+            hitNode->setProperty("provider",s_allImageModels[newIdx].provider.toStdString());
+            if(!Services::Models::resolutions(s_allImageModels[newIdx].id).contains(QString::fromStdString(hitNode->getResolution())))hitNode->setResolution("1K");
             hitNode->markDirty();
             m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
             update();
@@ -335,6 +337,8 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
         } else if (localX >= 10.0f + contentW - rightArrowW) {
             int newIdx = (curIdx + 1) % static_cast<int>(s_allImageModels.size());
             hitNode->setModel(s_allImageModels[newIdx].id.toStdString());
+            hitNode->setProperty("provider",s_allImageModels[newIdx].provider.toStdString());
+            if(!Services::Models::resolutions(s_allImageModels[newIdx].id).contains(QString::fromStdString(hitNode->getResolution())))hitNode->setResolution("1K");
             hitNode->markDirty();
             m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
             update();
@@ -346,44 +350,9 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
         }
     }
 
-    // 4. Click on Aspect Ratio Select Box / Left / Right arrows
-    if (localY >= aspectBoxY && localY < aspectBoxY + aspectBoxH) {
-        float leftArrowW = 28.0f;
-        float rightArrowW = 28.0f;
-        static const std::vector<QString> ratios = {"1:1", "16:9", "9:16", "4:3", "3:4"};
-        std::string curRatio = hitNode->getAspectRatio();
-        if (curRatio.empty())
-            curRatio = "1:1";
-
-        int curIdx = 0;
-        for (size_t i = 0; i < ratios.size(); ++i) {
-            if (ratios[i].toStdString() == curRatio) {
-                curIdx = static_cast<int>(i);
-                break;
-            }
-        }
-
-        if (localX <= 10.0f + leftArrowW) {
-            int newIdx = (curIdx - 1 + static_cast<int>(ratios.size())) % static_cast<int>(ratios.size());
-            hitNode->setAspectRatio(ratios[newIdx].toStdString());
-            hitNode->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-            update();
-            emit statusMessageChanged("Selected Aspect Ratio: " + ratios[newIdx]);
-            return true;
-        } else if (localX >= 10.0f + contentW - rightArrowW) {
-            int newIdx = (curIdx + 1) % static_cast<int>(ratios.size());
-            hitNode->setAspectRatio(ratios[newIdx].toStdString());
-            hitNode->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-            update();
-            emit statusMessageChanged("Selected Aspect Ratio: " + ratios[newIdx]);
-            return true;
-        } else {
-            showAspectRatioMenu(hitNode, event->pos());
-            return true;
-        }
-    }
+    // Shared layout keeps ratio/resolution drawing and pointer targets in sync.
+    if(layout.resolutionRect().contains(QPointF(localX,localY))) {showResolutionMenu(hitNode,event->pos());return true;}
+    if(layout.ratioRect().contains(QPointF(localX,localY))) {showAspectRatioMenu(hitNode,event->pos());return true;}
 
     // 5. Click on Auto Download panel
     if (localY >= autoDownloadY && localY < autoDownloadY + autoDownloadH) {

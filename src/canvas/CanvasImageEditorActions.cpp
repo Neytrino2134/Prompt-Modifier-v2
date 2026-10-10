@@ -608,6 +608,8 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
                 int newIdx = (curIdx - 1 + static_cast<int>(s_allImageModels.size())) %
                              static_cast<int>(s_allImageModels.size());
                 hitNode->setModel(s_allImageModels[newIdx].id.toStdString());
+                hitNode->setProperty("provider",s_allImageModels[newIdx].provider.toStdString());
+                if(!Services::Models::resolutions(s_allImageModels[newIdx].id).contains(QString::fromStdString(hitNode->getResolution())))hitNode->setResolution("1K");
                 hitNode->markDirty();
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                 update();
@@ -627,6 +629,8 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
                 }
                 int newIdx = (curIdx + 1) % static_cast<int>(s_allImageModels.size());
                 hitNode->setModel(s_allImageModels[newIdx].id.toStdString());
+                hitNode->setProperty("provider",s_allImageModels[newIdx].provider.toStdString());
+                if(!Services::Models::resolutions(s_allImageModels[newIdx].id).contains(QString::fromStdString(hitNode->getResolution())))hitNode->setResolution("1K");
                 hitNode->markDirty();
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                 update();
@@ -662,21 +666,7 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
             bx += arPillW + 6.0f;
             float resPillW = 58.0f;
             if (localX >= bx && localX <= bx + resPillW) {
-                static const std::vector<QString> ress = {"1K", "2K", "4K"};
-                std::string curRes = hitNode->getResolution();
-                int curIdx = 0;
-                for (size_t i = 0; i < ress.size(); ++i) {
-                    if (ress[i].toStdString() == curRes) {
-                        curIdx = static_cast<int>(i);
-                        break;
-                    }
-                }
-                int newIdx = (curIdx + 1) % static_cast<int>(ress.size());
-                hitNode->setResolution(ress[newIdx].toStdString());
-                hitNode->markDirty();
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                update();
-                emit statusMessageChanged("Selected Resolution: " + ress[newIdx]);
+                showResolutionMenu(hitNode,event->pos());
                 return true;
             }
             bx += resPillW + 6.0f;

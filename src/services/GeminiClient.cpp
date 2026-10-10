@@ -1,3 +1,4 @@
+#include "ModelCatalog.h"
 #include "GeminiClient.h"
 #include "ImageExecutionService.h"
 #include "LogService.h"
@@ -61,7 +62,7 @@ void GeminiClient::testConnection(std::function<void(bool success, const QString
     emit requestStarted("Testing Gemini API connection...");
     LogService::instance().logInfo("API", "Testing Gemini API connection...");
 
-    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" +
+    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/" + Models::textDefault() + ":generateContent?key=" +
              m_apiKey);
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");

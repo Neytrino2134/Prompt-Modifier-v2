@@ -1,3 +1,4 @@
+#include "services/ModelCatalog.h"
 #include "ShortcutRegistry.h"
 #include "NotificationPreferences.h"
 #include <QSignalBlocker>
@@ -281,14 +282,14 @@ QWidget* SettingsDialog::createModelsTab() {
     auto* grpLayout = new QGridLayout(grp);
     grpLayout->setSpacing(10);
 
-    grpLayout->addWidget(new QLabel("Default Text / Prompt Model:"), 0, 0);
+    grpLayout->addWidget(new QLabel("Default Flash / Prompt Model:"), 0, 0);
     m_defaultTextModelCombo = new QComboBox(grp);
-    m_defaultTextModelCombo->addItems({"gemini-2.0-flash", "gemini-2.0-pro-exp", "gpt-4o"});
+    m_defaultTextModelCombo->addItems(Services::Models::flash());
     grpLayout->addWidget(m_defaultTextModelCombo, 0, 1);
 
     grpLayout->addWidget(new QLabel("Default Image Generation Model:"), 1, 0);
     m_defaultImageModelCombo = new QComboBox(grp);
-    m_defaultImageModelCombo->addItems({"imagen-3.0-generate-002", "gemini-2.0-flash-exp (Multimodal)", "dall-e-3"});
+    for(const auto& model:Services::Models::images())m_defaultImageModelCombo->addItem(model.id);
     grpLayout->addWidget(m_defaultImageModelCombo, 1, 1);
 
     grpLayout->addWidget(new QLabel("Sampling Temperature:"), 2, 0);
@@ -304,6 +305,10 @@ QWidget* SettingsDialog::createModelsTab() {
     });
     grpLayout->addWidget(m_temperatureLabel, 2, 2);
 
+    m_defaultProModelCombo=new QComboBox(grp);m_defaultProModelCombo->addItems(Services::Models::pro());
+    grpLayout->addWidget(new QLabel("Default Pro Model:"),3,0);grpLayout->addWidget(m_defaultProModelCombo,3,1);
+    m_defaultEditorModelCombo=new QComboBox(grp);for(const auto& model:Services::Models::images())m_defaultEditorModelCombo->addItem(model.id);
+    grpLayout->addWidget(new QLabel("Default Image Editor Model:"),4,0);grpLayout->addWidget(m_defaultEditorModelCombo,4,1);
     layout->addWidget(grp);
     layout->addStretch();
     return w;
@@ -467,7 +472,9 @@ void SettingsDialog::loadSettings() {
     m_cursorSkinCombo->setCurrentIndex(settings.value("interface/cursor_skin",0).toInt());
     m_wireStyleCombo->setCurrentIndex(settings.value("interface/wire_style",0).toInt());
     m_defaultTextModelCombo->setCurrentText(settings.value("models/default_text",m_defaultTextModelCombo->currentText()).toString());
-    m_defaultImageModelCombo->setCurrentText(settings.value("models/default_image",m_defaultImageModelCombo->currentText()).toString());
+    m_defaultImageModelCombo->setCurrentText(Services::Models::normalize(settings.value("models/default_image",m_defaultImageModelCombo->currentText()).toString()));
+    m_defaultProModelCombo->setCurrentText(settings.value("models/default_pro","gemini-3.1-pro-preview").toString());
+    m_defaultEditorModelCombo->setCurrentText(Services::Models::normalize(settings.value("models/default_editor","gemini-nano-banana-2.1").toString()));
     m_temperatureSlider->setValue(settings.value("models/temperature",70).toInt());
     m_soundCompleteCheck->setChecked(settings.value("sound/complete",true).toBool());
     m_soundErrorCheck->setChecked(settings.value("sound/error",true).toBool());
@@ -546,6 +553,8 @@ void SettingsDialog::saveSettings() {
     settings.setValue("interface/wire_style",m_wireStyleCombo->currentIndex());
     settings.setValue("models/default_text",m_defaultTextModelCombo->currentText());
     settings.setValue("models/default_image",m_defaultImageModelCombo->currentText());
+    settings.setValue("models/default_pro",m_defaultProModelCombo->currentText());
+    settings.setValue("models/default_editor",m_defaultEditorModelCombo->currentText());
     settings.setValue("models/temperature",m_temperatureSlider->value());
     settings.setValue("sound/complete",m_soundCompleteCheck->isChecked());
     settings.setValue("sound/error",m_soundErrorCheck->isChecked());

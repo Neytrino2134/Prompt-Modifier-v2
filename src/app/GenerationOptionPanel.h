@@ -1,0 +1,42 @@
+#pragma once
+#include "UiDesign.h"
+#include <QDialog>
+#include <QScrollArea>
+#include <QScreen>
+#include <QGuiApplication>
+#include <QPainterPath>
+#include <QRegion>
+#include <QGridLayout>
+#include <QLabel>
+#include <QPushButton>
+#include <vector>
+namespace UI {
+struct GenerationOption {QString id,title,subtitle,badge;};
+class GenerationOptionPanel final:public QDialog {
+public:
+    GenerationOptionPanel(QString title,const std::vector<GenerationOption>& options,QString current,bool grid,QWidget* parent=nullptr):QDialog(parent,Qt::Popup|Qt::FramelessWindowHint) {
+        setObjectName("GenerationOptionPanel");setAttribute(Qt::WA_TranslucentBackground);setStyleSheet(Design::content()+
+            "QDialog#GenerationOptionPanel {background:transparent;} QPushButton#generationChoice {background:#172538;border:0;border-radius:9px;text-align:left;} QPushButton#generationChoice:hover {background:#20405b;} QPushButton#generationChoice:checked {background:#07698e;} QLabel {background:transparent;border:0;} QScrollArea {background:transparent;border:0;} QWidget#generationOptions {background:transparent;}");
+        auto* root=new QVBoxLayout(this);root->setContentsMargins(12,12,12,12);root->setSpacing(10);
+        auto* heading=new QLabel(title+QString("  ·  %1").arg(options.size()),this);heading->setStyleSheet("font-size:15px;font-weight:700;color:#d5eeff;");root->addWidget(heading);
+        auto* scroll=new QScrollArea(this);scroll->setWidgetResizable(true);auto* content=new QWidget(scroll);content->setObjectName("generationOptions");auto* rows=new QGridLayout(content);rows->setContentsMargins(0,0,0,0);rows->setSpacing(7);
+        int index=0;for(const auto& option:options) {
+            auto* button=new QPushButton(content);button->setObjectName("generationChoice");button->setProperty("optionId",option.id);button->setCheckable(true);button->setChecked(option.id==current);button->setCursor(Qt::PointingHandCursor);button->setAutoDefault(false);
+            auto* box=new QVBoxLayout(button);box->setContentsMargins(13,10,13,10);box->setSpacing(5);
+            auto* name=new QLabel((option.id==current?"✓  ":"")+option.title,button);name->setStyleSheet("font-size:14px;font-weight:700;color:#e0f3ff;");name->setAttribute(Qt::WA_TransparentForMouseEvents);box->addWidget(name);
+            if(!option.badge.isEmpty()){auto* badge=new QLabel(option.badge,button);badge->setStyleSheet("font-size:10px;font-weight:600;color:#57d9ff;");badge->setAttribute(Qt::WA_TransparentForMouseEvents);box->addWidget(badge);}
+            auto* description=new QLabel(option.subtitle,button);description->setWordWrap(true);description->setStyleSheet("font-size:11px;color:#a5bfd8;");description->setAttribute(Qt::WA_TransparentForMouseEvents);box->addWidget(description);
+            button->setMinimumHeight(grid?80:105);rows->addWidget(button,grid?index/3:index,grid?index%3:0);++index;
+            connect(button,&QPushButton::clicked,this,[this,id=option.id]{selection=id;accept();});
+        }
+        rows->setRowStretch(grid?(index+2)/3:index,1);scroll->setWidget(content);root->addWidget(scroll,1);resize(grid?480:440,grid?430:610);
+    }
+    QString selection;
+    void place(QPoint anchor) {
+        auto* screen=QGuiApplication::screenAt(anchor);if(!screen)screen=QGuiApplication::primaryScreen();const auto area=screen->availableGeometry();resize(qMin(width(),area.width()-16),qMin(height(),area.height()-16));
+        int y=anchor.y()-height()-8;if(y<area.top()+8)y=anchor.y()+8;
+        move(qBound(area.left()+8,anchor.x()-width()/2,area.right()-width()-7),qBound(area.top()+8,y,area.bottom()-height()-7));
+        QPainterPath shape;shape.addRoundedRect(QRectF(rect()),10,10);setMask(QRegion(shape.toFillPolygon().toPolygon()));
+    }
+};
+}

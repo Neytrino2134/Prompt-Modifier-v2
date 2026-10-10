@@ -1,5 +1,7 @@
 #include "GenerationPanels.h"
 #include "ClipboardHub.h"
+#include "GenerationOptionPanel.h"
+#include "services/ModelCatalog.h"
 #include <QTreeWidget>
 #include "../services/ClipboardHistory.h"
 #include <QListWidget>
@@ -419,6 +421,20 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         if(!opened->isVisible() || !button->isChecked())return fail("Ctrl+Space on canvas did not reopen catalog.");
         opened->findChild<QPushButton*>("dialogClose")->click();settleFrames(10);
         if(opened->isVisible() || button->isChecked())return fail("Catalog title close did not reset toggle.");
+    }
+    {
+        if(Services::Models::images().size()!=7 || Services::Models::normalize("gemini-3-pro-image-preview")!="gemini-3-pro-image" || Services::Models::resolutions("gemini-3.1-flash-lite-image")!=QStringList{"1K"})return fail("Current model catalog/capabilities invalid.");
+        std::vector<UI::GenerationOption> options;
+        for(const auto& model:Services::Models::images())options.push_back({model.id,model.label,model.description,model.badge});
+        UI::GenerationOptionPanel panel("Выбор модели генерации",options,"gemini-nano-banana-2.1",false,m_canvasWidget);
+        m_canvasWidget->applyGlassSurface(&panel,10);panel.place(mapToGlobal(QPoint(450,500)));panel.show();settleFrames(30);
+        const auto choices=panel.findChildren<QPushButton*>("generationChoice");
+        if(choices.size()!=7 || !choices.first()->isChecked() || choices.first()->height()<100)return fail("Large model panel cards missing/current model not indicated.");
+        const auto review=qEnvironmentVariable("PM_UI_CAPTURE");if(!review.isEmpty())panel.grab().save(review+"/image-model-panel.png");
+        choices[1]->click();if(panel.selection!="gemini-3-pro-image" || panel.result()!=QDialog::Accepted)return fail("Model card did not select exact API ID.");
+        std::vector<UI::GenerationOption> ratios;for(const auto& ratio:Services::Models::ratios("gemini-nano-banana-2.1"))ratios.push_back({ratio,ratio,"Формат изображения",{}});
+        UI::GenerationOptionPanel ratioPanel("Соотношение сторон",ratios,"1:1",true,m_canvasWidget);m_canvasWidget->applyGlassSurface(&ratioPanel,10);ratioPanel.place(mapToGlobal(QPoint(450,500)));ratioPanel.show();settleFrames(20);
+        if(!review.isEmpty())ratioPanel.grab().save(review+"/image-ratio-panel.png");ratioPanel.reject();
     }
     UI::CatalogModal catalog(this);
     UI::PromptLibraryDialog library(QString(),[](QString){},this);

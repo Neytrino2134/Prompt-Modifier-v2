@@ -31,6 +31,8 @@ struct ImageOutputLayout {
     }
     QRectF imageRect() const { return {10,imageBoxY,contentW,imageBoxH}; }
     QRectF promptRect() const { return {10,promptBoxY,contentW,promptBoxH}; }
+    QRectF ratioRect() const { return {10,aspectBoxY,contentW*.6f-3,aspectBoxH}; }
+    QRectF resolutionRect() const { return {10+contentW*.6f+3,aspectBoxY,contentW*.4f-3,aspectBoxH}; }
     QRectF actionButton(int index) const {
         return {imageRect().right()-76-6+4+index*23,imageBoxY+6+3,22,20};
     }

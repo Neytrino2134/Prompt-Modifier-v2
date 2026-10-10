@@ -1,3 +1,4 @@
+#include "ModelCatalog.h"
 #include "GeminiClient.h"
 #include "ImageExecutionService.h"
 #include "LogService.h"
@@ -29,7 +30,7 @@ void GeminiClient::enhancePrompt(const QString &inputPrompt, bool technicalPromp
     emit requestStarted("Enhancing prompt with Gemini AI...");
     LogService::instance().logInfo("Prompt", QString("Enhancing prompt: '%1'").arg(inputPrompt.left(60)));
 
-    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" +
+    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/" + Models::textDefault(technicalPrompt) + ":generateContent?key=" +
              m_apiKey);
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
@@ -103,7 +104,7 @@ void GeminiClient::translateToPrompt(const QString &sourceText, const QString &t
     LogService::instance().logInfo(
         "Translator", QString("Translating text to %1: '%2'").arg(targetLang, sourceText.left(60)));
 
-    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" +
+    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/" + Models::textDefault() + ":generateContent?key=" +
              m_apiKey);
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
@@ -170,7 +171,7 @@ void GeminiClient::analyzePromptStructure(const QString &prompt, bool softPrompt
     emit requestStarted("Analyzing prompt structure...");
     LogService::instance().logInfo("PromptAnalyzer", QString("Analyzing: '%1'").arg(prompt.left(60)));
 
-    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" +
+    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/" + Models::textDefault() + ":generateContent?key=" +
              m_apiKey);
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
@@ -242,7 +243,7 @@ void GeminiClient::sanitizePrompt(const QString &prompt,
     LogService::instance().logInfo("PromptSanitizer",
                                    QString("Sanitizing prompt: '%1'").arg(prompt.left(60)));
 
-    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" +
+    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/" + Models::textDefault() + ":generateContent?key=" +
              m_apiKey);
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");

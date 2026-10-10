@@ -1,3 +1,4 @@
+#include "ModelCatalog.h"
 #include "GeminiClient.h"
 #include "ImageExecutionService.h"
 #include "LogService.h"
@@ -37,7 +38,7 @@ void GeminiClient::analyzeImage(const QString &imagePath, const QString &instruc
     LogService::instance().logInfo("Vision",
                                    QString("Analyzing image: %1").arg(QFileInfo(imagePath).fileName()));
 
-    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" +
+    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/" + Models::textDefault() + ":generateContent?key=" +
              m_apiKey);
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
@@ -104,7 +105,7 @@ void GeminiClient::sendChatMessage(const QString &userMessage, const QString &sy
 
     LogService::instance().logInfo("Chat", QString("Sending chat message: '%1'").arg(userMessage.left(50)));
 
-    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" +
+    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/" + Models::textDefault() + ":generateContent?key=" +
              m_apiKey);
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");

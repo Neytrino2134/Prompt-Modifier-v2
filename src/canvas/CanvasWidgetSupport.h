@@ -1,3 +1,4 @@
+#include "services/ModelCatalog.h"
 #pragma once
 #include "services/StoragePaths.h"
 #include "../app/PromptLibraryDialog.h"
@@ -87,21 +88,8 @@
 
 namespace UI {
 
-struct ImageModelDef {
-    QString id;
-    QString label;
-};
-
-inline const std::vector<ImageModelDef> s_allImageModels = {
-    {"imagen-4.0-generate-001", "Imagen 4.0 (Quality)"},
-    {"imagen-4.0-ultra-generate-preview-06-06", "Imagen 4.0 Ultra (Preview)"},
-    {"imagen-3.0-generate-002", "Imagen 3.0"},
-    {"gemini-3-pro-image-preview", "Gemini 3.0 Pro Image (Nano Banana Pro)"},
-    {"gemini-3.1-flash-image", "Gemini 3.1 Flash Image (Nano Banana 2)"},
-    {"gemini-3.1-flash-image-preview", "Gemini 3.1 Flash Image Preview (Nano Banana 2 Lite)"},
-    {"gemini-2.5-flash-image", "Gemini 2.5 Flash Image (Nano Banana)"},
-    {"gpt-image-2.5-flare", "GPT-Image-2.5 Flare (Fast / Primary)"},
-    {"gpt-image-2.5-sunburst", "GPT-Image-2.5 Sunburst (High Precision / Edits)"}};
+using ImageModelDef=Services::Models::ImageModel;
+inline const auto& s_allImageModels=Services::Models::images();
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN

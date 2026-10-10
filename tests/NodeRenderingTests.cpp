@@ -260,6 +260,9 @@ int main(int argc, char** argv) {
         testFontFamily = QFontDatabase::applicationFontFamilies(fontId).value(0);
         check(!testFontFamily.isEmpty(), "Bundled font has no family");
         application.setFont(QFont(testFontFamily, 10));
+        QTemporaryDir modelSettings;
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,modelSettings.path());
         testSocketResizeInvariant();
         testImageOutputInteractionLayout();
         testOriginalImageLayers();

@@ -1,3 +1,4 @@
+#include "services/ModelCatalog.h"
 #include "NodeFactory.h"
 #include "core/chat/ChatNodeState.h"
 #include "core/text/TextNodeStates.h"
@@ -55,10 +56,11 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageOutputNode(EntityId id, floa
     auto node =
         std::make_shared<NodeEntity>(id, NodeKind::ImageOutput, "Image Output", Rect{x, y, 380.0f, 530.0f},
                                      NodeEntity::getDefaultHeaderColor(NodeKind::ImageOutput));
-    node->setModel("gemini-2.5-flash-image");
+    const auto model=Services::Models::normalize(QSettings("PromptModifier2","PromptModifierApp").value("models/default_image","gemini-nano-banana-2.1").toString());
+    node->setModel(model.toStdString());
     node->setAspectRatio("1:1");
     node->setResolution("1K");
-    node->setProperty("provider", "gemini");
+    node->setProperty("provider",Services::Models::provider(model).toStdString());
     node->setProperty("quality", "high");
     node->setProperty("output_format", "png");
     node->addInputPort("in_prompt", "Prompt", PortDataType::Text);
@@ -70,7 +72,9 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageEditorNode(EntityId id, floa
     auto node = std::make_shared<NodeEntity>(id, NodeKind::ImageEditor, "AI Image Editor",
                                              Rect{x, y, 1040.0f, 700.0f},
                                              NodeEntity::getDefaultHeaderColor(NodeKind::ImageEditor));
-    node->setModel("gemini-3-pro-image-preview");
+    const auto model=Services::Models::normalize(QSettings("PromptModifier2","PromptModifierApp").value("models/default_editor","gemini-nano-banana-2.1").toString());
+    node->setModel(model.toStdString());
+    node->setProperty("provider",Services::Models::provider(model).toStdString());
     node->setAspectRatio("1:1");
     node->setResolution("1K");
     node->setSequenceMode(false);
