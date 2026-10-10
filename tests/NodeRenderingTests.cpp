@@ -263,6 +263,31 @@ int main(int argc, char** argv) {
         testSocketResizeInvariant();
         testImageOutputInteractionLayout();
         testOriginalImageLayers();
+        {
+            Canvas::NodeEntity node(5100,Canvas::NodeKind::Note,"Resize grip",{0,0,360,260});
+            Rendering::NodeUiRenderer renderer;
+            QString previous;
+            const auto previewDirectory=application.arguments().value(3);
+            for(float radius:{0.f,8.f,15.f,22.f}) {
+                Canvas::NodeVisualGeometry::frameRadius=radius;
+                node.setResizeGripHovered(false);
+                const auto idle=renderer.renderNodeImage(node,false,false);
+                node.setResizeGripHovered(true);
+                const auto hover=renderer.renderNodeImage(node,false,false);
+                const auto corner=QRect(hover.width()-128,hover.height()-128,128,128);
+                // Subtract unchanged body/frame pixels: only the actual grip
+                // responds to hover, so frame rounding alone cannot pass this.
+                QImage mask(128,128,QImage::Format_RGBA8888);mask.fill(Qt::transparent);
+                int visible=0;
+                for(int y=0;y<128;++y)for(int x=0;x<128;++x)
+                    if(idle.pixel(corner.x()+x,corner.y()+y)!=hover.pixel(corner.x()+x,corner.y()+y)) {mask.setPixelColor(x,y,Qt::cyan);++visible;}
+                check(visible>50,"Resize grip disappeared inside rounded frame");
+                const auto hash=imageHash(mask);
+                check(previous.isEmpty() || hash!=previous,"Resize grip does not adapt to node radius");previous=hash;
+                if(!previewDirectory.isEmpty()){QDir().mkpath(previewDirectory);hover.copy(corner).save(previewDirectory+QString("/resize-grip-%1.png").arg(radius));}
+            }
+            Canvas::NodeVisualGeometry::frameRadius=15.f;
+        }
         for(int size:{32,24,18}) for(float width:{220.f,260.f,320.f,360.f,380.f,680.f,1040.f,1600.f}) {
             Canvas::NodeVisualGeometry::buttonSize=size;
             const Canvas::NodeHeaderLayout layout(width);

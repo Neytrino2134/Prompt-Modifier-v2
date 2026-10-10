@@ -224,8 +224,21 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
         bool isGripHovered = node.isResizeGripHovered();
         QColor gripColor = isGripHovered ? QColor(0, 210, 255) : QColor(75, 95, 125);
         p.setPen(QPen(gripColor, isGripHovered ? 2.0 : 1.6, Qt::SolidLine, Qt::RoundCap));
-        p.drawLine(QPointF(nw - 5.0f, nh - 13.0f), QPointF(nw - 13.0f, nh - 5.0f));
-        p.drawLine(QPointF(nw - 5.0f, nh - 8.0f), QPointF(nw - 8.0f, nh - 5.0f));
+        // Parallel corner arcs share the frame's centre. At zero radius the
+        // cubic controls are collinear, preserving the straight diagonal grip.
+        const float radius = std::clamp(cornerRadius, 0.0f, float(std::min(nodeRect.width(), nodeRect.height()) * .5));
+        const float rounding = std::min(radius / 8.0f, 1.0f);
+        const float curve = 1.0f / 3.0f + (0.55228475f - 1.0f / 3.0f) * rounding;
+        auto stroke = [&](float padding, float length) {
+            const QPointF a(nw - padding, nh - padding - length);
+            const QPointF b(nw - padding - length, nh - padding);
+            QPainterPath grip(a);
+            grip.cubicTo(a + QPointF(-length * (1.0f - rounding) / 3.0f, length * curve),
+                         b + QPointF(length * curve, -length * (1.0f - rounding) / 3.0f), b);
+            p.drawPath(grip);
+        };
+        stroke(5.0f, std::max(8.0f, radius - 3.0f));
+        stroke(5.0f + 4.0f * rounding, std::max(3.0f, radius - 7.0f));
         p.restore();
     }
 
