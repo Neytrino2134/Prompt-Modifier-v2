@@ -1,4 +1,5 @@
 #include "canvas/ImageOutputLayout.h"
+#include "services/ModelCatalog.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
 #include <QPainterPath>
@@ -81,58 +82,21 @@ void paintImageOutput(const NodePaintContext& context) {
     auto& p = context.painter;
     const auto& node = context.node;
     const auto* textController = context.textController;
-    const float contentW = context.contentWidth;
-
-    // Layout dimensions matching React design
     const Canvas::ImageOutputLayout layout(node);
-    const float actionRowH = layout.actionRowH;
-    const float actionRowY = layout.actionRowY;
-    const float batchBoxH = layout.batchBoxH;
-    const float batchBoxY = layout.batchBoxY;
-    const float autoDownloadH = layout.autoDownloadH;
-    const float autoDownloadY = layout.autoDownloadY;
-    const float aspectBoxH = layout.aspectBoxH;
-    const float aspectLabelH = layout.aspectLabelH;
-    const float aspectBoxY = layout.aspectBoxY;
-    const float aspectLabelY = layout.aspectLabelY;
-    const float modelBoxH = layout.modelBoxH;
-    const float modelLabelH = layout.modelLabelH;
-    const float modelBoxY = layout.modelBoxY;
-    const float modelLabelY = layout.modelLabelY;
-    const float topBarH = layout.topBarH;
-    const float topBarY = layout.topBarY;
-    const float imageBoxY = layout.imageBoxY;
-    const float imageBoxH = layout.imageBoxH;
-
-    // Provider Pill on Left: [ ✨ Gemini ▾ ] or [ ⚡ Comfy ▾ ]
-    std::string prov = node.getProperty("provider", "gemini");
-    bool isComfy = (prov == "comfy-local");
-    QRectF provPill(10, topBarY, 86, topBarH);
-    p.setPen(QPen(isComfy ? QColor(245, 158, 11) : QColor(56, 189, 248), 1.0));
-    p.setBrush(isComfy ? QColor(45, 30, 15) : QColor(15, 30, 48));
-    p.drawRoundedRect(provPill, 4.0, 4.0);
-    p.setFont(makeNodeFont(7.0f, QFont::Bold));
-    p.setPen(isComfy ? QColor(251, 191, 36) : QColor(56, 189, 248));
-    p.drawText(provPill, Qt::AlignCenter, isComfy ? "⚡ Comfy ▾" : "✨ Gemini ▾");
-
-    // Quality & Format Pill on Right: [ High • PNG ▾ ]
-    QString qText = QString::fromStdString(node.getQuality());
-    if (qText.isEmpty()) qText = "High";
-    qText[0] = qText[0].toUpper();
-    QString fmtText = QString::fromStdString(node.getOutputFormat()).toUpper();
-    if (fmtText.isEmpty()) fmtText = "PNG";
-    QString qfLabel = QString("%1 • %2 ▾").arg(qText).arg(fmtText);
-    float qfW = 96.0f;
-    QRectF qfPill(10 + contentW - qfW, topBarY, qfW, topBarH);
-    p.setPen(QPen(QColor(51, 65, 85), 1.0));
-    p.setBrush(QColor(15, 23, 42));
-    p.drawRoundedRect(qfPill, 4.0, 4.0);
-    p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
-    p.setPen(QColor(226, 232, 240));
-    p.drawText(qfPill, Qt::AlignCenter, qfLabel);
+    auto button=[&](QRectF rect,QString text,int id,bool checked=false,bool enabled=true) {
+        const bool hover=node.getHoveredEditorControl()==id && enabled;
+        p.setPen(Qt::NoPen);p.setBrush(checked?QColor(0,126,174):hover?QColor(29,77,101):QColor(24,36,52));p.drawRoundedRect(rect,8,8);
+        p.setPen(enabled?QColor(222,238,255):QColor(78,94,113));p.setFont(makeNodeFont(layout.scale<.85?7.5f:9.f,QFont::DemiBold));
+        p.drawText(rect.adjusted(3,0,-3,0),Qt::AlignCenter,text);
+    };
+    auto panel=[&](QRectF rect){p.setPen(Qt::NoPen);p.setBrush(QColor(18,29,43));p.drawRoundedRect(rect,9,9);};
+    const auto provider=node.getProperty("provider","gemini");
+    button(layout.providerRect(),provider=="openai"?"OpenAI  ›":provider=="comfy-local"?"ComfyUI  ›":"Google Gemini  ›",8);
+    const auto quality=QString::fromStdString(node.getQuality()).toUpper();const auto format=QString::fromStdString(node.getOutputFormat()).toUpper();
+    button(layout.qualityRect(),quality+" · "+format+"  ›",5);
 
     // 1. Image Preview Box
-    QRectF imgContainer(10, imageBoxY, contentW, imageBoxH);
+    const auto imgContainer=layout.imageRect();
     p.setPen(QPen(QColor(51, 65, 85), 1.0));
     p.setBrush(QColor(30, 41, 59));
     p.drawRoundedRect(imgContainer, 6.0, 6.0);
@@ -212,140 +176,41 @@ void paintImageOutput(const NodePaintContext& context) {
     // 2. Prompt Text Area Box
     renderNodeTextField(p, node, "content", textController);
 
-    // 3. Generation Model Field
-    p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
-    p.setPen(QColor(148, 163, 184));
-    p.drawText(QRectF(10, modelLabelY, contentW, modelLabelH), Qt::AlignLeft | Qt::AlignVCenter, "Generation Model");
-
-    QRectF modelSelectBox(10, modelBoxY, contentW, modelBoxH);
-    p.setPen(QPen(QColor(51, 65, 85), 1.0));
-    p.setBrush(QColor(15, 21, 32));
-    p.drawRoundedRect(modelSelectBox, 6.0, 6.0);
-
-    // Left Arrow (<)
-    float leftChvX = modelSelectBox.left() + 14.0f;
-    float leftChvY = modelSelectBox.center().y();
-    p.setPen(QPen(QColor(56, 189, 248), 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.drawLine(QPointF(leftChvX + 2.5, leftChvY - 4.5), QPointF(leftChvX - 2.5, leftChvY));
-    p.drawLine(QPointF(leftChvX - 2.5, leftChvY), QPointF(leftChvX + 2.5, leftChvY + 4.5));
-
-    // Right Arrow (>)
-    float rightChvX = modelSelectBox.right() - 14.0f;
-    float rightChvY = modelSelectBox.center().y();
-    p.drawLine(QPointF(rightChvX - 2.5, rightChvY - 4.5), QPointF(rightChvX + 2.5, rightChvY));
-    p.drawLine(QPointF(rightChvX + 2.5, rightChvY), QPointF(rightChvX - 2.5, rightChvY + 4.5));
-
-    p.setFont(makeNodeFont(8.5f, QFont::Normal));
-    p.setPen(QColor(248, 250, 252));
-    QString modelDisplay = getModelDisplayName(node.getModel());
-    p.drawText(modelSelectBox.adjusted(26, 0, -26, 0), Qt::AlignLeft | Qt::AlignVCenter, modelDisplay);
-
-    p.setFont(makeNodeFont(7.5f,QFont::DemiBold));p.setPen(QColor(148,163,184));
-    p.drawText(QRectF(10,aspectLabelY,contentW,aspectLabelH),Qt::AlignLeft|Qt::AlignVCenter,"Aspect Ratio / Resolution");
-    auto choice=[&](QRectF rect,QString text){
-        p.setPen(Qt::NoPen);p.setBrush(QColor(20,36,54));p.drawRoundedRect(rect,6,6);
-        p.setFont(makeNodeFont(8.5f,QFont::DemiBold));p.setPen(QColor(225,242,255));p.drawText(rect.adjusted(12,0,-22,0),Qt::AlignLeft|Qt::AlignVCenter,text);
-        const auto center=rect.center();const auto x=rect.right()-12;p.setPen(QPen(QColor(56,189,248),1.5,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.drawLine(QPointF(x-3,center.y()-2),QPointF(x,center.y()+1));p.drawLine(QPointF(x,center.y()+1),QPointF(x+3,center.y()-2));
-    };
-    choice(layout.ratioRect(),QString::fromStdString(node.getAspectRatio().empty()?"1:1":node.getAspectRatio()));
-    choice(layout.resolutionRect(),QString::fromStdString(node.getResolution().empty()?"1K":node.getResolution()));
-
-    // 5. Auto Download panel: independent from Batch API request mode.
-    QRectF downloadBox(10, autoDownloadY, contentW, autoDownloadH);
-    const bool autoDownload=node.isAutoDownload();
-    p.setPen(QPen(autoDownload?QColor(8,145,178):QColor(51,65,85,160),1));
-    p.setBrush(autoDownload?QColor(15,23,42):QColor(30,41,59,100));
-    p.drawRoundedRect(downloadBox,6,6);
-    p.setPen(Qt::NoPen); p.setBrush(autoDownload?QColor(6,182,212):QColor(100,116,139));
-    p.drawEllipse(QPointF(downloadBox.left()+14,downloadBox.top()+12),3,3);
-    p.setFont(makeNodeFont(8.0f,QFont::DemiBold)); p.setPen(QColor(203,213,225));
-    p.drawText(downloadBox.adjusted(24,4,-44,-22),Qt::AlignLeft|Qt::AlignVCenter,"Auto Download");
-    QRectF downloadSwitch(downloadBox.right()-36,downloadBox.top()+5,28,14);
-    p.setPen(Qt::NoPen); p.setBrush(autoDownload?QColor(2,132,199):QColor(71,85,105));
-    p.drawRoundedRect(downloadSwitch,7,7); p.setBrush(Qt::white);
-    p.drawEllipse(QRectF(autoDownload?downloadSwitch.right()-11:downloadSwitch.left()+3,downloadSwitch.top()+2,10,10));
-    p.setFont(makeNodeFont(7.0f)); p.setPen(autoDownload?QColor(56,189,248):QColor(100,116,139));
-    p.drawText(downloadBox.adjusted(10,22,-10,-4),Qt::AlignLeft|Qt::AlignVCenter,
-               autoDownload?"Save generated images automatically":"Enable to save generated images to disk");
-
-    // 6. Batch API Mode Container
-    QRectF batchBox(10, batchBoxY, contentW, batchBoxH);
-    p.setPen(QPen(node.isBatchApiMode() ? QColor(8, 145, 178) : QColor(51, 65, 85, 160), 1.0));
-    p.setBrush(node.isBatchApiMode() ? QColor(15, 23, 42) : QColor(30, 41, 59, 100));
-    p.drawRoundedRect(batchBox, 6.0, 6.0);
-
-    // Bullet dot
-    p.setPen(Qt::NoPen);
-    p.setBrush(node.isBatchApiMode() ? QColor(6, 182, 212) : QColor(100, 116, 139));
-    p.drawEllipse(QPointF(batchBox.left() + 14.0f, batchBox.top() + 12.0f), 3.0, 3.0);
-
-    // Label "Batch API Mode"
-    p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
-    p.setPen(QColor(203, 213, 225));
-    p.drawText(QRectF(batchBox.left() + 24.0f, batchBox.top() + 4.0f, 95.0f, 16.0f), Qt::AlignLeft | Qt::AlignVCenter, "Batch API Mode");
-
-    // Badge "-50% Cost"
-    QRectF badgeRect(batchBox.left() + 124.0f, batchBox.top() + 4.0f, 54.0f, 16.0f);
-    p.setPen(QPen(QColor(51, 65, 85), 1.0));
-    p.setBrush(QColor(15, 23, 42));
-    p.drawRoundedRect(badgeRect, 3.0, 3.0);
-    p.setFont(makeNodeFont(7.0f, QFont::Bold));
-    p.setPen(QColor(56, 189, 248));
-    p.drawText(badgeRect, Qt::AlignCenter, "-50% Cost");
-
-    // Toggle Switch
-    float swW = 28.0f;
-    float swH = 14.0f;
-    QRectF swRect(batchBox.right() - swW - 8.0f, batchBox.top() + 5.0f, swW, swH);
-    p.setPen(Qt::NoPen);
-    p.setBrush(node.isBatchApiMode() ? QColor(2, 132, 199) : QColor(71, 85, 105));
-    p.drawRoundedRect(swRect, 7.0, 7.0);
-
-    float knobX = node.isBatchApiMode() ? (swRect.right() - 11.0f) : (swRect.left() + 3.0f);
-    p.setBrush(Qt::white);
-    p.drawEllipse(QRectF(knobX, swRect.top() + 2.0f, 10.0f, 10.0f));
-
-    // Subtitle
-    p.setFont(makeNodeFont(7.0f));
-    p.setPen(node.isBatchApiMode() ? QColor(56, 189, 248) : QColor(100, 116, 139));
-    p.drawText(QRectF(batchBox.left() + 10.0f, batchBox.top() + 22.0f, contentW - 20.0f, 16.0f), Qt::AlignLeft | Qt::AlignVCenter, node.isBatchApiMode() ? "⏳ Batch API Active (Delayed ~24h, -50% cost)" : "Standard generation — immediate requests");
-
-    // 7. Bottom Action Row
-    QRectF genBtn(10, actionRowY, contentW - 40.0f, actionRowH);
-    p.setPen(Qt::NoPen);
-    if (node.isGenerating()) {
-        p.setBrush(QColor(225, 29, 72));
-        p.drawRoundedRect(genBtn, 6.0, 6.0);
-        p.setFont(makeNodeFont(9.0f, QFont::Bold));
-        p.setPen(Qt::white);
-        p.drawText(genBtn, Qt::AlignCenter, "🛑 Cancel Generation");
-    } else {
-        p.setBrush(node.isBatchApiMode() ? QColor(8, 145, 178) : QColor(2, 132, 199));
-        p.drawRoundedRect(genBtn, 6.0, 6.0);
-        p.setFont(makeNodeFont(9.0f, QFont::Bold));
-        p.setPen(Qt::white);
-        p.drawText(genBtn, Qt::AlignCenter, node.isBatchApiMode() ? "Generate Image (Batch)" : "Generate Image");
+    const auto model=QString::fromStdString(node.getModel());QString modelLabel=model;
+    for(const auto& entry:Services::Models::images())if(entry.id==model)modelLabel=entry.label;
+    button(layout.modelRect(),"",0);
+    const auto modelRect=layout.modelRect();p.setFont(makeNodeFont(layout.scale<.85?9.f:12.f,QFont::DemiBold));p.setPen(QColor(222,238,255));
+    p.drawText(modelRect.adjusted(14,5,-30,-modelRect.height()/2),Qt::AlignLeft|Qt::AlignVCenter,p.fontMetrics().elidedText(modelLabel,Qt::ElideRight,int(modelRect.width()-44)));
+    p.setFont(makeNodeFont(7.5f));p.setPen(QColor(139,167,195));
+    p.drawText(modelRect.adjusted(14,modelRect.height()/2,-30,-3),Qt::AlignLeft|Qt::AlignVCenter,p.fontMetrics().elidedText(model,Qt::ElideRight,int(modelRect.width()-44)));
+    p.setPen(QColor(80,210,245));p.drawText(modelRect.adjusted(modelRect.width()-26,0,-8,0),Qt::AlignCenter,"›");
+    for(bool resolution:{false,true}) {
+        const auto rect=resolution?layout.resolutionRect():layout.ratioRect();panel(rect);
+        const auto current=QString::fromStdString(resolution?node.getResolution():node.getAspectRatio());
+        p.setFont(makeNodeFont(layout.scale<.85?7.f:9.f,QFont::DemiBold));p.setPen(QColor(167,190,218));
+        p.drawText(QRectF(rect.x()+12,rect.y()+5*layout.scale,rect.width()-54,30*layout.scale),Qt::AlignLeft|Qt::AlignVCenter,(resolution?QString("Resolution · "):QString("Aspect Ratio · "))+current);
+        button(layout.more(resolution),"···",resolution?2:1);
+        const auto choices=resolution?Canvas::ImageOutputLayout::quickResolutions:Canvas::ImageOutputLayout::quickRatios;
+        const auto supported=resolution?Services::Models::resolutions(model):Services::Models::ratios(model);
+        for(int i=0;i<4;++i)button(layout.quick(resolution,i),choices[i],(resolution?20:10)+i,current==choices[i],supported.contains(choices[i]));
     }
+    auto toggle=[&](QRectF rect,QString title,QString subtitle,int id,bool on) {
+        panel(rect);if(node.getHoveredEditorControl()==id){p.setBrush(QColor(26,49,66));p.drawRoundedRect(rect,9,9);}
+        const float trackW=44*layout.scale,trackH=24*layout.scale;
+        p.setFont(makeNodeFont(layout.scale<.85?7.f:9.f,QFont::DemiBold));p.setPen(QColor(217,231,249));
+        p.drawText(QRectF(rect.x()+12,rect.y()+4,rect.width()-trackW-28,24*layout.scale),Qt::AlignLeft|Qt::AlignVCenter,title);
+        p.setFont(makeNodeFont(layout.scale<.85?6.5f:7.5f));p.setPen(QColor(130,153,180));
+        p.drawText(rect.adjusted(12,32*layout.scale,-12,-4),Qt::AlignLeft|Qt::AlignVCenter,p.fontMetrics().elidedText(subtitle,Qt::ElideRight,int(rect.width()-24)));
+        QRectF track(rect.right()-trackW-12,rect.y()+8*layout.scale,trackW,trackH);p.setPen(Qt::NoPen);p.setBrush(on?QColor(0,165,202):QColor(53,69,91));p.drawRoundedRect(track,trackH/2,trackH/2);
+        p.setBrush(QColor(231,241,253));p.drawEllipse(QRectF(track.x()+(on?23:3)*layout.scale,track.y()+3*layout.scale,18*layout.scale,18*layout.scale));
+    };
+    toggle(layout.downloadRect(),"Auto Download","Save generated images",3,node.isAutoDownload());
+    toggle(layout.batchRect(),"Batch Mode",node.isBatchApiMode()?"Delayed · −50% cost":"Immediate generation",4,node.isBatchApiMode());
+    button(layout.runRect(),node.isGenerating()?"Cancel Generation":node.isBatchApiMode()?"Generate Image (Batch)":"Generate Image",6,true);
+    button(layout.chainRect(),"",7);
+    const auto centre=layout.chainRect().center();p.setPen(QPen(QColor(100,225,249),1.5));p.setBrush(Qt::NoBrush);p.drawEllipse(centre,10,10);
+    QPainterPath play;play.moveTo(centre+QPointF(-3,-5));play.lineTo(centre+QPointF(5,0));play.lineTo(centre+QPointF(-3,5));play.closeSubpath();p.setPen(Qt::NoPen);p.setBrush(QColor(220,245,255));p.drawPath(play);
 
-    // Right Play/Execute Chain Button
-    QRectF chainBtn(10 + contentW - 34.0f, actionRowY, 34.0f, actionRowH);
-    p.setBrush(QColor(16, 185, 129));
-    p.drawRoundedRect(chainBtn, 6.0, 6.0);
-
-    // Circled play triangle
-    float ccx = chainBtn.center().x();
-    float ccy = chainBtn.center().y();
-    p.setPen(QPen(Qt::white, 1.5));
-    p.setBrush(Qt::NoBrush);
-    p.drawEllipse(QPointF(ccx, ccy), 9.0, 9.0);
-
-    QPolygonF tri;
-    tri << QPointF(ccx - 2.5, ccy - 4.5)
-        << QPointF(ccx + 4.5, ccy)
-        << QPointF(ccx - 2.5, ccy + 4.5);
-    p.setPen(Qt::NoPen);
-    p.setBrush(Qt::white);
-    p.drawPolygon(tri);
 }
 
 } // namespace Rendering::Nodes

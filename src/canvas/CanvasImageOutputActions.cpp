@@ -215,37 +215,24 @@ void CanvasWidget::openComfyWorkflowModalForNode(std::shared_ptr<Canvas::NodeEnt
 bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode,
                                               float localX, float localY, QMouseEvent *event,
                                               const Canvas::Point2D &worldPos) {
-    float nw = hitNode->getBounds().width;
-    float contentW = nw - 20.0f;
     const Canvas::ImageOutputLayout layout(*hitNode);
-    const float actionRowH = layout.actionRowH;
-    const float actionRowY = layout.actionRowY;
-    const float batchBoxH = layout.batchBoxH;
-    const float batchBoxY = layout.batchBoxY;
-    const float autoDownloadH = layout.autoDownloadH;
-    const float autoDownloadY = layout.autoDownloadY;
-    const float aspectBoxH = layout.aspectBoxH;
-    const float aspectBoxY = layout.aspectBoxY;
-    const float modelBoxH = layout.modelBoxH;
-    const float modelBoxY = layout.modelBoxY;
-    const float promptBoxH = layout.promptBoxH;
-    const float promptBoxY = layout.promptBoxY;
-    const float topBarH = layout.topBarH;
-    const float topBarY = layout.topBarY;
-    const float imageBoxY = layout.imageBoxY;
-    const float imageBoxH = layout.imageBoxH;
-
-    if (localX < 10 || localX > 10+contentW) return false;
-
-    if (localY >= topBarY && localY <= topBarY + topBarH) {
-        if (localX >= 10.0f && localX <= 96.0f) {
-            showProviderMenu(hitNode, event->pos());
-            return true;
-        } else if (localX >= 10.0f + contentW - 96.0f && localX <= 10.0f + contentW) {
-            showQualityMenu(hitNode, event->pos());
-            return true;
-        }
+    const float contentW=layout.contentW,imageBoxY=layout.imageBoxY,imageBoxH=layout.imageBoxH;
+    const int control=layout.controlAt(QPointF(localX,localY));
+    if(control>=0) {
+        if(control==0)showModelSelectionMenu(hitNode,event->pos());
+        else if(control==1)showAspectRatioMenu(hitNode,event->pos());
+        else if(control==2)showResolutionMenu(hitNode,event->pos());
+        else if(control==3)hitNode->setAutoDownload(!hitNode->isAutoDownload());
+        else if(control==4)hitNode->setBatchApiMode(!hitNode->isBatchApiMode());
+        else if(control==5)showQualityMenu(hitNode,event->pos());
+        else if(control==6){generateImageForNode(hitNode);return true;}
+        else if(control==7){executeChainForNode(hitNode);return true;}
+        else if(control==8)showProviderMenu(hitNode,event->pos());
+        else if(control>=10 && control<14){const auto value=Canvas::ImageOutputLayout::quickRatios[control-10];if(Services::Models::ratios(QString::fromStdString(hitNode->getModel())).contains(value))hitNode->setAspectRatio(value.toStdString());}
+        else if(control>=20 && control<24){const auto value=Canvas::ImageOutputLayout::quickResolutions[control-20];if(Services::Models::resolutions(QString::fromStdString(hitNode->getModel())).contains(value))hitNode->setResolution(value.toStdString());}
+        hitNode->markDirty();m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();return true;
     }
+    if(localX<layout.left || localX>layout.left+contentW)return false;
 
     // 1. Click / Drag on Image Preview Box & Ratio Expands
     if (localY >= imageBoxY && localY < imageBoxY + imageBoxH) {
@@ -258,7 +245,7 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
             !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath() : hitNode->getImagePathA();
         if (!curImg.empty() && QFile::exists(QString::fromStdString(curImg))) {
             // Check Large Copy & Save Centered Buttons
-            float cx = 10.0f + contentW * 0.5f;
+            float cx = layout.imageRect().center().x();
             float cy = imageBoxY + imageBoxH * 0.5f;
             QRectF bigCopy(cx - 36, cy - 16, 32, 32);
             QRectF bigSave(cx + 4, cy - 16, 32, 32);
@@ -279,8 +266,8 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
 
             // Ratio expand pills at bottom right
             float exY = imageBoxY + imageBoxH - 24.0f;
-            QRectF exp169(10.0f + contentW - 86.0f, exY, 38.0f, 18.0f);
-            QRectF exp916(10.0f + contentW - 44.0f, exY, 38.0f, 18.0f);
+            const auto exp169=layout.expandRatio(false);
+            const auto exp916=layout.expandRatio(true);
             if (exp169.contains(localX, localY)) {
                 expandImageOutputRatio(hitNode, "16:9");
                 return true;
@@ -301,90 +288,8 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
         return true;
     }
 
-    // 2. Click on Prompt Box -> in-node edit
-    if (localY >= promptBoxY && localY < promptBoxY + promptBoxH) {
-        startInNodeTextEdit(hitNode, "content", QPointF(localX, localY));
-        return true;
-    }
-
-    // 3. Click on Generation Model Select Box / Left / Right arrows
-    if (localY >= modelBoxY && localY < modelBoxY + modelBoxH) {
-        float leftArrowW = 28.0f;
-        float rightArrowW = 28.0f;
-        std::string curModel = hitNode->getModel();
-        if (curModel.empty())
-            curModel = "gemini-2.5-flash-image";
-
-        int curIdx = 0;
-        for (size_t i = 0; i < s_allImageModels.size(); ++i) {
-            if (s_allImageModels[i].id.toStdString() == curModel) {
-                curIdx = static_cast<int>(i);
-                break;
-            }
-        }
-
-        if (localX <= 10.0f + leftArrowW) {
-            int newIdx = (curIdx - 1 + static_cast<int>(s_allImageModels.size())) %
-                         static_cast<int>(s_allImageModels.size());
-            hitNode->setModel(s_allImageModels[newIdx].id.toStdString());
-            hitNode->setProperty("provider",s_allImageModels[newIdx].provider.toStdString());
-            if(!Services::Models::resolutions(s_allImageModels[newIdx].id).contains(QString::fromStdString(hitNode->getResolution())))hitNode->setResolution("1K");
-            hitNode->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-            update();
-            emit statusMessageChanged("Selected model: " + s_allImageModels[newIdx].label);
-            return true;
-        } else if (localX >= 10.0f + contentW - rightArrowW) {
-            int newIdx = (curIdx + 1) % static_cast<int>(s_allImageModels.size());
-            hitNode->setModel(s_allImageModels[newIdx].id.toStdString());
-            hitNode->setProperty("provider",s_allImageModels[newIdx].provider.toStdString());
-            if(!Services::Models::resolutions(s_allImageModels[newIdx].id).contains(QString::fromStdString(hitNode->getResolution())))hitNode->setResolution("1K");
-            hitNode->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-            update();
-            emit statusMessageChanged("Selected model: " + s_allImageModels[newIdx].label);
-            return true;
-        } else {
-            showModelSelectionMenu(hitNode, event->pos());
-            return true;
-        }
-    }
-
-    // Shared layout keeps ratio/resolution drawing and pointer targets in sync.
-    if(layout.resolutionRect().contains(QPointF(localX,localY))) {showResolutionMenu(hitNode,event->pos());return true;}
-    if(layout.ratioRect().contains(QPointF(localX,localY))) {showAspectRatioMenu(hitNode,event->pos());return true;}
-
-    // 5. Click on Auto Download panel
-    if (localY >= autoDownloadY && localY < autoDownloadY + autoDownloadH) {
-        hitNode->setAutoDownload(!hitNode->isAutoDownload());
-        hitNode->markDirty();
-        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-        update();
-        emit statusMessageChanged(hitNode->isAutoDownload() ? "Auto Download enabled"
-                                                            : "Auto Download disabled");
-        return true;
-    }
-
-    // 6. Click on Batch API Mode Box
-    if (localY >= batchBoxY && localY < batchBoxY + batchBoxH) {
-        hitNode->setBatchApiMode(!hitNode->isBatchApiMode());
-        hitNode->markDirty();
-        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-        update();
-        emit statusMessageChanged(hitNode->isBatchApiMode() ? "Batch API Mode enabled (-50% cost)"
-                                                            : "Batch API Mode disabled (Real-time)");
-        return true;
-    }
-
-    // 7. Click on Bottom Action Row
-    if (localY >= actionRowY && localY <= actionRowY + actionRowH) {
-        if (localX >= 10.0f && localX < 10.0f + contentW - 40.0f) {
-            generateImageForNode(hitNode);
-            return true;
-        } else if (localX >= 10.0f + contentW - 34.0f && localX <= 10.0f + contentW) {
-            executeChainForNode(hitNode);
-            return true;
-        }
+    if(layout.promptRect().contains(QPointF(localX,localY))) {
+        startInNodeTextEdit(hitNode,"content",QPointF(localX,localY));return true;
     }
     return false;
 }

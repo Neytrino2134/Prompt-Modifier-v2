@@ -89,7 +89,18 @@ void testImageOutputInteractionLayout() {
             check(layout.cursorAt(actual,true)==Qt::PointingHandCursor,"Output action cursor is not hand");
         }
         check(layout.cursorAt(QPointF(20,layout.imageBoxY+40),true)==Qt::ArrowCursor,"Output image background cursor is not arrow");
+        check(layout.promptRect().bottom()<layout.modelRect().top(),"Output prompt overlaps model card");
+        check(layout.chainRect().bottom()<=height-35 && layout.chainRect().right()<=360,"Output controls crowd resize corner");
+        for(int id:{0,1,2,3,4,5,6,7,8,10,11,12,13,20,21,22,23}) {
+            check(layout.controlAt(layout.control(id).center())==id,"Output rendered control cannot be hit");
+            check(layout.cursorAt(layout.control(id).center(),false)==Qt::PointingHandCursor,"Output control missing hand cursor");
+        }
+
     }
+    Rendering::NodeUiRenderer renderer;node->setSize(520,800);
+    const auto idle=renderer.renderNodeImage(*node,false,false);node->setHoveredEditorControl(1);
+    check(imageHash(idle)!=imageHash(renderer.renderNodeImage(*node,false,false)),"Output hover does not highlight control");
+
 }
 
 void testImageEditorLayout() {

@@ -121,9 +121,9 @@
             "width": 1280
         },
         "image-preview-6": {
-            "height": 2120,
-            "sha256": "c00a105d7d7ec8e3e925efd23f937d704947ceed2cbc2c36f2ce48e7728a2aae",
-            "width": 1520
+            "height": 3200,
+            "sha256": "a9e1e7c760e6c14330207eabbcf586ef61be348d114893c195e1ea973afcb76d",
+            "width": 2080
         },
         "kind-00-collapsed": {
             "height": 384,
@@ -217,18 +217,18 @@
         },
         "kind-06-collapsed": {
             "height": 384,
-            "sha256": "34dd60cc135295e39a88d80b13c50968036d947ccf86ed10e4109b248cc2b87d",
-            "width": 1520
+            "sha256": "124f05164b4ba41fc7a0cbda1dd82a892731002a6b0250e74c4bb487ec623a2e",
+            "width": 2080
         },
         "kind-06-default": {
-            "height": 2120,
-            "sha256": "8b745a3d4b5afb3ef8ea03de80b0d8fefe99ecb16dd6b13994cc10df04bd764d",
-            "width": 1520
+            "height": 3200,
+            "sha256": "cab25763fdda137b4b33723e6a5127ac89a45b93a4751a3dcd92b9ae9dcaa030",
+            "width": 2080
         },
         "kind-06-selected": {
-            "height": 2120,
-            "sha256": "fd64c9e987a6f8a29c5f16133df6a0b882b99bba46b6f0f9390a7512c9b4ca49",
-            "width": 1520
+            "height": 3200,
+            "sha256": "e72b70d1f636e28da44aa7c86cfe55949d884d6fa7f38525c4bf079a836e56ea",
+            "width": 2080
         },
         "kind-07-collapsed": {
             "height": 384,

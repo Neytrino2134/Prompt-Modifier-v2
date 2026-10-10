@@ -28,13 +28,11 @@ void appendImageEditorFields(const Context &context) {
 
 void appendImageOutputFields(const Context &context) {
     auto &fields = context.fields;
-    const float contentW = context.contentWidth;
     const ImageOutputLayout layout(context.node);
-    const float promptBoxY=layout.promptBoxY, promptBoxH=layout.promptBoxH;
 
     NodeTextFieldSpec spec;
     spec.fieldKey = "content";
-    spec.bounds = QRectF(10.0f, promptBoxY, contentW, promptBoxH);
+    spec.bounds = layout.promptRect();
     spec.font = makeNodeFont(8.5f, QFont::Normal);
     spec.padding = QMarginsF(8.0, 6.0, 8.0, 6.0);
     spec.placeholder = "Enter prompt here...";

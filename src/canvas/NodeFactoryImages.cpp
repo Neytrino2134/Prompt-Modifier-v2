@@ -54,7 +54,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageViewerNode(EntityId id, floa
 
 std::shared_ptr<NodeEntity> NodeFactory::createImageOutputNode(EntityId id, float x, float y) {
     auto node =
-        std::make_shared<NodeEntity>(id, NodeKind::ImageOutput, "Image Output", Rect{x, y, 380.0f, 530.0f},
+        std::make_shared<NodeEntity>(id, NodeKind::ImageOutput, "Image Output", Rect{x, y, 520.0f, 800.0f},
                                      NodeEntity::getDefaultHeaderColor(NodeKind::ImageOutput));
     const auto model=Services::Models::normalize(QSettings("PromptModifier2","PromptModifierApp").value("models/default_image","gemini-nano-banana-2.1").toString());
     node->setModel(model.toStdString());

@@ -236,11 +236,11 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
         if (node) {
             float minW = (node->getKind() == Canvas::NodeKind::TextInput)
                              ? 380.0f
-                             : ((node->getKind() == Canvas::NodeKind::ImageOutput) ? 360.0f : 220.0f);
+                             : ((node->getKind() == Canvas::NodeKind::ImageOutput) ? 480.0f : 220.0f);
             float minH = (node->getKind() == Canvas::NodeKind::TextInput)
                              ? 240.0f
                              : ((node->getKind() == Canvas::NodeKind::ImageOutput)
-                                    ? 460.0f
+                                    ? 720.0f
                                     : (node->getHeaderHeight() + 70.0f));
             if (node->getKind() == Canvas::NodeKind::ImageEditor) {
                 minW = 1040.0f;
@@ -575,6 +575,9 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
 
             if(node->getKind()==Canvas::NodeKind::ImageEditor) {
                 const int control=node->isCollapsed()?-1:Canvas::ImageEditorLayout(*node).hoverAt(QPointF(localX,localY),node->isSequenceMode());
+                if(node->getHoveredEditorControl()!=control){node->setHoveredEditorControl(control);update();}
+            } else if(node->getKind()==Canvas::NodeKind::ImageOutput) {
+                const int control=node->isCollapsed()?-1:Canvas::ImageOutputLayout(*node).controlAt(QPointF(localX,localY));
                 if(node->getHoveredEditorControl()!=control){node->setHoveredEditorControl(control);update();}
             }
 

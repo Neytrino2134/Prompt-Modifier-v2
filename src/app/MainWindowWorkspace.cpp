@@ -16,6 +16,7 @@
 #include "../rendering/NodeUiRenderer.h"
 #include "../canvas/EditorCanvasPaging.h"
 #include "../canvas/ImageEditorLayout.h"
+#include "../canvas/ImageOutputLayout.h"
 #include "Application.h"
 #include "ApiKeyDialog.h"
 #include "SettingsDialog.h"
@@ -772,6 +773,32 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
 
 #endif
 
+    }
+    {
+        auto output=Canvas::NodeFactory::createImageOutputNode(m_canvasWidget->getScene().generateId(),20,30);
+        m_canvasWidget->getScene().addEntity(output);m_canvasWidget->getScene().bringToFront(output->getId());
+        const auto camera=m_canvasWidget->getCamera();
+        m_canvasWidget->getCamera().frameRect(output->getBounds(),m_canvasWidget->width(),m_canvasWidget->height());
+        const Canvas::ImageOutputLayout layout(*output);
+        auto click=[&](int id) {
+            const auto local=layout.control(id).center();const auto bounds=output->getBounds();
+            const auto screen=m_canvasWidget->getCamera().worldToScreen(bounds.x+float(local.x()),bounds.y+float(local.y()),m_canvasWidget->width(),m_canvasWidget->height());
+            const QPointF point(screen.x,screen.y);
+            for(auto type:{QEvent::MouseMove,QEvent::MouseButtonPress,QEvent::MouseButtonRelease}) {
+                QMouseEvent event(type,point,QPointF(m_canvasWidget->mapToGlobal(point.toPoint())),type==QEvent::MouseMove?Qt::NoButton:Qt::LeftButton,type==QEvent::MouseButtonPress?Qt::LeftButton:Qt::NoButton,Qt::NoModifier);
+                QApplication::sendEvent(m_canvasWidget,&event);
+            }
+        };
+        click(11);if(output->getAspectRatio()!="16:9")return fail("Output quick ratio did not update node.");
+        click(22);if(output->getResolution()!="2K")return fail("Output quick resolution did not update node.");
+        const bool download=output->isAutoDownload(),batch=output->isBatchApiMode();
+        click(3);if(output->isAutoDownload()==download || output->isBatchApiMode()!=batch)return fail("Output download switch changed wrong option.");
+        click(4);if(output->isBatchApiMode()==batch || output->getHoveredEditorControl()!=4)return fail("Output batch switch/hover missing.");
+        const auto model=output->getModel();output->setModel("gemini-3.1-flash-lite-image");output->setResolution("1K");click(23);
+        if(output->getResolution()!="1K")return fail("Output quick resolution bypassed model limits.");
+        output->setModel(model);output->setHoveredEditorControl(-1);m_canvasWidget->update();settleFrames(40);
+        const auto review=qEnvironmentVariable("PM_UI_CAPTURE");if(!review.isEmpty())m_canvasWidget->grab().save(review+"/image-output-node.png");
+        m_canvasWidget->getScene().removeEntity(output->getId());m_canvasWidget->getCamera()=camera;
     }
     const QString original = m_activeTabId;
     auto node = Canvas::NodeFactory::createImageEditorNode(m_canvasWidget->getScene().generateId(), 20, 30);
