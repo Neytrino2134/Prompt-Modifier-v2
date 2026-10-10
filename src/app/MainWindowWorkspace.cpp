@@ -15,6 +15,7 @@
 #include "ImageEditorSettingsDialog.h"
 #include "../rendering/NodeUiRenderer.h"
 #include "../canvas/EditorCanvasPaging.h"
+#include "../canvas/ImageEditorLayout.h"
 #include "Application.h"
 #include "ApiKeyDialog.h"
 #include "SettingsDialog.h"
@@ -430,6 +431,8 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         m_canvasWidget->applyGlassSurface(&panel,10);panel.place(mapToGlobal(QPoint(450,500)));panel.show();settleFrames(30);
         const auto choices=panel.findChildren<QPushButton*>("generationChoice");
         if(choices.size()!=7 || !choices.first()->isChecked() || choices.first()->height()<100)return fail("Large model panel cards missing/current model not indicated.");
+        const auto groups=panel.findChildren<QLabel*>("generationProviderGroup");
+        if(groups.size()!=2 || groups[0]->x()>=groups[1]->x() || choices[0]->x()>=choices[4]->x())return fail("Model providers are not in separate columns.");
         const auto review=qEnvironmentVariable("PM_UI_CAPTURE");if(!review.isEmpty())panel.grab().save(review+"/image-model-panel.png");
         choices[1]->click();if(panel.selection!="gemini-3-pro-image" || panel.result()!=QDialog::Accepted)return fail("Model card did not select exact API ID.");
         std::vector<UI::GenerationOption> ratios;for(const auto& ratio:Services::Models::ratios("gemini-nano-banana-2.1"))ratios.push_back({ratio,ratio,"Формат изображения",{}});
@@ -777,6 +780,28 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
     std::shared_ptr<Canvas::CanvasEntity> resizedEntity = node;
     resizedEntity->setSize(640, 900);
     m_canvasWidget->getScene().addEntity(node);
+    {
+        const auto camera=m_canvasWidget->getCamera();
+        node->setSize(1040,700);m_canvasWidget->getScene().bringToFront(node->getId());
+        m_canvasWidget->getCamera().frameRect(node->getBounds(),m_canvasWidget->width(),m_canvasWidget->height());
+        const Canvas::ImageEditorLayout layout(*node);
+        auto clickControl=[&](int id) {
+            const auto local=layout.control(id).center();const auto bounds=node->getBounds();
+            const auto screen=m_canvasWidget->getCamera().worldToScreen(bounds.x+float(local.x()),bounds.y+float(local.y()),m_canvasWidget->width(),m_canvasWidget->height());
+            const QPointF point(screen.x,screen.y);
+            for(auto type:{QEvent::MouseMove,QEvent::MouseButtonPress,QEvent::MouseButtonRelease}) {
+                QMouseEvent event(type,point,QPointF(m_canvasWidget->mapToGlobal(point.toPoint())),type==QEvent::MouseMove?Qt::NoButton:Qt::LeftButton,type==QEvent::MouseButtonPress?Qt::LeftButton:Qt::NoButton,Qt::NoModifier);
+                QApplication::sendEvent(m_canvasWidget,&event);
+            }
+        };
+        clickControl(13);if(node->getAspectRatio()!="4:3")return fail("Editor ratio button did not update node.");
+        clickControl(22);if(node->getResolution()!="2K")return fail("Editor resolution button did not update node.");
+        const bool download=node->isAutoDownload();clickControl(3);if(node->isAutoDownload()==download)return fail("Editor download card did not toggle.");
+        if(node->getHoveredEditorControl()!=3)return fail("Editor hover does not follow visible control.");
+        const auto model=node->getModel();node->setModel("gemini-3.1-flash-lite-image");node->setResolution("1K");clickControl(23);
+        if(node->getResolution()!="1K")return fail("Editor accepted unsupported quick resolution.");
+        node->setModel(model);node->setHoveredEditorControl(-1);node->setSize(640,900);m_canvasWidget->getCamera()=camera;
+    }
     onTabAdded();
     onTabAdded();
     const auto bytes = serializeWorkspace();

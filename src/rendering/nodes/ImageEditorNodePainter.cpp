@@ -1,4 +1,6 @@
 #include "NodePainters.h"
+#include "canvas/ImageEditorLayout.h"
+#include "services/ModelCatalog.h"
 #include "NodePaintPrimitives.h"
 #include "canvas/EditorCanvasPaging.h"
 #include "services/PreviewImageCache.h"
@@ -11,14 +13,24 @@ void paintImageEditor(const NodePaintContext& context) {
     auto& p = context.painter;
     const auto& node = context.node;
     const auto* textController = context.textController;
-    const float nw = context.width;
-    const float contentY = context.contentY;
-    const float contentH = context.contentHeight;
-
-    float leftW = 380.0f;
-    float leftX = 10.0f;
-    float rightX = leftX + leftW + 12.0f;
-    float rightW = nw - rightX - 10.0f;
+    const Canvas::ImageEditorLayout layout(node);
+    const float contentY=layout.contentY;
+    const float leftW=layout.leftW,leftX=layout.leftX,rightX=layout.rightX,rightW=layout.rightW;
+    auto button = [&](QRectF rect, QString label, int id, bool checked=false, bool enabled=true) {
+        const bool hover=node.getHoveredEditorControl()==id && enabled;
+        p.setPen(Qt::NoPen);p.setBrush(checked?QColor(0,126,174):hover?QColor(29,77,101):QColor(24,36,52));
+        p.drawRoundedRect(rect,7,7);p.setPen(enabled?QColor(checked?230:195,checked?248:216,255):QColor(78,94,113));
+        p.setFont(QFont("Segoe UI",9,QFont::DemiBold));p.drawText(rect.adjusted(5,0,-5,0),Qt::AlignCenter,label);
+    };
+    auto panel = [&](QRectF rect) {p.setPen(Qt::NoPen);p.setBrush(QColor(18,29,43));p.drawRoundedRect(rect,9,9);};
+    auto toggle = [&](QRectF rect,QString title,QString subtitle,int id,bool on) {
+        panel(rect);if(node.getHoveredEditorControl()==id){p.setBrush(QColor(26,49,66));p.drawRoundedRect(rect,9,9);}
+        p.setFont(QFont("Segoe UI",10,QFont::DemiBold));p.setPen(QColor(217,231,249));
+        p.drawText(rect.adjusted(12,4,-66,-24),Qt::AlignLeft|Qt::AlignVCenter,title);
+        p.setFont(QFont("Segoe UI",8));p.setPen(QColor(130,153,180));p.drawText(rect.adjusted(12,28,-12,-3),Qt::AlignLeft|Qt::AlignVCenter,subtitle);
+        QRectF track(rect.right()-56,rect.top()+12,44,24);p.setPen(Qt::NoPen);p.setBrush(on?QColor(0,165,202):QColor(53,69,91));p.drawRoundedRect(track,12,12);
+        p.setBrush(QColor(231,241,253));p.drawEllipse(QRectF(track.x()+(on?23:3),track.y()+3,18,18));
+    };
 
     // ==========================================
     // LEFT PANE (INPUTS, BATCH, SEQUENCE, PROMPT)
@@ -56,7 +68,6 @@ void paintImageEditor(const NodePaintContext& context) {
     float slotGap = 4.0f;
     float slotW = (leftW - (inCols - 1) * slotGap) / static_cast<float>(inCols);
     float slotH = 58.0f;
-    float inGridH = inRows * slotH + (inRows - 1) * slotGap;
 
     const auto& inImgs = Canvas::EditorCanvasPaging::inputs(node);
     for (int r = 0; r < inRows; ++r) {
@@ -123,96 +134,14 @@ void paintImageEditor(const NodePaintContext& context) {
         }
     }
 
-    // 3. Batch API Mode Container
-    float batchBoxY = inGridY + inGridH + 8.0f;
-    float batchBoxH = 40.0f;
-    QRectF batchBox(leftX, batchBoxY, leftW, batchBoxH);
-    p.setPen(QPen(node.isBatchApiMode() ? QColor(8, 145, 178) : QColor(51, 65, 85, 160), 1.0));
-    p.setBrush(node.isBatchApiMode() ? QColor(15, 23, 42) : QColor(30, 41, 59, 100));
-    p.drawRoundedRect(batchBox, 5.0, 5.0);
-
-    // Dot
-    p.setPen(Qt::NoPen);
-    p.setBrush(node.isBatchApiMode() ? QColor(6, 182, 212) : QColor(100, 116, 139));
-    p.drawEllipse(QPointF(batchBox.left() + 12.0f, batchBox.top() + 12.0f), 3.0, 3.0);
-
-    p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
-    p.setPen(QColor(203, 213, 225));
-    p.drawText(QRectF(batchBox.left() + 22.0f, batchBox.top() + 4.0f, 95.0f, 16.0f), Qt::AlignLeft | Qt::AlignVCenter, "Batch API Mode");
-
-    // Badge -50% Cost
-    QRectF costBadge(batchBox.left() + 120.0f, batchBox.top() + 4.0f, 54.0f, 15.0f);
-    p.setPen(QPen(QColor(51, 65, 85), 1.0));
-    p.setBrush(QColor(15, 23, 42));
-    p.drawRoundedRect(costBadge, 3.0, 3.0);
-    p.setFont(makeNodeFont(6.5f, QFont::Bold));
-    p.setPen(QColor(56, 189, 248));
-    p.drawText(costBadge, Qt::AlignCenter, "-50% Cost");
-
-    // Toggle switch on right
-    float bswW = 26.0f;
-    float bswH = 13.0f;
-    QRectF bswRect(batchBox.right() - bswW - 8.0f, batchBox.top() + 5.0f, bswW, bswH);
-    p.setPen(Qt::NoPen);
-    p.setBrush(node.isBatchApiMode() ? QColor(2, 132, 199) : QColor(71, 85, 105));
-    p.drawRoundedRect(bswRect, 6.5, 6.5);
-    float bknobX = node.isBatchApiMode() ? (bswRect.right() - 10.0f) : (bswRect.left() + 2.5f);
-    p.setBrush(Qt::white);
-    p.drawEllipse(QRectF(bknobX, bswRect.top() + 1.5f, 9.5f, 9.5f));
-
-    // Subtitle
-    p.setFont(makeNodeFont(6.5f));
-    p.setPen(node.isBatchApiMode() ? QColor(56, 189, 248) : QColor(100, 116, 139));
-    p.drawText(QRectF(batchBox.left() + 10.0f, batchBox.top() + 21.0f, leftW - 20.0f, 16.0f), Qt::AlignLeft | Qt::AlignVCenter, node.isBatchApiMode() ? "⏳ Batch API Active (Delayed ~24h, -50% cost)" : "Standard generation — immediate requests");
-
-    // 4. Sequence Mode Container (Purple/Indigo accent)
-    float seqBoxY = batchBoxY + batchBoxH + 8.0f;
-    float seqBoxH = node.isSequenceMode() ? 112.0f : 52.0f;
-    QRectF seqBox(leftX, seqBoxY, leftW, seqBoxH);
-    p.setPen(QPen(node.isSequenceMode() ? QColor(139, 92, 246) : QColor(51, 65, 85), 1.0));
-    p.setBrush(node.isSequenceMode() ? QColor(30, 24, 52) : QColor(24, 30, 42));
-    p.drawRoundedRect(seqBox, 6.0, 6.0);
-
-    // Sequence Mode Header
-    p.setFont(makeNodeFont(8.0f, QFont::Bold));
-    p.setPen(node.isSequenceMode() ? QColor(196, 181, 253) : QColor(203, 213, 225));
-    p.drawText(QRectF(seqBox.left() + 10.0f, seqBox.top() + 6.0f, 150.0f, 18.0f), Qt::AlignLeft | Qt::AlignVCenter, "🎞️ Sequence Mode");
-
-    // Sequence Toggle Switch
-    QRectF sswRect(seqBox.right() - bswW - 8.0f, seqBox.top() + 7.0f, bswW, bswH);
-    p.setPen(Qt::NoPen);
-    p.setBrush(node.isSequenceMode() ? QColor(147, 51, 234) : QColor(71, 85, 105));
-    p.drawRoundedRect(sswRect, 6.5, 6.5);
-    float sknobX = node.isSequenceMode() ? (sswRect.right() - 10.0f) : (sswRect.left() + 2.5f);
-    p.setBrush(Qt::white);
-    p.drawEllipse(QRectF(sknobX, sswRect.top() + 1.5f, 9.5f, 9.5f));
-
-    // Sub-checkboxes
-    struct SeqOption {
-        bool checked;
-        QString label;
-    };
-    std::vector<SeqOption> seqOpts = {
-        { node.isSequentialCombinationMode(), "Sequential Image Combination" },
-        { node.isSequentialPromptMode(), "Sequential Prompt Combination" },
-        { node.isSequentialEditingWithPrompts(), "Sequential Editing with Prompts" }
-    };
-
-    float optY = seqBox.top() + 30.0f;
-    for (size_t i = 0; node.isSequenceMode() && i < seqOpts.size(); ++i) {
-        QRectF oChk(seqBox.left() + 10.0f, optY + (i * 24.0f) + 4.0f, 13.0f, 13.0f);
-        p.setPen(QPen(QColor(99, 102, 241), 1.0));
-        p.setBrush(seqOpts[i].checked ? QColor(124, 58, 237) : QColor(15, 23, 42));
-        p.drawRoundedRect(oChk, 2.5, 2.5);
-        if (seqOpts[i].checked) {
-            p.setPen(QPen(Qt::white, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-            p.drawLine(QPointF(oChk.left() + 2.5, oChk.top() + 6.5), QPointF(oChk.left() + 5.5, oChk.top() + 9.5));
-            p.drawLine(QPointF(oChk.left() + 5.5, oChk.top() + 9.5), QPointF(oChk.left() + 10.5, oChk.top() + 3.5));
-        }
-
-        p.setFont(makeNodeFont(7.5f, QFont::Normal));
-        p.setPen(seqOpts[i].checked ? QColor(241, 245, 249) : QColor(148, 163, 184));
-        p.drawText(QRectF(seqBox.left() + 30.0f, optY + (i * 24.0f), leftW - 40.0f, 20.0f), Qt::AlignLeft | Qt::AlignVCenter, seqOpts[i].label);
+    toggle(layout.batch(),"Batch API Mode",node.isBatchApiMode()?"Delayed processing · −50% cost":"Immediate generation",30,node.isBatchApiMode());
+    const float seqBoxY=layout.sequenceY,seqBoxH=layout.sequenceH;
+    panel(layout.sequence());
+    toggle(QRectF(leftX,seqBoxY,leftW,56),"Sequence Mode",node.isSequenceMode()?"Configure frame processing":"Process input images frame by frame",31,node.isSequenceMode());
+    if(node.isSequenceMode()) {
+        const QStringList labels={"Combine frames","Sequential prompts","Edit with prompts"};
+        const bool values[]={node.isSequentialCombinationMode(),node.isSequentialPromptMode(),node.isSequentialEditingWithPrompts()};
+        for(int i=0;i<3;++i)button(layout.control(32+i),(values[i]?QString("✓  "):QString("○  "))+labels[i],32+i,values[i]);
     }
 
     // 5. Prompt Text Box
@@ -340,123 +269,46 @@ void paintImageEditor(const NodePaintContext& context) {
     float tStartX = rightX + rightW - (tActions.size() * (tBtnW + tBtnGap)) - 4.0f;
     for (size_t i = 0; i < tActions.size(); ++i) {
         QRectF btnR(tStartX + i * (tBtnW + tBtnGap), toolY + 2.0f, tBtnW, 24.0f);
-        p.setPen(QPen(QColor(51, 65, 85), 1.0));
-        p.setBrush(tActions[i].bg);
+        p.setPen(Qt::NoPen);
+        p.setBrush(node.getHoveredEditorControl()==40+int(i)?QColor(29,77,101):tActions[i].bg);
         p.drawRoundedRect(btnR, 3.0, 3.0);
         p.setFont(makeNodeFont(7.5f, QFont::Bold));
         p.setPen(tActions[i].fg);
         p.drawText(btnR, Qt::AlignCenter, tActions[i].label);
     }
 
-    // 3. Bottom Controls Row (Height 42px)
-    float botCtrlH = 40.0f;
-    float botCtrlY = contentY + contentH - botCtrlH;
-    QRectF botCtrlRect(rightX, botCtrlY, rightW, botCtrlH);
-    p.setPen(QPen(QColor(51, 65, 85), 1.0));
-    p.setBrush(QColor(20, 27, 39));
-    p.drawRoundedRect(botCtrlRect, 6.0, 6.0);
-
-    // Controls inside bottom bar:
-    // Arrows < >
-    float bx = rightX + 6.0f;
-    QRectF arrLeft(bx, botCtrlY + 6.0f, 20.0f, 28.0f);
-    p.setPen(QPen(QColor(71, 85, 105), 1.0));
-    p.setBrush(QColor(15, 21, 32));
-    p.drawRoundedRect(arrLeft, 3.0, 3.0);
-    p.setFont(makeNodeFont(8.0f, QFont::Bold));
-    p.setPen(QColor(56, 189, 248));
-    p.drawText(arrLeft, Qt::AlignCenter, "<");
-
-    bx += 24.0f;
-    QRectF arrRight(bx, botCtrlY + 6.0f, 20.0f, 28.0f);
-    p.drawRoundedRect(arrRight, 3.0, 3.0);
-    p.drawText(arrRight, Qt::AlignCenter, ">");
-
-    // Model Selector Pill (e.g. 🍌✨ Nano Banana Pro 3.0)
-    bx += 26.0f;
-    float modelPillW = 160.0f;
-    QRectF modelPill(bx, botCtrlY + 6.0f, modelPillW, 28.0f);
-    p.setPen(QPen(QColor(71, 85, 105), 1.0));
-    p.setBrush(QColor(15, 21, 32));
-    p.drawRoundedRect(modelPill, 4.0, 4.0);
-
-    p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
-    p.setPen(QColor(248, 250, 252));
-    QString mName = getModelDisplayName(node.getModel());
-    p.drawText(modelPill.adjusted(6, 0, -18, 0), Qt::AlignLeft | Qt::AlignVCenter, mName);
-    p.setFont(makeNodeFont(6.5f));
-    p.setPen(QColor(148, 163, 184));
-    p.drawText(QRectF(modelPill.right() - 16.0f, botCtrlY + 6.0f, 14.0f, 28.0f), Qt::AlignCenter, "▾");
-
-    // Aspect Ratio Pill [ 1:1 ▾ ]
-    bx += modelPillW + 6.0f;
-    float arPillW = 68.0f;
-    QRectF arPill(bx, botCtrlY + 6.0f, arPillW, 28.0f);
-    p.setPen(QPen(QColor(71, 85, 105), 1.0));
-    p.setBrush(QColor(15, 21, 32));
-    p.drawRoundedRect(arPill, 4.0, 4.0);
-
-    p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
-    p.setPen(QColor(248, 250, 252));
-    QString arVal = QString::fromStdString(node.getAspectRatio().empty() ? "1:1" : node.getAspectRatio());
-    p.drawText(arPill.adjusted(6, 0, -14, 0), Qt::AlignLeft | Qt::AlignVCenter, arVal);
-    p.setFont(makeNodeFont(6.5f));
-    p.setPen(QColor(148, 163, 184));
-    p.drawText(QRectF(arPill.right() - 14.0f, botCtrlY + 6.0f, 12.0f, 28.0f), Qt::AlignCenter, "▾");
-
-    // Resolution Pill [ 1K ▾ ]
-    bx += arPillW + 6.0f;
-    float resPillW = 58.0f;
-    QRectF resPill(bx, botCtrlY + 6.0f, resPillW, 28.0f);
-    p.setPen(QPen(QColor(71, 85, 105), 1.0));
-    p.setBrush(QColor(15, 21, 32));
-    p.drawRoundedRect(resPill, 4.0, 4.0);
-
-    p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
-    p.setPen(QColor(248, 250, 252));
-    QString resVal = QString::fromStdString(node.getResolution().empty() ? "1K" : node.getResolution());
-    p.drawText(resPill.adjusted(6, 0, -14, 0), Qt::AlignLeft | Qt::AlignVCenter, resVal);
-    p.setFont(makeNodeFont(6.5f));
-    p.setPen(QColor(148, 163, 184));
-    p.drawText(QRectF(resPill.right() - 14.0f, botCtrlY + 6.0f, 12.0f, 28.0f), Qt::AlignCenter, "▾");
-
-    // Provider Pill [ ✨ Gemini ▾ ] / [ ⚡ Comfy ▾ ]
-    bx += resPillW + 6.0f;
-    float provPillW = 84.0f;
-    QRectF provPill(bx, botCtrlY + 6.0f, provPillW, 28.0f);
-    p.setPen(QPen(QColor(71, 85, 105), 1.0));
-    std::string curProv = node.getProperty("provider", "gemini");
-    bool isComfy = (curProv == "comfy-local");
-    p.setBrush(isComfy ? QColor(20, 45, 35) : QColor(15, 21, 32));
-    p.drawRoundedRect(provPill, 4.0, 4.0);
-
-    p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
-    p.setPen(isComfy ? QColor(52, 211, 153) : QColor(248, 250, 252));
-    p.drawText(provPill.adjusted(6, 0, -14, 0), Qt::AlignLeft | Qt::AlignVCenter, isComfy ? "⚡ Comfy" : "✨ Gemini");
-    p.setFont(makeNodeFont(6.5f));
-    p.setPen(QColor(148, 163, 184));
-    p.drawText(QRectF(provPill.right() - 14.0f, botCtrlY + 6.0f, 12.0f, 28.0f), Qt::AlignCenter, "▾");
-
-    // Run Selected Button (Blue / Indigo Accent)
-    float runBtnW = 120.0f;
-    float runBtnX = rightX + rightW - runBtnW - 36.0f;
-    QRectF runBtn(runBtnX, botCtrlY + 5.0f, runBtnW, 30.0f);
-    p.setPen(Qt::NoPen);
-    p.setBrush(QColor(59, 130, 246));
-    p.drawRoundedRect(runBtn, 5.0, 5.0);
-
-    p.setFont(makeNodeFont(8.5f, QFont::Bold));
-    p.setPen(Qt::white);
-    p.drawText(runBtn, Qt::AlignCenter, node.isGenerating() ? "■ Stop" : (node.isSequenceMode() ? "▶ Run Selected" : "▶ Generate Image"));
-
-    // Trash clear button on far right
-    QRectF botTrash(rightX + rightW - 30.0f, botCtrlY + 5.0f, 24.0f, 30.0f);
-    p.setPen(QPen(QColor(71, 85, 105), 1.0));
-    p.setBrush(QColor(15, 21, 32));
-    p.drawRoundedRect(botTrash, 4.0, 4.0);
-    p.setFont(makeNodeFont(8.0f));
-    p.setPen(QColor(248, 113, 113));
-    p.drawText(botTrash, Qt::AlignCenter, "🗑️");
+    const float botCtrlY=layout.controlsY;
+    const auto model=QString::fromStdString(node.getModel());
+    QString modelLabel=model;
+    for(const auto &entry:Services::Models::images())if(entry.id==model)modelLabel=entry.label;
+    panel(layout.model());
+    button(layout.model(),"",0);
+    p.setPen(QColor(222,238,255));p.setFont(QFont("Segoe UI",12,QFont::DemiBold));
+    p.drawText(layout.model().adjusted(14,5,-32,-26),Qt::AlignLeft|Qt::AlignVCenter,p.fontMetrics().elidedText(modelLabel,Qt::ElideRight,int(rightW-46)));
+    p.setFont(QFont("Segoe UI",8));p.setPen(QColor(139,167,195));
+    p.drawText(layout.model().adjusted(14,29,-32,-3),Qt::AlignLeft|Qt::AlignVCenter,model);
+    p.setPen(QColor(80,210,245));p.drawText(layout.model().adjusted(rightW-28,0,-8,0),Qt::AlignCenter,"›");
+    for(bool resolution:{false,true}) {
+        const auto box=resolution?layout.resolutionPanel():layout.ratioPanel();panel(box);
+        p.setPen(QColor(167,190,218));p.setFont(QFont("Segoe UI",9,QFont::DemiBold));
+        const auto current=QString::fromStdString(resolution?node.getResolution():node.getAspectRatio());
+        p.drawText(box.adjusted(12,5,-44,-57),Qt::AlignLeft|Qt::AlignVCenter,(resolution?QString("Resolution · "):QString("Aspect Ratio · "))+current);
+        button(layout.more(resolution),"···",resolution?2:1);
+        const auto choices=resolution?Canvas::ImageEditorLayout::quickResolutions:Canvas::ImageEditorLayout::quickRatios;
+        const auto supported=resolution?Services::Models::resolutions(model):Services::Models::ratios(model);
+        for(int i=0;i<4;++i)button(layout.quick(resolution,i),choices[i],(resolution?20:10)+i,current==choices[i],supported.contains(choices[i]));
+    }
+    toggle(layout.option(0),"Auto Download","Save generated images",3,node.isAutoDownload());
+    button(layout.option(1),"Advanced  ›",4);
+    const auto provider=node.getProperty("provider","gemini");
+    button(layout.option(2),provider=="openai"?"OpenAI  ›":provider=="comfy"?"ComfyUI  ›":"Google  ›",5);
+    button(layout.run(),node.isGenerating()?"Generating…":"Generate Images",6,true,!node.isGenerating());
+    if(!node.isGenerating()) {
+        const auto rect=layout.run();const QPointF origin(rect.left()+17,rect.center().y());
+        QPainterPath play;play.moveTo(origin+QPointF(0,-7));play.lineTo(origin+QPointF(11,0));play.lineTo(origin+QPointF(0,7));play.closeSubpath();
+        p.setPen(Qt::NoPen);p.setBrush(QColor(230,248,255));p.drawPath(play);
+    }
+    button(layout.clear(),"×",7);
 
     // 4. Output Cards Grid (Between Toolbar and Bottom Controls)
     float outGridY = toolY + toolH + 6.0f;

@@ -20,16 +20,19 @@ public:
         auto* root=new QVBoxLayout(this);root->setContentsMargins(12,12,12,12);root->setSpacing(10);
         auto* heading=new QLabel(title+QString("  ·  %1").arg(options.size()),this);heading->setStyleSheet("font-size:15px;font-weight:700;color:#d5eeff;");root->addWidget(heading);
         auto* scroll=new QScrollArea(this);scroll->setWidgetResizable(true);auto* content=new QWidget(scroll);content->setObjectName("generationOptions");auto* rows=new QGridLayout(content);rows->setContentsMargins(0,0,0,0);rows->setSpacing(7);
+        int providerRows[2]={1,1};
+        if(!grid){for(int column=0;column<2;++column){auto* group=new QLabel(column==0?"GOOGLE GEMINI":"OPENAI",content);group->setObjectName("generationProviderGroup");group->setStyleSheet("font-size:12px;font-weight:700;color:#57d9ff;padding:6px;");rows->addWidget(group,0,column);}rows->setColumnStretch(0,1);rows->setColumnStretch(1,1);}
         int index=0;for(const auto& option:options) {
             auto* button=new QPushButton(content);button->setObjectName("generationChoice");button->setProperty("optionId",option.id);button->setCheckable(true);button->setChecked(option.id==current);button->setCursor(Qt::PointingHandCursor);button->setAutoDefault(false);
             auto* box=new QVBoxLayout(button);box->setContentsMargins(13,10,13,10);box->setSpacing(5);
             auto* name=new QLabel((option.id==current?"✓  ":"")+option.title,button);name->setStyleSheet("font-size:14px;font-weight:700;color:#e0f3ff;");name->setAttribute(Qt::WA_TransparentForMouseEvents);box->addWidget(name);
             if(!option.badge.isEmpty()){auto* badge=new QLabel(option.badge,button);badge->setStyleSheet("font-size:10px;font-weight:600;color:#57d9ff;");badge->setAttribute(Qt::WA_TransparentForMouseEvents);box->addWidget(badge);}
             auto* description=new QLabel(option.subtitle,button);description->setWordWrap(true);description->setStyleSheet("font-size:11px;color:#a5bfd8;");description->setAttribute(Qt::WA_TransparentForMouseEvents);box->addWidget(description);
-            button->setMinimumHeight(grid?80:105);rows->addWidget(button,grid?index/3:index,grid?index%3:0);++index;
+            const int column=option.id.startsWith("gpt-")?1:0;
+            button->setMinimumHeight(grid?80:112);rows->addWidget(button,grid?index/3:providerRows[column]++,grid?index%3:column);++index;
             connect(button,&QPushButton::clicked,this,[this,id=option.id]{selection=id;accept();});
         }
-        rows->setRowStretch(grid?(index+2)/3:index,1);scroll->setWidget(content);root->addWidget(scroll,1);resize(grid?480:440,grid?430:610);
+        rows->setRowStretch(grid?(index+2)/3:qMax(providerRows[0],providerRows[1]),1);scroll->setWidget(content);root->addWidget(scroll,1);resize(grid?480:860,grid?430:620);
     }
     QString selection;
     void place(QPoint anchor) {

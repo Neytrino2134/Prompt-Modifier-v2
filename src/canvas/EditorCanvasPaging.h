@@ -1,5 +1,6 @@
 #pragma once
 #include "NodeEntity.h"
+#include "ImageEditorLayout.h"
 #include <QRectF>
 #include <QString>
 #include <algorithm>
@@ -20,16 +21,17 @@ struct EditorCanvasPaging {
     static int page(const NodeEntity& n,bool output) { return std::clamp(QString::fromStdString(n.getProperty(key(n,output),"0")).toInt(),0,pageCount(n,output)-1); }
     static int index(const NodeEntity& n,bool output,int cell) { return page(n,output)*capacity+cell; }
     static void turn(NodeEntity& n,bool output,int delta) { n.setProperty(key(n,output),std::to_string(std::clamp(page(n,output)+delta,0,pageCount(n,output)-1))); }
-    static QRectF bank(double y) { return {18,y,118,26}; }
+    static QRectF bank(double y, double left=10) { return {left+8,y,118,26}; }
     static QRectF previous(double x,double y) { return {x,y,22,26}; }
     static QRectF next(double x,double y) { return {x+91,y,22,26}; }
     static QRectF label(double x,double y) { return {x+22,y,69,26}; }
     static int inputCell(const NodeEntity& n,const QPointF& local) {
-        const double y=n.getHeaderHeight()+6+26+6;
-        const double pitchX=(380.0-12)/4+4, pitchY=62;
-        if(local.x()<10 || local.x()>390 || local.y()<y || local.y()>y+182)return -1;
-        const int col=int((local.x()-10)/pitchX),row=int((local.y()-y)/pitchY);
-        if(col>=4 || row>=3 || local.x()-10-col*pitchX>pitchX-4 || local.y()-y-row*pitchY>58)return -1;
+        const ImageEditorLayout layout(n);
+        const double y=layout.contentY+32, left=layout.leftX;
+        const double pitchX=(layout.leftW-12)/4+4, pitchY=62;
+        if(local.x()<left || local.x()>left+layout.leftW || local.y()<y || local.y()>y+182)return -1;
+        const int col=int((local.x()-left)/pitchX),row=int((local.y()-y)/pitchY);
+        if(col>=4 || row>=3 || local.x()-left-col*pitchX>pitchX-4 || local.y()-y-row*pitchY>58)return -1;
         const int result=index(n,false,row*4+col);return result<limit?result:-1;
     }
 };

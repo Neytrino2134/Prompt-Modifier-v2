@@ -73,6 +73,8 @@ class NodeEntity : public CanvasEntity {
     bool isResizeGripHovered() const {
         return m_isResizeGripHovered;
     }
+    int getHoveredEditorControl() const {return m_hoveredEditorControl;}
+    void setHoveredEditorControl(int control) {if(m_hoveredEditorControl!=control){m_hoveredEditorControl=control;markDirty();}}
     void setResizeGripHovered(bool hovered) {
         if (m_isResizeGripHovered != hovered) {
             m_isResizeGripHovered = hovered;
@@ -684,6 +686,7 @@ class NodeEntity : public CanvasEntity {
     bool m_isCollapsed{false};
     bool m_isPinned{false};
     bool m_isResizeGripHovered{false};
+    int m_hoveredEditorControl{-1};
     bool m_isTextEditing{false};
     int m_hoveredHeaderButton{-1};
     bool m_isImageAreaHovered{false};

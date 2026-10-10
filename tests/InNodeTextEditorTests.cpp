@@ -4,6 +4,7 @@
 #include "canvas/CanvasScene.h"
 #include "canvas/NodeFactory.h"
 #include "canvas/NodeLayout.h"
+#include "canvas/ImageEditorLayout.h"
 #include "canvas/CanvasTextDocument.h"
 #include "canvas/CanvasTextController.h"
 #include "core/chat/ChatNodeState.h"
@@ -188,8 +189,8 @@ void testSceneReplacementAndIME() {
     scene.clear();auto newNode=Canvas::NodeFactory::createTextInputNode(1,0,0,"NEW");scene.addEntity(newNode);
     controller.finishEditing(scene);assert(newNode->getContentText()=="NEW" && !controller.isActive());
     auto editor=Canvas::NodeFactory::createImageEditorNode(2,0,0);auto fields=Canvas::NodeLayout::getTextFields(*editor);
-    assert(fields[0].bounds.width()==380 && fields[0].bounds.x()==10);
-    const auto y=fields[0].bounds.y();editor->setSequenceMode(true);fields=Canvas::NodeLayout::getTextFields(*editor);assert(fields[0].bounds.y()==y+60);
+    assert(fields[0].bounds==Canvas::ImageEditorLayout(*editor).prompt());
+    const auto y=fields[0].bounds.y();editor->setSequenceMode(true);fields=Canvas::NodeLayout::getTextFields(*editor);assert(fields[0].bounds.y()==y+84 && fields[0].bounds==Canvas::ImageEditorLayout(*editor).prompt());
 }
 
 void testGeminiChatEditorAndState() {

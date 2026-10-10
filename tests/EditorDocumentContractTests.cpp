@@ -174,9 +174,11 @@ int runEditorDocumentContracts(int argc, char **argv) {
         check(Canvas::EditorCanvasPaging::page(*editor, false) == 0 &&
                   Canvas::EditorCanvasPaging::inputs(*editor).front() == "reference",
               "A/B pages or sources mixed");
-        const double gridY = editor->getHeaderHeight() + 38;
-        check(Canvas::EditorCanvasPaging::inputCell(*editor, {11, gridY + 2}) == 0 &&
-                  Canvas::EditorCanvasPaging::inputCell(*editor, {103, gridY + 2}) == -1,
+        const Canvas::ImageEditorLayout layout(*editor);
+        const double gridY = layout.contentY + 32;
+        const double firstGapX=layout.leftX+(layout.leftW-12)/4+2;
+        check(Canvas::EditorCanvasPaging::inputCell(*editor, {layout.leftX+1, gridY + 2}) == 0 &&
+                  Canvas::EditorCanvasPaging::inputCell(*editor, {firstGapX, gridY + 2}) == -1,
               "input hit geometry disagrees with cell gap");
 
         editor->setProperty("editor_source_bank", "A");

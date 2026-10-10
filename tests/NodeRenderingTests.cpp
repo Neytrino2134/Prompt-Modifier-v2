@@ -1,4 +1,5 @@
 #include "canvas/ImageOutputLayout.h"
+#include "canvas/ImageEditorLayout.h"
 #include "canvas/NodeLayout.h"
 #include "app/Application.h"
 #include "canvas/CanvasScene.h"
@@ -89,6 +90,27 @@ void testImageOutputInteractionLayout() {
         }
         check(layout.cursorAt(QPointF(20,layout.imageBoxY+40),true)==Qt::ArrowCursor,"Output image background cursor is not arrow");
     }
+}
+
+void testImageEditorLayout() {
+    auto node=Canvas::NodeFactory::createImageEditorNode(2201,0,0);
+    for(const auto size:{QSize(1040,700),QSize(1400,900)})for(bool sequence:{false,true}) {
+        node->setSize(size.width(),size.height());node->setSequenceMode(sequence);
+        const Canvas::ImageEditorLayout layout(*node);
+        const auto field=Canvas::NodeLayout::findTextField(*node,"content");
+        check(field && field->bounds==layout.prompt(),"Editor prompt field differs from painted layout");
+        check(layout.prompt().bottom()<=size.height()-35,"Editor prompt crowds bottom corner");
+        check(layout.run().right()<size.width()-60 && layout.run().bottom()<size.height()-35,"Editor run button overlaps resize grip");
+        for(int id:{0,1,2,3,4,5,6,7,10,11,12,13,20,21,22,23,30,31})
+            check(layout.controlAt(layout.control(id).center(),sequence)==id,"Editor control hit region differs from painted button");
+        for(int id:{32,33,34})check(layout.controlAt(layout.control(id).center(),sequence)==(sequence?id:-1),"Sequence hidden options still clickable");
+    }
+    node->setSequenceMode(false);node->setSize(1040,700);
+    Rendering::NodeUiRenderer renderer;
+    const auto idle=renderer.renderNodeImage(*node,false,false);
+    node->setHoveredEditorControl(1);
+    const auto hovered=renderer.renderNodeImage(*node,false,false);
+    check(imageHash(idle)!=imageHash(hovered),"Editor control hover has no visual feedback");
 }
 
 void testOriginalImageLayers() {
@@ -265,6 +287,7 @@ int main(int argc, char** argv) {
         QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,modelSettings.path());
         testSocketResizeInvariant();
         testImageOutputInteractionLayout();
+        testImageEditorLayout();
         testOriginalImageLayers();
         {
             Canvas::NodeEntity node(5100,Canvas::NodeKind::Note,"Resize grip",{0,0,360,260});

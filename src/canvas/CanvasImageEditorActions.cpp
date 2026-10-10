@@ -1,3 +1,4 @@
+#include "ImageEditorLayout.h"
 #include "CanvasWidgetSupport.h"
 
 namespace UI {
@@ -240,15 +241,31 @@ void CanvasWidget::openImageEditorForNode(std::shared_ptr<Canvas::NodeEntity> no
 bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode,
                                               float localX, float localY, QMouseEvent *event,
                                               const Canvas::Point2D &worldPos) {
-    const float nw = hitNode->getBounds().width;
-    const float hdrH = hitNode->getHeaderHeight();
-    float nh = hitNode->getBounds().height;
-    float leftW = 380.0f;
-    float leftX = 10.0f;
-    float rightX = leftX + leftW + 12.0f;
-    float rightW = nw - rightX - 10.0f;
-    float contentY = hdrH + 6.0f;
-    float contentH = nh - hdrH - 16.0f;
+    const Canvas::ImageEditorLayout layout(*hitNode);
+    const float leftW=layout.leftW,leftX=layout.leftX,rightX=layout.rightX,rightW=layout.rightW;
+    const float contentY=layout.contentY;
+    const int control=layout.controlAt(QPointF(localX,localY),hitNode->isSequenceMode());
+    if(control>=0) {
+        if(control==0)showModelSelectionMenu(hitNode,event->pos());
+        else if(control==1)showAspectRatioMenu(hitNode,event->pos());
+        else if(control==2)showResolutionMenu(hitNode,event->pos());
+        else if(control==3)hitNode->setAutoDownload(!hitNode->isAutoDownload());
+        else if(control==4)openNodeInspector(hitNode);
+        else if(control==5)showProviderMenu(hitNode,event->pos());
+        else if(control==6){if(!hitNode->isGenerating())generateImageEditorForNode(hitNode);}
+        else if(control==7){hitNode->clearEditorOutputImages();hitNode->setOutputImagePath("");}
+        else if(control>=10 && control<14){const auto value=Canvas::ImageEditorLayout::quickRatios[control-10];if(Services::Models::ratios(QString::fromStdString(hitNode->getModel())).contains(value))hitNode->setAspectRatio(value.toStdString());}
+        else if(control>=20 && control<24){const auto value=Canvas::ImageEditorLayout::quickResolutions[control-20];if(Services::Models::resolutions(QString::fromStdString(hitNode->getModel())).contains(value))hitNode->setResolution(value.toStdString());}
+        else if(control==30)hitNode->setBatchApiMode(!hitNode->isBatchApiMode());
+        else if(!hitNode->isGenerating()) {
+            if(control==31)hitNode->setSequenceMode(!hitNode->isSequenceMode());
+            else if(control==32)hitNode->setSequentialCombinationMode(!hitNode->isSequentialCombinationMode());
+            else if(control==33)hitNode->setSequentialPromptMode(!hitNode->isSequentialPromptMode());
+            else if(control==34)hitNode->setSequentialEditingWithPrompts(!hitNode->isSequentialEditingWithPrompts());
+            if(hitNode->isSequentialEditingWithPrompts()){hitNode->setSequentialCombinationMode(false);hitNode->setSequentialPromptMode(true);}
+        }
+        hitNode->markDirty();m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();return true;
+    }
 
     // ==========================================
     // 1. LEFT PANE INTERACTIONS
@@ -259,7 +276,7 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
         float inHdrH = 26.0f;
         if (localY >= inHdrY && localY <= inHdrY + inHdrH) {
             const QPointF local(localX, localY);
-            if (Canvas::EditorCanvasPaging::bank(inHdrY).contains(local)) {
+            if (Canvas::EditorCanvasPaging::bank(inHdrY,leftX).contains(local)) {
                 hitNode->setProperty("editor_source_bank",
                                      Canvas::EditorCanvasPaging::sourceB(*hitNode) ? "A" : "B");
                 update();
@@ -397,49 +414,7 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
             return true;
         }
 
-        // (C) Batch API Mode Box
-        float batchBoxY = inGridY + inGridH + 8.0f;
-        float batchBoxH = 40.0f;
-        if (localY >= batchBoxY && localY <= batchBoxY + batchBoxH) {
-            hitNode->setBatchApiMode(!hitNode->isBatchApiMode());
-            hitNode->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-            update();
-            emit statusMessageChanged(hitNode->isBatchApiMode() ? "Batch API Mode enabled (-50% cost)"
-                                                                : "Batch API Mode disabled (Standard)");
-            return true;
-        }
-
-        // (D) Sequence Mode Box
-        float seqBoxY = batchBoxY + batchBoxH + 8.0f;
-        float seqBoxH = hitNode->isSequenceMode() ? 112.0f : 52.0f;
-        if (localY >= seqBoxY && localY <= seqBoxY + seqBoxH) {
-            if (hitNode->isGenerating())
-                return true;
-            if (localY <= seqBoxY + 28.0f) {
-                // Toggle Sequence Mode switch
-                hitNode->setSequenceMode(!hitNode->isSequenceMode());
-                emit statusMessageChanged(hitNode->isSequenceMode() ? "Sequence Mode enabled"
-                                                                    : "Sequence Mode disabled");
-            } else if (hitNode->isSequenceMode()) {
-                float optY = seqBoxY + 30.0f;
-                if (localY >= optY && localY < optY + 24.0f) {
-                    hitNode->setSequentialCombinationMode(!hitNode->isSequentialCombinationMode());
-                } else if (localY >= optY + 24.0f && localY < optY + 48.0f) {
-                    hitNode->setSequentialPromptMode(!hitNode->isSequentialPromptMode());
-                } else if (localY >= optY + 48.0f && localY <= optY + 72.0f) {
-                    hitNode->setSequentialEditingWithPrompts(!hitNode->isSequentialEditingWithPrompts());
-                }
-            }
-            if (hitNode->isSequentialEditingWithPrompts()) {
-                hitNode->setSequentialCombinationMode(false);
-                hitNode->setSequentialPromptMode(true);
-            }
-            hitNode->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-            update();
-            return true;
-        }
+        const float seqBoxY=layout.sequenceY,seqBoxH=layout.sequenceH;
 
         // (E) Prompt Box & Library
         float promptHdrY = seqBoxY + seqBoxH + 8.0f;
@@ -590,109 +565,7 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
             }
         }
 
-        // (C) Bottom Controls Row
-        float botCtrlH = 40.0f;
-        float botCtrlY = contentY + contentH - botCtrlH;
-        if (localY >= botCtrlY && localY <= botCtrlY + botCtrlH) {
-            float bx = rightX + 6.0f;
-            if (localX >= bx && localX <= bx + 20.0f) {
-                // Cycle previous model <
-                std::string curModel = hitNode->getModel();
-                int curIdx = 0;
-                for (size_t i = 0; i < s_allImageModels.size(); ++i) {
-                    if (s_allImageModels[i].id.toStdString() == curModel) {
-                        curIdx = static_cast<int>(i);
-                        break;
-                    }
-                }
-                int newIdx = (curIdx - 1 + static_cast<int>(s_allImageModels.size())) %
-                             static_cast<int>(s_allImageModels.size());
-                hitNode->setModel(s_allImageModels[newIdx].id.toStdString());
-                hitNode->setProperty("provider",s_allImageModels[newIdx].provider.toStdString());
-                if(!Services::Models::resolutions(s_allImageModels[newIdx].id).contains(QString::fromStdString(hitNode->getResolution())))hitNode->setResolution("1K");
-                hitNode->markDirty();
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                update();
-                emit statusMessageChanged("Selected model: " + s_allImageModels[newIdx].label);
-                return true;
-            }
-            bx += 24.0f;
-            if (localX >= bx && localX <= bx + 20.0f) {
-                // Cycle next model >
-                std::string curModel = hitNode->getModel();
-                int curIdx = 0;
-                for (size_t i = 0; i < s_allImageModels.size(); ++i) {
-                    if (s_allImageModels[i].id.toStdString() == curModel) {
-                        curIdx = static_cast<int>(i);
-                        break;
-                    }
-                }
-                int newIdx = (curIdx + 1) % static_cast<int>(s_allImageModels.size());
-                hitNode->setModel(s_allImageModels[newIdx].id.toStdString());
-                hitNode->setProperty("provider",s_allImageModels[newIdx].provider.toStdString());
-                if(!Services::Models::resolutions(s_allImageModels[newIdx].id).contains(QString::fromStdString(hitNode->getResolution())))hitNode->setResolution("1K");
-                hitNode->markDirty();
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                update();
-                emit statusMessageChanged("Selected model: " + s_allImageModels[newIdx].label);
-                return true;
-            }
-            bx += 26.0f;
-            float modelPillW = 160.0f;
-            if (localX >= bx && localX <= bx + modelPillW) {
-                showModelSelectionMenu(hitNode, event->pos());
-                return true;
-            }
-            bx += modelPillW + 6.0f;
-            float arPillW = 68.0f;
-            if (localX >= bx && localX <= bx + arPillW) {
-                static const std::vector<QString> ratios = {"1:1", "16:9", "9:16", "4:3", "3:4"};
-                std::string curRatio = hitNode->getAspectRatio();
-                int curIdx = 0;
-                for (size_t i = 0; i < ratios.size(); ++i) {
-                    if (ratios[i].toStdString() == curRatio) {
-                        curIdx = static_cast<int>(i);
-                        break;
-                    }
-                }
-                int newIdx = (curIdx + 1) % static_cast<int>(ratios.size());
-                hitNode->setAspectRatio(ratios[newIdx].toStdString());
-                hitNode->markDirty();
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                update();
-                emit statusMessageChanged("Selected Aspect Ratio: " + ratios[newIdx]);
-                return true;
-            }
-            bx += arPillW + 6.0f;
-            float resPillW = 58.0f;
-            if (localX >= bx && localX <= bx + resPillW) {
-                showResolutionMenu(hitNode,event->pos());
-                return true;
-            }
-            bx += resPillW + 6.0f;
-            float provPillW = 84.0f;
-            if (localX >= bx && localX <= bx + provPillW) {
-                showProviderMenu(hitNode, event->pos());
-                return true;
-            }
-            // Run Selected Button
-            float runBtnW = 120.0f;
-            float runBtnX = rightX + rightW - runBtnW - 36.0f;
-            if (localX >= runBtnX && localX <= runBtnX + runBtnW) {
-                generateImageEditorForNode(hitNode);
-                return true;
-            }
-            // Trash Button
-            if (localX >= rightX + rightW - 30.0f && localX <= rightX + rightW - 6.0f) {
-                hitNode->clearEditorOutputImages();
-                hitNode->setOutputImagePath("");
-                hitNode->markDirty();
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                update();
-                emit statusMessageChanged("Cleared output images");
-                return true;
-            }
-        }
+        const float botCtrlY=layout.controlsY;
 
         // (D) Output Cards Grid (6x2)
         float outGridY = toolY + toolH + 6.0f;

@@ -1,4 +1,5 @@
 #include "ImageOutputLayout.h"
+#include "ImageEditorLayout.h"
 #include "NodeLayoutFamilies.h"
 #include "core/text/TextNodeStates.h"
 #include <algorithm>
@@ -8,27 +9,18 @@ namespace Canvas::Layout {
 void appendImageEditorFields(const Context &context) {
     const auto &node = context.node;
     auto &fields = context.fields;
-    const float contentY = context.contentY;
-    const float contentH = context.contentHeight;
-    const float leftW = 380.0f, leftX = 10.0f;
-    const float inGridY = contentY + 26.0f + 6.0f;
-    const float inGridH = 3 * 58.0f + 2 * 4.0f;
-    const float batchBoxY = inGridY + inGridH + 8.0f;
-    const float seqBoxY = batchBoxY + 40.0f + 8.0f;
-    const float seqBoxH = node.isSequenceMode() ? 112.0f : 52.0f;
-    const float promptInputY = seqBoxY + seqBoxH + 8.0f + 24.0f + 4.0f;
-    const float promptInputH = std::max(50.0f, contentY + contentH - promptInputY);
+    const ImageEditorLayout layout(node);
 
     NodeTextFieldSpec spec;
     spec.fieldKey = "content";
-    spec.bounds = QRectF(leftX, promptInputY, leftW, promptInputH);
+    spec.bounds = layout.prompt();
     spec.font = makeNodeFont(8.0f, QFont::Normal);
     spec.padding = QMarginsF(8.0, 6.0, 8.0, 6.0);
     spec.placeholder = "Add to or edit the prompt...";
     for (const auto &port : node.getInputPorts())
         if (port.id == "in_prompt")
             spec.readOnly = port.isConnected;
-    spec.focusedBorderColor = QColor(139, 92, 246);
+    spec.focusedBorderColor = QColor(0, 188, 235);
     spec.borderColor = QColor(51, 65, 85);
     spec.borderRadius = 5.0f;
     fields.push_back(spec);

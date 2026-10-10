@@ -230,6 +230,13 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
         const float rounding = std::min(radius / 8.0f, 1.0f);
         const float curve = 1.0f / 3.0f + (0.55228475f - 1.0f / 3.0f) * rounding;
         auto stroke = [&](float padding, float length) {
+            if(radius>8) {
+                const qreal arcRadius=radius-(padding-inset);
+                const qreal halfAngle=std::min<qreal>(45,length/(2*arcRadius)*180/3.141592653589793);
+                const QPointF centre(nw-radius-inset,nh-radius-inset);
+                const QRectF arc(centre.x()-arcRadius,centre.y()-arcRadius,2*arcRadius,2*arcRadius);
+                QPainterPath grip;grip.arcMoveTo(arc,-45+halfAngle);grip.arcTo(arc,-45+halfAngle,-2*halfAngle);p.drawPath(grip);return;
+            }
             const QPointF a(nw - padding, nh - padding - length);
             const QPointF b(nw - padding - length, nh - padding);
             QPainterPath grip(a);
@@ -237,8 +244,8 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
                          b + QPointF(length * curve, -length * (1.0f - rounding) / 3.0f), b);
             p.drawPath(grip);
         };
-        stroke(5.0f, std::max(8.0f, radius - 3.0f));
-        stroke(5.0f + 4.0f * rounding, std::max(3.0f, radius - 7.0f));
+        stroke(5.0f, 8.0f);
+        stroke(5.0f + 4.0f * rounding, 3.0f);
         p.restore();
     }
 

@@ -1,3 +1,4 @@
+#include "ImageEditorLayout.h"
 #include "ImageOutputLayout.h"
 #include "CanvasWidgetSupport.h"
 #include "rendering/NodeAppearance.h"
@@ -556,7 +557,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
     const auto hoverId=hitEntity?hitEntity->getId():0;
     const auto previousHover=property("appearanceHoverNode").toULongLong();
     if(previousHover!=hoverId) {
-        if(auto previous=m_scene.getEntity(previousHover))previous->setHovered(false);
+        if(auto previous=m_scene.getEntity(previousHover)){previous->setHovered(false);if(auto previousNode=std::dynamic_pointer_cast<Canvas::NodeEntity>(previous))previousNode->setHoveredEditorControl(-1);}
         setProperty("appearanceHoverNode",QVariant::fromValue(qulonglong(hoverId)));
         if(hitEntity && Rendering::NodeAppearance::glowEnabled) {
             hitEntity->setHovered(true);
@@ -571,6 +572,11 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
             float localY = worldPos.y - node->getBounds().y;
             float nw = node->getBounds().width;
             float hdrH = node->getHeaderHeight();
+
+            if(node->getKind()==Canvas::NodeKind::ImageEditor) {
+                const int control=node->isCollapsed()?-1:Canvas::ImageEditorLayout(*node).hoverAt(QPointF(localX,localY),node->isSequenceMode());
+                if(node->getHoveredEditorControl()!=control){node->setHoveredEditorControl(control);update();}
+            }
 
             if (node->isHeaderHidden() && Canvas::NodeHeaderLayout::restoreButton().contains(localX,localY)) {
                 hitHeaderNodeId=node->getId();hitHeaderBtn=12;setCursor(Qt::PointingHandCursor);
@@ -593,11 +599,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
                         setCursor(Qt::IBeamCursor); // Text edit
                     }
                 } else if (node->getKind() == Canvas::NodeKind::ImageEditor) {
-                    if (localY >= node->getBounds().height - 46.0f || localY <= hdrH + 100.0f) {
-                        setCursor(Qt::PointingHandCursor);
-                    } else {
-                        setCursor(Qt::IBeamCursor);
-                    }
+                    setCursor(Canvas::ImageEditorLayout(*node).prompt().contains(QPointF(localX,localY))?Qt::IBeamCursor:Qt::PointingHandCursor);
                 } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
                     const std::string path=!node->getOutputImagePath().empty()?node->getOutputImagePath():node->getImagePathA();
                     const bool hasImage=!node->isGenerating() && !path.empty() && QFile::exists(QString::fromStdString(path));
