@@ -9,12 +9,13 @@
 #include <QVector>
 #include <QLineEdit>
 #include <QTabWidget>
-#include <QListWidget>
+#include <QPlainTextEdit>
 #include <QLabel>
 #include <QPushButton>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <memory>
+#include "CatalogExplorerPage.h"
 #include "../canvas/NodeEntity.h"
 
 namespace UI {
@@ -27,6 +28,7 @@ struct CatalogEntry {
     QString promptSnippet;
     Canvas::NodeKind defaultKind;
     QString icon;
+    QString filePath;
 };
 
 class CatalogModal : public QDialog {
@@ -48,26 +50,25 @@ protected:
 
 private slots:
     void onSearchTextChanged(const QString& query);
-    void onItemDoubleClicked(QListWidgetItem* item);
     void onAddClicked();
 
 private:
     void setupUi();
     void updateWindowShape();
     void populatePresets();
-    void filterList(QListWidget* list, const QString& query, const QString& category);
+    CatalogEntry entryFor(const Services::PromptLibraryItem& item,const QString& category) const;
+    void selectEntry(const CatalogEntry& entry);
 
     QWidget* m_windowOutline{nullptr};
     QLineEdit* m_searchEdit{nullptr};
     QTabWidget* m_tabWidget{nullptr};
-    QListWidget* m_groupsList{nullptr};
-    QListWidget* m_charactersList{nullptr};
-    QListWidget* m_promptsList{nullptr};
-    QListWidget* m_sequencesList{nullptr};
+    QVector<CatalogExplorerPage*> m_pages;
+    QVector<Services::PromptLibrary*> m_libraries;
 
     QLabel* m_previewTitle{nullptr};
     QLabel* m_previewDesc{nullptr};
-    QLabel* m_previewSnippet{nullptr};
+    QPlainTextEdit* m_previewSnippet{nullptr};
+    QPushButton* m_openFile{nullptr};
     QPushButton* m_addBtn{nullptr};
     QPushButton* m_closeBtn{nullptr};
 

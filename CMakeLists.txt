@@ -282,6 +282,8 @@ set(SOURCES
     src/app/HistoryModal.h
     src/app/HistoryModal.cpp
     src/app/CatalogModal.h
+    src/app/CatalogExplorerPage.cpp
+    src/app/CatalogExplorerPage.h
     src/app/CatalogModal.cpp
     src/app/ClipboardHub.h
     src/app/ClipboardHub.cpp
@@ -753,4 +755,16 @@ if(BUILD_TESTING)
  endif()
  add_test(NAME unified_shortcuts COMMAND ShortcutRegistryTests)
  set_tests_properties(unified_shortcuts PROPERTIES TIMEOUT 20 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=D:/Qt/6.8.2/msvc2022_64/plugins/platforms;PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+endif()
+
+if(BUILD_TESTING)
+ add_executable(CatalogExplorerTests tests/CatalogExplorerTests.cpp src/app/CatalogExplorerPage.cpp src/services/PromptLibrary.cpp src/services/PromptLibrary.h src/app/VectorIcons.cpp)
+ target_include_directories(CatalogExplorerTests PRIVATE src)
+ target_link_libraries(CatalogExplorerTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Svg)
+ if(MSVC)
+  target_compile_options(CatalogExplorerTests PRIVATE /utf-8)
+  target_compile_definitions(CatalogExplorerTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+ endif()
+ add_test(NAME catalog_explorer COMMAND CatalogExplorerTests)
+ set_tests_properties(catalog_explorer PROPERTIES TIMEOUT 20 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=D:/Qt/6.8.2/msvc2022_64/plugins/platforms;PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
 endif()

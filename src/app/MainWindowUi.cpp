@@ -578,6 +578,10 @@ void MainWindow::toggleCatalog() {
             if (node) {
                 if (!entry.promptSnippet.isEmpty())
                     node->setContentText(entry.promptSnippet.toStdString());
+                if(!entry.filePath.isEmpty()) {
+                    if(entry.defaultKind==Canvas::NodeKind::ImageInput)node->setImagePathA(entry.filePath.toStdString());
+                    else node->setContentText(entry.filePath.toStdString());
+                }
                 m_canvasWidget->getScene().clearSelection();
                 node->setSelected(true);
                 std::vector<std::shared_ptr<Canvas::CanvasEntity>> ents = {node};

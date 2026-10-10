@@ -402,6 +402,8 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         button->click();settleFrames(30);
         const auto opened=m_catalogModal;
         if(!opened || !opened->isVisible() || !button->isChecked())return fail("Catalog button did not show checked reusable catalog.");
+        const auto catalogReview=qEnvironmentVariable("PM_UI_CAPTURE");
+        if(!catalogReview.isEmpty())opened->grab().save(catalogReview+"/catalog-window.png");
         button->click();settleFrames(10);
         if(opened->isVisible() || button->isChecked())return fail("Catalog button did not hide catalog.");
         action->trigger();settleFrames(30);

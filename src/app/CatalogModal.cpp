@@ -1,5 +1,9 @@
 #include "CatalogModal.h"
 #include "DialogChrome.h"
+#include <QStandardPaths>
+#include <QImageReader>
+#include <QDesktopServices>
+#include <QUrl>
 #include <QGroupBox>
 #include <QScrollArea>
 #include <QSplitter>
@@ -84,38 +88,20 @@ void CatalogModal::setupUi() {
     tabLayout->setSpacing(8);
     m_tabWidget = new QTabWidget(tabContainer);
 
-    m_promptsList = new QListWidget(this);
-    m_groupsList = new QListWidget(this);
-    m_charactersList = new QListWidget(this);
-    m_sequencesList = new QListWidget(this);
-
-    m_tabWidget->addTab(m_promptsList, "💡 Prompt Library");
-    m_tabWidget->addTab(m_groupsList, "📁 Workflow Groups");
-    m_tabWidget->addTab(m_charactersList, "👤 Character Studio");
-    m_tabWidget->addTab(m_sequencesList, "🎞️ Sequences & Anim");
-
-    auto setupListConnect = [this](QListWidget* list) {
-        connect(list, &QListWidget::itemDoubleClicked, this, &CatalogModal::onItemDoubleClicked);
-        connect(list, &QListWidget::itemClicked, this, [this, list](QListWidgetItem* item) {
-            QString id = item->data(Qt::UserRole).toString();
-            for (const auto& entry : m_entries) {
-                if (entry.id == id) {
-                    m_selectedEntry = entry;
-                    m_hasSelection = true;
-                    m_previewTitle->setText(entry.icon + " " + entry.title);
-                    m_previewDesc->setText(entry.description);
-                    m_previewSnippet->setText(entry.promptSnippet.isEmpty() ? "No snippet preview." : entry.promptSnippet);
-                    m_addBtn->setEnabled(true);
-                    break;
-                }
-            }
-        });
-    };
-
-    setupListConnect(m_promptsList);
-    setupListConnect(m_groupsList);
-    setupListConnect(m_charactersList);
-    setupListConnect(m_sequencesList);
+    const QStringList categories={"prompts","groups","characters","sequences"};
+    const QStringList titles={"Prompt Library","Workflow Groups","Character Studio","Sequences & Anim"};
+    const QVector<Canvas::NodeKind> kinds={Canvas::NodeKind::TextInput,Canvas::NodeKind::ImageEditor,Canvas::NodeKind::CharacterCard,Canvas::NodeKind::ImageSequenceGenerator};
+    for(int index=0;index<categories.size();++index) {
+        auto* library=index==0?&Services::PromptLibrary::instance():new Services::PromptLibrary(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/catalog-"+categories[index]+".json",this,false);
+        m_libraries.append(library);
+        auto* page=new CatalogExplorerPage(*library,titles[index],QJsonObject{{"nodeKind",int(kinds[index])}},this);page->setObjectName("catalogPage_"+categories[index]);m_pages.append(page);
+        page->selected=[this,category=categories[index]](const Services::PromptLibraryItem& item){m_hasSelection=false;m_addBtn->setEnabled(false);m_openFile->setEnabled(false);if(item.folder){m_previewTitle->setText(item.name);m_previewDesc->setText("Папка каталога — откройте двойным щелчком");m_previewSnippet->clear();return;}selectEntry(entryFor(item,category));};
+        page->locationChanged=[this]{m_hasSelection=false;m_addBtn->setEnabled(false);m_openFile->setEnabled(false);if(!m_searchEdit->text().isEmpty())m_searchEdit->clear();};
+        page->activated=[this,category=categories[index]](const Services::PromptLibraryItem& item){selectEntry(entryFor(item,category));onAddClicked();};
+        connect(library,&Services::PromptLibrary::changed,this,[this]{m_hasSelection=false;if(m_addBtn)m_addBtn->setEnabled(false);if(m_openFile)m_openFile->setEnabled(false);});
+        m_tabWidget->addTab(page,titles[index]);
+    }
+    connect(m_tabWidget,&QTabWidget::currentChanged,this,[this]{m_hasSelection=false;m_addBtn->setEnabled(false);m_openFile->setEnabled(false);m_previewTitle->setText("Select an Item");m_previewSnippet->clear();});
 
     tabLayout->addWidget(createTabNavigation(m_tabWidget,tabContainer));
     tabLayout->addWidget(m_tabWidget,1);
@@ -140,10 +126,12 @@ void CatalogModal::setupUi() {
     snipTitle->setStyleSheet("font-size: 11px; font-weight: bold; color: #f59e0b; margin-top: 10px;");
     prevLayout->addWidget(snipTitle);
 
-    m_previewSnippet = new QLabel("", previewContainer);
+    m_previewSnippet = new QPlainTextEdit(previewContainer);
+    m_previewSnippet->setReadOnly(true);
     m_previewSnippet->setStyleSheet("background-color: #0b1420; border: 1px solid #304962; border-radius: 7px; padding: 10px; color: #e2e8f0; font-family: monospace; font-size: 11px;");
-    m_previewSnippet->setWordWrap(true);
     prevLayout->addWidget(m_previewSnippet, 1);
+    auto* openFile=new QPushButton("Открыть файл",previewContainer);m_openFile=openFile;openFile->setEnabled(false);prevLayout->addWidget(openFile);
+    connect(openFile,&QPushButton::clicked,this,[this]{if(m_hasSelection && !m_selectedEntry.filePath.isEmpty())QDesktopServices::openUrl(QUrl::fromLocalFile(m_selectedEntry.filePath));});
 
     splitter->addWidget(previewContainer);
     splitter->setStretchFactor(0, 3);
@@ -217,45 +205,28 @@ void CatalogModal::populatePresets() {
     m_entries.push_back({"s_day_night", "Day to Night Timelapse Sequence", "sequences", "4-frame progressive lighting shift from sunrise to starry night", "Frame 1: Dawn golden hour -> Frame 2: Bright noon -> Frame 3: Purple sunset -> Frame 4: Midnight starry sky.", Canvas::NodeKind::ImageSequenceGenerator, "🌅"});
     m_entries.push_back({"s_action_combo", "Martial Arts Strike Sequence", "sequences", "3-frame fast dynamic martial arts attack animation", "Frame 1: Windup stance -> Frame 2: High speed kick impact -> Frame 3: Recovery landing pose.", Canvas::NodeKind::ImageSequenceGenerator, "🥋"});
 
+    const QStringList categories={"prompts","groups","characters","sequences"};
+    for(int index=0;index<m_libraries.size();++index) {
+        QVector<Services::PromptLibraryItem> presets;
+        for(const auto& entry:m_entries)if(entry.category==categories[index])presets.append({"catalog-"+entry.id,{},entry.title,entry.promptSnippet,false,QJsonObject{{"nodeKind",int(entry.defaultKind)},{"description",entry.description},{"icon",entry.icon}}});
+        if(!m_libraries[index]->initializeCatalog(presets))m_previewDesc->setText(m_libraries[index]->error());
+    }
     onSearchTextChanged("");
 }
 
-void CatalogModal::filterList(QListWidget* list, const QString& query, const QString& category) {
-    list->clear();
-    for (const auto& entry : m_entries) {
-        if (entry.category != category) continue;
-        if (!query.isEmpty()) {
-            bool matches = entry.title.contains(query, Qt::CaseInsensitive) ||
-                            entry.description.contains(query, Qt::CaseInsensitive) ||
-                            entry.promptSnippet.contains(query, Qt::CaseInsensitive);
-            if (!matches) continue;
-        }
-
-        auto* item = new QListWidgetItem(QString("%1  %2\n    %3").arg(entry.icon, entry.title, entry.description), list);
-        item->setData(Qt::UserRole, entry.id);
-        list->addItem(item);
-    }
+CatalogEntry CatalogModal::entryFor(const Services::PromptLibraryItem& item,const QString& category) const {
+    CatalogEntry entry{item.id,item.name,category,item.details["description"].toString(),item.content,Canvas::NodeKind::TextInput,item.details["icon"].toString()};
+    if(item.details.contains("nodeKind"))entry.defaultKind=static_cast<Canvas::NodeKind>(item.details["nodeKind"].toInt());
+    entry.filePath=item.details["filePath"].toString();
+    if(!entry.filePath.isEmpty())entry.defaultKind=QImageReader(entry.filePath).canRead()?Canvas::NodeKind::ImageInput:Canvas::NodeKind::Note;
+    return entry;
 }
-
+void CatalogModal::selectEntry(const CatalogEntry& entry) {
+    m_selectedEntry=entry;m_hasSelection=true;m_previewTitle->setText(entry.title);m_previewDesc->setText(entry.description);m_previewSnippet->setPlainText(entry.filePath.isEmpty()?entry.promptSnippet:entry.filePath);m_addBtn->setEnabled(true);m_openFile->setEnabled(!entry.filePath.isEmpty());
+}
 void CatalogModal::onSearchTextChanged(const QString& query) {
-    filterList(m_promptsList, query, "prompts");
-    filterList(m_groupsList, query, "groups");
-    filterList(m_charactersList, query, "characters");
-    filterList(m_sequencesList, query, "sequences");
-}
-
-void CatalogModal::onItemDoubleClicked(QListWidgetItem* item) {
-    if (!item) return;
-    QString id = item->data(Qt::UserRole).toString();
-    for (const auto& entry : m_entries) {
-        if (entry.id == id) {
-            m_selectedEntry = entry;
-            m_hasSelection = true;
-            emit spawnPresetRequested(entry);
-            accept();
-            return;
-        }
-    }
+    m_hasSelection=false;if(m_addBtn)m_addBtn->setEnabled(false);if(m_openFile)m_openFile->setEnabled(false);
+    for(auto* page:m_pages)page->setSearch(query);
 }
 
 void CatalogModal::onAddClicked() {
