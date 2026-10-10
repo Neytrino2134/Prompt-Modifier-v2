@@ -1,4 +1,5 @@
 #include "NodeLayoutFamilies.h"
+#include "TextInputLayout.h"
 #include "core/text/TextNodeStates.h"
 #include <algorithm>
 
@@ -6,18 +7,13 @@ namespace Canvas::Layout {
 
 void appendTextInputFields(const Context &context) {
     auto &fields = context.fields;
-    const float contentY = context.contentY;
-    const float contentW = context.contentWidth;
-    const float contentH = context.contentHeight;
-    float libH = 26.0f;
-    float textY = contentY + libH + 6.0f;
-    float textH = contentH - libH - 8.0f;
+    const TextInputLayout layout(context.node);
 
     NodeTextFieldSpec spec;
     spec.fieldKey = "content";
-    spec.bounds = QRectF(10.0f, textY, contentW, textH);
+    spec.bounds = layout.field();
     spec.font = makeNodeFont(9.5f, QFont::Normal);
-    spec.padding = QMarginsF(8.0, 8.0, 8.0, 8.0);
+    spec.padding = QMarginsF(12.0, 10.0, 12.0, 10.0);
     spec.placeholder = "Type your notes here...";
     spec.focusedBorderColor = QColor(56, 189, 248);
     spec.borderColor = QColor(30, 41, 59);

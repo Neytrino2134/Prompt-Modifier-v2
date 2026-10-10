@@ -10,7 +10,7 @@ namespace Canvas {
 std::shared_ptr<NodeEntity> NodeFactory::createTextInputNode(EntityId id, float x, float y,
                                                              const std::string &defaultText) {
     auto node =
-        std::make_shared<NodeEntity>(id, NodeKind::TextInput, "Text Input", Rect{x, y, 380.0f, 240.0f},
+        std::make_shared<NodeEntity>(id, NodeKind::TextInput, "Text Input", Rect{x, y, 520.0f, 340.0f},
                                      NodeEntity::getDefaultHeaderColor(NodeKind::TextInput));
     node->setContentText(defaultText);
     node->addOutputPort("out_text", "Text", PortDataType::Text);

@@ -1,0 +1,12 @@
+#pragma once
+#include "NodeEntity.h"
+namespace Canvas {
+struct TextInputLayout {
+    float x=20,y,width,height;
+    explicit TextInputLayout(const NodeEntity& node):y(node.getHeaderHeight()+12),width(node.getBounds().width-40),height(node.getBounds().height){}
+    QRectF library() const {return {x,y,width-144,42};}
+    QRectF action(int index) const {return {x+width-136+index*48,y,40,42};}
+    QRectF field() const {return {x,y+54,width,std::max(40.f,height-y-90)};}
+    int hit(QPointF point) const {if(library().contains(point))return 0;for(int i=0;i<3;++i)if(action(i).contains(point))return i+1;return -1;}
+};
+}

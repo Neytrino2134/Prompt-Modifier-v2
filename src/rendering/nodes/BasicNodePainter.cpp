@@ -1,4 +1,5 @@
 #include "NodePainters.h"
+#include "canvas/TextInputLayout.h"
 #include "NodePaintPrimitives.h"
 #include "core/text/TextNodeStates.h"
 #include <QFile>
@@ -9,74 +10,16 @@ void paintTextInput(const NodePaintContext& context) {
     auto& p = context.painter;
     const auto& node = context.node;
     const auto* textController = context.textController;
-    const float contentY = context.contentY;
-    const float contentW = context.contentWidth;
-
-    // Library dropdown pill bar
-    // Separate Library Dropdown Button (left) and 3 Action Buttons (right)
-    float btnW = 24.0f;
-    float btnGap = 4.0f;
-    float rightButtonsW = 3 * btnW + 2 * btnGap;
-    float libW = std::max(80.0f, contentW - rightButtonsW - 8.0f);
-    float libH = 26.0f;
-
-    // 1. Library Dropdown Button
-    QRectF libRect(10, contentY, libW, libH);
-    p.setPen(QPen(QColor(47, 59, 82), 1.0));
-    p.setBrush(QColor(29, 39, 56));
-    p.drawRoundedRect(libRect, 4.0, 4.0);
-
-    // Book Icon
-    p.setPen(QPen(QColor(56, 189, 248), 1.3));
-    p.drawRoundedRect(QRectF(16, contentY + 7, 5, 11), 0.5, 0.5);
-    p.drawRoundedRect(QRectF(22, contentY + 7, 5, 11), 0.5, 0.5);
-
-    p.setFont(makeNodeFont(8.5f, QFont::DemiBold));
-    p.setPen(QColor(241, 245, 249));
-    p.drawText(QRectF(32, contentY, libW - 48, libH), Qt::AlignVCenter | Qt::AlignLeft, "Library");
-
-    // Chevron down at right of Library button
-    p.setPen(QPen(QColor(148, 163, 184), 1.2));
-    float chevX = libRect.right() - 14.0f;
-    p.drawLine(QPointF(chevX - 3, contentY + 11), QPointF(chevX, contentY + 14));
-    p.drawLine(QPointF(chevX, contentY + 14), QPointF(chevX + 3, contentY + 11));
-
-    // 2. Three Separate Action Buttons: [+] [🗘] [🎤]
-    float btnStartX = 10 + contentW - rightButtonsW;
-
-    // (1) [+] Add to Library
-    QRectF plusBtn(btnStartX, contentY, btnW, libH);
-    p.setPen(QPen(QColor(47, 59, 82), 1.0));
-    p.setBrush(QColor(29, 39, 56));
-    p.drawRoundedRect(plusBtn, 4.0, 4.0);
-    p.setPen(QPen(QColor(203, 213, 225), 1.3));
-    float pcx = plusBtn.center().x();
-    float pcy = plusBtn.center().y();
-    p.drawLine(QPointF(pcx - 4, pcy), QPointF(pcx + 4, pcy));
-    p.drawLine(QPointF(pcx, pcy - 4), QPointF(pcx, pcy + 4));
-
-    // (2) [🗘] Shuffle / Random
-    QRectF randBtn(plusBtn.right() + btnGap, contentY, btnW, libH);
-    p.setPen(QPen(QColor(47, 59, 82), 1.0));
-    p.setBrush(QColor(29, 39, 56));
-    p.drawRoundedRect(randBtn, 4.0, 4.0);
-    p.setPen(QPen(QColor(203, 213, 225), 1.3));
-    float rcx = randBtn.center().x();
-    float rcy = randBtn.center().y();
-    p.drawArc(QRectF(rcx - 4, rcy - 4, 8, 8), 45 * 16, 270 * 16);
-    p.drawLine(QPointF(rcx + 2, rcy - 4), QPointF(rcx + 4, rcy - 2));
-
-    // (3) [🎤] Dictate / Mic
-    QRectF micBtn(randBtn.right() + btnGap, contentY, btnW, libH);
-    p.setPen(QPen(QColor(47, 59, 82), 1.0));
-    p.setBrush(QColor(29, 39, 56));
-    p.drawRoundedRect(micBtn, 4.0, 4.0);
-    p.setPen(QPen(QColor(203, 213, 225), 1.3));
-    float mcx = micBtn.center().x();
-    float mcy = micBtn.center().y();
-    p.drawRoundedRect(QRectF(mcx - 2.5, mcy - 5, 5, 7), 1.5, 1.5);
-    p.drawLine(QPointF(mcx, mcy + 3), QPointF(mcx, mcy + 6));
-    p.drawLine(QPointF(mcx - 3, mcy + 6), QPointF(mcx + 3, mcy + 6));
+    const Canvas::TextInputLayout layout(node);
+    auto button=[&](QRectF rect,int id){p.setPen(Qt::NoPen);p.setBrush(node.getHoveredEditorControl()==id?QColor(29,77,101):QColor(24,36,52));p.drawRoundedRect(rect,8,8);};
+    button(layout.library(),0);p.setFont(makeNodeFont(11,QFont::DemiBold));p.setPen(QColor(222,238,255));
+    p.drawText(layout.library().adjusted(14,0,-14,0),Qt::AlignLeft|Qt::AlignVCenter,"Prompt Library  ›");
+    for(int i=0;i<3;++i) {
+        const auto rect=layout.action(i);button(rect,i+1);const auto c=rect.center();p.setBrush(Qt::NoBrush);p.setPen(QPen(QColor(102,215,250),1.8,Qt::SolidLine,Qt::RoundCap));
+        if(i==0){p.drawLine(c+QPointF(-7,0),c+QPointF(7,0));p.drawLine(c+QPointF(0,-7),c+QPointF(0,7));}
+        else if(i==1){p.drawArc(QRectF(c.x()-7,c.y()-7,14,14),45*16,280*16);p.drawLine(c+QPointF(2,-7),c+QPointF(7,-7));p.drawLine(c+QPointF(7,-7),c+QPointF(7,-2));}
+        else {p.drawRoundedRect(QRectF(c.x()-4,c.y()-9,8,12),4,4);p.drawArc(QRectF(c.x()-8,c.y()-7,16,16),180*16,180*16);p.drawLine(c+QPointF(0,9),c+QPointF(0,13));p.drawLine(c+QPointF(-5,13),c+QPointF(5,13));}
+    }
 
     // Multiline Text Area Box
     renderNodeTextField(p, node, "content", textController);

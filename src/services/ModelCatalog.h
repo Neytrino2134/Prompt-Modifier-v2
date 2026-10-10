@@ -39,6 +39,13 @@ inline QStringList ratios(QString id) {
 }
 inline QStringList flash() {return {"gemini-3.8-flash","gemini-3.6-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite","gpt-6-luna","gpt-6.1-sol"};}
 inline QStringList pro() {return {"gemini-3.1-pro-preview","gpt-6-astra","gpt-6.1-sol"};}
+inline QStringList speech() {return {"gemini-3.8-flash","gemini-3.6-flash","gemini-3.5-transcribe"};}
+inline QString speechLabel(QString id) {
+    if(id=="gemini-3.5-transcribe")return "Gemini 3.5 Transcribe • Speech to Text";
+    if(id=="gemini-3.6-flash")return "Gemini 3.6 Flash • Multimodal Audio";
+    return "Gemini 3.8 Flash • Multimodal Audio";
+}
+inline QString speechDefault() {const auto value=QSettings("PromptModifier2","PromptModifierApp").value("models/default_speech","gemini-3.8-flash").toString();return speech().contains(value)?value:QString("gemini-3.8-flash");}
 inline QString textDefault(bool advanced=false) {
     QSettings settings("PromptModifier2","PromptModifierApp");
     const auto selected=settings.value(advanced?"models/default_pro":"models/default_text",advanced?"gemini-3.1-pro-preview":"gemini-3.8-flash").toString();

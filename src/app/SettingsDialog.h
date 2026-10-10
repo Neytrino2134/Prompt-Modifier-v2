@@ -90,6 +90,7 @@ private:
     QComboBox* m_defaultImageModelCombo{nullptr};
     QComboBox* m_defaultProModelCombo{nullptr};
     QComboBox* m_defaultEditorModelCombo{nullptr};
+    QComboBox* m_defaultSpeechModelCombo{nullptr};
     QSlider* m_temperatureSlider{nullptr};
     QLabel* m_temperatureLabel{nullptr};
 

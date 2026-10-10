@@ -72,7 +72,7 @@ void SettingsDialog::setupUi() {
     addPage(createCloudTab(), "☁️ Cloud & Backup");
     addPage(createTrayTab(), "🗔 Tray & Window");
     m_tabWidget->addTab(ShortcutRegistry::instance().createEditor(this), "Горячие клавиши");
-    for(auto* source:{m_defaultTextModelCombo,m_defaultImageModelCombo,m_closeActionCombo,m_minimizeActionCombo}) {
+    for(auto* source:{m_defaultTextModelCombo,m_defaultImageModelCombo,m_defaultProModelCombo,m_defaultEditorModelCombo,m_defaultSpeechModelCombo,m_closeActionCombo,m_minimizeActionCombo}) {
         auto* grid=qobject_cast<QGridLayout*>(source->parentWidget()->layout());
         if(!grid)continue;
         int row,column,rowSpan,columnSpan;grid->getItemPosition(grid->indexOf(source),&row,&column,&rowSpan,&columnSpan);
@@ -278,38 +278,28 @@ QWidget* SettingsDialog::createModelsTab() {
     layout->setContentsMargins(14, 14, 14, 14);
     layout->setSpacing(12);
 
-    auto* grp = new QGroupBox("Default AI Models & Sampling", w);
-    auto* grpLayout = new QGridLayout(grp);
-    grpLayout->setSpacing(10);
-
-    grpLayout->addWidget(new QLabel("Default Flash / Prompt Model:"), 0, 0);
-    m_defaultTextModelCombo = new QComboBox(grp);
-    m_defaultTextModelCombo->addItems(Services::Models::flash());
-    grpLayout->addWidget(m_defaultTextModelCombo, 0, 1);
-
-    grpLayout->addWidget(new QLabel("Default Image Generation Model:"), 1, 0);
-    m_defaultImageModelCombo = new QComboBox(grp);
-    for(const auto& model:Services::Models::images())m_defaultImageModelCombo->addItem(model.id);
-    grpLayout->addWidget(m_defaultImageModelCombo, 1, 1);
-
-    grpLayout->addWidget(new QLabel("Sampling Temperature:"), 2, 0);
-    m_temperatureSlider = new QSlider(Qt::Horizontal, grp);
-    m_temperatureSlider->setRange(0, 100);
-    m_temperatureSlider->setValue(70);
-    grpLayout->addWidget(m_temperatureSlider, 2, 1);
-
-    m_temperatureLabel = new QLabel("0.70", grp);
-    m_temperatureLabel->setFixedWidth(40);
-    connect(m_temperatureSlider, &QSlider::valueChanged, [this](int val) {
-        m_temperatureLabel->setText(QString("%1").arg(val / 100.0f, 0, 'f', 2));
-    });
-    grpLayout->addWidget(m_temperatureLabel, 2, 2);
-
-    m_defaultProModelCombo=new QComboBox(grp);m_defaultProModelCombo->addItems(Services::Models::pro());
-    grpLayout->addWidget(new QLabel("Default Pro Model:"),3,0);grpLayout->addWidget(m_defaultProModelCombo,3,1);
-    m_defaultEditorModelCombo=new QComboBox(grp);for(const auto& model:Services::Models::images())m_defaultEditorModelCombo->addItem(model.id);
-    grpLayout->addWidget(new QLabel("Default Image Editor Model:"),4,0);grpLayout->addWidget(m_defaultEditorModelCombo,4,1);
+    auto* grp = new QGroupBox("Текст и рассуждение", w);
+    auto* grpLayout = new QGridLayout(grp);grpLayout->setSpacing(12);
+    m_defaultTextModelCombo = new QComboBox(grp);m_defaultTextModelCombo->addItems(Services::Models::flash());
+    m_defaultProModelCombo = new QComboBox(grp);m_defaultProModelCombo->addItems(Services::Models::pro());
+    grpLayout->addWidget(new QLabel("Flash / промпты:"),0,0);grpLayout->addWidget(m_defaultTextModelCombo,0,1);
+    grpLayout->addWidget(new QLabel("Pro / рассуждение:"),1,0);grpLayout->addWidget(m_defaultProModelCombo,1,1);
+    m_temperatureSlider = new QSlider(Qt::Horizontal,grp);m_temperatureSlider->setRange(0,100);m_temperatureSlider->setValue(70);
+    m_temperatureLabel = new QLabel("0.70",grp);m_temperatureLabel->setFixedWidth(40);
+    connect(m_temperatureSlider,&QSlider::valueChanged,this,[this](int value){m_temperatureLabel->setText(QString::number(value/100.0,'f',2));});
+    grpLayout->addWidget(new QLabel("Температура:"),2,0);grpLayout->addWidget(m_temperatureSlider,2,1);grpLayout->addWidget(m_temperatureLabel,2,2);
     layout->addWidget(grp);
+    auto* images = new QGroupBox("Изображения",w);auto* imageRows = new QGridLayout(images);imageRows->setSpacing(12);
+    m_defaultImageModelCombo = new QComboBox(images);m_defaultEditorModelCombo = new QComboBox(images);
+    for(const auto& entry:Services::Models::images()){m_defaultImageModelCombo->addItem(entry.id);m_defaultEditorModelCombo->addItem(entry.id);}
+    imageRows->addWidget(new QLabel("Генерация:"),0,0);imageRows->addWidget(m_defaultImageModelCombo,0,1);
+    imageRows->addWidget(new QLabel("Редактирование:"),1,0);imageRows->addWidget(m_defaultEditorModelCombo,1,1);layout->addWidget(images);
+    auto* speech = new QGroupBox("Речь и диктовка",w);auto* speechRows = new QVBoxLayout(speech);
+    speechRows->addWidget(new QLabel("Модель распознавания речи по умолчанию:"));
+    m_defaultSpeechModelCombo = new QComboBox(speech);m_defaultSpeechModelCombo->setObjectName("speechTranscriptionModel");
+    for(const auto& id:Services::Models::speech())m_defaultSpeechModelCombo->addItem(Services::Models::speechLabel(id),id);
+    speechRows->addWidget(m_defaultSpeechModelCombo);layout->addWidget(speech);
+    for(auto* combo:{m_defaultTextModelCombo,m_defaultProModelCombo,m_defaultImageModelCombo,m_defaultEditorModelCombo,m_defaultSpeechModelCombo})combo->setMinimumHeight(40);
     layout->addStretch();
     return w;
 }
@@ -475,6 +465,7 @@ void SettingsDialog::loadSettings() {
     m_defaultImageModelCombo->setCurrentText(Services::Models::normalize(settings.value("models/default_image",m_defaultImageModelCombo->currentText()).toString()));
     m_defaultProModelCombo->setCurrentText(settings.value("models/default_pro","gemini-3.1-pro-preview").toString());
     m_defaultEditorModelCombo->setCurrentText(Services::Models::normalize(settings.value("models/default_editor","gemini-nano-banana-2.1").toString()));
+    m_defaultSpeechModelCombo->setCurrentIndex(qMax(0,m_defaultSpeechModelCombo->findData(Services::Models::speechDefault())));
     m_temperatureSlider->setValue(settings.value("models/temperature",70).toInt());
     m_soundCompleteCheck->setChecked(settings.value("sound/complete",true).toBool());
     m_soundErrorCheck->setChecked(settings.value("sound/error",true).toBool());
@@ -555,6 +546,7 @@ void SettingsDialog::saveSettings() {
     settings.setValue("models/default_image",m_defaultImageModelCombo->currentText());
     settings.setValue("models/default_pro",m_defaultProModelCombo->currentText());
     settings.setValue("models/default_editor",m_defaultEditorModelCombo->currentText());
+    settings.setValue("models/default_speech",m_defaultSpeechModelCombo->currentData());
     settings.setValue("models/temperature",m_temperatureSlider->value());
     settings.setValue("sound/complete",m_soundCompleteCheck->isChecked());
     settings.setValue("sound/error",m_soundErrorCheck->isChecked());

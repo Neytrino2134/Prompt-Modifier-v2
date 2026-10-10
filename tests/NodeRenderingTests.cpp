@@ -1,4 +1,5 @@
 #include "canvas/ImageOutputLayout.h"
+#include "canvas/TextInputLayout.h"
 #include "canvas/ImageEditorLayout.h"
 #include "canvas/NodeLayout.h"
 #include "app/Application.h"
@@ -46,6 +47,23 @@ QString imageHash(const QImage& image) {
     for (int y = 0; y < image.height(); ++y)
         hash.addData(QByteArrayView(reinterpret_cast<const char*>(image.constScanLine(y)), image.width() * 4));
     return QString::fromLatin1(hash.result().toHex());
+}
+
+void testTextInputLayout() {
+    auto node=Canvas::NodeFactory::createTextInputNode(2198,0,0);
+    Rendering::NodeUiRenderer renderer;
+    for(auto size:{QSize(520,340),QSize(380,240),QSize(740,500)}) {
+        node->setSize(float(size.width()),float(size.height()));const Canvas::TextInputLayout layout(*node);
+        check(layout.library().height()==42,"Text library control is too small");
+        check(layout.library().right()<layout.action(0).left(),"Text library and actions overlap");
+        for(int i=0;i<3;++i)check(layout.hit(layout.action(i).center())==i+1,"Text action hit differs from painted control");
+        check(layout.hit(layout.library().center())==0 && layout.hit(layout.field().center())==-1,"Text library/field hit mismatch");
+        check(Canvas::NodeLayout::getTextFields(*node).front().bounds==layout.field(),"Text field painting differs from editing geometry");
+        check(layout.field().bottom()<=size.height()-24,"Text field overlaps resize grip");
+    }
+    node->setHoveredEditorControl(-1);const auto idle=renderer.renderNodeImage(*node,false,false);
+    node->setHoveredEditorControl(3);const auto hover=renderer.renderNodeImage(*node,false,false);
+    check(imageHash(idle)!=imageHash(hover),"Text control hover does not repaint");
 }
 
 void testSocketResizeInvariant() {
@@ -296,6 +314,7 @@ int main(int argc, char** argv) {
         QTemporaryDir modelSettings;
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,modelSettings.path());
+        testTextInputLayout();
         testSocketResizeInvariant();
         testImageOutputInteractionLayout();
         testImageEditorLayout();

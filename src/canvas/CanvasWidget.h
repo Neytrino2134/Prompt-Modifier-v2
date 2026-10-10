@@ -88,6 +88,7 @@ class CanvasWidget : public QWidget {
     void exportCanvasToImage(const QString &filePath);
     void frameSelectionOrAll();
     void deleteSelected();
+    bool verifyTextInputInteractions(QString* error);
     bool verifyUndoRedoInteractions(QString* error);
     void toggleDebugOverlay();
     void spawnBenchmarkGrid(int count = 500);

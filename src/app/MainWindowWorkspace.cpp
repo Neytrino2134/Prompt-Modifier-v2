@@ -1,4 +1,8 @@
 #include "GenerationPanels.h"
+#include "PromptLibraryPanel.h"
+#include "DictationDialog.h"
+#include "canvas/TextInputLayout.h"
+#include <QTemporaryDir>
 #include "ClipboardHub.h"
 #include "GenerationOptionPanel.h"
 #include "services/ModelCatalog.h"
@@ -238,6 +242,28 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
     const bool savedGlass = m_canvasWidget->isGlassEnabled();
     struct RestoreStyle { UI::CanvasWidget* canvas; bool enabled; ~RestoreStyle() { canvas->setGlassEnabled(enabled); } } restore{m_canvasWidget,savedGlass};
     auto settleFrames = [](int ms) { QEventLoop loop; QTimer::singleShot(ms,&loop,&QEventLoop::quit); loop.exec(); };
+    if(QCoreApplication::arguments().contains("--text-input-only")) {
+        QTemporaryDir fixtureDirectory;
+        Services::PromptLibrary fixtureLibrary(fixtureDirectory.filePath("library.json"),nullptr,false);
+        const auto folder=fixtureLibrary.add("Folder","",{},true);fixtureLibrary.add("Test prompt","Library content",folder);
+        UI::PromptLibraryPanel panel(fixtureLibrary,this);panel.show();settleFrames(10);
+        auto* explorer=dynamic_cast<UI::CatalogExplorerPage*>(panel.findChild<QWidget*>("promptLibraryExplorer"));explorer->navigate(folder);
+        auto* list=explorer->findChild<QTreeWidget*>("catalogContents");
+        if(!list || list->topLevelItemCount()!=1)return fail("Text library folder navigation failed.");
+        list->setCurrentItem(list->topLevelItem(0));settleFrames(5);
+        auto* insert=panel.findChild<QPushButton*>("insertLibraryPrompt");
+        if(!insert->isEnabled() || panel.selection!="Library content")return fail("Text library selection/preview failed.");
+        panel.findChild<QLineEdit*>("promptLibrarySearch")->setText("not-found");
+        if(list->topLevelItemCount()!=0)return fail("Text library search failed.");
+        panel.findChild<QLineEdit*>("promptLibrarySearch")->clear();
+        explorer->findChild<QPushButton*>("catalogBack")->click();
+        if(!explorer->currentFolder().isEmpty())return fail("Text library back navigation failed.");
+        const auto review=qEnvironmentVariable("PM_UI_CAPTURE");if(!review.isEmpty())panel.grab().save(review+"/text-prompt-library.png");panel.close();
+        UI::SettingsDialog settings(this);auto* speech=settings.findChild<QComboBox*>("speechTranscriptionModel");
+        if(!speech || speech->count()!=3 || speech->currentData()!=Services::Models::speechDefault())return fail("Default speech model missing in settings.");
+        if(!m_canvasWidget->verifyTextInputInteractions(error))return false;
+        return true;
+    }
     m_canvasWidget->setGlassEnabled(true);
     settleFrames(600);
     for (QWidget* surface : {static_cast<QWidget*>(m_appHeader), static_cast<QWidget*>(m_leftToolsPanel), static_cast<QWidget*>(m_viewControlsBar),
@@ -677,10 +703,14 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
             QMouseEvent hover(QEvent::MouseMove,QPointF(from),QPointF(edgeCapture.mapToGlobal(from)),Qt::NoButton,Qt::NoButton,Qt::NoModifier);
             QApplication::sendEvent(&edgeCapture,&hover);
             if(edgeCapture.cursor().shape()!=Qt::SizeAllCursor)return fail("Main window resize filter changed screenshot cursor over its border.");
-            POINT nativeCursor{};GetCursorPos(&nativeCursor);
-            const auto hit=WindowFromPoint(nativeCursor);
-            const auto captureHwnd=reinterpret_cast<HWND>(edgeCapture.winId());
-            if(hit!=captureHwnd && !IsChild(captureHwnd,hit))return fail("Screenshot surface did not intercept desktop border hit testing.");
+            POINT nativeCursor{};
+            if(GetCursorPos(&nativeCursor)) {
+                const auto hit=WindowFromPoint(nativeCursor);
+                const auto captureHwnd=reinterpret_cast<HWND>(edgeCapture.winId());
+                if(hit!=captureHwnd && !IsChild(captureHwnd,hit))return fail("Screenshot surface did not intercept desktop border hit testing.");
+            } else {
+                qWarning("SKIP: native cursor hit check; Windows input desktop is unavailable (error %lu)",GetLastError());
+            }
             auto dragEvent=[&](QEvent::Type type,QPoint point,Qt::MouseButtons buttons){
                 QMouseEvent event(type,QPointF(point),QPointF(edgeCapture.mapToGlobal(point)),type==QEvent::MouseMove?Qt::NoButton:Qt::LeftButton,buttons,Qt::NoModifier);
                 QApplication::sendEvent(&edgeCapture,&event);

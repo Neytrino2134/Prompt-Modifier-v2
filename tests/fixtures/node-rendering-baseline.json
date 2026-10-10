@@ -127,18 +127,18 @@
         },
         "kind-00-collapsed": {
             "height": 384,
-            "sha256": "b9676df14c37fda155c6d9081f9189e4de1ffdef07e14357b023c14de2243965",
-            "width": 1520
+            "sha256": "cd5af09189d5cb545fcbacac7c056e2c5de8915bc9ad1d529e00b9e389bcdfd8",
+            "width": 2080
         },
         "kind-00-default": {
-            "height": 960,
-            "sha256": "d86977899947fd5e096f49bc0d7ca1c656bb0aa749468ce899f772792fe96bc4",
-            "width": 1520
+            "height": 1360,
+            "sha256": "36b8ca6fb28331af263c27e780ab665617dd09511efce72dd537f9ded311ffd3",
+            "width": 2080
         },
         "kind-00-selected": {
-            "height": 960,
-            "sha256": "b1cfb72df0b891a5d0a4d30e55940b808dc531304b8c459bf7dcd73a2cac26e1",
-            "width": 1520
+            "height": 1360,
+            "sha256": "fcdd0b87e159be28f2d0587c8f88f187080ab588a19b0821e6619b5c03ac872c",
+            "width": 2080
         },
         "kind-01-collapsed": {
             "height": 384,
@@ -606,9 +606,9 @@
             "width": 2720
         },
         "text-active-selection": {
-            "height": 960,
-            "sha256": "4f93eafb3581b2cd3562dd934ba8594c6310f93b63dedcde35d7aa6088954935",
-            "width": 1520
+            "height": 1360,
+            "sha256": "fb2ef5099f9a2c346b606269feb79db98ac11bb969cd57e932e22d5aba812b69",
+            "width": 2080
         }
     },
     "font": "PT Root UI",

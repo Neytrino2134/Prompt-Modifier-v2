@@ -466,6 +466,13 @@ if(BUILD_TESTING)
     add_test(NAME canvas_selection_actions COMMAND CanvasSelectionTests)
     set_tests_properties(canvas_selection_actions PROPERTIES TIMEOUT 30
         ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_executable(SpeechTranscriptionTests tests/SpeechTranscriptionTests.cpp)
+    target_include_directories(SpeechTranscriptionTests PRIVATE src)
+    target_link_libraries(SpeechTranscriptionTests PRIVATE Qt6::Core Qt6::Network)
+    if(MSVC)
+        target_compile_options(SpeechTranscriptionTests PRIVATE /utf-8)
+    endif()
+    add_test(NAME speech_transcription_protocol COMMAND SpeechTranscriptionTests)
     add_executable(NodeRenderingTests tests/NodeRenderingTests.cpp
         ${NODE_UI_RENDERING_SOURCES} src/rendering/TextureManager.cpp
         src/services/PreviewImageCache.cpp src/services/GlbModelLoader.cpp
@@ -694,6 +701,8 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME screenshot_mini_editor COMMAND CaptureOverlayTests)
     set_tests_properties(screenshot_mini_editor PROPERTIES TIMEOUT 20 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=D:/Qt/6.8.2/msvc2022_64/plugins/platforms;PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
+    add_test(NAME native_text_input_ui COMMAND PromptModifier2 --smoke-test --text-input-only)
+    set_tests_properties(native_text_input_ui PROPERTIES TIMEOUT 30)
     add_test(NAME native_workspace_smoke COMMAND PromptModifier2 --smoke-test)
     set_tests_properties(native_workspace_smoke PROPERTIES TIMEOUT 30)
     set_tests_properties(generation_queue_lifecycle PROPERTIES ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")

@@ -1,3 +1,4 @@
+#include "TextInputLayout.h"
 #include "ImageEditorLayout.h"
 #include "ImageOutputLayout.h"
 #include "CanvasWidgetSupport.h"
@@ -573,6 +574,10 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
             float nw = node->getBounds().width;
             float hdrH = node->getHeaderHeight();
 
+            if(node->getKind()==Canvas::NodeKind::TextInput) {
+                const int control=node->isCollapsed()?-1:Canvas::TextInputLayout(*node).hit(QPointF(localX,localY));
+                if(node->getHoveredEditorControl()!=control){node->setHoveredEditorControl(control);update();}
+            }
             if(node->getKind()==Canvas::NodeKind::ImageEditor) {
                 const int control=node->isCollapsed()?-1:Canvas::ImageEditorLayout(*node).hoverAt(QPointF(localX,localY),node->isSequenceMode());
                 if(node->getHoveredEditorControl()!=control){node->setHoveredEditorControl(control);update();}
@@ -596,11 +601,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
             } else if (hitHeaderBtn != 12) {
                 // Body: Buttons / Links vs Text input
                 if (node->getKind() == Canvas::NodeKind::TextInput) {
-                    if (localY <= hdrH + 34.0f) {
-                        setCursor(Qt::PointingHandCursor); // Library toolbar
-                    } else {
-                        setCursor(Qt::IBeamCursor); // Text edit
-                    }
+                    const Canvas::TextInputLayout layout(*node);
+                    setCursor(layout.hit(QPointF(localX,localY))>=0?Qt::PointingHandCursor:layout.field().contains(QPointF(localX,localY))?Qt::IBeamCursor:Qt::ArrowCursor);
                 } else if (node->getKind() == Canvas::NodeKind::ImageEditor) {
                     setCursor(Canvas::ImageEditorLayout(*node).prompt().contains(QPointF(localX,localY))?Qt::IBeamCursor:Qt::PointingHandCursor);
                 } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
@@ -716,7 +718,14 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
         update();
     }
 
-    if (hitImageBtn >= 0) {
+    auto textHover = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
+    if(textHover && textHover->getKind()==Canvas::NodeKind::TextInput && textHover->getHoveredEditorControl()>=0 && hitHeaderBtn<0 && hitResizeId==0) {
+        const int control=textHover->getHoveredEditorControl();
+        const Canvas::TextInputLayout layout(*textHover);const auto rect=control==0?layout.library():layout.action(control-1);
+        const auto bounds=textHover->getBounds();
+        const char* captions[]={"Prompt Library", "Добавить в библиотеку", "Добавить творческую подсказку", "Диктовка"};
+        StyledTooltip::showTooltip(QString::fromUtf8(captions[control]),globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::AboveCursor);
+    } else if (hitImageBtn >= 0) {
         QPoint gp = imageButtonAnchor;
         switch (hitImageBtn) {
         case 0:
