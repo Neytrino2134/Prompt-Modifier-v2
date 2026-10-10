@@ -580,6 +580,29 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         const auto hubReview=qEnvironmentVariable("PM_UI_CAPTURE");
         if(!hubReview.isEmpty()){QDir().mkpath(hubReview);if(!m_clipboardHub->grab().save(hubReview+"/clipboard-hub.png"))return fail("Clipboard HUB capture failed.");}
         if(!hubReview.isEmpty()){settingsToggle->click();settleFrames(10);m_clipboardHub->grab().save(hubReview+"/clipboard-hub-settings.png");settingsToggle->click();}
+        {
+            auto* detailTabs=m_clipboardHub->findChild<QTabWidget*>("clipboardDetailTabs");
+            auto* promptTree=m_clipboardHub->findChild<QTreeWidget*>("clipboardPromptLibrary");
+            auto* promptSearch=m_clipboardHub->findChild<QLineEdit*>("clipboardPromptSearch");
+            auto* promptPreview=m_clipboardHub->findChild<QPlainTextEdit*>("clipboardPromptPreview");
+            auto* promptCopy=m_clipboardHub->findChild<QPushButton*>("clipboardPromptCopy");
+            if(!detailTabs || detailTabs->count()!=2 || !promptTree || !promptSearch || !promptPreview || !promptCopy)return fail("HUB preview/library tabs missing.");
+            auto& promptLibrary=Services::PromptLibrary::instance();
+            const auto folder=promptLibrary.add("HUB folder fixture",{},QString(),true);
+            const auto prompt=promptLibrary.add("HUB prompt fixture","Shared catalog prompt",folder);
+            const auto cleanup=qScopeGuard([&]{promptSearch->clear();detailTabs->setCurrentIndex(0);promptLibrary.remove(folder);});
+            if(folder.isEmpty() || prompt.isEmpty())return fail("Cannot create HUB library fixture.");
+            detailTabs->setCurrentIndex(1);promptSearch->setText("Shared catalog prompt");settleFrames(10);
+            QTreeWidgetItem* promptRow=nullptr;for(QTreeWidgetItemIterator it(promptTree);*it;++it)if((*it)->data(0,Qt::UserRole)==prompt)promptRow=*it;
+            if(!promptRow || !promptRow->parent() || promptRow->isHidden() || promptRow->parent()->isHidden() || !promptRow->parent()->isExpanded())return fail("HUB nested prompt search did not retain folder hierarchy.");
+            promptTree->setCurrentItem(promptRow);
+            if(promptPreview->toPlainText()!="Shared catalog prompt" || !promptCopy->isEnabled())return fail("HUB prompt selection preview missing.");
+            promptLibrary.update(prompt,"HUB prompt fixture","Updated shared catalog prompt");settleFrames(10);
+            if(promptPreview->toPlainText()!="Updated shared catalog prompt")return fail("HUB library did not refresh shared catalog edits.");
+            if(!hubReview.isEmpty())m_clipboardHub->grab().save(hubReview+"/clipboard-hub-library.png");
+            detailTabs->setCurrentIndex(0);
+            if(!m_clipboardHub->findChild<QPlainTextEdit*>("clipboardTextPreview")->isVisible())return fail("HUB preview tab did not restore history preview.");
+        }
         Services::ClipboardHistory systemClipboardFixture(m_testSessionDirectory->filePath("SystemClipboardFixture"),true);
         const QString nativeText="Native Windows clipboard monitoring fixture";
         const SIZE_T nativeBytes=(nativeText.size()+1)*sizeof(wchar_t);const HGLOBAL nativeMemory=GlobalAlloc(GMEM_MOVEABLE,nativeBytes);

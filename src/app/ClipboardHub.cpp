@@ -1,6 +1,7 @@
 #include "ClipboardHub.h"
 #include "WindowPin.h"
 #include "../services/ClipboardHistory.h"
+#include "../services/PromptLibrary.h"
 #include "DialogChrome.h"
 #include "UiDesign.h"
 #include <QTreeWidget>
@@ -21,6 +22,12 @@
 #include <QHeaderView>
 #include <QSlider>
 #include <QTimer>
+#include <QTabWidget>
+#include <QApplication>
+#include <QClipboard>
+#include <functional>
+#include <QSet>
+#include <QTreeWidgetItemIterator>
 namespace UI {
 ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr),m_history(history) {
     setObjectName("ClipboardHub");setWindowTitle("Clipboard HUB • Alt + Shift + V");setWindowFlags(Qt::Window|Qt::FramelessWindowHint|Qt::WindowMinMaxButtonsHint);setAttribute(Qt::WA_QuitOnClose,false);setModal(false);resize(1000,720);setMinimumSize(720,480);
@@ -62,7 +69,23 @@ ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr)
     connect(clearHistory,&QPushButton::clicked,this,[this]{if(QMessageBox::question(this,"Очистить всю историю?","Удалить всю историю Clipboard, включая закреплённые записи и сохранённые изображения?")==QMessageBox::Yes && !m_history->clear())m_status->setText(m_history->error());});
     connect(history,&Services::ClipboardHistory::retentionChanged,this,[this]{m_retentionCount->setValue(m_history->maxEntries());m_retentionDays->setValue(m_history->maxDays());});
     auto* split=new QSplitter(this);m_split=split;m_list=new QTreeWidget(split);m_list->setObjectName("clipboardHistoryList");m_list->setHeaderLabels({"Время","Содержимое","Действия"});m_list->setSelectionMode(QAbstractItemView::ExtendedSelection);m_list->setIconSize({76,60});m_list->header()->setStretchLastSection(false);m_list->header()->setSectionsMovable(false);m_list->header()->setMinimumSectionSize(24);m_list->setColumnWidth(0,118);m_list->setColumnWidth(2,116);
-    auto* detail=new QWidget(split);m_detail=detail;auto* detailLayout=new QVBoxLayout(detail);m_text=new QPlainTextEdit(detail);m_text->setReadOnly(true);m_text->setObjectName("clipboardTextPreview");detailLayout->addWidget(m_text);m_image=new QLabel(detail);m_image->setAlignment(Qt::AlignCenter);m_image->setMinimumSize(240,240);detailLayout->addWidget(m_image);split->setStretchFactor(0,3);split->setStretchFactor(1,2);body->addWidget(split,1);
+    auto* detail=new QWidget(split);m_detail=detail;auto* detailLayout=new QVBoxLayout(detail);detailLayout->setContentsMargins(0,0,0,0);
+    m_detailTabs=new QTabWidget(detail);m_detailTabs->setObjectName("clipboardDetailTabs");detailLayout->addWidget(m_detailTabs);
+    auto* previewPage=new QWidget(m_detailTabs);auto* previewLayout=new QVBoxLayout(previewPage);
+    m_text=new QPlainTextEdit(previewPage);m_text->setReadOnly(true);m_text->setObjectName("clipboardTextPreview");previewLayout->addWidget(m_text);
+    m_image=new QLabel(previewPage);m_image->setAlignment(Qt::AlignCenter);m_image->setMinimumSize(240,240);previewLayout->addWidget(m_image);m_detailTabs->addTab(previewPage,"Предпросмотр");
+    auto* libraryPage=new QWidget(m_detailTabs);auto* libraryLayout=new QVBoxLayout(libraryPage);
+    m_promptSearch=new QLineEdit(libraryPage);m_promptSearch->setObjectName("clipboardPromptSearch");m_promptSearch->setPlaceholderText("Поиск папок и промптов…");libraryLayout->addWidget(m_promptSearch);
+    m_prompts=new QTreeWidget(libraryPage);m_prompts->setObjectName("clipboardPromptLibrary");m_prompts->setHeaderHidden(true);m_prompts->setCursor(Qt::PointingHandCursor);libraryLayout->addWidget(m_prompts,3);
+    m_promptText=new QPlainTextEdit(libraryPage);m_promptText->setObjectName("clipboardPromptPreview");m_promptText->setReadOnly(true);m_promptText->setPlaceholderText("Выберите промпт в библиотеке");libraryLayout->addWidget(m_promptText,2);
+    m_promptCopy=new QPushButton("Скопировать промпт",libraryPage);m_promptCopy->setObjectName("clipboardPromptCopy");m_promptCopy->setCursor(Qt::PointingHandCursor);libraryLayout->addWidget(m_promptCopy);
+    m_detailTabs->addTab(libraryPage,"Библиотека промптов");
+    connect(m_promptSearch,&QLineEdit::textChanged,this,[this]{refreshPrompts();});
+    connect(m_prompts,&QTreeWidget::itemSelectionChanged,this,[this]{selectPrompt();});
+    connect(m_prompts,&QTreeWidget::itemDoubleClicked,this,[this](QTreeWidgetItem* item,int){if(!item->data(0,Qt::UserRole+1).toBool())copyPrompt();});
+    connect(m_promptCopy,&QPushButton::clicked,this,[this]{copyPrompt();});
+    connect(&Services::PromptLibrary::instance(),&Services::PromptLibrary::changed,this,[this]{refreshPrompts();});refreshPrompts();
+    split->setStretchFactor(0,3);split->setStretchFactor(1,2);body->addWidget(split,1);
     m_actions=new QWidget(this);auto* actions=new QHBoxLayout(m_actions);actions->setContentsMargins(0,0,0,0);
     auto action=[&](const QString& name,const QString& object,auto callback){auto* b=new QPushButton(name,this);b->setObjectName(object);actions->addWidget(b);connect(b,&QPushButton::clicked,this,callback);return b;};
     action("Скопировать","clipboardRestore",[this]{const auto item=selected();if(!item.isEmpty()){if(m_history->restore(item["id"].toString()))m_status->setText("Запись скопирована в системный буфер");else m_status->setText("Не удалось восстановить запись");}});
@@ -107,7 +130,7 @@ void ClipboardHub::setAlwaysOnTop(bool pinned,bool persist) {
     WindowPin::apply(this,pinned);m_pinToggle->setChecked(isAlwaysOnTop());
     if(persist)QSettings("PromptModifier2","PromptModifierApp").setValue("clipboard/always_on_top",isAlwaysOnTop());
 }
-void ClipboardHub::showEvent(QShowEvent* event){QDialog::showEvent(event);WindowPin::apply(this,isAlwaysOnTop());refresh();}
+void ClipboardHub::showEvent(QShowEvent* event){QDialog::showEvent(event);WindowPin::apply(this,isAlwaysOnTop());refresh();refreshPrompts();}
 QJsonObject ClipboardHub::selected() const {auto* item=m_list->currentItem();if(!item)return {};const auto id=item->data(0,Qt::UserRole).toString();for(const auto& value:m_history->entries())if(value.toObject()["id"]==id)return value.toObject();return {};}
 void ClipboardHub::refresh() {
     const auto previous=selected()["id"].toString();const int scroll=m_list->verticalScrollBar()->value();const QSignalBlocker scrollBlock(m_list->verticalScrollBar());const QSignalBlocker block(m_list);m_list->clear();QMap<QString,QTreeWidgetItem*> groups;QTreeWidgetItem* first=nullptr;int total=0,shown=0;const auto entries=m_history->entries();
@@ -134,4 +157,33 @@ void ClipboardHub::refresh() {
     m_more->setVisible(m_hasMore);m_status->setText(m_history->error().isEmpty()?QString("Показано %1 из %2 • Всего записей: %3 • История сохраняется на диске").arg(shown).arg(total).arg(entries.size()):m_history->error());preview();
 }
 void ClipboardHub::preview(){if(m_compact)return;const auto entry=selected();const bool image=entry["type"]=="image";m_text->setVisible(!image);m_image->setVisible(image);m_text->setPlainText(entry["text"].toString());if(image){QImageReader reader(m_history->filePath(entry));reader.setScaledSize(reader.size().scaled(420,460,Qt::KeepAspectRatio));m_image->setPixmap(QPixmap::fromImage(reader.read()));}}
+void ClipboardHub::refreshPrompts() {
+    const auto current=m_prompts->currentItem()?m_prompts->currentItem()->data(0,Qt::UserRole).toString():QString();
+    QSet<QString> expanded;for(QTreeWidgetItemIterator it(m_prompts);*it;++it)if((*it)->isExpanded())expanded.insert((*it)->data(0,Qt::UserRole).toString());
+    const QSignalBlocker block(m_prompts);m_prompts->clear();const auto query=m_promptSearch->text().trimmed();
+    std::function<bool(QString,QTreeWidgetItem*,bool)> append=[&](QString parent,QTreeWidgetItem* branch,bool matchedParent) {
+        bool visible=false;
+        for(const auto& entry:Services::PromptLibrary::instance().children(parent)) {
+            // This tab lists textual prompts and folders, rather than binary catalog assets.
+            if(!entry.folder && !entry.details["filePath"].toString().isEmpty())continue;
+            auto* row=branch?new QTreeWidgetItem(branch):new QTreeWidgetItem(m_prompts);
+            row->setText(0,entry.name);row->setData(0,Qt::UserRole,entry.id);row->setData(0,Qt::UserRole+1,entry.folder);
+            row->setIcon(0,VectorIcons::get(entry.folder?IconType::Folder:IconType::Document,20,"#9ad8ff"));row->setToolTip(0,entry.folder?entry.name:entry.content.left(2000));
+            const bool match=query.isEmpty() || matchedParent || entry.name.contains(query,Qt::CaseInsensitive) || (!entry.folder && entry.content.contains(query,Qt::CaseInsensitive));
+            const bool childMatch=entry.folder?append(entry.id,row,match):false;
+            row->setHidden(!match && !childMatch);visible|=match || childMatch;
+            if(entry.folder)row->setExpanded(!query.isEmpty() || expanded.contains(entry.id));
+            if(entry.id==current && !row->isHidden())m_prompts->setCurrentItem(row);
+        }
+        return visible;
+    };
+    append({},nullptr,false);selectPrompt();
+}
+void ClipboardHub::selectPrompt() {
+    m_promptText->clear();m_promptCopy->setEnabled(false);auto* row=m_prompts->currentItem();if(!row || row->isHidden() || row->data(0,Qt::UserRole+1).toBool())return;
+    for(const auto& entry:Services::PromptLibrary::instance().items())if(entry.id==row->data(0,Qt::UserRole).toString()){m_promptText->setPlainText(entry.content);m_promptCopy->setEnabled(!entry.content.isEmpty());return;}
+}
+void ClipboardHub::copyPrompt() {
+    if(!m_promptCopy->isEnabled())return;QApplication::clipboard()->setText(m_promptText->toPlainText());m_status->setText("Промпт скопирован в буфер Windows");
+}
 }

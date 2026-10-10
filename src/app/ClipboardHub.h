@@ -1,7 +1,7 @@
 #pragma once
 #include <QDialog>
 #include <QJsonObject>
-class QSlider;class QTreeWidget;class QTreeWidgetItem;class QLineEdit;class QComboBox;class QPlainTextEdit;class QLabel;class QPushButton;class QSplitter;
+class QSlider;class QTreeWidget;class QTreeWidgetItem;class QLineEdit;class QComboBox;class QPlainTextEdit;class QLabel;class QPushButton;class QSplitter;class QTabWidget;
 namespace Services {class ClipboardHistory;}
 namespace UI {
 class ClipboardHub final : public QDialog {
@@ -20,6 +20,8 @@ private:
     QWidget* m_retentionPanel{};QSlider *m_retentionCount{},*m_retentionDays{};
     bool m_settingsOpen=false;
     bool m_compact=false,m_hasMore=false,m_fullMaximized=false;QRect m_fullGeometry,m_miniGeometry;
+    QTabWidget* m_detailTabs{};QTreeWidget* m_prompts{};QLineEdit* m_promptSearch{};QPlainTextEdit* m_promptText{};QPushButton* m_promptCopy{};
+    void refreshPrompts();void selectPrompt();void copyPrompt();
     void activateEntry(QTreeWidgetItem* item);
     void refresh();void preview();QJsonObject selected() const;
 };
