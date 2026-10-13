@@ -135,14 +135,23 @@ class CanvasWidget : public QWidget {
 
     void spawnNode(Canvas::NodeKind kind, const Canvas::Point2D &worldPos);
     void showContextMenu(const QPoint &screenPos, const Canvas::Point2D &worldPos);
+    void showConnectionQuickAddMenu(const QPoint &screenPos, const Canvas::Point2D &worldPos,
+                                    Canvas::EntityId fromNodeId, const std::string &fromPortId,
+                                    Canvas::PortDataType fromType);
+    void addNodeAndConnect(Canvas::NodeKind kind, const Canvas::Point2D &worldPos,
+                           Canvas::EntityId fromNodeId, const std::string &fromPortId);
     void openNodeInspector(std::shared_ptr<Canvas::NodeEntity> node);
     void openPromptLibrary(std::shared_ptr<Canvas::NodeEntity> node);
     void showLibraryDropdownMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
+    void showPromptCatalogMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
     void exportEditorImages(std::shared_ptr<Canvas::NodeEntity> node, bool all);
     void exportEditorImagesZip(std::shared_ptr<Canvas::NodeEntity> node, bool all);
     void sendEditorInputsToNote(const std::shared_ptr<Canvas::NodeEntity> &node);
     void sendEditorOutputsToNote(const std::shared_ptr<Canvas::NodeEntity> &node);
     void syncEditorPrompts(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void syncEditorImages(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void syncEditorConnections(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void syncAllEditorNodes();
     void moveSelectedInputToB(const std::shared_ptr<Canvas::NodeEntity> &node);
     void showProviderMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
     void showQualityMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);

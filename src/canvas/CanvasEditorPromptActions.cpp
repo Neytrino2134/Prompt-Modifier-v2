@@ -54,7 +54,121 @@ void CanvasWidget::syncEditorPrompts(const std::shared_ptr<Canvas::NodeEntity> &
         update();
         emit statusMessageChanged("Synced prompt from upstream text");
     } else {
+        bool hasPromptConn = false;
+        for (const auto &[id, c] : m_scene.getAllConnections()) {
+            if (c && c->getToNodeId() == node->getId() && c->getToPortId() == "in_prompt") {
+                hasPromptConn = true;
+                break;
+            }
+        }
+        if (hasPromptConn) {
+            node->setContentText("");
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            update();
+        }
         emit statusMessageChanged("No upstream sequence prompts found to sync");
+    }
+}
+
+void CanvasWidget::syncEditorImages(const std::shared_ptr<Canvas::NodeEntity> &node) {
+    if (!node || node->getKind() != Canvas::NodeKind::ImageEditor)
+        return;
+
+    std::vector<std::string> imagesA;
+    std::vector<std::string> imagesB;
+    bool hasConnA = false;
+    bool hasConnB = false;
+
+    for (const auto &[id, c] : m_scene.getAllConnections()) {
+        if (!c || c->getToNodeId() != node->getId())
+            continue;
+
+        const bool isA = (c->getToPortId() == "in_image_a" || c->getToPortId() == "in_image");
+        const bool isB = (c->getToPortId() == "in_image_b");
+        if (!isA && !isB)
+            continue;
+
+        if (isA) hasConnA = true;
+        if (isB) hasConnB = true;
+
+        auto srcNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(c->getFromNodeId()));
+        if (!srcNode)
+            continue;
+
+        std::vector<std::string> paths;
+        if (srcNode->getKind() == Canvas::NodeKind::ImageEditor) {
+            for (const auto &p : srcNode->getEditorOutputImages()) {
+                if (!p.empty() && QFile::exists(QString::fromStdString(p)))
+                    paths.push_back(p);
+            }
+        }
+        if (paths.empty()) {
+            for (const auto &p : srcNode->getGeneratedSlicePaths()) {
+                if (!p.empty() && QFile::exists(QString::fromStdString(p)))
+                    paths.push_back(p);
+            }
+        }
+        if (paths.empty() && !srcNode->getOutputImagePath().empty() &&
+            QFile::exists(QString::fromStdString(srcNode->getOutputImagePath()))) {
+            paths.push_back(srcNode->getOutputImagePath());
+        }
+        if (paths.empty() && !srcNode->getImagePathA().empty() &&
+            QFile::exists(QString::fromStdString(srcNode->getImagePathA()))) {
+            paths.push_back(srcNode->getImagePathA());
+        }
+        if (paths.empty()) {
+            std::string prop = srcNode->getProperty("image_path", "");
+            if (!prop.empty() && QFile::exists(QString::fromStdString(prop))) {
+                paths.push_back(prop);
+            }
+        }
+
+        auto &dest = isB ? imagesB : imagesA;
+        for (const auto &p : paths) {
+            dest.push_back(p);
+        }
+    }
+
+    if (hasConnA) {
+        node->setEditorInputImages(imagesA);
+        if (!imagesA.empty()) {
+            node->setImagePathA(imagesA[0]);
+            for (size_t i = 0; i < imagesA.size(); ++i) {
+                node->setEditorInputChecked(static_cast<int>(i), true);
+            }
+        } else {
+            node->setImagePathA("");
+        }
+    }
+
+    if (hasConnB) {
+        node->setEditorInputImagesB(imagesB);
+        if (!imagesB.empty()) {
+            node->setImagePathB(imagesB[0]);
+        } else {
+            node->setImagePathB("");
+        }
+    }
+
+    node->markDirty();
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+    update();
+}
+
+void CanvasWidget::syncEditorConnections(const std::shared_ptr<Canvas::NodeEntity> &node) {
+    if (!node || node->getKind() != Canvas::NodeKind::ImageEditor)
+        return;
+    syncEditorPrompts(node);
+    syncEditorImages(node);
+}
+
+void CanvasWidget::syncAllEditorNodes() {
+    for (const auto &[id, entity] : m_scene.getAllEntities()) {
+        auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
+        if (node && node->getKind() == Canvas::NodeKind::ImageEditor) {
+            syncEditorConnections(node);
+        }
     }
 }
 

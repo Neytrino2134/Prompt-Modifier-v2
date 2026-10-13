@@ -55,3 +55,6 @@ Desktop.ini
 
 # PixFlow reference application (integrated sources live in src/pixflow)
 /PixFlow - Screen Capture Editing Tool/
+
+# Local native build tools
+/.build-tools/

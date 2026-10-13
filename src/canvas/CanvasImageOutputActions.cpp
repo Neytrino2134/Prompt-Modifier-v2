@@ -1,5 +1,6 @@
 #include "canvas/ImageOutputLayout.h"
 #include "CanvasWidgetSupport.h"
+#include "rendering/ToggleAnimationManager.h"
 
 namespace UI {
 
@@ -222,8 +223,8 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
         if(control==0)showModelSelectionMenu(hitNode,event->pos());
         else if(control==1)showAspectRatioMenu(hitNode,event->pos());
         else if(control==2)showResolutionMenu(hitNode,event->pos());
-        else if(control==3)hitNode->setAutoDownload(!hitNode->isAutoDownload());
-        else if(control==4)hitNode->setBatchApiMode(!hitNode->isBatchApiMode());
+        else if(control==3){hitNode->setAutoDownload(!hitNode->isAutoDownload());Rendering::ToggleAnimationManager::instance().animate(hitNode->getId(),3,hitNode->isAutoDownload(),[this,id=hitNode->getId()]{m_imageRenderer->getNodeUiRenderer().invalidateNode(id);update();});}
+        else if(control==4){hitNode->setBatchApiMode(!hitNode->isBatchApiMode());Rendering::ToggleAnimationManager::instance().animate(hitNode->getId(),4,hitNode->isBatchApiMode(),[this,id=hitNode->getId()]{m_imageRenderer->getNodeUiRenderer().invalidateNode(id);update();});}
         else if(control==5)showQualityMenu(hitNode,event->pos());
         else if(control==6){generateImageForNode(hitNode);return true;}
         else if(control==7){executeChainForNode(hitNode);return true;}

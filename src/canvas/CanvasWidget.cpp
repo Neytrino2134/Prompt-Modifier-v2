@@ -32,6 +32,14 @@ CanvasWidget::CanvasWidget(QWidget *parent) : QWidget(parent) {
     connect(&m_textController, &Canvas::CanvasTextController::textChanged, this,
             [this](Canvas::EntityId nodeId, const std::string & /*fieldKey*/, const QString & /*text*/) {
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(nodeId);
+                for (const auto &[cid, c] : m_scene.getAllConnections()) {
+                    if (c && c->getFromNodeId() == nodeId && c->getToPortId() == "in_prompt") {
+                        auto target = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(c->getToNodeId()));
+                        if (target && target->getKind() == Canvas::NodeKind::ImageEditor) {
+                            syncEditorPrompts(target);
+                        }
+                    }
+                }
             });
     connect(&m_textController, &Canvas::CanvasTextController::submitRequested, this,
             [this](Canvas::EntityId nodeId, const std::string &fieldKey) {

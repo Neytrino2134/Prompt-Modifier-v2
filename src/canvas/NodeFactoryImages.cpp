@@ -11,7 +11,7 @@ namespace Canvas {
 std::shared_ptr<NodeEntity> NodeFactory::createImageInputNode(EntityId id, float x, float y,
                                                               const std::string &imagePath) {
     auto node =
-        std::make_shared<NodeEntity>(id, NodeKind::ImageInput, "Image Input", Rect{x, y, 460.0f, 640.0f},
+        std::make_shared<NodeEntity>(id, NodeKind::ImageInput, "Image Input", Rect{x, y, 480.0f, 720.0f},
                                      NodeEntity::getDefaultHeaderColor(NodeKind::ImageInput));
     if (!imagePath.empty()) {
         node->setImagePathA(imagePath);

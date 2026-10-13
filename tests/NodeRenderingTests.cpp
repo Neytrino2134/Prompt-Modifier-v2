@@ -310,6 +310,16 @@ int main(int argc, char** argv) {
         check(fontId >= 0, "Cannot load bundled rendering font");
         testFontFamily = QFontDatabase::applicationFontFamilies(fontId).value(0);
         check(!testFontFamily.isEmpty(), "Bundled font has no family");
+        // Register the complete bundled family, as Application does. A fresh
+        // Windows/Qt installation must not depend on previously installed faces.
+        const QDir fontDirectory(QStringLiteral(PM_SOURCE_ROOT "/Fonts/pt-root-ui-vf"));
+        for(const auto& fontFile:fontDirectory.entryList({"*.ttf"},QDir::Files))
+            check(QFontDatabase::addApplicationFont(fontDirectory.filePath(fontFile))>=0,"Cannot load bundled font face");
+        // The offscreen backend does not discover Windows symbol fonts itself.
+        for(const auto& fontFile:{QStringLiteral("seguisym.ttf"),QStringLiteral("seguiemj.ttf")}) {
+            const auto path=QDir(qEnvironmentVariable("WINDIR")+"/Fonts").filePath(fontFile);
+            if(QFile::exists(path))QFontDatabase::addApplicationFont(path);
+        }
         application.setFont(QFont(testFontFamily, 10));
         QTemporaryDir modelSettings;
         QSettings::setDefaultFormat(QSettings::IniFormat);

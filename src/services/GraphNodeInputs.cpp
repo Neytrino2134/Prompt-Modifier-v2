@@ -82,8 +82,11 @@ void GraphExecutionEngine::resolveNodeInputs(NodeExecutionContext &context) {
                 conn->getDataType() == Canvas::PortDataType::Model3D ||
                 (conn->getDataType() == Canvas::PortDataType::Any && !value.isImages())) {
                 incomingText = outVal;
-                if (config->getKind() == Canvas::NodeKind::ImageEditor)
+                if (config->getKind() == Canvas::NodeKind::ImageEditor) {
                     ImageEditorPlan::addPromptInput(editorInputs, outVal);
+                    node->setContentText(outVal.toStdString());
+                    config->setContentText(outVal.toStdString());
+                }
                 else {
                     node->setContentText(outVal.toStdString());
                     config->setContentText(outVal.toStdString());

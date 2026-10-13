@@ -260,7 +260,7 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         if(!explorer->currentFolder().isEmpty())return fail("Text library back navigation failed.");
         const auto review=qEnvironmentVariable("PM_UI_CAPTURE");if(!review.isEmpty())panel.grab().save(review+"/text-prompt-library.png");panel.close();
         UI::SettingsDialog settings(this);auto* speech=settings.findChild<QComboBox*>("speechTranscriptionModel");
-        if(!speech || speech->count()!=3 || speech->currentData()!=Services::Models::speechDefault())return fail("Default speech model missing in settings.");
+        if(!speech || speech->count()!=Services::Models::speech().size()+2 || speech->currentData()!=Services::Models::speechDefault())return fail("Default speech model missing in settings.");
         if(!m_canvasWidget->verifyTextInputInteractions(error))return false;
         return true;
     }
@@ -877,12 +877,11 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         const auto& bounds = restored->getBounds();
         for (size_t i = 0; i < ports.size(); ++i) {
             const auto& port = ports[i];
-            const float header = restored->getHeaderHeight();
-            const float expectedY = ports.size() == 1 ? (header + bounds.height) * 0.5f
-                : header + 12 + float(i) * (bounds.height - header - 24) / float(ports.size() - 1);
+            const float expectedX = bounds.x + (output ? bounds.width-Canvas::NodeVisualGeometry::frameInset : Canvas::NodeVisualGeometry::frameInset);
+            const float expectedY = bounds.y + port.localPos.y;
             const auto point = restored->getPortWorldPosition(port.id);
-            if (std::abs(point.x - (bounds.x + (output ? bounds.width-Canvas::NodeVisualGeometry::frameInset : Canvas::NodeVisualGeometry::frameInset))) > 0.01f ||
-                std::abs(point.y - (bounds.y + expectedY)) > 0.01f ||
+            if (std::abs(point.x - expectedX) > 0.01f ||
+                std::abs(point.y - expectedY) > 0.01f ||
                 restored->hitTestPort(point.x, point.y, 0) != restored->findPort(port.id)) return false;
         }
         return true;

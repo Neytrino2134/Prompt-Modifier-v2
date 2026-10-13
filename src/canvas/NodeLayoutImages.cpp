@@ -18,8 +18,11 @@ void appendImageEditorFields(const Context &context) {
     spec.padding = QMarginsF(8.0, 6.0, 8.0, 6.0);
     spec.placeholder = "Add to or edit the prompt...";
     for (const auto &port : node.getInputPorts())
-        if (port.id == "in_prompt")
+        if (port.id == "in_prompt") {
             spec.readOnly = port.isConnected;
+            if (port.isConnected)
+                spec.placeholder = "Connected from upstream prompt...";
+        }
     spec.focusedBorderColor = QColor(0, 188, 235);
     spec.borderColor = QColor(51, 65, 85);
     spec.borderRadius = 5.0f;

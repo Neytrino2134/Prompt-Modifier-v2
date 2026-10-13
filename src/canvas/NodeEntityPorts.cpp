@@ -87,6 +87,38 @@ void NodeEntity::updatePortLayout() {
         return;
     }
 
+    if (m_kind == NodeKind::ImageEditor) {
+        // AI Image Editor specific socket positions matching React layout
+        const float inImageY = headerHeight + 12.0f + 110.0f;
+        const float inImageBY = headerHeight + 12.0f + 175.0f;
+        const float inPromptY = std::clamp(m_bounds.height * 0.72f, headerHeight + 260.0f, m_bounds.height - 45.0f);
+
+        for (size_t i = 0; i < m_inputPorts.size(); ++i) {
+            auto &p = m_inputPorts[i];
+            if (p.id == "in_image_a" || p.id == "in_image") {
+                p.localPos = DirectX::XMFLOAT2(left, inImageY);
+            } else if (p.id == "in_image_b") {
+                p.localPos = DirectX::XMFLOAT2(left, inImageBY);
+            } else if (p.id == "in_prompt") {
+                p.localPos = DirectX::XMFLOAT2(left, inPromptY);
+            } else {
+                float step = (inPromptY - inImageY) / static_cast<float>(std::max(size_t(1), m_inputPorts.size() - 1));
+                p.localPos = DirectX::XMFLOAT2(left, inImageY + i * step);
+            }
+        }
+
+        const float centerY = m_bounds.height * 0.5f;
+        if (m_outputPorts.size() == 1) {
+            m_outputPorts[0].localPos = DirectX::XMFLOAT2(right, centerY);
+        } else if (m_outputPorts.size() > 1) {
+            float startY = centerY - 18.0f * (m_outputPorts.size() - 1) * 0.5f;
+            for (size_t i = 0; i < m_outputPorts.size(); ++i) {
+                m_outputPorts[i].localPos = DirectX::XMFLOAT2(right, startY + i * 22.0f);
+            }
+        }
+        return;
+    }
+
     // Input ports aligned on the left edge
     if (m_inputPorts.size() == 1) {
         m_inputPorts[0].localPos =

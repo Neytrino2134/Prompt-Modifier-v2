@@ -725,14 +725,18 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                     return;
                 }
 
-                // If double-clicking body of text/note node -> activate inline editor
-                if (node->getKind() == Canvas::NodeKind::TextInput ||
-                    node->getKind() == Canvas::NodeKind::Note) {
+                // If double-clicking body controls/switches/buttons -> treat as second click so toggle toggles on then off!
+                if (node->getKind() == Canvas::NodeKind::TextInput) {
+                    if (handleTextInputBodyPress(node, localX, localY, event, worldPos))
+                        return;
                     startInlineTextEdit(node);
                     return;
-                }
-
-                if (node->getKind() == Canvas::NodeKind::ImageEditor) {
+                } else if (node->getKind() == Canvas::NodeKind::Note) {
+                    startInlineTextEdit(node);
+                    return;
+                } else if (node->getKind() == Canvas::NodeKind::ImageEditor) {
+                    if (handleImageEditorBodyPress(node, localX, localY, event, worldPos))
+                        return;
                     if (localX >= 402) {
                         const auto &images = node->getEditorOutputImages();
                         const int frame = node->getEditorSelectedOutputIndex();
@@ -758,13 +762,21 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                                 viewer->setAttribute(Qt::WA_DeleteOnClose);
                                 viewer->show();
                             }
-                        } else
-                            openImageEditorForNode(node);
-                    } else
-                        openNodeInspector(node);
+                        }
+                    }
                     return;
+                } else if (node->getKind() == Canvas::NodeKind::ImageInput) {
+                    if (handleImageInputBodyPress(node, localX, localY, event, worldPos))
+                        return;
+                    if (!node->getImagePathA().empty() &&
+                        QFile::exists(QString::fromStdString(node->getImagePathA()))) {
+                        openImageViewerForNode(node);
+                        return;
+                    }
+                } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
+                    if (handleImageOutputBodyPress(node, localX, localY, event, worldPos))
+                        return;
                 } else if (node->getKind() == Canvas::NodeKind::ImageViewer ||
-                           node->getKind() == Canvas::NodeKind::ImageInput ||
                            node->getKind() == Canvas::NodeKind::MediaViewer) {
                     if (!node->getImagePathA().empty() &&
                         QFile::exists(QString::fromStdString(node->getImagePathA()))) {

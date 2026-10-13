@@ -2,6 +2,7 @@
 #include "services/ModelCatalog.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
+#include "rendering/ToggleAnimationManager.h"
 #include <QPainterPath>
 #include <QFile>
 
@@ -201,8 +202,17 @@ void paintImageOutput(const NodePaintContext& context) {
         p.drawText(QRectF(rect.x()+12,rect.y()+4,rect.width()-trackW-28,24*layout.scale),Qt::AlignLeft|Qt::AlignVCenter,title);
         p.setFont(makeNodeFont(layout.scale<.85?6.5f:7.5f));p.setPen(QColor(130,153,180));
         p.drawText(rect.adjusted(12,32*layout.scale,-12,-4),Qt::AlignLeft|Qt::AlignVCenter,p.fontMetrics().elidedText(subtitle,Qt::ElideRight,int(rect.width()-24)));
-        QRectF track(rect.right()-trackW-12,rect.y()+8*layout.scale,trackW,trackH);p.setPen(Qt::NoPen);p.setBrush(on?QColor(0,165,202):QColor(53,69,91));p.drawRoundedRect(track,trackH/2,trackH/2);
-        p.setBrush(QColor(231,241,253));p.drawEllipse(QRectF(track.x()+(on?23:3)*layout.scale,track.y()+3*layout.scale,18*layout.scale,18*layout.scale));
+        const float prog = ToggleAnimationManager::instance().progress(node.getId(), id, on);
+        QRectF track(rect.right()-trackW-12,rect.y()+8*layout.scale,trackW,trackH);
+        p.setPen(Qt::NoPen);
+        const int r = static_cast<int>(53 + (0 - 53) * prog);
+        const int g = static_cast<int>(69 + (165 - 69) * prog);
+        const int b = static_cast<int>(91 + (202 - 91) * prog);
+        p.setBrush(QColor(r, g, b));
+        p.drawRoundedRect(track,trackH/2,trackH/2);
+        p.setBrush(QColor(231,241,253));
+        const float thumbX = track.x() + (3.0f + prog * 20.0f) * layout.scale;
+        p.drawEllipse(QRectF(thumbX,track.y()+3*layout.scale,18*layout.scale,18*layout.scale));
     };
     toggle(layout.downloadRect(),"Auto Download","Save generated images",3,node.isAutoDownload());
     toggle(layout.batchRect(),"Batch Mode",node.isBatchApiMode()?"Delayed · −50% cost":"Immediate generation",4,node.isBatchApiMode());

@@ -1,6 +1,7 @@
 #include "TextInputLayout.h"
 #include "ImageEditorLayout.h"
 #include "ImageOutputLayout.h"
+#include "ImageInputLayout.h"
 #include "CanvasWidgetSupport.h"
 #include "rendering/NodeAppearance.h"
 
@@ -584,6 +585,9 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
             } else if(node->getKind()==Canvas::NodeKind::ImageOutput) {
                 const int control=node->isCollapsed()?-1:Canvas::ImageOutputLayout(*node).controlAt(QPointF(localX,localY));
                 if(node->getHoveredEditorControl()!=control){node->setHoveredEditorControl(control);update();}
+            } else if(node->getKind()==Canvas::NodeKind::ImageInput) {
+                const int control=node->isCollapsed()?-1:Canvas::ImageInputLayout(*node).controlAt(QPointF(localX,localY),node->getImageInputMode());
+                if(node->getHoveredEditorControl()!=control){node->setHoveredEditorControl(control);update();}
             }
 
             if (node->isHeaderHidden() && Canvas::NodeHeaderLayout::restoreButton().contains(localX,localY)) {
@@ -719,12 +723,41 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
     }
 
     auto textHover = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
-    if(textHover && textHover->getKind()==Canvas::NodeKind::TextInput && textHover->getHoveredEditorControl()>=0 && hitHeaderBtn<0 && hitResizeId==0) {
-        const int control=textHover->getHoveredEditorControl();
-        const Canvas::TextInputLayout layout(*textHover);const auto rect=control==0?layout.library():layout.action(control-1);
-        const auto bounds=textHover->getBounds();
-        const char* captions[]={"Prompt Library", "Добавить в библиотеку", "Добавить творческую подсказку", "Диктовка"};
-        StyledTooltip::showTooltip(QString::fromUtf8(captions[control]),globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::AboveCursor);
+    if(textHover && textHover->getHoveredEditorControl()>=0 && hitHeaderBtn<0 && hitResizeId==0) {
+        if(textHover->getKind()==Canvas::NodeKind::TextInput) {
+            const int control=textHover->getHoveredEditorControl();
+            const Canvas::TextInputLayout layout(*textHover);
+            const auto rect = (control == 0) ? layout.library()
+                            : (control == 4) ? layout.libraryWindow()
+                            : layout.action(control - 1);
+            const auto bounds=textHover->getBounds();
+            const char* captions[] = {
+                "Prompt Library (Меню каталога)",
+                "Добавить в библиотеку",
+                "Добавить творческую подсказку",
+                "Диктовка",
+                "Открыть окно библиотеки промптов"
+            };
+            const char* caption = (control >= 0 && control < 5) ? captions[control] : "Prompt Library";
+            StyledTooltip::showTooltip(QString::fromUtf8(caption),globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::AboveCursor);
+        } else if(textHover->getKind()==Canvas::NodeKind::ImageEditor) {
+            const int control=textHover->getHoveredEditorControl();
+            if(control>=50 && control<=54) {
+                const Canvas::ImageEditorLayout layout(*textHover);
+                const auto rect = (control == 50) ? layout.promptLibrary()
+                                : (control == 51) ? layout.promptLibraryWindow()
+                                : layout.promptAction(control - 52);
+                const auto bounds=textHover->getBounds();
+                const char* captions[] = {
+                    "Prompt Library (Меню каталога)",
+                    "Открыть окно библиотеки промптов",
+                    "Добавить в библиотеку",
+                    "Добавить творческую подсказку",
+                    "Диктовка"
+                };
+                StyledTooltip::showTooltip(QString::fromUtf8(captions[control - 50]),globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::AboveCursor);
+            }
+        }
     } else if (hitImageBtn >= 0) {
         QPoint gp = imageButtonAnchor;
         switch (hitImageBtn) {

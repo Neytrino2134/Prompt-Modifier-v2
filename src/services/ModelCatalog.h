@@ -39,8 +39,12 @@ inline QStringList ratios(QString id) {
 }
 inline QStringList flash() {return {"gemini-3.8-flash","gemini-3.6-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite","gpt-6-luna","gpt-6.1-sol"};}
 inline QStringList pro() {return {"gemini-3.1-pro-preview","gpt-6-astra","gpt-6.1-sol"};}
-inline QStringList speech() {return {"gemini-3.8-flash","gemini-3.6-flash","gemini-3.5-transcribe"};}
+inline QStringList speech() {return {"gemini-3.8-flash","gemini-3.6-flash","gemini-3.5-transcribe","gpt-transcribe","gpt-4o-transcribe","gpt-4o-mini-transcribe","whisper-1"};}
 inline QString speechLabel(QString id) {
+    if(id=="gpt-transcribe")return "GPT-Transcribe • OpenAI";
+    if(id=="gpt-4o-transcribe")return "GPT-4o Transcribe • OpenAI";
+    if(id=="gpt-4o-mini-transcribe")return "GPT-4o mini Transcribe • OpenAI";
+    if(id=="whisper-1")return "Whisper • OpenAI";
     if(id=="gemini-3.5-transcribe")return "Gemini 3.5 Transcribe • Speech to Text";
     if(id=="gemini-3.6-flash")return "Gemini 3.6 Flash • Multimodal Audio";
     return "Gemini 3.8 Flash • Multimodal Audio";

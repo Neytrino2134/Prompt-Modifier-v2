@@ -157,6 +157,10 @@ bool CanvasWidget::handleTextInputBodyPress(const std::shared_ptr<Canvas::NodeEn
         update();
     };
     if (control == 0) {
+        showPromptCatalogMenu(hitNode, event->pos());
+        return true;
+    }
+    if (control == 4) {
         PromptLibraryPanel panel(Services::PromptLibrary::instance(), this);
         panel.place(mapToGlobal(event->pos()));
         if (panel.exec() == QDialog::Accepted) append(panel.selection);

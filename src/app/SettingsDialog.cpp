@@ -1,4 +1,5 @@
 #include "services/ModelCatalog.h"
+#include "SpeechModelChoices.h"
 #include "ShortcutRegistry.h"
 #include "NotificationPreferences.h"
 #include <QSignalBlocker>
@@ -297,7 +298,7 @@ QWidget* SettingsDialog::createModelsTab() {
     auto* speech = new QGroupBox("Речь и диктовка",w);auto* speechRows = new QVBoxLayout(speech);
     speechRows->addWidget(new QLabel("Модель распознавания речи по умолчанию:"));
     m_defaultSpeechModelCombo = new QComboBox(speech);m_defaultSpeechModelCombo->setObjectName("speechTranscriptionModel");
-    for(const auto& id:Services::Models::speech())m_defaultSpeechModelCombo->addItem(Services::Models::speechLabel(id),id);
+    populateSpeechModels(m_defaultSpeechModelCombo);
     speechRows->addWidget(m_defaultSpeechModelCombo);layout->addWidget(speech);
     for(auto* combo:{m_defaultTextModelCombo,m_defaultProModelCombo,m_defaultImageModelCombo,m_defaultEditorModelCombo,m_defaultSpeechModelCombo})combo->setMinimumHeight(40);
     layout->addStretch();

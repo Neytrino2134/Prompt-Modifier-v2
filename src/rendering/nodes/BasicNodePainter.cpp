@@ -13,7 +13,12 @@ void paintTextInput(const NodePaintContext& context) {
     const Canvas::TextInputLayout layout(node);
     auto button=[&](QRectF rect,int id){p.setPen(Qt::NoPen);p.setBrush(node.getHoveredEditorControl()==id?QColor(29,77,101):QColor(24,36,52));p.drawRoundedRect(rect,8,8);};
     button(layout.library(),0);p.setFont(makeNodeFont(11,QFont::DemiBold));p.setPen(QColor(222,238,255));
-    p.drawText(layout.library().adjusted(14,0,-14,0),Qt::AlignLeft|Qt::AlignVCenter,"Prompt Library  ›");
+    p.drawText(layout.library().adjusted(14,0,-24,0),Qt::AlignLeft|Qt::AlignVCenter,"Prompt Library");
+    p.setFont(makeNodeFont(9,QFont::DemiBold));p.setPen(QColor(102,215,250));
+    p.drawText(layout.library().adjusted(0,0,-12,0),Qt::AlignRight|Qt::AlignVCenter,"▾");
+    const auto winRect=layout.libraryWindow();button(winRect,4);const auto wc=winRect.center();
+    p.setPen(QPen(QColor(102,215,250),1.7,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
+    p.drawRoundedRect(QRectF(wc.x()-8,wc.y()-8,16,16),3,3);p.drawLine(wc+QPointF(-8,-3),wc+QPointF(8,-3));p.drawLine(wc+QPointF(-2,-3),wc+QPointF(-2,8));
     for(int i=0;i<3;++i) {
         const auto rect=layout.action(i);button(rect,i+1);const auto c=rect.center();p.setBrush(Qt::NoBrush);p.setPen(QPen(QColor(102,215,250),1.8,Qt::SolidLine,Qt::RoundCap));
         if(i==0){p.drawLine(c+QPointF(-7,0),c+QPointF(7,0));p.drawLine(c+QPointF(0,-7),c+QPointF(0,7));}

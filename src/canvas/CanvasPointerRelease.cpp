@@ -59,6 +59,14 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
                         candNode->markDirty();
                         m_imageRenderer->getNodeUiRenderer().invalidateNode(candNode->getId());
                         m_imageLoader.queueLoad(candNode->getId(), selFile.toStdString(), true);
+                        for (const auto &[cid, c] : m_scene.getAllConnections()) {
+                            if (c && c->getFromNodeId() == candNode->getId()) {
+                                auto target = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(c->getToNodeId()));
+                                if (target && target->getKind() == Canvas::NodeKind::ImageEditor) {
+                                    syncEditorImages(target);
+                                }
+                            }
+                        }
                         emit statusMessageChanged("Loaded image: " + QFileInfo(selFile).fileName());
                         update();
                     }
@@ -171,6 +179,12 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
             for(auto cid:toRemove) if(auto connection=m_scene.getConnection(cid)) removed.push_back(connection);
             m_commandHistory.executeCommand(std::make_unique<Commands::ChangeConnectionsCommand>(
                 &m_scene,std::move(removed),Commands::ChangeConnectionsCommand::Connections{},"Cut Wires"));
+            for (const auto &c : removed) {
+                auto tNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(c->getToNodeId()));
+                if (tNode && tNode->getKind() == Canvas::NodeKind::ImageEditor) {
+                    syncEditorConnections(tNode);
+                }
+            }
             Services::AudioService::instance().playSound(Services::SoundEffect::WireCut);
             emit statusMessageChanged(QString("Cut %1 connection wires").arg(toRemove.size()));
         }
@@ -189,6 +203,7 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
         Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()),
                                                           static_cast<float>(event->pos().y()), w, h);
 
+        bool connected = false;
         auto nearby = m_scene.queryInRect(Canvas::Rect{worldPos.x - 30.0f, worldPos.y - 30.0f, 60.0f, 60.0f});
         for (const auto &targetEntity : nearby) {
             if (targetEntity && targetEntity->getId() != m_connectingStartNodeId) {
@@ -222,6 +237,7 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
                                    m_detachedConnection->getFromPortId()==fromPId && m_detachedConnection->getToNodeId()==toId &&
                                    m_detachedConnection->getToPortId()==toPId) {
                                     m_scene.addConnection(m_detachedConnection); m_detachedConnection.reset();
+                                    connected = true;
                                     break; // Dropped back on the original input: no graph change.
                                 }
                                 Commands::ChangeConnectionsCommand::Connections removed,added;
@@ -238,15 +254,47 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
                                 }
                                 if(!removed.empty() || !added.empty()) m_commandHistory.executeCommand(
                                     std::make_unique<Commands::ChangeConnectionsCommand>(&m_scene,std::move(removed),std::move(added),"Connect / Rewire"));
+                                auto connectedTarget = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(toId));
+                                if (connectedTarget && connectedTarget->getKind() == Canvas::NodeKind::ImageEditor) {
+                                    syncEditorConnections(connectedTarget);
+                                }
                                 m_detachedConnection.reset();
                                 Services::AudioService::instance().playSound(
                                     Services::SoundEffect::WireConnect);
                                 emit statusMessageChanged(QString("Connected %1 to %2")
                                                               .arg(QString::fromStdString(fromPId))
                                                               .arg(QString::fromStdString(toPId)));
+                                connected = true;
                                 break;
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // Quick-add menu when releasing wire dragged from an output port over empty canvas
+        if (!connected && !m_detachedConnection) {
+            auto startEntity = m_scene.getEntity(m_connectingStartNodeId);
+            auto startNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(startEntity);
+            if (startNode) {
+                const auto *startPort = startNode->findPort(m_connectingStartPortId);
+                if (startPort && startPort->direction == Canvas::PortDirection::Output) {
+                    float dx = worldPos.x - m_connectingStartWorldPos.x;
+                    float dy = worldPos.y - m_connectingStartWorldPos.y;
+                    float dragDist = std::sqrt(dx * dx + dy * dy);
+                    if (dragDist >= 15.0f) {
+                        Canvas::EntityId sId = m_connectingStartNodeId;
+                        std::string sPortId = m_connectingStartPortId;
+                        Canvas::PortDataType sType = startPort->dataType;
+                        QPoint clickPos = event->pos();
+
+                        // Keep wire pinned to the menu spawn point while menu is open
+                        m_connectingCurrentWorldPos = worldPos;
+                        update();
+
+                        showConnectionQuickAddMenu(clickPos, worldPos, sId, sPortId, sType);
+                        return;
                     }
                 }
             }

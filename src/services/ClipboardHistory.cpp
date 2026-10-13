@@ -15,6 +15,7 @@
 #include <QScopedValueRollback>
 #include <QSet>
 #include <QTimer>
+#include <QThread>
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -63,11 +64,24 @@ QString ClipboardHistory::filePath(const QJsonObject& entry) const {
 }
 bool ClipboardHistory::persist() {
     if(!m_writable){emit failed(m_error);return false;}
-    QSaveFile file(m_directory+"/history.json");
-    if(!file.open(QIODevice::WriteOnly)){m_error=file.errorString();emit failed(m_error);return false;}
     const auto bytes=QJsonDocument(QJsonObject{{"version",2},{"entries",m_entries},{"retention",QJsonObject{{"maxEntries",m_maxEntries},{"days",m_maxDays}}}}).toJson(QJsonDocument::Compact);
-    if(file.write(bytes)!=bytes.size() || !file.commit()){m_error=file.errorString();emit failed(m_error);return false;}
-    m_error.clear();return true;
+    for(int attempt=0;attempt<5;++attempt) {
+        QSaveFile file(m_directory+"/history.json");
+        if(!file.open(QIODevice::WriteOnly)){
+            m_error=file.errorString();
+            if(attempt==4){emit failed(m_error);return false;}
+            QThread::msleep(5);
+            continue;
+        }
+        if(file.write(bytes)!=bytes.size() || !file.commit()){
+            m_error=file.errorString();
+            if(attempt==4){emit failed(m_error);return false;}
+            QThread::msleep(5);
+            continue;
+        }
+        m_error.clear();return true;
+    }
+    return false;
 }
 bool ClipboardHistory::ingest(const QMimeData* data) {
     if(!data || !m_writable)return false;

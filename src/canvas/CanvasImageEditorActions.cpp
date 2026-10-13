@@ -1,5 +1,8 @@
 #include "ImageEditorLayout.h"
 #include "CanvasWidgetSupport.h"
+#include "rendering/ToggleAnimationManager.h"
+#include "../app/PromptLibraryPanel.h"
+#include "../app/DictationDialog.h"
 
 namespace UI {
 
@@ -249,16 +252,58 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
         if(control==0)showModelSelectionMenu(hitNode,event->pos());
         else if(control==1)showAspectRatioMenu(hitNode,event->pos());
         else if(control==2)showResolutionMenu(hitNode,event->pos());
-        else if(control==3)hitNode->setAutoDownload(!hitNode->isAutoDownload());
+        else if(control==3){hitNode->setAutoDownload(!hitNode->isAutoDownload());Rendering::ToggleAnimationManager::instance().animate(hitNode->getId(),3,hitNode->isAutoDownload(),[this,id=hitNode->getId()]{m_imageRenderer->getNodeUiRenderer().invalidateNode(id);update();});}
         else if(control==4)openNodeInspector(hitNode);
         else if(control==5)showProviderMenu(hitNode,event->pos());
         else if(control==6){if(!hitNode->isGenerating())generateImageEditorForNode(hitNode);}
         else if(control==7){hitNode->clearEditorOutputImages();hitNode->setOutputImagePath("");}
         else if(control>=10 && control<14){const auto value=Canvas::ImageEditorLayout::quickRatios[control-10];if(Services::Models::ratios(QString::fromStdString(hitNode->getModel())).contains(value))hitNode->setAspectRatio(value.toStdString());}
         else if(control>=20 && control<24){const auto value=Canvas::ImageEditorLayout::quickResolutions[control-20];if(Services::Models::resolutions(QString::fromStdString(hitNode->getModel())).contains(value))hitNode->setResolution(value.toStdString());}
-        else if(control==30)hitNode->setBatchApiMode(!hitNode->isBatchApiMode());
+        else if(control==30){hitNode->setBatchApiMode(!hitNode->isBatchApiMode());Rendering::ToggleAnimationManager::instance().animate(hitNode->getId(),30,hitNode->isBatchApiMode(),[this,id=hitNode->getId()]{m_imageRenderer->getNodeUiRenderer().invalidateNode(id);update();});}
+        else if(control==50){showPromptCatalogMenu(hitNode,event->pos());return true;}
+        else if(control==51){
+            PromptLibraryPanel panel(Services::PromptLibrary::instance(),this);
+            panel.place(mapToGlobal(event->pos()));
+            if(panel.exec()==QDialog::Accepted && !panel.selection.trimmed().isEmpty()){
+                m_textController.finishEditing(m_scene);
+                auto current=QString::fromStdString(hitNode->getContentText());
+                if(!current.isEmpty())current+="\n";
+                m_commandHistory.executeCommand(std::make_unique<Commands::EditNodeTextCommand>(hitNode,(current+panel.selection).toStdString()));
+                hitNode->markDirty();m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();
+            }
+            return true;
+        }
+        else if(control==52){openPromptLibrary(hitNode);return true;}
+        else if(control==53){
+            static const QStringList keywords={"cyberpunk samurai","neon city rain reflections","8k resolution","cinematic lighting","octane render","photorealistic","volumetric fog","dramatic lighting","hyperdetailed","unreal engine 5","concept art","matte painting","masterpiece"};
+            static int index=0;
+            m_textController.finishEditing(m_scene);
+            auto current=QString::fromStdString(hitNode->getContentText());
+            if(!current.isEmpty())current+=", ";
+            m_commandHistory.executeCommand(std::make_unique<Commands::EditNodeTextCommand>(hitNode,(current+keywords[index++%keywords.size()]).toStdString()));
+            hitNode->markDirty();m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();
+            return true;
+        }
+        else if(control==54){
+            for(auto* existing:findChildren<QDialog*>("DictationDialog")){
+                if(existing->property("dictationNode").toULongLong()==hitNode->getId()){existing->show();existing->raise();existing->activateWindow();return true;}
+            }
+            auto* dialog=new DictationDialog(this);
+            dialog->setProperty("dictationNode",QVariant::fromValue(qulonglong(hitNode->getId())));
+            dialog->setAttribute(Qt::WA_DeleteOnClose);
+            connect(dialog,&QDialog::accepted,this,[this,dialog,hitNode]{
+                if(dialog->transcript().trimmed().isEmpty() || m_scene.getEntity(hitNode->getId())!=hitNode)return;
+                m_textController.finishEditing(m_scene);
+                auto current=QString::fromStdString(hitNode->getContentText());
+                if(!current.isEmpty())current+="\n";
+                m_commandHistory.executeCommand(std::make_unique<Commands::EditNodeTextCommand>(hitNode,(current+dialog->transcript()).toStdString()));
+                hitNode->markDirty();m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();
+            });
+            dialog->show();
+            return true;
+        }
         else if(!hitNode->isGenerating()) {
-            if(control==31)hitNode->setSequenceMode(!hitNode->isSequenceMode());
+            if(control==31){hitNode->setSequenceMode(!hitNode->isSequenceMode());Rendering::ToggleAnimationManager::instance().animate(hitNode->getId(),31,hitNode->isSequenceMode(),[this,id=hitNode->getId()]{m_imageRenderer->getNodeUiRenderer().invalidateNode(id);update();});}
             else if(control==32)hitNode->setSequentialCombinationMode(!hitNode->isSequentialCombinationMode());
             else if(control==33)hitNode->setSequentialPromptMode(!hitNode->isSequentialPromptMode());
             else if(control==34)hitNode->setSequentialEditingWithPrompts(!hitNode->isSequentialEditingWithPrompts());
@@ -373,6 +418,9 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
 
             // Slot Body Click: if empty browse, if filled select or prepare drag
             auto inImgs = Canvas::EditorCanvasPaging::editableInputs(*hitNode);
+            const int totalImages = inImgs.empty() ? (Canvas::EditorCanvasPaging::fallback(*hitNode).empty() ? 0 : 1) : static_cast<int>(inImgs.size());
+            if (slotIdx > totalImages)
+                return true;
             std::string existingPath = (slotIdx < static_cast<int>(inImgs.size())) ? inImgs[slotIdx] : "";
             if (existingPath.empty() && slotIdx == 0)
                 existingPath = Canvas::EditorCanvasPaging::fallback(*hitNode);
@@ -414,29 +462,8 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
             return true;
         }
 
-        const float seqBoxY=layout.sequenceY,seqBoxH=layout.sequenceH;
-
-        // (E) Prompt Box & Library
-        float promptHdrY = seqBoxY + seqBoxH + 8.0f;
-        float promptHdrH = 24.0f;
-        if (localY >= promptHdrY && localY <= promptHdrY + promptHdrH) {
-            if (localX >= leftX + leftW - 24.0f) {
-                // Clear prompt
-                m_commandHistory.executeCommand(std::make_unique<Commands::EditNodeTextCommand>(hitNode, ""));
-                hitNode->markDirty();
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                update();
-                emit statusMessageChanged("Cleared prompt");
-                return true;
-            } else if (localX <= leftX + 90.0f) {
-                openPromptLibrary(hitNode);
-                return true;
-            }
-        }
-
-        // Multiline text area click -> start in-node edit
-        float promptInputY = promptHdrY + promptHdrH + 4.0f;
-        if (localY >= promptInputY) {
+        // (E) Multiline text area click -> start in-node edit
+        if (layout.prompt().contains(localX, localY)) {
             startInNodeTextEdit(hitNode, "content", QPointF(localX, localY));
             return true;
         }
@@ -553,8 +580,9 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
                     sendEditorOutputsToNote(hitNode);
                     break;
                 }
-                case 7: { // Sync Prompts from Sequence / Refresh [🔄]
+                case 7: { // Sync Prompts and Images / Refresh [🔄]
                     syncEditorPrompts(hitNode);
+                    syncEditorImages(hitNode);
                     break;
                 }
                 }
