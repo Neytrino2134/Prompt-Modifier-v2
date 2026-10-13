@@ -50,6 +50,9 @@ void ImageRenderer::render(const Canvas::CanvasScene &scene, const Canvas::Canva
     if (!m_initialized || viewportWidth <= 0 || viewportHeight <= 0)
         return;
 
+    m_textureManager->setCurrentFrame(++m_frameIndex);
+    m_textureManager->trimOriginalImageCache();
+
     m_stats.drawCalls = 0;
     m_stats.totalEntities = static_cast<uint32_t>(scene.getTotalEntityCount());
     m_stats.totalConnections = static_cast<uint32_t>(scene.getAllConnections().size());

@@ -248,6 +248,11 @@ void testOriginalImageLayers() {
         check(cardCache.back() != nullptr, "Cannot warm group cache");
     }
     const auto textureCount = textures.getLoadedTextureCount();
+    check(textureCount == 65, "64 nodes did not share one original GPU texture");
+    const auto sharedKey = renderer.originalImageLayers(group.front()->getId()).front().textureKey;
+    for (const auto &member : group)
+        check(renderer.originalImageLayers(member->getId()).front().textureKey == sharedKey,
+              "GPU image identity still depends on a node or slot");
     QElapsedTimer selectionTimer;
     selectionTimer.start();
     for (int frame = 0; frame < 30; ++frame)
@@ -262,6 +267,23 @@ void testOriginalImageLayers() {
     check(textures.getLoadedTextureCount() == textureCount, "Group selection allocated new textures");
     std::cout << "64-node selection cache: 30 toggles, zero texture replacements, "
               << selectionTimer.elapsed() << " ms\n";
+    textures.setCurrentFrame(1);
+    textures.getTextureSRV(sharedKey);
+    textures.setCurrentFrame(2);
+    textures.trimOriginalImageCache(0);
+    check(textures.getTextureResource(sharedKey) != nullptr,
+          "Original cache evicted the previous frame's working set");
+    textures.setCurrentFrame(3);
+    textures.trimOriginalImageCache(0);
+    // getTextureResource above touched it in frame 2: wait one more frame.
+    textures.setCurrentFrame(4);
+    textures.trimOriginalImageCache(0);
+    check(textures.getTextureResource(sharedKey) == nullptr &&
+              textures.getLoadedTextureCount() == 64,
+          "Original cache failed to evict an inactive image or removed UI cards");
+    check(renderer.getNodeTexture(group.front(), &textures, false, false) != nullptr &&
+              textures.getTextureResource(sharedKey) != nullptr,
+          "Returning to a node did not reload an evicted shared image");
     for (auto kind :
          {Canvas::NodeKind::ImageInput, Canvas::NodeKind::ImageViewer, Canvas::NodeKind::ImageOutput}) {
         auto node = Canvas::NodeFactory::createNode(kind, 1000 + int(kind), 0, 0);

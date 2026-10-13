@@ -280,6 +280,30 @@ void TextureManager::removeTexture(const std::string& key) {
     }
 }
 
+void TextureManager::trimOriginalImageCache(size_t budgetBytes) {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    size_t total = 0;
+    std::vector<std::pair<uint64_t, std::string>> candidates;
+    for (const auto &[key, resource] : m_textures) {
+        if (!key.starts_with("asset_original_"))
+            continue;
+        total += resource.memoryBytes;
+        if (m_currentFrame > resource.lastUsedFrame && m_currentFrame - resource.lastUsedFrame > 1)
+            candidates.emplace_back(resource.lastUsedFrame, key);
+    }
+    if (total <= budgetBytes)
+        return;
+    std::sort(candidates.begin(), candidates.end());
+    for (const auto &[frame, key] : candidates) {
+        if (total <= budgetBytes)
+            break;
+        const auto found = m_textures.find(key);
+        total -= found->second.memoryBytes;
+        m_totalVramBytes -= found->second.memoryBytes;
+        m_textures.erase(found);
+    }
+}
+
 void TextureManager::clear() {
     std::lock_guard<std::mutex> lock(m_mutex);
     m_textures.clear();

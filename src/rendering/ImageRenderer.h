@@ -112,6 +112,7 @@ private:
     ComPtr<ID3D11RenderTargetView> m_glassBlurTargets[2];
     ComPtr<ID3D11SamplerState> m_glassSampler;
     RenderStats m_stats;
+    uint64_t m_frameIndex{0};
     bool m_initialized{false};
 };
 

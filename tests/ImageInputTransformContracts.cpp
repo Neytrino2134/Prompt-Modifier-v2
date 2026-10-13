@@ -1,6 +1,58 @@
 #include "ImageContractSupport.h"
 
 void ImageInputTransformContracts(QTemporaryDir &dir, QImage &image, const QString &path, QString &error) {
+    // Fifty originals remain references through preparation, typed relay and editor planning.
+    QStringList originals;
+    std::vector<std::string> batchPaths;
+    QImage referenceImage(32, 24, QImage::Format_RGB32);
+    for (int index = 0; index < 50; ++index) {
+        referenceImage.fill(QColor(index * 5, 70, 120));
+        const auto originalPath = dir.filePath(QString("reference;%1.png").arg(index));
+        check(referenceImage.save(originalPath), "Cannot save reference batch fixture");
+        originals << originalPath;
+        batchPaths.push_back(originalPath.toStdString());
+    }
+    auto references = Canvas::NodeFactory::createImageInputNode(900, 0, 0);
+    references->setImageInputMode(4);
+    references->setBatchSubMode(0);
+    references->setBatchFiles(batchPaths);
+    references->setCropBounds(0, 0, 1, 1);
+    references->setIncludeOriginal(false);
+    const auto unusedRoot = dir.filePath("reference-only-assets");
+    const auto preparedReferences = Services::ImageInputService::prepare(*references, unusedRoot);
+    check(preparedReferences.error.isEmpty() && preparedReferences.frames.size() == 50 &&
+              preparedReferences.decodedSources == 0 && !QDir(unusedRoot).exists(),
+          "Reference-only batch decoded pixels or created redundant artifacts");
+    QStringList routedPaths;
+    for (const auto &frame : preparedReferences.frames)
+        routedPaths << frame.path;
+    const auto relay = Services::PortValue::images(routedPaths);
+    check(relay.isImages() && relay.imagePaths() == originals,
+          "Typed relay altered the 50 original references or their ordering");
+    auto referenceEditor = Canvas::NodeFactory::createImageEditorNode(901, 0, 0);
+    referenceEditor->setSequenceMode(true);
+    referenceEditor->setSequenceFrameCount(50);
+    referenceEditor->setEditorRangeStart(1);
+    referenceEditor->setEditorRangeEnd(50);
+    referenceEditor->setContentText("Preserve original detail");
+    Services::EditorInputs referenceInputs;
+    referenceInputs.imagesA = relay.imagePaths();
+    const auto referencePlan = Services::ImageEditorPlan::build(*referenceEditor, referenceInputs, "references");
+    check(referencePlan.error.isEmpty() && referencePlan.frames.size() == 50,
+          "Editor failed to plan 50 referenced original frames");
+    for (int index = 0; index < 50; ++index)
+        check(referencePlan.frames[index].request.images == QStringList{originals[index]},
+              "Editor frame planning substituted a thumbnail or wrong original");
+    references->setImageInputMode(0);
+    references->setImagePathA(originals.first().toStdString());
+    const auto singleReference = Services::ImageInputService::prepare(*references, unusedRoot);
+    check(singleReference.error.isEmpty() && singleReference.decodedSources == 0 &&
+              singleReference.frames.first().path == originals.first(),
+          "Single-image passthrough decoded or copied original pixels");
+    references->setImagePathA(dir.filePath("absent.png").toStdString());
+    check(!Services::ImageInputService::prepare(*references, unusedRoot).error.isEmpty(),
+          "Reference validation accepted an absent source");
+
     // R08: per-file batch transforms, apply/reset, divider geometry and durable output identities.
     QImage batchFixture(120, 80, QImage::Format_RGB32);
     batchFixture.fill(Qt::red);
@@ -25,6 +77,7 @@ void ImageInputTransformContracts(QTemporaryDir &dir, QImage &image, const QStri
     auto batchSlices = Services::ImageInputService::prepare(*batchInput, dir.path() + "/owned-inputs");
     check(batchSlices.error.isEmpty() && batchSlices.frames.size() == 3,
           "Batch grid did not apply each file's settings");
+    check(batchSlices.decodedSources == 2, "Actual transforms must decode each source exactly once");
     check(QImage(batchSlices.frames[0].path).size() == QSize(60, 80) &&
               QImage(batchSlices.frames[2].path).size() == QSize(60, 80),
           "Batch per-file crop dimensions lost");

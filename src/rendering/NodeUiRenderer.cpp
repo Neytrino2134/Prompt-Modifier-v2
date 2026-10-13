@@ -7,6 +7,7 @@
 #include <QPainterPath>
 #include <QFileInfo>
 #include <QDateTime>
+#include <QCryptographicHash>
 #include "services/PreviewImageCache.h"
 
 namespace Rendering {
@@ -63,22 +64,35 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
     mix(std::hash<float>{}(rasterScale(node->getId())));
     auto *srv = textureManager->getTextureSRV(texKey);
     const auto cached = m_renderHashes.find(node->getId());
-    if (srv && cached != m_renderHashes.end() && cached->second == contentHash)
-        return srv;
+    if (srv && cached != m_renderHashes.end() && cached->second == contentHash) {
+        const auto &images = originalImageLayers(node->getId());
+        const bool resident = std::all_of(images.begin(), images.end(), [&](const auto &image) {
+            return textureManager->getTextureSRV(image.textureKey) != nullptr;
+        });
+        if (resident)
+            return srv;
+    }
 
     auto &layers = m_originalLayers[node->getId()];
     layers.clear();
     Nodes::ImagePreviewSink sink = [&](const QImage &original, const QString &path, const QRectF &rect,
                                        const QColor &background) {
-        const std::string key =
-            "node_original_" + std::to_string(node->getId()) + "_" + std::to_string(layers.size());
         const QFileInfo file(path);
-        const QString stamp = path + ":" + QString::number(file.size()) + ":" +
+        const bool oriented = node->getKind() == Canvas::NodeKind::ImageEditor;
+        const auto canonical = file.canonicalFilePath();
+        const auto identity = (canonical.isEmpty() ? file.absoluteFilePath() : canonical).toCaseFolded() +
+                              (oriented ? "|oriented" : "|raw");
+        // GPU textures belong to a file/orientation, never to an individual node/slot.
+        // Keep a stable key so replacing the source replaces one texture, not a growing
+        // sequence of file-version textures. The stamp detects changes on repaint.
+        const std::string key = "asset_original_" +
+            QCryptographicHash::hash(identity.toUtf8(), QCryptographicHash::Sha256).toHex().toStdString();
+        const QString stamp = QString::number(file.size()) + ":" +
                               QString::number(file.lastModified().toMSecsSinceEpoch());
         auto *imageSrv = textureManager->getTextureSRV(key);
         if (!imageSrv || m_originalStamps[key] != stamp) {
             const QImage source = Services::PreviewImageCache::instance().getOriginal(
-                path, node->getKind() == Canvas::NodeKind::ImageEditor);
+                path, oriented);
             const QImage rgba =
                 (source.isNull() ? original : source).convertToFormat(QImage::Format_RGBA8888);
             imageSrv =

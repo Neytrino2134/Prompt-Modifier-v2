@@ -64,6 +64,9 @@ public:
     void clear();
 
     void setCurrentFrame(uint64_t frameIndex) { m_currentFrame = frameIndex; }
+    // Soft budget for shared original layers. Current/previous-frame resources are pinned
+    // to avoid degrading visible images or thrashing a working set larger than the budget.
+    void trimOriginalImageCache(size_t budgetBytes = 512ULL * 1024 * 1024);
 
 private:
     bool createPlaceholderTexture();

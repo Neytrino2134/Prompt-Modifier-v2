@@ -3,6 +3,7 @@
 #include <QImage>
 #include <QBuffer>
 #include <QFileInfo>
+#include <QImageReader>
 #include <cmath>
 #include <algorithm>
 
@@ -14,10 +15,15 @@ ImageInputResult ImageInputService::prepare(const Canvas::NodeEntity& node,const
     auto files=batch?node.getBatchFiles():std::vector<std::string>{node.getImagePathA()};
     if(files.empty() && !node.getImagePathA().empty())files.push_back(node.getImagePathA());
     if(files.empty())return fail("No input images selected.");
+    // One frozen settings copy per run, not one copy of the entire batch per source.
+    auto config=node;
     for(size_t fileIndex=0;fileIndex<files.size();++fileIndex) {
-        const auto path=QString::fromStdString(files[fileIndex]);QImage source(path);
-        if(source.isNull())return fail("Cannot decode input image: "+path);
-        auto config=node;config.setSelectedBatchIndex(int(fileIndex));
+        const auto path=QString::fromStdString(files[fileIndex]);
+        QImageReader reader(path);
+        // Resolve references without allocating original pixel buffers. Consumers validate the
+        // full stream when they actually decode it; routing validates the image header here.
+        if(!reader.canRead() || !reader.size().isValid())return fail("Cannot decode input image: "+path);
+        config.setSelectedBatchIndex(int(fileIndex));
         const int mode=batch?(node.getBatchSubMode()==0?1:3):node.getImageInputMode();
         if(mode==0){result.frames.push_back({sequence++,path});continue;}
         std::vector<std::pair<QRectF,QString>> rectangles;
@@ -27,12 +33,24 @@ ImageInputResult ImageInputService::prepare(const Canvas::NodeEntity& node,const
         else return fail("Unsupported input image mode.");
         if(rectangles.size()>1024 || result.frames.size()+int(rectangles.size())>4096)return fail("Image transform exceeds the 4096-output safety limit.");
         if((batch || mode==2 || mode==3) && node.isIncludeOriginal())result.frames.push_back({sequence++,path});
+        QImage source;
         for(const auto& [rect,label]:rectangles) {
             Q_UNUSED(label);
             if(!std::isfinite(rect.x()) || !std::isfinite(rect.y()) || !std::isfinite(rect.width()) || !std::isfinite(rect.height()) || rect.width()<=0 || rect.height()<=0)
                 return fail("Input crop/frame rectangle is invalid.");
             const auto bounds=rect.intersected(QRectF(0,0,1,1));
             if(bounds.isEmpty())return fail("Input crop/frame is outside the image.");
+            // Batch crop defaults cover the whole original. Preserve its file identity and
+            // encoded bytes rather than generating an identical PNG for every connection/run.
+            if(mode==1 && bounds==QRectF(0,0,1,1)) {
+                result.frames.push_back({sequence++,path});
+                continue;
+            }
+            if(source.isNull()) {
+                source=reader.read();
+                ++result.decodedSources;
+                if(source.isNull())return fail("Cannot decode input image: "+path);
+            }
             int left=std::clamp(int(std::floor(bounds.left()*source.width())),0,source.width()-1);
             int top=std::clamp(int(std::floor(bounds.top()*source.height())),0,source.height()-1);
             int right=std::clamp(int(std::floor(bounds.right()*source.width())),left+1,source.width());
