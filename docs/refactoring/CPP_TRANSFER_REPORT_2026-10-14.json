@@ -1,0 +1,1064 @@
+{
+  "schema": 1,
+  "baseline": "b0fed5c",
+  "coverage": "Qualified methods and paint/test functions; lexical token equivalence is not semantic proof",
+  "before": {
+    "files": 506,
+    "lines": 78788,
+    "functions": 1876
+  },
+  "after": {
+    "files": 606,
+    "lines": 84043,
+    "functions": 1941
+  },
+  "originalDefinitions": 1887,
+  "equivalentBodies": 1869,
+  "movedEquivalentBodies": 151,
+  "changedBodies": 18,
+  "missingDefinitions": [],
+  "diagnostics": {
+    "originalUniqueStringArguments": 1900,
+    "retained": 1900,
+    "lost": []
+  },
+  "transfers": [
+    {
+      "name": "MainWindow::applyImageResult",
+      "from": "src/app/MainWindowWorkspace.cpp",
+      "to": "src/app/MainWindowGenerationResults.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::restoreBatchResults",
+      "from": "src/app/MainWindowWorkspace.cpp",
+      "to": "src/app/MainWindowGenerationResults.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::restoreActiveGenerationState",
+      "from": "src/app/MainWindowWorkspace.cpp",
+      "to": "src/app/MainWindowGenerationResults.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "QString::fromStdString",
+      "from": "src/app/MainWindowWorkspace.cpp",
+      "to": "src/app/MainWindowGenerationResults.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::loadReactProject",
+      "from": "src/app/MainWindowWorkspace.cpp",
+      "to": "src/app/MainWindowProjectFiles.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::onOpenProject",
+      "from": "src/app/MainWindowWorkspace.cpp",
+      "to": "src/app/MainWindowProjectFiles.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::onSaveProject",
+      "from": "src/app/MainWindowWorkspace.cpp",
+      "to": "src/app/MainWindowProjectFiles.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "paintEvent",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/EditorToolButtons.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "paintEvent",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/EditorToolButtons.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::registerAllCommands",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowCommands.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::rebuildToolsLayout",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowToolbar.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::updateToolButtonTooltips",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowToolbar.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::setupCentralCanvas",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowPanels.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::setupRightDock",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowPanels.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::setupStatusBar",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowPanels.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::startRegionCapture",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowDocuments.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::captureFullScreen",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowDocuments.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::onRegionCaptured",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowDocuments.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::newDocument",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowDocuments.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::openImageInNewDocument",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowDocuments.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::openFile",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowDocuments.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::saveFile",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowDocuments.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::saveFileAs",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowDocuments.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::exportImage",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowDocuments.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::copyMerged",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowClipboard.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::pasteClipboard",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowClipboard.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::extractSelectionToLayer",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowClipboard.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::cutSelectionToLayer",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowClipboard.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::deleteSelection",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowClipboard.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::showClipboardHistory",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowClipboard.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::showRecentCaptures",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowClipboard.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::showSettings",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowCommands.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::showQuickFavorites",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowCommands.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::keyPressEvent",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowCommands.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::onDocumentAdded",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowDocuments.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::onDocumentClosed",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowDocuments.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::onActiveDocumentChanged",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowDocuments.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::onTabCurrentChanged",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowDocuments.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::onTabCloseRequested",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowDocuments.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::updateStatusBarInfo",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowDocuments.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::compositeImage",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowDocuments.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::replaceActiveImage",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowDocuments.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "MainWindow::openViewer",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": "src/pixflow/ui/MainWindowDocuments.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::GraphExecutionEngine::instance",
+      "from": "tests/ImageContractTests.cpp",
+      "to": "tests/GraphExecutionContractTests.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::GraphExecutionEngine::instance",
+      "from": "tests/ImageContractTests.cpp",
+      "to": "tests/GraphExecutionContractTests.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::GraphExecutionEngine::instance",
+      "from": "tests/ImageContractTests.cpp",
+      "to": "tests/GraphExecutionContractTests.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::GraphExecutionEngine::instance",
+      "from": "tests/ImageContractTests.cpp",
+      "to": "tests/GraphExecutionContractTests.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::ImageExecutionService::instance",
+      "from": "tests/ImageContractTests.cpp",
+      "to": "tests/GraphExecutionContractTests.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::GraphExecutionEngine::instance",
+      "from": "tests/ImageContractTests.cpp",
+      "to": "tests/GraphExecutionContractTests.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::ImageExecutionService::instance",
+      "from": "tests/ImageContractTests.cpp",
+      "to": "tests/GraphExecutionContractTests.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::GraphExecutionEngine::instance",
+      "from": "tests/ImageContractTests.cpp",
+      "to": "tests/GraphExecutionContractTests.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::GraphExecutionEngine::instance",
+      "from": "tests/ImageContractTests.cpp",
+      "to": "tests/GraphExecutionContractTests.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::showModelSelectionMenu",
+      "from": "src/canvas/CanvasNodeMenus.cpp",
+      "to": "src/canvas/CanvasGenerationMenus.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::showAspectRatioMenu",
+      "from": "src/canvas/CanvasNodeMenus.cpp",
+      "to": "src/canvas/CanvasGenerationMenus.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::showResolutionMenu",
+      "from": "src/canvas/CanvasNodeMenus.cpp",
+      "to": "src/canvas/CanvasGenerationMenus.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::showQualityMenu",
+      "from": "src/canvas/CanvasNodeMenus.cpp",
+      "to": "src/canvas/CanvasGenerationMenus.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::showFormatMenu",
+      "from": "src/canvas/CanvasNodeMenus.cpp",
+      "to": "src/canvas/CanvasGenerationMenus.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::openPromptLibrary",
+      "from": "src/canvas/CanvasNodeMenus.cpp",
+      "to": "src/canvas/CanvasPromptMenus.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "QString::fromStdString",
+      "from": "src/canvas/CanvasNodeMenus.cpp",
+      "to": "src/canvas/CanvasPromptMenus.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::showPromptCatalogMenu",
+      "from": "src/canvas/CanvasNodeMenus.cpp",
+      "to": "src/canvas/CanvasPromptMenus.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::showLibraryDropdownMenu",
+      "from": "src/canvas/CanvasNodeMenus.cpp",
+      "to": "src/canvas/CanvasPromptMenus.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::showProviderMenu",
+      "from": "src/canvas/CanvasNodeMenus.cpp",
+      "to": "src/canvas/CanvasPromptMenus.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::addNodeAndConnect",
+      "from": "src/canvas/CanvasNodeMenus.cpp",
+      "to": "src/canvas/CanvasConnectionMenus.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::showConnectionQuickAddMenu",
+      "from": "src/canvas/CanvasNodeMenus.cpp",
+      "to": "src/canvas/CanvasConnectionMenus.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::hitTestConnection",
+      "from": "src/canvas/CanvasPointerPress.cpp",
+      "to": "src/canvas/CanvasConnectionHitTest.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::mouseDoubleClickEvent",
+      "from": "src/canvas/CanvasPointerPress.cpp",
+      "to": "src/canvas/CanvasDoubleClick.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "QFile::exists",
+      "from": "src/canvas/CanvasPointerPress.cpp",
+      "to": "src/canvas/CanvasDoubleClick.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "QFile::exists",
+      "from": "src/canvas/CanvasPointerPress.cpp",
+      "to": "src/canvas/CanvasDoubleClick.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::startInNodeTextEdit",
+      "from": "src/canvas/CanvasKeyboard.cpp",
+      "to": "src/canvas/CanvasTextInput.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::finishInNodeTextEdit",
+      "from": "src/canvas/CanvasKeyboard.cpp",
+      "to": "src/canvas/CanvasTextInput.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::startInlineTextEdit",
+      "from": "src/canvas/CanvasKeyboard.cpp",
+      "to": "src/canvas/CanvasTextInput.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::finishInlineTextEdit",
+      "from": "src/canvas/CanvasKeyboard.cpp",
+      "to": "src/canvas/CanvasTextInput.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::inputMethodEvent",
+      "from": "src/canvas/CanvasKeyboard.cpp",
+      "to": "src/canvas/CanvasTextInput.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::inputMethodQuery",
+      "from": "src/canvas/CanvasKeyboard.cpp",
+      "to": "src/canvas/CanvasTextInput.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::setActiveTool",
+      "from": "src/canvas/CanvasKeyboard.cpp",
+      "to": "src/canvas/CanvasNavigation.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::wheelEvent",
+      "from": "src/canvas/CanvasKeyboard.cpp",
+      "to": "src/canvas/CanvasNavigation.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::registerShortcuts",
+      "from": "src/canvas/CanvasKeyboard.cpp",
+      "to": "src/canvas/CanvasShortcuts.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ImageRenderer::renderEntities",
+      "from": "src/rendering/ImageRenderer.cpp",
+      "to": "src/rendering/ImageRendererEntities.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ImageRenderer::renderNode",
+      "from": "src/rendering/ImageRenderer.cpp",
+      "to": "src/rendering/ImageRendererEntities.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ImageRenderer::renderNodePorts",
+      "from": "src/rendering/ImageRenderer.cpp",
+      "to": "src/rendering/ImageRendererEntities.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ImageRenderer::drawQuad",
+      "from": "src/rendering/ImageRenderer.cpp",
+      "to": "src/rendering/ImageRendererEntities.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ImageRenderer::renderMarquee",
+      "from": "src/rendering/ImageRenderer.cpp",
+      "to": "src/rendering/ImageRendererSelection.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ImageRenderer::renderSmartGuides",
+      "from": "src/rendering/ImageRenderer.cpp",
+      "to": "src/rendering/ImageRendererSelection.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ImageRenderer::renderGlassOverlays",
+      "from": "src/rendering/ImageRenderer.cpp",
+      "to": "src/rendering/ImageRendererOverlays.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ImageRenderer::renderNotifications",
+      "from": "src/rendering/ImageRenderer.cpp",
+      "to": "src/rendering/ImageRendererOverlays.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::GraphExecutionEngine::instance",
+      "from": "src/app/MainWindowUi.cpp",
+      "to": "src/app/MainWindowDockUi.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "SettingsDialog::createApiTab",
+      "from": "src/app/SettingsDialog.cpp",
+      "to": "src/app/SettingsPages.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "SettingsDialog::createAppearanceTab",
+      "from": "src/app/SettingsDialog.cpp",
+      "to": "src/app/SettingsAppearancePage.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "SettingsDialog::createAutosaveTab",
+      "from": "src/app/SettingsDialog.cpp",
+      "to": "src/app/SettingsPages.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "SettingsDialog::createModelsTab",
+      "from": "src/app/SettingsDialog.cpp",
+      "to": "src/app/SettingsPages.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "SettingsDialog::createSoundTab",
+      "from": "src/app/SettingsDialog.cpp",
+      "to": "src/app/SettingsPages.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "SettingsDialog::createCloudTab",
+      "from": "src/app/SettingsDialog.cpp",
+      "to": "src/app/SettingsPages.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "SettingsDialog::createTrayTab",
+      "from": "src/app/SettingsDialog.cpp",
+      "to": "src/app/SettingsPages.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "SettingsDialog::refreshSettings",
+      "from": "src/app/SettingsDialog.cpp",
+      "to": "src/app/SettingsPersistence.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "SettingsDialog::loadSettings",
+      "from": "src/app/SettingsDialog.cpp",
+      "to": "src/app/SettingsPersistence.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "SettingsDialog::connectLiveSettings",
+      "from": "src/app/SettingsDialog.cpp",
+      "to": "src/app/SettingsPersistence.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "SettingsDialog::onSaveAndClose",
+      "from": "src/app/SettingsDialog.cpp",
+      "to": "src/app/SettingsPersistence.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Canvas::EditorCanvasPaging::next",
+      "from": "src/canvas/CanvasImageEditorActions.cpp",
+      "to": "src/canvas/CanvasEditorInputPress.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Canvas::EditorCanvasPaging::next",
+      "from": "src/canvas/CanvasImageEditorActions.cpp",
+      "to": "src/canvas/CanvasEditorOutputPress.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::finishConnectionGesture",
+      "from": "src/canvas/CanvasPointerRelease.cpp",
+      "to": "src/canvas/CanvasGestureTransactions.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::finishNodeGeometryGesture",
+      "from": "src/canvas/CanvasPointerRelease.cpp",
+      "to": "src/canvas/CanvasGestureTransactions.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "std::abs",
+      "from": "src/canvas/CanvasPointerRelease.cpp",
+      "to": "src/canvas/CanvasGestureTransactions.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::verifyResizePerformance",
+      "from": "src/canvas/CanvasPointerRelease.cpp",
+      "to": "src/canvas/CanvasInteractionSmoke.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::verifyUndoRedoInteractions",
+      "from": "src/canvas/CanvasPointerRelease.cpp",
+      "to": "src/canvas/CanvasInteractionSmoke.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::focusOutEvent",
+      "from": "src/canvas/CanvasPointerRelease.cpp",
+      "to": "src/canvas/CanvasFocus.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::leaveEvent",
+      "from": "src/canvas/CanvasPointerRelease.cpp",
+      "to": "src/canvas/CanvasFocus.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::sendImageInputSingleCropToNote",
+      "from": "src/canvas/CanvasImageInputActions.cpp",
+      "to": "src/canvas/CanvasImageInputNotes.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::sendImageInputFramesToNote",
+      "from": "src/canvas/CanvasImageInputActions.cpp",
+      "to": "src/canvas/CanvasImageInputNotes.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "CanvasWidget::sendImageInputToNote",
+      "from": "src/canvas/CanvasImageInputActions.cpp",
+      "to": "src/canvas/CanvasImageInputNotes.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "paintPromptProcessor",
+      "from": "src/rendering/nodes/TextNodePainter.cpp",
+      "to": "src/rendering/nodes/PromptProcessorNodePainter.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "paintTranslator",
+      "from": "src/rendering/nodes/TextNodePainter.cpp",
+      "to": "src/rendering/nodes/PromptProcessorNodePainter.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "paintPromptAnalyzer",
+      "from": "src/rendering/nodes/TextNodePainter.cpp",
+      "to": "src/rendering/nodes/AnalyzerNodePainter.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "paintImageAnalyzer",
+      "from": "src/rendering/nodes/TextNodePainter.cpp",
+      "to": "src/rendering/nodes/AnalyzerNodePainter.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "paintDataReader",
+      "from": "src/rendering/nodes/TextNodePainter.cpp",
+      "to": "src/rendering/nodes/AnalyzerNodePainter.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ClipboardHistory::addItem",
+      "from": "src/pixflow/clipboard/ClipboardHistory.cpp",
+      "to": "src/pixflow/clipboard/ClipboardHistoryItems.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ClipboardHistory::addTextItem",
+      "from": "src/pixflow/clipboard/ClipboardHistory.cpp",
+      "to": "src/pixflow/clipboard/ClipboardHistoryItems.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ClipboardHistory::addFileItem",
+      "from": "src/pixflow/clipboard/ClipboardHistory.cpp",
+      "to": "src/pixflow/clipboard/ClipboardHistoryItems.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ClipboardHistory::addColorPaletteItem",
+      "from": "src/pixflow/clipboard/ClipboardHistory.cpp",
+      "to": "src/pixflow/clipboard/ClipboardHistoryItems.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ClipboardHistory::togglePin",
+      "from": "src/pixflow/clipboard/ClipboardHistory.cpp",
+      "to": "src/pixflow/clipboard/ClipboardHistoryItems.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ClipboardHistory::deleteItem",
+      "from": "src/pixflow/clipboard/ClipboardHistory.cpp",
+      "to": "src/pixflow/clipboard/ClipboardHistoryItems.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ClipboardHistory::clearUnpinned",
+      "from": "src/pixflow/clipboard/ClipboardHistory.cpp",
+      "to": "src/pixflow/clipboard/ClipboardHistoryItems.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ClipboardHistory::clearAll",
+      "from": "src/pixflow/clipboard/ClipboardHistory.cpp",
+      "to": "src/pixflow/clipboard/ClipboardHistoryItems.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ClipboardHistory::loadFullImage",
+      "from": "src/pixflow/clipboard/ClipboardHistory.cpp",
+      "to": "src/pixflow/clipboard/ClipboardHistoryStorage.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ClipboardHistory::loadThumbnail",
+      "from": "src/pixflow/clipboard/ClipboardHistory.cpp",
+      "to": "src/pixflow/clipboard/ClipboardHistoryStorage.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ClipboardHistory::getStorageUsageBytes",
+      "from": "src/pixflow/clipboard/ClipboardHistory.cpp",
+      "to": "src/pixflow/clipboard/ClipboardHistoryStorage.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ClipboardHistory::saveToDisk",
+      "from": "src/pixflow/clipboard/ClipboardHistory.cpp",
+      "to": "src/pixflow/clipboard/ClipboardHistoryStorage.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ClipboardHistory::loadFromDisk",
+      "from": "src/pixflow/clipboard/ClipboardHistory.cpp",
+      "to": "src/pixflow/clipboard/ClipboardHistoryStorage.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "ClipboardHistory::populateSampleDataIfEmpty",
+      "from": "src/pixflow/clipboard/ClipboardHistory.cpp",
+      "to": "src/pixflow/clipboard/ClipboardHistoryStorage.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "VectorIcons::getSvgTemplate",
+      "from": "src/app/VectorIcons.cpp",
+      "to": "src/app/VectorIconTemplates.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "testNodeLayoutGeometry",
+      "from": "tests/InNodeTextEditorTests.cpp",
+      "to": "tests/InNodeTextGeometryTests.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "testCanvasTextDocumentMetrics",
+      "from": "tests/InNodeTextEditorTests.cpp",
+      "to": "tests/InNodeTextGeometryTests.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "testCanvasTextControllerInteraction",
+      "from": "tests/InNodeTextEditorTests.cpp",
+      "to": "tests/InNodeTextInteractionTests.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "testSceneReplacementAndIME",
+      "from": "tests/InNodeTextEditorTests.cpp",
+      "to": "tests/InNodeTextInteractionTests.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "testGeminiChatEditorAndState",
+      "from": "tests/InNodeTextEditorTests.cpp",
+      "to": "tests/InNodeFamilyEditingTests.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "testTextProcessingNodesEditorAndState",
+      "from": "tests/InNodeTextEditorTests.cpp",
+      "to": "tests/InNodeFamilyEditingTests.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "testSequenceNodesEditorAndState",
+      "from": "tests/InNodeTextEditorTests.cpp",
+      "to": "tests/InNodeFamilyEditingTests.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "paintThreeDViewer",
+      "from": "src/rendering/nodes/ThreeDNodePainter.cpp",
+      "to": "src/rendering/nodes/ThreeDViewerNodePainter.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "GlbMesh::computeNormalsAndBounds",
+      "from": "src/services/GlbModelLoader.cpp",
+      "to": "src/services/GlbMeshPrimitives.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "GlbModelLoader::createCubeMesh",
+      "from": "src/services/GlbModelLoader.cpp",
+      "to": "src/services/GlbMeshPrimitives.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "GlbModelLoader::createGemMesh",
+      "from": "src/services/GlbModelLoader.cpp",
+      "to": "src/services/GlbMeshPrimitives.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "GlbModelLoader::parseGlb",
+      "from": "src/services/GlbModelLoader.cpp",
+      "to": "src/services/GlbMeshParser.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "GlbModelLoader::renderMesh",
+      "from": "src/services/GlbModelLoader.cpp",
+      "to": "src/services/GlbMeshPreview.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::GraphExecutionEngine::instance",
+      "from": "tests/GraphExecutionContractTests.cpp",
+      "to": "tests/ImageGraphLifecycleContracts.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::GraphExecutionEngine::instance",
+      "from": "tests/GraphExecutionContractTests.cpp",
+      "to": "tests/ImageGraphLifecycleContracts.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::GraphExecutionEngine::instance",
+      "from": "tests/GraphExecutionContractTests.cpp",
+      "to": "tests/ImageGraphLifecycleContracts.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::GraphExecutionEngine::instance",
+      "from": "tests/GraphExecutionContractTests.cpp",
+      "to": "tests/ImageGraphLifecycleContracts.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::ImageExecutionService::instance",
+      "from": "tests/GraphExecutionContractTests.cpp",
+      "to": "tests/ImageGraphLifecycleContracts.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::GraphExecutionEngine::instance",
+      "from": "tests/GraphExecutionContractTests.cpp",
+      "to": "tests/ImageGraphLifecycleContracts.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::ImageExecutionService::instance",
+      "from": "tests/GraphExecutionContractTests.cpp",
+      "to": "tests/ImageGraphLifecycleContracts.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::GraphExecutionEngine::instance",
+      "from": "tests/GraphExecutionContractTests.cpp",
+      "to": "tests/ImageGraphLifecycleContracts.cpp",
+      "bodyEquivalent": true
+    },
+    {
+      "name": "Services::GraphExecutionEngine::instance",
+      "from": "tests/GraphExecutionContractTests.cpp",
+      "to": "tests/ImageGraphLifecycleContracts.cpp",
+      "bodyEquivalent": true
+    }
+  ],
+  "changed": [
+    {
+      "name": "MainWindow::verifyNativeWorkspace",
+      "from": "src/app/MainWindowWorkspace.cpp",
+      "to": [
+        "src/app/NativeWorkspaceSmoke.cpp"
+      ]
+    },
+    {
+      "name": "MainWindow::setupTopBar",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": [
+        "src/pixflow/ui/MainWindowHeader.cpp"
+      ]
+    },
+    {
+      "name": "MainWindow::setupLeftToolbar",
+      "from": "src/pixflow/ui/MainWindow.cpp",
+      "to": [
+        "src/pixflow/ui/MainWindowToolbar.cpp"
+      ]
+    },
+    {
+      "name": "CanvasWidget::mouseMoveEvent",
+      "from": "src/canvas/CanvasPointerMove.cpp",
+      "to": [
+        "src/pixflow/canvas/CanvasWidget.cpp",
+        "src/canvas/CanvasPointerMove.cpp"
+      ]
+    },
+    {
+      "name": "CanvasWidget::mousePressEvent",
+      "from": "src/canvas/CanvasPointerPress.cpp",
+      "to": [
+        "src/pixflow/canvas/CanvasWidget.cpp",
+        "src/canvas/CanvasPointerPress.cpp"
+      ]
+    },
+    {
+      "name": "CanvasWidget::keyPressEvent",
+      "from": "src/canvas/CanvasKeyboard.cpp",
+      "to": [
+        "src/pixflow/canvas/CanvasWidget.cpp",
+        "src/canvas/CanvasKeyboard.cpp"
+      ]
+    },
+    {
+      "name": "MainWindow::setupUI",
+      "from": "src/app/MainWindowUi.cpp",
+      "to": [
+        "src/app/MainWindowUi.cpp"
+      ]
+    },
+    {
+      "name": "SettingsDialog::saveSettings",
+      "from": "src/app/SettingsDialog.cpp",
+      "to": [
+        "src/app/SettingsPersistence.cpp"
+      ]
+    },
+    {
+      "name": "CanvasWidget::handleImageEditorBodyPress",
+      "from": "src/canvas/CanvasImageEditorActions.cpp",
+      "to": [
+        "src/canvas/CanvasEditorControlPress.cpp"
+      ]
+    },
+    {
+      "name": "CanvasWidget::handleImageInputBodyPress",
+      "from": "src/canvas/CanvasImageInputActions.cpp",
+      "to": [
+        "src/canvas/CanvasImageInputActions.cpp"
+      ]
+    },
+    {
+      "name": "paintImageInput",
+      "from": "src/rendering/nodes/ImageInputNodePainter.cpp",
+      "to": [
+        "src/rendering/nodes/ImageInputNodePainter.cpp"
+      ]
+    },
+    {
+      "name": "CanvasWidget::handleBatchPrepareMousePress",
+      "from": "src/canvas/CanvasBatchActions.cpp",
+      "to": [
+        "src/canvas/CanvasBatchActions.cpp"
+      ]
+    },
+    {
+      "name": "ShaderManager::initialize",
+      "from": "src/rendering/ShaderManager.cpp",
+      "to": [
+        "src/rendering/ShaderManager.cpp"
+      ]
+    },
+    {
+      "name": "paintThreeDGenerator",
+      "from": "src/rendering/nodes/ThreeDNodePainter.cpp",
+      "to": [
+        "src/rendering/nodes/ThreeDNodePainter.cpp"
+      ]
+    },
+    {
+      "name": "paintImageEditor",
+      "from": "src/rendering/nodes/ImageEditorNodePainter.cpp",
+      "to": [
+        "src/rendering/nodes/ImageEditorNodePainter.cpp"
+      ]
+    },
+    {
+      "name": "NodeUiRenderer::getNodeTexture",
+      "from": "src/rendering/NodeUiRenderer.cpp",
+      "to": [
+        "src/rendering/NodeUiRenderer.cpp"
+      ]
+    },
+    {
+      "name": "paintImageSequenceGenerator",
+      "from": "src/rendering/nodes/SequenceNodePainter.cpp",
+      "to": [
+        "src/rendering/nodes/SequenceNodePainter.cpp"
+      ]
+    },
+    {
+      "name": "paintComfyWorkflow",
+      "from": "src/rendering/nodes/ComfyNodePainter.cpp",
+      "to": [
+        "src/rendering/nodes/ComfyNodePainter.cpp"
+      ]
+    }
+  ]
+}

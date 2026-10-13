@@ -4,6 +4,7 @@
 #include "UnifiedMenuStyle.h"
 #include "ShortcutRegistry.h"
 #include "MainWindow.h"
+#include "MainWindowUiTypes.h"
 #include "ImageEditorModal.h"
 #include "ImageEditorSettingsDialog.h"
 #include "../rendering/NodeUiRenderer.h"

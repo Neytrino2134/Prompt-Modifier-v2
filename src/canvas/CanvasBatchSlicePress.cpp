@@ -7,9 +7,7 @@ bool CanvasWidget::handleBatchSlicePress(const std::shared_ptr<Canvas::NodeEntit
                                          float localY, QMouseEvent *event,
                                          BatchPreparePressContext &context) {
     auto &state = context.state;
-    const float nw = context.nw, nh = context.nh, contentY = context.contentY, topBarH = context.topBarH,
-                contentW = context.contentW;
-    const float colGap = context.colGap, colY = context.colY, colH = context.colH, colW = context.colW;
+    const float colGap = context.colGap, colY = context.colY, colW = context.colW;
     const float col1X = 10.0f;
     // ---- Column 2: Slice ----
     float col2X = col1X + colW + colGap;

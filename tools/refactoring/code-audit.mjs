@@ -11,7 +11,7 @@ export function maskCpp(source) {
 
 export function functionsIn(source) {
   const masked = maskCpp(source);
-  const pattern = /^[ \t]*(?:[\w:<>,~*& \t]+[ \t]+)?((?:\w+::)+~?\w+|(?:paint|test)\w+)\s*\(/gm;
+  const pattern = /^[ \t]*(?:[\w:<>,~*& \t]+[ \t*&]+)?((?:\w+::)+~?\w+|(?:paint|test)\w+)\s*\(/gm;
   const functions = [];
   for (const match of masked.matchAll(pattern)) {
     let cursor = match.index + match[0].length;

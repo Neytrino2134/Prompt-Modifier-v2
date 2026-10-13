@@ -10,8 +10,6 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
                                               float localX, float localY, QMouseEvent *event,
                                               const Canvas::Point2D &worldPos) {
     const Canvas::ImageEditorLayout layout(*hitNode);
-    const float leftW = layout.leftW, leftX = layout.leftX, rightX = layout.rightX, rightW = layout.rightW;
-    const float contentY = layout.contentY;
     const int control = layout.controlAt(QPointF(localX, localY), hitNode->isSequenceMode());
     if (control >= 0) {
         if (control == 0)

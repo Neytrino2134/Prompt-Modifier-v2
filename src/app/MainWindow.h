@@ -5,17 +5,24 @@
 #include <QTemporaryDir>
 #include <QMenuBar>
 #include <QLabel>
-#include "../canvas/CanvasWidget.h"
-#include "LeftToolsPanel.h"
-#include "BottomNodeDock.h"
-#include "ViewControlsBar.h"
-#include "AppHeader.h"
-#include "QuickSearchOverlay.h"
-#include "BottomMediaDock.h"
-#include "DebugConsolePanel.h"
-#include "TrayManager.h"
+#include <QTimer>
+#include <QHashFunctions>
+#include <memory>
+#include <unordered_map>
+
+namespace Canvas {
+class NodeEntity;
+}
 
 namespace UI {
+class CanvasWidget;
+class LeftToolsPanel;
+class BottomNodeDock;
+class ViewControlsBar;
+class AppHeader;
+class QuickSearchOverlay;
+class BottomMediaDock;
+class DebugConsolePanel;
 class ImageEditorModal;
 class NotificationCenter;
 class GenerationPanel;
@@ -32,6 +39,7 @@ class CaptureOverlayWidget;
 }
 
 namespace App {
+class TrayManager;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT

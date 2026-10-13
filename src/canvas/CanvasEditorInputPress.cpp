@@ -9,8 +9,7 @@ namespace UI {
 bool CanvasWidget::handleEditorInputPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode, float localX,
                                           float localY, QMouseEvent *event, const Canvas::Point2D &worldPos) {
     const Canvas::ImageEditorLayout layout(*hitNode);
-    const float leftW = layout.leftW, leftX = layout.leftX, rightX = layout.rightX, rightW = layout.rightW,
-                contentY = layout.contentY;
+    const float leftW = layout.leftW, leftX = layout.leftX, contentY = layout.contentY;
     // ==========================================
     // 1. LEFT PANE INTERACTIONS
     // ==========================================

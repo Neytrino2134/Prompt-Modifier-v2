@@ -7,8 +7,7 @@ bool CanvasWidget::handleImageInputPreviewPress(const std::shared_ptr<Canvas::No
                                                 float localX, float localY, QMouseEvent *event,
                                                 const Canvas::Point2D &worldPos) {
     Canvas::ImageInputLayout layout(*hitNode);
-    const int curMode = hitNode->getImageInputMode(), rows = hitNode->getGridRows(),
-              cols = hitNode->getGridCols();
+    const int curMode = hitNode->getImageInputMode();
     const QPointF pt(localX, localY);
     // 5. Central Image Box & Interactive Live Crop Dragging
     QRectF dropZone = layout.dropZone();

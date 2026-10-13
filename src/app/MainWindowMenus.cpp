@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "MainWindowUiTypes.h"
 #include "ImageEditorSettingsDialog.h"
 #include "../rendering/NodeUiRenderer.h"
 #include "../canvas/EditorCanvasPaging.h"
@@ -179,7 +180,7 @@ void MainWindow::createMenus() {
 
     // View Menu
     QMenu *viewMenu = mb->addMenu("&View");
-    auto* glassTestAction = viewMenu->addAction(QString::fromUtf8("Тестовая стеклянная панель"));
+    auto *glassTestAction = viewMenu->addAction(QString::fromUtf8("Тестовая стеклянная панель"));
     glassTestAction->setCheckable(true);
     glassTestAction->setChecked(m_canvasWidget->isGlassTestPanelVisible());
     connect(glassTestAction, &QAction::toggled, m_canvasWidget, &UI::CanvasWidget::setGlassTestPanelVisible);
@@ -204,17 +205,9 @@ void MainWindow::createMenus() {
         },
         QKeySequence(Qt::Key_F2));
     viewMenu->addAction(
-        "⏳ &Task Queue...",
-        [this]() {
-            toggleGenerationPanel(false);
-        },
-        QKeySequence("Ctrl+T"));
+        "⏳ &Task Queue...", [this]() { toggleGenerationPanel(false); }, QKeySequence("Ctrl+T"));
     viewMenu->addAction(
-        "🕒 &Generation History...",
-        [this]() {
-            toggleGenerationPanel(true);
-        },
-        QKeySequence("Ctrl+H"));
+        "🕒 &Generation History...", [this]() { toggleGenerationPanel(true); }, QKeySequence("Ctrl+H"));
     viewMenu->addAction(
         "💡 &Preset & Prompt Catalog...",
         [this]() {

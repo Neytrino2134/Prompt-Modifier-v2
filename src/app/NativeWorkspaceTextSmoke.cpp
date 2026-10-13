@@ -17,6 +17,7 @@
 #include "HeaderActionRow.h"
 #include "services/StoragePaths.h"
 #include "MainWindow.h"
+#include "MainWindowUiTypes.h"
 #include "NotificationCenter.h"
 #include "ImageEditorModal.h"
 #include "ImageEditorSettingsDialog.h"

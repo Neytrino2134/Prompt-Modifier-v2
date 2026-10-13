@@ -29,9 +29,11 @@ void testNodeFingerprint() {
         QElapsedTimer timer;
         timer.start();
         size_t accumulator = 0;
-        for (int iteration = 0; iteration < 5000; ++iteration)
+        for (int iteration = 0; iteration < 5000; ++iteration) {
+            node->setHoveredHeaderButton(iteration % 13);
             accumulator ^= reference ? BenchmarkReference::legacyContentHash(*node, nullptr)
                                      : Rendering::computeContentHash(*node, nullptr);
+        }
         std::cout << "Node fingerprint " << (reference ? "legacy string" : "component hash") << ": "
                   << timer.nsecsElapsed() / 5000000.0 << " us/call, checksum=" << accumulator << "\n";
     }

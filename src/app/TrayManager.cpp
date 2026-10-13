@@ -1,6 +1,7 @@
 #include "TrayManager.h"
 #include <QSignalBlocker>
 #include "MainWindow.h"
+#include "MainWindowUiTypes.h"
 
 #include <QApplication>
 #include <QSettings>
@@ -16,9 +17,8 @@
 
 namespace App {
 
-TrayManager::TrayManager(MainWindow* mainWindow, QObject* parent)
-    : QObject(parent)
-    , m_mainWindow(mainWindow) {
+TrayManager::TrayManager(MainWindow *mainWindow, QObject *parent)
+    : QObject(parent), m_mainWindow(mainWindow) {
     loadSettings();
 
     if (QSystemTrayIcon::isSystemTrayAvailable()) {
@@ -47,10 +47,8 @@ TrayManager::TrayManager(MainWindow* mainWindow, QObject* parent)
 
         createMenu();
 
-        connect(m_trayIcon.get(), &QSystemTrayIcon::activated,
-                this, &TrayManager::onTrayActivated);
-        connect(m_trayMenu, &QMenu::aboutToShow,
-                this, &TrayManager::onAboutToShowMenu);
+        connect(m_trayIcon.get(), &QSystemTrayIcon::activated, this, &TrayManager::onTrayActivated);
+        connect(m_trayMenu, &QMenu::aboutToShow, this, &TrayManager::onAboutToShowMenu);
 
         m_trayIcon->show();
     }
@@ -72,15 +70,16 @@ void TrayManager::hideTrayIcon() {
     }
 }
 
-void TrayManager::showMessage(const QString& title, const QString& message,
-                             QSystemTrayIcon::MessageIcon icon, int msecs) {
+void TrayManager::showMessage(const QString &title, const QString &message, QSystemTrayIcon::MessageIcon icon,
+                              int msecs) {
     if (m_trayIcon && m_trayIcon->isVisible()) {
         m_trayIcon->showMessage(title, message, icon, msecs);
     }
 }
 
-void TrayManager::updateTooltip(const QString& extraStatus) {
-    if (!m_trayIcon) return;
+void TrayManager::updateTooltip(const QString &extraStatus) {
+    if (!m_trayIcon)
+        return;
     QString tip = "Prompt Modifier — Нейросетевой редактор промптов";
     if (!extraStatus.isEmpty()) {
         tip += "\n" + extraStatus;
@@ -91,23 +90,33 @@ void TrayManager::updateTooltip(const QString& extraStatus) {
 void TrayManager::loadSettings() {
     QSettings s("PromptModifier2", "PromptModifierApp");
     QString closeStr = s.value("tray/close_action", "ask").toString();
-    if (closeStr == "tray") m_settings.closeAction = CloseAction::Tray;
-    else if (closeStr == "quit") m_settings.closeAction = CloseAction::Quit;
-    else m_settings.closeAction = CloseAction::Ask;
+    if (closeStr == "tray")
+        m_settings.closeAction = CloseAction::Tray;
+    else if (closeStr == "quit")
+        m_settings.closeAction = CloseAction::Quit;
+    else
+        m_settings.closeAction = CloseAction::Ask;
 
     QString minStr = s.value("tray/minimize_action", "taskbar").toString();
-    if (minStr == "tray") m_settings.minimizeAction = MinimizeAction::Tray;
-    else m_settings.minimizeAction = MinimizeAction::Taskbar;
+    if (minStr == "tray")
+        m_settings.minimizeAction = MinimizeAction::Tray;
+    else
+        m_settings.minimizeAction = MinimizeAction::Taskbar;
 
-    m_settings.minimizeToTrayOnClose = s.value("tray/minimize_to_tray_on_close", m_settings.closeAction == CloseAction::Tray).toBool();
-    m_settings.minimizeToTrayOnMinimize = s.value("tray/minimize_to_tray_on_minimize", m_settings.minimizeAction == MinimizeAction::Tray).toBool();
+    m_settings.minimizeToTrayOnClose =
+        s.value("tray/minimize_to_tray_on_close", m_settings.closeAction == CloseAction::Tray).toBool();
+    m_settings.minimizeToTrayOnMinimize =
+        s.value("tray/minimize_to_tray_on_minimize", m_settings.minimizeAction == MinimizeAction::Tray)
+            .toBool();
 }
 
 void TrayManager::saveSettings() {
     QSettings s("PromptModifier2", "PromptModifierApp");
     QString closeStr = "ask";
-    if (m_settings.closeAction == CloseAction::Tray) closeStr = "tray";
-    else if (m_settings.closeAction == CloseAction::Quit) closeStr = "quit";
+    if (m_settings.closeAction == CloseAction::Tray)
+        closeStr = "tray";
+    else if (m_settings.closeAction == CloseAction::Quit)
+        closeStr = "quit";
 
     QString minStr = (m_settings.minimizeAction == MinimizeAction::Tray) ? "tray" : "taskbar";
 
@@ -117,7 +126,7 @@ void TrayManager::saveSettings() {
     s.setValue("tray/minimize_to_tray_on_minimize", m_settings.minimizeToTrayOnMinimize);
 }
 
-void TrayManager::setSettings(const TraySettings& settings) {
+void TrayManager::setSettings(const TraySettings &settings) {
     m_settings = settings;
     saveSettings();
     syncMenuStates();
@@ -126,35 +135,33 @@ void TrayManager::setSettings(const TraySettings& settings) {
 
 void TrayManager::createMenu() {
     m_trayMenu = new QMenu();
-    m_trayMenu->setStyleSheet(
-        "QMenu {"
-        "  background-color: #111827;"
-        "  color: #e2e8f0;"
-        "  border: 1px solid #28374d;"
-        "  padding: 6px 4px;"
-        "  font-size: 12px;"
-        "  border-radius: 8px;"
-        "}"
-        "QMenu::item {"
-        "  padding: 6px 24px 6px 12px;"
-        "  border-radius: 4px;"
-        "  margin: 1px 2px;"
-        "}"
-        "QMenu::item:selected {"
-        "  background-color: #0284c7;"
-        "  color: #ffffff;"
-        "}"
-        "QMenu::item:disabled {"
-        "  color: #94a3b8;"
-        "  font-weight: bold;"
-        "  padding-left: 12px;"
-        "}"
-        "QMenu::separator {"
-        "  height: 1px;"
-        "  background: rgba(255, 255, 255, 0.12);"
-        "  margin: 4px 2px;"
-        "}"
-    );
+    m_trayMenu->setStyleSheet("QMenu {"
+                              "  background-color: #111827;"
+                              "  color: #e2e8f0;"
+                              "  border: 1px solid #28374d;"
+                              "  padding: 6px 4px;"
+                              "  font-size: 12px;"
+                              "  border-radius: 8px;"
+                              "}"
+                              "QMenu::item {"
+                              "  padding: 6px 24px 6px 12px;"
+                              "  border-radius: 4px;"
+                              "  margin: 1px 2px;"
+                              "}"
+                              "QMenu::item:selected {"
+                              "  background-color: #0284c7;"
+                              "  color: #ffffff;"
+                              "}"
+                              "QMenu::item:disabled {"
+                              "  color: #94a3b8;"
+                              "  font-weight: bold;"
+                              "  padding-left: 12px;"
+                              "}"
+                              "QMenu::separator {"
+                              "  height: 1px;"
+                              "  background: rgba(255, 255, 255, 0.12);"
+                              "  margin: 4px 2px;"
+                              "}");
 
     createActions();
     m_trayIcon->setContextMenu(m_trayMenu);
@@ -167,15 +174,18 @@ void TrayManager::createActions() {
     m_trayMenu->addSeparator();
 
     // Toggle visibility action
-    m_toggleVisibilityAction = m_trayMenu->addAction("Показать Prompt Modifier", this, &TrayManager::toggleWindowVisibility);
+    m_toggleVisibilityAction =
+        m_trayMenu->addAction("Показать Prompt Modifier", this, &TrayManager::toggleWindowVisibility);
 
-    auto* screenshot=m_trayMenu->addAction("Скриншот области (Ctrl + Print Screen)");
+    auto *screenshot = m_trayMenu->addAction("Скриншот области (Ctrl + Print Screen)");
     screenshot->setObjectName("trayScreenCapture");
     screenshot->setParent(this);
-    connect(screenshot,&QAction::triggered,this,&TrayManager::screenCaptureRequested);
+    connect(screenshot, &QAction::triggered, this, &TrayManager::screenCaptureRequested);
 
-    auto* hub=m_trayMenu->addAction("HUB буфера обмена (Alt + Shift + V)");hub->setObjectName("trayClipboardHub");hub->setParent(this);
-    connect(hub,&QAction::triggered,this,&TrayManager::clipboardHubRequested);
+    auto *hub = m_trayMenu->addAction("HUB буфера обмена (Alt + Shift + V)");
+    hub->setObjectName("trayClipboardHub");
+    hub->setParent(this);
+    connect(hub, &QAction::triggered, this, &TrayManager::clipboardHubRequested);
 
     // Maximize action
     m_maximizeAction = m_trayMenu->addAction("Развернуть на весь экран", [this]() {
@@ -213,7 +223,8 @@ void TrayManager::createActions() {
     });
 
     m_openAutosaveAction = m_quickActionsMenu->addAction("📁 Открыть папку автосохранений", [this]() {
-        QString autoDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/PromptModifier2/Autosave";
+        QString autoDir =
+            QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/PromptModifier2/Autosave";
         QDir().mkpath(autoDir);
         QDesktopServices::openUrl(QUrl::fromLocalFile(autoDir));
     });
@@ -325,27 +336,33 @@ void TrayManager::createActions() {
     m_trayMenu->addSeparator();
 
     // Exit Action
-    m_exitAction = m_trayMenu->addAction("💾 Сохранить и выйти", [this]() {
-        emit saveAndExitRequested();
-    });
+    m_exitAction = m_trayMenu->addAction("💾 Сохранить и выйти", [this]() { emit saveAndExitRequested(); });
 
     syncMenuStates();
 }
 
 void TrayManager::syncMenuStates() {
-    if (m_closeAskAction) m_closeAskAction->setChecked(m_settings.closeAction == CloseAction::Ask);
-    if (m_closeTrayAction) m_closeTrayAction->setChecked(m_settings.closeAction == CloseAction::Tray);
-    if (m_closeQuitAction) m_closeQuitAction->setChecked(m_settings.closeAction == CloseAction::Quit);
+    if (m_closeAskAction)
+        m_closeAskAction->setChecked(m_settings.closeAction == CloseAction::Ask);
+    if (m_closeTrayAction)
+        m_closeTrayAction->setChecked(m_settings.closeAction == CloseAction::Tray);
+    if (m_closeQuitAction)
+        m_closeQuitAction->setChecked(m_settings.closeAction == CloseAction::Quit);
 
-    if (m_minTaskbarAction) m_minTaskbarAction->setChecked(m_settings.minimizeAction == MinimizeAction::Taskbar);
-    if (m_minTrayAction) m_minTrayAction->setChecked(m_settings.minimizeAction == MinimizeAction::Tray);
+    if (m_minTaskbarAction)
+        m_minTaskbarAction->setChecked(m_settings.minimizeAction == MinimizeAction::Taskbar);
+    if (m_minTrayAction)
+        m_minTrayAction->setChecked(m_settings.minimizeAction == MinimizeAction::Tray);
 
-    if (m_minimizeOnCloseCheckAction) m_minimizeOnCloseCheckAction->setChecked(m_settings.minimizeToTrayOnClose);
-    if (m_minimizeOnMinimizeCheckAction) m_minimizeOnMinimizeCheckAction->setChecked(m_settings.minimizeToTrayOnMinimize);
+    if (m_minimizeOnCloseCheckAction)
+        m_minimizeOnCloseCheckAction->setChecked(m_settings.minimizeToTrayOnClose);
+    if (m_minimizeOnMinimizeCheckAction)
+        m_minimizeOnMinimizeCheckAction->setChecked(m_settings.minimizeToTrayOnMinimize);
 }
 
 void TrayManager::onAboutToShowMenu() {
-    if (!m_mainWindow) return;
+    if (!m_mainWindow)
+        return;
 
     bool isVis = m_mainWindow->isVisible() && !m_mainWindow->isMinimized();
     if (m_toggleVisibilityAction) {
@@ -360,7 +377,10 @@ void TrayManager::onAboutToShowMenu() {
 }
 
 void TrayManager::setAlwaysOnTopState(bool pinned) {
-    if(m_alwaysOnTopAction){const QSignalBlocker block(m_alwaysOnTopAction);m_alwaysOnTopAction->setChecked(pinned);}
+    if (m_alwaysOnTopAction) {
+        const QSignalBlocker block(m_alwaysOnTopAction);
+        m_alwaysOnTopAction->setChecked(pinned);
+    }
 }
 
 void TrayManager::onTrayActivated(QSystemTrayIcon::ActivationReason reason) {
@@ -372,7 +392,8 @@ void TrayManager::onTrayActivated(QSystemTrayIcon::ActivationReason reason) {
 }
 
 void TrayManager::toggleWindowVisibility() {
-    if (!m_mainWindow) return;
+    if (!m_mainWindow)
+        return;
 
     if (m_mainWindow->isVisible() && !m_mainWindow->isMinimized()) {
         m_mainWindow->hide();
@@ -382,7 +403,8 @@ void TrayManager::toggleWindowVisibility() {
 }
 
 void TrayManager::bringWindowToFront() {
-    if (!m_mainWindow) return;
+    if (!m_mainWindow)
+        return;
 
     if (m_mainWindow->isMinimized()) {
         m_mainWindow->showNormal();
@@ -413,12 +435,12 @@ bool TrayManager::handleCloseEvent() {
     msgBox.setInformativeText("Вы можете свернуть окно в трей или полностью закрыть приложение.");
     msgBox.setIcon(QMessageBox::Question);
 
-    QPushButton* trayBtn = msgBox.addButton("Свернуть в трей", QMessageBox::AcceptRole);
-    QPushButton* quitBtn = msgBox.addButton("Закрыть приложение", QMessageBox::DestructiveRole);
-    QPushButton* cancelBtn = msgBox.addButton("Отмена", QMessageBox::RejectRole);
+    QPushButton *trayBtn = msgBox.addButton("Свернуть в трей", QMessageBox::AcceptRole);
+    QPushButton *quitBtn = msgBox.addButton("Закрыть приложение", QMessageBox::DestructiveRole);
+    QPushButton *cancelBtn = msgBox.addButton("Отмена", QMessageBox::RejectRole);
     msgBox.setDefaultButton(trayBtn);
 
-    QCheckBox* rememberCheck = new QCheckBox("Запомнить мой выбор", &msgBox);
+    QCheckBox *rememberCheck = new QCheckBox("Запомнить мой выбор", &msgBox);
     msgBox.setCheckBox(rememberCheck);
 
     msgBox.setStyleSheet(
@@ -430,8 +452,7 @@ bool TrayManager::handleCloseEvent() {
         "  border-radius: 6px; padding: 6px 14px; font-weight: 500;"
         "}"
         "QPushButton:hover { background-color: #0284c7; color: #ffffff; border-color: transparent; }"
-        "QPushButton:pressed { background-color: #0369a1; }"
-    );
+        "QPushButton:pressed { background-color: #0369a1; }");
 
     msgBox.exec();
 

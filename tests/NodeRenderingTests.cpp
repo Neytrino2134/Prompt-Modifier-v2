@@ -19,6 +19,7 @@
 #include <QPainter>
 #include <QTemporaryDir>
 #include <QElapsedTimer>
+#include <QSettings>
 #include "services/PreviewImageCache.h"
 #include <iostream>
 #include <stdexcept>

@@ -1,5 +1,6 @@
 #include "services/StoragePaths.h"
 #include "MainWindow.h"
+#include "MainWindowUiTypes.h"
 #include "ImageEditorSettingsDialog.h"
 #include "../rendering/NodeUiRenderer.h"
 #include "../canvas/EditorCanvasPaging.h"
@@ -123,11 +124,13 @@ void MainWindow::onShowHelp() {
 }
 
 void MainWindow::onExportCanvasImage() {
-    QString path = QFileDialog::getSaveFileName(this, "Export Canvas to High-Res Image", QDir(Services::StoragePaths::directory(Services::StoragePaths::Category::Images)).filePath("canvas_export.png"),
-                                                "PNG Image (*.png);;JPEG Image (*.jpg *.jpeg)");
+    QString path = QFileDialog::getSaveFileName(
+        this, "Export Canvas to High-Res Image",
+        QDir(Services::StoragePaths::directory(Services::StoragePaths::Category::Images))
+            .filePath("canvas_export.png"),
+        "PNG Image (*.png);;JPEG Image (*.jpg *.jpeg)");
     if (!path.isEmpty()) {
         m_canvasWidget->exportCanvasToImage(path);
-
     }
 }
 

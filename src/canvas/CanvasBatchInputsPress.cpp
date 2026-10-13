@@ -7,9 +7,7 @@ bool CanvasWidget::handleBatchInputsPress(const std::shared_ptr<Canvas::NodeEnti
                                           float localY, QMouseEvent *event,
                                           BatchPreparePressContext &context) {
     auto &state = context.state;
-    const float nw = context.nw, nh = context.nh, contentY = context.contentY, topBarH = context.topBarH,
-                contentW = context.contentW;
-    const float colGap = context.colGap, colY = context.colY, colH = context.colH, colW = context.colW;
+    const float colY = context.colY, colW = context.colW;
     // ---- Column 1: Inputs ----
     float col1X = 10.0f;
     float c1BodyY = colY + 28.0f;

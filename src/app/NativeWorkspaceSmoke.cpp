@@ -17,6 +17,7 @@
 #include "HeaderActionRow.h"
 #include "services/StoragePaths.h"
 #include "MainWindow.h"
+#include "MainWindowUiTypes.h"
 #include "NotificationCenter.h"
 #include "ImageEditorModal.h"
 #include "ImageEditorSettingsDialog.h"
@@ -93,8 +94,13 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         return fail("Direct3D 11 initialization failed.");
     if (!m_canvasWidget->verifyUndoRedoInteractions(error))
         return false;
-    if (qEnvironmentVariableIsSet("PM_RESIZE_BENCHMARK") && !m_canvasWidget->verifyResizePerformance(error))
+    const bool benchmarkOnly = QCoreApplication::arguments().contains("--resize-benchmark-only");
+    if ((benchmarkOnly || qEnvironmentVariableIsSet("PM_RESIZE_BENCHMARK")) &&
+        !m_canvasWidget->verifyResizePerformance(error))
         return false;
+    // Normal workspace smoke still executes all desktop/clipboard stages.
+    if (benchmarkOnly)
+        return true;
     struct RestoreNotifications {
         bool enabled = UI::NotificationPreferences::enabled();
         int duration = UI::NotificationPreferences::seconds();

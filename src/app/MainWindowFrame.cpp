@@ -2,6 +2,7 @@
 #include "GenerationPanels.h"
 #include "NotificationCenter.h"
 #include "MainWindow.h"
+#include "MainWindowUiTypes.h"
 #include "WindowPin.h"
 #include "ImageEditorSettingsDialog.h"
 #include "../rendering/NodeUiRenderer.h"
@@ -66,12 +67,19 @@ void MainWindow::toggleFullScreenMode() {
 }
 
 void MainWindow::toggleGenerationPanel(bool history) {
-    auto* selected=history?m_historyPanel:m_taskPanel;
-    auto* other=history?m_taskPanel:m_historyPanel;
-    if(!selected)return;
-    if(selected->isVisible())selected->hide();
-    else {other->hide();selected->refresh();selected->show();selected->raise();}
-    m_appHeader->setGenerationPanelState(m_historyPanel->isVisible(),m_taskPanel->isVisible());
+    auto *selected = history ? m_historyPanel : m_taskPanel;
+    auto *other = history ? m_taskPanel : m_historyPanel;
+    if (!selected)
+        return;
+    if (selected->isVisible())
+        selected->hide();
+    else {
+        other->hide();
+        selected->refresh();
+        selected->show();
+        selected->raise();
+    }
+    m_appHeader->setGenerationPanelState(m_historyPanel->isVisible(), m_taskPanel->isVisible());
     repositionOverlayPanels();
 }
 
@@ -175,13 +183,16 @@ void MainWindow::repositionOverlayPanels() {
         m_debugConsolePanel->setGeometry(consoleX, consoleY, consoleW, consoleH);
         m_debugConsolePanel->raise();
     }
-    for(auto* panel:{m_historyPanel,m_taskPanel})if(panel) {
-        const int panelWidth=qMin(400,qMax(320,winW-32));
-        panel->setGeometry(m_canvasWidget->width()-panelWidth-8,topOffset+8,panelWidth,qMax(100,m_canvasWidget->height()-topOffset-16));
-        if(panel->isVisible())panel->raise();
-    }
-    if (m_notifications) m_notifications->setTopOffset(topOffset + 16);
-
+    for (auto *panel : {m_historyPanel, m_taskPanel})
+        if (panel) {
+            const int panelWidth = qMin(400, qMax(320, winW - 32));
+            panel->setGeometry(m_canvasWidget->width() - panelWidth - 8, topOffset + 8, panelWidth,
+                               qMax(100, m_canvasWidget->height() - topOffset - 16));
+            if (panel->isVisible())
+                panel->raise();
+        }
+    if (m_notifications)
+        m_notifications->setTopOffset(topOffset + 16);
 }
 
 void MainWindow::resizeEvent(QResizeEvent *event) {
@@ -189,16 +200,17 @@ void MainWindow::resizeEvent(QResizeEvent *event) {
     repositionOverlayPanels();
 }
 
-bool MainWindow::isAlwaysOnTop() const {return UI::WindowPin::enabled(this);}
+bool MainWindow::isAlwaysOnTop() const { return UI::WindowPin::enabled(this); }
 void MainWindow::setAlwaysOnTop(bool pinned) {
-    UI::WindowPin::apply(this,pinned);
+    UI::WindowPin::apply(this, pinned);
     m_appHeader->setAlwaysOnTopState(isAlwaysOnTop());
-    if(m_trayManager)m_trayManager->setAlwaysOnTopState(isAlwaysOnTop());
+    if (m_trayManager)
+        m_trayManager->setAlwaysOnTopState(isAlwaysOnTop());
 }
 
 void MainWindow::showEvent(QShowEvent *event) {
     QMainWindow::showEvent(event);
-    UI::WindowPin::apply(this,isAlwaysOnTop());
+    UI::WindowPin::apply(this, isAlwaysOnTop());
     repositionOverlayPanels();
 #ifdef _WIN32
     HWND hwnd = reinterpret_cast<HWND>(winId());
@@ -236,7 +248,7 @@ void MainWindow::closeEvent(QCloseEvent *event) {
         return;
     }
     if (!saveSession()) {
-        QMessageBox::warning(this,"Session save failed",m_sessionError);
+        QMessageBox::warning(this, "Session save failed", m_sessionError);
         event->ignore();
         return;
     }
@@ -244,13 +256,15 @@ void MainWindow::closeEvent(QCloseEvent *event) {
 }
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
-    if(m_catalogModal && watched==m_catalogModal && m_bottomNodeDock) {
-        if(event->type()==QEvent::Show)m_bottomNodeDock->setCatalogVisible(true);
-        else if(event->type()==QEvent::Hide || event->type()==QEvent::Close)m_bottomNodeDock->setCatalogVisible(false);
+    if (m_catalogModal && watched == m_catalogModal && m_bottomNodeDock) {
+        if (event->type() == QEvent::Show)
+            m_bottomNodeDock->setCatalogVisible(true);
+        else if (event->type() == QEvent::Hide || event->type() == QEvent::Close)
+            m_bottomNodeDock->setCatalogVisible(false);
     }
     // This filter is installed on QApplication. Resize only this window's
     // widgets; capture overlays and independent dialogs own their mouse input.
-    auto* target = qobject_cast<QWidget*>(watched);
+    auto *target = qobject_cast<QWidget *>(watched);
     if (!target || target->window() != this)
         return QMainWindow::eventFilter(watched, event);
     if (!isMaximized() && !isFullScreen()) {
@@ -367,10 +381,17 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
 }
 
 void MainWindow::keyPressEvent(QKeyEvent *event) {
-    bool blocked=false;const auto input=QKeySequence(event->keyCombination());
-    const auto translated=UI::ShortcutRegistry::instance().translate({"Холст","App::MainWindow"},input,&blocked);
-    if(blocked){event->accept();return;}
-    QKeyEvent mapped(event->type(),translated[0].key(),translated[0].keyboardModifiers());if(translated!=input)event=&mapped;
+    bool blocked = false;
+    const auto input = QKeySequence(event->keyCombination());
+    const auto translated =
+        UI::ShortcutRegistry::instance().translate({"Холст", "App::MainWindow"}, input, &blocked);
+    if (blocked) {
+        event->accept();
+        return;
+    }
+    QKeyEvent mapped(event->type(), translated[0].key(), translated[0].keyboardModifiers());
+    if (translated != input)
+        event = &mapped;
 
     if (event->key() == Qt::Key_F12 ||
         (event->modifiers() & Qt::ControlModifier && event->key() == Qt::Key_QuoteLeft)) {
@@ -422,10 +443,14 @@ bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr
 #ifdef _WIN32
     if (eventType == "windows_generic_MSG") {
         MSG *msg = static_cast<MSG *>(message);
-        if(msg->message==WM_HOTKEY && msg->wParam==ClipboardHotkeyId){QTimer::singleShot(0,this,&MainWindow::showClipboardHub);*result=0;return true;}
+        if (msg->message == WM_HOTKEY && msg->wParam == ClipboardHotkeyId) {
+            QTimer::singleShot(0, this, &MainWindow::showClipboardHub);
+            *result = 0;
+            return true;
+        }
         if (msg->message == WM_HOTKEY && msg->wParam == CaptureHotkeyId) {
-            QTimer::singleShot(0,this,&MainWindow::startRegionScreenshot);
-            *result=0;
+            QTimer::singleShot(0, this, &MainWindow::startRegionScreenshot);
+            *result = 0;
             return true;
         }
         if (msg->message == WM_GETMINMAXINFO) {
@@ -437,8 +462,10 @@ bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr
         }
         // System title dragging converts the second click into a non-client event.
         if (msg->message == WM_NCLBUTTONDBLCLK && msg->wParam == HTCAPTION) {
-            if (isMaximized() || isFullScreen()) showNormal();
-            else showMaximized();
+            if (isMaximized() || isFullScreen())
+                showNormal();
+            else
+                showMaximized();
             *result = 0;
             return true;
         }

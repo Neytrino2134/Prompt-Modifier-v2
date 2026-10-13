@@ -10,8 +10,7 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
                                            float localY, QMouseEvent *event,
                                            const Canvas::Point2D &worldPos) {
     const Canvas::ImageEditorLayout layout(*hitNode);
-    const float leftW = layout.leftW, leftX = layout.leftX, rightX = layout.rightX, rightW = layout.rightW,
-                contentY = layout.contentY;
+    const float rightX = layout.rightX, rightW = layout.rightW, contentY = layout.contentY;
     // ==========================================
     // 2. RIGHT PANE INTERACTIONS
     // ==========================================
