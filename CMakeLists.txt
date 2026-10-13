@@ -40,12 +40,20 @@ set(CANVAS_TEXT_NODE_ACTIONS_REFACTOR_SOURCES
 
 set(CANVAS_IMAGE_EDITOR_ACTIONS_REFACTOR_SOURCES
     src/canvas/CanvasImageEditorActions.cpp
+    src/canvas/CanvasEditorControlPress.cpp
+    src/canvas/CanvasEditorInputPress.cpp
+    src/canvas/CanvasEditorOutputPress.cpp
     src/canvas/CanvasEditorExports.cpp
     src/canvas/CanvasEditorPromptActions.cpp
 )
 
 set(CANVAS_BATCH_ACTIONS_REFACTOR_SOURCES
     src/canvas/CanvasBatchActions.cpp
+    src/canvas/CanvasBatchInputsPress.cpp
+    src/canvas/CanvasBatchSlicePress.cpp
+    src/canvas/CanvasBatchViewsPress.cpp
+    src/canvas/CanvasBatchPacksPress.cpp
+    src/canvas/BatchPreparePressContext.h
     src/canvas/CanvasBatchExecution.cpp
 )
 
@@ -53,11 +61,38 @@ set(CANVAS_WIDGET_REFACTOR_SOURCES
     src/canvas/CanvasWidget.cpp
     src/canvas/CanvasWidgetSupport.h
     src/canvas/CanvasPointerPress.cpp
+    src/canvas/CanvasToolPress.cpp
+    src/canvas/CanvasConnectionPress.cpp
+    src/canvas/CanvasNodePointerPress.cpp
+    src/canvas/CanvasNodeHeaderPress.cpp
+    src/canvas/CanvasConnectionHitTest.cpp
+    src/canvas/CanvasDoubleClick.cpp
     src/canvas/CanvasPointerMove.cpp
+    src/canvas/CanvasMediaDragGesture.cpp
+    src/canvas/CanvasViewportGesture.cpp
+    src/canvas/CanvasConnectionGesture.cpp
+    src/canvas/CanvasNodeResizeGesture.cpp
+    src/canvas/CanvasNodeMoveGesture.cpp
+    src/canvas/CanvasPointerHover.cpp
     src/canvas/CanvasPointerRelease.cpp
+    src/canvas/CanvasGestureTransactions.cpp
+    src/canvas/CanvasInteractionSmoke.cpp
+    src/canvas/CanvasFocus.cpp
     src/canvas/CanvasKeyboard.cpp
+    src/canvas/CanvasControlKeys.cpp
+    src/canvas/CanvasCreationKeys.cpp
+    src/canvas/CanvasSelectionKeys.cpp
+    src/canvas/CanvasTextInput.cpp
+    src/canvas/CanvasNavigation.cpp
+    src/canvas/CanvasShortcuts.cpp
     src/canvas/CanvasNodeMenus.cpp
+    src/canvas/CanvasGenerationMenus.cpp
+    src/canvas/CanvasPromptMenus.cpp
+    src/canvas/CanvasConnectionMenus.cpp
     src/canvas/CanvasImageInputActions.cpp
+    src/canvas/CanvasImageInputNotes.cpp
+    src/canvas/CanvasImageInputSettings.cpp
+    src/canvas/CanvasImageInputPreview.cpp
     ${CANVAS_IMAGE_EDITOR_ACTIONS_REFACTOR_SOURCES}
     src/canvas/CanvasImageOutputActions.cpp
     src/canvas/CanvasChatActions.cpp

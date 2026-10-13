@@ -1,0 +1,471 @@
+#include "TextInputLayout.h"
+#include "ImageEditorLayout.h"
+#include "ImageOutputLayout.h"
+#include "ImageInputLayout.h"
+#include "CanvasWidgetSupport.h"
+#include "rendering/NodeAppearance.h"
+
+namespace UI {
+
+void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    const auto globalAnchor = [this](float worldX, float worldY) {
+        const auto screen =
+            m_camera.worldToScreen(worldX, worldY, static_cast<float>(width()), static_cast<float>(height()));
+        return mapToGlobal(QPoint(qRound(screen.x), qRound(screen.y)));
+    };
+    if (window() && !window()->isMaximized() && !window()->isFullScreen()) {
+        QPoint winLocal = window()->mapFromGlobal(event->globalPosition().toPoint());
+        const int border = 10;
+        if (winLocal.x() <= border || winLocal.x() >= window()->width() - border || winLocal.y() <= border ||
+            winLocal.y() >= window()->height() - border) {
+            m_lastMousePos = event->pos();
+            return;
+        }
+    }
+
+    // Dynamic Hover Cursor and Socket Highlights when no buttons are pressed
+    auto nearby = m_scene.queryInRect(Canvas::Rect{worldPos.x - 40.0f, worldPos.y - 40.0f, 80.0f, 80.0f});
+
+    // 1. Check Ports
+    Canvas::EntityId hitPortNodeId = 0;
+    std::string hitPortId = "";
+    for (const auto &ent : nearby) {
+        auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
+        if (node) {
+            const auto *hp = node->hitTestPort(worldPos.x, worldPos.y, 14.0f);
+            if (hp) {
+                hitPortNodeId = node->getId();
+                hitPortId = hp->id;
+                break;
+            }
+        }
+    }
+
+    if (hitPortNodeId != 0) {
+        m_hoveredNodeId = hitPortNodeId;
+        m_hoveredPortId = hitPortId;
+        setCursor(Qt::CrossCursor); // "+" cursor on socket hover
+
+        auto targetNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(hitPortNodeId));
+        if (targetNode) {
+            const auto *p = targetNode->findPort(hitPortId);
+            if (p) {
+                QString typeStr = (p->dataType == Canvas::PortDataType::Image ||
+                                   p->dataType == Canvas::PortDataType::Control)
+                                      ? "Image"
+                                      : "Text";
+                QString dirStr =
+                    (p->direction == Canvas::PortDirection::Output) ? "Output Port" : "Input Port";
+                QString hintStr = (p->direction == Canvas::PortDirection::Output)
+                                      ? "Drag to Connect"
+                                      : (p->isConnected ? "Drag to Disconnect" : "Accepts " + typeStr);
+                StyledTooltip::showTooltip(
+                    QString("%1: %2 (%3)").arg(dirStr, QString::fromStdString(p->name), typeStr),
+                    globalAnchor(targetNode->getPortWorldPosition(hitPortId).x,
+                                 targetNode->getPortWorldPosition(hitPortId).y),
+                    TooltipPlacement::Top, hintStr);
+            }
+        }
+
+        m_lastMousePos = event->pos();
+        return;
+    } else {
+        m_hoveredNodeId = 0;
+        m_hoveredPortId = "";
+    }
+
+    // 2. Check Resize Grip at Bottom-Right Corner
+    Canvas::EntityId hitResizeId = 0;
+    for (const auto &ent : nearby) {
+        auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
+        if (node && !node->isCollapsed() && node->getKind() != Canvas::NodeKind::RerouteDot) {
+            float rx = node->getBounds().x + node->getBounds().width;
+            float ry = node->getBounds().y + node->getBounds().height;
+            if (worldPos.x >= rx - 18.0f && worldPos.x <= rx + 4.0f && worldPos.y >= ry - 18.0f &&
+                worldPos.y <= ry + 4.0f) {
+                hitResizeId = node->getId();
+                break;
+            }
+        }
+    }
+
+    if (m_hoveredResizeNodeId != hitResizeId) {
+        if (m_hoveredResizeNodeId != 0) {
+            auto prevNode =
+                std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredResizeNodeId));
+            if (prevNode) {
+                prevNode->setResizeGripHovered(false);
+            }
+        }
+        m_hoveredResizeNodeId = hitResizeId;
+        if (m_hoveredResizeNodeId != 0) {
+            auto currNode =
+                std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredResizeNodeId));
+            if (currNode) {
+                currNode->setResizeGripHovered(true);
+            }
+        }
+        update();
+    }
+
+    if (hitResizeId != 0) {
+        StyledTooltip::showTooltip("Resize Node", event->globalPosition().toPoint(),
+                                   TooltipPlacement::AboveCursor, "Drag Corner");
+        setCursor(Qt::SizeFDiagCursor); // Resize diagonal cursor
+        m_lastMousePos = event->pos();
+        return;
+    }
+
+    // 3. Check Entity Hover & Header Button Hover
+    Canvas::EntityId hitHeaderNodeId = 0;
+    int hitHeaderBtn = -1;
+
+    auto hitEntity = m_scene.hitTest(worldPos.x, worldPos.y);
+    const auto hoverId = hitEntity ? hitEntity->getId() : 0;
+    const auto previousHover = property("appearanceHoverNode").toULongLong();
+    if (previousHover != hoverId) {
+        if (auto previous = m_scene.getEntity(previousHover)) {
+            previous->setHovered(false);
+            if (auto previousNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(previous))
+                previousNode->setHoveredEditorControl(-1);
+        }
+        setProperty("appearanceHoverNode", QVariant::fromValue(qulonglong(hoverId)));
+        if (hitEntity && Rendering::NodeAppearance::glowEnabled) {
+            hitEntity->setHovered(true);
+            if (auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
+                node && !node->isPinned())
+                m_scene.bringToFront(hoverId);
+        }
+        update();
+    } else if (hitEntity)
+        hitEntity->setHovered(Rendering::NodeAppearance::glowEnabled);
+    if (hitEntity) {
+        auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
+        if (node) {
+            float localX = worldPos.x - node->getBounds().x;
+            float localY = worldPos.y - node->getBounds().y;
+            float nw = node->getBounds().width;
+            float hdrH = node->getHeaderHeight();
+
+            if (node->getKind() == Canvas::NodeKind::TextInput) {
+                const int control =
+                    node->isCollapsed() ? -1 : Canvas::TextInputLayout(*node).hit(QPointF(localX, localY));
+                if (node->getHoveredEditorControl() != control) {
+                    node->setHoveredEditorControl(control);
+                    update();
+                }
+            }
+            if (node->getKind() == Canvas::NodeKind::ImageEditor) {
+                const int control = node->isCollapsed()
+                                        ? -1
+                                        : Canvas::ImageEditorLayout(*node).hoverAt(QPointF(localX, localY),
+                                                                                   node->isSequenceMode());
+                if (node->getHoveredEditorControl() != control) {
+                    node->setHoveredEditorControl(control);
+                    update();
+                }
+            } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
+                const int control = node->isCollapsed()
+                                        ? -1
+                                        : Canvas::ImageOutputLayout(*node).controlAt(QPointF(localX, localY));
+                if (node->getHoveredEditorControl() != control) {
+                    node->setHoveredEditorControl(control);
+                    update();
+                }
+            } else if (node->getKind() == Canvas::NodeKind::ImageInput) {
+                const int control = node->isCollapsed()
+                                        ? -1
+                                        : Canvas::ImageInputLayout(*node).controlAt(
+                                              QPointF(localX, localY), node->getImageInputMode());
+                if (node->getHoveredEditorControl() != control) {
+                    node->setHoveredEditorControl(control);
+                    update();
+                }
+            }
+
+            if (node->isHeaderHidden() &&
+                Canvas::NodeHeaderLayout::restoreButton().contains(localX, localY)) {
+                hitHeaderNodeId = node->getId();
+                hitHeaderBtn = 12;
+                setCursor(Qt::PointingHandCursor);
+            }
+            if (!node->isHeaderHidden() && localY <= hdrH) {
+                const Canvas::NodeHeaderLayout headerLayout(nw);
+                const int button = headerLayout.hit(localX, localY);
+                if (button >= 0) {
+                    hitHeaderNodeId = node->getId();
+                    hitHeaderBtn = button;
+                    setCursor(Qt::PointingHandCursor);
+                } else if (node->getKind() == Canvas::NodeKind::ImageEditor &&
+                           headerLayout.hasStatusPills() &&
+                           (headerLayout.statusPill(0).contains(localX, localY) ||
+                            headerLayout.statusPill(2).contains(localX, localY)))
+                    setCursor(Qt::PointingHandCursor);
+                else
+                    setCursor(Qt::ArrowCursor);
+            } else if (node->isHeaderHidden() && localY <= hdrH && hitHeaderBtn != 12) {
+                setCursor(Qt::OpenHandCursor);
+            } else if (hitHeaderBtn != 12) {
+                // Body: Buttons / Links vs Text input
+                if (node->getKind() == Canvas::NodeKind::TextInput) {
+                    const Canvas::TextInputLayout layout(*node);
+                    setCursor(layout.hit(QPointF(localX, localY)) >= 0           ? Qt::PointingHandCursor
+                              : layout.field().contains(QPointF(localX, localY)) ? Qt::IBeamCursor
+                                                                                 : Qt::ArrowCursor);
+                } else if (node->getKind() == Canvas::NodeKind::ImageEditor) {
+                    setCursor(Canvas::ImageEditorLayout(*node).prompt().contains(QPointF(localX, localY))
+                                  ? Qt::IBeamCursor
+                                  : Qt::PointingHandCursor);
+                } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
+                    const std::string path = !node->getOutputImagePath().empty() ? node->getOutputImagePath()
+                                                                                 : node->getImagePathA();
+                    const bool hasImage =
+                        !node->isGenerating() && !path.empty() && QFile::exists(QString::fromStdString(path));
+                    setCursor(Canvas::ImageOutputLayout(*node).cursorAt(QPointF(localX, localY), hasImage));
+                } else if (node->getKind() == Canvas::NodeKind::ImageViewer ||
+                           node->getKind() == Canvas::NodeKind::ImageInput) {
+                    setCursor(Qt::PointingHandCursor);
+                } else {
+                    setCursor(Qt::IBeamCursor);
+                }
+            }
+        }
+    }
+
+    // 3.5 Check Image Area & Floating Action Pill Hover
+    Canvas::EntityId hitImageNodeId = 0;
+    int hitImageBtn = -1;
+    QPoint imageButtonAnchor;
+
+    if (hitEntity) {
+        auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
+        if (node && !node->isCollapsed()) {
+            float localX = worldPos.x - node->getBounds().x;
+            float localY = worldPos.y - node->getBounds().y;
+            float nw = node->getBounds().width;
+            float nh = node->getBounds().height;
+            float hdrH = node->getHeaderHeight();
+
+            if (localY > hdrH) {
+                std::string imgPath =
+                    !node->getOutputImagePath().empty() ? node->getOutputImagePath() : node->getImagePathA();
+                if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
+                    QRectF imgBox;
+                    if (node->getKind() == Canvas::NodeKind::ImageViewer ||
+                        node->getKind() == Canvas::NodeKind::ImageInput) {
+                        imgBox = QRectF(10, hdrH + 6.0f, nw - 20.0f, nh - (hdrH + 6.0f) - 10.0f);
+                    } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
+                        imgBox = Canvas::ImageOutputLayout(*node).imageRect();
+                    }
+
+                    if (imgBox.isValid() && imgBox.contains(localX, localY)) {
+                        hitImageNodeId = node->getId();
+                        float pillW = 76.0f;
+                        float pillH = 26.0f;
+                        float pillX = imgBox.right() - pillW - 6.0f;
+                        float pillY = imgBox.top() + 6.0f;
+                        QRectF pillRect(pillX, pillY, pillW, pillH);
+
+                        if (pillRect.contains(localX, localY) &&
+                            (node->getKind() != Canvas::NodeKind::ImageOutput ||
+                             (!node->isGenerating() &&
+                              Canvas::ImageOutputLayout(*node).actionAt(QPointF(localX, localY)) >= 0))) {
+                            int bIdx = static_cast<int>((localX - (pillX + 4.0f)) / 23.0f);
+                            hitImageBtn = std::clamp(bIdx, 0, 2);
+                            imageButtonAnchor =
+                                globalAnchor(node->getBounds().x + pillX + 4.0f + hitImageBtn * 23.0f + 11.5f,
+                                             node->getBounds().y + pillY);
+                            setCursor(Qt::PointingHandCursor);
+                        } else {
+                            if (node->getKind() != Canvas::NodeKind::ImageOutput)
+                                setCursor(Qt::OpenHandCursor);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Update Hovered Image Action Bar across nodes
+    if (m_hoveredImageNodeId != hitImageNodeId || m_hoveredImageActionBtn != hitImageBtn) {
+        if (m_hoveredImageNodeId != 0) {
+            auto prevNode =
+                std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredImageNodeId));
+            if (prevNode) {
+                prevNode->setImageAreaHovered(false);
+                prevNode->setHoveredImageActionBtn(-1);
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(prevNode->getId());
+            }
+        }
+        m_hoveredImageNodeId = hitImageNodeId;
+        m_hoveredImageActionBtn = hitImageBtn;
+        if (m_hoveredImageNodeId != 0) {
+            auto currNode =
+                std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredImageNodeId));
+            if (currNode) {
+                currNode->setImageAreaHovered(true);
+                currNode->setHoveredImageActionBtn(hitImageBtn);
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(currNode->getId());
+            }
+        }
+        update();
+    }
+
+    // Update Hovered Header Button state across nodes & show StyledTooltip
+    if (m_hoveredHeaderNodeId != hitHeaderNodeId || m_hoveredHeaderButton != hitHeaderBtn) {
+        if (m_hoveredHeaderNodeId != 0) {
+            auto prevNode =
+                std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredHeaderNodeId));
+            if (prevNode) {
+                prevNode->setHoveredHeaderButton(-1);
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(prevNode->getId());
+            }
+        }
+        m_hoveredHeaderNodeId = hitHeaderNodeId;
+        m_hoveredHeaderButton = hitHeaderBtn;
+        if (m_hoveredHeaderNodeId != 0) {
+            auto currNode =
+                std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hoveredHeaderNodeId));
+            if (currNode) {
+                currNode->setHoveredHeaderButton(hitHeaderBtn);
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(currNode->getId());
+            }
+        }
+        update();
+    }
+
+    auto textHover = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
+    if (textHover && textHover->getHoveredEditorControl() >= 0 && hitHeaderBtn < 0 && hitResizeId == 0) {
+        if (textHover->getKind() == Canvas::NodeKind::TextInput) {
+            const int control = textHover->getHoveredEditorControl();
+            const Canvas::TextInputLayout layout(*textHover);
+            const auto rect = (control == 0)   ? layout.library()
+                              : (control == 4) ? layout.libraryWindow()
+                                               : layout.action(control - 1);
+            const auto bounds = textHover->getBounds();
+            const char *captions[] = {"Prompt Library (Меню каталога)", "Добавить в библиотеку",
+                                      "Добавить творческую подсказку", "Диктовка",
+                                      "Открыть окно библиотеки промптов"};
+            const char *caption = (control >= 0 && control < 5) ? captions[control] : "Prompt Library";
+            StyledTooltip::showTooltip(
+                QString::fromUtf8(caption),
+                globalAnchor(bounds.x + float(rect.center().x()), bounds.y + float(rect.top())),
+                TooltipPlacement::AboveCursor);
+        } else if (textHover->getKind() == Canvas::NodeKind::ImageEditor) {
+            const int control = textHover->getHoveredEditorControl();
+            if (control >= 50 && control <= 54) {
+                const Canvas::ImageEditorLayout layout(*textHover);
+                const auto rect = (control == 50)   ? layout.promptLibrary()
+                                  : (control == 51) ? layout.promptLibraryWindow()
+                                                    : layout.promptAction(control - 52);
+                const auto bounds = textHover->getBounds();
+                const char *captions[] = {"Prompt Library (Меню каталога)",
+                                          "Открыть окно библиотеки промптов", "Добавить в библиотеку",
+                                          "Добавить творческую подсказку", "Диктовка"};
+                StyledTooltip::showTooltip(
+                    QString::fromUtf8(captions[control - 50]),
+                    globalAnchor(bounds.x + float(rect.center().x()), bounds.y + float(rect.top())),
+                    TooltipPlacement::AboveCursor);
+            }
+        }
+    } else if (hitImageBtn >= 0) {
+        QPoint gp = imageButtonAnchor;
+        switch (hitImageBtn) {
+        case 0:
+            StyledTooltip::showTooltip("Download Image", gp, TooltipPlacement::AboveCursor, "Save",
+                                       "Save image to disk");
+            break;
+        case 1:
+            StyledTooltip::showTooltip("Copy Image", gp, TooltipPlacement::AboveCursor, "Ctrl+C",
+                                       "Copy image to clipboard");
+            break;
+        case 2:
+            StyledTooltip::showTooltip("Clear Image", gp, TooltipPlacement::AboveCursor, "Delete",
+                                       "Remove image from node");
+            break;
+        }
+    } else if (hitHeaderBtn >= 0) {
+        const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(hitHeaderNodeId));
+        const auto bounds = node->getBounds();
+        const auto buttonRect = node->isHeaderHidden()
+                                    ? Canvas::NodeHeaderLayout::restoreButton()
+                                    : Canvas::NodeHeaderLayout(bounds.width).button(hitHeaderBtn);
+        const QPoint gp =
+            globalAnchor(bounds.x + float(buttonRect.center().x()), bounds.y + float(buttonRect.top()));
+        switch (hitHeaderBtn) {
+        case 12:
+            StyledTooltip::showTooltip(node->isHeaderHidden() ? "Show Panel" : "Hide Panel", gp,
+                                       TooltipPlacement::AboveCursor, "H", "Toggle node header");
+            break;
+        case 10:
+            StyledTooltip::showTooltip("Collapse / Expand Node", gp, TooltipPlacement::AboveCursor, "Click");
+            break;
+        case 11:
+            StyledTooltip::showTooltip("Pin Node (Always on Top)", gp, TooltipPlacement::AboveCursor,
+                                       "Click");
+            break;
+        case 0:
+            StyledTooltip::showTooltip("Close Node", gp, TooltipPlacement::AboveCursor, "Delete",
+                                       "Remove node from canvas");
+            break;
+        case 1:
+            StyledTooltip::showTooltip("Detach Mini-App Inspector", gp, TooltipPlacement::AboveCursor,
+                                       "Popout", "Open node in standalone dialog");
+            break;
+        case 2:
+            StyledTooltip::showTooltip("Sever All Connections", gp, TooltipPlacement::AboveCursor, "Cut",
+                                       "Disconnect all wires");
+            break;
+        case 3:
+            StyledTooltip::showTooltip("Duplicate Node", gp, TooltipPlacement::AboveCursor, "Ctrl+D",
+                                       "Create copy of node");
+            break;
+        case 4:
+            StyledTooltip::showTooltip("Duplicate with Content", gp, TooltipPlacement::AboveCursor, "+",
+                                       "Clone node including prompt and outputs");
+            break;
+        case 5:
+            StyledTooltip::showTooltip("Copy Node Content", gp, TooltipPlacement::AboveCursor, "Ctrl+C",
+                                       "Copy prompt/image to clipboard");
+            break;
+        case 6:
+            StyledTooltip::showTooltip("Paste Clipboard Content", gp, TooltipPlacement::AboveCursor, "Ctrl+V",
+                                       "Paste text/image into node");
+            break;
+        case 7:
+            StyledTooltip::showTooltip("Clear Node Content", gp, TooltipPlacement::AboveCursor, "Trash",
+                                       "Reset prompt and generated images");
+            break;
+        case 8:
+            StyledTooltip::showTooltip("Rename Node", gp, TooltipPlacement::AboveCursor, "F2",
+                                       "Edit node title");
+            break;
+        case 9:
+            StyledTooltip::showTooltip("Node Help & Presets", gp, TooltipPlacement::AboveCursor, "?",
+                                       "Show parameters and guidance");
+            break;
+        }
+    } else if (hitPortNodeId == 0 && hitResizeId == 0) {
+        StyledTooltip::hideCanvasTooltip();
+    }
+
+    if (hitEntity) {
+        m_lastMousePos = event->pos();
+        return;
+    }
+
+    // 4. Default Tool Cursor on Canvas
+    if (m_currentTool == CanvasTool::Cutter || m_currentTool == CanvasTool::Selection) {
+        setCursor(Qt::CrossCursor);
+    } else if (m_currentTool == CanvasTool::Reroute) {
+        setCursor(Qt::PointingHandCursor);
+    } else if (m_currentTool == CanvasTool::DollyZoom || m_isZPressed) {
+        setCursor(Qt::SizeHorCursor);
+    } else {
+        setCursor(Qt::ArrowCursor);
+    }
+
+    m_lastMousePos = event->pos();
+}
+
+} // namespace UI

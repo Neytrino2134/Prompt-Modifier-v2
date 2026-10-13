@@ -1,0 +1,77 @@
+#include "TextInputLayout.h"
+#include "ImageEditorLayout.h"
+#include "ImageOutputLayout.h"
+#include "ImageInputLayout.h"
+#include "CanvasWidgetSupport.h"
+#include "rendering/NodeAppearance.h"
+
+namespace UI {
+
+bool CanvasWidget::updateViewportGesture(QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    const float w = float(width()), h = float(height());
+    if (m_isDollyZooming) {
+        float deltaX = static_cast<float>(event->pos().x() - m_dollyStartScreenPos.x());
+        float factor = std::pow(1.008f, deltaX);
+        float targetZoom = std::clamp(m_dollyInitialZoom * factor, 0.10f, 3.00f);
+
+        float screenX = static_cast<float>(m_dollyStartScreenPos.x());
+        float screenY = static_cast<float>(m_dollyStartScreenPos.y());
+        float currentZoom = m_camera.getZoom();
+        if (std::abs(currentZoom) > 0.0001f) {
+            float stepFactor = targetZoom / currentZoom;
+            m_camera.zoomAt(screenX, screenY, stepFactor, w, h);
+            emit zoomChanged(m_camera.getZoom());
+        }
+        m_lastMousePos = event->pos();
+        return true;
+    }
+
+    if (m_isPanning) {
+        float deltaX = static_cast<float>(event->pos().x() - m_lastMousePos.x());
+        float deltaY = static_cast<float>(event->pos().y() - m_lastMousePos.y());
+        m_camera.pan(deltaX, deltaY);
+        m_lastMousePos = event->pos();
+        return true;
+    }
+
+    if (m_isCutting) {
+        m_cutEndWorldPos = worldPos;
+        m_cutScreenTrail.push_back(event->pos());
+        update();
+        m_lastMousePos = event->pos();
+        return true;
+    }
+
+    // Cutter Tool Hover: Highlight connection under cursor in glowing Red
+    if (m_currentTool == CanvasTool::Cutter) {
+        auto hitConn = hitTestConnection(worldPos, 14.0f);
+        Canvas::ConnectionId hitCid = hitConn ? hitConn->getId() : 0;
+
+        if (m_hoveredConnectionId != hitCid) {
+            for (const auto &[cid, conn] : m_scene.getAllConnections()) {
+                conn->setHovered(cid == hitCid);
+            }
+            m_hoveredConnectionId = hitCid;
+        }
+
+        if (hitCid != 0) {
+            StyledTooltip::showTooltip("Sever Connection", event->globalPosition().toPoint(),
+                                       TooltipPlacement::AboveCursor, "Click to Cut");
+            setCursor(Qt::PointingHandCursor);
+        } else {
+            StyledTooltip::hideCanvasTooltip();
+            setCursor(Qt::CrossCursor);
+        }
+        m_lastMousePos = event->pos();
+        return true;
+    } else if (m_hoveredConnectionId != 0) {
+        for (const auto &[cid, conn] : m_scene.getAllConnections()) {
+            conn->setHovered(false);
+        }
+        m_hoveredConnectionId = 0;
+    }
+
+    return false;
+}
+
+} // namespace UI

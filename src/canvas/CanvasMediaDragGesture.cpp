@@ -1,0 +1,107 @@
+#include "TextInputLayout.h"
+#include "ImageEditorLayout.h"
+#include "ImageOutputLayout.h"
+#include "ImageInputLayout.h"
+#include "CanvasWidgetSupport.h"
+#include "rendering/NodeAppearance.h"
+
+namespace UI {
+
+bool CanvasWidget::updateMediaDragGesture(QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    if (m_isOrbiting3D && (event->buttons() & Qt::LeftButton)) {
+        auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_orbitingNodeId));
+        if (node) {
+            QPoint diff = event->pos() - m_orbitStartMousePos;
+            float newYaw = m_orbitInitialYaw + static_cast<float>(diff.x()) * 0.75f;
+            float newPitch =
+                std::clamp(m_orbitInitialPitch + static_cast<float>(diff.y()) * 0.75f, -85.0f, 85.0f);
+            node->setProperty("threed_yaw", std::to_string(newYaw));
+            node->setProperty("threed_pitch", std::to_string(newPitch));
+            node->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            update();
+            return true;
+        }
+    }
+
+    if (m_textController.isActive() && (event->buttons() & Qt::LeftButton)) {
+        auto ent = m_scene.getEntity(m_textController.getActiveNodeId());
+        if (ent) {
+            float localX = worldPos.x - ent->getBounds().x;
+            float localY = worldPos.y - ent->getBounds().y;
+            if (m_textController.handleMouseMove(QPointF(localX, localY), event->buttons())) {
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(ent->getId());
+                update();
+                m_lastMousePos = event->pos();
+                return true;
+            }
+        }
+    }
+
+    if ((event->buttons() & Qt::LeftButton) && m_dragImageCandidateNodeId != 0) {
+        if ((event->pos() - m_dragImageStartPos).manhattanLength() >= QApplication::startDragDistance()) {
+            Canvas::EntityId dragNodeId = m_dragImageCandidateNodeId;
+            m_dragImageCandidateNodeId = 0;
+            m_clickCandidateImageBox = false;
+            m_clickCandidateNodeId = 0;
+            m_isDraggingEntities = false;
+            m_draggingInitialPositions.clear();
+
+            auto candNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(dragNodeId));
+            if (candNode) {
+                std::string imgPath = !candNode->getOutputImagePath().empty() ? candNode->getOutputImagePath()
+                                                                              : candNode->getImagePathA();
+                if (candNode->getKind() == Canvas::NodeKind::ImageEditor) {
+                    const auto bank = candNode->getProperty("editor_drag_source", "output");
+                    const auto &images = bank == "output" ? candNode->getEditorOutputImages()
+                                                          : (bank == "B" ? candNode->getEditorInputImagesB()
+                                                                         : candNode->getEditorInputImages());
+                    const int index =
+                        bank == "output"
+                            ? candNode->getEditorSelectedOutputIndex()
+                            : (bank == "B" ? QString::fromStdString(
+                                                 candNode->getProperty("editor_selected_b_index", "0"))
+                                                 .toInt()
+                                           : candNode->getSelectedSourceFrameIndex());
+                    imgPath = index >= 0 && index < int(images.size()) ? images[index] : "";
+                    if (imgPath.empty() && index == 0)
+                        imgPath = bank == "output"
+                                      ? candNode->getOutputImagePath()
+                                      : (bank == "B" ? candNode->getImagePathB() : candNode->getImagePathA());
+                }
+                if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
+                    auto *drag = new QDrag(this);
+                    auto *mimeData = new QMimeData();
+
+                    QList<QUrl> urls;
+                    urls.append(QUrl::fromLocalFile(QString::fromStdString(imgPath)));
+                    mimeData->setUrls(urls);
+                    mimeData->setText(QString::fromStdString(imgPath));
+
+                    QImage fullImg(QString::fromStdString(imgPath));
+                    if (!fullImg.isNull()) {
+                        mimeData->setImageData(fullImg);
+                        QImage preview =
+                            fullImg.scaled(100, 100, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                        drag->setPixmap(QPixmap::fromImage(preview));
+                        drag->setHotSpot(QPoint(preview.width() / 2, preview.height() / 2));
+                    }
+
+                    drag->setMimeData(mimeData);
+                    drag->exec(Qt::CopyAction | Qt::MoveAction);
+                    return true;
+                }
+            }
+        }
+    }
+
+    if (m_isDraggingEntities &&
+        (event->pos() - m_clickCandidateMousePos).manhattanLength() >= QApplication::startDragDistance()) {
+        m_clickCandidateImageBox = false;
+        m_clickCandidateNodeId = 0;
+    }
+
+    return false;
+}
+
+} // namespace UI

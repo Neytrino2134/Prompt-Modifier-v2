@@ -1,0 +1,192 @@
+#include "ImageOutputLayout.h"
+#include "CanvasWidgetSupport.h"
+
+namespace UI {
+
+bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode,
+                                          QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    float localX = worldPos.x - hitNode->getBounds().x;
+    float localY = worldPos.y - hitNode->getBounds().y;
+    float nw = hitNode->getBounds().width;
+    float hdrH = hitNode->getHeaderHeight();
+
+    if (handleNodeHeaderPress(hitNode, localX, localY, event, worldPos))
+        return true;
+    // 2. Node Body Interactions (localY > hdrH)
+    // Check floating image action pill buttons
+    const int imageAction =
+        hitNode->getKind() == Canvas::NodeKind::ImageOutput
+            ? (hitNode->isGenerating()
+                   ? -1
+                   : Canvas::ImageOutputLayout(*hitNode).actionAt(QPointF(localX, localY)))
+            : (hitNode->isImageAreaHovered() ? hitNode->getHoveredImageActionBtn() : -1);
+    if (imageAction >= 0) {
+        int btn = imageAction;
+        std::string imgPath =
+            !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath() : hitNode->getImagePathA();
+        if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
+            if (btn == 0) { // Download / Save
+                QString error;
+                const auto savePath = Services::StoragePaths::copyFile(
+                    QString::fromStdString(imgPath), Services::StoragePaths::Category::Images, &error);
+                emit statusMessageChanged(savePath.isEmpty() ? error : "Saved image to: " + savePath);
+                return true;
+            } else if (btn == 1) { // Copy
+                QImage img(QString::fromStdString(imgPath));
+                if (!img.isNull()) {
+                    QApplication::clipboard()->setImage(img);
+                    emit statusMessageChanged("Image copied to clipboard");
+                }
+                return true;
+            } else if (btn == 2) { // Close / Clear
+                hitNode->setImagePathA("");
+                hitNode->setOutputImagePath("");
+                hitNode->setImageAreaHovered(false);
+                hitNode->setHoveredImageActionBtn(-1);
+                hitNode->markDirty();
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                update();
+                emit statusMessageChanged("Image removed from node");
+                return true;
+            }
+        }
+    }
+
+    // If clicked inside body with an image, prepare for dragging the image out
+    std::string currImg =
+        !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath() : hitNode->getImagePathA();
+    if (!currImg.empty() && QFile::exists(QString::fromStdString(currImg))) {
+        m_dragImageStartPos = event->pos();
+        m_dragImageCandidateNodeId = hitNode->getId();
+    }
+
+    if (hitNode->getKind() == Canvas::NodeKind::TextInput) {
+        if (handleTextInputBodyPress(hitNode, localX, localY, event, worldPos))
+            return true;
+    } else if (hitNode->getKind() == Canvas::NodeKind::ImageEditor) {
+        if (handleImageEditorBodyPress(hitNode, localX, localY, event, worldPos))
+            return true;
+    } else if (hitNode->getKind() == Canvas::NodeKind::ImageInput) {
+        if (handleImageInputBodyPress(hitNode, localX, localY, event, worldPos))
+            return true;
+    } else if (hitNode->getKind() == Canvas::NodeKind::ImageOutput) {
+        if (handleImageOutputBodyPress(hitNode, localX, localY, event, worldPos))
+            return true;
+    } else if (hitNode->getKind() == Canvas::NodeKind::ImageViewer ||
+               hitNode->getKind() == Canvas::NodeKind::ImageInput) {
+        float nw = hitNode->getBounds().width;
+        float nh = hitNode->getBounds().height;
+        QRectF imgBox(10, hdrH + 6.0f, nw - 20.0f, nh - (hdrH + 6.0f) - 10.0f);
+
+        if (hitNode->getKind() == Canvas::NodeKind::ImageViewer) {
+            auto gallery = hitNode->getGallerySources();
+            if (gallery.size() > 1) {
+                float pillW = 86.0f;
+                float pillH = 20.0f;
+                QRectF gPill(imgBox.right() - pillW - 8.0f, imgBox.bottom() - pillH - 8.0f, pillW, pillH);
+                if (gPill.contains(localX, localY)) {
+                    if (localX <= gPill.left() + 22.0f) {
+                        hitNode->cycleGallery(-1);
+                        hitNode->markDirty();
+                        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                        m_imageLoader.queueLoad(hitNode->getId(), hitNode->getImagePathA(), true);
+                        update();
+                        emit statusMessageChanged(QString("Gallery %1 / %2")
+                                                      .arg(hitNode->getGalleryIndex() + 1)
+                                                      .arg(gallery.size()));
+                        return true;
+                    } else if (localX >= gPill.left() + 64.0f) {
+                        hitNode->cycleGallery(1);
+                        hitNode->markDirty();
+                        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                        m_imageLoader.queueLoad(hitNode->getId(), hitNode->getImagePathA(), true);
+                        update();
+                        emit statusMessageChanged(QString("Gallery %1 / %2")
+                                                      .arg(hitNode->getGalleryIndex() + 1)
+                                                      .arg(gallery.size()));
+                        return true;
+                    }
+                }
+            }
+        }
+
+        if (imgBox.contains(localX, localY)) {
+            m_clickCandidateImageBox = true;
+            m_clickCandidateNodeId = hitNode->getId();
+            m_clickCandidateMousePos = event->pos();
+            std::string curImg = !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath()
+                                                                        : hitNode->getImagePathA();
+            if (!curImg.empty() && QFile::exists(QString::fromStdString(curImg))) {
+                m_dragImageStartPos = event->pos();
+                m_dragImageCandidateNodeId = hitNode->getId();
+            }
+            return true;
+        }
+    } else if (hitNode->getKind() == Canvas::NodeKind::ComfyWorkflow) {
+        float nw = hitNode->getBounds().width;
+        float nh = hitNode->getBounds().height;
+        float contentW = nw - 20.0f;
+        float btnH = 28.0f;
+        float btnY = nh - 12.0f - btnH;
+        QRectF runBtn(10, btnY, (contentW - 8.0f) * 0.65f, btnH);
+        QRectF cfgBtn(runBtn.right() + 8.0f, btnY, contentW - runBtn.width() - 8.0f, btnH);
+
+        if (runBtn.contains(localX, localY)) {
+            executeChainForNode(hitNode);
+            return true;
+        }
+        if (cfgBtn.contains(localX, localY)) {
+            openComfyWorkflowModalForNode(hitNode);
+            return true;
+        }
+        return true;
+    } else if (hitNode->getKind() == Canvas::NodeKind::GeminiChat) {
+        handleGeminiChatMousePress(hitNode, localX, localY);
+        return true;
+    } else if (hitNode->getKind() == Canvas::NodeKind::PromptProcessor) {
+        handlePromptProcessorMousePress(hitNode, localX, localY);
+        return true;
+    } else if (hitNode->getKind() == Canvas::NodeKind::Translator) {
+        handleTranslatorMousePress(hitNode, localX, localY);
+        return true;
+    } else if (hitNode->getKind() == Canvas::NodeKind::PromptSanitizer) {
+        handlePromptSanitizerMousePress(hitNode, localX, localY);
+        return true;
+    } else if (hitNode->getKind() == Canvas::NodeKind::PromptAnalyzer) {
+        handlePromptAnalyzerMousePress(hitNode, localX, localY);
+        return true;
+    } else if (hitNode->getKind() == Canvas::NodeKind::ImageAnalyzer) {
+        handleImageAnalyzerMousePress(hitNode, localX, localY);
+        return true;
+    } else if (hitNode->getKind() == Canvas::NodeKind::DataReader) {
+        handleDataReaderMousePress(hitNode, localX, localY);
+        return true;
+    } else if (hitNode->getKind() == Canvas::NodeKind::Note) {
+        handleNoteMousePress(hitNode, localX, localY);
+        return true;
+    } else if (hitNode->getKind() == Canvas::NodeKind::PromptSequenceEditor) {
+        handlePromptSequenceEditorMousePress(hitNode, localX, localY);
+        return true;
+    } else if (hitNode->getKind() == Canvas::NodeKind::ImageSequenceGenerator) {
+        handleImageSequenceGeneratorMousePress(hitNode, localX, localY);
+        return true;
+    } else if (hitNode->getKind() == Canvas::NodeKind::ThreeDGenerator) {
+        handleThreeDGeneratorMousePress(hitNode, localX, localY, event);
+        return true;
+    } else if (hitNode->getKind() == Canvas::NodeKind::ThreeDViewer) {
+        handleThreeDViewerMousePress(hitNode, localX, localY, event);
+        return true;
+    } else if (hitNode->getKind() == Canvas::NodeKind::BatchPrepare) {
+        handleBatchPrepareMousePress(hitNode, localX, localY, event);
+        return true;
+    } else {
+        auto hitField = Canvas::NodeLayout::hitTestTextField(*hitNode, QPointF(localX, localY));
+        if (hitField) {
+            startInNodeTextEdit(hitNode, hitField->fieldKey, QPointF(localX, localY));
+        }
+        return true;
+    }
+
+    return false;
+}
+} // namespace UI

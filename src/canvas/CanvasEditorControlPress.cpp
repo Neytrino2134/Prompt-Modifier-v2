@@ -1,0 +1,155 @@
+#include "ImageEditorLayout.h"
+#include "CanvasWidgetSupport.h"
+#include "rendering/ToggleAnimationManager.h"
+#include "../app/PromptLibraryPanel.h"
+#include "../app/DictationDialog.h"
+
+namespace UI {
+
+bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode,
+                                              float localX, float localY, QMouseEvent *event,
+                                              const Canvas::Point2D &worldPos) {
+    const Canvas::ImageEditorLayout layout(*hitNode);
+    const float leftW = layout.leftW, leftX = layout.leftX, rightX = layout.rightX, rightW = layout.rightW;
+    const float contentY = layout.contentY;
+    const int control = layout.controlAt(QPointF(localX, localY), hitNode->isSequenceMode());
+    if (control >= 0) {
+        if (control == 0)
+            showModelSelectionMenu(hitNode, event->pos());
+        else if (control == 1)
+            showAspectRatioMenu(hitNode, event->pos());
+        else if (control == 2)
+            showResolutionMenu(hitNode, event->pos());
+        else if (control == 3) {
+            hitNode->setAutoDownload(!hitNode->isAutoDownload());
+            Rendering::ToggleAnimationManager::instance().animate(
+                hitNode->getId(), 3, hitNode->isAutoDownload(), [this, id = hitNode->getId()] {
+                    m_imageRenderer->getNodeUiRenderer().invalidateNode(id);
+                    update();
+                });
+        } else if (control == 4)
+            openNodeInspector(hitNode);
+        else if (control == 5)
+            showProviderMenu(hitNode, event->pos());
+        else if (control == 6) {
+            if (!hitNode->isGenerating())
+                generateImageEditorForNode(hitNode);
+        } else if (control == 7) {
+            hitNode->clearEditorOutputImages();
+            hitNode->setOutputImagePath("");
+        } else if (control >= 10 && control < 14) {
+            const auto value = Canvas::ImageEditorLayout::quickRatios[control - 10];
+            if (Services::Models::ratios(QString::fromStdString(hitNode->getModel())).contains(value))
+                hitNode->setAspectRatio(value.toStdString());
+        } else if (control >= 20 && control < 24) {
+            const auto value = Canvas::ImageEditorLayout::quickResolutions[control - 20];
+            if (Services::Models::resolutions(QString::fromStdString(hitNode->getModel())).contains(value))
+                hitNode->setResolution(value.toStdString());
+        } else if (control == 30) {
+            hitNode->setBatchApiMode(!hitNode->isBatchApiMode());
+            Rendering::ToggleAnimationManager::instance().animate(
+                hitNode->getId(), 30, hitNode->isBatchApiMode(), [this, id = hitNode->getId()] {
+                    m_imageRenderer->getNodeUiRenderer().invalidateNode(id);
+                    update();
+                });
+        } else if (control == 50) {
+            showPromptCatalogMenu(hitNode, event->pos());
+            return true;
+        } else if (control == 51) {
+            PromptLibraryPanel panel(Services::PromptLibrary::instance(), this);
+            panel.place(mapToGlobal(event->pos()));
+            if (panel.exec() == QDialog::Accepted && !panel.selection.trimmed().isEmpty()) {
+                m_textController.finishEditing(m_scene);
+                auto current = QString::fromStdString(hitNode->getContentText());
+                if (!current.isEmpty())
+                    current += "\n";
+                m_commandHistory.executeCommand(std::make_unique<Commands::EditNodeTextCommand>(
+                    hitNode, (current + panel.selection).toStdString()));
+                hitNode->markDirty();
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                update();
+            }
+            return true;
+        } else if (control == 52) {
+            openPromptLibrary(hitNode);
+            return true;
+        } else if (control == 53) {
+            static const QStringList keywords = {"cyberpunk samurai", "neon city rain reflections",
+                                                 "8k resolution",     "cinematic lighting",
+                                                 "octane render",     "photorealistic",
+                                                 "volumetric fog",    "dramatic lighting",
+                                                 "hyperdetailed",     "unreal engine 5",
+                                                 "concept art",       "matte painting",
+                                                 "masterpiece"};
+            static int index = 0;
+            m_textController.finishEditing(m_scene);
+            auto current = QString::fromStdString(hitNode->getContentText());
+            if (!current.isEmpty())
+                current += ", ";
+            m_commandHistory.executeCommand(std::make_unique<Commands::EditNodeTextCommand>(
+                hitNode, (current + keywords[index++ % keywords.size()]).toStdString()));
+            hitNode->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+            update();
+            return true;
+        } else if (control == 54) {
+            for (auto *existing : findChildren<QDialog *>("DictationDialog")) {
+                if (existing->property("dictationNode").toULongLong() == hitNode->getId()) {
+                    existing->show();
+                    existing->raise();
+                    existing->activateWindow();
+                    return true;
+                }
+            }
+            auto *dialog = new DictationDialog(this);
+            dialog->setProperty("dictationNode", QVariant::fromValue(qulonglong(hitNode->getId())));
+            dialog->setAttribute(Qt::WA_DeleteOnClose);
+            connect(dialog, &QDialog::accepted, this, [this, dialog, hitNode] {
+                if (dialog->transcript().trimmed().isEmpty() ||
+                    m_scene.getEntity(hitNode->getId()) != hitNode)
+                    return;
+                m_textController.finishEditing(m_scene);
+                auto current = QString::fromStdString(hitNode->getContentText());
+                if (!current.isEmpty())
+                    current += "\n";
+                m_commandHistory.executeCommand(std::make_unique<Commands::EditNodeTextCommand>(
+                    hitNode, (current + dialog->transcript()).toStdString()));
+                hitNode->markDirty();
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                update();
+            });
+            dialog->show();
+            return true;
+        } else if (!hitNode->isGenerating()) {
+            if (control == 31) {
+                hitNode->setSequenceMode(!hitNode->isSequenceMode());
+                Rendering::ToggleAnimationManager::instance().animate(
+                    hitNode->getId(), 31, hitNode->isSequenceMode(), [this, id = hitNode->getId()] {
+                        m_imageRenderer->getNodeUiRenderer().invalidateNode(id);
+                        update();
+                    });
+            } else if (control == 32)
+                hitNode->setSequentialCombinationMode(!hitNode->isSequentialCombinationMode());
+            else if (control == 33)
+                hitNode->setSequentialPromptMode(!hitNode->isSequentialPromptMode());
+            else if (control == 34)
+                hitNode->setSequentialEditingWithPrompts(!hitNode->isSequentialEditingWithPrompts());
+            if (hitNode->isSequentialEditingWithPrompts()) {
+                hitNode->setSequentialCombinationMode(false);
+                hitNode->setSequentialPromptMode(true);
+            }
+        }
+        hitNode->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+        update();
+        return true;
+    }
+
+    if (handleEditorInputPress(hitNode, localX, localY, event, worldPos))
+        return true;
+    if (handleEditorOutputPress(hitNode, localX, localY, event, worldPos))
+        return true;
+    return false;
+}
+
+} // namespace UI

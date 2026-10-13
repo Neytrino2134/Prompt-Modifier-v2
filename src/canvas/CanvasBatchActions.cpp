@@ -1,4 +1,5 @@
 #include "CanvasWidgetSupport.h"
+#include "BatchPreparePressContext.h"
 
 namespace UI {
 
@@ -96,8 +97,10 @@ void CanvasWidget::showBatchPrepareMenu(const std::shared_ptr<Canvas::NodeEntity
                 state.activeViews.setView(key, state.slicedImages[state.selectedSliceIndex]);
         });
         slot->addAction("Load view image...", [this, &state, key] {
-            const auto path =
-                QFileDialog::getOpenFileName(this, "View image", Services::StoragePaths::directory(Services::StoragePaths::Category::Images), "Images (*.png *.jpg *.jpeg *.webp)");
+            const auto path = QFileDialog::getOpenFileName(
+                this, "View image",
+                Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
+                "Images (*.png *.jpg *.jpeg *.webp)");
             if (!path.isEmpty())
                 state.activeViews.setView(key, path);
         });
@@ -165,8 +168,8 @@ void CanvasWidget::showBatchPrepareMenu(const std::shared_ptr<Canvas::NodeEntity
     menu.addAction("Export active pack ZIP...", [this, &state, node] {
         for (const auto &p : state.packs)
             if (p.id == state.activePackId) {
-                const auto path =
-                    Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Zip, p.name + ".zip");
+                const auto path = Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Zip,
+                                                                     p.name + ".zip");
                 if (path.isEmpty())
                     return;
                 QString error;
@@ -220,14 +223,10 @@ void CanvasWidget::handleBatchPrepareMousePress(const std::shared_ptr<Canvas::No
     if (!node || node->isCollapsed())
         return;
 
-    Core::Batch::BatchPrepareNodeState state = Core::Batch::BatchPrepareNodeState::fromNode(*node);
-
-    float nw = node->getBounds().width;
-    float nh = node->getBounds().height;
-    float contentY = node->getHeaderHeight() + 6.0f;
-    float topBarH = 26.0f;
-    float contentW = nw - 20.0f;
-
+    BatchPreparePressContext context(*node);
+    auto &state = context.state;
+    const float nw = context.nw, nh = context.nh, contentY = context.contentY, topBarH = context.topBarH,
+                contentW = context.contentW;
     if (state.isBatchRunning) {
         if (QRectF(nw * 0.75f, nh - 38, nw * 0.25f, 26).contains(localX, localY))
             triggerBatchPrepare3DBatch(node);
@@ -307,258 +306,27 @@ void CanvasWidget::handleBatchPrepareMousePress(const std::shared_ptr<Canvas::No
                     if (!state.inputImages.contains(image))
                         state.inputImages.append(image);
                 }
-            if (resolved) removed.push_back(c);
+            if (resolved)
+                removed.push_back(c);
         }
-        auto command=std::make_unique<Commands::CompositeCommand>("Bake Inputs / Disconnect");
-        if(!removed.empty()) command->add(std::make_unique<Commands::ChangeConnectionsCommand>(&m_scene,std::move(removed)));
-        command->add(std::make_unique<Commands::BatchPrepareSettingsCommand>(node,state));
+        auto command = std::make_unique<Commands::CompositeCommand>("Bake Inputs / Disconnect");
+        if (!removed.empty())
+            command->add(std::make_unique<Commands::ChangeConnectionsCommand>(&m_scene, std::move(removed)));
+        command->add(std::make_unique<Commands::BatchPrepareSettingsCommand>(node, state));
         m_commandHistory.executeCommand(std::move(command));
         m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
         update();
         return;
     }
 
-    float colGap = 8.0f;
-    float colY = contentY + topBarH + 8.0f;
-    float colH = nh - colY - 12.0f;
-    float colW = (contentW - 3.0f * colGap) / 4.0f;
-
-    // ---- Column 1: Inputs ----
-    float col1X = 10.0f;
-    float c1BodyY = colY + 28.0f;
-    float btnH = 20.0f;
-    QRectF uploadBtn(col1X + 6.0f, c1BodyY, (colW - 16.0f) * 0.5f, btnH);
-    if (uploadBtn.contains(localX, localY)) {
-        QStringList files = QFileDialog::getOpenFileNames(this, "Select Images", Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
-                                                          "Image Files (*.png *.jpg *.jpeg *.webp)");
-        if (!files.isEmpty()) {
-            for (const auto &f : files) {
-                if (!state.inputImages.contains(f))
-                    state.inputImages.append(f);
-            }
-            m_commandHistory.executeCommand(
-                std::make_unique<Commands::BatchPrepareSettingsCommand>(node, state));
-            node->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-            update();
-        }
+    if (handleBatchInputsPress(node, localX, localY, event, context))
         return;
-    }
-
-    QRectF pasteBtn(uploadBtn.right() + 4.0f, c1BodyY, (colW - 16.0f) * 0.5f, btnH);
-    if (pasteBtn.contains(localX, localY)) {
-        const QClipboard *clipboard = QGuiApplication::clipboard();
-        if (clipboard->mimeData() && clipboard->mimeData()->hasImage()) {
-            QImage img = qvariant_cast<QImage>(clipboard->mimeData()->imageData());
-            if (!img.isNull()) {
-                QString folder =
-                    QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/batch_inputs";
-                QDir().mkpath(folder);
-                QString filePath =
-                    folder + QString("/paste_%1.png").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
-                img.save(filePath, "PNG");
-                state.inputImages.append(filePath);
-                m_commandHistory.executeCommand(
-                    std::make_unique<Commands::BatchPrepareSettingsCommand>(node, state));
-                node->markDirty();
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-                update();
-            }
-        }
+    if (handleBatchSlicePress(node, localX, localY, event, context))
         return;
-    }
-
-    // Input image selection click
-    float listY = c1BodyY + btnH + 6.0f;
-    float thumbH = 64.0f;
-    int firstInput = std::clamp(QString::fromStdString(node->getProperty("batch_input_scroll", "0")).toInt(),
-                                0, std::max(0, int(state.inputImages.size()) - 4));
-    int maxVisible = std::min(firstInput + 4, static_cast<int>(state.inputImages.size()));
-    for (int i = firstInput; i < maxVisible; ++i) {
-        float ty = listY + (i - firstInput) * (thumbH + 4.0f);
-        QRectF tr(col1X + 6.0f, ty, colW - 12.0f, thumbH);
-        if (tr.contains(localX, localY)) {
-            state.selectedInputIndex = i;
-            m_commandHistory.executeCommand(
-                std::make_unique<Commands::BatchPrepareSettingsCommand>(node, state));
-            node->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-            update();
-            return;
-        }
-    }
-
-    // ---- Column 2: Slice ----
-    float col2X = col1X + colW + colGap;
-    float c2BodyY = colY + 28.0f;
-
-    // Preset pills
-    const QStringList presets = {"2x2", "1x4", "1x3", "1x2"};
-    float pillW = (colW - 16.0f) * 0.5f;
-    float pillH = 18.0f;
-    for (int i = 0; i < presets.size(); ++i) {
-        float px = col2X + 6.0f + (i % 2) * (pillW + 4.0f);
-        float py = c2BodyY + (i / 2) * (pillH + 4.0f);
-        QRectF pr(px, py, pillW, pillH);
-        if (pr.contains(localX, localY)) {
-            state.gridConfig.applyPreset(presets[i]);
-            m_commandHistory.executeCommand(
-                std::make_unique<Commands::BatchPrepareSettingsCommand>(node, state));
-            node->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-            update();
-            return;
-        }
-    }
-
-    float infoY = c2BodyY + 2 * (pillH + 4.0f) + 4.0f;
-    if (QRectF(col2X + 6, infoY, colW - 12, 18).contains(localX, localY)) {
-        showBatchPrepareMenu(node, event->globalPosition().toPoint());
+    if (handleBatchViewsPress(node, localX, localY, event, context))
         return;
-    }
-    float actionBtnY = infoY + 22.0f;
-    QRectF sliceCurrentBtn(col2X + 6.0f, actionBtnY, colW - 12.0f, 24.0f);
-    if (sliceCurrentBtn.contains(localX, localY)) {
-        triggerBatchPrepareSlice(node, false);
+    if (handleBatchPacksPress(node, localX, localY, event, context))
         return;
-    }
-
-    QRectF sliceAllBtn(col2X + 6.0f, actionBtnY + 28.0f, colW - 12.0f, 22.0f);
-    if (sliceAllBtn.contains(localX, localY)) {
-        triggerBatchPrepareSlice(node, true);
-        return;
-    }
-
-    const float previewsY = actionBtnY + 56.0f;
-    const int sliceFirst = QString::fromStdString(node->getProperty("batch_slice_scroll", "0")).toInt();
-    for (int i = 0; i < 4 && sliceFirst + i < state.slicedImages.size(); ++i) {
-        QRectF r(col2X + 6 + (i % 2) * ((colW - 16) * 0.5f + 4), previewsY + (i / 2) * 50, (colW - 16) * 0.5f,
-                 46);
-        if (r.contains(localX, localY)) {
-            state.selectedSliceIndex = sliceFirst + i;
-            m_commandHistory.executeCommand(
-                std::make_unique<Commands::BatchPrepareSettingsCommand>(node, state));
-            showBatchPrepareMenu(node, event->globalPosition().toPoint());
-            return;
-        }
-    }
-    // ---- Column 3: Views ----
-    float col3X = col2X + colW + colGap;
-    float c3BodyY = colY + 28.0f;
-    float vSlotH = 68.0f;
-    const QString slotKeys[4] = {"front", "back", "left", "right"};
-    for (int i = 0; i < 4; ++i) {
-        float vy = c3BodyY + i * (vSlotH + 4.0f);
-        QRectF vr(col3X + 6.0f, vy, colW - 12.0f, vSlotH);
-        QRectF mutePill(vr.right() - 28.0f, vy + 3.0f, 24.0f, 14.0f);
-        if (mutePill.contains(localX, localY)) {
-            state.mutedViews.toggleMuted(slotKeys[i]);
-            m_commandHistory.executeCommand(
-                std::make_unique<Commands::BatchPrepareSettingsCommand>(node, state));
-            node->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-            update();
-            return;
-        }
-    }
-
-    for (int i = 0; i < 4; ++i)
-        if (QRectF(col3X + 6, c3BodyY + i * (vSlotH + 4), colW - 12, vSlotH).contains(localX, localY)) {
-            node->setProperty("batch_action_slot", slotKeys[i].toStdString());
-            showBatchPrepareMenu(node, event->globalPosition().toPoint());
-            return;
-        }
-    // Save as Pack button
-    float addPackBtnY = c3BodyY + 4 * (vSlotH + 4.0f) + 4.0f;
-    QRectF addPackBtn(col3X + 6.0f, addPackBtnY, colW - 12.0f, 22.0f);
-    if (addPackBtn.contains(localX, localY)) {
-        state.addPackFromActiveViews();
-        m_commandHistory.executeCommand(std::make_unique<Commands::BatchPrepareSettingsCommand>(node, state));
-        node->markDirty();
-        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-        update();
-        emit statusMessageChanged(QString("Saved pack: %1").arg(state.packs.back().name));
-        return;
-    }
-
-    // ---- Column 4: Packs & 3D Batch ----
-    float col4X = col3X + colW + colGap;
-    float c4BodyY = colY + 28.0f;
-
-    // All / None / Invert
-    float qbW = (colW - 20.0f) / 3.0f;
-    float qbH = 16.0f;
-    QRectF allBtn(col4X + 6.0f, c4BodyY, qbW, qbH);
-    if (allBtn.contains(localX, localY)) {
-        state.setAllPacksEnabled(true);
-        m_commandHistory.executeCommand(std::make_unique<Commands::BatchPrepareSettingsCommand>(node, state));
-        node->markDirty();
-        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-        update();
-        return;
-    }
-    QRectF noneBtn(col4X + 6.0f + qbW + 4.0f, c4BodyY, qbW, qbH);
-    if (noneBtn.contains(localX, localY)) {
-        state.setAllPacksEnabled(false);
-        m_commandHistory.executeCommand(std::make_unique<Commands::BatchPrepareSettingsCommand>(node, state));
-        node->markDirty();
-        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-        update();
-        return;
-    }
-    QRectF invBtn(col4X + 6.0f + 2 * (qbW + 4.0f), c4BodyY, qbW, qbH);
-    if (invBtn.contains(localX, localY)) {
-        state.invertPacksSelection();
-        m_commandHistory.executeCommand(std::make_unique<Commands::BatchPrepareSettingsCommand>(node, state));
-        node->markDirty();
-        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-        update();
-        return;
-    }
-
-    // Packs selection / checkbox
-    float pListY = c4BodyY + qbH + 6.0f;
-    float packItemH = 26.0f;
-    int firstPack = std::clamp(QString::fromStdString(node->getProperty("batch_pack_scroll", "0")).toInt(), 0,
-                               std::max(0, int(state.packs.size()) - 6));
-    int maxPacks = std::min(firstPack + 6, static_cast<int>(state.packs.size()));
-    for (int i = firstPack; i < maxPacks; ++i) {
-        float py = pListY + 4.0f + (i - firstPack) * (packItemH + 2.0f);
-        QRectF pr(col4X + 6.0f, py, colW - 12.0f, packItemH);
-        QRectF chkR(pr.left() + 4.0f, py + 5.0f, 14.0f, 14.0f);
-        if (chkR.contains(localX, localY)) {
-            state.packs[i].enabled = !state.packs[i].enabled;
-            m_commandHistory.executeCommand(
-                std::make_unique<Commands::BatchPrepareSettingsCommand>(node, state));
-            node->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-            update();
-            return;
-        }
-        if (pr.contains(localX, localY)) {
-            state.selectPack(state.packs[i].id);
-            m_commandHistory.executeCommand(
-                std::make_unique<Commands::BatchPrepareSettingsCommand>(node, state));
-            node->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-            update();
-            return;
-        }
-    }
-
-    // Bottom actions: Export ZIP / 3D Batch
-    float btmActionY = colY + colH - 52.0f;
-    QRectF zipBtn(col4X + 6.0f, btmActionY, colW - 12.0f, 22.0f);
-    if (zipBtn.contains(localX, localY)) {
-        triggerBatchPrepareZip(node);
-        return;
-    }
-
-    QRectF batchBtn(col4X + 6.0f, btmActionY + 26.0f, colW - 12.0f, 24.0f);
-    if (batchBtn.contains(localX, localY)) {
-        triggerBatchPrepare3DBatch(node);
-        return;
-    }
 }
 
 } // namespace UI

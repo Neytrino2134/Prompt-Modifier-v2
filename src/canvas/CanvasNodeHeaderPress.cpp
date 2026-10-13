@@ -1,0 +1,205 @@
+#include "ImageOutputLayout.h"
+#include "CanvasWidgetSupport.h"
+
+namespace UI {
+
+bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode, float localX,
+                                         float localY, QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    const float nw = hitNode->getBounds().width, hdrH = hitNode->getHeaderHeight();
+    // The small restore control only appears on hover in headerless mode.
+    if (hitNode->isHeaderHidden() && Canvas::NodeHeaderLayout::restoreButton().contains(localX, localY)) {
+        finishInNodeTextEdit();
+        m_commandHistory.executeCommand(
+            std::make_unique<Commands::SetNodeHeaderHiddenCommand>(&m_scene, hitNode, false));
+        update();
+        return true;
+    }
+    // 1. Header Controls & Dragging (localY <= hdrH)
+    if (!hitNode->isHeaderHidden() && localY <= hdrH) {
+        finishInNodeTextEdit();
+        const Canvas::NodeHeaderLayout headerLayout(nw);
+
+        // Left side: Collapse Chevron
+        if (headerLayout.button(10).contains(localX, localY)) {
+            m_commandHistory.executeCommand(
+                std::make_unique<Commands::CollapseNodeCommand>(&m_scene, hitNode));
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+            emit statusMessageChanged(hitNode->isCollapsed() ? "Node collapsed" : "Node expanded");
+            return true;
+        }
+        if (headerLayout.button(12).contains(localX, localY)) {
+            m_commandHistory.executeCommand(
+                std::make_unique<Commands::SetNodeHeaderHiddenCommand>(&m_scene, hitNode, true));
+            update();
+            return true;
+        }
+        // Left side: Pin Button
+        if (headerLayout.button(11).contains(localX, localY)) {
+            hitNode->setPinned(!hitNode->isPinned());
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+            emit statusMessageChanged(hitNode->isPinned() ? "Node pinned to top" : "Node unpinned");
+            return true;
+        }
+
+        // Header Status Pills for ImageEditor (Auto-insert, Download)
+        if (hitNode->getKind() == Canvas::NodeKind::ImageEditor && headerLayout.hasStatusPills()) {
+            const auto insertPill = headerLayout.statusPill(0), downloadPill = headerLayout.statusPill(2);
+            const float pillY = insertPill.y(), pillH = insertPill.height(), pill1X = insertPill.x(),
+                        pill1W = insertPill.width(), pill3X = downloadPill.x(), pill3W = downloadPill.width();
+
+            if (localY >= pillY && localY <= pillY + pillH) {
+                if (localX >= pill1X && localX <= pill1X + pill1W) {
+                    hitNode->setAutoInsertIntoNode(!hitNode->isAutoInsertIntoNode());
+                    hitNode->markDirty();
+                    m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                    update();
+                    emit statusMessageChanged(hitNode->isAutoInsertIntoNode() ? "Auto-insert into node: ON"
+                                                                              : "Auto-insert into node: OFF");
+                    return true;
+                } else if (localX >= pill3X && localX <= pill3X + pill3W) {
+                    exportEditorImages(hitNode, true);
+                    return true;
+                }
+            }
+        }
+
+        // Action controls use the same rectangles as the painter.
+        for (int i = 0; i < 10; ++i) {
+            if (headerLayout.button(i).contains(localX, localY)) {
+                switch (i) {
+                case 0: { // Close ✕
+                    m_commandHistory.executeCommand(std::make_unique<Commands::DeleteEntitiesCommand>(
+                        &m_scene, std::vector<std::shared_ptr<Canvas::CanvasEntity>>{hitNode}));
+                    emit statusMessageChanged("Node closed");
+                    return true;
+                }
+                case 1: { // Detach / Mini-App ↗
+                    openNodeInspector(hitNode);
+                    return true;
+                }
+                case 2: { // Cut Connections ✂
+                    auto connections = m_scene.getConnectionsForNode(hitNode->getId());
+                    if (!connections.empty())
+                        m_commandHistory.executeCommand(std::make_unique<Commands::ChangeConnectionsCommand>(
+                            &m_scene, std::move(connections),
+                            Commands::ChangeConnectionsCommand::Connections{}, "Disconnect Node"));
+                    emit statusMessageChanged(QString("Severed connections for %1")
+                                                  .arg(QString::fromStdString(hitNode->getTitle())));
+                    return true;
+                }
+                case 3: { // Duplicate Node 🔲
+                    Canvas::EntityId newId = m_scene.generateId();
+                    auto cloned = Canvas::NodeFactory::createNode(
+                        hitNode->getKind(), newId, hitNode->getBounds().x + 30.0f,
+                        hitNode->getBounds().y + 30.0f, hitNode->getTitle());
+                    if (cloned) {
+                        m_scene.clearSelection();
+                        cloned->setSelected(true);
+                        std::vector<std::shared_ptr<Canvas::CanvasEntity>> ents = {cloned};
+                        m_commandHistory.executeCommand(
+                            std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(ents)));
+                        emit statusMessageChanged("Duplicated node");
+                    }
+                    return true;
+                }
+                case 4: { // Duplicate with Content ➕
+                    Canvas::EntityId newId = m_scene.generateId();
+                    auto cloned = Canvas::NodeFactory::createNode(
+                        hitNode->getKind(), newId, hitNode->getBounds().x + 30.0f,
+                        hitNode->getBounds().y + 30.0f, hitNode->getTitle());
+                    if (cloned) {
+                        cloned->setContentText(hitNode->getContentText());
+                        cloned->setImagePathA(hitNode->getImagePathA());
+                        cloned->setImagePathB(hitNode->getImagePathB());
+                        cloned->setOutputImagePath(hitNode->getOutputImagePath());
+                        m_scene.clearSelection();
+                        cloned->setSelected(true);
+                        std::vector<std::shared_ptr<Canvas::CanvasEntity>> ents = {cloned};
+                        m_commandHistory.executeCommand(
+                            std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(ents)));
+                        emit statusMessageChanged("Duplicated node with content");
+                    }
+                    return true;
+                }
+                case 5: { // Copy 📄
+                    QString textToCopy = QString::fromStdString(hitNode->getContentText());
+                    if (textToCopy.isEmpty())
+                        textToCopy = QString::fromStdString(hitNode->getTitle());
+                    QApplication::clipboard()->setText(textToCopy);
+                    emit statusMessageChanged("Copied node content to clipboard");
+                    return true;
+                }
+                case 6: { // Paste 📋
+                    QString clip = QApplication::clipboard()->text();
+                    if (!clip.isEmpty()) {
+                        hitNode->setContentText(clip.toStdString());
+                        hitNode->markDirty();
+                        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                        emit statusMessageChanged("Pasted content into node");
+                    }
+                    return true;
+                }
+                case 7: { // Clear 🗑
+                    hitNode->setContentText("");
+                    hitNode->setImagePathA("");
+                    hitNode->setImagePathB("");
+                    hitNode->setOutputImagePath("");
+                    hitNode->markDirty();
+                    m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                    emit statusMessageChanged("Cleared node content");
+                    return true;
+                }
+                case 8: { // Rename ✏
+                    bool ok = false;
+                    QString newTitle = QInputDialog::getText(
+                        this, "Rename Node", "Enter new title for node:", QLineEdit::Normal,
+                        QString::fromStdString(hitNode->getTitle()), &ok);
+                    if (ok && !newTitle.isEmpty()) {
+                        hitNode->setTitle(newTitle.toStdString());
+                        hitNode->markDirty();
+                        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                        emit statusMessageChanged("Renamed node to: " + newTitle);
+                    }
+                    return true;
+                }
+                case 9: { // Help ?
+                    emit statusMessageChanged(
+                        QString("Node: %1 (%2)")
+                            .arg(QString::fromStdString(hitNode->getTitle()),
+                                 QString::fromStdString(
+                                     Canvas::NodeEntity::getNodeKindName(hitNode->getKind()))));
+                    return true;
+                }
+                }
+            }
+        }
+
+        // Clicking on header drag area -> initiate dragging
+        m_isDraggingEntities = true;
+        m_dragStartWorldPos = worldPos;
+        m_draggingInitialPositions.clear();
+
+        auto selected = m_scene.getSelectedEntities();
+        for (const auto &sEnt : selected) {
+            m_draggingInitialPositions.push_back(
+                {sEnt->getId(), Canvas::Point2D{sEnt->getBounds().x, sEnt->getBounds().y}});
+        }
+        return true;
+    }
+
+    if (hitNode->isHeaderHidden() && (localY <= hdrH || localX <= 4 || localX >= nw - 4)) {
+        finishInNodeTextEdit();
+        m_isDraggingEntities = true;
+        m_dragStartWorldPos = worldPos;
+        m_draggingInitialPositions.clear();
+        setCursor(Qt::ClosedHandCursor);
+        for (const auto &entity : m_scene.getSelectedEntities())
+            m_draggingInitialPositions.push_back(
+                {entity->getId(), {entity->getBounds().x, entity->getBounds().y}});
+        return true;
+    }
+
+    return false;
+}
+
+} // namespace UI

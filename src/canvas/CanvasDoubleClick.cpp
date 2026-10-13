@@ -1,0 +1,134 @@
+#include "ImageOutputLayout.h"
+#include "CanvasWidgetSupport.h"
+
+namespace UI {
+
+void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
+    if (event->button() == Qt::LeftButton) {
+        float w = static_cast<float>(width());
+        float h = static_cast<float>(height());
+        Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()),
+                                                          static_cast<float>(event->pos().y()), w, h);
+
+        auto hitEntity = m_scene.hitTest(worldPos.x, worldPos.y);
+        if (hitEntity) {
+            auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
+            if (node) {
+                float localX = worldPos.x - node->getBounds().x;
+                float localY = worldPos.y - node->getBounds().y;
+                float hdrH = node->getHeaderHeight();
+                float nw = node->getBounds().width;
+
+                if (!node->isHeaderHidden() && localY <= hdrH) {
+                    const Canvas::NodeHeaderLayout headerLayout(nw);
+
+                    const bool hitBtn = headerLayout.hit(localX, localY) >= 0 ||
+                                        (headerLayout.hasStatusPills() &&
+                                         (headerLayout.statusPill(0).contains(localX, localY) ||
+                                          headerLayout.statusPill(1).contains(localX, localY) ||
+                                          headerLayout.statusPill(2).contains(localX, localY)));
+
+                    // Only toggle collapse when double-clicking FREE header space (not buttons)
+                    if (!hitBtn) {
+                        m_commandHistory.executeCommand(
+                            std::make_unique<Commands::CollapseNodeCommand>(&m_scene, node));
+                        node->markDirty();
+                        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                        emit statusMessageChanged(node->isCollapsed() ? "Node collapsed" : "Node expanded");
+                    }
+                    return;
+                }
+
+                auto hitField = Canvas::NodeLayout::hitTestTextField(*node, QPointF(localX, localY));
+                if (hitField) {
+                    if (!m_textController.isActive() || m_textController.getActiveNodeId() != node->getId() ||
+                        m_textController.getActiveFieldKey() != hitField->fieldKey) {
+                        startInNodeTextEdit(node, hitField->fieldKey, QPointF(localX, localY));
+                    }
+                    m_textController.handleMouseDoubleClick(QPointF(localX, localY));
+                    return;
+                }
+
+                // If double-clicking body controls/switches/buttons -> treat as second click so toggle
+                // toggles on then off!
+                if (node->getKind() == Canvas::NodeKind::TextInput) {
+                    if (handleTextInputBodyPress(node, localX, localY, event, worldPos))
+                        return;
+                    startInlineTextEdit(node);
+                    return;
+                } else if (node->getKind() == Canvas::NodeKind::Note) {
+                    startInlineTextEdit(node);
+                    return;
+                } else if (node->getKind() == Canvas::NodeKind::ImageEditor) {
+                    if (handleImageEditorBodyPress(node, localX, localY, event, worldPos))
+                        return;
+                    if (localX >= 402) {
+                        const auto &images = node->getEditorOutputImages();
+                        const int frame = node->getEditorSelectedOutputIndex();
+                        const auto path =
+                            QString::fromStdString(frame >= 0 && frame < int(images.size())
+                                                       ? images[frame]
+                                                       : (frame == 0 ? node->getOutputImagePath() : ""));
+                        if (!path.isEmpty()) {
+                            auto *viewer = new ImageViewerModal(path, this);
+                            viewer->setAttribute(Qt::WA_DeleteOnClose);
+                            viewer->show();
+                        }
+                    } else if (Canvas::EditorCanvasPaging::inputCell(*node, QPointF(localX, localY)) >= 0) {
+                        if (Canvas::EditorCanvasPaging::sourceB(*node)) {
+                            const int index =
+                                Canvas::EditorCanvasPaging::inputCell(*node, QPointF(localX, localY));
+                            const auto &inputs = Canvas::EditorCanvasPaging::inputs(*node);
+                            const auto path = QString::fromStdString(
+                                index < int(inputs.size()) ? inputs[index]
+                                                           : (index == 0 ? node->getImagePathB() : ""));
+                            if (!path.isEmpty()) {
+                                auto *viewer = new ImageViewerModal(path, this);
+                                viewer->setAttribute(Qt::WA_DeleteOnClose);
+                                viewer->show();
+                            }
+                        }
+                    }
+                    return;
+                } else if (node->getKind() == Canvas::NodeKind::ImageInput) {
+                    if (handleImageInputBodyPress(node, localX, localY, event, worldPos))
+                        return;
+                    if (!node->getImagePathA().empty() &&
+                        QFile::exists(QString::fromStdString(node->getImagePathA()))) {
+                        openImageViewerForNode(node);
+                        return;
+                    }
+                } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
+                    if (handleImageOutputBodyPress(node, localX, localY, event, worldPos))
+                        return;
+                } else if (node->getKind() == Canvas::NodeKind::ImageViewer ||
+                           node->getKind() == Canvas::NodeKind::MediaViewer) {
+                    if (!node->getImagePathA().empty() &&
+                        QFile::exists(QString::fromStdString(node->getImagePathA()))) {
+                        openImageViewerForNode(node);
+                        return;
+                    }
+                } else if (node->getKind() == Canvas::NodeKind::ComfyWorkflow) {
+                    openComfyWorkflowModalForNode(node);
+                    return;
+                } else if (node->getKind() == Canvas::NodeKind::ThreeDGenerator) {
+                    openThreeDViewerForNode(node);
+                    return;
+                }
+                return;
+            }
+
+            auto img = std::dynamic_pointer_cast<Canvas::ImageEntity>(hitEntity);
+            if (img && !img->getFilePath().empty()) {
+                auto *dlg = new ImageViewerModal(QString::fromStdString(img->getFilePath()), this);
+                dlg->show();
+                dlg->raise();
+                dlg->activateWindow();
+                return;
+            }
+        }
+    }
+    QWidget::mouseDoubleClickEvent(event);
+}
+
+} // namespace UI

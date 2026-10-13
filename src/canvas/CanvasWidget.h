@@ -31,6 +31,7 @@
 #include "../debug/PerformanceOverlay.h"
 
 namespace UI {
+struct BatchPreparePressContext;
 
 class CanvasWidget : public QWidget {
     Q_OBJECT
@@ -38,42 +39,26 @@ class CanvasWidget : public QWidget {
   public:
     explicit CanvasWidget(QWidget *parent = nullptr);
     ~CanvasWidget() override;
-    bool rendererReady() const {
-        return m_d3dDevice && m_d3dDevice->isInitialized();
-    }
+    bool rendererReady() const { return m_d3dDevice && m_d3dDevice->isInitialized(); }
     void setDocumentId(const QString &id) {
         if (id != m_documentId)
             finishInNodeTextEdit();
         m_documentId = id;
     }
 
-    Canvas::CanvasScene &getScene() {
-        return m_scene;
-    }
-    const Canvas::CanvasScene &getScene() const {
-        return m_scene;
-    }
+    Canvas::CanvasScene &getScene() { return m_scene; }
+    const Canvas::CanvasScene &getScene() const { return m_scene; }
 
-    Canvas::CanvasCamera &getCamera() {
-        return m_camera;
-    }
-    const Canvas::CanvasCamera &getCamera() const {
-        return m_camera;
-    }
+    Canvas::CanvasCamera &getCamera() { return m_camera; }
+    const Canvas::CanvasCamera &getCamera() const { return m_camera; }
 
-    Commands::CommandHistory &getCommandHistory() {
-        return m_commandHistory;
-    }
+    Commands::CommandHistory &getCommandHistory() { return m_commandHistory; }
     void undoAction();
     void redoAction();
     using NodeAlignMode = Canvas::NodeAlignMode;
 
-    Canvas::CanvasTextController &getTextController() {
-        return m_textController;
-    }
-    const Canvas::CanvasTextController &getTextController() const {
-        return m_textController;
-    }
+    Canvas::CanvasTextController &getTextController() { return m_textController; }
+    const Canvas::CanvasTextController &getTextController() const { return m_textController; }
 
     void startInNodeTextEdit(const std::shared_ptr<Canvas::NodeEntity> &node,
                              const std::string &fieldKey = "content",
@@ -88,44 +73,34 @@ class CanvasWidget : public QWidget {
     void exportCanvasToImage(const QString &filePath);
     void frameSelectionOrAll();
     void deleteSelected();
-    bool verifyTextInputInteractions(QString* error);
-    bool verifyUndoRedoInteractions(QString* error);
-    bool verifyResizePerformance(QString* error);
+    bool verifyTextInputInteractions(QString *error);
+    bool verifyUndoRedoInteractions(QString *error);
+    bool verifyResizePerformance(QString *error);
     void toggleDebugOverlay();
     void spawnBenchmarkGrid(int count = 500);
 
-    float getCurrentFps() const {
-        return m_currentFps;
-    }
-    float getCurrentFrameTimeMs() const {
-        return m_currentFrameTimeMs;
-    }
+    float getCurrentFps() const { return m_currentFps; }
+    float getCurrentFrameTimeMs() const { return m_currentFrameTimeMs; }
 
     void setActiveTool(CanvasTool tool);
-    CanvasTool getActiveTool() const {
-        return m_currentTool;
-    }
+    CanvasTool getActiveTool() const { return m_currentTool; }
 
     void setSnapToGrid(bool enabled);
-    bool isSnapToGrid() const {
-        return m_snapToGrid;
-    }
+    bool isSnapToGrid() const { return m_snapToGrid; }
     void setSmartGuidesEnabled(bool enabled);
-    bool isSmartGuidesEnabled() const {
-        return m_smartGuidesEnabled;
-    }
+    bool isSmartGuidesEnabled() const { return m_smartGuidesEnabled; }
     void setOrthogonalWires(bool orthogonal);
-    bool isOrthogonalWires() const {
-        return m_orthogonalWires;
-    }
+    bool isOrthogonalWires() const { return m_orthogonalWires; }
 
     void setGlassOverlays(const std::vector<Rendering::GlassOverlay> &overlays) {
         m_glassOverlays = overlays;
     }
 
-    void applyGlassSurface(QWidget* surface, float cornerRadius = 10.0f);
+    void applyGlassSurface(QWidget *surface, float cornerRadius = 10.0f);
     void setGlassEnabled(bool enabled);
-    void setNotificationProvider(std::function<std::vector<Rendering::NotificationOverlay>()> provider) { m_notificationProvider=std::move(provider); }
+    void setNotificationProvider(std::function<std::vector<Rendering::NotificationOverlay>()> provider) {
+        m_notificationProvider = std::move(provider);
+    }
     QImage captureGpuFrame();
     bool isGlassEnabled() const { return m_glassEnabled; }
     float worstFrameTimeMs() const { return m_lastWorstFrameMs; }
@@ -181,9 +156,7 @@ class CanvasWidget : public QWidget {
     void quickSearchRequested(const QPoint &screenPos, const Canvas::Point2D &worldPos);
 
   protected:
-    QPaintEngine *paintEngine() const override {
-        return nullptr;
-    } // Direct3D 11 handles painting
+    QPaintEngine *paintEngine() const override { return nullptr; } // Direct3D 11 handles painting
     void paintEvent(QPaintEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     void showEvent(QShowEvent *event) override;
@@ -210,6 +183,38 @@ class CanvasWidget : public QWidget {
     void onRenderTick();
 
   private:
+    void updatePointerHover(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool updateNodeMoveGesture(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool updateNodeResizeCropGesture(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool updateConnectionGesture(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool updateViewportGesture(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool updateMediaDragGesture(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool handleNodePointerPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode, QMouseEvent *event,
+                                const Canvas::Point2D &worldPos);
+    bool handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode, float localX, float localY,
+                               QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool beginConnectionOrResize(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool beginToolGesture(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool handleSelectionKeys(QKeyEvent *event, int key);
+    bool handleCreationKeys(QKeyEvent *event, int key, const Canvas::Point2D &cursorWorld);
+    bool handleControlKeys(QKeyEvent *event, int key, const Canvas::Point2D &cursorWorld);
+    bool handleImageInputPreviewPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode, float localX,
+                                      float localY, QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool handleImageInputSettingsPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode, float localX,
+                                       float localY, QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode, float localX,
+                                 float localY, QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool handleEditorInputPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode, float localX,
+                                float localY, QMouseEvent *event, const Canvas::Point2D &worldPos);
+
+    bool handleBatchPacksPress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY,
+                               QMouseEvent *event, BatchPreparePressContext &context);
+    bool handleBatchViewsPress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY,
+                               QMouseEvent *event, BatchPreparePressContext &context);
+    bool handleBatchSlicePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY,
+                               QMouseEvent *event, BatchPreparePressContext &context);
+    bool handleBatchInputsPress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY,
+                                QMouseEvent *event, BatchPreparePressContext &context);
     bool handleTextInputBodyPress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY,
                                   QMouseEvent *event, const Canvas::Point2D &worldPos);
     bool handleImageEditorBodyPress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
@@ -381,7 +386,7 @@ class CanvasWidget : public QWidget {
     bool m_smartGuidesEnabled{false};
     bool m_orthogonalWires{true};
     std::vector<Rendering::SmartGuide> m_activeSmartGuides;
-    bool m_captureGpuFrameRequested=false;
+    bool m_captureGpuFrameRequested = false;
     QImage m_capturedGpuFrame;
     void readGpuFrame();
     std::function<std::vector<Rendering::NotificationOverlay>()> m_notificationProvider;
@@ -393,7 +398,12 @@ class CanvasWidget : public QWidget {
     QPoint m_glassDragOffset;
     QElapsedTimer m_glassAnimationTimer;
     std::vector<QPointer<GlassSurfaceEffect>> m_glassSurfaces;
-    struct GlassCaptureRegion { QPointer<GlassSurfaceEffect> effect; QRect source; QPoint offset; int row; };
+    struct GlassCaptureRegion {
+        QPointer<GlassSurfaceEffect> effect;
+        QRect source;
+        QPoint offset;
+        int row;
+    };
     Rendering::ComPtr<ID3D11Texture2D> m_glassReadback;
     bool m_glassEnabled{true};
     float m_glassCaptureTimeMs{0};

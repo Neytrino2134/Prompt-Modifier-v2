@@ -1,0 +1,356 @@
+#include <QScopeGuard>
+#include <iostream>
+#include "../serialization/SceneSerializer.h"
+#include "CanvasWidgetSupport.h"
+#include <QTemporaryDir>
+#include "services/ImageDrop.h"
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QEventLoop>
+
+namespace UI {
+
+bool CanvasWidget::verifyResizePerformance(QString *error) {
+    const auto snapshot = Serialization::SceneSerializer::serializeToByteArray(m_scene, m_camera);
+    const auto restore = qScopeGuard([&] {
+        m_imageRenderer->getNodeUiRenderer().setInteractiveResize(0);
+        Serialization::SceneSerializer::deserializeFromByteArray(snapshot, m_scene, m_camera);
+    });
+    m_scene.clear();
+    m_camera.setPosition(width() * 0.5f, height() * 0.5f);
+    m_camera.setZoom(1);
+    auto node = Canvas::NodeFactory::createImageEditorNode(m_scene.generateId(), 20, 100);
+    m_scene.addEntity(node);
+    auto &renderer = m_imageRenderer->getNodeUiRenderer();
+    for (bool interactive : {false, true}) {
+        renderer.setInteractiveResize(interactive ? node->getId() : 0, float(devicePixelRatioF()));
+        onRenderTick(); // Warm shaders/caches before measuring presented frames.
+        QElapsedTimer timer;
+        timer.start();
+        for (int frame = 0; frame < 60; ++frame) {
+            m_scene.updateEntityBounds(node->getId(), {20, 100, 1040.f + frame * 2, 700.f + frame});
+            onRenderTick();
+        }
+        const double milliseconds = timer.nsecsElapsed() / 60000000.0;
+        std::cout << "D3D11 resize " << (interactive ? "interactive" : "4x baseline") << ": " << milliseconds
+                  << " ms/frame, " << 1000.0 / milliseconds << " presented FPS\n";
+    }
+    renderer.setInteractiveResize(0);
+    onRenderTick();
+    if (renderer.rasterScale(node->getId()) != 4.0f) {
+        if (error)
+            *error = "Resize benchmark did not restore full quality";
+        return false;
+    }
+    return true;
+}
+
+bool CanvasWidget::verifyUndoRedoInteractions(QString *error) {
+    const auto snapshot = Serialization::SceneSerializer::serializeToByteArray(m_scene, m_camera);
+    const auto oldTool = m_baseTool;
+    const auto restore = qScopeGuard([&] {
+        finishNodeGeometryGesture();
+        finishConnectionGesture();
+        m_commandHistory.clear();
+        Serialization::SceneSerializer::deserializeFromByteArray(snapshot, m_scene, m_camera);
+        setActiveTool(oldTool);
+    });
+    auto fail = [&](const char *message) {
+        if (error)
+            *error = QString::fromUtf8(message);
+        return false;
+    };
+    m_scene.clear();
+    m_commandHistory.clear();
+    m_camera.setPosition(width() * 0.5f, height() * 0.5f);
+    m_camera.setZoom(1);
+    setActiveTool(CanvasTool::Edit);
+    auto makeNode = [&](float x, float y) {
+        auto node = std::make_shared<Canvas::NodeEntity>(m_scene.generateId(), Canvas::NodeKind::Custom,
+                                                         "Undo fixture", Canvas::Rect{x, y, 320, 160});
+        node->addInputPort("in_data", "Input", Canvas::PortDataType::Image);
+        node->addOutputPort("out_data", "Output", Canvas::PortDataType::Image);
+        m_scene.addEntity(node);
+        return node;
+    };
+    auto a = makeNode(120, 200), b = makeNode(600, 400), c = makeNode(600, 200);
+    auto send = [&](QEvent::Type type, Canvas::Point2D point) {
+        QPointF local(point.x, point.y);
+        QMouseEvent event(type, local, mapToGlobal(local.toPoint()),
+                          type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                          type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+        if (type == QEvent::MouseButtonPress)
+            mousePressEvent(&event);
+        else if (type == QEvent::MouseMove)
+            mouseMoveEvent(&event);
+        else
+            mouseReleaseEvent(&event);
+    };
+    auto drag = [&](Canvas::Point2D from, Canvas::Point2D to) {
+        send(QEvent::MouseButtonPress, from);
+        send(QEvent::MouseMove, to);
+        send(QEvent::MouseButtonRelease, to);
+    };
+    auto click = [&](Canvas::Point2D point) {
+        send(QEvent::MouseButtonPress, point);
+        send(QEvent::MouseButtonRelease, point);
+    };
+    auto headerPoint = [](const std::shared_ptr<Canvas::NodeEntity> &node, int id) {
+        const auto c = Canvas::NodeHeaderLayout(node->getBounds().width).button(id).center();
+        return Canvas::Point2D{node->getBounds().x + float(c.x()), node->getBounds().y + float(c.y())};
+    };
+    drag(a->getPortWorldPosition("out_data"), b->getPortWorldPosition("in_data"));
+    if (m_scene.getAllConnections().size() != 1 || !m_commandHistory.canUndo())
+        return fail("Mouse connection was not recorded");
+    const auto original = m_scene.getAllConnections().begin()->second;
+    m_commandHistory.undo();
+    if (!m_scene.getAllConnections().empty() || m_commandHistory.canUndo())
+        return fail("Mouse connection undo is not one step");
+    m_commandHistory.redo();
+    m_commandHistory.clear();
+    drag(b->getPortWorldPosition("in_data"), c->getPortWorldPosition("in_data"));
+    if (m_scene.getAllConnections().size() != 1 ||
+        m_scene.getAllConnections().begin()->second->getToNodeId() != c->getId())
+        return fail("Mouse rewire failed");
+    m_commandHistory.undo();
+    if (m_scene.getConnection(original->getId()) != original || m_commandHistory.canUndo())
+        return fail("Mouse rewire undo did not restore original in one step");
+    m_commandHistory.redo();
+    m_commandHistory.undo();
+    m_commandHistory.clear();
+    drag(b->getPortWorldPosition("in_data"), {950, 650});
+    if (!m_scene.getAllConnections().empty())
+        return fail("Mouse detach failed");
+    m_commandHistory.undo();
+    if (!m_scene.getConnection(original->getId()) || m_commandHistory.canUndo())
+        return fail("Mouse detach undo failed");
+    m_commandHistory.clear();
+    click(headerPoint(b, 0));
+    if (m_scene.getEntity(b->getId()))
+        return fail("Header close failed");
+    m_commandHistory.undo();
+    if (m_scene.getEntity(b->getId()) != b || !m_scene.getConnection(original->getId()) ||
+        m_commandHistory.canUndo())
+        return fail("Header close undo lost node or wire");
+    m_commandHistory.redo();
+    if (m_scene.getEntity(b->getId()))
+        return fail("Header close redo failed");
+    m_commandHistory.undo();
+    m_commandHistory.clear();
+    click(headerPoint(a, 2));
+    if (!m_scene.getAllConnections().empty())
+        return fail("Header disconnect failed");
+    m_commandHistory.undo();
+    if (!m_scene.getConnection(original->getId()) || m_commandHistory.canUndo())
+        return fail("Header disconnect undo failed");
+    m_commandHistory.clear();
+    const auto before = a->getBounds();
+    drag({before.x + 145, before.y + 25}, {before.x + 185, before.y + 55});
+    const auto moved = a->getBounds();
+    if (moved.x == before.x && moved.y == before.y)
+        return fail("Mouse node movement failed");
+    m_commandHistory.undo();
+    if (a->getBounds().x != before.x || a->getBounds().y != before.y || m_commandHistory.canUndo())
+        return fail("Mouse move undo failed");
+    m_commandHistory.redo();
+    if (a->getBounds().x != moved.x || a->getBounds().y != moved.y)
+        return fail("Mouse move redo failed");
+    m_commandHistory.undo();
+    m_commandHistory.clear();
+    drag({before.right() - 4, before.bottom() - 4}, {before.right() + 46, before.bottom() + 36});
+    if (a->getBounds().width == before.width)
+        return fail("Mouse resize failed");
+    if (m_imageRenderer->getNodeUiRenderer().rasterScale(a->getId()) != 4.0f)
+        return fail("Mouse resize retained reduced raster quality");
+    m_commandHistory.undo();
+    if (a->getBounds().width != before.width || a->getBounds().height != before.height ||
+        m_commandHistory.canUndo())
+        return fail("Mouse resize undo failed");
+    m_commandHistory.clear();
+    click(headerPoint(a, 10));
+    if (!a->isCollapsed())
+        return fail("Header collapse failed");
+    m_commandHistory.undo();
+    if (a->isCollapsed() || a->getBounds().height != before.height)
+        return fail("Header collapse undo failed");
+    m_commandHistory.clear();
+    send(QEvent::MouseButtonPress, {before.x + 145, before.y + 25});
+    send(QEvent::MouseMove, {before.x + 195, before.y + 65});
+    QFocusEvent focus(QEvent::FocusOut, Qt::OtherFocusReason);
+    focusOutEvent(&focus);
+    if (!m_commandHistory.canUndo())
+        return fail("Interrupted mouse drag was not recorded");
+    m_commandHistory.undo();
+    if (a->getBounds().x != before.x || a->getBounds().y != before.y)
+        return fail("Interrupted drag undo failed");
+    m_commandHistory.clear();
+    click(headerPoint(a, 12));
+    if (!a->isHeaderHidden() || a->getHeaderHeight() != Canvas::NodeHeaderLayout::hiddenHeight ||
+        a->getBounds().height != before.height)
+        return fail("Hide Panel button changed node size or failed");
+    m_commandHistory.undo();
+    if (a->isHeaderHidden())
+        return fail("Hide Panel undo failed");
+    m_commandHistory.redo();
+    m_commandHistory.clear();
+    const auto hiddenBounds = a->getBounds();
+    drag({hiddenBounds.x + 145, hiddenBounds.y + 10}, {hiddenBounds.x + 190, hiddenBounds.y + 40});
+    if (!a->isHeaderHidden() || a->getBounds().x == hiddenBounds.x || !m_commandHistory.canUndo())
+        return fail("Hidden header drag strip failed");
+    m_commandHistory.undo();
+    if (a->getBounds().x != hiddenBounds.x || a->getBounds().y != hiddenBounds.y)
+        return fail("Hidden header drag undo failed");
+    m_commandHistory.clear();
+    const auto eye = Canvas::NodeHeaderLayout::restoreButton().center();
+    click({a->getBounds().x + float(eye.x()), a->getBounds().y + float(eye.y())});
+    if (a->isHeaderHidden())
+        return fail("Show Panel hover button failed");
+    m_commandHistory.clear();
+    m_scene.clearSelection();
+    m_scene.select(a->getId());
+    m_scene.select(b->getId(), false);
+    QKeyEvent hide(QEvent::KeyPress, Qt::Key_H, Qt::NoModifier);
+    keyPressEvent(&hide);
+    if (!a->isHeaderHidden() || !b->isHeaderHidden())
+        return fail("H did not hide selected panels");
+    m_commandHistory.undo();
+    if (a->isHeaderHidden() || b->isHeaderHidden() || m_commandHistory.canUndo())
+        return fail("H undo was not a single group step");
+    m_commandHistory.redo();
+    keyPressEvent(&hide);
+    if (a->isHeaderHidden() || b->isHeaderHidden())
+        return fail("H did not show hidden panels");
+    a->setHeaderHidden(true);
+    const auto stored = Serialization::SceneSerializer::serializeToByteArray(m_scene, m_camera);
+    Canvas::CanvasScene restoredScene;
+    Canvas::CanvasCamera restoredCamera;
+    Serialization::SceneSerializer::deserializeFromByteArray(stored, restoredScene, restoredCamera);
+    const auto restored = std::dynamic_pointer_cast<Canvas::NodeEntity>(restoredScene.getEntity(a->getId()));
+    if (!restored || !restored->isHeaderHidden() ||
+        restored->getHeaderHeight() != Canvas::NodeHeaderLayout::hiddenHeight ||
+        restored->getPortWorldPosition("out_data").y != a->getPortWorldPosition("out_data").y)
+        return fail("Hidden panel state or sockets were lost on restore");
+    QTemporaryDir importFixtures;
+    QImage tiny(8, 8, QImage::Format_RGBA8888);
+    tiny.fill(Qt::cyan);
+    const auto first = importFixtures.filePath("first.png"), second = importFixtures.filePath("second.png");
+    if (!tiny.save(first) || !tiny.save(second))
+        return fail("Cannot prepare image import fixtures");
+    m_scene.clear();
+    m_commandHistory.clear();
+    importImageFiles({first, second}, {0, 0});
+    if (m_scene.getTotalEntityCount() != 2)
+        return fail("Group image import duplicated nodes");
+    for (const auto &[id, entity] : m_scene.getAllEntities()) {
+        const auto viewer = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
+        if (!viewer || viewer->getKind() != Canvas::NodeKind::ImageViewer || !viewer->isHeaderHidden())
+            return fail("Group image import did not hide viewer panels");
+    }
+    m_commandHistory.undo();
+    if (m_scene.getTotalEntityCount() != 0)
+        return fail("Group image import cannot be undone in one step");
+    m_commandHistory.redo();
+    if (m_scene.getTotalEntityCount() != 2)
+        return fail("Group image import redo lost nodes");
+    m_scene.clear();
+    m_commandHistory.clear();
+    importImageFiles({first}, {0, 0});
+    const auto single =
+        std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getAllEntities().begin()->second);
+    if (!single || single->isHeaderHidden())
+        return fail("Single image import unexpectedly hid the panel");
+    QByteArray pngBytes;
+    QBuffer pngBuffer(&pngBytes);
+    pngBuffer.open(QIODevice::WriteOnly);
+    tiny.save(&pngBuffer, "PNG");
+    const QString dataUrl = "data:image/png;base64," + QString::fromLatin1(pngBytes.toBase64());
+    QMimeData htmlDrop;
+    htmlDrop.setUrls({QUrl("https://example.invalid/page")});
+    htmlDrop.setHtml("<a href='https://example.invalid/page'><img src='" + dataUrl + "'></a>");
+    const auto extracted = Services::ImageDrop::extract(htmlDrop);
+    if (extracted.urls.size() != 1 || extracted.urls.front().scheme() != "data")
+        return fail("Browser drop picked the linked webpage instead of the image");
+    m_scene.clear();
+    m_commandHistory.clear();
+    QDropEvent browserDrop(QPointF(width() / 2, height() / 2), Qt::CopyAction, &htmlDrop, Qt::LeftButton,
+                           Qt::NoModifier);
+    dropEvent(&browserDrop);
+    if (!browserDrop.isAccepted() || m_scene.getTotalEntityCount() != 1)
+        return fail("Browser data-image drop did not create a viewer");
+    const auto webViewer =
+        std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getAllEntities().begin()->second);
+    if (!webViewer || QImage(QString::fromStdString(webViewer->getImagePathA())).size() != tiny.size())
+        return fail("Browser image drop lost pixels");
+    const auto importedWebPath = QString::fromStdString(webViewer->getImagePathA());
+    m_commandHistory.undo();
+    if (m_scene.getTotalEntityCount() != 0)
+        return fail("Browser drop cannot be undone");
+    QFile::remove(importedWebPath);
+    QMimeData pixelsDrop;
+    pixelsDrop.setImageData(tiny);
+    QStringList pixelPaths;
+    Services::ImageDrop::materialize(
+        pixelsDrop, this, [&](QStringList paths) { pixelPaths = paths; }, [](QString) {},
+        importFixtures.path());
+    if (pixelPaths.size() != 1 || QImage(pixelPaths.front()).size() != tiny.size())
+        return fail("Electron bitmap drop failed");
+    QMimeData virtualFile;
+    virtualFile.setData("application/x-qt-windows-mime;value=\"FileContents\";index=0", pngBytes);
+    if (Services::ImageDrop::extract(virtualFile).bytes != pngBytes)
+        return fail("Browser virtual image file was ignored");
+    const auto unsupportedPath = importFixtures.filePath("unsupported.txt");
+    QFile unsupportedFile(unsupportedPath);
+    unsupportedFile.open(QIODevice::WriteOnly);
+    unsupportedFile.write("not an image");
+    unsupportedFile.close();
+    QMimeData unsupportedDrop;
+    unsupportedDrop.setUrls({QUrl::fromLocalFile(unsupportedPath)});
+    bool unsupportedImported = false;
+    Services::ImageDrop::materialize(
+        unsupportedDrop, this, [&](QStringList) { unsupportedImported = true; }, [](QString) {},
+        importFixtures.path());
+    if (unsupportedImported)
+        return fail("Unsupported file entered the image drop import loop");
+    QTcpServer server;
+    if (!server.listen(QHostAddress::LocalHost, 0))
+        return fail("Cannot start image drop HTTP fixture");
+    QObject::connect(&server, &QTcpServer::newConnection, &server, [&] {
+        auto *socket = server.nextPendingConnection();
+        QObject::connect(socket, &QTcpSocket::readyRead, socket, [socket, pngBytes] {
+            socket->readAll();
+            socket->write("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: " +
+                          QByteArray::number(pngBytes.size()) + "\r\nConnection: close\r\n\r\n" + pngBytes);
+            socket->disconnectFromHost();
+        });
+        QObject::connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+    });
+    QMimeData remoteDrop;
+    remoteDrop.setUrls(
+        {QUrl("http://127.0.0.1:" + QString::number(server.serverPort()) + "/image-without-extension")});
+    QEventLoop downloads;
+    QStringList downloaded;
+    QString downloadError;
+    QObject downloadOwner;
+    Services::ImageDrop::materialize(
+        remoteDrop, &downloadOwner,
+        [&](QStringList paths) {
+            downloaded = paths;
+            downloads.quit();
+        },
+        [&](QString reason) {
+            downloadError = reason;
+            downloads.quit();
+        },
+        importFixtures.path());
+    QTimer deadline;
+    deadline.setSingleShot(true);
+    QObject::connect(&deadline, &QTimer::timeout, &downloads, &QEventLoop::quit);
+    deadline.start(3000);
+    downloads.exec();
+    if (!downloadError.isEmpty() || downloaded.size() != 1 ||
+        QImage(downloaded.front()).size() != tiny.size())
+        return fail("Asynchronous HTTP image drop failed");
+    return true;
+}
+
+} // namespace UI
