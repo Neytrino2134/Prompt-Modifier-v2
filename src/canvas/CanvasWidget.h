@@ -90,6 +90,7 @@ class CanvasWidget : public QWidget {
     void deleteSelected();
     bool verifyTextInputInteractions(QString* error);
     bool verifyUndoRedoInteractions(QString* error);
+    bool verifyResizePerformance(QString* error);
     void toggleDebugOverlay();
     void spawnBenchmarkGrid(int count = 500);
 

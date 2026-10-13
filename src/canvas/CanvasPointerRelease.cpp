@@ -1,4 +1,5 @@
 #include <QScopeGuard>
+#include <iostream>
 #include "../serialization/SceneSerializer.h"
 #include "CanvasWidgetSupport.h"
 #include <QTemporaryDir>
@@ -327,6 +328,7 @@ void CanvasWidget::finishConnectionGesture() {
 
 void CanvasWidget::finishNodeGeometryGesture() {
     if(m_isResizingNode) {
+        m_imageRenderer->getNodeUiRenderer().setInteractiveResize(0);
         if(auto entity=m_scene.getEntity(m_resizingNodeId)) {
             const auto after=entity->getBounds();
             if(after.width!=m_resizeInitialBounds.width || after.height!=m_resizeInitialBounds.height)
@@ -358,6 +360,35 @@ void CanvasWidget::finishNodeGeometryGesture() {
         m_draggingInitialPositions.clear();
     }
 
+}
+
+bool CanvasWidget::verifyResizePerformance(QString* error) {
+    const auto snapshot=Serialization::SceneSerializer::serializeToByteArray(m_scene,m_camera);
+    const auto restore=qScopeGuard([&] {
+        m_imageRenderer->getNodeUiRenderer().setInteractiveResize(0);
+        Serialization::SceneSerializer::deserializeFromByteArray(snapshot,m_scene,m_camera);
+    });
+    m_scene.clear();m_camera.setPosition(width()*0.5f,height()*0.5f);m_camera.setZoom(1);
+    auto node=Canvas::NodeFactory::createImageEditorNode(m_scene.generateId(),20,100);
+    m_scene.addEntity(node);
+    auto& renderer=m_imageRenderer->getNodeUiRenderer();
+    for(bool interactive:{false,true}) {
+        renderer.setInteractiveResize(interactive?node->getId():0,float(devicePixelRatioF()));
+        onRenderTick(); // Warm shaders/caches before measuring presented frames.
+        QElapsedTimer timer;timer.start();
+        for(int frame=0;frame<60;++frame) {
+            m_scene.updateEntityBounds(node->getId(),{20,100,1040.f+frame*2,700.f+frame});
+            onRenderTick();
+        }
+        const double milliseconds=timer.nsecsElapsed()/60000000.0;
+        std::cout<<"D3D11 resize "<<(interactive?"interactive":"4x baseline")<<": "<<milliseconds<<" ms/frame, "<<1000.0/milliseconds<<" presented FPS\n";
+    }
+    renderer.setInteractiveResize(0);onRenderTick();
+    if(renderer.rasterScale(node->getId())!=4.0f) {
+        if(error)*error="Resize benchmark did not restore full quality";
+        return false;
+    }
+    return true;
 }
 
 bool CanvasWidget::verifyUndoRedoInteractions(QString* error) {
@@ -417,6 +448,7 @@ bool CanvasWidget::verifyUndoRedoInteractions(QString* error) {
     m_commandHistory.redo();if(a->getBounds().x!=moved.x || a->getBounds().y!=moved.y)return fail("Mouse move redo failed");m_commandHistory.undo();m_commandHistory.clear();
     drag({before.right()-4,before.bottom()-4},{before.right()+46,before.bottom()+36});
     if(a->getBounds().width==before.width)return fail("Mouse resize failed");
+    if(m_imageRenderer->getNodeUiRenderer().rasterScale(a->getId())!=4.0f)return fail("Mouse resize retained reduced raster quality");
     m_commandHistory.undo();if(a->getBounds().width!=before.width || a->getBounds().height!=before.height || m_commandHistory.canUndo())return fail("Mouse resize undo failed");m_commandHistory.clear();
     click(headerPoint(a,10));
     if(!a->isCollapsed())return fail("Header collapse failed");

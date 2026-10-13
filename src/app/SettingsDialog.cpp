@@ -21,6 +21,8 @@
 #include <QDir>
 #include <QMessageBox>
 #include <QScrollArea>
+#include <memory>
+#include <vector>
 #include "rendering/NodeAppearance.h"
 
 #ifdef _WIN32
@@ -72,7 +74,13 @@ void SettingsDialog::setupUi() {
     addPage(createSoundTab(), "🔊 Sound");
     addPage(createCloudTab(), "☁️ Cloud & Backup");
     addPage(createTrayTab(), "🗔 Tray & Window");
-    m_tabWidget->addTab(ShortcutRegistry::instance().createEditor(this), "Горячие клавиши");
+    auto* shortcuts=new QWidget(this);
+    auto* shortcutsLayout=new QVBoxLayout(shortcuts);shortcutsLayout->setContentsMargins(0,0,0,0);
+    m_tabWidget->addTab(shortcuts, "Горячие клавиши");
+    connect(m_tabWidget,&QTabWidget::currentChanged,shortcuts,[shortcuts,shortcutsLayout](int index){
+        if(index==7 && shortcutsLayout->count()==0)
+            shortcutsLayout->addWidget(ShortcutRegistry::instance().createEditor(shortcuts));
+    });
     for(auto* source:{m_defaultTextModelCombo,m_defaultImageModelCombo,m_defaultProModelCombo,m_defaultEditorModelCombo,m_defaultSpeechModelCombo,m_closeActionCombo,m_minimizeActionCombo}) {
         auto* grid=qobject_cast<QGridLayout*>(source->parentWidget()->layout());
         if(!grid)continue;
@@ -281,7 +289,7 @@ QWidget* SettingsDialog::createModelsTab() {
 
     auto* grp = new QGroupBox("Текст и рассуждение", w);
     auto* grpLayout = new QGridLayout(grp);grpLayout->setSpacing(12);
-    m_defaultTextModelCombo = new QComboBox(grp);m_defaultTextModelCombo->addItems(Services::Models::flash());
+    m_defaultTextModelCombo = new QComboBox(grp);m_defaultTextModelCombo->setObjectName("defaultTextModel");m_defaultTextModelCombo->addItems(Services::Models::flash());
     m_defaultProModelCombo = new QComboBox(grp);m_defaultProModelCombo->addItems(Services::Models::pro());
     grpLayout->addWidget(new QLabel("Flash / промпты:"),0,0);grpLayout->addWidget(m_defaultTextModelCombo,0,1);
     grpLayout->addWidget(new QLabel("Pro / рассуждение:"),1,0);grpLayout->addWidget(m_defaultProModelCombo,1,1);
@@ -439,6 +447,22 @@ void SettingsDialog::onBrowseDownloadPath() {
         m_downloadPathEdit->setText(dir);
         emit m_downloadPathEdit->editingFinished();
     }
+}
+
+void SettingsDialog::refreshSettings() {
+    // Reuse the dialog, but read current preferences without triggering live saves.
+    m_applying=true;
+    std::vector<std::unique_ptr<QSignalBlocker>> blockers;
+    for(auto* combo:findChildren<QComboBox*>())blockers.push_back(std::make_unique<QSignalBlocker>(combo));
+    for(auto* check:findChildren<QCheckBox*>())blockers.push_back(std::make_unique<QSignalBlocker>(check));
+    for(auto* slider:findChildren<QSlider*>())blockers.push_back(std::make_unique<QSignalBlocker>(slider));
+    for(auto* edit:findChildren<QLineEdit*>())blockers.push_back(std::make_unique<QSignalBlocker>(edit));
+    loadSettings();
+    // Choice groups and value labels also need the refreshed values.
+    blockers.clear();
+    for(auto* combo:findChildren<QComboBox*>())emit combo->currentIndexChanged(combo->currentIndex());
+    for(auto* slider:findChildren<QSlider*>())emit slider->valueChanged(slider->value());
+    m_applying=false;
 }
 
 void SettingsDialog::loadSettings() {

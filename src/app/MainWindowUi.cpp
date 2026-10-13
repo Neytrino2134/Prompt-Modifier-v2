@@ -178,15 +178,20 @@ void MainWindow::setupUI() {
     // Connect AppHeader actions
     connect(m_appHeader, &UI::AppHeader::helpRequested, this, &MainWindow::onShowHelp);
     connect(m_appHeader, &UI::AppHeader::settingsRequested, this, [this]() {
-        auto *dlg = new UI::SettingsDialog(this);
-        dlg->setAttribute(Qt::WA_DeleteOnClose);
-        dlg->setModal(false);
-        connect(dlg, &UI::SettingsDialog::preferencesChanged, this, [this]() {
+        auto *dlg = findChild<UI::SettingsDialog*>("cachedPreferences",Qt::FindDirectChildrenOnly);
+        if(!dlg) {
+            dlg = new UI::SettingsDialog(this);
+            dlg->setObjectName("cachedPreferences");
+            dlg->setModal(false);
+            connect(dlg, &UI::SettingsDialog::preferencesChanged, this, [this]() {
             if (m_trayManager)
                 m_trayManager->loadSettings();
             reloadAutosaveSettings();
             QTimer::singleShot(0,this,&MainWindow::repositionOverlayPanels);
-        });
+            });
+        } else if(!dlg->isVisible()) {
+            dlg->refreshSettings();
+        }
         dlg->show();
         dlg->raise();
         dlg->activateWindow();

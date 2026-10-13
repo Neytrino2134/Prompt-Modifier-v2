@@ -5,6 +5,7 @@
 #include "rendering/ToggleAnimationManager.h"
 #include <QPainterPath>
 #include <QFile>
+#include "services/PreviewImageCache.h"
 
 namespace Rendering::Nodes {
 
@@ -22,7 +23,7 @@ void paintImageViewer(const NodePaintContext& context) {
 
     std::string imgPath = node.getImagePathA();
     if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
-        QImage imgFile(QString::fromStdString(imgPath));
+        QImage imgFile=Services::PreviewImageCache::instance().getOriginal(QString::fromStdString(imgPath));
         if (!imgFile.isNull()) {
             p.save();
             QPainterPath clip;
@@ -104,7 +105,7 @@ void paintImageOutput(const NodePaintContext& context) {
 
     std::string dispImg = !node.getOutputImagePath().empty() ? node.getOutputImagePath() : node.getImagePathA();
     if (!dispImg.empty() && QFile::exists(QString::fromStdString(dispImg))) {
-        QImage preview(QString::fromStdString(dispImg));
+        QImage preview=Services::PreviewImageCache::instance().getOriginal(QString::fromStdString(dispImg));
         if (!preview.isNull()) {
             p.save();
             QPainterPath clip;

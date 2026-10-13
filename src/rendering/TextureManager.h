@@ -36,7 +36,8 @@ public:
         const uint8_t* rgbaData,
         uint32_t width,
         uint32_t height,
-        bool isThumbnail = false
+        bool isThumbnail = false,
+        bool generateMipmaps = true
     );
 
     // Retrieve SRV by key

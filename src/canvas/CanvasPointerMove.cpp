@@ -256,8 +256,10 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
                 newH = std::max(minH, std::round(newH / 20.0f) * 20.0f);
             }
 
-            node->setBounds(Canvas::Rect{m_resizeInitialBounds.x, m_resizeInitialBounds.y, newW, newH});
-            node->updatePortLayout();
+            if (node->getBounds().width == newW && node->getBounds().height == newH)
+                return;
+            m_scene.updateEntityBounds(node->getId(),
+                Canvas::Rect{m_resizeInitialBounds.x, m_resizeInitialBounds.y, newW, newH});
             node->markDirty();
             m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
             if (m_textController.isActive() && m_textController.getActiveNodeId() == node->getId()) {

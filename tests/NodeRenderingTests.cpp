@@ -19,6 +19,7 @@
 #include <QPainter>
 #include <QTemporaryDir>
 #include <QElapsedTimer>
+#include "services/PreviewImageCache.h"
 #include <iostream>
 #include <stdexcept>
 
@@ -39,6 +40,38 @@ QFont App::Application::getMainFont(float size, QFont::Weight weight, bool itali
 namespace {
 void check(bool ok, const char* message) {
     if (!ok) throw std::runtime_error(message);
+}
+
+void testInteractiveResize() {
+    Rendering::NodeUiRenderer renderer;
+    auto node=Canvas::NodeFactory::createImageEditorNode(8800,0,0);
+    const auto original=renderer.renderNodeImage(*node);
+    renderer.setInteractiveResize(node->getId(),1.0f);
+    const auto interactive=renderer.renderNodeImage(*node);
+    check(interactive.width()*4==original.width() && interactive.height()*4==original.height(),
+          "Resize raster did not reduce UI upload area sixteen-fold");
+    check(renderer.rasterScale(node->getId()+1)==4.0f,"Resize degraded unrelated node");
+    renderer.setInteractiveResize(0);
+    check(renderer.renderNodeImage(*node)==original,"Resize did not restore full-quality pixels");
+    QTemporaryDir files;const auto path=files.filePath("original.png");
+    QImage source(3072,2048,QImage::Format_RGB32);source.fill(Qt::cyan);check(source.save(path),"Cannot save original cache fixture");
+    auto& cache=Services::PreviewImageCache::instance();cache.clear();
+    const auto decoded=cache.getOriginal(path);const int count=cache.decodeCount();
+    check(decoded.size()==source.size(),"Original cache reduced source resolution");
+    check(cache.getOriginal(path)==decoded && cache.decodeCount()==count,"Resize re-decoded unchanged original");
+    source=QImage(1024,768,QImage::Format_RGB32);source.fill(Qt::magenta);check(source.save(path),"Cannot replace original cache fixture");
+    check(cache.getOriginal(path).size()==source.size() && cache.decodeCount()==count+1,"Replaced original remained stale");
+    if(qEnvironmentVariableIsSet("PM_RESIZE_BENCHMARK")) {
+        for(float scale:{4.0f,1.0f}) {
+            renderer.setInteractiveResize(scale==4.0f?0:node->getId(),scale);
+            QElapsedTimer timer;timer.start();
+            for(int frame=0;frame<30;++frame) {
+                node->setSize(1040.0f+frame*2,700.0f+frame);
+                check(!renderer.renderNodeImage(*node).isNull(),"Resize benchmark failed");
+            }
+            std::cout<<"Resize CPU raster "<<scale<<"x: "<<timer.nsecsElapsed()/30000000.0<<" ms/frame\n";
+        }
+    }
 }
 
 QString imageHash(const QImage& image) {
@@ -189,6 +222,21 @@ void testOriginalImageLayers() {
         node->setHoveredHeaderButton(1); renderer.invalidateNode(node->getId());
         renderer.getNodeTexture(node,&textures,false,true);
         check(textures.getTextureSRV(key)==cached.Get(),"Hover unnecessarily reuploaded original pixels");
+        const int decodes=Services::PreviewImageCache::instance().decodeCount();
+        const auto size=node->getBounds();
+        renderer.setInteractiveResize(node->getId(),1.0f);
+        node->setSize(size.width+24,size.height+18);
+        check(renderer.getNodeTexture(node,&textures,false,false)!=nullptr,"Interactive GPU card missing");
+        const auto cardKey="node_tex_"+std::to_string(node->getId());
+        auto* live=textures.getTextureResource(cardKey);live->texture->GetDesc(&desc);
+        check(desc.MipLevels==1 && live->width==int(node->getBounds().width),"Interactive resize retained supersampling/mip generation");
+        check(textures.getTextureSRV(key)==cached.Get() && Services::PreviewImageCache::instance().decodeCount()==decodes,
+              "Resize decoded or reuploaded the original image");
+        renderer.setInteractiveResize(0);
+        renderer.getNodeTexture(node,&textures,false,false);
+        auto* restored=textures.getTextureResource(cardKey);restored->texture->GetDesc(&desc);
+        check(desc.MipLevels>1 && restored->width==int(node->getBounds().width*4),"GPU card did not restore full-quality mipmaps");
+        node->setSize(size.width,size.height);
         Rendering::Nodes::ImagePreviewSink hole=[](const QImage&,const QString&,const QRectF&,const QColor&){return true;};
         const auto card=renderer.renderNodeImage(*node,false,false,nullptr,&hole);
         // Sample inside a grid cell, away from the deliberately opaque center guides.
@@ -325,6 +373,7 @@ int main(int argc, char** argv) {
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,modelSettings.path());
         testTextInputLayout();
+        testInteractiveResize();
         testSocketResizeInvariant();
         testImageOutputInteractionLayout();
         testImageEditorLayout();

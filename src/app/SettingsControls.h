@@ -11,6 +11,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QKeyEvent>
+#include <QShowEvent>
 
 namespace UI {
 class SwitchSetting final : public QCheckBox {
@@ -85,20 +86,39 @@ protected:
 private:
     IconType m_icon;bool m_theme;
 };
-inline QWidget* settingChoices(QComboBox* source,IconType icon,QWidget* parent,int columns=3,bool themes=false) {
-    auto* panel=new QWidget(parent);panel->setObjectName(source->objectName()+"Cards");
-    auto* grid=new QGridLayout(panel);grid->setContentsMargins(0,0,0,0);grid->setSpacing(8);
-    auto* group=new QButtonGroup(panel);group->setExclusive(true);
-    source->setParent(panel);source->hide(); // Existing settings contracts retain one authoritative value.
-    for(int i=0;i<source->count();++i) {
-        QString label=source->itemText(i);label=label.split(QString::fromUtf8(" — ")).first();
-        auto* card=new SettingChoice(label,icon,themes,panel);card->setAccessibleName(source->itemText(i));
-        group->addButton(card,i);grid->addWidget(card,i/columns,i%columns);
-        card->setChecked(i==source->currentIndex());
+class SettingChoices final : public QWidget {
+public:
+    SettingChoices(QComboBox* source,IconType icon,QWidget* parent,int columns,bool themes)
+        : QWidget(parent),m_source(source),m_icon(icon),m_columns(columns),m_themes(themes) {
+        setObjectName(source->objectName()+"Cards");
+        m_grid=new QGridLayout(this);m_grid->setContentsMargins(0,0,0,0);m_grid->setSpacing(8);
+        source->setParent(this);source->hide();
+        // Reserve layout space without constructing buttons on hidden settings pages.
+        setMinimumHeight(((source->count()+columns-1)/columns)*102-8);
     }
-    QObject::connect(group,&QButtonGroup::idClicked,source,&QComboBox::setCurrentIndex);
-    QObject::connect(source,&QComboBox::currentIndexChanged,panel,[group](int index){if(auto* button=group->button(index))button->setChecked(true);});
-    return panel;
+protected:
+    void showEvent(QShowEvent* event) override {
+        if(!m_built) {
+            m_built=true;
+            auto* group=new QButtonGroup(this);group->setExclusive(true);
+            for(int i=0;i<m_source->count();++i) {
+                const auto label=m_source->itemText(i).split(QString::fromUtf8(" — ")).first();
+                auto* card=new SettingChoice(label,m_icon,m_themes,this);
+                card->setAccessibleName(m_source->itemText(i));group->addButton(card,i);
+                m_grid->addWidget(card,i/m_columns,i%m_columns);
+                card->setChecked(i==m_source->currentIndex());
+            }
+            connect(group,&QButtonGroup::idClicked,m_source,&QComboBox::setCurrentIndex);
+            connect(m_source,&QComboBox::currentIndexChanged,this,[group](int index){if(auto* button=group->button(index))button->setChecked(true);});
+        }
+        QWidget::showEvent(event);
+    }
+private:
+    QComboBox* m_source;IconType m_icon;int m_columns;bool m_themes;
+    QGridLayout* m_grid;bool m_built{false};
+};
+inline QWidget* settingChoices(QComboBox* source,IconType icon,QWidget* parent,int columns=3,bool themes=false) {
+    return new SettingChoices(source,icon,parent,columns,themes);
 }
 inline QWidget* settingSection(const QString& title,const QString& description,IconType icon,QWidget* parent,QVBoxLayout** content) {
     auto* frame=new QFrame(parent);frame->setObjectName("settingSection");frame->setAttribute(Qt::WA_StyledBackground);

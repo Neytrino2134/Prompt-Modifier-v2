@@ -35,6 +35,10 @@ public:
     const std::vector<OriginalImageLayer>& originalImageLayers(Canvas::EntityId id) const;
     void invalidateNode(Canvas::EntityId id);
     void clearCache();
+    // Only UI chrome uses a screen-sized raster during a geometry gesture.
+    // Original image layers always retain their source resolution.
+    void setInteractiveResize(Canvas::EntityId id, float screenScale = 1.0f);
+    float rasterScale(Canvas::EntityId id) const;
 
     QImage renderNodeImage(
         const Canvas::NodeEntity& node,
@@ -73,6 +77,8 @@ private:
     std::unordered_map<std::string,QString> m_originalStamps;
     std::unordered_map<Canvas::EntityId, size_t> m_nodeVersions;
     std::unordered_map<Canvas::EntityId, size_t> m_renderHashes;
+    Canvas::EntityId m_resizingNodeId{0};
+    float m_resizeScale{1.0f};
 };
 
 } // namespace Rendering

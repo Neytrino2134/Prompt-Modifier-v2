@@ -198,6 +198,8 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
                     worldPos.y <= ry + 6.0f) {
                     m_isResizingNode = true;
                     m_resizingNodeId = node->getId();
+                    m_imageRenderer->getNodeUiRenderer().setInteractiveResize(
+                        node->getId(), m_camera.getZoom() * float(devicePixelRatioF()));
                     m_resizeStartWorldPos = worldPos;
                     m_resizeInitialBounds = node->getBounds();
                     m_scene.select(node->getId(), true);

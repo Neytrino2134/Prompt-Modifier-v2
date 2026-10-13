@@ -7,6 +7,9 @@
 #include "GenerationOptionPanel.h"
 #include "services/ModelCatalog.h"
 #include <QTreeWidget>
+#include <QKeySequenceEdit>
+#include <QElapsedTimer>
+#include <iostream>
 #include "../services/ClipboardHistory.h"
 #include <QListWidget>
 #include "GlassAppearance.h"
@@ -215,6 +218,7 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
     if (!m_canvasWidget->rendererReady())
         return fail("Direct3D 11 initialization failed.");
     if (!m_canvasWidget->verifyUndoRedoInteractions(error)) return false;
+    if(qEnvironmentVariableIsSet("PM_RESIZE_BENCHMARK") && !m_canvasWidget->verifyResizePerformance(error))return false;
     struct RestoreNotifications {
         bool enabled=UI::NotificationPreferences::enabled();int duration=UI::NotificationPreferences::seconds();
         ~RestoreNotifications(){UI::NotificationPreferences::set(enabled,duration);}
@@ -344,7 +348,12 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
     while(m_notifications->count())m_notifications->findChild<QPushButton*>("toastClose")->click();
     settleFrames(300);
     if(!m_notifications->gpuOverlays().empty())return fail("Completed notification animations leave GPU frames behind.");
+    QElapsedTimer settingsTimer;settingsTimer.start();
     UI::SettingsDialog preferences(this);
+    if(qEnvironmentVariableIsSet("PM_RESIZE_BENCHMARK"))
+        std::cout<<"Preferences construction: "<<settingsTimer.nsecsElapsed()/1000000.0<<" ms\n";
+    if(preferences.findChildren<QKeySequenceEdit*>().size()!=0)return fail("Hidden shortcut editor was built eagerly.");
+    if(preferences.findChild<QWidget*>("defaultTextModelCards")->findChildren<QPushButton*>().size()!=0)return fail("Hidden model cards were built eagerly.");
     auto* notificationSwitch=preferences.findChild<QCheckBox*>("notificationsEnabled");
     auto* notificationDuration=preferences.findChild<QSlider*>("notificationDurationSeconds");
     auto* notificationBell=m_appHeader->findChild<QPushButton*>("notificationsToggleButton");
@@ -394,6 +403,17 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
         if(sourceTheme->currentIndex()!=6 || appearanceSettings.value("theme")!="Slate Minimal")return fail("Theme card selection did not apply and persist.");
         categories->setCurrentRow(0);if(preferences.findChild<QTabWidget*>()->currentIndex()!=0)return fail("Settings category navigation failed.");
         categories->setCurrentRow(1);
+        const auto savedSettings=appearanceSettings.allKeys();
+        QMap<QString,QVariant> beforeRefresh;
+        for(const auto& key:savedSettings)beforeRefresh.insert(key,appearanceSettings.value(key));
+        int refreshSaves=0;
+        const auto refreshConnection=connect(&preferences,&UI::SettingsDialog::preferencesChanged,this,[&]{++refreshSaves;});
+        settingsTimer.restart();preferences.refreshSettings();disconnect(refreshConnection);
+        if(qEnvironmentVariableIsSet("PM_RESIZE_BENCHMARK"))
+            std::cout<<"Preferences refresh: "<<settingsTimer.nsecsElapsed()/1000000.0<<" ms\n";
+        if(refreshSaves!=0 || appearanceSettings.allKeys()!=savedSettings)return fail("Refreshing reused preferences caused a save.");
+        for(auto it=beforeRefresh.begin();it!=beforeRefresh.end();++it)
+            if(appearanceSettings.value(it.key())!=it.value())return fail("Refreshing preferences changed persisted values.");
         const auto checkedImage=glow->grab().toImage();int cyanPixels=0;
         for(int y=glow->height()/2-10;y<glow->height()/2+10;++y)for(int x=15;x<53;++x) {
             const auto color=checkedImage.pixelColor(x,y);if(color.green()>140 && color.blue()>140 && color.red()<80)++cyanPixels;

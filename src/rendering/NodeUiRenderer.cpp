@@ -7,10 +7,20 @@
 #include <QPainterPath>
 #include <QFileInfo>
 #include <QDateTime>
+#include "services/PreviewImageCache.h"
 
 namespace Rendering {
 
 NodeUiRenderer::NodeUiRenderer() = default;
+
+void NodeUiRenderer::setInteractiveResize(Canvas::EntityId id, float screenScale) {
+    m_resizingNodeId = id;
+    m_resizeScale = std::clamp(std::ceil(screenScale * 4.0f) / 4.0f, 0.75f, 2.0f);
+}
+
+float NodeUiRenderer::rasterScale(Canvas::EntityId id) const {
+    return id != 0 && id == m_resizingNodeId ? m_resizeScale : 4.0f;
+}
 
 const std::vector<OriginalImageLayer>& NodeUiRenderer::originalImageLayers(Canvas::EntityId id) const {
     static const std::vector<OriginalImageLayer> empty;
@@ -27,6 +37,7 @@ void NodeUiRenderer::clearCache() {
     m_renderHashes.clear();
     m_originalLayers.clear();
     m_originalStamps.clear();
+    m_resizingNodeId = 0;
 }
 
 ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<Canvas::NodeEntity> &node,
@@ -44,6 +55,7 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
 
     const std::string texKey = "node_tex_" + std::to_string(node->getId());
     contentHash ^= std::hash<std::string>{}(std::to_string(w) + ":" + std::to_string(h) + ":" + std::to_string(m_nodeVersions[node->getId()]));
+    contentHash ^= std::hash<float>{}(rasterScale(node->getId()));
     auto *srv = textureManager->getTextureSRV(texKey);
     const auto cached = m_renderHashes.find(node->getId());
     if (srv && cached != m_renderHashes.end() && cached->second == contentHash)
@@ -57,7 +69,8 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
         const QString stamp = path + ":" + QString::number(file.size()) + ":" + QString::number(file.lastModified().toMSecsSinceEpoch());
         auto* imageSrv = textureManager->getTextureSRV(key);
         if (!imageSrv || m_originalStamps[key]!=stamp) {
-            const QImage rgba = original.convertToFormat(QImage::Format_RGBA8888);
+            const QImage source=Services::PreviewImageCache::instance().getOriginal(path,node->getKind()==Canvas::NodeKind::ImageEditor);
+            const QImage rgba = (source.isNull()?original:source).convertToFormat(QImage::Format_RGBA8888);
             imageSrv = textureManager->createTextureRGBA(key,rgba.constBits(),rgba.width(),rgba.height(),false);
             if (!imageSrv) return false;
             m_originalStamps[key] = stamp;
@@ -71,7 +84,8 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
         return textureManager->getPlaceholderSRV();
 
     auto *rendered =
-        textureManager->createTextureRGBA(texKey, img.constBits(), img.width(), img.height(), false);
+        textureManager->createTextureRGBA(texKey, img.constBits(), img.width(), img.height(), false,
+                                         node->getId() != m_resizingNodeId);
     if (rendered)
         m_renderHashes[node->getId()] = contentHash;
     return rendered;
@@ -80,7 +94,7 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
 QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSelected, bool isHovered,
                                        const Canvas::CanvasTextController *textController, const Nodes::ImagePreviewSink* imagePreviewSink) {
     // 4.0x supersampling for high-DPI retina rendering with Direct3D GPU mipmaps - razor sharp at 300% zoom
-    const float scale = 4.0f;
+    const float scale = rasterScale(node.getId());
     int w = static_cast<int>(std::max(32.0f, node.getBounds().width) * scale);
     int h = static_cast<int>(std::max(32.0f, node.getBounds().height) * scale);
 

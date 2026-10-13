@@ -176,7 +176,8 @@ ID3D11ShaderResourceView* TextureManager::createTextureRGBA(
     const uint8_t* rgbaData,
     uint32_t width,
     uint32_t height,
-    bool isThumbnail
+    bool isThumbnail,
+    bool generateMipmaps
 ) {
     if (!m_device || !m_context || !rgbaData || width == 0 || height == 0) {
         return nullptr;
@@ -194,25 +195,25 @@ ID3D11ShaderResourceView* TextureManager::createTextureRGBA(
     D3D11_TEXTURE2D_DESC desc = {};
     desc.Width = width;
     desc.Height = height;
-    desc.MipLevels = 0; // 0 = generate full mip chain for smooth downscaling
+    desc.MipLevels = generateMipmaps ? 0 : 1;
     desc.ArraySize = 1;
     desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     desc.SampleDesc.Count = 1;
     desc.Usage = D3D11_USAGE_DEFAULT;
-    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
-    desc.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | (generateMipmaps ? D3D11_BIND_RENDER_TARGET : 0);
+    desc.MiscFlags = generateMipmaps ? D3D11_RESOURCE_MISC_GENERATE_MIPS : 0;
 
     TextureResource res;
     res.width = width;
     res.height = height;
     res.isThumbnail = isThumbnail;
-    res.memoryBytes = static_cast<size_t>(width) * height * 4 * 4 / 3;
+    res.memoryBytes = static_cast<size_t>(width) * height * 4;
     res.lastUsedFrame = m_currentFrame;
 
     HRESULT hr = m_device->CreateTexture2D(&desc, nullptr, res.texture.GetAddressOf());
-    bool hasMipmaps = SUCCEEDED(hr);
+    bool hasMipmaps = generateMipmaps && SUCCEEDED(hr);
 
-    if (!hasMipmaps) {
+    if (FAILED(hr)) {
         // Fallback to single mip level if Mip generation is not supported on driver
         desc.MipLevels = 1;
         desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
@@ -240,6 +241,7 @@ ID3D11ShaderResourceView* TextureManager::createTextureRGBA(
 
     if (hasMipmaps) {
         m_context->GenerateMips(res.srv.Get());
+        res.memoryBytes = res.memoryBytes * 4 / 3;
     }
 
     ID3D11ShaderResourceView* srvPtr = res.srv.Get();

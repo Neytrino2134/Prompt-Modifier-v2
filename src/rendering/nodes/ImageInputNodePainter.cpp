@@ -4,6 +4,7 @@
 #include "rendering/ToggleAnimationManager.h"
 #include <QPainterPath>
 #include <QFile>
+#include "services/PreviewImageCache.h"
 
 namespace Rendering::Nodes {
 
@@ -165,7 +166,7 @@ void paintImageInput(const NodePaintContext& context) {
         p.setBrush(QColor(11, 16, 26));
         p.drawRoundedRect(dropZone, 8.0, 8.0);
 
-        QImage imgFile(QString::fromStdString(imgPath));
+        QImage imgFile=Services::PreviewImageCache::instance().getOriginal(QString::fromStdString(imgPath));
         if (!imgFile.isNull()) {
             p.save();
             QPainterPath clip;

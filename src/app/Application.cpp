@@ -7,6 +7,8 @@
 #include <QSettings>
 #include <QSet>
 #include <QDebug>
+#include <QElapsedTimer>
+#include <QEventLoop>
 #include <iostream>
 
 #include "StyledTooltip.h"
@@ -97,6 +99,21 @@ QFont Application::getTitleFont(float pointSize, QFont::Weight weight) {
 
 void Application::loadApplicationFonts() {
     QSet<QString> discoveredFamilies;
+    QSet<QString> loadedPaths;
+    QElapsedTimer fontSlice;fontSlice.start();
+    const auto loadFont=[&](const QString& path) {
+        const auto canonical=path.startsWith(':')?path:QFileInfo(path).canonicalFilePath().toLower();
+        if(loadedPaths.contains(canonical))return;
+        loadedPaths.insert(canonical);
+        const int id=QFontDatabase::addApplicationFont(path);
+        if(id!=-1)for(const auto& family:QFontDatabase::applicationFontFamilies(id))discoveredFamilies.insert(family);
+        // During initial font registration only the startup surface exists.
+        // Allow its animation to paint between bounded batches of font work.
+        if(!m_mainWindow && fontSlice.elapsed()>=12) {
+            processEvents(QEventLoop::ExcludeUserInputEvents);
+            fontSlice.restart();
+        }
+    };
 
     // 1. Embedded Qt resources
     QStringList embeddedFontPrefixes = { ":/fonts" };
@@ -104,13 +121,7 @@ void Application::loadApplicationFonts() {
         QDirIterator it(prefix, QStringList() << "*.ttf" << "*.otf", QDir::Files, QDirIterator::Subdirectories);
         while (it.hasNext()) {
             QString fontPath = it.next();
-            int id = QFontDatabase::addApplicationFont(fontPath);
-            if (id != -1) {
-                QStringList families = QFontDatabase::applicationFontFamilies(id);
-                for (const QString& f : families) {
-                    discoveredFamilies.insert(f);
-                }
-            }
+            loadFont(fontPath);
         }
     }
 
@@ -124,18 +135,16 @@ void Application::loadApplicationFonts() {
         "d:/Projects/Prompt-Modifier-v2/Fonts"
     };
 
+    QSet<QString> searchedDirectories;
     for (const QString& dirPath : diskSearchDirs) {
         if (!QDir(dirPath).exists()) continue;
+        const auto directory=QFileInfo(dirPath).canonicalFilePath().toLower();
+        if(searchedDirectories.contains(directory))continue;
+        searchedDirectories.insert(directory);
         QDirIterator it(dirPath, QStringList() << "*.ttf" << "*.otf", QDir::Files, QDirIterator::Subdirectories);
         while (it.hasNext()) {
             QString fontPath = it.next();
-            int id = QFontDatabase::addApplicationFont(fontPath);
-            if (id != -1) {
-                QStringList families = QFontDatabase::applicationFontFamilies(id);
-                for (const QString& f : families) {
-                    discoveredFamilies.insert(f);
-                }
-            }
+            loadFont(fontPath);
         }
     }
 
@@ -200,10 +209,10 @@ Application::Application(int& argc, char** argv)
     setApplicationVersion("0.1.0");
     setOrganizationName("PromptModifier2");
 
-    loadApplicationFonts();
 }
 
 bool Application::initialize() {
+    loadApplicationFonts();
     UI::StyledTooltip::installGlobalFilter();
     UI::UnifiedMenuStyle::instance();
 

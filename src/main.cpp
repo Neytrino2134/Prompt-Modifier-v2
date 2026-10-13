@@ -1,4 +1,5 @@
 #include "app/Application.h"
+#include "app/StartupSplash.h"
 #include <iostream>
 #include <QTimer>
 #include <QStandardPaths>
@@ -27,16 +28,27 @@ int main(int argc, char* argv[]) {
     appIcon.addFile(":/icons/icon.ico");
     app.setWindowIcon(appIcon);
 
-    if (!app.initialize()) {
-        std::cerr << "Failed to initialize PromptModifier2 application." << std::endl;
-        return -1;
-    }
-
-    if(smoke) QTimer::singleShot(1500,&app,[&app] {
+    const auto initialize=[&app,smoke] {
+        if (!app.initialize()) {
+            std::cerr << "Failed to initialize PromptModifier2 application." << std::endl;
+            app.exit(1);
+            return;
+        }
+        if(smoke) QTimer::singleShot(1500,&app,[&app] {
         QString error;
         const bool ok=app.mainWindow()->verifyNativeWorkspace(&error);
         std::cout<<(ok?"PASS: native D3D11, workspace tabs, editor round trip, damaged project rejection, queue/history dialogs":"FAIL: "+error.toStdString())<<std::endl;
         app.exit(ok?0:2);
-    });
+        });
+    };
+    std::unique_ptr<UI::StartupSplash> splash;
+    if(smoke)initialize();
+    else {
+        splash=std::make_unique<UI::StartupSplash>();
+        splash->show();
+        // Paint feedback before font registration and native workspace construction.
+        app.processEvents(QEventLoop::ExcludeUserInputEvents);
+        QTimer::singleShot(0,&app,[&splash,initialize] {initialize();splash->close();});
+    }
     return app.exec();
 }

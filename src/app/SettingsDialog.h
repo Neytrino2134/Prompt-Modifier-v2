@@ -28,6 +28,7 @@ class SettingsDialog : public QDialog {
 public:
     explicit SettingsDialog(QWidget* parent = nullptr);
     ~SettingsDialog() override = default;
+    void refreshSettings();
 
 protected:
     void mousePressEvent(QMouseEvent* event) override;
