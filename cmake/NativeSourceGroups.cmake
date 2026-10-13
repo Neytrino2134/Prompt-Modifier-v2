@@ -493,4 +493,3 @@ set(SOURCES
     src/debug/BenchmarkGenerator.h
     src/debug/BenchmarkGenerator.cpp
 )
-
