@@ -63,7 +63,7 @@ Gate C: full Release build; renderer/GPU originals, glass, selection, graph/imag
 ## Execution state
 
 - Inventory: complete; 506 files / 78,788 lines / 1,876 detected function definitions.
-- A: pending.
+- A: completed. Release build passed; all 33 suites passed (native workspace required one repeat after an external Windows foreground change). Runtime settings no-op regression is covered. See .build-tools/refactor-block-a.log and refactor-block-a-native-retry.log.
 - B: pending.
 - C: pending.
 - D: pending.

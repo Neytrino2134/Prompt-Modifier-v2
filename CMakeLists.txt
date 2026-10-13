@@ -25,6 +25,10 @@ if(WIN32)
 endif()
 set(MAIN_WINDOW_UI_REFACTOR_SOURCES
     src/app/MainWindowUi.cpp
+    src/app/MainWindowHeaderUi.cpp
+    src/app/MainWindowToolsUi.cpp
+    src/app/MainWindowDockUi.cpp
+    src/app/MainWindowStatusUi.cpp
     src/app/MainWindowMenus.cpp
 )
 
@@ -91,6 +95,17 @@ set(MAIN_WINDOW_REFACTOR_SOURCES
     src/app/MainWindow.cpp
     ${MAIN_WINDOW_UI_REFACTOR_SOURCES}
     src/app/MainWindowWorkspace.cpp
+    src/app/NativeWorkspaceSmoke.cpp
+    src/app/NativeWorkspaceTextSmoke.cpp
+    src/app/NativeWorkspaceGlassSmoke.cpp
+    src/app/NativeWorkspacePreferencesSmoke.cpp
+    src/app/NativeWorkspaceCatalogSmoke.cpp
+    src/app/NativeWorkspaceClipboardSmoke.cpp
+    src/app/NativeWorkspaceEditorSmoke.cpp
+    src/app/NativeWorkspaceDesignSmoke.cpp
+    src/app/NativeWorkspaceAutosaveSmoke.cpp
+    src/app/MainWindowGenerationResults.cpp
+    src/app/MainWindowProjectFiles.cpp
     src/app/MainWindowTabs.cpp
     src/app/MainWindowFrame.cpp
     src/app/MainWindowActions.cpp
@@ -277,6 +292,9 @@ set(SOURCES
     src/app/ApiKeyDialog.cpp
     src/app/SettingsDialog.h
     src/app/SettingsDialog.cpp
+    src/app/SettingsAppearancePage.cpp
+    src/app/SettingsPages.cpp
+    src/app/SettingsPersistence.cpp
     src/app/ImageViewerModal.h
     src/app/ImageViewerModal.cpp
     src/app/HistoryModal.h

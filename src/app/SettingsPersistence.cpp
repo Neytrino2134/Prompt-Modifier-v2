@@ -1,0 +1,332 @@
+#include "services/ModelCatalog.h"
+#include "SpeechModelChoices.h"
+#include "ShortcutRegistry.h"
+#include "NotificationPreferences.h"
+#include <QSignalBlocker>
+#include "SettingsControls.h"
+#include <QListWidget>
+#include <QTabBar>
+#include "GlassAppearance.h"
+#include "HeaderAppearance.h"
+#include "DialogChrome.h"
+#include "services/StoragePaths.h"
+#include "../services/TripoClient.h"
+#include "SettingsDialog.h"
+#include "VectorIcons.h"
+#include "Application.h"
+#include "../canvas/CanvasWidget.h"
+#include "../services/GeminiClient.h"
+#include <QSettings>
+#include <QFileDialog>
+#include <QDir>
+#include <QMessageBox>
+#include <QScrollArea>
+#include <memory>
+#include <vector>
+#include "rendering/NodeAppearance.h"
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
+namespace UI {
+
+void SettingsDialog::refreshSettings() {
+    // Reuse the dialog, but read current preferences without triggering live saves.
+    m_applying = true;
+    std::vector<std::unique_ptr<QSignalBlocker>> blockers;
+    for (auto *combo : findChildren<QComboBox *>())
+        blockers.push_back(std::make_unique<QSignalBlocker>(combo));
+    for (auto *check : findChildren<QCheckBox *>())
+        blockers.push_back(std::make_unique<QSignalBlocker>(check));
+    for (auto *slider : findChildren<QSlider *>())
+        blockers.push_back(std::make_unique<QSignalBlocker>(slider));
+    for (auto *edit : findChildren<QLineEdit *>())
+        blockers.push_back(std::make_unique<QSignalBlocker>(edit));
+    loadSettings();
+    // Choice groups and value labels also need the refreshed values.
+    blockers.clear();
+    for (auto *combo : findChildren<QComboBox *>())
+        emit combo->currentIndexChanged(combo->currentIndex());
+    for (auto *slider : findChildren<QSlider *>())
+        emit slider->valueChanged(slider->value());
+    m_applying = false;
+}
+
+void SettingsDialog::loadSettings() {
+    QSettings settings("PromptModifier2", "PromptModifierApp");
+    m_geminiKeyEdit->setText(settings.value("gemini_api_key", "").toString());
+    m_openaiKeyEdit->setText(settings.value("openai_api_key", "").toString());
+    m_tripoKeyEdit->setText(settings.value("tripo_api_key", "").toString());
+    m_themeCombo->setCurrentText(settings.value("theme", "Neon Cyberpunk").toString());
+    m_panelStyleCombo->setCurrentIndex(
+        settings.value("interface/panel_style", "glass").toString() == "glass" ? 1 : 0);
+    m_glassShimmerCheck->setChecked(settings.value("interface/glass_shimmer_enabled", true).toBool());
+    m_glassBorderCheck->setChecked(settings.value("interface/glass_border_enabled", true).toBool());
+    const int glassColor =
+        m_glassBorderColorCombo->findData(settings.value("interface/glass_border_color", "white").toString());
+    m_glassBorderColorCombo->setCurrentIndex(glassColor >= 0 ? glassColor : 0);
+    m_hoverHighlightCheck->setChecked(settings.value("interface/node_glow", true).toBool());
+    m_nodeIconStyleCombo->setCurrentIndex(
+        settings.value("interface/node_icon_style", "outline").toString() == "filled" ? 1 : 0);
+    for (auto pair :
+         {qMakePair(m_nodeButtonSizeCombo, settings.value("interface/node_button_size", 32).toInt()),
+          qMakePair(m_nodeButtonRadiusCombo, settings.value("interface/node_button_radius", 7).toInt()),
+          qMakePair(m_nodeFrameRadiusCombo, settings.value("interface/node_frame_radius", 15).toInt())}) {
+        const int index = pair.first->findData(pair.second);
+        pair.first->setCurrentIndex(index >= 0 ? index : pair.first == m_nodeButtonSizeCombo ? 0 : 2);
+    }
+    m_windowHeaderSizeCombo->setCurrentIndex(m_windowHeaderSizeCombo->findData(HeaderAppearance::size()));
+    const int headerRadiusIndex = m_windowHeaderRadiusCombo->findData(
+        settings.value("interface/window_header_button_radius", 7).toInt());
+    m_windowHeaderRadiusCombo->setCurrentIndex(headerRadiusIndex >= 0 ? headerRadiusIndex : 2);
+    m_cursorSkinCombo->setCurrentIndex(settings.value("interface/cursor_skin", 0).toInt());
+    m_wireStyleCombo->setCurrentIndex(settings.value("interface/wire_style", 0).toInt());
+    m_defaultTextModelCombo->setCurrentText(
+        settings.value("models/default_text", m_defaultTextModelCombo->currentText()).toString());
+    m_defaultImageModelCombo->setCurrentText(Services::Models::normalize(
+        settings.value("models/default_image", m_defaultImageModelCombo->currentText()).toString()));
+    m_defaultProModelCombo->setCurrentText(
+        settings.value("models/default_pro", "gemini-3.1-pro-preview").toString());
+    m_defaultEditorModelCombo->setCurrentText(Services::Models::normalize(
+        settings.value("models/default_editor", "gemini-nano-banana-2.1").toString()));
+    m_defaultSpeechModelCombo->setCurrentIndex(
+        qMax(0, m_defaultSpeechModelCombo->findData(Services::Models::speechDefault())));
+    m_temperatureSlider->setValue(settings.value("models/temperature", 70).toInt());
+    m_soundCompleteCheck->setChecked(settings.value("sound/complete", true).toBool());
+    m_soundErrorCheck->setChecked(settings.value("sound/error", true).toBool());
+    m_soundVolumeSlider->setValue(settings.value("sound/volume", 75).toInt());
+    m_autoBackupCheck->setChecked(settings.value("cloud/auto_backup", false).toBool());
+    m_autosaveSlider->setValue(
+        settings
+            .value("autosave_interval_minutes",
+                   std::max(1, (settings.value("autosave_interval", 30).toInt() + 59) / 60))
+            .toInt());
+    m_downloadPathEdit->setText(Services::StoragePaths::root());
+
+    // Typography loading
+    QString curMain = App::Application::getMainFontFamily();
+    int idx = m_fontFamilyCombo->findText(curMain);
+    if (idx >= 0)
+        m_fontFamilyCombo->setCurrentIndex(idx);
+
+    float curSize = App::Application::getMainFontSize();
+    if (std::abs(curSize - 9.0f) < 0.2f)
+        m_fontSizeCombo->setCurrentIndex(0);
+    else if (std::abs(curSize - 9.5f) < 0.2f)
+        m_fontSizeCombo->setCurrentIndex(1);
+    else if (std::abs(curSize - 10.0f) < 0.2f)
+        m_fontSizeCombo->setCurrentIndex(2);
+    else if (std::abs(curSize - 10.5f) < 0.2f)
+        m_fontSizeCombo->setCurrentIndex(3);
+    else if (std::abs(curSize - 11.0f) < 0.2f)
+        m_fontSizeCombo->setCurrentIndex(4);
+    else if (std::abs(curSize - 12.0f) < 0.2f)
+        m_fontSizeCombo->setCurrentIndex(5);
+    else if (std::abs(curSize - 13.0f) < 0.2f)
+        m_fontSizeCombo->setCurrentIndex(6);
+    else if (std::abs(curSize - 14.0f) < 0.2f)
+        m_fontSizeCombo->setCurrentIndex(7);
+    else
+        m_fontSizeCombo->setCurrentIndex(2);
+
+    QString curTitle = App::Application::getTitleFontFamily();
+    int tIdx = m_titleFontCombo->findText(curTitle);
+    if (tIdx >= 0)
+        m_titleFontCombo->setCurrentIndex(tIdx);
+
+    m_notificationsCheck->setChecked(NotificationPreferences::enabled());
+    m_notificationDurationSlider->setValue(NotificationPreferences::seconds());
+    // Tray loading
+    QString closeAct = settings.value("tray/close_action", "ask").toString();
+    bool minOnClose = settings.value("tray/minimize_to_tray_on_close", closeAct == "tray").toBool();
+    m_minimizeToTrayCheck->setChecked(minOnClose);
+    if (closeAct == "tray")
+        m_closeActionCombo->setCurrentIndex(1);
+    else if (closeAct == "quit")
+        m_closeActionCombo->setCurrentIndex(2);
+    else
+        m_closeActionCombo->setCurrentIndex(0);
+
+    QString minAct = settings.value("tray/minimize_action", "taskbar").toString();
+    bool minOnMin = settings.value("tray/minimize_to_tray_on_minimize", minAct == "tray").toBool();
+    m_minimizeToTrayOnMinCheck->setChecked(minOnMin);
+    if (minAct == "tray")
+        m_minimizeActionCombo->setCurrentIndex(1);
+    else
+        m_minimizeActionCombo->setCurrentIndex(0);
+}
+
+void SettingsDialog::saveSettings() {
+    if (m_applying)
+        return;
+    m_applying = true;
+    QSettings settings("PromptModifier2", "PromptModifierApp");
+    const bool notificationChanged =
+        m_notificationsCheck->isChecked() != NotificationPreferences::enabled() ||
+        m_notificationDurationSlider->value() != NotificationPreferences::seconds();
+    bool changed = settings.value("tripo_api_key").toString() != m_tripoKeyEdit->text().trimmed();
+    bool appearanceChanged = false;
+    const auto store = [&](const QString &key, const QVariant &value) {
+        if (settings.value(key) == value)
+            return;
+        settings.setValue(key, value);
+        changed = true;
+        if (key == "theme" || key.startsWith("interface/"))
+            appearanceChanged = true;
+    };
+    store("gemini_api_key", m_geminiKeyEdit->text().trimmed());
+    store("openai_api_key", m_openaiKeyEdit->text().trimmed());
+    Services::TripoClient::instance().setApiKey(m_tripoKeyEdit->text().trimmed());
+    store("theme", m_themeCombo->currentText());
+    store("interface/panel_style", m_panelStyleCombo->currentData());
+    store("interface/glass_border_enabled", m_glassBorderCheck->isChecked());
+    store("interface/glass_border_color", m_glassBorderColorCombo->currentData());
+    store("interface/glass_shimmer_enabled", m_glassShimmerCheck->isChecked());
+    GlassAppearance::load();
+    store("interface/node_glow", m_hoverHighlightCheck->isChecked());
+    store("interface/node_icon_style", m_nodeIconStyleCombo->currentData());
+    Rendering::NodeAppearance::glowEnabled = m_hoverHighlightCheck->isChecked();
+    Rendering::NodeAppearance::filledIcons = m_nodeIconStyleCombo->currentData() == "filled";
+    const bool geometryChanged =
+        Canvas::NodeVisualGeometry::buttonSize != m_nodeButtonSizeCombo->currentData().toInt();
+    Canvas::NodeVisualGeometry::buttonSize = m_nodeButtonSizeCombo->currentData().toInt();
+    Canvas::NodeVisualGeometry::controlRadius = m_nodeButtonRadiusCombo->currentData().toInt();
+    Canvas::NodeVisualGeometry::frameRadius = m_nodeFrameRadiusCombo->currentData().toInt();
+    const bool headerChanged = HeaderAppearance::size() != m_windowHeaderSizeCombo->currentData().toInt() ||
+                               settings.value("interface/window_header_button_radius", 7).toInt() !=
+                                   m_windowHeaderRadiusCombo->currentData().toInt();
+    store("interface/window_header_button_size", m_windowHeaderSizeCombo->currentData());
+    store("interface/window_header_button_radius", m_windowHeaderRadiusCombo->currentData());
+    if (headerChanged)
+        HeaderAppearance::notify();
+    store("interface/node_button_size", Canvas::NodeVisualGeometry::buttonSize);
+    store("interface/node_button_radius", Canvas::NodeVisualGeometry::controlRadius);
+    store("interface/node_frame_radius", Canvas::NodeVisualGeometry::frameRadius);
+    store("interface/cursor_skin", m_cursorSkinCombo->currentIndex());
+    store("interface/wire_style", m_wireStyleCombo->currentIndex());
+    store("models/default_text", m_defaultTextModelCombo->currentText());
+    store("models/default_image", m_defaultImageModelCombo->currentText());
+    store("models/default_pro", m_defaultProModelCombo->currentText());
+    store("models/default_editor", m_defaultEditorModelCombo->currentText());
+    store("models/default_speech", m_defaultSpeechModelCombo->currentData());
+    store("models/temperature", m_temperatureSlider->value());
+    store("sound/complete", m_soundCompleteCheck->isChecked());
+    store("sound/error", m_soundErrorCheck->isChecked());
+    store("sound/volume", m_soundVolumeSlider->value());
+    store("cloud/auto_backup", m_autoBackupCheck->isChecked());
+    if (appearanceChanged)
+        for (auto *widget : QApplication::allWidgets())
+            if (auto *canvas = qobject_cast<CanvasWidget *>(widget)) {
+                canvas->setGlassEnabled(m_panelStyleCombo->currentData().toString() == "glass");
+                if (!Rendering::NodeAppearance::glowEnabled)
+                    for (const auto &[id, entity] : canvas->getScene().getAllEntities())
+                        entity->setHovered(false);
+                if (geometryChanged)
+                    for (const auto &[id, entity] : canvas->getScene().getAllEntities())
+                        if (auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity)) {
+                            node->updatePortLayout();
+                            if (node->isCollapsed() && node->getKind() != Canvas::NodeKind::RerouteDot) {
+                                auto bounds = node->getBounds();
+                                bounds.height = node->getHeaderHeight();
+                                canvas->getScene().updateEntityBounds(id, bounds);
+                            }
+                        }
+                canvas->update();
+            }
+    store("autosave_interval_minutes", m_autosaveSlider->value());
+    store("autosave_interval", m_autosaveSlider->value() * 60);
+
+    // Tray saving
+    QString closeStr = "ask";
+    if (m_closeActionCombo->currentIndex() == 1)
+        closeStr = "tray";
+    else if (m_closeActionCombo->currentIndex() == 2)
+        closeStr = "quit";
+    store("tray/close_action", closeStr);
+    store("tray/minimize_to_tray_on_close", m_minimizeToTrayCheck->isChecked());
+
+    QString minStr = (m_minimizeActionCombo->currentIndex() == 1) ? "tray" : "taskbar";
+    store("tray/minimize_action", minStr);
+    store("tray/minimize_to_tray_on_minimize", m_minimizeToTrayOnMinCheck->isChecked());
+
+    // Save & apply typography
+    QString chosenFamily = m_fontFamilyCombo->currentText();
+    float chosenSize = 10.0f;
+    int sIdx = m_fontSizeCombo->currentIndex();
+    if (sIdx == 0)
+        chosenSize = 9.0f;
+    else if (sIdx == 1)
+        chosenSize = 9.5f;
+    else if (sIdx == 2)
+        chosenSize = 10.0f;
+    else if (sIdx == 3)
+        chosenSize = 10.5f;
+    else if (sIdx == 4)
+        chosenSize = 11.0f;
+    else if (sIdx == 5)
+        chosenSize = 12.0f;
+    else if (sIdx == 6)
+        chosenSize = 13.0f;
+    else if (sIdx == 7)
+        chosenSize = 14.0f;
+
+    QString chosenTitle = m_titleFontCombo->currentText();
+
+    if (chosenFamily != App::Application::getMainFontFamily() ||
+        chosenSize != App::Application::getMainFontSize()) {
+        App::Application::setMainFontFamily(chosenFamily, chosenSize);
+        changed = true;
+    }
+    if (chosenTitle != App::Application::getTitleFontFamily()) {
+        App::Application::setTitleFontFamily(chosenTitle);
+        changed = true;
+    }
+
+    Services::GeminiClient::instance().setApiKey(m_geminiKeyEdit->text().trimmed());
+    if (changed)
+        settings.sync();
+    NotificationPreferences::set(m_notificationsCheck->isChecked(), m_notificationDurationSlider->value());
+    m_applying = false;
+    if (changed || notificationChanged)
+        emit preferencesChanged();
+}
+
+void SettingsDialog::connectLiveSettings() {
+    for (auto *combo : findChildren<QComboBox *>())
+        connect(combo, &QComboBox::currentIndexChanged, this, [this] { saveSettings(); });
+    for (auto *check : findChildren<QCheckBox *>())
+        connect(check, &QCheckBox::toggled, this, [this] { saveSettings(); });
+    for (auto *slider : findChildren<QSlider *>())
+        connect(slider, &QSlider::valueChanged, this, [this] { saveSettings(); });
+    for (auto *edit : {m_geminiKeyEdit, m_openaiKeyEdit, m_tripoKeyEdit})
+        connect(edit, &QLineEdit::textChanged, this, [this] { saveSettings(); });
+    connect(m_downloadPathEdit, &QLineEdit::editingFinished, this, [this] {
+        QString error;
+        if (Services::StoragePaths::prepareRoot(m_downloadPathEdit->text().trimmed(), &error)) {
+            QSettings settings("PromptModifier2", "PromptModifierApp");
+            const auto path = QDir::cleanPath(m_downloadPathEdit->text().trimmed());
+            settings.setValue("storage/root_directory", path);
+            settings.setValue("download_path", path);
+            saveSettings();
+        } else {
+            m_downloadPathEdit->setToolTip(error);
+            m_downloadPathEdit->setText(Services::StoragePaths::root());
+        }
+    });
+}
+
+void SettingsDialog::onSaveAndClose() {
+    QString error;
+    if (!Services::StoragePaths::prepareRoot(m_downloadPathEdit->text().trimmed(), &error)) {
+        QMessageBox::warning(this, "Storage folder", error);
+        return;
+    }
+    saveSettings();
+    accept();
+}
+
+} // namespace UI

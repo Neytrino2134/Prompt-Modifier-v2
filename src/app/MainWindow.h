@@ -15,39 +15,51 @@
 #include "DebugConsolePanel.h"
 #include "TrayManager.h"
 
-namespace UI { class ImageEditorModal; class NotificationCenter; class GenerationPanel; class ClipboardHub; class CatalogModal; }
-namespace Services {class ClipboardHistory;}
-namespace QuickCanvas { class CaptureOverlayWidget; }
+namespace UI {
+class ImageEditorModal;
+class NotificationCenter;
+class GenerationPanel;
+class ClipboardHub;
+class CatalogModal;
+class SettingsDialog;
+class PromptLibraryDialog;
+} // namespace UI
+namespace Services {
+class ClipboardHistory;
+}
+namespace QuickCanvas {
+class CaptureOverlayWidget;
+}
 
 namespace App {
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
 
-public:
-    bool verifyNativeWorkspace(QString* error);
-    explicit MainWindow(QWidget* parent = nullptr, const QString& sessionPath = {});
+  public:
+    bool verifyNativeWorkspace(QString *error);
+    explicit MainWindow(QWidget *parent = nullptr, const QString &sessionPath = {});
     ~MainWindow() override;
 
-    TrayManager* trayManager() const { return m_trayManager.get(); }
+    TrayManager *trayManager() const { return m_trayManager.get(); }
 
-protected:
-    void resizeEvent(QResizeEvent* event) override;
-    void showEvent(QShowEvent* event) override;
-    void changeEvent(QEvent* event) override;
-    void closeEvent(QCloseEvent* event) override;
-    void keyPressEvent(QKeyEvent* event) override;
-    bool eventFilter(QObject* watched, QEvent* event) override;
-    bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
+  protected:
+    void resizeEvent(QResizeEvent *event) override;
+    void showEvent(QShowEvent *event) override;
+    void changeEvent(QEvent *event) override;
+    void closeEvent(QCloseEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
+    bool nativeEvent(const QByteArray &eventType, void *message, qintptr *result) override;
 
-public slots:
-    void configureCaptureClipboard(QuickCanvas::CaptureOverlayWidget* capture);
+  public slots:
+    void configureCaptureClipboard(QuickCanvas::CaptureOverlayWidget *capture);
     void setAlwaysOnTop(bool pinned);
     bool isAlwaysOnTop() const;
     void toggleFullScreenMode();
     void reloadAutosaveSettings();
 
-private slots:
+  private slots:
     void startRegionScreenshot();
     void showClipboardHub();
     void toggleCatalog();
@@ -66,43 +78,59 @@ private slots:
 
     void onExportCanvasImage();
     void onAutosaveTick();
-    void onTabSwitched(const QString& tabId);
+    void onTabSwitched(const QString &tabId);
     void onTabAdded();
-    void onTabClosed(const QString& tabId);
-    void onTabRenamed(const QString& tabId, const QString& newName);
+    void onTabClosed(const QString &tabId);
+    void onTabRenamed(const QString &tabId, const QString &newName);
 
-private:
+  private:
+    bool verifyNativeAutosave(QString *error, UI::SettingsDialog &preferences,
+                              const std::shared_ptr<Canvas::NodeEntity> &restored);
+    bool verifyNativeDesign(QString *error, UI::SettingsDialog &preferences, UI::CatalogModal &catalog,
+                            UI::PromptLibraryDialog &library,
+                            const std::shared_ptr<Canvas::NodeEntity> &restored);
+    bool verifyNativeEditorWorkspace(QString *error, std::shared_ptr<Canvas::NodeEntity> &restored);
+    bool verifyNativeClipboard(QString *error);
+    bool verifyNativeCatalog(QString *error, UI::CatalogModal &catalog, UI::PromptLibraryDialog &library);
+    bool verifyNativePreferences(QString *error, UI::SettingsDialog &preferences);
+    bool verifyNativeGlass(QString *error);
+    bool verifyNativeTextInput(QString *error);
     bool saveSession();
     bool restoreSession();
     QString m_sessionPath, m_sessionError;
     std::unique_ptr<QTemporaryDir> m_testSessionDirectory;
     bool m_sessionWritable{true};
     QByteArray serializeWorkspace() const;
-    bool loadWorkspace(const QByteArray& data);
-    void applyImageResult(const QString& document, quint64 nodeId, int frame, const QString& path, const QString& token);
+    bool loadWorkspace(const QByteArray &data);
+    void applyImageResult(const QString &document, quint64 nodeId, int frame, const QString &path,
+                          const QString &token);
     void restoreBatchResults();
     void restoreActiveGenerationState();
-    bool loadReactProject(const QByteArray& data);
+    bool loadReactProject(const QByteArray &data);
     QString m_projectPath;
+    void setupCanvasStatusHud();
+    void setupCanvasDocks();
+    void setupCanvasToolPanels();
+    void setupHeaderActions();
     void setupUI();
     void toggleGenerationPanel(bool history);
-    UI::GenerationPanel* m_historyPanel{nullptr};
-    UI::GenerationPanel* m_taskPanel{nullptr};
+    UI::GenerationPanel *m_historyPanel{nullptr};
+    UI::GenerationPanel *m_taskPanel{nullptr};
     QPointer<UI::CatalogModal> m_catalogModal;
     QPointer<UI::ImageEditorModal> m_standaloneEditor;
     QPointer<QuickCanvas::CaptureOverlayWidget> m_regionCapture;
     QList<QPointer<QWidget>> m_captureHiddenWindows;
     bool m_regionCaptureInProgress{false};
-    quint64 m_captureRequestCounter=0;
-    Services::ClipboardHistory* m_clipboardHistory{};
+    quint64 m_captureRequestCounter = 0;
+    Services::ClipboardHistory *m_clipboardHistory{};
     QPointer<UI::ClipboardHub> m_clipboardHub;
     QPointer<UI::ClipboardHub> m_captureClipboardHub;
-    bool m_clipboardHotkeyRegistered=false;
-    static constexpr int ClipboardHotkeyId=0x504e;
+    bool m_clipboardHotkeyRegistered = false;
+    static constexpr int ClipboardHotkeyId = 0x504e;
     bool m_captureHotkeyRegistered{false};
-    static constexpr int CaptureHotkeyId=0x504d;
+    static constexpr int CaptureHotkeyId = 0x504d;
     void restoreCaptureWindows();
-    bool addCapturedImage(const QImage& image, bool insertOnCanvas = true);
+    bool addCapturedImage(const QImage &image, bool insertOnCanvas = true);
     void createMenus();
     void applyDarkTheme();
     void repositionOverlayPanels();
@@ -123,22 +151,22 @@ private:
     int m_tabCounter{2};
     QTimer m_autosaveTimer;
 
-    QWidget* m_centralContainer{nullptr};
-    UI::AppHeader* m_appHeader{nullptr};
-    UI::NotificationCenter* m_notifications{nullptr};
-    QMenuBar* m_customMenuBar{nullptr};
-    UI::CanvasWidget* m_canvasWidget{nullptr};
-    UI::LeftToolsPanel* m_leftToolsPanel{nullptr};
-    UI::BottomNodeDock* m_bottomNodeDock{nullptr};
-    UI::ViewControlsBar* m_viewControlsBar{nullptr};
-    UI::QuickSearchOverlay* m_quickSearchOverlay{nullptr};
-    UI::BottomMediaDock* m_bottomMediaDock{nullptr};
-    UI::DebugConsolePanel* m_debugConsolePanel{nullptr};
+    QWidget *m_centralContainer{nullptr};
+    UI::AppHeader *m_appHeader{nullptr};
+    UI::NotificationCenter *m_notifications{nullptr};
+    QMenuBar *m_customMenuBar{nullptr};
+    UI::CanvasWidget *m_canvasWidget{nullptr};
+    UI::LeftToolsPanel *m_leftToolsPanel{nullptr};
+    UI::BottomNodeDock *m_bottomNodeDock{nullptr};
+    UI::ViewControlsBar *m_viewControlsBar{nullptr};
+    UI::QuickSearchOverlay *m_quickSearchOverlay{nullptr};
+    UI::BottomMediaDock *m_bottomMediaDock{nullptr};
+    UI::DebugConsolePanel *m_debugConsolePanel{nullptr};
 
-    QWidget* m_canvasStatusHud{nullptr};
-    QLabel* m_statusLabel{nullptr};
-    QLabel* m_zoomLabel{nullptr};
-    QLabel* m_entityCountLabel{nullptr};
+    QWidget *m_canvasStatusHud{nullptr};
+    QLabel *m_statusLabel{nullptr};
+    QLabel *m_zoomLabel{nullptr};
+    QLabel *m_entityCountLabel{nullptr};
 
     std::unique_ptr<TrayManager> m_trayManager;
 };

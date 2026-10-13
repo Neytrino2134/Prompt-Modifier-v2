@@ -87,6 +87,13 @@ set(PIXFLOW_EDITOR_SOURCES
     src/pixflow/ui/LayersPanel.cpp
     src/pixflow/ui/LayersPanel.h
     src/pixflow/ui/MainWindow.cpp
+    src/pixflow/ui/MainWindowCommands.cpp
+    src/pixflow/ui/MainWindowToolbar.cpp
+    src/pixflow/ui/MainWindowHeader.cpp
+    src/pixflow/ui/MainWindowPanels.cpp
+    src/pixflow/ui/MainWindowDocuments.cpp
+    src/pixflow/ui/MainWindowClipboard.cpp
+    src/pixflow/ui/EditorToolButtons.cpp
     src/pixflow/ui/MainWindow.h
     src/pixflow/ui/PropertiesPanel.cpp
     src/pixflow/ui/PropertiesPanel.h

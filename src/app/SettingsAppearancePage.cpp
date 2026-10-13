@@ -1,0 +1,171 @@
+#include "services/ModelCatalog.h"
+#include "SpeechModelChoices.h"
+#include "ShortcutRegistry.h"
+#include "NotificationPreferences.h"
+#include <QSignalBlocker>
+#include "SettingsControls.h"
+#include <QListWidget>
+#include <QTabBar>
+#include "GlassAppearance.h"
+#include "HeaderAppearance.h"
+#include "DialogChrome.h"
+#include "services/StoragePaths.h"
+#include "../services/TripoClient.h"
+#include "SettingsDialog.h"
+#include "VectorIcons.h"
+#include "Application.h"
+#include "../canvas/CanvasWidget.h"
+#include "../services/GeminiClient.h"
+#include <QSettings>
+#include <QFileDialog>
+#include <QDir>
+#include <QMessageBox>
+#include <QScrollArea>
+#include <memory>
+#include <vector>
+#include "rendering/NodeAppearance.h"
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
+namespace UI {
+
+QWidget *SettingsDialog::createAppearanceTab() {
+    auto *w = new QWidget;
+    w->setObjectName("appearanceSettingsPage");
+    auto *layout = new QVBoxLayout(w);
+    layout->setContentsMargins(12, 12, 12, 12);
+    layout->setSpacing(12);
+    auto *title = new QLabel("Appearance", w);
+    title->setStyleSheet("font-size:24px;font-weight:600;color:#e2ecfa;");
+    layout->addWidget(title);
+    auto *subtitle = new QLabel(
+        "Themes, panel rendering, cursors, node controls and typography. Changes apply immediately.", w);
+    subtitle->setWordWrap(true);
+    subtitle->setStyleSheet("color:#90abc7;font-size:12px;");
+    layout->addWidget(subtitle);
+    const auto combo = [w](const QString &name, const QStringList &values) {
+        auto *c = new QComboBox(w);
+        c->setObjectName(name);
+        c->addItems(values);
+        return c;
+    };
+    const auto numbers = [w](const QString &name, const QList<int> &values) {
+        auto *c = new QComboBox(w);
+        c->setObjectName(name);
+        for (int v : values)
+            c->addItem(QString("%1 px").arg(v), v);
+        return c;
+    };
+    const auto section = [&](const QString &name, const QString &description, IconType icon) {
+        QVBoxLayout *content = nullptr;
+        layout->addWidget(settingSection(name, description, icon, w, &content));
+        return content;
+    };
+    const auto choices = [&](QVBoxLayout *section, const QString &label, QComboBox *value, IconType icon,
+                             int columns = 3, bool themes = false) {
+        if (!label.isEmpty()) {
+            auto *heading = new QLabel(label, w);
+            heading->setStyleSheet("font-size:12px;font-weight:600;color:#afc7e0;");
+            section->addWidget(heading);
+        }
+        section->addWidget(settingChoices(value, icon, w, columns, themes));
+    };
+    auto *notices =
+        section("Notifications", "Popup visibility and duration. The header bell controls the same setting.",
+                IconType::NotificationBell);
+    m_notificationsCheck = new SwitchSetting("Show popup notifications", w);
+    m_notificationsCheck->setObjectName("notificationsEnabled");
+    notices->addWidget(m_notificationsCheck);
+    auto *timing = new QHBoxLayout;
+    timing->addWidget(new QLabel("Display duration", w));
+    m_notificationDurationSlider = new QSlider(Qt::Horizontal, w);
+    m_notificationDurationSlider->setObjectName("notificationDurationSeconds");
+    m_notificationDurationSlider->setRange(1, 30);
+    m_notificationDurationSlider->setSingleStep(1);
+    timing->addWidget(m_notificationDurationSlider, 1);
+    m_notificationDurationLabel = new QLabel(w);
+    m_notificationDurationLabel->setMinimumWidth(40);
+    timing->addWidget(m_notificationDurationLabel);
+    connect(m_notificationDurationSlider, &QSlider::valueChanged, this,
+            [this](int value) { m_notificationDurationLabel->setText(QString("%1 s").arg(value)); });
+    notices->addLayout(timing);
+    auto *visual = section("Visual Theme", "Choose the application color palette.", IconType::PalettePicker);
+    m_themeCombo = combo("themeCombo", {"Neon Cyberpunk", "Midnight Blue", "Obsidian Dark", "Emerald Matrix",
+                                        "Deep Violet", "Solarized Dark", "Slate Minimal"});
+    choices(visual, {}, m_themeCombo, IconType::PalettePicker, 4, true);
+    auto *panels = section("Panels & Glass", "Choose the panel material and its shared visual effects.",
+                           IconType::Cube3D);
+    m_panelStyleCombo = new QComboBox(w);
+    m_panelStyleCombo->setObjectName("panelStyleCombo");
+    m_panelStyleCombo->addItem("Flat / Gradient — Opaque panels", "flat");
+    m_panelStyleCombo->addItem("Glass Effect — Blurred panels", "glass");
+    choices(panels, {}, m_panelStyleCombo, IconType::TwoCapsules, 2);
+    m_glassBorderCheck = new SwitchSetting("Show Glass Panel Outline", w);
+    m_glassBorderCheck->setObjectName("glassBorderEnabled");
+    panels->addWidget(m_glassBorderCheck);
+    m_glassBorderColorCombo = new QComboBox(w);
+    m_glassBorderColorCombo->setObjectName("glassBorderColorCombo");
+    for (const auto &pair : {qMakePair("White / Ice Blue", "white"), qMakePair("Gray / Slate", "gray"),
+                             qMakePair("Dark Blue", "navy"), qMakePair("Black / Midnight", "black")})
+        m_glassBorderColorCombo->addItem(pair.first, pair.second);
+    choices(panels, "Outline color", m_glassBorderColorCombo, IconType::Grid2x2, 4);
+    m_glassShimmerCheck = new SwitchSetting("Enable Shared Window Shimmer", w);
+    m_glassShimmerCheck->setObjectName("glassShimmerEnabled");
+    panels->addWidget(m_glassShimmerCheck);
+    auto *cursors =
+        section("Cursor Style", "Choose the canvas pointer appearance.", IconType::CursorSkinArrow);
+    m_cursorSkinCombo = combo("cursorSkinCombo", {"Cyberpunk Cyan", "Neon Gold", "Minimal Glow", "Standard"});
+    choices(cursors, {}, m_cursorSkinCombo, IconType::CursorSkinArrow, 4);
+    auto *wires =
+        section("Connections", "Choose how connections travel between nodes.", IconType::SplineWire);
+    m_wireStyleCombo =
+        combo("wireStyleCombo", {"Cubic Bezier Spline", "Orthogonal (Right-Angle)", "Straight Line"});
+    choices(wires, {}, m_wireStyleCombo, IconType::SplineWire);
+    auto *nodes =
+        section("Node Appearance", "Node icons, controls, corners and hover behavior.", IconType::Grid2x2);
+    m_nodeIconStyleCombo = new QComboBox(w);
+    m_nodeIconStyleCombo->setObjectName("nodeIconStyleCombo");
+    m_nodeIconStyleCombo->addItem("Outline — Contour icons", "outline");
+    m_nodeIconStyleCombo->addItem("Flat Filled — Solid icons", "filled");
+    choices(nodes, "Header icons", m_nodeIconStyleCombo, IconType::Cube3D, 2);
+    m_nodeButtonSizeCombo = numbers("nodeButtonSizeCombo", {32, 24, 18});
+    choices(nodes, "Header button size", m_nodeButtonSizeCombo, IconType::Grid2x2);
+    m_nodeButtonRadiusCombo = numbers("nodeButtonRadiusCombo", {0, 3, 7, 10});
+    choices(nodes, "Button corner radius", m_nodeButtonRadiusCombo, IconType::TwoCapsules, 4);
+    m_nodeFrameRadiusCombo = numbers("nodeFrameRadiusCombo", {0, 8, 15, 22});
+    choices(nodes, "Node corner radius", m_nodeFrameRadiusCombo, IconType::Grid2x2, 4);
+    m_hoverHighlightCheck = new SwitchSetting("Enable Node Hover Glow & Bring to Front", w);
+    m_hoverHighlightCheck->setObjectName("nodeGlowEnabled");
+    nodes->addWidget(m_hoverHighlightCheck);
+    auto *headers =
+        section("App & Modal Headers", "Shared control sizes for the main window and modal title bars.",
+                IconType::WinMaximize);
+    m_windowHeaderSizeCombo = numbers("windowHeaderSizeCombo", {18, 24, 32});
+    choices(headers, "Button size", m_windowHeaderSizeCombo, IconType::Grid2x2);
+    m_windowHeaderRadiusCombo = numbers("windowHeaderRadiusCombo", {0, 3, 7, 10});
+    choices(headers, "Button corner radius", m_windowHeaderRadiusCombo, IconType::TwoCapsules, 4);
+    auto *fonts = section("Typography", "Choose text fonts and size independently from the panel controls.",
+                          IconType::LetterT);
+    m_fontFamilyCombo = combo("fontFamilyCombo", App::Application::getAvailableFontFamilies());
+    choices(fonts, "Interface font", m_fontFamilyCombo, IconType::LetterT);
+    m_fontSizeCombo =
+        combo("fontSizeCombo", {"9 pt (Compact)", "9.5 pt", "10 pt (Default)", "10.5 pt", "11 pt (Medium)",
+                                "12 pt (Large)", "13 pt", "14 pt (Extra Large)"});
+    choices(fonts, "Interface font size", m_fontSizeCombo, IconType::LetterT, 4);
+    m_titleFontCombo = combo("titleFontCombo", App::Application::getAvailableFontFamilies());
+    choices(fonts, "Title / logo font", m_titleFontCombo, IconType::LetterT);
+    layout->addStretch();
+    auto *scroll = new QScrollArea;
+    scroll->setObjectName("appearanceSettingsScroll");
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidget(w);
+    return scroll;
+}
+
+} // namespace UI
