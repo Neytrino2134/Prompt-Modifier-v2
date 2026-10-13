@@ -1,3 +1,4 @@
+#include "services/PreviewImageCache.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
 #include "core/sequence/SequenceNodeStates.h"
@@ -5,10 +6,10 @@
 
 namespace Rendering::Nodes {
 
-void paintPromptSequenceEditor(const NodePaintContext& context) {
-    auto& p = context.painter;
-    const auto& node = context.node;
-    const auto* textController = context.textController;
+void paintPromptSequenceEditor(const NodePaintContext &context) {
+    auto &p = context.painter;
+    const auto &node = context.node;
+    const auto *textController = context.textController;
     const float nw = context.width;
     const float nh = context.height;
     const float contentY = context.contentY;
@@ -62,7 +63,7 @@ void paintPromptSequenceEditor(const NodePaintContext& context) {
     float rowH = 26.0f;
     int numScenes = static_cast<int>(state.sourcePrompts.size());
     for (int i = 0; i < std::min(numScenes, 3); ++i) {
-        const auto& item = state.sourcePrompts[i];
+        const auto &item = state.sourcePrompts[i];
         QRectF rowRect(padX + 4.0f, scenesY + 4.0f + i * (rowH + 3.0f), boxW - 8.0f, rowH);
         bool isSel = (i == state.selectedFrameIndex);
 
@@ -85,7 +86,8 @@ void paintPromptSequenceEditor(const NodePaintContext& context) {
         p.setPen(isSel ? QColor(248, 250, 252) : QColor(148, 163, 184));
         QString promptSnippet = QString::fromStdString(item.prompt).replace("\n", " ");
         QFontMetrics fm(p.font());
-        p.drawText(textR, Qt::AlignVCenter | Qt::AlignLeft, fm.elidedText(promptSnippet, Qt::ElideRight, int(textR.width())));
+        p.drawText(textR, Qt::AlignVCenter | Qt::AlignLeft,
+                   fm.elidedText(promptSnippet, Qt::ElideRight, int(textR.width())));
     }
     p.restore();
 
@@ -118,10 +120,10 @@ void paintPromptSequenceEditor(const NodePaintContext& context) {
     p.restore();
 }
 
-void paintImageSequenceGenerator(const NodePaintContext& context) {
-    auto& p = context.painter;
-    const auto& node = context.node;
-    const auto* textController = context.textController;
+void paintImageSequenceGenerator(const NodePaintContext &context) {
+    auto &p = context.painter;
+    const auto &node = context.node;
+    const auto *textController = context.textController;
     const float nw = context.width;
     const float nh = context.height;
     const float contentY = context.contentY;
@@ -148,22 +150,20 @@ void paintImageSequenceGenerator(const NodePaintContext& context) {
     }
 
     if (!currentPath.empty() && QFile::exists(QString::fromStdString(currentPath))) {
-        QImage previewImg(QString::fromStdString(currentPath));
+        QImage previewImg =
+            Services::PreviewImageCache::instance().getOriginal(QString::fromStdString(currentPath));
         if (!previewImg.isNull()) {
-            QImage scaled = previewImg.scaled(imgBox.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-            QRectF drawRect(
-                imgBox.center().x() - scaled.width() * 0.5f,
-                imgBox.center().y() - scaled.height() * 0.5f,
-                scaled.width(), scaled.height()
-            );
+            QImage scaled =
+                previewImg.scaled(imgBox.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            QRectF drawRect(imgBox.center().x() - scaled.width() * 0.5f,
+                            imgBox.center().y() - scaled.height() * 0.5f, scaled.width(), scaled.height());
             p.drawImage(drawRect, scaled);
         }
     } else {
         p.setFont(makeNodeFont(9.0f, QFont::Normal));
         p.setPen(QColor(100, 116, 139));
-        QString msg = state.frames.empty()
-            ? "No frames configured"
-            : QString("Frame %1: No image rendered yet").arg(curIdx + 1);
+        QString msg = state.frames.empty() ? "No frames configured"
+                                           : QString("Frame %1: No image rendered yet").arg(curIdx + 1);
         p.drawText(imgBox, Qt::AlignCenter, msg);
     }
 
@@ -175,7 +175,8 @@ void paintImageSequenceGenerator(const NodePaintContext& context) {
         p.drawRoundedRect(badgeRect, 3.0, 3.0);
         p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
         p.setPen(QColor(254, 205, 211));
-        p.drawText(badgeRect, Qt::AlignCenter, QString("🎬 Frame %1 / %2").arg(curIdx + 1).arg(state.frames.size()));
+        p.drawText(badgeRect, Qt::AlignCenter,
+                   QString("🎬 Frame %1 / %2").arg(curIdx + 1).arg(state.frames.size()));
     }
     p.restore();
 

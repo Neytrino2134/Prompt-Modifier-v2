@@ -1,36 +1,78 @@
 #include "NodeRenderFingerprint.h"
 #include "NodeAppearance.h"
 #include "canvas/CanvasTextController.h"
+#include <functional>
+#include <string_view>
+#include <type_traits>
+
 namespace Rendering {
+namespace {
+class Fingerprint {
+  public:
+    void append(std::string_view value) { combine(std::hash<std::string_view>{}(value)); }
+    template <class T>
+        requires std::is_arithmetic_v<T>
+    void append(T value) {
+        combine(std::hash<T>{}(value));
+    }
+    size_t value() const { return m_value; }
+
+  private:
+    void combine(size_t value) {
+        m_value ^= value + size_t(0x9e3779b97f4a7c15ULL) + (m_value << 6) + (m_value >> 2);
+    }
+    size_t m_value{0};
+};
+} // namespace
+
 size_t computeContentHash(const Canvas::NodeEntity &node,
                           const Canvas::CanvasTextController *textController) {
-    std::string s = std::to_string(Canvas::NodeVisualGeometry::buttonSize)+":"+std::to_string(Canvas::NodeVisualGeometry::controlRadius)+":"+std::to_string(Canvas::NodeVisualGeometry::frameRadius)+":"+std::string(NodeAppearance::filledIcons?"FILLED:":"OUTLINE:")+std::to_string(node.getVersion()) + ":" + (node.isCollapsed() ? "C1" : "C0") + ":" +
-                    (node.isPinned() ? "P1" : "P0") + ":" + (node.isResizeGripHovered() ? "GH1" : "GH0") +
-                    ":" + (node.isTextEditing() ? "E1" : "E0") + ":" +
-                    (node.isAutoDownload() ? "AD1" : "AD0") + ":" + (node.isBatchApiMode() ? "BM1" : "BM0") +
-                    ":" + (node.isGenerating() ? "G1" : "G0") + ":" + "HB" +
-                    std::to_string(node.getHoveredHeaderButton()) + ":" + node.getTitle() + ":" +
-                    node.getSubtitle() + ":" + node.getContentText() + ":" + node.getImagePathA() + ":" +
-                    node.getImagePathB() + ":" + node.getOutputImagePath() + ":" + node.getAspectRatio() +
-                    ":" + node.getResolution() + ":" + node.getModel();
+    // Hash components directly. Do not copy node text/properties into a growing
+    // temporary string on every presented frame. Selection/hover remain GPU overlays.
+    Fingerprint hash;
+    hash.append(Canvas::NodeVisualGeometry::buttonSize);
+    hash.append(Canvas::NodeVisualGeometry::controlRadius);
+    hash.append(Canvas::NodeVisualGeometry::frameRadius);
+    hash.append(NodeAppearance::filledIcons);
+    hash.append(node.getVersion());
+    hash.append(node.isCollapsed());
+    hash.append(node.isPinned());
+    hash.append(node.isResizeGripHovered());
+    hash.append(node.isTextEditing());
+    hash.append(node.isAutoDownload());
+    hash.append(node.isBatchApiMode());
+    hash.append(node.isGenerating());
+    hash.append(node.getHoveredHeaderButton());
+    for (const auto *value : {&node.getTitle(), &node.getSubtitle(), &node.getContentText(),
+                              &node.getImagePathA(), &node.getImagePathB(), &node.getOutputImagePath(),
+                              &node.getAspectRatio(), &node.getResolution(), &node.getModel()})
+        hash.append(*value);
+
     if (textController && textController->getActiveNodeId() == node.getId()) {
-        const auto *session = textController->getSession();
-        if (session) {
-            s += ":TXT:" + session->fieldKey + ":" + std::to_string(session->cursorPosition) + ":" +
-                 std::to_string(session->anchorPosition) + ":" + (session->caretVisible ? "V1" : "V0") + ":" +
-                 std::to_string(session->scrollY);
+        if (const auto *session = textController->getSession()) {
+            hash.append("text-session");
+            hash.append(session->fieldKey);
+            hash.append(session->cursorPosition);
+            hash.append(session->anchorPosition);
+            hash.append(session->caretVisible);
+            hash.append(session->scrollY);
         }
     }
-    for (const auto &[k, v] : node.getProperties()) {
-        if (k.rfind("react_", 0) != 0)
-            s += ";" + k + "=" + v;
+    hash.append("properties");
+    for (const auto &[key, value] : node.getProperties()) {
+        if (key.rfind("react_", 0) == 0)
+            continue;
+        hash.append(key);
+        hash.append(value);
     }
-    for (const auto &p : node.getInputPorts()) {
-        s += ";" + p.id + ":" + p.name + ":" + (p.isConnected ? "1" : "0");
+    for (const auto *ports : {&node.getInputPorts(), &node.getOutputPorts()}) {
+        hash.append(ports->size());
+        for (const auto &port : *ports) {
+            hash.append(port.id);
+            hash.append(port.name);
+            hash.append(port.isConnected);
+        }
     }
-    for (const auto &p : node.getOutputPorts()) {
-        s += ";" + p.id + ":" + p.name + ":" + (p.isConnected ? "1" : "0");
-    }
-    return std::hash<std::string>{}(s);
+    return hash.value();
 }
 } // namespace Rendering

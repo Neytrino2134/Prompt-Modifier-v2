@@ -1,3 +1,4 @@
+#include "services/PreviewImageCache.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
 #include <QPainterPath>
@@ -5,15 +6,16 @@
 
 namespace Rendering::Nodes {
 
-void paintComfyWorkflow(const NodePaintContext& context) {
-    auto& p = context.painter;
-    const auto& node = context.node;
+void paintComfyWorkflow(const NodePaintContext &context) {
+    auto &p = context.painter;
+    const auto &node = context.node;
     const float nh = context.height;
     const float contentY = context.contentY;
     const float contentW = context.contentWidth;
 
     std::string wfName = node.getProperty("comfy_workflow_name", "");
-    if (wfName.empty()) wfName = "No Workflow Loaded";
+    if (wfName.empty())
+        wfName = "No Workflow Loaded";
 
     float barH = 24.0f;
     QRectF barRect(10, contentY, contentW, barH);
@@ -23,16 +25,19 @@ void paintComfyWorkflow(const NodePaintContext& context) {
 
     p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
     p.setPen(QColor(56, 189, 248));
-    p.drawText(QRectF(16, contentY, contentW - 70.0f, barH), Qt::AlignVCenter | Qt::AlignLeft, QString::fromStdString(wfName));
+    p.drawText(QRectF(16, contentY, contentW - 70.0f, barH), Qt::AlignVCenter | Qt::AlignLeft,
+               QString::fromStdString(wfName));
 
     // Status Pill on top-right of bar
     std::string status = node.getProperty("comfy_status", "idle");
-    QColor stBg = (status == "running" || node.isGenerating()) ? QColor(2, 132, 199) :
-                  (status == "done" || status == "completed") ? QColor(16, 185, 129) :
-                  (status == "failed" || status == "error") ? QColor(239, 68, 68) : QColor(51, 65, 85);
-    QString stText = (status == "running" || node.isGenerating()) ? "RUNNING" :
-                     (status == "done" || status == "completed") ? "READY" :
-                     (status == "failed" || status == "error") ? "ERROR" : "IDLE";
+    QColor stBg = (status == "running" || node.isGenerating())  ? QColor(2, 132, 199)
+                  : (status == "done" || status == "completed") ? QColor(16, 185, 129)
+                  : (status == "failed" || status == "error")   ? QColor(239, 68, 68)
+                                                                : QColor(51, 65, 85);
+    QString stText = (status == "running" || node.isGenerating())  ? "RUNNING"
+                     : (status == "done" || status == "completed") ? "READY"
+                     : (status == "failed" || status == "error")   ? "ERROR"
+                                                                   : "IDLE";
     float stW = 54.0f;
     QRectF stRect(10 + contentW - stW - 4.0f, contentY + 3.0f, stW, barH - 6.0f);
     p.setPen(Qt::NoPen);
@@ -70,18 +75,17 @@ void paintComfyWorkflow(const NodePaintContext& context) {
 
     std::string outImg = node.getOutputImagePath();
     if (!outImg.empty() && QFile::exists(QString::fromStdString(outImg))) {
-        QImage preview(QString::fromStdString(outImg));
+        QImage preview = Services::PreviewImageCache::instance().getOriginal(QString::fromStdString(outImg));
         if (!preview.isNull()) {
             p.save();
             QPainterPath clip;
             clip.addRoundedRect(previewRect.adjusted(1, 1, -1, -1), 4.0, 4.0);
             p.setClipPath(clip);
-            QImage scaled = preview.scaled(previewRect.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-            QRectF tr(
-                previewRect.x() + (previewRect.width() - scaled.width()) * 0.5f,
-                previewRect.y() + (previewRect.height() - scaled.height()) * 0.5f,
-                scaled.width(), scaled.height()
-            );
+            QImage scaled =
+                preview.scaled(previewRect.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            QRectF tr(previewRect.x() + (previewRect.width() - scaled.width()) * 0.5f,
+                      previewRect.y() + (previewRect.height() - scaled.height()) * 0.5f, scaled.width(),
+                      scaled.height());
             p.drawImage(tr, scaled);
             p.restore();
         }

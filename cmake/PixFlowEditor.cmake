@@ -8,6 +8,8 @@ set(PIXFLOW_EDITOR_SOURCES
     src/pixflow/capture/ScreenCaptureEngine.cpp
     src/pixflow/capture/ScreenCaptureEngine.h
     src/pixflow/clipboard/ClipboardHistory.cpp
+    src/pixflow/clipboard/ClipboardHistoryItems.cpp
+    src/pixflow/clipboard/ClipboardHistoryStorage.cpp
     src/pixflow/clipboard/ClipboardHistory.h
     src/pixflow/clipboard/ClipboardManager.cpp
     src/pixflow/clipboard/ClipboardManager.h

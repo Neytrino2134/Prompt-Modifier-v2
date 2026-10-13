@@ -1,0 +1,114 @@
+#include "ImageEditorPaintSupport.h"
+namespace Rendering::Nodes {
+void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
+    auto &p = state.p;
+    const auto &node = state.node;
+    const float rightX = state.rightX;
+    const float rightW = state.rightW;
+    const float toolY = state.contentY + 26.0f + 6.0f, toolH = 28.0f, botCtrlY = state.layout.controlsY;
+    const auto &outImgs = state.node.getEditorOutputImages();
+    const int totalFrames=Canvas::EditorCanvasPaging::outputCount(node);
+    // 4. Output Cards Grid (Between Toolbar and Bottom Controls)
+    float outGridY = toolY + toolH + 6.0f;
+    float outGridH = botCtrlY - outGridY - 6.0f;
+
+    int outCols = 6;
+    int outRows = 2;
+    float outGap = 6.0f;
+    float cardW = (rightW - (outCols - 1) * outGap) / static_cast<float>(outCols);
+    float cardH = (outGridH - (outRows - 1) * outGap) / static_cast<float>(outRows);
+
+    int selOutIdx = node.getEditorSelectedOutputIndex();
+
+    for (int r = 0; r < outRows; ++r) {
+        for (int c = 0; c < outCols; ++c) {
+            int cardIdx = Canvas::EditorCanvasPaging::index(node, true, r * outCols + c);
+            if (cardIdx >= totalFrames)
+                continue;
+
+            float cx = rightX + c * (cardW + outGap);
+            float cy = outGridY + r * (cardH + outGap);
+            QRectF cardRect(cx, cy, cardW, cardH);
+
+            bool isCardChecked = node.isEditorOutputChecked(cardIdx);
+            bool isCardSelected = (cardIdx == selOutIdx);
+
+            bool hasOutImg = (cardIdx < static_cast<int>(outImgs.size()) && !outImgs[cardIdx].empty() &&
+                              QFile::exists(QString::fromStdString(outImgs[cardIdx])));
+            // Fallback to outputImagePath for slot 0
+            std::string outPath;
+            if (hasOutImg) {
+                outPath = outImgs[cardIdx];
+            } else if (cardIdx == 0 && !node.getOutputImagePath().empty() &&
+                       QFile::exists(QString::fromStdString(node.getOutputImagePath()))) {
+                outPath = node.getOutputImagePath();
+                hasOutImg = true;
+            }
+
+            p.setPen(QPen(isCardSelected ? QColor(56, 189, 248)
+                                         : (hasOutImg ? QColor(51, 65, 85) : QColor(38, 48, 65)),
+                          isCardSelected ? 1.5 : 1.0));
+            p.setBrush(QColor(15, 21, 32));
+            p.drawRoundedRect(cardRect, 5.0, 5.0);
+
+            if (hasOutImg) {
+                QImage oimg = Services::PreviewImageCache::instance().get(
+                    QString::fromStdString(outPath),
+                    int(std::max(cardRect.width(), cardRect.height()) * p.worldTransform().m11() *
+                        p.device()->devicePixelRatioF()));
+                if (!oimg.isNull()) {
+                    p.save();
+                    QPainterPath cc;
+                    cc.addRoundedRect(cardRect.adjusted(1, 1, -1, -1), 4.0, 4.0);
+                    p.setClipPath(cc);
+                    QSizeF scaled = QSizeF(oimg.size()).scaled(cardRect.size(), Qt::KeepAspectRatio);
+                    QRectF otr(cardRect.x() + (cardRect.width() - scaled.width()) * 0.5f,
+                               cardRect.y() + (cardRect.height() - scaled.height()) * 0.5f, scaled.width(),
+                               scaled.height());
+                    p.drawImage(otr, oimg);
+                    p.restore();
+                }
+            } else {
+                // Empty placeholder
+                p.setFont(makeNodeFont(7.5f));
+                p.setPen(QColor(71, 85, 105));
+                p.drawText(cardRect, Qt::AlignCenter, "Frame empty");
+            }
+
+            // Card Checkbox at top-left
+            QRectF cChk(cx + 4.0f, cy + 4.0f, 13.0f, 13.0f);
+            p.setPen(QPen(QColor(71, 85, 105), 1.0));
+            p.setBrush(isCardChecked ? QColor(2, 132, 199) : QColor(15, 23, 42, 200));
+            p.drawRoundedRect(cChk, 2.5, 2.5);
+            if (isCardChecked) {
+                p.setPen(QPen(Qt::white, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                p.drawLine(QPointF(cChk.left() + 2.5, cChk.top() + 6.5),
+                           QPointF(cChk.left() + 5.5, cChk.top() + 9.5));
+                p.drawLine(QPointF(cChk.left() + 5.5, cChk.top() + 9.5),
+                           QPointF(cChk.left() + 10.5, cChk.top() + 3.5));
+            }
+
+            // Card Index Badge at bottom-right
+            QRectF bBadge(cardRect.right() - 22.0f, cardRect.bottom() - 16.0f, 18.0f, 12.0f);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(15, 23, 42, 200));
+            p.drawRoundedRect(bBadge, 2.0, 2.0);
+            p.setFont(makeNodeFont(6.5f, QFont::Bold));
+            p.setPen(QColor(203, 213, 225));
+            p.drawText(bBadge, Qt::AlignCenter, QString::number(cardIdx + 1));
+            const auto frameState =
+                QString::fromStdString(node.getProperty("frame_status_" + std::to_string(cardIdx), ""));
+            if (!frameState.isEmpty()) {
+                QRectF status(cardRect.left() + 2, cardRect.bottom() - 16, cardRect.width() - 26, 14);
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(15, 23, 42, 220));
+                p.drawRoundedRect(status, 2, 2);
+                p.setPen(frameState == "failed" ? QColor(248, 113, 113)
+                         : frameState == "done" ? QColor(52, 211, 153)
+                                                : QColor(250, 204, 21));
+                p.drawText(status, Qt::AlignCenter, frameState);
+            }
+        }
+    }
+}
+} // namespace Rendering::Nodes

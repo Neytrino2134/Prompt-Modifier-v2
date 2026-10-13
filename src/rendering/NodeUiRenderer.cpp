@@ -22,15 +22,13 @@ float NodeUiRenderer::rasterScale(Canvas::EntityId id) const {
     return id != 0 && id == m_resizingNodeId ? m_resizeScale : 4.0f;
 }
 
-const std::vector<OriginalImageLayer>& NodeUiRenderer::originalImageLayers(Canvas::EntityId id) const {
+const std::vector<OriginalImageLayer> &NodeUiRenderer::originalImageLayers(Canvas::EntityId id) const {
     static const std::vector<OriginalImageLayer> empty;
-    const auto found=m_originalLayers.find(id);
-    return found==m_originalLayers.end() ? empty : found->second;
+    const auto found = m_originalLayers.find(id);
+    return found == m_originalLayers.end() ? empty : found->second;
 }
 
-void NodeUiRenderer::invalidateNode(Canvas::EntityId id) {
-    m_nodeVersions[id]++;
-}
+void NodeUiRenderer::invalidateNode(Canvas::EntityId id) { m_nodeVersions[id]++; }
 
 void NodeUiRenderer::clearCache() {
     m_nodeVersions.clear();
@@ -48,34 +46,48 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
         return nullptr;
 
     // Selection and entity hover are GPU overlays; keep the expensive card immutable.
-    (void)isSelected;(void)isHovered;
+    (void)isSelected;
+    (void)isHovered;
     size_t contentHash = computeContentHash(*node, textController);
     int w = static_cast<int>(std::max(32.0f, node->getBounds().width));
     int h = static_cast<int>(std::max(32.0f, node->getBounds().height));
 
     const std::string texKey = "node_tex_" + std::to_string(node->getId());
-    contentHash ^= std::hash<std::string>{}(std::to_string(w) + ":" + std::to_string(h) + ":" + std::to_string(m_nodeVersions[node->getId()]));
-    contentHash ^= std::hash<float>{}(rasterScale(node->getId()));
+    const auto mix = [&](size_t value) {
+        contentHash ^= value + size_t(0x9e3779b97f4a7c15ULL) + (contentHash << 6) + (contentHash >> 2);
+    };
+    mix(std::hash<int>{}(w));
+    mix(std::hash<int>{}(h));
+    const auto version = m_nodeVersions.find(node->getId());
+    mix(version == m_nodeVersions.end() ? 0 : version->second);
+    mix(std::hash<float>{}(rasterScale(node->getId())));
     auto *srv = textureManager->getTextureSRV(texKey);
     const auto cached = m_renderHashes.find(node->getId());
     if (srv && cached != m_renderHashes.end() && cached->second == contentHash)
         return srv;
 
-    auto& layers = m_originalLayers[node->getId()];
+    auto &layers = m_originalLayers[node->getId()];
     layers.clear();
-    Nodes::ImagePreviewSink sink = [&](const QImage& original,const QString& path,const QRectF& rect,const QColor& background) {
-        const std::string key = "node_original_"+std::to_string(node->getId())+"_"+std::to_string(layers.size());
+    Nodes::ImagePreviewSink sink = [&](const QImage &original, const QString &path, const QRectF &rect,
+                                       const QColor &background) {
+        const std::string key =
+            "node_original_" + std::to_string(node->getId()) + "_" + std::to_string(layers.size());
         const QFileInfo file(path);
-        const QString stamp = path + ":" + QString::number(file.size()) + ":" + QString::number(file.lastModified().toMSecsSinceEpoch());
-        auto* imageSrv = textureManager->getTextureSRV(key);
-        if (!imageSrv || m_originalStamps[key]!=stamp) {
-            const QImage source=Services::PreviewImageCache::instance().getOriginal(path,node->getKind()==Canvas::NodeKind::ImageEditor);
-            const QImage rgba = (source.isNull()?original:source).convertToFormat(QImage::Format_RGBA8888);
-            imageSrv = textureManager->createTextureRGBA(key,rgba.constBits(),rgba.width(),rgba.height(),false);
-            if (!imageSrv) return false;
+        const QString stamp = path + ":" + QString::number(file.size()) + ":" +
+                              QString::number(file.lastModified().toMSecsSinceEpoch());
+        auto *imageSrv = textureManager->getTextureSRV(key);
+        if (!imageSrv || m_originalStamps[key] != stamp) {
+            const QImage source = Services::PreviewImageCache::instance().getOriginal(
+                path, node->getKind() == Canvas::NodeKind::ImageEditor);
+            const QImage rgba =
+                (source.isNull() ? original : source).convertToFormat(QImage::Format_RGBA8888);
+            imageSrv =
+                textureManager->createTextureRGBA(key, rgba.constBits(), rgba.width(), rgba.height(), false);
+            if (!imageSrv)
+                return false;
             m_originalStamps[key] = stamp;
         }
-        layers.push_back({key,rect,background});
+        layers.push_back({key, rect, background});
         return true;
     };
     // Card and original photo are independent textures; zoom never re-decodes the file.
@@ -83,16 +95,16 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
     if (img.isNull())
         return textureManager->getPlaceholderSRV();
 
-    auto *rendered =
-        textureManager->createTextureRGBA(texKey, img.constBits(), img.width(), img.height(), false,
-                                         node->getId() != m_resizingNodeId);
+    auto *rendered = textureManager->createTextureRGBA(texKey, img.constBits(), img.width(), img.height(),
+                                                       false, node->getId() != m_resizingNodeId);
     if (rendered)
         m_renderHashes[node->getId()] = contentHash;
     return rendered;
 }
 
 QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSelected, bool isHovered,
-                                       const Canvas::CanvasTextController *textController, const Nodes::ImagePreviewSink* imagePreviewSink) {
+                                       const Canvas::CanvasTextController *textController,
+                                       const Nodes::ImagePreviewSink *imagePreviewSink) {
     // 4.0x supersampling for high-DPI retina rendering with Direct3D GPU mipmaps - razor sharp at 300% zoom
     const float scale = rasterScale(node.getId());
     int w = static_cast<int>(std::max(32.0f, node.getBounds().width) * scale);
@@ -109,10 +121,11 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
 
     float nw = node.getBounds().width;
     float nh = node.getBounds().height;
-    float cornerRadius = (node.getKind() == Canvas::NodeKind::RerouteDot) ? 16.0f : Canvas::NodeVisualGeometry::frameRadius;
+    float cornerRadius =
+        (node.getKind() == Canvas::NodeKind::RerouteDot) ? 16.0f : Canvas::NodeVisualGeometry::frameRadius;
 
-    const auto inset=Canvas::NodeVisualGeometry::frameInset;
-    QRectF nodeRect(inset, inset, nw - 2*inset, nh - 2*inset);
+    const auto inset = Canvas::NodeVisualGeometry::frameInset;
+    QRectF nodeRect(inset, inset, nw - 2 * inset, nh - 2 * inset);
     QPainterPath bodyPath;
     bodyPath.addRoundedRect(nodeRect, cornerRadius, cornerRadius);
 
@@ -149,7 +162,8 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
         if (isSelected) {
             p.setPen(QPen(QColor(0, 210, 255, 70), 3.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             p.setBrush(Qt::NoBrush);
-            if(NodeAppearance::glowEnabled)p.drawPath(bodyPath);
+            if (NodeAppearance::glowEnabled)
+                p.drawPath(bodyPath);
             p.setPen(QPen(QColor(0, 210, 255, 255), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             p.drawPath(bodyPath);
         } else {
@@ -240,16 +254,23 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
         p.setPen(QPen(gripColor, isGripHovered ? 2.0 : 1.6, Qt::SolidLine, Qt::RoundCap));
         // Parallel corner arcs share the frame's centre. At zero radius the
         // cubic controls are collinear, preserving the straight diagonal grip.
-        const float radius = std::clamp(cornerRadius, 0.0f, float(std::min(nodeRect.width(), nodeRect.height()) * .5));
+        const float radius =
+            std::clamp(cornerRadius, 0.0f, float(std::min(nodeRect.width(), nodeRect.height()) * .5));
         const float rounding = std::min(radius / 8.0f, 1.0f);
         const float curve = 1.0f / 3.0f + (0.55228475f - 1.0f / 3.0f) * rounding;
         auto stroke = [&](float padding, float length) {
-            if(radius>8) {
-                const qreal arcRadius=radius-(padding-inset);
-                const qreal halfAngle=std::min<qreal>(45,length/(2*arcRadius)*180/3.141592653589793);
-                const QPointF centre(nw-radius-inset,nh-radius-inset);
-                const QRectF arc(centre.x()-arcRadius,centre.y()-arcRadius,2*arcRadius,2*arcRadius);
-                QPainterPath grip;grip.arcMoveTo(arc,-45+halfAngle);grip.arcTo(arc,-45+halfAngle,-2*halfAngle);p.drawPath(grip);return;
+            if (radius > 8) {
+                const qreal arcRadius = radius - (padding - inset);
+                const qreal halfAngle =
+                    std::min<qreal>(45, length / (2 * arcRadius) * 180 / 3.141592653589793);
+                const QPointF centre(nw - radius - inset, nh - radius - inset);
+                const QRectF arc(centre.x() - arcRadius, centre.y() - arcRadius, 2 * arcRadius,
+                                 2 * arcRadius);
+                QPainterPath grip;
+                grip.arcMoveTo(arc, -45 + halfAngle);
+                grip.arcTo(arc, -45 + halfAngle, -2 * halfAngle);
+                p.drawPath(grip);
+                return;
             }
             const QPointF a(nw - padding, nh - padding - length);
             const QPointF b(nw - padding - length, nh - padding);
@@ -270,7 +291,8 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
     if (isSelected) {
         p.setPen(QPen(QColor(0, 210, 255, 70), 3.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.setBrush(Qt::NoBrush);
-        if(NodeAppearance::glowEnabled)p.drawPath(bodyPath);
+        if (NodeAppearance::glowEnabled)
+            p.drawPath(bodyPath);
         p.setPen(QPen(QColor(0, 210, 255, 255), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.drawPath(bodyPath);
     } else {

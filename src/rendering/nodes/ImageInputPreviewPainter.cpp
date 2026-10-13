@@ -1,0 +1,242 @@
+#include "ImageInputPaintSupport.h"
+namespace Rendering::Nodes {
+void paintImageInputPreview(const ImageInputPaintContext &state) {
+    const auto &context = state.context;
+    auto &p = state.p;
+    const auto &node = state.node;
+    const auto &layout = state.layout;
+    const int curMode = state.curMode;
+    const int rows = state.rows;
+    const int cols = state.cols;
+    // ==========================================
+    // 2. DROP ZONE / IMAGE PREVIEW AREA
+    // ==========================================
+    QRectF dropZone = layout.dropZone();
+    std::string imgPath = node.getImagePathA();
+    bool hasImage = (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath)));
+
+    if (!hasImage) {
+        // Dashed border placeholder container matching mockup
+        p.setPen(QPen(QColor(51, 65, 85), 1.5, Qt::DashLine));
+        p.setBrush(QColor(15, 23, 42, 140));
+        p.drawRoundedRect(dropZone, 8.0, 8.0);
+
+        // Center Icon & Text
+        QPointF dzCenter = dropZone.center();
+        float phIconY = dzCenter.y() - 36.0f * layout.scale;
+
+        // Image icon placeholder
+        p.setPen(QPen(QColor(100, 116, 139), 1.8));
+        p.setBrush(Qt::NoBrush);
+        QRectF phBox(dzCenter.x() - 18, phIconY - 14, 36, 28);
+        p.drawRoundedRect(phBox, 3.0, 3.0);
+        p.drawEllipse(QPointF(phBox.left() + 10, phBox.top() + 8), 3, 3);
+        QPainterPath phMtn;
+        phMtn.moveTo(phBox.left() + 4, phBox.bottom() - 4);
+        phMtn.lineTo(phBox.left() + 16, phBox.top() + 12);
+        phMtn.lineTo(phBox.left() + 24, phBox.top() + 18);
+        phMtn.lineTo(phBox.left() + 32, phBox.bottom() - 4);
+        p.drawPath(phMtn);
+
+        p.setFont(makeNodeFont(9.0f * layout.scale, QFont::DemiBold));
+        p.setPen(QColor(226, 232, 240));
+        p.drawText(
+            QRectF(dropZone.left(), phIconY + 18.0f * layout.scale, dropZone.width(), 20.0f * layout.scale),
+            Qt::AlignCenter, "Drop image here");
+
+        p.setFont(makeNodeFont(7.5f * layout.scale, QFont::Normal));
+        p.setPen(QColor(148, 163, 184));
+        p.drawText(
+            QRectF(dropZone.left(), phIconY + 36.0f * layout.scale, dropZone.width(), 16.0f * layout.scale),
+            Qt::AlignCenter, "or click to browse");
+
+        // Prominent Blue Browse Button
+        QRectF browseBtn = layout.browseButton();
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(2, 132, 199));
+        p.drawRoundedRect(browseBtn, 6.0, 6.0);
+        p.setFont(makeNodeFont(8.5f * layout.scale, QFont::Bold));
+        p.setPen(QColor(255, 255, 255));
+        p.drawText(browseBtn, Qt::AlignCenter, "📁  Browse Image");
+
+        // Subtitle formats
+        p.setFont(makeNodeFont(6.8f * layout.scale, QFont::Normal));
+        p.setPen(QColor(100, 116, 139));
+        p.drawText(QRectF(dropZone.left(), browseBtn.bottom() + 8.0f, dropZone.width(), 16.0f),
+                   Qt::AlignCenter, "PNG, JPG, JPEG, WEBP, BMP, TIFF, PSD, EXR");
+    } else {
+        // Draw Actual Image & Crop/Frame/Grid overlays
+        p.setPen(QPen(QColor(51, 65, 85), 1.0));
+        p.setBrush(QColor(11, 16, 26));
+        p.drawRoundedRect(dropZone, 8.0, 8.0);
+
+        QImage imgFile = Services::PreviewImageCache::instance().getOriginal(QString::fromStdString(imgPath));
+        if (!imgFile.isNull()) {
+            p.save();
+            QPainterPath clip;
+            clip.addRoundedRect(dropZone.adjusted(2, 2, -2, -2), 6.0, 6.0);
+            p.setClipPath(clip);
+
+            const QRectF tr =
+                drawOriginalImagePreview(context, imgFile, QString::fromStdString(imgPath), dropZone);
+
+            // Overlays based on active mode
+            if (curMode == 2) {
+                // Multiple Frames Overlay
+                auto frameItems = node.getFrameItems();
+                int selIdx = node.getSelectedFrameIndex();
+                for (size_t i = 0; i < frameItems.size(); ++i) {
+                    const auto &fi = frameItems[i];
+                    QRectF fr = fi.rect;
+                    float fx = tr.x() + fr.x() * tr.width();
+                    float fy = tr.y() + fr.y() * tr.height();
+                    float fw = fr.width() * tr.width();
+                    float fh = fr.height() * tr.height();
+                    QRectF fRect(fx, fy, fw, fh);
+                    bool isSel = (static_cast<int>(i) == selIdx);
+
+                    p.setPen(
+                        QPen(isSel ? QColor(0, 229, 255) : QColor(148, 163, 184, 200), isSel ? 2.0 : 1.2));
+                    p.setBrush(Qt::NoBrush);
+                    p.drawRect(fRect);
+
+                    int fiCols = std::clamp(fi.cols, 1, 20);
+                    int fiRows = std::clamp(fi.rows, 1, 20);
+                    if (fiCols > 1 || fiRows > 1) {
+                        p.setPen(QPen(isSel ? QColor(0, 229, 255, 160) : QColor(148, 163, 184, 120), 1.0,
+                                      Qt::DashLine));
+                        for (int c = 1; c < fiCols; ++c) {
+                            float divX = fx + (float(c) / fiCols) * fw;
+                            p.drawLine(QPointF(divX, fy), QPointF(divX, fy + fh));
+                        }
+                        for (int r = 1; r < fiRows; ++r) {
+                            float divY = fy + (float(r) / fiRows) * fh;
+                            p.drawLine(QPointF(fx, divY), QPointF(fx + fw, divY));
+                        }
+                    }
+
+                    if (isSel) {
+                        float cornerLen = 8.0f;
+                        p.setPen(QPen(QColor(255, 255, 255), 2.2, Qt::SolidLine, Qt::SquareCap));
+                        p.drawLine(QPointF(fx, fy), QPointF(fx + cornerLen, fy));
+                        p.drawLine(QPointF(fx, fy), QPointF(fx, fy + cornerLen));
+                        p.drawLine(QPointF(fx + fw, fy), QPointF(fx + fw - cornerLen, fy));
+                        p.drawLine(QPointF(fx + fw, fy), QPointF(fx + fw, fy + cornerLen));
+                        p.drawLine(QPointF(fx, fy + fh), QPointF(fx + cornerLen, fy + fh));
+                        p.drawLine(QPointF(fx, fy + fh), QPointF(fx, fy + fh - cornerLen));
+                        p.drawLine(QPointF(fx + fw, fy + fh), QPointF(fx + fw - cornerLen, fy + fh));
+                        p.drawLine(QPointF(fx + fw, fy + fh), QPointF(fx + fw, fy + fh - cornerLen));
+                    }
+
+                    QString badgeTxt = (fiCols > 1 || fiRows > 1)
+                                           ? QString("#%1 (%2×%3)").arg(i + 1).arg(fiCols).arg(fiRows)
+                                           : QString("#%1").arg(i + 1);
+                    p.setFont(makeNodeFont(6.8f, QFont::Bold));
+                    QFontMetrics fmB(p.font());
+                    int bW = fmB.horizontalAdvance(badgeTxt) + 8;
+                    QRectF badge(fx + 3, fy + 3, bW, 14);
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(isSel ? QColor(0, 229, 255) : QColor(30, 41, 59, 220));
+                    p.drawRoundedRect(badge, 2.5, 2.5);
+                    p.setPen(isSel ? QColor(15, 23, 42) : QColor(241, 245, 249));
+                    p.drawText(badge, Qt::AlignCenter, badgeTxt);
+                }
+            } else if (curMode == 3 || curMode == 1) {
+                // Multiple Grid or Single Crop Overlay
+                float cx = tr.x() + node.getCropX() * tr.width();
+                float cy = tr.y() + node.getCropY() * tr.height();
+                float cw = node.getCropW() * tr.width();
+                float ch = node.getCropH() * tr.height();
+                QRectF overRect(cx, cy, cw, ch);
+
+                p.setPen(QPen(QColor(0, 210, 255), 1.8));
+                p.setBrush(Qt::NoBrush);
+                p.drawRect(overRect);
+
+                // 4 Corner brackets
+                float cornerLen = 10.0f;
+                p.setPen(QPen(QColor(255, 255, 255), 2.5, Qt::SolidLine, Qt::SquareCap));
+                p.drawLine(QPointF(cx, cy), QPointF(cx + cornerLen, cy));
+                p.drawLine(QPointF(cx, cy), QPointF(cx, cy + cornerLen));
+                p.drawLine(QPointF(cx + cw, cy), QPointF(cx + cw - cornerLen, cy));
+                p.drawLine(QPointF(cx + cw, cy), QPointF(cx + cw, cy + cornerLen));
+                p.drawLine(QPointF(cx, cy + ch), QPointF(cx + cornerLen, cy + ch));
+                p.drawLine(QPointF(cx, cy + ch), QPointF(cx, cy + ch - cornerLen));
+                p.drawLine(QPointF(cx + cw, cy + ch), QPointF(cx + cw - cornerLen, cy + ch));
+                p.drawLine(QPointF(cx + cw, cy + ch), QPointF(cx + cw, cy + ch - cornerLen));
+
+                // 4 Edge handles
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(255, 255, 255));
+                p.drawRoundedRect(QRectF(cx + cw * 0.5f - 6.0f, cy - 2.5f, 12.0f, 5.0f), 2.0, 2.0);
+                p.drawRoundedRect(QRectF(cx + cw * 0.5f - 6.0f, cy + ch - 2.5f, 12.0f, 5.0f), 2.0, 2.0);
+                p.drawRoundedRect(QRectF(cx - 2.5f, cy + ch * 0.5f - 6.0f, 5.0f, 12.0f), 2.0, 2.0);
+                p.drawRoundedRect(QRectF(cx + cw - 2.5f, cy + ch * 0.5f - 6.0f, 5.0f, 12.0f), 2.0, 2.0);
+
+                // Grid dividers and numbered cell badges if in Multiple Grid mode
+                if (curMode == 3) {
+                    const auto cells = node.computeGridSliceRects();
+                    int cellIdx = 1;
+                    const auto selCells = node.getSelectedGridCells();
+                    bool hasCellFilter = !selCells.empty();
+
+                    for (const auto &[cell, label] : cells) {
+                        Q_UNUSED(label);
+                        bool isCellSelected = !hasCellFilter || node.isGridCellSelected(cellIdx - 1);
+                        const QRectF screenCell(tr.x() + cell.x() * tr.width(),
+                                                tr.y() + cell.y() * tr.height(), cell.width() * tr.width(),
+                                                cell.height() * tr.height());
+
+                        if (isCellSelected) {
+                            p.setBrush(Qt::NoBrush);
+                            p.setPen(QPen(QColor(0, 210, 255, 220), 1.2));
+                            p.drawRect(screenCell);
+
+                            QRectF badge(screenCell.left() + 4, screenCell.top() + 4, 22, 14);
+                            p.setPen(Qt::NoPen);
+                            p.setBrush(QColor(0, 229, 255));
+                            p.drawRoundedRect(badge, 2.5, 2.5);
+                            p.setFont(makeNodeFont(6.8f, QFont::Bold));
+                            p.setPen(QColor(15, 23, 42));
+                            p.drawText(badge, Qt::AlignCenter, QString("#%1").arg(cellIdx));
+                        } else {
+                            p.setBrush(QColor(15, 23, 42, 130));
+                            p.setPen(QPen(QColor(71, 85, 105, 140), 1.0, Qt::DotLine));
+                            p.drawRect(screenCell);
+
+                            QRectF badge(screenCell.left() + 4, screenCell.top() + 4, 22, 14);
+                            p.setPen(Qt::NoPen);
+                            p.setBrush(QColor(30, 41, 59, 180));
+                            p.drawRoundedRect(badge, 2.5, 2.5);
+                            p.setFont(makeNodeFont(6.8f, QFont::Normal));
+                            p.setPen(QColor(148, 163, 184));
+                            p.drawText(badge, Qt::AlignCenter, QString("#%1").arg(cellIdx));
+                        }
+                        cellIdx++;
+                    }
+                }
+            }
+
+            p.restore();
+
+            // Resolution badge at bottom-left
+            QString resText = QString("%1×%2 px").arg(imgFile.width()).arg(imgFile.height());
+            p.setFont(makeNodeFont(7.2f, QFont::Bold));
+            QFontMetrics fm(p.font());
+            int badgeW = fm.horizontalAdvance(resText) + 12;
+            int badgeH = 18;
+            QRectF resBadge(dropZone.x() + 8, dropZone.bottom() - badgeH - 8, badgeW, badgeH);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(15, 23, 42, 220));
+            p.drawRoundedRect(resBadge, 4.0, 4.0);
+            p.setPen(QColor(226, 232, 240));
+            p.drawText(resBadge, Qt::AlignCenter, resText);
+
+            // Floating action buttons at top right if hovered
+            if (node.isImageAreaHovered()) {
+                drawImageActionBar(p, dropZone, node.getHoveredImageActionBtn());
+            }
+        }
+    }
+}
+} // namespace Rendering::Nodes

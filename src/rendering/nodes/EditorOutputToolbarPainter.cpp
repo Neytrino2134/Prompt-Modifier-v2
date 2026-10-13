@@ -1,0 +1,126 @@
+#include "ImageEditorPaintSupport.h"
+namespace Rendering::Nodes {
+void paintEditorOutputToolbar(const ImageEditorPaintContext &state) {
+    auto &p = state.p;
+    const auto &node = state.node;
+    const float rightX = state.rightX;
+    const float rightW = state.rightW;
+    const float contentY = state.contentY;
+    // ==========================================
+    // RIGHT PANE (OUTPUT PANEL & CONTROLS)
+    // ==========================================
+    // 1. Output Images Header Bar
+    float outHdrY = contentY;
+    float outHdrH = 26.0f;
+    QRectF outHdr(rightX, outHdrY, rightW, outHdrH);
+    p.setPen(QPen(QColor(51, 65, 85), 1.0));
+    p.setBrush(QColor(30, 41, 59));
+    p.drawRoundedRect(outHdr, 4.0, 4.0);
+
+    p.setFont(makeNodeFont(8.5f, QFont::Bold));
+    p.setPen(QColor(241, 245, 249));
+    p.drawText(QRectF(rightX + 8.0f, outHdrY, 110.0f, outHdrH), Qt::AlignLeft | Qt::AlignVCenter,
+               "Output Images");
+
+    // Count pills: Total: 12  Done: 0  Selected: 12
+    const auto &outImgs = node.getEditorOutputImages();
+    int totalFrames = Canvas::EditorCanvasPaging::outputCount(node);
+    int doneCount = 0;
+    for (const auto &oi : outImgs) {
+        if (!oi.empty() && QFile::exists(QString::fromStdString(oi)))
+            doneCount++;
+    }
+    int selCount = 0;
+    for (int i = 0; i < totalFrames; ++i) {
+        if (node.isEditorOutputChecked(i))
+            selCount++;
+    }
+
+    p.setFont(makeNodeFont(7.5f));
+    p.setPen(QColor(148, 163, 184));
+    p.drawText(QRectF(rightX + 120.0f, outHdrY, 220.0f, outHdrH), Qt::AlignLeft | Qt::AlignVCenter,
+               QString("Total: %1   Done: %2   Selected: %3").arg(totalFrames).arg(doneCount).arg(selCount));
+
+    state.drawPage(rightX + 340, outHdrY, true);
+
+    // Clear state pill on right
+    QRectF clearStatePill(rightX + rightW - 86.0f, outHdrY + 3.0f, 80.0f, 20.0f);
+    p.setPen(QPen(QColor(71, 85, 105), 1.0));
+    p.setBrush(QColor(15, 23, 42));
+    p.drawRoundedRect(clearStatePill, 3.0, 3.0);
+    p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
+    p.setPen(QColor(203, 213, 225));
+    p.drawText(clearStatePill, Qt::AlignCenter, "🧹 Clear State");
+
+    // 2. Toolbar (Range selector & action buttons)
+    float toolY = outHdrY + outHdrH + 6.0f;
+    float toolH = 28.0f;
+    QRectF toolRect(rightX, toolY, rightW, toolH);
+    p.setPen(QPen(QColor(51, 65, 85, 120), 1.0));
+    p.setBrush(QColor(24, 32, 47));
+    p.drawRoundedRect(toolRect, 4.0, 4.0);
+
+    // Left side: Range [ 1 ⇅ ] - [ 12 ⇅ ] [ < > ] [✓]
+    float rX = rightX + 6.0f;
+    QRectF rBox1(rX, toolY + 3.0f, 44.0f, 22.0f);
+    p.setPen(QPen(QColor(71, 85, 105), 1.0));
+    p.setBrush(QColor(15, 21, 32));
+    p.drawRoundedRect(rBox1, 3.0, 3.0);
+    p.setFont(makeNodeFont(7.5f, QFont::Bold));
+    p.setPen(QColor(241, 245, 249));
+    p.drawText(rBox1, Qt::AlignCenter, QString("%1 ⇅").arg(node.getEditorRangeStart()));
+
+    rX += 48.0f;
+    p.setPen(QColor(148, 163, 184));
+    p.drawText(QRectF(rX, toolY, 12.0f, toolH), Qt::AlignCenter, "-");
+    rX += 16.0f;
+
+    QRectF rBox2(rX, toolY + 3.0f, 44.0f, 22.0f);
+    p.setPen(QPen(QColor(71, 85, 105), 1.0));
+    p.setBrush(QColor(15, 21, 32));
+    p.drawRoundedRect(rBox2, 3.0, 3.0);
+    p.setFont(makeNodeFont(7.5f, QFont::Bold));
+    p.setPen(QColor(241, 245, 249));
+    p.drawText(rBox2, Qt::AlignCenter, QString("%1 ⇅").arg(node.getEditorRangeEnd()));
+
+    rX += 48.0f;
+    // Quick Range apply check
+    QRectF rApply(rX, toolY + 3.0f, 22.0f, 22.0f);
+    p.setPen(QPen(QColor(13, 148, 136), 1.0));
+    p.setBrush(QColor(19, 78, 74, 180));
+    p.drawRoundedRect(rApply, 3.0, 3.0);
+    p.setFont(makeNodeFont(7.5f, QFont::Bold));
+    p.setPen(QColor(45, 212, 191));
+    p.drawText(rApply, Qt::AlignCenter, "✓");
+
+    // Right side Action Buttons: [✓] [⊘] [⇄] [▶] [⬇] [📁] [🗑️] [🔄]
+    struct ToolAction {
+        QString label;
+        QColor bg;
+        QColor fg;
+    };
+    std::vector<ToolAction> tActions = {
+        {"✓", QColor(30, 41, 59), QColor(241, 245, 249)},        // Select all
+        {"⊘", QColor(30, 41, 59), QColor(148, 163, 184)},        // Deselect all
+        {"⇄", QColor(30, 41, 59), QColor(241, 245, 249)},        // Invert selection
+        {"▶", QColor(16, 185, 129, 180), QColor(255, 255, 255)}, // Run
+        {"⬇", QColor(30, 41, 59), QColor(241, 245, 249)},        // Download selected
+        {"📦", QColor(30, 41, 59), QColor(241, 245, 249)},       // Export ZIP
+        {"📝", QColor(30, 41, 59), QColor(241, 245, 249)},       // Send to Note
+        {"🔄", QColor(30, 41, 59), QColor(241, 245, 249)}        // Sync Prompts / Refresh
+    };
+
+    float tBtnW = 24.0f;
+    float tBtnGap = 4.0f;
+    float tStartX = rightX + rightW - (tActions.size() * (tBtnW + tBtnGap)) - 4.0f;
+    for (size_t i = 0; i < tActions.size(); ++i) {
+        QRectF btnR(tStartX + i * (tBtnW + tBtnGap), toolY + 2.0f, tBtnW, 24.0f);
+        p.setPen(Qt::NoPen);
+        p.setBrush(node.getHoveredEditorControl() == 40 + int(i) ? QColor(29, 77, 101) : tActions[i].bg);
+        p.drawRoundedRect(btnR, 3.0, 3.0);
+        p.setFont(makeNodeFont(7.5f, QFont::Bold));
+        p.setPen(tActions[i].fg);
+        p.drawText(btnR, Qt::AlignCenter, tActions[i].label);
+    }
+}
+} // namespace Rendering::Nodes

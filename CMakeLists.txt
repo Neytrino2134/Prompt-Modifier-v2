@@ -17,7 +17,19 @@ if(NOT DEFINED CMAKE_PREFIX_PATH)
 endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network Svg)
-add_library(ShortcutSystem STATIC src/app/ShortcutRegistry.cpp src/app/ShortcutRegistry.h src/app/VectorIcons.cpp)
+set(GLB_MODEL_SOURCES
+    src/services/GlbModelLoader.cpp
+    src/services/GlbMeshPrimitives.cpp
+    src/services/GlbMeshParser.cpp
+    src/services/GlbMeshPreview.cpp
+)
+
+set(VECTOR_ICON_SOURCES
+    src/app/VectorIcons.cpp
+    src/app/VectorIconTemplates.cpp
+)
+
+add_library(ShortcutSystem STATIC src/app/ShortcutRegistry.cpp src/app/ShortcutRegistry.h ${VECTOR_ICON_SOURCES})
 target_include_directories(ShortcutSystem PUBLIC src)
 target_link_libraries(ShortcutSystem PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Svg)
 if(WIN32)
@@ -284,7 +296,17 @@ set(NODE_UI_RENDERING_SOURCES
     src/rendering/nodes/ChatNodePainter.cpp
     src/rendering/nodes/ComfyNodePainter.cpp
     src/rendering/nodes/ImageEditorNodePainter.cpp
+    src/rendering/nodes/EditorInputPanelPainter.cpp
+    src/rendering/nodes/EditorOutputToolbarPainter.cpp
+    src/rendering/nodes/EditorGenerationControlsPainter.cpp
+    src/rendering/nodes/EditorOutputGalleryPainter.cpp
+    src/rendering/nodes/ImageEditorPaintSupport.h
     src/rendering/nodes/ImageInputNodePainter.cpp
+    src/rendering/nodes/ImageInputModesPainter.cpp
+    src/rendering/nodes/ImageInputPreviewPainter.cpp
+    src/rendering/nodes/ImageInputSettingsPainter.cpp
+    src/rendering/nodes/ImageInputOptionsPainter.cpp
+    src/rendering/nodes/ImageInputPaintSupport.h
     src/rendering/nodes/ImagePreviewNodePainter.cpp
     src/rendering/nodes/NodeChromePainter.cpp
     src/rendering/nodes/NodePaintContext.h
@@ -293,7 +315,10 @@ set(NODE_UI_RENDERING_SOURCES
     src/rendering/nodes/NodePaintPrimitives.h
     src/rendering/nodes/SequenceNodePainter.cpp
     src/rendering/nodes/TextNodePainter.cpp
+    src/rendering/nodes/PromptProcessorNodePainter.cpp
+    src/rendering/nodes/AnalyzerNodePainter.cpp
     src/rendering/nodes/ThreeDNodePainter.cpp
+    src/rendering/nodes/ThreeDViewerNodePainter.cpp
 )
 
 set(IMAGE_EDITOR_MODAL_SOURCES
@@ -314,7 +339,7 @@ set(SOURCES
     src/app/TrayManager.h
     src/app/TrayManager.cpp
     src/app/VectorIcons.h
-    src/app/VectorIcons.cpp
+    ${VECTOR_ICON_SOURCES}
     src/app/MainWindow.h
     ${MAIN_WINDOW_REFACTOR_SOURCES}
     src/app/AppHeader.h
@@ -365,7 +390,7 @@ set(SOURCES
     src/services/TripoClient.h
     src/services/TripoClient.cpp
     src/services/GlbModelLoader.h
-    src/services/GlbModelLoader.cpp
+    ${GLB_MODEL_SOURCES}
     src/app/ImageEditorSettingsDialog.h
     src/app/ImageEditorSettingsDialog.cpp
     ${IMAGE_EDITOR_MODAL_SOURCES}
@@ -419,6 +444,9 @@ set(SOURCES
     src/rendering/TextureManager.cpp
     src/rendering/ImageRenderer.h
     src/rendering/ImageRenderer.cpp
+    src/rendering/ImageRendererEntities.cpp
+    src/rendering/ImageRendererSelection.cpp
+    src/rendering/ImageRendererOverlays.cpp
     src/rendering/ConnectionRenderer.h
     src/rendering/ConnectionRenderer.cpp
     src/services/GeminiClient.h
@@ -527,8 +555,9 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME speech_transcription_protocol COMMAND SpeechTranscriptionTests)
     add_executable(NodeRenderingTests tests/NodeRenderingTests.cpp
+        tests/NodeFingerprintTests.cpp
         ${NODE_UI_RENDERING_SOURCES} src/rendering/TextureManager.cpp
-        src/services/PreviewImageCache.cpp src/services/GlbModelLoader.cpp
+        src/services/PreviewImageCache.cpp ${GLB_MODEL_SOURCES}
         ${NODE_LAYOUT_REFACTOR_SOURCES} src/canvas/CanvasTextDocument.cpp
         ${CANVAS_TEXT_CONTROLLER_REFACTOR_SOURCES} src/canvas/CanvasTextController.h
         src/canvas/CanvasEntity.cpp src/canvas/ImageEntity.cpp ${NODE_ENTITY_REFACTOR_SOURCES}
@@ -593,7 +622,7 @@ if(BUILD_TESTING)
         src/services/FrameExport.cpp src/services/FrameExport.h
         src/services/PreviewImageCache.cpp src/services/PreviewImageCache.h
         src/services/ThumbnailCache.cpp src/services/ThumbnailCache.h
-        src/app/ImageViewerModal.cpp src/app/ImageViewerModal.h src/app/VectorIcons.cpp
+        src/app/ImageViewerModal.cpp src/app/ImageViewerModal.h ${VECTOR_ICON_SOURCES}
         src/app/ImageEditorSettingsDialog.cpp src/app/ImageEditorSettingsDialog.h
         src/app/PromptLibraryDialog.cpp src/app/PromptLibraryDialog.h
         ${IMAGE_EDITOR_MODAL_SOURCES}
@@ -606,7 +635,7 @@ if(BUILD_TESTING)
         src/services/Batch3DExecutionService.h src/services/Batch3DExecutionService.cpp
         src/services/GeminiChatService.h src/services/GeminiChatService.cpp
         src/services/TripoClient.cpp src/services/TripoClient.h
-        src/services/GlbModelLoader.cpp src/services/GlbModelLoader.h
+        ${GLB_MODEL_SOURCES} src/services/GlbModelLoader.h
         ${GRAPH_EXECUTION_ENGINE_REFACTOR_SOURCES} src/services/GraphExecutionEngine.h
         src/services/AudioService.cpp src/services/AudioService.h
         ${GEMINI_CLIENT_REFACTOR_SOURCES} src/services/GeminiClient.h
@@ -680,7 +709,7 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME in_node_text_editor COMMAND InNodeTextEditorTests)
     set_tests_properties(in_node_text_editor PROPERTIES TIMEOUT 30 ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
-    add_executable(TripoProtocolTests tests/TripoProtocolTests.cpp src/services/TripoClient.cpp src/services/TripoClient.h src/services/GlbModelLoader.cpp src/services/GlbModelLoader.h)
+    add_executable(TripoProtocolTests tests/TripoProtocolTests.cpp src/services/TripoClient.cpp src/services/TripoClient.h ${GLB_MODEL_SOURCES} src/services/GlbModelLoader.h)
     target_include_directories(TripoProtocolTests PRIVATE src)
     target_link_libraries(TripoProtocolTests PRIVATE Qt6::Core Qt6::Gui Qt6::Network)
     if(MSVC)
@@ -689,7 +718,7 @@ if(BUILD_TESTING)
     add_test(NAME tripo_http_protocol COMMAND TripoProtocolTests)
     set_tests_properties(tripo_http_protocol PROPERTIES TIMEOUT 30 ENVIRONMENT "PATH=D:/Qt/6.8.2/msvc2022_64/bin\;$ENV{PATH}")
     add_executable(ImageViewerInteractionTests tests/ImageViewerInteractionTests.cpp
-        src/app/ImageViewerModal.cpp src/app/ImageViewerModal.h src/app/VectorIcons.cpp)
+        src/app/ImageViewerModal.cpp src/app/ImageViewerModal.h ${VECTOR_ICON_SOURCES})
     target_include_directories(ImageViewerInteractionTests PRIVATE src)
     target_link_libraries(ImageViewerInteractionTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Svg)
     if(MSVC)
@@ -820,7 +849,7 @@ if(BUILD_TESTING)
 endif()
 
 if(BUILD_TESTING)
- add_executable(CatalogExplorerTests tests/CatalogExplorerTests.cpp src/app/CatalogExplorerPage.cpp src/services/PromptLibrary.cpp src/services/PromptLibrary.h src/app/VectorIcons.cpp)
+ add_executable(CatalogExplorerTests tests/CatalogExplorerTests.cpp src/app/CatalogExplorerPage.cpp src/services/PromptLibrary.cpp src/services/PromptLibrary.h ${VECTOR_ICON_SOURCES})
  target_include_directories(CatalogExplorerTests PRIVATE src)
  target_link_libraries(CatalogExplorerTests PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Svg)
  if(MSVC)
