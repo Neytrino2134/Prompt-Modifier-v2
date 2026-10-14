@@ -4,6 +4,7 @@
 namespace UI {
 
 void CanvasWidget::mousePressEvent(QMouseEvent *event) {
+    update();
     StyledTooltip::hideTooltip();
     if (m_glassTestVisible && event->button() == Qt::LeftButton &&
         glassTestRect().contains(float(event->pos().x()), float(event->pos().y()))) {

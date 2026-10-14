@@ -4,6 +4,7 @@
 #include "nodes/NodePaintContext.h"
 #include "../canvas/NodeEntity.h"
 #include <QImage>
+#include <QElapsedTimer>
 #include <memory>
 #include <unordered_map>
 
@@ -17,38 +18,39 @@ struct OriginalImageLayer {
     std::string textureKey;
     QRectF rect;
     QColor background;
+    std::string sourcePath, sourceKey;
 };
 
 class NodeUiRenderer {
-public:
+  public:
     NodeUiRenderer();
 
     // Generates / retrieves the cached GPU texture SRV for a node
-    ID3D11ShaderResourceView* getNodeTexture(
-        const std::shared_ptr<Canvas::NodeEntity>& node,
-        TextureManager* textureManager,
-        bool isSelected,
-        bool isHovered,
-        const Canvas::CanvasTextController* textController = nullptr
-    );
+    ID3D11ShaderResourceView *getNodeTexture(const std::shared_ptr<Canvas::NodeEntity> &node,
+                                             TextureManager *textureManager, bool isSelected, bool isHovered,
+                                             const Canvas::CanvasTextController *textController = nullptr);
 
-    const std::vector<OriginalImageLayer>& originalImageLayers(Canvas::EntityId id) const;
+    const std::vector<OriginalImageLayer> &originalImageLayers(Canvas::EntityId id) const;
     void invalidateNode(Canvas::EntityId id);
     void clearCache();
     // Only UI chrome uses a screen-sized raster during a geometry gesture.
     // Original image layers always retain their source resolution.
     void setInteractiveResize(Canvas::EntityId id, float screenScale = 1.0f);
     float rasterScale(Canvas::EntityId id) const;
+    using PreviewRequest = std::function<void(const std::string &, const std::string &, int, bool)>;
+    void setPreviewRequestHandler(PreviewRequest request) { m_requestPreview = std::move(request); }
+    void beginFrame(float zoom, float deviceScale = 1.f) {
+        m_viewScale = zoom * deviceScale;
+        m_rasterBudget.start();
+        m_deferred = false;
+    }
+    bool hasDeferredWork() const { return m_deferred; }
 
-    QImage renderNodeImage(
-        const Canvas::NodeEntity& node,
-        bool isSelected = false,
-        bool isHovered = false,
-        const Canvas::CanvasTextController* textController = nullptr,
-        const Nodes::ImagePreviewSink* imagePreviewSink = nullptr
-    );
+    QImage renderNodeImage(const Canvas::NodeEntity &node, bool isSelected = false, bool isHovered = false,
+                           const Canvas::CanvasTextController *textController = nullptr,
+                           const Nodes::ImagePreviewSink *imagePreviewSink = nullptr);
 
-private:
+  private:
     struct NodeRenderCacheKey {
         uint64_t entityId;
         bool isSelected;
@@ -57,28 +59,30 @@ private:
         int height;
         size_t contentHash;
 
-        bool operator==(const NodeRenderCacheKey& o) const {
-            return entityId == o.entityId &&
-                   isSelected == o.isSelected &&
-                   isHovered == o.isHovered &&
-                   width == o.width &&
-                   height == o.height &&
-                   contentHash == o.contentHash;
+        bool operator==(const NodeRenderCacheKey &o) const {
+            return entityId == o.entityId && isSelected == o.isSelected && isHovered == o.isHovered &&
+                   width == o.width && height == o.height && contentHash == o.contentHash;
         }
     };
 
     struct KeyHash {
-        size_t operator()(const NodeRenderCacheKey& k) const noexcept {
+        size_t operator()(const NodeRenderCacheKey &k) const noexcept {
             return std::hash<uint64_t>{}(k.entityId) ^ (std::hash<size_t>{}(k.contentHash) << 1);
         }
     };
 
-    std::unordered_map<Canvas::EntityId,std::vector<OriginalImageLayer>> m_originalLayers;
-    std::unordered_map<std::string,QString> m_originalStamps;
+    std::unordered_map<Canvas::EntityId, std::vector<OriginalImageLayer>> m_originalLayers;
+    std::unordered_map<std::string, QString> m_originalStamps;
     std::unordered_map<Canvas::EntityId, size_t> m_nodeVersions;
     std::unordered_map<Canvas::EntityId, size_t> m_renderHashes;
     Canvas::EntityId m_resizingNodeId{0};
     float m_resizeScale{1.0f};
+    PreviewRequest m_requestPreview;
+    float m_viewScale{1.f};
+    QElapsedTimer m_rasterBudget;
+    bool m_deferred = false;
+    std::unordered_map<Canvas::EntityId, float> m_viewerRasterScales;
+    void refreshPreview(OriginalImageLayer &layer, TextureManager *textures);
 };
 
 } // namespace Rendering

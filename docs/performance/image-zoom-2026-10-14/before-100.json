@@ -1,0 +1,2295 @@
+{
+    "directory": "D:\\Documents\\Pictures",
+    "logical_processors": 32,
+    "nodes": 100,
+    "phases": [
+        {
+            "counters": {
+                "card_rasterizations": 100,
+                "card_uploads": 100,
+                "culled_entities": 0,
+                "gui_original_decodes": 100,
+                "layout_requests": 5,
+                "loader_uploads": 100,
+                "original_uploads": 100,
+                "presented_frames": 3,
+                "qt_paint_events": 199,
+                "qt_update_requests": 2,
+                "texture_uploads": 300,
+                "timer_callbacks": 29,
+                "uploaded_rgba_bytes": 2299858192,
+                "visible_entities": 300
+            },
+            "duration_ms": 3307.228,
+            "frames": [
+                {
+                    "culled": 0,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2055.60546875,
+                    "dxgi_nonlocal_mib": 786.390625,
+                    "ms": 2468.455,
+                    "private_mib": 4563.33203125,
+                    "texture_mib": 1806.9017333984375,
+                    "textures": 205,
+                    "visible": 100,
+                    "working_set_mib": 2522.96875,
+                    "zoom": 0.2770731747150421
+                },
+                {
+                    "culled": 0,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 3177.28125,
+                    "dxgi_nonlocal_mib": 553.921875,
+                    "ms": 36.8837,
+                    "private_mib": 4679.03125,
+                    "texture_mib": 2924.4208984375,
+                    "textures": 300,
+                    "visible": 100,
+                    "working_set_mib": 1509.60546875,
+                    "zoom": 0.2770731747150421
+                },
+                {
+                    "culled": 0,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 3177.28125,
+                    "dxgi_nonlocal_mib": 482.015625,
+                    "ms": 15.5694,
+                    "private_mib": 4423.1953125,
+                    "texture_mib": 2924.4208984375,
+                    "textures": 300,
+                    "visible": 100,
+                    "working_set_mib": 1257.18359375,
+                    "zoom": 0.2770731747150421
+                }
+            ],
+            "functions": [
+                {
+                    "calls": 3,
+                    "cpu_ms": 15.625,
+                    "exclusive_cpu_ms": 15.625,
+                    "function": "CanvasWidget::captureGlassSurfaces",
+                    "wall_ms": 94.5077
+                },
+                {
+                    "calls": 3,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "CanvasWidget::glassOverlaysForFrame",
+                    "wall_ms": 0.1644
+                },
+                {
+                    "calls": 3,
+                    "cpu_ms": 2531.25,
+                    "exclusive_cpu_ms": 0,
+                    "function": "CanvasWidget::onRenderTick",
+                    "wall_ms": 2704.6381
+                },
+                {
+                    "calls": 3,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "D3D11Device::beginFrame",
+                    "wall_ms": 0.0131
+                },
+                {
+                    "calls": 3,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "D3D11Device::endFrame",
+                    "wall_ms": 0.1509
+                },
+                {
+                    "calls": 3,
+                    "cpu_ms": 156.25,
+                    "exclusive_cpu_ms": 15.625,
+                    "function": "ImageLoader::processReadyImages",
+                    "wall_ms": 183.6173
+                },
+                {
+                    "calls": 3,
+                    "cpu_ms": 2359.375,
+                    "exclusive_cpu_ms": 0,
+                    "function": "ImageRenderer::render",
+                    "wall_ms": 2425.9443
+                },
+                {
+                    "calls": 3,
+                    "cpu_ms": 2359.375,
+                    "exclusive_cpu_ms": 0,
+                    "function": "ImageRenderer::renderEntities",
+                    "wall_ms": 2425.8348
+                },
+                {
+                    "calls": 102,
+                    "cpu_ms": 46.875,
+                    "exclusive_cpu_ms": 46.875,
+                    "function": "MainWindow::updateStatusInfo",
+                    "wall_ms": 54.6745
+                },
+                {
+                    "calls": 300,
+                    "cpu_ms": 2359.375,
+                    "exclusive_cpu_ms": 0,
+                    "function": "NodeUiRenderer::getNodeTexture",
+                    "wall_ms": 2423.1746
+                },
+                {
+                    "calls": 100,
+                    "cpu_ms": 2296.875,
+                    "exclusive_cpu_ms": 593.75,
+                    "function": "NodeUiRenderer::renderNodeImage",
+                    "wall_ms": 2316.6859
+                },
+                {
+                    "calls": 200,
+                    "cpu_ms": 1640.625,
+                    "exclusive_cpu_ms": 1640.625,
+                    "function": "PreviewImageCache::getOriginal",
+                    "wall_ms": 1716.4774
+                },
+                {
+                    "calls": 5,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "Qt::dispatchLayout",
+                    "wall_ms": 0.1107
+                },
+                {
+                    "calls": 199,
+                    "cpu_ms": 2390.625,
+                    "exclusive_cpu_ms": 15.625,
+                    "function": "Qt::dispatchPaint",
+                    "wall_ms": 2474.4995
+                },
+                {
+                    "calls": 2,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "Qt::dispatchUpdateRequest",
+                    "wall_ms": 0.6547
+                },
+                {
+                    "calls": 12,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "QtTimer:QSingleShotTimer::-1ms",
+                    "wall_ms": 0.3072
+                },
+                {
+                    "calls": 1,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "QtTimer:QTimer:Canvas.idleStats:500ms",
+                    "wall_ms": 0.114
+                },
+                {
+                    "calls": 2,
+                    "cpu_ms": 156.25,
+                    "exclusive_cpu_ms": 0,
+                    "function": "QtTimer:QTimer:Canvas.render:0ms",
+                    "wall_ms": 234.1451
+                },
+                {
+                    "calls": 12,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "QtTimer:QWindowsGuiEventDispatcher:QWindowsGuiEventDispatcher:-1ms",
+                    "wall_ms": 0.4507
+                },
+                {
+                    "calls": 300,
+                    "cpu_ms": 265.625,
+                    "exclusive_cpu_ms": 265.625,
+                    "function": "TextureManager::createTextureRGBA",
+                    "wall_ms": 408.8003
+                },
+                {
+                    "calls": 300,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "computeContentHash",
+                    "wall_ms": 0.2355
+                }
+            ],
+            "input_to_present_ms": [
+            ],
+            "inputs_without_frame": 0,
+            "memory": {
+                "dxgi_budget_mib": 23370,
+                "dxgi_local_mib": 3177.28125,
+                "dxgi_nonlocal_mib": 14.3125,
+                "private_mib": 4138.98828125,
+                "working_set_mib": 975.78125
+            },
+            "phase": "import_overview",
+            "process_cpu_ms": 6953.125,
+            "texture_mib": 2924.4208984375,
+            "textures": 300
+        },
+        {
+            "counters": {
+                "input_events": 25,
+                "timer_callbacks": 51
+            },
+            "duration_ms": 6509.9095,
+            "frames": [
+            ],
+            "functions": [
+                {
+                    "calls": 1,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "QtTimer:QObject::-1ms",
+                    "wall_ms": 0.0276
+                },
+                {
+                    "calls": 25,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "QtTimer:QSingleShotTimer::-1ms",
+                    "wall_ms": 2.3603
+                },
+                {
+                    "calls": 25,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "QtTimer:QWindowsGuiEventDispatcher:QWindowsGuiEventDispatcher:-1ms",
+                    "wall_ms": 2.6857
+                }
+            ],
+            "input_to_present_ms": [
+            ],
+            "inputs_without_frame": 24,
+            "memory": {
+                "dxgi_budget_mib": 23370,
+                "dxgi_local_mib": 3177.28125,
+                "dxgi_nonlocal_mib": 14.3125,
+                "private_mib": 3687.8125,
+                "working_set_mib": 525.46875
+            },
+            "phase": "pan",
+            "process_cpu_ms": 0,
+            "texture_mib": 2924.4208984375,
+            "textures": 300
+        },
+        {
+            "counters": {
+                "culled_entities": 1840,
+                "input_events": 24,
+                "layout_requests": 36,
+                "original_evictions": 50,
+                "presented_frames": 24,
+                "qt_paint_events": 2737,
+                "qt_update_requests": 19,
+                "timer_callbacks": 65,
+                "visible_entities": 560
+            },
+            "duration_ms": 637.9615,
+            "frames": [
+                {
+                    "culled": 0,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 3177.28125,
+                    "dxgi_nonlocal_mib": 14.36328125,
+                    "ms": 2.7681,
+                    "private_mib": 3689.0703125,
+                    "texture_mib": 2924.4208984375,
+                    "textures": 300,
+                    "visible": 100,
+                    "working_set_mib": 530.39453125,
+                    "zoom": 0.31863415241241455
+                },
+                {
+                    "culled": 10,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 3177.28125,
+                    "dxgi_nonlocal_mib": 14.36328125,
+                    "ms": 0.8832,
+                    "private_mib": 3689.0703125,
+                    "texture_mib": 2924.4208984375,
+                    "textures": 300,
+                    "visible": 90,
+                    "working_set_mib": 530.40625,
+                    "zoom": 0.36642926931381226
+                },
+                {
+                    "culled": 28,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 3177.28125,
+                    "dxgi_nonlocal_mib": 14.23828125,
+                    "ms": 1.3303,
+                    "private_mib": 3689.33203125,
+                    "texture_mib": 2844.431640625,
+                    "textures": 290,
+                    "visible": 72,
+                    "working_set_mib": 530.54296875,
+                    "zoom": 0.42139366269111633
+                },
+                {
+                    "culled": 44,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 3177.28125,
+                    "dxgi_nonlocal_mib": 14.234375,
+                    "ms": 1.0681,
+                    "private_mib": 3689.33203125,
+                    "texture_mib": 2677.88232421875,
+                    "textures": 272,
+                    "visible": 56,
+                    "working_set_mib": 530.54296875,
+                    "zoom": 0.484602689743042
+                },
+                {
+                    "culled": 58,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2997.09375,
+                    "dxgi_nonlocal_mib": 14.546875,
+                    "ms": 2.2378,
+                    "private_mib": 3689.33203125,
+                    "texture_mib": 2535.891357421875,
+                    "textures": 256,
+                    "visible": 42,
+                    "working_set_mib": 530.9296875,
+                    "zoom": 0.5572930574417114
+                },
+                {
+                    "culled": 64,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2919.21875,
+                    "dxgi_nonlocal_mib": 14.546875,
+                    "ms": 1.8661,
+                    "private_mib": 3680.5,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 36,
+                    "working_set_mib": 530.9296875,
+                    "zoom": 0.6408870220184326
+                },
+                {
+                    "culled": 70,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2546.59375,
+                    "dxgi_nonlocal_mib": 14.671875,
+                    "ms": 2.7576,
+                    "private_mib": 3533.12890625,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 30,
+                    "working_set_mib": 531.015625,
+                    "zoom": 0.7370200753211975
+                },
+                {
+                    "culled": 80,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.15625,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 1.891,
+                    "private_mib": 3056.375,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 20,
+                    "working_set_mib": 530.88671875,
+                    "zoom": 0.8475730419158936
+                },
+                {
+                    "culled": 80,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.15625,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 2.3036,
+                    "private_mib": 3056.375,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 20,
+                    "working_set_mib": 530.88671875,
+                    "zoom": 0.9747089743614197
+                },
+                {
+                    "culled": 84,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.15625,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 2.5193,
+                    "private_mib": 3056.375,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 16,
+                    "working_set_mib": 530.88671875,
+                    "zoom": 1.1209152936935425
+                },
+                {
+                    "culled": 88,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.15625,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 2.6217,
+                    "private_mib": 3056.375,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 12,
+                    "working_set_mib": 530.88671875,
+                    "zoom": 1.2890526056289673
+                },
+                {
+                    "culled": 91,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.15625,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 2.6022,
+                    "private_mib": 3056.3984375,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 9,
+                    "working_set_mib": 530.9375,
+                    "zoom": 1.4824104309082031
+                },
+                {
+                    "culled": 91,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.15625,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 2.8462,
+                    "private_mib": 3056.3984375,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 9,
+                    "working_set_mib": 530.9375,
+                    "zoom": 1.7047719955444336
+                },
+                {
+                    "culled": 94,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.15625,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 2.8577,
+                    "private_mib": 3056.40234375,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 6,
+                    "working_set_mib": 531.07421875,
+                    "zoom": 1.960487723350525
+                },
+                {
+                    "culled": 94,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 3.1147,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 6,
+                    "working_set_mib": 531.61328125,
+                    "zoom": 2.254560947418213
+                },
+                {
+                    "culled": 96,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 2.5178,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 4,
+                    "working_set_mib": 531.71875,
+                    "zoom": 2.592745065689087
+                },
+                {
+                    "culled": 96,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 1.993,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 4,
+                    "working_set_mib": 531.71875,
+                    "zoom": 2.981656789779663
+                },
+                {
+                    "culled": 96,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 2.5506,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 4,
+                    "working_set_mib": 531.71875,
+                    "zoom": 3
+                },
+                {
+                    "culled": 96,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 2.8389,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 4,
+                    "working_set_mib": 531.71875,
+                    "zoom": 3
+                },
+                {
+                    "culled": 96,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 5.712,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 4,
+                    "working_set_mib": 531.71875,
+                    "zoom": 3
+                },
+                {
+                    "culled": 96,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 5.8146,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 4,
+                    "working_set_mib": 531.71875,
+                    "zoom": 3
+                },
+                {
+                    "culled": 96,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 5.7884,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 4,
+                    "working_set_mib": 531.71875,
+                    "zoom": 3
+                },
+                {
+                    "culled": 96,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 5.847,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 4,
+                    "working_set_mib": 531.71875,
+                    "zoom": 3
+                },
+                {
+                    "culled": 96,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 5.8423,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 4,
+                    "working_set_mib": 531.71875,
+                    "zoom": 3
+                }
+            ],
+            "functions": [
+                {
+                    "calls": 24,
+                    "cpu_ms": 15.625,
+                    "exclusive_cpu_ms": 15.625,
+                    "function": "CanvasWidget::captureGlassSurfaces",
+                    "wall_ms": 67.4963
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "CanvasWidget::glassOverlaysForFrame",
+                    "wall_ms": 0.849
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 31.25,
+                    "exclusive_cpu_ms": 0,
+                    "function": "CanvasWidget::onRenderTick",
+                    "wall_ms": 73.1625
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "D3D11Device::beginFrame",
+                    "wall_ms": 0.0612
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 15.625,
+                    "exclusive_cpu_ms": 15.625,
+                    "function": "D3D11Device::endFrame",
+                    "wall_ms": 1.0654
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "ImageLoader::processReadyImages",
+                    "wall_ms": 0.0176
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "ImageRenderer::render",
+                    "wall_ms": 2.5715
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "ImageRenderer::renderEntities",
+                    "wall_ms": 1.6677
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "MainWindow::updateStatusInfo",
+                    "wall_ms": 0.0418
+                },
+                {
+                    "calls": 560,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "NodeUiRenderer::getNodeTexture",
+                    "wall_ms": 0.5858
+                },
+                {
+                    "calls": 36,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "Qt::dispatchLayout",
+                    "wall_ms": 0.91
+                },
+                {
+                    "calls": 2737,
+                    "cpu_ms": 46.875,
+                    "exclusive_cpu_ms": 46.875,
+                    "function": "Qt::dispatchPaint",
+                    "wall_ms": 49.3706
+                },
+                {
+                    "calls": 19,
+                    "cpu_ms": 46.875,
+                    "exclusive_cpu_ms": 0,
+                    "function": "Qt::dispatchUpdateRequest",
+                    "wall_ms": 64.4509
+                },
+                {
+                    "calls": 25,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "QtTimer:QSingleShotTimer::-1ms",
+                    "wall_ms": 0.473
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 31.25,
+                    "exclusive_cpu_ms": 0,
+                    "function": "QtTimer:QTimer:Canvas.render:0ms",
+                    "wall_ms": 73.2275
+                },
+                {
+                    "calls": 17,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "QtTimer:QWindowsGuiEventDispatcher:QWindowsGuiEventDispatcher:-1ms",
+                    "wall_ms": 0.458
+                },
+                {
+                    "calls": 560,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "computeContentHash",
+                    "wall_ms": 0.2698
+                }
+            ],
+            "input_to_present_ms": [
+                2.9776,
+                1.0173,
+                1.4557,
+                1.2109,
+                2.3401,
+                1.9794,
+                2.939,
+                2.0137,
+                2.4305,
+                2.6474,
+                2.7382,
+                2.749,
+                2.9478,
+                2.9835,
+                3.2487,
+                2.6396,
+                2.2705,
+                2.7013,
+                2.8914,
+                5.7602,
+                5.9796,
+                5.8349,
+                5.962,
+                5.8933
+            ],
+            "inputs_without_frame": 0,
+            "memory": {
+                "dxgi_budget_mib": 23370,
+                "dxgi_local_mib": 2480.1796875,
+                "dxgi_nonlocal_mib": 14.734375,
+                "private_mib": 3056.9921875,
+                "working_set_mib": 531.71875
+            },
+            "phase": "zoom_in",
+            "process_cpu_ms": 171.875,
+            "texture_mib": 2252.20166015625,
+            "textures": 250
+        },
+        {
+            "counters": {
+                "card_rasterizations": 50,
+                "card_uploads": 50,
+                "culled_entities": 1072,
+                "gui_original_decodes": 50,
+                "input_events": 24,
+                "layout_requests": 54,
+                "original_uploads": 50,
+                "presented_frames": 24,
+                "qt_paint_events": 3576,
+                "qt_update_requests": 24,
+                "texture_uploads": 100,
+                "timer_callbacks": 75,
+                "uploaded_rgba_bytes": 794894592,
+                "visible_entities": 1328
+            },
+            "duration_ms": 2072.2616,
+            "frames": [
+                {
+                    "culled": 96,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 0.9306,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 4,
+                    "working_set_mib": 531.71875,
+                    "zoom": 2.6086957454681396
+                },
+                {
+                    "culled": 94,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 0.7849,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 6,
+                    "working_set_mib": 531.71875,
+                    "zoom": 2.2684311866760254
+                },
+                {
+                    "culled": 94,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 1.2623,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 6,
+                    "working_set_mib": 531.71875,
+                    "zoom": 1.9725489616394043
+                },
+                {
+                    "culled": 91,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 1.5561,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 9,
+                    "working_set_mib": 531.71875,
+                    "zoom": 1.7152600288391113
+                },
+                {
+                    "culled": 91,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 2.2101,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 9,
+                    "working_set_mib": 531.71875,
+                    "zoom": 1.4915305376052856
+                },
+                {
+                    "culled": 88,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 2.2789,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 12,
+                    "working_set_mib": 531.71875,
+                    "zoom": 1.2969831228256226
+                },
+                {
+                    "culled": 84,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 2.0893,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 16,
+                    "working_set_mib": 531.71875,
+                    "zoom": 1.1278114318847656
+                },
+                {
+                    "culled": 80,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 1.6012,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 20,
+                    "working_set_mib": 531.71875,
+                    "zoom": 0.9807056188583374
+                },
+                {
+                    "culled": 80,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 1.9127,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 20,
+                    "working_set_mib": 531.71875,
+                    "zoom": 0.8527875542640686
+                },
+                {
+                    "culled": 70,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 1.9827,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 30,
+                    "working_set_mib": 531.71875,
+                    "zoom": 0.7415544390678406
+                },
+                {
+                    "culled": 64,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 2.4104,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 36,
+                    "working_set_mib": 531.71875,
+                    "zoom": 0.6448299884796143
+                },
+                {
+                    "culled": 58,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2480.1796875,
+                    "dxgi_nonlocal_mib": 14.734375,
+                    "ms": 1.5105,
+                    "private_mib": 3056.9921875,
+                    "texture_mib": 2252.20166015625,
+                    "textures": 250,
+                    "visible": 42,
+                    "working_set_mib": 531.71875,
+                    "zoom": 0.560721755027771
+                },
+                {
+                    "culled": 44,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 2816.4140625,
+                    "dxgi_nonlocal_mib": 258.546875,
+                    "ms": 353.1772,
+                    "private_mib": 3605.90234375,
+                    "texture_mib": 2535.891357421875,
+                    "textures": 256,
+                    "visible": 56,
+                    "working_set_mib": 798.05078125,
+                    "zoom": 0.4875841438770294
+                },
+                {
+                    "culled": 28,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 3045.2265625,
+                    "dxgi_nonlocal_mib": 204.140625,
+                    "ms": 386.0018,
+                    "private_mib": 3702.96875,
+                    "texture_mib": 2677.88232421875,
+                    "textures": 272,
+                    "visible": 72,
+                    "working_set_mib": 673.0625,
+                    "zoom": 0.4239862263202667
+                },
+                {
+                    "culled": 10,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 3233.8515625,
+                    "dxgi_nonlocal_mib": 232.84375,
+                    "ms": 436.1803,
+                    "private_mib": 4090.953125,
+                    "texture_mib": 2844.431640625,
+                    "textures": 290,
+                    "visible": 90,
+                    "working_set_mib": 803.84765625,
+                    "zoom": 0.36868369579315186
+                },
+                {
+                    "culled": 0,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 3256.0390625,
+                    "dxgi_nonlocal_mib": 126.171875,
+                    "ms": 264.7693,
+                    "private_mib": 4158.5703125,
+                    "texture_mib": 2924.4208984375,
+                    "textures": 300,
+                    "visible": 100,
+                    "working_set_mib": 795.3359375,
+                    "zoom": 0.32059451937675476
+                },
+                {
+                    "culled": 0,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 3256.0390625,
+                    "dxgi_nonlocal_mib": 126.171875,
+                    "ms": 1.6403,
+                    "private_mib": 4158.5703125,
+                    "texture_mib": 2924.4208984375,
+                    "textures": 300,
+                    "visible": 100,
+                    "working_set_mib": 795.3359375,
+                    "zoom": 0.2787778675556183
+                },
+                {
+                    "culled": 0,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 3256.0390625,
+                    "dxgi_nonlocal_mib": 126.171875,
+                    "ms": 1.9328,
+                    "private_mib": 4158.5703125,
+                    "texture_mib": 2924.4208984375,
+                    "textures": 300,
+                    "visible": 100,
+                    "working_set_mib": 795.3359375,
+                    "zoom": 0.24241554737091064
+                },
+                {
+                    "culled": 0,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 3177.2890625,
+                    "dxgi_nonlocal_mib": 126.171875,
+                    "ms": 2.8988,
+                    "private_mib": 4158.5703125,
+                    "texture_mib": 2924.4208984375,
+                    "textures": 300,
+                    "visible": 100,
+                    "working_set_mib": 795.3359375,
+                    "zoom": 0.21079613268375397
+                },
+                {
+                    "culled": 0,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 3177.2890625,
+                    "dxgi_nonlocal_mib": 126.171875,
+                    "ms": 3.2527,
+                    "private_mib": 4158.5703125,
+                    "texture_mib": 2924.4208984375,
+                    "textures": 300,
+                    "visible": 100,
+                    "working_set_mib": 795.33203125,
+                    "zoom": 0.18330098688602448
+                },
+                {
+                    "culled": 0,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 3177.2890625,
+                    "dxgi_nonlocal_mib": 126.296875,
+                    "ms": 2.2809,
+                    "private_mib": 4158.5703125,
+                    "texture_mib": 2924.4208984375,
+                    "textures": 300,
+                    "visible": 100,
+                    "working_set_mib": 795.328125,
+                    "zoom": 0.15939216315746307
+                },
+                {
+                    "culled": 0,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 3177.2890625,
+                    "dxgi_nonlocal_mib": 126.296875,
+                    "ms": 2.7406,
+                    "private_mib": 4158.5703125,
+                    "texture_mib": 2924.4208984375,
+                    "textures": 300,
+                    "visible": 100,
+                    "working_set_mib": 795.328125,
+                    "zoom": 0.1386018842458725
+                },
+                {
+                    "culled": 0,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 3177.2890625,
+                    "dxgi_nonlocal_mib": 126.296875,
+                    "ms": 2.3343,
+                    "private_mib": 4158.5703125,
+                    "texture_mib": 2924.4208984375,
+                    "textures": 300,
+                    "visible": 100,
+                    "working_set_mib": 795.3359375,
+                    "zoom": 0.1205233782529831
+                },
+                {
+                    "culled": 0,
+                    "dxgi_budget_mib": 23370,
+                    "dxgi_local_mib": 3177.2890625,
+                    "dxgi_nonlocal_mib": 126.421875,
+                    "ms": 2.9772,
+                    "private_mib": 4158.5703125,
+                    "texture_mib": 2924.4208984375,
+                    "textures": 300,
+                    "visible": 100,
+                    "working_set_mib": 795.3515625,
+                    "zoom": 0.1048029437661171
+                }
+            ],
+            "functions": [
+                {
+                    "calls": 24,
+                    "cpu_ms": 15.625,
+                    "exclusive_cpu_ms": 15.625,
+                    "function": "CanvasWidget::captureGlassSurfaces",
+                    "wall_ms": 72.3055
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "CanvasWidget::glassOverlaysForFrame",
+                    "wall_ms": 0.9093
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 1328.125,
+                    "exclusive_cpu_ms": 0,
+                    "function": "CanvasWidget::onRenderTick",
+                    "wall_ms": 1481.4289
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "D3D11Device::beginFrame",
+                    "wall_ms": 0.0919
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "D3D11Device::endFrame",
+                    "wall_ms": 1.2263
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "ImageLoader::processReadyImages",
+                    "wall_ms": 0.021
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 1312.5,
+                    "exclusive_cpu_ms": 0,
+                    "function": "ImageRenderer::render",
+                    "wall_ms": 1405.2865
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 1312.5,
+                    "exclusive_cpu_ms": 0,
+                    "function": "ImageRenderer::renderEntities",
+                    "wall_ms": 1404.5174
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "MainWindow::updateStatusInfo",
+                    "wall_ms": 0.0422
+                },
+                {
+                    "calls": 1328,
+                    "cpu_ms": 1312.5,
+                    "exclusive_cpu_ms": 0,
+                    "function": "NodeUiRenderer::getNodeTexture",
+                    "wall_ms": 1401.9134
+                },
+                {
+                    "calls": 50,
+                    "cpu_ms": 1296.875,
+                    "exclusive_cpu_ms": 171.875,
+                    "function": "NodeUiRenderer::renderNodeImage",
+                    "wall_ms": 1365.8089
+                },
+                {
+                    "calls": 100,
+                    "cpu_ms": 1046.875,
+                    "exclusive_cpu_ms": 1046.875,
+                    "function": "PreviewImageCache::getOriginal",
+                    "wall_ms": 1074.1285
+                },
+                {
+                    "calls": 54,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "Qt::dispatchLayout",
+                    "wall_ms": 1.4763
+                },
+                {
+                    "calls": 3576,
+                    "cpu_ms": 46.875,
+                    "exclusive_cpu_ms": 46.875,
+                    "function": "Qt::dispatchPaint",
+                    "wall_ms": 65.0103
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 78.125,
+                    "exclusive_cpu_ms": 31.25,
+                    "function": "Qt::dispatchUpdateRequest",
+                    "wall_ms": 85.7308
+                },
+                {
+                    "calls": 25,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "QtTimer:QSingleShotTimer::-1ms",
+                    "wall_ms": 0.4566
+                },
+                {
+                    "calls": 1,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "QtTimer:QTimer:Canvas.idleStats:500ms",
+                    "wall_ms": 0.0055
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 1328.125,
+                    "exclusive_cpu_ms": 0,
+                    "function": "QtTimer:QTimer:Canvas.render:0ms",
+                    "wall_ms": 1481.5095
+                },
+                {
+                    "calls": 24,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "QtTimer:QWindowsGuiEventDispatcher:QWindowsGuiEventDispatcher:-1ms",
+                    "wall_ms": 0.2514
+                },
+                {
+                    "calls": 100,
+                    "cpu_ms": 93.75,
+                    "exclusive_cpu_ms": 93.75,
+                    "function": "TextureManager::createTextureRGBA",
+                    "wall_ms": 97.3692
+                },
+                {
+                    "calls": 1328,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "computeContentHash",
+                    "wall_ms": 0.6561
+                }
+            ],
+            "input_to_present_ms": [
+                1.161,
+                1.2571,
+                1.4465,
+                1.6976,
+                2.4021,
+                2.4042,
+                2.227,
+                1.7553,
+                2.0453,
+                2.2776,
+                2.591,
+                1.6304,
+                353.3535,
+                386.1397,
+                436.3156,
+                264.9221,
+                1.7741,
+                2.0437,
+                3.0076,
+                3.3557,
+                2.4043,
+                2.8514,
+                2.4785,
+                3.087
+            ],
+            "inputs_without_frame": 0,
+            "memory": {
+                "dxgi_budget_mib": 23370,
+                "dxgi_local_mib": 3177.2890625,
+                "dxgi_nonlocal_mib": 102.171875,
+                "private_mib": 4158.5703125,
+                "working_set_mib": 795.3515625
+            },
+            "phase": "zoom_out",
+            "process_cpu_ms": 1906.25,
+            "texture_mib": 2924.4208984375,
+            "textures": 300
+        },
+        {
+            "counters": {
+                "layout_requests": 3,
+                "qt_paint_events": 3,
+                "qt_update_requests": 1,
+                "timer_callbacks": 2
+            },
+            "duration_ms": 2994.5531,
+            "frames": [
+            ],
+            "functions": [
+                {
+                    "calls": 3,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "Qt::dispatchLayout",
+                    "wall_ms": 0.0767
+                },
+                {
+                    "calls": 3,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "Qt::dispatchPaint",
+                    "wall_ms": 0.0303
+                },
+                {
+                    "calls": 1,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "Qt::dispatchUpdateRequest",
+                    "wall_ms": 0.2056
+                },
+                {
+                    "calls": 1,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "QtTimer:QSingleShotTimer::-1ms",
+                    "wall_ms": 0.1342
+                },
+                {
+                    "calls": 1,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "QtTimer:QTimer:Canvas.idleStats:500ms",
+                    "wall_ms": 0.0602
+                },
+                {
+                    "calls": 1,
+                    "cpu_ms": 0,
+                    "exclusive_cpu_ms": 0,
+                    "function": "QtTimer:QWindowsGuiEventDispatcher:QWindowsGuiEventDispatcher:-1ms",
+                    "wall_ms": 0.1469
+                }
+            ],
+            "input_to_present_ms": [
+            ],
+            "inputs_without_frame": 0,
+            "memory": {
+                "dxgi_budget_mib": 23370,
+                "dxgi_local_mib": 3177.2890625,
+                "dxgi_nonlocal_mib": 102.171875,
+                "private_mib": 3924.5859375,
+                "working_set_mib": 795.3515625
+            },
+            "phase": "idle",
+            "process_cpu_ms": 0,
+            "texture_mib": 2924.4208984375,
+            "textures": 300
+        }
+    ],
+    "source_files": [
+        {
+            "bytes": 37391,
+            "height": 609,
+            "name": "00a6d951657a694a709c9eee412f476a.jpg",
+            "width": 714
+        },
+        {
+            "bytes": 68139,
+            "height": 675,
+            "name": "0d465a07df196d0d9514d76c26927c35.jpg",
+            "width": 1200
+        },
+        {
+            "bytes": 18531,
+            "height": 552,
+            "name": "1751c167a6d026c7bcc3412991b5bea6.jpg",
+            "width": 736
+        },
+        {
+            "bytes": 76220,
+            "height": 1226,
+            "name": "447f1a42a434da160af49e2e63ae8558.jpg",
+            "width": 736
+        },
+        {
+            "bytes": 51591,
+            "height": 1075,
+            "name": "4dd558e8789040ad54785a7dc054a696.jpg",
+            "width": 736
+        },
+        {
+            "bytes": 54857,
+            "height": 537,
+            "name": "6e5a81906f46f7377917df67803a9af7.jpg",
+            "width": 736
+        },
+        {
+            "bytes": 56836,
+            "height": 736,
+            "name": "859c283d7662157c3a9e70f0125c6316.jpg",
+            "width": 736
+        },
+        {
+            "bytes": 1242338,
+            "height": 1329,
+            "name": "Blend_Screenshot_9.png",
+            "width": 1857
+        },
+        {
+            "bytes": 1076984,
+            "height": 2695,
+            "name": "IMG_20261003_174946.jpg",
+            "width": 2021
+        },
+        {
+            "bytes": 1073395,
+            "height": 2663,
+            "name": "IMG_20261003_174955.jpg",
+            "width": 1997
+        },
+        {
+            "bytes": 15465,
+            "height": 298,
+            "name": "Screenshot_1.png",
+            "width": 357
+        },
+        {
+            "bytes": 2902495,
+            "height": 1440,
+            "name": "Screenshot_10.png",
+            "width": 6880
+        },
+        {
+            "bytes": 333371,
+            "height": 551,
+            "name": "Screenshot_11.png",
+            "width": 550
+        },
+        {
+            "bytes": 965249,
+            "height": 910,
+            "name": "Screenshot_12.png",
+            "width": 1549
+        },
+        {
+            "bytes": 547621,
+            "height": 910,
+            "name": "Screenshot_13.png",
+            "width": 992
+        },
+        {
+            "bytes": 1004275,
+            "height": 966,
+            "name": "Screenshot_14.png",
+            "width": 1737
+        },
+        {
+            "bytes": 993311,
+            "height": 991,
+            "name": "Screenshot_15.png",
+            "width": 1611
+        },
+        {
+            "bytes": 367740,
+            "height": 782,
+            "name": "Screenshot_16.png",
+            "width": 1395
+        },
+        {
+            "bytes": 228271,
+            "height": 528,
+            "name": "Screenshot_17.png",
+            "width": 1133
+        },
+        {
+            "bytes": 828198,
+            "height": 1086,
+            "name": "Screenshot_18.png",
+            "width": 1937
+        },
+        {
+            "bytes": 604600,
+            "height": 871,
+            "name": "Screenshot_19.png",
+            "width": 1783
+        },
+        {
+            "bytes": 7525,
+            "height": 253,
+            "name": "Screenshot_2.png",
+            "width": 286
+        },
+        {
+            "bytes": 1323900,
+            "height": 1084,
+            "name": "Screenshot_20.png",
+            "width": 1846
+        },
+        {
+            "bytes": 1224974,
+            "height": 1098,
+            "name": "Screenshot_21.png",
+            "width": 1857
+        },
+        {
+            "bytes": 961357,
+            "height": 804,
+            "name": "Screenshot_22.png",
+            "width": 1247
+        },
+        {
+            "bytes": 435967,
+            "height": 913,
+            "name": "Screenshot_23.png",
+            "width": 740
+        },
+        {
+            "bytes": 742188,
+            "height": 971,
+            "name": "Screenshot_24.png",
+            "width": 1402
+        },
+        {
+            "bytes": 57667,
+            "height": 437,
+            "name": "Screenshot_26.png",
+            "width": 433
+        },
+        {
+            "bytes": 9501,
+            "height": 112,
+            "name": "Screenshot_3.png",
+            "width": 678
+        },
+        {
+            "bytes": 12047,
+            "height": 121,
+            "name": "Screenshot_4.png",
+            "width": 647
+        },
+        {
+            "bytes": 130648,
+            "height": 1439,
+            "name": "Screenshot_5.png",
+            "width": 3092
+        },
+        {
+            "bytes": 144038,
+            "height": 1244,
+            "name": "Screenshot_6.png",
+            "width": 738
+        },
+        {
+            "bytes": 33159,
+            "height": 415,
+            "name": "Screenshot_7.png",
+            "width": 1037
+        },
+        {
+            "bytes": 302462,
+            "height": 601,
+            "name": "Screenshot_8.png",
+            "width": 387
+        },
+        {
+            "bytes": 2903971,
+            "height": 1440,
+            "name": "Screenshot_9.png",
+            "width": 6880
+        },
+        {
+            "bytes": 210730,
+            "height": 1117,
+            "name": "Screenshot_Mix_Material.png",
+            "width": 2427
+        },
+        {
+            "bytes": 99911,
+            "height": 158,
+            "name": "Screeфnshot_1.png",
+            "width": 1545
+        },
+        {
+            "bytes": 240717,
+            "height": 1292,
+            "name": "ZBR_Screenshot_9.png",
+            "width": 1192
+        },
+        {
+            "bytes": 41298,
+            "height": 562,
+            "name": "cb40dd031b97a65091476fa9878d8012.jpg",
+            "width": 1000
+        },
+        {
+            "bytes": 79999,
+            "height": 1197,
+            "name": "cfa846d55ddf8c1481790b6d696a615e.jpg",
+            "width": 1199
+        },
+        {
+            "bytes": 262223,
+            "height": 1280,
+            "name": "doira.00_00_09_29.Still001.jpg",
+            "width": 720
+        },
+        {
+            "bytes": 253866,
+            "height": 1280,
+            "name": "doira.00_00_29_29.Still002.jpg",
+            "width": 720
+        },
+        {
+            "bytes": 55432,
+            "height": 573,
+            "name": "ed06bf21a125cbc57a7d6440e41a7fdb.jpg",
+            "width": 735
+        },
+        {
+            "bytes": 463620,
+            "height": 1780,
+            "name": "hex_by_k4ve_d7m6uft-pre-topaz-upscale-2x tif.tif",
+            "width": 1794
+        },
+        {
+            "bytes": 593737,
+            "height": 1780,
+            "name": "hex_by_k4ve_d7m6uft-pre-topaz-upscale-2x.jpg",
+            "width": 1794
+        },
+        {
+            "bytes": 72588,
+            "height": 890,
+            "name": "hex_by_k4ve_d7m6uft-pre.jpg",
+            "width": 897
+        },
+        {
+            "bytes": 5320,
+            "height": 218,
+            "name": "hp blender.png",
+            "width": 316
+        },
+        {
+            "bytes": 59050,
+            "height": 640,
+            "name": "photo_2020-01-08_13-04-59.jpg",
+            "width": 640
+        },
+        {
+            "bytes": 145203,
+            "height": 1280,
+            "name": "photo_2026-07-14_12-07-47.jpg",
+            "width": 1024
+        },
+        {
+            "bytes": 103108,
+            "height": 823,
+            "name": "photo_2026-07-16_11-39-39.jpg",
+            "width": 901
+        },
+        {
+            "bytes": 6704224,
+            "height": 1536,
+            "name": "pixverse_i2i_ori_14df4890-8ba5-45fa-b397-726f8055e754.png",
+            "width": 2752
+        },
+        {
+            "bytes": 6680776,
+            "height": 1536,
+            "name": "pixverse_i2i_ori_dcb85913-b66b-431f-8b11-e845293c8ee1 (1).png",
+            "width": 2752
+        },
+        {
+            "bytes": 6680776,
+            "height": 1536,
+            "name": "pixverse_i2i_ori_dcb85913-b66b-431f-8b11-e845293c8ee1.png",
+            "width": 2752
+        },
+        {
+            "bytes": 6359556,
+            "height": 1536,
+            "name": "pixverse_i2i_ori_edc7d89f-9f56-4a7d-9128-eba1cd5ac397.png",
+            "width": 2752
+        },
+        {
+            "bytes": 2069333,
+            "height": 2048,
+            "name": "pixverse_t2i_ori_4d894f88-fac4-4af1-bf48-b826bc789f9a (1)-topaz-upscale-2x.png",
+            "width": 2048
+        },
+        {
+            "bytes": 709324,
+            "height": 1024,
+            "name": "pixverse_t2i_ori_4d894f88-fac4-4af1-bf48-b826bc789f9a (1).png",
+            "width": 1024
+        },
+        {
+            "bytes": 709324,
+            "height": 1024,
+            "name": "pixverse_t2i_ori_4d894f88-fac4-4af1-bf48-b826bc789f9a.png",
+            "width": 1024
+        },
+        {
+            "bytes": 5960977,
+            "height": 2048,
+            "name": "pixverse_t2i_ori_63e7e6b9-82ec-45a1-abfe-dc5d2b24d775.png",
+            "width": 2048
+        },
+        {
+            "bytes": 5708779,
+            "height": 2048,
+            "name": "pixverse_t2i_ori_c81f119e-c38b-4c0e-908b-09943c0de810 (1).png",
+            "width": 2048
+        },
+        {
+            "bytes": 5708779,
+            "height": 2048,
+            "name": "pixverse_t2i_ori_c81f119e-c38b-4c0e-908b-09943c0de810.png",
+            "width": 2048
+        },
+        {
+            "bytes": 39123,
+            "height": 621,
+            "name": "prostaya-vykrojka-futbolki.jpg",
+            "width": 500
+        },
+        {
+            "bytes": 1391258,
+            "height": 6760,
+            "name": "seamless-zipper-black-symbols-illustration-web-30859462-topaz-upscale-4x.webp",
+            "width": 6400
+        },
+        {
+            "bytes": 110812,
+            "height": 1690,
+            "name": "seamless-zipper-black-symbols-illustration-web-30859462.webp",
+            "width": 1600
+        },
+        {
+            "bytes": 1740181,
+            "height": 1254,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_04_45.png",
+            "width": 1254
+        },
+        {
+            "bytes": 2332239,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_04_55.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1773498,
+            "height": 1254,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_04_58.png",
+            "width": 1254
+        },
+        {
+            "bytes": 1865121,
+            "height": 1173,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_05_13.png",
+            "width": 1341
+        },
+        {
+            "bytes": 1788284,
+            "height": 1146,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_05_16.png",
+            "width": 1372
+        },
+        {
+            "bytes": 1817539,
+            "height": 937,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_05_21.png",
+            "width": 1678
+        },
+        {
+            "bytes": 2083258,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_05_33.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1694653,
+            "height": 941,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_05_51.png",
+            "width": 1672
+        },
+        {
+            "bytes": 1651329,
+            "height": 809,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_06_17.png",
+            "width": 1942
+        },
+        {
+            "bytes": 1851915,
+            "height": 887,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_06_25.png",
+            "width": 1774
+        },
+        {
+            "bytes": 1885633,
+            "height": 887,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_06_33.png",
+            "width": 1774
+        },
+        {
+            "bytes": 2148650,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_06_41.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1674625,
+            "height": 887,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_07_01.png",
+            "width": 1774
+        },
+        {
+            "bytes": 2312532,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_09_03.png",
+            "width": 1536
+        },
+        {
+            "bytes": 2061095,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_13_34.png",
+            "width": 1536
+        },
+        {
+            "bytes": 2178026,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_13_37.png",
+            "width": 1536
+        },
+        {
+            "bytes": 2015614,
+            "height": 1402,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_14_01.png",
+            "width": 1122
+        },
+        {
+            "bytes": 1830321,
+            "height": 1402,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_14_04.png",
+            "width": 1122
+        },
+        {
+            "bytes": 2073175,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_15_01.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1907280,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_15_20.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1963779,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_15_24.png",
+            "width": 1536
+        },
+        {
+            "bytes": 2058338,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_15_37.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1710361,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_15_50.png",
+            "width": 1536
+        },
+        {
+            "bytes": 2214824,
+            "height": 971,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_16_23.png",
+            "width": 1619
+        },
+        {
+            "bytes": 2530102,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_16_32.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1854714,
+            "height": 1139,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_16_39.png",
+            "width": 1381
+        },
+        {
+            "bytes": 1987529,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_17_13.png",
+            "width": 1536
+        },
+        {
+            "bytes": 2100939,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_17_33.png",
+            "width": 1536
+        },
+        {
+            "bytes": 2591510,
+            "height": 1295,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_17_50.png",
+            "width": 1214
+        },
+        {
+            "bytes": 2713921,
+            "height": 1328,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_17_58.png",
+            "width": 1184
+        },
+        {
+            "bytes": 2434822,
+            "height": 1199,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_18_04.png",
+            "width": 1312
+        },
+        {
+            "bytes": 2448562,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_18_07.png",
+            "width": 1536
+        },
+        {
+            "bytes": 2362580,
+            "height": 1199,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_18_12.png",
+            "width": 1312
+        },
+        {
+            "bytes": 2669917,
+            "height": 1329,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_18_25.png",
+            "width": 1183
+        },
+        {
+            "bytes": 2660587,
+            "height": 1329,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_18_29.png",
+            "width": 1183
+        },
+        {
+            "bytes": 2070355,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_19_00.png",
+            "width": 1536
+        },
+        {
+            "bytes": 3298537,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_19_04.png",
+            "width": 1536
+        },
+        {
+            "bytes": 2134197,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_19_09.png",
+            "width": 1536
+        },
+        {
+            "bytes": 2081460,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_19_13.png",
+            "width": 1536
+        },
+        {
+            "bytes": 3165369,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_19_19.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1955964,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_19_40.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1892464,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_19_53.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1916490,
+            "height": 1173,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_20_11.png",
+            "width": 1341
+        },
+        {
+            "bytes": 1907332,
+            "height": 1173,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_20_16.png",
+            "width": 1341
+        },
+        {
+            "bytes": 2067503,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_20_24.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1862393,
+            "height": 1173,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_20_38.png",
+            "width": 1341
+        },
+        {
+            "bytes": 2076868,
+            "height": 1024,
+            "name": "Изображение ChatGPT 28 сент. 2026 г., 21_20_45.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1885883,
+            "height": 1378,
+            "name": "Изображение ChatGPT 29 сент. 2026 г., 12_49_05.png",
+            "width": 1142
+        },
+        {
+            "bytes": 2144553,
+            "height": 1536,
+            "name": "Изображение ChatGPT 29 сент. 2026 г., 12_51_14.png",
+            "width": 1024
+        },
+        {
+            "bytes": 2066202,
+            "height": 1536,
+            "name": "Изображение ChatGPT 29 сент. 2026 г., 12_55_55.png",
+            "width": 1024
+        },
+        {
+            "bytes": 2045057,
+            "height": 1378,
+            "name": "Изображение ChatGPT 29 сент. 2026 г., 14_02_42.png",
+            "width": 1142
+        },
+        {
+            "bytes": 2096279,
+            "height": 1536,
+            "name": "Изображение ChatGPT 29 сент. 2026 г., 14_15_45.png",
+            "width": 1024
+        },
+        {
+            "bytes": 2001060,
+            "height": 1377,
+            "name": "Изображение ChatGPT 29 сент. 2026 г., 14_16_14.png",
+            "width": 1142
+        },
+        {
+            "bytes": 2096279,
+            "height": 1536,
+            "name": "Изображение ChatGPT 29 сент. 2026 г., 14_20_01.png",
+            "width": 1024
+        },
+        {
+            "bytes": 1678038,
+            "height": 1536,
+            "name": "Изображение ChatGPT 29 сент. 2026 г., 21_36_20.png",
+            "width": 1024
+        },
+        {
+            "bytes": 1709399,
+            "height": 1536,
+            "name": "Изображение ChatGPT 29 сент. 2026 г., 21_43_12.png",
+            "width": 1024
+        },
+        {
+            "bytes": 1678038,
+            "height": 1536,
+            "name": "Изображение ChatGPT 29 сент. 2026 г., 21_43_20.png",
+            "width": 1024
+        },
+        {
+            "bytes": 359347,
+            "height": 1536,
+            "name": "Изображение ChatGPT 29 сент. 2026 г., 21_50_54 2.png",
+            "width": 1024
+        },
+        {
+            "bytes": 1672266,
+            "height": 1536,
+            "name": "Изображение ChatGPT 29 сент. 2026 г., 21_50_54.png",
+            "width": 1024
+        },
+        {
+            "bytes": 1759316,
+            "height": 1024,
+            "name": "Изображение ChatGPT 29 сент. 2026 г., 21_57_44.png",
+            "width": 1536
+        },
+        {
+            "bytes": 6252331,
+            "height": 2048,
+            "name": "Изображение ChatGPT 29 сент. 2026 г., 22_04_20-topaz-upscale-2x.png",
+            "width": 3072
+        },
+        {
+            "bytes": 1689133,
+            "height": 1024,
+            "name": "Изображение ChatGPT 29 сент. 2026 г., 22_04_20.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1984743,
+            "height": 971,
+            "name": "Изображение ChatGPT 3 окт. 2026 г., 22_10_23.png",
+            "width": 1619
+        },
+        {
+            "bytes": 6589052,
+            "height": 1942,
+            "name": "Изображение ChatGPT 3 окт. 2026 г., 22_10_49-topaz-upscale-2x.png",
+            "width": 3238
+        },
+        {
+            "bytes": 1984743,
+            "height": 971,
+            "name": "Изображение ChatGPT 3 окт. 2026 г., 22_10_49.png",
+            "width": 1619
+        },
+        {
+            "bytes": 1958443,
+            "height": 941,
+            "name": "Изображение ChatGPT 30 сент. 2026 г., 00_01_08.png",
+            "width": 1672
+        },
+        {
+            "bytes": 2263617,
+            "height": 1024,
+            "name": "Изображение ChatGPT 30 сент. 2026 г., 02_20_58.png",
+            "width": 1536
+        },
+        {
+            "bytes": 2602893,
+            "height": 1024,
+            "name": "Изображение ChatGPT 30 сент. 2026 г., 02_22_19.png",
+            "width": 1536
+        },
+        {
+            "bytes": 6633083,
+            "height": 1448,
+            "name": "Изображение ChatGPT 30 сент. 2026 г., 12_54_34-topaz-upscale-2x.png",
+            "width": 4344
+        },
+        {
+            "bytes": 1796866,
+            "height": 724,
+            "name": "Изображение ChatGPT 30 сент. 2026 г., 12_54_34.png",
+            "width": 2172
+        },
+        {
+            "bytes": 6570178,
+            "height": 1638,
+            "name": "Изображение ChatGPT 30 сент. 2026 г., 13_07_51-topaz-upscale-2x.png",
+            "width": 3840
+        },
+        {
+            "bytes": 1646582,
+            "height": 819,
+            "name": "Изображение ChatGPT 30 сент. 2026 г., 13_07_51.png",
+            "width": 1920
+        },
+        {
+            "bytes": 1692695,
+            "height": 724,
+            "name": "Изображение ChatGPT 30 сент. 2026 г., 16_36_25.png",
+            "width": 2172
+        },
+        {
+            "bytes": 3807394,
+            "height": 2508,
+            "name": "Изображение ChatGPT 4 окт. 2026 г., 12_58_10-topaz-upscale-2x-3.png",
+            "width": 2508
+        },
+        {
+            "bytes": 747515,
+            "height": 1254,
+            "name": "Изображение ChatGPT 4 окт. 2026 г., 13_56_45.png",
+            "width": 1254
+        },
+        {
+            "bytes": 967342,
+            "height": 724,
+            "name": "Изображение ChatGPT 7 окт. 2026 г., 10_04_15.png",
+            "width": 2171
+        },
+        {
+            "bytes": 1347561,
+            "height": 1024,
+            "name": "Изображение ChatGPT 7 окт. 2026 г., 10_16_06.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1371356,
+            "height": 1024,
+            "name": "Изображение ChatGPT 7 окт. 2026 г., 10_16_11.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1309714,
+            "height": 1024,
+            "name": "Изображение ChatGPT 7 окт. 2026 г., 11_09_57.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1474570,
+            "height": 1254,
+            "name": "Иконка переключения языка A и Я.png",
+            "width": 1254
+        },
+        {
+            "bytes": 1137126,
+            "height": 1024,
+            "name": "Иконки переключения языка в сетке.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1335111,
+            "height": 1024,
+            "name": "Концепт логотипа AI Retopo TOOLKIT.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1236131,
+            "height": 1254,
+            "name": "Логотип AI retopo toolkit с сетчатым знаком.png",
+            "width": 1254
+        },
+        {
+            "bytes": 1410328,
+            "height": 1024,
+            "name": "Неоновые иконки переключения языка.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1405865,
+            "height": 1024,
+            "name": "Неоновый набор иконок 3D-инструментов.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1217341,
+            "height": 1254,
+            "name": "Переключение языков без звука.png",
+            "width": 1254
+        },
+        {
+            "bytes": 1709251,
+            "height": 1122,
+            "name": "Сетка из 20 мшистых камней.png",
+            "width": 1402
+        },
+        {
+            "bytes": 1355032,
+            "height": 1024,
+            "name": "Сетка логотипов AI Retopo Toolkit.png",
+            "width": 1536
+        },
+        {
+            "bytes": 27879594,
+            "height": 4096,
+            "name": "Стилизованные деревья_ разборка ассетов-topaz-upscale-4x.png",
+            "width": 6144
+        },
+        {
+            "bytes": 2009286,
+            "height": 1024,
+            "name": "Стилизованные деревья_ разборка ассетов.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1699371,
+            "height": 1444,
+            "name": "Стилизованный извивающийся ствол с корнями.png",
+            "width": 1089
+        },
+        {
+            "bytes": 1731202,
+            "height": 1024,
+            "name": "Тропический набор игровых ассетов.png",
+            "width": 1536
+        },
+        {
+            "bytes": 1417507,
+            "height": 1024,
+            "name": "Тёмная панель инструментов 3D-дизайна.png",
+            "width": 1536
+        }
+    ],
+    "unique_sources": 100,
+    "viewport": [
+        1594,
+        994
+    ]
+}

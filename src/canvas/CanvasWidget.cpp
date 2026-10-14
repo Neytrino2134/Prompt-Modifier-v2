@@ -146,6 +146,9 @@ void CanvasWidget::initDirect3D() {
         std::cerr << "Failed to initialize Direct3D 11 image renderer!" << std::endl;
         return;
     }
+    m_imageRenderer->getNodeUiRenderer().setPreviewRequestHandler([this](const auto& path,const auto& key,int size,bool oriented) {
+        m_imageLoader.queuePreview(path,key,size,oriented);
+    });
     m_imageRenderer->setWireStyleOrthogonal(m_orthogonalWires);
 
     m_frameTimer.restart();
@@ -174,6 +177,7 @@ void CanvasWidget::resizeEvent(QResizeEvent *event) {
         float fw = static_cast<float>(w);
         float fh = static_cast<float>(h);
         m_d3dDevice->beginFrame(0.12f, 0.12f, 0.14f, 1.0f);
+        m_imageRenderer->getNodeUiRenderer().beginFrame(m_camera.getZoom(),float(devicePixelRatioF()));
         m_imageRenderer->updateFps(m_currentFps, m_currentFrameTimeMs);
         const auto glass = glassOverlaysForFrame();
         m_imageRenderer->render(
@@ -231,6 +235,7 @@ void CanvasWidget::onRenderTick() {
 
     // 3. Render Direct3D frame
     if (m_d3dInitialized && m_d3dDevice && active) {
+        QElapsedTimer profileFrame;profileFrame.start();
         const auto now=m_frameTimer.nsecsElapsed();
         if(now-m_lastPresentedTime>500000000)m_presentedFrames.reset(now);
         float w = static_cast<float>(width());
@@ -247,6 +252,7 @@ void CanvasWidget::onRenderTick() {
         const auto glass = glassOverlaysForFrame();
         const auto* glassPtr = glass.empty() ? nullptr : &glass;
 
+        m_imageRenderer->getNodeUiRenderer().beginFrame(m_camera.getZoom(),float(devicePixelRatioF()));
         m_imageRenderer->updateFps(m_currentFps, m_currentFrameTimeMs);
         m_imageRenderer->render(m_scene, m_camera, w, h, marqueePtr, wireStartPtr, wireEndPtr, wireColPtr,
                                 m_hoveredNodeId, m_hoveredPortId, guidesPtr, glassPtr, &m_textController);
@@ -255,8 +261,11 @@ void CanvasWidget::onRenderTick() {
         captureGlassSurfaces();
         if(m_captureGpuFrameRequested) readGpuFrame();
         calculateFps(m_d3dDevice->endFrame(true));
+        if(Debug::IdleCpu::active&&Debug::IdleCpu::frameObserver)
+            Debug::IdleCpu::frameObserver(profileFrame.nsecsElapsed()/1000000.);
         if(std::any_of(glass.begin(),glass.end(),[](const auto& overlay){return overlay.shimmerStrength>0.f;}))
             update();
+        if(m_imageLoader.hasReadyImages()||m_imageRenderer->getNodeUiRenderer().hasDeferredWork())update();
     }
 }
 

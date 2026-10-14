@@ -29,17 +29,28 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
     Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()),
                                                       static_cast<float>(event->pos().y()), w, h);
 
-    if (updateMediaDragGesture(event, worldPos))
+    if (updateMediaDragGesture(event, worldPos)) {
+        update();
         return;
-    if (updateViewportGesture(event, worldPos))
+    }
+    if (updateViewportGesture(event, worldPos)) {
+        update();
         return;
-    if (updateConnectionGesture(event, worldPos))
+    }
+    if (updateConnectionGesture(event, worldPos)) {
+        update();
         return;
-    if (updateNodeResizeCropGesture(event, worldPos))
+    }
+    if (updateNodeResizeCropGesture(event, worldPos)) {
+        update();
         return;
-    if (updateNodeMoveGesture(event, worldPos))
+    }
+    if (updateNodeMoveGesture(event, worldPos)) {
+        update();
         return;
+    }
     updatePointerHover(event, worldPos);
+    update();
 }
 
 } // namespace UI

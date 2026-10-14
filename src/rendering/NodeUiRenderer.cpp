@@ -21,7 +21,22 @@ void NodeUiRenderer::setInteractiveResize(Canvas::EntityId id, float screenScale
 }
 
 float NodeUiRenderer::rasterScale(Canvas::EntityId id) const {
-    return id != 0 && id == m_resizingNodeId ? m_resizeScale : 4.0f;
+    if(id!=0&&id==m_resizingNodeId)return m_resizeScale;
+    const auto found=m_viewerRasterScales.find(id);
+    return found==m_viewerRasterScales.end()?4.f:found->second;
+}
+
+void NodeUiRenderer::refreshPreview(OriginalImageLayer& layer,TextureManager* textures) {
+    if(layer.sourceKey.empty()||!m_requestPreview)return;
+    const float pixels=std::max(float(layer.rect.width()),float(layer.rect.height()))*m_viewScale;
+    int lod=128;while(lod<std::min(2048.f,pixels))lod*=2;
+    const auto wanted=layer.sourceKey+"_lod_"+std::to_string(lod);
+    if(textures->getTextureSRV(wanted))layer.textureKey=wanted;
+    else {
+        m_requestPreview(layer.sourcePath,wanted,lod,false);
+        // Retain an already resident lower/higher LOD until the requested one arrives.
+        if(layer.textureKey.empty()||!textures->getTextureSRV(layer.textureKey))layer.textureKey=wanted;
+    }
 }
 
 const std::vector<OriginalImageLayer> &NodeUiRenderer::originalImageLayers(Canvas::EntityId id) const {
@@ -38,6 +53,7 @@ void NodeUiRenderer::clearCache() {
     m_originalLayers.clear();
     m_originalStamps.clear();
     m_resizingNodeId = 0;
+    m_viewerRasterScales.clear();
 }
 
 ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<Canvas::NodeEntity> &node,
@@ -51,6 +67,11 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
     // Selection and entity hover are GPU overlays; keep the expensive card immutable.
     (void)isSelected;
     (void)isHovered;
+    const bool asyncViewer=bool(m_requestPreview)&&node->getKind()==Canvas::NodeKind::ImageViewer;
+    if(asyncViewer) {
+        float scale=.5f;while(scale<std::min(4.f,m_viewScale))scale*=2;
+        m_viewerRasterScales[node->getId()]=scale;
+    }
     size_t contentHash = computeContentHash(*node, textController);
     int w = static_cast<int>(std::max(32.0f, node->getBounds().width));
     int h = static_cast<int>(std::max(32.0f, node->getBounds().height));
@@ -67,12 +88,21 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
     auto *srv = textureManager->getTextureSRV(texKey);
     const auto cached = m_renderHashes.find(node->getId());
     if (srv && cached != m_renderHashes.end() && cached->second == contentHash) {
+        if(asyncViewer) {
+            for(auto& layer:m_originalLayers[node->getId()])refreshPreview(layer,textureManager);
+            return srv;
+        }
         const auto &images = originalImageLayers(node->getId());
         const bool resident = std::all_of(images.begin(), images.end(), [&](const auto &image) {
             return textureManager->getTextureSRV(image.textureKey) != nullptr;
         });
         if (resident)
             return srv;
+    }
+    // First paint/LOD chrome updates are spread across event-driven frames.
+    // A missing photo texture does not invalidate or re-rasterize its cached card.
+    if(asyncViewer&&m_rasterBudget.isValid()&&m_rasterBudget.elapsed()>=4) {
+        m_deferred=true;return srv?srv:textureManager->getPlaceholderSRV();
     }
 
     auto &layers = m_originalLayers[node->getId()];
@@ -91,6 +121,10 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
             QCryptographicHash::hash(identity.toUtf8(), QCryptographicHash::Sha256).toHex().toStdString();
         const QString stamp = QString::number(file.size()) + ":" +
                               QString::number(file.lastModified().toMSecsSinceEpoch());
+        if(asyncViewer) {
+            OriginalImageLayer layer{key,rect,background,path.toStdString(),key+"_"+stamp.toStdString()};
+            refreshPreview(layer,textureManager);layers.push_back(std::move(layer));return true;
+        }
         auto *imageSrv = textureManager->getTextureSRV(key);
         if (!imageSrv || m_originalStamps[key] != stamp) {
             const QImage source = Services::PreviewImageCache::instance().getOriginal(
@@ -121,8 +155,10 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
 QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSelected, bool isHovered,
                                        const Canvas::CanvasTextController *textController,
                                        const Nodes::ImagePreviewSink *imagePreviewSink) {
+    PM_CPU_SCOPE("NodeUiRenderer::renderNodeImage");
+    Debug::IdleCpu::count("card_rasterizations");
     // 4.0x supersampling for high-DPI retina rendering with Direct3D GPU mipmaps - razor sharp at 300% zoom
-    const float scale = rasterScale(node.getId());
+    const float scale = node.getId()==m_resizingNodeId?m_resizeScale:(imagePreviewSink?rasterScale(node.getId()):4.f);
     int w = static_cast<int>(std::max(32.0f, node.getBounds().width) * scale);
     int h = static_cast<int>(std::max(32.0f, node.getBounds().height) * scale);
 

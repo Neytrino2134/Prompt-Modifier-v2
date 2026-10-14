@@ -1,6 +1,7 @@
 #include "app/Application.h"
 #include "app/StartupSplash.h"
 #include "debug/IdleCpuProfiler.h"
+#include "canvas/CanvasWidget.h"
 #include <QSettings>
 #include <QDir>
 #include <QFileInfo>
@@ -22,10 +23,15 @@ int main(int argc, char *argv[]) {
 #endif
 
     bool smoke = false;
+    bool imageProfile=false;QString imageDirectory;int imageCount=100;
     QString profileOutput;int profileSeconds=60;
     for(int i=1;i<argc;++i)if(std::strcmp(argv[i],"--idle-profile")==0&&i+1<argc) {
         profileOutput=QString::fromLocal8Bit(argv[++i]);
         if(i+1<argc)profileSeconds=std::max(1,QString::fromLocal8Bit(argv[i+1]).toInt());
+    }
+    for(int i=1;i<argc;++i)if(std::strcmp(argv[i],"--image-zoom-profile")==0&&i+2<argc) {
+        imageProfile=true;profileOutput=QString::fromLocal8Bit(argv[i+1]);imageDirectory=QString::fromLocal8Bit(argv[i+2]);
+        if(i+3<argc)imageCount=std::max(1,QString::fromLocal8Bit(argv[i+3]).toInt());
     }
     if(!profileOutput.isEmpty()) {
         profileOutput=QFileInfo(profileOutput).absoluteFilePath();
@@ -47,13 +53,19 @@ int main(int argc, char *argv[]) {
     appIcon.addFile(":/icons/icon.ico");
     app.setWindowIcon(appIcon);
     if(!profileOutput.isEmpty()) {
-        QSettings profileSettings("PromptModifier2","PromptModifierApp");
+        QSettings profileSettings(QSettings::defaultFormat(),QSettings::UserScope,"PromptModifier2","PromptModifierApp");
         profileSettings.setValue("autosave_interval_minutes",60);
+        if(imageProfile)profileSettings.setValue("notifications/enabled",false);
         auto profileSplash=std::make_unique<UI::StartupSplash>();
         profileSplash->show();app.processEvents(QEventLoop::ExcludeUserInputEvents);
         if(!app.initialize())return 1;
         profileSplash->close();
         profileSplash.reset();
+        if(imageProfile) {
+            auto* canvas=app.mainWindow()->findChild<UI::CanvasWidget*>();
+            if(!canvas)return 2;
+            canvas->startImageZoomProfile(profileOutput,imageDirectory,imageCount);return app.exec();
+        }
         return Debug::IdleCpu::runProfile(app,profileOutput,profileSeconds);
     }
 

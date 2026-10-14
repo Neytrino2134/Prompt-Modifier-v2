@@ -197,8 +197,8 @@ void CanvasWidget::importImageFiles(const QStringList &filePaths, const Canvas::
         node->setHeaderHidden(count>=2);
         node->setSelected(true);
 
-        // Queue async decoding for GPU texture cache
-        m_imageLoader.queueLoad(id, pathStd, true);
+        // Image Viewer requests its visible display LOD from the shared loader.
+        // Do not decode/upload an additional path-keyed texture unused by its renderer.
 
         newEntities.push_back(node);
     }

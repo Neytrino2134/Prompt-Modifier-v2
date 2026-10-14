@@ -5,6 +5,7 @@
 #include <QElapsedTimer>
 #include <QApplication>
 #include <windows.h>
+#include <functional>
 
 namespace Debug::IdleCpu {
 struct Measurement {
@@ -14,6 +15,11 @@ struct Measurement {
 inline bool active = false;
 inline QMap<QString, Measurement> measurements;
 inline QMap<QString, quint64> counters;
+inline std::function<void(double)> frameObserver;
+inline void add(const QString &name, quint64 value) {
+    if (active)
+        counters[name] += value;
+}
 inline quint64 threadCpu() {
     FILETIME creation{}, exit{}, kernel{}, user{};
     GetThreadTimes(GetCurrentThread(), &creation, &exit, &kernel, &user);

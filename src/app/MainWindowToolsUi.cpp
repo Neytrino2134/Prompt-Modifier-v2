@@ -134,6 +134,7 @@ void MainWindow::setupCanvasToolPanels() { // 1. Left Tools Panel (Floating on l
 
     connect(m_viewControlsBar, &UI::ViewControlsBar::zoomSliderChanged, this, [this](float z) {
         m_canvasWidget->getCamera().setZoom(z);
+        m_canvasWidget->update();
         m_zoomLabel->setText(QString("Zoom: %1%").arg(static_cast<int>(std::round(z * 100.0f))));
     });
 }

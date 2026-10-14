@@ -54,6 +54,9 @@
 namespace App {
 
 void MainWindow::reloadAutosaveSettings() {
+    if(qApp->arguments().contains("--image-zoom-profile")||qApp->arguments().contains("--idle-profile")) {
+        m_autosaveTimer.start(60*60000);return;
+    }
     QSettings settings("PromptModifier2", "PromptModifierApp");
     const int legacyMinutes = std::max(1, (settings.value("autosave_interval", 30).toInt() + 59) / 60);
     const int minutes = std::clamp(settings.value("autosave_interval_minutes", legacyMinutes).toInt(), 1, 60);

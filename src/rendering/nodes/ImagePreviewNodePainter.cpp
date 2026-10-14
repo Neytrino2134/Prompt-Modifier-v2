@@ -6,6 +6,7 @@
 #include <QPainterPath>
 #include <QFile>
 #include "services/PreviewImageCache.h"
+#include <QImageReader>
 
 namespace Rendering::Nodes {
 
@@ -23,17 +24,26 @@ void paintImageViewer(const NodePaintContext& context) {
 
     std::string imgPath = node.getImagePathA();
     if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
-        QImage imgFile=Services::PreviewImageCache::instance().getOriginal(QString::fromStdString(imgPath));
-        if (!imgFile.isNull()) {
+        QImage imgFile;
+        QSize sourceSize;
+        if(context.imagePreviewSink)sourceSize=QImageReader(QString::fromStdString(imgPath)).size();
+        else {imgFile=Services::PreviewImageCache::instance().getOriginal(QString::fromStdString(imgPath));sourceSize=imgFile.size();}
+        if (sourceSize.isValid()) {
             p.save();
             QPainterPath clip;
             clip.addRoundedRect(dropZone.adjusted(2, 2, -2, -2), 5.0, 5.0);
             p.setClipPath(clip);
-            drawOriginalImagePreview(context,imgFile,QString::fromStdString(imgPath),dropZone);
+            if(context.imagePreviewSink) {
+                const auto fitted=sourceSize.scaled(dropZone.size().toSize(),Qt::KeepAspectRatio);
+                const QRectF target(dropZone.center()-QPointF(fitted.width()/2.,fitted.height()/2.),fitted);
+                (*context.imagePreviewSink)({},QString::fromStdString(imgPath),target,p.brush().color());
+                p.setCompositionMode(QPainter::CompositionMode_Clear);p.fillRect(target,Qt::transparent);
+                p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+            } else drawOriginalImagePreview(context,imgFile,QString::fromStdString(imgPath),dropZone);
             p.restore();
 
             // Resolution badge at bottom-left
-            QString resText = QString("%1 × %2").arg(imgFile.width()).arg(imgFile.height());
+            QString resText = QString("%1 × %2").arg(sourceSize.width()).arg(sourceSize.height());
             p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
             QFontMetrics fm(p.font());
             int badgeW = fm.horizontalAdvance(resText) + 12;

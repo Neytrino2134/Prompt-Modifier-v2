@@ -80,6 +80,7 @@ void MainWindow::onFrameAll() {
 void MainWindow::onResetZoom() {
     m_canvasWidget->getCamera().setPosition(0.0f, 0.0f);
     m_canvasWidget->getCamera().setZoom(1.0f);
+    m_canvasWidget->update();
     emit m_canvasWidget->zoomChanged(1.0f);
     updateStatusInfo();
 }
@@ -88,6 +89,7 @@ void MainWindow::onZoomIn() {
     float cur = m_canvasWidget->getCamera().getZoom();
     float nextZoom = std::clamp(cur * 1.15f, 0.10f, 3.00f);
     m_canvasWidget->getCamera().setZoom(nextZoom);
+    m_canvasWidget->update();
     emit m_canvasWidget->zoomChanged(nextZoom);
     updateStatusInfo();
 }
@@ -96,6 +98,7 @@ void MainWindow::onZoomOut() {
     float cur = m_canvasWidget->getCamera().getZoom();
     float nextZoom = std::clamp(cur / 1.15f, 0.10f, 3.00f);
     m_canvasWidget->getCamera().setZoom(nextZoom);
+    m_canvasWidget->update();
     emit m_canvasWidget->zoomChanged(nextZoom);
     updateStatusInfo();
 }

@@ -24,6 +24,7 @@ void CanvasWidget::frameSelectionOrAll() {
     float h = static_cast<float>(height());
     m_camera.frameRect(bounds, w, h, 0.15f);
     emit zoomChanged(m_camera.getZoom());
+    update();
 }
 
 void CanvasWidget::deleteSelected() {

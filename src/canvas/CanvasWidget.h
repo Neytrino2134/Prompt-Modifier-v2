@@ -78,6 +78,7 @@ class CanvasWidget : public QWidget {
     bool verifyTextInputInteractions(QString *error);
     bool verifyUndoRedoInteractions(QString *error);
     bool verifyResizePerformance(QString *error);
+    void startImageZoomProfile(const QString& output,const QString& directory,int count);
     void toggleDebugOverlay();
     void spawnBenchmarkGrid(int count = 500);
 

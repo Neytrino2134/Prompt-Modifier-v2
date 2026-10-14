@@ -113,8 +113,14 @@ void MainWindow::setupCanvasStatusHud() {
         updateStatusInfo();
     });
 
-    m_canvasWidget->getScene().setOnSceneChanged([this]() {
-        updateStatusInfo();
+    auto* statusRefresh=new QTimer(this);
+    statusRefresh->setSingleShot(true);
+    statusRefresh->setObjectName("Workspace.statusRefresh");
+    connect(statusRefresh,&QTimer::timeout,this,&MainWindow::updateStatusInfo);
+    m_canvasWidget->getScene().setOnSceneChanged([this,statusRefresh]() {
+        // Bulk import changes the scene once per entity. Publish the final count
+        // once on the next GUI turn instead of relaying out the HUD hundreds of times.
+        if(!statusRefresh->isActive())statusRefresh->start(0);
         m_canvasWidget->update();
     });
 }

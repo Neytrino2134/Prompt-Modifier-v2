@@ -4,6 +4,10 @@
 
 Baseline checkpoint: 58cbd74 (local). Profile the existing renderer before changing scheduling; isolate the workspace and settings; complete the render/async/timer block; build and run consolidated contracts; repeat the same native D3D11 scenarios; verify invalidation, return to idle and interactive throughput; commit locally and relaunch build-jump. All steps completed.
 
+## Settings isolation correction
+
+The subsequent [image zoom audit](IMAGE_ZOOM_FREEZE_AUDIT_2026-10-14.md) found that the original diagnostic QSettings constructor wrote the 60-minute autosave interval into normal settings despite the intended INI isolation. This contradicts the preservation claim below. Explicit settings-format constructors now fix isolation; autosave was restored to the user-selected 5 minutes. The original CPU measurements remain evidence of their stated rendering conditions.
+
 ## Method and conditions
 
 Release build, Qt 6.8.2, native D3D11, 32 logical processors, physical viewport 1594 x 994. Each scenario has a 15-second warmup followed by a 60-second capture. The second scene contains two stationary nodes, no selected text editor, image decode or generation work. No input events were observed. Startup notifications finish during warmup.

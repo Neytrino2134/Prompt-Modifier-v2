@@ -1,4 +1,5 @@
 #include "PreviewImageCache.h"
+#include "debug/IdleCpuProfiler.h"
 #include <QFileInfo>
 #include <QDateTime>
 #include <QImageReader>
@@ -7,10 +8,12 @@
 namespace Services {
 PreviewImageCache& PreviewImageCache::instance() {static PreviewImageCache cache;return cache;}
 QImage PreviewImageCache::getOriginal(const QString& path,bool autoTransform) {
+    PM_CPU_SCOPE("PreviewImageCache::getOriginal");
     const QFileInfo file(path);if(!file.isFile())return {};
     const QString key=file.absoluteFilePath()+"|"+QString::number(file.size())+"|"+QString::number(file.lastModified().toMSecsSinceEpoch())+(autoTransform?"|oriented":"|raw");
     if(const auto* image=m_originals.object(key))return *image;
     ++m_decodeCount;
+    Debug::IdleCpu::count("gui_original_decodes");
     // Match QImage(path) orientation/format behavior used by the original painters.
     QImageReader reader(path);reader.setAutoTransform(autoTransform);
     QImage image=reader.read();if(image.isNull())return {};

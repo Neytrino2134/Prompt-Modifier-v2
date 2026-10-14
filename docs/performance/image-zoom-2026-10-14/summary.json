@@ -1,0 +1,842 @@
+[
+  {
+    "n": 10,
+    "phases": [
+      {
+        "phase": "import_overview",
+        "frames": 6,
+        "fps": 153.29476437061768,
+        "maxFrame": 7.864,
+        "p95": 0,
+        "latencyMax": 0,
+        "recovery": 0,
+        "textureMiB": 9.44791030883789,
+        "privateMiB": 346.07421875,
+        "workingMiB": 301.05859375,
+        "cpu": 93.75,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          10,
+          10
+        ],
+        "counters": {
+          "card_rasterizations": 10,
+          "card_uploads": 10,
+          "culled_entities": 0,
+          "layout_requests": 2,
+          "original_uploads": 10,
+          "presented_frames": 6,
+          "qt_paint_events": 241,
+          "qt_update_requests": 3,
+          "texture_uploads": 20,
+          "timer_callbacks": 29,
+          "uploaded_rgba_bytes": 7430144,
+          "visible_entities": 60,
+          "worker_convert_us": 397,
+          "worker_copy_us": 509,
+          "worker_decode_us": 59557
+        }
+      },
+      {
+        "phase": "pan",
+        "frames": 121,
+        "fps": 165.1687694486226,
+        "maxFrame": 6.3002,
+        "p95": 7.7155,
+        "latencyMax": 10.2732,
+        "recovery": 12.4463,
+        "textureMiB": 9.44791030883789,
+        "privateMiB": 346.11328125,
+        "workingMiB": 301.23828125,
+        "cpu": 796.875,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          10,
+          10
+        ],
+        "counters": {
+          "culled_entities": 0,
+          "input_events": 121,
+          "layout_requests": 3,
+          "presented_frames": 121,
+          "qt_paint_events": 17880,
+          "qt_update_requests": 120,
+          "timer_callbacks": 291,
+          "visible_entities": 1210
+        }
+      },
+      {
+        "phase": "zoom_in",
+        "frames": 120,
+        "fps": 160.81598300053435,
+        "maxFrame": 12.1364,
+        "p95": 8.1866,
+        "latencyMax": 12.9672,
+        "recovery": 0.001,
+        "textureMiB": 61.569541931152344,
+        "privateMiB": 392.6484375,
+        "workingMiB": 304.0546875,
+        "cpu": 859.375,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          4,
+          10
+        ],
+        "counters": {
+          "card_rasterizations": 14,
+          "card_uploads": 14,
+          "culled_entities": 694,
+          "input_events": 120,
+          "layout_requests": 23,
+          "original_uploads": 11,
+          "presented_frames": 120,
+          "qt_paint_events": 1009,
+          "qt_update_requests": 9,
+          "texture_uploads": 25,
+          "timer_callbacks": 290,
+          "uploaded_rgba_bytes": 49642920,
+          "visible_entities": 506,
+          "worker_convert_us": 1700,
+          "worker_copy_us": 3141,
+          "worker_decode_us": 59078
+        }
+      },
+      {
+        "phase": "zoom_out",
+        "frames": 120,
+        "fps": 155.71790928685908,
+        "maxFrame": 13.8062,
+        "p95": 8.298,
+        "latencyMax": 13.9473,
+        "recovery": 0.0007,
+        "textureMiB": 26.919147491455078,
+        "privateMiB": 410.90625,
+        "workingMiB": 304.11328125,
+        "cpu": 953.125,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          4,
+          10
+        ],
+        "counters": {
+          "card_rasterizations": 28,
+          "card_uploads": 28,
+          "culled_entities": 20,
+          "input_events": 120,
+          "layout_requests": 56,
+          "original_uploads": 14,
+          "presented_frames": 120,
+          "qt_paint_events": 3110,
+          "qt_update_requests": 23,
+          "texture_uploads": 42,
+          "timer_callbacks": 293,
+          "uploaded_rgba_bytes": 24001024,
+          "visible_entities": 1180,
+          "worker_convert_us": 105,
+          "worker_copy_us": 60,
+          "worker_decode_us": 84830
+        }
+      },
+      {
+        "phase": "idle",
+        "frames": 0,
+        "fps": 0,
+        "maxFrame": 0,
+        "p95": 0,
+        "latencyMax": 0,
+        "recovery": 0,
+        "textureMiB": 26.919147491455078,
+        "privateMiB": 323.21484375,
+        "workingMiB": 303.28125,
+        "cpu": 0,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          null,
+          null
+        ],
+        "counters": {
+          "timer_callbacks": 2
+        }
+      }
+    ]
+  },
+  {
+    "n": 50,
+    "phases": [
+      {
+        "phase": "import_overview",
+        "frames": 19,
+        "fps": 153.86430194330615,
+        "maxFrame": 7.3327,
+        "p95": 0,
+        "latencyMax": 0,
+        "recovery": 0,
+        "textureMiB": 8.056609153747559,
+        "privateMiB": 269.234375,
+        "workingMiB": 267.734375,
+        "cpu": 718.75,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          50,
+          50
+        ],
+        "counters": {
+          "card_rasterizations": 50,
+          "card_uploads": 50,
+          "culled_entities": 0,
+          "layout_requests": 2,
+          "original_uploads": 50,
+          "presented_frames": 19,
+          "qt_paint_events": 451,
+          "qt_update_requests": 7,
+          "texture_uploads": 100,
+          "timer_callbacks": 46,
+          "uploaded_rgba_bytes": 6336000,
+          "visible_entities": 950,
+          "worker_convert_us": 168,
+          "worker_copy_us": 135,
+          "worker_decode_us": 402427
+        }
+      },
+      {
+        "phase": "pan",
+        "frames": 121,
+        "fps": 164.74833250661706,
+        "maxFrame": 4.1541,
+        "p95": 6.6121,
+        "latencyMax": 7.5349,
+        "recovery": 6.373,
+        "textureMiB": 8.056609153747559,
+        "privateMiB": 269.24609375,
+        "workingMiB": 267.86328125,
+        "cpu": 765.625,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          50,
+          50
+        ],
+        "counters": {
+          "culled_entities": 0,
+          "input_events": 121,
+          "layout_requests": 3,
+          "presented_frames": 121,
+          "qt_paint_events": 17880,
+          "qt_update_requests": 120,
+          "timer_callbacks": 291,
+          "visible_entities": 6050
+        }
+      },
+      {
+        "phase": "zoom_in",
+        "frames": 120,
+        "fps": 153.01880382500718,
+        "maxFrame": 13.071,
+        "p95": 8.265,
+        "latencyMax": 15.2698,
+        "recovery": 0.0005,
+        "textureMiB": 93.52809143066406,
+        "privateMiB": 438.19921875,
+        "workingMiB": 309.2109375,
+        "cpu": 1484.375,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          4,
+          50
+        ],
+        "counters": {
+          "card_rasterizations": 39,
+          "card_uploads": 39,
+          "culled_entities": 5284,
+          "input_events": 120,
+          "layout_requests": 38,
+          "original_uploads": 61,
+          "presented_frames": 120,
+          "qt_paint_events": 1770,
+          "qt_update_requests": 18,
+          "texture_uploads": 100,
+          "timer_callbacks": 294,
+          "uploaded_rgba_bytes": 78199920,
+          "visible_entities": 716,
+          "worker_convert_us": 4370,
+          "worker_copy_us": 6583,
+          "worker_decode_us": 587867
+        }
+      },
+      {
+        "phase": "zoom_out",
+        "frames": 120,
+        "fps": 155.4562058313321,
+        "maxFrame": 10.0506,
+        "p95": 7.7421,
+        "latencyMax": 10.1951,
+        "recovery": 0.0007,
+        "textureMiB": 53.00018310546875,
+        "privateMiB": 464.96484375,
+        "workingMiB": 309.21484375,
+        "cpu": 937.5,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          4,
+          50
+        ],
+        "counters": {
+          "card_rasterizations": 83,
+          "card_uploads": 83,
+          "culled_entities": 385,
+          "input_events": 120,
+          "layout_requests": 51,
+          "original_uploads": 4,
+          "presented_frames": 120,
+          "qt_paint_events": 2807,
+          "qt_update_requests": 20,
+          "texture_uploads": 87,
+          "timer_callbacks": 291,
+          "uploaded_rgba_bytes": 38681160,
+          "visible_entities": 5615,
+          "worker_convert_us": 57,
+          "worker_copy_us": 60,
+          "worker_decode_us": 19737
+        }
+      },
+      {
+        "phase": "idle",
+        "frames": 0,
+        "fps": 0,
+        "maxFrame": 0,
+        "p95": 0,
+        "latencyMax": 0,
+        "recovery": 0,
+        "textureMiB": 53.00018310546875,
+        "privateMiB": 382.7265625,
+        "workingMiB": 300.5703125,
+        "cpu": 0,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          null,
+          null
+        ],
+        "counters": {
+          "layout_requests": 3,
+          "qt_paint_events": 5,
+          "qt_update_requests": 1,
+          "timer_callbacks": 3
+        }
+      }
+    ]
+  },
+  {
+    "n": 100,
+    "phases": [
+      {
+        "phase": "import_overview",
+        "frames": 68,
+        "fps": 129.10754697202336,
+        "maxFrame": 7.2752,
+        "p95": 0,
+        "latencyMax": 0,
+        "recovery": 0,
+        "textureMiB": 16.457612991333008,
+        "privateMiB": 345.5390625,
+        "workingMiB": 299.2578125,
+        "cpu": 2578.125,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          100,
+          100
+        ],
+        "counters": {
+          "card_rasterizations": 100,
+          "card_uploads": 100,
+          "culled_entities": 0,
+          "layout_requests": 8,
+          "original_uploads": 100,
+          "presented_frames": 68,
+          "qt_paint_events": 327,
+          "qt_update_requests": 9,
+          "texture_uploads": 200,
+          "timer_callbacks": 111,
+          "uploaded_rgba_bytes": 12942848,
+          "visible_entities": 6800,
+          "worker_convert_us": 539,
+          "worker_copy_us": 402,
+          "worker_decode_us": 1989300
+        }
+      },
+      {
+        "phase": "pan",
+        "frames": 121,
+        "fps": 165.08492381193196,
+        "maxFrame": 5.3915,
+        "p95": 7.5288,
+        "latencyMax": 8.4784,
+        "recovery": 11.4331,
+        "textureMiB": 16.457612991333008,
+        "privateMiB": 345.5546875,
+        "workingMiB": 302.35546875,
+        "cpu": 859.375,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          100,
+          100
+        ],
+        "counters": {
+          "culled_entities": 0,
+          "input_events": 121,
+          "layout_requests": 6,
+          "presented_frames": 121,
+          "qt_paint_events": 17885,
+          "qt_update_requests": 121,
+          "timer_callbacks": 292,
+          "visible_entities": 12100
+        }
+      },
+      {
+        "phase": "zoom_in",
+        "frames": 120,
+        "fps": 151.26360403205211,
+        "maxFrame": 15.4108,
+        "p95": 8.3228,
+        "latencyMax": 17.2141,
+        "recovery": 0.0006,
+        "textureMiB": 84.2308120727539,
+        "privateMiB": 436.71484375,
+        "workingMiB": 309.65234375,
+        "cpu": 2015.625,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          4,
+          100
+        ],
+        "counters": {
+          "card_rasterizations": 36,
+          "card_uploads": 36,
+          "culled_entities": 11056,
+          "input_events": 120,
+          "layout_requests": 39,
+          "original_uploads": 57,
+          "presented_frames": 120,
+          "qt_paint_events": 2186,
+          "qt_update_requests": 19,
+          "texture_uploads": 93,
+          "timer_callbacks": 294,
+          "uploaded_rgba_bytes": 63782224,
+          "visible_entities": 944,
+          "worker_convert_us": 2300,
+          "worker_copy_us": 3442,
+          "worker_decode_us": 945557
+        }
+      },
+      {
+        "phase": "zoom_out",
+        "frames": 120,
+        "fps": 148.53514391432793,
+        "maxFrame": 20.4381,
+        "p95": 8.9544,
+        "latencyMax": 20.9589,
+        "recovery": 0.0007,
+        "textureMiB": 51.61166763305664,
+        "privateMiB": 479.140625,
+        "workingMiB": 309.65234375,
+        "cpu": 968.75,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          4,
+          100
+        ],
+        "counters": {
+          "card_rasterizations": 80,
+          "card_uploads": 80,
+          "culled_entities": 1072,
+          "input_events": 120,
+          "layout_requests": 51,
+          "original_uploads": 8,
+          "presented_frames": 120,
+          "qt_paint_events": 2805,
+          "qt_update_requests": 20,
+          "texture_uploads": 88,
+          "timer_callbacks": 294,
+          "uploaded_rgba_bytes": 44152064,
+          "visible_entities": 10928,
+          "worker_convert_us": 823,
+          "worker_copy_us": 1086,
+          "worker_decode_us": 60391
+        }
+      },
+      {
+        "phase": "idle",
+        "frames": 0,
+        "fps": 0,
+        "maxFrame": 0,
+        "p95": 0,
+        "latencyMax": 0,
+        "recovery": 0,
+        "textureMiB": 51.61166763305664,
+        "privateMiB": 367.8984375,
+        "workingMiB": 309.59765625,
+        "cpu": 0,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          null,
+          null
+        ],
+        "counters": {
+          "layout_requests": 3,
+          "qt_paint_events": 5,
+          "qt_update_requests": 1,
+          "timer_callbacks": 3
+        }
+      }
+    ]
+  },
+  {
+    "n": 133,
+    "phases": [
+      {
+        "phase": "import_overview",
+        "frames": 98,
+        "fps": 134.6298698712092,
+        "maxFrame": 8.87,
+        "p95": 0,
+        "latencyMax": 0,
+        "recovery": 0,
+        "textureMiB": 21.784732818603516,
+        "privateMiB": 352.8203125,
+        "workingMiB": 301.7265625,
+        "cpu": 3515.625,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          133,
+          133
+        ],
+        "counters": {
+          "card_rasterizations": 133,
+          "card_uploads": 133,
+          "culled_entities": 0,
+          "layout_requests": 8,
+          "original_uploads": 133,
+          "presented_frames": 98,
+          "qt_paint_events": 351,
+          "qt_update_requests": 7,
+          "texture_uploads": 266,
+          "timer_callbacks": 149,
+          "uploaded_rgba_bytes": 17132288,
+          "visible_entities": 13034,
+          "worker_convert_us": 652,
+          "worker_copy_us": 446,
+          "worker_decode_us": 2698746
+        }
+      },
+      {
+        "phase": "pan",
+        "frames": 121,
+        "fps": 161.25622902577183,
+        "maxFrame": 5.3014,
+        "p95": 7.9871,
+        "latencyMax": 11.8182,
+        "recovery": 9.9344,
+        "textureMiB": 21.784732818603516,
+        "privateMiB": 353.6015625,
+        "workingMiB": 305.59765625,
+        "cpu": 843.75,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          133,
+          133
+        ],
+        "counters": {
+          "culled_entities": 0,
+          "input_events": 121,
+          "layout_requests": 6,
+          "presented_frames": 121,
+          "qt_paint_events": 17885,
+          "qt_update_requests": 121,
+          "timer_callbacks": 292,
+          "visible_entities": 16093
+        }
+      },
+      {
+        "phase": "zoom_in",
+        "frames": 120,
+        "fps": 151.54806990161092,
+        "maxFrame": 13.6878,
+        "p95": 8.4831,
+        "latencyMax": 14.4651,
+        "recovery": 0.0009,
+        "textureMiB": 102.8687973022461,
+        "privateMiB": 470.3984375,
+        "workingMiB": 319.06640625,
+        "cpu": 1828.125,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          4,
+          133
+        ],
+        "counters": {
+          "card_rasterizations": 37,
+          "card_uploads": 37,
+          "culled_entities": 14803,
+          "input_events": 120,
+          "layout_requests": 44,
+          "original_uploads": 66,
+          "presented_frames": 120,
+          "qt_paint_events": 2222,
+          "qt_update_requests": 20,
+          "texture_uploads": 103,
+          "timer_callbacks": 295,
+          "uploaded_rgba_bytes": 74333520,
+          "visible_entities": 1157,
+          "worker_convert_us": 4864,
+          "worker_copy_us": 6027,
+          "worker_decode_us": 836011
+        }
+      },
+      {
+        "phase": "zoom_out",
+        "frames": 120,
+        "fps": 155.25594202977965,
+        "maxFrame": 8.5863,
+        "p95": 8.1974,
+        "latencyMax": 11.5725,
+        "recovery": 0.0006,
+        "textureMiB": 65.14079284667969,
+        "privateMiB": 501.3984375,
+        "workingMiB": 319.06640625,
+        "cpu": 1015.625,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          4,
+          133
+        ],
+        "counters": {
+          "card_rasterizations": 85,
+          "card_uploads": 85,
+          "culled_entities": 1571,
+          "input_events": 120,
+          "layout_requests": 53,
+          "original_uploads": 7,
+          "presented_frames": 120,
+          "qt_paint_events": 2806,
+          "qt_update_requests": 21,
+          "texture_uploads": 92,
+          "timer_callbacks": 292,
+          "uploaded_rgba_bytes": 36307092,
+          "visible_entities": 14389,
+          "worker_convert_us": 125,
+          "worker_copy_us": 123,
+          "worker_decode_us": 169807
+        }
+      },
+      {
+        "phase": "idle",
+        "frames": 0,
+        "fps": 0,
+        "maxFrame": 0,
+        "p95": 0,
+        "latencyMax": 0,
+        "recovery": 0,
+        "textureMiB": 65.14079284667969,
+        "privateMiB": 392.34375,
+        "workingMiB": 319.046875,
+        "cpu": 15.625,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          null,
+          null
+        ],
+        "counters": {
+          "layout_requests": 1,
+          "timer_callbacks": 2
+        }
+      }
+    ]
+  },
+  {
+    "n": 200,
+    "phases": [
+      {
+        "phase": "import_overview",
+        "frames": 150,
+        "fps": 128.486245762972,
+        "maxFrame": 8.5576,
+        "p95": 0,
+        "latencyMax": 0,
+        "recovery": 0,
+        "textureMiB": 32.52655029296875,
+        "privateMiB": 366.78125,
+        "workingMiB": 305.31640625,
+        "cpu": 5281.25,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          200,
+          200
+        ],
+        "counters": {
+          "card_rasterizations": 200,
+          "card_uploads": 200,
+          "culled_entities": 0,
+          "layout_requests": 11,
+          "original_uploads": 200,
+          "presented_frames": 150,
+          "qt_paint_events": 358,
+          "qt_update_requests": 8,
+          "texture_uploads": 400,
+          "timer_callbacks": 217,
+          "uploaded_rgba_bytes": 25580032,
+          "visible_entities": 30000,
+          "worker_convert_us": 1060,
+          "worker_copy_us": 805,
+          "worker_decode_us": 4108548
+        }
+      },
+      {
+        "phase": "pan",
+        "frames": 121,
+        "fps": 162.8251907395344,
+        "maxFrame": 5.7088,
+        "p95": 8.5586,
+        "latencyMax": 9.1109,
+        "recovery": 5.9129,
+        "textureMiB": 32.52655029296875,
+        "privateMiB": 366.78125,
+        "workingMiB": 308.421875,
+        "cpu": 812.5,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          200,
+          200
+        ],
+        "counters": {
+          "culled_entities": 0,
+          "input_events": 121,
+          "layout_requests": 3,
+          "presented_frames": 121,
+          "qt_paint_events": 17880,
+          "qt_update_requests": 120,
+          "timer_callbacks": 291,
+          "visible_entities": 24200
+        }
+      },
+      {
+        "phase": "zoom_in",
+        "frames": 120,
+        "fps": 151.2097478698168,
+        "maxFrame": 13.5399,
+        "p95": 8.3842,
+        "latencyMax": 14.6293,
+        "recovery": 0.0009,
+        "textureMiB": 115.24610137939453,
+        "privateMiB": 494.3203125,
+        "workingMiB": 315.80078125,
+        "cpu": 2171.875,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          4,
+          200
+        ],
+        "counters": {
+          "card_rasterizations": 39,
+          "card_uploads": 39,
+          "culled_entities": 22551,
+          "input_events": 120,
+          "layout_requests": 45,
+          "original_uploads": 69,
+          "presented_frames": 120,
+          "qt_paint_events": 2493,
+          "qt_update_requests": 22,
+          "texture_uploads": 108,
+          "timer_callbacks": 294,
+          "uploaded_rgba_bytes": 76035720,
+          "visible_entities": 1449,
+          "worker_convert_us": 4381,
+          "worker_copy_us": 6051,
+          "worker_decode_us": 1056408
+        }
+      },
+      {
+        "phase": "zoom_out",
+        "frames": 120,
+        "fps": 152.58657974104133,
+        "maxFrame": 10.1968,
+        "p95": 8.3971,
+        "latencyMax": 10.5081,
+        "recovery": 0.0006,
+        "textureMiB": 76.30208587646484,
+        "privateMiB": 527.56640625,
+        "workingMiB": 315.79296875,
+        "cpu": 1156.25,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          4,
+          200
+        ],
+        "counters": {
+          "card_rasterizations": 77,
+          "card_uploads": 77,
+          "culled_entities": 2666,
+          "input_events": 120,
+          "layout_requests": 53,
+          "original_uploads": 8,
+          "presented_frames": 120,
+          "qt_paint_events": 2950,
+          "qt_update_requests": 21,
+          "texture_uploads": 85,
+          "timer_callbacks": 293,
+          "uploaded_rgba_bytes": 38678784,
+          "visible_entities": 21334,
+          "worker_convert_us": 165,
+          "worker_copy_us": 139,
+          "worker_decode_us": 214399
+        }
+      },
+      {
+        "phase": "idle",
+        "frames": 0,
+        "fps": 0,
+        "maxFrame": 0,
+        "p95": 0,
+        "latencyMax": 0,
+        "recovery": 0,
+        "textureMiB": 76.30208587646484,
+        "privateMiB": 415.00390625,
+        "workingMiB": 315.74609375,
+        "cpu": 0,
+        "missing": 0,
+        "decodes": 0,
+        "visible": [
+          null,
+          null
+        ],
+        "counters": {
+          "layout_requests": 3,
+          "qt_paint_events": 5,
+          "qt_update_requests": 1,
+          "timer_callbacks": 3
+        }
+      }
+    ]
+  }
+]

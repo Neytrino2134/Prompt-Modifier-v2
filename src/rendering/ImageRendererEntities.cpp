@@ -16,6 +16,8 @@ void ImageRenderer::renderEntities(const Canvas::CanvasScene &scene, const Canva
 
     Canvas::Rect visibleBounds = camera.getVisibleWorldBounds(viewportWidth, viewportHeight);
     auto visibleEntities = scene.queryVisible(visibleBounds);
+    Debug::IdleCpu::add("visible_entities",visibleEntities.size());
+    Debug::IdleCpu::add("culled_entities",scene.getTotalEntityCount()-visibleEntities.size());
     m_stats.visibleEntities = static_cast<uint32_t>(visibleEntities.size());
 
     if (visibleEntities.empty())
@@ -73,7 +75,7 @@ void ImageRenderer::renderNode(const std::shared_ptr<Canvas::NodeEntity> &node, 
     for (const auto &image : m_nodeUiRenderer.originalImageLayers(node->getId())) {
         auto *source = m_textureManager->getTextureSRV(image.textureKey);
         if (!source)
-            continue;
+            source=m_textureManager->getPlaceholderSRV();
         const auto &b = node->getBounds();
         const Canvas::Rect target{b.x + float(image.rect.x()), b.y + float(image.rect.y()),
                                   float(image.rect.width()), float(image.rect.height())};

@@ -219,7 +219,7 @@ bool Application::initialize() {
     UI::StyledTooltip::installGlobalFilter();
     UI::UnifiedMenuStyle::instance();
 
-    const auto profileIndex=arguments().indexOf("--idle-profile");
+    const auto profileIndex=arguments().contains("--image-zoom-profile")?arguments().indexOf("--image-zoom-profile"):arguments().indexOf("--idle-profile");
     const auto profileSession=profileIndex>=0?QFileInfo(arguments().value(profileIndex+1)).absolutePath()+"/profile-session.json":QString();
     m_mainWindow = std::make_unique<MainWindow>(nullptr,profileSession);
     m_mainWindow->show();

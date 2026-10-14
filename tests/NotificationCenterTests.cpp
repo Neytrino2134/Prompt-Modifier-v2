@@ -36,6 +36,7 @@ int main(int argc,char** argv) {
         };
         center.showNotification("Animation compositing regression");
         auto* animated=center.findChild<QFrame*>("toastCard");
+        check(animated!=nullptr,"isolated notification preferences must create the first card");
         int enteringFrames=0;
         for(int i=0;i<24;++i) {wait(8);checkCleared(animated);if(static_cast<UI::NotificationRevealEffect*>(animated->graphicsEffect())->progress()>0.05 && static_cast<UI::NotificationRevealEffect*>(animated->graphicsEffect())->progress()<0.99)++enteringFrames;}
         check(enteringFrames>1,"zoom/fade entry retains intermediate frames");wait(200);

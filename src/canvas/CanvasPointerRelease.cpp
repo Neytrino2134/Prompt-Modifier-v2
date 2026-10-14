@@ -11,6 +11,7 @@
 namespace UI {
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
+    update();
     if (m_glassTestDragging && event->button() == Qt::LeftButton) {
         m_glassTestDragging = false;
         unsetCursor();

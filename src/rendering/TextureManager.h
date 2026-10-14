@@ -67,8 +67,10 @@ public:
     // Soft budget for shared original layers. Current/previous-frame resources are pinned
     // to avoid degrading visible images or thrashing a working set larger than the budget.
     void trimOriginalImageCache(size_t budgetBytes = 512ULL * 1024 * 1024);
+    void trimNodeCardCache(size_t budgetBytes = 128ULL * 1024 * 1024);
 
 private:
+    void trimCache(const std::string& prefix,size_t budgetBytes);
     bool createPlaceholderTexture();
     bool createPortTextures();
 

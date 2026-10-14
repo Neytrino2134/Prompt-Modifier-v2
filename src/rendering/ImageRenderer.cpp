@@ -54,6 +54,7 @@ void ImageRenderer::render(const Canvas::CanvasScene &scene, const Canvas::Canva
 
     m_textureManager->setCurrentFrame(++m_frameIndex);
     m_textureManager->trimOriginalImageCache();
+    m_textureManager->trimNodeCardCache();
 
     m_stats.drawCalls = 0;
     m_stats.totalEntities = static_cast<uint32_t>(scene.getTotalEntityCount());

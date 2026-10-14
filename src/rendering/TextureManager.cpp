@@ -1,4 +1,5 @@
 #include "TextureManager.h"
+#include "debug/IdleCpuProfiler.h"
 #include <iostream>
 #include <algorithm>
 #include <cmath>
@@ -179,6 +180,12 @@ ID3D11ShaderResourceView* TextureManager::createTextureRGBA(
     bool isThumbnail,
     bool generateMipmaps
 ) {
+    PM_CPU_SCOPE("TextureManager::createTextureRGBA");
+    Debug::IdleCpu::count("texture_uploads");
+    Debug::IdleCpu::add("uploaded_rgba_bytes",quint64(width)*height*4);
+    if(key.starts_with("node_tex_"))Debug::IdleCpu::count("card_uploads");
+    else if(key.starts_with("asset_original_"))Debug::IdleCpu::count("original_uploads");
+    else Debug::IdleCpu::count("loader_uploads");
     if (!m_device || !m_context || !rgbaData || width == 0 || height == 0) {
         return nullptr;
     }
@@ -281,11 +288,17 @@ void TextureManager::removeTexture(const std::string& key) {
 }
 
 void TextureManager::trimOriginalImageCache(size_t budgetBytes) {
+    trimCache("asset_original_",budgetBytes);
+}
+void TextureManager::trimNodeCardCache(size_t budgetBytes) {
+    trimCache("node_tex_",budgetBytes);
+}
+void TextureManager::trimCache(const std::string& prefix,size_t budgetBytes) {
     std::lock_guard<std::mutex> lock(m_mutex);
     size_t total = 0;
     std::vector<std::pair<uint64_t, std::string>> candidates;
     for (const auto &[key, resource] : m_textures) {
-        if (!key.starts_with("asset_original_"))
+        if (!key.starts_with(prefix))
             continue;
         total += resource.memoryBytes;
         if (m_currentFrame > resource.lastUsedFrame && m_currentFrame - resource.lastUsedFrame > 1)
@@ -301,6 +314,7 @@ void TextureManager::trimOriginalImageCache(size_t budgetBytes) {
         total -= found->second.memoryBytes;
         m_totalVramBytes -= found->second.memoryBytes;
         m_textures.erase(found);
+        Debug::IdleCpu::count(prefix=="asset_original_"?"original_evictions":"card_evictions");
     }
 }
 
