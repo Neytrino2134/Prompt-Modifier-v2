@@ -68,7 +68,8 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
     (void)isSelected;
     (void)isHovered;
     const bool asyncViewer=bool(m_requestPreview)&&node->getKind()==Canvas::NodeKind::ImageViewer;
-    if(asyncViewer) {
+    const bool projectedCard=bool(m_requestPreview)&&(asyncViewer||node->getKind()==Canvas::NodeKind::ImageInput);
+    if(projectedCard) {
         float scale=.5f;while(scale<std::min(4.f,m_viewScale))scale*=2;
         m_viewerRasterScales[node->getId()]=scale;
     }

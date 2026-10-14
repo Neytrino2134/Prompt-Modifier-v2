@@ -61,6 +61,7 @@ public:
     explicit GlassSurfaceEffect(QWidget* surface, float radius)
         : QGraphicsEffect(surface), widget(surface), cornerRadius(radius) {}
     bool hasBackdrop() const { return !backdrop.isNull(); }
+    const QImage& backdropImage() const { return backdrop; }
     QPointer<QWidget> widget;
     float cornerRadius;
     void setGlassEnabled(bool enabled) {
@@ -117,7 +118,12 @@ protected:
             if (!nativeCanvas) painter->drawImage(widget->rect(), backdrop);
         }
         else painter->fillRect(widget->rect(), QColor(22, 32, 48, 210));
-        drawSource(painter);
+        // Ask Qt for its source cache explicitly. drawSource() traverses the
+        // controls again on every animated backdrop update. Qt invalidates this
+        // pixmap when a real source change occurs (text, hover, focus, layout).
+        QPoint sourceOffset;
+        const auto controls=sourcePixmap(Qt::LogicalCoordinates,&sourceOffset,QGraphicsEffect::NoPad);
+        painter->drawPixmap(sourceOffset,controls);
         painter->restore();
     }
 private:

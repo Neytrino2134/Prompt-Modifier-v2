@@ -59,6 +59,10 @@ struct Capture {
 };
 } // namespace
 void CanvasWidget::startImageZoomProfile(const QString &output, const QString &directory, int count) {
+    if (qApp->arguments().contains("--panel-crop-profile")) {
+        startPanelCropProfile(output, directory);
+        return;
+    }
     using namespace Debug::IdleCpu;
     auto state = std::make_shared<Capture>();
     QStringList files;

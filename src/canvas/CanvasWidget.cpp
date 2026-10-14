@@ -314,6 +314,8 @@ void CanvasWidget::applyGlassSurface(QWidget* surface, float cornerRadius) {
 
 void CanvasWidget::setGlassEnabled(bool enabled) {
     m_glassEnabled = enabled;
+    m_previousGlassRegions.clear();
+    m_olderGlassRegions.clear();
     for (const auto& effect : m_glassSurfaces) if (effect) effect->setGlassEnabled(enabled);
     // Opaque tool panels retain the same GPU edge/capture path; only blur stops.
     update();
@@ -363,8 +365,48 @@ void CanvasWidget::captureGlassSurfaces() {
     }
     auto* target = m_d3dDevice->getRenderTargetView();
     ctx->OMSetRenderTargets(1,&target,nullptr);
+    // Animation already supplies the next frame. Read the preceding staging buffer
+    // without waiting for the GPU, retaining the last backdrop if it is not ready.
+    // One-off updates, captures and changed panel geometry still receive exact pixels
+    // synchronously: they must not depend on another animation frame to finish.
+    const auto matches=[&](const auto& previous) {
+        return regions.size()==previous.size()&&
+        std::equal(regions.begin(),regions.end(),previous.begin(),[](const auto& a,const auto& b) {
+            return a.effect==b.effect&&a.source==b.source&&a.offset==b.offset&&a.row==b.row;
+        });
+    };
+    const bool olderReady=m_olderGlassReadback&&matches(m_olderGlassRegions);
+    const bool previousReady=m_previousGlassReadback&&matches(m_previousGlassRegions);
+    const auto rotate=[&] {
+        m_olderGlassReadback.Swap(m_previousGlassReadback);
+        m_previousGlassReadback.Swap(m_glassReadback);
+        m_olderGlassRegions=std::move(m_previousGlassRegions);
+        m_previousGlassRegions=std::move(regions);
+    };
+    const bool continuous=(GlassAppearance::shimmerEnabled&&m_glassEnabled)||m_draggingCropNodeId!=0;
+    const bool pipelined=continuous&&!m_captureGpuFrameRequested&&(olderReady||previousReady);
+    // Submit the copies now; a non-blocking Map does not flush deferred commands.
+    // Present's existing vsync wait then gives this buffer time to finish before
+    // the next input/animation frame reads it. Flush itself does not wait.
+    if(pipelined)ctx->Flush();
+    auto* readback=pipelined?(olderReady?m_olderGlassReadback.Get():m_previousGlassReadback.Get()):m_glassReadback.Get();
     D3D11_MAPPED_SUBRESOURCE mapped{};
-    if (FAILED(ctx->Map(m_glassReadback.Get(),0,D3D11_MAP_READ,0,&mapped))) return;
+    HRESULT mappedResult;
+    {
+        PM_CPU_SCOPE("Glass::mapReadback");
+        mappedResult=ctx->Map(readback,0,D3D11_MAP_READ,pipelined?D3D11_MAP_FLAG_DO_NOT_WAIT:0,&mapped);
+    }
+    if(FAILED(mappedResult)) {
+        Debug::IdleCpu::count("glass_readback_not_ready");
+        Debug::IdleCpu::count("glass_map_error_"+QString::number(quint32(mappedResult),16));
+        // Keep the outstanding read buffer until it completes. Rotating it here
+        // would overwrite every pending snapshot before a busy GPU finishes it.
+        ctx->Flush();
+        if(!olderReady)rotate(); // Bootstrap the third slot without discarding the pending read.
+        m_glassCaptureTimeMs=float(cost.nsecsElapsed())/1000000.f;
+        return;
+    }
+    Debug::IdleCpu::count("glass_completed_readbacks");
     for (const auto& region : regions) {
         if (!region.effect || !region.effect->widget || !region.effect->widget->isVisible()) continue;
         auto* surface=region.effect->widget.data();
@@ -378,7 +420,8 @@ void CanvasWidget::captureGlassSurfaces() {
             region.effect->setBackdrop(crop);
         }
     }
-    ctx->Unmap(m_glassReadback.Get(),0);
+    ctx->Unmap(readback,0);
+    rotate();
     m_glassCaptureTimeMs = float(cost.nsecsElapsed()) / 1000000.0f;
 }
 

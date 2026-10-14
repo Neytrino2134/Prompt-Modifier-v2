@@ -31,6 +31,7 @@ include(cmake/PixFlowEditor.cmake)
 add_executable(${PROJECT_NAME} ${SOURCES})
 target_sources(${PROJECT_NAME} PRIVATE src/debug/IdleCpuProfiler.cpp)
 target_sources(${PROJECT_NAME} PRIVATE src/canvas/CanvasImageZoomProfile.cpp)
+target_sources(${PROJECT_NAME} PRIVATE src/canvas/CanvasPanelCropProfile.cpp)
 target_link_libraries(${PROJECT_NAME} PRIVATE PixFlowEditor)
 add_executable(ComfyWorkflowRunner tools/ComfyWorkflowRunner.cpp
     ${COMFY_PROVIDER_SOURCES} src/services/ImageEditorPlan.cpp src/services/ImageExecutionService.cpp src/services/GenerationQueue.cpp src/services/GenerationQueue.h

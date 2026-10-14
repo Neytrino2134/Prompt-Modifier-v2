@@ -47,6 +47,16 @@ int main(int argc, char** argv) {
     assert(image.pixelColor(70,90)==QColor(70,100,130)); // no opaque Qt backing over the GPU image
     assert(image.pixelColor(20,20)==QColor(16,24,32)); // rounded transparent corner
     assert(image.pixelColor(55,45)!=QColor(70,100,130)); // controls remain visible
+    // Animated backgrounds may reuse the control layer, but real control updates
+    // must invalidate it. Exercise a style/text change with a stationary backdrop.
+    const auto oldControl=image.copy(35,35,70,25);
+    button.setText("Updated");
+    button.setStyleSheet("background: #e85d04; color: white;");
+    app.processEvents();
+    assert(host.grab().toImage().copy(35,35,70,25)!=oldControl);
+    button.setText("Tool");
+    button.setStyleSheet("background: #0096c7; color: white;");
+    app.processEvents();
     effect->cornerRadius=0;
     effect->setBackdrop(backdrop);
     app.processEvents();

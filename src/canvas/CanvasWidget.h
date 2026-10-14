@@ -79,6 +79,7 @@ class CanvasWidget : public QWidget {
     bool verifyUndoRedoInteractions(QString *error);
     bool verifyResizePerformance(QString *error);
     void startImageZoomProfile(const QString& output,const QString& directory,int count);
+    void startPanelCropProfile(const QString& output,const QString& directory);
     void toggleDebugOverlay();
     void spawnBenchmarkGrid(int count = 500);
 
@@ -418,6 +419,10 @@ class CanvasWidget : public QWidget {
         int row;
     };
     Rendering::ComPtr<ID3D11Texture2D> m_glassReadback;
+    Rendering::ComPtr<ID3D11Texture2D> m_previousGlassReadback;
+    std::vector<GlassCaptureRegion> m_previousGlassRegions;
+    Rendering::ComPtr<ID3D11Texture2D> m_olderGlassReadback;
+    std::vector<GlassCaptureRegion> m_olderGlassRegions;
     bool m_glassEnabled{true};
     float m_glassCaptureTimeMs{0};
     quint64 m_glassReadbackBytes{0};
