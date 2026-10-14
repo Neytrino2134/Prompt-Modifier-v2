@@ -170,6 +170,7 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
 
     m_camera.zoomAt(screenX, screenY, zoomFactor, w, h);
     emit zoomChanged(m_camera.getZoom());
+    update();
 }
 
 } // namespace UI

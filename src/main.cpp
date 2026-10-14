@@ -1,5 +1,9 @@
 #include "app/Application.h"
 #include "app/StartupSplash.h"
+#include "debug/IdleCpuProfiler.h"
+#include <QSettings>
+#include <QDir>
+#include <QFileInfo>
 #include <iostream>
 #include <QTimer>
 #include <QStandardPaths>
@@ -18,6 +22,18 @@ int main(int argc, char *argv[]) {
 #endif
 
     bool smoke = false;
+    QString profileOutput;int profileSeconds=60;
+    for(int i=1;i<argc;++i)if(std::strcmp(argv[i],"--idle-profile")==0&&i+1<argc) {
+        profileOutput=QString::fromLocal8Bit(argv[++i]);
+        if(i+1<argc)profileSeconds=std::max(1,QString::fromLocal8Bit(argv[i+1]).toInt());
+    }
+    if(!profileOutput.isEmpty()) {
+        profileOutput=QFileInfo(profileOutput).absoluteFilePath();
+        QDir().mkpath(QFileInfo(profileOutput).absolutePath()+"/profile-settings");
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,QFileInfo(profileOutput).absolutePath()+"/profile-settings");
+        QStandardPaths::setTestModeEnabled(true);
+    }
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "--smoke-test") == 0)
             smoke = true;
@@ -30,6 +46,16 @@ int main(int argc, char *argv[]) {
     appIcon.addFile(":/icons/icon.png");
     appIcon.addFile(":/icons/icon.ico");
     app.setWindowIcon(appIcon);
+    if(!profileOutput.isEmpty()) {
+        QSettings profileSettings("PromptModifier2","PromptModifierApp");
+        profileSettings.setValue("autosave_interval_minutes",60);
+        auto profileSplash=std::make_unique<UI::StartupSplash>();
+        profileSplash->show();app.processEvents(QEventLoop::ExcludeUserInputEvents);
+        if(!app.initialize())return 1;
+        profileSplash->close();
+        profileSplash.reset();
+        return Debug::IdleCpu::runProfile(app,profileOutput,profileSeconds);
+    }
 
     const auto initialize = [&app, smoke] {
         if (!app.initialize()) {
@@ -60,6 +86,7 @@ int main(int argc, char *argv[]) {
         QTimer::singleShot(0, &app, [&splash, initialize] {
             initialize();
             splash->close();
+            splash.reset();
         });
     }
     return app.exec();

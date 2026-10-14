@@ -1,4 +1,7 @@
 #include "Application.h"
+#include "debug/IdleCpuProfiler.h"
+#include <QTimer>
+#include <QThread>
 #include <QFontDatabase>
 #include <QDir>
 #include <QDirIterator>
@@ -216,9 +219,30 @@ bool Application::initialize() {
     UI::StyledTooltip::installGlobalFilter();
     UI::UnifiedMenuStyle::instance();
 
-    m_mainWindow = std::make_unique<MainWindow>();
+    const auto profileIndex=arguments().indexOf("--idle-profile");
+    const auto profileSession=profileIndex>=0?QFileInfo(arguments().value(profileIndex+1)).absolutePath()+"/profile-session.json":QString();
+    m_mainWindow = std::make_unique<MainWindow>(nullptr,profileSession);
     m_mainWindow->show();
     return true;
+}
+
+bool Application::notify(QObject* receiver,QEvent* event) {
+    using namespace Debug::IdleCpu;
+    if(QThread::currentThread()!=thread()||!active)return QApplication::notify(receiver,event);
+    switch(event->type()) {
+    case QEvent::Timer: {
+        const auto* timer=qobject_cast<QTimer*>(receiver);
+        Scope scope(QString("QtTimer:%1:%2:%3ms").arg(receiver->metaObject()->className(),receiver->objectName()).arg(timer?timer->interval():-1));
+        count("timer_callbacks");return QApplication::notify(receiver,event);
+    }
+    case QEvent::Paint:{Scope scope("Qt::dispatchPaint");count("qt_paint_events");return QApplication::notify(receiver,event);}
+    case QEvent::LayoutRequest:{Scope scope("Qt::dispatchLayout");count("layout_requests");return QApplication::notify(receiver,event);}
+    case QEvent::PolishRequest:count("polish_requests");break;
+    case QEvent::UpdateRequest:{Scope scope("Qt::dispatchUpdateRequest");count("qt_update_requests");return QApplication::notify(receiver,event);}
+    case QEvent::MouseMove:case QEvent::MouseButtonPress:case QEvent::Wheel:count("input_events");break;
+    default:break;
+    }
+    return QApplication::notify(receiver,event);
 }
 
 } // namespace App

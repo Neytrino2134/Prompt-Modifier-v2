@@ -113,7 +113,10 @@ void MainWindow::setupCanvasStatusHud() {
         updateStatusInfo();
     });
 
-    m_canvasWidget->getScene().setOnSceneChanged([this]() { updateStatusInfo(); });
+    m_canvasWidget->getScene().setOnSceneChanged([this]() {
+        updateStatusInfo();
+        m_canvasWidget->update();
+    });
 }
 
 } // namespace App

@@ -40,6 +40,8 @@ class CanvasWidget : public QWidget {
     explicit CanvasWidget(QWidget *parent = nullptr);
     ~CanvasWidget() override;
     bool rendererReady() const { return m_d3dDevice && m_d3dDevice->isInitialized(); }
+    // Coalesce scene invalidations; Qt owns the blocking event wait between frames.
+    void update();
     void setDocumentId(const QString &id) {
         if (id != m_documentId)
             finishInNodeTextEdit();
@@ -94,6 +96,7 @@ class CanvasWidget : public QWidget {
 
     void setGlassOverlays(const std::vector<Rendering::GlassOverlay> &overlays) {
         m_glassOverlays = overlays;
+        update();
     }
 
     void applyGlassSurface(QWidget *surface, float cornerRadius = 10.0f);
@@ -164,6 +167,7 @@ class CanvasWidget : public QWidget {
     void paintEvent(QPaintEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     void showEvent(QShowEvent *event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
     void mousePressEvent(QMouseEvent *event) override;
     void mouseDoubleClickEvent(QMouseEvent *event) override;
@@ -291,6 +295,9 @@ class CanvasWidget : public QWidget {
 
     // Render loop timer
     QTimer m_renderTimer;
+    bool m_rendering{false};
+    QTimer m_idleStatsTimer;
+    qint64 m_lastPresentedTime{0};
     QElapsedTimer m_frameTimer;
     float m_currentFps{0.0f};
     float m_currentFrameTimeMs{0.0f};

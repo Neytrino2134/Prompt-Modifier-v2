@@ -86,6 +86,11 @@ public:
         widget->update();
     }
     void setBackdrop(const QImage& image) {
+        // Unchanged GPU snapshots must not invalidate Qt's backing store and
+        // feed another canvas paint back into the demand-driven renderer.
+        const QPoint position=widget?widget->mapToGlobal(QPoint()):QPoint();
+        if(backdrop==image&&lastBackdropPosition==position)return;
+        lastBackdropPosition=position;
         backdrop = image;
         if (auto* popup = qobject_cast<QMenu*>(widget.data())) { popup->setProperty("menuBackdrop",image); popup->update(); }
         if (auto* menu = dynamic_cast<GlassMenu*>(widget.data())) menu->setBackdrop(image);
@@ -116,6 +121,7 @@ protected:
         painter->restore();
     }
 private:
+    QPoint lastBackdropPosition;
     QString originalStyle;
     bool styleCaptured{false};
     QImage backdrop;

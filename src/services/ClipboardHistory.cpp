@@ -42,7 +42,21 @@ ClipboardHistory::ClipboardHistory(QString directory,bool watch,QObject* parent)
     }
     file.close(); // Release the journal before startup retention replaces it.
     prune();
-    auto* expiry=new QTimer(this);expiry->setInterval(60000);connect(expiry,&QTimer::timeout,this,[this]{prune();});expiry->start();
+    auto* expiry=new QTimer(this);
+    expiry->setObjectName("Clipboard.retention");expiry->setInterval(60000);
+    connect(expiry,&QTimer::timeout,this,[this]{prune();});
+    const auto updateExpiry=[this,expiry] {
+        bool needed=false;
+        for(const auto& value:m_entries) {
+            const auto entry=value.toObject();
+            if(!entry["pinned"].toBool()&&QDateTime::fromString(entry["timestamp"].toString(),Qt::ISODateWithMs).isValid()) {
+                needed=true;break;
+            }
+        }
+        if(needed&&!expiry->isActive())expiry->start();
+        else if(!needed)expiry->stop();
+    };
+    connect(this,&ClipboardHistory::changed,this,updateExpiry);updateExpiry();
     if(watch)connect(QApplication::clipboard(),&QClipboard::dataChanged,this,[this]{
         if(m_processingClipboard)return;
         const QScopedValueRollback<bool> processing(m_processingClipboard,true);

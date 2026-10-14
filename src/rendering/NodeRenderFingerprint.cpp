@@ -1,3 +1,4 @@
+#include "debug/IdleCpuProfiler.h"
 #include "NodeRenderFingerprint.h"
 #include "NodeAppearance.h"
 #include "canvas/CanvasTextController.h"
@@ -27,6 +28,7 @@ class Fingerprint {
 
 size_t computeContentHash(const Canvas::NodeEntity &node,
                           const Canvas::CanvasTextController *textController) {
+    PM_CPU_SCOPE("computeContentHash");
     // Hash components directly. Do not copy node text/properties into a growing
     // temporary string on every presented frame. Selection/hover remain GPU overlays.
     Fingerprint hash;

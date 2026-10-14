@@ -1,3 +1,4 @@
+#include "debug/IdleCpuProfiler.h"
 #include "ImageLoader.h"
 #include <QImageReader>
 #include <QFileInfo>
@@ -85,7 +86,8 @@ ImageLoader::ImageLoader() {
 
 ImageLoader::~ImageLoader() {
     m_threadPool.clear();
-    m_threadPool.waitForDone(500);
+    // Workers capture this and the thumbnail cache: both must outlive every decode.
+    m_threadPool.waitForDone();
 }
 
 void ImageLoader::queueLoad(Canvas::EntityId entityId, const std::string& filePath, bool preferThumbnailFirst) {
@@ -116,11 +118,23 @@ void ImageLoader::queueInlineData(Canvas::EntityId entityId, const std::string& 
 }
 
 void ImageLoader::enqueueResult(DecodedImageResult result) {
+    std::function<void()> ready;
+    {
+        std::lock_guard<std::mutex> lock(m_queueMutex);
+        const bool wasEmpty=m_readyQueue.empty();
+        m_readyQueue.push_back(std::move(result));
+        if(wasEmpty)ready=m_readyCallback;
+    }
+    if(ready)ready();
+}
+
+void ImageLoader::setReadyCallback(std::function<void()> callback) {
     std::lock_guard<std::mutex> lock(m_queueMutex);
-    m_readyQueue.push_back(std::move(result));
+    m_readyCallback=std::move(callback);
 }
 
 int ImageLoader::processReadyImages(Rendering::TextureManager* textureManager, Canvas::CanvasScene* scene) {
+    PM_CPU_SCOPE("ImageLoader::processReadyImages");
     if (!textureManager) return 0;
 
     std::vector<DecodedImageResult> batch;

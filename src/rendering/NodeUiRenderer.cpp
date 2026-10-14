@@ -1,3 +1,4 @@
+#include "debug/IdleCpuProfiler.h"
 #include "NodeUiRenderer.h"
 #include "NodeAppearance.h"
 #include "NodeRenderFingerprint.h"
@@ -43,6 +44,7 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
                                                          TextureManager *textureManager, bool isSelected,
                                                          bool isHovered,
                                                          const Canvas::CanvasTextController *textController) {
+    PM_CPU_SCOPE("NodeUiRenderer::getNodeTexture");
     if (!node || !textureManager)
         return nullptr;
 

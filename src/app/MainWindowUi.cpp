@@ -1,3 +1,4 @@
+#include "debug/IdleCpuProfiler.h"
 #include "GenerationPanels.h"
 #include "NotificationCenter.h"
 #include "ToolPanelSurface.h"
@@ -178,6 +179,7 @@ void MainWindow::applyDarkTheme() {
 }
 
 void MainWindow::updateStatusInfo() {
+    PM_CPU_SCOPE("MainWindow::updateStatusInfo");
     if (!m_canvasWidget)
         return;
     size_t total = m_canvasWidget->getScene().getTotalEntityCount();

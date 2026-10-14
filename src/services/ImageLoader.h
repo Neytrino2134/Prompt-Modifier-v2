@@ -34,6 +34,7 @@ public:
     int processReadyImages(Rendering::TextureManager* textureManager, Canvas::CanvasScene* scene);
 
     size_t getPendingCount() const;
+    void setReadyCallback(std::function<void()> callback);
     ThumbnailCache& getThumbnailCache() { return m_thumbnailCache; }
 
 private:
@@ -44,6 +45,7 @@ private:
 
     std::vector<DecodedImageResult> m_readyQueue;
     std::mutex m_queueMutex;
+    std::function<void()> m_readyCallback;
     std::atomic<size_t> m_pendingLoads{0};
 };
 

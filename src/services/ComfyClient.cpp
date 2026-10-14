@@ -14,6 +14,7 @@
 #include <QUrlQuery>
 #include <QImage>
 #include <QCryptographicHash>
+#include <algorithm>
 
 namespace Services {
 namespace {
@@ -24,7 +25,14 @@ ComfyClient::ComfyClient(ComfyOptions options,QObject* parent):QObject(parent),m
     auto path=m_options.endpoint.path();if(!path.endsWith('/'))m_options.endpoint.setPath(path+'/');
     load(); m_timer.setInterval(qMax(20,m_options.pollIntervalMs));
     connect(&m_timer,&QTimer::timeout,this,[this]{for(auto it=m_jobs.begin();it!=m_jobs.end();++it)if(live(it->state))poll(it.key());});
-    m_timer.start();
+    m_timer.setObjectName("Comfy.remotePolling");
+    const auto updatePolling=[this] {
+        const bool needed=std::any_of(m_jobs.begin(),m_jobs.end(),[](const auto& job){return live(job.state);});
+        if(needed&&!m_timer.isActive())m_timer.start();
+        else if(!needed)m_timer.stop();
+    };
+    connect(this,&ComfyClient::jobChanged,this,[updatePolling](const QString&,const QString&){updatePolling();});
+    updatePolling();
 }
 void ComfyClient::request(const QString& path,const QByteArray* body,ReplyDone done) {
     QNetworkRequest req(m_options.endpoint.resolved(QUrl(path)));

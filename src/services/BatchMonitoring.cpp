@@ -3,6 +3,8 @@
 namespace Services {
 
 void BatchImageService::refresh() {
+    updatePollingTimer();
+    if(!m_timer.isActive())return;
     if (!m_options.apiKey || m_options.apiKey().isEmpty())
         return;
     QStringList ids;

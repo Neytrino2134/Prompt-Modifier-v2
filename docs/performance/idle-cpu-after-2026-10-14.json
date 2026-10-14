@@ -1,0 +1,941 @@
+{
+    "autosave_interval_minutes": 60,
+    "event_render_verification": {
+        "camera_change_presented": true,
+        "coalesced_100_invalidations_frames": 1,
+        "frames_after_return_to_idle": 0,
+        "passed": true
+    },
+    "glass_shimmer": false,
+    "logical_processors": 32,
+    "method": "Windows GetProcessTimes/GetThreadTimes, nested GUI function scopes; CPU times are scheduler-quantized. Wall time includes GPU/vsync waits. Independent thread totals include driver CPU. Mouse events invalidate the requested no-input condition.",
+    "scenarios": [
+        {
+            "counters": {
+                "event_dispatcher_about_to_block": 14,
+                "event_dispatcher_awake": 28,
+                "timer_callbacks": 10
+            },
+            "elapsed_ms": 59995.9781,
+            "functions": [
+                {
+                    "calls": 6,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "QtTimer:QObject::-1ms",
+                    "wall_inclusive_ms": 0.4126
+                },
+                {
+                    "calls": 3,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "QtTimer:QPMCache::-1ms",
+                    "wall_inclusive_ms": 0.0914
+                }
+            ],
+            "machine_percent": 0.0008138566375001727,
+            "one_core_percent": 0.026043412400005527,
+            "process_cpu_ms": 15.625,
+            "scenario": "empty_canvas",
+            "threads": [
+                {
+                    "cpu_ms": 0,
+                    "id": 440,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 608,
+                    "name": "Thread (pooled) [Qt6Core.dll+0x235b70]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 692,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 728,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 820,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 828,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 840,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 864,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 1692,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 2380,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 3624,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 3704,
+                    "name": "Thread (pooled) [Qt6Core.dll+0x235b70]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 3788,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 3844,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 4256,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 4436,
+                    "name": " [CRYPT32.dll+0x9b320]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 5728,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 5960,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 6288,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 7508,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 9452,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 9840,
+                    "name": " [ntdll.dll+0x24990]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 10608,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 10720,
+                    "name": "Thread (pooled) [Qt6Core.dll+0x235b70]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 12444,
+                    "name": " [ntdll.dll+0x24990]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 16964,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 16984,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 17912,
+                    "name": "GUI / Qt / D3D11 [PromptModifier2.exe+0x34cb34]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 20672,
+                    "name": " [ntdll.dll+0x24990]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 22604,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 23120,
+                    "name": " [ntdll.dll+0x24990]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 24104,
+                    "name": " [ntdll.dll+0x24990]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 24572,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 24684,
+                    "name": "Thread (pooled) [Qt6Core.dll+0x235b70]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 24788,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 25924,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26044,
+                    "name": "Thread (pooled) [Qt6Core.dll+0x235b70]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26232,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26388,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26488,
+                    "name": " [WINMM.dll+0xff90]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26992,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 27340,
+                    "name": " [combase.dll+0x1121e0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 27504,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 27916,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 28180,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 29304,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 29748,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30552,
+                    "name": " [ntdll.dll+0x24990]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30752,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30952,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 31152,
+                    "name": " [combase.dll+0x1121e0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 31468,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 31748,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 31944,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32104,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32144,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32224,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32272,
+                    "name": "Thread (pooled) [Qt6Core.dll+0x235b70]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32280,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32288,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32352,
+                    "name": "Thread (pooled) [Qt6Core.dll+0x235b70]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32452,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32556,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32700,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32932,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32960,
+                    "name": " [ntdll.dll+0x24990]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32996,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 15.625,
+                    "id": 33148,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0.026043412400005527
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 33212,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 33584,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 33616,
+                    "name": "Thread (pooled) [Qt6Core.dll+0x235b70]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 33620,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 33672,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 33684,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                }
+            ]
+        },
+        {
+            "counters": {
+                "event_dispatcher_about_to_block": 11,
+                "event_dispatcher_awake": 22,
+                "timer_callbacks": 11
+            },
+            "elapsed_ms": 59996.8492,
+            "functions": [
+                {
+                    "calls": 5,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "QtTimer:QObject::-1ms",
+                    "wall_inclusive_ms": 0.2451
+                },
+                {
+                    "calls": 5,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "QtTimer:QPMCache::-1ms",
+                    "wall_inclusive_ms": 0.2289
+                }
+            ],
+            "machine_percent": 0.0040692241051885104,
+            "one_core_percent": 0.13021517136603233,
+            "process_cpu_ms": 78.125,
+            "scenario": "two_stationary_nodes",
+            "threads": [
+                {
+                    "cpu_ms": 0,
+                    "id": 440,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 692,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 728,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 820,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 828,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 840,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 864,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 908,
+                    "name": "Thread (pooled) [Qt6Core.dll+0x235b70]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 1692,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 2380,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 3624,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 3788,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 3844,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 4256,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 5368,
+                    "name": "Thread (pooled) [Qt6Core.dll+0x235b70]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 5728,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 5960,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 6288,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 7120,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 7508,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 9072,
+                    "name": " [ntdll.dll+0x24990]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 9452,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 10608,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 12476,
+                    "name": " [WINMM.dll+0x2170]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 16964,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 16984,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 17912,
+                    "name": "GUI / Qt / D3D11 [PromptModifier2.exe+0x34cb34]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 22604,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 24572,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 24788,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 25924,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26112,
+                    "name": "Thread (pooled) [Qt6Core.dll+0x235b70]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26232,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26388,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26488,
+                    "name": " [WINMM.dll+0xff90]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26668,
+                    "name": "Thread (pooled) [Qt6Core.dll+0x235b70]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26992,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 27504,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 27916,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 28180,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 29304,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 29748,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30372,
+                    "name": "Thread (pooled) [Qt6Core.dll+0x235b70]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30552,
+                    "name": " [ntdll.dll+0x24990]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30752,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30952,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 31152,
+                    "name": " [combase.dll+0x1121e0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 31468,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 31748,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 31944,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32104,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32144,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32224,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32280,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32288,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32452,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32556,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32700,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32792,
+                    "name": "Thread (pooled) [Qt6Core.dll+0x235b70]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32932,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32960,
+                    "name": " [ntdll.dll+0x24990]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 32996,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 78.125,
+                    "id": 33148,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0.13021517136603233
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 33212,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 33412,
+                    "name": "Thread (pooled) [Qt6Core.dll+0x235b70]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 33584,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 33620,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 33624,
+                    "name": "Thread (pooled) [Qt6Core.dll+0x235b70]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 33672,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 33684,
+                    "name": " [nvwgf2umx.dll+0xecd8f0]",
+                    "one_core_percent": 0
+                }
+            ]
+        }
+    ],
+    "viewport_height": 994,
+    "viewport_width": 1594,
+    "warmup_seconds": 15
+}

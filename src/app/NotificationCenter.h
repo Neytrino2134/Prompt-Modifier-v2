@@ -178,6 +178,7 @@ protected:
                 card.widget->setProperty("gpuContent",QImage());
                 for(auto* button:card.widget->findChildren<QPushButton*>())button->setAttribute(Qt::WA_UnderMouse,false);
             }
+            parentWidget()->update();
         }
         if (m_gpuEnabled && object==parentWidget() && gpuVisible() &&
             (event->type()==QEvent::MouseMove || event->type()==QEvent::MouseButtonPress || event->type()==QEvent::MouseButtonRelease)) {
@@ -209,6 +210,7 @@ protected:
                 inside|=hovered;
             }
             if(event->type()==QEvent::MouseButtonRelease)m_gpuPressed.clear();
+            parentWidget()->update();
             if(inside){mouse->accept();return true;}
         }
         if (parentWidget() && (object==parentWidget() || object==parentWidget()->window())) {
@@ -218,12 +220,12 @@ protected:
             // Activation/show/state events arrive before Qt finishes updating the
             // owner flags. Check the completed state without activating this layer.
             if (event->type()==QEvent::Show || event->type()==QEvent::WindowActivate || event->type()==QEvent::WindowStateChange)
-                QTimer::singleShot(0,this,[this]{reposition();syncVisibility();});
+                QTimer::singleShot(0,this,[this]{reposition();syncVisibility();if(parentWidget())parentWidget()->update();});
         }
         if (object==QCoreApplication::instance()) {
-            if(event->type()==QEvent::ApplicationDeactivate)hide();
+            if(event->type()==QEvent::ApplicationDeactivate){hide();if(parentWidget())parentWidget()->update();}
             if(event->type()==QEvent::ApplicationActivate || event->type()==QEvent::ApplicationStateChange)
-                QTimer::singleShot(0,this,[this]{syncVisibility();});
+                QTimer::singleShot(0,this,[this]{syncVisibility();if(parentWidget())parentWidget()->update();});
         }
         return QWidget::eventFilter(object,event);
     }
@@ -272,6 +274,7 @@ private:
         connect(animation,&QVariantAnimation::valueChanged,card,[this,effect,slot,entering](const QVariant& value) {
             effect->setProgress(value.toReal(),entering);
             slot->update(); update();
+            if(parentWidget())parentWidget()->update();
         });
         connect(animation,&QVariantAnimation::finished,this,[this,slot,animation,entering] {
             animation->deleteLater();

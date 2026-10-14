@@ -17,6 +17,7 @@ public:
     ~Application() override = default;
 
     bool initialize();
+    bool notify(QObject* receiver, QEvent* event) override;
     MainWindow* mainWindow() const { return m_mainWindow.get(); }
 
     static QString getMainFontFamily();

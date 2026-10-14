@@ -15,8 +15,17 @@ BatchImageService::BatchImageService(BatchServiceOptions options, QObject *paren
     : QObject(parent), m_options(std::move(options)), m_path(m_options.storagePath) {
     load();
     connect(&m_timer, &QTimer::timeout, this, &BatchImageService::refresh);
-    m_timer.start(std::max(1, m_options.pollIntervalMs));
+    m_timer.setObjectName("Batch.remotePolling");
+    m_timer.setInterval(std::max(1, m_options.pollIntervalMs));
+    connect(this,&BatchImageService::changed,this,&BatchImageService::updatePollingTimer);
+    updatePollingTimer();
     QTimer::singleShot(0, this, &BatchImageService::refresh);
+}
+
+void BatchImageService::updatePollingTimer() {
+    const bool needed=std::any_of(m_jobs.begin(),m_jobs.end(),[](const auto& job){return !terminal(job.state);});
+    if(needed&&!m_timer.isActive())m_timer.start();
+    else if(!needed)m_timer.stop();
 }
 
 BatchImageService::~BatchImageService() {

@@ -1,3 +1,4 @@
+#include "debug/IdleCpuProfiler.h"
 #include "NodeLayout.h"
 #include "NodeLayoutFamilies.h"
 #include "../core/text/TextNodeStates.h"
@@ -8,6 +9,7 @@
 namespace Canvas {
 
 std::vector<NodeTextFieldSpec> NodeLayout::getTextFields(const NodeEntity &node) {
+    PM_CPU_SCOPE("NodeLayout::getTextFields");
     std::vector<NodeTextFieldSpec> fields;
     if (node.isCollapsed())
         return fields;

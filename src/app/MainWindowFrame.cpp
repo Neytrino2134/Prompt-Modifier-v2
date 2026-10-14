@@ -1,3 +1,4 @@
+#include "debug/IdleCpuProfiler.h"
 #include "ShortcutRegistry.h"
 #include "GenerationPanels.h"
 #include "NotificationCenter.h"
@@ -84,6 +85,7 @@ void MainWindow::toggleGenerationPanel(bool history) {
 }
 
 void MainWindow::repositionOverlayPanels() {
+    PM_CPU_SCOPE("MainWindow::repositionOverlayPanels");
     if (!m_centralContainer || !m_canvasWidget)
         return;
     int winW = m_centralContainer->width();

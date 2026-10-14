@@ -49,6 +49,7 @@ signals:
     void storageError(const QString& message);
 private:
     BatchImageService();
+    void updatePollingTimer();
     BatchImageJob* find(const QString& id);
     bool persist();
     void load();

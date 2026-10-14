@@ -1,3 +1,4 @@
+#include "debug/IdleCpuProfiler.h"
 #include "ImageRenderer.h"
 #include "NodeAppearance.h"
 #include "app/GlassAppearance.h"
@@ -10,6 +11,7 @@ void ImageRenderer::renderEntities(const Canvas::CanvasScene &scene, const Canva
                                    float viewportWidth, float viewportHeight, Canvas::EntityId hoveredNodeId,
                                    const std::string &hoveredPortId,
                                    const Canvas::CanvasTextController *textController) {
+    PM_CPU_SCOPE("ImageRenderer::renderEntities");
     ID3D11DeviceContext *ctx = m_device->getContext();
 
     Canvas::Rect visibleBounds = camera.getVisibleWorldBounds(viewportWidth, viewportHeight);

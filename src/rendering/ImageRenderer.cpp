@@ -1,3 +1,4 @@
+#include "debug/IdleCpuProfiler.h"
 #include "ImageRenderer.h"
 #include "NodeAppearance.h"
 #include "app/GlassAppearance.h"
@@ -47,6 +48,7 @@ void ImageRenderer::render(const Canvas::CanvasScene &scene, const Canvas::Canva
                            const std::string &hoveredPortId, const std::vector<SmartGuide> *smartGuides,
                            const std::vector<GlassOverlay> *glassOverlays,
                            const Canvas::CanvasTextController *textController) {
+    PM_CPU_SCOPE("ImageRenderer::render");
     if (!m_initialized || viewportWidth <= 0 || viewportHeight <= 0)
         return;
 

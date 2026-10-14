@@ -1,0 +1,1185 @@
+{
+    "autosave_interval_minutes": 60,
+    "glass_shimmer": false,
+    "logical_processors": 32,
+    "method": "Windows GetProcessTimes/GetThreadTimes, nested GUI function scopes; CPU times are scheduler-quantized. Wall time includes GPU/vsync waits. Independent thread totals include driver CPU. Mouse events invalidate the requested no-input condition.",
+    "scenarios": [
+        {
+            "counters": {
+                "event_dispatcher_awake": 9930,
+                "layout_requests": 78,
+                "presented_frames": 9901,
+                "qt_paint_events": 739785,
+                "qt_update_requests": 4965,
+                "timer_callbacks": 27315
+            },
+            "elapsed_ms": 59999.8298,
+            "functions": [
+                {
+                    "calls": 9901,
+                    "cpu_exclusive_ms": 2703.125,
+                    "cpu_inclusive_ms": 2703.125,
+                    "function": "CanvasWidget::captureGlassSurfaces",
+                    "wall_inclusive_ms": 38545.8883
+                },
+                {
+                    "calls": 9901,
+                    "cpu_exclusive_ms": 31.25,
+                    "cpu_inclusive_ms": 31.25,
+                    "function": "CanvasWidget::glassOverlaysForFrame",
+                    "wall_inclusive_ms": 338.9647
+                },
+                {
+                    "calls": 9901,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 2828.125,
+                    "function": "CanvasWidget::onRenderTick",
+                    "wall_inclusive_ms": 39424.1529
+                },
+                {
+                    "calls": 9901,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "D3D11Device::beginFrame",
+                    "wall_inclusive_ms": 23.0885
+                },
+                {
+                    "calls": 9901,
+                    "cpu_exclusive_ms": 62.5,
+                    "cpu_inclusive_ms": 62.5,
+                    "function": "D3D11Device::endFrame",
+                    "wall_inclusive_ms": 332.3826
+                },
+                {
+                    "calls": 9901,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "ImageLoader::processReadyImages",
+                    "wall_inclusive_ms": 7.4129
+                },
+                {
+                    "calls": 9901,
+                    "cpu_exclusive_ms": 31.25,
+                    "cpu_inclusive_ms": 31.25,
+                    "function": "ImageRenderer::render",
+                    "wall_inclusive_ms": 125.0574
+                },
+                {
+                    "calls": 9901,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "ImageRenderer::renderEntities",
+                    "wall_inclusive_ms": 12.9187
+                },
+                {
+                    "calls": 78,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "Qt::dispatchLayout",
+                    "wall_inclusive_ms": 2.1017
+                },
+                {
+                    "calls": 739785,
+                    "cpu_exclusive_ms": 15187.5,
+                    "cpu_inclusive_ms": 15187.5,
+                    "function": "Qt::dispatchPaint",
+                    "wall_inclusive_ms": 15267.1743
+                },
+                {
+                    "calls": 4965,
+                    "cpu_exclusive_ms": 3015.625,
+                    "cpu_inclusive_ms": 18203.125,
+                    "function": "Qt::dispatchUpdateRequest",
+                    "wall_inclusive_ms": 19927.5357
+                },
+                {
+                    "calls": 6,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "QtTimer:QObject::-1ms",
+                    "wall_inclusive_ms": 0.1893
+                },
+                {
+                    "calls": 3,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "QtTimer:QPMCache::-1ms",
+                    "wall_inclusive_ms": 0.0336
+                },
+                {
+                    "calls": 3750,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "QtTimer:QTimer::16ms",
+                    "wall_inclusive_ms": 5.3009
+                },
+                {
+                    "calls": 2,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "QtTimer:QTimer::30000ms",
+                    "wall_inclusive_ms": 0.0087
+                },
+                {
+                    "calls": 1,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "QtTimer:QTimer::60000ms",
+                    "wall_inclusive_ms": 0.0111
+                },
+                {
+                    "calls": 9901,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 2828.125,
+                    "function": "QtTimer:QTimer:Canvas.render:1ms",
+                    "wall_inclusive_ms": 39444.0651
+                },
+                {
+                    "calls": 13651,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 2828.125,
+                    "function": "QtTimer:QWindowsGuiEventDispatcher:QWindowsGuiEventDispatcher:-1ms",
+                    "wall_inclusive_ms": 39507.6822
+                }
+            ],
+            "machine_percent": 3.227548217978445,
+            "one_core_percent": 103.28154297531024,
+            "process_cpu_ms": 61968.75,
+            "scenario": "empty_canvas",
+            "threads": [
+                {
+                    "cpu_ms": 0,
+                    "id": 2304,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 140.625,
+                    "id": 2316,
+                    "name": "Thread (pooled)",
+                    "one_core_percent": 0.23437566484563593
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 3104,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 3180,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 3344,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 3820,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 4312,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 5296,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 5352,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 5456,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 5972,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 7296,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 7340,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 9052,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 9104,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 10816,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 11812,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 11868,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 11884,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 15.625,
+                    "id": 12060,
+                    "name": "",
+                    "one_core_percent": 0.026041740538403996
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 13732,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 15324,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 62.5,
+                    "id": 15596,
+                    "name": "",
+                    "one_core_percent": 0.10416696215361598
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 15736,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 16220,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 265.625,
+                    "id": 16964,
+                    "name": "",
+                    "one_core_percent": 0.4427095891528679
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 18540,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 19684,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 20536,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 22960,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 23120,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 23208,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 24084,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 24540,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 125,
+                    "id": 24684,
+                    "name": "Thread (pooled)",
+                    "one_core_percent": 0.20833392430723197
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 25144,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 25780,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 25792,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 25852,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 25960,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 156.25,
+                    "id": 26112,
+                    "name": "Thread (pooled)",
+                    "one_core_percent": 0.26041740538403996
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26448,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 218.75,
+                    "id": 26552,
+                    "name": "Thread (pooled)",
+                    "one_core_percent": 0.36458436753765594
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26668,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26688,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 140.625,
+                    "id": 26740,
+                    "name": "Thread (pooled)",
+                    "one_core_percent": 0.23437566484563593
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26920,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 27028,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 27048,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 62.5,
+                    "id": 27232,
+                    "name": "Thread (pooled)",
+                    "one_core_percent": 0.10416696215361598
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 27368,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 27512,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 27844,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 27880,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 28216,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 28792,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 29144,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 140.625,
+                    "id": 29368,
+                    "name": "Thread (pooled)",
+                    "one_core_percent": 0.23437566484563593
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 29420,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 109.375,
+                    "id": 29468,
+                    "name": "Thread (pooled)",
+                    "one_core_percent": 0.18229218376882797
+                },
+                {
+                    "cpu_ms": 39031.25,
+                    "id": 30032,
+                    "name": "",
+                    "one_core_percent": 65.05226786493317
+                },
+                {
+                    "cpu_ms": 15.625,
+                    "id": 30048,
+                    "name": "",
+                    "one_core_percent": 0.026041740538403996
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30068,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30380,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30484,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30488,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30544,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 21515.625,
+                    "id": 30552,
+                    "name": "GUI / Qt / D3D11",
+                    "one_core_percent": 35.8594767213823
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30616,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30952,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 31168,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 31232,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 31364,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 31420,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 31572,
+                    "name": "",
+                    "one_core_percent": 0
+                }
+            ]
+        },
+        {
+            "counters": {
+                "event_dispatcher_awake": 9980,
+                "layout_requests": 51,
+                "presented_frames": 9901,
+                "qt_paint_events": 743510,
+                "qt_update_requests": 4990,
+                "timer_callbacks": 27314
+            },
+            "elapsed_ms": 59990.156,
+            "functions": [
+                {
+                    "calls": 9901,
+                    "cpu_exclusive_ms": 3218.75,
+                    "cpu_inclusive_ms": 3218.75,
+                    "function": "CanvasWidget::captureGlassSurfaces",
+                    "wall_inclusive_ms": 38023.5168
+                },
+                {
+                    "calls": 9901,
+                    "cpu_exclusive_ms": 31.25,
+                    "cpu_inclusive_ms": 31.25,
+                    "function": "CanvasWidget::glassOverlaysForFrame",
+                    "wall_inclusive_ms": 339.5442
+                },
+                {
+                    "calls": 9901,
+                    "cpu_exclusive_ms": 15.625,
+                    "cpu_inclusive_ms": 3281.25,
+                    "function": "CanvasWidget::onRenderTick",
+                    "wall_inclusive_ms": 38957.2396
+                },
+                {
+                    "calls": 9901,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "D3D11Device::beginFrame",
+                    "wall_inclusive_ms": 23.7338
+                },
+                {
+                    "calls": 9901,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "D3D11Device::endFrame",
+                    "wall_inclusive_ms": 333.0092
+                },
+                {
+                    "calls": 9901,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "ImageLoader::processReadyImages",
+                    "wall_inclusive_ms": 7.4354
+                },
+                {
+                    "calls": 9901,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 15.625,
+                    "function": "ImageRenderer::render",
+                    "wall_inclusive_ms": 178.9851
+                },
+                {
+                    "calls": 9901,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 15.625,
+                    "function": "ImageRenderer::renderEntities",
+                    "wall_inclusive_ms": 89.5517
+                },
+                {
+                    "calls": 19802,
+                    "cpu_exclusive_ms": 15.625,
+                    "cpu_inclusive_ms": 15.625,
+                    "function": "NodeUiRenderer::getNodeTexture",
+                    "wall_inclusive_ms": 27.4376
+                },
+                {
+                    "calls": 51,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "Qt::dispatchLayout",
+                    "wall_inclusive_ms": 1.3487
+                },
+                {
+                    "calls": 743510,
+                    "cpu_exclusive_ms": 15281.25,
+                    "cpu_inclusive_ms": 15281.25,
+                    "function": "Qt::dispatchPaint",
+                    "wall_inclusive_ms": 15663.436
+                },
+                {
+                    "calls": 4990,
+                    "cpu_exclusive_ms": 3281.25,
+                    "cpu_inclusive_ms": 18562.5,
+                    "function": "Qt::dispatchUpdateRequest",
+                    "wall_inclusive_ms": 20366.0998
+                },
+                {
+                    "calls": 5,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "QtTimer:QObject::-1ms",
+                    "wall_inclusive_ms": 0.138
+                },
+                {
+                    "calls": 3,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "QtTimer:QPMCache::-1ms",
+                    "wall_inclusive_ms": 0.0393
+                },
+                {
+                    "calls": 3750,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "QtTimer:QTimer::16ms",
+                    "wall_inclusive_ms": 5.6959
+                },
+                {
+                    "calls": 2,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "QtTimer:QTimer::30000ms",
+                    "wall_inclusive_ms": 0.0088
+                },
+                {
+                    "calls": 1,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "QtTimer:QTimer::60000ms",
+                    "wall_inclusive_ms": 0.0071
+                },
+                {
+                    "calls": 9901,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 3281.25,
+                    "function": "QtTimer:QTimer:Canvas.render:1ms",
+                    "wall_inclusive_ms": 38977.0601
+                },
+                {
+                    "calls": 13651,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 3281.25,
+                    "function": "QtTimer:QWindowsGuiEventDispatcher:QWindowsGuiEventDispatcher:-1ms",
+                    "wall_inclusive_ms": 39041.7931
+                },
+                {
+                    "calls": 19802,
+                    "cpu_exclusive_ms": 0,
+                    "cpu_inclusive_ms": 0,
+                    "function": "computeContentHash",
+                    "wall_inclusive_ms": 14.4207
+                }
+            ],
+            "machine_percent": 3.273649075858379,
+            "one_core_percent": 104.75677042746813,
+            "process_cpu_ms": 62843.75,
+            "scenario": "two_stationary_nodes",
+            "threads": [
+                {
+                    "cpu_ms": 0,
+                    "id": 2304,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 140.625,
+                    "id": 2316,
+                    "name": "Thread (pooled)",
+                    "one_core_percent": 0.23441345943491126
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 3104,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 3180,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 3344,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 3820,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 4312,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 5296,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 5352,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 5456,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 5972,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 7296,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 7340,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 9104,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 10816,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 11812,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 11868,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 11884,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 13732,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 15324,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 15.625,
+                    "id": 15596,
+                    "name": "",
+                    "one_core_percent": 0.026045939937212364
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 15736,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 16220,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 296.875,
+                    "id": 16964,
+                    "name": "",
+                    "one_core_percent": 0.4948728588070349
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 18540,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 19684,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 20536,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 22960,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 23120,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 24084,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 24540,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 203.125,
+                    "id": 24684,
+                    "name": "Thread (pooled)",
+                    "one_core_percent": 0.33859721918376073
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 25144,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 25852,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 140.625,
+                    "id": 26112,
+                    "name": "Thread (pooled)",
+                    "one_core_percent": 0.23441345943491126
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26448,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 187.5,
+                    "id": 26552,
+                    "name": "Thread (pooled)",
+                    "one_core_percent": 0.31255127924654835
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26668,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26688,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 140.625,
+                    "id": 26740,
+                    "name": "Thread (pooled)",
+                    "one_core_percent": 0.23441345943491126
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26888,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 26920,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 27028,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 27048,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 93.75,
+                    "id": 27232,
+                    "name": "Thread (pooled)",
+                    "one_core_percent": 0.15627563962327418
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 27368,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 27512,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 27844,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 27880,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 28216,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 28792,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 29144,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 93.75,
+                    "id": 29368,
+                    "name": "Thread (pooled)",
+                    "one_core_percent": 0.15627563962327418
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 29420,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 156.25,
+                    "id": 29468,
+                    "name": "Thread (pooled)",
+                    "one_core_percent": 0.26045939937212365
+                },
+                {
+                    "cpu_ms": 38875,
+                    "id": 30032,
+                    "name": "",
+                    "one_core_percent": 64.80229856378436
+                },
+                {
+                    "cpu_ms": 31.25,
+                    "id": 30048,
+                    "name": "",
+                    "one_core_percent": 0.05209187987442473
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30068,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30380,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30484,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30488,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30540,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30544,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 22500,
+                    "id": 30552,
+                    "name": "GUI / Qt / D3D11",
+                    "one_core_percent": 37.50615350958581
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30616,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 30952,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 31168,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 31232,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 31364,
+                    "name": "",
+                    "one_core_percent": 0
+                },
+                {
+                    "cpu_ms": 0,
+                    "id": 31420,
+                    "name": "",
+                    "one_core_percent": 0
+                }
+            ]
+        }
+    ],
+    "viewport_height": 994,
+    "viewport_width": 1594,
+    "warmup_seconds": 15
+}

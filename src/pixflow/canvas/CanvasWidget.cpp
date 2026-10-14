@@ -23,7 +23,8 @@ CanvasWidget::CanvasWidget(ToolManager* toolManager, QWidget* parent)
             update();
         }
     });
-    m_marchingAntsTimer.start(50);
+    m_marchingAntsTimer.setInterval(50);
+    m_marchingAntsTimer.setObjectName("PixFlow.selectionAnimation");
 
     if (m_toolManager) {
         connect(m_toolManager, &ToolManager::activeToolChanged, this, [this]() {
@@ -119,6 +120,9 @@ void CanvasWidget::updateCursor() {
 
 void CanvasWidget::paintEvent(QPaintEvent* event) {
     Q_UNUSED(event);
+    const bool animate=isVisible()&&m_doc&&!m_doc->getSelectionMask().isEmpty();
+    if(animate&&!m_marchingAntsTimer.isActive())m_marchingAntsTimer.start();
+    else if(!animate)m_marchingAntsTimer.stop();
     QPainter painter(this);
     painter.fillRect(rect(), QColor(26, 27, 30)); // Canvas viewport dark gray
 
@@ -141,6 +145,11 @@ void CanvasWidget::paintEvent(QPaintEvent* event) {
     }
 
     painter.restore();
+}
+
+void CanvasWidget::hideEvent(QHideEvent* event) {
+    m_marchingAntsTimer.stop();
+    QWidget::hideEvent(event);
 }
 
 void CanvasWidget::mousePressEvent(QMouseEvent* event) {

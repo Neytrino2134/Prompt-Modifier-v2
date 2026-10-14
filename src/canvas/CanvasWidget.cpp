@@ -1,6 +1,8 @@
+#include "debug/IdleCpuProfiler.h"
 #include "app/GlassAppearance.h"
 #include "CanvasWidgetSupport.h"
 #include <QSettings>
+#include <QScopedValueRollback>
 #include "rendering/NodeAppearance.h"
 
 namespace UI {
@@ -64,10 +66,24 @@ CanvasWidget::CanvasWidget(QWidget *parent) : QWidget(parent) {
     m_glassAnimationTimer.start();
     m_frameTimer.start();
 
-    // Leave an event-loop turn for pointer/Qt paints; presentation follows monitor refresh.
+    // One queued frame per group of invalidations. Continuous frames are requested
+    // only by a visible time-dependent effect; Present still follows monitor refresh.
+    m_renderTimer.setObjectName("Canvas.render");
     connect(&m_renderTimer, &QTimer::timeout, this, &CanvasWidget::onRenderTick);
     m_renderTimer.setTimerType(Qt::PreciseTimer);
-    m_renderTimer.start(1);
+    m_renderTimer.setSingleShot(true);
+    m_renderTimer.setInterval(0);
+    m_idleStatsTimer.setSingleShot(true);
+    m_idleStatsTimer.setInterval(500);
+    m_idleStatsTimer.setObjectName("Canvas.idleStats");
+    connect(&m_idleStatsTimer,&QTimer::timeout,this,[this] {
+        if(m_currentFps==0.f)return;
+        m_currentFps=m_currentFrameTimeMs=m_lastWorstFrameMs=0.f;
+        emit frameStatsChanged(0.f,0.f);
+    });
+    m_imageLoader.setReadyCallback([canvas=QPointer<CanvasWidget>(this)] {
+        if(canvas)QMetaObject::invokeMethod(canvas,[canvas]{if(canvas)canvas->update();},Qt::QueuedConnection);
+    });
     registerShortcuts();
 }
 
@@ -91,6 +107,7 @@ CanvasWidget::~CanvasWidget() {
     if (!m_activeBatchPrepareNode.expired())
         Services::Batch3DExecutionService::instance().cancelBatch();
     m_renderTimer.stop();
+    m_imageLoader.setReadyCallback({});
     m_imageRenderer->cleanup();
     m_textureManager->cleanup();
     m_shaderManager->cleanup();
@@ -102,6 +119,7 @@ void CanvasWidget::showEvent(QShowEvent *event) {
     if (!m_d3dInitialized) {
         initDirect3D();
     }
+    update();
 }
 
 void CanvasWidget::initDirect3D() {
@@ -200,17 +218,21 @@ void CanvasWidget::setOrthogonalWires(bool orthogonal) {
 }
 
 void CanvasWidget::onRenderTick() {
+    PM_CPU_SCOPE("CanvasWidget::onRenderTick");
+    if(m_rendering)return;
+    QScopedValueRollback<bool> rendering(m_rendering,true);
+    m_renderTimer.stop();
     // 1. Process asynchronous image loads and upload ready textures to GPU
     m_imageLoader.processReadyImages(m_textureManager.get(), &m_scene);
 
     // Hidden windows do not render or contribute timer ticks to FPS.
     const bool active = isVisible() && !window()->isMinimized();
-    const int interval = active ? 1 : 100;
-    if (m_renderTimer.interval() != interval) m_renderTimer.setInterval(interval);
     if (!active) m_presentedFrames.reset(m_frameTimer.nsecsElapsed());
 
     // 3. Render Direct3D frame
     if (m_d3dInitialized && m_d3dDevice && active) {
+        const auto now=m_frameTimer.nsecsElapsed();
+        if(now-m_lastPresentedTime>500000000)m_presentedFrames.reset(now);
         float w = static_cast<float>(width());
         float h = static_cast<float>(height());
 
@@ -233,7 +255,13 @@ void CanvasWidget::onRenderTick() {
         captureGlassSurfaces();
         if(m_captureGpuFrameRequested) readGpuFrame();
         calculateFps(m_d3dDevice->endFrame(true));
+        if(std::any_of(glass.begin(),glass.end(),[](const auto& overlay){return overlay.shimmerStrength>0.f;}))
+            update();
     }
+}
+
+void CanvasWidget::update() {
+    if(isVisible()&&!window()->isMinimized()&&!m_renderTimer.isActive())m_renderTimer.start();
 }
 
 QImage CanvasWidget::captureGpuFrame() {
@@ -261,6 +289,7 @@ void CanvasWidget::readGpuFrame() {
 void CanvasWidget::applyGlassSurface(QWidget* surface, float cornerRadius) {
     if (!surface || surface->property("canvasGlassSurface").toBool()) return;
     surface->setProperty("canvasGlassSurface", true);
+    surface->installEventFilter(this);
     surface->setAutoFillBackground(false);
     if (qobject_cast<QMenu*>(surface)) cornerRadius = UnifiedMenuStyle::radius;
     auto* effect = new GlassSurfaceEffect(surface, cornerRadius);
@@ -282,6 +311,7 @@ void CanvasWidget::setGlassEnabled(bool enabled) {
 }
 
 void CanvasWidget::captureGlassSurfaces() {
+    PM_CPU_SCOPE("CanvasWidget::captureGlassSurfaces");
 
     QElapsedTimer cost; cost.start();
     m_glassReadbackBytes=0;
@@ -357,6 +387,7 @@ void CanvasWidget::setGlassTestPanelVisible(bool visible) {
 }
 
 std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame() {
+    PM_CPU_SCOPE("CanvasWidget::glassOverlaysForFrame");
     const float frameTime=float(m_glassAnimationTimer.elapsed()%600000)/1000.0f;
     auto overlays = m_glassOverlays;
     std::erase_if(m_glassSurfaces, [](const auto& effect) { return effect.isNull(); });
@@ -410,10 +441,23 @@ std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame() {
 
 void CanvasWidget::paintEvent(QPaintEvent *event) {
     Q_UNUSED(event);
-    // The render timer owns presentation. Qt repaint requests must not submit extra frames.
+    update();
+}
+
+bool CanvasWidget::eventFilter(QObject* watched,QEvent* event) {
+    if(watched->property("canvasGlassSurface").toBool()) {
+        switch(event->type()) {
+        case QEvent::Move:case QEvent::Resize:case QEvent::Show:case QEvent::Hide:
+            update();break;
+        default:break;
+        }
+    }
+    return QWidget::eventFilter(watched,event);
 }
 
 void CanvasWidget::calculateFps(bool presented) {
+    if(presented)Debug::IdleCpu::count("presented_frames");
+    if(presented){m_lastPresentedTime=m_frameTimer.nsecsElapsed();m_idleStatsTimer.start();}
     if (m_presentedFrames.record(m_frameTimer.nsecsElapsed(),presented)) {
         m_currentFps = m_presentedFrames.fps;
         m_currentFrameTimeMs = m_presentedFrames.averageMs;

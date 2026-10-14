@@ -1,3 +1,4 @@
+#include "debug/IdleCpuProfiler.h"
 #include "D3D11Device.h"
 #include <iostream>
 
@@ -173,6 +174,7 @@ bool D3D11Device::resize(uint32_t width, uint32_t height) {
 }
 
 void D3D11Device::beginFrame(float r, float g, float b, float a) {
+    PM_CPU_SCOPE("D3D11Device::beginFrame");
     if (!m_initialized || !m_context || !m_renderTargetView) return;
 
     // Bind Render Target
@@ -201,6 +203,7 @@ void D3D11Device::beginFrame(float r, float g, float b, float a) {
 }
 
 bool D3D11Device::endFrame(bool vsync) {
+    PM_CPU_SCOPE("D3D11Device::endFrame");
     if (!m_initialized || !m_swapChain) return false;
     // Occluded/failed presents are not displayed frames and must not count toward FPS.
     const HRESULT result = m_swapChain->Present(vsync ? 1 : 0, 0);

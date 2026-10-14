@@ -1,3 +1,4 @@
+#include "debug/IdleCpuProfiler.h"
 #include "MainWindow.h"
 #include "MainWindowUiTypes.h"
 #include "ImageEditorSettingsDialog.h"
@@ -82,6 +83,7 @@ bool MainWindow::saveSession() {
 }
 
 void MainWindow::onAutosaveTick() {
+    PM_CPU_SCOPE("MainWindow::onAutosaveTick");
     if (!saveSession()) {
         qWarning("Session autosave failed: %s", qPrintable(m_sessionError));
         if (m_appHeader)
