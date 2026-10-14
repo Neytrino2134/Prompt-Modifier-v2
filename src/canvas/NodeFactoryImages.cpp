@@ -11,13 +11,13 @@ namespace Canvas {
 std::shared_ptr<NodeEntity> NodeFactory::createImageInputNode(EntityId id, float x, float y,
                                                               const std::string &imagePath) {
     auto node =
-        std::make_shared<NodeEntity>(id, NodeKind::ImageInput, "Image Input", Rect{x, y, 480.0f, 720.0f},
+        std::make_shared<NodeEntity>(id, NodeKind::ImageInput, "Image Input", Rect{x, y, 640.0f, 860.0f},
                                      NodeEntity::getDefaultHeaderColor(NodeKind::ImageInput));
     if (!imagePath.empty()) {
         node->setImagePathA(imagePath);
         node->setProperty("image_path", imagePath);
     }
-    node->setImageInputMode(3); // MultipleGrid by default
+    node->setImageInputMode(0); // Original collection by default
     node->setGridRows(2);
     node->setGridCols(2);
     node->setCropBounds(0.0f, 0.0f, 1.0f, 1.0f);

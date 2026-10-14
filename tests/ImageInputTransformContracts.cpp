@@ -37,12 +37,36 @@ void ImageInputTransformContracts(QTemporaryDir &dir, QImage &image, const QStri
     referenceEditor->setContentText("Preserve original detail");
     Services::EditorInputs referenceInputs;
     referenceInputs.imagesA = relay.imagePaths();
-    const auto referencePlan = Services::ImageEditorPlan::build(*referenceEditor, referenceInputs, "references");
+    const auto referencePlan =
+        Services::ImageEditorPlan::build(*referenceEditor, referenceInputs, "references");
     check(referencePlan.error.isEmpty() && referencePlan.frames.size() == 50,
           "Editor failed to plan 50 referenced original frames");
     for (int index = 0; index < 50; ++index)
         check(referencePlan.frames[index].request.images == QStringList{originals[index]},
               "Editor frame planning substituted a thumbnail or wrong original");
+    references->setImageInputMode(0);
+    const auto plainBatch = Services::ImageInputService::prepare(*references, unusedRoot);
+    check(plainBatch.frames.size() == 50 && plainBatch.decodedSources == 0,
+          "Original mode dropped batch references");
+    references->setImageInputMode(1);
+    references->setCropBounds(0, 0, .5f, 1);
+    const auto croppedBatch =
+        Services::ImageInputService::prepare(*references, dir.filePath("crop-template"));
+    check(croppedBatch.error.isEmpty() && croppedBatch.frames.size() == 50 &&
+              croppedBatch.decodedSources == 50,
+          "Single Crop failed to apply one template to the whole collection");
+    for (const auto &frame : croppedBatch.frames)
+        check(QImage(frame.path).size() == QSize(16, 24), "Collection crop used preview dimensions");
+    references->setImageInputMode(3);
+    references->setImagePathA(originals[17].toStdString());
+    references->setGridRows(1);
+    references->setGridCols(2);
+    references->setCropBounds(0, 0, 1, 1);
+    const auto selectedGrid =
+        Services::ImageInputService::prepare(*references, dir.filePath("selected-grid"));
+    check(selectedGrid.frames.size() == 2 && selectedGrid.decodedSources == 1,
+          "Grid processed the collection instead of the selected source");
+    references->clearBatchFiles();
     references->setImageInputMode(0);
     references->setImagePathA(originals.first().toStdString());
     const auto singleReference = Services::ImageInputService::prepare(*references, unusedRoot);

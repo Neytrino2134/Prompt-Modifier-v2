@@ -1,4 +1,6 @@
 #include <QScopeGuard>
+#include "ImageInputLayout.h"
+#include <QImageReader>
 #include <iostream>
 #include "../serialization/SceneSerializer.h"
 #include "CanvasWidgetSupport.h"
@@ -350,6 +352,109 @@ bool CanvasWidget::verifyUndoRedoInteractions(QString *error) {
     if (!downloadError.isEmpty() || downloaded.size() != 1 ||
         QImage(downloaded.front()).size() != tiny.size())
         return fail("Asynchronous HTTP image drop failed");
+    // Five-mode Image Input: exercise native event geometry and background output preparation.
+    auto input = Canvas::NodeFactory::createImageInputNode(m_scene.generateId(), 20, 100);
+    m_scene.clear();
+    m_scene.addEntity(input);
+    QImage inputImage(120, 80, QImage::Format_RGB32);
+    inputImage.fill(Qt::red);
+    const auto inputA = importFixtures.filePath("input-a.png"),
+               inputB = importFixtures.filePath("input-b.png");
+    inputImage.save(inputA);
+    inputImage.fill(Qt::blue);
+    inputImage.save(inputB);
+    appendImageInputFiles(input, {inputA, inputB});
+    if (input->getBatchFiles().size() != 2)
+        return fail("Input did not retain all added sources");
+    QMouseEvent press(QEvent::MouseButtonPress, QPointF(0, 0), QPointF(0, 0), Qt::LeftButton, Qt::LeftButton,
+                      Qt::NoModifier);
+    auto clickInput = [&](const QRectF &r) {
+        auto p = r.center();
+        return handleImageInputBodyPress(
+            input, float(p.x()), float(p.y()), &press,
+            {float(input->getBounds().x + p.x()), float(input->getBounds().y + p.y())});
+    };
+    for (int mode = 0; mode < 5; ++mode) {
+        clickInput(Canvas::ImageInputLayout(*input).modeTab(mode));
+        if (input->getImageInputMode() != mode)
+            return fail("Input mode switch is not independently selectable");
+    }
+    auto l = Canvas::ImageInputLayout(*input);
+    clickInput(l.batchSubMode(0));
+    if (input->getBatchSubMode() != 0)
+        return fail("Batch Crop switch failed");
+    clickInput(Canvas::ImageInputLayout(*input).batchSubMode(1));
+    clickInput(Canvas::ImageInputLayout(*input).batchOption(0));
+    clickInput(Canvas::ImageInputLayout(*input).rowsPlusBtn());
+    if (!input->isIndividualGridSettings() || input->getGridRows() != 3)
+        return fail("Batch individual controls failed");
+    clickInput(Canvas::ImageInputLayout(*input).sourceThumb(1));
+    if (input->getSelectedBatchIndex() != 1 || input->getGridRows() != 2)
+        return fail("Batch selection lost per-image settings");
+    clickInput(Canvas::ImageInputLayout(*input).sourceThumb(0));
+    if (input->getGridRows() != 3)
+        return fail("Returning to a source lost its individual settings");
+    clickInput(Canvas::ImageInputLayout(*input).modeTab(2));
+    input->clearAllFrames();
+    if (!input->getFrames().empty())
+        return fail("Frames clear resurrected a default rectangle");
+    clickInput(Canvas::ImageInputLayout(*input).frameAction(0));
+    input->updateSelectedFrameGrid(2, 1);
+    l = Canvas::ImageInputLayout(*input);
+    auto fitted = QSize(120, 80).scaled(l.dropZone().size().toSize(), Qt::KeepAspectRatio);
+    QRectF imageRect(l.dropZone().center().x() - fitted.width() / 2.,
+                     l.dropZone().center().y() - fitted.height() / 2., fitted.width(), fitted.height());
+    const auto initialFrame = input->getFrameItems().front().rect;
+    const auto cropBefore =
+        QRectF(input->getCropX(), input->getCropY(), input->getCropW(), input->getCropH());
+    QPointF frameCenter(imageRect.x() + initialFrame.center().x() * imageRect.width(),
+                        imageRect.y() + initialFrame.center().y() * imageRect.height());
+    handleImageInputPreviewPress(
+        input, float(frameCenter.x()), float(frameCenter.y()), &press,
+        {float(input->getBounds().x + frameCenter.x()), float(input->getBounds().y + frameCenter.y())});
+    updateNodeResizeCropGesture(&press,
+                                {float(input->getBounds().x + frameCenter.x() + imageRect.width() * .1),
+                                 float(input->getBounds().y + frameCenter.y())});
+    m_draggingCropNodeId = 0;
+    m_draggingCropHandle = -1;
+    if (std::abs(input->getFrameItems().front().rect.x() - initialFrame.x() - .1) > .001 ||
+        input->getFrameItems().front().cols != 2 ||
+        QRectF(input->getCropX(), input->getCropY(), input->getCropW(), input->getCropH()) != cropBefore)
+        return fail("Frame drag changed global crop, lost its grid or used node-sized coordinates");
+    clickInput(Canvas::ImageInputLayout(*input).modeTab(3));
+    input->setGridRows(1);
+    input->setGridCols(2);
+    input->setCropBounds(0, 0, 1, 1);
+    clickInput(Canvas::ImageInputLayout(*input).gridModeToggle());
+    l = Canvas::ImageInputLayout(*input);
+    fitted = QSize(120, 80).scaled(l.dropZone().size().toSize(), Qt::KeepAspectRatio);
+    imageRect = QRectF(l.dropZone().center().x() - fitted.width() / 2.,
+                       l.dropZone().center().y() - fitted.height() / 2., fitted.width(), fitted.height());
+    QPointF split(imageRect.center());
+    handleImageInputPreviewPress(
+        input, float(split.x()), float(split.y()), &press,
+        {float(input->getBounds().x + split.x()), float(input->getBounds().y + split.y())});
+    updateNodeResizeCropGesture(&press, {float(input->getBounds().x + split.x() - imageRect.width() * .25),
+                                         float(input->getBounds().y + split.y())});
+    m_draggingCropNodeId = 0;
+    m_draggingCropHandle = -1;
+    const auto cuts =
+        QJsonDocument::fromJson(QByteArray::fromStdString(input->getImageInputSetting("grid_col_dividers")))
+            .array();
+    if (cuts.size() != 1 || std::abs(cuts[0].toDouble() - .25) > .001)
+        return fail("Direct grid-divider drag failed");
+    prepareImageInputAssets(input);
+    QElapsedTimer inputWait;
+    inputWait.start();
+    while (input->isGenerating() && inputWait.elapsed() < 5000) {
+        QCoreApplication::processEvents();
+        QThread::msleep(1);
+    }
+    if (input->getGeneratedSlicePaths().size() != 3 ||
+        QImage(QString::fromStdString(input->getGeneratedSlicePaths()[1])).width() != 30)
+        return fail("Input worker did not prepare original plus actual custom-grid outputs");
+    std::cout << "PASS Image Input five modes, collection, per-file settings, frame and divider drag, "
+                 "asynchronous originals\n";
     return true;
 }
 

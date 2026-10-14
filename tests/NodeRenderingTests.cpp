@@ -1,4 +1,5 @@
 #include "canvas/ImageOutputLayout.h"
+#include "canvas/ImageInputLayout.h"
 #include "canvas/TextInputLayout.h"
 #include "canvas/ImageEditorLayout.h"
 #include "canvas/NodeLayout.h"
@@ -278,8 +279,7 @@ void testOriginalImageLayers() {
     // getTextureResource above touched it in frame 2: wait one more frame.
     textures.setCurrentFrame(4);
     textures.trimOriginalImageCache(0);
-    check(textures.getTextureResource(sharedKey) == nullptr &&
-              textures.getLoadedTextureCount() == 64,
+    check(textures.getTextureResource(sharedKey) == nullptr && textures.getLoadedTextureCount() == 64,
           "Original cache failed to evict an inactive image or removed UI cards");
     check(renderer.getNodeTexture(group.front(), &textures, false, false) != nullptr &&
               textures.getTextureResource(sharedKey) != nullptr,
@@ -382,10 +382,13 @@ QJsonObject renderCases(const QString &outputDirectory) {
     input->setBatchFiles({imagePath.toStdString(), imagePath.toStdString()});
     input->setCropBounds(0.1f, 0.15f, 0.7f, 0.65f);
     input->setFrames({QRectF(0, 0, 0.5, 1), QRectF(0.5, 0, 0.5, 1)});
-    for (int mode = 0; mode < 4; ++mode) {
+    for (int mode = 0; mode < 5; ++mode) {
         input->setImageInputMode(mode);
         record(QString("image-input-mode-%1").arg(mode), *input, true, true);
     }
+    input->setImageInputMode(4);
+    input->setBatchSubMode(0);
+    record("image-input-batch-crop", *input, true, true);
     auto editor = Canvas::NodeFactory::createImageEditorNode(101, 0, 0);
     std::vector<std::string> frames(15, imagePath.toStdString());
     frames[3].clear();
@@ -481,6 +484,24 @@ int main(int argc, char **argv) {
         testImageOutputInteractionLayout();
         testImageEditorLayout();
         testOriginalImageLayers();
+        for (float width : {600.f, 640.f, 1000.f}) {
+            auto input = Canvas::NodeFactory::createImageInputNode(987, 0, 0);
+            input->setSize(width, 860);
+            for (int mode = 0; mode < 5; ++mode) {
+                input->setImageInputMode(mode);
+                const Canvas::ImageInputLayout layout(*input);
+                for (int tab = 0; tab < 5; ++tab)
+                    check(layout.controlAt(layout.modeTab(tab).center(), mode) == tab,
+                          "Five mode tabs do not have independent hit targets");
+                check(layout.dropZone().bottom() < layout.sourcePanel().top(),
+                      "Input settings or preview overlap its attachment strip");
+                check(layout.sourcePanel().bottom() < layout.assetSetPanel().top(),
+                      "Attachment strip overlaps output options");
+                check(layout.controlAt(layout.sourceAction(0).center(), mode) ==
+                          Canvas::ImageInputLayout::AddImages,
+                      "Add Images hover and click geometry disagree");
+            }
+        }
         {
             Canvas::NodeEntity node(5100, Canvas::NodeKind::Note, "Resize grip", {0, 0, 360, 260});
             Rendering::NodeUiRenderer renderer;

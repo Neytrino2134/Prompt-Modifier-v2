@@ -57,6 +57,8 @@ std::vector<NodeTextFieldSpec> NodeLayout::getTextFields(const NodeEntity &node)
         Layout::appendGeminiChatFields(context);
         break;
     case NodeKind::ImageInput:
+        Layout::appendImageInputFields(context);
+        break;
     case NodeKind::ImageViewer:
     case NodeKind::MediaViewer:
     case NodeKind::ComfyWorkflow:

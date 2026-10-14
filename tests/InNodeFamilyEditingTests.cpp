@@ -12,6 +12,20 @@
 #include "core/sequence/SequenceNodeStates.h"
 
 void testGeminiChatEditorAndState() {
+    {
+        Canvas::CanvasScene inputScene;
+        auto input = Canvas::NodeFactory::createImageInputNode(500, 0, 0);
+        input->setContentText("Keep node content");
+        inputScene.addEntity(input);
+        Canvas::CanvasTextController inlineName;
+        assert(inlineName.startEditing(inputScene, 500, "asset_name"));
+        inlineName.selectAll();
+        QKeyEvent rename(QEvent::KeyPress, Qt::Key_A, Qt::NoModifier, "Asset_Flat");
+        inlineName.handleKeyPress(inputScene, &rename);
+        inlineName.finishEditing(inputScene);
+        assert(input->getAssetName() == "Asset_Flat");
+        assert(input->getContentText() == "Keep node content");
+    }
     std::cout << "[Test] testGeminiChatEditorAndState..." << std::endl;
     Canvas::CanvasScene scene;
     auto chatNode = Canvas::NodeFactory::createGeminiChatNode(42, 100.0f, 100.0f);

@@ -18,6 +18,8 @@ std::vector<NodeEntity::FrameItem> NodeEntity::getFrameItems() const {
         items.push_back(def);
         return items;
     }
+    if (jsonStr == "[]")
+        return items;
     auto doc = QJsonDocument::fromJson(QByteArray::fromStdString(jsonStr));
     if (doc.isArray()) {
         int idx = 1;
@@ -122,7 +124,7 @@ void NodeEntity::addFrame(const QRectF &r) {
 
 void NodeEntity::deleteSelectedFrame() {
     auto items = getFrameItems();
-    if (items.size() <= 1)
+    if (items.empty())
         return;
     if (m_selectedFrameIndex >= 0 && m_selectedFrameIndex < static_cast<int>(items.size())) {
         items.erase(items.begin() + m_selectedFrameIndex);
@@ -149,13 +151,8 @@ void NodeEntity::duplicateSelectedFrame() {
 }
 
 void NodeEntity::clearAllFrames() {
-    std::vector<FrameItem> single;
-    FrameItem def;
-    def.rect = QRectF(0.1, 0.1, 0.8, 0.8);
-    def.name = "frame_1";
-    single.push_back(def);
-    setFrameItems(single);
-    m_selectedFrameIndex = 0;
+    setFrameItems({});
+    m_selectedFrameIndex = -1;
     markDirty();
 }
 

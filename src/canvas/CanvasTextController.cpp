@@ -73,6 +73,8 @@ bool CanvasTextController::startEditing(CanvasScene &scene, EntityId nodeId, con
     } else if (fieldKey == "style") {
         auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
         initialText = QString::fromStdString(state.style);
+    } else if (fieldKey == "asset_name") {
+        initialText = QString::fromStdString(node->getAssetName());
     } else if (fieldKey == "content") {
         if (node->getKind() == NodeKind::PromptProcessor) {
             auto state = Core::Text::PromptProcessorNodeState::fromNode(*node);

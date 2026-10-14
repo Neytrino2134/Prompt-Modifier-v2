@@ -95,25 +95,35 @@
             "sha256": "da36f649611346fdf9350f35f76085b70a957f67e2fb9eba3ee3aacf180b59b9",
             "width": 1360
         },
+        "image-input-batch-crop": {
+            "height": 3440,
+            "sha256": "4ffeaebcd1847cf1dc50eba4433c8ab520bda3a787c78c8791ab4dbe221080ca",
+            "width": 2560
+        },
         "image-input-mode-0": {
-            "height": 2880,
-            "sha256": "0ae355ac37a7792d5a8488b1eff204911ae8fbc4a2328c8adf3bf2a896bdf858",
-            "width": 1920
+            "height": 3440,
+            "sha256": "42af35f8bb7811f7998963195406b3cc32b0e407c82476ecf2fd9bfdf66ce1e2",
+            "width": 2560
         },
         "image-input-mode-1": {
-            "height": 2880,
-            "sha256": "84e1441a4a86cd6e64e291cc72ff3111e7426679797a2840e892834261679091",
-            "width": 1920
+            "height": 3440,
+            "sha256": "bfe57976606e35c8da440d2aa3c72eb06cbf09bce1addcda5a7c9af20e563557",
+            "width": 2560
         },
         "image-input-mode-2": {
-            "height": 2880,
-            "sha256": "c04a9ffc551afdd1aa387a3a9424b9adcf525973991694c3c5a326bc06c548f4",
-            "width": 1920
+            "height": 3440,
+            "sha256": "d7a3d8f6b3e99a0e998fa2fdc851fdc724bbdde20ab33e7dc90bd04bf2700539",
+            "width": 2560
         },
         "image-input-mode-3": {
-            "height": 2880,
-            "sha256": "dfd7e72e99aacf2836f7ca7bd553e2f3cb89ad1d938a676aee0eefd1c6359b09",
-            "width": 1920
+            "height": 3440,
+            "sha256": "06b4e22a2890519771a4054abd071cbfa8d6c275ebad1bb2374c0988a0b11db6",
+            "width": 2560
+        },
+        "image-input-mode-4": {
+            "height": 3440,
+            "sha256": "a9369222aee735dad03e4dc8e99264d9a6d0432a6d0b532591b4a8ea22826e21",
+            "width": 2560
         },
         "image-preview-2": {
             "height": 1040,
@@ -142,18 +152,18 @@
         },
         "kind-01-collapsed": {
             "height": 384,
-            "sha256": "6dcf71cf6551dd2659e1f6e9b82490aae5adedb2718283b15c7b55e853ea6ca7",
-            "width": 1920
+            "sha256": "d7168a215e4f82c45d921dfe71fb2ae1fea26afa543eaab86afbc0ec998ceee2",
+            "width": 2560
         },
         "kind-01-default": {
-            "height": 2880,
-            "sha256": "a9ff11ac9c577857eba6050fffd5f75f77d9ae05eee48ffff31cc314b4195a9d",
-            "width": 1920
+            "height": 3440,
+            "sha256": "e71bdac7233512bf6aa261b45e0719e0816cdf54041b8f7bfdff0e84d5a29441",
+            "width": 2560
         },
         "kind-01-selected": {
-            "height": 2880,
-            "sha256": "fbd44a0a3ca1118f7ff317db5e9c3979f147bef967aab87758c99078538a40d0",
-            "width": 1920
+            "height": 3440,
+            "sha256": "5f1579ca7485225d5f7f9761efcfb71068188b2267321cbf3eb6f892a073ccdd",
+            "width": 2560
         },
         "kind-02-collapsed": {
             "height": 384,

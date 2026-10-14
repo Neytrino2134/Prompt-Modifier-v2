@@ -1,10 +1,21 @@
 #include "ImageOutputLayout.h"
+#include "ImageInputLayout.h"
 #include "ImageEditorLayout.h"
 #include "NodeLayoutFamilies.h"
 #include "core/text/TextNodeStates.h"
 #include <algorithm>
 
 namespace Canvas::Layout {
+
+void appendImageInputFields(const Context &context) {
+    NodeTextFieldSpec spec;
+    spec.fieldKey = "asset_name";
+    spec.bounds = ImageInputLayout(context.node).assetNameInputBox();
+    spec.font = makeNodeFont(8.0f, QFont::DemiBold);
+    spec.multiline = false;
+    spec.placeholder = "Asset name";
+    context.fields.push_back(spec);
+}
 
 void appendImageEditorFields(const Context &context) {
     const auto &node = context.node;

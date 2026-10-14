@@ -1,80 +1,42 @@
 #include "ImageInputPaintSupport.h"
 namespace Rendering::Nodes {
-void paintImageInputModes(const ImageInputPaintContext &state) {
-    auto &p = state.p;
-    const auto &node = state.node;
-    const auto &layout = state.layout;
-    const int curMode = state.curMode;
-    // ==========================================
-    // 1. TOP MODE TABS (4 Large Prominent Cards)
-    // ==========================================
-    // 0: Single Image, 1: Multiple Frames, 2: Multiple Grid, 3: Batch
-    int activeTabIndex = Canvas::ImageInputLayout::modeToTabIndex(curMode);
-    struct TabDef {
-        QString title;
-        int iconType; // 0: single, 1: frames, 2: grid, 3: batch
-    };
-    std::vector<TabDef> tabDefs = {
-        {"Single Image", 0}, {"Multiple Frames", 1}, {"Multiple Grid", 2}, {"Batch", 3}};
-
-    for (int i = 0; i < 4; ++i) {
-        QRectF tRect = layout.modeTab(i);
-        bool isActive = (i == activeTabIndex);
-        bool isHover = (node.getHoveredEditorControl() == i);
-
-        p.setPen(isActive ? QPen(QColor(14, 165, 233), 1.5) : QPen(QColor(30, 41, 59), 1.0));
-        p.setBrush(isActive ? QColor(14, 116, 144, 80) : isHover ? QColor(24, 36, 52) : QColor(15, 23, 42));
-        p.drawRoundedRect(tRect, 7.0, 7.0);
-
-        // Tab Vector Icon
-        QPointF c = tRect.center();
-        float iconY = tRect.top() + 16.0f * layout.scale;
+void paintImageInputModes(const ImageInputPaintContext &s) {
+    static const QStringList titles{"Original", "Single Crop", "Multiple Frames", "Multiple Grid", "Batch"};
+    auto &p = s.p;
+    for (int i = 0; i < 5; ++i) {
+        auto r = s.layout.modeTab(i);
+        bool active = s.curMode == i;
+        s.button(r, "", i, active);
         p.save();
-        p.setPen(QPen(isActive  ? QColor(0, 210, 255)
-                      : isHover ? QColor(226, 232, 240)
-                                : QColor(148, 163, 184),
-                      1.4));
+        p.setPen(QPen(active ? QColor(255, 255, 255) : QColor(133, 177, 198), 1.6));
         p.setBrush(Qt::NoBrush);
-
-        if (tabDefs[i].iconType == 0) {
-            // Single image
-            p.drawRoundedRect(QRectF(c.x() - 9, iconY - 7, 18, 14), 2.0, 2.0);
-            p.drawEllipse(QPointF(c.x() - 4, iconY - 2), 2, 2);
-            QPainterPath mtn;
-            mtn.moveTo(c.x() - 7, iconY + 5);
-            mtn.lineTo(c.x() - 1, iconY);
-            mtn.lineTo(c.x() + 4, iconY + 5);
-            p.drawPath(mtn);
-        } else if (tabDefs[i].iconType == 1) {
-            // Multiple frames (overlapping squares)
-            p.drawRoundedRect(QRectF(c.x() - 9, iconY - 7, 12, 10), 1.5, 1.5);
-            p.drawRoundedRect(QRectF(c.x() - 3, iconY - 3, 12, 10), 1.5, 1.5);
-        } else if (tabDefs[i].iconType == 2) {
-            // Multiple grid (2x2 grid)
-            QRectF gr(c.x() - 8, iconY - 7, 16, 14);
-            p.drawRoundedRect(gr, 2.0, 2.0);
-            p.drawLine(QPointF(gr.center().x(), gr.top()), QPointF(gr.center().x(), gr.bottom()));
-            p.drawLine(QPointF(gr.left(), gr.center().y()), QPointF(gr.right(), gr.center().y()));
+        auto c = QPointF(r.center().x(), r.top() + 14 * s.layout.scale);
+        QRectF box(c.x() - 8, c.y() - 6, 16, 12);
+        if (i == 1) {
+            p.drawLine(box.topLeft(), box.bottomLeft());
+            p.drawLine(box.bottomLeft(), box.bottomRight());
+            p.drawLine(box.topRight(), box.bottomRight());
+            p.drawLine(box.topLeft(), box.topRight());
+            p.drawLine(QPointF(box.left() - 3, box.top() + 3), QPointF(box.right() + 3, box.top() + 3));
+        } else if (i == 2) {
+            p.drawRect(box.translated(-3, -2));
+            p.drawRect(box.translated(3, 2));
+        } else if (i == 3) {
+            p.drawRect(box);
+            p.drawLine(QPointF(c.x(), box.top()), QPointF(c.x(), box.bottom()));
+            p.drawLine(QPointF(box.left(), c.y()), QPointF(box.right(), c.y()));
+        } else if (i == 4) {
+            p.drawRect(box);
+            p.drawLine(QPointF(box.left(), box.top() - 3), QPointF(c.x(), box.top() - 3));
         } else {
-            // Batch (folder icon)
-            QPainterPath fld;
-            fld.moveTo(c.x() - 8, iconY - 5);
-            fld.lineTo(c.x() - 3, iconY - 5);
-            fld.lineTo(c.x() - 1, iconY - 3);
-            fld.lineTo(c.x() + 8, iconY - 3);
-            fld.lineTo(c.x() + 8, iconY + 6);
-            fld.lineTo(c.x() - 8, iconY + 6);
-            fld.closeSubpath();
-            p.drawPath(fld);
+            p.drawRect(box);
+            p.drawEllipse(QPointF(c.x() - 3, c.y() - 2), 1.5, 1.5);
+            p.drawLine(QPointF(box.left() + 2, box.bottom() - 2), QPointF(c.x() + 2, c.y()));
         }
         p.restore();
-
-        // Label
-        p.setFont(makeNodeFont(7.0f * layout.scale, isActive ? QFont::Bold : QFont::DemiBold));
-        p.setPen(isActive ? QColor(255, 255, 255) : QColor(148, 163, 184));
-        QRectF txtRect(tRect.left() + 2, tRect.bottom() - 20.0f * layout.scale, tRect.width() - 4,
-                       16.0f * layout.scale);
-        p.drawText(txtRect, Qt::AlignCenter, tabDefs[i].title);
+        p.setPen(active ? Qt::white : QColor(172, 194, 212));
+        p.setFont(makeNodeFont(7.5f * s.layout.scale, QFont::DemiBold));
+        p.drawText(r.adjusted(1, 26 * s.layout.scale, -1, -3), Qt::AlignCenter, titles[i]);
     }
 }
 } // namespace Rendering::Nodes

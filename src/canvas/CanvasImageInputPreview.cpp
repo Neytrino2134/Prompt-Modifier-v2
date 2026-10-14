@@ -1,197 +1,97 @@
 #include "CanvasWidgetSupport.h"
 #include "ImageInputLayout.h"
-
+#include <QImageReader>
 namespace UI {
-
-bool CanvasWidget::handleImageInputPreviewPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode,
-                                                float localX, float localY, QMouseEvent *event,
-                                                const Canvas::Point2D &worldPos) {
-    Canvas::ImageInputLayout layout(*hitNode);
-    const int curMode = hitNode->getImageInputMode();
-    const QPointF pt(localX, localY);
-    // 5. Central Image Box & Interactive Live Crop Dragging
-    QRectF dropZone = layout.dropZone();
-
-    // Check Floating action pill at bottom-right
-    float pillX = dropZone.right() - 94.0f;
-    float pillY = dropZone.bottom() - 26.0f;
-    if (localX >= pillX && localX <= pillX + 86.0f && localY >= pillY && localY <= pillY + 20.0f) {
-        float relPx = localX - pillX;
-        if (relPx < 21) {
-            std::string imgP = hitNode->getImagePathA();
-            if (!imgP.empty()) {
-                QImage img(QString::fromStdString(imgP));
-                if (!img.isNull())
-                    QApplication::clipboard()->setImage(img);
-                emit statusMessageChanged("Image copied to clipboard");
-            }
-        } else if (relPx < 42) {
-            openImageEditorForNode(hitNode);
-        } else if (relPx < 63) {
-            emit statusMessageChanged("AI Image Analysis started...");
-        } else {
-            hitNode->setSlicesDrawerExpanded(!hitNode->isSlicesDrawerExpanded());
-            hitNode->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-            update();
-        }
+bool CanvasWidget::handleImageInputPreviewPress(const std::shared_ptr<Canvas::NodeEntity> &n, float x,
+                                                float y, QMouseEvent *event, const Canvas::Point2D &world) {
+    Canvas::ImageInputLayout l(*n);
+    QPointF point(x, y);
+    if (!l.dropZone().contains(point))
+        return false;
+    QImageReader reader(QString::fromStdString(n->getImagePathA()));
+    auto size = reader.size();
+    if (!size.isValid())
+        return true;
+    auto fitted = size.scaled(l.dropZone().size().toSize(), Qt::KeepAspectRatio);
+    QRectF image(l.dropZone().center().x() - fitted.width() / 2.,
+                 l.dropZone().center().y() - fitted.height() / 2., fitted.width(), fitted.height());
+    if (!image.contains(point))
+        return true;
+    if (n->getImageInputMode() == 0) {
+        n->setProperty("input_drag_path", n->getImagePathA());
+        m_dragImageCandidateNodeId = n->getId();
+        m_dragImageStartPos = event->pos();
         return true;
     }
-
-    // If no image loaded yet -> click to browse image file
-    std::string imgPath = hitNode->getImagePathA();
-    if (imgPath.empty() || !QFile::exists(QString::fromStdString(imgPath))) {
-        if (dropZone.contains(localX, localY)) {
-            QString selFile = QFileDialog::getOpenFileName(
-                this, "Select Image",
-                Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
-                "Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif)");
-            if (!selFile.isEmpty()) {
-                hitNode->setImagePathA(selFile.toStdString());
-                hitNode->setTitle(QFileInfo(selFile).fileName().toStdString());
-                hitNode->markDirty();
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                m_imageLoader.queueLoad(hitNode->getId(), selFile.toStdString(), true);
+    auto start = [&](int handle, const QRectF &bounds) {
+        m_draggingCropNodeId = n->getId();
+        m_draggingCropHandle = handle;
+        m_cropDragStartWorldPos = world;
+        m_cropInitialBounds = bounds;
+        m_cropImageRect = image;
+        return true;
+    };
+    auto handleAt = [&](const QRectF &r) {
+        auto view = QRectF(image.x() + r.x() * image.width(), image.y() + r.y() * image.height(),
+                           r.width() * image.width(), r.height() * image.height());
+        const QPointF anchors[]{view.topLeft(),
+                                view.topRight(),
+                                view.bottomRight(),
+                                view.bottomLeft(),
+                                {view.center().x(), view.top()},
+                                {view.center().x(), view.bottom()},
+                                {view.left(), view.center().y()},
+                                {view.right(), view.center().y()}};
+        for (int i = 0; i < 8; ++i)
+            if (std::abs(x - anchors[i].x()) < 10 && std::abs(y - anchors[i].y()) < 10)
+                return i;
+        return view.contains(point) ? 8 : -1;
+    };
+    if (l.effectiveMode == 3 && n->isCustomDividersEnabled()) {
+        for (int axis = 0; axis < 2; ++axis) {
+            auto cuts = QJsonDocument::fromJson(QByteArray::fromStdString(n->getImageInputSetting(
+                                                    axis ? "grid_row_dividers" : "grid_col_dividers", "[]")))
+                            .array();
+            auto crop = QRectF(n->getCropX(), n->getCropY(), n->getCropW(), n->getCropH());
+            double norm = axis ? (y - image.y()) / image.height() : (x - image.x()) / image.width();
+            double orth = axis ? (x - image.x()) / image.width() : (y - image.y()) / image.height();
+            if (orth < (axis ? crop.left() : crop.top()) || orth > (axis ? crop.right() : crop.bottom()))
+                continue;
+            for (int i = 0; i < cuts.size(); ++i) {
+                double position =
+                    (axis ? crop.y() : crop.x()) + cuts[i].toDouble() * (axis ? crop.height() : crop.width());
+                if (std::abs(norm - position) * (axis ? image.height() : image.width()) < 7)
+                    return start((axis ? 200 : 100) + i, crop);
+            }
+        }
+    }
+    if (l.effectiveMode == 2) {
+        const auto frames = n->getFrames();
+        int selected = n->getSelectedFrameIndex();
+        if (selected >= 0 && selected < int(frames.size())) {
+            int h = handleAt(frames[selected]);
+            if (h >= 0)
+                return start(h, frames[selected]);
+        }
+        for (int i = int(frames.size()) - 1; i >= 0; --i) {
+            if (handleAt(frames[i]) >= 0) {
+                n->setSelectedFrameIndex(i);
                 update();
-                emit statusMessageChanged(QString("Loaded image: %1").arg(QFileInfo(selFile).fileName()));
-            }
-            return true;
-        }
-    }
-
-    // Interactive Live Crop Dragging / Frame Selection hit test
-    if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
-        QImage imgFile(QString::fromStdString(imgPath));
-        if (!imgFile.isNull()) {
-            QImage scaled =
-                imgFile.scaled(dropZone.size().toSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-            QRectF tr(dropZone.x() + (dropZone.width() - scaled.width()) * 0.5f,
-                      dropZone.y() + (dropZone.height() - scaled.height()) * 0.5f, scaled.width(),
-                      scaled.height());
-
-            if (curMode == 2) {
-                auto frames = hitNode->getFrames();
-                int sIdx = hitNode->getSelectedFrameIndex();
-                const float handleDist = 12.0f;
-
-                // Check handles of selected frame first
-                if (sIdx >= 0 && sIdx < static_cast<int>(frames.size())) {
-                    QRectF curF = frames[sIdx];
-                    float cx = tr.x() + curF.x() * tr.width();
-                    float cy = tr.y() + curF.y() * tr.height();
-                    float cw = curF.width() * tr.width();
-                    float ch = curF.height() * tr.height();
-                    int handle = -1;
-                    if (std::abs(localX - cx) <= handleDist && std::abs(localY - cy) <= handleDist)
-                        handle = 0;
-                    else if (std::abs(localX - (cx + cw)) <= handleDist &&
-                             std::abs(localY - cy) <= handleDist)
-                        handle = 1;
-                    else if (std::abs(localX - (cx + cw)) <= handleDist &&
-                             std::abs(localY - (cy + ch)) <= handleDist)
-                        handle = 2;
-                    else if (std::abs(localX - cx) <= handleDist &&
-                             std::abs(localY - (cy + ch)) <= handleDist)
-                        handle = 3;
-                    else if (std::abs(localY - cy) <= handleDist && localX >= cx && localX <= cx + cw)
-                        handle = 4;
-                    else if (std::abs(localY - (cy + ch)) <= handleDist && localX >= cx && localX <= cx + cw)
-                        handle = 5;
-                    else if (std::abs(localX - cx) <= handleDist && localY >= cy && localY <= cy + ch)
-                        handle = 6;
-                    else if (std::abs(localX - (cx + cw)) <= handleDist && localY >= cy && localY <= cy + ch)
-                        handle = 7;
-                    else if (localX >= cx && localX <= cx + cw && localY >= cy && localY <= cy + ch)
-                        handle = 8;
-
-                    if (handle >= 0) {
-                        m_draggingCropNodeId = hitNode->getId();
-                        m_draggingCropHandle = handle;
-                        m_cropDragStartWorldPos = worldPos;
-                        m_cropInitialBounds = curF;
-                        return true;
-                    }
-                }
-
-                // Check click to select another frame
-                for (size_t i = 0; i < frames.size(); ++i) {
-                    QRectF curF = frames[i];
-                    float fx = tr.x() + curF.x() * tr.width();
-                    float fy = tr.y() + curF.y() * tr.height();
-                    float fw = curF.width() * tr.width();
-                    float fh = curF.height() * tr.height();
-                    if (localX >= fx && localX <= fx + fw && localY >= fy && localY <= fy + fh) {
-                        hitNode->setSelectedFrameIndex(static_cast<int>(i));
-                        m_draggingCropNodeId = hitNode->getId();
-                        m_draggingCropHandle = 8; // Move
-                        m_cropDragStartWorldPos = worldPos;
-                        m_cropInitialBounds = curF;
-                        hitNode->markDirty();
-                        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                        update();
-                        return true;
-                    }
-                }
-            } else {
-                if (curMode == 3) {
-                    const auto cells = hitNode->computeGridSliceRects();
-                    for (size_t i = 0; i < cells.size(); ++i) {
-                        const auto &cell = cells[i].first;
-                        QRectF sc(tr.x() + cell.x() * tr.width(), tr.y() + cell.y() * tr.height(),
-                                  cell.width() * tr.width(), cell.height() * tr.height());
-                        QRectF badge(sc.left() + 4, sc.top() + 4, 24, 16);
-                        if (badge.contains(localX, localY) ||
-                            ((event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) &&
-                             sc.contains(localX, localY))) {
-                            hitNode->toggleGridCellSelected(static_cast<int>(i));
-                            hitNode->markDirty();
-                            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                            update();
-                            emit statusMessageChanged(QString("Toggled cell #%1 selection").arg(i + 1));
-                            return true;
-                        }
-                    }
-                }
-                float cx = tr.x() + hitNode->getCropX() * tr.width();
-                float cy = tr.y() + hitNode->getCropY() * tr.height();
-                float cw = hitNode->getCropW() * tr.width();
-                float ch = hitNode->getCropH() * tr.height();
-
-                const float handleDist = 12.0f;
-                int handle = -1;
-                if (std::abs(localX - cx) <= handleDist && std::abs(localY - cy) <= handleDist)
-                    handle = 0;
-                else if (std::abs(localX - (cx + cw)) <= handleDist && std::abs(localY - cy) <= handleDist)
-                    handle = 1;
-                else if (std::abs(localX - (cx + cw)) <= handleDist &&
-                         std::abs(localY - (cy + ch)) <= handleDist)
-                    handle = 2;
-                else if (std::abs(localX - cx) <= handleDist && std::abs(localY - (cy + ch)) <= handleDist)
-                    handle = 3;
-                else if (std::abs(localY - cy) <= handleDist && localX >= cx && localX <= cx + cw)
-                    handle = 4;
-                else if (std::abs(localY - (cy + ch)) <= handleDist && localX >= cx && localX <= cx + cw)
-                    handle = 5;
-                else if (std::abs(localX - cx) <= handleDist && localY >= cy && localY <= cy + ch)
-                    handle = 6;
-                else if (std::abs(localX - (cx + cw)) <= handleDist && localY >= cy && localY <= cy + ch)
-                    handle = 7;
-                else if (localX >= cx && localX <= cx + cw && localY >= cy && localY <= cy + ch)
-                    handle = 8;
-
-                if (handle >= 0) {
-                    m_draggingCropNodeId = hitNode->getId();
-                    m_draggingCropHandle = handle;
-                    m_cropDragStartWorldPos = worldPos;
-                    m_cropInitialBounds = QRectF(hitNode->getCropX(), hitNode->getCropY(),
-                                                 hitNode->getCropW(), hitNode->getCropH());
-                    return true;
-                }
+                return start(8, frames[i]);
             }
         }
+        // Draw a new frame from an empty part of the source image.
+        double nx = std::clamp((x - image.x()) / image.width(), 0., .95);
+        double ny = std::clamp((y - image.y()) / image.height(), 0., .95);
+        QRectF frame(nx, ny, .05, .05);
+        n->addFrame(frame);
+        update();
+        return start(2, frame);
     }
-
-    return false;
+    const QRectF bounds(n->getCropX(), n->getCropY(), n->getCropW(), n->getCropH());
+    int h = handleAt(bounds);
+    if (h >= 0)
+        return start(h, bounds);
+    return true;
 }
-
 } // namespace UI

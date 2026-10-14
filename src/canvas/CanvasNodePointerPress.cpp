@@ -12,6 +12,10 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
 
     if (handleNodeHeaderPress(hitNode, localX, localY, event, worldPos))
         return true;
+    // Image Input owns its preview gestures and attachment/result drags. The generic
+    // image drag candidate must not intercept crop/frame/divider gestures.
+    if (hitNode->getKind() == Canvas::NodeKind::ImageInput)
+        return handleImageInputBodyPress(hitNode, localX, localY, event, worldPos);
     // 2. Node Body Interactions (localY > hdrH)
     // Check floating image action pill buttons
     const int imageAction =

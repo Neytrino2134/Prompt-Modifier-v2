@@ -133,6 +133,10 @@ class CanvasWidget : public QWidget {
     void showQualityMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
     void showFormatMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
     void expandImageOutputRatio(const std::shared_ptr<Canvas::NodeEntity> &node, const QString &targetRatio);
+    void appendImageInputFiles(const std::shared_ptr<Canvas::NodeEntity>& node, const QStringList& files);
+    void pasteImageInputFiles(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void scheduleImageInputPreview(const std::shared_ptr<Canvas::NodeEntity>& node);
+    void prepareImageInputAssets(const std::shared_ptr<Canvas::NodeEntity>& node, int action = 0, int modeOverride = -1);
     void sendImageInputToNote(const std::shared_ptr<Canvas::NodeEntity> &node, int mode);
     void sendImageInputSingleCropToNote(const std::shared_ptr<Canvas::NodeEntity> &node);
     void sendImageInputFramesToNote(const std::shared_ptr<Canvas::NodeEntity> &node);
@@ -344,6 +348,7 @@ class CanvasWidget : public QWidget {
     Canvas::EntityId m_draggingCropNodeId{0};
     int m_draggingCropHandle{-1};
     Canvas::Point2D m_cropDragStartWorldPos{0.0f, 0.0f};
+    QRectF m_cropImageRect;
     QRectF m_cropInitialBounds{0.0f, 0.0f, 1.0f, 1.0f};
 
     // 3D Viewport Orbiting

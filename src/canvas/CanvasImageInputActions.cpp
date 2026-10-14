@@ -1,162 +1,299 @@
 #include "CanvasWidgetSupport.h"
 #include "ImageInputLayout.h"
-
+#include "services/ImageDrop.h"
+#include <QThreadPool>
+#include <QPointer>
 namespace UI {
-
-bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode, float localX,
-                                             float localY, QMouseEvent *event,
-                                             const Canvas::Point2D &worldPos) {
-    Canvas::ImageInputLayout layout(*hitNode);
-    int curMode = hitNode->getImageInputMode();
-    int rows = hitNode->getGridRows();
-    int cols = hitNode->getGridCols();
-    QPointF pt(localX, localY);
-
-    // 1. Check Mode Tabs Click (4 large cards)
-    int clickedTab = layout.modeTabAt(pt);
-    if (clickedTab >= 0) {
-        int targetMode = Canvas::ImageInputLayout::tabIndexToMode(clickedTab);
-        hitNode->setImageInputMode(targetMode);
-        hitNode->markDirty();
-        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-        update();
-        emit statusMessageChanged(QString("Switched ImageInput to mode %1").arg(targetMode));
-        return true;
-    }
-
-    // 2. Options Switches
-    if (layout.toggleIncludeOriginal().contains(pt)) {
-        hitNode->setIncludeOriginal(!hitNode->isIncludeOriginal());
-        hitNode->markDirty();
-        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-        update();
-        emit statusMessageChanged(hitNode->isIncludeOriginal() ? "Included original image"
-                                                               : "Excluded original image");
-        return true;
-    }
-
-    if (layout.toggleBorderThickness().contains(pt)) {
-        const bool enabled = !hitNode->isBorderThicknessEnabled();
-        if (enabled) {
-            bool ok = false;
-            const int width = QInputDialog::getInt(
-                this, "Grid gutters", "Gutter width in original-image pixels:",
-                QString::fromStdString(hitNode->getImageInputSetting("grid_border_width", "2")).toInt(), 0,
-                200, 1, &ok);
-            if (!ok)
-                return true;
-            hitNode->setImageInputSetting("grid_border_width", std::to_string(width));
-        }
-        hitNode->setBorderThicknessEnabled(enabled);
-        hitNode->markDirty();
-        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-        update();
-        return true;
-    }
-
-    // 3. Asset Set Row & Actions
-    if (layout.assetNameInputBox().contains(pt)) {
-        bool ok = false;
-        QString curName = QString::fromStdString(hitNode->getAssetName());
-        QString newName = QInputDialog::getText(this, "Asset Name",
-                                                "Enter asset name prefix:", QLineEdit::Normal, curName, &ok);
-        if (ok && !newName.trimmed().isEmpty()) {
-            hitNode->setAssetName(newName.trimmed().toStdString());
-            hitNode->markDirty();
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-            update();
-        }
-        return true;
-    }
-
-    if (layout.btnDownloadZip().contains(pt)) {
-        std::string imgP = hitNode->getImagePathA();
-        if (!imgP.empty() && QFile::exists(QString::fromStdString(imgP))) {
-            QString defZip = QString("assets_%1.zip").arg(hitNode->getId());
-            QString zipDest =
-                Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Zip, defZip);
-            if (!zipDest.isEmpty()) {
-                const auto prepared = Services::ImageInputService::prepare(
-                    *hitNode,
-                    QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/input-assets");
-                if (!prepared.error.isEmpty()) {
-                    emit statusMessageChanged(prepared.error);
-                    return true;
-                }
-                const auto res = Services::exportFramesZip(prepared.frames, zipDest);
-                emit statusMessageChanged(
-                    res.error.isEmpty() ? QString("Exported %1 slices to ZIP: %2").arg(res.count).arg(zipDest)
-                                        : QString("Exported %1 slices. %2").arg(res.count).arg(res.error));
-            }
-        }
-        return true;
-    }
-
-    if (layout.btnSendToNote().contains(pt)) {
-        if (curMode == 1) {
-            sendImageInputSingleCropToNote(hitNode);
-        } else if (curMode == 2) {
-            sendImageInputFramesToNote(hitNode);
-        } else {
-            QString aName = QString::fromStdString(hitNode->getAssetName());
-            auto slices = hitNode->computeGridSliceRects();
-            Canvas::EntityId noteId = m_scene.generateId();
-            auto noteNode = Canvas::NodeFactory::createNoteNode(
-                noteId, hitNode->getBounds().x + hitNode->getBounds().width + 40.0f, hitNode->getBounds().y);
-
-            Core::Text::NoteNodeState noteState;
-            noteState.text =
-                QString("# Asset Pack: %1\n- Grid Size: %2x%3 (%4 slices)\n- Include Original: %5\n")
-                    .arg(aName)
-                    .arg(cols)
-                    .arg(rows)
-                    .arg(slices.size())
-                    .arg(hitNode->isIncludeOriginal() ? "Yes" : "No")
-                    .toStdString();
-            noteState.activeTab = "reference";
-
-            std::string imgP = hitNode->getImagePathA();
-            if (!imgP.empty() && QFile::exists(QString::fromStdString(imgP))) {
-                QImage srcImg(QString::fromStdString(imgP));
-                QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
-                for (size_t i = 0; i < slices.size(); ++i) {
-                    QRectF normR = slices[i].first;
-                    int sx = std::clamp(static_cast<int>(normR.x() * srcImg.width()), 0, srcImg.width() - 1);
-                    int sy =
-                        std::clamp(static_cast<int>(normR.y() * srcImg.height()), 0, srcImg.height() - 1);
-                    int sw =
-                        std::clamp(static_cast<int>(normR.width() * srcImg.width()), 1, srcImg.width() - sx);
-                    int sh = std::clamp(static_cast<int>(normR.height() * srcImg.height()), 1,
-                                        srcImg.height() - sy);
-                    QImage sub = srcImg.copy(sx, sy, sw, sh);
-                    QString sPath = tmpDir + QString("/slice_%1_%2.png").arg(hitNode->getId()).arg(i + 1);
-                    sub.save(sPath, "PNG");
-
-                    Core::Text::NoteReferenceItem item;
-                    item.id = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
-                    item.image = sPath.toStdString();
-                    item.caption = slices[i].second.toStdString();
-                    noteState.references.push_back(item);
-                }
-            }
-
-            noteState.saveToNode(*noteNode);
-            m_scene.addEntity(noteNode);
-            m_scene.clearSelection();
-            noteNode->setSelected(true);
-            m_imageRenderer->getNodeUiRenderer().invalidateNode(noteId);
-            update();
-            emit statusMessageChanged(
-                QString("Created Note node with %1 grid slice references").arg(noteState.references.size()));
-        }
-        return true;
-    }
-
-    if (handleImageInputSettingsPress(hitNode, localX, localY, event, worldPos))
-        return true;
-    if (handleImageInputPreviewPress(hitNode, localX, localY, event, worldPos))
-        return true;
-    return false;
+void CanvasWidget::scheduleImageInputPreview(const std::shared_ptr<Canvas::NodeEntity> &node) {
+    if (!node || node->getImageInputMode() < 1 || node->getImageInputMode() > 3 ||
+        node->getImagePathA().empty())
+        return;
+    const auto revision = node->getProperty("input_revision", "0");
+    const auto document = m_documentId;
+    const auto id = node->getId();
+    const auto weak = std::weak_ptr<Canvas::NodeEntity>(node);
+    QTimer::singleShot(180, this, [this, weak, revision, document, id] {
+        auto origin = weak.lock();
+        if (!origin || document != m_documentId || m_scene.getEntity(id) != origin ||
+            origin->getProperty("input_revision", "0") != revision ||
+            origin->getProperty("input_prepared_revision", "") == revision)
+            return;
+        prepareImageInputAssets(origin);
+    });
 }
-
+void CanvasWidget::appendImageInputFiles(const std::shared_ptr<Canvas::NodeEntity> &node,
+                                         const QStringList &files) {
+    if (!node)
+        return;
+    auto paths = node->getBatchFiles();
+    if (paths.empty() && !node->getImagePathA().empty())
+        paths.push_back(node->getImagePathA());
+    int first = -1;
+    for (const auto &path : files) {
+        if (!QFileInfo(path).isFile())
+            continue;
+        auto value = path.toStdString();
+        if (std::find(paths.begin(), paths.end(), value) != paths.end())
+            continue;
+        if (first < 0)
+            first = int(paths.size());
+        paths.push_back(value);
+    }
+    if (first < 0)
+        return;
+    node->setBatchFiles(paths);
+    node->setSelectedBatchIndex(first);
+    node->setImagePathA(paths[first]);
+    node->setProperty("input_page",
+                      std::to_string((first / Canvas::ImageInputLayout(*node).visibleSources()) *
+                                     Canvas::ImageInputLayout(*node).visibleSources()));
+    node->setProperty(
+        "input_revision",
+        std::to_string(QString::fromStdString(node->getProperty("input_revision", "0")).toULongLong() + 1));
+    node->setGeneratedSlicePaths({});
+    node->markDirty();
+    syncAllEditorNodes();
+    update();
+    scheduleImageInputPreview(node);
+}
+void CanvasWidget::pasteImageInputFiles(const std::shared_ptr<Canvas::NodeEntity> &node) {
+    if (!node)
+        return;
+    const auto *mime = QApplication::clipboard()->mimeData();
+    QStringList localPaths;
+    for (const auto &url : mime->urls()) {
+        if (!url.isLocalFile())
+            continue;
+        QImageReader reader(url.toLocalFile());
+        if (reader.canRead())
+            localPaths << url.toLocalFile();
+    }
+    // File references take precedence over a clipboard's secondary decoded image.
+    // Preserve original JPEG/WebP bytes instead of encoding a duplicate PNG.
+    if (!localPaths.isEmpty()) {
+        appendImageInputFiles(node, localPaths);
+        return;
+    }
+    const auto document = m_documentId;
+    const auto id = node->getId();
+    const auto weak = std::weak_ptr<Canvas::NodeEntity>(node);
+    Services::ImageDrop::materialize(
+        *mime, this,
+        [this, document, id, weak](const QStringList &paths) {
+            auto origin = weak.lock();
+            if (document != m_documentId || !origin || m_scene.getEntity(id) != origin)
+                return;
+            appendImageInputFiles(origin, paths);
+        },
+        [this](const QString &message) { emit statusMessageChanged(message); });
+}
+void CanvasWidget::prepareImageInputAssets(const std::shared_ptr<Canvas::NodeEntity> &node, int action,
+                                           int modeOverride) {
+    if (!node || node->isGenerating())
+        return;
+    auto config = std::make_shared<Canvas::NodeEntity>(*node);
+    if (modeOverride >= 0)
+        config->setImageInputMode(modeOverride);
+    const auto revision = node->getProperty("input_revision", "0");
+    const auto token = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
+    node->setGenerating(true);
+    node->setProperty("input_token", token);
+    node->markDirty();
+    update();
+    const auto document = m_documentId;
+    const auto id = node->getId();
+    const auto weak = std::weak_ptr<Canvas::NodeEntity>(node);
+    const auto root =
+        QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/input-assets";
+    const auto zip = action == 1 ? Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Zip,
+                                                                      QString("assets_%1.zip").arg(id))
+                                 : QString();
+    QPointer<CanvasWidget> guard(this);
+    QThreadPool::globalInstance()->start([guard, config, root, zip, weak, document, id, revision, token,
+                                          action] {
+        auto result = Services::ImageInputService::prepare(*config, root);
+        // Export remains on the worker; GUI receives only local path references.
+        if (action == 1 && result.error.isEmpty()) {
+            if (zip.isEmpty())
+                result.error = "Cannot create ZIP output path.";
+            else
+                result.error = Services::exportFramesZip(result.frames, zip).error;
+        }
+        if (!guard)
+            return;
+        QMetaObject::invokeMethod(
+            guard,
+            [guard, result, zip, weak, document, id, revision, token, action] {
+                if (!guard)
+                    return;
+                auto origin = weak.lock();
+                if (document != guard->m_documentId || !origin || guard->m_scene.getEntity(id) != origin ||
+                    origin->getProperty("input_token", "") != token)
+                    return;
+                origin->setGenerating(false);
+                if (origin->getProperty("input_revision", "0") != revision) {
+                    origin->markDirty();
+                    guard->update();
+                    emit guard->statusMessageChanged("Input changed; process the updated selection.");
+                    guard->scheduleImageInputPreview(origin);
+                    return;
+                }
+                if (!result.error.isEmpty()) {
+                    origin->markDirty();
+                    guard->update();
+                    emit guard->statusMessageChanged(result.error);
+                    return;
+                }
+                std::vector<std::string> paths;
+                for (const auto &frame : result.frames)
+                    paths.push_back(frame.path.toStdString());
+                origin->setGeneratedSlicePaths(paths);
+                origin->setProperty("input_prepared_revision", revision);
+                origin->setProperty("input_result_page", "0");
+                origin->markDirty();
+                if (action == 2) {
+                    auto note = Canvas::NodeFactory::createNoteNode(
+                        guard->m_scene.generateId(), origin->getBounds().x + origin->getBounds().width + 40,
+                        origin->getBounds().y);
+                    Core::Text::NoteNodeState state;
+                    state.text = "Images from " + origin->getTitle();
+                    state.activeTab = "reference";
+                    for (const auto &frame : result.frames) {
+                        Core::Text::NoteReferenceItem item;
+                        item.id = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
+                        item.image = frame.path.toStdString();
+                        item.caption = QString("Frame #%1").arg(frame.frame).toStdString();
+                        state.references.push_back(item);
+                    }
+                    state.saveToNode(*note);
+                    guard->m_scene.addEntity(note);
+                    guard->m_scene.select(note->getId());
+                }
+                guard->syncAllEditorNodes();
+                guard->update();
+                emit guard->statusMessageChanged(
+                    action == 1 ? "Exported original-resolution assets: " + zip
+                                : QString("Prepared %1 original-resolution assets").arg(paths.size()));
+            },
+            Qt::QueuedConnection);
+    });
+}
+bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeEntity> &n, float x, float y,
+                                             QMouseEvent *event, const Canvas::Point2D &world) {
+    using L = Canvas::ImageInputLayout;
+    L l(*n);
+    QPointF pt(x, y);
+    int c = l.controlAt(pt, n->getImageInputMode());
+    auto change = [&] {
+        n->setGeneratedSlicePaths({});
+        n->setProperty(
+            "input_revision",
+            std::to_string(QString::fromStdString(n->getProperty("input_revision", "0")).toULongLong() + 1));
+        n->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(n->getId());
+        update();
+        scheduleImageInputPreview(n);
+    };
+    if (c >= 0 && c <= 4) {
+        n->setImageInputMode(c);
+        const auto bounds = n->getBounds();
+        if (bounds.width < 600 || bounds.height < 860)
+            m_scene.updateEntityBounds(n->getId(), {bounds.x, bounds.y, std::max(600.f, bounds.width),
+                                                    std::max(860.f, bounds.height)});
+        change();
+        return true;
+    }
+    if (c == L::AddImages || (n->getImagePathA().empty() && l.dropZone().contains(pt))) {
+        const auto files = QFileDialog::getOpenFileNames(
+            this, "Add images", Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
+            "Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff)");
+        appendImageInputFiles(n, files);
+        return true;
+    }
+    if (c == L::PasteImages) {
+        pasteImageInputFiles(n);
+        return true;
+    }
+    if (c == L::ClearImages) {
+        n->clearBatchFiles();
+        n->setImagePathA("");
+        n->setSelectedBatchIndex(0);
+        change();
+        syncAllEditorNodes();
+        return true;
+    }
+    if (c == L::RemoveImage) {
+        auto paths = n->getBatchFiles();
+        if (paths.empty() && !n->getImagePathA().empty())
+            paths.push_back(n->getImagePathA());
+        int i = std::clamp(n->getSelectedBatchIndex(), 0, std::max(0, int(paths.size()) - 1));
+        if (!paths.empty())
+            paths.erase(paths.begin() + i);
+        i = std::min(i, std::max(0, int(paths.size()) - 1));
+        n->setBatchFiles(paths);
+        n->setSelectedBatchIndex(i);
+        n->setImagePathA(paths.empty() ? "" : paths[i]);
+        change();
+        syncAllEditorNodes();
+        return true;
+    }
+    if (c == L::PreviousImages || c == L::NextImages || c == L::ResultsPrevious || c == L::ResultsNext) {
+        bool result = c == L::ResultsPrevious || c == L::ResultsNext;
+        const auto key = result ? "input_result_page" : "input_page";
+        int page = QString::fromStdString(n->getProperty(key, "0")).toInt();
+        int count = result ? int(n->getGeneratedSlicePaths().size()) : int(n->getBatchFiles().size());
+        if (result && n->getImageInputMode() == 0)
+            count = int(n->getBatchFiles().size());
+        page = std::clamp(page + ((c == L::NextImages || c == L::ResultsNext) ? 1 : -1) * l.visibleSources(),
+                          0, std::max(0, count - l.visibleSources()));
+        n->setProperty(key, std::to_string(page));
+        n->markDirty();
+        update();
+        return true;
+    }
+    if (c >= L::SourceBase && c < L::ResultBase) {
+        auto paths = n->getBatchFiles();
+        int i = QString::fromStdString(n->getProperty("input_page", "0")).toInt() + c - L::SourceBase;
+        if (i >= 0 && i < int(paths.size())) {
+            n->setSelectedBatchIndex(i);
+            n->setImagePathA(paths[i]);
+            if (n->getImageInputMode() == 2 || n->getImageInputMode() == 3)
+                change();
+            else {
+                n->markDirty();
+                update();
+            }
+            n->setProperty("input_drag_path", paths[i]);
+            m_dragImageCandidateNodeId = n->getId();
+            m_dragImageStartPos = event->pos();
+        }
+        return true;
+    }
+    if (c >= L::ResultBase) {
+        auto paths = n->getImageInputMode() == 0 ? n->getBatchFiles() : n->getGeneratedSlicePaths();
+        int i = QString::fromStdString(n->getProperty("input_result_page", "0")).toInt() + c - L::ResultBase;
+        if (i >= 0 && i < int(paths.size())) {
+            n->setProperty("input_drag_path", paths[i]);
+            m_dragImageCandidateNodeId = n->getId();
+            m_dragImageStartPos = event->pos();
+        }
+        return true;
+    }
+    if (c == L::AssetNameField) {
+        startInNodeTextEdit(n, "asset_name", pt);
+        return true;
+    }
+    if (c == L::ProcessImages || c == L::DownloadZip || c == L::SendToNote) {
+        prepareImageInputAssets(n, c == L::DownloadZip ? 1 : c == L::SendToNote ? 2 : 0);
+        return true;
+    }
+    if (c == L::ToggleIncludeOrig) {
+        n->setIncludeOriginal(!n->isIncludeOriginal());
+        change();
+        return true;
+    }
+    if (handleImageInputSettingsPress(n, x, y, event, world))
+        return true;
+    return handleImageInputPreviewPress(n, x, y, event, world);
+}
 } // namespace UI

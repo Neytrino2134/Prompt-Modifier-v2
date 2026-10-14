@@ -1,5 +1,5 @@
 BasedOnStyle: LLVM
 IndentWidth: 4
 ColumnLimit: 110
-SortIncludes: Never
+SortIncludes: false
 AllowShortIfStatementsOnASingleLine: Never

@@ -20,6 +20,7 @@ inline QFont makeNodeFont(float pointSize, QFont::Weight weight = QFont::Normal)
     return font;
 }
 void appendTextInputFields(const Context &context);
+void appendImageInputFields(const Context &context);
 void appendImageEditorFields(const Context &context);
 void appendImageOutputFields(const Context &context);
 void appendNoteFields(const Context &context);

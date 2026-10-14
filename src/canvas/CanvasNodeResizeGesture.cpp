@@ -27,6 +27,10 @@ bool CanvasWidget::updateNodeResizeCropGesture(QMouseEvent *event, const Canvas:
                 minW = 1040.0f;
                 minH = 700.0f;
             }
+            if (node->getKind() == Canvas::NodeKind::ImageInput) {
+                minW = 600.0f;
+                minH = 860.0f;
+            }
             float newW = std::max(minW, m_resizeInitialBounds.width + dx);
             float newH = std::max(minH, m_resizeInitialBounds.height + dy);
 
@@ -52,9 +56,40 @@ bool CanvasWidget::updateNodeResizeCropGesture(QMouseEvent *event, const Canvas:
         auto ent = m_scene.getEntity(m_draggingCropNodeId);
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
         if (node) {
-            float dx = (worldPos.x - m_cropDragStartWorldPos.x) / std::max(50.0f, node->getBounds().width);
-            float dy = (worldPos.y - m_cropDragStartWorldPos.y) / std::max(50.0f, node->getBounds().height);
+            float dx = (worldPos.x - m_cropDragStartWorldPos.x) / std::max(1.0, m_cropImageRect.width());
+            float dy = (worldPos.y - m_cropDragStartWorldPos.y) / std::max(1.0, m_cropImageRect.height());
 
+            if (m_draggingCropHandle >= 100) {
+                bool row = m_draggingCropHandle >= 200;
+                int index = m_draggingCropHandle - (row ? 200 : 100);
+                const auto key = row ? "grid_row_dividers" : "grid_col_dividers";
+                auto cuts =
+                    QJsonDocument::fromJson(QByteArray::fromStdString(node->getImageInputSetting(key, "[]")))
+                        .array();
+                if (index >= 0 && index < cuts.size()) {
+                    double local = row ? (worldPos.y - node->getBounds().y - m_cropImageRect.y()) /
+                                             m_cropImageRect.height()
+                                       : (worldPos.x - node->getBounds().x - m_cropImageRect.x()) /
+                                             m_cropImageRect.width();
+                    local = (local - (row ? node->getCropY() : node->getCropX())) /
+                            (row ? node->getCropH() : node->getCropW());
+                    double low = index > 0 ? cuts[index - 1].toDouble() + .01 : .01;
+                    double high = index + 1 < cuts.size() ? cuts[index + 1].toDouble() - .01 : .99;
+                    cuts[index] = std::clamp(local, low, high);
+                    node->setImageInputSetting(
+                        key, QJsonDocument(cuts).toJson(QJsonDocument::Compact).toStdString());
+                    node->setGeneratedSlicePaths({});
+                    node->setProperty(
+                        "input_revision",
+                        std::to_string(
+                            QString::fromStdString(node->getProperty("input_revision", "0")).toULongLong() +
+                            1));
+                    node->markDirty();
+                    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                    update();
+                }
+                return true;
+            }
             float nx = m_cropInitialBounds.x();
             float ny = m_cropInitialBounds.y();
             float nw = m_cropInitialBounds.width();
@@ -86,10 +121,27 @@ bool CanvasWidget::updateNodeResizeCropGesture(QMouseEvent *event, const Canvas:
                 }
             }
 
-            const QRectF current(node->getCropX(),node->getCropY(),node->getCropW(),node->getCropH());
+            const bool frameMode = node->getImageInputMode() == 2;
+            auto frames = node->getFrameItems();
+            int frameIndex = node->getSelectedFrameIndex();
+            const QRectF current =
+                frameMode && frameIndex >= 0 && frameIndex < int(frames.size())
+                    ? frames[frameIndex].rect
+                    : QRectF(node->getCropX(), node->getCropY(), node->getCropW(), node->getCropH());
             if (current == QRectF(nx, ny, nw, nh))
                 return true;
-            node->setCropBounds(nx, ny, nw, nh);
+            if (frameMode) {
+                if (frameIndex < 0 || frameIndex >= int(frames.size()))
+                    return true;
+                frames[frameIndex].rect = QRectF(nx, ny, nw, nh);
+                node->setFrameItems(frames);
+            } else
+                node->setCropBounds(nx, ny, nw, nh);
+            node->setGeneratedSlicePaths({});
+            node->setProperty(
+                "input_revision",
+                std::to_string(
+                    QString::fromStdString(node->getProperty("input_revision", "0")).toULongLong() + 1));
             node->markDirty();
             m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
             update();

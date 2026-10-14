@@ -92,6 +92,10 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
         finishNodeGeometryGesture();
 
     if (m_draggingCropNodeId != 0) {
+        const auto input =
+            std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_draggingCropNodeId));
+        if (input && input->getKind() == Canvas::NodeKind::ImageInput)
+            scheduleImageInputPreview(input);
         m_draggingCropNodeId = 0;
         m_draggingCropHandle = -1;
     }

@@ -65,6 +65,8 @@ void renderNodeTextField(
         QString text;
         if (fieldKey == "instructions") {
             text = QString::fromStdString(node.getProperty("instructions", ""));
+        } else if (fieldKey == "asset_name") {
+            text = QString::fromStdString(node.getAssetName());
         } else if (fieldKey == "threed_prompt") {
             text = QString::fromStdString(node.getProperty("threed_prompt", ""));
             if (text.isEmpty()) text = QString::fromStdString(node.getContentText());

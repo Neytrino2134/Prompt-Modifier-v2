@@ -109,6 +109,8 @@ void CanvasWidget::syncEditorImages(const std::shared_ptr<Canvas::NodeEntity> &n
                     paths.push_back(p);
             }
         }
+        if(paths.empty() && srcNode->getKind()==Canvas::NodeKind::ImageInput && srcNode->getImageInputMode()==0)
+            paths=srcNode->getBatchFiles();
         if (paths.empty() && !srcNode->getOutputImagePath().empty() &&
             QFile::exists(QString::fromStdString(srcNode->getOutputImagePath()))) {
             paths.push_back(srcNode->getOutputImagePath());

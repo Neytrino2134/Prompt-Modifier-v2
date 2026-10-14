@@ -75,6 +75,9 @@ void CanvasWidget::pasteFromClipboard(const std::optional<Canvas::Point2D> &targ
         selNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(selected[0]);
     }
 
+    if (selNode && selNode->getKind()==Canvas::NodeKind::ImageInput && !items.empty()) {
+        pasteImageInputFiles(selNode);return;
+    }
     // If an image-compatible node is selected and we have an image in clipboard:
     if (selNode && !items.empty()) {
         std::string finalPath;

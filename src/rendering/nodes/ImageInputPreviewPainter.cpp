@@ -5,7 +5,7 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
     auto &p = state.p;
     const auto &node = state.node;
     const auto &layout = state.layout;
-    const int curMode = state.curMode;
+    const int curMode = layout.effectiveMode;
     const int rows = state.rows;
     const int cols = state.cols;
     // ==========================================
@@ -57,13 +57,13 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
         p.drawRoundedRect(browseBtn, 6.0, 6.0);
         p.setFont(makeNodeFont(8.5f * layout.scale, QFont::Bold));
         p.setPen(QColor(255, 255, 255));
-        p.drawText(browseBtn, Qt::AlignCenter, "📁  Browse Image");
+        p.drawText(browseBtn, Qt::AlignCenter, "+ Add images");
 
         // Subtitle formats
         p.setFont(makeNodeFont(6.8f * layout.scale, QFont::Normal));
         p.setPen(QColor(100, 116, 139));
         p.drawText(QRectF(dropZone.left(), browseBtn.bottom() + 8.0f, dropZone.width(), 16.0f),
-                   Qt::AlignCenter, "PNG, JPG, JPEG, WEBP, BMP, TIFF, PSD, EXR");
+                   Qt::AlignCenter, "Drop files or paste an image");
     } else {
         // Draw Actual Image & Crop/Frame/Grid overlays
         p.setPen(QPen(QColor(51, 65, 85), 1.0));
@@ -232,10 +232,6 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
             p.setPen(QColor(226, 232, 240));
             p.drawText(resBadge, Qt::AlignCenter, resText);
 
-            // Floating action buttons at top right if hovered
-            if (node.isImageAreaHovered()) {
-                drawImageActionBar(p, dropZone, node.getHoveredImageActionBtn());
-            }
         }
     }
 }

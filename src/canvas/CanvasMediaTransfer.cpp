@@ -66,6 +66,10 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
         auto hitEnt = m_scene.hitTest(dropWorld.x, dropWorld.y);
         auto hitNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEnt);
 
+        if (hitNode && hitNode->getKind()==Canvas::NodeKind::ImageInput) {
+            appendImageInputFiles(hitNode,files);
+            event->acceptProposedAction();return;
+        }
         if (hitNode) {
             QString firstFile = files.first();
             std::string pathStd = firstFile.toStdString();
