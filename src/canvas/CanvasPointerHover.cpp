@@ -2,6 +2,8 @@
 #include "ImageEditorLayout.h"
 #include "ImageOutputLayout.h"
 #include "ImageInputLayout.h"
+#include "ImageInputPreviewGeometry.h"
+#include <QImageReader>
 #include "CanvasWidgetSupport.h"
 #include "rendering/NodeAppearance.h"
 
@@ -450,6 +452,15 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
     }
 
     if (hitEntity) {
+        const auto input = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
+        if (input && input->getKind() == Canvas::NodeKind::ImageInput && !input->isCollapsed() &&
+            hitResizeId == 0 && hitPortNodeId == 0 && hitHeaderBtn < 0 && m_currentTool == CanvasTool::Edit) {
+            const QPointF local(worldPos.x - input->getBounds().x, worldPos.y - input->getBounds().y);
+            if (local.y() > input->getHeaderHeight()) {
+                QImageReader reader(QString::fromStdString(input->getImagePathA()));
+                setCursor(Canvas::ImageInputPreviewGeometry(*input, reader.size()).cursorAt(local));
+            }
+        }
         m_lastMousePos = event->pos();
         return;
     }

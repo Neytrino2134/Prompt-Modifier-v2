@@ -1,5 +1,6 @@
 #include <QScopeGuard>
 #include "ImageInputLayout.h"
+#include "ImageInputPreviewGeometry.h"
 #include <QImageReader>
 #include <iostream>
 #include "../serialization/SceneSerializer.h"
@@ -401,9 +402,7 @@ bool CanvasWidget::verifyUndoRedoInteractions(QString *error) {
     clickInput(Canvas::ImageInputLayout(*input).frameAction(0));
     input->updateSelectedFrameGrid(2, 1);
     l = Canvas::ImageInputLayout(*input);
-    auto fitted = QSize(120, 80).scaled(l.dropZone().size().toSize(), Qt::KeepAspectRatio);
-    QRectF imageRect(l.dropZone().center().x() - fitted.width() / 2.,
-                     l.dropZone().center().y() - fitted.height() / 2., fitted.width(), fitted.height());
+    QRectF imageRect = l.imageRect(QSize(120, 80));
     const auto initialFrame = input->getFrameItems().front().rect;
     const auto cropBefore =
         QRectF(input->getCropX(), input->getCropY(), input->getCropW(), input->getCropH());
@@ -427,9 +426,7 @@ bool CanvasWidget::verifyUndoRedoInteractions(QString *error) {
     input->setCropBounds(0, 0, 1, 1);
     clickInput(Canvas::ImageInputLayout(*input).gridModeToggle());
     l = Canvas::ImageInputLayout(*input);
-    fitted = QSize(120, 80).scaled(l.dropZone().size().toSize(), Qt::KeepAspectRatio);
-    imageRect = QRectF(l.dropZone().center().x() - fitted.width() / 2.,
-                       l.dropZone().center().y() - fitted.height() / 2., fitted.width(), fitted.height());
+    imageRect = l.imageRect(QSize(120, 80));
     QPointF split(imageRect.center());
     handleImageInputPreviewPress(
         input, float(split.x()), float(split.y()), &press,
@@ -453,6 +450,66 @@ bool CanvasWidget::verifyUndoRedoInteractions(QString *error) {
     if (input->getGeneratedSlicePaths().size() != 3 ||
         QImage(QString::fromStdString(input->getGeneratedSlicePaths()[1])).width() != 30)
         return fail("Input worker did not prepare original plus actual custom-grid outputs");
+    // Verify actual cursor dispatch, beyond the pure geometry contract.
+    setActiveTool(CanvasTool::Edit);
+    auto hoverInput = [&](const QPointF &local) {
+        const Canvas::Point2D world{float(input->getBounds().x + local.x()),
+                                    float(input->getBounds().y + local.y())};
+        const auto screen = m_camera.worldToScreen(world.x, world.y, float(width()), float(height()));
+        const QPointF position(screen.x, screen.y);
+        QMouseEvent hover(QEvent::MouseMove, position, QPointF(mapToGlobal(position.toPoint())), Qt::NoButton,
+                          Qt::NoButton, Qt::NoModifier);
+        updatePointerHover(&hover, world);
+    };
+    const Canvas::ImageInputPreviewGeometry geometry(*input, QSize(120, 80));
+    hoverInput(geometry.image.topLeft());
+    if (cursor().shape() != Qt::SizeFDiagCursor)
+        return fail("Crop corner hover did not select the diagonal resize cursor");
+    hoverInput(QPointF(geometry.image.x() + geometry.image.width() * .25, geometry.image.center().y()));
+    if (cursor().shape() != Qt::SizeHorCursor)
+        return fail("Grid-divider hover did not select its resize cursor");
+
+    // Wheel pages references, including high-resolution trackpad deltas, without changing zoom.
+    std::vector<std::string> scrollPaths(20, inputA.toStdString());
+    input->setBatchFiles(scrollPaths);
+    input->setGeneratedSlicePaths(scrollPaths);
+    input->setProperty("input_page", "0");
+    input->setProperty("input_result_page", "0");
+    auto wheelInput = [&](const QPointF &local, QPoint angle, QPoint pixels = QPoint()) {
+        const auto screen =
+            m_camera.worldToScreen(input->getBounds().x + float(local.x()),
+                                   input->getBounds().y + float(local.y()), float(width()), float(height()));
+        const QPointF position(screen.x, screen.y);
+        QWheelEvent wheel(position, QPointF(mapToGlobal(position.toPoint())), pixels, angle, Qt::NoButton,
+                          Qt::NoModifier, Qt::NoScrollPhase, false);
+        wheelEvent(&wheel);
+        return wheel.isAccepted();
+    };
+    const auto zoomBefore = m_camera.getZoom();
+    l = Canvas::ImageInputLayout(*input);
+    if (!wheelInput(l.sourcePanel().center(), QPoint(0, -120)) ||
+        input->getProperty("input_page", "0") != "1" || m_camera.getZoom() != zoomBefore)
+        return fail("Source wheel did not scroll one reference or changed canvas zoom");
+    input->setProperty("input_page", std::to_string(20 - l.visibleSources()));
+    wheelInput(l.sourcePanel().center(), QPoint(0, -120));
+    if (input->getProperty("input_page", "0") != std::to_string(20 - l.visibleSources()) ||
+        m_camera.getZoom() != zoomBefore)
+        return fail("Source wheel escaped into canvas zoom at the list boundary");
+    if (!wheelInput(l.resultPanel().center(), QPoint(0, -120)) ||
+        input->getProperty("input_result_page", "0") != "1" || m_camera.getZoom() != zoomBefore)
+        return fail("Output wheel changed source pagination or canvas zoom");
+    input->setProperty("input_result_page", "0");
+    wheelInput(l.resultPanel().center(), QPoint(), QPoint(0, -20));
+    if (input->getProperty("input_result_page", "0") != "0")
+        return fail("Trackpad fractional scroll was not retained");
+    wheelInput(l.resultPanel().center(), QPoint(), QPoint(0, -20));
+    if (input->getProperty("input_result_page", "0") != "1" || m_camera.getZoom() != zoomBefore)
+        return fail("Trackpad did not scroll outputs without zooming");
+    wheelInput(l.dropZone().center(), QPoint(0, 120));
+    if (m_camera.getZoom() <= zoomBefore)
+        return fail("Wheel outside the image lists no longer zooms the canvas");
+    std::cout
+        << "PASS Image Input padded preview, resize cursors and isolated source/output wheel scrolling\n";
     std::cout << "PASS Image Input five modes, collection, per-file settings, frame and divider drag, "
                  "asynchronous originals\n";
     return true;

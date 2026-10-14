@@ -1,5 +1,6 @@
 #include "app/ShortcutRegistry.h"
 #include "CanvasWidgetSupport.h"
+#include "ImageInputLayout.h"
 
 namespace UI {
 
@@ -36,8 +37,6 @@ void CanvasWidget::setActiveTool(CanvasTool tool) {
 void CanvasWidget::wheelEvent(QWheelEvent *event) {
     StyledTooltip::hideTooltip();
     float delta = event->angleDelta().y();
-    if (std::abs(delta) < 1.0f)
-        return;
 
     // Smooth exponential zoom factor
     float zoomFactor = (delta > 0) ? 1.15f : (1.0f / 1.15f);
@@ -46,6 +45,50 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
     float screenY = static_cast<float>(event->position().y());
     float w = static_cast<float>(width());
     float h = static_cast<float>(height());
+
+    // Wheel over source/result strips scrolls their references, including at list boundaries.
+    // Keep high-resolution wheel/trackpad fractions outside persisted node state.
+    const auto inputWorld = m_camera.screenToWorld(screenX, screenY, w, h);
+    const auto inputNode =
+        std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(inputWorld.x, inputWorld.y));
+    if (inputNode && inputNode->getKind() == Canvas::NodeKind::ImageInput && !inputNode->isCollapsed()) {
+        const Canvas::ImageInputLayout layout(*inputNode);
+        const QPointF point(inputWorld.x - inputNode->getBounds().x, inputWorld.y - inputNode->getBounds().y);
+        const bool sources = layout.sourcePanel().contains(point);
+        const bool results = layout.mode != 0 && layout.resultPanel().contains(point);
+        if (sources || results) {
+            const QString context = m_documentId + ":" +
+                                    QString::number(inputNode->getId()) + (sources ? ":sources" : ":results");
+            if (property("inputWheelContext").toString() != context) {
+                setProperty("inputWheelContext", context);
+                setProperty("inputWheelPending", 0.);
+            }
+            const auto pixels = event->pixelDelta();
+            const auto angles = event->angleDelta();
+            const double movement = !pixels.isNull() ? -(pixels.y() ? pixels.y() : pixels.x()) / 40.
+                                                     : -(angles.y() ? angles.y() : angles.x()) / 120.;
+            const double pending = property("inputWheelPending").toDouble() + movement;
+            const int steps = int(pending);
+            setProperty("inputWheelPending", pending - steps);
+            const auto key = sources ? "input_page" : "input_result_page";
+            int count = sources ? int(inputNode->getBatchFiles().size())
+                                : int(inputNode->getGeneratedSlicePaths().size());
+            if (sources && count == 0 && !inputNode->getImagePathA().empty())
+                count = 1;
+            const int current = QString::fromStdString(inputNode->getProperty(key, "0")).toInt();
+            const int next = std::clamp(current + steps, 0, std::max(0, count - layout.visibleSources()));
+            if (next != current) {
+                inputNode->setProperty(key, std::to_string(next));
+                inputNode->markDirty();
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(inputNode->getId());
+                update();
+            }
+            event->accept();
+            return;
+        }
+    }
+    if (std::abs(delta) < 1.f)
+        return;
 
     if (m_textController.isActive()) {
         Canvas::Point2D worldPos = m_camera.screenToWorld(screenX, screenY, w, h);

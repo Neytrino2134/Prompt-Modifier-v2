@@ -77,8 +77,8 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
             clip.addRoundedRect(dropZone.adjusted(2, 2, -2, -2), 6.0, 6.0);
             p.setClipPath(clip);
 
-            const QRectF tr =
-                drawOriginalImagePreview(context, imgFile, QString::fromStdString(imgPath), dropZone);
+            const QRectF tr = drawOriginalImagePreview(context, imgFile, QString::fromStdString(imgPath),
+                                                       layout.imageViewport());
 
             // Overlays based on active mode
             if (curMode == 2) {
@@ -231,7 +231,6 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
             p.drawRoundedRect(resBadge, 4.0, 4.0);
             p.setPen(QColor(226, 232, 240));
             p.drawText(resBadge, Qt::AlignCenter, resText);
-
         }
     }
 }

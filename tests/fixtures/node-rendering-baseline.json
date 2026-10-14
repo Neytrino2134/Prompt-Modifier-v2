@@ -97,32 +97,32 @@
         },
         "image-input-batch-crop": {
             "height": 3440,
-            "sha256": "4ffeaebcd1847cf1dc50eba4433c8ab520bda3a787c78c8791ab4dbe221080ca",
+            "sha256": "dd56abc41d29e04c23f0a4984ee4efae03eeab8be3150ac594605e9fc9457e7c",
             "width": 2560
         },
         "image-input-mode-0": {
             "height": 3440,
-            "sha256": "42af35f8bb7811f7998963195406b3cc32b0e407c82476ecf2fd9bfdf66ce1e2",
+            "sha256": "1fe7960ffd30fdbcd80cec8da36f64d7fa244a749766ceeb6bcfd210d6976857",
             "width": 2560
         },
         "image-input-mode-1": {
             "height": 3440,
-            "sha256": "bfe57976606e35c8da440d2aa3c72eb06cbf09bce1addcda5a7c9af20e563557",
+            "sha256": "2910eb2ff0413ade8c5324f1fb46bccde9a2b1fa45f64f34280fb7e6e6738eb5",
             "width": 2560
         },
         "image-input-mode-2": {
             "height": 3440,
-            "sha256": "d7a3d8f6b3e99a0e998fa2fdc851fdc724bbdde20ab33e7dc90bd04bf2700539",
+            "sha256": "0dce7443b13072638a371f53ac51cb222e72623bfbdffc428b3433e2ab61e756",
             "width": 2560
         },
         "image-input-mode-3": {
             "height": 3440,
-            "sha256": "06b4e22a2890519771a4054abd071cbfa8d6c275ebad1bb2374c0988a0b11db6",
+            "sha256": "a193aa25a9c31369a71a077ce3d60b5437c5719e4b56fb0a37856373d7651e46",
             "width": 2560
         },
         "image-input-mode-4": {
             "height": 3440,
-            "sha256": "a9369222aee735dad03e4dc8e99264d9a6d0432a6d0b532591b4a8ea22826e21",
+            "sha256": "8c91d7fd46c1f9ceb8203ba3be726d05db5d6060754c1ee04a61c140525ae185",
             "width": 2560
         },
         "image-preview-2": {
@@ -157,12 +157,12 @@
         },
         "kind-01-default": {
             "height": 3440,
-            "sha256": "e71bdac7233512bf6aa261b45e0719e0816cdf54041b8f7bfdff0e84d5a29441",
+            "sha256": "3be13e03dedf12cad0918b0d1a371ca243a37973e8f5c85c3e15c752921f76a3",
             "width": 2560
         },
         "kind-01-selected": {
             "height": 3440,
-            "sha256": "5f1579ca7485225d5f7f9761efcfb71068188b2267321cbf3eb6f892a073ccdd",
+            "sha256": "8e23640b2c0e404abc730a6a3def23e8a74be16855d8e6ab82ccaa20b7859c6c",
             "width": 2560
         },
         "kind-02-collapsed": {

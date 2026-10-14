@@ -1,5 +1,6 @@
 #include "canvas/ImageOutputLayout.h"
 #include "canvas/ImageInputLayout.h"
+#include "canvas/ImageInputPreviewGeometry.h"
 #include "canvas/TextInputLayout.h"
 #include "canvas/ImageEditorLayout.h"
 #include "canvas/NodeLayout.h"
@@ -495,6 +496,33 @@ int main(int argc, char **argv) {
                           "Five mode tabs do not have independent hit targets");
                 check(layout.dropZone().bottom() < layout.sourcePanel().top(),
                       "Input settings or preview overlap its attachment strip");
+                check(std::abs(layout.dropZone().top() - layout.modeTab(0).bottom() - 8) < .01,
+                      "Input image window is not immediately below the mode tabs");
+                if (mode != 0)
+                    check(layout.settingsPanel().top() > layout.dropZone().bottom() &&
+                              layout.settingsPanel().bottom() < layout.sourcePanel().top(),
+                          "Frame controls are not below the preview");
+                const auto viewport = layout.imageViewport();
+                check(std::abs(viewport.width() - layout.dropZone().width() * .9) < .01 &&
+                          std::abs(viewport.height() - layout.dropZone().height() * .9) < .01,
+                      "Preview does not reserve five percent on each side");
+                input->setCropBounds(.1, .1, .8, .8);
+                input->setFrames({QRectF(.1, .1, .8, .8)});
+                const Canvas::ImageInputPreviewGeometry geometry(*input, QSize(120, 80));
+                const auto frame = geometry.viewRect(QRectF(.1, .1, .8, .8));
+                if (mode == 0)
+                    check(geometry.cursorAt(frame.center()) == Qt::OpenHandCursor,
+                          "Original source cursor advertises editing");
+                else {
+                    check(geometry.cursorAt(frame.topLeft()) == Qt::SizeFDiagCursor &&
+                              geometry.cursorAt(frame.topRight()) == Qt::SizeBDiagCursor &&
+                              geometry.cursorAt(QPointF(frame.center().x(), frame.top())) ==
+                                  Qt::SizeVerCursor &&
+                              geometry.cursorAt(QPointF(frame.left(), frame.center().y())) ==
+                                  Qt::SizeHorCursor &&
+                              geometry.cursorAt(frame.center()) == Qt::SizeAllCursor,
+                          "Crop/frame cursor does not match the available gesture");
+                }
                 check(layout.sourcePanel().bottom() < layout.assetSetPanel().top(),
                       "Attachment strip overlaps output options");
                 check(layout.controlAt(layout.sourceAction(0).center(), mode) ==

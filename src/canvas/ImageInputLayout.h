@@ -74,11 +74,10 @@ struct ImageInputLayout {
         effectiveMode = mode == 4 ? (node.getBatchSubMode() == 0 ? 1 : 3) : mode;
         tabsY = contentY;
         tabsH = 48 * scale;
-        settingsY = tabsY + tabsH + 8;
         settingsH = mode == 0 ? 0 : (effectiveMode == 1 ? 42 : effectiveMode == 2 ? 114 : 108) * scale;
         if (mode == 4)
             settingsH += 38 * scale;
-        dropZoneY = settingsY + settingsH + 8;
+        dropZoneY = tabsY + tabsH + 8;
         actionRowH = 34 * scale;
         actionRowY = nodeH - 16 - actionRowH;
         resultY = actionRowY - 8 - 68 * scale;
@@ -91,7 +90,8 @@ struct ImageInputLayout {
         optionsH = mode == 4 ? 36 * scale : 0;
         optionsY = assetSetY - optionsH - 6;
         sourceY = optionsY - 8 - 104 * scale;
-        dropZoneH = std::max(70.f, sourceY - 8 - dropZoneY);
+        settingsY = mode == 0 ? sourceY : sourceY - 8 - settingsH;
+        dropZoneH = std::max(70.f, settingsY - 8 - dropZoneY);
     }
     QRectF modeTab(int i) const {
         float w = (contentW - 24) / 5;
@@ -106,6 +106,18 @@ struct ImageInputLayout {
     static int tabIndexToMode(int i) { return std::clamp(i, 0, 4); }
     static int modeToTabIndex(int i) { return std::clamp(i, 0, 4); }
     QRectF dropZone() const { return {contentX, dropZoneY, contentW, dropZoneH}; }
+    // Five percent on each side; the source is fitted inside this viewport.
+    QRectF imageViewport() const {
+        const auto r = dropZone();
+        return r.adjusted(r.width() * .05, r.height() * .05, -r.width() * .05, -r.height() * .05);
+    }
+    QRectF imageRect(const QSize &source) const {
+        if (!source.isValid())
+            return {};
+        const auto viewport = imageViewport();
+        const auto fitted = source.scaled(viewport.size().toSize(), Qt::KeepAspectRatio);
+        return {viewport.center() - QPointF(fitted.width() / 2., fitted.height() / 2.), QSizeF(fitted)};
+    }
     QRectF browseButton() const {
         return {contentX + contentW / 2 - 80, dropZoneY + dropZoneH / 2 + 20, 160, 32};
     }
@@ -149,6 +161,7 @@ struct ImageInputLayout {
     QRectF resultThumb(int i) const {
         return {contentX + 28 + i * 66 * scale, resultY, 60 * scale, 64 * scale};
     }
+    QRectF resultPanel() const { return {contentX, resultY, contentW, 68 * scale}; }
     QRectF resultArrow(bool next) const {
         return {next ? contentX + contentW - 24 : contentX, resultY + 16 * scale, 22, 30 * scale};
     }
