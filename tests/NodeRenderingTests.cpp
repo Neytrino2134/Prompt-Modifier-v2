@@ -380,15 +380,19 @@ QJsonObject renderCases(const QString &outputDirectory) {
         node->setCollapsed(true);
         record(key + "-collapsed", *node, false, true);
     }
-    if(!outputDirectory.isEmpty()) {
-        auto reader=Canvas::NodeFactory::createDataReaderNode(980,0,0);
+    if (!outputDirectory.isEmpty()) {
+        auto reader = Canvas::NodeFactory::createDataReaderNode(980, 0, 0);
         Core::Text::DataReaderNodeState state;
-        state.text="A cinematic landscape\nCamera: wide angle\nResolution: 2048 x 2048\n\nText and original image references arrive together.";
-        state.images=std::vector<std::string>(50,imagePath.toStdString());state.selectedImageIndex=23;
+        state.text = "A cinematic landscape\nCamera: wide angle\nResolution: 2048 x 2048\n\nText and "
+                     "original image references arrive together.";
+        state.images = std::vector<std::string>(50, imagePath.toStdString());
+        state.selectedImageIndex = 23;
         state.saveToNode(*reader);
-        for(int view=0;view<3;++view) {
-            reader->setProperty("reader_view",std::to_string(view));
-            check(renderer.renderNodeImage(*reader).save(outputDirectory+QString("/data-reader-preview-%1.png").arg(view)),"Cannot save reader UI review");
+        for (int view = 0; view < 3; ++view) {
+            reader->setProperty("reader_view", std::to_string(view));
+            check(renderer.renderNodeImage(*reader).save(outputDirectory +
+                                                         QString("/data-reader-preview-%1.png").arg(view)),
+                  "Cannot save reader UI review");
         }
     }
     auto input = Canvas::NodeFactory::createImageInputNode(100, 0, 0, imagePath.toStdString());
@@ -544,6 +548,24 @@ int main(int argc, char **argv) {
                     check(!layout.sourcePanel().intersects(layout.resultPanel()) &&
                               layout.sourcePanel().top() == layout.resultPanel().top(),
                           "Source and output grids are not separate columns");
+                if (mode >= 1 && mode <= 3) {
+                    check(layout.hasCollectionDivider() &&
+                              layout.controlAt(layout.collectionDivider().center(), mode) ==
+                                  Canvas::ImageInputLayout::CollectionDivider &&
+                              geometry.cursorAt(layout.collectionDivider().center()) == Qt::SizeVerCursor,
+                          "Editable collection divider geometry or cursor is missing");
+                    check(std::abs(layout.sourcePanel().top() - layout.minimumSourceY) < .01,
+                          "Single crop, frames or grid collection does not expand to its controls");
+                    input->setProperty(layout.collectionHeightKey(), "160");
+                    const Canvas::ImageInputLayout compact(*input);
+                    check(std::abs(compact.sourcePanel().height() - 160) < .01 &&
+                              compact.sourcePanel().bottom() == layout.sourcePanel().bottom(),
+                          "Saved collection height did not move the horizontal divider");
+                    input->setProperty(layout.collectionHeightKey(), "0");
+                } else {
+                    check(!layout.hasCollectionDivider(),
+                          "Collection divider leaked into Original or Batch mode");
+                }
                 check(layout.controlAt(layout.sourceAction(0).center(), mode) ==
                           Canvas::ImageInputLayout::AddImages,
                       "Add Images hover and click geometry disagree");

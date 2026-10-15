@@ -259,6 +259,13 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
         mouseMoveEvent(event);
         return true;
     }
+    if (c == L::CollectionDivider) {
+        setProperty("inputCollectionResizeNode", QVariant::fromValue(qulonglong(n->getId())));
+        setProperty("inputCollectionResizeStartY", world.y);
+        setProperty("inputCollectionResizeStartHeight", l.collectionHeight);
+        event->accept();
+        return true;
+    }
     if (c >= L::SourceBase && c < L::ResultBase) {
         auto paths = n->getBatchFiles();
         int i = l.sourceOffset + c - L::SourceBase;

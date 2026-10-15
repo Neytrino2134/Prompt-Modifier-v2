@@ -14,6 +14,7 @@ struct ImageInputLayout {
     float nodeW, nodeH, contentX{16}, contentW, contentY, scale;
     float tabsY, tabsH, dropZoneY, dropZoneH, settingsY, settingsH;
     float optionsY, optionsH, assetSetY, assetSetH, actionRowY, actionRowH, sourceY, resultY;
+    float minimumSourceY, collectionHeight;
     int mode, effectiveMode;
     int sourceCount, resultCount, sourceOffset, resultOffset;
     static constexpr float lowerHeight = 530.f;
@@ -61,6 +62,7 @@ struct ImageInputLayout {
         ResultsNext = 49,
         SourceScroll = 50,
         ResultScroll = 51,
+        CollectionDivider = 52,
         PresetBase = 100,
         AspectBase = 120,
         FramePresetBase = 140,
@@ -90,8 +92,20 @@ struct ImageInputLayout {
         optionsY = settingsY + 170;
         optionsH = mode == 4 ? 36 * scale : 0;
         assetSetH = 32 * scale;
-        assetSetY = mode == 0 ? settingsY : optionsY + 44;
-        sourceY = assetSetY + assetSetH + 8;
+        if (mode >= 1 && mode <= 3)
+            assetSetY = settingsY + settingsH + 8;
+        else
+            assetSetY = mode == 0 ? settingsY : optionsY + 44;
+        minimumSourceY = assetSetY + assetSetH + ((mode >= 1 && mode <= 3) ? 14 : 8);
+        const auto availableCollectionHeight = std::max(120.f, actionRowY - 8 - minimumSourceY);
+        const auto savedCollectionHeight =
+            std::strtof(node.getProperty(collectionHeightKey(), "0").c_str(), nullptr);
+        collectionHeight =
+            mode >= 1 && mode <= 3
+                ? std::clamp(savedCollectionHeight > 0 ? savedCollectionHeight : availableCollectionHeight,
+                             120.f, availableCollectionHeight)
+                : std::max(120.f, actionRowY - 8 - minimumSourceY);
+        sourceY = actionRowY - 8 - collectionHeight;
         resultY = sourceY;
         dropZoneH = std::max(70.f, settingsY - 8 - dropZoneY);
         sourceCount = int(node.getBatchFiles().size());
@@ -155,6 +169,13 @@ struct ImageInputLayout {
     QRectF frameGridControl(int i) const { return cell(i, 8, controlsY() + 72 * scale); }
     QRectF framePreset(int i) const { return cell(i + 1, 6, controlsY() + 36 * scale); }
     QRectF batchOption(int i) const { return cell(i, 4, optionsY); }
+    bool hasCollectionDivider() const { return mode >= 1 && mode <= 3; }
+    std::string collectionHeightKey() const {
+        return "input_collection_height_" + std::to_string(std::clamp(mode, 1, 3));
+    }
+    QRectF collectionDivider() const {
+        return hasCollectionDivider() ? QRectF(contentX, sourceY - 10, contentW, 10) : QRectF();
+    }
     QRectF sourcePanel() const {
         return {contentX, sourceY, mode == 0 ? contentW : (contentW - 12) / 2, actionRowY - 8 - sourceY};
     }
@@ -225,6 +246,8 @@ struct ImageInputLayout {
         int t = modeTabAt(p);
         if (t >= 0)
             return t;
+        if (collectionDivider().contains(p))
+            return CollectionDivider;
         for (int i = 0; i < 4; ++i)
             if (sourceAction(i).contains(p))
                 return AddImages + i;

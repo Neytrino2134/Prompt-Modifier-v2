@@ -53,9 +53,9 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
         if (targetNode) {
             const auto *p = targetNode->findPort(hitPortId);
             if (p) {
-                QString typeStr = p->dataType==Canvas::PortDataType::Any ? "Any data" :
-                                  (p->dataType == Canvas::PortDataType::Image ||
-                                   p->dataType == Canvas::PortDataType::Control)
+                QString typeStr = p->dataType == Canvas::PortDataType::Any ? "Any data"
+                                  : (p->dataType == Canvas::PortDataType::Image ||
+                                     p->dataType == Canvas::PortDataType::Control)
                                       ? "Image"
                                       : "Text";
                 QString dirStr =
@@ -187,9 +187,13 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 }
             }
 
-            if(node->getKind()==Canvas::NodeKind::DataReader) {
-                const int control=node->isCollapsed()?-1:Canvas::DataReaderLayout(*node).hit({localX,localY});
-                if(node->getHoveredEditorControl()!=control) {node->setHoveredEditorControl(control);update();}
+            if (node->getKind() == Canvas::NodeKind::DataReader) {
+                const int control =
+                    node->isCollapsed() ? -1 : Canvas::DataReaderLayout(*node).hit({localX, localY});
+                if (node->getHoveredEditorControl() != control) {
+                    node->setHoveredEditorControl(control);
+                    update();
+                }
             }
             if (node->isHeaderHidden() &&
                 Canvas::NodeHeaderLayout::restoreButton().contains(localX, localY)) {
@@ -230,8 +234,8 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     const bool hasImage =
                         !node->isGenerating() && !path.empty() && QFile::exists(QString::fromStdString(path));
                     setCursor(Canvas::ImageOutputLayout(*node).cursorAt(QPointF(localX, localY), hasImage));
-                } else if(node->getKind()==Canvas::NodeKind::DataReader) {
-                    setCursor(Canvas::DataReaderLayout(*node).cursor({localX,localY}));
+                } else if (node->getKind() == Canvas::NodeKind::DataReader) {
+                    setCursor(Canvas::DataReaderLayout(*node).cursor({localX, localY}));
                 } else if (node->getKind() == Canvas::NodeKind::ImageInput) {
                     // Its preview geometry owns the cursor below; do not assign transient shapes.
                 } else if (node->getKind() == Canvas::NodeKind::ImageViewer) {
@@ -377,6 +381,26 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     globalAnchor(bounds.x + float(rect.center().x()), bounds.y + float(rect.top())),
                     TooltipPlacement::AboveCursor);
             }
+        } else if (textHover->getKind() == Canvas::NodeKind::ImageInput) {
+            const int control = textHover->getHoveredEditorControl();
+            if (control >= Canvas::ImageInputLayout::TabSingle &&
+                control <= Canvas::ImageInputLayout::TabBatch) {
+                static const QStringList titles{"Original", "Single Crop", "Multiple Frames", "Multiple Grid",
+                                                "Batch"};
+                static const QStringList descriptions{
+                    "Organize and pass original images without modifying them.",
+                    "Crop one image or reuse the selected crop across a collection.",
+                    "Draw several frames and produce one output image for every region.",
+                    "Split the selected image with an adjustable row and column grid.",
+                    "Apply one crop or grid template to an entire image collection."};
+                const Canvas::ImageInputLayout layout(*textHover);
+                const auto tab = layout.modeTab(control);
+                const auto bounds = textHover->getBounds();
+                StyledTooltip::showTooltip(
+                    titles[control],
+                    globalAnchor(bounds.x + float(tab.center().x()), bounds.y + float(tab.top())),
+                    TooltipPlacement::Top, "", descriptions[control]);
+            }
         }
     } else if (hitImageBtn >= 0) {
         QPoint gp = imageButtonAnchor;
@@ -467,7 +491,8 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             if (local.y() > input->getHeaderHeight()) {
                 QImageReader reader(QString::fromStdString(input->getImagePathA()));
                 const auto shape = Canvas::ImageInputPreviewGeometry(*input, reader.size()).cursorAt(local);
-                if (cursor().shape() != shape) setCursor(shape);
+                if (cursor().shape() != shape)
+                    setCursor(shape);
             }
         }
         m_lastMousePos = event->pos();

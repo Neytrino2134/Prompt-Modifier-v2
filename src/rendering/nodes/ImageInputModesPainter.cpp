@@ -1,7 +1,6 @@
 #include "ImageInputPaintSupport.h"
 namespace Rendering::Nodes {
 void paintImageInputModes(const ImageInputPaintContext &s) {
-    static const QStringList titles{"Original", "Single Crop", "Multiple Frames", "Multiple Grid", "Batch"};
     auto &p = s.p;
     for (int i = 0; i < 5; ++i) {
         auto r = s.layout.modeTab(i);
@@ -10,8 +9,9 @@ void paintImageInputModes(const ImageInputPaintContext &s) {
         p.save();
         p.setPen(QPen(active ? QColor(255, 255, 255) : QColor(133, 177, 198), 1.6));
         p.setBrush(Qt::NoBrush);
-        auto c = QPointF(r.center().x(), r.top() + 14 * s.layout.scale);
-        QRectF box(c.x() - 8, c.y() - 6, 16, 12);
+        auto c = r.center();
+        QRectF box(c.x() - 12 * s.layout.scale, c.y() - 9 * s.layout.scale, 24 * s.layout.scale,
+                   18 * s.layout.scale);
         if (i == 1) {
             p.drawLine(box.topLeft(), box.bottomLeft());
             p.drawLine(box.bottomLeft(), box.bottomRight());
@@ -34,9 +34,6 @@ void paintImageInputModes(const ImageInputPaintContext &s) {
             p.drawLine(QPointF(box.left() + 2, box.bottom() - 2), QPointF(c.x() + 2, c.y()));
         }
         p.restore();
-        p.setPen(active ? Qt::white : QColor(172, 194, 212));
-        p.setFont(makeNodeFont(7.5f * s.layout.scale, QFont::DemiBold));
-        p.drawText(r.adjusted(1, 26 * s.layout.scale, -1, -3), Qt::AlignCenter, titles[i]);
     }
 }
 } // namespace Rendering::Nodes

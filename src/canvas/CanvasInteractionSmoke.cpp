@@ -11,6 +11,7 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QEventLoop>
+#include <QLabel>
 
 namespace UI {
 
@@ -487,18 +488,70 @@ bool CanvasWidget::verifyUndoRedoInteractions(QString *error) {
             return fail("Image Input thumbnails are not arranged in grid rows");
     }
     input->setImageInputMode(originalMode);
+    const auto tooltipTab = Canvas::ImageInputLayout(*input).modeTab(2);
+    hoverInput(tooltipTab.center());
+    auto *modeTooltip = StyledTooltip::instance();
+    QStringList tooltipText;
+    for (auto *label : modeTooltip->findChildren<QLabel *>())
+        if (label->isVisible())
+            tooltipText << label->text();
+    const auto tabScreen = m_camera.worldToScreen(input->getBounds().x + float(tooltipTab.center().x()),
+                                                  input->getBounds().y + float(tooltipTab.top()),
+                                                  float(width()), float(height()));
+    const auto tabAnchor = mapToGlobal(QPoint(qRound(tabScreen.x), qRound(tabScreen.y)));
+    if (!modeTooltip->isVisible() || !tooltipText.contains("Multiple Frames") ||
+        !tooltipText.contains("Draw several frames and produce one output image for every region.") ||
+        modeTooltip->geometry().bottom() >= tabAnchor.y())
+        return fail("Image Input icon tab tooltip lacks its title, description or top placement");
+    StyledTooltip::hideTooltip();
+    input->setImageInputMode(1);
+    input->setProperty("input_collection_height_1", "0");
+    auto dividerLayout = Canvas::ImageInputLayout(*input);
+    const auto dividerStartHeight = dividerLayout.collectionHeight;
+    const auto divider = dividerLayout.collectionDivider().center();
+    const Canvas::Point2D dividerWorld{float(input->getBounds().x + divider.x()),
+                                       float(input->getBounds().y + divider.y())};
+    const auto dividerScreen =
+        m_camera.worldToScreen(dividerWorld.x, dividerWorld.y, float(width()), float(height()));
+    QMouseEvent dividerPress(QEvent::MouseButtonPress, QPointF(dividerScreen.x, dividerScreen.y),
+                             QPointF(mapToGlobal(QPoint(qRound(dividerScreen.x), qRound(dividerScreen.y)))),
+                             Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    if (!handleImageInputBodyPress(input, float(divider.x()), float(divider.y()), &dividerPress,
+                                   dividerWorld))
+        return fail("Image Input collection divider press was not handled");
+    const Canvas::Point2D dividerMovedWorld{dividerWorld.x, dividerWorld.y + 45};
+    const auto dividerMovedScreen =
+        m_camera.worldToScreen(dividerMovedWorld.x, dividerMovedWorld.y, float(width()), float(height()));
+    QMouseEvent dividerMove(
+        QEvent::MouseMove, QPointF(dividerMovedScreen.x, dividerMovedScreen.y),
+        QPointF(mapToGlobal(QPoint(qRound(dividerMovedScreen.x), qRound(dividerMovedScreen.y)))),
+        Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+    mouseMoveEvent(&dividerMove);
+    QMouseEvent dividerRelease(
+        QEvent::MouseButtonRelease, QPointF(dividerMovedScreen.x, dividerMovedScreen.y),
+        QPointF(mapToGlobal(QPoint(qRound(dividerMovedScreen.x), qRound(dividerMovedScreen.y)))),
+        Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+    mouseReleaseEvent(&dividerRelease);
+    dividerLayout = Canvas::ImageInputLayout(*input);
+    if (std::abs(dividerLayout.collectionHeight - (dividerStartHeight - 45)) > 1 ||
+        property("inputCollectionResizeNode").toULongLong())
+        return fail("Image Input horizontal divider did not persist or release its height drag");
+    input->setProperty("input_collection_height_1", "0");
+    input->setImageInputMode(originalMode);
     class CursorChangeCounter : public QObject {
-    public:
+      public:
         int changes = 0;
         bool eventFilter(QObject *, QEvent *event) override {
-            if (event->type() == QEvent::CursorChange) ++changes;
+            if (event->type() == QEvent::CursorChange)
+                ++changes;
             return false;
         }
     } cursorChanges;
     installEventFilter(&cursorChanges);
     hoverInput(geometry.image.topLeft());
     cursorChanges.changes = 0;
-    for (int i = 0; i < 12; ++i) hoverInput(geometry.image.topLeft() + QPointF(i % 2, 0));
+    for (int i = 0; i < 12; ++i)
+        hoverInput(geometry.image.topLeft() + QPointF(i % 2, 0));
     removeEventFilter(&cursorChanges);
     if (cursorChanges.changes != 0)
         return fail("Image Input repeats conflicting cursor changes over the same crop handle");
@@ -522,7 +575,8 @@ bool CanvasWidget::verifyUndoRedoInteractions(QString *error) {
     const auto zoomBefore = m_camera.getZoom();
     l = Canvas::ImageInputLayout(*input);
     if (!wheelInput(l.sourcePanel().center(), QPoint(0, -120)) ||
-        input->getProperty("input_page", "0") != std::to_string(l.columns()) || m_camera.getZoom() != zoomBefore)
+        input->getProperty("input_page", "0") != std::to_string(l.columns()) ||
+        m_camera.getZoom() != zoomBefore)
         return fail("Source wheel did not scroll one reference or changed canvas zoom");
     input->setProperty("input_page", std::to_string(l.maxOffset(false)));
     wheelInput(l.sourcePanel().center(), QPoint(0, -120));
@@ -530,31 +584,39 @@ bool CanvasWidget::verifyUndoRedoInteractions(QString *error) {
         m_camera.getZoom() != zoomBefore)
         return fail("Source wheel escaped into canvas zoom at the list boundary");
     if (!wheelInput(l.resultPanel().center(), QPoint(0, -120)) ||
-        input->getProperty("input_result_page", "0") != std::to_string(l.columns(true)) || m_camera.getZoom() != zoomBefore)
+        input->getProperty("input_result_page", "0") != std::to_string(l.columns(true)) ||
+        m_camera.getZoom() != zoomBefore)
         return fail("Output wheel changed source pagination or canvas zoom");
     input->setProperty("input_result_page", "0");
     wheelInput(l.resultPanel().center(), QPoint(), QPoint(0, -20));
     if (input->getProperty("input_result_page", "0") != "0")
         return fail("Trackpad fractional scroll was not retained");
     wheelInput(l.resultPanel().center(), QPoint(), QPoint(0, -20));
-    if (input->getProperty("input_result_page", "0") != std::to_string(l.columns(true)) || m_camera.getZoom() != zoomBefore)
+    if (input->getProperty("input_result_page", "0") != std::to_string(l.columns(true)) ||
+        m_camera.getZoom() != zoomBefore)
         return fail("Trackpad did not scroll outputs without zooming");
     // Dragging a vertical output scrollbar must not pan the canvas or change inputs.
     l = Canvas::ImageInputLayout(*input);
     const auto sourceOffsetBeforeDrag = input->getProperty("input_page", "0");
-    auto scrollEvent = [&](QEvent::Type type, const QPointF &local, Qt::MouseButton button, Qt::MouseButtons buttons) {
-        const auto screen = m_camera.worldToScreen(input->getBounds().x + float(local.x()),
-            input->getBounds().y + float(local.y()), float(width()), float(height()));
+    auto scrollEvent = [&](QEvent::Type type, const QPointF &local, Qt::MouseButton button,
+                           Qt::MouseButtons buttons) {
+        const auto screen =
+            m_camera.worldToScreen(input->getBounds().x + float(local.x()),
+                                   input->getBounds().y + float(local.y()), float(width()), float(height()));
         const QPointF position(screen.x, screen.y);
-        return QMouseEvent(type, position, QPointF(mapToGlobal(position.toPoint())), button, buttons, Qt::NoModifier);
+        return QMouseEvent(type, position, QPointF(mapToGlobal(position.toPoint())), button, buttons,
+                           Qt::NoModifier);
     };
     const auto grab = l.scrollThumb(true).center();
     auto scrollPress = scrollEvent(QEvent::MouseButtonPress, grab, Qt::LeftButton, Qt::LeftButton);
-    handleImageInputBodyPress(input, float(grab.x()), float(grab.y()), &scrollPress,
+    handleImageInputBodyPress(
+        input, float(grab.x()), float(grab.y()), &scrollPress,
         {input->getBounds().x + float(grab.x()), input->getBounds().y + float(grab.y())});
-    auto scrollMove = scrollEvent(QEvent::MouseMove, l.scrollTrack(true).bottomLeft(), Qt::NoButton, Qt::LeftButton);
+    auto scrollMove =
+        scrollEvent(QEvent::MouseMove, l.scrollTrack(true).bottomLeft(), Qt::NoButton, Qt::LeftButton);
     mouseMoveEvent(&scrollMove);
-    auto scrollRelease = scrollEvent(QEvent::MouseButtonRelease, l.scrollTrack(true).bottomLeft(), Qt::LeftButton, Qt::NoButton);
+    auto scrollRelease = scrollEvent(QEvent::MouseButtonRelease, l.scrollTrack(true).bottomLeft(),
+                                     Qt::LeftButton, Qt::NoButton);
     mouseReleaseEvent(&scrollRelease);
     if (input->getProperty("input_result_page", "0") != std::to_string(l.maxOffset(true)) ||
         input->getProperty("input_page", "0") != sourceOffsetBeforeDrag ||
@@ -565,47 +627,76 @@ bool CanvasWidget::verifyUndoRedoInteractions(QString *error) {
         return fail("Wheel outside the image lists no longer zooms the canvas");
     std::cout
         << "PASS Image Input padded preview, resize cursors and isolated source/output wheel scrolling\n";
-    m_scene.clear();m_camera.setZoom(1);
-    m_camera.setPosition(width()*.5f,height()*.5f);
-    auto source=Canvas::NodeFactory::createImageInputNode(m_scene.generateId(),650,100,inputA.toStdString());
+    m_scene.clear();
+    m_camera.setZoom(1);
+    m_camera.setPosition(width() * .5f, height() * .5f);
+    auto source =
+        Canvas::NodeFactory::createImageInputNode(m_scene.generateId(), 650, 100, inputA.toStdString());
     source->setImageInputMode(0);
-    std::vector<std::string> readerFiles(50,inputA.toStdString());source->setBatchFiles(readerFiles);
-    auto reader=Canvas::NodeFactory::createDataReaderNode(m_scene.generateId(),100,100);
-    m_scene.addEntity(source);m_scene.addEntity(reader);
-    const auto link=m_scene.addConnection(source->getId(),"out_image",reader->getId(),"in_data",Canvas::PortDataType::Any);
-    update();onRenderTick();
-    auto readerState=Core::Text::DataReaderNodeState::fromNode(*reader);
-    if(readerState.images.size()!=50)return fail("Data Reader did not project a connected image collection");
+    std::vector<std::string> readerFiles(50, inputA.toStdString());
+    source->setBatchFiles(readerFiles);
+    auto reader = Canvas::NodeFactory::createDataReaderNode(m_scene.generateId(), 100, 100);
+    m_scene.addEntity(source);
+    m_scene.addEntity(reader);
+    const auto link = m_scene.addConnection(source->getId(), "out_image", reader->getId(), "in_data",
+                                            Canvas::PortDataType::Any);
+    update();
+    onRenderTick();
+    auto readerState = Core::Text::DataReaderNodeState::fromNode(*reader);
+    if (readerState.images.size() != 50)
+        return fail("Data Reader did not project a connected image collection");
     Canvas::DataReaderLayout readerLayout(*reader);
-    auto readerPoint=readerLayout.footer(0).center()+QPointF(reader->getBounds().x,reader->getBounds().y);
-    QMouseEvent hover(QEvent::MouseMove,readerPoint,mapToGlobal(readerPoint.toPoint()),Qt::NoButton,Qt::NoButton,Qt::NoModifier);
-    updatePointerHover(&hover,{float(readerPoint.x()),float(readerPoint.y())});
-    if(cursor().shape()!=Qt::PointingHandCursor)return fail("Data Reader refresh button cursor");
-    const auto next=readerLayout.arrow(true).center();handleDataReaderMousePress(reader,float(next.x()),float(next.y()));
-    if(Core::Text::DataReaderNodeState::fromNode(*reader).selectedImageIndex!=1)return fail("Data Reader next image action");
-    const auto point=readerLayout.media().center()+QPointF(reader->getBounds().x,reader->getBounds().y);
-    QWheelEvent readerWheel(point,mapToGlobal(point.toPoint()),QPoint(),QPoint(0,-120),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
+    auto readerPoint =
+        readerLayout.footer(0).center() + QPointF(reader->getBounds().x, reader->getBounds().y);
+    QMouseEvent hover(QEvent::MouseMove, readerPoint, mapToGlobal(readerPoint.toPoint()), Qt::NoButton,
+                      Qt::NoButton, Qt::NoModifier);
+    updatePointerHover(&hover, {float(readerPoint.x()), float(readerPoint.y())});
+    if (cursor().shape() != Qt::PointingHandCursor)
+        return fail("Data Reader refresh button cursor");
+    const auto next = readerLayout.arrow(true).center();
+    handleDataReaderMousePress(reader, float(next.x()), float(next.y()));
+    if (Core::Text::DataReaderNodeState::fromNode(*reader).selectedImageIndex != 1)
+        return fail("Data Reader next image action");
+    const auto point = readerLayout.media().center() + QPointF(reader->getBounds().x, reader->getBounds().y);
+    QWheelEvent readerWheel(point, mapToGlobal(point.toPoint()), QPoint(), QPoint(0, -120), Qt::NoButton,
+                            Qt::NoModifier, Qt::NoScrollPhase, false);
     wheelEvent(&readerWheel);
-    if(Core::Text::DataReaderNodeState::fromNode(*reader).selectedImageIndex!=2||m_camera.getZoom()!=1)
+    if (Core::Text::DataReaderNodeState::fromNode(*reader).selectedImageIndex != 2 || m_camera.getZoom() != 1)
         return fail("Data Reader wheel did not browse images independently of canvas zoom");
-    source->setBatchFiles({inputB.toStdString()});update();onRenderTick();
-    readerState=Core::Text::DataReaderNodeState::fromNode(*reader);
-    if(readerState.images!=std::vector<std::string>{inputB.toStdString()}||readerState.selectedImageIndex!=0)
+    source->setBatchFiles({inputB.toStdString()});
+    update();
+    onRenderTick();
+    readerState = Core::Text::DataReaderNodeState::fromNode(*reader);
+    if (readerState.images != std::vector<std::string>{inputB.toStdString()} ||
+        readerState.selectedImageIndex != 0)
         return fail("Data Reader did not refresh/clamp a changed collection");
-    auto textSource=Canvas::NodeFactory::createTextInputNode(m_scene.generateId(),650,600,"Current text");
+    auto textSource =
+        Canvas::NodeFactory::createTextInputNode(m_scene.generateId(), 650, 600, "Current text");
     m_scene.addEntity(textSource);
-    const auto textLink=m_scene.addConnection(textSource->getId(),"out_text",reader->getId(),"in_data",Canvas::PortDataType::Any);
-    update();onRenderTick();
-    const auto readerField=Canvas::NodeLayout::findTextField(*reader,"content");
-    if(!readerField||!readerField->readOnly||!m_textController.startEditing(m_scene,reader->getId(),"content"))
+    const auto textLink = m_scene.addConnection(textSource->getId(), "out_text", reader->getId(), "in_data",
+                                                Canvas::PortDataType::Any);
+    update();
+    onRenderTick();
+    const auto readerField = Canvas::NodeLayout::findTextField(*reader, "content");
+    if (!readerField || !readerField->readOnly ||
+        !m_textController.startEditing(m_scene, reader->getId(), "content"))
         return fail("Connected Data Reader must support read-only text selection");
-    textSource->setContentText("Updated text");update();onRenderTick();
-    if(m_textController.isActive()||reader->getContentText()!="Updated text")return fail("Data Reader retained stale active text");
-    m_scene.removeConnection(link->getId());update();onRenderTick();
-    if(!Core::Text::DataReaderNodeState::fromNode(*reader).images.empty())return fail("Disconnected Data Reader retained stale images");
-    m_scene.removeConnection(textLink->getId());update();onRenderTick();
-    if(!reader->getContentText().empty())return fail("Disconnected Data Reader retained stale text");
-    std::cout<<"PASS Data Reader live collections, controls, cursors, wheel and disconnect clearing\n";
+    textSource->setContentText("Updated text");
+    update();
+    onRenderTick();
+    if (m_textController.isActive() || reader->getContentText() != "Updated text")
+        return fail("Data Reader retained stale active text");
+    m_scene.removeConnection(link->getId());
+    update();
+    onRenderTick();
+    if (!Core::Text::DataReaderNodeState::fromNode(*reader).images.empty())
+        return fail("Disconnected Data Reader retained stale images");
+    m_scene.removeConnection(textLink->getId());
+    update();
+    onRenderTick();
+    if (!reader->getContentText().empty())
+        return fail("Disconnected Data Reader retained stale text");
+    std::cout << "PASS Data Reader live collections, controls, cursors, wheel and disconnect clearing\n";
     std::cout << "PASS Image Input five modes, collection, per-file settings, frame and divider drag, "
                  "asynchronous originals\n";
     return true;

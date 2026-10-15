@@ -8,6 +8,18 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
     auto paths = n.getBatchFiles();
     if (paths.empty() && !n.getImagePathA().empty())
         paths.push_back(n.getImagePathA());
+    if (l.hasCollectionDivider()) {
+        const auto divider = l.collectionDivider();
+        const bool hover = n.getHoveredEditorControl() == Canvas::ImageInputLayout::CollectionDivider;
+        p.setPen(QPen(hover ? QColor(48, 201, 232) : QColor(46, 71, 91), hover ? 2 : 1));
+        p.drawLine(QPointF(divider.left(), divider.center().y()),
+                   QPointF(divider.right(), divider.center().y()));
+        p.setPen(QPen(hover ? QColor(161, 237, 248) : QColor(99, 139, 162), 1.5));
+        const auto center = divider.center();
+        for (int offset : {-3, 0, 3})
+            p.drawLine(QPointF(center.x() - 13, center.y() + offset),
+                       QPointF(center.x() + 13, center.y() + offset));
+    }
     s.panel(l.sourcePanel(), QColor(11, 19, 30));
     const QStringList actions{"+ Add", "Paste", "Clear", "Remove"};
     for (int i = 0; i < 4; ++i)
