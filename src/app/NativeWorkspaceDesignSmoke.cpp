@@ -113,6 +113,13 @@ bool MainWindow::verifyNativeDesign(QString *error, UI::SettingsDialog &preferen
         UI::StartupSplash::progressForElapsed(UI::StartupSplash::minimumDurationMs, true) != 100 ||
         UI::StartupSplash::phaseForProgress(42).isEmpty())
         return fail("Startup splash lost its stepped progress or minimum display duration.");
+    qreal previousProgress = 0;
+    for (int ms = 0; ms <= UI::StartupSplash::minimumDurationMs; ++ms) {
+        const auto progress = UI::StartupSplash::progressForElapsed(ms, false);
+        if (progress < previousProgress || (ms && progress - previousProgress > 0.3))
+            return fail("Startup progress jumps instead of sliding smoothly between pauses.");
+        previousProgress = progress;
+    }
     preferences.openApiPage();
     auto *settingsTabs = preferences.findChild<QTabWidget *>();
     if (!settingsTabs || settingsTabs->currentIndex() != 0)
@@ -129,6 +136,11 @@ bool MainWindow::verifyNativeDesign(QString *error, UI::SettingsDialog &preferen
     startupWelcome.resize(1000, 700);
     startupWelcome.show();
     settleFrames(80);
+    if (startupWelcome.isWindow() || startupWelcome.parentWidget() != this)
+        return fail("Startup welcome must be a child overlay of the running canvas window.");
+    auto *welcomeLogo = startupWelcome.findChild<QLabel *>("welcomeLogo");
+    if (!welcomeLogo || welcomeLogo->pixmap().isNull())
+        return fail("Startup welcome is missing the actual Prompt Modifier icon.");
     auto *resumeWorkspace = startupWelcome.findChild<QPushButton *>("welcomeResume");
     auto *startNewWorkspace = startupWelcome.findChild<QPushButton *>("welcomeStartNew");
     auto *apiSettings = startupWelcome.findChild<QPushButton *>("welcomeApiSettings");
@@ -141,6 +153,21 @@ bool MainWindow::verifyNativeDesign(QString *error, UI::SettingsDialog &preferen
     QApplication::sendEvent(&startupWelcome, &hoverNode);
     if (startupWelcome.hoveredNode() < 0 || startupWelcome.property("hoveredBackgroundNode").toInt() < 0)
         return fail("Startup welcome background nodes do not react to pointer hover.");
+    const auto backgroundNodes = startupWelcome.backgroundNodes();
+    const QPoint untouchedBackground(startupWelcome.width() / 2, startupWelcome.height() - 12);
+    const auto backgroundColor = startupWelcome.grab().toImage().pixelColor(untouchedBackground);
+    for (int i = 0; i < backgroundNodes.size(); ++i) {
+        const auto point = backgroundNodes[i].intersected(startupWelcome.rect()).center();
+        auto *hit = startupWelcome.childAt(point.toPoint());
+        if (hit)
+            return fail("Startup welcome decoration intercepts background node pointer events.");
+        QMouseEvent move(QEvent::MouseMove, point, point, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(&startupWelcome, &move);
+        if (startupWelcome.hoveredNode() != i)
+            return fail(QString("Startup background node %1 does not highlight independently.").arg(i));
+        if (startupWelcome.grab().toImage().pixelColor(untouchedBackground) != backgroundColor)
+            return fail("Hovering a background node changes the entire welcome background.");
+    }
     if (!captureDirectory.isEmpty() &&
         !startupWelcome.grab().save(captureDirectory + "/startup-welcome.png"))
         return fail("Startup welcome capture failed.");

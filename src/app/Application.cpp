@@ -233,11 +233,19 @@ bool Application::initialize(bool restorePreviousSession) {
 void Application::showStartupWelcome() {
     if (!m_mainWindow)
         return;
-    UI::StartupWelcomeScreen welcome(m_mainWindow->hasPreviousSession());
-    const auto available = m_mainWindow->screen() ? m_mainWindow->screen()->availableGeometry()
-                                                   : QGuiApplication::primaryScreen()->availableGeometry();
-    welcome.setGeometry(available);
-    welcome.exec();
+    UI::StartupWelcomeScreen welcome(m_mainWindow->hasPreviousSession(), m_mainWindow.get());
+    QEventLoop choice;
+    connect(&welcome, &UI::StartupWelcomeScreen::actionSelected, &choice, &QEventLoop::quit);
+    connect(this, &QCoreApplication::aboutToQuit, &choice, &QEventLoop::quit);
+    welcome.setGeometry(m_mainWindow->rect());
+    welcome.show();
+    welcome.raise();
+    m_mainWindow->show();
+    welcome.raise();
+    setQuitOnLastWindowClosed(true);
+    choice.exec();
+    if (closingDown() || !m_mainWindow->isVisible())
+        return;
     if (welcome.selectedAction() == UI::StartupWelcomeScreen::Action::Resume) {
         if (!m_mainWindow->resumePreviousSession())
             m_mainWindow->startNewWorkspace();

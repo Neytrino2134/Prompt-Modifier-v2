@@ -16,25 +16,32 @@ public:
 
     StartupSplash() : QWidget(nullptr, Qt::FramelessWindowHint | Qt::SplashScreen) {
         setAttribute(Qt::WA_TranslucentBackground);
-        setFixedSize(700, 400);
+        setFixedSize(700, 440);
         if (auto *screen = QGuiApplication::primaryScreen())
             move(screen->availableGeometry().center() - rect().center());
         m_clock.start();
-        m_animation.setInterval(33);
+        m_animation.setTimerType(Qt::PreciseTimer);
+        m_animation.setInterval(16);
         connect(&m_animation, &QTimer::timeout, this, qOverload<>(&QWidget::update));
         m_animation.start();
     }
 
-    static int progressForElapsed(qint64 elapsed, bool ready) {
+    static qreal progressForElapsed(qint64 elapsed, bool ready) {
         struct Step { int time; int progress; };
         static constexpr Step steps[]{{0, 3}, {120, 9}, {260, 9}, {390, 21}, {610, 24},
                                       {790, 42}, {980, 42}, {1130, 57}, {1390, 61}, {1570, 78},
                                       {1790, 78}, {1960, 91}, {minimumDurationMs, 96}};
-        int progress = steps[0].progress;
-        for (const auto &step : steps) {
-            if (elapsed < step.time)
+        qreal progress = steps[0].progress;
+        for (size_t i = 1; i < std::size(steps); ++i) {
+            const auto &from = steps[i - 1];
+            const auto &to = steps[i];
+            if (elapsed <= to.time) {
+                const qreal t = std::clamp(qreal(elapsed - from.time) / (to.time - from.time), 0.0, 1.0);
+                const qreal eased = t * t * (3 - 2 * t);
+                progress = from.progress + (to.progress - from.progress) * eased;
                 break;
-            progress = step.progress;
+            }
+            progress = to.progress;
         }
         return ready && elapsed >= minimumDurationMs ? 100 : progress;
     }
@@ -49,9 +56,17 @@ public:
         return "Ready";
     }
 
-    void markReady() { m_ready = true; update(); }
+    void markReady() {
+        if (!m_ready) {
+            m_readyAt = m_clock.elapsed();
+            m_readyProgress = progressForElapsed(m_readyAt, false);
+        }
+        m_ready = true;
+        update();
+    }
     int remainingMinimumTime() const {
-        return std::max(0, minimumDurationMs - int(m_clock.elapsed()));
+        return std::max({0, minimumDurationMs - int(m_clock.elapsed()),
+                         m_ready ? 250 - int(m_clock.elapsed() - m_readyAt) : 0});
     }
 
 protected:
@@ -72,16 +87,21 @@ protected:
             for (int x = 28; x < width() - 28; x += 22)
                 p.drawPoint(x, y);
 
-        const int progress = progressForElapsed(m_clock.elapsed(), m_ready);
-        const qreal pulse = (m_clock.elapsed() % 1200) / 1200.0;
+        qreal progress = progressForElapsed(m_clock.elapsed(), false);
+        if (m_ready) {
+            const qreal t = std::clamp((m_clock.elapsed() - m_readyAt) / 250.0, 0.0, 1.0);
+            progress = m_readyProgress + (100 - m_readyProgress) * t * t * (3 - 2 * t);
+        }
+        const qreal pulse = (m_clock.elapsed() % 4200) / 4200.0;
         QPainterPath wire;
-        wire.moveTo(55, 215);
-        wire.cubicTo(150, 160, 190, 270, 282, 213);
-        wire.cubicTo(365, 160, 438, 270, 645, 198);
+        wire.moveTo(55, 258);
+        wire.cubicTo(150, 228, 190, 292, 282, 258);
+        wire.cubicTo(365, 228, 438, 292, 645, 242);
+        p.setBrush(Qt::NoBrush);
         p.setPen(QPen(QColor(0, 189, 226, 65), 2));
         p.drawPath(wire);
         p.setPen(QPen(QColor(60, 220, 255, 210), 5, Qt::SolidLine, Qt::RoundCap));
-        p.drawPoint(wire.pointAtPercent(pulse));
+        p.drawPoint(wire.pointAtPercent(wire.percentAtLength(wire.length() * pulse)));
 
         QFont font("Segoe UI");
         font.setPixelSize(12);
@@ -104,9 +124,9 @@ protected:
         font.setPixelSize(11);
         p.setPen(QColor("#57738d"));
         p.drawText(QRect(40, 184, 620, 22), Qt::AlignCenter,
-                   QString("Function map %1 / 128").arg(std::min(128, progress * 128 / 100)));
+                   QString("Function map %1 / 128").arg(std::min(128, int(progress * 128 / 100))));
 
-        const QRectF track(90, 292, 520, 8);
+        const QRectF track(90, 344, 520, 8);
         p.setPen(Qt::NoPen);
         p.setBrush(QColor("#1b3146"));
         p.drawRoundedRect(track, 4, 4);
@@ -120,12 +140,14 @@ protected:
         font.setPixelSize(11);
         font.setWeight(QFont::DemiBold);
         p.setFont(font);
-        p.drawText(QRect(90, 312, 520, 22), Qt::AlignCenter, QString("%1%").arg(progress));
+        p.drawText(QRect(90, 364, 520, 22), Qt::AlignCenter, QString("%1%").arg(int(progress)));
     }
 
 private:
     QElapsedTimer m_clock;
     QTimer m_animation;
     bool m_ready{false};
+    qint64 m_readyAt{0};
+    qreal m_readyProgress{0};
 };
 } // namespace UI

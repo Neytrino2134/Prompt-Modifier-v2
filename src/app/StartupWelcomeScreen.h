@@ -1,13 +1,13 @@
 #pragma once
 
-#include <QDialog>
+#include <QWidget>
 #include <QElapsedTimer>
 #include <QPushButton>
 #include <QTimer>
 
 namespace UI {
 
-class StartupWelcomeScreen final : public QDialog {
+class StartupWelcomeScreen final : public QWidget {
     Q_OBJECT
 public:
     enum class Action { Dismissed, Resume, StartNew };
@@ -15,6 +15,10 @@ public:
     explicit StartupWelcomeScreen(bool canResume, QWidget *parent = nullptr);
     Action selectedAction() const { return m_action; }
     int hoveredNode() const { return m_hoveredNode; }
+    QList<QRectF> backgroundNodes() const;
+
+signals:
+    void actionSelected();
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -22,12 +26,13 @@ protected:
     void leaveEvent(QEvent *event) override;
     void showEvent(QShowEvent *event) override;
     void hideEvent(QHideEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     void setupUi(bool canResume);
     void openApiSettings();
     void refreshApiState();
-    QList<QRectF> backgroundNodes() const;
+    void choose(Action action);
 
     Action m_action{Action::Dismissed};
     int m_hoveredNode{-1};

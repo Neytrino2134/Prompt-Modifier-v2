@@ -17,18 +17,21 @@
 namespace UI {
 
 StartupWelcomeScreen::StartupWelcomeScreen(bool canResume, QWidget *parent)
-    : QDialog(parent) {
+    : QWidget(parent) {
     setObjectName("startupWelcomeScreen");
     setWindowTitle("Welcome to Prompt Modifier 2");
-    setWindowFlags(Qt::FramelessWindowHint | Qt::Dialog);
-    setModal(true);
+    setWindowFlags(Qt::Widget);
     setMouseTracking(true);
     setAttribute(Qt::WA_StyledBackground, false);
     resize(1280, 780);
-    setMinimumSize(940, 650);
+    if (parent) {
+        setGeometry(parent->rect());
+        parent->installEventFilter(this);
+    }
     setupUi(canResume);
     m_clock.start();
-    m_animation.setInterval(45);
+    m_animation.setTimerType(Qt::PreciseTimer);
+    m_animation.setInterval(16);
     connect(&m_animation, &QTimer::timeout, this, qOverload<>(&QWidget::update));
 }
 
@@ -45,14 +48,31 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
     auto *version = new QLabel("v0.1.0", this);
     version->setStyleSheet("color:#70dff5;border:1px solid #176985;border-radius:6px;padding:5px 9px;");
     top->addWidget(version);
+    const auto windowButton = [this, top](const QString &text, const QString &tip, auto action) {
+        auto *button = new QPushButton(text, this);
+        button->setFixedSize(30, 28);
+        button->setToolTip(tip);
+        button->setCursor(Qt::PointingHandCursor);
+        button->setStyleSheet("QPushButton{border:0;border-radius:6px;color:#a9bfd2;background:#122536;}"
+                             "QPushButton:hover{background:#24516a;color:white;}");
+        connect(button, &QPushButton::clicked, this, action);
+        top->addWidget(button);
+    };
+    windowButton("−", "Minimize", [this] { window()->showMinimized(); });
+    windowButton("□", "Maximize / restore", [this] {
+        if (window()->isMaximized()) window()->showNormal(); else window()->showMaximized();
+    });
+    windowButton("×", "Close", [this] { window()->close(); });
     root->addLayout(top);
     root->addStretch(2);
 
-    auto *logo = new QLabel("P", this);
+    auto *logo = new QLabel(this);
+    logo->setObjectName("welcomeLogo");
+    logo->setPixmap(QPixmap(":/icons/icon.png").scaled(72, 72, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     logo->setAlignment(Qt::AlignCenter);
     logo->setFixedSize(72, 72);
     logo->setFont(App::Application::getTitleFont(34, QFont::Black));
-    logo->setStyleSheet("color:white;background:#078fc1;border:2px solid #22dcff;border-radius:18px;");
+    logo->setStyleSheet("background:transparent;border:0;");
     auto *shadow = new QGraphicsDropShadowEffect(logo);
     shadow->setBlurRadius(34);
     shadow->setColor(QColor(0, 207, 255, 150));
@@ -64,7 +84,7 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
     welcome->setAlignment(Qt::AlignCenter);
     welcome->setStyleSheet("color:#4fdfff;font-size:12px;font-weight:800;letter-spacing:5px;margin-top:18px;");
     root->addWidget(welcome);
-    auto *title = new QLabel("<span style='color:#f7fbff'>Prompt</span> <span style='color:#18a9dd'>Modifier</span>", this);
+    auto *title = new QLabel("<span style='color:#f7fbff'>Prompt</span> <span style='color:#18a9dd'>Modifier 2</span>", this);
     title->setTextFormat(Qt::RichText);
     title->setAlignment(Qt::AlignCenter);
     title->setFont(App::Application::getTitleFont(48, QFont::Black));
@@ -97,7 +117,7 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
     resume->setEnabled(canResume);
     resume->setStyleSheet(buttonStyle +
                           "QPushButton:enabled{background:#078fbe;}QPushButton:enabled:hover{background:#11b4dc;}");
-    connect(resume, &QPushButton::clicked, this, [this] { m_action = Action::Resume; accept(); });
+    connect(resume, &QPushButton::clicked, this, [this] { choose(Action::Resume); });
     root->addSpacing(26);
     root->addWidget(resume, 0, Qt::AlignHCenter);
 
@@ -105,7 +125,7 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
     startNew->setObjectName("welcomeStartNew");
     startNew->setCursor(Qt::PointingHandCursor);
     startNew->setStyleSheet(buttonStyle);
-    connect(startNew, &QPushButton::clicked, this, [this] { m_action = Action::StartNew; accept(); });
+    connect(startNew, &QPushButton::clicked, this, [this] { choose(Action::StartNew); });
     root->addSpacing(10);
     root->addWidget(startNew, 0, Qt::AlignHCenter);
 
@@ -120,6 +140,25 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
     root->addSpacing(12);
     root->addWidget(settings, 0, Qt::AlignHCenter);
     root->addStretch(2);
+    // Layout labels span the width; let decorative areas pass pointer events
+    // through to the background graph instead of masking its hit regions.
+    for (auto *label : findChildren<QLabel *>())
+        label->setAttribute(Qt::WA_TransparentForMouseEvents);
+}
+
+void StartupWelcomeScreen::choose(Action action) {
+    m_action = action;
+    hide();
+    emit actionSelected();
+}
+
+bool StartupWelcomeScreen::eventFilter(QObject *watched, QEvent *event) {
+    if (watched == parentWidget() && event->type() == QEvent::Resize) {
+        setGeometry(parentWidget()->rect());
+        raise();
+        QTimer::singleShot(0, this, [this] { if (isVisible()) raise(); });
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
 void StartupWelcomeScreen::openApiSettings() {
@@ -161,7 +200,7 @@ void StartupWelcomeScreen::paintEvent(QPaintEvent *) {
             p.drawPoint(x, y);
 
     const auto nodes = backgroundNodes();
-    const qreal phase = (m_clock.elapsed() % 1800) / 1800.0;
+    const qreal phase = (m_clock.elapsed() % 7000) / 7000.0;
     for (int i = 0; i < nodes.size(); ++i) {
         const auto r = nodes[i];
         const bool hover = i == m_hoveredNode;
@@ -171,10 +210,14 @@ void StartupWelcomeScreen::paintEvent(QPaintEvent *) {
         const qreal bend = i < 3 ? 90 : -90;
         path.cubicTo(source + QPointF(bend, 0), target - QPointF(bend, 0), target);
         p.setPen(QPen(QColor(0, 190, 226, 75), 1.5));
+        // An open wire must never inherit a node's solid brush: QPainter
+        // otherwise fills the curve's implicit closing polygon across the UI.
+        p.setBrush(Qt::NoBrush);
         p.drawPath(path);
-        if (i == int(phase * nodes.size()) % nodes.size()) {
+        {
             p.setPen(QPen(QColor(83, 230, 255, 220), 5, Qt::SolidLine, Qt::RoundCap));
-            p.drawPoint(path.pointAtPercent(std::fmod(phase * nodes.size(), 1.0)));
+            const auto t = std::fmod(phase + i / qreal(nodes.size()), 1.0);
+            p.drawPoint(path.pointAtPercent(path.percentAtLength(path.length() * t)));
         }
         if (hover) {
             p.save();
@@ -195,6 +238,7 @@ void StartupWelcomeScreen::paintEvent(QPaintEvent *) {
         p.drawLine(r.left() + 16, r.bottom() - 12, r.right() - 55, r.bottom() - 12);
     }
     p.setPen(QPen(QColor("#194058"), 1));
+    p.setBrush(Qt::NoBrush);
     p.drawRect(rect().adjusted(0, 0, -1, -1));
 }
 
@@ -208,25 +252,25 @@ void StartupWelcomeScreen::mouseMoveEvent(QMouseEvent *event) {
         setProperty("hoveredBackgroundNode", next);
         update();
     }
-    QDialog::mouseMoveEvent(event);
+    QWidget::mouseMoveEvent(event);
 }
 
 void StartupWelcomeScreen::leaveEvent(QEvent *event) {
     m_hoveredNode = -1;
     setProperty("hoveredBackgroundNode", -1);
     update();
-    QDialog::leaveEvent(event);
+    QWidget::leaveEvent(event);
 }
 
 void StartupWelcomeScreen::showEvent(QShowEvent *event) {
     m_clock.restart();
     m_animation.start();
-    QDialog::showEvent(event);
+    QWidget::showEvent(event);
 }
 
 void StartupWelcomeScreen::hideEvent(QHideEvent *event) {
     m_animation.stop();
-    QDialog::hideEvent(event);
+    QWidget::hideEvent(event);
 }
 
 } // namespace UI
