@@ -11,6 +11,12 @@
 namespace UI {
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
+    if (event->button() == Qt::LeftButton && property("inputScrollNode").toULongLong()) {
+        setProperty("inputScrollNode", QVariant());
+        update();
+        event->accept();
+        return;
+    }
     update();
     if (m_glassTestDragging && event->button() == Qt::LeftButton) {
         m_glassTestDragging = false;

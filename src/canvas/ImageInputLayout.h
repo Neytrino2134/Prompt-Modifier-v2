@@ -6,6 +6,7 @@
 #include <QRectF>
 #include <array>
 #include <algorithm>
+#include <cstdlib>
 
 namespace Canvas {
 // Geometry is shared by painting, pointer hit testing and preview gestures.
@@ -14,6 +15,8 @@ struct ImageInputLayout {
     float tabsY, tabsH, dropZoneY, dropZoneH, settingsY, settingsH;
     float optionsY, optionsH, assetSetY, assetSetH, actionRowY, actionRowH, sourceY, resultY;
     int mode, effectiveMode;
+    int sourceCount, resultCount, sourceOffset, resultOffset;
+    static constexpr float lowerHeight = 530.f;
     enum ControlId {
         TabSingle = 0,
         TabCrop = 1,
@@ -56,6 +59,8 @@ struct ImageInputLayout {
         FrameRowsPlus = 47,
         ResultsPrevious = 48,
         ResultsNext = 49,
+        SourceScroll = 50,
+        ResultScroll = 51,
         PresetBase = 100,
         AspectBase = 120,
         FramePresetBase = 140,
@@ -80,18 +85,21 @@ struct ImageInputLayout {
         dropZoneY = tabsY + tabsH + 8;
         actionRowH = 34 * scale;
         actionRowY = nodeH - 16 - actionRowH;
-        resultY = actionRowY - 8 - 68 * scale;
-        assetSetH = 32 * scale;
-        assetSetY = resultY - 8 - assetSetH;
-        if (mode == 0) {
-            resultY = actionRowY;
-            assetSetY = actionRowY - 8 - assetSetH;
-        }
+        // Reserve the same lower section in every mode. Resizing grows only the preview.
+        settingsY = nodeH - 16 - lowerHeight;
+        optionsY = settingsY + 170;
         optionsH = mode == 4 ? 36 * scale : 0;
-        optionsY = assetSetY - optionsH - 6;
-        sourceY = optionsY - 8 - 104 * scale;
-        settingsY = mode == 0 ? sourceY : sourceY - 8 - settingsH;
+        assetSetH = 32 * scale;
+        assetSetY = mode == 0 ? settingsY : optionsY + 44;
+        sourceY = assetSetY + assetSetH + 8;
+        resultY = sourceY;
         dropZoneH = std::max(70.f, settingsY - 8 - dropZoneY);
+        sourceCount = int(node.getBatchFiles().size());
+        if (!sourceCount && !node.getImagePathA().empty())
+            sourceCount = 1;
+        resultCount = int(node.getGeneratedSlicePaths().size());
+        sourceOffset = firstIndex(false, std::atoi(node.getProperty("input_page", "0").c_str()));
+        resultOffset = firstIndex(true, std::atoi(node.getProperty("input_result_page", "0").c_str()));
     }
     QRectF modeTab(int i) const {
         float w = (contentW - 24) / 5;
@@ -147,23 +155,63 @@ struct ImageInputLayout {
     QRectF frameGridControl(int i) const { return cell(i, 8, controlsY() + 72 * scale); }
     QRectF framePreset(int i) const { return cell(i + 1, 6, controlsY() + 36 * scale); }
     QRectF batchOption(int i) const { return cell(i, 4, optionsY); }
-    QRectF sourcePanel() const { return {contentX, sourceY, contentW, 104 * scale}; }
+    QRectF sourcePanel() const {
+        return {contentX, sourceY, mode == 0 ? contentW : (contentW - 12) / 2, actionRowY - 8 - sourceY};
+    }
+    QRectF resultPanel() const {
+        const auto r = sourcePanel();
+        return {r.right() + 12, r.y(), r.width(), r.height()};
+    }
     QRectF sourceAction(int i) const {
-        return {contentX + contentW - (4 - i) * 68 * scale, sourceY, 62 * scale, 26 * scale};
+        const auto r = sourcePanel();
+        const auto w = (r.width() - 16 - 12) / 4;
+        return {r.x() + 8 + i * (w + 4), r.y() + 28, w, 26};
     }
-    int visibleSources() const { return std::max(1, int((contentW - 56) / (66 * scale))); }
-    QRectF sourceThumb(int i) const {
-        return {contentX + 28 + i * 66 * scale, sourceY + 32 * scale, 60 * scale, 64 * scale};
+    QRectF gridViewport(bool result) const {
+        return (result ? resultPanel() : sourcePanel()).adjusted(8, 62, -26, -8);
     }
-    QRectF sourceArrow(bool next) const {
-        return {next ? contentX + contentW - 24 : contentX, sourceY + 48 * scale, 22, 30 * scale};
+    int columns(bool result = false) const {
+        return std::max(1, int((gridViewport(result).width() + 6) / (72 * scale + 6)));
     }
-    QRectF resultThumb(int i) const {
-        return {contentX + 28 + i * 66 * scale, resultY, 60 * scale, 64 * scale};
+    int rows(bool result = false) const {
+        return std::max(1, int((gridViewport(result).height() + 6) / (76 * scale + 6)));
     }
-    QRectF resultPanel() const { return {contentX, resultY, contentW, 68 * scale}; }
-    QRectF resultArrow(bool next) const {
-        return {next ? contentX + contentW - 24 : contentX, resultY + 16 * scale, 22, 30 * scale};
+    int visibleSources() const { return columns() * rows(); }
+    int visibleResults() const { return columns(true) * rows(true); }
+    int maxOffset(bool result) const {
+        const int cols = columns(result), count = result ? resultCount : sourceCount;
+        return std::max(0, (count + cols - 1) / cols - rows(result)) * cols;
+    }
+    int firstIndex(bool result, int stored) const {
+        return std::clamp(stored / columns(result) * columns(result), 0, maxOffset(result));
+    }
+    QRectF gridThumb(int i, bool result) const {
+        const auto r = gridViewport(result);
+        const int cols = columns(result);
+        const auto w = (r.width() - (cols - 1) * 6) / cols;
+        return {r.x() + (i % cols) * (w + 6), r.y() + (i / cols) * (76 * scale + 6), w, 76 * scale};
+    }
+    QRectF sourceThumb(int i) const { return gridThumb(i, false); }
+    QRectF resultThumb(int i) const { return gridThumb(i, true); }
+    QRectF scrollArrow(bool result, bool next) const {
+        const auto r = result ? resultPanel() : sourcePanel();
+        return {r.right() - 22, next ? r.bottom() - 24 : r.y() + 62, 16, 16};
+    }
+    QRectF sourceArrow(bool next) const { return scrollArrow(false, next); }
+    QRectF resultArrow(bool next) const { return scrollArrow(true, next); }
+    QRectF scrollTrack(bool result) const {
+        const auto a = scrollArrow(result, false), b = scrollArrow(result, true);
+        return {a.x() + 4, a.bottom() + 4, 8, std::max(1., b.top() - a.bottom() - 8)};
+    }
+    QRectF scrollThumb(bool result) const {
+        const auto track = scrollTrack(result);
+        const int count = result ? resultCount : sourceCount;
+        const int visible = result ? visibleResults() : visibleSources();
+        const auto h = std::min(track.height(), std::max(18., track.height() * visible / std::max(1, count)));
+        const auto y = maxOffset(result)
+                           ? (track.height() - h) * (result ? resultOffset : sourceOffset) / maxOffset(result)
+                           : 0.;
+        return {track.x(), track.y() + y, track.width(), h};
     }
     QRectF toggleIncludeOriginal() const { return {contentX, assetSetY, contentW * .36f, assetSetH}; }
     QRectF assetSetPanel() const { return {contentX, assetSetY, contentW, assetSetH}; }
@@ -184,15 +232,19 @@ struct ImageInputLayout {
             return PreviousImages;
         if (sourceArrow(true).contains(p))
             return NextImages;
-        for (int i = 0; i < visibleSources(); ++i)
+        if (scrollTrack(false).contains(p))
+            return SourceScroll;
+        for (int i = 0; i < visibleSources() && sourceOffset + i < sourceCount; ++i)
             if (sourceThumb(i).contains(p))
                 return SourceBase + i;
         if (mode != 0) {
+            if (scrollTrack(true).contains(p))
+                return ResultScroll;
             if (resultArrow(false).contains(p))
                 return ResultsPrevious;
             if (resultArrow(true).contains(p))
                 return ResultsNext;
-            for (int i = 0; i < visibleSources(); ++i)
+            for (int i = 0; i < visibleResults() && resultOffset + i < resultCount; ++i)
                 if (resultThumb(i).contains(p))
                     return ResultBase + i;
         }

@@ -93,8 +93,8 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
                                 : int(inputNode->getGeneratedSlicePaths().size());
             if (sources && count == 0 && !inputNode->getImagePathA().empty())
                 count = 1;
-            const int current = QString::fromStdString(inputNode->getProperty(key, "0")).toInt();
-            const int next = std::clamp(current + steps, 0, std::max(0, count - layout.visibleSources()));
+            const int current = sources ? layout.sourceOffset : layout.resultOffset;
+            const int next = std::clamp(current + steps * layout.columns(!sources), 0, layout.maxOffset(!sources));
             if (next != current) {
                 inputNode->setProperty(key, std::to_string(next));
                 inputNode->markDirty();

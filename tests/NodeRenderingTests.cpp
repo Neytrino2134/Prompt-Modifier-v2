@@ -535,8 +535,15 @@ int main(int argc, char **argv) {
                               geometry.cursorAt(frame.center()) == Qt::SizeAllCursor,
                           "Crop/frame cursor does not match the available gesture");
                 }
-                check(layout.sourcePanel().bottom() < layout.assetSetPanel().top(),
-                      "Attachment strip overlaps output options");
+                check(layout.sourcePanel().top() > layout.assetSetPanel().bottom() &&
+                          layout.sourcePanel().bottom() < layout.action(0).top(),
+                      "Image collection overlaps its options or footer");
+                check(std::abs(layout.nodeH - 16 - layout.settingsY - 530) < .01,
+                      "Image Input lower section must remain 530 logical pixels");
+                if (mode != 0)
+                    check(!layout.sourcePanel().intersects(layout.resultPanel()) &&
+                              layout.sourcePanel().top() == layout.resultPanel().top(),
+                          "Source and output grids are not separate columns");
                 check(layout.controlAt(layout.sourceAction(0).center(), mode) ==
                           Canvas::ImageInputLayout::AddImages,
                       "Add Images hover and click geometry disagree");

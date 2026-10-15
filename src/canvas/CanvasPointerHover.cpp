@@ -232,8 +232,9 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     setCursor(Canvas::ImageOutputLayout(*node).cursorAt(QPointF(localX, localY), hasImage));
                 } else if(node->getKind()==Canvas::NodeKind::DataReader) {
                     setCursor(Canvas::DataReaderLayout(*node).cursor({localX,localY}));
-                } else if (node->getKind() == Canvas::NodeKind::ImageViewer ||
-                           node->getKind() == Canvas::NodeKind::ImageInput) {
+                } else if (node->getKind() == Canvas::NodeKind::ImageInput) {
+                    // Its preview geometry owns the cursor below; do not assign transient shapes.
+                } else if (node->getKind() == Canvas::NodeKind::ImageViewer) {
                     setCursor(Qt::PointingHandCursor);
                 } else {
                     setCursor(Qt::IBeamCursor);
@@ -261,8 +262,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     !node->getOutputImagePath().empty() ? node->getOutputImagePath() : node->getImagePathA();
                 if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
                     QRectF imgBox;
-                    if (node->getKind() == Canvas::NodeKind::ImageViewer ||
-                        node->getKind() == Canvas::NodeKind::ImageInput) {
+                    if (node->getKind() == Canvas::NodeKind::ImageViewer) {
                         imgBox = QRectF(10, hdrH + 6.0f, nw - 20.0f, nh - (hdrH + 6.0f) - 10.0f);
                     } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
                         imgBox = Canvas::ImageOutputLayout(*node).imageRect();
@@ -466,7 +466,8 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             const QPointF local(worldPos.x - input->getBounds().x, worldPos.y - input->getBounds().y);
             if (local.y() > input->getHeaderHeight()) {
                 QImageReader reader(QString::fromStdString(input->getImagePathA()));
-                setCursor(Canvas::ImageInputPreviewGeometry(*input, reader.size()).cursorAt(local));
+                const auto shape = Canvas::ImageInputPreviewGeometry(*input, reader.size()).cursorAt(local);
+                if (cursor().shape() != shape) setCursor(shape);
             }
         }
         m_lastMousePos = event->pos();

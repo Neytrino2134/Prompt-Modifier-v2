@@ -29,6 +29,23 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
     Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()),
                                                       static_cast<float>(event->pos().y()), w, h);
 
+    const auto scrollNodeId = property("inputScrollNode").toULongLong();
+    if (scrollNodeId && (event->buttons() & Qt::LeftButton)) {
+        const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(scrollNodeId));
+        if (node && node->getKind() == Canvas::NodeKind::ImageInput) {
+            const Canvas::ImageInputLayout layout(*node);
+            const bool result = property("inputScrollResult").toBool();
+            const auto track = layout.scrollTrack(result), thumb = layout.scrollThumb(result);
+            const double travel = track.height() - thumb.height();
+            const double fraction = travel > 0 ? std::clamp((worldPos.y - node->getBounds().y -
+                property("inputScrollGrab").toDouble() - track.y()) / travel, 0., 1.) : 0.;
+            const int offset = qRound(fraction * layout.maxOffset(result) / layout.columns(result)) * layout.columns(result);
+            node->setProperty(result ? "input_result_page" : "input_page", std::to_string(offset));
+            node->markDirty();
+            update(); event->accept(); return;
+        }
+    }
+    setProperty("inputScrollNode", QVariant());
     if (updateMediaDragGesture(event, worldPos)) {
         update();
         return;

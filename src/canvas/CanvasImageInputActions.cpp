@@ -240,20 +240,28 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
     if (c == L::PreviousImages || c == L::NextImages || c == L::ResultsPrevious || c == L::ResultsNext) {
         bool result = c == L::ResultsPrevious || c == L::ResultsNext;
         const auto key = result ? "input_result_page" : "input_page";
-        int page = QString::fromStdString(n->getProperty(key, "0")).toInt();
+        int page = result ? l.resultOffset : l.sourceOffset;
         int count = result ? int(n->getGeneratedSlicePaths().size()) : int(n->getBatchFiles().size());
         if (result && n->getImageInputMode() == 0)
             count = int(n->getBatchFiles().size());
-        page = std::clamp(page + ((c == L::NextImages || c == L::ResultsNext) ? 1 : -1) * l.visibleSources(),
-                          0, std::max(0, count - l.visibleSources()));
+        page = std::clamp(page + ((c == L::NextImages || c == L::ResultsNext) ? 1 : -1) * l.columns(result),
+                          0, l.maxOffset(result));
         n->setProperty(key, std::to_string(page));
         n->markDirty();
         update();
         return true;
     }
+    if (c == L::SourceScroll || c == L::ResultScroll) {
+        setProperty("inputScrollNode", QVariant::fromValue(qulonglong(n->getId())));
+        setProperty("inputScrollResult", c == L::ResultScroll);
+        const auto thumb = l.scrollThumb(c == L::ResultScroll);
+        setProperty("inputScrollGrab", thumb.contains(pt) ? pt.y() - thumb.y() : thumb.height() / 2.);
+        mouseMoveEvent(event);
+        return true;
+    }
     if (c >= L::SourceBase && c < L::ResultBase) {
         auto paths = n->getBatchFiles();
-        int i = QString::fromStdString(n->getProperty("input_page", "0")).toInt() + c - L::SourceBase;
+        int i = l.sourceOffset + c - L::SourceBase;
         if (i >= 0 && i < int(paths.size())) {
             n->setSelectedBatchIndex(i);
             n->setImagePathA(paths[i]);
@@ -271,7 +279,7 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
     }
     if (c >= L::ResultBase) {
         auto paths = n->getImageInputMode() == 0 ? n->getBatchFiles() : n->getGeneratedSlicePaths();
-        int i = QString::fromStdString(n->getProperty("input_result_page", "0")).toInt() + c - L::ResultBase;
+        int i = l.resultOffset + c - L::ResultBase;
         if (i >= 0 && i < int(paths.size())) {
             n->setProperty("input_drag_path", paths[i]);
             m_dragImageCandidateNodeId = n->getId();

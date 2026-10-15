@@ -470,6 +470,39 @@ bool CanvasWidget::verifyUndoRedoInteractions(QString *error) {
     if (cursor().shape() != Qt::SizeHorCursor)
         return fail("Grid-divider hover did not select its resize cursor");
 
+    // Every mode reserves exactly the same lower section and preview height.
+    const auto originalMode = input->getImageInputMode();
+    const auto previewBottom = Canvas::ImageInputLayout(*input).dropZone().bottom();
+    for (int mode = 0; mode < 5; ++mode) {
+        input->setImageInputMode(mode);
+        const Canvas::ImageInputLayout layout(*input);
+        if (std::abs(input->getBounds().height - 16 - layout.settingsY - 530) > .01 ||
+            std::abs(layout.dropZone().bottom() - previewBottom) > .01)
+            return fail("Image Input lower section or preview height changes with mode");
+        if (mode && layout.sourcePanel().intersects(layout.resultPanel()))
+            return fail("Image Input source/output columns overlap");
+        if (!mode && layout.sourcePanel().width() != layout.contentW)
+            return fail("Original mode does not use the full-width image collection");
+        if (layout.sourceThumb(layout.columns()).y() <= layout.sourceThumb(0).y())
+            return fail("Image Input thumbnails are not arranged in grid rows");
+    }
+    input->setImageInputMode(originalMode);
+    class CursorChangeCounter : public QObject {
+    public:
+        int changes = 0;
+        bool eventFilter(QObject *, QEvent *event) override {
+            if (event->type() == QEvent::CursorChange) ++changes;
+            return false;
+        }
+    } cursorChanges;
+    installEventFilter(&cursorChanges);
+    hoverInput(geometry.image.topLeft());
+    cursorChanges.changes = 0;
+    for (int i = 0; i < 12; ++i) hoverInput(geometry.image.topLeft() + QPointF(i % 2, 0));
+    removeEventFilter(&cursorChanges);
+    if (cursorChanges.changes != 0)
+        return fail("Image Input repeats conflicting cursor changes over the same crop handle");
+
     // Wheel pages references, including high-resolution trackpad deltas, without changing zoom.
     std::vector<std::string> scrollPaths(20, inputA.toStdString());
     input->setBatchFiles(scrollPaths);
@@ -489,23 +522,44 @@ bool CanvasWidget::verifyUndoRedoInteractions(QString *error) {
     const auto zoomBefore = m_camera.getZoom();
     l = Canvas::ImageInputLayout(*input);
     if (!wheelInput(l.sourcePanel().center(), QPoint(0, -120)) ||
-        input->getProperty("input_page", "0") != "1" || m_camera.getZoom() != zoomBefore)
+        input->getProperty("input_page", "0") != std::to_string(l.columns()) || m_camera.getZoom() != zoomBefore)
         return fail("Source wheel did not scroll one reference or changed canvas zoom");
-    input->setProperty("input_page", std::to_string(20 - l.visibleSources()));
+    input->setProperty("input_page", std::to_string(l.maxOffset(false)));
     wheelInput(l.sourcePanel().center(), QPoint(0, -120));
-    if (input->getProperty("input_page", "0") != std::to_string(20 - l.visibleSources()) ||
+    if (input->getProperty("input_page", "0") != std::to_string(l.maxOffset(false)) ||
         m_camera.getZoom() != zoomBefore)
         return fail("Source wheel escaped into canvas zoom at the list boundary");
     if (!wheelInput(l.resultPanel().center(), QPoint(0, -120)) ||
-        input->getProperty("input_result_page", "0") != "1" || m_camera.getZoom() != zoomBefore)
+        input->getProperty("input_result_page", "0") != std::to_string(l.columns(true)) || m_camera.getZoom() != zoomBefore)
         return fail("Output wheel changed source pagination or canvas zoom");
     input->setProperty("input_result_page", "0");
     wheelInput(l.resultPanel().center(), QPoint(), QPoint(0, -20));
     if (input->getProperty("input_result_page", "0") != "0")
         return fail("Trackpad fractional scroll was not retained");
     wheelInput(l.resultPanel().center(), QPoint(), QPoint(0, -20));
-    if (input->getProperty("input_result_page", "0") != "1" || m_camera.getZoom() != zoomBefore)
+    if (input->getProperty("input_result_page", "0") != std::to_string(l.columns(true)) || m_camera.getZoom() != zoomBefore)
         return fail("Trackpad did not scroll outputs without zooming");
+    // Dragging a vertical output scrollbar must not pan the canvas or change inputs.
+    l = Canvas::ImageInputLayout(*input);
+    const auto sourceOffsetBeforeDrag = input->getProperty("input_page", "0");
+    auto scrollEvent = [&](QEvent::Type type, const QPointF &local, Qt::MouseButton button, Qt::MouseButtons buttons) {
+        const auto screen = m_camera.worldToScreen(input->getBounds().x + float(local.x()),
+            input->getBounds().y + float(local.y()), float(width()), float(height()));
+        const QPointF position(screen.x, screen.y);
+        return QMouseEvent(type, position, QPointF(mapToGlobal(position.toPoint())), button, buttons, Qt::NoModifier);
+    };
+    const auto grab = l.scrollThumb(true).center();
+    auto scrollPress = scrollEvent(QEvent::MouseButtonPress, grab, Qt::LeftButton, Qt::LeftButton);
+    handleImageInputBodyPress(input, float(grab.x()), float(grab.y()), &scrollPress,
+        {input->getBounds().x + float(grab.x()), input->getBounds().y + float(grab.y())});
+    auto scrollMove = scrollEvent(QEvent::MouseMove, l.scrollTrack(true).bottomLeft(), Qt::NoButton, Qt::LeftButton);
+    mouseMoveEvent(&scrollMove);
+    auto scrollRelease = scrollEvent(QEvent::MouseButtonRelease, l.scrollTrack(true).bottomLeft(), Qt::LeftButton, Qt::NoButton);
+    mouseReleaseEvent(&scrollRelease);
+    if (input->getProperty("input_result_page", "0") != std::to_string(l.maxOffset(true)) ||
+        input->getProperty("input_page", "0") != sourceOffsetBeforeDrag ||
+        property("inputScrollNode").toULongLong() || m_camera.getZoom() != zoomBefore)
+        return fail("Vertical scrollbar drag did not remain isolated to its image collection");
     wheelInput(l.dropZone().center(), QPoint(0, 120));
     if (m_camera.getZoom() <= zoomBefore)
         return fail("Wheel outside the image lists no longer zooms the canvas");
