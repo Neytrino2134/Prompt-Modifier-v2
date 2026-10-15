@@ -1,3 +1,4 @@
+#include "DataReaderLayout.h"
 #include "NodeLayoutFamilies.h"
 #include "TextInputLayout.h"
 #include "core/text/TextNodeStates.h"
@@ -262,23 +263,15 @@ void appendImageAnalyzerFields(const Context &context) {
 }
 
 void appendDataReaderFields(const Context &context) {
-    const auto &node = context.node;
-    auto &fields = context.fields;
-    const float contentY = context.contentY;
-    float totalW = node.getBounds().width;
-    float totalH = node.getBounds().height;
-    float padX = 12.0f;
-    float boxW = totalW - 24.0f;
-
-    float readBtnH = 32.0f;
-    float readBtnY = totalH - 42.0f;
-    float mediaAreaH = 170.0f;
-    float textY = contentY + mediaAreaH + 6.0f;
-    float textH = std::max(40.0f, readBtnY - textY - 8.0f);
-
+    const auto &node=context.node;
+    const DataReaderLayout layout(node);
+    if(!layout.showText)return;
+    auto &fields=context.fields;
     NodeTextFieldSpec spec;
     spec.fieldKey = "content";
-    spec.bounds = QRectF(padX, textY, boxW, textH);
+    spec.bounds = layout.text();
+    const auto* input=node.findPort("in_data");
+    spec.readOnly=input&&input->isConnected;
     spec.font = makeNodeFont(8.0f, QFont::Normal);
     spec.padding = QMarginsF(6.0, 6.0, 6.0, 6.0);
     spec.placeholder = "Read data will appear here...";

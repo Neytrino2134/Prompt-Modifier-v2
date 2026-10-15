@@ -1,3 +1,5 @@
+#include "DataReaderPayload.h"
+#include <QImageReader>
 #include "GraphExecutionEngine.h"
 #include "GeminiClient.h"
 #include "AudioService.h"
@@ -231,51 +233,45 @@ void GraphExecutionEngine::executeDataReader(NodeExecutionContext &context) {
     auto drNode = originNode(scene, nodeId);
     Core::Text::DataReaderNodeState state = Core::Text::DataReaderNodeState::fromNode(*config);
 
-    bool hadIncoming = false;
-    if (!upstream.empty()) {
-        if (!incomingImages.isEmpty()) {
-            state.images.clear();
-            for (const auto &p : incomingImages) {
-                state.images.push_back(p.toStdString());
-            }
-            hadIncoming = true;
-        } else if (!incomingImage.isEmpty()) {
-            state.images = {incomingImage.toStdString()};
-            hadIncoming = true;
-        }
-
-        if (!incomingText.isEmpty()) {
-            state.text = incomingText.toStdString();
-            hadIncoming = true;
-        }
+    const bool hadIncoming = !upstream.empty();
+    if (hadIncoming) {
+        state = {};
+        for (const auto &value : context.readerInputs)
+            DataReaderPayload::append(state, value);
     }
 
     if (!hadIncoming) {
         QString filePath = QString::fromStdString(config->getProperty("file_path", ""));
-        if (!filePath.isEmpty() || (state.text.empty() && state.images.empty())) {
-            QFile file(filePath);
-            if (filePath.isEmpty() || !file.open(QIODevice::ReadOnly) || file.size() > 16 * 1024 * 1024) {
-                m_isRunning = false;
-                m_completion = {};
-                const QString message =
-                    "Cannot read data file (missing, unreadable, or larger than 16 MB): " + filePath;
-                emit stepCompleted(title, false);
-                emit pipelineFinished(false, message);
-                if (onComplete)
-                    onComplete(false, message);
-                return;
+        if (!filePath.isEmpty()) {
+            if (QImageReader(filePath).canRead()) {
+                state = {};
+                state.images = {filePath.toStdString()};
+            } else {
+                QFile file(filePath);
+                if (filePath.isEmpty() || !file.open(QIODevice::ReadOnly) || file.size() > 16 * 1024 * 1024) {
+                    m_isRunning = false;
+                    m_completion = {};
+                    const QString message =
+                        "Cannot read data file (missing, unreadable, or larger than 16 MB): " + filePath;
+                    emit stepCompleted(title, false);
+                    emit pipelineFinished(false, message);
+                    if (onComplete)
+                        onComplete(false, message);
+                    return;
+                }
+                const QByteArray bytes = file.readAll();
+                if (file.error() != QFileDevice::NoError) {
+                    m_isRunning = false;
+                    m_completion = {};
+                    const QString message = file.errorString();
+                    emit pipelineFinished(false, message);
+                    if (onComplete)
+                        onComplete(false, message);
+                    return;
+                }
+                state = {};
+                state.text = QString::fromUtf8(bytes).toStdString();
             }
-            const QByteArray bytes = file.readAll();
-            if (file.error() != QFileDevice::NoError) {
-                m_isRunning = false;
-                m_completion = {};
-                const QString message = file.errorString();
-                emit pipelineFinished(false, message);
-                if (onComplete)
-                    onComplete(false, message);
-                return;
-            }
-            state.text = QString::fromUtf8(bytes).toStdString();
         }
     }
 
@@ -284,14 +280,15 @@ void GraphExecutionEngine::executeDataReader(NodeExecutionContext &context) {
         drNode->setContentText(state.text);
     }
 
-    if (!state.images.empty()) {
-        QStringList qImages;
-        for (const auto &s : state.images)
-            qImages.append(QString::fromStdString(s));
-        m_nodeOutputs[nodeId] = PortValue::images(qImages);
-    } else {
-        m_nodeOutputs[nodeId] = QString::fromStdString(state.text);
-    }
+    QStringList paths;
+    for (const auto &path : state.images)
+        paths << QString::fromStdString(path);
+    m_portOutputs[{nodeId, "out_text"}] = PortValue(QString::fromStdString(state.text));
+    m_portOutputs[{nodeId, "out_images"}] = PortValue::images(paths);
+    const auto data =
+        context.readerInputs.size() == 1 ? context.readerInputs.front() : DataReaderPayload::value(state);
+    m_portOutputs[{nodeId, "out_data"}] = data;
+    m_nodeOutputs[nodeId] = data;
 
     emit stepCompleted(title, true);
     processNextNode(scene, index + 1, onComplete);

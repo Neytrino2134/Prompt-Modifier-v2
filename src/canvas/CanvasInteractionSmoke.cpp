@@ -1,6 +1,7 @@
 #include <QScopeGuard>
 #include "ImageInputLayout.h"
 #include "ImageInputPreviewGeometry.h"
+#include "DataReaderLayout.h"
 #include <QImageReader>
 #include <iostream>
 #include "../serialization/SceneSerializer.h"
@@ -510,6 +511,47 @@ bool CanvasWidget::verifyUndoRedoInteractions(QString *error) {
         return fail("Wheel outside the image lists no longer zooms the canvas");
     std::cout
         << "PASS Image Input padded preview, resize cursors and isolated source/output wheel scrolling\n";
+    m_scene.clear();m_camera.setZoom(1);
+    m_camera.setPosition(width()*.5f,height()*.5f);
+    auto source=Canvas::NodeFactory::createImageInputNode(m_scene.generateId(),650,100,inputA.toStdString());
+    source->setImageInputMode(0);
+    std::vector<std::string> readerFiles(50,inputA.toStdString());source->setBatchFiles(readerFiles);
+    auto reader=Canvas::NodeFactory::createDataReaderNode(m_scene.generateId(),100,100);
+    m_scene.addEntity(source);m_scene.addEntity(reader);
+    const auto link=m_scene.addConnection(source->getId(),"out_image",reader->getId(),"in_data",Canvas::PortDataType::Any);
+    update();onRenderTick();
+    auto readerState=Core::Text::DataReaderNodeState::fromNode(*reader);
+    if(readerState.images.size()!=50)return fail("Data Reader did not project a connected image collection");
+    Canvas::DataReaderLayout readerLayout(*reader);
+    auto readerPoint=readerLayout.footer(0).center()+QPointF(reader->getBounds().x,reader->getBounds().y);
+    QMouseEvent hover(QEvent::MouseMove,readerPoint,mapToGlobal(readerPoint.toPoint()),Qt::NoButton,Qt::NoButton,Qt::NoModifier);
+    updatePointerHover(&hover,{float(readerPoint.x()),float(readerPoint.y())});
+    if(cursor().shape()!=Qt::PointingHandCursor)return fail("Data Reader refresh button cursor");
+    const auto next=readerLayout.arrow(true).center();handleDataReaderMousePress(reader,float(next.x()),float(next.y()));
+    if(Core::Text::DataReaderNodeState::fromNode(*reader).selectedImageIndex!=1)return fail("Data Reader next image action");
+    const auto point=readerLayout.media().center()+QPointF(reader->getBounds().x,reader->getBounds().y);
+    QWheelEvent readerWheel(point,mapToGlobal(point.toPoint()),QPoint(),QPoint(0,-120),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
+    wheelEvent(&readerWheel);
+    if(Core::Text::DataReaderNodeState::fromNode(*reader).selectedImageIndex!=2||m_camera.getZoom()!=1)
+        return fail("Data Reader wheel did not browse images independently of canvas zoom");
+    source->setBatchFiles({inputB.toStdString()});update();onRenderTick();
+    readerState=Core::Text::DataReaderNodeState::fromNode(*reader);
+    if(readerState.images!=std::vector<std::string>{inputB.toStdString()}||readerState.selectedImageIndex!=0)
+        return fail("Data Reader did not refresh/clamp a changed collection");
+    auto textSource=Canvas::NodeFactory::createTextInputNode(m_scene.generateId(),650,600,"Current text");
+    m_scene.addEntity(textSource);
+    const auto textLink=m_scene.addConnection(textSource->getId(),"out_text",reader->getId(),"in_data",Canvas::PortDataType::Any);
+    update();onRenderTick();
+    const auto readerField=Canvas::NodeLayout::findTextField(*reader,"content");
+    if(!readerField||!readerField->readOnly||!m_textController.startEditing(m_scene,reader->getId(),"content"))
+        return fail("Connected Data Reader must support read-only text selection");
+    textSource->setContentText("Updated text");update();onRenderTick();
+    if(m_textController.isActive()||reader->getContentText()!="Updated text")return fail("Data Reader retained stale active text");
+    m_scene.removeConnection(link->getId());update();onRenderTick();
+    if(!Core::Text::DataReaderNodeState::fromNode(*reader).images.empty())return fail("Disconnected Data Reader retained stale images");
+    m_scene.removeConnection(textLink->getId());update();onRenderTick();
+    if(!reader->getContentText().empty())return fail("Disconnected Data Reader retained stale text");
+    std::cout<<"PASS Data Reader live collections, controls, cursors, wheel and disconnect clearing\n";
     std::cout << "PASS Image Input five modes, collection, per-file settings, frame and divider drag, "
                  "asynchronous originals\n";
     return true;

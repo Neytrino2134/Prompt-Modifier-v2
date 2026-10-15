@@ -256,6 +256,8 @@ class CanvasWidget : public QWidget {
     void triggerImageAnalyzerRun(const std::shared_ptr<Canvas::NodeEntity> &node, bool isImageToText = false);
     void handleDataReaderMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
                                     float localY);
+    void refreshDataReaders();
+    bool m_readerProjectionDirty{true};
     void triggerDataReaderRun(const std::shared_ptr<Canvas::NodeEntity> &node);
     void handleNoteMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY);
     void handlePromptSequenceEditorMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,

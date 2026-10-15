@@ -78,7 +78,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createDataReaderNode(EntityId id, float
         std::make_shared<NodeEntity>(id, NodeKind::DataReader, "Data Reader", Rect{x, y, 360.0f, 420.0f},
                                      NodeEntity::getDefaultHeaderColor(NodeKind::DataReader));
     node->addInputPort("in_data", "Data Stream", PortDataType::Any);
-    node->addOutputPort("out_data", "Data Stream", PortDataType::Text);
+    node->addOutputPort("out_data", "Data Stream", PortDataType::Any);
     node->addOutputPort("out_text", "Text Data", PortDataType::Text);
     node->addOutputPort("out_images", "Images", PortDataType::Image);
 

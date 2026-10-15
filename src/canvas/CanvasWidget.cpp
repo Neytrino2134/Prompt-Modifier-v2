@@ -229,6 +229,8 @@ void CanvasWidget::onRenderTick() {
     // 1. Process asynchronous image loads and upload ready textures to GPU
     m_imageLoader.processReadyImages(m_textureManager.get(), &m_scene);
 
+    if(m_readerProjectionDirty) {m_readerProjectionDirty=false;refreshDataReaders();}
+
     // Hidden windows do not render or contribute timer ticks to FPS.
     const bool active = isVisible() && !window()->isMinimized();
     if (!active) m_presentedFrames.reset(m_frameTimer.nsecsElapsed());
@@ -264,12 +266,13 @@ void CanvasWidget::onRenderTick() {
         if(Debug::IdleCpu::active&&Debug::IdleCpu::frameObserver)
             Debug::IdleCpu::frameObserver(profileFrame.nsecsElapsed()/1000000.);
         if(std::any_of(glass.begin(),glass.end(),[](const auto& overlay){return overlay.shimmerStrength>0.f;}))
-            update();
+            if(!m_renderTimer.isActive())m_renderTimer.start();
         if(m_imageLoader.hasReadyImages()||m_imageRenderer->getNodeUiRenderer().hasDeferredWork())update();
     }
 }
 
 void CanvasWidget::update() {
+    m_readerProjectionDirty=true;
     if(isVisible()&&!window()->isMinimized()&&!m_renderTimer.isActive())m_renderTimer.start();
 }
 

@@ -3,6 +3,7 @@
 #include "ImageOutputLayout.h"
 #include "ImageInputLayout.h"
 #include "ImageInputPreviewGeometry.h"
+#include "DataReaderLayout.h"
 #include <QImageReader>
 #include "CanvasWidgetSupport.h"
 #include "rendering/NodeAppearance.h"
@@ -52,7 +53,8 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
         if (targetNode) {
             const auto *p = targetNode->findPort(hitPortId);
             if (p) {
-                QString typeStr = (p->dataType == Canvas::PortDataType::Image ||
+                QString typeStr = p->dataType==Canvas::PortDataType::Any ? "Any data" :
+                                  (p->dataType == Canvas::PortDataType::Image ||
                                    p->dataType == Canvas::PortDataType::Control)
                                       ? "Image"
                                       : "Text";
@@ -185,6 +187,10 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 }
             }
 
+            if(node->getKind()==Canvas::NodeKind::DataReader) {
+                const int control=node->isCollapsed()?-1:Canvas::DataReaderLayout(*node).hit({localX,localY});
+                if(node->getHoveredEditorControl()!=control) {node->setHoveredEditorControl(control);update();}
+            }
             if (node->isHeaderHidden() &&
                 Canvas::NodeHeaderLayout::restoreButton().contains(localX, localY)) {
                 hitHeaderNodeId = node->getId();
@@ -224,6 +230,8 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     const bool hasImage =
                         !node->isGenerating() && !path.empty() && QFile::exists(QString::fromStdString(path));
                     setCursor(Canvas::ImageOutputLayout(*node).cursorAt(QPointF(localX, localY), hasImage));
+                } else if(node->getKind()==Canvas::NodeKind::DataReader) {
+                    setCursor(Canvas::DataReaderLayout(*node).cursor({localX,localY}));
                 } else if (node->getKind() == Canvas::NodeKind::ImageViewer ||
                            node->getKind() == Canvas::NodeKind::ImageInput) {
                     setCursor(Qt::PointingHandCursor);

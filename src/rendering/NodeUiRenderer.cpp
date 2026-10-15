@@ -67,7 +67,7 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
     // Selection and entity hover are GPU overlays; keep the expensive card immutable.
     (void)isSelected;
     (void)isHovered;
-    const bool asyncViewer=bool(m_requestPreview)&&node->getKind()==Canvas::NodeKind::ImageViewer;
+    const bool asyncViewer=bool(m_requestPreview)&&(node->getKind()==Canvas::NodeKind::ImageViewer||node->getKind()==Canvas::NodeKind::DataReader);
     const bool projectedCard=bool(m_requestPreview)&&(asyncViewer||node->getKind()==Canvas::NodeKind::ImageInput);
     if(projectedCard) {
         float scale=.5f;while(scale<std::min(4.f,m_viewScale))scale*=2;

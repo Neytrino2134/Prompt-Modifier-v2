@@ -22,6 +22,7 @@ struct GraphExecutionEngine::NodeExecutionContext {
     QString comfyMask;
     PortValue relayValue;
     bool hasRelayValue{false};
+    std::vector<PortValue> readerInputs;
     EditorInputs editorInputs;
     std::vector<std::shared_ptr<const Canvas::ConnectionEntity>> upstream;
 

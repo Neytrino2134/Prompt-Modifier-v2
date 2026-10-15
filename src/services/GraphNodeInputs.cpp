@@ -62,6 +62,10 @@ void GraphExecutionEngine::resolveNodeInputs(NodeExecutionContext &context) {
             const auto port = m_portOutputs.find({conn->getFromNodeId(), conn->getFromPortId()});
             const auto &value =
                 port == m_portOutputs.end() ? m_nodeOutputs[conn->getFromNodeId()] : port->second;
+            if(config->getKind()==Canvas::NodeKind::DataReader) {
+                context.readerInputs.push_back(value);
+                continue;
+            }
             relayValue = value;
             hasRelayValue = true;
             const auto outVal = value.text();

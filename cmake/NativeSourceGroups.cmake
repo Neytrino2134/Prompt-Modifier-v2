@@ -24,6 +24,7 @@ set(CANVAS_TEXT_NODE_ACTIONS_REFACTOR_SOURCES
     src/canvas/CanvasTextNodeActions.cpp
     src/canvas/CanvasPromptActions.cpp
     src/canvas/CanvasAnalysisActions.cpp
+    src/canvas/CanvasDataReaderActions.cpp
 )
 
 set(CANVAS_IMAGE_EDITOR_ACTIONS_REFACTOR_SOURCES
@@ -302,6 +303,7 @@ set(NODE_UI_RENDERING_SOURCES
     src/rendering/nodes/TextNodePainter.cpp
     src/rendering/nodes/PromptProcessorNodePainter.cpp
     src/rendering/nodes/AnalyzerNodePainter.cpp
+    src/rendering/nodes/DataReaderNodePainter.cpp
     src/rendering/nodes/ThreeDNodePainter.cpp
     src/rendering/nodes/ThreeDViewerNodePainter.cpp
 )

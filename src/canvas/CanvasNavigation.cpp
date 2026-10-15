@@ -1,6 +1,7 @@
 #include "app/ShortcutRegistry.h"
 #include "CanvasWidgetSupport.h"
 #include "ImageInputLayout.h"
+#include "DataReaderLayout.h"
 
 namespace UI {
 
@@ -51,6 +52,23 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
     const auto inputWorld = m_camera.screenToWorld(screenX, screenY, w, h);
     const auto inputNode =
         std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(inputWorld.x, inputWorld.y));
+    if(inputNode&&inputNode->getKind()==Canvas::NodeKind::DataReader&&!inputNode->isCollapsed()) {
+        const Canvas::DataReaderLayout layout(*inputNode);
+        const QPointF point(inputWorld.x-inputNode->getBounds().x,inputWorld.y-inputNode->getBounds().y);
+        if(layout.showImages&&layout.media().contains(point)) {
+            auto state=Core::Text::DataReaderNodeState::fromNode(*inputNode);
+            const auto angles=event->angleDelta();const auto pixels=event->pixelDelta();
+            const QString key=m_documentId+":"+QString::number(inputNode->getId());
+            if(property("readerWheelContext").toString()!=key) {setProperty("readerWheelContext",key);setProperty("readerWheelPending",0.);}
+            const double movement=!pixels.isNull()?-(pixels.y()?pixels.y():pixels.x())/40.:
+                -(angles.y()?angles.y():angles.x())/120.;
+            const auto pending=property("readerWheelPending").toDouble()+movement;
+            const int steps=int(pending);setProperty("readerWheelPending",pending-steps);
+            const int selected=std::clamp(layout.selected+steps,0,std::max(0,layout.count-1));
+            if(selected!=state.selectedImageIndex) {state.selectedImageIndex=selected;state.saveToNode(*inputNode);m_imageRenderer->getNodeUiRenderer().invalidateNode(inputNode->getId());update();}
+            event->accept();return;
+        }
+    }
     if (inputNode && inputNode->getKind() == Canvas::NodeKind::ImageInput && !inputNode->isCollapsed()) {
         const Canvas::ImageInputLayout layout(*inputNode);
         const QPointF point(inputWorld.x - inputNode->getBounds().x, inputWorld.y - inputNode->getBounds().y);

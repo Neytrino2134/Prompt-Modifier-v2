@@ -4,6 +4,8 @@
 // whole-run snapshot freezing, Comfy graph projection, and inspector modal
 // run/stop/reattach lifecycle.
 #include "services/GraphExecutionEngine.h"
+#include "services/DataReaderPayload.h"
+#include "canvas/DataReaderLayout.h"
 #include "services/ImageExecutionService.h"
 #include "canvas/NodeFactory.h"
 #include "app/ComfyWorkflowModal.h"
@@ -93,6 +95,55 @@ int runGraphExecutionContracts(int argc, char **argv) {
         });
         check(completed && !graphOK && textSink->getContentText() == "unchanged",
               "missing file falsely succeeded or changed downstream");
+
+        // Universal reader: deterministic typed fan-in, separate outputs, empty-input
+        // clearing, and reference-only image collections (including semicolons).
+        Core::Text::DataReaderNodeState scalar;
+        Services::DataReaderPayload::append(scalar,Services::PortValue::typed(qint64(0)));
+        Services::DataReaderPayload::append(scalar,Services::PortValue::typed(false));
+        check(scalar.text=="0\nfalse","Reader dropped false/zero values");
+        Canvas::CanvasScene universal;
+        auto text=Canvas::NodeFactory::createTextInputNode(21,0,0);
+        text->setContentText("Live text");
+        auto photos=Canvas::NodeFactory::createImageInputNode(22,0,0);
+        photos->setImageInputMode(0);
+        photos->setBatchFiles({semicolonPath.toStdString(),path.toStdString()});
+        auto inspect=Canvas::NodeFactory::createDataReaderNode(23,0,0);
+        auto inspectAgain=Canvas::NodeFactory::createDataReaderNode(24,0,0);
+        auto onlyText=Canvas::NodeFactory::createRerouteDotNode(25,0,0,Canvas::PortDataType::Text);
+        auto onlyImages=Canvas::NodeFactory::createImageViewerNode(26,0,0);
+        onlyImages->addInputPort("in_image","Image",Canvas::PortDataType::Image);
+        for(const auto& node:{text,photos,inspect,inspectAgain,onlyText,onlyImages})universal.addEntity(node);
+        universal.addConnection(21,"out_text",23,"in_data",Canvas::PortDataType::Any);
+        universal.addConnection(22,"out_image",23,"in_data",Canvas::PortDataType::Any);
+        universal.addConnection(23,"out_data",24,"in_data",Canvas::PortDataType::Any);
+        universal.addConnection(23,"out_text",25,"in",Canvas::PortDataType::Text);
+        universal.addConnection(23,"out_images",26,"in_image",Canvas::PortDataType::Image);
+        const auto projected=Services::DataReaderPayload::connected(universal,23);
+        check(projected.text=="Live text"&&projected.images.size()==2,"Passive reader lost mixed input");
+        auto execute=[&] {
+            bool done=false,ok=false;
+            Services::GraphExecutionEngine::instance().executeGraph(universal,[&](bool success,const QString&){done=true;ok=success;});
+            QElapsedTimer wait;wait.start();
+            while(!done&&wait.elapsed()<3000){QCoreApplication::processEvents();QThread::msleep(1);}
+            check(done&&ok,"Universal reader graph failed");
+        };
+        execute();
+        auto received=Core::Text::DataReaderNodeState::fromNode(*inspectAgain);
+        check(received.text=="Live text"&&received.images==projected.images,"Reader-to-reader mixed payload lost data");
+        check(onlyText->getContentText()=="Live text","Reader text output returned image paths");
+        check(onlyImages->getGeneratedSlicePaths()==projected.images,"Reader image output lost collection");
+        photos->setBatchFiles({});photos->setImagePathA("");text->setContentText("");
+        // An explicit empty image collection from a reader is valid input, whereas
+        // an empty ImageInput is an execution error; use an empty text-only graph.
+        universal.removeEntity(22);execute();
+        received=Core::Text::DataReaderNodeState::fromNode(*inspect);
+        check(received.text.empty()&&received.images.empty(),"Reader retained stale data after empty input");
+        const auto layout=Canvas::DataReaderLayout(*inspect);
+        check(layout.cursor(layout.footer(0).center())==Qt::PointingHandCursor,"Reader action cursor");
+        check(inspect->findPort("out_data")->dataType==Canvas::PortDataType::Any,"Reader universal output type");
+        const auto top=inspect->getPortWorldPosition("out_data").y,bottom=inspect->getPortWorldPosition("out_images").y;
+        check(bottom-top==56,"Reader outputs are not clustered around the center");
 
         // Graph editor uses the same sparse frame plan and provenance as direct generation.
         // Cancel queued work synchronously before processing events: no external requests.

@@ -87,6 +87,15 @@ void NodeEntity::updatePortLayout() {
         return;
     }
 
+    if(m_kind==NodeKind::DataReader) {
+        const float center=headerHeight+(m_bounds.height-headerHeight)*.5f;
+        for(auto& p:m_inputPorts)p.localPos={left,center};
+        const float step=28.f;
+        for(size_t i=0;i<m_outputPorts.size();++i)
+            m_outputPorts[i].localPos={right,center+(float(i)-float(m_outputPorts.size()-1)*.5f)*step};
+        return;
+    }
+
     if (m_kind == NodeKind::ImageEditor) {
         // AI Image Editor specific socket positions matching React layout
         const float inImageY = headerHeight + 12.0f + 110.0f;

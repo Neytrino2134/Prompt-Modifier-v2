@@ -82,6 +82,10 @@ void DataReaderNodeState::saveToNode(Canvas::NodeEntity &node) const {
     node.setProperty("data_reader_state", jsonStr);
     node.setProperty("react_original_node", jsonStr);
     node.setContentText(text);
+    // Keep legacy image consumers/connection previews consistent with the typed
+    // reader outputs. These are references to originals, never preview pixels.
+    node.setImagePathA(images.empty()?std::string():images.front());
+    node.setGeneratedSlicePaths(images);
     node.markDirty();
 }
 

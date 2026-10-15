@@ -4,6 +4,7 @@
 #include "canvas/TextInputLayout.h"
 #include "canvas/ImageEditorLayout.h"
 #include "canvas/NodeLayout.h"
+#include "core/text/DataReaderNodeState.h"
 #include "app/Application.h"
 #include "canvas/CanvasScene.h"
 #include "canvas/CanvasTextController.h"
@@ -378,6 +379,17 @@ QJsonObject renderCases(const QString &outputDirectory) {
         record(key + "-selected", *node, true, true);
         node->setCollapsed(true);
         record(key + "-collapsed", *node, false, true);
+    }
+    if(!outputDirectory.isEmpty()) {
+        auto reader=Canvas::NodeFactory::createDataReaderNode(980,0,0);
+        Core::Text::DataReaderNodeState state;
+        state.text="A cinematic landscape\nCamera: wide angle\nResolution: 2048 x 2048\n\nText and original image references arrive together.";
+        state.images=std::vector<std::string>(50,imagePath.toStdString());state.selectedImageIndex=23;
+        state.saveToNode(*reader);
+        for(int view=0;view<3;++view) {
+            reader->setProperty("reader_view",std::to_string(view));
+            check(renderer.renderNodeImage(*reader).save(outputDirectory+QString("/data-reader-preview-%1.png").arg(view)),"Cannot save reader UI review");
+        }
     }
     auto input = Canvas::NodeFactory::createImageInputNode(100, 0, 0, imagePath.toStdString());
     input->setBatchFiles({imagePath.toStdString(), imagePath.toStdString()});
