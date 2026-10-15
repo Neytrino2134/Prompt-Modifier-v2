@@ -186,15 +186,15 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
         if (isSelected) {
             p.setPen(QPen(QColor(0, 210, 255, 240), 2.5));
             p.setBrush(Qt::NoBrush);
-            p.drawEllipse(nodeRect);
+            p.drawRoundedRect(nodeRect, cornerRadius, cornerRadius);
         }
         p.setPen(QPen(
             isSelected ? QColor(0, 210, 255) : (isHovered ? QColor(70, 85, 110) : QColor(43, 53, 72)), 1.5));
         p.setBrush(QColor(21, 28, 40));
-        p.drawEllipse(nodeRect);
+        p.drawRoundedRect(nodeRect, cornerRadius, cornerRadius);
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(0, 210, 255));
-        p.drawRoundedRect(QRectF(nw * 0.5f - 7.0f, nh * 0.5f - 3.0f, 14.0f, 6.0f), 3.0f, 3.0f);
+        p.drawRoundedRect(QRectF(nw * 0.5f - 18.0f, nh * 0.5f - 3.0f, 36.0f, 6.0f), 3.0f, 3.0f);
         return img;
     }
 

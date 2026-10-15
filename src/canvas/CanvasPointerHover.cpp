@@ -195,13 +195,16 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     update();
                 }
             }
-            if (node->isHeaderHidden() &&
+            const bool isReroute = node->getKind() == Canvas::NodeKind::RerouteDot;
+            if (!isReroute && node->isHeaderHidden() &&
                 Canvas::NodeHeaderLayout::restoreButton().contains(localX, localY)) {
                 hitHeaderNodeId = node->getId();
                 hitHeaderBtn = 12;
                 setCursor(Qt::PointingHandCursor);
             }
-            if (!node->isHeaderHidden() && localY <= hdrH) {
+            if (isReroute) {
+                setCursor(Qt::OpenHandCursor);
+            } else if (!node->isHeaderHidden() && localY <= hdrH) {
                 const Canvas::NodeHeaderLayout headerLayout(nw);
                 const int button = headerLayout.hit(localX, localY);
                 if (button >= 0) {

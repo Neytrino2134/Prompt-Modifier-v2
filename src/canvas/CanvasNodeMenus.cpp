@@ -136,7 +136,7 @@ void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2
         menu.addSeparator();
     }
 
-    menu.addAction("⚡ Quick Search Node... (Tab / Shift+A)",
+    menu.addAction("⚡ Quick Search Node... (Tab / Shift+F)",
                    [this, screenPos, worldPos]() { emit quickSearchRequested(screenPos, worldPos); });
 
     QMenu *addNodeMenu = new GlassMenu("➕ Add Node Category", &menu);

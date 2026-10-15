@@ -197,7 +197,7 @@ void QuickSearchOverlay::populateEntries() {
         { Canvas::NodeKind::ThreeDViewer, "3D Model Viewer", "3D & Tools", "Interactive GLB/glTF 3D viewport with orbit controls and snapshot", "📦" },
         { Canvas::NodeKind::BatchPrepare, "Batch Prepare", "3D & Tools", "Batch 3D View Preparation, Multi-angle Slicing & Tripo Dispatch", "🗂️" },
         { Canvas::NodeKind::ComfyWorkflow, "ComfyUI Workflow", "ComfyUI & Local", "Execute local ComfyUI workflow JSON with custom parameter bindings", "⚡" },
-        { Canvas::NodeKind::DataReader, "JSON/CSV Dataset", "3D & Tools", "Dataset importer for automated batch workflows", "📁" },
+        { Canvas::NodeKind::DataReader, "Data Reader", "General", "Display text, images, or image batches received through its input", "👁️" },
         { Canvas::NodeKind::DataProtection, "Mini Games / Lounge", "Games (deferred)", "React DataProtection node is a mini-games wrapper; functionality not migrated", "🛡️" },
         { Canvas::NodeKind::ScriptGenerator, "Screenplay Writer", "AI & Chat", "Automated movie script and shot breakdown generator", "📜" },
         { Canvas::NodeKind::ScriptViewer, "Screenplay Reader", "AI & Chat", "Formatted script viewer with shot generator triggers", "📖" },
@@ -258,8 +258,10 @@ void QuickSearchOverlay::showAt(const QPoint& screenPos, const Canvas::Point2D& 
     QScreen* screen = QApplication::screenAt(screenPos);
     QRect screenGeom = screen ? screen->availableGeometry() : QRect(0, 0, 1920, 1080);
 
-    int x = screenPos.x();
-    int y = screenPos.y();
+    // Keep the title at the invocation point and open the results below the cursor.
+    constexpr int titleInset = 22;
+    int x = screenPos.x() - titleInset;
+    int y = screenPos.y() - titleInset;
 
     if (x + width() > screenGeom.right()) x = screenGeom.right() - width() - 10;
     if (y + height() > screenGeom.bottom()) y = screenGeom.bottom() - height() - 10;

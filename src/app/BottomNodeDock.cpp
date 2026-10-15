@@ -397,21 +397,23 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     mainLayout->setSpacing(2);
 
     // 1. CATALOG Group
-    auto* searchBtn = createActionBtn(IconType::Search, "Quick Search (Tab)", "Search & add any node");
+    auto* searchBtn = createActionBtn(IconType::Search, "Search / Add Node", "Open under the cursor (Shift+F or Tab)");
     auto* catBtn = createActionBtn(IconType::Lines, "Open Catalog (Ctrl+Space)", "Show / hide the node catalog");
     m_catalogButton=catBtn;catBtn->setObjectName("catalogToggle");catBtn->setCheckable(true);
     ShortcutRegistry::instance().bindWidget(catBtn,"app.catalog");
-    auto* histBtn = createActionBtn(IconType::Clock, "Generation History", "View past prompt & image generations");
-    auto* docsBtn = createActionBtn(IconType::Document, "Documentation", "Open documentation & guides");
+    auto* histBtn = createActionBtn(IconType::Clock, "Generation History", "Open previous prompt and image generations");
+    auto* queueBtn = createActionBtn(IconType::ArchiveBox, "Task Queue", "Open active and pending generation tasks");
     connect(searchBtn, &QPushButton::clicked, this, &BottomNodeDock::openSearchRequested);
     connect(catBtn, &QPushButton::clicked, this, &BottomNodeDock::openCatalogRequested);
     connect(histBtn, &QPushButton::clicked, this, &BottomNodeDock::openHistoryRequested);
-    addGroupWithSeparator(DockGroupType::Catalog, "Catalog", {searchBtn, catBtn, histBtn, docsBtn}, mainLayout);
+    connect(queueBtn, &QPushButton::clicked, this, &BottomNodeDock::openQueueRequested);
+    addGroupWithSeparator(DockGroupType::Catalog, "Catalog", {searchBtn, catBtn, histBtn, queueBtn}, mainLayout);
 
     // 2. GENERAL Group
     auto* promptDocBtn = createNodeBtn(IconType::PromptDoc, "Note", Canvas::NodeKind::Note, "Sticky Note / Comment");
-    auto* viewerBtn = createNodeBtn(IconType::Eye, "Media Viewer", Canvas::NodeKind::MediaViewer, "Image & Video Viewer");
-    addGroupWithSeparator(DockGroupType::General, "General", {promptDocBtn, viewerBtn}, mainLayout);
+    auto* dataReaderBtn = createNodeBtn(IconType::Eye, "Data Reader", Canvas::NodeKind::DataReader,
+                                        "Display incoming text, images, or image batches");
+    addGroupWithSeparator(DockGroupType::General, "General", {promptDocBtn, dataReaderBtn}, mainLayout);
 
     // 3. INPUT Group
     auto* textInBtn = createNodeBtn(IconType::LetterT, "Text Input", Canvas::NodeKind::TextInput, "Text Input / Base Prompt");
@@ -471,13 +473,11 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     addGroupWithSeparator(DockGroupType::Games, "Games", {gameGenBtn}, mainLayout);
 
     // 12. FILE Group
-    auto* queueBtn = createActionBtn(IconType::ArchiveBox, "Task Queue", "View active render task queue");
     auto* saveBtn = createActionBtn(IconType::Save, "Save Graph", "Save current graph project");
     auto* openBtn = createActionBtn(IconType::Folder, "Open Graph", "Open existing project file");
-    connect(queueBtn, &QPushButton::clicked, this, &BottomNodeDock::openQueueRequested);
     connect(saveBtn, &QPushButton::clicked, this, &BottomNodeDock::saveRequested);
     connect(openBtn, &QPushButton::clicked, this, &BottomNodeDock::loadRequested);
-    addGroupWithSeparator(DockGroupType::File, "File", {queueBtn, saveBtn, openBtn}, mainLayout);
+    addGroupWithSeparator(DockGroupType::File, "File", {saveBtn, openBtn}, mainLayout);
 
     // Initialize default view mode
     setViewMode(ToolbarViewMode::Simple);

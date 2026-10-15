@@ -42,6 +42,7 @@
 #include <QUuid>
 #include <QKeyEvent>
 #include <QGraphicsDropShadowEffect>
+#include <QCursor>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -84,11 +85,13 @@ void MainWindow::setupCanvasDocks() { // 3. Bottom Node Dock (Floating center bo
             });
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openSearchRequested, this, [this]() {
-        QPoint centerScreen = mapToGlobal(QPoint(width() / 2, height() / 2));
+        const QPoint cursorScreen = QCursor::pos();
+        const QPoint cursorCanvas = m_canvasWidget->mapFromGlobal(cursorScreen);
         float w = static_cast<float>(m_canvasWidget->width());
         float h = static_cast<float>(m_canvasWidget->height());
-        Canvas::Point2D centerWorld = m_canvasWidget->getCamera().screenToWorld(w * 0.5f, h * 0.5f, w, h);
-        m_quickSearchOverlay->showAt(centerScreen, centerWorld);
+        const Canvas::Point2D cursorWorld = m_canvasWidget->getCamera().screenToWorld(
+            static_cast<float>(cursorCanvas.x()), static_cast<float>(cursorCanvas.y()), w, h);
+        m_quickSearchOverlay->showAt(cursorScreen, cursorWorld);
     });
 
     // 4. Bottom Media Dock (Floating bottom right - hidden by default)

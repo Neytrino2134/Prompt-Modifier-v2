@@ -98,9 +98,8 @@ void CanvasWidget::keyPressEvent(QKeyEvent *event) {
         return;
     }
 
-    // 3. Quick Search Overlay (Tab or Shift+A)
-    if (key == Qt::Key_Tab || (key == Qt::Key_A && (event->modifiers() & Qt::ShiftModifier) &&
-                               !(event->modifiers() & Qt::ControlModifier))) {
+    // 3. Quick Search Overlay (Tab or Shift+F)
+    if (key == Qt::Key_Tab || (key == Qt::Key_F && event->modifiers() == Qt::ShiftModifier)) {
         emit quickSearchRequested(mapToGlobal(m_lastMousePos), cursorWorld);
         return;
     }

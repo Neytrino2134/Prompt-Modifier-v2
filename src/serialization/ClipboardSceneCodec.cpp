@@ -76,11 +76,14 @@ SceneSerializer::pasteFromByteArray(const QByteArray &data, Canvas::CanvasScene 
                 auto node = Canvas::NodeFactory::createNode(kind, newId, x, y, title);
                 if (node) {
                     restorePorts(entObj, node);
-                    node->setBounds({x, y, w, h});
+                    node->setBounds(kind == Canvas::NodeKind::RerouteDot ? Canvas::Rect{x, y, 80.0f, 40.0f}
+                                                                         : Canvas::Rect{x, y, w, h});
                     node->setAutoDownload(entObj["autoDownload"].toBool(false));
                     node->setBatchApiMode(entObj["batchApiMode"].toBool(false));
-                    node->setCollapsed(entObj["collapsed"].toBool(false));
-                    node->setHeaderHidden(entObj["headerHidden"].toBool(false));
+                    node->setCollapsed(kind != Canvas::NodeKind::RerouteDot &&
+                                       entObj["collapsed"].toBool(false));
+                    node->setHeaderHidden(kind != Canvas::NodeKind::RerouteDot &&
+                                          entObj["headerHidden"].toBool(false));
                     node->setPinned(entObj["pinned"].toBool(false));
                     node->setZOrder(zOrder);
                     if (entObj.contains("subtitle"))

@@ -21,7 +21,7 @@ void CanvasWidget::registerShortcuts() {
                      setProperty("shortcutBypass", false);
                  });
     registry.add("canvas.search", "Холст", "Quick Search / Add Node",
-                 {QKeySequence("Tab"), QKeySequence("Shift+A")}, this, [this] {
+                 {QKeySequence("Tab"), QKeySequence("Shift+F")}, this, [this] {
                      setProperty("shortcutBypass", true);
                      QKeyEvent event(QEvent::KeyPress, QKeySequence("Tab")[0].key(),
                                      QKeySequence("Tab")[0].keyboardModifiers());

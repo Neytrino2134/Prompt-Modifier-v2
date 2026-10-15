@@ -527,18 +527,18 @@
         },
         "kind-26-collapsed": {
             "height": 160,
-            "sha256": "f517a207a02f0a157649e33c00a74c2b946df9c7a766207158b3dcd703cb5aa3",
-            "width": 192
+            "sha256": "bc465b899dac8d44b3b82ae36ca470abe52cebbddd06c706bd8e5c01d0b6488f",
+            "width": 320
         },
         "kind-26-default": {
             "height": 160,
-            "sha256": "2e1c738c1087fea193530b9b00f0e54cac4ee624d820c283cb4bbd85df9d749c",
-            "width": 192
+            "sha256": "449318c31ddfb29046a57a23c386986322377d299cd70e9079a8e9b8482717bf",
+            "width": 320
         },
         "kind-26-selected": {
             "height": 160,
-            "sha256": "5d5c88162234f9acbc897bfd4f9f660b25b055542012560bb5d11591752f4015",
-            "width": 192
+            "sha256": "b6c5509483117cae1150a8a11f5c217303ab558800089a2b42ad3fb1458d316d",
+            "width": 320
         },
         "kind-27-collapsed": {
             "height": 384,
