@@ -42,6 +42,8 @@
 #include "TaskQueueModal.h"
 #include "StatisticsModal.h"
 #include "WelcomeScreenDialog.h"
+#include "StartupSplash.h"
+#include "StartupWelcomeScreen.h"
 #include "ImageViewerModal.h"
 #include "HelpModal.h"
 #include "../commands/EntityCommands.h"
@@ -105,6 +107,46 @@ bool MainWindow::verifyNativeDesign(QString *error, UI::SettingsDialog &preferen
     const auto captureDirectory = qEnvironmentVariable("PM_UI_CAPTURE");
     if (!captureDirectory.isEmpty() && !QDir().mkpath(captureDirectory))
         return fail("Cannot create UI review directory.");
+    if (UI::StartupSplash::progressForElapsed(120, false) != 9 ||
+        UI::StartupSplash::progressForElapsed(250, false) != 9 ||
+        UI::StartupSplash::progressForElapsed(2100, true) == 100 ||
+        UI::StartupSplash::progressForElapsed(UI::StartupSplash::minimumDurationMs, true) != 100 ||
+        UI::StartupSplash::phaseForProgress(42).isEmpty())
+        return fail("Startup splash lost its stepped progress or minimum display duration.");
+    preferences.openApiPage();
+    auto *settingsTabs = preferences.findChild<QTabWidget *>();
+    if (!settingsTabs || settingsTabs->currentIndex() != 0)
+        return fail("Welcome API Settings cannot select the shared settings API page.");
+    if (!captureDirectory.isEmpty()) {
+        UI::StartupSplash startupSplash;
+        startupSplash.show();
+        settleFrames(720);
+        if (!startupSplash.grab().save(captureDirectory + "/startup-splash.png"))
+            return fail("Startup splash capture failed.");
+        startupSplash.hide();
+    }
+    UI::StartupWelcomeScreen startupWelcome(true, this);
+    startupWelcome.resize(1000, 700);
+    startupWelcome.show();
+    settleFrames(80);
+    auto *resumeWorkspace = startupWelcome.findChild<QPushButton *>("welcomeResume");
+    auto *startNewWorkspace = startupWelcome.findChild<QPushButton *>("welcomeStartNew");
+    auto *apiSettings = startupWelcome.findChild<QPushButton *>("welcomeApiSettings");
+    if (!resumeWorkspace || !resumeWorkspace->isEnabled() || !startNewWorkspace || !apiSettings ||
+        resumeWorkspace->cursor().shape() != Qt::PointingHandCursor ||
+        startNewWorkspace->cursor().shape() != Qt::PointingHandCursor)
+        return fail("Startup welcome actions are missing or expose the wrong cursor/state.");
+    QMouseEvent hoverNode(QEvent::MouseMove, QPointF(80, 145), QPointF(80, 145), Qt::NoButton,
+                          Qt::NoButton, Qt::NoModifier);
+    QApplication::sendEvent(&startupWelcome, &hoverNode);
+    if (startupWelcome.hoveredNode() < 0 || startupWelcome.property("hoveredBackgroundNode").toInt() < 0)
+        return fail("Startup welcome background nodes do not react to pointer hover.");
+    if (!captureDirectory.isEmpty() &&
+        !startupWelcome.grab().save(captureDirectory + "/startup-welcome.png"))
+        return fail("Startup welcome capture failed.");
+    startNewWorkspace->click();
+    if (startupWelcome.selectedAction() != UI::StartupWelcomeScreen::Action::StartNew)
+        return fail("Startup welcome did not report Start New Canvas.");
     int dialogNumber = 0;
     for (QDialog *dialog :
          {static_cast<QDialog *>(&help), static_cast<QDialog *>(&preferences),

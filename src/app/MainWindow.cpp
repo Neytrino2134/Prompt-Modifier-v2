@@ -58,7 +58,9 @@
 
 namespace App {
 
-MainWindow::MainWindow(QWidget *parent, const QString &sessionPath) : QMainWindow(parent) {
+MainWindow::MainWindow(QWidget *parent, const QString &sessionPath, bool restoreExistingSession)
+    : QMainWindow(parent) {
+    m_startupDecisionPending = !restoreExistingSession;
     m_sessionPath = sessionPath;
     if (m_sessionPath.isEmpty()) {
         if (qApp->arguments().contains("--smoke-test")) {
@@ -142,11 +144,13 @@ MainWindow::MainWindow(QWidget *parent, const QString &sessionPath) : QMainWindo
         "tab_main", "Default Canvas", "",
         Serialization::SceneSerializer::serializeToByteArray(scene, m_canvasWidget->getCamera()), false};
 
-    restoreSession();
+    if (restoreExistingSession)
+        restoreSession();
     // All regular exit paths also save, including QApplication::quit from menus.
     connect(qApp, &QCoreApplication::aboutToQuit, this, [this] { saveSession(); });
     connect(&m_autosaveTimer, &QTimer::timeout, this, &MainWindow::onAutosaveTick);
-    reloadAutosaveSettings();
+    if (!m_startupDecisionPending)
+        reloadAutosaveSettings();
 
     auto &shortcuts = UI::ShortcutRegistry::instance();
     shortcuts.add(

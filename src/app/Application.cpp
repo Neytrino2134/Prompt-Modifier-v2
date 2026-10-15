@@ -12,10 +12,13 @@
 #include <QDebug>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QScreen>
+#include <algorithm>
 #include <iostream>
 
 #include "StyledTooltip.h"
 #include "UnifiedMenuStyle.h"
+#include "StartupWelcomeScreen.h"
 
 namespace App {
 
@@ -214,16 +217,42 @@ Application::Application(int& argc, char** argv)
 
 }
 
-bool Application::initialize() {
+bool Application::initialize(bool restorePreviousSession) {
     loadApplicationFonts();
     UI::StyledTooltip::installGlobalFilter();
     UI::UnifiedMenuStyle::instance();
 
     const auto profileIndex=arguments().contains("--image-zoom-profile")?arguments().indexOf("--image-zoom-profile"):arguments().indexOf("--idle-profile");
     const auto profileSession=profileIndex>=0?QFileInfo(arguments().value(profileIndex+1)).absolutePath()+"/profile-session.json":QString();
-    m_mainWindow = std::make_unique<MainWindow>(nullptr,profileSession);
-    m_mainWindow->show();
+    m_mainWindow = std::make_unique<MainWindow>(nullptr, profileSession, restorePreviousSession);
+    if (restorePreviousSession)
+        m_mainWindow->show();
     return true;
+}
+
+void Application::showStartupWelcome() {
+    if (!m_mainWindow)
+        return;
+    UI::StartupWelcomeScreen welcome(m_mainWindow->hasPreviousSession());
+    const auto available = m_mainWindow->screen() ? m_mainWindow->screen()->availableGeometry()
+                                                   : QGuiApplication::primaryScreen()->availableGeometry();
+    welcome.setGeometry(available);
+    welcome.exec();
+    if (welcome.selectedAction() == UI::StartupWelcomeScreen::Action::Resume) {
+        if (!m_mainWindow->resumePreviousSession())
+            m_mainWindow->startNewWorkspace();
+    } else if (welcome.selectedAction() == UI::StartupWelcomeScreen::Action::StartNew) {
+        m_mainWindow->startNewWorkspace();
+    } else if (m_mainWindow->hasPreviousSession()) {
+        m_mainWindow->resumePreviousSession();
+    } else {
+        m_mainWindow->startNewWorkspace();
+    }
+    m_mainWindow->reloadAutosaveSettings();
+    m_mainWindow->show();
+    m_mainWindow->raise();
+    m_mainWindow->activateWindow();
+    setQuitOnLastWindowClosed(true);
 }
 
 bool Application::notify(QObject* receiver,QEvent* event) {

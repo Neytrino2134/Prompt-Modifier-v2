@@ -29,6 +29,7 @@ public:
     explicit SettingsDialog(QWidget* parent = nullptr);
     ~SettingsDialog() override = default;
     void refreshSettings();
+    void openApiPage();
 
 protected:
     void mousePressEvent(QMouseEvent* event) override;

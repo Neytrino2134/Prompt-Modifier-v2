@@ -46,10 +46,14 @@ class MainWindow : public QMainWindow {
 
   public:
     bool verifyNativeWorkspace(QString *error);
-    explicit MainWindow(QWidget *parent = nullptr, const QString &sessionPath = {});
+    explicit MainWindow(QWidget *parent = nullptr, const QString &sessionPath = {},
+                        bool restoreExistingSession = true);
     ~MainWindow() override;
 
     TrayManager *trayManager() const { return m_trayManager.get(); }
+    bool hasPreviousSession() const;
+    bool resumePreviousSession();
+    void startNewWorkspace();
 
   protected:
     void resizeEvent(QResizeEvent *event) override;
@@ -108,6 +112,7 @@ class MainWindow : public QMainWindow {
     QString m_sessionPath, m_sessionError;
     std::unique_ptr<QTemporaryDir> m_testSessionDirectory;
     bool m_sessionWritable{true};
+    bool m_startupDecisionPending{false};
     QByteArray serializeWorkspace() const;
     bool loadWorkspace(const QByteArray &data);
     void applyImageResult(const QString &document, quint64 nodeId, int frame, const QString &path,

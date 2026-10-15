@@ -64,6 +64,8 @@ void MainWindow::reloadAutosaveSettings() {
 }
 
 bool MainWindow::saveSession() {
+    if (m_startupDecisionPending)
+        return true;
     if (!m_canvasWidget || !m_sessionWritable)
         return false;
     m_canvasWidget->getTextController().flushToNode(m_canvasWidget->getScene());
@@ -126,6 +128,43 @@ bool MainWindow::restoreSession() {
         restoreGeometry(geometry);
     m_appHeader->showToast("Previous workspace restored", "success");
     return true;
+}
+
+bool MainWindow::hasPreviousSession() const {
+    const QFileInfo session(m_sessionPath);
+    return session.exists() && session.isFile() && session.size() > 0;
+}
+
+bool MainWindow::resumePreviousSession() {
+    m_startupDecisionPending = false;
+    return restoreSession();
+}
+
+void MainWindow::startNewWorkspace() {
+    m_startupDecisionPending = false;
+    if (m_canvasWidget)
+        m_canvasWidget->finishInNodeTextEdit();
+    Services::GraphExecutionEngine::instance().cancelExecution();
+    m_projectPath.clear();
+    m_activeTabId = "tab_main";
+    m_tabCounter = 2;
+    m_tabStates.clear();
+    m_canvasWidget->setDocumentId(m_activeTabId);
+    m_canvasWidget->getScene().clear();
+    m_canvasWidget->getCommandHistory().clear();
+    m_canvasWidget->getCamera().setPosition(0, 0);
+    m_canvasWidget->getCamera().setZoom(1);
+    m_tabStates[m_activeTabId] = TabState{
+        m_activeTabId, "Default Canvas", "",
+        Serialization::SceneSerializer::serializeToByteArray(m_canvasWidget->getScene(),
+                                                              m_canvasWidget->getCamera()),
+        false};
+    if (m_appHeader && m_appHeader->getTabsBar())
+        m_appHeader->getTabsBar()->setTabs({{m_activeTabId, "Default Canvas", false}}, m_activeTabId);
+    m_canvasWidget->update();
+    updateStatusInfo();
+    if (m_appHeader)
+        m_appHeader->showToast("New workspace ready", "success");
 }
 
 void MainWindow::onTabSwitched(const QString &tid) {

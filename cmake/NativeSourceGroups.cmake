@@ -366,6 +366,9 @@ set(SOURCES
     src/app/HelpModal.cpp
     src/app/WelcomeScreenDialog.h
     src/app/WelcomeScreenDialog.cpp
+    src/app/StartupSplash.h
+    src/app/StartupWelcomeScreen.h
+    src/app/StartupWelcomeScreen.cpp
     src/app/NodeInspectorDialog.h
     ${NODE_INSPECTOR_DIALOG_REFACTOR_SOURCES}
     src/app/PromptLibraryDialog.h

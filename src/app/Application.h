@@ -16,7 +16,8 @@ public:
     Application(int& argc, char** argv);
     ~Application() override = default;
 
-    bool initialize();
+    bool initialize(bool restorePreviousSession = true);
+    void showStartupWelcome();
     bool notify(QObject* receiver, QEvent* event) override;
     MainWindow* mainWindow() const { return m_mainWindow.get(); }
 

@@ -52,6 +52,11 @@ SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent) {
     });
 }
 
+void SettingsDialog::openApiPage() {
+    if (m_tabWidget)
+        m_tabWidget->setCurrentIndex(0);
+}
+
 void SettingsDialog::setupUi() {
     auto *mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(14, 12, 14, 14);
