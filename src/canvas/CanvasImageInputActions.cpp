@@ -259,10 +259,10 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
         mouseMoveEvent(event);
         return true;
     }
-    if (c == L::CollectionDivider) {
-        setProperty("inputCollectionResizeNode", QVariant::fromValue(qulonglong(n->getId())));
-        setProperty("inputCollectionResizeStartY", world.y);
-        setProperty("inputCollectionResizeStartHeight", l.collectionHeight);
+    if (c == L::PreviewSettingsDivider) {
+        setProperty("inputLowerResizeNode", QVariant::fromValue(qulonglong(n->getId())));
+        setProperty("inputLowerResizeStartY", world.y);
+        setProperty("inputLowerResizeStartHeight", l.lowerSectionHeight);
         event->accept();
         return true;
     }

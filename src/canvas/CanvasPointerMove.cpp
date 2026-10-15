@@ -29,17 +29,18 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
     Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()),
                                                       static_cast<float>(event->pos().y()), w, h);
 
-    const auto collectionResizeId = property("inputCollectionResizeNode").toULongLong();
-    if (collectionResizeId && (event->buttons() & Qt::LeftButton)) {
+    const auto lowerResizeId = property("inputLowerResizeNode").toULongLong();
+    if (lowerResizeId && (event->buttons() & Qt::LeftButton)) {
         const auto node =
-            std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(collectionResizeId));
+            std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(lowerResizeId));
         if (node && node->getKind() == Canvas::NodeKind::ImageInput) {
             const Canvas::ImageInputLayout layout(*node);
-            const auto startY = property("inputCollectionResizeStartY").toDouble();
-            const auto startHeight = property("inputCollectionResizeStartHeight").toDouble();
-            const auto maximum = std::max(120.f, layout.actionRowY - 8 - layout.minimumSourceY);
-            const auto height = std::clamp(startHeight - (worldPos.y - startY), 120., double(maximum));
-            node->setProperty(layout.collectionHeightKey(), std::to_string(height));
+            const auto startY = property("inputLowerResizeStartY").toDouble();
+            const auto startHeight = property("inputLowerResizeStartHeight").toDouble();
+            const auto height = std::clamp(
+                startHeight - (worldPos.y - startY),
+                double(layout.minLowerSectionHeight), double(layout.maxLowerSectionHeight));
+            node->setProperty("input_lower_height", std::to_string(height));
             node->markDirty();
             m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
             setCursor(Qt::SizeVerCursor);
@@ -48,7 +49,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
             return;
         }
     }
-    setProperty("inputCollectionResizeNode", QVariant());
+    setProperty("inputLowerResizeNode", QVariant());
 
     const auto scrollNodeId = property("inputScrollNode").toULongLong();
     if (scrollNodeId && (event->buttons() & Qt::LeftButton)) {

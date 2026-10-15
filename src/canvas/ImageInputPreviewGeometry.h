@@ -93,7 +93,7 @@ struct ImageInputPreviewGeometry {
     }
     Qt::CursorShape cursorAt(const QPointF &point) const {
         const auto control = layout.controlAt(point, layout.mode);
-        if (control == ImageInputLayout::CollectionDivider)
+        if (control == ImageInputLayout::PreviewSettingsDivider)
             return Qt::SizeVerCursor;
         if (control == ImageInputLayout::AssetNameField)
             return Qt::IBeamCursor;

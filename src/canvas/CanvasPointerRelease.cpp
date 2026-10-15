@@ -11,8 +11,8 @@
 namespace UI {
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
-    if (event->button() == Qt::LeftButton && property("inputCollectionResizeNode").toULongLong()) {
-        setProperty("inputCollectionResizeNode", QVariant());
+    if (event->button() == Qt::LeftButton && property("inputLowerResizeNode").toULongLong()) {
+        setProperty("inputLowerResizeNode", QVariant());
         update();
         event->accept();
         return;

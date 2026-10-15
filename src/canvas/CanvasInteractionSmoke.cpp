@@ -522,10 +522,12 @@ bool CanvasWidget::verifyUndoRedoInteractions(QString *error) {
         return fail("Image Input icon tab tooltip lacks its title, description or top placement");
     StyledTooltip::hideTooltip();
     input->setImageInputMode(1);
-    input->setProperty("input_collection_height_1", "0");
+    input->setProperty("input_lower_height", "530");
     auto dividerLayout = Canvas::ImageInputLayout(*input);
-    const auto dividerStartHeight = dividerLayout.collectionHeight;
-    const auto divider = dividerLayout.collectionDivider().center();
+    const auto dividerStartHeight = dividerLayout.lowerSectionHeight;
+    const auto dividerStartPreviewHeight = dividerLayout.dropZoneH;
+    const auto dividerStartCollectionHeight = dividerLayout.sourcePanel().height();
+    const auto divider = dividerLayout.previewSettingsDivider().center();
     const Canvas::Point2D dividerWorld{float(input->getBounds().x + divider.x()),
                                        float(input->getBounds().y + divider.y())};
     const auto dividerScreen =
@@ -535,7 +537,7 @@ bool CanvasWidget::verifyUndoRedoInteractions(QString *error) {
                              Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
     if (!handleImageInputBodyPress(input, float(divider.x()), float(divider.y()), &dividerPress,
                                    dividerWorld))
-        return fail("Image Input collection divider press was not handled");
+        return fail("Image Input shared preview/settings divider press was not handled");
     const Canvas::Point2D dividerMovedWorld{dividerWorld.x, dividerWorld.y + 45};
     const auto dividerMovedScreen =
         m_camera.worldToScreen(dividerMovedWorld.x, dividerMovedWorld.y, float(width()), float(height()));
@@ -550,10 +552,23 @@ bool CanvasWidget::verifyUndoRedoInteractions(QString *error) {
         Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
     mouseReleaseEvent(&dividerRelease);
     dividerLayout = Canvas::ImageInputLayout(*input);
-    if (std::abs(dividerLayout.collectionHeight - (dividerStartHeight - 45)) > 1 ||
-        property("inputCollectionResizeNode").toULongLong())
-        return fail("Image Input horizontal divider did not persist or release its height drag");
-    input->setProperty("input_collection_height_1", "0");
+    if (std::abs(dividerLayout.lowerSectionHeight - (dividerStartHeight - 45)) > 1 ||
+        std::abs(dividerLayout.dropZoneH - (dividerStartPreviewHeight + 45)) > 1 ||
+        std::abs(dividerLayout.sourcePanel().height() - (dividerStartCollectionHeight - 45)) > 1 ||
+        property("inputLowerResizeNode").toULongLong())
+        return fail("Image Input shared divider did not resize both image areas or release its drag");
+    const auto resizedLowerHeight = dividerLayout.lowerSectionHeight;
+    const auto resizedCollectionHeight = dividerLayout.sourcePanel().height();
+    const auto resizedPreviewHeight = dividerLayout.dropZoneH;
+    const auto boundsBeforeResize = input->getBounds();
+    input->setSize(boundsBeforeResize.width, boundsBeforeResize.height + 100);
+    const Canvas::ImageInputLayout tallerLayout(*input);
+    if (std::abs(tallerLayout.lowerSectionHeight - resizedLowerHeight) > .01 ||
+        std::abs(tallerLayout.sourcePanel().height() - resizedCollectionHeight) > .01 ||
+        std::abs(tallerLayout.dropZoneH - (resizedPreviewHeight + 100)) > .01)
+        return fail("Image Input node resize changed its fixed lower section instead of the preview");
+    input->setSize(boundsBeforeResize.width, boundsBeforeResize.height);
+    input->setProperty("input_lower_height", "0");
     input->setImageInputMode(originalMode);
     class CursorChangeCounter : public QObject {
       public:

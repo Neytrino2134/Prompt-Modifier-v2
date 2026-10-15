@@ -556,24 +556,23 @@ int main(int argc, char **argv) {
                     check(layout.controlAt(layout.processBatchOutput().center(), mode) ==
                               Canvas::ImageInputLayout::ProcessBatchOutput,
                           "Batch Output process-all hit target is missing");
-                if (mode >= 1 && mode <= 3) {
-                    check(layout.hasCollectionDivider() &&
-                              layout.controlAt(layout.collectionDivider().center(), mode) ==
-                                  Canvas::ImageInputLayout::CollectionDivider &&
-                              geometry.cursorAt(layout.collectionDivider().center()) == Qt::SizeVerCursor,
-                          "Editable collection divider geometry or cursor is missing");
-                    check(std::abs(layout.sourcePanel().top() - layout.minimumSourceY) < .01,
-                          "Single crop, frames or grid collection does not expand to its controls");
-                    input->setProperty(layout.collectionHeightKey(), "160");
-                    const Canvas::ImageInputLayout compact(*input);
-                    check(std::abs(compact.sourcePanel().height() - 160) < .01 &&
-                              compact.sourcePanel().bottom() == layout.sourcePanel().bottom(),
-                          "Saved collection height did not move the horizontal divider");
-                    input->setProperty(layout.collectionHeightKey(), "0");
-                } else {
-                    check(!layout.hasCollectionDivider(),
-                          "Collection divider leaked into Original or Batch mode");
-                }
+                check(layout.controlAt(layout.previewSettingsDivider().center(), mode) ==
+                              Canvas::ImageInputLayout::PreviewSettingsDivider &&
+                          geometry.cursorAt(layout.previewSettingsDivider().center()) ==
+                              Qt::SizeVerCursor,
+                      "Shared preview/settings divider geometry or cursor is missing");
+                check(std::abs(layout.dropZone().bottom() -
+                               layout.previewSettingsDivider().top()) < .01 &&
+                          std::abs(layout.sourcePanel().top() - layout.minimumSourceY) < .01,
+                      "Shared divider does not separate the preview from the lower section");
+                input->setProperty("input_lower_height", "480");
+                const Canvas::ImageInputLayout adjusted(*input);
+                check(std::abs(adjusted.lowerSectionHeight - 480) < .01 &&
+                          std::abs(adjusted.dropZoneH - (layout.dropZoneH + 50)) < .01 &&
+                          std::abs(adjusted.sourcePanel().height() -
+                                   (layout.sourcePanel().height() - 50)) < .01,
+                      "Shared divider did not resize preview and image collections together");
+                input->setProperty("input_lower_height", "0");
                 check(layout.controlAt(layout.sourceAction(0).center(), mode) ==
                           Canvas::ImageInputLayout::AddImages,
                       "Add Images hover and click geometry disagree");
