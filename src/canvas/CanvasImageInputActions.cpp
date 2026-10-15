@@ -298,7 +298,7 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
         startInNodeTextEdit(n, "asset_name", pt);
         return true;
     }
-    if (c == L::ProcessImages || c == L::DownloadZip || c == L::SendToNote) {
+    if (c == L::ProcessImages || c == L::ProcessBatchOutput || c == L::DownloadZip || c == L::SendToNote) {
         prepareImageInputAssets(n, c == L::DownloadZip ? 1 : c == L::SendToNote ? 2 : 0);
         return true;
     }

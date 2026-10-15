@@ -49,9 +49,11 @@ ImageInputResult ImageInputService::prepare(const Canvas::NodeEntity &node, cons
             rectangles = config.computeGridSliceRects();
         else
             return fail("Unsupported input image mode.");
-        if (rectangles.size() > 1024 || result.frames.size() + int(rectangles.size()) > 4096)
+        const bool includeSource = mode >= 1 && node.isIncludeOriginal();
+        const auto outputsForSource = int(rectangles.size()) + (includeSource ? 1 : 0);
+        if (rectangles.size() > 1024 || result.frames.size() + outputsForSource > 4096)
             return fail("Image transform exceeds the 4096-output safety limit.");
-        if ((batch || mode == 2 || mode == 3) && node.isIncludeOriginal())
+        if (includeSource)
             result.frames.push_back({sequence++, path});
         QImage source;
         for (const auto &[rect, label] : rectangles) {

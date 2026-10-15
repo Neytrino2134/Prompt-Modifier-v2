@@ -97,7 +97,7 @@
         },
         "image-input-batch-crop": {
             "height": 3440,
-            "sha256": "6f8f70e87877c55f315065d761cdbaf6ca1017ced724828c875878dae98a3d14",
+            "sha256": "a2df1893cfc2b647218928114b1e2a06cbd49c862064aa0657a2dbcc47f02ff5",
             "width": 2560
         },
         "image-input-mode-0": {
@@ -107,22 +107,22 @@
         },
         "image-input-mode-1": {
             "height": 3440,
-            "sha256": "317528730a89aa907270167917f5361c3811d78e45968f29e409d66f2b56b8dc",
+            "sha256": "6b4cd994747c1c356eed173d4895894fae16d01850c75c8c4b5530b4a616a8ab",
             "width": 2560
         },
         "image-input-mode-2": {
             "height": 3440,
-            "sha256": "30e5fa6d9c431983c8a00852276fda489a69b21d15ed6d05969dbbbe84f1ae18",
+            "sha256": "dd49460d85f6772a6a3881538643cfbf0fc1ad52ee8e6c1714c14ce18aa3fd7b",
             "width": 2560
         },
         "image-input-mode-3": {
             "height": 3440,
-            "sha256": "ad44395ce8752b97eba00b805255ac3f87dc9970b66deabd868d0015e565fb27",
+            "sha256": "1f4c3395b0abd7a4b7c07a939c1031f30cb5dc90b034719e33b8c8a5f1290592",
             "width": 2560
         },
         "image-input-mode-4": {
             "height": 3440,
-            "sha256": "562e4a582ce53bced711df70fa5bd14557dabbd602485e4db6acde528bf80f9c",
+            "sha256": "edd05eda4e9f91534212e4430bbc6e961c31a018078a56b62c9d72d1d51e41b9",
             "width": 2560
         },
         "image-preview-2": {

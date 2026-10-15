@@ -548,6 +548,14 @@ int main(int argc, char **argv) {
                     check(!layout.sourcePanel().intersects(layout.resultPanel()) &&
                               layout.sourcePanel().top() == layout.resultPanel().top(),
                           "Source and output grids are not separate columns");
+                if (mode != 0)
+                    check(layout.controlAt(layout.outputIncludeToggle().center(), mode) ==
+                              Canvas::ImageInputLayout::ToggleIncludeOrig,
+                          "Output original/processed toggle hit target is missing");
+                if (mode == 4)
+                    check(layout.controlAt(layout.processBatchOutput().center(), mode) ==
+                              Canvas::ImageInputLayout::ProcessBatchOutput,
+                          "Batch Output process-all hit target is missing");
                 if (mode >= 1 && mode <= 3) {
                     check(layout.hasCollectionDivider() &&
                               layout.controlAt(layout.collectionDivider().center(), mode) ==

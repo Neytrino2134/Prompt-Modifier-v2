@@ -452,6 +452,23 @@ bool CanvasWidget::verifyUndoRedoInteractions(QString *error) {
     if (input->getGeneratedSlicePaths().size() != 3 ||
         QImage(QString::fromStdString(input->getGeneratedSlicePaths()[1])).width() != 30)
         return fail("Input worker did not prepare original plus actual custom-grid outputs");
+    l = Canvas::ImageInputLayout(*input);
+    clickInput(l.outputIncludeToggle());
+    if (input->isIncludeOriginal() || !input->getGeneratedSlicePaths().empty())
+        return fail("Output option did not switch to processed-only results and invalidate stale output");
+    clickInput(Canvas::ImageInputLayout(*input).modeTab(4));
+    l = Canvas::ImageInputLayout(*input);
+    if (!clickInput(l.processBatchOutput()))
+        return fail("Batch Output process-all button was not handled");
+    inputWait.restart();
+    while (input->isGenerating() && inputWait.elapsed() < 5000) {
+        QCoreApplication::processEvents();
+        QThread::msleep(1);
+    }
+    if (input->isGenerating() || input->getGeneratedSlicePaths().empty() ||
+        input->getProperty("input_prepared_revision", "") != input->getProperty("input_revision", "0"))
+        return fail("Batch Output process-all did not prepare and display the current image collection");
+    clickInput(Canvas::ImageInputLayout(*input).modeTab(3));
     // Verify actual cursor dispatch, beyond the pure geometry contract.
     setActiveTool(CanvasTool::Edit);
     auto hoverInput = [&](const QPointF &local) {

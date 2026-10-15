@@ -63,6 +63,7 @@ struct ImageInputLayout {
         SourceScroll = 50,
         ResultScroll = 51,
         CollectionDivider = 52,
+        ProcessBatchOutput = 53,
         PresetBase = 100,
         AspectBase = 120,
         FramePresetBase = 140,
@@ -183,6 +184,16 @@ struct ImageInputLayout {
         const auto r = sourcePanel();
         return {r.right() + 12, r.y(), r.width(), r.height()};
     }
+    QRectF outputIncludeToggle() const {
+        const auto r = resultPanel();
+        const auto available = r.width() - 34;
+        const auto width = mode == 4 ? (available - 6) / 2 : available;
+        return {r.x() + 8, r.y() + 28, width, 26};
+    }
+    QRectF processBatchOutput() const {
+        const auto toggle = outputIncludeToggle();
+        return mode == 4 ? QRectF(toggle.right() + 6, toggle.y(), toggle.width(), toggle.height()) : QRectF();
+    }
     QRectF sourceAction(int i) const {
         const auto r = sourcePanel();
         const auto w = (r.width() - 16 - 12) / 4;
@@ -237,7 +248,8 @@ struct ImageInputLayout {
     QRectF toggleIncludeOriginal() const { return {contentX, assetSetY, contentW * .36f, assetSetH}; }
     QRectF assetSetPanel() const { return {contentX, assetSetY, contentW, assetSetH}; }
     QRectF assetNameInputBox() const {
-        return {contentX + contentW * .39f, assetSetY, contentW * .4f, assetSetH};
+        return mode == 0 ? QRectF(contentX + contentW * .39f, assetSetY, contentW * .4f, assetSetH)
+                         : QRectF(contentX, assetSetY, contentW * .79f, assetSetH);
     }
     QRectF action(int i) const { return cell(i, 3, actionRowY, 34); }
     QRectF btnDownloadZip() const { return action(1); }
@@ -261,6 +273,10 @@ struct ImageInputLayout {
             if (sourceThumb(i).contains(p))
                 return SourceBase + i;
         if (mode != 0) {
+            if (outputIncludeToggle().contains(p))
+                return ToggleIncludeOrig;
+            if (processBatchOutput().contains(p))
+                return ProcessBatchOutput;
             if (scrollTrack(true).contains(p))
                 return ResultScroll;
             if (resultArrow(false).contains(p))
@@ -271,8 +287,6 @@ struct ImageInputLayout {
                 if (resultThumb(i).contains(p))
                     return ResultBase + i;
         }
-        if (mode >= 2 && toggleIncludeOriginal().contains(p))
-            return ToggleIncludeOrig;
         if (assetNameInputBox().contains(p))
             return AssetNameField;
         for (int i = 0; i < 3; ++i)

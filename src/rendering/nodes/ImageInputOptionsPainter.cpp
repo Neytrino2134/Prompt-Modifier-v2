@@ -61,13 +61,9 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
                  n.getImageInputSetting("grid_border_mode", "inner") == "all" ? "All edges" : "Inner edges",
                  Canvas::ImageInputLayout::BorderMode);
     }
-    if (s.curMode >= 2)
-        s.button(l.toggleIncludeOriginal(), "Include original", Canvas::ImageInputLayout::ToggleIncludeOrig,
-                 n.isIncludeOriginal());
-    else {
+    if (s.curMode == 0) {
         p.setPen(QColor(139, 170, 190));
-        p.drawText(l.toggleIncludeOriginal(), Qt::AlignVCenter,
-                   s.curMode == 0 ? "Original images" : "Cropped images");
+        p.drawText(l.toggleIncludeOriginal(), Qt::AlignVCenter, "Original images");
     }
     // Native inline text controller renders this field and its selection/caret.
     const auto fields = Canvas::NodeLayout::getTextFields(n);
@@ -92,6 +88,12 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
         p.setPen(QColor(128, 203, 225));
         p.drawText(l.resultPanel().adjusted(8, 0, -8, 24 - l.resultPanel().height()), Qt::AlignVCenter,
                    QString("Output images · %1").arg(results.size()));
+        s.button(l.outputIncludeToggle(), n.isIncludeOriginal() ? "Original + processed" : "Processed only",
+                 Canvas::ImageInputLayout::ToggleIncludeOrig, n.isIncludeOriginal());
+        if (s.curMode == 4)
+            s.button(l.processBatchOutput(), n.isGenerating() ? "Processing..." : "Process all",
+                     Canvas::ImageInputLayout::ProcessBatchOutput, false, !n.isGenerating(),
+                     QColor(0, 142, 184));
         for (int i = 0; i < l.visibleResults() && resultPage + i < int(results.size()); ++i)
             thumbnail(l.resultThumb(i), results[resultPage + i], resultPage + i, false,
                       Canvas::ImageInputLayout::ResultBase + i);

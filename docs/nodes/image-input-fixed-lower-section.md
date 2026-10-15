@@ -9,6 +9,8 @@ Implemented as one layout/interaction block.
 - Remove Image Input from the legacy viewer cursor and floating-action hover branches. Assign its authoritative preview/control cursor only when its shape changes. Empty thumbnail cells are not interactive.
 - Single Crop, Multiple Frames and Multiple Grid now use only their actual settings height, so both image collections extend to the controls instead of inheriting the Batch reservation. A horizontal divider resizes both collection columns and persists an independent height for each mode.
 - Mode tabs render as large vector icons without labels. Hovering a tab opens the application tooltip above it with a mode title and functional description.
+- Every processed Output panel owns a two-state result selector: `Original + processed` or `Processed only`. Single Crop follows the same contract as Frames, Grid and Batch; original files remain path references while generated crops remain original-resolution assets.
+- Batch Output includes `Process all`. It runs the existing worker pipeline for every input, publishes the prepared paths into the output grid and leaves them ready for ZIP export without blocking canvas interaction.
 
 Validation:
 

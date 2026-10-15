@@ -57,6 +57,14 @@ void ImageInputTransformContracts(QTemporaryDir &dir, QImage &image, const QStri
           "Single Crop failed to apply one template to the whole collection");
     for (const auto &frame : croppedBatch.frames)
         check(QImage(frame.path).size() == QSize(16, 24), "Collection crop used preview dimensions");
+    references->setIncludeOriginal(true);
+    const auto croppedWithSources =
+        Services::ImageInputService::prepare(*references, dir.filePath("crop-with-sources"));
+    check(croppedWithSources.error.isEmpty() && croppedWithSources.frames.size() == 100 &&
+              croppedWithSources.frames.front().path == originals.front() &&
+              QImage(croppedWithSources.frames[1].path).size() == QSize(16, 24),
+          "Single Crop output option did not include each original before its processed result");
+    references->setIncludeOriginal(false);
     references->setImageInputMode(3);
     references->setImagePathA(originals[17].toStdString());
     references->setGridRows(1);
