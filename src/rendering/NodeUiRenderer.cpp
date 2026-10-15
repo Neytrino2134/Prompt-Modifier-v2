@@ -194,7 +194,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
         p.drawEllipse(nodeRect);
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(0, 210, 255));
-        p.drawEllipse(QPointF(nw * 0.5f, nh * 0.5f), 5.5, 5.5);
+        p.drawRoundedRect(QRectF(nw * 0.5f - 7.0f, nh * 0.5f - 3.0f, 14.0f, 6.0f), 3.0f, 3.0f);
         return img;
     }
 

@@ -90,9 +90,9 @@ std::shared_ptr<NodeEntity> NodeFactory::createNode(NodeKind kind, EntityId id, 
 
 std::shared_ptr<NodeEntity> NodeFactory::createRerouteDotNode(EntityId id, float x, float y,
                                                               PortDataType dataType) {
-    auto node = std::make_shared<NodeEntity>(id, NodeKind::RerouteDot, "•", Rect{x, y, 36.0f, 36.0f},
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::RerouteDot, "•", Rect{x, y, 48.0f, 40.0f},
                                              NodeEntity::getDefaultHeaderColor(NodeKind::RerouteDot));
-    node->setHeaderHeight(36.0f);
+    node->setHeaderHeight(40.0f);
     node->addInputPort("in", "", dataType);
     node->addOutputPort("out", "", dataType);
     return node;

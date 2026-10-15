@@ -6,6 +6,17 @@ namespace UI {
 bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode, float localX,
                                          float localY, QMouseEvent *event, const Canvas::Point2D &worldPos) {
     const float nw = hitNode->getBounds().width, hdrH = hitNode->getHeaderHeight();
+    if (hitNode->getKind() == Canvas::NodeKind::RerouteDot) {
+        finishInNodeTextEdit();
+        m_isDraggingEntities = true;
+        m_dragStartWorldPos = worldPos;
+        m_draggingInitialPositions.clear();
+        setCursor(Qt::ClosedHandCursor);
+        for (const auto &entity : m_scene.getSelectedEntities())
+            m_draggingInitialPositions.push_back(
+                {entity->getId(), {entity->getBounds().x, entity->getBounds().y}});
+        return true;
+    }
     // The small restore control only appears on hover in headerless mode.
     if (hitNode->isHeaderHidden() && Canvas::NodeHeaderLayout::restoreButton().contains(localX, localY)) {
         finishInNodeTextEdit();

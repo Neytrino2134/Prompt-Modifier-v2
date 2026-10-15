@@ -121,8 +121,8 @@ void AnalysisStateContracts(QTemporaryDir &dir, QImage &image, const QString &pa
     // RerouteDot contract
     auto rerouteNode = Canvas::NodeFactory::createRerouteDotNode(74, 900.0f, 900.0f);
     check(rerouteNode != nullptr, "createRerouteDotNode returned null");
-    check(rerouteNode->getBounds().width == 36.0f && rerouteNode->getBounds().height == 36.0f,
-          "RerouteDot dimensions must be 36x36");
+    check(rerouteNode->getBounds().width == 48.0f && rerouteNode->getBounds().height == 40.0f,
+          "RerouteDot dimensions must be 48x40");
     check(rerouteNode->findPort("in") != nullptr, "RerouteDot missing in port");
     check(rerouteNode->findPort("out") != nullptr, "RerouteDot missing out port");
 

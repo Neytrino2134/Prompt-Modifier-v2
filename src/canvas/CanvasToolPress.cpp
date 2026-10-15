@@ -35,9 +35,47 @@ bool CanvasWidget::beginToolGesture(QMouseEvent *event, const Canvas::Point2D &w
         return true;
     }
 
-    // Reroute Tool: Click on canvas -> spawn Reroute Dot
+    // Reroute Tool: click empty canvas to add a junction, or click a wire to
+    // atomically replace it with source -> reroute -> destination.
     if (m_currentTool == CanvasTool::Reroute) {
-        spawnNode(Canvas::NodeKind::RerouteDot, worldPos);
+        // Existing nodes and their ports keep their normal interaction so a
+        // reroute can be grabbed and moved while the tool remains selected.
+        if (m_scene.hitTest(worldPos.x, worldPos.y))
+            return false;
+
+        constexpr float rerouteWidth = 48.0f;
+        constexpr float rerouteHeight = 40.0f;
+        const Canvas::Point2D topLeft{worldPos.x - rerouteWidth * 0.5f,
+                                      worldPos.y - rerouteHeight * 0.5f};
+        const auto hitConn = hitTestConnection(worldPos, 14.0f);
+        if (!hitConn) {
+            spawnNode(Canvas::NodeKind::RerouteDot, topLeft);
+            return true;
+        }
+
+        const auto nodeId = m_scene.generateId();
+        auto reroute = Canvas::NodeFactory::createRerouteDotNode(
+            nodeId, topLeft.x, topLeft.y, hitConn->getDataType());
+        reroute->setSelected(true);
+        auto incoming = std::make_shared<Canvas::ConnectionEntity>(
+            m_scene.generateConnectionId(), hitConn->getFromNodeId(), hitConn->getFromPortId(),
+            nodeId, "in", hitConn->getDataType());
+        auto outgoing = std::make_shared<Canvas::ConnectionEntity>(
+            m_scene.generateConnectionId(), nodeId, "out", hitConn->getToNodeId(),
+            hitConn->getToPortId(), hitConn->getDataType());
+
+        m_scene.clearSelection();
+        auto command = std::make_unique<Commands::CompositeCommand>("Insert Reroute Dot");
+        command->add(std::make_unique<Commands::AddEntitiesCommand>(
+            &m_scene, std::vector<std::shared_ptr<Canvas::CanvasEntity>>{reroute}));
+        command->add(std::make_unique<Commands::DeleteConnectionCommand>(&m_scene, hitConn));
+        command->add(std::make_unique<Commands::AddConnectionCommand>(&m_scene, incoming));
+        command->add(std::make_unique<Commands::AddConnectionCommand>(&m_scene, outgoing));
+        m_commandHistory.executeCommand(std::move(command));
+        m_hoveredConnectionId = 0;
+        Services::AudioService::instance().playSound(Services::SoundEffect::NodeSpawn);
+        emit statusMessageChanged("Inserted reroute into connection");
+        update();
         return true;
     }
 

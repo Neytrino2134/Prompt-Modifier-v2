@@ -54,8 +54,13 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
     }
 
     // 2. Space / Alt or Middle Mouse Button -> Pan
+    const bool rerouteModifierClick =
+        m_currentTool == CanvasTool::Reroute &&
+        (event->modifiers() & (Qt::ControlModifier | Qt::AltModifier)) ==
+            (Qt::ControlModifier | Qt::AltModifier);
     if (event->button() == Qt::MiddleButton || m_isSpacePanning ||
-        (event->button() == Qt::LeftButton && (event->modifiers() & Qt::AltModifier))) {
+        (event->button() == Qt::LeftButton && (event->modifiers() & Qt::AltModifier) &&
+         !rerouteModifierClick)) {
         m_isPanning = true;
         setCursor(Qt::ClosedHandCursor);
         return;
