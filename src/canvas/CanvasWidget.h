@@ -87,6 +87,7 @@ class CanvasWidget : public QWidget {
     float getCurrentFrameTimeMs() const { return m_currentFrameTimeMs; }
 
     void setActiveTool(CanvasTool tool);
+    void selectTool(CanvasTool tool);
     CanvasTool getActiveTool() const { return m_currentTool; }
 
     void setSnapToGrid(bool enabled);

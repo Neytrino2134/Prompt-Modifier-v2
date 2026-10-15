@@ -81,6 +81,7 @@ class MainWindow : public QMainWindow {
     void onClearCanvas();
     void onFrameAll();
     void onResetZoom();
+    void onResetCamera();
     void onZoomIn();
     void onZoomOut();
     void onSpawnBenchmark(int count);

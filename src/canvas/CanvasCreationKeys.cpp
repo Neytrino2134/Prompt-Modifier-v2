@@ -72,23 +72,19 @@ bool CanvasWidget::handleCreationKeys(QKeyEvent *event, int key, const Canvas::P
 
         // Tools (Sets base tool)
         if (key == Qt::Key_V) {
-            m_baseTool = CanvasTool::Edit;
-            setActiveTool(CanvasTool::Edit);
+            selectTool(CanvasTool::Edit);
             return true;
         }
         if (key == Qt::Key_C) {
-            m_baseTool = CanvasTool::Cutter;
-            setActiveTool(CanvasTool::Cutter);
+            selectTool(CanvasTool::Cutter);
             return true;
         }
         if (key == Qt::Key_S) {
-            m_baseTool = CanvasTool::Selection;
-            setActiveTool(CanvasTool::Selection);
+            selectTool(CanvasTool::Selection);
             return true;
         }
         if (key == Qt::Key_R) {
-            m_baseTool = CanvasTool::Reroute;
-            setActiveTool(CanvasTool::Reroute);
+            selectTool(CanvasTool::Reroute);
             return true;
         }
         if (key == Qt::Key_Z) {

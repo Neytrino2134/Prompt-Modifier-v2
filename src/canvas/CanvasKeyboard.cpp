@@ -46,15 +46,17 @@ void CanvasWidget::keyPressEvent(QKeyEvent *event) {
         bool shiftDown = isPhysicalModifierDown(VK_SHIFT) || (event->modifiers() & Qt::ShiftModifier);
 
         if (key == Qt::Key_Control || key == Qt::Key_Alt || key == Qt::Key_Shift || key == Qt::Key_Space) {
-            if (ctrlDown && altDown) {
+            if (m_baseTool == CanvasTool::Edit && ctrlDown && altDown) {
                 setActiveTool(CanvasTool::Reroute);
                 return;
             }
-            if (key == Qt::Key_Shift || (shiftDown && !ctrlDown && !altDown)) {
+            if (m_baseTool == CanvasTool::Edit &&
+                (key == Qt::Key_Shift || (shiftDown && !ctrlDown && !altDown))) {
                 setActiveTool(CanvasTool::Selection);
                 return;
             }
-            if (key == Qt::Key_Control || (ctrlDown && !altDown && !shiftDown)) {
+            if (m_baseTool == CanvasTool::Edit &&
+                (key == Qt::Key_Control || (ctrlDown && !altDown && !shiftDown))) {
                 setActiveTool(CanvasTool::Cutter);
                 return;
             }
@@ -173,7 +175,10 @@ void CanvasWidget::keyReleaseEvent(QKeyEvent *event) {
         }
     }
 
-    if (ctrlDown && altDown) {
+    if (m_baseTool != CanvasTool::Edit) {
+        if (!m_isZPressed)
+            setActiveTool(m_baseTool);
+    } else if (ctrlDown && altDown) {
         setActiveTool(CanvasTool::Reroute);
     } else if (ctrlDown) {
         setActiveTool(CanvasTool::Cutter);

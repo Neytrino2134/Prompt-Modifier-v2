@@ -5,6 +5,11 @@
 
 namespace UI {
 
+void CanvasWidget::selectTool(CanvasTool tool) {
+    m_baseTool = tool;
+    setActiveTool(tool);
+}
+
 void CanvasWidget::setActiveTool(CanvasTool tool) {
     if (m_currentTool == tool)
         return;

@@ -78,11 +78,15 @@ void MainWindow::onFrameAll() {
 }
 
 void MainWindow::onResetZoom() {
-    m_canvasWidget->getCamera().setPosition(0.0f, 0.0f);
     m_canvasWidget->getCamera().setZoom(1.0f);
     m_canvasWidget->update();
     emit m_canvasWidget->zoomChanged(1.0f);
     updateStatusInfo();
+}
+
+void MainWindow::onResetCamera() {
+    m_canvasWidget->getCamera().setPosition(0.0f, 0.0f);
+    onResetZoom();
 }
 
 void MainWindow::onZoomIn() {

@@ -59,7 +59,7 @@ void MainWindow::setupCanvasToolPanels() { // 1. Left Tools Panel (Floating on l
     m_leftToolsPanel = new UI::LeftToolsPanel(m_canvasWidget);
     connect(m_leftToolsPanel, &UI::LeftToolsPanel::toolChanged, this, [this](UI::CanvasTool tool) {
         if (m_canvasWidget->getActiveTool() != tool) {
-            m_canvasWidget->setActiveTool(tool);
+            m_canvasWidget->selectTool(tool);
         }
         QString toolName = "Edit";
         if (tool == UI::CanvasTool::Cutter)
@@ -95,9 +95,9 @@ void MainWindow::setupCanvasToolPanels() { // 1. Left Tools Panel (Floating on l
     connect(m_viewControlsBar, &UI::ViewControlsBar::zoomInRequested, this, &MainWindow::onZoomIn);
     connect(m_viewControlsBar, &UI::ViewControlsBar::zoomOutRequested, this, &MainWindow::onZoomOut);
     connect(m_viewControlsBar, &UI::ViewControlsBar::resetZoomRequested, this, &MainWindow::onResetZoom);
-    connect(m_viewControlsBar, &UI::ViewControlsBar::resetCameraRequested, this, &MainWindow::onResetZoom);
+    connect(m_viewControlsBar, &UI::ViewControlsBar::resetCameraRequested, this, &MainWindow::onResetCamera);
     connect(m_viewControlsBar, &UI::ViewControlsBar::dollyZoomToggled, this, [this](bool active) {
-        m_canvasWidget->setActiveTool(active ? UI::CanvasTool::DollyZoom : UI::CanvasTool::Edit);
+        m_canvasWidget->selectTool(active ? UI::CanvasTool::DollyZoom : UI::CanvasTool::Edit);
     });
     connect(m_viewControlsBar, &UI::ViewControlsBar::frameViewRequested, this, &MainWindow::onFrameAll);
     connect(m_viewControlsBar, &UI::ViewControlsBar::saveProjectRequested, this, &MainWindow::onSaveProject);
