@@ -235,8 +235,10 @@ void CanvasWidget::onRenderTick() {
     QScopedValueRollback<bool> rendering(m_rendering,true);
     Canvas::NodePresentation::zoom=m_camera.getZoom();
     const bool simple=Canvas::NodePresentation::simple();
-    if(property("simpleNodePresentation").toBool()!=simple) {
+    const float headerScale=simple?Canvas::NodePresentation::titleScale():1.f;
+    if(property("simpleNodePresentation").toBool()!=simple || property("simpleNodeHeaderScale").toFloat()!=headerScale) {
         setProperty("simpleNodePresentation",simple);
+        setProperty("simpleNodeHeaderScale",headerScale);
         for(const auto& [id,entity]:m_scene.getAllEntities())
             if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity))node->updatePortLayout();
     }

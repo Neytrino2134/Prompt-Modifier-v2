@@ -43,6 +43,7 @@ class NodeUiRenderer {
         Canvas::NodePresentation::zoom=zoom;
         m_viewScale = zoom * deviceScale;
         m_rasterBudget.start();
+        m_rastersThisFrame=0;
         m_deferred = false;
     }
     bool hasDeferredWork() const { return m_deferred; }
@@ -82,6 +83,7 @@ class NodeUiRenderer {
     float m_viewScale{1.f};
     QElapsedTimer m_rasterBudget;
     bool m_deferred = false;
+    int m_rastersThisFrame=0;
     std::unordered_map<Canvas::EntityId, float> m_viewerRasterScales;
     void refreshPreview(OriginalImageLayer &layer, TextureManager *textures);
 };

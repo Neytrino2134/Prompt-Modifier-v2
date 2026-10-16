@@ -15,6 +15,7 @@
 #include <QFileInfo>
 #include <QDateTime>
 #include <QCryptographicHash>
+#include <QImageReader>
 #include "services/PreviewImageCache.h"
 
 namespace Rendering {
@@ -73,12 +74,16 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
     // Selection and entity hover are GPU overlays; keep the expensive card immutable.
     (void)isSelected;
     (void)isHovered;
-    const bool asyncViewer=bool(m_requestPreview)&&(node->getKind()==Canvas::NodeKind::ImageViewer||node->getKind()==Canvas::NodeKind::DataReader);
+    const bool simple=Canvas::NodePresentation::simple();
+    const bool asyncViewer=bool(m_requestPreview)&&(simple||node->getKind()==Canvas::NodeKind::ImageViewer||node->getKind()==Canvas::NodeKind::DataReader);
     const bool projectedCard=bool(m_requestPreview)&&(asyncViewer||node->getKind()==Canvas::NodeKind::ImageInput);
-    if(projectedCard) {
+    if(simple) {
+        // At <66% a 1x card already exceeds its displayed pixel size.
+        m_viewerRasterScales[node->getId()]=1.f;
+    } else if(projectedCard) {
         float scale=.5f;while(scale<std::min(4.f,m_viewScale))scale*=2;
         m_viewerRasterScales[node->getId()]=scale;
-    }
+    } else m_viewerRasterScales.erase(node->getId());
     size_t contentHash = computeContentHash(*node, textController);
     int w = static_cast<int>(std::max(32.0f, node->getBounds().width));
     int h = static_cast<int>(std::max(32.0f, node->getBounds().height));
@@ -93,8 +98,8 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
     if(node->getKind()==Canvas::NodeKind::Note)mix(Services::PreviewImageCache::instance().asyncRevision());
     mix(size_t(qHash(QGuiApplication::font().key())));
     mix(Canvas::NodePresentation::simple());
-    if(Canvas::NodePresentation::simple() || Canvas::NodePresentation::adaptiveFields || Canvas::NodePresentation::adaptiveTitles)
-        mix(std::hash<float>{}(std::min(1.f,Canvas::NodePresentation::zoom)));
+    if(Canvas::NodePresentation::adaptiveFields)mix(std::hash<float>{}(Canvas::NodePresentation::fieldScale()));
+    if(Canvas::NodePresentation::adaptiveTitles)mix(std::hash<float>{}(Canvas::NodePresentation::titleScale()));
     mix(std::hash<int>{}(w));
     mix(std::hash<int>{}(h));
     const auto version = m_nodeVersions.find(node->getId());
@@ -116,7 +121,8 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
     }
     // First paint/LOD chrome updates are spread across event-driven frames.
     // A missing photo texture does not invalidate or re-rasterize its cached card.
-    if(asyncViewer&&m_rasterBudget.isValid()&&m_rasterBudget.elapsed()>=4) {
+    const bool budgeted=asyncViewer || Canvas::NodePresentation::adaptiveFields || Canvas::NodePresentation::adaptiveTitles;
+    if(budgeted&&m_rastersThisFrame>0&&m_rasterBudget.isValid()&&m_rasterBudget.elapsed()>=4) {
         m_deferred=true;return srv?srv:textureManager->getPlaceholderSRV();
     }
 
@@ -156,6 +162,7 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
         return true;
     };
     // Card and original photo are independent textures; zoom never re-decodes the file.
+    ++m_rastersThisFrame;
     QImage img = renderNodeImage(*node, false, false, textController, &sink);
     if (img.isNull())
         return textureManager->getPlaceholderSRV();
@@ -254,8 +261,20 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
             const qreal bottom=fields.empty()?nh-12:fields.front().bounds.top()-6;
             const QRectF area(10,top,nw-20,std::max(1.,bottom-top));
             p.fillRect(area,UI::Theme::color(15,21,32));
-            const auto preview=Services::PreviewImageCache::instance().get(path,512);
-            if(!preview.isNull())Nodes::drawOriginalImagePreview(context,preview,path,area);
+            if(imagePreviewSink && m_requestPreview && !path.isEmpty()) {
+                // Read dimensions only. Pixels are decoded by the existing async LOD loader.
+                const auto size=QImageReader(path).size();
+                if(size.isValid()) {
+                    const QSizeF fitted=QSizeF(size).scaled(area.size(),Qt::KeepAspectRatio);
+                    const QRectF target(area.center()-QPointF(fitted.width()/2,fitted.height()/2),fitted);
+                    if((*imagePreviewSink)(QImage(),path,target,UI::Theme::color(15,21,32))) {
+                        p.save();p.setCompositionMode(QPainter::CompositionMode_Clear);p.fillRect(target,Qt::transparent);p.restore();
+                    }
+                }
+            } else {
+                const auto preview=Services::PreviewImageCache::instance().get(path,512);
+                if(!preview.isNull())Nodes::drawOriginalImagePreview(context,preview,path,area);
+            }
         }
         for(const auto& field:fields)Nodes::renderNodeTextField(p,node,field.fieldKey,textController);
     } else switch (node.getKind()) {

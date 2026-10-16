@@ -44,7 +44,8 @@ QString CanvasTextDocument::toPlainText() const {
 
 void CanvasTextDocument::setDocumentWidth(float width) {
     if (m_document) {
-        m_document->setTextWidth(std::max(10.0f, width));
+        const auto target=std::max(10.0f,width);
+        if(m_document->textWidth()!=target)m_document->setTextWidth(target);
     }
 }
 
