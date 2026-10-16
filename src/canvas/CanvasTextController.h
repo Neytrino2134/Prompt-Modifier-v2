@@ -50,6 +50,7 @@ public:
     }
 
     bool startEditing(CanvasScene& scene, EntityId nodeId, const std::string& fieldKey, const QPointF& clickPosInNode = QPointF(-1, -1));
+    static QString fieldText(const NodeEntity& node,const std::string& fieldKey);
     void finishEditing(CanvasScene& scene);
     void cancelEditing();
 

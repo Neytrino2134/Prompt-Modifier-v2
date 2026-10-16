@@ -101,6 +101,7 @@ void ConnectionRenderer::renderConnections(
             thick = 4.5f;
         }
 
+        thick/=std::clamp(camera.getZoom(),.05f,1.f);
         if (m_orthogonal) {
             drawOrthogonalRibbon(p0, p3, col, thick);
         } else {
@@ -137,9 +138,9 @@ void ConnectionRenderer::renderActiveWire(
     ctx->PSSetConstantBuffers(1, 1, &quadCb);
 
     if (m_orthogonal) {
-        drawOrthogonalRibbon(startWorldPos, endWorldPos, color, 3.5f);
+        drawOrthogonalRibbon(startWorldPos, endWorldPos, color, 3.5f/std::clamp(camera.getZoom(),.05f,1.f));
     } else {
-        drawBezierRibbon(startWorldPos, endWorldPos, color, 3.5f, 32);
+        drawBezierRibbon(startWorldPos, endWorldPos, color, 3.5f/std::clamp(camera.getZoom(),.05f,1.f), 32);
     }
 }
 

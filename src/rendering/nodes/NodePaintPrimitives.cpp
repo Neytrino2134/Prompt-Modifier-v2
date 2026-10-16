@@ -63,17 +63,7 @@ void renderNodeTextField(
         );
     } else {
         Canvas::CanvasTextDocument doc;
-        QString text;
-        if (fieldKey == "instructions") {
-            text = QString::fromStdString(node.getProperty("instructions", ""));
-        } else if (fieldKey == "asset_name") {
-            text = QString::fromStdString(node.getAssetName());
-        } else if (fieldKey == "threed_prompt") {
-            text = QString::fromStdString(node.getProperty("threed_prompt", ""));
-            if (text.isEmpty()) text = QString::fromStdString(node.getContentText());
-        } else {
-            text = QString::fromStdString(node.getContentText());
-        }
+        const auto text=Canvas::CanvasTextController::fieldText(node,fieldKey);
         doc.setup(spec, text);
         doc.draw(&p, spec.innerRect(), -1, -1, false, 0.0f);
     }
@@ -82,7 +72,7 @@ void renderNodeTextField(
 }
 
 QFont makeNodeFont(float pointSize, QFont::Weight weight) {
-    return App::Application::getMainFont(pointSize, weight);
+    return App::Application::getMainFont(pointSize*App::Application::getMainFontSize()/10.f, weight);
 }
 
 QString getModelDisplayName(const std::string& modelId) {return Services::Models::label(QString::fromStdString(modelId));}

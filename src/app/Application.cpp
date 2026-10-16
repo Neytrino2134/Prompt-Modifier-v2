@@ -51,6 +51,7 @@ void Application::setMainFontFamily(const QString& family, float pointSize) {
 
     QFont font = getMainFont(s_mainFontSize, QFont::Normal);
     setFont(font);
+    UI::ThemeController::instance().refreshTypography();
 
     auto* appInstance = qobject_cast<Application*>(instance());
     if (appInstance) {
@@ -220,6 +221,7 @@ Application::Application(int& argc, char** argv)
 
 bool Application::initialize(bool restorePreviousSession) {
     UI::ThemeController::instance().load();
+    Canvas::NodePresentation::load();
     loadApplicationFonts();
     UI::StyledTooltip::installGlobalFilter();
     UI::UnifiedMenuStyle::instance();

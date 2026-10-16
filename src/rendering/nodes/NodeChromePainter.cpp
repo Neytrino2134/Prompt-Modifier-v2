@@ -28,6 +28,15 @@ void paintHiddenHeaderControl(const NodePaintContext& context) {
     drawHeaderIcon(p,r.center().x(),r.center().y(),12,hovered?UI::Theme::color(213,242,255):UI::Theme::color(153,178,201));p.restore();
 }
 void paintHeader(const NodePaintContext& context) {
+    if(Canvas::NodePresentation::simple()) {
+        auto& p=context.painter;p.save();
+        p.fillRect(QRectF(0,0,context.width,context.headerHeight),UI::Theme::color(26,40,57));
+        auto font=makeNodeFont(std::min(15.f*Canvas::NodePresentation::compensation(),context.headerHeight*.42f),QFont::Bold);
+        p.setFont(font);p.setPen(UI::Theme::color(235,241,250));
+        const QRectF title(16,0,std::max(0.f,context.width-32),context.headerHeight);
+        p.drawText(title,Qt::AlignVCenter|Qt::AlignLeft,p.fontMetrics().elidedText(QString::fromStdString(context.node.getTitle()),Qt::ElideRight,int(title.width())));
+        p.restore();return;
+    }
     if(context.node.isHeaderHidden()) {
         auto& p=context.painter;p.save();
         p.fillRect(QRectF(0,0,context.width,Canvas::NodeHeaderLayout::hiddenHeight),UI::Theme::color(22,34,49));

@@ -1,6 +1,7 @@
 #include "NodeEntity.h"
 #include "ImageOutputLayout.h"
 #include "TextInputLayout.h"
+#include "NodeLayout.h"
 #include <algorithm>
 #include <cmath>
 #include <QJsonArray>
@@ -175,24 +176,40 @@ Point2D NodeEntity::getPortWorldPosition(const std::string &portId) const {
     if (!port) {
         return Point2D{m_bounds.x, m_bounds.y};
     }
+    if(NodePresentation::simple() && !m_isCollapsed && m_kind!=NodeKind::RerouteDot) {
+        const auto fields=NodeLayout::getTextFields(*this);
+        const auto& ports=port->direction==PortDirection::Input?m_inputPorts:m_outputPorts;
+        int index=0,count=0;
+        for(const auto& candidate:ports)if(candidate.dataType==port->dataType) {
+            if(&candidate==port)index=count;
+            ++count;
+        }
+        float y=(getHeaderHeight()+m_bounds.height)*.5f;
+        if(port->dataType==PortDataType::Text || port->dataType==PortDataType::Prompt || port->dataType==PortDataType::Modifier) {
+            if(!fields.empty())y=float(fields[std::min(size_t(index),fields.size()-1)].bounds.center().y());
+        } else if(port->dataType==PortDataType::Image && !fields.empty())
+            y=(getHeaderHeight()+8+float(fields.front().bounds.top())-6)*.5f;
+        if(fields.size()<=1 || port->dataType==PortDataType::Image)y+=(index-(count-1)*.5f)*18.f;
+        y=std::clamp(y,getHeaderHeight()+8,m_bounds.height-8);
+        return {m_bounds.x+(port->direction==PortDirection::Input?NodeVisualGeometry::frameInset:m_bounds.width-NodeVisualGeometry::frameInset),m_bounds.y+y};
+    }
     return Point2D{m_bounds.x + port->localPos.x, m_bounds.y + port->localPos.y};
 }
 
 const NodePort *NodeEntity::hitTestPort(float worldX, float worldY, float hitRadius) const {
-    float localX = worldX - m_bounds.x;
-    float localY = worldY - m_bounds.y;
-
     for (const auto &p : m_inputPorts) {
-        float dx = localX - p.localPos.x;
-        float dy = localY - p.localPos.y;
+        const auto position=getPortWorldPosition(p.id);
+        float dx = worldX - position.x;
+        float dy = worldY - position.y;
         if (std::sqrt(dx * dx + dy * dy) <= (p.radius + hitRadius)) {
             return &p;
         }
     }
 
     for (const auto &p : m_outputPorts) {
-        float dx = localX - p.localPos.x;
-        float dy = localY - p.localPos.y;
+        const auto position=getPortWorldPosition(p.id);
+        float dx = worldX - position.x;
+        float dy = worldY - position.y;
         if (std::sqrt(dx * dx + dy * dy) <= (p.radius + hitRadius)) {
             return &p;
         }

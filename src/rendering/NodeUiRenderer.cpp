@@ -4,8 +4,11 @@
 #include "NodeAppearance.h"
 #include "NodeRenderFingerprint.h"
 #include "nodes/NodePainters.h"
+#include "nodes/NodePaintPrimitives.h"
+#include "canvas/NodeLayout.h"
 #include "canvas/CanvasTextController.h"
 #include <QPainter>
+#include <QGuiApplication>
 #include <QPainterPath>
 #include <QFileInfo>
 #include <QDateTime>
@@ -83,6 +86,11 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
         contentHash ^= value + size_t(0x9e3779b97f4a7c15ULL) + (contentHash << 6) + (contentHash >> 2);
     };
     mix(size_t(UI::Theme::revision));
+    mix(size_t(Canvas::NodePresentation::revision));
+    mix(size_t(qHash(QGuiApplication::font().key())));
+    mix(Canvas::NodePresentation::simple());
+    if(Canvas::NodePresentation::simple() || Canvas::NodePresentation::adaptiveFields)
+        mix(std::hash<float>{}(std::min(1.f,Canvas::NodePresentation::zoom)));
     mix(std::hash<int>{}(w));
     mix(std::hash<int>{}(h));
     const auto version = m_nodeVersions.find(node->getId());
@@ -231,7 +239,22 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
     }
 
     // Family painters inherit the existing painter state and clipping.
-    switch (node.getKind()) {
+    if(Canvas::NodePresentation::simple()) {
+        const auto fields=Canvas::NodeLayout::getTextFields(node);
+        const auto path=QString::fromStdString(node.getOutputImagePath().empty()?node.getImagePathA():node.getOutputImagePath());
+        const bool hasImage=!path.isEmpty() || node.getKind()==Canvas::NodeKind::ImageInput ||
+            node.getKind()==Canvas::NodeKind::ImageOutput || node.getKind()==Canvas::NodeKind::ImageEditor ||
+            node.getKind()==Canvas::NodeKind::ImageViewer;
+        if(hasImage) {
+            const qreal top=node.getHeaderHeight()+8;
+            const qreal bottom=fields.empty()?nh-12:fields.front().bounds.top()-6;
+            const QRectF area(10,top,nw-20,std::max(1.,bottom-top));
+            p.fillRect(area,UI::Theme::color(15,21,32));
+            const auto preview=Services::PreviewImageCache::instance().get(path,512);
+            if(!preview.isNull())Nodes::drawOriginalImagePreview(context,preview,path,area);
+        }
+        for(const auto& field:fields)Nodes::renderNodeTextField(p,node,field.fieldKey,textController);
+    } else switch (node.getKind()) {
     case Canvas::NodeKind::TextInput:
         Nodes::paintTextInput(context);
         break;

@@ -1,4 +1,5 @@
 #include "CanvasCamera.h"
+#include "NodePresentation.h"
 #include <algorithm>
 #include <cmath>
 
@@ -10,6 +11,7 @@ CanvasCamera::CanvasCamera()
 
 void CanvasCamera::setZoom(float zoom) {
     m_zoom = std::clamp(zoom, MIN_ZOOM, MAX_ZOOM);
+    NodePresentation::zoom=m_zoom;
 }
 
 void CanvasCamera::pan(float deltaScreenX, float deltaScreenY) {
@@ -28,6 +30,7 @@ void CanvasCamera::zoomAt(float screenX, float screenY, float zoomDeltaFactor, f
         return;
     }
     m_zoom = newZoom;
+    NodePresentation::zoom=m_zoom;
 
     // 3. Adjust camera center so that worldBefore is still at screenX, screenY
     // screenX = (worldX - camX) * zoom + vw/2  =>  worldX - (screenX - vw/2)/zoom = camX

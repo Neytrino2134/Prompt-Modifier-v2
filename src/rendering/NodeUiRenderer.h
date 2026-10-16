@@ -40,6 +40,7 @@ class NodeUiRenderer {
     using PreviewRequest = std::function<void(const std::string &, const std::string &, int, bool)>;
     void setPreviewRequestHandler(PreviewRequest request) { m_requestPreview = std::move(request); }
     void beginFrame(float zoom, float deviceScale = 1.f) {
+        Canvas::NodePresentation::zoom=zoom;
         m_viewScale = zoom * deviceScale;
         m_rasterBudget.start();
         m_deferred = false;

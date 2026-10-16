@@ -9,6 +9,7 @@
 #include "GlassAppearance.h"
 #include "HeaderAppearance.h"
 #include "ThemeController.h"
+#include "canvas/NodePresentation.h"
 #include "DialogChrome.h"
 #include "services/StoragePaths.h"
 #include "../services/TripoClient.h"
@@ -110,6 +111,10 @@ void SettingsDialog::loadSettings() {
     m_downloadPathEdit->setText(Services::StoragePaths::root());
 
     // Typography loading
+    const auto fieldSize=settings.value("interface/node_field_font_size",9.5).toDouble();
+    const QList<double> fieldSizes{8,9.5,10,11,12,14,16,18,24};
+    m_nodeFieldFontSizeCombo->setCurrentIndex(qMax(0,int(fieldSizes.indexOf(fieldSize))));
+    m_adaptiveNodeFieldFontCheck->setChecked(settings.value("interface/adaptive_node_field_font",false).toBool());
     QString curMain = App::Application::getMainFontFamily();
     int idx = m_fontFamilyCombo->findText(curMain);
     if (idx >= 0)
@@ -256,6 +261,11 @@ void SettingsDialog::saveSettings() {
     store("tray/minimize_to_tray_on_minimize", m_minimizeToTrayOnMinCheck->isChecked());
 
     // Save & apply typography
+    const QList<double> fieldSizes{8,9.5,10,11,12,14,16,18,24};
+    store("interface/node_field_font_size",fieldSizes.value(m_nodeFieldFontSizeCombo->currentIndex(),9.5));
+    store("interface/adaptive_node_field_font",m_adaptiveNodeFieldFontCheck->isChecked());
+    Canvas::NodePresentation::load();
+    for(auto* widget:QApplication::allWidgets())if(auto* canvas=qobject_cast<CanvasWidget*>(widget))canvas->refreshAllNodes();
     QString chosenFamily = m_fontFamilyCombo->currentText();
     float chosenSize = 10.0f;
     int sIdx = m_fontSizeCombo->currentIndex();

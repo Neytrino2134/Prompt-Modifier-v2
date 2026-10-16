@@ -225,6 +225,14 @@ void CanvasWidget::onRenderTick() {
     PM_CPU_SCOPE("CanvasWidget::onRenderTick");
     if(m_rendering)return;
     QScopedValueRollback<bool> rendering(m_rendering,true);
+    Canvas::NodePresentation::zoom=m_camera.getZoom();
+    const bool simple=Canvas::NodePresentation::simple();
+    if(property("simpleNodePresentation").toBool()!=simple) {
+        setProperty("simpleNodePresentation",simple);
+        for(const auto& [id,entity]:m_scene.getAllEntities())
+            if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity))node->updatePortLayout();
+    }
+    if(m_textController.isActive())m_textController.refreshFieldLayout(m_scene);
     m_renderTimer.stop();
     // 1. Process asynchronous image loads and upload ready textures to GPU
     m_imageLoader.processReadyImages(m_textureManager.get(), &m_scene);

@@ -131,7 +131,7 @@ void CanvasTextController::refreshFieldLayout(CanvasScene &scene) {
         return;
     }
     m_session->spec = *spec;
-    m_session->doc.setDocumentWidth(float(spec->innerRect().width()));
+    m_session->doc.updateLayout(*spec);
     ensureCursorVisible();
 }
 

@@ -79,6 +79,20 @@ std::vector<NodeTextFieldSpec> NodeLayout::getTextFields(const NodeEntity &node)
         break;
     }
 
+    if(NodePresentation::simple()) {
+        std::erase_if(fields,[](const auto& field){return field.fieldKey=="asset_name";});
+        const bool image=!node.getOutputImagePath().empty() || !node.getImagePathA().empty() ||
+            node.getKind()==NodeKind::ImageInput || node.getKind()==NodeKind::ImageOutput ||
+            node.getKind()==NodeKind::ImageEditor || node.getKind()==NodeKind::ImageViewer;
+        const float top=node.getHeaderHeight()+8;
+        const float available=std::max(12.f,node.getBounds().height-top-12);
+        const float start=top+(image && !fields.empty()?available*.55f:0.f);
+        const float height=std::max(12.f,node.getBounds().height-start-12);
+        for(size_t i=0;i<fields.size();++i)
+            fields[i].bounds=QRectF(10,start+i*height/fields.size(),node.getBounds().width-20,
+                                  std::max(8.f,height/fields.size()-4));
+    }
+    for(auto& field:fields)field.font.setPointSizeF(field.font.pointSizeF()*NodePresentation::fieldScale());
     return fields;
 }
 

@@ -19,6 +19,84 @@ CanvasTextController::~CanvasTextController() {
     m_blinkTimer.stop();
 }
 
+QString CanvasTextController::fieldText(const NodeEntity& node, const std::string& fieldKey) {
+    QString initialText;
+    if (fieldKey == "instructions") {
+        if (node.getKind() == NodeKind::PromptProcessor) {
+            auto state = Core::Text::PromptProcessorNodeState::fromNode(node);
+            initialText = QString::fromStdString(state.prompt);
+        } else if (node.getKind() == NodeKind::PromptSequenceEditor) {
+            auto state = Core::Sequence::PromptSequenceEditorNodeState::fromNode(node);
+            initialText = QString::fromStdString(state.instruction);
+        } else {
+            initialText = QString::fromStdString(node.getProperty("instructions", ""));
+        }
+    } else if (fieldKey == "chat_input") {
+        auto state = Core::Chat::ChatNodeState::fromNode(node);
+        initialText = QString::fromStdString(state.currentInput);
+    } else if (fieldKey == "translated_text") {
+        auto state = Core::Text::TranslatorNodeState::fromNode(node);
+        initialText = QString::fromStdString(state.translatedText);
+    } else if (fieldKey == "environment") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(node);
+        initialText = QString::fromStdString(state.environment);
+    } else if (fieldKey == "characters") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(node);
+        initialText = QString::fromStdString(state.characters.empty() ? "" : state.characters[0]);
+    } else if (fieldKey == "action") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(node);
+        initialText = QString::fromStdString(state.action);
+    } else if (fieldKey == "emotion") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(node);
+        initialText = QString::fromStdString(state.emotion);
+    } else if (fieldKey == "style") {
+        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(node);
+        initialText = QString::fromStdString(state.style);
+    } else if (fieldKey == "threed_prompt") {
+        initialText=QString::fromStdString(node.getProperty("threed_prompt",node.getContentText()));
+    } else if (fieldKey == "asset_name") {
+        initialText = QString::fromStdString(node.getAssetName());
+    } else if (fieldKey == "content") {
+        if (node.getKind() == NodeKind::PromptProcessor) {
+            auto state = Core::Text::PromptProcessorNodeState::fromNode(node);
+            initialText = QString::fromStdString(state.inputPrompt);
+        } else if (node.getKind() == NodeKind::Translator) {
+            auto state = Core::Text::TranslatorNodeState::fromNode(node);
+            initialText = QString::fromStdString(state.inputText);
+        } else if (node.getKind() == NodeKind::PromptSanitizer) {
+            auto state = Core::Text::PromptSanitizerNodeState::fromNode(node);
+            initialText = QString::fromStdString(state.sanitizedPrompt);
+        } else if (node.getKind() == NodeKind::ImageAnalyzer) {
+            auto state = Core::Text::ImageAnalyzerNodeState::fromNode(node);
+            initialText = QString::fromStdString(state.description);
+        } else if (node.getKind() == NodeKind::DataReader) {
+            auto state = Core::Text::DataReaderNodeState::fromNode(node);
+            initialText = QString::fromStdString(state.text);
+        } else if (node.getKind() == NodeKind::Note) {
+            auto state = Core::Text::NoteNodeState::fromNode(node);
+            initialText = QString::fromStdString(state.text);
+        } else if (node.getKind() == NodeKind::PromptSequenceEditor) {
+            auto state = Core::Sequence::PromptSequenceEditorNodeState::fromNode(node);
+            int idx = state.selectedFrameIndex;
+            if (idx >= 0 && idx < static_cast<int>(state.sourcePrompts.size())) {
+                initialText = QString::fromStdString(state.sourcePrompts[idx].prompt);
+            }
+        } else if (node.getKind() == NodeKind::ImageSequenceGenerator) {
+            auto state = Core::Sequence::ImageSequenceGeneratorNodeState::fromNode(node);
+            int idx = state.selectedFrameIndex;
+            if (idx >= 0 && idx < static_cast<int>(state.frames.size())) {
+                initialText = QString::fromStdString(state.frames[idx].prompt);
+            }
+        } else {
+            initialText = QString::fromStdString(node.getContentText());
+        }
+    } else {
+        initialText = QString::fromStdString(node.getContentText());
+    }
+
+    return initialText;
+}
+
 bool CanvasTextController::startEditing(CanvasScene &scene, EntityId nodeId, const std::string &fieldKey,
                                         const QPointF &clickPosInNode) {
     auto entity = scene.getEntity(nodeId);
@@ -41,77 +119,7 @@ bool CanvasTextController::startEditing(CanvasScene &scene, EntityId nodeId, con
     s.fieldKey = fieldKey;
     s.spec = *fieldOpt;
 
-    QString initialText;
-    if (fieldKey == "instructions") {
-        if (node->getKind() == NodeKind::PromptProcessor) {
-            auto state = Core::Text::PromptProcessorNodeState::fromNode(*node);
-            initialText = QString::fromStdString(state.prompt);
-        } else if (node->getKind() == NodeKind::PromptSequenceEditor) {
-            auto state = Core::Sequence::PromptSequenceEditorNodeState::fromNode(*node);
-            initialText = QString::fromStdString(state.instruction);
-        } else {
-            initialText = QString::fromStdString(node->getProperty("instructions", ""));
-        }
-    } else if (fieldKey == "chat_input") {
-        auto state = Core::Chat::ChatNodeState::fromNode(*node);
-        initialText = QString::fromStdString(state.currentInput);
-    } else if (fieldKey == "translated_text") {
-        auto state = Core::Text::TranslatorNodeState::fromNode(*node);
-        initialText = QString::fromStdString(state.translatedText);
-    } else if (fieldKey == "environment") {
-        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
-        initialText = QString::fromStdString(state.environment);
-    } else if (fieldKey == "characters") {
-        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
-        initialText = QString::fromStdString(state.characters.empty() ? "" : state.characters[0]);
-    } else if (fieldKey == "action") {
-        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
-        initialText = QString::fromStdString(state.action);
-    } else if (fieldKey == "emotion") {
-        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
-        initialText = QString::fromStdString(state.emotion);
-    } else if (fieldKey == "style") {
-        auto state = Core::Text::PromptAnalyzerNodeState::fromNode(*node);
-        initialText = QString::fromStdString(state.style);
-    } else if (fieldKey == "asset_name") {
-        initialText = QString::fromStdString(node->getAssetName());
-    } else if (fieldKey == "content") {
-        if (node->getKind() == NodeKind::PromptProcessor) {
-            auto state = Core::Text::PromptProcessorNodeState::fromNode(*node);
-            initialText = QString::fromStdString(state.inputPrompt);
-        } else if (node->getKind() == NodeKind::Translator) {
-            auto state = Core::Text::TranslatorNodeState::fromNode(*node);
-            initialText = QString::fromStdString(state.inputText);
-        } else if (node->getKind() == NodeKind::PromptSanitizer) {
-            auto state = Core::Text::PromptSanitizerNodeState::fromNode(*node);
-            initialText = QString::fromStdString(state.sanitizedPrompt);
-        } else if (node->getKind() == NodeKind::ImageAnalyzer) {
-            auto state = Core::Text::ImageAnalyzerNodeState::fromNode(*node);
-            initialText = QString::fromStdString(state.description);
-        } else if (node->getKind() == NodeKind::DataReader) {
-            auto state = Core::Text::DataReaderNodeState::fromNode(*node);
-            initialText = QString::fromStdString(state.text);
-        } else if (node->getKind() == NodeKind::Note) {
-            auto state = Core::Text::NoteNodeState::fromNode(*node);
-            initialText = QString::fromStdString(state.text);
-        } else if (node->getKind() == NodeKind::PromptSequenceEditor) {
-            auto state = Core::Sequence::PromptSequenceEditorNodeState::fromNode(*node);
-            int idx = state.selectedFrameIndex;
-            if (idx >= 0 && idx < static_cast<int>(state.sourcePrompts.size())) {
-                initialText = QString::fromStdString(state.sourcePrompts[idx].prompt);
-            }
-        } else if (node->getKind() == NodeKind::ImageSequenceGenerator) {
-            auto state = Core::Sequence::ImageSequenceGeneratorNodeState::fromNode(*node);
-            int idx = state.selectedFrameIndex;
-            if (idx >= 0 && idx < static_cast<int>(state.frames.size())) {
-                initialText = QString::fromStdString(state.frames[idx].prompt);
-            }
-        } else {
-            initialText = QString::fromStdString(node->getContentText());
-        }
-    } else {
-        initialText = QString::fromStdString(node->getContentText());
-    }
+    const auto initialText=fieldText(*node,fieldKey);
 
     s.doc.setup(s.spec, initialText);
 

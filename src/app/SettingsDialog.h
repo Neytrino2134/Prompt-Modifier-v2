@@ -81,6 +81,8 @@ private:
     QCheckBox* m_hoverHighlightCheck{nullptr};
     QComboBox* m_fontFamilyCombo{nullptr};
     QComboBox* m_fontSizeCombo{nullptr};
+    QComboBox* m_nodeFieldFontSizeCombo{nullptr};
+    QCheckBox* m_adaptiveNodeFieldFontCheck{nullptr};
     QComboBox* m_fontStyleCombo{nullptr};
 
     // Tab 3: Autosave & Storage

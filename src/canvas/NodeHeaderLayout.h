@@ -1,6 +1,7 @@
 #pragma once
 #include <QRectF>
 #include "NodeVisualGeometry.h"
+#include "NodePresentation.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -20,6 +21,7 @@ struct NodeHeaderLayout {
     int columns() const { return std::clamp(int((width-20+4)/actionPitch()),1,10); }
     float height() const { return singleRow()?size()+22:secondRowY()+std::ceil(7.f/columns())*rowPitch()+8; }
     QRectF button(int id) const {
+        if(NodePresentation::simple())return {};
         if(id>=10) {
             const int col=id==10?0:id==12?1:2;
             return {10.+col*topPitch(),10,size(),size()};
@@ -44,7 +46,7 @@ struct NodeHeaderLayout {
         for(int id=0;id<13;++id)if(button(id).contains(x,y))return id;
         return -1;
     }
-    bool hasStatusPills() const {return singleRow() && width>=1040;}
+    bool hasStatusPills() const {return !NodePresentation::simple() && singleRow() && width>=1040;}
     QRectF statusPill(int index) const {
         const float x=265;
         const float y=10+(size()-22)/2;

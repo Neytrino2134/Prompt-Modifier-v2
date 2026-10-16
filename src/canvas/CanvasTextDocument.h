@@ -23,6 +23,11 @@ public:
     QString toPlainText() const;
 
     void setDocumentWidth(float width);
+    void updateLayout(const NodeTextFieldSpec& spec) {
+        m_spec=spec;
+        if(m_document->defaultFont()!=spec.font)m_document->setDefaultFont(spec.font);
+        setDocumentWidth(float(spec.innerRect().width()));
+    }
 
     int hitTest(const QPointF& innerPoint) const;
     QRectF cursorRect(int position) const;

@@ -153,14 +153,14 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
 
             if (node->getKind() == Canvas::NodeKind::TextInput) {
                 const int control =
-                    node->isCollapsed() ? -1 : Canvas::TextInputLayout(*node).hit(QPointF(localX, localY));
+                    (node->isCollapsed() || Canvas::NodePresentation::simple()) ? -1 : Canvas::TextInputLayout(*node).hit(QPointF(localX, localY));
                 if (node->getHoveredEditorControl() != control) {
                     node->setHoveredEditorControl(control);
                     update();
                 }
             }
             if (node->getKind() == Canvas::NodeKind::ImageEditor) {
-                const int control = node->isCollapsed()
+                const int control = (node->isCollapsed() || Canvas::NodePresentation::simple())
                                         ? -1
                                         : Canvas::ImageEditorLayout(*node).hoverAt(QPointF(localX, localY),
                                                                                    node->isSequenceMode());
@@ -169,7 +169,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     update();
                 }
             } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
-                const int control = node->isCollapsed()
+                const int control = (node->isCollapsed() || Canvas::NodePresentation::simple())
                                         ? -1
                                         : Canvas::ImageOutputLayout(*node).controlAt(QPointF(localX, localY));
                 if (node->getHoveredEditorControl() != control) {
@@ -177,7 +177,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     update();
                 }
             } else if (node->getKind() == Canvas::NodeKind::ImageInput) {
-                const int control = node->isCollapsed()
+                const int control = (node->isCollapsed() || Canvas::NodePresentation::simple())
                                         ? -1
                                         : Canvas::ImageInputLayout(*node).controlAt(
                                               QPointF(localX, localY), node->getImageInputMode());
@@ -189,14 +189,14 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
 
             if (node->getKind() == Canvas::NodeKind::DataReader) {
                 const int control =
-                    node->isCollapsed() ? -1 : Canvas::DataReaderLayout(*node).hit({localX, localY});
+                    (node->isCollapsed() || Canvas::NodePresentation::simple()) ? -1 : Canvas::DataReaderLayout(*node).hit({localX, localY});
                 if (node->getHoveredEditorControl() != control) {
                     node->setHoveredEditorControl(control);
                     update();
                 }
             }
             const bool isReroute = node->getKind() == Canvas::NodeKind::RerouteDot;
-            if (!isReroute && node->isHeaderHidden() &&
+            if (!Canvas::NodePresentation::simple() && !isReroute && node->isHeaderHidden() &&
                 Canvas::NodeHeaderLayout::restoreButton().contains(localX, localY)) {
                 hitHeaderNodeId = node->getId();
                 hitHeaderBtn = 12;
@@ -220,6 +220,8 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     setCursor(Qt::ArrowCursor);
             } else if (node->isHeaderHidden() && localY <= hdrH && hitHeaderBtn != 12) {
                 setCursor(Qt::OpenHandCursor);
+            } else if (Canvas::NodePresentation::simple()) {
+                setCursor(Canvas::NodeLayout::hitTestTextField(*node,{localX,localY})?Qt::IBeamCursor:Qt::ArrowCursor);
             } else if (hitHeaderBtn != 12) {
                 // Body: Buttons / Links vs Text input
                 if (node->getKind() == Canvas::NodeKind::TextInput) {
@@ -257,7 +259,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
 
     if (hitEntity) {
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
-        if (node && !node->isCollapsed()) {
+        if (node && !node->isCollapsed() && !Canvas::NodePresentation::simple()) {
             float localX = worldPos.x - node->getBounds().x;
             float localY = worldPos.y - node->getBounds().y;
             float nw = node->getBounds().width;
@@ -496,7 +498,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
 
     if (hitEntity) {
         const auto input = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
-        if (input && input->getKind() == Canvas::NodeKind::ImageInput && !input->isCollapsed() &&
+        if (!Canvas::NodePresentation::simple() && input && input->getKind() == Canvas::NodeKind::ImageInput && !input->isCollapsed() &&
             hitResizeId == 0 && hitPortNodeId == 0 && hitHeaderBtn < 0 && m_currentTool == CanvasTool::Edit) {
             const QPointF local(worldPos.x - input->getBounds().x, worldPos.y - input->getBounds().y);
             if (local.y() > input->getHeaderHeight()) {

@@ -163,6 +163,10 @@ QWidget *SettingsDialog::createAppearanceTab() {
         combo("fontSizeCombo", {"9 pt (Compact)", "9.5 pt", "10 pt (Default)", "10.5 pt", "11 pt (Medium)",
                                 "12 pt (Large)", "13 pt", "14 pt (Extra Large)"});
     auto* fontSizeRow=new QHBoxLayout; fontSizeRow->addWidget(new QLabel("Размер интерфейса",w));fontSizeRow->addWidget(m_fontSizeCombo,1);fonts->addLayout(fontSizeRow);
+    m_nodeFieldFontSizeCombo=combo("nodeFieldFontSizeCombo",{"8 pt","9.5 pt","10 pt","11 pt","12 pt","14 pt","16 pt","18 pt","24 pt"});
+    auto* fieldSizeRow=new QHBoxLayout;fieldSizeRow->addWidget(new QLabel("Текст в полях нод",w));fieldSizeRow->addWidget(m_nodeFieldFontSizeCombo,1);fonts->addLayout(fieldSizeRow);
+    m_adaptiveNodeFieldFontCheck=new SwitchSetting("Адаптивный шрифт полей при отдалении холста",w);
+    m_adaptiveNodeFieldFontCheck->setObjectName("adaptiveNodeFieldFont");fonts->addWidget(m_adaptiveNodeFieldFontCheck);
     layout->addStretch();
     auto *scroll = new QScrollArea;
     scroll->setObjectName("appearanceSettingsScroll");

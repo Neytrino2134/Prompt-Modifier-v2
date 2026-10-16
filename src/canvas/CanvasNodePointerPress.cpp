@@ -12,6 +12,12 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
 
     if (handleNodeHeaderPress(hitNode, localX, localY, event, worldPos))
         return true;
+    if(Canvas::NodePresentation::simple()) {
+        const auto field=Canvas::NodeLayout::hitTestTextField(*hitNode,{localX,localY});
+        if(field && !m_textController.isFieldActive(hitNode->getId(),field->fieldKey))
+            startInNodeTextEdit(hitNode,field->fieldKey,{localX,localY});
+        return m_textController.handleMousePress(m_scene,hitNode->getId(),QPointF(localX,localY),event->button(),event->modifiers());
+    }
     // Image Input owns its preview gestures and attachment/result drags. The generic
     // image drag candidate must not intercept crop/frame/divider gestures.
     if (hitNode->getKind() == Canvas::NodeKind::ImageInput)

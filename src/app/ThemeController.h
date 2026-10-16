@@ -18,7 +18,6 @@ class ThemeController final:public QObject {
 public:
     static ThemeController& instance(){static auto* value=new ThemeController(qApp);return *value;}
     static QString style(const QString& source,bool auxiliary=false) {
-        if(Theme::standard())return source;
         static const QRegularExpression hex("#[0-9a-fA-F]{8}\\b|#[0-9a-fA-F]{6}\\b");
         QString result;int end=0;auto matches=hex.globalMatch(source);
         while(matches.hasNext()) {
@@ -34,7 +33,22 @@ public:
             result+=source.mid(end,match.capturedStart()-end);
             result+=color.name(color.alpha()==255?QColor::HexRgb:QColor::HexArgb);end=int(match.capturedEnd());
         }
-        result+=source.mid(end);return result;
+        result+=source.mid(end);
+        static const QRegularExpression sizes("font-size\\s*:\\s*([0-9.]+)(px|pt)");
+        const double factor=QApplication::font().pointSizeF()/10.;
+        if(factor>0 && !qFuzzyCompare(factor,1.)) {
+            QString scaled;int cursor=0;auto fonts=sizes.globalMatch(result);
+            while(fonts.hasNext()) {
+                const auto font=fonts.next();scaled+=result.mid(cursor,font.capturedStart()-cursor);
+                scaled+="font-size:"+QString::number(font.captured(1).toDouble()*factor,'f',2)+font.captured(2);
+                cursor=int(font.capturedEnd());
+            }
+            result=scaled+result.mid(cursor);
+        }
+        return result;
+    }
+    void refreshTypography() {
+        for(auto* widget:QApplication::allWidgets())restyle(widget);
     }
     void apply(const QString& name,bool backgrounds=Theme::tintBackgrounds) {
         if(!Theme::set(name,backgrounds))return;

@@ -19,7 +19,7 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                 float hdrH = node->getHeaderHeight();
                 float nw = node->getBounds().width;
 
-                if (!node->isHeaderHidden() && localY <= hdrH) {
+                if ((!node->isHeaderHidden() || Canvas::NodePresentation::simple()) && localY <= hdrH) {
                     const Canvas::NodeHeaderLayout headerLayout(nw);
 
                     const bool hitBtn = headerLayout.hit(localX, localY) >= 0 ||
@@ -49,6 +49,7 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                     return;
                 }
 
+                if(Canvas::NodePresentation::simple())return;
                 // If double-clicking body controls/switches/buttons -> treat as second click so toggle
                 // toggles on then off!
                 if (node->getKind() == Canvas::NodeKind::TextInput) {

@@ -60,7 +60,8 @@ float4 PS_Main(PS_INPUT input) : SV_TARGET
         }
         float aa = max(fwidth(distance) * 0.5f, 0.06f);
         float core = 1.0f - smoothstep(g_BorderWidth * 0.5f-aa, g_BorderWidth * 0.5f+aa, abs(distance));
-        float glow = g_QuadPadding.z > 0.5f ? (1.0f-smoothstep(1.75f-aa,1.75f+aa,abs(distance)))*0.2745f : 0.0f;
+        float glowRadius = 1.75f * g_BorderWidth / (g_IsSelected > 0.5f ? 1.8f : 1.3f);
+        float glow = g_QuadPadding.z > 0.5f ? (1.0f-smoothstep(glowRadius-aa,glowRadius+aa,abs(distance)))*0.2745f : 0.0f;
         return float4(g_BorderColor.rgb, max(core,glow)*g_BorderColor.a);
     }
     float4 texColor = g_Texture.Sample(g_Sampler, input.uv);

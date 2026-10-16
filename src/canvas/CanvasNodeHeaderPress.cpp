@@ -18,7 +18,7 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
         return true;
     }
     // The small restore control only appears on hover in headerless mode.
-    if (hitNode->isHeaderHidden() && Canvas::NodeHeaderLayout::restoreButton().contains(localX, localY)) {
+    if (!Canvas::NodePresentation::simple() && hitNode->isHeaderHidden() && Canvas::NodeHeaderLayout::restoreButton().contains(localX, localY)) {
         finishInNodeTextEdit();
         m_commandHistory.executeCommand(
             std::make_unique<Commands::SetNodeHeaderHiddenCommand>(&m_scene, hitNode, false));
@@ -26,7 +26,7 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
         return true;
     }
     // 1. Header Controls & Dragging (localY <= hdrH)
-    if (!hitNode->isHeaderHidden() && localY <= hdrH) {
+    if ((!hitNode->isHeaderHidden() || Canvas::NodePresentation::simple()) && localY <= hdrH) {
         finishInNodeTextEdit();
         const Canvas::NodeHeaderLayout headerLayout(nw);
 
