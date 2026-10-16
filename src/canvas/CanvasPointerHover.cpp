@@ -165,10 +165,12 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 }
             }
             if (node->getKind() == Canvas::NodeKind::ImageEditor) {
-                const int control = (node->isCollapsed() || Canvas::NodePresentation::simple())
+                int control = (node->isCollapsed() || Canvas::NodePresentation::simple())
                                         ? -1
                                         : Canvas::ImageEditorLayout(*node).hoverAt(QPointF(localX, localY),
                                                                                    node->isSequenceMode());
+                const Canvas::NodeHeaderLayout header(node->getBounds().width);
+                if(!node->isHeaderHidden()&&header.hasStatusPills())for(int i=0;i<3;++i)if(header.statusPill(i).contains(localX,localY))control=70+i;
                 if (node->getHoveredEditorControl() != control) {
                     node->setHoveredEditorControl(control);
                     update();
@@ -240,9 +242,8 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                               : layout.field().contains(QPointF(localX, localY)) ? Qt::IBeamCursor
                                                                                  : Qt::ArrowCursor);
                 } else if (node->getKind() == Canvas::NodeKind::ImageEditor) {
-                    setCursor(Canvas::ImageEditorLayout(*node).prompt().contains(QPointF(localX, localY))
-                                  ? Qt::IBeamCursor
-                                  : Qt::PointingHandCursor);
+                    const Canvas::ImageEditorLayout layout(*node);const QPointF local(localX,localY);
+                    setCursor(layout.prompt().contains(local)?Qt::IBeamCursor:layout.hoverAt(local,node->isSequenceMode())>=0?Qt::PointingHandCursor:Qt::ArrowCursor);
                 } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
                     const std::string path = !node->getOutputImagePath().empty() ? node->getOutputImagePath()
                                                                                  : node->getImagePathA();
@@ -412,6 +413,17 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     QString::fromUtf8(captions[control - 50]),
                     globalAnchor(bounds.x + float(rect.center().x()), bounds.y + float(rect.top())),
                     TooltipPlacement::AboveCursor);
+            } else {
+                QString caption;
+                if(control>=0&&control<=7){const QStringList labels={"Select model","Aspect ratio","Resolution","Auto download","Editor settings","Provider","Generate selected frames","Clear outputs"};caption=labels[control];}
+                else if(control>=10&&control<14)caption="Aspect ratio: "+Canvas::ImageEditorLayout::quickRatios[control-10];
+                else if(control>=20&&control<24)caption="Resolution: "+Canvas::ImageEditorLayout::quickResolutions[control-20];
+                else if(control>=30&&control<=34){const QStringList labels={"Batch API Mode","Sequence Mode","Combine frames","Sequential prompts","Edit with prompts"};caption=labels[control-30];}
+                else if(control>=40&&control<=47){const QStringList labels={"Select all","Deselect all","Invert selection","Generate selected frames","Download selected","Export ZIP","Send to Note","Refresh connected inputs"};caption=labels[control-40];}
+                else if(control>=60&&control<=69){const QStringList labels={"Add input images","Editor settings","Clear input images","Switch Input A / B","Scroll input images","Scroll output images","Clear outputs","Range start","Range end","Apply range"};caption=labels[control-60];}
+                else if(control>=70&&control<=72){const QStringList labels={"Auto-insert into node","Generation status","Download images"};caption=labels[control-70];}
+                else if(control>=100)caption=control<120?"Input image: select or drag":"Output frame: select or drag";
+                if(!caption.isEmpty())StyledTooltip::showTooltip(caption,QCursor::pos(),TooltipPlacement::AboveCursor);
             }
         } else if (textHover->getKind() == Canvas::NodeKind::ImageInput) {
             const int control = textHover->getHoveredEditorControl();

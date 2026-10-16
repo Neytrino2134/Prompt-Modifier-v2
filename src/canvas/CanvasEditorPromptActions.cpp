@@ -79,8 +79,10 @@ void CanvasWidget::syncEditorImages(const std::shared_ptr<Canvas::NodeEntity> &n
     std::vector<std::string> imagesB;
     bool hasConnA = false;
     bool hasConnB = false;
-
-    for (const auto &[id, c] : m_scene.getAllConnections()) {
+    std::vector<std::shared_ptr<Canvas::ConnectionEntity>> connections;
+    for(const auto& [id,c]:m_scene.getAllConnections())if(c&&c->getToNodeId()==node->getId())connections.push_back(c);
+    std::sort(connections.begin(),connections.end(),[](const auto& a,const auto& b){return a->getId()<b->getId();});
+    for (const auto &c : connections) {
         if (!c || c->getToNodeId() != node->getId())
             continue;
 
@@ -132,11 +134,15 @@ void CanvasWidget::syncEditorImages(const std::shared_ptr<Canvas::NodeEntity> &n
         }
     }
 
-    if (hasConnA) {
-        node->setEditorInputImages(imagesA);
+    const bool wasLiveA=node->getProperty("editor_live_input_a","0")=="1";
+    const bool wasLiveB=node->getProperty("editor_live_input_b","0")=="1";
+    const auto version=node->getVersion();
+    if (hasConnA || wasLiveA) {
+        const bool changed=node->getEditorInputImages()!=imagesA;
+        if(changed)node->setEditorInputImages(imagesA);
         if (!imagesA.empty()) {
             node->setImagePathA(imagesA[0]);
-            for (size_t i = 0; i < imagesA.size(); ++i) {
+            for (size_t i = 0; changed && i < imagesA.size(); ++i) {
                 node->setEditorInputChecked(static_cast<int>(i), true);
             }
         } else {
@@ -144,8 +150,8 @@ void CanvasWidget::syncEditorImages(const std::shared_ptr<Canvas::NodeEntity> &n
         }
     }
 
-    if (hasConnB) {
-        node->setEditorInputImagesB(imagesB);
+    if (hasConnB || wasLiveB) {
+        if(node->getEditorInputImagesB()!=imagesB)node->setEditorInputImagesB(imagesB);
         if (!imagesB.empty()) {
             node->setImagePathB(imagesB[0]);
         } else {
@@ -153,9 +159,14 @@ void CanvasWidget::syncEditorImages(const std::shared_ptr<Canvas::NodeEntity> &n
         }
     }
 
-    node->markDirty();
-    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-    update();
+    node->setProperty("editor_live_input_a",hasConnA?"1":"0");
+    node->setProperty("editor_live_input_b",hasConnB?"1":"0");
+    const int count=std::clamp(std::max(int(node->getEditorInputImages().size()),node->getImagePathA().empty()?0:1),0,64);
+    const int previous=QString::fromStdString(node->getProperty("editor_projected_count","-1")).toInt();
+    if(node->isSequenceMode() && count>0 && count!=previous &&
+       ((previous<0&&node->getEditorRangeEnd()==12)||node->getEditorRangeEnd()==previous||node->getEditorRangeEnd()>count))node->setEditorRangeEnd(count);
+    node->setProperty("editor_projected_count",std::to_string(count));
+    if(version!=node->getVersion())m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
 }
 
 void CanvasWidget::syncEditorConnections(const std::shared_ptr<Canvas::NodeEntity> &node) {

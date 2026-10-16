@@ -1879,3 +1879,20 @@ Remove image	Удалить изображение
 Copy image	Копировать изображение
 Open original / Drag to reorder or export	Открыть оригинал / Перетащить для перестановки или экспорта
 Saved ZIP:	Сохранён ZIP:
+Refresh connected inputs	Обновить подключённые данные
+Add input images	Добавить входные изображения
+Clear input images	Очистить входные изображения
+Switch Input A / B	Переключить вход A / B
+Scroll input images	Прокрутка входных изображений
+Scroll output images	Прокрутка выходных изображений
+Input image: select or drag	Входное изображение: выбрать или перетащить
+Output frame: select or drag	Выходной кадр: выбрать или перетащить
+Generation status	Статус генерации
+Generate selected frames	Создать выбранные кадры
+Editor settings	Настройки редактора
+Clear outputs	Очистить результаты
+Range start	Начало диапазона
+Range end	Конец диапазона
+Apply range	Применить диапазон
+Auto-insert off	Автовставка выключена
+Job done	Завершено

@@ -27,7 +27,8 @@ void paintEditorOutputToolbar(const ImageEditorPaintContext &state) {
     const auto &outImgs = node.getEditorOutputImages();
     int totalFrames = Canvas::EditorCanvasPaging::outputCount(node);
     int doneCount = 0;
-    for (const auto &oi : outImgs) {
+    for (int i=0;i<std::min(totalFrames,int(outImgs.size()));++i) {
+        const auto& oi=outImgs[i];
         if (!oi.empty() && QFile::exists(QString::fromStdString(oi)))
             doneCount++;
     }
@@ -50,7 +51,7 @@ void paintEditorOutputToolbar(const ImageEditorPaintContext &state) {
     p.drawRoundedRect(clearStatePill, 3.0, 3.0);
     p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
     p.setPen(UI::Theme::color(203, 213, 225));
-    p.drawText(clearStatePill, Qt::AlignCenter, UI::I18n::text("🧹 Clear State"));
+    state.iconButton(clearStatePill,UI::IconType::ClearCacheBroom,66);
 
     // 2. Toolbar (Range selector & action buttons)
     float toolY = outHdrY + outHdrH + 6.0f;
@@ -120,7 +121,7 @@ void paintEditorOutputToolbar(const ImageEditorPaintContext &state) {
         p.drawRoundedRect(btnR, 3.0, 3.0);
         p.setFont(makeNodeFont(7.5f, QFont::Bold));
         p.setPen(tActions[i].fg);
-        p.drawText(btnR, Qt::AlignCenter, UI::I18n::text(tActions[i].label));
+        const UI::IconType icons[]={UI::IconType::Grid2x2,UI::IconType::WinClose,UI::IconType::ResetCanvasLoop,UI::IconType::VideoPlay,UI::IconType::Save,UI::IconType::ArchiveBox,UI::IconType::Document,UI::IconType::ReloadArrow};state.icon(btnR,icons[i],tActions[i].fg);
     }
 }
 } // namespace Rendering::Nodes

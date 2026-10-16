@@ -3,6 +3,7 @@
 #include "CanvasWidgetSupport.h"
 #include "ImageInputLayout.h"
 #include "DataReaderLayout.h"
+#include "ImageEditorLayout.h"
 
 namespace UI {
 
@@ -58,6 +59,17 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
     const auto inputWorld = m_camera.screenToWorld(screenX, screenY, w, h);
     const auto inputNode =
         std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(inputWorld.x, inputWorld.y));
+    if(inputNode&&inputNode->getKind()==Canvas::NodeKind::ImageEditor&&!inputNode->isCollapsed()&&!Canvas::NodePresentation::simple()) {
+        const Canvas::ImageEditorLayout layout(*inputNode);const QPointF local(inputWorld.x-inputNode->getBounds().x,inputWorld.y-inputNode->getBounds().y);
+        const bool output=layout.outputViewport().contains(local);
+        if(output||layout.inputViewport().contains(local)) {
+            const auto context=m_documentId+":"+QString::number(inputNode->getId())+(output?":editor-output":":editor-input");
+            if(property("editorWheelContext").toString()!=context){setProperty("editorWheelContext",context);setProperty("editorWheelPending",0.);}
+            double pending=property("editorWheelPending").toDouble()+delta;const int rows=int(pending/120.);pending-=rows*120.;setProperty("editorWheelPending",pending);
+            if(rows){Canvas::EditorCanvasPaging::turn(*inputNode,output,-rows);update();}
+            event->accept();return;
+        }
+    }
     if(inputNode&&inputNode->getKind()==Canvas::NodeKind::Note&&!inputNode->isCollapsed()&&!Canvas::NodePresentation::simple()&&!(event->modifiers()&Qt::ControlModifier)) {
         const Canvas::NoteLayout l(*inputNode);
         if(l.reference&&l.gallery().contains(QPointF(inputWorld.x-inputNode->getBounds().x,inputWorld.y-inputNode->getBounds().y))) {

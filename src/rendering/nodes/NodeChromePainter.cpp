@@ -4,6 +4,8 @@
 #include "NodePaintPrimitives.h"
 #include <QPainterPath>
 #include <QLinearGradient>
+#include "app/VectorIcons.h"
+#include <QSvgRenderer>
 
 namespace Rendering::Nodes {
 namespace {
@@ -79,6 +81,7 @@ void paintHeader(const NodePaintContext& context) {
     p.drawText(titleRect,Qt::AlignVCenter|Qt::AlignLeft, UI::I18n::text(p.fontMetrics().elidedText(UI::I18n::text(QString::fromStdString(node.getTitle())),Qt::ElideRight,int(titleRect.width()))));
     // Header Status Pills for ImageEditor
     if (node.getKind() == Canvas::NodeKind::ImageEditor && layout.hasStatusPills()) {
+        auto icon=[&](QRectF rect,UI::IconType type){auto svg=UI::VectorIcons::getSvgTemplate(type);svg.replace("COLOR",UI::Theme::color(150,216,235).name());QSvgRenderer renderer(svg.toUtf8());renderer.render(&p,QRectF(rect.left()+5,rect.center().y()-6,12,12));};
         float pillY = layout.statusPill(0).y();
         float pillH = 22.0f;
 
@@ -89,10 +92,12 @@ void paintHeader(const NodePaintContext& context) {
         p.setPen(QPen(node.isAutoInsertIntoNode() ? UI::Theme::color(34, 197, 94) : UI::Theme::color(71, 85, 105), 1.0));
         p.setBrush(node.isAutoInsertIntoNode() ? UI::Theme::color(20, 83, 45, 160) : UI::Theme::color(30, 41, 59));
         p.drawRoundedRect(p1, 4.0, 4.0);
+        if(node.getHoveredEditorControl()==70)p.fillRect(p1.adjusted(1,1,-1,-1),UI::Theme::color(29,77,101));
 
         p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
         p.setPen(node.isAutoInsertIntoNode() ? UI::Theme::color(74, 222, 128) : UI::Theme::color(148, 163, 184));
-        p.drawText(p1, Qt::AlignCenter, UI::I18n::text(node.isAutoInsertIntoNode() ? "✓ Auto-insert into node" : "○ Auto-insert off"));
+        icon(p1,UI::IconType::PushPin);
+        p.drawText(p1.adjusted(20,0,-3,0), Qt::AlignCenter, UI::I18n::text(node.isAutoInsertIntoNode() ? "Auto-insert into node" : "Auto-insert off"));
 
         // 2. Job done / Status pill
         float pill2X = pill1X + pill1W + 8.0f;
@@ -103,7 +108,8 @@ void paintHeader(const NodePaintContext& context) {
         p.drawRoundedRect(p2, 4.0, 4.0);
         p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
         p.setPen(UI::Theme::color(45, 212, 191));
-        p.drawText(p2, Qt::AlignCenter, UI::I18n::text(node.isGenerating() ? "⏳ Running..." : "✓ Job done"));
+        icon(p2,UI::IconType::Clock);
+        p.drawText(p2.adjusted(20,0,-3,0), Qt::AlignCenter, UI::I18n::text(node.isGenerating() ? "Running..." : node.getEditorOutputImages().empty()?"Ready":"Job done"));
 
         // 3. Download pill
         float pill3X = pill2X + pill2W + 8.0f;
@@ -112,9 +118,11 @@ void paintHeader(const NodePaintContext& context) {
         p.setPen(QPen(UI::Theme::color(22, 163, 74), 1.0));
         p.setBrush(UI::Theme::color(20, 83, 45, 160));
         p.drawRoundedRect(p3, 4.0, 4.0);
+        if(node.getHoveredEditorControl()==72)p.fillRect(p3.adjusted(1,1,-1,-1),UI::Theme::color(29,77,101));
         p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
         p.setPen(UI::Theme::color(74, 222, 128));
-        p.drawText(p3, Qt::AlignCenter, UI::I18n::text(node.getProperty("editor_create_zip", "0")=="1" ? "⬇ ZIP" : "⬇ Download"));
+        icon(p3,UI::IconType::Save);
+        p.drawText(p3.adjusted(20,0,-3,0), Qt::AlignCenter, UI::I18n::text(node.getProperty("editor_create_zip", "0")=="1" ? "ZIP" : "Download"));
     }
 
     p.restore();

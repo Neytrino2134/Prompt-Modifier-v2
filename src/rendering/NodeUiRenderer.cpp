@@ -95,7 +95,7 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
     mix(size_t(UI::Theme::revision));
     mix(size_t(UI::I18n::Controller::instance().revision()));
     mix(size_t(Canvas::NodePresentation::revision));
-    if(node->getKind()==Canvas::NodeKind::Note)mix(Services::PreviewImageCache::instance().asyncRevision());
+    if(node->getKind()==Canvas::NodeKind::Note||node->getKind()==Canvas::NodeKind::ImageEditor)mix(Services::PreviewImageCache::instance().asyncRevision());
     mix(size_t(qHash(QGuiApplication::font().key())));
     mix(Canvas::NodePresentation::simple());
     if(Canvas::NodePresentation::adaptiveFields)mix(std::hash<float>{}(Canvas::NodePresentation::fieldScale()));

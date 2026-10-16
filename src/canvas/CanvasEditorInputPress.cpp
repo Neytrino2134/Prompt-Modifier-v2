@@ -25,18 +25,18 @@ bool CanvasWidget::handleEditorInputPress(const std::shared_ptr<Canvas::NodeEnti
                 update();
                 return true;
             }
-            if (Canvas::EditorCanvasPaging::previous(leftX + 136, inHdrY).contains(local) ||
-                Canvas::EditorCanvasPaging::next(leftX + 136, inHdrY).contains(local)) {
+            if (Canvas::EditorCanvasPaging::previous(leftX + 112, inHdrY).contains(local) ||
+                Canvas::EditorCanvasPaging::next(leftX + 112, inHdrY).contains(local)) {
                 Canvas::EditorCanvasPaging::turn(
                     *hitNode, false,
-                    Canvas::EditorCanvasPaging::next(leftX + 136, inHdrY).contains(local) ? 1 : -1);
+                    Canvas::EditorCanvasPaging::next(leftX + 112, inHdrY).contains(local) ? 1 : -1);
                 update();
                 return true;
             }
             if (hitNode->isGenerating())
                 return true;
             float iconX = leftX + leftW - 20.0f;
-            if (localX >= iconX - 44.0f && localX <= iconX - 24.0f) {
+            if (layout.inputHeaderAction(0).contains(local)) {
                 // Add/Paste images from files
                 QStringList files = QFileDialog::getOpenFileNames(
                     this, "Select Images for Input Grid",
@@ -66,10 +66,10 @@ bool CanvasWidget::handleEditorInputPress(const std::shared_ptr<Canvas::NodeEnti
                     emit statusMessageChanged(QString("Added %1 input images").arg(files.size()));
                 }
                 return true;
-            } else if (localX >= iconX - 22.0f && localX <= iconX - 4.0f) {
+            } else if (layout.inputHeaderAction(1).contains(local)) {
                 openNodeInspector(hitNode);
                 return true;
-            } else if (localX >= iconX && localX <= iconX + 18.0f) {
+            } else if (layout.inputHeaderAction(2).contains(local)) {
                 if (Canvas::EditorCanvasPaging::sourceB(*hitNode)) {
                     hitNode->setEditorInputImagesB({});
                     hitNode->setImagePathB("");
@@ -89,21 +89,21 @@ bool CanvasWidget::handleEditorInputPress(const std::shared_ptr<Canvas::NodeEnti
         }
 
         // (B) Input Grid (4x3 slots)
-        float inGridY = inHdrY + inHdrH + 6.0f;
+        float inGridY = float(layout.inputCard(0).y());
         int inCols = 4;
         int inRows = 3;
         float slotGap = 4.0f;
-        float slotW = (leftW - (inCols - 1) * slotGap) / static_cast<float>(inCols);
-        float slotH = 58.0f;
+        float slotW = float(layout.inputCard(0).width());
+        float slotH = float(layout.inputCard(0).height());
         float inGridH = inRows * slotH + (inRows - 1) * slotGap;
 
         if (localY >= inGridY && localY <= inGridY + inGridH) {
-            int c = std::clamp(static_cast<int>((localX - leftX) / (slotW + slotGap)), 0, inCols - 1);
+            int c = std::clamp(static_cast<int>((localX - float(layout.inputCard(0).x())) / (slotW + slotGap)), 0, inCols - 1);
             int r = std::clamp(static_cast<int>((localY - inGridY) / (slotH + slotGap)), 0, inRows - 1);
             int slotIdx = Canvas::EditorCanvasPaging::inputCell(*hitNode, QPointF(localX, localY));
             if (slotIdx < 0 || slotIdx >= Canvas::EditorCanvasPaging::limit || hitNode->isGenerating())
                 return true;
-            float sx = leftX + c * (slotW + slotGap);
+            float sx = float(layout.inputCard(0).x()) + c * (slotW + slotGap);
             float sy = inGridY + r * (slotH + slotGap);
 
             // Checkbox click (top-left 16x16)

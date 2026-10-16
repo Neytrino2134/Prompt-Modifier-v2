@@ -12,11 +12,12 @@ struct ImageEditorLayout {
     explicit ImageEditorLayout(const NodeEntity& node) {
         leftW=std::clamp(node.getBounds().width*.36f,300.f,380.f);rightX=leftX+leftW+16;rightW=node.getBounds().width-rightX-24;
         contentY=node.getHeaderHeight()+12;contentH=node.getBounds().height-contentY-40;
-        batchY=contentY+26+6+3*58+2*4+8;
-        sequenceY=batchY+56+8;sequenceH=node.isSequenceMode()?148:64;
-        promptBarY=sequenceY+sequenceH+8;
+        sequenceH=node.isSequenceMode()?148:64;
         promptBarH=38.f;
-        promptY=promptBarY+promptBarH+8;
+        promptY=contentY+contentH-132;
+        promptBarY=promptY-promptBarH-8;
+        sequenceY=promptBarY-sequenceH-8;
+        batchY=sequenceY-64;
         controlsY=contentY+contentH-260;
     }
     QRectF model() const {return {rightX,controlsY,rightW,52};}
@@ -35,7 +36,12 @@ struct ImageEditorLayout {
     QRectF promptLibrary() const {return {leftX,promptBarY,leftW-168.f,promptBarH};}
     QRectF promptLibraryWindow() const {return {leftX+leftW-162.f,promptBarY,36.f,promptBarH};}
     QRectF promptAction(int index) const {return {leftX+leftW-162.f+(index+1)*42.f,promptBarY,36.f,promptBarH};}
-    QRectF prompt() const {return {leftX,promptY,leftW,std::max(50.f,contentY+contentH-promptY)};}
+    QRectF prompt() const {return {leftX,promptY,leftW,132};}
+    QRectF inputViewport()const{return {leftX,contentY+32,leftW,std::max(72.f,batchY-contentY-40)};}
+    QRectF inputCard(int cell)const{const auto r=inputViewport().adjusted(6,6,-6,-6);return {r.x()+cell%4*((r.width()+4)/4),r.y()+cell/4*((r.height()+4)/3),(r.width()-12)/4,(r.height()-8)/3};}
+    QRectF outputViewport()const{return {rightX,contentY+66,rightW,std::max(64.f,controlsY-contentY-72)};}
+    QRectF outputCard(int cell)const{const auto r=outputViewport();return {r.x()+cell%6*((r.width()+6)/6),r.y()+cell/6*((r.height()+6)/2),(r.width()-30)/6,(r.height()-6)/2};}
+    QRectF inputHeaderAction(int i)const{return {leftX+leftW-64+i*22.f,contentY,18,26};}
     QRectF control(int id) const {
         switch(id){
             case 0:return model();
@@ -63,6 +69,15 @@ struct ImageEditorLayout {
     int hoverAt(QPointF position,bool sequenceEnabled) const {
         const int control=controlAt(position,sequenceEnabled);if(control>=0)return control;
         for(int i=0;i<8;++i)if(toolbar(i).contains(position))return 40+i;
+        for(int i=0;i<3;++i)if(inputHeaderAction(i).contains(position))return 60+i;
+        if(QRectF(leftX,contentY,104,26).contains(position))return 63;
+        if(QRectF(leftX+112,contentY,113,26).contains(position))return 64;
+        if(QRectF(rightX+340,contentY,113,26).contains(position))return 65;
+        if(QRectF(rightX+rightW-86,contentY,86,26).contains(position))return 66;
+        if(QRectF(rightX+6,contentY+35,44,22).contains(position))return 67;
+        if(QRectF(rightX+70,contentY+35,44,22).contains(position))return 68;
+        if(QRectF(rightX+118,contentY+35,22,22).contains(position))return 69;
+        for(int i=0;i<12;++i){if(inputCard(i).contains(position))return 100+i;if(outputCard(i).contains(position))return 120+i;}
         return -1;
     }
     int controlAt(QPointF position,bool sequenceEnabled) const {

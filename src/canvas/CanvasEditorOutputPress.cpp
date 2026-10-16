@@ -48,7 +48,7 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
             if (localX >= rX && localX <= rX + 44.0f) {
                 // Range Start ⇅
                 int curStart = hitNode->getEditorRangeStart();
-                hitNode->setEditorRangeStart(curStart >= 12 ? 1 : curStart + 1);
+                hitNode->setEditorRangeStart(curStart >= Canvas::EditorCanvasPaging::outputCount(*hitNode) ? 1 : curStart + 1);
                 hitNode->markDirty();
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                 update();
@@ -58,7 +58,7 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
             if (localX >= rX && localX <= rX + 44.0f) {
                 // Range End ⇅
                 int curEnd = hitNode->getEditorRangeEnd();
-                hitNode->setEditorRangeEnd(curEnd >= 12 ? 1 : curEnd + 1);
+                hitNode->setEditorRangeEnd(curEnd >= Canvas::EditorCanvasPaging::outputCount(*hitNode) ? 1 : curEnd + 1);
                 hitNode->markDirty();
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                 update();
@@ -85,7 +85,7 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
             float tBtnGap = 4.0f;
             float tStartX = rightX + rightW - (8 * (tBtnW + tBtnGap)) - 4.0f;
             if (localX >= tStartX) {
-                int tIdx = static_cast<int>((localX - tStartX) / (tBtnW + tBtnGap));
+                int tIdx=-1;for(int i=0;i<8;++i)if(layout.toolbar(i).contains(QPointF(localX,localY)))tIdx=i;if(tIdx<0)return true;
                 int totalFrames = Canvas::EditorCanvasPaging::outputCount(*hitNode);
                 switch (tIdx) {
                 case 0: { // Select all [✓]
@@ -151,6 +151,7 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
             int c = std::clamp(static_cast<int>((localX - rightX) / (cardW + outGap)), 0, outCols - 1);
             int r = std::clamp(static_cast<int>((localY - outGridY) / (cardH + outGap)), 0, outRows - 1);
             int cardIdx = Canvas::EditorCanvasPaging::index(*hitNode, true, r * outCols + c);
+            if (!layout.outputCard(r*6+c).contains(QPointF(localX,localY)))return true;
             if (cardIdx < totalFrames) {
                 float cx = rightX + c * (cardW + outGap);
                 float cy = outGridY + r * (cardH + outGap);

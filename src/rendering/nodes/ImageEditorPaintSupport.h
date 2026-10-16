@@ -9,6 +9,8 @@
 #include "services/PreviewImageCache.h"
 #include <QPainterPath>
 #include <QFile>
+#include "app/VectorIcons.h"
+#include <QSvgRenderer>
 
 #include "canvas/ImageEditorLayout.h"
 #pragma once
@@ -26,6 +28,13 @@ struct ImageEditorPaintContext {
         p.setPen(Qt::NoPen);
         p.setBrush(UI::Theme::color(18, 29, 43));
         p.drawRoundedRect(rect, 9, 9);
+    }
+    void icon(QRectF rect,UI::IconType type,QColor color=UI::Theme::color(150,211,235))const {
+        auto svg=UI::VectorIcons::getSvgTemplate(type);svg.replace("COLOR",color.name());QSvgRenderer renderer(svg.toUtf8());
+        renderer.render(&p,QRectF(rect.center().x()-7,rect.center().y()-7,14,14));
+    }
+    void iconButton(QRectF rect,UI::IconType type,int id)const {
+        p.setPen(Qt::NoPen);p.setBrush(UI::Theme::button(node.getHoveredEditorControl()==id?QColor(29,77,101):QColor(24,36,52)));p.drawRoundedRect(rect,4,4);icon(rect,type);
     }
 
     void button(QRectF rect, QString label, int id, bool checked = false, bool enabled = true) const {
@@ -65,8 +74,8 @@ struct ImageEditorPaintContext {
 
     void drawPage(float x, float y, bool output) const {
         p.setPen(UI::Theme::color(148, 163, 184));
-        p.drawText(Canvas::EditorCanvasPaging::previous(x, y), Qt::AlignCenter, UI::I18n::text("◀"));
-        p.drawText(Canvas::EditorCanvasPaging::next(x, y), Qt::AlignCenter, UI::I18n::text("▶"));
+        icon(Canvas::EditorCanvasPaging::previous(x,y),UI::IconType::ChevronLeft);
+        icon(Canvas::EditorCanvasPaging::next(x,y),UI::IconType::ChevronRight);
         p.drawText(Canvas::EditorCanvasPaging::label(x, y), Qt::AlignCenter, UI::I18n::text(QString("%1 / %2")
                        .arg(Canvas::EditorCanvasPaging::page(node, output) + 1)
                        .arg(Canvas::EditorCanvasPaging::pageCount(node, output))));

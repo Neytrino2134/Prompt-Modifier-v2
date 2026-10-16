@@ -25,15 +25,15 @@ EditorPlan ImageEditorPlan::build(const Canvas::NodeEntity& node,EditorInputs in
     EditorPlan plan;
     // Never compact unchecked entries: their original index is also the output frame index.
     const int connectedCount=int(inputs.imagesA.size());
-    for(const auto& p:node.getEditorInputImages()) inputs.imagesA<<QString::fromStdString(p);
+    if(inputs.imagesA.isEmpty())for(const auto& p:node.getEditorInputImages()) inputs.imagesA<<QString::fromStdString(p);
     if(inputs.imagesA.isEmpty() && !node.getImagePathA().empty()) inputs.imagesA<<QString::fromStdString(node.getImagePathA());
-    for(const auto& p:node.getEditorInputImagesB()) inputs.imagesB<<QString::fromStdString(p);
+    if(inputs.imagesB.isEmpty())for(const auto& p:node.getEditorInputImagesB()) inputs.imagesB<<QString::fromStdString(p);
     if(inputs.imagesB.isEmpty() && !node.getImagePathB().empty()) inputs.imagesB<<QString::fromStdString(node.getImagePathB());
     auto selected=[&](int index){return index<connectedCount || node.isEditorInputChecked(index-connectedCount);};
     QMap<int,QString> localPrompts;
     const auto local=QJsonDocument::fromJson(QString::fromStdString(node.getProperty("editor_frame_prompts","{}")).toUtf8()).object();
     for(auto it=local.begin();it!=local.end();++it) {bool ok=false;int index=it.key().toInt(&ok);if(ok && index>=0)localPrompts[index]=it.value().toString();}
-    const int count=node.isSequenceMode()?node.getSequenceFrameCount():1;
+    const int count=node.isSequenceMode()?std::min(64,int(inputs.imagesA.size())):1;
     for(int index=0;index<count;++index) {
         if(node.isSequenceMode() && (!node.isEditorOutputChecked(index) || index<node.getEditorRangeStart()-1 || index>=node.getEditorRangeEnd())) continue;
         if(node.isSequenceMode() && !node.isSequentialEditingWithPrompts() && !inputs.imagesA.isEmpty()) {

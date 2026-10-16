@@ -39,12 +39,19 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
                               QFile::exists(QString::fromStdString(outImgs[cardIdx])));
             // Fallback to outputImagePath for slot 0
             std::string outPath;
+            bool sourcePreview=false;
+            if(!hasOutImg&&node.isSequenceMode()) {
+                const auto& sources=node.getEditorInputImages();
+                outPath=cardIdx<int(sources.size())?sources[cardIdx]:(cardIdx==0?node.getImagePathA():"");
+                sourcePreview=!outPath.empty()&&QFile::exists(QString::fromStdString(outPath));
+            }
             if (hasOutImg) {
                 outPath = outImgs[cardIdx];
-            } else if (cardIdx == 0 && !node.getOutputImagePath().empty() &&
+            } else if (!node.isSequenceMode() && cardIdx == 0 && !node.getOutputImagePath().empty() &&
                        QFile::exists(QString::fromStdString(node.getOutputImagePath()))) {
                 outPath = node.getOutputImagePath();
                 hasOutImg = true;
+                sourcePreview=false;
             }
 
             p.setPen(QPen(isCardSelected ? UI::Theme::color(56, 189, 248)
@@ -53,11 +60,8 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
             p.setBrush(UI::Theme::color(15, 21, 32));
             p.drawRoundedRect(cardRect, 5.0, 5.0);
 
-            if (hasOutImg) {
-                QImage oimg = Services::PreviewImageCache::instance().get(
-                    QString::fromStdString(outPath),
-                    int(std::max(cardRect.width(), cardRect.height()) * p.worldTransform().m11() *
-                        p.device()->devicePixelRatioF()));
+            if (hasOutImg || sourcePreview) {
+                QImage oimg = Services::PreviewImageCache::instance().getAsync(QString::fromStdString(outPath),256);
                 if (!oimg.isNull()) {
                     p.save();
                     QPainterPath cc;
@@ -68,6 +72,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
                                cardRect.y() + (cardRect.height() - scaled.height()) * 0.5f, scaled.width(),
                                scaled.height());
                     p.drawImage(otr, oimg);
+                    if(sourcePreview)p.fillRect(cardRect,QColor(0,0,0,135));
                     p.restore();
                 }
             } else {

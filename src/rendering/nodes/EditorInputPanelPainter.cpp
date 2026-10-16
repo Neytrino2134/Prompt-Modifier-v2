@@ -22,25 +22,25 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
 
     p.setFont(makeNodeFont(8.0f, QFont::Bold));
     p.setPen(UI::Theme::color(241, 245, 249));
-    p.drawText(QRectF(leftX + 8, inHdrY, 120, inHdrH), Qt::AlignVCenter | Qt::AlignLeft, UI::I18n::text(Canvas::EditorCanvasPaging::sourceB(node) ? "Input B ▾" : "Input A ▾"));
+    p.drawText(QRectF(leftX + 8, inHdrY, 96, inHdrH), Qt::AlignVCenter | Qt::AlignLeft, UI::I18n::text(Canvas::EditorCanvasPaging::sourceB(node) ? "Input B ▾" : "Input A ▾"));
 
-    state.drawPage(leftX + 136, inHdrY, false);
+    state.drawPage(leftX + 112, inHdrY, false);
 
     // Input header action icons [📄] [🔗] [🔄]
     float iconX = leftX + leftW - 20.0f;
     p.setFont(makeNodeFont(8.0f));
     p.setPen(UI::Theme::color(148, 163, 184));
-    p.drawText(QRectF(iconX - 44.0f, inHdrY, 18, inHdrH), Qt::AlignCenter, UI::I18n::text("📄"));
-    p.drawText(QRectF(iconX - 22.0f, inHdrY, 18, inHdrH), Qt::AlignCenter, UI::I18n::text("⚙"));
-    p.drawText(QRectF(iconX, inHdrY, 18, inHdrH), Qt::AlignCenter, UI::I18n::text("🔄"));
+    state.iconButton(layout.inputHeaderAction(0),UI::IconType::Plus,60);
+    state.iconButton(layout.inputHeaderAction(1),UI::IconType::SettingsGear,61);
+    state.iconButton(layout.inputHeaderAction(2),UI::IconType::Trash,62);
 
     // 2. Input Thumbnails Grid (4 columns x 3 rows = 12 slots)
-    float inGridY = inHdrY + inHdrH + 6.0f;
+    float inGridY = float(layout.inputCard(0).y()); state.panel(layout.inputViewport());
     int inCols = 4;
     int inRows = 3;
     float slotGap = 4.0f;
-    float slotW = (leftW - (inCols - 1) * slotGap) / static_cast<float>(inCols);
-    float slotH = 58.0f;
+    float slotW = float(layout.inputCard(0).width());
+    float slotH = float(layout.inputCard(0).height());
 
     const auto &inImgs = Canvas::EditorCanvasPaging::inputs(node);
     const auto fallback = Canvas::EditorCanvasPaging::fallback(node);
@@ -52,7 +52,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
     }
 
     if (totalImages == 0) {
-        float sx = leftX;
+        float sx = float(layout.inputCard(0).x());
         float sy = inGridY;
         QRectF slotRect(sx, sy, slotW, slotH);
 
@@ -76,7 +76,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
                 if (slotIdx > totalImages || slotIdx >= Canvas::EditorCanvasPaging::limit)
                     continue;
 
-                float sx = leftX + c * (slotW + slotGap);
+                float sx = float(layout.inputCard(0).x()) + c * (slotW + slotGap);
                 float sy = inGridY + r * (slotH + slotGap);
                 QRectF slotRect(sx, sy, slotW, slotH);
 
@@ -114,17 +114,14 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
                 p.drawRoundedRect(slotRect, 4.0, 4.0);
 
                 if (hasImg) {
-                    QImage simg = Services::PreviewImageCache::instance().get(
-                        QString::fromStdString(sPath),
-                        int(std::max(slotRect.width(), slotRect.height()) * p.worldTransform().m11() *
-                            p.device()->devicePixelRatioF()));
+                    QImage simg = Services::PreviewImageCache::instance().getAsync(QString::fromStdString(sPath),256);
                     if (!simg.isNull()) {
                         p.save();
                         QPainterPath sc;
                         sc.addRoundedRect(slotRect.adjusted(1, 1, -1, -1), 3.0, 3.0);
                         p.setClipPath(sc);
                         QSizeF scaled =
-                            QSizeF(simg.size()).scaled(slotRect.size(), Qt::KeepAspectRatioByExpanding);
+                            QSizeF(simg.size()).scaled(slotRect.adjusted(3,3,-3,-3).size(), Qt::KeepAspectRatio);
                         QRectF str(slotRect.x() + (slotRect.width() - scaled.width()) * 0.5f,
                                    slotRect.y() + (slotRect.height() - scaled.height()) * 0.5f,
                                    scaled.width(), scaled.height());
