@@ -91,6 +91,41 @@ bool CanvasWidget::updateNodeResizeCropGesture(QMouseEvent *event, const Canvas:
                 }
                 return true;
             }
+            if (m_draggingCropHandle == 9) { // Rubber-band a new frame in any drag direction.
+                if (node->getImageInputMode() != 2)
+                    return true;
+                auto bandFrames = node->getFrameItems();
+                const int bandIndex = node->getSelectedFrameIndex();
+                if (bandIndex < 0 || bandIndex >= int(bandFrames.size()))
+                    return true;
+                // Anchor = the seed frame's top-left corner (the press point, normalized).
+                const float ax = m_cropInitialBounds.x();
+                const float ay = m_cropInitialBounds.y();
+                const float cx =
+                    (worldPos.x - node->getBounds().x - m_cropImageRect.x()) /
+                    std::max(1.0, m_cropImageRect.width());
+                const float cy =
+                    (worldPos.y - node->getBounds().y - m_cropImageRect.y()) /
+                    std::max(1.0, m_cropImageRect.height());
+                const float x0 = std::clamp(std::min(ax, cx), 0.0f, 0.95f);
+                const float y0 = std::clamp(std::min(ay, cy), 0.0f, 0.95f);
+                const float x1 = std::clamp(std::max(ax, cx), 0.05f, 1.0f);
+                const float y1 = std::clamp(std::max(ay, cy), 0.05f, 1.0f);
+                const QRectF rect(x0, y0, x1 - x0, y1 - y0);
+                if (bandFrames[bandIndex].rect == rect)
+                    return true;
+                bandFrames[bandIndex].rect = rect;
+                node->setFrameItems(bandFrames);
+                node->setGeneratedSlicePaths({});
+                node->setProperty(
+                    "input_revision",
+                    std::to_string(
+                        QString::fromStdString(node->getProperty("input_revision", "0")).toULongLong() + 1));
+                node->markDirty();
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                update();
+                return true;
+            }
             float nx = m_cropInitialBounds.x();
             float ny = m_cropInitialBounds.y();
             float nw = m_cropInitialBounds.width();

@@ -42,7 +42,9 @@ bool CanvasWidget::handleImageInputPreviewPress(const std::shared_ptr<Canvas::No
         const QRectF frame(nx, ny, .05, .05);
         node->addFrame(frame);
         update();
-        return start(2, frame);
+        // Handle 9 marks rubber-band drawing: the seed's top-left corner is the anchor and the
+        // final frame spans the anchor and the current pointer position in any drag direction.
+        return start(9, frame);
     }
     return true;
 }

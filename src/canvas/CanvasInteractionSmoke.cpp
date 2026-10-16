@@ -422,6 +422,26 @@ bool CanvasWidget::verifyUndoRedoInteractions(QString *error) {
         input->getFrameItems().front().cols != 2 ||
         QRectF(input->getCropX(), input->getCropY(), input->getCropW(), input->getCropH()) != cropBefore)
         return fail("Frame drag changed global crop, lost its grid or used node-sized coordinates");
+    // Rubber-band a new frame from the bottom-right toward the top-left: the frame must
+    // grow leftward and upward, not collapse, in every drag direction.
+    input->clearAllFrames();
+    const QRectF bandImage = Canvas::ImageInputLayout(*input).imageRect(QSize(120, 80));
+    const auto bandStart = QPointF(bandImage.x() + .75f * bandImage.width(),
+                                   bandImage.y() + .75f * bandImage.height());
+    handleImageInputPreviewPress(
+        input, float(bandStart.x()), float(bandStart.y()), &press,
+        {float(input->getBounds().x + bandStart.x()), float(input->getBounds().y + bandStart.y())});
+    if (input->getFrameItems().size() != 1)
+        return fail("Frame rubber-band press did not seed a frame");
+    updateNodeResizeCropGesture(&press,
+                                {float(input->getBounds().x + bandImage.x() + .25f * bandImage.width()),
+                                 float(input->getBounds().y + bandImage.y() + .25f * bandImage.height())});
+    m_draggingCropNodeId = 0;
+    m_draggingCropHandle = -1;
+    const auto bandRect = input->getFrameItems().front().rect;
+    if (std::abs(bandRect.x() - .25f) > .01f || std::abs(bandRect.y() - .25f) > .01f ||
+        std::abs(bandRect.width() - .5f) > .01f || std::abs(bandRect.height() - .5f) > .01f)
+        return fail("Frame rubber-band drag did not span both drag directions");
     clickInput(Canvas::ImageInputLayout(*input).modeTab(3));
     input->setGridRows(1);
     input->setGridCols(2);
