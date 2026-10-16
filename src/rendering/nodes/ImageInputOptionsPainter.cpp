@@ -1,4 +1,6 @@
 #include "app/ThemePalette.h"
+#include "app/VectorIcons.h"
+#include <QFileInfo>
 #include "ImageInputPaintSupport.h"
 #include "canvas/CanvasTextController.h"
 namespace Rendering::Nodes {
@@ -118,6 +120,9 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
     s.button(l.action(0), n.isGenerating() ? "Processing..." : "Process",
              Canvas::ImageInputLayout::ProcessImages, true);
     s.button(l.btnDownloadZip(), "Export ZIP", Canvas::ImageInputLayout::DownloadZip);
+    const bool hasArchive=QFileInfo::exists(QString::fromStdString(n.getProperty("input_export_zip","")));
+    s.button(l.btnZipFolder(),{},Canvas::ImageInputLayout::OpenZipFolder,false,hasArchive);
+    UI::VectorIcons::get(UI::IconType::Folder,18,hasArchive?"#b8d2f0":"#53677d").paint(&p,l.btnZipFolder().adjusted(7,7,-7,-7).toRect());
     s.button(l.btnSendToNote(), "Send to Note", Canvas::ImageInputLayout::SendToNote);
 }
 } // namespace Rendering::Nodes

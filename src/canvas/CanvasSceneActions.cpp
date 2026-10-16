@@ -1,4 +1,5 @@
 #include "CanvasWidgetSupport.h"
+#include "ImageInputLayout.h"
 
 namespace UI {
 
@@ -31,6 +32,17 @@ void CanvasWidget::deleteSelected() {
     auto selected = m_scene.getSelectedEntities();
     if (selected.empty())
         return;
+
+    if(selected.size()==1) {
+        const auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(selected.front());
+        if(node && node->getKind()==Canvas::NodeKind::ImageInput && node->getImageInputMode()==2) {
+            if(node->getSelectedFrameIndex()>=0 && node->getSelectedFrameIndex()<int(node->getFrameItems().size())) {
+                const auto point=Canvas::ImageInputLayout(*node).frameAction(2).center();
+                handleImageInputSettingsPress(node,float(point.x()),float(point.y()),nullptr,{});
+            }
+            return;
+        }
+    }
 
     size_t count = selected.size();
     m_commandHistory.executeCommand(

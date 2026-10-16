@@ -335,6 +335,7 @@ class NodeEntity : public CanvasEntity {
     }
 
     bool isCustomDividersEnabled() const {
+        if(m_kind==NodeKind::ImageInput && (getImageInputMode()==3 || getImageInputMode()==4))return true;
         return getImageInputSetting("custom_dividers_enabled", "0") == "1";
     }
     void setCustomDividersEnabled(bool v) {

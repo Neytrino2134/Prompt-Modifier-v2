@@ -37,13 +37,16 @@ bool CanvasWidget::handleImageInputSettingsPress(const std::shared_ptr<Canvas::N
     else if (c == L::BorderMinus || c == L::BorderPlus) {
         int value = QString::fromStdString(n->getImageInputSetting("grid_border_width", "2")).toInt();
         n->setImageInputSetting("grid_border_width",
-                                std::to_string(std::clamp(value + (c == L::BorderPlus ? 1 : -1), 0, 200)));
+                                std::to_string(std::clamp(value + (c == L::BorderPlus ? 4 : -4), 0, 200)));
+        n->setBorderThicknessEnabled(true);
     } else if (c == L::RowsMinus || c == L::RowsPlus || c == L::ColsMinus || c == L::ColsPlus) {
         if (c == L::RowsMinus || c == L::RowsPlus)
             n->setGridRows(n->getGridRows() + (c == L::RowsPlus ? 1 : -1));
         else
             n->setGridCols(n->getGridCols() + (c == L::ColsPlus ? 1 : -1));
         n->setCustomDividersEnabled(false);
+        n->setImageInputSetting("grid_col_dividers","[]");
+        n->setImageInputSetting("grid_row_dividers","[]");
     } else if (c >= L::PresetBase && c < L::PresetBase + 12) {
         auto [rows, cols] = L::grids[c - L::PresetBase];
         if (rows) {
@@ -52,6 +55,8 @@ bool CanvasWidget::handleImageInputSettingsPress(const std::shared_ptr<Canvas::N
         } else
             n->setCropBounds(0, 0, 1, 1);
         n->setCustomDividersEnabled(false);
+        n->setImageInputSetting("grid_col_dividers","[]");
+        n->setImageInputSetting("grid_row_dividers","[]");
         n->clearSelectedGridCells();
     } else if (c >= L::AspectBase && c < L::AspectBase + 6) {
         int i = c - L::AspectBase;
@@ -75,7 +80,7 @@ bool CanvasWidget::handleImageInputSettingsPress(const std::shared_ptr<Canvas::N
         n->clearAllFrames();
     else if (c >= L::FramePresetBase && c < L::FramePresetBase + 5) {
         auto [rows, cols] = L::grids[c - L::FramePresetBase + 1];
-        n->applyFramesPresetLayout(rows, cols);
+        n->updateSelectedFrameGrid(cols,rows);
     } else if (c >= L::FrameColsMinus && c <= L::FrameRowsPlus) {
         auto frames = n->getFrameItems();
         int i = n->getSelectedFrameIndex();

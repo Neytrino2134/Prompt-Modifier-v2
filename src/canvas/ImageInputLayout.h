@@ -64,6 +64,7 @@ struct ImageInputLayout {
         ResultScroll = 51,
         PreviewSettingsDivider = 52,
         ProcessBatchOutput = 53,
+        OpenZipFolder = 54,
         PresetBase = 100,
         AspectBase = 120,
         FramePresetBase = 140,
@@ -162,10 +163,10 @@ struct ImageInputLayout {
     QRectF colsPlusBtn() const { return cell(6, 8, controlsY()); }
     QRectF rowPresetBtn(int i) const { return cell(i, 12, controlsY() + 34 * scale, 24); }
     QRectF colPresetBtn(int i) const { return rowPresetBtn(i + 6); }
-    QRectF gridModeToggle() const { return cell(0, 3, controlsY() + 66 * scale); }
-    QRectF toggleBorderThickness() const { return cell(1, 3, controlsY() + 66 * scale); }
+    QRectF gridModeToggle() const { return {}; }
+    QRectF toggleBorderThickness() const { return cell(0, 2, controlsY() + 66 * scale); }
     QRectF borderControl(int i) const {
-        auto r = cell(2, 3, controlsY() + 66 * scale);
+        auto r = cell(1, 2, controlsY() + 66 * scale);
         return {r.x() + i * r.width() / 3, r.y(), r.width() / 3, r.height()};
     }
     QRectF aspectBtn(int i) const { return cell(i, 6, controlsY()); }
@@ -249,7 +250,8 @@ struct ImageInputLayout {
                          : QRectF(contentX, assetSetY, contentW * .79f, assetSetH);
     }
     QRectF action(int i) const { return cell(i, 3, actionRowY, 34); }
-    QRectF btnDownloadZip() const { return action(1); }
+    QRectF btnDownloadZip() const { return action(1).adjusted(0,0,-actionRowH-4,0); }
+    QRectF btnZipFolder() const { const auto r=action(1);return {r.right()-actionRowH,r.top(),actionRowH,r.height()}; }
     QRectF btnSendToNote() const { return action(2); }
     int controlAt(QPointF p, int) const {
         int t = modeTabAt(p);
@@ -286,6 +288,7 @@ struct ImageInputLayout {
         }
         if (assetNameInputBox().contains(p))
             return AssetNameField;
+        if(btnZipFolder().contains(p))return OpenZipFolder;
         for (int i = 0; i < 3; ++i)
             if (action(i).contains(p))
                 return i == 0 ? ProcessImages : i == 1 ? DownloadZip : SendToNote;

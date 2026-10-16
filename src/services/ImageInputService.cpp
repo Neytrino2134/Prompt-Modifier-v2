@@ -1,4 +1,5 @@
 #include "ImageInputService.h"
+#include "canvas/ImageInputSliceGeometry.h"
 #include "../core/assets/AssetStore.h"
 #include <QImage>
 #include <QBuffer>
@@ -76,33 +77,13 @@ ImageInputResult ImageInputService::prepare(const Canvas::NodeEntity &node, cons
                 if (source.isNull())
                     return fail("Cannot decode input image: " + path);
             }
-            int left = std::clamp(int(std::floor(bounds.left() * source.width())), 0, source.width() - 1);
-            int top = std::clamp(int(std::floor(bounds.top() * source.height())), 0, source.height() - 1);
-            int right =
-                std::clamp(int(std::floor(bounds.right() * source.width())), left + 1, source.width());
-            int bottom =
-                std::clamp(int(std::floor(bounds.bottom() * source.height())), top + 1, source.height());
-            if (mode == 3 && config.isBorderThicknessEnabled()) {
-                bool ok = false;
-                const auto raw =
-                    QString::fromStdString(config.getImageInputSetting("grid_border_width", "2")).toInt(&ok);
-                const int border = ok ? std::clamp(raw, 0, 200) : 2;
-                const bool all = config.getImageInputSetting("grid_border_mode", "inner") == "all";
-                if (all || bounds.left() > config.getCropX() + 1e-6)
-                    left += border / 2;
-                if (all || bounds.top() > config.getCropY() + 1e-6)
-                    top += border / 2;
-                if (all || bounds.right() < config.getCropX() + config.getCropW() - 1e-6)
-                    right -= (border + 1) / 2;
-                if (all || bounds.bottom() < config.getCropY() + config.getCropH() - 1e-6)
-                    bottom -= (border + 1) / 2;
-                if (right <= left || bottom <= top)
-                    return fail("Grid border removes an entire cell; reduce its width.");
-            }
+            const auto pixels=mode==3?Canvas::gridSlicePixels(config,bounds,source.size()):
+                Canvas::imageSlicePixels(bounds,source.size());
+            if(pixels.isEmpty())return fail("Gutter removes an entire cell; reduce its width.");
             QByteArray bytes;
             QBuffer buffer(&bytes);
             buffer.open(QIODevice::WriteOnly);
-            if (!source.copy(left, top, right - left, bottom - top).save(&buffer, "PNG"))
+            if (!source.copy(pixels).save(&buffer, "PNG"))
                 return fail("Cannot encode input image slice.");
             AssetRef asset;
             QString error;

@@ -1,3 +1,4 @@
+#include "ImageInputPreviewGeometry.h"
 #include "TextInputLayout.h"
 #include "ImageEditorLayout.h"
 #include "ImageOutputLayout.h"
@@ -61,34 +62,38 @@ bool CanvasWidget::updateNodeResizeCropGesture(QMouseEvent *event, const Canvas:
             float dy = (worldPos.y - m_cropDragStartWorldPos.y) / std::max(1.0, m_cropImageRect.height());
 
             if (m_draggingCropHandle >= 100) {
-                bool row = m_draggingCropHandle >= 200;
-                int index = m_draggingCropHandle - (row ? 200 : 100);
-                const auto key = row ? "grid_row_dividers" : "grid_col_dividers";
-                auto cuts =
-                    QJsonDocument::fromJson(QByteArray::fromStdString(node->getImageInputSetting(key, "[]")))
-                        .array();
-                if (index >= 0 && index < cuts.size()) {
-                    double local = row ? (worldPos.y - node->getBounds().y - m_cropImageRect.y()) /
-                                             m_cropImageRect.height()
-                                       : (worldPos.x - node->getBounds().x - m_cropImageRect.x()) /
-                                             m_cropImageRect.width();
-                    local = (local - (row ? node->getCropY() : node->getCropX())) /
-                            (row ? node->getCropH() : node->getCropW());
-                    double low = index > 0 ? cuts[index - 1].toDouble() + .01 : .01;
-                    double high = index + 1 < cuts.size() ? cuts[index + 1].toDouble() - .01 : .99;
-                    cuts[index] = std::clamp(local, low, high);
-                    node->setImageInputSetting(
-                        key, QJsonDocument(cuts).toJson(QJsonDocument::Compact).toStdString());
-                    node->setGeneratedSlicePaths({});
-                    node->setProperty(
-                        "input_revision",
-                        std::to_string(
-                            QString::fromStdString(node->getProperty("input_revision", "0")).toULongLong() +
-                            1));
-                    node->markDirty();
-                    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-                    update();
+                const bool row=m_draggingCropHandle>=200;
+                const int index=m_draggingCropHandle-(row?200:100);
+                const bool frameMode=node->getImageInputMode()==2;
+                auto frames=node->getFrameItems();
+                const int selected=node->getSelectedFrameIndex();
+                if(frameMode && (selected<0 || selected>=int(frames.size())))return true;
+                const Canvas::ImageInputPreviewGeometry preview(*node,QSize());
+                auto cuts=frameMode?Canvas::ImageInputPreviewGeometry::cuts(
+                    row?frames[selected].rows:frames[selected].cols,
+                    row?frames[selected].rowDividers:frames[selected].colDividers):preview.gridCuts(row);
+                if(index<0 || index>=int(cuts.size()))return true;
+                const auto bounds=frameMode?frames[selected].rect:
+                    QRectF(node->getCropX(),node->getCropY(),node->getCropW(),node->getCropH());
+                const double coordinate=row?(worldPos.y-node->getBounds().y-m_cropImageRect.y())/m_cropImageRect.height():
+                    (worldPos.x-node->getBounds().x-m_cropImageRect.x())/m_cropImageRect.width();
+                const double local=(coordinate-(row?bounds.y():bounds.x()))/(row?bounds.height():bounds.width());
+                const double low=index>0?cuts[index-1]+.001:.001;
+                const double high=index+1<int(cuts.size())?cuts[index+1]-.001:.999;
+                if(low>high)return true;
+                cuts[index]=std::clamp(local,low,high);
+                if(frameMode) {
+                    auto& values=row?frames[selected].rowDividers:frames[selected].colDividers;
+                    values.assign(cuts.begin(),cuts.end());node->setFrameItems(frames);
+                } else {
+                    QJsonArray values;for(double cut:cuts)values.append(cut);
+                    node->setImageInputSetting(row?"grid_row_dividers":"grid_col_dividers",
+                        QJsonDocument(values).toJson(QJsonDocument::Compact).toStdString());
                 }
+                node->setGeneratedSlicePaths({});
+                node->setProperty("input_revision",std::to_string(
+                    QString::fromStdString(node->getProperty("input_revision","0")).toULongLong()+1));
+                node->markDirty();m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();
                 return true;
             }
             if (m_draggingCropHandle == 9) { // Rubber-band a new frame in any drag direction.

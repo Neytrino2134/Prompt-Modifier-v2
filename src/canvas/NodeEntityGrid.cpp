@@ -61,6 +61,8 @@ void NodeEntity::resetGridForCurrent() {
     setGridCols(2);
     setBorderThicknessEnabled(false);
     setCustomDividersEnabled(false);
+    setImageInputSetting("grid_col_dividers","[]");
+    setImageInputSetting("grid_row_dividers","[]");
     markDirty();
 }
 

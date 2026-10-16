@@ -1,5 +1,7 @@
 #include "app/ThemePalette.h"
 #include "ImageInputPaintSupport.h"
+#include "canvas/ImageInputPreviewGeometry.h"
+#include "canvas/ImageInputSliceGeometry.h"
 namespace Rendering::Nodes {
 void paintImageInputPreview(const ImageInputPaintContext &state) {
     const auto &context = state.context;
@@ -106,12 +108,14 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
                     if (fiCols > 1 || fiRows > 1) {
                         p.setPen(QPen(isSel ? UI::Theme::color(0, 229, 255, 160) : UI::Theme::color(148, 163, 184, 120), 1.0,
                                       Qt::DashLine));
+                        const auto colCuts=Canvas::ImageInputPreviewGeometry::cuts(fiCols,fi.colDividers);
+                        const auto rowCuts=Canvas::ImageInputPreviewGeometry::cuts(fiRows,fi.rowDividers);
                         for (int c = 1; c < fiCols; ++c) {
-                            float divX = fx + (float(c) / fiCols) * fw;
+                            float divX = fx + float(colCuts[c-1]) * fw;
                             p.drawLine(QPointF(divX, fy), QPointF(divX, fy + fh));
                         }
                         for (int r = 1; r < fiRows; ++r) {
-                            float divY = fy + (float(r) / fiRows) * fh;
+                            float divY = fy + float(rowCuts[r-1]) * fh;
                             p.drawLine(QPointF(fx, divY), QPointF(fx + fw, divY));
                         }
                     }
@@ -135,12 +139,31 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
                     p.setFont(makeNodeFont(6.8f, QFont::Bold));
                     QFontMetrics fmB(p.font());
                     int bW = fmB.horizontalAdvance(badgeTxt) + 8;
-                    QRectF badge(fx + 3, fy + 3, bW, 14);
+                    QRectF badge(fx + 3, isSel?fy+fh-17:fy+3, bW, 14);
                     p.setPen(Qt::NoPen);
                     p.setBrush(isSel ? UI::Theme::color(0, 229, 255) : UI::Theme::color(30, 41, 59, 220));
                     p.drawRoundedRect(badge, 2.5, 2.5);
                     p.setPen(isSel ? UI::Theme::color(15, 23, 42) : UI::Theme::color(241, 245, 249));
                     p.drawText(badge, Qt::AlignCenter, badgeTxt);
+                }
+                if(selIdx>=0 && selIdx<int(frameItems.size())) {
+                    const Canvas::ImageInputPreviewGeometry preview(node,imgFile.size());
+                    for(int i=0;i<5;++i) {
+                        const auto rect=preview.frameTool(frameItems[selIdx].rect,i);
+                        state.button(rect,{},300+i);
+                        p.setPen(QPen(i==0 && node.getHoveredEditorControl()==300?QColor("#ef4444"):UI::Theme::primary(),1.6,Qt::SolidLine,Qt::RoundCap));
+                        const auto center=rect.center();
+                        if(i==0) {
+                            p.drawLine(center+QPointF(-4,-4),center+QPointF(4,4));
+                            p.drawLine(center+QPointF(-4,4),center+QPointF(4,-4));
+                        } else {
+                            const auto sign=center+QPointF(-4,0);
+                            p.drawLine(sign+QPointF(-3,0),sign+QPointF(3,0));
+                            if(i%2==0)p.drawLine(sign+QPointF(0,-3),sign+QPointF(0,3));
+                            p.setFont(makeNodeFont(6.5f,QFont::Bold));
+                            p.drawText(rect.adjusted(12,0,0,0),Qt::AlignCenter,i<=2?"X":"Y");
+                        }
+                    }
                 }
             } else if (curMode == 3 || curMode == 1) {
                 // Multiple Grid or Single Crop Overlay
@@ -184,9 +207,18 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
                     for (const auto &[cell, label] : cells) {
                         Q_UNUSED(label);
                         bool isCellSelected = !hasCellFilter || node.isGridCellSelected(cellIdx - 1);
-                        const QRectF screenCell(tr.x() + cell.x() * tr.width(),
+                        const QRectF rawCell(tr.x() + cell.x() * tr.width(),
                                                 tr.y() + cell.y() * tr.height(), cell.width() * tr.width(),
                                                 cell.height() * tr.height());
+                        const auto pixels=Canvas::gridSlicePixels(node,cell,imgFile.size());
+                        if(pixels.isEmpty())continue;
+                        const QRectF screenCell(tr.x()+double(pixels.x())/imgFile.width()*tr.width(),
+                            tr.y()+double(pixels.y())/imgFile.height()*tr.height(),
+                            double(pixels.width())/imgFile.width()*tr.width(),double(pixels.height())/imgFile.height()*tr.height());
+                        if(node.isBorderThicknessEnabled()) {
+                            QPainterPath gap;gap.setFillRule(Qt::OddEvenFill);gap.addRect(rawCell);gap.addRect(screenCell);
+                            p.fillPath(gap,UI::Theme::color(8,14,24,210));
+                        }
 
                         if (isCellSelected) {
                             p.setBrush(Qt::NoBrush);

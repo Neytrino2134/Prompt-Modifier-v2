@@ -177,10 +177,15 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     update();
                 }
             } else if (node->getKind() == Canvas::NodeKind::ImageInput) {
-                const int control = (node->isCollapsed() || Canvas::NodePresentation::simple())
+                int control = (node->isCollapsed() || Canvas::NodePresentation::simple())
                                         ? -1
                                         : Canvas::ImageInputLayout(*node).controlAt(
                                               QPointF(localX, localY), node->getImageInputMode());
+                if(control<0 && !node->isCollapsed() && !Canvas::NodePresentation::simple()) {
+                    QImageReader reader(QString::fromStdString(node->getImagePathA()));
+                    const int tool=Canvas::ImageInputPreviewGeometry(*node,reader.size()).frameToolAt({localX,localY});
+                    if(tool>=0)control=300+tool;
+                }
                 if (node->getHoveredEditorControl() != control) {
                     node->setHoveredEditorControl(control);
                     update();
@@ -396,6 +401,22 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             }
         } else if (textHover->getKind() == Canvas::NodeKind::ImageInput) {
             const int control = textHover->getHoveredEditorControl();
+            if(control>=300 && control<305) {
+                const auto frames=textHover->getFrameItems();const int index=textHover->getSelectedFrameIndex();
+                if(index>=0 && index<int(frames.size())) {
+                    QImageReader reader(QString::fromStdString(textHover->getImagePathA()));
+                    const Canvas::ImageInputPreviewGeometry preview(*textHover,reader.size());
+                    const auto rect=preview.frameTool(frames[index].rect,control-300);
+                    const auto bounds=textHover->getBounds();
+                    const char* captions[]={"Удалить рамку (Delete)","Уменьшить число столбцов","Добавить столбец","Уменьшить число строк","Добавить строку"};
+                    StyledTooltip::showTooltip(QString::fromUtf8(captions[control-300]),
+                        globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::Top);
+                }
+            } else if(control==Canvas::ImageInputLayout::OpenZipFolder) {
+                const auto rect=Canvas::ImageInputLayout(*textHover).btnZipFolder();const auto bounds=textHover->getBounds();
+                StyledTooltip::showTooltip("Открыть папку с ZIP-архивом",
+                    globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::Top);
+            }
             if (control >= Canvas::ImageInputLayout::TabSingle &&
                 control <= Canvas::ImageInputLayout::TabBatch) {
                 static const QStringList titles{"Original", "Single Crop", "Multiple Frames", "Multiple Grid",

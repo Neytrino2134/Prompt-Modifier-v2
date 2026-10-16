@@ -3,6 +3,7 @@
 #include "services/ImageDrop.h"
 #include <QThreadPool>
 #include <QPointer>
+#include <QDesktopServices>
 namespace UI {
 void CanvasWidget::scheduleImageInputPreview(const std::shared_ptr<Canvas::NodeEntity> &node) {
     if (!node || node->getImageInputMode() < 1 || node->getImageInputMode() > 3 ||
@@ -117,7 +118,7 @@ void CanvasWidget::prepareImageInputAssets(const std::shared_ptr<Canvas::NodeEnt
             if (zip.isEmpty())
                 result.error = "Cannot create ZIP output path.";
             else
-                result.error = Services::exportFramesZip(result.frames, zip).error;
+                result.error = Services::exportFramesZip(result.frames, zip,QString::fromStdString(config->getAssetName())).error;
         }
         if (!guard)
             return;
@@ -131,6 +132,7 @@ void CanvasWidget::prepareImageInputAssets(const std::shared_ptr<Canvas::NodeEnt
                     origin->getProperty("input_token", "") != token)
                     return;
                 origin->setGenerating(false);
+                if(action==1 && result.error.isEmpty())origin->setProperty("input_export_zip",zip.toStdString());
                 if (origin->getProperty("input_revision", "0") != revision) {
                     origin->markDirty();
                     guard->update();
@@ -296,6 +298,11 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
     }
     if (c == L::AssetNameField) {
         startInNodeTextEdit(n, "asset_name", pt);
+        return true;
+    }
+    if(c==L::OpenZipFolder) {
+        const auto path=QString::fromStdString(n->getProperty("input_export_zip",""));
+        if(QFileInfo::exists(path))QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
         return true;
     }
     if (c == L::ProcessImages || c == L::ProcessBatchOutput || c == L::DownloadZip || c == L::SendToNote) {

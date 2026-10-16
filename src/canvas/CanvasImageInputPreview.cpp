@@ -29,6 +29,12 @@ bool CanvasWidget::handleImageInputPreviewPress(const std::shared_ptr<Canvas::No
         return true;
     };
     const auto hit = preview.hit(point);
+    if(hit.handle>=300) {
+        const int tool=hit.handle-300;
+        const auto rect=tool==0?layout.frameAction(2):layout.frameGridControl((tool-1)*2);
+        const auto center=rect.center();
+        return handleImageInputSettingsPress(node,float(center.x()),float(center.y()),event,world);
+    }
     if (hit.handle >= 0) {
         if (hit.frame >= 0 && node->getSelectedFrameIndex() != hit.frame) {
             node->setSelectedFrameIndex(hit.frame);

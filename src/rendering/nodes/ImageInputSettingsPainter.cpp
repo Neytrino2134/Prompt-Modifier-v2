@@ -33,8 +33,6 @@ void paintImageInputSettings(const ImageInputPaintContext &s) {
                      Canvas::ImageInputLayout::PresetBase + i,
                      rows == n.getGridRows() && cols == n.getGridCols());
         }
-        s.button(l.gridModeToggle(), "Move dividers", Canvas::ImageInputLayout::GridSubModeToggle,
-                 n.isCustomDividersEnabled());
         s.button(l.toggleBorderThickness(), "Gutter", Canvas::ImageInputLayout::ToggleBorderThick,
                  n.isBorderThicknessEnabled());
         s.button(l.borderControl(0), "-", Canvas::ImageInputLayout::BorderMinus);
@@ -42,7 +40,7 @@ void paintImageInputSettings(const ImageInputPaintContext &s) {
         p.setPen(UI::Theme::color(223, 239, 249));
         p.setFont(makeNodeFont(8, QFont::DemiBold));
         p.drawText(l.borderControl(1), Qt::AlignCenter,
-                   QString::fromStdString(n.getImageInputSetting("grid_border_width", "2")));
+                   QString::fromStdString(n.getImageInputSetting("grid_border_width", "2"))+" px");
     } else if (l.effectiveMode == 2) {
         const QStringList actions{"+ Frame", "Duplicate", "Delete", "Clear"};
         for (int i = 0; i < 4; ++i)
