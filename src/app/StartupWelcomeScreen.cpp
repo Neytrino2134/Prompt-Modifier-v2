@@ -97,9 +97,12 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
     flow->setStyleSheet("color:#36d8f5;font-size:13px;font-weight:800;letter-spacing:5px;margin-top:4px;");
     root->addWidget(flow);
     auto *tagline = new QLabel("IMAGINE  •  CONNECT  •  ENHANCE  •  CREATE", this);
+    m_slogan=tagline;
+    tagline->setObjectName("welcomeSlogan");
     tagline->setAlignment(Qt::AlignCenter);
-    tagline->setStyleSheet("color:#91a6ba;font-size:11px;font-weight:700;letter-spacing:3px;margin:14px;");
-    root->addWidget(tagline);
+    tagline->setStyleSheet("color:#91a6ba;background:#0a2233;border:1px solid #176985;border-radius:10px;"
+                          "font-size:11px;font-weight:700;letter-spacing:3px;padding:10px 18px;margin:10px 0;");
+    root->addWidget(tagline,0,Qt::AlignHCenter);
 
     m_apiState = new QPushButton(this);
     m_apiState->setObjectName("welcomeApiState");
@@ -203,11 +206,12 @@ void StartupWelcomeScreen::paintEvent(QPaintEvent *) {
             p.drawPoint(x, y);
 
     const auto nodes = backgroundNodes();
+    const QRectF slogan=m_slogan?QRectF(m_slogan->geometry()).adjusted(0,10,0,-10):QRectF();
     const qreal phase = (m_clock.elapsed() % 7000) / 7000.0;
     for (int i = 0; i < nodes.size(); ++i) {
         const auto r = nodes[i];
         const bool hover = i == m_hoveredNode;
-        const QPointF target(width() / 2.0 + (i % 2 ? 175 : -175), height() * .49);
+        const QPointF target(i<3?slogan.left():slogan.right(),slogan.top()+slogan.height()*(i%3+1)/4.);
         const QPointF source = i < 3 ? QPointF(r.right(), r.center().y()) : QPointF(r.left(), r.center().y());
         QPainterPath path(source);
         const qreal bend = i < 3 ? 90 : -90;
@@ -218,8 +222,8 @@ void StartupWelcomeScreen::paintEvent(QPaintEvent *) {
         p.setBrush(Qt::NoBrush);
         p.drawPath(path);
         {
-            p.setPen(QPen(QColor(83, 230, 255, 220), 5, Qt::SolidLine, Qt::RoundCap));
             const auto t = std::fmod(phase + i / qreal(nodes.size()), 1.0);
+            p.setPen(QPen(QColor(83, 230, 255,int(220*std::sin(3.141592653589793*t))),5,Qt::SolidLine,Qt::RoundCap));
             p.drawPoint(path.pointAtPercent(path.percentAtLength(path.length() * t)));
         }
         if (hover) {

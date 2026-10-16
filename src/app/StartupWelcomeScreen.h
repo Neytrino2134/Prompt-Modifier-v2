@@ -4,6 +4,7 @@
 #include <QElapsedTimer>
 #include <QPushButton>
 #include <QTimer>
+class QLabel;
 
 namespace UI {
 
@@ -39,6 +40,7 @@ private:
     QTimer m_animation;
     QElapsedTimer m_clock;
     QPushButton *m_apiState{nullptr};
+    QLabel *m_slogan{nullptr};
 };
 
 } // namespace UI

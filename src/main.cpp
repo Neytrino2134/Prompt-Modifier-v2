@@ -1,5 +1,6 @@
 #include "app/Application.h"
 #include "app/StartupSplash.h"
+#include "app/StartupSplashHost.h"
 #include "debug/IdleCpuProfiler.h"
 #include "canvas/CanvasWidget.h"
 #include <QSettings>
@@ -52,6 +53,8 @@ int main(int argc, char *argv[]) {
     appIcon.addFile(":/icons/icon.png");
     appIcon.addFile(":/icons/icon.ico");
     app.setWindowIcon(appIcon);
+    const int splashHelper=app.arguments().indexOf("--startup-splash-helper");
+    if(splashHelper>=0)return UI::runStartupSplash(app,app.arguments().value(splashHelper+1));
     if(!profileOutput.isEmpty()) {
         QSettings profileSettings(QSettings::defaultFormat(),QSettings::UserScope,"PromptModifier2","PromptModifierApp");
         profileSettings.setValue("autosave_interval_minutes",60);
@@ -88,36 +91,15 @@ int main(int argc, char *argv[]) {
             });
         return true;
     };
-    std::unique_ptr<UI::StartupSplash> splash;
+    UI::StartupSplashHost splash;
     if (smoke)
         initialize(true);
     else {
-        // The splash is briefly the only top-level window. Keep the event loop
-        // alive across the splash -> hidden workspace -> welcome hand-off.
         app.setQuitOnLastWindowClosed(false);
-        splash = std::make_unique<UI::StartupSplash>();
-        splash->show();
-        // Paint feedback before font registration and native workspace construction.
-        app.processEvents(QEventLoop::ExcludeUserInputEvents);
-        // Let the deliberately stepped preflight sequence remain visible before
-        // synchronous native window construction temporarily occupies the UI thread.
-        QTimer::singleShot(1980, &app, [&splash, initialize] {
-            if (!initialize(false)) {
-                splash->close();
-                splash.reset();
-                return;
-            }
-            splash->markReady();
-            const int remaining = splash->remainingMinimumTime();
-            QTimer::singleShot(remaining, qApp, [&splash] {
-                splash->markReady();
-                splash->update();
-                qApp->processEvents(QEventLoop::ExcludeUserInputEvents);
-                splash->close();
-                splash.reset();
-                if (auto *application = qobject_cast<App::Application *>(qApp))
-                    application->showStartupWelcome();
-            });
+        splash.start([&app]{app.showStartupWelcome();});
+        QTimer::singleShot(0,&app,[&splash,initialize] {
+            if(!initialize(false)){splash.cancel();return;}
+            splash.markReady();
         });
     }
     return app.exec();

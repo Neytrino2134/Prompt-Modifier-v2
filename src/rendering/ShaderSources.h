@@ -51,10 +51,8 @@ float4 PS_Main(PS_INPUT input) : SV_TARGET
         float2 localPosition = (input.uv - 0.5f) * g_QuadSize;
         float2 halfSize = g_QuadSize * 0.5f - g_QuadPadding.y;
         float distance;
-        if (g_ImageZoom < -1.5f)
-            distance = length(localPosition) - min(halfSize.x, halfSize.y);
-        else {
-            float radius = min(g_QuadPadding.x, min(halfSize.x, halfSize.y));
+        {
+            float radius = min(g_ImageZoom < -1.5f ? 16.0f : g_QuadPadding.x, min(halfSize.x, halfSize.y));
             float2 q = abs(localPosition) - halfSize + radius;
             distance = length(max(q, 0.0f)) + min(max(q.x, q.y), 0.0f) - radius;
         }

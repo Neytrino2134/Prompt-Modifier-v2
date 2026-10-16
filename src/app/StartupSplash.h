@@ -8,6 +8,7 @@
 #include <QTimer>
 #include <QWidget>
 #include <algorithm>
+#include <cmath>
 
 namespace UI {
 class StartupSplash final : public QWidget {
@@ -27,25 +28,9 @@ public:
     }
 
     static qreal progressForElapsed(qint64 elapsed, bool ready) {
-        struct Step { int time; int progress; };
-        static constexpr Step steps[]{{0, 3}, {120, 9}, {260, 9}, {390, 21}, {610, 24},
-                                      {790, 42}, {980, 42}, {1130, 57}, {1390, 61}, {1570, 78},
-                                      {1790, 78}, {1960, 91}, {minimumDurationMs, 96}};
-        qreal progress = steps[0].progress;
-        for (size_t i = 1; i < std::size(steps); ++i) {
-            const auto &from = steps[i - 1];
-            const auto &to = steps[i];
-            if (elapsed <= to.time) {
-                const qreal t = std::clamp(qreal(elapsed - from.time) / (to.time - from.time), 0.0, 1.0);
-                const qreal eased = t * t * (3 - 2 * t);
-                progress = from.progress + (to.progress - from.progress) * eased;
-                break;
-            }
-            progress = to.progress;
-        }
-        return ready && elapsed >= minimumDurationMs ? 100 : progress;
+        if(ready && elapsed>=minimumDurationMs)return 100;
+        return 3.+94.*(1.-std::exp(-std::max<qint64>(0,elapsed)/750.));
     }
-
     static QString phaseForProgress(int progress) {
         if (progress < 18) return "Scanning node registry";
         if (progress < 38) return "Recalculating workspace functions";
@@ -92,17 +77,27 @@ protected:
             const qreal t = std::clamp((m_clock.elapsed() - m_readyAt) / 250.0, 0.0, 1.0);
             progress = m_readyProgress + (100 - m_readyProgress) * t * t * (3 - 2 * t);
         }
-        const qreal pulse = (m_clock.elapsed() % 4200) / 4200.0;
-        QPainterPath wire;
-        wire.moveTo(55, 258);
-        wire.cubicTo(150, 228, 190, 292, 282, 258);
-        wire.cubicTo(365, 228, 438, 292, 645, 242);
+        const double seconds=m_clock.nsecsElapsed()/1.e9;
+        constexpr double pi=3.141592653589793;
+        const double amplitudes[]{27,18,11};
+        const double baselines[]{246,262,278};
+        const double speeds[]{.55,.42,.32};
+        const QColor colors[]{QColor(0,189,226,145),QColor(49,117,201,105),QColor(120,220,255,65)};
         p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(QColor(0, 189, 226, 65), 2));
-        p.drawPath(wire);
-        p.setPen(QPen(QColor(60, 220, 255, 210), 5, Qt::SolidLine, Qt::RoundCap));
-        p.drawPoint(wire.pointAtPercent(wire.percentAtLength(wire.length() * pulse)));
-
+        for(int layer=0;layer<3;++layer) {
+            const auto point=[&](double x) {
+                return QPointF(x,baselines[layer]+amplitudes[layer]*std::sin(
+                    (x-55)/590.*4*pi-seconds*speeds[layer]+layer*pi/2));
+            };
+            QPainterPath wave(point(55));
+            for(double x=56;x<645;x+=1.5)wave.lineTo(point(x));
+            wave.lineTo(point(645));
+            p.setPen(QPen(colors[layer],1.6-layer*.3));p.drawPath(wave);
+            const double phase=std::fmod(seconds/(4.2+layer*.6)+layer*.27,1.);
+            p.setPen(QPen(QColor(90,225,255,int(210*std::sin(pi*phase))),4-layer*.5,
+                          Qt::SolidLine,Qt::RoundCap));
+            p.drawPoint(point(55+590*phase));
+        }
         QFont font("Segoe UI");
         font.setPixelSize(12);
         font.setLetterSpacing(QFont::AbsoluteSpacing, 4);
