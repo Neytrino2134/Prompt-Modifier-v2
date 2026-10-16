@@ -1,3 +1,4 @@
+#include "NoteLayout.h"
 #include "app/ShortcutRegistry.h"
 #include "CanvasWidgetSupport.h"
 #include "ImageInputLayout.h"
@@ -57,6 +58,14 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
     const auto inputWorld = m_camera.screenToWorld(screenX, screenY, w, h);
     const auto inputNode =
         std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(inputWorld.x, inputWorld.y));
+    if(inputNode&&inputNode->getKind()==Canvas::NodeKind::Note&&!inputNode->isCollapsed()&&!Canvas::NodePresentation::simple()&&!(event->modifiers()&Qt::ControlModifier)) {
+        const Canvas::NoteLayout l(*inputNode);
+        if(l.reference&&l.gallery().contains(QPointF(inputWorld.x-inputNode->getBounds().x,inputWorld.y-inputNode->getBounds().y))) {
+            finishInNodeTextEdit();
+            inputNode->setProperty("note_page",std::to_string(std::clamp(l.offset+(delta>0?-l.columns:l.columns),0,l.maxOffset())));
+            inputNode->markDirty();update();event->accept();return;
+        }
+    }
     if(inputNode&&inputNode->getKind()==Canvas::NodeKind::DataReader&&!inputNode->isCollapsed()) {
         const Canvas::DataReaderLayout layout(*inputNode);
         const QPointF point(inputWorld.x-inputNode->getBounds().x,inputWorld.y-inputNode->getBounds().y);

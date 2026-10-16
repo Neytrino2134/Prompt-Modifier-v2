@@ -58,6 +58,7 @@ NoteNodeState NoteNodeState::fromJson(const QJsonObject &obj) {
             QJsonObject r = val.toObject();
             NoteReferenceItem item;
             item.id = r["id"].toString().toStdString();
+            if(item.id.empty())item.id="reference-"+std::to_string(state.references.size());
             item.image = r["image"].toString().toStdString();
             item.caption = r["caption"].toString().toStdString();
             state.references.push_back(item);

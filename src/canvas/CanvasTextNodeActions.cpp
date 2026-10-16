@@ -1,3 +1,7 @@
+#include "NoteLayout.h"
+#include "app/Localization.h"
+#include <QColorDialog>
+#include <QThreadPool>
 #include "CanvasWidgetSupport.h"
 #include "TextInputLayout.h"
 #include "../app/PromptLibraryPanel.h"
@@ -6,140 +10,51 @@
 
 namespace UI {
 
-void CanvasWidget::handleNoteMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
-                                        float localY) {
-    if (!node || node->isCollapsed())
-        return;
-    auto state = Core::Text::NoteNodeState::fromNode(*node);
-    float nw = node->getBounds().width;
-    float contentW = nw - 20.0f;
-    float contentY = node->getHeaderHeight() + 6.0f;
-
-    // 1. Top Tabs
-    float tabY = contentY;
-    float tabH = 26.0f;
-    float tabW = (contentW - 6.0f) * 0.5f;
-    QRectF noteTabRect(10.0f, tabY, tabW, tabH);
-    QRectF refTabRect(noteTabRect.right() + 6.0f, tabY, tabW, tabH);
-
-    if (noteTabRect.contains(localX, localY)) {
-        state.activeTab = "note";
-        state.saveToNode(*node);
-        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-        update();
-        return;
+void CanvasWidget::appendNoteImages(const std::shared_ptr<Canvas::NodeEntity>& node,const QStringList& paths) {
+    if(!node||m_scene.getEntity(node->getId())!=node)return;
+    finishInNodeTextEdit();auto state=Core::Text::NoteNodeState::fromNode(*node);
+    for(const auto& path:paths)if(QFileInfo::exists(path))state.references.push_back({QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString(),path.toStdString(),{}});
+    state.activeTab="reference";state.saveToNode(*node);
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();
+}
+void CanvasWidget::handleNoteMousePress(const std::shared_ptr<Canvas::NodeEntity>& node,float localX,float localY) {
+    if(!node||node->isCollapsed())return;
+    const QPointF point(localX,localY);
+    auto state=Core::Text::NoteNodeState::fromNode(*node);const Canvas::NoteLayout l(*node,state);int c=l.hit(point);
+    auto save=[&]{state.saveToNode(*node);m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();};
+    if(c==0||c==1){finishInNodeTextEdit();state.activeTab=c?"reference":"note";save();return;}
+    if(c==2){showPromptCatalogMenu(node,mapFromGlobal(QCursor::pos()));return;}
+    if(c>=3&&c<=10) {
+        if(c==3)state.style.fontSize=std::max(10,state.style.fontSize-2);
+        if(c==4)state.style.fontSize=std::min(72,state.style.fontSize+2);
+        if(c==5)state.style.isBold=!state.style.isBold;
+        if(c==6)state.style.isItalic=!state.style.isItalic;
+        if(c>=7&&c<=9)state.style.textAlign=c==7?"left":c==8?"center":"right";
+        if(c==10){const auto color=QColorDialog::getColor(QColor(QString::fromStdString(state.style.color)),this,I18n::text("Text color"));if(color.isValid())state.style.color=color.name().toStdString();}
+        save();return;
     }
-
-    if (refTabRect.contains(localX, localY)) {
-        state.activeTab = "reference";
-        state.saveToNode(*node);
-        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-        update();
-        return;
+    if(c==12){const auto paths=QFileDialog::getOpenFileNames(this,I18n::text("Add images"),Services::StoragePaths::directory(Services::StoragePaths::Category::Images),"Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff)");appendNoteImages(node,paths);return;}
+    if(c==13||c==14){finishInNodeTextEdit();node->setProperty("note_page",std::to_string(std::clamp(l.offset+(c==13?-1:1)*l.capacity(),0,l.maxOffset())));node->markDirty();update();return;}
+    if(c==11) {
+        if(state.references.empty()||node->getProperty("note_zip_busy","0")=="1")return;
+        QVector<Services::ExportFrame> frames;for(int i=0;i<int(state.references.size());++i)frames.push_back({i+1,QString::fromStdString(state.references[i].image)});
+        const auto path=Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Zip,"note_references.zip");
+        if(path.isEmpty())return;node->setProperty("note_zip_busy","1");QPointer<CanvasWidget> guard(this);std::weak_ptr<Canvas::NodeEntity> weak=node;
+        QThreadPool::globalInstance()->start([guard,weak,frames,path]{const auto result=Services::exportFramesZip(frames,path,"reference");
+            if(guard)QMetaObject::invokeMethod(guard,[guard,weak,result,path]{if(!guard)return;if(auto node=weak.lock())node->setProperty("note_zip_busy","0");emit guard->statusMessageChanged(result.error.isEmpty()?I18n::text("Saved ZIP: ")+path:result.error);guard->update();},Qt::QueuedConnection);
+        });return;
     }
-
-    if (state.activeTab != "reference") {
-        // 2. Library Dropdown Button
-        float libY = tabY + tabH + 4.0f;
-        float libH = 24.0f;
-        QRectF libRect(10.0f, libY, contentW, libH);
-        if (libRect.contains(localX, localY)) {
-            showLibraryDropdownMenu(node, mapFromGlobal(QCursor::pos()));
-            return;
-        }
-
-        // 3. Formatting Toolbar
-        float fmtY = libY + libH + 4.0f;
-        float fmtH = 24.0f;
-        QRectF fmtRect(10.0f, fmtY, contentW, fmtH);
-        if (fmtRect.contains(localX, localY)) {
-            // (a) Font Size: [- 14 +]
-            float curFmtX = 14.0f;
-            QRectF decBtn(curFmtX, fmtY + 3.0f, 16.0f, 18.0f);
-            curFmtX += 18.0f;
-            QRectF szLbl(curFmtX, fmtY + 3.0f, 20.0f, 18.0f);
-            curFmtX += 22.0f;
-            QRectF incBtn(curFmtX, fmtY + 3.0f, 16.0f, 18.0f);
-
-            if (decBtn.contains(localX, localY)) {
-                state.style.fontSize = std::max(10, state.style.fontSize - 2);
-                state.saveToNode(*node);
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-                update();
-                return;
-            }
-            if (incBtn.contains(localX, localY)) {
-                state.style.fontSize = std::min(72, state.style.fontSize + 2);
-                state.saveToNode(*node);
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-                update();
-                return;
-            }
-
-            // (b) Bold [B] & Italic [I]
-            curFmtX += 25.0f;
-            QRectF boldBtn(curFmtX, fmtY + 3.0f, 18.0f, 18.0f);
-            curFmtX += 21.0f;
-            QRectF italicBtn(curFmtX, fmtY + 3.0f, 18.0f, 18.0f);
-
-            if (boldBtn.contains(localX, localY)) {
-                state.style.isBold = !state.style.isBold;
-                state.saveToNode(*node);
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-                update();
-                return;
-            }
-            if (italicBtn.contains(localX, localY)) {
-                state.style.isItalic = !state.style.isItalic;
-                state.saveToNode(*node);
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-                update();
-                return;
-            }
-
-            // (c) Alignment: [L] [C] [R]
-            curFmtX += 27.0f;
-            const char *aligns[] = {"left", "center", "right"};
-            for (int a = 0; a < 3; ++a) {
-                QRectF alBtn(curFmtX, fmtY + 3.0f, 17.0f, 18.0f);
-                if (alBtn.contains(localX, localY)) {
-                    state.style.textAlign = aligns[a];
-                    state.saveToNode(*node);
-                    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-                    update();
-                    return;
-                }
-                curFmtX += 19.0f;
-            }
-
-            // (d) Color Swatches (9 dots)
-            curFmtX += 8.0f;
-            static const std::vector<const char *> noteColors = {"#ffffff", "#9ca3af", "#ef4444",
-                                                                 "#f97316", "#facc15", "#22d3ee",
-                                                                 "#3b82f6", "#a855f7", "#10b981"};
-            for (size_t c = 0; c < noteColors.size() && curFmtX + 12.0f <= fmtRect.right() - 2.0f; ++c) {
-                QRectF dotR(curFmtX, fmtY + 6.0f, 11.0f, 11.0f);
-                if (dotR.contains(localX, localY)) {
-                    state.style.color = noteColors[c];
-                    state.saveToNode(*node);
-                    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
-                    update();
-                    return;
-                }
-                curFmtX += 14.0f;
-            }
-            return;
-        }
-
-        // 4. Hit test text field
-        auto fields = Canvas::NodeLayout::getTextFields(*node);
-        for (const auto &f : fields) {
-            if (f.fieldKey == "content" && f.bounds.contains(localX, localY)) {
-                startInNodeTextEdit(node, "content", QPointF(localX, localY));
-                return;
-            }
-        }
+    if(c>=1000) {
+        int index=(c-1000)/10,action=(c-1000)%10;if(index>=int(state.references.size()))return;
+        const auto item=state.references[index];
+        if(action==1){finishInNodeTextEdit();state.references.erase(state.references.begin()+index);save();return;}
+        if(action==2){const auto path=QString::fromStdString(item.image);QPointer<CanvasWidget> guard(this);
+            QThreadPool::globalInstance()->start([guard,path]{const QImage image(path);if(guard)QMetaObject::invokeMethod(guard,[guard,image,path]{if(!guard)return;auto* mime=new QMimeData;mime->setUrls({QUrl::fromLocalFile(path)});if(!image.isNull())mime->setImageData(image);QApplication::clipboard()->setMimeData(mime);},Qt::QueuedConnection);});return;}
+        if(action==3){bool ok=false;int target=QInputDialog::getInt(this,I18n::text("Image order"),I18n::text("Position"),index+1,1,int(state.references.size()),1,&ok);if(ok){state.references.erase(state.references.begin()+index);state.references.insert(state.references.begin()+target-1,item);save();}return;}
+        if(action==4){startInNodeTextEdit(node,"note_caption_"+item.id,point);return;}
+        if(action==0){setProperty("noteDragNode",QVariant::fromValue(qulonglong(node->getId())));setProperty("noteDragReference",QString::fromStdString(item.id));setProperty("noteDragStart",mapFromGlobal(QCursor::pos()));return;}
     }
+    if(auto field=Canvas::NodeLayout::hitTestTextField(*node,point))startInNodeTextEdit(node,field->fieldKey,point);
 }
 
 bool CanvasWidget::handleTextInputBodyPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode, float localX,

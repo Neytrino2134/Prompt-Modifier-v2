@@ -11,6 +11,17 @@
 namespace UI {
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
+    if(event->button()==Qt::LeftButton&&property("noteDragNode").toULongLong()) {
+        const auto id=property("noteDragNode").toULongLong();const auto ref=property("noteDragReference").toString();
+        setProperty("noteDragNode",QVariant());setProperty("noteDragReference",QVariant());
+        auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(id));
+        if(node) {
+            const auto state=Core::Text::NoteNodeState::fromNode(*node);QStringList paths;int selected=-1;
+            for(const auto& item:state.references){if(QString::fromStdString(item.id)==ref)selected=paths.size();paths<<QString::fromStdString(item.image);}
+            if(selected>=0){ImageViewerModal viewer(paths,selected,this);viewer.exec();}
+        }
+        event->accept();return;
+    }
     if (event->button() == Qt::LeftButton && property("inputLowerResizeNode").toULongLong()) {
         setProperty("inputLowerResizeNode", QVariant());
         update();

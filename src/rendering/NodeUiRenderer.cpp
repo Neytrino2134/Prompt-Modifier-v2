@@ -7,6 +7,7 @@
 #include "nodes/NodePainters.h"
 #include "nodes/NodePaintPrimitives.h"
 #include "canvas/NodeLayout.h"
+#include "services/PreviewImageCache.h"
 #include "canvas/CanvasTextController.h"
 #include <QPainter>
 #include <QGuiApplication>
@@ -89,6 +90,7 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
     mix(size_t(UI::Theme::revision));
     mix(size_t(UI::I18n::Controller::instance().revision()));
     mix(size_t(Canvas::NodePresentation::revision));
+    if(node->getKind()==Canvas::NodeKind::Note)mix(Services::PreviewImageCache::instance().asyncRevision());
     mix(size_t(qHash(QGuiApplication::font().key())));
     mix(Canvas::NodePresentation::simple());
     if(Canvas::NodePresentation::simple() || Canvas::NodePresentation::adaptiveFields || Canvas::NodePresentation::adaptiveTitles)

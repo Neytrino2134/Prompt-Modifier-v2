@@ -21,7 +21,11 @@ CanvasTextController::~CanvasTextController() {
 
 QString CanvasTextController::fieldText(const NodeEntity& node, const std::string& fieldKey) {
     QString initialText;
-    if (fieldKey == "instructions") {
+    if (node.getKind()==NodeKind::Note && fieldKey.starts_with("note_caption_")) {
+        const auto state=Core::Text::NoteNodeState::fromNode(node);
+        for(const auto& ref:state.references)if(fieldKey=="note_caption_"+ref.id)return QString::fromStdString(ref.caption);
+        return {};
+    } else if (fieldKey == "instructions") {
         if (node.getKind() == NodeKind::PromptProcessor) {
             auto state = Core::Text::PromptProcessorNodeState::fromNode(node);
             initialText = QString::fromStdString(state.prompt);

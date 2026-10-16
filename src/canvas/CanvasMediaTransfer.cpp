@@ -1,5 +1,6 @@
 #include "CanvasWidgetSupport.h"
 #include "services/ImageDrop.h"
+#include "NoteLayout.h"
 
 namespace UI {
 
@@ -65,6 +66,23 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
 
         auto hitEnt = m_scene.hitTest(dropWorld.x, dropWorld.y);
         auto hitNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEnt);
+
+        if(hitNode&&hitNode->getKind()==Canvas::NodeKind::Note) {
+            const auto payload=QJsonDocument::fromJson(mimeData->data("application/x-promptmodifier-note-reference")).object();
+            if(event->source()==this&&payload["document"].toString()==m_documentId&&payload["node"].toString()==QString::number(hitNode->getId())) {
+                finishInNodeTextEdit();auto state=Core::Text::NoteNodeState::fromNode(*hitNode);
+                auto source=std::find_if(state.references.begin(),state.references.end(),[&](const auto& item){return QString::fromStdString(item.id)==payload["reference"].toString();});
+                if(source!=state.references.end()) {
+                    const Canvas::NoteLayout l(*hitNode,state);const QPointF point(dropWorld.x-hitNode->getBounds().x,dropWorld.y-hitNode->getBounds().y);
+                    int target=int(state.references.size())-1;
+                    for(int i=l.offset;i<l.count&&i<l.offset+l.capacity();++i)if(l.card(i).contains(point)){target=i;break;}
+                    const auto item=*source;state.references.erase(source);state.references.insert(state.references.begin()+std::clamp(target,0,int(state.references.size())),item);
+                    state.saveToNode(*hitNode);m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();
+                }
+                event->setDropAction(Qt::MoveAction);event->accept();return;
+            }
+            appendNoteImages(hitNode,files);event->setDropAction(Qt::CopyAction);event->accept();return;
+        }
 
         if (hitNode && hitNode->getKind()==Canvas::NodeKind::ImageInput) {
             appendImageInputFiles(hitNode,files);

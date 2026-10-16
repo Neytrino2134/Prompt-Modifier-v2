@@ -1,4 +1,5 @@
 #include "TextInputLayout.h"
+#include "NoteLayout.h"
 #include "ImageEditorLayout.h"
 #include "ImageOutputLayout.h"
 #include "ImageInputLayout.h"
@@ -151,6 +152,10 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             float nw = node->getBounds().width;
             float hdrH = node->getHeaderHeight();
 
+            if(node->getKind()==Canvas::NodeKind::Note) {
+                const int control=(node->isCollapsed()||Canvas::NodePresentation::simple())?-1:Canvas::NoteLayout(*node).hit({localX,localY});
+                if(node->getHoveredEditorControl()!=control){node->setHoveredEditorControl(control);update();}
+            }
             if (node->getKind() == Canvas::NodeKind::TextInput) {
                 const int control =
                     (node->isCollapsed() || Canvas::NodePresentation::simple()) ? -1 : Canvas::TextInputLayout(*node).hit(QPointF(localX, localY));
@@ -244,6 +249,9 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     const bool hasImage =
                         !node->isGenerating() && !path.empty() && QFile::exists(QString::fromStdString(path));
                     setCursor(Canvas::ImageOutputLayout(*node).cursorAt(QPointF(localX, localY), hasImage));
+                } else if(node->getKind()==Canvas::NodeKind::Note) {
+                    const int c=Canvas::NoteLayout(*node).hit({localX,localY});
+                    setCursor(c>=1000&&(c-1000)%10==4?Qt::IBeamCursor:c>=0?Qt::PointingHandCursor:Canvas::NodeLayout::hitTestTextField(*node,{localX,localY})?Qt::IBeamCursor:Qt::ArrowCursor);
                 } else if (node->getKind() == Canvas::NodeKind::DataReader) {
                     setCursor(Canvas::DataReaderLayout(*node).cursor({localX, localY}));
                 } else if (node->getKind() == Canvas::NodeKind::ImageInput) {
@@ -360,7 +368,13 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
 
     auto textHover = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
     if (textHover && textHover->getHoveredEditorControl() >= 0 && hitHeaderBtn < 0 && hitResizeId == 0) {
-        if (textHover->getKind() == Canvas::NodeKind::TextInput) {
+        if(textHover->getKind()==Canvas::NodeKind::Note) {
+            const int c=textHover->getHoveredEditorControl();
+            const QStringList names={"Note","References","Prompt Library","Decrease font size","Increase font size","Bold","Italic","Align left","Align center","Align right","Text color","Export ZIP","Add images","Previous page","Next page"};
+            QString caption=c<names.size()?names[c]:QString();
+            if(c>=1000){int a=(c-1000)%10;caption=a==0?"Open original / Drag to reorder or export":a==1?"Remove image":a==2?"Copy image":a==3?"Image order":"Caption";}
+            if(!caption.isEmpty())StyledTooltip::showTooltip(caption,QCursor::pos(),TooltipPlacement::AboveCursor);
+        } else if (textHover->getKind() == Canvas::NodeKind::TextInput) {
             const int control = textHover->getHoveredEditorControl();
             const Canvas::TextInputLayout layout(*textHover);
             const auto rect = (control == 0)   ? layout.library()

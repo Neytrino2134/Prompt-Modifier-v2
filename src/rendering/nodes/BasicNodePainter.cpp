@@ -1,3 +1,7 @@
+#include "canvas/NoteLayout.h"
+#include "app/VectorIcons.h"
+#include "services/PreviewImageCache.h"
+#include <QFileInfo>
 #include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "NodePainters.h"
@@ -33,207 +37,74 @@ void paintTextInput(const NodePaintContext& context) {
 }
 
 void paintNote(const NodePaintContext& context) {
-    auto& p = context.painter;
-    const auto& node = context.node;
-    const auto* textController = context.textController;
-    const float nw = context.width;
-    const float nh = context.height;
-    const float contentY = context.contentY;
-    const float contentW = context.contentWidth;
-
-    auto state = Core::Text::NoteNodeState::fromNode(node);
-
-    // Top tab bar (Note vs References) - Styled with Cyan #0891b2 when active
-    float tabY = contentY;
-    float tabH = 26.0f;
-    float tabW = (contentW - 6.0f) * 0.5f;
-
-    QRectF noteTabRect(10.0f, tabY, tabW, tabH);
-    QRectF refTabRect(noteTabRect.right() + 6.0f, tabY, tabW, tabH);
-
-    bool isNoteActive = (state.activeTab != "reference");
-
-    // 1. Note Tab button
-    p.setPen(Qt::NoPen);
-    p.setBrush(isNoteActive ? UI::Theme::color(8, 145, 178) : UI::Theme::color(30, 41, 59));
-    p.drawRoundedRect(noteTabRect, 4.0, 4.0);
-    p.setFont(makeNodeFont(8.0f, isNoteActive ? QFont::Bold : QFont::Normal));
-    p.setPen(isNoteActive ? Qt::white : UI::Theme::color(148, 163, 184));
-    p.drawText(noteTabRect, Qt::AlignCenter, UI::I18n::text("📝 Note"));
-
-    // 2. References Tab button
-    p.setPen(Qt::NoPen);
-    p.setBrush(!isNoteActive ? UI::Theme::color(8, 145, 178) : UI::Theme::color(30, 41, 59));
-    p.drawRoundedRect(refTabRect, 4.0, 4.0);
-    p.setFont(makeNodeFont(8.0f, !isNoteActive ? QFont::Bold : QFont::Normal));
-    p.setPen(!isNoteActive ? Qt::white : UI::Theme::color(148, 163, 184));
-    p.drawText(refTabRect, Qt::AlignCenter, UI::I18n::text(QString("🖼️ References (%1)").arg(state.references.size())));
-
-    if (isNoteActive) {
-        // (A) Library Dropdown Pill Bar
-        float libY = tabY + tabH + 4.0f;
-        float libH = 24.0f;
-        QRectF libRect(10.0f, libY, contentW, libH);
-        p.setPen(QPen(UI::Theme::color(47, 59, 82), 1.0));
-        p.setBrush(UI::Theme::color(29, 39, 56));
-        p.drawRoundedRect(libRect, 4.0, 4.0);
-
-        // Book icon
-        p.setPen(QPen(UI::Theme::color(56, 189, 248), 1.3));
-        p.drawRoundedRect(QRectF(16.0f, libY + 6.0f, 4.5f, 10.0f), 0.5, 0.5);
-        p.drawRoundedRect(QRectF(21.5f, libY + 6.0f, 4.5f, 10.0f), 0.5, 0.5);
-
-        p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
-        p.setPen(UI::Theme::color(241, 245, 249));
-        p.drawText(QRectF(30.0f, libY, contentW - 50.0f, libH), Qt::AlignVCenter | Qt::AlignLeft, UI::I18n::text("Library"));
-
-        // Chevron down
-        p.setPen(QPen(UI::Theme::color(148, 163, 184), 1.2));
-        float chevX = libRect.right() - 14.0f;
-        p.drawLine(QPointF(chevX - 3, libY + 10), QPointF(chevX, libY + 13));
-        p.drawLine(QPointF(chevX, libY + 13), QPointF(chevX + 3, libY + 10));
-
-        // (B) Formatting Toolbar: [- size +] | [B] [I] | [L] [C] [R] | 9 Color Swatches
-        float fmtY = libY + libH + 4.0f;
-        float fmtH = 24.0f;
-        QRectF fmtRect(10.0f, fmtY, contentW, fmtH);
-        p.setPen(QPen(UI::Theme::color(47, 59, 82), 1.0));
-        p.setBrush(UI::Theme::color(24, 32, 47));
-        p.drawRoundedRect(fmtRect, 4.0, 4.0);
-
-        // 1. Font Size Control: [- 14 +]
-        float curFmtX = 14.0f;
-        QRectF decBtn(curFmtX, fmtY + 3.0f, 16.0f, 18.0f);
-        p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
-        p.setBrush(UI::Theme::color(30, 41, 59));
-        p.drawRoundedRect(decBtn, 2.0, 2.0);
-        p.setPen(UI::Theme::color(203, 213, 225));
-        p.drawText(decBtn, Qt::AlignCenter, UI::I18n::text("-"));
-
-        curFmtX += 18.0f;
-        QRectF szLbl(curFmtX, fmtY + 3.0f, 20.0f, 18.0f);
-        p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
-        p.setPen(UI::Theme::color(226, 232, 240));
-        p.drawText(szLbl, Qt::AlignCenter, UI::I18n::text(QString::number(state.style.fontSize)));
-
-        curFmtX += 22.0f;
-        QRectF incBtn(curFmtX, fmtY + 3.0f, 16.0f, 18.0f);
-        p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
-        p.setBrush(UI::Theme::color(30, 41, 59));
-        p.drawRoundedRect(incBtn, 2.0, 2.0);
-        p.setPen(UI::Theme::color(203, 213, 225));
-        p.drawText(incBtn, Qt::AlignCenter, UI::I18n::text("+"));
-
-        // Separator
-        curFmtX += 20.0f;
-        p.setPen(UI::Theme::color(51, 65, 85));
-        p.drawLine(QPointF(curFmtX, fmtY + 4.0f), QPointF(curFmtX, fmtY + fmtH - 4.0f));
-        curFmtX += 5.0f;
-
-        // 2. Bold [B] & Italic [I]
-        QRectF boldBtn(curFmtX, fmtY + 3.0f, 18.0f, 18.0f);
-        p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
-        p.setBrush(state.style.isBold ? UI::Theme::color(226, 232, 240) : UI::Theme::color(30, 41, 59));
-        p.drawRoundedRect(boldBtn, 2.0, 2.0);
-        p.setFont(makeNodeFont(8.0f, QFont::Bold));
-        p.setPen(state.style.isBold ? UI::Theme::color(15, 23, 42) : UI::Theme::color(203, 213, 225));
-        p.drawText(boldBtn, Qt::AlignCenter, UI::I18n::text("B"));
-
-        curFmtX += 21.0f;
-        QRectF italicBtn(curFmtX, fmtY + 3.0f, 18.0f, 18.0f);
-        p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
-        p.setBrush(state.style.isItalic ? UI::Theme::color(226, 232, 240) : UI::Theme::color(30, 41, 59));
-        p.drawRoundedRect(italicBtn, 2.0, 2.0);
-        QFont itF = makeNodeFont(8.0f);
-        itF.setItalic(true);
-        p.setFont(itF);
-        p.setPen(state.style.isItalic ? UI::Theme::color(15, 23, 42) : UI::Theme::color(203, 213, 225));
-        p.drawText(italicBtn, Qt::AlignCenter, UI::I18n::text("I"));
-
-        // Separator
-        curFmtX += 22.0f;
-        p.setPen(UI::Theme::color(51, 65, 85));
-        p.drawLine(QPointF(curFmtX, fmtY + 4.0f), QPointF(curFmtX, fmtY + fmtH - 4.0f));
-        curFmtX += 5.0f;
-
-        // 3. Alignment: [L] [C] [R]
-        const char* aligns[] = {"left", "center", "right"};
-        const char* alignGlyphs[] = {"≡", "≣", "≡"};
-        for (int a = 0; a < 3; ++a) {
-            bool selAlign = (state.style.textAlign == aligns[a]);
-            QRectF alBtn(curFmtX, fmtY + 3.0f, 17.0f, 18.0f);
-            p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
-            p.setBrush(selAlign ? UI::Theme::color(56, 189, 248, 50) : UI::Theme::color(30, 41, 59));
-            p.drawRoundedRect(alBtn, 2.0, 2.0);
-            p.setFont(makeNodeFont(7.5f, selAlign ? QFont::Bold : QFont::Normal));
-            p.setPen(selAlign ? UI::Theme::color(56, 189, 248) : UI::Theme::color(148, 163, 184));
-            p.drawText(alBtn, Qt::AlignCenter, UI::I18n::text((a == 0 ? "L" : (a == 1 ? "C" : "R"))));
-            curFmtX += 19.0f;
-        }
-
-        // Separator
-        curFmtX += 2.0f;
-        p.setPen(UI::Theme::color(51, 65, 85));
-        p.drawLine(QPointF(curFmtX, fmtY + 4.0f), QPointF(curFmtX, fmtY + fmtH - 4.0f));
-        curFmtX += 6.0f;
-
-        // 4. Color Swatches (9 dots)
-        static const std::vector<const char*> noteColors = {
-            "#ffffff", "#9ca3af", "#ef4444", "#f97316", "#facc15",
-            "#22d3ee", "#3b82f6", "#a855f7", "#10b981"
-        };
-        for (size_t c = 0; c < noteColors.size() && curFmtX + 12.0f <= fmtRect.right() - 2.0f; ++c) {
-            bool selColor = (state.style.color == noteColors[c]);
-            QRectF dotR(curFmtX, fmtY + 6.0f, 11.0f, 11.0f);
-            p.setPen(selColor ? QPen(Qt::white, 1.5) : QPen(UI::Theme::color(51, 65, 85), 1.0));
-            p.setBrush(QColor(noteColors[c]));
-            p.drawEllipse(dotR);
-            curFmtX += 14.0f;
-        }
-
-        // (C) Multiline Note Text Area
-        renderNodeTextField(p, node, "content", textController);
-    } else {
-        // Render references gallery
-        float refAreaY = tabY + tabH + 6.0f;
-        float refAreaH = nh - refAreaY - 12.0f;
-        QRectF refArea(12.0f, refAreaY, nw - 24.0f, refAreaH);
-        p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
-        p.setBrush(UI::Theme::color(15, 23, 42));
-        p.drawRoundedRect(refArea, 6.0, 6.0);
-
-        if (state.references.empty()) {
-            p.setFont(makeNodeFont(8.0f, QFont::Normal));
-            p.setPen(UI::Theme::color(100, 116, 139));
-            p.drawText(refArea, Qt::AlignCenter, UI::I18n::text("No references added.\nDrop images or connect Sequence Prompts."));
-        } else {
-            float curRefY = refArea.top() + 6.0f;
-            for (size_t i = 0; i < state.references.size() && curRefY + 38.0f <= refArea.bottom(); ++i) {
-                const auto& item = state.references[i];
-                QRectF rowR(refArea.left() + 6.0f, curRefY, refArea.width() - 12.0f, 36.0f);
-                p.setPen(QPen(UI::Theme::color(47, 59, 82), 1.0));
-                p.setBrush(UI::Theme::color(30, 41, 59));
-                p.drawRoundedRect(rowR, 4.0, 4.0);
-
-                QRectF imgR(rowR.left() + 4.0f, rowR.top() + 4.0f, 28.0f, 28.0f);
-                if (!item.image.empty() && QFile::exists(QString::fromStdString(item.image))) {
-                    QPixmap rpix(QString::fromStdString(item.image));
-                    if (!rpix.isNull()) {
-                        p.drawPixmap(imgR.toRect(), rpix.scaled(28, 28, Qt::KeepAspectRatio));
-                    }
-                } else {
-                    p.setPen(QPen(UI::Theme::color(71, 85, 105), 1.0));
-                    p.setBrush(UI::Theme::color(15, 23, 42));
-                    p.drawRect(imgR);
-                }
-
-                p.setFont(makeNodeFont(7.5f, QFont::Normal));
-                p.setPen(UI::Theme::color(226, 232, 240));
-                p.drawText(QRectF(imgR.right() + 8.0f, rowR.top(), rowR.width() - 44.0f, rowR.height()), Qt::AlignVCenter | Qt::AlignLeft, QString::fromStdString(item.caption.empty() ? "(untitled)" : item.caption));
-                curRefY += 40.0f;
+    auto& p=context.painter;const auto& node=context.node;
+    const auto state=Core::Text::NoteNodeState::fromNode(node);
+    const Canvas::NoteLayout l(node,state);
+    const int hovered=node.getHoveredEditorControl();
+    auto icon=[&](QRectF r,UI::IconType type,QColor color) {
+        const auto pix=UI::VectorIcons::getPixmap(type,16,color.name());
+        p.drawPixmap(QRectF(r.center().x()-8,r.center().y()-8,16,16).toRect(),pix);
+    };
+    auto button=[&](QRectF r,int id,UI::IconType type,bool active=false) {
+        p.setPen(Qt::NoPen);p.setBrush(UI::Theme::button(active?QColor(0,125,165):hovered==id?QColor(29,77,101):QColor(24,36,52)));
+        p.drawRoundedRect(r,5,5);icon(r,type,UI::Theme::color(hovered==id?QColor(235,247,255):QColor(150,199,220)));
+    };
+    p.save();
+    for(int i=0;i<2;++i) {
+        auto r=l.tab(i);bool active=l.reference==(i==1);
+        button(r,i,i?UI::IconType::Image:UI::IconType::Document,active);
+        p.setFont(makeNodeFont(9,QFont::DemiBold));p.setPen(UI::Theme::color(226,238,249));
+        // The icon sits at the left edge; tabs have centered text.
+        p.fillRect(r.adjusted(28,3,-28,-3),UI::Theme::button(active?QColor(0,125,165):hovered==i?QColor(29,77,101):QColor(24,36,52)));
+        icon({r.x()+6,r.y(),24,r.height()},i?UI::IconType::Image:UI::IconType::Document,UI::Theme::color(150,216,239));
+        p.drawText(r.adjusted(30,0,-5,0),Qt::AlignCenter,UI::I18n::text(i?QString("References (%1)").arg(state.references.size()):QString("Note")));
+    }
+    if(!l.reference) {
+        button(l.library(),2,UI::IconType::ChevronDown);
+        p.fillRect(l.library().adjusted(3,3,-32,-3),UI::Theme::button(hovered==2?QColor(29,77,101):QColor(24,36,52)));
+        icon({l.library().x()+5,l.library().y(),24,30},UI::IconType::PromptDoc,UI::Theme::color(102,215,250));
+        p.setFont(makeNodeFont(9,QFont::DemiBold));p.setPen(UI::Theme::color(222,238,255));
+        p.drawText(l.library().adjusted(34,0,-25,0),Qt::AlignVCenter|Qt::AlignLeft,UI::I18n::text("Prompt Library"));
+        icon({l.library().right()-28,l.library().y(),24,30},UI::IconType::ChevronDown,UI::Theme::color(102,215,250));
+        for(int i=0;i<8;++i) {
+            const auto r=l.format(i);const bool active=(i==2&&state.style.isBold)||(i==3&&state.style.isItalic)||(i>=4&&i<=6&&state.style.textAlign==(i==4?"left":i==5?"center":"right"));
+            button(r,3+i,i==0?UI::IconType::Minus:i==1?UI::IconType::Plus:i==7?UI::IconType::PalettePicker:UI::IconType::Lines,active);
+            if(i>=2&&i<=6) {
+                p.fillRect(r.adjusted(2,2,-2,-2),UI::Theme::button(active?QColor(0,125,165):hovered==3+i?QColor(29,77,101):QColor(24,36,52)));
+                p.setPen(UI::Theme::color(220,235,248));
+                if(i<=3){auto f=makeNodeFont(11,QFont::Bold);f.setItalic(i==3);p.setFont(f);p.drawText(r,Qt::AlignCenter,i==2?"B":"I");}
+                else for(int row=0;row<4;++row){const float len=row%2?10:16;float left=i==4?r.left()+5:i==6?r.right()-5-len:r.center().x()-len/2;p.drawLine(QPointF(left,r.top()+8+row*4),QPointF(left+len,r.top()+8+row*4));}
             }
         }
+        p.setFont(makeNodeFont(8));p.setPen(UI::Theme::color(148,172,196));
+        p.drawText(QRectF(258,l.y+72,l.width-270,28),Qt::AlignCenter,QString::number(state.style.fontSize)+" px");
+        renderNodeTextField(p,node,"content",context.textController);
+    } else {
+        p.setFont(makeNodeFont(8,QFont::DemiBold));p.setPen(UI::Theme::color(148,172,196));
+        p.drawText(QRectF(12,l.y+36,std::max(20.f,l.width-170),28),Qt::AlignVCenter|Qt::AlignLeft,UI::I18n::text("Nested images"));
+        button(l.action(11),11,UI::IconType::ArchiveBox);button(l.action(12),12,UI::IconType::Plus);
+        button(l.action(13),13,UI::IconType::ChevronLeft);button(l.action(14),14,UI::IconType::ChevronRight);
+        for(int i=l.offset;i<=l.count&&i<l.offset+l.capacity();++i) {
+            const auto r=l.card(i);
+            if(i==l.count){p.setPen(QPen(UI::Theme::color(61,87,111),1,Qt::DashLine));p.setBrush(UI::Theme::color(18,29,43));p.drawRoundedRect(r,6,6);icon(r,UI::IconType::Plus,UI::Theme::color(120,184,210));p.setFont(makeNodeFont(8));p.drawText(r.adjusted(0,r.height()/2+20,0,0),Qt::AlignHCenter|Qt::AlignTop,UI::I18n::text("Add images"));continue;}
+            const auto& item=state.references[i];
+            p.setPen(QPen(UI::Theme::color(46,65,86),1));p.setBrush(UI::Theme::color(20,31,46));p.drawRoundedRect(r,6,6);
+            button(l.remove(i),1000+i*10+1,UI::IconType::WinClose);
+            button(l.copy(i),1000+i*10+2,UI::IconType::Copy);
+            button(l.order(i),1000+i*10+3,UI::IconType::MoreDots);
+            p.fillRect(l.order(i).adjusted(2,2,-2,-2),UI::Theme::button(hovered==1000+i*10+3?QColor(29,77,101):QColor(24,36,52)));
+            p.setFont(makeNodeFont(8));p.setPen(UI::Theme::color(193,219,238));p.drawText(l.order(i),Qt::AlignCenter,QString::number(i+1));
+            const auto path=QString::fromStdString(item.image);
+            const auto image=Services::PreviewImageCache::instance().getAsync(path,256);
+            auto ir=l.image(i);
+            if(!image.isNull()){const auto sz=QSizeF(image.size()).scaled(ir.size(),Qt::KeepAspectRatio);p.drawImage(QRectF(ir.center()-QPointF(sz.width()/2,sz.height()/2),sz),image);}
+            else {icon(ir,UI::IconType::Image,UI::Theme::color(78,112,139));}
+            p.setPen(Qt::NoPen);p.setBrush(QFileInfo::exists(path)?UI::Theme::color(16,185,129):QColor(239,100,100));p.drawEllipse(QPointF(r.left()+54,r.top()+15),3,3);
+            if(hovered==1000+i*10){p.setBrush(Qt::NoBrush);p.setPen(QPen(UI::Theme::color(56,189,248),1.5));p.drawRoundedRect(ir,3,3);}
+            renderNodeTextField(p,node,"note_caption_"+item.id,context.textController);
+        }
     }
+    p.restore();
 }
 
 void paintRerouteDot(const NodePaintContext& context) {

@@ -58,7 +58,7 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                     startInlineTextEdit(node);
                     return;
                 } else if (node->getKind() == Canvas::NodeKind::Note) {
-                    startInlineTextEdit(node);
+                    handleNoteMousePress(node,localX,localY);
                     return;
                 } else if (node->getKind() == Canvas::NodeKind::ImageEditor) {
                     if (handleImageEditorBodyPress(node, localX, localY, event, worldPos))

@@ -23,7 +23,11 @@ void CanvasTextController::flushToNode(CanvasScene &scene) {
         return;
 
     QString currentText = m_session->doc.toPlainText();
-    if (m_session->fieldKey == "instructions") {
+    if(node->getKind()==NodeKind::Note && m_session->fieldKey.starts_with("note_caption_")) {
+        auto state=Core::Text::NoteNodeState::fromNode(*node);
+        for(auto& ref:state.references)if(m_session->fieldKey=="note_caption_"+ref.id)ref.caption=currentText.toStdString();
+        state.saveToNode(*node);
+    } else if (m_session->fieldKey == "instructions") {
         if (node->getKind() == NodeKind::PromptProcessor) {
             auto state = Core::Text::PromptProcessorNodeState::fromNode(*node);
             state.prompt = currentText.toStdString();

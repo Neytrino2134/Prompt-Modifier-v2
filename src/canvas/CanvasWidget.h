@@ -265,6 +265,7 @@ class CanvasWidget : public QWidget {
     bool m_readerProjectionDirty{true};
     void triggerDataReaderRun(const std::shared_ptr<Canvas::NodeEntity> &node);
     void handleNoteMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY);
+    void appendNoteImages(const std::shared_ptr<Canvas::NodeEntity>& node,const QStringList& paths);
     void handlePromptSequenceEditorMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
                                               float localY);
     void triggerPromptSequenceModify(const std::shared_ptr<Canvas::NodeEntity> &node);

@@ -1,6 +1,7 @@
 #pragma once
 #include "ICommand.h"
 #include "../canvas/NodeEntity.h"
+#include "../core/text/NoteNodeState.h"
 #include <memory>
 
 namespace Commands {
@@ -17,7 +18,9 @@ private:
     bool m_connectedOutput;
     void apply(const std::string& text) {
         if(m_connectedOutput)m_node->setProperty("output_local_prompt",text);
-        else m_node->setContentText(text);
+        else if(m_node->getKind()==Canvas::NodeKind::Note) {
+            auto state=Core::Text::NoteNodeState::fromNode(*m_node);state.text=text;state.saveToNode(*m_node);
+        } else m_node->setContentText(text);
     }
     std::string m_before, m_after;
 };

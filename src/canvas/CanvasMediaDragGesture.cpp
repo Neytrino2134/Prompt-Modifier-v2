@@ -1,4 +1,5 @@
 #include "TextInputLayout.h"
+#include "services/PreviewImageCache.h"
 #include "ImageEditorLayout.h"
 #include "ImageOutputLayout.h"
 #include "ImageInputLayout.h"
@@ -8,6 +9,22 @@
 namespace UI {
 
 bool CanvasWidget::updateMediaDragGesture(QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    if(property("noteDragNode").toULongLong()&&(event->buttons()&Qt::LeftButton)) {
+        if((event->pos()-property("noteDragStart").toPoint()).manhattanLength()<QApplication::startDragDistance())return true;
+        const auto id=property("noteDragNode").toULongLong();const auto ref=property("noteDragReference").toString();
+        setProperty("noteDragNode",QVariant());setProperty("noteDragReference",QVariant());
+        auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(id));if(!node)return true;
+        auto state=Core::Text::NoteNodeState::fromNode(*node);
+        for(const auto& item:state.references)if(QString::fromStdString(item.id)==ref) {
+            auto* mime=new QMimeData;const auto path=QString::fromStdString(item.image);
+            mime->setUrls({QUrl::fromLocalFile(path)});
+            mime->setData("application/x-promptmodifier-note-reference",QJsonDocument(QJsonObject{{"document",m_documentId},{"node",QString::number(id)},{"reference",ref}}).toJson(QJsonDocument::Compact));
+            QDrag drag(this);drag.setMimeData(mime);
+            const auto preview=Services::PreviewImageCache::instance().getAsync(path,256);
+            if(!preview.isNull())drag.setPixmap(QPixmap::fromImage(preview.scaled(120,120,Qt::KeepAspectRatio,Qt::SmoothTransformation)));
+            drag.exec(Qt::CopyAction|Qt::MoveAction,Qt::CopyAction);return true;
+        }return true;
+    }
     if (m_isOrbiting3D && (event->buttons() & Qt::LeftButton)) {
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_orbitingNodeId));
         if (node) {

@@ -1,6 +1,7 @@
 #include "DataReaderLayout.h"
 #include "NodeLayoutFamilies.h"
 #include "TextInputLayout.h"
+#include "NoteLayout.h"
 #include "core/text/TextNodeStates.h"
 #include <algorithm>
 
@@ -29,12 +30,22 @@ void appendNoteFields(const Context &context) {
     const float contentW = context.contentWidth;
     const float contentH = context.contentHeight;
     auto noteState = Core::Text::NoteNodeState::fromNode(node);
+    const NoteLayout layout(node,noteState);
+    if(noteState.activeTab=="reference") {
+        for(int i=layout.offset;i<layout.count&&i<layout.offset+layout.capacity();++i) {
+            NodeTextFieldSpec spec;spec.fieldKey="note_caption_"+noteState.references[i].id;
+            spec.bounds=layout.caption(i);spec.font=makeNodeFont(8.5f,QFont::Normal);
+            spec.placeholder="Caption";spec.padding=QMarginsF(6,5,6,5);spec.borderRadius=3;
+            fields.push_back(spec);
+        }
+        return;
+    }
     if (noteState.activeTab != "reference") {
         float tabH = 26.0f;
         float libH = 24.0f;
         float fmtH = 24.0f;
-        float textY = contentY + tabH + 4.0f + libH + 4.0f + fmtH + 6.0f;
-        float textH = std::max(40.0f, contentH - (tabH + 4.0f + libH + 4.0f + fmtH + 8.0f));
+        float textY = contentY + 108;
+        float textH = std::max(40.0f,node.getBounds().height-textY-12);
 
         NodeTextFieldSpec spec;
         spec.fieldKey = "content";
