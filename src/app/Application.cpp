@@ -91,6 +91,8 @@ QFont Application::getMainFont(float pointSize, QFont::Weight weight, bool itali
 
 QFont Application::getTitleFont(float pointSize, QFont::Weight weight) {
     QFont font(s_titleFontFamily);
+    // Do not inherit the UI font's named style (e.g. Light or Condensed).
+    font.setStyleName(QString());
     font.setPointSizeF(pointSize);
     font.setWeight(weight);
     // High-performance ClearType subpixel smoothing & full hinting

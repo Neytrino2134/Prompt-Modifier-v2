@@ -84,7 +84,10 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
     welcome->setAlignment(Qt::AlignCenter);
     welcome->setStyleSheet("color:#4fdfff;font-size:12px;font-weight:800;letter-spacing:5px;margin-top:18px;");
     root->addWidget(welcome);
-    auto *title = new QLabel("<span style='color:#f7fbff'>Prompt</span> <span style='color:#18a9dd'>Modifier 2</span>", this);
+    auto *title = new QLabel(QString("<span style=\"font-family:'%1';font-size:48pt;font-weight:900;\">"
+                                    "<span style='color:#f7fbff'>Prompt</span> "
+                                    "<span style='color:#18a9dd'>Modifier 2</span></span>")
+                                .arg(App::Application::getTitleFontFamily().toHtmlEscaped()), this);
     title->setTextFormat(Qt::RichText);
     title->setAlignment(Qt::AlignCenter);
     title->setFont(App::Application::getTitleFont(48, QFont::Black));
