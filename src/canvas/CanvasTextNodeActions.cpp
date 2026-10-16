@@ -10,18 +10,27 @@
 
 namespace UI {
 
+void CanvasWidget::syncNoteImageConnections(const std::shared_ptr<Canvas::NodeEntity>& node) {
+    for(const auto& [id,connection]:m_scene.getAllConnections()) {
+        if(!connection||connection->getFromNodeId()!=node->getId()||connection->getFromPortId()!="out_images")continue;
+        auto target=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(connection->getToNodeId()));
+        if(target&&target->getKind()==Canvas::NodeKind::ImageEditor)syncEditorImages(target);
+    }
+}
+
 void CanvasWidget::appendNoteImages(const std::shared_ptr<Canvas::NodeEntity>& node,const QStringList& paths) {
     if(!node||m_scene.getEntity(node->getId())!=node)return;
     finishInNodeTextEdit();auto state=Core::Text::NoteNodeState::fromNode(*node);
     for(const auto& path:paths)if(QFileInfo::exists(path))state.references.push_back({QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString(),path.toStdString(),{}});
     state.activeTab="reference";state.saveToNode(*node);
+    syncNoteImageConnections(node);
     m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();
 }
 void CanvasWidget::handleNoteMousePress(const std::shared_ptr<Canvas::NodeEntity>& node,float localX,float localY) {
     if(!node||node->isCollapsed())return;
     const QPointF point(localX,localY);
     auto state=Core::Text::NoteNodeState::fromNode(*node);const Canvas::NoteLayout l(*node,state);int c=l.hit(point);
-    auto save=[&]{state.saveToNode(*node);m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();};
+    auto save=[&]{state.saveToNode(*node);if(c>=1000)syncNoteImageConnections(node);m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();};
     if(c==0||c==1){finishInNodeTextEdit();state.activeTab=c?"reference":"note";save();return;}
     if(c==2){showPromptCatalogMenu(node,mapFromGlobal(QCursor::pos()));return;}
     if(c>=3&&c<=10) {

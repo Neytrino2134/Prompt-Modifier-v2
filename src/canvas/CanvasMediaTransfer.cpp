@@ -77,7 +77,7 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
                     int target=int(state.references.size())-1;
                     for(int i=l.offset;i<l.count&&i<l.offset+l.capacity();++i)if(l.card(i).contains(point)){target=i;break;}
                     const auto item=*source;state.references.erase(source);state.references.insert(state.references.begin()+std::clamp(target,0,int(state.references.size())),item);
-                    state.saveToNode(*hitNode);m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();
+                    state.saveToNode(*hitNode);syncNoteImageConnections(hitNode);m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();
                 }
                 event->setDropAction(Qt::MoveAction);event->accept();return;
             }

@@ -2,6 +2,7 @@
 #include "app/VectorIcons.h"
 #include "services/PreviewImageCache.h"
 #include <QFileInfo>
+#include <QSvgRenderer>
 #include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "NodePainters.h"
@@ -42,8 +43,9 @@ void paintNote(const NodePaintContext& context) {
     const Canvas::NoteLayout l(node,state);
     const int hovered=node.getHoveredEditorControl();
     auto icon=[&](QRectF r,UI::IconType type,QColor color) {
-        const auto pix=UI::VectorIcons::getPixmap(type,16,color.name());
-        p.drawPixmap(QRectF(r.center().x()-8,r.center().y()-8,16,16).toRect(),pix);
+        auto svg=UI::VectorIcons::getSvgTemplate(type);svg.replace("COLOR",color.name());
+        QSvgRenderer renderer(svg.toUtf8());
+        renderer.render(&p,QRectF(r.center().x()-8,r.center().y()-8,16,16));
     };
     auto button=[&](QRectF r,int id,UI::IconType type,bool active=false) {
         p.setPen(Qt::NoPen);p.setBrush(UI::Theme::button(active?QColor(0,125,165):hovered==id?QColor(29,77,101):QColor(24,36,52)));

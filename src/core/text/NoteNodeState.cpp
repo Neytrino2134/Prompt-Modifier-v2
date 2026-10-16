@@ -112,6 +112,12 @@ void NoteNodeState::saveToNode(Canvas::NodeEntity &node) const {
     node.setProperty("react_original_node", jsonStr);
     node.setProperty("active_tab", activeTab);
     node.setContentText(text);
+    // Publish original files in the same order as the reference cards.
+    std::vector<std::string> images;
+    images.reserve(references.size());
+    for(const auto& reference:references)if(!reference.image.empty())images.push_back(reference.image);
+    node.setGeneratedSlicePaths(images);
+    if(!node.findPort("out_images"))node.addOutputPort("out_images","Nested images",Canvas::PortDataType::Image);
     node.markDirty();
 }
 

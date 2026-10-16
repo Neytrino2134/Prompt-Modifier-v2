@@ -101,6 +101,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createNoteNode(EntityId id, float x, fl
                                              NodeEntity::getDefaultHeaderColor(NodeKind::Note));
     node->addInputPort("in_prompt_data", "Sequence Prompts", PortDataType::Text);
     node->addOutputPort("out_note", "Note Text", PortDataType::Text);
+    node->addOutputPort("out_images", "Nested images", PortDataType::Image);
 
     Core::Text::NoteNodeState state;
     state.text = noteText;

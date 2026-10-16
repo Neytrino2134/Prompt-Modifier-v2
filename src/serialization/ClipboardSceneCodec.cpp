@@ -1,4 +1,5 @@
 #include "SceneSerializerSupport.h"
+#include "core/text/NoteNodeState.h"
 
 namespace Serialization {
 
@@ -111,6 +112,7 @@ SceneSerializer::pasteFromByteArray(const QByteArray &data, Canvas::CanvasScene 
                     }
 
                     restoreCollections(entObj, *node);
+                    if(kind==Canvas::NodeKind::Note)Core::Text::NoteNodeState::fromNode(*node).saveToNode(*node);
                     if (node->getKind() == Canvas::NodeKind::BatchPrepare)
                         node->setProperty("batch_checkpoint_id", "");
                     if (entObj.contains("tags") && entObj["tags"].isArray()) {

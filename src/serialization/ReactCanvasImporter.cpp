@@ -1,4 +1,5 @@
 #include "SceneSerializerSupport.h"
+#include "core/text/NoteNodeState.h"
 
 namespace Serialization {
 
@@ -350,6 +351,7 @@ bool SceneSerializer::importReactCanvas(const QJsonObject &root, Canvas::CanvasS
         n->setAutoDownload(o["autoSaveImages"].toBool(
             o["autoDownload"].toBool(vo["autoSaveImages"].toBool(vo["autoDownload"].toBool()))));
         n->setBatchApiMode(o["useBatch"].toBool(vo["useBatch"].toBool()));
+        if(n->getKind()==Canvas::NodeKind::Note)Core::Text::NoteNodeState::fromNode(*n).saveToNode(*n);
         nodes.insert(id, n);
         staging.addEntity(n);
     }

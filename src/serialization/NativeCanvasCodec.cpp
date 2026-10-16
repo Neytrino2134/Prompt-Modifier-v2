@@ -1,4 +1,5 @@
 #include "SceneSerializerSupport.h"
+#include "core/text/NoteNodeState.h"
 
 namespace Serialization {
 
@@ -215,6 +216,7 @@ bool SceneSerializer::deserializeFromByteArray(const QByteArray &data, Canvas::C
                     }
 
                     restoreCollections(entObj, *node);
+                    if(kind==Canvas::NodeKind::Note)Core::Text::NoteNodeState::fromNode(*node).saveToNode(*node);
                     if (entObj.contains("tags") && entObj["tags"].isArray()) {
                         QJsonArray tagsArr = entObj["tags"].toArray();
                         std::vector<std::string> tags;

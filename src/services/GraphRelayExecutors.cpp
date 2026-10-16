@@ -54,6 +54,16 @@ void GraphExecutionEngine::executeMediaViewer(NodeExecutionContext &context) {
     auto &scene = context.scene;
     auto &title = context.title;
 
+    if(kind==Canvas::NodeKind::Note) {
+        const auto state=Core::Text::NoteNodeState::fromNode(*context.config);
+        QStringList paths;for(const auto& reference:state.references)if(!reference.image.empty())paths<<QString::fromStdString(reference.image);
+        const PortValue text(QString::fromStdString(state.text));
+        m_portOutputs[{nodeId,"out_note"}]=text;
+        m_portOutputs[{nodeId,"out_images"}]=PortValue::images(paths);
+        m_nodeOutputs[nodeId]=text;
+        emit stepCompleted(title,true);
+        processNextNode(scene,index+1,onComplete);return;
+    }
     m_nodeOutputs[nodeId] =
         (kind == Canvas::NodeKind::RerouteDot && hasRelayValue)
             ? relayValue
