@@ -13,7 +13,8 @@ public:
     FontSettingsList(QComboBox* families,QComboBox* style,QWidget* parent):QTreeWidget(parent),m_families(families),m_style(style) {
         setObjectName("fontSettingsList");setHeaderLabels({"Семейство шрифта","Начертание"});
         setRootIsDecorated(true);setMinimumHeight(290);setMaximumHeight(380);
-        header()->setSectionResizeMode(0,QHeaderView::Stretch);header()->setSectionResizeMode(1,QHeaderView::ResizeToContents);
+        header()->setSectionResizeMode(0,QHeaderView::Stretch);header()->setSectionResizeMode(1,QHeaderView::Interactive);
+        header()->resizeSection(1,280);header()->setMinimumSectionSize(200);
         const QStringList groups={"Без засечек","С засечками","Моноширинные","Акцидентные"};
         for(const auto& name:groups){auto* item=new QTreeWidgetItem(this,{name});item->setFlags(Qt::ItemIsEnabled);m_groups<<item;}
         for(int index=0;index<families->count();++index) {
@@ -24,7 +25,10 @@ public:
             QFont preview(family);preview.setPointSizeF(10);item->setFont(0,preview);
             auto* styles=new QComboBox(this);styles->setObjectName("fontFamilyStyles");styles->setToolTip("Начертание шрифта "+family);
             auto choices=QFontDatabase::styles(family);if(choices.isEmpty())choices<<"Regular";
-            styles->addItems(choices);styles->setMinimumWidth(160);styles->setCurrentText(choices.contains("Regular")?"Regular":choices.front());
+            styles->addItems(choices);styles->setMinimumWidth(200);styles->setMinimumHeight(36);
+            styles->setStyleSheet("QComboBox#fontFamilyStyles {padding:4px 10px;min-height:26px;}");
+            item->setSizeHint(0,QSize(0,48));item->setSizeHint(1,QSize(240,48));
+            styles->setCurrentText(choices.contains("Regular")?"Regular":choices.front());
             setItemWidget(item,1,styles);m_rows<<item;m_selectors<<styles;
             connect(styles,&QComboBox::currentTextChanged,this,[this,index,item](const QString& value){
                 if(m_syncing)return;

@@ -9,6 +9,7 @@
 #include <QScopedValueRollback>
 #include <QSettings>
 #include <QTimer>
+#include <QPointer>
 
 namespace UI {
 // Owns live theme changes for existing and newly opened native surfaces. Source
@@ -54,7 +55,19 @@ public:
 protected:
     bool eventFilter(QObject* object,QEvent* event) override {
         if(!m_styling && (event->type()==QEvent::StyleChange || event->type()==QEvent::Polish || event->type()==QEvent::Show))
-            if(auto* widget=qobject_cast<QWidget*>(object))restyle(widget);
+            if(auto* widget=qobject_cast<QWidget*>(object)) {
+                // Let Qt finish installing/polishing the current sheet before
+                // replacing it; nested setStyleSheet loses child pseudo-states.
+                if(!widget->property("themeRestylePending").toBool()) {
+                    widget->setProperty("themeRestylePending",true);
+                    QPointer<QWidget> target(widget);
+                    QTimer::singleShot(0,this,[this,target] {
+                        if(!target)return;
+                        target->setProperty("themeRestylePending",false);
+                        restyle(target);
+                    });
+                }
+            }
         return false;
     }
 private:
