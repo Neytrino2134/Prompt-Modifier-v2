@@ -378,6 +378,7 @@ class CanvasWidget : public QWidget {
     void showModelSelectionMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
     void showAspectRatioMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
     void showResolutionMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
+    void refreshImageOutputInputs();
     void generateImageForNode(const std::shared_ptr<Canvas::NodeEntity> &node);
     void generateImageEditorForNode(const std::shared_ptr<Canvas::NodeEntity> &node);
     void executeChainForNode(const std::shared_ptr<Canvas::NodeEntity> &node);

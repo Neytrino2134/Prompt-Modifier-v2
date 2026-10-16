@@ -64,6 +64,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageOutputNode(EntityId id, floa
     node->setProperty("quality", "high");
     node->setProperty("output_format", "png");
     node->addInputPort("in_prompt", "Prompt", PortDataType::Text);
+    node->addInputPort("in_image", "Reference Images", PortDataType::Image);
     node->addOutputPort("out_generated", "Generated Image", PortDataType::Image);
     return node;
 }

@@ -271,13 +271,15 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
                                 Commands::ChangeConnectionsCommand::Connections removed, added;
                                 if (m_detachedConnection)
                                     removed.push_back(m_detachedConnection);
+                                const auto destination=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(toId));
+                                const bool multiple=destination && (destination->getKind()==Canvas::NodeKind::ImageOutput || destination->getKind()==Canvas::NodeKind::ImageEditor || destination->getKind()==Canvas::NodeKind::DataReader);
                                 bool alreadyConnected = false;
                                 for (const auto &[cid, existing] : m_scene.getAllConnections())
                                     if (existing->getToNodeId() == toId && existing->getToPortId() == toPId) {
                                         if (existing->getFromNodeId() == fromId &&
                                             existing->getFromPortId() == fromPId)
                                             alreadyConnected = true;
-                                        else
+                                        else if(!multiple)
                                             removed.push_back(existing);
                                     }
                                 if (!alreadyConnected) {

@@ -1,4 +1,5 @@
 #include "GraphExecutionEngine.h"
+#include "ModelCatalog.h"
 #include "GeminiClient.h"
 #include "AudioService.h"
 #include "TripoClient.h"
@@ -196,6 +197,7 @@ void GraphExecutionEngine::executeImageOutput(NodeExecutionContext &context) {
     auto &title = context.title;
 
     ImageRequest request;
+    request.images=context.incomingImages;
     request.autoSave = config->isAutoDownload();
     request.prompt =
         !incomingText.isEmpty()
@@ -205,6 +207,7 @@ void GraphExecutionEngine::executeImageOutput(NodeExecutionContext &context) {
     request.aspectRatio = QString::fromStdString(config->getAspectRatio());
     request.resolution = QString::fromStdString(config->getResolution());
     request.provider = QString::fromStdString(config->getProperty("provider", "gemini"));
+    if(request.provider!="comfy-local")request.provider=Models::provider(request.model);
     request.quality = QString::fromStdString(config->getQuality());
     request.outputFormat = QString::fromStdString(config->getOutputFormat());
     request.nodeTitle = title;

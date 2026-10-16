@@ -1,14 +1,28 @@
+#include "services/ImageOutputInputs.h"
+#include "commands/EmbedImageOutputInputsCommand.h"
 #include "canvas/ImageOutputLayout.h"
 #include "CanvasWidgetSupport.h"
 #include "rendering/ToggleAnimationManager.h"
 
 namespace UI {
+void CanvasWidget::refreshImageOutputInputs() {
+    for(const auto& [id,entity]:m_scene.getAllEntities()) {
+        const auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
+        if(!node || node->getKind()!=Canvas::NodeKind::ImageOutput)continue;
+        if(Services::ImageOutputInputs::sync(m_scene,*node)) {
+            if(m_textController.isFieldActive(id,"content") && Services::ImageOutputInputs::hasPrompt(m_scene,id))m_textController.cancelEditing();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(id);
+        }
+    }
+}
 
 void CanvasWidget::expandImageOutputRatio(const std::shared_ptr<Canvas::NodeEntity> &node,
                                           const QString &targetRatio) {
     if (!node)
         return;
+    if(node->getProvider()=="comfy-local" || !Services::Models::ratios(QString::fromStdString(node->getModel())).contains(targetRatio))return;
     node->setAspectRatio(targetRatio.toStdString());
+    if(Services::Models::provider(QString::fromStdString(node->getModel()))=="openai" && node->getResolution()=="Auto")node->setResolution("1K");
     node->markDirty();
     m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
     update();
@@ -35,29 +49,12 @@ void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity
         return;
     }
 
-    // Find upstream prompt or own prompt / custom prompt
-    QString prompt;
-    for (const auto &[cid, conn] : m_scene.getAllConnections()) {
-        if (conn->getToNodeId() == node->getId()) {
-            auto srcEntity = m_scene.getEntity(conn->getFromNodeId());
-            auto srcNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(srcEntity);
-            if (srcNode && !srcNode->getContentText().empty()) {
-                prompt = QString::fromStdString(srcNode->getContentText());
-                break;
-            }
-        }
+    Services::ImageOutputInputs::sync(m_scene,*node);
+    const auto inputs=Services::ImageOutputInputs::gather(m_scene,*node);
+    const auto prompt=QString::fromStdString(inputs.text);
+    if(prompt.trimmed().isEmpty()) {
+        emit statusMessageChanged("Введите Prompt перед генерацией");return;
     }
-    if (prompt.isEmpty() && !node->getCustomPrompt().empty()) {
-        prompt = QString::fromStdString(node->getCustomPrompt());
-    }
-    if (prompt.isEmpty() && !node->getContentText().empty()) {
-        prompt = QString::fromStdString(node->getContentText());
-    }
-    if (prompt.isEmpty()) {
-        prompt = "cyberpunk samurai with glowing katana, neon city rain reflections, 8k resolution, "
-                 "cinematic lighting";
-    }
-
     node->setGenerating(true);
     node->markDirty();
     m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
@@ -78,6 +75,9 @@ void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity
     request.aspectRatio = ar;
     request.resolution = res;
     request.provider = QString::fromStdString(node->getProperty("provider", "gemini"));
+    for(const auto& path:inputs.images)request.images<<QString::fromStdString(path);
+    request.autoSave=node->isAutoDownload();
+    if(request.provider!="comfy-local")request.provider=Services::Models::provider(model);
     request.quality = QString::fromStdString(node->getQuality());
     request.outputFormat = QString::fromStdString(node->getOutputFormat());
     request.owner = origin + ":" + QString::number(node->getId());
@@ -220,7 +220,7 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
     const float contentW=layout.contentW,imageBoxY=layout.imageBoxY,imageBoxH=layout.imageBoxH;
     const int control=layout.controlAt(QPointF(localX,localY));
     if(control>=0) {
-        if(control==0)showModelSelectionMenu(hitNode,event->pos());
+        if(control==0){if(layout.comfy)openComfyWorkflowModalForNode(hitNode);else showModelSelectionMenu(hitNode,event->pos());}
         else if(control==1)showAspectRatioMenu(hitNode,event->pos());
         else if(control==2)showResolutionMenu(hitNode,event->pos());
         else if(control==3){hitNode->setAutoDownload(!hitNode->isAutoDownload());Rendering::ToggleAnimationManager::instance().animate(hitNode->getId(),3,hitNode->isAutoDownload(),[this,id=hitNode->getId()]{m_imageRenderer->getNodeUiRenderer().invalidateNode(id);update();});}
@@ -228,9 +228,15 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
         else if(control==5)showQualityMenu(hitNode,event->pos());
         else if(control==6){generateImageForNode(hitNode);return true;}
         else if(control==7){executeChainForNode(hitNode);return true;}
-        else if(control==8)showProviderMenu(hitNode,event->pos());
-        else if(control>=10 && control<14){const auto value=Canvas::ImageOutputLayout::quickRatios[control-10];if(Services::Models::ratios(QString::fromStdString(hitNode->getModel())).contains(value))hitNode->setAspectRatio(value.toStdString());}
-        else if(control>=20 && control<24){const auto value=Canvas::ImageOutputLayout::quickResolutions[control-20];if(Services::Models::resolutions(QString::fromStdString(hitNode->getModel())).contains(value))hitNode->setResolution(value.toStdString());}
+        else if(control==8)hitNode->setProvider(Services::Models::provider(QString::fromStdString(hitNode->getModel())).toStdString());
+        else if(control==9)hitNode->setProvider("comfy-local");
+        else if(control>=30 && control<=32) {
+            finishInNodeTextEdit();Services::ImageOutputInputs::sync(m_scene,*hitNode);
+            if(control==31)QApplication::clipboard()->setText(QString::fromStdString(hitNode->getContentText()));
+            else m_commandHistory.executeCommand(std::make_unique<Commands::EmbedImageOutputInputsCommand>(&m_scene,hitNode,control==30));
+        }
+        else if(control>=10 && control<14){const auto value=layout.ratioChoices[control-10];if(Services::Models::ratios(QString::fromStdString(hitNode->getModel())).contains(value)){hitNode->setAspectRatio(value.toStdString());if(layout.openai && hitNode->getResolution()=="Auto")hitNode->setResolution("1K");}}
+        else if(control>=20 && control<24){const auto value=layout.resolutionChoices[control-20];if(Services::Models::resolutions(QString::fromStdString(hitNode->getModel())).contains(value)){hitNode->setResolution(value.toStdString());if(layout.openai && value!="Auto" && hitNode->getAspectRatio()=="Auto")hitNode->setAspectRatio("1:1");}}
         hitNode->markDirty();m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();return true;
     }
     if(localX<layout.left || localX>layout.left+contentW)return false;

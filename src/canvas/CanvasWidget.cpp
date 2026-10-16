@@ -229,7 +229,7 @@ void CanvasWidget::onRenderTick() {
     // 1. Process asynchronous image loads and upload ready textures to GPU
     m_imageLoader.processReadyImages(m_textureManager.get(), &m_scene);
 
-    if(m_readerProjectionDirty) {m_readerProjectionDirty=false;refreshDataReaders();}
+    if(m_readerProjectionDirty) {m_readerProjectionDirty=false;refreshDataReaders();refreshImageOutputInputs();}
 
     // Hidden windows do not render or contribute timer ticks to FPS.
     const bool active = isVisible() && !window()->isMinimized();

@@ -72,6 +72,7 @@ public:
             styleCaptured = true;
         }
         backdrop = {};
+        widget->setProperty("canvasGlassEnabled",enabled);
         if (auto* menu = dynamic_cast<GlassMenu*>(widget.data())) menu->setGlassEnabled(enabled);
         if (auto* panel = dynamic_cast<GlassPanel*>(widget.data())) panel->setGlassEnabled(enabled);
         if (auto* panel = dynamic_cast<ToolPanelSurface*>(widget.data())) panel->setGlassEnabled(enabled);

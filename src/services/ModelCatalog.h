@@ -3,6 +3,8 @@
 #include <QStringList>
 #include <QSettings>
 #include <vector>
+#include <algorithm>
+#include <cmath>
 namespace Services::Models {
 // Public API identifiers verified against the provider catalogs on 2026-10-10.
 struct ImageModel {QString id,label,provider,description,badge;};
@@ -27,6 +29,7 @@ inline QString label(QString id) {id=normalize(id);for(const auto& model:images(
 inline QString provider(QString id) {return id.startsWith("gpt-")?"openai":"gemini";}
 inline QStringList resolutions(QString id) {
     id=normalize(id);
+    if(provider(id)=="openai")return {"Auto","1K","2K","4K"};
     if(id=="gemini-3.1-flash-lite-image" || id=="gemini-2.5-flash-image")return {"1K"};
     if(id=="gemini-3.1-flash-image")return {"512px","1K","2K","4K"};
     return {"1K","2K","4K"};
@@ -36,6 +39,24 @@ inline QStringList ratios(QString id) {
     QStringList result={"Auto","1:1","2:3","3:2","3:4","4:3","4:5","5:4","9:16","16:9","21:9"};
     id=normalize(id);if(id=="gemini-nano-banana-2.1" || id=="gemini-3.1-flash-image")result<<"1:4"<<"4:1"<<"1:8"<<"8:1";
     return result;
+}
+inline QStringList qualities(QString id) {
+    if(id.startsWith("gpt-image-2.5"))return {"auto","low","medium","high","xhigh","max"};
+    if(provider(id)=="openai")return {"auto","low","medium","high"};
+    return {};
+}
+// GPT Image 2/2.5: multiples of 16, <=3840 per edge, <=8,294,400 pixels.
+inline QString outputSize(const QString& ratio,const QString& resolution) {
+    if(ratio.compare("auto",Qt::CaseInsensitive)==0 || resolution.compare("auto",Qt::CaseInsensitive)==0)return "auto";
+    const auto parts=ratio.split(':');
+    const double aspect=parts.size()==2 && parts[1].toDouble()>0?parts[0].toDouble()/parts[1].toDouble():1.;
+    const double pixels=resolution=="4K"?8294400.:resolution=="2K"?4194304.:1048576.;
+    double w=std::sqrt(pixels*aspect),h=std::sqrt(pixels/aspect);
+    const double scale=std::min(1.,3840./std::max(w,h));
+    int width=int(w*scale/16)*16,height=int(h*scale/16)*16;
+    if(width>3*height)width=3*height;
+    if(height>3*width)height=3*width;
+    return QString("%1x%2").arg(width).arg(height);
 }
 inline QStringList flash() {return {"gemini-3.8-flash","gemini-3.6-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite","gpt-6-luna","gpt-6.1-sol"};}
 inline QStringList pro() {return {"gemini-3.1-pro-preview","gpt-6-astra","gpt-6.1-sol"};}

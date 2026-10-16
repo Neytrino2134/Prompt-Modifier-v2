@@ -26,6 +26,7 @@
 #include <QRegularExpression>
 
 #include "GraphExecutionContext.h"
+#include "ImageOutputInputs.h"
 
 namespace Services {
 
@@ -56,6 +57,12 @@ void GraphExecutionEngine::resolveNodeInputs(NodeExecutionContext &context) {
     for (const auto &connection : m_connections)
         if (connection->getToNodeId() == nodeId)
             upstream.push_back(connection);
+    QStringList outputPrompts;
+    if(config->getKind()==Canvas::NodeKind::ImageOutput) {
+        incomingText=QString::fromStdString(config->getProperty("output_live_prompt","0")=="1"?config->getProperty("output_local_prompt",""):config->getContentText());
+        if(!incomingText.isEmpty())outputPrompts<<incomingText;
+        incomingImages=Services::ImageOutputInputs::localImages(*config);
+    }
     for (const auto &conn : upstream) {
         if (conn && conn->getToNodeId() == nodeId &&
             m_nodeOutputs.find(conn->getFromNodeId()) != m_nodeOutputs.end()) {
@@ -85,6 +92,11 @@ void GraphExecutionEngine::resolveNodeInputs(NodeExecutionContext &context) {
                 conn->getDataType() == Canvas::PortDataType::Prompt ||
                 conn->getDataType() == Canvas::PortDataType::Model3D ||
                 (conn->getDataType() == Canvas::PortDataType::Any && !value.isImages())) {
+                if(config->getKind()==Canvas::NodeKind::ImageOutput) {
+                    if(!outVal.isEmpty())outputPrompts<<outVal;
+                    incomingText=outputPrompts.join('\n');
+                    continue;
+                }
                 incomingText = outVal;
                 if (config->getKind() == Canvas::NodeKind::ImageEditor) {
                     ImageEditorPlan::addPromptInput(editorInputs, outVal);
@@ -98,6 +110,7 @@ void GraphExecutionEngine::resolveNodeInputs(NodeExecutionContext &context) {
             } else if (conn->getDataType() == Canvas::PortDataType::Image ||
                        (conn->getDataType() == Canvas::PortDataType::Any && value.isImages())) {
                 const auto allImgs = value.imagePaths();
+                if(config->getKind()==Canvas::NodeKind::ImageOutput){incomingImages<<allImgs;continue;}
                 if (config->getKind() == Canvas::NodeKind::ComfyWorkflow) {
                     if (conn->getToPortId() == "in_mask")
                         comfyMask = allImgs.value(0);

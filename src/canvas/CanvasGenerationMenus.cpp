@@ -22,7 +22,9 @@ void CanvasWidget::showModelSelectionMenu(const std::shared_ptr<Canvas::NodeEnti
     if (panel.exec() != QDialog::Accepted)
         return;
     node->setModel(panel.selection.toStdString());
+    if(!Services::Models::qualities(panel.selection).contains(QString::fromStdString(node->getQuality())))node->setQuality("high");
     node->setProperty("provider", Services::Models::provider(panel.selection).toStdString());
+    if(Services::Models::provider(panel.selection)=="gemini")node->setOutputFormat("png");
     if (!Services::Models::resolutions(panel.selection)
              .contains(QString::fromStdString(node->getResolution())))
         node->setResolution("1K");
@@ -39,14 +41,14 @@ void CanvasWidget::showAspectRatioMenu(const std::shared_ptr<Canvas::NodeEntity>
     if (!node)
         return;
     std::vector<GenerationOption> options;
-    for (const auto &ratio : Services::Models::ratios(QString::fromStdString(node->getModel()))) {
-        const auto dimensions = ratio.split(':');
-        QString description = "Автоматический выбор";
-        if (dimensions.size() == 2) {
-            const int w = dimensions[0].toInt(), h = dimensions[1].toInt();
-            description = w == h ? "Квадрат" : w > h ? "Горизонтальный формат" : "Вертикальный формат";
-        }
-        options.push_back({ratio, ratio, description, {}});
+    const auto ratios=Services::Models::ratios(QString::fromStdString(node->getModel()));
+    for(int group=0;group<3;++group)for(const auto& ratio:ratios) {
+        const auto dimensions=ratio.split(':');
+        const int w=dimensions.value(0).toInt(),h=dimensions.value(1).toInt();
+        const int category=w==h?0:w>h?1:2;
+        if(category!=group)continue;
+        const QString heading=group==0?"Квадратная":group==1?"По горизонтали":"По вертикали";
+        options.push_back({ratio,ratio,ratio=="Auto"?"Автоматический выбор":heading,{},heading});
     }
     GenerationOptionPanel panel("Соотношение сторон", options, QString::fromStdString(node->getAspectRatio()),
                                 true, this);
@@ -55,6 +57,10 @@ void CanvasWidget::showAspectRatioMenu(const std::shared_ptr<Canvas::NodeEntity>
     if (panel.exec() != QDialog::Accepted)
         return;
     node->setAspectRatio(panel.selection.toStdString());
+    if(Services::Models::provider(QString::fromStdString(node->getModel()))=="openai") {
+        if(panel.selection=="Auto")node->setResolution("Auto");
+        else if(node->getResolution()=="Auto")node->setResolution("1K");
+    }
     node->markDirty();
     m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
     update();
@@ -68,7 +74,8 @@ void CanvasWidget::showResolutionMenu(const std::shared_ptr<Canvas::NodeEntity> 
     for (const auto &resolution : Services::Models::resolutions(QString::fromStdString(node->getModel())))
         options.push_back({resolution,
                            resolution,
-                           resolution == "512px" ? "Быстрый черновик"
+                           Services::Models::provider(QString::fromStdString(node->getModel()))=="openai" ? Services::Models::outputSize(QString::fromStdString(node->getAspectRatio())=="Auto"?"1:1":QString::fromStdString(node->getAspectRatio()),resolution)
+                           : resolution == "512px" ? "Быстрый черновик"
                            : resolution == "1K"  ? "Стандартная детализация"
                            : resolution == "2K"  ? "Высокая детализация"
                                                  : "Максимальная детализация",
@@ -80,6 +87,7 @@ void CanvasWidget::showResolutionMenu(const std::shared_ptr<Canvas::NodeEntity> 
     if (panel.exec() != QDialog::Accepted)
         return;
     node->setResolution(panel.selection.toStdString());
+    if(Services::Models::provider(QString::fromStdString(node->getModel()))=="openai" && panel.selection!="Auto" && node->getAspectRatio()=="Auto")node->setAspectRatio("1:1");
     node->markDirty();
     m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
     update();
@@ -107,13 +115,13 @@ void CanvasWidget::showQualityMenu(const std::shared_ptr<Canvas::NodeEntity> &no
                        "  color: #ffffff;"
                        "}");
 
-    QStringList qualities = {"Low", "Standard", "High", "Ultra"};
+    QStringList qualities = Services::Models::qualities(QString::fromStdString(node->getModel()));
     std::string curQ = node->getQuality();
     if (curQ.empty())
         curQ = "high";
 
     for (const auto &q : qualities) {
-        QAction *act = menu.addAction(q);
+        QAction *act = menu.addAction(q.toUpper());
         act->setCheckable(true);
         if (q.toLower().toStdString() == curQ) {
             act->setChecked(true);

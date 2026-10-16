@@ -50,6 +50,7 @@ void appendImageOutputFields(const Context &context) {
     spec.font = makeNodeFont(8.5f, QFont::Normal);
     spec.padding = QMarginsF(8.0, 6.0, 8.0, 6.0);
     spec.placeholder = "Enter prompt here...";
+    spec.readOnly=context.node.getProperty("output_live_prompt","0")=="1";
     spec.focusedBorderColor = QColor(56, 189, 248);
     spec.borderColor = QColor(51, 65, 85);
     spec.borderRadius = 6.0f;
