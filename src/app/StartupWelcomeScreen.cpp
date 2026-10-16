@@ -88,6 +88,7 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
                                     "<span style='color:#f7fbff'>Prompt</span> "
                                     "<span style='color:#18a9dd'>Modifier 2</span></span>")
                                 .arg(App::Application::getTitleFontFamily().toHtmlEscaped()), this);
+    title->setProperty("i18nKeepText", true);
     title->setTextFormat(Qt::RichText);
     title->setAlignment(Qt::AlignCenter);
     title->setFont(App::Application::getTitleFont(48, QFont::Black));

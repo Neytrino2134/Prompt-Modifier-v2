@@ -248,6 +248,11 @@ void Application::showStartupWelcome() {
     m_mainWindow->show();
     welcome.raise();
     setQuitOnLastWindowClosed(true);
+    QTimer::singleShot(0, &welcome, [this] {
+        // Flush the first welcome paint before dismissing the independent splash.
+        processEvents(QEventLoop::ExcludeUserInputEvents);
+        emit startupWelcomeVisible();
+    });
     choice.exec();
     if (closingDown() || !m_mainWindow->isVisible())
         return;

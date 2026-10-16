@@ -46,6 +46,20 @@ int main(int argc, char *argv[]) {
             smoke = true;
     if (smoke)
         QStandardPaths::setTestModeEnabled(true);
+#ifdef _WIN32
+    bool splashHelperMode=false;
+    for(int i=1;i<argc;++i)
+        if(std::strcmp(argv[i],"--startup-splash-helper")==0)splashHelperMode=true;
+    // The splash helper belongs to the primary instance and does not own the lock.
+    const auto closeMutex=[](void* handle){if(handle)CloseHandle(handle);};
+    std::unique_ptr<void,decltype(closeMutex)> instanceMutex(nullptr,closeMutex);
+    if(!splashHelperMode && !smoke && profileOutput.isEmpty()) {
+        const HANDLE handle=CreateMutexW(nullptr,FALSE,L"Local\\PromptModifier2.Native.PrimaryInstance");
+        const DWORD error=GetLastError();
+        instanceMutex.reset(handle);
+        if(!handle || error==ERROR_ALREADY_EXISTS)return 0;
+    }
+#endif
     // Qt-owned dialogs can follow EN/RU independently of the Windows language.
     QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     // High DPI scaling is default in Qt 6
@@ -94,6 +108,7 @@ int main(int argc, char *argv[]) {
         return true;
     };
     UI::StartupSplashHost splash;
+    QObject::connect(&app,&App::Application::startupWelcomeVisible,&splash,&UI::StartupSplashHost::dismiss);
     if (smoke)
         initialize(true);
     else {

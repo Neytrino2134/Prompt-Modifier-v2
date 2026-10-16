@@ -34,6 +34,7 @@ public:
     static QFont getTitleFont(float pointSize = 13.5f, QFont::Weight weight = QFont::Bold);
 
 signals:
+    void startupWelcomeVisible();
     void fontChanged(const QString& family, float size);
 
 private:

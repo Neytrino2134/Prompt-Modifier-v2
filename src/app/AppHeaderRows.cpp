@@ -47,6 +47,7 @@ void AppHeader::createRow1Titlebar() {
     logoLayout->addWidget(iconLabel);
 
     m_logoLabel = new QLabel(logoBox);
+    m_logoLabel->setProperty("i18nKeepText", true);
     m_logoLabel->setFont(App::Application::getTitleFont(16.0f, QFont::Bold));
     m_logoLabel->setTextFormat(Qt::RichText);
     m_logoLabel->setText(
