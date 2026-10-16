@@ -1,5 +1,6 @@
 #pragma once
 #include "NodeLayout.h"
+#include "app/BundledFontStyles.h"
 #include <QGuiApplication>
 
 namespace Canvas::Layout {
@@ -15,7 +16,7 @@ struct Context {
 inline QFont makeNodeFont(float pointSize, QFont::Weight weight = QFont::Normal) {
     QFont font = QGuiApplication::font();
     font.setPointSizeF(pointSize);
-    font.setWeight(weight);
+    App::BundledFonts::weight(font,weight);
     font.setStyleStrategy(QFont::PreferAntialias);
     return font;
 }

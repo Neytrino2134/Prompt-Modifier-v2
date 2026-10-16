@@ -1,64 +1,23 @@
 <!DOCTYPE RCC><RCC version="1.0">
 <qresource prefix="/fonts">
     <!-- PT Root UI (Default UI Font) -->
-    <file alias="pt-root-ui-vf/PT-Root-UI_Regular.ttf">Fonts/pt-root-ui-vf/PT-Root-UI_Regular.ttf</file>
-    <file alias="pt-root-ui-vf/PT-Root-UI_Medium.ttf">Fonts/pt-root-ui-vf/PT-Root-UI_Medium.ttf</file>
-    <file alias="pt-root-ui-vf/PT-Root-UI_Bold.ttf">Fonts/pt-root-ui-vf/PT-Root-UI_Bold.ttf</file>
-    <file alias="pt-root-ui-vf/PT-Root-UI_Light.ttf">Fonts/pt-root-ui-vf/PT-Root-UI_Light.ttf</file>
     <file alias="pt-root-ui-vf/PT-Root-UI_VF.ttf">Fonts/pt-root-ui-vf/PT-Root-UI_VF.ttf</file>
 
     <!-- Outfit (App Title & Display Font) -->
     <file alias="Outfit/Outfit-VariableFont_wght.ttf">Fonts/Outfit/Outfit-VariableFont_wght.ttf</file>
-    <file alias="Outfit/static/Outfit-Regular.ttf">Fonts/Outfit/static/Outfit-Regular.ttf</file>
-    <file alias="Outfit/static/Outfit-Medium.ttf">Fonts/Outfit/static/Outfit-Medium.ttf</file>
-    <file alias="Outfit/static/Outfit-SemiBold.ttf">Fonts/Outfit/static/Outfit-SemiBold.ttf</file>
-    <file alias="Outfit/static/Outfit-Bold.ttf">Fonts/Outfit/static/Outfit-Bold.ttf</file>
-    <file alias="Outfit/static/Outfit-ExtraBold.ttf">Fonts/Outfit/static/Outfit-ExtraBold.ttf</file>
-    <file alias="Outfit/static/Outfit-Black.ttf">Fonts/Outfit/static/Outfit-Black.ttf</file>
-    <file alias="Outfit/static/Outfit-Light.ttf">Fonts/Outfit/static/Outfit-Light.ttf</file>
-    <file alias="Outfit/static/Outfit-ExtraLight.ttf">Fonts/Outfit/static/Outfit-ExtraLight.ttf</file>
-    <file alias="Outfit/static/Outfit-Thin.ttf">Fonts/Outfit/static/Outfit-Thin.ttf</file>
 
     <!-- Manrope -->
     <file alias="Manrope/Manrope-VariableFont_wght.ttf">Fonts/Manrope/Manrope-VariableFont_wght.ttf</file>
-    <file alias="Manrope/static/Manrope-Regular.ttf">Fonts/Manrope/static/Manrope-Regular.ttf</file>
-    <file alias="Manrope/static/Manrope-Medium.ttf">Fonts/Manrope/static/Manrope-Medium.ttf</file>
-    <file alias="Manrope/static/Manrope-SemiBold.ttf">Fonts/Manrope/static/Manrope-SemiBold.ttf</file>
-    <file alias="Manrope/static/Manrope-Bold.ttf">Fonts/Manrope/static/Manrope-Bold.ttf</file>
-    <file alias="Manrope/static/Manrope-ExtraBold.ttf">Fonts/Manrope/static/Manrope-ExtraBold.ttf</file>
-    <file alias="Manrope/static/Manrope-Light.ttf">Fonts/Manrope/static/Manrope-Light.ttf</file>
-    <file alias="Manrope/static/Manrope-ExtraLight.ttf">Fonts/Manrope/static/Manrope-ExtraLight.ttf</file>
 
     <!-- Onest -->
     <file alias="Onest/Onest-VariableFont_wght.ttf">Fonts/Onest/Onest-VariableFont_wght.ttf</file>
-    <file alias="Onest/static/Onest-Regular.ttf">Fonts/Onest/static/Onest-Regular.ttf</file>
-    <file alias="Onest/static/Onest-Medium.ttf">Fonts/Onest/static/Onest-Medium.ttf</file>
-    <file alias="Onest/static/Onest-SemiBold.ttf">Fonts/Onest/static/Onest-SemiBold.ttf</file>
-    <file alias="Onest/static/Onest-Bold.ttf">Fonts/Onest/static/Onest-Bold.ttf</file>
-    <file alias="Onest/static/Onest-ExtraBold.ttf">Fonts/Onest/static/Onest-ExtraBold.ttf</file>
-    <file alias="Onest/static/Onest-Black.ttf">Fonts/Onest/static/Onest-Black.ttf</file>
-    <file alias="Onest/static/Onest-Light.ttf">Fonts/Onest/static/Onest-Light.ttf</file>
-    <file alias="Onest/static/Onest-ExtraLight.ttf">Fonts/Onest/static/Onest-ExtraLight.ttf</file>
-    <file alias="Onest/static/Onest-Thin.ttf">Fonts/Onest/static/Onest-Thin.ttf</file>
 
     <!-- Inter -->
     <file alias="Inter/Inter-VariableFont_opsz,wght.ttf">Fonts/Inter/Inter-VariableFont_opsz,wght.ttf</file>
-    <file alias="Inter/static/Inter_18pt-Regular.ttf">Fonts/Inter/static/Inter_18pt-Regular.ttf</file>
-    <file alias="Inter/static/Inter_18pt-Medium.ttf">Fonts/Inter/static/Inter_18pt-Medium.ttf</file>
-    <file alias="Inter/static/Inter_18pt-SemiBold.ttf">Fonts/Inter/static/Inter_18pt-SemiBold.ttf</file>
-    <file alias="Inter/static/Inter_18pt-Bold.ttf">Fonts/Inter/static/Inter_18pt-Bold.ttf</file>
-    <file alias="Inter/static/Inter_18pt-ExtraBold.ttf">Fonts/Inter/static/Inter_18pt-ExtraBold.ttf</file>
-    <file alias="Inter/static/Inter_18pt-Black.ttf">Fonts/Inter/static/Inter_18pt-Black.ttf</file>
-    <file alias="Inter/static/Inter_18pt-Light.ttf">Fonts/Inter/static/Inter_18pt-Light.ttf</file>
+    <file alias="Inter/Inter-Italic-VariableFont_opsz,wght.ttf">Fonts/Inter/Inter-Italic-VariableFont_opsz,wght.ttf</file>
 
     <!-- Golos Text -->
     <file alias="Golos_Text/GolosText-VariableFont_wght.ttf">Fonts/Golos_Text/GolosText-VariableFont_wght.ttf</file>
-    <file alias="Golos_Text/static/GolosText-Regular.ttf">Fonts/Golos_Text/static/GolosText-Regular.ttf</file>
-    <file alias="Golos_Text/static/GolosText-Medium.ttf">Fonts/Golos_Text/static/GolosText-Medium.ttf</file>
-    <file alias="Golos_Text/static/GolosText-SemiBold.ttf">Fonts/Golos_Text/static/GolosText-SemiBold.ttf</file>
-    <file alias="Golos_Text/static/GolosText-Bold.ttf">Fonts/Golos_Text/static/GolosText-Bold.ttf</file>
-    <file alias="Golos_Text/static/GolosText-ExtraBold.ttf">Fonts/Golos_Text/static/GolosText-ExtraBold.ttf</file>
-    <file alias="Golos_Text/static/GolosText-Black.ttf">Fonts/Golos_Text/static/GolosText-Black.ttf</file>
 </qresource>
 <qresource prefix="/icons">
     <file alias="checkbox-check.svg">resources/checkbox-check.svg</file>

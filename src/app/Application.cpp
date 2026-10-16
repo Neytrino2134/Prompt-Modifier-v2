@@ -1,4 +1,5 @@
 #include "Application.h"
+#include "BundledFontStyles.h"
 #include "ThemeController.h"
 #include "debug/IdleCpuProfiler.h"
 #include <QTimer>
@@ -50,6 +51,7 @@ void Application::setMainFontFamily(const QString& family, float pointSize) {
     settings.setValue("interface/ui_font_size", s_mainFontSize);
 
     QFont font = getMainFont(s_mainFontSize, QFont::Normal);
+    font.clearVariableAxes(); // Let widget styles override the inherited weight.
     setFont(font);
     UI::ThemeController::instance().refreshTypography();
 
@@ -62,7 +64,7 @@ void Application::setMainFontFamily(const QString& family, float pointSize) {
 QString Application::getMainFontStyle(){return s_mainFontStyle;}
 void Application::setMainFontStyle(const QString& style) {
     s_mainFontStyle=style;QSettings("PromptModifier2","PromptModifierApp").setValue("interface/ui_font_style",style);
-    setFont(getMainFont(s_mainFontSize));
+    auto font=getMainFont(s_mainFontSize);font.clearVariableAxes();setFont(font);
     if(auto* app=qobject_cast<Application*>(instance()))emit app->fontChanged(s_mainFontFamily,s_mainFontSize);
 }
 
@@ -79,8 +81,13 @@ QStringList Application::getAvailableFontFamilies() {
 QFont Application::getMainFont(float pointSize, QFont::Weight weight, bool italic) {
     float size = (pointSize > 0.0f) ? pointSize : s_mainFontSize;
     QFont font=QFontDatabase::font(s_mainFontFamily,s_mainFontStyle,qRound(size));
+    if(BundledFonts::variable(s_mainFontFamily)) {
+        font.setFamily(s_mainFontFamily);
+        BundledFonts::weight(font,BundledFonts::styleWeight(s_mainFontStyle));
+        font.setItalic(s_mainFontStyle.contains("Italic",Qt::CaseInsensitive));
+    }
     font.setPointSizeF(size);
-    if(weight!=QFont::Normal){font.setStyleName({});font.setWeight(weight);}
+    if(weight!=QFont::Normal)BundledFonts::weight(font,weight);
     if(italic)font.setItalic(true);
     // High-performance ClearType subpixel smoothing & full hinting
     font.setStyleStrategy(static_cast<QFont::StyleStrategy>(
@@ -95,7 +102,7 @@ QFont Application::getTitleFont(float pointSize, QFont::Weight weight) {
     // Do not inherit the UI font's named style (e.g. Light or Condensed).
     font.setStyleName(QString());
     font.setPointSizeF(pointSize);
-    font.setWeight(weight);
+    BundledFonts::weight(font,weight);
     // High-performance ClearType subpixel smoothing & full hinting
     font.setStyleStrategy(static_cast<QFont::StyleStrategy>(
         QFont::PreferAntialias | QFont::PreferQuality
@@ -107,12 +114,16 @@ QFont Application::getTitleFont(float pointSize, QFont::Weight weight) {
 void Application::loadApplicationFonts() {
     QSet<QString> discoveredFamilies;
     QSet<QString> loadedPaths;
+    QSet<QString> loadedFiles;
     QElapsedTimer fontSlice;fontSlice.start();
     const auto loadFont=[&](const QString& path) {
         const auto canonical=path.startsWith(':')?path:QFileInfo(path).canonicalFilePath().toLower();
         if(loadedPaths.contains(canonical))return;
+        const auto fileName=QFileInfo(path).fileName().toLower();
+        if(loadedFiles.contains(fileName))return;
         loadedPaths.insert(canonical);
         const int id=QFontDatabase::addApplicationFont(path);
+        if(id!=-1)loadedFiles.insert(fileName);
         if(id!=-1)for(const auto& family:QFontDatabase::applicationFontFamilies(id))discoveredFamilies.insert(family);
         // During initial font registration only the startup surface exists.
         // Allow its animation to paint between bounded batches of font work.
@@ -202,12 +213,21 @@ void Application::loadApplicationFonts() {
     s_mainFontStyle=settings.value("interface/ui_font_style","Regular").toString();
 
     // Verify s_mainFontFamily is valid
+    if(!s_availableFontFamilies.contains(s_mainFontFamily)) {
+        for(const auto& family:s_availableFontFamilies) {
+            const auto root=family.startsWith("PT Root UI")?QString("PT Root UI"):family.section(' ',0,0);
+            if(BundledFonts::variable(family) && s_mainFontFamily.startsWith(root,Qt::CaseInsensitive)) {
+                s_mainFontFamily=family;break;
+            }
+        }
+    }
     if (!s_availableFontFamilies.contains(s_mainFontFamily)) {
         s_mainFontFamily = defaultStarter;
     }
 
     // Apply global UI font
     QFont defaultAppFont = getMainFont(s_mainFontSize, QFont::Normal);
+    defaultAppFont.clearVariableAxes();
     setFont(defaultAppFont);
 }
 

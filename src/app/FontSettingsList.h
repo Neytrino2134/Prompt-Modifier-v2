@@ -1,4 +1,5 @@
 #pragma once
+#include "BundledFontStyles.h"
 #include <QTreeWidget>
 #include <QComboBox>
 #include <QFontDatabase>
@@ -24,7 +25,7 @@ public:
             auto* item=new QTreeWidgetItem(m_groups[category],{family});item->setData(0,Qt::UserRole,index);
             QFont preview(family);preview.setPointSizeF(10);item->setFont(0,preview);
             auto* styles=new QComboBox(this);styles->setObjectName("fontFamilyStyles");styles->setToolTip("Начертание шрифта "+family);
-            auto choices=QFontDatabase::styles(family);if(choices.isEmpty())choices<<"Regular";
+            auto choices=App::BundledFonts::styles(family);if(choices.isEmpty())choices<<"Regular";
             styles->addItems(choices);styles->setMinimumWidth(200);styles->setMinimumHeight(36);
             styles->setStyleSheet("QComboBox#fontFamilyStyles {padding:4px 10px;min-height:26px;}");
             item->setSizeHint(0,QSize(0,48));item->setSizeHint(1,QSize(240,48));
