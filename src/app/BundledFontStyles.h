@@ -5,6 +5,13 @@
 #include <algorithm>
 
 namespace App::BundledFonts {
+inline QString familyName(const QString& alias) {
+    for(const auto* name:{"Inter","Outfit","Onest","Manrope","Golos Text","PT Root UI"}) {
+        const auto family=QString::fromLatin1(name);
+        if(alias.compare(family,Qt::CaseInsensitive)==0 || alias.startsWith(family+" ",Qt::CaseInsensitive))return family;
+    }
+    return alias;
+}
 inline bool variable(const QString& family) {
     for(const auto* prefix:{"Inter","Outfit","Onest","Manrope","Golos Text","PT Root UI"})
         if(family.startsWith(QLatin1String(prefix),Qt::CaseInsensitive))return true;

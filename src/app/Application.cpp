@@ -112,26 +112,35 @@ QFont Application::getTitleFont(float pointSize, QFont::Weight weight) {
 void Application::loadApplicationFonts() {
     QSet<QString> discoveredFamilies;
     // Only font assets compiled into the executable are eligible for this list.
-    const QStringList bundledFonts={
-        ":/fonts/pt-root-ui-vf/PT-Root-UI_VF.ttf",
-        ":/fonts/Inter/Inter-VariableFont_opsz,wght.ttf",
-        ":/fonts/Inter/Inter-Italic-VariableFont_opsz,wght.ttf",
-        ":/fonts/Manrope/Manrope-VariableFont_wght.ttf",
-        ":/fonts/Onest/Onest-VariableFont_wght.ttf",
-        ":/fonts/Outfit/Outfit-VariableFont_wght.ttf",
-        ":/fonts/Golos_Text/GolosText-VariableFont_wght.ttf"
+    const QList<QPair<QString,QString>> bundledFonts={
+        {"PT Root UI",":/fonts/pt-root-ui-vf/PT-Root-UI_VF.ttf"},
+        {"Inter",":/fonts/Inter/Inter-VariableFont_opsz,wght.ttf"},
+        {"Inter",":/fonts/Inter/Inter-Italic-VariableFont_opsz,wght.ttf"},
+        {"Manrope",":/fonts/Manrope/Manrope-VariableFont_wght.ttf"},
+        {"Onest",":/fonts/Onest/Onest-VariableFont_wght.ttf"},
+        {"Outfit",":/fonts/Outfit/Outfit-VariableFont_wght.ttf"},
+        {"Golos Text",":/fonts/Golos_Text/GolosText-VariableFont_wght.ttf"}
     };
     QElapsedTimer fontSlice;fontSlice.start();
-    for(const auto& path:bundledFonts) {
+    for(const auto& [family,path]:bundledFonts) {
         const int id=QFontDatabase::addApplicationFont(path);
-        if(id!=-1)for(const auto& family:QFontDatabase::applicationFontFamilies(id))discoveredFamilies.insert(family);
+        if(id!=-1) {
+            // Named variable instances may be exposed as separate Qt families.
+            // The picker represents the asset's family once; styles live below it.
+            if(!discoveredFamilies.contains(family)) {
+                const auto aliases=QFontDatabase::applicationFontFamilies(id);
+                if(!aliases.isEmpty() && !aliases.contains(family))
+                    QFont::insertSubstitution(family,aliases.front());
+            }
+            discoveredFamilies.insert(family);
+        }
         if(!m_mainWindow && fontSlice.elapsed()>=12) {
             processEvents(QEventLoop::ExcludeUserInputEvents);
             fontSlice.restart();
         }
     }
     // Sort and prioritize curated families
-    QStringList preferredOrder = { "PT Root UI", "PT Root UI VF", "Inter", "Manrope", "Onest", "Outfit", "Golos Text" };
+    QStringList preferredOrder = { "PT Root UI", "Inter", "Manrope", "Onest", "Outfit", "Golos Text" };
     s_availableFontFamilies.clear();
 
     for (const QString& pref : preferredOrder) {
@@ -168,10 +177,19 @@ void Application::loadApplicationFonts() {
     }
 
     QSettings settings("PromptModifier2", "PromptModifierApp");
-    s_mainFontFamily = settings.value("interface/ui_font_family", defaultStarter).toString();
+    const auto savedFamily=settings.value("interface/ui_font_family", defaultStarter).toString();
+    s_mainFontFamily = BundledFonts::familyName(savedFamily);
     s_mainFontSize = settings.value("interface/ui_font_size", 10.0f).toFloat();
     s_titleFontFamily = defaultTitle;
     s_mainFontStyle=settings.value("interface/ui_font_style","Regular").toString();
+    if(savedFamily!=s_mainFontFamily) {
+        const auto oldStyle=savedFamily.mid(s_mainFontFamily.size()).trimmed();
+        const auto styles=BundledFonts::styles(s_mainFontFamily);
+        if(s_mainFontStyle=="Regular")
+            for(const auto& style:styles)if(style.compare(oldStyle,Qt::CaseInsensitive)==0){s_mainFontStyle=style;break;}
+        settings.setValue("interface/ui_font_family",s_mainFontFamily);
+        settings.setValue("interface/ui_font_style",s_mainFontStyle);
+    }
 
     // Verify s_mainFontFamily is valid
     if(!s_availableFontFamilies.contains(s_mainFontFamily)) {
