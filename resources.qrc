@@ -1,23 +1,23 @@
 <!DOCTYPE RCC><RCC version="1.0">
 <qresource prefix="/fonts">
     <!-- PT Root UI (Default UI Font) -->
-    <file alias="pt-root-ui-vf/PT-Root-UI_VF.ttf">Fonts/pt-root-ui-vf/PT-Root-UI_VF.ttf</file>
+    <file alias="pt-root-ui-vf/PT-Root-UI_VF.ttf">resources/fonts/pt-root-ui-vf/PT-Root-UI_VF.ttf</file>
 
     <!-- Outfit (App Title & Display Font) -->
-    <file alias="Outfit/Outfit-VariableFont_wght.ttf">Fonts/Outfit/Outfit-VariableFont_wght.ttf</file>
+    <file alias="Outfit/Outfit-VariableFont_wght.ttf">resources/fonts/Outfit/Outfit-VariableFont_wght.ttf</file>
 
     <!-- Manrope -->
-    <file alias="Manrope/Manrope-VariableFont_wght.ttf">Fonts/Manrope/Manrope-VariableFont_wght.ttf</file>
+    <file alias="Manrope/Manrope-VariableFont_wght.ttf">resources/fonts/Manrope/Manrope-VariableFont_wght.ttf</file>
 
     <!-- Onest -->
-    <file alias="Onest/Onest-VariableFont_wght.ttf">Fonts/Onest/Onest-VariableFont_wght.ttf</file>
+    <file alias="Onest/Onest-VariableFont_wght.ttf">resources/fonts/Onest/Onest-VariableFont_wght.ttf</file>
 
     <!-- Inter -->
-    <file alias="Inter/Inter-VariableFont_opsz,wght.ttf">Fonts/Inter/Inter-VariableFont_opsz,wght.ttf</file>
-    <file alias="Inter/Inter-Italic-VariableFont_opsz,wght.ttf">Fonts/Inter/Inter-Italic-VariableFont_opsz,wght.ttf</file>
+    <file alias="Inter/Inter-VariableFont_opsz,wght.ttf">resources/fonts/Inter/Inter-VariableFont_opsz,wght.ttf</file>
+    <file alias="Inter/Inter-Italic-VariableFont_opsz,wght.ttf">resources/fonts/Inter/Inter-Italic-VariableFont_opsz,wght.ttf</file>
 
     <!-- Golos Text -->
-    <file alias="Golos_Text/GolosText-VariableFont_wght.ttf">Fonts/Golos_Text/GolosText-VariableFont_wght.ttf</file>
+    <file alias="Golos_Text/GolosText-VariableFont_wght.ttf">resources/fonts/Golos_Text/GolosText-VariableFont_wght.ttf</file>
 </qresource>
 <qresource prefix="/icons">
     <file alias="checkbox-check.svg">resources/checkbox-check.svg</file>

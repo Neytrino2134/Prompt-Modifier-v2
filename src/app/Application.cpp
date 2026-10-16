@@ -5,8 +5,6 @@
 #include <QTimer>
 #include <QThread>
 #include <QFontDatabase>
-#include <QDir>
-#include <QDirIterator>
 #include <QFileInfo>
 #include <QCoreApplication>
 #include <QSettings>
@@ -113,59 +111,25 @@ QFont Application::getTitleFont(float pointSize, QFont::Weight weight) {
 
 void Application::loadApplicationFonts() {
     QSet<QString> discoveredFamilies;
-    QSet<QString> loadedPaths;
-    QSet<QString> loadedFiles;
+    // Only font assets compiled into the executable are eligible for this list.
+    const QStringList bundledFonts={
+        ":/fonts/pt-root-ui-vf/PT-Root-UI_VF.ttf",
+        ":/fonts/Inter/Inter-VariableFont_opsz,wght.ttf",
+        ":/fonts/Inter/Inter-Italic-VariableFont_opsz,wght.ttf",
+        ":/fonts/Manrope/Manrope-VariableFont_wght.ttf",
+        ":/fonts/Onest/Onest-VariableFont_wght.ttf",
+        ":/fonts/Outfit/Outfit-VariableFont_wght.ttf",
+        ":/fonts/Golos_Text/GolosText-VariableFont_wght.ttf"
+    };
     QElapsedTimer fontSlice;fontSlice.start();
-    const auto loadFont=[&](const QString& path) {
-        const auto canonical=path.startsWith(':')?path:QFileInfo(path).canonicalFilePath().toLower();
-        if(loadedPaths.contains(canonical))return;
-        const auto fileName=QFileInfo(path).fileName().toLower();
-        if(loadedFiles.contains(fileName))return;
-        loadedPaths.insert(canonical);
+    for(const auto& path:bundledFonts) {
         const int id=QFontDatabase::addApplicationFont(path);
-        if(id!=-1)loadedFiles.insert(fileName);
         if(id!=-1)for(const auto& family:QFontDatabase::applicationFontFamilies(id))discoveredFamilies.insert(family);
-        // During initial font registration only the startup surface exists.
-        // Allow its animation to paint between bounded batches of font work.
         if(!m_mainWindow && fontSlice.elapsed()>=12) {
             processEvents(QEventLoop::ExcludeUserInputEvents);
             fontSlice.restart();
         }
-    };
-
-    // 1. Embedded Qt resources
-    QStringList embeddedFontPrefixes = { ":/fonts" };
-    for (const QString& prefix : embeddedFontPrefixes) {
-        QDirIterator it(prefix, QStringList() << "*.ttf" << "*.otf", QDir::Files, QDirIterator::Subdirectories);
-        while (it.hasNext()) {
-            QString fontPath = it.next();
-            loadFont(fontPath);
-        }
     }
-
-    // 2. Disk search locations
-    QString appDir = QCoreApplication::applicationDirPath();
-    QStringList diskSearchDirs = {
-        appDir + "/Fonts",
-        appDir + "/../Fonts",
-        appDir + "/../../Fonts",
-        "Fonts",
-        "d:/Projects/Prompt-Modifier-v2/Fonts"
-    };
-
-    QSet<QString> searchedDirectories;
-    for (const QString& dirPath : diskSearchDirs) {
-        if (!QDir(dirPath).exists()) continue;
-        const auto directory=QFileInfo(dirPath).canonicalFilePath().toLower();
-        if(searchedDirectories.contains(directory))continue;
-        searchedDirectories.insert(directory);
-        QDirIterator it(dirPath, QStringList() << "*.ttf" << "*.otf", QDir::Files, QDirIterator::Subdirectories);
-        while (it.hasNext()) {
-            QString fontPath = it.next();
-            loadFont(fontPath);
-        }
-    }
-
     // Sort and prioritize curated families
     QStringList preferredOrder = { "PT Root UI", "PT Root UI VF", "Inter", "Manrope", "Onest", "Outfit", "Golos Text" };
     s_availableFontFamilies.clear();
@@ -184,13 +148,10 @@ void Application::loadApplicationFonts() {
         }
     }
 
-    // Fallback if none found
-    if (s_availableFontFamilies.isEmpty()) {
-        s_availableFontFamilies = { "PT Root UI", "Manrope", "Outfit", "Inter", "Onest", "Segoe UI" };
-    }
+
 
     // Determine starter default font (PT Root UI by default!)
-    QString defaultStarter = "PT Root UI";
+    QString defaultStarter = s_availableFontFamilies.value(0,QGuiApplication::font().family());
     for (const QString& f : s_availableFontFamilies) {
         if (f.contains("PT Root UI", Qt::CaseInsensitive) || f.contains("Root", Qt::CaseInsensitive)) {
             defaultStarter = f;
