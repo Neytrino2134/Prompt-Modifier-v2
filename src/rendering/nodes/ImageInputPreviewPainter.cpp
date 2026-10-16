@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #include "ImageInputPaintSupport.h"
 namespace Rendering::Nodes {
 void paintImageInputPreview(const ImageInputPaintContext &state) {
@@ -17,8 +18,8 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
 
     if (!hasImage) {
         // Dashed border placeholder container matching mockup
-        p.setPen(QPen(QColor(51, 65, 85), 1.5, Qt::DashLine));
-        p.setBrush(QColor(15, 23, 42, 140));
+        p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.5, Qt::DashLine));
+        p.setBrush(UI::Theme::color(15, 23, 42, 140));
         p.drawRoundedRect(dropZone, 8.0, 8.0);
 
         // Center Icon & Text
@@ -26,7 +27,7 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
         float phIconY = dzCenter.y() - 36.0f * layout.scale;
 
         // Image icon placeholder
-        p.setPen(QPen(QColor(100, 116, 139), 1.8));
+        p.setPen(QPen(UI::Theme::color(100, 116, 139), 1.8));
         p.setBrush(Qt::NoBrush);
         QRectF phBox(dzCenter.x() - 18, phIconY - 14, 36, 28);
         p.drawRoundedRect(phBox, 3.0, 3.0);
@@ -39,13 +40,13 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
         p.drawPath(phMtn);
 
         p.setFont(makeNodeFont(9.0f * layout.scale, QFont::DemiBold));
-        p.setPen(QColor(226, 232, 240));
+        p.setPen(UI::Theme::color(226, 232, 240));
         p.drawText(
             QRectF(dropZone.left(), phIconY + 18.0f * layout.scale, dropZone.width(), 20.0f * layout.scale),
             Qt::AlignCenter, "Drop image here");
 
         p.setFont(makeNodeFont(7.5f * layout.scale, QFont::Normal));
-        p.setPen(QColor(148, 163, 184));
+        p.setPen(UI::Theme::color(148, 163, 184));
         p.drawText(
             QRectF(dropZone.left(), phIconY + 36.0f * layout.scale, dropZone.width(), 16.0f * layout.scale),
             Qt::AlignCenter, "or click to browse");
@@ -53,21 +54,21 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
         // Prominent Blue Browse Button
         QRectF browseBtn = layout.browseButton();
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(2, 132, 199));
+        p.setBrush(UI::Theme::color(2, 132, 199));
         p.drawRoundedRect(browseBtn, 6.0, 6.0);
         p.setFont(makeNodeFont(8.5f * layout.scale, QFont::Bold));
-        p.setPen(QColor(255, 255, 255));
+        p.setPen(UI::Theme::color(255, 255, 255));
         p.drawText(browseBtn, Qt::AlignCenter, "+ Add images");
 
         // Subtitle formats
         p.setFont(makeNodeFont(6.8f * layout.scale, QFont::Normal));
-        p.setPen(QColor(100, 116, 139));
+        p.setPen(UI::Theme::color(100, 116, 139));
         p.drawText(QRectF(dropZone.left(), browseBtn.bottom() + 8.0f, dropZone.width(), 16.0f),
                    Qt::AlignCenter, "Drop files or paste an image");
     } else {
         // Draw Actual Image & Crop/Frame/Grid overlays
-        p.setPen(QPen(QColor(51, 65, 85), 1.0));
-        p.setBrush(QColor(11, 16, 26));
+        p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
+        p.setBrush(UI::Theme::color(11, 16, 26));
         p.drawRoundedRect(dropZone, 8.0, 8.0);
 
         QImage imgFile = Services::PreviewImageCache::instance().getOriginal(QString::fromStdString(imgPath));
@@ -96,14 +97,14 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
                     bool isSel = (static_cast<int>(i) == selIdx);
 
                     p.setPen(
-                        QPen(isSel ? QColor(0, 229, 255) : QColor(148, 163, 184, 200), isSel ? 2.0 : 1.2));
+                        QPen(isSel ? UI::Theme::color(0, 229, 255) : UI::Theme::color(148, 163, 184, 200), isSel ? 2.0 : 1.2));
                     p.setBrush(Qt::NoBrush);
                     p.drawRect(fRect);
 
                     int fiCols = std::clamp(fi.cols, 1, 20);
                     int fiRows = std::clamp(fi.rows, 1, 20);
                     if (fiCols > 1 || fiRows > 1) {
-                        p.setPen(QPen(isSel ? QColor(0, 229, 255, 160) : QColor(148, 163, 184, 120), 1.0,
+                        p.setPen(QPen(isSel ? UI::Theme::color(0, 229, 255, 160) : UI::Theme::color(148, 163, 184, 120), 1.0,
                                       Qt::DashLine));
                         for (int c = 1; c < fiCols; ++c) {
                             float divX = fx + (float(c) / fiCols) * fw;
@@ -117,7 +118,7 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
 
                     if (isSel) {
                         float cornerLen = 8.0f;
-                        p.setPen(QPen(QColor(255, 255, 255), 2.2, Qt::SolidLine, Qt::SquareCap));
+                        p.setPen(QPen(UI::Theme::color(255, 255, 255), 2.2, Qt::SolidLine, Qt::SquareCap));
                         p.drawLine(QPointF(fx, fy), QPointF(fx + cornerLen, fy));
                         p.drawLine(QPointF(fx, fy), QPointF(fx, fy + cornerLen));
                         p.drawLine(QPointF(fx + fw, fy), QPointF(fx + fw - cornerLen, fy));
@@ -136,9 +137,9 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
                     int bW = fmB.horizontalAdvance(badgeTxt) + 8;
                     QRectF badge(fx + 3, fy + 3, bW, 14);
                     p.setPen(Qt::NoPen);
-                    p.setBrush(isSel ? QColor(0, 229, 255) : QColor(30, 41, 59, 220));
+                    p.setBrush(isSel ? UI::Theme::color(0, 229, 255) : UI::Theme::color(30, 41, 59, 220));
                     p.drawRoundedRect(badge, 2.5, 2.5);
-                    p.setPen(isSel ? QColor(15, 23, 42) : QColor(241, 245, 249));
+                    p.setPen(isSel ? UI::Theme::color(15, 23, 42) : UI::Theme::color(241, 245, 249));
                     p.drawText(badge, Qt::AlignCenter, badgeTxt);
                 }
             } else if (curMode == 3 || curMode == 1) {
@@ -149,13 +150,13 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
                 float ch = node.getCropH() * tr.height();
                 QRectF overRect(cx, cy, cw, ch);
 
-                p.setPen(QPen(QColor(0, 210, 255), 1.8));
+                p.setPen(QPen(UI::Theme::color(0, 210, 255), 1.8));
                 p.setBrush(Qt::NoBrush);
                 p.drawRect(overRect);
 
                 // 4 Corner brackets
                 float cornerLen = 10.0f;
-                p.setPen(QPen(QColor(255, 255, 255), 2.5, Qt::SolidLine, Qt::SquareCap));
+                p.setPen(QPen(UI::Theme::color(255, 255, 255), 2.5, Qt::SolidLine, Qt::SquareCap));
                 p.drawLine(QPointF(cx, cy), QPointF(cx + cornerLen, cy));
                 p.drawLine(QPointF(cx, cy), QPointF(cx, cy + cornerLen));
                 p.drawLine(QPointF(cx + cw, cy), QPointF(cx + cw - cornerLen, cy));
@@ -167,7 +168,7 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
 
                 // 4 Edge handles
                 p.setPen(Qt::NoPen);
-                p.setBrush(QColor(255, 255, 255));
+                p.setBrush(UI::Theme::color(255, 255, 255));
                 p.drawRoundedRect(QRectF(cx + cw * 0.5f - 6.0f, cy - 2.5f, 12.0f, 5.0f), 2.0, 2.0);
                 p.drawRoundedRect(QRectF(cx + cw * 0.5f - 6.0f, cy + ch - 2.5f, 12.0f, 5.0f), 2.0, 2.0);
                 p.drawRoundedRect(QRectF(cx - 2.5f, cy + ch * 0.5f - 6.0f, 5.0f, 12.0f), 2.0, 2.0);
@@ -189,27 +190,27 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
 
                         if (isCellSelected) {
                             p.setBrush(Qt::NoBrush);
-                            p.setPen(QPen(QColor(0, 210, 255, 220), 1.2));
+                            p.setPen(QPen(UI::Theme::color(0, 210, 255, 220), 1.2));
                             p.drawRect(screenCell);
 
                             QRectF badge(screenCell.left() + 4, screenCell.top() + 4, 22, 14);
                             p.setPen(Qt::NoPen);
-                            p.setBrush(QColor(0, 229, 255));
+                            p.setBrush(UI::Theme::color(0, 229, 255));
                             p.drawRoundedRect(badge, 2.5, 2.5);
                             p.setFont(makeNodeFont(6.8f, QFont::Bold));
-                            p.setPen(QColor(15, 23, 42));
+                            p.setPen(UI::Theme::color(15, 23, 42));
                             p.drawText(badge, Qt::AlignCenter, QString("#%1").arg(cellIdx));
                         } else {
-                            p.setBrush(QColor(15, 23, 42, 130));
-                            p.setPen(QPen(QColor(71, 85, 105, 140), 1.0, Qt::DotLine));
+                            p.setBrush(UI::Theme::color(15, 23, 42, 130));
+                            p.setPen(QPen(UI::Theme::color(71, 85, 105, 140), 1.0, Qt::DotLine));
                             p.drawRect(screenCell);
 
                             QRectF badge(screenCell.left() + 4, screenCell.top() + 4, 22, 14);
                             p.setPen(Qt::NoPen);
-                            p.setBrush(QColor(30, 41, 59, 180));
+                            p.setBrush(UI::Theme::color(30, 41, 59, 180));
                             p.drawRoundedRect(badge, 2.5, 2.5);
                             p.setFont(makeNodeFont(6.8f, QFont::Normal));
-                            p.setPen(QColor(148, 163, 184));
+                            p.setPen(UI::Theme::color(148, 163, 184));
                             p.drawText(badge, Qt::AlignCenter, QString("#%1").arg(cellIdx));
                         }
                         cellIdx++;
@@ -227,9 +228,9 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
             int badgeH = 18;
             QRectF resBadge(dropZone.x() + 8, dropZone.bottom() - badgeH - 8, badgeW, badgeH);
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(15, 23, 42, 220));
+            p.setBrush(UI::Theme::color(15, 23, 42, 220));
             p.drawRoundedRect(resBadge, 4.0, 4.0);
-            p.setPen(QColor(226, 232, 240));
+            p.setPen(UI::Theme::color(226, 232, 240));
             p.drawText(resBadge, Qt::AlignCenter, resText);
         }
     }

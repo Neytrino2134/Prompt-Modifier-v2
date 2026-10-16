@@ -1,4 +1,5 @@
 #include "Application.h"
+#include "ThemeController.h"
 #include "debug/IdleCpuProfiler.h"
 #include <QTimer>
 #include <QThread>
@@ -218,6 +219,7 @@ Application::Application(int& argc, char** argv)
 }
 
 bool Application::initialize(bool restorePreviousSession) {
+    UI::ThemeController::instance().load();
     loadApplicationFonts();
     UI::StyledTooltip::installGlobalFilter();
     UI::UnifiedMenuStyle::instance();

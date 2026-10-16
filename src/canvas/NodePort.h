@@ -2,6 +2,7 @@
 
 #include <string>
 #include <DirectXMath.h>
+#include "app/ThemePalette.h"
 
 namespace Canvas {
 
@@ -31,17 +32,9 @@ struct NodePort {
     bool isConnected{false};
 
     static DirectX::XMFLOAT4 getPortColor(PortDataType type) {
-        switch (type) {
-            case PortDataType::Text:     return {0.0f, 0.82f, 1.0f, 1.0f};  // Bright Cyan (#00d2ff)
-            case PortDataType::Image:    return {0.06f, 0.76f, 0.52f, 1.0f}; // Emerald Green (#10b981 / #34d399)
-            case PortDataType::Prompt:   return {0.0f, 0.82f, 1.0f, 1.0f};  // Bright Cyan (#00d2ff)
-            case PortDataType::Modifier: return {0.0f, 0.82f, 1.0f, 1.0f};  // Bright Cyan (#00d2ff)
-            case PortDataType::Control:  return {0.06f, 0.76f, 0.52f, 1.0f}; // Emerald
-            case PortDataType::Flow:     return {0.0f, 0.82f, 1.0f, 1.0f};   // Bright Cyan
-            case PortDataType::Any:      return {0.75f, 0.85f, 0.95f, 1.0f}; // Adaptive Neutral Cyan
-            case PortDataType::Model3D:  return {0.95f, 0.65f, 0.15f, 1.0f}; // Amber / Gold for 3D Mesh
-            default:                     return {0.0f, 0.82f, 1.0f, 1.0f};
-        }
+        const auto color=(type==PortDataType::Image || type==PortDataType::Control)?UI::Theme::secondary():UI::Theme::primary();
+        if(type==PortDataType::Model3D)return {1.f,.75f,.15f,1.f};
+        return {float(color.redF()),float(color.greenF()),float(color.blueF()),1.f};
     }
 
     static bool areDataTypesCompatible(PortDataType a, PortDataType b) {

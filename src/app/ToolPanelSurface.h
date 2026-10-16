@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #include "GlassAppearance.h"
 #pragma once
 #include <QWidget>
@@ -34,7 +35,7 @@ protected:
         }
         painter.setRenderHint(QPainter::Antialiasing);
         QPainterPath shape;shape.addRoundedRect(QRectF(rect()).adjusted(.5,.5,-.5,-.5),m_radius,m_radius);
-        QLinearGradient fill(0,0,0,height());fill.setColorAt(0,QColor(28,40,58));fill.setColorAt(1,QColor(15,23,37));
+        QLinearGradient fill(0,0,0,height());fill.setColorAt(0,UI::Theme::color(28,40,58));fill.setColorAt(1,UI::Theme::color(15,23,37));
         painter.setBrush(fill);painter.setPen(GlassAppearance::borderEnabled?QPen(GlassAppearance::borderColor,1):QPen(Qt::NoPen));painter.drawPath(shape);
     }
 private:

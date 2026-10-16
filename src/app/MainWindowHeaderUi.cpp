@@ -1,4 +1,5 @@
 #include "GenerationPanels.h"
+#include "ThemeController.h"
 #include "NotificationCenter.h"
 #include "ToolPanelSurface.h"
 #include "UnifiedMenuStyle.h"
@@ -57,6 +58,10 @@ namespace App {
 
 void MainWindow::setupHeaderActions() {
     m_appHeader = new UI::AppHeader(m_canvasWidget);
+    connect(m_appHeader,&UI::AppHeader::themeChanged,this,[](const QString& id){
+        QSettings("PromptModifier2","PromptModifierApp").setValue("theme",UI::Theme::find(id).name);
+        UI::ThemeController::instance().apply(id);
+    });
     m_notifications = new UI::NotificationCenter(m_canvasWidget);
     m_notifications->setGpuEnabled(true);
     const QPointer<UI::NotificationCenter> notifications(m_notifications);

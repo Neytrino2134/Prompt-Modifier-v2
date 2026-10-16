@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #include "ToolPanelSurface.h"
 #include "UnifiedMenuStyle.h"
 #pragma once
@@ -45,7 +46,7 @@ protected:
         if (m_glass && !m_backdrop.isNull()) painter.drawImage(rect(),m_backdrop);
         else {
             QLinearGradient gradient(0,0,0,height());
-            gradient.setColorAt(0,QColor(28,40,58)); gradient.setColorAt(1,QColor(15,23,37));
+            gradient.setColorAt(0,UI::Theme::color(28,40,58)); gradient.setColorAt(1,UI::Theme::color(15,23,37));
             painter.fillRect(rect(),gradient);
         }
         painter.end();
@@ -67,7 +68,7 @@ public:
     void setGlassEnabled(bool enabled) {
         if (!widget) return;
         if (!styleCaptured) {
-            originalStyle = widget->styleSheet();
+            originalStyle = widget->property("themeSourceStyle").isValid()?widget->property("themeSourceStyle").toString():widget->styleSheet();
             if (widget->objectName().isEmpty()) widget->setObjectName("CanvasGlassSurface");
             styleCaptured = true;
         }
@@ -118,7 +119,7 @@ protected:
         if (!backdrop.isNull()) {
             if (!nativeCanvas) painter->drawImage(widget->rect(), backdrop);
         }
-        else painter->fillRect(widget->rect(), QColor(22, 32, 48, 210));
+        else painter->fillRect(widget->rect(), UI::Theme::color(22, 32, 48, 210));
         // Ask Qt for its source cache explicitly. drawSource() traverses the
         // controls again on every animated backdrop update. Qt invalidates this
         // pixmap when a real source change occurs (text, hover, focus, layout).

@@ -8,6 +8,7 @@
 #include <QTabBar>
 #include "GlassAppearance.h"
 #include "HeaderAppearance.h"
+#include "ThemeController.h"
 #include "DialogChrome.h"
 #include "services/StoragePaths.h"
 #include "../services/TripoClient.h"
@@ -61,7 +62,7 @@ void SettingsDialog::loadSettings() {
     m_geminiKeyEdit->setText(settings.value("gemini_api_key", "").toString());
     m_openaiKeyEdit->setText(settings.value("openai_api_key", "").toString());
     m_tripoKeyEdit->setText(settings.value("tripo_api_key", "").toString());
-    m_themeCombo->setCurrentText(settings.value("theme", "Neon Cyberpunk").toString());
+    m_themeCombo->setCurrentText(Theme::find(settings.value("theme", "Standard").toString()).name);
     m_panelStyleCombo->setCurrentIndex(
         settings.value("interface/panel_style", "glass").toString() == "glass" ? 1 : 0);
     m_glassShimmerCheck->setChecked(settings.value("interface/glass_shimmer_enabled", true).toBool());
@@ -182,6 +183,7 @@ void SettingsDialog::saveSettings() {
     store("openai_api_key", m_openaiKeyEdit->text().trimmed());
     Services::TripoClient::instance().setApiKey(m_tripoKeyEdit->text().trimmed());
     store("theme", m_themeCombo->currentText());
+    ThemeController::instance().apply(m_themeCombo->currentText());
     store("interface/panel_style", m_panelStyleCombo->currentData());
     store("interface/glass_border_enabled", m_glassBorderCheck->isChecked());
     store("interface/glass_border_color", m_glassBorderColorCombo->currentData());

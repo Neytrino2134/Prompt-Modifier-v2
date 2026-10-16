@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #pragma once
 #include "VectorIcons.h"
 #include <QCheckBox>
@@ -38,13 +39,13 @@ protected:
     bool hitButton(const QPoint& point) const override {return rect().contains(point);}
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(QPen(hasFocus()?QColor("#38bdf8"):QColor("#263b52"),1));p.setBrush(QColor("#101e30"));p.drawRoundedRect(QRectF(rect()).adjusted(.5,.5,-.5,-.5),9,9);
+        p.setPen(QPen(hasFocus()?UI::Theme::color("#38bdf8"):UI::Theme::color("#263b52"),1));p.setBrush(UI::Theme::color("#101e30"));p.drawRoundedRect(QRectF(rect()).adjusted(.5,.5,-.5,-.5),9,9);
         const QRectF track(14,height()/2.-11,40,22);
-        p.setPen(Qt::NoPen);p.setBrush(isChecked()?QColor("#00bddd"):QColor("#33465c"));p.drawRoundedRect(track,11,11);
-        p.setBrush(isEnabled()?QColor("#e2f1ff"):QColor("#63778d"));p.drawEllipse(QPointF(isChecked()?43:25,height()/2.),8,8);
-        auto font=p.font();font.setPixelSize(12);font.setBold(true);p.setFont(font);p.setPen(QColor("#e2ecfa"));
+        p.setPen(Qt::NoPen);p.setBrush(isChecked()?UI::Theme::color("#00bddd"):UI::Theme::color("#33465c"));p.drawRoundedRect(track,11,11);
+        p.setBrush(isEnabled()?UI::Theme::color("#e2f1ff"):UI::Theme::color("#63778d"));p.drawEllipse(QPointF(isChecked()?43:25,height()/2.),8,8);
+        auto font=p.font();font.setPixelSize(12);font.setBold(true);p.setFont(font);p.setPen(UI::Theme::color("#e2ecfa"));
         p.drawText(QRect(66,8,width()-80,24),Qt::AlignVCenter|Qt::AlignLeft,p.fontMetrics().elidedText(text(),Qt::ElideRight,width()-80));
-        font.setPixelSize(11);font.setBold(false);p.setFont(font);p.setPen(QColor("#90abc7"));p.drawText(QRect(66,32,width()-80,29),Qt::AlignTop|Qt::TextWordWrap,description());
+        font.setPixelSize(11);font.setBold(false);p.setFont(font);p.setPen(UI::Theme::color("#90abc7"));p.drawText(QRect(66,32,width()-80,29),Qt::AlignTop|Qt::TextWordWrap,description());
     }
 };
 class SettingChoice final : public QPushButton {
@@ -57,19 +58,22 @@ public:
 protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(isChecked()?QPen(Qt::NoPen):QPen(QColor(hasFocus()?"#38bdf8":"#2c435b"),1));
-        p.setBrush(QColor(isChecked()?"#075782":underMouse()?"#172f46":"#101e30"));p.drawRoundedRect(QRectF(rect()).adjusted(.5,.5,-.5,-.5),9,9);
-        QColor accent("#38bdf8");
-        if(text().contains("Midnight Blue"))accent=QColor("#6a95d1");
-        if(text()=="Dark Blue")accent=QColor("#48698c");
-        if(text().contains("Black /"))accent=QColor("#425168");
-        if(text().contains("White /"))accent=QColor("#c7deff");
-        if(text().contains("Emerald"))accent=QColor("#30c4a7");else if(text().contains("Violet"))accent=QColor("#ac8ff0");else if(text().contains("Gold") || text().contains("Solarized"))accent=QColor("#d8b75a");else if(text().contains("Obsidian") || text().contains("Slate"))accent=QColor("#91a7be");
+        p.setPen(isChecked()?QPen(Qt::NoPen):QPen(Theme::color(QColor(hasFocus()?"#38bdf8":"#2c435b")),1));
+        p.setBrush(Theme::color(QColor(isChecked()?"#075782":underMouse()?"#172f46":"#101e30")));p.drawRoundedRect(QRectF(rect()).adjusted(.5,.5,-.5,-.5),9,9);
+        QColor accent=UI::Theme::color("#38bdf8");
+        if(text().contains("Midnight Blue"))accent=UI::Theme::color("#6a95d1");
+        if(text()=="Dark Blue")accent=UI::Theme::color("#48698c");
+        if(text().contains("Black /"))accent=UI::Theme::color("#425168");
+        if(text().contains("White /"))accent=UI::Theme::color("#c7deff");
+        if(text().contains("Emerald"))accent=UI::Theme::color("#30c4a7");else if(text().contains("Violet"))accent=UI::Theme::color("#ac8ff0");else if(text().contains("Gold") || text().contains("Solarized"))accent=UI::Theme::color("#d8b75a");else if(text().contains("Obsidian") || text().contains("Slate"))accent=UI::Theme::color("#91a7be");
         if(m_theme) {
-            const QRectF preview(12,10,width()-24,42);p.setPen(Qt::NoPen);p.setBrush(QColor("#0b1624"));p.drawRoundedRect(preview,5,5);
+            const auto& palette=Theme::find(text());accent=palette.primary;
+            const QRectF preview(12,10,width()-24,42);p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color("#0b1624"));p.drawRoundedRect(preview,5,5);
             p.setBrush(accent);p.drawRoundedRect(QRectF(19,17,width()-38,4),2,2);
-            p.setBrush(QColor("#243c53"));for(int i=0;i<3;++i)p.drawRoundedRect(QRectF(19,27+i*6,18,3),1,1);
+            p.setBrush(UI::Theme::color("#243c53"));for(int i=0;i<3;++i)p.drawRoundedRect(QRectF(19,27+i*6,18,3),1,1);
             p.setBrush(accent.darker(180));p.drawRoundedRect(QRectF(44,28,width()-64,16),3,3);
+            p.setBrush(palette.primary);p.drawEllipse(QPointF(width()-29,36),4,4);
+            p.setBrush(palette.secondary);p.drawEllipse(QPointF(width()-17,36),4,4);
         } else if(text().contains("Spline") || text().contains("Orthogonal") || text()=="Straight Line") {
             p.setPen(QPen(accent,2,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
             const float start=width()/2.f-28,end=width()/2.f+28;
@@ -79,9 +83,9 @@ protected:
             else wire.lineTo(end,15);
             p.drawPath(wire);p.setBrush(accent);p.drawEllipse(QPointF(start,39),2,2);p.drawEllipse(QPointF(end,15),2,2);
         } else p.drawPixmap((width()-28)/2,13,VectorIcons::getPixmap(m_icon,28,accent.name()));
-        auto font=p.font();font.setPixelSize(12);font.setBold(isChecked());p.setFont(font);p.setPen(QColor("#e2ecfa"));
+        auto font=p.font();font.setPixelSize(12);font.setBold(isChecked());p.setFont(font);p.setPen(UI::Theme::color("#e2ecfa"));
         p.drawText(QRect(8,56,width()-16,32),Qt::AlignCenter|Qt::TextWordWrap,text());
-        if(isChecked()) {p.setPen(QPen(QColor("#baf3ff"),1.6,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.drawLine(QPointF(width()-22,14),QPointF(width()-18,18));p.drawLine(QPointF(width()-18,18),QPointF(width()-12,10));}
+        if(isChecked()) {p.setPen(QPen(UI::Theme::color("#baf3ff"),1.6,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.drawLine(QPointF(width()-22,14),QPointF(width()-18,18));p.drawLine(QPointF(width()-18,18),QPointF(width()-12,10));}
     }
 private:
     IconType m_icon;bool m_theme;

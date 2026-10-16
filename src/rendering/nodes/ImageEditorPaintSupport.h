@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #include "NodePainters.h"
 #include "canvas/ImageEditorLayout.h"
 #include "services/ModelCatalog.h"
@@ -22,16 +23,16 @@ struct ImageEditorPaintContext {
           leftW(layout.leftW), rightX(layout.rightX), rightW(layout.rightW), contentY(layout.contentY) {}
     void panel(QRectF rect) const {
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(18, 29, 43));
+        p.setBrush(UI::Theme::color(18, 29, 43));
         p.drawRoundedRect(rect, 9, 9);
     }
 
     void button(QRectF rect, QString label, int id, bool checked = false, bool enabled = true) const {
         const bool hover = node.getHoveredEditorControl() == id && enabled;
         p.setPen(Qt::NoPen);
-        p.setBrush(checked ? QColor(0, 126, 174) : hover ? QColor(29, 77, 101) : QColor(24, 36, 52));
+        p.setBrush(checked ? UI::Theme::color(0, 126, 174) : hover ? UI::Theme::color(29, 77, 101) : UI::Theme::color(24, 36, 52));
         p.drawRoundedRect(rect, 7, 7);
-        p.setPen(enabled ? QColor(checked ? 230 : 195, checked ? 248 : 216, 255) : QColor(78, 94, 113));
+        p.setPen(enabled ? QColor(checked ? 230 : 195, checked ? 248 : 216, 255) : UI::Theme::color(78, 94, 113));
         p.setFont(QFont("Segoe UI", 9, QFont::DemiBold));
         p.drawText(rect.adjusted(5, 0, -5, 0), Qt::AlignCenter, label);
     }
@@ -39,14 +40,14 @@ struct ImageEditorPaintContext {
     void toggle(QRectF rect, QString title, QString subtitle, int id, bool on) const {
         panel(rect);
         if (node.getHoveredEditorControl() == id) {
-            p.setBrush(QColor(26, 49, 66));
+            p.setBrush(UI::Theme::color(26, 49, 66));
             p.drawRoundedRect(rect, 9, 9);
         }
         p.setFont(QFont("Segoe UI", 10, QFont::DemiBold));
-        p.setPen(QColor(217, 231, 249));
+        p.setPen(UI::Theme::color(217, 231, 249));
         p.drawText(rect.adjusted(12, 4, -66, -24), Qt::AlignLeft | Qt::AlignVCenter, title);
         p.setFont(QFont("Segoe UI", 8));
-        p.setPen(QColor(130, 153, 180));
+        p.setPen(UI::Theme::color(130, 153, 180));
         p.drawText(rect.adjusted(12, 28, -12, -3), Qt::AlignLeft | Qt::AlignVCenter, subtitle);
         const float prog = ToggleAnimationManager::instance().progress(node.getId(), id, on);
         QRectF track(rect.right() - 56, rect.top() + 12, 44, 24);
@@ -56,13 +57,13 @@ struct ImageEditorPaintContext {
         const int b = static_cast<int>(91 + (202 - 91) * prog);
         p.setBrush(QColor(r, g, b));
         p.drawRoundedRect(track, 12, 12);
-        p.setBrush(QColor(231, 241, 253));
+        p.setBrush(UI::Theme::color(231, 241, 253));
         const float thumbX = track.x() + 3.0f + prog * 20.0f;
         p.drawEllipse(QRectF(thumbX, track.y() + 3, 18, 18));
     }
 
     void drawPage(float x, float y, bool output) const {
-        p.setPen(QColor(148, 163, 184));
+        p.setPen(UI::Theme::color(148, 163, 184));
         p.drawText(Canvas::EditorCanvasPaging::previous(x, y), Qt::AlignCenter, "◀");
         p.drawText(Canvas::EditorCanvasPaging::next(x, y), Qt::AlignCenter, "▶");
         p.drawText(Canvas::EditorCanvasPaging::label(x, y), Qt::AlignCenter,

@@ -1,4 +1,5 @@
 #include "ImageRenderer.h"
+#include "app/ThemePalette.h"
 #include "NodeAppearance.h"
 #include "app/GlassAppearance.h"
 #include "canvas/NodeVisualGeometry.h"
@@ -45,8 +46,8 @@ void ImageRenderer::renderMarquee(const Canvas::Rect &marquee, const Canvas::Can
     }
 
     QuadBuffer qb = {};
-    qb.borderColor = DirectX::XMFLOAT4(0.3f, 0.7f, 1.0f, 0.9f);
-    qb.fillColor = DirectX::XMFLOAT4(0.2f, 0.5f, 0.9f, 0.2f); // Semi-transparent blue fill
+    qb.borderColor = UI::Theme::gpu(DirectX::XMFLOAT4(0.3f, 0.7f, 1.0f, 0.9f));
+    qb.fillColor = UI::Theme::gpu(DirectX::XMFLOAT4(0.2f, 0.5f, 0.9f, 0.2f)); // Semi-transparent blue fill
     qb.quadSize = DirectX::XMFLOAT2(norm.width, norm.height);
     qb.borderWidth = 1.5f;
     qb.isSelected = 1.0f;
@@ -115,8 +116,8 @@ void ImageRenderer::renderSmartGuides(const std::vector<SmartGuide> &guides,
         }
 
         QuadBuffer qb = {};
-        qb.borderColor = DirectX::XMFLOAT4(0.0f, 0.82f, 1.0f, 0.95f);
-        qb.fillColor = DirectX::XMFLOAT4(0.0f, 0.82f, 1.0f, 0.95f); // Cyan guide line
+        qb.borderColor = UI::Theme::gpu(DirectX::XMFLOAT4(0.0f, 0.82f, 1.0f, 0.95f));
+        qb.fillColor = UI::Theme::gpu(DirectX::XMFLOAT4(0.0f, 0.82f, 1.0f, 0.95f)); // Cyan guide line
         qb.quadSize = DirectX::XMFLOAT2(r.width, r.height);
         qb.borderWidth = 0.0f;
         qb.isSelected = 0.0f;

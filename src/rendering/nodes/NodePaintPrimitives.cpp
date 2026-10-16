@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #include "services/ModelCatalog.h"
 #include "NodePaintPrimitives.h"
 #include "rendering/NodeAppearance.h"
@@ -46,8 +47,8 @@ void renderNodeTextField(
     p.setRenderHint(QPainter::Antialiasing, true);
 
     // Background & Border
-    p.setPen(QPen(isActive ? spec.focusedBorderColor : spec.borderColor, isActive ? 1.2 : 1.0));
-    p.setBrush(spec.backgroundColor);
+    p.setPen(QPen(UI::Theme::color(isActive ? spec.focusedBorderColor : spec.borderColor), isActive ? 1.2 : 1.0));
+    p.setBrush(UI::Theme::color(spec.backgroundColor));
     p.drawRoundedRect(spec.bounds, spec.borderRadius, spec.borderRadius);
 
     // Text & Caret
@@ -122,8 +123,9 @@ void filledHeaderIcon(QPainter& p,int id,const QColor& color) {
 }
 void drawHeaderIcon(QPainter& p,float cx,float cy,int iconIdx,const QColor& color) {
     p.save();p.translate(cx,cy);p.setRenderHint(QPainter::Antialiasing,true);
-    if(NodeAppearance::filledIcons) {filledHeaderIcon(p,iconIdx,color);p.restore();return;}
-    p.setPen(QPen(color,1.1,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
+    const auto ink=UI::Theme::icon(color,iconIdx==5 || iconIdx==6 || iconIdx==4);
+    if(NodeAppearance::filledIcons) {filledHeaderIcon(p,iconIdx,ink);p.restore();return;}
+    p.setPen(QPen(ink,1.1,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
     auto line=[&](double x,double y,double xx,double yy){p.drawLine(QPointF(x,y),QPointF(xx,yy));};
     switch(iconIdx) {
     case 0: line(-3.5,-3.5,3.5,3.5);line(3.5,-3.5,-3.5,3.5);break;
@@ -170,8 +172,8 @@ void drawImageActionBar(QPainter& p, const QRectF& imgContainer, int hoveredBtn)
     p.setRenderHint(QPainter::Antialiasing, true);
 
     // Dark slate background with subtle border matching the UI screenshot
-    p.setPen(QPen(QColor(51, 65, 85, 200), 1.0));
-    p.setBrush(QColor(15, 23, 42, 235));
+    p.setPen(QPen(UI::Theme::color(51, 65, 85, 200), 1.0));
+    p.setBrush(UI::Theme::color(15, 23, 42, 235));
     p.drawRoundedRect(pillRect, 6.0, 6.0);
 
     // 3 Buttons inside the pill:
@@ -189,11 +191,11 @@ void drawImageActionBar(QPainter& p, const QRectF& imgContainer, int hoveredBtn)
 
         if (isHovered) {
             p.setPen(Qt::NoPen);
-            p.setBrush(i == 2 ? QColor(239, 68, 68, 80) : QColor(56, 189, 248, 70));
+            p.setBrush(i == 2 ? UI::Theme::color(239, 68, 68, 80) : UI::Theme::color(56, 189, 248, 70));
             p.drawRoundedRect(btnRect, 4.0, 4.0);
         }
 
-        QColor iconCol = isHovered ? (i == 2 ? QColor(248, 113, 113) : QColor(255, 255, 255)) : QColor(148, 163, 184);
+        QColor iconCol = isHovered ? (i == 2 ? UI::Theme::color(248, 113, 113) : UI::Theme::color(255, 255, 255)) : UI::Theme::color(148, 163, 184);
         p.setPen(QPen(iconCol, 1.25, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.setBrush(Qt::NoBrush);
 

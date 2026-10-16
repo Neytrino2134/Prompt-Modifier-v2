@@ -95,8 +95,7 @@ QWidget *SettingsDialog::createAppearanceTab() {
             [this](int value) { m_notificationDurationLabel->setText(QString("%1 s").arg(value)); });
     notices->addLayout(timing);
     auto *visual = section("Visual Theme", "Choose the application color palette.", IconType::PalettePicker);
-    m_themeCombo = combo("themeCombo", {"Neon Cyberpunk", "Midnight Blue", "Obsidian Dark", "Emerald Matrix",
-                                        "Deep Violet", "Solarized Dark", "Slate Minimal"});
+    m_themeCombo = combo("themeCombo", Theme::names());
     choices(visual, {}, m_themeCombo, IconType::PalettePicker, 4, true);
     auto *panels = section("Panels & Glass", "Choose the panel material and its shared visual effects.",
                            IconType::Cube3D);

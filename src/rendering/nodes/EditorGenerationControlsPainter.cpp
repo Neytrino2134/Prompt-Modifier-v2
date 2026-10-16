@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #include "ImageEditorPaintSupport.h"
 namespace Rendering::Nodes {
 void paintEditorGenerationControls(const ImageEditorPaintContext &state) {
@@ -13,19 +14,19 @@ void paintEditorGenerationControls(const ImageEditorPaintContext &state) {
             modelLabel = entry.label;
     state.panel(layout.model());
     state.button(layout.model(), "", 0);
-    p.setPen(QColor(222, 238, 255));
+    p.setPen(UI::Theme::color(222, 238, 255));
     p.setFont(QFont("Segoe UI", 12, QFont::DemiBold));
     p.drawText(layout.model().adjusted(14, 5, -32, -26), Qt::AlignLeft | Qt::AlignVCenter,
                p.fontMetrics().elidedText(modelLabel, Qt::ElideRight, int(rightW - 46)));
     p.setFont(QFont("Segoe UI", 8));
-    p.setPen(QColor(139, 167, 195));
+    p.setPen(UI::Theme::color(139, 167, 195));
     p.drawText(layout.model().adjusted(14, 29, -32, -3), Qt::AlignLeft | Qt::AlignVCenter, model);
-    p.setPen(QColor(80, 210, 245));
+    p.setPen(UI::Theme::color(80, 210, 245));
     p.drawText(layout.model().adjusted(rightW - 28, 0, -8, 0), Qt::AlignCenter, "›");
     for (bool resolution : {false, true}) {
         const auto box = resolution ? layout.resolutionPanel() : layout.ratioPanel();
         state.panel(box);
-        p.setPen(QColor(167, 190, 218));
+        p.setPen(UI::Theme::color(167, 190, 218));
         p.setFont(QFont("Segoe UI", 9, QFont::DemiBold));
         const auto current =
             QString::fromStdString(resolution ? node.getResolution() : node.getAspectRatio());
@@ -59,7 +60,7 @@ void paintEditorGenerationControls(const ImageEditorPaintContext &state) {
         play.lineTo(origin + QPointF(0, 7));
         play.closeSubpath();
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(230, 248, 255));
+        p.setBrush(UI::Theme::color(230, 248, 255));
         p.drawPath(play);
     }
     state.button(layout.clear(), "×", 7);

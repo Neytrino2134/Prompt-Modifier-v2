@@ -95,6 +95,8 @@ public:
     static QIcon get(IconType type, int size = 20, const QString& normalColor = "#94a3b8", const QString& activeColor = "#ffffff", const QString& hoverColor = "#e2e8f0");
     static QPixmap getPixmap(IconType type, int size = 20, const QString& color = "#94a3b8");
     static QString getSvgTemplate(IconType type);
+    static bool usesSecondaryAccent(const QIcon& icon);
+    static void refreshThemeIcons();
 };
 
 } // namespace UI

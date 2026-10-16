@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #include "ImageInputPaintSupport.h"
 namespace Rendering::Nodes {
 void paintImageInputModes(const ImageInputPaintContext &s) {
@@ -7,7 +8,7 @@ void paintImageInputModes(const ImageInputPaintContext &s) {
         bool active = s.curMode == i;
         s.button(r, "", i, active);
         p.save();
-        p.setPen(QPen(active ? QColor(255, 255, 255) : QColor(133, 177, 198), 1.6));
+        p.setPen(QPen(active ? UI::Theme::color(255, 255, 255) : UI::Theme::color(133, 177, 198), 1.6));
         p.setBrush(Qt::NoBrush);
         auto c = r.center();
         QRectF box(c.x() - 12 * s.layout.scale, c.y() - 9 * s.layout.scale, 24 * s.layout.scale,

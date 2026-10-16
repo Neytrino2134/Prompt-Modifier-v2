@@ -38,11 +38,11 @@ public:
     PortDataType getDataType() const { return m_dataType; }
     void setDataType(PortDataType type) {
         m_dataType = type;
-        m_color = NodePort::getPortColor(type);
+        m_color = NodePort::getPortColor(type);m_customColor=false;
     }
 
-    const DirectX::XMFLOAT4& getColor() const { return m_color; }
-    void setColor(const DirectX::XMFLOAT4& c) { m_color = c; }
+    DirectX::XMFLOAT4 getColor() const { return m_customColor?m_color:NodePort::getPortColor(m_dataType); }
+    void setColor(const DirectX::XMFLOAT4& c) { m_color = c;m_customColor=true; }
 
     bool isSelected() const { return m_isSelected; }
     void setSelected(bool sel) { m_isSelected = sel; }
@@ -58,6 +58,7 @@ private:
     std::string m_toPortId;
     PortDataType m_dataType{PortDataType::Text};
     DirectX::XMFLOAT4 m_color{0.0f, 0.82f, 1.0f, 1.0f};
+    bool m_customColor{false};
     bool m_isSelected{false};
     bool m_isHovered{false};
 };

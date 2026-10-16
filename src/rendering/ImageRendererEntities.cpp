@@ -1,5 +1,6 @@
 #include "debug/IdleCpuProfiler.h"
 #include "ImageRenderer.h"
+#include "app/ThemePalette.h"
 #include "NodeAppearance.h"
 #include "app/GlassAppearance.h"
 #include "canvas/NodeVisualGeometry.h"
@@ -168,8 +169,8 @@ void ImageRenderer::drawQuad(const Canvas::Rect &bounds, ID3D11ShaderResourceVie
 
     // Update Quad constant buffer
     QuadBuffer qb = {};
-    qb.borderColor = borderColor;
-    qb.fillColor = fillColor;
+    qb.borderColor = UI::Theme::gpu(borderColor);
+    qb.fillColor = UI::Theme::gpu(fillColor);
     qb.quadSize = DirectX::XMFLOAT2(bounds.width, bounds.height);
     qb.borderWidth = borderWidth;
     qb.padding[0] = Canvas::NodeVisualGeometry::frameRadius;

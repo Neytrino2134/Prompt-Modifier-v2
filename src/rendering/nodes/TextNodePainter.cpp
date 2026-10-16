@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
 #include "canvas/NodeLayout.h"
@@ -22,8 +23,8 @@ void paintPromptSanitizer(const NodePaintContext &context) {
 
     // Copy button at top-right of box
     QRectF copyBtnRect(nw - 32.0f, boxRect.top() + 4.0f, 18.0f, 18.0f);
-    p.setPen(QPen(QColor(51, 65, 85), 1.0));
-    p.setBrush(QColor(30, 41, 59));
+    p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
+    p.setBrush(UI::Theme::color(30, 41, 59));
     p.drawRoundedRect(copyBtnRect, 3.0, 3.0);
     p.setFont(makeNodeFont(8.0f, QFont::Normal));
     p.setPen(Qt::white);
@@ -39,7 +40,7 @@ void paintPromptSanitizer(const NodePaintContext &context) {
 
     bool isBusy = (node.getProperty("is_sanitizing", "false") == "true");
     p.setPen(Qt::NoPen);
-    p.setBrush(isBusy ? QColor(71, 85, 105) : QColor(8, 145, 178));
+    p.setBrush(isBusy ? UI::Theme::color(71, 85, 105) : UI::Theme::color(8, 145, 178));
     p.drawRoundedRect(sanBtnRect, 5.0, 5.0);
     p.setFont(makeNodeFont(8.5f, QFont::Bold));
     p.setPen(Qt::white);

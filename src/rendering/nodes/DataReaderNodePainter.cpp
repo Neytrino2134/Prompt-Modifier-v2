@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
 #include "canvas/DataReaderLayout.h"
@@ -12,19 +13,19 @@ void paintDataReader(const NodePaintContext &context) {
     const Canvas::DataReaderLayout l(node);
     auto button = [&](QRectF r, const QString &text, int id, bool active = false, bool enabled = true) {
         p.setPen(Qt::NoPen);
-        p.setBrush(!enabled                               ? QColor(20, 29, 40)
-                   : active                               ? QColor(0, 131, 164)
-                   : node.getHoveredEditorControl() == id ? QColor(37, 74, 91)
-                                                          : QColor(25, 39, 54));
+        p.setBrush(!enabled                               ? UI::Theme::color(20, 29, 40)
+                   : active                               ? UI::Theme::color(0, 131, 164)
+                   : node.getHoveredEditorControl() == id ? UI::Theme::color(37, 74, 91)
+                                                          : UI::Theme::color(25, 39, 54));
         p.drawRoundedRect(r, 6, 6);
-        p.setPen(enabled ? QColor(223, 236, 244) : QColor(91, 110, 125));
+        p.setPen(enabled ? UI::Theme::color(223, 236, 244) : UI::Theme::color(91, 110, 125));
         p.setFont(makeNodeFont(8, QFont::DemiBold));
         p.drawText(r, Qt::AlignCenter, text);
     };
     for (int i = 0; i < 3; ++i)
         button(l.tab(i), QStringList{"All data", "Text", "Images"}[i], i, l.view == i);
     p.setFont(makeNodeFont(7, QFont::Normal));
-    p.setPen(QColor(123, 164, 184));
+    p.setPen(UI::Theme::color(123, 164, 184));
     p.drawText(
         QRectF(14, l.top + 32, l.width - 28, 18), Qt::AlignVCenter,
         QString("%1 characters  ·  %2 images").arg(QString::fromStdString(state.text).size()).arg(l.count));
@@ -37,7 +38,7 @@ void paintDataReader(const NodePaintContext &context) {
         const QRectF target(rect.center() - QPointF(fitted.width() / 2., fitted.height() / 2.),
                             QSizeF(fitted));
         if (context.imagePreviewSink &&
-            (*context.imagePreviewSink)({}, QString::fromStdString(path), target, QColor(10, 18, 28))) {
+            (*context.imagePreviewSink)({}, QString::fromStdString(path), target, UI::Theme::color(10, 18, 28))) {
             p.save();
             p.setCompositionMode(QPainter::CompositionMode_Clear);
             p.fillRect(target, Qt::transparent);
@@ -50,12 +51,12 @@ void paintDataReader(const NodePaintContext &context) {
         return true;
     };
     if (l.showImages) {
-        p.setPen(QPen(QColor(43, 64, 81), 1));
-        p.setBrush(QColor(10, 18, 28));
+        p.setPen(QPen(UI::Theme::color(43, 64, 81), 1));
+        p.setBrush(UI::Theme::color(10, 18, 28));
         p.drawRoundedRect(l.media(), 8, 8);
         if (l.count > 0) {
             if (!image(state.images[l.selected], l.preview())) {
-                p.setPen(QColor(146, 166, 184));
+                p.setPen(UI::Theme::color(146, 166, 184));
                 p.drawText(l.preview(), Qt::AlignCenter, "Image unavailable");
             }
             button(l.arrow(false), "‹", l.Previous, false, l.selected > 0);
@@ -67,11 +68,11 @@ void paintDataReader(const NodePaintContext &context) {
                 image(state.images[index], r.adjusted(3, 3, -3, -3));
             }
             p.setFont(makeNodeFont(6.5, QFont::DemiBold));
-            p.setPen(QColor(122, 226, 237));
+            p.setPen(UI::Theme::color(122, 226, 237));
             p.drawText(l.preview().adjusted(4, 4, -4, -4), Qt::AlignTop | Qt::AlignLeft,
                        QString("%1 / %2").arg(l.selected + 1).arg(l.count));
         } else {
-            p.setPen(QColor(123, 149, 170));
+            p.setPen(UI::Theme::color(123, 149, 170));
             p.setFont(makeNodeFont(8));
             p.drawText(l.media(), Qt::AlignCenter, "Connect an image or image collection");
         }

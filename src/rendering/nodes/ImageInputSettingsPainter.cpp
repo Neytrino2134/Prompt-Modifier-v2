@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #include "ImageInputPaintSupport.h"
 namespace Rendering::Nodes {
 void paintImageInputSettings(const ImageInputPaintContext &s) {
@@ -22,7 +23,7 @@ void paintImageInputSettings(const ImageInputPaintContext &s) {
         s.button(l.rowsPlusBtn(), "+", Canvas::ImageInputLayout::RowsPlus);
         s.button(l.colsMinusBtn(), "X -", Canvas::ImageInputLayout::ColsMinus);
         s.button(l.colsPlusBtn(), "+", Canvas::ImageInputLayout::ColsPlus);
-        p.setPen(QColor(223, 239, 249));
+        p.setPen(UI::Theme::color(223, 239, 249));
         p.setFont(makeNodeFont(9, QFont::Bold));
         p.drawText(l.rowsValueRect(), Qt::AlignCenter, QString::number(n.getGridRows()));
         p.drawText(l.colsValueRect(), Qt::AlignCenter, QString::number(n.getGridCols()));
@@ -38,7 +39,7 @@ void paintImageInputSettings(const ImageInputPaintContext &s) {
                  n.isBorderThicknessEnabled());
         s.button(l.borderControl(0), "-", Canvas::ImageInputLayout::BorderMinus);
         s.button(l.borderControl(2), "+", Canvas::ImageInputLayout::BorderPlus);
-        p.setPen(QColor(223, 239, 249));
+        p.setPen(UI::Theme::color(223, 239, 249));
         p.setFont(makeNodeFont(8, QFont::DemiBold));
         p.drawText(l.borderControl(1), Qt::AlignCenter,
                    QString::fromStdString(n.getImageInputSetting("grid_border_width", "2")));
@@ -50,7 +51,7 @@ void paintImageInputSettings(const ImageInputPaintContext &s) {
         int index = n.getSelectedFrameIndex();
         const auto selected =
             index >= 0 && index < int(frames.size()) ? frames[index] : Canvas::NodeEntity::FrameItem{};
-        p.setPen(QColor(145, 176, 194));
+        p.setPen(UI::Theme::color(145, 176, 194));
         p.setFont(makeNodeFont(7, QFont::DemiBold));
         p.drawText(l.cell(0, 6, l.controlsY() + 36 * l.scale), Qt::AlignCenter,
                    QString("#%1").arg(index + 1));
@@ -62,7 +63,7 @@ void paintImageInputSettings(const ImageInputPaintContext &s) {
         const QStringList steppers{"X -", "+", "Y -", "+"};
         for (int i = 0; i < 4; ++i)
             s.button(l.frameGridControl(i * 2), steppers[i], Canvas::ImageInputLayout::FrameColsMinus + i);
-        p.setPen(QColor(223, 239, 249));
+        p.setPen(UI::Theme::color(223, 239, 249));
         p.drawText(l.frameGridControl(1), Qt::AlignCenter, QString::number(selected.cols));
         p.drawText(l.frameGridControl(5), Qt::AlignCenter, QString::number(selected.rows));
     }

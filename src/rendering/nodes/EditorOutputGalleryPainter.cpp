@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #include "ImageEditorPaintSupport.h"
 namespace Rendering::Nodes {
 void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
@@ -45,10 +46,10 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
                 hasOutImg = true;
             }
 
-            p.setPen(QPen(isCardSelected ? QColor(56, 189, 248)
-                                         : (hasOutImg ? QColor(51, 65, 85) : QColor(38, 48, 65)),
+            p.setPen(QPen(isCardSelected ? UI::Theme::color(56, 189, 248)
+                                         : (hasOutImg ? UI::Theme::color(51, 65, 85) : UI::Theme::color(38, 48, 65)),
                           isCardSelected ? 1.5 : 1.0));
-            p.setBrush(QColor(15, 21, 32));
+            p.setBrush(UI::Theme::color(15, 21, 32));
             p.drawRoundedRect(cardRect, 5.0, 5.0);
 
             if (hasOutImg) {
@@ -71,14 +72,14 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
             } else {
                 // Empty placeholder
                 p.setFont(makeNodeFont(7.5f));
-                p.setPen(QColor(71, 85, 105));
+                p.setPen(UI::Theme::color(71, 85, 105));
                 p.drawText(cardRect, Qt::AlignCenter, "Frame empty");
             }
 
             // Card Checkbox at top-left
             QRectF cChk(cx + 4.0f, cy + 4.0f, 13.0f, 13.0f);
-            p.setPen(QPen(QColor(71, 85, 105), 1.0));
-            p.setBrush(isCardChecked ? QColor(2, 132, 199) : QColor(15, 23, 42, 200));
+            p.setPen(QPen(UI::Theme::color(71, 85, 105), 1.0));
+            p.setBrush(isCardChecked ? UI::Theme::color(2, 132, 199) : UI::Theme::color(15, 23, 42, 200));
             p.drawRoundedRect(cChk, 2.5, 2.5);
             if (isCardChecked) {
                 p.setPen(QPen(Qt::white, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
@@ -91,21 +92,21 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
             // Card Index Badge at bottom-right
             QRectF bBadge(cardRect.right() - 22.0f, cardRect.bottom() - 16.0f, 18.0f, 12.0f);
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(15, 23, 42, 200));
+            p.setBrush(UI::Theme::color(15, 23, 42, 200));
             p.drawRoundedRect(bBadge, 2.0, 2.0);
             p.setFont(makeNodeFont(6.5f, QFont::Bold));
-            p.setPen(QColor(203, 213, 225));
+            p.setPen(UI::Theme::color(203, 213, 225));
             p.drawText(bBadge, Qt::AlignCenter, QString::number(cardIdx + 1));
             const auto frameState =
                 QString::fromStdString(node.getProperty("frame_status_" + std::to_string(cardIdx), ""));
             if (!frameState.isEmpty()) {
                 QRectF status(cardRect.left() + 2, cardRect.bottom() - 16, cardRect.width() - 26, 14);
                 p.setPen(Qt::NoPen);
-                p.setBrush(QColor(15, 23, 42, 220));
+                p.setBrush(UI::Theme::color(15, 23, 42, 220));
                 p.drawRoundedRect(status, 2, 2);
-                p.setPen(frameState == "failed" ? QColor(248, 113, 113)
-                         : frameState == "done" ? QColor(52, 211, 153)
-                                                : QColor(250, 204, 21));
+                p.setPen(frameState == "failed" ? UI::Theme::color(248, 113, 113)
+                         : frameState == "done" ? UI::Theme::color(52, 211, 153)
+                                                : UI::Theme::color(250, 204, 21));
                 p.drawText(status, Qt::AlignCenter, frameState);
             }
         }

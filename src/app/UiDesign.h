@@ -1,5 +1,6 @@
 #pragma once
 #include "VectorIcons.h"
+#include "ThemePalette.h"
 #include <QDialog>
 #include <QLabel>
 #include <QPushButton>

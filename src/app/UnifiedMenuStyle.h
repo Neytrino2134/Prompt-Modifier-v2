@@ -33,7 +33,7 @@ public:
             painter.drawPath(shape);
         } else {
             const bool glass = menu->property("menuGlassEnabled").toBool();
-            painter.setBrush(QColor(18,29,46,glass ? 220 : 255));
+            painter.setBrush(Theme::color(QColor(18,29,46,glass ? 220 : 255)));
             QColor border = GlassAppearance::borderColor;
             border.setAlpha(65);
             painter.setPen(GlassAppearance::borderEnabled ? QPen(border,1) : QPen(Qt::NoPen));

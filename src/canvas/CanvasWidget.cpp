@@ -315,6 +315,14 @@ void CanvasWidget::applyGlassSurface(QWidget* surface, float cornerRadius) {
     effect->setGlassEnabled(m_glassEnabled);
 }
 
+void CanvasWidget::refreshTheme() {
+    if(m_isConnecting) {
+        const auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_connectingStartNodeId));
+        if(node)if(const auto* port=node->findPort(m_connectingStartPortId))m_connectingColor=port->getColor();
+    }
+    setGlassEnabled(m_glassEnabled);update();
+}
+
 void CanvasWidget::setGlassEnabled(bool enabled) {
     m_glassEnabled = enabled;
     m_previousGlassRegions.clear();

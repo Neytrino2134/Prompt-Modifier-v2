@@ -104,6 +104,7 @@ class CanvasWidget : public QWidget {
 
     void applyGlassSurface(QWidget *surface, float cornerRadius = 10.0f);
     void setGlassEnabled(bool enabled);
+    void refreshTheme();
     void setNotificationProvider(std::function<std::vector<Rendering::NotificationOverlay>()> provider) {
         m_notificationProvider = std::move(provider);
     }

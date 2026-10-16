@@ -11,7 +11,7 @@ namespace {
 QIcon headerIcon(int kind, bool collapsed, int size, qreal dpr) {
     QPixmap image(qRound(size*dpr), qRound(size*dpr)); image.setDevicePixelRatio(dpr); image.fill(Qt::transparent);
     QPainter p(&image); p.setRenderHint(QPainter::Antialiasing); p.scale(size/24.0, size/24.0);
-    p.setPen(QPen(Qt::white, 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setPen(QPen(UI::Theme::icon(QColor("#d5e2f0")), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     if (kind == 0) {
         QPolygonF arrow; arrow << QPointF(collapsed ? 9 : 6, collapsed ? 6 : 9) << QPointF(collapsed ? 15 : 12, collapsed ? 12 : 15)
                                << QPointF(collapsed ? 9 : 18, collapsed ? 18 : 9); p.drawPolyline(arrow);
@@ -77,7 +77,9 @@ void NodeHeaderOverlay::syncGeometry() {
     if (clipped.isEmpty()) { hide(); return; }
     if (mask() != clipped) setMask(clipped);
     const auto color = m_node->getHeaderColor(); const auto background = QColor::fromRgbF(color.x, color.y, color.z).name();
-    const bool styleChanged = zoom != m_styleZoom || background != m_background;
+    const auto themeRevision=qulonglong(UI::Theme::revision);
+    const bool styleChanged = zoom != m_styleZoom || background != m_background || property("themeRevision").toULongLong()!=themeRevision;
+    setProperty("themeRevision",themeRevision);
     if (styleChanged) {
         m_styleZoom = zoom; m_background = background;
         auto font = this->font(); font.setFamily("Segoe UI"); font.setPixelSize(std::max(5, qRound(14*zoom))); font.setBold(true); setFont(font);

@@ -52,7 +52,7 @@ AppHeader::AppHeader(QWidget *parent) : QWidget(parent) {
         for(auto* label:m_row1Widget->findChildren<QLabel*>())if(!label->pixmap().isNull()) {
             label->setFixedSize(size,size);label->setPixmap(QPixmap(":/icons/icon.png").scaled(size,size,Qt::KeepAspectRatio,Qt::SmoothTransformation));
         }
-        updateGeometry();
+        updateGeometry();updateTitleFont();
     });
 
     connect(&m_timerRefresh, &QTimer::timeout, this, &AppHeader::updateTimerDisplay);
@@ -75,7 +75,7 @@ void AppHeader::updateTitleFont() {
                     "font-weight:700;\">Prompt</span><span style=\"font-family:'%1'; color:#00d2ff; "
                     "font-size:16px; font-weight:700;\">Modifier</span> <span style=\"font-family:'%1'; "
                     "color:#38bdf8; font-size:13px; font-weight:600;\">2</span>")
-                .arg(App::Application::getTitleFontFamily()));
+                .arg(App::Application::getTitleFontFamily()).replace("#00d2ff",Theme::primary().name()).replace("#38bdf8",Theme::standard()?QString("#38bdf8"):Theme::secondary().name()));
     }
 }
 

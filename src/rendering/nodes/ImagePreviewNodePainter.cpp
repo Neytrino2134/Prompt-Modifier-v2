@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #include "canvas/ImageOutputLayout.h"
 #include <QJsonDocument>
 #include <QJsonArray>
@@ -20,8 +21,8 @@ void paintImageViewer(const NodePaintContext& context) {
     const float contentH = context.contentHeight;
 
     QRectF dropZone(10, contentY, contentW, contentH);
-    p.setPen(QPen(QColor(51, 65, 85), 1.0));
-    p.setBrush(QColor(15, 21, 32));
+    p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
+    p.setBrush(UI::Theme::color(15, 21, 32));
     p.drawRoundedRect(dropZone, 6.0, 6.0);
 
     std::string imgPath = node.getImagePathA();
@@ -52,9 +53,9 @@ void paintImageViewer(const NodePaintContext& context) {
             int badgeH = 18;
             QRectF badgeRect(dropZone.x() + 8, dropZone.bottom() - badgeH - 8, badgeW, badgeH);
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(15, 23, 42, 200));
+            p.setBrush(UI::Theme::color(15, 23, 42, 200));
             p.drawRoundedRect(badgeRect, 4.0, 4.0);
-            p.setPen(QColor(148, 163, 184));
+            p.setPen(UI::Theme::color(148, 163, 184));
             p.drawText(badgeRect, Qt::AlignCenter, resText);
 
             // Gallery navigation pill at bottom-right
@@ -63,8 +64,8 @@ void paintImageViewer(const NodePaintContext& context) {
                 float pillW = 86.0f;
                 float pillH = 20.0f;
                 QRectF gPill(dropZone.right() - pillW - 8.0f, dropZone.bottom() - pillH - 8.0f, pillW, pillH);
-                p.setPen(QPen(QColor(51, 65, 85), 1.0));
-                p.setBrush(QColor(15, 23, 42, 220));
+                p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
+                p.setBrush(UI::Theme::color(15, 23, 42, 220));
                 p.drawRoundedRect(gPill, 4.0, 4.0);
 
                 QRectF btnL(gPill.left(), gPill.top(), 22.0f, pillH);
@@ -72,11 +73,11 @@ void paintImageViewer(const NodePaintContext& context) {
                 QRectF btnR(gPill.left() + 64.0f, gPill.top(), 22.0f, pillH);
 
                 p.setFont(makeNodeFont(7.0f, QFont::Bold));
-                p.setPen(QColor(56, 189, 248));
+                p.setPen(UI::Theme::color(56, 189, 248));
                 p.drawText(btnL, Qt::AlignCenter, "◀");
                 p.drawText(btnR, Qt::AlignCenter, "▶");
                 p.setFont(makeNodeFont(6.8f, QFont::Normal));
-                p.setPen(QColor(226, 232, 240));
+                p.setPen(UI::Theme::color(226, 232, 240));
                 p.drawText(txtM, Qt::AlignCenter, QString("%1 / %2").arg(node.getGalleryIndex() + 1).arg(gallery.size()));
             }
 
@@ -87,7 +88,7 @@ void paintImageViewer(const NodePaintContext& context) {
         }
     } else {
         p.setFont(makeNodeFont(9.0f));
-        p.setPen(QColor(148, 163, 184));
+        p.setPen(UI::Theme::color(148, 163, 184));
         p.drawText(dropZone, Qt::AlignCenter, "🖼️ Drop image or click to browse");
     }
 }
@@ -99,11 +100,12 @@ void paintImageOutput(const NodePaintContext& context) {
     const Canvas::ImageOutputLayout layout(node);
     auto button=[&](QRectF rect,QString text,int id,bool checked=false,bool enabled=true) {
         const bool hover=node.getHoveredEditorControl()==id && enabled;
-        p.setPen(Qt::NoPen);p.setBrush(checked?QColor(0,126,174):hover?QColor(29,77,101):QColor(24,36,52));p.drawRoundedRect(rect,8,8);
-        p.setPen(enabled?QColor(222,238,255):QColor(78,94,113));p.setFont(makeNodeFont(layout.scale<.85?7.5f:9.f,QFont::DemiBold));
+        const bool auxiliary=id>=30 || id==9 || id==7;
+        p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(checked?QColor(0,126,174):hover?QColor(29,77,101):QColor(24,36,52),auxiliary));p.drawRoundedRect(rect,8,8);
+        p.setPen(enabled?UI::Theme::color(222,238,255):UI::Theme::color(78,94,113));p.setFont(makeNodeFont(layout.scale<.85?7.5f:9.f,QFont::DemiBold));
         p.drawText(rect.adjusted(3,0,-3,0),Qt::AlignCenter,text);
     };
-    auto panel=[&](QRectF rect){p.setPen(Qt::NoPen);p.setBrush(QColor(18,29,43));p.drawRoundedRect(rect,9,9);};
+    auto panel=[&](QRectF rect){p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(18,29,43));p.drawRoundedRect(rect,9,9);};
     const auto provider=node.getProperty("provider","gemini");
     button(layout.providerRect(),Services::Models::provider(QString::fromStdString(node.getModel()))=="openai"?"OpenAI":"Gemini",8,!layout.comfy);
     button(layout.comfyRect(),"ComfyUI",9,layout.comfy);
@@ -112,8 +114,8 @@ void paintImageOutput(const NodePaintContext& context) {
 
     // 1. Image Preview Box
     const auto imgContainer=layout.imageRect();
-    p.setPen(QPen(QColor(51, 65, 85), 1.0));
-    p.setBrush(QColor(30, 41, 59));
+    p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
+    p.setBrush(UI::Theme::color(30, 41, 59));
     p.drawRoundedRect(imgContainer, 6.0, 6.0);
 
     std::string dispImg = !node.getOutputImagePath().empty() ? node.getOutputImagePath() : node.getImagePathA();
@@ -136,12 +138,12 @@ void paintImageOutput(const NodePaintContext& context) {
                 float cy = imgContainer.center().y();
                 QRectF bigCopy(cx - 36, cy - 16, 32, 32);
                 QRectF bigSave(cx + 4, cy - 16, 32, 32);
-                p.setPen(QPen(QColor(51, 65, 85), 1.0));
-                p.setBrush(QColor(15, 23, 42, 220));
+                p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
+                p.setBrush(UI::Theme::color(15, 23, 42, 220));
                 p.drawRoundedRect(bigCopy, 16.0, 16.0);
                 p.drawRoundedRect(bigSave, 16.0, 16.0);
                 // Single-color vector paths, matching the application's flat icons.
-                p.setPen(QPen(QColor(203,213,225),1.6,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+                p.setPen(QPen(UI::Theme::color(203,213,225),1.6,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
                 p.setBrush(Qt::NoBrush);
                 const QPointF copyCenter=bigCopy.center(), saveCenter=bigSave.center();
                 p.drawRoundedRect(QRectF(copyCenter.x()-6,copyCenter.y()-3,9,10),1.5,1.5);
@@ -158,17 +160,17 @@ void paintImageOutput(const NodePaintContext& context) {
                 float exY = imgContainer.bottom() - 24.0f;
                 QRectF exp169(imgContainer.right() - 86.0f, exY, 38.0f, 18.0f);
                 QRectF exp916(imgContainer.right() - 44.0f, exY, 38.0f, 18.0f);
-                p.setPen(QPen(QColor(71, 85, 105), 1.0));
-                p.setBrush(QColor(15, 23, 42, 230));
+                p.setPen(QPen(UI::Theme::color(71, 85, 105), 1.0));
+                p.setBrush(UI::Theme::color(15, 23, 42, 230));
                 if(!layout.comfy){p.drawRoundedRect(exp169, 3.0, 3.0);p.drawRoundedRect(exp916, 3.0, 3.0);}
                 p.setFont(makeNodeFont(6.8f, QFont::Bold));
-                p.setPen(QColor(226, 232, 240));
+                p.setPen(UI::Theme::color(226, 232, 240));
                 if(!layout.comfy){p.drawText(exp169, Qt::AlignCenter, "16:9");p.drawText(exp916, Qt::AlignCenter, "9:16");}
             }
         }
     } else {
         p.setFont(makeNodeFont(9.0f));
-        p.setPen(QColor(100, 116, 139));
+        p.setPen(UI::Theme::color(100, 116, 139));
         p.drawText(imgContainer, Qt::AlignCenter, "Image will appear here");
     }
 
@@ -178,18 +180,18 @@ void paintImageOutput(const NodePaintContext& context) {
         QPainterPath clip;
         clip.addRoundedRect(imgContainer.adjusted(1, 1, -1, -1), 5.0, 5.0);
         p.setClipPath(clip);
-        p.fillRect(imgContainer, QColor(15, 23, 42, 210));
+        p.fillRect(imgContainer, UI::Theme::color(15, 23, 42, 210));
 
         p.setFont(makeNodeFont(9.0f, QFont::Bold));
-        p.setPen(QColor(56, 189, 248));
+        p.setPen(UI::Theme::color(56, 189, 248));
         p.drawText(imgContainer, Qt::AlignCenter, "⏳ Generating Image...");
         p.restore();
     }
 
-    p.setFont(makeNodeFont(8.5f,QFont::DemiBold));p.setPen(QColor(195,218,241));
+    p.setFont(makeNodeFont(8.5f,QFont::DemiBold));p.setPen(UI::Theme::color(195,218,241));
     const auto references=QJsonDocument::fromJson(QByteArray::fromStdString(node.getProperty("output_visible_references","[]"))).array();
     const auto library=layout.promptLibrary();button(library,"",33);
-    p.save();p.setPen(QPen(QColor(195,218,241),1.5,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
+    p.save();p.setPen(QPen(UI::Theme::icon(QColor(195,218,241),true),1.5,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
     const auto book=QPointF(library.left()+14,library.center().y());
     QPainterPath pages;pages.moveTo(book+QPointF(0,-5));pages.lineTo(book+QPointF(-6,-6));pages.lineTo(book+QPointF(-6,5));pages.lineTo(book+QPointF(0,6));
     pages.lineTo(book+QPointF(6,5));pages.lineTo(book+QPointF(6,-6));pages.lineTo(book+QPointF(0,-5));pages.lineTo(book+QPointF(0,6));p.drawPath(pages);
@@ -199,23 +201,23 @@ void paintImageOutput(const NodePaintContext& context) {
     p.restore();
     for(int i=0;i<3;++i) {
         const auto rect=layout.promptAction(i);button(rect,"",30+i);const auto center=rect.center();
-        if(i<2)drawHeaderIcon(p,float(center.x()),float(center.y()),i==0?7:5,QColor(195,218,241));
+        if(i<2)drawHeaderIcon(p,float(center.x()),float(center.y()),i==0?7:5,UI::Theme::color(195,218,241));
         else {
             p.save();p.translate(center);p.rotate(-40);p.setBrush(Qt::NoBrush);
-            p.setPen(QPen(QColor(195,218,241),1.5,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+            p.setPen(QPen(UI::Theme::icon(QColor(195,218,241),true),1.5,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
             p.drawRoundedRect(QRectF(-8,-3,10,6),3,3);p.drawRoundedRect(QRectF(-2,-3,10,6),3,3);
             p.restore();
         }
     }
     if(!references.isEmpty()) {
         const auto strip=layout.imageRect().adjusted(6,layout.imageRect().height()-36,-6,-4);
-        p.fillRect(strip,QColor(15,23,42,225));int x=int(strip.x());
+        p.fillRect(strip,UI::Theme::color(15,23,42,225));int x=int(strip.x());
         for(int i=0;i<std::min(6,int(references.size()));++i) {
             const auto path=references[i].toString();
             const auto thumbnail=Services::PreviewImageCache::instance().get(path,60).scaled(30,30,Qt::KeepAspectRatio,Qt::SmoothTransformation);
             p.drawImage(QRectF(x,strip.y(),30,30),thumbnail);x+=34;
         }
-        p.setPen(QColor(190,215,240));p.setFont(makeNodeFont(7.f));
+        p.setPen(UI::Theme::color(190,215,240));p.setFont(makeNodeFont(7.f));
         p.drawText(QRectF(x+4,strip.y(),strip.right()-x-4,30),Qt::AlignVCenter,QString("References · %1").arg(references.size()));
     }
     // 2. Prompt Text Area Box
@@ -225,15 +227,15 @@ void paintImageOutput(const NodePaintContext& context) {
     for(const auto& entry:Services::Models::images())if(entry.id==model)modelLabel=entry.label;
     if(layout.comfy)modelLabel="Configure ComfyUI workflow  ›";
     button(layout.modelRect(),"",0);
-    const auto modelRect=layout.modelRect();p.setFont(makeNodeFont(layout.scale<.85?9.f:12.f,QFont::DemiBold));p.setPen(QColor(222,238,255));
+    const auto modelRect=layout.modelRect();p.setFont(makeNodeFont(layout.scale<.85?9.f:12.f,QFont::DemiBold));p.setPen(UI::Theme::color(222,238,255));
     p.drawText(modelRect.adjusted(14,5,-30,-modelRect.height()/2),Qt::AlignLeft|Qt::AlignVCenter,p.fontMetrics().elidedText(modelLabel,Qt::ElideRight,int(modelRect.width()-44)));
-    p.setFont(makeNodeFont(7.5f));p.setPen(QColor(139,167,195));
+    p.setFont(makeNodeFont(7.5f));p.setPen(UI::Theme::color(139,167,195));
     p.drawText(modelRect.adjusted(14,modelRect.height()/2,-30,-3),Qt::AlignLeft|Qt::AlignVCenter,p.fontMetrics().elidedText(layout.comfy?QString("Workflow and input bindings"):model,Qt::ElideRight,int(modelRect.width()-44)));
-    p.setPen(QColor(80,210,245));p.drawText(modelRect.adjusted(modelRect.width()-26,0,-8,0),Qt::AlignCenter,"›");
+    p.setPen(UI::Theme::color(80,210,245));p.drawText(modelRect.adjusted(modelRect.width()-26,0,-8,0),Qt::AlignCenter,"›");
     if(!layout.comfy)for(bool resolution:{false,true}) {
         const auto rect=resolution?layout.resolutionRect():layout.ratioRect();panel(rect);
         const auto current=QString::fromStdString(resolution?node.getResolution():node.getAspectRatio());
-        p.setFont(makeNodeFont(layout.scale<.85?7.f:9.f,QFont::DemiBold));p.setPen(QColor(167,190,218));
+        p.setFont(makeNodeFont(layout.scale<.85?7.f:9.f,QFont::DemiBold));p.setPen(UI::Theme::color(167,190,218));
         p.drawText(QRectF(rect.x()+12,rect.y()+5*layout.scale,rect.width()-54,30*layout.scale),Qt::AlignLeft|Qt::AlignVCenter,(resolution?QString("Resolution · "):QString("Aspect Ratio · "))+current);
         button(layout.more(resolution),"···",resolution?2:1);
         const auto choices=resolution?layout.resolutionChoices:layout.ratioChoices;
@@ -241,11 +243,11 @@ void paintImageOutput(const NodePaintContext& context) {
         for(int i=0;i<std::min(4,int(choices.size()));++i)button(layout.quick(resolution,i),choices[i],(resolution?20:10)+i,current==choices[i],supported.contains(choices[i]));
     }
     auto toggle=[&](QRectF rect,QString title,QString subtitle,int id,bool on) {
-        panel(rect);if(node.getHoveredEditorControl()==id){p.setBrush(QColor(26,49,66));p.drawRoundedRect(rect,9,9);}
+        panel(rect);if(node.getHoveredEditorControl()==id){p.setBrush(UI::Theme::color(26,49,66));p.drawRoundedRect(rect,9,9);}
         const float trackW=44*layout.scale,trackH=24*layout.scale;
-        p.setFont(makeNodeFont(layout.scale<.85?7.f:9.f,QFont::DemiBold));p.setPen(QColor(217,231,249));
+        p.setFont(makeNodeFont(layout.scale<.85?7.f:9.f,QFont::DemiBold));p.setPen(UI::Theme::color(217,231,249));
         p.drawText(QRectF(rect.x()+12,rect.y()+4,rect.width()-trackW-28,24*layout.scale),Qt::AlignLeft|Qt::AlignVCenter,title);
-        p.setFont(makeNodeFont(layout.scale<.85?6.5f:7.5f));p.setPen(QColor(130,153,180));
+        p.setFont(makeNodeFont(layout.scale<.85?6.5f:7.5f));p.setPen(UI::Theme::color(130,153,180));
         p.drawText(rect.adjusted(12,32*layout.scale,-12,-4),Qt::AlignLeft|Qt::AlignVCenter,p.fontMetrics().elidedText(subtitle,Qt::ElideRight,int(rect.width()-24)));
         const float prog = ToggleAnimationManager::instance().progress(node.getId(), id, on);
         QRectF track(rect.right()-trackW-12,rect.y()+8*layout.scale,trackW,trackH);
@@ -253,9 +255,9 @@ void paintImageOutput(const NodePaintContext& context) {
         const int r = static_cast<int>(53 + (0 - 53) * prog);
         const int g = static_cast<int>(69 + (165 - 69) * prog);
         const int b = static_cast<int>(91 + (202 - 91) * prog);
-        p.setBrush(QColor(r, g, b));
+        p.setBrush(UI::Theme::color(QColor(r, g, b),id==3));
         p.drawRoundedRect(track,trackH/2,trackH/2);
-        p.setBrush(QColor(231,241,253));
+        p.setBrush(UI::Theme::color(231,241,253));
         const float thumbX = track.x() + (3.0f + prog * 20.0f) * layout.scale;
         p.drawEllipse(QRectF(thumbX,track.y()+3*layout.scale,18*layout.scale,18*layout.scale));
     };
@@ -263,8 +265,8 @@ void paintImageOutput(const NodePaintContext& context) {
     if(!layout.comfy)toggle(layout.batchRect(),"Batch Mode",node.isBatchApiMode()?"Delayed · −50% cost":"Immediate generation",4,node.isBatchApiMode());
     button(layout.runRect(),node.isGenerating()?"Cancel Generation":(!layout.comfy && node.isBatchApiMode())?"Generate Image (Batch)":"Generate Image",6,true);
     button(layout.chainRect(),"",7);
-    const auto centre=layout.chainRect().center();p.setPen(QPen(QColor(100,225,249),1.5));p.setBrush(Qt::NoBrush);p.drawEllipse(centre,10,10);
-    QPainterPath play;play.moveTo(centre+QPointF(-3,-5));play.lineTo(centre+QPointF(5,0));play.lineTo(centre+QPointF(-3,5));play.closeSubpath();p.setPen(Qt::NoPen);p.setBrush(QColor(220,245,255));p.drawPath(play);
+    const auto centre=layout.chainRect().center();p.setPen(QPen(UI::Theme::color(100,225,249),1.5));p.setBrush(Qt::NoBrush);p.drawEllipse(centre,10,10);
+    QPainterPath play;play.moveTo(centre+QPointF(-3,-5));play.lineTo(centre+QPointF(5,0));play.lineTo(centre+QPointF(-3,5));play.closeSubpath();p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(220,245,255));p.drawPath(play);
 
 }
 

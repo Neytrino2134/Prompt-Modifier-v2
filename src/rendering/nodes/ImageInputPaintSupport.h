@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
 #include "canvas/ImageInputLayout.h"
@@ -21,19 +22,19 @@ struct ImageInputPaintContext {
           totalAssets(curMode == 3   ? rows * cols + (node.isIncludeOriginal() ? 1 : 0)
                       : curMode == 4 ? int(node.getBatchFiles().size())
                                      : 1) {}
-    void panel(QRectF rect, const QColor &bg = QColor(18, 29, 43)) const {
+    void panel(QRectF rect, const QColor &bg = UI::Theme::color(18, 29, 43)) const {
         p.setPen(Qt::NoPen);
         p.setBrush(bg);
         p.drawRoundedRect(rect, 8.0, 8.0);
     }
 
     void button(QRectF rect, const QString &text, int id, bool checked = false, bool enabled = true,
-                const QColor &activeColor = QColor(0, 126, 174)) const {
+                const QColor &activeColor = UI::Theme::color(0, 126, 174)) const {
         const bool hover = (node.getHoveredEditorControl() == id) && enabled;
         p.setPen(Qt::NoPen);
-        p.setBrush(checked ? activeColor : hover ? QColor(29, 77, 101) : QColor(24, 36, 52));
+        p.setBrush(checked ? activeColor : hover ? UI::Theme::color(29, 77, 101) : UI::Theme::color(24, 36, 52));
         p.drawRoundedRect(rect, 6.0, 6.0);
-        p.setPen(enabled ? (checked ? QColor(255, 255, 255) : QColor(222, 238, 255)) : QColor(78, 94, 113));
+        p.setPen(enabled ? (checked ? UI::Theme::color(255, 255, 255) : UI::Theme::color(222, 238, 255)) : UI::Theme::color(78, 94, 113));
         p.setFont(makeNodeFont(8.0f * layout.scale, QFont::DemiBold));
         p.drawText(rect.adjusted(2, 0, -2, 0), Qt::AlignCenter, text);
     }

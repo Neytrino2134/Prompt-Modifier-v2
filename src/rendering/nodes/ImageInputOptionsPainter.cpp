@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #include "ImageInputPaintSupport.h"
 #include "canvas/CanvasTextController.h"
 namespace Rendering::Nodes {
@@ -11,31 +12,31 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
     const auto divider = l.previewSettingsDivider();
     const bool dividerHover =
         n.getHoveredEditorControl() == Canvas::ImageInputLayout::PreviewSettingsDivider;
-    p.setPen(QPen(dividerHover ? QColor(48, 201, 232) : QColor(46, 71, 91),
+    p.setPen(QPen(dividerHover ? UI::Theme::color(48, 201, 232) : UI::Theme::color(46, 71, 91),
                   dividerHover ? 2 : 1));
     p.drawLine(QPointF(divider.left(), divider.center().y()),
                QPointF(divider.right(), divider.center().y()));
-    p.setPen(QPen(dividerHover ? QColor(161, 237, 248) : QColor(99, 139, 162), 1.5));
+    p.setPen(QPen(dividerHover ? UI::Theme::color(161, 237, 248) : UI::Theme::color(99, 139, 162), 1.5));
     const auto dividerCenter = divider.center();
     for (int offset : {-3, 0, 3})
         p.drawLine(QPointF(dividerCenter.x() - 13, dividerCenter.y() + offset),
                    QPointF(dividerCenter.x() + 13, dividerCenter.y() + offset));
-    s.panel(l.sourcePanel(), QColor(11, 19, 30));
+    s.panel(l.sourcePanel(), UI::Theme::color(11, 19, 30));
     const QStringList actions{"+ Add", "Paste", "Clear", "Remove"};
     for (int i = 0; i < 4; ++i)
         s.button(l.sourceAction(i), actions[i], Canvas::ImageInputLayout::AddImages + i);
-    p.setPen(QColor(128, 203, 225));
+    p.setPen(UI::Theme::color(128, 203, 225));
     p.setFont(makeNodeFont(8, QFont::DemiBold));
     p.drawText(QRectF(l.contentX + 8, l.sourceY, l.sourcePanel().width() - 16, 24), Qt::AlignVCenter,
                QString("Input images · %1").arg(paths.size()));
     const int page = l.sourceOffset;
     auto thumbnail = [&](const QRectF &r, const std::string &path, int index, bool selected, int id) {
         const bool hover = n.getHoveredEditorControl() == id;
-        p.setPen(QPen(selected ? QColor(0, 197, 230)
-                      : hover  ? QColor(93, 160, 180)
-                               : QColor(35, 54, 71),
+        p.setPen(QPen(selected ? UI::Theme::color(0, 197, 230)
+                      : hover  ? UI::Theme::color(93, 160, 180)
+                               : UI::Theme::color(35, 54, 71),
                       selected ? 2 : 1));
-        p.setBrush(QColor(18, 29, 43));
+        p.setBrush(UI::Theme::color(18, 29, 43));
         p.drawRoundedRect(r, 5, 5);
         const auto image = Services::PreviewImageCache::instance().get(QString::fromStdString(path), 128);
         if (!image.isNull()) {
@@ -43,7 +44,7 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
             QRectF target(r.center().x() - size.width() / 2., r.y() + 4, size.width(), size.height());
             p.drawImage(target, image);
         }
-        p.setPen(selected ? QColor(115, 224, 240) : QColor(164, 185, 202));
+        p.setPen(selected ? UI::Theme::color(115, 224, 240) : UI::Theme::color(164, 185, 202));
         p.setFont(makeNodeFont(6.5, QFont::DemiBold));
         p.drawText(r.adjusted(1, r.height() - 16, -1, 0), Qt::AlignCenter, QString("#%1").arg(index + 1));
     };
@@ -62,7 +63,7 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
                  Canvas::ImageInputLayout::BorderMode);
     }
     if (s.curMode == 0) {
-        p.setPen(QColor(139, 170, 190));
+        p.setPen(UI::Theme::color(139, 170, 190));
         p.drawText(l.toggleIncludeOriginal(), Qt::AlignVCenter, "Original images");
     }
     // Native inline text controller renders this field and its selection/caret.
@@ -72,20 +73,20 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
             if (s.context.textController)
                 renderNodeTextField(p, n, "asset_name", s.context.textController);
             else {
-                s.panel(field.bounds, QColor(10, 18, 28));
-                p.setPen(QColor(208, 223, 239));
+                s.panel(field.bounds, UI::Theme::color(10, 18, 28));
+                p.setPen(UI::Theme::color(208, 223, 239));
                 p.drawText(field.innerRect(), Qt::AlignVCenter, QString::fromStdString(n.getAssetName()));
             }
         }
     const auto results = s.curMode == 0 ? paths : n.getGeneratedSlicePaths();
     const int resultPage = l.resultOffset;
-    p.setPen(QColor(139, 170, 190));
+    p.setPen(UI::Theme::color(139, 170, 190));
     p.setFont(makeNodeFont(7, QFont::Normal));
     p.drawText(QRectF(l.contentX + l.contentW * .81f, l.assetSetY, l.contentW * .19f, l.assetSetH),
                Qt::AlignCenter, QString("%1 outputs").arg(results.size()));
     if (s.curMode != 0) {
-        s.panel(l.resultPanel(), QColor(11, 19, 30));
-        p.setPen(QColor(128, 203, 225));
+        s.panel(l.resultPanel(), UI::Theme::color(11, 19, 30));
+        p.setPen(UI::Theme::color(128, 203, 225));
         p.drawText(l.resultPanel().adjusted(8, 0, -8, 24 - l.resultPanel().height()), Qt::AlignVCenter,
                    QString("Output images · %1").arg(results.size()));
         s.button(l.outputIncludeToggle(), n.isIncludeOriginal() ? "Original + processed" : "Processed only",
@@ -93,12 +94,12 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
         if (s.curMode == 4)
             s.button(l.processBatchOutput(), n.isGenerating() ? "Processing..." : "Process all",
                      Canvas::ImageInputLayout::ProcessBatchOutput, false, !n.isGenerating(),
-                     QColor(0, 142, 184));
+                     UI::Theme::color(0, 142, 184));
         for (int i = 0; i < l.visibleResults() && resultPage + i < int(results.size()); ++i)
             thumbnail(l.resultThumb(i), results[resultPage + i], resultPage + i, false,
                       Canvas::ImageInputLayout::ResultBase + i);
         if (results.empty()) {
-            p.setPen(QColor(120, 146, 169));
+            p.setPen(UI::Theme::color(120, 146, 169));
             p.drawText(l.gridViewport(true), Qt::AlignCenter | Qt::TextWordWrap,
                        "Process to preview output assets");
         }
@@ -109,9 +110,9 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
         if (result && s.curMode == 0)
             continue;
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(25, 39, 54));
+        p.setBrush(UI::Theme::color(25, 39, 54));
         p.drawRoundedRect(l.scrollTrack(result), 4, 4);
-        p.setBrush(QColor(67, 111, 133));
+        p.setBrush(UI::Theme::color(67, 111, 133));
         p.drawRoundedRect(l.scrollThumb(result), 4, 4);
     }
     s.button(l.action(0), n.isGenerating() ? "Processing..." : "Process",

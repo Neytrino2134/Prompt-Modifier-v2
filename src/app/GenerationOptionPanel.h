@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #pragma once
 #include "UiDesign.h"
 #include <QDialog>
@@ -44,7 +45,7 @@ public:
 protected:
     void paintEvent(QPaintEvent* event) override {
         if(!property("canvasGlassEnabled").toBool()) {
-            QPainter painter(this);painter.fillRect(rect(),QColor("#141f30"));
+            QPainter painter(this);painter.fillRect(rect(),UI::Theme::color("#141f30"));
         }
         QDialog::paintEvent(event);
     }

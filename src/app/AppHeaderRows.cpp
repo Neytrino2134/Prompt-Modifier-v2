@@ -190,11 +190,7 @@ void AppHeader::createRow1Titlebar() {
     m_themeBtn->setToolTip("Theme Palette");
     auto *themeMenu = new QMenu(this);
     themeMenu->setStyleSheet(Design::content());
-    themeMenu->addAction("Neon Cyberpunk", [this]() { emit themeChanged("cyberpunk"); });
-    themeMenu->addAction("Midnight Blue", [this]() { emit themeChanged("midnight"); });
-    themeMenu->addAction("Obsidian Dark", [this]() { emit themeChanged("obsidian"); });
-    themeMenu->addAction("Emerald Matrix", [this]() { emit themeChanged("matrix"); });
-    themeMenu->addAction("Deep Violet", [this]() { emit themeChanged("violet"); });
+    for(const auto& palette:Theme::palettes())themeMenu->addAction(palette.name,[this,id=palette.id]{emit themeChanged(id);});
     m_themeBtn->setMenu(themeMenu);
 
 

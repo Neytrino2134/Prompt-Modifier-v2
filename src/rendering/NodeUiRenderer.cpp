@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #include "debug/IdleCpuProfiler.h"
 #include "NodeUiRenderer.h"
 #include "NodeAppearance.h"
@@ -81,6 +82,7 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
     const auto mix = [&](size_t value) {
         contentHash ^= value + size_t(0x9e3779b97f4a7c15ULL) + (contentHash << 6) + (contentHash >> 2);
     };
+    mix(size_t(UI::Theme::revision));
     mix(std::hash<int>{}(w));
     mix(std::hash<int>{}(h));
     const auto version = m_nodeVersions.find(node->getId());
@@ -184,16 +186,16 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
 
     if (node.getKind() == Canvas::NodeKind::RerouteDot) {
         if (isSelected) {
-            p.setPen(QPen(QColor(0, 210, 255, 240), 2.5));
+            p.setPen(QPen(UI::Theme::color(0, 210, 255, 240), 2.5));
             p.setBrush(Qt::NoBrush);
             p.drawRoundedRect(nodeRect, cornerRadius, cornerRadius);
         }
         p.setPen(QPen(
-            isSelected ? QColor(0, 210, 255) : (isHovered ? QColor(70, 85, 110) : QColor(43, 53, 72)), 1.5));
-        p.setBrush(QColor(21, 28, 40));
+            isSelected ? UI::Theme::color(0, 210, 255) : (isHovered ? UI::Theme::color(70, 85, 110) : UI::Theme::color(43, 53, 72)), 1.5));
+        p.setBrush(UI::Theme::color(21, 28, 40));
         p.drawRoundedRect(nodeRect, cornerRadius, cornerRadius);
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(0, 210, 255));
+        p.setBrush(UI::Theme::color(0, 210, 255));
         p.drawRoundedRect(QRectF(nw * 0.5f - 18.0f, nh * 0.5f - 3.0f, 36.0f, 6.0f), 3.0f, 3.0f);
         return img;
     }
@@ -203,7 +205,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
     p.setClipPath(bodyPath);
 
     // 1. Fill entire body background
-    p.fillRect(QRectF(0, 0, nw, nh), QColor(21, 28, 40));
+    p.fillRect(QRectF(0, 0, nw, nh), UI::Theme::color(21, 28, 40));
 
     const Nodes::NodePaintContext context(p, node, textController, imagePreviewSink);
     Nodes::paintHeader(context);
@@ -213,14 +215,14 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
         p.restore();
         // Outer border
         if (isSelected) {
-            p.setPen(QPen(QColor(0, 210, 255, 70), 3.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.setPen(QPen(UI::Theme::color(0, 210, 255, 70), 3.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             p.setBrush(Qt::NoBrush);
             if (NodeAppearance::glowEnabled)
                 p.drawPath(bodyPath);
-            p.setPen(QPen(QColor(0, 210, 255, 255), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.setPen(QPen(UI::Theme::color(0, 210, 255, 255), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             p.drawPath(bodyPath);
         } else {
-            p.setPen(QPen(isHovered ? QColor(70, 85, 110) : QColor(43, 53, 72), 1.3, Qt::SolidLine,
+            p.setPen(QPen(isHovered ? UI::Theme::color(70, 85, 110) : UI::Theme::color(43, 53, 72), 1.3, Qt::SolidLine,
                           Qt::RoundCap, Qt::RoundJoin));
             p.setBrush(Qt::NoBrush);
             p.drawPath(bodyPath);
@@ -303,7 +305,7 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
         p.save();
         p.setRenderHint(QPainter::Antialiasing, true);
         bool isGripHovered = node.isResizeGripHovered();
-        QColor gripColor = isGripHovered ? QColor(0, 210, 255) : QColor(75, 95, 125);
+        QColor gripColor = isGripHovered ? UI::Theme::color(0, 210, 255) : UI::Theme::color(75, 95, 125);
         p.setPen(QPen(gripColor, isGripHovered ? 2.0 : 1.6, Qt::SolidLine, Qt::RoundCap));
         // Parallel corner arcs share the frame's centre. At zero radius the
         // cubic controls are collinear, preserving the straight diagonal grip.
@@ -342,14 +344,14 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
 
     // 6. Draw pristine outer border and selection glow around bodyPath
     if (isSelected) {
-        p.setPen(QPen(QColor(0, 210, 255, 70), 3.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setPen(QPen(UI::Theme::color(0, 210, 255, 70), 3.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.setBrush(Qt::NoBrush);
         if (NodeAppearance::glowEnabled)
             p.drawPath(bodyPath);
-        p.setPen(QPen(QColor(0, 210, 255, 255), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setPen(QPen(UI::Theme::color(0, 210, 255, 255), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.drawPath(bodyPath);
     } else {
-        p.setPen(QPen(isHovered ? QColor(70, 85, 110) : QColor(43, 53, 72), 1.3, Qt::SolidLine, Qt::RoundCap,
+        p.setPen(QPen(isHovered ? UI::Theme::color(70, 85, 110) : UI::Theme::color(43, 53, 72), 1.3, Qt::SolidLine, Qt::RoundCap,
                       Qt::RoundJoin));
         p.setBrush(Qt::NoBrush);
         p.drawPath(bodyPath);

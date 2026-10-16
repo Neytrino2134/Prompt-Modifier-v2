@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #include "NodePainters.h"
 #include "canvas/TextInputLayout.h"
 #include "NodePaintPrimitives.h"
@@ -11,16 +12,16 @@ void paintTextInput(const NodePaintContext& context) {
     const auto& node = context.node;
     const auto* textController = context.textController;
     const Canvas::TextInputLayout layout(node);
-    auto button=[&](QRectF rect,int id){p.setPen(Qt::NoPen);p.setBrush(node.getHoveredEditorControl()==id?QColor(29,77,101):QColor(24,36,52));p.drawRoundedRect(rect,8,8);};
-    button(layout.library(),0);p.setFont(makeNodeFont(11,QFont::DemiBold));p.setPen(QColor(222,238,255));
+    auto button=[&](QRectF rect,int id){p.setPen(Qt::NoPen);p.setBrush(node.getHoveredEditorControl()==id?UI::Theme::color(29,77,101):UI::Theme::color(24,36,52));p.drawRoundedRect(rect,8,8);};
+    button(layout.library(),0);p.setFont(makeNodeFont(11,QFont::DemiBold));p.setPen(UI::Theme::color(222,238,255));
     p.drawText(layout.library().adjusted(14,0,-24,0),Qt::AlignLeft|Qt::AlignVCenter,"Prompt Library");
-    p.setFont(makeNodeFont(9,QFont::DemiBold));p.setPen(QColor(102,215,250));
+    p.setFont(makeNodeFont(9,QFont::DemiBold));p.setPen(UI::Theme::color(102,215,250));
     p.drawText(layout.library().adjusted(0,0,-12,0),Qt::AlignRight|Qt::AlignVCenter,"▾");
     const auto winRect=layout.libraryWindow();button(winRect,4);const auto wc=winRect.center();
-    p.setPen(QPen(QColor(102,215,250),1.7,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(UI::Theme::color(102,215,250),1.7,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
     p.drawRoundedRect(QRectF(wc.x()-8,wc.y()-8,16,16),3,3);p.drawLine(wc+QPointF(-8,-3),wc+QPointF(8,-3));p.drawLine(wc+QPointF(-2,-3),wc+QPointF(-2,8));
     for(int i=0;i<3;++i) {
-        const auto rect=layout.action(i);button(rect,i+1);const auto c=rect.center();p.setBrush(Qt::NoBrush);p.setPen(QPen(QColor(102,215,250),1.8,Qt::SolidLine,Qt::RoundCap));
+        const auto rect=layout.action(i);button(rect,i+1);const auto c=rect.center();p.setBrush(Qt::NoBrush);p.setPen(QPen(UI::Theme::color(102,215,250),1.8,Qt::SolidLine,Qt::RoundCap));
         if(i==0){p.drawLine(c+QPointF(-7,0),c+QPointF(7,0));p.drawLine(c+QPointF(0,-7),c+QPointF(0,7));}
         else if(i==1){p.drawArc(QRectF(c.x()-7,c.y()-7,14,14),45*16,280*16);p.drawLine(c+QPointF(2,-7),c+QPointF(7,-7));p.drawLine(c+QPointF(7,-7),c+QPointF(7,-2));}
         else {p.drawRoundedRect(QRectF(c.x()-4,c.y()-9,8,12),4,4);p.drawArc(QRectF(c.x()-8,c.y()-7,16,16),180*16,180*16);p.drawLine(c+QPointF(0,9),c+QPointF(0,13));p.drawLine(c+QPointF(-5,13),c+QPointF(5,13));}
@@ -53,18 +54,18 @@ void paintNote(const NodePaintContext& context) {
 
     // 1. Note Tab button
     p.setPen(Qt::NoPen);
-    p.setBrush(isNoteActive ? QColor(8, 145, 178) : QColor(30, 41, 59));
+    p.setBrush(isNoteActive ? UI::Theme::color(8, 145, 178) : UI::Theme::color(30, 41, 59));
     p.drawRoundedRect(noteTabRect, 4.0, 4.0);
     p.setFont(makeNodeFont(8.0f, isNoteActive ? QFont::Bold : QFont::Normal));
-    p.setPen(isNoteActive ? Qt::white : QColor(148, 163, 184));
+    p.setPen(isNoteActive ? Qt::white : UI::Theme::color(148, 163, 184));
     p.drawText(noteTabRect, Qt::AlignCenter, "📝 Note");
 
     // 2. References Tab button
     p.setPen(Qt::NoPen);
-    p.setBrush(!isNoteActive ? QColor(8, 145, 178) : QColor(30, 41, 59));
+    p.setBrush(!isNoteActive ? UI::Theme::color(8, 145, 178) : UI::Theme::color(30, 41, 59));
     p.drawRoundedRect(refTabRect, 4.0, 4.0);
     p.setFont(makeNodeFont(8.0f, !isNoteActive ? QFont::Bold : QFont::Normal));
-    p.setPen(!isNoteActive ? Qt::white : QColor(148, 163, 184));
+    p.setPen(!isNoteActive ? Qt::white : UI::Theme::color(148, 163, 184));
     p.drawText(refTabRect, Qt::AlignCenter, QString("🖼️ References (%1)").arg(state.references.size()));
 
     if (isNoteActive) {
@@ -72,21 +73,21 @@ void paintNote(const NodePaintContext& context) {
         float libY = tabY + tabH + 4.0f;
         float libH = 24.0f;
         QRectF libRect(10.0f, libY, contentW, libH);
-        p.setPen(QPen(QColor(47, 59, 82), 1.0));
-        p.setBrush(QColor(29, 39, 56));
+        p.setPen(QPen(UI::Theme::color(47, 59, 82), 1.0));
+        p.setBrush(UI::Theme::color(29, 39, 56));
         p.drawRoundedRect(libRect, 4.0, 4.0);
 
         // Book icon
-        p.setPen(QPen(QColor(56, 189, 248), 1.3));
+        p.setPen(QPen(UI::Theme::color(56, 189, 248), 1.3));
         p.drawRoundedRect(QRectF(16.0f, libY + 6.0f, 4.5f, 10.0f), 0.5, 0.5);
         p.drawRoundedRect(QRectF(21.5f, libY + 6.0f, 4.5f, 10.0f), 0.5, 0.5);
 
         p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
-        p.setPen(QColor(241, 245, 249));
+        p.setPen(UI::Theme::color(241, 245, 249));
         p.drawText(QRectF(30.0f, libY, contentW - 50.0f, libH), Qt::AlignVCenter | Qt::AlignLeft, "Library");
 
         // Chevron down
-        p.setPen(QPen(QColor(148, 163, 184), 1.2));
+        p.setPen(QPen(UI::Theme::color(148, 163, 184), 1.2));
         float chevX = libRect.right() - 14.0f;
         p.drawLine(QPointF(chevX - 3, libY + 10), QPointF(chevX, libY + 13));
         p.drawLine(QPointF(chevX, libY + 13), QPointF(chevX + 3, libY + 10));
@@ -95,62 +96,62 @@ void paintNote(const NodePaintContext& context) {
         float fmtY = libY + libH + 4.0f;
         float fmtH = 24.0f;
         QRectF fmtRect(10.0f, fmtY, contentW, fmtH);
-        p.setPen(QPen(QColor(47, 59, 82), 1.0));
-        p.setBrush(QColor(24, 32, 47));
+        p.setPen(QPen(UI::Theme::color(47, 59, 82), 1.0));
+        p.setBrush(UI::Theme::color(24, 32, 47));
         p.drawRoundedRect(fmtRect, 4.0, 4.0);
 
         // 1. Font Size Control: [- 14 +]
         float curFmtX = 14.0f;
         QRectF decBtn(curFmtX, fmtY + 3.0f, 16.0f, 18.0f);
-        p.setPen(QPen(QColor(51, 65, 85), 1.0));
-        p.setBrush(QColor(30, 41, 59));
+        p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
+        p.setBrush(UI::Theme::color(30, 41, 59));
         p.drawRoundedRect(decBtn, 2.0, 2.0);
-        p.setPen(QColor(203, 213, 225));
+        p.setPen(UI::Theme::color(203, 213, 225));
         p.drawText(decBtn, Qt::AlignCenter, "-");
 
         curFmtX += 18.0f;
         QRectF szLbl(curFmtX, fmtY + 3.0f, 20.0f, 18.0f);
         p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
-        p.setPen(QColor(226, 232, 240));
+        p.setPen(UI::Theme::color(226, 232, 240));
         p.drawText(szLbl, Qt::AlignCenter, QString::number(state.style.fontSize));
 
         curFmtX += 22.0f;
         QRectF incBtn(curFmtX, fmtY + 3.0f, 16.0f, 18.0f);
-        p.setPen(QPen(QColor(51, 65, 85), 1.0));
-        p.setBrush(QColor(30, 41, 59));
+        p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
+        p.setBrush(UI::Theme::color(30, 41, 59));
         p.drawRoundedRect(incBtn, 2.0, 2.0);
-        p.setPen(QColor(203, 213, 225));
+        p.setPen(UI::Theme::color(203, 213, 225));
         p.drawText(incBtn, Qt::AlignCenter, "+");
 
         // Separator
         curFmtX += 20.0f;
-        p.setPen(QColor(51, 65, 85));
+        p.setPen(UI::Theme::color(51, 65, 85));
         p.drawLine(QPointF(curFmtX, fmtY + 4.0f), QPointF(curFmtX, fmtY + fmtH - 4.0f));
         curFmtX += 5.0f;
 
         // 2. Bold [B] & Italic [I]
         QRectF boldBtn(curFmtX, fmtY + 3.0f, 18.0f, 18.0f);
-        p.setPen(QPen(QColor(51, 65, 85), 1.0));
-        p.setBrush(state.style.isBold ? QColor(226, 232, 240) : QColor(30, 41, 59));
+        p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
+        p.setBrush(state.style.isBold ? UI::Theme::color(226, 232, 240) : UI::Theme::color(30, 41, 59));
         p.drawRoundedRect(boldBtn, 2.0, 2.0);
         p.setFont(makeNodeFont(8.0f, QFont::Bold));
-        p.setPen(state.style.isBold ? QColor(15, 23, 42) : QColor(203, 213, 225));
+        p.setPen(state.style.isBold ? UI::Theme::color(15, 23, 42) : UI::Theme::color(203, 213, 225));
         p.drawText(boldBtn, Qt::AlignCenter, "B");
 
         curFmtX += 21.0f;
         QRectF italicBtn(curFmtX, fmtY + 3.0f, 18.0f, 18.0f);
-        p.setPen(QPen(QColor(51, 65, 85), 1.0));
-        p.setBrush(state.style.isItalic ? QColor(226, 232, 240) : QColor(30, 41, 59));
+        p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
+        p.setBrush(state.style.isItalic ? UI::Theme::color(226, 232, 240) : UI::Theme::color(30, 41, 59));
         p.drawRoundedRect(italicBtn, 2.0, 2.0);
         QFont itF = makeNodeFont(8.0f);
         itF.setItalic(true);
         p.setFont(itF);
-        p.setPen(state.style.isItalic ? QColor(15, 23, 42) : QColor(203, 213, 225));
+        p.setPen(state.style.isItalic ? UI::Theme::color(15, 23, 42) : UI::Theme::color(203, 213, 225));
         p.drawText(italicBtn, Qt::AlignCenter, "I");
 
         // Separator
         curFmtX += 22.0f;
-        p.setPen(QColor(51, 65, 85));
+        p.setPen(UI::Theme::color(51, 65, 85));
         p.drawLine(QPointF(curFmtX, fmtY + 4.0f), QPointF(curFmtX, fmtY + fmtH - 4.0f));
         curFmtX += 5.0f;
 
@@ -160,18 +161,18 @@ void paintNote(const NodePaintContext& context) {
         for (int a = 0; a < 3; ++a) {
             bool selAlign = (state.style.textAlign == aligns[a]);
             QRectF alBtn(curFmtX, fmtY + 3.0f, 17.0f, 18.0f);
-            p.setPen(QPen(QColor(51, 65, 85), 1.0));
-            p.setBrush(selAlign ? QColor(56, 189, 248, 50) : QColor(30, 41, 59));
+            p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
+            p.setBrush(selAlign ? UI::Theme::color(56, 189, 248, 50) : UI::Theme::color(30, 41, 59));
             p.drawRoundedRect(alBtn, 2.0, 2.0);
             p.setFont(makeNodeFont(7.5f, selAlign ? QFont::Bold : QFont::Normal));
-            p.setPen(selAlign ? QColor(56, 189, 248) : QColor(148, 163, 184));
+            p.setPen(selAlign ? UI::Theme::color(56, 189, 248) : UI::Theme::color(148, 163, 184));
             p.drawText(alBtn, Qt::AlignCenter, (a == 0 ? "L" : (a == 1 ? "C" : "R")));
             curFmtX += 19.0f;
         }
 
         // Separator
         curFmtX += 2.0f;
-        p.setPen(QColor(51, 65, 85));
+        p.setPen(UI::Theme::color(51, 65, 85));
         p.drawLine(QPointF(curFmtX, fmtY + 4.0f), QPointF(curFmtX, fmtY + fmtH - 4.0f));
         curFmtX += 6.0f;
 
@@ -183,7 +184,7 @@ void paintNote(const NodePaintContext& context) {
         for (size_t c = 0; c < noteColors.size() && curFmtX + 12.0f <= fmtRect.right() - 2.0f; ++c) {
             bool selColor = (state.style.color == noteColors[c]);
             QRectF dotR(curFmtX, fmtY + 6.0f, 11.0f, 11.0f);
-            p.setPen(selColor ? QPen(Qt::white, 1.5) : QPen(QColor(51, 65, 85), 1.0));
+            p.setPen(selColor ? QPen(Qt::white, 1.5) : QPen(UI::Theme::color(51, 65, 85), 1.0));
             p.setBrush(QColor(noteColors[c]));
             p.drawEllipse(dotR);
             curFmtX += 14.0f;
@@ -196,21 +197,21 @@ void paintNote(const NodePaintContext& context) {
         float refAreaY = tabY + tabH + 6.0f;
         float refAreaH = nh - refAreaY - 12.0f;
         QRectF refArea(12.0f, refAreaY, nw - 24.0f, refAreaH);
-        p.setPen(QPen(QColor(51, 65, 85), 1.0));
-        p.setBrush(QColor(15, 23, 42));
+        p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
+        p.setBrush(UI::Theme::color(15, 23, 42));
         p.drawRoundedRect(refArea, 6.0, 6.0);
 
         if (state.references.empty()) {
             p.setFont(makeNodeFont(8.0f, QFont::Normal));
-            p.setPen(QColor(100, 116, 139));
+            p.setPen(UI::Theme::color(100, 116, 139));
             p.drawText(refArea, Qt::AlignCenter, "No references added.\nDrop images or connect Sequence Prompts.");
         } else {
             float curRefY = refArea.top() + 6.0f;
             for (size_t i = 0; i < state.references.size() && curRefY + 38.0f <= refArea.bottom(); ++i) {
                 const auto& item = state.references[i];
                 QRectF rowR(refArea.left() + 6.0f, curRefY, refArea.width() - 12.0f, 36.0f);
-                p.setPen(QPen(QColor(47, 59, 82), 1.0));
-                p.setBrush(QColor(30, 41, 59));
+                p.setPen(QPen(UI::Theme::color(47, 59, 82), 1.0));
+                p.setBrush(UI::Theme::color(30, 41, 59));
                 p.drawRoundedRect(rowR, 4.0, 4.0);
 
                 QRectF imgR(rowR.left() + 4.0f, rowR.top() + 4.0f, 28.0f, 28.0f);
@@ -220,13 +221,13 @@ void paintNote(const NodePaintContext& context) {
                         p.drawPixmap(imgR.toRect(), rpix.scaled(28, 28, Qt::KeepAspectRatio));
                     }
                 } else {
-                    p.setPen(QPen(QColor(71, 85, 105), 1.0));
-                    p.setBrush(QColor(15, 23, 42));
+                    p.setPen(QPen(UI::Theme::color(71, 85, 105), 1.0));
+                    p.setBrush(UI::Theme::color(15, 23, 42));
                     p.drawRect(imgR);
                 }
 
                 p.setFont(makeNodeFont(7.5f, QFont::Normal));
-                p.setPen(QColor(226, 232, 240));
+                p.setPen(UI::Theme::color(226, 232, 240));
                 p.drawText(QRectF(imgR.right() + 8.0f, rowR.top(), rowR.width() - 44.0f, rowR.height()), Qt::AlignVCenter | Qt::AlignLeft, QString::fromStdString(item.caption.empty() ? "(untitled)" : item.caption));
                 curRefY += 40.0f;
             }
@@ -243,11 +244,11 @@ void paintRerouteDot(const NodePaintContext& context) {
     p.setRenderHint(QPainter::Antialiasing, true);
     QRectF dotRect(4.0f, 4.0f, nw - 8.0f, nh - 8.0f);
     QRadialGradient grad(dotRect.center(), dotRect.width() * 0.5f);
-    grad.setColorAt(0.0, QColor(99, 102, 241, 240));
-    grad.setColorAt(0.7, QColor(79, 70, 229, 220));
-    grad.setColorAt(1.0, QColor(49, 46, 129, 200));
+    grad.setColorAt(0.0, UI::Theme::color(99, 102, 241, 240));
+    grad.setColorAt(0.7, UI::Theme::color(79, 70, 229, 220));
+    grad.setColorAt(1.0, UI::Theme::color(49, 46, 129, 200));
     p.setBrush(grad);
-    p.setPen(QPen(QColor(165, 180, 252), 1.5));
+    p.setPen(QPen(UI::Theme::color(165, 180, 252), 1.5));
     p.drawEllipse(dotRect);
     p.restore();
 }

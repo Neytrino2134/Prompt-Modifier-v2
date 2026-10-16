@@ -1,3 +1,4 @@
+#include "app/ThemePalette.h"
 #include "services/PreviewImageCache.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
@@ -19,21 +20,21 @@ void paintComfyWorkflow(const NodePaintContext &context) {
 
     float barH = 24.0f;
     QRectF barRect(10, contentY, contentW, barH);
-    p.setPen(QPen(QColor(51, 65, 85), 1.0));
-    p.setBrush(QColor(15, 23, 42));
+    p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
+    p.setBrush(UI::Theme::color(15, 23, 42));
     p.drawRoundedRect(barRect, 4.0, 4.0);
 
     p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
-    p.setPen(QColor(56, 189, 248));
+    p.setPen(UI::Theme::color(56, 189, 248));
     p.drawText(QRectF(16, contentY, contentW - 70.0f, barH), Qt::AlignVCenter | Qt::AlignLeft,
                QString::fromStdString(wfName));
 
     // Status Pill on top-right of bar
     std::string status = node.getProperty("comfy_status", "idle");
-    QColor stBg = (status == "running" || node.isGenerating())  ? QColor(2, 132, 199)
-                  : (status == "done" || status == "completed") ? QColor(16, 185, 129)
-                  : (status == "failed" || status == "error")   ? QColor(239, 68, 68)
-                                                                : QColor(51, 65, 85);
+    QColor stBg = (status == "running" || node.isGenerating())  ? UI::Theme::color(2, 132, 199)
+                  : (status == "done" || status == "completed") ? UI::Theme::color(16, 185, 129)
+                  : (status == "failed" || status == "error")   ? UI::Theme::color(239, 68, 68)
+                                                                : UI::Theme::color(51, 65, 85);
     QString stText = (status == "running" || node.isGenerating())  ? "RUNNING"
                      : (status == "done" || status == "completed") ? "READY"
                      : (status == "failed" || status == "error")   ? "ERROR"
@@ -51,17 +52,17 @@ void paintComfyWorkflow(const NodePaintContext &context) {
     float btnH = 28.0f;
     float btnY = nh - 12.0f - btnH;
     QRectF runBtn(10, btnY, (contentW - 8.0f) * 0.65f, btnH);
-    p.setBrush(QColor(16, 185, 129));
+    p.setBrush(UI::Theme::color(16, 185, 129));
     p.drawRoundedRect(runBtn, 5.0, 5.0);
     p.setFont(makeNodeFont(8.5f, QFont::Bold));
     p.setPen(Qt::white);
     p.drawText(runBtn, Qt::AlignCenter, "⚡ Run Comfy");
 
     QRectF cfgBtn(runBtn.right() + 8.0f, btnY, contentW - runBtn.width() - 8.0f, btnH);
-    p.setBrush(QColor(30, 41, 59));
-    p.setPen(QPen(QColor(51, 65, 85), 1.0));
+    p.setBrush(UI::Theme::color(30, 41, 59));
+    p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
     p.drawRoundedRect(cfgBtn, 5.0, 5.0);
-    p.setPen(QColor(226, 232, 240));
+    p.setPen(UI::Theme::color(226, 232, 240));
     p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
     p.drawText(cfgBtn, Qt::AlignCenter, "⚙️ Inspect");
 
@@ -69,8 +70,8 @@ void paintComfyWorkflow(const NodePaintContext &context) {
     float previewY = contentY + barH + 6.0f;
     float previewH = std::max(50.0f, btnY - previewY - 6.0f);
     QRectF previewRect(10, previewY, contentW, previewH);
-    p.setPen(QPen(QColor(51, 65, 85), 1.0));
-    p.setBrush(QColor(15, 23, 42));
+    p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
+    p.setBrush(UI::Theme::color(15, 23, 42));
     p.drawRoundedRect(previewRect, 5.0, 5.0);
 
     std::string outImg = node.getOutputImagePath();
@@ -91,7 +92,7 @@ void paintComfyWorkflow(const NodePaintContext &context) {
         }
     } else {
         p.setFont(makeNodeFont(8.5f));
-        p.setPen(QColor(100, 116, 139));
+        p.setPen(UI::Theme::color(100, 116, 139));
         p.drawText(previewRect, Qt::AlignCenter, "Double-click to open Comfy Inspector");
     }
 }

@@ -1,4 +1,5 @@
 #include "ImageRenderer.h"
+#include "app/ThemePalette.h"
 #include "NodeAppearance.h"
 #include "app/GlassAppearance.h"
 #include "canvas/NodeVisualGeometry.h"
@@ -133,9 +134,9 @@ void ImageRenderer::renderGlassOverlays(const std::vector<GlassOverlay> &overlay
 
         GlassBuffer gb = {};
         gb.blurPadding.x = 1.f - overlay.opacity;
-        gb.topColor = overlay.topColor;
-        gb.bottomColor = overlay.bottomColor;
-        gb.borderColor = overlay.borderColor;
+        gb.topColor = UI::Theme::gpu(overlay.topColor);
+        gb.bottomColor = UI::Theme::gpu(overlay.bottomColor);
+        gb.borderColor = UI::Theme::gpu(overlay.borderColor);
         gb.rectSize = DirectX::XMFLOAT2(overlay.rect.width, overlay.rect.height);
         gb.cornerRadius = overlay.cornerRadius;
         gb.topSpecular = overlay.topSpecular;
