@@ -93,6 +93,7 @@ private:
     QGraphicsDropShadowEffect* m_shadowEffect{nullptr};
     QPropertyAnimation* m_fadeAnim{nullptr};
     QTimer m_autoDismissTimer;
+    QTimer m_hoverGuardTimer;
 
     QPoint m_targetAnchor;
     TooltipPlacement m_targetPlacement{TooltipPlacement::Auto};

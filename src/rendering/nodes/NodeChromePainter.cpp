@@ -8,10 +8,10 @@ namespace Rendering::Nodes {
 namespace {
 void control(QPainter& p,const QRectF& r,int id,bool hovered,bool active) {
     const bool danger=id==0 || id==7;
-    const bool auxiliary=id==4 || id==5 || id==6;
-    QColor fill=UI::Theme::color(QColor(20,36,56),auxiliary);
-    if(active)fill=UI::Theme::color(QColor(0,125,189),auxiliary);
-    if(hovered)fill=UI::Theme::color(danger?QColor(220,38,38):QColor(22,62,96),auxiliary);
+    const bool auxiliary=false;
+    QColor fill=UI::Theme::color(QColor(20,36,56),auxiliary,true);
+    if(active)fill=UI::Theme::color(QColor(0,125,189),auxiliary,true);
+    if(hovered)fill=UI::Theme::color(danger?QColor(220,38,38):QColor(22,62,96),auxiliary,true);
     p.setPen(Qt::NoPen);p.setBrush(fill);p.drawRoundedRect(r,Canvas::NodeVisualGeometry::controlRadius,Canvas::NodeVisualGeometry::controlRadius);
     QColor icon=(hovered || active)?UI::Theme::color(235,247,255):UI::Theme::color(213,226,240);
     const auto c=r.center();

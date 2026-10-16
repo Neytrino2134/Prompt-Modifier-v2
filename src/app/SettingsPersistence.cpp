@@ -62,7 +62,8 @@ void SettingsDialog::loadSettings() {
     m_geminiKeyEdit->setText(settings.value("gemini_api_key", "").toString());
     m_openaiKeyEdit->setText(settings.value("openai_api_key", "").toString());
     m_tripoKeyEdit->setText(settings.value("tripo_api_key", "").toString());
-    m_themeCombo->setCurrentText(Theme::find(settings.value("theme", "Standard").toString()).name);
+    m_themeCombo->setCurrentText(Theme::find(settings.value("theme", "Classic").toString()).name);
+    m_themeBackgroundCheck->setChecked(settings.value("interface/theme_backgrounds",true).toBool());
     m_panelStyleCombo->setCurrentIndex(
         settings.value("interface/panel_style", "glass").toString() == "glass" ? 1 : 0);
     m_glassShimmerCheck->setChecked(settings.value("interface/glass_shimmer_enabled", true).toBool());
@@ -134,11 +135,9 @@ void SettingsDialog::loadSettings() {
     else
         m_fontSizeCombo->setCurrentIndex(2);
 
-    QString curTitle = App::Application::getTitleFontFamily();
-    int tIdx = m_titleFontCombo->findText(curTitle);
-    if (tIdx >= 0)
-        m_titleFontCombo->setCurrentIndex(tIdx);
-
+    const auto savedStyle=App::Application::getMainFontStyle();
+    if(m_fontStyleCombo->findText(savedStyle)<0)m_fontStyleCombo->addItem(savedStyle);
+    m_fontStyleCombo->setCurrentText(savedStyle);
     m_notificationsCheck->setChecked(NotificationPreferences::enabled());
     m_notificationDurationSlider->setValue(NotificationPreferences::seconds());
     // Tray loading
@@ -183,7 +182,8 @@ void SettingsDialog::saveSettings() {
     store("openai_api_key", m_openaiKeyEdit->text().trimmed());
     Services::TripoClient::instance().setApiKey(m_tripoKeyEdit->text().trimmed());
     store("theme", m_themeCombo->currentText());
-    ThemeController::instance().apply(m_themeCombo->currentText());
+    store("interface/theme_backgrounds",m_themeBackgroundCheck->isChecked());
+    ThemeController::instance().apply(m_themeCombo->currentText(),m_themeBackgroundCheck->isChecked());
     store("interface/panel_style", m_panelStyleCombo->currentData());
     store("interface/glass_border_enabled", m_glassBorderCheck->isChecked());
     store("interface/glass_border_color", m_glassBorderColorCombo->currentData());
@@ -276,18 +276,16 @@ void SettingsDialog::saveSettings() {
     else if (sIdx == 7)
         chosenSize = 14.0f;
 
-    QString chosenTitle = m_titleFontCombo->currentText();
+    const auto chosenStyle=m_fontStyleCombo->currentText();
 
     if (chosenFamily != App::Application::getMainFontFamily() ||
         chosenSize != App::Application::getMainFontSize()) {
         App::Application::setMainFontFamily(chosenFamily, chosenSize);
         changed = true;
     }
-    if (chosenTitle != App::Application::getTitleFontFamily()) {
-        App::Application::setTitleFontFamily(chosenTitle);
-        changed = true;
+    if(chosenStyle!=App::Application::getMainFontStyle()) {
+        App::Application::setMainFontStyle(chosenStyle);changed=true;
     }
-
     Services::GeminiClient::instance().setApiKey(m_geminiKeyEdit->text().trimmed());
     if (changed)
         settings.sync();
@@ -299,7 +297,7 @@ void SettingsDialog::saveSettings() {
 
 void SettingsDialog::connectLiveSettings() {
     for (auto *combo : findChildren<QComboBox *>())
-        connect(combo, &QComboBox::currentIndexChanged, this, [this] { saveSettings(); });
+        if(combo->objectName()!="fontFamilyStyles")connect(combo, &QComboBox::currentIndexChanged, this, [this] { saveSettings(); });
     for (auto *check : findChildren<QCheckBox *>())
         connect(check, &QCheckBox::toggled, this, [this] { saveSettings(); });
     for (auto *slider : findChildren<QSlider *>())

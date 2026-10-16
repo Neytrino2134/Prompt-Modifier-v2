@@ -26,6 +26,7 @@ namespace App {
 static QString s_mainFontFamily = "PT Root UI";
 static float s_mainFontSize = 10.0f;
 static QString s_titleFontFamily = "Outfit";
+static QString s_mainFontStyle = "Regular";
 static QStringList s_availableFontFamilies;
 
 QString Application::getMainFontFamily() {
@@ -57,22 +58,18 @@ void Application::setMainFontFamily(const QString& family, float pointSize) {
     }
 }
 
+QString Application::getMainFontStyle(){return s_mainFontStyle;}
+void Application::setMainFontStyle(const QString& style) {
+    s_mainFontStyle=style;QSettings("PromptModifier2","PromptModifierApp").setValue("interface/ui_font_style",style);
+    setFont(getMainFont(s_mainFontSize));
+    if(auto* app=qobject_cast<Application*>(instance()))emit app->fontChanged(s_mainFontFamily,s_mainFontSize);
+}
+
 QString Application::getTitleFontFamily() {
     return s_titleFontFamily;
 }
 
-void Application::setTitleFontFamily(const QString& family) {
-    if (!family.isEmpty()) {
-        s_titleFontFamily = family;
-        QSettings settings("PromptModifier2", "PromptModifierApp");
-        settings.setValue("interface/title_font_family", s_titleFontFamily);
-
-        auto* appInstance = qobject_cast<Application*>(instance());
-        if (appInstance) {
-            emit appInstance->fontChanged(s_mainFontFamily, s_mainFontSize);
-        }
-    }
-}
+void Application::setTitleFontFamily(const QString&) { /* Logo typography is fixed. */ }
 
 QStringList Application::getAvailableFontFamilies() {
     return s_availableFontFamilies;
@@ -80,10 +77,10 @@ QStringList Application::getAvailableFontFamilies() {
 
 QFont Application::getMainFont(float pointSize, QFont::Weight weight, bool italic) {
     float size = (pointSize > 0.0f) ? pointSize : s_mainFontSize;
-    QFont font(s_mainFontFamily);
+    QFont font=QFontDatabase::font(s_mainFontFamily,s_mainFontStyle,qRound(size));
     font.setPointSizeF(size);
-    font.setWeight(weight);
-    font.setItalic(italic);
+    if(weight!=QFont::Normal){font.setStyleName({});font.setWeight(weight);}
+    if(italic)font.setItalic(true);
     // High-performance ClearType subpixel smoothing & full hinting
     font.setStyleStrategy(static_cast<QFont::StyleStrategy>(
         QFont::PreferAntialias | QFont::PreferQuality
@@ -198,7 +195,8 @@ void Application::loadApplicationFonts() {
     QSettings settings("PromptModifier2", "PromptModifierApp");
     s_mainFontFamily = settings.value("interface/ui_font_family", defaultStarter).toString();
     s_mainFontSize = settings.value("interface/ui_font_size", 10.0f).toFloat();
-    s_titleFontFamily = settings.value("interface/title_font_family", defaultTitle).toString();
+    s_titleFontFamily = defaultTitle;
+    s_mainFontStyle=settings.value("interface/ui_font_style","Regular").toString();
 
     // Verify s_mainFontFamily is valid
     if (!s_availableFontFamilies.contains(s_mainFontFamily)) {

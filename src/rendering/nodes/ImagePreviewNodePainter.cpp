@@ -100,8 +100,8 @@ void paintImageOutput(const NodePaintContext& context) {
     const Canvas::ImageOutputLayout layout(node);
     auto button=[&](QRectF rect,QString text,int id,bool checked=false,bool enabled=true) {
         const bool hover=node.getHoveredEditorControl()==id && enabled;
-        const bool auxiliary=id>=30 || id==9 || id==7;
-        p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(checked?QColor(0,126,174):hover?QColor(29,77,101):QColor(24,36,52),auxiliary));p.drawRoundedRect(rect,8,8);
+        const bool auxiliary=false;
+        p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(checked?QColor(0,126,174):hover?QColor(29,77,101):QColor(24,36,52),auxiliary,true));p.drawRoundedRect(rect,8,8);
         p.setPen(enabled?UI::Theme::color(222,238,255):UI::Theme::color(78,94,113));p.setFont(makeNodeFont(layout.scale<.85?7.5f:9.f,QFont::DemiBold));
         p.drawText(rect.adjusted(3,0,-3,0),Qt::AlignCenter,text);
     };
@@ -255,7 +255,7 @@ void paintImageOutput(const NodePaintContext& context) {
         const int r = static_cast<int>(53 + (0 - 53) * prog);
         const int g = static_cast<int>(69 + (165 - 69) * prog);
         const int b = static_cast<int>(91 + (202 - 91) * prog);
-        p.setBrush(UI::Theme::color(QColor(r, g, b),id==3));
+        p.setBrush(UI::Theme::button(QColor(r, g, b)));
         p.drawRoundedRect(track,trackH/2,trackH/2);
         p.setBrush(UI::Theme::color(231,241,253));
         const float thumbX = track.x() + (3.0f + prog * 20.0f) * layout.scale;

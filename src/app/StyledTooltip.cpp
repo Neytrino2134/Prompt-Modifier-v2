@@ -17,6 +17,10 @@
 namespace UI {
 
 static StyledTooltip* s_instance = nullptr;
+static bool settingsHoverTooltip(QWidget* widget) {
+    for(auto* owner=widget;owner;owner=owner->parentWidget())if(owner->property("settingsHoverTooltips").toBool())return true;
+    return false;
+}
 
 StyledTooltip* StyledTooltip::instance() {
     if (!s_instance) {
@@ -57,6 +61,15 @@ StyledTooltip::StyledTooltip(QWidget* parent)
 
     m_autoDismissTimer.setSingleShot(true);
     connect(&m_autoDismissTimer, &QTimer::timeout, this, &StyledTooltip::dismiss);
+    m_hoverGuardTimer.setInterval(80);
+    connect(&m_hoverGuardTimer,&QTimer::timeout,this,[this]{
+        if(!m_targetWidget){m_hoverGuardTimer.stop();return;}
+        const auto local=m_targetWidget->mapFromGlobal(QCursor::pos());
+        auto* under=QApplication::widgetAt(QCursor::pos());
+        if(!m_targetWidget->isVisible() || !m_targetWidget->visibleRegion().contains(local) || (under!=m_targetWidget && !m_targetWidget->isAncestorOf(under))) {m_targetWidget=nullptr;dismiss();return;}
+        const auto anchor=m_targetWidget->mapToGlobal(QPoint(m_targetWidget->width()/2,0));
+        if(anchor!=m_targetAnchor){m_targetAnchor=anchor;move(calculatePosition(size(),anchor,TooltipPlacement::Top));}
+    });
 }
 
 void StyledTooltip::setupUI() {
@@ -239,13 +252,16 @@ void StyledTooltip::showForWidget(
     }
 
     s = ShortcutRegistry::instance().tooltipShortcut(widget,s);
+    const bool persistent=settingsHoverTooltip(widget);
+    if(persistent)placement=TooltipPlacement::Top;
 
     // If currently showing for this widget and identical content, keep showing smoothly without restart
     if (inst->m_targetWidget == widget && inst->m_targetPlacement == placement && inst->isVisible() && !inst->m_isFadingOut &&
         inst->m_currentTitle == t &&
         inst->m_currentShortcut == s &&
         inst->m_currentDescription == d) {
-        inst->m_autoDismissTimer.start(8000);
+        if(persistent){inst->m_autoDismissTimer.stop();inst->m_hoverGuardTimer.start();}
+        else inst->m_autoDismissTimer.start(8000);
         return;
     }
 
@@ -271,6 +287,8 @@ void StyledTooltip::showForWidget(
     inst->m_targetPlacement = placement;
 
     inst->display(t, anchor, placement, s, d);
+    if(persistent){inst->m_autoDismissTimer.stop();inst->m_hoverGuardTimer.start();}
+    else inst->m_hoverGuardTimer.stop();
 }
 
 void StyledTooltip::hideTooltip() {
@@ -341,7 +359,7 @@ void StyledTooltip::display(
 }
 
 void StyledTooltip::dismiss() {
-    m_autoDismissTimer.stop();
+    m_autoDismissTimer.stop();m_hoverGuardTimer.stop();
 
     if (!isVisible() || m_isFadingOut) {
         return;
@@ -473,6 +491,7 @@ bool StyledTooltip::eventFilter(QObject* watched, QEvent* event) {
         case QEvent::MouseButtonPress:
         case QEvent::MouseButtonDblClick:
         case QEvent::Wheel: {
+            if(m_targetWidget && settingsHoverTooltip(m_targetWidget))break;
             dismiss();
             break;
         }

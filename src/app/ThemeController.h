@@ -22,14 +22,21 @@ public:
         QString result;int end=0;auto matches=hex.globalMatch(source);
         while(matches.hasNext()) {
             const auto match=matches.next();const QColor original(match.captured());
-            const auto color=Theme::color(original,auxiliary);
+            const int position=int(match.capturedStart());
+            const int brace=source.lastIndexOf('{',position);
+            const int declaration=qMax(brace,source.lastIndexOf(';',position))+1;
+            const auto property=source.mid(declaration,position-declaration).section(':',0,0).trimmed();
+            const auto selector=source.mid(source.lastIndexOf('}',brace)+1,brace-source.lastIndexOf('}',brace)-1);
+            const bool interactive=selector.contains("QPushButton") || selector.contains("QToolButton") || selector.contains(":hover") || selector.contains(":checked") || selector.contains(":selected") || selector.contains(":pressed") || selector.contains(":focus");
+            const bool control=interactive && (property.contains("background") || property.contains("border"));
+            const auto color=Theme::color(original,auxiliary,control);
             result+=source.mid(end,match.capturedStart()-end);
             result+=color.name(color.alpha()==255?QColor::HexRgb:QColor::HexArgb);end=int(match.capturedEnd());
         }
         result+=source.mid(end);return result;
     }
-    void apply(const QString& name) {
-        if(!Theme::set(name))return;
+    void apply(const QString& name,bool backgrounds=Theme::tintBackgrounds) {
+        if(!Theme::set(name,backgrounds))return;
         HeaderAppearance::notify();
         auto palette=QApplication::palette();palette.setColor(QPalette::Highlight,Theme::primary());
         palette.setColor(QPalette::Link,Theme::primary());palette.setColor(QPalette::LinkVisited,Theme::secondary());
@@ -43,7 +50,7 @@ public:
         }
         VectorIcons::refreshThemeIcons();
     }
-    void load(){apply(QSettings("PromptModifier2","PromptModifierApp").value("theme","Standard").toString());}
+    void load(){QSettings settings("PromptModifier2","PromptModifierApp");apply(settings.value("theme","Classic").toString(),settings.value("interface/theme_backgrounds",true).toBool());}
 protected:
     bool eventFilter(QObject* object,QEvent* event) override {
         if(!m_styling && (event->type()==QEvent::StyleChange || event->type()==QEvent::Polish || event->type()==QEvent::Show))
@@ -58,9 +65,12 @@ private:
         QScopedValueRollback<bool> styling(m_styling,true);
         const auto previous=widget->property("themeRenderedStyle");
         const auto raw=widget->styleSheet();
-        const auto source=previous.isValid() && raw==previous.toString()?widget->property("themeSourceStyle").toString():raw;
+        QString source=raw;
+        if(previous.isValid() && raw==previous.toString())source=widget->property("themeSourceStyle").toString();
+        else if(previous.isValid() && !previous.toString().isEmpty() && raw.startsWith(previous.toString()))
+            source=widget->property("themeSourceStyle").toString()+raw.mid(previous.toString().size());
         bool auxiliary=widget->property("themeAccentRole").toString()=="secondary";
-        if(auto* button=qobject_cast<QAbstractButton*>(widget))auxiliary|=VectorIcons::usesSecondaryAccent(button->icon());
+        // Secondary colours are explicit, never inferred from the action icon.
         auto themed=style(source,auxiliary);
         if(auxiliary && !Theme::standard())
             themed+=style(" QPushButton:hover,QToolButton:hover {background:#163e60;} QPushButton:pressed,QToolButton:pressed {background:#075e98;} QPushButton:checked,QToolButton:checked {background:#007dbd;}",true);

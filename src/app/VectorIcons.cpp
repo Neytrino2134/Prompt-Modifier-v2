@@ -10,15 +10,7 @@
 
 namespace UI {
 namespace {
-bool secondaryIcon(IconType type) {
-    switch(type) {
-    case IconType::Copy:case IconType::Save:case IconType::Folder:case IconType::ArchiveBox:
-    case IconType::Image:case IconType::Camera:case IconType::CropPen:case IconType::Stack:
-    case IconType::VideoPlay:case IconType::VideoCamera:case IconType::FilmReel:case IconType::Cube3D:
-    case IconType::HistoryClock:case IconType::QueueDrawerDoc:return true;
-    default:return false;
-    }
-}
+bool secondaryIcon(IconType) {return false;} // Ordinary UI actions share the primary accent.
 struct PixmapSource {IconType type;int size;QString color;};
 QHash<qint64,PixmapSource> labelSources;
 QHash<qint64,bool> iconRoles;

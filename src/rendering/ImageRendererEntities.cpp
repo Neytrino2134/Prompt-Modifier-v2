@@ -170,7 +170,7 @@ void ImageRenderer::drawQuad(const Canvas::Rect &bounds, ID3D11ShaderResourceVie
     // Update Quad constant buffer
     QuadBuffer qb = {};
     qb.borderColor = UI::Theme::gpu(borderColor);
-    qb.fillColor = UI::Theme::gpu(fillColor);
+    qb.fillColor = fillColor; // Image backplates already carry their resolved UI colour.
     qb.quadSize = DirectX::XMFLOAT2(bounds.width, bounds.height);
     qb.borderWidth = borderWidth;
     qb.padding[0] = Canvas::NodeVisualGeometry::frameRadius;

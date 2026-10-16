@@ -12,7 +12,7 @@ void paintTextInput(const NodePaintContext& context) {
     const auto& node = context.node;
     const auto* textController = context.textController;
     const Canvas::TextInputLayout layout(node);
-    auto button=[&](QRectF rect,int id){p.setPen(Qt::NoPen);p.setBrush(node.getHoveredEditorControl()==id?UI::Theme::color(29,77,101):UI::Theme::color(24,36,52));p.drawRoundedRect(rect,8,8);};
+    auto button=[&](QRectF rect,int id){p.setPen(Qt::NoPen);p.setBrush(UI::Theme::button(node.getHoveredEditorControl()==id?QColor(29,77,101):QColor(24,36,52)));p.drawRoundedRect(rect,8,8);};
     button(layout.library(),0);p.setFont(makeNodeFont(11,QFont::DemiBold));p.setPen(UI::Theme::color(222,238,255));
     p.drawText(layout.library().adjusted(14,0,-24,0),Qt::AlignLeft|Qt::AlignVCenter,"Prompt Library");
     p.setFont(makeNodeFont(9,QFont::DemiBold));p.setPen(UI::Theme::color(102,215,250));

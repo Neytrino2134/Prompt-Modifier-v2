@@ -4,6 +4,7 @@
 #include "NotificationPreferences.h"
 #include <QSignalBlocker>
 #include "SettingsControls.h"
+#include "FontSettingsList.h"
 #include <QListWidget>
 #include <QTabBar>
 #include "GlassAppearance.h"
@@ -97,6 +98,10 @@ QWidget *SettingsDialog::createAppearanceTab() {
     auto *visual = section("Visual Theme", "Choose the application color palette.", IconType::PalettePicker);
     m_themeCombo = combo("themeCombo", Theme::names());
     choices(visual, {}, m_themeCombo, IconType::PalettePicker, 4, true);
+    m_themeBackgroundCheck=new SwitchSetting("Изменять фон вместе с темой",w);
+    m_themeBackgroundCheck->setObjectName("themeBackgrounds");
+    m_themeBackgroundCheck->setToolTip("Изменять фон вместе с темой\nВыключено: фон окон, панелей и текстовых полей остаётся Classic; меняются только акценты.");
+    visual->addWidget(m_themeBackgroundCheck);
     auto *panels = section("Panels & Glass", "Choose the panel material and its shared visual effects.",
                            IconType::Cube3D);
     m_panelStyleCombo = new QComboBox(w);
@@ -151,13 +156,13 @@ QWidget *SettingsDialog::createAppearanceTab() {
     auto *fonts = section("Typography", "Choose text fonts and size independently from the panel controls.",
                           IconType::LetterT);
     m_fontFamilyCombo = combo("fontFamilyCombo", App::Application::getAvailableFontFamilies());
-    choices(fonts, "Interface font", m_fontFamilyCombo, IconType::LetterT);
+    m_fontFamilyCombo->hide();
+    m_fontStyleCombo=new QComboBox(w);m_fontStyleCombo->setObjectName("fontStyleCombo");m_fontStyleCombo->addItem("Regular");m_fontStyleCombo->hide();
+    fonts->addWidget(new FontSettingsList(m_fontFamilyCombo,m_fontStyleCombo,w));
     m_fontSizeCombo =
         combo("fontSizeCombo", {"9 pt (Compact)", "9.5 pt", "10 pt (Default)", "10.5 pt", "11 pt (Medium)",
                                 "12 pt (Large)", "13 pt", "14 pt (Extra Large)"});
-    choices(fonts, "Interface font size", m_fontSizeCombo, IconType::LetterT, 4);
-    m_titleFontCombo = combo("titleFontCombo", App::Application::getAvailableFontFamilies());
-    choices(fonts, "Title / logo font", m_titleFontCombo, IconType::LetterT);
+    auto* fontSizeRow=new QHBoxLayout; fontSizeRow->addWidget(new QLabel("Размер интерфейса",w));fontSizeRow->addWidget(m_fontSizeCombo,1);fonts->addLayout(fontSizeRow);
     layout->addStretch();
     auto *scroll = new QScrollArea;
     scroll->setObjectName("appearanceSettingsScroll");

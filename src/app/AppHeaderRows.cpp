@@ -52,7 +52,7 @@ void AppHeader::createRow1Titlebar() {
         QString("<span style=\"font-family:'%1'; color:#ffffff; font-size:16px; "
                 "font-weight:700;\">Prompt</span><span style=\"font-family:'%1'; color:#00d2ff; "
                 "font-size:16px; font-weight:700;\">Modifier</span> <span style=\"font-family:'%1'; "
-                "color:#38bdf8; font-size:13px; font-weight:600;\">2</span>")
+                "color:#38bdf8; font-size:16px; font-weight:700;\">2</span>")
             .arg(App::Application::getTitleFontFamily()));
     logoLayout->addWidget(m_logoLabel);
 

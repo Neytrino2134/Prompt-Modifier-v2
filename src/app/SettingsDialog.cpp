@@ -36,6 +36,7 @@ namespace UI {
 
 SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent) {
     setWindowTitle("Preferences & System Settings (Ctrl + K)");
+    setProperty("settingsHoverTooltips",true);setProperty("tooltipPlacement","Top");
     setWindowFlags(Qt::FramelessWindowHint | Qt::Dialog);
     setAttribute(Qt::WA_StyledBackground, true);
     resize(1280, 860);
@@ -44,6 +45,8 @@ SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent) {
     Design::applyDialog(this);
     loadSettings();
     connectLiveSettings();
+    for(auto* button:findChildren<QAbstractButton*>())if(button->toolTip().isEmpty())
+        button->setToolTip(Design::plainLabel(button->text()));
     new NotificationPreferences::Observer(this, [this] {
         const QSignalBlocker a(m_notificationsCheck), b(m_notificationDurationSlider);
         m_notificationsCheck->setChecked(NotificationPreferences::enabled());

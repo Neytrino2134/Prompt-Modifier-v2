@@ -24,6 +24,8 @@ public:
     static QString getMainFontFamily();
     static float getMainFontSize();
     static void setMainFontFamily(const QString& family, float pointSize = -1.0f);
+    static QString getMainFontStyle();
+    static void setMainFontStyle(const QString& style);
     static QString getTitleFontFamily();
     static void setTitleFontFamily(const QString& family);
     static QStringList getAvailableFontFamilies();

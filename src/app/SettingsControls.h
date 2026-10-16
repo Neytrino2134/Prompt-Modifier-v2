@@ -20,10 +20,11 @@ public:
     explicit SwitchSetting(const QString& text,QWidget* parent=nullptr):QCheckBox(text,parent) {
         setMinimumHeight(66);setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);setCursor(Qt::PointingHandCursor);
         setProperty("settingSwitch",true);
-        setAccessibleDescription(description());
+        setAccessibleDescription(description());setToolTip(text+"\n"+description());
     }
     QString description() const {
         const auto name=text().toLower();
+        if(name.contains("изменять фон"))return "Включено: фон темы. Выключено: фон Classic и только акценты темы.";
         if(name.contains("batch api"))return "Deferred processing up to 24 hours with reduced API cost.";
         if(name.contains("popup"))return "Show messages about actions, results and errors on the canvas.";
         if(name.contains("glow"))return "Highlight hovered nodes and bring them to the front.";

@@ -65,6 +65,7 @@ private:
 
     // Tab 2: Appearance & Typography
     QComboBox* m_themeCombo{nullptr};
+    QCheckBox* m_themeBackgroundCheck{nullptr};
     QCheckBox* m_glassShimmerCheck{nullptr};
     QCheckBox* m_glassBorderCheck{nullptr};
     QComboBox* m_glassBorderColorCombo{nullptr};
@@ -80,7 +81,7 @@ private:
     QCheckBox* m_hoverHighlightCheck{nullptr};
     QComboBox* m_fontFamilyCombo{nullptr};
     QComboBox* m_fontSizeCombo{nullptr};
-    QComboBox* m_titleFontCombo{nullptr};
+    QComboBox* m_fontStyleCombo{nullptr};
 
     // Tab 3: Autosave & Storage
     QSlider* m_autosaveSlider{nullptr};

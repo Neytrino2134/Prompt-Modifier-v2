@@ -74,7 +74,7 @@ void AppHeader::updateTitleFont() {
             QString("<span style=\"font-family:'%1'; color:#ffffff; font-size:16px; "
                     "font-weight:700;\">Prompt</span><span style=\"font-family:'%1'; color:#00d2ff; "
                     "font-size:16px; font-weight:700;\">Modifier</span> <span style=\"font-family:'%1'; "
-                    "color:#38bdf8; font-size:13px; font-weight:600;\">2</span>")
+                    "color:#38bdf8; font-size:16px; font-weight:700;\">2</span>")
                 .arg(App::Application::getTitleFontFamily()).replace("#00d2ff",Theme::primary().name()).replace("#38bdf8",Theme::standard()?QString("#38bdf8"):Theme::secondary().name()));
     }
 }
