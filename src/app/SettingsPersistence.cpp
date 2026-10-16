@@ -87,7 +87,7 @@ void SettingsDialog::loadSettings() {
         settings.value("interface/window_header_button_radius", 7).toInt());
     m_windowHeaderRadiusCombo->setCurrentIndex(headerRadiusIndex >= 0 ? headerRadiusIndex : 2);
     m_cursorSkinCombo->setCurrentIndex(settings.value("interface/cursor_skin", 0).toInt());
-    m_wireStyleCombo->setCurrentIndex(settings.value("interface/wire_style", 0).toInt());
+    m_wireStyleCombo->setCurrentIndex(settings.value("interface/wire_style", 1).toInt());
     m_defaultTextModelCombo->setCurrentText(
         settings.value("models/default_text", m_defaultTextModelCombo->currentText()).toString());
     m_defaultImageModelCombo->setCurrentText(Services::Models::normalize(
@@ -115,6 +115,7 @@ void SettingsDialog::loadSettings() {
     const QList<double> fieldSizes{8,9.5,10,11,12,14,16,18,24};
     m_nodeFieldFontSizeCombo->setCurrentIndex(qMax(0,int(fieldSizes.indexOf(fieldSize))));
     m_adaptiveNodeFieldFontCheck->setChecked(settings.value("interface/adaptive_node_field_font",false).toBool());
+    m_adaptiveNodeTitleFontCheck->setChecked(settings.value("interface/adaptive_node_title_font",true).toBool());
     QString curMain = App::Application::getMainFontFamily();
     int idx = m_fontFamilyCombo->findText(curMain);
     if (idx >= 0)
@@ -264,8 +265,9 @@ void SettingsDialog::saveSettings() {
     const QList<double> fieldSizes{8,9.5,10,11,12,14,16,18,24};
     store("interface/node_field_font_size",fieldSizes.value(m_nodeFieldFontSizeCombo->currentIndex(),9.5));
     store("interface/adaptive_node_field_font",m_adaptiveNodeFieldFontCheck->isChecked());
+    store("interface/adaptive_node_title_font",m_adaptiveNodeTitleFontCheck->isChecked());
     Canvas::NodePresentation::load();
-    for(auto* widget:QApplication::allWidgets())if(auto* canvas=qobject_cast<CanvasWidget*>(widget))canvas->refreshAllNodes();
+    for(auto* widget:QApplication::allWidgets())if(auto* canvas=qobject_cast<CanvasWidget*>(widget)){canvas->setWireStyle(m_wireStyleCombo->currentIndex());canvas->refreshAllNodes();}
     QString chosenFamily = m_fontFamilyCombo->currentText();
     float chosenSize = 10.0f;
     int sIdx = m_fontSizeCombo->currentIndex();

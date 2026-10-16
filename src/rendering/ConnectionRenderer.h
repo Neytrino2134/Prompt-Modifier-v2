@@ -36,7 +36,8 @@ public:
         float viewportHeight
     );
 
-    void setOrthogonal(bool orthogonal) { m_orthogonal = orthogonal; }
+    void setStyle(int style) { m_style=style; m_orthogonal=style==1; }
+    void setOrthogonal(bool orthogonal) { setStyle(orthogonal?1:0); }
     bool isOrthogonal() const { return m_orthogonal; }
 
 private:
@@ -62,6 +63,7 @@ private:
     ComPtr<ID3D11Buffer> m_curveVertexBuffer;
     static constexpr size_t MAX_CURVE_VERTICES = 256;
     bool m_orthogonal{true};
+    int m_style{1};
     bool m_initialized{false};
 };
 

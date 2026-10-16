@@ -264,7 +264,8 @@ void CanvasWidget::exportCanvasToImage(const QString &filePath) {
             float dist = std::abs(p3.x - p0.x) * 0.5f;
             QPainterPath path;
             path.moveTo(p0.x, p0.y);
-            path.cubicTo(p0.x + dist, p0.y, p3.x - dist, p3.y, p3.x, p3.y);
+            if(m_wireStyle==2)path.lineTo(p3.x,p3.y);
+            else path.cubicTo(p0.x + dist, p0.y, p3.x - dist, p3.y, p3.x, p3.y);
             p.setPen(QPen(QColor(0, 180, 255, 200), 3.0));
             p.setBrush(Qt::NoBrush);
             p.drawPath(path);

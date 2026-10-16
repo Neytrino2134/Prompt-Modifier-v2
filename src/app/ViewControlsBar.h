@@ -26,6 +26,7 @@ public:
     void setSnapToGrid(bool enabled);
     void setSmartGuides(bool enabled);
     void setOrthogonalWire(bool orthogonal);
+    void setWireStyle(int style);
     void setDollyZoomActive(bool active);
     bool isDollyZoomActive() const;
 
@@ -43,6 +44,7 @@ signals:
     void snapToGridToggled(bool enabled);
     void smartGuidesToggled(bool enabled);
     void wireStyleToggled(bool orthogonal);
+    void wireStyleChanged(int style);
     void saveProjectRequested();
     void loadProjectRequested();
     void clearCanvasRequested();
@@ -66,6 +68,7 @@ private:
     QPushButton* m_smartGuidesBtn{nullptr};
     QPushButton* m_splineWireBtn{nullptr};
     QPushButton* m_orthoWireBtn{nullptr};
+    QPushButton* m_straightWireBtn{nullptr};
     QPushButton* m_clearBtn{nullptr};
     QFrame* m_sep1{nullptr};
     QFrame* m_sep2{nullptr};

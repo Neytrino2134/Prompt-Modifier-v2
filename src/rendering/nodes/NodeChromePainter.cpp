@@ -32,7 +32,7 @@ void paintHeader(const NodePaintContext& context) {
     if(Canvas::NodePresentation::simple()) {
         auto& p=context.painter;p.save();
         p.fillRect(QRectF(0,0,context.width,context.headerHeight),UI::Theme::color(26,40,57));
-        auto font=makeNodeFont(std::min(15.f*Canvas::NodePresentation::compensation(),context.headerHeight*.42f),QFont::Bold);
+        auto font=makeNodeFont(std::min(15.f*Canvas::NodePresentation::titleScale(),context.headerHeight*.42f),QFont::Bold);
         p.setFont(font);p.setPen(UI::Theme::color(235,241,250));
         const QRectF title(16,0,std::max(0.f,context.width-32),context.headerHeight);
         p.drawText(title,Qt::AlignVCenter|Qt::AlignLeft, UI::I18n::text(p.fontMetrics().elidedText(UI::I18n::text(QString::fromStdString(context.node.getTitle())),Qt::ElideRight,int(title.width()))));
@@ -75,7 +75,7 @@ void paintHeader(const NodePaintContext& context) {
     }
     QRectF titleRect=layout.title();
     if(node.getKind()==Canvas::NodeKind::ImageEditor && layout.hasStatusPills())titleRect.setWidth(std::min(140.,layout.statusPill(0).left()-titleRect.left()-8));
-    p.setFont(makeNodeFont(10.5f,QFont::DemiBold));p.setPen(UI::Theme::color(235,241,250));
+    p.setFont(makeNodeFont(std::min(10.5f*Canvas::NodePresentation::titleScale(),float(titleRect.height()*.65)),QFont::DemiBold));p.setPen(UI::Theme::color(235,241,250));
     p.drawText(titleRect,Qt::AlignVCenter|Qt::AlignLeft, UI::I18n::text(p.fontMetrics().elidedText(UI::I18n::text(QString::fromStdString(node.getTitle())),Qt::ElideRight,int(titleRect.width()))));
     // Header Status Pills for ImageEditor
     if (node.getKind() == Canvas::NodeKind::ImageEditor && layout.hasStatusPills()) {

@@ -27,7 +27,9 @@ std::shared_ptr<Canvas::ConnectionEntity> CanvasWidget::hitTestConnection(const 
             continue;
 
         float d = hitThreshold + 1.0f;
-        if (m_orthogonalWires) {
+        if (m_wireStyle==2) {
+            d=distanceToSegment(worldPos,p0,p3);
+        } else if (m_orthogonalWires) {
             std::vector<Canvas::Point2D> pts;
             pts.push_back(p0);
             const float margin = 24.0f;

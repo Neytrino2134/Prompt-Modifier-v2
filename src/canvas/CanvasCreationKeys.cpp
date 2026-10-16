@@ -19,8 +19,8 @@ bool CanvasWidget::handleCreationKeys(QKeyEvent *event, int key, const Canvas::P
             return true;
         }
         if (key == Qt::Key_E) {
-            setOrthogonalWires(!m_orthogonalWires);
-            emit statusMessageChanged(m_orthogonalWires ? "Wire Style: Orthogonal (Shift+E)"
+            setWireStyle((m_wireStyle+1)%3);
+            emit statusMessageChanged(m_wireStyle==2 ? "Wire Style: Straight (Shift+E)" : m_orthogonalWires ? "Wire Style: Orthogonal (Shift+E)"
                                                         : "Wire Style: Spaghetti (Shift+E)");
             return true;
         }

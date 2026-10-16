@@ -51,6 +51,7 @@ enum class IconType {
     Crosshair,
     SplineWire,
     OrthogonalWire,
+    StraightWire,
     Trash,
     Minus,
     Plus,

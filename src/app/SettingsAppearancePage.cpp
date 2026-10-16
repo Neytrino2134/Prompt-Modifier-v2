@@ -167,6 +167,9 @@ QWidget *SettingsDialog::createAppearanceTab() {
     auto* fieldSizeRow=new QHBoxLayout;fieldSizeRow->addWidget(new QLabel("Текст в полях нод",w));fieldSizeRow->addWidget(m_nodeFieldFontSizeCombo,1);fonts->addLayout(fieldSizeRow);
     m_adaptiveNodeFieldFontCheck=new SwitchSetting("Адаптивный шрифт полей при отдалении холста",w);
     m_adaptiveNodeFieldFontCheck->setObjectName("adaptiveNodeFieldFont");fonts->addWidget(m_adaptiveNodeFieldFontCheck);
+    m_adaptiveNodeTitleFontCheck=new SwitchSetting("Adaptive node title font when zooming out",w);
+    m_adaptiveNodeTitleFontCheck->setObjectName("adaptiveNodeTitleFont");
+    fonts->addWidget(m_adaptiveNodeTitleFontCheck);
     layout->addStretch();
     auto *scroll = new QScrollArea;
     scroll->setObjectName("appearanceSettingsScroll");

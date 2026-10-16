@@ -159,7 +159,11 @@ void ConnectionRenderer::drawBezierRibbon(
     Canvas::Point2D p1{p0.x + handleOffset, p0.y};
     Canvas::Point2D p2{p3.x - handleOffset, p3.y};
 
-    int numPoints = std::clamp(segments, 8, 48);
+    if(m_style==2) {
+        p1={p0.x+(p3.x-p0.x)/3.f,p0.y+(p3.y-p0.y)/3.f};
+        p2={p0.x+2.f*(p3.x-p0.x)/3.f,p0.y+2.f*(p3.y-p0.y)/3.f};
+    }
+    int numPoints = m_style==2?1:std::clamp(segments, 8, 48);
     std::vector<Canvas::Point2D> curvePoints(numPoints + 1);
 
     for (int i = 0; i <= numPoints; ++i) {

@@ -95,6 +95,8 @@ class CanvasWidget : public QWidget {
     void setSmartGuidesEnabled(bool enabled);
     bool isSmartGuidesEnabled() const { return m_smartGuidesEnabled; }
     void setOrthogonalWires(bool orthogonal);
+    void setWireStyle(int style);
+    int wireStyle() const { return m_wireStyle; }
     bool isOrthogonalWires() const { return m_orthogonalWires; }
 
     void setGlassOverlays(const std::vector<Rendering::GlassOverlay> &overlays) {
@@ -164,6 +166,7 @@ class CanvasWidget : public QWidget {
     void snapToGridToggled(bool enabled);
     void smartGuidesToggled(bool enabled);
     void wireStyleToggled(bool orthogonal);
+    void wireStyleChanged(int style);
     void quickSearchRequested(const QPoint &screenPos, const Canvas::Point2D &worldPos);
 
   protected:
@@ -404,6 +407,7 @@ class CanvasWidget : public QWidget {
     bool m_snapToGrid{false};
     bool m_smartGuidesEnabled{false};
     bool m_orthogonalWires{true};
+    int m_wireStyle{1};
     std::vector<Rendering::SmartGuide> m_activeSmartGuides;
     bool m_captureGpuFrameRequested = false;
     QImage m_capturedGpuFrame;

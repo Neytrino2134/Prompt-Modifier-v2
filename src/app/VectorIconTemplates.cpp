@@ -343,6 +343,9 @@ QString VectorIcons::getSvgTemplate(IconType type) {
             <path d="M4 19 C9 19 8 5 12 5 C16 5 15 19 20 19" stroke="COLOR" stroke-width="2.2" stroke-linecap="round"/>
         </svg>)";
 
+    case IconType::StraightWire:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 18 L20 6" stroke="COLOR" stroke-width="2.2" stroke-linecap="round"/></svg>)";
+
     case IconType::OrthogonalWire:
         // Stepped Orthogonal line
         return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">

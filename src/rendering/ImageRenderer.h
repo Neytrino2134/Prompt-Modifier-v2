@@ -85,6 +85,7 @@ public:
     NodeUiRenderer& getNodeUiRenderer() { return m_nodeUiRenderer; }
 
     void setWireStyleOrthogonal(bool orthogonal) { if (m_connectionRenderer) m_connectionRenderer->setOrthogonal(orthogonal); }
+    void setWireStyle(int style) { if(m_connectionRenderer)m_connectionRenderer->setStyle(style); }
     bool isWireStyleOrthogonal() const { return m_connectionRenderer ? m_connectionRenderer->isOrthogonal() : false; }
 
 private:

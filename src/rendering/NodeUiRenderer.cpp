@@ -91,7 +91,7 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
     mix(size_t(Canvas::NodePresentation::revision));
     mix(size_t(qHash(QGuiApplication::font().key())));
     mix(Canvas::NodePresentation::simple());
-    if(Canvas::NodePresentation::simple() || Canvas::NodePresentation::adaptiveFields)
+    if(Canvas::NodePresentation::simple() || Canvas::NodePresentation::adaptiveFields || Canvas::NodePresentation::adaptiveTitles)
         mix(std::hash<float>{}(std::min(1.f,Canvas::NodePresentation::zoom)));
     mix(std::hash<int>{}(w));
     mix(std::hash<int>{}(h));

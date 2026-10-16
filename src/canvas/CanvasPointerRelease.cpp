@@ -144,7 +144,9 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
             Canvas::Point2D p3 = toNode->getPortWorldPosition(conn->getToPortId());
 
             bool hit = false;
-            if (m_orthogonalWires) {
+            if (m_wireStyle==2) {
+                hit=lineSegmentsIntersect(startWorld,endWorld,p0,p3);
+            } else if (m_orthogonalWires) {
                 std::vector<Canvas::Point2D> pts;
                 pts.push_back(p0);
                 const float margin = 24.0f;

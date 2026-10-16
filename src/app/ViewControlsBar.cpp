@@ -224,11 +224,20 @@ void ViewControlsBar::setupUi() {
     m_wireGroup->addButton(m_orthoWireBtn);
 
     connect(m_splineWireBtn, &QPushButton::clicked, this, [this]() {
-        emit wireStyleToggled(false);
+        emit wireStyleChanged(0);
     });
     connect(m_orthoWireBtn, &QPushButton::clicked, this, [this]() {
-        emit wireStyleToggled(true);
+        emit wireStyleChanged(1);
     });
+
+    m_straightWireBtn=new QPushButton(m_contentWidget);
+    m_straightWireBtn->setIcon(VectorIcons::get(IconType::StraightWire,14,"#cbd5e1","#ffffff","#38bdf8"));
+    m_straightWireBtn->setIconSize(QSize(14,14));
+    m_straightWireBtn->setToolTip("Straight Lines (Shift+E)");
+    m_straightWireBtn->setCheckable(true);
+    m_straightWireBtn->setCursor(Qt::PointingHandCursor);
+    m_wireGroup->addButton(m_straightWireBtn);
+    connect(m_straightWireBtn,&QPushButton::clicked,this,[this]{emit wireStyleChanged(2);});
 
     // Separator 2 (Dark subtle line)
     m_sep2 = new QFrame(m_contentWidget);
@@ -318,6 +327,7 @@ void ViewControlsBar::rebuildLayout() {
         contentLayout->addWidget(m_smartGuidesBtn);
         contentLayout->addWidget(m_splineWireBtn);
         contentLayout->addWidget(m_orthoWireBtn);
+        contentLayout->addWidget(m_straightWireBtn);
         contentLayout->addWidget(m_sep2);
         contentLayout->addWidget(m_clearBtn);
 
@@ -373,6 +383,7 @@ void ViewControlsBar::rebuildLayout() {
         contentLayout->addWidget(m_smartGuidesBtn);
         contentLayout->addWidget(m_splineWireBtn);
         contentLayout->addWidget(m_orthoWireBtn);
+        contentLayout->addWidget(m_straightWireBtn);
         contentLayout->addWidget(m_sep2);
         contentLayout->addWidget(m_clearBtn);
 
@@ -403,6 +414,11 @@ void ViewControlsBar::setSmartGuides(bool enabled) {
         const QSignalBlocker blocker(m_smartGuidesBtn);
         m_smartGuidesBtn->setChecked(enabled);
     }
+}
+
+void ViewControlsBar::setWireStyle(int style) {
+    if(style==2)m_straightWireBtn->setChecked(true);
+    else setOrthogonalWire(style==1);
 }
 
 void ViewControlsBar::setOrthogonalWire(bool orthogonal) {

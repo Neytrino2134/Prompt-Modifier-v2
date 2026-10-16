@@ -30,6 +30,8 @@ CanvasWidget::CanvasWidget(QWidget *parent) : QWidget(parent) {
         emit historyAvailabilityChanged(m_commandHistory.canUndo(), m_commandHistory.canRedo());
     });
     setAcceptDrops(true);
+    m_wireStyle=std::clamp(QSettings("PromptModifier2","PromptModifierApp").value("interface/wire_style",1).toInt(),0,2);
+    m_orthogonalWires=m_wireStyle==1;
     setMouseTracking(true);
 
     connect(&m_textController, &Canvas::CanvasTextController::redrawNeeded, this, [this]() { update(); });
@@ -151,7 +153,7 @@ void CanvasWidget::initDirect3D() {
     m_imageRenderer->getNodeUiRenderer().setPreviewRequestHandler([this](const auto& path,const auto& key,int size,bool oriented) {
         m_imageLoader.queuePreview(path,key,size,oriented);
     });
-    m_imageRenderer->setWireStyleOrthogonal(m_orthogonalWires);
+    m_imageRenderer->setWireStyle(m_wireStyle);
 
     m_frameTimer.restart();
     m_presentedFrames.reset(0);
@@ -214,13 +216,17 @@ void CanvasWidget::setSmartGuidesEnabled(bool enabled) {
 }
 
 void CanvasWidget::setOrthogonalWires(bool orthogonal) {
-    if (m_orthogonalWires != orthogonal) {
-        m_orthogonalWires = orthogonal;
-        if (m_imageRenderer) {
-            m_imageRenderer->setWireStyleOrthogonal(m_orthogonalWires);
-        }
-        emit wireStyleToggled(m_orthogonalWires);
-    }
+    setWireStyle(orthogonal?1:0);
+}
+void CanvasWidget::setWireStyle(int style) {
+    style=std::clamp(style,0,2);
+    if(m_wireStyle==style)return;
+    m_wireStyle=style;m_orthogonalWires=style==1;
+    QSettings("PromptModifier2","PromptModifierApp").setValue("interface/wire_style",style);
+    if(m_imageRenderer)m_imageRenderer->setWireStyle(style);
+    emit wireStyleChanged(style);
+    emit wireStyleToggled(m_orthogonalWires);
+    update();
 }
 
 void CanvasWidget::onRenderTick() {

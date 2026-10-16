@@ -118,15 +118,16 @@ void MainWindow::setupCanvasToolPanels() { // 1. Left Tools Panel (Floating on l
             &UI::CanvasWidget::setSnapToGrid);
     connect(m_viewControlsBar, &UI::ViewControlsBar::smartGuidesToggled, m_canvasWidget,
             &UI::CanvasWidget::setSmartGuidesEnabled);
-    connect(m_viewControlsBar, &UI::ViewControlsBar::wireStyleToggled, m_canvasWidget,
-            &UI::CanvasWidget::setOrthogonalWires);
+    connect(m_viewControlsBar, &UI::ViewControlsBar::wireStyleChanged, m_canvasWidget,
+            &UI::CanvasWidget::setWireStyle);
 
     connect(m_canvasWidget, &UI::CanvasWidget::snapToGridToggled, m_viewControlsBar,
             &UI::ViewControlsBar::setSnapToGrid);
     connect(m_canvasWidget, &UI::CanvasWidget::smartGuidesToggled, m_viewControlsBar,
             &UI::ViewControlsBar::setSmartGuides);
-    connect(m_canvasWidget, &UI::CanvasWidget::wireStyleToggled, m_viewControlsBar,
-            &UI::ViewControlsBar::setOrthogonalWire);
+    connect(m_canvasWidget, &UI::CanvasWidget::wireStyleChanged, m_viewControlsBar,
+            &UI::ViewControlsBar::setWireStyle);
+    m_viewControlsBar->setWireStyle(m_canvasWidget->wireStyle());
     connect(m_canvasWidget, &UI::CanvasWidget::zoomChanged, this, [this](float z) {
         m_viewControlsBar->updateZoom(z);
         m_zoomLabel->setText(QString("Zoom: %1%").arg(static_cast<int>(std::round(z * 100.0f))));
