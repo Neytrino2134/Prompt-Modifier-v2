@@ -5,6 +5,9 @@
 #include <QString>
 #include <QStringList>
 #include <memory>
+#include <QPointer>
+#include <QElapsedTimer>
+#include <QPoint>
 #include "MainWindow.h"
 
 namespace App {
@@ -41,6 +44,9 @@ private:
     void loadApplicationFonts();
 
     std::unique_ptr<MainWindow> m_mainWindow;
+    QPointer<QWidget> m_nativeDoubleClickTarget;
+    QElapsedTimer m_nativeDoubleClickClock;
+    QPoint m_nativeDoubleClickPosition;
 };
 
 } // namespace App

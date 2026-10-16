@@ -38,6 +38,7 @@ bool CanvasTextController::handleMousePress(CanvasScene &scene, EntityId clicked
     }
 
     // Already editing this field -> move cursor and setup selection
+    m_session->selectionUnit=0;
     QPointF innerPoint =
         nodeLocalPos - m_session->spec.innerRect().topLeft() + QPointF(0, m_session->scrollY);
     int pos = m_session->doc.hitTest(innerPoint);
@@ -65,8 +66,15 @@ bool CanvasTextController::handleMouseMove(const QPointF &nodeLocalPos, Qt::Mous
         nodeLocalPos - m_session->spec.innerRect().topLeft() + QPointF(0, m_session->scrollY);
     int pos = m_session->doc.hitTest(innerPoint);
 
-    if (pos != m_session->cursorPosition) {
-        m_session->cursorPosition = pos;
+    int anchor=m_session->anchorPosition;
+    if(m_session->selectionUnit) {
+        QTextCursor cursor(m_session->doc.getDocument());cursor.setPosition(pos);
+        cursor.select(m_session->selectionUnit==1?QTextCursor::WordUnderCursor:QTextCursor::BlockUnderCursor);
+        if(pos<m_session->selectionStart){anchor=m_session->selectionEnd;pos=cursor.selectionStart();}
+        else {anchor=m_session->selectionStart;pos=std::max(m_session->selectionEnd,cursor.selectionEnd());}
+    }
+    if (pos != m_session->cursorPosition || anchor!=m_session->anchorPosition) {
+        m_session->cursorPosition = pos;m_session->anchorPosition=anchor;
         m_session->caretVisible = true;
         ensureCursorVisible();
         emit redrawNeeded();
@@ -97,6 +105,9 @@ bool CanvasTextController::handleMouseDoubleClick(const QPointF &nodeLocalPos) {
     QTextCursor cur(doc);
     cur.setPosition(pos);
     cur.select(QTextCursor::WordUnderCursor);
+    m_session->selectionUnit=1;
+    m_session->selectionStart=cur.selectionStart();m_session->selectionEnd=cur.selectionEnd();
+    m_session->isSelecting=true;
 
     m_session->anchorPosition = cur.anchor();
     m_session->cursorPosition = cur.position();
@@ -120,6 +131,9 @@ bool CanvasTextController::handleMouseTripleClick(const QPointF &nodeLocalPos) {
     QTextCursor cur(doc);
     cur.setPosition(pos);
     cur.select(QTextCursor::BlockUnderCursor);
+    m_session->selectionUnit=2;
+    m_session->selectionStart=cur.selectionStart();m_session->selectionEnd=cur.selectionEnd();
+    m_session->isSelecting=true;
 
     m_session->anchorPosition = cur.anchor();
     m_session->cursorPosition = cur.position();

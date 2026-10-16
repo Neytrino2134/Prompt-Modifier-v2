@@ -109,7 +109,7 @@ class MainWindow : public QMainWindow {
     bool verifyNativeGlass(QString *error);
     bool verifyNativeTextInput(QString *error);
     bool saveSession();
-    bool restoreSession();
+    bool restoreSession(bool restoreWindowGeometry = true);
     QString m_sessionPath, m_sessionError;
     std::unique_ptr<QTemporaryDir> m_testSessionDirectory;
     bool m_sessionWritable{true};

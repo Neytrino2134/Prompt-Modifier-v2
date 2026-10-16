@@ -444,6 +444,10 @@ class CanvasWidget : public QWidget {
     bool m_glassTestDragging{false};
 
     bool m_d3dInitialized{false};
+    QElapsedTimer m_textDoubleClickClock;
+    QPoint m_textDoubleClickPosition;
+    Canvas::EntityId m_textDoubleClickNode{0};
+    std::string m_textDoubleClickField;
 };
 
 } // namespace UI

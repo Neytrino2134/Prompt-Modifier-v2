@@ -23,6 +23,21 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
                                                       static_cast<float>(event->pos().y()), w, h);
 
     // If in-node text editing is active and user clicked outside the active field, finish editing
+    if(event->button()==Qt::LeftButton && m_textDoubleClickClock.isValid()) {
+        const bool nearby=m_textDoubleClickClock.elapsed()<=QApplication::doubleClickInterval() &&
+            (event->pos()-m_textDoubleClickPosition).manhattanLength()<=QApplication::startDragDistance();
+        m_textDoubleClickClock.invalidate();
+        if(nearby) {
+            auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(worldPos.x,worldPos.y));
+            if(node&&node->getId()==m_textDoubleClickNode) {
+                const QPointF local(worldPos.x-node->getBounds().x,worldPos.y-node->getBounds().y);
+                const auto field=Canvas::NodeLayout::hitTestTextField(*node,local);
+                if(field&&field->fieldKey==m_textDoubleClickField&&m_textController.isFieldActive(node->getId(),field->fieldKey)) {
+                    m_textController.handleMouseTripleClick(local);update();event->accept();return;
+                }
+            }
+        }
+    }
     if (m_textController.isActive()) {
         bool clickOnActiveField = false;
         auto hitEntity = m_scene.hitTest(worldPos.x, worldPos.y);

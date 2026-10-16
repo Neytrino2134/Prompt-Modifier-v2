@@ -97,6 +97,12 @@ void NodeEntity::updatePortLayout() {
         for(auto& p:m_outputPorts)p.localPos={right,p.dataType==PortDataType::Image?imageY:textY};
         return;
     }
+    if(m_kind==NodeKind::Note) {
+        const float center=headerHeight+(m_bounds.height-headerHeight)*.5f;
+        for(auto& port:m_inputPorts)port.localPos={left,center};
+        for(auto& port:m_outputPorts)port.localPos={right,center+(port.dataType==PortDataType::Image?-18.f:18.f)};
+        return;
+    }
     if(m_kind==NodeKind::TextInput) {
         const float textY=float(TextInputLayout(*this).field().center().y());
         for(auto& p:m_inputPorts)p.localPos={left,textY};

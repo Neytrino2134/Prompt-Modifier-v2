@@ -46,6 +46,8 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                         startInNodeTextEdit(node, hitField->fieldKey, QPointF(localX, localY));
                     }
                     m_textController.handleMouseDoubleClick(QPointF(localX, localY));
+                    m_textDoubleClickClock.start();m_textDoubleClickPosition=event->pos();
+                    m_textDoubleClickNode=node->getId();m_textDoubleClickField=hitField->fieldKey;
                     return;
                 }
 

@@ -14,6 +14,10 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QScreen>
+#include <QLineEdit>
+#include <QTextEdit>
+#include <QPlainTextEdit>
+#include <QMouseEvent>
 #include <algorithm>
 #include <iostream>
 
@@ -274,6 +278,29 @@ void Application::showStartupWelcome() {
 }
 
 bool Application::notify(QObject* receiver,QEvent* event) {
+    if(event->type()==QEvent::MouseButtonPress || event->type()==QEvent::MouseButtonDblClick) {
+        const auto* mouse=static_cast<QMouseEvent*>(event);
+        if(mouse->button()==Qt::LeftButton) {
+            QWidget* editor=qobject_cast<QWidget*>(receiver);
+            while(editor&&!qobject_cast<QLineEdit*>(editor)&&!qobject_cast<QTextEdit*>(editor)&&!qobject_cast<QPlainTextEdit*>(editor))editor=editor->parentWidget();
+            if(event->type()==QEvent::MouseButtonDblClick&&editor) {
+                m_nativeDoubleClickTarget=editor;m_nativeDoubleClickPosition=mouse->globalPosition().toPoint();m_nativeDoubleClickClock.start();
+            } else if(m_nativeDoubleClickClock.isValid()) {
+                const bool triple=editor&&m_nativeDoubleClickTarget==editor&&m_nativeDoubleClickClock.elapsed()<=doubleClickInterval()&&
+                    (mouse->globalPosition().toPoint()-m_nativeDoubleClickPosition).manhattanLength()<=startDragDistance();
+                m_nativeDoubleClickClock.invalidate();
+                if(triple) {
+                    if(auto* line=qobject_cast<QLineEdit*>(editor))line->selectAll();
+                    else if(auto* text=qobject_cast<QTextEdit*>(editor)) {
+                        auto cursor=text->cursorForPosition(text->viewport()->mapFromGlobal(mouse->globalPosition().toPoint()));cursor.select(QTextCursor::BlockUnderCursor);text->setTextCursor(cursor);
+                    } else if(auto* text=qobject_cast<QPlainTextEdit*>(editor)) {
+                        auto cursor=text->cursorForPosition(text->viewport()->mapFromGlobal(mouse->globalPosition().toPoint()));cursor.select(QTextCursor::BlockUnderCursor);text->setTextCursor(cursor);
+                    }
+                    event->accept();return true;
+                }
+            }
+        }
+    }
     using namespace Debug::IdleCpu;
     if(QThread::currentThread()!=thread()||!active)return QApplication::notify(receiver,event);
     switch(event->type()) {

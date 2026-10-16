@@ -98,7 +98,7 @@ void MainWindow::onAutosaveTick() {
     }
 }
 
-bool MainWindow::restoreSession() {
+bool MainWindow::restoreSession(bool restoreWindowGeometry) {
     QFile file(m_sessionPath);
     if (!file.exists())
         return false;
@@ -124,7 +124,7 @@ bool MainWindow::restoreSession() {
     m_projectPath = session["projectPath"].toString();
     m_tabCounter = std::max(int(m_tabStates.size()) + 1, session["tabCounter"].toInt(2));
     const auto geometry = QByteArray::fromBase64(session["windowGeometry"].toString().toLatin1());
-    if (!geometry.isEmpty())
+    if (restoreWindowGeometry && !geometry.isEmpty())
         restoreGeometry(geometry);
     m_appHeader->showToast("Previous workspace restored", "success");
     return true;
@@ -137,7 +137,8 @@ bool MainWindow::hasPreviousSession() const {
 
 bool MainWindow::resumePreviousSession() {
     m_startupDecisionPending = false;
-    return restoreSession();
+    // The welcome screen already owns the user's chosen window size/state.
+    return restoreSession(false);
 }
 
 void MainWindow::startNewWorkspace() {

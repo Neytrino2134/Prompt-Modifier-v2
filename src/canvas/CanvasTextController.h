@@ -24,6 +24,8 @@ struct ActiveTextSession {
     bool caretVisible{true};
     float scrollY{0.0f};
     bool isSelecting{false};
+    int selectionUnit{0}; // 0: character, 1: word, 2: paragraph
+    int selectionStart{0}, selectionEnd{0};
     QString preeditText;
     std::weak_ptr<int> sceneLifetime;
     std::weak_ptr<NodeEntity> node;
