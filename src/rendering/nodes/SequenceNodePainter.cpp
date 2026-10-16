@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "services/PreviewImageCache.h"
 #include "NodePainters.h"
@@ -34,7 +35,7 @@ void paintPromptSequenceEditor(const NodePaintContext &context) {
     p.drawRoundedRect(modelPill, 4.0, 4.0);
     p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
     p.setPen(UI::Theme::color(168, 85, 247));
-    p.drawText(modelPill, Qt::AlignCenter, state.model == "pro" ? "⭐ Pro" : "⚡ Flash");
+    p.drawText(modelPill, Qt::AlignCenter, UI::I18n::text(state.model == "pro" ? "⭐ Pro" : "⚡ Flash"));
 
     // Add Scene pill
     QRectF addScenePill(totalW - padX - 86.0f, topBarY, 86.0f, topBarH);
@@ -42,7 +43,7 @@ void paintPromptSequenceEditor(const NodePaintContext &context) {
     p.setPen(QPen(UI::Theme::color(168, 85, 247, 180), 1.0));
     p.drawRoundedRect(addScenePill, 4.0, 4.0);
     p.setPen(UI::Theme::color(226, 232, 240));
-    p.drawText(addScenePill, Qt::AlignCenter, "+ Add Scene");
+    p.drawText(addScenePill, Qt::AlignCenter, UI::I18n::text("+ Add Scene"));
     p.restore();
 
     // 2. Instructions text field
@@ -79,7 +80,7 @@ void paintPromptSequenceEditor(const NodePaintContext &context) {
         p.drawRoundedRect(badgeRect, 3.0, 3.0);
         p.setFont(makeNodeFont(7.5f, QFont::Bold));
         p.setPen(UI::Theme::color(216, 180, 254));
-        p.drawText(badgeRect, Qt::AlignCenter, QString("S%1").arg(item.sceneNumber));
+        p.drawText(badgeRect, Qt::AlignCenter, UI::I18n::text(QString("S%1").arg(item.sceneNumber)));
 
         // Prompt preview text
         QRectF textR(badgeRect.right() + 6.0f, rowRect.top(), rowRect.width() - 48.0f, rowH);
@@ -109,7 +110,7 @@ void paintPromptSequenceEditor(const NodePaintContext &context) {
     p.drawRoundedRect(modifyBtn, 5.0, 5.0);
     p.setFont(makeNodeFont(8.5f, QFont::Bold));
     p.setPen(Qt::white);
-    p.drawText(modifyBtn, Qt::AlignCenter, state.isModifying ? "⏳ Modifying..." : "✨ Modify Sequence");
+    p.drawText(modifyBtn, Qt::AlignCenter, UI::I18n::text(state.isModifying ? "⏳ Modifying..." : "✨ Modify Sequence"));
 
     QRectF copyBtn(totalW - padX - 78.0f, btnY, 78.0f, btnH);
     p.setBrush(UI::Theme::color(30, 41, 59));
@@ -117,7 +118,7 @@ void paintPromptSequenceEditor(const NodePaintContext &context) {
     p.drawRoundedRect(copyBtn, 5.0, 5.0);
     p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
     p.setPen(UI::Theme::color(226, 232, 240));
-    p.drawText(copyBtn, Qt::AlignCenter, "📋 Copy");
+    p.drawText(copyBtn, Qt::AlignCenter, UI::I18n::text("📋 Copy"));
     p.restore();
 }
 
@@ -165,7 +166,7 @@ void paintImageSequenceGenerator(const NodePaintContext &context) {
         p.setPen(UI::Theme::color(100, 116, 139));
         QString msg = state.frames.empty() ? "No frames configured"
                                            : QString("Frame %1: No image rendered yet").arg(curIdx + 1);
-        p.drawText(imgBox, Qt::AlignCenter, msg);
+        p.drawText(imgBox, Qt::AlignCenter, UI::I18n::text(msg));
     }
 
     // Frame badge at top-left of image box
@@ -176,8 +177,7 @@ void paintImageSequenceGenerator(const NodePaintContext &context) {
         p.drawRoundedRect(badgeRect, 3.0, 3.0);
         p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
         p.setPen(UI::Theme::color(254, 205, 211));
-        p.drawText(badgeRect, Qt::AlignCenter,
-                   QString("🎬 Frame %1 / %2").arg(curIdx + 1).arg(state.frames.size()));
+        p.drawText(badgeRect, Qt::AlignCenter, UI::I18n::text(QString("🎬 Frame %1 / %2").arg(curIdx + 1).arg(state.frames.size())));
     }
     p.restore();
 
@@ -204,7 +204,7 @@ void paintImageSequenceGenerator(const NodePaintContext &context) {
         p.drawRoundedRect(chip, 3.0, 3.0);
         p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
         p.setPen(isSel ? Qt::white : UI::Theme::color(203, 213, 225));
-        p.drawText(chip, Qt::AlignCenter, QString::number(i + 1));
+        p.drawText(chip, Qt::AlignCenter, UI::I18n::text(QString::number(i + 1)));
     }
     p.restore();
 
@@ -225,7 +225,7 @@ void paintImageSequenceGenerator(const NodePaintContext &context) {
     p.drawRoundedRect(genBtn, 5.0, 5.0);
     p.setFont(makeNodeFont(8.5f, QFont::Bold));
     p.setPen(Qt::white);
-    p.drawText(genBtn, Qt::AlignCenter, state.isGenerating ? "⏳ Generating..." : "▶️ Generate Sequence");
+    p.drawText(genBtn, Qt::AlignCenter, UI::I18n::text(state.isGenerating ? "⏳ Generating..." : "▶️ Generate Sequence"));
 
     QRectF clearBtn(totalW - padX - 78.0f, bottomY, 78.0f, btnH);
     p.setBrush(UI::Theme::color(30, 41, 59));
@@ -233,7 +233,7 @@ void paintImageSequenceGenerator(const NodePaintContext &context) {
     p.drawRoundedRect(clearBtn, 5.0, 5.0);
     p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
     p.setPen(UI::Theme::color(226, 232, 240));
-    p.drawText(clearBtn, Qt::AlignCenter, "🗑️ Clear");
+    p.drawText(clearBtn, Qt::AlignCenter, UI::I18n::text("🗑️ Clear"));
     p.restore();
 }
 

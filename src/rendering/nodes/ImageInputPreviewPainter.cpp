@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "ImageInputPaintSupport.h"
 #include "canvas/ImageInputPreviewGeometry.h"
@@ -45,13 +46,13 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
         p.setPen(UI::Theme::color(226, 232, 240));
         p.drawText(
             QRectF(dropZone.left(), phIconY + 18.0f * layout.scale, dropZone.width(), 20.0f * layout.scale),
-            Qt::AlignCenter, "Drop image here");
+            Qt::AlignCenter, UI::I18n::text("Drop image here"));
 
         p.setFont(makeNodeFont(7.5f * layout.scale, QFont::Normal));
         p.setPen(UI::Theme::color(148, 163, 184));
         p.drawText(
             QRectF(dropZone.left(), phIconY + 36.0f * layout.scale, dropZone.width(), 16.0f * layout.scale),
-            Qt::AlignCenter, "or click to browse");
+            Qt::AlignCenter, UI::I18n::text("or click to browse"));
 
         // Prominent Blue Browse Button
         QRectF browseBtn = layout.browseButton();
@@ -60,13 +61,13 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
         p.drawRoundedRect(browseBtn, 6.0, 6.0);
         p.setFont(makeNodeFont(8.5f * layout.scale, QFont::Bold));
         p.setPen(UI::Theme::color(255, 255, 255));
-        p.drawText(browseBtn, Qt::AlignCenter, "+ Add images");
+        p.drawText(browseBtn, Qt::AlignCenter, UI::I18n::text("+ Add images"));
 
         // Subtitle formats
         p.setFont(makeNodeFont(6.8f * layout.scale, QFont::Normal));
         p.setPen(UI::Theme::color(100, 116, 139));
         p.drawText(QRectF(dropZone.left(), browseBtn.bottom() + 8.0f, dropZone.width(), 16.0f),
-                   Qt::AlignCenter, "Drop files or paste an image");
+                   Qt::AlignCenter, UI::I18n::text("Drop files or paste an image"));
     } else {
         // Draw Actual Image & Crop/Frame/Grid overlays
         p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
@@ -144,7 +145,7 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
                     p.setBrush(isSel ? UI::Theme::color(0, 229, 255) : UI::Theme::color(30, 41, 59, 220));
                     p.drawRoundedRect(badge, 2.5, 2.5);
                     p.setPen(isSel ? UI::Theme::color(15, 23, 42) : UI::Theme::color(241, 245, 249));
-                    p.drawText(badge, Qt::AlignCenter, badgeTxt);
+                    p.drawText(badge, Qt::AlignCenter, UI::I18n::text(badgeTxt));
                 }
                 if(selIdx>=0 && selIdx<int(frameItems.size())) {
                     const Canvas::ImageInputPreviewGeometry preview(node,imgFile.size());
@@ -161,7 +162,7 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
                             p.drawLine(sign+QPointF(-3,0),sign+QPointF(3,0));
                             if(i%2==0)p.drawLine(sign+QPointF(0,-3),sign+QPointF(0,3));
                             p.setFont(makeNodeFont(6.5f,QFont::Bold));
-                            p.drawText(rect.adjusted(12,0,0,0),Qt::AlignCenter,i<=2?"X":"Y");
+                            p.drawText(rect.adjusted(12,0,0,0),Qt::AlignCenter, UI::I18n::text(i<=2?"X":"Y"));
                         }
                     }
                 }
@@ -231,7 +232,7 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
                             p.drawRoundedRect(badge, 2.5, 2.5);
                             p.setFont(makeNodeFont(6.8f, QFont::Bold));
                             p.setPen(UI::Theme::color(15, 23, 42));
-                            p.drawText(badge, Qt::AlignCenter, QString("#%1").arg(cellIdx));
+                            p.drawText(badge, Qt::AlignCenter, UI::I18n::text(QString("#%1").arg(cellIdx)));
                         } else {
                             p.setBrush(UI::Theme::color(15, 23, 42, 130));
                             p.setPen(QPen(UI::Theme::color(71, 85, 105, 140), 1.0, Qt::DotLine));
@@ -243,7 +244,7 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
                             p.drawRoundedRect(badge, 2.5, 2.5);
                             p.setFont(makeNodeFont(6.8f, QFont::Normal));
                             p.setPen(UI::Theme::color(148, 163, 184));
-                            p.drawText(badge, Qt::AlignCenter, QString("#%1").arg(cellIdx));
+                            p.drawText(badge, Qt::AlignCenter, UI::I18n::text(QString("#%1").arg(cellIdx)));
                         }
                         cellIdx++;
                     }
@@ -263,7 +264,7 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
             p.setBrush(UI::Theme::color(15, 23, 42, 220));
             p.drawRoundedRect(resBadge, 4.0, 4.0);
             p.setPen(UI::Theme::color(226, 232, 240));
-            p.drawText(resBadge, Qt::AlignCenter, resText);
+            p.drawText(resBadge, Qt::AlignCenter, UI::I18n::text(resText));
         }
     }
 }

@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ShortcutRegistry.h"
 #include "MiniImageViewer.h"
 #include "../platform/windows/WindowsPlatform.h"
@@ -69,7 +70,7 @@ void MiniImageViewer::paintEvent(QPaintEvent* event) {
 
     if (m_image.isNull()) {
         painter.setPen(QColor(120, 120, 120));
-        painter.drawText(rect(), Qt::AlignCenter, "Нет изображения");
+        painter.drawText(rect(), Qt::AlignCenter, UI::I18n::text("Нет изображения"));
         return;
     }
 

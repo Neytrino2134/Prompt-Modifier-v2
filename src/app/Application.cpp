@@ -1,4 +1,5 @@
 #include "Application.h"
+#include "Localization.h"
 #include "BundledFontStyles.h"
 #include "ThemeController.h"
 #include "debug/IdleCpuProfiler.h"
@@ -215,6 +216,7 @@ Application::Application(int& argc, char** argv)
     setApplicationName("PromptModifier2");
     setApplicationVersion("0.1.0");
     setOrganizationName("PromptModifier2");
+    UI::I18n::Controller::instance().load();
 
 }
 

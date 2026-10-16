@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "services/PreviewImageCache.h"
 #include "NodePainters.h"
@@ -36,7 +37,7 @@ void paintThreeDGenerator(const NodePaintContext &context) {
     p.drawRoundedRect(multiRect, 4.0, 4.0);
     p.setFont(makeNodeFont(7.5f, isMulti ? QFont::Bold : QFont::Normal));
     p.setPen(isMulti ? Qt::white : UI::Theme::color(148, 163, 184));
-    p.drawText(multiRect, Qt::AlignCenter, "⬚ Multiview");
+    p.drawText(multiRect, Qt::AlignCenter, UI::I18n::text("⬚ Multiview"));
 
     // Single Pill
     QRectF singleRect(multiRect.right() + 4.0f, contentY, 74.0f, topBarH);
@@ -46,7 +47,7 @@ void paintThreeDGenerator(const NodePaintContext &context) {
     p.drawRoundedRect(singleRect, 4.0, 4.0);
     p.setFont(makeNodeFont(7.5f, isSingle ? QFont::Bold : QFont::Normal));
     p.setPen(isSingle ? Qt::white : UI::Theme::color(148, 163, 184));
-    p.drawText(singleRect, Qt::AlignCenter, "🖼️ Single");
+    p.drawText(singleRect, Qt::AlignCenter, UI::I18n::text("🖼️ Single"));
 
     // Version Pill
     float verW = 60.0f;
@@ -56,7 +57,7 @@ void paintThreeDGenerator(const NodePaintContext &context) {
     p.drawRoundedRect(verRect, 4.0, 4.0);
     p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
     p.setPen(UI::Theme::color(56, 189, 248));
-    p.drawText(verRect, Qt::AlignCenter, version.find("2.5") != std::string::npos ? "v2.5" : "v2.0");
+    p.drawText(verRect, Qt::AlignCenter, UI::I18n::text(version.find("2.5") != std::string::npos ? "v2.5" : "v2.0"));
 
     // 2. Navigation Tabs (3D Preview / Rendered / Settings)
     float tabY = contentY + topBarH + 6.0f;
@@ -78,7 +79,7 @@ void paintThreeDGenerator(const NodePaintContext &context) {
         p.drawRoundedRect(tr, 4.0, 4.0);
         p.setFont(makeNodeFont(7.5f, isActive ? QFont::Bold : QFont::Normal));
         p.setPen(isActive ? Qt::white : UI::Theme::color(148, 163, 184));
-        p.drawText(tr, Qt::AlignCenter, tabs[t].label);
+        p.drawText(tr, Qt::AlignCenter, UI::I18n::text(tabs[t].label));
     }
 
     // 3. Tab Body
@@ -121,7 +122,7 @@ void paintThreeDGenerator(const NodePaintContext &context) {
                 QRectF badgeR(sx + 4.0f, sy + 3.0f, slotW - 8.0f, 14.0f);
                 p.setFont(makeNodeFont(6.5f, QFont::Bold));
                 p.setPen(s.required ? UI::Theme::color(56, 189, 248) : UI::Theme::color(148, 163, 184));
-                p.drawText(badgeR, Qt::AlignLeft | Qt::AlignVCenter, s.title);
+                p.drawText(badgeR, Qt::AlignLeft | Qt::AlignVCenter, UI::I18n::text(s.title));
 
                 std::string path = node.getProperty("threed_" + s.key + "_path", "");
                 if (path.empty() && s.key == "front") {
@@ -152,13 +153,12 @@ void paintThreeDGenerator(const NodePaintContext &context) {
                         p.drawRoundedRect(clrR, 2.0, 2.0);
                         p.setPen(Qt::white);
                         p.setFont(makeNodeFont(6.0f, QFont::Bold));
-                        p.drawText(clrR, Qt::AlignCenter, "×");
+                        p.drawText(clrR, Qt::AlignCenter, UI::I18n::text("×"));
                     }
                 } else {
                     p.setFont(makeNodeFont(7.0f));
                     p.setPen(UI::Theme::color(100, 116, 139));
-                    p.drawText(QRectF(sx, sy + 16.0f, slotW, slotH - 16.0f), Qt::AlignCenter,
-                               "+ Click / Drop");
+                    p.drawText(QRectF(sx, sy + 16.0f, slotW, slotH - 16.0f), Qt::AlignCenter, UI::I18n::text("+ Click / Drop"));
                 }
             }
         } else {
@@ -188,8 +188,7 @@ void paintThreeDGenerator(const NodePaintContext &context) {
             } else {
                 p.setFont(makeNodeFont(8.0f));
                 p.setPen(UI::Theme::color(100, 116, 139));
-                p.drawText(slotsArea, Qt::AlignCenter,
-                           "📷 Primary Input Image\nDrop image file or connect upstream Image port");
+                p.drawText(slotsArea, Qt::AlignCenter, UI::I18n::text("📷 Primary Input Image\nDrop image file or connect upstream Image port"));
             }
         }
 
@@ -221,7 +220,7 @@ void paintThreeDGenerator(const NodePaintContext &context) {
         } else {
             p.setFont(makeNodeFont(8.0f));
             p.setPen(UI::Theme::color(100, 116, 139));
-            p.drawText(renderArea, Qt::AlignCenter, "🎬 Turntable Render\nGenerates along with 3D mesh");
+            p.drawText(renderArea, Qt::AlignCenter, UI::I18n::text("🎬 Turntable Render\nGenerates along with 3D mesh"));
         }
     } else if (activeTab == "settings") {
         // Settings parameters panel
@@ -244,7 +243,7 @@ void paintThreeDGenerator(const NodePaintContext &context) {
         p.drawRoundedRect(texPill, 4.0, 4.0);
         p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
         p.setPen(texture ? Qt::white : UI::Theme::color(148, 163, 184));
-        p.drawText(texPill, Qt::AlignCenter, texture ? "✓ Texture: ON" : "○ Texture: OFF");
+        p.drawText(texPill, Qt::AlignCenter, UI::I18n::text(texture ? "✓ Texture: ON" : "○ Texture: OFF"));
 
         QRectF pbrPill(texPill.right() + 8.0f, rowY, 110, rowH);
         p.setPen(pbr ? Qt::NoPen : QPen(UI::Theme::color(51, 65, 85), 1.0));
@@ -252,14 +251,14 @@ void paintThreeDGenerator(const NodePaintContext &context) {
         p.drawRoundedRect(pbrPill, 4.0, 4.0);
         p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
         p.setPen(pbr ? Qt::white : UI::Theme::color(148, 163, 184));
-        p.drawText(pbrPill, Qt::AlignCenter, pbr ? "✓ PBR: ON" : "○ PBR: OFF");
+        p.drawText(pbrPill, Qt::AlignCenter, UI::I18n::text(pbr ? "✓ PBR: ON" : "○ PBR: OFF"));
 
         // Row 2: Texture Quality
         rowY += rowH + 8.0f;
         std::string quality = node.getProperty("threed_texture_quality", "standard");
         p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
         p.setPen(UI::Theme::color(56, 189, 248));
-        p.drawText(QRectF(marginX, rowY, 80, rowH), Qt::AlignVCenter | Qt::AlignLeft, "Quality:");
+        p.drawText(QRectF(marginX, rowY, 80, rowH), Qt::AlignVCenter | Qt::AlignLeft, UI::I18n::text("Quality:"));
 
         float qx = marginX + 85.0f;
         for (const auto &q : {std::string("standard"), std::string("detailed")}) {
@@ -270,7 +269,7 @@ void paintThreeDGenerator(const NodePaintContext &context) {
             p.drawRoundedRect(qr, 3.0, 3.0);
             p.setFont(makeNodeFont(7.0f, isQ ? QFont::Bold : QFont::Normal));
             p.setPen(isQ ? Qt::white : UI::Theme::color(148, 163, 184));
-            p.drawText(qr, Qt::AlignCenter, QString::fromStdString(q));
+            p.drawText(qr, Qt::AlignCenter, UI::I18n::text(QString::fromStdString(q)));
             qx += 74.0f;
         }
 
@@ -283,7 +282,7 @@ void paintThreeDGenerator(const NodePaintContext &context) {
         p.drawRoundedRect(quadPill, 4.0, 4.0);
         p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
         p.setPen(quad ? Qt::white : UI::Theme::color(148, 163, 184));
-        p.drawText(quadPill, Qt::AlignCenter, quad ? "✓ Quad Mesh" : "△ Triangles");
+        p.drawText(quadPill, Qt::AlignCenter, UI::I18n::text(quad ? "✓ Quad Mesh" : "△ Triangles"));
     }
 
     // 4. Status Bar & Action Buttons (Bottom)
@@ -310,7 +309,7 @@ void paintThreeDGenerator(const NodePaintContext &context) {
         isBusy ? QString("⏳ %1 (%2%)").arg(QString::fromStdString(status)).arg(progress)
                : (status == "success" ? "✓ 3D Model Ready"
                                       : (status == "failed" ? "⚠ Generation Failed" : "IDLE / Ready"));
-    p.drawText(progR, Qt::AlignCenter, statusStr);
+    p.drawText(progR, Qt::AlignCenter, UI::I18n::text(statusStr));
 
     // Buttons Row
     float btnY = btmY + progH + 6.0f;
@@ -323,7 +322,7 @@ void paintThreeDGenerator(const NodePaintContext &context) {
     p.drawRoundedRect(genBtn, 5.0, 5.0);
     p.setFont(makeNodeFont(8.5f, QFont::Bold));
     p.setPen(Qt::white);
-    p.drawText(genBtn, Qt::AlignCenter, isBusy ? "⏹ Cancel" : "✨ Generate 3D");
+    p.drawText(genBtn, Qt::AlignCenter, UI::I18n::text(isBusy ? "⏹ Cancel" : "✨ Generate 3D"));
 
     if (!modelUrl.empty()) {
         float inspectW = contentW - genW - 8.0f;
@@ -333,7 +332,7 @@ void paintThreeDGenerator(const NodePaintContext &context) {
         p.drawRoundedRect(inspectBtn, 5.0, 5.0);
         p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
         p.setPen(UI::Theme::color(56, 189, 248));
-        p.drawText(inspectBtn, Qt::AlignCenter, "🔍 3D Inspector");
+        p.drawText(inspectBtn, Qt::AlignCenter, UI::I18n::text("🔍 3D Inspector"));
     }
 }
 

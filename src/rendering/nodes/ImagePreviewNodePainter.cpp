@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "canvas/ImageOutputLayout.h"
 #include <QJsonDocument>
@@ -56,7 +57,7 @@ void paintImageViewer(const NodePaintContext& context) {
             p.setBrush(UI::Theme::color(15, 23, 42, 200));
             p.drawRoundedRect(badgeRect, 4.0, 4.0);
             p.setPen(UI::Theme::color(148, 163, 184));
-            p.drawText(badgeRect, Qt::AlignCenter, resText);
+            p.drawText(badgeRect, Qt::AlignCenter, UI::I18n::text(resText));
 
             // Gallery navigation pill at bottom-right
             auto gallery = node.getGallerySources();
@@ -74,11 +75,11 @@ void paintImageViewer(const NodePaintContext& context) {
 
                 p.setFont(makeNodeFont(7.0f, QFont::Bold));
                 p.setPen(UI::Theme::color(56, 189, 248));
-                p.drawText(btnL, Qt::AlignCenter, "◀");
-                p.drawText(btnR, Qt::AlignCenter, "▶");
+                p.drawText(btnL, Qt::AlignCenter, UI::I18n::text("◀"));
+                p.drawText(btnR, Qt::AlignCenter, UI::I18n::text("▶"));
                 p.setFont(makeNodeFont(6.8f, QFont::Normal));
                 p.setPen(UI::Theme::color(226, 232, 240));
-                p.drawText(txtM, Qt::AlignCenter, QString("%1 / %2").arg(node.getGalleryIndex() + 1).arg(gallery.size()));
+                p.drawText(txtM, Qt::AlignCenter, UI::I18n::text(QString("%1 / %2").arg(node.getGalleryIndex() + 1).arg(gallery.size())));
             }
 
             // Floating action pill at top-right when hovered
@@ -89,7 +90,7 @@ void paintImageViewer(const NodePaintContext& context) {
     } else {
         p.setFont(makeNodeFont(9.0f));
         p.setPen(UI::Theme::color(148, 163, 184));
-        p.drawText(dropZone, Qt::AlignCenter, "🖼️ Drop image or click to browse");
+        p.drawText(dropZone, Qt::AlignCenter, UI::I18n::text("🖼️ Drop image or click to browse"));
     }
 }
 
@@ -103,7 +104,7 @@ void paintImageOutput(const NodePaintContext& context) {
         const bool auxiliary=false;
         p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(checked?QColor(0,126,174):hover?QColor(29,77,101):QColor(24,36,52),auxiliary,true));p.drawRoundedRect(rect,8,8);
         p.setPen(enabled?UI::Theme::color(222,238,255):UI::Theme::color(78,94,113));p.setFont(makeNodeFont(layout.scale<.85?7.5f:9.f,QFont::DemiBold));
-        p.drawText(rect.adjusted(3,0,-3,0),Qt::AlignCenter,text);
+        p.drawText(rect.adjusted(3,0,-3,0),Qt::AlignCenter, UI::I18n::text(text));
     };
     auto panel=[&](QRectF rect){p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(18,29,43));p.drawRoundedRect(rect,9,9);};
     const auto provider=node.getProperty("provider","gemini");
@@ -165,13 +166,13 @@ void paintImageOutput(const NodePaintContext& context) {
                 if(!layout.comfy){p.drawRoundedRect(exp169, 3.0, 3.0);p.drawRoundedRect(exp916, 3.0, 3.0);}
                 p.setFont(makeNodeFont(6.8f, QFont::Bold));
                 p.setPen(UI::Theme::color(226, 232, 240));
-                if(!layout.comfy){p.drawText(exp169, Qt::AlignCenter, "16:9");p.drawText(exp916, Qt::AlignCenter, "9:16");}
+                if(!layout.comfy){p.drawText(exp169, Qt::AlignCenter, UI::I18n::text("16:9"));p.drawText(exp916, Qt::AlignCenter, UI::I18n::text("9:16"));}
             }
         }
     } else {
         p.setFont(makeNodeFont(9.0f));
         p.setPen(UI::Theme::color(100, 116, 139));
-        p.drawText(imgContainer, Qt::AlignCenter, "Image will appear here");
+        p.drawText(imgContainer, Qt::AlignCenter, UI::I18n::text("Image will appear here"));
     }
 
     // Generating overlay
@@ -184,7 +185,7 @@ void paintImageOutput(const NodePaintContext& context) {
 
         p.setFont(makeNodeFont(9.0f, QFont::Bold));
         p.setPen(UI::Theme::color(56, 189, 248));
-        p.drawText(imgContainer, Qt::AlignCenter, "⏳ Generating Image...");
+        p.drawText(imgContainer, Qt::AlignCenter, UI::I18n::text("⏳ Generating Image..."));
         p.restore();
     }
 
@@ -196,7 +197,7 @@ void paintImageOutput(const NodePaintContext& context) {
     QPainterPath pages;pages.moveTo(book+QPointF(0,-5));pages.lineTo(book+QPointF(-6,-6));pages.lineTo(book+QPointF(-6,5));pages.lineTo(book+QPointF(0,6));
     pages.lineTo(book+QPointF(6,5));pages.lineTo(book+QPointF(6,-6));pages.lineTo(book+QPointF(0,-5));pages.lineTo(book+QPointF(0,6));p.drawPath(pages);
     p.setFont(makeNodeFont(layout.scale<.85?7.5f:9.f,QFont::DemiBold));
-    p.drawText(library.adjusted(29,0,-24,0),Qt::AlignVCenter,"Prompt Library");
+    p.drawText(library.adjusted(29,0,-24,0),Qt::AlignVCenter, UI::I18n::text("Prompt Library"));
     const auto arrow=QPointF(library.right()-12,library.center().y());p.drawLine(arrow+QPointF(-3,-1),arrow+QPointF(0,2));p.drawLine(arrow+QPointF(0,2),arrow+QPointF(3,-1));
     p.restore();
     for(int i=0;i<3;++i) {
@@ -218,7 +219,7 @@ void paintImageOutput(const NodePaintContext& context) {
             p.drawImage(QRectF(x,strip.y(),30,30),thumbnail);x+=34;
         }
         p.setPen(UI::Theme::color(190,215,240));p.setFont(makeNodeFont(7.f));
-        p.drawText(QRectF(x+4,strip.y(),strip.right()-x-4,30),Qt::AlignVCenter,QString("References · %1").arg(references.size()));
+        p.drawText(QRectF(x+4,strip.y(),strip.right()-x-4,30),Qt::AlignVCenter, UI::I18n::text(QString("References · %1").arg(references.size())));
     }
     // 2. Prompt Text Area Box
     renderNodeTextField(p, node, "content", textController);
@@ -228,15 +229,15 @@ void paintImageOutput(const NodePaintContext& context) {
     if(layout.comfy)modelLabel="Configure ComfyUI workflow  ›";
     button(layout.modelRect(),"",0);
     const auto modelRect=layout.modelRect();p.setFont(makeNodeFont(layout.scale<.85?9.f:12.f,QFont::DemiBold));p.setPen(UI::Theme::color(222,238,255));
-    p.drawText(modelRect.adjusted(14,5,-30,-modelRect.height()/2),Qt::AlignLeft|Qt::AlignVCenter,p.fontMetrics().elidedText(modelLabel,Qt::ElideRight,int(modelRect.width()-44)));
+    p.drawText(modelRect.adjusted(14,5,-30,-modelRect.height()/2),Qt::AlignLeft|Qt::AlignVCenter, UI::I18n::text(p.fontMetrics().elidedText(modelLabel,Qt::ElideRight,int(modelRect.width()-44))));
     p.setFont(makeNodeFont(7.5f));p.setPen(UI::Theme::color(139,167,195));
-    p.drawText(modelRect.adjusted(14,modelRect.height()/2,-30,-3),Qt::AlignLeft|Qt::AlignVCenter,p.fontMetrics().elidedText(layout.comfy?QString("Workflow and input bindings"):model,Qt::ElideRight,int(modelRect.width()-44)));
-    p.setPen(UI::Theme::color(80,210,245));p.drawText(modelRect.adjusted(modelRect.width()-26,0,-8,0),Qt::AlignCenter,"›");
+    p.drawText(modelRect.adjusted(14,modelRect.height()/2,-30,-3),Qt::AlignLeft|Qt::AlignVCenter, UI::I18n::text(p.fontMetrics().elidedText(layout.comfy?QString("Workflow and input bindings"):model,Qt::ElideRight,int(modelRect.width()-44))));
+    p.setPen(UI::Theme::color(80,210,245));p.drawText(modelRect.adjusted(modelRect.width()-26,0,-8,0),Qt::AlignCenter, UI::I18n::text("›"));
     if(!layout.comfy)for(bool resolution:{false,true}) {
         const auto rect=resolution?layout.resolutionRect():layout.ratioRect();panel(rect);
         const auto current=QString::fromStdString(resolution?node.getResolution():node.getAspectRatio());
         p.setFont(makeNodeFont(layout.scale<.85?7.f:9.f,QFont::DemiBold));p.setPen(UI::Theme::color(167,190,218));
-        p.drawText(QRectF(rect.x()+12,rect.y()+5*layout.scale,rect.width()-54,30*layout.scale),Qt::AlignLeft|Qt::AlignVCenter,(resolution?QString("Resolution · "):QString("Aspect Ratio · "))+current);
+        p.drawText(QRectF(rect.x()+12,rect.y()+5*layout.scale,rect.width()-54,30*layout.scale),Qt::AlignLeft|Qt::AlignVCenter, UI::I18n::text((resolution?QString("Resolution · "):QString("Aspect Ratio · "))+current));
         button(layout.more(resolution),"···",resolution?2:1);
         const auto choices=resolution?layout.resolutionChoices:layout.ratioChoices;
         const auto supported=resolution?Services::Models::resolutions(model):Services::Models::ratios(model);
@@ -246,9 +247,9 @@ void paintImageOutput(const NodePaintContext& context) {
         panel(rect);if(node.getHoveredEditorControl()==id){p.setBrush(UI::Theme::color(26,49,66));p.drawRoundedRect(rect,9,9);}
         const float trackW=44*layout.scale,trackH=24*layout.scale;
         p.setFont(makeNodeFont(layout.scale<.85?7.f:9.f,QFont::DemiBold));p.setPen(UI::Theme::color(217,231,249));
-        p.drawText(QRectF(rect.x()+12,rect.y()+4,rect.width()-trackW-28,24*layout.scale),Qt::AlignLeft|Qt::AlignVCenter,title);
+        p.drawText(QRectF(rect.x()+12,rect.y()+4,rect.width()-trackW-28,24*layout.scale),Qt::AlignLeft|Qt::AlignVCenter, UI::I18n::text(title));
         p.setFont(makeNodeFont(layout.scale<.85?6.5f:7.5f));p.setPen(UI::Theme::color(130,153,180));
-        p.drawText(rect.adjusted(12,32*layout.scale,-12,-4),Qt::AlignLeft|Qt::AlignVCenter,p.fontMetrics().elidedText(subtitle,Qt::ElideRight,int(rect.width()-24)));
+        p.drawText(rect.adjusted(12,32*layout.scale,-12,-4),Qt::AlignLeft|Qt::AlignVCenter, UI::I18n::text(p.fontMetrics().elidedText(subtitle,Qt::ElideRight,int(rect.width()-24))));
         const float prog = ToggleAnimationManager::instance().progress(node.getId(), id, on);
         QRectF track(rect.right()-trackW-12,rect.y()+8*layout.scale,trackW,trackH);
         p.setPen(Qt::NoPen);

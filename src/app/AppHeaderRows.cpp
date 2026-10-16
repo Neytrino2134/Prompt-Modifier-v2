@@ -1,4 +1,5 @@
 #include "ShortcutRegistry.h"
+#include "Localization.h"
 #include "NotificationPreferences.h"
 #include <QSignalBlocker>
 #include "HeaderActionRow.h"
@@ -69,13 +70,16 @@ void AppHeader::createRow1Titlebar() {
     layout->addWidget(sep1);
 
     // 2. Quick Actions (Lang, Help, Clear Cache, Settings)
+    m_currentLanguage=I18n::Controller::instance().language();
     m_langBtn = new QPushButton(m_currentLanguage, m_row1Widget);
     m_langBtn->setFixedSize(40, 40);
     m_langBtn->setToolTip("Toggle Language (RU / EN)");
     connect(m_langBtn, &QPushButton::clicked, this, [this]() {
-        m_currentLanguage = (m_currentLanguage == "RU") ? "EN" : "RU";
-        m_langBtn->setText(m_currentLanguage);
+        I18n::Controller::instance().setLanguage(I18n::Controller::instance().language()=="RU"?"EN":"RU");
         emit languageToggleRequested();
+    });
+    connect(&I18n::Controller::instance(),&I18n::Controller::languageChanged,this,[this] {
+        m_currentLanguage=I18n::Controller::instance().language();m_langBtn->setText(m_currentLanguage);
     });
     layout->addWidget(m_langBtn);
 

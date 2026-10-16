@@ -1,4 +1,5 @@
 #include "app/ThemePalette.h"
+#include "app/Localization.h"
 #include "debug/IdleCpuProfiler.h"
 #include "NodeUiRenderer.h"
 #include "NodeAppearance.h"
@@ -86,6 +87,7 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
         contentHash ^= value + size_t(0x9e3779b97f4a7c15ULL) + (contentHash << 6) + (contentHash >> 2);
     };
     mix(size_t(UI::Theme::revision));
+    mix(size_t(UI::I18n::Controller::instance().revision()));
     mix(size_t(Canvas::NodePresentation::revision));
     mix(size_t(qHash(QGuiApplication::font().key())));
     mix(Canvas::NodePresentation::simple());

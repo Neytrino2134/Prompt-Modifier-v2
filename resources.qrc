@@ -27,4 +27,7 @@
     <file alias="tray-icon-16.png">resources/tray-icon-16.png</file>
     <file alias="folder-icon.ico">resources/Icon Folder Promp2.ico</file>
 </qresource>
+<qresource prefix="/i18n">
+    <file alias="en-ru.tsv">resources/i18n/en-ru.tsv</file>
+</qresource>
 </RCC>

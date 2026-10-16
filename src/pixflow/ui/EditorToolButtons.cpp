@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ShortcutRegistry.h"
 #include "services/StoragePaths.h"
 #include "MainWindow.h"
@@ -180,7 +181,7 @@ class EditorToolButton : public QToolButton {
             f.setBold(true);
             f.setPointSize(11);
             p.setFont(f);
-            p.drawText(r, Qt::AlignCenter, "T");
+            p.drawText(r, Qt::AlignCenter, UI::I18n::text("T"));
             break;
         }
         case ToolType::ShapeRect: {

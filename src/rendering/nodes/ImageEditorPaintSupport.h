@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "NodePainters.h"
 #include "canvas/ImageEditorLayout.h"
@@ -34,7 +35,7 @@ struct ImageEditorPaintContext {
         p.drawRoundedRect(rect, 7, 7);
         p.setPen(enabled ? QColor(checked ? 230 : 195, checked ? 248 : 216, 255) : UI::Theme::color(78, 94, 113));
         p.setFont(QFont("Segoe UI", 9, QFont::DemiBold));
-        p.drawText(rect.adjusted(5, 0, -5, 0), Qt::AlignCenter, label);
+        p.drawText(rect.adjusted(5, 0, -5, 0), Qt::AlignCenter, UI::I18n::text(label));
     }
 
     void toggle(QRectF rect, QString title, QString subtitle, int id, bool on) const {
@@ -45,10 +46,10 @@ struct ImageEditorPaintContext {
         }
         p.setFont(QFont("Segoe UI", 10, QFont::DemiBold));
         p.setPen(UI::Theme::color(217, 231, 249));
-        p.drawText(rect.adjusted(12, 4, -66, -24), Qt::AlignLeft | Qt::AlignVCenter, title);
+        p.drawText(rect.adjusted(12, 4, -66, -24), Qt::AlignLeft | Qt::AlignVCenter, UI::I18n::text(title));
         p.setFont(QFont("Segoe UI", 8));
         p.setPen(UI::Theme::color(130, 153, 180));
-        p.drawText(rect.adjusted(12, 28, -12, -3), Qt::AlignLeft | Qt::AlignVCenter, subtitle);
+        p.drawText(rect.adjusted(12, 28, -12, -3), Qt::AlignLeft | Qt::AlignVCenter, UI::I18n::text(subtitle));
         const float prog = ToggleAnimationManager::instance().progress(node.getId(), id, on);
         QRectF track(rect.right() - 56, rect.top() + 12, 44, 24);
         p.setPen(Qt::NoPen);
@@ -64,12 +65,11 @@ struct ImageEditorPaintContext {
 
     void drawPage(float x, float y, bool output) const {
         p.setPen(UI::Theme::color(148, 163, 184));
-        p.drawText(Canvas::EditorCanvasPaging::previous(x, y), Qt::AlignCenter, "◀");
-        p.drawText(Canvas::EditorCanvasPaging::next(x, y), Qt::AlignCenter, "▶");
-        p.drawText(Canvas::EditorCanvasPaging::label(x, y), Qt::AlignCenter,
-                   QString("%1 / %2")
+        p.drawText(Canvas::EditorCanvasPaging::previous(x, y), Qt::AlignCenter, UI::I18n::text("◀"));
+        p.drawText(Canvas::EditorCanvasPaging::next(x, y), Qt::AlignCenter, UI::I18n::text("▶"));
+        p.drawText(Canvas::EditorCanvasPaging::label(x, y), Qt::AlignCenter, UI::I18n::text(QString("%1 / %2")
                        .arg(Canvas::EditorCanvasPaging::page(node, output) + 1)
-                       .arg(Canvas::EditorCanvasPaging::pageCount(node, output)));
+                       .arg(Canvas::EditorCanvasPaging::pageCount(node, output))));
     }
 };
 void paintEditorInputPanel(const ImageEditorPaintContext &state);

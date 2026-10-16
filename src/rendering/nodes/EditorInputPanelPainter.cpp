@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "ImageEditorPaintSupport.h"
 namespace Rendering::Nodes {
@@ -21,8 +22,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
 
     p.setFont(makeNodeFont(8.0f, QFont::Bold));
     p.setPen(UI::Theme::color(241, 245, 249));
-    p.drawText(QRectF(leftX + 8, inHdrY, 120, inHdrH), Qt::AlignVCenter | Qt::AlignLeft,
-               Canvas::EditorCanvasPaging::sourceB(node) ? "Input B ▾" : "Input A ▾");
+    p.drawText(QRectF(leftX + 8, inHdrY, 120, inHdrH), Qt::AlignVCenter | Qt::AlignLeft, UI::I18n::text(Canvas::EditorCanvasPaging::sourceB(node) ? "Input B ▾" : "Input A ▾"));
 
     state.drawPage(leftX + 136, inHdrY, false);
 
@@ -30,9 +30,9 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
     float iconX = leftX + leftW - 20.0f;
     p.setFont(makeNodeFont(8.0f));
     p.setPen(UI::Theme::color(148, 163, 184));
-    p.drawText(QRectF(iconX - 44.0f, inHdrY, 18, inHdrH), Qt::AlignCenter, "📄");
-    p.drawText(QRectF(iconX - 22.0f, inHdrY, 18, inHdrH), Qt::AlignCenter, "⚙");
-    p.drawText(QRectF(iconX, inHdrY, 18, inHdrH), Qt::AlignCenter, "🔄");
+    p.drawText(QRectF(iconX - 44.0f, inHdrY, 18, inHdrH), Qt::AlignCenter, UI::I18n::text("📄"));
+    p.drawText(QRectF(iconX - 22.0f, inHdrY, 18, inHdrH), Qt::AlignCenter, UI::I18n::text("⚙"));
+    p.drawText(QRectF(iconX, inHdrY, 18, inHdrH), Qt::AlignCenter, UI::I18n::text("🔄"));
 
     // 2. Input Thumbnails Grid (4 columns x 3 rows = 12 slots)
     float inGridY = inHdrY + inHdrH + 6.0f;
@@ -62,11 +62,11 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
 
         p.setFont(makeNodeFont(12.0f, QFont::DemiBold));
         p.setPen(UI::Theme::color(100, 116, 139));
-        p.drawText(QRectF(sx, sy + 6.0f, slotW, slotH * 0.45f), Qt::AlignCenter, "+");
+        p.drawText(QRectF(sx, sy + 6.0f, slotW, slotH * 0.45f), Qt::AlignCenter, UI::I18n::text("+"));
 
         p.setFont(makeNodeFont(6.5f));
         p.setPen(UI::Theme::color(100, 116, 139));
-        p.drawText(QRectF(sx, sy + slotH * 0.45f, slotW, slotH * 0.45f), Qt::AlignCenter, "Drop or Click");
+        p.drawText(QRectF(sx, sy + slotH * 0.45f, slotW, slotH * 0.45f), Qt::AlignCenter, UI::I18n::text("Drop or Click"));
     } else {
         int pageOffset = Canvas::EditorCanvasPaging::page(node, false) * (inCols * inRows);
         for (int r = 0; r < inRows; ++r) {
@@ -87,12 +87,11 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
 
                     p.setFont(makeNodeFont(12.0f, QFont::DemiBold));
                     p.setPen(UI::Theme::color(100, 116, 139));
-                    p.drawText(QRectF(sx, sy + 6.0f, slotW, slotH * 0.45f), Qt::AlignCenter, "+");
+                    p.drawText(QRectF(sx, sy + 6.0f, slotW, slotH * 0.45f), Qt::AlignCenter, UI::I18n::text("+"));
 
                     p.setFont(makeNodeFont(6.5f));
                     p.setPen(UI::Theme::color(100, 116, 139));
-                    p.drawText(QRectF(sx, sy + slotH * 0.45f, slotW, slotH * 0.45f), Qt::AlignCenter,
-                               "Drop or Click");
+                    p.drawText(QRectF(sx, sy + slotH * 0.45f, slotW, slotH * 0.45f), Qt::AlignCenter, UI::I18n::text("Drop or Click"));
                     continue;
                 }
 
@@ -135,7 +134,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
                 } else {
                     p.setFont(makeNodeFont(7.0f));
                     p.setPen(UI::Theme::color(100, 116, 139));
-                    p.drawText(slotRect, Qt::AlignCenter, "Drop/Click");
+                    p.drawText(slotRect, Qt::AlignCenter, UI::I18n::text("Drop/Click"));
                 }
 
                 // Checkbox top-left
@@ -156,7 +155,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
                 p.setFont(makeNodeFont(6.5f, QFont::Bold));
                 p.setPen(UI::Theme::color(241, 245, 249));
                 p.drawText(QRectF(sx + 4.0f, sy + slotH - 14.0f, 24.0f, 12.0f),
-                           Qt::AlignLeft | Qt::AlignVCenter, QString("#%1").arg(slotIdx + 1));
+                           Qt::AlignLeft | Qt::AlignVCenter, UI::I18n::text(QString("#%1").arg(slotIdx + 1)));
             }
         }
     }
@@ -189,11 +188,10 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
     promptBtn(layout.promptLibrary(), 50);
     p.setFont(makeNodeFont(10.0f, QFont::DemiBold));
     p.setPen(UI::Theme::color(222, 238, 255));
-    p.drawText(layout.promptLibrary().adjusted(12, 0, -20, 0), Qt::AlignLeft | Qt::AlignVCenter,
-               "Prompt Library");
+    p.drawText(layout.promptLibrary().adjusted(12, 0, -20, 0), Qt::AlignLeft | Qt::AlignVCenter, UI::I18n::text("Prompt Library"));
     p.setFont(makeNodeFont(9.0f, QFont::DemiBold));
     p.setPen(UI::Theme::color(102, 215, 250));
-    p.drawText(layout.promptLibrary().adjusted(0, 0, -10, 0), Qt::AlignRight | Qt::AlignVCenter, "▾");
+    p.drawText(layout.promptLibrary().adjusted(0, 0, -10, 0), Qt::AlignRight | Qt::AlignVCenter, UI::I18n::text("▾"));
 
     // (B) Prompt Library Window button
     const auto winRect = layout.promptLibraryWindow();

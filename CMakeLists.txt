@@ -20,6 +20,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network Svg)
 include(cmake/NativeSourceGroups.cmake)
 
 add_library(ShortcutSystem STATIC src/app/ShortcutRegistry.cpp src/app/ShortcutRegistry.h ${VECTOR_ICON_SOURCES})
+target_sources(ShortcutSystem PRIVATE src/app/Localization.cpp src/app/Localization.h)
 target_include_directories(ShortcutSystem PUBLIC src)
 target_link_libraries(ShortcutSystem PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Svg)
 if(WIN32)

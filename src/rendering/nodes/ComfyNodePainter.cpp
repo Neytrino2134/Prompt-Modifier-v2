@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "services/PreviewImageCache.h"
 #include "NodePainters.h"
@@ -26,8 +27,7 @@ void paintComfyWorkflow(const NodePaintContext &context) {
 
     p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
     p.setPen(UI::Theme::color(56, 189, 248));
-    p.drawText(QRectF(16, contentY, contentW - 70.0f, barH), Qt::AlignVCenter | Qt::AlignLeft,
-               QString::fromStdString(wfName));
+    p.drawText(QRectF(16, contentY, contentW - 70.0f, barH), Qt::AlignVCenter | Qt::AlignLeft, UI::I18n::text(QString::fromStdString(wfName)));
 
     // Status Pill on top-right of bar
     std::string status = node.getProperty("comfy_status", "idle");
@@ -46,7 +46,7 @@ void paintComfyWorkflow(const NodePaintContext &context) {
     p.drawRoundedRect(stRect, 3.0, 3.0);
     p.setFont(makeNodeFont(6.5f, QFont::Bold));
     p.setPen(Qt::white);
-    p.drawText(stRect, Qt::AlignCenter, stText);
+    p.drawText(stRect, Qt::AlignCenter, UI::I18n::text(stText));
 
     // Action Buttons at bottom
     float btnH = 28.0f;
@@ -56,7 +56,7 @@ void paintComfyWorkflow(const NodePaintContext &context) {
     p.drawRoundedRect(runBtn, 5.0, 5.0);
     p.setFont(makeNodeFont(8.5f, QFont::Bold));
     p.setPen(Qt::white);
-    p.drawText(runBtn, Qt::AlignCenter, "⚡ Run Comfy");
+    p.drawText(runBtn, Qt::AlignCenter, UI::I18n::text("⚡ Run Comfy"));
 
     QRectF cfgBtn(runBtn.right() + 8.0f, btnY, contentW - runBtn.width() - 8.0f, btnH);
     p.setBrush(UI::Theme::color(30, 41, 59));
@@ -64,7 +64,7 @@ void paintComfyWorkflow(const NodePaintContext &context) {
     p.drawRoundedRect(cfgBtn, 5.0, 5.0);
     p.setPen(UI::Theme::color(226, 232, 240));
     p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
-    p.drawText(cfgBtn, Qt::AlignCenter, "⚙️ Inspect");
+    p.drawText(cfgBtn, Qt::AlignCenter, UI::I18n::text("⚙️ Inspect"));
 
     // Central Preview / Information Area
     float previewY = contentY + barH + 6.0f;
@@ -93,7 +93,7 @@ void paintComfyWorkflow(const NodePaintContext &context) {
     } else {
         p.setFont(makeNodeFont(8.5f));
         p.setPen(UI::Theme::color(100, 116, 139));
-        p.drawText(previewRect, Qt::AlignCenter, "Double-click to open Comfy Inspector");
+        p.drawText(previewRect, Qt::AlignCenter, UI::I18n::text("Double-click to open Comfy Inspector"));
     }
 }
 

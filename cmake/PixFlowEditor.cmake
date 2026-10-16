@@ -111,6 +111,7 @@ set(PIXFLOW_EDITOR_SOURCES
 add_library(PixFlowEditor STATIC ${PIXFLOW_EDITOR_SOURCES})
 target_include_directories(PixFlowEditor PUBLIC src)
 target_link_libraries(PixFlowEditor PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets PRIVATE dwmapi user32 gdi32 shell32 ole32 shcore)
+target_link_libraries(PixFlowEditor PUBLIC ShortcutSystem)
 if(MSVC)
     target_compile_options(PixFlowEditor PRIVATE /utf-8)
     target_compile_definitions(PixFlowEditor PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)

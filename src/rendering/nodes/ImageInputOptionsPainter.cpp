@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "app/VectorIcons.h"
 #include <QFileInfo>
@@ -29,8 +30,7 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
         s.button(l.sourceAction(i), actions[i], Canvas::ImageInputLayout::AddImages + i);
     p.setPen(UI::Theme::color(128, 203, 225));
     p.setFont(makeNodeFont(8, QFont::DemiBold));
-    p.drawText(QRectF(l.contentX + 8, l.sourceY, l.sourcePanel().width() - 16, 24), Qt::AlignVCenter,
-               QString("Input images · %1").arg(paths.size()));
+    p.drawText(QRectF(l.contentX + 8, l.sourceY, l.sourcePanel().width() - 16, 24), Qt::AlignVCenter, UI::I18n::text(QString("Input images · %1").arg(paths.size())));
     const int page = l.sourceOffset;
     auto thumbnail = [&](const QRectF &r, const std::string &path, int index, bool selected, int id) {
         const bool hover = n.getHoveredEditorControl() == id;
@@ -48,7 +48,7 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
         }
         p.setPen(selected ? UI::Theme::color(115, 224, 240) : UI::Theme::color(164, 185, 202));
         p.setFont(makeNodeFont(6.5, QFont::DemiBold));
-        p.drawText(r.adjusted(1, r.height() - 16, -1, 0), Qt::AlignCenter, QString("#%1").arg(index + 1));
+        p.drawText(r.adjusted(1, r.height() - 16, -1, 0), Qt::AlignCenter, UI::I18n::text(QString("#%1").arg(index + 1)));
     };
     for (int i = 0; i < l.visibleSources() && page + i < int(paths.size()); ++i)
         thumbnail(l.sourceThumb(i), paths[page + i], page + i, page + i == n.getSelectedBatchIndex(),
@@ -66,7 +66,7 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
     }
     if (s.curMode == 0) {
         p.setPen(UI::Theme::color(139, 170, 190));
-        p.drawText(l.toggleIncludeOriginal(), Qt::AlignVCenter, "Original images");
+        p.drawText(l.toggleIncludeOriginal(), Qt::AlignVCenter, UI::I18n::text("Original images"));
     }
     // Native inline text controller renders this field and its selection/caret.
     const auto fields = Canvas::NodeLayout::getTextFields(n);
@@ -85,12 +85,11 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
     p.setPen(UI::Theme::color(139, 170, 190));
     p.setFont(makeNodeFont(7, QFont::Normal));
     p.drawText(QRectF(l.contentX + l.contentW * .81f, l.assetSetY, l.contentW * .19f, l.assetSetH),
-               Qt::AlignCenter, QString("%1 outputs").arg(results.size()));
+               Qt::AlignCenter, UI::I18n::text(QString("%1 outputs").arg(results.size())));
     if (s.curMode != 0) {
         s.panel(l.resultPanel(), UI::Theme::color(11, 19, 30));
         p.setPen(UI::Theme::color(128, 203, 225));
-        p.drawText(l.resultPanel().adjusted(8, 0, -8, 24 - l.resultPanel().height()), Qt::AlignVCenter,
-                   QString("Output images · %1").arg(results.size()));
+        p.drawText(l.resultPanel().adjusted(8, 0, -8, 24 - l.resultPanel().height()), Qt::AlignVCenter, UI::I18n::text(QString("Output images · %1").arg(results.size())));
         s.button(l.outputIncludeToggle(), n.isIncludeOriginal() ? "Original + processed" : "Processed only",
                  Canvas::ImageInputLayout::ToggleIncludeOrig, n.isIncludeOriginal());
         if (s.curMode == 4)
@@ -102,8 +101,7 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
                       Canvas::ImageInputLayout::ResultBase + i);
         if (results.empty()) {
             p.setPen(UI::Theme::color(120, 146, 169));
-            p.drawText(l.gridViewport(true), Qt::AlignCenter | Qt::TextWordWrap,
-                       "Process to preview output assets");
+            p.drawText(l.gridViewport(true), Qt::AlignCenter | Qt::TextWordWrap, UI::I18n::text("Process to preview output assets"));
         }
         s.button(l.resultArrow(false), "↑", Canvas::ImageInputLayout::ResultsPrevious);
         s.button(l.resultArrow(true), "↓", Canvas::ImageInputLayout::ResultsNext);

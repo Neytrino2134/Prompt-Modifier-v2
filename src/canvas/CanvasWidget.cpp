@@ -1,4 +1,5 @@
 #include "debug/IdleCpuProfiler.h"
+#include "app/Localization.h"
 #include "app/GlassAppearance.h"
 #include "CanvasWidgetSupport.h"
 #include <QSettings>
@@ -19,6 +20,7 @@ QRect glassVisibleRect(CanvasWidget* canvas, QWidget* surface) {
 }
 
 CanvasWidget::CanvasWidget(QWidget *parent) : QWidget(parent) {
+    connect(&I18n::Controller::instance(),&I18n::Controller::languageChanged,this,[this] {refreshAllNodes();});
     setAttribute(Qt::WA_PaintOnScreen, true);
     setAttribute(Qt::WA_NativeWindow, true);
     setAttribute(Qt::WA_NoSystemBackground, true);

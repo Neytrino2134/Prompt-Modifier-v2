@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #pragma once
 #include "VectorIcons.h"
@@ -18,6 +19,7 @@ namespace UI {
 class SwitchSetting final : public QCheckBox {
 public:
     explicit SwitchSetting(const QString& text,QWidget* parent=nullptr):QCheckBox(text,parent) {
+        setProperty("i18nKeepText",true);
         setMinimumHeight(66);setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);setCursor(Qt::PointingHandCursor);
         setProperty("settingSwitch",true);
         setAccessibleDescription(description());setToolTip(text+"\n"+description());
@@ -45,13 +47,14 @@ protected:
         p.setPen(Qt::NoPen);p.setBrush(isChecked()?UI::Theme::color("#00bddd"):UI::Theme::color("#33465c"));p.drawRoundedRect(track,11,11);
         p.setBrush(isEnabled()?UI::Theme::color("#e2f1ff"):UI::Theme::color("#63778d"));p.drawEllipse(QPointF(isChecked()?43:25,height()/2.),8,8);
         auto font=p.font();font.setPixelSize(12);font.setBold(true);p.setFont(font);p.setPen(UI::Theme::color("#e2ecfa"));
-        p.drawText(QRect(66,8,width()-80,24),Qt::AlignVCenter|Qt::AlignLeft,p.fontMetrics().elidedText(text(),Qt::ElideRight,width()-80));
-        font.setPixelSize(11);font.setBold(false);p.setFont(font);p.setPen(UI::Theme::color("#90abc7"));p.drawText(QRect(66,32,width()-80,29),Qt::AlignTop|Qt::TextWordWrap,description());
+        p.drawText(QRect(66,8,width()-80,24),Qt::AlignVCenter|Qt::AlignLeft, UI::I18n::text(p.fontMetrics().elidedText(UI::I18n::text(text()),Qt::ElideRight,width()-80)));
+        font.setPixelSize(11);font.setBold(false);p.setFont(font);p.setPen(UI::Theme::color("#90abc7"));p.drawText(QRect(66,32,width()-80,29),Qt::AlignTop|Qt::TextWordWrap, UI::I18n::text(description()));
     }
 };
 class SettingChoice final : public QPushButton {
 public:
     SettingChoice(QString label,IconType icon,bool theme,QWidget* parent):QPushButton(label,parent),m_icon(icon),m_theme(theme) {
+        setProperty("i18nKeepText",true);
         setCheckable(true);setAutoDefault(false);setCursor(Qt::PointingHandCursor);
         setProperty("designIconOnly",true);setProperty("settingChoice",true);
         setMinimumSize(116,94);setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);setToolTip(label);
@@ -85,7 +88,7 @@ protected:
             p.drawPath(wire);p.setBrush(accent);p.drawEllipse(QPointF(start,39),2,2);p.drawEllipse(QPointF(end,15),2,2);
         } else p.drawPixmap((width()-28)/2,13,VectorIcons::getPixmap(m_icon,28,accent.name()));
         auto font=p.font();font.setPixelSize(12);font.setBold(isChecked());p.setFont(font);p.setPen(UI::Theme::color("#e2ecfa"));
-        p.drawText(QRect(8,56,width()-16,32),Qt::AlignCenter|Qt::TextWordWrap,text());
+        p.drawText(QRect(8,56,width()-16,32),Qt::AlignCenter|Qt::TextWordWrap, UI::I18n::text(text()));
         if(isChecked()) {p.setPen(QPen(UI::Theme::color("#baf3ff"),1.6,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.drawLine(QPointF(width()-22,14),QPointF(width()-18,18));p.drawLine(QPointF(width()-18,18),QPointF(width()-12,10));}
     }
 private:

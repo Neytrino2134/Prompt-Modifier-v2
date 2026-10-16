@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
@@ -20,15 +21,14 @@ void paintDataReader(const NodePaintContext &context) {
         p.drawRoundedRect(r, 6, 6);
         p.setPen(enabled ? UI::Theme::color(223, 236, 244) : UI::Theme::color(91, 110, 125));
         p.setFont(makeNodeFont(8, QFont::DemiBold));
-        p.drawText(r, Qt::AlignCenter, text);
+        p.drawText(r, Qt::AlignCenter, UI::I18n::text(text));
     };
     for (int i = 0; i < 3; ++i)
         button(l.tab(i), QStringList{"All data", "Text", "Images"}[i], i, l.view == i);
     p.setFont(makeNodeFont(7, QFont::Normal));
     p.setPen(UI::Theme::color(123, 164, 184));
     p.drawText(
-        QRectF(14, l.top + 32, l.width - 28, 18), Qt::AlignVCenter,
-        QString("%1 characters  ·  %2 images").arg(QString::fromStdString(state.text).size()).arg(l.count));
+        QRectF(14, l.top + 32, l.width - 28, 18), Qt::AlignVCenter, UI::I18n::text(QString("%1 characters  ·  %2 images").arg(QString::fromStdString(state.text).size()).arg(l.count)));
     auto image = [&](const std::string &path, const QRectF &rect) {
         QImageReader reader(QString::fromStdString(path));
         const auto size = reader.size();
@@ -57,7 +57,7 @@ void paintDataReader(const NodePaintContext &context) {
         if (l.count > 0) {
             if (!image(state.images[l.selected], l.preview())) {
                 p.setPen(UI::Theme::color(146, 166, 184));
-                p.drawText(l.preview(), Qt::AlignCenter, "Image unavailable");
+                p.drawText(l.preview(), Qt::AlignCenter, UI::I18n::text("Image unavailable"));
             }
             button(l.arrow(false), "‹", l.Previous, false, l.selected > 0);
             button(l.arrow(true), "›", l.Next, false, l.selected + 1 < l.count);
@@ -69,12 +69,11 @@ void paintDataReader(const NodePaintContext &context) {
             }
             p.setFont(makeNodeFont(6.5, QFont::DemiBold));
             p.setPen(UI::Theme::color(122, 226, 237));
-            p.drawText(l.preview().adjusted(4, 4, -4, -4), Qt::AlignTop | Qt::AlignLeft,
-                       QString("%1 / %2").arg(l.selected + 1).arg(l.count));
+            p.drawText(l.preview().adjusted(4, 4, -4, -4), Qt::AlignTop | Qt::AlignLeft, UI::I18n::text(QString("%1 / %2").arg(l.selected + 1).arg(l.count)));
         } else {
             p.setPen(UI::Theme::color(123, 149, 170));
             p.setFont(makeNodeFont(8));
-            p.drawText(l.media(), Qt::AlignCenter, "Connect an image or image collection");
+            p.drawText(l.media(), Qt::AlignCenter, UI::I18n::text("Connect an image or image collection"));
         }
     }
     if (l.showText)

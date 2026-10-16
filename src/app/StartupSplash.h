@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #pragma once
 
 #include <QElapsedTimer>
@@ -103,23 +104,22 @@ protected:
         font.setLetterSpacing(QFont::AbsoluteSpacing, 4);
         p.setFont(font);
         p.setPen(QColor("#68d8ff"));
-        p.drawText(QRect(40, 52, 620, 26), Qt::AlignCenter, "CREATIVE WORKSPACE");
+        p.drawText(QRect(40, 52, 620, 26), Qt::AlignCenter, UI::I18n::text("CREATIVE WORKSPACE"));
         font.setPixelSize(34);
         font.setLetterSpacing(QFont::AbsoluteSpacing, 0);
         font.setWeight(QFont::DemiBold);
         p.setFont(font);
         p.setPen(QColor("#edf6ff"));
-        p.drawText(QRect(30, 91, 640, 52), Qt::AlignCenter, "Prompt Modifier 2");
+        p.drawText(QRect(30, 91, 640, 52), Qt::AlignCenter, UI::I18n::text("Prompt Modifier 2"));
 
         font.setPixelSize(13);
         font.setWeight(QFont::Normal);
         p.setFont(font);
         p.setPen(QColor("#91acc7"));
-        p.drawText(QRect(40, 157, 620, 25), Qt::AlignCenter, phaseForProgress(progress));
+        p.drawText(QRect(40, 157, 620, 25), Qt::AlignCenter, UI::I18n::text(phaseForProgress(progress)));
         font.setPixelSize(11);
         p.setPen(QColor("#57738d"));
-        p.drawText(QRect(40, 184, 620, 22), Qt::AlignCenter,
-                   QString("Function map %1 / 128").arg(std::min(128, int(progress * 128 / 100))));
+        p.drawText(QRect(40, 184, 620, 22), Qt::AlignCenter, UI::I18n::text(QString("Function map %1 / 128").arg(std::min(128, int(progress * 128 / 100)))));
 
         const QRectF track(90, 344, 520, 8);
         p.setPen(Qt::NoPen);
@@ -135,7 +135,7 @@ protected:
         font.setPixelSize(11);
         font.setWeight(QFont::DemiBold);
         p.setFont(font);
-        p.drawText(QRect(90, 364, 520, 22), Qt::AlignCenter, QString("%1%").arg(int(progress)));
+        p.drawText(QRect(90, 364, 520, 22), Qt::AlignCenter, UI::I18n::text(QString("%1%").arg(int(progress))));
     }
 
 private:

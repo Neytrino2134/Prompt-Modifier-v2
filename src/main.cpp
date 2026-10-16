@@ -46,6 +46,8 @@ int main(int argc, char *argv[]) {
             smoke = true;
     if (smoke)
         QStandardPaths::setTestModeEnabled(true);
+    // Qt-owned dialogs can follow EN/RU independently of the Windows language.
+    QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     // High DPI scaling is default in Qt 6
     App::Application app(argc, argv);
 

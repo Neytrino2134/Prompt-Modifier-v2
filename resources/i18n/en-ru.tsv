@@ -1,0 +1,1861 @@
+# English	Russian
+About PixFlow	О PixFlow
+About PromptModifier2 Canvas	О PromptModifier2 Canvas
+Action	Действие
+Actions	Действия
+Active	Активно
+Active AI Engine	Активный ИИ-движок
+Active Background AI Generation Tasks	Активные фоновые задачи генерации
+Active Nodes	Активные ноды
+Add	Добавить
+Add images	Добавить изображения
+Add Connected Prompt Analyzer	Добавить подключённый анализатор промпта
+Add to or edit the prompt...	Дополните или измените промпт...
+Added %1 input images	Добавлено входных изображений: %1
+Added %1 node	Добавлена нода: %1
+Added and connected %1 node	Добавлена и подключена нода: %1
+Added random words to prompt	В промпт добавлены случайные слова
+Advanced	Дополнительно
+Advanced  ›	Дополнительно  ›
+AI / mask result	Результат ИИ / маска
+AI & Chat	ИИ и чат
+AI & Core	ИИ и основные
+AI & Video	ИИ и видео
+AI Edit & Inpainting Instructions:	Инструкции редактирования и дорисовки:
+AI Edit Complete	ИИ-редактирование завершено
+AI Edit Failed	Ошибка ИИ-редактирования
+AI Engine Keys & Authentication	Ключи и авторизация ИИ
+AI Generation Task Queue	Очередь задач генерации
+AI Image Editor	ИИ-редактор изображений
+AI Image Editor — Editing / Inpainting...	ИИ-редактор — редактирование / дорисовка...
+AI Image Editor — Inputs, Frames & Settings	ИИ-редактор — входы, кадры и настройки
+AI Inpainting & Outpainting Workflow	Дорисовка и расширение изображений
+AI Response	Ответ ИИ
+AI result	Результат ИИ
+AI Tools	Инструменты ИИ
+AI TOOLS & REQUESTS	ИНСТРУМЕНТЫ И ЗАПРОСЫ ИИ
+Align Bottom	Выровнять по нижнему краю
+Align Center Horizontal	Выровнять по центру горизонтально
+Align Center Vertical	Выровнять по центру вертикально
+Align Left	Выровнять по левому краю
+Align Right	Выровнять по правому краю
+Align Top	Выровнять по верхнему краю
+All	Все
+All (%1)	Все (%1)
+All Active Views	Все активные виды
+All data	Все данные
+All Data (JSON)	Все данные (JSON)
+All edges	Все границы
+All files (*.*)	Все файлы (*.*)
+All output frames	Все выходные кадры
+All time	За всё время
+All types	Все типы
+Analysis View (Simple + Processing)	Анализ (простой вид и обработка)
+Analyzing image with Gemini Vision...	Анализ изображения через Gemini Vision...
+Analyzing prompt structure with Gemini AI...	Анализ структуры промпта через Gemini...
+Any data	Любые данные
+API Execution Mode	Режим выполнения API
+API Key & AI Settings	Ключ API и настройки ИИ
+App & Modal Headers	Заголовки приложения и окон
+Appearance	Внешний вид
+Apply	Применить
+Apply & Close	Применить и закрыть
+Apply & Save	Применить и сохранить
+Apply Changes	Применить изменения
+Apply to all	Применить ко всем
+Apply one crop or grid template to an entire image collection.	Применить шаблон обрезки или сетки ко всей коллекции изображений.
+Apply settings, then run the canvas graph. Connected view ports override file inputs.	Примените настройки и запустите граф. Подключённые порты заменяют входные файлы.
+Are you sure you want to clear all entities from the canvas?	Удалить все объекты с холста?
+Art style, lighting, palette...	Стиль, освещение, палитра...
+Ask Gemini... (Enter to send, Shift+Enter for new line)	Спросите Gemini... (Enter — отправить, Shift+Enter — новая строка)
+ASPECT RATIO	СООТНОШЕНИЕ СТОРОН
+Aspect ratio	Соотношение сторон
+Aspect Ratio	Соотношение сторон
+Aspect Ratio:	Соотношение сторон:
+Asset Base Name	Базовое имя файла
+Asset name	Имя файла
+Assign selected slice	Назначить выбранный фрагмент
+Attach Image	Прикрепить изображение
+Audio Feedback & Notifications	Звуки и уведомления
+Auto	Авто
+Auto (Fit Image)	Авто (по изображению)
+Auto crop landscape output to 16:9	Автоматически обрезать горизонтальный результат до 16:9
+Auto Download	Автосохранение
+Auto-insert into node: OFF	Автовставка в ноду: ВЫКЛ
+Auto-insert into node: ON	Автовставка в ноду: ВКЛ
+Auto-save: %1s	Автосохранение: %1 с
+Auto-scroll	Автопрокрутка
+Automatically export PNG images	Автоматически сохранять изображения PNG
+Autosave Interval:	Интервал автосохранения:
+Back	Назад
+BACK	НАЗАД
+Back View	Вид сзади
+BACKGROUND	ФОН
+Bake Inputs / Disconnect	Встроить входы / отключить
+Base Prompt	Основной промпт
+Batch	Пакетная обработка
+Batch 3D View Preparation & Slicing	Пакетная подготовка и нарезка 3D-видов
+Batch API	Пакетный API
+Batch API Mode	Режим пакетного API
+Batch API Mode - 50% cost	Пакетный API — скидка 50%
+Batch API (deferred remote generation)	Пакетный API (отложенная генерация)
+Batch API: background processing up to 24 hours.\nDevice: This device (native job journal)	Пакетный API: фоновая обработка до 24 часов.\nУстройство: этот компьютер (локальный журнал задач)
+Batch failed; see Task Queue / Batch Jobs.	Ошибка пакета; см. очередь задач / пакетные задания.
+Batch Images	Пакет изображений
+Batch images ready.	Пакет изображений готов.
+Batch Jobs	Пакетные задания
+Batch Jobs (%1)	Пакетные задания (%1)
+Batch Mode	Пакетный режим
+Batch Prepare	Подготовка пакета
+Batch requests and results	Пакетные запросы и результаты
+Bottom	Снизу
+Bounds	Границы
+Box Selection Tool	Прямоугольное выделение
+Breakdown by Model	Разбивка по моделям
+Browse	Обзор
+Button corner radius	Скругление кнопок
+Button size	Размер кнопок
+Camera Center	Центр камеры
+Cancel	Отмена
+CANCEL	ОТМЕНА
+Cancel active 3D batch	Отменить активный 3D-пакет
+Cancel Generation	Отменить генерацию
+Cancel job	Отменить задание
+Cancel Selected Task	Отменить выбранную задачу
+Cancel task	Отменить задачу
+Cancelled	Отменено
+Cancelled image generation	Генерация изображения отменена
+Cannot close the only canvas tab	Нельзя закрыть единственную вкладку холста
+Cannot create ZIP output path.	Не удалось создать путь для ZIP-архива.
+Cannot read data file	Не удалось прочитать файл данных
+Cannot save selection mask.	Не удалось сохранить маску выделения.
+Cannot send empty chat message.	Нельзя отправить пустое сообщение.
+Canvas cleared.	Холст очищен.
+Canvas is empty. Nothing to export.	Холст пуст. Нет данных для экспорта.
+CANVAS RESOLUTION	РАЗРЕШЕНИЕ ХОЛСТА
+Cards	Карточки
+Catalog	Каталог
+Catalog & Preset Library	Каталог и библиотека пресетов
+Category	Категория
+Chain execution finished	Выполнение цепочки завершено
+Changes are applied and saved automatically	Изменения применяются и сохраняются автоматически
+Character	Персонаж
+Character Analyzer	Анализатор персонажа
+Character Card	Карточка персонажа
+Character Generator	Генератор персонажа
+Character Image	Изображение персонажа
+Character Prompt	Промпт персонажа
+Character Sheet	Лист персонажа
+Character Sheet Gen	Генератор листа персонажа
+Character Studio	Студия персонажей
+Character Traits	Черты персонажа
+CHARACTERS	ПЕРСОНАЖИ
+Characters	Персонажи
+Characters View (Simple + Characters)	Персонажи (простой вид и персонажи)
+Check Batch Status	Проверить статус пакета
+Check status	Проверить статус
+Chinese	Китайский
+Choose Background Color	Выбрать цвет фона
+Choose Color	Выбрать цвет
+Choose how connections travel between nodes.	Выберите форму соединений между нодами.
+Choose text fonts and size independently from the panel controls.	Выберите шрифт и размер текста независимо от элементов панелей.
+Choose the application color palette.	Выберите цветовую палитру приложения.
+Choose the canvas pointer appearance.	Выберите вид указателя на холсте.
+Choose the panel material and its shared visual effects.	Выберите оформление панелей и визуальные эффекты.
+Clear	Очистить
+Clear all logs	Очистить журнал
+Clear Canvas	Очистить холст
+Clear Canvas Content	Очистить содержимое холста
+Clear Completed	Удалить завершённые
+Clear finished	Удалить завершённые
+Clear History	Очистить историю
+Clear Image	Удалить изображение
+Clear Node Content	Очистить содержимое ноды
+Clear Unused Full-Size Image Cache	Очистить неиспользуемый кэш оригиналов
+Cleared all input images	Входные изображения удалены
+Cleared node content	Содержимое ноды очищено
+Click	Нажать
+Click to Cut	Нажмите для разрезания
+Click to Reset Zoom to 100% (Ctrl 0)	Сбросить масштаб до 100% (Ctrl 0)
+Click to toggle Realtime Direct Mode / Deferred Batch API Mode (-50% Cost)	Переключить прямую генерацию / отложенный пакетный API (скидка 50%)
+Clipboard HUB	Центр буфера обмена
+Clipboard HUB • Alt + Shift + V	Центр буфера обмена • Alt + Shift + V
+Clone node including prompt and outputs	Клонировать ноду с промптом и результатами
+Close	Закрыть
+Close Application	Закрыть приложение
+Close Canvas Tab	Закрыть вкладку холста
+Close Node	Закрыть ноду
+Closed tab	Вкладка закрыта
+Cloud Sync & Project Backups	Облачная синхронизация и резервные копии
+Collapse / Expand Node	Свернуть / развернуть ноду
+Collapse Node Palette	Свернуть палитру нод
+Collapse View Controls	Свернуть панель видов
+Column positions, comma-separated	Позиции столбцов через запятую
+Columns	Столбцы
+Combine frames	Объединить кадры
+ComfyUI Provider Settings	Настройки провайдера ComfyUI
+ComfyUI Server Endpoint	Адрес сервера ComfyUI
+ComfyUI Workflow	Процесс ComfyUI
+ComfyUI Workflow Inspector & Runner	Настройка и запуск процесса ComfyUI
+ComfyUI Workflow Runner & Inspector	Запуск и настройка процесса ComfyUI
+Completed	Завершено
+Configure Comfy workflow and bindings...	Настроить процесс ComfyUI и привязки...
+Configure ComfyUI workflow  ›	Настроить процесс ComfyUI  ›
+Configure frame processing	Настроить обработку кадров
+Connect / Rewire	Соединить / переподключить
+Connect an image or image collection	Подключите изображение или коллекцию изображений
+Connect New Node	Подключить новую ноду
+Connected %1 to %2	Подключено: %1 → %2
+Connected from upstream prompt...	Подключено к входному промпту...
+Connections	Соединения
+Context Image	Контекстное изображение
+Copied	Скопировано
+Copied %1 entities to clipboard	Скопировано объектов: %1
+Copied image to clipboard	Изображение скопировано в буфер обмена
+Copied node content to clipboard	Содержимое ноды скопировано
+Copy all	Копировать всё
+Copy data	Копировать данные
+Copy full-res image to clipboard	Копировать изображение в исходном разрешении
+Copy Image	Копировать изображение
+Copy image to clipboard	Скопировать изображение в буфер обмена
+Copy message	Копировать сообщение
+Copy Node Content	Копировать содержимое ноды
+Copy original paths	Копировать пути оригиналов
+Copy prompt	Копировать промпт
+Copy prompt/image to clipboard	Копировать промпт / изображение
+Copy request recipe	Копировать параметры запроса
+Copy Selection	Копировать выделение
+Create copy of node	Создать копию ноды
+Created %1	Создано: %1
+CREATIVE WORKSPACE	ТВОРЧЕСКОЕ ПРОСТРАНСТВО
+Crop bounds (normalized)	Границы обрезки (нормализованные)
+Crop one image or reuse the selected crop across a collection.	Обрежьте одно изображение или примените выбранную обрезку ко всей коллекции.
+Crop template	Шаблон обрезки
+Cubic Bezier Spline	Кубическая кривая Безье
+Cursor Skin	Вид курсора
+Cursor Style	Стиль курсора
+Custom Background Color	Свой цвет фона
+Custom divider positions (0..1)	Позиции разделителей (0..1)
+Custom Node	Пользовательская нода
+Custom rows / columns	Свои строки / столбцы
+Cut	Вырезать
+Cut connection wire	Разрезать соединение
+Cut Connection\nHold Ctrl to slice wires	Разрезать соединение\nУдерживайте Ctrl для разрезания линий
+Cut Selection	Вырезать выделение
+Cut Wires	Разрезать соединения
+Cutter	Резак
+Cutter Tool	Инструмент разрезания
+Daily timeline	По дням
+Daily Timeline	По дням
+Data Reader	Чтение данных
+Data Stream	Поток данных
+Date	Дата
+Default Storage Folder:	Папка хранения по умолчанию:
+Deferred · Batch	Отложенный · пакетный
+Deferred processing up to 24 hours with reduced API cost.	Отложенная обработка до 24 часов со сниженной стоимостью API.
+Define character traits & appearance	Опишите черты и внешность персонажа
+Delayed · −50% cost	Отложенно · скидка 50%
+Delayed processing · −50% cost	Отложенная обработка · скидка 50%
+Delete	Удалить
+Delete selected frame (Delete)	Удалить рамку (Delete)
+Remove column	Уменьшить число столбцов
+Add column	Добавить столбец
+Remove row	Уменьшить число строк
+Add row	Добавить строку
+Open ZIP folder	Открыть папку с ZIP-архивом
+Text Input	Ввод текста
+Image Input	Ввод изображения
+Image Output	Вывод изображения
+Image Viewer	Просмотр изображения
+Media Viewer	Просмотр медиа
+Note	Заметка
+Prompt Processor	Обработчик промпта
+Prompt Analyzer	Анализатор промпта
+Prompt Sanitizer	Очистка промпта
+Translator	Переводчик
+Image Analyzer	Анализатор изображения
+Prompt Sequence Editor	Редактор последовательности промптов
+Image Sequence Generator	Генератор последовательности изображений
+Video Prompt Processor	Обработчик видеопромпта
+3D Generator	Генератор 3D
+3D Viewer	Просмотр 3D
+Reroute	Перенаправление
+Original	Оригинал
+Single Crop	Одна обрезка
+Multiple Frames	Несколько рамок
+Multiple Grid	Сетка
+Organize and pass original images without modifying them.	Упорядочивайте и передавайте оригиналы изображений без изменений.
+Draw several frames and produce one output image for every region.	Нарисуйте рамки и получите отдельное изображение для каждой области.
+Split the selected image with an adjustable row and column grid.	Разделите изображение настраиваемой сеткой строк и столбцов.
+Drop files or paste an image	Перетащите файлы или вставьте изображение
+Move dividers	Перемещать разделители
+Gutter	Зазор
+Frame	Рамка
+Duplicate	Дублировать
+Process	Обработать
+Processing...	Обработка...
+Process all	Обработать всё
+Export ZIP	Экспорт ZIP
+Send to Note	Отправить в заметку
+Original images	Оригиналы изображений
+Original + processed	Оригиналы и обработанные
+Processed only	Только обработанные
+Process to preview output assets	Запустите обработку для просмотра результатов
+Output images · %1	Выходные изображения · %1
+%1 outputs	Результатов: %1
+Prepared %1 original-resolution assets	Подготовлено изображений в исходном разрешении: %1
+Exported original-resolution assets: %1	Экспортированы изображения в исходном разрешении: %1
+Input changed; process the updated selection.	Входные данные изменились; обработайте обновлённое выделение.
+Grid template	Шаблон сетки
+Full image	Всё изображение
+Reset photo	Сбросить фото
+Inner edges	Внутренние границы
+Individual	Индивидуально
+Input images	Входные изображения
+Source images	Исходные изображения
+Results	Результаты
+Reset	Сбросить
+Settings	Настройки
+Preferences & System Settings (Ctrl + K)	Настройки приложения (Ctrl + K)
+API Keys	Ключи API
+Autosave & Storage	Автосохранение и хранение
+Models & AI	Модели и ИИ
+Sound	Звук
+Cloud & Backup	Облако и резервные копии
+Tray & Window	Трей и окно
+Keyboard Shortcuts	Горячие клавиши
+Notifications	Уведомления
+Enable notifications	Включить уведомления
+Notification duration	Длительность уведомлений
+Panel style	Стиль панелей
+Themes	Темы
+Theme	Тема
+Color theme	Цветовая тема
+Theme backgrounds	Фон темы
+Glass	Стекло
+Opaque	Непрозрачный
+Node Controls	Элементы управления нод
+Enable Node Hover Glow & Bring to Front	Подсвечивать ноду и выводить её вперёд при наведении
+Typography	Шрифты
+Font family	Семейство шрифта
+Font style	Начертание
+Interface size	Размер интерфейса
+Node field text	Текст в полях нод
+Adaptive field font when zooming out	Адаптивный шрифт полей при отдалении холста
+Sans serif	Без засечек
+Serif	С засечками
+Monospaced	Моноширинные
+Display fonts	Акцидентные
+Change backgrounds with the theme	Изменять фон вместе с темой
+Enabled: themed backgrounds. Disabled: Classic backgrounds with theme accents only.	Включено: фон темы. Выключено: фон Classic и только акценты темы.
+Change backgrounds with the theme\nDisabled: Classic windows, panels and text fields; only accents change.	Изменять фон вместе с темой\nВыключено: фон окон, панелей и текстовых полей остаётся Classic; меняются только акценты.
+Toggle Language (RU / EN)	Переключить язык (RU / EN)
+Help	Справка
+Image Editor	Редактор изображений
+Screenshot	Скриншот
+Area Screenshot	Скриншот области
+Generation (Queue)	Генерация (очередь)
+Queue idle	Очередь пуста
+Deferred Batch API	Отложенный пакетный API
+No active batches	Нет активных пакетов
+New Canvas	Новый холст
+New canvas	Новый холст
+Open	Открыть
+Save	Сохранить
+Save As	Сохранить как
+Save All	Сохранить всё
+Import	Импорт
+Export	Экспорт
+Undo	Отменить
+Redo	Повторить
+Home	В начало
+Refresh	Обновить
+Search	Поиск
+History	История
+Generation History	История генераций
+Prompt Library	Библиотека промптов
+Prompt catalog	Каталог промптов
+Prompt	Промпт
+Prompts	Промпты
+Enter prompt here...	Введите промпт...
+Type your notes here...	Введите текст...
+Write a note...	Напишите заметку...
+Add to or edit the prompt...	Дополните или измените промпт...
+Connected from upstream prompt...	Подключено к входному промпту...
+Image will appear here	Здесь появится изображение
+Generate Image	Создать изображение
+Generate Image (Batch)	Создать изображение (пакет)
+Generate	Создать
+Generating...	Генерация...
+Resolution	Разрешение
+Resolution:	Разрешение:
+Quality	Качество
+High quality	Высокое качество
+Standard	Стандартный
+Output format	Формат результата
+Background	Фон
+Transparent	Прозрачный
+Auto Download	Автосохранение
+Save generated images	Сохранять созданные изображения
+High PNG	PNG высокого качества
+Clear text	Очистить текст
+Copy text	Копировать текст
+Detach and embed text and images	Открепить и вставить текст и изображения
+Detach and paste	Открепить и вставить
+Copy	Копировать
+Paste	Вставить
+Insert	Вставить
+Insert into current document	Вставить в текущий документ
+Add to library	Добавить в библиотеку
+Open prompt library window	Открыть окно библиотеки промптов
+Add creative hint	Добавить творческую подсказку
+Dictation	Диктовка
+Select a prompt from the library	Выберите промпт в библиотеке
+Select a prompt to insert	Выберите промпт для добавления
+Select a prompt to preview	Выберите промпт для просмотра
+All categories	Все категории
+Root folder	Корневая папка
+All categories  ·  Root folder	Все категории  ·  Корневая папка
+No prompts in this folder	В этой папке нет промптов
+Open full prompt library…	Открыть полную библиотеку промптов…
+Generation model selection	Выбор модели генерации
+Square	Квадратная
+Landscape	По горизонтали
+Portrait	По вертикали
+Fast draft	Быстрый черновик
+High detail	Высокая детализация
+Custom size	Заданный размер
+Automatic selection	Автоматический выбор
+Improve detail, text and consistent editing. 1K / 2K / 4K.	Улучшенные детали, текст и последовательное редактирование. 1K / 2K / 4K.
+Complex compositions, accurate text and professional editing. Up to 4K.	Сложные композиции, точный текст и профессиональное редактирование. До 4K.
+Fast generation and editing with multiple images. 512px–4K.	Быстрая генерация и редактирование с несколькими изображениями. 512px–4K.
+Minimal latency for quick variations and large queues. 1K only.	Минимальная задержка для быстрых вариантов и больших очередей. Только 1K.
+Fast everyday image generation and editing.	Быстрая повседневная генерация и редактирование изображений.
+Maximum accuracy for complex visual tasks and editing.	Максимальная точность для сложных визуальных задач и редактирования.
+Image generation and editing with configurable image sizes.	Генерация и редактирование с настраиваемыми размерами изображения.
+WELCOME TO	ДОБРО ПОЖАЛОВАТЬ В
+IDEAS  IN  FLOW	ПОТОК ИДЕЙ
+IMAGINE  •  CONNECT  •  ENHANCE  •  CREATE	ПРЕДСТАВЛЯЙ  •  СОЕДИНЯЙ  •  УЛУЧШАЙ  •  СОЗДАВАЙ
+PROMPT MODIFIER 2  ·  NATIVE GPU EDITION	PROMPT MODIFIER 2  ·  НАТИВНАЯ GPU-ВЕРСИЯ
+API provider configured	API-провайдер настроен
+API Settings	Настройки API
+Resume previous workspace   →	Продолжить предыдущую работу   →
+No previous workspace	Нет предыдущей сессии
+Start New Canvas	Создать новый холст
+Minimize	Свернуть
+Maximize / restore	Развернуть / восстановить
+Scanning node registry	Сканирование реестра нод
+Recalculating workspace functions	Подготовка функций рабочего пространства
+Indexing render pipelines	Индексация конвейеров рендеринга
+Warming preview cache	Подготовка кэша предпросмотра
+Linking graph services	Подключение сервисов графа
+Finalizing workspace	Завершение подготовки
+Ready	Готово
+Function map %1 / 128	Карта функций %1 / 128
+On	Вкл
+Off	Выкл
+Enabled	Включено
+Disabled	Выключено
+Yes	Да
+No	Нет
+OK	ОК
+Error	Ошибка
+Warning	Предупреждение
+Information	Информация
+Confirm	Подтвердить
+Confirmation	Подтверждение
+Retry	Повторить
+Abort	Прервать
+Ignore	Игнорировать
+Discard	Не сохранять
+Save changes?	Сохранить изменения?
+Don't Save	Не сохранять
+Restore Defaults	Восстановить значения по умолчанию
+Reset to defaults	Сбросить настройки
+Search...	Поиск...
+Name	Имя
+Description	Описание
+Status	Статус
+Type	Тип
+Size	Размер
+Width	Ширина
+Height	Высота
+Rows	Строки
+Files	Файлы
+Images	Изображения
+Image	Изображение
+Text	Текст
+Video	Видео
+Audio	Аудио
+File	Файл
+Folder	Папка
+File name	Имя файла
+File type	Тип файла
+Recent	Недавние
+Favorites	Избранное
+Add to favorites	Добавить в избранное
+Remove from favorites	Удалить из избранного
+Pinned	Закреплённые
+Pin	Закрепить
+Unpin	Открепить
+Pin:	Закрепить:
+Clear selection	Снять выделение
+Select All	Выделить всё
+Select all	Выделить всё
+Invert selection	Инвертировать выделение
+Select tool	Выбрать инструмент
+Move	Перемещение
+Hand	Рука
+Brush	Кисть
+Eraser	Ластик
+Fill	Заливка
+Text Tool	Инструмент «Текст»
+Eyedropper	Пипетка
+Magic Wand	Волшебная палочка
+Rectangular Selection	Прямоугольное выделение
+Ellipse Selection	Овальное выделение
+Zoom	Масштаб
+Fit	Вписать
+Fit to window	Вписать в окно
+Zoom to 100%	Масштаб 100%
+Actual size	Исходный размер
+Layers	Слои
+Layer	Слой
+Active layer	Активный слой
+New layer	Новый слой
+Duplicate layer	Дублировать слой
+Delete layer	Удалить слой
+Merge Down	Объединить с нижним
+Merge layers	Объединить слои
+Flatten image	Свести изображение
+Opacity	Непрозрачность
+Hardness	Жёсткость
+Tolerance	Допуск
+Fill:	Заливка:
+Tolerance:	Допуск:
+Hardness:	Жесткость:
+Lock pixels	Блокировать пиксели
+Lock position	Блокировать позицию
+Lock all	Заблокировать полностью
+Show	Показать
+Hide	Скрыть
+View	Вид
+Tools	Инструменты
+Edit	Правка
+Window	Окно
+Exit	Выход
+Hotkey	Горячая клавиша
+Shortcuts	Горячие клавиши
+Reset all to defaults	Сбросить все по умолчанию
+Assign hotkey...	Назначить горячую клавишу...
+Remove hotkey	Удалить горячую клавишу
+Change shortcut (%1)...	Изменить клавишу (%1)...
+Already in use: %1	Уже используется: %1
+Remember my choice	Запомнить мой выбор
+Minimize to tray	Сворачивать в трей
+Close application	Закрывать приложение
+Close action	Действие при закрытии окна
+Minimize action	Действие при сворачивании окна
+System tray	Системный трей
+Save and Exit	Сохранить и выйти
+Open autosave folder	Открыть папку автосохранений
+Take Screenshot	Сделать скриншот
+Capture Region	Захват области
+Capture Full Screen	Захват полного экрана
+Capture Active Window	Захват активного окна
+Capture selected screen area	Захватить выделенную область экрана
+Capture full screen	Захватить полный экран
+Copy to clipboard	Скопировать в буфер обмена
+Image copied to clipboard	Изображение скопировано в буфер обмена
+Image saved	Изображение сохранено
+Canvas image saved	Изображение холста сохранено
+Import complete	Импорт завершен
+Import files	Импорт файлов
+Export...	Экспорт...
+Import...	Импорт...
+From clipboard	Из буфера
+From history	Из истории
+From viewer	Из просмотрщика
+Paste as layer	Вставить как слой
+Color	Цвет
+Choose primary color	Выбор основного цвета
+Choose background color	Выбор фонового цвета
+Node locked	Нода закреплена
+Node unlocked	Нода откреплена
+Node collapsed	Нода свёрнута
+Node expanded	Нода развёрнута
+Node closed	Нода закрыта
+Node header hidden. Hover the top edge to restore it.	Заголовок ноды скрыт. Наведите на верхний край для восстановления.
+Delete Selected	Удалить выбранное
+Deleted %1 entities	Удалено объектов: %1
+Details	Подробности
+Developer	Разработчик
+Disable gutter	Выключить зазор
+Disconnect all wires	Отключить все соединения
+Disconnect Node	Отключить ноду
+Disconnect Wire	Отключить соединение
+Discussion & Prompt Sharing	Обсуждение и обмен промптами
+Display an outline around the tool panels.	Показывать обводку вокруг панелей инструментов.
+Display duration	Длительность показа
+Display incoming text, images, or image batches	Показывать входной текст, изображения или пакеты изображений
+Display source image with output port	Показывать исходное изображение с выходным портом
+Display text, images, or image batches received through its input	Показывать текст, изображения или пакеты, полученные через вход
+Distribute Horizontally	Распределить горизонтально
+Distribute Vertically	Распределить вертикально
+Dividers	Разделители
+Dividers must be ordered and match the grid dimensions	Разделители должны идти по порядку и соответствовать размерам сетки
+Document loaded	Документ загружен
+Dolly Zoom	Плавный зум
+Dolly Zoom Tool (Drag Left/Right on Canvas to Zoom) [Z]	Плавный зум (тяните по холсту влево/вправо) [Z]
+Double-click to open Comfy Inspector	Двойной щелчок — открыть настройки ComfyUI
+Download Image	Скачать изображение
+Download selected frames as ZIP	Скачать выбранные кадры в ZIP
+Downloading model...	Скачивание модели...
+Drag Corner	Перетаскивайте угол
+Drag to Connect	Перетащите для подключения
+Drag to Disconnect	Перетащите для отключения
+Drag to Orbit • Wheel to Zoom	Перетаскивание — вращение • Колесо — масштаб
+Drag up/down to reposition panel	Перетащите вверх/вниз для перемещения панели
+Drop image here	Перетащите изображение сюда
+Drop or Click	Перетащите или нажмите
+Drop/Click	Перетащите / нажмите
+Duplicate Node	Дублировать ноду
+Duplicate with Content	Дублировать с содержимым
+Duplicated %1 entities	Дублировано объектов: %1
+Duplicated node	Нода дублирована
+Duplicated node with content	Нода дублирована с содержимым
+Edit node title	Изменить название ноды
+Edit the prompt in the node. Run generation from the node after applying settings.	Измените промпт в ноде. После применения настроек запустите генерацию из ноды.
+Edit Tool	Инструмент правки
+Edit with prompts	Редактировать промптами
+Edited image created successfully:\n%1	Изменённое изображение создано:\n%1
+Edited Output	Результат редактирования
+Edited Video	Изменённое видео
+Emotion	Эмоция
+EMOTION	ЭМОЦИЯ
+Emotion, mood and feeling...	Эмоция, настроение и ощущения...
+Enable automatic daily local project backup (.PMP)	Ежедневно создавать локальную резервную копию проекта (.PMP)
+Enable gutter	Включить зазор
+Enable popup notifications	Включить всплывающие уведомления
+Enable Shared Window Shimmer	Включить общую подсветку окон
+Endpoint URL:	URL сервера:
+English	Английский
+Enhance & process prompt	Улучшить и обработать промпт
+Enhanced Prompt	Улучшенный промпт
+Enhanced prompt generated successfully	Улучшенный промпт создан
+ENHANCED RESULT	УЛУЧШЕННЫЙ РЕЗУЛЬТАТ
+Enhanced result will appear here...	Здесь появится улучшенный результат...
+Enhancement Failed	Ошибка улучшения
+Enhancing prompt with Gemini AI...	Улучшение промпта через Gemini...
+Enter asset base name for packs:	Введите базовое имя файлов для пакетов:
+Enter input prompt or connect node...	Введите промпт или подключите ноду...
+Enter new title for node:	Введите новое название ноды:
+Enter prompt to inject into the workflow if bound...	Введите промпт для передачи в процесс при наличии привязки...
+Enter text to translate...	Введите текст для перевода...
+Enter text...	Введите текст...
+Enter your Google Gemini API key to enable AI image generation (Imagen 3), prompt enhancement, vision analysis and inpainting.	Введите ключ Google Gemini API для генерации изображений (Imagen 3), улучшения промптов, анализа изображений и дорисовки.
+Environment	Окружение
+ENVIRONMENT	ОКРУЖЕНИЕ
+Environment / setting description...	Описание окружения / обстановки...
+ERROR	ОШИБКА
+Estimated LLM Tokens	Примерное число токенов LLM
+Execution Controls	Управление выполнением
+Execution settings	Настройки выполнения
+Existing prompt	Существующий промпт
+Expand / Collapse	Развернуть / свернуть
+Expand / Collapse Toolbar	Развернуть / свернуть панель инструментов
+Expand Node Palette	Развернуть палитру нод
+Expand View Controls	Развернуть панель видов
+Export active pack ZIP...	Экспорт активного пакета в ZIP...
+Export all originals as ZIP...	Экспорт всех оригиналов в ZIP...
+Export Canvas to High-Res Image	Экспорт холста в высоком разрешении
+Export CSV	Экспорт CSV
+Export failed	Ошибка экспорта
+Export GLB / Save As...	Экспорт GLB / сохранить как...
+Export image to disk	Сохранить изображение на диск
+Export JSON	Экспорт JSON
+Export JSONL	Экспорт JSONL
+Export library	Экспорт библиотеки
+Export originals ZIP...	Экспорт оригиналов в ZIP...
+Export statistics	Экспорт статистики
+Exported %1 frames to %2	Экспортировано кадров: %1 в %2
+Exported %1 frames to ZIP: %2	Экспортировано кадров в ZIP: %1, путь: %2
+Extracted Tags	Извлечённые теги
+Extracting text from image...	Извлечение текста из изображения...
+Face limit (0 = automatic)	Лимит полигонов (0 — автоматически)
+Failed	Ошибка
+Failed / Cancelled	Ошибка / отмена
+Failed to enhance prompt with Gemini AI.	Не удалось улучшить промпт через Gemini.
+Failed to export canvas image.	Не удалось экспортировать изображение холста.
+Failed to load image preview	Не удалось загрузить предпросмотр
+File • %1	Файл • %1
+File Error	Ошибка файла
+File exceeds 16 MB.	Файл превышает 16 МБ.
+File Not Found	Файл не найден
+First-last (1-based)	Первый–последний (отсчёт с 1)
+Fit Image to Canvas Bounds	Вписать изображение в границы холста
+Fit Image to Window	Вписать изображение в окно
+Fit input images to aspect ratio with white borders	Вписать входные изображения с белыми полями
+Fit view	Вписать вид
+Flat / Gradient — Opaque panels	Плоский / градиент — непрозрачные панели
+Flat Filled — Solid icons	Плоские — заполненные иконки
+Flip horizontal	Отразить горизонтально
+Flip Image Horizontally	Отразить изображение по горизонтали
+Flip vertical	Отразить вертикально
+Folders & prompts	Папки и промпты
+Frame #%1	Кадр №%1
+Frame %1 — %2	Кадр %1 — %2
+Frame %1 failed: %2	Ошибка кадра %1: %2
+Frame %1 generated successfully!	Кадр %1 успешно создан!
+Frame %1: %2	Кадр %1: %2
+Frame %1: No image rendered yet	Кадр %1: изображение ещё не создано
+Frame empty	Пустой кадр
+Frame Images	Изображения кадров
+Frame Selection / All	Выбранные / все кадры
+Frame Time	Время кадра
+Frames	Кадры
+Frames & Prompts	Кадры и промпты
+Free	Свободно
+Free aspect ratio resize	Свободное изменение пропорций
+French	Французский
+From	Из
+Front	Спереди
+FRONT (Req)	СПЕРЕДИ (обяз.)
+Front (required)	Спереди (обязательно)
+Front View	Вид спереди
+Front View (Required)	Вид спереди (обязательный)
+Full	Полный
+Full View (All Tools)	Полный вид (все инструменты)
+Fullscreen	Полный экран
+Fullscreen (F11)	Полный экран (F11)
+Gallery	Галерея
+Gallery (%1)	Галерея (%1)
+Gallery %1 / %2	Галерея %1 / %2
+Gallery limit	Лимит галереи
+Games	Игры
+Games (deferred)	Игры (отложено)
+Gemini AI Chat	ИИ-чат Gemini
+Gemini API Key:	Ключ Gemini API:
+Gemini Chat	Чат Gemini
+Gemini Chat Node	Нода чата Gemini
+Gemini response received	Получен ответ Gemini
+General	Основные
+Generate 3D Meshes (.glb) from multiview or image	Создавать 3D-модели (.glb) по видам или изображению
+Generate consistent characters	Создавать согласованных персонажей
+Generate Images	Создать изображения
+Generate texture	Создать текстуру
+Generated Image	Созданное изображение
+Generated Output Preview	Предпросмотр результата
+Generating Frame %1 with %2...	Генерация кадра %1 через %2...
+Generating…	Генерация…
+Generation	Генерация
+Generation active	Генерация выполняется
+Generation failed	Ошибка генерации
+Generation Failed	Ошибка генерации
+Generation History & Statistics (Ctrl+H)	История генераций и статистика (Ctrl+H)
+Generation History & Timeline	История генераций и шкала времени
+Generation Modes	Режимы генерации
+Generation Parameters	Параметры генерации
+Generation recipe	Параметры генерации
+Generation Records	Записи генераций
+Generation task details	Подробности задачи генерации
+Geometry seed (-1 = automatic)	Сид геометрии (-1 — автоматически)
+German	Немецкий
+GitHub Source Code	Исходный код на GitHub
+Glass Effect — Blurred panels	Эффект стекла — размытые панели
+Google Gemini API Key:	Ключ Google Gemini API:
+Graph Telemetry & Canvas Statistics	Телеметрия графа и статистика холста
+Graph Validation Error	Ошибка проверки графа
+Green (Keep Object)	Зелёный (сохранить объект)
+Grid	Сетка
+Grid and slicing settings	Настройки сетки и нарезки
+Group Selected	Сгруппировать выделенное
+Grouped selected entities	Выделенные объекты сгруппированы
+Gutter on all edges	Зазор на всех границах
+Gutter on inner edges	Зазор на внутренних границах
+Gutter width	Ширина зазора
+Hand (H): drag to pan	Рука (H): перетаскивайте для перемещения
+Header button size	Размер кнопок заголовка
+Header icons	Иконки заголовка
+Help & Shortcuts (F1)	Справка и сочетания клавиш (F1)
+Help & Shortcuts Reference	Справка и горячие клавиши
+Hide / Show Node Panels	Скрыть / показать панели нод
+Hide Catalog (Ctrl+Space)	Скрыть каталог (Ctrl+Space)
+Hide Panel	Скрыть панель
+Hide Panel (H)	Скрыть панель (H)
+Hide View Modes	Скрыть режимы просмотра
+Highlight hovered nodes and bring them to the front.	Подсвечивать ноды при наведении и выводить их вперёд.
+History image file is missing	Файл изображения из истории отсутствует
+Home / Welcome Screen	Главная / экран приветствия
+Idea / Story Concept	Идея / концепция истории
+Idle	Ожидание
+IDLE	ОЖИДАНИЕ
+IDLE / Ready	ОЖИДАНИЕ / готово
+Image A	Изображение A
+Image B	Изображение B
+Image analysis completed successfully	Анализ изображения завершён
+Image cache cleared	Кэш изображений очищен
+Image Cards	Карточки изображений
+Image Editor: Modification	Редактор изображений: изменение
+Image Editor: Remove Background	Редактор изображений: удаление фона
+Image Editor: Remove Object	Редактор изображений: удаление объекта
+Image File Input	Загрузка изображения
+Image file not found on disk	Файл изображения не найден на диске
+Image Files (*.png *.jpg *.jpeg *.webp *.bmp)	Изображения (*.png *.jpg *.jpeg *.webp *.bmp)
+Image Files (*.png *.jpg *.jpeg *.webp)	Изображения (*.png *.jpg *.jpeg *.webp)
+Image Generated	Изображение создано
+Image generated successfully:\n%1	Изображение успешно создано:\n%1
+Image generated successfully!	Изображение успешно создано!
+Image Inpainting & Brush Editor	Дорисовка и редактор маски
+Image Inpainting Workflow	Процесс дорисовки изображения
+Image Input Loader	Загрузка изображения
+Image Input Node	Нода ввода изображения
+Image List	Список изображений
+Image Output Node	Нода вывода изображения
+Image removed from node	Изображение удалено из ноды
+Image Required	Нужно изображение
+Image Result Preview & Save	Предпросмотр и сохранение изображения
+Image Source	Источник изображения
+Image unavailable	Изображение недоступно
+Image Viewer (Output Source)	Просмотр изображения (источник результата)
+Image Viewer Node	Нода просмотра изображения
+Images / 3D Models	Изображения / 3D-модели
+Immediate generation	Немедленная генерация
+Import an API JSON workflow file...	Импортировать процесс в формате API JSON...
+Import ComfyUI API Workflow	Импорт процесса ComfyUI API
+Import failed	Ошибка импорта
+Import Images	Импорт изображений
+Import prompt library	Импорт библиотеки промптов
+Imported %1 image(s) as Image Viewer node(s)	Импортировано изображений в ноды просмотра: %1
+Init Frame	Начальный кадр
+Input	Вход
+Input A	Вход A
+Input A ▾	Вход A ▾
+Input B	Вход B
+Input B ▾	Вход B ▾
+Input B (Style/Mask)	Вход B (стиль / маска)
+Input B / References	Вход B / референсы
+Input Image	Входное изображение
+Input Image #%1	Входное изображение №%1
+Input Images	Входные изображения
+Input images · %1	Входные изображения · %1
+Input Port	Входной порт
+Input prompt is empty. Type a prompt or connect a node.	Входной промпт пуст. Введите промпт или подключите ноду.
+INPUT PROMPTS	ВХОДНЫЕ ПРОМПТЫ
+Inputs are owned by the node and its connected ports.	Входами управляют нода и её подключённые порты.
+Insert Reroute Dot	Вставить ноду перенаправления
+Inserted reroute into connection	В соединение добавлено перенаправление
+Inspect JSONL	Просмотр JSONL
+Inspect pack status / task ID	Проверить статус пакета / ID задачи
+Instructions / modification rules...	Инструкции / правила изменения...
+Invalid ComfyUI API JSON	Некорректный API JSON ComfyUI
+Invalid image: %1	Некорректное изображение: %1
+Invalid range	Неверный диапазон
+Invert	Инвертировать
+Inverted frame selection	Выделение кадров инвертировано
+Japanese	Японский
+Job ID	ID задания
+Just now	Только что
+Keep a daily local copy of your project.	Хранить ежедневную локальную копию проекта.
+Keep the app available in the system tray.	Оставлять приложение доступным в системном трее.
+Keep the app running in the system tray after closing.	Оставлять приложение в системном трее после закрытия окна.
+Key stored securely in system settings.	Ключ хранится в системных настройках.
+Keymap	Раскладка клавиш
+Korean	Корейский
+LEFT	СЛЕВА
+Left	Слева
+Left View	Вид слева
+Library	Библиотека
+LIGHTBOX VIEWER	ПРОСМОТР ИЗОБРАЖЕНИЙ
+LIGHTBOX VIEWER — %1	ПРОСМОТР ИЗОБРАЖЕНИЙ — %1
+Load view image...	Загрузить изображение вида...
+Loaded %1 images into source %2	Загружено изображений: %1, источник: %2
+Loaded 3D Model: %1	Загружена 3D-модель: %1
+Loaded image into slot #%1	Изображение загружено в слот №%1
+Local prompt (upstream prompt takes priority)	Локальный промпт (подключённый промпт имеет приоритет)
+Loop playback	Зациклить воспроизведение
+Magnifier (Z): drag left/right to zoom at the contact point	Лупа (Z): тяните влево/вправо для масштабирования у точки касания
+Main characters, physical appearance...	Главные персонажи, внешность...
+Mask	Маска
+Mask Editor	Редактор маски
+Mask file (empty = no mask)	Файл маски (пусто — без маски)
+Maximize / Restore	Развернуть / восстановить
+Maximize / Restore Window	Развернуть / восстановить окно
+Media dock hidden	Медиапанель скрыта
+Media dock visible	Медиапанель показана
+Media Input	Ввод медиа
+Media Output	Вывод медиа
+Media Viewer Node	Нода просмотра медиа
+Mini Games	Мини-игры
+Mini Games / Lounge	Мини-игры / отдых
+Minimize Window	Свернуть окно
+Mode	Режим
+Model	Модель
+Model file is missing or URL is invalid.	Файл модели отсутствует или URL некорректен.
+Model URL / Path	URL / путь модели
+Model version	Версия модели
+Modifiers	Модификаторы
+Modifiers (Appended to base prompt):	Модификаторы (добавляются после промпта):
+More tools	Другие инструменты
+Motion Prompt	Промпт движения
+Motion Video Prompt Pipeline	Процесс создания промпта движения для видео
+Move down	Переместить вниз
+Move up	Переместить вверх
+Moved input image to Slot B	Входное изображение перемещено в слот B
+Multi-Lang Translator	Многоязычный переводчик
+Multi-language translator	Многоязычный переводчик
+Multi-step Prompt Sequencer	Многошаговая последовательность промптов
+Multi-Track Timeline	Многодорожечная шкала времени
+Multiview	Несколько видов
+Mute popup notifications	Отключить всплывающие уведомления
+Negative Prompt:	Негативный промпт:
+New Canvas Tab (Ctrl+T)	Новая вкладка холста (Ctrl+T)
+New folder	Новая папка
+New workspace ready	Новое рабочее пространство готово
+Newest first	Сначала новые
+News & Updates	Новости и обновления
+Next Image (Right Arrow)	Следующее изображение (стрелка вправо)
+Next tab	Следующая вкладка
+No 3D model loaded to take snapshot	Для снимка нужно загрузить 3D-модель
+No 3D tasks or batches	Нет 3D-задач или пакетов
+No batch jobs	Нет пакетных заданий
+No frames configured	Рамки не настроены
+No generated frames selected	Созданные кадры не выбраны
+No generated frames selected for ZIP export	Не выбраны кадры для экспорта в ZIP
+No image loaded	Изображение не загружено
+No input images to send to Note	Нет входных изображений для отправки в заметку
+No input images.\nDrop or connect.	Нет входных изображений.\nПеретащите или подключите.
+No output generated yet	Результат ещё не создан
+No output images to send to Note	Нет выходных изображений для отправки в заметку
+No packs available to export	Нет пакетов для экспорта
+No packs yet.\nClick 'Save as Pack'.	Пакетов пока нет.\nНажмите «Сохранить как пакет».
+No prompt to analyze. Connect a node or enter prompt elements.	Нет промпта для анализа. Подключите ноду или заполните элементы промпта.
+No prompt to sanitize. Connect a node or enter text.	Нет промпта для очистки. Подключите ноду или введите текст.
+No references added.\nDrop images or connect Sequence Prompts.	Референсы не добавлены.\nПеретащите изображения или подключите последовательность промптов.
+No slices.\nClick 'Slice Current'.	Нет фрагментов.\nНажмите «Нарезать текущее».
+No source image selected to slice	Не выбрано исходное изображение для нарезки
+No tasks in queue	В очереди нет задач
+No Workflow Loaded	Процесс не загружен
+No workflow loaded. Click 'Import API JSON' to select a workflow.	Процесс не загружен. Нажмите «Импорт API JSON» для выбора.
+Node	Нода
+Node / Model	Нода / модель
+Node Appearance	Оформление нод
+Node Content	Содержимое ноды
+Node corner radius	Скругление ноды
+Node Help & Presets	Справка и пресеты ноды
+Node icons, controls, corners and hover behavior.	Иконки, кнопки, скругление и поведение нод при наведении.
+Node Inspector — %1	Настройки ноды — %1
+Node parameters or prompt data...	Параметры ноды или данные промпта...
+Node pinned to top	Нода закреплена поверх остальных
+Node Properties	Свойства ноды
+Node unavailable	Нода недоступна
+Node unpinned	Нода откреплена
+None	Нет
+None / Custom	Нет / свой
+Normal	Обычный
+Normal · Direct	Обычный · прямой
+Note Node	Нода заметки
+Note Text	Текст заметки
+Oldest first	Сначала старые
+One shared light effect across panels and the app header.	Единая подсветка панелей и заголовка приложения.
+Open %1	Открыть %1
+Open 3D Model File	Открыть файл 3D-модели
+Open active and pending generation tasks	Открыть активные и ожидающие задачи генерации
+Open Catalog (Ctrl+Space)	Открыть каталог (Ctrl+Space)
+Open checkpoint folder	Открыть папку контрольных точек
+Open Debug Console Log	Открыть журнал отладки
+Open existing project file	Открыть существующий проект
+Open failed	Ошибка открытия
+Open generation queue	Открыть очередь генерации
+Open Graph	Открыть граф
+Open model / preview	Открыть модель / предпросмотр
+Open node in standalone dialog	Открыть ноду в отдельном окне
+Open output folder	Открыть папку результатов
+Open previous prompt and image generations	Открыть предыдущие генерации промптов и изображений
+Open Project / Canvas	Открыть проект / холст
+Open task queue and Batch jobs	Открыть очередь задач и пакетные задания
+Open under the cursor (Shift+F or Tab)	Открыть под курсором (Shift+F или Tab)
+OpenAI API Key (Optional):	Ключ OpenAI API (необязательно):
+Optimized Prompt	Оптимизированный промпт
+Optional Prompt Override / Text:	Необязательный промпт / текст для замены:
+Original image / mask bindings	Привязки исходного изображения / маски
+Original local image (or connect node port)	Локальное исходное изображение (или подключите порт ноды)
+Orthogonal	Прямоугольные
+Orthogonal (Right-Angle)	Прямоугольные соединения
+Orthogonal Lines (Shift+E)	Прямоугольные линии (Shift+E)
+Orthogonal Wires	Прямоугольные соединения
+Outline — Contour icons	Контурные иконки
+Outline color	Цвет обводки
+Outpainting	Расширение изображения
+Outpainting prompt	Промпт расширения
+Output	Выход
+Output %1 — %2	Результат %1 — %2
+Output Format	Формат результата
+Output Image	Выходное изображение
+Output Images	Выходные изображения
+Output Node(s) ID:	ID выходных нод:
+Output Port	Выходной порт
+Output Resolution:	Выходное разрешение:
+Outputs	Выходы
+Overview & Breakdowns	Обзор и разбивка
+Pack details	Подробности пакета
+Pack range	Диапазон пакетов
+Packs ZIP	ZIP пакетов
+PALETTE & COLOR	ПАЛИТРА И ЦВЕТ
+Panel Animation Background	Анимированный фон панелей
+Panels & Glass	Панели и стекло
+Parallel tasks	Параллельные задачи
+Parallel tasks:	Параллельные задачи:
+Paste Clipboard Content	Вставить содержимое буфера
+Paste text/image into node	Вставить текст / изображение в ноду
+Pasted content into node	Содержимое вставлено в ноду
+Pasted from clipboard	Вставлено из буфера обмена
+Pasted nodes from clipboard	Ноды вставлены из буфера обмена
+Pick...	Выбрать...
+PIN — Always on Top	PIN — Поверх всех окон
+Pin Node (Always on Top)	Закрепить ноду поверх остальных
+Pixels	Пиксели
+Play a notification when generation fails.	Воспроизводить звук при ошибке генерации.
+Play a notification when generation finishes.	Воспроизводить звук после завершения генерации.
+Play alert sound on generation error	Звуковой сигнал при ошибке генерации
+Play chime sound on generation complete	Звуковой сигнал при завершении генерации
+Please enter a Gemini API key first.	Сначала введите ключ Gemini API.
+Please enter a modification description.	Введите описание изменений.
+Please enter a prompt before generating an image.	Введите промпт перед генерацией изображения.
+Please enter an API key first.	Сначала введите ключ API.
+Please enter an inpainting prompt.	Введите промпт дорисовки.
+Please select an image file to analyze.	Выберите изображение для анализа.
+Please select or connect an image to analyze.	Выберите или подключите изображение для анализа.
+Please select or paste an image in Slot A first.	Сначала выберите или вставьте изображение в слот A.
+Poll Batch Status on Server	Проверить статус пакета на сервере
+Polling server for batch results...	Проверка результатов пакета на сервере...
+Popout	В отдельное окно
+Popup visibility and duration. The header bell controls the same setting.	Видимость и длительность уведомлений. Колокольчик в заголовке управляет этой же настройкой.
+Pose Creator	Создание позы
+Pose Map	Карта позы
+Prefix (Prepended to base prompt):	Префикс (добавляется перед промптом):
+Press ↑ / ↓ to navigate, Enter to spawn, Esc to cancel	↑ / ↓ — выбор, Enter — добавить, Esc — отмена
+Previous Image (Left Arrow)	Предыдущее изображение (стрелка влево)
+Previous tab	Предыдущая вкладка
+Previous workspace restored	Предыдущее рабочее пространство восстановлено
+Primary Active View	Основной активный вид
+Process input images frame by frame	Обрабатывать входные изображения покадрово
+Processing	Обработка
+Prompt / Instructions	Промпт / инструкции
+Prompt / instructions for 3D generation...	Промпт / инструкции для 3D-генерации...
+Prompt / Parameters	Промпт / параметры
+Prompt analyzed successfully into structured components	Промпт разобран на структурные компоненты
+Prompt Analyzer Node	Нода анализатора промпта
+Prompt Combination & Style Modifiers	Объединение промптов и модификаторы стиля
+PROMPT DESCRIPTION	ОПИСАНИЕ ПРОМПТА
+Prompt description will appear here...	Здесь появится описание промпта...
+Prompt Enhancer	Улучшение промпта
+Prompt for selected frame...	Промпт для выбранного кадра...
+Prompt Library (Catalog menu)	Prompt Library (Меню каталога)
+Prompt Matrix	Матрица промптов
+Prompt or folder name	Название промпта или папки
+Prompt Output	Вывод промпта
+PROMPT OUTPUT	ВЫВОД ПРОМПТА
+Prompt Processor Node	Нода обработки промпта
+Prompt Required	Нужен промпт
+Prompt sanitized successfully	Промпт успешно очищен
+Prompt Sequence	Последовательность промптов
+Prompt Sequence Editor / Storyboard	Редактор последовательности / раскадровка
+Prompt sequence modified successfully!	Последовательность промптов изменена!
+Prompt Snippet / Configuration:	Фрагмент промпта / конфигурация:
+Prompt Sockets & Binding	Порты и привязки промпта
+Prompt Stream	Поток промпта
+Prompt template...	Шаблон промпта...
+Prompt translated successfully	Промпт переведён
+Prompts Sequence	Последовательность промптов
+Queued	В очереди
+Quick Favorites	Быстрое избранное
+Quick Modifiers:	Быстрые модификаторы:
+Quick Search / Add Node	Быстрый поиск / добавить ноду
+Ratio	Пропорции
+Raw API JSON	Исходный API JSON
+Read data will appear here...	Здесь появятся прочитанные данные...
+READY	ГОТОВО
+Ready. Paint mask or draw color annotations.	Готово. Нарисуйте маску или цветовые пометки.
+Realtime Direct REST Engine	Прямой REST-движок
+Recently	Недавно
+Recover durable batch checkpoint	Восстановить пакет из контрольной точки
+Red (Remove Object)	Красный (удалить объект)
+Reference Images	Референсные изображения
+References · %1	Референсы · %1
+Refresh Batch Status	Обновить статус пакета
+Refresh input	Обновить вход
+Reload Project	Перезагрузить проект
+Remote ID	Удалённый ID
+Remove	Удалить
+Remove areas painted in RED, preserve GREEN	Удалить красные области, сохранить зелёные
+Remove BG	Удалить фон
+Remove finished job	Удалить завершённое задание
+Remove history	Удалить историю
+Remove history entry	Удалить запись истории
+Remove image from node	Удалить изображение из ноды
+Remove node from canvas	Удалить ноду с холста
+Remove Object	Удалить объект
+Remove selected	Удалить выбранное
+Remove selected entries? Original files and statistics are retained.	Удалить выбранные записи? Исходные файлы и статистика сохранятся.
+Remove selected input	Удалить выбранный вход
+Rename Node	Переименовать ноду
+Renamed to %1	Новое название: %1
+Render API	API рендеринга
+Render Framerate	Частота кадров рендеринга
+Rendered Video	Созданное видео
+Request details	Подробности запроса
+Reroute Junction	Соединитель перенаправления
+Reroute Tool	Инструмент перенаправления
+Reroute Tool\nHold Ctrl+Alt to spawn dot	Перенаправление\nУдерживайте Ctrl+Alt для добавления соединителя
+Reset accumulated statistics? Generation files and gallery will remain.	Сбросить накопленную статистику? Файлы генераций и галерея сохранятся.
+Reset Camera Position (100%)	Сбросить положение камеры (100%)
+Reset canvas transform and clear edits	Сбросить трансформацию холста и изменения
+Reset Canvas View	Сбросить вид холста
+Reset prompt and generated images	Сбросить промпт и созданные изображения
+Reset statistics	Сбросить статистику
+Reset Zoom to 100%	Сбросить масштаб до 100%
+Resize Node	Изменить размер ноды
+Restore original to canvas	Вернуть оригинал на холст
+Restore request settings to AI Image Editor	Восстановить настройки запроса в ИИ-редакторе
+RIGHT	СПРАВА
+Right	Справа
+Right View	Вид справа
+Root	Корень
+Rotate 90 degrees	Повернуть на 90 градусов
+Row positions, comma-separated	Позиции строк через запятую
+Run / Resume 3D	Запустить / продолжить 3D
+RUNNING	ВЫПОЛНЯЕТСЯ
+Running Pipeline...	Выполнение процесса...
+Running...	Выполнение...
+Russian	Русский
+Safe Prompt	Безопасный промпт
+Sanitized Prompt	Очищенный промпт
+Sanitized prompt will appear here...	Здесь появится очищенный промпт...
+Sanitizing prompt with Gemini AI...	Очистка промпта через Gemini...
+Save active views as pack	Сохранить активные виды как пакет
+Save current graph project	Сохранить текущий проект графа
+Save edits	Сохранить изменения
+Save failed	Ошибка сохранения
+Save Graph	Сохранить граф
+Save Image	Сохранить изображение
+Save image to disk	Сохранить изображение на диск
+Save Key	Сохранить ключ
+Save node prompt	Сохранить промпт ноды
+Save Project / Canvas	Сохранить проект / холст
+Saved	Сохранено
+Saved %1 to library	Сохранено в библиотеку: %1
+Saved pack: %1	Сохранён пакет: %1
+Saved prompt description to library	Описание промпта сохранено в библиотеку
+Saved prompt to library	Промпт сохранён в библиотеку
+Scale Image to Fill Canvas	Заполнить холст изображением
+Scene Extents	Границы сцены
+Scene Prompts	Промпты сцен
+Screenplay Reader	Чтение сценария
+Screenplay Writer	Создание сценария
+Screenshots	Скриншоты
+Script Generator	Генератор скриптов
+Script generator & runner	Создание и запуск скриптов
+Script Input	Ввод сценария
+Script Modifier	Изменение сценария
+Script Text	Текст сценария
+Script Viewer	Просмотр сценария
+Scripts	Сценарии
+Search / Add Node	Поиск / добавить ноду
+Search logs...	Поиск по журналу...
+Search nodes...	Поиск нод...
+Search prompt, model or filename	Поиск промпта, модели или имени файла
+Search prompts / models	Поиск промптов / моделей
+Seconds	Секунды
+Select	Выбрать
+Select %1 View Image	Выбрать изображение вида %1
+Select an Item	Выберите элемент
+Select any preset or workflow from the catalog to view details and add to canvas.	Выберите пресет или процесс в каталоге для просмотра и добавления на холст.
+Select at least 2 entities to align	Выберите не менее двух объектов для выравнивания
+Select Base Image for Inpainting	Выберите исходное изображение для дорисовки
+Select failed packs only	Выбрать только пакеты с ошибками
+Select Image	Выбрать изображение
+Select Image for 3D Generation	Выберите изображение для 3D-генерации
+Select Image for Slot #%1	Выберите изображение для слота №%1
+Select image path...	Выберите путь изображения...
+Select Image to Analyze	Выберите изображение для анализа
+Select Images	Выбрать изображения
+Select Images for Input Grid	Выберите изображения для входной сетки
+Select input file	Выберите входной файл
+Select original image	Выберите исходное изображение
+Select Output Directory	Выберите папку результатов
+Select Slot A Image	Выберите изображение слота A
+Select Slot B Image	Выберите изображение слота B
+Selected all output frames	Выбраны все выходные кадры
+Selected Entities	Выбранные объекты
+Selected input slot #%1	Выбран входной слот №%1
+Selected output frame #%1	Выбран выходной кадр №%1
+Selected range %1 to %2	Выбран диапазон от %1 до %2
+Selected scene prompt text...	Текст промпта выбранной сцены...
+Selection	Выделение
+Selection Tool\nHold Shift for additive select	Выделение\nУдерживайте Shift для добавления к выделению
+Send AI Request	Отправить запрос ИИ
+Sequence Data	Данные последовательности
+Sequence Mode	Режим последовательности
+Sequence Output	Вывод последовательности
+Sequence Pack	Пакет последовательности
+Sequence Prompts	Промпты последовательности
+Sequences & Anim	Последовательности и анимация
+Sequential prompts	Последовательные промпты
+Session Autosave & Default Folders	Автосохранение сессии и папки по умолчанию
+Session save failed	Ошибка сохранения сессии
+Sever All Connections	Разорвать все соединения
+Sever Connection	Разорвать соединение
+Severed connections for %1	Разорваны соединения ноды %1
+Shared control sizes for the main window and modal title bars.	Общие размеры кнопок заголовков главного и модальных окон.
+Show / Hide Catalog	Показать / скрыть каталог
+Show / hide the node catalog	Показать / скрыть каталог нод
+Show Glass Panel Outline	Показывать обводку стеклянных панелей
+Show messages about actions, results and errors on the canvas.	Показывать сообщения о действиях, результатах и ошибках на холсте.
+Show Panel	Показать панель
+Show Panel (H)	Показать панель (H)
+Show parameters and guidance	Показать параметры и инструкции
+Show popup notifications	Показывать всплывающие уведомления
+Show View Modes	Показать режимы просмотра
+Simple View (Catalog, General, Input, Output, AI Tools, 3D, File)	Простой вид (каталог, основные, вход, выход, ИИ, 3D, файлы)
+Slot A Empty	Слот A пуст
+Slot A Required	Нужно заполнить слот A
+Slot A: Source Image	Слот A: исходное изображение
+Slot B Empty	Слот B пуст
+Slot B: Blend / Style Reference	Слот B: смешивание / референс стиля
+Smart Guides	Умные направляющие
+Smart Guides (Magnet) (Shift+L)	Умные направляющие (магнит) (Shift+L)
+Snap to edges & center	Привязка к краям и центру
+Snap to Grid	Привязка к сетке
+Snap to Grid (Shift+W)	Привязка к сетке (Shift+W)
+Sockets & Bindings	Порты и привязки
+Sound Volume:	Громкость звука:
+Source Image	Исходное изображение
+Source image path...	Путь исходного изображения...
+Source Prompt	Исходный промпт
+SOURCE TEXT	ИСХОДНЫЙ ТЕКСТ
+Source Text	Исходный текст
+Spaghetti Lines (Shift+E)	Плавные линии (Shift+E)
+Spanish	Испанский
+Spatial Index	Пространственный индекс
+Spawned %1	Добавлено: %1
+Spline	Кривая
+Start with Blank Canvas	Начать с пустого холста
+State	Состояние
+Static Glass	Статичное стекло
+Statistics	Статистика
+Sticky Markdown Note	Заметка Markdown
+Sticky Note / Comment	Заметка / комментарий
+Sticky Note Content	Содержимое заметки
+Stop (%1/%2)	Остановить (%1/%2)
+Stop monitoring	Остановить отслеживание
+Stop node generation before editing its mask.	Остановите генерацию ноды перед редактированием маски.
+Stop this node before changing generation settings.	Остановите ноду перед изменением настроек генерации.
+Stopping...	Остановка...
+Storage folder	Папка хранения
+Storyboard Sequencer	Последовательность раскадровки
+Straight Line	Прямая линия
+Style	Стиль
+STYLE	СТИЛЬ
+Style / Reference	Стиль / референс
+Style or mask path...	Путь стиля или маски...
+Style Preset:	Пресет стиля:
+Style Reference	Референс стиля
+Subtitle / Note:	Подзаголовок / заметка:
+SUCCESS	УСПЕХ
+Supersampling	Суперсэмплинг
+Swap with	Поменять местами с
+Switched model to %1	Выбрана модель %1
+Switched to %1	Переключено на %1
+Switched to Batch API Mode (-50% Cost)	Включён пакетный API (скидка 50%)
+Switched to Realtime Direct Mode	Включена прямая генерация
+Sync history	Синхронизировать историю
+Synced %1 frame prompts from upstream sequence	Синхронизировано промптов кадров: %1
+Synced prompt from upstream text	Промпт синхронизирован с входным текстом
+System Logs	Системный журнал
+SYSTEM LOGS & NOTIFICATIONS	СИСТЕМНЫЙ ЖУРНАЛ И УВЕДОМЛЕНИЯ
+Target AI Model:	Целевая модель ИИ:
+Target Input Name:	Имя целевого входа:
+Target language	Язык перевода
+Target language: %1	Язык перевода: %1
+Target Node ID:	ID целевой ноды:
+Task details	Подробности задачи
+Task ID	ID задачи
+Task Queue	Очередь задач
+Task Queue (%1)	Очередь задач (%1)
+Task Queue Drawer (Ctrl + T)	Панель очереди задач (Ctrl + T)
+Task Type	Тип задачи
+Technical Details	Технические сведения
+Test Key	Проверить ключ
+Testing connection...	Проверка соединения...
+Text (%1 chars)	Текст (%1 симв.)
+Text Data	Текстовые данные
+Text Input / Base Prompt	Ввод текста / основной промпт
+Text Input Node	Нода ввода текста
+Text Prompt Content	Текст промпта
+Text Prompt Input	Ввод текстового промпта
+Texture alignment	Выравнивание текстуры
+Texture quality	Качество текстуры
+Texture seed (-1 = automatic)	Сид текстуры (-1 — автоматически)
+Textures Active & Cached	Активные и кэшированные текстуры
+The first frame must not be after the last frame.	Первый кадр не может быть позже последнего.
+The last canvas tab stays open	Последняя вкладка холста остаётся открытой
+The node changed or its canvas is no longer active. Reopen its settings.	Нода изменилась или её холст больше не активен. Откройте настройки заново.
+Theme Palette	Палитра темы
+Themes, panel rendering, cursors, node controls and typography. Changes apply immediately.	Темы, оформление панелей, курсоры, элементы нод и шрифты. Изменения применяются сразу.
+This batch belongs to another canvas or session	Этот пакет относится к другому холсту или сессии
+Timestamp	Время
+Title	Название
+To	В
+To History	В историю
+To Tasks	К задачам
+Toggle Main Menu Bar	Показать / скрыть главное меню
+Toggle node header	Показать / скрыть заголовок ноды
+Toggle Queue & Batch Status Line	Показать / скрыть строку очереди и пакетного API
+Top	Сверху
+Total Entities	Всего объектов
+Total items: %1 | Total render time: %2s	Всего: %1 | Общее время рендеринга: %2 с
+Total items: 0 | Total time: 0.0s	Всего: 0 | Общее время: 0.0 с
+Total Prompt Characters	Всего символов в промптах
+TRANSFORM SETTINGS	НАСТРОЙКИ ТРАНСФОРМАЦИИ
+Translate & localize prompts	Перевести и локализовать промпты
+Translated Prompt	Переведённый промпт
+Translated prompt will appear here...	Здесь появится переведённый промпт...
+TRANSLATED TEXT	ПЕРЕВЕДЁННЫЙ ТЕКСТ
+Translating prompt with Gemini AI...	Перевод промпта через Gemini...
+Translator input is empty. Type a prompt or connect a node.	Текст для перевода пуст. Введите промпт или подключите ноду.
+Translator Node	Нода переводчика
+Trash	Корзина
+Tripo3D API Key (3D Generation):	Ключ Tripo3D API (3D-генерация):
+Turntable Render	Рендер вращения
+Type your prompt text here...	Введите текст промпта...
+Type your query below or connect an upstream text node.	Введите запрос ниже или подключите входную текстовую ноду.
+Unknown	Неизвестно
+Unsupported or damaged document.	Неподдерживаемый или повреждённый документ.
+Updated node: %1	Нода обновлена: %1
+Use prompt	Использовать промпт
+Use Workflow's own internal prompt (no external override)	Использовать внутренний промпт процесса (без внешней замены)
+User Query	Запрос пользователя
+Validation Success	Проверка пройдена
+Video A	Видео A
+Video B	Видео B
+Video Director Prompt	Режиссёрский промпт видео
+Video Editor	Видеоредактор
+Video Editor Node	Нода видеоредактора
+Video Output	Вывод видео
+Video Output Player	Просмотр результата видео
+Video Processor	Обработчик видео
+Video Prompt	Промпт видео
+Video Result Renderer	Рендер результата видео
+Video View (Simple + Scripts & Video)	Видео (простой вид, сценарии и видео)
+View & edit script outputs	Просмотр и правка результатов сценария
+View image	Просмотреть изображение
+View originals	Просмотреть оригиналы
+Viewer	Просмотрщик
+Viewport Snapshot	Снимок вида
+Vision AI & OCR Analysis	ИИ-анализ изображений и распознавание текста
+Vision Image Analyzer	ИИ-анализатор изображений
+Visual Theme	Цветовая тема
+VRAM Status	Состояние видеопамяти
+Wait for generation or cancel before applying.	Дождитесь генерации или отмените её перед применением.
+Welcome to Prompt Modifier 2	Добро пожаловать в Prompt Modifier 2
+Welcome to PromptModifier2 v0.1.0 — Quick Start Templates	Добро пожаловать в PromptModifier2 v0.1.0 — быстрый старт
+Window Pinned Always on Top	Окно закреплено поверх остальных
+Window Unpinned	Окно откреплено
+Windows	Окна
+Windows Tray & Exit Behavior	Системный трей и закрытие окна
+Wire Connections	Соединения
+Wire Style: Orthogonal (Shift+E)	Соединения: прямоугольные (Shift+E)
+Wire Style: Spaghetti (Shift+E)	Соединения: плавные (Shift+E)
+Workflow and input bindings	Процесс и привязки входов
+Workflow Definition (API Format)	Описание процесса (формат API)
+Workflow graph is valid!\nDetected %1 nodes.	Граф процесса корректен!\nОбнаружено нод: %1.
+Workflow Groups	Группы процессов
+Write your notes, ideas, or workflow reminders here...	Введите заметки, идеи или напоминания о процессе...
+Write your prompt notes here...	Введите заметки к промпту...
+Zoom Factor	Коэффициент масштаба
+Zoom In (+15%) (Ctrl +)	Приблизить (+15%) (Ctrl +)
+Zoom Level (10% - 300%)	Масштаб (10%–300%)
+Zoom Out (-15%) (Ctrl -)	Отдалить (-15%) (Ctrl -)
+Autosave complete	Автосохранение завершено
+No grouping	Без группировки
+Quick Favorites (Q)	Быстрое избранное (Quick Favorites)
+To AI / mask →	В AI / маску →
+Enter a prompt before generation	Введите Prompt перед генерацией
+Reset all shortcuts and clear Quick Favorites?	Вернуть все сочетания по умолчанию и очистить Quick Favorites?
+Pick a color from the canvas	Взятие цвета с холста
+Magic Wand (W)	Волшебная палочка (W)
+Magic Wand (tool)	Волшебная палочка (Magic Wand)
+Forward	Вперёд
+All hotkeys have been reset to defaults.	Все горячие клавиши сброшены по умолчанию.
+All layers (Merged)	Все слои (Merged)
+Paste clipboard image as a new layer	Вставить изображение из буфера как новый слой
+You can minimize the window to the tray or close the application completely.	Вы можете свернуть окно в трей или полностью закрыть приложение.
+Select Magic Wand tool	Выбрать инструмент Волшебная палочка
+Select Fill tool	Выбрать инструмент Заливка
+Select Brush tool	Выбрать инструмент Кисть
+Select Eraser tool	Выбрать инструмент Ластик
+Select Zoom tool	Выбрать инструмент Лупа
+Select Move tool	Выбрать инструмент Перемещение
+Select Eyedropper tool	Выбрать инструмент Пипетка
+Select Rectangular Selection tool	Выбрать инструмент Прямоугольное выделение
+Select Hand tool	Выбрать инструмент Рука
+Select Arrow tool	Выбрать инструмент Стрелка
+Select Text tool	Выбрать инструмент Текст
+Select Rectangle Shape tool	Выбрать инструмент Фигура: Прямоугольник
+Selection (M)	Выделение (M)
+Selection cut to a new layer	Выделение вырезано в новый слой
+Selection extracted to a new layer (Ctrl+J)	Выделение извлечено в новый слой (Ctrl+J)
+Select an oval / elliptical area	Выделение овальной/эллиптической области
+Select a rectangular area	Выделение прямоугольной области
+Select adjacent pixels by color	Выделение смежных пикселей по цвету
+Select the whole canvas	Выделить весь холст
+Cut selection to a new layer	Вырезать выделение в новый слой
+Cut pixels to a separate layer	Вырезать пиксели в отдельный слой
+Subtract from selection (Alt)	Вычесть из выделения (Alt)
+Generation:	Генерация:
+A global shortcut must be a single key combination	Глобальная клавиша должна быть одним сочетанием
+Global shortcuts do not support sequences	Глобальные клавиши не поддерживают последовательности
+Global screenshots	Глобальные снимки
+Double-click to paste | Right-click for actions	Двойной клик — вставить | Правый клик — действия
+Close action (X button)	Действие при закрытии (крестик)
+Window close action:	Действие при закрытии окна:
+Window minimize action:	Действие при сворачивании окна:
+Dictation • Text Input	Диктовка • Text Input
+Add to Quick Favorites (Q)	Добавить в быстрое избранное (Q)
+Add to catalog	Добавить в каталог
+Add to Quick Favorites	Добавить в Quick Favorites
+Add selected prompt	Добавить выбранный промпт
+Add to current selection (Shift)	Добавить к текущему выделению (Shift)
+Add text to node	Добавить текст в ноду
+Add files to catalog	Добавить файлы в каталог
+Add this prompt	Добавить этот промпт
+Add text blocks	Добавление текстовых блоков
+Add a Gemini key in the application settings.	Добавьте ключ Gemini в настройках приложения.
+Add an OpenAI key in the application settings.	Добавьте ключ OpenAI в настройках приложения.
+Add commands using the context menu	Добавьте команды через правый клик
+Wait for the AI request to finish.	Дождитесь завершения AI-запроса.
+Alternative 1	Дополнительное 1
+Alternative 2	Дополнительное 2
+Alternative shortcut 1	Дополнительное сочетание 1
+Alternative shortcut 2	Дополнительное сочетание 2
+Pin entry	Закрепить запись
+Close PixFlow editor	Закрыть редактор PixFlow
+Close notification	Закрыть уведомление
+Fill Bucket	Заливка (Fill Bucket)
+Fill (G)	Заливка (G)
+Fill with a solid color	Заливка сплошным цветом
+Recording copied to the clipboard	Запись скопирована в системный буфер
+Recording is too short. Record again.	Запись слишком короткая. Повторите запись.
+Recording: %1 s • press stop to transcribe	Запись: %1 с • нажмите остановить для распознавания
+Launch editor (Global)	Запуск редактора (Global)
+Capture active window (Global)	Захват активного окна (Global)
+Capture full screen (Global)	Захват всего экрана (Global)
+Capture screen region (Global)	Захват области экрана (Global)
+From clipboard history	Из истории буфера
+Image %1 × %2	Изображение %1 × %2
+Images and projects (*.png *.jpg *.jpeg *.webp *.bmp *.qcanvas);;All files (*.*)	Изображения и проекты (*.png *.jpg *.jpeg *.webp *.bmp *.qcanvas);;Все файлы (*.*)
+Import cancelled: active canvas changed	Импорт отменён: активный холст изменился
+Import hotkey scheme	Импорт схемы горячих клавиш
+Name (Name)	Имя (Name)
+Layer name:	Имя слоя:
+Invert selected area	Инвертировать область выделения
+Program version and features	Информация о версии и возможностях программы
+Clipboard history	История буфера
+Clipboard history (QuickCanvas)	История буфера обмена (QuickCanvas)
+Clipboard history...	История буфера обмена...
+Source:	Источник:
+Crop canvas	Кадрирование холста
+Crop the canvas to the current selection bounds	Кадрировать весь холст по границам текущего выделения
+Catalog is empty	Каталог пуст
+Brush (B)	Кисть (B)
+Brush (tool)	Кисть (Brush)
+Key binding	Клавиша (Key-Binding)
+Command	Команда
+Hotkey conflict	Конфликт горячих клавиш
+Copy merged	Копировать сведено (Merged Copy)
+Catalog root	Корень каталога
+Lasso	Лассо
+Lasso (tool)	Лассо (Lasso)
+Eraser (E)	Ластик (E)
+Eraser (tool)	Ластик (Eraser)
+Line	Линия
+Line (tool)	Линия (Line)
+Magnifier	Лупа
+Magnifier (Z)	Лупа (Z)
+Magnifier / Dolly Zoom	Лупа / Долли зум
+Magnifier / Dolly Zoom (tool)	Лупа / Долли зум (Zoom)
+Maximum detail	Максимальная детализация
+Canvas zoom	Масштабирование холста
+Fit canvas to window	Масштабировать холст по размеру окна
+Windows default microphone • up to 120 seconds	Микрофон по умолчанию Windows • запись до 120 секунд
+Mini viewer	Мини просмотр
+Mini HUB — compact list	Мини HUB — компактный список
+Default speech recognition model:	Модель распознавания речи по умолчанию:
+Up one level	На уровень выше
+Press keys to search...	Нажмите клавиши для поиска...
+Press keys on the keyboard...	Нажмите клавиши на клавиатуре...
+Press a key combination\n(Backspace: remove, Esc: cancel)	Нажмите комбинацию клавиш на клавиатуре\n(Backspace: удалить, Esc: отмена)
+Press a shortcut	Нажмите сочетание
+Click to change key combination	Нажмите, чтобы изменить комбинацию клавиш
+Tab name	Название вкладки
+Folder name	Название папки
+Assign hotkeys	Назначить горячие клавиши
+Assign hotkeys…	Назначить горячие клавиши…
+Assign a hotkey	Назначить горячую клавишу
+Assign a hotkey\n<b>%1</b>	Назначить горячую клавишу\n<b>%1</b>
+Editor settings	Настройки редактора
+Clipboard storage settings	Настройки хранения Clipboard
+Start recording	Начать запись
+Font style %1	Начертание шрифта %1
+Not assigned	Не назначена
+Could not restore entry	Не удалось восстановить запись
+Could not restore history entry	Не удалось восстановить запись из истории
+Could not open microphone. Check the device and permissions in Windows settings.	Не удалось открыть микрофон. Проверьте устройство и доступ в настройках Windows.
+Could not open folder	Не удалось открыть папку
+Could not read keymap file.	Не удалось прочитать файл раскладки.
+Could not copy entry	Не удалось скопировать запись
+Could not save image	Не удалось сохранить изображение
+Could not save image.	Не удалось сохранить изображение.
+Could not save screenshot. Image copied to clipboard.	Не удалось сохранить скриншот. Изображение скопировано в буфер обмена.
+Could not save keymap file.	Не удалось сохранить файл раскладки.
+Recent captures and projects (QuickCanvas)	Недавние снимки и проекты (QuickCanvas)
+Recent captures and projects...	Недавние снимки и проекты...
+Recent screenshots (Autosave):	Недавние снимки экрана (Автосохранение):
+Opacity:	Непрозрачность:
+No image	Нет изображения
+No favorites yet.\nRight-click any tool\nor menu item to add it.	Нет элементов в избранном.\nНажмите ПКМ на любой инструмент\nили пункт меню для добавления.
+New	Новое
+New document	Новый документ
+About PixFlow editor	О программе PixFlow
+Stroke + Fill	Обводка + Заливка
+Sample:	Образец:
+Crop to selection	Обрезать по выделению
+Crop	Обрезка
+Crop canvas (tool)	Обрезка холста (Crop)
+General options	Общие
+Merge all layers into one	Объединить все слои в один
+Merge with previous	Объединить с предыдущим
+Windows and panels	Окна и панели
+Original saved	Оригинал сохранён
+Primary	Основное
+Primary shortcut	Основное сочетание
+Stop and transcribe	Остановить и распознать
+Unpin entry	Открепить запись
+Open Quick Favorites	Открыть быстрое избранное (Quick Favorites)
+Open in viewer	Открыть в просмотрщике
+Open in Editor	Открыть в Редакторе
+Open image in floating mini window	Открыть изображение в плавающем мини-окне
+Open image or project	Открыть изображение или проект
+Open image...	Открыть изображение...
+Open as new document	Открыть как новый документ
+Open recent captures manager	Открыть менеджер недавних снимков
+Open quick favorites menu	Открыть меню быстрого избранного
+Open settings and hotkeys	Открыть окно настроек и горячих клавиш
+Open clipboard history panel	Открыть панель истории буфера обмена
+Open folder	Открыть папку
+Open file	Открыть файл
+Open Image Editor	Открыть Image Editor
+Show / hide PixFlow Hub	Открыть/скрыть PixFlow Hub
+Cancel gesture	Отменить жест
+Undo previous action	Отменить предыдущее действие
+Flip horizontal (H)	Отразить по горизонтали (H)
+Missing	Отсутствует
+Clear all history?	Очистить всю историю?
+Clear selection / Delete layer	Очистить выделенное / Удалить слой
+Clear pixels or delete layer	Очистить пиксели или удалить слой
+Transcription error (HTTP %1). Check the key, model access and connection.	Ошибка распознавания (HTTP %1). Проверьте ключ, доступ к модели и соединение.
+Folder  ·  %1 items	Папка  ·  %1 элем.
+Catalog folder — double-click to open	Папка каталога — откройте двойным щелчком
+Destination folder	Папка назначения
+Folders	Папки
+Program options...	Параметры программы...
+Rename tab	Переименовать вкладку
+Rename folder	Переименовать папку
+Rename layer	Переименовать слой
+Move to folder	Переместить в папку
+Move…	Переместить…
+Move (tool)	Перемещение (Move)
+Move (V)	Перемещение (V)
+Move layers and content	Перемещение слоев и содержимого
+Canvas pan	Перемещение холста
+Intersect with current selection (Shift+Alt)	Пересечение с текущим выделением (Shift+Alt)
+Pixelate	Пикселизация
+Pixelate Censor	Пикселизация (Pixelate Censor)
+Pixelate (tool)	Пикселизация (Pixelate)
+Color Picker	Пипетка (Color Picker)
+Eyedropper (I)	Пипетка (I)
+Floating viewer	Плавающий просмотрщик
+By date	По дате
+By type	По типу
+Default	По умолчанию
+Default (short)	По умолч.
+Fit screen	По экрану
+Rotate 90° (R)	Повернуть на 90° (R)
+Always on top	Поверх всех окон
+Always on top (PIN)	Поверх всех окон (PIN)
+Rotation	Поворот
+Rotation:	Поворот:
+Redo previous action	Повторить отмененное действие
+Position:	Позиция:
+Search full text and image history…	Поиск в полной истории текста и изображений…
+Search command, category or shortcut…	Поиск команды, категории или сочетания…
+Search folders and prompts…	Поиск папок и промптов…
+Search by name or description...	Поиск по названию или описанию...
+Search by dimensions or date...	Поиск по размерам или дате...
+Showing %1 of %2 • Total entries: %3 • History is saved on disk	Показано %1 из %2 • Всего записей: %3 • История сохраняется на диске
+Show more	Показать ещё
+Show Prompt Modifier	Показать Prompt Modifier
+Full HUB window	Полное окно HUB
+Fit in window	Поместить в окно
+Right-click a button or menu item to assign a shortcut / add to Quick Favorites. Q — favorites.	Правый клик по кнопке или пункту меню: назначить сочетание / добавить в Quick Favorites. Q — избранное.
+Preview	Предпросмотр
+Previous	Предыдущее
+Preset	Пресет
+Hotkey preset	Пресет горячих клавиш
+Presets	Пресеты
+Application minimized to system tray.	Приложение свернуто в системный трей.
+Project saved	Проект сохранён
+Transparency	Прозрачность
+Prompt copied to Windows clipboard	Промпт скопирован в буфер Windows
+Aspect ratio:	Пропорции:
+Click-through	Пропускать клики
+Image preview	Просмотр изображения
+Rectangle	Прямоугольник
+Rectangle (Shape)	Прямоугольник (Shape)
+Rectangle (U)	Прямоугольник (U)
+Radius:	Радиус:
+Expand to 2 columns	Развернуть в 2 столбика
+Maximize to full screen	Развернуть на весь экран
+Size:	Размер:
+Blur	Размытие
+Blur Censor	Размытие (Blur Censor)
+Blur (tool)	Размытие (Blur)
+Image resolution	Разрешение изображения
+Keymap loaded successfully!	Раскладка горячих клавиш успешно загружена!
+Keymap saved successfully!	Раскладка горячих клавиш успешно сохранена!
+Transcribing speech…	Распознавание речи…
+Recognized speech	Распознанная речь
+You can edit the recognized text before inserting	Распознанный текст можно исправить перед вставкой
+Feather:	Растушевка:
+Editing:	Редактирование:
+Edit item	Редактировать элемент
+Editor / layers	Редактор / слои
+Blend mode:	Режим наложения:
+Click-Through Mode (F8)	Режим Click-Through (F8)
+Mode:	Режим:
+Speech and dictation	Речь и диктовка
+No speech recognized. Record again or select another model.	Речь не распознана. Повторите запись или выберите другую модель.
+Draw a vector rectangle	Рисование векторного прямоугольника
+Draw a vector ellipse	Рисование векторного эллипса
+Paint on the active layer	Рисование кистью по активному слою
+Draw a guide arrow	Рисование направляющей стрелки
+Draw a straight line	Рисование прямой линии
+Hand (H)	Рука (H)
+Hand / Pan	Рука / Панорама
+Hand / Pan (tool)	Рука / Панорама (Hand)
+Reset settings	Сброс настроек
+Reset keymap	Сброс раскладки
+Reset all	Сбросить всё
+Reset all hotkey combinations to defaults?	Сбросить все сочетания горячих клавиш к значениям по умолчанию?
+Reset to default (%1)	Сбросить по умолчанию (%1)
+Reset current selection	Сбросить текущее выделение
+Collapse to 1 column	Свернуть в 1 столбик
+Minimize to system tray	Свернуть в трей
+Flatten all layers	Свести все слои (Flatten)
+More	Ещё
+Up	Вверх
+Down	Вниз
+Next	Далее
+Finish	Готово
+Look in:	Папка:
+File name:	Имя файла:
+Files of type:	Тип файлов:
+Save as type:	Тип файла:
+All Files (*)	Все файлы (*)
+File not found.	Файл не найден.
+Directory not found.	Папка не найдена.
+Create New Folder	Создать папку
+List View	Список
+Detail View	Подробно
+Computer	Компьютер
+Desktop	Рабочий стол
+Home Directory	Домашняя папка
+Parent Directory	Родительская папка
+Freehand contour selection	Свободное выделение контура
+Free aspect ratio	Свободные пропорции
+Properties	Свойства
+Layer properties	Свойства слоя
+Minimize to tray on close	Сворачивать в трей при закрытии
+Minimize to tray on close (X)	Сворачивать в трей при закрытии (крестик)
+Minimize to tray when minimized	Сворачивать в трей при сворачивании
+Minimize to tray when minimizing the window	Сворачивать в трей при сворачивании окна
+Minimize to taskbar	Сворачивать на панель задач
+Antialiasing	Сглаживание
+Take area screenshot	Сделать скриншот области
+System clipboard hub shortcut	Системный вызов хаба буфера
+System editor window shortcut	Системный запуск окна редактора
+System active window screenshot	Системный снимок активного окна
+System area screenshot	Системный снимок области
+System screenshot	Системный снимок экрана
+Copy now	Скопировать
+Copy to Windows clipboard	Скопировать в буфер Windows
+Copy selected area to a new layer	Скопировать выделенную область в новый слой
+Copy image (Ctrl+C)	Скопировать изображение (Ctrl+C)
+Copy composite image to clipboard	Скопировать композитное изображение в буфер
+Copy prompt text	Скопировать промпт
+Copy merged to clipboard	Скопировать сведено в буфер
+Screenshot added to Image Viewer and copied to clipboard.	Скриншот добавлен в Image Viewer и скопирован в буфер обмена.
+Area Screenshot (Ctrl + Print Screen)	Скриншот области (Ctrl + Print Screen)
+Area screenshot → Image Viewer + clipboard	Скриншот области → Image Viewer + буфер обмена
+Screenshot saved and copied to clipboard	Скриншот сохранён и скопирован в буфер обмена
+Corner radius:	Скругление углов:
+Hiding	Скрытие
+Hide to tray	Скрыть в трей
+Next item	Следующее
+Merge active layer with layer below	Слить активный слой со слоем ниже
+Layer pasted from clipboard	Слой вставлен из буфера обмена
+No layer selected	Слой не выбран
+Adjacent	Смежные
+Contiguous pixels	Смежные пиксели
+Full screen capture	Снимок всего экрана
+Deselect (Ctrl+D)	Снять (Ctrl+D)
+Deselect current selection	Снять текущее выделение
+Content	Содержимое
+Create copy of active layer	Создать копию активного слоя
+Create new selection	Создать новое выделение
+Create new document	Создать новый документ
+Create new blank canvas	Создать новый пустой холст
+Create new layer	Создать новый слой
+Create new...	Создать новый...
+Create layer from selection	Создать слой из выделения
+Save document	Сохранить документ
+Save as...	Сохранить как...
+Save original	Сохранить оригинал
+Save preset…	Сохранить пресет…
+Save project or image	Сохранить проект или изображение
+Save project under a new name	Сохранить проект под новым именем
+Save current project or image	Сохранить текущий проект или изображение
+Save…	Сохранить…
+Preserve pixel transparency	Сохранять прозрачность пикселей
+Shortcut is used by Windows or another application	Сочетание занято Windows или другим приложением
+Shortcut already assigned: %1	Сочетание уже назначено: %1
+Key combinations	Сочетания
+Ask what to do (Dialog)	Спрашивать действие (Диалог)
+Average 3×3 px	Среднее 3×3 px
+Average 5×5 px	Среднее 5×5 px
+Retention	Срок
+Standard detail	Стандартная детализация
+Old entries are deleted automatically. Pinned entries are kept even when the limit is exceeded.	Старые записи удаляются автоматически. Закреплённые сохраняются, даже если превышен лимит.
+Shape style:	Стиль фигуры:
+Style:	Стиль:
+Erase pixels	Стирание пикселей
+Arrow	Стрелка
+Arrow (A)	Стрелка (A)
+Arrow (tool)	Стрелка (Arrow)
+Text (T)	Текст (T)
+Text (tool)	Текст (Text Tool)
+Text is ready. Review it and add it to the node.	Текст готов. Проверьте его и добавьте в ноду.
+Text and reasoning	Текст и рассуждение
+Prompt text / preset content	Текст промпта / содержимое пресета
+Temperature:	Температура:
+Type / path	Тип / путь
+Censor type:	Тип цензуры:
+Stroke width:	Толщина обводки:
+Fill only	Только заливка
+Stroke only	Только обводка
+Point sample (1×1)	Точечный образец (1×1)
+Remove from Quick Favorites	Убрать из Quick Favorites
+Increase brush size	Увеличить кисть
+Delete all Clipboard history, including pinned entries and saved images?	Удалить всю историю Clipboard, включая закреплённые записи и сохранённые изображения?
+Delete selected entries and their saved images from HUB history?	Удалить выбранные записи и их сохранённые изображения из истории HUB?
+Delete selected items? Selected folders and their contents will also be deleted.	Удалить выбранные элементы? Содержимое выбранных папок также будет удалено.
+Delete entries?	Удалить записи?
+Delete entry	Удалить запись
+Remove from Quick Favorites (Q)	Удалить из быстрого избранного (Q)
+Remove from history	Удалить из истории
+Remove from catalog	Удалить из каталога
+Remove assigned key	Удалить назначенную клавишу
+Decrease brush size	Уменьшить кисть
+Set canvas zoom to 100%	Установить 100% масштаб холста
+Canvas	Холст
+Canvas saved	Холст сохранён
+Canvas: selection	Холст: выделение
+Keep up to	Хранить до
+Pixelate censoring	Цензурирование пикселизацией
+Blur censoring	Цензурирование размытием
+Font:	Шрифт:
+Export to PNG...	Экспорт в PNG...
+Export finished image to file	Экспорт готового изображения в файл
+Export complete	Экспорт завершен
+Export hotkey scheme	Экспорт схемы горячих клавиш
+Ellipse	Эллипс
+Ellipse (Shape)	Эллипс (Shape)
+This key is not supported globally	Эта клавиша не поддерживается глобально
+Undo / Undo action (Ctrl+Z)	Undo / Отменить (Ctrl+Z)
+Redo / Redo action (Ctrl+Y / Ctrl+Shift+Z)	Redo / Повторить (Ctrl+Y / Ctrl+Shift+Z)
+System: Ready	Система: готово
+Automatic	Автоматически
+Individual settings	Индивидуальные настройки
+Extract traits & consistency features	Извлечь черты и признаки согласованности
+Interactive 3D GLB/glTF Viewport	Интерактивный просмотр 3D GLB/glTF
+Policy & safety prompt sanitizer	Очистка промпта от небезопасного содержимого
+Pose and skeleton generator	Генератор поз и скелетов
+Token & sentiment analysis	Анализ токенов и настроения
+Video editor & clip merger	Видеоредактор и объединение клипов
+Video timeline & processing	Шкала времени и обработка видео
+Project backups are stored in %USERPROFILE%/PromptModifier2/Backups/.	Резервные копии проектов сохраняются в %USERPROFILE%/PromptModifier2/Backups/.
+Flat / Gradient	Плоский / градиент
+Display outline	Показывать обводку
+Enable hover highlight	Подсвечивать при наведении
+9 pt (Compact)	9 pt (компактный)
+10 pt (Default)	10 pt (по умолчанию)
+11 pt (Medium)	11 pt (средний)
+12 pt (Large)	12 pt (крупный)
+14 pt (Extra Large)	14 pt (очень крупный)
+Cyberpunk Cyan	Киберпанк: бирюзовый
+Neon Gold	Неоновое золото
+Minimal Glow	Минимальная подсветка
+Black / Midnight	Чёрный / полночь
+White / Ice Blue	Белый / ледяной
+Dark Blue	Тёмно-синий
+Gray / Slate	Серый / сланец
+Gradient Pulse	Пульсирующий градиент
+Procedural Bubbles	Процедурные пузырьки
+Cyber Grid	Киберсетка
+Flash / prompts:	Flash / промпты:
+Pro / reasoning:	Pro / рассуждение:
+No items	Нет элементов
+Restore	Восстановить
+Reconnect	Переподключить
+Duration	Длительность
+Duration:	Длительность:
+Speed	Скорость
+Speed:	Скорость:
+Start	Начать
+Stop	Остановить
+Pause	Пауза
+Resume	Продолжить
+Left mouse button	Левая кнопка мыши
+Right mouse button	Правая кнопка мыши
+Middle mouse button	Средняя кнопка мыши
+Width:	Ширина:
+Height:	Высота:
+Center	Центр
+Primary color	Основной цвет
+Secondary color	Дополнительный цвет
+Settings saved	Настройки сохранены
+✓ Auto-insert into node	✓ Автовставка в ноду
+○ Auto-insert off	○ Автовставка выключена
+⏳ Running...	⏳ Выполняется...
+✓ Job done	✓ Задание выполнено
+⬇ Download	⬇ Скачать
+Analyze Prompt	Анализировать промпт
+Analyze Image	Анализировать изображение
+Sanitize Prompt	Очистить промпт
+Generate Sequence	Создать последовательность
+Modify Sequence	Изменить последовательность
+Add Scene	Добавить сцену
+Actions and interactions...	Действия и взаимодействия...
+File saved successfully	Файл успешно сохранён
+Images / Projects / Canvas / ZIP / 3D Models / Screenshots\nDownloads save automatically. File pickers open in the matching folder.	Изображения / Проекты / Холсты / ZIP / 3D-модели / Скриншоты\nЗагрузки сохраняются автоматически. Диалоги выбора файлов открываются в соответствующей папке.

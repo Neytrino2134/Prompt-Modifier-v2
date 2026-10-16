@@ -129,6 +129,7 @@ public:
 
         // Determine title and path
         if (folderId.isEmpty()) {
+            m_titleLabel->setProperty("i18nKeepText",false);m_pathLabel->setProperty("i18nKeepText",false);
             m_titleLabel->setText("Каталог промптов");
             m_pathLabel->setText("Все категории  ·  Корневая папка");
             m_backBtn->setVisible(false);
@@ -141,6 +142,7 @@ public:
                 }
             }
             m_titleLabel->setText(folderName);
+            m_titleLabel->setProperty("i18nKeepText",true);m_pathLabel->setProperty("i18nKeepText",true);
             m_pathLabel->setText("📁  " + folderName);
             m_backBtn->setVisible(true);
         }
@@ -173,7 +175,7 @@ public:
                     textBox->setContentsMargins(0, 0, 0, 0);
                     textBox->setSpacing(2);
 
-                    auto* title = new QLabel(item.name, btn);
+                    auto* title = new QLabel(item.name, btn); title->setProperty("i18nKeepText",true);
                     title->setStyleSheet("font-size: 13.5px; font-weight: 700; color: #e0f2fe;");
                     title->setAttribute(Qt::WA_TransparentForMouseEvents);
                     textBox->addWidget(title);
@@ -215,7 +217,7 @@ public:
                     textBox->setContentsMargins(0, 0, 0, 0);
                     textBox->setSpacing(3);
 
-                    auto* title = new QLabel(item.name, btn);
+                    auto* title = new QLabel(item.name, btn); title->setProperty("i18nKeepText",true);
                     title->setStyleSheet("font-size: 13.5px; font-weight: 700; color: #f8fafc;");
                     title->setAttribute(Qt::WA_TransparentForMouseEvents);
                     textBox->addWidget(title);
@@ -223,7 +225,7 @@ public:
                     QString preview = item.content.simplified();
                     if (preview.length() > 80) preview = preview.left(77) + "...";
                     if (preview.isEmpty()) preview = "Добавить этот промпт";
-                    auto* sub = new QLabel(preview, btn);
+                    auto* sub = new QLabel(preview, btn); sub->setProperty("i18nKeepText",!item.content.isEmpty());
                     sub->setStyleSheet("font-size: 11px; color: #94a3b8;");
                     sub->setAttribute(Qt::WA_TransparentForMouseEvents);
                     textBox->addWidget(sub);

@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
@@ -45,7 +46,7 @@ void paintGeminiChat(const NodePaintContext& context) {
         QString labelStr = QString::fromStdString(pers.label);
         if (labelStr == "Developer") labelStr = "Dev";
         else if (labelStr == "YouTube") labelStr = "YT";
-        p.drawText(itemRect, Qt::AlignCenter, labelStr);
+        p.drawText(itemRect, Qt::AlignCenter, UI::I18n::text(labelStr));
     }
 
     // Draw model toggle switch
@@ -69,11 +70,11 @@ void paintGeminiChat(const NodePaintContext& context) {
 
     p.setFont(makeNodeFont(7.0f, isFlash ? QFont::Bold : QFont::Normal));
     p.setPen(isFlash ? Qt::white : UI::Theme::color(148, 163, 184));
-    p.drawText(flashPill, Qt::AlignCenter, "⚡Flash");
+    p.drawText(flashPill, Qt::AlignCenter, UI::I18n::text("⚡Flash"));
 
     p.setFont(makeNodeFont(7.0f, !isFlash ? QFont::Bold : QFont::Normal));
     p.setPen(!isFlash ? Qt::white : UI::Theme::color(148, 163, 184));
-    p.drawText(proPill, Qt::AlignCenter, "⭐Pro");
+    p.drawText(proPill, Qt::AlignCenter, UI::I18n::text("⭐Pro"));
 
     // 2. Composer Geometry
     float composerH = 92.0f;
@@ -101,27 +102,27 @@ void paintGeminiChat(const NodePaintContext& context) {
     p.drawRoundedRect(pasteBtn, 3.0, 3.0);
     p.setFont(makeNodeFont(7.5f));
     p.setPen(UI::Theme::color(203, 213, 225));
-    p.drawText(pasteBtn, Qt::AlignCenter, "📋");
+    p.drawText(pasteBtn, Qt::AlignCenter, UI::I18n::text("📋"));
 
     bool hasAtts = !state.attachments.empty();
     p.setBrush(hasAtts ? UI::Theme::color(16, 185, 129, 140) : UI::Theme::color(30, 41, 59));
     p.drawRoundedRect(attachBtn, 3.0, 3.0);
     p.setFont(makeNodeFont(7.5f));
     p.setPen(hasAtts ? Qt::white : UI::Theme::color(203, 213, 225));
-    p.drawText(attachBtn, Qt::AlignCenter, hasAtts ? QString::number(state.attachments.size()) : "📎");
+    p.drawText(attachBtn, Qt::AlignCenter, UI::I18n::text(hasAtts ? QString::number(state.attachments.size()) : "📎"));
 
     p.setBrush(state.useSearch ? UI::Theme::color(37, 99, 235) : UI::Theme::color(30, 41, 59));
     p.drawRoundedRect(searchBtn, 3.0, 3.0);
     p.setFont(makeNodeFont(7.5f));
     p.setPen(state.useSearch ? Qt::white : UI::Theme::color(148, 163, 184));
-    p.drawText(searchBtn, Qt::AlignCenter, "🌐");
+    p.drawText(searchBtn, Qt::AlignCenter, UI::I18n::text("🌐"));
 
     bool canSend = !node.isGenerating() && (!state.currentInput.empty() || !state.attachments.empty());
     p.setBrush(node.isGenerating() ? UI::Theme::color(51, 65, 85) : (canSend ? UI::Theme::color(16, 185, 129) : UI::Theme::color(30, 41, 59)));
     p.drawRoundedRect(sendBtn, 3.0, 3.0);
     p.setFont(makeNodeFont(8.0f, QFont::Bold));
     p.setPen(canSend ? Qt::white : UI::Theme::color(100, 116, 139));
-    p.drawText(sendBtn, Qt::AlignCenter, "➤");
+    p.drawText(sendBtn, Qt::AlignCenter, UI::I18n::text("➤"));
 
     // 3. Render in-node text field for chat input
     renderNodeTextField(p, node, "chat_input", textController);
@@ -139,10 +140,10 @@ void paintGeminiChat(const NodePaintContext& context) {
         p.setFont(makeNodeFont(9.0f, QFont::DemiBold));
         p.setPen(UI::Theme::color(100, 116, 139));
         QRectF emptyIconRect(msgListRect.left(), msgListRect.top() + msgListH * 0.30f, contentW, 24.0f);
-        p.drawText(emptyIconRect, Qt::AlignCenter, "💬 " + QString::fromStdString(state.style).toUpper() + " CHAT");
+        p.drawText(emptyIconRect, Qt::AlignCenter, UI::I18n::text("💬 " + QString::fromStdString(state.style).toUpper() + " CHAT"));
         p.setFont(makeNodeFont(7.5f));
         QRectF emptyTipRect(msgListRect.left(), emptyIconRect.bottom() + 4.0f, contentW, 20.0f);
-        p.drawText(emptyTipRect, Qt::AlignCenter, "Type your query below or connect an upstream text node.");
+        p.drawText(emptyTipRect, Qt::AlignCenter, UI::I18n::text("Type your query below or connect an upstream text node."));
     } else {
         p.save();
         p.setClipRect(msgListRect.adjusted(2, 2, -2, -2));
@@ -217,7 +218,7 @@ void paintGeminiChat(const NodePaintContext& context) {
 
                     p.setFont(makeNodeFont(6.5f, QFont::Bold));
                     p.setPen(UI::Theme::color(16, 185, 129));
-                    p.drawText(QRectF(pbRect.left() + 6.0f, pbRect.top() + 2.0f, pbRect.width() - 12.0f, 12.0f), Qt::AlignLeft, "PROMPT OUTPUT");
+                    p.drawText(QRectF(pbRect.left() + 6.0f, pbRect.top() + 2.0f, pbRect.width() - 12.0f, 12.0f), Qt::AlignLeft, UI::I18n::text("PROMPT OUTPUT"));
 
                     p.setFont(makeNodeFont(7.0f));
                     p.setPen(UI::Theme::color(226, 232, 240));
@@ -242,7 +243,7 @@ void paintGeminiChat(const NodePaintContext& context) {
 
             p.setFont(makeNodeFont(8.0f, QFont::Bold));
             p.setPen(UI::Theme::color(16, 185, 129));
-            p.drawText(indRect, Qt::AlignCenter, "• • •");
+            p.drawText(indRect, Qt::AlignCenter, UI::I18n::text("• • •"));
         }
 
         p.restore();

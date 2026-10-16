@@ -1,6 +1,7 @@
 #include <QMenu>
 #include "ShortcutRegistry.h"
 #include "StyledTooltip.h"
+#include "Localization.h"
 #include "app/Application.h"
 #include <QApplication>
 #include <QScreen>
@@ -314,7 +315,7 @@ void StyledTooltip::display(
     QScopedValueRollback<bool> displaying(m_isDisplaying, true);
     m_isFadingOut = false;
 
-    m_titleLabel->setText(text);
+      m_titleLabel->setText(UI::I18n::text(text));
     m_titleLabel->setFont(App::Application::getMainFont(9.0f, QFont::DemiBold));
 
     if (!shortcut.isEmpty()) {
@@ -326,7 +327,7 @@ void StyledTooltip::display(
     }
 
     if (!description.isEmpty()) {
-        m_descLabel->setText(description);
+          m_descLabel->setText(UI::I18n::text(description));
         m_descLabel->setFont(App::Application::getMainFont(8.2f, QFont::Normal));
         m_descLabel->show();
     } else {

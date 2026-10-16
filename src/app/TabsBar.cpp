@@ -32,6 +32,7 @@ public:
 
         // Label
         m_nameLabel = new QLabel(m_name, this);
+        m_nameLabel->setProperty("i18nKeepText",true);
         m_nameLabel->setToolTip(m_name + "\nDouble-click to rename");
         layout->addWidget(m_nameLabel);
 

@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
@@ -34,7 +35,7 @@ void paintHeader(const NodePaintContext& context) {
         auto font=makeNodeFont(std::min(15.f*Canvas::NodePresentation::compensation(),context.headerHeight*.42f),QFont::Bold);
         p.setFont(font);p.setPen(UI::Theme::color(235,241,250));
         const QRectF title(16,0,std::max(0.f,context.width-32),context.headerHeight);
-        p.drawText(title,Qt::AlignVCenter|Qt::AlignLeft,p.fontMetrics().elidedText(QString::fromStdString(context.node.getTitle()),Qt::ElideRight,int(title.width())));
+        p.drawText(title,Qt::AlignVCenter|Qt::AlignLeft, UI::I18n::text(p.fontMetrics().elidedText(UI::I18n::text(QString::fromStdString(context.node.getTitle())),Qt::ElideRight,int(title.width()))));
         p.restore();return;
     }
     if(context.node.isHeaderHidden()) {
@@ -75,7 +76,7 @@ void paintHeader(const NodePaintContext& context) {
     QRectF titleRect=layout.title();
     if(node.getKind()==Canvas::NodeKind::ImageEditor && layout.hasStatusPills())titleRect.setWidth(std::min(140.,layout.statusPill(0).left()-titleRect.left()-8));
     p.setFont(makeNodeFont(10.5f,QFont::DemiBold));p.setPen(UI::Theme::color(235,241,250));
-    p.drawText(titleRect,Qt::AlignVCenter|Qt::AlignLeft,p.fontMetrics().elidedText(QString::fromStdString(node.getTitle()),Qt::ElideRight,int(titleRect.width())));
+    p.drawText(titleRect,Qt::AlignVCenter|Qt::AlignLeft, UI::I18n::text(p.fontMetrics().elidedText(UI::I18n::text(QString::fromStdString(node.getTitle())),Qt::ElideRight,int(titleRect.width()))));
     // Header Status Pills for ImageEditor
     if (node.getKind() == Canvas::NodeKind::ImageEditor && layout.hasStatusPills()) {
         float pillY = layout.statusPill(0).y();
@@ -91,7 +92,7 @@ void paintHeader(const NodePaintContext& context) {
 
         p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
         p.setPen(node.isAutoInsertIntoNode() ? UI::Theme::color(74, 222, 128) : UI::Theme::color(148, 163, 184));
-        p.drawText(p1, Qt::AlignCenter, node.isAutoInsertIntoNode() ? "✓ Auto-insert into node" : "○ Auto-insert off");
+        p.drawText(p1, Qt::AlignCenter, UI::I18n::text(node.isAutoInsertIntoNode() ? "✓ Auto-insert into node" : "○ Auto-insert off"));
 
         // 2. Job done / Status pill
         float pill2X = pill1X + pill1W + 8.0f;
@@ -102,7 +103,7 @@ void paintHeader(const NodePaintContext& context) {
         p.drawRoundedRect(p2, 4.0, 4.0);
         p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
         p.setPen(UI::Theme::color(45, 212, 191));
-        p.drawText(p2, Qt::AlignCenter, node.isGenerating() ? "⏳ Running..." : "✓ Job done");
+        p.drawText(p2, Qt::AlignCenter, UI::I18n::text(node.isGenerating() ? "⏳ Running..." : "✓ Job done"));
 
         // 3. Download pill
         float pill3X = pill2X + pill2W + 8.0f;
@@ -113,7 +114,7 @@ void paintHeader(const NodePaintContext& context) {
         p.drawRoundedRect(p3, 4.0, 4.0);
         p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
         p.setPen(UI::Theme::color(74, 222, 128));
-        p.drawText(p3, Qt::AlignCenter, node.getProperty("editor_create_zip", "0")=="1" ? "⬇ ZIP" : "⬇ Download");
+        p.drawText(p3, Qt::AlignCenter, UI::I18n::text(node.getProperty("editor_create_zip", "0")=="1" ? "⬇ ZIP" : "⬇ Download"));
     }
 
     p.restore();

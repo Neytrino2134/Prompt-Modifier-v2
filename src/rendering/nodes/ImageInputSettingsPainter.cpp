@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "ImageInputPaintSupport.h"
 namespace Rendering::Nodes {
@@ -25,8 +26,8 @@ void paintImageInputSettings(const ImageInputPaintContext &s) {
         s.button(l.colsPlusBtn(), "+", Canvas::ImageInputLayout::ColsPlus);
         p.setPen(UI::Theme::color(223, 239, 249));
         p.setFont(makeNodeFont(9, QFont::Bold));
-        p.drawText(l.rowsValueRect(), Qt::AlignCenter, QString::number(n.getGridRows()));
-        p.drawText(l.colsValueRect(), Qt::AlignCenter, QString::number(n.getGridCols()));
+        p.drawText(l.rowsValueRect(), Qt::AlignCenter, UI::I18n::text(QString::number(n.getGridRows())));
+        p.drawText(l.colsValueRect(), Qt::AlignCenter, UI::I18n::text(QString::number(n.getGridCols())));
         for (int i = 0; i < 12; ++i) {
             auto [rows, cols] = Canvas::ImageInputLayout::grids[i];
             s.button(l.rowPresetBtn(i), rows ? QString("%1x%2").arg(rows).arg(cols) : "Reset",
@@ -39,8 +40,7 @@ void paintImageInputSettings(const ImageInputPaintContext &s) {
         s.button(l.borderControl(2), "+", Canvas::ImageInputLayout::BorderPlus);
         p.setPen(UI::Theme::color(223, 239, 249));
         p.setFont(makeNodeFont(8, QFont::DemiBold));
-        p.drawText(l.borderControl(1), Qt::AlignCenter,
-                   QString::fromStdString(n.getImageInputSetting("grid_border_width", "2"))+" px");
+        p.drawText(l.borderControl(1), Qt::AlignCenter, UI::I18n::text(QString::fromStdString(n.getImageInputSetting("grid_border_width", "2"))+" px"));
     } else if (l.effectiveMode == 2) {
         const QStringList actions{"+ Frame", "Duplicate", "Delete", "Clear"};
         for (int i = 0; i < 4; ++i)
@@ -51,8 +51,7 @@ void paintImageInputSettings(const ImageInputPaintContext &s) {
             index >= 0 && index < int(frames.size()) ? frames[index] : Canvas::NodeEntity::FrameItem{};
         p.setPen(UI::Theme::color(145, 176, 194));
         p.setFont(makeNodeFont(7, QFont::DemiBold));
-        p.drawText(l.cell(0, 6, l.controlsY() + 36 * l.scale), Qt::AlignCenter,
-                   QString("#%1").arg(index + 1));
+        p.drawText(l.cell(0, 6, l.controlsY() + 36 * l.scale), Qt::AlignCenter, UI::I18n::text(QString("#%1").arg(index + 1)));
         for (int i = 0; i < 5; ++i) {
             auto [rows, cols] = Canvas::ImageInputLayout::grids[i + 1];
             s.button(l.framePreset(i), QString("%1x%2").arg(rows).arg(cols),
@@ -62,8 +61,8 @@ void paintImageInputSettings(const ImageInputPaintContext &s) {
         for (int i = 0; i < 4; ++i)
             s.button(l.frameGridControl(i * 2), steppers[i], Canvas::ImageInputLayout::FrameColsMinus + i);
         p.setPen(UI::Theme::color(223, 239, 249));
-        p.drawText(l.frameGridControl(1), Qt::AlignCenter, QString::number(selected.cols));
-        p.drawText(l.frameGridControl(5), Qt::AlignCenter, QString::number(selected.rows));
+        p.drawText(l.frameGridControl(1), Qt::AlignCenter, UI::I18n::text(QString::number(selected.cols)));
+        p.drawText(l.frameGridControl(5), Qt::AlignCenter, UI::I18n::text(QString::number(selected.rows)));
     }
 }
 } // namespace Rendering::Nodes

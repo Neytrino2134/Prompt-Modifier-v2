@@ -14,7 +14,7 @@
 namespace UI {
 PromptLibraryDialog::PromptLibraryDialog(QString prompt,std::function<void(QString)> insert,QWidget* parent):QDialog(parent),m_library(Services::PromptLibrary::instance()),m_insert(std::move(insert)),m_currentPrompt(std::move(prompt)) {
     setWindowTitle("Prompt Library");resize(850,600);
-    auto* root=new QVBoxLayout(this);auto* split=new QSplitter(this);root->addWidget(split,1);m_tree=new QTreeWidget(split);m_tree->setHeaderLabels({"Folders & prompts"});auto* edit=new QWidget(split);auto* form=new QVBoxLayout(edit);m_name=new QLineEdit(edit);m_name->setPlaceholderText("Prompt or folder name");m_text=new QPlainTextEdit(edit);form->addWidget(m_name);form->addWidget(m_text,1);split->setStretchFactor(1,1);
+    auto* root=new QVBoxLayout(this);auto* split=new QSplitter(this);root->addWidget(split,1);m_tree=new QTreeWidget(split);m_tree->setProperty("i18nDataView",true);m_tree->setHeaderLabels({"Folders & prompts"});auto* edit=new QWidget(split);auto* form=new QVBoxLayout(edit);m_name=new QLineEdit(edit);m_name->setPlaceholderText("Prompt or folder name");m_text=new QPlainTextEdit(edit);form->addWidget(m_name);form->addWidget(m_text,1);split->setStretchFactor(1,1);
     setMinimumSize(760,480);
     installDialogChrome(this,root);
     auto* row=new QHBoxLayout();root->insertLayout(root->count()-1,row);

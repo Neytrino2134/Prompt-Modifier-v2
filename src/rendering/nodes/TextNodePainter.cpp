@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
@@ -28,7 +29,7 @@ void paintPromptSanitizer(const NodePaintContext &context) {
     p.drawRoundedRect(copyBtnRect, 3.0, 3.0);
     p.setFont(makeNodeFont(8.0f, QFont::Normal));
     p.setPen(Qt::white);
-    p.drawText(copyBtnRect, Qt::AlignCenter, "📋");
+    p.drawText(copyBtnRect, Qt::AlignCenter, UI::I18n::text("📋"));
 
     // Render content text field
     renderNodeTextField(p, node, "content", textController);
@@ -44,7 +45,7 @@ void paintPromptSanitizer(const NodePaintContext &context) {
     p.drawRoundedRect(sanBtnRect, 5.0, 5.0);
     p.setFont(makeNodeFont(8.5f, QFont::Bold));
     p.setPen(Qt::white);
-    p.drawText(sanBtnRect, Qt::AlignCenter, isBusy ? "⏳ Sanitizing..." : "🛡️ Sanitize Prompt");
+    p.drawText(sanBtnRect, Qt::AlignCenter, UI::I18n::text(isBusy ? "⏳ Sanitizing..." : "🛡️ Sanitize Prompt"));
 }
 
 } // namespace Rendering::Nodes

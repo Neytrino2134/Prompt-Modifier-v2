@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "ClipboardCardWidget.h"
 #include <QPainter>
 #include <QPainterPath>
@@ -295,7 +296,7 @@ void ClipboardCardWidget::paintEvent(QPaintEvent* /*event*/) {
         } else {
             p.fillRect(previewRect, QColor(25, 32, 46));
             p.setPen(QColor(100, 116, 139));
-            p.drawText(previewRect, Qt::AlignCenter, "Image");
+            p.drawText(previewRect, Qt::AlignCenter, UI::I18n::text("Image"));
         }
 
         // Footer info (Time ago, dimensions)
@@ -305,10 +306,10 @@ void ClipboardCardWidget::paintEvent(QPaintEvent* /*event*/) {
         p.setFont(font);
 
         QString timeStr = formatRelativeTime(m_item.timestamp);
-        p.drawText(10, 130, timeStr);
+        p.drawText(10, 130, UI::I18n::text(timeStr));
 
         QString dimStr = QString("⛶ %1 × %2").arg(m_item.dimensions.width()).arg(m_item.dimensions.height());
-        p.drawText(10, 146, dimStr);
+        p.drawText(10, 146, UI::I18n::text(dimStr));
 
         // Vector badge in bottom right (photo or screenshot)
         p.save();

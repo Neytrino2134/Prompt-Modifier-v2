@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
@@ -28,7 +29,7 @@ void paintPromptProcessor(const NodePaintContext &context) {
     QRectF inLabelRect(12.0f, inputRect.top() - 18.0f, nw - 70.0f, 16.0f);
     p.setFont(makeNodeFont(7.5f, QFont::Bold));
     p.setPen(UI::Theme::color(148, 163, 184));
-    p.drawText(inLabelRect, Qt::AlignLeft | Qt::AlignVCenter, "INPUT PROMPTS");
+    p.drawText(inLabelRect, Qt::AlignLeft | Qt::AlignVCenter, UI::I18n::text("INPUT PROMPTS"));
 
     // Random word button: [🎲]
     QRectF randomBtnRect(nw - 54.0f, inputRect.top() - 19.0f, 18.0f, 18.0f);
@@ -37,14 +38,14 @@ void paintPromptProcessor(const NodePaintContext &context) {
     p.drawRoundedRect(randomBtnRect, 3.0, 3.0);
     p.setFont(makeNodeFont(8.0f, QFont::Normal));
     p.setPen(Qt::white);
-    p.drawText(randomBtnRect, Qt::AlignCenter, "🎲");
+    p.drawText(randomBtnRect, Qt::AlignCenter, UI::I18n::text("🎲"));
 
     // Paste button: [📋]
     QRectF pasteBtnRect(nw - 32.0f, inputRect.top() - 19.0f, 18.0f, 18.0f);
     p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
     p.setBrush(UI::Theme::color(30, 41, 59));
     p.drawRoundedRect(pasteBtnRect, 3.0, 3.0);
-    p.drawText(pasteBtnRect, Qt::AlignCenter, "📋");
+    p.drawText(pasteBtnRect, Qt::AlignCenter, UI::I18n::text("📋"));
 
     // Render input text field
     renderNodeTextField(p, node, "content", textController);
@@ -53,7 +54,7 @@ void paintPromptProcessor(const NodePaintContext &context) {
     QRectF outLabelRect(12.0f, outputRect.top() - 18.0f, nw - 70.0f, 16.0f);
     p.setFont(makeNodeFont(7.5f, QFont::Bold));
     p.setPen(UI::Theme::color(148, 163, 184));
-    p.drawText(outLabelRect, Qt::AlignLeft | Qt::AlignVCenter, "ENHANCED RESULT");
+    p.drawText(outLabelRect, Qt::AlignLeft | Qt::AlignVCenter, UI::I18n::text("ENHANCED RESULT"));
 
     // Copy button: [📋]
     QRectF copyBtnRect(nw - 54.0f, outputRect.top() - 19.0f, 18.0f, 18.0f);
@@ -62,14 +63,14 @@ void paintPromptProcessor(const NodePaintContext &context) {
     p.drawRoundedRect(copyBtnRect, 3.0, 3.0);
     p.setFont(makeNodeFont(8.0f, QFont::Normal));
     p.setPen(Qt::white);
-    p.drawText(copyBtnRect, Qt::AlignCenter, "📋");
+    p.drawText(copyBtnRect, Qt::AlignCenter, UI::I18n::text("📋"));
 
     // Save to Library button: [💾]
     QRectF saveBtnRect(nw - 32.0f, outputRect.top() - 19.0f, 18.0f, 18.0f);
     p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
     p.setBrush(UI::Theme::color(30, 41, 59));
     p.drawRoundedRect(saveBtnRect, 3.0, 3.0);
-    p.drawText(saveBtnRect, Qt::AlignCenter, "💾");
+    p.drawText(saveBtnRect, Qt::AlignCenter, UI::I18n::text("💾"));
 
     // Render output text field
     renderNodeTextField(p, node, "instructions", textController);
@@ -83,11 +84,11 @@ void paintPromptProcessor(const NodePaintContext &context) {
     if (state.safePrompt) {
         p.setFont(makeNodeFont(7.5f, QFont::Bold));
         p.setPen(Qt::white);
-        p.drawText(safeChkRect, Qt::AlignCenter, "✓");
+        p.drawText(safeChkRect, Qt::AlignCenter, UI::I18n::text("✓"));
     }
     p.setFont(makeNodeFont(7.5f, QFont::Normal));
     p.setPen(UI::Theme::color(203, 213, 225));
-    p.drawText(QRectF(30.0f, chkY - 1.0f, 85.0f, 16.0f), Qt::AlignLeft | Qt::AlignVCenter, "Safe Prompt");
+    p.drawText(QRectF(30.0f, chkY - 1.0f, 85.0f, 16.0f), Qt::AlignLeft | Qt::AlignVCenter, UI::I18n::text("Safe Prompt"));
 
     QRectF techChkRect(125.0f, chkY, 14.0f, 14.0f);
     p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
@@ -96,12 +97,11 @@ void paintPromptProcessor(const NodePaintContext &context) {
     if (state.technicalPrompt) {
         p.setFont(makeNodeFont(7.5f, QFont::Bold));
         p.setPen(Qt::white);
-        p.drawText(techChkRect, Qt::AlignCenter, "✓");
+        p.drawText(techChkRect, Qt::AlignCenter, UI::I18n::text("✓"));
     }
     p.setFont(makeNodeFont(7.5f, QFont::Normal));
     p.setPen(UI::Theme::color(203, 213, 225));
-    p.drawText(QRectF(143.0f, chkY - 1.0f, 100.0f, 16.0f), Qt::AlignLeft | Qt::AlignVCenter,
-               "Technical Details");
+    p.drawText(QRectF(143.0f, chkY - 1.0f, 100.0f, 16.0f), Qt::AlignLeft | Qt::AlignVCenter, UI::I18n::text("Technical Details"));
 
     // Bottom Action Bar:
     float barY = nh - 42.0f;
@@ -128,11 +128,11 @@ void paintPromptProcessor(const NodePaintContext &context) {
     }
     p.setFont(makeNodeFont(7.0f, isFlash ? QFont::Bold : QFont::Normal));
     p.setPen(isFlash ? Qt::white : UI::Theme::color(148, 163, 184));
-    p.drawText(flashPill, Qt::AlignCenter, "Flash");
+    p.drawText(flashPill, Qt::AlignCenter, UI::I18n::text("Flash"));
 
     p.setFont(makeNodeFont(7.0f, !isFlash ? QFont::Bold : QFont::Normal));
     p.setPen(!isFlash ? Qt::white : UI::Theme::color(148, 163, 184));
-    p.drawText(proPill, Qt::AlignCenter, "Pro");
+    p.drawText(proPill, Qt::AlignCenter, UI::I18n::text("Pro"));
 
     // Enhance button
     float chainBtnW = 32.0f;
@@ -146,7 +146,7 @@ void paintPromptProcessor(const NodePaintContext &context) {
     p.drawRoundedRect(enhBtnRect, 5.0, 5.0);
     p.setFont(makeNodeFont(8.0f, QFont::Bold));
     p.setPen(Qt::white);
-    p.drawText(enhBtnRect, Qt::AlignCenter, isBusy ? "⏳ Enhancing..." : "✨ Enhance Prompt");
+    p.drawText(enhBtnRect, Qt::AlignCenter, UI::I18n::text(isBusy ? "⏳ Enhancing..." : "✨ Enhance Prompt"));
 
     // Chain forward button
     QRectF chainBtnRect(nw - chainBtnW - 12.0f, barY, chainBtnW, barH);
@@ -155,7 +155,7 @@ void paintPromptProcessor(const NodePaintContext &context) {
     p.drawRoundedRect(chainBtnRect, 5.0, 5.0);
     p.setFont(makeNodeFont(10.0f, QFont::Bold));
     p.setPen(Qt::white);
-    p.drawText(chainBtnRect, Qt::AlignCenter, "➔");
+    p.drawText(chainBtnRect, Qt::AlignCenter, UI::I18n::text("➔"));
 }
 
 void paintTranslator(const NodePaintContext &context) {
@@ -190,7 +190,7 @@ void paintTranslator(const NodePaintContext &context) {
     p.drawRoundedRect(langRect, 5.0, 5.0);
     p.setFont(makeNodeFont(7.5f, QFont::Bold));
     p.setPen(UI::Theme::color(226, 232, 240));
-    p.drawText(langRect, Qt::AlignCenter, langLabel);
+    p.drawText(langRect, Qt::AlignCenter, UI::I18n::text(langLabel));
 
     // Model toggle: Flash / Pro
     QRectF modelRect(langRect.right() + 6.0f, barY, 80.0f, barH);
@@ -209,11 +209,11 @@ void paintTranslator(const NodePaintContext &context) {
 
     p.setFont(makeNodeFont(7.0f, isFlash ? QFont::Bold : QFont::Normal));
     p.setPen(isFlash ? Qt::white : UI::Theme::color(148, 163, 184));
-    p.drawText(flashPill, Qt::AlignCenter, "Flash");
+    p.drawText(flashPill, Qt::AlignCenter, UI::I18n::text("Flash"));
 
     p.setFont(makeNodeFont(7.0f, !isFlash ? QFont::Bold : QFont::Normal));
     p.setPen(!isFlash ? Qt::white : UI::Theme::color(148, 163, 184));
-    p.drawText(proPill, Qt::AlignCenter, "Pro");
+    p.drawText(proPill, Qt::AlignCenter, UI::I18n::text("Pro"));
 
     // Paste button [📋]
     QRectF pasteBtnRect(modelRect.right() + 6.0f, barY, 28.0f, barH);
@@ -222,7 +222,7 @@ void paintTranslator(const NodePaintContext &context) {
     p.drawRoundedRect(pasteBtnRect, 5.0, 5.0);
     p.setFont(makeNodeFont(8.0f, QFont::Normal));
     p.setPen(Qt::white);
-    p.drawText(pasteBtnRect, Qt::AlignCenter, "📋");
+    p.drawText(pasteBtnRect, Qt::AlignCenter, UI::I18n::text("📋"));
 
     // Translate button
     float transBtnX = pasteBtnRect.right() + 6.0f;
@@ -235,13 +235,13 @@ void paintTranslator(const NodePaintContext &context) {
     p.drawRoundedRect(transBtnRect, 5.0, 5.0);
     p.setFont(makeNodeFont(8.0f, QFont::Bold));
     p.setPen(Qt::white);
-    p.drawText(transBtnRect, Qt::AlignCenter, isBusy ? "⏳ Translating..." : "🌐 Translate");
+    p.drawText(transBtnRect, Qt::AlignCenter, UI::I18n::text(isBusy ? "⏳ Translating..." : "🌐 Translate"));
 
     // Source section label and clear button
     QRectF inLabelRect(12.0f, inputRect.top() - 18.0f, nw - 50.0f, 16.0f);
     p.setFont(makeNodeFont(7.5f, QFont::Bold));
     p.setPen(UI::Theme::color(148, 163, 184));
-    p.drawText(inLabelRect, Qt::AlignLeft | Qt::AlignVCenter, "SOURCE TEXT");
+    p.drawText(inLabelRect, Qt::AlignLeft | Qt::AlignVCenter, UI::I18n::text("SOURCE TEXT"));
 
     // Clear button [✖]
     QRectF clearBtnRect(nw - 30.0f, inputRect.top() - 18.0f, 18.0f, 18.0f);
@@ -250,7 +250,7 @@ void paintTranslator(const NodePaintContext &context) {
     p.drawRoundedRect(clearBtnRect, 3.0, 3.0);
     p.setFont(makeNodeFont(7.5f, QFont::Normal));
     p.setPen(UI::Theme::color(203, 213, 225));
-    p.drawText(clearBtnRect, Qt::AlignCenter, "✖");
+    p.drawText(clearBtnRect, Qt::AlignCenter, UI::I18n::text("✖"));
 
     // Render source text field
     renderNodeTextField(p, node, "content", textController);
@@ -259,7 +259,7 @@ void paintTranslator(const NodePaintContext &context) {
     QRectF outLabelRect(12.0f, outputRect.top() - 18.0f, nw - 50.0f, 16.0f);
     p.setFont(makeNodeFont(7.5f, QFont::Bold));
     p.setPen(UI::Theme::color(148, 163, 184));
-    p.drawText(outLabelRect, Qt::AlignLeft | Qt::AlignVCenter, "TRANSLATED TEXT");
+    p.drawText(outLabelRect, Qt::AlignLeft | Qt::AlignVCenter, UI::I18n::text("TRANSLATED TEXT"));
 
     // Copy button [📋]
     QRectF copyBtnRect(nw - 30.0f, outputRect.top() - 18.0f, 18.0f, 18.0f);
@@ -268,7 +268,7 @@ void paintTranslator(const NodePaintContext &context) {
     p.drawRoundedRect(copyBtnRect, 3.0, 3.0);
     p.setFont(makeNodeFont(8.0f, QFont::Normal));
     p.setPen(Qt::white);
-    p.drawText(copyBtnRect, Qt::AlignCenter, "📋");
+    p.drawText(copyBtnRect, Qt::AlignCenter, UI::I18n::text("📋"));
 
     // Render output text field
     renderNodeTextField(p, node, "translated_text", textController);

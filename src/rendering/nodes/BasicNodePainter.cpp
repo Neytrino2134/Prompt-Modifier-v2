@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "NodePainters.h"
 #include "canvas/TextInputLayout.h"
@@ -14,9 +15,9 @@ void paintTextInput(const NodePaintContext& context) {
     const Canvas::TextInputLayout layout(node);
     auto button=[&](QRectF rect,int id){p.setPen(Qt::NoPen);p.setBrush(UI::Theme::button(node.getHoveredEditorControl()==id?QColor(29,77,101):QColor(24,36,52)));p.drawRoundedRect(rect,8,8);};
     button(layout.library(),0);p.setFont(makeNodeFont(11,QFont::DemiBold));p.setPen(UI::Theme::color(222,238,255));
-    p.drawText(layout.library().adjusted(14,0,-24,0),Qt::AlignLeft|Qt::AlignVCenter,"Prompt Library");
+    p.drawText(layout.library().adjusted(14,0,-24,0),Qt::AlignLeft|Qt::AlignVCenter, UI::I18n::text("Prompt Library"));
     p.setFont(makeNodeFont(9,QFont::DemiBold));p.setPen(UI::Theme::color(102,215,250));
-    p.drawText(layout.library().adjusted(0,0,-12,0),Qt::AlignRight|Qt::AlignVCenter,"▾");
+    p.drawText(layout.library().adjusted(0,0,-12,0),Qt::AlignRight|Qt::AlignVCenter, UI::I18n::text("▾"));
     const auto winRect=layout.libraryWindow();button(winRect,4);const auto wc=winRect.center();
     p.setPen(QPen(UI::Theme::color(102,215,250),1.7,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
     p.drawRoundedRect(QRectF(wc.x()-8,wc.y()-8,16,16),3,3);p.drawLine(wc+QPointF(-8,-3),wc+QPointF(8,-3));p.drawLine(wc+QPointF(-2,-3),wc+QPointF(-2,8));
@@ -58,7 +59,7 @@ void paintNote(const NodePaintContext& context) {
     p.drawRoundedRect(noteTabRect, 4.0, 4.0);
     p.setFont(makeNodeFont(8.0f, isNoteActive ? QFont::Bold : QFont::Normal));
     p.setPen(isNoteActive ? Qt::white : UI::Theme::color(148, 163, 184));
-    p.drawText(noteTabRect, Qt::AlignCenter, "📝 Note");
+    p.drawText(noteTabRect, Qt::AlignCenter, UI::I18n::text("📝 Note"));
 
     // 2. References Tab button
     p.setPen(Qt::NoPen);
@@ -66,7 +67,7 @@ void paintNote(const NodePaintContext& context) {
     p.drawRoundedRect(refTabRect, 4.0, 4.0);
     p.setFont(makeNodeFont(8.0f, !isNoteActive ? QFont::Bold : QFont::Normal));
     p.setPen(!isNoteActive ? Qt::white : UI::Theme::color(148, 163, 184));
-    p.drawText(refTabRect, Qt::AlignCenter, QString("🖼️ References (%1)").arg(state.references.size()));
+    p.drawText(refTabRect, Qt::AlignCenter, UI::I18n::text(QString("🖼️ References (%1)").arg(state.references.size())));
 
     if (isNoteActive) {
         // (A) Library Dropdown Pill Bar
@@ -84,7 +85,7 @@ void paintNote(const NodePaintContext& context) {
 
         p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
         p.setPen(UI::Theme::color(241, 245, 249));
-        p.drawText(QRectF(30.0f, libY, contentW - 50.0f, libH), Qt::AlignVCenter | Qt::AlignLeft, "Library");
+        p.drawText(QRectF(30.0f, libY, contentW - 50.0f, libH), Qt::AlignVCenter | Qt::AlignLeft, UI::I18n::text("Library"));
 
         // Chevron down
         p.setPen(QPen(UI::Theme::color(148, 163, 184), 1.2));
@@ -107,13 +108,13 @@ void paintNote(const NodePaintContext& context) {
         p.setBrush(UI::Theme::color(30, 41, 59));
         p.drawRoundedRect(decBtn, 2.0, 2.0);
         p.setPen(UI::Theme::color(203, 213, 225));
-        p.drawText(decBtn, Qt::AlignCenter, "-");
+        p.drawText(decBtn, Qt::AlignCenter, UI::I18n::text("-"));
 
         curFmtX += 18.0f;
         QRectF szLbl(curFmtX, fmtY + 3.0f, 20.0f, 18.0f);
         p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
         p.setPen(UI::Theme::color(226, 232, 240));
-        p.drawText(szLbl, Qt::AlignCenter, QString::number(state.style.fontSize));
+        p.drawText(szLbl, Qt::AlignCenter, UI::I18n::text(QString::number(state.style.fontSize)));
 
         curFmtX += 22.0f;
         QRectF incBtn(curFmtX, fmtY + 3.0f, 16.0f, 18.0f);
@@ -121,7 +122,7 @@ void paintNote(const NodePaintContext& context) {
         p.setBrush(UI::Theme::color(30, 41, 59));
         p.drawRoundedRect(incBtn, 2.0, 2.0);
         p.setPen(UI::Theme::color(203, 213, 225));
-        p.drawText(incBtn, Qt::AlignCenter, "+");
+        p.drawText(incBtn, Qt::AlignCenter, UI::I18n::text("+"));
 
         // Separator
         curFmtX += 20.0f;
@@ -136,7 +137,7 @@ void paintNote(const NodePaintContext& context) {
         p.drawRoundedRect(boldBtn, 2.0, 2.0);
         p.setFont(makeNodeFont(8.0f, QFont::Bold));
         p.setPen(state.style.isBold ? UI::Theme::color(15, 23, 42) : UI::Theme::color(203, 213, 225));
-        p.drawText(boldBtn, Qt::AlignCenter, "B");
+        p.drawText(boldBtn, Qt::AlignCenter, UI::I18n::text("B"));
 
         curFmtX += 21.0f;
         QRectF italicBtn(curFmtX, fmtY + 3.0f, 18.0f, 18.0f);
@@ -147,7 +148,7 @@ void paintNote(const NodePaintContext& context) {
         itF.setItalic(true);
         p.setFont(itF);
         p.setPen(state.style.isItalic ? UI::Theme::color(15, 23, 42) : UI::Theme::color(203, 213, 225));
-        p.drawText(italicBtn, Qt::AlignCenter, "I");
+        p.drawText(italicBtn, Qt::AlignCenter, UI::I18n::text("I"));
 
         // Separator
         curFmtX += 22.0f;
@@ -166,7 +167,7 @@ void paintNote(const NodePaintContext& context) {
             p.drawRoundedRect(alBtn, 2.0, 2.0);
             p.setFont(makeNodeFont(7.5f, selAlign ? QFont::Bold : QFont::Normal));
             p.setPen(selAlign ? UI::Theme::color(56, 189, 248) : UI::Theme::color(148, 163, 184));
-            p.drawText(alBtn, Qt::AlignCenter, (a == 0 ? "L" : (a == 1 ? "C" : "R")));
+            p.drawText(alBtn, Qt::AlignCenter, UI::I18n::text((a == 0 ? "L" : (a == 1 ? "C" : "R"))));
             curFmtX += 19.0f;
         }
 
@@ -204,7 +205,7 @@ void paintNote(const NodePaintContext& context) {
         if (state.references.empty()) {
             p.setFont(makeNodeFont(8.0f, QFont::Normal));
             p.setPen(UI::Theme::color(100, 116, 139));
-            p.drawText(refArea, Qt::AlignCenter, "No references added.\nDrop images or connect Sequence Prompts.");
+            p.drawText(refArea, Qt::AlignCenter, UI::I18n::text("No references added.\nDrop images or connect Sequence Prompts."));
         } else {
             float curRefY = refArea.top() + 6.0f;
             for (size_t i = 0; i < state.references.size() && curRefY + 38.0f <= refArea.bottom(); ++i) {

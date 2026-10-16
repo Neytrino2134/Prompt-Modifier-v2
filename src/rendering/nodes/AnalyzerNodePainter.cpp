@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
@@ -25,7 +26,7 @@ void paintPromptAnalyzer(const NodePaintContext &context) {
         QRectF labelRect(12.0f, f.bounds.top() - 17.0f, nw - 64.0f, 15.0f);
         p.setFont(makeNodeFont(7.0f, QFont::Bold));
         p.setPen(UI::Theme::color(148, 163, 184));
-        p.drawText(labelRect, Qt::AlignLeft | Qt::AlignVCenter, titles[i]);
+        p.drawText(labelRect, Qt::AlignLeft | Qt::AlignVCenter, UI::I18n::text(titles[i]));
 
         // Copy button [📋]
         QRectF copyBtnRect(nw - 48.0f, f.bounds.top() - 17.0f, 16.0f, 15.0f);
@@ -34,14 +35,14 @@ void paintPromptAnalyzer(const NodePaintContext &context) {
         p.drawRoundedRect(copyBtnRect, 3.0, 3.0);
         p.setFont(makeNodeFont(7.5f, QFont::Normal));
         p.setPen(Qt::white);
-        p.drawText(copyBtnRect, Qt::AlignCenter, "📋");
+        p.drawText(copyBtnRect, Qt::AlignCenter, UI::I18n::text("📋"));
 
         // Save button [💾]
         QRectF saveBtnRect(nw - 28.0f, f.bounds.top() - 17.0f, 16.0f, 15.0f);
         p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
         p.setBrush(UI::Theme::color(30, 41, 59));
         p.drawRoundedRect(saveBtnRect, 3.0, 3.0);
-        p.drawText(saveBtnRect, Qt::AlignCenter, "💾");
+        p.drawText(saveBtnRect, Qt::AlignCenter, UI::I18n::text("💾"));
 
         renderNodeTextField(p, node, keys[i], textController);
     }
@@ -55,12 +56,11 @@ void paintPromptAnalyzer(const NodePaintContext &context) {
     if (state.softPrompt) {
         p.setFont(makeNodeFont(7.5f, QFont::Bold));
         p.setPen(Qt::white);
-        p.drawText(softChkRect, Qt::AlignCenter, "✓");
+        p.drawText(softChkRect, Qt::AlignCenter, UI::I18n::text("✓"));
     }
     p.setFont(makeNodeFont(7.5f, QFont::Normal));
     p.setPen(UI::Theme::color(203, 213, 225));
-    p.drawText(QRectF(30.0f, chkY - 1.0f, 180.0f, 16.0f), Qt::AlignLeft | Qt::AlignVCenter,
-               "Soft Prompt (Мягкий промпт)");
+    p.drawText(QRectF(30.0f, chkY - 1.0f, 180.0f, 16.0f), Qt::AlignLeft | Qt::AlignVCenter, UI::I18n::text("Soft Prompt (Мягкий промпт)"));
 
     // Bottom Analyze Button
     float btnY = nh - 42.0f;
@@ -73,7 +73,7 @@ void paintPromptAnalyzer(const NodePaintContext &context) {
     p.drawRoundedRect(anzBtnRect, 5.0, 5.0);
     p.setFont(makeNodeFont(8.5f, QFont::Bold));
     p.setPen(Qt::white);
-    p.drawText(anzBtnRect, Qt::AlignCenter, isBusy ? "⏳ Analyzing..." : "🔍 Analyze Prompt");
+    p.drawText(anzBtnRect, Qt::AlignCenter, UI::I18n::text(isBusy ? "⏳ Analyzing..." : "🔍 Analyze Prompt"));
 }
 
 void paintImageAnalyzer(const NodePaintContext &context) {
@@ -119,7 +119,7 @@ void paintImageAnalyzer(const NodePaintContext &context) {
     if (!hasImage) {
         p.setFont(makeNodeFont(8.0f, QFont::Normal));
         p.setPen(UI::Theme::color(148, 163, 184));
-        p.drawText(imgBox, Qt::AlignCenter, "📷 Click or drop image here");
+        p.drawText(imgBox, Qt::AlignCenter, UI::I18n::text("📷 Click or drop image here"));
     } else {
         // Overlay hover buttons for copy and clear
         QRectF copyImgBtn(imgBox.right() - 44.0f, imgBox.top() + 6.0f, 18.0f, 18.0f);
@@ -128,13 +128,13 @@ void paintImageAnalyzer(const NodePaintContext &context) {
         p.drawRoundedRect(copyImgBtn, 3.0, 3.0);
         p.setFont(makeNodeFont(7.5f, QFont::Normal));
         p.setPen(Qt::white);
-        p.drawText(copyImgBtn, Qt::AlignCenter, "📋");
+        p.drawText(copyImgBtn, Qt::AlignCenter, UI::I18n::text("📋"));
 
         QRectF clearImgBtn(imgBox.right() - 22.0f, imgBox.top() + 6.0f, 18.0f, 18.0f);
         p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
         p.setBrush(UI::Theme::color(15, 23, 42, 200));
         p.drawRoundedRect(clearImgBtn, 3.0, 3.0);
-        p.drawText(clearImgBtn, Qt::AlignCenter, "✖");
+        p.drawText(clearImgBtn, Qt::AlignCenter, UI::I18n::text("✖"));
     }
 
     // Action Buttons under Image
@@ -149,7 +149,7 @@ void paintImageAnalyzer(const NodePaintContext &context) {
     p.drawRoundedRect(anzBtnRect, 4.0, 4.0);
     p.setFont(makeNodeFont(7.5f, QFont::Bold));
     p.setPen(Qt::white);
-    p.drawText(anzBtnRect, Qt::AlignCenter, isBusy ? "⏳ Analyzing..." : "🔍 Analyze Image");
+    p.drawText(anzBtnRect, Qt::AlignCenter, UI::I18n::text(isBusy ? "⏳ Analyzing..." : "🔍 Analyze Image"));
 
     QRectF ocrBtnRect(anzBtnRect.right() + 6.0f, btnRowY, btnW, btnRowH);
     p.setPen(Qt::NoPen);
@@ -157,13 +157,13 @@ void paintImageAnalyzer(const NodePaintContext &context) {
     p.drawRoundedRect(ocrBtnRect, 4.0, 4.0);
     p.setFont(makeNodeFont(7.5f, QFont::Bold));
     p.setPen(Qt::white);
-    p.drawText(ocrBtnRect, Qt::AlignCenter, "📝 Image to Text");
+    p.drawText(ocrBtnRect, Qt::AlignCenter, UI::I18n::text("📝 Image to Text"));
 
     // Prompt Label & Actions
     QRectF descLabelRect(12.0f, descRect.top() - 17.0f, nw - 64.0f, 15.0f);
     p.setFont(makeNodeFont(7.0f, QFont::Bold));
     p.setPen(UI::Theme::color(148, 163, 184));
-    p.drawText(descLabelRect, Qt::AlignLeft | Qt::AlignVCenter, "PROMPT DESCRIPTION");
+    p.drawText(descLabelRect, Qt::AlignLeft | Qt::AlignVCenter, UI::I18n::text("PROMPT DESCRIPTION"));
 
     // Copy button [📋]
     QRectF copyBtnRect(nw - 48.0f, descRect.top() - 17.0f, 16.0f, 15.0f);
@@ -172,14 +172,14 @@ void paintImageAnalyzer(const NodePaintContext &context) {
     p.drawRoundedRect(copyBtnRect, 3.0, 3.0);
     p.setFont(makeNodeFont(7.5f, QFont::Normal));
     p.setPen(Qt::white);
-    p.drawText(copyBtnRect, Qt::AlignCenter, "📋");
+    p.drawText(copyBtnRect, Qt::AlignCenter, UI::I18n::text("📋"));
 
     // Save button [💾]
     QRectF saveBtnRect(nw - 28.0f, descRect.top() - 17.0f, 16.0f, 15.0f);
     p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
     p.setBrush(UI::Theme::color(30, 41, 59));
     p.drawRoundedRect(saveBtnRect, 3.0, 3.0);
-    p.drawText(saveBtnRect, Qt::AlignCenter, "💾");
+    p.drawText(saveBtnRect, Qt::AlignCenter, UI::I18n::text("💾"));
 
     renderNodeTextField(p, node, "content", textController);
 
@@ -192,12 +192,11 @@ void paintImageAnalyzer(const NodePaintContext &context) {
     if (state.softPrompt) {
         p.setFont(makeNodeFont(7.5f, QFont::Bold));
         p.setPen(Qt::white);
-        p.drawText(softChkRect, Qt::AlignCenter, "✓");
+        p.drawText(softChkRect, Qt::AlignCenter, UI::I18n::text("✓"));
     }
     p.setFont(makeNodeFont(7.5f, QFont::Normal));
     p.setPen(UI::Theme::color(203, 213, 225));
-    p.drawText(QRectF(30.0f, chkY - 1.0f, 180.0f, 16.0f), Qt::AlignLeft | Qt::AlignVCenter,
-               "Soft Prompt (Мягкий промпт)");
+    p.drawText(QRectF(30.0f, chkY - 1.0f, 180.0f, 16.0f), Qt::AlignLeft | Qt::AlignVCenter, UI::I18n::text("Soft Prompt (Мягкий промпт)"));
 
     // Bottom Chain Button: "➔ Analyze Prompt (Chain)"
     float chainY = nh - 40.0f;
@@ -208,7 +207,7 @@ void paintImageAnalyzer(const NodePaintContext &context) {
     p.drawRoundedRect(chainBtnRect, 4.0, 4.0);
     p.setFont(makeNodeFont(8.0f, QFont::Bold));
     p.setPen(Qt::white);
-    p.drawText(chainBtnRect, Qt::AlignCenter, "➔ Analyze Prompt (Chain)");
+    p.drawText(chainBtnRect, Qt::AlignCenter, UI::I18n::text("➔ Analyze Prompt (Chain)"));
 }
 
 } // namespace Rendering::Nodes

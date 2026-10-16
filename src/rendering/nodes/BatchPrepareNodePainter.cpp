@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
@@ -29,8 +30,7 @@ void paintBatchPrepare(const NodePaintContext& context) {
     p.drawRoundedRect(nameBadge, 4.0, 4.0);
     p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
     p.setPen(UI::Theme::color(148, 163, 184));
-    p.drawText(nameBadge.adjusted(8, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft,
-        QString("Base: %1").arg(state.assetBaseName.isEmpty() ? "Asset_Name" : state.assetBaseName));
+    p.drawText(nameBadge.adjusted(8, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft, UI::I18n::text(QString("Base: %1").arg(state.assetBaseName.isEmpty() ? "Asset_Name" : state.assetBaseName)));
 
     // Auto-Assign toggle
     QRectF autoAssignBtn(228.0f, topY, 110.0f, topBarH);
@@ -39,7 +39,7 @@ void paintBatchPrepare(const NodePaintContext& context) {
     p.drawRoundedRect(autoAssignBtn, 4.0, 4.0);
     p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
     p.setPen(state.autoSendToViews ? Qt::white : UI::Theme::color(148, 163, 184));
-    p.drawText(autoAssignBtn, Qt::AlignCenter, state.autoSendToViews ? "✓ Auto-Assign" : "○ Manual Assign");
+    p.drawText(autoAssignBtn, Qt::AlignCenter, UI::I18n::text(state.autoSendToViews ? "✓ Auto-Assign" : "○ Manual Assign"));
 
     // Bake button
     QRectF bakeBtn(nw - 130.0f, topY, 120.0f, topBarH);
@@ -48,7 +48,7 @@ void paintBatchPrepare(const NodePaintContext& context) {
     p.drawRoundedRect(bakeBtn, 4.0, 4.0);
     p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
     p.setPen(UI::Theme::color(56, 189, 248));
-    p.drawText(bakeBtn, Qt::AlignCenter, "🔗 Bake & Disconnect");
+    p.drawText(bakeBtn, Qt::AlignCenter, UI::I18n::text("🔗 Bake & Disconnect"));
 
     // 2. 4 Columns
     float colGap = 8.0f;
@@ -69,7 +69,7 @@ void paintBatchPrepare(const NodePaintContext& context) {
         p.drawRoundedRect(hdr, 6.0, 6.0);
         p.setFont(makeNodeFont(7.5f, QFont::Bold));
         p.setPen(titleColor);
-        p.drawText(hdr.adjusted(8, 0, -8, 0), Qt::AlignVCenter | Qt::AlignLeft, title);
+        p.drawText(hdr.adjusted(8, 0, -8, 0), Qt::AlignVCenter | Qt::AlignLeft, UI::I18n::text(title));
         return frame;
     };
 
@@ -88,8 +88,8 @@ void paintBatchPrepare(const NodePaintContext& context) {
     p.drawRoundedRect(pasteBtn, 3.0, 3.0);
     p.setFont(makeNodeFont(6.5f, QFont::DemiBold));
     p.setPen(UI::Theme::color(226, 232, 240));
-    p.drawText(uploadBtn, Qt::AlignCenter, "📂 Add");
-    p.drawText(pasteBtn, Qt::AlignCenter, "📋 Paste");
+    p.drawText(uploadBtn, Qt::AlignCenter, UI::I18n::text("📂 Add"));
+    p.drawText(pasteBtn, Qt::AlignCenter, UI::I18n::text("📋 Paste"));
 
     // Input Thumbnails List
     float listY = c1BodyY + btnH + 6.0f;
@@ -97,7 +97,7 @@ void paintBatchPrepare(const NodePaintContext& context) {
     if (state.inputImages.isEmpty()) {
         p.setFont(makeNodeFont(7.0f, QFont::Normal));
         p.setPen(UI::Theme::color(100, 116, 139));
-        p.drawText(QRectF(col1X + 6.0f, listY, colW - 12.0f, listH), Qt::AlignCenter, "No input images.\nDrop or connect.");
+        p.drawText(QRectF(col1X + 6.0f, listY, colW - 12.0f, listH), Qt::AlignCenter, UI::I18n::text("No input images.\nDrop or connect."));
     } else {
         float thumbH = 64.0f;
         int first=std::clamp(QString::fromStdString(node.getProperty("batch_input_scroll","0")).toInt(),0,std::max(0,int(state.inputImages.size())-4));
@@ -148,15 +148,14 @@ void paintBatchPrepare(const NodePaintContext& context) {
         p.drawRoundedRect(pr, 3.0, 3.0);
         p.setFont(makeNodeFont(6.5f, isActive ? QFont::Bold : QFont::Normal));
         p.setPen(isActive ? Qt::white : UI::Theme::color(203, 213, 225));
-        p.drawText(pr, Qt::AlignCenter, presets[i]);
+        p.drawText(pr, Qt::AlignCenter, UI::I18n::text(presets[i]));
     }
 
     // Gutter info
     float infoY = c2BodyY + 2 * (pillH + 4.0f) + 4.0f;
     p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
     p.setPen(UI::Theme::color(148, 163, 184));
-    p.drawText(QRectF(col2X + 6.0f, infoY, colW - 12.0f, 16.0f), Qt::AlignVCenter | Qt::AlignLeft,
-        QString("Grid: %1×%2  Gutter: %3px").arg(state.gridConfig.cols).arg(state.gridConfig.rows).arg(state.gridConfig.borderWidth));
+    p.drawText(QRectF(col2X + 6.0f, infoY, colW - 12.0f, 16.0f), Qt::AlignVCenter | Qt::AlignLeft, UI::I18n::text(QString("Grid: %1×%2  Gutter: %3px").arg(state.gridConfig.cols).arg(state.gridConfig.rows).arg(state.gridConfig.borderWidth)));
 
     // Slicing Action Buttons
     float actionBtnY = infoY + 22.0f;
@@ -166,7 +165,7 @@ void paintBatchPrepare(const NodePaintContext& context) {
     p.drawRoundedRect(sliceCurrentBtn, 4.0, 4.0);
     p.setFont(makeNodeFont(7.0f, QFont::Bold));
     p.setPen(Qt::white);
-    p.drawText(sliceCurrentBtn, Qt::AlignCenter, "✂️ Slice Current");
+    p.drawText(sliceCurrentBtn, Qt::AlignCenter, UI::I18n::text("✂️ Slice Current"));
 
     QRectF sliceAllBtn(col2X + 6.0f, actionBtnY + 28.0f, colW - 12.0f, 22.0f);
     p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
@@ -174,7 +173,7 @@ void paintBatchPrepare(const NodePaintContext& context) {
     p.drawRoundedRect(sliceAllBtn, 4.0, 4.0);
     p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
     p.setPen(UI::Theme::color(245, 158, 11));
-    p.drawText(sliceAllBtn, Qt::AlignCenter, "⚡ Slice All Batch");
+    p.drawText(sliceAllBtn, Qt::AlignCenter, UI::I18n::text("⚡ Slice All Batch"));
 
     // Slices preview strip
     float sliceListY = actionBtnY + 56.0f;
@@ -182,7 +181,7 @@ void paintBatchPrepare(const NodePaintContext& context) {
     if (state.slicedImages.isEmpty()) {
         p.setFont(makeNodeFont(6.5f, QFont::Normal));
         p.setPen(UI::Theme::color(100, 116, 139));
-        p.drawText(QRectF(col2X + 6.0f, sliceListY, colW - 12.0f, sliceListH), Qt::AlignCenter, "No slices.\nClick 'Slice Current'.");
+        p.drawText(QRectF(col2X + 6.0f, sliceListY, colW - 12.0f, sliceListH), Qt::AlignCenter, UI::I18n::text("No slices.\nClick 'Slice Current'."));
     } else {
         int count = std::min(4, static_cast<int>(state.slicedImages.size()));
         float sW = (colW - 16.0f) * 0.5f;
@@ -237,7 +236,7 @@ void paintBatchPrepare(const NodePaintContext& context) {
         QRectF vTitleR(col3X + 10.0f, vy + 2.0f, 60.0f, 16.0f);
         p.setFont(makeNodeFont(6.5f, QFont::DemiBold));
         p.setPen(viewSlots[i].muted ? UI::Theme::color(148, 163, 184) : UI::Theme::color(56, 189, 248));
-        p.drawText(vTitleR, Qt::AlignVCenter | Qt::AlignLeft, viewSlots[i].label);
+        p.drawText(vTitleR, Qt::AlignVCenter | Qt::AlignLeft, UI::I18n::text(viewSlots[i].label));
 
         // Mute toggle pill [ 👁 / 🚫 ]
         QRectF mutePill(vr.right() - 28.0f, vy + 3.0f, 24.0f, 14.0f);
@@ -246,7 +245,7 @@ void paintBatchPrepare(const NodePaintContext& context) {
         p.drawRoundedRect(mutePill, 3.0, 3.0);
         p.setFont(makeNodeFont(6.0f, QFont::Bold));
         p.setPen(Qt::white);
-        p.drawText(mutePill, Qt::AlignCenter, viewSlots[i].muted ? "🚫" : "👁");
+        p.drawText(mutePill, Qt::AlignCenter, UI::I18n::text(viewSlots[i].muted ? "🚫" : "👁"));
 
         // Thumbnail if available
         if (!viewSlots[i].path.isEmpty() && QFile::exists(viewSlots[i].path)) {
@@ -264,7 +263,7 @@ void paintBatchPrepare(const NodePaintContext& context) {
         } else {
             p.setFont(makeNodeFont(6.5f, QFont::Normal));
             p.setPen(UI::Theme::color(71, 85, 105));
-            p.drawText(QRectF(vr.left() + 4.0f, vy + 24.0f, vr.width() - 8.0f, 30.0f), Qt::AlignCenter, "(empty slot)");
+            p.drawText(QRectF(vr.left() + 4.0f, vy + 24.0f, vr.width() - 8.0f, 30.0f), Qt::AlignCenter, UI::I18n::text("(empty slot)"));
         }
     }
 
@@ -277,7 +276,7 @@ void paintBatchPrepare(const NodePaintContext& context) {
         p.drawRoundedRect(addPackBtn, 4.0, 4.0);
         p.setFont(makeNodeFont(7.0f, QFont::Bold));
         p.setPen(Qt::white);
-        p.drawText(addPackBtn, Qt::AlignCenter, "➕ Save as Pack");
+        p.drawText(addPackBtn, Qt::AlignCenter, UI::I18n::text("➕ Save as Pack"));
     }
 
     // ---- Column 4: Packs & 3D Batch ----
@@ -296,7 +295,7 @@ void paintBatchPrepare(const NodePaintContext& context) {
         p.drawRoundedRect(qbr, 2.0, 2.0);
         p.setFont(makeNodeFont(6.0f, QFont::Normal));
         p.setPen(UI::Theme::color(203, 213, 225));
-        p.drawText(qbr, Qt::AlignCenter, qbLabels[i]);
+        p.drawText(qbr, Qt::AlignCenter, UI::I18n::text(qbLabels[i]));
     }
 
     // Packs List
@@ -310,7 +309,7 @@ void paintBatchPrepare(const NodePaintContext& context) {
     if (state.packs.empty()) {
         p.setFont(makeNodeFont(6.5f, QFont::Normal));
         p.setPen(UI::Theme::color(100, 116, 139));
-        p.drawText(pListFrame, Qt::AlignCenter, "No packs yet.\nClick 'Save as Pack'.");
+        p.drawText(pListFrame, Qt::AlignCenter, UI::I18n::text("No packs yet.\nClick 'Save as Pack'."));
     } else {
         float packItemH = 26.0f;
         int first=std::clamp(QString::fromStdString(node.getProperty("batch_pack_scroll","0")).toInt(),0,std::max(0,int(state.packs.size())-6));
@@ -334,7 +333,7 @@ void paintBatchPrepare(const NodePaintContext& context) {
             if (pk.enabled) {
                 p.setFont(makeNodeFont(7.0f, QFont::Bold));
                 p.setPen(Qt::white);
-                p.drawText(chkR, Qt::AlignCenter, "✓");
+                p.drawText(chkR, Qt::AlignCenter, UI::I18n::text("✓"));
             }
 
             // Pack name
@@ -353,8 +352,7 @@ void paintBatchPrepare(const NodePaintContext& context) {
             p.drawRoundedRect(statusBadge, 3.0, 3.0);
             p.setFont(makeNodeFont(5.5f, QFont::Bold));
             p.setPen(Qt::white);
-            p.drawText(statusBadge, Qt::AlignCenter,
-                (pk.status == "success") ? "3D" : (pk.status == "failed") ? "ERR" : "RDY");
+            p.drawText(statusBadge, Qt::AlignCenter, UI::I18n::text((pk.status == "success") ? "3D" : (pk.status == "failed") ? "ERR" : "RDY"));
         }
     }
 
@@ -366,7 +364,7 @@ void paintBatchPrepare(const NodePaintContext& context) {
     p.drawRoundedRect(zipBtn, 3.0, 3.0);
     p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
     p.setPen(UI::Theme::color(226, 232, 240));
-    p.drawText(zipBtn, Qt::AlignCenter, "📦 Export ZIP");
+    p.drawText(zipBtn, Qt::AlignCenter, UI::I18n::text("📦 Export ZIP"));
 
     QRectF batchBtn(col4X + 6.0f, btmActionY + 26.0f, colW - 12.0f, 24.0f);
     p.setPen(Qt::NoPen);
@@ -374,7 +372,7 @@ void paintBatchPrepare(const NodePaintContext& context) {
     p.drawRoundedRect(batchBtn, 4.0, 4.0);
     p.setFont(makeNodeFont(7.5f, QFont::Bold));
     p.setPen(Qt::white);
-    p.drawText(batchBtn, Qt::AlignCenter, state.isBatchRunning ? QString("Stop (%1/%2)").arg(state.batchProgressCompleted).arg(state.batchProgressTotal) : "Run / Resume 3D");
+    p.drawText(batchBtn, Qt::AlignCenter, UI::I18n::text(state.isBatchRunning ? QString("Stop (%1/%2)").arg(state.batchProgressCompleted).arg(state.batchProgressTotal) : "Run / Resume 3D"));
 }
 
 } // namespace Rendering::Nodes

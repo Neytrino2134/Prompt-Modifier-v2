@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
@@ -39,7 +40,7 @@ void paintThreeDViewer(const NodePaintContext &context) {
     p.drawRoundedRect(openBtn, 4.0, 4.0);
     p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
     p.setPen(Qt::white);
-    p.drawText(openBtn, Qt::AlignCenter, "📂 Open GLB");
+    p.drawText(openBtn, Qt::AlignCenter, UI::I18n::text("📂 Open GLB"));
     curX += 84.0f;
 
     // Samples button
@@ -49,7 +50,7 @@ void paintThreeDViewer(const NodePaintContext &context) {
     p.drawRoundedRect(samplesBtn, 4.0, 4.0);
     p.setFont(makeNodeFont(7.5f, QFont::Normal));
     p.setPen(UI::Theme::color(226, 232, 240));
-    p.drawText(samplesBtn, Qt::AlignCenter, "📦 Samples ▾");
+    p.drawText(samplesBtn, Qt::AlignCenter, UI::I18n::text("📦 Samples ▾"));
     curX += 78.0f;
 
     // Auto-Rotate Toggle Pill
@@ -59,7 +60,7 @@ void paintThreeDViewer(const NodePaintContext &context) {
     p.drawRoundedRect(autoBtn, 4.0, 4.0);
     p.setFont(makeNodeFont(8.0f));
     p.setPen(Qt::white);
-    p.drawText(autoBtn, Qt::AlignCenter, "🔄");
+    p.drawText(autoBtn, Qt::AlignCenter, UI::I18n::text("🔄"));
     curX += 36.0f;
 
     // Reset Camera Button
@@ -69,7 +70,7 @@ void paintThreeDViewer(const NodePaintContext &context) {
     p.drawRoundedRect(resetBtn, 4.0, 4.0);
     p.setFont(makeNodeFont(8.0f));
     p.setPen(UI::Theme::color(226, 232, 240));
-    p.drawText(resetBtn, Qt::AlignCenter, "👁");
+    p.drawText(resetBtn, Qt::AlignCenter, UI::I18n::text("👁"));
     curX += 36.0f;
 
     // Snapshot Button
@@ -79,7 +80,7 @@ void paintThreeDViewer(const NodePaintContext &context) {
     p.drawRoundedRect(snapBtn, 4.0, 4.0);
     p.setFont(makeNodeFont(8.0f));
     p.setPen(UI::Theme::color(56, 189, 248));
-    p.drawText(snapBtn, Qt::AlignCenter, "📸");
+    p.drawText(snapBtn, Qt::AlignCenter, UI::I18n::text("📸"));
 
     // Right-side filename badge
     if (!fileName.empty()) {
@@ -91,8 +92,7 @@ void paintThreeDViewer(const NodePaintContext &context) {
             p.drawRoundedRect(nameBox, 3.0, 3.0);
             p.setFont(makeNodeFont(6.5f));
             p.setPen(UI::Theme::color(56, 189, 248));
-            p.drawText(nameBox.adjusted(4, 0, -4, 0), Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine,
-                       QString::fromStdString(fileName));
+            p.drawText(nameBox.adjusted(4, 0, -4, 0), Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine, UI::I18n::text(QString::fromStdString(fileName)));
         }
     }
 
@@ -131,16 +131,14 @@ void paintThreeDViewer(const NodePaintContext &context) {
             // Overlay camera interaction hint
             p.setFont(makeNodeFont(6.5f));
             p.setPen(UI::Theme::color(148, 163, 184, 160));
-            p.drawText(vpRect.adjusted(0, 0, 0, -6), Qt::AlignBottom | Qt::AlignHCenter,
-                       "Drag to Orbit • Wheel to Zoom");
+            p.drawText(vpRect.adjusted(0, 0, 0, -6), Qt::AlignBottom | Qt::AlignHCenter, UI::I18n::text("Drag to Orbit • Wheel to Zoom"));
             p.restore();
         }
     } else {
         p.setFont(makeNodeFont(8.0f));
         p.setPen(UI::Theme::color(100, 116, 139));
-        p.drawText(vpRect, Qt::AlignCenter,
-                   "📦 3D GLB Viewport\nDrop .GLB file or connect from 3D Generator\nClick [📂 Open GLB] or "
-                   "[📦 Samples]");
+        p.drawText(vpRect, Qt::AlignCenter, UI::I18n::text("📦 3D GLB Viewport\nDrop .GLB file or connect from 3D Generator\nClick [📂 Open GLB] or "
+                   "[📦 Samples]"));
     }
 
     // 3. Bottom Bar: Color Swatches & Wireframe Toggle & Inspector
@@ -163,7 +161,7 @@ void paintThreeDViewer(const NodePaintContext &context) {
     p.drawRoundedRect(wireR, 3.0, 3.0);
     p.setFont(makeNodeFont(7.0f, wireframe ? QFont::Bold : QFont::Normal));
     p.setPen(wireframe ? Qt::white : UI::Theme::color(148, 163, 184));
-    p.drawText(wireR, Qt::AlignCenter, wireframe ? "✓ Wireframe" : "🕸 Wireframe");
+    p.drawText(wireR, Qt::AlignCenter, UI::I18n::text(wireframe ? "✓ Wireframe" : "🕸 Wireframe"));
 
     // Modal Inspector button
     float modalW = 86.0f;
@@ -173,7 +171,7 @@ void paintThreeDViewer(const NodePaintContext &context) {
     p.drawRoundedRect(modalBtn, 3.0, 3.0);
     p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
     p.setPen(UI::Theme::color(56, 189, 248));
-    p.drawText(modalBtn, Qt::AlignCenter, "🖥️ Inspector");
+    p.drawText(modalBtn, Qt::AlignCenter, UI::I18n::text("🖥️ Inspector"));
 }
 
 } // namespace Rendering::Nodes

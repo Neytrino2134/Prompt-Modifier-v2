@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #pragma once
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -57,7 +58,7 @@ protected:
         p.fillRect(rect(), QColor("#080d16"));
         if (m_image.isNull()) {
             p.setPen(QColor("#94a3b8"));
-            p.drawText(rect(), Qt::AlignCenter, "Image unavailable");
+            p.drawText(rect(), Qt::AlignCenter, UI::I18n::text("Image unavailable"));
             return;
         }
         p.setRenderHint(QPainter::SmoothPixmapTransform, m_zoom < 1.0);

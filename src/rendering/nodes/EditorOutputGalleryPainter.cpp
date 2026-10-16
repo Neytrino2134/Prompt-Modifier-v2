@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "ImageEditorPaintSupport.h"
 namespace Rendering::Nodes {
@@ -73,7 +74,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
                 // Empty placeholder
                 p.setFont(makeNodeFont(7.5f));
                 p.setPen(UI::Theme::color(71, 85, 105));
-                p.drawText(cardRect, Qt::AlignCenter, "Frame empty");
+                p.drawText(cardRect, Qt::AlignCenter, UI::I18n::text("Frame empty"));
             }
 
             // Card Checkbox at top-left
@@ -96,7 +97,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
             p.drawRoundedRect(bBadge, 2.0, 2.0);
             p.setFont(makeNodeFont(6.5f, QFont::Bold));
             p.setPen(UI::Theme::color(203, 213, 225));
-            p.drawText(bBadge, Qt::AlignCenter, QString::number(cardIdx + 1));
+            p.drawText(bBadge, Qt::AlignCenter, UI::I18n::text(QString::number(cardIdx + 1)));
             const auto frameState =
                 QString::fromStdString(node.getProperty("frame_status_" + std::to_string(cardIdx), ""));
             if (!frameState.isEmpty()) {
@@ -107,7 +108,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
                 p.setPen(frameState == "failed" ? UI::Theme::color(248, 113, 113)
                          : frameState == "done" ? UI::Theme::color(52, 211, 153)
                                                 : UI::Theme::color(250, 204, 21));
-                p.drawText(status, Qt::AlignCenter, frameState);
+                p.drawText(status, Qt::AlignCenter, UI::I18n::text(frameState));
             }
         }
     }

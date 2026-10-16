@@ -1,5 +1,6 @@
 #include "debug/IdleCpuProfiler.h"
 #include "NodeLayout.h"
+#include "app/Localization.h"
 #include "NodeLayoutFamilies.h"
 #include "../core/text/TextNodeStates.h"
 #include <QFont>
@@ -92,7 +93,10 @@ std::vector<NodeTextFieldSpec> NodeLayout::getTextFields(const NodeEntity &node)
             fields[i].bounds=QRectF(10,start+i*height/fields.size(),node.getBounds().width-20,
                                   std::max(8.f,height/fields.size()-4));
     }
-    for(auto& field:fields)field.font.setPointSizeF(field.font.pointSizeF()*NodePresentation::fieldScale());
+    for(auto& field:fields) {
+        field.font.setPointSizeF(field.font.pointSizeF()*NodePresentation::fieldScale());
+        field.placeholder=UI::I18n::text(field.placeholder);
+    }
     return fields;
 }
 

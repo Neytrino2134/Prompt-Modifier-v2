@@ -1,3 +1,4 @@
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "ImageEditorPaintSupport.h"
 namespace Rendering::Nodes {
@@ -20,8 +21,7 @@ void paintEditorOutputToolbar(const ImageEditorPaintContext &state) {
 
     p.setFont(makeNodeFont(8.5f, QFont::Bold));
     p.setPen(UI::Theme::color(241, 245, 249));
-    p.drawText(QRectF(rightX + 8.0f, outHdrY, 110.0f, outHdrH), Qt::AlignLeft | Qt::AlignVCenter,
-               "Output Images");
+    p.drawText(QRectF(rightX + 8.0f, outHdrY, 110.0f, outHdrH), Qt::AlignLeft | Qt::AlignVCenter, UI::I18n::text("Output Images"));
 
     // Count pills: Total: 12  Done: 0  Selected: 12
     const auto &outImgs = node.getEditorOutputImages();
@@ -39,8 +39,7 @@ void paintEditorOutputToolbar(const ImageEditorPaintContext &state) {
 
     p.setFont(makeNodeFont(7.5f));
     p.setPen(UI::Theme::color(148, 163, 184));
-    p.drawText(QRectF(rightX + 120.0f, outHdrY, 220.0f, outHdrH), Qt::AlignLeft | Qt::AlignVCenter,
-               QString("Total: %1   Done: %2   Selected: %3").arg(totalFrames).arg(doneCount).arg(selCount));
+    p.drawText(QRectF(rightX + 120.0f, outHdrY, 220.0f, outHdrH), Qt::AlignLeft | Qt::AlignVCenter, UI::I18n::text(QString("Total: %1   Done: %2   Selected: %3").arg(totalFrames).arg(doneCount).arg(selCount)));
 
     state.drawPage(rightX + 340, outHdrY, true);
 
@@ -51,7 +50,7 @@ void paintEditorOutputToolbar(const ImageEditorPaintContext &state) {
     p.drawRoundedRect(clearStatePill, 3.0, 3.0);
     p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
     p.setPen(UI::Theme::color(203, 213, 225));
-    p.drawText(clearStatePill, Qt::AlignCenter, "🧹 Clear State");
+    p.drawText(clearStatePill, Qt::AlignCenter, UI::I18n::text("🧹 Clear State"));
 
     // 2. Toolbar (Range selector & action buttons)
     float toolY = outHdrY + outHdrH + 6.0f;
@@ -69,11 +68,11 @@ void paintEditorOutputToolbar(const ImageEditorPaintContext &state) {
     p.drawRoundedRect(rBox1, 3.0, 3.0);
     p.setFont(makeNodeFont(7.5f, QFont::Bold));
     p.setPen(UI::Theme::color(241, 245, 249));
-    p.drawText(rBox1, Qt::AlignCenter, QString("%1 ⇅").arg(node.getEditorRangeStart()));
+    p.drawText(rBox1, Qt::AlignCenter, UI::I18n::text(QString("%1 ⇅").arg(node.getEditorRangeStart())));
 
     rX += 48.0f;
     p.setPen(UI::Theme::color(148, 163, 184));
-    p.drawText(QRectF(rX, toolY, 12.0f, toolH), Qt::AlignCenter, "-");
+    p.drawText(QRectF(rX, toolY, 12.0f, toolH), Qt::AlignCenter, UI::I18n::text("-"));
     rX += 16.0f;
 
     QRectF rBox2(rX, toolY + 3.0f, 44.0f, 22.0f);
@@ -82,7 +81,7 @@ void paintEditorOutputToolbar(const ImageEditorPaintContext &state) {
     p.drawRoundedRect(rBox2, 3.0, 3.0);
     p.setFont(makeNodeFont(7.5f, QFont::Bold));
     p.setPen(UI::Theme::color(241, 245, 249));
-    p.drawText(rBox2, Qt::AlignCenter, QString("%1 ⇅").arg(node.getEditorRangeEnd()));
+    p.drawText(rBox2, Qt::AlignCenter, UI::I18n::text(QString("%1 ⇅").arg(node.getEditorRangeEnd())));
 
     rX += 48.0f;
     // Quick Range apply check
@@ -92,7 +91,7 @@ void paintEditorOutputToolbar(const ImageEditorPaintContext &state) {
     p.drawRoundedRect(rApply, 3.0, 3.0);
     p.setFont(makeNodeFont(7.5f, QFont::Bold));
     p.setPen(UI::Theme::color(45, 212, 191));
-    p.drawText(rApply, Qt::AlignCenter, "✓");
+    p.drawText(rApply, Qt::AlignCenter, UI::I18n::text("✓"));
 
     // Right side Action Buttons: [✓] [⊘] [⇄] [▶] [⬇] [📁] [🗑️] [🔄]
     struct ToolAction {
@@ -121,7 +120,7 @@ void paintEditorOutputToolbar(const ImageEditorPaintContext &state) {
         p.drawRoundedRect(btnR, 3.0, 3.0);
         p.setFont(makeNodeFont(7.5f, QFont::Bold));
         p.setPen(tActions[i].fg);
-        p.drawText(btnR, Qt::AlignCenter, tActions[i].label);
+        p.drawText(btnR, Qt::AlignCenter, UI::I18n::text(tActions[i].label));
     }
 }
 } // namespace Rendering::Nodes
