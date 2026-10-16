@@ -1,4 +1,6 @@
 #include "NodeEntity.h"
+#include "ImageOutputLayout.h"
+#include "TextInputLayout.h"
 #include <algorithm>
 #include <cmath>
 #include <QJsonArray>
@@ -87,6 +89,19 @@ void NodeEntity::updatePortLayout() {
         return;
     }
 
+    if(m_kind==NodeKind::ImageOutput) {
+        const ImageOutputLayout layout(*this);
+        const float imageY=float(layout.imageRect().center().y()),textY=float(layout.promptRect().center().y());
+        for(auto& p:m_inputPorts)p.localPos={left,p.dataType==PortDataType::Image?imageY:textY};
+        for(auto& p:m_outputPorts)p.localPos={right,p.dataType==PortDataType::Image?imageY:textY};
+        return;
+    }
+    if(m_kind==NodeKind::TextInput) {
+        const float textY=float(TextInputLayout(*this).field().center().y());
+        for(auto& p:m_inputPorts)p.localPos={left,textY};
+        for(auto& p:m_outputPorts)p.localPos={right,textY};
+        return;
+    }
     if(m_kind==NodeKind::DataReader) {
         const float center=headerHeight+(m_bounds.height-headerHeight)*.5f;
         for(auto& p:m_inputPorts)p.localPos={left,center};

@@ -368,6 +368,14 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 QString::fromUtf8(caption),
                 globalAnchor(bounds.x + float(rect.center().x()), bounds.y + float(rect.top())),
                 TooltipPlacement::AboveCursor);
+        } else if (textHover->getKind() == Canvas::NodeKind::ImageOutput) {
+            const int control=textHover->getHoveredEditorControl();
+            if(control>=30 && control<=33) {
+                const char* captions[]={"Очистить текст", "Копировать текст", "Открепить и вставить текст и изображения", "Prompt Library"};
+                const auto rect=Canvas::ImageOutputLayout(*textHover).control(control);const auto bounds=textHover->getBounds();
+                StyledTooltip::showTooltip(QString::fromUtf8(captions[control-30]),
+                    globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::AboveCursor);
+            }
         } else if (textHover->getKind() == Canvas::NodeKind::ImageEditor) {
             const int control = textHover->getHoveredEditorControl();
             if (control >= 50 && control <= 54) {

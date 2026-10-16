@@ -7,6 +7,7 @@
 #include <QGuiApplication>
 #include <QPainterPath>
 #include <QRegion>
+#include <QPainter>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -27,7 +28,7 @@ public:
         setObjectName("PromptCatalogMenu");
         setAttribute(Qt::WA_TranslucentBackground);
         setStyleSheet(Design::content() +
-            "QDialog#PromptCatalogMenu { background: transparent; } "
+            "QDialog#PromptCatalogMenu { background: #141f30; } QDialog#PromptCatalogMenu[canvasGlassEnabled=\"true\"] { background: transparent; } "
             "QPushButton#catalogFolderBtn { background: #142032; border: 1px solid #23374d; border-radius: 9px; text-align: left; padding: 0px; } "
             "QPushButton#catalogFolderBtn:hover { background: #1f3754; border-color: #38bdf8; } "
             "QPushButton#catalogPromptBtn { background: #142032; border: 1px solid #23374d; border-radius: 9px; text-align: left; padding: 0px; } "
@@ -260,6 +261,13 @@ public:
         setMask(QRegion(shape.toFillPolygon().toPolygon()));
     }
 
+protected:
+    void paintEvent(QPaintEvent* event) override {
+        if(!property("canvasGlassEnabled").toBool()) {
+            QPainter painter(this);painter.fillRect(rect(),QColor("#141f30"));
+        }
+        QDialog::paintEvent(event);
+    }
 private:
     Services::PromptLibrary& m_library;
     QString m_currentFolder;

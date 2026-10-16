@@ -11,7 +11,7 @@ void CanvasWidget::openPromptLibrary(std::shared_ptr<Canvas::NodeEntity> node) {
         [this, node](QString text) {
             if (m_scene.getEntity(node->getId()) != node)
                 return;
-            auto current = QString::fromStdString(node->getContentText()).trimmed();
+            auto current = QString::fromStdString(node->getKind()==Canvas::NodeKind::ImageOutput && node->getProperty("output_live_prompt","0")=="1"?node->getProperty("output_local_prompt",""):node->getContentText()).trimmed();
             if (!current.isEmpty())
                 text = current + ", " + text;
             m_commandHistory.executeCommand(
@@ -39,7 +39,7 @@ void CanvasWidget::showPromptCatalogMenu(const std::shared_ptr<Canvas::NodeEntit
             if (m_scene.getEntity(node->getId()) != node)
                 return;
             m_textController.finishEditing(m_scene);
-            auto current = QString::fromStdString(node->getContentText());
+            auto current = QString::fromStdString(node->getKind()==Canvas::NodeKind::ImageOutput && node->getProperty("output_live_prompt","0")=="1"?node->getProperty("output_local_prompt",""):node->getContentText());
             if (!current.isEmpty())
                 current += "\n";
             m_commandHistory.executeCommand(std::make_unique<Commands::EditNodeTextCommand>(
@@ -72,7 +72,7 @@ void CanvasWidget::showLibraryDropdownMenu(const std::shared_ptr<Canvas::NodeEnt
         if (m_textController.isFieldActive(node->getId(), "content")) {
             m_textController.pasteFromClipboard(m_scene); // or direct insertion
         }
-        auto cur = QString::fromStdString(node->getContentText()).trimmed();
+        auto cur = QString::fromStdString(node->getKind()==Canvas::NodeKind::ImageOutput && node->getProperty("output_live_prompt","0")=="1"?node->getProperty("output_local_prompt",""):node->getContentText()).trimmed();
         QString nextText = cur.isEmpty() ? snippet : cur + ", " + snippet;
         m_commandHistory.executeCommand(
             std::make_unique<Commands::EditNodeTextCommand>(node, nextText.toStdString()));

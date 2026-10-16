@@ -37,10 +37,11 @@ struct ImageOutputLayout {
     QRectF promptRect() const {return {left,promptBoxY,contentW,promptBoxH};}
     QRectF promptHeader() const {return {left,promptBoxY-30*scale,contentW,26*scale};}
     QRectF promptAction(int i) const {
-        const auto r=promptHeader();const float unit=std::min(1.f,contentW/480.f);
-        const float widths[]={62*unit,82*unit,177*unit};
-        float x=r.right();for(int n=2;n>=i;--n)x-=widths[n]+4;
-        return {x,r.y(),widths[i],r.height()};
+        const auto r=promptHeader();const float side=r.height();
+        return {r.right()-(3-i)*(side+5)+5,r.y(),side,side};
+    }
+    QRectF promptLibrary() const {
+        const auto r=promptHeader();return {r.x(),r.y(),promptAction(0).left()-r.x()-7,r.height()};
     }
     QRectF modelRect() const {return {left,modelBoxY,contentW,modelBoxH};}
     QRectF ratioRect() const {return comfy?QRectF():QRectF(left,aspectBoxY,(contentW-10)/2,aspectBoxH);}
@@ -60,11 +61,11 @@ struct ImageOutputLayout {
     }
     QRectF more(bool resolution) const {if(comfy)return {};const auto panel=resolution?resolutionRect():ratioRect();return {panel.right()-40,panel.y()+6*scale,32,26*scale};}
     QRectF control(int id) const {
-        switch(id){case 0:return modelRect();case 1:return more(false);case 2:return more(true);case 3:return downloadRect();case 4:return batchRect();case 5:return qualityRect();case 6:return runRect();case 7:return chainRect();case 8:return providerRect();case 9:return comfyRect();}
+        switch(id){case 0:return modelRect();case 1:return more(false);case 2:return more(true);case 3:return downloadRect();case 4:return batchRect();case 5:return qualityRect();case 6:return runRect();case 7:return chainRect();case 8:return providerRect();case 9:return comfyRect();case 33:return promptLibrary();}
         if(id>=10 && id<14)return quick(false,id-10);if(id>=20 && id<24)return quick(true,id-20);
         if(id>=30 && id<33)return promptAction(id-30);return {};
     }
-    int controlAt(QPointF point) const {for(int id:{0,1,2,3,4,5,6,7,8,9,10,11,12,13,20,21,22,23,30,31,32})if(control(id).contains(point))return id;return -1;}
+    int controlAt(QPointF point) const {for(int id:{0,1,2,3,4,5,6,7,8,9,10,11,12,13,20,21,22,23,30,31,32,33})if(control(id).contains(point))return id;return -1;}
     QRectF actionButton(int index) const {return {imageRect().right()-76-6+4+index*23,imageBoxY+6+3,22,20};}
     int actionAt(QPointF point) const {for(int i=0;i<3;++i)if(actionButton(i).contains(point))return i;return -1;}
     QRectF centerCopy() const {return {imageRect().center().x()-36,imageRect().center().y()-16,32,32};}

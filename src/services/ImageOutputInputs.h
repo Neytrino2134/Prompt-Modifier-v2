@@ -25,6 +25,7 @@ inline Core::Text::DataReaderNodeState gather(const Canvas::CanvasScene& scene,c
 }
 inline bool sync(Canvas::CanvasScene& scene,Canvas::NodeEntity& node) {
     const auto version=node.getVersion();
+    node.updatePortLayout();
     // Existing saved Image Output nodes gain the same reference socket as new nodes.
     if(!node.findPort("in_image"))node.addInputPort("in_image","Reference Images",Canvas::PortDataType::Image);
     const bool connected=hasPrompt(scene,node.getId());

@@ -188,8 +188,25 @@ void paintImageOutput(const NodePaintContext& context) {
 
     p.setFont(makeNodeFont(8.5f,QFont::DemiBold));p.setPen(QColor(195,218,241));
     const auto references=QJsonDocument::fromJson(QByteArray::fromStdString(node.getProperty("output_visible_references","[]"))).array();
-    p.drawText(layout.promptHeader(),Qt::AlignLeft|Qt::AlignVCenter,"Prompt");
-    button(layout.promptAction(0),"Очистить",30);button(layout.promptAction(1),"Копировать",31);button(layout.promptAction(2),"Открепить и вставить",32);
+    const auto library=layout.promptLibrary();button(library,"",33);
+    p.save();p.setPen(QPen(QColor(195,218,241),1.5,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
+    const auto book=QPointF(library.left()+14,library.center().y());
+    QPainterPath pages;pages.moveTo(book+QPointF(0,-5));pages.lineTo(book+QPointF(-6,-6));pages.lineTo(book+QPointF(-6,5));pages.lineTo(book+QPointF(0,6));
+    pages.lineTo(book+QPointF(6,5));pages.lineTo(book+QPointF(6,-6));pages.lineTo(book+QPointF(0,-5));pages.lineTo(book+QPointF(0,6));p.drawPath(pages);
+    p.setFont(makeNodeFont(layout.scale<.85?7.5f:9.f,QFont::DemiBold));
+    p.drawText(library.adjusted(29,0,-24,0),Qt::AlignVCenter,"Prompt Library");
+    const auto arrow=QPointF(library.right()-12,library.center().y());p.drawLine(arrow+QPointF(-3,-1),arrow+QPointF(0,2));p.drawLine(arrow+QPointF(0,2),arrow+QPointF(3,-1));
+    p.restore();
+    for(int i=0;i<3;++i) {
+        const auto rect=layout.promptAction(i);button(rect,"",30+i);const auto center=rect.center();
+        if(i<2)drawHeaderIcon(p,float(center.x()),float(center.y()),i==0?7:5,QColor(195,218,241));
+        else {
+            p.save();p.translate(center);p.rotate(-40);p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(QColor(195,218,241),1.5,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+            p.drawRoundedRect(QRectF(-8,-3,10,6),3,3);p.drawRoundedRect(QRectF(-2,-3,10,6),3,3);
+            p.restore();
+        }
+    }
     if(!references.isEmpty()) {
         const auto strip=layout.imageRect().adjusted(6,layout.imageRect().height()-36,-6,-4);
         p.fillRect(strip,QColor(15,23,42,225));int x=int(strip.x());

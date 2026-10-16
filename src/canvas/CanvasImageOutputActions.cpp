@@ -230,6 +230,7 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
         else if(control==7){executeChainForNode(hitNode);return true;}
         else if(control==8)hitNode->setProvider(Services::Models::provider(QString::fromStdString(hitNode->getModel())).toStdString());
         else if(control==9)hitNode->setProvider("comfy-local");
+        else if(control==33){finishInNodeTextEdit();showPromptCatalogMenu(hitNode,event->pos());}
         else if(control>=30 && control<=32) {
             finishInNodeTextEdit();Services::ImageOutputInputs::sync(m_scene,*hitNode);
             if(control==31)QApplication::clipboard()->setText(QString::fromStdString(hitNode->getContentText()));
