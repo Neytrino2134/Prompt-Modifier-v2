@@ -1,6 +1,7 @@
 #pragma once
 #include "CatalogExplorerPage.h"
 #include "DialogChrome.h"
+#include "PopupMotion.h"
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QSplitter>
@@ -25,6 +26,7 @@ public:
         connect(search,&QLineEdit::textChanged,this,[explorer,clearSelection](const QString& query){clearSelection();explorer->setSearch(query);});
         for(auto* button:explorer->findChildren<QPushButton*>()){button->setCursor(Qt::PointingHandCursor);if(button->property("designIconOnly").toBool())button->setFixedSize(40,40);else button->setMinimumHeight(40);}
         installDialogChrome(this,root);
+        PopupMotion::install(this);
         for(auto* button:findChildren<QPushButton*>()){button->setCursor(Qt::PointingHandCursor);button->setAutoDefault(false);}
     }
     void place(QPoint anchor) {auto* screen=QGuiApplication::screenAt(anchor);if(!screen)screen=QGuiApplication::primaryScreen();const auto area=screen->availableGeometry();resize(qMin(width(),area.width()-16),qMin(height(),area.height()-16));move(qBound(area.left()+8,anchor.x(),area.right()-width()-7),qBound(area.top()+8,anchor.y(),area.bottom()-height()-7));}

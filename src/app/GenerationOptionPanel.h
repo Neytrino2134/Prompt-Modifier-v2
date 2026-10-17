@@ -1,6 +1,7 @@
 #include "app/ThemePalette.h"
 #pragma once
 #include "UiDesign.h"
+#include "PopupMotion.h"
 #include <QDialog>
 #include <QScrollArea>
 #include <QScreen>
@@ -20,7 +21,7 @@ public:
         setObjectName("GenerationOptionPanel");setAttribute(Qt::WA_TranslucentBackground);setStyleSheet(Design::content()+
             "QDialog#GenerationOptionPanel {background:#141f30;} QDialog#GenerationOptionPanel[canvasGlassEnabled=\"true\"] {background:transparent;} QPushButton#generationChoice {background:#172538;border:0;border-radius:9px;text-align:left;} QPushButton#generationChoice:hover {background:#20405b;} QPushButton#generationChoice:checked {background:#07698e;} QLabel {background:transparent;border:0;} QScrollArea {background:transparent;border:0;} QWidget#generationOptions {background:transparent;}");
         auto* root=new QVBoxLayout(this);root->setContentsMargins(12,12,12,12);root->setSpacing(10);
-        auto* heading=new QLabel(title+QString("  ·  %1").arg(options.size()),this);heading->setStyleSheet("font-size:15px;font-weight:700;color:#d5eeff;");root->addWidget(heading);
+        auto* heading=new QLabel(title+QString("  ·  %1").arg(options.size()),this);heading->setStyleSheet("font-size:15px;font-weight:700;color:#d5eeff;");root->addWidget(heading);PopupMotion::dragHandle(this,heading);
         auto* scroll=new QScrollArea(this);scroll->setWidgetResizable(true);auto* content=new QWidget(scroll);content->setObjectName("generationOptions");auto* rows=new QGridLayout(content);rows->setContentsMargins(0,0,0,0);rows->setSpacing(7);
         int providerRows[2]={1,1};
         if(!grid){for(int column=0;column<2;++column){auto* group=new QLabel(column==0?"GOOGLE GEMINI":"OPENAI",content);group->setObjectName("generationProviderGroup");group->setStyleSheet("font-size:12px;font-weight:700;color:#57d9ff;padding:6px;");rows->addWidget(group,0,column);}rows->setColumnStretch(0,1);rows->setColumnStretch(1,1);}

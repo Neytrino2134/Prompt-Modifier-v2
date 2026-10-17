@@ -1,5 +1,6 @@
 #pragma once
 #include "GlassAppearance.h"
+#include "PopupMotion.h"
 #include <QApplication>
 #include <QMenu>
 #include <QPainter>
@@ -51,6 +52,7 @@ public:
         }
         for (auto* action : actions) {
             if (!action->isVisible()) continue;
+            if(qobject_cast<QWidgetAction*>(action))continue;
             QStyleOptionMenuItem option;
             option.initFrom(menu);
             option.rect = menu->actionGeometry(action);
@@ -79,6 +81,7 @@ protected:
         auto* menu = qobject_cast<QMenu*>(object);
         if (!menu) return false;
         if (event->type() == QEvent::Polish || event->type() == QEvent::Show) {
+            PopupMotion::prepareMenu(menu);
             if (!menu->property("unifiedMenuStyle").toBool()) {
                 menu->setProperty("unifiedMenuStyle",true);
                 if (!menu->property("menuGlassEnabled").isValid())
@@ -103,6 +106,7 @@ protected:
             paintItems(menu);
             return true;
         } else if (event->type() == QEvent::Hide) {
+            PopupMotion::closingMenu(menu);
             menu->setProperty("menuBackdrop",QImage());
         }
         return false;

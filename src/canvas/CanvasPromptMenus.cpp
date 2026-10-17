@@ -53,6 +53,7 @@ void CanvasWidget::showLibraryDropdownMenu(const std::shared_ptr<Canvas::NodeEnt
         return;
 
     GlassMenu menu(this);
+    menu.setTitle("Prompt Library");
     menu.setStyleSheet("QMenu { background-color: #1a1e27; color: #d0d4dc; border: 1px solid #333842; "
                        "font-size: 12px; padding: 4px; }"
                        "QMenu::item { padding: 6px 20px 6px 10px; border-radius: 4px; }"
@@ -126,6 +127,7 @@ void CanvasWidget::showProviderMenu(const std::shared_ptr<Canvas::NodeEntity> &n
     if (!node)
         return;
     GlassMenu menu(this);
+    menu.setTitle("Provider");
     menu.setStyleSheet("QMenu { background-color: #1a1e27; color: #d0d4dc; border: 1px solid #333842; "
                        "font-size: 13px; padding: 4px; }"
                        "QMenu::item { padding: 6px 24px 6px 12px; border-radius: 4px; }"

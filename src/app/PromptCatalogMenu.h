@@ -1,6 +1,7 @@
 #include "app/ThemePalette.h"
 #pragma once
 #include "UiDesign.h"
+#include "PopupMotion.h"
 #include "services/PromptLibrary.h"
 #include <QDialog>
 #include <QScrollArea>
@@ -63,12 +64,12 @@ public:
         titlesBox->setSpacing(2);
 
         m_titleLabel = new QLabel("Каталог промптов", this);
-        m_titleLabel->installEventFilter(this);m_titleLabel->setCursor(Qt::SizeAllCursor);
+        PopupMotion::dragHandle(this,m_titleLabel);
         m_titleLabel->setStyleSheet("font-size: 15px; font-weight: 700; color: #e0f2fe;");
         titlesBox->addWidget(m_titleLabel);
 
         m_pathLabel = new QLabel("Выберите промпт для добавления", this);
-        m_pathLabel->installEventFilter(this);m_pathLabel->setCursor(Qt::SizeAllCursor);
+        PopupMotion::dragHandle(this,m_pathLabel);
         m_pathLabel->setStyleSheet("font-size: 11px; font-weight: 500; color: #7dd3fc;");
         titlesBox->addWidget(m_pathLabel);
 
@@ -256,17 +257,6 @@ public:
     }
 
 protected:
-    bool eventFilter(QObject* object,QEvent* event) override {
-        if(object==m_titleLabel||object==m_pathLabel) {
-            if(event->type()==QEvent::MouseButtonPress) {
-                auto* mouse=static_cast<QMouseEvent*>(event);
-                if(mouse->button()==Qt::LeftButton){m_dragging=true;m_dragOffset=mouse->globalPosition().toPoint()-pos();return true;}
-            } else if(event->type()==QEvent::MouseMove&&m_dragging) {
-                move(static_cast<QMouseEvent*>(event)->globalPosition().toPoint()-m_dragOffset);return true;
-            } else if(event->type()==QEvent::MouseButtonRelease&&m_dragging){m_dragging=false;return true;}
-        }
-        return QDialog::eventFilter(object,event);
-    }
     void paintEvent(QPaintEvent* event) override {
         if(!property("canvasGlassEnabled").toBool()) {
             QPainter painter(this);painter.fillRect(rect(),UI::Theme::color("#141f30"));
@@ -274,8 +264,6 @@ protected:
         QDialog::paintEvent(event);
     }
 private:
-    bool m_dragging=false;
-    QPoint m_dragOffset;
     Services::PromptLibrary& m_library;
     QString m_currentFolder;
     QWidget* m_scrollContent{nullptr};

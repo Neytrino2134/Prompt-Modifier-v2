@@ -97,6 +97,7 @@ void CanvasWidget::showQualityMenu(const std::shared_ptr<Canvas::NodeEntity> &no
     if (!node)
         return;
     GlassMenu menu(this);
+    menu.setTitle("Quality");
     menu.setStyleSheet("QMenu {"
                        "  background-color: #0f172a;"
                        "  color: #f8fafc;"
@@ -172,6 +173,7 @@ void CanvasWidget::showFormatMenu(const std::shared_ptr<Canvas::NodeEntity> &nod
     if (!node)
         return;
     GlassMenu menu(this);
+    menu.setTitle("Output Format");
     menu.setStyleSheet("QMenu { background-color: #0f172a; color: #f8fafc; border: 1px solid #334155; "
                        "border-radius: 6px; padding: 4px; font-size: 13px; }"
                        "QMenu::item { padding: 6px 20px 6px 12px; border-radius: 4px; margin: 1px 2px; }"
