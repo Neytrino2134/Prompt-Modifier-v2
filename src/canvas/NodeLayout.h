@@ -22,6 +22,7 @@ struct NodeTextFieldSpec {
     QString placeholder;
     bool readOnly{false};
     bool multiline{true};
+    bool wrap{true};
     QColor backgroundColor{15, 21, 32};
     QColor borderColor{51, 65, 85};
     QColor focusedBorderColor{56, 189, 248};

@@ -24,11 +24,11 @@ void CanvasTextDocument::setup(const NodeTextFieldSpec& spec, const QString& ini
     m_document->setDefaultFont(spec.font);
 
     QTextOption opt(Qt::AlignLeft | Qt::AlignTop);
-    opt.setWrapMode(spec.multiline ? QTextOption::WrapAtWordBoundaryOrAnywhere : QTextOption::NoWrap);
+    opt.setWrapMode(spec.multiline && spec.wrap ? QTextOption::WrapAtWordBoundaryOrAnywhere : QTextOption::NoWrap);
     m_document->setDefaultTextOption(opt);
 
     float innerW = std::max(10.0f, static_cast<float>(spec.innerRect().width()));
-    m_document->setTextWidth(innerW);
+    m_document->setTextWidth(spec.wrap?innerW:-1);
     m_document->setPlainText(initialText);
 }
 
@@ -44,7 +44,7 @@ QString CanvasTextDocument::toPlainText() const {
 
 void CanvasTextDocument::setDocumentWidth(float width) {
     if (m_document) {
-        const auto target=std::max(10.0f,width);
+        const auto target=m_spec.wrap?std::max(10.0f,width):-1.f;
         if(m_document->textWidth()!=target)m_document->setTextWidth(target);
     }
 }
@@ -82,6 +82,10 @@ QRectF CanvasTextDocument::cursorRect(int position) const {
     return QRectF(x, y, 2.0, h);
 }
 
+float CanvasTextDocument::documentWidth() const {
+    return m_document&&m_document->documentLayout()?float(m_document->documentLayout()->documentSize().width()):0.f;
+}
+
 float CanvasTextDocument::documentHeight() const {
     if (!m_document || !m_document->documentLayout()) return 0.0f;
     return static_cast<float>(m_document->documentLayout()->documentSize().height());
@@ -93,7 +97,8 @@ void CanvasTextDocument::draw(
     int cursorPosition,
     int anchorPosition,
     bool drawCaret,
-    float scrollY
+    float scrollY,
+    float scrollX
 ) {
     if (!painter || !m_document || !m_document->documentLayout()) return;
 
@@ -111,7 +116,7 @@ void CanvasTextDocument::draw(
 
     painter->save();
     painter->setClipRect(textInnerRect);
-    painter->translate(textInnerRect.left(), textInnerRect.top() - scrollY);
+    painter->translate(textInnerRect.left()-scrollX, textInnerRect.top() - scrollY);
 
     QAbstractTextDocumentLayout::PaintContext ctx;
     ctx.palette.setColor(QPalette::Text, m_spec.textColor);

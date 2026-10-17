@@ -126,9 +126,11 @@ bool CanvasTextController::startEditing(CanvasScene &scene, EntityId nodeId, con
     const auto initialText=fieldText(*node,fieldKey);
 
     s.doc.setup(s.spec, initialText);
+    s.scrollX=std::clamp(QString::fromStdString(node->getProperty("text_scroll_x_"+fieldKey,"0")).toFloat(),0.f,std::max(0.f,s.doc.documentWidth()-float(s.spec.innerRect().width())));
+    s.scrollY=std::clamp(QString::fromStdString(node->getProperty("text_scroll_y_"+fieldKey,"0")).toFloat(),0.f,std::max(0.f,s.doc.documentHeight()-float(s.spec.innerRect().height())));
 
     if (clickPosInNode.x() >= 0 && clickPosInNode.y() >= 0) {
-        QPointF innerPoint = clickPosInNode - s.spec.innerRect().topLeft() + QPointF(0, s.scrollY);
+        QPointF innerPoint = clickPosInNode - s.spec.innerRect().topLeft() + QPointF(s.scrollX, s.scrollY);
         int pos = s.doc.hitTest(innerPoint);
         s.cursorPosition = pos;
         s.anchorPosition = pos;

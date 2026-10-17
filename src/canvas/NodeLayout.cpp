@@ -94,6 +94,7 @@ std::vector<NodeTextFieldSpec> NodeLayout::getTextFields(const NodeEntity &node)
                                   std::max(8.f,height/fields.size()-4));
     }
     for(auto& field:fields) {
+        if(node.getKind()==NodeKind::TextInput||node.getKind()==NodeKind::ImageEditor)field.wrap=false;
         field.font.setPointSizeF(field.font.pointSizeF()*NodePresentation::fieldScale());
         field.placeholder=UI::I18n::text(field.placeholder);
     }

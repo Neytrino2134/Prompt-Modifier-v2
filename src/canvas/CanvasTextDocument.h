@@ -32,6 +32,7 @@ public:
     int hitTest(const QPointF& innerPoint) const;
     QRectF cursorRect(int position) const;
     float documentHeight() const;
+    float documentWidth() const;
 
     void draw(
         QPainter* painter,
@@ -39,7 +40,8 @@ public:
         int cursorPosition = -1,
         int anchorPosition = -1,
         bool drawCaret = false,
-        float scrollY = 0.0f
+        float scrollY = 0.0f,
+        float scrollX = 0.0f
     );
 
     QTextDocument* getDocument() { return m_document.get(); }

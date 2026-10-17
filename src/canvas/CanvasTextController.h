@@ -23,6 +23,7 @@ struct ActiveTextSession {
     int anchorPosition{0};
     bool caretVisible{true};
     float scrollY{0.0f};
+    float scrollX{0.0f};
     bool isSelecting{false};
     int selectionUnit{0}; // 0: character, 1: word, 2: paragraph
     int selectionStart{0}, selectionEnd{0};
@@ -63,6 +64,7 @@ public:
     bool handleMouseDoubleClick(const QPointF& nodeLocalPos);
     bool handleMouseTripleClick(const QPointF& nodeLocalPos);
     bool handleWheel(EntityId nodeId, const QPointF& nodeLocalPos, float deltaY);
+    void scrollField(NodeEntity& node,const NodeTextFieldSpec& spec,QPointF delta);
     bool handleKeyPress(CanvasScene& scene, QKeyEvent* event);
     bool handleInputMethod(CanvasScene& scene, QInputMethodEvent* event);
 

@@ -59,13 +59,16 @@ void renderNodeTextField(
             session->cursorPosition,
             session->anchorPosition,
             session->caretVisible,
-            session->scrollY
+            session->scrollY,
+            session->scrollX
         );
     } else {
         Canvas::CanvasTextDocument doc;
         const auto text=Canvas::CanvasTextController::fieldText(node,fieldKey);
         doc.setup(spec, text);
-        doc.draw(&p, spec.innerRect(), -1, -1, false, 0.0f);
+        const float x=std::clamp(QString::fromStdString(node.getProperty("text_scroll_x_"+fieldKey,"0")).toFloat(),0.f,std::max(0.f,doc.documentWidth()-float(spec.innerRect().width())));
+        const float y=std::clamp(QString::fromStdString(node.getProperty("text_scroll_y_"+fieldKey,"0")).toFloat(),0.f,std::max(0.f,doc.documentHeight()-float(spec.innerRect().height())));
+        doc.draw(&p, spec.innerRect(), -1, -1, false, y,x);
     }
 
     p.restore();

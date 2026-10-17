@@ -156,6 +156,14 @@ void CanvasTextController::ensureCursorVisible() {
     } else if (cr.top() < m_session->scrollY) {
         m_session->scrollY = std::max(0.0f, static_cast<float>(cr.top() - 4.0));
     }
+    const float viewW=float(m_session->spec.innerRect().width());
+    if(cr.right()>m_session->scrollX+viewW)m_session->scrollX=float(cr.right())-viewW+4;
+    else if(cr.left()<m_session->scrollX)m_session->scrollX=std::max(0.f,float(cr.left())-4);
+    m_session->scrollX=std::clamp(m_session->scrollX,0.f,std::max(0.f,m_session->doc.documentWidth()-viewW));
+    if(auto node=m_session->node.lock()) {
+        node->setProperty("text_scroll_x_"+m_session->fieldKey,std::to_string(m_session->scrollX));
+        node->setProperty("text_scroll_y_"+m_session->fieldKey,std::to_string(m_session->scrollY));
+    }
 }
 
 void CanvasTextController::applyTextModification(CanvasScene &scene,

@@ -40,7 +40,7 @@ bool CanvasTextController::handleMousePress(CanvasScene &scene, EntityId clicked
     // Already editing this field -> move cursor and setup selection
     m_session->selectionUnit=0;
     QPointF innerPoint =
-        nodeLocalPos - m_session->spec.innerRect().topLeft() + QPointF(0, m_session->scrollY);
+        nodeLocalPos - m_session->spec.innerRect().topLeft() + QPointF(m_session->scrollX, m_session->scrollY);
     int pos = m_session->doc.hitTest(innerPoint);
 
     if (modifiers & Qt::ShiftModifier) {
@@ -63,7 +63,7 @@ bool CanvasTextController::handleMouseMove(const QPointF &nodeLocalPos, Qt::Mous
         return false;
 
     QPointF innerPoint =
-        nodeLocalPos - m_session->spec.innerRect().topLeft() + QPointF(0, m_session->scrollY);
+        nodeLocalPos - m_session->spec.innerRect().topLeft() + QPointF(m_session->scrollX, m_session->scrollY);
     int pos = m_session->doc.hitTest(innerPoint);
 
     int anchor=m_session->anchorPosition;
@@ -95,7 +95,7 @@ bool CanvasTextController::handleMouseDoubleClick(const QPointF &nodeLocalPos) {
         return false;
 
     QPointF innerPoint =
-        nodeLocalPos - m_session->spec.innerRect().topLeft() + QPointF(0, m_session->scrollY);
+        nodeLocalPos - m_session->spec.innerRect().topLeft() + QPointF(m_session->scrollX, m_session->scrollY);
     int pos = m_session->doc.hitTest(innerPoint);
 
     QTextDocument *doc = m_session->doc.getDocument();
@@ -121,7 +121,7 @@ bool CanvasTextController::handleMouseTripleClick(const QPointF &nodeLocalPos) {
         return false;
 
     QPointF innerPoint =
-        nodeLocalPos - m_session->spec.innerRect().topLeft() + QPointF(0, m_session->scrollY);
+        nodeLocalPos - m_session->spec.innerRect().topLeft() + QPointF(m_session->scrollX, m_session->scrollY);
     int pos = m_session->doc.hitTest(innerPoint);
 
     QTextDocument *doc = m_session->doc.getDocument();
@@ -140,6 +140,24 @@ bool CanvasTextController::handleMouseTripleClick(const QPointF &nodeLocalPos) {
     m_session->caretVisible = true;
     emit redrawNeeded();
     return true;
+}
+
+void CanvasTextController::scrollField(NodeEntity& node,const NodeTextFieldSpec& spec,QPointF delta) {
+    const bool active=isFieldActive(node.getId(),spec.fieldKey);
+    CanvasTextDocument inactive;
+    if(!active)inactive.setup(spec,fieldText(node,spec.fieldKey));
+    auto& doc=active?m_session->doc:inactive;
+    if(active){m_session->spec=spec;doc.updateLayout(spec);}
+    const float maxX=std::max(0.f,doc.documentWidth()-float(spec.innerRect().width()));
+    const float maxY=std::max(0.f,doc.documentHeight()-float(spec.innerRect().height()));
+    if(maxY==0 && delta.x()==0 && maxX>0){delta.setX(delta.y());delta.setY(0);}
+    const auto keyX="text_scroll_x_"+spec.fieldKey,keyY="text_scroll_y_"+spec.fieldKey;
+    const float x=active?m_session->scrollX:QString::fromStdString(node.getProperty(keyX,"0")).toFloat();
+    const float y=active?m_session->scrollY:QString::fromStdString(node.getProperty(keyY,"0")).toFloat();
+    const float nextX=std::clamp(x-float(delta.x()),0.f,maxX),nextY=std::clamp(y-float(delta.y()),0.f,maxY);
+    if(active){m_session->scrollX=nextX;m_session->scrollY=nextY;}
+    node.setProperty(keyX,std::to_string(nextX));node.setProperty(keyY,std::to_string(nextY));
+    node.markDirty();emit redrawNeeded();
 }
 
 bool CanvasTextController::handleWheel(EntityId nodeId, const QPointF &nodeLocalPos, float deltaY) {

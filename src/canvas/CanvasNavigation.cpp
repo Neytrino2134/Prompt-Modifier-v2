@@ -59,6 +59,16 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
     const auto inputWorld = m_camera.screenToWorld(screenX, screenY, w, h);
     const auto inputNode =
         std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(inputWorld.x, inputWorld.y));
+    if(inputNode&&!inputNode->isCollapsed()&&(inputNode->getKind()==Canvas::NodeKind::TextInput||inputNode->getKind()==Canvas::NodeKind::ImageEditor)) {
+        const QPointF local(inputWorld.x-inputNode->getBounds().x,inputWorld.y-inputNode->getBounds().y);
+        if(const auto field=Canvas::NodeLayout::hitTestTextField(*inputNode,local)) {
+            QPointF movement=event->pixelDelta().isNull()?QPointF(event->angleDelta())*.5:QPointF(event->pixelDelta());
+            if(event->modifiers()&Qt::ShiftModifier)movement=QPointF(movement.x()!=0?movement.x():movement.y(),0);
+            m_textController.scrollField(*inputNode,*field,movement);
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(inputNode->getId());
+            update();event->accept();return;
+        }
+    }
     if(inputNode&&inputNode->getKind()==Canvas::NodeKind::ImageEditor&&!inputNode->isCollapsed()&&!Canvas::NodePresentation::simple()) {
         const Canvas::ImageEditorLayout layout(*inputNode);const QPointF local(inputWorld.x-inputNode->getBounds().x,inputWorld.y-inputNode->getBounds().y);
         const bool output=layout.outputViewport().contains(local);

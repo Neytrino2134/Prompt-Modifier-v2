@@ -45,7 +45,7 @@ QVariant CanvasWidget::inputMethodQuery(Qt::InputMethodQuery query) const {
                 auto ent = m_scene.getEntity(session->nodeId);
                 if (ent) {
                     QRectF cr = session->doc.cursorRect(session->cursorPosition);
-                    float nodeWorldX = ent->getBounds().x + session->spec.innerRect().left() + cr.left();
+                    float nodeWorldX = ent->getBounds().x + session->spec.innerRect().left() + cr.left()-session->scrollX;
                     float nodeWorldY =
                         ent->getBounds().y + session->spec.innerRect().top() + cr.top() - session->scrollY;
                     Canvas::Point2D screenPos =
