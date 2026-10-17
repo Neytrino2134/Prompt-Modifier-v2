@@ -88,7 +88,7 @@ void SettingsDialog::loadSettings() {
     m_windowHeaderRadiusCombo->setCurrentIndex(headerRadiusIndex >= 0 ? headerRadiusIndex : 2);
     m_cursorSkinCombo->setCurrentIndex(settings.value("interface/cursor_skin", 0).toInt());
     m_wireStyleCombo->setCurrentIndex(settings.value("interface/wire_style", 1).toInt());
-    m_imageDropMenuCombo->setCurrentIndex(settings.value("interface/image_drop_menu",0).toInt()==1?1:0);
+    m_imageDropMenuCombo->setCurrentIndex(std::clamp(settings.value("interface/image_drop_menu",1).toInt(),0,2));
     m_defaultTextModelCombo->setCurrentText(
         settings.value("models/default_text", m_defaultTextModelCombo->currentText()).toString());
     m_defaultImageModelCombo->setCurrentText(Services::Models::normalize(

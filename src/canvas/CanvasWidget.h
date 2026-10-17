@@ -70,6 +70,9 @@ class CanvasWidget : public QWidget {
     void alignSelectedNodes(NodeAlignMode mode);
     void importImageFiles(const QStringList &filePaths, const Canvas::Point2D &centerWorldPos);
     void showImageDropMenu(const QStringList& files,const Canvas::Point2D& position);
+    void createDroppedImageNodes(const QStringList& files,const Canvas::Point2D& position,Canvas::NodeKind kind);
+    void updateImageDropHover(QPoint position,Qt::KeyboardModifiers modifiers);
+    void stopImageDropHover();
     void copySelectionToClipboard();
     void pasteFromClipboard(const std::optional<Canvas::Point2D> &targetPos = std::nullopt);
     void duplicateSelected();
@@ -190,6 +193,7 @@ class CanvasWidget : public QWidget {
 
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dragMoveEvent(QDragMoveEvent *event) override;
+    void dragLeaveEvent(QDragLeaveEvent* event) override;
     void dropEvent(QDropEvent *event) override;
     bool nativeEvent(const QByteArray &eventType, void *message, qintptr *result) override;
     void inputMethodEvent(QInputMethodEvent *event) override;

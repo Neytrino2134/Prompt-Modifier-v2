@@ -2,6 +2,7 @@
 #include "services/ImageDrop.h"
 #include "NoteLayout.h"
 #include "app/Localization.h"
+#include "app/LiveImageDropMenu.h"
 #include <QSettings>
 #include <QTimer>
 
@@ -16,14 +17,73 @@ void acceptImageDrop(QDropEvent* event) {
 void CanvasWidget::dragEnterEvent(QDragEnterEvent *event) {
     if (event->mimeData() && Services::ImageDrop::canAccept(*event->mimeData())) {
         acceptImageDrop(event);
+        setProperty("imageDragDocument",m_documentId);
+        auto* timer=findChild<QTimer*>("imageDragHoverTimer",Qt::FindDirectChildrenOnly);
+        if(!timer) {
+            timer=new QTimer(this);timer->setObjectName("imageDragHoverTimer");timer->setInterval(40);
+            connect(timer,&QTimer::timeout,this,[this]{
+                const auto p=mapFromGlobal(QCursor::pos());
+                if(!rect().contains(p)||property("imageDragDocument").toString()!=m_documentId){stopImageDropHover();return;}
+                updateImageDropHover(p,QGuiApplication::queryKeyboardModifiers());
+            });
+        }
+        timer->start();updateImageDropHover(event->position().toPoint(),event->modifiers());
     }
 }
 
 void CanvasWidget::dragMoveEvent(QDragMoveEvent *event) {
     acceptImageDrop(event);
+    updateImageDropHover(event->position().toPoint(),event->modifiers());
+}
+
+void CanvasWidget::dragLeaveEvent(QDragLeaveEvent* event) {
+    auto* picker=findChild<QWidget*>("liveImageDropMenu",Qt::FindDirectChildrenOnly);
+    if(!picker||!picker->isVisible()||!picker->geometry().contains(mapFromGlobal(QCursor::pos())))stopImageDropHover();
+    event->accept();
+}
+
+void CanvasWidget::stopImageDropHover() {
+    if(auto* timer=findChild<QTimer*>("imageDragHoverTimer",Qt::FindDirectChildrenOnly))timer->stop();
+    if(auto* picker=findChild<QWidget*>("liveImageDropMenu",Qt::FindDirectChildrenOnly))picker->hide();
+    StyledTooltip::hideCanvasTooltip();
+}
+
+void CanvasWidget::updateImageDropHover(QPoint position,Qt::KeyboardModifiers modifiers) {
+    const int mode=QSettings("PromptModifier2","PromptModifierApp").value("interface/image_drop_menu",1).toInt();
+    auto* picker=static_cast<LiveImageDropMenu*>(findChild<QWidget*>("liveImageDropMenu",Qt::FindDirectChildrenOnly));
+    const bool shift=modifiers&Qt::ShiftModifier;
+    if(mode==2&&shift&&picker&&picker->isVisible()&&picker->geometry().contains(position))return;
+    const auto world=m_camera.screenToWorld(float(position.x()),float(position.y()),float(width()),float(height()));
+    if(mode==0||m_scene.hitTest(world.x,world.y)) {
+        if(picker)picker->hide();StyledTooltip::hideCanvasTooltip();return;
+    }
+    if(mode==2&&shift) {
+        StyledTooltip::hideCanvasTooltip();
+        if(!picker) {
+            picker=new LiveImageDropMenu(this);applyGlassSurface(picker,10);
+            picker->left=[this]{stopImageDropHover();};
+            picker->dropped=[this](QDropEvent* original,Canvas::NodeKind kind,QPoint anchor){
+                setProperty("imageDropPickedKind",int(kind));
+                QDropEvent forwarded(QPointF(anchor),Qt::CopyAction,original->mimeData(),original->buttons(),original->modifiers());
+                dropEvent(&forwarded);acceptImageDrop(original);
+            };
+        }
+        if(!picker->isVisible()) {
+            picker->dropAnchor=position;
+            picker->move(std::clamp(position.x()-110,0,std::max(0,width()-picker->width())),std::clamp(position.y()-18,0,std::max(0,height()-picker->height())));
+            picker->show();picker->raise();
+        }
+    } else {
+        if(picker)picker->hide();
+        if(!shift)StyledTooltip::showTooltip(I18n::text("Hold Shift to open the node menu"),mapToGlobal(QPoint(width()/2,70)),TooltipPlacement::Bottom);
+        else StyledTooltip::hideCanvasTooltip();
+    }
 }
 
 void CanvasWidget::dropEvent(QDropEvent *event) {
+    const int pickedKind=property("imageDropPickedKind").isValid()?property("imageDropPickedKind").toInt():-1;
+    setProperty("imageDropPickedKind",QVariant());
+    stopImageDropHover();
     const QMimeData *mimeData = event->mimeData();
     if (!mimeData)
         return;
@@ -54,10 +114,11 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
         const auto dropWorld=m_camera.screenToWorld(float(event->position().x()),float(event->position().y()),float(width()),float(height()));
         const auto document=m_documentId;
         const auto modifiers=event->modifiers();
-        const bool accepted=Services::ImageDrop::materialize(*mimeData,this,[this,dropWorld,document,modifiers](const QStringList& paths) {
+        const bool accepted=Services::ImageDrop::materialize(*mimeData,this,[this,dropWorld,document,modifiers,pickedKind](const QStringList& paths) {
             if(m_documentId!=document) {emit statusMessageChanged("Импорт отменён: активный холст изменился");return;}
             QMimeData local;QList<QUrl> urls;for(const auto& path:paths)urls.append(QUrl::fromLocalFile(path));local.setUrls(urls);
             const auto screen=m_camera.worldToScreen(dropWorld.x,dropWorld.y,float(width()),float(height()));
+            if(pickedKind>=0)setProperty("imageDropPickedKind",pickedKind);
             QDropEvent localDrop(QPointF(screen.x,screen.y),Qt::CopyAction,&local,Qt::LeftButton,modifiers);dropEvent(&localDrop);
         },[this](const QString& message){emit statusMessageChanged(message);});
         if(accepted)acceptImageDrop(event);
@@ -71,9 +132,10 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
         Canvas::Point2D dropWorld = m_camera.screenToWorld(static_cast<float>(event->position().x()),
                                                            static_cast<float>(event->position().y()), w, h);
 
+        if(pickedKind>=0) {createDroppedImageNodes(files,dropWorld,static_cast<Canvas::NodeKind>(pickedKind));acceptImageDrop(event);return;}
         auto hitEnt = m_scene.hitTest(dropWorld.x, dropWorld.y);
         auto hitNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEnt);
-        if(!hitEnt&&(event->modifiers()&Qt::ShiftModifier)&&QSettings("PromptModifier2","PromptModifierApp").value("interface/image_drop_menu",0).toInt()==1) {
+        if(!hitEnt&&(event->modifiers()&Qt::ShiftModifier)&&QSettings("PromptModifier2","PromptModifierApp").value("interface/image_drop_menu",1).toInt()>0) {
             const auto document=m_documentId;
             // Return to the external drag source before entering a popup's modal loop.
             QTimer::singleShot(0,this,[this,document,files,dropWorld]{if(m_documentId==document)showImageDropMenu(files,dropWorld);});
@@ -201,7 +263,7 @@ void CanvasWidget::showImageDropMenu(const QStringList& files,const Canvas::Poin
         auto* action=menu.addAction(VectorIcons::get(icon),I18n::text(title));action->setData(int(kind));return action;
     };
     menu.setDefaultAction(choice("Image Viewer",IconType::Eye,Canvas::NodeKind::ImageViewer));
-    choice("Image Output",IconType::Image,Canvas::NodeKind::ImageOutput);
+    choice("Image Input",IconType::Image,Canvas::NodeKind::ImageInput);
     choice("AI Image Editor",IconType::CropPen,Canvas::NodeKind::ImageEditor);
     choice("Note — References",IconType::Document,Canvas::NodeKind::Note);
     applyGlassSurface(&menu,10);
@@ -209,6 +271,11 @@ void CanvasWidget::showImageDropMenu(const QStringList& files,const Canvas::Poin
     auto* selected=menu.exec(mapToGlobal(QPoint(qRound(screen.x),qRound(screen.y))));
     if(!selected||!selected->data().isValid()||document!=m_documentId)return;
     const auto kind=static_cast<Canvas::NodeKind>(selected->data().toInt());
+    createDroppedImageNodes(files,position,kind);
+}
+
+void CanvasWidget::createDroppedImageNodes(const QStringList& files,const Canvas::Point2D& position,Canvas::NodeKind kind) {
+    if(files.isEmpty())return;
     if(kind==Canvas::NodeKind::ImageViewer){importImageFiles(files,position);return;}
     finishInNodeTextEdit();
     std::vector<std::shared_ptr<Canvas::CanvasEntity>> entities;
@@ -222,21 +289,15 @@ void CanvasWidget::showImageDropMenu(const QStringList& files,const Canvas::Poin
         auto state=Core::Text::NoteNodeState::fromNode(*node);state.activeTab="reference";
         for(const auto& file:files)state.references.push_back({QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString(),file.toStdString(),{}});
         state.saveToNode(*node);node->setSelected(true);entities.push_back(node);
-    } else if(kind==Canvas::NodeKind::ImageOutput) {
-        const int columns=int(std::ceil(std::sqrt(double(files.size()))));
-        for(int i=0;i<files.size();++i) {
-            auto node=Canvas::NodeFactory::createImageOutputNode(m_scene.generateId(),position.x,position.y);
-            const auto bounds=node->getBounds();node->setPosition(position.x+(i%columns)*(bounds.width+30),position.y+(i/columns)*(bounds.height+30));
-            node->setImagePathA(files[i].toStdString());node->setOutputImagePath(files[i].toStdString());node->setSelected(true);entities.push_back(node);
-        }
+    } else if(kind==Canvas::NodeKind::ImageInput) {
+        auto node=Canvas::NodeFactory::createImageInputNode(m_scene.generateId(),position.x,position.y,files.first().toStdString());
+        std::vector<std::string> paths;for(const auto& file:files)paths.push_back(file.toStdString());
+        node->setBatchFiles(paths);node->setSelectedBatchIndex(0);node->setSelected(true);entities.push_back(node);
     }
     if(entities.empty())return;
     m_scene.clearSelection();
     // Populate first, so undo/redo restores both the node and its imported images.
     m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene,entities));
-    if(kind==Canvas::NodeKind::ImageOutput)for(const auto& entity:entities) {
-        const auto node=std::static_pointer_cast<Canvas::NodeEntity>(entity);m_imageLoader.queueLoad(node->getId(),node->getOutputImagePath(),true);
-    }
     Services::AudioService::instance().playSound(Services::SoundEffect::NodeSpawn);update();
 }
 

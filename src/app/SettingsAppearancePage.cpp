@@ -131,9 +131,9 @@ QWidget *SettingsDialog::createAppearanceTab() {
         combo("wireStyleCombo", {"Cubic Bezier Spline", "Orthogonal (Right-Angle)", "Straight Line"});
     choices(wires, {}, m_wireStyleCombo, IconType::SplineWire);
     auto* drops=section("Image drag and drop", "Choose how images are added to empty canvas space.", IconType::Image);
-    m_imageDropMenuCombo=combo("imageDropMenuCombo", {"Disabled", "Menu after dropping with Shift"});
+    m_imageDropMenuCombo=combo("imageDropMenuCombo", {"Disabled", "Menu after dropping with Shift", "Menu while holding Shift"});
     m_imageDropMenuCombo->setToolTip("Hold Shift when releasing images over empty canvas space to choose the new node type. Dropping onto an existing node keeps its usual behavior.");
-    choices(drops,"Drop menu",m_imageDropMenuCombo,IconType::MenuBurger,2);
+    choices(drops,"Drop menu",m_imageDropMenuCombo,IconType::MenuBurger,3);
     auto *nodes =
         section("Node Appearance", "Node icons, controls, corners and hover behavior.", IconType::Grid2x2);
     m_nodeIconStyleCombo = new QComboBox(w);

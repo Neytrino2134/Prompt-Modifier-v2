@@ -1907,3 +1907,5 @@ Hold Shift when releasing images over empty canvas space to choose the new node 
 Drop menu	Меню переноса
 Create node from image	Создать ноду из изображения
 Note — References	Заметка — Референсы
+Menu while holding Shift	Меню во время удержания Shift
+Hold Shift to open the node menu	Удерживайте Shift, чтобы вызвать меню
