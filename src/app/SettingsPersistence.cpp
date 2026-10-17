@@ -88,6 +88,7 @@ void SettingsDialog::loadSettings() {
     m_windowHeaderRadiusCombo->setCurrentIndex(headerRadiusIndex >= 0 ? headerRadiusIndex : 2);
     m_cursorSkinCombo->setCurrentIndex(settings.value("interface/cursor_skin", 0).toInt());
     m_wireStyleCombo->setCurrentIndex(settings.value("interface/wire_style", 1).toInt());
+    m_evenlySpacedPortsCheck->setChecked(settings.value("interface/evenly_spaced_ports", true).toBool());
     m_imageDropMenuCombo->setCurrentIndex(std::clamp(settings.value("interface/image_drop_menu",1).toInt(),0,2));
     m_defaultTextModelCombo->setCurrentText(
         settings.value("models/default_text", m_defaultTextModelCombo->currentText()).toString());
@@ -217,6 +218,7 @@ void SettingsDialog::saveSettings() {
     store("interface/node_frame_radius", Canvas::NodeVisualGeometry::frameRadius);
     store("interface/cursor_skin", m_cursorSkinCombo->currentIndex());
     store("interface/wire_style", m_wireStyleCombo->currentIndex());
+    store("interface/evenly_spaced_ports", m_evenlySpacedPortsCheck->isChecked());
     store("interface/image_drop_menu",m_imageDropMenuCombo->currentIndex());
     store("models/default_text", m_defaultTextModelCombo->currentText());
     store("models/default_image", m_defaultImageModelCombo->currentText());

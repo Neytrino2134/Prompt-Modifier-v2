@@ -109,7 +109,7 @@ void NodeEntity::updatePortLayout() {
         for(auto& p:m_outputPorts)p.localPos={right,textY};
         return;
     }
-    if(m_kind==NodeKind::DataReader) {
+    if(m_kind==NodeKind::DataReader && !NodePresentation::evenlySpacedPorts) {
         const float center=headerHeight+(m_bounds.height-headerHeight)*.5f;
         for(auto& p:m_inputPorts)p.localPos={left,center};
         const float step=28.f;
@@ -150,6 +150,16 @@ void NodeEntity::updatePortLayout() {
         return;
     }
 
+    if(NodePresentation::evenlySpacedPorts) {
+        auto distribute=[&](auto& ports,float x) {
+            for(size_t i=0;i<ports.size();++i)
+                ports[i].localPos={x,headerHeight+(m_bounds.height-headerHeight)*float(i+1)/float(ports.size()+1)};
+        };
+        distribute(m_inputPorts,left);
+        distribute(m_outputPorts,right);
+        return;
+    }
+
     // Input ports aligned on the left edge
     if (m_inputPorts.size() == 1) {
         m_inputPorts[0].localPos =
@@ -185,6 +195,8 @@ Point2D NodeEntity::getPortWorldPosition(const std::string &portId) const {
     if(NodePresentation::simple() && !m_isCollapsed && m_kind!=NodeKind::RerouteDot) {
         const auto fields=NodeLayout::getTextFields(*this);
         const auto& ports=port->direction==PortDirection::Input?m_inputPorts:m_outputPorts;
+        if(NodePresentation::evenlySpacedPorts && fields.empty() && m_kind!=NodeKind::Note && m_kind!=NodeKind::ImageOutput && m_kind!=NodeKind::TextInput && m_kind!=NodeKind::ImageEditor)
+            return {m_bounds.x+port->localPos.x,m_bounds.y+port->localPos.y};
         int index=0,count=0;
         for(const auto& candidate:ports)if(candidate.dataType==port->dataType) {
             if(&candidate==port)index=count;

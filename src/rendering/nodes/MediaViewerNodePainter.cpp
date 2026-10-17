@@ -13,7 +13,7 @@ void paintMediaViewer(const NodePaintContext& context) {
     const bool active=player.owner().endsWith(":"+QString::number(node.getId()))&&node.getProperty("media_active","0")=="1";
     const int index=files.isEmpty()?0:std::clamp(active?player.index():QString::fromStdString(node.getProperty("media_index","0")).toInt(),0,int(files.size())-1);
     const auto path=files.value(index);const bool audio=Services::MediaFiles::audio(path);const int hover=QString::fromStdString(node.getProperty("media_hover","-1")).toInt();
-    auto box=[&](QRectF r,bool selected=false,int id=-1){p.setPen(QPen(UI::Theme::color(43,64,81),1));p.setBrush(UI::Theme::color(selected?QColor(0,111,156):hover==id?QColor(29,77,101):QColor(18,29,43)));p.drawRoundedRect(r,7,7);};
+    auto box=[&](QRectF r,bool selected=false,int id=-1){p.setPen(QPen(UI::Theme::color(43,64,81),1));p.setBrush(UI::Theme::color(selected?QColor(0,111,156):(id>=0&&hover==id)?QColor(29,77,101):QColor(18,29,43)));p.drawRoundedRect(r,7,7);};
     auto text=[&](QRectF r,QString text){p.setPen(UI::Theme::color(204,224,244));p.setFont(makeNodeFont(8));p.drawText(r,Qt::AlignVCenter|Qt::AlignLeft,UI::I18n::text(text));};
     auto icon=[&](QRectF r,UI::IconType type){auto svg=UI::VectorIcons::getSvgTemplate(type);svg.replace("COLOR",UI::Theme::primary().name());QSvgRenderer renderer(svg.toUtf8());renderer.render(&p,QRectF(r.center()-QPointF(8,8),QSizeF(16,16)));};
     box(l.button(10),!audio,10);box(l.button(11),audio,11);text(l.button(10).adjusted(12,0,-4,0),"Video");text(l.button(11).adjusted(12,0,-4,0),"Audio");

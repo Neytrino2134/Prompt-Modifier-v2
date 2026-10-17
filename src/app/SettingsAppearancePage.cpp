@@ -130,6 +130,9 @@ QWidget *SettingsDialog::createAppearanceTab() {
     m_wireStyleCombo =
         combo("wireStyleCombo", {"Cubic Bezier Spline", "Orthogonal (Right-Angle)", "Straight Line"});
     choices(wires, {}, m_wireStyleCombo, IconType::SplineWire);
+    m_evenlySpacedPortsCheck = new SwitchSetting("Evenly space node ports", w);
+    m_evenlySpacedPortsCheck->setToolTip("Place ports at equal intervals along each side. Ports aligned with text or image fields keep their positions.");
+    wires->addWidget(m_evenlySpacedPortsCheck);
     auto* drops=section("Image drag and drop", "Choose how images are added to empty canvas space.", IconType::Image);
     m_imageDropMenuCombo=combo("imageDropMenuCombo", {"Disabled", "Menu after dropping with Shift", "Menu while holding Shift"});
     m_imageDropMenuCombo->setToolTip("Hold Shift when releasing images over empty canvas space to choose the new node type. Dropping onto an existing node keeps its usual behavior.");

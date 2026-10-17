@@ -38,7 +38,7 @@ void CanvasWidget::handleMediaViewerMousePress(const std::shared_ptr<Canvas::Nod
     else if(action==12){auto local=Services::MediaFiles::local(*node);if(index<local.size()){local.removeAt(index);Services::MediaFiles::save(*node,local);m_readerProjectionDirty=true;}}
     else {
         if(files.isEmpty())return;
-        const auto owner=m_documentId+":"+QString::number(node->getId());if(player.owner()!=owner)player.load(owner,files,index,false);
+        const auto owner=m_documentId+":"+QString::number(node->getId());player.load(owner,files,index,false);
         if(action>=100){const int selected=player.index()/3*3+action-100;if(selected<files.size())player.load(owner,files,selected,false);}
         else if(action==2)player.toggle();else if(action==3)player.next(-1);else if(action==4)player.next();else if(action==5)player.stop();else if(action==6)player.mute();else if(action==7)player.loop(!player.looping());else if(action==9)player.fullscreen(this);
         else if(action==20||action==21){if(action==20)player.seek(qint64(std::clamp((x-layout.seek().left())/layout.seek().width(),0.,1.)*player.duration()));else player.volume(int(std::clamp((x-layout.volume().left())/layout.volume().width(),0.,1.)*100));setProperty("mediaSliderNode",QVariant::fromValue<qulonglong>(node->getId()));setProperty("mediaSliderControl",action);}

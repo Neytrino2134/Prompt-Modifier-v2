@@ -9,6 +9,7 @@ void CanvasWidget::refreshAllNodes() {
     for (const auto &[id, ent] : m_scene.getAllEntities()) {
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
         if (node) {
+            node->updatePortLayout();
             node->markDirty();
         }
     }

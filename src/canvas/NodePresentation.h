@@ -8,6 +8,7 @@ inline float zoom=1.f;
 inline float fieldPointSize=9.5f;
 inline bool adaptiveFields=false;
 inline bool adaptiveTitles=true;
+inline bool evenlySpacedPorts=true;
 inline unsigned revision=1;
 inline bool simple(){return zoom<.30f;}
 inline float compensation(){return 1.f/std::clamp(zoom,.05f,1.f);}
@@ -21,6 +22,7 @@ inline void load() {
     fieldPointSize=std::clamp(settings.value("interface/node_field_font_size",9.5).toFloat(),7.f,32.f);
     adaptiveFields=settings.value("interface/adaptive_node_field_font",false).toBool();
     adaptiveTitles=settings.value("interface/adaptive_node_title_font",true).toBool();
+    evenlySpacedPorts=settings.value("interface/evenly_spaced_ports",true).toBool();
     ++revision;
 }
 }

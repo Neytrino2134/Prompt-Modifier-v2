@@ -1925,3 +1925,6 @@ Hide media controls	Скрыть медиапанель
 Add audio or video files	Добавьте аудио- или видеофайлы
 Play audio to view its waveform	Включите звук для отображения звуковой волны
 Media	Медиа
+
+Evenly space node ports	Равномерно размещать порты нод
+Place ports at equal intervals along each side. Ports aligned with text or image fields keep their positions.	Размещать порты через равные интервалы на каждой стороне. Порты, привязанные к полям текста или изображения, сохраняют свои позиции.

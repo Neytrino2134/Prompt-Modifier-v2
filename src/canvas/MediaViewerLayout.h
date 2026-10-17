@@ -16,6 +16,6 @@ struct MediaViewerLayout {
     QRectF volume()const{return {width-116,seek().bottom()+14,104,22};}
     QRectF information()const{return {12,seek().bottom()+48,width-24,44};}
     QRectF item(int row)const{return {12,information().bottom()+8+row*28,width-24,26};}
-    int hit(QPointF point)const {if(seek().contains(point))return 20;if(volume().contains(point))return 21;for(int i=0;i<13;++i)if(button(i).contains(point))return i;for(int i=0;i<3;++i)if(item(i).contains(point))return 100+i;return -1;}
+    int hit(QPointF point)const {if(seek().contains(point))return 20;if(volume().contains(point))return 21;for(int i=0;i<13;++i)if(button(i).contains(point))return i;for(int i=0;i<3;++i)if(item(i).contains(point))return 100+i;if(preview().contains(point))return 2;return -1;}
 };
 }
