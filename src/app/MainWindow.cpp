@@ -127,9 +127,7 @@ MainWindow::MainWindow(QWidget *parent, const QString &sessionPath, bool restore
     // Spawn starter AI node graph (TextInput -> ImageOutput)
     auto &scene = m_canvasWidget->getScene();
     auto nodeText =
-        Canvas::NodeFactory::createTextInputNode(scene.generateId(), -360.0f, -180.0f,
-                                                 "cyberpunk samurai with glowing katana, neon city rain "
-                                                 "reflections, 8k resolution, cinematic lighting");
+        Canvas::NodeFactory::createTextInputNode(scene.generateId(), -360.0f, -180.0f);
     auto nodeOutput = Canvas::NodeFactory::createImageOutputNode(scene.generateId(), 100.0f, -220.0f);
 
     scene.addEntity(nodeText);

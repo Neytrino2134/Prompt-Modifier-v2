@@ -66,11 +66,24 @@ void CanvasWidget::handleNoteMousePress(const std::shared_ptr<Canvas::NodeEntity
     if(auto field=Canvas::NodeLayout::hitTestTextField(*node,point))startInNodeTextEdit(node,field->fieldKey,point);
 }
 
+void CanvasWidget::clearNodeTextField(const std::shared_ptr<Canvas::NodeEntity>& node) {
+    m_textController.finishEditing(m_scene);
+    m_commandHistory.executeCommand(std::make_unique<Commands::EditNodeTextCommand>(node,std::string{}));
+    node->setProperty("text_scroll_x_content","0");node->setProperty("text_scroll_y_content","0");
+    m_readerProjectionDirty=true;
+    for(const auto& [id,connection]:m_scene.getAllConnections())if(connection&&connection->getFromNodeId()==node->getId()) {
+        auto target=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(connection->getToNodeId()));
+        if(target&&target->getKind()==Canvas::NodeKind::ImageEditor)syncEditorPrompts(target);
+    }
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();
+}
+
 bool CanvasWidget::handleTextInputBodyPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode, float localX,
                                             float localY, QMouseEvent *event,
                                             const Canvas::Point2D &worldPos) {
     const Canvas::TextInputLayout layout(*hitNode);
     const int control = layout.hit(QPointF(localX, localY));
+    if(control==5){clearNodeTextField(hitNode);return true;}
     auto append = [this, hitNode](const QString& text, const QString& separator=QStringLiteral("\n")) {
         if (text.trimmed().isEmpty() || m_scene.getEntity(hitNode->getId()) != hitNode) return;
         m_textController.finishEditing(m_scene);

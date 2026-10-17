@@ -82,6 +82,8 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
                 update();
             }
             return true;
+        } else if (control == 55) {
+            clearNodeTextField(hitNode);return true;
         } else if (control == 52) {
             openPromptLibrary(hitNode);
             return true;

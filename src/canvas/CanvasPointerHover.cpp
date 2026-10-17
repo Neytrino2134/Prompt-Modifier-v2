@@ -389,12 +389,13 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             const Canvas::TextInputLayout layout(*textHover);
             const auto rect = (control == 0)   ? layout.library()
                               : (control == 4) ? layout.libraryWindow()
+                              : (control == 5) ? layout.clearText()
                                                : layout.action(control - 1);
             const auto bounds = textHover->getBounds();
             const char *captions[] = {"Prompt Library (Меню каталога)", "Добавить в библиотеку",
                                       "Добавить творческую подсказку", "Диктовка",
-                                      "Открыть окно библиотеки промптов"};
-            const char *caption = (control >= 0 && control < 5) ? captions[control] : "Prompt Library";
+                                      "Открыть окно библиотеки промптов", "Очистить текст поля"};
+            const char *caption = (control >= 0 && control < 6) ? captions[control] : "Prompt Library";
             StyledTooltip::showTooltip(
                 QString::fromUtf8(caption),
                 globalAnchor(bounds.x + float(rect.center().x()), bounds.y + float(rect.top())),
@@ -409,15 +410,16 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             }
         } else if (textHover->getKind() == Canvas::NodeKind::ImageEditor) {
             const int control = textHover->getHoveredEditorControl();
-            if (control >= 50 && control <= 54) {
+            if (control >= 50 && control <= 55) {
                 const Canvas::ImageEditorLayout layout(*textHover);
                 const auto rect = (control == 50)   ? layout.promptLibrary()
                                   : (control == 51) ? layout.promptLibraryWindow()
+                                  : (control == 55) ? layout.promptClearText()
                                                     : layout.promptAction(control - 52);
                 const auto bounds = textHover->getBounds();
                 const char *captions[] = {"Prompt Library (Меню каталога)",
                                           "Открыть окно библиотеки промптов", "Добавить в библиотеку",
-                                          "Добавить творческую подсказку", "Диктовка"};
+                                          "Добавить творческую подсказку", "Диктовка", "Очистить текст поля"};
                 StyledTooltip::showTooltip(
                     QString::fromUtf8(captions[control - 50]),
                     globalAnchor(bounds.x + float(rect.center().x()), bounds.y + float(rect.top())),

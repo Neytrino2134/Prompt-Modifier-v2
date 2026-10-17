@@ -1,5 +1,6 @@
 #include "app/Localization.h"
 #include "app/ThemePalette.h"
+#include "app/VectorIcons.h"
 #include "ImageEditorPaintSupport.h"
 namespace Rendering::Nodes {
 void paintEditorInputPanel(const ImageEditorPaintContext &state) {
@@ -226,6 +227,8 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
         }
     }
 
+    promptBtn(layout.promptClearText(),55);
+    UI::VectorIcons::get(UI::IconType::Trash,18,UI::Theme::primary().name()).paint(&p,layout.promptClearText().adjusted(9,8,-9,-8).toRect());
     renderNodeTextField(p, node, "content", state.context.textController);
 }
 } // namespace Rendering::Nodes

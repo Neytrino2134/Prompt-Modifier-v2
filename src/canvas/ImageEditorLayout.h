@@ -35,9 +35,10 @@ struct ImageEditorLayout {
     QRectF more(bool resolution) const {const auto panel=resolution?resolutionPanel():ratioPanel();return {panel.right()-40,panel.y()+6,32,24};}
     QRectF batch() const {return {leftX,batchY,leftW,56};}
     QRectF sequence() const {return {leftX,sequenceY,leftW,sequenceH};}
-    QRectF promptLibrary() const {return {leftX,promptBarY,leftW-168.f,promptBarH};}
-    QRectF promptLibraryWindow() const {return {leftX+leftW-162.f,promptBarY,36.f,promptBarH};}
-    QRectF promptAction(int index) const {return {leftX+leftW-162.f+(index+1)*42.f,promptBarY,36.f,promptBarH};}
+    QRectF promptLibrary() const {return {leftX,promptBarY,leftW-210.f,promptBarH};}
+    QRectF promptLibraryWindow() const {return {leftX+leftW-204.f,promptBarY,36.f,promptBarH};}
+    QRectF promptAction(int index) const {return {leftX+leftW+(index==0?-162.f:-162.f+(index+1)*42.f),promptBarY,36.f,promptBarH};}
+    QRectF promptClearText() const {return {leftX+leftW-120.f,promptBarY,36.f,promptBarH};}
     QRectF prompt() const {return {leftX,promptY,leftW,132};}
     QRectF inputViewport()const{return {leftX,contentY+64,leftW,std::max(48.f,batchY-contentY-72)};}
     QRectF selectionButton(bool output,int index)const{return {output?rightX+rightW-122+index*30:leftX+index*30,output?contentY:contentY+32,26,26};}
@@ -75,6 +76,7 @@ struct ImageEditorLayout {
             case 52:return promptAction(0);
             case 53:return promptAction(1);
             case 54:return promptAction(2);
+            case 55:return promptClearText();
         }
         if(id>=10 && id<14)return quick(false,id-10);
         if(id>=20 && id<24)return quick(true,id-20);
@@ -118,7 +120,7 @@ struct ImageEditorLayout {
     }
     int controlAt(QPointF position,bool sequenceEnabled) const {
         for(int i=0;i<3;++i){if(!sourceBankB&&selectionButton(false,i).contains(position))return 80+i;if(selectionButton(true,i).contains(position))return 83+i;}
-        for(int id:{0,1,2,3,4,5,6,7,10,11,12,13,20,21,22,23,30,31,50,51,52,53,54})if(control(id).contains(position))return id;
+        for(int id:{0,1,2,3,4,5,6,7,10,11,12,13,20,21,22,23,30,31,50,51,52,53,54,55})if(control(id).contains(position))return id;
         if(sequenceEnabled)for(int id:{32,33})if(control(id).contains(position))return id;
         return -1;
     }

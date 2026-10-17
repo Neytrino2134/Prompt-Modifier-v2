@@ -136,7 +136,10 @@ void CanvasTextController::refreshFieldLayout(CanvasScene &scene) {
     }
     m_session->spec = *spec;
     m_session->doc.updateLayout(*spec);
-    ensureCursorVisible();
+    // Layout refresh runs every frame. Only user input should reveal the caret;
+    // otherwise a wheel/scrollbar movement would snap back on the next frame.
+    m_session->scrollY=std::clamp(m_session->scrollY,0.f,std::max(0.f,m_session->doc.documentHeight()-float(spec->innerRect().height())));
+    m_session->scrollX=std::clamp(m_session->scrollX,0.f,std::max(0.f,m_session->doc.documentWidth()-float(spec->innerRect().width())));
 }
 
 void CanvasTextController::onBlinkTimeout() {

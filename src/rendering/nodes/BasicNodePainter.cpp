@@ -33,6 +33,8 @@ void paintTextInput(const NodePaintContext& context) {
         else {p.drawRoundedRect(QRectF(c.x()-4,c.y()-9,8,12),4,4);p.drawArc(QRectF(c.x()-8,c.y()-7,16,16),180*16,180*16);p.drawLine(c+QPointF(0,9),c+QPointF(0,13));p.drawLine(c+QPointF(-5,13),c+QPointF(5,13));}
     }
 
+    button(layout.clearText(),5);
+    UI::VectorIcons::get(UI::IconType::Trash,20,UI::Theme::primary().name()).paint(&p,layout.clearText().adjusted(10,11,-10,-11).toRect());
     // Multiline Text Area Box
     renderNodeTextField(p, node, "content", textController);
 }
