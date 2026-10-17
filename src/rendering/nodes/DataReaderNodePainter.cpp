@@ -23,8 +23,8 @@ void paintDataReader(const NodePaintContext &context) {
         p.setFont(makeNodeFont(8, QFont::DemiBold));
         p.drawText(r, Qt::AlignCenter, UI::I18n::text(text));
     };
-    for (int i = 0; i < 3; ++i)
-        button(l.tab(i), QStringList{"All data", "Text", "Images"}[i], i, l.view == i);
+    for (int i = 0; i < 4; ++i)
+        button(l.tab(i), QStringList{"All data", "Text", "Images", "Media"}[i], i, l.view == i);
     p.setFont(makeNodeFont(7, QFont::Normal));
     p.setPen(UI::Theme::color(123, 164, 184));
     p.drawText(
@@ -50,6 +50,7 @@ void paintDataReader(const NodePaintContext &context) {
         }
         return true;
     };
+    if(l.showMedia){paintMediaViewer(context);return;}
     if (l.showImages) {
         p.setPen(QPen(UI::Theme::color(43, 64, 81), 1));
         p.setBrush(UI::Theme::color(10, 18, 28));

@@ -36,7 +36,7 @@ inline void restorePorts(const QJsonObject &object, const std::shared_ptr<Canvas
             if (id.empty())
                 continue;
             const int type = p["dataType"].toInt();
-            if (type < 0 || type > int(Canvas::PortDataType::Model3D))
+            if (type < 0 || type > int(Canvas::PortDataType::Audio))
                 continue;
             const auto name = p["name"].toString().toStdString();
             if (auto *existing = node->findPort(id)) {

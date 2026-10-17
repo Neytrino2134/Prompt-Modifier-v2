@@ -26,6 +26,7 @@
 #include <QRegularExpression>
 
 #include "GraphExecutionContext.h"
+#include "DataReaderPayload.h"
 
 namespace Services {
 
@@ -54,6 +55,7 @@ void GraphExecutionEngine::executeMediaViewer(NodeExecutionContext &context) {
     auto &scene = context.scene;
     auto &title = context.title;
 
+    if(kind==Canvas::NodeKind::MediaViewer){m_portOutputs[{nodeId,"out_audio"}]=DataReaderPayload::snapshot(scene,nodeId,"out_audio");m_portOutputs[{nodeId,"out_video"}]=DataReaderPayload::snapshot(scene,nodeId,"out_video");m_nodeOutputs[nodeId]=DataReaderPayload::snapshot(scene,nodeId,"out_media");emit stepCompleted(title,true);processNextNode(scene,index+1,onComplete);return;}
     if(kind==Canvas::NodeKind::Note) {
         const auto state=Core::Text::NoteNodeState::fromNode(*context.config);
         QStringList paths;for(const auto& reference:state.references)if(!reference.image.empty())paths<<QString::fromStdString(reference.image);

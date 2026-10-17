@@ -7,6 +7,7 @@ void paintHiddenHeaderControl(const NodePaintContext& context);
 void paintTextInput(const NodePaintContext& context);
 void paintImageInput(const NodePaintContext& context);
 void paintImageViewer(const NodePaintContext& context);
+void paintMediaViewer(const NodePaintContext& context);
 void paintImageEditor(const NodePaintContext& context);
 void paintImageOutput(const NodePaintContext& context);
 void paintComfyWorkflow(const NodePaintContext& context);

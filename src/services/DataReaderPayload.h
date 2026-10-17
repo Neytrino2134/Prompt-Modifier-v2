@@ -2,6 +2,7 @@
 #include "core/execution/PortValue.h"
 #include "core/text/DataReaderNodeState.h"
 #include "canvas/CanvasScene.h"
+#include "MediaFiles.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <set>
@@ -33,8 +34,10 @@ inline void append(State &state, const PortValue &value) {
     else if (const auto *b = std::get_if<bool>(&data))
         text(*b ? "true" : "false");
     else if (const auto *object = std::get_if<QJsonObject>(&data)) {
+        for(const auto& item:(*object)["media"].toArray())if(!item.toString().isEmpty())state.mediaFiles.push_back(item.toString().toStdString());
+        if(!state.mediaFiles.empty()){state.mediaUrl=state.mediaFiles.front();state.mediaType=MediaFiles::audio(QString::fromStdString(state.mediaUrl))?"audio":"video";}
         const bool bundle =
-            object->contains("text") || object->contains("images") || object->contains("image");
+            object->contains("text") || object->contains("images") || object->contains("image") || object->contains("media");
         if (bundle) {
             text((*object)["text"].toString());
             auto images = (*object)["images"].toArray();
@@ -48,7 +51,7 @@ inline void append(State &state, const PortValue &value) {
             auto extra = *object;
             extra.remove("text");
             extra.remove("images");
-            extra.remove("image");
+            extra.remove("image");extra.remove("media");extra.remove("mediaType");
             if (!extra.isEmpty())
                 text(QString::fromUtf8(QJsonDocument(extra).toJson(QJsonDocument::Indented)));
         } else
@@ -66,6 +69,7 @@ inline void append(State &state, const PortValue &value) {
     }
 }
 inline PortValue value(const State &state) {
+    if(!state.mediaFiles.empty()){QStringList media;for(const auto& p:state.mediaFiles)media<<QString::fromStdString(p);QJsonObject object{{"media",QJsonArray::fromStringList(media)},{"text",QString::fromStdString(state.text)}};QJsonArray images;for(const auto& p:state.images)images.append(QString::fromStdString(p));object["images"]=images;return PortValue::typed(object);}
     QStringList paths;
     for (const auto &path : state.images)
         paths << QString::fromStdString(path);
@@ -92,6 +96,7 @@ inline PortValue snapshot(const Canvas::CanvasScene &scene, Canvas::EntityId id,
     const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(id));
     if (!node)
         return {};
+    if(node->getKind()==Canvas::NodeKind::MediaViewer){auto paths=MediaFiles::local(*node);for(const auto& link:inputs(scene,id)){State upstream;append(upstream,snapshot(scene,link->getFromNodeId(),link->getFromPortId(),visited));for(const auto& p:upstream.mediaFiles)paths<<QString::fromStdString(p);}if(node->getProperty("media_send_all","1")=="0"&&!paths.isEmpty()){const int selected=std::clamp(QString::fromStdString(node->getProperty("media_index","0")).toInt(),0,int(paths.size())-1);paths={paths[selected]};}QStringList filtered;for(const auto& path:paths)if(port=="out_media"||(port=="out_audio"&&MediaFiles::audio(path))||(port=="out_video"&&!MediaFiles::audio(path)))filtered<<path;return PortValue::media(filtered);}
     if (node->getKind() == Canvas::NodeKind::DataReader || node->getKind() == Canvas::NodeKind::RerouteDot) {
         const auto links = inputs(scene, id);
         State state;
@@ -103,9 +108,10 @@ inline PortValue snapshot(const Canvas::CanvasScene &scene, Canvas::EntityId id,
         if (port == "out_text")
             return PortValue(QString::fromStdString(state.text));
         if (port == "out_images") {
-            state.text.clear();
+            state.text.clear();state.mediaFiles.clear();state.mediaUrl.clear();
             return state.images.empty() ? PortValue::images({}) : value(state);
         }
+        if(port=="out_audio"||port=="out_video"){QStringList paths;for(const auto& p:state.mediaFiles)if(MediaFiles::audio(QString::fromStdString(p))==(port=="out_audio"))paths<<QString::fromStdString(p);return PortValue::media(paths);}
         return value(state);
     }
     const auto *socket = node->findPort(port);
@@ -138,6 +144,7 @@ inline PortValue snapshot(const Canvas::CanvasScene &scene, Canvas::EntityId id,
         state.text = node->getContentText();
         for (const auto &path : paths)
             state.images.push_back(path.toStdString());
+        if(port=="out_audio"||port=="out_video"){QStringList paths;for(const auto& p:state.mediaFiles)if(MediaFiles::audio(QString::fromStdString(p))==(port=="out_audio"))paths<<QString::fromStdString(p);return PortValue::media(paths);}
         return value(state);
     }
     if (!paths.isEmpty() || (socket && socket->dataType == Canvas::PortDataType::Image))

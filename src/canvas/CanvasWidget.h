@@ -267,6 +267,9 @@ class CanvasWidget : public QWidget {
     void handleDataReaderMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
                                     float localY);
     void refreshDataReaders();
+    void refreshMediaViewers();
+    void appendMediaFiles(const std::shared_ptr<Canvas::NodeEntity>& node,const QStringList& files);
+    void handleMediaViewerMousePress(const std::shared_ptr<Canvas::NodeEntity>& node,float x,float y);
     bool m_readerProjectionDirty{true};
     void triggerDataReaderRun(const std::shared_ptr<Canvas::NodeEntity> &node);
     void handleNoteMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY);

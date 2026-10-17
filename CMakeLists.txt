@@ -17,6 +17,9 @@ if(NOT DEFINED CMAKE_PREFIX_PATH)
 endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network Svg)
+set(QT_ADDITIONAL_PACKAGES_PREFIX_PATH "${CMAKE_CURRENT_SOURCE_DIR}/.deps/qt-multimedia/sdk")
+find_package(Qt6Multimedia REQUIRED PATHS "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/lib/cmake/Qt6Multimedia")
+find_package(Qt6MultimediaWidgets REQUIRED PATHS "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/lib/cmake/Qt6MultimediaWidgets")
 include(cmake/NativeSourceGroups.cmake)
 
 add_library(ShortcutSystem STATIC src/app/ShortcutRegistry.cpp src/app/ShortcutRegistry.h ${VECTOR_ICON_SOURCES})
@@ -34,6 +37,16 @@ if(WIN32)
     set_target_properties(${PROJECT_NAME} PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()
 target_sources(${PROJECT_NAME} PRIVATE src/debug/IdleCpuProfiler.cpp)
+target_sources(${PROJECT_NAME} PRIVATE src/services/MediaPlayback.cpp src/services/MediaPlayback.h src/canvas/CanvasMediaPlayer.cpp src/rendering/nodes/MediaViewerNodePainter.cpp)
+target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Multimedia Qt6::MultimediaWidgets)
+file(WRITE "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/bin/qt.conf" "[Paths]\nPrefix=..\n")
+file(GLOB PM_MEDIA_DLLS "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/bin/av*.dll" "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/bin/sw*.dll")
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:Qt6::Core> $<TARGET_FILE:Qt6::Gui> $<TARGET_FILE:Qt6::Widgets> $<TARGET_FILE:Qt6::Network> $<TARGET_FILE:Qt6::Svg> "$<TARGET_FILE_DIR:Qt6::Core>/qtpaths.exe" "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/bin"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "$<TARGET_FILE_DIR:Qt6::Core>/../plugins" "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/plugins"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:Qt6::Core> $<TARGET_FILE:Qt6::Gui> $<TARGET_FILE:Qt6::Widgets> $<TARGET_FILE:Qt6::Network> $<TARGET_FILE:Qt6::Svg> "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/plugins" "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:Qt6::Multimedia> $<TARGET_FILE:Qt6::MultimediaWidgets> ${PM_MEDIA_DLLS} "$<TARGET_FILE_DIR:${PROJECT_NAME}>")
 target_sources(${PROJECT_NAME} PRIVATE src/canvas/CanvasImageZoomProfile.cpp)
 target_sources(${PROJECT_NAME} PRIVATE src/canvas/CanvasPanelCropProfile.cpp)
 target_link_libraries(${PROJECT_NAME} PRIVATE PixFlowEditor)
@@ -75,10 +88,13 @@ endif()
 if(WIN32)
     get_target_property(QT_QMAKE_EXECUTABLE Qt6::qmake IMPORTED_LOCATION)
     get_filename_component(QT_BIN_DIR "${QT_QMAKE_EXECUTABLE}" DIRECTORY)
+    file(MAKE_DIRECTORY "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/mkspecs")
+    configure_file("${QT_BIN_DIR}/../mkspecs/qconfig.pri" "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/mkspecs/qconfig.pri" COPYONLY)
     find_program(WINDEPLOYQT_EXECUTABLE windeployqt HINTS "${QT_BIN_DIR}")
     if(WINDEPLOYQT_EXECUTABLE)
         add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-            COMMAND "${WINDEPLOYQT_EXECUTABLE}" "$<TARGET_FILE:${PROJECT_NAME}>" --no-translations --compiler-runtime
+            # Multimedia is a local SDK overlay, deployed explicitly above.
+            COMMAND "${WINDEPLOYQT_EXECUTABLE}" "$<TARGET_FILE:${PROJECT_NAME}>" --qtpaths "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/bin/qtpaths.exe" --no-libraries --skip-plugin-types multimedia --no-translations --compiler-runtime
             COMMENT "Running windeployqt to copy required Qt DLLs..."
         )
     endif()

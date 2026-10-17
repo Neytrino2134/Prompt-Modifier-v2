@@ -11,6 +11,7 @@ QJsonObject DataReaderNodeState::toJson() const {
         imgsArr.append(QString::fromStdString(img));
     }
     obj["images"] = imgsArr;
+    QJsonArray media;for(const auto& path:mediaFiles)media.append(QString::fromStdString(path));obj["media"]=media;
     if (!mediaUrl.empty())
         obj["mediaUrl"] = QString::fromStdString(mediaUrl);
     obj["mediaType"] = QString::fromStdString(mediaType);
@@ -31,6 +32,8 @@ DataReaderNodeState DataReaderNodeState::fromJson(const QJsonObject &obj) {
     }
     if (obj.contains("mediaUrl"))
         state.mediaUrl = obj["mediaUrl"].toString().toStdString();
+    for(const auto& path:obj["media"].toArray())if(!path.toString().isEmpty())state.mediaFiles.push_back(path.toString().toStdString());
+    if(state.mediaFiles.empty()&&!state.mediaUrl.empty())state.mediaFiles.push_back(state.mediaUrl);
     if (obj.contains("mediaType"))
         state.mediaType = obj["mediaType"].toString().toStdString();
     if (obj.contains("selectedImageIndex"))

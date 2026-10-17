@@ -24,10 +24,10 @@ std::shared_ptr<NodeEntity> NodeFactory::createGeminiChatNode(EntityId id, float
 
 std::shared_ptr<NodeEntity> NodeFactory::createMediaViewerNode(EntityId id, float x, float y) {
     auto node =
-        std::make_shared<NodeEntity>(id, NodeKind::MediaViewer, "Media Viewer", Rect{x, y, 320.0f, 240.0f},
+        std::make_shared<NodeEntity>(id, NodeKind::MediaViewer, "Media Viewer", Rect{x, y, 600.0f, 620.0f},
                                      NodeEntity::getDefaultHeaderColor(NodeKind::MediaViewer));
-    node->addInputPort("in_media", "Media Input", PortDataType::Image);
-    node->addOutputPort("out_media", "Media Output", PortDataType::Image);
+    node->addInputPort("in_video", "Video", PortDataType::Video);node->addInputPort("in_audio", "Audio", PortDataType::Audio);
+    node->addOutputPort("out_video", "Video", PortDataType::Video);node->addOutputPort("out_audio", "Audio", PortDataType::Audio);
     return node;
 }
 
@@ -54,7 +54,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createVideoOutputNode(EntityId id, floa
 
 std::shared_ptr<NodeEntity> NodeFactory::createScriptGeneratorNode(EntityId id, float x, float y) {
     auto node = std::make_shared<NodeEntity>(id, NodeKind::ScriptGenerator, "Script Generator",
-                                             Rect{x, y, 320.0f, 240.0f},
+                                             Rect{x, y, 600.0f, 620.0f},
                                              NodeEntity::getDefaultHeaderColor(NodeKind::ScriptGenerator));
     node->setContentText("Generates story script, scene descriptions and camera cues");
     node->addInputPort("in_idea", "Idea / Story Concept", PortDataType::Text);

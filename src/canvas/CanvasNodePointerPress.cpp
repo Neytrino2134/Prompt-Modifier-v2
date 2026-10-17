@@ -12,6 +12,7 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
 
     if (handleNodeHeaderPress(hitNode, localX, localY, event, worldPos))
         return true;
+    if(hitNode->getKind()==Canvas::NodeKind::MediaViewer&&!Canvas::NodePresentation::simple()){handleMediaViewerMousePress(hitNode,localX,localY);return true;}
     if(Canvas::NodePresentation::simple()) {
         const auto field=Canvas::NodeLayout::hitTestTextField(*hitNode,{localX,localY});
         if(field && !m_textController.isFieldActive(hitNode->getId(),field->fieldKey))

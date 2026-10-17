@@ -17,6 +17,7 @@ struct DataReaderNodeState {
     std::string text;
     std::vector<std::string> images;
     std::string mediaUrl;
+    std::vector<std::string> mediaFiles;
     std::string mediaType{"video"};
     int selectedImageIndex{0};
 

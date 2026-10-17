@@ -1,4 +1,6 @@
 #include "TextInputLayout.h"
+#include "MediaViewerLayout.h"
+#include "services/MediaPlayback.h"
 #include "ImageEditorLayout.h"
 #include "ImageOutputLayout.h"
 #include "ImageInputLayout.h"
@@ -29,6 +31,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
     Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()),
                                                       static_cast<float>(event->pos().y()), w, h);
 
+    const auto mediaSlider=property("mediaSliderNode").toULongLong();
+    if(mediaSlider&&(event->buttons()&Qt::LeftButton)){auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(mediaSlider));if(node){const Canvas::MediaViewerLayout l(*node);auto& player=Services::MediaPlayback::instance();const bool seek=property("mediaSliderControl").toInt()==20;const auto r=seek?l.seek():l.volume();const double fraction=std::clamp((worldPos.x-node->getBounds().x-r.left())/r.width(),0.,1.);if(seek)player.seek(qint64(fraction*player.duration()));else player.volume(int(fraction*100));}event->accept();return;}
     const auto editorScrollId=property("editorScrollNode").toULongLong();
     if(editorScrollId&&(event->buttons()&Qt::LeftButton)) {
         const auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(editorScrollId));

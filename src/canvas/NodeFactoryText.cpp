@@ -80,7 +80,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createDataReaderNode(EntityId id, float
     node->addInputPort("in_data", "Data Stream", PortDataType::Any);
     node->addOutputPort("out_data", "Data Stream", PortDataType::Any);
     node->addOutputPort("out_text", "Text Data", PortDataType::Text);
-    node->addOutputPort("out_images", "Images", PortDataType::Image);
+    node->addOutputPort("out_images", "Images", PortDataType::Image);node->addOutputPort("out_video", "Video", PortDataType::Video);node->addOutputPort("out_audio", "Audio", PortDataType::Audio);
 
     Core::Text::DataReaderNodeState state;
     state.saveToNode(*node);

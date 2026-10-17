@@ -1,5 +1,6 @@
 #include "CanvasWidgetSupport.h"
 #include "services/ImageDrop.h"
+#include "services/MediaFiles.h"
 #include "NoteLayout.h"
 #include "app/Localization.h"
 #include "app/LiveImageDropMenu.h"
@@ -93,7 +94,7 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
         for (const QUrl &url : mimeData->urls()) {
             QString localFile = url.toLocalFile();
             QFileInfo fi(localFile);
-            if (url.isLocalFile() && fi.isFile() && QImageReader(localFile).canRead()) {
+            if (url.isLocalFile() && fi.isFile() && (QImageReader(localFile).canRead()||Services::MediaFiles::supported(localFile))) {
                 files.append(localFile);
             }
         }
@@ -104,7 +105,7 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
         }
         if (QFile::exists(txt)) {
             QFileInfo fi(txt);
-            if (fi.isFile() && QImageReader(txt).canRead()) {
+            if (fi.isFile() && (QImageReader(txt).canRead()||Services::MediaFiles::supported(txt))) {
                 files.append(txt);
             }
         }
@@ -142,6 +143,12 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
             acceptImageDrop(event);return;
         }
 
+        QStringList mediaFiles,images;for(const auto& file:files)(Services::MediaFiles::supported(file)?mediaFiles:images)<<file;
+        if(!mediaFiles.isEmpty()) {
+            if(hitNode&&(hitNode->getKind()==Canvas::NodeKind::MediaViewer||hitNode->getKind()==Canvas::NodeKind::DataReader))appendMediaFiles(hitNode,mediaFiles);
+            else {auto media=Canvas::NodeFactory::createMediaViewerNode(m_scene.generateId(),dropWorld.x,dropWorld.y);Services::MediaFiles::save(*media,mediaFiles);media->setSelected(true);m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene,std::vector<std::shared_ptr<Canvas::CanvasEntity>>{media}));}
+            if(!images.isEmpty())importImageFiles(images,{dropWorld.x+640,dropWorld.y});update();acceptImageDrop(event);return;
+        }
         if(hitNode&&hitNode->getKind()==Canvas::NodeKind::Note) {
             const auto payload=QJsonDocument::fromJson(mimeData->data("application/x-promptmodifier-note-reference")).object();
             if(event->source()==this&&payload["document"].toString()==m_documentId&&payload["node"].toString()==QString::number(hitNode->getId())) {

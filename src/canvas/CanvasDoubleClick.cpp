@@ -104,7 +104,7 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                 } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
                     if (handleImageOutputBodyPress(node, localX, localY, event, worldPos))
                         return;
-                } else if (node->getKind() == Canvas::NodeKind::ImageViewer ||
+                } else if(node->getKind()==Canvas::NodeKind::MediaViewer){handleMediaViewerMousePress(node,localX,localY);return;} else if (node->getKind() == Canvas::NodeKind::ImageViewer ||
                            node->getKind() == Canvas::NodeKind::MediaViewer) {
                     if (!node->getImagePathA().empty() &&
                         QFile::exists(QString::fromStdString(node->getImagePathA()))) {

@@ -243,7 +243,7 @@ void GraphExecutionEngine::executeDataReader(NodeExecutionContext &context) {
     if (!hadIncoming) {
         QString filePath = QString::fromStdString(config->getProperty("file_path", ""));
         if (!filePath.isEmpty()) {
-            if (QImageReader(filePath).canRead()) {
+            if(MediaFiles::supported(filePath)){state={};state.mediaFiles={filePath.toStdString()};state.mediaUrl=filePath.toStdString();}else if (QImageReader(filePath).canRead()) {
                 state = {};
                 state.images = {filePath.toStdString()};
             } else {
@@ -285,6 +285,7 @@ void GraphExecutionEngine::executeDataReader(NodeExecutionContext &context) {
         paths << QString::fromStdString(path);
     m_portOutputs[{nodeId, "out_text"}] = PortValue(QString::fromStdString(state.text));
     m_portOutputs[{nodeId, "out_images"}] = PortValue::images(paths);
+    m_portOutputs[{nodeId,"out_video"}]=DataReaderPayload::snapshot(scene,nodeId,"out_video");m_portOutputs[{nodeId,"out_audio"}]=DataReaderPayload::snapshot(scene,nodeId,"out_audio");
     const auto data =
         context.readerInputs.size() == 1 ? context.readerInputs.front() : DataReaderPayload::value(state);
     m_portOutputs[{nodeId, "out_data"}] = data;

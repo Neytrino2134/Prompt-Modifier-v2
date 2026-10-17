@@ -14,7 +14,9 @@ enum class PortDataType {
     Control,    // Orange
     Flow,       // White/Blue
     Any,        // Adaptive
-    Model3D     // Amber/Gold
+    Model3D,    // Amber/Gold
+    Video,
+    Audio
 };
 
 enum class PortDirection {
@@ -32,6 +34,8 @@ struct NodePort {
     bool isConnected{false};
 
     static DirectX::XMFLOAT4 getPortColor(PortDataType type) {
+        if(type==PortDataType::Video)return {.73f,.30f,.95f,1.f};
+        if(type==PortDataType::Audio)return {.20f,.48f,1.f,1.f};
         const auto color=(type==PortDataType::Image || type==PortDataType::Control)?UI::Theme::secondary():UI::Theme::primary();
         if(type==PortDataType::Model3D)return {1.f,.75f,.15f,1.f};
         return {float(color.redF()),float(color.greenF()),float(color.blueF()),1.f};

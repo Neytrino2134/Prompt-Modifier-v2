@@ -5,23 +5,24 @@
 
 namespace Canvas {
 struct DataReaderLayout {
-    enum { Auto = 0, Text = 1, Images = 2, Refresh = 3, Copy = 4, Previous = 5, Next = 6, Thumbnail = 100 };
+    enum { Auto = 0, Text = 1, Images = 2, Media = 3, Refresh = 4, Copy = 5, Previous = 6, Next = 7, Thumbnail = 100 };
     float width, height, top;
     int view, selected, count, thumbnailCount;
-    bool showImages, showText;
+    bool showImages, showText,showMedia;
     explicit DataReaderLayout(const NodeEntity &node) {
         const auto state = Core::Text::DataReaderNodeState::fromNode(node);
         width = node.getBounds().width;
         height = node.getBounds().height;
         top = node.getHeaderHeight() + 8;
-        view = std::clamp(QString::fromStdString(node.getProperty("reader_view", "0")).toInt(), 0, 2);
+        view = std::clamp(QString::fromStdString(node.getProperty("reader_view", "0")).toInt(), 0, 3);
         count = int(state.images.size());
         selected = count ? std::clamp(state.selectedImageIndex, 0, count - 1) : 0;
         thumbnailCount = std::clamp(int((width - 88) / 48), 1, 12);
-        showImages = view == Images || (view == Auto && count > 0);
-        showText = view == Text || (view == Auto && (!state.text.empty() || count == 0));
+        showMedia=view==Media||(view==Auto&&!state.mediaFiles.empty()&&state.images.empty());
+        showImages=view==Images||(view==Auto&&count>0);
+        showText = !showMedia && (view == Text || (view == Auto && (!state.text.empty() || count == 0)));
     }
-    QRectF tab(int i) const { return {12 + i * (width - 24) / 3, top, (width - 24) / 3 - 4, 28}; }
+    QRectF tab(int i) const { return {12 + i * (width - 24) / 4, top, (width - 24) / 4 - 4, 28}; }
     QRectF footer(int i) const { return {12 + i * (width - 20) / 2, height - 42, (width - 28) / 2, 30}; }
     QRectF body() const { return {12, top + 54, width - 24, std::max(36.f, height - 50 - (top + 54))}; }
     QRectF media() const {
@@ -47,7 +48,7 @@ struct DataReaderLayout {
         return {r.left() + 30 + i * 48, r.bottom() - 40, 42, 34};
     }
     int hit(QPointF p) const {
-        for (int i = 0; i < 3; ++i)
+        for (int i = 0; i < 4; ++i)
             if (tab(i).contains(p))
                 return i;
         for (int i = 0; i < 2; ++i)

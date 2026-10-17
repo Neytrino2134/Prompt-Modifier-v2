@@ -8,6 +8,13 @@ namespace UI {
 QString VectorIcons::getSvgTemplate(IconType type) {
     QString body;
     switch (type) {
+    case IconType::MediaPlay:body=R"(<path fill="COLOR" stroke="none" d="M7 3l15 9L7 21z"/>)";break;
+    case IconType::MediaPause:body=R"(<rect x="5" y="3" width="5" height="18" rx="1" fill="COLOR" stroke="none"/><rect x="14" y="3" width="5" height="18" rx="1" fill="COLOR" stroke="none"/>)";break;
+    case IconType::MediaStop:body=R"(<rect x="4" y="4" width="16" height="16" rx="2" fill="COLOR" stroke="none"/>)";break;
+    case IconType::MediaVolume:body=R"(<path d="M3 9h4l5-5v16l-5-5H3zM16 8a6 6 0 0 1 0 8M19 4a11 11 0 0 1 0 16"/>)";break;
+    case IconType::MediaMusic:body=R"(<path d="M9 17V5l11-2v12M9 8l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2" fill="COLOR"/><ellipse cx="17" cy="16" rx="3" ry="2" fill="COLOR"/>)";break;
+    case IconType::MediaPrevious:body=R"(<path d="M5 4v16M20 4L7 12l13 8z"/>)";break;
+    case IconType::MediaNext:body=R"(<path d="M19 4v16M4 4l13 8-13 8z"/>)";break;
     case IconType::PalettePicker:
         body =
             R"(<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 0-4h-1a2 2 0 0 1 0-4h4a5 5 0 0 0 5-5c0-3-4-5-9-5z"/><circle cx="7" cy="9" r="1" fill="COLOR"/><circle cx="11" cy="6.5" r="1" fill="COLOR"/><circle cx="16" cy="8" r="1" fill="COLOR"/><circle cx="6.5" cy="14" r="1" fill="COLOR"/>)";

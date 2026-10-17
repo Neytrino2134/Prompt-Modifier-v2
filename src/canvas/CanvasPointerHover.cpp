@@ -1,4 +1,5 @@
 #include "TextInputLayout.h"
+#include "MediaViewerLayout.h"
 #include "app/Localization.h"
 #include "NoteLayout.h"
 #include "ImageEditorLayout.h"
@@ -237,7 +238,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 setCursor(Canvas::NodeLayout::hitTestTextField(*node,{localX,localY})?Qt::IBeamCursor:Qt::ArrowCursor);
             } else if (hitHeaderBtn != 12) {
                 // Body: Buttons / Links vs Text input
-                if (node->getKind() == Canvas::NodeKind::TextInput) {
+            if (node->getKind() == Canvas::NodeKind::TextInput) {
                     const Canvas::TextInputLayout layout(*node);
                     setCursor(layout.hit(QPointF(localX, localY)) >= 0           ? Qt::PointingHandCursor
                               : layout.field().contains(QPointF(localX, localY)) ? Qt::IBeamCursor
@@ -251,7 +252,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     const bool hasImage =
                         !node->isGenerating() && !path.empty() && QFile::exists(QString::fromStdString(path));
                     setCursor(Canvas::ImageOutputLayout(*node).cursorAt(QPointF(localX, localY), hasImage));
-                } else if(node->getKind()==Canvas::NodeKind::Note) {
+                } else if(node->getKind()==Canvas::NodeKind::MediaViewer){setCursor(Canvas::MediaViewerLayout(*node).hit({localX,localY})>=0?Qt::PointingHandCursor:Qt::ArrowCursor);} else if(node->getKind()==Canvas::NodeKind::Note) {
                     const int c=Canvas::NoteLayout(*node).hit({localX,localY});
                     setCursor(c>=1000&&(c-1000)%10==4?Qt::IBeamCursor:c>=0?Qt::PointingHandCursor:Canvas::NodeLayout::hitTestTextField(*node,{localX,localY})?Qt::IBeamCursor:Qt::ArrowCursor);
                 } else if (node->getKind() == Canvas::NodeKind::DataReader) {
@@ -368,6 +369,13 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
         update();
     }
 
+    if(auto media=std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);media&&!media->isCollapsed()&&!Canvas::NodePresentation::simple()&&hitHeaderBtn<0&&hitResizeId==0&&hitPortNodeId==0&&(media->getKind()==Canvas::NodeKind::MediaViewer||(media->getKind()==Canvas::NodeKind::DataReader&&Canvas::DataReaderLayout(*media).showMedia))) {
+        const auto bounds=media->getBounds();const Canvas::MediaViewerLayout layout(*media);const QPointF point(worldPos.x-bounds.x,worldPos.y-bounds.y);const int c=layout.hit(point);
+        const auto value=std::to_string(c);if(media->getProperty("media_hover","-1")!=value){media->setProperty("media_hover",value);m_imageRenderer->getNodeUiRenderer().invalidateNode(media->getId());update();}
+        setCursor(c>=0?Qt::PointingHandCursor:Qt::ArrowCursor);
+        if(c>=0){const QStringList tips={"Add media files","Clear local playlist","Play / Pause","Previous media","Next media","Stop","Mute / Unmute","Loop playback","Send all files / current file","Fullscreen","Video files","Audio files","Remove current file"};const QString caption=c<tips.size()?tips[c]:c==20?"Seek":c==21?"Volume":"Select media";const auto r=c<13?layout.button(c):c==20?layout.seek():c==21?layout.volume():layout.item(c-100);StyledTooltip::showTooltip(I18n::text(caption),globalAnchor(bounds.x+float(r.center().x()),bounds.y+float(r.top())),TooltipPlacement::Top);}else StyledTooltip::hideCanvasTooltip();
+        m_lastMousePos=event->pos();return;
+    }
     auto textHover = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
     if (textHover && textHover->getHoveredEditorControl() >= 0 && hitHeaderBtn < 0 && hitResizeId == 0) {
         if(textHover->getKind()==Canvas::NodeKind::Note) {

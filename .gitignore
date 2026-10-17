@@ -58,3 +58,4 @@ Desktop.ini
 
 # Local native build tools
 /.build-tools/
+/.deps/

@@ -1,4 +1,5 @@
 #include "debug/IdleCpuProfiler.h"
+#include "services/MediaPlayback.h"
 #include "app/Localization.h"
 #include "app/GlassAppearance.h"
 #include "CanvasWidgetSupport.h"
@@ -30,6 +31,9 @@ CanvasWidget::CanvasWidget(QWidget *parent) : QWidget(parent) {
         emit historyAvailabilityChanged(m_commandHistory.canUndo(), m_commandHistory.canRedo());
     });
     setAcceptDrops(true);
+    auto mediaUpdate=[this]{auto& player=Services::MediaPlayback::instance();const auto prefix=m_documentId+":";if(!player.owner().startsWith(prefix))return;const auto id=player.owner().mid(prefix.size()).toULongLong();auto active=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(id));if(!active){if(!player.files().isEmpty())player.load(player.owner(),{});return;}for(const auto& [nid,entity]:m_scene.getAllEntities())if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);node&&(node->getKind()==Canvas::NodeKind::MediaViewer||node->getKind()==Canvas::NodeKind::DataReader)){const auto flag=nid==id?"1":"0";if(node->getProperty("media_active","0")!=flag){node->setProperty("media_active",flag);m_imageRenderer->getNodeUiRenderer().invalidateNode(nid);}}const auto index=std::to_string(player.index());if(active->getProperty("media_index","0")!=index){active->setProperty("media_index",index);m_readerProjectionDirty=true;}m_imageRenderer->getNodeUiRenderer().invalidateNode(id);update();};
+    connect(&Services::MediaPlayback::instance(),&Services::MediaPlayback::changed,this,mediaUpdate);
+    connect(&Services::MediaPlayback::instance(),&Services::MediaPlayback::frameReady,this,mediaUpdate);
     m_wireStyle=std::clamp(QSettings("PromptModifier2","PromptModifierApp").value("interface/wire_style",1).toInt(),0,2);
     m_orthogonalWires=m_wireStyle==1;
     setMouseTracking(true);
@@ -248,7 +252,7 @@ void CanvasWidget::onRenderTick() {
     m_imageLoader.processReadyImages(m_textureManager.get(), &m_scene);
 
     if(m_readerProjectionDirty) {
-        m_readerProjectionDirty=false;refreshDataReaders();refreshImageOutputInputs();
+        m_readerProjectionDirty=false;refreshMediaViewers();refreshDataReaders();refreshImageOutputInputs();
         for(const auto& [id,entity]:m_scene.getAllEntities())if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);node&&node->getKind()==Canvas::NodeKind::ImageEditor)syncEditorImages(node);
     }
 

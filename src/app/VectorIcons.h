@@ -88,7 +88,8 @@ enum class IconType {
     Undo,
     Redo,
     GenerationBolt,
-    TerminalConsole
+    TerminalConsole,
+    MediaPlay,MediaPause,MediaStop,MediaVolume,MediaMusic,MediaPrevious,MediaNext
 };
 
 class VectorIcons {

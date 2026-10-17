@@ -17,7 +17,7 @@ void CanvasWidget::refreshDataReaders() {
         const auto previous = Core::Text::DataReaderNodeState::fromNode(*node);
         auto state = connected ? Services::DataReaderPayload::connected(m_scene, id)
                                : Core::Text::DataReaderNodeState{};
-        if (state.text != previous.text || state.images != previous.images) {
+        if (state.text != previous.text || state.images != previous.images || state.mediaFiles != previous.mediaFiles) {
             if(m_textController.isActive()&&m_textController.getActiveNodeId()==id)
                 m_textController.cancelEditing();
             state.selectedImageIndex = state.images.empty() ? 0
@@ -37,9 +37,10 @@ void CanvasWidget::handleDataReaderMousePress(const std::shared_ptr<Canvas::Node
     const QPointF point(x, y);
     const int control = layout.hit(point);
     auto state = Core::Text::DataReaderNodeState::fromNode(*node);
-    if (control >= 0 && control <= 2) {
+    if(layout.showMedia&&!(control>=0&&control<=3)){handleMediaViewerMousePress(node,x,y);return;}
+    if (control >= 0 && control <= 3) {
         finishInNodeTextEdit();
-        node->setProperty("reader_view", std::to_string(control));
+        node->setProperty("reader_view", std::to_string(control));m_readerProjectionDirty=true;
     } else if (control == layout.Refresh) {
         triggerDataReaderRun(node);
         return;
@@ -80,7 +81,7 @@ void CanvasWidget::triggerDataReaderRun(const std::shared_ptr<Canvas::NodeEntity
         const auto path = QString::fromStdString(node->getProperty("file_path", ""));
         if (!path.isEmpty()) {
             Core::Text::DataReaderNodeState state;
-            if (QImageReader(path).canRead())
+            if(Services::MediaFiles::supported(path)){state.mediaFiles={path.toStdString()};state.mediaUrl=path.toStdString();}else if (QImageReader(path).canRead())
                 state.images = {path.toStdString()};
             else {
                 QFile file(path);

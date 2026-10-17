@@ -1,6 +1,7 @@
 #pragma once
 #include "../assets/AssetStore.h"
 #include <QJsonObject>
+#include <QJsonArray>
 #include <QStringList>
 #include <QVector>
 #include <variant>
@@ -20,6 +21,7 @@ public:
         PortValue value;Images images;for(const auto& path:paths)images.push_back({{},path,{},{},0});value.m_value=images;return value;
     }
     static PortValue assets(const Images& images){PortValue value;value.m_value=images;return value;}
+    static PortValue media(const QStringList& paths,const QString& type={}){return typed(QJsonObject{{"media",QJsonArray::fromStringList(paths)},{"mediaType",type}});}
     QString text() const {const auto* text=std::get_if<QString>(&m_value);return text?*text:QString();}
     bool isImages() const {return std::holds_alternative<Images>(m_value);}
     QStringList imagePaths() const {
