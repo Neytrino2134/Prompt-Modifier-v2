@@ -286,6 +286,7 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
                 update();
             }
             n->setProperty("input_drag_path", paths[i]);
+            n->setProperty("input_drag_bank","source");
             m_dragImageCandidateNodeId = n->getId();
             m_dragImageStartPos = event->pos();
         }
@@ -296,6 +297,7 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
         int i = l.resultIndex(l.resultOffset + c - L::ResultBase);
         if (i >= 0 && i < int(paths.size())) {
             n->setProperty("input_drag_path", paths[i]);
+            n->setProperty("input_drag_bank","result");
             m_dragImageCandidateNodeId = n->getId();
             m_dragImageStartPos = event->pos();
         }

@@ -17,6 +17,7 @@
 #include <QMouseEvent>
 #include <QWheelEvent>
 #include <QKeyEvent>
+#include <QPointer>
 
 namespace UI {
 
@@ -38,6 +39,7 @@ protected:
     void closeEvent(QCloseEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void changeEvent(QEvent* event) override;
+    bool eventFilter(QObject* object,QEvent* event) override;
 
 private slots:
     void onZoomChanged(int val);
@@ -54,6 +56,8 @@ private:
     void saveWindowGeometry();
     void updateMaximizeIcon();
     void loadCurrentSource();
+    void toggleMini();
+    void restoreFromMini();
 
     QString m_imagePath;
     QImage m_sourceImage;
@@ -64,6 +68,11 @@ private:
     QPushButton* m_maxBtn{nullptr};
     bool m_isDraggingHeader{false};
     QPoint m_dragPosition;
+    QPointer<QWidget> m_miniHost;
+    QRect m_restoreGeometry;
+    bool m_mini{false},m_miniMoved{false};
+    QWidget* m_toolbar{nullptr};
+    QWidget* m_bottomBar{nullptr};
 
     ImageViewerCanvas* m_canvas{nullptr};
 

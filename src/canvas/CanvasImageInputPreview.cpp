@@ -15,6 +15,7 @@ bool CanvasWidget::handleImageInputPreviewPress(const std::shared_ptr<Canvas::No
     if (node->getImageInputMode() == 0) {
         if (preview.image.contains(point)) {
             node->setProperty("input_drag_path", node->getImagePathA());
+            node->setProperty("input_drag_bank","source");
             m_dragImageCandidateNodeId = node->getId();
             m_dragImageStartPos = event->pos();
         }

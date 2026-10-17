@@ -34,6 +34,8 @@ ImageViewerModal::ImageViewerModal(const QStringList& imageSources, int initialI
     setWindowFlags(Qt::Window | Qt::FramelessWindowHint | Qt::WindowMinMaxButtonsHint);
     setAttribute(Qt::WA_DeleteOnClose, true);
     setModal(false);
+    m_miniHost=parent;
+    if(parent)parent->installEventFilter(this);
     setSizeGripEnabled(true);
     resize(1260, 840);
     setMinimumSize(640, 480);
@@ -74,6 +76,12 @@ ImageViewerModal::ImageViewerModal(const QStringList& imageSources, int initialI
     }
     setupUi();
     Design::applyDialog(this);
+    new HeaderAppearance::Observer(this,[this] {
+        const int size=HeaderAppearance::size();
+        m_headerBar->setFixedHeight(size+16);
+        for(auto* button:m_headerBar->findChildren<QPushButton*>())HeaderAppearance::button(button);
+        m_dimBadge->setFixedHeight(size);m_sizeBadge->setFixedHeight(size);
+    });
     new DialogOutline(this);
     const auto geometry = QSettings().value("image_viewer/window_geometry").toByteArray();
     if (!geometry.isEmpty()) restoreGeometry(geometry);
@@ -125,18 +133,21 @@ void ImageViewerModal::setupUi() {
     m_titleLabel->setStyleSheet("color:#e2ecfa;font-size:14px;font-weight:600;");
     // Right Window Controls (Minimize, Maximize, Close)
     auto* minBtn = new QPushButton("—", m_headerBar);
+    minBtn->setToolTip("Minimize");
     minBtn->setFixedSize(28, 24);
     minBtn->setStyleSheet("QPushButton { background: transparent; color: #94a3b8; border: none; font-size: 11px; } QPushButton:hover { background: #1e293b; color: #ffffff; }");
-    connect(minBtn, &QPushButton::clicked, this, &QWidget::showMinimized);
+    connect(minBtn, &QPushButton::clicked, this, &ImageViewerModal::toggleMini);
     headerLayout->addWidget(minBtn);
 
     m_maxBtn = new QPushButton("🗖", m_headerBar);
+    m_maxBtn->setToolTip("Maximize / Restore");
     m_maxBtn->setFixedSize(28, 24);
     m_maxBtn->setStyleSheet("QPushButton { background: transparent; color: #94a3b8; border: none; font-size: 11px; } QPushButton:hover { background: #1e293b; color: #ffffff; }");
     connect(m_maxBtn, &QPushButton::clicked, this, &ImageViewerModal::onToggleMaximize);
     headerLayout->addWidget(m_maxBtn);
 
     auto* closeBtn = new QPushButton("✕", m_headerBar);
+    closeBtn->setToolTip("Close");
     closeBtn->setFixedSize(28, 24);
     closeBtn->setStyleSheet("QPushButton { background: transparent; color: #94a3b8; border: none; font-size: 12px; } QPushButton:hover { background: #f43f5e; color: #ffffff; }");
     connect(closeBtn, &QPushButton::clicked, this, &QWidget::close);
@@ -148,6 +159,7 @@ void ImageViewerModal::setupUi() {
     mainLayout->addWidget(m_headerBar);
 
     auto* toolbar = new QWidget(this);
+    m_toolbar=toolbar;
     auto* tools = new QHBoxLayout(toolbar);
     tools->setContentsMargins(8, 6, 8, 6);
     tools->setSpacing(5);
@@ -259,6 +271,7 @@ void ImageViewerModal::setupUi() {
 
     // 3. Bottom Status Bar (Info & Shortcut Tips)
     auto* bottomBar = new QWidget(this);
+    m_bottomBar=bottomBar;
     bottomBar->setMinimumHeight(42);
     bottomBar->setStyleSheet("background-color: #0d1320; border-top: 1px solid #1e293b; border-bottom-left-radius: 9px; border-bottom-right-radius: 9px;");
     auto* bottomLayout = new QVBoxLayout(bottomBar);
@@ -282,6 +295,7 @@ void ImageViewerModal::onZoomChanged(int val) { m_canvas->zoomFromImageCenter(va
 void ImageViewerModal::onResetZoom() { m_canvas->zoomFromImageCenter(1.0); }
 void ImageViewerModal::onFitToWindow() { m_canvas->fit(); }
 void ImageViewerModal::saveWindowGeometry() {
+    if(m_mini)return;
     QSettings().setValue("image_viewer/window_geometry", saveGeometry());
 }
 void ImageViewerModal::closeEvent(QCloseEvent* event) {
@@ -293,17 +307,51 @@ void ImageViewerModal::showEvent(QShowEvent* event) {
 }
 
 void ImageViewerModal::onToggleMaximize() {
-    if (isMaximized()) {
+    if(m_mini)restoreFromMini();
+    if (isFullScreen() || isMaximized()) {
         showNormal();
     } else {
-        showMaximized();
+        showFullScreen();
     }
     updateMaximizeIcon();
 }
 
+void ImageViewerModal::toggleMini() {
+    if(m_mini){restoreFromMini();return;}
+    if(!m_miniHost)return;
+    m_restoreGeometry=(isFullScreen()||isMaximized())?normalGeometry():geometry();
+    showNormal();hide();
+    m_mini=true;m_miniMoved=false;
+    setWindowModality(Qt::NonModal);
+    setParent(m_miniHost,Qt::Widget);
+    setMinimumSize(320,220);
+    m_toolbar->hide();m_bottomBar->hide();m_dimBadge->hide();m_sizeBadge->hide();
+    resize(std::min(480,m_miniHost->width()),std::min(340,m_miniHost->height()));
+    move(std::max(0,m_miniHost->width()-width()-16),std::max(0,m_miniHost->height()-height()-16));
+    show();raise();layout()->activate();m_canvas->fit();
+}
+
+void ImageViewerModal::restoreFromMini() {
+    if(!m_mini)return;
+    hide();m_mini=false;
+    setParent(m_miniHost,Qt::Window|Qt::FramelessWindowHint|Qt::WindowMinMaxButtonsHint);
+    setMinimumSize(640,480);
+    m_toolbar->show();m_bottomBar->show();m_dimBadge->show();m_sizeBadge->show();
+    setGeometry(m_restoreGeometry);show();raise();layout()->activate();m_canvas->fit();
+}
+
+bool ImageViewerModal::eventFilter(QObject* object,QEvent* event) {
+    if(object==m_miniHost && event->type()==QEvent::Resize && m_mini) {
+        const int right=std::max(0,m_miniHost->width()-width()-16),bottom=std::max(0,m_miniHost->height()-height()-16);
+        move(m_miniMoved?QPoint(std::clamp(x(),0,right),std::clamp(y(),0,bottom)):QPoint(right,bottom));
+        raise();
+    }
+    return QDialog::eventFilter(object,event);
+}
+
 void ImageViewerModal::updateMaximizeIcon() {
     if (m_maxBtn) {
-        m_maxBtn->setIcon(VectorIcons::get(isMaximized()?IconType::WinRestore:IconType::WinMaximize,24));
+        m_maxBtn->setIcon(VectorIcons::get((isFullScreen()||isMaximized())?IconType::WinRestore:IconType::WinMaximize,HeaderAppearance::iconSize()));
     }
 }
 
@@ -317,14 +365,18 @@ void ImageViewerModal::changeEvent(QEvent* event) {
 void ImageViewerModal::mousePressEvent(QMouseEvent* event) {
     if (event->button()==Qt::LeftButton && m_headerBar->geometry().contains(event->pos())) {
         m_isDraggingHeader=true;
-        m_dragPosition=event->globalPosition().toPoint()-frameGeometry().topLeft();
+        m_dragPosition=event->globalPosition().toPoint()-mapToGlobal(QPoint());
         event->accept(); return;
     }
     QDialog::mousePressEvent(event);
 }
 void ImageViewerModal::mouseMoveEvent(QMouseEvent* event) {
     if (m_isDraggingHeader && (event->buttons() & Qt::LeftButton)) {
-        if (!isMaximized()) move(event->globalPosition().toPoint()-m_dragPosition);
+        if (!isMaximized()&&!isFullScreen()) {
+            const auto target=event->globalPosition().toPoint()-m_dragPosition;
+            move(m_mini&&parentWidget()?parentWidget()->mapFromGlobal(target):target);
+            if(m_mini)m_miniMoved=true;
+        }
         event->accept(); return;
     }
     QDialog::mouseMoveEvent(event);
