@@ -1900,3 +1900,10 @@ Selected: %1 / %2	Выбрано: %1 / %2
 Prompt added to library: Clipboard hub	Промпт добавлен в библиотеку: Clipboard hub
 Menu	Меню
 Provider	Провайдер
+Image drag and drop	Перетаскивание изображений
+Choose how images are added to empty canvas space.	Выберите способ добавления изображений на свободный холст.
+Menu after dropping with Shift	Меню после сброса с Shift
+Hold Shift when releasing images over empty canvas space to choose the new node type. Dropping onto an existing node keeps its usual behavior.	Удерживайте Shift при отпускании изображений над свободным холстом для выбора типа новой ноды. Сброс на существующую ноду работает как обычно.
+Drop menu	Меню переноса
+Create node from image	Создать ноду из изображения
+Note — References	Заметка — Референсы

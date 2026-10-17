@@ -69,6 +69,7 @@ class CanvasWidget : public QWidget {
 
     void alignSelectedNodes(NodeAlignMode mode);
     void importImageFiles(const QStringList &filePaths, const Canvas::Point2D &centerWorldPos);
+    void showImageDropMenu(const QStringList& files,const Canvas::Point2D& position);
     void copySelectionToClipboard();
     void pasteFromClipboard(const std::optional<Canvas::Point2D> &targetPos = std::nullopt);
     void duplicateSelected();

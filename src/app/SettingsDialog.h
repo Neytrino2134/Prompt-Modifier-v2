@@ -78,6 +78,7 @@ private:
     QComboBox* m_nodeFrameRadiusCombo{nullptr};
     QComboBox* m_cursorSkinCombo{nullptr};
     QComboBox* m_wireStyleCombo{nullptr};
+    QComboBox* m_imageDropMenuCombo{nullptr};
     QCheckBox* m_hoverHighlightCheck{nullptr};
     QComboBox* m_fontFamilyCombo{nullptr};
     QComboBox* m_fontSizeCombo{nullptr};
