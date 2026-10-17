@@ -423,7 +423,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 else if(control>=60&&control<=69){const QStringList labels={"Add input images","Editor settings","Clear input images","Switch Input A / B","Scroll input images","Scroll output images","Clear outputs","Range start","Range end","Apply range"};caption=labels[control-60];}
                 else if(control>=70&&control<=72){const QStringList labels={"Auto-insert into node","Generation status","Download images"};caption=labels[control-70];}
                 else if(control>=80&&control<=85){const QStringList labels={"Select all","Deselect all","Invert selection"};caption=labels[(control-80)%3];}
-                else if(control>=100)caption=control<120?"Input image: select or drag":"Output frame: select or drag";
+                else if(control>=1000)caption=control<2000?"Input image: select or drag":"Output frame: select or drag";
                 if(!caption.isEmpty()) {
                     const Canvas::ImageEditorLayout layout(*textHover);const auto bounds=textHover->getBounds();
                     const auto rect=control>=70&&control<=72?Canvas::NodeHeaderLayout(bounds.width).statusPill(control-70):layout.hoverRect(control);

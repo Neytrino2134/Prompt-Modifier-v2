@@ -5,20 +5,21 @@ namespace Rendering::Nodes {
 void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
     auto &p = state.p;
     const auto &node = state.node;
+    const auto &layout = state.layout;
     const float rightX = state.rightX;
     const float rightW = state.rightW;
     const float toolY = state.contentY + 26.0f + 6.0f, toolH = 28.0f, botCtrlY = state.layout.controlsY;
     const auto &outImgs = state.node.getEditorOutputImages();
     const int totalFrames=Canvas::EditorCanvasPaging::outputCount(node);
     // 4. Output Cards Grid (Between Toolbar and Bottom Controls)
-    float outGridY = toolY + toolH + 6.0f;
+    float outGridY = float(layout.outputCard(0).y());
     float outGridH = botCtrlY - outGridY - 6.0f;
 
-    int outCols = 6;
-    int outRows = 2;
-    float outGap = 6.0f;
-    float cardW = (rightW - (outCols - 1) * outGap) / static_cast<float>(outCols);
-    float cardH = (outGridH - (outRows - 1) * outGap) / static_cast<float>(outRows);
+    int outCols = layout.galleryColumns(true);
+    int outRows = layout.galleryRows(true);
+    float outGap = layout.galleryGap();
+    float cardW = float(layout.outputCard(0).width());
+    float cardH = float(layout.outputCard(0).height());
 
     int selOutIdx = node.getEditorSelectedOutputIndex();
 
@@ -28,7 +29,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
             if (cardIdx >= totalFrames)
                 continue;
 
-            float cx = rightX + c * (cardW + outGap);
+            float cx = float(layout.outputCard(0).x()) + c * (cardW + outGap);
             float cy = outGridY + r * (cardH + outGap);
             QRectF cardRect(cx, cy, cardW, cardH);
 

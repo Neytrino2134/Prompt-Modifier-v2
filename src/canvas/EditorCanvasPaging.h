@@ -24,10 +24,11 @@ struct EditorCanvasPaging {
     static int outputCount(const NodeEntity& n) { return n.isSequenceMode()?int(selectedSources(n).size()):std::clamp(std::max(1,int(n.getEditorOutputImages().size())),1,limit); }
     static int pages(int count) { return std::max(1,(count+capacity-1)/capacity); }
     static std::string key(const NodeEntity& n,bool output) { return output?"editor_output_page":(sourceB(n)?"editor_input_page_b":"editor_input_page_a"); }
-    static int columns(bool output){return output?6:4;}
-    static int pageCount(const NodeEntity& n,bool output) {const int count=output?outputCount(n):std::min(limit,inputCount(n)+1);return 1+std::max(0,(count-capacity+columns(output)-1)/columns(output));}
+    static int columns(const NodeEntity& n,bool output){return ImageEditorLayout(n).galleryColumns(output);}
+    static int visibleCapacity(const NodeEntity& n,bool output){return ImageEditorLayout(n).galleryCapacity(output);}
+    static int pageCount(const NodeEntity& n,bool output) {const int count=output?outputCount(n):std::min(limit,inputCount(n)+1),cols=columns(n,output);return 1+std::max(0,(count-visibleCapacity(n,output)+cols-1)/cols);}
     static int page(const NodeEntity& n,bool output) { return std::clamp(QString::fromStdString(n.getProperty(key(n,output),"0")).toInt(),0,pageCount(n,output)-1); }
-    static int index(const NodeEntity& n,bool output,int cell) { return page(n,output)*columns(output)+cell; }
+    static int index(const NodeEntity& n,bool output,int cell) { return page(n,output)*columns(n,output)+cell; }
     static void turn(NodeEntity& n,bool output,int delta) { n.setProperty(key(n,output),std::to_string(std::clamp(page(n,output)+delta,0,pageCount(n,output)-1))); }
     static QRectF bank(double y, double left=10) { return {left+8,y,96,26}; }
     static QRectF previous(double x,double y) { return {x,y,22,26}; }
@@ -35,7 +36,7 @@ struct EditorCanvasPaging {
     static QRectF label(double x,double y) { return {x+22,y,69,26}; }
     static int inputCell(const NodeEntity& n,const QPointF& local) {
         const ImageEditorLayout layout(n);
-        for(int cell=0;cell<capacity;++cell)if(layout.inputCard(cell).contains(local)){const int result=index(n,false,cell);return result<limit?result:-1;}
+        for(int cell=0;cell<layout.galleryCapacity(false);++cell)if(layout.inputCard(cell).contains(local)){const int result=index(n,false,cell);return result<limit?result:-1;}
         return -1;
     }
 };

@@ -12,7 +12,7 @@ struct ImageEditorLayout {
     inline static const QStringList quickResolutions={"512px","1K","2K","4K"};
     explicit ImageEditorLayout(const NodeEntity& node) {
         sourceBankB=node.getProperty("editor_source_bank","A")=="B";
-        leftW=std::clamp(node.getBounds().width*.36f,300.f,380.f);rightX=leftX+leftW+16;rightW=node.getBounds().width-rightX-24;
+        leftW=std::clamp(node.getBounds().width*.36f,300.f,560.f);rightX=leftX+leftW+16;rightW=node.getBounds().width-rightX-24;
         contentY=node.getHeaderHeight()+12;contentH=node.getBounds().height-contentY-40;
         sequenceH=node.isSequenceMode()?148:64;
         promptBarH=38.f;
@@ -42,9 +42,20 @@ struct ImageEditorLayout {
     QRectF inputViewport()const{return {leftX,contentY+64,leftW,std::max(48.f,batchY-contentY-72)};}
     QRectF selectionButton(bool output,int index)const{return {output?rightX+rightW-122+index*30:leftX+index*30,output?contentY:contentY+32,26,26};}
     QRectF clearOutputs()const{return {rightX+rightW-30,contentY,30,26};}
-    QRectF inputCard(int cell)const{const auto r=inputViewport().adjusted(6,6,-6,-6);return {r.x()+cell%4*((r.width()+4)/4),r.y()+cell/4*((r.height()+4)/3),(r.width()-12)/4,(r.height()-8)/3};}
+    QRectF inputCard(int cell)const{return galleryCard(false,cell);}
     QRectF outputViewport()const{return {rightX,contentY+66,rightW,std::max(64.f,controlsY-contentY-72)};}
-    QRectF outputCard(int cell)const{const auto r=outputViewport();return {r.x()+cell%6*((r.width()+6)/6),r.y()+cell/6*((r.height()+6)/2),(r.width()-30)/6,(r.height()-6)/2};}
+    QRectF outputCard(int cell)const{return galleryCard(true,cell);}
+    static constexpr float galleryGap(){return 6.f;}
+    QRectF galleryRect(bool output)const{return (output?outputViewport():inputViewport()).adjusted(6,6,-6,-6);}
+    int galleryColumns(bool output)const{const auto r=galleryRect(output);return std::clamp(int((r.width()+galleryGap())/((output?112.f:96.f)+galleryGap())),1,12);}
+    float galleryCardSize(bool output)const{const auto r=galleryRect(output);const int cols=galleryColumns(output);return std::max(24.f,std::min(float((r.width()-(cols-1)*galleryGap())/cols),float(r.height())));}
+    int galleryRows(bool output)const{return std::clamp(int((galleryRect(output).height()+galleryGap())/(galleryCardSize(output)+galleryGap())),1,64);}
+    int galleryCapacity(bool output)const{return std::min(64,galleryRows(output)*galleryColumns(output));}
+    QRectF galleryCard(bool output,int cell)const {
+        const auto r=galleryRect(output);const int cols=galleryColumns(output);const float edge=galleryCardSize(output),pitch=edge+galleryGap();
+        const qreal left=r.left()+(r.width()-(edge*cols+galleryGap()*(cols-1)))*.5;
+        return {left+(cell%cols)*pitch,r.top()+(cell/cols)*pitch,edge,edge};
+    }
     QRectF inputHeaderAction(int i)const{return {leftX+leftW-64+i*22.f,contentY,18,26};}
     QRectF control(int id) const {
         switch(id){
@@ -81,8 +92,8 @@ struct ImageEditorLayout {
         if(id==68)return {rightX+70,contentY+35,44,22};
         if(id==69)return {rightX+118,contentY+35,22,22};
         if(id>=80&&id<=85)return selectionButton(id>=83,(id-80)%3);
-        if(id>=100&&id<112)return inputCard(id-100);
-        if(id>=120&&id<132)return outputCard(id-120);
+        if(id>=1000&&id<1064)return inputCard(id-1000);
+        if(id>=2000&&id<2064)return outputCard(id-2000);
         return control(id);
     }
     int hoverAt(QPointF position,bool sequenceEnabled) const {
@@ -96,7 +107,8 @@ struct ImageEditorLayout {
         if(QRectF(rightX+6,contentY+35,44,22).contains(position))return 67;
         if(QRectF(rightX+70,contentY+35,44,22).contains(position))return 68;
         if(QRectF(rightX+118,contentY+35,22,22).contains(position))return 69;
-        for(int i=0;i<12;++i){if(inputCard(i).contains(position))return 100+i;if(outputCard(i).contains(position))return 120+i;}
+        for(int i=0;i<galleryCapacity(false);++i)if(inputCard(i).contains(position))return 1000+i;
+        for(int i=0;i<galleryCapacity(true);++i)if(outputCard(i).contains(position))return 2000+i;
         return -1;
     }
     int controlAt(QPointF position,bool sequenceEnabled) const {

@@ -138,22 +138,22 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
         const float botCtrlY = layout.controlsY;
 
         // (D) Output Cards Grid (6x2)
-        float outGridY = toolY + toolH + 6.0f;
+        float outGridY = float(layout.outputCard(0).y());
         float outGridH = botCtrlY - outGridY - 6.0f;
-        int outCols = 6;
-        int outRows = 2;
-        float outGap = 6.0f;
-        float cardW = (rightW - (outCols - 1) * outGap) / static_cast<float>(outCols);
-        float cardH = (outGridH - (outRows - 1) * outGap) / static_cast<float>(outRows);
+        int outCols = layout.galleryColumns(true);
+        int outRows = layout.galleryRows(true);
+        float outGap = layout.galleryGap();
+        float cardW = float(layout.outputCard(0).width());
+        float cardH = float(layout.outputCard(0).height());
         int totalFrames = Canvas::EditorCanvasPaging::outputCount(*hitNode);
 
         if (localY >= outGridY && localY <= outGridY + outGridH) {
-            int c = std::clamp(static_cast<int>((localX - rightX) / (cardW + outGap)), 0, outCols - 1);
+            int c = std::clamp(static_cast<int>((localX - float(layout.outputCard(0).x())) / (cardW + outGap)), 0, outCols - 1);
             int r = std::clamp(static_cast<int>((localY - outGridY) / (cardH + outGap)), 0, outRows - 1);
             int cardIdx = Canvas::EditorCanvasPaging::index(*hitNode, true, r * outCols + c);
-            if (!layout.outputCard(r*6+c).contains(QPointF(localX,localY)))return true;
+            if (!layout.outputCard(r*outCols+c).contains(QPointF(localX,localY)))return true;
             if (cardIdx < totalFrames) {
-                float cx = rightX + c * (cardW + outGap);
+                float cx = float(layout.outputCard(0).x()) + c * (cardW + outGap);
                 float cy = outGridY + r * (cardH + outGap);
 
                 // Checkbox click top-left (18x18)

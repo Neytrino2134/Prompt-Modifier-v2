@@ -9,7 +9,7 @@ inline float fieldPointSize=9.5f;
 inline bool adaptiveFields=false;
 inline bool adaptiveTitles=true;
 inline unsigned revision=1;
-inline bool simple(){return zoom<.66f;}
+inline bool simple(){return zoom<.30f;}
 inline float compensation(){return 1.f/std::clamp(zoom,.05f,1.f);}
 // Share discrete layout steps between painting, hit testing and the texture cache.
 // Tiny wheel/trackpad changes only transform cached cards on the GPU.

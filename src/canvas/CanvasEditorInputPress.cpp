@@ -90,9 +90,9 @@ bool CanvasWidget::handleEditorInputPress(const std::shared_ptr<Canvas::NodeEnti
 
         // (B) Input Grid (4x3 slots)
         float inGridY = float(layout.inputCard(0).y());
-        int inCols = 4;
-        int inRows = 3;
-        float slotGap = 4.0f;
+        int inCols = layout.galleryColumns(false);
+        int inRows = layout.galleryRows(false);
+        float slotGap = layout.galleryGap();
         float slotW = float(layout.inputCard(0).width());
         float slotH = float(layout.inputCard(0).height());
         float inGridH = inRows * slotH + (inRows - 1) * slotGap;

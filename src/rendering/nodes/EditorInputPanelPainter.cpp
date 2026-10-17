@@ -42,9 +42,9 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
 
     // 2. Input Thumbnails Grid (4 columns x 3 rows = 12 slots)
     float inGridY = float(layout.inputCard(0).y()); state.panel(layout.inputViewport());
-    int inCols = 4;
-    int inRows = 3;
-    float slotGap = 4.0f;
+    int inCols = layout.galleryColumns(false);
+    int inRows = layout.galleryRows(false);
+    float slotGap = layout.galleryGap();
     float slotW = float(layout.inputCard(0).width());
     float slotH = float(layout.inputCard(0).height());
 
@@ -74,11 +74,11 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
         p.setPen(UI::Theme::color(100, 116, 139));
         p.drawText(QRectF(sx, sy + slotH * 0.45f, slotW, slotH * 0.45f), Qt::AlignCenter, UI::I18n::text("Drop or Click"));
     } else {
-        int pageOffset = Canvas::EditorCanvasPaging::page(node, false) * (inCols * inRows);
+        // Scrolling advances one row in the responsive grid.
         for (int r = 0; r < inRows; ++r) {
             for (int c = 0; c < inCols; ++c) {
                 int localCell = r * inCols + c;
-                int slotIdx = pageOffset + localCell;
+                int slotIdx = Canvas::EditorCanvasPaging::index(node, false, localCell);
                 if (slotIdx > totalImages || slotIdx >= Canvas::EditorCanvasPaging::limit)
                     continue;
 
