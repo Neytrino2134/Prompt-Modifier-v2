@@ -68,8 +68,16 @@ bool CanvasWidget::updateMediaDragGesture(QMouseEvent *event, const Canvas::Poin
             if (candNode) {
                 std::string imgPath = !candNode->getOutputImagePath().empty() ? candNode->getOutputImagePath()
                                                                               : candNode->getImagePathA();
-                if (candNode->getKind()==Canvas::NodeKind::ImageInput)
+                if (candNode->getKind()==Canvas::NodeKind::ImageInput) {
                     imgPath=candNode->getProperty("input_drag_path",candNode->getImagePathA());
+                    const auto& sources=candNode->getBatchFiles();
+                    const auto source=std::find(sources.begin(),sources.end(),imgPath);
+                    if(source!=sources.end()||imgPath==candNode->getImagePathA()) {
+                        const int index=source==sources.end()?0:int(source-sources.begin());
+                        const auto root=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/input-assets";
+                        imgPath=Services::ImageInputService::namedFile(*candNode,QString::fromStdString(imgPath),root,index+1).toStdString();
+                    }
+                }
                 if (candNode->getKind() == Canvas::NodeKind::ImageEditor) {
                     const auto bank = candNode->getProperty("editor_drag_source", "output");
                     const auto &images = bank == "output" ? candNode->getEditorOutputImages()

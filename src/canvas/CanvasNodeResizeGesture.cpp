@@ -29,8 +29,8 @@ bool CanvasWidget::updateNodeResizeCropGesture(QMouseEvent *event, const Canvas:
                 minH = 700.0f;
             }
             if (node->getKind() == Canvas::NodeKind::ImageInput) {
-                minW = 600.0f;
-                minH = 860.0f;
+                minW = 640.0f;
+                minH = 960.0f;
             }
             if(node->getKind()==Canvas::NodeKind::DataReader) {minW=360.f;minH=420.f;}
             float newW = std::max(minW, m_resizeInitialBounds.width + dx);

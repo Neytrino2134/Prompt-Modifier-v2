@@ -7,6 +7,9 @@
 #include <array>
 #include <algorithm>
 #include <cstdlib>
+#include <QJsonDocument>
+#include <QJsonArray>
+#include <QJsonObject>
 
 namespace Canvas {
 // Geometry is shared by painting, pointer hit testing and preview gestures.
@@ -17,6 +20,8 @@ struct ImageInputLayout {
     float minimumSourceY, lowerSectionHeight, minLowerSectionHeight, maxLowerSectionHeight;
     int mode, effectiveMode;
     int sourceCount, resultCount, sourceOffset, resultOffset;
+    std::vector<int> resultSlots;
+    std::vector<std::pair<int,int>> resultHeaders;
     static constexpr float defaultLowerHeight = 530.f;
     enum ControlId {
         TabSingle = 0,
@@ -99,7 +104,7 @@ struct ImageInputLayout {
         const auto savedLowerHeight =
             std::strtof(node.getProperty("input_lower_height", "0").c_str(), nullptr);
         lowerSectionHeight = std::clamp(
-            savedLowerHeight > 0 ? savedLowerHeight : defaultLowerHeight,
+            savedLowerHeight > 0 ? savedLowerHeight : nodeH * .5f - 16,
             minLowerSectionHeight, maxLowerSectionHeight);
         // The lower section has one shared persisted height. Node resizing is absorbed by the preview.
         settingsY = nodeH - 16 - lowerSectionHeight;
@@ -117,6 +122,18 @@ struct ImageInputLayout {
         if (!sourceCount && !node.getImagePathA().empty())
             sourceCount = 1;
         resultCount = int(node.getGeneratedSlicePaths().size());
+        if(mode==4 && resultCount>0) {
+            const auto groups=QJsonDocument::fromJson(QByteArray::fromStdString(node.getProperty("input_result_groups","[]"))).array();
+            for(const auto& value:groups) {
+                const auto group=value.toObject();
+                const int start=group["start"].toInt(),count=group["count"].toInt();
+                if(count<=0||start<0||start+count>resultCount)continue;
+                while(resultSlots.size()%columns(true))resultSlots.push_back(-1);
+                resultHeaders.push_back({int(resultSlots.size()),group["source"].toInt()});
+                for(int i=0;i<count;++i)resultSlots.push_back(start+i);
+            }
+            if(!resultSlots.empty())resultCount=int(resultSlots.size());
+        }
         sourceOffset = firstIndex(false, std::atoi(node.getProperty("input_page", "0").c_str()));
         resultOffset = firstIndex(true, std::atoi(node.getProperty("input_result_page", "0").c_str()));
     }
@@ -223,6 +240,17 @@ struct ImageInputLayout {
     }
     QRectF sourceThumb(int i) const { return gridThumb(i, false); }
     QRectF resultThumb(int i) const { return gridThumb(i, true); }
+    int resultIndex(int slot) const {
+        return resultSlots.empty()?slot:slot>=0&&slot<int(resultSlots.size())?resultSlots[slot]:-1;
+    }
+    bool resultFirstRow(int slot) const {
+        for(const auto& header:resultHeaders)if(slot>=header.first&&slot<header.first+columns(true))return true;
+        return false;
+    }
+    QRectF resultImageThumb(int visible) const {
+        const auto rect=resultThumb(visible);
+        return resultFirstRow(resultOffset+visible)?rect.adjusted(0,22,0,0):rect;
+    }
     QRectF scrollArrow(bool result, bool next) const {
         const auto r = result ? resultPanel() : sourcePanel();
         return {r.right() - 22, next ? r.bottom() - 24 : r.y() + 62, 16, 16};
@@ -254,6 +282,7 @@ struct ImageInputLayout {
     QRectF btnZipFolder() const { const auto r=action(1);return {r.right()-actionRowH,r.top(),actionRowH,r.height()}; }
     QRectF btnSendToNote() const { return action(2); }
     int controlAt(QPointF p, int) const {
+        if(sourceCount==0 && dropZone().contains(p))return BrowseBtn;
         int t = modeTabAt(p);
         if (t >= 0)
             return t;
@@ -283,7 +312,7 @@ struct ImageInputLayout {
             if (resultArrow(true).contains(p))
                 return ResultsNext;
             for (int i = 0; i < visibleResults() && resultOffset + i < resultCount; ++i)
-                if (resultThumb(i).contains(p))
+                if (resultIndex(resultOffset+i)>=0 && resultImageThumb(i).contains(p))
                     return ResultBase + i;
         }
         if (assetNameInputBox().contains(p))

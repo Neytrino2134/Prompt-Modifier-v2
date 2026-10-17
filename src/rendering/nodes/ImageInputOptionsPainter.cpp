@@ -96,9 +96,20 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
             s.button(l.processBatchOutput(), n.isGenerating() ? "Processing..." : "Process all",
                      Canvas::ImageInputLayout::ProcessBatchOutput, false, !n.isGenerating(),
                      UI::Theme::color(0, 142, 184));
-        for (int i = 0; i < l.visibleResults() && resultPage + i < int(results.size()); ++i)
-            thumbnail(l.resultThumb(i), results[resultPage + i], resultPage + i, false,
-                      Canvas::ImageInputLayout::ResultBase + i);
+        for(const auto& header:l.resultHeaders) {
+            const int visible=header.first-resultPage;
+            if(visible<0||visible>=l.visibleResults())continue;
+            auto rect=l.resultThumb(visible);rect.setWidth(l.gridViewport(true).width());rect.setHeight(20);
+            p.setPen(UI::Theme::primary());p.setFont(makeNodeFont(7,QFont::DemiBold));
+            p.drawText(rect,Qt::AlignVCenter,UI::I18n::text("Image %1").arg(header.second));
+            p.setPen(UI::Theme::color(46,71,91));p.drawLine(rect.bottomLeft(),rect.bottomRight());
+        }
+        for (int i = 0; i < l.visibleResults() && resultPage + i < l.resultCount; ++i) {
+            const int index=l.resultIndex(resultPage+i);
+            if(index>=0 && index<int(results.size()))
+                thumbnail(l.resultImageThumb(i), results[index], index, false,
+                          Canvas::ImageInputLayout::ResultBase + i);
+        }
         if (results.empty()) {
             p.setPen(UI::Theme::color(120, 146, 169));
             p.drawText(l.gridViewport(true), Qt::AlignCenter | Qt::TextWordWrap, UI::I18n::text("Process to preview output assets"));

@@ -21,7 +21,8 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
 
     if (!hasImage) {
         // Dashed border placeholder container matching mockup
-        p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.5, Qt::DashLine));
+        const bool hovered=node.getHoveredEditorControl()==Canvas::ImageInputLayout::BrowseBtn;
+        p.setPen(QPen(hovered?UI::Theme::primary():UI::Theme::color(51, 65, 85), hovered?2.:1.5, Qt::DashLine));
         p.setBrush(UI::Theme::color(15, 23, 42, 140));
         p.drawRoundedRect(dropZone, 8.0, 8.0);
 
@@ -54,19 +55,10 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
             QRectF(dropZone.left(), phIconY + 36.0f * layout.scale, dropZone.width(), 16.0f * layout.scale),
             Qt::AlignCenter, UI::I18n::text("or click to browse"));
 
-        // Prominent Blue Browse Button
-        QRectF browseBtn = layout.browseButton();
-        p.setPen(Qt::NoPen);
-        p.setBrush(UI::Theme::color(2, 132, 199));
-        p.drawRoundedRect(browseBtn, 6.0, 6.0);
-        p.setFont(makeNodeFont(8.5f * layout.scale, QFont::Bold));
-        p.setPen(UI::Theme::color(255, 255, 255));
-        p.drawText(browseBtn, Qt::AlignCenter, UI::I18n::text("+ Add images"));
-
         // Subtitle formats
         p.setFont(makeNodeFont(6.8f * layout.scale, QFont::Normal));
         p.setPen(UI::Theme::color(100, 116, 139));
-        p.drawText(QRectF(dropZone.left(), browseBtn.bottom() + 8.0f, dropZone.width(), 16.0f),
+        p.drawText(QRectF(dropZone.left(), phIconY + 62.0f * layout.scale, dropZone.width(), 16.0f),
                    Qt::AlignCenter, UI::I18n::text("Drop files or paste an image"));
     } else {
         // Draw Actual Image & Crop/Frame/Grid overlays

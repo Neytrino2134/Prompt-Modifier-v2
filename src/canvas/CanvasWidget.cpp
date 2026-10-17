@@ -40,8 +40,16 @@ CanvasWidget::CanvasWidget(QWidget *parent) : QWidget(parent) {
 
     connect(&m_textController, &Canvas::CanvasTextController::redrawNeeded, this, [this]() { update(); });
     connect(&m_textController, &Canvas::CanvasTextController::textChanged, this,
-            [this](Canvas::EntityId nodeId, const std::string & /*fieldKey*/, const QString & /*text*/) {
+            [this](Canvas::EntityId nodeId, const std::string &fieldKey, const QString & /*text*/) {
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(nodeId);
+                if(fieldKey=="asset_name") {
+                    auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(nodeId));
+                    if(node) {
+                        node->setProperty("input_revision",std::to_string(QString::fromStdString(node->getProperty("input_revision","0")).toULongLong()+1));
+                        node->setGeneratedSlicePaths({});
+                        scheduleImageInputPreview(node);
+                    }
+                }
                 for (const auto &[cid, c] : m_scene.getAllConnections()) {
                     if (c && c->getFromNodeId() == nodeId && c->getToPortId() == "in_prompt") {
                         auto target = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(c->getToNodeId()));

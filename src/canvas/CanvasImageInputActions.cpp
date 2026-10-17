@@ -106,13 +106,12 @@ void CanvasWidget::prepareImageInputAssets(const std::shared_ptr<Canvas::NodeEnt
     const auto weak = std::weak_ptr<Canvas::NodeEntity>(node);
     const auto root =
         QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/input-assets";
-    const auto zip = action == 1 ? Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Zip,
-                                                                      QString("assets_%1.zip").arg(id))
-                                 : QString();
     QPointer<CanvasWidget> guard(this);
-    QThreadPool::globalInstance()->start([guard, config, root, zip, weak, document, id, revision, token,
+    QThreadPool::globalInstance()->start([guard, config, root, weak, document, id, revision, token,
                                           action] {
         auto result = Services::ImageInputService::prepare(*config, root);
+        const auto zip=action==1?Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Zip,
+            Services::ImageInputService::archiveName(*config,int(result.frames.size()))):QString();
         // Export remains on the worker; GUI receives only local path references.
         if (action == 1 && result.error.isEmpty()) {
             if (zip.isEmpty())
@@ -150,6 +149,7 @@ void CanvasWidget::prepareImageInputAssets(const std::shared_ptr<Canvas::NodeEnt
                 for (const auto &frame : result.frames)
                     paths.push_back(frame.path.toStdString());
                 origin->setGeneratedSlicePaths(paths);
+                origin->setProperty("input_result_groups",QJsonDocument(result.groups).toJson(QJsonDocument::Compact).toStdString());
                 origin->setProperty("input_prepared_revision", revision);
                 origin->setProperty("input_result_page", "0");
                 origin->markDirty();
@@ -199,9 +199,9 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
     if (c >= 0 && c <= 4) {
         n->setImageInputMode(c);
         const auto bounds = n->getBounds();
-        if (bounds.width < 600 || bounds.height < 860)
-            m_scene.updateEntityBounds(n->getId(), {bounds.x, bounds.y, std::max(600.f, bounds.width),
-                                                    std::max(860.f, bounds.height)});
+        if (bounds.width < 640 || bounds.height < 960)
+            m_scene.updateEntityBounds(n->getId(), {bounds.x, bounds.y, std::max(640.f, bounds.width),
+                                                    std::max(960.f, bounds.height)});
         change();
         return true;
     }
@@ -288,7 +288,7 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
     }
     if (c >= L::ResultBase) {
         auto paths = n->getImageInputMode() == 0 ? n->getBatchFiles() : n->getGeneratedSlicePaths();
-        int i = l.resultOffset + c - L::ResultBase;
+        int i = l.resultIndex(l.resultOffset + c - L::ResultBase);
         if (i >= 0 && i < int(paths.size())) {
             n->setProperty("input_drag_path", paths[i]);
             m_dragImageCandidateNodeId = n->getId();

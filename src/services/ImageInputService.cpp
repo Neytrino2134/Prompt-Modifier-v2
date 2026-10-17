@@ -5,10 +5,48 @@
 #include <QBuffer>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QDir>
+#include <QSaveFile>
+#include <QCryptographicHash>
+#include <QDateTime>
+#include <QJsonObject>
+#include <QRegularExpression>
 #include <cmath>
 #include <algorithm>
 
 namespace Services {
+QString ImageInputService::assetPrefix(const Canvas::NodeEntity& node) {
+    auto prefix=QString::fromStdString(node.getAssetName()).trimmed().left(96);
+    prefix.replace(QRegularExpression("[\\s<>:\"/\\\\|?*\\x00-\\x1f]+"),"_");
+    prefix.remove(QRegularExpression("[. ]+$"));
+    return prefix.isEmpty()?QStringLiteral("Asset_Name"):prefix;
+}
+QString ImageInputService::archiveName(const Canvas::NodeEntity& node,int count) {
+    const bool grid=node.getImageInputMode()==3||(node.getImageInputMode()==4&&node.getBatchSubMode()==1);
+    return QString("%1_%2_%3x%4_%5.zip").arg(assetPrefix(node)).arg(count)
+        .arg(grid?node.getGridCols():1).arg(grid?node.getGridRows():1)
+        .arg(QDateTime::currentDateTime().toString("yyyy-MM-dd_HH-mm-ss"));
+}
+QString ImageInputService::namedFile(const Canvas::NodeEntity& node,const QString& path,const QString& root,int source,int frame,QString* error) {
+    const QFileInfo info(path);
+    const auto key=path+QString::number(info.size())+QString::number(info.lastModified().toMSecsSinceEpoch());
+    const auto hash=QCryptographicHash::hash(key.toUtf8(),QCryptographicHash::Sha256).toHex();
+    const auto dir=root+"/named/"+QString::fromLatin1(hash);
+    const auto filename=QString("%1_%2_%3.%4").arg(assetPrefix(node)).arg(source,3,10,QChar('0'))
+        .arg(frame,3,10,QChar('0')).arg(info.suffix().toLower());
+    const auto target=dir+"/"+filename;
+    if(QFileInfo::exists(target))return target;
+    QFile input(path);QSaveFile output(target);
+    if(!QDir().mkpath(dir)||!input.open(QIODevice::ReadOnly)||!output.open(QIODevice::WriteOnly)) {
+        if(error)*error="Cannot prepare named image: "+filename;return {};
+    }
+    while(!input.atEnd()) {
+        const auto bytes=input.read(1024*1024);
+        if(bytes.isEmpty()||output.write(bytes)!=bytes.size()) {if(error)*error="Cannot copy image: "+filename;return {};}
+    }
+    if(!output.commit()){if(error)*error=output.errorString();return {};}
+    return target;
+}
 ImageInputResult ImageInputService::prepare(const Canvas::NodeEntity &node, const QString &assetRoot) {
     ImageInputResult result;
     AssetStore assets(assetRoot);
@@ -35,9 +73,22 @@ ImageInputResult ImageInputService::prepare(const Canvas::NodeEntity &node, cons
         if (!reader.canRead() || !reader.size().isValid())
             return fail("Cannot decode input image: " + path);
         config.setSelectedBatchIndex(int(fileIndex));
+        const int sourceIndex=collection?int(fileIndex)+1:node.getSelectedBatchIndex()+1;
         const int mode = batch ? (node.getBatchSubMode() == 0 ? 1 : 3) : node.getImageInputMode();
+        const int start=result.frames.size();
+        int frameIndex=0;
+        const auto folder=QString("%1_%2_%3x%4").arg(assetPrefix(node)).arg(sourceIndex,3,10,QChar('0'))
+            .arg(mode==3?config.getGridCols():1).arg(mode==3?config.getGridRows():1);
+        auto append=[&](const QString& source,int ordinal) {
+            const auto named=namedFile(node,source,assetRoot,sourceIndex,ordinal,&result.error);
+            if(named.isEmpty())return false;
+            result.frames.push_back({sequence++,named,batch?folder+"/"+QFileInfo(named).fileName():QFileInfo(named).fileName()});
+            return true;
+        };
+        auto group=[&] {result.groups.append(QJsonObject{{"source",sourceIndex},{"start",start},{"count",int(result.frames.size())-start},{"name",folder}});};
         if (mode == 0) {
-            result.frames.push_back({sequence++, path});
+            if(!append(path,0))return fail(result.error);
+            group();
             continue;
         }
         std::vector<std::pair<QRectF, QString>> rectangles;
@@ -54,8 +105,7 @@ ImageInputResult ImageInputService::prepare(const Canvas::NodeEntity &node, cons
         const auto outputsForSource = int(rectangles.size()) + (includeSource ? 1 : 0);
         if (rectangles.size() > 1024 || result.frames.size() + outputsForSource > 4096)
             return fail("Image transform exceeds the 4096-output safety limit.");
-        if (includeSource)
-            result.frames.push_back({sequence++, path});
+        if (includeSource && !append(path,0))return fail(result.error);
         QImage source;
         for (const auto &[rect, label] : rectangles) {
             Q_UNUSED(label);
@@ -68,7 +118,7 @@ ImageInputResult ImageInputService::prepare(const Canvas::NodeEntity &node, cons
             // Batch crop defaults cover the whole original. Preserve its file identity and
             // encoded bytes rather than generating an identical PNG for every connection/run.
             if (mode == 1 && bounds == QRectF(0, 0, 1, 1)) {
-                result.frames.push_back({sequence++, path});
+                if(!append(path,++frameIndex))return fail(result.error);
                 continue;
             }
             if (source.isNull()) {
@@ -89,8 +139,9 @@ ImageInputResult ImageInputService::prepare(const Canvas::NodeEntity &node, cons
             QString error;
             if (!assets.writeImage(bytes, &asset, &error))
                 return fail(error);
-            result.frames.push_back({sequence++, asset.path});
+            if(!append(asset.path,++frameIndex))return fail(result.error);
         }
+        group();
     }
     if (result.frames.isEmpty())
         return fail("No input frames available.");

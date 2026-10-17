@@ -34,7 +34,7 @@ ExportResult exportFramesZip(const QVector<ExportFrame>& frames,const QString& d
     auto safePrefix=prefix.trimmed().left(96);
     safePrefix.replace(QRegularExpression(QStringLiteral("[<>:\"/\\\\|?*\\x00-\\x1f]")),"_");
     if(safePrefix.isEmpty())safePrefix="frame";
-    const auto entryName=[&](const ExportFrame& frame){return QString("%1_%2.%3").arg(safePrefix).arg(frame.frame,4,10,QChar('0')).arg(QFileInfo(frame.path).suffix().toLower());};
+    const auto entryName=[&](const ExportFrame& frame){return frame.archiveName.isEmpty()?QString("%1_%2.%3").arg(safePrefix).arg(frame.frame,4,10,QChar('0')).arg(QFileInfo(frame.path).suffix().toLower()):frame.archiveName;};
     auto append=[&](QByteArray entryName,QIODevice& source)->bool {
         if(file.pos()>std::numeric_limits<quint32>::max())return false;
         Entry e{entryName,quint32(file.pos()),0,0};

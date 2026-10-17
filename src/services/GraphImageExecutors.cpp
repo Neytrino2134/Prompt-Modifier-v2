@@ -75,6 +75,7 @@ void GraphExecutionEngine::executeImageInput(NodeExecutionContext &context) {
                         nativePaths.push_back(frame.path.toStdString());
                     }
                     origin->setGeneratedSlicePaths(nativePaths);
+                    origin->setProperty("input_result_groups",QJsonDocument(prepared.groups).toJson(QJsonDocument::Compact).toStdString());
                     guard->m_nodeOutputs[nodeId] = PortValue::images(paths);
                     emit guard->stepCompleted(title, true);
                     guard->processNextNode(scene, index + 1, onComplete);
