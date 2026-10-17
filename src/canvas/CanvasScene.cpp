@@ -1,4 +1,5 @@
 #include "CanvasScene.h"
+#include "NodeStacking.h"
 #include <algorithm>
 
 namespace Canvas {
@@ -213,7 +214,7 @@ std::vector<std::shared_ptr<CanvasEntity>> CanvasScene::queryVisible(const Rect&
 
     // Sort by Z-order ascending for proper back-to-front rendering
     std::sort(results.begin(), results.end(), [](const auto& a, const auto& b) {
-        return a->getZOrder() < b->getZOrder();
+        return stackBelow(*a,*b);
     });
 
     return results;

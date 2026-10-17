@@ -18,7 +18,7 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
         return true;
     }
     // The small restore control only appears on hover in headerless mode.
-    if (!Canvas::NodePresentation::simple() && hitNode->isHeaderHidden() && Canvas::NodeHeaderLayout::restoreButton().contains(localX, localY)) {
+    if (!Canvas::NodePresentation::simple() && hitNode->isHeaderHidden() && Canvas::NodeHeaderLayout::restoreButton(nw).contains(localX, localY)) {
         finishInNodeTextEdit();
         m_commandHistory.executeCommand(
             std::make_unique<Commands::SetNodeHeaderHiddenCommand>(&m_scene, hitNode, false));
@@ -47,6 +47,7 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
         // Left side: Pin Button
         if (headerLayout.button(11).contains(localX, localY)) {
             hitNode->setPinned(!hitNode->isPinned());
+            m_scene.bringToFront(hitNode->getId());
             m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
             emit statusMessageChanged(hitNode->isPinned() ? "Node pinned to top" : "Node unpinned");
             return true;

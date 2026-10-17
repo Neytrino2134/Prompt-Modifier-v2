@@ -75,6 +75,7 @@ CanvasWidget::CanvasWidget(QWidget *parent) : QWidget(parent) {
     m_glassEnabled = QSettings("PromptModifier2", "PromptModifierApp").value("interface/panel_style", "glass").toString() == "glass";
     const QSettings appearance("PromptModifier2","PromptModifierApp");
     Rendering::NodeAppearance::glowEnabled=appearance.value("interface/node_glow",true).toBool();
+    Rendering::NodeAppearance::hoverBringToFront=appearance.value("interface/node_bring_to_front",appearance.value("interface/node_glow",true)).toBool();
     Rendering::NodeAppearance::filledIcons=appearance.value("interface/node_icon_style","outline").toString()=="filled";
     Canvas::NodeVisualGeometry::buttonSize=appearance.value("interface/node_button_size",32).toInt();
     Canvas::NodeVisualGeometry::controlRadius=appearance.value("interface/node_button_radius",7).toFloat();

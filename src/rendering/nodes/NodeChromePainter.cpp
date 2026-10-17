@@ -25,15 +25,15 @@ void control(QPainter& p,const QRectF& r,int id,bool hovered,bool active) {
 void paintHiddenHeaderControl(const NodePaintContext& context) {
     if(!context.node.isHeaderHidden())return;
     auto& p=context.painter;const bool hovered=context.node.getHoveredHeaderButton()==12;
-    const auto r=Canvas::NodeHeaderLayout::restoreButton();p.save();
-    p.setPen(QPen(hovered?UI::Theme::color(0,164,244):UI::Theme::color(48,69,91),0.75));
-    p.setBrush(hovered?UI::Theme::color(16,65,99):UI::Theme::color(18,29,43));const auto radius=std::min(3.f,Canvas::NodeVisualGeometry::controlRadius);p.drawRoundedRect(r,radius,radius);
-    drawHeaderIcon(p,r.center().x(),r.center().y(),12,hovered?UI::Theme::color(213,242,255):UI::Theme::color(153,178,201));p.restore();
+    if(!hovered)return;
+    const auto r=Canvas::NodeHeaderLayout::restoreButton(context.width);p.save();
+    control(p,r,12,true,false);p.restore();
 }
 void paintHeader(const NodePaintContext& context) {
     if(Canvas::NodePresentation::simple()) {
         auto& p=context.painter;p.save();
         p.fillRect(QRectF(0,0,context.width,context.headerHeight),UI::Theme::color(26,40,57));
+        if(context.node.isHeaderHidden()){p.restore();return;}
         auto font=makeNodeFont(std::min(15.f*Canvas::NodePresentation::titleScale(),context.headerHeight*.42f),QFont::Bold);
         p.setFont(font);p.setPen(UI::Theme::color(235,241,250));
         const QRectF title(16,0,std::max(0.f,context.width-32),context.headerHeight);
@@ -42,9 +42,10 @@ void paintHeader(const NodePaintContext& context) {
     }
     if(context.node.isHeaderHidden()) {
         auto& p=context.painter;p.save();
-        p.fillRect(QRectF(0,0,context.width,Canvas::NodeHeaderLayout::hiddenHeight),UI::Theme::color(22,34,49));
-        p.setPen(QPen(UI::Theme::color(43,61,80),0.7));
-        p.drawLine(QPointF(0,Canvas::NodeHeaderLayout::hiddenHeight-0.5),QPointF(context.width,Canvas::NodeHeaderLayout::hiddenHeight-0.5));
+        QLinearGradient banner(0,0,0,context.headerHeight);banner.setColorAt(0,UI::Theme::color(26,40,57));banner.setColorAt(1,UI::Theme::color(18,29,44));
+        p.fillRect(QRectF(0,0,context.width,context.headerHeight),banner);
+        p.setPen(QPen(UI::Theme::color(45,65,86),0.8));
+        p.drawLine(QPointF(0,context.headerHeight-0.5),QPointF(context.width,context.headerHeight-0.5));
         p.restore();return;
     }
     auto& p=context.painter;const auto& node=context.node;

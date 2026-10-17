@@ -41,7 +41,7 @@ struct NodeHeaderLayout {
         return {x,10,std::max(0.f,right-x),size()};
     }
     static constexpr float hiddenHeight=20.f;
-    static QRectF restoreButton() { return {12,3,18,14}; }
+    static QRectF restoreButton(float width=520.f) { return NodeHeaderLayout(width).button(12); }
     int hit(float x,float y) const {
         for(int id=0;id<13;++id)if(button(id).contains(x,y))return id;
         return -1;

@@ -1,4 +1,5 @@
 #include "SpatialIndex.h"
+#include "NodeStacking.h"
 #include <algorithm>
 
 namespace Canvas {
@@ -115,12 +116,10 @@ CanvasEntity* SpatialIndex::queryPoint(float worldX, float worldY) const {
     if (it == m_grid.end()) return nullptr;
 
     CanvasEntity* topEntity = nullptr;
-    float maxZ = -1e9f;
 
     for (CanvasEntity* entity : it->second) {
         if (entity->hitTest(worldX, worldY)) {
-            if (entity->getZOrder() > maxZ) {
-                maxZ = entity->getZOrder();
+            if (!topEntity || stackBelow(*topEntity,*entity)) {
                 topEntity = entity;
             }
         }

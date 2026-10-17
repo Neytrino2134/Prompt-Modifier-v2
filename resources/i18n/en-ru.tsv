@@ -1931,3 +1931,6 @@ Place ports at equal intervals along each side. Ports aligned with text or image
 
 or click to browse	или нажмите для выбора файла
 Image %1	Изображение %1
+
+Highlight nodes on hover	Подсвечивать ноды при наведении
+Bring nodes to front on hover	Выводить ноды на передний план при наведении

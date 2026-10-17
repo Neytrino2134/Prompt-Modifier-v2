@@ -81,6 +81,7 @@ private:
     QCheckBox* m_evenlySpacedPortsCheck{nullptr};
     QComboBox* m_imageDropMenuCombo{nullptr};
     QCheckBox* m_hoverHighlightCheck{nullptr};
+    QCheckBox* m_hoverBringToFrontCheck{nullptr};
     QComboBox* m_fontFamilyCombo{nullptr};
     QComboBox* m_fontSizeCombo{nullptr};
     QComboBox* m_nodeFieldFontSizeCombo{nullptr};

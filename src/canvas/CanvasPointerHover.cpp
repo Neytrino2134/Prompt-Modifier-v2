@@ -137,10 +137,10 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 previousNode->setHoveredEditorControl(-1);
         }
         setProperty("appearanceHoverNode", QVariant::fromValue(qulonglong(hoverId)));
-        if (hitEntity && Rendering::NodeAppearance::glowEnabled) {
-            hitEntity->setHovered(true);
+        if (hitEntity) {
+            hitEntity->setHovered(Rendering::NodeAppearance::glowEnabled);
             if (auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
-                node && !node->isPinned())
+                node && Rendering::NodeAppearance::hoverBringToFront)
                 m_scene.bringToFront(hoverId);
         }
         update();
@@ -211,7 +211,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             }
             const bool isReroute = node->getKind() == Canvas::NodeKind::RerouteDot;
             if (!Canvas::NodePresentation::simple() && !isReroute && node->isHeaderHidden() &&
-                Canvas::NodeHeaderLayout::restoreButton().contains(localX, localY)) {
+                Canvas::NodeHeaderLayout::restoreButton(nw).contains(localX, localY)) {
                 hitHeaderNodeId = node->getId();
                 hitHeaderBtn = 12;
                 setCursor(Qt::PointingHandCursor);
@@ -505,7 +505,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
         const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(hitHeaderNodeId));
         const auto bounds = node->getBounds();
         const auto buttonRect = node->isHeaderHidden()
-                                    ? Canvas::NodeHeaderLayout::restoreButton()
+                                    ? Canvas::NodeHeaderLayout::restoreButton(bounds.width)
                                     : Canvas::NodeHeaderLayout(bounds.width).button(hitHeaderBtn);
         const QPoint gp =
             globalAnchor(bounds.x + float(buttonRect.center().x()), bounds.y + float(buttonRect.top()));

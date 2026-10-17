@@ -150,9 +150,12 @@ QWidget *SettingsDialog::createAppearanceTab() {
     choices(nodes, "Button corner radius", m_nodeButtonRadiusCombo, IconType::TwoCapsules, 4);
     m_nodeFrameRadiusCombo = numbers("nodeFrameRadiusCombo", {0, 8, 15, 22});
     choices(nodes, "Node corner radius", m_nodeFrameRadiusCombo, IconType::Grid2x2, 4);
-    m_hoverHighlightCheck = new SwitchSetting("Enable Node Hover Glow & Bring to Front", w);
+    m_hoverHighlightCheck = new SwitchSetting("Highlight nodes on hover", w);
     m_hoverHighlightCheck->setObjectName("nodeGlowEnabled");
     nodes->addWidget(m_hoverHighlightCheck);
+    m_hoverBringToFrontCheck=new SwitchSetting("Bring nodes to front on hover",w);
+    m_hoverBringToFrontCheck->setObjectName("nodeHoverBringToFront");
+    nodes->addWidget(m_hoverBringToFrontCheck);
     auto *headers =
         section("App & Modal Headers", "Shared control sizes for the main window and modal title bars.",
                 IconType::WinMaximize);

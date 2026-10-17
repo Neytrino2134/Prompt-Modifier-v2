@@ -18,6 +18,10 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                 float localY = worldPos.y - node->getBounds().y;
                 float hdrH = node->getHeaderHeight();
                 float nw = node->getBounds().width;
+                if(!node->isHeaderHidden()&&!Canvas::NodePresentation::simple()&&Canvas::NodeHeaderLayout(nw).button(10).contains(localX,localY)) {
+                    handleNodeHeaderPress(node,localX,localY,event,worldPos);
+                    event->accept();return;
+                }
 
                 if ((!node->isHeaderHidden() || Canvas::NodePresentation::simple()) && localY <= hdrH) {
                     const Canvas::NodeHeaderLayout headerLayout(nw);
