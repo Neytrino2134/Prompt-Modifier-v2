@@ -14,7 +14,7 @@ struct ImageEditorLayout {
         sourceBankB=node.getProperty("editor_source_bank","A")=="B";
         leftW=std::clamp(node.getBounds().width*.36f,300.f,560.f);rightX=leftX+leftW+16;rightW=node.getBounds().width-rightX-24;
         contentY=node.getHeaderHeight()+12;contentH=node.getBounds().height-contentY-40;
-        sequenceH=node.isSequenceMode()?148:64;
+        sequenceH=120;
         promptBarH=38.f;
         promptY=contentY+contentH-132;
         promptBarY=promptY-promptBarH-8;
@@ -46,7 +46,8 @@ struct ImageEditorLayout {
     QRectF outputViewport()const{return {rightX,contentY+66,rightW,std::max(64.f,controlsY-contentY-72)};}
     QRectF outputCard(int cell)const{return galleryCard(true,cell);}
     static constexpr float galleryGap(){return 6.f;}
-    QRectF galleryRect(bool output)const{return (output?outputViewport():inputViewport()).adjusted(6,6,-6,-6);}
+    QRectF galleryRect(bool output)const{return (output?outputViewport():inputViewport()).adjusted(6,6,-20,-6);}
+    QRectF scrollTrack(bool output)const{const auto r=output?outputViewport():inputViewport();return {r.right()-13,r.top()+6,8,r.height()-12};}
     int galleryColumns(bool output)const{const auto r=galleryRect(output);return std::clamp(int((r.width()+galleryGap())/((output?112.f:96.f)+galleryGap())),1,12);}
     float galleryCardSize(bool output)const{const auto r=galleryRect(output);const int cols=galleryColumns(output);return std::max(24.f,std::min(float((r.width()-(cols-1)*galleryGap())/cols),float(r.height())));}
     int galleryRows(bool output)const{return std::clamp(int((galleryRect(output).height()+galleryGap())/(galleryCardSize(output)+galleryGap())),1,64);}
@@ -77,7 +78,7 @@ struct ImageEditorLayout {
         }
         if(id>=10 && id<14)return quick(false,id-10);
         if(id>=20 && id<24)return quick(true,id-20);
-        if(id>=32 && id<35){if(sequenceH<=64)return {};return {leftX+8,sequenceY+56+(id-32)*28.f,leftW-16,24};}
+        if(id==32||id==33)return {leftX+8,sequenceY+56+(id==33?0:28),leftW-16,24};
         return {};
     }
     QRectF toolbar(int index) const {return {rightX+rightW-228+index*28,contentY+34,24,24};}
@@ -92,11 +93,15 @@ struct ImageEditorLayout {
         if(id==68)return {rightX+70,contentY+35,44,22};
         if(id==69)return {rightX+118,contentY+35,22,22};
         if(id>=80&&id<=85)return selectionButton(id>=83,(id-80)%3);
+        if(id==86||id==87)return scrollTrack(id==87);
         if(id>=1000&&id<1064)return inputCard(id-1000);
         if(id>=2000&&id<2064)return outputCard(id-2000);
         return control(id);
     }
     int hoverAt(QPointF position,bool sequenceEnabled) const {
+        if(scrollTrack(false).adjusted(-3,0,3,0).contains(position))return 86;
+        if(scrollTrack(true).adjusted(-3,0,3,0).contains(position))return 87;
+        for(int id:{32,33})if(control(id).contains(position))return id;
         const int control=controlAt(position,sequenceEnabled);if(control>=0)return control;
         for(int i=0;i<8;++i)if(toolbar(i).contains(position))return 40+i;
         for(int i=0;i<3;++i)if(inputHeaderAction(i).contains(position))return 60+i;
@@ -114,7 +119,7 @@ struct ImageEditorLayout {
     int controlAt(QPointF position,bool sequenceEnabled) const {
         for(int i=0;i<3;++i){if(!sourceBankB&&selectionButton(false,i).contains(position))return 80+i;if(selectionButton(true,i).contains(position))return 83+i;}
         for(int id:{0,1,2,3,4,5,6,7,10,11,12,13,20,21,22,23,30,31,50,51,52,53,54})if(control(id).contains(position))return id;
-        if(sequenceEnabled)for(int id:{32,33,34})if(control(id).contains(position))return id;
+        if(sequenceEnabled)for(int id:{32,33})if(control(id).contains(position))return id;
         return -1;
     }
 };

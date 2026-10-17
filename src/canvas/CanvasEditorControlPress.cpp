@@ -10,6 +10,15 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
                                               float localX, float localY, QMouseEvent *event,
                                               const Canvas::Point2D &worldPos) {
     const Canvas::ImageEditorLayout layout(*hitNode);
+    for(bool output:{false,true})if(layout.scrollTrack(output).adjusted(-3,0,3,0).contains(QPointF(localX,localY))) {
+        const auto thumb=Canvas::EditorCanvasPaging::scrollThumb(*hitNode,output);
+        const double offset=thumb.contains(QPointF(localX,localY))?localY-thumb.top():thumb.height()/2;
+        setProperty("editorScrollNode",QVariant::fromValue<qulonglong>(hitNode->getId()));
+        setProperty("editorScrollOutput",output);setProperty("editorScrollOffset",offset);
+        Canvas::EditorCanvasPaging::scrollTo(*hitNode,output,localY-offset);
+        update();event->accept();return true;
+    }
+    if(!hitNode->isSequenceMode()&&(layout.control(32).contains(QPointF(localX,localY))||layout.control(33).contains(QPointF(localX,localY))))return true;
     const int control = layout.controlAt(QPointF(localX, localY), hitNode->isSequenceMode());
     if (control >= 0) {
         if(control>=80&&control<=85) {

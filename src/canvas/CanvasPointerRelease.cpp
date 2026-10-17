@@ -11,6 +11,9 @@
 namespace UI {
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
+    if(event->button()==Qt::LeftButton&&property("editorScrollNode").toULongLong()) {
+        setProperty("editorScrollNode",QVariant());update();event->accept();return;
+    }
     if(event->button()==Qt::LeftButton&&property("noteDragNode").toULongLong()) {
         const auto id=property("noteDragNode").toULongLong();const auto ref=property("noteDragReference").toString();
         setProperty("noteDragNode",QVariant());setProperty("noteDragReference",QVariant());

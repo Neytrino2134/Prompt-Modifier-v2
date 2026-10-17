@@ -171,15 +171,13 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
     state.toggle(QRectF(leftX, seqBoxY, leftW, 56), "Sequence Mode",
                  node.isSequenceMode() ? "Configure frame processing" : "Process input images frame by frame",
                  31, node.isSequenceMode());
-    if (node.isSequenceMode()) {
-        const QStringList labels = {"Combine frames", "Sequential prompts", "Edit with prompts"};
-        const bool values[] = {node.isSequentialCombinationMode(), node.isSequentialPromptMode(),
-                               node.isSequentialEditingWithPrompts()};
-        for (int i = 0; i < 3; ++i)
-            state.button(layout.control(32 + i), (values[i] ? QString("✓  ") : QString("○  ")) + labels[i],
-                         32 + i, values[i]);
+    for (int id : {33,32}) {
+        const bool value=id==33?node.isSequentialPromptMode():node.isSequentialCombinationMode();
+        state.button(layout.control(id), (value?QString("✓  "):QString("○  "))+
+                     (id==33?"Sequential prompts":"Combine frames"),id,
+                     value&&node.isSequenceMode(),node.isSequenceMode());
     }
-
+    state.scrollBar(false);
     // 5. Prompt Library Bar & Text Box
     auto promptBtn = [&](QRectF rect, int id) {
         p.setPen(Qt::NoPen);

@@ -21,6 +21,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
     float cardW = float(layout.outputCard(0).width());
     float cardH = float(layout.outputCard(0).height());
 
+    state.scrollBar(true);
     int selOutIdx = node.getEditorSelectedOutputIndex();
 
     for (int r = 0; r < outRows; ++r) {

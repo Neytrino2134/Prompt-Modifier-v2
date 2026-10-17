@@ -1,4 +1,5 @@
 #include "TextInputLayout.h"
+#include "app/Localization.h"
 #include "NoteLayout.h"
 #include "ImageEditorLayout.h"
 #include "ImageOutputLayout.h"
@@ -423,7 +424,14 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 else if(control>=60&&control<=69){const QStringList labels={"Add input images","Editor settings","Clear input images","Switch Input A / B","Scroll input images","Scroll output images","Clear outputs","Range start","Range end","Apply range"};caption=labels[control-60];}
                 else if(control>=70&&control<=72){const QStringList labels={"Auto-insert into node","Generation status","Download images"};caption=labels[control-70];}
                 else if(control>=80&&control<=85){const QStringList labels={"Select all","Deselect all","Invert selection"};caption=labels[(control-80)%3];}
+                else if(control==86||control==87)caption=control==86?"Scroll input images":"Scroll output images";
                 else if(control>=1000)caption=control<2000?"Input image: select or drag":"Output frame: select or drag";
+                if(control==32||control==33) {
+                    const bool ru=UI::I18n::Controller::instance().language()=="RU";
+                    if(control==32)caption=ru?QString::fromUtf8("Объединить кадры: к каждому выбранному кадру входа A добавляются все изображения входа B как общие референсы. Каждый кадр обрабатывается отдельно; это не склейка изображений в один файл."):QString("Combine frames: add all Input B images as shared references to each selected Input A frame. Frames are processed separately; images are not stitched into one file.");
+                    else caption=ru?QString::fromUtf8("Последовательные промпты: для каждого выбранного кадра используется его индивидуальный промпт из подключённых данных или настроек кадра. Если его нет, используется общий промпт ноды. Подключённый текст добавляется к промпту каждого кадра."):QString("Sequential prompts: use the individual prompt from connected data or frame settings for each selected frame. If absent, use the node's shared prompt. Connected text is added to every frame prompt.");
+                    if(!textHover->isSequenceMode())caption+=ru?QString::fromUtf8("\nВключите режим последовательности, чтобы изменить эту опцию."):QString("\nEnable Sequence Mode to change this option.");
+                }
                 if(!caption.isEmpty()) {
                     const Canvas::ImageEditorLayout layout(*textHover);const auto bounds=textHover->getBounds();
                     const auto rect=control>=70&&control<=72?Canvas::NodeHeaderLayout(bounds.width).statusPill(control-70):layout.hoverRect(control);

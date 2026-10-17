@@ -29,6 +29,13 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
     Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()),
                                                       static_cast<float>(event->pos().y()), w, h);
 
+    const auto editorScrollId=property("editorScrollNode").toULongLong();
+    if(editorScrollId&&(event->buttons()&Qt::LeftButton)) {
+        const auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(editorScrollId));
+        if(node)Canvas::EditorCanvasPaging::scrollTo(*node,property("editorScrollOutput").toBool(),worldPos.y-node->getBounds().y-property("editorScrollOffset").toDouble());
+        setCursor(Qt::PointingHandCursor);update();event->accept();return;
+    }
+    setProperty("editorScrollNode",QVariant());
     const auto lowerResizeId = property("inputLowerResizeNode").toULongLong();
     if (lowerResizeId && (event->buttons() & Qt::LeftButton)) {
         const auto node =
