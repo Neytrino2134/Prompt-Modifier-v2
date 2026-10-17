@@ -10,6 +10,7 @@
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QJsonObject>
+#include <QJsonDocument>
 #include <QRegularExpression>
 #include <cmath>
 #include <algorithm>
@@ -63,6 +64,45 @@ ImageInputResult ImageInputService::prepare(const Canvas::NodeEntity &node, cons
         files.push_back(node.getImagePathA());
     if (files.empty())
         return fail("No input images selected.");
+    // Inclusion changes select existing assets; they do not invalidate crop/grid results.
+    const auto cachedGroups=QJsonDocument::fromJson(QByteArray::fromStdString(node.getProperty("input_result_groups","[]"))).array();
+    const auto& cachedPaths=node.getGeneratedSlicePaths();
+    bool reusable=!cachedPaths.empty()&&!cachedGroups.isEmpty()&&
+        node.getProperty("input_prepared_revision","")==node.getProperty("input_revision","0")&&
+        node.getProperty("input_prepared_mode",std::to_string(node.getImageInputMode()))==std::to_string(node.getImageInputMode());
+    int covered=0;
+    for(const auto& value:cachedGroups) {
+        const auto group=value.toObject();const int start=group["start"].toInt(-1),count=group["count"].toInt(-1);
+        if(start!=covered||count<0||start+count>int(cachedPaths.size()))reusable=false;
+        covered+=std::max(0,count);
+    }
+    reusable=reusable&&covered==int(cachedPaths.size());
+    for(const auto& path:cachedPaths)if(!QFileInfo::exists(QString::fromStdString(path)))reusable=false;
+    if(reusable) {
+        for(const auto& value:cachedGroups) {
+            auto group=value.toObject();const int start=group["start"].toInt(),count=group["count"].toInt();
+            const int source=group["source"].toInt();const auto folder=group["name"].toString();
+            const int nextStart=result.frames.size();
+            auto append=[&](const QString& path) {
+                const auto name=QFileInfo(path).fileName();
+                result.frames.push_back({sequence++,path,batch?folder+"/"+name:name});
+            };
+            if(node.isIncludeOriginal()&&node.getImageInputMode()!=0) {
+                const int index=collection?source-1:0;
+                if(index<0||index>=int(files.size()))return fail("Missing input source.");
+                const auto original=namedFile(node,QString::fromStdString(files[index]),assetRoot,source,0,&result.error);
+                if(original.isEmpty())return fail(result.error);
+                append(original);
+            }
+            for(int i=start;i<start+count;++i) {
+                const auto path=QString::fromStdString(cachedPaths[i]);
+                if(node.getImageInputMode()==0||!QFileInfo(path).completeBaseName().endsWith("_000"))append(path);
+            }
+            group["start"]=nextStart;group["count"]=int(result.frames.size())-nextStart;
+            result.groups.append(group);
+        }
+        return result;
+    }
     // One frozen settings copy per run, not one copy of the entire batch per source.
     auto config = node;
     for (size_t fileIndex = 0; fileIndex < files.size(); ++fileIndex) {

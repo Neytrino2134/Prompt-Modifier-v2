@@ -53,7 +53,8 @@ void GraphExecutionEngine::executeImageInput(NodeExecutionContext &context) {
                 return;
             QMetaObject::invokeMethod(
                 guard,
-                [guard, prepared, lifetime, run, &scene, nodeId, title, index, onComplete] {
+                [guard, prepared, lifetime, run, &scene, nodeId, title, index, onComplete,
+                 revision=config->getProperty("input_revision","0"),preparedMode=config->getImageInputMode()] {
                     if (!guard || run != guard->m_runVersion)
                         return;
                     const auto origin = lifetime.expired() ? nullptr : guard->originNode(scene, nodeId);
@@ -75,6 +76,8 @@ void GraphExecutionEngine::executeImageInput(NodeExecutionContext &context) {
                         nativePaths.push_back(frame.path.toStdString());
                     }
                     origin->setGeneratedSlicePaths(nativePaths);
+                    origin->setProperty("input_prepared_revision",revision);
+                    origin->setProperty("input_prepared_mode",std::to_string(preparedMode));
                     origin->setProperty("input_result_groups",QJsonDocument(prepared.groups).toJson(QJsonDocument::Compact).toStdString());
                     guard->m_nodeOutputs[nodeId] = PortValue::images(paths);
                     emit guard->stepCompleted(title, true);

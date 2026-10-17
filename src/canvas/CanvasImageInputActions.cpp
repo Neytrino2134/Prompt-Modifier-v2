@@ -93,8 +93,11 @@ void CanvasWidget::prepareImageInputAssets(const std::shared_ptr<Canvas::NodeEnt
     if (!node || node->isGenerating())
         return;
     auto config = std::make_shared<Canvas::NodeEntity>(*node);
-    if (modeOverride >= 0)
+    if (modeOverride >= 0 && modeOverride!=config->getImageInputMode()) {
+        config->setProperty("input_prepared_revision", "");
         config->setImageInputMode(modeOverride);
+    }
+    const int preparedMode=config->getImageInputMode();
     const auto revision = node->getProperty("input_revision", "0");
     const auto token = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
     node->setGenerating(true);
@@ -107,7 +110,7 @@ void CanvasWidget::prepareImageInputAssets(const std::shared_ptr<Canvas::NodeEnt
     const auto root =
         QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/input-assets";
     QPointer<CanvasWidget> guard(this);
-    QThreadPool::globalInstance()->start([guard, config, root, weak, document, id, revision, token,
+    QThreadPool::globalInstance()->start([guard, config, root, weak, document, id, revision, token, preparedMode,
                                           action] {
         auto result = Services::ImageInputService::prepare(*config, root);
         const auto zip=action==1?Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Zip,
@@ -123,7 +126,7 @@ void CanvasWidget::prepareImageInputAssets(const std::shared_ptr<Canvas::NodeEnt
             return;
         QMetaObject::invokeMethod(
             guard,
-            [guard, result, zip, weak, document, id, revision, token, action] {
+            [guard, result, zip, weak, document, id, revision, token, action, preparedMode] {
                 if (!guard)
                     return;
                 auto origin = weak.lock();
@@ -151,6 +154,7 @@ void CanvasWidget::prepareImageInputAssets(const std::shared_ptr<Canvas::NodeEnt
                 origin->setGeneratedSlicePaths(paths);
                 origin->setProperty("input_result_groups",QJsonDocument(result.groups).toJson(QJsonDocument::Compact).toStdString());
                 origin->setProperty("input_prepared_revision", revision);
+                origin->setProperty("input_prepared_mode",std::to_string(preparedMode));
                 origin->setProperty("input_result_page", "0");
                 origin->markDirty();
                 if (action == 2) {
@@ -172,6 +176,7 @@ void CanvasWidget::prepareImageInputAssets(const std::shared_ptr<Canvas::NodeEnt
                     guard->m_scene.select(note->getId());
                 }
                 guard->syncAllEditorNodes();
+                guard->m_readerProjectionDirty=true;
                 guard->update();
                 emit guard->statusMessageChanged(
                     action == 1 ? "Exported original-resolution assets: " + zip
@@ -310,8 +315,11 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
         return true;
     }
     if (c == L::ToggleIncludeOrig) {
+        if(n->isGenerating())return true;
         n->setIncludeOriginal(!n->isIncludeOriginal());
-        change();
+        if(!n->getGeneratedSlicePaths().empty() && n->getProperty("input_prepared_revision","")==n->getProperty("input_revision","0"))
+            prepareImageInputAssets(n);
+        else {n->markDirty();update();}
         return true;
     }
     if (handleImageInputSettingsPress(n, x, y, event, world))
