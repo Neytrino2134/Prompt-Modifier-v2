@@ -3,15 +3,21 @@
 #include "NoteLayout.h"
 
 namespace UI {
+namespace {
+void acceptImageDrop(QDropEvent* event) {
+    if(event->possibleActions()&Qt::CopyAction){event->setDropAction(Qt::CopyAction);event->accept();}
+    else event->acceptProposedAction();
+}
+}
 
 void CanvasWidget::dragEnterEvent(QDragEnterEvent *event) {
-    if (event->mimeData()->hasUrls() || event->mimeData()->hasImage() || event->mimeData()->hasHtml() || event->mimeData()->hasText() || !Services::ImageDrop::extract(*event->mimeData()).bytes.isEmpty()) {
-        event->acceptProposedAction();
+    if (event->mimeData() && Services::ImageDrop::canAccept(*event->mimeData())) {
+        acceptImageDrop(event);
     }
 }
 
 void CanvasWidget::dragMoveEvent(QDragMoveEvent *event) {
-    event->acceptProposedAction();
+    acceptImageDrop(event);
 }
 
 void CanvasWidget::dropEvent(QDropEvent *event) {
@@ -24,9 +30,7 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
         for (const QUrl &url : mimeData->urls()) {
             QString localFile = url.toLocalFile();
             QFileInfo fi(localFile);
-            QString ext = fi.suffix().toLower();
-            if (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "webp" || ext == "bmp" ||
-                ext == "gif" || ext == "tiff") {
+            if (url.isLocalFile() && fi.isFile() && QImageReader(localFile).canRead()) {
                 files.append(localFile);
             }
         }
@@ -37,9 +41,7 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
         }
         if (QFile::exists(txt)) {
             QFileInfo fi(txt);
-            QString ext = fi.suffix().toLower();
-            if (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "webp" || ext == "bmp" ||
-                ext == "gif" || ext == "tiff") {
+            if (fi.isFile() && QImageReader(txt).canRead()) {
                 files.append(txt);
             }
         }
@@ -54,7 +56,8 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
             const auto screen=m_camera.worldToScreen(dropWorld.x,dropWorld.y,float(width()),float(height()));
             QDropEvent localDrop(QPointF(screen.x,screen.y),Qt::CopyAction,&local,Qt::LeftButton,Qt::NoModifier);dropEvent(&localDrop);
         },[this](const QString& message){emit statusMessageChanged(message);});
-        if(accepted)event->acceptProposedAction();
+        if(accepted)acceptImageDrop(event);
+        else emit statusMessageChanged("Источник не передал доступные данные изображения или ссылку на файл");
         return;
     }
 
@@ -86,7 +89,7 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
 
         if (hitNode && hitNode->getKind()==Canvas::NodeKind::ImageInput) {
             appendImageInputFiles(hitNode,files);
-            event->acceptProposedAction();return;
+            acceptImageDrop(event);return;
         }
         if (hitNode) {
             QString firstFile = files.first();
@@ -108,7 +111,7 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
                 emit statusMessageChanged(
                     QString("Assigned image to %1").arg(QString::fromStdString(hitNode->getTitle())));
                 update();
-                event->acceptProposedAction();
+                acceptImageDrop(event);
                 return;
             } else if (hitNode->getKind() == Canvas::NodeKind::ImageEditor) {
                 if (hitNode->isGenerating()) {
@@ -148,7 +151,7 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
                     QString("Loaded %1 images into source %2")
                         .arg(added)
                         .arg(Canvas::EditorCanvasPaging::sourceB(*hitNode) ? "B" : "A"));
-                event->acceptProposedAction();
+                acceptImageDrop(event);
                 return;
             } else if (hitNode->getKind() == Canvas::NodeKind::ImageOutput) {
                 hitNode->setImagePathA(pathStd);
@@ -158,7 +161,7 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
                 m_imageLoader.queueLoad(hitNode->getId(), pathStd, true);
                 emit statusMessageChanged("Assigned image to Image Output node");
                 update();
-                event->acceptProposedAction();
+                acceptImageDrop(event);
                 return;
             } else if (hitNode->getKind() == Canvas::NodeKind::CharacterCard ||
                        hitNode->getKind() == Canvas::NodeKind::CharacterAnalyzer ||
@@ -170,13 +173,13 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
                 emit statusMessageChanged(QString("Assigned reference image to %1")
                                               .arg(QString::fromStdString(hitNode->getTitle())));
                 update();
-                event->acceptProposedAction();
+                acceptImageDrop(event);
                 return;
             }
         }
 
         importImageFiles(files, dropWorld);
-        event->acceptProposedAction();
+        acceptImageDrop(event);
     }
 }
 
