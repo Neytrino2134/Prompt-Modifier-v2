@@ -14,13 +14,13 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QFrame>
+#include <QMouseEvent>
 
 namespace UI {
 
 class PromptCatalogMenu final : public QDialog {
 public:
     QString selection;
-    bool openFullManagerRequested{false};
 
     explicit PromptCatalogMenu(Services::PromptLibrary& library, QWidget* parent = nullptr)
         : QDialog(parent, Qt::Popup | Qt::FramelessWindowHint)
@@ -36,8 +36,6 @@ public:
             "QPushButton#catalogPromptBtn:hover { background: #1f3754; border-color: #38bdf8; } "
             "QPushButton#catalogBackBtn { background: #18283d; border: 1px solid #2a415d; border-radius: 7px; color: #bae6fd; font-size: 12px; font-weight: 700; padding: 6px 12px; } "
             "QPushButton#catalogBackBtn:hover { background: #233f63; border-color: #38bdf8; color: #ffffff; } "
-            "QPushButton#catalogManagerBtn { background: #0f1c2d; border: 1px solid #1e334a; border-radius: 8px; color: #7dd3fc; font-size: 12px; font-weight: 600; padding: 8px 12px; text-align: center; } "
-            "QPushButton#catalogManagerBtn:hover { background: #182e49; border-color: #38bdf8; color: #e0f2fe; } "
             "QLabel { background: transparent; border: 0; } "
             "QScrollArea { background: transparent; border: 0; } "
             "QWidget#catalogScrollContent { background: transparent; }");
@@ -53,6 +51,7 @@ public:
 
         m_backBtn = new QPushButton("‹ Назад", this);
         m_backBtn->setObjectName("catalogBackBtn");
+        m_backBtn->setProperty("designIconOnly",true);Design::iconButton(m_backBtn,IconType::ChevronLeft,32);m_backBtn->setToolTip("Назад");m_backBtn->setAccessibleName("Назад");
         m_backBtn->setCursor(Qt::PointingHandCursor);
         m_backBtn->setAutoDefault(false);
         m_backBtn->setVisible(false);
@@ -64,10 +63,12 @@ public:
         titlesBox->setSpacing(2);
 
         m_titleLabel = new QLabel("Каталог промптов", this);
+        m_titleLabel->installEventFilter(this);m_titleLabel->setCursor(Qt::SizeAllCursor);
         m_titleLabel->setStyleSheet("font-size: 15px; font-weight: 700; color: #e0f2fe;");
         titlesBox->addWidget(m_titleLabel);
 
         m_pathLabel = new QLabel("Выберите промпт для добавления", this);
+        m_pathLabel->installEventFilter(this);m_pathLabel->setCursor(Qt::SizeAllCursor);
         m_pathLabel->setStyleSheet("font-size: 11px; font-weight: 500; color: #7dd3fc;");
         titlesBox->addWidget(m_pathLabel);
 
@@ -87,17 +88,6 @@ public:
 
         scroll->setWidget(m_scrollContent);
         root->addWidget(scroll, 1);
-
-        // Footer manager button
-        auto* managerBtn = new QPushButton("🗂  Открыть полную библиотеку промптов…", this);
-        managerBtn->setObjectName("catalogManagerBtn");
-        managerBtn->setCursor(Qt::PointingHandCursor);
-        managerBtn->setAutoDefault(false);
-        connect(managerBtn, &QPushButton::clicked, this, [this] {
-            openFullManagerRequested = true;
-            accept();
-        });
-        root->addWidget(managerBtn);
 
         resize(500, 480);
         populate("");
@@ -166,7 +156,7 @@ public:
                     row->setContentsMargins(14, 8, 14, 8);
                     row->setSpacing(12);
 
-                    auto* icon = new QLabel("📁", btn);
+                    auto* icon = new QLabel(btn);icon->setPixmap(VectorIcons::getPixmap(IconType::Folder,20,"#38bdf8"));
                     icon->setStyleSheet("font-size: 18px; color: #38bdf8;");
                     icon->setAttribute(Qt::WA_TransparentForMouseEvents);
                     row->addWidget(icon);
@@ -208,7 +198,7 @@ public:
                     row->setContentsMargins(14, 8, 14, 8);
                     row->setSpacing(12);
 
-                    auto* icon = new QLabel("📝", btn);
+                    auto* icon = new QLabel(btn);icon->setPixmap(VectorIcons::getPixmap(IconType::PromptDoc,20,"#a5f3fc"));
                     icon->setStyleSheet("font-size: 18px; color: #a5f3fc;");
                     icon->setAttribute(Qt::WA_TransparentForMouseEvents);
                     row->addWidget(icon);
@@ -232,7 +222,8 @@ public:
 
                     row->addLayout(textBox, 1);
 
-                    auto* badge = new QLabel("+ Вставить", btn);
+                    auto* badge = new QLabel(btn);
+                    badge->setPixmap(VectorIcons::getPixmap(IconType::Plus,18,"#38bdf8"));btn->setToolTip("Вставить промпт");
                     badge->setStyleSheet("font-size: 11px; font-weight: 600; color: #38bdf8; background: #0c4a6e; border-radius: 4px; padding: 4px 8px;");
                     badge->setAttribute(Qt::WA_TransparentForMouseEvents);
                     row->addWidget(badge);
@@ -265,6 +256,17 @@ public:
     }
 
 protected:
+    bool eventFilter(QObject* object,QEvent* event) override {
+        if(object==m_titleLabel||object==m_pathLabel) {
+            if(event->type()==QEvent::MouseButtonPress) {
+                auto* mouse=static_cast<QMouseEvent*>(event);
+                if(mouse->button()==Qt::LeftButton){m_dragging=true;m_dragOffset=mouse->globalPosition().toPoint()-pos();return true;}
+            } else if(event->type()==QEvent::MouseMove&&m_dragging) {
+                move(static_cast<QMouseEvent*>(event)->globalPosition().toPoint()-m_dragOffset);return true;
+            } else if(event->type()==QEvent::MouseButtonRelease&&m_dragging){m_dragging=false;return true;}
+        }
+        return QDialog::eventFilter(object,event);
+    }
     void paintEvent(QPaintEvent* event) override {
         if(!property("canvasGlassEnabled").toBool()) {
             QPainter painter(this);painter.fillRect(rect(),UI::Theme::color("#141f30"));
@@ -272,6 +274,8 @@ protected:
         QDialog::paintEvent(event);
     }
 private:
+    bool m_dragging=false;
+    QPoint m_dragOffset;
     Services::PromptLibrary& m_library;
     QString m_currentFolder;
     QWidget* m_scrollContent{nullptr};

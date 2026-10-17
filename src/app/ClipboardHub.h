@@ -23,6 +23,7 @@ private:
     QTabWidget* m_detailTabs{};QTreeWidget* m_prompts{};QLineEdit* m_promptSearch{};QPlainTextEdit* m_promptText{};QPushButton* m_promptCopy{};
     void refreshPrompts();void selectPrompt();void copyPrompt();
     void activateEntry(QTreeWidgetItem* item);
+    void addPromptToLibrary(const QString& text);
     void refresh();void preview();QJsonObject selected() const;
 };
 }

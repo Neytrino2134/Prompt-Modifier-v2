@@ -7,7 +7,7 @@
 #include <QScreen>
 #include <QGuiApplication>
 namespace UI {
-class PromptLibraryPanel final:public QDialog {
+class PromptLibraryPanel:public QDialog {
 public:
     QString selection;
     explicit PromptLibraryPanel(Services::PromptLibrary& library,QWidget* parent=nullptr):QDialog(parent,Qt::Popup|Qt::FramelessWindowHint) {
@@ -16,7 +16,7 @@ public:
         auto* search=new QLineEdit(this);search->setObjectName("promptLibrarySearch");search->setPlaceholderText("Поиск папок и промптов…");search->setMinimumHeight(40);root->addWidget(search);
         auto* split=new QSplitter(this);auto* explorer=new CatalogExplorerPage(library,"Prompt Library",{},split);explorer->setObjectName("promptLibraryExplorer");
         auto* preview=new QPlainTextEdit(split);preview->setObjectName("promptLibraryPreview");preview->setReadOnly(true);preview->setPlaceholderText("Выберите промпт для просмотра");split->addWidget(explorer);split->addWidget(preview);split->setSizes({600,270});root->addWidget(split,1);
-        auto* use=new QPushButton("Добавить выбранный промпт",this);use->setObjectName("insertLibraryPrompt");use->setProperty("role","primary");use->setMinimumHeight(40);use->setEnabled(false);root->addWidget(use);
+        auto* actions=new QHBoxLayout;auto* use=new QPushButton(this);use->setObjectName("insertLibraryPrompt");use->setProperty("role","primary");use->setProperty("designIconOnly",true);Design::iconButton(use,IconType::Plus,40);use->setToolTip("Добавить выбранный промпт");use->setAccessibleName(use->toolTip());use->setEnabled(false);actions->addWidget(use);actions->addStretch();root->addLayout(actions);
         explorer->selected=[this,preview,use](const auto& item){selection=item.folder?QString():item.content;preview->setPlainText(selection);use->setEnabled(!selection.isEmpty());};
         explorer->activated=[this](const auto& item){if(!item.folder && !item.content.isEmpty()){selection=item.content;accept();}};
         connect(use,&QPushButton::clicked,this,&QDialog::accept);

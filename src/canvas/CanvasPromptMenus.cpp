@@ -31,10 +31,6 @@ void CanvasWidget::showPromptCatalogMenu(const std::shared_ptr<Canvas::NodeEntit
     applyGlassSurface(&menu, 10.0f);
     menu.place(mapToGlobal(screenPos));
     if (menu.exec() == QDialog::Accepted) {
-        if (menu.openFullManagerRequested) {
-            openPromptLibrary(node);
-            return;
-        }
         if (!menu.selection.isEmpty()) {
             if (m_scene.getEntity(node->getId()) != node)
                 return;
@@ -113,9 +109,6 @@ void CanvasWidget::showLibraryDropdownMenu(const std::shared_ptr<Canvas::NodeEnt
         auto *act = menu.addAction("(Library is empty)");
         act->setEnabled(false);
     }
-
-    menu.addSeparator();
-    menu.addAction("📚 Open Full Library Manager...", [this, node]() { openPromptLibrary(node); });
 
     const auto glassMenu = [this](QMenu *surface) {
         surface->setAttribute(Qt::WA_TranslucentBackground);

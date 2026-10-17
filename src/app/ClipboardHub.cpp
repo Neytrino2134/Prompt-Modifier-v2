@@ -114,7 +114,7 @@ void ClipboardHub::setCompactMode(bool compact,bool persist) {
     m_list->header()->setStretchLastSection(false);
     m_list->header()->setSectionResizeMode(0,compact?QHeaderView::Stretch:QHeaderView::Fixed);
     m_list->header()->setSectionResizeMode(1,QHeaderView::Stretch);m_list->header()->setSectionResizeMode(2,QHeaderView::Fixed);
-    if(!compact){m_list->setColumnWidth(0,118);m_list->setColumnWidth(2,116);}m_list->setMinimumWidth(compact?0:400);
+    if(!compact){m_list->setColumnWidth(0,118);m_list->setColumnWidth(2,148);}m_list->setMinimumWidth(compact?0:400);
     if(compact){setMinimumSize(320,300);if(changed)setGeometry(m_miniGeometry.isValid()?m_miniGeometry:QRect(pos(),QSize(420,540)));}
     else {setMinimumSize(720,480);if(changed){setGeometry(m_fullGeometry);if(m_fullMaximized)showMaximized();}}
     if(persist)QSettings("PromptModifier2","PromptModifierApp").setValue("clipboard/compact_mode",compact);
@@ -145,6 +145,11 @@ void ClipboardHub::refresh() {
             const auto id=entry["id"].toString();const bool pinned=entry["pinned"].toBool();
             auto button=[&](IconType icon,const char* object,const QString& tooltip){auto* b=new QPushButton(row);b->setObjectName(object);b->setProperty("entryId",id);b->setProperty("designIconOnly",true);Design::iconButton(b,icon,28);b->setToolTip(tooltip);b->setAccessibleName(tooltip);buttons->addWidget(b);return b;};
             auto* copy=button(IconType::Copy,"clipboardEntryCopy","Скопировать в буфер Windows");connect(copy,&QPushButton::clicked,this,[this,id]{const bool ok=m_history->restore(id);m_status->setText(ok?"Запись скопирована в системный буфер":"Не удалось скопировать запись");});
+            if(type=="text") {
+                auto* add=button(IconType::PromptDoc,"clipboardEntryAddPrompt","Добавить в библиотеку");
+                const auto content=entry["text"].toString();add->setEnabled(!content.trimmed().isEmpty());
+                connect(add,&QPushButton::clicked,this,[this,content]{addPromptToLibrary(content);});
+            }
             auto* pin=button(IconType::PushPin,"clipboardEntryPin",pinned?"Открепить запись":"Закрепить запись");pin->setCheckable(true);pin->setChecked(pinned);pin->setIcon(VectorIcons::get(IconType::PushPin,14,"#9abbdc","#00d2ff","#00d2ff"));
             connect(pin,&QPushButton::clicked,this,[this,id](bool checked){QTimer::singleShot(0,this,[this,id,checked]{m_history->setPinned(id,checked);});});
             auto* remove=button(IconType::TrashCan,"clipboardEntryDelete","Удалить запись");Design::role(remove,"danger");
@@ -157,6 +162,16 @@ void ClipboardHub::refresh() {
     m_more->setVisible(m_hasMore);m_status->setText(m_history->error().isEmpty()?QString("Показано %1 из %2 • Всего записей: %3 • История сохраняется на диске").arg(shown).arg(total).arg(entries.size()):m_history->error());preview();
 }
 void ClipboardHub::preview(){if(m_compact)return;const auto entry=selected();const bool image=entry["type"]=="image";m_text->setVisible(!image);m_image->setVisible(image);m_text->setPlainText(entry["text"].toString());if(image){QImageReader reader(m_history->filePath(entry));reader.setScaledSize(reader.size().scaled(420,460,Qt::KeepAspectRatio));m_image->setPixmap(QPixmap::fromImage(reader.read()));}}
+void ClipboardHub::addPromptToLibrary(const QString& text) {
+    if(text.trimmed().isEmpty())return;
+    auto& library=Services::PromptLibrary::instance();QString folder;
+    for(const auto& item:library.children())if(item.folder&&item.name.compare("Clipboard hub",Qt::CaseInsensitive)==0){folder=item.id;break;}
+    if(folder.isEmpty())folder=library.add("Clipboard hub",{},{},true);
+    if(folder.isEmpty()){m_status->setText(library.error());return;}
+    const auto name=text.simplified().left(60);
+    if(library.add(name,text,folder).isEmpty())m_status->setText(library.error());
+    else m_status->setText("Промпт добавлен в библиотеку: Clipboard hub");
+}
 void ClipboardHub::refreshPrompts() {
     const auto current=m_prompts->currentItem()?m_prompts->currentItem()->data(0,Qt::UserRole).toString():QString();
     QSet<QString> expanded;for(QTreeWidgetItemIterator it(m_prompts);*it;++it)if((*it)->isExpanded())expanded.insert((*it)->data(0,Qt::UserRole).toString());

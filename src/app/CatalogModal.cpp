@@ -139,18 +139,20 @@ void CatalogModal::setupUi() {
 
     rootLayout->addWidget(splitter, 1);
 
+    auto iconAction=[](QPushButton* button,IconType icon,const QString& tip){button->setProperty("designIconOnly",true);Design::iconButton(button,icon,38);button->setToolTip(tip);button->setAccessibleName(tip);};
+    iconAction(openFile,IconType::Folder,"Открыть файл");
     // Bottom Action Buttons
     auto* bottomRow = new QHBoxLayout();
     bottomRow->addStretch();
 
     m_closeBtn = new QPushButton("Close", this);
-    m_closeBtn->setObjectName("closeBtn");
+    m_closeBtn->setObjectName("closeBtn");iconAction(m_closeBtn,IconType::WinClose,"Close");
     m_closeBtn->setAutoDefault(false);
     connect(m_closeBtn, &QPushButton::clicked, this, &QDialog::reject);
     bottomRow->addWidget(m_closeBtn);
 
     m_addBtn = new QPushButton("➕ Add to Canvas", this);
-    m_addBtn->setObjectName("addBtn");
+    m_addBtn->setObjectName("addBtn");iconAction(m_addBtn,IconType::Plus,"Add to Canvas");
     m_addBtn->setEnabled(false);
     connect(m_addBtn, &QPushButton::clicked, this, &CatalogModal::onAddClicked);
     bottomRow->addWidget(m_addBtn);
