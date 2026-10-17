@@ -1,4 +1,5 @@
 #include "CanvasWidgetSupport.h"
+#include <QSet>
 
 namespace UI {
 
@@ -138,12 +139,13 @@ void CanvasWidget::syncEditorImages(const std::shared_ptr<Canvas::NodeEntity> &n
     const bool wasLiveB=node->getProperty("editor_live_input_b","0")=="1";
     const auto version=node->getVersion();
     if (hasConnA || wasLiveA) {
+        const auto oldImages=node->getEditorInputImages();
         const bool changed=node->getEditorInputImages()!=imagesA;
         if(changed)node->setEditorInputImages(imagesA);
         if (!imagesA.empty()) {
             node->setImagePathA(imagesA[0]);
             for (size_t i = 0; changed && i < imagesA.size(); ++i) {
-                node->setEditorInputChecked(static_cast<int>(i), true);
+                if(i>=oldImages.size()||oldImages[i]!=imagesA[i])node->setEditorInputChecked(static_cast<int>(i), true);
             }
         } else {
             node->setImagePathA("");
@@ -161,7 +163,33 @@ void CanvasWidget::syncEditorImages(const std::shared_ptr<Canvas::NodeEntity> &n
 
     node->setProperty("editor_live_input_a",hasConnA?"1":"0");
     node->setProperty("editor_live_input_b",hasConnB?"1":"0");
-    const int count=std::clamp(std::max(int(node->getEditorInputImages().size()),node->getImagePathA().empty()?0:1),0,64);
+    const auto selected=Canvas::EditorCanvasPaging::selectedSources(*node);
+    const int count=int(selected.size());
+    if(node->isSequenceMode()&&!node->isGenerating()) {
+        QJsonArray keys;const auto& inputs=node->getEditorInputImages();
+        auto key=[&](int i){return QString::number(i)+"|"+QString::fromStdString(i<int(inputs.size())?inputs[i]:node->getImagePathA());};
+        for(int i:selected)keys.append(key(i));
+        const auto before=QJsonDocument::fromJson(QByteArray::fromStdString(node->getProperty("editor_sequence_sources","[]"))).array();
+        if(keys!=before) {
+            auto results=QJsonDocument::fromJson(QByteArray::fromStdString(node->getProperty("editor_sequence_results","{}"))).object();
+            const auto outputs=node->getEditorOutputImages();
+            if(before.isEmpty()&&node->getProperty("editor_sequence_sources","").empty()) {
+                for(int i=0;i<int(outputs.size())&&i<int(inputs.size());++i)if(!outputs[i].empty())results.insert(key(i),QString::fromStdString(outputs[i]));
+            } else for(int i=0;i<before.size();++i) {
+                const auto path=i<int(outputs.size())?QString::fromStdString(outputs[i]):QString();
+                if(path.isEmpty())results.remove(before[i].toString());else results.insert(before[i].toString(),path);
+            }
+            QSet<QString> valid;for(int i=0;i<std::max(int(inputs.size()),node->getImagePathA().empty()?0:1);++i)valid.insert(key(i));
+            for(auto it=results.begin();it!=results.end();)if(!valid.contains(it.key()))it=results.erase(it);else ++it;
+            std::vector<std::string> remapped;
+            for(int i=0;i<keys.size();++i){auto path=results[keys[i].toString()].toString();remapped.push_back(path.toStdString());node->setEditorOutputChecked(i,true);node->setProperty("frame_status_"+std::to_string(i),path.isEmpty()?"":"done");}
+            if(remapped!=outputs)node->setEditorOutputImages(remapped);
+            node->setOutputImagePath(remapped.empty()?"":remapped.front());
+            node->setProperty("editor_sequence_sources",QJsonDocument(keys).toJson(QJsonDocument::Compact).toStdString());
+            node->setProperty("editor_sequence_results",QJsonDocument(results).toJson(QJsonDocument::Compact).toStdString());
+            node->setProperty("editor_output_page","0");
+        }
+    }
     const int previous=QString::fromStdString(node->getProperty("editor_projected_count","-1")).toInt();
     if(node->isSequenceMode() && count>0 && count!=previous &&
        ((previous<0&&node->getEditorRangeEnd()==12)||node->getEditorRangeEnd()==previous||node->getEditorRangeEnd()>count))node->setEditorRangeEnd(count);

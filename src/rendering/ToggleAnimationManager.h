@@ -35,7 +35,7 @@ public:
         qint64 elapsed = now - it->second.startTimeMs;
         if (elapsed >= it->second.durationMs) {
             float finalVal = it->second.targetProgress;
-            m_activeAnims.erase(it);
+            // tick() owns cleanup and the final repaint callback.
             return finalVal;
         }
 
@@ -63,10 +63,15 @@ public:
 
         startTimerIfNeeded();
     }
+    bool isAnimating(uint64_t nodeId) const {
+        auto it=m_activeAnims.lower_bound({nodeId,0});
+        return it!=m_activeAnims.end()&&it->first.first==nodeId;
+    }
 
 private:
     ToggleAnimationManager() {
         m_timer.setInterval(16);
+        m_timer.setTimerType(Qt::PreciseTimer);
         QObject::connect(&m_timer, &QTimer::timeout, [this]() {
             tick();
         });

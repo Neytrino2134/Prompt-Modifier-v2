@@ -12,7 +12,12 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
     const Canvas::ImageEditorLayout layout(*hitNode);
     const int control = layout.controlAt(QPointF(localX, localY), hitNode->isSequenceMode());
     if (control >= 0) {
-        if (control == 0)
+        if(control>=80&&control<=85) {
+            const bool output=control>=83;const int mode=(control-80)%3;
+            if(!output&&hitNode->isGenerating())return true;
+            const int count=output?Canvas::EditorCanvasPaging::outputCount(*hitNode):std::min(64,std::max(int(hitNode->getEditorInputImages().size()),hitNode->getImagePathA().empty()?0:1));
+            for(int i=0;i<count;++i){const bool current=output?hitNode->isEditorOutputChecked(i):hitNode->isEditorInputChecked(i);const bool value=mode==0?true:mode==1?false:!current;if(output)hitNode->setEditorOutputChecked(i,value);else hitNode->setEditorInputChecked(i,value);}
+        } else if (control == 0)
             showModelSelectionMenu(hitNode, event->pos());
         else if (control == 1)
             showAspectRatioMenu(hitNode, event->pos());

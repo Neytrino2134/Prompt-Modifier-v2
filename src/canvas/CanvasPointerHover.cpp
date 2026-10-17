@@ -422,8 +422,13 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 else if(control>=40&&control<=47){const QStringList labels={"Select all","Deselect all","Invert selection","Generate selected frames","Download selected","Export ZIP","Send to Note","Refresh connected inputs"};caption=labels[control-40];}
                 else if(control>=60&&control<=69){const QStringList labels={"Add input images","Editor settings","Clear input images","Switch Input A / B","Scroll input images","Scroll output images","Clear outputs","Range start","Range end","Apply range"};caption=labels[control-60];}
                 else if(control>=70&&control<=72){const QStringList labels={"Auto-insert into node","Generation status","Download images"};caption=labels[control-70];}
+                else if(control>=80&&control<=85){const QStringList labels={"Select all","Deselect all","Invert selection"};caption=labels[(control-80)%3];}
                 else if(control>=100)caption=control<120?"Input image: select or drag":"Output frame: select or drag";
-                if(!caption.isEmpty())StyledTooltip::showTooltip(caption,QCursor::pos(),TooltipPlacement::AboveCursor);
+                if(!caption.isEmpty()) {
+                    const Canvas::ImageEditorLayout layout(*textHover);const auto bounds=textHover->getBounds();
+                    const auto rect=control>=70&&control<=72?Canvas::NodeHeaderLayout(bounds.width).statusPill(control-70):layout.hoverRect(control);
+                    if(!rect.isEmpty())StyledTooltip::showTooltip(caption,globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::Top);
+                }
             }
         } else if (textHover->getKind() == Canvas::NodeKind::ImageInput) {
             const int control = textHover->getHoveredEditorControl();

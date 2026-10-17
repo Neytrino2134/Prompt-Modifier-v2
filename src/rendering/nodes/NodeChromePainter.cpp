@@ -109,7 +109,9 @@ void paintHeader(const NodePaintContext& context) {
         p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
         p.setPen(UI::Theme::color(45, 212, 191));
         icon(p2,UI::IconType::Clock);
-        p.drawText(p2.adjusted(20,0,-3,0), Qt::AlignCenter, UI::I18n::text(node.isGenerating() ? "Running..." : node.getEditorOutputImages().empty()?"Ready":"Job done"));
+        const auto& outputs=node.getEditorOutputImages();
+        const bool hasOutput=std::any_of(outputs.begin(),outputs.end(),[](const auto& path){return !path.empty();});
+        p.drawText(p2.adjusted(20,0,-3,0), Qt::AlignCenter, UI::I18n::text(node.isGenerating() ? "Running..." : hasOutput?"Job done":"Ready"));
 
         // 3. Download pill
         float pill3X = pill2X + pill2W + 8.0f;

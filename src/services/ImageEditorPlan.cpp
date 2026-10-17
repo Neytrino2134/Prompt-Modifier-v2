@@ -23,22 +23,27 @@ void ImageEditorPlan::addPromptInput(EditorInputs& inputs,const QString& text) {
 }
 EditorPlan ImageEditorPlan::build(const Canvas::NodeEntity& node,EditorInputs inputs,const QString& document) {
     EditorPlan plan;
-    // Never compact unchecked entries: their original index is also the output frame index.
-    const int connectedCount=int(inputs.imagesA.size());
     if(inputs.imagesA.isEmpty())for(const auto& p:node.getEditorInputImages()) inputs.imagesA<<QString::fromStdString(p);
     if(inputs.imagesA.isEmpty() && !node.getImagePathA().empty()) inputs.imagesA<<QString::fromStdString(node.getImagePathA());
     if(inputs.imagesB.isEmpty())for(const auto& p:node.getEditorInputImagesB()) inputs.imagesB<<QString::fromStdString(p);
     if(inputs.imagesB.isEmpty() && !node.getImagePathB().empty()) inputs.imagesB<<QString::fromStdString(node.getImagePathB());
-    auto selected=[&](int index){return index<connectedCount || node.isEditorInputChecked(index-connectedCount);};
+    std::vector<int> sourceIndices;
+    if(node.isSequenceMode()) {
+        QStringList selectedImages;
+        for(int i=0;i<std::min(64,int(inputs.imagesA.size()));++i)if(node.isEditorInputChecked(i)&&!inputs.imagesA[i].isEmpty()){selectedImages<<inputs.imagesA[i];sourceIndices.push_back(i);}
+        inputs.imagesA=selectedImages;
+    }
+    auto selected=[&](int index){return node.isSequenceMode() || node.isEditorInputChecked(index);};
     QMap<int,QString> localPrompts;
     const auto local=QJsonDocument::fromJson(QString::fromStdString(node.getProperty("editor_frame_prompts","{}")).toUtf8()).object();
     for(auto it=local.begin();it!=local.end();++it) {bool ok=false;int index=it.key().toInt(&ok);if(ok && index>=0)localPrompts[index]=it.value().toString();}
     const int count=node.isSequenceMode()?std::min(64,int(inputs.imagesA.size())):1;
     for(int index=0;index<count;++index) {
+        const int sourceIndex=node.isSequenceMode()?sourceIndices[index]:index;
         if(node.isSequenceMode() && (!node.isEditorOutputChecked(index) || index<node.getEditorRangeStart()-1 || index>=node.getEditorRangeEnd())) continue;
         if(node.isSequenceMode() && !node.isSequentialEditingWithPrompts() && !inputs.imagesA.isEmpty()) {
-            const int sourceIndex=index<inputs.imagesA.size()?index:(inputs.imagesA.size()==1?0:-1);
-            if(sourceIndex<0 || !selected(sourceIndex) || inputs.imagesA[sourceIndex].isEmpty())continue;
+            const int inputIndex=index<inputs.imagesA.size()?index:(inputs.imagesA.size()==1?0:-1);
+            if(inputIndex<0 || !selected(inputIndex) || inputs.imagesA[inputIndex].isEmpty())continue;
         }
         ImageRequest r;r.nodeTitle=QString::fromStdString(node.getTitle())+QString(" / Frame %1").arg(index+1);
         r.owner=document+":"+QString::number(node.getId());r.frame=index;
@@ -50,8 +55,8 @@ EditorPlan ImageEditorPlan::build(const Canvas::NodeEntity& node,EditorInputs in
         r.outpaintPrompt=QString::fromStdString(node.getProperty("outpainting_prompt","{main_prompt}. Fill the white areas to naturally expand the original scene."));
         QString base=QString::fromStdString(node.getContentText());
         if(node.isSequenceMode() && (node.isSequentialPromptMode() || node.isSequentialEditingWithPrompts())) {
-            if(inputs.framePrompts.contains(index)) base=inputs.framePrompts[index];
-            else if(localPrompts.contains(index)) base=localPrompts[index];
+            if(inputs.framePrompts.contains(sourceIndex)) base=inputs.framePrompts[sourceIndex];
+            else if(localPrompts.contains(sourceIndex)) base=localPrompts[sourceIndex];
         }
         QStringList prompts=inputs.text;if(!base.trimmed().isEmpty())prompts.prepend(base);r.prompt=prompts.join(", ");
         if(r.prompt.trimmed().isEmpty() && !(r.provider=="comfy-local" && node.getProperty("comfy_use_workflow_prompt","false")=="true")) {plan.frames.clear();plan.error="Enter or connect a prompt for the selected frames.";return plan;}
@@ -71,7 +76,7 @@ EditorPlan ImageEditorPlan::build(const Canvas::NodeEntity& node,EditorInputs in
         if(!r.maskPath.isEmpty() && !node.getProperty("editor_mask_source","").empty()) {
             const auto source=QString::fromStdString(node.getProperty("editor_mask_source",""));
             const int maskFrame=QString::fromStdString(node.getProperty("editor_mask_frame","0")).toInt();
-            if((node.isSequenceMode() && index!=maskFrame) || r.images.isEmpty() || r.images.first()!=source)r.maskPath.clear();
+            if((node.isSequenceMode() && sourceIndex!=maskFrame) || r.images.isEmpty() || r.images.first()!=source)r.maskPath.clear();
         }
         if(r.images.size()>14) {plan.frames.clear();plan.error="At most 14 images may be used for one frame.";return plan;}
         if(r.provider=="comfy-local") {

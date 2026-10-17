@@ -45,13 +45,15 @@ void paintEditorOutputToolbar(const ImageEditorPaintContext &state) {
     state.drawPage(rightX + 340, outHdrY, true);
 
     // Clear state pill on right
-    QRectF clearStatePill(rightX + rightW - 86.0f, outHdrY + 3.0f, 80.0f, 20.0f);
+    QRectF clearStatePill=state.layout.clearOutputs();
     p.setPen(QPen(UI::Theme::color(71, 85, 105), 1.0));
     p.setBrush(UI::Theme::color(15, 23, 42));
     p.drawRoundedRect(clearStatePill, 3.0, 3.0);
     p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
     p.setPen(UI::Theme::color(203, 213, 225));
     state.iconButton(clearStatePill,UI::IconType::ClearCacheBroom,66);
+    const UI::IconType selectionIcons[]={UI::IconType::Grid2x2,UI::IconType::WinClose,UI::IconType::ResetCanvasLoop};
+    for(int i=0;i<3;++i)state.iconButton(state.layout.selectionButton(true,i),selectionIcons[i],83+i);
 
     // 2. Toolbar (Range selector & action buttons)
     float toolY = outHdrY + outHdrH + 6.0f;

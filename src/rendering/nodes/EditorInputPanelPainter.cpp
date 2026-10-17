@@ -33,6 +33,12 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
     state.iconButton(layout.inputHeaderAction(0),UI::IconType::Plus,60);
     state.iconButton(layout.inputHeaderAction(1),UI::IconType::SettingsGear,61);
     state.iconButton(layout.inputHeaderAction(2),UI::IconType::Trash,62);
+    if(!Canvas::EditorCanvasPaging::sourceB(node)) {
+        const UI::IconType icons[]={UI::IconType::Grid2x2,UI::IconType::WinClose,UI::IconType::ResetCanvasLoop};
+        for(int i=0;i<3;++i)state.iconButton(layout.selectionButton(false,i),icons[i],80+i);
+        p.setFont(makeNodeFont(8));p.setPen(UI::Theme::color(148,172,196));
+        p.drawText(QRectF(leftX+96,contentY+32,leftW-96,26),Qt::AlignVCenter|Qt::AlignLeft,UI::I18n::text(QString("Selected: %1 / %2").arg(Canvas::EditorCanvasPaging::selectedSources(node).size()).arg(Canvas::EditorCanvasPaging::inputCount(node))));
+    }
 
     // 2. Input Thumbnails Grid (4 columns x 3 rows = 12 slots)
     float inGridY = float(layout.inputCard(0).y()); state.panel(layout.inputViewport());

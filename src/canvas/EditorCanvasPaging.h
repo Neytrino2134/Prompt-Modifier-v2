@@ -14,7 +14,14 @@ struct EditorCanvasPaging {
     static std::string fallback(const NodeEntity& n) { return sourceB(n)?n.getImagePathB():n.getImagePathA(); }
     static std::vector<std::string> editableInputs(const NodeEntity& n) {auto result=inputs(n);if(result.empty() && !fallback(n).empty())result.push_back(fallback(n));return result;}
     static int inputCount(const NodeEntity& n) { return std::max(int(inputs(n).size()),fallback(n).empty()?0:1); }
-    static int outputCount(const NodeEntity& n) { return n.isSequenceMode()?std::clamp(std::max(int(n.getEditorInputImages().size()),n.getImagePathA().empty()?0:1),0,limit):std::clamp(std::max(1,int(n.getEditorOutputImages().size())),1,limit); }
+    static std::vector<int> selectedSources(const NodeEntity& n) {
+        std::vector<int> indices;const auto& paths=n.getEditorInputImages();
+        const int count=std::min(limit,std::max(int(paths.size()),n.getImagePathA().empty()?0:1));
+        for(int i=0;i<count;++i)if(n.isEditorInputChecked(i)&&!(i<int(paths.size())?paths[i]:n.getImagePathA()).empty())indices.push_back(i);
+        return indices;
+    }
+    static int sourceIndex(const NodeEntity& n,int frame){const auto selected=selectedSources(n);return frame>=0&&frame<int(selected.size())?selected[frame]:-1;}
+    static int outputCount(const NodeEntity& n) { return n.isSequenceMode()?int(selectedSources(n).size()):std::clamp(std::max(1,int(n.getEditorOutputImages().size())),1,limit); }
     static int pages(int count) { return std::max(1,(count+capacity-1)/capacity); }
     static std::string key(const NodeEntity& n,bool output) { return output?"editor_output_page":(sourceB(n)?"editor_input_page_b":"editor_input_page_a"); }
     static int columns(bool output){return output?6:4;}

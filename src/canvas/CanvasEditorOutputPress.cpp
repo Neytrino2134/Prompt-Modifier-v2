@@ -28,7 +28,7 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
                 update();
                 return true;
             }
-            if (localX >= rightX + rightW - 86.0f) {
+            if (layout.clearOutputs().contains(local)) {
                 hitNode->clearEditorOutputImages();
                 hitNode->setOutputImagePath("");
                 hitNode->markDirty();

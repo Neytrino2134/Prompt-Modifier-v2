@@ -42,7 +42,8 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
             bool sourcePreview=false;
             if(!hasOutImg&&node.isSequenceMode()) {
                 const auto& sources=node.getEditorInputImages();
-                outPath=cardIdx<int(sources.size())?sources[cardIdx]:(cardIdx==0?node.getImagePathA():"");
+                const int source=Canvas::EditorCanvasPaging::sourceIndex(node,cardIdx);
+                outPath=source>=0&&source<int(sources.size())?sources[source]:(source==0?node.getImagePathA():"");
                 sourcePreview=!outPath.empty()&&QFile::exists(QString::fromStdString(outPath));
             }
             if (hasOutImg) {

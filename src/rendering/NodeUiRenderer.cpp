@@ -16,6 +16,7 @@
 #include <QDateTime>
 #include <QCryptographicHash>
 #include <QImageReader>
+#include "ToggleAnimationManager.h"
 #include "services/PreviewImageCache.h"
 
 namespace Rendering {
@@ -80,6 +81,8 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
     if(simple) {
         // At <66% a 1x card already exceeds its displayed pixel size.
         m_viewerRasterScales[node->getId()]=1.f;
+    } else if(node->getKind()==Canvas::NodeKind::ImageEditor&&ToggleAnimationManager::instance().isAnimating(node->getId())) {
+        m_viewerRasterScales[node->getId()]=std::clamp(std::ceil(m_viewScale),1.f,4.f);
     } else if(projectedCard) {
         float scale=.5f;while(scale<std::min(4.f,m_viewScale))scale*=2;
         m_viewerRasterScales[node->getId()]=scale;
