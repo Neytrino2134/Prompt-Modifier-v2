@@ -37,6 +37,7 @@ ImageViewerModal::ImageViewerModal(const QStringList& imageSources, int initialI
     setModal(false);
     m_miniHost=parent;
     if(parent)parent->installEventFilter(this);
+    if(parent&&parent->window()!=parent)parent->window()->installEventFilter(this);
     setSizeGripEnabled(true);
     resize(1260, 840);
     setMinimumSize(640, 480);
@@ -365,11 +366,16 @@ void ImageViewerModal::toggleMini() {
     showNormal();hide();
     m_mini=true;m_miniMoved=false;
     setWindowModality(Qt::NonModal);
-    setParent(m_miniHost,Qt::Widget);
+    // Keep the viewer's backing store separate from the native D3D canvas and
+    // its glass overlays. Reparenting it as a child widget promotes/mixes their
+    // native surfaces and leaves stale pixels when the viewer moves.
+    setParent(m_miniHost,Qt::Tool|Qt::FramelessWindowHint);
     setMinimumSize(320,220);
     m_toolbar->hide();m_bottomBar->hide();m_dimBadge->hide();m_sizeBadge->hide();
     resize(std::min(480,m_miniHost->width()),std::min(340,m_miniHost->height()));
-    move(std::max(0,m_miniHost->width()-width()-16),std::max(0,m_miniHost->height()-height()-16));
+    const auto origin=m_miniHost->mapToGlobal(QPoint());
+    setProperty("miniHostOrigin",origin);
+    move(origin+QPoint(std::max(0,m_miniHost->width()-width()-16),std::max(0,m_miniHost->height()-height()-16)));
     show();raise();layout()->activate();m_canvas->fit();
 }
 
@@ -402,9 +408,15 @@ bool ImageViewerModal::eventFilter(QObject* object,QEvent* event) {
             m_resizeEdges={};return true;
         }
     }
-    if(object==m_miniHost && event->type()==QEvent::Resize && m_mini) {
-        const int right=std::max(0,m_miniHost->width()-width()-16),bottom=std::max(0,m_miniHost->height()-height()-16);
-        move(m_miniMoved?QPoint(std::clamp(x(),0,right),std::clamp(y(),0,bottom)):QPoint(right,bottom));
+    if(m_miniHost && m_mini && (object==m_miniHost || object==m_miniHost->window()) &&
+       (event->type()==QEvent::Resize || event->type()==QEvent::Move)) {
+        const auto origin=m_miniHost->mapToGlobal(QPoint());
+        const auto previous=property("miniHostOrigin").toPoint();
+        setProperty("miniHostOrigin",origin);
+        const int right=origin.x()+std::max(0,m_miniHost->width()-width()-16);
+        const int bottom=origin.y()+std::max(0,m_miniHost->height()-height()-16);
+        const auto target=pos()+origin-previous;
+        move(m_miniMoved?QPoint(std::clamp(target.x(),origin.x(),right),std::clamp(target.y(),origin.y(),bottom)):QPoint(right,bottom));
         raise();
     }
     return QDialog::eventFilter(object,event);
@@ -436,7 +448,7 @@ void ImageViewerModal::mouseMoveEvent(QMouseEvent* event) {
     if (m_isDraggingHeader && (event->buttons() & Qt::LeftButton)) {
         if (!isMaximized()&&!isFullScreen()) {
             const auto target=event->globalPosition().toPoint()-m_dragPosition;
-            move(m_mini&&parentWidget()?parentWidget()->mapFromGlobal(target):target);
+            move(target);
             if(m_mini)m_miniMoved=true;
         }
         event->accept(); return;
