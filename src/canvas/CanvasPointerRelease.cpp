@@ -11,6 +11,9 @@
 namespace UI {
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
+    if(event->button()==Qt::LeftButton&&property("textScrollNode").toULongLong()) {
+        setProperty("textScrollNode",QVariant());event->accept();return;
+    }
     if(event->button()==Qt::LeftButton&&property("mediaSliderNode").toULongLong()){setProperty("mediaSliderNode",QVariant());event->accept();return;}
     if(event->button()==Qt::LeftButton&&property("editorScrollNode").toULongLong()) {
         setProperty("editorScrollNode",QVariant());update();event->accept();return;

@@ -1,5 +1,6 @@
 #include "ImageOutputLayout.h"
 #include "CanvasWidgetSupport.h"
+#include "TextFieldScroll.h"
 
 namespace UI {
 
@@ -12,6 +13,19 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
 
     if (handleNodeHeaderPress(hitNode, localX, localY, event, worldPos))
         return true;
+    if(event->button()==Qt::LeftButton&&(hitNode->getKind()==Canvas::NodeKind::TextInput||hitNode->getKind()==Canvas::NodeKind::ImageEditor)) {
+        if(const auto field=Canvas::NodeLayout::hitTestTextField(*hitNode,{localX,localY});field&&field->multiline) {
+            const auto scroll=Canvas::TextFieldScroll::measure(*hitNode,*field,m_textController);
+            if(scroll.track.adjusted(-2,0,2,0).contains({localX,localY})) {
+                if(!m_textController.isFieldActive(hitNode->getId(),field->fieldKey))startInNodeTextEdit(hitNode,field->fieldKey,{-1,-1});
+                setProperty("textScrollNode",QVariant::fromValue<qulonglong>(hitNode->getId()));
+                setProperty("textScrollField",QString::fromStdString(field->fieldKey));
+                setProperty("textScrollGrab",scroll.thumb.contains({localX,localY})?localY-scroll.thumb.top():scroll.thumb.height()/2);
+                setProperty("textScrollMaximum",scroll.maximum);
+                mouseMoveEvent(event);event->accept();return true;
+            }
+        }
+    }
     if(hitNode->getKind()==Canvas::NodeKind::MediaViewer&&!Canvas::NodePresentation::simple()){handleMediaViewerMousePress(hitNode,localX,localY);return true;}
     if(Canvas::NodePresentation::simple()) {
         const auto field=Canvas::NodeLayout::hitTestTextField(*hitNode,{localX,localY});

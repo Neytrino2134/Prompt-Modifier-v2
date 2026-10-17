@@ -150,7 +150,6 @@ void CanvasTextController::scrollField(NodeEntity& node,const NodeTextFieldSpec&
     if(active){m_session->spec=spec;doc.updateLayout(spec);}
     const float maxX=std::max(0.f,doc.documentWidth()-float(spec.innerRect().width()));
     const float maxY=std::max(0.f,doc.documentHeight()-float(spec.innerRect().height()));
-    if(maxY==0 && delta.x()==0 && maxX>0){delta.setX(delta.y());delta.setY(0);}
     const auto keyX="text_scroll_x_"+spec.fieldKey,keyY="text_scroll_y_"+spec.fieldKey;
     const float x=active?m_session->scrollX:QString::fromStdString(node.getProperty(keyX,"0")).toFloat();
     const float y=active?m_session->scrollY:QString::fromStdString(node.getProperty(keyY,"0")).toFloat();

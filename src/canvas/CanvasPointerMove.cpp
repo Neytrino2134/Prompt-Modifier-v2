@@ -1,4 +1,5 @@
 #include "TextInputLayout.h"
+#include "TextFieldScroll.h"
 #include "MediaViewerLayout.h"
 #include "services/MediaPlayback.h"
 #include "ImageEditorLayout.h"
@@ -32,6 +33,18 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
                                                       static_cast<float>(event->pos().y()), w, h);
 
     const auto mediaSlider=property("mediaSliderNode").toULongLong();
+    if(const auto id=property("textScrollNode").toULongLong();id&&(event->buttons()&Qt::LeftButton)) {
+        auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(id));
+        if(node)if(const auto field=Canvas::NodeLayout::findTextField(*node,property("textScrollField").toString().toStdString())) {
+            const auto* session=m_textController.getSession();
+            const float current=session?session->scrollY:0;
+            const Canvas::TextFieldScroll scroll(*field,float(field->innerRect().height())+property("textScrollMaximum").toFloat(),current);
+            const float target=scroll.position(worldPos.y-node->getBounds().y-property("textScrollGrab").toFloat());
+            m_textController.scrollField(*node,*field,{0,current-target});
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(id);update();
+        }
+        setCursor(Qt::PointingHandCursor);event->accept();return;
+    }
     if(mediaSlider&&(event->buttons()&Qt::LeftButton)){auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(mediaSlider));if(node){const Canvas::MediaViewerLayout l(*node);auto& player=Services::MediaPlayback::instance();const bool seek=property("mediaSliderControl").toInt()==20;const auto r=seek?l.seek():l.volume();const double fraction=std::clamp((worldPos.x-node->getBounds().x-r.left())/r.width(),0.,1.);if(seek)player.seek(qint64(fraction*player.duration()));else player.volume(int(fraction*100));}event->accept();return;}
     const auto editorScrollId=property("editorScrollNode").toULongLong();
     if(editorScrollId&&(event->buttons()&Qt::LeftButton)) {

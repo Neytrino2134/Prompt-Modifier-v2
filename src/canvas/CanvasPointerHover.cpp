@@ -565,6 +565,14 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
     }
 
     if (hitEntity) {
+        const auto textNode=std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
+        if(textNode&&!textNode->isCollapsed()&&(textNode->getKind()==Canvas::NodeKind::TextInput||textNode->getKind()==Canvas::NodeKind::ImageEditor)) {
+            const QPointF local(worldPos.x-textNode->getBounds().x,worldPos.y-textNode->getBounds().y);
+            if(const auto field=Canvas::NodeLayout::hitTestTextField(*textNode,local);field&&field->multiline) {
+                const QRectF track(field->bounds.right()-13,field->innerRect().top(),11,field->innerRect().height());
+                if(track.contains(local))setCursor(Qt::PointingHandCursor);
+            }
+        }
         const auto input = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
         if (!Canvas::NodePresentation::simple() && input && input->getKind() == Canvas::NodeKind::ImageInput && !input->isCollapsed() &&
             hitResizeId == 0 && hitPortNodeId == 0 && hitHeaderBtn < 0 && m_currentTool == CanvasTool::Edit) {

@@ -1,4 +1,5 @@
 #include "StartupWelcomeScreen.h"
+#include <QWindow>
 
 #include "Application.h"
 #include "SettingsDialog.h"
@@ -29,6 +30,7 @@ StartupWelcomeScreen::StartupWelcomeScreen(bool canResume, QWidget *parent)
         parent->installEventFilter(this);
     }
     setupUi(canResume);
+    installEventFilter(this);
     m_clock.start();
     m_animation.setTimerType(Qt::PreciseTimer);
     m_animation.setInterval(16);
@@ -160,6 +162,10 @@ void StartupWelcomeScreen::choose(Action action) {
 }
 
 bool StartupWelcomeScreen::eventFilter(QObject *watched, QEvent *event) {
+    if(watched==this&&event->type()==QEvent::MouseButtonPress) {
+        const auto* mouse=static_cast<QMouseEvent*>(event);
+        if(mouse->button()==Qt::LeftButton&&window()->windowHandle()&&window()->windowHandle()->startSystemMove())return true;
+    }
     if (watched == parentWidget() && event->type() == QEvent::Resize) {
         setGeometry(parentWidget()->rect());
         raise();

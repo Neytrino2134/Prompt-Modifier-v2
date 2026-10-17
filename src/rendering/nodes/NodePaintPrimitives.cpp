@@ -7,6 +7,7 @@
 #include "canvas/NodeLayout.h"
 #include "canvas/CanvasTextDocument.h"
 #include "canvas/CanvasTextController.h"
+#include "canvas/TextFieldScroll.h"
 
 namespace Rendering::Nodes {
 
@@ -52,6 +53,12 @@ void renderNodeTextField(
     p.drawRoundedRect(spec.bounds, spec.borderRadius, spec.borderRadius);
 
     // Text & Caret
+    const auto scrollbar=[&](float height,float offset) {
+        if(!spec.multiline||(node.getKind()!=Canvas::NodeKind::TextInput&&node.getKind()!=Canvas::NodeKind::ImageEditor))return;
+        const Canvas::TextFieldScroll scroll(spec,height,offset);
+        p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(25,39,54));p.drawRoundedRect(scroll.track,3,3);
+        p.setBrush(scroll.maximum>0?UI::Theme::primary():UI::Theme::color(67,85,105));p.drawRoundedRect(scroll.thumb,3,3);
+    };
     if (session) {
         const_cast<Canvas::CanvasTextDocument&>(session->doc).draw(
             &p,
@@ -62,6 +69,7 @@ void renderNodeTextField(
             session->scrollY,
             session->scrollX
         );
+        scrollbar(session->doc.documentHeight(),session->scrollY);
     } else {
         Canvas::CanvasTextDocument doc;
         const auto text=Canvas::CanvasTextController::fieldText(node,fieldKey);
@@ -69,6 +77,7 @@ void renderNodeTextField(
         const float x=std::clamp(QString::fromStdString(node.getProperty("text_scroll_x_"+fieldKey,"0")).toFloat(),0.f,std::max(0.f,doc.documentWidth()-float(spec.innerRect().width())));
         const float y=std::clamp(QString::fromStdString(node.getProperty("text_scroll_y_"+fieldKey,"0")).toFloat(),0.f,std::max(0.f,doc.documentHeight()-float(spec.innerRect().height())));
         doc.draw(&p, spec.innerRect(), -1, -1, false, y,x);
+        scrollbar(doc.documentHeight(),y);
     }
 
     p.restore();

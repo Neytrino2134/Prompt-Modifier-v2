@@ -63,7 +63,7 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
         const QPointF local(inputWorld.x-inputNode->getBounds().x,inputWorld.y-inputNode->getBounds().y);
         if(const auto field=Canvas::NodeLayout::hitTestTextField(*inputNode,local)) {
             QPointF movement=event->pixelDelta().isNull()?QPointF(event->angleDelta())*.5:QPointF(event->pixelDelta());
-            if(event->modifiers()&Qt::ShiftModifier)movement=QPointF(movement.x()!=0?movement.x():movement.y(),0);
+            movement.setX(0);
             m_textController.scrollField(*inputNode,*field,movement);
             m_imageRenderer->getNodeUiRenderer().invalidateNode(inputNode->getId());
             update();event->accept();return;
