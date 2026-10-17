@@ -18,6 +18,7 @@
 #include <QWheelEvent>
 #include <QKeyEvent>
 #include <QPointer>
+#include <array>
 
 namespace UI {
 
@@ -40,6 +41,7 @@ protected:
     void keyPressEvent(QKeyEvent* event) override;
     void changeEvent(QEvent* event) override;
     bool eventFilter(QObject* object,QEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
 
 private slots:
     void onZoomChanged(int val);
@@ -58,6 +60,12 @@ private:
     void loadCurrentSource();
     void toggleMini();
     void restoreFromMini();
+    void sizeForImage();
+    void layoutResizeGrips();
+    std::array<QWidget*,8> m_resizeGrips{};
+    Qt::Edges m_resizeEdges{};
+    QPoint m_resizeStart;
+    QRect m_resizeGeometry;
 
     QString m_imagePath;
     QImage m_sourceImage;

@@ -17,6 +17,7 @@
 #include <QTimer>
 #include <QPainter>
 #include <QPainterPath>
+#include <QScreen>
 #include <algorithm>
 
 namespace UI {
@@ -83,8 +84,15 @@ ImageViewerModal::ImageViewerModal(const QStringList& imageSources, int initialI
         m_dimBadge->setFixedHeight(size);m_sizeBadge->setFixedHeight(size);
     });
     new DialogOutline(this);
-    const auto geometry = QSettings().value("image_viewer/window_geometry").toByteArray();
-    if (!geometry.isEmpty()) restoreGeometry(geometry);
+    const std::array<Qt::Edges,8> edges{Qt::LeftEdge,Qt::RightEdge,Qt::TopEdge,Qt::BottomEdge,
+        Qt::LeftEdge|Qt::TopEdge,Qt::RightEdge|Qt::TopEdge,Qt::LeftEdge|Qt::BottomEdge,Qt::RightEdge|Qt::BottomEdge};
+    for(size_t i=0;i<edges.size();++i) {
+        auto* grip=new QWidget(this);m_resizeGrips[i]=grip;
+        grip->setProperty("viewerResizeEdges",int(edges[i]));
+        grip->setCursor(i<2?Qt::SizeHorCursor:i<4?Qt::SizeVerCursor:i==4||i==7?Qt::SizeFDiagCursor:Qt::SizeBDiagCursor);
+        grip->installEventFilter(this);
+    }
+    layoutResizeGrips();
     connect(qApp, &QCoreApplication::aboutToQuit, this, &ImageViewerModal::saveWindowGeometry);
 }
 
@@ -303,7 +311,41 @@ void ImageViewerModal::closeEvent(QCloseEvent* event) {
 }
 void ImageViewerModal::showEvent(QShowEvent* event) {
     QDialog::showEvent(event);
-    if (m_firstShow) { m_firstShow = false; QTimer::singleShot(0, this, &ImageViewerModal::onFitToWindow); }
+    if (m_firstShow) { m_firstShow = false; QTimer::singleShot(0, this, &ImageViewerModal::sizeForImage); }
+}
+
+void ImageViewerModal::sizeForImage() {
+    if(m_mini||isFullScreen()||m_sourceImage.isNull())return;
+    ensurePolished();layout()->activate();
+    QRect available=m_miniHost?QRect(m_miniHost->mapToGlobal(QPoint()),m_miniHost->size()):screen()->availableGeometry();
+    available=available.adjusted(16,16,-16,-16);
+    const QSize chrome(width()-m_canvas->width()+32,height()-m_canvas->height()+32);
+    const QSize wanted=m_sourceImage.size()+chrome;
+    const bool oneToOne=wanted.width()<=available.width()&&wanted.height()<=available.height();
+    const int side=std::min(available.width(),available.height());
+    setMinimumSize(std::min(640,available.width()),std::min(480,available.height()));
+    const QSize target=oneToOne?wanted:QSize(side,side);
+    resize(std::clamp(target.width(),minimumWidth(),available.width()),
+           std::clamp(target.height(),minimumHeight(),available.height()));
+    move(available.center()-QPoint(width()/2,height()/2));
+    layout()->activate();m_canvas->fit();
+    if(oneToOne)m_canvas->zoomFromImageCenter(1.0);
+}
+
+void ImageViewerModal::layoutResizeGrips() {
+    const int edge=5,corner=12;
+    const std::array<QRect,8> rects{QRect(0,corner,edge,std::max(0,height()-2*corner)),
+        QRect(width()-edge,corner,edge,std::max(0,height()-2*corner)),
+        QRect(corner,0,std::max(0,width()-2*corner),edge),QRect(corner,height()-edge,std::max(0,width()-2*corner),edge),
+        QRect(0,0,corner,corner),QRect(width()-corner,0,corner,corner),
+        QRect(0,height()-corner,corner,corner),QRect(width()-corner,height()-corner,corner,corner)};
+    for(size_t i=0;i<m_resizeGrips.size();++i)if(auto* grip=m_resizeGrips[i]) {
+        grip->setGeometry(rects[i]);grip->setVisible(!isFullScreen()&&!isMaximized());grip->raise();
+    }
+}
+
+void ImageViewerModal::resizeEvent(QResizeEvent* event) {
+    QDialog::resizeEvent(event);layoutResizeGrips();
 }
 
 void ImageViewerModal::onToggleMaximize() {
@@ -341,6 +383,25 @@ void ImageViewerModal::restoreFromMini() {
 }
 
 bool ImageViewerModal::eventFilter(QObject* object,QEvent* event) {
+    if(object->property("viewerResizeEdges").isValid()&&!isFullScreen()&&!isMaximized()) {
+        if(event->type()==QEvent::MouseButtonPress) {
+            auto* mouse=static_cast<QMouseEvent*>(event);
+            if(mouse->button()==Qt::LeftButton) {
+                m_resizeEdges=Qt::Edges(object->property("viewerResizeEdges").toInt());
+                m_resizeStart=mouse->globalPosition().toPoint();m_resizeGeometry=geometry();return true;
+            }
+        } else if(event->type()==QEvent::MouseMove&&m_resizeEdges) {
+            const auto delta=static_cast<QMouseEvent*>(event)->globalPosition().toPoint()-m_resizeStart;
+            auto rect=m_resizeGeometry;
+            if(m_resizeEdges.testFlag(Qt::LeftEdge))rect.setLeft(std::min(rect.right()-minimumWidth()+1,rect.left()+delta.x()));
+            if(m_resizeEdges.testFlag(Qt::RightEdge))rect.setRight(std::max(rect.left()+minimumWidth()-1,rect.right()+delta.x()));
+            if(m_resizeEdges.testFlag(Qt::TopEdge))rect.setTop(std::min(rect.bottom()-minimumHeight()+1,rect.top()+delta.y()));
+            if(m_resizeEdges.testFlag(Qt::BottomEdge))rect.setBottom(std::max(rect.top()+minimumHeight()-1,rect.bottom()+delta.y()));
+            setGeometry(rect);if(m_mini)m_miniMoved=true;return true;
+        } else if(event->type()==QEvent::MouseButtonRelease&&m_resizeEdges) {
+            m_resizeEdges={};return true;
+        }
+    }
     if(object==m_miniHost && event->type()==QEvent::Resize && m_mini) {
         const int right=std::max(0,m_miniHost->width()-width()-16),bottom=std::max(0,m_miniHost->height()-height()-16);
         move(m_miniMoved?QPoint(std::clamp(x(),0,right),std::clamp(y(),0,bottom)):QPoint(right,bottom));
@@ -358,6 +419,7 @@ void ImageViewerModal::updateMaximizeIcon() {
 void ImageViewerModal::changeEvent(QEvent* event) {
     if (event->type() == QEvent::WindowStateChange) {
         updateMaximizeIcon();
+        layoutResizeGrips();
     }
     QDialog::changeEvent(event);
 }
