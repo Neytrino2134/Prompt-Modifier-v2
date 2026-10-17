@@ -62,6 +62,13 @@ StyledTooltip::StyledTooltip(QWidget* parent)
 
     m_autoDismissTimer.setSingleShot(true);
     connect(&m_autoDismissTimer, &QTimer::timeout, this, &StyledTooltip::dismiss);
+    m_showTimer.setSingleShot(true);
+    m_showTimer.setInterval(100);
+    connect(&m_showTimer,&QTimer::timeout,this,[this]{
+        if(m_pendingForWidget&&(!m_targetWidget||!m_targetWidget->isVisible()||!m_targetWidget->rect().contains(m_targetWidget->mapFromGlobal(QCursor::pos())))){dismiss();return;}
+        display(m_currentTitle,m_targetAnchor,m_targetPlacement,m_currentShortcut,m_currentDescription);
+        if(m_targetWidget&&settingsHoverTooltip(m_targetWidget)){m_autoDismissTimer.stop();m_hoverGuardTimer.start();}
+    });
     m_hoverGuardTimer.setInterval(80);
     connect(&m_hoverGuardTimer,&QTimer::timeout,this,[this]{
         if(!m_targetWidget){m_hoverGuardTimer.stop();return;}
@@ -113,6 +120,8 @@ void StyledTooltip::setupUI() {
     m_titleLabel->setFont(App::Application::getMainFont(9.0f, QFont::DemiBold));
     m_titleLabel->setStyleSheet("color: #f1f5f9; background: transparent; border: none;");
     m_titleLabel->setTextFormat(Qt::PlainText);
+    m_titleLabel->setWordWrap(true);
+    m_titleLabel->setMaximumWidth(320);
     m_headerLayout->addWidget(m_titleLabel);
 
     m_shortcutBadge = new QLabel(m_containerWidget);
@@ -215,7 +224,7 @@ void StyledTooltip::showTooltip(
     if(!s.isEmpty())s=ShortcutRegistry::instance().shortcutForDefault("Холст",s);
     // Keep a stationary tooltip, but move it when an identical label has a new anchor.
     if (!inst->m_targetWidget && inst->m_targetAnchor == globalPos &&
-        inst->m_targetPlacement == placement && inst->isVisible() && !inst->m_isFadingOut &&
+        inst->m_targetPlacement == placement && (inst->m_showTimer.isActive() || (inst->isVisible() && !inst->m_isFadingOut)) &&
         inst->m_currentTitle == t &&
         inst->m_currentShortcut == s &&
         inst->m_currentDescription == d) {
@@ -230,7 +239,7 @@ void StyledTooltip::showTooltip(
     inst->m_targetAnchor = globalPos;
     inst->m_targetPlacement = placement;
 
-    inst->display(t, globalPos, placement, s, d);
+    inst->scheduleDisplay();
 }
 
 void StyledTooltip::showForWidget(
@@ -257,7 +266,7 @@ void StyledTooltip::showForWidget(
     if(persistent)placement=TooltipPlacement::Top;
 
     // If currently showing for this widget and identical content, keep showing smoothly without restart
-    if (inst->m_targetWidget == widget && inst->m_targetPlacement == placement && inst->isVisible() && !inst->m_isFadingOut &&
+    if (inst->m_targetWidget == widget && inst->m_targetPlacement == placement && (inst->m_showTimer.isActive() || (inst->isVisible() && !inst->m_isFadingOut)) &&
         inst->m_currentTitle == t &&
         inst->m_currentShortcut == s &&
         inst->m_currentDescription == d) {
@@ -287,7 +296,7 @@ void StyledTooltip::showForWidget(
     inst->m_targetAnchor = anchor;
     inst->m_targetPlacement = placement;
 
-    inst->display(t, anchor, placement, s, d);
+    inst->scheduleDisplay();
     if(persistent){inst->m_autoDismissTimer.stop();inst->m_hoverGuardTimer.start();}
     else inst->m_hoverGuardTimer.stop();
 }
@@ -302,6 +311,12 @@ void StyledTooltip::hideCanvasTooltip() {
     if (s_instance && !s_instance->m_targetWidget) {
         s_instance->dismiss();
     }
+}
+
+void StyledTooltip::scheduleDisplay() {
+    dismiss();
+    m_pendingForWidget=bool(m_targetWidget);
+    m_showTimer.start();
 }
 
 void StyledTooltip::display(
@@ -351,7 +366,7 @@ void StyledTooltip::display(
     }
 
     m_fadeAnim->stop();
-    m_fadeAnim->setDuration(85);
+    m_fadeAnim->setDuration(120);
     m_fadeAnim->setStartValue(windowOpacity());
     m_fadeAnim->setEndValue(0.98);
     m_fadeAnim->start();
@@ -360,7 +375,7 @@ void StyledTooltip::display(
 }
 
 void StyledTooltip::dismiss() {
-    m_autoDismissTimer.stop();m_hoverGuardTimer.stop();
+    m_showTimer.stop();m_autoDismissTimer.stop();m_hoverGuardTimer.stop();
 
     if (!isVisible() || m_isFadingOut) {
         return;
@@ -368,7 +383,7 @@ void StyledTooltip::dismiss() {
 
     m_isFadingOut = true;
     m_fadeAnim->stop();
-    m_fadeAnim->setDuration(65);
+    m_fadeAnim->setDuration(90);
     m_fadeAnim->setStartValue(windowOpacity());
     m_fadeAnim->setEndValue(0.0);
     m_fadeAnim->start();

@@ -79,6 +79,7 @@ protected:
 
 private:
     void setupUI();
+    void scheduleDisplay();
     QPoint calculatePosition(const QSize& tipSize, const QPoint& anchor, TooltipPlacement placement);
 
     QWidget* m_containerWidget{nullptr};
@@ -93,6 +94,8 @@ private:
     QGraphicsDropShadowEffect* m_shadowEffect{nullptr};
     QPropertyAnimation* m_fadeAnim{nullptr};
     QTimer m_autoDismissTimer;
+    QTimer m_showTimer;
+    bool m_pendingForWidget{false};
     QTimer m_hoverGuardTimer;
 
     QPoint m_targetAnchor;
