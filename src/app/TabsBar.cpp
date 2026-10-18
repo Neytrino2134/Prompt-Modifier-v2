@@ -262,7 +262,11 @@ void TabsBar::rebuildTabButtons() {
     // Clear existing widgets
     QLayoutItem* item;
     while ((item = m_tabsLayout->takeAt(0)) != nullptr) {
-        delete item->widget();
+        if(auto* widget=item->widget()) {
+            widget->hide();widget->setEnabled(false);
+            disconnect(widget,nullptr,this,nullptr);
+            widget->deleteLater();
+        }
         delete item;
     }
 

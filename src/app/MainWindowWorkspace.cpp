@@ -86,11 +86,15 @@ namespace App {
 
 QByteArray MainWindow::serializeWorkspace() const {
     QJsonArray tabs;
-    for (const auto &tab : m_appHeader->getTabsBar()->tabs()) {
-        auto it = m_tabStates.find(tab.id);
+    // The document owns tab contents; the tab bar supplies presentation order only.
+    QStringList order;
+    for(const auto& tab:m_appHeader->getTabsBar()->tabs())if(m_tabStates.contains(tab.id)&&!order.contains(tab.id))order<<tab.id;
+    for(const auto& [id,state]:m_tabStates)if(!order.contains(id))order<<id;
+    for (const auto &id : order) {
+        auto it = m_tabStates.find(id);
         if (it == m_tabStates.end())
             continue;
-        QByteArray data = tab.id == m_activeTabId
+        QByteArray data = id == m_activeTabId
                               ? Serialization::SceneSerializer::serializeToByteArray(
                                     m_canvasWidget->getScene(), m_canvasWidget->getCamera())
                               : it->second.data;
@@ -99,7 +103,7 @@ QByteArray MainWindow::serializeWorkspace() const {
             Canvas::CanvasCamera camera;
             data = Serialization::SceneSerializer::serializeToByteArray(empty, camera);
         }
-        tabs.append(QJsonObject{{"id", tab.id},
+        tabs.append(QJsonObject{{"id", id},
                                 {"name", it->second.name},
                                 {"filePath", it->second.filePath},
                                 {"canvas", QJsonDocument::fromJson(data).object()}});

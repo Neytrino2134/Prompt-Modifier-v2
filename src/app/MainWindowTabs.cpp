@@ -169,7 +169,8 @@ void MainWindow::startNewWorkspace() {
 }
 
 void MainWindow::onTabSwitched(const QString &tid) {
-    if (tid == m_activeTabId)
+    const QString targetId=tid;
+    if (targetId == m_activeTabId || !m_tabStates.contains(targetId))
         return;
     if (m_canvasWidget)
         m_canvasWidget->finishInNodeTextEdit();
@@ -181,73 +182,71 @@ void MainWindow::onTabSwitched(const QString &tid) {
             m_canvasWidget->getScene(), m_canvasWidget->getCamera());
     }
 
-    // 2. Switch to target tab
-    m_activeTabId = tid;
-    m_canvasWidget->setDocumentId(tid);
-    if (m_appHeader && m_appHeader->getTabsBar()) {
-        m_appHeader->getTabsBar()->setActiveTab(tid);
+    auto& target=m_tabStates.at(targetId);
+    if(target.data.isEmpty()) {
+        Canvas::CanvasScene empty;Canvas::CanvasCamera camera;
+        target.data=Serialization::SceneSerializer::serializeToByteArray(empty,camera);
     }
-
-    auto it = m_tabStates.find(tid);
-    if (it != m_tabStates.end()) {
-        if (!it->second.data.isEmpty()) {
-            Serialization::SceneSerializer::deserializeFromByteArray(
-                it->second.data, m_canvasWidget->getScene(), m_canvasWidget->getCamera());
-        } else {
-            m_canvasWidget->getScene().clear();
-        }
+    // Commit the active identity only after the destination canvas was restored.
+    if(!Serialization::SceneSerializer::deserializeFromByteArray(target.data,m_canvasWidget->getScene(),m_canvasWidget->getCamera())) {
+        if(auto current=m_tabStates.find(m_activeTabId);current!=m_tabStates.end())
+            Serialization::SceneSerializer::deserializeFromByteArray(current->second.data,m_canvasWidget->getScene(),m_canvasWidget->getCamera());
+        m_appHeader->getTabsBar()->setActiveTab(m_activeTabId);
+        m_appHeader->showToast("Cannot restore canvas tab; current canvas preserved", "warning");
+        return;
+    }
+    m_activeTabId = targetId;
+    m_canvasWidget->setDocumentId(targetId);
+    if (m_appHeader && m_appHeader->getTabsBar()) {
+        m_appHeader->getTabsBar()->setActiveTab(targetId);
+    }
         m_canvasWidget->getCommandHistory().clear();
         restoreActiveGenerationState();
+        m_canvasWidget->update();
         updateStatusInfo();
-        m_appHeader->showToast(QString("Switched to %1").arg(it->second.name), "info");
-    }
+        m_appHeader->showToast(QString("Switched to %1").arg(target.name), "info");
 }
 
 void MainWindow::onTabAdded() {
-    if (m_canvasWidget)
-        m_canvasWidget->finishInNodeTextEdit();
     QString tid = "tab_" + QUuid::createUuid().toString(QUuid::WithoutBraces);
     QString tname = QString("Canvas %1").arg(m_tabCounter++);
 
-    // 1. Save current active tab state first
-    if (m_tabStates.find(m_activeTabId) != m_tabStates.end()) {
-        m_tabStates[m_activeTabId].data = Serialization::SceneSerializer::serializeToByteArray(
-            m_canvasWidget->getScene(), m_canvasWidget->getCamera());
-    }
-
-    // 2. Create empty state
-    m_tabStates[tid] = TabState{tid, tname, "", QByteArray(), false};
+    Canvas::CanvasScene empty;Canvas::CanvasCamera camera;
+    m_tabStates[tid] = TabState{tid, tname, "", Serialization::SceneSerializer::serializeToByteArray(empty,camera), false};
 
     if (m_appHeader->getTabsBar()) {
         m_appHeader->getTabsBar()->addTab(tid, tname);
     }
 
-    m_activeTabId = tid;
-    m_canvasWidget->setDocumentId(tid);
-    m_canvasWidget->getScene().clear();
-    m_canvasWidget->getCommandHistory().clear();
-    updateStatusInfo();
+    onTabSwitched(tid);
     m_appHeader->showToast(QString("Created %1").arg(tname), "success");
 }
 
 void MainWindow::onTabClosed(const QString &tid) {
+    // The signal can reference a TabItemWidget member. Never retain that reference
+    // across removal/rebuilding of the tab buttons.
+    const QString closingId=tid;
+    if(!m_tabStates.contains(closingId))return;
     if (m_tabStates.size() <= 1) {
         m_appHeader->showToast("Cannot close the only canvas tab", "warning");
         return;
     }
 
-    m_tabStates.erase(tid);
-    if (m_appHeader->getTabsBar()) {
-        m_appHeader->getTabsBar()->removeTab(tid);
-    }
-
-    if (m_activeTabId == tid) {
-        QString firstId = m_tabStates.begin()->first;
-        onTabSwitched(firstId);
-        if (m_appHeader->getTabsBar()) {
-            m_appHeader->getTabsBar()->setActiveTab(firstId);
+    if (m_activeTabId == closingId) {
+        QString replacement;
+        const auto& tabs=m_appHeader->getTabsBar()->tabs();
+        for(size_t i=0;i<tabs.size();++i)if(tabs[i].id==closingId) {
+            if(i>0)replacement=tabs[i-1].id;
+            else if(i+1<tabs.size())replacement=tabs[i+1].id;
+            break;
         }
+        if(replacement.isEmpty()||!m_tabStates.contains(replacement))
+            for(const auto& [id,state]:m_tabStates)if(id!=closingId){replacement=id;break;}
+        onTabSwitched(replacement);
+        if(m_activeTabId!=replacement)return;
     }
+    m_tabStates.erase(closingId);
+    if (m_appHeader->getTabsBar())m_appHeader->getTabsBar()->removeTab(closingId);
     m_appHeader->showToast("Closed tab", "info");
 }
 
