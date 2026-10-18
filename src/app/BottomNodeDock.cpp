@@ -417,9 +417,9 @@ void BottomNodeDock::setupUi(QWidget* parent) {
 
     // 3. INPUT Group
     auto* textInBtn = createNodeBtn(IconType::LetterT, "Text Input", Canvas::NodeKind::TextInput, "Text Input / Base Prompt", "T");
-    auto* imgViewerBtn = createNodeBtn(IconType::Eye, "Image Viewer", Canvas::NodeKind::ImageViewer, "Image Viewer (Output Source)", "W");
+    auto* imgViewerBtn = createNodeBtn(IconType::Eye, "Image Viewer", Canvas::NodeKind::ImageViewer, "Image Viewer (Output Source)", "Shift+V");
     auto* imgInBtn = createNodeBtn(IconType::Image, "Image Input", Canvas::NodeKind::ImageInput, "Image Input Loader", "I");
-    auto* vidInBtn = createNodeBtn(IconType::VideoPlay, "Image Sequence Generator", Canvas::NodeKind::ImageSequenceGenerator, "Image Sequence Generator", "Shift+S");
+    auto* vidInBtn = createNodeBtn(IconType::VideoPlay, "Media Viewer", Canvas::NodeKind::MediaViewer, "Media Viewer", "M");
     auto* promptInBtn = createNodeBtn(IconType::Stack, "Prompt Sequence", Canvas::NodeKind::PromptSequenceEditor, "Multi-step Prompt Sequencer", "Shift+Q");
     addGroupWithSeparator(DockGroupType::Input, "Input", {textInBtn, imgViewerBtn, imgInBtn, vidInBtn, promptInBtn}, mainLayout);
 
@@ -460,7 +460,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
 
     // 9. SCRIPTS Group
     auto* scriptGenBtn = createNodeBtn(IconType::Stack, "Script Generator", Canvas::NodeKind::ScriptGenerator, "Script generator & runner", "Shift+G");
-    auto* scriptViewBtn = createNodeBtn(IconType::Document, "Script Viewer", Canvas::NodeKind::ScriptViewer, "View & edit script outputs", "Shift+V");
+    auto* scriptViewBtn = createNodeBtn(IconType::Document, "Script Viewer", Canvas::NodeKind::ScriptViewer, "View & edit script outputs", "");
     addGroupWithSeparator(DockGroupType::Scripts, "Scripts", {scriptGenBtn, scriptViewBtn}, mainLayout);
 
     // 10. VIDEO Group

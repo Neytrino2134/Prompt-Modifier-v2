@@ -171,7 +171,7 @@ void CanvasWidget::registerShortcuts() {
         keyPressEvent(&event);
         setProperty("shortcutBypass", false);
     });
-    registry.add("canvas.viewer", "Холст", "Image Viewer Node", {QKeySequence("W")}, this, [this] {
+    registry.add("canvas.viewer", "Холст", "Image Viewer Node", {QKeySequence("Shift+V"), QKeySequence("W")}, this, [this] {
         setProperty("shortcutBypass", true);
         QKeyEvent event(QEvent::KeyPress, QKeySequence("W")[0].key(),
                         QKeySequence("W")[0].keyboardModifiers());
@@ -274,13 +274,6 @@ void CanvasWidget::registerShortcuts() {
         setProperty("shortcutBypass", true);
         QKeyEvent event(QEvent::KeyPress, QKeySequence("Shift+R")[0].key(),
                         QKeySequence("Shift+R")[0].keyboardModifiers());
-        keyPressEvent(&event);
-        setProperty("shortcutBypass", false);
-    });
-    registry.add("canvas.script", "Холст", "Script Viewer", {QKeySequence("Shift+V")}, this, [this] {
-        setProperty("shortcutBypass", true);
-        QKeyEvent event(QEvent::KeyPress, QKeySequence("Shift+V")[0].key(),
-                        QKeySequence("Shift+V")[0].keyboardModifiers());
         keyPressEvent(&event);
         setProperty("shortcutBypass", false);
     });

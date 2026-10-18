@@ -41,7 +41,7 @@ bool CanvasWidget::handleCreationKeys(QKeyEvent *event, int key, const Canvas::P
             return true;
         }
         if (key == Qt::Key_V) {
-            spawnNode(Canvas::NodeKind::ScriptViewer, cursorWorld);
+            spawnNode(Canvas::NodeKind::ImageViewer, cursorWorld);
             return true;
         }
         if (key == Qt::Key_Q) {
