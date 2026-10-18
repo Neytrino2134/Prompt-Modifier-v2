@@ -45,7 +45,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
 
     // 2. Input Thumbnails Grid (4 columns x 3 rows = 12 slots)
     float inGridY = float(layout.inputCard(0).y()); state.panel(layout.inputViewport());
-    p.setBrush(Qt::NoBrush);p.setPen(QPen(node.getProperty("input_area_hover","0")=="1"||node.getProperty("image_drop_hover","0")=="1"?UI::Theme::primary():UI::Theme::color(51,65,85),1.5,Qt::DashLine));p.drawRoundedRect(layout.inputViewport(),7,7);
+    const bool addHover=node.getProperty("input_area_hover","0")=="1"||node.getProperty("image_drop_hover","0")=="1";
     int inCols = layout.galleryColumns(false);
     int inRows = layout.galleryRows(false);
     float slotGap = layout.galleryGap();
@@ -66,7 +66,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
         float sy = inGridY;
         QRectF slotRect(sx, sy, slotW, slotH);
 
-        p.setPen(QPen(UI::Theme::color(51, 65, 85, 140), 1.0, Qt::DashLine));
+        p.setPen(QPen(addHover?UI::Theme::primary():UI::Theme::color(51,65,85,140),addHover?1.8:1.,Qt::DashLine));
         p.setBrush(UI::Theme::color(15, 23, 42, 100));
         p.drawRoundedRect(slotRect, 4.0, 4.0);
 
@@ -91,7 +91,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
                 QRectF slotRect(sx, sy, slotW, slotH);
 
                 if (slotIdx == totalImages) {
-                    p.setPen(QPen(UI::Theme::color(51, 65, 85, 140), 1.0, Qt::DashLine));
+                    p.setPen(QPen(addHover?UI::Theme::primary():UI::Theme::color(51,65,85,140),addHover?1.8:1.,Qt::DashLine));
                     p.setBrush(UI::Theme::color(15, 23, 42, 100));
                     p.drawRoundedRect(slotRect, 4.0, 4.0);
 
@@ -140,7 +140,17 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
                     }
                     const bool b=Canvas::EditorCanvasPaging::sourceB(node);
                     const bool selected=b?slotIdx==QString::fromStdString(node.getProperty("editor_selected_b_index","0")).toInt():node.isEditorInputChecked(slotIdx);
-                    if(selected&&!Canvas::ImageInputSources::linked(node,slotIdx,b))state.icon(layout.inputClose(r*inCols+c),UI::IconType::WinClose);
+                    if(selected&&!Canvas::ImageInputSources::linked(node,slotIdx,b)){
+                        const auto rect=layout.inputClose(r*inCols+c);
+                        const bool hover=node.getProperty("image_close_hover","-1")==std::to_string(slotIdx);
+                        const QColor red(239,68,68);
+                        p.setPen(QPen(hover?red:UI::Theme::primary(),1));
+                        p.setBrush(hover?QColor(153,27,27):UI::Theme::color(18,29,43));
+                        p.drawRoundedRect(rect,3,3);
+                        auto svg=UI::VectorIcons::getSvgTemplate(UI::IconType::WinClose);
+                        svg.replace("COLOR",hover?QString("#ffffff"):UI::Theme::primary().name());
+                        QSvgRenderer renderer(svg.toUtf8());renderer.render(&p,rect.adjusted(3,3,-3,-3));
+                    }
                 } else {
                     p.setFont(makeNodeFont(7.0f));
                     p.setPen(UI::Theme::color(100, 116, 139));

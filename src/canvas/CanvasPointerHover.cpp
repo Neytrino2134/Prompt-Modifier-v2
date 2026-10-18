@@ -137,6 +137,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             {
                 previousNode->setHoveredEditorControl(-1);
                 previousNode->setProperty("input_area_hover","0");
+                previousNode->setProperty("image_close_hover","-1");
             }
         }
         setProperty("appearanceHoverNode", QVariant::fromValue(qulonglong(hoverId)));
@@ -155,7 +156,22 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             float localX = worldPos.x - node->getBounds().x;
             if(node->getKind()==Canvas::NodeKind::ImageInput||node->getKind()==Canvas::NodeKind::ImageEditor){
                 const QPointF p(localX,worldPos.y-node->getBounds().y);
-                const bool inside=node->getKind()==Canvas::NodeKind::ImageInput?Canvas::ImageInputLayout(*node).sourcePanel().contains(p):Canvas::ImageEditorLayout(*node).inputViewport().contains(p);
+                bool inside=false;
+                int close=-1;
+                if(node->getKind()==Canvas::NodeKind::ImageInput){
+                    const Canvas::ImageInputLayout l(*node);
+                    inside=l.sourceCount-l.sourceOffset>=0&&l.sourceCount-l.sourceOffset<l.visibleSources()&&l.addTile().contains(p);
+                    for(int i=0;i<l.visibleSources()&&l.sourceOffset+i<l.sourceCount;++i)
+                        if(l.sourceClose(i).contains(p))close=l.sourceOffset+i;
+                }else{
+                    const Canvas::ImageEditorLayout l(*node);
+                    const int index=Canvas::EditorCanvasPaging::inputCell(*node,p);
+                    inside=index>=0&&index==Canvas::EditorCanvasPaging::inputCount(*node);
+                    for(int i=0;i<l.galleryCapacity(false);++i)
+                        if(l.inputClose(i).contains(p))close=Canvas::EditorCanvasPaging::index(*node,false,i);
+                }
+                const auto closeValue=std::to_string(close);
+                if(node->getProperty("image_close_hover","-1")!=closeValue){node->setProperty("image_close_hover",closeValue);update();}
                 if(node->getProperty("input_area_hover","0")!=(inside?"1":"0")){node->setProperty("input_area_hover",inside?"1":"0");update();}
             }
             float localY = worldPos.y - node->getBounds().y;

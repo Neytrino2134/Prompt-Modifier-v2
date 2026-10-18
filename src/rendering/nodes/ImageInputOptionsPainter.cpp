@@ -55,11 +55,20 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
     {
         thumbnail(l.sourceThumb(i), paths[page + i], page + i, page + i == n.getSelectedBatchIndex(),
                   Canvas::ImageInputLayout::SourceBase + i);
-        if(page+i==n.getSelectedBatchIndex()&&!Canvas::ImageInputSources::linked(n,page+i))icon(l.sourceClose(i),UI::IconType::WinClose);
+        if(page+i==n.getSelectedBatchIndex()&&!Canvas::ImageInputSources::linked(n,page+i)){
+            const auto rect=l.sourceClose(i);
+            const bool hover=n.getProperty("image_close_hover","-1")==std::to_string(page+i);
+            const QColor red(239,68,68);
+            p.setPen(QPen(hover?red:UI::Theme::primary(),1));
+            p.setBrush(hover?QColor(153,27,27):UI::Theme::color(18,29,43));
+            p.drawRoundedRect(rect,3,3);
+            auto svg=UI::VectorIcons::getSvgTemplate(UI::IconType::WinClose);
+            svg.replace("COLOR",hover?QString("#ffffff"):UI::Theme::primary().name());
+            QSvgRenderer vector(svg.toUtf8());vector.render(&p,rect.adjusted(3,3,-3,-3));
+        }
     }
     const bool highlight=n.getProperty("input_area_hover","0")=="1"||n.getProperty("image_drop_hover","0")=="1";
     p.setBrush(Qt::NoBrush);p.setPen(QPen(highlight?UI::Theme::primary():UI::Theme::color(51,65,85),highlight?1.8:1.,Qt::DashLine));
-    p.drawRoundedRect(l.gridViewport(false),5,5);
     if(int(paths.size())-page>=0&&int(paths.size())-page<l.visibleSources()){
         p.drawRoundedRect(l.addTile(),5,5);icon(l.addTile(),UI::IconType::Plus);
     }

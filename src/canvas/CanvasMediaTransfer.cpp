@@ -64,7 +64,14 @@ void CanvasWidget::updateImageDropHover(QPoint position,Qt::KeyboardModifiers mo
     if(auto old=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(previous));old&&(!hovered||hovered->getId()!=previous))old->setProperty("image_drop_hover","0");
     if(hovered&&(hovered->getKind()==Canvas::NodeKind::ImageInput||hovered->getKind()==Canvas::NodeKind::ImageEditor)){
         const QPointF p(world.x-hovered->getBounds().x,world.y-hovered->getBounds().y);
-        const bool inside=hovered->getKind()==Canvas::NodeKind::ImageInput?Canvas::ImageInputLayout(*hovered).sourcePanel().contains(p):Canvas::ImageEditorLayout(*hovered).inputViewport().contains(p);
+        bool inside=false;
+        if(hovered->getKind()==Canvas::NodeKind::ImageInput){
+            const Canvas::ImageInputLayout l(*hovered);
+            inside=l.sourceCount-l.sourceOffset>=0&&l.sourceCount-l.sourceOffset<l.visibleSources()&&l.addTile().contains(p);
+        }else{
+            const int index=Canvas::EditorCanvasPaging::inputCell(*hovered,p);
+            inside=index>=0&&index==Canvas::EditorCanvasPaging::inputCount(*hovered);
+        }
         hovered->setProperty("image_drop_hover",inside?"1":"0");setProperty("imageSourceHoverNode",QVariant::fromValue<qulonglong>(hovered->getId()));update();
     }
     if(mode==0||m_scene.hitTest(world.x,world.y)) {
