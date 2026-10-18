@@ -1,4 +1,5 @@
 #include "ImageOutputLayout.h"
+#include "ImageInputLayout.h"
 #include "CanvasWidgetSupport.h"
 
 namespace UI {
@@ -98,8 +99,13 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                     }
                     return;
                 } else if (node->getKind() == Canvas::NodeKind::ImageInput) {
-                    if (handleImageInputBodyPress(node, localX, localY, event, worldPos))
-                        return;
+                    const Canvas::ImageInputLayout l(*node);const QPointF point(localX,localY);
+                    const int c=l.controlAt(point,node->getImageInputMode());
+                    QStringList paths;int index=-1;
+                    if(c>=Canvas::ImageInputLayout::ResultBase){for(const auto& p:node->getGeneratedSlicePaths())paths<<QString::fromStdString(p);index=l.resultIndex(l.resultOffset+c-Canvas::ImageInputLayout::ResultBase);}
+                    else if(c>=Canvas::ImageInputLayout::SourceBase|| (node->getImageInputMode()==0&&l.dropZone().contains(point))){for(const auto& p:node->getBatchFiles())paths<<QString::fromStdString(p);if(paths.isEmpty()&&!node->getImagePathA().empty())paths<<QString::fromStdString(node->getImagePathA());index=c>=Canvas::ImageInputLayout::SourceBase?l.sourceOffset+c-Canvas::ImageInputLayout::SourceBase:node->getSelectedBatchIndex();}
+                    if(index>=0&&index<paths.size()){auto* viewer=new ImageViewerModal(paths,index,this);viewer->show();viewer->raise();return;}
+                    if (handleImageInputBodyPress(node, localX, localY, event, worldPos))return;
                     if (!node->getImagePathA().empty() &&
                         QFile::exists(QString::fromStdString(node->getImagePathA()))) {
                         openImageViewerForNode(node);

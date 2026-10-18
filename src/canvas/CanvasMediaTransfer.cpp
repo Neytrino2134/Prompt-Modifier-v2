@@ -2,6 +2,8 @@
 #include "services/ImageDrop.h"
 #include "services/MediaFiles.h"
 #include "NoteLayout.h"
+#include "ImageInputSources.h"
+#include "ImageInputLayout.h"
 #include "app/Localization.h"
 #include "app/LiveImageDropMenu.h"
 #include <QSettings>
@@ -44,6 +46,8 @@ void CanvasWidget::dragLeaveEvent(QDragLeaveEvent* event) {
 }
 
 void CanvasWidget::stopImageDropHover() {
+    if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(property("imageSourceHoverNode").toULongLong())))node->setProperty("image_drop_hover","0");
+    setProperty("imageSourceHoverNode",QVariant());update();
     if(auto* timer=findChild<QTimer*>("imageDragHoverTimer",Qt::FindDirectChildrenOnly))timer->stop();
     if(auto* picker=findChild<QWidget*>("liveImageDropMenu",Qt::FindDirectChildrenOnly))picker->hide();
     StyledTooltip::hideCanvasTooltip();
@@ -55,6 +59,14 @@ void CanvasWidget::updateImageDropHover(QPoint position,Qt::KeyboardModifiers mo
     const bool shift=modifiers&Qt::ShiftModifier;
     if(mode==2&&shift&&picker&&picker->isVisible()&&picker->geometry().contains(position))return;
     const auto world=m_camera.screenToWorld(float(position.x()),float(position.y()),float(width()),float(height()));
+    const auto hovered=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(world.x,world.y));
+    const auto previous=property("imageSourceHoverNode").toULongLong();
+    if(auto old=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(previous));old&&(!hovered||hovered->getId()!=previous))old->setProperty("image_drop_hover","0");
+    if(hovered&&(hovered->getKind()==Canvas::NodeKind::ImageInput||hovered->getKind()==Canvas::NodeKind::ImageEditor)){
+        const QPointF p(world.x-hovered->getBounds().x,world.y-hovered->getBounds().y);
+        const bool inside=hovered->getKind()==Canvas::NodeKind::ImageInput?Canvas::ImageInputLayout(*hovered).sourcePanel().contains(p):Canvas::ImageEditorLayout(*hovered).inputViewport().contains(p);
+        hovered->setProperty("image_drop_hover",inside?"1":"0");setProperty("imageSourceHoverNode",QVariant::fromValue<qulonglong>(hovered->getId()));update();
+    }
     if(mode==0||m_scene.hitTest(world.x,world.y)) {
         if(picker)picker->hide();StyledTooltip::hideCanvasTooltip();return;
     }
@@ -199,32 +211,10 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
                 }
                 const QPointF local(dropWorld.x - hitNode->getBounds().x,
                                     dropWorld.y - hitNode->getBounds().y);
-                int slot = Canvas::EditorCanvasPaging::inputCell(*hitNode, local);
-                if (slot < 0) {
-                    event->ignore();
-                    return;
-                }
-                auto images = Canvas::EditorCanvasPaging::editableInputs(*hitNode);
-                int added = 0;
-                for (const auto &file : files) {
-                    if (slot >= Canvas::EditorCanvasPaging::limit)
-                        break;
-                    if (slot >= int(images.size()))
-                        images.resize(slot + 1);
-                    if (!Canvas::EditorCanvasPaging::sourceB(*hitNode))
-                        hitNode->setEditorInputChecked(slot, true);
-                    images[slot++] = file.toStdString();
-                    ++added;
-                }
-                if (Canvas::EditorCanvasPaging::sourceB(*hitNode)) {
-                    hitNode->setEditorInputImagesB(images);
-                    if (!images.empty())
-                        hitNode->setImagePathB(images.front());
-                } else {
-                    hitNode->setEditorInputImages(images);
-                    if (!images.empty())
-                        hitNode->setImagePathA(images.front());
-                }
+                if(!Canvas::ImageEditorLayout(*hitNode).inputViewport().contains(local)){event->ignore();return;}
+                std::vector<std::string> addedPaths;for(const auto& file:files)addedPaths.push_back(file.toStdString());
+                Canvas::ImageInputSources::append(*hitNode,addedPaths,Canvas::EditorCanvasPaging::sourceB(*hitNode));
+                const int added=int(addedPaths.size());
                 update();
                 emit statusMessageChanged(
                     QString("Loaded %1 images into source %2")

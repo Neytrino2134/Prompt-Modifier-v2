@@ -1,10 +1,51 @@
 #include "CanvasWidgetSupport.h"
 #include "ImageInputLayout.h"
+#include "ImageInputSources.h"
+#include "services/DataReaderPayload.h"
 #include "services/ImageDrop.h"
 #include <QThreadPool>
 #include <QPointer>
 #include <QDesktopServices>
 namespace UI {
+void CanvasWidget::refreshImageInputSources(){
+    std::set<Canvas::EntityId> visited;
+    std::function<void(std::shared_ptr<Canvas::NodeEntity>)> refresh=[&](auto node){
+        if(!node||!visited.insert(node->getId()).second)return;
+        if(node->getKind()==Canvas::NodeKind::ImageViewer){
+            if(!node->getInputPorts().empty()){
+                const auto links=m_scene.getConnectionsForNode(node->getId());
+                for(const auto& c:links)if(c->getToNodeId()==node->getId())m_scene.removeConnection(c->getId());
+                node->clearInputPorts();
+            }return;
+        }
+        if(node->getKind()!=Canvas::NodeKind::ImageInput)return;
+        if(!node->findPort("in_image"))node->addInputPort("in_image","Images",Canvas::PortDataType::Image);
+        std::vector<std::string> images;
+        for(const auto& c:Services::DataReaderPayload::inputs(m_scene,node->getId())){
+            if(c->getToPortId()!="in_image")continue;
+            refresh(std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(c->getFromNodeId())));
+            Services::DataReaderPayload::State state;
+            Services::DataReaderPayload::append(state,Services::DataReaderPayload::snapshot(m_scene,c->getFromNodeId(),c->getFromPortId()));
+            images.insert(images.end(),state.images.begin(),state.images.end());
+        }
+        const auto version=node->getVersion();Canvas::ImageInputSources::setLinked(*node,images);
+        if(version!=node->getVersion()){m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());scheduleImageInputPreview(node);}
+    };
+    for(const auto& [id,entity]:m_scene.getAllEntities())refresh(std::dynamic_pointer_cast<Canvas::NodeEntity>(entity));
+}
+void CanvasWidget::embedConnectedImages(const std::shared_ptr<Canvas::NodeEntity>& node,bool b){
+    auto local=Canvas::ImageInputSources::manual(*node,b);
+    const auto linked=Canvas::ImageInputSources::read(*node,Canvas::ImageInputSources::key(*node,b,true));
+    local.insert(local.end(),linked.begin(),linked.end());
+    Canvas::ImageInputSources::store(*node,Canvas::ImageInputSources::key(*node,b),local);
+    Canvas::ImageInputSources::store(*node,Canvas::ImageInputSources::key(*node,b,true),{});
+    Canvas::ImageInputSources::apply(*node,b);
+    const auto links=m_scene.getConnectionsForNode(node->getId());
+    for(const auto& c:links)if(c->getToNodeId()==node->getId()&&(c->getDataType()==Canvas::PortDataType::Image||c->getDataType()==Canvas::PortDataType::Any)&&
+        (node->getKind()==Canvas::NodeKind::ImageInput||(b?c->getToPortId()=="in_image_b":c->getToPortId()!="in_image_b")))m_scene.removeConnection(c->getId());
+    if(node->getKind()==Canvas::NodeKind::ImageEditor)syncEditorImages(node);
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();
+}
 void CanvasWidget::scheduleImageInputPreview(const std::shared_ptr<Canvas::NodeEntity> &node) {
     if (!node || node->getImageInputMode() < 1 || node->getImageInputMode() > 3 ||
         node->getImagePathA().empty())
@@ -26,9 +67,7 @@ void CanvasWidget::appendImageInputFiles(const std::shared_ptr<Canvas::NodeEntit
                                          const QStringList &files) {
     if (!node)
         return;
-    auto paths = node->getBatchFiles();
-    if (paths.empty() && !node->getImagePathA().empty())
-        paths.push_back(node->getImagePathA());
+    auto paths = Canvas::ImageInputSources::manual(*node);
     int first = -1;
     for (const auto &path : files) {
         if (!QFileInfo(path).isFile())
@@ -42,7 +81,7 @@ void CanvasWidget::appendImageInputFiles(const std::shared_ptr<Canvas::NodeEntit
     }
     if (first < 0)
         return;
-    node->setBatchFiles(paths);
+    Canvas::ImageInputSources::setManual(*node,paths);
     node->setSelectedBatchIndex(first);
     node->setImagePathA(paths[first]);
     node->setProperty("input_page",
@@ -191,6 +230,10 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
     L l(*n);
     QPointF pt(x, y);
     int c = l.controlAt(pt, n->getImageInputMode());
+    if(c==L::EmbedImages){embedConnectedImages(n);return true;}
+    if(c>=L::SourceBase&&c<L::ResultBase){const int index=l.sourceOffset+c-L::SourceBase;
+        if(index==n->getSelectedBatchIndex()&&!Canvas::ImageInputSources::linked(*n,index)&&l.sourceClose(c-L::SourceBase).contains(pt))c=L::RemoveImage;
+    }
     auto change = [&] {
         n->setGeneratedSlicePaths({});
         n->setProperty(
@@ -222,24 +265,22 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
         return true;
     }
     if (c == L::ClearImages) {
-        n->clearBatchFiles();
-        n->setImagePathA("");
+        Canvas::ImageInputSources::setManual(*n,{});
         n->setSelectedBatchIndex(0);
         change();
         syncAllEditorNodes();
         return true;
     }
     if (c == L::RemoveImage) {
-        auto paths = n->getBatchFiles();
-        if (paths.empty() && !n->getImagePathA().empty())
-            paths.push_back(n->getImagePathA());
+        auto paths = Canvas::ImageInputSources::manual(*n);
+        if(n->getSelectedBatchIndex()>=int(paths.size()))return true;
         int i = std::clamp(n->getSelectedBatchIndex(), 0, std::max(0, int(paths.size()) - 1));
         if (!paths.empty())
             paths.erase(paths.begin() + i);
         i = std::min(i, std::max(0, int(paths.size()) - 1));
-        n->setBatchFiles(paths);
+        Canvas::ImageInputSources::setManual(*n,paths);
         n->setSelectedBatchIndex(i);
-        n->setImagePathA(paths.empty() ? "" : paths[i]);
+        Canvas::ImageInputSources::apply(*n);
         change();
         syncAllEditorNodes();
         return true;

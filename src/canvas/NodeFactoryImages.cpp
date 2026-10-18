@@ -23,6 +23,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageInputNode(EntityId id, float
     node->setCropBounds(0.0f, 0.0f, 1.0f, 1.0f);
     node->setAssetName("Asset_Name");
     node->setIncludeOriginal(false);
+    node->addInputPort("in_image","Images",PortDataType::Image);
     node->addOutputPort("out_image", "Image", PortDataType::Image);
     return node;
 }
@@ -47,7 +48,6 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageViewerNode(EntityId id, floa
         node->setImagePathA(imagePath);
         node->setProperty("image_path", imagePath);
     }
-    node->addInputPort("in_image", "Image", PortDataType::Image);
     node->addOutputPort("out_image", "Image", PortDataType::Image);
     return node;
 }

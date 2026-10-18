@@ -1,4 +1,6 @@
 #include "CanvasWidgetSupport.h"
+#include "ImageInputSources.h"
+#include "services/DataReaderPayload.h"
 #include <QSet>
 
 namespace UI {
@@ -99,68 +101,18 @@ void CanvasWidget::syncEditorImages(const std::shared_ptr<Canvas::NodeEntity> &n
         if (!srcNode)
             continue;
 
-        std::vector<std::string> paths;
-        if (srcNode->getKind() == Canvas::NodeKind::ImageEditor) {
-            for (const auto &p : srcNode->getEditorOutputImages()) {
-                if (!p.empty() && QFile::exists(QString::fromStdString(p)))
-                    paths.push_back(p);
-            }
-        }
-        if (paths.empty()) {
-            for (const auto &p : srcNode->getGeneratedSlicePaths()) {
-                if (!p.empty() && QFile::exists(QString::fromStdString(p)))
-                    paths.push_back(p);
-            }
-        }
-        if(paths.empty() && srcNode->getKind()==Canvas::NodeKind::ImageInput && srcNode->getImageInputMode()==0)
-            paths=srcNode->getBatchFiles();
-        if (paths.empty() && !srcNode->getOutputImagePath().empty() &&
-            QFile::exists(QString::fromStdString(srcNode->getOutputImagePath()))) {
-            paths.push_back(srcNode->getOutputImagePath());
-        }
-        if (paths.empty() && !srcNode->getImagePathA().empty() &&
-            QFile::exists(QString::fromStdString(srcNode->getImagePathA()))) {
-            paths.push_back(srcNode->getImagePathA());
-        }
-        if (paths.empty()) {
-            std::string prop = srcNode->getProperty("image_path", "");
-            if (!prop.empty() && QFile::exists(QString::fromStdString(prop))) {
-                paths.push_back(prop);
-            }
-        }
-
+        Services::DataReaderPayload::State projected;
+        Services::DataReaderPayload::append(projected,Services::DataReaderPayload::snapshot(m_scene,c->getFromNodeId(),c->getFromPortId()));
+        const auto& paths=projected.images;
         auto &dest = isB ? imagesB : imagesA;
         for (const auto &p : paths) {
             dest.push_back(p);
         }
     }
 
-    const bool wasLiveA=node->getProperty("editor_live_input_a","0")=="1";
-    const bool wasLiveB=node->getProperty("editor_live_input_b","0")=="1";
     const auto version=node->getVersion();
-    if (hasConnA || wasLiveA) {
-        const auto oldImages=node->getEditorInputImages();
-        const bool changed=node->getEditorInputImages()!=imagesA;
-        if(changed)node->setEditorInputImages(imagesA);
-        if (!imagesA.empty()) {
-            node->setImagePathA(imagesA[0]);
-            for (size_t i = 0; changed && i < imagesA.size(); ++i) {
-                if(i>=oldImages.size()||oldImages[i]!=imagesA[i])node->setEditorInputChecked(static_cast<int>(i), true);
-            }
-        } else {
-            node->setImagePathA("");
-        }
-    }
-
-    if (hasConnB || wasLiveB) {
-        if(node->getEditorInputImagesB()!=imagesB)node->setEditorInputImagesB(imagesB);
-        if (!imagesB.empty()) {
-            node->setImagePathB(imagesB[0]);
-        } else {
-            node->setImagePathB("");
-        }
-    }
-
+    Canvas::ImageInputSources::setLinked(*node,imagesA,false);
+    Canvas::ImageInputSources::setLinked(*node,imagesB,true);
     node->setProperty("editor_live_input_a",hasConnA?"1":"0");
     node->setProperty("editor_live_input_b",hasConnB?"1":"0");
     const auto selected=Canvas::EditorCanvasPaging::selectedSources(*node);
@@ -216,19 +168,19 @@ void CanvasWidget::syncAllEditorNodes() {
 void CanvasWidget::moveSelectedInputToB(const std::shared_ptr<Canvas::NodeEntity> &node) {
     if (!node)
         return;
-    auto inImgs = node->getEditorInputImages();
+    auto inImgs = Canvas::ImageInputSources::manual(*node);
     int selIdx = node->getSelectedSourceFrameIndex();
     if (selIdx >= 0 && selIdx < static_cast<int>(inImgs.size())) {
         std::string imgPath = inImgs[selIdx];
         if (!imgPath.empty()) {
-            auto bImgs = node->getEditorInputImagesB();
+            auto bImgs = Canvas::ImageInputSources::manual(*node,true);
             bImgs.push_back(imgPath);
-            node->setEditorInputImagesB(bImgs);
+            Canvas::ImageInputSources::setManual(*node,bImgs,true);
             if (bImgs.size() == 1)
                 node->setImagePathB(imgPath);
 
             inImgs.erase(inImgs.begin() + selIdx);
-            node->setEditorInputImages(inImgs);
+            Canvas::ImageInputSources::setManual(*node,inImgs);
             if (!inImgs.empty())
                 node->setImagePathA(inImgs[0]);
             else

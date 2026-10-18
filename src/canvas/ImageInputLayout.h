@@ -3,6 +3,7 @@
 #define NOMINMAX
 #endif
 #include "NodeEntity.h"
+#include "ImageInputSources.h"
 #include <QRectF>
 #include <array>
 #include <algorithm>
@@ -70,6 +71,7 @@ struct ImageInputLayout {
         PreviewSettingsDivider = 52,
         ProcessBatchOutput = 53,
         OpenZipFolder = 54,
+        EmbedImages = 55,
         PresetBase = 100,
         AspectBase = 120,
         FramePresetBase = 140,
@@ -211,9 +213,11 @@ struct ImageInputLayout {
     }
     QRectF sourceAction(int i) const {
         const auto r = sourcePanel();
-        const auto w = (r.width() - 16 - 12) / 4;
+        const auto w = (r.width() - 16 - 16) / 5;
         return {r.x() + 8 + i * (w + 4), r.y() + 28, w, 26};
     }
+    QRectF addTile() const {return sourceThumb(sourceCount-sourceOffset);}
+    QRectF sourceClose(int visible) const {const auto r=sourceThumb(visible);return {r.right()-18,r.top()+2,16,16};}
     QRectF gridViewport(bool result) const {
         return (result ? resultPanel() : sourcePanel()).adjusted(8, 62, -26, -8);
     }
@@ -226,7 +230,7 @@ struct ImageInputLayout {
     int visibleSources() const { return columns() * rows(); }
     int visibleResults() const { return columns(true) * rows(true); }
     int maxOffset(bool result) const {
-        const int cols = columns(result), count = result ? resultCount : sourceCount;
+        const int cols = columns(result), count = result ? resultCount : sourceCount+1;
         return std::max(0, (count + cols - 1) / cols - rows(result)) * cols;
     }
     int firstIndex(bool result, int stored) const {
@@ -291,6 +295,8 @@ struct ImageInputLayout {
         for (int i = 0; i < 4; ++i)
             if (sourceAction(i).contains(p))
                 return AddImages + i;
+        if(sourceAction(4).contains(p))return EmbedImages;
+        if(sourceCount-sourceOffset>=0&&sourceCount-sourceOffset<visibleSources()&&addTile().contains(p))return AddImages;
         if (sourceArrow(false).contains(p))
             return PreviousImages;
         if (sourceArrow(true).contains(p))

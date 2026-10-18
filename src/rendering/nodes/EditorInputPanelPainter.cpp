@@ -1,6 +1,7 @@
 #include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "app/VectorIcons.h"
+#include "canvas/ImageInputSources.h"
 #include "ImageEditorPaintSupport.h"
 namespace Rendering::Nodes {
 void paintEditorInputPanel(const ImageEditorPaintContext &state) {
@@ -34,6 +35,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
     state.iconButton(layout.inputHeaderAction(0),UI::IconType::Plus,60);
     state.iconButton(layout.inputHeaderAction(1),UI::IconType::SettingsGear,61);
     state.iconButton(layout.inputHeaderAction(2),UI::IconType::Trash,62);
+    state.iconButton(layout.inputHeaderAction(3),UI::IconType::LinkChain,88);
     if(!Canvas::EditorCanvasPaging::sourceB(node)) {
         const UI::IconType icons[]={UI::IconType::Grid2x2,UI::IconType::WinClose,UI::IconType::ResetCanvasLoop};
         for(int i=0;i<3;++i)state.iconButton(layout.selectionButton(false,i),icons[i],80+i);
@@ -43,6 +45,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
 
     // 2. Input Thumbnails Grid (4 columns x 3 rows = 12 slots)
     float inGridY = float(layout.inputCard(0).y()); state.panel(layout.inputViewport());
+    p.setBrush(Qt::NoBrush);p.setPen(QPen(node.getProperty("input_area_hover","0")=="1"||node.getProperty("image_drop_hover","0")=="1"?UI::Theme::primary():UI::Theme::color(51,65,85),1.5,Qt::DashLine));p.drawRoundedRect(layout.inputViewport(),7,7);
     int inCols = layout.galleryColumns(false);
     int inRows = layout.galleryRows(false);
     float slotGap = layout.galleryGap();
@@ -135,6 +138,9 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
                         p.drawImage(str, simg);
                         p.restore();
                     }
+                    const bool b=Canvas::EditorCanvasPaging::sourceB(node);
+                    const bool selected=b?slotIdx==QString::fromStdString(node.getProperty("editor_selected_b_index","0")).toInt():node.isEditorInputChecked(slotIdx);
+                    if(selected&&!Canvas::ImageInputSources::linked(node,slotIdx,b))state.icon(layout.inputClose(r*inCols+c),UI::IconType::WinClose);
                 } else {
                     p.setFont(makeNodeFont(7.0f));
                     p.setPen(UI::Theme::color(100, 116, 139));
@@ -228,7 +234,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
     }
 
     promptBtn(layout.promptClearText(),55);
-    UI::VectorIcons::get(UI::IconType::Trash,18,UI::Theme::primary().name()).paint(&p,layout.promptClearText().adjusted(9,8,-9,-8).toRect());
+    state.icon(layout.promptClearText(),UI::IconType::Trash);
     renderNodeTextField(p, node, "content", state.context.textController);
 }
 } // namespace Rendering::Nodes

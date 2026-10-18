@@ -96,6 +96,7 @@ class NodeEntity : public CanvasEntity {
 
     // Port management
     void addInputPort(const std::string &portId, const std::string &name, PortDataType type);
+    void clearInputPorts(){m_inputPorts.clear();updatePortLayout();markDirty();}
     void addOutputPort(const std::string &portId, const std::string &name, PortDataType type);
 
     const std::vector<NodePort> &getInputPorts() const {

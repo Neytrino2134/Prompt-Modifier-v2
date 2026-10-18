@@ -66,6 +66,8 @@ class CanvasWidget : public QWidget {
                              const std::string &fieldKey = "content",
                              const QPointF &clickPosInNode = QPointF(-1, -1));
     void finishInNodeTextEdit();
+    void refreshImageInputSources();
+    void embedConnectedImages(const std::shared_ptr<Canvas::NodeEntity>& node,bool bankB=false);
     void clearNodeTextField(const std::shared_ptr<Canvas::NodeEntity>& node);
 
     void alignSelectedNodes(NodeAlignMode mode);

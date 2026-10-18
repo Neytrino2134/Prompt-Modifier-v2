@@ -61,21 +61,6 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
         }
     }
 
-    if(event->button()==Qt::LeftButton&&m_dragImageCandidateNodeId &&
-       (event->pos()-m_dragImageStartPos).manhattanLength()<QApplication::startDragDistance()) {
-        auto input=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_dragImageCandidateNodeId));
-        if(input&&input->getKind()==Canvas::NodeKind::ImageInput) {
-            const auto selected=QString::fromStdString(input->getProperty("input_drag_path",input->getImagePathA()));
-            QStringList sources;
-            const auto& files=input->getProperty("input_drag_bank","source")=="result"?input->getGeneratedSlicePaths():input->getBatchFiles();
-            for(const auto& path:files)sources<<QString::fromStdString(path);
-            if(sources.isEmpty())sources<<selected;
-            if(QFileInfo::exists(selected)) {
-                auto* viewer=new ImageViewerModal(sources,std::max(0,int(sources.indexOf(selected))),this);
-                viewer->show();viewer->raise();viewer->activateWindow();
-            }
-        }
-    }
     m_dragImageCandidateNodeId = 0;
     m_isOrbiting3D = false;
     m_orbitingNodeId = 0;
@@ -307,7 +292,7 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
                                 if (m_detachedConnection)
                                     removed.push_back(m_detachedConnection);
                                 const auto destination=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(toId));
-                                const bool multiple=destination && (destination->getKind()==Canvas::NodeKind::ImageOutput || destination->getKind()==Canvas::NodeKind::ImageEditor || destination->getKind()==Canvas::NodeKind::DataReader);
+                                const bool multiple=destination && (destination->getKind()==Canvas::NodeKind::ImageOutput || destination->getKind()==Canvas::NodeKind::ImageEditor || destination->getKind()==Canvas::NodeKind::ImageInput || destination->getKind()==Canvas::NodeKind::DataReader);
                                 bool alreadyConnected = false;
                                 for (const auto &[cid, existing] : m_scene.getAllConnections())
                                     if (existing->getToNodeId() == toId && existing->getToPortId() == toPId) {

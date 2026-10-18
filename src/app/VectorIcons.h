@@ -90,7 +90,7 @@ enum class IconType {
     GenerationBolt,
     TerminalConsole,
     MediaPlay,MediaPause,MediaStop,MediaVolume,MediaMusic,MediaPrevious,MediaNext,
-    NotificationBellCheck,NotificationBellMinus
+    NotificationBellCheck,NotificationBellMinus,LinkChain,ClipboardPaste
 };
 
 class VectorIcons {

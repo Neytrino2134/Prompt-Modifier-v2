@@ -134,7 +134,10 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
         if (auto previous = m_scene.getEntity(previousHover)) {
             previous->setHovered(false);
             if (auto previousNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(previous))
+            {
                 previousNode->setHoveredEditorControl(-1);
+                previousNode->setProperty("input_area_hover","0");
+            }
         }
         setProperty("appearanceHoverNode", QVariant::fromValue(qulonglong(hoverId)));
         if (hitEntity) {
@@ -150,6 +153,11 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
         if (node) {
             float localX = worldPos.x - node->getBounds().x;
+            if(node->getKind()==Canvas::NodeKind::ImageInput||node->getKind()==Canvas::NodeKind::ImageEditor){
+                const QPointF p(localX,worldPos.y-node->getBounds().y);
+                const bool inside=node->getKind()==Canvas::NodeKind::ImageInput?Canvas::ImageInputLayout(*node).sourcePanel().contains(p):Canvas::ImageEditorLayout(*node).inputViewport().contains(p);
+                if(node->getProperty("input_area_hover","0")!=(inside?"1":"0")){node->setProperty("input_area_hover",inside?"1":"0");update();}
+            }
             float localY = worldPos.y - node->getBounds().y;
             float nw = node->getBounds().width;
             float hdrH = node->getHeaderHeight();
@@ -435,6 +443,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 else if(control>=70&&control<=72){const QStringList labels={"Auto-insert into node","Generation status","Download images"};caption=labels[control-70];}
                 else if(control>=80&&control<=85){const QStringList labels={"Select all","Deselect all","Invert selection"};caption=labels[(control-80)%3];}
                 else if(control==86||control==87)caption=control==86?"Scroll input images":"Scroll output images";
+                else if(control==88)caption="Detach and embed images";
                 else if(control>=1000)caption=control<2000?"Input image: select or drag":"Output frame: select or drag";
                 if(control==32||control==33) {
                     const bool ru=UI::I18n::Controller::instance().language()=="RU";
@@ -450,6 +459,12 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             }
         } else if (textHover->getKind() == Canvas::NodeKind::ImageInput) {
             const int control = textHover->getHoveredEditorControl();
+            if((control>=Canvas::ImageInputLayout::AddImages&&control<=Canvas::ImageInputLayout::RemoveImage)||control==Canvas::ImageInputLayout::EmbedImages){
+                const QStringList tips={"Add images","Paste images","Clear manually added images","Remove selected local image","Detach and embed images"};
+                const int i=control==Canvas::ImageInputLayout::EmbedImages?4:control-Canvas::ImageInputLayout::AddImages;
+                const auto rect=Canvas::ImageInputLayout(*textHover).sourceAction(i);const auto b=textHover->getBounds();
+                StyledTooltip::showTooltip(I18n::text(tips[i]),globalAnchor(b.x+float(rect.center().x()),b.y+float(rect.top())),TooltipPlacement::Top);
+            }
             if(control>=300 && control<305) {
                 const auto frames=textHover->getFrameItems();const int index=textHover->getSelectedFrameIndex();
                 if(index>=0 && index<int(frames.size())) {

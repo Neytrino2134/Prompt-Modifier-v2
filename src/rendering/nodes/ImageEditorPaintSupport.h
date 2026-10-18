@@ -29,9 +29,9 @@ struct ImageEditorPaintContext {
         p.setBrush(UI::Theme::color(18, 29, 43));
         p.drawRoundedRect(rect, 9, 9);
     }
-    void icon(QRectF rect,UI::IconType type,QColor color=UI::Theme::color(150,211,235))const {
+    void icon(QRectF rect,UI::IconType type,QColor color=UI::Theme::primary())const {
         auto svg=UI::VectorIcons::getSvgTemplate(type);svg.replace("COLOR",color.name());QSvgRenderer renderer(svg.toUtf8());
-        renderer.render(&p,QRectF(rect.center().x()-7,rect.center().y()-7,14,14));
+        renderer.render(&p,QRectF(qRound(rect.center().x())-8,qRound(rect.center().y())-8,16,16));
     }
     void iconButton(QRectF rect,UI::IconType type,int id)const {
         p.setPen(Qt::NoPen);p.setBrush(UI::Theme::button(node.getHoveredEditorControl()==id?QColor(29,77,101):QColor(24,36,52)));p.drawRoundedRect(rect,4,4);icon(rect,type);

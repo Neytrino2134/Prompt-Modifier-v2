@@ -58,7 +58,8 @@ struct ImageEditorLayout {
         const qreal left=r.left()+(r.width()-(edge*cols+galleryGap()*(cols-1)))*.5;
         return {left+(cell%cols)*pitch,r.top()+(cell/cols)*pitch,edge,edge};
     }
-    QRectF inputHeaderAction(int i)const{return {leftX+leftW-64+i*22.f,contentY,18,26};}
+    QRectF inputHeaderAction(int i)const{return {leftX+leftW-86+i*22.f,contentY,18,26};}
+    QRectF inputClose(int cell) const {const auto r=inputCard(cell);return {r.right()-19,r.top()+3,16,16};}
     QRectF control(int id) const {
         switch(id){
             case 0:return model();
@@ -87,6 +88,7 @@ struct ImageEditorLayout {
     QRectF hoverRect(int id)const {
         if(id>=40&&id<=47)return toolbar(id-40);
         if(id>=60&&id<=62)return inputHeaderAction(id-60);
+        if(id==88)return inputHeaderAction(3);
         if(id==63)return {leftX,contentY,104,26};
         if(id==64)return {leftX+112,contentY,113,26};
         if(id==65)return {rightX+340,contentY,113,26};
@@ -107,6 +109,7 @@ struct ImageEditorLayout {
         const int control=controlAt(position,sequenceEnabled);if(control>=0)return control;
         for(int i=0;i<8;++i)if(toolbar(i).contains(position))return 40+i;
         for(int i=0;i<3;++i)if(inputHeaderAction(i).contains(position))return 60+i;
+        if(inputHeaderAction(3).contains(position))return 88;
         if(QRectF(leftX,contentY,104,26).contains(position))return 63;
         if(QRectF(leftX+112,contentY,113,26).contains(position))return 64;
         if(QRectF(rightX+340,contentY,113,26).contains(position))return 65;

@@ -4,6 +4,7 @@
 #include <QFileInfo>
 #include "ImageInputPaintSupport.h"
 #include "canvas/CanvasTextController.h"
+#include <QSvgRenderer>
 namespace Rendering::Nodes {
 void paintImageInputOptions(const ImageInputPaintContext &s) {
     auto &p = s.p;
@@ -25,9 +26,9 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
         p.drawLine(QPointF(dividerCenter.x() - 13, dividerCenter.y() + offset),
                    QPointF(dividerCenter.x() + 13, dividerCenter.y() + offset));
     s.panel(l.sourcePanel(), UI::Theme::color(11, 19, 30));
-    const QStringList actions{"+ Add", "Paste", "Clear", "Remove"};
-    for (int i = 0; i < 4; ++i)
-        s.button(l.sourceAction(i), actions[i], Canvas::ImageInputLayout::AddImages + i);
+    const UI::IconType icons[]={UI::IconType::Plus,UI::IconType::ClipboardPaste,UI::IconType::Trash,UI::IconType::WinClose,UI::IconType::LinkChain};
+    auto icon=[&](QRectF rect,UI::IconType type){auto svg=UI::VectorIcons::getSvgTemplate(type);svg.replace("COLOR",UI::Theme::primary().name());QSvgRenderer vector(svg.toUtf8());vector.render(&p,QRectF(rect.center()-QPointF(9,9),QSizeF(18,18)));};
+    for(int i=0;i<5;++i){s.button(l.sourceAction(i),{},i==4?Canvas::ImageInputLayout::EmbedImages:Canvas::ImageInputLayout::AddImages+i);icon(l.sourceAction(i),icons[i]);}
     p.setPen(UI::Theme::color(128, 203, 225));
     p.setFont(makeNodeFont(8, QFont::DemiBold));
     p.drawText(QRectF(l.contentX + 8, l.sourceY, l.sourcePanel().width() - 16, 24), Qt::AlignVCenter, UI::I18n::text(QString("Input images · %1").arg(paths.size())));
@@ -51,8 +52,17 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
         p.drawText(r.adjusted(1, r.height() - 16, -1, 0), Qt::AlignCenter, UI::I18n::text(QString("#%1").arg(index + 1)));
     };
     for (int i = 0; i < l.visibleSources() && page + i < int(paths.size()); ++i)
+    {
         thumbnail(l.sourceThumb(i), paths[page + i], page + i, page + i == n.getSelectedBatchIndex(),
                   Canvas::ImageInputLayout::SourceBase + i);
+        if(page+i==n.getSelectedBatchIndex()&&!Canvas::ImageInputSources::linked(n,page+i))icon(l.sourceClose(i),UI::IconType::WinClose);
+    }
+    const bool highlight=n.getProperty("input_area_hover","0")=="1"||n.getProperty("image_drop_hover","0")=="1";
+    p.setBrush(Qt::NoBrush);p.setPen(QPen(highlight?UI::Theme::primary():UI::Theme::color(51,65,85),highlight?1.8:1.,Qt::DashLine));
+    p.drawRoundedRect(l.gridViewport(false),5,5);
+    if(int(paths.size())-page>=0&&int(paths.size())-page<l.visibleSources()){
+        p.drawRoundedRect(l.addTile(),5,5);icon(l.addTile(),UI::IconType::Plus);
+    }
     s.button(l.sourceArrow(false), "↑", Canvas::ImageInputLayout::PreviousImages);
     s.button(l.sourceArrow(true), "↓", Canvas::ImageInputLayout::NextImages);
     if (s.curMode == 4) {

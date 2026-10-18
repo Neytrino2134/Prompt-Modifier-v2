@@ -1944,3 +1944,7 @@ Close canvas "%1"? Its contents will be removed from the current workspace.	За
 Shift + click the close button to skip confirmation.	Shift + клик по крестику — закрыть без подтверждения.
 Close tab	Закрыть вкладку
 Close Canvas Tab (Shift: without confirmation)	Закрыть вкладку холста (Shift: без подтверждения)
+
+Detach and embed images	Открепить и вставить изображения
+Clear manually added images	Очистить добавленные вручную изображения
+Remove selected local image	Удалить выбранное локальное изображение

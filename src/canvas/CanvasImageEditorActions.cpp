@@ -1,4 +1,6 @@
 #include "ImageEditorLayout.h"
+#include "ImageInputSources.h"
+#include "services/DataReaderPayload.h"
 #include "CanvasWidgetSupport.h"
 #include "rendering/ToggleAnimationManager.h"
 #include "../app/PromptLibraryPanel.h"
@@ -43,17 +45,9 @@ void CanvasWidget::generateImageEditorForNode(const std::shared_ptr<Canvas::Node
             const QString text = QString::fromStdString(source->getContentText());
             Services::ImageEditorPlan::addPromptInput(gathered, text);
         } else if (c->getDataType() == Canvas::PortDataType::Image) {
-            QStringList paths;
-            if (source->getKind() == Canvas::NodeKind::ImageEditor)
-                for (const auto &p : source->getEditorOutputImages())
-                    paths << QString::fromStdString(p);
-            if (paths.isEmpty())
-                for (const auto &p : source->getGeneratedSlicePaths())
-                    paths << QString::fromStdString(p);
-            if (paths.isEmpty())
-                paths << QString::fromStdString(source->getOutputImagePath().empty()
-                                                    ? source->getImagePathA()
-                                                    : source->getOutputImagePath());
+            Services::DataReaderPayload::State projected;
+            Services::DataReaderPayload::append(projected,Services::DataReaderPayload::snapshot(m_scene,c->getFromNodeId(),c->getFromPortId()));
+            QStringList paths;for(const auto& path:projected.images)paths<<QString::fromStdString(path);
             auto &dest = c->getToPortId() == "in_image_b" ? imagesB : imagesA;
             for (const auto &p : paths)
                 if (c->getToPortId() != "in_image_b" || !p.isEmpty())
@@ -208,13 +202,9 @@ void CanvasWidget::openImageEditorForNode(std::shared_ptr<Canvas::NodeEntity> no
         if (dlg->isApplied()) {
             if (node->isGenerating())
                 return;
-            auto inputs = node->getEditorInputImages();
-            if (frame >= int(inputs.size()))
-                inputs.resize(frame + 1);
-            inputs[frame] = dlg->sourcePath().toStdString();
-            node->setEditorInputImages(inputs);
-            if (frame == 0)
-                node->setImagePathA(dlg->sourcePath().toStdString());
+            auto inputs = Canvas::ImageInputSources::manual(*node);
+            if(frame<int(inputs.size()))inputs[frame]=dlg->sourcePath().toStdString();else inputs.push_back(dlg->sourcePath().toStdString());
+            Canvas::ImageInputSources::setManual(*node,inputs);
             node->setProperty("editor_mask_path", dlg->maskPath().toStdString());
             node->setProperty("editor_mask_frame", std::to_string(frame));
             node->setProperty("editor_mask_source", dlg->sourcePath().toStdString());

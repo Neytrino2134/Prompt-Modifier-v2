@@ -1,4 +1,5 @@
 #include "ImageEditorPlan.h"
+#include "canvas/ImageInputSources.h"
 #include "ComfyWorkflow.h"
 #include <QJsonDocument>
 #include <QJsonArray>
@@ -23,6 +24,12 @@ void ImageEditorPlan::addPromptInput(EditorInputs& inputs,const QString& text) {
 }
 EditorPlan ImageEditorPlan::build(const Canvas::NodeEntity& node,EditorInputs inputs,const QString& document) {
     EditorPlan plan;
+    if(!inputs.imagesA.isEmpty()&&node.getProperty(Canvas::ImageInputSources::key(node,false),"missing")!="missing"){
+        QStringList manual;for(const auto& p:Canvas::ImageInputSources::manual(node,false))manual<<QString::fromStdString(p);inputs.imagesA=manual+inputs.imagesA;
+    }
+    if(!inputs.imagesB.isEmpty()&&node.getProperty(Canvas::ImageInputSources::key(node,true),"missing")!="missing"){
+        QStringList manual;for(const auto& p:Canvas::ImageInputSources::manual(node,true))manual<<QString::fromStdString(p);inputs.imagesB=manual+inputs.imagesB;
+    }
     if(inputs.imagesA.isEmpty())for(const auto& p:node.getEditorInputImages()) inputs.imagesA<<QString::fromStdString(p);
     if(inputs.imagesA.isEmpty() && !node.getImagePathA().empty()) inputs.imagesA<<QString::fromStdString(node.getImagePathA());
     if(inputs.imagesB.isEmpty())for(const auto& p:node.getEditorInputImagesB()) inputs.imagesB<<QString::fromStdString(p);
