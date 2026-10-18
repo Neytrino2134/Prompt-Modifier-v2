@@ -95,6 +95,12 @@ QString VectorIcons::getSvgTemplate(IconType type) {
     case IconType::NotificationBell:
         body = R"(<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>)";
         break;
+    case IconType::NotificationBellCheck:
+        body = R"(<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4m-5-10 2 2 4-4"/>)";
+        break;
+    case IconType::NotificationBellMinus:
+        body = R"(<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4M9 11h6"/>)";
+        break;
     default:
         break;
     }

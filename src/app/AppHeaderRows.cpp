@@ -154,7 +154,9 @@ void AppHeader::createRow1Titlebar() {
         m_notificationsBtn->setChecked(mode!=NotificationPreferences::Mode::None);
         const QStringList tips={"All notifications","No notifications","Important notifications only"};
         m_notificationsBtn->setToolTip(tips[int(mode)]);m_notificationsBtn->setAccessibleName(tips[int(mode)]);
-        m_notificationsBtn->setIcon(VectorIcons::get(IconType::NotificationBell,24,mode==NotificationPreferences::Mode::Important?"#fbbf24":mode==NotificationPreferences::Mode::None?"#64748b":"#00d2ff"));
+        const auto icon=mode==NotificationPreferences::Mode::Important?IconType::NotificationBellCheck:
+            mode==NotificationPreferences::Mode::None?IconType::NotificationBellMinus:IconType::NotificationBell;
+        m_notificationsBtn->setIcon(VectorIcons::get(icon,24));
     });
     layout->addWidget(m_notificationsBtn);
     m_mainMenuToggleBtn = new QPushButton(m_row1Widget);
