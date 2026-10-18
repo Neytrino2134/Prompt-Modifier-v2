@@ -19,6 +19,7 @@ public:
     ConnectionNodePanel(QMenu* model,QColor color,QWidget* parent):ToolPanelSurface(parent,12),root(model),current(model),accent(color){
         setWindowFlags(Qt::Popup|Qt::FramelessWindowHint);setAttribute(Qt::WA_TranslucentBackground);
         setMouseTracking(true);setFocusPolicy(Qt::StrongFocus);
+        setProperty("glassBorderless",true);setProperty("testPanelGlass",false);
         auto f=font();f.setPixelSize(13);setFont(f);
     }
     QAction* selection{};
@@ -111,7 +112,7 @@ private:
     QMenu* root;QMenu* current;QColor accent;int hover{-1},offset{};bool dragging{};QPoint dragOffset;std::function<void()> closed;
     QList<QAction*> visibleActions()const{QList<QAction*> result;for(auto* action:current->actions())if(action->isVisible()&&!qobject_cast<QWidgetAction*>(action))result.append(action);return result;}
     int contentHeight()const{int height=0;for(auto* a:visibleActions())height+=a->isSeparator()?8:40;return height;}
-    void fit(){auto* screen=QGuiApplication::screenAt(pos());if(!screen)screen=QGuiApplication::primaryScreen();resize(414,std::min(contentHeight()+68,screen->availableGeometry().height()-20));}
+    void fit(){auto* screen=QGuiApplication::screenAt(pos());if(!screen)screen=QGuiApplication::primaryScreen();resize(414,std::min(contentHeight()+68,screen->availableGeometry().height()-20));setProperty("glassSurfaceRect",QRectF(10,2,width()-14,height()-4));}
     void back(){if(auto* parent=qobject_cast<QMenu*>(current->parentWidget()))current=parent;else current=root;offset=0;hover=-1;fit();update();}
     int hit(QPoint point)const{if(point.y()<54||point.y()>height()-10)return -1;int y=58-offset;const auto actions=visibleActions();for(int i=0;i<actions.size();++i){auto* a=actions[i];const int h=a->isSeparator()?8:40;if(!a->isSeparator()&&QRect(24,y,width()-44,38).contains(point))return i;y+=h;}return -1;}
 };

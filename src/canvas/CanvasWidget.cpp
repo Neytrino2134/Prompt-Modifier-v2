@@ -499,6 +499,8 @@ std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame() {
         const QPoint pos = mapFromGlobal(effect->widget->mapToGlobal(QPoint()));
         Rendering::GlassOverlay glass;
         glass.rect = {float(pos.x()),float(pos.y()),float(effect->widget->width()),float(effect->widget->height())};
+        const auto customRect=effect->widget->property("glassSurfaceRect").toRectF();
+        if(customRect.isValid())glass.rect={float(pos.x()+customRect.x()),float(pos.y()+customRect.y()),float(customRect.width()),float(customRect.height())};
         const QRect visible=glassVisibleRect(this,effect->widget);
         if (visible.isEmpty()) continue;
         if (effect->widget->property("glassClipToParent").toBool())
