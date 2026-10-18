@@ -7,6 +7,9 @@
 #include "Application.h"
 #include "ApiKeyDialog.h"
 #include "SettingsDialog.h"
+#include "DialogChrome.h"
+#include "Localization.h"
+#include <QDialogButtonBox>
 #include "HistoryModal.h"
 #include "CatalogModal.h"
 #include "TaskQueueModal.h"
@@ -230,6 +233,28 @@ void MainWindow::onTabClosed(const QString &tid) {
     if (m_tabStates.size() <= 1) {
         m_appHeader->showToast("Cannot close the only canvas tab", "warning");
         return;
+    }
+    if(!(QApplication::keyboardModifiers()&Qt::ShiftModifier)) {
+        QDialog dialog(this);
+        dialog.setWindowTitle(UI::I18n::text("Close canvas tab"));
+        dialog.setMinimumWidth(440);
+        auto* root=new QVBoxLayout(&dialog);root->setContentsMargins(0,0,0,0);
+        auto* body=new QWidget(&dialog);auto* content=new QVBoxLayout(body);
+        content->setContentsMargins(18,16,18,16);content->setSpacing(14);
+        auto* message=new QLabel(UI::I18n::text("Close canvas \"%1\"? Its contents will be removed from the current workspace.").arg(m_tabStates.at(closingId).name),body);
+        message->setTextFormat(Qt::PlainText);message->setWordWrap(true);content->addWidget(message);
+        auto* hint=new QLabel(UI::I18n::text("Shift + click the close button to skip confirmation."),body);
+        hint->setWordWrap(true);content->addWidget(hint);
+        auto* buttons=new QDialogButtonBox(body);
+        auto* close=buttons->addButton(UI::I18n::text("Close tab"),QDialogButtonBox::AcceptRole);
+        auto* cancel=buttons->addButton(UI::I18n::text("Cancel"),QDialogButtonBox::RejectRole);
+        UI::Design::role(close,"danger");close->setAutoDefault(false);cancel->setDefault(true);
+        connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+        connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+        content->addWidget(buttons);root->addWidget(body);
+        UI::installDialogChrome(&dialog,root);UI::Design::applyDialog(&dialog);cancel->setFocus();
+        if(dialog.exec()!=QDialog::Accepted)return;
+        if(!m_tabStates.contains(closingId)||m_tabStates.size()<=1)return;
     }
 
     if (m_activeTabId == closingId) {

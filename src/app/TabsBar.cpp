@@ -41,7 +41,7 @@ public:
         m_closeBtn->setObjectName("canvasTabCloseButton");
         Design::iconButton(m_closeBtn,IconType::WinClose,18);
         m_closeBtn->setEnabled(m_canClose);
-        m_closeBtn->setToolTip(m_canClose?"Close Canvas Tab":"The last canvas tab stays open");
+        m_closeBtn->setToolTip(m_canClose?"Close Canvas Tab (Shift: without confirmation)":"The last canvas tab stays open");
         connect(m_closeBtn,&QPushButton::clicked,this,[this]{if(m_canClose)emit closeClicked(m_id);});
         layout->addWidget(m_closeBtn);
 

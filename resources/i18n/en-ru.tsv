@@ -1938,3 +1938,9 @@ Bring nodes to front on hover	Выводить ноды на передний п
 All notifications	Все уведомления
 No notifications	Без уведомлений
 Important notifications only	Только важные уведомления
+
+Close canvas tab	Закрыть вкладку холста
+Close canvas "%1"? Its contents will be removed from the current workspace.	Закрыть холст «%1»? Его содержимое будет удалено из текущего проекта.
+Shift + click the close button to skip confirmation.	Shift + клик по крестику — закрыть без подтверждения.
+Close tab	Закрыть вкладку
+Close Canvas Tab (Shift: without confirmation)	Закрыть вкладку холста (Shift: без подтверждения)
