@@ -40,6 +40,10 @@ public:
             painter.setPen(GlassAppearance::borderEnabled ? QPen(border,1) : QPen(Qt::NoPen));
             painter.drawPath(shape);
         }
+        const QColor accent=menu->property("menuBorderColor").value<QColor>();
+        if(accent.isValid()){
+            painter.setBrush(Qt::NoBrush);painter.setPen(QPen(accent,1.5));painter.drawPath(shape);
+        }
     }
     static void paintItems(QMenu* menu) {
         QPainter painter(menu);
@@ -62,6 +66,11 @@ public:
             option.text = action->text();
             if (!action->shortcut().isEmpty() && !option.text.contains('\t'))
                 option.text += '\t' + action->shortcut().toString(QKeySequence::NativeText);
+            QString badge;
+            if(menu->property("shortcutBadges").toBool()&&option.text.contains('\t')){
+                badge=option.text.section('\t',1).remove('[').remove(']');
+                option.text=option.text.section('\t',0,0);
+            }
             option.icon = action->icon();
             option.maxIconWidth = 18;
             option.reservedShortcutWidth = shortcutWidth;
@@ -74,6 +83,15 @@ public:
             option.state.setFlag(QStyle::State_Enabled,action->isEnabled());
             option.state.setFlag(QStyle::State_Selected,menu->activeAction()==action);
             menu->style()->drawControl(QStyle::CE_MenuItem,&option,&painter,menu);
+            if(!badge.isEmpty()){
+                painter.save();painter.setRenderHint(QPainter::Antialiasing);
+                const int width=option.fontMetrics.horizontalAdvance(badge)+14;
+                const QRectF rect(option.rect.right()-width-14,option.rect.center().y()-10,width,20);
+                const auto blue=Theme::primary();
+                painter.setPen(QPen(blue,1));auto fill=blue;fill.setAlpha(25);painter.setBrush(fill);
+                painter.drawRoundedRect(rect,4,4);painter.setFont(option.font);painter.setPen(blue);
+                painter.drawText(rect,Qt::AlignCenter,badge);painter.restore();
+            }
         }
     }
 protected:

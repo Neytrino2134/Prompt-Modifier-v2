@@ -2,6 +2,10 @@
 #include "app/GenerationOptionPanel.h"
 #include "app/PromptCatalogMenu.h"
 #include "services/ModelCatalog.h"
+#include "app/VectorIcons.h"
+#include "app/Localization.h"
+#include <QRegularExpression>
+#include <QTimer>
 
 namespace UI {
 
@@ -77,7 +81,7 @@ void CanvasWidget::addNodeAndConnect(Canvas::NodeKind kind, const Canvas::Point2
     } else if (fromPort->dataType == Canvas::PortDataType::Image) {
         if (kind == Canvas::NodeKind::ImageEditor)
             targetPortId = "in_image_a";
-        else if (kind == Canvas::NodeKind::ImageViewer)
+        else if (kind == Canvas::NodeKind::ImageInput)
             targetPortId = "in_image";
         else if (kind == Canvas::NodeKind::ImageAnalyzer)
             targetPortId = "in_image";
@@ -174,6 +178,12 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
                                               Canvas::EntityId fromNodeId, const std::string &fromPortId,
                                               Canvas::PortDataType fromType) {
     GlassMenu menu(this);
+    menu.setTitle(UI::I18n::Controller::instance().language()=="RU"?"Соединительное меню":"Connection menu");
+    menu.setMinimumWidth(420);
+    const auto wire=Canvas::NodePort::getPortColor(fromType);
+    const auto accent=QColor::fromRgbF(wire.x,wire.y,wire.z,wire.w);
+    menu.setProperty("menuBorderColor",accent);
+    menu.setProperty("shortcutBadges",true);
 
     // Accent color based on connection data type (matching React original app)
     QString borderColor = "#06b6d4"; // cyan-500 (Text)
@@ -234,18 +244,18 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
     } else if (fromType == Canvas::PortDataType::Image) {
         quickOptions = {
             {"&1. ", "⚡ AI Image Editor", "Shift+I", Canvas::NodeKind::ImageEditor},
-            {"&2. ", "🖼️ Image Viewer", "W", Canvas::NodeKind::ImageViewer},
+            {"&2. ", "Image Input", "I", Canvas::NodeKind::ImageInput},
             {"&3. ", "🔍 Image Analyzer", "Shift+A", Canvas::NodeKind::ImageAnalyzer},
-            {"&4. ", "🗂️ Batch Prepare (3D)", "Shift+D", Canvas::NodeKind::BatchPrepare},
+            {"&4. ", "🗂️ Batch Prepare (3D)", "Shift+B", Canvas::NodeKind::BatchPrepare},
             {"&5. ", "🧊 3D Generation", "Shift+T", Canvas::NodeKind::ThreeDGenerator},
-            {"&6. ", "🎞️ Image Sequence Generator", "Shift+Q", Canvas::NodeKind::ImageSequenceGenerator},
+            {"&6. ", "🎞️ Image Sequence Generator", "", Canvas::NodeKind::ImageSequenceGenerator},
             {"&7. ", "⚡ ComfyUI Workflow", "", Canvas::NodeKind::ComfyWorkflow},
             {"&8. ", "👁️ Data Reader", "Shift+R", Canvas::NodeKind::DataReader},
             {"&9. ", "• Reroute Dot", "R", Canvas::NodeKind::RerouteDot},
         };
     } else if (fromType == Canvas::PortDataType::Model3D) {
         quickOptions = {
-            {"&1. ", "📦 3D Viewer", "Shift+G", Canvas::NodeKind::ThreeDViewer},
+            {"&1. ", "📦 3D Viewer", "Shift+D", Canvas::NodeKind::ThreeDViewer},
             {"&2. ", "👁️ Data Reader", "Shift+R", Canvas::NodeKind::DataReader},
             {"&3. ", "• Reroute Dot", "R", Canvas::NodeKind::RerouteDot},
         };
@@ -285,9 +295,6 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
     inSub->setStyleSheet(menu.styleSheet());
     inSub->addAction("📝 Text Input", [this, worldPos, fromNodeId, fromPortId]() {
         addNodeAndConnect(Canvas::NodeKind::TextInput, worldPos, fromNodeId, fromPortId);
-    });
-    inSub->addAction("🖼️ Image Viewer", [this, worldPos, fromNodeId, fromPortId]() {
-        addNodeAndConnect(Canvas::NodeKind::ImageViewer, worldPos, fromNodeId, fromPortId);
     });
     inSub->addAction("📥 Image Input", [this, worldPos, fromNodeId, fromPortId]() {
         addNodeAndConnect(Canvas::NodeKind::ImageInput, worldPos, fromNodeId, fromPortId);
@@ -393,7 +400,35 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
         addNodeAndConnect(Canvas::NodeKind::RerouteDot, worldPos, fromNodeId, fromPortId);
     });
 
-    const auto glassMenu = [this](QMenu *surface) {
+    const auto glassMenu = [this,accent](QMenu *surface) {
+        surface->setMinimumWidth(420);
+        surface->setProperty("menuBorderColor",accent);
+        surface->setProperty("shortcutBadges",true);
+        const QRegularExpression symbols("^((?:&[0-9]+\\.\\s*)?)[^\\p{L}\\p{N}&]*");
+        auto title=surface->title();title.replace(symbols,"\\1");surface->setTitle(title);
+        for(auto* action:surface->actions()){
+            if(action->isSeparator())continue;
+            auto text=action->text();text.replace(symbols,"\\1");action->setText(text);
+            IconType icon=IconType::Document;
+            if(text.contains("Image"))icon=text.contains("Editor")?IconType::Camera:IconType::Image;
+            if(text.contains("Analyzer"))icon=IconType::Search;
+            if(text.contains("Processor"))icon=IconType::SettingsGear;
+            if(text.contains("Sanitizer"))icon=IconType::ClearCacheBroom;
+            if(text.contains("Sequence"))icon=IconType::Stack;
+            if(text.contains("3D")||text.contains("Batch"))icon=IconType::Cube3D;
+            if(text.contains("Translator"))icon=IconType::LetterA;
+            if(text.contains("Chat"))icon=IconType::Lines;
+            if(text.contains("ComfyUI"))icon=IconType::GenerationBolt;
+            if(text.contains("Data Reader"))icon=IconType::Eye;
+            if(text.contains("Reroute"))icon=IconType::RerouteFast;
+            if(text.contains("Media")||text.contains("Video"))icon=IconType::VideoPlay;
+            if(text.contains("Character")||text.contains("Pose"))icon=IconType::User;
+            if(text.contains("Text"))icon=IconType::LetterT;
+            if(text.contains("Script"))icon=IconType::TerminalConsole;
+            if(text.contains("Note"))icon=IconType::PromptDoc;
+            if(action->menu())icon=IconType::Folder;
+            action->setIcon(VectorIcons::get(icon,18,UI::Theme::primary().name()));
+        }
         surface->setAttribute(Qt::WA_TranslucentBackground);
         surface->setStyleSheet(surface->styleSheet() + " QMenu { background: transparent; }");
         applyGlassSurface(surface, 8.0f);
@@ -402,7 +437,28 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
     for (auto *child : menu.findChildren<QMenu *>())
         glassMenu(child);
 
+    setProperty("connectionMenuActive",true);
+    QTimer wireAnchor;
+    wireAnchor.setInterval(16);
+    const auto anchor=[this,&menu]{
+        if(!menu.isVisible()||!m_isConnecting)return;
+        const auto start=m_camera.worldToScreen(m_connectingStartWorldPos.x,m_connectingStartWorldPos.y,float(width()),float(height()));
+        const auto source=mapToGlobal(QPoint(qRound(start.x),qRound(start.y)));
+        const auto rect=menu.geometry();
+        QPoint point;
+        if(source.x()<rect.left())point={rect.left(),std::clamp(source.y(),rect.top()+12,rect.bottom()-12)};
+        else if(source.x()>rect.right())point={rect.right(),std::clamp(source.y(),rect.top()+12,rect.bottom()-12)};
+        else point={std::clamp(source.x(),rect.left()+12,rect.right()-12),source.y()<rect.center().y()?rect.top():rect.bottom()};
+        const auto local=mapFromGlobal(point);
+        const auto world=m_camera.screenToWorld(float(local.x()),float(local.y()),float(width()),float(height()));
+        if(world.x!=m_connectingCurrentWorldPos.x||world.y!=m_connectingCurrentWorldPos.y){m_connectingCurrentWorldPos=world;update();}
+    };
+    connect(&wireAnchor,&QTimer::timeout,&menu,anchor);
+    connect(&menu,&QMenu::aboutToShow,&menu,[&]{QTimer::singleShot(0,&menu,anchor);});
+    wireAnchor.start();
     menu.exec(mapToGlobal(screenPos));
+    wireAnchor.stop();
+    setProperty("connectionMenuActive",false);
 
     // If menu was closed without selecting an action, cancel the pending connection wire
     if (m_isConnecting) {

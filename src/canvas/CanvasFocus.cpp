@@ -12,14 +12,14 @@ namespace UI {
 
 void CanvasWidget::focusOutEvent(QFocusEvent *event) {
     finishNodeGeometryGesture();
-    finishConnectionGesture();
+    if(!property("connectionMenuActive").toBool())finishConnectionGesture();
     m_isSpacePanning = false;
     m_isPanning = false;
     m_isDollyZooming = false;
     m_isZPressed = false;
     m_isCutting = false;
     m_isMarqueeSelecting = false;
-    m_isConnecting = false;
+    if(!property("connectionMenuActive").toBool())m_isConnecting = false;
     m_isDraggingEntities = false;
     m_dragImageCandidateNodeId = 0;
     m_clickCandidateImageBox = false;
