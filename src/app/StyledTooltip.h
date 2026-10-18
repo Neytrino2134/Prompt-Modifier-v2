@@ -100,6 +100,7 @@ private:
 
     QPoint m_targetAnchor;
     TooltipPlacement m_targetPlacement{TooltipPlacement::Auto};
+    QIcon m_currentIcon;
     QString m_currentTitle;
     QString m_currentShortcut;
     QString m_currentDescription;

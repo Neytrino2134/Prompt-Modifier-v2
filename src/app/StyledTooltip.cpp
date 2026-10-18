@@ -1,4 +1,5 @@
 #include <QMenu>
+#include <QAbstractButton>
 #include "ShortcutRegistry.h"
 #include "StyledTooltip.h"
 #include "Localization.h"
@@ -112,26 +113,27 @@ void StyledTooltip::setupUI() {
     m_headerLayout->setSizeConstraint(QLayout::SetFixedSize);
 
     m_iconLabel = new QLabel(m_containerWidget);
-    m_iconLabel->setStyleSheet("background: transparent; border: none; font-size: 11px;");
+    m_iconLabel->setStyleSheet("background: transparent; border: none;");
+    m_iconLabel->setAlignment(Qt::AlignCenter);
     m_iconLabel->hide();
     m_headerLayout->addWidget(m_iconLabel);
 
     m_titleLabel = new QLabel(m_containerWidget);
-    m_titleLabel->setFont(App::Application::getMainFont(9.0f, QFont::DemiBold));
-    m_titleLabel->setStyleSheet("color: #f1f5f9; background: transparent; border: none;");
+    m_titleLabel->setFont(App::Application::getMainFont(10.5f, QFont::Bold));
+    m_titleLabel->setStyleSheet("color: #f8fafc; background: transparent; border: none;");
     m_titleLabel->setTextFormat(Qt::PlainText);
     m_titleLabel->setWordWrap(true);
-    m_titleLabel->setMaximumWidth(320);
+    m_titleLabel->setMaximumWidth(340);
     m_headerLayout->addWidget(m_titleLabel);
 
     m_shortcutBadge = new QLabel(m_containerWidget);
-    m_shortcutBadge->setFont(App::Application::getMainFont(8.0f, QFont::Bold));
+    m_shortcutBadge->setFont(App::Application::getMainFont(8.5f, QFont::Bold));
     m_shortcutBadge->setStyleSheet(
-        "background-color: #0f172a;"
+        "background-color: rgba(14, 165, 233, 0.12);"
         "color: #38bdf8;"
-        "border: 1px solid #28394e;"
+        "border: 1px solid rgba(56, 189, 248, 0.55);"
         "border-radius: 4px;"
-        "padding: 1px 5px;"
+        "padding: 1px 6px;"
     );
     m_shortcutBadge->hide();
     m_headerLayout->addWidget(m_shortcutBadge);
@@ -139,10 +141,10 @@ void StyledTooltip::setupUI() {
     m_mainLayout->addLayout(m_headerLayout);
 
     m_descLabel = new QLabel(m_containerWidget);
-    m_descLabel->setFont(App::Application::getMainFont(8.2f, QFont::Normal));
+    m_descLabel->setFont(App::Application::getMainFont(8.0f, QFont::Normal));
     m_descLabel->setStyleSheet("color: #94a3b8; background: transparent; border: none;");
     m_descLabel->setWordWrap(true);
-    m_descLabel->setMaximumWidth(280);
+    m_descLabel->setMaximumWidth(320);
     m_descLabel->hide();
     m_mainLayout->addWidget(m_descLabel);
 
@@ -233,6 +235,7 @@ void StyledTooltip::showTooltip(
     }
 
     inst->m_targetWidget = nullptr;
+    inst->m_currentIcon = QIcon();
     inst->m_currentTitle = t;
     inst->m_currentShortcut = s;
     inst->m_currentDescription = d;
@@ -290,6 +293,16 @@ void StyledTooltip::showForWidget(
         anchor = QCursor::pos();
     }
 
+    QIcon icon;
+    if (auto* btn = qobject_cast<QAbstractButton*>(widget)) {
+        icon = btn->icon();
+    }
+    const QVariant customIconVar = widget->property("tooltipIcon");
+    if (customIconVar.isValid() && customIconVar.canConvert<QIcon>()) {
+        icon = customIconVar.value<QIcon>();
+    }
+
+    inst->m_currentIcon = icon;
     inst->m_currentTitle = t;
     inst->m_currentShortcut = s;
     inst->m_currentDescription = d;
@@ -330,20 +343,28 @@ void StyledTooltip::display(
     QScopedValueRollback<bool> displaying(m_isDisplaying, true);
     m_isFadingOut = false;
 
-      m_titleLabel->setText(UI::I18n::text(text));
-    m_titleLabel->setFont(App::Application::getMainFont(9.0f, QFont::DemiBold));
+      if (!m_currentIcon.isNull()) {
+        m_iconLabel->setPixmap(m_currentIcon.pixmap(16, 16));
+        m_iconLabel->show();
+    } else {
+        m_iconLabel->clear();
+        m_iconLabel->hide();
+    }
+
+    m_titleLabel->setText(UI::I18n::text(text));
+    m_titleLabel->setFont(App::Application::getMainFont(10.5f, QFont::Bold));
 
     if (!shortcut.isEmpty()) {
         m_shortcutBadge->setText(shortcut);
-        m_shortcutBadge->setFont(App::Application::getMainFont(8.0f, QFont::Bold));
+        m_shortcutBadge->setFont(App::Application::getMainFont(8.5f, QFont::Bold));
         m_shortcutBadge->show();
     } else {
         m_shortcutBadge->hide();
     }
 
     if (!description.isEmpty()) {
-          m_descLabel->setText(UI::I18n::text(description));
-        m_descLabel->setFont(App::Application::getMainFont(8.2f, QFont::Normal));
+        m_descLabel->setText(UI::I18n::text(description));
+        m_descLabel->setFont(App::Application::getMainFont(8.0f, QFont::Normal));
         m_descLabel->show();
     } else {
         m_descLabel->hide();

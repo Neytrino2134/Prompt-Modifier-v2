@@ -7,7 +7,7 @@ namespace UI {
 void BottomNodeDock::setCatalogVisible(bool visible) {
     if(!m_catalogButton)return;
     m_catalogButton->setChecked(visible);
-    m_catalogButton->setToolTip(QString(visible?"Hide Catalog (Ctrl+Space)":"Open Catalog (Ctrl+Space)"));
+    m_catalogButton->setToolTip(QString(visible?"Hide Catalog (Ctrl+Space)\nShow / hide the node catalog":"Open Catalog (Ctrl+Space)\nShow / hide the node catalog"));
 }
 
 BottomNodeDock::BottomNodeDock(QWidget* parent)
@@ -528,7 +528,11 @@ QPushButton* BottomNodeDock::createNodeBtn(IconType iconType, const QString& tit
     auto* btn = new QPushButton(m_mainDockWidget);
     btn->setIcon(VectorIcons::get(iconType, 16, "#cbd5e1", "#ffffff", "#38bdf8"));
     btn->setIconSize(QSize(14, 14));
-    btn->setToolTip(tooltip.isEmpty() ? title : tooltip);
+    QString formattedTip = title;
+    if (!tooltip.isEmpty() && tooltip != title) {
+        formattedTip += "\n" + tooltip;
+    }
+    btn->setToolTip(formattedTip);
     btn->setCursor(Qt::PointingHandCursor);
 
     connect(btn, &QPushButton::clicked, this, [this, kind]() {
@@ -542,7 +546,11 @@ QPushButton* BottomNodeDock::createActionBtn(IconType iconType, const QString& t
     auto* btn = new QPushButton(m_mainDockWidget);
     btn->setIcon(VectorIcons::get(iconType, 16, "#cbd5e1", "#ffffff", "#38bdf8"));
     btn->setIconSize(QSize(14, 14));
-    btn->setToolTip(tooltip.isEmpty() ? title : tooltip);
+    QString formattedTip = title;
+    if (!tooltip.isEmpty() && tooltip != title) {
+        formattedTip += "\n" + tooltip;
+    }
+    btn->setToolTip(formattedTip);
     btn->setCursor(Qt::PointingHandCursor);
     return btn;
 }
