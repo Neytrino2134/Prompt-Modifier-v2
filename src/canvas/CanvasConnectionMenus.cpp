@@ -45,8 +45,14 @@ protected:
         p.drawText(QRect(30,7,width()-108,40),Qt::AlignVCenter, current==root?root->title():current->title());
         p.setFont(font());
         p.setPen(QPen(Theme::color(15,23,37),2));p.setBrush(accent);p.drawEllipse(QPointF(10,28),6,6);
-        VectorIcons::get(IconType::WinClose,16,Theme::primary().name()).paint(&p,QRect(width()-34,20,16,16));
-        if(current!=root)VectorIcons::get(IconType::ChevronLeft,16,Theme::primary().name()).paint(&p,QRect(width()-62,20,16,16));
+        const auto headerButton=[&](QRect rect,IconType icon,int id){
+            p.setPen(Qt::NoPen);
+            p.setBrush(headerHover==id?(id==0?QColor(153,27,27):Theme::button(QColor(29,77,101))):Theme::button(QColor(24,36,52)));
+            p.drawRoundedRect(rect,5,5);
+            VectorIcons::get(icon,16,headerHover==id&&id==0?"#ffffff":Theme::primary().name()).paint(&p,rect.adjusted(6,6,-6,-6));
+        };
+        headerButton(closeRect(),IconType::WinClose,0);
+        if(current!=root)headerButton(backRect(),IconType::ChevronLeft,1);
         int y=58-offset;
         const auto actions=visibleActions();
         p.save();p.setClipRect(QRect(18,54,width()-30,height()-64));
@@ -78,18 +84,20 @@ protected:
         p.restore();
     }
     void mouseMoveEvent(QMouseEvent* e)override{
-        if(dragging){move(e->globalPosition().toPoint()-dragOffset);return;}
-        const int next=hit(e->position().toPoint());if(next!=hover){hover=next;update();}
-        setCursor(hover>=0||e->position().y()<49?Qt::PointingHandCursor:Qt::ArrowCursor);
+        if(dragging&&(e->buttons()&Qt::LeftButton)){move(e->globalPosition().toPoint()-dragOffset);return;}
+        dragging=false;
+        const auto point=e->position().toPoint();
+        const int next=hit(point),button=closeRect().contains(point)?0:current!=root&&backRect().contains(point)?1:-1;
+        if(next!=hover||button!=headerHover){hover=next;headerHover=button;update();}
+        setCursor(button>=0||hover>=0?Qt::PointingHandCursor:dragRect().contains(point)?Qt::SizeAllCursor:Qt::ArrowCursor);
     }
-    void leaveEvent(QEvent*)override{hover=-1;update();}
+    void leaveEvent(QEvent*)override{hover=-1;headerHover=-1;update();}
     void mousePressEvent(QMouseEvent* e)override{
+        if(!rect().contains(e->position().toPoint())){hide();return;}
         if(e->button()!=Qt::LeftButton)return;
-        if(e->position().y()<49){
-            if(e->position().x()>width()-42){hide();return;}
-            if(current!=root&&e->position().x()>width()-72){back();return;}
-            dragging=true;dragOffset=e->globalPosition().toPoint()-pos();return;
-        }
+        if(closeRect().contains(e->position().toPoint())){hide();return;}
+        if(current!=root&&backRect().contains(e->position().toPoint())){back();return;}
+        if(dragRect().contains(e->position().toPoint())){dragging=true;dragOffset=e->globalPosition().toPoint()-pos();return;}
         const int index=hit(e->position().toPoint());if(index>=0)choose(visibleActions()[index]);
     }
     void mouseReleaseEvent(QMouseEvent*)override{dragging=false;}
@@ -107,9 +115,12 @@ protected:
         e->accept();
     }
     void wheelEvent(QWheelEvent* e)override{offset=std::clamp(offset-(e->angleDelta().y()>0?40:-40),0,std::max(0,contentHeight()-(height()-68)));update();e->accept();}
-    void hideEvent(QHideEvent*)override{if(closed)closed();}
+    void hideEvent(QHideEvent*)override{dragging=false;headerHover=-1;if(closed)closed();}
 private:
-    QMenu* root;QMenu* current;QColor accent;int hover{-1},offset{};bool dragging{};QPoint dragOffset;std::function<void()> closed;
+    QMenu* root;QMenu* current;QColor accent;int hover{-1},headerHover{-1},offset{};bool dragging{};QPoint dragOffset;std::function<void()> closed;
+    QRect closeRect()const{return {width()-40,14,28,28};}
+    QRect backRect()const{return {width()-72,14,28,28};}
+    QRect dragRect()const{return {24,8,width()-70,40};}
     QList<QAction*> visibleActions()const{QList<QAction*> result;for(auto* action:current->actions())if(action->isVisible()&&!qobject_cast<QWidgetAction*>(action))result.append(action);return result;}
     int contentHeight()const{int height=0;for(auto* a:visibleActions())height+=a->isSeparator()?8:40;return height;}
     void fit(){auto* screen=QGuiApplication::screenAt(pos());if(!screen)screen=QGuiApplication::primaryScreen();resize(414,std::min(contentHeight()+68,screen->availableGeometry().height()-20));setProperty("glassSurfaceRect",QRectF(10,2,width()-14,height()-4));}
@@ -119,10 +130,15 @@ private:
 class ConnectionMenuKeys final:public QObject {
 public:
     std::function<bool(QKeyEvent*,bool)> handle;
+    QWidget* panel{};
     explicit ConnectionMenuKeys(QObject* parent):QObject(parent){qApp->installEventFilter(this);}
     ~ConnectionMenuKeys()override{qApp->removeEventFilter(this);}
 protected:
     bool eventFilter(QObject*,QEvent* event)override{
+        if(event->type()==QEvent::MouseButtonPress&&panel&&panel->isVisible()){
+            const auto point=panel->mapFromGlobal(static_cast<QMouseEvent*>(event)->globalPosition().toPoint());
+            if(!panel->rect().contains(point)){panel->hide();return true;}
+        }
         if(event->type()!=QEvent::KeyPress&&event->type()!=QEvent::ShortcutOverride)return false;
         auto* key=static_cast<QKeyEvent*>(event);
         if(handle&&handle(key,event->type()==QEvent::KeyPress)){key->accept();return true;}
@@ -575,6 +591,7 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
 
     setProperty("connectionMenuActive",true);
     ConnectionMenuKeys keys(&menu);
+    keys.panel=&panel;
     keys.handle=[this,&menu,&panel](QKeyEvent* key,bool trigger){
         const QKeySequence sequence(QKeyCombination(key->modifiers(),static_cast<Qt::Key>(getNormalizedKey(key))));
         QList<QMenu*> menus{&menu};menus.append(menu.findChildren<QMenu*>());
