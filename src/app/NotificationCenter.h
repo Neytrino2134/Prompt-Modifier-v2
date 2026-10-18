@@ -76,8 +76,10 @@ public:
         hide();
         new NotificationPreferences::Observer(this,[this]{
             m_notificationsEnabled=NotificationPreferences::enabled();m_durationMs=NotificationPreferences::seconds()*1000;
-            if(!m_notificationsEnabled){while(!m_cards.isEmpty())removeCard(m_cards.first().widget,false);}
-            else for(auto& card:m_cards)card.deadline=m_clock.elapsed()+m_durationMs;
+            m_mode=NotificationPreferences::mode();
+            for(int i=m_cards.size()-1;i>=0;--i)
+                if(!m_notificationsEnabled||(m_mode==NotificationPreferences::Mode::Important&&!m_cards[i].important))removeCard(m_cards[i].widget,false);
+            for(auto& card:m_cards)card.deadline=m_clock.elapsed()+m_durationMs;
             syncVisibility();
         });
     }
@@ -114,11 +116,14 @@ public:
         return result;
     }
     void setTopOffset(int offset) { m_topOffset=offset; reposition(); }
+    void setRightOffset(int offset) {m_rightOffset=std::max(16,offset);reposition();if(parentWidget())parentWidget()->update();}
     int count() const { return m_cards.size(); }
-    void showNotification(const QString& message, const QString& severity="info", const QString& filePath={}, int durationMs=0) {
-        if (!m_notificationsEnabled || message.trimmed().isEmpty()) return;
+    void showNotification(const QString& message, const QString& severity="info", const QString& filePath={}, int durationMs=0,bool important=false) {
+        important=important||!filePath.isEmpty();
+        if (!m_notificationsEnabled || (m_mode==NotificationPreferences::Mode::Important&&!important) || message.trimmed().isEmpty()) return;
         const qint64 lifetime = durationMs>0 ? durationMs : m_durationMs;
         for (auto& card : m_cards) if (card.message==message && card.path==filePath) {
+            card.important=card.important||important;
             card.deadline=m_clock.elapsed()+lifetime; syncVisibility(); return;
         }
         while (m_cards.size()>=4) removeCard(m_cards.first().widget, false);
@@ -150,7 +155,7 @@ public:
         }
         if (m_applyGlass) m_applyGlass(card);
         card->setGraphicsEffect(new NotificationRevealEffect(card));
-        m_cards.push_back({card,message,filePath,m_clock.elapsed()+lifetime});
+        m_cards.push_back({card,message,filePath,m_clock.elapsed()+lifetime,important});
         m_layout->addWidget(slot); reposition();
         slot->setFixedHeight(card->heightForWidth(width())>=0 ? card->heightForWidth(width()) : card->sizeHint().height());
         card->resize(width(),slot->height());
@@ -168,7 +173,7 @@ protected:
     bool eventFilter(QObject* object,QEvent* event) override {
         if (object==QCoreApplication::instance() && event->type()==Services::Notifications::eventType()) {
             const auto* notification=static_cast<Services::Notifications::Event*>(event);
-            showNotification(notification->message,notification->severity,notification->filePath); return true;
+            showNotification(notification->message,notification->severity,notification->filePath,0,notification->important); return true;
         }
         if(m_gpuEnabled && parentWidget() && (object==parentWidget() || object==parentWidget()->window()) &&
             (event->type()==QEvent::Leave || event->type()==QEvent::WindowDeactivate || event->type()==QEvent::Hide)) {
@@ -230,18 +235,20 @@ protected:
         return QWidget::eventFilter(object,event);
     }
 private:
-    struct Card {QFrame* widget; QString message,path; qint64 deadline;};
+    struct Card {QFrame* widget; QString message,path; qint64 deadline; bool important;};
     QVector<Card> m_cards; QVBoxLayout* m_layout{}; QTimer m_timer; QElapsedTimer m_clock; int m_topOffset{150};
     std::function<void(const QString&)> m_openFolder;
     std::function<void(QWidget*)> m_applyGlass;
     bool m_notificationsEnabled=true;
+    NotificationPreferences::Mode m_mode=NotificationPreferences::Mode::All;
+    int m_rightOffset=16;
     int m_durationMs=6000;
     bool m_gpuEnabled=false;
     quint64 m_nextGpuId=0;
     QPointer<QPushButton> m_gpuPressed;
     QPoint gpuAnchor() const {
         if(!parentWidget())return {};
-        return {std::max(0,parentWidget()->width()-width()-16),
+        return {std::max(0,parentWidget()->width()-width()-m_rightOffset),
                 std::clamp(m_topOffset,0,std::max(0,parentWidget()->height()-1))};
     }
     bool gpuVisible() const {
@@ -298,7 +305,7 @@ private:
     }
     void reposition() {
         if(!parentWidget()) return;
-        const int width=std::max(1,std::min(380,parentWidget()->width()-32));
+        const int width=std::max(1,std::min(380,parentWidget()->width()-m_rightOffset-16));
         setFixedWidth(width);
         // Reserve the full height for every slot, including cards fading out.
         // Explicit positions avoid stale layout geometry after the tool window resizes.
@@ -320,7 +327,7 @@ private:
         }
         const int top=std::clamp(m_topOffset,0,std::max(0,parentWidget()->height()-1));
         const int visibleHeight=std::max(1,std::min(height,parentWidget()->height()-top));
-        const QPoint position=parentWidget()->mapToGlobal(QPoint(std::max(0,parentWidget()->width()-width-16),top));
+        const QPoint position=parentWidget()->mapToGlobal(gpuAnchor());
         setGeometry(QRect(position,QSize(width,visibleHeight)));
         m_layout->invalidate(); m_layout->activate();
         int y=0;

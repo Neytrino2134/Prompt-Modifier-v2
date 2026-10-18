@@ -79,9 +79,8 @@ QWidget *SettingsDialog::createAppearanceTab() {
     auto *notices =
         section("Notifications", "Popup visibility and duration. The header bell controls the same setting.",
                 IconType::NotificationBell);
-    m_notificationsCheck = new SwitchSetting("Show popup notifications", w);
-    m_notificationsCheck->setObjectName("notificationsEnabled");
-    notices->addWidget(m_notificationsCheck);
+    m_notificationModeCombo=combo("notificationMode",{"All notifications","No notifications","Important notifications only"});
+    notices->addWidget(m_notificationModeCombo);
     auto *timing = new QHBoxLayout;
     timing->addWidget(new QLabel("Display duration", w));
     m_notificationDurationSlider = new QSlider(Qt::Horizontal, w);

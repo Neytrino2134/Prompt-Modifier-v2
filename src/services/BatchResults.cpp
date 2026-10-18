@@ -1,4 +1,5 @@
 #include "BatchImageServiceSupport.h"
+#include "NotificationEvents.h"
 
 namespace Services {
 
@@ -6,6 +7,7 @@ void BatchImageService::finish(const QString &id, const QString &state, const QS
     if (auto *job = find(id)) {
         job->state = state;
         job->error = error;
+        Notifications::post("Batch API: "+job->title+(error.isEmpty()?" — завершено":" — "+error),error.isEmpty()?"success":"error",{},true);
         persist();
         emit changed();
         QTimer::singleShot(0, this,
@@ -153,6 +155,7 @@ void BatchImageService::consume(const QString &id, const QJsonObject &response) 
         }
         emit itemFinished(id, item.frame, item.output, item.error);
     }
+    Notifications::post(QString("Batch API завершён: %1 · ошибок: %2").arg(title).arg(failed),failed?"warning":"success",{},true);
     emit jobFinished(id, failed == 0);
 }
 

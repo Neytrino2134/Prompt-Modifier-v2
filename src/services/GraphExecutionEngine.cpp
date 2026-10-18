@@ -1,4 +1,5 @@
 #include "GraphExecutionEngine.h"
+#include "NotificationEvents.h"
 #include "GraphExecutionContext.h"
 #include "GeminiClient.h"
 #include "AudioService.h"
@@ -99,6 +100,7 @@ void GraphExecutionEngine::processNextNode(
         m_isRunning = false;
         AudioService::instance().playSound(SoundEffect::TaskSuccess);
         emit pipelineFinished(true, "Pipeline completed successfully!");
+        Notifications::post("Выполнение графа завершено", "success",{},true);
         if (onComplete)
             onComplete(true, "All nodes processed successfully.");
         return;

@@ -60,6 +60,7 @@ void Batch3DExecutionService::publish(){
     if(m_onState)m_onState(m_state);
 }
 void Batch3DExecutionService::complete(){
+    Notifications::post(QString("3D Batch завершён: %1 успешно, %2 ошибок").arg(m_completedCount).arg(m_failedCount),m_failedCount?"warning":"success",{},true);
     m_isRunning=false;publish();auto cb=std::move(m_onBatchFinished);m_onState={};m_onProgress={};m_onPackFinished={};
     emit batchCompleted(m_completedCount,m_failedCount);if(cb)cb(m_completedCount,m_failedCount);
 }

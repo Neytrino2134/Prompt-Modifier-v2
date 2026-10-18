@@ -147,7 +147,7 @@ void SettingsDialog::loadSettings() {
     const auto savedStyle=App::Application::getMainFontStyle();
     if(m_fontStyleCombo->findText(savedStyle)<0)m_fontStyleCombo->addItem(savedStyle);
     m_fontStyleCombo->setCurrentText(savedStyle);
-    m_notificationsCheck->setChecked(NotificationPreferences::enabled());
+    m_notificationModeCombo->setCurrentIndex(int(NotificationPreferences::mode()));
     m_notificationDurationSlider->setValue(NotificationPreferences::seconds());
     // Tray loading
     QString closeAct = settings.value("tray/close_action", "ask").toString();
@@ -175,7 +175,7 @@ void SettingsDialog::saveSettings() {
     m_applying = true;
     QSettings settings("PromptModifier2", "PromptModifierApp");
     const bool notificationChanged =
-        m_notificationsCheck->isChecked() != NotificationPreferences::enabled() ||
+        m_notificationModeCombo->currentIndex() != int(NotificationPreferences::mode()) ||
         m_notificationDurationSlider->value() != NotificationPreferences::seconds();
     bool changed = settings.value("tripo_api_key").toString() != m_tripoKeyEdit->text().trimmed();
     bool appearanceChanged = false;
@@ -308,7 +308,7 @@ void SettingsDialog::saveSettings() {
     Services::GeminiClient::instance().setApiKey(m_geminiKeyEdit->text().trimmed());
     if (changed)
         settings.sync();
-    NotificationPreferences::set(m_notificationsCheck->isChecked(), m_notificationDurationSlider->value());
+    NotificationPreferences::set(NotificationPreferences::Mode(m_notificationModeCombo->currentIndex()), m_notificationDurationSlider->value());
     m_applying = false;
     if (changed || notificationChanged)
         emit preferencesChanged();

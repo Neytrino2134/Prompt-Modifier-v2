@@ -104,7 +104,7 @@ private:
     QLabel* m_temperatureLabel{nullptr};
 
     // Tab 5: Sound
-    QCheckBox* m_notificationsCheck{nullptr};
+    QComboBox* m_notificationModeCombo{nullptr};
     QSlider* m_notificationDurationSlider{nullptr};
     QLabel* m_notificationDurationLabel{nullptr};
     QCheckBox* m_soundCompleteCheck{nullptr};

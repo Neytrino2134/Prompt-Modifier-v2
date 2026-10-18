@@ -113,7 +113,7 @@ void GenerationQueue::complete(const QString& id,bool ok,const QString& output,c
     if(ok && !output.isEmpty()) { m_history.push_back(*t); while(m_history.size()>2000) m_history.removeFirst(); }
     Notifications::post(ok ? "Генерация завершена: " + t->node
         : error=="Cancelled" ? "Генерация отменена: " + t->node : "Ошибка генерации: " + error,
-        ok ? "success" : error=="Cancelled" ? "info" : "error");
+        ok ? "success" : error=="Cancelled" ? "info" : "error",{},true);
     auto consumer=m_pending.take(id).consumer;
     persist(); emit changed(); pump();
     if(consumer) consumer(ok,output,error);

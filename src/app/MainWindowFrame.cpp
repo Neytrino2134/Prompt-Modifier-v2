@@ -193,8 +193,12 @@ void MainWindow::repositionOverlayPanels() {
             if (panel->isVisible())
                 panel->raise();
         }
-    if (m_notifications)
+    if (m_notifications) {
         m_notifications->setTopOffset(topOffset + 16);
+        int reserved=16;
+        for(auto* panel:{m_historyPanel,m_taskPanel})if(panel&&panel->isVisible())reserved=std::max(reserved,m_canvasWidget->width()-panel->x()+8);
+        m_notifications->setRightOffset(reserved);
+    }
 }
 
 void MainWindow::resizeEvent(QResizeEvent *event) {

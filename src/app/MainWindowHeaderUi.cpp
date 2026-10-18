@@ -172,7 +172,7 @@ void MainWindow::setupHeaderActions() {
     for (auto *panel : {m_historyPanel, m_taskPanel}) {
         m_canvasWidget->applyGlassSurface(panel, 10);
         connect(panel, &UI::GenerationPanel::closed, this,
-                [this] { m_appHeader->setGenerationPanelState(false, false); });
+                [this] { m_appHeader->setGenerationPanelState(false, false);repositionOverlayPanels(); });
     }
     connect(m_historyPanel, &UI::GenerationPanel::switchPanelRequested, this,
             [this] { toggleGenerationPanel(false); });

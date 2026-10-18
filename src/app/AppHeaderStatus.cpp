@@ -99,7 +99,10 @@ void AppHeader::updateTimerDisplay() {
 }
 
 void AppHeader::showToast(const QString &message, const QString &type) {
-    Services::Notifications::post(message, type);
+    showToast(message,type,false);
+}
+void AppHeader::showToast(const QString &message, const QString &type,bool important) {
+    Services::Notifications::post(message, type,{},important);
 }
 
 void AppHeader::onToastTimeout() {

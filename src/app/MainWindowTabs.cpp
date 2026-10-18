@@ -92,9 +92,9 @@ void MainWindow::onAutosaveTick() {
     if (!saveSession()) {
         qWarning("Session autosave failed: %s", qPrintable(m_sessionError));
         if (m_appHeader)
-            m_appHeader->showToast("Autosave failed: " + m_sessionError, "warning");
+            m_appHeader->showToast("Autosave failed: " + m_sessionError, "warning",true);
     } else if (sender() == &m_autosaveTimer) {
-        m_appHeader->showToast("Автосохранение завершено", "success");
+        m_appHeader->showToast("Автосохранение завершено", "success",true);
     }
 }
 

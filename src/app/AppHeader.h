@@ -38,6 +38,7 @@ public:
     void stopExecutionTimer();
     void resetExecutionTimer();
     void showToast(const QString& message, const QString& type = "info");
+    void showToast(const QString& message, const QString& type,bool important);
 
     void setAlwaysOnTopState(bool pinned);
     void setGenerationPanelState(bool history,bool tasks);

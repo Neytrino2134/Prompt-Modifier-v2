@@ -48,8 +48,8 @@ SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent) {
     for(auto* button:findChildren<QAbstractButton*>())if(button->toolTip().isEmpty())
         button->setToolTip(Design::plainLabel(button->text()));
     new NotificationPreferences::Observer(this, [this] {
-        const QSignalBlocker a(m_notificationsCheck), b(m_notificationDurationSlider);
-        m_notificationsCheck->setChecked(NotificationPreferences::enabled());
+        const QSignalBlocker a(m_notificationModeCombo), b(m_notificationDurationSlider);
+        m_notificationModeCombo->setCurrentIndex(int(NotificationPreferences::mode()));
         m_notificationDurationSlider->setValue(NotificationPreferences::seconds());
         m_notificationDurationLabel->setText(QString("%1 s").arg(NotificationPreferences::seconds()));
     });

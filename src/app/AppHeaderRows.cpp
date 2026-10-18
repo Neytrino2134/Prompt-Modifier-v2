@@ -148,8 +148,14 @@ void AppHeader::createRow1Titlebar() {
     // Pin, Win Controls)
     m_notificationsBtn=new QPushButton(m_row1Widget);m_notificationsBtn->setObjectName("notificationsToggleButton");m_notificationsBtn->setFixedSize(40,40);m_notificationsBtn->setCheckable(true);
     m_notificationsBtn->setIcon(VectorIcons::get(IconType::NotificationBell,24,"#94a3b8","#00d2ff","#ffffff"));
-    connect(m_notificationsBtn,&QPushButton::toggled,this,[](bool show){NotificationPreferences::set(show,NotificationPreferences::seconds());});
-    new NotificationPreferences::Observer(m_notificationsBtn,[this]{const QSignalBlocker blocker(m_notificationsBtn);m_notificationsBtn->setChecked(NotificationPreferences::enabled());m_notificationsBtn->setToolTip(NotificationPreferences::enabled()?"Mute popup notifications":"Enable popup notifications");});
+    connect(m_notificationsBtn,&QPushButton::clicked,this,[]{NotificationPreferences::set(NotificationPreferences::Mode((int(NotificationPreferences::mode())+1)%3),NotificationPreferences::seconds());});
+    new NotificationPreferences::Observer(m_notificationsBtn,[this]{
+        const QSignalBlocker blocker(m_notificationsBtn);const auto mode=NotificationPreferences::mode();
+        m_notificationsBtn->setChecked(mode!=NotificationPreferences::Mode::None);
+        const QStringList tips={"All notifications","No notifications","Important notifications only"};
+        m_notificationsBtn->setToolTip(tips[int(mode)]);m_notificationsBtn->setAccessibleName(tips[int(mode)]);
+        m_notificationsBtn->setIcon(VectorIcons::get(IconType::NotificationBell,24,mode==NotificationPreferences::Mode::Important?"#fbbf24":mode==NotificationPreferences::Mode::None?"#64748b":"#00d2ff"));
+    });
     layout->addWidget(m_notificationsBtn);
     m_mainMenuToggleBtn = new QPushButton(m_row1Widget);
     m_mainMenuToggleBtn->setFixedSize(40, 40);
