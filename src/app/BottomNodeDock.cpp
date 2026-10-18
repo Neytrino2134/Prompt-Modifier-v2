@@ -397,12 +397,12 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     mainLayout->setSpacing(2);
 
     // 1. CATALOG Group
-    auto* searchBtn = createActionBtn(IconType::Search, "Search / Add Node", "Open under the cursor (Shift+F or Tab)");
-    auto* catBtn = createActionBtn(IconType::Lines, "Open Catalog (Ctrl+Space)", "Show / hide the node catalog");
+    auto* searchBtn = createActionBtn(IconType::Search, "Search / Add Node", "Open under the cursor", "Tab");
+    auto* catBtn = createActionBtn(IconType::Lines, "Open Catalog", "Show / hide the node catalog", "Ctrl+Space");
     m_catalogButton=catBtn;catBtn->setObjectName("catalogToggle");catBtn->setCheckable(true);
     ShortcutRegistry::instance().bindWidget(catBtn,"app.catalog");
-    auto* histBtn = createActionBtn(IconType::Clock, "Generation History", "Open previous prompt and image generations");
-    auto* queueBtn = createActionBtn(IconType::ArchiveBox, "Task Queue", "Open active and pending generation tasks");
+    auto* histBtn = createActionBtn(IconType::Clock, "Generation History", "Open previous prompt and image generations", "H");
+    auto* queueBtn = createActionBtn(IconType::ArchiveBox, "Task Queue", "Open active and pending generation tasks", "Q");
     connect(searchBtn, &QPushButton::clicked, this, &BottomNodeDock::openSearchRequested);
     connect(catBtn, &QPushButton::clicked, this, &BottomNodeDock::openCatalogRequested);
     connect(histBtn, &QPushButton::clicked, this, &BottomNodeDock::openHistoryRequested);
@@ -410,71 +410,71 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     addGroupWithSeparator(DockGroupType::Catalog, "Catalog", {searchBtn, catBtn, histBtn, queueBtn}, mainLayout);
 
     // 2. GENERAL Group
-    auto* promptDocBtn = createNodeBtn(IconType::PromptDoc, "Note", Canvas::NodeKind::Note, "Sticky Note / Comment");
+    auto* promptDocBtn = createNodeBtn(IconType::PromptDoc, "Note", Canvas::NodeKind::Note, "Sticky Note / Comment", "N");
     auto* dataReaderBtn = createNodeBtn(IconType::Eye, "Data Reader", Canvas::NodeKind::DataReader,
-                                        "Display incoming text, images, or image batches");
+                                        "Display incoming text, images, or image batches", "Shift+R");
     addGroupWithSeparator(DockGroupType::General, "General", {promptDocBtn, dataReaderBtn}, mainLayout);
 
     // 3. INPUT Group
-    auto* textInBtn = createNodeBtn(IconType::LetterT, "Text Input", Canvas::NodeKind::TextInput, "Text Input / Base Prompt");
-    auto* imgViewerBtn = createNodeBtn(IconType::Eye, "Image Viewer", Canvas::NodeKind::ImageViewer, "Image Viewer (Output Source)");
-    auto* imgInBtn = createNodeBtn(IconType::Image, "Image Input", Canvas::NodeKind::ImageInput, "Image Input Loader");
-    auto* vidInBtn = createNodeBtn(IconType::VideoPlay, "Image Sequence Generator", Canvas::NodeKind::ImageSequenceGenerator, "Image Sequence Generator (not migrated)");
-    auto* promptInBtn = createNodeBtn(IconType::Stack, "Prompt Sequence", Canvas::NodeKind::PromptSequenceEditor, "Multi-step Prompt Sequencer");
+    auto* textInBtn = createNodeBtn(IconType::LetterT, "Text Input", Canvas::NodeKind::TextInput, "Text Input / Base Prompt", "T");
+    auto* imgViewerBtn = createNodeBtn(IconType::Eye, "Image Viewer", Canvas::NodeKind::ImageViewer, "Image Viewer (Output Source)", "W");
+    auto* imgInBtn = createNodeBtn(IconType::Image, "Image Input", Canvas::NodeKind::ImageInput, "Image Input Loader", "I");
+    auto* vidInBtn = createNodeBtn(IconType::VideoPlay, "Image Sequence Generator", Canvas::NodeKind::ImageSequenceGenerator, "Image Sequence Generator", "Shift+S");
+    auto* promptInBtn = createNodeBtn(IconType::Stack, "Prompt Sequence", Canvas::NodeKind::PromptSequenceEditor, "Multi-step Prompt Sequencer", "Shift+Q");
     addGroupWithSeparator(DockGroupType::Input, "Input", {textInBtn, imgViewerBtn, imgInBtn, vidInBtn, promptInBtn}, mainLayout);
 
     // 4. PROCESSING Group
-    auto* imgEdBtn = createNodeBtn(IconType::Camera, "Image Editor", Canvas::NodeKind::ImageEditor, "Image Inpainting & Brush Editor");
-    auto* cropBtn = createNodeBtn(IconType::CropPen, "Image Analyzer", Canvas::NodeKind::ImageAnalyzer, "Image Analyzer (basic execution; node UI pending)");
-    auto* promptProcBtn = createNodeBtn(IconType::Stack, "Prompt Processor", Canvas::NodeKind::PromptProcessor, "Enhance & process prompt");
-    auto* promptAnaBtn = createNodeBtn(IconType::LetterA, "Prompt Analyzer", Canvas::NodeKind::PromptAnalyzer, "Token & sentiment analysis");
-    auto* promptSanBtn = createNodeBtn(IconType::LetterA, "Prompt Sanitizer", Canvas::NodeKind::PromptSanitizer, "Policy & safety prompt sanitizer");
-    auto* moreProcBtn = createNodeBtn(IconType::MoreDots, "Translator", Canvas::NodeKind::Translator, "Multi-language translator");
+    auto* imgEdBtn = createNodeBtn(IconType::Camera, "Image Editor", Canvas::NodeKind::ImageEditor, "Image Inpainting & Brush Editor", "Shift+I");
+    auto* cropBtn = createNodeBtn(IconType::CropPen, "Image Analyzer", Canvas::NodeKind::ImageAnalyzer, "Image Analyzer", "Shift+A");
+    auto* promptProcBtn = createNodeBtn(IconType::Stack, "Prompt Processor", Canvas::NodeKind::PromptProcessor, "Enhance & process prompt", "P");
+    auto* promptAnaBtn = createNodeBtn(IconType::LetterA, "Prompt Analyzer", Canvas::NodeKind::PromptAnalyzer, "Token & sentiment analysis", "A");
+    auto* promptSanBtn = createNodeBtn(IconType::LetterA, "Prompt Sanitizer", Canvas::NodeKind::PromptSanitizer, "Policy & safety prompt sanitizer", "Ctrl+Alt+S");
+    auto* moreProcBtn = createNodeBtn(IconType::MoreDots, "Translator", Canvas::NodeKind::Translator, "Multi-language translator", "L");
     addGroupWithSeparator(DockGroupType::Processing, "Processing", {imgEdBtn, cropBtn, promptProcBtn, promptAnaBtn, promptSanBtn, moreProcBtn}, mainLayout);
 
     // 5. CHARACTER Group
-    auto* charCardBtn = createNodeBtn(IconType::LetterA, "Character Card", Canvas::NodeKind::CharacterCard, "Define character traits & appearance");
-    auto* charAnaBtn = createNodeBtn(IconType::MoreDots, "Character Analyzer", Canvas::NodeKind::CharacterAnalyzer, "Extract traits & consistency features");
-    auto* charGenBtn = createNodeBtn(IconType::User, "Character Generator", Canvas::NodeKind::CharacterGenerator, "Generate consistent characters");
-    auto* poseBtn = createNodeBtn(IconType::Camera, "Pose Creator", Canvas::NodeKind::PoseCreator, "Pose and skeleton generator");
+    auto* charCardBtn = createNodeBtn(IconType::LetterA, "Character Card", Canvas::NodeKind::CharacterCard, "Define character traits & appearance", "Ctrl+Shift+C");
+    auto* charAnaBtn = createNodeBtn(IconType::MoreDots, "Character Analyzer", Canvas::NodeKind::CharacterAnalyzer, "Extract traits & consistency features", "Ctrl+Shift+A");
+    auto* charGenBtn = createNodeBtn(IconType::User, "Character Generator", Canvas::NodeKind::CharacterGenerator, "Generate consistent characters", "Shift+C");
+    auto* poseBtn = createNodeBtn(IconType::Camera, "Pose Creator", Canvas::NodeKind::PoseCreator, "Pose and skeleton generator", "Shift+K");
     addGroupWithSeparator(DockGroupType::Character, "Character", {charCardBtn, charAnaBtn, charGenBtn, poseBtn}, mainLayout);
 
     // 6. OUTPUT Group
-    auto* textOutBtn = createNodeBtn(IconType::LetterT, "Gemini Chat", Canvas::NodeKind::GeminiChat, "Gemini Chat (conversation UI not migrated)");
-    auto* imgOutBtn = createNodeBtn(IconType::Image, "Image Output", Canvas::NodeKind::ImageOutput, "Image Result Preview & Save");
-    auto* vidOutBtn = createNodeBtn(IconType::VideoPlay, "Video Output", Canvas::NodeKind::VideoOutput, "Video Result Renderer");
+    auto* textOutBtn = createNodeBtn(IconType::LetterT, "Gemini Chat", Canvas::NodeKind::GeminiChat, "Gemini Chat", "G");
+    auto* imgOutBtn = createNodeBtn(IconType::Image, "Image Output", Canvas::NodeKind::ImageOutput, "Image Result Preview & Save", "O");
+    auto* vidOutBtn = createNodeBtn(IconType::VideoPlay, "Video Output", Canvas::NodeKind::VideoOutput, "Video Result Renderer", "Shift+O");
     addGroupWithSeparator(DockGroupType::Output, "Output", {textOutBtn, imgOutBtn, vidOutBtn}, mainLayout);
 
     // 7. AI TOOLS Group
-    auto* geminiBtn = createNodeBtn(IconType::LetterA, "Gemini Chat", Canvas::NodeKind::GeminiChat, "Gemini Chat (conversation UI not migrated)");
-    auto* imgAnaBtn = createNodeBtn(IconType::Camera, "Image Analyzer", Canvas::NodeKind::ImageAnalyzer, "Vision AI & OCR Analysis");
-    auto* transBtn = createNodeBtn(IconType::MoreDots, "Translator", Canvas::NodeKind::Translator, "Translate & localize prompts");
-    auto* comfyBtn = createNodeBtn(IconType::Stack, "ComfyUI", Canvas::NodeKind::ComfyWorkflow, "ComfyUI Workflow Runner & Inspector");
+    auto* geminiBtn = createNodeBtn(IconType::LetterA, "Gemini Chat", Canvas::NodeKind::GeminiChat, "Gemini Chat", "G");
+    auto* imgAnaBtn = createNodeBtn(IconType::Camera, "Image Analyzer", Canvas::NodeKind::ImageAnalyzer, "Vision AI & OCR Analysis", "Shift+A");
+    auto* transBtn = createNodeBtn(IconType::MoreDots, "Translator", Canvas::NodeKind::Translator, "Translate & localize prompts", "L");
+    auto* comfyBtn = createNodeBtn(IconType::Stack, "ComfyUI", Canvas::NodeKind::ComfyWorkflow, "ComfyUI Workflow Runner & Inspector", "Shift+U");
     addGroupWithSeparator(DockGroupType::AiTools, "AI Tools", {geminiBtn, imgAnaBtn, transBtn, comfyBtn}, mainLayout);
 
     // 8. 3D MODELS Group
-    auto* model3dBtn = createNodeBtn(IconType::Cube3D, "3D Generator", Canvas::NodeKind::ThreeDGenerator, "3D Mesh & Model Generator");
-    auto* viewer3dBtn = createNodeBtn(IconType::Cube3D, "3D Viewer", Canvas::NodeKind::ThreeDViewer, "Interactive 3D GLB/glTF Viewport");
-    auto* batchPrepBtn = createNodeBtn(IconType::Stack, "Batch Prepare", Canvas::NodeKind::BatchPrepare, "Batch 3D View Preparation & Slicing");
+    auto* model3dBtn = createNodeBtn(IconType::Cube3D, "3D Generator", Canvas::NodeKind::ThreeDGenerator, "3D Mesh & Model Generator", "Shift+T");
+    auto* viewer3dBtn = createNodeBtn(IconType::Cube3D, "3D Viewer", Canvas::NodeKind::ThreeDViewer, "Interactive 3D GLB/glTF Viewport", "Shift+D");
+    auto* batchPrepBtn = createNodeBtn(IconType::Stack, "Batch Prepare", Canvas::NodeKind::BatchPrepare, "Batch 3D View Preparation & Slicing", "Shift+B");
     addGroupWithSeparator(DockGroupType::ThreeD, "3D Models", {model3dBtn, viewer3dBtn, batchPrepBtn}, mainLayout);
 
     // 9. SCRIPTS Group
-    auto* scriptGenBtn = createNodeBtn(IconType::Stack, "Script Generator", Canvas::NodeKind::ScriptGenerator, "Script generator & runner");
-    auto* scriptViewBtn = createNodeBtn(IconType::Document, "Script Viewer", Canvas::NodeKind::ScriptViewer, "View & edit script outputs");
+    auto* scriptGenBtn = createNodeBtn(IconType::Stack, "Script Generator", Canvas::NodeKind::ScriptGenerator, "Script generator & runner", "Shift+G");
+    auto* scriptViewBtn = createNodeBtn(IconType::Document, "Script Viewer", Canvas::NodeKind::ScriptViewer, "View & edit script outputs", "Shift+V");
     addGroupWithSeparator(DockGroupType::Scripts, "Scripts", {scriptGenBtn, scriptViewBtn}, mainLayout);
 
     // 10. VIDEO Group
-    auto* vidProcBtn = createNodeBtn(IconType::FilmReel, "Video Processor", Canvas::NodeKind::VideoPromptProcessor, "Video timeline & processing");
-    auto* vidEditBtn = createNodeBtn(IconType::VideoPlay, "Video Editor", Canvas::NodeKind::VideoEditor, "Video editor & clip merger");
+    auto* vidProcBtn = createNodeBtn(IconType::FilmReel, "Video Processor", Canvas::NodeKind::VideoPromptProcessor, "Video timeline & processing", "Shift+P");
+    auto* vidEditBtn = createNodeBtn(IconType::VideoPlay, "Video Editor", Canvas::NodeKind::VideoEditor, "Video editor & clip merger", "E");
     addGroupWithSeparator(DockGroupType::Video, "Video", {vidProcBtn, vidEditBtn}, mainLayout);
 
     // 11. GAMES Group
-    auto* gameGenBtn = createNodeBtn(IconType::Gamepad, "Mini Games", Canvas::NodeKind::DataProtection, "Mini Games / Lounge (deferred; not migrated)");
+    auto* gameGenBtn = createNodeBtn(IconType::Gamepad, "Mini Games", Canvas::NodeKind::DataProtection, "Mini Games / Lounge", "Shift+M");
     addGroupWithSeparator(DockGroupType::Games, "Games", {gameGenBtn}, mainLayout);
 
     // 12. FILE Group
-    auto* saveBtn = createActionBtn(IconType::Save, "Save Graph", "Save current graph project");
-    auto* openBtn = createActionBtn(IconType::Folder, "Open Graph", "Open existing project file");
+    auto* saveBtn = createActionBtn(IconType::Save, "Save Graph", "Save current graph project", "Ctrl+S");
+    auto* openBtn = createActionBtn(IconType::Folder, "Open Graph", "Open existing project file", "Ctrl+O");
     connect(saveBtn, &QPushButton::clicked, this, &BottomNodeDock::saveRequested);
     connect(openBtn, &QPushButton::clicked, this, &BottomNodeDock::loadRequested);
     addGroupWithSeparator(DockGroupType::File, "File", {saveBtn, openBtn}, mainLayout);
@@ -524,11 +524,14 @@ QWidget* BottomNodeDock::createGroup(const QString& title, const QList<QWidget*>
     return container;
 }
 
-QPushButton* BottomNodeDock::createNodeBtn(IconType iconType, const QString& title, Canvas::NodeKind kind, const QString& tooltip) {
+QPushButton* BottomNodeDock::createNodeBtn(IconType iconType, const QString& title, Canvas::NodeKind kind, const QString& tooltip, const QString& shortcut) {
     auto* btn = new QPushButton(m_mainDockWidget);
     btn->setIcon(VectorIcons::get(iconType, 16, "#cbd5e1", "#ffffff", "#38bdf8"));
     btn->setIconSize(QSize(14, 14));
     QString formattedTip = title;
+    if (!shortcut.isEmpty()) {
+        formattedTip += " (" + shortcut + ")";
+    }
     if (!tooltip.isEmpty() && tooltip != title) {
         formattedTip += "\n" + tooltip;
     }
@@ -542,11 +545,14 @@ QPushButton* BottomNodeDock::createNodeBtn(IconType iconType, const QString& tit
     return btn;
 }
 
-QPushButton* BottomNodeDock::createActionBtn(IconType iconType, const QString& title, const QString& tooltip) {
+QPushButton* BottomNodeDock::createActionBtn(IconType iconType, const QString& title, const QString& tooltip, const QString& shortcut) {
     auto* btn = new QPushButton(m_mainDockWidget);
     btn->setIcon(VectorIcons::get(iconType, 16, "#cbd5e1", "#ffffff", "#38bdf8"));
     btn->setIconSize(QSize(14, 14));
     QString formattedTip = title;
+    if (!shortcut.isEmpty()) {
+        formattedTip += " (" + shortcut + ")";
+    }
     if (!tooltip.isEmpty() && tooltip != title) {
         formattedTip += "\n" + tooltip;
     }

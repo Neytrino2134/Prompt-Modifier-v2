@@ -74,10 +74,31 @@ StyledTooltip::StyledTooltip(QWidget* parent)
     connect(&m_hoverGuardTimer,&QTimer::timeout,this,[this]{
         if(!m_targetWidget){m_hoverGuardTimer.stop();return;}
         const auto local=m_targetWidget->mapFromGlobal(QCursor::pos());
-        auto* under=QApplication::widgetAt(QCursor::pos());
-        if(!m_targetWidget->isVisible() || !m_targetWidget->visibleRegion().contains(local) || (under!=m_targetWidget && !m_targetWidget->isAncestorOf(under))) {m_targetWidget=nullptr;dismiss();return;}
         const auto anchor=m_targetWidget->mapToGlobal(QPoint(m_targetWidget->width()/2,0));
         if(anchor!=m_targetAnchor){m_targetAnchor=anchor;move(calculatePosition(size(),anchor,TooltipPlacement::Top));}
+    });
+
+    m_scrollTimer.setInterval(40);
+    connect(&m_scrollTimer, &QTimer::timeout, this, [this]() {
+        if (!m_descViewport || !m_descLabel || m_maxScrollDistance <= 0) {
+            m_scrollTimer.stop();
+            return;
+        }
+        if (m_scrollPauseTicks > 0) {
+            --m_scrollPauseTicks;
+            return;
+        }
+        m_scrollOffset += m_scrollDirection;
+        if (m_scrollOffset >= m_maxScrollDistance) {
+            m_scrollOffset = m_maxScrollDistance;
+            m_scrollDirection = -1;
+            m_scrollPauseTicks = 25; // ~1 sec pause at bottom
+        } else if (m_scrollOffset <= 0) {
+            m_scrollOffset = 0;
+            m_scrollDirection = 1;
+            m_scrollPauseTicks = 25; // ~1 sec pause at top
+        }
+        m_descLabel->move(0, -m_scrollOffset);
     });
 }
 
@@ -102,28 +123,33 @@ void StyledTooltip::setupUI() {
     m_shadowEffect->setOffset(0, 4);
     m_containerWidget->setGraphicsEffect(m_shadowEffect);
 
-    m_mainLayout = new QVBoxLayout(m_containerWidget);
-    m_mainLayout->setContentsMargins(9, 6, 9, 6);
-    m_mainLayout->setSpacing(3);
-    m_mainLayout->setSizeConstraint(QLayout::SetFixedSize);
-
-    m_headerLayout = new QHBoxLayout();
-    m_headerLayout->setContentsMargins(0, 0, 0, 0);
-    m_headerLayout->setSpacing(6);
-    m_headerLayout->setSizeConstraint(QLayout::SetFixedSize);
+    m_contentRowLayout = new QHBoxLayout(m_containerWidget);
+    m_contentRowLayout->setContentsMargins(10, 8, 12, 8);
+    m_contentRowLayout->setSpacing(10);
+    m_contentRowLayout->setSizeConstraint(QLayout::SetFixedSize);
 
     m_iconLabel = new QLabel(m_containerWidget);
     m_iconLabel->setStyleSheet("background: transparent; border: none;");
     m_iconLabel->setAlignment(Qt::AlignCenter);
+    m_iconLabel->setFixedSize(36, 36);
     m_iconLabel->hide();
-    m_headerLayout->addWidget(m_iconLabel);
+    m_contentRowLayout->addWidget(m_iconLabel, 0, Qt::AlignVCenter);
+
+    m_textColLayout = new QVBoxLayout();
+    m_textColLayout->setContentsMargins(0, 0, 0, 0);
+    m_textColLayout->setSpacing(3);
+    m_textColLayout->setSizeConstraint(QLayout::SetFixedSize);
+
+    m_headerLayout = new QHBoxLayout();
+    m_headerLayout->setContentsMargins(0, 0, 0, 0);
+    m_headerLayout->setSpacing(8);
+    m_headerLayout->setSizeConstraint(QLayout::SetFixedSize);
 
     m_titleLabel = new QLabel(m_containerWidget);
     m_titleLabel->setFont(App::Application::getMainFont(10.5f, QFont::Bold));
     m_titleLabel->setStyleSheet("color: #f8fafc; background: transparent; border: none;");
     m_titleLabel->setTextFormat(Qt::PlainText);
-    m_titleLabel->setWordWrap(true);
-    m_titleLabel->setMaximumWidth(340);
+    m_titleLabel->setWordWrap(false);
     m_headerLayout->addWidget(m_titleLabel);
 
     m_shortcutBadge = new QLabel(m_containerWidget);
@@ -138,16 +164,22 @@ void StyledTooltip::setupUI() {
     m_shortcutBadge->hide();
     m_headerLayout->addWidget(m_shortcutBadge);
 
-    m_mainLayout->addLayout(m_headerLayout);
+    m_textColLayout->addLayout(m_headerLayout);
 
-    m_descLabel = new QLabel(m_containerWidget);
-    m_descLabel->setFont(App::Application::getMainFont(8.0f, QFont::Normal));
+    m_descViewport = new QWidget(m_containerWidget);
+    m_descViewport->setStyleSheet("background: transparent; border: none;");
+    m_descViewport->setAttribute(Qt::WA_TransparentForMouseEvents);
+    m_descViewport->hide();
+
+    m_descLabel = new QLabel(m_descViewport);
+    m_descLabel->setFont(App::Application::getMainFont(8.2f, QFont::Normal));
     m_descLabel->setStyleSheet("color: #94a3b8; background: transparent; border: none;");
-    m_descLabel->setWordWrap(true);
-    m_descLabel->setMaximumWidth(320);
-    m_descLabel->hide();
-    m_mainLayout->addWidget(m_descLabel);
+    m_descLabel->setTextFormat(Qt::PlainText);
+    m_descLabel->setWordWrap(false);
 
+    m_textColLayout->addWidget(m_descViewport);
+
+    m_contentRowLayout->addLayout(m_textColLayout);
     m_rootLayout->addWidget(m_containerWidget);
 }
 
@@ -342,9 +374,10 @@ void StyledTooltip::display(
     if (m_isDisplaying) return;
     QScopedValueRollback<bool> displaying(m_isDisplaying, true);
     m_isFadingOut = false;
+    m_scrollTimer.stop();
 
-      if (!m_currentIcon.isNull()) {
-        m_iconLabel->setPixmap(m_currentIcon.pixmap(16, 16));
+    if (!m_currentIcon.isNull()) {
+        m_iconLabel->setPixmap(m_currentIcon.pixmap(28, 28));
         m_iconLabel->show();
     } else {
         m_iconLabel->clear();
@@ -362,17 +395,53 @@ void StyledTooltip::display(
         m_shortcutBadge->hide();
     }
 
-    if (!description.isEmpty()) {
-        m_descLabel->setText(UI::I18n::text(description));
-        m_descLabel->setFont(App::Application::getMainFont(8.0f, QFont::Normal));
-        m_descLabel->show();
+    const QString localizedDesc = UI::I18n::text(description).trimmed();
+    if (!localizedDesc.isEmpty()) {
+        const QString singleLineDesc = localizedDesc.section('\n', 0, 0).trimmed();
+        m_descLabel->setText(singleLineDesc);
+        m_descLabel->setFont(App::Application::getMainFont(8.2f, QFont::Normal));
+        m_descLabel->adjustSize();
+
+        // Check if description fits within a standard width or needs scrolling
+        const int textWidth = m_descLabel->fontMetrics().horizontalAdvance(singleLineDesc);
+        const int viewportWidth = qBound(180, textWidth, 280);
+        const int textHeight = m_descLabel->fontMetrics().height();
+
+        m_descViewport->setFixedSize(viewportWidth, textHeight);
+        m_descViewport->show();
+
+        if (textWidth > viewportWidth) {
+            // Description overflow: configure vertical smooth ping-pong scrolling
+            m_descLabel->setWordWrap(true);
+            m_descLabel->setFixedWidth(viewportWidth);
+            m_descLabel->adjustSize();
+            const int totalHeight = m_descLabel->sizeHint().height();
+            if (totalHeight > textHeight) {
+                m_maxScrollDistance = totalHeight - textHeight;
+                m_scrollOffset = 0;
+                m_scrollDirection = 1;
+                m_scrollPauseTicks = 35; // ~1.4s initial pause
+                m_descLabel->move(0, 0);
+                m_scrollTimer.start();
+            } else {
+                m_descLabel->move(0, 0);
+                m_maxScrollDistance = 0;
+            }
+        } else {
+            m_descLabel->setWordWrap(false);
+            m_descLabel->resize(viewportWidth, textHeight);
+            m_descLabel->move(0, 0);
+            m_maxScrollDistance = 0;
+        }
     } else {
-        m_descLabel->hide();
+        m_descViewport->hide();
+        m_maxScrollDistance = 0;
     }
 
     // Force layout recalculation to shrink background strictly to current text bounds
     m_headerLayout->invalidate();
-    m_mainLayout->invalidate();
+    m_textColLayout->invalidate();
+    m_contentRowLayout->invalidate();
     m_rootLayout->invalidate();
     m_containerWidget->adjustSize();
     adjustSize();
@@ -396,7 +465,7 @@ void StyledTooltip::display(
 }
 
 void StyledTooltip::dismiss() {
-    m_showTimer.stop();m_autoDismissTimer.stop();m_hoverGuardTimer.stop();
+    m_showTimer.stop();m_autoDismissTimer.stop();m_hoverGuardTimer.stop();m_scrollTimer.stop();
 
     if (!isVisible() || m_isFadingOut) {
         return;

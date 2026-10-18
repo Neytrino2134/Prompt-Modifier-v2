@@ -71,8 +71,8 @@ signals:
 private:
     void setupUi(QWidget* parent);
     QWidget* createGroup(const QString& title, const QList<QWidget*>& buttons, QLabel** outLabel);
-    QPushButton* createNodeBtn(IconType iconType, const QString& title, Canvas::NodeKind kind, const QString& tooltip = "");
-    QPushButton* createActionBtn(IconType iconType, const QString& title, const QString& tooltip = "");
+    QPushButton* createNodeBtn(IconType iconType, const QString& title, Canvas::NodeKind kind, const QString& tooltip = "", const QString& shortcut = "");
+    QPushButton* createActionBtn(IconType iconType, const QString& title, const QString& tooltip = "", const QString& shortcut = "");
     bool isGroupVisible(DockGroupType group, ToolbarViewMode mode) const;
     void addGroupWithSeparator(DockGroupType groupType, const QString& title, const QList<QWidget*>& buttons, QHBoxLayout* mainLayout);
     void toggleCompactControls();

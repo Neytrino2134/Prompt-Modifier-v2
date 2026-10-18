@@ -84,11 +84,13 @@ private:
 
     QWidget* m_containerWidget{nullptr};
     QVBoxLayout* m_rootLayout{nullptr};
-    QVBoxLayout* m_mainLayout{nullptr};
+    QHBoxLayout* m_contentRowLayout{nullptr};
+    QVBoxLayout* m_textColLayout{nullptr};
     QHBoxLayout* m_headerLayout{nullptr};
     QLabel* m_iconLabel{nullptr};
     QLabel* m_titleLabel{nullptr};
     QLabel* m_shortcutBadge{nullptr};
+    QWidget* m_descViewport{nullptr};
     QLabel* m_descLabel{nullptr};
 
     QGraphicsDropShadowEffect* m_shadowEffect{nullptr};
@@ -97,6 +99,12 @@ private:
     QTimer m_showTimer;
     bool m_pendingForWidget{false};
     QTimer m_hoverGuardTimer;
+
+    QTimer m_scrollTimer;
+    int m_scrollOffset{0};
+    int m_scrollDirection{1};
+    int m_scrollPauseTicks{0};
+    int m_maxScrollDistance{0};
 
     QPoint m_targetAnchor;
     TooltipPlacement m_targetPlacement{TooltipPlacement::Auto};
