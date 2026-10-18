@@ -1,5 +1,6 @@
 #include "app/ShortcutRegistry.h"
 #include "CanvasWidgetSupport.h"
+#include "NodePresentation.h"
 
 namespace UI {
 
@@ -29,6 +30,11 @@ void CanvasWidget::keyPressEvent(QKeyEvent *event) {
     if (translated != input)
         event = &mapped;
     int key = getNormalizedKey(event);
+    if((key==Qt::Key_Left||key==Qt::Key_Right)&&event->modifiers()==Qt::NoModifier&&m_scene.getSelectedCount()==1){
+        const auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getSelectedEntities().front());
+        if(node&&node->getKind()==Canvas::NodeKind::ImageInput&&!node->isCollapsed()&&!Canvas::NodePresentation::simple()
+           &&navigateImageInput(node,key==Qt::Key_Right?1:-1)){event->accept();return;}
+    }
     float w = static_cast<float>(width());
     float h = static_cast<float>(height());
     Canvas::Point2D cursorWorld = m_camera.screenToWorld(static_cast<float>(m_lastMousePos.x()),

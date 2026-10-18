@@ -72,6 +72,8 @@ struct ImageInputLayout {
         ProcessBatchOutput = 53,
         OpenZipFolder = 54,
         EmbedImages = 55,
+        PreviewPrevious = 56,
+        PreviewNext = 57,
         PresetBase = 100,
         AspectBase = 120,
         FramePresetBase = 140,
@@ -217,7 +219,10 @@ struct ImageInputLayout {
         return {r.x() + 8 + i * (w + 4), r.y() + 28, w, 26};
     }
     QRectF addTile() const {return sourceThumb(sourceCount-sourceOffset);}
-    QRectF sourceClose(int visible) const {const auto r=sourceThumb(visible);return {r.right()-18,r.top()+2,16,16};}
+    QRectF sourceClose(int visible) const {const auto r=sourceThumb(visible);return {r.right()-16,r.top()+2,14,14};}
+    QRectF previewArrow(bool next) const {
+        const auto r=dropZone();return {next?r.right()-36:r.left()+8,r.center().y()-18,28,36};
+    }
     QRectF gridViewport(bool result) const {
         return (result ? resultPanel() : sourcePanel()).adjusted(8, 62, -26, -8);
     }
@@ -225,7 +230,8 @@ struct ImageInputLayout {
         return std::max(1, int((gridViewport(result).width() + 6) / (72 * scale + 6)));
     }
     int rows(bool result = false) const {
-        return std::max(1, int((gridViewport(result).height() + 6) / (76 * scale + 6)));
+        const auto w=(gridViewport(result).width()-(columns(result)-1)*6)/columns(result);
+        return std::max(1, int((gridViewport(result).height() + 6) / (result?w+28:76*scale+6)));
     }
     int visibleSources() const { return columns() * rows(); }
     int visibleResults() const { return columns(true) * rows(true); }
@@ -240,7 +246,8 @@ struct ImageInputLayout {
         const auto r = gridViewport(result);
         const int cols = columns(result);
         const auto w = (r.width() - (cols - 1) * 6) / cols;
-        return {r.x() + (i % cols) * (w + 6), r.y() + (i / cols) * (76 * scale + 6), w, 76 * scale};
+        const auto h=result?w+22:76*scale;
+        return {r.x() + (i % cols) * (w + 6), r.y() + (i / cols) * (h + 6), w, h};
     }
     QRectF sourceThumb(int i) const { return gridThumb(i, false); }
     QRectF resultThumb(int i) const { return gridThumb(i, true); }
@@ -253,7 +260,7 @@ struct ImageInputLayout {
     }
     QRectF resultImageThumb(int visible) const {
         const auto rect=resultThumb(visible);
-        return resultFirstRow(resultOffset+visible)?rect.adjusted(0,22,0,0):rect;
+        return rect.adjusted(0,22,0,0);
     }
     QRectF scrollArrow(bool result, bool next) const {
         const auto r = result ? resultPanel() : sourcePanel();
@@ -286,6 +293,10 @@ struct ImageInputLayout {
     QRectF btnZipFolder() const { const auto r=action(1);return {r.right()-actionRowH,r.top(),actionRowH,r.height()}; }
     QRectF btnSendToNote() const { return action(2); }
     int controlAt(QPointF p, int) const {
+        if(sourceCount>1){
+            if(previewArrow(false).contains(p))return PreviewPrevious;
+            if(previewArrow(true).contains(p))return PreviewNext;
+        }
         if(sourceCount==0 && dropZone().contains(p))return BrowseBtn;
         int t = modeTabAt(p);
         if (t >= 0)

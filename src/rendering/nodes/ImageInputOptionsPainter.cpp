@@ -59,11 +59,11 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
             const auto rect=l.sourceClose(i);
             const bool hover=n.getProperty("image_close_hover","-1")==std::to_string(page+i);
             const QColor red(239,68,68);
-            p.setPen(QPen(hover?red:UI::Theme::primary(),1));
+            p.setPen(hover?QPen(red,1):QPen(Qt::NoPen));
             p.setBrush(hover?QColor(153,27,27):UI::Theme::color(18,29,43));
             p.drawRoundedRect(rect,3,3);
             auto svg=UI::VectorIcons::getSvgTemplate(UI::IconType::WinClose);
-            svg.replace("COLOR",hover?QString("#ffffff"):UI::Theme::primary().name());
+            svg.replace("COLOR",hover?QString("#ffffff"):UI::Theme::color(164,185,202).name());
             QSvgRenderer vector(svg.toUtf8());vector.render(&p,rect.adjusted(3,3,-3,-3));
         }
     }

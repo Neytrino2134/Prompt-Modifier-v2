@@ -224,12 +224,31 @@ void CanvasWidget::prepareImageInputAssets(const std::shared_ptr<Canvas::NodeEnt
             Qt::QueuedConnection);
     });
 }
+bool CanvasWidget::navigateImageInput(const std::shared_ptr<Canvas::NodeEntity> &node,int delta){
+    const auto paths=node->getBatchFiles();
+    if(paths.size()<2)return false;
+    const int index=(std::clamp(node->getSelectedBatchIndex(),0,int(paths.size())-1)+delta+int(paths.size()))%int(paths.size());
+    node->setSelectedBatchIndex(index);
+    node->setImagePathA(paths[index]);
+    const Canvas::ImageInputLayout layout(*node);
+    node->setProperty("input_page",std::to_string(index/layout.columns()*layout.columns()));
+    if(node->getImageInputMode()>=1&&node->getImageInputMode()<=3){
+        node->setGeneratedSlicePaths({});
+        node->setProperty("input_revision",std::to_string(QString::fromStdString(node->getProperty("input_revision","0")).toULongLong()+1));
+    }
+    node->markDirty();
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+    update();
+    scheduleImageInputPreview(node);
+    return true;
+}
 bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeEntity> &n, float x, float y,
                                              QMouseEvent *event, const Canvas::Point2D &world) {
     using L = Canvas::ImageInputLayout;
     L l(*n);
     QPointF pt(x, y);
     int c = l.controlAt(pt, n->getImageInputMode());
+    if(c==L::PreviewPrevious||c==L::PreviewNext){navigateImageInput(n,c==L::PreviewNext?1:-1);return true;}
     if(c==L::EmbedImages){embedConnectedImages(n);return true;}
     if(c>=L::SourceBase&&c<L::ResultBase){const int index=l.sourceOffset+c-L::SourceBase;
         if(index==n->getSelectedBatchIndex()&&!Canvas::ImageInputSources::linked(*n,index)&&l.sourceClose(c-L::SourceBase).contains(pt))c=L::RemoveImage;

@@ -1,5 +1,7 @@
 #include "app/Localization.h"
 #include "app/ThemePalette.h"
+#include "app/VectorIcons.h"
+#include <QSvgRenderer>
 #include "ImageInputPaintSupport.h"
 #include "canvas/ImageInputPreviewGeometry.h"
 #include "canvas/ImageInputSliceGeometry.h"
@@ -257,6 +259,15 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
             p.drawRoundedRect(resBadge, 4.0, 4.0);
             p.setPen(UI::Theme::color(226, 232, 240));
             p.drawText(resBadge, Qt::AlignCenter, UI::I18n::text(resText));
+        }
+    }
+    if(hasImage&&layout.sourceCount>1){
+        for(bool next:{false,true}){
+            const auto rect=layout.previewArrow(next);
+            state.button(rect,{},next?Canvas::ImageInputLayout::PreviewNext:Canvas::ImageInputLayout::PreviewPrevious);
+            auto svg=UI::VectorIcons::getSvgTemplate(next?UI::IconType::ChevronRight:UI::IconType::ChevronLeft);
+            svg.replace("COLOR",UI::Theme::primary().name());
+            QSvgRenderer renderer(svg.toUtf8());renderer.render(&p,rect.adjusted(5,9,-5,-9));
         }
     }
 }

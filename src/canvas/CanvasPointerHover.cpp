@@ -475,6 +475,13 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             }
         } else if (textHover->getKind() == Canvas::NodeKind::ImageInput) {
             const int control = textHover->getHoveredEditorControl();
+            if(control==Canvas::ImageInputLayout::PreviewPrevious||control==Canvas::ImageInputLayout::PreviewNext){
+                const bool next=control==Canvas::ImageInputLayout::PreviewNext;
+                const auto rect=Canvas::ImageInputLayout(*textHover).previewArrow(next);const auto bounds=textHover->getBounds();
+                const bool ru=UI::I18n::Controller::instance().language()=="RU";
+                StyledTooltip::showTooltip(ru?(next?"Следующее изображение (→)":"Предыдущее изображение (←)"):(next?"Next image (→)":"Previous image (←)"),
+                    globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::Top);
+            }
             if((control>=Canvas::ImageInputLayout::AddImages&&control<=Canvas::ImageInputLayout::RemoveImage)||control==Canvas::ImageInputLayout::EmbedImages){
                 const QStringList tips={"Add images","Paste images","Clear manually added images","Remove selected local image","Detach and embed images"};
                 const int i=control==Canvas::ImageInputLayout::EmbedImages?4:control-Canvas::ImageInputLayout::AddImages;

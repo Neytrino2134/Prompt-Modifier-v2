@@ -101,6 +101,7 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                 } else if (node->getKind() == Canvas::NodeKind::ImageInput) {
                     const Canvas::ImageInputLayout l(*node);const QPointF point(localX,localY);
                     const int c=l.controlAt(point,node->getImageInputMode());
+                    if(c==Canvas::ImageInputLayout::PreviewPrevious||c==Canvas::ImageInputLayout::PreviewNext){handleImageInputBodyPress(node,localX,localY,event,worldPos);return;}
                     QStringList paths;int index=-1;
                     if(c>=Canvas::ImageInputLayout::ResultBase){for(const auto& p:node->getGeneratedSlicePaths())paths<<QString::fromStdString(p);index=l.resultIndex(l.resultOffset+c-Canvas::ImageInputLayout::ResultBase);}
                     else if(c>=Canvas::ImageInputLayout::SourceBase|| (node->getImageInputMode()==0&&l.dropZone().contains(point))){for(const auto& p:node->getBatchFiles())paths<<QString::fromStdString(p);if(paths.isEmpty()&&!node->getImagePathA().empty())paths<<QString::fromStdString(node->getImagePathA());index=c>=Canvas::ImageInputLayout::SourceBase?l.sourceOffset+c-Canvas::ImageInputLayout::SourceBase:node->getSelectedBatchIndex();}
