@@ -120,6 +120,7 @@ protected:
             if (menu->styleSheet()!=sheet) menu->setStyleSheet(sheet);
             if (m_provider) m_provider(menu);
         } else if (event->type() == QEvent::Paint) {
+            if(menu->property("connectionMenuCustom").toBool())return false;
             paint(menu,menu->property("menuBackdrop").value<QImage>());
             paintItems(menu);
             return true;

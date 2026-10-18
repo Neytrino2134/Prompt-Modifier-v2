@@ -6,8 +6,63 @@
 #include "app/Localization.h"
 #include <QRegularExpression>
 #include <QTimer>
+#include <QWidgetAction>
+#include <QLabel>
 
 namespace UI {
+namespace {
+class ConnectionQuickMenu final:public GlassMenu {
+public:
+    explicit ConnectionQuickMenu(QWidget* parent):GlassMenu(parent){setProperty("connectionMenuCustom",true);}
+    ConnectionQuickMenu(const QString& title,QWidget* parent):GlassMenu(title,parent){setProperty("connectionMenuCustom",true);}
+protected:
+    void paintEvent(QPaintEvent*)override {
+        UnifiedMenuStyle::paint(this,property("menuBackdrop").value<QImage>());
+        QPainter p(this);p.setRenderHint(QPainter::Antialiasing);p.setFont(font());
+        for(auto* action:actions()){
+            if(!action->isVisible()||qobject_cast<QWidgetAction*>(action))continue;
+            auto r=actionGeometry(action).intersected(rect().adjusted(8,0,-8,0));
+            if(action->isSeparator()){
+                p.setPen(Theme::color(48,73,98));p.drawLine(r.left()+8,r.center().y(),r.right()-8,r.center().y());continue;
+            }
+            p.setPen(Qt::NoPen);p.setBrush(action==activeAction()?Theme::button(QColor(29,77,101)):QColor(Qt::transparent));
+            p.drawRoundedRect(r,5,5);
+            action->icon().paint(&p,QRect(r.left()+12,r.center().y()-8,16,16));
+            const auto label=action->text().section('\t',0,0).remove('&');
+            const auto badge=action->property("connectionShortcut").toString();
+            const int badgeWidth=badge.isEmpty()?0:fontMetrics().horizontalAdvance(badge)+16;
+            const int right=r.right()-12;
+            p.setPen(Theme::color(220,232,248));
+            p.drawText(QRect(r.left()+40,r.top(),r.width()-56-(badgeWidth?badgeWidth+12:0),r.height()),Qt::AlignVCenter|Qt::AlignLeft,label);
+            if(!badge.isEmpty()){
+                const QRectF box(right-badgeWidth,r.center().y()-10,badgeWidth,20);
+                const auto blue=Theme::primary();auto fill=blue;fill.setAlpha(25);
+                p.setBrush(fill);p.setPen(QPen(blue,1));p.drawRoundedRect(box,4,4);p.drawText(box,Qt::AlignCenter,badge);
+            }
+            if(action->menu()){
+                p.setPen(QPen(Theme::primary(),1.5));
+                const QPointF c(right-2,r.center().y());p.drawLine(c+QPointF(-3,-4),c+QPointF(1,0));p.drawLine(c+QPointF(1,0),c+QPointF(-3,4));
+            }
+        }
+        const auto accent=property("menuBorderColor").value<QColor>();
+        p.setBrush(Qt::NoBrush);p.setPen(QPen(accent,2));p.drawRoundedRect(QRectF(rect()).adjusted(1,1,-1,-1),10,10);
+    }
+};
+class ConnectionMenuKeys final:public QObject {
+public:
+    std::function<bool(QKeyEvent*,bool)> handle;
+    explicit ConnectionMenuKeys(QObject* parent):QObject(parent){qApp->installEventFilter(this);}
+    ~ConnectionMenuKeys()override{qApp->removeEventFilter(this);}
+protected:
+    bool eventFilter(QObject*,QEvent* event)override{
+        if(event->type()!=QEvent::KeyPress&&event->type()!=QEvent::ShortcutOverride)return false;
+        auto* key=static_cast<QKeyEvent*>(event);
+        if(handle&&handle(key,event->type()==QEvent::KeyPress)){key->accept();return true;}
+        if(event->type()==QEvent::ShortcutOverride){key->accept();return true;}
+        return false;
+    }
+};
+}
 
 void CanvasWidget::addNodeAndConnect(Canvas::NodeKind kind, const Canvas::Point2D &worldPos,
                                      Canvas::EntityId fromNodeId, const std::string &fromPortId) {
@@ -177,9 +232,9 @@ void CanvasWidget::addNodeAndConnect(Canvas::NodeKind kind, const Canvas::Point2
 void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Canvas::Point2D &worldPos,
                                               Canvas::EntityId fromNodeId, const std::string &fromPortId,
                                               Canvas::PortDataType fromType) {
-    GlassMenu menu(this);
+    ConnectionQuickMenu menu(this);
     menu.setTitle(UI::I18n::Controller::instance().language()=="RU"?"Соединительное меню":"Connection menu");
-    menu.setMinimumWidth(420);
+    menu.setFixedWidth(360);
     const auto wire=Canvas::NodePort::getPortColor(fromType);
     const auto accent=QColor::fromRgbF(wire.x,wire.y,wire.z,wire.w);
     menu.setProperty("menuBorderColor",accent);
@@ -235,10 +290,10 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
             {"&2. ", "🎨 Image Output", "O", Canvas::NodeKind::ImageOutput},
             {"&3. ", "⚙️ Prompt Processor", "P", Canvas::NodeKind::PromptProcessor},
             {"&4. ", "📊 Prompt Analyzer", "A", Canvas::NodeKind::PromptAnalyzer},
-            {"&5. ", "🛡️ Prompt Sanitizer", "", Canvas::NodeKind::PromptSanitizer},
+            {"&5. ", "🛡️ Prompt Sanitizer", "Ctrl+Alt+S", Canvas::NodeKind::PromptSanitizer},
             {"&6. ", "🌐 Translator", "L", Canvas::NodeKind::Translator},
-            {"&7. ", "💬 Gemini Chat", "", Canvas::NodeKind::GeminiChat},
-            {"&8. ", "📜 Prompt Sequence Editor", "", Canvas::NodeKind::PromptSequenceEditor},
+            {"&7. ", "💬 Gemini Chat", "G", Canvas::NodeKind::GeminiChat},
+            {"&8. ", "📜 Prompt Sequence Editor", "Shift+Q", Canvas::NodeKind::PromptSequenceEditor},
             {"&9. ", "• Reroute Dot", "R", Canvas::NodeKind::RerouteDot},
         };
     } else if (fromType == Canvas::PortDataType::Image) {
@@ -249,7 +304,7 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
             {"&4. ", "🗂️ Batch Prepare (3D)", "Shift+B", Canvas::NodeKind::BatchPrepare},
             {"&5. ", "🧊 3D Generation", "Shift+T", Canvas::NodeKind::ThreeDGenerator},
             {"&6. ", "🎞️ Image Sequence Generator", "", Canvas::NodeKind::ImageSequenceGenerator},
-            {"&7. ", "⚡ ComfyUI Workflow", "", Canvas::NodeKind::ComfyWorkflow},
+            {"&7. ", "⚡ ComfyUI Workflow", "Shift+U", Canvas::NodeKind::ComfyWorkflow},
             {"&8. ", "👁️ Data Reader", "Shift+R", Canvas::NodeKind::DataReader},
             {"&9. ", "• Reroute Dot", "R", Canvas::NodeKind::RerouteDot},
         };
@@ -272,15 +327,16 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
         if (!opt.shortcut.isEmpty()) {
             label += QString("\t[%1]").arg(opt.shortcut);
         }
-        menu.addAction(label, [this, opt, worldPos, fromNodeId, fromPortId]() {
+        auto* action=menu.addAction(label, [this, opt, worldPos, fromNodeId, fromPortId]() {
             addNodeAndConnect(opt.kind, worldPos, fromNodeId, fromPortId);
         });
+        action->setProperty("connectionShortcut",opt.shortcut);
     }
 
     menu.addSeparator();
 
     // All Available Nodes submenu
-    QMenu *allSub = new GlassMenu("➕ All Available Nodes", &menu);
+    QMenu *allSub = new ConnectionQuickMenu("➕ All Available Nodes", &menu);
     menu.addMenu(allSub);
     allSub->setStyleSheet(menu.styleSheet());
 
@@ -290,7 +346,7 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
     allSub->addSeparator();
 
     // Input
-    QMenu *inSub = new GlassMenu("📥 Input Nodes", allSub);
+    QMenu *inSub = new ConnectionQuickMenu("📥 Input Nodes", allSub);
     allSub->addMenu(inSub);
     inSub->setStyleSheet(menu.styleSheet());
     inSub->addAction("📝 Text Input", [this, worldPos, fromNodeId, fromPortId]() {
@@ -307,7 +363,7 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
     });
 
     // Processing
-    QMenu *procSub = new GlassMenu("⚡ Processing & Analysis", allSub);
+    QMenu *procSub = new ConnectionQuickMenu("⚡ Processing & Analysis", allSub);
     allSub->addMenu(procSub);
     procSub->setStyleSheet(menu.styleSheet());
     procSub->addAction("⚙️ Prompt Processor", [this, worldPos, fromNodeId, fromPortId]() {
@@ -327,7 +383,7 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
     });
 
     // Character
-    QMenu *charSub = new GlassMenu("👤 Character Studio", allSub);
+    QMenu *charSub = new ConnectionQuickMenu("👤 Character Studio", allSub);
     allSub->addMenu(charSub);
     charSub->setStyleSheet(menu.styleSheet());
     charSub->addAction("👤 Character Card", [this, worldPos, fromNodeId, fromPortId]() {
@@ -344,7 +400,7 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
     });
 
     // Output
-    QMenu *outSub = new GlassMenu("🎨 Output & Generation", allSub);
+    QMenu *outSub = new ConnectionQuickMenu("🎨 Output & Generation", allSub);
     allSub->addMenu(outSub);
     outSub->setStyleSheet(menu.styleSheet());
     outSub->addAction("🎨 Image Output", [this, worldPos, fromNodeId, fromPortId]() {
@@ -358,7 +414,7 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
     });
 
     // AI & Advanced
-    QMenu *aiSub = new GlassMenu("🤖 AI & Creative Tools", allSub);
+    QMenu *aiSub = new ConnectionQuickMenu("🤖 AI & Creative Tools", allSub);
     allSub->addMenu(aiSub);
     aiSub->setStyleSheet(menu.styleSheet());
     aiSub->addAction("🌐 Translator", [this, worldPos, fromNodeId, fromPortId]() {
@@ -401,7 +457,7 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
     });
 
     const auto glassMenu = [this,accent](QMenu *surface) {
-        surface->setMinimumWidth(420);
+        surface->setFixedWidth(360);
         surface->setProperty("menuBorderColor",accent);
         surface->setProperty("shortcutBadges",true);
         const QRegularExpression symbols("^((?:&[0-9]+\\.\\s*)?)[^\\p{L}\\p{N}&]*");
@@ -409,6 +465,20 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
         for(auto* action:surface->actions()){
             if(action->isSeparator())continue;
             auto text=action->text();text.replace(symbols,"\\1");action->setText(text);
+            const QHash<QString,QString> shortcuts={
+                {"AI Image Editor","Shift+I"},{"Image Input","I"},{"Image Output","O"},
+                {"Image Analyzer","Shift+A"},{"Batch Prepare","Shift+B"},{"3D Generation","Shift+T"},
+                {"3D Viewer","Shift+D"},{"Prompt Processor","P"},{"Prompt Analyzer","A"},
+                {"Prompt Sanitizer","Ctrl+Alt+S"},{"Translator","L"},{"Gemini Chat","G"},
+                {"Prompt Sequence Editor","Shift+Q"},{"ComfyUI Workflow","Shift+U"},{"Data Reader","Shift+R"},
+                {"Note","N"},{"Reroute Dot","R"},{"Text Input","T"},{"Media Viewer","M"},
+                {"Video Output","Shift+O"},{"Video Prompt Processor","Shift+P"},{"Video Editor","E"},
+                {"Script Generator","Shift+G"},{"Character Card","Ctrl+Shift+C"},
+                {"Character Analyzer","Ctrl+Shift+A"},{"Pose Creator","Shift+K"}};
+            if(!action->menu()&&!action->property("connectionShortcut").isValid()){
+                const auto label=text.section('\t',0,0);
+                if(shortcuts.contains(label))action->setProperty("connectionShortcut",shortcuts.value(label));
+            }
             IconType icon=IconType::Document;
             if(text.contains("Image"))icon=text.contains("Editor")?IconType::Camera:IconType::Image;
             if(text.contains("Analyzer"))icon=IconType::Search;
@@ -432,23 +502,37 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
         surface->setAttribute(Qt::WA_TranslucentBackground);
         surface->setStyleSheet(surface->styleSheet() + " QMenu { background: transparent; }");
         applyGlassSurface(surface, 8.0f);
+        PopupMotion::prepareMenu(surface);
     };
     glassMenu(&menu);
     for (auto *child : menu.findChildren<QMenu *>())
         glassMenu(child);
+    if(auto* title=menu.findChild<QLabel*>("popupMenuTitle")){
+        title->setTextFormat(Qt::RichText);
+        title->setText(QString("<span style='color:%1;font-size:16px'>●</span>&nbsp;&nbsp;%2").arg(accent.name(),menu.title().toHtmlEscaped()));
+        title->setProperty("i18nKeepText",true);
+        title->setStyleSheet("QLabel {background:transparent;color:#a6c9f0;font-weight:600;padding:4px 12px;border-bottom:1px solid #304962;}");
+    }
 
     setProperty("connectionMenuActive",true);
+    ConnectionMenuKeys keys(&menu);
+    keys.handle=[this,&menu](QKeyEvent* key,bool trigger){
+        const QKeySequence sequence(QKeyCombination(key->modifiers(),static_cast<Qt::Key>(getNormalizedKey(key))));
+        QList<QMenu*> menus{&menu};menus.append(menu.findChildren<QMenu*>());
+        for(auto* surface:menus)for(auto* action:surface->actions()){
+            const auto shortcut=action->property("connectionShortcut").toString();
+            if(!shortcut.isEmpty()&&QKeySequence(shortcut)==sequence){
+                if(trigger){menu.close();action->trigger();}return true;
+            }
+        }
+        return false;
+    };
     QTimer wireAnchor;
     wireAnchor.setInterval(16);
     const auto anchor=[this,&menu]{
         if(!menu.isVisible()||!m_isConnecting)return;
-        const auto start=m_camera.worldToScreen(m_connectingStartWorldPos.x,m_connectingStartWorldPos.y,float(width()),float(height()));
-        const auto source=mapToGlobal(QPoint(qRound(start.x),qRound(start.y)));
-        const auto rect=menu.geometry();
-        QPoint point;
-        if(source.x()<rect.left())point={rect.left(),std::clamp(source.y(),rect.top()+12,rect.bottom()-12)};
-        else if(source.x()>rect.right())point={rect.right(),std::clamp(source.y(),rect.top()+12,rect.bottom()-12)};
-        else point={std::clamp(source.x(),rect.left()+12,rect.right()-12),source.y()<rect.center().y()?rect.top():rect.bottom()};
+        const auto* title=menu.findChild<QLabel*>("popupMenuTitle");
+        const QPoint point=title?title->mapToGlobal(QPoint(20,title->height()/2)):menu.mapToGlobal(QPoint(20,22));
         const auto local=mapFromGlobal(point);
         const auto world=m_camera.screenToWorld(float(local.x()),float(local.y()),float(width()),float(height()));
         if(world.x!=m_connectingCurrentWorldPos.x||world.y!=m_connectingCurrentWorldPos.y){m_connectingCurrentWorldPos=world;update();}
