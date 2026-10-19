@@ -15,8 +15,7 @@ bool CanvasWidget::handleEditorInputPress(const std::shared_ptr<Canvas::NodeEnti
     const int imageIndex=Canvas::EditorCanvasPaging::inputCell(*hitNode,{localX,localY});
     if(imageIndex>=0&&!Canvas::ImageInputSources::linked(*hitNode,imageIndex,bankB)) {
         const int cell=imageIndex-Canvas::EditorCanvasPaging::page(*hitNode,false)*layout.galleryColumns(false);
-        const bool selected=bankB?imageIndex==QString::fromStdString(hitNode->getProperty("editor_selected_b_index","0")).toInt():hitNode->isEditorInputChecked(imageIndex);
-        if(selected&&layout.inputClose(cell).contains(QPointF(localX,localY))){auto local=Canvas::ImageInputSources::manual(*hitNode,bankB);local.erase(local.begin()+imageIndex);Canvas::ImageInputSources::setManual(*hitNode,local,bankB);update();return true;}
+        if(layout.inputClose(cell).contains(QPointF(localX,localY))){auto local=Canvas::ImageInputSources::manual(*hitNode,bankB);const int index=imageIndex-Canvas::ImageInputSources::linkedCount(*hitNode,bankB);if(index>=0&&index<int(local.size()))local.erase(local.begin()+index);Canvas::ImageInputSources::setManual(*hitNode,local,bankB);m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();return true;}
     }
     const float leftW = layout.leftW, leftX = layout.leftX, contentY = layout.contentY;
     // ==========================================
@@ -55,19 +54,13 @@ bool CanvasWidget::handleEditorInputPress(const std::shared_ptr<Canvas::NodeEnti
                     auto curImgs = Canvas::ImageInputSources::manual(*hitNode,bankB);
                     for (const auto &f : files) {
                         if (curImgs.size() < Canvas::EditorCanvasPaging::limit) {
-                            if (!Canvas::EditorCanvasPaging::sourceB(*hitNode))
-                                hitNode->setEditorInputChecked(int(curImgs.size()), true);
                             curImgs.push_back(f.toStdString());
                         }
                     }
                     if (Canvas::EditorCanvasPaging::sourceB(*hitNode)) {
                         Canvas::ImageInputSources::setManual(*hitNode,curImgs,true);
-                        if (!curImgs.empty())
-                            hitNode->setImagePathB(curImgs[0]);
                     } else {
                         Canvas::ImageInputSources::setManual(*hitNode,curImgs,false);
-                        if (!curImgs.empty())
-                            hitNode->setImagePathA(curImgs[0]);
                     }
                     hitNode->markDirty();
                     m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
@@ -137,6 +130,7 @@ bool CanvasWidget::handleEditorInputPress(const std::shared_ptr<Canvas::NodeEnti
                                      Canvas::EditorCanvasPaging::sourceB(*hitNode) ? "B" : "A");
                 m_dragImageStartPos = event->pos();
                 m_dragImageCandidateNodeId = hitNode->getId();
+                setProperty("editorInputPreviewPath",QString::fromStdString(existingPath));
                 emit statusMessageChanged(QString("Selected input slot #%1").arg(slotIdx + 1));
             } else {
                 QString selFile = QFileDialog::getOpenFileName(

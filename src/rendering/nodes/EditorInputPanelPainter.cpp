@@ -139,12 +139,16 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
                         p.restore();
                     }
                     const bool b=Canvas::EditorCanvasPaging::sourceB(node);
-                    const bool selected=b?slotIdx==QString::fromStdString(node.getProperty("editor_selected_b_index","0")).toInt():node.isEditorInputChecked(slotIdx);
-                    if(selected&&!Canvas::ImageInputSources::linked(node,slotIdx,b)){
+                    if(Canvas::ImageInputSources::linked(node,slotIdx,b)){
+                        const auto rect=layout.inputClose(r*inCols+c);
+                        p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(18,29,43));p.drawRoundedRect(rect,3,3);
+                        auto svg=UI::VectorIcons::getSvgTemplate(UI::IconType::LinkChain);svg.replace("COLOR",UI::Theme::primary().name());
+                        QSvgRenderer renderer(svg.toUtf8());renderer.render(&p,rect.adjusted(2,2,-2,-2));
+                    }else{
                         const auto rect=layout.inputClose(r*inCols+c);
                         const bool hover=node.getProperty("image_close_hover","-1")==std::to_string(slotIdx);
                         const QColor red(239,68,68);
-                        p.setPen(QPen(hover?red:UI::Theme::primary(),1));
+                        p.setPen(Qt::NoPen);
                         p.setBrush(hover?QColor(153,27,27):UI::Theme::color(18,29,43));
                         p.drawRoundedRect(rect,3,3);
                         auto svg=UI::VectorIcons::getSvgTemplate(UI::IconType::WinClose);
