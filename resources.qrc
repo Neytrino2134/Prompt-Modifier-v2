@@ -30,4 +30,21 @@
 <qresource prefix="/i18n">
     <file alias="en-ru.tsv">resources/i18n/en-ru.tsv</file>
 </qresource>
+<qresource prefix="/cursors/rounded-gradient">
+    <file alias="default.svg">resources/cursors/rounded-gradient/default.svg</file>
+    <file alias="pointer.svg">resources/cursors/rounded-gradient/pointer.svg</file>
+    <file alias="grab.svg">resources/cursors/rounded-gradient/grab.svg</file>
+    <file alias="grabbing.svg">resources/cursors/rounded-gradient/grabbing.svg</file>
+    <file alias="text.svg">resources/cursors/rounded-gradient/text.svg</file>
+    <file alias="crosshair.svg">resources/cursors/rounded-gradient/crosshair.svg</file>
+    <file alias="ewResize.svg">resources/cursors/rounded-gradient/ewResize.svg</file>
+    <file alias="nsResize.svg">resources/cursors/rounded-gradient/nsResize.svg</file>
+    <file alias="nwseResize.svg">resources/cursors/rounded-gradient/nwseResize.svg</file>
+    <file alias="neswResize.svg">resources/cursors/rounded-gradient/neswResize.svg</file>
+    <file alias="move.svg">resources/cursors/rounded-gradient/move.svg</file>
+    <file alias="cutter.svg">resources/cursors/rounded-gradient/cutter.svg</file>
+    <file alias="reroute.svg">resources/cursors/rounded-gradient/reroute.svg</file>
+    <file alias="notAllowed.svg">resources/cursors/rounded-gradient/notAllowed.svg</file>
+    <file alias="wait.svg">resources/cursors/rounded-gradient/wait.svg</file>
+</qresource>
 </RCC>

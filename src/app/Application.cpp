@@ -2,6 +2,7 @@
 #include "Localization.h"
 #include "BundledFontStyles.h"
 #include "ThemeController.h"
+#include "CursorStyle.h"
 #include "debug/IdleCpuProfiler.h"
 #include <QTimer>
 #include <QThread>
@@ -226,6 +227,7 @@ Application::Application(int& argc, char** argv)
 
 bool Application::initialize(bool restorePreviousSession) {
     UI::ThemeController::instance().load();
+    UI::CursorStyle::instance();
     Canvas::NodePresentation::load();
     loadApplicationFonts();
     UI::StyledTooltip::installGlobalFilter();

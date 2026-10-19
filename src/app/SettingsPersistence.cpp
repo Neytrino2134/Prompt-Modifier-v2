@@ -1,6 +1,7 @@
 #include "services/ModelCatalog.h"
 #include "SpeechModelChoices.h"
 #include "ShortcutRegistry.h"
+#include "CursorStyle.h"
 #include "NotificationPreferences.h"
 #include <QSignalBlocker>
 #include "SettingsControls.h"
@@ -87,7 +88,7 @@ void SettingsDialog::loadSettings() {
     const int headerRadiusIndex = m_windowHeaderRadiusCombo->findData(
         settings.value("interface/window_header_button_radius", 7).toInt());
     m_windowHeaderRadiusCombo->setCurrentIndex(headerRadiusIndex >= 0 ? headerRadiusIndex : 2);
-    m_cursorSkinCombo->setCurrentIndex(settings.value("interface/cursor_skin", 0).toInt());
+    m_cursorSkinCombo->setCurrentIndex(settings.value("interface/cursor_style","system").toString()=="rounded_gradient"?1:0);
     m_wireStyleCombo->setCurrentIndex(settings.value("interface/wire_style", 1).toInt());
     m_evenlySpacedPortsCheck->setChecked(settings.value("interface/evenly_spaced_ports", true).toBool());
     m_imageDropMenuCombo->setCurrentIndex(std::clamp(settings.value("interface/image_drop_menu",1).toInt(),0,2));
@@ -219,7 +220,7 @@ void SettingsDialog::saveSettings() {
     store("interface/node_button_size", Canvas::NodeVisualGeometry::buttonSize);
     store("interface/node_button_radius", Canvas::NodeVisualGeometry::controlRadius);
     store("interface/node_frame_radius", Canvas::NodeVisualGeometry::frameRadius);
-    store("interface/cursor_skin", m_cursorSkinCombo->currentIndex());
+    UI::CursorStyle::instance().setRounded(m_cursorSkinCombo->currentIndex()==1);
     store("interface/wire_style", m_wireStyleCombo->currentIndex());
     store("interface/evenly_spaced_ports", m_evenlySpacedPortsCheck->isChecked());
     store("interface/image_drop_menu",m_imageDropMenuCombo->currentIndex());

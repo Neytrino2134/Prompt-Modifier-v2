@@ -122,8 +122,8 @@ QWidget *SettingsDialog::createAppearanceTab() {
     panels->addWidget(m_glassShimmerCheck);
     auto *cursors =
         section("Cursor Style", "Choose the canvas pointer appearance.", IconType::CursorSkinArrow);
-    m_cursorSkinCombo = combo("cursorSkinCombo", {"Cyberpunk Cyan", "Neon Gold", "Minimal Glow", "Standard"});
-    choices(cursors, {}, m_cursorSkinCombo, IconType::CursorSkinArrow, 4);
+    m_cursorSkinCombo = combo("cursorSkinCombo", {"System", "Rounded Gradient"});
+    choices(cursors, {}, m_cursorSkinCombo, IconType::CursorSkinArrow, 2);
     auto *wires =
         section("Connections", "Choose how connections travel between nodes.", IconType::SplineWire);
     m_wireStyleCombo =

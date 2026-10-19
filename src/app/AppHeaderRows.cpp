@@ -1,4 +1,5 @@
 #include "ShortcutRegistry.h"
+#include "CursorStyle.h"
 #include "Localization.h"
 #include "NotificationPreferences.h"
 #include <QSignalBlocker>
@@ -236,9 +237,8 @@ void AppHeader::createRow1Titlebar() {
     m_cursorSkinBtn->setToolTip("Cursor Skin");
     auto *cursorMenu = new QMenu(this);
     cursorMenu->setStyleSheet(Design::content());
-    cursorMenu->addAction("Cyberpunk Cyan", [this]() { emit cursorSkinChanged("cyan"); });
-    cursorMenu->addAction("Neon Gold", [this]() { emit cursorSkinChanged("gold"); });
-    cursorMenu->addAction("Minimal Glow", [this]() { emit cursorSkinChanged("glow"); });
+    cursorMenu->addAction("System", [] { CursorStyle::instance().setRounded(false); });
+    cursorMenu->addAction("Rounded Gradient", [] { CursorStyle::instance().setRounded(true); });
     m_cursorSkinBtn->setMenu(cursorMenu);
 
 

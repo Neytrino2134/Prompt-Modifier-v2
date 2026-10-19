@@ -1,0 +1,13 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28' fill='none'>
+        <defs><linearGradient id="rg-grad-cyan" gradientUnits="userSpaceOnUse" x1="26" y1="26" x2="2" y2="2"><stop offset="0%" stop-color="#0891b2"/><stop offset="50%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#1cead8"/></linearGradient></defs>
+        <!-- North Arrow Compressed -->
+        <path d='M 14 5.2 C 14.5 5.2, 15.0 5.6, 15.4 6.2 L 18.2 10.5 C 18.7 11.2, 18.2 12.0, 17.4 12.0 L 10.6 12.0 C 9.8 12.0, 9.3 11.2, 9.8 10.5 L 12.6 6.2 C 13.0 5.6, 13.5 5.2, 14 5.2 Z' fill='url(#rg-grad-cyan)'/>
+        <!-- South Arrow Compressed -->
+        <path d='M 14 22.8 C 13.5 22.8, 13.0 22.4, 12.6 21.8 L 9.8 17.5 C 9.3 16.8, 9.8 16.0, 10.6 16.0 L 17.4 16.0 C 18.2 16.0, 18.7 16.8, 18.2 17.5 L 15.4 21.8 C 15.0 22.4, 14.5 22.8, 14 22.8 Z' fill='url(#rg-grad-cyan)'/>
+        <!-- West Arrow Compressed -->
+        <path d='M 5.2 14 C 5.2 13.5, 5.6 13.0, 6.2 12.6 L 10.5 9.8 C 11.2 9.3, 12.0 9.8, 12.0 10.6 L 12.0 17.4 C 12.0 18.2, 11.2 18.7, 10.5 18.2 L 6.2 15.4 C 5.6 15.0, 5.2 14.5, 5.2 14 Z' fill='url(#rg-grad-cyan)'/>
+        <!-- East Arrow Compressed -->
+        <path d='M 22.8 14 C 22.8 14.5, 22.4 15.0, 21.8 15.4 L 17.5 18.2 C 16.8 18.7, 16.0 18.2, 16.0 17.4 L 16.0 10.6 C 16.0 9.8, 16.8 9.3, 17.5 9.8 L 21.8 12.6 C 22.4 13.0, 22.8 13.5, 22.8 14 Z' fill='url(#rg-grad-cyan)'/>
+        <!-- Center Hub -->
+        <rect x='11.5' y='11.5' width='5' height='5' rx='1.8' fill='url(#rg-grad-cyan)'/>
+    </svg>
