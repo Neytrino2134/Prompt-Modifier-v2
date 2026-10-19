@@ -41,6 +41,10 @@
 #include <QUuid>
 #include <QKeyEvent>
 #include <QGraphicsDropShadowEffect>
+#include <QAbstractButton>
+#include <QAbstractSpinBox>
+#include <QComboBox>
+#include <QLineEdit>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -72,15 +76,13 @@ void MainWindow::toggleGenerationPanel(bool history) {
     auto *other = history ? m_taskPanel : m_historyPanel;
     if (!selected)
         return;
-    if (selected->isVisible())
-        selected->hide();
+    if (selected->expanded())
+        selected->setExpanded(false);
     else {
-        other->hide();
-        selected->refresh();
-        selected->show();
-        selected->raise();
+        other->setExpanded(false);
+        selected->setExpanded(true);
     }
-    m_appHeader->setGenerationPanelState(m_historyPanel->isVisible(), m_taskPanel->isVisible());
+    m_appHeader->setGenerationPanelState(m_historyPanel->expanded(), m_taskPanel->expanded());
     repositionOverlayPanels();
 }
 
@@ -184,8 +186,8 @@ void MainWindow::repositionOverlayPanels() {
     for (auto *panel : {m_historyPanel, m_taskPanel})
         if (panel) {
             const int panelWidth = qMin(400, qMax(320, winW - 32));
-            panel->setGeometry(m_canvasWidget->width() - panelWidth - 8, topOffset + 8, panelWidth,
-                               qMax(100, m_canvasWidget->height() - topOffset - 16));
+            panel->setPanelGeometry(QRect(m_canvasWidget->width() - panelWidth - 8, topOffset + 8, panelWidth,
+                               qMax(100, m_canvasWidget->height() - topOffset - 16)));
             if (panel->isVisible())
                 panel->raise();
         }
@@ -269,6 +271,16 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
     auto *target = qobject_cast<QWidget *>(watched);
     if (!target || target->window() != this)
         return QMainWindow::eventFilter(watched, event);
+    if(event->type()==QEvent::MouseButtonDblClick&&m_appHeader&&(target==m_appHeader||m_appHeader->isAncestorOf(target))){
+        auto* mouse=static_cast<QMouseEvent*>(event);
+        bool control=false;
+        for(auto* widget=target;widget&&widget!=m_appHeader;widget=widget->parentWidget())
+            if(qobject_cast<QAbstractButton*>(widget)||qobject_cast<QLineEdit*>(widget)||qobject_cast<QAbstractSpinBox*>(widget)||qobject_cast<QComboBox*>(widget)){control=true;break;}
+        if(mouse->button()==Qt::LeftButton&&!control){
+            if(isMaximized()||isFullScreen())showNormal();else showMaximized();
+            mouse->accept();return true;
+        }
+    }
     if (!isMaximized() && !isFullScreen()) {
         if (event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonPress ||
             event->type() == QEvent::HoverMove) {

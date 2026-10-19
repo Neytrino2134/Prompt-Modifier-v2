@@ -90,6 +90,10 @@ void NodeEntity::updatePortLayout() {
         return;
     }
 
+    if(m_kind==NodeKind::ImageViewer) {
+        for(auto& port:m_outputPorts)port.localPos={right,port.dataType==PortDataType::Image?headerHeight+24.f:m_bounds.height-24.f};
+        return;
+    }
     if(m_kind==NodeKind::ImageOutput) {
         const ImageOutputLayout layout(*this);
         const float imageY=float(layout.imageRect().center().y()),textY=float(layout.promptRect().center().y());

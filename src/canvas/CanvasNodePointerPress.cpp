@@ -18,6 +18,9 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
         const Canvas::ImageViewerLayout layout(*hitNode);
         if(layout.toggle.contains(localX,localY)){
             finishInNodeTextEdit();hitNode->setProperty("viewer_prompt_collapsed",layout.collapsed?"0":"1");
+            Rendering::ToggleAnimationManager::instance().animate(hitNode->getId(),9100,layout.collapsed,[canvas=QPointer<CanvasWidget>(this),id=hitNode->getId()]{
+                if(canvas){canvas->m_imageRenderer->getNodeUiRenderer().invalidateNode(id);canvas->update();}
+            });
             m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();return true;
         }
         if(layout.copy.contains(localX,localY)){

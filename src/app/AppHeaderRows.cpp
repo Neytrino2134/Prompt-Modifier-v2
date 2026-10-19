@@ -191,6 +191,7 @@ void AppHeader::createRow1Titlebar() {
     m_historyBtn->setIcon(VectorIcons::get(IconType::HistoryClock, 24, "#94a3b8", "#ffffff", "#ffffff"));
     m_historyBtn->setToolTip("Generation History & Statistics (Ctrl+H)");
     connect(m_historyBtn, &QPushButton::clicked, this, &AppHeader::historyRequested);
+    ShortcutRegistry::instance().bindWidget(m_historyBtn,"app.history_panel");
 
 
     m_queueDrawerBtn = new QPushButton(m_row1Widget);
@@ -199,6 +200,7 @@ void AppHeader::createRow1Titlebar() {
         VectorIcons::get(IconType::QueueDrawerDoc, 24, "#94a3b8", "#ffffff", "#ffffff"));
     m_queueDrawerBtn->setToolTip("Task Queue Drawer (Ctrl + T)");
     connect(m_queueDrawerBtn, &QPushButton::clicked, this, &AppHeader::taskQueueRequested);
+    ShortcutRegistry::instance().bindWidget(m_queueDrawerBtn,"app.task_panel");
 
 
     layout->addWidget(m_queueDrawerBtn);

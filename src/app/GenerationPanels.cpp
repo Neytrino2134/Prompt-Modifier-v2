@@ -62,9 +62,12 @@ void originals(QWidget* owner,const QStringList& files){QStringList images;for(c
 QListWidget* list(QWidget* parent){auto* w=new HistoryImageList(parent);w->setWordWrap(true);w->setSpacing(8);w->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);return w;}
 }
 GenerationPanel::GenerationPanel(bool history,QWidget* parent):ToolPanelSurface(parent,10),m_history(history){
+    m_slide.setDuration(190);m_slide.setEasingCurve(QEasingCurve::OutCubic);
+    connect(&m_slide,&QVariantAnimation::valueChanged,this,[this](const QVariant& value){m_reveal=value.toFloat();updateSlidePosition();});
+    connect(&m_slide,&QVariantAnimation::finished,this,[this]{if(!m_expanded){hide();emit closed();}});
     setObjectName(history?"generationHistoryPanel":"taskQueuePanel");setProperty("glassOverlayPriority",100);setMinimumWidth(320);setStyleSheet(Design::content()+Design::buttons()+"QListWidget {background:transparent;border:0;} QListWidget::item {background:#142033;border-radius:8px;padding:10px;} QListWidget::item:selected {background:#075782;} QTabWidget::pane {border:0;background:transparent;} QTabBar::tab {padding:10px 8px;background:#101b2b;color:#95a9c2;} QTabBar::tab:selected {background:#075782;color:#e2ecfa;} QScrollArea {border:0;background:transparent;} QTextBrowser {background:transparent;border:0;}");
     auto* root=new QVBoxLayout(this);root->setContentsMargins(10,10,10,10);root->setSpacing(8);auto* header=new QHBoxLayout;auto* title=new QLabel(history?"Generation History":"Task Queue",this);title->setStyleSheet("font-weight:600;font-size:14px;");header->addWidget(title,1);
-    auto* cross=new QPushButton(history?"To Tasks":"To History",this);connect(cross,&QPushButton::clicked,this,&GenerationPanel::switchPanelRequested);header->addWidget(cross);auto* close=new QPushButton(this);Design::iconButton(close,IconType::WinClose);connect(close,&QPushButton::clicked,this,[this]{hide();emit closed();});header->addWidget(close);root->addLayout(header);
+    auto* cross=new QPushButton(history?"To Tasks":"To History",this);connect(cross,&QPushButton::clicked,this,&GenerationPanel::switchPanelRequested);header->addWidget(cross);auto* close=new QPushButton(this);Design::iconButton(close,IconType::WinClose);connect(close,&QPushButton::clicked,this,[this]{setExpanded(false);emit closed();});header->addWidget(close);root->addLayout(header);
     m_tabs=new QTabWidget(this);m_tabs->setObjectName(history?"historyPanelTabs":"queuePanelTabs");
     if(history){
         auto* page=new QWidget;auto* layout=new QVBoxLayout(page);layout->setContentsMargins(0,0,0,0);auto* tools=new QHBoxLayout;
@@ -118,6 +121,17 @@ GenerationPanel::GenerationPanel(bool history,QWidget* parent):ToolPanelSurface(
     root->addWidget(m_tabs,1);connect(&Services::GenerationQueue::instance(),&Services::GenerationQueue::changed,this,[this]{refresh();});m_refresh.setInterval(1000);connect(&m_refresh,&QTimer::timeout,this,[this]{if(isVisible()&&!m_history)refresh();});refresh();hide();
 }
 void GenerationPanel::wheelEvent(QWheelEvent* event){event->accept();}
+void GenerationPanel::updateSlidePosition(){
+    if(!m_panelGeometry.isValid())return;
+    auto rect=m_panelGeometry;rect.translate(qRound((1.f-m_reveal)*(rect.width()+8)),0);setGeometry(rect);
+}
+void GenerationPanel::setPanelGeometry(const QRect& geometry){m_panelGeometry=geometry;updateSlidePosition();}
+void GenerationPanel::setExpanded(bool expanded){
+    if(m_expanded==expanded)return;
+    m_expanded=expanded;m_slide.stop();
+    if(expanded){refresh();show();raise();}
+    m_slide.setStartValue(m_reveal);m_slide.setEndValue(expanded?1.f:0.f);m_slide.start();
+}
 void GenerationPanel::refresh(){
     auto& queue=Services::GenerationQueue::instance();
     if(m_history){

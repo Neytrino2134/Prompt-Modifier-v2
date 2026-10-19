@@ -210,6 +210,10 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     node->setHoveredEditorControl(control);
                     update();
                 }
+            } else if (node->getKind() == Canvas::NodeKind::ImageViewer) {
+                const Canvas::ImageViewerLayout layout(*node);
+                const int control=node->isCollapsed()?-1:layout.copy.contains(localX,localY)?9101:layout.toggle.contains(localX,localY)?9102:-1;
+                if(node->getHoveredEditorControl()!=control){node->setHoveredEditorControl(control);update();}
             } else if (node->getKind() == Canvas::NodeKind::ImageInput) {
                 int control = (node->isCollapsed() || Canvas::NodePresentation::simple())
                                         ? -1

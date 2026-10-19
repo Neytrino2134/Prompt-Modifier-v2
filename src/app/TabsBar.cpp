@@ -179,7 +179,7 @@ TabsBar::TabsBar(QWidget* parent)
 
     m_addTabBtn = new QPushButton("+", this);
     m_addTabBtn->setFixedSize(40, 40);
-    m_addTabBtn->setToolTip("New Canvas Tab (Ctrl+T)");
+    m_addTabBtn->setToolTip("New Canvas Tab");
     m_addTabBtn->setCursor(Qt::PointingHandCursor);
     m_addTabBtn->setStyleSheet(
         "QPushButton { background: #1a2536; color: #94a3b8; border: 1px solid transparent; border-radius: 8px; font-weight: bold; font-size: 14px; padding: 0; }"

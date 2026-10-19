@@ -27,12 +27,18 @@ void paintImageViewer(const NodePaintContext& context) {
     QStringList parameters;
     for(const auto* key:{"model","resolution","quality","aspectRatio"})if(!metadata[key].toString().isEmpty())parameters<<metadata[key].toString();
     p.drawText(layout.heading,Qt::AlignLeft|Qt::AlignVCenter,UI::I18n::text("Original prompt"));
-    for(const auto& button:{layout.copy,layout.toggle}){p.setBrush(UI::Theme::color(30,45,62));p.drawRoundedRect(button,4,4);}
+    p.setPen(Qt::NoPen);
+    if(node.getHoveredEditorControl()==9101||node.getHoveredEditorControl()==9102){
+        p.setBrush(UI::Theme::color(40,76,96));p.drawRoundedRect(node.getHoveredEditorControl()==9101?layout.copy:layout.toggle,4,4);
+    }
+    p.setPen(UI::Theme::color(180,205,230));
     p.drawText(layout.copy,Qt::AlignCenter,QString::fromUtf8("⧉"));
     p.drawText(layout.toggle,Qt::AlignCenter,layout.collapsed?QString::fromUtf8("▴"):QString::fromUtf8("▾"));
-    if(!layout.collapsed){
+    if(layout.details.height()>80){
+        p.save();p.setClipRect(layout.details.adjusted(1,1,-1,-1));
         p.drawText(layout.parameters,Qt::AlignLeft|Qt::AlignVCenter,p.fontMetrics().elidedText(parameters.isEmpty()?UI::I18n::text("No generation metadata"):parameters.join(" · "),Qt::ElideRight,int(layout.parameters.width())));
         renderNodeTextField(p,node,"viewer_prompt",context.textController);
+        p.restore();
     }
     p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
     p.setBrush(UI::Theme::color(15, 21, 32));

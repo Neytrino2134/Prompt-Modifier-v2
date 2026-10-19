@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "ShortcutRegistry.h"
 #include "MainWindowUiTypes.h"
 #include "ImageEditorSettingsDialog.h"
 #include "../rendering/NodeUiRenderer.h"
@@ -204,10 +205,12 @@ void MainWindow::createMenus() {
             dlg->activateWindow();
         },
         QKeySequence(Qt::Key_F2));
-    viewMenu->addAction(
+    auto* taskPanelAction=viewMenu->addAction(
         "⏳ &Task Queue...", [this]() { toggleGenerationPanel(false); }, QKeySequence("Ctrl+T"));
-    viewMenu->addAction(
+    auto* historyPanelAction=viewMenu->addAction(
         "🕒 &Generation History...", [this]() { toggleGenerationPanel(true); }, QKeySequence("Ctrl+H"));
+    UI::ShortcutRegistry::instance().bind(taskPanelAction,"app.task_panel","Общие");
+    UI::ShortcutRegistry::instance().bind(historyPanelAction,"app.history_panel","Общие");
     viewMenu->addAction(
         "💡 &Preset & Prompt Catalog...",
         [this]() {
