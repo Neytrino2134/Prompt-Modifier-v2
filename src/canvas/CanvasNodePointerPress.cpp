@@ -1,6 +1,10 @@
 #include "ImageOutputLayout.h"
 #include "CanvasWidgetSupport.h"
 #include "TextFieldScroll.h"
+#include "ImageViewerLayout.h"
+#include <QDialog>
+#include <QTextEdit>
+#include <QVBoxLayout>
 
 namespace UI {
 
@@ -104,6 +108,15 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
         QRectF imgBox(10, hdrH + 6.0f, nw - 20.0f, nh - (hdrH + 6.0f) - 10.0f);
 
         if (hitNode->getKind() == Canvas::NodeKind::ImageViewer) {
+            const Canvas::ImageViewerLayout layout(*hitNode);
+            imgBox=layout.image;
+            if(layout.details.contains(localX,localY)){
+                const auto metadata=QJsonDocument::fromJson(QByteArray::fromStdString(hitNode->getProperty("image_generation_metadata","{}"))).object();
+                auto* dialog=new QDialog(this);dialog->setAttribute(Qt::WA_DeleteOnClose);dialog->setWindowTitle(I18n::text("Generation parameters"));dialog->resize(600,420);
+                auto* root=new QVBoxLayout(dialog);auto* text=new QTextEdit(dialog);text->setReadOnly(true);
+                QStringList parameters;for(const auto* key:{"model","resolution","quality","aspectRatio"})if(!metadata[key].toString().isEmpty())parameters<<QString::fromLatin1(key)+": "+metadata[key].toString();
+                text->setPlainText(parameters.join('\n')+"\n\n"+metadata["prompt"].toString());root->addWidget(text);dialog->show();return true;
+            }
             auto gallery = hitNode->getGallerySources();
             if (gallery.size() > 1) {
                 float pillW = 86.0f;

@@ -1,5 +1,6 @@
 #include "ImageOutputLayout.h"
 #include "ImageInputLayout.h"
+#include "ImageViewerLayout.h"
 #include "CanvasWidgetSupport.h"
 
 namespace UI {
@@ -117,6 +118,7 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                         return;
                 } else if(node->getKind()==Canvas::NodeKind::MediaViewer){handleMediaViewerMousePress(node,localX,localY);return;} else if (node->getKind() == Canvas::NodeKind::ImageViewer ||
                            node->getKind() == Canvas::NodeKind::MediaViewer) {
+                    if(node->getKind()==Canvas::NodeKind::ImageViewer&&!Canvas::ImageViewerLayout(*node).image.contains(localX,localY))return;
                     if (!node->getImagePathA().empty() &&
                         QFile::exists(QString::fromStdString(node->getImagePathA()))) {
                         openImageViewerForNode(node);

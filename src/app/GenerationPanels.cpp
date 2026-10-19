@@ -28,8 +28,24 @@
 #include <QScrollArea>
 #include <QSignalBlocker>
 #include <QStandardPaths>
+#include <QDrag>
+#include <QMimeData>
+#include <QWheelEvent>
 namespace UI {
 namespace {
+class HistoryImageList final:public QListWidget {
+public:
+    using QListWidget::QListWidget;
+protected:
+    void startDrag(Qt::DropActions) override {
+        QList<QUrl> urls;
+        for(auto* item:selectedItems())for(const auto& file:item->data(Qt::UserRole+1).toStringList())
+            if(QFileInfo::exists(file)&&QImageReader(file).canRead())urls<<QUrl::fromLocalFile(file);
+        if(urls.isEmpty())return;
+        auto* mime=new QMimeData;mime->setUrls(urls);
+        QDrag drag(this);drag.setMimeData(mime);drag.exec(Qt::CopyAction);
+    }
+};
 QString summary(const QJsonArray& records){
     QMap<QString,QMap<QString,int>> groups;groups["mode"]={{"Normal",0},{"Batch API",0}};groups["category"]={{"Images",0},{"3D Models",0}};int total=0,today=0,week=0,month=0;double seconds=0;
     for(const auto& v:records){auto r=v.toObject();int n=r["units"].toInt(1);total+=n;seconds+=r["seconds"].toDouble();auto date=QDateTime::fromString(r["timestamp"].toString(),Qt::ISODateWithMs).toLocalTime().date();int age=date.daysTo(QDate::currentDate());if(age==0)today+=n;if(age>=0&&age<7)week+=n;if(age>=0&&age<28)month+=n;
@@ -43,7 +59,7 @@ QString summary(const QJsonArray& records){
 void jsonDialog(QWidget* owner,const QString& title,const QByteArray& bytes){auto* dialog=new QDialog(owner);dialog->setAttribute(Qt::WA_DeleteOnClose);dialog->setWindowTitle(title);dialog->resize(800,620);auto* root=new QVBoxLayout(dialog);auto* text=new QTextEdit(dialog);text->setReadOnly(true);text->setPlainText(QString::fromUtf8(bytes));root->addWidget(text);installDialogChrome(dialog,root);Design::applyDialog(dialog);dialog->show();}
 QStringList paths(const Services::GenerationTask& task){auto result=task.outputs;if(result.isEmpty()&&!task.output.isEmpty())result<<task.output;return result;}
 void originals(QWidget* owner,const QStringList& files){QStringList images;for(const auto& file:files)if(QImageReader::supportedImageFormats().contains(QFileInfo(file).suffix().toLower().toLatin1()))images<<file;if(!images.isEmpty()){auto* viewer=new ImageViewerModal(images,0,owner);viewer->setAttribute(Qt::WA_DeleteOnClose);viewer->show();}else if(!files.isEmpty())QDesktopServices::openUrl(QUrl::fromLocalFile(files.first()));}
-QListWidget* list(QWidget* parent){auto* w=new QListWidget(parent);w->setWordWrap(true);w->setSpacing(8);w->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);return w;}
+QListWidget* list(QWidget* parent){auto* w=new HistoryImageList(parent);w->setWordWrap(true);w->setSpacing(8);w->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);return w;}
 }
 GenerationPanel::GenerationPanel(bool history,QWidget* parent):ToolPanelSurface(parent,10),m_history(history){
     setObjectName(history?"generationHistoryPanel":"taskQueuePanel");setProperty("glassOverlayPriority",100);setMinimumWidth(320);setStyleSheet(Design::content()+Design::buttons()+"QListWidget {background:transparent;border:0;} QListWidget::item {background:#142033;border-radius:8px;padding:10px;} QListWidget::item:selected {background:#075782;} QTabWidget::pane {border:0;background:transparent;} QTabBar::tab {padding:10px 8px;background:#101b2b;color:#95a9c2;} QTabBar::tab:selected {background:#075782;color:#e2ecfa;} QScrollArea {border:0;background:transparent;} QTextBrowser {background:transparent;border:0;}");
@@ -98,13 +114,15 @@ GenerationPanel::GenerationPanel(bool history,QWidget* parent):ToolPanelSurface(
         auto* poll=new QPushButton("Check Batch Status",this);batchLayout->insertWidget(1,poll);connect(poll,&QPushButton::clicked,this,[]{Services::BatchImageService::instance().refresh();});
         connect(&Services::BatchImageService::instance(),&Services::BatchImageService::changed,this,[this]{refresh();});connect(&Services::Batch3DExecutionService::instance(),&Services::Batch3DExecutionService::batchProgressChanged,this,[this]{refresh();});
     }
+    if(m_gallery){m_gallery->setDragEnabled(true);m_gallery->setDragDropMode(QAbstractItemView::DragOnly);}
     root->addWidget(m_tabs,1);connect(&Services::GenerationQueue::instance(),&Services::GenerationQueue::changed,this,[this]{refresh();});m_refresh.setInterval(1000);connect(&m_refresh,&QTimer::timeout,this,[this]{if(isVisible()&&!m_history)refresh();});refresh();hide();
 }
+void GenerationPanel::wheelEvent(QWheelEvent* event){event->accept();}
 void GenerationPanel::refresh(){
     auto& queue=Services::GenerationQueue::instance();
     if(m_history){
         QSet<QString> selected;for(auto* item:m_gallery->selectedItems())selected.insert(item->data(Qt::UserRole).toString());int scroll=m_gallery->verticalScrollBar()->value();m_gallery->clear();int count=0;
-        for(auto i=queue.history().crbegin();i!=queue.history().crend()&&count<m_limit->value();++i){const auto& t=*i;if(!(t.prompt+" "+t.model+" "+t.output).contains(m_search->text(),Qt::CaseInsensitive))continue;auto* item=new QListWidgetItem(m_gallery);item->setData(Qt::UserRole,t.id);item->setText(t.finished.toLocalTime().toString("dd.MM.yyyy HH:mm:ss")+"  |  "+t.model+"\n"+t.prompt.left(150));auto files=paths(t);if(!files.isEmpty()){auto image=Services::PreviewImageCache::instance().get(files.first(),330);if(!image.isNull())item->setIcon(QPixmap::fromImage(image));}item->setSizeHint(QSize(qMax(280,width()-45),330));item->setSelected(selected.contains(t.id));++count;}
+        for(auto i=queue.history().crbegin();i!=queue.history().crend()&&count<m_limit->value();++i){const auto& t=*i;if(!(t.prompt+" "+t.model+" "+t.output).contains(m_search->text(),Qt::CaseInsensitive))continue;auto* item=new QListWidgetItem(m_gallery);item->setData(Qt::UserRole,t.id);item->setText(t.finished.toLocalTime().toString("dd.MM.yyyy HH:mm:ss")+"  |  "+t.model+"\n"+t.prompt.left(150));auto files=paths(t);item->setData(Qt::UserRole+1,files);if(!files.isEmpty()){auto image=Services::PreviewImageCache::instance().get(files.first(),330);if(!image.isNull())item->setIcon(QPixmap::fromImage(image));}item->setSizeHint(QSize(qMax(280,width()-45),330));item->setSelected(selected.contains(t.id));++count;}
         m_gallery->verticalScrollBar()->setValue(scroll);m_tabs->setTabText(0,QString("Gallery (%1)").arg(queue.history().size()));findChild<QTextBrowser*>("generationStatisticsOverview")->setHtml(summary(Services::GenerationStatistics::instance().records()));return;
     }
     int running=0,queued=0,completed=0,failed=0;m_queue->clear();m_models->clear();

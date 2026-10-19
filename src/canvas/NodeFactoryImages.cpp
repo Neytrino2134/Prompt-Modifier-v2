@@ -42,7 +42,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageViewerNode(EntityId id, floa
         }
     }
 
-    auto node = std::make_shared<NodeEntity>(id, NodeKind::ImageViewer, title, Rect{x, y, 320.0f, 260.0f},
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::ImageViewer, title, Rect{x, y, 380.0f, 420.0f},
                                              NodeEntity::getDefaultHeaderColor(NodeKind::ImageViewer));
     if (!imagePath.empty()) {
         node->setImagePathA(imagePath);

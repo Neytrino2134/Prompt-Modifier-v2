@@ -16,6 +16,8 @@ public:
     void refresh();
     void openDetailedStatistics();
     QTabWidget* tabs()const{return m_tabs;}
+protected:
+    void wheelEvent(QWheelEvent* event) override;
 signals:
     void switchPanelRequested();
     void closed();

@@ -11,17 +11,27 @@
 #include <QFile>
 #include "services/PreviewImageCache.h"
 #include <QImageReader>
+#include "canvas/ImageViewerLayout.h"
 
 namespace Rendering::Nodes {
 
 void paintImageViewer(const NodePaintContext& context) {
     auto& p = context.painter;
     const auto& node = context.node;
-    const float contentY = context.contentY;
-    const float contentW = context.contentWidth;
-    const float contentH = context.contentHeight;
-
-    QRectF dropZone(10, contentY, contentW, contentH);
+    const Canvas::ImageViewerLayout layout(node);
+    const QRectF dropZone=layout.image;
+    const auto metadata=QJsonDocument::fromJson(QByteArray::fromStdString(node.getProperty("image_generation_metadata","{}"))).object();
+    p.setPen(QPen(UI::Theme::color(51,65,85),1));p.setBrush(UI::Theme::color(15,23,37));
+    p.drawRoundedRect(layout.details,6,6);
+    p.setFont(makeNodeFont(8.f));p.setPen(UI::Theme::color(180,205,230));
+    QStringList parameters;
+    for(const auto* key:{"model","resolution","quality","aspectRatio"})if(!metadata[key].toString().isEmpty())parameters<<metadata[key].toString();
+    const auto text=layout.details.adjusted(8,6,-8,-6);
+    p.drawText(QRectF(text.x(),text.y(),text.width(),20),Qt::AlignLeft|Qt::AlignVCenter, p.fontMetrics().elidedText(parameters.isEmpty()?UI::I18n::text("No generation metadata"):parameters.join(" · "),Qt::ElideRight,int(text.width())));
+    const auto promptRect=text.adjusted(0,23,0,0);
+    p.save();p.setClipRect(promptRect);p.setPen(UI::Theme::color(225,235,245));
+    p.drawText(promptRect,Qt::AlignLeft|Qt::AlignTop|Qt::TextWordWrap,metadata["prompt"].toString(UI::I18n::text("Original prompt unavailable")));
+    p.restore();
     p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
     p.setBrush(UI::Theme::color(15, 21, 32));
     p.drawRoundedRect(dropZone, 6.0, 6.0);

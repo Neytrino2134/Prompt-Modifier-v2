@@ -1,5 +1,6 @@
 #pragma once
 #include "ImageExecutionService.h"
+#include "ImageGenerationMetadata.h"
 #include "ModelCatalog.h"
 #include "StoragePaths.h"
 #include <QNetworkAccessManager>
@@ -76,8 +77,9 @@ public:
             }
             const auto data=response["data"].toArray();
             if(data.isEmpty()){done(false,{},"OpenAI returned no image.");return;}
-            const auto bytes=QByteArray::fromBase64(data[0].toObject()["b64_json"].toString().toLatin1());
+            auto bytes=QByteArray::fromBase64(data[0].toObject()["b64_json"].toString().toLatin1());
             if(bytes.isEmpty()){done(false,{},"OpenAI returned no image bytes.");return;}
+            if(!embedPngGenerationMetadata(bytes,r.recipe())){done(false,{},"Cannot embed PNG generation metadata.");return;}
             const auto directory=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/Outputs";
             if(!QDir().mkpath(directory)){done(false,{},"Cannot create image output folder.");return;}
             const auto path=directory+"/image_"+QUuid::createUuid().toString(QUuid::WithoutBraces)+"."+r.outputFormat;

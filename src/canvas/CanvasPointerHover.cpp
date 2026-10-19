@@ -5,6 +5,7 @@
 #include "ImageEditorLayout.h"
 #include "ImageOutputLayout.h"
 #include "ImageInputLayout.h"
+#include "ImageViewerLayout.h"
 #include "ImageInputPreviewGeometry.h"
 #include "DataReaderLayout.h"
 #include <QImageReader>
@@ -312,7 +313,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
                     QRectF imgBox;
                     if (node->getKind() == Canvas::NodeKind::ImageViewer) {
-                        imgBox = QRectF(10, hdrH + 6.0f, nw - 20.0f, nh - (hdrH + 6.0f) - 10.0f);
+                        imgBox = Canvas::ImageViewerLayout(*node).image;
                     } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
                         imgBox = Canvas::ImageOutputLayout(*node).imageRect();
                     }

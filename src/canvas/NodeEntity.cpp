@@ -5,8 +5,18 @@
 #include <QJsonObject>
 #include <QJsonDocument>
 #include <QVariant>
+#include "services/ImageGenerationMetadata.h"
 
 namespace Canvas {
+void NodeEntity::setImagePathA(const std::string& path){
+    if(m_imagePathA==path)return;
+    m_imagePathA=path;
+    if(m_kind==NodeKind::ImageViewer){
+        const auto metadata=Services::imageGenerationMetadata(QString::fromStdString(path));
+        setProperty("image_generation_metadata",QJsonDocument(metadata).toJson(QJsonDocument::Compact).toStdString());
+    }
+    markDirty();
+}
 
 NodeEntity::NodeEntity(EntityId id, NodeKind kind, const std::string &title, const Rect &bounds,
                        const DirectX::XMFLOAT4 &headerColor)

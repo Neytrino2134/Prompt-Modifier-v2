@@ -1,4 +1,5 @@
 #include "StoragePaths.h"
+#include "ImageGenerationMetadata.h"
 #include "ComfyImageProvider.h"
 #include "ComfyWorkflow.h"
 #include <QJsonArray>
@@ -32,7 +33,8 @@ void ComfyImageProvider::attach(ImageExecutionService& service,const QString& pr
     QPointer<ComfyImageProvider> guard(this);
     service.registerResultProvider(providerId,[guard](const ImageRequest& request,ImageExecutionService::ResultDone done){
         if(!guard){done(false,{},"Comfy profile is unavailable.");return GenerationQueue::Cancel{};}
-        return guard->dispatch(request, [done=std::move(done), autoSave=request.autoSave](bool ok, const ImageResult& result, const QString& error) {
+        return guard->dispatch(request, [done=std::move(done), autoSave=request.autoSave,recipe=request.recipe()](bool ok, const ImageResult& result, const QString& error) {
+            if(ok)for(const auto& path:result.paths)if(!embedPngGenerationMetadata(path,recipe)){done(false,{},"Cannot embed PNG generation metadata: "+path);return;}
             if (ok && autoSave) for (const auto& path : result.paths) {
                 QString exportError;
                 if (StoragePaths::copyFile(path, StoragePaths::Category::Images, &exportError).isEmpty())

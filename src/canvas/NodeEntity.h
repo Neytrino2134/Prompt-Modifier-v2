@@ -126,12 +126,7 @@ class NodeEntity : public CanvasEntity {
     const std::string &getImagePathA() const {
         return m_imagePathA;
     }
-    void setImagePathA(const std::string &path) {
-        if (m_imagePathA != path) {
-            m_imagePathA = path;
-            markDirty();
-        }
-    }
+    void setImagePathA(const std::string &path);
 
     const std::string &getImagePathB() const {
         return m_imagePathB;

@@ -8,6 +8,7 @@
 #include <QDir>
 #include <QFile>
 #include <cmath>
+#include <QJsonDocument>
 namespace Services {
 QImage ImageProcessing::fitAspect(const QImage& image,const QString& ratio,bool mask) {
     if(image.isNull() || ratio.compare("Auto",Qt::CaseInsensitive)==0)return image;
@@ -36,6 +37,8 @@ bool ImageProcessing::saveResult(QImage image,const ImageRequest& request,const 
     if(request.crop169)image=cropLandscape169(image);
     image.setText("prompt",request.prompt);image.setText("model",request.model);
     image.setText("aspectRatio",request.aspectRatio);image.setText("resolution",request.resolution);
+    image.setText("quality",request.quality);
+    image.setText("PromptModifier",QString::fromUtf8(QJsonDocument(request.recipe()).toJson(QJsonDocument::Compact)));
     image.setText("frame",QString::number(request.frame+1));
     QSaveFile file(path);
     const auto format=request.outputFormat.trimmed().toLower();
