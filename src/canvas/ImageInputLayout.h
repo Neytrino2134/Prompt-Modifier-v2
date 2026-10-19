@@ -91,7 +91,7 @@ struct ImageInputLayout {
         mode = node.getImageInputMode();
         effectiveMode = mode == 4 ? (node.getBatchSubMode() == 0 ? 1 : 3) : mode;
         tabsY = contentY;
-        tabsH = 48 * scale;
+        tabsH = 110;
         settingsH = mode == 0 ? 0 : (effectiveMode == 1 ? 42 : effectiveMode == 2 ? 114 : 108) * scale;
         if (mode == 4)
             settingsH += 38 * scale;
