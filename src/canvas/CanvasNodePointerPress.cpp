@@ -2,9 +2,6 @@
 #include "CanvasWidgetSupport.h"
 #include "TextFieldScroll.h"
 #include "ImageViewerLayout.h"
-#include <QDialog>
-#include <QTextEdit>
-#include <QVBoxLayout>
 
 namespace UI {
 
@@ -17,7 +14,17 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
 
     if (handleNodeHeaderPress(hitNode, localX, localY, event, worldPos))
         return true;
-    if(event->button()==Qt::LeftButton&&(hitNode->getKind()==Canvas::NodeKind::TextInput||hitNode->getKind()==Canvas::NodeKind::ImageEditor)) {
+    if(hitNode->getKind()==Canvas::NodeKind::ImageViewer){
+        const Canvas::ImageViewerLayout layout(*hitNode);
+        if(layout.toggle.contains(localX,localY)){
+            finishInNodeTextEdit();hitNode->setProperty("viewer_prompt_collapsed",layout.collapsed?"0":"1");
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();return true;
+        }
+        if(layout.copy.contains(localX,localY)){
+            QApplication::clipboard()->setText(Canvas::CanvasTextController::fieldText(*hitNode,"viewer_prompt"));return true;
+        }
+    }
+    if(event->button()==Qt::LeftButton&&(hitNode->getKind()==Canvas::NodeKind::TextInput||hitNode->getKind()==Canvas::NodeKind::ImageEditor||hitNode->getKind()==Canvas::NodeKind::ImageViewer)) {
         if(const auto field=Canvas::NodeLayout::hitTestTextField(*hitNode,{localX,localY});field&&field->multiline) {
             const auto scroll=Canvas::TextFieldScroll::measure(*hitNode,*field,m_textController);
             if(scroll.track.adjusted(-2,0,2,0).contains({localX,localY})) {
@@ -31,6 +38,13 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
         }
     }
     if(hitNode->getKind()==Canvas::NodeKind::MediaViewer&&!Canvas::NodePresentation::simple()){handleMediaViewerMousePress(hitNode,localX,localY);return true;}
+    if(hitNode->getKind()==Canvas::NodeKind::ImageViewer){
+        if(const auto field=Canvas::NodeLayout::hitTestTextField(*hitNode,{localX,localY})){
+            if(!m_textController.isFieldActive(hitNode->getId(),field->fieldKey))startInNodeTextEdit(hitNode,field->fieldKey,{localX,localY});
+            return m_textController.handleMousePress(m_scene,hitNode->getId(),{localX,localY},event->button(),event->modifiers());
+        }
+        if(Canvas::ImageViewerLayout(*hitNode).details.contains(localX,localY))return true;
+    }
     if(Canvas::NodePresentation::simple()) {
         const auto field=Canvas::NodeLayout::hitTestTextField(*hitNode,{localX,localY});
         if(field && !m_textController.isFieldActive(hitNode->getId(),field->fieldKey))
@@ -110,13 +124,6 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
         if (hitNode->getKind() == Canvas::NodeKind::ImageViewer) {
             const Canvas::ImageViewerLayout layout(*hitNode);
             imgBox=layout.image;
-            if(layout.details.contains(localX,localY)){
-                const auto metadata=QJsonDocument::fromJson(QByteArray::fromStdString(hitNode->getProperty("image_generation_metadata","{}"))).object();
-                auto* dialog=new QDialog(this);dialog->setAttribute(Qt::WA_DeleteOnClose);dialog->setWindowTitle(I18n::text("Generation parameters"));dialog->resize(600,420);
-                auto* root=new QVBoxLayout(dialog);auto* text=new QTextEdit(dialog);text->setReadOnly(true);
-                QStringList parameters;for(const auto* key:{"model","resolution","quality","aspectRatio"})if(!metadata[key].toString().isEmpty())parameters<<QString::fromLatin1(key)+": "+metadata[key].toString();
-                text->setPlainText(parameters.join('\n')+"\n\n"+metadata["prompt"].toString());root->addWidget(text);dialog->show();return true;
-            }
             auto gallery = hitNode->getGallerySources();
             if (gallery.size() > 1) {
                 float pillW = 86.0f;

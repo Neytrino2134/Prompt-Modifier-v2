@@ -12,6 +12,7 @@ void CanvasWidget::refreshImageInputSources(){
     std::function<void(std::shared_ptr<Canvas::NodeEntity>)> refresh=[&](auto node){
         if(!node||!visited.insert(node->getId()).second)return;
         if(node->getKind()==Canvas::NodeKind::ImageViewer){
+            if(!node->findPort("out_text"))node->addOutputPort("out_text","Text",Canvas::PortDataType::Text);
             if(!node->getInputPorts().empty()){
                 const auto links=m_scene.getConnectionsForNode(node->getId());
                 for(const auto& c:links)if(c->getToNodeId()==node->getId())m_scene.removeConnection(c->getId());

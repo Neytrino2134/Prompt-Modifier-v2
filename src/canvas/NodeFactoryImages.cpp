@@ -44,6 +44,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageViewerNode(EntityId id, floa
 
     auto node = std::make_shared<NodeEntity>(id, NodeKind::ImageViewer, title, Rect{x, y, 380.0f, 420.0f},
                                              NodeEntity::getDefaultHeaderColor(NodeKind::ImageViewer));
+    node->addOutputPort("out_text","Text",PortDataType::Text);
     if (!imagePath.empty()) {
         node->setImagePathA(imagePath);
         node->setProperty("image_path", imagePath);

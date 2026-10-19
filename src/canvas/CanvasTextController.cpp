@@ -5,6 +5,8 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QTextBlock>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <algorithm>
 
 namespace Canvas {
@@ -20,6 +22,7 @@ CanvasTextController::~CanvasTextController() {
 }
 
 QString CanvasTextController::fieldText(const NodeEntity& node, const std::string& fieldKey) {
+    if(fieldKey=="viewer_prompt")return QJsonDocument::fromJson(QByteArray::fromStdString(node.getProperty("image_generation_metadata","{}"))).object()["prompt"].toString();
     QString initialText;
     if (node.getKind()==NodeKind::Note && fieldKey.starts_with("note_caption_")) {
         const auto state=Core::Text::NoteNodeState::fromNode(node);

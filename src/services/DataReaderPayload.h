@@ -96,6 +96,8 @@ inline PortValue snapshot(const Canvas::CanvasScene &scene, Canvas::EntityId id,
     const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(scene.getEntity(id));
     if (!node)
         return {};
+    if(node->getKind()==Canvas::NodeKind::ImageViewer&&port=="out_text")
+        return PortValue(QJsonDocument::fromJson(QByteArray::fromStdString(node->getProperty("image_generation_metadata","{}"))).object()["prompt"].toString());
     if(node->getKind()==Canvas::NodeKind::MediaViewer){auto paths=MediaFiles::local(*node);for(const auto& link:inputs(scene,id)){State upstream;append(upstream,snapshot(scene,link->getFromNodeId(),link->getFromPortId(),visited));for(const auto& p:upstream.mediaFiles)paths<<QString::fromStdString(p);}if(node->getProperty("media_send_all","1")=="0"&&!paths.isEmpty()){const int selected=std::clamp(QString::fromStdString(node->getProperty("media_index","0")).toInt(),0,int(paths.size())-1);paths={paths[selected]};}QStringList filtered;for(const auto& path:paths)if(port=="out_media"||(port=="out_audio"&&MediaFiles::audio(path))||(port=="out_video"&&!MediaFiles::audio(path)))filtered<<path;return PortValue::media(filtered);}
     if (node->getKind() == Canvas::NodeKind::DataReader || node->getKind() == Canvas::NodeKind::RerouteDot) {
         const auto links = inputs(scene, id);

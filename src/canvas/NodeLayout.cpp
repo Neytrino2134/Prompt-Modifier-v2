@@ -1,5 +1,6 @@
 #include "debug/IdleCpuProfiler.h"
 #include "NodeLayout.h"
+#include "ImageViewerLayout.h"
 #include "app/Localization.h"
 #include "NodeLayoutFamilies.h"
 #include "../core/text/TextNodeStates.h"
@@ -63,6 +64,12 @@ std::vector<NodeTextFieldSpec> NodeLayout::getTextFields(const NodeEntity &node)
         Layout::appendImageInputFields(context);
         break;
     case NodeKind::ImageViewer:
+        if(!ImageViewerLayout(node).collapsed){
+            NodeTextFieldSpec spec;spec.fieldKey="viewer_prompt";spec.bounds=ImageViewerLayout(node).field;
+            spec.readOnly=true;spec.font=Layout::makeNodeFont(8.f,QFont::Normal);
+            spec.padding=QMarginsF(8,6,20,6);spec.placeholder="Original prompt unavailable";fields.push_back(spec);
+        }
+        break;
     case NodeKind::MediaViewer:
     case NodeKind::ComfyWorkflow:
     case NodeKind::RerouteDot:

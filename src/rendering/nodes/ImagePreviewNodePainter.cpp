@@ -26,12 +26,14 @@ void paintImageViewer(const NodePaintContext& context) {
     p.setFont(makeNodeFont(8.f));p.setPen(UI::Theme::color(180,205,230));
     QStringList parameters;
     for(const auto* key:{"model","resolution","quality","aspectRatio"})if(!metadata[key].toString().isEmpty())parameters<<metadata[key].toString();
-    const auto text=layout.details.adjusted(8,6,-8,-6);
-    p.drawText(QRectF(text.x(),text.y(),text.width(),20),Qt::AlignLeft|Qt::AlignVCenter, p.fontMetrics().elidedText(parameters.isEmpty()?UI::I18n::text("No generation metadata"):parameters.join(" · "),Qt::ElideRight,int(text.width())));
-    const auto promptRect=text.adjusted(0,23,0,0);
-    p.save();p.setClipRect(promptRect);p.setPen(UI::Theme::color(225,235,245));
-    p.drawText(promptRect,Qt::AlignLeft|Qt::AlignTop|Qt::TextWordWrap,metadata["prompt"].toString(UI::I18n::text("Original prompt unavailable")));
-    p.restore();
+    p.drawText(layout.heading,Qt::AlignLeft|Qt::AlignVCenter,UI::I18n::text("Original prompt"));
+    for(const auto& button:{layout.copy,layout.toggle}){p.setBrush(UI::Theme::color(30,45,62));p.drawRoundedRect(button,4,4);}
+    p.drawText(layout.copy,Qt::AlignCenter,QString::fromUtf8("⧉"));
+    p.drawText(layout.toggle,Qt::AlignCenter,layout.collapsed?QString::fromUtf8("▴"):QString::fromUtf8("▾"));
+    if(!layout.collapsed){
+        p.drawText(layout.parameters,Qt::AlignLeft|Qt::AlignVCenter,p.fontMetrics().elidedText(parameters.isEmpty()?UI::I18n::text("No generation metadata"):parameters.join(" · "),Qt::ElideRight,int(layout.parameters.width())));
+        renderNodeTextField(p,node,"viewer_prompt",context.textController);
+    }
     p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
     p.setBrush(UI::Theme::color(15, 21, 32));
     p.drawRoundedRect(dropZone, 6.0, 6.0);

@@ -382,6 +382,7 @@ void GraphExecutionEngine::executeImageViewer(NodeExecutionContext &context) {
     } else {
         m_nodeOutputs[nodeId] = PortValue(incomingText);
     }
+    m_portOutputs[{nodeId,"out_text"}]=PortValue(QJsonDocument::fromJson(QByteArray::fromStdString(node->getProperty("image_generation_metadata","{}"))).object()["prompt"].toString());
     emit stepCompleted(title, true);
     processNextNode(scene, index + 1, onComplete);
 }

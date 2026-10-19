@@ -285,7 +285,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 } else if (node->getKind() == Canvas::NodeKind::ImageInput) {
                     // Its preview geometry owns the cursor below; do not assign transient shapes.
                 } else if (node->getKind() == Canvas::NodeKind::ImageViewer) {
-                    setCursor(Qt::PointingHandCursor);
+                    setCursor(Canvas::NodeLayout::hitTestTextField(*node,{localX,localY})?Qt::IBeamCursor:Qt::PointingHandCursor);
                 } else {
                     setCursor(Qt::IBeamCursor);
                 }
