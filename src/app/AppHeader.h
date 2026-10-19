@@ -52,6 +52,7 @@ signals:
     void helpRequested();
     void clearCacheRequested();
     void settingsRequested();
+    void mediaPanelToggleRequested();
     void imageEditorRequested();
     void screenCaptureRequested();
     void clipboardHubRequested();

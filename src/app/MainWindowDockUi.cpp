@@ -97,6 +97,10 @@ void MainWindow::setupCanvasDocks() { // 3. Bottom Node Dock (Floating center bo
     // 4. Bottom Media Dock (Floating bottom right - hidden by default)
     m_bottomMediaDock = new UI::BottomMediaDock(m_canvasWidget);m_canvasWidget->applyGlassSurface(m_bottomMediaDock,12);connect(m_bottomMediaDock,&UI::BottomMediaDock::mediaLoaded,this,&MainWindow::repositionOverlayPanels);
     m_bottomMediaDock->show();
+    connect(m_appHeader,&UI::AppHeader::mediaPanelToggleRequested,this,[this]{
+        m_bottomMediaDock->setVisible(!m_bottomMediaDock->isVisible());
+        repositionOverlayPanels();
+    });
 
     // 5. Debug Console Panel (Floating Debug Logs Overlay)
     m_debugConsolePanel = new UI::DebugConsolePanel(m_canvasWidget);

@@ -106,6 +106,13 @@ void AppHeader::createRow1Titlebar() {
     m_settingsBtn->setToolTip("Settings");
     connect(m_settingsBtn, &QPushButton::clicked, this, &AppHeader::settingsRequested);
     layout->addWidget(m_settingsBtn);
+    auto* mediaBtn=new QPushButton(m_row1Widget);
+    mediaBtn->setObjectName("mediaPanelToggleButton");
+    Design::iconButton(mediaBtn,IconType::MediaPlay,40);
+    mediaBtn->setToolTip("Показать / скрыть медиапанель");
+    mediaBtn->setAccessibleName(mediaBtn->toolTip());
+    connect(mediaBtn,&QPushButton::clicked,this,&AppHeader::mediaPanelToggleRequested);
+    layout->addWidget(mediaBtn);
 
     auto *editorBtn = new QPushButton("Image Editor", m_row1Widget);
     editorBtn->setObjectName("openImageEditorButton");

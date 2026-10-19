@@ -146,11 +146,7 @@ void MainWindow::repositionOverlayPanels() {
 
     // 7. Bottom Media Dock (Bottom Right inside Canvas - only if visible)
     if (m_bottomMediaDock && m_bottomMediaDock->isVisible()) {
-        int mediaW = 460;
-        int mediaX = m_canvasWidget->width() - mediaW - 16;
-        int mediaY = m_canvasWidget->height() - m_bottomMediaDock->height() - 106;
-        m_bottomMediaDock->resize(mediaW, m_bottomMediaDock->height());
-        m_bottomMediaDock->move(mediaX, qMax(16, mediaY));
+        m_bottomMediaDock->reposition();
         m_bottomMediaDock->show();
         m_bottomMediaDock->raise();
     }
