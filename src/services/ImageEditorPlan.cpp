@@ -25,10 +25,10 @@ void ImageEditorPlan::addPromptInput(EditorInputs& inputs,const QString& text) {
 EditorPlan ImageEditorPlan::build(const Canvas::NodeEntity& node,EditorInputs inputs,const QString& document) {
     EditorPlan plan;
     if(!inputs.imagesA.isEmpty()&&node.getProperty(Canvas::ImageInputSources::key(node,false),"missing")!="missing"){
-        QStringList manual;for(const auto& p:Canvas::ImageInputSources::manual(node,false))manual<<QString::fromStdString(p);inputs.imagesA=manual+inputs.imagesA;
+        QStringList manual;for(const auto& p:Canvas::ImageInputSources::manual(node,false))manual<<QString::fromStdString(p);inputs.imagesA=inputs.imagesA+manual;
     }
     if(!inputs.imagesB.isEmpty()&&node.getProperty(Canvas::ImageInputSources::key(node,true),"missing")!="missing"){
-        QStringList manual;for(const auto& p:Canvas::ImageInputSources::manual(node,true))manual<<QString::fromStdString(p);inputs.imagesB=manual+inputs.imagesB;
+        QStringList manual;for(const auto& p:Canvas::ImageInputSources::manual(node,true))manual<<QString::fromStdString(p);inputs.imagesB=inputs.imagesB+manual;
     }
     if(inputs.imagesA.isEmpty())for(const auto& p:node.getEditorInputImages()) inputs.imagesA<<QString::fromStdString(p);
     if(inputs.imagesA.isEmpty() && !node.getImagePathA().empty()) inputs.imagesA<<QString::fromStdString(node.getImagePathA());
@@ -85,7 +85,8 @@ EditorPlan ImageEditorPlan::build(const Canvas::NodeEntity& node,EditorInputs in
             const int maskFrame=QString::fromStdString(node.getProperty("editor_mask_frame","0")).toInt();
             if((node.isSequenceMode() && sourceIndex!=maskFrame) || r.images.isEmpty() || r.images.first()!=source)r.maskPath.clear();
         }
-        if(r.images.size()>14) {plan.frames.clear();plan.error="At most 14 images may be used for one frame.";return plan;}
+        const int referenceLimit=r.provider=="openai"?16:14;
+        if(r.images.size()>referenceLimit) {plan.frames.clear();plan.error=QString("At most %1 reference images may be used for one frame.").arg(referenceLimit);return plan;}
         if(r.provider=="comfy-local") {
             // Retain A/B identities: a flattened list cannot bind two workflow image loaders.
             if(!node.isSequenceMode()) {

@@ -22,7 +22,7 @@ struct EditorCanvasPaging {
         return indices;
     }
     static int sourceIndex(const NodeEntity& n,int frame){const auto selected=selectedSources(n);return frame>=0&&frame<int(selected.size())?selected[frame]:-1;}
-    static int outputCount(const NodeEntity& n) { return n.isSequenceMode()?int(selectedSources(n).size()):std::clamp(std::max(1,int(n.getEditorOutputImages().size())),1,limit); }
+    static int outputCount(const NodeEntity& n) { return n.isSequenceMode()?int(selectedSources(n).size()):1; }
     static int pages(int count) { return std::max(1,(count+capacity-1)/capacity); }
     static std::string key(const NodeEntity& n,bool output) { return output?"editor_output_page":(sourceB(n)?"editor_input_page_b":"editor_input_page_a"); }
     static int columns(const NodeEntity& n,bool output){return ImageEditorLayout(n).galleryColumns(output);}

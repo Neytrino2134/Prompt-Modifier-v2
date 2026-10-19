@@ -267,6 +267,13 @@ void CanvasWidget::onRenderTick() {
 
     // Hidden windows do not render or contribute timer ticks to FPS.
     const bool active = isVisible() && !window()->isMinimized();
+    if(active&&!property("editorLoadingTickPending").toBool()){
+        for(const auto& [id,entity]:m_scene.getAllEntities())
+            if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);node&&node->getKind()==Canvas::NodeKind::ImageEditor&&node->isGenerating()){
+                setProperty("editorLoadingTickPending",true);
+                QTimer::singleShot(50,this,[this]{setProperty("editorLoadingTickPending",false);update();});break;
+            }
+    }
     if (!active) m_presentedFrames.reset(m_frameTimer.nsecsElapsed());
 
     // 3. Render Direct3D frame

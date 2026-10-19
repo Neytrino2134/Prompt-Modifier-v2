@@ -41,7 +41,6 @@ void paintEditorGenerationControls(const ImageEditorPaintContext &state) {
                          current == choices[i], supported.contains(choices[i]));
     }
     state.toggle(layout.option(0), "Auto Download", "Save generated images", 3, node.isAutoDownload());
-    state.button(layout.option(1), "Advanced  ›", 4);
     const auto provider = node.getProperty("provider", "gemini");
     state.button(layout.option(2),
                  provider == "openai"  ? "OpenAI  ›"

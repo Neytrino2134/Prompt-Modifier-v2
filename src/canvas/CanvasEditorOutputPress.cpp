@@ -157,7 +157,7 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
                 float cy = outGridY + r * (cardH + outGap);
 
                 // Checkbox click top-left (18x18)
-                if (localX <= cx + 20.0f && localY <= cy + 20.0f) {
+                if (hitNode->isSequenceMode()&&localX <= cx + 20.0f && localY <= cy + 20.0f) {
                     hitNode->setEditorOutputChecked(cardIdx, !hitNode->isEditorOutputChecked(cardIdx));
                     hitNode->markDirty();
                     m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());

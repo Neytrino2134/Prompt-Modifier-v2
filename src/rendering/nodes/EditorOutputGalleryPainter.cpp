@@ -1,6 +1,7 @@
 #include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "ImageEditorPaintSupport.h"
+#include <QDateTime>
 namespace Rendering::Nodes {
 void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
     auto &p = state.p;
@@ -21,7 +22,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
     float cardW = float(layout.outputCard(0).width());
     float cardH = float(layout.outputCard(0).height());
 
-    state.scrollBar(true);
+    if(node.isSequenceMode())state.scrollBar(true);
     int selOutIdx = node.getEditorSelectedOutputIndex();
 
     for (int r = 0; r < outRows; ++r) {
@@ -64,7 +65,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
             p.drawRoundedRect(cardRect, 5.0, 5.0);
 
             if (hasOutImg || sourcePreview) {
-                QImage oimg = Services::PreviewImageCache::instance().getAsync(QString::fromStdString(outPath),256);
+                QImage oimg = node.isSequenceMode()?Services::PreviewImageCache::instance().getAsync(QString::fromStdString(outPath),256):Services::PreviewImageCache::instance().getOriginal(QString::fromStdString(outPath));
                 if (!oimg.isNull()) {
                     p.save();
                     QPainterPath cc;
@@ -74,7 +75,8 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
                     QRectF otr(cardRect.x() + (cardRect.width() - scaled.width()) * 0.5f,
                                cardRect.y() + (cardRect.height() - scaled.height()) * 0.5f, scaled.width(),
                                scaled.height());
-                    p.drawImage(otr, oimg);
+                    if(node.isSequenceMode())p.drawImage(otr,oimg);
+                    else drawOriginalImagePreview(state.context,oimg,QString::fromStdString(outPath),cardRect);
                     if(sourcePreview)p.fillRect(cardRect,QColor(0,0,0,135));
                     p.restore();
                 }
@@ -82,10 +84,22 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
                 // Empty placeholder
                 p.setFont(makeNodeFont(7.5f));
                 p.setPen(UI::Theme::color(71, 85, 105));
-                p.drawText(cardRect, Qt::AlignCenter, UI::I18n::text("Frame empty"));
+                if(node.isSequenceMode())p.drawText(cardRect, Qt::AlignCenter, UI::I18n::text("Frame empty"));
+                else{
+                    const auto center=cardRect.center();
+                    p.save();p.translate(center+QPointF(0,-18));
+                    const qreal scale=std::min({cardRect.width()/100.,cardRect.height()/100.,1.2});p.scale(scale,scale);
+                    const QRectF picture(-25,-20,50,42);
+                    p.setPen(QPen(UI::Theme::color(195,228,246),3,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);p.drawRoundedRect(picture,3,3);
+                    p.setPen(Qt::NoPen);p.setBrush(UI::Theme::primary());p.drawEllipse(QPointF(11.5,-7.4),5,5);
+                    QPainterPath mountains;mountains.moveTo(-23,20);mountains.lineTo(-23,14);mountains.lineTo(-10,0);mountains.lineTo(3,12);mountains.lineTo(9,7);mountains.lineTo(23,19);mountains.lineTo(23,20);mountains.closeSubpath();p.drawPath(mountains);p.restore();
+                    p.setFont(makeNodeFont(9.f));p.setPen(UI::Theme::color(148,180,204));
+                    p.drawText(QRectF(cardRect.left()+8,center.y()+22,cardRect.width()-16,42),Qt::AlignHCenter|Qt::AlignTop|Qt::TextWordWrap,QString::fromUtf8("Изображение появится здесь"));
+                }
             }
 
             // Card Checkbox at top-left
+            if(node.isSequenceMode()){
             QRectF cChk(cx + 4.0f, cy + 4.0f, 13.0f, 13.0f);
             p.setPen(QPen(UI::Theme::color(71, 85, 105), 1.0));
             p.setBrush(isCardChecked ? UI::Theme::color(2, 132, 199) : UI::Theme::color(15, 23, 42, 200));
@@ -106,6 +120,13 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
             p.setFont(makeNodeFont(6.5f, QFont::Bold));
             p.setPen(UI::Theme::color(203, 213, 225));
             p.drawText(bBadge, Qt::AlignCenter, UI::I18n::text(QString::number(cardIdx + 1)));
+            }
+            if(node.isGenerating()){
+                p.save();p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(9,17,29,170));p.drawRoundedRect(cardRect.adjusted(1,1,-1,-1),4,4);
+                const auto center=cardRect.center();const qreal radius=std::min(18.,std::min(cardRect.width(),cardRect.height())*.15);
+                p.setBrush(Qt::NoBrush);p.setPen(QPen(UI::Theme::primary(),3,Qt::SolidLine,Qt::RoundCap));
+                p.drawArc(QRectF(center.x()-radius,center.y()-radius,radius*2,radius*2),-int(QDateTime::currentMSecsSinceEpoch()%1200)*360*16/1200,250*16);p.restore();
+            }
             const auto frameState =
                 QString::fromStdString(node.getProperty("frame_status_" + std::to_string(cardIdx), ""));
             if (!frameState.isEmpty()) {

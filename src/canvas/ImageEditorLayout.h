@@ -8,10 +8,12 @@ struct ImageEditorLayout {
     float leftX=20,leftW,rightX,rightW,contentY,contentH;
     float batchY,sequenceY,sequenceH,promptBarY,promptBarH,promptY,controlsY;
     bool sourceBankB=false;
+    bool sequenceEnabled=false;
     inline static const QStringList quickRatios={"1:1","16:9","9:16","4:3"};
     inline static const QStringList quickResolutions={"512px","1K","2K","4K"};
     explicit ImageEditorLayout(const NodeEntity& node) {
         sourceBankB=node.getProperty("editor_source_bank","A")=="B";
+        sequenceEnabled=node.isSequenceMode();
         leftW=std::clamp(node.getBounds().width*.36f,300.f,560.f);rightX=leftX+leftW+16;rightW=node.getBounds().width-rightX-24;
         contentY=node.getHeaderHeight()+12;contentH=node.getBounds().height-contentY-40;
         sequenceH=120;
@@ -25,7 +27,7 @@ struct ImageEditorLayout {
     QRectF model() const {return {rightX,controlsY,rightW,52};}
     QRectF ratioPanel() const {return {rightX,controlsY+60,(rightW-10)/2,88};}
     QRectF resolutionPanel() const {return {rightX+(rightW+10)/2,controlsY+60,(rightW-10)/2,88};}
-    QRectF option(int index) const {return {rightX+index*(rightW+8)/3,controlsY+156,(rightW-16)/3,48};}
+    QRectF option(int index) const {if(index==1)return {};return {rightX+(index==2?(rightW+8)/2:0),controlsY+156,(rightW-8)/2,48};}
     QRectF run() const {return {rightX,controlsY+212,rightW-54,40};}
     QRectF clear() const {return {rightX+rightW-44,controlsY+212,44,40};}
     QRectF quick(bool resolution,int index) const {
@@ -45,13 +47,13 @@ struct ImageEditorLayout {
     QRectF clearOutputs()const{return {rightX+rightW-30,contentY,30,26};}
     QRectF inputCard(int cell)const{return galleryCard(false,cell);}
     QRectF outputViewport()const{return {rightX,contentY+66,rightW,std::max(64.f,controlsY-contentY-72)};}
-    QRectF outputCard(int cell)const{return galleryCard(true,cell);}
+    QRectF outputCard(int cell)const{return !sequenceEnabled?(cell==0?outputViewport().adjusted(6,6,-6,-6):QRectF()):galleryCard(true,cell);}
     static constexpr float galleryGap(){return 6.f;}
     QRectF galleryRect(bool output)const{return (output?outputViewport():inputViewport()).adjusted(6,6,-20,-6);}
     QRectF scrollTrack(bool output)const{const auto r=output?outputViewport():inputViewport();return {r.right()-13,r.top()+6,8,r.height()-12};}
-    int galleryColumns(bool output)const{const auto r=galleryRect(output);return std::clamp(int((r.width()+galleryGap())/((output?112.f:96.f)+galleryGap())),1,12);}
+    int galleryColumns(bool output)const{if(output&&!sequenceEnabled)return 1;const auto r=galleryRect(output);return std::clamp(int((r.width()+galleryGap())/((output?112.f:96.f)+galleryGap())),1,12);}
     float galleryCardSize(bool output)const{const auto r=galleryRect(output);const int cols=galleryColumns(output);return std::max(24.f,std::min(float((r.width()-(cols-1)*galleryGap())/cols),float(r.height())));}
-    int galleryRows(bool output)const{return std::clamp(int((galleryRect(output).height()+galleryGap())/(galleryCardSize(output)+galleryGap())),1,64);}
+    int galleryRows(bool output)const{if(output&&!sequenceEnabled)return 1;return std::clamp(int((galleryRect(output).height()+galleryGap())/(galleryCardSize(output)+galleryGap())),1,64);}
     int galleryCapacity(bool output)const{return std::min(64,galleryRows(output)*galleryColumns(output));}
     QRectF galleryCard(bool output,int cell)const {
         const auto r=galleryRect(output);const int cols=galleryColumns(output);const float edge=galleryCardSize(output),pitch=edge+galleryGap();

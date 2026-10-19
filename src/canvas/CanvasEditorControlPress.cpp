@@ -137,6 +137,8 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
         } else if (!hitNode->isGenerating()) {
             if (control == 31) {
                 hitNode->setSequenceMode(!hitNode->isSequenceMode());
+                hitNode->setProperty("editor_output_page","0");
+                hitNode->setEditorSelectedOutputIndex(0);m_readerProjectionDirty=true;
                 Rendering::ToggleAnimationManager::instance().animate(
                     hitNode->getId(), 31, hitNode->isSequenceMode(), [this, id = hitNode->getId()] {
                         m_imageRenderer->getNodeUiRenderer().invalidateNode(id);

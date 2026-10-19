@@ -118,6 +118,11 @@ inline PortValue snapshot(const Canvas::CanvasScene &scene, Canvas::EntityId id,
         return value(state);
     }
     const auto *socket = node->findPort(port);
+    if(node->getKind()==Canvas::NodeKind::ImageEditor&&port=="out_image"&&!node->isSequenceMode()){
+        const auto& outputs=node->getEditorOutputImages();
+        const auto path=!outputs.empty()&&!outputs.front().empty()?outputs.front():node->getOutputImagePath();
+        return PortValue::images(path.empty()?QStringList{}:QStringList{QString::fromStdString(path)});
+    }
     if (port == "out_image" && node->findPort("out_images")) {
         const auto &path =
             node->getOutputImagePath().empty() ? node->getImagePathA() : node->getOutputImagePath();
