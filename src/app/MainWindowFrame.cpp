@@ -45,6 +45,7 @@
 #include <QAbstractSpinBox>
 #include <QComboBox>
 #include <QLineEdit>
+#include <QWindow>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -271,14 +272,46 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
     auto *target = qobject_cast<QWidget *>(watched);
     if (!target || target->window() != this)
         return QMainWindow::eventFilter(watched, event);
-    if(event->type()==QEvent::MouseButtonDblClick&&m_appHeader&&(target==m_appHeader||m_appHeader->isAncestorOf(target))){
+    if(event->type()==QEvent::ShortcutOverride||event->type()==QEvent::KeyPress){
+        auto* key=static_cast<QKeyEvent*>(event);
+        const auto virtualKey=key->nativeVirtualKey();
+        QKeyEvent normalized(key->type(),virtualKey>=0x41&&virtualKey<=0x5a?int(Qt::Key_A+virtualKey-0x41):key->key(),key->modifiers());
+        auto& registry=UI::ShortcutRegistry::instance();
+        for(const auto* command:{"app.history_panel","app.task_panel"}){
+            if(registry.matches(command,key)||registry.matches(command,&normalized)){
+                key->accept();
+                if(event->type()==QEvent::KeyPress&&!key->isAutoRepeat())toggleGenerationPanel(qstrcmp(command,"app.history_panel")==0);
+                return true;
+            }
+        }
+    }
+    const bool header=m_appHeader&&(target==m_appHeader||m_appHeader->isAncestorOf(target));
+    if(header&&(event->type()==QEvent::MouseButtonPress||event->type()==QEvent::MouseButtonDblClick||event->type()==QEvent::MouseButtonRelease||event->type()==QEvent::MouseMove)){
         auto* mouse=static_cast<QMouseEvent*>(event);
         bool control=false;
         for(auto* widget=target;widget&&widget!=m_appHeader;widget=widget->parentWidget())
             if(qobject_cast<QAbstractButton*>(widget)||qobject_cast<QLineEdit*>(widget)||qobject_cast<QAbstractSpinBox*>(widget)||qobject_cast<QComboBox*>(widget)){control=true;break;}
-        if(mouse->button()==Qt::LeftButton&&!control){
-            if(isMaximized()||isFullScreen())showNormal();else showMaximized();
-            mouse->accept();return true;
+        if(auto* menu=qobject_cast<QMenuBar*>(target);menu&&menu->actionAt(mouse->position().toPoint()))control=true;
+        if(!control){
+            if(event->type()==QEvent::MouseButtonDblClick&&mouse->button()==Qt::LeftButton){
+                setProperty("headerDragPending",false);
+                if(isMaximized()||isFullScreen())showNormal();else showMaximized();
+                mouse->accept();return true;
+            }
+            if(event->type()==QEvent::MouseButtonPress&&mouse->button()==Qt::LeftButton){
+                setProperty("headerDragPending",true);setProperty("headerDragStart",mouse->globalPosition().toPoint());
+                mouse->accept();return true;
+            }
+            if(event->type()==QEvent::MouseMove&&property("headerDragPending").toBool()&&(mouse->buttons()&Qt::LeftButton)){
+                if((mouse->globalPosition().toPoint()-property("headerDragStart").toPoint()).manhattanLength()>=QApplication::startDragDistance()){
+                    setProperty("headerDragPending",false);
+                    if(windowHandle())windowHandle()->startSystemMove();
+                }
+                mouse->accept();return true;
+            }
+            if(event->type()==QEvent::MouseButtonRelease&&mouse->button()==Qt::LeftButton){
+                setProperty("headerDragPending",false);mouse->accept();return true;
+            }
         }
     }
     if (!isMaximized() && !isFullScreen()) {

@@ -401,8 +401,10 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     auto* catBtn = createActionBtn(IconType::Lines, "Open Catalog", "Show / hide the node catalog", "Ctrl+Space");
     m_catalogButton=catBtn;catBtn->setObjectName("catalogToggle");catBtn->setCheckable(true);
     ShortcutRegistry::instance().bindWidget(catBtn,"app.catalog");
-    auto* histBtn = createActionBtn(IconType::Clock, "Generation History", "Open previous prompt and image generations", "H");
-    auto* queueBtn = createActionBtn(IconType::ArchiveBox, "Task Queue", "Open active and pending generation tasks", "Q");
+    auto* histBtn = createActionBtn(IconType::Clock, "Generation History", "Open previous prompt and image generations", "Ctrl+H");
+    auto* queueBtn = createActionBtn(IconType::ArchiveBox, "Task Queue", "Open active and pending generation tasks", "Ctrl+T");
+    ShortcutRegistry::instance().bindWidget(histBtn,"app.history_panel");
+    ShortcutRegistry::instance().bindWidget(queueBtn,"app.task_panel");
     connect(searchBtn, &QPushButton::clicked, this, &BottomNodeDock::openSearchRequested);
     connect(catBtn, &QPushButton::clicked, this, &BottomNodeDock::openCatalogRequested);
     connect(histBtn, &QPushButton::clicked, this, &BottomNodeDock::openHistoryRequested);
