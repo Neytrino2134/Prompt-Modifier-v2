@@ -1,5 +1,6 @@
 #include "CanvasWidgetSupport.h"
 #include "ImageInputLayout.h"
+#include "ImageInputOutputSelection.h"
 #include "ImageInputSources.h"
 #include "services/DataReaderPayload.h"
 #include "services/ImageDrop.h"
@@ -364,6 +365,11 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
         auto paths = n->getImageInputMode() == 0 ? n->getBatchFiles() : n->getGeneratedSlicePaths();
         int i = l.resultIndex(l.resultOffset + c - L::ResultBase);
         if (i >= 0 && i < int(paths.size())) {
+            if(l.resultCheckbox(c-L::ResultBase).contains(pt)){
+                Canvas::ImageInputOutputSelection::toggle(*n,paths[i]);
+                m_readerProjectionDirty=true;syncAllEditorNodes();
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(n->getId());update();return true;
+            }
             n->setProperty("input_drag_path", paths[i]);
             n->setProperty("input_drag_bank","result");
             m_dragImageCandidateNodeId = n->getId();

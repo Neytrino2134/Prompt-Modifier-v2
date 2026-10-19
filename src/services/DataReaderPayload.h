@@ -3,6 +3,7 @@
 #include "core/text/DataReaderNodeState.h"
 #include "canvas/CanvasScene.h"
 #include "MediaFiles.h"
+#include "canvas/ImageInputOutputSelection.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <set>
@@ -140,6 +141,8 @@ inline PortValue snapshot(const Canvas::CanvasScene &scene, Canvas::EntityId id,
             !node->getImagePathA().empty())
             paths << QString::fromStdString(node->getImagePathA());
     }
+    if(node->getKind()==Canvas::NodeKind::ImageInput&&node->getImageInputMode()!=0)
+        paths.erase(std::remove_if(paths.begin(),paths.end(),[&](const QString& path){return !Canvas::ImageInputOutputSelection::enabled(*node,path.toStdString());}),paths.end());
     if (socket && socket->dataType == Canvas::PortDataType::Any && !paths.isEmpty() &&
         !node->getContentText().empty()) {
         State state;

@@ -1,3 +1,4 @@
+#include "canvas/ImageInputOutputSelection.h"
 #include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "app/VectorIcons.h"
@@ -125,9 +126,14 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
         }
         for (int i = 0; i < l.visibleResults() && resultPage + i < l.resultCount; ++i) {
             const int index=l.resultIndex(resultPage+i);
-            if(index>=0 && index<int(results.size()))
+            if(index>=0 && index<int(results.size())){
                 thumbnail(l.resultImageThumb(i), results[index], index, false,
                           Canvas::ImageInputLayout::ResultBase + i);
+                const bool checked=Canvas::ImageInputOutputSelection::enabled(n,results[index]);
+                const auto check=l.resultCheckbox(i);
+                p.setPen(QPen(UI::Theme::color(160,196,218),1));p.setBrush(checked?UI::Theme::primary():UI::Theme::color(15,23,37));p.drawRoundedRect(check,3,3);
+                if(checked){p.setPen(QPen(UI::Theme::color(245,252,255),1.8,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));QPainterPath tick;tick.moveTo(check.left()+3,check.top()+8);tick.lineTo(check.left()+6.5,check.top()+11.5);tick.lineTo(check.right()-3,check.top()+4);p.drawPath(tick);}
+            }
         }
         if (results.empty()) {
             p.setPen(UI::Theme::color(120, 146, 169));

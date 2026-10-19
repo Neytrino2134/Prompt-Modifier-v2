@@ -1,4 +1,5 @@
 #include "GraphExecutionEngine.h"
+#include "canvas/ImageInputOutputSelection.h"
 #include "ModelCatalog.h"
 #include "GeminiClient.h"
 #include "AudioService.h"
@@ -79,6 +80,7 @@ void GraphExecutionEngine::executeImageInput(NodeExecutionContext &context) {
                     origin->setProperty("input_prepared_revision",revision);
                     origin->setProperty("input_prepared_mode",std::to_string(preparedMode));
                     origin->setProperty("input_result_groups",QJsonDocument(prepared.groups).toJson(QJsonDocument::Compact).toStdString());
+                    if(preparedMode!=0)paths.erase(std::remove_if(paths.begin(),paths.end(),[&](const QString& path){return !Canvas::ImageInputOutputSelection::enabled(*origin,path.toStdString());}),paths.end());
                     guard->m_nodeOutputs[nodeId] = PortValue::images(paths);
                     emit guard->stepCompleted(title, true);
                     guard->processNextNode(scene, index + 1, onComplete);
