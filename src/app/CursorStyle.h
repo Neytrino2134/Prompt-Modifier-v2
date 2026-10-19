@@ -7,9 +7,10 @@
 #include <QSettings>
 #include <QSvgRenderer>
 #include <QWidget>
+#include <QTimer>
 
 namespace UI {
-// Keep Qt's semantic cursor choices so returning to System restores every role.
+// Leave widget cursor roles untouched; one override avoids native cursor flashes.
 class CursorStyle final:public QObject {
 public:
     static CursorStyle& instance(){static auto* value=new CursorStyle;return *value;}
@@ -18,26 +19,16 @@ public:
         QSettings("PromptModifier2","PromptModifierApp").setValue("interface/cursor_style",enabled?"rounded_gradient":"system");
         if(m_rounded==enabled)return;
         m_rounded=enabled;
-        const auto widgets=QApplication::allWidgets();
-        if(enabled)for(auto* widget:widgets)remember(widget);
-        m_applying=true;
-        for(auto* widget:widgets){
-            if(enabled)apply(widget);
-            else if(m_original.contains(widget))widget->setCursor(m_original.value(widget));
-        }
-        m_applying=false;
+        if(enabled)scheduleUpdate();else release();
     }
 protected:
     bool eventFilter(QObject* object,QEvent* event)override{
-        auto* widget=qobject_cast<QWidget*>(object);
-        if(!widget||m_applying)return false;
-        if(event->type()==QEvent::CursorChange){
-            remember(widget);
-            if(widget->cursor().shape()!=Qt::BitmapCursor)m_original[widget]=widget->cursor();
-            if(m_rounded){remember(widget);m_applying=true;apply(widget);m_applying=false;}
-        }else if(m_rounded&&(event->type()==QEvent::Enter||event->type()==QEvent::Show)){
-            remember(widget);m_applying=true;apply(widget);m_applying=false;
-        }
+        if(event->type()==QEvent::ApplicationDeactivate){release();return false;}
+        if(!m_rounded)return false;
+        if(event->type()==QEvent::ApplicationActivate||
+           (qobject_cast<QWidget*>(object)&&(event->type()==QEvent::MouseMove||event->type()==QEvent::Enter||
+            event->type()==QEvent::Leave||event->type()==QEvent::CursorChange||event->type()==QEvent::Show||event->type()==QEvent::Hide)))
+            scheduleUpdate();
         return false;
     }
 private:
@@ -45,16 +36,22 @@ private:
         qApp->installEventFilter(this);
         m_rounded=QSettings("PromptModifier2","PromptModifierApp").value("interface/cursor_style","system")=="rounded_gradient";
     }
-    void remember(QWidget* widget){
-        if(m_original.contains(widget))return;
-        auto cursor=widget->cursor();
-        if(cursor.shape()==Qt::BitmapCursor)for(auto* parent=widget->parentWidget();parent;parent=parent->parentWidget())
-            if(m_original.contains(parent)){cursor=m_original.value(parent);break;}
-        m_original.insert(widget,cursor);
-        connect(widget,&QObject::destroyed,this,[this,widget]{m_original.remove(widget);});
+    void release(){
+        if(m_override){m_override=false;QApplication::restoreOverrideCursor();}
+        m_currentKey.clear();
+    }
+    void scheduleUpdate(){
+        if(m_pending)return;
+        m_pending=true;
+        QTimer::singleShot(0,this,[this]{
+            m_pending=false;
+            auto* widget=QApplication::widgetAt(QCursor::pos());
+            if(!m_rounded||!widget||QApplication::applicationState()!=Qt::ApplicationActive){release();return;}
+            apply(widget);
+        });
     }
     void apply(QWidget* widget){
-        const auto original=m_original.value(widget);
+        const auto original=widget->cursor();
         const char* name=nullptr;QPoint hotspot(14,14);
         switch(original.shape()){
         case Qt::ArrowCursor:name="default";hotspot={4,3};break;
@@ -70,7 +67,7 @@ private:
         case Qt::SizeBDiagCursor:name="neswResize";break;
         case Qt::ForbiddenCursor:name="notAllowed";break;
         case Qt::WaitCursor:case Qt::BusyCursor:name="wait";break;
-        default:return;
+        default:release();return;
         }
         const qreal dpr=widget->devicePixelRatioF();
         const auto key=QString::fromLatin1(name)+QString::number(dpr);
@@ -81,10 +78,13 @@ private:
             {QPainter painter(&image);painter.setRenderHint(QPainter::Antialiasing);renderer.render(&painter,QRectF(0,0,28,28));}
             m_cache.insert(key,QCursor(image,hotspot.x(),hotspot.y()));
         }
-        widget->setCursor(m_cache.value(key));
+        if(m_override&&m_currentKey==key)return;
+        if(m_override)QApplication::changeOverrideCursor(m_cache.value(key));
+        else {QApplication::setOverrideCursor(m_cache.value(key));m_override=true;}
+        m_currentKey=key;
     }
-    bool m_rounded{false},m_applying{false};
-    QHash<QWidget*,QCursor> m_original;
+    bool m_rounded{false},m_override{false},m_pending{false};
+    QString m_currentKey;
     QHash<QString,QCursor> m_cache;
 };
 }
