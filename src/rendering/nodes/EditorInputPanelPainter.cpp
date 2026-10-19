@@ -61,6 +61,16 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
         totalImages = 1;
     }
 
+    auto paintAddCard=[&](const QRectF& rect){
+        const auto center=rect.center();
+        const qreal half=std::min(10.,rect.width()*.12);
+        p.save();p.setPen(QPen(UI::Theme::primary(),2.6,Qt::SolidLine,Qt::RoundCap));
+        p.drawLine(center-QPointF(half,0),center+QPointF(half,0));
+        p.drawLine(center-QPointF(0,half),center+QPointF(0,half));
+        p.setFont(makeNodeFont(7.f));p.setPen(UI::Theme::color(149,184,207));
+        p.drawText(QRectF(rect.left()+8,center.y()+16,rect.width()-16,std::max(18.,rect.height()/2-20)),Qt::AlignHCenter|Qt::AlignTop|Qt::TextWordWrap,UI::I18n::text("Drop or Click"));
+        p.restore();
+    };
     if (totalImages == 0) {
         float sx = float(layout.inputCard(0).x());
         float sy = inGridY;
@@ -70,13 +80,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
         p.setBrush(UI::Theme::color(15, 23, 42, 100));
         p.drawRoundedRect(slotRect, 4.0, 4.0);
 
-        p.setFont(makeNodeFont(12.0f, QFont::DemiBold));
-        p.setPen(UI::Theme::color(100, 116, 139));
-        p.drawText(QRectF(sx, sy + 6.0f, slotW, slotH * 0.45f), Qt::AlignCenter, UI::I18n::text("+"));
-
-        p.setFont(makeNodeFont(6.5f));
-        p.setPen(UI::Theme::color(100, 116, 139));
-        p.drawText(QRectF(sx, sy + slotH * 0.45f, slotW, slotH * 0.45f), Qt::AlignCenter, UI::I18n::text("Drop or Click"));
+        paintAddCard(slotRect);
     } else {
         // Scrolling advances one row in the responsive grid.
         for (int r = 0; r < inRows; ++r) {
@@ -95,13 +99,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
                     p.setBrush(UI::Theme::color(15, 23, 42, 100));
                     p.drawRoundedRect(slotRect, 4.0, 4.0);
 
-                    p.setFont(makeNodeFont(12.0f, QFont::DemiBold));
-                    p.setPen(UI::Theme::color(100, 116, 139));
-                    p.drawText(QRectF(sx, sy + 6.0f, slotW, slotH * 0.45f), Qt::AlignCenter, UI::I18n::text("+"));
-
-                    p.setFont(makeNodeFont(6.5f));
-                    p.setPen(UI::Theme::color(100, 116, 139));
-                    p.drawText(QRectF(sx, sy + slotH * 0.45f, slotW, slotH * 0.45f), Qt::AlignCenter, UI::I18n::text("Drop or Click"));
+                    paintAddCard(slotRect);
                     continue;
                 }
 

@@ -62,6 +62,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
                                          : (hasOutImg ? UI::Theme::color(51, 65, 85) : UI::Theme::color(38, 48, 65)),
                           isCardSelected ? 1.5 : 1.0));
             p.setBrush(UI::Theme::color(15, 21, 32));
+            if(!node.isSequenceMode())p.setPen(Qt::NoPen);
             p.drawRoundedRect(cardRect, 5.0, 5.0);
 
             if (hasOutImg || sourcePreview) {
@@ -90,11 +91,11 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
                     p.save();p.translate(center+QPointF(0,-18));
                     const qreal scale=std::min({cardRect.width()/100.,cardRect.height()/100.,1.2});p.scale(scale,scale);
                     const QRectF picture(-25,-20,50,42);
-                    p.setPen(QPen(UI::Theme::color(195,228,246),3,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);p.drawRoundedRect(picture,3,3);
+                    p.setPen(QPen(UI::Theme::primary(),3,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);p.drawRoundedRect(picture,3,3);
                     p.setPen(Qt::NoPen);p.setBrush(UI::Theme::primary());p.drawEllipse(QPointF(11.5,-7.4),5,5);
                     QPainterPath mountains;mountains.moveTo(-23,20);mountains.lineTo(-23,14);mountains.lineTo(-10,0);mountains.lineTo(3,12);mountains.lineTo(9,7);mountains.lineTo(23,19);mountains.lineTo(23,20);mountains.closeSubpath();p.drawPath(mountains);p.restore();
-                    p.setFont(makeNodeFont(9.f));p.setPen(UI::Theme::color(148,180,204));
-                    p.drawText(QRectF(cardRect.left()+8,center.y()+22,cardRect.width()-16,42),Qt::AlignHCenter|Qt::AlignTop|Qt::TextWordWrap,QString::fromUtf8("Изображение появится здесь"));
+                    p.setFont(makeNodeFont(12.f,QFont::DemiBold));p.setPen(UI::Theme::color(220,235,248));
+                    p.drawText(QRectF(cardRect.left()+16,center.y()+26,cardRect.width()-32,64),Qt::AlignHCenter|Qt::AlignTop|Qt::TextWordWrap,QString::fromUtf8("Изображение появится здесь"));
                 }
             }
 
