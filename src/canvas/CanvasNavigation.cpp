@@ -125,22 +125,17 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
             const double pending = property("inputWheelPending").toDouble() + movement;
             const int steps = int(pending);
             setProperty("inputWheelPending", pending - steps);
-            if (preview) {
+            if (preview || sources) {
                 const int count = int(inputNode->getBatchFiles().size());
                 if (steps && count > 1)
-                    navigateImageInput(inputNode, steps % count);
+                    navigateImageInput(inputNode, -(steps % count));
                 event->accept();
                 return;
             }
-            const auto key = sources ? "input_page" : "input_result_page";
-            int count = sources ? int(inputNode->getBatchFiles().size())
-                                : int(inputNode->getGeneratedSlicePaths().size());
-            if (sources && count == 0 && !inputNode->getImagePathA().empty())
-                count = 1;
-            const int current = sources ? layout.sourceOffset : layout.resultOffset;
-            const int next = std::clamp(current + steps * layout.columns(!sources), 0, layout.maxOffset(!sources));
+            const int current = layout.resultOffset;
+            const int next = std::clamp(current + steps * layout.columns(true), 0, layout.maxOffset(true));
             if (next != current) {
-                inputNode->setProperty(key, std::to_string(next));
+                inputNode->setProperty("input_result_page", std::to_string(next));
                 inputNode->markDirty();
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(inputNode->getId());
                 update();
