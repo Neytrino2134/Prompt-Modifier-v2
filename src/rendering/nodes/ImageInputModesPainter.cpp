@@ -1,4 +1,5 @@
 #include "app/ThemePalette.h"
+#include "app/Localization.h"
 #include "ImageInputPaintSupport.h"
 #include <QPainterPath>
 namespace Rendering::Nodes {
@@ -9,11 +10,16 @@ void paintImageInputModes(const ImageInputPaintContext &s) {
         bool active = s.curMode == i;
         s.button(r, "", i, active);
         p.save();
-        p.setRenderHint(QPainter::Antialiasing);p.translate(r.center());
-        const qreal scale=std::min(r.width()-24.,74.)/64.;p.scale(scale,scale);
+        p.setRenderHint(QPainter::Antialiasing);p.translate(r.center()+QPointF(0,-12));
+        const qreal scale=std::min(r.width()-30.,58.)/64.;p.scale(scale,scale);
         const auto ink=UI::Theme::color(active?QColor(235,249,255):QColor(195,228,246));
         const auto accent=UI::Theme::primary();
         auto stroke=[&](QColor color,qreal width=3.){p.setPen(QPen(color,width,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);};
+        auto frame=[&](QRectF box,QColor color,std::initializer_list<QRectF> foreground){
+            QPainterPath visible;visible.addRect(QRectF(-64,-64,128,128));
+            for(const auto& front:foreground){QPainterPath cover;cover.addRoundedRect(front.adjusted(-1.5,-1.5,1.5,1.5),4.5,4.5);visible=visible.subtracted(cover);}
+            p.save();p.setClipPath(visible,Qt::IntersectClip);stroke(color);p.drawRoundedRect(box,3,3);p.restore();
+        };
         auto photo=[&](QRectF box){
             QPainterPath clip;clip.addRoundedRect(box,3,3);p.save();p.setClipPath(clip);
             p.setPen(Qt::NoPen);p.setBrush(accent);
@@ -32,7 +38,7 @@ void paintImageInputModes(const ImageInputPaintContext &s) {
             stroke(ink,3.4);QPainterPath crop;crop.moveTo(-16,-25);crop.lineTo(-16,16);crop.lineTo(25,16);
             crop.moveTo(-25,-16);crop.lineTo(16,-16);crop.lineTo(16,25);p.drawPath(crop);
         } else if (i == 2) {
-            stroke(accent.darker(135));p.drawRoundedRect(QRectF(-13,-23,39,36),2,2);
+            frame({-13,-23,39,36},accent.darker(135),{{-25,-9,38,34}});
             photo({-25,-9,38,34});
         } else if (i == 3) {
             for(int row=0;row<2;++row)for(int col=0;col<2;++col){
@@ -40,13 +46,17 @@ void paintImageInputModes(const ImageInputPaintContext &s) {
                 p.setPen(QPen(ink,1.5));p.setBrush(fill);p.drawRoundedRect(QRectF(-23+col*25,-23+row*25,21,21),2.5,2.5);
             }
         } else if (i == 4) {
-            stroke(accent.darker(120));p.drawRoundedRect(QRectF(-24,-24,35,37),3,3);
-            stroke(accent.lighter(130));p.drawRoundedRect(QRectF(-17,-16,35,37),3,3);
+            frame({-24,-24,35,37},accent.darker(120),{{-17,-16,35,37},{-10,-8,35,34}});
+            frame({-17,-16,35,37},accent.lighter(130),{{-10,-8,35,34}});
             photo({-10,-8,35,34});
         } else {
             photo(box);
         }
         p.restore();
+        const char* labels[]={"Original","Crop","Multiple Frames","Grid","Batch Processing"};
+        p.setFont(makeNodeFont(7.f,QFont::DemiBold));
+        p.setPen(UI::Theme::color(active?QColor(235,249,255):QColor(170,199,220)));
+        p.drawText(QRectF(r.left()+5,r.bottom()-35,r.width()-10,30),Qt::AlignCenter|Qt::TextWordWrap,UI::I18n::text(labels[i]));
     }
 }
 } // namespace Rendering::Nodes
