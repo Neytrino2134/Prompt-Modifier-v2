@@ -91,8 +91,10 @@ void NodeEntity::updatePortLayout() {
     }
 
     if(m_kind==NodeKind::ImageViewer) {
-        const float center=headerHeight+(m_bounds.height-headerHeight)*.5f;
-        for(auto& port:m_outputPorts)port.localPos={right,center+(m_outputPorts.size()>1?(port.dataType==PortDataType::Image?-18.f:18.f):0.f)};
+        size_t index=0;
+        for(const bool image:{true,false})for(auto& port:m_outputPorts)
+            if((port.dataType==PortDataType::Image)==image)
+                port.localPos={right,m_bounds.height*float(++index)/float(m_outputPorts.size()+1)};
         return;
     }
     if(m_kind==NodeKind::ImageOutput) {

@@ -32,9 +32,11 @@ void paintImageViewer(const NodePaintContext& context) {
         p.setBrush(UI::Theme::color(40,76,96));p.drawRoundedRect(node.getHoveredEditorControl()==9101?layout.copy:layout.toggle,4,4);
     }
     p.setPen(UI::Theme::color(180,205,230));
-    p.save();p.translate(layout.copy.center());p.scale(1.8,1.8);
+    p.save();p.translate(layout.copy.center());p.scale(1.35,1.35);
     drawHeaderIcon(p,0,0,5,UI::Theme::color(180,205,230));p.restore();
-    p.drawText(layout.toggle,Qt::AlignCenter,layout.collapsed?QString::fromUtf8("▴"):QString::fromUtf8("▾"));
+    p.save();p.translate(layout.toggle.center());p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(180,205,230));
+    QPolygonF arrow;arrow<<QPointF(-5.5,layout.collapsed?3.5:-3.5)<<QPointF(0,layout.collapsed?-3.5:3.5)<<QPointF(5.5,layout.collapsed?3.5:-3.5);
+    p.drawPolygon(arrow);p.restore();
     if(layout.details.height()>80){
         p.save();p.setClipRect(layout.details.adjusted(1,1,-1,-1));
         p.drawText(layout.parameters,Qt::AlignLeft|Qt::AlignVCenter,p.fontMetrics().elidedText(parameters.isEmpty()?UI::I18n::text("No generation metadata"):parameters.join(" · "),Qt::ElideRight,int(layout.parameters.width())));
