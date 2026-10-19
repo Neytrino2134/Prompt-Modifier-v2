@@ -109,9 +109,47 @@ void paintImageViewer(const NodePaintContext& context) {
             }
         }
     } else {
-        p.setFont(makeNodeFont(9.0f));
+        const float scale=std::clamp(node.getBounds().width/600.f,.85f,1.15f);
+        // Dashed border placeholder container matching mockup
+        const bool hovered=node.getHoveredEditorControl()==9103;
+        p.setPen(QPen(hovered?UI::Theme::primary():UI::Theme::color(51, 65, 85), hovered?2.:1.5, Qt::DashLine));
+        p.setBrush(UI::Theme::color(15, 23, 42, 140));
+        p.drawRoundedRect(dropZone, 8.0, 8.0);
+
+        // Center Icon & Text
+        QPointF dzCenter = dropZone.center();
+        float phIconY = dzCenter.y() - 36.0f * scale;
+
+        // Image icon placeholder
+        p.setPen(QPen(UI::Theme::color(100, 116, 139), 1.8));
+        p.setBrush(Qt::NoBrush);
+        QRectF phBox(dzCenter.x() - 18, phIconY - 14, 36, 28);
+        p.drawRoundedRect(phBox, 3.0, 3.0);
+        p.drawEllipse(QPointF(phBox.left() + 10, phBox.top() + 8), 3, 3);
+        QPainterPath phMtn;
+        phMtn.moveTo(phBox.left() + 4, phBox.bottom() - 4);
+        phMtn.lineTo(phBox.left() + 16, phBox.top() + 12);
+        phMtn.lineTo(phBox.left() + 24, phBox.top() + 18);
+        phMtn.lineTo(phBox.left() + 32, phBox.bottom() - 4);
+        p.drawPath(phMtn);
+
+        p.setFont(makeNodeFont(9.0f * scale, QFont::DemiBold));
+        p.setPen(UI::Theme::color(226, 232, 240));
+        p.drawText(
+            QRectF(dropZone.left(), phIconY + 18.0f * scale, dropZone.width(), 20.0f * scale),
+            Qt::AlignCenter, UI::I18n::text("Drop image here"));
+
+        p.setFont(makeNodeFont(7.5f * scale, QFont::Normal));
         p.setPen(UI::Theme::color(148, 163, 184));
-        p.drawText(dropZone, Qt::AlignCenter, UI::I18n::text("🖼️ Drop image or click to browse"));
+        p.drawText(
+            QRectF(dropZone.left(), phIconY + 36.0f * scale, dropZone.width(), 16.0f * scale),
+            Qt::AlignCenter, UI::I18n::text("or click to browse"));
+
+        // Subtitle formats
+        p.setFont(makeNodeFont(6.8f * scale, QFont::Normal));
+        p.setPen(UI::Theme::color(100, 116, 139));
+        p.drawText(QRectF(dropZone.left(), phIconY + 62.0f * scale, dropZone.width(), 16.0f),
+                   Qt::AlignCenter, UI::I18n::text("Drop files or paste an image"));
     }
 }
 
