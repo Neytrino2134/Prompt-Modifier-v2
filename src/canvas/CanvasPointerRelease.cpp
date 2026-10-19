@@ -129,6 +129,7 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
             scheduleImageInputPreview(input);
         m_draggingCropNodeId = 0;
         m_draggingCropHandle = -1;
+        setProperty("inputNewFramePending",false);
     }
 
     if (m_isPanning) {

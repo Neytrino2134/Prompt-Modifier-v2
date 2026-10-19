@@ -99,6 +99,11 @@ bool CanvasWidget::updateNodeResizeCropGesture(QMouseEvent *event, const Canvas:
             if (m_draggingCropHandle == 9) { // Rubber-band a new frame in any drag direction.
                 if (node->getImageInputMode() != 2)
                     return true;
+                if(property("inputNewFramePending").toBool()){
+                    const float distance=std::hypot(worldPos.x-m_cropDragStartWorldPos.x,worldPos.y-m_cropDragStartWorldPos.y)*m_camera.getZoom();
+                    if(distance<QApplication::startDragDistance())return true;
+                    node->addFrame(m_cropInitialBounds);setProperty("inputNewFramePending",false);
+                }
                 auto bandFrames = node->getFrameItems();
                 const int bandIndex = node->getSelectedFrameIndex();
                 if (bandIndex < 0 || bandIndex >= int(bandFrames.size()))

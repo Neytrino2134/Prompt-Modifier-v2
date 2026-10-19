@@ -105,6 +105,16 @@ struct ImageInputPreviewGeometry {
         if (layout.effectiveMode == 2) {
             const auto frames = node.getFrames();
             const auto selected = node.getSelectedFrameIndex();
+            // Borders take precedence over overlapping interiors, then the topmost frame.
+            for(int i=int(frames.size())-1;i>=0;--i){
+                const int handle=frameHandle(frames[i],point);
+                if(handle>=0&&handle<8)return {handle,i,frames[i]};
+            }
+            for(int i=int(frames.size())-1;i>=0;--i)
+                if(viewRect(frames[i]).contains(point)){
+                    if(i!=selected)return {8,i,frames[i]};
+                    break;
+                }
             if (selected >= 0 && selected < int(frames.size())) {
                 const auto items=node.getFrameItems();const auto& frame=items[selected];
                 const auto view=viewRect(frame.rect);

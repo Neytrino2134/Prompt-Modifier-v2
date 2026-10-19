@@ -269,7 +269,7 @@ struct ImageInputLayout {
         const auto rect=resultThumb(visible);
         return rect.adjusted(0,22,0,0);
     }
-    QRectF resultCheckbox(int visible) const {const auto r=resultImageThumb(visible);return {r.right()-20,r.top()+4,16,16};}
+    QRectF resultCheckbox(int visible) const {const auto r=resultImageThumb(visible);return {r.left()+4,r.top()+4,12,12};}
     QRectF scrollArrow(bool result, bool next) const {
         const auto r = result ? resultPanel() : sourcePanel();
         return {r.right() - 22, next ? r.bottom() - 24 : r.y() + 62, 16, 16};

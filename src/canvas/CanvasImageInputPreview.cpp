@@ -1,6 +1,7 @@
 #include "CanvasWidgetSupport.h"
 #include "ImageInputPreviewGeometry.h"
 #include <QImageReader>
+#include "services/PreviewImageCache.h"
 namespace UI {
 bool CanvasWidget::handleImageInputPreviewPress(const std::shared_ptr<Canvas::NodeEntity> &node, float x,
                                                 float y, QMouseEvent *event, const Canvas::Point2D &world) {
@@ -8,8 +9,8 @@ bool CanvasWidget::handleImageInputPreviewPress(const std::shared_ptr<Canvas::No
     const Canvas::ImageInputLayout layout(*node);
     if (!layout.dropZone().contains(point))
         return false;
-    QImageReader reader(QString::fromStdString(node->getImagePathA()));
-    const Canvas::ImageInputPreviewGeometry preview(*node, reader.size());
+    const auto source=Services::PreviewImageCache::instance().getOriginal(QString::fromStdString(node->getImagePathA()));
+    const Canvas::ImageInputPreviewGeometry preview(*node, source.size());
     if (!preview.image.isValid())
         return true;
     if (node->getImageInputMode() == 0) {
@@ -39,6 +40,7 @@ bool CanvasWidget::handleImageInputPreviewPress(const std::shared_ptr<Canvas::No
     if (hit.handle >= 0) {
         if (hit.frame >= 0 && node->getSelectedFrameIndex() != hit.frame) {
             node->setSelectedFrameIndex(hit.frame);
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
             update();
         }
         return start(hit.handle, hit.bounds);
@@ -47,8 +49,8 @@ bool CanvasWidget::handleImageInputPreviewPress(const std::shared_ptr<Canvas::No
         const auto nx = std::clamp((x - preview.image.x()) / preview.image.width(), 0., .95);
         const auto ny = std::clamp((y - preview.image.y()) / preview.image.height(), 0., .95);
         const QRectF frame(nx, ny, .05, .05);
-        node->addFrame(frame);
-        update();
+        setProperty("inputNewFramePending",true);
+        // Create only after an actual drag; clicking blank space never adds a frame.
         // Handle 9 marks rubber-band drawing: the seed's top-left corner is the anchor and the
         // final frame spans the anchor and the current pointer position in any drag direction.
         return start(9, frame);

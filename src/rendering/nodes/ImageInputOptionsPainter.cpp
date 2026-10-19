@@ -132,7 +132,7 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
                 const bool checked=Canvas::ImageInputOutputSelection::enabled(n,results[index]);
                 const auto check=l.resultCheckbox(i);
                 p.setPen(QPen(UI::Theme::color(160,196,218),1));p.setBrush(checked?UI::Theme::primary():UI::Theme::color(15,23,37));p.drawRoundedRect(check,3,3);
-                if(checked){p.setPen(QPen(UI::Theme::color(245,252,255),1.8,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));QPainterPath tick;tick.moveTo(check.left()+3,check.top()+8);tick.lineTo(check.left()+6.5,check.top()+11.5);tick.lineTo(check.right()-3,check.top()+4);p.drawPath(tick);}
+                if(checked){p.setPen(QPen(UI::Theme::color(245,252,255),1.4,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));QPainterPath tick;tick.moveTo(check.left()+2.5,check.top()+6);tick.lineTo(check.left()+5,check.top()+8.5);tick.lineTo(check.right()-2,check.top()+3);p.drawPath(tick);}
             }
         }
         if (results.empty()) {
