@@ -139,7 +139,7 @@ void drawHeaderIcon(QPainter& p,float cx,float cy,int iconIdx,const QColor& colo
     case 3: p.drawRoundedRect(QRectF(-3.6,-3.6,7.2,7.2),0.8,0.8);break;
     case 4: p.drawRoundedRect(QRectF(-3.7,-3.7,7.4,7.4),0.8,0.8);line(-2,0,2,0);line(0,-2,0,2);break;
     case 5: {
-        QPainterPath back;back.moveTo(-2,-2);back.lineTo(-4,-2);back.lineTo(-4,4);back.lineTo(2,4);back.lineTo(2,2);p.drawPath(back);
+        QPainterPath back;back.moveTo(-2,-2);back.lineTo(-3.3,-2);back.quadTo(-4,-2,-4,-1.3);back.lineTo(-4,3.3);back.quadTo(-4,4,-3.3,4);back.lineTo(1.3,4);back.quadTo(2,4,2,3.3);back.lineTo(2,2);p.drawPath(back);
         p.drawRoundedRect(QRectF(-1.4,-4,5.4,6),0.7,0.7);break;
     }
     case 6: p.drawRoundedRect(QRectF(-3.5,-2.8,7,7),0.7,0.7);p.drawRoundedRect(QRectF(-1.7,-4.1,3.4,2),0.6,0.6);break;

@@ -26,6 +26,8 @@ AppHeader::AppHeader(QWidget *parent) : QWidget(parent) {
     setStyleSheet(Design::buttons()+"#AppHeader { background:transparent;border-bottom:1px solid #304962; } QPushButton {padding:0;} QLabel {color:#b8d2f0;background:transparent;}");
 
     setupUi();
+    setCursor(Qt::SizeAllCursor);
+    for(auto* button:findChildren<QAbstractButton*>())button->setCursor(Qt::PointingHandCursor);
     new HeaderAppearance::Observer(this,[this] {
         const int size=HeaderAppearance::size();
         m_mainLayout->setContentsMargins(12,6,12,6);m_mainLayout->setSpacing(4);

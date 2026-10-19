@@ -32,7 +32,8 @@ void paintImageViewer(const NodePaintContext& context) {
         p.setBrush(UI::Theme::color(40,76,96));p.drawRoundedRect(node.getHoveredEditorControl()==9101?layout.copy:layout.toggle,4,4);
     }
     p.setPen(UI::Theme::color(180,205,230));
-    p.drawText(layout.copy,Qt::AlignCenter,QString::fromUtf8("⧉"));
+    p.save();p.translate(layout.copy.center());p.scale(1.8,1.8);
+    drawHeaderIcon(p,0,0,5,UI::Theme::color(180,205,230));p.restore();
     p.drawText(layout.toggle,Qt::AlignCenter,layout.collapsed?QString::fromUtf8("▴"):QString::fromUtf8("▾"));
     if(layout.details.height()>80){
         p.save();p.setClipRect(layout.details.adjusted(1,1,-1,-1));

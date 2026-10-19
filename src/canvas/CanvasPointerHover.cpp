@@ -260,9 +260,9 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                             headerLayout.statusPill(2).contains(localX, localY)))
                     setCursor(Qt::PointingHandCursor);
                 else
-                    setCursor(Qt::ArrowCursor);
+                    setCursor(Qt::SizeAllCursor);
             } else if (node->isHeaderHidden() && localY <= hdrH && hitHeaderBtn != 12) {
-                setCursor(Qt::OpenHandCursor);
+                setCursor(Qt::SizeAllCursor);
             } else if (Canvas::NodePresentation::simple()) {
                 setCursor(Canvas::NodeLayout::hitTestTextField(*node,{localX,localY})?Qt::IBeamCursor:Qt::ArrowCursor);
             } else if (hitHeaderBtn != 12) {
