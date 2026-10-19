@@ -110,9 +110,10 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
         const QPointF point(inputWorld.x - inputNode->getBounds().x, inputWorld.y - inputNode->getBounds().y);
         const bool sources = layout.sourcePanel().contains(point);
         const bool results = layout.mode != 0 && layout.resultPanel().contains(point);
-        if (sources || results) {
+        const bool preview = layout.dropZone().contains(point);
+        if (preview || sources || results) {
             const QString context = m_documentId + ":" +
-                                    QString::number(inputNode->getId()) + (sources ? ":sources" : ":results");
+                                    QString::number(inputNode->getId()) + (preview ? ":preview" : sources ? ":sources" : ":results");
             if (property("inputWheelContext").toString() != context) {
                 setProperty("inputWheelContext", context);
                 setProperty("inputWheelPending", 0.);
@@ -124,6 +125,13 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
             const double pending = property("inputWheelPending").toDouble() + movement;
             const int steps = int(pending);
             setProperty("inputWheelPending", pending - steps);
+            if (preview) {
+                const int count = int(inputNode->getBatchFiles().size());
+                if (steps && count > 1)
+                    navigateImageInput(inputNode, steps % count);
+                event->accept();
+                return;
+            }
             const auto key = sources ? "input_page" : "input_result_page";
             int count = sources ? int(inputNode->getBatchFiles().size())
                                 : int(inputNode->getGeneratedSlicePaths().size());
