@@ -10,6 +10,7 @@ void paintImageInputModes(const ImageInputPaintContext &s) {
         bool active = s.curMode == i;
         s.button(r, "", i, active);
         p.save();
+        p.setClipRect(r.adjusted(4,4,-4,-35));p.setOpacity(s.layout.modesProgress);
         p.setRenderHint(QPainter::Antialiasing);p.translate(r.center()+QPointF(0,-12));
         const qreal scale=std::min(r.width()-30.,58.)/64.;p.scale(scale,scale);
         const auto ink=UI::Theme::color(active?QColor(235,249,255):QColor(195,228,246));
@@ -58,5 +59,8 @@ void paintImageInputModes(const ImageInputPaintContext &s) {
         p.setPen(UI::Theme::color(active?QColor(235,249,255):QColor(170,199,220)));
         p.drawText(QRectF(r.left()+5,r.bottom()-35,r.width()-10,30),Qt::AlignCenter|Qt::TextWordWrap,UI::I18n::text(labels[i]));
     }
+    const auto toggle=s.layout.modesToggle();
+    s.button(toggle,"",Canvas::ImageInputLayout::ToggleModes);
+    drawHeaderIcon(p,float(toggle.center().x()),float(toggle.center().y()),s.layout.modesCollapsed?13:10,UI::Theme::color(185,214,235));
 }
 } // namespace Rendering::Nodes

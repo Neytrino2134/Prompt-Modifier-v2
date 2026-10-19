@@ -4,6 +4,7 @@
 #endif
 #include "NodeEntity.h"
 #include "ImageInputSources.h"
+#include "rendering/ToggleAnimationManager.h"
 #include <QRectF>
 #include <array>
 #include <algorithm>
@@ -20,6 +21,8 @@ struct ImageInputLayout {
     float optionsY, optionsH, assetSetY, assetSetH, actionRowY, actionRowH, sourceY, resultY;
     float minimumSourceY, lowerSectionHeight, minLowerSectionHeight, maxLowerSectionHeight;
     int mode, effectiveMode;
+    bool modesCollapsed;
+    float modesProgress;
     int sourceCount, resultCount, sourceOffset, resultOffset;
     std::vector<int> resultSlots;
     std::vector<std::pair<int,int>> resultHeaders;
@@ -74,6 +77,7 @@ struct ImageInputLayout {
         EmbedImages = 55,
         PreviewPrevious = 56,
         PreviewNext = 57,
+        ToggleModes = 58,
         PresetBase = 100,
         AspectBase = 120,
         FramePresetBase = 140,
@@ -91,11 +95,13 @@ struct ImageInputLayout {
         mode = node.getImageInputMode();
         effectiveMode = mode == 4 ? (node.getBatchSubMode() == 0 ? 1 : 3) : mode;
         tabsY = contentY;
-        tabsH = 110;
+        modesCollapsed=node.getProperty("input_modes_collapsed","0")=="1";
+        modesProgress=Rendering::ToggleAnimationManager::instance().progress(node.getId(),9200,!modesCollapsed);
+        tabsH = 38+72*modesProgress;
         settingsH = mode == 0 ? 0 : (effectiveMode == 1 ? 42 : effectiveMode == 2 ? 114 : 108) * scale;
         if (mode == 4)
             settingsH += 38 * scale;
-        dropZoneY = tabsY + tabsH + 8;
+        dropZoneY = tabsY + tabsH + 20;
         actionRowH = 34 * scale;
         actionRowY = nodeH - 16 - actionRowH;
         assetSetH = 32 * scale;
@@ -145,6 +151,7 @@ struct ImageInputLayout {
         float w = (contentW - 24) / 5;
         return {contentX + i * (w + 6), tabsY, w, tabsH};
     }
+    QRectF modesToggle() const {return {contentX+contentW/2-16,tabsY+tabsH+1,32,18};}
     int modeTabAt(QPointF p) const {
         for (int i = 0; i < 5; ++i)
             if (modeTab(i).contains(p))
@@ -293,6 +300,7 @@ struct ImageInputLayout {
     QRectF btnZipFolder() const { const auto r=action(1);return {r.right()-actionRowH,r.top(),actionRowH,r.height()}; }
     QRectF btnSendToNote() const { return action(2); }
     int controlAt(QPointF p, int) const {
+        if(modesToggle().contains(p))return ToggleModes;
         if(sourceCount>1){
             if(previewArrow(false).contains(p))return PreviewPrevious;
             if(previewArrow(true).contains(p))return PreviewNext;
