@@ -43,6 +43,7 @@ bool CanvasWidget::handleImageInputPreviewPress(const std::shared_ptr<Canvas::No
             m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
             update();
         }
+        if(hit.handle==10)return true;
         return start(hit.handle, hit.bounds);
     }
     if (layout.effectiveMode == 2 && preview.image.contains(point)) {

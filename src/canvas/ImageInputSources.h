@@ -13,16 +13,18 @@ inline std::vector<std::string> manual(const NodeEntity& n,bool b=false){
     auto out=n.getKind()==NodeKind::ImageInput?n.getBatchFiles():(b?n.getEditorInputImagesB():n.getEditorInputImages());
     const auto fallback=b?n.getImagePathB():n.getImagePathA();if(out.empty()&&!fallback.empty())out.push_back(fallback);return out;
 }
-inline bool linked(const NodeEntity& n,int index,bool b=false){return index>=int(manual(n,b).size());}
+inline int linkedCount(const NodeEntity& n,bool b=false){return int(read(n,key(n,b,true)).size());}
+inline bool linked(const NodeEntity& n,int index,bool b=false){return index>=0&&(n.getKind()==NodeKind::ImageInput?index<linkedCount(n,b):index>=int(manual(n,b).size()));}
 inline void apply(NodeEntity& n,bool b=false){
-    auto paths=manual(n,b);const auto live=read(n,key(n,b,true));paths.insert(paths.end(),live.begin(),live.end());
+    auto paths=manual(n,b);const auto live=read(n,key(n,b,true));
+    if(n.getKind()==NodeKind::ImageInput)paths.insert(paths.begin(),live.begin(),live.end());else paths.insert(paths.end(),live.begin(),live.end());
     if(n.getKind()==NodeKind::ImageEditor&&paths.size()>64)paths.resize(64);
     const auto old=n.getKind()==NodeKind::ImageInput?n.getBatchFiles():(b?n.getEditorInputImagesB():n.getEditorInputImages());
     if(paths!=old){
         if(n.getKind()==NodeKind::ImageInput){n.setBatchFiles(paths);n.setGeneratedSlicePaths({});n.setProperty("input_revision",std::to_string(QString::fromStdString(n.getProperty("input_revision","0")).toULongLong()+1));}
         else if(b)n.setEditorInputImagesB(paths);else {n.setEditorInputImages(paths);for(int i=0;i<int(paths.size());++i)if(i>=int(old.size())||paths[i]!=old[i])n.setEditorInputChecked(i,true);}
     }
-    if(n.getKind()==NodeKind::ImageInput){const int index=std::clamp(n.getSelectedBatchIndex(),0,std::max(0,int(paths.size())-1));if(index!=n.getSelectedBatchIndex())n.setSelectedBatchIndex(index);n.setImagePathA(paths.empty()?"":paths[index]);}
+    if(n.getKind()==NodeKind::ImageInput){const auto active=std::find(paths.begin(),paths.end(),n.getImagePathA());const int index=active!=paths.end()?int(active-paths.begin()):std::clamp(n.getSelectedBatchIndex(),0,std::max(0,int(paths.size())-1));if(index!=n.getSelectedBatchIndex())n.setSelectedBatchIndex(index);n.setImagePathA(paths.empty()?"":paths[index]);}
     else if(b)n.setImagePathB(paths.empty()?"":paths.front());else n.setImagePathA(paths.empty()?"":paths.front());
 }
 inline void setManual(NodeEntity& n,const std::vector<std::string>& paths,bool b=false){store(n,key(n,b),paths);apply(n,b);}

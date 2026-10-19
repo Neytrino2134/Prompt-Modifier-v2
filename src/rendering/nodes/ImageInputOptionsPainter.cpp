@@ -56,7 +56,12 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
     {
         thumbnail(l.sourceThumb(i), paths[page + i], page + i, page + i == n.getSelectedBatchIndex(),
                   Canvas::ImageInputLayout::SourceBase + i);
-        if(page+i==n.getSelectedBatchIndex()&&!Canvas::ImageInputSources::linked(n,page+i)){
+        if(Canvas::ImageInputSources::linked(n,page+i)){
+            const auto rect=l.sourceClose(i);
+            p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(18,29,43));p.drawRoundedRect(rect,3,3);
+            auto svg=UI::VectorIcons::getSvgTemplate(UI::IconType::LinkChain);svg.replace("COLOR",UI::Theme::primary().name());
+            QSvgRenderer vector(svg.toUtf8());vector.render(&p,rect.adjusted(2,2,-2,-2));
+        }else{
             const auto rect=l.sourceClose(i);
             const bool hover=n.getProperty("image_close_hover","-1")==std::to_string(page+i);
             const QColor red(239,68,68);

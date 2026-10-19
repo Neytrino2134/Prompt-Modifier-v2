@@ -105,14 +105,14 @@ struct ImageInputPreviewGeometry {
         if (layout.effectiveMode == 2) {
             const auto frames = node.getFrames();
             const auto selected = node.getSelectedFrameIndex();
-            // Borders take precedence over overlapping interiors, then the topmost frame.
-            for(int i=int(frames.size())-1;i>=0;--i){
-                const int handle=frameHandle(frames[i],point);
-                if(handle>=0&&handle<8)return {handle,i,frames[i]};
+            // Only the active frame exposes resize handles.
+            if(selected>=0&&selected<int(frames.size())){
+                const int handle=frameHandle(frames[selected],point);
+                if(handle>=0&&handle<8)return {handle,selected,frames[selected]};
             }
             for(int i=int(frames.size())-1;i>=0;--i)
                 if(viewRect(frames[i]).contains(point)){
-                    if(i!=selected)return {8,i,frames[i]};
+                    if(i!=selected)return {10,i,frames[i]};
                     break;
                 }
             if (selected >= 0 && selected < int(frames.size())) {
@@ -132,7 +132,7 @@ struct ImageInputPreviewGeometry {
             for (int i = int(frames.size()) - 1; i >= 0; --i) {
                 const auto handle = frameHandle(frames[i], point);
                 if (handle >= 0)
-                    return {handle, i, frames[i]};
+                    return {10, i, frames[i]};
             }
             return {};
         }
@@ -151,6 +151,7 @@ struct ImageInputPreviewGeometry {
         if (layout.mode == 0)
             return image.contains(point) ? Qt::OpenHandCursor : Qt::ArrowCursor;
         const auto handle = hit(point).handle;
+        if(handle==10)return Qt::PointingHandCursor;
         if(handle>=300)return Qt::PointingHandCursor;
         if (handle >= 200 || handle == 4 || handle == 5)
             return Qt::SizeVerCursor;

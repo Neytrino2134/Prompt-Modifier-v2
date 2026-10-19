@@ -84,8 +84,9 @@ void CanvasWidget::appendImageInputFiles(const std::shared_ptr<Canvas::NodeEntit
     if (first < 0)
         return;
     Canvas::ImageInputSources::setManual(*node,paths);
+    first+=Canvas::ImageInputSources::linkedCount(*node);
     node->setSelectedBatchIndex(first);
-    node->setImagePathA(paths[first]);
+    node->setImagePathA(node->getBatchFiles()[first]);
     node->setProperty("input_page",
                       std::to_string((first / Canvas::ImageInputLayout(*node).visibleSources()) *
                                      Canvas::ImageInputLayout(*node).visibleSources()));
@@ -260,7 +261,7 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
     if(c==L::PreviewPrevious||c==L::PreviewNext){navigateImageInput(n,c==L::PreviewNext?1:-1);return true;}
     if(c==L::EmbedImages){embedConnectedImages(n);return true;}
     if(c>=L::SourceBase&&c<L::ResultBase){const int index=l.sourceOffset+c-L::SourceBase;
-        if(index==n->getSelectedBatchIndex()&&!Canvas::ImageInputSources::linked(*n,index)&&l.sourceClose(c-L::SourceBase).contains(pt))c=L::RemoveImage;
+        if(!Canvas::ImageInputSources::linked(*n,index)&&l.sourceClose(c-L::SourceBase).contains(pt)){n->setSelectedBatchIndex(index);c=L::RemoveImage;}
     }
     auto change = [&] {
         n->setGeneratedSlicePaths({});
@@ -301,13 +302,15 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
     }
     if (c == L::RemoveImage) {
         auto paths = Canvas::ImageInputSources::manual(*n);
-        if(n->getSelectedBatchIndex()>=int(paths.size()))return true;
-        int i = std::clamp(n->getSelectedBatchIndex(), 0, std::max(0, int(paths.size()) - 1));
+        const int localIndex=n->getSelectedBatchIndex()-Canvas::ImageInputSources::linkedCount(*n);
+        if(localIndex<0||localIndex>=int(paths.size()))return true;
+        int i = localIndex;
         if (!paths.empty())
             paths.erase(paths.begin() + i);
         i = std::min(i, std::max(0, int(paths.size()) - 1));
         Canvas::ImageInputSources::setManual(*n,paths);
-        n->setSelectedBatchIndex(i);
+        n->setSelectedBatchIndex(i+Canvas::ImageInputSources::linkedCount(*n));
+        if(!paths.empty())n->setImagePathA(paths[i]);
         Canvas::ImageInputSources::apply(*n);
         change();
         syncAllEditorNodes();
