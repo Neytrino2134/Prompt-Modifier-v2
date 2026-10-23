@@ -1,6 +1,78 @@
 #include "CanvasWidgetSupport.h"
+#include "ImageInputSources.h"
+#include "services/ImageDrop.h"
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <functional>
 
 namespace UI {
+namespace {
+class ReplaceEditorDataCommand final : public Commands::ICommand {
+    std::shared_ptr<Canvas::NodeEntity> node;
+    Canvas::NodeEntity before,after;
+    std::function<void()> changed;
+    void apply(const Canvas::NodeEntity& state) {
+        if(node->isGenerating())return;
+        const auto bounds=node->getBounds();const auto z=node->getZOrder();const auto selected=node->isSelected();
+        *node=state;node->setBounds(bounds);node->setZOrder(z);node->setSelected(selected);
+        node->setGenerating(false);node->setHoveredEditorControl(-1);node->setHoveredImageActionBtn(-1);node->setImageAreaHovered(false);node->markDirty();
+        changed();
+    }
+public:
+    ReplaceEditorDataCommand(std::shared_ptr<Canvas::NodeEntity> target,const Canvas::NodeEntity& replacement,std::function<void()> callback)
+        :node(std::move(target)),before(*node),after(replacement),changed(std::move(callback)){}
+    void execute() override {apply(after);}void undo() override {apply(before);}
+    std::string getName() const override {return "Replace AI Image Editor data";}
+};
+}
+
+bool CanvasWidget::pasteIntoImageEditor(const std::shared_ptr<Canvas::NodeEntity>& node,bool imagesOnly) {
+    if(!node||node->getKind()!=Canvas::NodeKind::ImageEditor)return false;
+    const auto* mime=QApplication::clipboard()->mimeData();if(!mime)return false;
+    if(!imagesOnly) {
+        auto root=QJsonDocument::fromJson(mime->text().toUtf8()).object();
+        const auto entities=root.value("entities").toArray();
+        if(entities.size()==1 && entities.first().isObject()) {
+            auto data=entities.first().toObject();
+            if(data.value("type").toInt(-1)==int(Canvas::EntityType::Node)&&data.value("kind").toInt(-1)==int(Canvas::NodeKind::ImageEditor)) {
+                if(node->isGenerating()){emit statusMessageChanged("Cannot replace editor data while generating");return true;}
+                finishInNodeTextEdit();
+                const auto own=QJsonDocument::fromJson(Serialization::SceneSerializer::serializeToByteArray(m_scene,m_camera)).object().value("entities").toArray();
+                for(const auto& item:own)if(item.toObject().value("id").toInteger()==qint64(node->getId())) {
+                    const auto target=item.toObject();
+                    for(const char* key:{"id","x","y","width","height","zOrder","inputPorts","outputPorts"})data[key]=target.value(key);
+                    break;
+                }
+                root["entities"]=QJsonArray{data};root["connections"]=QJsonArray{};root["camera"]=QJsonObject{};
+                Canvas::CanvasScene parsed;Canvas::CanvasCamera camera;
+                if(Serialization::SceneSerializer::deserializeFromByteArray(QJsonDocument(root).toJson(),parsed,camera)) {
+                    auto replacement=std::dynamic_pointer_cast<Canvas::NodeEntity>(parsed.getEntity(node->getId()));
+                    if(replacement && replacement->getKind()==Canvas::NodeKind::ImageEditor) {
+                        m_commandHistory.executeCommand(std::make_unique<ReplaceEditorDataCommand>(node,*replacement,[this,node]{
+                            syncEditorImages(node);m_readerProjectionDirty=true;
+                            m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();
+                        }));
+                        emit statusMessageChanged("Replaced selected AI Image Editor data");return true;
+                    }
+                }
+                emit statusMessageChanged("Invalid AI Image Editor clipboard data");return true;
+            }
+        }
+    }
+    const auto sources=Services::ImageDrop::extract(*mime);
+    if(sources.image.isNull() && sources.bytes.isEmpty() && sources.urls.isEmpty() && !sources.privateUrl)return false;
+    if(node->isGenerating()){emit statusMessageChanged("Cannot paste input images while generating");return true;}
+    const bool bankB=Canvas::EditorCanvasPaging::sourceB(*node);
+    const auto document=m_documentId;const auto id=node->getId();const auto weak=std::weak_ptr<Canvas::NodeEntity>(node);
+    Services::ImageDrop::materialize(*mime,this,[this,document,id,weak,bankB](const QStringList& paths){
+        const auto target=weak.lock();if(document!=m_documentId||!target||m_scene.getEntity(id)!=target||target->isGenerating())return;
+        std::vector<std::string> images;for(const auto& path:paths)images.push_back(path.toStdString());
+        Canvas::ImageInputSources::append(*target,images,bankB);target->markDirty();m_readerProjectionDirty=true;
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(id);update();
+        emit statusMessageChanged(QString("Pasted %1 image(s) into Input %2").arg(images.size()).arg(bankB?"B":"A"));
+    },[this](const QString& error){emit statusMessageChanged(error);});
+    return true;
+}
 
 void CanvasWidget::copySelectionToClipboard() {
     auto selected = m_scene.getSelectedEntities();
@@ -32,6 +104,8 @@ void CanvasWidget::duplicateSelected() {
 }
 
 void CanvasWidget::pasteFromClipboard(const std::optional<Canvas::Point2D> &targetPos) {
+    const auto selection=m_scene.getSelectedEntities();
+    if(selection.size()==1 && pasteIntoImageEditor(std::dynamic_pointer_cast<Canvas::NodeEntity>(selection.front())))return;
     // 1. Check if clipboard has serialized node graph JSON
     QString text = QApplication::clipboard()->text().trimmed();
     if (text.startsWith("{") && text.contains("\"entities\"")) {

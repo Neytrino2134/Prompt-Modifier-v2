@@ -48,11 +48,11 @@ struct NodeHeaderLayout {
     }
     bool hasStatusPills() const {return !NodePresentation::simple() && singleRow() && width>=1040;}
     QRectF statusPill(int index) const {
-        const float x=float(button(9).left())-12-357;
+        const float x=float(button(9).left())-12-158;
         const float y=10+(size()-22)/2;
-        if(index==0)return {x,y,155,22};
-        if(index==1)return {x+163,y,90,22};
-        return {x+261,y,96,22};
+        if(index==1)return {x,y,98,22};
+        if(index==0)return {x+106,y,22,22};
+        return {x+136,y,22,22};
     }
 };
 }

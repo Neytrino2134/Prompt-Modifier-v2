@@ -11,6 +11,7 @@ bool CanvasWidget::handleEditorInputPress(const std::shared_ptr<Canvas::NodeEnti
                                           float localY, QMouseEvent *event, const Canvas::Point2D &worldPos) {
     const Canvas::ImageEditorLayout layout(*hitNode);
     const bool bankB=Canvas::EditorCanvasPaging::sourceB(*hitNode);
+    if(layout.inputHeaderAction(4).contains(QPointF(localX,localY))){pasteIntoImageEditor(hitNode,true);return true;}
     if(layout.inputHeaderAction(3).contains(QPointF(localX,localY))){embedConnectedImages(hitNode,bankB);return true;}
     const int imageIndex=Canvas::EditorCanvasPaging::inputCell(*hitNode,{localX,localY});
     if(imageIndex>=0&&!Canvas::ImageInputSources::linked(*hitNode,imageIndex,bankB)) {

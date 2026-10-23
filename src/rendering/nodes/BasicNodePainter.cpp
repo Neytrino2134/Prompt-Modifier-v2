@@ -23,18 +23,12 @@ void paintTextInput(const NodePaintContext& context) {
     p.drawText(layout.library().adjusted(14,0,-24,0),Qt::AlignLeft|Qt::AlignVCenter, UI::I18n::text("Prompt Library"));
     p.setFont(makeNodeFont(9,QFont::DemiBold));p.setPen(UI::Theme::color(102,215,250));
     p.drawText(layout.library().adjusted(0,0,-12,0),Qt::AlignRight|Qt::AlignVCenter, UI::I18n::text("▾"));
-    const auto winRect=layout.libraryWindow();button(winRect,4);const auto wc=winRect.center();
-    p.setPen(QPen(UI::Theme::color(102,215,250),1.7,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
-    p.drawRoundedRect(QRectF(wc.x()-8,wc.y()-8,16,16),3,3);p.drawLine(wc+QPointF(-8,-3),wc+QPointF(8,-3));p.drawLine(wc+QPointF(-2,-3),wc+QPointF(-2,8));
-    for(int i=0;i<3;++i) {
-        const auto rect=layout.action(i);button(rect,i+1);const auto c=rect.center();p.setBrush(Qt::NoBrush);p.setPen(QPen(UI::Theme::color(102,215,250),1.8,Qt::SolidLine,Qt::RoundCap));
-        if(i==0){p.drawLine(c+QPointF(-7,0),c+QPointF(7,0));p.drawLine(c+QPointF(0,-7),c+QPointF(0,7));}
-        else if(i==1){p.drawArc(QRectF(c.x()-7,c.y()-7,14,14),45*16,280*16);p.drawLine(c+QPointF(2,-7),c+QPointF(7,-7));p.drawLine(c+QPointF(7,-7),c+QPointF(7,-2));}
-        else {p.drawRoundedRect(QRectF(c.x()-4,c.y()-9,8,12),4,4);p.drawArc(QRectF(c.x()-8,c.y()-7,16,16),180*16,180*16);p.drawLine(c+QPointF(0,9),c+QPointF(0,13));p.drawLine(c+QPointF(-5,13),c+QPointF(5,13));}
-    }
-
+    const auto winRect=layout.libraryWindow();button(winRect,4);
+    drawPromptToolbarIcon(p,winRect,PromptToolbarIcon::Library);
+    const PromptToolbarIcon actions[]={PromptToolbarIcon::Add,PromptToolbarIcon::Refresh,PromptToolbarIcon::Microphone};
+    for(int i=0;i<3;++i) {const auto rect=layout.action(i);button(rect,i+1);drawPromptToolbarIcon(p,rect,actions[i]);}
     button(layout.clearText(),5);
-    UI::VectorIcons::get(UI::IconType::Trash,20,UI::Theme::primary().name()).paint(&p,layout.clearText().adjusted(10,11,-10,-11).toRect());
+    drawPromptToolbarIcon(p,layout.clearText(),PromptToolbarIcon::Trash);
     // Multiline Text Area Box
     renderNodeTextField(p, node, "content", textController);
 }

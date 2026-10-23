@@ -5,6 +5,12 @@
 namespace UI {
 
 void CanvasWidget::keyPressEvent(QKeyEvent *event) {
+    if(event->matches(QKeySequence::Paste)) {
+        const auto selected=m_scene.getSelectedEntities();
+        if(selected.size()==1 && pasteIntoImageEditor(std::dynamic_pointer_cast<Canvas::NodeEntity>(selected.front()))) {
+            event->accept();return;
+        }
+    }
     if (m_textController.isActive()) {
         if (m_textController.handleKeyPress(m_scene, event)) {
             setProperty("shortcutTextEditing", m_textController.isActive());

@@ -4,6 +4,16 @@
 namespace UI {
 
 void CanvasWidget::mousePressEvent(QMouseEvent *event) {
+    // A fresh press owns the gesture, even if a popup/native drag swallowed
+    // the preceding release. Stale gallery gestures must not capture headers.
+    if(event->button()==Qt::LeftButton) {
+        finishNodeGeometryGesture();
+        for(const char *key:{"textScrollNode","editorScrollNode","inputScrollNode","mediaSliderNode","inputLowerResizeNode","editorInputPreviewPath"})
+            setProperty(key,QVariant());
+        m_dragImageCandidateNodeId=0;
+        m_clickCandidateImageBox=false;
+        m_clickCandidateNodeId=0;
+    }
     update();
     StyledTooltip::hideTooltip();
     if (m_glassTestVisible && event->button() == Qt::LeftButton &&

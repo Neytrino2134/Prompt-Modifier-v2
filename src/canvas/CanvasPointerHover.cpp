@@ -314,12 +314,15 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             if (localY > hdrH) {
                 std::string imgPath =
                     !node->getOutputImagePath().empty() ? node->getOutputImagePath() : node->getImagePathA();
+                if(node->getKind()==Canvas::NodeKind::ImageEditor)imgPath=Canvas::ImageEditorLayout::resultPath(*node);
                 if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
                     QRectF imgBox;
                     if (node->getKind() == Canvas::NodeKind::ImageViewer) {
                         imgBox = Canvas::ImageViewerLayout(*node).image;
                     } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
                         imgBox = Canvas::ImageOutputLayout(*node).imageRect();
+                    } else if (node->getKind() == Canvas::NodeKind::ImageEditor && !node->isSequenceMode() && !node->isGenerating()) {
+                        imgBox = Canvas::ImageEditorLayout(*node).outputCard(0);
                     }
 
                     if (imgBox.isValid() && imgBox.contains(localX, localY)) {
@@ -406,7 +409,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
         m_lastMousePos=event->pos();return;
     }
     auto textHover = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
-    if (textHover && textHover->getHoveredEditorControl() >= 0 && hitHeaderBtn < 0 && hitResizeId == 0) {
+    if (textHover && hitImageBtn < 0 && textHover->getHoveredEditorControl() >= 0 && hitHeaderBtn < 0 && hitResizeId == 0) {
         if(textHover->getKind()==Canvas::NodeKind::Note) {
             const int c=textHover->getHoveredEditorControl();
             const QStringList names={"Note","References","Prompt Library","Decrease font size","Increase font size","Bold","Italic","Align left","Align center","Align right","Text color","Export ZIP","Add images","Previous page","Next page"};
@@ -465,6 +468,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 else if(control>=80&&control<=85){const QStringList labels={"Select all","Deselect all","Invert selection"};caption=labels[(control-80)%3];}
                 else if(control==86||control==87)caption=control==86?"Scroll input images":"Scroll output images";
                 else if(control==88)caption="Detach and embed images";
+                  else if(control==89)caption="Paste image into current Input A / B";
                 else if(control>=1000)caption=control<2000?"Input image: select or drag":"Output frame: select or drag";
                 if(control==32||control==33) {
                     const bool ru=UI::I18n::Controller::instance().language()=="RU";

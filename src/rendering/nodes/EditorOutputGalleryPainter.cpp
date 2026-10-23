@@ -12,6 +12,22 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
     const float toolY = state.contentY + 26.0f + 6.0f, toolH = 28.0f, botCtrlY = state.layout.controlsY;
     const auto &outImgs = state.node.getEditorOutputImages();
     const int totalFrames=Canvas::EditorCanvasPaging::outputCount(node);
+    const auto placeholder=[&](const QRectF &cardRect,bool plural) {
+                    const auto center=cardRect.center();
+                    p.save();p.translate(center+QPointF(0,-18));
+                    const qreal scale=std::min({cardRect.width()/100.,cardRect.height()/100.,1.2});p.scale(scale,scale);
+                    const QRectF picture(-25,-20,50,42);
+                    p.setPen(QPen(UI::Theme::primary(),3,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);p.drawRoundedRect(picture,3,3);
+                    p.setPen(Qt::NoPen);p.setBrush(UI::Theme::primary());p.drawEllipse(QPointF(11.5,-7.4),5,5);
+                    QPainterPath mountains;mountains.moveTo(-23,20);mountains.lineTo(-23,14);mountains.lineTo(-10,0);mountains.lineTo(3,12);mountains.lineTo(9,7);mountains.lineTo(23,19);mountains.lineTo(23,20);mountains.closeSubpath();p.drawPath(mountains);p.restore();
+                    p.setFont(makeNodeFont(12.f,QFont::DemiBold));p.setPen(UI::Theme::color(220,235,248));
+                    p.drawText(QRectF(cardRect.left()+16,center.y()+26,cardRect.width()-32,64),Qt::AlignHCenter|Qt::AlignTop|Qt::TextWordWrap,(plural?QString::fromUtf8("Изображения появятся здесь"):QString::fromUtf8("Изображение появится здесь")));
+    };
+    p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(15,21,32));
+    p.drawRoundedRect(layout.outputViewport(),4,4);
+    if(node.isSequenceMode() && totalFrames==0) {
+        placeholder(layout.outputViewport(),true);return;
+    }
     // 4. Output Cards Grid (Between Toolbar and Bottom Controls)
     float outGridY = float(layout.outputCard(0).y());
     float outGridH = botCtrlY - outGridY - 6.0f;
@@ -87,15 +103,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
                 p.setPen(UI::Theme::color(71, 85, 105));
                 if(node.isSequenceMode())p.drawText(cardRect, Qt::AlignCenter, UI::I18n::text("Frame empty"));
                 else{
-                    const auto center=cardRect.center();
-                    p.save();p.translate(center+QPointF(0,-18));
-                    const qreal scale=std::min({cardRect.width()/100.,cardRect.height()/100.,1.2});p.scale(scale,scale);
-                    const QRectF picture(-25,-20,50,42);
-                    p.setPen(QPen(UI::Theme::primary(),3,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);p.drawRoundedRect(picture,3,3);
-                    p.setPen(Qt::NoPen);p.setBrush(UI::Theme::primary());p.drawEllipse(QPointF(11.5,-7.4),5,5);
-                    QPainterPath mountains;mountains.moveTo(-23,20);mountains.lineTo(-23,14);mountains.lineTo(-10,0);mountains.lineTo(3,12);mountains.lineTo(9,7);mountains.lineTo(23,19);mountains.lineTo(23,20);mountains.closeSubpath();p.drawPath(mountains);p.restore();
-                    p.setFont(makeNodeFont(12.f,QFont::DemiBold));p.setPen(UI::Theme::color(220,235,248));
-                    p.drawText(QRectF(cardRect.left()+16,center.y()+26,cardRect.width()-32,64),Qt::AlignHCenter|Qt::AlignTop|Qt::TextWordWrap,QString::fromUtf8("Изображение появится здесь"));
+                    placeholder(cardRect,false);
                 }
             }
 
@@ -130,7 +138,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
             }
             const auto frameState =
                 QString::fromStdString(node.getProperty("frame_status_" + std::to_string(cardIdx), ""));
-            if (!frameState.isEmpty()) {
+            if (node.isSequenceMode() && !frameState.isEmpty()) {
                 QRectF status(cardRect.left() + 2, cardRect.bottom() - 16, cardRect.width() - 26, 14);
                 p.setPen(Qt::NoPen);
                 p.setBrush(UI::Theme::color(15, 23, 42, 220));
@@ -142,5 +150,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
             }
         }
     }
+    if(!node.isSequenceMode() && !node.isGenerating() && node.isImageAreaHovered())
+        drawImageActionBar(p,layout.outputCard(0),node.getHoveredImageActionBtn());
 }
 } // namespace Rendering::Nodes

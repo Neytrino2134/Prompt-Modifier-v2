@@ -150,6 +150,8 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
     for (bool result : {false, true}) {
         if (result && s.curMode == 0)
             continue;
+        if ((result ? l.resultCount : l.sourceCount) <= (result ? l.visibleResults() : l.visibleSources()))
+            continue;
         p.setPen(Qt::NoPen);
         p.setBrush(UI::Theme::color(25, 39, 54));
         p.drawRoundedRect(l.scrollTrack(result), 4, 4);

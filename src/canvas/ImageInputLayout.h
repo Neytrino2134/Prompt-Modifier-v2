@@ -321,7 +321,7 @@ struct ImageInputLayout {
             return PreviousImages;
         if (sourceArrow(true).contains(p))
             return NextImages;
-        if (scrollTrack(false).contains(p))
+        if (sourceCount > visibleSources() && scrollTrack(false).contains(p))
             return SourceScroll;
         for (int i = 0; i < visibleSources() && sourceOffset + i < sourceCount; ++i)
             if (sourceThumb(i).contains(p))
@@ -331,7 +331,7 @@ struct ImageInputLayout {
                 return ToggleIncludeOrig;
             if (processBatchOutput().contains(p))
                 return ProcessBatchOutput;
-            if (scrollTrack(true).contains(p))
+            if (resultCount > visibleResults() && scrollTrack(true).contains(p))
                 return ResultScroll;
             if (resultArrow(false).contains(p))
                 return ResultsPrevious;

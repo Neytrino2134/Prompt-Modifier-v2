@@ -10,6 +10,40 @@
 #include "canvas/TextFieldScroll.h"
 
 namespace Rendering::Nodes {
+void drawPromptToolbarIcon(QPainter& p, const QRectF& button, PromptToolbarIcon icon) {
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.translate(button.center());
+    const double designSize=icon==PromptToolbarIcon::Microphone?19.:
+        icon==PromptToolbarIcon::Refresh?18.65:icon==PromptToolbarIcon::Trash?18.:16.;
+    const double scale=14./designSize;
+    p.scale(scale,scale);
+    p.setPen(QPen(UI::Theme::color(102,215,250),1.7/scale,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+    p.setBrush(Qt::NoBrush);
+    // Compact 14px glyphs preserve generous padding inside both prompt toolbars.
+    switch(icon) {
+    case PromptToolbarIcon::Library:
+        p.drawRoundedRect(QRectF(-8,-8,16,16),2.5,2.5);
+        p.drawLine(QPointF(-8,-3),QPointF(8,-3));
+        p.drawLine(QPointF(-2,-3),QPointF(-2,8));break;
+    case PromptToolbarIcon::Add:
+        p.drawLine(QPointF(-8,0),QPointF(8,0));p.drawLine(QPointF(0,-8),QPointF(0,8));break;
+    case PromptToolbarIcon::Trash: {
+        p.drawLine(QPointF(-8,-6),QPointF(8,-6));
+        p.drawPolyline(QPolygonF{QPointF(-3,-6),QPointF(-3,-9),QPointF(3,-9),QPointF(3,-6)});
+        p.drawPolyline(QPolygonF{QPointF(-6,-6),QPointF(-5,9),QPointF(5,9),QPointF(6,-6)});
+        p.drawLine(QPointF(-2,-2),QPointF(-2,5));p.drawLine(QPointF(2,-2),QPointF(2,5));break;
+    }
+    case PromptToolbarIcon::Refresh:
+        p.drawArc(QRectF(-8,-8,16,16),-45*16,-270*16);
+        p.drawPolyline(QPolygonF{QPointF(.65,-5.65),QPointF(5.65,-5.65),QPointF(5.65,-10.65)});break;
+    case PromptToolbarIcon::Microphone:
+        p.drawRoundedRect(QRectF(-4,-9,8,12),4,4);
+        p.drawArc(QRectF(-8,-8,16,16),180*16,180*16);
+        p.drawLine(QPointF(0,8),QPointF(0,10));p.drawLine(QPointF(-5,10),QPointF(5,10));break;
+    }
+    p.restore();
+}
 
 QRectF drawOriginalImagePreview(const NodePaintContext& context, const QImage& image,
                                const QString& path, const QRectF& container) {
@@ -56,6 +90,7 @@ void renderNodeTextField(
     const auto scrollbar=[&](float height,float offset) {
         if(!spec.multiline||(node.getKind()!=Canvas::NodeKind::TextInput&&node.getKind()!=Canvas::NodeKind::ImageEditor&&node.getKind()!=Canvas::NodeKind::ImageViewer))return;
         const Canvas::TextFieldScroll scroll(spec,height,offset);
+        if (scroll.maximum <= 0) return;
         p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(25,39,54));p.drawRoundedRect(scroll.track,3,3);
         p.setBrush(scroll.maximum>0?UI::Theme::primary():UI::Theme::color(67,85,105));p.drawRoundedRect(scroll.thumb,3,3);
     };

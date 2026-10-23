@@ -6,6 +6,8 @@ namespace Rendering::Nodes {
 void renderNodeTextField(QPainter& painter, const Canvas::NodeEntity& node,
                          const std::string& fieldKey, const Canvas::CanvasTextController* textController);
 QFont makeNodeFont(float pointSize, QFont::Weight weight = QFont::Normal);
+enum class PromptToolbarIcon { Library, Add, Trash, Refresh, Microphone };
+void drawPromptToolbarIcon(QPainter& painter, const QRectF& button, PromptToolbarIcon icon);
 QString getModelDisplayName(const std::string& modelId);
 void drawHeaderIcon(QPainter& painter, float cx, float cy, int iconIndex, const QColor& color);
 QRectF drawOriginalImagePreview(const NodePaintContext& context, const QImage& image,

@@ -21,6 +21,8 @@ void CanvasWidget::focusOutEvent(QFocusEvent *event) {
     m_isMarqueeSelecting = false;
     if(!property("connectionMenuActive").toBool())m_isConnecting = false;
     m_isDraggingEntities = false;
+    for(const char *key:{"textScrollNode","editorScrollNode","inputScrollNode","mediaSliderNode","inputLowerResizeNode","editorInputPreviewPath"})
+        setProperty(key,QVariant());
     m_dragImageCandidateNodeId = 0;
     m_clickCandidateImageBox = false;
     m_clickCandidateNodeId = 0;

@@ -134,6 +134,11 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
                     return true;
                 }
                 case 5: { // Copy 📄
+                    if(hitNode->getKind()==Canvas::NodeKind::ImageEditor) {
+                        Canvas::CanvasScene copy;auto node=std::make_shared<Canvas::NodeEntity>(*hitNode);node->setSelected(true);copy.addEntity(node);
+                        QApplication::clipboard()->setText(QString::fromUtf8(Serialization::SceneSerializer::serializeSelected(copy)));
+                        emit statusMessageChanged("Copied AI Image Editor data");return true;
+                    }
                     QString textToCopy = QString::fromStdString(hitNode->getContentText());
                     if (textToCopy.isEmpty())
                         textToCopy = QString::fromStdString(hitNode->getTitle());
@@ -142,6 +147,7 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
                     return true;
                 }
                 case 6: { // Paste 📋
+                    if(hitNode->getKind()==Canvas::NodeKind::ImageEditor && pasteIntoImageEditor(hitNode))return true;
                     QString clip = QApplication::clipboard()->text();
                     if (!clip.isEmpty()) {
                         hitNode->setContentText(clip.toStdString());

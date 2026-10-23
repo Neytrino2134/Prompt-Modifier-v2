@@ -1,23 +1,34 @@
-$ErrorActionPreference = "Stop"
-
-Write-Host "Creating standalone distribution package for PromptModifier2 v0.1.0..." -ForegroundColor Cyan
-
-$distDir = "dist\PromptModifier2-v0.1.0-Win64"
-if (Test-Path "dist") {
-    Remove-Item "dist" -Recurse -Force
+param([string]$BuildDirectory = 'build-jump', [string]$IsccPath = "$PSScriptRoot/.build-tools/inno/ISCC.exe")
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+$version = [regex]::Match((Get-Content "$root/CMakeLists.txt" -Raw), 'project\(PromptModifier2 VERSION ([\d.]+)').Groups[1].Value
+if (!$version) { throw 'Cannot read application version.' }
+$build = (Resolve-Path (Join-Path $root $BuildDirectory)).Path
+if (!(Test-Path "$build/PromptModifier2.exe")) { throw 'Build PromptModifier2 first.' }
+if (!(Test-Path $IsccPath)) { throw 'Set -IsccPath to Inno Setup 6 ISCC.exe.' }
+$stage = Join-Path $root ("dist/installer-stage-" + $version + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+New-Item -ItemType Directory -Path $stage -Force | Out-Null
+Copy-Item "$build/PromptModifier2.exe" $stage
+foreach ($name in @('Qt6Core','Qt6Gui','Qt6Widgets','Qt6Network','Qt6Svg','Qt6Multimedia','Qt6MultimediaWidgets')) { Copy-Item "$build/$name.dll" $stage }
+foreach ($pattern in @('avcodec-*.dll','avformat-*.dll','avutil-*.dll','swresample-*.dll','swscale-*.dll','D3Dcompiler_47.dll','dxcompiler.dll','dxil.dll')) {
+    Get-ChildItem "$build/$pattern" | Copy-Item -Destination $stage
 }
-
-New-Item -ItemType Directory -Path $distDir -Force | Out-Null
-
-Write-Host "Copying Release binaries and DLLs..." -ForegroundColor Green
-Copy-Item "build\Release\*" -Destination $distDir -Recurse -Force
-
-# Remove unnecessary build artifacts if any (.pdb, .lib, .exp)
-Get-ChildItem -Path $distDir -Include *.pdb, *.lib, *.exp, *.obj, *.ilk -Recurse | Remove-Item -Force
-
-$zipPath = "dist\PromptModifier2-v0.1.0-Win64.zip"
-Write-Host "Compressing to $zipPath..." -ForegroundColor Green
-Compress-Archive -Path "$distDir\*" -DestinationPath $zipPath -Force
-
-Write-Host "Package successfully created: $zipPath" -ForegroundColor Cyan
-Get-Item $zipPath | Select-Object Name, Length, LastWriteTime
+foreach ($folder in @('platforms','imageformats','iconengines','styles','tls','networkinformation','multimedia')) {
+    New-Item -ItemType Directory "$stage/$folder" -Force | Out-Null
+    Get-ChildItem "$build/$folder" -Filter '*.dll' | Where-Object { !($_.BaseName.EndsWith('d') -and (Test-Path (Join-Path $_.DirectoryName ($_.BaseName.Substring(0, $_.BaseName.Length - 1) + '.dll')))) } | Copy-Item -Destination "$stage/$folder"
+}
+$vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
+$vs = & $vswhere -latest -products '*' -property installationPath
+$crt = Get-ChildItem "$vs/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT" -Directory | Sort-Object FullName -Descending | Select-Object -First 1
+if (!$crt) { throw 'MSVC x64 redistributable CRT directory not found.' }
+Copy-Item "$($crt.FullName)/*.dll" $stage
+Set-Content "$stage/qt.conf" "[Paths]`nPrefix=.`nPlugins=." -Encoding ascii
+Copy-Item "$root/resources/icon.ico" "$stage/app.ico"
+foreach ($required in @('platforms/qwindows.dll','multimedia/ffmpegmediaplugin.dll','tls/qschannelbackend.dll','msvcp140.dll','vcruntime140.dll')) {
+    if (!(Test-Path "$stage/$required")) { throw "Missing runtime: $required" }
+}
+& $IsccPath "/DAppVersion=$version" "/DSourceDir=$stage" "/DOutputDir=$root/dist" "$root/tools/installer/PromptModifier2.iss"
+if ($LASTEXITCODE) { throw 'Installer compilation failed.' }
+$output = "$root/dist/PromptModifier2-Setup-$version-x64.exe"
+Get-Item $output | Select-Object FullName, Length, LastWriteTime
+Get-FileHash $output -Algorithm SHA256

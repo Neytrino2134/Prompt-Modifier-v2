@@ -77,55 +77,27 @@ void paintHeader(const NodePaintContext& context) {
         }
     }
     QRectF titleRect=layout.title();
-    if(node.getKind()==Canvas::NodeKind::ImageEditor && layout.hasStatusPills())titleRect.setWidth(std::min(140.,layout.statusPill(0).left()-titleRect.left()-8));
+    if(node.getKind()==Canvas::NodeKind::ImageEditor && layout.hasStatusPills())titleRect.setWidth(std::min(140.,layout.statusPill(1).left()-titleRect.left()-8));
     p.setFont(makeNodeFont(std::min(10.5f*Canvas::NodePresentation::titleScale(),float(titleRect.height()*.65)),QFont::DemiBold));p.setPen(UI::Theme::color(235,241,250));
     p.drawText(titleRect,Qt::AlignVCenter|Qt::AlignLeft, UI::I18n::text(p.fontMetrics().elidedText(UI::I18n::text(QString::fromStdString(node.getTitle())),Qt::ElideRight,int(titleRect.width()))));
     // Header Status Pills for ImageEditor
     if (node.getKind() == Canvas::NodeKind::ImageEditor && layout.hasStatusPills()) {
-        auto icon=[&](QRectF rect,UI::IconType type){auto svg=UI::VectorIcons::getSvgTemplate(type);svg.replace("COLOR",UI::Theme::color(150,216,235).name());QSvgRenderer renderer(svg.toUtf8());renderer.render(&p,QRectF(rect.left()+5,rect.center().y()-6,12,12));};
-        float pillY = layout.statusPill(0).y();
-        float pillH = 22.0f;
-
-        // 1. Auto-insert into node pill
-        float pill1X = layout.statusPill(0).x();
-        float pill1W = 155.0f;
-        QRectF p1(pill1X, pillY, pill1W, pillH);
-        p.setPen(QPen(node.isAutoInsertIntoNode() ? UI::Theme::color(34, 197, 94) : UI::Theme::color(71, 85, 105), 1.0));
-        p.setBrush(node.isAutoInsertIntoNode() ? UI::Theme::color(20, 83, 45, 160) : UI::Theme::color(30, 41, 59));
-        p.drawRoundedRect(p1, 4.0, 4.0);
-        if(node.getHoveredEditorControl()==70)p.fillRect(p1.adjusted(1,1,-1,-1),UI::Theme::color(29,77,101));
-
-        p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
-        p.setPen(node.isAutoInsertIntoNode() ? UI::Theme::color(74, 222, 128) : UI::Theme::color(148, 163, 184));
-        icon(p1,UI::IconType::PushPin);
-        p.drawText(p1.adjusted(20,0,-3,0), Qt::AlignCenter, UI::I18n::text(node.isAutoInsertIntoNode() ? "Auto-insert into node" : "Auto-insert off"));
-
-        // 2. Job done / Status pill
-        float pill2X = pill1X + pill1W + 8.0f;
-        float pill2W = 90.0f;
-        QRectF p2(pill2X, pillY, pill2W, pillH);
-        p.setPen(QPen(UI::Theme::color(13, 148, 136), 1.0));
-        p.setBrush(UI::Theme::color(19, 78, 74, 160));
-        p.drawRoundedRect(p2, 4.0, 4.0);
-        p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
-        p.setPen(UI::Theme::color(45, 212, 191));
-        icon(p2,UI::IconType::Clock);
-        const auto& outputs=node.getEditorOutputImages();
-        const bool hasOutput=std::any_of(outputs.begin(),outputs.end(),[](const auto& path){return !path.empty();});
-        p.drawText(p2.adjusted(20,0,-3,0), Qt::AlignCenter, UI::I18n::text(node.isGenerating() ? "Running..." : hasOutput?"Job done":"Ready"));
-
-        // 3. Download pill
-        float pill3X = pill2X + pill2W + 8.0f;
-        float pill3W = 96.0f;
-        QRectF p3(pill3X, pillY, pill3W, pillH);
-        p.setPen(QPen(UI::Theme::color(22, 163, 74), 1.0));
-        p.setBrush(UI::Theme::color(20, 83, 45, 160));
-        p.drawRoundedRect(p3, 4.0, 4.0);
-        if(node.getHoveredEditorControl()==72)p.fillRect(p3.adjusted(1,1,-1,-1),UI::Theme::color(29,77,101));
-        p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
-        p.setPen(UI::Theme::color(74, 222, 128));
-        icon(p3,UI::IconType::Save);
-        p.drawText(p3.adjusted(20,0,-3,0), Qt::AlignCenter, UI::I18n::text(node.getProperty("editor_create_zip", "0")=="1" ? "ZIP" : "Download"));
+        const auto status=layout.statusPill(1);
+        const auto &outputs=node.getEditorOutputImages();
+        const bool hasOutput=!node.getOutputImagePath().empty()||std::any_of(outputs.begin(),outputs.end(),[](const auto &path){return !path.empty();});
+        p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(19,78,74,160));p.drawRoundedRect(status,4,4);
+        p.setFont(makeNodeFont(7.5f,QFont::DemiBold));p.setPen(UI::Theme::color(45,212,191));
+        p.drawText(status,Qt::AlignCenter,UI::I18n::text(node.isGenerating()?"Generating...":hasOutput?"Done":"Ready"));
+        for(int index:{0,2}) {
+            const auto rect=layout.statusPill(index);
+            const bool active=index==0&&node.isAutoInsertIntoNode();
+            const bool hover=node.getHoveredEditorControl()==70+index;
+            p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(hover?QColor(29,77,101):active?QColor(20,83,45,160):QColor(30,41,59)));
+            p.drawRoundedRect(rect,4,4);
+            const auto color=active?UI::Theme::color(74,222,128):UI::Theme::color(203,216,231);
+            auto svg=UI::VectorIcons::getSvgTemplate(index==0?UI::IconType::PushPin:UI::IconType::Save);svg.replace("COLOR",color.name());
+            QSvgRenderer renderer(svg.toUtf8());renderer.render(&p,QRectF(rect.center()-QPointF(6,6),QSizeF(12,12)));
+        }
     }
 
     p.restore();

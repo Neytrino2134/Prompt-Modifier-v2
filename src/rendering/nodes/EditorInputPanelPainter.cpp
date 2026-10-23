@@ -18,7 +18,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
     float inHdrY = contentY;
     float inHdrH = 26.0f;
     QRectF inHdrRect(leftX, inHdrY, leftW, inHdrH);
-    p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
+    p.setPen(Qt::NoPen);
     p.setBrush(UI::Theme::color(30, 41, 59));
     p.drawRoundedRect(inHdrRect, 4.0, 4.0);
 
@@ -36,6 +36,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
     state.iconButton(layout.inputHeaderAction(1),UI::IconType::SettingsGear,61);
     state.iconButton(layout.inputHeaderAction(2),UI::IconType::Trash,62);
     state.iconButton(layout.inputHeaderAction(3),UI::IconType::LinkChain,88);
+    state.iconButton(layout.inputHeaderAction(4),UI::IconType::ClipboardPaste,89);
     if(!Canvas::EditorCanvasPaging::sourceB(node)) {
         const UI::IconType icons[]={UI::IconType::Grid2x2,UI::IconType::WinClose,UI::IconType::ResetCanvasLoop};
         for(int i=0;i<3;++i)state.iconButton(layout.selectionButton(false,i),icons[i],80+i);
@@ -67,8 +68,6 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
         p.save();p.setPen(QPen(UI::Theme::primary(),2.6,Qt::SolidLine,Qt::RoundCap));
         p.drawLine(center-QPointF(half,0),center+QPointF(half,0));
         p.drawLine(center-QPointF(0,half),center+QPointF(0,half));
-        p.setFont(makeNodeFont(7.f));p.setPen(UI::Theme::color(149,184,207));
-        p.drawText(QRectF(rect.left()+8,center.y()+16,rect.width()-16,std::max(18.,rect.height()/2-20)),Qt::AlignHCenter|Qt::AlignTop|Qt::TextWordWrap,UI::I18n::text("Drop or Click"));
         p.restore();
     };
     if (totalImages == 0) {
@@ -213,40 +212,12 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
     p.setPen(UI::Theme::color(102, 215, 250));
     p.drawText(layout.promptLibrary().adjusted(0, 0, -10, 0), Qt::AlignRight | Qt::AlignVCenter, UI::I18n::text("▾"));
 
-    // (B) Prompt Library Window button
-    const auto winRect = layout.promptLibraryWindow();
-    promptBtn(winRect, 51);
-    const auto wc = winRect.center();
-    p.setPen(QPen(UI::Theme::color(102, 215, 250), 1.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.setBrush(Qt::NoBrush);
-    p.drawRoundedRect(QRectF(wc.x() - 8, wc.y() - 8, 16, 16), 3, 3);
-    p.drawLine(wc + QPointF(-8, -3), wc + QPointF(8, -3));
-    p.drawLine(wc + QPointF(-2, -3), wc + QPointF(-2, 8));
-
-    // (C) Actions: + (52), ↻ (53), 🎤 (54)
-    for (int i = 0; i < 3; ++i) {
-        const auto rect = layout.promptAction(i);
-        promptBtn(rect, 52 + i);
-        const auto c = rect.center();
-        p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(UI::Theme::color(102, 215, 250), 1.8, Qt::SolidLine, Qt::RoundCap));
-        if (i == 0) {
-            p.drawLine(c + QPointF(-7, 0), c + QPointF(7, 0));
-            p.drawLine(c + QPointF(0, -7), c + QPointF(0, 7));
-        } else if (i == 1) {
-            p.drawArc(QRectF(c.x() - 7, c.y() - 7, 14, 14), 45 * 16, 280 * 16);
-            p.drawLine(c + QPointF(2, -7), c + QPointF(7, -7));
-            p.drawLine(c + QPointF(7, -7), c + QPointF(7, -2));
-        } else {
-            p.drawRoundedRect(QRectF(c.x() - 4, c.y() - 9, 8, 12), 4, 4);
-            p.drawArc(QRectF(c.x() - 8, c.y() - 7, 16, 16), 180 * 16, 180 * 16);
-            p.drawLine(c + QPointF(0, 9), c + QPointF(0, 13));
-            p.drawLine(c + QPointF(-5, 13), c + QPointF(5, 13));
-        }
-    }
-
+    const auto winRect=layout.promptLibraryWindow();promptBtn(winRect,51);
+    drawPromptToolbarIcon(p,winRect,PromptToolbarIcon::Library);
+    const PromptToolbarIcon actions[]={PromptToolbarIcon::Add,PromptToolbarIcon::Refresh,PromptToolbarIcon::Microphone};
+    for(int i=0;i<3;++i) {const auto rect=layout.promptAction(i);promptBtn(rect,52+i);drawPromptToolbarIcon(p,rect,actions[i]);}
     promptBtn(layout.promptClearText(),55);
-    state.icon(layout.promptClearText(),UI::IconType::Trash);
+    drawPromptToolbarIcon(p,layout.promptClearText(),PromptToolbarIcon::Trash);
     renderNodeTextField(p, node, "content", state.context.textController);
 }
 } // namespace Rendering::Nodes

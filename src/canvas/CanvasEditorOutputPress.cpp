@@ -1,10 +1,40 @@
 #include "ImageEditorLayout.h"
+#include <QLineEdit>
+#include <QIntValidator>
 #include "CanvasWidgetSupport.h"
 #include "rendering/ToggleAnimationManager.h"
 #include "../app/PromptLibraryPanel.h"
 #include "../app/DictationDialog.h"
 
 namespace UI {
+namespace {
+class EditorRangeInput final : public QLineEdit {
+public:
+    EditorRangeInput(const QString &text, QWidget *owner) : QLineEdit(text, owner) {
+        // A separate tool window never paints into the Direct3D canvas surface.
+        setWindowFlags(Qt::Tool | Qt::FramelessWindowHint);
+        qApp->installEventFilter(this);
+    }
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override {
+        if (isVisible() && event->type() == QEvent::MouseButtonPress) {
+            const auto *widget = qobject_cast<QWidget *>(watched);
+            if (widget != this && (!widget || !isAncestorOf(widget)))
+                emit editingFinished();
+        }
+        if (watched == this && isVisible() && event->type() == QEvent::WindowDeactivate)
+            emit editingFinished();
+        return QLineEdit::eventFilter(watched, event);
+    }
+    void focusOutEvent(QFocusEvent *event) override {
+        const bool invalid = !hasAcceptableInput();
+        QLineEdit::focusOutEvent(event);
+        // QLineEdit suppresses editingFinished for an empty/invalid number.
+        // Still dismiss the overlay and keep the previous range value.
+        if (invalid) emit editingFinished();
+    }
+};
+}
 
 bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode, float localX,
                                            float localY, QMouseEvent *event,
@@ -15,77 +45,67 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
     // 2. RIGHT PANE INTERACTIONS
     // ==========================================
     if (localX >= rightX && localX <= rightX + rightW) {
-        // (A) Output Header Bar
-        float outHdrY = contentY;
-        float outHdrH = 26.0f;
-        if (localY >= outHdrY && localY <= outHdrY + outHdrH) {
-            const QPointF local(localX, localY);
-            if (Canvas::EditorCanvasPaging::previous(rightX + 340, outHdrY).contains(local) ||
-                Canvas::EditorCanvasPaging::next(rightX + 340, outHdrY).contains(local)) {
-                Canvas::EditorCanvasPaging::turn(
-                    *hitNode, true,
-                    Canvas::EditorCanvasPaging::next(rightX + 340, outHdrY).contains(local) ? 1 : -1);
-                update();
-                return true;
+        const QPointF local(localX,localY);
+        const auto invalidate=[&] {
+            hitNode->markDirty();m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();
+        };
+        if(layout.clearOutputs().contains(local)) {
+            hitNode->clearEditorOutputImages();hitNode->setOutputImagePath("");invalidate();return true;
+        }
+        if(hitNode->isSequenceMode()) {
+            if(Canvas::EditorCanvasPaging::previous(rightX+340,contentY).contains(local)||Canvas::EditorCanvasPaging::next(rightX+340,contentY).contains(local)) {
+                Canvas::EditorCanvasPaging::turn(*hitNode,true,Canvas::EditorCanvasPaging::next(rightX+340,contentY).contains(local)?1:-1);invalidate();return true;
             }
-            if (layout.clearOutputs().contains(local)) {
-                hitNode->clearEditorOutputImages();
-                hitNode->setOutputImagePath("");
-                hitNode->markDirty();
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                update();
-                emit statusMessageChanged("Cleared output images state");
-                return true;
+            const int maximum=std::max(1,Canvas::EditorCanvasPaging::outputCount(*hitNode));
+            for(bool end:{false,true}) {
+                const int current=end?hitNode->getEditorRangeEnd():hitNode->getEditorRangeStart();
+                for(bool increment:{false,true})if(layout.rangeArrow(end,increment).contains(local)) {
+                    const int value=std::clamp(current+(increment?1:-1),1,maximum);
+                    if(end)hitNode->setEditorRangeEnd(value);else hitNode->setEditorRangeStart(value);
+                    invalidate();return true;
+                }
+                if(layout.rangeField(end).contains(local)) {
+                    finishInNodeTextEdit();
+                    for (auto *previous : findChildren<QLineEdit *>("editorRangeInput")) {
+                        previous->clearFocus();
+                        previous->hide();
+                        previous->deleteLater();
+                    }
+                    auto *edit=new EditorRangeInput(QString::number(current),this);
+                    edit->setObjectName("editorRangeInput");edit->setAlignment(Qt::AlignCenter);
+                    edit->setValidator(new QIntValidator(1,maximum,edit));
+                    edit->setStyleSheet("QLineEdit { color: #cbd8e7; background: #0f1520; border: none; border-radius: 3px; padding: 0px; }");
+                    const auto rect=layout.rangeField(end);const auto bounds=hitNode->getBounds();
+                    const auto screen=m_camera.worldToScreen(bounds.x+float(rect.left()),bounds.y+float(rect.top()),width(),height());
+                    const float zoom=m_camera.getZoom();
+                    const auto global=mapToGlobal(QPoint(qRound(screen.x),qRound(screen.y)));
+                    edit->setGeometry(global.x(),global.y(),std::max(20,qRound(rect.width()*zoom)),std::max(16,qRound(rect.height()*zoom)));
+                    auto font=edit->font();font.setPixelSize(std::max(9,qRound(11*zoom)));edit->setFont(font);
+                    setProperty("shortcutTextEditing",true);
+                    connect(edit,&QLineEdit::editingFinished,this,[this,edit,hitNode,end,maximum] {
+                        if(edit->property("committed").toBool())return;
+                        edit->setProperty("committed",true);
+                        if(m_scene.getEntity(hitNode->getId())==hitNode && edit->hasAcceptableInput()) {
+                            const int value=std::clamp(edit->text().toInt(),1,maximum);
+                            if(end)hitNode->setEditorRangeEnd(value);else hitNode->setEditorRangeStart(value);
+                            hitNode->markDirty();m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();
+                        }
+                        setProperty("shortcutTextEditing",false);edit->hide();edit->deleteLater();update();
+                    });
+                    edit->show();edit->raise();edit->setFocus();edit->selectAll();return true;
+                }
+            }
+            if(layout.rangeApply().contains(local)) {
+                const int first=std::min(hitNode->getEditorRangeStart(),hitNode->getEditorRangeEnd());
+                const int last=std::max(hitNode->getEditorRangeStart(),hitNode->getEditorRangeEnd());
+                for(int i=0;i<maximum;++i)hitNode->setEditorOutputChecked(i,i+1>=first&&i+1<=last);
+                invalidate();return true;
             }
         }
-
-        // (B) Toolbar (Range selector & action buttons)
-        float toolY = outHdrY + outHdrH + 6.0f;
-        float toolH = 28.0f;
-        if (localY >= toolY && localY <= toolY + toolH) {
-            // Left range steppers
-            float rX = rightX + 6.0f;
-            if (localX >= rX && localX <= rX + 44.0f) {
-                // Range Start ⇅
-                int curStart = hitNode->getEditorRangeStart();
-                hitNode->setEditorRangeStart(curStart >= Canvas::EditorCanvasPaging::outputCount(*hitNode) ? 1 : curStart + 1);
-                hitNode->markDirty();
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                update();
-                return true;
-            }
-            rX += 64.0f;
-            if (localX >= rX && localX <= rX + 44.0f) {
-                // Range End ⇅
-                int curEnd = hitNode->getEditorRangeEnd();
-                hitNode->setEditorRangeEnd(curEnd >= Canvas::EditorCanvasPaging::outputCount(*hitNode) ? 1 : curEnd + 1);
-                hitNode->markDirty();
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                update();
-                return true;
-            }
-            rX += 48.0f;
-            if (localX >= rX && localX <= rX + 24.0f) {
-                // Apply range check
-                int rS = hitNode->getEditorRangeStart();
-                int rE = hitNode->getEditorRangeEnd();
-                int totalFrames = Canvas::EditorCanvasPaging::outputCount(*hitNode);
-                for (int i = 0; i < totalFrames; ++i) {
-                    hitNode->setEditorOutputChecked(i, (i + 1 >= rS && i + 1 <= rE));
-                }
-                hitNode->markDirty();
-                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                update();
-                emit statusMessageChanged(QString("Selected range %1 to %2").arg(rS).arg(rE));
-                return true;
-            }
-
-            // Right Action Buttons: [✓] [⊘] [⇄] [▶] [⬇] [📁] [🗑️] [🔄]
-            float tBtnW = 24.0f;
-            float tBtnGap = 4.0f;
-            float tStartX = rightX + rightW - (8 * (tBtnW + tBtnGap)) - 4.0f;
-            if (localX >= tStartX) {
-                int tIdx=-1;for(int i=0;i<8;++i)if(layout.toolbar(i).contains(QPointF(localX,localY)))tIdx=i;if(tIdx<0)return true;
+        const float toolY=layout.toolbarY()-2,toolH=28;
+        if(localY>=toolY&&localY<=toolY+toolH) {
+            int tIdx=-1;for(int i=0;i<8;++i)if(layout.toolbar(i).contains(local))tIdx=i;
+            if(tIdx>=0) {
                 int totalFrames = Canvas::EditorCanvasPaging::outputCount(*hitNode);
                 switch (tIdx) {
                 case 0: { // Select all [✓]
@@ -176,6 +196,7 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
                 if (!cardImg.empty() && QFile::exists(QString::fromStdString(cardImg))) {
                     m_dragImageStartPos = event->pos();
                     m_dragImageCandidateNodeId = hitNode->getId();
+                    if(!hitNode->isSequenceMode())setProperty("editorInputPreviewPath",QString::fromStdString(cardImg));
                     emit statusMessageChanged(QString("Selected output frame #%1").arg(cardIdx + 1));
                 } else {
                     emit statusMessageChanged(

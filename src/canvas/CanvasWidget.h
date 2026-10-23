@@ -78,6 +78,7 @@ class CanvasWidget : public QWidget {
     void stopImageDropHover();
     void copySelectionToClipboard();
     void pasteFromClipboard(const std::optional<Canvas::Point2D> &targetPos = std::nullopt);
+    bool pasteIntoImageEditor(const std::shared_ptr<Canvas::NodeEntity>& node, bool imagesOnly = false);
     void duplicateSelected();
     void exportCanvasToImage(const QString &filePath);
     void frameSelectionOrAll();

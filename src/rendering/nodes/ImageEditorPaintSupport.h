@@ -81,6 +81,7 @@ struct ImageEditorPaintContext {
                        .arg(Canvas::EditorCanvasPaging::pageCount(node, output))));
     }
     void scrollBar(bool output)const {
+        if (Canvas::EditorCanvasPaging::pageCount(node,output) <= 1) return;
         const auto track=layout.scrollTrack(output);
         p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(24,36,52));p.drawRoundedRect(track,4,4);
         p.setBrush(Canvas::EditorCanvasPaging::pageCount(node,output)>1?UI::Theme::color(80,151,177):UI::Theme::color(51,65,85));

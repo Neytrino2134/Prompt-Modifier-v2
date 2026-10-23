@@ -2,6 +2,7 @@
 #include "CanvasWidgetSupport.h"
 #include "TextFieldScroll.h"
 #include "ImageViewerLayout.h"
+#include "ImageEditorLayout.h"
 
 namespace UI {
 
@@ -30,7 +31,7 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
     if(event->button()==Qt::LeftButton&&(hitNode->getKind()==Canvas::NodeKind::TextInput||hitNode->getKind()==Canvas::NodeKind::ImageEditor||hitNode->getKind()==Canvas::NodeKind::ImageViewer)) {
         if(const auto field=Canvas::NodeLayout::hitTestTextField(*hitNode,{localX,localY});field&&field->multiline) {
             const auto scroll=Canvas::TextFieldScroll::measure(*hitNode,*field,m_textController);
-            if(scroll.track.adjusted(-2,0,2,0).contains({localX,localY})) {
+            if(scroll.maximum>0 && scroll.track.adjusted(-2,0,2,0).contains({localX,localY})) {
                 if(!m_textController.isFieldActive(hitNode->getId(),field->fieldKey))startInNodeTextEdit(hitNode,field->fieldKey,{-1,-1});
                 setProperty("textScrollNode",QVariant::fromValue<qulonglong>(hitNode->getId()));
                 setProperty("textScrollField",QString::fromStdString(field->fieldKey));
@@ -70,6 +71,7 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
         int btn = imageAction;
         std::string imgPath =
             !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath() : hitNode->getImagePathA();
+        if(hitNode->getKind()==Canvas::NodeKind::ImageEditor)imgPath=Canvas::ImageEditorLayout::resultPath(*hitNode);
         if (!imgPath.empty() && QFile::exists(QString::fromStdString(imgPath))) {
             if (btn == 0) { // Download / Save
                 QString error;
@@ -85,7 +87,8 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
                 }
                 return true;
             } else if (btn == 2) { // Close / Clear
-                hitNode->setImagePathA("");
+                if(hitNode->getKind()==Canvas::NodeKind::ImageEditor)hitNode->clearEditorOutputImages();
+                else hitNode->setImagePathA("");
                 hitNode->setOutputImagePath("");
                 hitNode->setImageAreaHovered(false);
                 hitNode->setHoveredImageActionBtn(-1);
