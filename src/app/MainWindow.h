@@ -97,6 +97,8 @@ class MainWindow : public QMainWindow {
     void onTabRenamed(const QString &tabId, const QString &newName);
 
   private:
+    void cycleWindowSize();
+    void stepWindowPlacement(int direction);
     bool verifyNativeAutosave(QString *error, UI::SettingsDialog &preferences,
                               const std::shared_ptr<Canvas::NodeEntity> &restored);
     bool verifyNativeDesign(QString *error, UI::SettingsDialog &preferences, UI::CatalogModal &catalog,

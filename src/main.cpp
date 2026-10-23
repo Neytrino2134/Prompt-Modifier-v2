@@ -3,6 +3,7 @@
 #include "app/StartupSplashHost.h"
 #include "debug/IdleCpuProfiler.h"
 #include "canvas/CanvasWidget.h"
+#include "app/TrayManager.h"
 #include <QSettings>
 #include <QDir>
 #include <QFileInfo>
@@ -15,6 +16,7 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <shobjidl.h>
+#include <QWinEventNotifier>
 #pragma comment(lib, "shell32.lib")
 #endif
 
@@ -53,17 +55,41 @@ int main(int argc, char *argv[]) {
     // The splash helper belongs to the primary instance and does not own the lock.
     const auto closeMutex=[](void* handle){if(handle)CloseHandle(handle);};
     std::unique_ptr<void,decltype(closeMutex)> instanceMutex(nullptr,closeMutex);
+    std::unique_ptr<void,decltype(closeMutex)> activationEvent(nullptr,closeMutex);
     if(!splashHelperMode && !smoke && profileOutput.isEmpty()) {
         const HANDLE handle=CreateMutexW(nullptr,FALSE,L"Local\\PromptModifier2.Native.PrimaryInstance");
         const DWORD error=GetLastError();
         instanceMutex.reset(handle);
-        if(!handle || error==ERROR_ALREADY_EXISTS)return 0;
+        if(!handle)return 0;
+        activationEvent.reset(CreateEventW(nullptr,FALSE,FALSE,L"Local\\PromptModifier2.Native.Activate"));
+        if(error==ERROR_ALREADY_EXISTS) {
+            EnumWindows([](HWND window,LPARAM)->BOOL {
+                if(GetPropW(window,L"PromptModifier2.Native.Window")) {
+                    DWORD pid=0;GetWindowThreadProcessId(window,&pid);AllowSetForegroundWindow(pid);
+                    return FALSE;
+                }
+                return TRUE;
+            },0);
+            if(activationEvent)SetEvent(activationEvent.get());
+            return 0;
+        }
     }
 #endif
     // Qt-owned dialogs can follow EN/RU independently of the Windows language.
     QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     // High DPI scaling is default in Qt 6
     App::Application app(argc, argv);
+    bool activationPending=false;
+#ifdef _WIN32
+    std::unique_ptr<QWinEventNotifier> activationNotifier;
+    if(activationEvent) {
+        activationNotifier=std::make_unique<QWinEventNotifier>(activationEvent.get());
+        QObject::connect(activationNotifier.get(),&QWinEventNotifier::activated,&app,[&app,&activationPending]{
+            if(auto* window=app.mainWindow();window && window->trayManager())window->trayManager()->bringWindowToFront();
+            else activationPending=true;
+        });
+    }
+#endif
 
     QIcon appIcon;
     appIcon.addFile(":/icons/icon.png");
@@ -88,11 +114,17 @@ int main(int argc, char *argv[]) {
         return Debug::IdleCpu::runProfile(app,profileOutput,profileSeconds);
     }
 
-    const auto initialize = [&app, smoke](bool restorePreviousSession) {
+    const auto initialize = [&app, smoke,&activationPending](bool restorePreviousSession) {
         if (!app.initialize(restorePreviousSession)) {
             std::cerr << "Failed to initialize PromptModifier2 application." << std::endl;
             app.exit(1);
             return false;
+        }
+#ifdef _WIN32
+        SetPropW(reinterpret_cast<HWND>(app.mainWindow()->winId()),L"PromptModifier2.Native.Window",HANDLE(1));
+#endif
+        if(activationPending && app.mainWindow()->trayManager()) {
+            activationPending=false;app.mainWindow()->trayManager()->bringWindowToFront();
         }
         if (smoke)
             QTimer::singleShot(1500, &app, [&app] {

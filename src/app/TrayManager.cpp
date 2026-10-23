@@ -407,7 +407,7 @@ void TrayManager::bringWindowToFront() {
         return;
 
     if (m_mainWindow->isMinimized()) {
-        m_mainWindow->showNormal();
+        m_mainWindow->setWindowState(m_mainWindow->windowState() & ~Qt::WindowMinimized);
     }
     m_mainWindow->show();
     m_mainWindow->raise();

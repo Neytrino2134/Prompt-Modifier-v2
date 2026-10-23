@@ -275,6 +275,20 @@ void AppHeader::createRow1Titlebar() {
     layout->addWidget(m_pinBtn);
 
     // Window controls
+    auto* sizeCycle=new QPushButton(m_row1Widget);
+    sizeCycle->setObjectName("windowSizeCycleButton");sizeCycle->setFixedSize(40,40);
+    sizeCycle->setIcon(VectorIcons::get(IconType::WinMaximize,24,"#94a3b8","#ffffff","#ffffff"));
+    sizeCycle->setToolTip("Window size: 800 x 600 / 1920 x 1080 / 1920 x 540");
+    connect(sizeCycle,&QPushButton::clicked,this,&AppHeader::windowSizeCycleRequested);
+    layout->addWidget(sizeCycle);
+    for(int direction:{-1,1}) {
+        auto* position=new QPushButton(m_row1Widget);position->setFixedSize(40,40);
+        position->setObjectName(direction<0?"windowSnapLeftButton":"windowSnapRightButton");
+        position->setIcon(VectorIcons::get(direction<0?IconType::ChevronLeft:IconType::ChevronRight,24,"#94a3b8","#ffffff","#ffffff"));
+        position->setToolTip(direction<0?"Previous screen half":"Next screen half");
+        connect(position,&QPushButton::clicked,this,[this,direction]{emit windowPlacementRequested(direction);});
+        layout->addWidget(position);
+    }
     m_minBtn = new QPushButton(m_row1Widget);
     m_minBtn->setFixedSize(40, 40);
     m_minBtn->setToolTip("Minimize Window");

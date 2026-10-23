@@ -69,6 +69,8 @@ signals:
     void alwaysOnTopToggled(bool onTop);
     void minimizeRequested();
     void maximizeRequested();
+    void windowSizeCycleRequested();
+    void windowPlacementRequested(int direction);
     void closeRequested();
     void homeRequested();
     void resetCanvasRequested();

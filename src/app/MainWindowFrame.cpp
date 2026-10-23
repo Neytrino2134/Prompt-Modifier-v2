@@ -46,6 +46,8 @@
 #include <QComboBox>
 #include <QLineEdit>
 #include <QWindow>
+#include <QScreen>
+#include <algorithm>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -58,6 +60,42 @@
 #endif
 
 namespace App {
+
+void MainWindow::cycleWindowSize() {
+    const QSize sizes[]={QSize(800,600),QSize(1920,1080),QSize(1920,540)};
+    const int index=property("windowSizePreset").toInt()%3;
+    setProperty("windowSizePreset",(index+1)%3);
+    auto* target=screen();
+    if(isMaximized()||isFullScreen()||isMinimized())showNormal();
+    resize(sizes[index]);
+    if(target) {
+        const auto area=target->availableGeometry();
+        move(area.x()+std::max(0,(area.width()-width())/2),
+             area.y()+std::max(0,(area.height()-height())/2));
+    }
+}
+
+void MainWindow::stepWindowPlacement(int direction) {
+    auto screens=QGuiApplication::screens();
+    if(screens.isEmpty())return;
+    std::sort(screens.begin(),screens.end(),[](QScreen* a,QScreen* b){
+        const auto ga=a->geometry(),gb=b->geometry();
+        return ga.x()!=gb.x()?ga.x()<gb.x():ga.y()<gb.y();
+    });
+    QList<QRect> halves;
+    int currentScreen=0;
+    for(auto* display:screens) {
+        if(display==screen())currentScreen=halves.size()/2;
+        const auto area=display->availableGeometry();
+        const int leftWidth=area.width()/2;
+        halves.append(QRect(area.x(),area.y(),leftWidth,area.height()));
+        halves.append(QRect(area.x()+leftWidth,area.y(),area.width()-leftWidth,area.height()));
+    }
+    int index=(!isMaximized()&&!isFullScreen())?halves.indexOf(geometry()):-1;
+    index=index<0?currentScreen*2+(direction>0?1:0):(index+direction+halves.size())%halves.size();
+    if(isMaximized()||isFullScreen()||isMinimized())showNormal();
+    setGeometry(halves[index]);
+}
 
 void MainWindow::toggleFullScreenMode() {
     if (isFullScreen()) {
@@ -306,6 +344,13 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
             if(event->type()==QEvent::MouseMove&&property("headerDragPending").toBool()&&(mouse->buttons()&Qt::LeftButton)){
                 if((mouse->globalPosition().toPoint()-property("headerDragStart").toPoint()).manhattanLength()>=QApplication::startDragDistance()){
                     setProperty("headerDragPending",false);
+                    if(isMaximized()||isFullScreen()) {
+                        const auto cursor=mouse->globalPosition().toPoint();
+                        const double fraction=double(cursor.x()-x())/std::max(1,width());
+                        const int titleOffset=std::clamp(cursor.y()-y(),0,m_appHeader->height());
+                        showNormal();
+                        move(cursor.x()-int(width()*fraction),cursor.y()-titleOffset);
+                    }
                     if(windowHandle())windowHandle()->startSystemMove();
                 }
                 mouse->accept();return true;
@@ -503,8 +548,9 @@ bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr
         }
         if (msg->message == WM_GETMINMAXINFO) {
             MINMAXINFO *mmi = reinterpret_cast<MINMAXINFO *>(msg->lParam);
-            mmi->ptMinTrackSize.x = 1020;
-            mmi->ptMinTrackSize.y = 720;
+            const qreal scale=devicePixelRatioF();
+            mmi->ptMinTrackSize.x = LONG(minimumWidth()*scale);
+            mmi->ptMinTrackSize.y = LONG(minimumHeight()*scale);
             *result = 0;
             return true;
         }

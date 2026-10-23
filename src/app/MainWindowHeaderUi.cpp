@@ -219,6 +219,8 @@ void MainWindow::setupHeaderActions() {
         }
     });
     connect(m_appHeader, &UI::AppHeader::fullscreenToggled, this, &MainWindow::toggleFullScreenMode);
+    connect(m_appHeader, &UI::AppHeader::windowSizeCycleRequested, this, &MainWindow::cycleWindowSize);
+    connect(m_appHeader, &UI::AppHeader::windowPlacementRequested, this, &MainWindow::stepWindowPlacement);
     connect(m_appHeader, &UI::AppHeader::alwaysOnTopToggled, this, &MainWindow::setAlwaysOnTop);
     connect(m_appHeader, &UI::AppHeader::minimizeRequested, this, [this]() {
         if (m_trayManager && (m_trayManager->settings().minimizeAction == MinimizeAction::Tray ||
