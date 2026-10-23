@@ -119,6 +119,9 @@ public:
     void setRightOffset(int offset) {m_rightOffset=std::max(16,offset);reposition();if(parentWidget())parentWidget()->update();}
     int count() const { return m_cards.size(); }
     void showNotification(const QString& message, const QString& severity="info", const QString& filePath={}, int durationMs=0,bool important=false) {
+        // Use the mode currently shown by the bell, including queued notifications.
+        m_mode=NotificationPreferences::mode();
+        m_notificationsEnabled=m_mode!=NotificationPreferences::Mode::None;
         important=important||!filePath.isEmpty();
         if (!m_notificationsEnabled || (m_mode==NotificationPreferences::Mode::Important&&!important) || message.trimmed().isEmpty()) return;
         const qint64 lifetime = durationMs>0 ? durationMs : m_durationMs;

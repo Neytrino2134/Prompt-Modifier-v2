@@ -14,6 +14,8 @@
 #include <QGraphicsDropShadowEffect>
 #include <QMouseEvent>
 #include <QWindow>
+#include <QSvgRenderer>
+#include <QPainter>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -159,12 +161,22 @@ void AppHeader::createRow1Titlebar() {
     connect(m_notificationsBtn,&QPushButton::clicked,this,[]{NotificationPreferences::set(NotificationPreferences::Mode((int(NotificationPreferences::mode())+1)%3),NotificationPreferences::seconds());});
     new NotificationPreferences::Observer(m_notificationsBtn,[this]{
         const QSignalBlocker blocker(m_notificationsBtn);const auto mode=NotificationPreferences::mode();
-        m_notificationsBtn->setChecked(mode!=NotificationPreferences::Mode::None);
+        m_notificationsBtn->setCheckable(false);
+        m_notificationsBtn->setProperty("notificationMode",int(mode));
         const QStringList tips={"All notifications","No notifications","Important notifications only"};
         m_notificationsBtn->setToolTip(tips[int(mode)]);m_notificationsBtn->setAccessibleName(tips[int(mode)]);
         const auto icon=mode==NotificationPreferences::Mode::Important?IconType::NotificationBellCheck:
             mode==NotificationPreferences::Mode::None?IconType::NotificationBellMinus:IconType::NotificationBell;
-        m_notificationsBtn->setIcon(VectorIcons::get(icon,24));
+        // Semantic state colors stay the same on hover and across UI themes.
+        const QString color=mode==NotificationPreferences::Mode::None?"#ef4444":
+            mode==NotificationPreferences::Mode::Important?"#38bdf8":"#94a3b8";
+        auto svg=VectorIcons::getSvgTemplate(icon);svg.replace("COLOR",color);
+        QPixmap image(64,64);image.fill(Qt::transparent);
+        QPainter painter(&image);QSvgRenderer renderer(svg.toUtf8());renderer.render(&painter);painter.end();
+        QIcon stateIcon;
+        for(auto state:{QIcon::Off,QIcon::On})
+            for(auto appearance:{QIcon::Normal,QIcon::Active,QIcon::Selected})stateIcon.addPixmap(image,appearance,state);
+        m_notificationsBtn->setIcon(stateIcon);
     });
     layout->addWidget(m_notificationsBtn);
     m_mainMenuToggleBtn = new QPushButton(m_row1Widget);
@@ -321,7 +333,7 @@ void AppHeader::createRow1Titlebar() {
         button->setIconSize(QSize(24,24));button->setCursor(Qt::PointingHandCursor);
         button->setAutoDefault(false);
     }
-    for(auto* button:{m_notificationsBtn,m_mainMenuToggleBtn,m_statusLineToggleBtn,m_queueDrawerBtn,m_historyBtn})button->setProperty("iconToggle",true);
+    for(auto* button:{m_mainMenuToggleBtn,m_statusLineToggleBtn,m_queueDrawerBtn,m_historyBtn})button->setProperty("iconToggle",true);
     m_mainMenuToggleBtn->setIcon(VectorIcons::get(IconType::MenuBurger,24,"#94a3b8","#00d2ff","#ffffff"));
     m_statusLineToggleBtn->setIcon(VectorIcons::get(IconType::StatusToggleBars,24,"#94a3b8","#00d2ff","#ffffff"));
     m_queueDrawerBtn->setIcon(VectorIcons::get(IconType::QueueDrawerDoc,24,"#94a3b8","#00d2ff","#ffffff"));
