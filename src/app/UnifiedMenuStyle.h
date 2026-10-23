@@ -123,6 +123,7 @@ protected:
             if(menu->property("connectionMenuCustom").toBool())return false;
             paint(menu,menu->property("menuBackdrop").value<QImage>());
             paintItems(menu);
+            PopupMotion::paintedMenu(menu);
             return true;
         } else if (event->type() == QEvent::Hide) {
             PopupMotion::closingMenu(menu);

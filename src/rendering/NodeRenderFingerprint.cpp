@@ -45,7 +45,6 @@ size_t computeContentHash(const Canvas::NodeEntity &node,
     hash.append(node.isAutoDownload());
     hash.append(node.isBatchApiMode());
     hash.append(node.isGenerating());
-    if(node.getKind()==Canvas::NodeKind::ImageEditor&&node.isGenerating())hash.append(QDateTime::currentMSecsSinceEpoch()/50);
     hash.append(node.getHoveredHeaderButton());
     for (const auto *value : {&node.getTitle(), &node.getSubtitle(), &node.getContentText(),
                               &node.getImagePathA(), &node.getImagePathB(), &node.getOutputImagePath(),

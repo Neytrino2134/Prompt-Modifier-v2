@@ -7,13 +7,14 @@
 #include <QPointer>
 #include <QPropertyAnimation>
 #include <QWidgetAction>
+#include <QTimer>
 
 namespace UI {
 // A closing menu must release its modal loop immediately. Fade a noninteractive
 // copy instead of keeping the original menu alive after its action has fired.
 class PopupFadeFrame final:public QWidget {
 public:
-    explicit PopupFadeFrame(QWidget* source):QWidget(nullptr,Qt::ToolTip|Qt::FramelessWindowHint|Qt::WindowDoesNotAcceptFocus|Qt::WindowTransparentForInput),frame(source->grab()) {
+    explicit PopupFadeFrame(QWidget* source,const QPixmap& snapshot):QWidget(nullptr,Qt::ToolTip|Qt::FramelessWindowHint|Qt::WindowDoesNotAcceptFocus|Qt::WindowTransparentForInput),frame(snapshot) {
         setAttribute(Qt::WA_TranslucentBackground);setAttribute(Qt::WA_ShowWithoutActivating);
         setAttribute(Qt::WA_TransparentForMouseEvents);setAttribute(Qt::WA_DeleteOnClose);
         setGeometry(QRect(source->mapToGlobal(QPoint()),source->size()));
@@ -51,13 +52,16 @@ public:
         dragHandle(menu,title);
     }
     static void closingMenu(QMenu* menu) {install(menu)->fadeOut();}
+    static void paintedMenu(QMenu* menu) {install(menu)->captureFrame();}
 protected:
     bool eventFilter(QObject* watched,QEvent* event)override {
         if(watched==surface) {
             if(event->type()==QEvent::Show) {
-                shown=true;dragging=false;if(ghost)ghost->close();
+                shown=true;dragging=false;snapshot=QPixmap();if(ghost)ghost->close();
                 fade.stop();surface->setWindowOpacity(0.);
                 fade.setDuration(120);fade.setStartValue(0.);fade.setEndValue(1.);fade.start();
+            } else if(event->type()==QEvent::Paint && !capturing && !capturePending) {
+                captureFrame();
             } else if(event->type()==QEvent::Hide) {
                 if(!qobject_cast<QMenu*>(surface))fadeOut();
                 dragging=false;fade.stop();
@@ -73,17 +77,29 @@ protected:
         return QObject::eventFilter(watched,event);
     }
 private:
+    void captureFrame() {
+        if(capturing||capturePending)return;
+        capturePending=true;
+        QTimer::singleShot(0,this,[this]{
+            capturePending=false;
+            if(!shown||!surface->isVisible())return;
+            capturing=true;snapshot=surface->grab();capturing=false;
+        });
+    }
     explicit PopupMotion(QWidget* widget):QObject(widget),surface(widget),fade(widget,"windowOpacity",this) {
         setObjectName("popupMotion");fade.setEasingCurve(QEasingCurve::OutCubic);surface->installEventFilter(this);
     }
     void fadeOut() {
         if(!shown||QCoreApplication::closingDown())return;
         shown=false;fade.stop();if(ghost)ghost->close();
-        if(surface->windowOpacity()>.01)ghost=new PopupFadeFrame(surface);
+        // Never grab a hidden popup: QWidget::grab can temporarily show it again.
+        if(surface->windowOpacity()>.01 && !snapshot.isNull())ghost=new PopupFadeFrame(surface,snapshot);
     }
     QWidget* surface;
     QPropertyAnimation fade;
     QPointer<PopupFadeFrame> ghost;
+    QPixmap snapshot;
+    bool capturing=false,capturePending=false;
     bool shown=false,dragging=false;
     QPoint offset;
 };

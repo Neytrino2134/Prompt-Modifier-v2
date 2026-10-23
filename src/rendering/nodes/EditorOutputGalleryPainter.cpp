@@ -132,9 +132,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
             }
             if(node.isGenerating()){
                 p.save();p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(9,17,29,170));p.drawRoundedRect(cardRect.adjusted(1,1,-1,-1),4,4);
-                const auto center=cardRect.center();const qreal radius=std::min(18.,std::min(cardRect.width(),cardRect.height())*.15);
-                p.setBrush(Qt::NoBrush);p.setPen(QPen(UI::Theme::primary(),3,Qt::SolidLine,Qt::RoundCap));
-                p.drawArc(QRectF(center.x()-radius,center.y()-radius,radius*2,radius*2),-int(QDateTime::currentMSecsSinceEpoch()%1200)*360*16/1200,250*16);p.restore();
+                p.restore(); // The spinner is a separate cached GPU sprite.
             }
             const auto frameState =
                 QString::fromStdString(node.getProperty("frame_status_" + std::to_string(cardIdx), ""));
