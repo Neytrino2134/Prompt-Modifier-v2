@@ -207,6 +207,10 @@ bool CanvasWidget::nativeEvent(const QByteArray &eventType, void *message, qintp
 #ifdef _WIN32
     if (eventType == "windows_generic_MSG") {
         MSG *msg = static_cast<MSG *>(message);
+        if(msg->message==WM_WINDOWPOSCHANGING) {
+            auto* position=reinterpret_cast<WINDOWPOS*>(msg->lParam);
+            if(!(position->flags&SWP_NOSIZE))position->flags|=SWP_NOCOPYBITS;
+        }
         if (msg->message == WM_NCHITTEST) {
             QWidget *topWin = window();
             if (topWin && !topWin->isMaximized() && !topWin->isFullScreen()) {

@@ -241,6 +241,11 @@ void MainWindow::repositionOverlayPanels() {
 void MainWindow::resizeEvent(QResizeEvent *event) {
     QMainWindow::resizeEvent(event);
     repositionOverlayPanels();
+    // Publish one settled layout, rather than a canvas frame with old panel positions.
+    if(isVisible()&&!isMinimized()) {
+        if(m_appHeader)m_appHeader->repaint();
+        if(m_canvasWidget)QMetaObject::invokeMethod(m_canvasWidget,"onRenderTick",Qt::DirectConnection);
+    }
 }
 
 bool MainWindow::isAlwaysOnTop() const { return UI::WindowPin::enabled(this); }
@@ -536,6 +541,10 @@ bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr
 #ifdef _WIN32
     if (eventType == "windows_generic_MSG") {
         MSG *msg = static_cast<MSG *>(message);
+        if(msg->message==WM_WINDOWPOSCHANGING) {
+            auto* position=reinterpret_cast<WINDOWPOS*>(msg->lParam);
+            if(!(position->flags&SWP_NOSIZE))position->flags|=SWP_NOCOPYBITS;
+        }
         if (msg->message == WM_HOTKEY && msg->wParam == ClipboardHotkeyId) {
             QTimer::singleShot(0, this, &MainWindow::showClipboardHub);
             *result = 0;

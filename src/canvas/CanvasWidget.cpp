@@ -190,24 +190,8 @@ void CanvasWidget::resizeEvent(QResizeEvent *event) {
             }
         }
 
-        // Present once per monitor refresh, including live resize frames.
-        float fw = static_cast<float>(w);
-        float fh = static_cast<float>(h);
-        m_d3dDevice->beginFrame(0.12f, 0.12f, 0.14f, 1.0f);
-        m_imageRenderer->getNodeUiRenderer().beginFrame(m_camera.getZoom(),float(devicePixelRatioF()));
-        m_imageRenderer->updateFps(m_currentFps, m_currentFrameTimeMs);
-        const auto glass = glassOverlaysForFrame();
-        m_imageRenderer->render(
-            m_scene, m_camera, fw, fh, m_isMarqueeSelecting ? &m_currentMarqueeWorldRect : nullptr,
-            m_isConnecting ? &m_connectingStartWorldPos : nullptr,
-            m_isConnecting ? &m_connectingCurrentWorldPos : nullptr,
-            m_isConnecting ? &m_connectingColor : nullptr, m_hoveredNodeId, m_hoveredPortId,
-            (!m_activeSmartGuides.empty()) ? &m_activeSmartGuides : nullptr,
-            (!glass.empty()) ? &glass : nullptr, &m_textController);
-        if(m_notificationProvider) m_imageRenderer->renderNotifications(m_notificationProvider(),float(width()),float(height()),m_glassEnabled,float(m_glassAnimationTimer.elapsed()%600000)/1000.f);
-        captureGlassSurfaces();
-        if(m_captureGpuFrameRequested) readGpuFrame();
-        calculateFps(m_d3dDevice->endFrame(true));
+        // The top-level window renders after all overlay geometries are settled.
+        update();
     }
 }
 
@@ -278,6 +262,10 @@ void CanvasWidget::onRenderTick() {
 
     // 3. Render Direct3D frame
     if (m_d3dInitialized && m_d3dDevice && active) {
+        // Do not draw a new viewport into an old-sized buffer after a failed resize.
+        if(!m_d3dDevice->resize(uint32_t(std::max(1,width())),uint32_t(std::max(1,height())))) {
+            update();return;
+        }
         QElapsedTimer profileFrame;profileFrame.start();
         const auto now=m_frameTimer.nsecsElapsed();
         if(now-m_lastPresentedTime>500000000)m_presentedFrames.reset(now);

@@ -156,21 +156,23 @@ bool D3D11Device::resize(uint32_t width, uint32_t height) {
     if (!m_initialized || !m_swapChain) return false;
     if (width == 0 || height == 0) return true;
 
-    m_width = width;
-    m_height = height;
+    if(width==m_width && height==m_height && m_renderTargetView)return true;
 
-    // Release existing RTV before resizing swapchain buffers
+    // The immediate context also owns a reference to the bound back buffer.
+    // Resetting only our ComPtr can leave ResizeBuffers failing during live resize.
+    m_context->OMSetRenderTargets(0,nullptr,nullptr);
     m_renderTargetView.Reset();
 
     HRESULT hr = m_swapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);
-    if (FAILED(hr)) return false;
+    const bool resized=SUCCEEDED(hr);
+    if(resized) {m_width=width;m_height=height;}
 
     ComPtr<ID3D11Texture2D> backBuffer;
     hr = m_swapChain->GetBuffer(0, IID_PPV_ARGS(backBuffer.GetAddressOf()));
     if (FAILED(hr)) return false;
 
     hr = m_device->CreateRenderTargetView(backBuffer.Get(), nullptr, m_renderTargetView.GetAddressOf());
-    return SUCCEEDED(hr);
+    return resized && SUCCEEDED(hr);
 }
 
 void D3D11Device::beginFrame(float r, float g, float b, float a) {
