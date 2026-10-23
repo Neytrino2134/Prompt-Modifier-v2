@@ -62,7 +62,7 @@
 namespace App {
 
 void MainWindow::cycleWindowSize() {
-    const QSize sizes[]={QSize(800,600),QSize(1920,1080),QSize(1920,540)};
+    const QSize sizes[]={QSize(1024,768),QSize(1920,1080),QSize(1920,540)};
     const int index=property("windowSizePreset").toInt()%3;
     setProperty("windowSizePreset",(index+1)%3);
     auto* target=screen();

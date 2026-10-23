@@ -17,14 +17,19 @@ public:
 class HeaderActionRow final : public QWidget {
 public:
     using QWidget::QWidget;
-    void enableOverflow(const QList<QPushButton*>& optional) {
+    void enableOverflow(const QList<QPushButton*>& optional,QWidget* pinned,QWidget* decoration) {
+        m_arranging=true;
+        m_decoration=decoration;
         layout()->setSizeConstraint(QLayout::SetNoConstraint);
         setMinimumWidth(0);
         m_optional=optional;
         m_more=new QPushButton(this);m_more->setObjectName("headerOverflow");
         Design::iconButton(m_more,IconType::MoreDots);m_more->setToolTip("More tools");
+        m_more->setProperty("hideMenuIndicator",true);
+        HeaderAppearance::button(m_more);
         m_menu=new QMenu(m_more);m_menu->setStyleSheet(Design::content());m_more->setMenu(m_menu);
-        static_cast<QHBoxLayout*>(layout())->insertWidget(qMax(0,layout()->count()-4),m_more);
+        auto* row=static_cast<QHBoxLayout*>(layout());
+        row->insertWidget(row->indexOf(pinned),m_more);
         for(auto* source:optional) {
             auto* action=m_menu->addAction(source->icon(),source->toolTip());
             if(source->menu())action->setMenu(source->menu());
@@ -38,7 +43,7 @@ public:
                 m_actions[i]->setIcon(m_optional[i]->icon());
             }
         });
-        arrange();
+        m_arranging=false;arrange();
     }
     QSize minimumSizeHint() const override {return QSize(0,HeaderAppearance::size()+4);}
     int layoutPasses() const {return m_layoutPasses;}
@@ -57,6 +62,7 @@ private:
         int needed=row->minimumSize().width();
         if(!m_more->isHidden())needed-=m_more->width()+row->spacing();
         for(auto* button:m_optional)if(button->isHidden())needed+=qMax(button->minimumWidth(),button->minimumSizeHint().width())+row->spacing();
+        if(m_decoration->isHidden())needed+=m_decoration->sizeHint().width()+row->spacing();
         int hidden=0;
         for(int i=0;i<m_optional.size();++i) {
             if(needed<=width())break;
@@ -72,12 +78,14 @@ private:
             m_actions[i]->setCheckable(m_optional[i]->isCheckable());
             m_actions[i]->setChecked(m_optional[i]->isChecked());
         }
+        m_decoration->setVisible(needed<=width());
         m_more->setVisible(hidden>0);m_arranging=false;
     }
     QList<QPushButton*> m_optional;
     QList<QAction*> m_actions;
     QPushButton* m_more=nullptr;
     QMenu* m_menu=nullptr;
+    QWidget* m_decoration=nullptr;
     bool m_arranging=false;
     int m_layoutPasses=0;
 };

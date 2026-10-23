@@ -115,19 +115,19 @@ void AppHeader::createRow1Titlebar() {
     connect(mediaBtn,&QPushButton::clicked,this,&AppHeader::mediaPanelToggleRequested);
     layout->addWidget(mediaBtn);
 
-    auto *editorBtn = new QPushButton("Image Editor", m_row1Widget);
+    auto *editorBtn = new QPushButton(m_row1Widget);
     editorBtn->setObjectName("openImageEditorButton");
-    editorBtn->setFixedHeight(40);
-    editorBtn->setMinimumWidth(116);
+    editorBtn->setFixedSize(40,40);
+
     editorBtn->setCursor(Qt::PointingHandCursor);
     editorBtn->setIcon(VectorIcons::get(IconType::CropPen, 24, "#94a3b8", "#ffffff", "#00d2ff"));
     editorBtn->setToolTip("Открыть Image Editor");
     connect(editorBtn, &QPushButton::clicked, this, &AppHeader::imageEditorRequested);
     layout->addWidget(editorBtn);
-    auto *captureBtn = new QPushButton("Скриншот области", m_row1Widget);
+    auto *captureBtn = new QPushButton(m_row1Widget);
     captureBtn->setObjectName("screenCaptureButton");
-    captureBtn->setFixedHeight(40);
-    captureBtn->setMinimumWidth(152);
+    captureBtn->setFixedSize(40,40);
+
     captureBtn->setCursor(Qt::PointingHandCursor);
     captureBtn->setIcon(VectorIcons::get(IconType::Camera, 24, "#94a3b8", "#ffffff", "#00d2ff"));
     captureBtn->setToolTip("Скриншот области → Image Viewer + буфер обмена");ShortcutRegistry::instance().bindWidget(captureBtn,"global.capture");
@@ -264,6 +264,11 @@ void AppHeader::createRow1Titlebar() {
     sep2->setStyleSheet("background:#304962;border:0;");
     layout->addWidget(sep2);
 
+    auto* windowControls=new QWidget(m_row1Widget);
+    windowControls->setObjectName("windowControlsGroup");
+    auto* controlsLayout=new QHBoxLayout(windowControls);
+    controlsLayout->setContentsMargins(0,0,0,0);controlsLayout->setSpacing(2);
+    controlsLayout->setSizeConstraint(QLayout::SetFixedSize);
     // PIN (Always on Top)
     m_pinBtn = new QPushButton(m_row1Widget);
     m_pinBtn->setObjectName("mainWindowPinButton");
@@ -272,43 +277,44 @@ void AppHeader::createRow1Titlebar() {
     m_pinBtn->setIcon(VectorIcons::get(IconType::PushPin, 24, "#94a3b8", "#00d2ff", "#00d2ff"));
     m_pinBtn->setToolTip("PIN — Always on Top");
     connect(m_pinBtn, &QPushButton::clicked, this, &AppHeader::onPinClicked);
-    layout->addWidget(m_pinBtn);
+    controlsLayout->addWidget(m_pinBtn);
 
     // Window controls
     auto* sizeCycle=new QPushButton(m_row1Widget);
     sizeCycle->setObjectName("windowSizeCycleButton");sizeCycle->setFixedSize(40,40);
     sizeCycle->setIcon(VectorIcons::get(IconType::WinMaximize,24,"#94a3b8","#ffffff","#ffffff"));
-    sizeCycle->setToolTip("Window size: 800 x 600 / 1920 x 1080 / 1920 x 540");
+    sizeCycle->setToolTip("Window size: 1024 x 768 / 1920 x 1080 / 1920 x 540");
     connect(sizeCycle,&QPushButton::clicked,this,&AppHeader::windowSizeCycleRequested);
-    layout->addWidget(sizeCycle);
+    controlsLayout->addWidget(sizeCycle);
     for(int direction:{-1,1}) {
         auto* position=new QPushButton(m_row1Widget);position->setFixedSize(40,40);
         position->setObjectName(direction<0?"windowSnapLeftButton":"windowSnapRightButton");
         position->setIcon(VectorIcons::get(direction<0?IconType::ChevronLeft:IconType::ChevronRight,24,"#94a3b8","#ffffff","#ffffff"));
         position->setToolTip(direction<0?"Previous screen half":"Next screen half");
         connect(position,&QPushButton::clicked,this,[this,direction]{emit windowPlacementRequested(direction);});
-        layout->addWidget(position);
+        controlsLayout->addWidget(position);
     }
     m_minBtn = new QPushButton(m_row1Widget);
     m_minBtn->setFixedSize(40, 40);
     m_minBtn->setToolTip("Minimize Window");
     m_minBtn->setIcon(VectorIcons::get(IconType::WinMinimize, 24, "#94a3b8", "#ffffff", "#ffffff"));
     connect(m_minBtn, &QPushButton::clicked, this, &AppHeader::minimizeRequested);
-    layout->addWidget(m_minBtn);
+    controlsLayout->addWidget(m_minBtn);
 
     m_maxBtn = new QPushButton(m_row1Widget);
     m_maxBtn->setFixedSize(40, 40);
     m_maxBtn->setToolTip("Maximize / Restore Window");
     m_maxBtn->setIcon(VectorIcons::get(IconType::WinMaximize, 24, "#94a3b8", "#ffffff", "#ffffff"));
     connect(m_maxBtn, &QPushButton::clicked, this, &AppHeader::maximizeRequested);
-    layout->addWidget(m_maxBtn);
+    controlsLayout->addWidget(m_maxBtn);
 
     m_closeBtn = new QPushButton(m_row1Widget);
     m_closeBtn->setFixedSize(40, 40);
     m_closeBtn->setToolTip("Close Application");
     m_closeBtn->setIcon(VectorIcons::get(IconType::WinClose, 24, "#94a3b8", "#ffffff", "#ffffff"));
     connect(m_closeBtn, &QPushButton::clicked, this, &AppHeader::closeRequested);
-    layout->addWidget(m_closeBtn);
+    controlsLayout->addWidget(m_closeBtn);
+    layout->addWidget(windowControls);
 
     for(auto* button:m_row1Widget->findChildren<QPushButton*>()) {
         button->setStyleSheet(Design::buttons()+(button->text().isEmpty()?"QPushButton {padding:0;}":"QPushButton {padding:0 10px;}"));
@@ -324,7 +330,7 @@ void AppHeader::createRow1Titlebar() {
     Design::role(m_closeBtn,"danger");
     m_modePillBtn->setIcon(VectorIcons::get(IconType::GenerationBolt,24,"#ffce6f"));
     m_modePillBtn->setText("Normal · Direct");
-    static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_clearCacheBtn,m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_fullscreenBtn,m_reloadBtn,m_queueDrawerBtn,m_pinBtn,m_historyBtn,editorBtn,captureBtn,clipboardBtn,m_modePillBtn,m_statusLineToggleBtn});
+    static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_clearCacheBtn,m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_fullscreenBtn,m_reloadBtn,m_queueDrawerBtn,m_historyBtn,editorBtn,captureBtn,clipboardBtn,m_modePillBtn,m_statusLineToggleBtn,m_helpBtn,m_langBtn,mediaBtn,m_notificationsBtn,m_settingsBtn,m_mainMenuToggleBtn},windowControls,logoBox);
     m_mainLayout->addWidget(m_row1Widget);
 }
 
