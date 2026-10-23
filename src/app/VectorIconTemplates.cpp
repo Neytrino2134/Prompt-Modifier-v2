@@ -482,7 +482,7 @@ QString VectorIcons::getSvgTemplate(IconType type) {
 
     case IconType::CursorSkinArrow:
         return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M15 21.7 L13.7 16.6 L18.7 15.9 L4.5 3.5 L9 20 L11.8 15.4 Z" stroke="COLOR" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M5 3 L5 19 L9.5 15.3 L12.7 22 L16.2 20.3 L13 13.9 L19 13 Z" fill="COLOR" stroke="COLOR" stroke-width="1.2" stroke-linejoin="round"/>
         </svg>)";
 
     case IconType::FullscreenBox:

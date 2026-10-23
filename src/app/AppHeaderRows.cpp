@@ -94,12 +94,6 @@ void AppHeader::createRow1Titlebar() {
     connect(m_helpBtn, &QPushButton::clicked, this, &AppHeader::helpRequested);
     layout->addWidget(m_helpBtn);
 
-    m_clearCacheBtn = new QPushButton(m_row1Widget);
-    m_clearCacheBtn->setFixedSize(40, 40);
-    m_clearCacheBtn->setIcon(
-        VectorIcons::get(IconType::ClearCacheBroom, 24, "#94a3b8", "#ffffff", "#00d2ff"));
-    m_clearCacheBtn->setToolTip("Clear Unused Full-Size Image Cache");
-    connect(m_clearCacheBtn, &QPushButton::clicked, this, &AppHeader::clearCacheRequested);
 
 
     m_settingsBtn = new QPushButton(m_row1Widget);
@@ -115,7 +109,6 @@ void AppHeader::createRow1Titlebar() {
     mediaBtn->setToolTip("Показать / скрыть медиапанель");
     mediaBtn->setAccessibleName(mediaBtn->toolTip());
     connect(mediaBtn,&QPushButton::clicked,this,&AppHeader::mediaPanelToggleRequested);
-    layout->addWidget(mediaBtn);
 
     auto *editorBtn = new QPushButton(m_row1Widget);
     editorBtn->setObjectName("openImageEditorButton");
@@ -261,14 +254,9 @@ void AppHeader::createRow1Titlebar() {
     connect(m_fullscreenBtn, &QPushButton::clicked, this, &AppHeader::fullscreenToggled);
 
 
-    m_reloadBtn = new QPushButton(m_row1Widget);
-    m_reloadBtn->setFixedSize(40, 40);
-    m_reloadBtn->setIcon(VectorIcons::get(IconType::ReloadArrow, 24, "#94a3b8", "#ffffff", "#ef4444"));
-    m_reloadBtn->setToolTip("Reload Project");
-    connect(m_reloadBtn, &QPushButton::clicked, this, &AppHeader::reloadProjectRequested);
 
 
-    for (auto *tool : {m_clearCacheBtn, m_themeBtn, m_panelBgBtn, m_cursorSkinBtn, m_fullscreenBtn, m_reloadBtn})
+    for (auto *tool : {mediaBtn, m_themeBtn, m_panelBgBtn, m_cursorSkinBtn, m_fullscreenBtn})
         layout->addWidget(tool);
 
     auto *sep2 = new QFrame(m_row1Widget);
@@ -342,7 +330,7 @@ void AppHeader::createRow1Titlebar() {
     Design::role(m_closeBtn,"danger");
     m_modePillBtn->setIcon(VectorIcons::get(IconType::GenerationBolt,24,"#ffce6f"));
     m_modePillBtn->setText("Normal · Direct");
-    static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_clearCacheBtn,m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_fullscreenBtn,m_reloadBtn,m_queueDrawerBtn,m_historyBtn,editorBtn,captureBtn,clipboardBtn,m_modePillBtn,m_statusLineToggleBtn,m_helpBtn,m_langBtn,mediaBtn,m_notificationsBtn,m_settingsBtn,m_mainMenuToggleBtn},windowControls,logoBox);
+    static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_fullscreenBtn,m_queueDrawerBtn,m_historyBtn,editorBtn,captureBtn,clipboardBtn,m_modePillBtn,m_statusLineToggleBtn,m_helpBtn,m_langBtn,mediaBtn,m_notificationsBtn,m_settingsBtn,m_mainMenuToggleBtn},windowControls,logoBox);
     m_mainLayout->addWidget(m_row1Widget);
 }
 
