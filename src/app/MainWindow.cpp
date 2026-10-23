@@ -2,6 +2,7 @@
 #include "ShortcutRegistry.h"
 #include "services/StoragePaths.h"
 #include "MainWindow.h"
+#include "WindowPlacementShortcuts.h"
 #include "MainWindowUiTypes.h"
 #include "ClipboardHub.h"
 #include "../services/ClipboardHistory.h"
@@ -158,6 +159,7 @@ MainWindow::MainWindow(QWidget *parent, const QString &sessionPath, bool restore
         "global.capture", "Windows", "Скриншот области", {QKeySequence("Ctrl+Print")}, this,
         [this] { startRegionScreenshot(); }, true);
     updateStatusInfo();
+    new UI::WindowPlacementShortcuts(this,[this](int direction){stepWindowPlacement(direction);});
 }
 
 MainWindow::~MainWindow() {
