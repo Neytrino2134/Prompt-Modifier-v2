@@ -304,6 +304,11 @@ void MainWindow::closeEvent(QCloseEvent *event) {
 }
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
+    if(m_appHeader && m_bottomMediaDock && watched==m_bottomMediaDock &&
+       (event->type()==QEvent::Show||event->type()==QEvent::Hide)) {
+        if(auto* button=m_appHeader->findChild<QPushButton*>("mediaPanelToggleButton"))
+            button->setChecked(!m_bottomMediaDock->isHidden());
+    }
     if (m_catalogModal && watched == m_catalogModal && m_bottomNodeDock) {
         if (event->type() == QEvent::Show)
             m_bottomNodeDock->setCatalogVisible(true);

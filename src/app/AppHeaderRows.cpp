@@ -25,6 +25,24 @@
 #endif
 
 namespace UI {
+namespace {
+QIcon headerIcon(IconType type,int size=20,const QString& normal="#94a3b8",
+                 const QString& active="#94a3b8",const QString& ="#94a3b8") {
+    return VectorIcons::get(type,size,normal,active=="#ffffff"?normal:active,normal);
+}
+QIcon mediaPanelIcon() {
+    QIcon icon;
+    for(auto state:{QIcon::Off,QIcon::On}) {
+        auto svg=VectorIcons::getSvgTemplate(IconType::MediaPlay);
+        svg.replace("fill=\"COLOR\" stroke=\"none\"","fill=\"none\" stroke=\"COLOR\" stroke-width=\"1.8\" stroke-linejoin=\"round\"");
+        svg.replace("COLOR",state==QIcon::On?"#38bdf8":"#94a3b8");
+        QPixmap image(64,64);image.fill(Qt::transparent);
+        QPainter painter(&image);QSvgRenderer renderer(svg.toUtf8());renderer.render(&painter);painter.end();
+        for(auto mode:{QIcon::Normal,QIcon::Active,QIcon::Selected})icon.addPixmap(image,mode,state);
+    }
+    return icon;
+}
+}
 
 void AppHeader::createRow1Titlebar() {
     m_row1Widget = new HeaderActionRow(this);
@@ -89,7 +107,7 @@ void AppHeader::createRow1Titlebar() {
 
     m_helpBtn = new QPushButton(m_row1Widget);
     m_helpBtn->setFixedSize(40, 40);
-    m_helpBtn->setIcon(VectorIcons::get(IconType::HelpQuestion, 24, "#94a3b8", "#ffffff", "#00d2ff"));
+    m_helpBtn->setIcon(headerIcon(IconType::HelpQuestion, 24, "#94a3b8", "#ffffff", "#00d2ff"));
     m_helpBtn->setToolTip("Help & Shortcuts (F1)");
     connect(m_helpBtn, &QPushButton::clicked, this, &AppHeader::helpRequested);
     layout->addWidget(m_helpBtn);
@@ -99,13 +117,15 @@ void AppHeader::createRow1Titlebar() {
     m_settingsBtn = new QPushButton(m_row1Widget);
     m_settingsBtn->setObjectName("settingsButton");
     m_settingsBtn->setFixedSize(40, 40);
-    m_settingsBtn->setIcon(VectorIcons::get(IconType::SettingsGear, 24, "#94a3b8", "#ffffff", "#00d2ff"));
+    m_settingsBtn->setIcon(headerIcon(IconType::SettingsGear, 24, "#94a3b8", "#ffffff", "#00d2ff"));
     m_settingsBtn->setToolTip("Settings");
     connect(m_settingsBtn, &QPushButton::clicked, this, &AppHeader::settingsRequested);
     layout->addWidget(m_settingsBtn);
     auto* mediaBtn=new QPushButton(m_row1Widget);
     mediaBtn->setObjectName("mediaPanelToggleButton");
     Design::iconButton(mediaBtn,IconType::MediaPlay,40);
+    mediaBtn->setIcon(mediaPanelIcon());mediaBtn->setCheckable(true);
+    mediaBtn->setProperty("iconToggle",true);
     mediaBtn->setToolTip("Показать / скрыть медиапанель");
     mediaBtn->setAccessibleName(mediaBtn->toolTip());
     connect(mediaBtn,&QPushButton::clicked,this,&AppHeader::mediaPanelToggleRequested);
@@ -115,7 +135,7 @@ void AppHeader::createRow1Titlebar() {
     editorBtn->setFixedSize(40,40);
 
     editorBtn->setCursor(Qt::PointingHandCursor);
-    editorBtn->setIcon(VectorIcons::get(IconType::CropPen, 24, "#94a3b8", "#ffffff", "#00d2ff"));
+    editorBtn->setIcon(headerIcon(IconType::CropPen, 24, "#94a3b8", "#ffffff", "#00d2ff"));
     editorBtn->setToolTip("Открыть Image Editor");
     connect(editorBtn, &QPushButton::clicked, this, &AppHeader::imageEditorRequested);
     layout->addWidget(editorBtn);
@@ -124,7 +144,7 @@ void AppHeader::createRow1Titlebar() {
     captureBtn->setFixedSize(40,40);
 
     captureBtn->setCursor(Qt::PointingHandCursor);
-    captureBtn->setIcon(VectorIcons::get(IconType::Camera, 24, "#94a3b8", "#ffffff", "#00d2ff"));
+    captureBtn->setIcon(headerIcon(IconType::Camera, 24, "#94a3b8", "#ffffff", "#00d2ff"));
     captureBtn->setToolTip("Скриншот области → Image Viewer + буфер обмена");ShortcutRegistry::instance().bindWidget(captureBtn,"global.capture");
     connect(captureBtn, &QPushButton::clicked, this, &AppHeader::screenCaptureRequested);
     layout->addWidget(captureBtn);
@@ -150,7 +170,7 @@ void AppHeader::createRow1Titlebar() {
     // 4. Right Controls (Menu toggle, Status toggle, History, Queue, Theme, Bg, Cursor, Fullscreen, Reload,
     // Pin, Win Controls)
     m_notificationsBtn=new QPushButton(m_row1Widget);m_notificationsBtn->setObjectName("notificationsToggleButton");m_notificationsBtn->setFixedSize(40,40);m_notificationsBtn->setCheckable(true);
-    m_notificationsBtn->setIcon(VectorIcons::get(IconType::NotificationBell,24,"#94a3b8","#00d2ff","#ffffff"));
+    m_notificationsBtn->setIcon(headerIcon(IconType::NotificationBell,24,"#94a3b8","#00d2ff","#ffffff"));
     connect(m_notificationsBtn,&QPushButton::clicked,this,[]{NotificationPreferences::set(NotificationPreferences::Mode((int(NotificationPreferences::mode())+1)%3),NotificationPreferences::seconds());});
     new NotificationPreferences::Observer(m_notificationsBtn,[this]{
         const QSignalBlocker blocker(m_notificationsBtn);const auto mode=NotificationPreferences::mode();
@@ -174,7 +194,7 @@ void AppHeader::createRow1Titlebar() {
     layout->addWidget(m_notificationsBtn);
     m_mainMenuToggleBtn = new QPushButton(m_row1Widget);
     m_mainMenuToggleBtn->setFixedSize(40, 40);
-    m_mainMenuToggleBtn->setIcon(VectorIcons::get(IconType::MenuBurger, 24, "#94a3b8", "#ffffff", "#00d2ff"));
+    m_mainMenuToggleBtn->setIcon(headerIcon(IconType::MenuBurger, 24, "#94a3b8", "#ffffff", "#00d2ff"));
     m_mainMenuToggleBtn->setToolTip("Toggle Main Menu Bar");
     m_mainMenuToggleBtn->setCheckable(true);
     m_mainMenuToggleBtn->setChecked(false);
@@ -184,7 +204,7 @@ void AppHeader::createRow1Titlebar() {
     m_statusLineToggleBtn = new QPushButton(m_row1Widget);
     m_statusLineToggleBtn->setFixedSize(40, 40);
     m_statusLineToggleBtn->setIcon(
-        VectorIcons::get(IconType::StatusToggleBars, 24, "#94a3b8", "#ffffff", "#00d2ff"));
+        headerIcon(IconType::StatusToggleBars, 24, "#94a3b8", "#ffffff", "#00d2ff"));
     m_statusLineToggleBtn->setToolTip("Toggle Queue & Batch Status Line");
     m_statusLineToggleBtn->setCheckable(true);
     m_statusLineToggleBtn->setChecked(true);
@@ -194,7 +214,7 @@ void AppHeader::createRow1Titlebar() {
 
     m_historyBtn = new QPushButton(m_row1Widget);
     m_historyBtn->setFixedSize(40, 40);
-    m_historyBtn->setIcon(VectorIcons::get(IconType::HistoryClock, 24, "#94a3b8", "#ffffff", "#ffffff"));
+    m_historyBtn->setIcon(headerIcon(IconType::HistoryClock, 24, "#94a3b8", "#ffffff", "#ffffff"));
     m_historyBtn->setToolTip("Generation History & Statistics (Ctrl+H)");
     connect(m_historyBtn, &QPushButton::clicked, this, &AppHeader::historyRequested);
     ShortcutRegistry::instance().bindWidget(m_historyBtn,"app.history_panel");
@@ -203,7 +223,7 @@ void AppHeader::createRow1Titlebar() {
     m_queueDrawerBtn = new QPushButton(m_row1Widget);
     m_queueDrawerBtn->setFixedSize(40, 40);
     m_queueDrawerBtn->setIcon(
-        VectorIcons::get(IconType::QueueDrawerDoc, 24, "#94a3b8", "#ffffff", "#ffffff"));
+        headerIcon(IconType::QueueDrawerDoc, 24, "#94a3b8", "#ffffff", "#ffffff"));
     m_queueDrawerBtn->setToolTip("Task Queue Drawer (Ctrl + T)");
     connect(m_queueDrawerBtn, &QPushButton::clicked, this, &AppHeader::taskQueueRequested);
     ShortcutRegistry::instance().bindWidget(m_queueDrawerBtn,"app.task_panel");
@@ -214,7 +234,7 @@ void AppHeader::createRow1Titlebar() {
 
     m_themeBtn = new QPushButton(m_row1Widget);
     m_themeBtn->setFixedSize(40, 40);
-    m_themeBtn->setIcon(VectorIcons::get(IconType::PalettePicker, 24, "#94a3b8", "#ffffff", "#ffffff"));
+    m_themeBtn->setIcon(headerIcon(IconType::PalettePicker, 24, "#94a3b8", "#ffffff", "#ffffff"));
     m_themeBtn->setToolTip("Theme Palette");
     auto *themeMenu = new QMenu(this);
     themeMenu->setStyleSheet(Design::content());
@@ -224,7 +244,7 @@ void AppHeader::createRow1Titlebar() {
 
     m_panelBgBtn = new QPushButton(m_row1Widget);
     m_panelBgBtn->setFixedSize(40, 40);
-    m_panelBgBtn->setIcon(VectorIcons::get(IconType::PanelAnimationBg, 24, "#94a3b8", "#ffffff", "#ffffff"));
+    m_panelBgBtn->setIcon(headerIcon(IconType::PanelAnimationBg, 24, "#94a3b8", "#ffffff", "#ffffff"));
     m_panelBgBtn->setToolTip("Panel Animation Background");
     auto *bgMenu = new QMenu(this);
     bgMenu->setStyleSheet(Design::content());
@@ -238,7 +258,7 @@ void AppHeader::createRow1Titlebar() {
     m_cursorSkinBtn = new QPushButton(m_row1Widget);
     m_cursorSkinBtn->setFixedSize(40, 40);
     m_cursorSkinBtn->setIcon(
-        VectorIcons::get(IconType::CursorSkinArrow, 24, "#94a3b8", "#ffffff", "#ffffff"));
+        headerIcon(IconType::CursorSkinArrow, 24, "#94a3b8", "#ffffff", "#ffffff"));
     m_cursorSkinBtn->setToolTip("Cursor Skin");
     auto *cursorMenu = new QMenu(this);
     cursorMenu->setStyleSheet(Design::content());
@@ -249,7 +269,7 @@ void AppHeader::createRow1Titlebar() {
 
     m_fullscreenBtn = new QPushButton(m_row1Widget);
     m_fullscreenBtn->setFixedSize(40, 40);
-    m_fullscreenBtn->setIcon(VectorIcons::get(IconType::FullscreenBox, 24, "#94a3b8", "#ffffff", "#ffffff"));
+    m_fullscreenBtn->setIcon(headerIcon(IconType::FullscreenBox, 24, "#94a3b8", "#ffffff", "#ffffff"));
     m_fullscreenBtn->setToolTip("Fullscreen (F11)");
     connect(m_fullscreenBtn, &QPushButton::clicked, this, &AppHeader::fullscreenToggled);
 
@@ -274,7 +294,7 @@ void AppHeader::createRow1Titlebar() {
     m_pinBtn->setObjectName("mainWindowPinButton");
     m_pinBtn->setFixedSize(40, 40);
     m_pinBtn->setCheckable(true);
-    m_pinBtn->setIcon(VectorIcons::get(IconType::PushPin, 24, "#94a3b8", "#00d2ff", "#00d2ff"));
+    m_pinBtn->setIcon(headerIcon(IconType::PushPin, 24, "#94a3b8", "#00d2ff", "#00d2ff"));
     m_pinBtn->setToolTip("PIN — Always on Top");
     connect(m_pinBtn, &QPushButton::clicked, this, &AppHeader::onPinClicked);
     controlsLayout->addWidget(m_pinBtn);
@@ -282,14 +302,14 @@ void AppHeader::createRow1Titlebar() {
     // Window controls
     auto* sizeCycle=new QPushButton(m_row1Widget);
     sizeCycle->setObjectName("windowSizeCycleButton");sizeCycle->setFixedSize(40,40);
-    sizeCycle->setIcon(VectorIcons::get(IconType::WinMaximize,24,"#94a3b8","#ffffff","#ffffff"));
+    sizeCycle->setIcon(headerIcon(IconType::WinMaximize,24,"#94a3b8","#ffffff","#ffffff"));
     sizeCycle->setToolTip("Window size: 1024 x 768 / 1920 x 1080 / 1920 x 540");
     connect(sizeCycle,&QPushButton::clicked,this,&AppHeader::windowSizeCycleRequested);
     controlsLayout->addWidget(sizeCycle);
     for(int direction:{-1,1}) {
         auto* position=new QPushButton(m_row1Widget);position->setFixedSize(40,40);
         position->setObjectName(direction<0?"windowSnapLeftButton":"windowSnapRightButton");
-        position->setIcon(VectorIcons::get(direction<0?IconType::ChevronLeft:IconType::ChevronRight,24,"#94a3b8","#ffffff","#ffffff"));
+        position->setIcon(headerIcon(direction<0?IconType::ChevronLeft:IconType::ChevronRight,24,"#94a3b8","#ffffff","#ffffff"));
         position->setToolTip(direction<0?"Previous screen half":"Next screen half");
         connect(position,&QPushButton::clicked,this,[this,direction]{emit windowPlacementRequested(direction);});
         controlsLayout->addWidget(position);
@@ -297,21 +317,21 @@ void AppHeader::createRow1Titlebar() {
     m_minBtn = new QPushButton(m_row1Widget);
     m_minBtn->setFixedSize(40, 40);
     m_minBtn->setToolTip("Minimize Window");
-    m_minBtn->setIcon(VectorIcons::get(IconType::WinMinimize, 24, "#94a3b8", "#ffffff", "#ffffff"));
+    m_minBtn->setIcon(headerIcon(IconType::WinMinimize, 24, "#94a3b8", "#ffffff", "#ffffff"));
     connect(m_minBtn, &QPushButton::clicked, this, &AppHeader::minimizeRequested);
     controlsLayout->addWidget(m_minBtn);
 
     m_maxBtn = new QPushButton(m_row1Widget);
     m_maxBtn->setFixedSize(40, 40);
     m_maxBtn->setToolTip("Maximize / Restore Window");
-    m_maxBtn->setIcon(VectorIcons::get(IconType::WinMaximize, 24, "#94a3b8", "#ffffff", "#ffffff"));
+    m_maxBtn->setIcon(headerIcon(IconType::WinMaximize, 24, "#94a3b8", "#ffffff", "#ffffff"));
     connect(m_maxBtn, &QPushButton::clicked, this, &AppHeader::maximizeRequested);
     controlsLayout->addWidget(m_maxBtn);
 
     m_closeBtn = new QPushButton(m_row1Widget);
     m_closeBtn->setFixedSize(40, 40);
     m_closeBtn->setToolTip("Close Application");
-    m_closeBtn->setIcon(VectorIcons::get(IconType::WinClose, 24, "#94a3b8", "#ffffff", "#ffffff"));
+    m_closeBtn->setIcon(headerIcon(IconType::WinClose, 24, "#94a3b8", "#ffffff", "#ffffff"));
     connect(m_closeBtn, &QPushButton::clicked, this, &AppHeader::closeRequested);
     controlsLayout->addWidget(m_closeBtn);
     layout->addWidget(windowControls);
@@ -322,13 +342,13 @@ void AppHeader::createRow1Titlebar() {
         button->setAutoDefault(false);
     }
     for(auto* button:{m_mainMenuToggleBtn,m_statusLineToggleBtn,m_queueDrawerBtn,m_historyBtn})button->setProperty("iconToggle",true);
-    m_mainMenuToggleBtn->setIcon(VectorIcons::get(IconType::MenuBurger,24,"#94a3b8","#00d2ff","#ffffff"));
-    m_statusLineToggleBtn->setIcon(VectorIcons::get(IconType::StatusToggleBars,24,"#94a3b8","#00d2ff","#ffffff"));
-    m_queueDrawerBtn->setIcon(VectorIcons::get(IconType::QueueDrawerDoc,24,"#94a3b8","#00d2ff","#ffffff"));
-    m_historyBtn->setIcon(VectorIcons::get(IconType::HistoryClock,24,"#94a3b8","#00d2ff","#ffffff"));
+    m_mainMenuToggleBtn->setIcon(headerIcon(IconType::MenuBurger,24,"#94a3b8","#00d2ff","#ffffff"));
+    m_statusLineToggleBtn->setIcon(headerIcon(IconType::StatusToggleBars,24,"#94a3b8","#00d2ff","#ffffff"));
+    m_queueDrawerBtn->setIcon(headerIcon(IconType::QueueDrawerDoc,24,"#94a3b8","#00d2ff","#ffffff"));
+    m_historyBtn->setIcon(headerIcon(IconType::HistoryClock,24,"#94a3b8","#00d2ff","#ffffff"));
     for(auto* button:{m_themeBtn,m_panelBgBtn,m_cursorSkinBtn})button->setProperty("hideMenuIndicator",true);
     Design::role(m_closeBtn,"danger");
-    m_modePillBtn->setIcon(VectorIcons::get(IconType::GenerationBolt,24,"#ffce6f"));
+    m_modePillBtn->setIcon(headerIcon(IconType::GenerationBolt,24,"#ffce6f"));
     m_modePillBtn->setText("Normal · Direct");
     static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_fullscreenBtn,m_queueDrawerBtn,m_historyBtn,editorBtn,captureBtn,clipboardBtn,m_modePillBtn,m_statusLineToggleBtn,m_helpBtn,m_langBtn,mediaBtn,m_notificationsBtn,m_settingsBtn,m_mainMenuToggleBtn},windowControls,logoBox);
     m_mainLayout->addWidget(m_row1Widget);
@@ -406,7 +426,7 @@ void AppHeader::createRow2StatusLine() {
 
     m_pollBatchBtn = new QPushButton(m_batchStatusBox);
     m_pollBatchBtn->setFixedSize(32, 32);
-    m_pollBatchBtn->setIcon(VectorIcons::get(IconType::ReloadArrow, 24, "#818cf8", "#ffffff", "#ffffff"));
+    m_pollBatchBtn->setIcon(headerIcon(IconType::ReloadArrow, 24, "#818cf8", "#ffffff", "#ffffff"));
     m_pollBatchBtn->setToolTip("Poll Batch Status on Server");
     connect(m_pollBatchBtn, &QPushButton::clicked, this, &AppHeader::pollBatchRequested);
     batchLayout->addWidget(m_pollBatchBtn);
@@ -464,12 +484,12 @@ void AppHeader::createRow3Toolbar() {
     m_collapseToolbarBtn = new QPushButton(m_row3Widget);
     m_collapseToolbarBtn->setFixedSize(40, 40);
     m_collapseToolbarBtn->setIcon(
-        VectorIcons::get(IconType::ChevronLeft, 24, "#94a3b8", "#ffffff", "#ffffff"));
+        headerIcon(IconType::ChevronLeft, 24, "#94a3b8", "#ffffff", "#ffffff"));
     m_collapseToolbarBtn->setToolTip("Expand / Collapse Toolbar");
     connect(m_collapseToolbarBtn, &QPushButton::clicked, this, [this]() {
         m_isToolbarCollapsed = !m_isToolbarCollapsed;
         m_collapseToolbarBtn->setIcon(
-            VectorIcons::get(m_isToolbarCollapsed ? IconType::ChevronRight : IconType::ChevronLeft, 24,
+            headerIcon(m_isToolbarCollapsed ? IconType::ChevronRight : IconType::ChevronLeft, 24,
                              "#94a3b8", "#ffffff", "#ffffff"));
         m_homeBtn->setVisible(!m_isToolbarCollapsed);
         m_resetCanvasBtn->setVisible(!m_isToolbarCollapsed);
@@ -481,7 +501,7 @@ void AppHeader::createRow3Toolbar() {
 
     m_homeBtn = new QPushButton(m_row3Widget);
     m_homeBtn->setFixedSize(40, 40);
-    m_homeBtn->setIcon(VectorIcons::get(IconType::HomeHouse, 24, "#94a3b8", "#ffffff", "#00d2ff"));
+    m_homeBtn->setIcon(headerIcon(IconType::HomeHouse, 24, "#94a3b8", "#ffffff", "#00d2ff"));
     m_homeBtn->setToolTip("Home / Welcome Screen");
     connect(m_homeBtn, &QPushButton::clicked, this, &AppHeader::homeRequested);
     layout->addWidget(m_homeBtn);
@@ -489,14 +509,14 @@ void AppHeader::createRow3Toolbar() {
     m_resetCanvasBtn = new QPushButton(m_row3Widget);
     m_resetCanvasBtn->setFixedSize(40, 40);
     m_resetCanvasBtn->setIcon(
-        VectorIcons::get(IconType::ResetCanvasLoop, 24, "#94a3b8", "#ffffff", "#00d2ff"));
+        headerIcon(IconType::ResetCanvasLoop, 24, "#94a3b8", "#ffffff", "#00d2ff"));
     m_resetCanvasBtn->setToolTip("Reset Canvas View");
     connect(m_resetCanvasBtn, &QPushButton::clicked, this, &AppHeader::resetCanvasRequested);
     layout->addWidget(m_resetCanvasBtn);
 
     m_clearCanvasBtn = new QPushButton(m_row3Widget);
     m_clearCanvasBtn->setFixedSize(40, 40);
-    m_clearCanvasBtn->setIcon(VectorIcons::get(IconType::TrashCan, 24, "#94a3b8", "#ffffff", "#ef4444"));
+    m_clearCanvasBtn->setIcon(headerIcon(IconType::TrashCan, 24, "#94a3b8", "#ffffff", "#ef4444"));
     m_clearCanvasBtn->setToolTip("Clear Canvas Content");
     connect(m_clearCanvasBtn, &QPushButton::clicked, this, &AppHeader::clearCanvasRequested);
     layout->addWidget(m_clearCanvasBtn);
@@ -511,8 +531,8 @@ void AppHeader::createRow3Toolbar() {
     }
     m_undoBtn->setObjectName("canvasUndoButton");
     m_redoBtn->setObjectName("canvasRedoButton");
-    m_undoBtn->setIcon(VectorIcons::get(IconType::Undo, 24, "#94a3b8", "#ffffff", "#00d2ff"));
-    m_redoBtn->setIcon(VectorIcons::get(IconType::Redo, 24, "#94a3b8", "#ffffff", "#00d2ff"));
+    m_undoBtn->setIcon(headerIcon(IconType::Undo, 24, "#94a3b8", "#ffffff", "#00d2ff"));
+    m_redoBtn->setIcon(headerIcon(IconType::Redo, 24, "#94a3b8", "#ffffff", "#00d2ff"));
     m_undoBtn->setToolTip("Undo / Отменить (Ctrl+Z)");
     m_redoBtn->setToolTip("Redo / Повторить (Ctrl+Y / Ctrl+Shift+Z)");
     connect(m_undoBtn, &QPushButton::clicked, this, &AppHeader::undoRequested);
@@ -544,7 +564,7 @@ void AppHeader::createRow3Toolbar() {
     m_debugConsoleBtn = new QPushButton(m_row3Widget);
     m_debugConsoleBtn->setFixedSize(40, 40);
     m_debugConsoleBtn->setIcon(
-        VectorIcons::get(IconType::TerminalConsole, 24, "#94a3b8", "#ffffff", "#00d2ff"));
+        headerIcon(IconType::TerminalConsole, 24, "#94a3b8", "#ffffff", "#00d2ff"));
     m_debugConsoleBtn->setToolTip("Open Debug Console Log");
     connect(m_debugConsoleBtn, &QPushButton::clicked, this, &AppHeader::debugConsoleRequested);
     layout->addWidget(m_debugConsoleBtn);

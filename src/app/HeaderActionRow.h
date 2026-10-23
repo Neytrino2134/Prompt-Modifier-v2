@@ -25,6 +25,7 @@ public:
         m_optional=optional;
         m_more=new QPushButton(this);m_more->setObjectName("headerOverflow");
         Design::iconButton(m_more,IconType::MoreDots);m_more->setToolTip("More tools");
+        m_more->setIcon(VectorIcons::get(IconType::MoreDots,20,"#94a3b8","#94a3b8","#94a3b8"));
         m_more->setProperty("hideMenuIndicator",true);
         HeaderAppearance::button(m_more);
         m_menu=new QMenu(m_more);m_menu->setStyleSheet(Design::content());m_more->setMenu(m_menu);
