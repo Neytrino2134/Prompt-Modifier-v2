@@ -28,12 +28,13 @@ void paintImageInputSettings(const ImageInputPaintContext &s) {
         p.setFont(makeNodeFont(9, QFont::Bold));
         p.drawText(l.rowsValueRect(), Qt::AlignCenter, UI::I18n::text(QString::number(n.getGridRows())));
         p.drawText(l.colsValueRect(), Qt::AlignCenter, UI::I18n::text(QString::number(n.getGridCols())));
-        for (int i = 0; i < 12; ++i) {
-            auto [rows, cols] = Canvas::ImageInputLayout::grids[i];
+        for (int i = 0; i < 3; ++i) {
+            auto [rows, cols] = Canvas::ImageInputLayout::quickGrids[i];
             s.button(l.rowPresetBtn(i), rows ? QString("%1x%2").arg(rows).arg(cols) : "Reset",
                      Canvas::ImageInputLayout::PresetBase + i,
                      rows == n.getGridRows() && cols == n.getGridCols());
         }
+        s.button(l.gridPresetsMenu(),QString::fromUtf8("Другие шаблоны…"),Canvas::ImageInputLayout::GridPresetsMenu);
         s.button(l.toggleBorderThickness(), "Gutter", Canvas::ImageInputLayout::ToggleBorderThick,
                  n.isBorderThicknessEnabled());
         s.button(l.borderControl(0), "-", Canvas::ImageInputLayout::BorderMinus);

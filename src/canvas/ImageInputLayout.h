@@ -78,6 +78,7 @@ struct ImageInputLayout {
         PreviewPrevious = 56,
         PreviewNext = 57,
         ToggleModes = 58,
+        GridPresetsMenu = 59,
         PresetBase = 100,
         AspectBase = 120,
         FramePresetBase = 140,
@@ -86,6 +87,7 @@ struct ImageInputLayout {
     };
     static constexpr std::array<std::pair<int, int>, 12> grids{
         {{1, 1}, {1, 2}, {2, 1}, {2, 2}, {3, 3}, {3, 4}, {4, 3}, {4, 4}, {4, 5}, {5, 4}, {5, 5}, {0, 0}}};
+    static constexpr std::array<std::pair<int,int>,3> quickGrids{{{1,2},{1,3},{1,4}}};
     explicit ImageInputLayout(const NodeEntity &node) {
         nodeW = node.getBounds().width;
         nodeH = node.getBounds().height;
@@ -183,13 +185,25 @@ struct ImageInputLayout {
         return {contentX + 8 + i * (w + 6), y, w, h * scale};
     }
     QRectF batchSubMode(int i) const { return cell(i, 2, settingsY + 5 * scale); }
-    QRectF rowsMinusBtn() const { return cell(0, 8, controlsY()); }
-    QRectF rowsValueRect() const { return cell(1, 8, controlsY()); }
-    QRectF rowsPlusBtn() const { return cell(2, 8, controlsY()); }
-    QRectF colsMinusBtn() const { return cell(4, 8, controlsY()); }
-    QRectF colsValueRect() const { return cell(5, 8, controlsY()); }
-    QRectF colsPlusBtn() const { return cell(6, 8, controlsY()); }
-    QRectF rowPresetBtn(int i) const { return cell(i, 12, controlsY() + 34 * scale, 24); }
+    QRectF gridStepper(int column,int row) const {
+        const float width=(contentW-22)*.4f/3;
+        return {contentX+8+column*width,controlsY()+row*32*scale,width-3,28*scale};
+    }
+    QRectF rowsMinusBtn() const { return gridStepper(0,1); }
+    QRectF rowsValueRect() const { return gridStepper(1,1); }
+    QRectF rowsPlusBtn() const { return gridStepper(2,1); }
+    QRectF colsMinusBtn() const { return gridStepper(0,0); }
+    QRectF colsValueRect() const { return gridStepper(1,0); }
+    QRectF colsPlusBtn() const { return gridStepper(2,0); }
+    QRectF gridPresetsMenu() const {
+        const float left=contentX+14+(contentW-22)*.4f;
+        return {left,controlsY()+32*scale,contentX+contentW-8-left,28*scale};
+    }
+    QRectF rowPresetBtn(int i) const {
+        if(i<0||i>=3)return {};
+        const auto area=gridPresetsMenu();const auto width=(area.width()-12)/3;
+        return {area.x()+i*(width+6),controlsY(),width,28*scale};
+    }
     QRectF colPresetBtn(int i) const { return rowPresetBtn(i + 6); }
     QRectF gridModeToggle() const { return {}; }
     QRectF toggleBorderThickness() const { return cell(0, 2, controlsY() + 66 * scale); }
@@ -372,7 +386,8 @@ struct ImageInputLayout {
                 return ColsMinus;
             if (colsPlusBtn().contains(p))
                 return ColsPlus;
-            for (int i = 0; i < 12; ++i)
+            if(gridPresetsMenu().contains(p))return GridPresetsMenu;
+            for (int i = 0; i < 3; ++i)
                 if (rowPresetBtn(i).contains(p))
                     return PresetBase + i;
         }

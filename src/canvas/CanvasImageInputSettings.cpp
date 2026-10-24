@@ -1,9 +1,11 @@
 #include "CanvasWidgetSupport.h"
 #include "ImageInputLayout.h"
 #include <QImageReader>
+#include <QCursor>
+#include "app/UnifiedMenuStyle.h"
 namespace UI {
 bool CanvasWidget::handleImageInputSettingsPress(const std::shared_ptr<Canvas::NodeEntity> &n, float x,
-                                                 float y, QMouseEvent *, const Canvas::Point2D &) {
+                                                 float y, QMouseEvent *event, const Canvas::Point2D &) {
     using L = Canvas::ImageInputLayout;
     L l(*n);
     int c = l.controlAt(QPointF(x, y), n->getImageInputMode());
@@ -47,8 +49,33 @@ bool CanvasWidget::handleImageInputSettingsPress(const std::shared_ptr<Canvas::N
         n->setCustomDividersEnabled(false);
         n->setImageInputSetting("grid_col_dividers","[]");
         n->setImageInputSetting("grid_row_dividers","[]");
-    } else if (c >= L::PresetBase && c < L::PresetBase + 12) {
-        auto [rows, cols] = L::grids[c - L::PresetBase];
+    } else if (c == L::GridPresetsMenu || (c >= L::PresetBase && c < L::PresetBase + 3)) {
+        int rows=0,cols=0;
+        if(c==L::GridPresetsMenu) {
+            QMenu menu(QString::fromUtf8("Шаблоны сетки"),this);
+            const auto group=[&](const QString& title,std::initializer_list<std::pair<int,int>> values) {
+                if(!menu.actions().isEmpty())menu.addSeparator();
+                auto* heading=menu.addAction(title);heading->setEnabled(false);
+                auto font=heading->font();font.setBold(true);heading->setFont(font);
+                for(auto [r,c]:values) {
+                    auto* action=menu.addAction(QString("%1×%2").arg(r).arg(c));
+                    action->setData(QPoint(r,c));action->setCheckable(true);
+                    action->setChecked(r==n->getGridRows()&&c==n->getGridCols());
+                }
+            };
+            group(QString::fromUtf8("Квадратные"),{{2,2},{3,3},{4,4},{5,5}});
+            group(QString::fromUtf8("Горизонтальные"),{{2,3},{3,4},{4,5}});
+            group(QString::fromUtf8("Вертикальные"),{{3,2},{4,3},{5,4}});
+            group(QString::fromUtf8("Другие"),{{1,1},{2,1}});
+            menu.addSeparator();menu.addAction(QString::fromUtf8("Сбросить обрезку"))->setData(QPoint(0,0));
+            applyGlassSurface(&menu,UI::UnifiedMenuStyle::radius);
+            UI::PopupMotion::prepareMenu(&menu);
+            auto* selected=menu.exec(event?event->globalPosition().toPoint():QCursor::pos());
+            if(!selected||m_scene.getEntity(n->getId())!=n)return true;
+            const auto dimensions=selected->data().toPoint();rows=dimensions.x();cols=dimensions.y();
+        } else {
+            const auto dimensions=L::quickGrids[c-L::PresetBase];rows=dimensions.first;cols=dimensions.second;
+        }
         if (rows) {
             n->setGridRows(rows);
             n->setGridCols(cols);
