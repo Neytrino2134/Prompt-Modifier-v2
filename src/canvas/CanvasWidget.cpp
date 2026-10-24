@@ -10,6 +10,7 @@
 namespace UI {
 namespace {
 QRect glassVisibleRect(CanvasWidget* canvas, QWidget* surface) {
+    if(surface->property("generationDetached").toBool())return {};
     const QPoint position=canvas->mapFromGlobal(surface->mapToGlobal(QPoint()));
     QRect visible=QRect(position,surface->size()).intersected(canvas->rect());
     if (surface->property("glassClipToParent").toBool() && surface->parentWidget()) {

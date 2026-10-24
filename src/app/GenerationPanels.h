@@ -9,6 +9,9 @@
 #include <QJsonObject>
 #include <QTimer>
 #include <QVariantAnimation>
+#include <QPointer>
+class QDialog;
+class QPushButton;
 namespace UI {
 class GenerationPanel : public ToolPanelSurface {
     Q_OBJECT
@@ -19,15 +22,25 @@ public:
     void setExpanded(bool expanded);
     bool expanded()const{return m_expanded;}
     void setPanelGeometry(const QRect& geometry);
+    bool detached()const{return !m_floatingWindow.isNull();}
+    bool dockedLeft()const{return m_left;}
+    void detachPanel();
+    void dockPanel(bool left);
     QTabWidget* tabs()const{return m_tabs;}
 protected:
     void wheelEvent(QWheelEvent* event) override;
 signals:
     void switchPanelRequested();
     void closed();
+    void placementChanged();
     void restoreRequested(const QString& path,const QString& prompt,const QJsonObject& recipe);
     void batchModeRequested(bool enabled);
 private:
+    QPointer<QWidget> m_dockParent;
+    QPointer<QDialog> m_floatingWindow;
+    QPushButton *m_detachButton{},*m_sideButton{};
+    bool m_left=false;
+    void updatePlacementButtons();
     QVariantAnimation m_slide;QRect m_panelGeometry;float m_reveal{0};bool m_expanded{false};
     void updateSlidePosition();
     QComboBox* m_batchOrder{};

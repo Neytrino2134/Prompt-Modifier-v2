@@ -171,6 +171,11 @@ void MainWindow::setupHeaderActions() {
     m_taskPanel = new UI::GenerationPanel(false, m_canvasWidget);
     for (auto *panel : {m_historyPanel, m_taskPanel}) {
         m_canvasWidget->applyGlassSurface(panel, 10);
+        connect(panel,&UI::GenerationPanel::placementChanged,this,[this,panel]{
+            auto* other=panel==m_historyPanel?m_taskPanel:m_historyPanel;
+            if(!panel->detached()&&other&&!other->detached()&&other->dockedLeft()==panel->dockedLeft())other->setExpanded(false);
+            m_appHeader->setGenerationPanelState(m_historyPanel->expanded(),m_taskPanel->expanded());repositionOverlayPanels();
+        });
         connect(panel, &UI::GenerationPanel::closed, this,
                 [this] { m_appHeader->setGenerationPanelState(m_historyPanel->expanded(), m_taskPanel->expanded());repositionOverlayPanels(); });
     }

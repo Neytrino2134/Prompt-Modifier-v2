@@ -118,7 +118,7 @@ void MainWindow::toggleGenerationPanel(bool history) {
     if (selected->expanded())
         selected->setExpanded(false);
     else {
-        other->setExpanded(false);
+        if(!other->detached()&&!selected->detached()&&other->dockedLeft()==selected->dockedLeft())other->setExpanded(false);
         selected->setExpanded(true);
     }
     m_appHeader->setGenerationPanelState(m_historyPanel->expanded(), m_taskPanel->expanded());
@@ -155,6 +155,10 @@ void MainWindow::repositionOverlayPanels() {
     int canvasH = qMax(100, winH - margin * 2);
     m_canvasWidget->setGeometry(margin, margin, winW - (margin * 2), canvasH);
     m_canvasWidget->lower();
+    int leftReserve=0;
+    for(auto* panel:{m_historyPanel,m_taskPanel})
+        if(panel&&panel->expanded()&&!panel->detached()&&panel->dockedLeft())
+            leftReserve=std::max(leftReserve,qMin(400,qMax(320,winW-32))+16);
 
     int bottomMargin = 16;
 
@@ -167,7 +171,7 @@ void MainWindow::repositionOverlayPanels() {
         }
         m_viewControlsBar->adjustSize();
         vcY = qMax(16, canvasH - m_viewControlsBar->height() - bottomMargin);
-        m_viewControlsBar->move(16, vcY);
+        m_viewControlsBar->move(16+leftReserve, vcY);
         m_viewControlsBar->show();
         m_viewControlsBar->raise();
     }
@@ -176,13 +180,16 @@ void MainWindow::repositionOverlayPanels() {
     if (m_leftToolsPanel) {
         m_leftToolsPanel->setTopLimit(topOffset + 16);
         m_leftToolsPanel->clampPosition(canvasH, vcY);
+        m_leftToolsPanel->move(16+leftReserve,m_leftToolsPanel->y());
         m_leftToolsPanel->show();
         m_leftToolsPanel->raise();
     }
 
     // 6. Bottom Node Dock (Centered Bottom Dock inside Canvas)
     if (m_bottomNodeDock) {
-        m_bottomNodeDock->reposition(winW - (margin * 2), canvasH, bottomMargin);
+        m_bottomNodeDock->reposition(winW - (margin * 2)-leftReserve, canvasH, bottomMargin);
+        for(auto* dock:{m_bottomNodeDock->getMainDockWidget(),m_bottomNodeDock->getTopPillWidget()})
+            if(dock)dock->move(dock->x()+leftReserve,dock->y());
     }
 
     // 7. Bottom Media Dock (Bottom Right inside Canvas - only if visible)
@@ -225,7 +232,7 @@ void MainWindow::repositionOverlayPanels() {
     for (auto *panel : {m_historyPanel, m_taskPanel})
         if (panel) {
             const int panelWidth = qMin(400, qMax(320, winW - 32));
-            panel->setPanelGeometry(QRect(m_canvasWidget->width() - panelWidth - 8, topOffset + 8, panelWidth,
+            panel->setPanelGeometry(QRect(panel->dockedLeft()?8:m_canvasWidget->width() - panelWidth - 8, topOffset + 8, panelWidth,
                                qMax(100, m_canvasWidget->height() - topOffset - 16)));
             if (panel->isVisible())
                 panel->raise();
@@ -233,7 +240,7 @@ void MainWindow::repositionOverlayPanels() {
     if (m_notifications) {
         m_notifications->setTopOffset(topOffset + 16);
         int reserved=16;
-        for(auto* panel:{m_historyPanel,m_taskPanel})if(panel&&panel->isVisible())reserved=std::max(reserved,m_canvasWidget->width()-panel->x()+8);
+        for(auto* panel:{m_historyPanel,m_taskPanel})if(panel&&panel->isVisible()&&!panel->detached()&&!panel->dockedLeft())reserved=std::max(reserved,m_canvasWidget->width()-panel->x()+8);
         m_notifications->setRightOffset(reserved);
     }
 }

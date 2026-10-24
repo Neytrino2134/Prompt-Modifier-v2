@@ -1,4 +1,5 @@
 #include "GenerationPanels.h"
+#include "GenerationPanelCard.h"
 #include "SettingsControls.h"
 #include "DialogChrome.h"
 #include "AppHeader.h"
@@ -31,6 +32,7 @@
 #include <QDrag>
 #include <QMimeData>
 #include <QWheelEvent>
+#include <QScreen>
 namespace UI {
 namespace {
 class HistoryImageList final:public QListWidget {
@@ -58,23 +60,29 @@ QString summary(const QJsonArray& records){
 }
 void jsonDialog(QWidget* owner,const QString& title,const QByteArray& bytes){auto* dialog=new QDialog(owner);dialog->setAttribute(Qt::WA_DeleteOnClose);dialog->setWindowTitle(title);dialog->resize(800,620);auto* root=new QVBoxLayout(dialog);auto* text=new QTextEdit(dialog);text->setReadOnly(true);text->setPlainText(QString::fromUtf8(bytes));root->addWidget(text);installDialogChrome(dialog,root);Design::applyDialog(dialog);dialog->show();}
 QStringList paths(const Services::GenerationTask& task){auto result=task.outputs;if(result.isEmpty()&&!task.output.isEmpty())result<<task.output;return result;}
-void originals(QWidget* owner,const QStringList& files){QStringList images;for(const auto& file:files)if(QImageReader::supportedImageFormats().contains(QFileInfo(file).suffix().toLower().toLatin1()))images<<file;if(!images.isEmpty()){auto* viewer=new ImageViewerModal(images,0,owner);viewer->setAttribute(Qt::WA_DeleteOnClose);viewer->show();}else if(!files.isEmpty())QDesktopServices::openUrl(QUrl::fromLocalFile(files.first()));}
+void originals(QWidget* owner,const QStringList& files){while(owner->parentWidget())owner=owner->parentWidget();QStringList images;for(const auto& file:files)if(QImageReader::supportedImageFormats().contains(QFileInfo(file).suffix().toLower().toLatin1()))images<<file;if(!images.isEmpty()){auto* viewer=new ImageViewerModal(images,0,owner);viewer->setAttribute(Qt::WA_DeleteOnClose);viewer->show();}else if(!files.isEmpty())QDesktopServices::openUrl(QUrl::fromLocalFile(files.first()));}
 QListWidget* list(QWidget* parent){auto* w=new HistoryImageList(parent);w->setWordWrap(true);w->setSpacing(8);w->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);return w;}
 }
 GenerationPanel::GenerationPanel(bool history,QWidget* parent):ToolPanelSurface(parent,10),m_history(history){
+    m_dockParent=parent;
     m_slide.setDuration(190);m_slide.setEasingCurve(QEasingCurve::OutCubic);
     connect(&m_slide,&QVariantAnimation::valueChanged,this,[this](const QVariant& value){m_reveal=value.toFloat();updateSlidePosition();});
     connect(&m_slide,&QVariantAnimation::finished,this,[this]{if(!m_expanded){hide();emit closed();}});
     setObjectName(history?"generationHistoryPanel":"taskQueuePanel");setProperty("glassOverlayPriority",100);setMinimumWidth(320);setStyleSheet(Design::content()+Design::buttons()+"QListWidget {background:transparent;border:0;} QListWidget::item {background:#142033;border-radius:8px;padding:10px;} QListWidget::item:selected {background:#075782;} QTabWidget::pane {border:0;background:transparent;} QTabBar::tab {padding:10px 8px;background:#101b2b;color:#95a9c2;} QTabBar::tab:selected {background:#075782;color:#e2ecfa;} QScrollArea {border:0;background:transparent;} QTextBrowser {background:transparent;border:0;}");
     auto* root=new QVBoxLayout(this);root->setContentsMargins(10,10,10,10);root->setSpacing(8);auto* header=new QHBoxLayout;auto* title=new QLabel(history?"Generation History":"Task Queue",this);title->setStyleSheet("font-weight:600;font-size:14px;");header->addWidget(title,1);
-    auto* cross=new QPushButton(history?"To Tasks":"To History",this);connect(cross,&QPushButton::clicked,this,&GenerationPanel::switchPanelRequested);header->addWidget(cross);auto* close=new QPushButton(this);Design::iconButton(close,IconType::WinClose);connect(close,&QPushButton::clicked,this,[this]{setExpanded(false);emit closed();});header->addWidget(close);root->addLayout(header);
+    auto* cross=new QPushButton(history?"To Tasks":"To History",this);connect(cross,&QPushButton::clicked,this,&GenerationPanel::switchPanelRequested);header->addWidget(cross);
+    m_detachButton=new QPushButton(this);m_sideButton=new QPushButton(this);
+    header->addWidget(m_detachButton);header->addWidget(m_sideButton);
+    connect(m_detachButton,&QPushButton::clicked,this,[this]{if(detached())dockPanel(true);else detachPanel();});
+    connect(m_sideButton,&QPushButton::clicked,this,[this]{dockPanel(detached()?false:!m_left);});updatePlacementButtons();
+    auto* close=new QPushButton(this);Design::iconButton(close,IconType::WinClose);connect(close,&QPushButton::clicked,this,[this]{setExpanded(false);emit closed();});header->addWidget(close);root->addLayout(header);
     m_tabs=new QTabWidget(this);m_tabs->setObjectName(history?"historyPanelTabs":"queuePanelTabs");
     if(history){
         auto* page=new QWidget;auto* layout=new QVBoxLayout(page);layout->setContentsMargins(0,0,0,0);auto* tools=new QHBoxLayout;
         m_search=new QLineEdit(page);m_search->setPlaceholderText("Search prompt, model or filename");tools->addWidget(m_search,1);
         auto* select=new QPushButton("Select",page);select->setCheckable(true);tools->addWidget(select);auto* remove=new QPushButton(page);Design::iconButton(remove,IconType::TrashCan,true);tools->addWidget(remove);layout->addLayout(tools);
         auto* limits=new QHBoxLayout;limits->addWidget(new QLabel("Gallery limit",page));m_limit=new QSpinBox(page);m_limit->setRange(10,2000);QSettings settings("PromptModifier2","PromptModifierApp");m_limit->setValue(settings.value("history/gallery_limit",100).toInt());limits->addWidget(m_limit);layout->addLayout(limits);
-        m_gallery=list(page);m_gallery->setObjectName("generationGallery");m_gallery->setViewMode(QListView::IconMode);m_gallery->setFlow(QListView::TopToBottom);m_gallery->setWrapping(false);m_gallery->setResizeMode(QListView::Adjust);m_gallery->setIconSize(QSize(330,250));m_gallery->setContextMenuPolicy(Qt::CustomContextMenu);layout->addWidget(m_gallery,1);m_tabs->addTab(page,"Gallery");
+        m_gallery=list(page);m_gallery->setObjectName("generationGallery");m_gallery->setViewMode(QListView::ListMode);m_gallery->setFlow(QListView::TopToBottom);m_gallery->setWrapping(false);m_gallery->setResizeMode(QListView::Adjust);m_gallery->setIconSize(QSize(330,250));m_gallery->setContextMenuPolicy(Qt::CustomContextMenu);layout->addWidget(m_gallery,1);m_tabs->addTab(page,"Gallery");
         connect(m_search,&QLineEdit::textChanged,this,[this]{refresh();});connect(m_limit,&QSpinBox::valueChanged,this,[this](int n){QSettings s("PromptModifier2","PromptModifierApp");s.setValue("history/gallery_limit",n);refresh();});
         connect(select,&QPushButton::toggled,this,[this](bool enabled){m_gallery->setSelectionMode(enabled?QAbstractItemView::ExtendedSelection:QAbstractItemView::SingleSelection);m_gallery->clearSelection();});
         connect(remove,&QPushButton::clicked,this,[this]{auto selected=m_gallery->selectedItems();if(selected.isEmpty())return;if(QMessageBox::question(this,"Remove history","Remove selected entries? Original files and statistics are retained.")!=QMessageBox::Yes)return;QStringList ids;for(auto* item:selected)ids<<item->data(Qt::UserRole).toString();for(const auto& id:ids)Services::GenerationQueue::instance().removeHistory(id);});
@@ -120,15 +128,52 @@ GenerationPanel::GenerationPanel(bool history,QWidget* parent):ToolPanelSurface(
     if(m_gallery){m_gallery->setDragEnabled(true);m_gallery->setDragDropMode(QAbstractItemView::DragOnly);}
     root->addWidget(m_tabs,1);connect(&Services::GenerationQueue::instance(),&Services::GenerationQueue::changed,this,[this]{refresh();});m_refresh.setInterval(1000);connect(&m_refresh,&QTimer::timeout,this,[this]{if(isVisible()&&!m_history)refresh();});refresh();hide();
 }
+void GenerationPanel::updatePlacementButtons(){
+    Design::iconButton(m_detachButton,detached()?IconType::ChevronLeft:IconType::WinRestore,28);
+    m_detachButton->setToolTip(detached()?"Dock left":"Detach window");
+    Design::iconButton(m_sideButton,detached()||m_left?IconType::ChevronRight:IconType::ChevronLeft,28);
+    m_sideButton->setToolTip(detached()||m_left?"Dock right":"Dock left");
+}
+void GenerationPanel::detachPanel(){
+    if(detached()||!m_dockParent)return;
+    m_slide.stop();m_reveal=1;
+    auto* owner=m_dockParent->window();
+    auto* dialog=new QDialog(owner);dialog->setWindowTitle(m_history?"Generation History":"Task Queue");
+    m_floatingWindow=dialog;auto* root=new QVBoxLayout(dialog);root->setContentsMargins(0,0,0,0);
+    root->addWidget(this);setProperty("generationDetached",true);setProperty("canvasGlassSurface",false);setGlassEnabled(false);
+    installDialogChrome(dialog,root);Design::applyDialog(dialog);dialog->resize(540,760);
+    if(auto* screen=owner->screen()) {
+        const auto area=screen->availableGeometry();dialog->resize(std::min(dialog->width(),area.width()-24),std::min(dialog->height(),area.height()-24));
+        dialog->move(area.center()-QPoint(dialog->width()/2,dialog->height()/2));
+    }
+    connect(dialog,&QDialog::finished,this,[this]{if(detached())setExpanded(false);});
+    m_expanded=true;updatePlacementButtons();show();dialog->show();emit placementChanged();
+}
+void GenerationPanel::dockPanel(bool left){
+    m_slide.stop();m_left=left;
+    if(m_floatingWindow) {
+        auto* old=m_floatingWindow.data();m_floatingWindow.clear();
+        setParent(m_dockParent);old->hide();old->deleteLater();
+        setProperty("generationDetached",false);setProperty("canvasGlassSurface",true);setGlassEnabled(property("canvasGlassEnabled").toBool());
+    }
+    m_expanded=true;m_reveal=1;updatePlacementButtons();show();emit placementChanged();
+}
 void GenerationPanel::wheelEvent(QWheelEvent* event){event->accept();}
 void GenerationPanel::updateSlidePosition(){
+    if(detached())return;
     if(!m_panelGeometry.isValid())return;
-    auto rect=m_panelGeometry;rect.translate(qRound((1.f-m_reveal)*(rect.width()+8)),0);setGeometry(rect);
+    auto rect=m_panelGeometry;rect.translate(qRound((m_left?-1:1)*(1.f-m_reveal)*(rect.width()+8)),0);setGeometry(rect);
 }
-void GenerationPanel::setPanelGeometry(const QRect& geometry){m_panelGeometry=geometry;updateSlidePosition();}
+void GenerationPanel::setPanelGeometry(const QRect& geometry){if(detached())return;m_panelGeometry=geometry;updateSlidePosition();}
 void GenerationPanel::setExpanded(bool expanded){
     if(m_expanded==expanded)return;
     m_expanded=expanded;m_slide.stop();
+    if(detached()) {
+        m_reveal=expanded?1:0;
+        if(expanded){refresh();show();m_floatingWindow->show();m_floatingWindow->raise();m_floatingWindow->activateWindow();}
+        else {m_floatingWindow->hide();hide();emit closed();}
+        return;
+    }
     if(expanded){refresh();show();raise();}
     m_slide.setStartValue(m_reveal);m_slide.setEndValue(expanded?1.f:0.f);m_slide.start();
 }
@@ -136,16 +181,28 @@ void GenerationPanel::refresh(){
     auto& queue=Services::GenerationQueue::instance();
     if(m_history){
         QSet<QString> selected;for(auto* item:m_gallery->selectedItems())selected.insert(item->data(Qt::UserRole).toString());int scroll=m_gallery->verticalScrollBar()->value();m_gallery->clear();int count=0;
-        for(auto i=queue.history().crbegin();i!=queue.history().crend()&&count<m_limit->value();++i){const auto& t=*i;if(!(t.prompt+" "+t.model+" "+t.output).contains(m_search->text(),Qt::CaseInsensitive))continue;auto* item=new QListWidgetItem(m_gallery);item->setData(Qt::UserRole,t.id);item->setText(t.finished.toLocalTime().toString("dd.MM.yyyy HH:mm:ss")+"  |  "+t.model+"\n"+t.prompt.left(150));auto files=paths(t);item->setData(Qt::UserRole+1,files);if(!files.isEmpty()){auto image=Services::PreviewImageCache::instance().get(files.first(),330);if(!image.isNull())item->setIcon(QPixmap::fromImage(image));}item->setSizeHint(QSize(qMax(280,width()-45),330));item->setSelected(selected.contains(t.id));++count;}
+        for(auto i=queue.history().crbegin();i!=queue.history().crend()&&count<m_limit->value();++i){
+            const auto& t=*i;if(!(t.prompt+" "+t.model+" "+t.output).contains(m_search->text(),Qt::CaseInsensitive))continue;
+            auto* item=new QListWidgetItem(m_gallery);item->setData(Qt::UserRole,t.id);
+            const auto files=paths(t);item->setData(Qt::UserRole+1,files);
+            QString image;for(const auto& file:files)if(QImageReader(file).canRead()){image=file;break;}
+            auto* card=generationPanelCard(t,true,image,[this,files]{originals(this,files);},m_gallery);
+            item->setSizeHint(QSize(0,384));m_gallery->setItemWidget(item,card);
+            item->setSelected(selected.contains(t.id));++count;
+        }
         m_gallery->verticalScrollBar()->setValue(scroll);m_tabs->setTabText(0,QString("Gallery (%1)").arg(queue.history().size()));findChild<QTextBrowser*>("generationStatisticsOverview")->setHtml(summary(Services::GenerationStatistics::instance().records()));return;
     }
-    int running=0,queued=0,completed=0,failed=0;m_queue->clear();m_models->clear();
+    const int queueScroll=m_queue->verticalScrollBar()->value();int running=0,queued=0,completed=0,failed=0;m_queue->clear();m_models->clear();
     for(auto i=queue.tasks().crbegin();i!=queue.tasks().crend();++i){const auto& t=*i;bool active=!Services::GenerationQueue::terminal(t.state);if(t.state==Services::TaskState::Queued)++queued;else if(active)++running;else if(t.state==Services::TaskState::Completed)++completed;else ++failed;
         const bool three=Services::GenerationStatistics::is3D(t);QString text=t.node+"\n"+t.model+"  |  "+Services::GenerationQueue::stateName(t.state)+"\n"+t.prompt.left(100)+"\n"+t.error;
         if(three){auto* model=new QListWidgetItem(text,m_models);model->setData(Qt::UserRole,t.id);}
         if(m_state->currentIndex()==1&&!active)continue;if(m_state->currentIndex()==2&&t.state!=Services::TaskState::Completed)continue;if(m_state->currentIndex()==3&&(active||t.state==Services::TaskState::Completed))continue;
-        if(m_type->currentIndex()==1&&three)continue;if(m_type->currentIndex()==2&&!three)continue;auto* item=new QListWidgetItem(text,m_queue);item->setData(Qt::UserRole,t.id);item->setToolTip(t.id+"\n"+t.provider+"\n"+t.owner+"\n"+t.error);
+        if(m_type->currentIndex()==1&&three)continue;if(m_type->currentIndex()==2&&!three)continue;auto* item=new QListWidgetItem(m_queue);item->setData(Qt::UserRole,t.id);item->setToolTip(t.id+"\n"+t.provider+"\n"+t.owner+"\n"+t.error);
+        const auto files=paths(t);QString image;for(const auto& file:files)if(QImageReader(file).canRead()){image=file;break;}
+        auto* card=generationPanelCard(t,false,image,[this,files]{originals(this,files);},m_queue);
+        item->setSizeHint(QSize(0,204));m_queue->setItemWidget(item,card);
     }
+    m_queue->verticalScrollBar()->setValue(queueScroll);
     m_summary->setText(QString("%1 Running   %2 Queued   %3 Completed   %4 Failed").arg(running).arg(queued).arg(completed).arg(failed));m_tabs->setTabText(0,QString("Task Queue (%1)").arg(queue.tasks().size()));
     m_batch->clear();auto jobs=Services::BatchImageService::instance().jobs();std::sort(jobs.begin(),jobs.end(),[this](const auto& a,const auto& b){return m_batchOrder->currentIndex()==0?a.created>b.created:a.created<b.created;});std::reverse(jobs.begin(),jobs.end());for(auto i=jobs.crbegin();i!=jobs.crend();++i){int done=0,errors=0;for(const auto& frame:i->items){if(!frame.output.isEmpty())++done;if(!frame.error.isEmpty())++errors;}auto* item=new QListWidgetItem(QString("%1\n%2  |  %3 / %4 ready  |  %5 failed\n%6\n%7\n%8").arg(i->title,i->state).arg(done).arg(i->items.size()).arg(errors).arg(i->created.toLocalTime().toString("dd.MM HH:mm:ss"),i->remoteName,i->error),m_batch);item->setData(Qt::UserRole,i->id);}m_tabs->setTabText(1,QString("Batch Jobs (%1)").arg(jobs.size()));
     QDir checkpoints(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/batch3d-jobs");for(const auto& name:checkpoints.entryList({"*.json"},QDir::Files,QDir::Time)){QFile file(checkpoints.filePath(name));if(!file.open(QIODevice::ReadOnly))continue;auto state=QJsonDocument::fromJson(file.readAll()).object()["state"].toObject();int ready=0,total=0;for(const auto& v:state["packs"].toArray()){++total;if(v.toObject()["status"]=="success")++ready;}auto* item=new QListWidgetItem(QString("3D Batch: %1\n%2 / %3 models ready\nDouble click for pack details").arg(QFileInfo(name).baseName()).arg(ready).arg(total),m_models);item->setData(Qt::UserRole+1,file.fileName());}m_tabs->setTabText(2,QString("3D Models (%1)").arg(m_models->count()));
