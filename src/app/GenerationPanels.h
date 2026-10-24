@@ -29,6 +29,7 @@ public:
     QTabWidget* tabs()const{return m_tabs;}
 protected:
     void wheelEvent(QWheelEvent* event) override;
+    void paintEvent(QPaintEvent* event) override;
 signals:
     void switchPanelRequested();
     void closed();
@@ -38,7 +39,8 @@ signals:
 private:
     QPointer<QWidget> m_dockParent;
     QPointer<QDialog> m_floatingWindow;
-    QPushButton *m_detachButton{},*m_sideButton{};
+    QPushButton *m_detachButton{},*m_sideButton{},*m_crossButton{};
+    QWidget* m_headerWidget{};
     bool m_left=false;
     void updatePlacementButtons();
     QVariantAnimation m_slide;QRect m_panelGeometry;float m_reveal{0};bool m_expanded{false};

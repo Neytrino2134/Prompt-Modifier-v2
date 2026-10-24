@@ -15,6 +15,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QRegion>
+#include <QWindow>
 
 namespace UI {
 class DialogOutline final : public QWidget {
@@ -89,6 +90,10 @@ public:
     }
 protected:
     void mousePressEvent(QMouseEvent* e) override {
+        if(e->button()==Qt::LeftButton && owner->property("nativeTitleDrag").toBool() &&
+           owner->windowHandle() && owner->windowHandle()->startSystemMove()) {
+            dragging=false;e->accept();return;
+        }
         if(e->button()==Qt::LeftButton){ dragging=true; offset=e->globalPosition().toPoint()-owner->pos(); e->accept(); }
     }
     void mouseMoveEvent(QMouseEvent* e) override {

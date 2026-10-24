@@ -69,13 +69,15 @@ GenerationPanel::GenerationPanel(bool history,QWidget* parent):ToolPanelSurface(
     connect(&m_slide,&QVariantAnimation::valueChanged,this,[this](const QVariant& value){m_reveal=value.toFloat();updateSlidePosition();});
     connect(&m_slide,&QVariantAnimation::finished,this,[this]{if(!m_expanded){hide();emit closed();}});
     setObjectName(history?"generationHistoryPanel":"taskQueuePanel");setProperty("glassOverlayPriority",100);setMinimumWidth(320);setStyleSheet(Design::content()+Design::buttons()+"QListWidget {background:transparent;border:0;} QListWidget::item {background:#142033;border-radius:8px;padding:10px;} QListWidget::item:selected {background:#075782;} QTabWidget::pane {border:0;background:transparent;} QTabBar::tab {padding:10px 8px;background:#101b2b;color:#95a9c2;} QTabBar::tab:selected {background:#075782;color:#e2ecfa;} QScrollArea {border:0;background:transparent;} QTextBrowser {background:transparent;border:0;}");
-    auto* root=new QVBoxLayout(this);root->setContentsMargins(10,10,10,10);root->setSpacing(8);auto* header=new QHBoxLayout;auto* title=new QLabel(history?"Generation History":"Task Queue",this);title->setStyleSheet("font-weight:600;font-size:14px;");header->addWidget(title,1);
-    auto* cross=new QPushButton(history?"To Tasks":"To History",this);connect(cross,&QPushButton::clicked,this,&GenerationPanel::switchPanelRequested);header->addWidget(cross);
+    auto* root=new QVBoxLayout(this);root->setContentsMargins(10,10,10,10);root->setSpacing(8);
+    m_headerWidget=new QWidget(this);auto* header=new QHBoxLayout(m_headerWidget);header->setContentsMargins(0,0,0,0);
+    auto* title=new QLabel(history?"Generation History":"Task Queue",m_headerWidget);title->setStyleSheet("font-weight:600;font-size:14px;");header->addWidget(title,1);
+    m_crossButton=new QPushButton(history?"To Tasks":"To History",m_headerWidget);connect(m_crossButton,&QPushButton::clicked,this,&GenerationPanel::switchPanelRequested);header->addWidget(m_crossButton);
     m_detachButton=new QPushButton(this);m_sideButton=new QPushButton(this);
     header->addWidget(m_detachButton);header->addWidget(m_sideButton);
-    connect(m_detachButton,&QPushButton::clicked,this,[this]{if(detached())dockPanel(true);else detachPanel();});
-    connect(m_sideButton,&QPushButton::clicked,this,[this]{dockPanel(detached()?false:!m_left);});updatePlacementButtons();
-    auto* close=new QPushButton(this);Design::iconButton(close,IconType::WinClose);connect(close,&QPushButton::clicked,this,[this]{setExpanded(false);emit closed();});header->addWidget(close);root->addLayout(header);
+    connect(m_detachButton,&QPushButton::clicked,this,[this]{QTimer::singleShot(0,this,[this]{if(detached())dockPanel(true);else detachPanel();});});
+    connect(m_sideButton,&QPushButton::clicked,this,[this]{QTimer::singleShot(0,this,[this]{dockPanel(detached()?false:!m_left);});});updatePlacementButtons();
+    auto* close=new QPushButton(this);Design::iconButton(close,IconType::WinClose);connect(close,&QPushButton::clicked,this,[this]{setExpanded(false);emit closed();});header->addWidget(close);root->addWidget(m_headerWidget);
     m_tabs=new QTabWidget(this);m_tabs->setObjectName(history?"historyPanelTabs":"queuePanelTabs");
     if(history){
         auto* page=new QWidget;auto* layout=new QVBoxLayout(page);layout->setContentsMargins(0,0,0,0);auto* tools=new QHBoxLayout;
@@ -138,10 +140,19 @@ void GenerationPanel::detachPanel(){
     if(detached()||!m_dockParent)return;
     m_slide.stop();m_reveal=1;
     auto* owner=m_dockParent->window();
-    auto* dialog=new QDialog(owner);dialog->setWindowTitle(m_history?"Generation History":"Task Queue");
-    m_floatingWindow=dialog;auto* root=new QVBoxLayout(dialog);root->setContentsMargins(0,0,0,0);
-    root->addWidget(this);setProperty("generationDetached",true);setProperty("canvasGlassSurface",false);setGlassEnabled(false);
-    installDialogChrome(dialog,root);Design::applyDialog(dialog);dialog->resize(540,760);
+    auto* dialog=new QDialog(owner);dialog->setWindowTitle(m_history?"Generation History":"Task Queue");dialog->setProperty("nativeTitleDrag",true);
+    m_floatingWindow=dialog;auto* root=new QVBoxLayout(dialog);root->setContentsMargins(0,0,0,0);root->setSpacing(0);
+    // Stop the canvas backdrop callback before moving the surface into another window.
+    setProperty("generationDetached",true);setProperty("canvasGlassSurface",false);setBackdropRefresh({});setGlassEnabled(false);
+    root->addWidget(this);m_headerWidget->hide();
+    installDialogChrome(dialog,root);Design::applyDialog(dialog);
+    if(auto* titleBar=dialog->findChild<QWidget*>("DialogTitleBar")) {
+        auto* row=static_cast<QHBoxLayout*>(titleBar->layout());
+        for(auto* button:{m_crossButton,m_detachButton,m_sideButton}) {
+            row->insertWidget(row->count()-3,button);HeaderAppearance::button(button,button!=m_crossButton);button->show();
+        }
+    }
+    dialog->resize(540,760);
     if(auto* screen=owner->screen()) {
         const auto area=screen->availableGeometry();dialog->resize(std::min(dialog->width(),area.width()-24),std::min(dialog->height(),area.height()-24));
         dialog->move(area.center()-QPoint(dialog->width()/2,dialog->height()/2));
@@ -153,12 +164,21 @@ void GenerationPanel::dockPanel(bool left){
     m_slide.stop();m_left=left;
     if(m_floatingWindow) {
         auto* old=m_floatingWindow.data();m_floatingWindow.clear();
+        auto* row=static_cast<QHBoxLayout*>(m_headerWidget->layout());
+        for(auto* button:{m_crossButton,m_detachButton,m_sideButton}){row->insertWidget(row->count()-1,button);button->show();}
+        m_headerWidget->show();
         setParent(m_dockParent);old->hide();old->deleteLater();
         setProperty("generationDetached",false);setProperty("canvasGlassSurface",true);setGlassEnabled(property("canvasGlassEnabled").toBool());
+        const QPointer<QWidget> canvas=m_dockParent;
+        setBackdropRefresh([canvas]{if(canvas)QMetaObject::invokeMethod(canvas,"onRenderTick",Qt::DirectConnection);});
     }
     m_expanded=true;m_reveal=1;updatePlacementButtons();show();emit placementChanged();
 }
 void GenerationPanel::wheelEvent(QWheelEvent* event){event->accept();}
+void GenerationPanel::paintEvent(QPaintEvent* event){
+    if(!detached()){ToolPanelSurface::paintEvent(event);return;}
+    QPainter painter(this);painter.fillRect(rect(),QColor("#0d1725"));
+}
 void GenerationPanel::updateSlidePosition(){
     if(detached())return;
     if(!m_panelGeometry.isValid())return;
