@@ -35,6 +35,7 @@
 #include <QScreen>
 namespace UI {
 namespace {
+constexpr int headerButtonSize=32;
 class HistoryImageList final:public QListWidget {
 public:
     using QListWidget::QListWidget;
@@ -72,12 +73,13 @@ GenerationPanel::GenerationPanel(bool history,QWidget* parent):ToolPanelSurface(
     auto* root=new QVBoxLayout(this);root->setContentsMargins(10,10,10,10);root->setSpacing(8);
     m_headerWidget=new QWidget(this);auto* header=new QHBoxLayout(m_headerWidget);header->setContentsMargins(0,0,0,0);
     auto* title=new QLabel(history?"Generation History":"Task Queue",m_headerWidget);title->setStyleSheet("font-weight:600;font-size:14px;");header->addWidget(title,1);
-    m_crossButton=new QPushButton(history?"To Tasks":"To History",m_headerWidget);connect(m_crossButton,&QPushButton::clicked,this,&GenerationPanel::switchPanelRequested);header->addWidget(m_crossButton);
+    m_crossButton=new QPushButton(history?"To Tasks":"To History",m_headerWidget);m_crossButton->setFixedHeight(headerButtonSize);
+    m_crossButton->setIcon(VectorIcons::get(history?IconType::Lines:IconType::Clock,16,"#b8d2f0","#ffffff","#e3f4ff"));m_crossButton->setIconSize(QSize(16,16));connect(m_crossButton,&QPushButton::clicked,this,&GenerationPanel::switchPanelRequested);header->addWidget(m_crossButton);
     m_detachButton=new QPushButton(this);m_sideButton=new QPushButton(this);
     header->addWidget(m_detachButton);header->addWidget(m_sideButton);
     connect(m_detachButton,&QPushButton::clicked,this,[this]{QTimer::singleShot(0,this,[this]{if(detached())dockPanel(true);else detachPanel();});});
     connect(m_sideButton,&QPushButton::clicked,this,[this]{QTimer::singleShot(0,this,[this]{dockPanel(detached()?false:!m_left);});});updatePlacementButtons();
-    auto* close=new QPushButton(this);Design::iconButton(close,IconType::WinClose);connect(close,&QPushButton::clicked,this,[this]{setExpanded(false);emit closed();});header->addWidget(close);root->addWidget(m_headerWidget);
+    auto* close=new QPushButton(this);Design::iconButton(close,IconType::WinClose,headerButtonSize);connect(close,&QPushButton::clicked,this,[this]{setExpanded(false);emit closed();});header->addWidget(close);root->addWidget(m_headerWidget);
     m_tabs=new QTabWidget(this);m_tabs->setObjectName(history?"historyPanelTabs":"queuePanelTabs");
     if(history){
         auto* page=new QWidget;auto* layout=new QVBoxLayout(page);layout->setContentsMargins(0,0,0,0);auto* tools=new QHBoxLayout;
@@ -131,10 +133,12 @@ GenerationPanel::GenerationPanel(bool history,QWidget* parent):ToolPanelSurface(
     root->addWidget(m_tabs,1);connect(&Services::GenerationQueue::instance(),&Services::GenerationQueue::changed,this,[this]{refresh();});m_refresh.setInterval(1000);connect(&m_refresh,&QTimer::timeout,this,[this]{if(isVisible()&&!m_history)refresh();});refresh();hide();
 }
 void GenerationPanel::updatePlacementButtons(){
-    Design::iconButton(m_detachButton,detached()?IconType::ChevronLeft:IconType::WinRestore,28);
+    Design::iconButton(m_detachButton,detached()?IconType::ChevronLeft:IconType::WinRestore,headerButtonSize);
     m_detachButton->setToolTip(detached()?"Dock left":"Detach window");
-    Design::iconButton(m_sideButton,detached()||m_left?IconType::ChevronRight:IconType::ChevronLeft,28);
+    Design::iconButton(m_sideButton,detached()||m_left?IconType::ChevronRight:IconType::ChevronLeft,headerButtonSize);
     m_sideButton->setToolTip(detached()||m_left?"Dock right":"Dock left");
+    // Detached title bar buttons follow the window header size, not the docked panel size.
+    if(detached())for(auto* button:{m_detachButton,m_sideButton})HeaderAppearance::button(button);
 }
 void GenerationPanel::detachPanel(){
     if(detached()||!m_dockParent)return;
@@ -166,6 +170,7 @@ void GenerationPanel::dockPanel(bool left){
         auto* old=m_floatingWindow.data();m_floatingWindow.clear();
         auto* row=static_cast<QHBoxLayout*>(m_headerWidget->layout());
         for(auto* button:{m_crossButton,m_detachButton,m_sideButton}){row->insertWidget(row->count()-1,button);button->show();}
+        m_crossButton->setStyleSheet({});m_crossButton->setMinimumWidth(0);m_crossButton->setMaximumWidth(QWIDGETSIZE_MAX);m_crossButton->setFixedHeight(headerButtonSize);
         m_headerWidget->show();
         setParent(m_dockParent);old->hide();old->deleteLater();
         setProperty("generationDetached",false);setProperty("canvasGlassSurface",true);setGlassEnabled(property("canvasGlassEnabled").toBool());

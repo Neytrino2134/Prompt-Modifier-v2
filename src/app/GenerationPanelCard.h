@@ -57,7 +57,8 @@ inline QWidget* generationPanelCard(const Services::GenerationTask& task,bool hi
         copyImage->setToolTip("Copy image");copyImage->setEnabled(!imagePath.isEmpty());
         copyImage->setStyleSheet("QPushButton {background:rgba(12,23,37,0.78);border:1px solid #304962;border-radius:4px;}"
                                 "QPushButton:hover {background:#1b324c;border-color:#466b8f;}");
-        copyImage->move(6,6);
+        auto* copyRow=new QHBoxLayout(preview);
+        copyRow->setContentsMargins(6,6,6,6);copyRow->addStretch();copyRow->addWidget(copyImage,0,Qt::AlignTop);
         QObject::connect(copyImage,&QPushButton::clicked,card,[imagePath]{const QImage image(imagePath);if(!image.isNull())QApplication::clipboard()->setImage(image);});
         pictureLayout->addWidget(preview);
 
@@ -125,7 +126,8 @@ inline QWidget* generationPanelCard(const Services::GenerationTask& task,bool hi
     copyImage->setToolTip("Copy image");copyImage->setEnabled(!imagePath.isEmpty());
     copyImage->setStyleSheet("QPushButton {background:rgba(12,23,37,0.78);border:1px solid #304962;border-radius:4px;}"
                             "QPushButton:hover {background:#1b324c;border-color:#466b8f;}");
-    copyImage->move(4,4);
+    auto* copyRow=new QHBoxLayout(preview);
+    copyRow->setContentsMargins(4,4,4,4);copyRow->addStretch();copyRow->addWidget(copyImage,0,Qt::AlignTop);
     QObject::connect(copyImage,&QPushButton::clicked,card,[imagePath]{const QImage image(imagePath);if(!image.isNull())QApplication::clipboard()->setImage(image);});
     bodyRow->addWidget(preview,0,Qt::AlignTop);
 
