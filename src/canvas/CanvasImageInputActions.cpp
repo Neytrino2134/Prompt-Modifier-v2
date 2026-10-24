@@ -251,6 +251,12 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
     L l(*n);
     QPointF pt(x, y);
     int c = l.controlAt(pt, n->getImageInputMode());
+    if(c>=L::InputPreviewMinus&&c<=L::OutputPreviewPlus) {
+        const bool output=c>=L::OutputPreviewMinus;
+        Canvas::GalleryPreviewSize::change(*n,output,72,(c%2)?1:-1);
+        n->setProperty(output?"input_result_page":"input_page","0");
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(n->getId());update();return true;
+    }
     if(c==L::ToggleModes){
         n->setProperty("input_modes_collapsed",l.modesCollapsed?"0":"1");
         Rendering::ToggleAnimationManager::instance().animate(n->getId(),9200,l.modesCollapsed,[canvas=QPointer<CanvasWidget>(this),id=n->getId()]{

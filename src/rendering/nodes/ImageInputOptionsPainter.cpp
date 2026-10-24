@@ -32,7 +32,8 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
     for(int i=0;i<5;++i){s.button(l.sourceAction(i),{},i==4?Canvas::ImageInputLayout::EmbedImages:Canvas::ImageInputLayout::AddImages+i);icon(l.sourceAction(i),icons[i]);}
     p.setPen(UI::Theme::color(128, 203, 225));
     p.setFont(makeNodeFont(8, QFont::DemiBold));
-    p.drawText(QRectF(l.contentX + 8, l.sourceY, l.sourcePanel().width() - 16, 24), Qt::AlignVCenter, UI::I18n::text(QString("Input images · %1").arg(paths.size())));
+    p.drawText(QRectF(l.contentX + 8, l.sourceY, l.sourcePanel().width() - 68, 24), Qt::AlignVCenter, UI::I18n::text(QString("Input images · %1").arg(paths.size())));
+    for(int i=0;i<2;++i)s.button(l.previewSizeButton(false,i),i?"+":"−",Canvas::ImageInputLayout::InputPreviewMinus+i);
     const int page = l.sourceOffset;
     auto thumbnail = [&](const QRectF &r, const std::string &path, int index, bool selected, int id) {
         const bool hover = n.getHoveredEditorControl() == id;
@@ -114,7 +115,8 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
     if (s.curMode != 0) {
         s.panel(l.resultPanel(), UI::Theme::color(11, 19, 30));
         p.setPen(UI::Theme::color(128, 203, 225));
-        p.drawText(l.resultPanel().adjusted(8, 0, -8, 24 - l.resultPanel().height()), Qt::AlignVCenter, UI::I18n::text(QString("Output images · %1").arg(results.size())));
+        p.drawText(l.resultPanel().adjusted(8, 0, -62, 24 - l.resultPanel().height()), Qt::AlignVCenter, UI::I18n::text(QString("Output images · %1").arg(results.size())));
+        for(int i=0;i<2;++i)s.button(l.previewSizeButton(true,i),i?"+":"−",Canvas::ImageInputLayout::OutputPreviewMinus+i);
         s.button(l.outputIncludeToggle(), n.isIncludeOriginal() ? "Original + processed" : "Processed only",
                  Canvas::ImageInputLayout::ToggleIncludeOrig, n.isIncludeOriginal());
         if (s.curMode == 4)

@@ -10,6 +10,11 @@ namespace UI {
 bool CanvasWidget::handleEditorInputPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode, float localX,
                                           float localY, QMouseEvent *event, const Canvas::Point2D &worldPos) {
     const Canvas::ImageEditorLayout layout(*hitNode);
+    for(int i=0;i<2;++i)if(layout.previewSizeButton(false,i).contains(QPointF(localX,localY))) {
+        Canvas::GalleryPreviewSize::change(*hitNode,false,96,i?1:-1);
+        hitNode->setProperty(Canvas::EditorCanvasPaging::key(*hitNode,false),"0");
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();return true;
+    }
     const bool bankB=Canvas::EditorCanvasPaging::sourceB(*hitNode);
     if(layout.inputHeaderAction(4).contains(QPointF(localX,localY))){pasteIntoImageEditor(hitNode,true);return true;}
     if(layout.inputHeaderAction(3).contains(QPointF(localX,localY))){embedConnectedImages(hitNode,bankB);return true;}

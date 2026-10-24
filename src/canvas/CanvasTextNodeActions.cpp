@@ -31,6 +31,7 @@ void CanvasWidget::handleNoteMousePress(const std::shared_ptr<Canvas::NodeEntity
     const QPointF point(localX,localY);
     auto state=Core::Text::NoteNodeState::fromNode(*node);const Canvas::NoteLayout l(*node,state);int c=l.hit(point);
     auto save=[&]{state.saveToNode(*node);if(c>=1000)syncNoteImageConnections(node);m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();};
+    if(c==15||c==16){finishInNodeTextEdit();Canvas::GalleryPreviewSize::change(*node,false,184,c==16?1:-1);node->setProperty("note_page","0");m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();return;}
     if(c==0||c==1){finishInNodeTextEdit();state.activeTab=c?"reference":"note";save();return;}
     if(c==2){showPromptCatalogMenu(node,mapFromGlobal(QCursor::pos()));return;}
     if(c>=3&&c<=10) {

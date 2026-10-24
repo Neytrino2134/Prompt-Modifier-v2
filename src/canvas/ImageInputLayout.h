@@ -4,6 +4,7 @@
 #endif
 #include "NodeEntity.h"
 #include "ImageInputSources.h"
+#include "GalleryPreviewSize.h"
 #include "rendering/ToggleAnimationManager.h"
 #include <QRectF>
 #include <array>
@@ -24,6 +25,7 @@ struct ImageInputLayout {
     bool modesCollapsed;
     float modesProgress;
     int sourceCount, resultCount, sourceOffset, resultOffset;
+    float sourcePreviewSize,resultPreviewSize;
     std::vector<int> resultSlots;
     std::vector<std::pair<int,int>> resultHeaders;
     static constexpr float defaultLowerHeight = 530.f;
@@ -79,6 +81,8 @@ struct ImageInputLayout {
         PreviewNext = 57,
         ToggleModes = 58,
         GridPresetsMenu = 59,
+        InputPreviewMinus = 60, InputPreviewPlus = 61,
+        OutputPreviewMinus = 62, OutputPreviewPlus = 63,
         PresetBase = 100,
         AspectBase = 120,
         FramePresetBase = 140,
@@ -94,6 +98,8 @@ struct ImageInputLayout {
         contentW = nodeW - 32;
         contentY = node.getHeaderHeight() + 10;
         scale = std::clamp(nodeW / 600.f, .85f, 1.15f);
+        sourcePreviewSize=GalleryPreviewSize::get(node,false,72)*scale;
+        resultPreviewSize=GalleryPreviewSize::get(node,true,72)*scale;
         mode = node.getImageInputMode();
         effectiveMode = mode == 4 ? (node.getBatchSubMode() == 0 ? 1 : 3) : mode;
         tabsY = contentY;
@@ -240,6 +246,10 @@ struct ImageInputLayout {
         return {r.x() + 8 + i * (w + 4), r.y() + 28, w, 26};
     }
     QRectF addTile() const {return sourceThumb(sourceCount-sourceOffset);}
+    QRectF previewSizeButton(bool output,bool plus)const {
+        const auto r=output?resultPanel():sourcePanel();
+        return {r.right()-(plus?28:54),r.y()+2,24,22};
+    }
     QRectF sourceClose(int visible) const {const auto r=sourceThumb(visible);return {r.right()-16,r.top()+2,14,14};}
     QRectF previewArrow(bool next) const {
         const auto r=dropZone();return {next?r.right()-36:r.left()+8,r.center().y()-18,28,36};
@@ -248,11 +258,11 @@ struct ImageInputLayout {
         return (result ? resultPanel() : sourcePanel()).adjusted(8, 62, -26, -8);
     }
     int columns(bool result = false) const {
-        return std::max(1, int((gridViewport(result).width() + 6) / (72 * scale + 6)));
+        return std::max(1, int((gridViewport(result).width() + 6) / ((result?resultPreviewSize:sourcePreviewSize) + 6)));
     }
     int rows(bool result = false) const {
         const auto w=(gridViewport(result).width()-(columns(result)-1)*6)/columns(result);
-        return std::max(1, int((gridViewport(result).height() + 6) / (result?w+28:76*scale+6)));
+        return std::max(1, int((gridViewport(result).height() + 6) / (result?w+28:w*76/72+6)));
     }
     int visibleSources() const { return columns() * rows(); }
     int visibleResults() const { return columns(true) * rows(true); }
@@ -267,7 +277,7 @@ struct ImageInputLayout {
         const auto r = gridViewport(result);
         const int cols = columns(result);
         const auto w = (r.width() - (cols - 1) * 6) / cols;
-        const auto h=result?w+22:76*scale;
+        const auto h=result?w+22:w*76/72;
         return {r.x() + (i % cols) * (w + 6), r.y() + (i / cols) * (h + 6), w, h};
     }
     QRectF sourceThumb(int i) const { return gridThumb(i, false); }
@@ -315,6 +325,8 @@ struct ImageInputLayout {
     QRectF btnZipFolder() const { const auto r=action(1);return {r.right()-actionRowH,r.top(),actionRowH,r.height()}; }
     QRectF btnSendToNote() const { return action(2); }
     int controlAt(QPointF p, int) const {
+        for(int i=0;i<4;++i)
+            if((i<2||mode!=0)&&previewSizeButton(i>=2,i%2).contains(p))return InputPreviewMinus+i;
         if(modesToggle().contains(p))return ToggleModes;
         if(sourceCount>1){
             if(previewArrow(false).contains(p))return PreviewPrevious;

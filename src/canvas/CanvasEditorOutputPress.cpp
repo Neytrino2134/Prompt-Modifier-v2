@@ -40,6 +40,13 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
                                            float localY, QMouseEvent *event,
                                            const Canvas::Point2D &worldPos) {
     const Canvas::ImageEditorLayout layout(*hitNode);
+    for(int i=0;i<2;++i)if(layout.previewSizeButton(true,i).contains(QPointF(localX,localY))) {
+        if(!hitNode->isSequenceMode())hitNode->setProperty(Canvas::GalleryPreviewSize::key(true),std::to_string(std::min(112,Canvas::GalleryPreviewSize::get(*hitNode,true,112))));
+        Canvas::GalleryPreviewSize::change(*hitNode,true,112,i?1:-1);
+        if(!hitNode->isSequenceMode())hitNode->setProperty(Canvas::GalleryPreviewSize::key(true),std::to_string(std::min(112,Canvas::GalleryPreviewSize::get(*hitNode,true,112))));
+        hitNode->setProperty("editor_output_page","0");
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();return true;
+    }
     const float rightX = layout.rightX, rightW = layout.rightW, contentY = layout.contentY;
     // ==========================================
     // 2. RIGHT PANE INTERACTIONS
@@ -53,8 +60,8 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
             hitNode->clearEditorOutputImages();hitNode->setOutputImagePath("");invalidate();return true;
         }
         if(hitNode->isSequenceMode()) {
-            if(Canvas::EditorCanvasPaging::previous(rightX+340,contentY).contains(local)||Canvas::EditorCanvasPaging::next(rightX+340,contentY).contains(local)) {
-                Canvas::EditorCanvasPaging::turn(*hitNode,true,Canvas::EditorCanvasPaging::next(rightX+340,contentY).contains(local)?1:-1);invalidate();return true;
+            if(Canvas::EditorCanvasPaging::previous(rightX+rightW-168,contentY).contains(local)||Canvas::EditorCanvasPaging::next(rightX+rightW-168,contentY).contains(local)) {
+                Canvas::EditorCanvasPaging::turn(*hitNode,true,Canvas::EditorCanvasPaging::next(rightX+rightW-168,contentY).contains(local)?1:-1);invalidate();return true;
             }
             const int maximum=std::max(1,Canvas::EditorCanvasPaging::outputCount(*hitNode));
             for(bool end:{false,true}) {

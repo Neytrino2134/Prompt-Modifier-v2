@@ -1,8 +1,16 @@
 #include "ImageEditorPaintSupport.h"
 namespace Rendering::Nodes {
 void paintEditorOutputToolbar(const ImageEditorPaintContext &state) {
-    if (!state.node.isSequenceMode()) return;
     auto &p=state.p; const auto &node=state.node; const auto &layout=state.layout;
+    if (!node.isSequenceMode()) {
+        p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(30,41,59));
+        p.drawRoundedRect(QRectF(layout.rightX,layout.contentY,layout.rightW,26),4,4);
+        p.setPen(UI::Theme::color(203,216,231));p.setFont(makeNodeFont(8.5f,QFont::Bold));
+        p.drawText(QRectF(layout.rightX+8,layout.contentY,layout.rightW-66,26),Qt::AlignVCenter,UI::I18n::text("Output Images"));
+        state.iconButton(layout.previewSizeButton(true,false),UI::IconType::Minus,96);
+        state.iconButton(layout.previewSizeButton(true,true),UI::IconType::Plus,97);
+        return;
+    }
     const QColor ice=UI::Theme::color(203,216,231);
     auto button=[&](QRectF rect,UI::IconType icon,int id) {
         p.setPen(Qt::NoPen);
@@ -20,9 +28,11 @@ void paintEditorOutputToolbar(const ImageEditorPaintContext &state) {
         int done=0,selected=0;
         for(int i=0;i<count;++i){if(i<int(images.size())&&!images[i].empty()&&QFile::exists(QString::fromStdString(images[i])))++done;if(node.isEditorOutputChecked(i))++selected;}
         p.setFont(makeNodeFont(7.5f));p.setPen(UI::Theme::color(148,163,184));
-        p.drawText(QRectF(layout.rightX+120,layout.contentY,220,26),Qt::AlignVCenter,UI::I18n::text(QString("Total: %1   Done: %2   Selected: %3").arg(count).arg(done).arg(selected)));
-        state.drawPage(layout.rightX+340,layout.contentY,true);
+        p.drawText(QRectF(layout.rightX+120,layout.contentY,std::max(32.f,layout.rightW-296),26),Qt::AlignVCenter,UI::I18n::text(QString("Total: %1   Done: %2   Selected: %3").arg(count).arg(done).arg(selected)));
+        state.drawPage(layout.rightX+layout.rightW-168,layout.contentY,true);
     }
+    state.iconButton(layout.previewSizeButton(true,false),UI::IconType::Minus,96);
+    state.iconButton(layout.previewSizeButton(true,true),UI::IconType::Plus,97);
     p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(24,32,47));
     p.drawRoundedRect(QRectF(layout.rightX,layout.toolbarY()-2,layout.rightW,28),4,4);
     if(node.isSequenceMode()) {

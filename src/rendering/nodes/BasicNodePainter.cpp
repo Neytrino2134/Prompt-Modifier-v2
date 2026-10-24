@@ -79,7 +79,8 @@ void paintNote(const NodePaintContext& context) {
         renderNodeTextField(p,node,"content",context.textController);
     } else {
         p.setFont(makeNodeFont(8,QFont::DemiBold));p.setPen(UI::Theme::color(148,172,196));
-        p.drawText(QRectF(12,l.y+36,std::max(20.f,l.width-170),28),Qt::AlignVCenter|Qt::AlignLeft,UI::I18n::text("Nested images"));
+        p.drawText(QRectF(12,l.y+36,std::max(20.f,l.width-234),28),Qt::AlignVCenter|Qt::AlignLeft,UI::I18n::text("Nested images"));
+        button(l.action(15),15,UI::IconType::Minus);button(l.action(16),16,UI::IconType::Plus);
         button(l.action(11),11,UI::IconType::ArchiveBox);button(l.action(12),12,UI::IconType::Plus);
         button(l.action(13),13,UI::IconType::ChevronLeft);button(l.action(14),14,UI::IconType::ChevronRight);
         for(int i=l.offset;i<=l.count&&i<l.offset+l.capacity();++i) {
