@@ -276,7 +276,7 @@ void AppHeader::createRow1Titlebar() {
 
 
 
-    for (auto *tool : {mediaBtn, m_themeBtn, m_panelBgBtn, m_cursorSkinBtn, m_fullscreenBtn})
+    for (auto *tool : {mediaBtn, m_themeBtn, m_panelBgBtn, m_cursorSkinBtn})
         layout->addWidget(tool);
 
     auto *sep2 = new QFrame(m_row1Widget);
@@ -303,7 +303,7 @@ void AppHeader::createRow1Titlebar() {
     auto* sizeCycle=new QPushButton(m_row1Widget);
     sizeCycle->setObjectName("windowSizeCycleButton");sizeCycle->setFixedSize(40,40);
     sizeCycle->setIcon(headerIcon(IconType::WinMaximize,24,"#94a3b8","#ffffff","#ffffff"));
-    sizeCycle->setToolTip("Window size: 1024 x 768 / 1920 x 1080 / 1920 x 540");
+    sizeCycle->setToolTip("Window size: 1024 x 768 / 1920 x 1080 / 960 x 1080");
     connect(sizeCycle,&QPushButton::clicked,this,&AppHeader::windowSizeCycleRequested);
     controlsLayout->addWidget(sizeCycle);
     for(int direction:{-1,1}) {
@@ -314,6 +314,7 @@ void AppHeader::createRow1Titlebar() {
         connect(position,&QPushButton::clicked,this,[this,direction]{emit windowPlacementRequested(direction);});
         controlsLayout->addWidget(position);
     }
+    controlsLayout->addWidget(m_fullscreenBtn);
     m_minBtn = new QPushButton(m_row1Widget);
     m_minBtn->setFixedSize(40, 40);
     m_minBtn->setToolTip("Minimize Window");
@@ -350,7 +351,7 @@ void AppHeader::createRow1Titlebar() {
     Design::role(m_closeBtn,"danger");
     m_modePillBtn->setIcon(headerIcon(IconType::GenerationBolt,24,"#ffce6f"));
     m_modePillBtn->setText("Normal · Direct");
-    static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_fullscreenBtn,m_queueDrawerBtn,m_historyBtn,editorBtn,captureBtn,clipboardBtn,m_modePillBtn,m_statusLineToggleBtn,m_helpBtn,m_langBtn,mediaBtn,m_notificationsBtn,m_settingsBtn,m_mainMenuToggleBtn},windowControls,logoBox);
+    static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_queueDrawerBtn,m_historyBtn,editorBtn,captureBtn,clipboardBtn,m_modePillBtn,m_statusLineToggleBtn,m_helpBtn,m_langBtn,mediaBtn,m_notificationsBtn,m_settingsBtn,m_mainMenuToggleBtn},windowControls,logoBox);
     m_mainLayout->addWidget(m_row1Widget);
 }
 
