@@ -41,28 +41,102 @@ private:
 };
 inline QWidget* generationPanelCard(const Services::GenerationTask& task,bool history,
                                    const QString& imagePath,std::function<void()> open,QWidget* parent) {
-    auto* card=new QWidget(parent);auto* row=new QBoxLayout(history?QBoxLayout::TopToBottom:QBoxLayout::LeftToRight,card);
-    row->setContentsMargins(4,4,4,4);row->setSpacing(8);
-    auto* picture=new QWidget(card);auto* pictureLayout=new QVBoxLayout(picture);pictureLayout->setContentsMargins(0,0,0,0);pictureLayout->setSpacing(4);
     const bool running=task.state==Services::TaskState::Running||task.state==Services::TaskState::Cancelling;
-    auto* preview=new GenerationCardPreview(imagePath,running,std::move(open),picture);
-    preview->setFixedHeight(history?180:96);pictureLayout->addWidget(preview);
-    auto* copyImage=new QPushButton(picture);Design::iconButton(copyImage,IconType::Copy,24);
-    copyImage->setToolTip("Copy image");copyImage->setEnabled(!imagePath.isEmpty());
-    QObject::connect(copyImage,&QPushButton::clicked,card,[imagePath]{const QImage image(imagePath);if(!image.isNull())QApplication::clipboard()->setImage(image);});
-    pictureLayout->addWidget(copyImage,0,Qt::AlignRight);if(!history)picture->setFixedWidth(100);
-    auto* text=new QFrame(card);text->setStyleSheet("QFrame {background:#101d2e;border:1px solid #304962;border-radius:6px;}");
-    auto* content=new QVBoxLayout(text);content->setContentsMargins(8,8,8,8);content->setSpacing(5);
-    auto* headingRow=new QHBoxLayout;const auto date=(task.finished.isValid()?task.finished:task.created).toLocalTime();
-    auto* heading=new QLabel(date.toString("dd.MM.yyyy HH:mm:ss")+"  ·  "+task.model,text);
+    if(history){
+        auto* card=new QWidget(parent);
+        auto* col=new QVBoxLayout(card);
+        col->setContentsMargins(4,4,4,4);col->setSpacing(8);
+
+        auto* picture=new QWidget(card);
+        auto* pictureLayout=new QVBoxLayout(picture);
+        pictureLayout->setContentsMargins(0,0,0,0);pictureLayout->setSpacing(4);
+        auto* preview=new GenerationCardPreview(imagePath,running,std::move(open),picture);
+        preview->setFixedHeight(180);
+        auto* copyImage=new QPushButton(preview);
+        Design::iconButton(copyImage,IconType::Copy,24);
+        copyImage->setToolTip("Copy image");copyImage->setEnabled(!imagePath.isEmpty());
+        copyImage->setStyleSheet("QPushButton {background:rgba(12,23,37,0.78);border:1px solid #304962;border-radius:4px;}"
+                                "QPushButton:hover {background:#1b324c;border-color:#466b8f;}");
+        copyImage->move(6,6);
+        QObject::connect(copyImage,&QPushButton::clicked,card,[imagePath]{const QImage image(imagePath);if(!image.isNull())QApplication::clipboard()->setImage(image);});
+        pictureLayout->addWidget(preview);
+
+        auto* text=new QFrame(card);
+        text->setStyleSheet("QFrame {background:#101d2e;border:1px solid #304962;border-radius:6px;}");
+        auto* content=new QVBoxLayout(text);
+        content->setContentsMargins(8,8,8,8);content->setSpacing(5);
+        auto* headingRow=new QHBoxLayout;
+        const auto date=(task.finished.isValid()?task.finished:task.created).toLocalTime();
+        auto* heading=new QLabel(date.toString("dd.MM.yyyy HH:mm:ss")+"  ·  "+task.model,text);
+        heading->setWordWrap(true);heading->setAlignment(Qt::AlignLeft|Qt::AlignVCenter);
+        heading->setStyleSheet("background:transparent;border:0;color:#b4cce5;font-weight:600;");
+        headingRow->addWidget(heading,1);
+        auto* copyPrompt=new QPushButton(text);
+        Design::iconButton(copyPrompt,IconType::Copy,24);
+        copyPrompt->setToolTip("Copy prompt");
+        QObject::connect(copyPrompt,&QPushButton::clicked,card,[prompt=task.prompt]{QApplication::clipboard()->setText(prompt);});
+        headingRow->addWidget(copyPrompt);
+        content->addLayout(headingRow);
+
+        auto* prompt=new QTextEdit(text);
+        prompt->setReadOnly(true);prompt->setPlainText(task.prompt);prompt->setAlignment(Qt::AlignLeft);
+        prompt->setFixedHeight(86);prompt->setFrameShape(QFrame::NoFrame);
+        prompt->setStyleSheet("background:transparent;border:0;color:#d6e4f5;");
+        content->addWidget(prompt);
+
+        col->addWidget(picture);
+        col->addWidget(text);
+        return card;
+    }
+
+    auto* card=new QWidget(parent);
+    auto* outer=new QVBoxLayout(card);
+    outer->setContentsMargins(4,4,4,4);outer->setSpacing(0);
+
+    auto* frame=new QFrame(card);
+    frame->setStyleSheet("QFrame {background:#101d2e;border:1px solid #304962;border-radius:6px;}");
+    auto* content=new QVBoxLayout(frame);
+    content->setContentsMargins(8,8,8,8);content->setSpacing(6);
+
+    auto* headingRow=new QHBoxLayout;
+    const auto date=(task.finished.isValid()?task.finished:task.created).toLocalTime();
+    auto* heading=new QLabel(date.toString("dd.MM.yyyy HH:mm:ss")+"  ·  "+task.model,frame);
     heading->setWordWrap(true);heading->setAlignment(Qt::AlignLeft|Qt::AlignVCenter);
-    heading->setStyleSheet("background:transparent;border:0;color:#b4cce5;font-weight:600;");headingRow->addWidget(heading,1);
-    auto* copyPrompt=new QPushButton(text);Design::iconButton(copyPrompt,IconType::Copy,24);copyPrompt->setToolTip("Copy prompt");
-    QObject::connect(copyPrompt,&QPushButton::clicked,card,[prompt=task.prompt]{QApplication::clipboard()->setText(prompt);});headingRow->addWidget(copyPrompt);content->addLayout(headingRow);
-    if(!history){auto* state=new QLabel(Services::GenerationQueue::stateName(task.state)+(task.error.isEmpty()?QString():" · "+task.error),text);state->setWordWrap(true);state->setStyleSheet("background:transparent;border:0;color:#7eacd4;");content->addWidget(state);}
-    auto* prompt=new QTextEdit(text);prompt->setReadOnly(true);prompt->setPlainText(task.prompt);prompt->setAlignment(Qt::AlignLeft);
-    prompt->setFixedHeight(history?86:72);prompt->setFrameShape(QFrame::NoFrame);prompt->setStyleSheet("background:transparent;border:0;color:#d6e4f5;");content->addWidget(prompt);
-    if(history){row->addWidget(text);row->addWidget(picture);}else{row->addWidget(picture);row->addWidget(text,1);}
+    heading->setStyleSheet("background:transparent;border:0;color:#b4cce5;font-weight:600;");
+    headingRow->addWidget(heading,1);
+    auto* copyPrompt=new QPushButton(frame);
+    Design::iconButton(copyPrompt,IconType::Copy,24);
+    copyPrompt->setToolTip("Copy prompt");
+    QObject::connect(copyPrompt,&QPushButton::clicked,card,[prompt=task.prompt]{QApplication::clipboard()->setText(prompt);});
+    headingRow->addWidget(copyPrompt);
+    content->addLayout(headingRow);
+
+    auto* state=new QLabel(Services::GenerationQueue::stateName(task.state)+(task.error.isEmpty()?QString():" · "+task.error),frame);
+    state->setWordWrap(true);state->setStyleSheet("background:transparent;border:0;color:#7eacd4;");
+    content->addWidget(state);
+
+    auto* bodyRow=new QHBoxLayout;
+    bodyRow->setContentsMargins(0,0,0,0);bodyRow->setSpacing(8);
+
+    auto* preview=new GenerationCardPreview(imagePath,running,std::move(open),frame);
+    preview->setFixedSize(96,96);
+    auto* copyImage=new QPushButton(preview);
+    Design::iconButton(copyImage,IconType::Copy,20);
+    copyImage->setToolTip("Copy image");copyImage->setEnabled(!imagePath.isEmpty());
+    copyImage->setStyleSheet("QPushButton {background:rgba(12,23,37,0.78);border:1px solid #304962;border-radius:4px;}"
+                            "QPushButton:hover {background:#1b324c;border-color:#466b8f;}");
+    copyImage->move(4,4);
+    QObject::connect(copyImage,&QPushButton::clicked,card,[imagePath]{const QImage image(imagePath);if(!image.isNull())QApplication::clipboard()->setImage(image);});
+    bodyRow->addWidget(preview,0,Qt::AlignTop);
+
+    auto* prompt=new QTextEdit(frame);
+    prompt->setReadOnly(true);prompt->setPlainText(task.prompt);prompt->setAlignment(Qt::AlignLeft);
+    prompt->setFixedHeight(96);prompt->setFrameShape(QFrame::NoFrame);
+    prompt->setStyleSheet("background:transparent;border:0;color:#d6e4f5;");
+    bodyRow->addWidget(prompt,1);
+
+    content->addLayout(bodyRow);
+    outer->addWidget(frame);
     return card;
 }
 }
