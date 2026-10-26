@@ -392,6 +392,11 @@ void CanvasWidget::captureGlassSurfaces() {
         if(!m_glassEnabled && !dynamic_cast<ToolPanelSurface*>(effect->widget.data()))continue;
         const QPoint pos = mapFromGlobal(effect->widget->mapToGlobal(QPoint()));
         const QRect clipped = glassVisibleRect(this,effect->widget);
+        if (effect->widget->isWindow()) {
+            effect->widget->setProperty("glassPassthrough",true);
+            effect->setPassthrough(clipped.isEmpty()?QRect():clipped.translated(-pos));
+            continue;
+        }
         if (clipped.isEmpty()) continue;
         regions.push_back({effect, clipped, clipped.topLeft()-pos, atlasHeight});
         atlasWidth = std::max(atlasWidth, clipped.width());

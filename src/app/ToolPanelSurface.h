@@ -17,18 +17,37 @@ public:
         setAttribute(Qt::WA_StyledBackground,false);
     }
     void setBackdrop(const QImage& image) {
-        m_backdrop=image;m_capturePosition=mapToGlobal(QPoint());update();
+        m_backdrop=image;m_passthrough=false;m_capturePosition=mapToGlobal(QPoint());update();
     }
-    void setGlassEnabled(bool enabled) {m_glass=enabled;m_backdrop={};update();}
+    void setPassthrough(const QRect& localRect) {
+        const QPoint position=mapToGlobal(QPoint());
+        if(m_passthrough&&m_passRect==localRect&&m_capturePosition==position)return;
+        m_passthrough=true;m_passRect=localRect;m_backdrop={};m_capturePosition=position;update();
+    }
+    void setGlassEnabled(bool enabled) {m_glass=enabled;m_backdrop={};m_passthrough=false;update();}
     void setBackdropRefresh(std::function<void()> refresh) {m_refresh=std::move(refresh);}
 protected:
     void paintEvent(QPaintEvent*) override {
         // Moving/resizing must never stretch or reuse the old canvas crop. Refresh
         // on the first paint at the new geometry; all following paints reuse it.
-        if((m_glass || property("canvasGlassSurface").toBool()) && (m_backdrop.size()!=size() || m_capturePosition!=mapToGlobal(QPoint())) && m_refresh && !m_refreshing) {
+        const bool captured=m_passthrough || m_backdrop.size()==size();
+        if((m_glass || property("canvasGlassSurface").toBool()) && (!captured || m_capturePosition!=mapToGlobal(QPoint())) && m_refresh && !m_refreshing) {
             m_refreshing=true;m_refresh();m_refreshing=false;
         }
         QPainter painter(this);
+        if(m_passthrough && m_capturePosition==mapToGlobal(QPoint())) {
+            // The live GPU glass is visible through the canvas part; off-canvas parts get the fallback fill.
+            painter.setRenderHint(QPainter::Antialiasing);
+            const auto passBounds=property("glassSurfaceRect").toRectF();
+            QPainterPath shape;shape.addRoundedRect(passBounds.isValid()?passBounds:QRectF(rect()).adjusted(.5,.5,-.5,-.5),m_radius,m_radius);
+            QLinearGradient fill(0,0,0,height());fill.setColorAt(0,UI::Theme::color(28,40,58));fill.setColorAt(1,UI::Theme::color(15,23,37));
+            painter.setCompositionMode(QPainter::CompositionMode_Source);
+            painter.fillRect(rect(),Qt::transparent);
+            painter.fillPath(shape,fill);
+            // Alpha 1 keeps the layered popup hit-testable while staying visually clear.
+            if(m_passRect.isValid()){painter.setClipRect(m_passRect);painter.fillPath(shape,QColor(0,0,0,1));}
+            return;
+        }
         if((m_glass || property("canvasGlassSurface").toBool()) && m_backdrop.size()==size() && m_capturePosition==mapToGlobal(QPoint())) {
             painter.drawImage(QPoint(),m_backdrop); // exact GPU pixels, no second clip/border/filter
             return;
@@ -42,8 +61,9 @@ protected:
     }
 private:
     float m_radius;
-    bool m_glass{false},m_refreshing{false};
+    bool m_glass{false},m_refreshing{false},m_passthrough{false};
     QImage m_backdrop;
+    QRect m_passRect;
     QPoint m_capturePosition;
     std::function<void()> m_refresh;
 };

@@ -66,7 +66,7 @@ public:
     void setBackdropRefresh(std::function<void()> refresh) { refreshBackdrop = std::move(refresh); }
     void ensureCurrentBackdrop() {
         if (!widget || !widget->isVisible() || !widget->property("canvasGlassEnabled").toBool() || refreshing) return;
-        if (backdrop.size() == widget->size() && lastBackdropPosition == widget->mapToGlobal(QPoint())) return;
+        if (capturedSize == widget->size() && lastBackdropPosition == widget->mapToGlobal(QPoint())) return;
         if (refreshBackdrop) {
             refreshing = true;
             setBackdrop({});
@@ -103,14 +103,27 @@ public:
         // Unchanged GPU snapshots must not invalidate Qt's backing store and
         // feed another canvas paint back into the demand-driven renderer.
         const QPoint position=widget?widget->mapToGlobal(QPoint()):QPoint();
-        if(backdrop==image&&lastBackdropPosition==position)return;
-        lastBackdropPosition=position;
+        if(backdrop==image&&lastBackdropPosition==position&&capturedSize==image.size())return;
+        lastBackdropPosition=position;capturedSize=image.size();
         backdrop = image;
         if (auto* popup = qobject_cast<QMenu*>(widget.data())) { popup->setProperty("menuBackdrop",image); popup->update(); }
         if (auto* menu = dynamic_cast<GlassMenu*>(widget.data())) menu->setBackdrop(image);
         if (auto* panel = dynamic_cast<GlassPanel*>(widget.data())) panel->setBackdrop(image);
         if (auto* panel = dynamic_cast<ToolPanelSurface*>(widget.data())) panel->setBackdrop(image);
         update();
+    }
+    // Top-level popups are moved by the compositor before Qt can repaint them,
+    // so a copied crop travels with the window. They stay transparent over the
+    // canvas and show the live GPU glass beneath, like the test glass panel.
+    void setPassthrough(const QRect& localRect) {
+        if (!widget) return;
+        lastBackdropPosition=widget->mapToGlobal(QPoint());capturedSize=widget->size();
+        backdrop={};
+        if (auto* panel = dynamic_cast<ToolPanelSurface*>(widget.data())) { panel->setPassthrough(localRect); return; }
+        if (widget->property("glassPassthroughRect").toRect()==localRect) return;
+        widget->setProperty("glassPassthroughRect",localRect);
+        widget->setProperty("menuBackdrop",QImage());
+        widget->update();
     }
 protected:
     void draw(QPainter* painter) override {
@@ -144,6 +157,7 @@ private:
     std::function<void()> refreshBackdrop;
     bool refreshing{false};
     QPoint lastBackdropPosition;
+    QSize capturedSize;
     QString originalStyle;
     bool styleCaptured{false};
     QImage backdrop;
