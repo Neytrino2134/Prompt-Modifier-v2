@@ -562,25 +562,17 @@ bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr
         // During a system resize drag the canvas swap chain and Qt's backing store
         // reach the compositor separately, so panels moved on every step show up
         // twice. Keep overlays where they are and place them once on release.
-        const auto clientOrigin=[msg]{POINT origin{0,0};ClientToScreen(msg->hwnd,&origin);return QPoint(origin.x,origin.y);};
         if(msg->message==WM_ENTERSIZEMOVE) {
             setProperty("liveResize",true);setProperty("liveResizeSizing",false);
-            setProperty("liveResizeOrigin",clientOrigin());
         }
-        if(msg->message==WM_SIZING)setProperty("liveResizeSizing",true);
-        // Dragging the left/top edge moves the window origin. The compositor shows the
-        // previous frame pinned to the new origin before the next one arrives, so any
-        // compensation echoes. Let the canvas travel with the edge (old and new frames
-        // agree) and hide the overlays until release.
-        if(msg->message==WM_MOVE&&property("liveResizeSizing").toBool()&&m_canvasWidget) {
-            const QPoint origin=clientOrigin();
-            if(origin!=property("liveResizeOrigin").toPoint()&&!property("liveResizeHeaderHidden").toBool()) {
-                setProperty("liveResizeHeaderHidden",true);
-                for(auto* child:m_canvasWidget->findChildren<QWidget*>(QString(),Qt::FindDirectChildrenOnly))
-                    if(child->isVisible()){child->setProperty("liveResizeHidden",true);child->hide();}
-                QMetaObject::invokeMethod(m_canvasWidget,"onRenderTick",Qt::DirectConnection);
-            }
-            setProperty("liveResizeOrigin",origin);
+        // During a resize drag the compositor shows the previous frame before the next
+        // one arrives, so Qt overlays echo against the canvas. Hide them, with the
+        // header, from the first sizing step until release; the canvas alone stays.
+        if(msg->message==WM_SIZING&&m_canvasWidget&&!property("liveResizeHeaderHidden").toBool()) {
+            setProperty("liveResizeSizing",true);setProperty("liveResizeHeaderHidden",true);
+            for(auto* child:m_canvasWidget->findChildren<QWidget*>(QString(),Qt::FindDirectChildrenOnly))
+                if(child->isVisible()){child->setProperty("liveResizeHidden",true);child->hide();}
+            QMetaObject::invokeMethod(m_canvasWidget,"onRenderTick",Qt::DirectConnection);
         }
         if(msg->message==WM_EXITSIZEMOVE&&property("liveResize").toBool()) {
             setProperty("liveResize",false);setProperty("liveResizeSizing",false);
