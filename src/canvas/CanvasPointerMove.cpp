@@ -11,6 +11,14 @@
 namespace UI {
 
 void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
+    if (property("rightDragPending").toBool() && (event->buttons() & Qt::RightButton)) {
+        const QPoint delta = event->globalPosition().toPoint() - property("rightDragStart").toPoint();
+        if (property("rightDragging").toBool() || delta.manhattanLength() >= QApplication::startDragDistance()) {
+            if (!property("rightDragging").toBool()) { setProperty("rightDragging", true); setCursor(Qt::SizeAllCursor); }
+            window()->move(property("rightDragWindowStart").toPoint() + delta);
+        }
+        return;
+    }
     if (m_glassTestDragging) {
         const auto r = glassTestRect();
         const QPoint p = event->pos() - m_glassDragOffset;

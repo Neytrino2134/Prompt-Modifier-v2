@@ -74,6 +74,15 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
             showBatchPrepareMenu(batch, event->globalPosition().toPoint());
             return;
         }
+        // Empty canvas: a right click opens the menu on release, a right drag moves the window.
+        if (!m_scene.hitTest(worldPos.x, worldPos.y) && !window()->isMaximized() && !window()->isFullScreen()) {
+            setProperty("rightDragPending", true);
+            setProperty("rightDragStart", event->globalPosition().toPoint());
+            setProperty("rightDragWindowStart", window()->pos());
+            setProperty("rightDragPos", event->pos());
+            setProperty("rightDragWorld", QPointF(worldPos.x, worldPos.y));
+            return;
+        }
         showContextMenu(event->pos(), worldPos);
         return;
     }

@@ -11,6 +11,14 @@
 namespace UI {
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
+    if (event->button() == Qt::RightButton && property("rightDragPending").toBool()) {
+        const bool dragged = property("rightDragging").toBool();
+        setProperty("rightDragPending", false); setProperty("rightDragging", false);
+        if (dragged) { unsetCursor(); return; }
+        const QPointF world = property("rightDragWorld").toPointF();
+        showContextMenu(property("rightDragPos").toPoint(), {float(world.x()), float(world.y())});
+        return;
+    }
     if(event->button()==Qt::LeftButton&&!property("editorInputPreviewPath").toString().isEmpty()){
         const auto path=property("editorInputPreviewPath").toString();setProperty("editorInputPreviewPath",QVariant());
         if(m_dragImageCandidateNodeId&&(event->pos()-m_dragImageStartPos).manhattanLength()<QApplication::startDragDistance()){
