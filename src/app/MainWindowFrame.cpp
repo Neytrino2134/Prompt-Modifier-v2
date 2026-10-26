@@ -137,10 +137,11 @@ void MainWindow::repositionOverlayPanels() {
     }
 
     bool isMax = isMaximized() || isFullScreen();
-    // The canvas reaches the window edge; DWM rounds the corners and draws the
-    // border, so no inner rounded frame leaves a gap against the window curve.
-    int margin = 0;
-    Q_UNUSED(isMax);
+    // A 4 px band stays owned by the main window: the native canvas child would
+    // otherwise take WM_NCHITTEST at the edge and the resize grip disappears.
+    // The band has the canvas colour and no inner rounded frame, so DWM's corner
+    // rounding leaves no gap.
+    int margin = isMax ? 0 : 4;
 
     // 1. App Header across the top
     int topOffset = 0;
@@ -535,11 +536,6 @@ void MainWindow::updateBorderHover(bool hovered) {
     if (m_isBorderHovered == hovered)
         return;
     m_isBorderHovered = hovered;
-#ifdef _WIN32
-    // The resize-border highlight is the DWM window border (COLORREF is 0x00BBGGRR).
-    const COLORREF border = hovered ? RGB(0x53,0x6b,0x84) : RGB(0x28,0x37,0x4d);
-    DwmSetWindowAttribute(reinterpret_cast<HWND>(winId()), 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
-#endif
     if (isMaximized() || isFullScreen()) {
         if (m_centralContainer) {
             m_centralContainer->setStyleSheet(

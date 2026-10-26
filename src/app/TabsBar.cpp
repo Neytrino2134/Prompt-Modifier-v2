@@ -147,7 +147,15 @@ private:
             // Size for the bold (active) weight so switching tabs never clips the last letter.
             m_nameLabel->ensurePolished(); // font() reflects the style sheet only after polish.
             QFont bold=m_nameLabel->font();bold.setPixelSize(11);bold.setWeight(QFont::Bold);
-            m_nameLabel->setFixedWidth(QFontMetrics(bold).horizontalAdvance(m_nameLabel->text())+8);
+            const int labelWidth=QFontMetrics(bold).horizontalAdvance(m_nameLabel->text())+8;
+            m_nameLabel->setFixedWidth(labelWidth);
+            // The whole pill: dot + name + close button, layout margins/spacing and a safety gap,
+            // so the close button never covers the last letters.
+            if(auto* row=layout()) {
+                const auto margins=row->contentsMargins();
+                const int closeWidth=m_closeBtn?m_closeBtn->width():0;
+                setFixedWidth(margins.left()+margins.right()+(m_dot?m_dot->width():0)+labelWidth+closeWidth+row->spacing()*2+6);
+            }
         }
         if(m_closeBtn) {
             m_closeBtn->setIconSize(QSize(15,15));
