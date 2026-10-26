@@ -61,6 +61,7 @@ public:
         // Label
         m_nameLabel = new QLabel(tabTitle(m_name), this);
         m_nameLabel->setProperty("i18nKeepText",true);
+        m_nameLabel->installEventFilter(this);
         m_nameLabel->setToolTip(m_name + "\nDouble-click to rename");
         layout->addWidget(m_nameLabel);
 
@@ -113,6 +114,7 @@ signals:
     void tabClicked(const QString& id);
     void closeClicked(const QString& id);
     void renameRequested(const QString& id);
+    void widthChanged();
 
 protected:
     void mousePressEvent(QMouseEvent* event) override {
@@ -144,18 +146,6 @@ private:
             m_nameLabel->setStyleSheet(QString(
                 "color: %1; font-size: %3px; font-weight: %2; background: transparent;"
             ).arg(m_isActive ? "#ffffff" : "#cbd5e1", m_isActive ? "700" : "500").arg(11));
-            // Size for the bold (active) weight so switching tabs never clips the last letter.
-            m_nameLabel->ensurePolished(); // font() reflects the style sheet only after polish.
-            QFont bold=m_nameLabel->font();bold.setPixelSize(11);bold.setWeight(QFont::Bold);
-            const int labelWidth=QFontMetrics(bold).horizontalAdvance(m_nameLabel->text())+8;
-            m_nameLabel->setFixedWidth(labelWidth);
-            // The whole pill: dot + name + close button, layout margins/spacing and a safety gap,
-            // so the close button never covers the last letters.
-            if(auto* row=layout()) {
-                const auto margins=row->contentsMargins();
-                const int closeWidth=m_closeBtn?m_closeBtn->width():0;
-                setFixedWidth(margins.left()+margins.right()+(m_dot?m_dot->width():0)+labelWidth+closeWidth+row->spacing()*2+6);
-            }
         }
         if(m_closeBtn) {
             m_closeBtn->setIconSize(QSize(15,15));
@@ -183,6 +173,30 @@ private:
             );
         }
         setStyleSheet(styleSheet()+QString(" QWidget#TabItemWidget {border-radius:%1px;}").arg(HeaderAppearance::radius()));
+        fitWidth();
+    }
+
+    // Measure with the font the label really paints with (after every style
+    // sheet in the chain, including the header's), in its bold active weight so
+    // switching tabs never clips. The pill adds dot, close button, margins and a gap.
+    void fitWidth() {
+        if (!m_nameLabel) return;
+        QFont bold = m_nameLabel->font(); bold.setWeight(QFont::Bold);
+        const int labelWidth = QFontMetrics(bold).horizontalAdvance(m_nameLabel->text()) + 10;
+        int pill = labelWidth;
+        if (auto* row = layout()) {
+            const auto margins = row->contentsMargins();
+            pill += margins.left() + margins.right() + (m_dot ? m_dot->width() : 0) +
+                    (m_closeBtn ? m_closeBtn->width() : 0) + row->spacing() * 2 + 6;
+        }
+        if (m_nameLabel->width() == labelWidth && width() == pill) return;
+        m_nameLabel->setFixedWidth(labelWidth); setFixedWidth(pill);
+        emit widthChanged();
+    }
+    bool eventFilter(QObject* watched, QEvent* event) override {
+        if (watched == m_nameLabel && (event->type() == QEvent::FontChange || event->type() == QEvent::Polish))
+            QTimer::singleShot(0, this, [this] { fitWidth(); });
+        return QWidget::eventFilter(watched, event);
     }
 
     QString m_id;
@@ -327,6 +341,7 @@ void TabsBar::rebuildTabButtons() {
             }
         });
 
+        connect(tabWidget, &TabItemWidget::widthChanged, this, [this] { updateTabGeometry(); });
         connect(tabWidget, &TabItemWidget::closeClicked, this, [this](const QString& tid) {
             emit tabCloseRequested(tid);
         });
