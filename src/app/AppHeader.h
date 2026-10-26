@@ -65,6 +65,7 @@ signals:
     void panelBgChanged(const QString& bgId);
     void cursorSkinChanged(const QString& skinId);
     void fullscreenToggled();
+    void cleanViewRequested();
     void reloadProjectRequested();
     void alwaysOnTopToggled(bool onTop);
     void minimizeRequested();

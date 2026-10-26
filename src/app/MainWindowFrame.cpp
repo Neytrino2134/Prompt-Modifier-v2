@@ -148,7 +148,7 @@ void MainWindow::repositionOverlayPanels() {
     if (m_appHeader) {
         int hdrH = m_appHeader->sizeHint().height();
         m_appHeader->setGeometry(0, 0, winW - (margin * 2), hdrH);
-        if (!property("liveResizeHeaderHidden").toBool())
+        if (!property("liveResizeHeaderHidden").toBool() && !property("cleanView").toBool())
             m_appHeader->show();
         m_appHeader->raise();
         topOffset = hdrH;
@@ -160,8 +160,10 @@ void MainWindow::repositionOverlayPanels() {
     int canvasH = qMax(100, winH - margin * 2);
     m_canvasWidget->setGeometry(margin, margin, winW - (margin * 2), canvasH);
     m_canvasWidget->lower();
-    if (property("liveResize").toBool())
-        return; // Overlays are placed once on WM_EXITSIZEMOVE.
+    if (auto *restore = m_canvasWidget->findChild<QWidget *>("cleanViewRestoreButton", Qt::FindDirectChildrenOnly))
+        restore->move(m_canvasWidget->width() - restore->width() - 12, 12);
+    if (property("liveResize").toBool() || property("cleanView").toBool())
+        return; // Overlays are placed once on WM_EXITSIZEMOVE, or stay hidden in the canvas-only view.
     int leftReserve=0;
     for(auto* panel:{m_historyPanel,m_taskPanel})
         if(panel&&panel->expanded()&&!panel->detached()&&panel->dockedLeft())

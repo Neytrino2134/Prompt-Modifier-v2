@@ -318,6 +318,12 @@ void AppHeader::createRow1Titlebar() {
         controlsLayout->addWidget(position);
     }
     controlsLayout->addWidget(m_fullscreenBtn);
+    auto* cleanViewBtn=new QPushButton(m_row1Widget);
+    cleanViewBtn->setObjectName("cleanViewButton");cleanViewBtn->setFixedSize(40,40);
+    cleanViewBtn->setIcon(headerIcon(IconType::EyeOff,24,"#94a3b8","#ffffff","#ffffff"));
+    cleanViewBtn->setToolTip("Hide panels — canvas only");
+    connect(cleanViewBtn,&QPushButton::clicked,this,&AppHeader::cleanViewRequested);
+    controlsLayout->addWidget(cleanViewBtn);
     m_minBtn = new QPushButton(m_row1Widget);
     m_minBtn->setFixedSize(40, 40);
     m_minBtn->setToolTip("Minimize Window");

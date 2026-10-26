@@ -224,6 +224,39 @@ void MainWindow::setupHeaderActions() {
         }
     });
     connect(m_appHeader, &UI::AppHeader::fullscreenToggled, this, &MainWindow::toggleFullScreenMode);
+    // Canvas-only view: the overlays and header hide (as during a resize drag);
+    // a single button in the top-right corner brings them back.
+    auto *restorePanels = new QPushButton(m_canvasWidget);
+    restorePanels->setObjectName("cleanViewRestoreButton");
+    UI::Design::iconButton(restorePanels, UI::IconType::Eye, 36);
+    restorePanels->setToolTip("Show panels");
+    restorePanels->setStyleSheet(UI::Design::buttons() +
+                                 "QPushButton {padding:0;background:rgba(16,32,52,0.85);border:1px solid #304962;}"
+                                 "QPushButton:hover {background:#0284c7;border-color:transparent;}");
+    restorePanels->hide();
+    const auto setCleanView = [this, restorePanels](bool clean) {
+        if (property("cleanView").toBool() == clean)
+            return;
+        setProperty("cleanView", clean);
+        for (auto *child : m_canvasWidget->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
+            if (child == restorePanels)
+                continue;
+            if (clean && child->isVisible()) {
+                child->setProperty("cleanViewHidden", true);
+                child->hide();
+            } else if (!clean && child->property("cleanViewHidden").toBool()) {
+                child->setProperty("cleanViewHidden", false);
+                child->show();
+            }
+        }
+        restorePanels->setVisible(clean);
+        repositionOverlayPanels();
+        if (clean)
+            restorePanels->raise();
+        m_canvasWidget->update();
+    };
+    connect(m_appHeader, &UI::AppHeader::cleanViewRequested, this, [setCleanView] { setCleanView(true); });
+    connect(restorePanels, &QPushButton::clicked, this, [setCleanView] { setCleanView(false); });
     connect(m_appHeader, &UI::AppHeader::windowSizeCycleRequested, this, &MainWindow::cycleWindowSize);
     connect(m_appHeader, &UI::AppHeader::windowPlacementRequested, this, &MainWindow::stepWindowPlacement);
     connect(m_appHeader, &UI::AppHeader::alwaysOnTopToggled, this, &MainWindow::setAlwaysOnTop);
