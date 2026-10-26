@@ -63,6 +63,17 @@ public:
         : QGraphicsEffect(surface), widget(surface), cornerRadius(radius) {}
     bool hasBackdrop() const { return !backdrop.isNull(); }
     const QImage& backdropImage() const { return backdrop; }
+    void setBackdropRefresh(std::function<void()> refresh) { refreshBackdrop = std::move(refresh); }
+    void ensureCurrentBackdrop() {
+        if (!widget || !widget->isVisible() || !widget->property("canvasGlassEnabled").toBool() || refreshing) return;
+        if (backdrop.size() == widget->size() && lastBackdropPosition == widget->mapToGlobal(QPoint())) return;
+        if (refreshBackdrop) {
+            refreshing = true;
+            setBackdrop({});
+            refreshBackdrop();
+            refreshing = false;
+        }
+    }
     QPointer<QWidget> widget;
     float cornerRadius;
     void setGlassEnabled(bool enabled) {
@@ -104,6 +115,7 @@ public:
 protected:
     void draw(QPainter* painter) override {
         if (!widget) return;
+        ensureCurrentBackdrop();
         painter->save();
         // The D3D snapshot already includes the GPU's rounded glass outline and
         // the unchanged canvas in its corners. Qt cannot repaint that native
@@ -129,6 +141,8 @@ protected:
         painter->restore();
     }
 private:
+    std::function<void()> refreshBackdrop;
+    bool refreshing{false};
     QPoint lastBackdropPosition;
     QString originalStyle;
     bool styleCaptured{false};

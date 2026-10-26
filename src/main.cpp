@@ -130,7 +130,9 @@ int main(int argc, char *argv[]) {
             QTimer::singleShot(1500, &app, [&app] {
                 QString error;
                 const bool ok = app.mainWindow()->verifyNativeWorkspace(&error);
-                const auto passMessage = app.arguments().contains("--resize-benchmark-only")
+                const auto passMessage = app.arguments().contains("--glass-only")
+                                             ? "PASS: native glass popup movement, header alignment and panel rendering"
+                                             : app.arguments().contains("--resize-benchmark-only")
                                              ? "PASS: native D3D11 resize benchmark and quality restoration"
                                              : "PASS: native D3D11, workspace tabs, editor round trip, "
                                                "damaged project rejection, queue/history dialogs";

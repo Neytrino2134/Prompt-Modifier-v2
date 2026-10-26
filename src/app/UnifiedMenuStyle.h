@@ -19,6 +19,7 @@ public:
         return *filter;
     }
     void setSurfaceProvider(std::function<void(QMenu*)> provider) { m_provider = std::move(provider); }
+    void setBackdropRefresh(std::function<void(QMenu*)> refresh) { m_refresh = std::move(refresh); }
     static constexpr float radius = 10.0f;
     static void paint(QMenu* menu, const QImage& backdrop = {}) {
         QPainter painter(menu);
@@ -120,6 +121,8 @@ protected:
             if (menu->styleSheet()!=sheet) menu->setStyleSheet(sheet);
             if (m_provider) m_provider(menu);
         } else if (event->type() == QEvent::Paint) {
+            // Refresh before painting: a popup can move between canvas ticks.
+            if (m_refresh) m_refresh(menu);
             if(menu->property("connectionMenuCustom").toBool())return false;
             paint(menu,menu->property("menuBackdrop").value<QImage>());
             paintItems(menu);
@@ -134,5 +137,6 @@ protected:
 private:
     explicit UnifiedMenuStyle(QObject* parent) : QObject(parent) { qApp->installEventFilter(this); }
     std::function<void(QMenu*)> m_provider;
+    std::function<void(QMenu*)> m_refresh;
 };
 }

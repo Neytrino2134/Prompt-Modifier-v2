@@ -113,6 +113,7 @@ class CanvasWidget : public QWidget {
     }
 
     void applyGlassSurface(QWidget *surface, float cornerRadius = 10.0f);
+    void refreshGlassSurface(QWidget *surface);
     void setGlassEnabled(bool enabled);
     void refreshTheme();
     void setNotificationProvider(std::function<std::vector<Rendering::NotificationOverlay>()> provider) {
@@ -443,10 +444,6 @@ class CanvasWidget : public QWidget {
         int row;
     };
     Rendering::ComPtr<ID3D11Texture2D> m_glassReadback;
-    Rendering::ComPtr<ID3D11Texture2D> m_previousGlassReadback;
-    std::vector<GlassCaptureRegion> m_previousGlassRegions;
-    Rendering::ComPtr<ID3D11Texture2D> m_olderGlassReadback;
-    std::vector<GlassCaptureRegion> m_olderGlassRegions;
     bool m_glassEnabled{true};
     float m_glassCaptureTimeMs{0};
     quint64 m_glassReadbackBytes{0};

@@ -92,6 +92,8 @@ bool MainWindow::verifyNativeWorkspace(QString *error) {
     };
     if (!m_canvasWidget->rendererReady())
         return fail("Direct3D 11 initialization failed.");
+    if (QCoreApplication::arguments().contains("--glass-only"))
+        return verifyNativeGlass(error);
     if (!m_canvasWidget->verifyUndoRedoInteractions(error))
         return false;
     const bool benchmarkOnly = QCoreApplication::arguments().contains("--resize-benchmark-only");

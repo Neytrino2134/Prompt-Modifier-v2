@@ -122,6 +122,15 @@ void CanvasWidget::redoAction() {
 }
 
 CanvasWidget::~CanvasWidget() {
+    // Child widgets may move/hide while QWidget tears down the native window.
+    // They must not refresh glass after the renderer or surface list is gone.
+    for (const auto& effect : m_glassSurfaces) {
+        if (!effect || !effect->widget) continue;
+        effect->widget->removeEventFilter(this);
+        effect->setBackdropRefresh({});
+        if (auto* panel = dynamic_cast<ToolPanelSurface*>(effect->widget.data()))
+            panel->setBackdropRefresh({});
+    }
     if (!m_activeBatchPrepareNode.expired())
         Services::Batch3DExecutionService::instance().cancelBatch();
     m_renderTimer.stop();
@@ -335,14 +344,23 @@ void CanvasWidget::applyGlassSurface(QWidget* surface, float cornerRadius) {
     surface->setAutoFillBackground(false);
     if (qobject_cast<QMenu*>(surface)) cornerRadius = UnifiedMenuStyle::radius;
     auto* effect = new GlassSurfaceEffect(surface, cornerRadius);
+    const QPointer<CanvasWidget> canvas(this);
+    effect->setBackdropRefresh([canvas] { if (canvas) canvas->onRenderTick(); });
     if (auto* panel=dynamic_cast<ToolPanelSurface*>(surface)) {
-        const QPointer<CanvasWidget> canvas(this);
         panel->setBackdropRefresh([canvas] {if(canvas)canvas->onRenderTick();});
     }
     if (!qobject_cast<QMenu*>(surface) && !dynamic_cast<GlassPanel*>(surface) && !dynamic_cast<ToolPanelSurface*>(surface))
         surface->setGraphicsEffect(effect); // Replaces the opaque drop-shadow backing layer.
     m_glassSurfaces.emplace_back(effect);
     effect->setGlassEnabled(m_glassEnabled);
+}
+
+void CanvasWidget::refreshGlassSurface(QWidget* surface) {
+    for (const auto& effect : m_glassSurfaces)
+        if (effect && effect->widget == surface) {
+            effect->ensureCurrentBackdrop();
+            return;
+        }
 }
 
 void CanvasWidget::refreshTheme() {
@@ -355,8 +373,6 @@ void CanvasWidget::refreshTheme() {
 
 void CanvasWidget::setGlassEnabled(bool enabled) {
     m_glassEnabled = enabled;
-    m_previousGlassRegions.clear();
-    m_olderGlassRegions.clear();
     for (const auto& effect : m_glassSurfaces) if (effect) effect->setGlassEnabled(enabled);
     // Opaque tool panels retain the same GPU edge/capture path; only blur stops.
     update();
@@ -406,44 +422,20 @@ void CanvasWidget::captureGlassSurfaces() {
     }
     auto* target = m_d3dDevice->getRenderTargetView();
     ctx->OMSetRenderTargets(1,&target,nullptr);
-    // Animation already supplies the next frame. Read the preceding staging buffer
-    // without waiting for the GPU, retaining the last backdrop if it is not ready.
-    // One-off updates, captures and changed panel geometry still receive exact pixels
-    // synchronously: they must not depend on another animation frame to finish.
-    const auto matches=[&](const auto& previous) {
-        return regions.size()==previous.size()&&
-        std::equal(regions.begin(),regions.end(),previous.begin(),[](const auto& a,const auto& b) {
-            return a.effect==b.effect&&a.source==b.source&&a.offset==b.offset&&a.row==b.row;
-        });
-    };
-    const bool olderReady=m_olderGlassReadback&&matches(m_olderGlassRegions);
-    const bool previousReady=m_previousGlassReadback&&matches(m_previousGlassRegions);
-    const auto rotate=[&] {
-        m_olderGlassReadback.Swap(m_previousGlassReadback);
-        m_previousGlassReadback.Swap(m_glassReadback);
-        m_olderGlassRegions=std::move(m_previousGlassRegions);
-        m_previousGlassRegions=std::move(regions);
-    };
-    const bool continuous=(GlassAppearance::shimmerEnabled&&m_glassEnabled)||m_draggingCropNodeId!=0;
-    const bool pipelined=continuous&&!m_captureGpuFrameRequested&&(olderReady||previousReady);
-    // Submit the copies now; a non-blocking Map does not flush deferred commands.
-    // Present's existing vsync wait then gives this buffer time to finish before
-    // the next input/animation frame reads it. Flush itself does not wait.
-    if(pipelined)ctx->Flush();
-    auto* readback=pipelined?(olderReady?m_olderGlassReadback.Get():m_previousGlassReadback.Get()):m_glassReadback.Get();
+    // Qt surfaces must show the same scene as this frame's GPU glass. Reading an
+    // older atlas makes the scene slip beneath menus and the header during pan,
+    // zoom and node movement, even when the surface geometry has not changed.
+    auto* readback=m_glassReadback.Get();
     D3D11_MAPPED_SUBRESOURCE mapped{};
     HRESULT mappedResult;
     {
         PM_CPU_SCOPE("Glass::mapReadback");
-        mappedResult=ctx->Map(readback,0,D3D11_MAP_READ,pipelined?D3D11_MAP_FLAG_DO_NOT_WAIT:0,&mapped);
+        mappedResult=ctx->Map(readback,0,D3D11_MAP_READ,0,&mapped);
     }
     if(FAILED(mappedResult)) {
         Debug::IdleCpu::count("glass_readback_not_ready");
         Debug::IdleCpu::count("glass_map_error_"+QString::number(quint32(mappedResult),16));
-        // Keep the outstanding read buffer until it completes. Rotating it here
-        // would overwrite every pending snapshot before a busy GPU finishes it.
         ctx->Flush();
-        if(!olderReady)rotate(); // Bootstrap the third slot without discarding the pending read.
         m_glassCaptureTimeMs=float(cost.nsecsElapsed())/1000000.f;
         return;
     }
@@ -462,7 +454,6 @@ void CanvasWidget::captureGlassSurfaces() {
         }
     }
     ctx->Unmap(readback,0);
-    rotate();
     m_glassCaptureTimeMs = float(cost.nsecsElapsed()) / 1000000.0f;
 }
 
@@ -542,7 +533,18 @@ void CanvasWidget::paintEvent(QPaintEvent *event) {
 bool CanvasWidget::eventFilter(QObject* watched,QEvent* event) {
     if(watched->property("canvasGlassSurface").toBool()) {
         switch(event->type()) {
-        case QEvent::Move:case QEvent::Resize:case QEvent::Show:case QEvent::Hide:
+        case QEvent::Paint:
+            refreshGlassSurface(qobject_cast<QWidget*>(watched));break;
+        case QEvent::Hide:
+            for (const auto& effect : m_glassSurfaces)
+                if (effect && effect->widget == watched) effect->setBackdrop({});
+            update();break;
+        case QEvent::Move:case QEvent::Resize:
+            // Native popup movement need not trigger a Qt paint immediately.
+            // Replace its crop now instead of carrying it to the next timer tick.
+            refreshGlassSurface(qobject_cast<QWidget*>(watched));
+            update();break;
+        case QEvent::Show:
             update();break;
         default:break;
         }

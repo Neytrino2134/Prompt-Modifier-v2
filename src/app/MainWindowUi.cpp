@@ -73,6 +73,10 @@ void MainWindow::setupUI() {
             if (canvas)
                 canvas->applyGlassSurface(menu, UI::UnifiedMenuStyle::radius);
         });
+    UI::UnifiedMenuStyle::instance().setBackdropRefresh(
+        [canvas = QPointer<UI::CanvasWidget>(m_canvasWidget)](QMenu *menu) {
+            if (canvas) canvas->refreshGlassSurface(menu);
+        });
     connect(m_canvasWidget, &UI::CanvasWidget::imageResultReady, this, &MainWindow::applyImageResult);
     connect(&Services::GenerationQueue::instance(), &Services::GenerationQueue::changed, this, [this] {
         restoreActiveGenerationState();

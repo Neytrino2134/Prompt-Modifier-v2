@@ -97,6 +97,69 @@ bool MainWindow::verifyNativeGlass(QString *error) {
     };
     m_canvasWidget->setGlassEnabled(true);
     settleFrames(600);
+    // A moved popup must acquire the crop for its new position on its FIRST
+    // paint, without waiting for a timer. Compare it with the actual GPU frame.
+    const bool savedShimmer = UI::GlassAppearance::shimmerEnabled;
+    const auto restoreShimmer = qScopeGuard([savedShimmer] { UI::GlassAppearance::shimmerEnabled = savedShimmer; });
+    UI::GlassAppearance::shimmerEnabled = false;
+    const auto findGlass = [](QWidget* surface) -> UI::GlassSurfaceEffect* {
+        for (auto* child : surface->children())
+            if (auto* effect = dynamic_cast<UI::GlassSurfaceEffect*>(child)) return effect;
+        return nullptr;
+    };
+    const auto matchesFrame = [&](QWidget* surface) {
+        surface->grab();
+        auto* effect = findGlass(surface);
+        if (!effect || !effect->hasBackdrop()) return false;
+        const auto firstPaintBackdrop = effect->backdropImage();
+        const auto frame = m_canvasWidget->captureGpuFrame();
+        const QPoint origin = m_canvasWidget->mapFromGlobal(surface->mapToGlobal(QPoint()));
+        return firstPaintBackdrop.convertToFormat(QImage::Format_ARGB32) ==
+               frame.copy(QRect(origin, surface->size())).convertToFormat(QImage::Format_ARGB32);
+    };
+    for (bool plain : {false, true}) {
+        std::unique_ptr<QMenu> menu = plain ? std::make_unique<QMenu>(m_canvasWidget)
+                                           : std::make_unique<UI::GlassMenu>(m_canvasWidget);
+        menu->addAction("Glass backdrop alignment");
+        menu->addAction("Second item");
+        m_canvasWidget->applyGlassSurface(menu.get());
+        menu->popup(m_canvasWidget->mapToGlobal(QPoint(180, 180)));
+        for (const QPoint delta : {QPoint(0,0), QPoint(71,29), QPoint(123,47), QPoint(3,1)}) {
+            menu->move(m_canvasWidget->mapToGlobal(QPoint(180,180) + delta));
+            if (!matchesFrame(menu.get())) return fail("Menu first paint reused a displaced GPU backdrop.");
+        }
+        const auto review = qEnvironmentVariable("PM_UI_CAPTURE");
+        if (!review.isEmpty()) {
+            QDir().mkpath(review);
+            menu->grab().save(review + (plain ? "/plain-menu.png" : "/glass-menu.png"));
+        }
+        menu->hide();
+    }
+    UI::GlassPanel popup(m_canvasWidget, 10);
+    popup.setWindowFlags(Qt::Popup | Qt::FramelessWindowHint);
+    popup.resize(220, 140);
+    m_canvasWidget->applyGlassSurface(&popup);
+    popup.move(m_canvasWidget->mapToGlobal(QPoint(210, 210)));
+    popup.show();
+    for (int delta : {0, 31, 79, 1}) {
+        popup.move(m_canvasWidget->mapToGlobal(QPoint(210 + delta, 210 + delta)));
+        if (!matchesFrame(&popup)) return fail("Popup panel first paint reused a displaced GPU backdrop.");
+    }
+    popup.hide();
+    if (!matchesFrame(m_appHeader)) return fail("Header backdrop differs from the current GPU frame.");
+    const auto originalCamera = m_canvasWidget->getCamera();
+    const auto restoreCamera = qScopeGuard([&] { m_canvasWidget->getCamera() = originalCamera; m_canvasWidget->update(); });
+    for (int step = 0; step < 4; ++step) {
+        m_canvasWidget->getCamera().pan(37, 19);
+        if (!QMetaObject::invokeMethod(m_canvasWidget, "onRenderTick", Qt::DirectConnection) || !matchesFrame(m_appHeader))
+            return fail("Header backdrop lags behind the panned canvas.");
+    }
+    const auto review = qEnvironmentVariable("PM_UI_CAPTURE");
+    if (!review.isEmpty()) m_appHeader->grab().save(review + "/glass-header.png");
+    std::cout << "PASS: menu/popup first-paint movement and header GPU pixel alignment\n";
+    UI::GlassAppearance::shimmerEnabled = savedShimmer;
+    m_canvasWidget->update();
+    settleFrames(600);
     for (QWidget *surface : {static_cast<QWidget *>(m_appHeader), static_cast<QWidget *>(m_leftToolsPanel),
                              static_cast<QWidget *>(m_viewControlsBar), m_bottomNodeDock->getMainDockWidget(),
                              m_bottomNodeDock->getTopPillWidget(), m_canvasStatusHud}) {
@@ -149,6 +212,8 @@ bool MainWindow::verifyNativeGlass(QString *error) {
           m_canvasWidget->getCurrentFps(), m_canvasWidget->worstFrameTimeMs(),
           m_canvasWidget->glassCaptureTimeMs(),
           static_cast<unsigned long long>(m_canvasWidget->glassReadbackBytes()));
+    std::cout << "Glass capture: " << m_canvasWidget->glassCaptureTimeMs() << " ms, "
+              << m_canvasWidget->glassReadbackBytes() << " bytes/frame\n";
     m_canvasWidget->setGlassEnabled(false);
     settleFrames(600);
     if (headerGlass->isEnabled() || headerGlass->hasBackdrop())
