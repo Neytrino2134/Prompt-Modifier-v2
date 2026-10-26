@@ -51,7 +51,37 @@ bool D3D11Device::initialize(HWND hwnd, uint32_t width, uint32_t height) {
     };
     D3D_FEATURE_LEVEL featureLevel;
 
-    HRESULT hr = D3D11CreateDeviceAndSwapChain(
+    // Live window resize must not stretch the previous frame (the legacy desc
+    // implies DXGI_SCALING_STRETCH): nodes jump and the UI echoes until the
+    // next present. SCALING_NONE keeps old pixels pinned to the top-left.
+    HRESULT hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, creationFlags, featureLevels,
+                                   ARRAYSIZE(featureLevels), D3D11_SDK_VERSION, m_device.GetAddressOf(),
+                                   &featureLevel, m_context.GetAddressOf());
+    if (SUCCEEDED(hr)) {
+        ComPtr<IDXGIDevice> dxgi;
+        ComPtr<IDXGIAdapter> adapter;
+        ComPtr<IDXGIFactory2> factory;
+        ComPtr<IDXGISwapChain1> swapChain;
+        DXGI_SWAP_CHAIN_DESC1 desc = {};
+        desc.Width = m_width;
+        desc.Height = m_height;
+        desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+        desc.BufferCount = 2;
+        desc.Scaling = DXGI_SCALING_NONE;
+        desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+        desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
+        desc.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
+        hr = m_device.As(&dxgi);
+        if (SUCCEEDED(hr)) hr = dxgi->GetAdapter(adapter.GetAddressOf());
+        if (SUCCEEDED(hr)) hr = adapter->GetParent(IID_PPV_ARGS(factory.GetAddressOf()));
+        if (SUCCEEDED(hr)) hr = factory->CreateSwapChainForHwnd(m_device.Get(), m_hwnd, &desc, nullptr, nullptr, swapChain.GetAddressOf());
+        if (SUCCEEDED(hr)) hr = swapChain.As(&m_swapChain);
+        if (FAILED(hr)) { m_swapChain.Reset(); m_context.Reset(); m_device.Reset(); }
+    }
+
+    if (FAILED(hr)) hr = D3D11CreateDeviceAndSwapChain(
         nullptr,
         D3D_DRIVER_TYPE_HARDWARE,
         nullptr,
