@@ -239,8 +239,7 @@ void CanvasWidget::setWireStyle(int style) {
 void CanvasWidget::onRenderTick() {
     PM_CPU_SCOPE("CanvasWidget::onRenderTick");
     if(m_rendering)return;
-    QScopedValueRollback<bool> rendering(m_rendering,true);
-    Canvas::NodePresentation::zoom=m_camera.getZoom();
+    QScopedValueRollback<bool> rendering(m_rendering,true);    Canvas::NodePresentation::zoom=m_camera.getZoom();
     const bool simple=Canvas::NodePresentation::simple();
     const float headerScale=simple?Canvas::NodePresentation::titleScale():1.f;
     if(property("simpleNodePresentation").toBool()!=simple || property("simpleNodeHeaderScale").toFloat()!=headerScale) {

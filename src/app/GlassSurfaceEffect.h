@@ -77,7 +77,7 @@ public:
     void setBackdropRefresh(std::function<void()> refresh) { refreshBackdrop = std::move(refresh); }
     void ensureCurrentBackdrop() {
         if (!widget || !widget->isVisible() || !widget->property("canvasGlassEnabled").toBool() || refreshing) return;
-        if (capturedSize == widget->size() && lastBackdropPosition == widget->mapToGlobal(QPoint())) return;
+        if (capturedSize == widget->size() && lastBackdropPosition == glassAnchor(widget)) return;
         if (refreshBackdrop) {
             refreshing = true;
             setBackdrop({});
@@ -113,7 +113,7 @@ public:
     void setBackdrop(const QImage& image) {
         // Unchanged GPU snapshots must not invalidate Qt's backing store and
         // feed another canvas paint back into the demand-driven renderer.
-        const QPoint position=widget?widget->mapToGlobal(QPoint()):QPoint();
+        const QPoint position=widget?glassAnchor(widget):QPoint();
         if(backdrop==image&&lastBackdropPosition==position&&capturedSize==image.size())return;
         lastBackdropPosition=position;capturedSize=image.size();
         backdrop = image;
@@ -128,7 +128,7 @@ public:
     // canvas and show the live GPU glass beneath, like the test glass panel.
     void setPassthrough(const QRect& localRect) {
         if (!widget) return;
-        lastBackdropPosition=widget->mapToGlobal(QPoint());capturedSize=widget->size();
+        lastBackdropPosition=glassAnchor(widget);capturedSize=widget->size();
         backdrop={};
         if (auto* panel = dynamic_cast<ToolPanelSurface*>(widget.data())) { panel->setPassthrough(localRect); return; }
         if (auto* panel = dynamic_cast<GlassPanel*>(widget.data())) { panel->setPassthrough(localRect); return; }

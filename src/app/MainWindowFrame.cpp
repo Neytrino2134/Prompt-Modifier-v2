@@ -144,7 +144,8 @@ void MainWindow::repositionOverlayPanels() {
     if (m_appHeader) {
         int hdrH = m_appHeader->sizeHint().height();
         m_appHeader->setGeometry(0, 0, winW - (margin * 2), hdrH);
-        m_appHeader->show();
+        if (!property("liveResizeHeaderHidden").toBool())
+            m_appHeader->show();
         m_appHeader->raise();
         topOffset = hdrH;
     }
@@ -561,9 +562,31 @@ bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr
         // During a system resize drag the canvas swap chain and Qt's backing store
         // reach the compositor separately, so panels moved on every step show up
         // twice. Keep overlays where they are and place them once on release.
-        if(msg->message==WM_ENTERSIZEMOVE)setProperty("liveResize",true);
+        const auto clientOrigin=[msg]{POINT origin{0,0};ClientToScreen(msg->hwnd,&origin);return QPoint(origin.x,origin.y);};
+        if(msg->message==WM_ENTERSIZEMOVE) {
+            setProperty("liveResize",true);setProperty("liveResizeSizing",false);
+            setProperty("liveResizeOrigin",clientOrigin());
+        }
+        if(msg->message==WM_SIZING)setProperty("liveResizeSizing",true);
+        // Dragging the left/top edge moves the canvas origin: keep nodes and panels
+        // still on screen, and hide the header, which has to travel with the edge.
+        if(msg->message==WM_MOVE&&property("liveResizeSizing").toBool()&&m_canvasWidget) {
+            const QPoint origin=clientOrigin();
+            const QPointF delta=QPointF(origin-property("liveResizeOrigin").toPoint())/devicePixelRatioF();
+            setProperty("liveResizeOrigin",origin);
+            if(!delta.isNull()) {
+                m_canvasWidget->getCamera().pan(float(-delta.x()),float(-delta.y()));
+                const QPoint shift=delta.toPoint();
+                for(auto* child:m_canvasWidget->findChildren<QWidget*>(QString(),Qt::FindDirectChildrenOnly))
+                    if(child!=m_appHeader&&child->isVisible())child->move(child->pos()-shift);
+                if(m_appHeader&&m_appHeader->isVisible()){m_appHeader->hide();setProperty("liveResizeHeaderHidden",true);}
+                QMetaObject::invokeMethod(m_canvasWidget,"onRenderTick",Qt::DirectConnection);
+                m_canvasWidget->repaintGlassSurfaces();
+            }
+        }
         if(msg->message==WM_EXITSIZEMOVE&&property("liveResize").toBool()) {
-            setProperty("liveResize",false);
+            setProperty("liveResize",false);setProperty("liveResizeSizing",false);
+            if(property("liveResizeHeaderHidden").toBool()){setProperty("liveResizeHeaderHidden",false);if(m_appHeader)m_appHeader->show();}
             repositionOverlayPanels();
             if(m_canvasWidget){QMetaObject::invokeMethod(m_canvasWidget,"onRenderTick",Qt::DirectConnection);m_canvasWidget->repaintGlassSurfaces();}
         }
