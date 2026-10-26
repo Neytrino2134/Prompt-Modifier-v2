@@ -368,6 +368,13 @@ void CanvasWidget::refreshGlassSurface(QWidget* surface) {
         }
 }
 
+void CanvasWidget::repaintGlassSurfaces() {
+    const auto surfaces=m_glassSurfaces; // repaint() may add or drop surfaces.
+    for (const auto& effect : surfaces)
+        if (effect && effect->widget && effect->widget->isVisible() && effect->widget->window()==window())
+            effect->widget->repaint();
+}
+
 void CanvasWidget::refreshTheme() {
     if(m_isConnecting) {
         const auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_connectingStartNodeId));

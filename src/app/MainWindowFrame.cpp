@@ -249,9 +249,12 @@ void MainWindow::resizeEvent(QResizeEvent *event) {
     QMainWindow::resizeEvent(event);
     repositionOverlayPanels();
     // Publish one settled layout, rather than a canvas frame with old panel positions.
-    if(isVisible()&&!isMinimized()) {
-        if(m_appHeader)m_appHeader->repaint();
-        if(m_canvasWidget)QMetaObject::invokeMethod(m_canvasWidget,"onRenderTick",Qt::DirectConnection);
+    if(isVisible()&&!isMinimized()&&m_canvasWidget) {
+        // Present the canvas first, then repaint the moved glass panels from that
+        // frame's crops in the same event: a deferred panel paint shows the GPU
+        // glass at the new position under a panel still holding the old backdrop.
+        QMetaObject::invokeMethod(m_canvasWidget,"onRenderTick",Qt::DirectConnection);
+        m_canvasWidget->repaintGlassSurfaces();
     }
 }
 
