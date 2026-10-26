@@ -43,6 +43,17 @@ AppHeader::AppHeader(QWidget *parent) : QWidget(parent) {
             box->setFixedHeight(size);
             if(box->layout())box->layout()->setContentsMargins(8,0,8,0);
         }
+        // The poll button sits inside the batch module, so it stays smaller than it.
+        if(m_pollBatchBtn) {
+            const int inner=qMax(14,size-10);
+            m_pollBatchBtn->setFixedSize(inner,inner);m_pollBatchBtn->setIconSize(QSize(qMax(10,inner-10),qMax(10,inner-10)));
+            m_pollBatchBtn->setStyleSheet(Design::buttons()+QString("QPushButton {padding:0;border-radius:%1px;}").arg(qMax(3,HeaderAppearance::radius()-2)));
+        }
+        if(auto* version=findChild<QLabel*>("headerVersionLabel")) {
+            version->setFixedHeight(size);
+            version->setStyleSheet(QString("background:#182232;color:#9ca3af;border:1px solid #28374d;border-radius:%1px;padding:0 10px;font-size:%2px;font-family:'Consolas',monospace;").arg(HeaderAppearance::radius()).arg(size==18?10:11));
+        }
+        if(m_tabsBar)m_tabsBar->setFixedHeight(size);
         for(auto* label:{m_systemStatusLabel,m_timerDisplayLabel,m_fpsDisplayLabel,m_autoSaveLabel}) {
             label->setFixedHeight(size);
             label->setStyleSheet(Design::badge()+QString("padding:0 8px;border-radius:%1px;font-size:%2px;").arg(HeaderAppearance::radius()).arg(size==18?10:12));

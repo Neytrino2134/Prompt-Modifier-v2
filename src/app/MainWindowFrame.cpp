@@ -351,7 +351,7 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
         auto* mouse=static_cast<QMouseEvent*>(event);
         bool control=false;
         for(auto* widget=target;widget&&widget!=m_appHeader;widget=widget->parentWidget())
-            if(qobject_cast<QAbstractButton*>(widget)||qobject_cast<QLineEdit*>(widget)||qobject_cast<QAbstractSpinBox*>(widget)||qobject_cast<QComboBox*>(widget)){control=true;break;}
+            if(widget->property("headerControl").toBool()||qobject_cast<QAbstractButton*>(widget)||qobject_cast<QLineEdit*>(widget)||qobject_cast<QAbstractSpinBox*>(widget)||qobject_cast<QComboBox*>(widget)){control=true;break;}
         if(auto* menu=qobject_cast<QMenuBar*>(target);menu&&menu->actionAt(mouse->position().toPoint()))control=true;
         if(event->type()==QEvent::MouseMove&&!control)target->setCursor(Qt::SizeAllCursor);
         if(!control){

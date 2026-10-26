@@ -80,8 +80,11 @@ void AppHeader::createRow1Titlebar() {
     logoLayout->addWidget(m_logoLabel);
 
     auto *verLabel = new QLabel("v0.1.0", logoBox);
+    verLabel->setObjectName("headerVersionLabel");
     verLabel->setStyleSheet("background: #182232; color: #9ca3af; border: 1px solid #28374d; border-radius: "
-                            "4px; padding: 2px 6px; font-size: 10px; font-family: 'Consolas', monospace;");
+                            "8px; padding: 0 10px; font-size: 11px; font-family: 'Consolas', monospace;");
+    verLabel->setFixedHeight(40); // Same height as the header buttons beside it.
+    verLabel->setAlignment(Qt::AlignCenter);
     logoLayout->addWidget(verLabel);
 
     layout->addWidget(logoBox);
@@ -348,7 +351,7 @@ void AppHeader::createRow1Titlebar() {
     m_queueDrawerBtn->setIcon(headerIcon(IconType::QueueDrawerDoc,24,"#94a3b8","#00d2ff","#ffffff"));
     m_historyBtn->setIcon(headerIcon(IconType::HistoryClock,24,"#94a3b8","#00d2ff","#ffffff"));
     for(auto* button:{m_themeBtn,m_panelBgBtn,m_cursorSkinBtn})button->setProperty("hideMenuIndicator",true);
-    Design::role(m_closeBtn,"danger");
+    Design::role(m_closeBtn,"danger");Design::whiteIconOnHover(m_closeBtn,IconType::WinClose);
     m_modePillBtn->setIcon(headerIcon(IconType::GenerationBolt,24,"#ffce6f"));
     m_modePillBtn->setText("Normal · Direct");
     static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_queueDrawerBtn,m_historyBtn,editorBtn,captureBtn,clipboardBtn,m_modePillBtn,m_statusLineToggleBtn,m_helpBtn,m_langBtn,mediaBtn,m_notificationsBtn,m_settingsBtn,m_mainMenuToggleBtn},windowControls,logoBox);
@@ -426,7 +429,7 @@ void AppHeader::createRow2StatusLine() {
     batchLayout->addWidget(m_batchCountsLabel);
 
     m_pollBatchBtn = new QPushButton(m_batchStatusBox);
-    m_pollBatchBtn->setFixedSize(32, 32);
+    m_pollBatchBtn->setFixedSize(26, 26); // Inset inside the 40 px module, not flush with its border.
     m_pollBatchBtn->setIcon(headerIcon(IconType::ReloadArrow, 24, "#818cf8", "#ffffff", "#ffffff"));
     m_pollBatchBtn->setToolTip("Poll Batch Status on Server");
     connect(m_pollBatchBtn, &QPushButton::clicked, this, &AppHeader::pollBatchRequested);
@@ -574,7 +577,7 @@ void AppHeader::createRow3Toolbar() {
         button->setStyleSheet(Design::buttons()+"QPushButton {padding:0;}");
         button->setIconSize(QSize(24,24));button->setCursor(Qt::PointingHandCursor);
     }
-    Design::role(m_clearCanvasBtn,"danger");
+    Design::role(m_clearCanvasBtn,"danger");Design::whiteIconOnHover(m_clearCanvasBtn,IconType::TrashCan);
     m_systemStatusLabel->setStyleSheet(Design::badge("#00dbc4"));
     m_timerDisplayLabel->setStyleSheet(Design::badge());
     m_fpsDisplayLabel->setStyleSheet(Design::badge("#00d2ff"));

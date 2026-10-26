@@ -4,6 +4,7 @@
 #include "TabsBar.h"
 #include <QMouseEvent>
 #include "TextEntryDialog.h"
+#include "Localization.h"
 #include <QScrollArea>
 #include <QScrollBar>
 #include <algorithm>
@@ -17,7 +18,8 @@ public:
         : QWidget(parent), m_id(id), m_name(name), m_isActive(isActive), m_canClose(canClose)
     {
         setObjectName("TabItemWidget");
-        setFixedHeight(24);
+        setProperty("headerControl",true); // A click selects the tab instead of dragging the window.
+        setFixedHeight(qMax(16,HeaderAppearance::size()-8));
         setCursor(Qt::PointingHandCursor);
         setAttribute(Qt::WA_StyledBackground, true);
 
@@ -41,14 +43,15 @@ public:
         m_closeBtn->setObjectName("canvasTabCloseButton");
         Design::iconButton(m_closeBtn,IconType::WinClose,18);
         m_closeBtn->setEnabled(m_canClose);
-        m_closeBtn->setToolTip(m_canClose?"Close Canvas Tab (Shift: without confirmation)":"The last canvas tab stays open");
+        m_closeBtn->setToolTip(m_canClose?I18n::text("Close tab")+"\n"+I18n::text("Shift + click the close button to skip confirmation."):"The last canvas tab stays open");
+        Design::whiteIconOnHover(m_closeBtn,IconType::WinClose);
         connect(m_closeBtn,&QPushButton::clicked,this,[this]{if(m_canClose)emit closeClicked(m_id);});
         layout->addWidget(m_closeBtn);
 
         updateStyles();
         new HeaderAppearance::Observer(this,[this] {
-            setFixedHeight(24);
-            if(m_closeBtn)Design::iconButton(m_closeBtn,IconType::WinClose,18);
+            setFixedHeight(qMax(16,HeaderAppearance::size()-8));
+            if(m_closeBtn){Design::iconButton(m_closeBtn,IconType::WinClose,18);Design::whiteIconOnHover(m_closeBtn,IconType::WinClose);}
             updateStyles();
             updateGeometry();
         });
@@ -174,7 +177,12 @@ TabsBar::TabsBar(QWidget* parent)
     scroll->setFrameShape(QFrame::NoFrame);scroll->setStyleSheet("QScrollArea {background:transparent;border:0;}");
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll->viewport()->setAutoFillBackground(false);scroll->setWidget(m_tabsContainer);
-    scroll->setMinimumWidth(80);scroll->setFixedHeight(44);
+    m_tabsContainer->setAutoFillBackground(false); // setWidget() turns it on: a square dark block behind the tabs.
+    scroll->setFixedHeight(44);
+    // Rounded strip as tall as the toolbar buttons beside it.
+    setObjectName("canvasTabsBar");setAttribute(Qt::WA_StyledBackground,true);
+    setStyleSheet("QWidget#canvasTabsBar {background:#102034;border:1px solid #304962;border-radius:8px;}");
+    m_mainLayout->setContentsMargins(6,0,6,0);
     m_mainLayout->addWidget(scroll,1);
 
     m_addTabBtn = new QPushButton("+", this);
@@ -192,9 +200,9 @@ TabsBar::TabsBar(QWidget* parent)
     m_mainLayout->setSizeConstraint(QLayout::SetNoConstraint);
     setMinimumWidth(124);
     new HeaderAppearance::Observer(this,[this,scroll] {
-        const int height=28;
-        setFixedHeight(height);m_tabsContainer->setFixedHeight(height);scroll->setFixedHeight(height);
-        Design::iconButton(m_addTabBtn,IconType::Plus,24);updateTabGeometry();
+        const int inner=qMax(16,HeaderAppearance::size()-8);
+        setFixedHeight(HeaderAppearance::size());m_tabsContainer->setFixedHeight(inner);scroll->setFixedHeight(inner);
+        Design::iconButton(m_addTabBtn,IconType::Plus,inner);updateTabGeometry();
         QTimer::singleShot(0,this,[this]{updateTabGeometry();});
     });
 }
@@ -308,12 +316,20 @@ void TabsBar::rebuildTabButtons() {
 }
 
 void TabsBar::updateTabGeometry() {
+    // Polish first: tab label fonts come from style sheets, and an unpolished
+    // size hint clips a single tab's name.
+    for(auto* tab:m_tabsContainer->findChildren<QWidget*>())tab->ensurePolished();
     m_tabsLayout->invalidate();
     const int contentWidth = m_tabsLayout->sizeHint().width();
-    m_tabsContainer->resize(contentWidth,28);
+    m_tabsContainer->resize(contentWidth,m_tabsContainer->height());
     m_tabsLayout->activate();
     auto* scroll=findChild<QScrollArea*>("canvasTabsScroll");
-    setMaximumWidth(std::max(124, contentWidth + 26));
+    // Show short tab lists whole (no gap before "+"); long lists scroll.
+    scroll->setMinimumWidth(std::min(contentWidth,320));
+    const auto margins=m_mainLayout->contentsMargins();
+    const int chrome=margins.left()+margins.right()+m_mainLayout->spacing()+m_addTabBtn->width();
+    setMinimumWidth(std::min(contentWidth,320)+chrome);
+    setMaximumWidth(contentWidth+chrome);
     for(auto* tab:m_tabsContainer->findChildren<TabItemWidget*>())if(tab->getId()==m_activeTabId)scroll->ensureWidgetVisible(tab,0,0);
 }
 

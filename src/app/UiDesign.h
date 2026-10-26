@@ -8,6 +8,7 @@
 #include <QStyle>
 #include <QRegularExpression>
 #include <QPalette>
+#include <QEvent>
 
 namespace UI::Design {
 inline constexpr int controlSize = 40;
@@ -75,6 +76,34 @@ inline void iconButton(QPushButton* button, IconType icon, int size=controlSize)
     button->setIconSize(QSize(qMax(8,size/2),qMax(8,size/2)));
     button->setCursor(Qt::PointingHandCursor); button->setAutoDefault(false);
     button->setStyleSheet(buttons()+"QPushButton { padding:0; }");
+}
+// QPushButton keeps the Normal icon on hover; swap in a white one so a danger
+// button reads as a white glyph on its red hover background.
+class HoverIconSwap final : public QObject {
+public:
+    HoverIconSwap(QPushButton* button, IconType icon) : QObject(button), m_icon(icon) {
+        setObjectName("hoverIconSwap"); button->installEventFilter(this);
+    }
+    void setIcon(IconType icon) { m_icon = icon; }
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override {
+        auto* button = static_cast<QPushButton*>(watched);
+        if (event->type() == QEvent::Enter && button->isEnabled()) {
+            m_normal = button->icon();
+            const int size = button->iconSize().width();
+            button->setIcon(VectorIcons::get(m_icon, size, "#ffffff", "#ffffff", "#ffffff"));
+        } else if (event->type() == QEvent::Leave && !m_normal.isNull()) {
+            button->setIcon(m_normal); m_normal = {};
+        }
+        return false;
+    }
+private:
+    IconType m_icon;
+    QIcon m_normal;
+};
+inline void whiteIconOnHover(QPushButton* button, IconType icon) {
+    if (auto* swap = button->findChild<QObject*>("hoverIconSwap", Qt::FindDirectChildrenOnly)) static_cast<HoverIconSwap*>(swap)->setIcon(icon);
+    else new HoverIconSwap(button, icon);
 }
 inline QString plainLabel(QString text) {
     // Strip decorative emoji only; action names and hotkeys remain unchanged.

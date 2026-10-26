@@ -69,7 +69,7 @@ void MainWindow::setupHeaderActions() {
         return notifications ? notifications->gpuOverlays() : std::vector<Rendering::NotificationOverlay>{};
     });
     m_appHeader->setProperty("glassBorderless", true);
-    m_canvasWidget->applyGlassSurface(m_appHeader, 0.0f);
+    m_canvasWidget->applyGlassSurface(m_appHeader, 10.0f); // Matches the window's rounded corners.
     connect(m_canvasWidget, &UI::CanvasWidget::frameStatsChanged, m_appHeader,
             [this](float fps, float frameMs) {
                 m_appHeader->setFps(qRound(fps));
