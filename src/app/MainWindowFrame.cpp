@@ -155,6 +155,8 @@ void MainWindow::repositionOverlayPanels() {
     int canvasH = qMax(100, winH - margin * 2);
     m_canvasWidget->setGeometry(margin, margin, winW - (margin * 2), canvasH);
     m_canvasWidget->lower();
+    if (property("liveResize").toBool())
+        return; // Overlays are placed once on WM_EXITSIZEMOVE.
     int leftReserve=0;
     for(auto* panel:{m_historyPanel,m_taskPanel})
         if(panel&&panel->expanded()&&!panel->detached()&&panel->dockedLeft())
@@ -556,6 +558,15 @@ bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr
 #ifdef _WIN32
     if (eventType == "windows_generic_MSG") {
         MSG *msg = static_cast<MSG *>(message);
+        // During a system resize drag the canvas swap chain and Qt's backing store
+        // reach the compositor separately, so panels moved on every step show up
+        // twice. Keep overlays where they are and place them once on release.
+        if(msg->message==WM_ENTERSIZEMOVE)setProperty("liveResize",true);
+        if(msg->message==WM_EXITSIZEMOVE&&property("liveResize").toBool()) {
+            setProperty("liveResize",false);
+            repositionOverlayPanels();
+            if(m_canvasWidget){QMetaObject::invokeMethod(m_canvasWidget,"onRenderTick",Qt::DirectConnection);m_canvasWidget->repaintGlassSurfaces();}
+        }
         if(msg->message==WM_WINDOWPOSCHANGING) {
             auto* position=reinterpret_cast<WINDOWPOS*>(msg->lParam);
             if(!(position->flags&SWP_NOSIZE))position->flags|=SWP_NOCOPYBITS;
