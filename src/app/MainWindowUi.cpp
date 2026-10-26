@@ -66,8 +66,8 @@ void MainWindow::setupUI() {
     m_centralContainer->setAttribute(Qt::WA_StyledBackground, true);
     m_centralContainer->setStyleSheet("#centralContainer {"
                                       "  background-color: #0b0f17;"
-                                      "  border: 1px solid #28374d;"
-                                      "  border-radius: 8px;"
+                                      "  border: none;"
+                                      "  border-radius: 0px;"
                                       "}");
 
     // 1. Direct3D 11 Infinite Canvas Widget

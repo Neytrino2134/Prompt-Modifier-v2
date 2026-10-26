@@ -14,11 +14,18 @@ namespace {
 // 15x15 cross with 1 px strokes, rendered at the screen's pixel ratio: the
 // scaled vector glyph was too thin and blurry at tab size.
 QIcon tabCloseIcon(const QColor& color) {
+    // Draw in whole device pixels: at 125/150 % a logical 1 px stroke lands
+    // between pixels and the cross looks uneven.
     const qreal ratio=qApp->devicePixelRatio();
-    QPixmap pixmap(QSize(15,15)*ratio);pixmap.setDevicePixelRatio(ratio);pixmap.fill(Qt::transparent);
-    QPainter painter(&pixmap);painter.setRenderHint(QPainter::Antialiasing);
-    painter.setPen(QPen(color,1.0,Qt::SolidLine,Qt::RoundCap));
-    painter.drawLine(QPointF(4,4),QPointF(11,11));painter.drawLine(QPointF(11,4),QPointF(4,11));
+    const int side=qRound(15*ratio),stroke=qMax(1,qRound(ratio)),inset=qRound(side*0.28);
+    QPixmap pixmap(side,side);pixmap.fill(Qt::transparent);
+    {
+        QPainter painter(&pixmap);painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(QPen(color,stroke,Qt::SolidLine,Qt::FlatCap));
+        const qreal center=stroke%2?0.5:0.0,a=inset+center,b=side-inset-center;
+        painter.drawLine(QPointF(a,a),QPointF(b,b));painter.drawLine(QPointF(b,a),QPointF(a,b));
+    }
+    pixmap.setDevicePixelRatio(qreal(side)/15);
     return QIcon(pixmap);
 }
 void styleTabClose(QPushButton* button) {
@@ -138,8 +145,9 @@ private:
                 "color: %1; font-size: %3px; font-weight: %2; background: transparent;"
             ).arg(m_isActive ? "#ffffff" : "#cbd5e1", m_isActive ? "700" : "500").arg(11));
             // Size for the bold (active) weight so switching tabs never clips the last letter.
+            m_nameLabel->ensurePolished(); // font() reflects the style sheet only after polish.
             QFont bold=m_nameLabel->font();bold.setPixelSize(11);bold.setWeight(QFont::Bold);
-            m_nameLabel->setFixedWidth(QFontMetrics(bold).horizontalAdvance(m_nameLabel->text())+4);
+            m_nameLabel->setFixedWidth(QFontMetrics(bold).horizontalAdvance(m_nameLabel->text())+8);
         }
         if(m_closeBtn) {
             m_closeBtn->setIconSize(QSize(15,15));
@@ -347,10 +355,10 @@ void TabsBar::updateTabGeometry() {
     m_tabsLayout->activate();
     auto* scroll=findChild<QScrollArea*>("canvasTabsScroll");
     // Show short tab lists whole (no gap before "+"); long lists scroll.
-    scroll->setMinimumWidth(std::min(contentWidth,320));
+    scroll->setMinimumWidth(std::min(contentWidth,520));
     const auto margins=m_mainLayout->contentsMargins();
     const int chrome=margins.left()+margins.right()+m_mainLayout->spacing()+m_addTabBtn->width();
-    setMinimumWidth(std::min(contentWidth,320)+chrome);
+    setMinimumWidth(std::min(contentWidth,520)+chrome);
     setMaximumWidth(contentWidth+chrome);
     for(auto* tab:m_tabsContainer->findChildren<TabItemWidget*>())if(tab->getId()==m_activeTabId)scroll->ensureWidgetVisible(tab,0,0);
 }

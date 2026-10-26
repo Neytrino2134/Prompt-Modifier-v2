@@ -137,7 +137,10 @@ void MainWindow::repositionOverlayPanels() {
     }
 
     bool isMax = isMaximized() || isFullScreen();
-    int margin = isMax ? 0 : 3;
+    // The canvas reaches the window edge; DWM rounds the corners and draws the
+    // border, so no inner rounded frame leaves a gap against the window curve.
+    int margin = 0;
+    Q_UNUSED(isMax);
 
     // 1. App Header across the top
     int topOffset = 0;
@@ -278,6 +281,8 @@ void MainWindow::showEvent(QShowEvent *event) {
     int cornerPreference = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &cornerPreference,
                           sizeof(cornerPreference));
+    const COLORREF border = RGB(0x28,0x37,0x4d);
+    DwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
     COLORREF darkBorder = RGB(0x28, 0x37, 0x4d);
     DwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */, &darkBorder, sizeof(darkBorder));
 #endif
@@ -295,8 +300,7 @@ void MainWindow::changeEvent(QEvent *event) {
                 m_centralContainer->setStyleSheet(
                     "#centralContainer { background-color: #0b0f17; border: none; border-radius: 0px; }");
             } else {
-                m_centralContainer->setStyleSheet("#centralContainer { background-color: #0b0f17; border: "
-                                                  "1px solid #28374d; border-radius: 8px; }");
+                m_centralContainer->setStyleSheet("#centralContainer { background-color: #0b0f17; border: none; border-radius: 0px; }");
             }
         }
     }
@@ -531,6 +535,11 @@ void MainWindow::updateBorderHover(bool hovered) {
     if (m_isBorderHovered == hovered)
         return;
     m_isBorderHovered = hovered;
+#ifdef _WIN32
+    // The resize-border highlight is the DWM window border (COLORREF is 0x00BBGGRR).
+    const COLORREF border = hovered ? RGB(0x53,0x6b,0x84) : RGB(0x28,0x37,0x4d);
+    DwmSetWindowAttribute(reinterpret_cast<HWND>(winId()), 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
+#endif
     if (isMaximized() || isFullScreen()) {
         if (m_centralContainer) {
             m_centralContainer->setStyleSheet(
@@ -543,14 +552,14 @@ void MainWindow::updateBorderHover(bool hovered) {
     if (hovered) {
         m_centralContainer->setStyleSheet("#centralContainer {"
                                           "  background-color: #0b0f17;"
-                                          "  border: 1px solid #536b84;"
-                                          "  border-radius: 8px;"
+                                          "  border: none;"
+                                          "  border-radius: 0px;"
                                           "}");
     } else {
         m_centralContainer->setStyleSheet("#centralContainer {"
                                           "  background-color: #0b0f17;"
-                                          "  border: 1px solid #28374d;"
-                                          "  border-radius: 8px;"
+                                          "  border: none;"
+                                          "  border-radius: 0px;"
                                           "}");
     }
 }
