@@ -255,7 +255,14 @@ void MainWindow::onTabClosed(const QString &tid) {
         UI::Design::role(cancel,"");
         cancel->setStyleSheet(UI::Design::buttons()+"QPushButton:hover {background:#0284c7;color:white;}");
         // polishActions() grows the buttons after layout; resize so they are not clipped at the bottom.
-        dialog.adjustSize();cancel->setFocus();
+        // A word-wrapped label makes the height depend on width, which a top-level
+        // window ignores until it is next resized: size it from the final width.
+        const auto fitHeight=[&dialog,root]{
+            dialog.adjustSize();
+            const int height=std::max(dialog.height(),root->totalHeightForWidth(dialog.width()));
+            dialog.setMinimumHeight(height);dialog.resize(dialog.width(),height);
+        };
+        fitHeight();QTimer::singleShot(0,&dialog,fitHeight);cancel->setFocus();
         if(dialog.exec()!=QDialog::Accepted)return;
         if(!m_tabStates.contains(closingId)||m_tabStates.size()<=1)return;
     }

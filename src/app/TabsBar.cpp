@@ -10,6 +10,25 @@
 #include <algorithm>
 
 namespace UI {
+namespace {
+// 15x15 cross with 1 px strokes, rendered at the screen's pixel ratio: the
+// scaled vector glyph was too thin and blurry at tab size.
+QIcon tabCloseIcon(const QColor& color) {
+    const qreal ratio=qApp->devicePixelRatio();
+    QPixmap pixmap(QSize(15,15)*ratio);pixmap.setDevicePixelRatio(ratio);pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(color,1.0,Qt::SolidLine,Qt::RoundCap));
+    painter.drawLine(QPointF(4,4),QPointF(11,11));painter.drawLine(QPointF(11,4),QPointF(4,11));
+    return QIcon(pixmap);
+}
+void styleTabClose(QPushButton* button) {
+    Design::iconButton(button,IconType::WinClose,18);
+    button->setIcon(tabCloseIcon(QColor("#b8d2f0")));button->setIconSize(QSize(15,15));
+    Design::whiteIconOnHover(button,tabCloseIcon(Qt::white));
+}
+// Long names end in "..." so a tab never grows past 20 characters.
+QString tabTitle(const QString& name) {return name.size()>20?name.left(17)+"...":name;}
+}
 
 class TabItemWidget : public QWidget {
     Q_OBJECT
@@ -33,7 +52,7 @@ public:
         layout->addWidget(m_dot);
 
         // Label
-        m_nameLabel = new QLabel(m_name, this);
+        m_nameLabel = new QLabel(tabTitle(m_name), this);
         m_nameLabel->setProperty("i18nKeepText",true);
         m_nameLabel->setToolTip(m_name + "\nDouble-click to rename");
         layout->addWidget(m_nameLabel);
@@ -41,17 +60,16 @@ public:
         // Close button
         m_closeBtn = new QPushButton(this);
         m_closeBtn->setObjectName("canvasTabCloseButton");
-        Design::iconButton(m_closeBtn,IconType::WinClose,18);
+        styleTabClose(m_closeBtn);
         m_closeBtn->setEnabled(m_canClose);
         m_closeBtn->setToolTip(m_canClose?I18n::text("Close tab")+"\n"+I18n::text("Shift + click the close button to skip confirmation."):"The last canvas tab stays open");
-        Design::whiteIconOnHover(m_closeBtn,IconType::WinClose);
         connect(m_closeBtn,&QPushButton::clicked,this,[this]{if(m_canClose)emit closeClicked(m_id);});
         layout->addWidget(m_closeBtn);
 
         updateStyles();
         new HeaderAppearance::Observer(this,[this] {
             setFixedHeight(qMax(16,HeaderAppearance::size()-8));
-            if(m_closeBtn){Design::iconButton(m_closeBtn,IconType::WinClose,18);Design::whiteIconOnHover(m_closeBtn,IconType::WinClose);}
+            if(m_closeBtn)styleTabClose(m_closeBtn);
             updateStyles();
             updateGeometry();
         });
@@ -63,7 +81,8 @@ public:
     void setName(const QString& name) {
         m_name = name;
         if (m_nameLabel) {
-            m_nameLabel->setText(m_name);
+            m_nameLabel->setText(tabTitle(m_name));
+            updateStyles();
             m_nameLabel->setToolTip(m_name + "\nDouble-click to rename");
         }
     }
@@ -118,9 +137,12 @@ private:
             m_nameLabel->setStyleSheet(QString(
                 "color: %1; font-size: %3px; font-weight: %2; background: transparent;"
             ).arg(m_isActive ? "#ffffff" : "#cbd5e1", m_isActive ? "700" : "500").arg(11));
+            // Size for the bold (active) weight so switching tabs never clips the last letter.
+            QFont bold=m_nameLabel->font();bold.setPixelSize(11);bold.setWeight(QFont::Bold);
+            m_nameLabel->setFixedWidth(QFontMetrics(bold).horizontalAdvance(m_nameLabel->text())+4);
         }
         if(m_closeBtn) {
-            m_closeBtn->setIconSize(QSize(9,9));
+            m_closeBtn->setIconSize(QSize(15,15));
             m_closeBtn->setStyleSheet(Design::buttons()+QString("QPushButton {padding:0;border-radius:4px;background:%1;} QPushButton:hover {background:#dc2626;} QPushButton:disabled {background:%1;}").arg(m_isActive?"#007dbd":"#142438"));
         }
         if (m_isActive) {

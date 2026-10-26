@@ -84,14 +84,15 @@ public:
     HoverIconSwap(QPushButton* button, IconType icon) : QObject(button), m_icon(icon) {
         setObjectName("hoverIconSwap"); button->installEventFilter(this);
     }
-    void setIcon(IconType icon) { m_icon = icon; }
+    void setIcon(IconType icon) { m_icon = icon; m_hover = {}; }
+    void setHoverIcon(const QIcon& icon) { m_hover = icon; }
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override {
         auto* button = static_cast<QPushButton*>(watched);
         if (event->type() == QEvent::Enter && button->isEnabled()) {
             m_normal = button->icon();
             const int size = button->iconSize().width();
-            button->setIcon(VectorIcons::get(m_icon, size, "#ffffff", "#ffffff", "#ffffff"));
+            button->setIcon(!m_hover.isNull() ? m_hover : VectorIcons::get(m_icon, size, "#ffffff", "#ffffff", "#ffffff"));
         } else if (event->type() == QEvent::Leave && !m_normal.isNull()) {
             button->setIcon(m_normal); m_normal = {};
         }
@@ -99,11 +100,15 @@ protected:
     }
 private:
     IconType m_icon;
-    QIcon m_normal;
+    QIcon m_normal, m_hover;
 };
 inline void whiteIconOnHover(QPushButton* button, IconType icon) {
     if (auto* swap = button->findChild<QObject*>("hoverIconSwap", Qt::FindDirectChildrenOnly)) static_cast<HoverIconSwap*>(swap)->setIcon(icon);
     else new HoverIconSwap(button, icon);
+}
+inline void whiteIconOnHover(QPushButton* button, const QIcon& hover) {
+    whiteIconOnHover(button, IconType::WinClose);
+    static_cast<HoverIconSwap*>(button->findChild<QObject*>("hoverIconSwap", Qt::FindDirectChildrenOnly))->setHoverIcon(hover);
 }
 inline QString plainLabel(QString text) {
     // Strip decorative emoji only; action names and hotkeys remain unchanged.

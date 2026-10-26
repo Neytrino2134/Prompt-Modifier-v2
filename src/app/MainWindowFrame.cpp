@@ -296,7 +296,7 @@ void MainWindow::changeEvent(QEvent *event) {
                     "#centralContainer { background-color: #0b0f17; border: none; border-radius: 0px; }");
             } else {
                 m_centralContainer->setStyleSheet("#centralContainer { background-color: #0b0f17; border: "
-                                                  "1px solid #28374d; border-radius: 10px; }");
+                                                  "1px solid #28374d; border-radius: 8px; }");
             }
         }
     }
@@ -544,13 +544,13 @@ void MainWindow::updateBorderHover(bool hovered) {
         m_centralContainer->setStyleSheet("#centralContainer {"
                                           "  background-color: #0b0f17;"
                                           "  border: 1px solid #536b84;"
-                                          "  border-radius: 10px;"
+                                          "  border-radius: 8px;"
                                           "}");
     } else {
         m_centralContainer->setStyleSheet("#centralContainer {"
                                           "  background-color: #0b0f17;"
                                           "  border: 1px solid #28374d;"
-                                          "  border-radius: 10px;"
+                                          "  border-radius: 8px;"
                                           "}");
     }
 }

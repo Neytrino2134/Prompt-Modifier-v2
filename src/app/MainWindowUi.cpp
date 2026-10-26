@@ -57,13 +57,17 @@
 namespace App {
 
 void MainWindow::setupUI() {
+    // Fill the window behind the rounded container: DWM rounds the window corner
+    // and the pixels between the two curves must not show a light background.
+    setAutoFillBackground(true);
+    {auto palette=this->palette();palette.setColor(QPalette::Window,QColor("#0b0f17"));setPalette(palette);}
     m_centralContainer = new QWidget(this);
     m_centralContainer->setObjectName("centralContainer");
     m_centralContainer->setAttribute(Qt::WA_StyledBackground, true);
     m_centralContainer->setStyleSheet("#centralContainer {"
                                       "  background-color: #0b0f17;"
                                       "  border: 1px solid #28374d;"
-                                      "  border-radius: 10px;"
+                                      "  border-radius: 8px;"
                                       "}");
 
     // 1. Direct3D 11 Infinite Canvas Widget
