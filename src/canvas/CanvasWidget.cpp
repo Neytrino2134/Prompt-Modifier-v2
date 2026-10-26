@@ -341,6 +341,11 @@ void CanvasWidget::applyGlassSurface(QWidget* surface, float cornerRadius) {
     if (!surface || surface->property("canvasGlassSurface").toBool()) return;
     surface->setProperty("canvasGlassSurface", true);
     surface->installEventFilter(this);
+    // A glass container inside a popup moves with its window, which sends no Move to the child.
+    if (auto* top = surface->window(); top != surface && top != window()) {
+        top->setProperty("glassSurfaceWindow", true);
+        top->installEventFilter(this);
+    }
     surface->setAutoFillBackground(false);
     if (qobject_cast<QMenu*>(surface)) cornerRadius = UnifiedMenuStyle::radius;
     auto* effect = new GlassSurfaceEffect(surface, cornerRadius);
@@ -392,7 +397,8 @@ void CanvasWidget::captureGlassSurfaces() {
         if(!m_glassEnabled && !dynamic_cast<ToolPanelSurface*>(effect->widget.data()))continue;
         const QPoint pos = mapFromGlobal(effect->widget->mapToGlobal(QPoint()));
         const QRect clipped = glassVisibleRect(this,effect->widget);
-        if (effect->widget->isWindow()) {
+        // Surfaces in their own top-level window (popups and their glass containers).
+        if (effect->widget->window() != window()) {
             effect->widget->setProperty("glassPassthrough",true);
             effect->setPassthrough(clipped.isEmpty()?QRect():clipped.translated(-pos));
             continue;
@@ -536,6 +542,10 @@ void CanvasWidget::paintEvent(QPaintEvent *event) {
 }
 
 bool CanvasWidget::eventFilter(QObject* watched,QEvent* event) {
+    if(event->type()==QEvent::Move && watched->property("glassSurfaceWindow").toBool()) {
+        onRenderTick(); // Redraw the live glass under the moved popup now, not on the next timer tick.
+        return QWidget::eventFilter(watched,event);
+    }
     if(watched->property("canvasGlassSurface").toBool()) {
         switch(event->type()) {
         case QEvent::Paint:

@@ -88,7 +88,7 @@ QuickSearchOverlay::QuickSearchOverlay(QWidget* parent)
     mainLayout->setContentsMargins(10, 10, 10, 10);
 
     auto container = new GlassPanel(this, 12.0f);
-    container->setProperty("glassBorderless", true);
+    container->setProperty("testPanelGlass", true); // Same GPU material as menus and the test glass panel.
     container->setObjectName("searchContainer");
     container->setStyleSheet(
         "#searchContainer {"
@@ -112,12 +112,14 @@ QuickSearchOverlay::QuickSearchOverlay(QWidget* parent)
     containerLayout->setSpacing(8);
 
     // Header & Search input
-    auto headerLabel = new QLabel("⚡ Quick Node Search", container);
+    auto headerLabel = new QLabel("Quick Node Search", container);
     m_dragHeader = headerLabel;
     headerLabel->setObjectName("quickSearchDragHeader");
     headerLabel->setCursor(Qt::OpenHandCursor);
     headerLabel->installEventFilter(this);
-    headerLabel->setStyleSheet("color: #38bdf8; font-weight: bold; font-size: 13px;");
+    headerLabel->setMinimumHeight(30);
+    // Matches the draggable popup menu title (PopupMotion::prepareMenu).
+    headerLabel->setStyleSheet("QLabel {background:transparent;color:#a6c9f0;font-weight:600;padding:4px 10px;border-bottom:1px solid #304962;}");
     containerLayout->addWidget(headerLabel);
 
     m_searchEdit = new QLineEdit(container);

@@ -35,15 +35,26 @@ private:
 class GlassPanel : public QFrame {
 public:
     explicit GlassPanel(QWidget* parent = nullptr, float radius = 12) : QFrame(parent), m_radius(radius) {}
-    void setBackdrop(const QImage& image) { m_backdrop=image; update(); }
-    void setGlassEnabled(bool enabled) { m_glass=enabled; m_backdrop={}; update(); }
+    void setBackdrop(const QImage& image) { m_backdrop=image; m_passthrough=false; update(); }
+    void setGlassEnabled(bool enabled) { m_glass=enabled; m_backdrop={}; m_passthrough=false; update(); }
+    void setPassthrough(const QRect& localRect) {
+        if (m_passthrough && m_passRect==localRect) return;
+        m_passthrough=true; m_passRect=localRect; m_backdrop={}; update();
+    }
 protected:
     void paintEvent(QPaintEvent* event) override {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
         QPainterPath shape; shape.addRoundedRect(QRectF(rect()),m_radius,m_radius);
         painter.setClipPath(shape);
-        if (m_glass && !m_backdrop.isNull()) painter.drawImage(rect(),m_backdrop);
+        if (m_glass && m_passthrough) {
+            // Live GPU glass shows through the canvas part (see GlassSurfaceEffect::setPassthrough).
+            painter.setCompositionMode(QPainter::CompositionMode_Source);
+            painter.fillRect(rect(),UI::Theme::color(QColor(18,29,46,220)));
+            if (m_passRect.isValid()) painter.fillRect(m_passRect,QColor(0,0,0,1));
+            painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+        }
+        else if (m_glass && !m_backdrop.isNull()) painter.drawImage(rect(),m_backdrop);
         else {
             QLinearGradient gradient(0,0,0,height());
             gradient.setColorAt(0,UI::Theme::color(28,40,58)); gradient.setColorAt(1,UI::Theme::color(15,23,37));
@@ -53,7 +64,7 @@ protected:
         QFrame::paintEvent(event);
     }
 private:
-    float m_radius; bool m_glass{false}; QImage m_backdrop;
+    float m_radius; bool m_glass{false},m_passthrough{false}; QImage m_backdrop; QRect m_passRect;
 };
 
 // Qt controls retain their normal rendering; their backdrop comes from the D3D canvas.
@@ -120,6 +131,7 @@ public:
         lastBackdropPosition=widget->mapToGlobal(QPoint());capturedSize=widget->size();
         backdrop={};
         if (auto* panel = dynamic_cast<ToolPanelSurface*>(widget.data())) { panel->setPassthrough(localRect); return; }
+        if (auto* panel = dynamic_cast<GlassPanel*>(widget.data())) { panel->setPassthrough(localRect); return; }
         if (widget->property("glassPassthroughRect").toRect()==localRect) return;
         widget->setProperty("glassPassthroughRect",localRect);
         widget->setProperty("menuBackdrop",QImage());
