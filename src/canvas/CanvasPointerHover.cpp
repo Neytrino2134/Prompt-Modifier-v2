@@ -645,7 +645,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
     } else if (m_currentTool == CanvasTool::DollyZoom || m_isZPressed) {
         setCursor(Qt::SizeHorCursor);
     } else {
-        setCursor(Qt::ArrowCursor);
+        setCursor(Qt::OpenHandCursor); // Empty canvas: grab to pan / right-drag the window.
     }
 
     m_lastMousePos = event->pos();
