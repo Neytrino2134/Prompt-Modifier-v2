@@ -157,7 +157,7 @@ private:
     std::function<void()> refreshBackdrop;
     bool refreshing{false};
     QPoint lastBackdropPosition;
-    QSize capturedSize;
+    QSize capturedSize{0,0}; // Same as an empty backdrop's size: no refresh before the first capture.
     QString originalStyle;
     bool styleCaptured{false};
     QImage backdrop;
