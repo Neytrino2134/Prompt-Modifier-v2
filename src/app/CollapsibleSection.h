@@ -121,10 +121,10 @@ public:
 };
 
 // Wraps an existing group box so that its title becomes the collapsible header.
-inline QWidget* collapsibleGroup(QGroupBox* group,QWidget* parent) {
+inline QWidget* collapsibleGroup(QGroupBox* group,QWidget* parent,const QString& detail={},const QPixmap& icon={}) {
     const auto title=group->title();group->setTitle({});group->setFlat(true);
     group->setStyleSheet("QGroupBox {border:none;margin:0;padding:0;background:transparent;}");
-    auto* section=new CollapsibleSection(title,parent);
+    auto* section=new CollapsibleSection(title,parent,detail,icon);
     section->contentLayout()->addWidget(group);
     return section;
 }

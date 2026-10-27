@@ -1961,3 +1961,8 @@ Default models and generation parameters for each task.	Модели по умо
 Sound notifications for finished and failed generations.	Звуковые уведомления о завершении и ошибках генерации.
 Local project backups and cloud synchronization.	Локальные резервные копии проектов и облачная синхронизация.
 System tray behavior when closing or minimizing the window.	Поведение системного трея при закрытии и сворачивании окна.
+Keys for AI providers and 3D generation. Stored securely in system settings.	Ключи ИИ-провайдеров и 3D-генерации. Надёжно хранятся в системных настройках.
+How often the session is saved and where generated files go.	Как часто сохраняется сессия и куда попадают созданные файлы.
+Sounds for finished and failed generations and their volume.	Звуки завершения и ошибок генерации и их громкость.
+Daily local project copies and cloud synchronization.	Ежедневные локальные копии проектов и облачная синхронизация.
+What happens to the window when it is closed or minimized.	Что происходит с окном при закрытии и сворачивании.

@@ -73,7 +73,7 @@ QWidget *SettingsDialog::createApiTab() {
     m_tripoKeyEdit->setPlaceholderText("tsk_...");
     grpLayout->addWidget(m_tripoKeyEdit, 3, 1, 1, 2);
 
-    layout->addWidget(collapsibleGroup(grp, w));
+    layout->addWidget(collapsibleGroup(grp, w, "Keys for AI providers and 3D generation. Stored securely in system settings.", VectorIcons::getPixmap(IconType::SparkleLogo, 28, "#52c5ec")));
     layout->addStretch();
     return w;
 }
@@ -117,7 +117,7 @@ QWidget *SettingsDialog::createAutosaveTab() {
                                grp);
     folders->setWordWrap(true);
     grpLayout->addWidget(folders, 2, 0, 1, 3);
-    layout->addWidget(collapsibleGroup(grp, w));
+    layout->addWidget(collapsibleGroup(grp, w, "How often the session is saved and where generated files go.", VectorIcons::getPixmap(IconType::Save, 28, "#52c5ec")));
     layout->addStretch();
     return w;
 }
@@ -136,12 +136,8 @@ QWidget *SettingsDialog::createModelsTab() {
         rows->setAlignment(Qt::AlignTop);
         rows->setContentsMargins(16, 20, 16, 16);
         rows->setSpacing(14);
-        auto* subtitle = new QLabel(description, section);
-        subtitle->setWordWrap(true);
-        subtitle->setStyleSheet("color:#90abc7;font-size:12px;");
-        rows->addWidget(subtitle);
         rows->addWidget(new ModelSettingChoices(source, speech, section));
-        layout->addWidget(collapsibleGroup(section, w));
+        layout->addWidget(collapsibleGroup(section, w, description, VectorIcons::getPixmap(speech ? IconType::ModelSpeech : IconType::ModelGemini, 28, "#52c5ec")));
     };
     m_defaultTextModelCombo = new QComboBox(w);
     m_defaultTextModelCombo->setObjectName("defaultTextModel");
@@ -212,7 +208,7 @@ QWidget *SettingsDialog::createSoundTab() {
             [this](int val) { m_soundVolumeLabel->setText(QString("%1%").arg(val)); });
     grpLayout->addWidget(m_soundVolumeLabel, 2, 2);
 
-    layout->addWidget(collapsibleGroup(grp, w));
+    layout->addWidget(collapsibleGroup(grp, w, "Sounds for finished and failed generations and their volume.", VectorIcons::getPixmap(IconType::MediaVolume, 28, "#52c5ec")));
     layout->addStretch();
     return w;
 }
@@ -236,7 +232,7 @@ QWidget *SettingsDialog::createCloudTab() {
     infoLabel->setStyleSheet("color: #64748b; font-size: 11px;");
     grpLayout->addWidget(infoLabel);
 
-    layout->addWidget(collapsibleGroup(grp, w));
+    layout->addWidget(collapsibleGroup(grp, w, "Daily local project copies and cloud synchronization.", VectorIcons::getPixmap(IconType::ArchiveBox, 28, "#52c5ec")));
     layout->addStretch();
     return w;
 }
@@ -280,7 +276,7 @@ QWidget *SettingsDialog::createTrayTab() {
     connect(m_minimizeActionCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
             [this](int idx) { m_minimizeToTrayOnMinCheck->setChecked(idx == 1); });
 
-    layout->addWidget(collapsibleGroup(grp, w));
+    layout->addWidget(collapsibleGroup(grp, w, "What happens to the window when it is closed or minimized.", VectorIcons::getPixmap(IconType::FullscreenBox, 28, "#52c5ec")));
     layout->addStretch();
     return w;
 }
