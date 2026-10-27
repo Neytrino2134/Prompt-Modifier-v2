@@ -73,6 +73,8 @@ void SettingsDialog::setupUi() {
             auto *scroll = new QScrollArea;
             scroll->setFrameShape(QFrame::NoFrame);
             scroll->setWidgetResizable(true);
+            scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+            scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
             scroll->setWidget(page);
             page = scroll;
         }

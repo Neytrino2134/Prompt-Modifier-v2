@@ -218,7 +218,7 @@ QWidget* ShortcutRegistry::createEditor(QWidget* parent,bool readOnly){
     auto* page=new QWidget(parent);page->setProperty("shortcutEditor",true);page->setObjectName("shortcutSettings");auto* layout=new QVBoxLayout(page);
     auto* top=new QHBoxLayout;auto* search=new QLineEdit;search->setPlaceholderText("Поиск команды, категории или сочетания…");top->addWidget(search,1);
     auto* favorites=new QCheckBox("Quick Favorites");top->addWidget(favorites);layout->addLayout(top);
-    auto* scroll=new QScrollArea(page);scroll->setObjectName("shortcutSections");scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);
+    auto* scroll=new QScrollArea(page);scroll->setObjectName("shortcutSections");scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     auto* host=new QWidget;host->setStyleSheet("background:transparent;");auto* hostLayout=new QVBoxLayout(host);hostLayout->setContentsMargins(0,0,6,0);hostLayout->setSpacing(10);scroll->setWidget(host);layout->addWidget(scroll,1);
     auto expandedState=std::make_shared<QHash<QString,bool>>();
     auto groupOf=[](const ShortcutCommand& c)->QString{

@@ -182,6 +182,7 @@ QWidget *SettingsDialog::createAppearanceTab() {
     layout->addStretch();
     auto *scroll = new QScrollArea;
     scroll->setObjectName("appearanceSettingsScroll");
+    scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setWidget(w);
