@@ -35,6 +35,8 @@ private:
     void refreshApiState();
     void choose(Action action);
 
+    struct Decor { int kind; qreal u, v, size, phase; };
+    QList<Decor> m_decor;
     struct Pulse { int node; qint64 start; };
     QList<Pulse> m_pulses;
     Action m_action{Action::Dismissed};

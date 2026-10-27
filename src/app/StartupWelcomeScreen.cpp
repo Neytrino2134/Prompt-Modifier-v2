@@ -12,6 +12,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QRandomGenerator>
 #include <QSettings>
 #include <QShowEvent>
 #include <QVBoxLayout>
@@ -32,6 +33,12 @@ StartupWelcomeScreen::StartupWelcomeScreen(bool canResume, QWidget *parent)
         parent->installEventFilter(this);
     }
     setupUi(canResume);
+    // Fixed scatter of ambient shapes, only visible when the window is larger than the composed layout.
+    QRandomGenerator random(20260);
+    for (int i = 0; i < 46; ++i)
+        m_decor.append({i % 3, random.generateDouble(), random.generateDouble(),
+                        i % 3 == 2 ? 6 + random.generateDouble() * 9 : 70 + random.generateDouble() * 70,
+                        random.generateDouble() * 6.283});
     installEventFilter(this);
     m_clock.start();
     m_animation.setTimerType(Qt::PreciseTimer);
@@ -50,7 +57,10 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
     top->addWidget(edition);
     top->addStretch();
     auto *version = new QLabel("v0.1.0", this);
-    version->setStyleSheet("color:#70dff5;border:1px solid #176985;border-radius:6px;padding:5px 9px;");
+    version->setStyleSheet("color:#70dff5;background:#0a2233;border:0;border-radius:6px;padding:0 10px;");
+    version->setFixedHeight(28);
+    version->setAlignment(Qt::AlignCenter);
+    top->setSpacing(8);
     top->addWidget(version);
     auto *languageButton = new QPushButton(I18n::Controller::instance().language(), this);
     languageButton->setObjectName("welcomeLanguage");
@@ -58,7 +68,7 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
     languageButton->setToolTip("Toggle Language (RU / EN)");
     languageButton->setCursor(Qt::PointingHandCursor);
     languageButton->setProperty("i18nKeepText", true);
-    languageButton->setStyleSheet("QPushButton{border:1px solid #176985;border-radius:6px;color:#70dff5;background:#0a2233;font-weight:700;}"
+    languageButton->setStyleSheet("QPushButton{border:0;border-radius:6px;color:#70dff5;background:#0a2233;font-weight:700;}"
                                   "QPushButton:hover{background:#176080;color:white;}");
     connect(languageButton, &QPushButton::clicked, this, [languageButton] {
         auto &controller = I18n::Controller::instance();
@@ -244,6 +254,59 @@ void StartupWelcomeScreen::paintEvent(QPaintEvent *) {
     for (int y = 18; y < height(); y += 24)
         for (int x = 18; x < width(); x += 24)
             p.drawPoint(x, y);
+
+    // Translucent windows, image tiles and sparkles drift gently in the space outside the central layout.
+    {
+        const QRectF keepOut(QRectF(0, 0, 1280, 780).translated((width() - 1280) / 2., (height() - 780) / 2.).adjusted(-20, -20, 20, 20));
+        const qreal seconds = m_clock.elapsed() / 1000.0;
+        for (const auto &d : m_decor) {
+            const qreal bob = std::sin(seconds * .6 + d.phase) * 5;
+            const QPointF at(d.u * width(), d.v * height() + bob);
+            if (d.kind == 2) {
+                if (keepOut.contains(at)) continue;
+                const qreal twinkle = .5 + .5 * std::sin(seconds * 1.4 + d.phase);
+                const qreal s = d.size * (.75 + .25 * twinkle);
+                QPainterPath star;
+                star.moveTo(at.x(), at.y() - s);
+                star.quadTo(at.x(), at.y(), at.x() + s, at.y());
+                star.quadTo(at.x(), at.y(), at.x(), at.y() + s);
+                star.quadTo(at.x(), at.y(), at.x() - s, at.y());
+                star.quadTo(at.x(), at.y(), at.x(), at.y() - s);
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(110, 225, 250, int(40 + 90 * twinkle)));
+                p.drawPath(star);
+                continue;
+            }
+            const QRectF box(at.x(), at.y(), d.size * (d.kind ? 1.0 : 1.5), d.size);
+            if (keepOut.intersects(box)) continue;
+            p.setPen(QPen(QColor(0, 190, 226, 46), 1));
+            p.setBrush(QColor(9, 30, 45, 70));
+            p.drawRoundedRect(box, 10, 10);
+            if (d.kind == 0) { // window: title bar with dots, content lines
+                p.drawLine(QPointF(box.left(), box.top() + 16), QPointF(box.right(), box.top() + 16));
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(0, 190, 226, 70));
+                for (int dot = 0; dot < 3; ++dot)
+                    p.drawEllipse(QPointF(box.left() + 11 + dot * 9, box.top() + 8), 2.2, 2.2);
+                p.setPen(QPen(QColor(59, 203, 230, 40), 1));
+                p.drawLine(QPointF(box.left() + 12, box.top() + 32), QPointF(box.right() - 18, box.top() + 32));
+                p.drawLine(QPointF(box.left() + 12, box.top() + 42), QPointF(box.right() - 40, box.top() + 42));
+            } else { // image tile: sun and mountains
+                const QRectF art = box.adjusted(10, 10, -10, -10);
+                QPainterPath hills;
+                hills.moveTo(art.left(), art.bottom());
+                hills.lineTo(art.left() + art.width() * .35, art.top() + art.height() * .45);
+                hills.lineTo(art.left() + art.width() * .55, art.top() + art.height() * .7);
+                hills.lineTo(art.left() + art.width() * .72, art.top() + art.height() * .38);
+                hills.lineTo(art.right(), art.bottom());
+                hills.closeSubpath();
+                p.setPen(QPen(QColor(59, 203, 230, 48), 1));
+                p.setBrush(QColor(0, 190, 226, 22));
+                p.drawPath(hills);
+                p.drawEllipse(QPointF(art.right() - art.width() * .2, art.top() + art.height() * .22), art.width() * .08, art.width() * .08);
+            }
+        }
+    }
 
     const auto nodes = backgroundNodes();
     const QRectF slogan=m_slogan?QRectF(m_slogan->geometry()).adjusted(0,10,0,-10):QRectF();
