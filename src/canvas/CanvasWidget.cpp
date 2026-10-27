@@ -273,7 +273,7 @@ void CanvasWidget::onRenderTick() {
                node&&node->getHoveredEditorControl()>=0&&(node->getKind()==Canvas::NodeKind::ImageInput||node->getKind()==Canvas::NodeKind::ImageEditor)){
                 setProperty("buttonMarqueeTickPending",true);
                 const auto nodeId=node->getId();
-                QTimer::singleShot(50,this,[this,nodeId]{
+                QTimer::singleShot(0,this,[this,nodeId]{
                     setProperty("buttonMarqueeTickPending",false);
                     if(m_imageRenderer)m_imageRenderer->getNodeUiRenderer().invalidateNode(nodeId);
                     update();
