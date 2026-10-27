@@ -24,7 +24,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createGeminiChatNode(EntityId id, float
 
 std::shared_ptr<NodeEntity> NodeFactory::createMediaViewerNode(EntityId id, float x, float y) {
     auto node =
-        std::make_shared<NodeEntity>(id, NodeKind::MediaViewer, "Media Viewer", Rect{x, y, 600.0f, 620.0f},
+        std::make_shared<NodeEntity>(id, NodeKind::MediaViewer, "Media Viewer", Rect{x, y, 640.0f, 730.0f},
                                      NodeEntity::getDefaultHeaderColor(NodeKind::MediaViewer));
     node->addInputPort("in_video", "Video", PortDataType::Video);node->addInputPort("in_audio", "Audio", PortDataType::Audio);
     node->addOutputPort("out_video", "Video", PortDataType::Video);node->addOutputPort("out_audio", "Audio", PortDataType::Audio);

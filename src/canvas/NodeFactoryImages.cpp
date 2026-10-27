@@ -42,7 +42,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageViewerNode(EntityId id, floa
         }
     }
 
-    auto node = std::make_shared<NodeEntity>(id, NodeKind::ImageViewer, title, Rect{x, y, 380.0f, 420.0f},
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::ImageViewer, title, Rect{x, y, 640.0f, 520.0f},
                                              NodeEntity::getDefaultHeaderColor(NodeKind::ImageViewer));
     node->addOutputPort("out_text","Text",PortDataType::Text);
     if (!imagePath.empty()) {
@@ -55,7 +55,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageViewerNode(EntityId id, floa
 
 std::shared_ptr<NodeEntity> NodeFactory::createImageOutputNode(EntityId id, float x, float y) {
     auto node =
-        std::make_shared<NodeEntity>(id, NodeKind::ImageOutput, "Image Output", Rect{x, y, 520.0f, 800.0f},
+        std::make_shared<NodeEntity>(id, NodeKind::ImageOutput, "Image Output", Rect{x, y, 640.0f, 960.0f},
                                      NodeEntity::getDefaultHeaderColor(NodeKind::ImageOutput));
     const auto model=Services::Models::normalize(QSettings("PromptModifier2","PromptModifierApp").value("models/default_image","gemini-nano-banana-2.1").toString());
     node->setModel(model.toStdString());
@@ -72,7 +72,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageOutputNode(EntityId id, floa
 
 std::shared_ptr<NodeEntity> NodeFactory::createImageEditorNode(EntityId id, float x, float y) {
     auto node = std::make_shared<NodeEntity>(id, NodeKind::ImageEditor, "AI Image Editor",
-                                             Rect{x, y, 1040.0f, 700.0f},
+                                             Rect{x, y, 1260.0f, 960.0f},
                                              NodeEntity::getDefaultHeaderColor(NodeKind::ImageEditor));
     const auto model=Services::Models::normalize(QSettings("PromptModifier2","PromptModifierApp").value("models/default_editor","gemini-nano-banana-2.1").toString());
     node->setModel(model.toStdString());

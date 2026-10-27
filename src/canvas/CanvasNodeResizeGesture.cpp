@@ -25,8 +25,24 @@ bool CanvasWidget::updateNodeResizeCropGesture(QMouseEvent *event, const Canvas:
                                     ? 720.0f
                                     : (node->getHeaderHeight() + 70.0f));
             if (node->getKind() == Canvas::NodeKind::ImageEditor) {
-                minW = 1040.0f;
-                minH = 700.0f;
+                minW = 1260.0f;
+                minH = 960.0f;
+            }
+            if (node->getKind() == Canvas::NodeKind::ImageOutput) {
+                minW = 640.0f;
+                minH = 960.0f;
+            }
+            if (node->getKind() == Canvas::NodeKind::TextInput) {
+                minW = 640.0f;
+                minH = 480.0f;
+            }
+            if (node->getKind() == Canvas::NodeKind::ImageViewer) {
+                minW = 640.0f;
+                minH = 520.0f;
+            }
+            if (node->getKind() == Canvas::NodeKind::MediaViewer) {
+                minW = 640.0f;
+                minH = 730.0f;
             }
             if (node->getKind() == Canvas::NodeKind::ImageInput) {
                 minW = 640.0f;
