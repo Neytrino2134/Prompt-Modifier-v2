@@ -9,23 +9,23 @@ QString VectorIcons::getSvgTemplate(IconType type) {
     QString body;
     switch (type) {
     case IconType::ModelTerra:
-        body=R"(<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 6.5c4 2 10 2 14 0M5 17.5c4-2 10-2 14 0"/>)";break;
+        body=R"(<circle cx="12" cy="12" r="9" fill="COLOR" fill-opacity=".16"/><ellipse cx="12" cy="12" rx="3.8" ry="9"/><path d="M3.2 9.5h17.6M3.2 14.5h17.6"/>)";break;
     case IconType::ModelSol:
-        body=R"(<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>)";break;
+        body=R"(<circle cx="12" cy="12" r="4.2" fill="COLOR" fill-opacity=".28"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>)";break;
     case IconType::ModelLuna:
-        body=R"(<path d="M16 3a9 9 0 1 0 5 13A8 8 0 0 1 16 3Z"/><path d="M18 4v4M16 6h4"/>)";break;
+        body=R"(<path d="M19.5 14.6A8.2 8.2 0 0 1 9.4 4.5a8.2 8.2 0 1 0 10.1 10.1Z" fill="COLOR" fill-opacity=".22"/><path d="M17.5 3.5v3M16 5h3"/>)";break;
     case IconType::ModelAstra:
-        body=R"(<path d="m12 2 2.8 6.8L22 12l-7.2 3.2L12 22l-2.8-6.8L2 12l7.2-3.2Z"/><circle cx="12" cy="12" r="2"/>)";break;
+        body=R"(<path d="M12 2.5 14.4 9.6 21.5 12l-7.1 2.4L12 21.5 9.6 14.4 2.5 12l7.1-2.4Z" fill="COLOR" fill-opacity=".22"/><circle cx="12" cy="12" r="1.6" fill="COLOR"/>)";break;
     case IconType::ModelGemini:
-        body=R"(<path d="M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10Z"/>)";break;
+        body=R"(<path d="M11 3c0 5-3 8.5-8 8.5 5 0 8 3.5 8 8.5 0-5 3-8.5 8-8.5-5 0-8-3.5-8-8.5Z" fill="COLOR" fill-opacity=".22"/><path d="M19 3v3M17.5 4.5h3" stroke-width="1.5"/>)";break;
     case IconType::ModelBanana:
-        body=R"(<path d="m17 3 3 1-1 3C19 19 8 24 3 16c7 3 13-3 14-10ZM17 6l2 1M6 17c5 1 10-3 12-8"/>)";break;
+        body=R"(<path d="M4 5.5c.4 8 5.4 13.5 14 13.5 1.4 0 2.6-.6 3-1.6-5.4-.2-8.6-3.2-9.6-8.4L9.6 4.2Z" fill="COLOR" fill-opacity=".22"/><path d="M4 5.5 3 3.5M9.6 4.2 8 3"/>)";break;
     case IconType::ModelFlare:
-        body=R"(<path d="M13 2c2 6-3 7-1 11 2-1 3-3 3-5 5 5 6 13-3 14-9-1-9-9-4-14-1 5 1 6 2 7-1-5 3-7 3-13Z"/>)";break;
+        body=R"(<path d="M12.5 2.5c.6 3.6-3.6 5-3.6 9 0 1.3.7 2.3 1.6 2.9-.2-1.7.5-3 1.7-4 .5 1.6 2.6 2.4 2.6 5 0 3-2 4.6-4.5 4.6-3.3 0-5.2-2.4-5.2-5.6 0-4.4 4.4-6.4 5.4-11.9Z" fill="COLOR" fill-opacity=".22"/><path d="M16 11.4c2.2 1.4 3.2 3.4 3.2 5.6"/>)";break;
     case IconType::ModelSunburst:
-        body=R"(<circle cx="12" cy="12" r="3"/><path d="m12 2 1 5M19 5l-4 4M22 12l-5 1M19 19l-4-4M12 22l-1-5M5 19l4-4M2 12l5-1M5 5l4 4"/>)";break;
+        body=R"(<circle cx="12" cy="12" r="3.4" fill="COLOR" fill-opacity=".28"/><path d="M12 2.5v4.2M12 17.3v4.2M2.5 12h4.2M17.3 12h4.2M5.3 5.3l3 3M15.7 15.7l3 3M5.3 18.7l3-3M15.7 8.3l3-3"/><circle cx="12" cy="12" r="8.2" stroke-opacity=".35" stroke-dasharray="1.2 3.2"/>)";break;
     case IconType::ModelSpeech:
-        body=R"(<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/>)";break;
+        body=R"(<rect x="8.6" y="2.8" width="6.8" height="12" rx="3.4" fill="COLOR" fill-opacity=".22"/><path d="M5 11.2a7 7 0 0 0 14 0M12 18.2v3M8.6 21.2h6.8"/><path d="M21 8.5v3M3 8.5v3" stroke-opacity=".55"/>)";break;
     case IconType::MediaPlay:body=R"(<path fill="COLOR" stroke="none" d="M7 3l15 9L7 21z"/>)";break;
     case IconType::MediaPause:body=R"(<rect x="5" y="3" width="5" height="18" rx="1" fill="COLOR" stroke="none"/><rect x="14" y="3" width="5" height="18" rx="1" fill="COLOR" stroke="none"/>)";break;
     case IconType::MediaStop:body=R"(<rect x="4" y="4" width="16" height="16" rx="2" fill="COLOR" stroke="none"/>)";break;
