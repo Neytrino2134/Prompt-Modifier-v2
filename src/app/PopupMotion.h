@@ -52,16 +52,13 @@ public:
         dragHandle(menu,title);
     }
     static void closingMenu(QMenu* menu) {install(menu)->fadeOut();}
-    static void paintedMenu(QMenu* menu) {install(menu)->captureFrame();}
+    static void paintedMenu(QMenu*) {}
 protected:
     bool eventFilter(QObject* watched,QEvent* event)override {
         if(watched==surface) {
             if(event->type()==QEvent::Show) {
                 shown=true;dragging=false;snapshot=QPixmap();if(ghost)ghost->close();
-                fade.stop();surface->setWindowOpacity(0.);
-                fade.setDuration(120);fade.setStartValue(0.);fade.setEndValue(1.);fade.start();
-            } else if(event->type()==QEvent::Paint && !capturing && !capturePending) {
-                captureFrame();
+                fade.stop();surface->setWindowOpacity(1.); // popups appear at once, without a fade
             } else if(event->type()==QEvent::Hide) {
                 if(!qobject_cast<QMenu*>(surface))fadeOut();
                 dragging=false;fade.stop();
@@ -91,9 +88,7 @@ private:
     }
     void fadeOut() {
         if(!shown||QCoreApplication::closingDown())return;
-        shown=false;fade.stop();if(ghost)ghost->close();
-        // Never grab a hidden popup: QWidget::grab can temporarily show it again.
-        if(surface->windowOpacity()>.01 && !snapshot.isNull())ghost=new PopupFadeFrame(surface,snapshot);
+        shown=false;fade.stop();if(ghost)ghost->close(); // popups vanish at once, without a ghost fade
     }
     QWidget* surface;
     QPropertyAnimation fade;
