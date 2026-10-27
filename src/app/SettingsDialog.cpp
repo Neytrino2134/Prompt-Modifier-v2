@@ -68,7 +68,24 @@ void SettingsDialog::setupUi() {
     mainLayout->addWidget(new DialogTitleBar(this));
 
     m_tabWidget = new QTabWidget(this);
-    const auto addPage = [this](QWidget *page, const QString &title) {
+    const auto pageHeader = [](QWidget *parent, const QString &title, const QString &subtitle) {
+        auto *box = new QWidget(parent);
+        auto *boxLayout = new QVBoxLayout(box);
+        boxLayout->setContentsMargins(0, 0, 0, 4);
+        boxLayout->setSpacing(4);
+        auto *heading = new QLabel(title, box);
+        heading->setStyleSheet("font-size:24px;font-weight:600;color:#e2ecfa;");
+        auto *detail = new QLabel(subtitle, box);
+        detail->setWordWrap(true);
+        detail->setStyleSheet("color:#90abc7;font-size:12px;");
+        boxLayout->addWidget(heading);
+        boxLayout->addWidget(detail);
+        return box;
+    };
+    const auto addPage = [this, pageHeader](QWidget *page, const QString &title, const QString &subtitle = {}) {
+        if (!subtitle.isEmpty())
+            if (auto *pageLayout = qobject_cast<QVBoxLayout *>(page->layout()))
+                pageLayout->insertWidget(0, pageHeader(page, title.mid(title.indexOf(' ') + 1), subtitle));
         if (!qobject_cast<QScrollArea *>(page)) {
             auto *scroll = new QScrollArea;
             scroll->setFrameShape(QFrame::NoFrame);
