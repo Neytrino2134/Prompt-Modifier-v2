@@ -212,7 +212,14 @@ void MainWindow::onTabSwitched(const QString &tid) {
 
 void MainWindow::onTabAdded() {
     QString tid = "tab_" + QUuid::createUuid().toString(QUuid::WithoutBraces);
-    QString tname = QString("Canvas %1").arg(m_tabCounter++);
+    QString tname;
+    for (int n = 1;; ++n) {
+        tname = QString("Canvas %1").arg(n, 2, 10, QChar('0'));
+        const bool used = std::any_of(m_tabStates.begin(), m_tabStates.end(),
+                                      [&](const auto &entry) { return entry.second.name == tname; });
+        if (!used)
+            break;
+    }
 
     Canvas::CanvasScene empty;Canvas::CanvasCamera camera;
     m_tabStates[tid] = TabState{tid, tname, "", Serialization::SceneSerializer::serializeToByteArray(empty,camera), false};
