@@ -2,6 +2,9 @@
 #include "SpeechModelChoices.h"
 #include "ShortcutRegistry.h"
 #include <QTimer>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QWheelEvent>
 #include "CursorStyle.h"
 #include "NotificationPreferences.h"
 #include <QSignalBlocker>
@@ -331,8 +334,29 @@ void SettingsDialog::connectLiveSettings() {
         if(combo->objectName()!="fontFamilyStyles")connect(combo, &QComboBox::currentIndexChanged, this, scheduleSave);
     for (auto *check : findChildren<QCheckBox *>())
         connect(check, &QCheckBox::toggled, this, scheduleSave);
-    for (auto *slider : findChildren<QSlider *>())
+    // Wheel scrolls the page past a slider; Ctrl+wheel moves it.
+    struct WheelGuard final : QObject {
+        using QObject::QObject;
+        bool eventFilter(QObject *object, QEvent *event) override {
+            if (event->type() != QEvent::Wheel)
+                return false;
+            auto *wheel = static_cast<QWheelEvent *>(event);
+            if (wheel->modifiers() & Qt::ControlModifier)
+                return false;
+            auto *slider = qobject_cast<QWidget *>(object);
+            for (auto *parent = slider ? slider->parentWidget() : nullptr; parent; parent = parent->parentWidget())
+                if (auto *area = qobject_cast<QScrollArea *>(parent)) {
+                    QApplication::sendEvent(area->verticalScrollBar(), event);
+                    break;
+                }
+            return true;
+        }
+    };
+    auto *wheelGuard = new WheelGuard(this);
+    for (auto *slider : findChildren<QSlider *>()) {
+        slider->installEventFilter(wheelGuard);
         connect(slider, &QSlider::valueChanged, this, scheduleSave);
+    }
     for (auto *edit : {m_geminiKeyEdit, m_openaiKeyEdit, m_tripoKeyEdit})
         connect(edit, &QLineEdit::textChanged, this, scheduleSave);
     setProperty("pendingSaveTimer", QVariant::fromValue<QObject *>(saveTimer));
