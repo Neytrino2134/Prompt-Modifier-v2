@@ -1,5 +1,5 @@
 #include "ApiKeysWindow.h"
-#include "CollapsibleSection.h"
+#include <QFrame>
 #include "DialogChrome.h"
 #include "UiDesign.h"
 #include "VectorIcons.h"
@@ -13,9 +13,9 @@ ApiKeysWindow::ApiKeysWindow(QWidget* parent) : QDialog(parent) {
     setWindowTitle("API Keys & Authentication");
     setWindowFlags(Qt::FramelessWindowHint | Qt::Dialog);
     setAttribute(Qt::WA_StyledBackground, true);
-    setMinimumWidth(640);
+    setFixedWidth(680);
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(14, 12, 14, 14);
+    layout->setContentsMargins(18, 14, 18, 18);
     layout->setSpacing(12);
     layout->setSizeConstraint(QLayout::SetFixedSize); // window hugs its content
     layout->addWidget(new DialogTitleBar(this));
@@ -28,14 +28,15 @@ ApiKeysWindow::ApiKeysWindow(QWidget* parent) : QDialog(parent) {
     layout->addWidget(heading);
     layout->addWidget(detail);
 
-    auto* group = new QGroupBox("AI Engine Keys & Authentication", this);
-    auto* groupLayout = new QVBoxLayout(group);
-    groupLayout->setSpacing(18);
-    m_fields = ApiKeyFields::build(group, groupLayout);
-    layout->addWidget(collapsibleGroup(group, this,
-        "Keys for AI providers and 3D generation. Stored securely in system settings.",
-        VectorIcons::getPixmap(IconType::SparkleLogo, 28, "#52c5ec")));
-
+    auto* panel = new QFrame(this);
+    panel->setObjectName("apiKeysPanel");
+    panel->setAttribute(Qt::WA_StyledBackground);
+    panel->setStyleSheet("QFrame#apiKeysPanel {background:#101b2a;border:1px solid #2a4057;border-radius:12px;}");
+    auto* panelLayout = new QVBoxLayout(panel);
+    panelLayout->setContentsMargins(22, 20, 22, 22);
+    panelLayout->setSpacing(18);
+    m_fields = ApiKeyFields::build(panel, panelLayout);
+    layout->addWidget(panel);
     auto* buttons = new QHBoxLayout;
     buttons->addStretch();
     auto* close = new QPushButton("Close", this);
