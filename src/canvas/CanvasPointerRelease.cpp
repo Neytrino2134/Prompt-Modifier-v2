@@ -149,10 +149,12 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
 
     if (m_isPanning) {
         m_isPanning = false;
-        if (m_isSpacePanning) {
+        if (m_isSpacePanning || m_currentTool == CanvasTool::Edit) {
             setCursor(Qt::OpenHandCursor);
         } else {
-            setActiveTool(m_currentTool);
+            const auto tool = m_currentTool;
+            m_currentTool = CanvasTool::Edit;
+            setActiveTool(tool);
         }
     }
 
