@@ -374,14 +374,30 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
             if(event->type()==QEvent::MouseMove&&property("headerDragPending").toBool()&&(mouse->buttons()&Qt::LeftButton)){
                 if((mouse->globalPosition().toPoint()-property("headerDragStart").toPoint()).manhattanLength()>=QApplication::startDragDistance()){
                     setProperty("headerDragPending",false);
+                    const auto cursor=mouse->globalPosition().toPoint();
+                    const auto press=property("headerDragStart").toPoint();
                     if(isMaximized()||isFullScreen()) {
-                        const auto cursor=mouse->globalPosition().toPoint();
-                        const double fraction=double(cursor.x()-x())/std::max(1,width());
-                        const int titleOffset=std::clamp(cursor.y()-y(),0,m_appHeader->height());
+                        // Restore under the cursor, keeping the grabbed spot's relative x and its depth in
+                        // the header. Right after showNormal() Qt still reports the maximized size, so the
+                        // restored size comes from normalGeometry(), read before the state change.
+                        const QRect maximized=frameGeometry();
+                        const double fraction=std::clamp(double(press.x()-maximized.x())/std::max(1,maximized.width()),0.0,1.0);
+                        const int titleOffset=std::clamp(press.y()-maximized.y(),0,m_appHeader->height());
+                        const QSize normal=normalGeometry().isValid()?normalGeometry().size():QSize(1400,900);
                         showNormal();
-                        move(cursor.x()-int(width()*fraction),cursor.y()-titleOffset);
+                        setGeometry(QRect(QPoint(cursor.x()-qRound(normal.width()*fraction),cursor.y()-titleOffset),normal));
+                    } else {
+                        // The move loop follows the cursor from here on; catch up the drag threshold first.
+                        move(pos()+(cursor-press));
                     }
+#ifdef _WIN32
+                    // Enter the move loop synchronously: startSystemMove() posts it, so a quick drag
+                    // can end before it starts and the first pixels of every drag are lost.
+                    ReleaseCapture();
+                    SendMessageW(reinterpret_cast<HWND>(winId()),WM_SYSCOMMAND,SC_MOVE|HTCAPTION,0);
+#else
                     if(windowHandle())windowHandle()->startSystemMove();
+#endif
                 }
                 mouse->accept();return true;
             }
