@@ -2,6 +2,7 @@
 #include "app/ThemePalette.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
+#include "NodeButtonText.h"
 #include "canvas/ImageInputLayout.h"
 #include "rendering/ToggleAnimationManager.h"
 #include <QPainterPath>
@@ -37,7 +38,7 @@ struct ImageInputPaintContext {
         p.drawRoundedRect(rect, 6.0, 6.0);
         p.setPen(enabled ? (checked ? UI::Theme::color(255, 255, 255) : UI::Theme::color(222, 238, 255)) : UI::Theme::color(78, 94, 113));
         p.setFont(makeNodeFont(8.0f * layout.scale, QFont::DemiBold));
-        p.drawText(rect.adjusted(2, 0, -2, 0), Qt::AlignCenter, UI::I18n::text(text));
+        drawButtonText(p, rect.adjusted(6, 0, -6, 0), UI::I18n::text(text), hover);
     }
 };
 void paintImageInputModes(const ImageInputPaintContext &state);

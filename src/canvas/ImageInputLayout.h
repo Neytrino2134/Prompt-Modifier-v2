@@ -300,8 +300,8 @@ struct ImageInputLayout {
         const auto r = result ? resultPanel() : sourcePanel();
         return {r.right() - 22, next ? r.bottom() - 24 : r.y() + 62, 16, 16};
     }
-    QRectF sourceArrow(bool next) const { return scrollArrow(false, next); }
-    QRectF resultArrow(bool next) const { return scrollArrow(true, next); }
+    QRectF sourceArrow(bool) const { return {}; }
+    QRectF resultArrow(bool) const { return {}; }
     QRectF scrollTrack(bool result) const {
         const auto a = scrollArrow(result, false), b = scrollArrow(result, true);
         return {a.x() + 4, a.bottom() + 4, 8, std::max(1., b.top() - a.bottom() - 8)};

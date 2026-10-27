@@ -267,6 +267,19 @@ void CanvasWidget::onRenderTick() {
                 QTimer::singleShot(50,this,[this]{setProperty("editorLoadingTickPending",false);update();});break;
             }
     }
+    if(active&&!property("buttonMarqueeTickPending").toBool()){
+        for(const auto& [id,entity]:m_scene.getAllEntities())
+            if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
+               node&&node->getHoveredEditorControl()>=0&&(node->getKind()==Canvas::NodeKind::ImageInput||node->getKind()==Canvas::NodeKind::ImageEditor)){
+                setProperty("buttonMarqueeTickPending",true);
+                const auto nodeId=node->getId();
+                QTimer::singleShot(50,this,[this,nodeId]{
+                    setProperty("buttonMarqueeTickPending",false);
+                    if(m_imageRenderer)m_imageRenderer->getNodeUiRenderer().invalidateNode(nodeId);
+                    update();
+                });break;
+            }
+    }
     if (!active) m_presentedFrames.reset(m_frameTimer.nsecsElapsed());
 
     // 3. Render Direct3D frame

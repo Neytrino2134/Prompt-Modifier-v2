@@ -4,6 +4,7 @@
 #include "canvas/ImageEditorLayout.h"
 #include "services/ModelCatalog.h"
 #include "NodePaintPrimitives.h"
+#include "NodeButtonText.h"
 #include "rendering/ToggleAnimationManager.h"
 #include "canvas/EditorCanvasPaging.h"
 #include "services/PreviewImageCache.h"
@@ -44,7 +45,7 @@ struct ImageEditorPaintContext {
         p.drawRoundedRect(rect, 7, 7);
         p.setPen(enabled ? QColor(checked ? 230 : 195, checked ? 248 : 216, 255) : UI::Theme::color(78, 94, 113));
         p.setFont(QFont("Segoe UI", 9, QFont::DemiBold));
-        p.drawText(rect.adjusted(5, 0, -5, 0), Qt::AlignCenter, UI::I18n::text(label));
+        drawButtonText(p, rect.adjusted(7, 0, -7, 0), UI::I18n::text(label), hover);
     }
 
     void toggle(QRectF rect, QString title, QString subtitle, int id, bool on) const {
