@@ -68,25 +68,30 @@ void SettingsDialog::setupUi() {
     mainLayout->addWidget(new DialogTitleBar(this));
 
     m_tabWidget = new QTabWidget(this);
-    const auto pageHeader = [](QWidget *parent, const QString &title, const QString &subtitle) {
-        auto *box = new QWidget(parent);
-        auto *boxLayout = new QVBoxLayout(box);
-        boxLayout->setContentsMargins(0, 0, 0, 4);
-        boxLayout->setSpacing(4);
-        auto *heading = new QLabel(title, box);
-        heading->setStyleSheet("font-size:24px;font-weight:600;color:#e2ecfa;");
-        auto *detail = new QLabel(subtitle, box);
+    // The header is a fixed panel above each scroll area, aligned identically on every tab.
+    const auto addPage = [this](QWidget *page, const QString &title, const QString &subtitle) {
+        auto *container = new QWidget;
+        auto *containerLayout = new QVBoxLayout(container);
+        containerLayout->setContentsMargins(0, 0, 0, 0);
+        containerLayout->setSpacing(0);
+        auto *header = new QWidget(container);
+        header->setObjectName("settingsPageHeader");
+        header->setAttribute(Qt::WA_StyledBackground);
+        header->setStyleSheet("QWidget#settingsPageHeader {background:transparent;border-bottom:1px solid #1d3047;}");
+        auto *headerLayout = new QVBoxLayout(header);
+        headerLayout->setContentsMargins(16, 14, 16, 12);
+        headerLayout->setSpacing(4);
+        auto *heading = new QLabel(title.mid(title.indexOf(' ') + 1), header);
+        heading->setStyleSheet("font-size:24px;font-weight:600;color:#e2ecfa;border:none;");
+        auto *detail = new QLabel(subtitle, header);
         detail->setWordWrap(true);
-        detail->setStyleSheet("color:#90abc7;font-size:12px;");
-        boxLayout->addWidget(heading);
-        boxLayout->addWidget(detail);
-        return box;
-    };
-    const auto addPage = [this, pageHeader](QWidget *page, const QString &title, const QString &subtitle = {}) {
-        if (!subtitle.isEmpty())
-            if (auto *pageLayout = qobject_cast<QVBoxLayout *>(page->layout()))
-                pageLayout->insertWidget(0, pageHeader(page, title.mid(title.indexOf(' ') + 1), subtitle));
-        if (!qobject_cast<QScrollArea *>(page)) {
+        detail->setStyleSheet("color:#90abc7;font-size:12px;border:none;");
+        headerLayout->addWidget(heading);
+        headerLayout->addWidget(detail);
+        containerLayout->addWidget(header);
+        if (page->layout())
+            page->layout()->setContentsMargins(16, 12, page->property("noScroll").toBool() ? 16 : 6, page->property("noScroll").toBool() ? 12 : 16);
+        if (!qobject_cast<QScrollArea *>(page) && !page->property("noScroll").toBool()) {
             auto *scroll = new QScrollArea;
             scroll->setFrameShape(QFrame::NoFrame);
             scroll->setWidgetResizable(true);
@@ -95,22 +100,24 @@ void SettingsDialog::setupUi() {
             scroll->setWidget(page);
             page = scroll;
         }
-        m_tabWidget->addTab(page, title);
+        containerLayout->addWidget(page, 1);
+        m_tabWidget->addTab(container, title);
+        return container;
     };
     addPage(createApiTab(), "🔑 API Keys", "Keys for AI providers and 3D generation. Stored in system settings.");
-    addPage(createAppearanceTab(), "🎨 Appearance");
+    addPage(createAppearanceTab(), "🎨 Appearance", "Themes, panel rendering, cursors, node controls and typography. Changes apply immediately.");
     addPage(createAutosaveTab(), "💾 Autosave & Storage", "Session autosave interval and default folders for generated files.");
     addPage(createModelsTab(), "🧠 Models & AI", "Default models and generation parameters for each task.");
     addPage(createSoundTab(), "🔊 Sound", "Sound notifications for finished and failed generations.");
     addPage(createCloudTab(), "☁️ Cloud & Backup", "Local project backups and cloud synchronization.");
     addPage(createTrayTab(), "🗔 Tray & Window", "System tray behavior when closing or minimizing the window.");
     auto *shortcuts = new QWidget(this);
+    shortcuts->setProperty("noScroll", true);
     auto *shortcutsLayout = new QVBoxLayout(shortcuts);
-    shortcutsLayout->setContentsMargins(12, 12, 12, 0);
-    shortcutsLayout->addWidget(pageHeader(shortcuts, "Горячие клавиши", "Команды по темам: назначайте основное и дополнительные сочетания, добавляйте в избранное."));
-    m_tabWidget->addTab(shortcuts, "Горячие клавиши");
+    shortcutsLayout->setContentsMargins(16, 12, 16, 12);
+    addPage(shortcuts, "Горячие клавиши", "Команды по темам: назначайте основное и дополнительные сочетания, добавляйте в избранное.");
     connect(m_tabWidget, &QTabWidget::currentChanged, shortcuts, [shortcuts, shortcutsLayout](int index) {
-        if (index == 7 && shortcutsLayout->count() == 1)
+        if (index == 7 && shortcutsLayout->count() == 0)
             shortcutsLayout->addWidget(ShortcutRegistry::instance().createEditor(shortcuts));
     });
     for (auto *source :

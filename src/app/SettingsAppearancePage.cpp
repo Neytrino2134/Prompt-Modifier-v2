@@ -39,16 +39,8 @@ QWidget *SettingsDialog::createAppearanceTab() {
     auto *w = new QWidget;
     w->setObjectName("appearanceSettingsPage");
     auto *layout = new QVBoxLayout(w);
-    layout->setContentsMargins(12, 12, 12, 12);
+    layout->setContentsMargins(16, 12, 6, 16);
     layout->setSpacing(12);
-    auto *title = new QLabel("Appearance", w);
-    title->setStyleSheet("font-size:24px;font-weight:600;color:#e2ecfa;");
-    layout->addWidget(title);
-    auto *subtitle = new QLabel(
-        "Themes, panel rendering, cursors, node controls and typography. Changes apply immediately.", w);
-    subtitle->setWordWrap(true);
-    subtitle->setStyleSheet("color:#90abc7;font-size:12px;");
-    layout->addWidget(subtitle);
     const auto combo = [w](const QString &name, const QStringList &values) {
         auto *c = new QComboBox(w);
         c->setObjectName(name);
