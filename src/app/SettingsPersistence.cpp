@@ -1,6 +1,7 @@
 #include "services/ModelCatalog.h"
 #include "SpeechModelChoices.h"
 #include "ShortcutRegistry.h"
+#include <QTimer>
 #include "CursorStyle.h"
 #include "NotificationPreferences.h"
 #include <QSignalBlocker>
@@ -173,6 +174,8 @@ void SettingsDialog::loadSettings() {
 void SettingsDialog::saveSettings() {
     if (m_applying)
         return;
+    if (auto *pending = qobject_cast<QTimer *>(property("pendingSaveTimer").value<QObject *>()))
+        pending->stop();
     m_applying = true;
     QSettings settings("PromptModifier2", "PromptModifierApp");
     const bool notificationChanged =
@@ -274,8 +277,10 @@ void SettingsDialog::saveSettings() {
     store("interface/node_field_font_size",fieldSizes.value(m_nodeFieldFontSizeCombo->currentIndex(),9.5));
     store("interface/adaptive_node_field_font",m_adaptiveNodeFieldFontCheck->isChecked());
     store("interface/adaptive_node_title_font",m_adaptiveNodeTitleFontCheck->isChecked());
-    Canvas::NodePresentation::load();
-    for(auto* widget:QApplication::allWidgets())if(auto* canvas=qobject_cast<CanvasWidget*>(widget)){canvas->setWireStyle(m_wireStyleCombo->currentIndex());canvas->refreshAllNodes();}
+    if(appearanceChanged) {
+        Canvas::NodePresentation::load();
+        for(auto* widget:QApplication::allWidgets())if(auto* canvas=qobject_cast<CanvasWidget*>(widget)){canvas->setWireStyle(m_wireStyleCombo->currentIndex());canvas->refreshAllNodes();}
+    }
     QString chosenFamily = m_fontFamilyCombo->currentText();
     float chosenSize = 10.0f;
     int sIdx = m_fontSizeCombo->currentIndex();
@@ -316,14 +321,21 @@ void SettingsDialog::saveSettings() {
 }
 
 void SettingsDialog::connectLiveSettings() {
+    // Coalesce bursts (slider drags, typing) into one save; each save restyles and refreshes every node.
+    auto *saveTimer = new QTimer(this);
+    saveTimer->setSingleShot(true);
+    saveTimer->setInterval(150);
+    connect(saveTimer, &QTimer::timeout, this, [this] { saveSettings(); });
+    const auto scheduleSave = [saveTimer] { saveTimer->start(); };
     for (auto *combo : findChildren<QComboBox *>())
-        if(combo->objectName()!="fontFamilyStyles")connect(combo, &QComboBox::currentIndexChanged, this, [this] { saveSettings(); });
+        if(combo->objectName()!="fontFamilyStyles")connect(combo, &QComboBox::currentIndexChanged, this, scheduleSave);
     for (auto *check : findChildren<QCheckBox *>())
-        connect(check, &QCheckBox::toggled, this, [this] { saveSettings(); });
+        connect(check, &QCheckBox::toggled, this, scheduleSave);
     for (auto *slider : findChildren<QSlider *>())
-        connect(slider, &QSlider::valueChanged, this, [this] { saveSettings(); });
+        connect(slider, &QSlider::valueChanged, this, scheduleSave);
     for (auto *edit : {m_geminiKeyEdit, m_openaiKeyEdit, m_tripoKeyEdit})
-        connect(edit, &QLineEdit::textChanged, this, [this] { saveSettings(); });
+        connect(edit, &QLineEdit::textChanged, this, scheduleSave);
+    setProperty("pendingSaveTimer", QVariant::fromValue<QObject *>(saveTimer));
     connect(m_downloadPathEdit, &QLineEdit::editingFinished, this, [this] {
         QString error;
         if (Services::StoragePaths::prepareRoot(m_downloadPathEdit->text().trimmed(), &error)) {
