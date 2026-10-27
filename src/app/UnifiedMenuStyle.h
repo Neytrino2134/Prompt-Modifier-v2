@@ -21,6 +21,7 @@ public:
     void setSurfaceProvider(std::function<void(QMenu*)> provider) { m_provider = std::move(provider); }
     void setBackdropRefresh(std::function<void(QMenu*)> refresh) { m_refresh = std::move(refresh); }
     static constexpr float radius = 10.0f;
+    static constexpr int iconInset = 14, iconSize = 16, iconGap = 14;
     static void paint(QMenu* menu, const QImage& backdrop = {}) {
         QPainter painter(menu);
         painter.setCompositionMode(QPainter::CompositionMode_Source);
@@ -80,7 +81,8 @@ public:
                 badge=option.text.section('\t',1).remove('[').remove(']');
                 option.text=option.text.section('\t',0,0);
             }
-            option.icon = action->icon();
+            const QIcon menuIcon = action->icon();
+            option.icon = QIcon(); // drawn below with equal spacing on both sides
             option.maxIconWidth = 18;
             option.reservedShortcutWidth = shortcutWidth;
             option.menuHasCheckableItems = checkable;
@@ -92,6 +94,10 @@ public:
             option.state.setFlag(QStyle::State_Enabled,action->isEnabled());
             option.state.setFlag(QStyle::State_Selected,menu->activeAction()==action);
             menu->style()->drawControl(QStyle::CE_MenuItem,&option,&painter,menu);
+            if(!menuIcon.isNull()&&!action->isSeparator()){
+                const auto mode=option.state.testFlag(QStyle::State_Selected)&&action->isEnabled()?QIcon::Active:action->isEnabled()?QIcon::Normal:QIcon::Disabled;
+                menuIcon.paint(&painter,QRect(option.rect.left()+iconInset,option.rect.center().y()-iconSize/2,iconSize,iconSize),Qt::AlignCenter,mode);
+            }
             if(!badge.isEmpty()){
                 painter.save();painter.setRenderHint(QPainter::Antialiasing);
                 const int width=option.fontMetrics.horizontalAdvance(badge)+14;
@@ -118,12 +124,15 @@ protected:
                 menu->setAttribute(Qt::WA_TranslucentBackground);
                 menu->setAttribute(Qt::WA_OpaquePaintEvent,false);
                 menu->setAutoFillBackground(false);
+                bool hasIcons=false;
+                for(auto* action:menu->actions())hasIcons|=!action->icon().isNull();
+                const int leftPadding=hasIcons?iconInset+iconSize+iconGap:14;
                 menu->setStyleSheet(QStringLiteral(
                     "QMenu { background: transparent; border: none; padding: 6px; color: #dce8f8; font-size: 12px; }"
-                    "QMenu::item { padding: 7px 56px 7px 12px; margin: 1px 0; border: none; border-radius: 5px; background: transparent; }"
+                    "QMenu::item { padding: 7px 56px 7px %1px; margin: 1px 0; border: none; border-radius: 5px; background: transparent; }"
                     "QMenu::item:selected { background: #007dbd; color: #ffffff; }"
                     "QMenu::item:disabled { color: #708298; }"
-                    "QMenu::separator { height: 1px; background: rgba(125,155,192,40); margin: 4px 8px; }"));
+                    "QMenu::separator { height: 1px; background: rgba(125,155,192,40); margin: 4px 8px; }").arg(leftPadding));
                 menu->setProperty("unifiedMenuSheet",menu->styleSheet());
             }
             const auto sheet = menu->property("unifiedMenuSheet").toString();

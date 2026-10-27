@@ -502,13 +502,17 @@ void AppHeader::createRow3Toolbar() {
             headerIcon(m_isToolbarCollapsed ? IconType::ChevronRight : IconType::ChevronLeft, 24,
                              "#94a3b8", "#ffffff", "#ffffff"));
         m_homeBtn->setVisible(!m_isToolbarCollapsed);
-        if (auto *menuButton = m_row3Widget->findChild<QPushButton *>("mainMenuBtn"))
-            menuButton->setVisible(!m_isToolbarCollapsed);
         m_resetCanvasBtn->setVisible(!m_isToolbarCollapsed);
         m_clearCanvasBtn->setVisible(!m_isToolbarCollapsed);
         m_undoBtn->setVisible(!m_isToolbarCollapsed);
         m_redoBtn->setVisible(!m_isToolbarCollapsed);
     });
+    auto *mainMenuBtn = new QPushButton(m_row3Widget);
+    mainMenuBtn->setObjectName("mainMenuBtn");
+    mainMenuBtn->setFixedSize(40, 40);
+    mainMenuBtn->setIcon(headerIcon(IconType::MenuBurger, 24, "#94a3b8", "#ffffff", "#00d2ff"));
+    mainMenuBtn->setToolTip("Main Menu");
+    layout->addWidget(mainMenuBtn);
     layout->addWidget(m_collapseToolbarBtn);
 
     m_homeBtn = new QPushButton(m_row3Widget);
@@ -517,13 +521,6 @@ void AppHeader::createRow3Toolbar() {
     m_homeBtn->setToolTip("Home / Welcome Screen");
     connect(m_homeBtn, &QPushButton::clicked, this, &AppHeader::homeRequested);
     layout->addWidget(m_homeBtn);
-
-    auto *mainMenuBtn = new QPushButton(m_row3Widget);
-    mainMenuBtn->setObjectName("mainMenuBtn");
-    mainMenuBtn->setFixedSize(40, 40);
-    mainMenuBtn->setIcon(headerIcon(IconType::MenuBurger, 24, "#94a3b8", "#ffffff", "#00d2ff"));
-    mainMenuBtn->setToolTip("Main Menu");
-    layout->addWidget(mainMenuBtn);
 
     m_resetCanvasBtn = new QPushButton(m_row3Widget);
     m_resetCanvasBtn->setFixedSize(40, 40);
