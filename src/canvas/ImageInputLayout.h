@@ -118,7 +118,7 @@ struct ImageInputLayout {
                                          : mode == 0 ? assetSetH + 8 : 170 + 44 + assetSetH + 8;
         minLowerSectionHeight = actionRowH + 8 + sourceTopOffset + 120;
         maxLowerSectionHeight = std::max(
-            minLowerSectionHeight, nodeH - 16 - dropZoneY - 80);
+            minLowerSectionHeight, nodeH - 16 - dropZoneY - 10 - 160);
         const auto savedLowerHeight =
             std::strtof(node.getProperty("input_lower_height", "0").c_str(), nullptr);
         lowerSectionHeight = std::clamp(
@@ -232,7 +232,7 @@ struct ImageInputLayout {
     }
     QRectF outputIncludeToggle() const {
         const auto r = resultPanel();
-        const auto available = r.width() - 34;
+        const auto available = r.width() - 16 - 60;
         const auto width = mode == 4 ? (available - 6) / 2 : available;
         return {r.x() + 8, r.y() + 28, width, 26};
     }
@@ -242,13 +242,15 @@ struct ImageInputLayout {
     }
     QRectF sourceAction(int i) const {
         const auto r = sourcePanel();
-        const auto w = (r.width() - 16 - 16) / 5;
+        const auto w = (r.width() - 16 - 6 * 4) / 7;
         return {r.x() + 8 + i * (w + 4), r.y() + 28, w, 26};
     }
     QRectF addTile() const {return sourceThumb(sourceCount-sourceOffset);}
     QRectF previewSizeButton(bool output,bool plus)const {
         const auto r=output?resultPanel():sourcePanel();
-        return {r.right()-(plus?28:54),r.y()+2,24,22};
+        if(output)return {r.right()-8-(plus?26:56),r.y()+28,26,26};
+        const auto slot=sourceAction(plus?6:5);
+        return slot;
     }
     QRectF sourceClose(int visible) const {const auto r=sourceThumb(visible);return {r.right()-16,r.top()+2,14,14};}
     QRectF previewArrow(bool next) const {
