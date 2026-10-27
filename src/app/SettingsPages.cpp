@@ -64,6 +64,7 @@ QWidget *SettingsDialog::createApiTab() {
         detail->setWordWrap(true);
         detail->setStyleSheet("color:#90abc7;font-size:11px;");
         edit->setEchoMode(QLineEdit::Password);
+        edit->setStyleSheet("QLineEdit {lineedit-password-character:8226;font-size:11px;}");
         edit->setPlaceholderText(placeholder);
         block->addLayout(row);
         block->addWidget(detail);
