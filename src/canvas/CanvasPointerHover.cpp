@@ -469,6 +469,10 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 else if(control==86||control==87)caption=control==86?"Scroll input images":"Scroll output images";
                 else if(control==88)caption="Detach and embed images";
                   else if(control==89)caption="Paste image into current Input A / B";
+                else if(control>=94&&control<=97){
+                    const bool ru=UI::I18n::Controller::instance().language()=="RU";
+                    caption=ru?QString::fromUtf8(control%2?"Увеличить миниатюры":"Уменьшить миниатюры"):QString(control%2?"Increase thumbnail size":"Decrease thumbnail size");
+                }
                 else if(control>=1000)caption=control<2000?"Input image: select or drag":"Output frame: select or drag";
                 if(control==32||control==33) {
                     const bool ru=UI::I18n::Controller::instance().language()=="RU";
@@ -490,6 +494,13 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 const bool ru=UI::I18n::Controller::instance().language()=="RU";
                 StyledTooltip::showTooltip(ru?(next?"Следующее изображение (→)":"Предыдущее изображение (←)"):(next?"Next image (→)":"Previous image (←)"),
                     globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::Top);
+            }
+            if(control>=Canvas::ImageInputLayout::InputPreviewMinus&&control<=Canvas::ImageInputLayout::OutputPreviewPlus){
+                const bool output=control>=Canvas::ImageInputLayout::OutputPreviewMinus,plus=(control-Canvas::ImageInputLayout::InputPreviewMinus)%2;
+                const auto rect=Canvas::ImageInputLayout(*textHover).previewSizeButton(output,plus);const auto b=textHover->getBounds();
+                const bool ru=UI::I18n::Controller::instance().language()=="RU";
+                const QString tip=ru?QString::fromUtf8(plus?"Увеличить миниатюры":"Уменьшить миниатюры"):QString(plus?"Increase thumbnail size":"Decrease thumbnail size");
+                StyledTooltip::showTooltip(tip,globalAnchor(b.x+float(rect.center().x()),b.y+float(rect.top())),TooltipPlacement::Top);
             }
             if((control>=Canvas::ImageInputLayout::AddImages&&control<=Canvas::ImageInputLayout::RemoveImage)||control==Canvas::ImageInputLayout::EmbedImages){
                 const QStringList tips={"Add images","Paste images","Clear manually added images","Remove selected local image","Detach and embed images"};
