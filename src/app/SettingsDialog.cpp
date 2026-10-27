@@ -21,6 +21,8 @@
 #include <QDir>
 #include <QMessageBox>
 #include <QScrollArea>
+#include <QWheelEvent>
+#include <algorithm>
 #include <memory>
 #include <vector>
 #include "rendering/NodeAppearance.h"
@@ -153,7 +155,23 @@ void SettingsDialog::setupUi() {
     connect(categories, &QListWidget::currentRowChanged, m_tabWidget, &QTabWidget::setCurrentIndex);
     connect(m_tabWidget, &QTabWidget::currentChanged, categories,
             [categories](int row) { categories->setCurrentRow(row); });
-    categories->setCurrentRow(1);
+    categories->setCurrentRow(0);
+    // Wheel over the tab list switches tabs instead of scrolling the list.
+    struct TabWheel final : QObject {
+        QListWidget *list;
+        explicit TabWheel(QListWidget *target) : QObject(target), list(target) {}
+        bool eventFilter(QObject *, QEvent *event) override {
+            if (event->type() != QEvent::Wheel)
+                return false;
+            const int delta = static_cast<QWheelEvent *>(event)->angleDelta().y();
+            if (delta != 0)
+                list->setCurrentRow(std::clamp(list->currentRow() + (delta > 0 ? -1 : 1), 0, list->count() - 1));
+            return true;
+        }
+    };
+    auto *tabWheel = new TabWheel(categories);
+    categories->installEventFilter(tabWheel);
+    categories->viewport()->installEventFilter(tabWheel);
     auto *body = new QHBoxLayout;
     body->setSpacing(12);
     body->addWidget(categories);
