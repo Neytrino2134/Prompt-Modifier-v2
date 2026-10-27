@@ -28,7 +28,9 @@ protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dropEvent(QDropEvent* event) override;
     void showEvent(QShowEvent* event) override;
+    void changeEvent(QEvent* event) override;
     bool eventFilter(QObject* object,QEvent* event) override;
+    bool nativeEvent(const QByteArray& eventType,void* message,qintptr* result) override;
 
 private:
     void buildUi();
@@ -46,7 +48,14 @@ private:
     void reloadFolder();
     void sendToPromptModifier(const QString& target,bool wholeFolder=false);
     void setSending(bool sending);
+    void sendCommand(const QString& action);
+    void applyPanelVisibility();
     void toggleFullScreen();
+    void toggleMaximized();
+    void setCleanView(bool clean);
+    void setPinned(bool pinned);
+    void cycleWindowSize();
+    void stepWindowPlacement(int direction);
     void setFilmstripVisible(bool visible);
     void copyImage();
     void copyPath();
@@ -71,6 +80,8 @@ private:
     QImage m_image;
     QString m_error;
 
+    QWidget* m_header=nullptr;
+    class ViewerTitleBar* m_titleBar=nullptr;
     QWidget* m_toolbar=nullptr;
     QFrame* m_banner=nullptr;
     QStackedWidget* m_stack=nullptr;
@@ -86,5 +97,8 @@ private:
     QAction* m_fullScreenAction=nullptr;
     bool m_filmstripVisible=true;
     bool m_wasMaximized=false;
+    bool m_cleanView=false;
+    bool m_pinned=false;
+    int m_sizePreset=0;
 };
 }

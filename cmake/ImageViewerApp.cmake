@@ -19,8 +19,14 @@ add_executable(PromptModifierImageViewer WIN32
     src/imageviewer/ImageDecodeCache.cpp
     src/imageviewer/FileAssociations.h
     src/imageviewer/FileAssociations.cpp
+    src/imageviewer/ViewerTitleBar.h
+    src/imageviewer/ViewerTitleBar.cpp
     src/app/ImageViewerCanvas.h
+    src/app/HeaderAppearance.h
+    src/app/UiDesign.h
+    src/app/WindowPin.h
     resources/ImageViewer.rc
+    resources/ImageViewer.qrc
 )
 target_include_directories(PromptModifierImageViewer PRIVATE src)
 target_link_libraries(PromptModifierImageViewer PRIVATE ShortcutSystem Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)

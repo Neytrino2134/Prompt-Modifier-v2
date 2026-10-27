@@ -42,7 +42,7 @@ void ExternalImageBridge::accept() {
 
 void ExternalImageBridge::handle(QLocalSocket* socket,const QByteArray& line) {
     ImageBridge::Request request;QString error;
-    if(ImageBridge::decodeRequest(line,&request,&error)) {
+    if(ImageBridge::decodeRequest(line,&request,&error)&&request.sendsImages()) {
         request.files.removeIf([](const QString& file){return !QImageReader(file).canRead();});
         if(request.files.isEmpty())error="No readable image files";
     }
@@ -51,15 +51,22 @@ void ExternalImageBridge::handle(QLocalSocket* socket,const QByteArray& line) {
     else if(!m_ready){m_pending<<request;reply=ImageBridge::encodeReply(true,{},int(request.files.size()),true);}
     else {
         const int count=deliver(request);
-        reply=count>0?ImageBridge::encodeReply(true,{},count):ImageBridge::encodeReply(false,"Canvas is not available");
+        reply=count>=0?ImageBridge::encodeReply(true,{},count):ImageBridge::encodeReply(false,"Canvas is not available");
     }
     socket->write(reply);socket->flush();socket->disconnectFromServer();
 }
 
 int ExternalImageBridge::deliver(const ImageBridge::Request& request) {
     auto* window=m_app.mainWindow();
+    if(window&&!request.sendsImages()) {
+        // Private MainWindow slots: the same entry points as the header buttons and
+        // global hotkeys. The main window stays where it is, so a screenshot can
+        // capture the viewer and the clipboard hub opens on its own.
+        const char* slot=request.action==ImageBridge::ActionScreenshot?"startRegionScreenshot":"showClipboardHub";
+        return QMetaObject::invokeMethod(window,slot,Qt::QueuedConnection)?0:-1;
+    }
     auto* canvas=window?window->findChild<UI::CanvasWidget*>():nullptr;
-    if(!canvas)return 0;
+    if(!canvas)return -1;
     const auto kind=request.target==ImageBridge::TargetImageInput?Canvas::NodeKind::ImageInput
         :request.target==ImageBridge::TargetImageEditor?Canvas::NodeKind::ImageEditor:Canvas::NodeKind::ImageViewer;
     const float w=float(std::max(1,canvas->width())),h=float(std::max(1,canvas->height()));

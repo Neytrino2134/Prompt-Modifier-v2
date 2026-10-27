@@ -70,6 +70,11 @@ int main(int argc,char** argv) {
         check(!ImageBridge::decodeRequest(ImageBridge::encodeRequest({"canvas_root",{listed[0]}}),&decoded,&error),"unknown target rejected");
         check(!ImageBridge::decodeRequest(ImageBridge::encodeRequest({ImageBridge::TargetImageInput,{"relative.png"}}),&decoded,&error),"empty file list rejected");
         check(!ImageBridge::decodeRequest("{\"version\":99}",&decoded,&error),"protocol version checked");
+        check(ImageBridge::decodeRequest(ImageBridge::encodeRequest(ImageBridge::commandRequest(ImageBridge::ActionScreenshot)),&decoded,&error)
+              &&decoded.action==ImageBridge::ActionScreenshot&&decoded.files.isEmpty(),"screenshot command needs no files");
+        check(!ImageBridge::decodeRequest("{\"version\":1,\"action\":\"format_disk\"}",&decoded,&error),"unknown action rejected");
+        const auto legacy=QString("{\"version\":1,\"target\":\"image_input\",\"files\":[\"%1\"]}").arg(listed[0]).toUtf8();
+        check(ImageBridge::decodeRequest(legacy,&decoded,&error)&&decoded.sendsImages()&&decoded.files==QStringList{listed[0]},"request without action still sends images");
 
         const auto name="PromptModifierImageViewerTests-"+QUuid::createUuid().toString(QUuid::WithoutBraces);
         {
@@ -79,6 +84,8 @@ int main(int argc,char** argv) {
             const auto reply=send(client,{ImageBridge::TargetImageInput,listed});
             check(reply.ok&&reply.count==3&&!launched,"running PromptModifier receives images without a launch");
             check(running.received.target==ImageBridge::TargetImageInput&&running.received.files==listed,"payload delivered intact");
+            check(send(client,ImageBridge::commandRequest(ImageBridge::ActionClipboardHub)).ok&&running.received.action==ImageBridge::ActionClipboardHub,
+                  "clipboard hub command delivered");
         }
         {
             // Not running: the client launches it, then retries until the bridge appears.

@@ -2,8 +2,13 @@
 #include "FileAssociations.h"
 #include "FolderImageList.h"
 #include "ViewerText.h"
+#include "ViewerTitleBar.h"
 #include "app/ImageViewerCanvas.h"
 #include "app/VectorIcons.h"
+#include "app/WindowPin.h"
+#include <QGuiApplication>
+#include <QtMath>
+#include <QScreen>
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
@@ -34,6 +39,7 @@
 #include <cmath>
 #ifdef _WIN32
 #include <windows.h>
+#include <windowsx.h>
 #include <dwmapi.h>
 #include <shlobj.h>
 #endif
@@ -70,6 +76,8 @@ QSettings viewerSettings() {return QSettings("PromptModifier2","ImageViewer");}
 }
 
 ImageViewerWindow::ImageViewerWindow(QWidget* parent):QMainWindow(parent) {
+    // Same frame model as PromptModifier's MainWindow: our caption, native resize/snap via WM_NCHITTEST.
+    setWindowFlags(Qt::FramelessWindowHint|Qt::WindowMinMaxButtonsHint|Qt::WindowSystemMenuHint);
     setAcceptDrops(true);
     setMinimumSize(560,400);
     resize(1280,860);
@@ -92,6 +100,7 @@ ImageViewerWindow::ImageViewerWindow(QWidget* parent):QMainWindow(parent) {
     const auto settings=viewerSettings();
     restoreGeometry(settings.value("window/geometry").toByteArray());
     setFilmstripVisible(settings.value("window/filmstrip",true).toBool());
+    m_pinned=settings.value("window/pinned",false).toBool();
     updateInfo();
     updateRegistrationBanner();
 }
@@ -100,8 +109,24 @@ void ImageViewerWindow::buildUi() {
     auto* central=new QWidget(this);
     auto* layout=new QVBoxLayout(central);
     layout->setContentsMargins(0,0,0,0);layout->setSpacing(0);
+    // One header panel: caption row and viewer toolbar share a background and a single bottom border.
+    m_header=new QWidget(central);m_header->setObjectName("viewerHeader");m_header->setAttribute(Qt::WA_StyledBackground);
+    auto* header=new QVBoxLayout(m_header);header->setContentsMargins(0,0,0,0);header->setSpacing(0);
+    m_titleBar=new ViewerTitleBar(m_header);
+    header->addWidget(m_titleBar);
     m_toolbar=buildToolbar();
-    layout->addWidget(m_toolbar);
+    header->addWidget(m_toolbar);
+    layout->addWidget(m_header);
+    connect(m_titleBar,&ViewerTitleBar::screenshotRequested,this,[this]{sendCommand(ImageBridge::ActionScreenshot);});
+    connect(m_titleBar,&ViewerTitleBar::clipboardHubRequested,this,[this]{sendCommand(ImageBridge::ActionClipboardHub);});
+    connect(m_titleBar,&ViewerTitleBar::pinToggled,this,&ImageViewerWindow::setPinned);
+    connect(m_titleBar,&ViewerTitleBar::sizeCycleRequested,this,&ImageViewerWindow::cycleWindowSize);
+    connect(m_titleBar,&ViewerTitleBar::placementRequested,this,&ImageViewerWindow::stepWindowPlacement);
+    connect(m_titleBar,&ViewerTitleBar::fullScreenRequested,this,&ImageViewerWindow::toggleFullScreen);
+    connect(m_titleBar,&ViewerTitleBar::cleanViewToggled,this,&ImageViewerWindow::setCleanView);
+    connect(m_titleBar,&ViewerTitleBar::minimizeRequested,this,&QWidget::showMinimized);
+    connect(m_titleBar,&ViewerTitleBar::maximizeRequested,this,&ImageViewerWindow::toggleMaximized);
+    connect(m_titleBar,&ViewerTitleBar::closeRequested,this,&QWidget::close);
 
     m_banner=new QFrame(central);m_banner->setObjectName("registrationBanner");
     auto* banner=new QHBoxLayout(m_banner);banner->setContentsMargins(12,6,8,6);
@@ -195,7 +220,6 @@ QWidget* ImageViewerWindow::buildToolbar() {
     button(UI::IconType::FullscreenBox,L("Fit to window (F)","Вписать в окно (F)"),[this]{m_canvas->fit();});
     separator();
     button(UI::IconType::Copy,L("Copy image (Ctrl+C)","Копировать изображение (Ctrl+C)"),[this]{copyImage();});
-    button(UI::IconType::Crosshair,L("Full screen (F11)","Полный экран (F11)"),[this]{toggleFullScreen();});
     layout->addStretch(1);
 
     auto* sendLabel=new QLabel(L("To PromptModifier canvas:","На холст PromptModifier:"),bar);sendLabel->setObjectName("sendLabel");
@@ -237,8 +261,11 @@ void ImageViewerWindow::buildActions() {
     action({}, {QKeySequence("Ctrl+="),QKeySequence("Ctrl++"),QKeySequence(Qt::Key_Plus)},[this]{m_canvas->zoomFromImageCenter(m_canvas->zoom()*1.25);});
     action({}, {QKeySequence("Ctrl+-"),QKeySequence(Qt::Key_Minus)},[this]{m_canvas->zoomFromImageCenter(m_canvas->zoom()/1.25);});
     action({}, {QKeySequence(Qt::Key_F5)},[this]{reloadFolder();});
-    action({}, {QKeySequence(Qt::Key_Escape)},[this]{if(isFullScreen())toggleFullScreen();else close();});
+    action({}, {QKeySequence(Qt::Key_Escape)},[this]{if(isFullScreen())toggleFullScreen();else if(m_cleanView)setCleanView(false);else close();});
     m_fullScreenAction=action(L("Full screen","Полный экран"),{QKeySequence(Qt::Key_F11),QKeySequence(Qt::Key_Return)},[this]{toggleFullScreen();});
+    auto* cleanView=action(L("Hide panels — image only","Скрыть панели — только изображение"),{QKeySequence(Qt::Key_Tab)},[this]{setCleanView(!m_cleanView);});
+    auto* screenshot=action(L("Region screenshot (PromptModifier)","Скриншот области (PromptModifier)"),{},[this]{sendCommand(ImageBridge::ActionScreenshot);});
+    auto* clipboardHub=action(L("Clipboard HUB (PromptModifier)","Центр буфера обмена (PromptModifier)"),{},[this]{sendCommand(ImageBridge::ActionClipboardHub);});
     m_filmstripAction=action(L("Thumbnail strip","Лента миниатюр"),{QKeySequence(Qt::Key_T)},[this](bool on){setFilmstripVisible(on);});
     m_filmstripAction->setCheckable(true);m_filmstripAction->setChecked(m_filmstripVisible);
     QList<QAction*> sends;
@@ -251,7 +278,9 @@ void ImageViewerWindow::buildActions() {
     auto* menu=findChild<QToolButton*>("moreButton")->menu();
     menu->addActions({open,reveal,copy,copyPathAction});
     menu->addSeparator();
-    menu->addActions({m_filmstripAction,m_fullScreenAction});
+    menu->addActions({m_filmstripAction,cleanView,m_fullScreenAction});
+    menu->addSeparator();
+    menu->addActions({screenshot,clipboardHub});
     menu->addSeparator();
     menu->addActions(sends);
     menu->addAction(sendFolder);
@@ -391,6 +420,7 @@ void ImageViewerWindow::updateInfo() {
     const QFileInfo file(path);
     setWindowTitle(path.isEmpty()?QString("PromptModifier Image Viewer"):file.fileName()+" — PromptModifier Image Viewer");
     setWindowFilePath(path);
+    m_titleBar->setFileName(path.isEmpty()?QString():file.fileName());
     m_indexLabel->setText(m_files.isEmpty()?QString("0 / 0"):QString("%1 / %2").arg(m_index+1).arg(m_files.size()));
     m_dimensionsLabel->setText(m_image.isNull()?QString():QString("%1 × %2 px").arg(m_image.width()).arg(m_image.height()));
     m_sizeLabel->setText(path.isEmpty()?QString():QLocale().formattedDataSize(file.size(),1,QLocale::DataSizeTraditionalFormat));
@@ -437,22 +467,98 @@ void ImageViewerWindow::setSending(bool sending) {
     if(sending)QApplication::setOverrideCursor(Qt::BusyCursor);else QApplication::restoreOverrideCursor();
 }
 
+void ImageViewerWindow::sendCommand(const QString& action) {
+    if(m_bridge.busy())return;
+    const bool screenshot=action==ImageBridge::ActionScreenshot;
+    showStatus(screenshot?L("Starting a screenshot in PromptModifier...","Запуск скриншота в PromptModifier...")
+                         :L("Opening the clipboard hub in PromptModifier...","Открытие центра буфера обмена в PromptModifier..."),0);
+    m_bridge.send(ImageBridge::commandRequest(action),[this,screenshot](const PromptModifierBridgeClient::Result& result) {
+        if(!result.ok){showStatus(L("PromptModifier is unavailable: ","PromptModifier недоступен: ")+result.error,10000);return;}
+        if(result.queued)showStatus(L("PromptModifier is starting: the command runs once the workspace is open",
+                                      "PromptModifier запускается: команда выполнится после открытия рабочей области"),10000);
+        else showStatus(screenshot?L("Select an area on screen","Выделите область на экране")
+                                  :L("Clipboard hub opened","Центр буфера обмена открыт"),4000);
+    });
+}
+
+// Single source of truth for the chrome: full screen hides everything, clean view keeps the caption.
+void ImageViewerWindow::applyPanelVisibility() {
+    const bool full=isFullScreen();
+    m_header->setVisible(!full);
+    m_toolbar->setVisible(!m_cleanView);
+    m_filmstrip->setVisible(m_filmstripVisible&&!m_cleanView&&!full);
+    statusBar()->setVisible(!m_cleanView&&!full);
+    updateRegistrationBanner();
+    m_titleBar->setWindowStates(isMaximized(),m_pinned,m_cleanView);
+}
+
 void ImageViewerWindow::toggleFullScreen() {
     if(isFullScreen()) {
-        m_toolbar->show();statusBar()->show();m_filmstrip->setVisible(m_filmstripVisible);
         if(m_wasMaximized)showMaximized();else showNormal();
-        updateRegistrationBanner();
     } else {
         m_wasMaximized=isMaximized();
-        m_toolbar->hide();statusBar()->hide();m_filmstrip->hide();m_banner->hide();
         showFullScreen();
     }
+    applyPanelVisibility();
+}
+
+void ImageViewerWindow::toggleMaximized() {
+    if(isMaximized()||isFullScreen())showNormal();else showMaximized();
+    applyPanelVisibility();
+}
+
+void ImageViewerWindow::setCleanView(bool clean) {
+    m_cleanView=clean;
+    applyPanelVisibility();
+    if(clean)showStatus({});
+}
+
+void ImageViewerWindow::setPinned(bool pinned) {
+    if(UI::WindowPin::apply(this,pinned))m_pinned=pinned;
+    m_titleBar->setWindowStates(isMaximized(),m_pinned,m_cleanView);
+}
+
+// Same presets and screen-half stepping as PromptModifier's window controls.
+void ImageViewerWindow::cycleWindowSize() {
+    const QSize sizes[]={QSize(1024,768),QSize(1920,1080),QSize(960,1080)};
+    const int index=m_sizePreset%3;
+    m_sizePreset=(index+1)%3;
+    if(isMaximized()||isFullScreen()||isMinimized())showNormal();
+    if(auto* target=screen()) {
+        const auto area=target->availableGeometry();
+        resize(sizes[index].boundedTo(area.size()));
+        move(area.x()+std::max(0,(area.width()-width())/2),area.y()+std::max(0,(area.height()-height())/2));
+    } else resize(sizes[index]);
+    applyPanelVisibility();
+}
+
+void ImageViewerWindow::stepWindowPlacement(int direction) {
+    auto screens=QGuiApplication::screens();
+    if(screens.isEmpty())return;
+    std::sort(screens.begin(),screens.end(),[](QScreen* a,QScreen* b) {
+        const auto ga=a->geometry(),gb=b->geometry();
+        return ga.x()!=gb.x()?ga.x()<gb.x():ga.y()<gb.y();
+    });
+    QList<QRect> halves;
+    int currentScreen=0;
+    for(auto* display:screens) {
+        if(display==screen())currentScreen=int(halves.size())/2;
+        const auto area=display->availableGeometry();
+        const int leftWidth=area.width()/2;
+        halves.append(QRect(area.x(),area.y(),leftWidth,area.height()));
+        halves.append(QRect(area.x()+leftWidth,area.y(),area.width()-leftWidth,area.height()));
+    }
+    int index=(!isMaximized()&&!isFullScreen())?int(halves.indexOf(geometry())):-1;
+    index=index<0?currentScreen*2+(direction>0?1:0):(index+direction+int(halves.size()))%int(halves.size());
+    if(isMaximized()||isFullScreen()||isMinimized())showNormal();
+    setGeometry(halves[index]);
+    applyPanelVisibility();
 }
 
 void ImageViewerWindow::setFilmstripVisible(bool visible) {
     m_filmstripVisible=visible;
-    m_filmstrip->setVisible(visible&&!isFullScreen());
     if(m_filmstripAction)m_filmstripAction->setChecked(visible);
+    if(m_titleBar)applyPanelVisibility();
     if(visible){m_thumbnailTimer.start();if(m_index>=0)m_filmstrip->scrollToItem(m_filmstrip->item(m_index),QAbstractItemView::PositionAtCenter);}
 }
 
@@ -509,7 +615,7 @@ void ImageViewerWindow::unregisterFromExplorer() {
 }
 
 void ImageViewerWindow::updateRegistrationBanner() {
-    const bool show=!isFullScreen()&&!viewerSettings().value("explorer/banner_dismissed",false).toBool()
+    const bool show=!isFullScreen()&&!m_cleanView&&!viewerSettings().value("explorer/banner_dismissed",false).toBool()
         &&!FileAssociations::isRegistered(QCoreApplication::applicationFilePath());
     m_banner->setVisible(show);
 }
@@ -523,17 +629,68 @@ void ImageViewerWindow::closeEvent(QCloseEvent* event) {
     if(isFullScreen())showNormal();
     settings.setValue("window/geometry",saveGeometry());
     settings.setValue("window/filmstrip",m_filmstripVisible);
+    settings.setValue("window/pinned",m_pinned);
     QMainWindow::closeEvent(event);
 }
 
 void ImageViewerWindow::showEvent(QShowEvent* event) {
     QMainWindow::showEvent(event);
 #ifdef _WIN32
-    // Match the dark client area with a dark native caption (Windows 10 2004+).
-    const BOOL dark=TRUE;
-    DwmSetWindowAttribute(reinterpret_cast<HWND>(winId()),20,&dark,sizeof(dark));
+    // Rounded corners and the PromptModifier border colour for the frameless window (Windows 11).
+    const HWND hwnd=reinterpret_cast<HWND>(winId());
+    const int corners=2;  // DWMWCP_ROUND
+    DwmSetWindowAttribute(hwnd,33 /* DWMWA_WINDOW_CORNER_PREFERENCE */,&corners,sizeof(corners));
+    const COLORREF border=RGB(0x28,0x37,0x4d);
+    DwmSetWindowAttribute(hwnd,34 /* DWMWA_BORDER_COLOR */,&border,sizeof(border));
 #endif
+    UI::WindowPin::apply(this,m_pinned);
+    applyPanelVisibility();
     m_thumbnailTimer.start();
+}
+
+void ImageViewerWindow::changeEvent(QEvent* event) {
+    QMainWindow::changeEvent(event);
+    if(event->type()==QEvent::WindowStateChange&&m_titleBar)
+        m_titleBar->setWindowStates(isMaximized(),m_pinned,m_cleanView);
+}
+
+bool ImageViewerWindow::nativeEvent(const QByteArray& eventType,void* message,qintptr* result) {
+#ifdef _WIN32
+    if(eventType=="windows_generic_MSG") {
+        auto* msg=static_cast<MSG*>(message);
+        if(msg->message==WM_GETMINMAXINFO) {
+            auto* info=reinterpret_cast<MINMAXINFO*>(msg->lParam);
+            const qreal scale=devicePixelRatioF();
+            info->ptMinTrackSize.x=LONG(minimumWidth()*scale);
+            info->ptMinTrackSize.y=LONG(minimumHeight()*scale);
+            *result=0;return true;
+        }
+        // Dragging the caption is native (HTCAPTION), so its double click arrives as a non-client event.
+        if(msg->message==WM_NCLBUTTONDBLCLK&&msg->wParam==HTCAPTION) {
+            toggleMaximized();*result=0;return true;
+        }
+        if(msg->message==WM_NCHITTEST&&!isFullScreen()) {
+            // lParam is in physical screen pixels: make it window-relative first, then scale to Qt's logical pixels.
+            RECT frame{};GetWindowRect(msg->hwnd,&frame);
+            const qreal scale=devicePixelRatioF();
+            const QPoint local(qFloor((GET_X_LPARAM(msg->lParam)-frame.left)/scale),qFloor((GET_Y_LPARAM(msg->lParam)-frame.top)/scale));
+            if(!isMaximized()) {
+                const int edge=6;
+                const bool left=local.x()<=edge,right=local.x()>=width()-edge,top=local.y()<=edge,bottom=local.y()>=height()-edge;
+                if(top&&left){*result=HTTOPLEFT;return true;}
+                if(top&&right){*result=HTTOPRIGHT;return true;}
+                if(bottom&&left){*result=HTBOTTOMLEFT;return true;}
+                if(bottom&&right){*result=HTBOTTOMRIGHT;return true;}
+                if(left){*result=HTLEFT;return true;}
+                if(right){*result=HTRIGHT;return true;}
+                if(top){*result=HTTOP;return true;}
+                if(bottom){*result=HTBOTTOM;return true;}
+            }
+            if(m_header->isVisible()&&m_titleBar->isCaption(m_titleBar->mapFrom(this,local))){*result=HTCAPTION;return true;}
+        }
+    }
+#endif
+    return QMainWindow::nativeEvent(eventType,message,result);
 }
 
 void ImageViewerWindow::dragEnterEvent(QDragEnterEvent* event) {

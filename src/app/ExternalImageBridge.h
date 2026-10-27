@@ -7,7 +7,9 @@
 namespace App {
 class Application;
 
-// Accepts images from PromptModifierImageViewer. Requests that arrive while the
+// Accepts images and clipboard-hub/screenshot commands from PromptModifierImageViewer.
+// deliver() returns the number of imported images, or -1 when the window is missing.
+// Requests that arrive while the
 // startup welcome screen is still choosing the workspace are queued, so the
 // chosen session cannot overwrite freshly created nodes.
 class ExternalImageBridge final:public QObject {

@@ -13,7 +13,11 @@
 namespace {
 const char* Style=R"(
 QMainWindow, QWidget#emptyPage, QStackedWidget { background:#080d16; color:#dbe6f5; }
-QWidget#viewerToolbar { background:#0d1725; border-bottom:1px solid #22344a; }
+QWidget#viewerHeader { background:#0d1725; border-bottom:1px solid #304962; }
+QWidget#viewerTitleBar { background:transparent; }
+QLabel#viewerTitle { font-family:'Segoe UI'; font-size:16px; font-weight:700; }
+QLabel#viewerFileName { color:#7f93ad; font-size:12px; padding:0 8px; }
+QWidget#viewerToolbar { background:transparent; border-top:1px solid #1b2a3d; }
 QToolButton { color:#dbe6f5; border:1px solid transparent; border-radius:6px; padding:4px 6px; font-size:12px; }
 QToolButton:hover { background:#1b2a3d; border-color:#2c4360; }
 QToolButton:pressed { background:#0369a1; }

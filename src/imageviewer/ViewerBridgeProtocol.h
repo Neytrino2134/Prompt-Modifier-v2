@@ -9,14 +9,19 @@
 
 // Shared by PromptModifierImageViewer (client) and PromptModifier2 (server).
 // Transport: QLocalSocket, one compact JSON object per line in each direction.
-//   request: {"version":1,"target":"image_viewer|image_input|image_editor","files":[...]}
+//   request: {"version":1,"action":"send_images","target":"image_viewer|image_input|image_editor","files":[...]}
+//            {"version":1,"action":"clipboard_hub"} / {"version":1,"action":"screenshot"}
 //   reply:   {"ok":true,"queued":false,"count":N} or {"ok":false,"error":"..."}
+// A missing "action" means send_images, so first-version viewers keep working.
 namespace ImageBridge {
 inline constexpr int ProtocolVersion=1;
 inline constexpr int MaxFiles=256;
 inline const QString TargetImageViewer=QStringLiteral("image_viewer");
 inline const QString TargetImageInput=QStringLiteral("image_input");
 inline const QString TargetImageEditor=QStringLiteral("image_editor");
+inline const QString ActionSendImages=QStringLiteral("send_images");
+inline const QString ActionClipboardHub=QStringLiteral("clipboard_hub");
+inline const QString ActionScreenshot=QStringLiteral("screenshot");
 
 // Named pipes are machine-wide; keep each Windows user on their own channel.
 inline QString serverName() {
@@ -31,19 +36,29 @@ inline bool validTarget(const QString& target) {
 struct Request {
     QString target;
     QStringList files;
+    QString action=ActionSendImages;
+    bool sendsImages() const {return action==ActionSendImages;}
 };
+inline Request commandRequest(const QString& action) {Request request;request.action=action;return request;}
 
 inline QByteArray encodeRequest(const Request& request) {
-    QJsonArray files;for(const auto& file:request.files)files.append(file);
-    return QJsonDocument(QJsonObject{{"version",ProtocolVersion},{"target",request.target},{"files",files}}).toJson(QJsonDocument::Compact)+'\n';
+    QJsonObject object{{"version",ProtocolVersion},{"action",request.action}};
+    if(request.sendsImages()) {
+        QJsonArray files;for(const auto& file:request.files)files.append(file);
+        object["target"]=request.target;object["files"]=files;
+    }
+    return QJsonDocument(object).toJson(QJsonDocument::Compact)+'\n';
 }
 // Only absolute paths to existing local files survive; the caller decides which formats it can import.
 inline bool decodeRequest(const QByteArray& line,Request* request,QString* error) {
     const auto object=QJsonDocument::fromJson(line.trimmed()).object();
     if(object.value("version").toInt()!=ProtocolVersion){*error=QStringLiteral("Unsupported bridge protocol");return false;}
+    request->action=object.value("action").toString(ActionSendImages);
+    request->target.clear();request->files.clear();
+    if(request->action==ActionClipboardHub||request->action==ActionScreenshot)return true;
+    if(request->action!=ActionSendImages){*error=QStringLiteral("Unknown action: ")+request->action;return false;}
     request->target=object.value("target").toString();
     if(!validTarget(request->target)){*error=QStringLiteral("Unknown target: ")+request->target;return false;}
-    request->files.clear();
     for(const auto& value:object.value("files").toArray()) {
         const QFileInfo file(value.toString());
         if(file.isAbsolute()&&file.isFile())request->files<<file.absoluteFilePath();
