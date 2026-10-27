@@ -8,6 +8,24 @@ namespace UI {
 QString VectorIcons::getSvgTemplate(IconType type) {
     QString body;
     switch (type) {
+    case IconType::ModelTerra:
+        body=R"(<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 6.5c4 2 10 2 14 0M5 17.5c4-2 10-2 14 0"/>)";break;
+    case IconType::ModelSol:
+        body=R"(<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>)";break;
+    case IconType::ModelLuna:
+        body=R"(<path d="M16 3a9 9 0 1 0 5 13A8 8 0 0 1 16 3Z"/><path d="M18 4v4M16 6h4"/>)";break;
+    case IconType::ModelAstra:
+        body=R"(<path d="m12 2 2.8 6.8L22 12l-7.2 3.2L12 22l-2.8-6.8L2 12l7.2-3.2Z"/><circle cx="12" cy="12" r="2"/>)";break;
+    case IconType::ModelGemini:
+        body=R"(<path d="M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10Z"/>)";break;
+    case IconType::ModelBanana:
+        body=R"(<path d="m17 3 3 1-1 3C19 19 8 24 3 16c7 3 13-3 14-10ZM17 6l2 1M6 17c5 1 10-3 12-8"/>)";break;
+    case IconType::ModelFlare:
+        body=R"(<path d="M13 2c2 6-3 7-1 11 2-1 3-3 3-5 5 5 6 13-3 14-9-1-9-9-4-14-1 5 1 6 2 7-1-5 3-7 3-13Z"/>)";break;
+    case IconType::ModelSunburst:
+        body=R"(<circle cx="12" cy="12" r="3"/><path d="m12 2 1 5M19 5l-4 4M22 12l-5 1M19 19l-4-4M12 22l-1-5M5 19l4-4M2 12l5-1M5 5l4 4"/>)";break;
+    case IconType::ModelSpeech:
+        body=R"(<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/>)";break;
     case IconType::MediaPlay:body=R"(<path fill="COLOR" stroke="none" d="M7 3l15 9L7 21z"/>)";break;
     case IconType::MediaPause:body=R"(<rect x="5" y="3" width="5" height="18" rx="1" fill="COLOR" stroke="none"/><rect x="14" y="3" width="5" height="18" rx="1" fill="COLOR" stroke="none"/>)";break;
     case IconType::MediaStop:body=R"(<rect x="4" y="4" width="16" height="16" rx="2" fill="COLOR" stroke="none"/>)";break;

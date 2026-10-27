@@ -90,8 +90,24 @@ enum class IconType {
     GenerationBolt,
     TerminalConsole,
     MediaPlay,MediaPause,MediaStop,MediaVolume,MediaMusic,MediaPrevious,MediaNext,
-    NotificationBellCheck,NotificationBellMinus,LinkChain,ClipboardPaste
+    NotificationBellCheck,NotificationBellMinus,LinkChain,ClipboardPaste,
+    ModelTerra, ModelSol, ModelLuna, ModelAstra, ModelGemini, ModelBanana,
+    ModelFlare, ModelSunburst, ModelSpeech
 };
+
+inline IconType modelIcon(const QString& id, IconType fallback = IconType::Document) {
+    if (id.contains("transcribe") || id.contains("whisper")) return IconType::ModelSpeech;
+    if (id.contains("terra")) return IconType::ModelTerra;
+    if (id.contains("sol")) return IconType::ModelSol;
+    if (id.contains("luna")) return IconType::ModelLuna;
+    if (id.contains("astra")) return IconType::ModelAstra;
+    if (id.contains("sunburst")) return IconType::ModelSunburst;
+    if (id.contains("flare")) return IconType::ModelFlare;
+    if (id.startsWith("gpt-image")) return IconType::Image;
+    if (id.startsWith("gemini-") && (id.contains("image") || id.contains("banana"))) return IconType::ModelBanana;
+    if (id.startsWith("gemini-")) return IconType::ModelGemini;
+    return fallback;
+}
 
 class VectorIcons {
 public:

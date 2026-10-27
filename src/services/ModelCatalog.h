@@ -58,8 +58,8 @@ inline QString outputSize(const QString& ratio,const QString& resolution) {
     if(height>3*width)height=3*width;
     return QString("%1x%2").arg(width).arg(height);
 }
-inline QStringList flash() {return {"gemini-3.8-flash","gemini-3.6-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite","gpt-6-luna","gpt-6.1-sol"};}
-inline QStringList pro() {return {"gemini-3.1-pro-preview","gpt-6-astra","gpt-6.1-sol"};}
+inline QStringList flash() {return {"gemini-3.8-flash","gemini-3.6-flash","gemini-3.5-flash-lite","gemini-3.1-flash-lite","gpt-6-luna","gpt-6.1-terra","gpt-6.1-sol"};}
+inline QStringList pro() {return {"gemini-3.1-pro-preview","gpt-6-astra","gpt-6.1-sol","gpt-6.1-terra"};}
 inline QStringList speech() {return {"gemini-3.8-flash","gemini-3.6-flash","gemini-3.5-transcribe","gpt-transcribe","gpt-4o-transcribe","gpt-4o-mini-transcribe","whisper-1"};}
 inline QString speechLabel(QString id) {
     if(id=="gpt-transcribe")return "GPT-Transcribe • OpenAI";

@@ -94,8 +94,7 @@ void SettingsDialog::setupUi() {
             shortcutsLayout->addWidget(ShortcutRegistry::instance().createEditor(shortcuts));
     });
     for (auto *source :
-         {m_defaultTextModelCombo, m_defaultImageModelCombo, m_defaultProModelCombo,
-          m_defaultEditorModelCombo, m_defaultSpeechModelCombo, m_closeActionCombo, m_minimizeActionCombo}) {
+         {m_closeActionCombo, m_minimizeActionCombo}) {
         auto *grid = qobject_cast<QGridLayout *>(source->parentWidget()->layout());
         if (!grid)
             continue;

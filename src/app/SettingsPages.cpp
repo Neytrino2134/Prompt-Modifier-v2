@@ -4,6 +4,7 @@
 #include "NotificationPreferences.h"
 #include <QSignalBlocker>
 #include "SettingsControls.h"
+#include "ModelSettingsCards.h"
 #include <QListWidget>
 #include <QTabBar>
 #include "GlassAppearance.h"
@@ -126,54 +127,57 @@ QWidget *SettingsDialog::createModelsTab() {
     layout->setContentsMargins(14, 14, 14, 14);
     layout->setSpacing(12);
 
-    auto *grp = new QGroupBox("Текст и рассуждение", w);
-    auto *grpLayout = new QGridLayout(grp);
-    grpLayout->setSpacing(12);
-    m_defaultTextModelCombo = new QComboBox(grp);
+    const auto addModels = [w, layout](const QString& title, const QString& description,
+                                       QComboBox* source, bool speech = false) {
+        auto* section = new QGroupBox(title, w);
+        section->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
+        auto* rows = new QVBoxLayout(section);
+        rows->setAlignment(Qt::AlignTop);
+        rows->setContentsMargins(16, 20, 16, 16);
+        rows->setSpacing(14);
+        auto* subtitle = new QLabel(description, section);
+        subtitle->setWordWrap(true);
+        subtitle->setStyleSheet("color:#90abc7;font-size:12px;");
+        rows->addWidget(subtitle);
+        rows->addWidget(new ModelSettingChoices(source, speech, section));
+        layout->addWidget(section);
+    };
+    m_defaultTextModelCombo = new QComboBox(w);
     m_defaultTextModelCombo->setObjectName("defaultTextModel");
     m_defaultTextModelCombo->addItems(Services::Models::flash());
-    m_defaultProModelCombo = new QComboBox(grp);
+    addModels("Flash / Промпты", "Модель по умолчанию для создания и улучшения промптов.", m_defaultTextModelCombo);
+    m_defaultProModelCombo = new QComboBox(w);
+    m_defaultProModelCombo->setObjectName("defaultProModel");
     m_defaultProModelCombo->addItems(Services::Models::pro());
-    grpLayout->addWidget(new QLabel("Flash / промпты:"), 0, 0);
-    grpLayout->addWidget(m_defaultTextModelCombo, 0, 1);
-    grpLayout->addWidget(new QLabel("Pro / рассуждение:"), 1, 0);
-    grpLayout->addWidget(m_defaultProModelCombo, 1, 1);
-    m_temperatureSlider = new QSlider(Qt::Horizontal, grp);
+    addModels("Pro / Рассуждение", "Модель по умолчанию для анализа и сложных инструкций.", m_defaultProModelCombo);
+    auto* temperature = new QWidget(w);
+    auto* temperatureRow = new QHBoxLayout(temperature);
+    temperatureRow->setContentsMargins(0, 4, 0, 12);
+    temperatureRow->addWidget(new QLabel("Температура", temperature));
+    m_temperatureSlider = new QSlider(Qt::Horizontal, temperature);
     m_temperatureSlider->setRange(0, 100);
     m_temperatureSlider->setValue(70);
-    m_temperatureLabel = new QLabel("0.70", grp);
+    m_temperatureLabel = new QLabel("0.70", temperature);
     m_temperatureLabel->setFixedWidth(40);
     connect(m_temperatureSlider, &QSlider::valueChanged, this,
             [this](int value) { m_temperatureLabel->setText(QString::number(value / 100.0, 'f', 2)); });
-    grpLayout->addWidget(new QLabel("Температура:"), 2, 0);
-    grpLayout->addWidget(m_temperatureSlider, 2, 1);
-    grpLayout->addWidget(m_temperatureLabel, 2, 2);
-    layout->addWidget(grp);
-    auto *images = new QGroupBox("Изображения", w);
-    auto *imageRows = new QGridLayout(images);
-    imageRows->setSpacing(12);
-    m_defaultImageModelCombo = new QComboBox(images);
-    m_defaultEditorModelCombo = new QComboBox(images);
-    for (const auto &entry : Services::Models::images()) {
+    temperatureRow->addWidget(m_temperatureSlider, 1);
+    temperatureRow->addWidget(m_temperatureLabel);
+    layout->addWidget(temperature);
+    m_defaultImageModelCombo = new QComboBox(w);
+    m_defaultImageModelCombo->setObjectName("defaultImageModel");
+    m_defaultEditorModelCombo = new QComboBox(w);
+    m_defaultEditorModelCombo->setObjectName("defaultEditorModel");
+    for (const auto& entry : Services::Models::images()) {
         m_defaultImageModelCombo->addItem(entry.id);
         m_defaultEditorModelCombo->addItem(entry.id);
     }
-    imageRows->addWidget(new QLabel("Генерация:"), 0, 0);
-    imageRows->addWidget(m_defaultImageModelCombo, 0, 1);
-    imageRows->addWidget(new QLabel("Редактирование:"), 1, 0);
-    imageRows->addWidget(m_defaultEditorModelCombo, 1, 1);
-    layout->addWidget(images);
-    auto *speech = new QGroupBox("Речь и диктовка", w);
-    auto *speechRows = new QVBoxLayout(speech);
-    speechRows->addWidget(new QLabel("Модель распознавания речи по умолчанию:"));
-    m_defaultSpeechModelCombo = new QComboBox(speech);
+    addModels("Image / Генерация", "Модель по умолчанию для создания изображений.", m_defaultImageModelCombo);
+    addModels("Image / Редактирование", "Модель по умолчанию для редактирования изображений.", m_defaultEditorModelCombo);
+    m_defaultSpeechModelCombo = new QComboBox(w);
     m_defaultSpeechModelCombo->setObjectName("speechTranscriptionModel");
     populateSpeechModels(m_defaultSpeechModelCombo);
-    speechRows->addWidget(m_defaultSpeechModelCombo);
-    layout->addWidget(speech);
-    for (auto *combo : {m_defaultTextModelCombo, m_defaultProModelCombo, m_defaultImageModelCombo,
-                        m_defaultEditorModelCombo, m_defaultSpeechModelCombo})
-        combo->setMinimumHeight(40);
+    addModels("Speech / Речь и диктовка", "Модель по умолчанию для преобразования речи в текст.", m_defaultSpeechModelCombo, true);
     layout->addStretch();
     return w;
 }

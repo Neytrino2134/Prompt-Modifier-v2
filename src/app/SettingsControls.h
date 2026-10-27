@@ -111,7 +111,8 @@ protected:
             auto* group=new QButtonGroup(this);group->setExclusive(true);
             for(int i=0;i<m_source->count();++i) {
                 const auto label=m_source->itemText(i).split(QString::fromUtf8(" — ")).first();
-                auto* card=new SettingChoice(label,m_icon,m_themes,this);
+                const auto id=m_source->itemData(i).toString().isEmpty()?m_source->itemText(i):m_source->itemData(i).toString();
+                auto* card=new SettingChoice(label,modelIcon(id,m_icon),m_themes,this);
                 card->setAccessibleName(m_source->itemText(i));group->addButton(card,i);
                 m_grid->addWidget(card,i/m_columns,i%m_columns);
                 card->setChecked(i==m_source->currentIndex());
