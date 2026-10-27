@@ -6,7 +6,10 @@
 #include "app/ImageViewerCanvas.h"
 #include "app/VectorIcons.h"
 #include "app/WindowPin.h"
+#include <QCursor>
 #include <QGuiApplication>
+#include <QPropertyAnimation>
+#include <QWindow>
 #include <QtMath>
 #include <QScreen>
 #include <QAction>
@@ -97,6 +100,12 @@ ImageViewerWindow::ImageViewerWindow(QWidget* parent):QMainWindow(parent) {
     connect(&m_watcher,&QFileSystemWatcher::directoryChanged,this,[this]{m_reloadTimer.start();});
     m_thumbnailTimer.setSingleShot(true);m_thumbnailTimer.setInterval(60);
     connect(&m_thumbnailTimer,&QTimer::timeout,this,&ImageViewerWindow::requestVisibleThumbnails);
+    m_stripAnimation=new QPropertyAnimation(m_filmstrip,"pos",this);
+    m_stripAnimation->setDuration(180);
+    connect(m_stripAnimation,&QPropertyAnimation::finished,this,[this]{if(!m_stripShown&&m_filmstripOverlay)m_filmstrip->hide();});
+    // Polling the cursor also covers leaving the window and hovering the strip itself.
+    m_revealTimer.setInterval(80);
+    connect(&m_revealTimer,&QTimer::timeout,this,&ImageViewerWindow::updateFilmstripReveal);
     const auto settings=viewerSettings();
     restoreGeometry(settings.value("window/geometry").toByteArray());
     setFilmstripVisible(settings.value("window/filmstrip",true).toBool());
@@ -117,6 +126,8 @@ void ImageViewerWindow::buildUi() {
     m_toolbar=buildToolbar();
     header->addWidget(m_toolbar);
     layout->addWidget(m_header);
+    m_titleBar->installEventFilter(this);
+    m_toolbar->installEventFilter(this);
     connect(m_titleBar,&ViewerTitleBar::screenshotRequested,this,[this]{sendCommand(ImageBridge::ActionScreenshot);});
     connect(m_titleBar,&ViewerTitleBar::clipboardHubRequested,this,[this]{sendCommand(ImageBridge::ActionClipboardHub);});
     connect(m_titleBar,&ViewerTitleBar::pinToggled,this,&ImageViewerWindow::setPinned);
@@ -486,7 +497,8 @@ void ImageViewerWindow::applyPanelVisibility() {
     const bool full=isFullScreen();
     m_header->setVisible(!full);
     m_toolbar->setVisible(!m_cleanView);
-    m_filmstrip->setVisible(m_filmstripVisible&&!m_cleanView&&!full);
+    setFilmstripOverlay(full);
+    if(!full)m_filmstrip->setVisible(m_filmstripVisible&&!m_cleanView);
     statusBar()->setVisible(!m_cleanView&&!full);
     updateRegistrationBanner();
     m_titleBar->setWindowStates(isMaximized(),m_pinned,m_cleanView);
@@ -505,6 +517,53 @@ void ImageViewerWindow::toggleFullScreen() {
 void ImageViewerWindow::toggleMaximized() {
     if(isMaximized()||isFullScreen())showNormal();else showMaximized();
     applyPanelVisibility();
+}
+
+void ImageViewerWindow::setFilmstripOverlay(bool overlay) {
+    if(m_filmstripOverlay==overlay)return;
+    m_filmstripOverlay=overlay;m_stripShown=false;
+    m_stripAnimation->stop();
+    auto* layout=static_cast<QVBoxLayout*>(centralWidget()->layout());
+    if(overlay) {
+        layout->removeWidget(m_filmstrip);
+        m_filmstrip->hide();
+        m_revealTimer.start();
+    } else {
+        m_revealTimer.stop();
+        layout->insertWidget(layout->indexOf(m_stack)+1,m_filmstrip);
+    }
+    m_filmstrip->setProperty("overlay",overlay);
+    m_filmstrip->style()->unpolish(m_filmstrip);m_filmstrip->style()->polish(m_filmstrip);
+}
+
+void ImageViewerWindow::revealFilmstrip(bool show) {
+    if(!m_filmstripOverlay||m_files.isEmpty()||show==m_stripShown)return;
+    m_stripShown=show;
+    auto* central=centralWidget();
+    const QPoint hidden(0,central->height()),shown(0,central->height()-m_filmstrip->height());
+    m_stripAnimation->stop();
+    if(show) {
+        if(!m_filmstrip->isVisible())m_filmstrip->move(hidden);
+        m_filmstrip->resize(central->width(),m_filmstrip->height());
+        m_filmstrip->show();m_filmstrip->raise();
+        if(m_index>=0)m_filmstrip->scrollToItem(m_filmstrip->item(m_index),QAbstractItemView::PositionAtCenter);
+        m_thumbnailTimer.start();
+    }
+    m_stripAnimation->setEasingCurve(show?QEasingCurve::OutCubic:QEasingCurve::InCubic);
+    m_stripAnimation->setStartValue(m_filmstrip->pos());
+    m_stripAnimation->setEndValue(show?shown:hidden);
+    m_stripAnimation->start();
+}
+
+void ImageViewerWindow::updateFilmstripReveal() {
+    auto* central=centralWidget();
+    const QPoint cursor=central->mapFromGlobal(QCursor::pos());
+    const bool inside=central->rect().contains(cursor);
+    // A thin trigger zone opens the strip; once open it stays while the cursor is over it.
+    const int trigger=m_stripShown?m_filmstrip->height()+24:36;
+    revealFilmstrip(inside&&isActiveWindow()&&cursor.y()>=central->height()-trigger);
+    if(m_stripShown&&m_stripAnimation->state()!=QAbstractAnimation::Running&&m_filmstrip->width()!=central->width())
+        m_filmstrip->setGeometry(0,central->height()-m_filmstrip->height(),central->width(),m_filmstrip->height());
 }
 
 void ImageViewerWindow::setCleanView(bool clean) {
@@ -665,28 +724,42 @@ bool ImageViewerWindow::nativeEvent(const QByteArray& eventType,void* message,qi
             info->ptMinTrackSize.y=LONG(minimumHeight()*scale);
             *result=0;return true;
         }
-        // Dragging the caption is native (HTCAPTION), so its double click arrives as a non-client event.
-        if(msg->message==WM_NCLBUTTONDBLCLK&&msg->wParam==HTCAPTION) {
-            toggleMaximized();*result=0;return true;
-        }
-        if(msg->message==WM_NCHITTEST&&!isFullScreen()) {
+        // Border band: the hit test gives Windows the resize cursors over our own widgets...
+        if(msg->message==WM_NCHITTEST&&!isFullScreen()&&!isMaximized()) {
             // lParam is in physical screen pixels: make it window-relative first, then scale to Qt's logical pixels.
             RECT frame{};GetWindowRect(msg->hwnd,&frame);
             const qreal scale=devicePixelRatioF();
             const QPoint local(qFloor((GET_X_LPARAM(msg->lParam)-frame.left)/scale),qFloor((GET_Y_LPARAM(msg->lParam)-frame.top)/scale));
-            if(!isMaximized()) {
-                const int edge=6;
-                const bool left=local.x()<=edge,right=local.x()>=width()-edge,top=local.y()<=edge,bottom=local.y()>=height()-edge;
-                if(top&&left){*result=HTTOPLEFT;return true;}
-                if(top&&right){*result=HTTOPRIGHT;return true;}
-                if(bottom&&left){*result=HTBOTTOMLEFT;return true;}
-                if(bottom&&right){*result=HTBOTTOMRIGHT;return true;}
-                if(left){*result=HTLEFT;return true;}
-                if(right){*result=HTRIGHT;return true;}
-                if(top){*result=HTTOP;return true;}
-                if(bottom){*result=HTBOTTOM;return true;}
+            const int edge=12,corner=24;
+            const bool nearLeft=local.x()<corner,nearRight=local.x()>=width()-corner,nearTop=local.y()<corner,nearBottom=local.y()>=height()-corner;
+            const bool left=local.x()<edge,right=local.x()>=width()-edge,top=local.y()<edge,bottom=local.y()>=height()-edge;
+            if((top&&nearLeft)||(left&&nearTop)){*result=HTTOPLEFT;return true;}
+            if((top&&nearRight)||(right&&nearTop)){*result=HTTOPRIGHT;return true;}
+            if((bottom&&nearLeft)||(left&&nearBottom)){*result=HTBOTTOMLEFT;return true;}
+            if((bottom&&nearRight)||(right&&nearBottom)){*result=HTBOTTOMRIGHT;return true;}
+            if(left){*result=HTLEFT;return true;}
+            if(right){*result=HTRIGHT;return true;}
+            if(top){*result=HTTOP;return true;}
+            if(bottom){*result=HTBOTTOM;return true;}
+        }
+        // A popup window without WS_THICKFRAME gets no sizing arrows from DefWindowProc either.
+        if(msg->message==WM_SETCURSOR&&LOWORD(msg->lParam)>=HTLEFT&&LOWORD(msg->lParam)<=HTBOTTOMRIGHT) {
+            LPCWSTR shape=IDC_SIZEWE;
+            switch(LOWORD(msg->lParam)) {
+            case HTTOP: case HTBOTTOM: shape=IDC_SIZENS;break;
+            case HTTOPLEFT: case HTBOTTOMRIGHT: shape=IDC_SIZENWSE;break;
+            case HTTOPRIGHT: case HTBOTTOMLEFT: shape=IDC_SIZENESW;break;
+            default: break;
             }
-            if(m_header->isVisible()&&m_titleBar->isCaption(m_titleBar->mapFrom(this,local))){*result=HTCAPTION;return true;}
+            SetCursor(LoadCursorW(nullptr,shape));
+            *result=TRUE;return true;
+        }
+        // ...and no sizing loop, so enter it here,
+        // synchronously while the button is down (QWindow::startSystemResize posts it and loses fast drags).
+        // HTLEFT..HTBOTTOMRIGHT (10..17) map onto WMSZ_LEFT..WMSZ_BOTTOMRIGHT (1..8).
+        if(msg->message==WM_NCLBUTTONDOWN&&msg->wParam>=HTLEFT&&msg->wParam<=HTBOTTOMRIGHT) {
+            SendMessageW(msg->hwnd,WM_SYSCOMMAND,SC_SIZE|WPARAM(msg->wParam-HTLEFT+1),msg->lParam);
+            *result=0;return true;
         }
     }
 #endif
@@ -704,8 +777,68 @@ void ImageViewerWindow::dropEvent(QDropEvent* event) {
         if(url.isLocalFile()){openPath(url.toLocalFile());event->setDropAction(Qt::CopyAction);event->accept();return;}
 }
 
+bool ImageViewerWindow::isDragArea(QWidget* area,QPoint local) const {
+    if(area==m_titleBar)return m_titleBar->isCaption(local);
+    // Toolbar: free space between controls and passive labels/separators, never a control.
+    const auto* child=area->childAt(local);
+    return !child||qobject_cast<const QLabel*>(child)||child->objectName()=="toolbarSeparator";
+}
+
+bool ImageViewerWindow::handleWindowDrag(QWidget* area,QEvent* event) {
+    if(isFullScreen())return false;
+    switch(event->type()) {
+    case QEvent::MouseButtonPress: {
+        auto* mouse=static_cast<QMouseEvent*>(event);
+        if(mouse->button()!=Qt::LeftButton||!isDragArea(area,mouse->position().toPoint()))return false;
+        m_dragArmed=true;m_dragPressGlobal=mouse->globalPosition().toPoint();
+        return true;
+    }
+    case QEvent::MouseMove: {
+        auto* mouse=static_cast<QMouseEvent*>(event);
+        if(!m_dragArmed||!(mouse->buttons()&Qt::LeftButton))return false;
+        const QPoint global=mouse->globalPosition().toPoint();
+        if((global-m_dragPressGlobal).manhattanLength()<QApplication::startDragDistance())return true;
+        m_dragArmed=false;
+        if(isMaximized()) {
+            // Like a native caption: restore under the cursor, keeping its relative spot on the bar.
+            const QRect maximized=frameGeometry();
+            const double ratio=std::clamp(double(m_dragPressGlobal.x()-maximized.x())/std::max(1,maximized.width()),0.0,1.0);
+            const int grabY=m_dragPressGlobal.y()-maximized.y();
+            // Right after showNormal() Qt still reports the maximized frame, so size from normalGeometry().
+            const QSize normal=normalGeometry().isValid()?normalGeometry().size():QSize(1280,860);
+            showNormal();
+            setGeometry(QRect(QPoint(global.x()-qRound(ratio*normal.width()),global.y()-grabY),normal));
+            applyPanelVisibility();
+        } else {
+            // The move loop tracks the cursor from where it is now; catch up the drag threshold first.
+            move(pos()+(global-m_dragPressGlobal));
+        }
+#ifdef _WIN32
+        // Synchronous move loop (Aero snap included); Qt's startSystemMove posts it and drops quick drags.
+        ReleaseCapture();
+        SendMessageW(reinterpret_cast<HWND>(winId()),WM_SYSCOMMAND,SC_MOVE|HTCAPTION,0);
+#else
+        if(auto* handle=windowHandle())handle->startSystemMove();
+#endif
+        return true;
+    }
+    case QEvent::MouseButtonRelease:
+        if(!m_dragArmed)return false;
+        m_dragArmed=false;return true;
+    case QEvent::MouseButtonDblClick: {
+        auto* mouse=static_cast<QMouseEvent*>(event);
+        if(mouse->button()!=Qt::LeftButton||!isDragArea(area,mouse->position().toPoint()))return false;
+        m_dragArmed=false;toggleMaximized();return true;
+    }
+    default:
+        return false;
+    }
+}
+
 bool ImageViewerWindow::eventFilter(QObject* object,QEvent* event) {
-    if(object==m_canvas) {
+    if(object==m_titleBar||object==m_toolbar) {
+        if(handleWindowDrag(static_cast<QWidget*>(object),event))return true;
+    } else if(object==m_canvas) {
         if(event->type()==QEvent::MouseButtonDblClick&&static_cast<QMouseEvent*>(event)->button()==Qt::LeftButton){toggleFullScreen();return true;}
         if(event->type()==QEvent::MouseButtonPress) {
             const auto button=static_cast<QMouseEvent*>(event)->button();
@@ -715,10 +848,11 @@ bool ImageViewerWindow::eventFilter(QObject* object,QEvent* event) {
     } else if(object==m_filmstrip->viewport()) {
         if(event->type()==QEvent::Resize)m_thumbnailTimer.start();
         if(event->type()==QEvent::Wheel) {
+            // Over the strip the wheel pages images: up = next, down = previous.
             const auto* wheel=static_cast<QWheelEvent*>(event);
-            const int delta=wheel->angleDelta().y()?wheel->angleDelta().y():wheel->angleDelta().x();
-            auto* bar=m_filmstrip->horizontalScrollBar();
-            bar->setValue(bar->value()-delta);
+            m_wheelAccumulator+=wheel->angleDelta().y()?wheel->angleDelta().y():wheel->angleDelta().x();
+            while(m_wheelAccumulator>=120){m_wheelAccumulator-=120;step(1);}
+            while(m_wheelAccumulator<=-120){m_wheelAccumulator+=120;step(-1);}
             return true;
         }
     }

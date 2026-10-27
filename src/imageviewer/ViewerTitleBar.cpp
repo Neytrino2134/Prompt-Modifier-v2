@@ -44,6 +44,8 @@ ViewerTitleBar::ViewerTitleBar(QWidget* parent):QWidget(parent) {
     layout->addWidget(logo);
     auto* title=new QLabel(this);title->setObjectName("viewerTitle");
     title->setTextFormat(Qt::RichText);
+    // Rich text labels accept presses for link handling; let them reach the caption drag instead.
+    title->setTextInteractionFlags(Qt::NoTextInteraction);
     title->setText("<span style=\"color:#ffffff;\">Prompt</span><span style=\"color:#00d2ff;\">Modifier</span>"
                    " <span style=\"color:#38bdf8;\">Image Viewer</span>");
     layout->addWidget(title);

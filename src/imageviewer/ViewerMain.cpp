@@ -38,6 +38,7 @@ QPushButton { background:#1e293b; color:#f8fafc; border:1px solid #334155; borde
 QPushButton:hover { background:#0284c7; border-color:transparent; }
 QPushButton#accentButton { background:#0369a1; border-color:#0ea5e9; }
 QListWidget#filmstrip { background:#0a111c; border:none; border-top:1px solid #1b2a3d; outline:0; }
+QListWidget#filmstrip[overlay="true"] { background:rgba(8,13,22,225); border-top:1px solid #304962; }
 QListWidget#filmstrip::item { border-radius:6px; margin:2px; }
 QListWidget#filmstrip::item:hover { background:#14223a; }
 QListWidget#filmstrip::item:selected { background:#0b3a5c; border:1px solid #38bdf8; }

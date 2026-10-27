@@ -12,6 +12,7 @@ class QStackedWidget;
 class QToolButton;
 class QFrame;
 class QAction;
+class QPropertyAnimation;
 
 namespace UI {class ImageViewerCanvas;}
 
@@ -56,6 +57,11 @@ private:
     void setPinned(bool pinned);
     void cycleWindowSize();
     void stepWindowPlacement(int direction);
+    bool isDragArea(QWidget* area,QPoint local) const;
+    bool handleWindowDrag(QWidget* area,QEvent* event);
+    void setFilmstripOverlay(bool overlay);
+    void revealFilmstrip(bool show);
+    void updateFilmstripReveal();
     void setFilmstripVisible(bool visible);
     void copyImage();
     void copyPath();
@@ -100,5 +106,15 @@ private:
     bool m_cleanView=false;
     bool m_pinned=false;
     int m_sizePreset=0;
+    // Caption/toolbar drag: armed on press, becomes a system move once the cursor travels.
+    bool m_dragArmed=false;
+    QPoint m_dragPressGlobal;
+    // Wheel over the thumbnail strip pages images; partial touchpad deltas accumulate.
+    int m_wheelAccumulator=0;
+    // Full screen: the strip leaves the layout and slides up over the image on hover.
+    QPropertyAnimation* m_stripAnimation=nullptr;
+    QTimer m_revealTimer;
+    bool m_filmstripOverlay=false;
+    bool m_stripShown=false;
 };
 }
