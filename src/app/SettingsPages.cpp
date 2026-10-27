@@ -272,22 +272,37 @@ QWidget *SettingsDialog::createTrayTab() {
     auto *grpLayout = new QGridLayout(grp);
     grpLayout->setSpacing(10);
 
+    // Titles sit above their controls, like the provider blocks on the API tab.
+    const auto heading = [grp, grpLayout](const QString &title, const QString &description, int row) {
+        auto *box = new QWidget(grp);
+        auto *boxLayout = new QVBoxLayout(box);
+        boxLayout->setContentsMargins(0, 8, 0, 0);
+        boxLayout->setSpacing(4);
+        auto *label = new QLabel(title, box);
+        label->setStyleSheet("font-size:14px;font-weight:600;color:#e2ecfa;");
+        auto *detail = new QLabel(description, box);
+        detail->setWordWrap(true);
+        detail->setStyleSheet("color:#90abc7;font-size:11px;");
+        boxLayout->addWidget(label);
+        boxLayout->addWidget(detail);
+        grpLayout->addWidget(box, row, 0, 1, 2);
+    };
     m_minimizeToTrayCheck = new SwitchSetting("Сворачивать в трей при закрытии (крестик)", grp);
     grpLayout->addWidget(m_minimizeToTrayCheck, 0, 0, 1, 2);
 
-    grpLayout->addWidget(new QLabel("Действие при закрытии окна:"), 1, 0);
+    heading("Действие при закрытии окна", "Что делает кнопка закрытия: спросить, свернуть в трей или завершить приложение.", 1);
     m_closeActionCombo = new QComboBox(grp);
     m_closeActionCombo->addItems(
         {"Спрашивать действие (Диалог)", "Сворачивать в трей", "Закрывать приложение"});
-    grpLayout->addWidget(m_closeActionCombo, 1, 1);
+    grpLayout->addWidget(m_closeActionCombo, 2, 0, 1, 2);
 
     m_minimizeToTrayOnMinCheck = new SwitchSetting("Сворачивать в трей при сворачивании окна", grp);
-    grpLayout->addWidget(m_minimizeToTrayOnMinCheck, 2, 0, 1, 2);
+    grpLayout->addWidget(m_minimizeToTrayOnMinCheck, 3, 0, 1, 2);
 
-    grpLayout->addWidget(new QLabel("Действие при сворачивании окна:"), 3, 0);
+    heading("Действие при сворачивании окна", "Куда уходит окно при сворачивании: на панель задач или в системный трей.", 4);
     m_minimizeActionCombo = new QComboBox(grp);
     m_minimizeActionCombo->addItems({"Сворачивать на панель задач", "Сворачивать в трей"});
-    grpLayout->addWidget(m_minimizeActionCombo, 3, 1);
+    grpLayout->addWidget(m_minimizeActionCombo, 5, 0, 1, 2);
 
     connect(m_minimizeToTrayCheck, &QCheckBox::toggled,
             [this](bool checked) { m_closeActionCombo->setCurrentIndex(checked ? 1 : 0); });
