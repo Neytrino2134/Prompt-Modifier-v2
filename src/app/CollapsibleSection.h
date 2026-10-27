@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <functional>
 #include <QEasingCurve>
+#include <QEvent>
 #include <QFrame>
 #include <QGroupBox>
 #include <QPainter>
@@ -42,6 +43,31 @@ private:
     QString m_title,m_detail;QPixmap m_icon;qreal m_progress{1};
 };
 
+// Clips a body that keeps its full size; only the visible window height follows the animation.
+class SlideClip final : public QWidget {
+public:
+    explicit SlideClip(QWidget* parent):QWidget(parent){setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);}
+    void setBody(QWidget* body){m_body=body;body->setParent(this);body->move(0,0);body->installEventFilter(this);}
+    void setProgress(qreal value){m_progress=value;updateGeometry();layoutBody();}
+    qreal progress() const{return m_progress;}
+    bool hasHeightForWidth() const override{return true;}
+    int heightForWidth(int width) const override{return int(natural(width)*m_progress+.5);}
+    QSize sizeHint() const override{return {m_body?m_body->sizeHint().width():0,heightForWidth(std::max(1,width()))};}
+    QSize minimumSizeHint() const override{return {0,heightForWidth(std::max(1,width()))};}
+protected:
+    void resizeEvent(QResizeEvent*) override{layoutBody();}
+    bool eventFilter(QObject* object,QEvent* event) override{
+        if(object==m_body&&event->type()==QEvent::LayoutRequest){updateGeometry();layoutBody();}
+        return QWidget::eventFilter(object,event);
+    }
+private:
+    int natural(int width) const{
+        if(!m_body||!m_body->layout())return 0;
+        auto* l=m_body->layout();return l->hasHeightForWidth()?l->totalHeightForWidth(width):l->sizeHint().height();
+    }
+    void layoutBody(){if(m_body)m_body->setGeometry(0,0,width(),natural(std::max(1,width())));}
+    QWidget* m_body{nullptr};qreal m_progress{1};
+};
 // Header toggles a body that slides open and closed.
 class CollapsibleSection final : public QFrame {
 public:
@@ -50,15 +76,15 @@ public:
         setObjectName("settingSection");setAttribute(Qt::WA_StyledBackground);
         setStyleSheet("QFrame#settingSection {background:#101b2a;border:1px solid #2a4057;border-radius:12px;}");
         auto* outer=new QVBoxLayout(this);outer->setContentsMargins(2,2,2,2);outer->setSpacing(0);
-        m_header=new CollapsibleHeader(title,detail,icon,this);outer->addWidget(m_header);
-        m_body=new QWidget(this);m_body->setStyleSheet("background:transparent;border:none;");
+        m_header=new CollapsibleHeader(title,detail,icon,this);outer->addWidget(m_header);outer->setAlignment(m_header,Qt::AlignTop);
+        m_clip=new SlideClip(this);m_body=new QWidget(m_clip);m_clip->setBody(m_body);m_body->setStyleSheet("background:transparent;border:none;");
         m_content=new QVBoxLayout(m_body);m_content->setContentsMargins(14,4,14,14);m_content->setSpacing(12);
-        outer->addWidget(m_body);
+        outer->addWidget(m_clip);
         m_animation.setDuration(220);m_animation.setEasingCurve(QEasingCurve::InOutCubic);
         connect(&m_animation,&QVariantAnimation::valueChanged,this,[this](const QVariant& value){
-            const qreal t=value.toReal();m_header->setProgress(t);m_body->setMaximumHeight(int(m_target*t));
+            const qreal t=value.toReal();m_header->setProgress(t);m_clip->setProgress(t);
         });
-        connect(&m_animation,&QVariantAnimation::finished,this,[this]{if(m_expanded)m_body->setMaximumHeight(QWIDGETSIZE_MAX);else m_body->hide();});
+        connect(&m_animation,&QVariantAnimation::finished,this,[this]{if(!m_expanded)m_clip->hide();});
         connect(m_header,&QPushButton::clicked,this,[this]{setExpanded(!m_expanded,true);if(onToggled)onToggled(m_expanded);});
     }
     std::function<void(bool)> onToggled;
@@ -67,13 +93,12 @@ public:
     void setExpanded(bool expanded,bool animate) {
         if(m_expanded==expanded&&m_animation.state()!=QAbstractAnimation::Running)return;
         m_expanded=expanded;m_animation.stop();
-        if(expanded)m_body->show();
-        m_target=std::max(1,m_content->sizeHint().height()+m_content->contentsMargins().top()+m_content->contentsMargins().bottom());
-        if(!animate){m_header->setProgress(expanded?1:0);m_body->setMaximumHeight(expanded?QWIDGETSIZE_MAX:0);m_body->setVisible(expanded);return;}
-        m_animation.setStartValue(m_header->progress());m_animation.setEndValue(expanded?1.0:0.0);m_animation.start();
+        if(expanded)m_clip->show();
+        if(!animate){m_header->setProgress(expanded?1:0);m_clip->setProgress(expanded?1:0);m_clip->setVisible(expanded);return;}
+        m_animation.setStartValue(m_clip->progress());m_animation.setEndValue(expanded?1.0:0.0);m_animation.start();
     }
 private:
-    CollapsibleHeader* m_header;QWidget* m_body;QVBoxLayout* m_content;QVariantAnimation m_animation;bool m_expanded{true};int m_target{1};
+    CollapsibleHeader* m_header;SlideClip* m_clip;QWidget* m_body;QVBoxLayout* m_content;QVariantAnimation m_animation;bool m_expanded{true};
 };
 
 // Wraps an existing group box so that its title becomes the collapsible header.
