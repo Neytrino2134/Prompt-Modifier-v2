@@ -181,6 +181,18 @@ void StartupWelcomeScreen::choose(Action action) {
 bool StartupWelcomeScreen::eventFilter(QObject *watched, QEvent *event) {
     if(watched==this&&event->type()==QEvent::MouseButtonPress) {
         const auto* mouse=static_cast<QMouseEvent*>(event);
+        if(mouse->button()==Qt::LeftButton) {
+            // A click on a background node sends an impulse down its wire instead of moving the window.
+            const auto nodes=backgroundNodes();
+            for(int i=0;i<nodes.size();++i)
+                if(nodes[i].contains(mouse->position())) {
+                    m_pulses.append({i,m_clock.elapsed()});
+                    update();
+                    return true;
+                }
+        }
+        const auto edge=rect().adjusted(8,4,-8,-8);
+        if(!window()->isMaximized()&&!edge.contains(mouse->position().toPoint()))return QWidget::eventFilter(watched,event); // window-edge resize
         if(mouse->button()==Qt::LeftButton&&window()->windowHandle()&&window()->windowHandle()->startSystemMove())return true;
     }
     if (watched == parentWidget() && event->type() == QEvent::Resize) {
@@ -210,9 +222,14 @@ void StartupWelcomeScreen::refreshApiState() {
 }
 
 QList<QRectF> StartupWelcomeScreen::backgroundNodes() const {
-    const qreal w = width(), h = height();
-    return {{-25, h * .17, 180, 78}, {w * .05, h * .45, 150, 92}, {w * .08, h * .72, 175, 72},
-            {w - 168, h * .16, 190, 92}, {w - 205, h * .43, 175, 82}, {w - 180, h * .70, 205, 88}};
+    // Layout is composed for at most 1280x780 and stays centered, so a larger window does not stretch it.
+    const qreal w = std::min<qreal>(width(), 1280), h = std::min<qreal>(height(), 780);
+    const qreal ox = (width() - w) / 2, oy = (height() - h) / 2;
+    QList<QRectF> nodes{{-25, h * .17, 180, 78}, {w * .05, h * .45, 150, 92}, {w * .08, h * .72, 175, 72},
+                        {w - 168, h * .16, 190, 92}, {w - 205, h * .43, 175, 82}, {w - 180, h * .70, 205, 88}};
+    for (auto &node : nodes)
+        node.translate(ox, oy);
+    return nodes;
 }
 
 void StartupWelcomeScreen::paintEvent(QPaintEvent *) {
@@ -249,14 +266,41 @@ void StartupWelcomeScreen::paintEvent(QPaintEvent *) {
             p.setPen(QPen(QColor(83, 230, 255,int(220*std::sin(3.141592653589793*t))),5,Qt::SolidLine,Qt::RoundCap));
             p.drawPoint(path.pointAtPercent(path.percentAtLength(path.length() * t)));
         }
+        // Impulses launched by clicking this node travel its wire with a bright head and a short tail.
+        for (int k = m_pulses.size() - 1; k >= 0; --k) {
+            const auto age = m_clock.elapsed() - m_pulses[k].start;
+            if (age > 1100) { m_pulses.removeAt(k); continue; }
+            if (m_pulses[k].node != i) continue;
+            const qreal t = age / 1100.0, eased = t * t * (3 - 2 * t);
+            for (int tail = 0; tail < 6; ++tail) {
+                const qreal tt = std::max(0.0, eased - tail * 0.018);
+                const QPointF at = path.pointAtPercent(tt);
+                const qreal fade = (1 - tail / 6.0) * (1 - t * t);
+                QRadialGradient glow(at, 15 - tail);
+                glow.setColorAt(0, QColor(235, 252, 255, int(255 * fade)));
+                glow.setColorAt(.28, QColor(90, 230, 255, int(210 * fade)));
+                glow.setColorAt(1, QColor(0, 190, 226, 0));
+                p.setPen(Qt::NoPen);
+                p.setBrush(glow);
+                p.drawEllipse(at, 15 - tail, 15 - tail);
+            }
+        }
         if (hover) {
+            // Coarse stepped bands rather than a smooth falloff.
             p.save();
-            p.setClipRect(r.adjusted(-18, -18, 18, 18));
+            p.setClipRect(r.adjusted(-22, -22, 22, 22));
+            const QPointF c = r.center();
+            QRadialGradient halo(c, std::hypot(r.width(), r.height()) / 2 + 22);
+            halo.setColorAt(0.00, QColor(0, 205, 238, 62));
+            halo.setColorAt(0.60, QColor(0, 205, 238, 62));
+            halo.setColorAt(0.61, QColor(0, 205, 238, 36));
+            halo.setColorAt(0.80, QColor(0, 205, 238, 36));
+            halo.setColorAt(0.81, QColor(0, 205, 238, 16));
+            halo.setColorAt(0.99, QColor(0, 205, 238, 16));
+            halo.setColorAt(1.00, QColor(0, 205, 238, 0));
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(0, 205, 238, 25));
-            p.drawRoundedRect(r.adjusted(-14, -14, 14, 14), 22, 22);
-            p.setBrush(QColor(0, 205, 238, 38));
-            p.drawRoundedRect(r.adjusted(-7, -7, 7, 7), 18, 18);
+            p.setBrush(halo);
+            p.drawRoundedRect(r.adjusted(-20, -20, 20, 20), 24, 24);
             p.restore();
         }
         p.setPen(QPen(QColor(0, 201, 235, hover ? 235 : 105), hover ? 2 : 1));

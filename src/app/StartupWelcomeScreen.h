@@ -35,6 +35,8 @@ private:
     void refreshApiState();
     void choose(Action action);
 
+    struct Pulse { int node; qint64 start; };
+    QList<Pulse> m_pulses;
     Action m_action{Action::Dismissed};
     int m_hoveredNode{-1};
     QTimer m_animation;

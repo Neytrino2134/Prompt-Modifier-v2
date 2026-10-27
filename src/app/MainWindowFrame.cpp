@@ -494,6 +494,9 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
                     if (m_isBorderHovered) {
                         updateBorderHover(false);
                     }
+                    // The welcome overlay keeps the resize cursor it was given at the edge until reset.
+                    if (auto *overlay = qobject_cast<QWidget *>(watched); overlay && overlay->objectName() == "startupWelcomeScreen")
+                        overlay->unsetCursor();
                     // If over header/titlebar area (y > edgeTop and y < 80), ensure arrow or appropriate
                     // child cursor
                     if (localPos.y() > edgeTop && localPos.y() < 80) {
@@ -513,6 +516,8 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
             if (m_isBorderHovered) {
                 updateBorderHover(false);
             }
+            if (auto *overlay = qobject_cast<QWidget *>(watched); overlay && overlay->objectName() == "startupWelcomeScreen")
+                overlay->unsetCursor();
         }
     }
 
