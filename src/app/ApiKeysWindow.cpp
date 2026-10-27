@@ -17,6 +17,7 @@ ApiKeysWindow::ApiKeysWindow(QWidget* parent) : QDialog(parent) {
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(14, 12, 14, 14);
     layout->setSpacing(12);
+    layout->setSizeConstraint(QLayout::SetFixedSize); // window hugs its content
     layout->addWidget(new DialogTitleBar(this));
 
     auto* heading = new QLabel("API Keys", this);
@@ -34,7 +35,6 @@ ApiKeysWindow::ApiKeysWindow(QWidget* parent) : QDialog(parent) {
     layout->addWidget(collapsibleGroup(group, this,
         "Keys for AI providers and 3D generation. Stored securely in system settings.",
         VectorIcons::getPixmap(IconType::SparkleLogo, 28, "#52c5ec")));
-    layout->addStretch();
 
     auto* buttons = new QHBoxLayout;
     buttons->addStretch();
