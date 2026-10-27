@@ -9,6 +9,8 @@ if (!(Test-Path $IsccPath)) { throw 'Set -IsccPath to Inno Setup 6 ISCC.exe.' }
 $stage = Join-Path $root ("dist/installer-stage-" + $version + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
 Copy-Item "$build/PromptModifier2.exe" $stage
+if (!(Test-Path "$build/PromptModifierImageViewer.exe")) { throw 'Build PromptModifierImageViewer first.' }
+Copy-Item "$build/PromptModifierImageViewer.exe" $stage
 foreach ($name in @('Qt6Core','Qt6Gui','Qt6Widgets','Qt6Network','Qt6Svg','Qt6Multimedia','Qt6MultimediaWidgets')) { Copy-Item "$build/$name.dll" $stage }
 foreach ($pattern in @('avcodec-*.dll','avformat-*.dll','avutil-*.dll','swresample-*.dll','swscale-*.dll','D3Dcompiler_47.dll','dxcompiler.dll','dxil.dll')) {
     Get-ChildItem "$build/$pattern" | Copy-Item -Destination $stage

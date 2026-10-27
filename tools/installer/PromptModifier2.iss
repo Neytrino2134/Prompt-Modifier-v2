@@ -29,13 +29,19 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+Name: "imageviewer"; Description: "Add PromptModifier Image Viewer to Explorer's ""Open with"" menu for images"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\Prompt Modifier 2"; Filename: "{app}\PromptModifier2.exe"; WorkingDir: "{app}"
+Name: "{group}\PromptModifier Image Viewer"; Filename: "{app}\PromptModifierImageViewer.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\Prompt Modifier 2"; Filename: "{app}\PromptModifier2.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
+Filename: "{app}\PromptModifierImageViewer.exe"; Parameters: "--register --silent"; Tasks: imageviewer; Flags: runhidden
 Filename: "{app}\PromptModifier2.exe"; Description: "{cm:LaunchProgram,Prompt Modifier 2}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{app}\PromptModifierImageViewer.exe"; Parameters: "--unregister --silent"; Flags: runhidden; RunOnceId: "UnregisterImageViewer"

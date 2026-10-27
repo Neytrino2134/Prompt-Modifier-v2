@@ -94,7 +94,8 @@ Controller::Controller():QObject(qApp),m(std::make_unique<State>()) {
     }
     qApp->installEventFilter(this);
 }
-Controller::~Controller(){qApp->removeEventFilter(this);qApp->removeTranslator(&m->bridge);}
+// The controller is a child of qApp, so it usually dies inside ~QCoreApplication, when qApp is already null.
+Controller::~Controller(){if(auto* app=QCoreApplication::instance()){app->removeEventFilter(this);app->removeTranslator(&m->bridge);}}
 void Controller::load() {
     if(m->loaded)return;
     m->loaded=true;

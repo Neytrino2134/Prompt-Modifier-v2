@@ -4,6 +4,7 @@
 #include "debug/IdleCpuProfiler.h"
 #include "canvas/CanvasWidget.h"
 #include "app/TrayManager.h"
+#include "app/ExternalImageBridge.h"
 #include <QSettings>
 #include <QDir>
 #include <QFileInfo>
@@ -146,8 +147,11 @@ int main(int argc, char *argv[]) {
     if (smoke)
         initialize(true);
     else {
+        // Listen before the workspace exists: the standalone viewer may have started us.
+        auto* imageBridge=new App::ExternalImageBridge(app);
+        imageBridge->listen();
         app.setQuitOnLastWindowClosed(false);
-        splash.start([&app]{app.showStartupWelcome();});
+        splash.start([&app,imageBridge]{app.showStartupWelcome();imageBridge->setReady();});
         QTimer::singleShot(0,&app,[&splash,initialize] {
             if(!initialize(false)){splash.cancel();return;}
             splash.markReady();
