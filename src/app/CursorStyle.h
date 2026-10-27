@@ -60,7 +60,9 @@ private:
         case Qt::SizeAllCursor:name="move";break;
         case Qt::OpenHandCursor:name="grab";break;
         case Qt::ClosedHandCursor:name="grabbing";break;
-        case Qt::CrossCursor:name="crosshair";break;
+        case Qt::CrossCursor:
+            if(widget->property("cutterToolActive").toBool())name="cutter";else name="crosshair";
+            break;
         case Qt::SizeHorCursor:case Qt::SplitHCursor:name="ewResize";break;
         case Qt::SizeVerCursor:case Qt::SplitVCursor:name="nsResize";break;
         case Qt::SizeFDiagCursor:name="nwseResize";break;

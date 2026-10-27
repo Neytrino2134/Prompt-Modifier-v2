@@ -26,6 +26,7 @@ void CanvasWidget::setActiveTool(CanvasTool tool) {
     }
 
     m_currentTool = tool;
+    setProperty("cutterToolActive", tool == CanvasTool::Cutter);
 
     if (tool == CanvasTool::Cutter) {
         setCursor(Qt::CrossCursor);
