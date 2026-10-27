@@ -286,21 +286,14 @@ void StartupWelcomeScreen::paintEvent(QPaintEvent *) {
             }
         }
         if (hover) {
-            // Coarse stepped bands rather than a smooth falloff.
+            // Bloom that follows the node outline: wide faint strokes layered under narrower brighter ones.
             p.save();
-            p.setClipRect(r.adjusted(-22, -22, 22, 22));
-            const QPointF c = r.center();
-            QRadialGradient halo(c, std::hypot(r.width(), r.height()) / 2 + 22);
-            halo.setColorAt(0.00, QColor(0, 205, 238, 62));
-            halo.setColorAt(0.60, QColor(0, 205, 238, 62));
-            halo.setColorAt(0.61, QColor(0, 205, 238, 36));
-            halo.setColorAt(0.80, QColor(0, 205, 238, 36));
-            halo.setColorAt(0.81, QColor(0, 205, 238, 16));
-            halo.setColorAt(0.99, QColor(0, 205, 238, 16));
-            halo.setColorAt(1.00, QColor(0, 205, 238, 0));
-            p.setPen(Qt::NoPen);
-            p.setBrush(halo);
-            p.drawRoundedRect(r.adjusted(-20, -20, 20, 20), 24, 24);
+            p.setBrush(Qt::NoBrush);
+            for (int layer = 0; layer < 8; ++layer) {
+                const qreal width = 26 - layer * 3;
+                p.setPen(QPen(QColor(0, 205, 238, 9 + layer * 4), width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                p.drawRoundedRect(r, 14, 14);
+            }
             p.restore();
         }
         p.setPen(QPen(QColor(0, 201, 235, hover ? 235 : 105), hover ? 2 : 1));

@@ -652,7 +652,10 @@ bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr
             int x = GET_X_LPARAM(msg->lParam);
             int y = GET_Y_LPARAM(msg->lParam);
 
-            QPoint localPos = mapFromGlobal(QPoint(x, y));
+            // lParam is in physical pixels; Qt's mapFromGlobal expects device-independent ones, so the
+            // error grows with distance from the origin and broke the right and bottom edges when scaled.
+            const qreal pixelRatio = devicePixelRatioF();
+            QPoint localPos = mapFromGlobal(QPoint(qRound(x / pixelRatio), qRound(y / pixelRatio)));
             const int edgeSide = 8;
             const int edgeTop = 4;
             const int edgeBottom = 8;
