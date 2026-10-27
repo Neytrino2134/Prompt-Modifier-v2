@@ -1966,3 +1966,12 @@ How often the session is saved and where generated files go.	Как часто �
 Sounds for finished and failed generations and their volume.	Звуки завершения и ошибок генерации и их громкость.
 Daily local project copies and cloud synchronization.	Ежедневные локальные копии проектов и облачная синхронизация.
 What happens to the window when it is closed or minimized.	Что происходит с окном при закрытии и сворачивании.
+Google Gemini API Key	Ключ Google Gemini API
+Primary AI engine for chat, prompt analysis, vision recognition and script generation across canvas nodes.	Основной ИИ-движок для чата, анализа промптов, распознавания изображений и генерации сценариев в нодах холста.
+Get an API Key here	Получить API-ключ
+OpenAI API Key (Optional)	Ключ OpenAI API (необязательно)
+Enables OpenAI models for chat, image generation and speech recognition across canvas nodes.	Включает модели OpenAI для чата, генерации изображений и распознавания речи в нодах холста.
+Get an OpenAI Key	Получить ключ OpenAI
+Tripo3D API Key (3D Generation)	Ключ Tripo3D API (3D-генерация)
+Used by 3D nodes to turn images and prompts into 3D models.	Используется 3D-нодами для превращения изображений и промптов в 3D-модели.
+Get a Tripo3D Key	Получить ключ Tripo3D

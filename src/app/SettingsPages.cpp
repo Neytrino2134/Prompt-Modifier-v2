@@ -43,35 +43,59 @@ QWidget *SettingsDialog::createApiTab() {
     layout->setSpacing(12);
 
     auto *grp = new QGroupBox("AI Engine Keys & Authentication", w);
-    auto *grpLayout = new QGridLayout(grp);
-    grpLayout->setSpacing(10);
+    auto *grpLayout = new QVBoxLayout(grp);
+    grpLayout->setSpacing(18);
 
-    grpLayout->addWidget(new QLabel("Google Gemini API Key:"), 0, 0);
+    // Each provider: title and "get a key" link on one row, description, then the key field.
+    const auto provider = [grp, grpLayout](const QString &title, const QString &description, const QString &linkText,
+                                           const QString &url, QLineEdit *edit, const QString &placeholder) {
+        auto *block = new QVBoxLayout;
+        block->setSpacing(6);
+        auto *row = new QHBoxLayout;
+        auto *heading = new QLabel(title, grp);
+        heading->setStyleSheet("font-size:14px;font-weight:600;color:#e2ecfa;");
+        auto *link = new QLabel(QString("<a href=\"%1\" style=\"color:#38bdf8;\">%2</a>").arg(url, UI::I18n::text(linkText)), grp);
+        link->setProperty("i18nKeepText", true);
+        link->setOpenExternalLinks(true);
+        row->addWidget(heading);
+        row->addStretch();
+        row->addWidget(link);
+        auto *detail = new QLabel(description, grp);
+        detail->setWordWrap(true);
+        detail->setStyleSheet("color:#90abc7;font-size:11px;");
+        edit->setEchoMode(QLineEdit::Password);
+        edit->setPlaceholderText(placeholder);
+        block->addLayout(row);
+        block->addWidget(detail);
+        grpLayout->addLayout(block);
+        return block;
+    };
     m_geminiKeyEdit = new QLineEdit(grp);
-    m_geminiKeyEdit->setEchoMode(QLineEdit::Password);
-    m_geminiKeyEdit->setPlaceholderText("AIzaSy...");
-    grpLayout->addWidget(m_geminiKeyEdit, 0, 1);
-
+    auto *geminiBlock = provider("Google Gemini API Key",
+                                 "Primary AI engine for chat, prompt analysis, vision recognition and script generation across canvas nodes.",
+                                 "Get an API Key here", "https://aistudio.google.com/apikey", m_geminiKeyEdit, "AIzaSy...");
+    auto *geminiRow = new QHBoxLayout;
+    geminiRow->addWidget(m_geminiKeyEdit, 1);
     auto *testGeminiBtn = new QPushButton("Test Key", grp);
     testGeminiBtn->setObjectName("secondaryBtn");
     connect(testGeminiBtn, &QPushButton::clicked, this, &SettingsDialog::onTestGeminiKey);
-    grpLayout->addWidget(testGeminiBtn, 0, 2);
-
+    geminiRow->addWidget(testGeminiBtn);
+    geminiBlock->addLayout(geminiRow);
     m_geminiStatusLabel = new QLabel("Key stored securely in system settings.", grp);
     m_geminiStatusLabel->setStyleSheet("color: #64748b; font-size: 11px;");
-    grpLayout->addWidget(m_geminiStatusLabel, 1, 1, 1, 2);
+    geminiBlock->addWidget(m_geminiStatusLabel);
 
-    grpLayout->addWidget(new QLabel("OpenAI API Key (Optional):"), 2, 0);
     m_openaiKeyEdit = new QLineEdit(grp);
-    m_openaiKeyEdit->setEchoMode(QLineEdit::Password);
-    m_openaiKeyEdit->setPlaceholderText("sk-proj-...");
-    grpLayout->addWidget(m_openaiKeyEdit, 2, 1, 1, 2);
+    provider("OpenAI API Key (Optional)",
+             "Enables OpenAI models for chat, image generation and speech recognition across canvas nodes.",
+             "Get an OpenAI Key", "https://platform.openai.com/api-keys", m_openaiKeyEdit, "sk-proj-...")
+        ->addWidget(m_openaiKeyEdit);
 
-    grpLayout->addWidget(new QLabel("Tripo3D API Key (3D Generation):"), 3, 0);
     m_tripoKeyEdit = new QLineEdit(grp);
-    m_tripoKeyEdit->setEchoMode(QLineEdit::Password);
-    m_tripoKeyEdit->setPlaceholderText("tsk_...");
-    grpLayout->addWidget(m_tripoKeyEdit, 3, 1, 1, 2);
+    provider("Tripo3D API Key (3D Generation)",
+             "Used by 3D nodes to turn images and prompts into 3D models.",
+             "Get a Tripo3D Key", "https://platform.tripo3d.ai/api-keys", m_tripoKeyEdit, "tsk_...")
+        ->addWidget(m_tripoKeyEdit);
 
     layout->addWidget(collapsibleGroup(grp, w, "Keys for AI providers and 3D generation. Stored securely in system settings.", VectorIcons::getPixmap(IconType::SparkleLogo, 28, "#52c5ec")));
     layout->addStretch();
