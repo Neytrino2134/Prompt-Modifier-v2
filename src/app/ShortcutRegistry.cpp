@@ -1,5 +1,8 @@
 #include "ShortcutRegistry.h"
 #include "DialogChrome.h"
+#include "CollapsibleSection.h"
+#include <QScrollArea>
+#include <memory>
 #include <QApplication>
 #include <QWidget>
 #include <QAbstractButton>
@@ -215,11 +218,43 @@ QWidget* ShortcutRegistry::createEditor(QWidget* parent,bool readOnly){
     auto* page=new QWidget(parent);page->setProperty("shortcutEditor",true);page->setObjectName("shortcutSettings");auto* layout=new QVBoxLayout(page);
     auto* top=new QHBoxLayout;auto* search=new QLineEdit;search->setPlaceholderText("Поиск команды, категории или сочетания…");top->addWidget(search,1);
     auto* favorites=new QCheckBox("Quick Favorites");top->addWidget(favorites);layout->addLayout(top);
-    auto* table=new QTableWidget(page);table->setObjectName("shortcutTable");table->setColumnCount(readOnly?3:6);table->setHorizontalHeaderLabels(readOnly?QStringList{"Категория","Команда","Сочетания"}:QStringList{"Категория","Команда","Основное","Дополнительное 1","Дополнительное 2","Избранное"});table->verticalHeader()->hide();table->setEditTriggers(QAbstractItemView::NoEditTriggers);table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);table->horizontalHeader()->setSectionResizeMode(1,QHeaderView::Stretch);layout->addWidget(table,1);
-    auto rebuild=[this,table,search,favorites,readOnly]{table->setRowCount(0);for(const auto& c:m_commands){if(favorites->isChecked()&&!c.favorite)continue;if(!(c.category+" "+c.title+" "+badge(c.id)).contains(search->text(),Qt::CaseInsensitive))continue;const int row=table->rowCount();table->insertRow(row);table->setItem(row,0,new QTableWidgetItem(c.category.contains("::")?QString("Окна и панели"):c.category));auto* title=new QTableWidgetItem(c.title);title->setToolTip(c.error.isEmpty()?c.id:c.error);table->setItem(row,1,title);if(readOnly){table->setItem(row,2,new QTableWidgetItem(badge(c.id)));continue;}
-        for(int col=0;col<3;++col){auto* edit=new QKeySequenceEdit(c.keys.value(col),table);edit->setMaximumSequenceLength(1);table->setCellWidget(row,col+2,edit);connect(edit,&QKeySequenceEdit::editingFinished,table,[this,id=c.id,col,edit]{auto* current=command(id);if(!current)return;auto keys=current->keys;while(keys.size()<=col)keys.append(QKeySequence());keys[col]=edit->keySequence();QString error;if(!setKeys(id,keys,&error)){edit->setKeySequence(current->keys.value(col));QMessageBox::warning(edit,"Конфликт горячих клавиш",error);}});}
-        auto* favorite=new QCheckBox(table);favorite->setChecked(c.favorite);table->setCellWidget(row,5,favorite);connect(favorite,&QCheckBox::toggled,table,[this,id=c.id](bool on){setFavorite(id,on);});
-    }};
+    auto* scroll=new QScrollArea(page);scroll->setObjectName("shortcutSections");scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);
+    auto* host=new QWidget;host->setStyleSheet("background:transparent;");auto* hostLayout=new QVBoxLayout(host);hostLayout->setContentsMargins(0,0,6,0);hostLayout->setSpacing(10);scroll->setWidget(host);layout->addWidget(scroll,1);
+    auto expandedState=std::make_shared<QHash<QString,bool>>();
+    auto groupOf=[](const ShortcutCommand& c)->QString{
+        static const QStringList nodeIds{"text","viewer","images","processor","output","analyzer","media","translator","note","sequence","video","chat","imageEditor","imageAnalyzer","character","data","storyboard","threeD","videoPrompt","videoOutput","characterCard","characterAnalyzer"};
+        if(c.id.startsWith("canvas.align"))return QString("Холст: выделение и выравнивание");
+        if(c.id.startsWith("canvas.")&&nodeIds.contains(c.id.mid(7)))return QString("Ноды: создание");
+        if(c.category.contains("::")||c.category.contains("Окна")||c.category.contains("панел"))return QString("Окна и панели");
+        if(c.category=="Просмотр изображения"||c.category=="Мини просмотр")return QString("Image Viewer: ")+c.category;
+        if(c.category=="Маска")return QString("Image Editor: Маска");
+        if(c.category.startsWith("PixFlow: "))return QString("Image Editor: ")+c.category.mid(9);
+        return c.category;
+    };
+    auto rebuild=[this,hostLayout,host,search,favorites,readOnly,expandedState,groupOf]{
+        while(auto* item=hostLayout->takeAt(0)){if(auto* widget=item->widget())widget->deleteLater();delete item;}
+        QStringList order;QHash<QString,QList<const ShortcutCommand*>> groups;
+        for(const auto& c:m_commands){if(favorites->isChecked()&&!c.favorite)continue;if(!(c.category+" "+c.title+" "+badge(c.id)).contains(search->text(),Qt::CaseInsensitive))continue;const auto key=groupOf(c);if(!groups.contains(key))order<<key;groups[key].append(&c);}
+        const bool searching=!search->text().isEmpty()||favorites->isChecked();
+        for(const auto& key:order) {
+            auto* section=new CollapsibleSection(key,host);auto* table=new QTableWidget(section);table->setObjectName("shortcutTable");
+            table->setColumnCount(readOnly?2:5);table->setHorizontalHeaderLabels(readOnly?QStringList{"Команда","Сочетания"}:QStringList{"Команда","Основное","Дополнительное 1","Дополнительное 2","Избранное"});
+            table->verticalHeader()->hide();table->setEditTriggers(QAbstractItemView::NoEditTriggers);table->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);table->horizontalHeader()->setSectionResizeMode(0,QHeaderView::Stretch);
+            for(const auto* cp:groups[key]) {
+                const auto& c=*cp;const int row=table->rowCount();table->insertRow(row);auto* title=new QTableWidgetItem(c.title);title->setToolTip(c.error.isEmpty()?c.id:c.error);table->setItem(row,0,title);
+                if(readOnly){table->setItem(row,1,new QTableWidgetItem(badge(c.id)));continue;}
+                for(int col=0;col<3;++col){auto* edit=new QKeySequenceEdit(c.keys.value(col),table);edit->setMaximumSequenceLength(1);table->setCellWidget(row,col+1,edit);connect(edit,&QKeySequenceEdit::editingFinished,table,[this,id=c.id,col,edit]{auto* current=command(id);if(!current)return;auto keys=current->keys;while(keys.size()<=col)keys.append(QKeySequence());keys[col]=edit->keySequence();QString error;if(!setKeys(id,keys,&error)){edit->setKeySequence(current->keys.value(col));QMessageBox::warning(edit,"Конфликт горячих клавиш",error);}});}
+                auto* favorite=new QCheckBox(table);favorite->setChecked(c.favorite);table->setCellWidget(row,4,favorite);connect(favorite,&QCheckBox::toggled,table,[this,id=c.id](bool on){setFavorite(id,on);});
+            }
+            const int rowHeight=readOnly?30:36;for(int row=0;row<table->rowCount();++row)table->setRowHeight(row,rowHeight);
+            table->setFixedHeight(table->horizontalHeader()->height()+table->rowCount()*rowHeight+4);
+            section->contentLayout()->addWidget(table);
+            const bool open=searching||expandedState->value(key,order.indexOf(key)==0);
+            section->onToggled=[expandedState,key](bool on){expandedState->insert(key,on);};
+            section->setExpanded(open,false);hostLayout->addWidget(section);
+        }
+        hostLayout->addStretch(1);
+    };
     connect(search,&QLineEdit::textChanged,page,[rebuild]{rebuild();});connect(favorites,&QCheckBox::toggled,page,[rebuild]{rebuild();});connect(this,&ShortcutRegistry::changed,page,[page,rebuild]{QTimer::singleShot(0,page,rebuild);});
     if(!readOnly){auto* bottom=new QHBoxLayout;auto* presetsCombo=new QComboBox;presetsCombo->addItems(presets());bottom->addWidget(new QLabel("Пресеты"));bottom->addWidget(presetsCombo,1);auto* save=new QPushButton("Сохранить пресет…");auto* load=new QPushButton("Применить");auto* resetButton=new QPushButton("Сбросить всё");bottom->addWidget(save);bottom->addWidget(load);bottom->addWidget(resetButton);layout->addLayout(bottom);connect(save,&QPushButton::clicked,page,[this,page,presetsCombo]{bool ok=false;const auto name=QInputDialog::getText(page,"Пресет горячих клавиш","Название",QLineEdit::Normal,{},&ok).trimmed();if(ok&&!name.isEmpty()&&!name.contains('/')){savePreset(name);presetsCombo->clear();presetsCombo->addItems(presets());presetsCombo->setCurrentText(name);}});connect(load,&QPushButton::clicked,page,[this,presetsCombo]{loadPreset(presetsCombo->currentText());});connect(resetButton,&QPushButton::clicked,page,[this,page]{if(QMessageBox::question(page,"Сброс настроек","Вернуть все сочетания по умолчанию и очистить Quick Favorites?")==QMessageBox::Yes)reset();});layout->addWidget(new QLabel("Правый клик по кнопке или пункту меню: назначить сочетание / добавить в Quick Favorites. Q — избранное."));}
     rebuild();return page;

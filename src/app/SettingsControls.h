@@ -2,6 +2,7 @@
 #include "app/ThemePalette.h"
 #pragma once
 #include "VectorIcons.h"
+#include "CollapsibleSection.h"
 #include <QCheckBox>
 #include <QPushButton>
 #include <QComboBox>
@@ -130,12 +131,7 @@ inline QWidget* settingChoices(QComboBox* source,IconType icon,QWidget* parent,i
     return new SettingChoices(source,icon,parent,columns,themes);
 }
 inline QWidget* settingSection(const QString& title,const QString& description,IconType icon,QWidget* parent,QVBoxLayout** content) {
-    auto* frame=new QFrame(parent);frame->setObjectName("settingSection");frame->setAttribute(Qt::WA_StyledBackground);
-    frame->setStyleSheet("QFrame#settingSection {background:#101b2a;border:1px solid #2a4057;border-radius:12px;}");
-    auto* layout=new QVBoxLayout(frame);layout->setContentsMargins(16,14,16,16);layout->setSpacing(12);
-    auto* row=new QHBoxLayout;auto* badge=new QLabel(frame);badge->setPixmap(VectorIcons::getPixmap(icon,28,"#52c5ec"));row->addWidget(badge);
-    auto* text=new QVBoxLayout;auto* heading=new QLabel(title,frame);heading->setStyleSheet("font-size:15px;font-weight:600;color:#e2ecfa;");
-    auto* detail=new QLabel(description,frame);detail->setWordWrap(true);detail->setStyleSheet("font-size:11px;color:#90abc7;");text->addWidget(heading);text->addWidget(detail);row->addLayout(text,1);layout->addLayout(row);
-    *content=layout;return frame;
+    auto* section=new CollapsibleSection(title,parent,description,VectorIcons::getPixmap(icon,28,"#52c5ec"));
+    *content=section->contentLayout();return section;
 }
 }

@@ -1,6 +1,7 @@
 #include "services/ModelCatalog.h"
 #include "SpeechModelChoices.h"
 #include "ShortcutRegistry.h"
+#include "CollapsibleSection.h"
 #include "NotificationPreferences.h"
 #include <QSignalBlocker>
 #include "SettingsControls.h"
@@ -72,7 +73,7 @@ QWidget *SettingsDialog::createApiTab() {
     m_tripoKeyEdit->setPlaceholderText("tsk_...");
     grpLayout->addWidget(m_tripoKeyEdit, 3, 1, 1, 2);
 
-    layout->addWidget(grp);
+    layout->addWidget(collapsibleGroup(grp, w));
     layout->addStretch();
     return w;
 }
@@ -116,7 +117,7 @@ QWidget *SettingsDialog::createAutosaveTab() {
                                grp);
     folders->setWordWrap(true);
     grpLayout->addWidget(folders, 2, 0, 1, 3);
-    layout->addWidget(grp);
+    layout->addWidget(collapsibleGroup(grp, w));
     layout->addStretch();
     return w;
 }
@@ -140,7 +141,7 @@ QWidget *SettingsDialog::createModelsTab() {
         subtitle->setStyleSheet("color:#90abc7;font-size:12px;");
         rows->addWidget(subtitle);
         rows->addWidget(new ModelSettingChoices(source, speech, section));
-        layout->addWidget(section);
+        layout->addWidget(collapsibleGroup(section, w));
     };
     m_defaultTextModelCombo = new QComboBox(w);
     m_defaultTextModelCombo->setObjectName("defaultTextModel");
@@ -211,7 +212,7 @@ QWidget *SettingsDialog::createSoundTab() {
             [this](int val) { m_soundVolumeLabel->setText(QString("%1%").arg(val)); });
     grpLayout->addWidget(m_soundVolumeLabel, 2, 2);
 
-    layout->addWidget(grp);
+    layout->addWidget(collapsibleGroup(grp, w));
     layout->addStretch();
     return w;
 }
@@ -235,7 +236,7 @@ QWidget *SettingsDialog::createCloudTab() {
     infoLabel->setStyleSheet("color: #64748b; font-size: 11px;");
     grpLayout->addWidget(infoLabel);
 
-    layout->addWidget(grp);
+    layout->addWidget(collapsibleGroup(grp, w));
     layout->addStretch();
     return w;
 }
@@ -279,7 +280,7 @@ QWidget *SettingsDialog::createTrayTab() {
     connect(m_minimizeActionCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
             [this](int idx) { m_minimizeToTrayOnMinCheck->setChecked(idx == 1); });
 
-    layout->addWidget(grp);
+    layout->addWidget(collapsibleGroup(grp, w));
     layout->addStretch();
     return w;
 }
