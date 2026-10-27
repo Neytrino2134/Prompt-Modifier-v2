@@ -80,19 +80,20 @@ void SettingsDialog::setupUi() {
         }
         m_tabWidget->addTab(page, title);
     };
-    addPage(createApiTab(), "🔑 API Keys");
+    addPage(createApiTab(), "🔑 API Keys", "Keys for AI providers and 3D generation. Stored in system settings.");
     addPage(createAppearanceTab(), "🎨 Appearance");
-    addPage(createAutosaveTab(), "💾 Autosave & Storage");
-    addPage(createModelsTab(), "🧠 Models & AI");
-    addPage(createSoundTab(), "🔊 Sound");
-    addPage(createCloudTab(), "☁️ Cloud & Backup");
-    addPage(createTrayTab(), "🗔 Tray & Window");
+    addPage(createAutosaveTab(), "💾 Autosave & Storage", "Session autosave interval and default folders for generated files.");
+    addPage(createModelsTab(), "🧠 Models & AI", "Default models and generation parameters for each task.");
+    addPage(createSoundTab(), "🔊 Sound", "Sound notifications for finished and failed generations.");
+    addPage(createCloudTab(), "☁️ Cloud & Backup", "Local project backups and cloud synchronization.");
+    addPage(createTrayTab(), "🗔 Tray & Window", "System tray behavior when closing or minimizing the window.");
     auto *shortcuts = new QWidget(this);
     auto *shortcutsLayout = new QVBoxLayout(shortcuts);
-    shortcutsLayout->setContentsMargins(0, 0, 0, 0);
+    shortcutsLayout->setContentsMargins(12, 12, 12, 0);
+    shortcutsLayout->addWidget(pageHeader(shortcuts, "Горячие клавиши", "Команды по темам: назначайте основное и дополнительные сочетания, добавляйте в избранное."));
     m_tabWidget->addTab(shortcuts, "Горячие клавиши");
     connect(m_tabWidget, &QTabWidget::currentChanged, shortcuts, [shortcuts, shortcutsLayout](int index) {
-        if (index == 7 && shortcutsLayout->count() == 0)
+        if (index == 7 && shortcutsLayout->count() == 1)
             shortcutsLayout->addWidget(ShortcutRegistry::instance().createEditor(shortcuts));
     });
     for (auto *source :

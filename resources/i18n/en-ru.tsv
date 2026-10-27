@@ -1955,3 +1955,9 @@ Next screen half	Следующая половина экрана
 Hide panels — canvas only	Скрыть панели — только холст
 System	Системный
 Rounded Gradient	Скруглённый градиент
+Keys for AI providers and 3D generation. Stored in system settings.	Ключи для ИИ-провайдеров и 3D-генерации. Хранятся в системных настройках.
+Session autosave interval and default folders for generated files.	Интервал автосохранения сессии и папки по умолчанию для созданных файлов.
+Default models and generation parameters for each task.	Модели по умолчанию и параметры генерации для каждой задачи.
+Sound notifications for finished and failed generations.	Звуковые уведомления о завершении и ошибках генерации.
+Local project backups and cloud synchronization.	Локальные резервные копии проектов и облачная синхронизация.
+System tray behavior when closing or minimizing the window.	Поведение системного трея при закрытии и сворачивании окна.
