@@ -78,7 +78,7 @@ public:
         setStyleSheet("QFrame#settingSection {background:#101b2a;border:1px solid #2a4057;border-radius:12px;}");
         auto* outer=new QVBoxLayout(this);outer->setContentsMargins(2,2,2,2);outer->setSpacing(0);
         m_header=new CollapsibleHeader(title,detail,icon,this);outer->addWidget(m_header);outer->setAlignment(m_header,Qt::AlignTop);
-        m_clip=new SlideClip(this);m_body=new QWidget(m_clip);m_clip->setBody(m_body);m_body->setStyleSheet("background:transparent;border:none;");
+        m_clip=new SlideClip(this);m_body=new QWidget(m_clip);m_clip->setBody(m_body);m_body->setObjectName("collapsibleBody");m_body->setStyleSheet("QWidget#collapsibleBody {background:transparent;border:none;}");
         m_content=new QVBoxLayout(m_body);m_content->setContentsMargins(14,4,14,14);m_content->setSpacing(12);
         outer->addWidget(m_clip);
         m_fx=new QGraphicsOpacityEffect(m_body);m_fx->setEnabled(false);m_body->setGraphicsEffect(m_fx);

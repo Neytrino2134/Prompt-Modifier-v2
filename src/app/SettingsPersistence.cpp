@@ -353,6 +353,8 @@ void SettingsDialog::connectLiveSettings() {
         }
     };
     auto *wheelGuard = new WheelGuard(this);
+    for (auto *combo : findChildren<QComboBox *>())
+        combo->installEventFilter(wheelGuard);
     for (auto *slider : findChildren<QSlider *>()) {
         slider->installEventFilter(wheelGuard);
         connect(slider, &QSlider::valueChanged, this, scheduleSave);
