@@ -13,6 +13,10 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QRandomGenerator>
+#include <QVariantAnimation>
+#include <QEasingCurve>
+#include <QVariantAnimation>
+#include <QEasingCurve>
 #include <QSettings>
 #include <QShowEvent>
 #include <QVBoxLayout>
@@ -20,6 +24,72 @@
 
 namespace UI {
 
+namespace {
+// Draws a snapshot that blurs, zooms and fades; used to dissolve the welcome screen in and out.
+class TransitionOverlay final : public QWidget {
+public:
+    TransitionOverlay(QWidget *host, const QPixmap &snapshot, bool fadeIn, std::function<void()> done)
+        : QWidget(host), m_fadeIn(fadeIn), m_done(std::move(done)) {
+        setAttribute(Qt::WA_TransparentForMouseEvents, !fadeIn);
+        setAttribute(Qt::WA_NoSystemBackground);
+        setGeometry(host->rect());
+        m_small = snapshot.scaled(snapshot.size() / 2, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        m_animation.setDuration(fadeIn ? 460 : 420);
+        m_animation.setEasingCurve(QEasingCurve::InOutCubic);
+        m_animation.setStartValue(0.0);
+        m_animation.setEndValue(1.0);
+        connect(&m_animation, &QVariantAnimation::valueChanged, this, qOverload<>(&QWidget::update));
+        connect(&m_animation, &QVariantAnimation::finished, this, [this] {
+            if (m_done) m_done();
+            deleteLater();
+        });
+        raise();
+        show();
+        m_animation.start();
+    }
+protected:
+    void paintEvent(QPaintEvent *) override {
+        const qreal value = m_animation.currentValue().toReal();
+        const qreal s = m_fadeIn ? 1 - value : value; // 0: sharp and opaque, 1: blurred and gone
+        const qreal radius = 12 * s, scale = 1 + .06 * s;
+        const QSizeF extent(width() * scale, height() * scale);
+        const QRectF target(QPointF((width() - extent.width()) / 2, (height() - extent.height()) / 2), extent);
+        QPixmap composite(size());
+        composite.fill(Qt::transparent);
+        {
+            QPainter layer(&composite);
+            layer.setRenderHint(QPainter::SmoothPixmapTransform);
+            const QPointF taps[]{{0, 0}, {radius, 0}, {-radius, 0}, {0, radius}, {0, -radius},
+                                 {radius * .7, radius * .7}, {-radius * .7, radius * .7},
+                                 {radius * .7, -radius * .7}, {-radius * .7, -radius * .7}};
+            const int count = radius < .5 ? 1 : 9;
+            for (int i = 0; i < count; ++i) {
+                layer.setOpacity(1.0 / (i + 1)); // running average of the taps
+                layer.drawPixmap(target.translated(taps[i]), m_small, QRectF(m_small.rect()));
+            }
+        }
+        QPainter p(this);
+        p.setOpacity(1 - s);
+        p.drawPixmap(0, 0, composite);
+    }
+private:
+    QPixmap m_small;
+    QVariantAnimation m_animation;
+    bool m_fadeIn;
+    std::function<void()> m_done;
+};
+}
+
+void StartupWelcomeScreen::playTransition(QWidget *host, const QPixmap &snapshot, bool fadeIn, std::function<void()> done) {
+    new TransitionOverlay(host, snapshot, fadeIn, std::move(done));
+}
+
+void StartupWelcomeScreen::dismissAnimated() {
+    const QPixmap snapshot = grab();
+    hide();
+    if (parentWidget()) playTransition(parentWidget(), snapshot, false);
+    deleteLater();
+}
 StartupWelcomeScreen::StartupWelcomeScreen(bool canResume, QWidget *parent)
     : QWidget(parent) {
     setObjectName("startupWelcomeScreen");
@@ -184,7 +254,8 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
 
 void StartupWelcomeScreen::choose(Action action) {
     m_action = action;
-    hide();
+    if (!m_deferredDismiss)
+        hide();
     emit actionSelected();
 }
 

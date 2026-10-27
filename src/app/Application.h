@@ -20,7 +20,7 @@ public:
     ~Application() override = default;
 
     bool initialize(bool restorePreviousSession = true);
-    void showStartupWelcome();
+    void showStartupWelcome(bool animateIn = false);
     bool notify(QObject* receiver, QEvent* event) override;
     MainWindow* mainWindow() const { return m_mainWindow.get(); }
 

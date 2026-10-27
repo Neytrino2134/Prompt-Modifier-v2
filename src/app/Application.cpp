@@ -25,6 +25,7 @@
 #include "StyledTooltip.h"
 #include "UnifiedMenuStyle.h"
 #include "StartupWelcomeScreen.h"
+#include <QPointer>
 
 namespace App {
 
@@ -241,10 +242,13 @@ bool Application::initialize(bool restorePreviousSession) {
     return true;
 }
 
-void Application::showStartupWelcome() {
+void Application::showStartupWelcome(bool animateIn) {
     if (!m_mainWindow)
         return;
-    UI::StartupWelcomeScreen welcome(m_mainWindow->hasPreviousSession(), m_mainWindow.get());
+    // Heap-allocated: after the choice it dissolves over the loaded canvas and deletes itself.
+    auto *welcomePtr = new UI::StartupWelcomeScreen(m_mainWindow->hasPreviousSession(), m_mainWindow.get());
+    auto &welcome = *welcomePtr;
+    welcome.setDeferredDismiss(true);
     QEventLoop choice;
     connect(&welcome, &UI::StartupWelcomeScreen::actionSelected, &choice, &QEventLoop::quit);
     connect(this, &QCoreApplication::aboutToQuit, &choice, &QEventLoop::quit);
@@ -253,6 +257,17 @@ void Application::showStartupWelcome() {
     welcome.raise();
     m_mainWindow->show();
     welcome.raise();
+    if (animateIn) {
+        // Reveal from a snapshot so the screen blurs and zooms into place instead of popping in.
+        const QPixmap snapshot = welcome.grab();
+        welcome.hide();
+        UI::StartupWelcomeScreen::playTransition(m_mainWindow.get(), snapshot, true, [welcomePtr = QPointer<UI::StartupWelcomeScreen>(welcomePtr)] {
+            if (welcomePtr) {
+                welcomePtr->show();
+                welcomePtr->raise();
+            }
+        });
+    }
     setQuitOnLastWindowClosed(true);
     QTimer::singleShot(0, &welcome, [this] {
         // Flush the first welcome paint before dismissing the independent splash.
@@ -260,8 +275,10 @@ void Application::showStartupWelcome() {
         emit startupWelcomeVisible();
     });
     choice.exec();
-    if (closingDown() || !m_mainWindow->isVisible())
+    if (closingDown() || !m_mainWindow->isVisible()) {
+        delete welcomePtr;
         return;
+    }
     if (welcome.selectedAction() == UI::StartupWelcomeScreen::Action::Resume) {
         if (!m_mainWindow->resumePreviousSession())
             m_mainWindow->startNewWorkspace();
@@ -277,6 +294,7 @@ void Application::showStartupWelcome() {
     m_mainWindow->raise();
     m_mainWindow->activateWindow();
     setQuitOnLastWindowClosed(true);
+    welcomePtr->dismissAnimated();
 }
 
 bool Application::notify(QObject* receiver,QEvent* event) {

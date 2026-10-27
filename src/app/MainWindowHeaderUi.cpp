@@ -277,7 +277,7 @@ void MainWindow::setupHeaderActions() {
     connect(m_appHeader, &UI::AppHeader::closeRequested, this, &QWidget::close);
     connect(m_appHeader, &UI::AppHeader::homeRequested, this, [this]() {
         if (auto *application = qobject_cast<Application *>(qApp))
-            application->showStartupWelcome();
+            application->showStartupWelcome(true);
     });
     connect(m_appHeader, &UI::AppHeader::resetCanvasRequested, this, &MainWindow::onResetCamera);
     connect(m_appHeader, &UI::AppHeader::clearCanvasRequested, this, &MainWindow::onClearCanvas);

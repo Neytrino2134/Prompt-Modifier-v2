@@ -4,6 +4,8 @@
 #include <QElapsedTimer>
 #include <QPushButton>
 #include <QTimer>
+#include <functional>
+#include <QPixmap>
 class QLabel;
 
 namespace UI {
@@ -17,6 +19,10 @@ public:
     Action selectedAction() const { return m_action; }
     int hoveredNode() const { return m_hoveredNode; }
     QList<QRectF> backgroundNodes() const;
+    // With deferred dismissal choose() leaves the screen visible; the owner then calls dismissAnimated().
+    void setDeferredDismiss(bool deferred) { m_deferredDismiss = deferred; }
+    void dismissAnimated();
+    static void playTransition(QWidget *host, const QPixmap &snapshot, bool fadeIn, std::function<void()> done = {});
 
 signals:
     void actionSelected();
@@ -40,6 +46,7 @@ private:
     struct Pulse { int node; qint64 start; };
     QList<Pulse> m_pulses;
     bool m_dragArmed{false};
+    bool m_deferredDismiss{false};
     QPoint m_dragOrigin;
     Action m_action{Action::Dismissed};
     int m_hoveredNode{-1};
