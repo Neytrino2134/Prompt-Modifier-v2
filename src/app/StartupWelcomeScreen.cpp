@@ -29,11 +29,11 @@
 namespace UI {
 
 // Appearance runs in three stages: background, then content, then background effects; leaving runs in reverse.
-static qreal phase(qreal t, qreal from, qreal to) { return std::clamp((t - from) / (to - from), 0.0, 1.0); }
+static qreal stageProgress(qreal t, qreal from, qreal to) { return std::clamp((t - from) / (to - from), 0.0, 1.0); }
 
 void StartupWelcomeScreen::setProgress(qreal t) {
     m_t = t;
-    const qreal contentAlpha = phase(t, .30, .65);
+    const qreal contentAlpha = stageProgress(t, .30, .65);
     m_contentFx->setEnabled(contentAlpha < 1.0);
     m_contentFx->setOpacity(contentAlpha);
     update();
@@ -345,7 +345,7 @@ QList<QRectF> StartupWelcomeScreen::backgroundNodes() const {
 void StartupWelcomeScreen::paintEvent(QPaintEvent *) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    p.setOpacity(phase(m_t, 0, .35));
+    p.setOpacity(stageProgress(m_t, 0, .35));
     QLinearGradient bg(0, 0, width(), height());
     bg.setColorAt(0, QColor("#07131f"));
     bg.setColorAt(.52, QColor("#081a2a"));
@@ -356,7 +356,7 @@ void StartupWelcomeScreen::paintEvent(QPaintEvent *) {
         for (int x = 18; x < width(); x += 24)
             p.drawPoint(x, y);
 
-    p.setOpacity(phase(m_t, .60, 1.0));
+    p.setOpacity(stageProgress(m_t, .60, 1.0));
     // Translucent windows, image tiles and sparkles drift gently in the space outside the central layout.
     {
         const QRectF keepOut(QRectF(0, 0, 1280, 780).translated((width() - 1280) / 2., (height() - 780) / 2.).adjusted(-20, -20, 20, 20));
@@ -469,7 +469,7 @@ void StartupWelcomeScreen::paintEvent(QPaintEvent *) {
         p.drawLine(r.left() + 16, r.bottom() - 20, r.right() - 35, r.bottom() - 20);
         p.drawLine(r.left() + 16, r.bottom() - 12, r.right() - 55, r.bottom() - 12);
     }
-    p.setOpacity(phase(m_t, 0, .35));
+    p.setOpacity(stageProgress(m_t, 0, .35));
     p.setPen(QPen(QColor("#194058"), 1));
     p.setBrush(Qt::NoBrush);
     p.drawRect(rect().adjusted(0, 0, -1, -1));
