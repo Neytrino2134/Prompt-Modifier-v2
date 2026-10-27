@@ -92,7 +92,7 @@ enum class IconType {
     MediaPlay,MediaPause,MediaStop,MediaVolume,MediaMusic,MediaPrevious,MediaNext,
     NotificationBellCheck,NotificationBellMinus,LinkChain,ClipboardPaste,
     ModelTerra, ModelSol, ModelLuna, ModelAstra, ModelGemini, ModelBanana,
-    ModelFlare, ModelSunburst, ModelSpeech
+    ModelFlare, ModelSunburst, ModelSpeech, ModelBananaFlash
 };
 
 inline IconType modelIcon(const QString& id, IconType fallback = IconType::Document) {
@@ -104,7 +104,8 @@ inline IconType modelIcon(const QString& id, IconType fallback = IconType::Docum
     if (id.contains("sunburst")) return IconType::ModelSunburst;
     if (id.contains("flare")) return IconType::ModelFlare;
     if (id.startsWith("gpt-image")) return IconType::Image;
-    if (id.startsWith("gemini-") && (id.contains("image") || id.contains("banana"))) return IconType::ModelBanana;
+    if (id.startsWith("gemini-") && (id.contains("image") || id.contains("banana")))
+        return id.contains("flash") ? IconType::ModelBananaFlash : IconType::ModelBanana;
     if (id.startsWith("gemini-")) return IconType::ModelGemini;
     return fallback;
 }
