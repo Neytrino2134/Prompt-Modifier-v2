@@ -22,6 +22,9 @@
 #include "../canvas/NodeFactory.h"
 
 #include <QMenuBar>
+#include <QHash>
+#include <QRegularExpression>
+#include "VectorIcons.h"
 #include <QMenu>
 #include <QStatusBar>
 #include <QFileDialog>
@@ -279,6 +282,55 @@ void MainWindow::createMenus() {
                            "<p>Native C++20 + Qt 6 + Direct3D 11 GPU-accelerated infinite reference canvas "
                            "with Google Gemini & Imagen 3 AI integration.</p>");
     });
+
+    // Flat monochrome icons for every item; emoji prefixes in the labels are dropped.
+    using UI::IconType;
+    static const QHash<QString, IconType> icons{
+        {"Import Images...", IconType::Image}, {"Export Canvas Image...", IconType::ArchiveBox},
+        {"Open Project...", IconType::Folder}, {"Save Project...", IconType::Save},
+        {"Clear Canvas", IconType::ClearCacheBroom}, {"Exit", IconType::WinClose},
+        {"Undo", IconType::Undo}, {"Redo", IconType::Redo}, {"Copy Selection", IconType::Copy},
+        {"Duplicate Selection", IconType::Stack}, {"Paste", IconType::ClipboardPaste},
+        {"Select All", IconType::SelectMarquee}, {"Delete Selected", IconType::TrashCan},
+        {"Align Selected Nodes", IconType::GridDots},
+        {"AI Image Editor", IconType::Camera}, {"Text Input", IconType::LetterT},
+        {"Image Viewer", IconType::Eye}, {"Image Input", IconType::Image},
+        {"Prompt Processor", IconType::Stack}, {"Image Output", IconType::Image},
+        {"Character Card", IconType::LetterA}, {"Image Analyzer", IconType::CropPen},
+        {"Translator", IconType::MoreDots}, {"Gemini Chat", IconType::LetterA},
+        {"Note", IconType::PromptDoc}, {"Reroute Dot", IconType::RerouteFast},
+        {"Тестовая стеклянная панель", IconType::PanelAnimationBg},
+        {"Toggle Full Screen", IconType::FullscreenBox}, {"Frame Selection / All", IconType::Crosshair},
+        {"Reset Zoom (100%)", IconType::ResetCanvasLoop}, {"Zoom In", IconType::Plus}, {"Zoom Out", IconType::Minus},
+        {"Graph Statistics & Telemetry...", IconType::StatusToggleBars}, {"Task Queue...", IconType::QueueDrawerDoc},
+        {"Generation History...", IconType::HistoryClock}, {"Preset & Prompt Catalog...", IconType::SparkleLogo},
+        {"Debug Console Log...", IconType::TerminalConsole}, {"Toggle Performance HUD (F3)", IconType::GenerationBolt},
+        {"API Keys & AI Config...", IconType::SettingsGear}, {"Controls & Shortcuts...", IconType::HelpQuestion},
+        {"About PromptModifier2", IconType::SparkleLogo}};
+    const auto decorate = [](auto &&self, QMenu *menu) -> void {
+        for (auto *action : menu->actions()) {
+            if (action->isSeparator())
+                continue;
+            auto text = action->text();
+            text.remove(QRegularExpression("^[^\\p{L}&]+"));
+            action->setText(text);
+            QString key = text;
+            key.remove('&');
+            IconType type = IconType::Lines;
+            if (icons.contains(key))
+                type = icons.value(key);
+            else if (key.startsWith("Distribute"))
+                type = IconType::GridDots;
+            else if (key.startsWith("Spawn"))
+                type = IconType::GenerationBolt;
+            action->setIcon(UI::VectorIcons::get(type, 16, "#8fb8d9", "#ffffff", "#ffffff"));
+            if (action->menu())
+                self(self, action->menu());
+        }
+    };
+    for (auto *topAction : mb->actions())
+        if (topAction->menu())
+            decorate(decorate, topAction->menu());
 }
 
 } // namespace App

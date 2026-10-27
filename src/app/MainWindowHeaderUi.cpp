@@ -279,6 +279,18 @@ void MainWindow::setupHeaderActions() {
         if (auto *application = qobject_cast<Application *>(qApp))
             application->showStartupWelcome(true);
     });
+    if (auto *mainMenuButton = m_appHeader->findChild<QPushButton *>("mainMenuBtn")) {
+        // Same File / Edit / Nodes... menus as the menu bar, as one context menu under the button.
+        connect(mainMenuButton, &QPushButton::clicked, this, [this, mainMenuButton]() {
+            QMenuBar *bar = m_customMenuBar ? m_customMenuBar : menuBar();
+            QMenu popup(this);
+            popup.setTitle(tr("Main Menu"));
+            for (auto *action : bar->actions())
+                if (action->menu())
+                    popup.addAction(action);
+            popup.exec(mainMenuButton->mapToGlobal(QPoint(0, mainMenuButton->height() + 4)));
+        });
+    }
     connect(m_appHeader, &UI::AppHeader::resetCanvasRequested, this, &MainWindow::onResetCamera);
     connect(m_appHeader, &UI::AppHeader::clearCanvasRequested, this, &MainWindow::onClearCanvas);
     connect(m_appHeader, &UI::AppHeader::undoRequested, m_canvasWidget, &UI::CanvasWidget::undoAction);

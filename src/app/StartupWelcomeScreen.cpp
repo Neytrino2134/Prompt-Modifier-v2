@@ -25,17 +25,16 @@
 namespace UI {
 
 namespace {
-// Draws a snapshot that blurs, zooms and fades; used to dissolve the welcome screen in and out.
+// Cross-fades a snapshot of the welcome screen in or out.
 class TransitionOverlay final : public QWidget {
 public:
     TransitionOverlay(QWidget *host, const QPixmap &snapshot, bool fadeIn, std::function<void()> done)
-        : QWidget(host), m_fadeIn(fadeIn), m_done(std::move(done)) {
+        : QWidget(host), m_snapshot(snapshot), m_fadeIn(fadeIn), m_done(std::move(done)) {
         setAttribute(Qt::WA_TransparentForMouseEvents, !fadeIn);
         setAttribute(Qt::WA_NoSystemBackground);
         setGeometry(host->rect());
-        m_small = snapshot.scaled(snapshot.size() / 2, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-        m_animation.setDuration(fadeIn ? 460 : 420);
-        m_animation.setEasingCurve(QEasingCurve::InOutCubic);
+        m_animation.setDuration(280);
+        m_animation.setEasingCurve(QEasingCurve::InOutQuad);
         m_animation.setStartValue(0.0);
         m_animation.setEndValue(1.0);
         connect(&m_animation, &QVariantAnimation::valueChanged, this, qOverload<>(&QWidget::update));
@@ -48,32 +47,14 @@ public:
         m_animation.start();
     }
 protected:
+    // A plain cross-fade of one pre-rendered frame: a single blit per tick.
     void paintEvent(QPaintEvent *) override {
         const qreal value = m_animation.currentValue().toReal();
-        const qreal s = m_fadeIn ? 1 - value : value; // 0: sharp and opaque, 1: blurred and gone
-        const qreal radius = 12 * s, scale = 1 + .06 * s;
-        const QSizeF extent(width() * scale, height() * scale);
-        const QRectF target(QPointF((width() - extent.width()) / 2, (height() - extent.height()) / 2), extent);
-        QPixmap composite(size());
-        composite.fill(Qt::transparent);
-        {
-            QPainter layer(&composite);
-            layer.setRenderHint(QPainter::SmoothPixmapTransform);
-            const QPointF taps[]{{0, 0}, {radius, 0}, {-radius, 0}, {0, radius}, {0, -radius},
-                                 {radius * .7, radius * .7}, {-radius * .7, radius * .7},
-                                 {radius * .7, -radius * .7}, {-radius * .7, -radius * .7}};
-            const int count = radius < .5 ? 1 : 9;
-            for (int i = 0; i < count; ++i) {
-                layer.setOpacity(1.0 / (i + 1)); // running average of the taps
-                layer.drawPixmap(target.translated(taps[i]), m_small, QRectF(m_small.rect()));
-            }
-        }
         QPainter p(this);
-        p.setOpacity(1 - s);
-        p.drawPixmap(0, 0, composite);
-    }
-private:
-    QPixmap m_small;
+        p.setOpacity(m_fadeIn ? value : 1 - value);
+        p.drawPixmap(rect(), m_snapshot);
+    }private:
+    QPixmap m_snapshot;
     QVariantAnimation m_animation;
     bool m_fadeIn;
     std::function<void()> m_done;

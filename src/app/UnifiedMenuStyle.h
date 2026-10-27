@@ -76,7 +76,7 @@ public:
             if (!action->shortcut().isEmpty() && !option.text.contains('\t'))
                 option.text += '\t' + action->shortcut().toString(QKeySequence::NativeText);
             QString badge;
-            if(menu->property("shortcutBadges").toBool()&&option.text.contains('\t')){
+            if(option.text.contains('\t')){
                 badge=option.text.section('\t',1).remove('[').remove(']');
                 option.text=option.text.section('\t',0,0);
             }
@@ -114,12 +114,13 @@ protected:
                 if (!menu->property("menuGlassEnabled").isValid())
                     menu->setProperty("menuGlassEnabled",true);
                 menu->setProperty("testPanelGlass",true);
+                menu->setProperty("shortcutBadges",true);
                 menu->setAttribute(Qt::WA_TranslucentBackground);
                 menu->setAttribute(Qt::WA_OpaquePaintEvent,false);
                 menu->setAutoFillBackground(false);
                 menu->setStyleSheet(QStringLiteral(
                     "QMenu { background: transparent; border: none; padding: 6px; color: #dce8f8; font-size: 12px; }"
-                    "QMenu::item { padding: 7px 26px 7px 12px; margin: 1px 0; border: none; border-radius: 5px; background: transparent; }"
+                    "QMenu::item { padding: 7px 56px 7px 12px; margin: 1px 0; border: none; border-radius: 5px; background: transparent; }"
                     "QMenu::item:selected { background: #007dbd; color: #ffffff; }"
                     "QMenu::item:disabled { color: #708298; }"
                     "QMenu::separator { height: 1px; background: rgba(125,155,192,40); margin: 4px 8px; }"));
