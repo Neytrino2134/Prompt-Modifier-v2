@@ -39,7 +39,7 @@ private:
     int m_hoveredNode{-1};
     QTimer m_animation;
     QElapsedTimer m_clock;
-    QPushButton *m_apiState{nullptr};
+    QLabel *m_apiState{nullptr};
     QLabel *m_slogan{nullptr};
 };
 

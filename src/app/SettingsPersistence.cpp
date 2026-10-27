@@ -1,6 +1,7 @@
 #include "services/ModelCatalog.h"
 #include "SpeechModelChoices.h"
 #include "ShortcutRegistry.h"
+#include "ApiKeyFields.h"
 #include <QTimer>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -194,6 +195,9 @@ void SettingsDialog::saveSettings() {
         if (key == "theme" || key.startsWith("interface/"))
             appearanceChanged = true;
     };
+    const bool keysChanged = settings.value("gemini_api_key").toString() != m_geminiKeyEdit->text().trimmed() ||
+                             settings.value("openai_api_key").toString() != m_openaiKeyEdit->text().trimmed() ||
+                             settings.value("tripo_api_key").toString() != m_tripoKeyEdit->text().trimmed();
     store("gemini_api_key", m_geminiKeyEdit->text().trimmed());
     store("openai_api_key", m_openaiKeyEdit->text().trimmed());
     Services::TripoClient::instance().setApiKey(m_tripoKeyEdit->text().trimmed());
@@ -319,6 +323,8 @@ void SettingsDialog::saveSettings() {
         settings.sync();
     NotificationPreferences::set(NotificationPreferences::Mode(m_notificationModeCombo->currentIndex()), m_notificationDurationSlider->value());
     m_applying = false;
+    if (keysChanged)
+        ApiKeyStore::instance().publish(this);
     if (changed || notificationChanged)
         emit preferencesChanged();
 }

@@ -339,6 +339,8 @@ set(SOURCES
     src/app/ApiKeyDialog.cpp
     src/app/SettingsDialog.h
     src/app/SettingsDialog.cpp
+    src/app/ApiKeysWindow.h
+    src/app/ApiKeysWindow.cpp
     src/app/SettingsAppearancePage.cpp
     src/app/SettingsPages.cpp
     src/app/SettingsPersistence.cpp

@@ -2,6 +2,7 @@
 #include "SpeechModelChoices.h"
 #include "ShortcutRegistry.h"
 #include "CollapsibleSection.h"
+#include "ApiKeyFields.h"
 #include "NotificationPreferences.h"
 #include <QSignalBlocker>
 #include "SettingsControls.h"
@@ -46,57 +47,12 @@ QWidget *SettingsDialog::createApiTab() {
     auto *grpLayout = new QVBoxLayout(grp);
     grpLayout->setSpacing(18);
 
-    // Each provider: title and "get a key" link on one row, description, then the key field.
-    const auto provider = [grp, grpLayout](const QString &title, const QString &description, const QString &linkText,
-                                           const QString &url, QLineEdit *edit, const QString &placeholder) {
-        auto *block = new QVBoxLayout;
-        block->setSpacing(6);
-        auto *row = new QHBoxLayout;
-        auto *heading = new QLabel(title, grp);
-        heading->setStyleSheet("font-size:14px;font-weight:600;color:#e2ecfa;");
-        auto *link = new QLabel(QString("<a href=\"%1\" style=\"color:#38bdf8;\">%2</a>").arg(url, UI::I18n::text(linkText)), grp);
-        link->setProperty("i18nKeepText", true);
-        link->setOpenExternalLinks(true);
-        row->addWidget(heading);
-        row->addStretch();
-        row->addWidget(link);
-        auto *detail = new QLabel(description, grp);
-        detail->setWordWrap(true);
-        detail->setStyleSheet("color:#90abc7;font-size:11px;");
-        edit->setEchoMode(QLineEdit::Password);
-        edit->setStyleSheet("QLineEdit {lineedit-password-character:8226;font-size:11px;}");
-        edit->setPlaceholderText(placeholder);
-        block->addLayout(row);
-        block->addWidget(detail);
-        grpLayout->addLayout(block);
-        return block;
-    };
-    m_geminiKeyEdit = new QLineEdit(grp);
-    auto *geminiBlock = provider("Google Gemini API Key",
-                                 "Primary AI engine for chat, prompt analysis, vision recognition and script generation across canvas nodes.",
-                                 "Get an API Key here", "https://aistudio.google.com/apikey", m_geminiKeyEdit, "AIzaSy...");
-    auto *geminiRow = new QHBoxLayout;
-    geminiRow->addWidget(m_geminiKeyEdit, 1);
-    auto *testGeminiBtn = new QPushButton("Test Key", grp);
-    testGeminiBtn->setObjectName("secondaryBtn");
-    connect(testGeminiBtn, &QPushButton::clicked, this, &SettingsDialog::onTestGeminiKey);
-    geminiRow->addWidget(testGeminiBtn);
-    geminiBlock->addLayout(geminiRow);
-    m_geminiStatusLabel = new QLabel("Key stored securely in system settings.", grp);
-    m_geminiStatusLabel->setStyleSheet("color: #64748b; font-size: 11px;");
-    geminiBlock->addWidget(m_geminiStatusLabel);
-
-    m_openaiKeyEdit = new QLineEdit(grp);
-    provider("OpenAI API Key (Optional)",
-             "Enables OpenAI models for chat, image generation and speech recognition across canvas nodes.",
-             "Get an OpenAI Key", "https://platform.openai.com/api-keys", m_openaiKeyEdit, "sk-proj-...")
-        ->addWidget(m_openaiKeyEdit);
-
-    m_tripoKeyEdit = new QLineEdit(grp);
-    provider("Tripo3D API Key (3D Generation)",
-             "Used by 3D nodes to turn images and prompts into 3D models.",
-             "Get a Tripo3D Key", "https://platform.tripo3d.ai/api-keys", m_tripoKeyEdit, "tsk_...")
-        ->addWidget(m_tripoKeyEdit);
+    const auto fields = ApiKeyFields::build(grp, grpLayout);
+    m_geminiKeyEdit = fields.gemini;
+    m_openaiKeyEdit = fields.openai;
+    m_tripoKeyEdit = fields.tripo;
+    m_geminiStatusLabel = fields.geminiStatus;
+    connect(fields.test, &QPushButton::clicked, this, &SettingsDialog::onTestGeminiKey);
 
     layout->addWidget(collapsibleGroup(grp, w, "Keys for AI providers and 3D generation. Stored securely in system settings.", VectorIcons::getPixmap(IconType::SparkleLogo, 28, "#52c5ec")));
     layout->addStretch();

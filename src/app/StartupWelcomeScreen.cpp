@@ -2,7 +2,9 @@
 #include <QWindow>
 
 #include "Application.h"
-#include "SettingsDialog.h"
+#include "ApiKeysWindow.h"
+#include "Localization.h"
+#include "VectorIcons.h"
 #include <QGraphicsDropShadowEffect>
 #include <QHideEvent>
 #include <QHBoxLayout>
@@ -50,6 +52,20 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
     auto *version = new QLabel("v0.1.0", this);
     version->setStyleSheet("color:#70dff5;border:1px solid #176985;border-radius:6px;padding:5px 9px;");
     top->addWidget(version);
+    auto *languageButton = new QPushButton(I18n::Controller::instance().language(), this);
+    languageButton->setObjectName("welcomeLanguage");
+    languageButton->setFixedSize(46, 28);
+    languageButton->setToolTip("Toggle Language (RU / EN)");
+    languageButton->setCursor(Qt::PointingHandCursor);
+    languageButton->setProperty("i18nKeepText", true);
+    languageButton->setStyleSheet("QPushButton{border:1px solid #176985;border-radius:6px;color:#70dff5;background:#0a2233;font-weight:700;}"
+                                  "QPushButton:hover{background:#176080;color:white;}");
+    connect(languageButton, &QPushButton::clicked, this, [languageButton] {
+        auto &controller = I18n::Controller::instance();
+        controller.setLanguage(controller.language() == "RU" ? "EN" : "RU");
+        languageButton->setText(controller.language());
+    });
+    top->addWidget(languageButton);
     const auto windowButton = [this, top](const QString &text, const QString &tip, auto action) {
         auto *button = new QPushButton(text, this);
         button->setFixedSize(30, 28);
@@ -107,11 +123,10 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
                           "font-size:11px;font-weight:700;letter-spacing:3px;padding:10px 18px;margin:10px 0;");
     root->addWidget(tagline,0,Qt::AlignHCenter);
 
-    m_apiState = new QPushButton(this);
+    m_apiState = new QLabel(this);
     m_apiState->setObjectName("welcomeApiState");
-    m_apiState->setCursor(Qt::PointingHandCursor);
+    m_apiState->setAlignment(Qt::AlignCenter);
     m_apiState->setFixedHeight(32);
-    connect(m_apiState, &QPushButton::clicked, this, &StartupWelcomeScreen::openApiSettings);
     root->addWidget(m_apiState, 0, Qt::AlignHCenter);
     refreshApiState();
 
@@ -138,7 +153,9 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
     root->addSpacing(10);
     root->addWidget(startNew, 0, Qt::AlignHCenter);
 
-    auto *settings = new QPushButton("⚙  API Settings", this);
+    auto *settings = new QPushButton("API Settings", this);
+    settings->setIcon(VectorIcons::get(IconType::SettingsGear, 18, "#a9bfd2", "#e8fbff", "#e8fbff"));
+    settings->setIconSize(QSize(18, 18));
     settings->setObjectName("welcomeApiSettings");
     settings->setCursor(Qt::PointingHandCursor);
     settings->setFixedHeight(34);
@@ -175,9 +192,8 @@ bool StartupWelcomeScreen::eventFilter(QObject *watched, QEvent *event) {
 }
 
 void StartupWelcomeScreen::openApiSettings() {
-    SettingsDialog settings(this);
-    settings.openApiPage();
-    settings.exec();
+    ApiKeysWindow window(this);
+    window.exec();
     refreshApiState();
 }
 
@@ -189,8 +205,8 @@ void StartupWelcomeScreen::refreshApiState() {
     m_apiState->setText(configured ? "●  API provider configured" : "○  Configure an API provider");
     m_apiState->setStyleSheet(
         configured
-            ? "QPushButton{color:#61edbd;background:#0a302d;border:0;border-radius:15px;padding:0 14px;font-weight:700;}QPushButton:hover{background:#105047;}"
-            : "QPushButton{color:#f3c875;background:#302817;border:0;border-radius:15px;padding:0 14px;font-weight:700;}QPushButton:hover{background:#4b3d1d;}");
+            ? "QLabel{color:#61edbd;background:#0a302d;border:0;border-radius:15px;padding:0 14px;font-weight:700;}"
+            : "QLabel{color:#f3c875;background:#302817;border:0;border-radius:15px;padding:0 14px;font-weight:700;}");
 }
 
 QList<QRectF> StartupWelcomeScreen::backgroundNodes() const {

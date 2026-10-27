@@ -1,6 +1,7 @@
 #include "services/ModelCatalog.h"
 #include "SpeechModelChoices.h"
 #include "ShortcutRegistry.h"
+#include "ApiKeyFields.h"
 #include "NotificationPreferences.h"
 #include <QSignalBlocker>
 #include "SettingsControls.h"
@@ -47,6 +48,13 @@ SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent) {
     Design::applyDialog(this);
     loadSettings();
     connectLiveSettings();
+    ApiKeyStore::instance().subscribe(this, [this] {
+        ApiKeyFields fields;
+        fields.gemini = m_geminiKeyEdit;
+        fields.openai = m_openaiKeyEdit;
+        fields.tripo = m_tripoKeyEdit;
+        fields.reload();
+    });
     for(auto* button:findChildren<QAbstractButton*>())if(button->toolTip().isEmpty())
         button->setToolTip(Design::plainLabel(button->text()));
     new NotificationPreferences::Observer(this, [this] {
