@@ -4,6 +4,7 @@
 #include <functional>
 #include <QEasingCurve>
 #include <QEvent>
+#include <QGraphicsOpacityEffect>
 #include <QFrame>
 #include <QGroupBox>
 #include <QPainter>
@@ -80,25 +81,43 @@ public:
         m_clip=new SlideClip(this);m_body=new QWidget(m_clip);m_clip->setBody(m_body);m_body->setStyleSheet("background:transparent;border:none;");
         m_content=new QVBoxLayout(m_body);m_content->setContentsMargins(14,4,14,14);m_content->setSpacing(12);
         outer->addWidget(m_clip);
+        m_fx=new QGraphicsOpacityEffect(m_body);m_fx->setEnabled(false);m_body->setGraphicsEffect(m_fx);
         m_animation.setDuration(220);m_animation.setEasingCurve(QEasingCurve::InOutCubic);
+        m_fade.setDuration(150);m_fade.setEasingCurve(QEasingCurve::InOutQuad);
         connect(&m_animation,&QVariantAnimation::valueChanged,this,[this](const QVariant& value){
             const qreal t=value.toReal();m_header->setProgress(t);m_clip->setProgress(t);
         });
-        connect(&m_animation,&QVariantAnimation::finished,this,[this]{if(!m_expanded)m_clip->hide();});
+        connect(&m_animation,&QVariantAnimation::finished,this,[this]{
+            if(!m_expanded){m_clip->hide();return;}
+            runFade(0,1);
+        });
+        connect(&m_fade,&QVariantAnimation::valueChanged,this,[this](const QVariant& value){m_fx->setOpacity(value.toReal());});
+        connect(&m_fade,&QVariantAnimation::finished,this,[this]{
+            if(m_expanded){m_fx->setEnabled(false);return;}
+            m_animation.setStartValue(m_clip->progress());m_animation.setEndValue(0.0);m_animation.start();
+        });
         connect(m_header,&QPushButton::clicked,this,[this]{setExpanded(!m_expanded,true);if(onToggled)onToggled(m_expanded);});
     }
     std::function<void(bool)> onToggled;
     QVBoxLayout* contentLayout() const{return m_content;}
     bool expanded() const{return m_expanded;}
+    // Collapse: contents fade out, then the section slides shut. Expand: slide open, then contents fade in.
     void setExpanded(bool expanded,bool animate) {
-        if(m_expanded==expanded&&m_animation.state()!=QAbstractAnimation::Running)return;
-        m_expanded=expanded;m_animation.stop();
-        if(expanded)m_clip->show();
-        if(!animate){m_header->setProgress(expanded?1:0);m_clip->setProgress(expanded?1:0);m_clip->setVisible(expanded);return;}
-        m_animation.setStartValue(m_clip->progress());m_animation.setEndValue(expanded?1.0:0.0);m_animation.start();
-    }
-private:
-    CollapsibleHeader* m_header;SlideClip* m_clip;QWidget* m_body;QVBoxLayout* m_content;QVariantAnimation m_animation;bool m_expanded{true};
+        const bool running=m_animation.state()==QAbstractAnimation::Running||m_fade.state()==QAbstractAnimation::Running;
+        if(m_expanded==expanded&&!running)return;
+        m_expanded=expanded;m_animation.stop();m_fade.stop();
+        if(!animate){
+            m_fx->setEnabled(false);m_header->setProgress(expanded?1:0);m_clip->setProgress(expanded?1:0);m_clip->setVisible(expanded);return;
+        }
+        if(expanded){
+            m_clip->show();m_fx->setEnabled(true);m_fx->setOpacity(m_clip->progress()>=1?m_fx->opacity():0);
+            m_animation.setStartValue(m_clip->progress());m_animation.setEndValue(1.0);m_animation.start();
+        } else {
+            m_fx->setEnabled(true);runFade(m_fx->isEnabled()?m_fx->opacity():1,0);
+        }
+    }private:
+    void runFade(qreal from,qreal to){m_fx->setEnabled(true);m_fade.stop();m_fade.setStartValue(from);m_fade.setEndValue(to);m_fade.start();}
+    CollapsibleHeader* m_header;SlideClip* m_clip;QWidget* m_body;QVBoxLayout* m_content;QGraphicsOpacityEffect* m_fx;QVariantAnimation m_animation,m_fade;bool m_expanded{true};
 };
 
 // Wraps an existing group box so that its title becomes the collapsible header.
