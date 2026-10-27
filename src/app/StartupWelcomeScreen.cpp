@@ -203,7 +203,45 @@ bool StartupWelcomeScreen::eventFilter(QObject *watched, QEvent *event) {
         }
         const auto edge=rect().adjusted(8,4,-8,-8);
         if(!window()->isMaximized()&&!edge.contains(mouse->position().toPoint()))return QWidget::eventFilter(watched,event); // window-edge resize
-        if(mouse->button()==Qt::LeftButton&&window()->windowHandle()&&window()->windowHandle()->startSystemMove())return true;
+        if(mouse->button()==Qt::LeftButton) {
+            // Arm a move instead of starting it: a system move loop would swallow the second click of a double click.
+            m_dragArmed=true;
+            m_dragOrigin=mouse->globalPosition().toPoint();
+            return true;
+        }
+    }
+    if(watched==this&&event->type()==QEvent::MouseButtonRelease)
+        m_dragArmed=false;
+    if(watched==this&&event->type()==QEvent::MouseButtonDblClick) {
+        const auto* mouse=static_cast<QMouseEvent*>(event);
+        if(mouse->button()==Qt::LeftButton) {
+            const auto nodes=backgroundNodes();
+            for(const auto& node:nodes)
+                if(node.contains(mouse->position()))return true;
+            m_dragArmed=false;
+            if(window()->isMaximized())window()->showNormal();else window()->showMaximized();
+            return true;
+        }
+    }
+    if(watched==this&&event->type()==QEvent::MouseMove&&m_dragArmed) {
+        const auto* mouse=static_cast<QMouseEvent*>(event);
+        if((mouse->globalPosition().toPoint()-m_dragOrigin).manhattanLength()>=5&&(mouse->buttons()&Qt::LeftButton)) {
+            m_dragArmed=false;
+            auto* top=window();
+            if(top->isMaximized()) {
+                // Dragging a maximized window restores it under the cursor first.
+                const qreal ratio=mouse->position().x()/std::max(1,width());
+                const QPoint cursor=mouse->globalPosition().toPoint();
+                top->showNormal();
+                QTimer::singleShot(0,top,[top,ratio,cursor] {
+                    top->move(cursor.x()-int(ratio*top->width()),cursor.y()-16);
+                    if(top->windowHandle())top->windowHandle()->startSystemMove();
+                });
+            } else if(top->windowHandle()) {
+                top->windowHandle()->startSystemMove();
+            }
+            return true;
+        }
     }
     if (watched == parentWidget() && event->type() == QEvent::Resize) {
         setGeometry(parentWidget()->rect());
