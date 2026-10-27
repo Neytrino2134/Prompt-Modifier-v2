@@ -4,9 +4,11 @@
 #include <QElapsedTimer>
 #include <QPushButton>
 #include <QTimer>
+#include <QVariantAnimation>
 #include <functional>
 #include <QPixmap>
 class QLabel;
+class QGraphicsOpacityEffect;
 
 namespace UI {
 
@@ -22,7 +24,7 @@ public:
     // With deferred dismissal choose() leaves the screen visible; the owner then calls dismissAnimated().
     void setDeferredDismiss(bool deferred) { m_deferredDismiss = deferred; }
     void dismissAnimated();
-    static void playTransition(QWidget *host, const QPixmap &snapshot, bool fadeIn, std::function<void()> done = {});
+    void playIntro();
 
 signals:
     void actionSelected();
@@ -40,6 +42,7 @@ private:
     void openApiSettings();
     void refreshApiState();
     void choose(Action action);
+    void setProgress(qreal t);
 
     struct Decor { int kind; qreal u, v, size, phase; };
     QList<Decor> m_decor;
@@ -47,6 +50,12 @@ private:
     QList<Pulse> m_pulses;
     bool m_dragArmed{false};
     bool m_deferredDismiss{false};
+    bool m_introPlayed{false};
+    bool m_closing{false};
+    qreal m_t{0};
+    QVariantAnimation m_stage;
+    QWidget *m_content{nullptr};
+    QGraphicsOpacityEffect *m_contentFx{nullptr};
     QPoint m_dragOrigin;
     Action m_action{Action::Dismissed};
     int m_hoveredNode{-1};

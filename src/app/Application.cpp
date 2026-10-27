@@ -257,17 +257,7 @@ void Application::showStartupWelcome(bool animateIn) {
     welcome.raise();
     m_mainWindow->show();
     welcome.raise();
-    if (animateIn) {
-        // Reveal from a snapshot so the screen blurs and zooms into place instead of popping in.
-        const QPixmap snapshot = welcome.grab();
-        welcome.hide();
-        UI::StartupWelcomeScreen::playTransition(m_mainWindow.get(), snapshot, true, [welcomePtr = QPointer<UI::StartupWelcomeScreen>(welcomePtr)] {
-            if (welcomePtr) {
-                welcomePtr->show();
-                welcomePtr->raise();
-            }
-        });
-    }
+    Q_UNUSED(animateIn); // the screen always plays its staged intro when it is shown
     setQuitOnLastWindowClosed(true);
     QTimer::singleShot(0, &welcome, [this] {
         // Flush the first welcome paint before dismissing the independent splash.

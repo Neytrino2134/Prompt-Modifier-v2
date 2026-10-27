@@ -15,8 +15,12 @@
 #include <QRandomGenerator>
 #include <QVariantAnimation>
 #include <QEasingCurve>
+#include <QGraphicsOpacityEffect>
+#include <algorithm>
 #include <QVariantAnimation>
 #include <QEasingCurve>
+#include <QGraphicsOpacityEffect>
+#include <algorithm>
 #include <QSettings>
 #include <QShowEvent>
 #include <QVBoxLayout>
@@ -24,52 +28,34 @@
 
 namespace UI {
 
-namespace {
-// Cross-fades a snapshot of the welcome screen in or out.
-class TransitionOverlay final : public QWidget {
-public:
-    TransitionOverlay(QWidget *host, const QPixmap &snapshot, bool fadeIn, std::function<void()> done)
-        : QWidget(host), m_snapshot(snapshot), m_fadeIn(fadeIn), m_done(std::move(done)) {
-        setAttribute(Qt::WA_TransparentForMouseEvents, !fadeIn);
-        setAttribute(Qt::WA_NoSystemBackground);
-        setGeometry(host->rect());
-        m_animation.setDuration(280);
-        m_animation.setEasingCurve(QEasingCurve::InOutQuad);
-        m_animation.setStartValue(0.0);
-        m_animation.setEndValue(1.0);
-        connect(&m_animation, &QVariantAnimation::valueChanged, this, qOverload<>(&QWidget::update));
-        connect(&m_animation, &QVariantAnimation::finished, this, [this] {
-            if (m_done) m_done();
-            deleteLater();
-        });
-        raise();
-        show();
-        m_animation.start();
-    }
-protected:
-    // A plain cross-fade of one pre-rendered frame: a single blit per tick.
-    void paintEvent(QPaintEvent *) override {
-        const qreal value = m_animation.currentValue().toReal();
-        QPainter p(this);
-        p.setOpacity(m_fadeIn ? value : 1 - value);
-        p.drawPixmap(rect(), m_snapshot);
-    }private:
-    QPixmap m_snapshot;
-    QVariantAnimation m_animation;
-    bool m_fadeIn;
-    std::function<void()> m_done;
-};
+// Appearance runs in three stages: background, then content, then background effects; leaving runs in reverse.
+static qreal phase(qreal t, qreal from, qreal to) { return std::clamp((t - from) / (to - from), 0.0, 1.0); }
+
+void StartupWelcomeScreen::setProgress(qreal t) {
+    m_t = t;
+    const qreal contentAlpha = phase(t, .30, .65);
+    m_contentFx->setEnabled(contentAlpha < 1.0);
+    m_contentFx->setOpacity(contentAlpha);
+    update();
 }
 
-void StartupWelcomeScreen::playTransition(QWidget *host, const QPixmap &snapshot, bool fadeIn, std::function<void()> done) {
-    new TransitionOverlay(host, snapshot, fadeIn, std::move(done));
+void StartupWelcomeScreen::playIntro() {
+    m_closing = false;
+    m_stage.stop();
+    m_stage.setDuration(1000);
+    m_stage.setStartValue(m_t);
+    m_stage.setEndValue(1.0);
+    m_stage.start();
 }
 
 void StartupWelcomeScreen::dismissAnimated() {
-    const QPixmap snapshot = grab();
-    hide();
-    if (parentWidget()) playTransition(parentWidget(), snapshot, false);
-    deleteLater();
+    m_closing = true;
+    setAttribute(Qt::WA_TransparentForMouseEvents, true); // clicks reach the canvas while it fades
+    m_stage.stop();
+    m_stage.setDuration(1000);
+    m_stage.setStartValue(m_t);
+    m_stage.setEndValue(0.0);
+    m_stage.start();
 }
 StartupWelcomeScreen::StartupWelcomeScreen(bool canResume, QWidget *parent)
     : QWidget(parent) {
@@ -95,10 +81,30 @@ StartupWelcomeScreen::StartupWelcomeScreen(bool canResume, QWidget *parent)
     m_animation.setTimerType(Qt::PreciseTimer);
     m_animation.setInterval(16);
     connect(&m_animation, &QTimer::timeout, this, qOverload<>(&QWidget::update));
+    m_stage.setEasingCurve(QEasingCurve::Linear);
+    connect(&m_stage, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) { setProgress(value.toReal()); });
+    connect(&m_stage, &QVariantAnimation::finished, this, [this] {
+        if (m_closing) {
+            hide();
+            deleteLater();
+        } else {
+            m_contentFx->setEnabled(false);
+        }
+    });
+    setProgress(0);
 }
 
 void StartupWelcomeScreen::setupUi(bool canResume) {
-    auto *root = new QVBoxLayout(this);
+    // All widgets live in one pane so the content layer can fade apart from background and effects.
+    auto *outer = new QVBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    m_content = new QWidget(this);
+    m_content->setMouseTracking(true);
+    outer->addWidget(m_content);
+    m_contentFx = new QGraphicsOpacityEffect(m_content);
+    m_contentFx->setEnabled(false);
+    m_content->setGraphicsEffect(m_contentFx);
+    auto *root = new QVBoxLayout(m_content);
     root->setContentsMargins(34, 24, 34, 34);
     root->setSpacing(0);
 
@@ -231,6 +237,10 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
     // through to the background graph instead of masking its hit regions.
     for (auto *label : findChildren<QLabel *>())
         label->setAttribute(Qt::WA_TransparentForMouseEvents);
+    // The welcome screen keeps its cyan Classic look whatever theme is active.
+    setProperty("themeFixedColors", true);
+    for (auto *child : findChildren<QWidget *>())
+        child->setProperty("themeFixedColors", true);
 }
 
 void StartupWelcomeScreen::choose(Action action) {
@@ -335,6 +345,7 @@ QList<QRectF> StartupWelcomeScreen::backgroundNodes() const {
 void StartupWelcomeScreen::paintEvent(QPaintEvent *) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
+    p.setOpacity(phase(m_t, 0, .35));
     QLinearGradient bg(0, 0, width(), height());
     bg.setColorAt(0, QColor("#07131f"));
     bg.setColorAt(.52, QColor("#081a2a"));
@@ -345,6 +356,7 @@ void StartupWelcomeScreen::paintEvent(QPaintEvent *) {
         for (int x = 18; x < width(); x += 24)
             p.drawPoint(x, y);
 
+    p.setOpacity(phase(m_t, .60, 1.0));
     // Translucent windows, image tiles and sparkles drift gently in the space outside the central layout.
     {
         const QRectF keepOut(QRectF(0, 0, 1280, 780).translated((width() - 1280) / 2., (height() - 780) / 2.).adjusted(-20, -20, 20, 20));
@@ -457,6 +469,7 @@ void StartupWelcomeScreen::paintEvent(QPaintEvent *) {
         p.drawLine(r.left() + 16, r.bottom() - 20, r.right() - 35, r.bottom() - 20);
         p.drawLine(r.left() + 16, r.bottom() - 12, r.right() - 55, r.bottom() - 12);
     }
+    p.setOpacity(phase(m_t, 0, .35));
     p.setPen(QPen(QColor("#194058"), 1));
     p.setBrush(Qt::NoBrush);
     p.drawRect(rect().adjusted(0, 0, -1, -1));
@@ -483,6 +496,10 @@ void StartupWelcomeScreen::leaveEvent(QEvent *event) {
 }
 
 void StartupWelcomeScreen::showEvent(QShowEvent *event) {
+    if (!m_introPlayed) {
+        m_introPlayed = true;
+        playIntro();
+    }
     m_clock.restart();
     m_animation.start();
     QWidget::showEvent(event);
