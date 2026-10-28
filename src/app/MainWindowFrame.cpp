@@ -526,7 +526,7 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
 
 void MainWindow::keyPressEvent(QKeyEvent *event) {
     bool blocked = false;
-    const auto input = QKeySequence(event->keyCombination());
+    const auto input = UI::ShortcutRegistry::normalized(event);
     const auto translated =
         UI::ShortcutRegistry::instance().translate({"Холст", "App::MainWindow"}, input, &blocked);
     if (blocked) {
@@ -534,7 +534,7 @@ void MainWindow::keyPressEvent(QKeyEvent *event) {
         return;
     }
     QKeyEvent mapped(event->type(), translated[0].key(), translated[0].keyboardModifiers());
-    if (translated != input)
+    if (translated != QKeySequence(event->keyCombination()))
         event = &mapped;
 
     if (event->key() == Qt::Key_F12 ||

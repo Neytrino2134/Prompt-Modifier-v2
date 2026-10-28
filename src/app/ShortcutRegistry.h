@@ -33,6 +33,8 @@ public:
     QString shortcutForDefault(const QString& scope,const QString& value) const;
     bool setKeys(const QString& id,const QList<QKeySequence>& keys,QString* error=nullptr);
     bool matches(const QString& id,const QKeyEvent* event) const;
+    // Key combination from the physical key (virtual key), so letters work on any keyboard layout.
+    static QKeySequence normalized(const QKeyEvent* event);
     QKeySequence translate(const QStringList& scopes,const QKeySequence& input,bool* blocked=nullptr) const;
     void setFavorite(const QString& id,bool on);
     void reset();

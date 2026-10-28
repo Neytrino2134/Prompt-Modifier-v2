@@ -91,7 +91,15 @@ void ShortcutRegistry::apply(const QString& id){
 #endif
 }
 QString ShortcutRegistry::badge(const QString& id)const{QStringList values;if(const auto* c=command(id))for(const auto& key:c->keys)values<<key.toString(QKeySequence::NativeText);return values.join(" / ");}
-bool ShortcutRegistry::matches(const QString& id,const QKeyEvent* event)const{const auto* c=command(id);return c&&c->keys.contains(QKeySequence(event->keyCombination()));}
+QKeySequence ShortcutRegistry::normalized(const QKeyEvent* event){
+    const auto vk=event->nativeVirtualKey();
+    if((vk>=0x41&&vk<=0x5a)||(vk>=0x30&&vk<=0x39)){
+        const int key=vk>=0x41?int(Qt::Key_A+vk-0x41):int(Qt::Key_0+vk-0x30);
+        return QKeySequence(QKeyCombination(event->modifiers(),Qt::Key(key)));
+    }
+    return QKeySequence(event->keyCombination());
+}
+bool ShortcutRegistry::matches(const QString& id,const QKeyEvent* event)const{const auto* c=command(id);return c&&(c->keys.contains(QKeySequence(event->keyCombination()))||c->keys.contains(normalized(event)));}
 QKeySequence ShortcutRegistry::translate(const QStringList& scopes,const QKeySequence& input,bool* blocked)const{
     if(blocked)*blocked=false;
     for(const auto& scope:scopes)for(const auto& c:m_commands)if(c.category==scope&&c.keys.contains(input)&&!c.defaults.isEmpty())return c.defaults.first();
@@ -196,7 +204,7 @@ bool ShortcutRegistry::eventFilter(QObject* object,QEvent* event){
         auto* key=static_cast<QKeyEvent*>(event);if(matches("app.favorites",key) && !widget->property("suppressQuickFavorites").toBool()){
             key->accept();if(event->type()==QEvent::KeyPress)showFavorites(widget,QCursor::pos());return true;
         }
-        for(const auto& c:m_commands)if(c.id.startsWith("button/")&&c.keys.contains(QKeySequence(key->keyCombination()))){for(const auto& t:c.targets)if(auto* owner=qobject_cast<QWidget*>(t.owner.data());owner&&owner->window()==widget->window()&&owner->isVisible()&&owner->isEnabled()){key->accept();if(event->type()==QEvent::KeyPress)t.run();return true;}}
+        for(const auto& c:m_commands)if(c.id.startsWith("button/")&&c.keys.contains(normalized(key))){for(const auto& t:c.targets)if(auto* owner=qobject_cast<QWidget*>(t.owner.data());owner&&owner->window()==widget->window()&&owner->isVisible()&&owner->isEnabled()){key->accept();if(event->type()==QEvent::KeyPress)t.run();return true;}}
     }
     return false;
 }

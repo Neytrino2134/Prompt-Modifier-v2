@@ -192,7 +192,7 @@ protected:
                 if (auto* parent = qobject_cast<QMenu*>(menu->parentWidget());
                     parent && menu->x() >= parent->geometry().center().x() && !menu->property("submenuGap").toBool()) {
                     menu->setProperty("submenuGap",true);
-                    menu->move(menu->x() + 16, menu->y());
+                    menu->move(menu->x() + 26, menu->y());
                 }
             }
         } else if (event->type() == QEvent::Paint) {
