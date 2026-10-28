@@ -13,6 +13,7 @@ public:
     bool isAlwaysOnTop() const;
 protected:
     void showEvent(QShowEvent* event) override;
+    bool nativeEvent(const QByteArray& eventType,void* message,qintptr* result) override;
 private:
     Services::ClipboardHistory* m_history;
     QTreeWidget* m_list;QLineEdit* m_search;QComboBox *m_type,*m_group;QPlainTextEdit* m_text;QLabel *m_image,*m_status;QPushButton* m_more;int m_limit=100;

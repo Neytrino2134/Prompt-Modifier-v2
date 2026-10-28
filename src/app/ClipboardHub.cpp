@@ -29,6 +29,10 @@
 #include <QSet>
 #include <QTreeWidgetItemIterator>
 #include <QButtonGroup>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <windowsx.h>
+#endif
 #include <QPainter>
 #include <tuple>
 namespace UI {
@@ -41,13 +45,19 @@ QIcon smoothGlyph(IconType type,const QSize& box,int glyph,const QString& color)
     VectorIcons::get(type,glyph*2,color,color,color).paint(&painter,QRect((box.width()-glyph)/2,(box.height()-glyph)/2,glyph,glyph));
     return QIcon(canvas);
 }
+// Thumbnails sit in a box of the same size as the text glyph, so text starts on one vertical line.
+QIcon thumbnailInBox(const QPixmap& thumb,const QSize& box){
+    const qreal ratio=thumb.devicePixelRatio();QPixmap canvas(box);canvas.fill(Qt::transparent);
+    QPainter painter(&canvas);painter.drawPixmap((box.width()-int(thumb.width()/ratio))/2,(box.height()-int(thumb.height()/ratio))/2,thumb);
+    return QIcon(canvas);
+}
 }
 ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr),m_history(history) {
     setObjectName("ClipboardHub");setWindowTitle("Clipboard HUB • Alt + Shift + V");setWindowFlags(Qt::Window|Qt::FramelessWindowHint|Qt::WindowMinMaxButtonsHint);setAttribute(Qt::WA_QuitOnClose,false);setModal(false);resize(1000,720);setMinimumSize(720,480);
     auto* root=new QVBoxLayout(this);root->setContentsMargins(1,1,1,1);auto* titleBar=new DialogTitleBar(this);root->addWidget(titleBar);
     m_compactToggle=new QPushButton(titleBar);m_compactToggle->setObjectName("clipboardCompactToggle");m_compactToggle->setProperty("designIconOnly",true);m_compactToggle->setCheckable(true);
     static_cast<QHBoxLayout*>(titleBar->layout())->insertWidget(2,m_compactToggle);
-    new HeaderAppearance::Observer(m_compactToggle,[this]{HeaderAppearance::button(m_compactToggle,false);m_compactToggle->setFixedWidth(54);m_compactToggle->setCursor(Qt::PointingHandCursor);m_compactToggle->setAutoDefault(false);});
+    new HeaderAppearance::Observer(m_compactToggle,[this]{HeaderAppearance::button(m_compactToggle,false);m_compactToggle->setFixedWidth(m_compact?HeaderAppearance::size():54);m_compactToggle->setCursor(Qt::PointingHandCursor);m_compactToggle->setAutoDefault(false);});
     connect(m_compactToggle,&QPushButton::clicked,this,[this](bool compact){setCompactMode(compact);});
     m_pinToggle=new QPushButton(titleBar);m_pinToggle->setObjectName("clipboardPinToggle");m_pinToggle->setProperty("designIconOnly",true);
     Design::iconButton(m_pinToggle,IconType::PushPin);m_pinToggle->setCheckable(true);m_pinToggle->setToolTip("PIN — Поверх всех окон");
@@ -130,7 +140,7 @@ void ClipboardHub::setCompactMode(bool compact,bool persist) {
         else {m_miniGeometry=isMaximized()?normalGeometry():geometry();if(isMaximized())showNormal();}
     }
     const bool changed=compact!=m_compact;m_compact=compact;
-    setProperty("compactClipboardHub",compact);m_compactToggle->setChecked(compact);m_compactToggle->setText(compact?"Full":"Mini");m_compactToggle->setToolTip(compact?"Полное окно HUB":"Мини HUB — компактный список");
+    setProperty("compactClipboardHub",compact);m_compactToggle->setChecked(compact);m_compactToggle->setText(compact?QString():"Mini");m_compactToggle->setIcon(compact?VectorIcons::get(IconType::FullscreenBox,20,"#94a3b8","#ffffff","#ffffff"):QIcon());m_compactToggle->setFixedWidth(compact?HeaderAppearance::size():54);m_compactToggle->setToolTip(compact?"Полное окно HUB":"Мини HUB — компактный список");
     setWindowTitle(compact?"Clipboard HUB":"Clipboard HUB • Alt + Shift + V");
     m_search->setVisible(!compact);m_filterBar->setVisible(!compact);m_detail->setVisible(!compact);m_actions->setVisible(!compact);m_status->setVisible(!compact);m_retentionPanel->setVisible(!compact && m_settingsOpen);m_settingsToggle->setVisible(!compact);
     m_list->setHeaderHidden(compact);m_list->setColumnHidden(1,compact);m_list->setColumnHidden(2,compact);m_list->setRootIsDecorated(!compact);m_list->setIconSize(compact?QSize(52,40):QSize(76,60));
@@ -156,6 +166,24 @@ void ClipboardHub::setAlwaysOnTop(bool pinned,bool persist) {
     WindowPin::apply(this,pinned);m_pinToggle->setChecked(isAlwaysOnTop());
     if(persist)QSettings("PromptModifier2","PromptModifierApp").setValue("clipboard/always_on_top",isAlwaysOnTop());
 }
+// The frameless full window can be resized from any edge; the mini list keeps its fixed frame.
+bool ClipboardHub::nativeEvent(const QByteArray& eventType,void* message,qintptr* result){
+#ifdef Q_OS_WIN
+    if(!m_compact && !isMaximized() && eventType=="windows_generic_MSG"){
+        const auto* msg=static_cast<MSG*>(message);
+        if(msg->message==WM_NCHITTEST){
+            RECT rect;GetWindowRect(reinterpret_cast<HWND>(winId()),&rect);
+            const int border=int(6*devicePixelRatioF()+.5),x=GET_X_LPARAM(msg->lParam),y=GET_Y_LPARAM(msg->lParam);
+            const bool left=x<rect.left+border,right=x>=rect.right-border,top=y<rect.top+border,bottom=y>=rect.bottom-border;
+            if(left||right||top||bottom){
+                *result=top?(left?HTTOPLEFT:right?HTTOPRIGHT:HTTOP):bottom?(left?HTBOTTOMLEFT:right?HTBOTTOMRIGHT:HTBOTTOM):left?HTLEFT:HTRIGHT;
+                return true;
+            }
+        }
+    }
+#endif
+    return QDialog::nativeEvent(eventType,message,result);
+}
 void ClipboardHub::showEvent(QShowEvent* event){QDialog::showEvent(event);WindowPin::apply(this,isAlwaysOnTop());refresh();refreshPrompts();}
 QJsonObject ClipboardHub::selected() const {auto* item=m_list->currentItem();if(!item)return {};const auto id=item->data(0,Qt::UserRole).toString();for(const auto& value:m_history->entries())if(value.toObject()["id"]==id)return value.toObject();return {};}
 void ClipboardHub::refresh() {
@@ -165,7 +193,7 @@ void ClipboardHub::refresh() {
         const auto time=QDateTime::fromString(entry["timestamp"].toString(),Qt::ISODateWithMs).toLocalTime();const auto key=m_compact?QString():entry["pinned"].toBool()?QStringLiteral("Закреплённые"):m_group->currentIndex()==0?time.date().toString("dd.MM.yyyy"):m_group->currentIndex()==1?(type=="text"?"Текст":"Изображения"):QString();QTreeWidgetItem* item;
         if(key.isEmpty()){item=new QTreeWidgetItem(m_list);}else {if(!groups.contains(key)){groups[key]=new QTreeWidgetItem(m_list,{key});groups[key]->setFirstColumnSpanned(true);auto headingFont=groups[key]->font(0);headingFont.setBold(true);groups[key]->setFont(0,headingFont);groups[key]->setForeground(0,QColor("#b9d8f5"));groups[key]->setToolTip(0,key);groups[key]->setFlags(groups[key]->flags()&~Qt::ItemIsSelectable);groups[key]->setExpanded(true);}item=new QTreeWidgetItem(groups[key]);}
         if(!first)first=item;const int contentColumn=m_compact?0:1;item->setText(contentColumn,text.left(180).replace('\n',' '));if(!m_compact)item->setText(0,time.toString("HH:mm:ss"));item->setData(0,Qt::UserRole,entry["id"].toString());item->setToolTip(contentColumn,type=="text"?text.left(2000):text);
-        if(type=="image"){QImageReader reader(m_history->filePath(entry));const auto size=reader.size();reader.setScaledSize(size.scaled(76,60,Qt::KeepAspectRatio));item->setIcon(contentColumn,QPixmap::fromImage(reader.read()));}else item->setIcon(contentColumn,smoothGlyph(IconType::TextFile,QSize(m_compact?52:76,m_compact?40:60),20,"#9ad8ff"));if(entry["id"]==previous)m_list->setCurrentItem(item);
+        if(type=="image"){QImageReader reader(m_history->filePath(entry));const auto size=reader.size();const QSize box(m_compact?52:76,m_compact?40:60);reader.setScaledSize(size.scaled(box,Qt::KeepAspectRatio));item->setIcon(contentColumn,thumbnailInBox(QPixmap::fromImage(reader.read()),box));}else item->setIcon(contentColumn,smoothGlyph(IconType::TextFile,QSize(m_compact?52:76,m_compact?40:60),20,"#9ad8ff"));if(entry["id"]==previous)m_list->setCurrentItem(item);
         if(!m_compact){
             auto* row=new QWidget(m_list);auto* buttons=new QHBoxLayout(row);buttons->setContentsMargins(0,0,4,0);buttons->setSpacing(3);buttons->addStretch();row->setProperty("tooltipPlacement","Top");
             const auto id=entry["id"].toString();const bool pinned=entry["pinned"].toBool();
