@@ -116,7 +116,7 @@ inline QString plainLabel(QString text) {
 }
 inline void polishActions(QWidget* root) {
     for(auto* button:root->findChildren<QPushButton*>()) {
-        if(button->property("designIconOnly").toBool())continue;
+        if(button->property("designIconOnly").toBool())continue; if(button->property("keepIcon").toBool()){button->setCursor(Qt::PointingHandCursor);continue;}
         // The raster editor owns tool-option and typography buttons with compact
         // hit targets; only its surrounding dialog shell uses these action sizes.
         bool embedded=false;
