@@ -24,6 +24,6 @@ inline void button(QPushButton* b,bool square=true) {
     b->setIconSize(QSize(iconSize(),iconSize()));
     QString geometry=square?QString("min-width:%1px;max-width:%1px;min-height:%1px;max-height:%1px;").arg(size()-2):QString();
     const QString toggleStyle=b->property("iconToggle").toBool()?QStringLiteral("QPushButton:checked,QPushButton:checked:hover,QPushButton:checked:pressed {background:#142438;border-color:transparent;}"):QString();
-    b->setStyleSheet(Design::buttons()+QString("QPushButton {%4 border-radius:%1px;padding:%2;font-size:%3px;}").arg(radius()).arg(square?"0":"0 8px").arg(size()==18?10:12).arg(geometry)+toggleStyle+(b->property("hideMenuIndicator").toBool()?QStringLiteral("QPushButton::menu-indicator {image:none;width:0;height:0;}"):QString()));
+    b->setStyleSheet(Design::buttons()+QString("QPushButton {%4 border-radius:%1px;padding:%2;font-size:%3px;}").arg(radius()).arg(square?"0":"0 8px").arg(size()==18?10:12).arg(geometry)+toggleStyle+(b->property("grayText").toBool()?QStringLiteral("QPushButton {color:#94a3b8;} QPushButton:hover {color:#ffffff;}"):QString())+(b->property("hideMenuIndicator").toBool()?QStringLiteral("QPushButton::menu-indicator {image:none;width:0;height:0;}"):QString()));
 }
 }

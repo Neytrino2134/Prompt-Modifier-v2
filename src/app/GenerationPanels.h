@@ -43,6 +43,7 @@ private:
     QWidget* m_headerWidget{};
     bool m_left=false;
     void updatePlacementButtons();
+    void applyHandCursors();
     QVariantAnimation m_slide;QRect m_panelGeometry;float m_reveal{0};bool m_expanded{false};
     void updateSlidePosition();
     QComboBox* m_batchOrder{};

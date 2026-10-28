@@ -97,7 +97,7 @@ void AppHeader::createRow1Titlebar() {
     // 2. Quick Actions (Lang, Help, Clear Cache, Settings)
     m_currentLanguage=I18n::Controller::instance().language();
     m_langBtn = new QPushButton(m_currentLanguage, m_row1Widget);
-    m_langBtn->setFixedSize(40, 40);
+    m_langBtn->setFixedSize(40, 40);m_langBtn->setProperty("grayText",true);
     m_langBtn->setToolTip("Toggle Language (RU / EN)");
     connect(m_langBtn, &QPushButton::clicked, this, [this]() {
         I18n::Controller::instance().setLanguage(I18n::Controller::instance().language()=="RU"?"EN":"RU");
@@ -411,7 +411,7 @@ void AppHeader::createRow2StatusLine() {
     auto* batchModule=new HeaderModuleButton(m_row2Widget);batchModule->setCursor(Qt::PointingHandCursor);
     batchModule->setFixedHeight(40);
     batchModule->setToolTip("Open task queue and Batch jobs");batchModule->setAutoDefault(false);
-    connect(batchModule,&QPushButton::clicked,this,&AppHeader::taskQueueRequested);
+    connect(batchModule,&QPushButton::clicked,this,&AppHeader::batchJobsRequested);
     m_batchStatusBox = batchModule;
     auto *batchLayout = new QHBoxLayout(m_batchStatusBox);
     batchLayout->setContentsMargins(10, 4, 10, 4);
@@ -462,9 +462,9 @@ void AppHeader::createRow2StatusLine() {
 
     m_realtimeStatusBox->setObjectName("generationModule");
     m_realtimeStatusBox->setAttribute(Qt::WA_StyledBackground);
-    m_realtimeStatusBox->setStyleSheet("#generationModule {background:#102034;border:1px solid transparent;border-radius:8px;padding:0;} QLabel {background:transparent;border:0;}");
+    m_realtimeStatusBox->setStyleSheet("#generationModule {background:#102034;border:1px solid transparent;border-radius:8px;padding:0;} #generationModule:hover {background:#17304d;} QLabel {background:transparent;border:0;}");
     m_batchStatusBox->setObjectName("batchModule");m_batchStatusBox->setAttribute(Qt::WA_StyledBackground);
-    m_batchStatusBox->setStyleSheet("#batchModule {background:#102034;border:1px solid transparent;border-radius:8px;padding:0;} QLabel {background:transparent;border:0;}");
+    m_batchStatusBox->setStyleSheet("#batchModule {background:#102034;border:1px solid transparent;border-radius:8px;padding:0;} #batchModule:hover {background:#17304d;} QLabel {background:transparent;border:0;}");
     m_realtimeCountsLabel->setMaximumWidth(240);m_activeSnippetLabel->setMaximumWidth(140);
     m_batchCountsLabel->setMaximumWidth(220);
     for(auto* module:{m_realtimeStatusBox,m_batchStatusBox}) {

@@ -206,7 +206,18 @@ void MainWindow::setupHeaderActions() {
             m_canvasWidget->update();
         });
     connect(m_appHeader, &UI::AppHeader::historyRequested, this, [this] { toggleGenerationPanel(true); });
-    connect(m_appHeader, &UI::AppHeader::taskQueueRequested, this, [this] { toggleGenerationPanel(false); });
+    // Opening the panel from a header module also selects the matching tab; a second click closes it.
+    const auto openQueueTab = [this](int tab) {
+        const bool sameTab = m_taskPanel && m_taskPanel->expanded() && m_taskPanel->tabs()->currentIndex() == tab;
+        if (m_taskPanel && !sameTab) {
+            if (!m_taskPanel->expanded())
+                toggleGenerationPanel(false);
+            m_taskPanel->tabs()->setCurrentIndex(tab);
+        } else
+            toggleGenerationPanel(false);
+    };
+    connect(m_appHeader, &UI::AppHeader::taskQueueRequested, this, [openQueueTab] { openQueueTab(0); });
+    connect(m_appHeader, &UI::AppHeader::batchJobsRequested, this, [openQueueTab] { openQueueTab(1); });
     connect(m_appHeader, &UI::AppHeader::clearCacheRequested, this, [this]() {
         m_canvasWidget->getScene().clear();
         m_appHeader->showToast("Image cache cleared", "success");

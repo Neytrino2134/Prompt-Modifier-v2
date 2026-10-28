@@ -61,6 +61,7 @@ signals:
     void mainMenuToggleRequested(bool isVisible);
     void historyRequested();
     void taskQueueRequested();
+    void batchJobsRequested();
     void themeChanged(const QString& themeId);
     void panelBgChanged(const QString& bgId);
     void cursorSkinChanged(const QString& skinId);

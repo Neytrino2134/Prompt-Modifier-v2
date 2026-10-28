@@ -202,7 +202,13 @@ void GenerationPanel::setExpanded(bool expanded){
     if(expanded){refresh();show();raise();}
     m_slide.setStartValue(m_reveal);m_slide.setEndValue(expanded?1.f:0.f);m_slide.start();
 }
+void GenerationPanel::applyHandCursors(){
+    // Every clickable control, including buttons inside task and history cards, shows the link hand.
+    for(auto* button:findChildren<QAbstractButton*>())button->setCursor(Qt::PointingHandCursor);
+    for(auto* bar:findChildren<QTabBar*>())bar->setCursor(Qt::PointingHandCursor);
+}
 void GenerationPanel::refresh(){
+    QTimer::singleShot(0,this,[this]{applyHandCursors();});
     auto& queue=Services::GenerationQueue::instance();
     if(m_history){
         QSet<QString> selected;for(auto* item:m_gallery->selectedItems())selected.insert(item->data(Qt::UserRole).toString());int scroll=m_gallery->verticalScrollBar()->value();m_gallery->clear();int count=0;
