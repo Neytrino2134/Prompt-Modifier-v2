@@ -29,10 +29,9 @@
 #include <QSet>
 #include <QTreeWidgetItemIterator>
 #include <QButtonGroup>
-#ifdef Q_OS_WIN
-#include <windows.h>
-#include <windowsx.h>
-#endif
+#include <QMouseEvent>
+#include <QWindow>
+#include <QGuiApplication>
 #include <QPainter>
 #include <tuple>
 namespace UI {
@@ -53,7 +52,7 @@ QIcon thumbnailInBox(const QPixmap& thumb,const QSize& box){
 }
 }
 ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr),m_history(history) {
-    setObjectName("ClipboardHub");setWindowTitle("Clipboard HUB • Alt + Shift + V");setWindowFlags(Qt::Window|Qt::FramelessWindowHint|Qt::WindowMinMaxButtonsHint);setAttribute(Qt::WA_QuitOnClose,false);setModal(false);resize(1000,720);setMinimumSize(720,480);
+    setObjectName("ClipboardHub");setWindowTitle("Clipboard HUB • Alt + Shift + V");setWindowFlags(Qt::Window|Qt::FramelessWindowHint|Qt::WindowMinMaxButtonsHint);setAttribute(Qt::WA_QuitOnClose,false);setModal(false);qApp->installEventFilter(this);setMouseTracking(true);resize(1000,720);setMinimumSize(720,480);
     auto* root=new QVBoxLayout(this);root->setContentsMargins(1,1,1,1);auto* titleBar=new DialogTitleBar(this);root->addWidget(titleBar);
     m_compactToggle=new QPushButton(titleBar);m_compactToggle->setObjectName("clipboardCompactToggle");m_compactToggle->setProperty("designIconOnly",true);m_compactToggle->setCheckable(true);
     static_cast<QHBoxLayout*>(titleBar->layout())->insertWidget(2,m_compactToggle);
@@ -166,23 +165,33 @@ void ClipboardHub::setAlwaysOnTop(bool pinned,bool persist) {
     WindowPin::apply(this,pinned);m_pinToggle->setChecked(isAlwaysOnTop());
     if(persist)QSettings("PromptModifier2","PromptModifierApp").setValue("clipboard/always_on_top",isAlwaysOnTop());
 }
-// The frameless full window can be resized from any edge; the mini list keeps its fixed frame.
-bool ClipboardHub::nativeEvent(const QByteArray& eventType,void* message,qintptr* result){
-#ifdef Q_OS_WIN
-    if(!m_compact && !isMaximized() && eventType=="windows_generic_MSG"){
-        const auto* msg=static_cast<MSG*>(message);
-        if(msg->message==WM_NCHITTEST){
-            RECT rect;GetWindowRect(reinterpret_cast<HWND>(winId()),&rect);
-            const int border=int(6*devicePixelRatioF()+.5),x=GET_X_LPARAM(msg->lParam),y=GET_Y_LPARAM(msg->lParam);
-            const bool left=x<rect.left+border,right=x>=rect.right-border,top=y<rect.top+border,bottom=y>=rect.bottom-border;
-            if(left||right||top||bottom){
-                *result=top?(left?HTTOPLEFT:right?HTTOPRIGHT:HTTOP):bottom?(left?HTBOTTOMLEFT:right?HTBOTTOMRIGHT:HTBOTTOM):left?HTLEFT:HTRIGHT;
-                return true;
-            }
+// The frameless full window is resized through the system from any edge; the mini list keeps its fixed frame.
+Qt::Edges ClipboardHub::edgesAt(const QPoint& global) const {
+    if(m_compact || isMaximized() || isFullScreen())return {};
+    const QPoint p=mapFromGlobal(global);const int border=6;Qt::Edges edges;
+    if(p.x()<border)edges|=Qt::LeftEdge;if(p.x()>=width()-border)edges|=Qt::RightEdge;
+    if(p.y()<border)edges|=Qt::TopEdge;if(p.y()>=height()-border)edges|=Qt::BottomEdge;
+    return edges;
+}
+bool ClipboardHub::eventFilter(QObject* watched,QEvent* event){
+    const auto type=event->type();
+    if((type==QEvent::MouseMove||type==QEvent::MouseButtonPress) && isVisible()){
+        auto* widget=qobject_cast<QWidget*>(watched);
+        if(widget && widget->window()==this){
+            const auto* mouse=static_cast<QMouseEvent*>(event);const auto edges=edgesAt(mouse->globalPosition().toPoint());
+            Qt::CursorShape shape=Qt::ArrowCursor;
+            if(edges==(Qt::LeftEdge|Qt::TopEdge)||edges==(Qt::RightEdge|Qt::BottomEdge))shape=Qt::SizeFDiagCursor;
+            else if(edges==(Qt::RightEdge|Qt::TopEdge)||edges==(Qt::LeftEdge|Qt::BottomEdge))shape=Qt::SizeBDiagCursor;
+            else if(edges&(Qt::LeftEdge|Qt::RightEdge))shape=Qt::SizeHorCursor;
+            else if(edges&(Qt::TopEdge|Qt::BottomEdge))shape=Qt::SizeVerCursor;
+            if(edges){
+                if(m_edgeCursor)QGuiApplication::changeOverrideCursor(QCursor(shape));else QGuiApplication::setOverrideCursor(QCursor(shape));
+                m_edgeCursor=true;
+                if(type==QEvent::MouseButtonPress && mouse->button()==Qt::LeftButton && windowHandle() && windowHandle()->startSystemResize(edges))return true;
+            }else if(m_edgeCursor){QGuiApplication::restoreOverrideCursor();m_edgeCursor=false;}
         }
-    }
-#endif
-    return QDialog::nativeEvent(eventType,message,result);
+    }else if(type==QEvent::Leave && watched==this && m_edgeCursor){QGuiApplication::restoreOverrideCursor();m_edgeCursor=false;}
+    return QDialog::eventFilter(watched,event);
 }
 void ClipboardHub::showEvent(QShowEvent* event){QDialog::showEvent(event);WindowPin::apply(this,isAlwaysOnTop());refresh();refreshPrompts();}
 QJsonObject ClipboardHub::selected() const {auto* item=m_list->currentItem();if(!item)return {};const auto id=item->data(0,Qt::UserRole).toString();for(const auto& value:m_history->entries())if(value.toObject()["id"]==id)return value.toObject();return {};}

@@ -13,13 +13,14 @@ public:
     bool isAlwaysOnTop() const;
 protected:
     void showEvent(QShowEvent* event) override;
-    bool nativeEvent(const QByteArray& eventType,void* message,qintptr* result) override;
+    bool eventFilter(QObject* watched,QEvent* event) override;
 private:
     Services::ClipboardHistory* m_history;
     QTreeWidget* m_list;QLineEdit* m_search;QComboBox *m_type,*m_group;QPlainTextEdit* m_text;QLabel *m_image,*m_status;QPushButton* m_more;int m_limit=100;
     QWidget *m_detail{},*m_actions{},*m_filterBar{};QSplitter* m_split{};QPushButton* m_compactToggle{};QPushButton* m_pinToggle{};QPushButton* m_settingsToggle{};
     QWidget* m_retentionPanel{};QSlider *m_retentionCount{},*m_retentionDays{};
     bool m_settingsOpen=false;
+    Qt::Edges edgesAt(const QPoint& global) const;bool m_edgeCursor=false;
     bool m_compact=false,m_hasMore=false,m_fullMaximized=false;QRect m_fullGeometry,m_miniGeometry;
     QTabWidget* m_detailTabs{};QTreeWidget* m_prompts{};QLineEdit* m_promptSearch{};QPlainTextEdit* m_promptText{};QPushButton* m_promptCopy{};
     void refreshPrompts();void selectPrompt();void copyPrompt();
