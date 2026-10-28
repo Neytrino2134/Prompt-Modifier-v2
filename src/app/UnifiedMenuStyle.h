@@ -9,6 +9,11 @@
 #include <QStyleOptionMenuItem>
 #include <QStyle>
 #include <functional>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <dwmapi.h>
+#pragma comment(lib, "dwmapi.lib")
+#endif
 
 namespace UI {
 // Every popup, including menus created by libraries, uses the same surface.
@@ -150,6 +155,7 @@ protected:
             if (menu->styleSheet()!=sheet) menu->setStyleSheet(sheet);
             if (m_provider) m_provider(menu);
             if (event->type() == QEvent::Show) {
+                removeNativeFrame(menu);
                 // Detach a cascading submenu from its parent: small gap on the right.
                 if (auto* parent = qobject_cast<QMenu*>(menu->parentWidget());
                     parent && menu->x() >= parent->geometry().center().x() && !menu->property("submenuGap").toBool()) {
@@ -173,6 +179,20 @@ protected:
         return false;
     }
 private:
+    // Windows adds its own shadow, border and corner rounding around popups; they show as a grey
+    // square behind the painted rounded surface.
+    static void removeNativeFrame(QMenu* menu) {
+#ifdef Q_OS_WIN
+        const auto hwnd = reinterpret_cast<HWND>(menu->winId());
+        SetClassLongPtrW(hwnd, GCL_STYLE, GetClassLongPtrW(hwnd, GCL_STYLE) & ~ULONG_PTR(0x00020000)); // CS_DROPSHADOW
+        const int corners = 1;               // DWMWCP_DONOTROUND
+        const unsigned long noBorder = 0xFFFFFFFE; // DWMWA_COLOR_NONE
+        DwmSetWindowAttribute(hwnd, 33, &corners, sizeof(corners));
+        DwmSetWindowAttribute(hwnd, 34, &noBorder, sizeof(noBorder));
+#else
+        Q_UNUSED(menu)
+#endif
+    }
     explicit UnifiedMenuStyle(QObject* parent) : QObject(parent) { qApp->installEventFilter(this); }
     std::function<void(QMenu*)> m_provider;
     std::function<void(QMenu*)> m_refresh;
