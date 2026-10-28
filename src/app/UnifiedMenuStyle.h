@@ -189,8 +189,13 @@ protected:
             if (event->type() == QEvent::Show) {
                 removeNativeFrame(menu);
                 // Detach a cascading submenu from its parent: small gap on the right.
-                if (auto* parent = qobject_cast<QMenu*>(menu->parentWidget());
-                    parent && menu->x() >= parent->geometry().center().x() && !menu->property("submenuGap").toBool()) {
+                // The owner is not always the Qt parent (e.g. the Main Menu reuses menubar submenus).
+                QMenu* parent = nullptr;
+                for (auto* widget : QApplication::topLevelWidgets())
+                    if (auto* candidate = qobject_cast<QMenu*>(widget); candidate && candidate != menu && candidate->isVisible()
+                        && candidate->activeAction() && candidate->activeAction()->menu() == menu) { parent = candidate; break; }
+                if (!parent) parent = qobject_cast<QMenu*>(menu->parentWidget());
+                if (parent && menu->x() >= parent->geometry().center().x() && !menu->property("submenuGap").toBool()) {
                     menu->setProperty("submenuGap",true);
                     menu->move(menu->x() + 26, menu->y());
                 }
