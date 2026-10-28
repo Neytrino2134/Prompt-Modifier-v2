@@ -568,10 +568,8 @@ bool StyledTooltip::eventFilter(QObject* watched, QEvent* event) {
     }
 
     if(auto* menu=qobject_cast<QMenu*>(widget);menu && event->type()==QEvent::MouseMove) {
-        auto* mouse=static_cast<QMouseEvent*>(event);if(auto* action=menu->actionAt(mouse->position().toPoint());action && !action->isSeparator()) {
-            const auto id=action->property("shortcutCommand").toString();
-            if(const auto* command=ShortcutRegistry::instance().command(id))showTooltip(command->title,mouse->globalPosition().toPoint(),TooltipPlacement::Top,ShortcutRegistry::instance().badge(id));
-        }else dismiss();
+        // Menu items show no hover tooltip: the item text and its shortcut badge are already visible.
+        dismiss();
     }
     switch (event->type()) {
         case QEvent::Enter:
