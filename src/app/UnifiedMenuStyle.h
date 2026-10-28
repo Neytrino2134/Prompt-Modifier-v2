@@ -1,6 +1,7 @@
 #pragma once
 #include "GlassAppearance.h"
 #include "PopupMotion.h"
+#include "VectorIcons.h"
 #include <QApplication>
 #include <QMenu>
 #include <QPainter>
@@ -171,6 +172,7 @@ protected:
                 menu->setAttribute(Qt::WA_TranslucentBackground);
                 menu->setAttribute(Qt::WA_OpaquePaintEvent,false);
                 menu->setAutoFillBackground(false);
+                flattenEmoji(menu);
                 bool hasIcons=false;
                 for(auto* action:menu->actions())hasIcons|=!action->icon().isNull();
                 const int leftPadding=hasIcons?iconInset+iconSize+iconGap:14;
@@ -197,7 +199,7 @@ protected:
                 if (!parent) parent = qobject_cast<QMenu*>(menu->parentWidget());
                 if (parent && menu->x() >= parent->geometry().center().x() && !menu->property("submenuGap").toBool()) {
                     menu->setProperty("submenuGap",true);
-                    menu->move(menu->x() + 26, menu->y());
+                    menu->move(menu->x() + 16, menu->y());
                 }
             }
         } else if (event->type() == QEvent::Paint) {
@@ -216,6 +218,40 @@ protected:
         return false;
     }
 private:
+    // Colour emoji prefixes in item text become flat monochrome icons.
+    static void flattenEmoji(QMenu* menu) {
+        struct Rule { const char* word; IconType type; };
+        using T = IconType;
+        static const Rule rules[] = {
+            {"cut",T::CutCircle},{"copy",T::Copy},{"paste",T::ClipboardPaste},{"duplicate",T::Stack},
+            {"delete",T::TrashCan},{"удалить",T::TrashCan},{"unpin",T::PushPin},{"pin ",T::PushPin},
+            {"edit",T::EditPointer},{"note",T::PromptDoc},{"frame view",T::Crosshair},{"search",T::Search},
+            {"export",T::ArchiveBox},{"sync",T::ReloadArrow},{"provider",T::GenerationBolt},{"comfy",T::GenerationBolt},
+            {"benchmark",T::GenerationBolt},{"add node",T::Plus},{"all available",T::Plus},{"text",T::LetterT},
+            {"image",T::Image},{"media",T::VideoPlay},{"video",T::VideoPlay},{"sequence",T::FilmReel},
+            {"character",T::User},{"pose",T::User},{"3d",T::Cube3D},{"procedural",T::Cube3D},{"astronaut",T::Cube3D},
+            {"robot",T::Cube3D},{"drone",T::Cube3D},{"translator",T::MoreDots},{"chat",T::LetterA},
+            {"script",T::Document},{"batch",T::Stack},{"data reader",T::Eye},{"viewer",T::Eye},{"reader",T::Eye},
+            {"analy",T::Eye},{"sanitizer",T::ClearCacheBroom},{"processor",T::Stack},{"processing",T::Stack},
+            {"output",T::Image},{"input",T::Image},{"gemini",T::SparkleLogo},{"ai &",T::SparkleLogo},
+            {"save",T::Save},{"folder",T::Folder},{"reveal",T::Folder},{"browser",T::LinkChain},
+            {"inspector",T::SettingsGear},{"properties",T::SettingsGear}};
+        for (auto* action : menu->actions()) {
+            if (action->isSeparator()) continue;
+            const QString text = action->text();
+            int skip = 0;
+            while (skip < text.size() && !text[skip].isLetterOrNumber() && text[skip] != '&' && text[skip] != '(') ++skip;
+            if (skip == 0 || text.startsWith(QStringLiteral("✓"))) continue;
+            const QString plain = text.mid(skip).trimmed();
+            action->setText(plain);
+            if (!action->icon().isNull()) continue;
+            T type = T::GridDots;
+            const QString lower = plain.toLower();
+            for (const auto& rule : rules)
+                if (lower.contains(QLatin1String(rule.word))) { type = rule.type; break; }
+            action->setIcon(VectorIcons::get(type,16,"#8fb8d9","#ffffff","#ffffff"));
+        }
+    }
     // Windows adds its own shadow, border and corner rounding around popups; they show as a grey
     // square behind the painted rounded surface.
     static void removeNativeFrame(QWidget* menu) {
