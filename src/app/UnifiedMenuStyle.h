@@ -7,6 +7,8 @@
 #include <QPainterPath>
 #include <QActionGroup>
 #include <QStyleOptionMenuItem>
+#include <QGraphicsDropShadowEffect>
+#include <QProxyStyle>
 #include <QStyle>
 #include <functional>
 #ifdef Q_OS_WIN
@@ -16,6 +18,22 @@
 #endif
 
 namespace UI {
+// Qt's windows11 style gives popups a QGraphicsDropShadowEffect on every polish
+// (also after each style sheet change). An effect renders inside the window, so
+// the shadow is cut at the menu bounds: a grey band and square corner bottom-right
+// of the rounded surface. Wrap the default style and drop that effect right after
+// it is added; all other drawing stays the base style's.
+class PopupShadowFreeStyle final : public QProxyStyle {
+public:
+    using QProxyStyle::QProxyStyle;
+    void polish(QWidget* widget) override {
+        QProxyStyle::polish(widget);
+        const bool popup = qobject_cast<QMenu*>(widget) || (widget->isWindow() && widget->windowType() == Qt::Popup);
+        if (popup && qobject_cast<QGraphicsDropShadowEffect*>(widget->graphicsEffect()))
+            widget->setGraphicsEffect(nullptr);
+    }
+    using QProxyStyle::polish;
+};
 // Every popup, including menus created by libraries, uses the same surface.
 class UnifiedMenuStyle final : public QObject {
 public:
@@ -135,6 +153,8 @@ protected:
                     popup->setWindowFlag(Qt::NoDropShadowWindowHint, true);
                 else if (event->type() == QEvent::Show)
                     removeNativeFrame(popup);
+                if (event->type() == QEvent::Polish || event->type() == QEvent::Show)
+                    removeStyleShadow(popup);
             }
             return false;
         }
@@ -165,6 +185,7 @@ protected:
             const auto sheet = menu->property("unifiedMenuSheet").toString();
             if (menu->styleSheet()!=sheet) menu->setStyleSheet(sheet);
             if (m_provider) m_provider(menu);
+            removeStyleShadow(menu);
             if (event->type() == QEvent::Show) {
                 removeNativeFrame(menu);
                 // Detach a cascading submenu from its parent: small gap on the right.
@@ -203,6 +224,13 @@ private:
 #else
         Q_UNUSED(menu)
 #endif
+    }
+    // Qt's windows11 style polishes popups with a QGraphicsDropShadowEffect. An
+    // effect renders inside the window, so its shadow ends at the menu bounds as a
+    // grey square in the corner outside the rounded surface. The surface is ours.
+    static void removeStyleShadow(QWidget* popup) {
+        if (qobject_cast<QGraphicsDropShadowEffect*>(popup->graphicsEffect()))
+            popup->setGraphicsEffect(nullptr);
     }
     explicit UnifiedMenuStyle(QObject* parent) : QObject(parent) { qApp->installEventFilter(this); }
     std::function<void(QMenu*)> m_provider;

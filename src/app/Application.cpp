@@ -232,6 +232,7 @@ bool Application::initialize(bool restorePreviousSession) {
     Canvas::NodePresentation::load();
     loadApplicationFonts();
     UI::StyledTooltip::installGlobalFilter();
+    setStyle(new UI::PopupShadowFreeStyle(style()->name())); // Same look; popups without the clipped shadow.
     UI::UnifiedMenuStyle::instance();
 
     const auto profileIndex=arguments().contains("--image-zoom-profile")?arguments().indexOf("--image-zoom-profile"):arguments().indexOf("--idle-profile");
