@@ -28,7 +28,20 @@
 #include <functional>
 #include <QSet>
 #include <QTreeWidgetItemIterator>
+#include <QButtonGroup>
+#include <QPainter>
+#include <tuple>
 namespace UI {
+namespace {
+// Glyph centred on a transparent canvas of the list icon size, rendered at device resolution so edges stay smooth.
+QIcon smoothGlyph(IconType type,const QSize& box,int glyph,const QString& color){
+    const qreal ratio=qApp->devicePixelRatio()>1?qApp->devicePixelRatio():2.0;
+    QPixmap canvas((box*ratio));canvas.setDevicePixelRatio(ratio);canvas.fill(Qt::transparent);
+    QPainter painter(&canvas);painter.setRenderHints(QPainter::Antialiasing|QPainter::SmoothPixmapTransform);
+    VectorIcons::get(type,glyph*2,color,color,color).paint(&painter,QRect((box.width()-glyph)/2,(box.height()-glyph)/2,glyph,glyph));
+    return QIcon(canvas);
+}
+}
 ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr),m_history(history) {
     setObjectName("ClipboardHub");setWindowTitle("Clipboard HUB • Alt + Shift + V");setWindowFlags(Qt::Window|Qt::FramelessWindowHint|Qt::WindowMinMaxButtonsHint);setAttribute(Qt::WA_QuitOnClose,false);setModal(false);resize(1000,720);setMinimumSize(720,480);
     auto* root=new QVBoxLayout(this);root->setContentsMargins(1,1,1,1);auto* titleBar=new DialogTitleBar(this);root->addWidget(titleBar);
@@ -48,9 +61,20 @@ ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr)
     static_cast<QHBoxLayout*>(titleBar->layout())->insertWidget(2,m_settingsToggle);HeaderAppearance::button(m_settingsToggle);
     connect(m_settingsToggle,&QPushButton::clicked,this,[this](bool open){m_settingsOpen=open;m_retentionPanel->setVisible(!m_compact && open);});
     auto* content=new QWidget(this);auto* body=new QVBoxLayout(content);body->setContentsMargins(10,4,10,10);root->addWidget(content,1);
-    auto* filters=new QHBoxLayout;m_search=new QLineEdit(this);m_search->setObjectName("clipboardSearch");m_search->setPlaceholderText("Поиск в полной истории текста и изображений…");filters->addWidget(m_search,1);
-    m_type=new QComboBox(this);m_type->setObjectName("clipboardType");m_type->addItem("Все типы","");m_type->addItem("Текст","text");m_type->addItem("Изображения","image");filters->addWidget(m_type);
-    m_group=new QComboBox(this);m_group->addItems({"По дате","По типу","Без группировки"});filters->addWidget(m_group);body->addLayout(filters);
+    m_search=new QLineEdit(this);m_search->setObjectName("clipboardSearch");m_search->setPlaceholderText("Поиск в истории текста и изображений…");m_search->setClearButtonEnabled(true);
+    // The combo boxes keep the filter/sort state; the toggle buttons below drive them.
+    m_type=new QComboBox(this);m_type->setObjectName("clipboardType");m_type->addItem("Все типы","");m_type->addItem("Текст","text");m_type->addItem("Изображения","image");m_type->hide();
+    m_group=new QComboBox(this);m_group->addItems({"По дате","По типу","Без группировки"});m_group->hide();
+    m_filterBar=new QWidget(this);m_filterBar->setObjectName("clipboardFilterBar");auto* filters=new QHBoxLayout(m_filterBar);filters->setContentsMargins(0,0,0,0);filters->setSpacing(4);
+    const auto toggleRow=[&](QComboBox* combo,const QList<std::tuple<IconType,QString,QString>>& items){
+        auto* group=new QButtonGroup(m_filterBar);group->setExclusive(true);int index=0;
+        for(const auto& [icon,text,tip]:items){auto* b=new QPushButton(text,m_filterBar);b->setCheckable(true);b->setChecked(index==combo->currentIndex());b->setCursor(Qt::PointingHandCursor);b->setToolTip(tip);b->setAutoDefault(false);b->setIcon(VectorIcons::get(icon,16,"#94a3b8","#ffffff","#ffffff"));b->setIconSize(QSize(16,16));b->setStyleSheet(Design::buttons()+"QPushButton {padding:6px 10px;}");group->addButton(b,index++);filters->addWidget(b);}
+        connect(group,&QButtonGroup::idClicked,combo,&QComboBox::setCurrentIndex);
+    };
+    toggleRow(m_type,{{IconType::Grid2x2,"Все","Все типы"},{IconType::TextFile,"Текст","Только текст"},{IconType::Image,"Фото","Только изображения"}});
+    filters->addSpacing(10);
+    toggleRow(m_group,{{IconType::SortDate,"Дата","Группировать по дате"},{IconType::SortType,"Тип","Группировать по типу"},{IconType::Lines,"Список","Без группировки"}});
+    filters->addStretch();
     m_retentionPanel=new QWidget(this);m_retentionPanel->setObjectName("clipboardRetention");
     auto* retentionLayout=new QVBoxLayout(m_retentionPanel);retentionLayout->setContentsMargins(10,8,10,8);retentionLayout->setSpacing(6);
     auto* retentionRow=new QHBoxLayout;retentionRow->addWidget(new QLabel("Хранить до",m_retentionPanel));
@@ -68,7 +92,7 @@ ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr)
     connect(applyRetention,&QPushButton::clicked,this,[this]{if(!m_history->setRetention(m_retentionCount->value(),m_retentionDays->value()))m_status->setText(m_history->error());});
     connect(clearHistory,&QPushButton::clicked,this,[this]{if(QMessageBox::question(this,"Очистить всю историю?","Удалить всю историю Clipboard, включая закреплённые записи и сохранённые изображения?")==QMessageBox::Yes && !m_history->clear())m_status->setText(m_history->error());});
     connect(history,&Services::ClipboardHistory::retentionChanged,this,[this]{m_retentionCount->setValue(m_history->maxEntries());m_retentionDays->setValue(m_history->maxDays());});
-    auto* split=new QSplitter(this);m_split=split;m_list=new QTreeWidget(split);m_list->setObjectName("clipboardHistoryList");m_list->setHeaderLabels({"Время","Содержимое","Действия"});m_list->setSelectionMode(QAbstractItemView::ExtendedSelection);m_list->setIconSize({76,60});m_list->header()->setStretchLastSection(false);m_list->header()->setSectionsMovable(false);m_list->header()->setMinimumSectionSize(24);m_list->setColumnWidth(0,118);m_list->setColumnWidth(2,116);
+    auto* split=new QSplitter(this);m_split=split;auto* left=new QWidget(split);auto* leftLayout=new QVBoxLayout(left);leftLayout->setContentsMargins(0,0,6,0);leftLayout->setSpacing(6);leftLayout->addWidget(m_search);leftLayout->addWidget(m_filterBar);m_list=new QTreeWidget(left);leftLayout->addWidget(m_list,1);m_list->setObjectName("clipboardHistoryList");m_list->setHeaderLabels({"Время","Содержимое","Действия"});m_list->setSelectionMode(QAbstractItemView::ExtendedSelection);m_list->setIconSize({76,60});m_list->header()->setStretchLastSection(false);m_list->header()->setSectionsMovable(false);m_list->header()->setMinimumSectionSize(24);m_list->setColumnWidth(0,118);m_list->setColumnWidth(2,116);
     auto* detail=new QWidget(split);m_detail=detail;auto* detailLayout=new QVBoxLayout(detail);detailLayout->setContentsMargins(0,0,0,0);
     m_detailTabs=new QTabWidget(detail);m_detailTabs->setObjectName("clipboardDetailTabs");detailLayout->addWidget(m_detailTabs);
     auto* previewPage=new QWidget(m_detailTabs);auto* previewLayout=new QVBoxLayout(previewPage);
@@ -85,13 +109,15 @@ ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr)
     connect(m_prompts,&QTreeWidget::itemDoubleClicked,this,[this](QTreeWidgetItem* item,int){if(!item->data(0,Qt::UserRole+1).toBool())copyPrompt();});
     connect(m_promptCopy,&QPushButton::clicked,this,[this]{copyPrompt();});
     connect(&Services::PromptLibrary::instance(),&Services::PromptLibrary::changed,this,[this]{refreshPrompts();});refreshPrompts();
-    split->setStretchFactor(0,3);split->setStretchFactor(1,2);body->addWidget(split,1);
-    m_actions=new QWidget(this);auto* actions=new QHBoxLayout(m_actions);actions->setContentsMargins(0,0,0,0);
+    split->setStretchFactor(0,1);split->setStretchFactor(1,1);split->setChildrenCollapsible(false);body->addWidget(split,1);
+    m_actions=new QWidget(left);auto* actions=new QHBoxLayout(m_actions);actions->setContentsMargins(0,0,0,0);
     auto action=[&](const QString& name,const QString& object,auto callback){auto* b=new QPushButton(name,this);b->setObjectName(object);actions->addWidget(b);connect(b,&QPushButton::clicked,this,callback);return b;};
     action("Скопировать","clipboardRestore",[this]{const auto item=selected();if(!item.isEmpty()){if(m_history->restore(item["id"].toString()))m_status->setText("Запись скопирована в системный буфер");else m_status->setText("Не удалось восстановить запись");}});
     action("Сохранить…","clipboardExport",[this]{const auto entry=selected();if(entry.isEmpty())return;const bool image=entry["type"]=="image";const auto target=QFileDialog::getSaveFileName(this,"Сохранить оригинал",image?entry["file"].toString():"clipboard.txt");if(target.isEmpty())return;QSaveFile output(target);QByteArray bytes;if(image){QFile input(m_history->filePath(entry));if(!input.open(QIODevice::ReadOnly)){m_status->setText(input.errorString());return;}bytes=input.readAll();}else bytes=entry["text"].toString().toUtf8();if(!output.open(QIODevice::WriteOnly)||output.write(bytes)!=bytes.size()||!output.commit())m_status->setText("Ошибка сохранения");else m_status->setText("Оригинал сохранён");});
     action("Удалить выбранное","clipboardDelete",[this]{QStringList ids;for(auto* item:m_list->selectedItems())if(!item->data(0,Qt::UserRole).toString().isEmpty())ids.append(item->data(0,Qt::UserRole).toString());if(!ids.isEmpty() && QMessageBox::question(this,"Удалить записи?","Удалить выбранные записи и их сохранённые изображения из истории HUB?")==QMessageBox::Yes)m_history->remove(ids);});
-    m_more=action("Показать ещё","clipboardMore",[this]{m_limit+=100;refresh();});body->addWidget(m_actions);m_status=new QLabel(this);m_status->setWordWrap(true);body->addWidget(m_status);
+    m_more=action("Показать ещё","clipboardMore",[this]{m_limit+=100;refresh();});leftLayout->addWidget(m_actions);m_status=new QLabel(left);m_status->setWordWrap(true);leftLayout->addWidget(m_status);
+    for(const auto& [object,icon]:QList<std::pair<QString,IconType>>{{"clipboardRestore",IconType::Copy},{"clipboardExport",IconType::Save},{"clipboardDelete",IconType::TrashCan},{"clipboardMore",IconType::Plus}})
+        if(auto* b=m_actions->findChild<QPushButton*>(object)){b->setIcon(VectorIcons::get(icon,16,"#b8d2f0","#ffffff","#ffffff"));b->setIconSize(QSize(16,16));b->setCursor(Qt::PointingHandCursor);}
     connect(m_search,&QLineEdit::textChanged,this,[this]{m_limit=100;refresh();});connect(m_type,&QComboBox::currentIndexChanged,this,[this]{m_limit=100;refresh();});connect(m_group,&QComboBox::currentIndexChanged,this,[this]{refresh();});connect(m_list,&QTreeWidget::itemSelectionChanged,this,[this]{preview();});
     connect(m_list,&QTreeWidget::itemActivated,this,[this](QTreeWidgetItem* item,int){activateEntry(item);});
     connect(m_list,&QTreeWidget::itemClicked,this,[this](QTreeWidgetItem* item,int){activateEntry(item);});
@@ -106,7 +132,7 @@ void ClipboardHub::setCompactMode(bool compact,bool persist) {
     const bool changed=compact!=m_compact;m_compact=compact;
     setProperty("compactClipboardHub",compact);m_compactToggle->setChecked(compact);m_compactToggle->setText(compact?"Full":"Mini");m_compactToggle->setToolTip(compact?"Полное окно HUB":"Мини HUB — компактный список");
     setWindowTitle(compact?"Clipboard HUB":"Clipboard HUB • Alt + Shift + V");
-    m_search->setVisible(!compact);m_group->setVisible(!compact);m_detail->setVisible(!compact);m_actions->setVisible(!compact);m_status->setVisible(!compact);m_retentionPanel->setVisible(!compact && m_settingsOpen);m_settingsToggle->setVisible(!compact);
+    m_search->setVisible(!compact);m_filterBar->setVisible(!compact);m_detail->setVisible(!compact);m_actions->setVisible(!compact);m_status->setVisible(!compact);m_retentionPanel->setVisible(!compact && m_settingsOpen);m_settingsToggle->setVisible(!compact);
     m_list->setHeaderHidden(compact);m_list->setColumnHidden(1,compact);m_list->setColumnHidden(2,compact);m_list->setRootIsDecorated(!compact);m_list->setIconSize(compact?QSize(52,40):QSize(76,60));
     m_list->setSelectionMode(compact?QAbstractItemView::SingleSelection:QAbstractItemView::ExtendedSelection);
     m_list->setCursor(Qt::PointingHandCursor);m_type->setCursor(Qt::PointingHandCursor);
@@ -139,7 +165,7 @@ void ClipboardHub::refresh() {
         const auto time=QDateTime::fromString(entry["timestamp"].toString(),Qt::ISODateWithMs).toLocalTime();const auto key=m_compact?QString():entry["pinned"].toBool()?QStringLiteral("Закреплённые"):m_group->currentIndex()==0?time.date().toString("dd.MM.yyyy"):m_group->currentIndex()==1?(type=="text"?"Текст":"Изображения"):QString();QTreeWidgetItem* item;
         if(key.isEmpty()){item=new QTreeWidgetItem(m_list);}else {if(!groups.contains(key)){groups[key]=new QTreeWidgetItem(m_list,{key});groups[key]->setFirstColumnSpanned(true);auto headingFont=groups[key]->font(0);headingFont.setBold(true);groups[key]->setFont(0,headingFont);groups[key]->setForeground(0,QColor("#b9d8f5"));groups[key]->setToolTip(0,key);groups[key]->setFlags(groups[key]->flags()&~Qt::ItemIsSelectable);groups[key]->setExpanded(true);}item=new QTreeWidgetItem(groups[key]);}
         if(!first)first=item;const int contentColumn=m_compact?0:1;item->setText(contentColumn,text.left(180).replace('\n',' '));if(!m_compact)item->setText(0,time.toString("HH:mm:ss"));item->setData(0,Qt::UserRole,entry["id"].toString());item->setToolTip(contentColumn,type=="text"?text.left(2000):text);
-        if(type=="image"){QImageReader reader(m_history->filePath(entry));const auto size=reader.size();reader.setScaledSize(size.scaled(76,60,Qt::KeepAspectRatio));item->setIcon(contentColumn,QPixmap::fromImage(reader.read()));}else item->setIcon(contentColumn,VectorIcons::get(IconType::Document,20,"#9ad8ff"));if(entry["id"]==previous)m_list->setCurrentItem(item);
+        if(type=="image"){QImageReader reader(m_history->filePath(entry));const auto size=reader.size();reader.setScaledSize(size.scaled(76,60,Qt::KeepAspectRatio));item->setIcon(contentColumn,QPixmap::fromImage(reader.read()));}else item->setIcon(contentColumn,smoothGlyph(IconType::TextFile,QSize(m_compact?52:76,m_compact?40:60),20,"#9ad8ff"));if(entry["id"]==previous)m_list->setCurrentItem(item);
         if(!m_compact){
             auto* row=new QWidget(m_list);auto* buttons=new QHBoxLayout(row);buttons->setContentsMargins(0,0,4,0);buttons->setSpacing(3);buttons->addStretch();row->setProperty("tooltipPlacement","Top");
             const auto id=entry["id"].toString();const bool pinned=entry["pinned"].toBool();
@@ -183,7 +209,7 @@ void ClipboardHub::refreshPrompts() {
             if(!entry.folder && !entry.details["filePath"].toString().isEmpty())continue;
             auto* row=branch?new QTreeWidgetItem(branch):new QTreeWidgetItem(m_prompts);
             row->setText(0,entry.name);row->setData(0,Qt::UserRole,entry.id);row->setData(0,Qt::UserRole+1,entry.folder);
-            row->setIcon(0,VectorIcons::get(entry.folder?IconType::Folder:IconType::Document,20,"#9ad8ff"));row->setToolTip(0,entry.folder?entry.name:entry.content.left(2000));
+            row->setIcon(0,VectorIcons::get(entry.folder?IconType::Folder:IconType::TextFile,18,"#9ad8ff"));row->setToolTip(0,entry.folder?entry.name:entry.content.left(2000));
             const bool match=query.isEmpty() || matchedParent || entry.name.contains(query,Qt::CaseInsensitive) || (!entry.folder && entry.content.contains(query,Qt::CaseInsensitive));
             const bool childMatch=entry.folder?append(entry.id,row,match):false;
             row->setHidden(!match && !childMatch);visible|=match || childMatch;

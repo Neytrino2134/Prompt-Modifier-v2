@@ -122,6 +122,15 @@ QString VectorIcons::getSvgTemplate(IconType type) {
     case IconType::NotificationBellCheck:
         body = R"(<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4m-5-10 2 2 4-4"/>)";
         break;
+    case IconType::TextFile:
+        body = R"(<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 15.5h6M9 19h3.5"/>)";
+        break;
+    case IconType::SortDate:
+        body = R"(<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17.5h2"/>)";
+        break;
+    case IconType::SortType:
+        body = R"(<path d="m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/>)";
+        break;
     case IconType::NotificationBellMinus:
         body = R"(<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4M9 11h6"/>)";
         break;

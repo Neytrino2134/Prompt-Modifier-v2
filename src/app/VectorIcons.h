@@ -92,7 +92,8 @@ enum class IconType {
     MediaPlay,MediaPause,MediaStop,MediaVolume,MediaMusic,MediaPrevious,MediaNext,
     NotificationBellCheck,NotificationBellMinus,LinkChain,ClipboardPaste,
     ModelTerra, ModelSol, ModelLuna, ModelAstra, ModelGemini, ModelBanana,
-    ModelFlare, ModelSunburst, ModelSpeech, ModelBananaFlash
+    ModelFlare, ModelSunburst, ModelSpeech, ModelBananaFlash,
+    TextFile, SortDate, SortType
 };
 
 inline IconType modelIcon(const QString& id, IconType fallback = IconType::Document) {

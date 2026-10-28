@@ -16,7 +16,7 @@ protected:
 private:
     Services::ClipboardHistory* m_history;
     QTreeWidget* m_list;QLineEdit* m_search;QComboBox *m_type,*m_group;QPlainTextEdit* m_text;QLabel *m_image,*m_status;QPushButton* m_more;int m_limit=100;
-    QWidget *m_detail{},*m_actions{};QSplitter* m_split{};QPushButton* m_compactToggle{};QPushButton* m_pinToggle{};QPushButton* m_settingsToggle{};
+    QWidget *m_detail{},*m_actions{},*m_filterBar{};QSplitter* m_split{};QPushButton* m_compactToggle{};QPushButton* m_pinToggle{};QPushButton* m_settingsToggle{};
     QWidget* m_retentionPanel{};QSlider *m_retentionCount{},*m_retentionDays{};
     bool m_settingsOpen=false;
     bool m_compact=false,m_hasMore=false,m_fullMaximized=false;QRect m_fullGeometry,m_miniGeometry;
