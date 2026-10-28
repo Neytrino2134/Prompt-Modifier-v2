@@ -90,13 +90,22 @@ public:
             option.checkType = !action->isCheckable() ? QStyleOptionMenuItem::NotCheckable :
                 action->actionGroup() && action->actionGroup()->isExclusive() ? QStyleOptionMenuItem::Exclusive : QStyleOptionMenuItem::NonExclusive;
             option.menuItemType = action->isSeparator() ? QStyleOptionMenuItem::Separator :
-                action->menu() ? QStyleOptionMenuItem::SubMenu : action == menu->defaultAction() ? QStyleOptionMenuItem::DefaultItem : QStyleOptionMenuItem::Normal;
+                action == menu->defaultAction() ? QStyleOptionMenuItem::DefaultItem : QStyleOptionMenuItem::Normal;
             option.state.setFlag(QStyle::State_Enabled,action->isEnabled());
             option.state.setFlag(QStyle::State_Selected,menu->activeAction()==action);
             menu->style()->drawControl(QStyle::CE_MenuItem,&option,&painter,menu);
             if(!menuIcon.isNull()&&!action->isSeparator()){
                 const auto mode=option.state.testFlag(QStyle::State_Selected)&&action->isEnabled()?QIcon::Active:action->isEnabled()?QIcon::Normal:QIcon::Disabled;
                 menuIcon.paint(&painter,QRect(option.rect.left()+iconInset,option.rect.center().y()-iconSize/2,iconSize,iconSize),Qt::AlignCenter,mode);
+            }
+            if(action->menu()&&!action->isSeparator()){
+                // Open chevron instead of the platform filled arrow.
+                painter.save();painter.setRenderHint(QPainter::Antialiasing);
+                const qreal cx=option.rect.right()-18,cy=option.rect.center().y();
+                painter.setPen(QPen(QColor(action->isEnabled()?"#b4bcc8":"#5d6b7d"),1.5,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+                painter.setBrush(Qt::NoBrush);
+                QPolygonF chevron;chevron<<QPointF(cx-2,cy-4)<<QPointF(cx+2,cy)<<QPointF(cx-2,cy+4);
+                painter.drawPolyline(chevron);painter.restore();
             }
             if(!badge.isEmpty()){
                 painter.save();painter.setRenderHint(QPainter::Antialiasing);
@@ -138,6 +147,14 @@ protected:
             const auto sheet = menu->property("unifiedMenuSheet").toString();
             if (menu->styleSheet()!=sheet) menu->setStyleSheet(sheet);
             if (m_provider) m_provider(menu);
+            if (event->type() == QEvent::Show) {
+                // Detach a cascading submenu from its parent: small gap on the right.
+                if (auto* parent = qobject_cast<QMenu*>(menu->parentWidget());
+                    parent && menu->x() >= parent->geometry().center().x() && !menu->property("submenuGap").toBool()) {
+                    menu->setProperty("submenuGap",true);
+                    menu->move(menu->x() + 6, menu->y());
+                }
+            }
         } else if (event->type() == QEvent::Paint) {
             // Refresh before painting: a popup can move between canvas ticks.
             if (m_refresh) m_refresh(menu);
@@ -149,6 +166,7 @@ protected:
         } else if (event->type() == QEvent::Hide) {
             PopupMotion::closingMenu(menu);
             menu->setProperty("menuBackdrop",QImage());
+            menu->setProperty("submenuGap",false);
         }
         return false;
     }
