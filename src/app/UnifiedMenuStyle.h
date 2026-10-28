@@ -130,6 +130,8 @@ protected:
                     menu->setProperty("menuGlassEnabled",true);
                 menu->setProperty("testPanelGlass",true);
                 menu->setProperty("shortcutBadges",true);
+                // The native rectangular drop shadow shows as a square corner behind the rounded surface.
+                if (!menu->isVisible()) menu->setWindowFlag(Qt::NoDropShadowWindowHint,true);
                 menu->setAttribute(Qt::WA_TranslucentBackground);
                 menu->setAttribute(Qt::WA_OpaquePaintEvent,false);
                 menu->setAutoFillBackground(false);
@@ -152,7 +154,7 @@ protected:
                 if (auto* parent = qobject_cast<QMenu*>(menu->parentWidget());
                     parent && menu->x() >= parent->geometry().center().x() && !menu->property("submenuGap").toBool()) {
                     menu->setProperty("submenuGap",true);
-                    menu->move(menu->x() + 6, menu->y());
+                    menu->move(menu->x() + 16, menu->y());
                 }
             }
         } else if (event->type() == QEvent::Paint) {
