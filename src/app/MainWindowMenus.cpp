@@ -1,4 +1,4 @@
-#include "MainWindow.h"
+﻿#include "MainWindow.h"
 #include "ShortcutRegistry.h"
 #include "MainWindowUiTypes.h"
 #include "ImageEditorSettingsDialog.h"
@@ -141,43 +141,42 @@ void MainWindow::createMenus() {
         m_canvasWidget->alignSelectedNodes(UI::CanvasWidget::NodeAlignMode::DistributeVertically);
     });
 
-    // Nodes Menu
+    // Nodes Menu: same groups, order and key hints as the bottom node dock.
     QMenu *nodesMenu = mb->addMenu("&Nodes");
-    nodesMenu->addAction("⚡ &AI Image Editor", [this]() {
-        m_canvasWidget->spawnNode(Canvas::NodeKind::ImageEditor, Canvas::Point2D{0, 0});
-    });
+    struct NodeEntry { const char *title; const char *keys; Canvas::NodeKind kind; };
+    struct NodeGroup { const char *title; std::vector<NodeEntry> nodes; };
+    using K = Canvas::NodeKind;
+    const std::vector<NodeGroup> nodeGroups{
+        {"General", {{"Note", "N", K::Note}, {"Data Reader", "Shift+R", K::DataReader}}},
+        {"Input", {{"Text Input", "T", K::TextInput}, {"Image Viewer", "Shift+V", K::ImageViewer},
+                   {"Image Input", "I", K::ImageInput}, {"Media Viewer", "M", K::MediaViewer},
+                   {"Prompt Sequence", "Shift+Q", K::PromptSequenceEditor}}},
+        {"Processing", {{"Image Editor", "Shift+I", K::ImageEditor}, {"Image Analyzer", "Shift+A", K::ImageAnalyzer},
+                        {"Prompt Processor", "P", K::PromptProcessor}, {"Prompt Analyzer", "A", K::PromptAnalyzer},
+                        {"Prompt Sanitizer", "Ctrl+Alt+S", K::PromptSanitizer}, {"Translator", "L", K::Translator}}},
+        {"Character", {{"Character Card", "Ctrl+Shift+C", K::CharacterCard},
+                       {"Character Analyzer", "Ctrl+Shift+A", K::CharacterAnalyzer},
+                       {"Character Generator", "Shift+C", K::CharacterGenerator}, {"Pose Creator", "Shift+K", K::PoseCreator}}},
+        {"Output", {{"Gemini Chat", "G", K::GeminiChat}, {"Image Output", "O", K::ImageOutput},
+                    {"Video Output", "Shift+O", K::VideoOutput}}},
+        {"AI Tools", {{"Gemini Chat", "G", K::GeminiChat}, {"Image Analyzer", "Shift+A", K::ImageAnalyzer},
+                      {"Translator", "L", K::Translator}, {"ComfyUI", "Shift+U", K::ComfyWorkflow}}},
+        {"3D Models", {{"3D Generator", "Shift+T", K::ThreeDGenerator}, {"3D Viewer", "Shift+D", K::ThreeDViewer},
+                       {"Batch Prepare", "Shift+B", K::BatchPrepare}}},
+        {"Scripts", {{"Script Generator", "Shift+G", K::ScriptGenerator}, {"Script Viewer", "", K::ScriptViewer}}},
+        {"Video", {{"Video Processor", "Shift+P", K::VideoPromptProcessor}, {"Video Editor", "E", K::VideoEditor}}},
+        {"Games", {{"Mini Games", "Shift+M", K::DataProtection}}}};
+    for (const auto &group : nodeGroups) {
+        QMenu *groupMenu = nodesMenu->addMenu(group.title);
+        for (const auto &node : group.nodes) {
+            QString text = node.title;
+            if (*node.keys)
+                text += QString("\t") + node.keys;
+            const auto kind = node.kind;
+            groupMenu->addAction(text, [this, kind]() { m_canvasWidget->spawnNode(kind, Canvas::Point2D{0, 0}); });
+        }
+    }
     nodesMenu->addSeparator();
-    nodesMenu->addAction("📝 &Text Input", [this]() {
-        m_canvasWidget->spawnNode(Canvas::NodeKind::TextInput, Canvas::Point2D{0, 0});
-    });
-    nodesMenu->addAction("🖼️ &Image Viewer", [this]() {
-        m_canvasWidget->spawnNode(Canvas::NodeKind::ImageViewer, Canvas::Point2D{0, 0});
-    });
-    nodesMenu->addAction("📥 Image &Input", [this]() {
-        m_canvasWidget->spawnNode(Canvas::NodeKind::ImageInput, Canvas::Point2D{0, 0});
-    });
-    nodesMenu->addAction("⚙️ &Prompt Processor", [this]() {
-        m_canvasWidget->spawnNode(Canvas::NodeKind::PromptProcessor, Canvas::Point2D{0, 0});
-    });
-    nodesMenu->addAction("🎨 Image &Output", [this]() {
-        m_canvasWidget->spawnNode(Canvas::NodeKind::ImageOutput, Canvas::Point2D{0, 0});
-    });
-    nodesMenu->addSeparator();
-    nodesMenu->addAction("👤 &Character Card", [this]() {
-        m_canvasWidget->spawnNode(Canvas::NodeKind::CharacterCard, Canvas::Point2D{0, 0});
-    });
-    nodesMenu->addAction("🔍 Image &Analyzer", [this]() {
-        m_canvasWidget->spawnNode(Canvas::NodeKind::ImageAnalyzer, Canvas::Point2D{0, 0});
-    });
-    nodesMenu->addAction("🌐 &Translator", [this]() {
-        m_canvasWidget->spawnNode(Canvas::NodeKind::Translator, Canvas::Point2D{0, 0});
-    });
-    nodesMenu->addAction("💬 &Gemini Chat", [this]() {
-        m_canvasWidget->spawnNode(Canvas::NodeKind::GeminiChat, Canvas::Point2D{0, 0});
-    });
-    nodesMenu->addSeparator();
-    nodesMenu->addAction(
-        "📌 &Note", [this]() { m_canvasWidget->spawnNode(Canvas::NodeKind::Note, Canvas::Point2D{0, 0}); });
     nodesMenu->addAction("• &Reroute Dot", [this]() {
         m_canvasWidget->spawnNode(Canvas::NodeKind::RerouteDot, Canvas::Point2D{0, 0});
     });
@@ -306,7 +305,17 @@ void MainWindow::createMenus() {
         {"Generation History...", IconType::HistoryClock}, {"Preset & Prompt Catalog...", IconType::SparkleLogo},
         {"Debug Console Log...", IconType::TerminalConsole}, {"Toggle Performance HUD (F3)", IconType::GenerationBolt},
         {"API Keys & AI Config...", IconType::SettingsGear}, {"Controls & Shortcuts...", IconType::HelpQuestion},
-        {"About PromptModifier2", IconType::SparkleLogo}};
+        {"About PromptModifier2", IconType::SparkleLogo},
+        {"General", IconType::Lines}, {"Input", IconType::Image}, {"Processing", IconType::Stack}, {"Character", IconType::User},
+        {"Output", IconType::Image}, {"AI Tools", IconType::SparkleLogo}, {"3D Models", IconType::Cube3D},
+        {"Scripts", IconType::Document}, {"Video", IconType::VideoPlay}, {"Games", IconType::Gamepad},
+        {"Data Reader", IconType::Eye}, {"Media Viewer", IconType::VideoPlay}, {"Prompt Sequence", IconType::Stack},
+        {"Image Editor", IconType::Camera}, {"Prompt Analyzer", IconType::LetterA}, {"Prompt Sanitizer", IconType::ClearCacheBroom},
+        {"Character Analyzer", IconType::Eye}, {"Character Generator", IconType::User}, {"Pose Creator", IconType::User},
+        {"Video Output", IconType::VideoPlay}, {"ComfyUI", IconType::GenerationBolt}, {"3D Generator", IconType::Cube3D},
+        {"3D Viewer", IconType::Cube3D}, {"Batch Prepare", IconType::Stack}, {"Script Generator", IconType::Document},
+        {"Script Viewer", IconType::Document}, {"Video Processor", IconType::FilmReel}, {"Video Editor", IconType::VideoPlay},
+        {"Mini Games", IconType::Gamepad}};
     const auto decorate = [](auto &&self, QMenu *menu) -> void {
         for (auto *action : menu->actions()) {
             if (action->isSeparator())
@@ -314,7 +323,7 @@ void MainWindow::createMenus() {
             auto text = action->text();
             text.remove(QRegularExpression("^[^\\p{L}&]+"));
             action->setText(text);
-            QString key = text;
+            QString key = text.section('\t', 0, 0);
             key.remove('&');
             IconType type = IconType::Lines;
             if (icons.contains(key))
