@@ -149,7 +149,7 @@ private:
         }
         if(m_closeBtn) {
             m_closeBtn->setIconSize(QSize(15,15));
-            m_closeBtn->setStyleSheet(Design::buttons()+QString("QPushButton {padding:0;border-radius:4px;background:%1;} QPushButton:hover {background:#dc2626;} QPushButton:disabled {background:%1;}").arg(m_isActive?"#007dbd":"#142438"));
+            m_closeBtn->setStyleSheet(Design::buttons()+QString("QPushButton {padding:0;border-radius:4px;background:%1;} QPushButton:hover {background:#0b3a66;} QPushButton:disabled {background:%1;}").arg(m_isActive?"#007dbd":"#142438"));
         }
         if (m_isActive) {
             setStyleSheet(
@@ -233,7 +233,7 @@ TabsBar::TabsBar(QWidget* parent)
     scroll->setFixedHeight(44);
     // Rounded strip as tall as the toolbar buttons beside it.
     setObjectName("canvasTabsBar");setAttribute(Qt::WA_StyledBackground,true);
-    setStyleSheet("QWidget#canvasTabsBar {background:#102034;border:1px solid #304962;border-radius:8px;}");
+    setStyleSheet("QWidget#canvasTabsBar {background:#102034;border:1px solid transparent;border-radius:8px;}");
     m_mainLayout->setContentsMargins(6,0,6,0);
     m_mainLayout->addWidget(scroll,1);
 

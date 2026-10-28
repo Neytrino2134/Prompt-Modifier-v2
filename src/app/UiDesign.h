@@ -158,6 +158,6 @@ inline void applyDialog(QDialog* dialog) {
     polishActions(dialog);
 }
 inline QString badge(const QString& color="#b8d2f0") {
-    return QString("background:#102034;color:%1;border:1px solid #304962;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:600;").arg(color);
+    return QString("background:#102034;color:%1;border:1px solid transparent;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:600;").arg(color);
 }
 }

@@ -462,9 +462,9 @@ void AppHeader::createRow2StatusLine() {
 
     m_realtimeStatusBox->setObjectName("generationModule");
     m_realtimeStatusBox->setAttribute(Qt::WA_StyledBackground);
-    m_realtimeStatusBox->setStyleSheet("#generationModule {background:#102034;border:1px solid #304962;border-radius:8px;padding:0;} QLabel {background:transparent;border:0;}");
+    m_realtimeStatusBox->setStyleSheet("#generationModule {background:#102034;border:1px solid transparent;border-radius:8px;padding:0;} QLabel {background:transparent;border:0;}");
     m_batchStatusBox->setObjectName("batchModule");m_batchStatusBox->setAttribute(Qt::WA_StyledBackground);
-    m_batchStatusBox->setStyleSheet("#batchModule {background:#102034;border:1px solid #304962;border-radius:8px;padding:0;} QLabel {background:transparent;border:0;}");
+    m_batchStatusBox->setStyleSheet("#batchModule {background:#102034;border:1px solid transparent;border-radius:8px;padding:0;} QLabel {background:transparent;border:0;}");
     m_realtimeCountsLabel->setMaximumWidth(240);m_activeSnippetLabel->setMaximumWidth(140);
     m_batchCountsLabel->setMaximumWidth(220);
     for(auto* module:{m_realtimeStatusBox,m_batchStatusBox}) {
