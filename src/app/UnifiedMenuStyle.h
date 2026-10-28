@@ -210,6 +210,8 @@ protected:
             paintItems(menu);
             PopupMotion::paintedMenu(menu);
             return true;
+        } else if (event->type() == QEvent::ToolTip) {
+            return true; // item names are already visible; no hover tooltips on menu items
         } else if (event->type() == QEvent::Hide) {
             PopupMotion::closingMenu(menu);
             menu->setProperty("menuBackdrop",QImage());
