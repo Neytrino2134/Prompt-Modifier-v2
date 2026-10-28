@@ -102,13 +102,9 @@ void MainWindow::setupCanvasDocks() { // 3. Bottom Node Dock (Floating center bo
         repositionOverlayPanels();
     });
 
-    // 5. Debug Console Panel (Floating Debug Logs Overlay)
-    m_debugConsolePanel = new UI::DebugConsolePanel(m_canvasWidget);
+    // 5. Debug Console (movable modal logs dialog)
+    m_debugConsolePanel = new UI::DebugConsolePanel(this);
     m_debugConsolePanel->hide();
-    connect(m_debugConsolePanel, &UI::DebugConsolePanel::expandedChanged, this,
-            &MainWindow::repositionOverlayPanels);
-    connect(m_debugConsolePanel, &UI::DebugConsolePanel::visibilityChanged, this,
-            &MainWindow::repositionOverlayPanels);
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openCatalogRequested, this, &MainWindow::toggleCatalog);
     auto *catalogAction = new QAction("Show / Hide Catalog", this);

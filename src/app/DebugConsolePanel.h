@@ -4,7 +4,7 @@
 #define NOMINMAX
 #endif
 
-#include <QWidget>
+#include <QDialog>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -17,7 +17,7 @@
 
 namespace UI {
 
-class DebugConsolePanel : public QWidget {
+class DebugConsolePanel : public QDialog {
     Q_OBJECT
 
 public:

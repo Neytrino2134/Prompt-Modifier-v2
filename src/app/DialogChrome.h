@@ -63,6 +63,7 @@ public:
         else if(name.contains("queue"))icon=IconType::QueueDrawerDoc;
         else if(name.contains("help") || name.contains("reference"))icon=IconType::HelpQuestion;
         else if(name.contains("catalog") || name.contains("library"))icon=IconType::Folder;
+        else if(name.contains("logs"))icon=IconType::TerminalConsole;
         badge->setPixmap(VectorIcons::getPixmap(icon,28,"#9ad8ff"));badge->setAlignment(Qt::AlignCenter);
         badge->setStyleSheet("background:#102e48;border:1px solid #304962;border-radius:8px;");
         badge->setAttribute(Qt::WA_TransparentForMouseEvents);row->addWidget(badge);

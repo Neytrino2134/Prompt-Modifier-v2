@@ -1,5 +1,6 @@
 #include "UiDesign.h"
 #include "DebugConsolePanel.h"
+#include "DialogChrome.h"
 #include <QClipboard>
 #include <QApplication>
 #include <QPainter>
@@ -11,9 +12,15 @@
 namespace UI {
 
 DebugConsolePanel::DebugConsolePanel(QWidget* parent)
-    : QWidget(parent) {
+    : QDialog(parent) {
+    setWindowTitle("System Logs");
+    setWindowFlags(Qt::FramelessWindowHint | Qt::Dialog);
+    setModal(true);
     setAttribute(Qt::WA_StyledBackground, true);
+    resize(860, 600);
+    setMinimumSize(640, 360);
     setupUI();
+    Design::applyDialog(this);
 
     connect(&Services::LogService::instance(), &Services::LogService::logAdded, this, &DebugConsolePanel::onLogAdded);
     connect(&Services::LogService::instance(), &Services::LogService::logsCleared, this, &DebugConsolePanel::onLogsCleared);
@@ -38,8 +45,8 @@ void DebugConsolePanel::setupUI() {
 
     // 1. Header Bar
     auto* headerBar = new QWidget(this);
-    headerBar->setFixedHeight(60);
-    headerBar->setStyleSheet("background-color: #0d1725; border-top-left-radius: 11px; border-top-right-radius: 11px; border-bottom: 1px solid #304962;");
+    headerBar->setFixedHeight(56);
+    headerBar->setStyleSheet("background-color: #0d1725; border-bottom: 1px solid #304962;");
     auto* headerLayout = new QHBoxLayout(headerBar);
     headerLayout->setContentsMargins(12, 0, 10, 0);
     headerLayout->setSpacing(8);
@@ -248,9 +255,12 @@ void DebugConsolePanel::setupUI() {
     }
     m_searchInput->setStyleSheet("background:#0b1420;color:#d6e4f5;border:1px solid #304962;border-radius:7px;padding:7px;");
     m_autoScrollChk->setStyleSheet(Design::content());
+    // The shared dialog title bar now owns the title, maximize and close.
+    titleIcon->hide();m_titleLabel->hide();m_expandBtn->hide();m_closeBtn->hide();
     mainLayout->addWidget(headerBar);
     mainLayout->addWidget(toolbar);
-    mainLayout->addWidget(m_scrollArea);
+    mainLayout->addWidget(m_scrollArea,1);
+    installDialogChrome(this,mainLayout);
 }
 
 void DebugConsolePanel::paintEvent(QPaintEvent* /*event*/) {

@@ -220,24 +220,6 @@ void MainWindow::repositionOverlayPanels() {
         m_canvasStatusHud->lower();
     }
 
-    // 9. Debug Console Panel (Floating above bottom dock inside Canvas)
-    if (m_debugConsolePanel && m_debugConsolePanel->isVisible()) {
-        int consoleW = qMin(760, winW - 48);
-        int consoleH = m_debugConsolePanel->isExpanded() ? qMin(520, canvasH - 60) : 260;
-        int consoleX = (winW - (margin * 2) - consoleW) / 2;
-        int dockH = 0;
-        if (m_bottomNodeDock && m_bottomNodeDock->getMainDockWidget() &&
-            m_bottomNodeDock->getMainDockWidget()->isVisible()) {
-            dockH += m_bottomNodeDock->getMainDockWidget()->height();
-        }
-        if (m_bottomNodeDock && m_bottomNodeDock->getTopPillWidget() &&
-            m_bottomNodeDock->getTopPillWidget()->isVisible()) {
-            dockH += m_bottomNodeDock->getTopPillWidget()->height();
-        }
-        int consoleY = qMax(16, canvasH - consoleH - dockH - bottomMargin - 8);
-        m_debugConsolePanel->setGeometry(consoleX, consoleY, consoleW, consoleH);
-        m_debugConsolePanel->raise();
-    }
     for (auto *panel : {m_historyPanel, m_taskPanel})
         if (panel) {
             const int panelWidth = qMin(400, qMax(320, winW - 32));
