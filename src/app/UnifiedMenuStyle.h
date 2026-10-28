@@ -126,7 +126,18 @@ public:
 protected:
     bool eventFilter(QObject* object, QEvent* event) override {
         auto* menu = qobject_cast<QMenu*>(object);
-        if (!menu) return false;
+        if (!menu) {
+            // Other popups (option panels, catalogs, quick search, connection panel) paint
+            // their own rounded surface too: strip the same native shadow and frame.
+            auto* popup = qobject_cast<QWidget*>(object);
+            if (popup && popup->isWindow() && popup->windowType() == Qt::Popup) {
+                if (event->type() == QEvent::Polish && !popup->testAttribute(Qt::WA_WState_Created))
+                    popup->setWindowFlag(Qt::NoDropShadowWindowHint, true);
+                else if (event->type() == QEvent::Show)
+                    removeNativeFrame(popup);
+            }
+            return false;
+        }
         if (event->type() == QEvent::Polish || event->type() == QEvent::Show) {
             PopupMotion::prepareMenu(menu);
             if (!menu->property("unifiedMenuStyle").toBool()) {
@@ -181,7 +192,7 @@ protected:
 private:
     // Windows adds its own shadow, border and corner rounding around popups; they show as a grey
     // square behind the painted rounded surface.
-    static void removeNativeFrame(QMenu* menu) {
+    static void removeNativeFrame(QWidget* menu) {
 #ifdef Q_OS_WIN
         const auto hwnd = reinterpret_cast<HWND>(menu->winId());
         SetClassLongPtrW(hwnd, GCL_STYLE, GetClassLongPtrW(hwnd, GCL_STYLE) & ~ULONG_PTR(0x00020000)); // CS_DROPSHADOW
