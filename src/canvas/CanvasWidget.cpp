@@ -4,6 +4,7 @@
 #include "app/GlassAppearance.h"
 #include "CanvasWidgetSupport.h"
 #include <QSettings>
+#include <QApplication>
 #include <QScopedValueRollback>
 #include "rendering/NodeAppearance.h"
 
@@ -267,7 +268,7 @@ void CanvasWidget::onRenderTick() {
                 QTimer::singleShot(50,this,[this]{setProperty("editorLoadingTickPending",false);update();});break;
             }
     }
-    if(active&&!property("buttonMarqueeTickPending").toBool()){
+    if(active&&!property("buttonMarqueeTickPending").toBool()&&!QApplication::activePopupWidget()){
         for(const auto& [id,entity]:m_scene.getAllEntities())
             if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
                node&&node->getHoveredEditorControl()>=0&&(node->getKind()==Canvas::NodeKind::ImageInput||node->getKind()==Canvas::NodeKind::ImageEditor)){

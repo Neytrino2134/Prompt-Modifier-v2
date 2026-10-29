@@ -26,6 +26,9 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
         m_dragImageCandidateNodeId = 0;
         m_clickCandidateImageBox = false;
         m_clickCandidateNodeId = 0;
+        // The menu takes the mouse, so the canvas never sees the cursor leave this control;
+        // a stale hover would keep the button marquee re-rendering the node every tick.
+        hitNode->setHoveredEditorControl(-1);
         if(control>=80&&control<=85) {
             const bool output=control>=83;const int mode=(control-80)%3;
             if(!output&&hitNode->isGenerating())return true;
