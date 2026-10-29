@@ -39,23 +39,27 @@
 namespace UI {
 namespace {
 // Paints the action buttons of every row so the list needs no per-row widgets.
-// Kinds, left to right: c copy, a/A add prompt (A disabled), p/P pin (P pinned), d delete.
+// Kinds, left to right: c copy, v to canvas, a/A add prompt (A disabled), p/P pin (P pinned), d delete.
 class RowActionsDelegate final : public QStyledItemDelegate {
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
     void paint(QPainter* painter,const QStyleOptionViewItem& option,const QModelIndex& index) const override {
         QStyledItemDelegate::paint(painter,option,index);
         const auto kinds=index.data(Qt::UserRole).toString();if(kinds.isEmpty())return;
+        // The hovered row carries real buttons; painting under them would show a shifted ghost.
+        if(auto* view=qobject_cast<QAbstractItemView*>(parent());view && view->indexWidget(index))return;
         static const QIcon copy=VectorIcons::get(IconType::Copy,14,"#b8d2f0","#ffffff","#e3f4ff");
+        static const QIcon canvas=VectorIcons::get(IconType::Image,14,"#b8d2f0","#ffffff","#e3f4ff");
         static const QIcon add=VectorIcons::get(IconType::PromptDoc,14,"#b8d2f0","#ffffff","#e3f4ff");
         static const QIcon pin=VectorIcons::get(IconType::PushPin,14,"#9abbdc","#00d2ff","#00d2ff");
         static const QIcon trash=VectorIcons::get(IconType::TrashCan,14,"#b8d2f0","#ffffff","#e3f4ff");
         painter->save();painter->setRenderHint(QPainter::Antialiasing);painter->setPen(Qt::NoPen);
-        QRect box(option.rect.right()-4-28,option.rect.center().y()-13,28,28);
+        // Same geometry as the hover row layout: 28px buttons, 3px spacing, 4px right margin, vertically centred.
+        QRect box(option.rect.x()+option.rect.width()-4-28,option.rect.y()+(option.rect.height()-28)/2,28,28);
         for(int i=kinds.size()-1;i>=0;--i,box.translate(-31,0)) {
             const QChar kind=kinds[i];const bool on=kind=='P';
             painter->setBrush(QColor(on?"#007dbd":"#142438"));painter->drawRoundedRect(box,8,8);
-            const QIcon& icon=kind=='c'?copy:kind.toLower()=='a'?add:kind.toLower()=='p'?pin:trash;
+            const QIcon& icon=kind=='c'?copy:kind=='v'?canvas:kind.toLower()=='a'?add:kind.toLower()=='p'?pin:trash;
             icon.paint(painter,box.adjusted(7,7,-7,-7),Qt::AlignCenter,kind=='A'?QIcon::Disabled:QIcon::Normal,on?QIcon::On:QIcon::Off);
         }
         painter->restore();
@@ -241,6 +245,10 @@ void ClipboardHub::showRowActions(QTreeWidgetItem* item) {
     const bool pinned=entry["pinned"].toBool();
     auto button=[&](IconType icon,const char* object,const QString& tooltip){auto* b=new QPushButton(row);b->setObjectName(object);b->setProperty("entryId",id);b->setProperty("designIconOnly",true);Design::iconButton(b,icon,28);b->setToolTip(tooltip);b->setAccessibleName(tooltip);buttons->addWidget(b);return b;};
     auto* copy=button(IconType::Copy,"clipboardEntryCopy","Скопировать в буфер Windows");connect(copy,&QPushButton::clicked,this,[this,id]{const bool ok=m_history->restore(id);m_status->setText(ok?"Запись скопирована в системный буфер":"Не удалось скопировать запись");});
+    if(type=="image" && onSendToCanvas) {
+        auto* toCanvas=button(IconType::Image,"clipboardEntryToCanvas","На холст (Image Viewer)");
+        connect(toCanvas,&QPushButton::clicked,this,[this,path=m_history->filePath(entry)]{onSendToCanvas(path);m_status->setText("Изображение добавлено на холст");});
+    }
     if(type=="text") {
         auto* add=button(IconType::PromptDoc,"clipboardEntryAddPrompt","Добавить в библиотеку");
         const auto content=entry["text"].toString();add->setEnabled(!content.trimmed().isEmpty());
@@ -266,7 +274,7 @@ void ClipboardHub::refresh() {
         auto cached=m_thumbs.constFind(cacheKey);
         if(cached==m_thumbs.cend()){QIcon icon;if(type=="image"){QImageReader reader(m_history->filePath(entry));reader.setScaledSize(reader.size().scaled(box,Qt::KeepAspectRatio));icon=thumbnailInBox(QPixmap::fromImage(reader.read()),box);}else icon=smoothGlyph(IconType::TextFile,box,20,"#9ad8ff");cached=m_thumbs.insert(cacheKey,icon);}
         item->setIcon(contentColumn,cached.value());if(entry["id"]==previous)m_list->setCurrentItem(item);
-        if(!m_compact)item->setData(2,Qt::UserRole,QString("c")+(type=="text"?(entry["text"].toString().trimmed().isEmpty()?"A":"a"):"")+(entry["pinned"].toBool()?"P":"p")+"d");
+        if(!m_compact)item->setData(2,Qt::UserRole,QString("c")+(type=="image"&&onSendToCanvas?"v":"")+(type=="text"?(entry["text"].toString().trimmed().isEmpty()?"A":"a"):"")+(entry["pinned"].toBool()?"P":"p")+"d");
     }
     if(!m_list->currentItem() && first)m_list->setCurrentItem(first);
     m_list->verticalScrollBar()->setValue(scroll);m_hasMore=shown<total;

@@ -3,6 +3,7 @@
 #include <QJsonObject>
 #include <QHash>
 #include <QIcon>
+#include <functional>
 class QSlider;class QTreeWidget;class QTreeWidgetItem;class QLineEdit;class QComboBox;class QPlainTextEdit;class QLabel;class QPushButton;class QSplitter;class QTabWidget;
 namespace Services {class ClipboardHistory;}
 namespace UI {
@@ -13,6 +14,8 @@ public:
     bool isCompactMode() const {return m_compact;}
     void setAlwaysOnTop(bool pinned,bool persist=true);
     bool isAlwaysOnTop() const;
+    // Set by the main window: places an image file on the canvas as an Image Viewer node.
+    std::function<void(const QString&)> onSendToCanvas;
 protected:
     void showEvent(QShowEvent* event) override;
     bool eventFilter(QObject* watched,QEvent* event) override;

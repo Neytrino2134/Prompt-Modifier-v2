@@ -175,8 +175,12 @@ MainWindow::~MainWindow() {
 }
 
 void MainWindow::showClipboardHub() {
-    if (!m_clipboardHub)
+    if (!m_clipboardHub) {
         m_clipboardHub = new UI::ClipboardHub(m_clipboardHistory);
+        m_clipboardHub->onSendToCanvas = [this](const QString &path) {
+            m_canvasWidget->importImageFiles({path}, m_canvasWidget->getCamera().getPosition());
+        };
+    }
     if (m_clipboardHub->isMinimized())
         m_clipboardHub->showNormal();
     else
