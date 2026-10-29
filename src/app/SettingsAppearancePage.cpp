@@ -68,31 +68,6 @@ QWidget *SettingsDialog::createAppearanceTab() {
         }
         section->addWidget(settingChoices(value, icon, w, columns, themes));
     };
-    auto *notices =
-        section("Notifications", "Popup visibility and duration. The header bell controls the same setting.",
-                IconType::NotificationBell);
-    m_notificationModeCombo=combo("notificationMode",{"All notifications","No notifications","Important notifications only"});
-    notices->addWidget(m_notificationModeCombo);
-    auto *timing = new QHBoxLayout;
-    timing->addWidget(new QLabel("Display duration", w));
-    m_notificationDurationSlider = new QSlider(Qt::Horizontal, w);
-    m_notificationDurationSlider->setObjectName("notificationDurationSeconds");
-    m_notificationDurationSlider->setRange(1, 30);
-    m_notificationDurationSlider->setSingleStep(1);
-    timing->addWidget(m_notificationDurationSlider, 1);
-    m_notificationDurationLabel = new QLabel(w);
-    m_notificationDurationLabel->setMinimumWidth(40);
-    timing->addWidget(m_notificationDurationLabel);
-    connect(m_notificationDurationSlider, &QSlider::valueChanged, this,
-            [this](int value) { m_notificationDurationLabel->setText(QString("%1 s").arg(value)); });
-    notices->addLayout(timing);
-    auto *visual = section("Visual Theme", "Choose the application color palette.", IconType::PalettePicker);
-    m_themeCombo = combo("themeCombo", Theme::names());
-    choices(visual, {}, m_themeCombo, IconType::PalettePicker, 4, true);
-    m_themeBackgroundCheck=new SwitchSetting("Изменять фон вместе с темой",w);
-    m_themeBackgroundCheck->setObjectName("themeBackgrounds");
-    m_themeBackgroundCheck->setToolTip("Изменять фон вместе с темой\nВыключено: фон окон, панелей и текстовых полей остаётся Classic; меняются только акценты.");
-    visual->addWidget(m_themeBackgroundCheck);
     auto *panels = section("Panels & Glass", "Choose the panel material and its shared visual effects.",
                            IconType::Cube3D);
     m_panelStyleCombo = new QComboBox(w);
@@ -112,6 +87,13 @@ QWidget *SettingsDialog::createAppearanceTab() {
     m_glassShimmerCheck = new SwitchSetting("Enable Shared Window Shimmer", w);
     m_glassShimmerCheck->setObjectName("glassShimmerEnabled");
     panels->addWidget(m_glassShimmerCheck);
+    auto *visual = section("Visual Theme", "Choose the application color palette.", IconType::PalettePicker);
+    m_themeCombo = combo("themeCombo", Theme::names());
+    choices(visual, {}, m_themeCombo, IconType::PalettePicker, 4, true);
+    m_themeBackgroundCheck=new SwitchSetting("Изменять фон вместе с темой",w);
+    m_themeBackgroundCheck->setObjectName("themeBackgrounds");
+    m_themeBackgroundCheck->setToolTip("Изменять фон вместе с темой\nВыключено: фон окон, панелей и текстовых полей остаётся Classic; меняются только акценты.");
+    visual->addWidget(m_themeBackgroundCheck);
     auto *cursors =
         section("Cursor Style", "Choose the canvas pointer appearance.", IconType::CursorSkinArrow);
     m_cursorSkinCombo = combo("cursorSkinCombo", {"System", "Rounded Gradient"});
@@ -124,6 +106,28 @@ QWidget *SettingsDialog::createAppearanceTab() {
     m_evenlySpacedPortsCheck = new SwitchSetting("Evenly space node ports", w);
     m_evenlySpacedPortsCheck->setToolTip("Place ports at equal intervals along each side. Ports aligned with text or image fields keep their positions.");
     wires->addWidget(m_evenlySpacedPortsCheck);
+    auto *notices =
+        section("Notifications", "Popup visibility and duration. The header bell controls the same setting.",
+                IconType::NotificationBell);
+    // Item order matches NotificationPreferences::Mode; the cards are laid out None | All, Important below.
+    m_notificationModeCombo=combo("notificationMode",{"All notifications","No notifications","Important notifications only"});
+    m_notificationModeCombo->setProperty("choiceOrder",QVariantList{1,0,2});
+    m_notificationModeCombo->setProperty("choiceIcons",QVariantList{int(IconType::NotificationBell),int(IconType::NotificationBellMinus),int(IconType::NotificationBellCheck)});
+    m_notificationModeCombo->setProperty("choiceHints",QStringList{"Show every popup message","Hide all popup messages","Show only errors and key results"});
+    choices(notices, {}, m_notificationModeCombo, IconType::NotificationBell, 2);
+    auto *timing = new QHBoxLayout;
+    timing->addWidget(new QLabel("Display duration", w));
+    m_notificationDurationSlider = new QSlider(Qt::Horizontal, w);
+    m_notificationDurationSlider->setObjectName("notificationDurationSeconds");
+    m_notificationDurationSlider->setRange(1, 10);
+    m_notificationDurationSlider->setSingleStep(1);
+    timing->addWidget(m_notificationDurationSlider, 1);
+    m_notificationDurationLabel = new QLabel(w);
+    m_notificationDurationLabel->setMinimumWidth(40);
+    timing->addWidget(m_notificationDurationLabel);
+    connect(m_notificationDurationSlider, &QSlider::valueChanged, this,
+            [this](int value) { m_notificationDurationLabel->setText(QString("%1 s").arg(value)); });
+    notices->addLayout(timing);
     auto* drops=section("Image drag and drop", "Choose how images are added to empty canvas space.", IconType::Image);
     m_imageDropMenuCombo=combo("imageDropMenuCombo", {"Disabled", "Menu after dropping with Shift", "Menu while holding Shift"});
     m_imageDropMenuCombo->setToolTip("Hold Shift when releasing images over empty canvas space to choose the new node type. Dropping onto an existing node keeps its usual behavior.");

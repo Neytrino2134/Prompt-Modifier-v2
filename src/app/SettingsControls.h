@@ -54,17 +54,27 @@ protected:
 };
 class SettingChoice final : public QPushButton {
 public:
-    SettingChoice(QString label,IconType icon,bool theme,QWidget* parent):QPushButton(label,parent),m_icon(icon),m_theme(theme) {
+    SettingChoice(QString label,IconType icon,bool theme,QWidget* parent,QString hint={}):QPushButton(label,parent),m_icon(icon),m_theme(theme),m_hint(std::move(hint)) {
         setProperty("i18nKeepText",true);
         setCheckable(true);setAutoDefault(false);setCursor(Qt::PointingHandCursor);
         setProperty("designIconOnly",true);setProperty("settingChoice",true);
-        setMinimumSize(116,94);setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);setToolTip(label);
+        setMinimumSize(116,m_hint.isEmpty()?94:66);setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);setToolTip(label);
     }
 protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);p.setRenderHint(QPainter::Antialiasing);
         p.setPen(isChecked()?QPen(Qt::NoPen):QPen(Theme::color(QColor(hasFocus()?"#38bdf8":"#2c435b")),1));
         p.setBrush(Theme::color(QColor(isChecked()?"#075782":underMouse()?"#172f46":"#101e30")));p.drawRoundedRect(QRectF(rect()).adjusted(.5,.5,-.5,-.5),9,9);
+        if(!m_hint.isEmpty()) {
+            // Plate layout: icon on the left, title with a hint beneath it.
+            p.drawPixmap(14,(height()-28)/2,VectorIcons::getPixmap(m_icon,28,UI::Theme::color("#38bdf8").name()));
+            auto font=p.font();font.setPixelSize(12);font.setBold(true);p.setFont(font);p.setPen(UI::Theme::color("#e2ecfa"));
+            p.drawText(QRect(54,10,width()-70,22),Qt::AlignVCenter|Qt::AlignLeft,UI::I18n::text(text()));
+            font.setPixelSize(11);font.setBold(false);p.setFont(font);p.setPen(UI::Theme::color("#90abc7"));
+            p.drawText(QRect(54,32,width()-70,28),Qt::AlignTop|Qt::TextWordWrap,UI::I18n::text(m_hint));
+            if(isChecked()) {p.setPen(QPen(UI::Theme::color("#baf3ff"),1.6,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.drawLine(QPointF(width()-22,14),QPointF(width()-18,18));p.drawLine(QPointF(width()-18,18),QPointF(width()-12,10));}
+            return;
+        }
         QColor accent=UI::Theme::color("#38bdf8");
         if(text().contains("Midnight Blue"))accent=UI::Theme::color("#6a95d1");
         if(text()=="Dark Blue")accent=UI::Theme::color("#48698c");
@@ -93,7 +103,7 @@ protected:
         if(isChecked()) {p.setPen(QPen(UI::Theme::color("#baf3ff"),1.6,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.drawLine(QPointF(width()-22,14),QPointF(width()-18,18));p.drawLine(QPointF(width()-18,18),QPointF(width()-12,10));}
     }
 private:
-    IconType m_icon;bool m_theme;
+    IconType m_icon;bool m_theme;QString m_hint;
 };
 class SettingChoices final : public QWidget {
 public:
@@ -103,7 +113,8 @@ public:
         m_grid=new QGridLayout(this);m_grid->setContentsMargins(0,0,0,0);m_grid->setSpacing(8);
         source->setParent(this);source->hide();
         // Reserve layout space without constructing buttons on hidden settings pages.
-        setMinimumHeight(((source->count()+columns-1)/columns)*102-8);
+        const int rowHeight=source->property("choiceHints").isValid()?74:102;
+        setMinimumHeight(((source->count()+columns-1)/columns)*rowHeight-8);
     }
 protected:
     void showEvent(QShowEvent* event) override {
@@ -113,9 +124,13 @@ protected:
             for(int i=0;i<m_source->count();++i) {
                 const auto label=m_source->itemText(i).split(QString::fromUtf8(" — ")).first();
                 const auto id=m_source->itemData(i).toString().isEmpty()?m_source->itemText(i):m_source->itemData(i).toString();
-                auto* card=new SettingChoice(label,modelIcon(id,m_icon),m_themes,this);
+                const auto icons=m_source->property("choiceIcons").toList();
+                const auto hints=m_source->property("choiceHints").toStringList();
+                const auto order=m_source->property("choiceOrder").toList();
+                auto* card=new SettingChoice(label,i<icons.size()?IconType(icons[i].toInt()):modelIcon(id,m_icon),m_themes,this,i<hints.size()?hints[i]:QString());
                 card->setAccessibleName(m_source->itemText(i));group->addButton(card,i);
-                m_grid->addWidget(card,i/m_columns,i%m_columns);
+                const int slot=i<order.size()?order[i].toInt():i;
+                m_grid->addWidget(card,slot/m_columns,slot%m_columns);
                 card->setChecked(i==m_source->currentIndex());
             }
             connect(group,&QButtonGroup::idClicked,m_source,&QComboBox::setCurrentIndex);
