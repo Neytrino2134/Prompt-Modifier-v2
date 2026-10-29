@@ -1,6 +1,7 @@
 #pragma once
 #include "ThemePalette.h"
 #include "HeaderAppearance.h"
+#include "ThemeTransition.h"
 #include "VectorIcons.h"
 #include "canvas/CanvasWidget.h"
 #include <QApplication>
@@ -62,7 +63,16 @@ public:
     void refreshTypography() {
         for(auto* widget:QApplication::allWidgets())restyle(widget);
     }
+    // Interactive switch: plays the transition overlay around the blocking restyle.
     void apply(const QString& name,bool backgrounds=Theme::tintBackgrounds) {
+        m_pendingName=name;m_pendingBackgrounds=backgrounds;
+        if(m_transition && m_transition->pending())return; // the running intro applies the latest request
+        const auto& next=Theme::find(name);
+        if(next.id==Theme::current.id && backgrounds==Theme::tintBackgrounds)return;
+        m_transition=ThemeTransitionOverlay::start(next,[this]{applyNow(m_pendingName,m_pendingBackgrounds);});
+        if(!m_transition)applyNow(name,backgrounds);
+    }
+    void applyNow(const QString& name,bool backgrounds) {
         if(!Theme::set(name,backgrounds))return;
         HeaderAppearance::notify();
         auto palette=QApplication::palette();palette.setColor(QPalette::Highlight,Theme::primary());
@@ -71,7 +81,7 @@ public:
         // Hold repaints of every window until all sheets are swapped, so each widget paints once.
         QList<QPointer<QWidget>> frozen;
         for(auto* window:QApplication::topLevelWidgets())
-            if(window->isVisible() && window->updatesEnabled()){window->setUpdatesEnabled(false);frozen<<window;}
+            if(window->isVisible() && window->updatesEnabled() && !window->property("themeTransition").toBool()){window->setUpdatesEnabled(false);frozen<<window;}
         for(auto* widget:QApplication::allWidgets()) {
             restyle(widget);
             if(auto* canvas=qobject_cast<CanvasWidget*>(widget)) {
@@ -81,7 +91,7 @@ public:
         VectorIcons::refreshThemeIcons();
         for(const auto& window:frozen)if(window){window->setUpdatesEnabled(true);window->update();}
     }
-    void load(){QSettings settings("PromptModifier2","PromptModifierApp");apply(settings.value("theme","Classic").toString(),settings.value("interface/theme_backgrounds",true).toBool());}
+    void load(){QSettings settings("PromptModifier2","PromptModifierApp");applyNow(settings.value("theme","Classic").toString(),settings.value("interface/theme_backgrounds",true).toBool());}
 protected:
     bool eventFilter(QObject* object,QEvent* event) override {
         if(!m_styling && (event->type()==QEvent::StyleChange || event->type()==QEvent::Polish || event->type()==QEvent::Show))
@@ -103,6 +113,7 @@ protected:
 private:
     explicit ThemeController(QObject* parent):QObject(parent){qApp->installEventFilter(this);}
     bool m_styling=false;
+    QPointer<ThemeTransitionOverlay> m_transition;QString m_pendingName;bool m_pendingBackgrounds=true;
     void restyle(QWidget* widget) {
         if(!widget || widget->property("themeFixedColors").toBool())return;
         QScopedValueRollback<bool> styling(m_styling,true);
