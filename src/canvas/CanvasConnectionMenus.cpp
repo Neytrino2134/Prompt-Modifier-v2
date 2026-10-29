@@ -587,8 +587,7 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
     for (auto *child : menu.findChildren<QMenu *>())
         prepareModel(child);
     ConnectionNodePanel panel(&menu,accent,this);
-    applyGlassSurface(&panel,12);
-
+    // No canvas glass here: its GPU pass sits beneath the dock widgets, which then show through the popup.
     setProperty("connectionMenuActive",true);
     ConnectionMenuKeys keys(&menu);
     keys.panel=&panel;
