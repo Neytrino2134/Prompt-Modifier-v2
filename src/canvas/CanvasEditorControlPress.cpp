@@ -21,6 +21,11 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
     if(!hitNode->isSequenceMode()&&(layout.control(32).contains(QPointF(localX,localY))||layout.control(33).contains(QPointF(localX,localY))))return true;
     const int control = layout.controlAt(QPointF(localX, localY), hitNode->isSequenceMode());
     if (control >= 0) {
+        // A control press is never the start of an image drag-out. Menus below open inside this
+        // press, and a stale candidate let the held button start a blocking QDrag over the menu.
+        m_dragImageCandidateNodeId = 0;
+        m_clickCandidateImageBox = false;
+        m_clickCandidateNodeId = 0;
         if(control>=80&&control<=85) {
             const bool output=control>=83;const int mode=(control-80)%3;
             if(!output&&hitNode->isGenerating())return true;

@@ -55,7 +55,7 @@ bool CanvasWidget::updateMediaDragGesture(QMouseEvent *event, const Canvas::Poin
         }
     }
 
-    if ((event->buttons() & Qt::LeftButton) && m_dragImageCandidateNodeId != 0) {
+    if ((event->buttons() & Qt::LeftButton) && m_dragImageCandidateNodeId != 0 && !QApplication::activePopupWidget()) {
         if ((event->pos() - m_dragImageStartPos).manhattanLength() >= QApplication::startDragDistance()) {
             Canvas::EntityId dragNodeId = m_dragImageCandidateNodeId;
             m_dragImageCandidateNodeId = 0;
