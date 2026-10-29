@@ -157,7 +157,7 @@ float4 PS_Grid(VS_GRID_OUTPUT input) : SV_TARGET
     float2 worldPos = g_CameraPos + (input.screenPos - g_ViewportSize * 0.5f) / g_Zoom;
 
     // Base background color (Dark Slate Canvas)
-    float4 bgColor = float4(0.045f, 0.060f, 0.098f, 1.0f);
+    float4 bgColor = float4(g_Padding, 1.0f); // themed background rgb
 
     // 1. Dot Grid Pattern (every 40 world units)
     float dotStep = 40.0f;

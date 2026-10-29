@@ -4,6 +4,7 @@
 #include "rendering/NotificationOverlay.h"
 #include <QMouseEvent>
 #include "GlassSurfaceEffect.h"
+#include "ThemePalette.h"
 #include <QVariantAnimation>
 #include <QGraphicsEffect>
 #include <QWidget>
@@ -137,7 +138,7 @@ public:
         card->setProperty("glassClipToParent", true);
         card->setProperty("gpuId",++m_nextGpuId);
         card->setAttribute(Qt::WA_StaticContents, false);
-        const QString accent = severity=="error" ? "#f87171" : severity=="warning" ? "#fbbf24" : severity=="success" ? "#34d399" : "#38bdf8";
+        const QString accent = severity=="error" ? "#f87171" : severity=="warning" ? "#fbbf24" : severity=="success" ? "#34d399" : Theme::icon(QColor("#38bdf8")).name();
         card->setProperty("gpuAccent",QColor(accent));
         card->setStyleSheet("QFrame#toastCard, QFrame#toastClosingCard { background: transparent; border: 1px solid #33465f; border-left: 3px solid "+accent+"; border-radius: 9px; } QLabel { background: transparent; border: none; color: #e2e8f0; } QPushButton { background: #1e3048; color: #7dd3fc; border: 1px solid #354c68; border-radius: 5px; padding: 5px 10px; } QPushButton:hover { background: #29425e; border-color: #38bdf8; } QPushButton:focus { outline: none; }");
         auto* body=new QVBoxLayout(card); body->setContentsMargins(12,10,10,10); body->setSpacing(7);

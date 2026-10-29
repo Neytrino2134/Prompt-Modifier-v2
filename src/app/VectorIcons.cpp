@@ -55,11 +55,16 @@ QIcon VectorIcons::get(IconType type,int size,const QString& normal,const QStrin
     if(cache.size()>512)cache.clear();cache.insert(key,icon);return icon;
 }
 bool VectorIcons::usesSecondaryAccent(const QIcon& icon){return iconRoles.value(icon.cacheKey(),false);}
+QPixmap VectorIcons::retheme(const QPixmap& old) {
+    const auto found=labelSources.constFind(old.cacheKey());
+    if(found==labelSources.cend())return old;
+    const auto source=*found;auto image=getPixmap(source.type,source.size,source.color);image.setDevicePixelRatio(old.devicePixelRatio());
+    return image;
+}
 void VectorIcons::refreshThemeIcons() {
     for(auto* widget:QApplication::allWidgets()) {
         if(auto* label=qobject_cast<QLabel*>(widget)) {
-            const auto old=label->pixmap();const auto found=labelSources.constFind(old.cacheKey());
-            if(found!=labelSources.cend()) {const auto source=*found;auto image=getPixmap(source.type,source.size,source.color);image.setDevicePixelRatio(old.devicePixelRatio());label->setPixmap(image);}
+            const auto old=label->pixmap();if(labelSources.contains(old.cacheKey()))label->setPixmap(retheme(old));
         }
         widget->update();
     }

@@ -118,6 +118,8 @@ public:
     static QString getSvgTemplate(IconType type);
     static bool usesSecondaryAccent(const QIcon& icon);
     static void refreshThemeIcons();
+    // Re-renders a pixmap made by getPixmap() in the current theme; other pixmaps are returned unchanged.
+    static QPixmap retheme(const QPixmap& pixmap);
 };
 
 } // namespace UI

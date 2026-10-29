@@ -18,6 +18,17 @@ class ThemeController final:public QObject {
 public:
     static ThemeController& instance(){static auto* value=new ThemeController(qApp);return *value;}
     static QString style(const QString& source,bool auxiliary=false) {
+        if(source.isEmpty())return source;
+        // Many widgets share identical sheets; translate each one once per theme revision.
+        static QHash<QString,QString> cache[2];static quint64 cachedRevision=0;static double cachedFont=0;
+        const double fontSize=QApplication::font().pointSizeF();
+        if(cachedRevision!=Theme::revision || cachedFont!=fontSize){cache[0].clear();cache[1].clear();cachedRevision=Theme::revision;cachedFont=fontSize;}
+        auto& memo=cache[auxiliary?1:0];
+        if(auto i=memo.constFind(source);i!=memo.cend())return *i;
+        if(memo.size()>4096)memo.clear();
+        return *memo.insert(source,translate(source,auxiliary));
+    }
+    static QString translate(const QString& source,bool auxiliary) {
         static const QRegularExpression hex("#[0-9a-fA-F]{8}\\b|#[0-9a-fA-F]{6}\\b");
         QString result;int end=0;auto matches=hex.globalMatch(source);
         while(matches.hasNext()) {
@@ -29,7 +40,8 @@ public:
             const auto selector=source.mid(source.lastIndexOf('}',brace)+1,brace-source.lastIndexOf('}',brace)-1);
             const bool interactive=selector.contains("QPushButton") || selector.contains("QToolButton") || selector.contains(":hover") || selector.contains(":checked") || selector.contains(":selected") || selector.contains(":pressed") || selector.contains(":focus");
             const bool control=interactive && (property.contains("background") || property.contains("border"));
-            const auto color=Theme::color(original,auxiliary,control);
+            const bool keep=!Theme::tintBackgrounds && property.contains("background");
+            const auto color=keep?original:Theme::color(original,auxiliary,control);
             result+=source.mid(end,match.capturedStart()-end);
             result+=color.name(color.alpha()==255?QColor::HexRgb:QColor::HexArgb);end=int(match.capturedEnd());
         }
@@ -56,14 +68,18 @@ public:
         auto palette=QApplication::palette();palette.setColor(QPalette::Highlight,Theme::primary());
         palette.setColor(QPalette::Link,Theme::primary());palette.setColor(QPalette::LinkVisited,Theme::secondary());
         QApplication::setPalette(palette);
+        // Hold repaints of every window until all sheets are swapped, so each widget paints once.
+        QList<QPointer<QWidget>> frozen;
+        for(auto* window:QApplication::topLevelWidgets())
+            if(window->isVisible() && window->updatesEnabled()){window->setUpdatesEnabled(false);frozen<<window;}
         for(auto* widget:QApplication::allWidgets()) {
             restyle(widget);
             if(auto* canvas=qobject_cast<CanvasWidget*>(widget)) {
                 canvas->refreshTheme();
             }
-            widget->update();
         }
         VectorIcons::refreshThemeIcons();
+        for(const auto& window:frozen)if(window){window->setUpdatesEnabled(true);window->update();}
     }
     void load(){QSettings settings("PromptModifier2","PromptModifierApp");apply(settings.value("theme","Classic").toString(),settings.value("interface/theme_backgrounds",true).toBool());}
 protected:
@@ -99,7 +115,7 @@ private:
         bool auxiliary=widget->property("themeAccentRole").toString()=="secondary";
         // Secondary colours are explicit, never inferred from the action icon.
         auto themed=style(source,auxiliary);
-        if(auxiliary && !Theme::standard())
+        if(auxiliary && !Theme::standard() && Theme::tintBackgrounds)
             themed+=style(" QPushButton:hover,QToolButton:hover {background:#163e60;} QPushButton:pressed,QToolButton:pressed {background:#075e98;} QPushButton:checked,QToolButton:checked {background:#007dbd;}",true);
         widget->setProperty("themeSourceStyle",source);widget->setProperty("themeRenderedStyle",themed);
         if(raw!=themed)widget->setStyleSheet(themed);

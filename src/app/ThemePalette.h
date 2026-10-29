@@ -41,7 +41,8 @@ inline QColor accent(bool auxiliary=false){return auxiliary?secondary():primary(
 // user-authored colours never pass through this adapter.
 inline QColor color(const QColor& original,bool auxiliary=false,bool control=false) {
     if(standard() || !original.isValid())return original;
-    if(!tintBackgrounds && !control && original.valueF()<.42f)return original;
+    // Without theme backgrounds every dark surface, including controls, keeps the Classic fill.
+    if(!tintBackgrounds && original.valueF()<.42f)return original;
     const quint64 key=quint64(original.rgba())|(quint64(auxiliary)<<32)|(quint64(control)<<33);
     if(auto i=colorCache.constFind(key);i!=colorCache.cend())return *i;
     QColor result=original;
@@ -62,7 +63,12 @@ template<class Color> inline Color gpu(const Color& original) {
     const auto mapped=color(QColor::fromRgbF(original.x,original.y,original.z,original.w));
     return {float(mapped.redF()),float(mapped.greenF()),float(mapped.blueF()),float(mapped.alphaF())};
 }
-inline QColor button(const QColor& original){return color(original,false,true);}
+// Window outlines are accents: they follow the theme even when backgrounds stay Classic.
+inline QColor border(const QColor& original) {
+    if(tintBackgrounds)return color(original);
+    tintBackgrounds=true;const auto result=color(original);tintBackgrounds=false;return result;
+}
+inline QColor button(const QColor& original){return tintBackgrounds?color(original,false,true):original;}
 inline QColor icon(const QColor& original,bool=false) {
     if(standard() || !original.isValid() || original==QColor("#53677d"))return original;
     const int hue=original.hsvHue();

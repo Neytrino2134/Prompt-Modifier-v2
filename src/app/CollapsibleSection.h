@@ -1,5 +1,7 @@
 #pragma once
 #include "app/Localization.h"
+#include "app/ThemePalette.h"
+#include "app/VectorIcons.h"
 #include <algorithm>
 #include <functional>
 #include <QEasingCurve>
@@ -26,8 +28,9 @@ public:
 protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);p.setRenderHint(QPainter::Antialiasing);
-        if(underMouse()){p.setPen(Qt::NoPen);p.setBrush(QColor(23,42,62));p.drawRoundedRect(rect().adjusted(2,2,-2,-2),8,8);}
+        if(underMouse()){p.setPen(Qt::NoPen);p.setBrush(Theme::color(QColor(23,42,62)));p.drawRoundedRect(rect().adjusted(2,2,-2,-2),8,8);}
         int x=14;
+        if(m_revision!=Theme::revision){m_revision=Theme::revision;m_icon=VectorIcons::retheme(m_icon);}
         if(!m_icon.isNull()){p.drawPixmap(x,(height()-28)/2,m_icon);x+=40;}
         auto font=p.font();font.setPixelSize(14);font.setBold(true);p.setFont(font);p.setPen(QColor("#e2ecfa"));
         const QRect titleRect(x,m_detail.isEmpty()?0:8,width()-x-44,m_detail.isEmpty()?height():22);
@@ -37,11 +40,11 @@ protected:
             p.drawText(QRect(x,30,width()-x-44,18),Qt::AlignVCenter|Qt::AlignLeft,p.fontMetrics().elidedText(I18n::text(m_detail),Qt::ElideRight,width()-x-44));
         }
         p.save();p.translate(width()-24,height()/2.);p.rotate(-90*(1-m_progress)-0);
-        p.setPen(QPen(QColor("#52c5ec"),2,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+        p.setPen(QPen(Theme::icon(QColor("#52c5ec")),2,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
         p.drawLine(QPointF(-5,-2.5),QPointF(0,2.5));p.drawLine(QPointF(0,2.5),QPointF(5,-2.5));p.restore();
     }
 private:
-    QString m_title,m_detail;QPixmap m_icon;qreal m_progress{1};
+    QString m_title,m_detail;QPixmap m_icon;qreal m_progress{1};quint64 m_revision{Theme::revision};
 };
 
 // Clips a body that keeps its full size; only the visible window height follows the animation.

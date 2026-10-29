@@ -7,6 +7,8 @@
 #include "UiDesign.h"
 #include "AppHeader.h"
 #include "VectorIcons.h"
+#include "ThemePalette.h"
+#include "HeaderAppearance.h"
 #include "Application.h"
 #include <QMenu>
 #include <QFrame>
@@ -35,7 +37,7 @@ QIcon mediaPanelIcon() {
     for(auto state:{QIcon::Off,QIcon::On}) {
         auto svg=VectorIcons::getSvgTemplate(IconType::MediaPlay);
         svg.replace("fill=\"COLOR\" stroke=\"none\"","fill=\"none\" stroke=\"COLOR\" stroke-width=\"1.8\" stroke-linejoin=\"round\"");
-        svg.replace("COLOR",state==QIcon::On?"#38bdf8":"#94a3b8");
+        svg.replace("COLOR",state==QIcon::On?Theme::icon(QColor("#38bdf8")).name():QString("#94a3b8"));
         QPixmap image(64,64);image.fill(Qt::transparent);
         QPainter painter(&image);QSvgRenderer renderer(svg.toUtf8());renderer.render(&painter);painter.end();
         for(auto mode:{QIcon::Normal,QIcon::Active,QIcon::Selected})icon.addPixmap(image,mode,state);
@@ -127,7 +129,7 @@ void AppHeader::createRow1Titlebar() {
     auto* mediaBtn=new QPushButton(m_row1Widget);
     mediaBtn->setObjectName("mediaPanelToggleButton");
     Design::iconButton(mediaBtn,IconType::MediaPlay,40);
-    mediaBtn->setIcon(mediaPanelIcon());mediaBtn->setCheckable(true);
+    new HeaderAppearance::Observer(mediaBtn,[mediaBtn]{mediaBtn->setIcon(mediaPanelIcon());});mediaBtn->setCheckable(true);
     mediaBtn->setProperty("iconToggle",true);
     mediaBtn->setToolTip("Показать / скрыть медиапанель");
     mediaBtn->setAccessibleName(mediaBtn->toolTip());
@@ -175,7 +177,7 @@ void AppHeader::createRow1Titlebar() {
     m_notificationsBtn=new QPushButton(m_row1Widget);m_notificationsBtn->setObjectName("notificationsToggleButton");m_notificationsBtn->setFixedSize(40,40);m_notificationsBtn->setCheckable(true);
     m_notificationsBtn->setIcon(headerIcon(IconType::NotificationBell,24,"#94a3b8","#00d2ff","#ffffff"));
     connect(m_notificationsBtn,&QPushButton::clicked,this,[]{NotificationPreferences::set(NotificationPreferences::Mode((int(NotificationPreferences::mode())+1)%3),NotificationPreferences::seconds());});
-    new NotificationPreferences::Observer(m_notificationsBtn,[this]{
+    const auto refreshNotificationIcon=[this]{
         const QSignalBlocker blocker(m_notificationsBtn);const auto mode=NotificationPreferences::mode();
         m_notificationsBtn->setCheckable(false);
         m_notificationsBtn->setProperty("notificationMode",int(mode));
@@ -183,9 +185,9 @@ void AppHeader::createRow1Titlebar() {
         m_notificationsBtn->setToolTip(tips[int(mode)]);m_notificationsBtn->setAccessibleName(tips[int(mode)]);
         const auto icon=mode==NotificationPreferences::Mode::Important?IconType::NotificationBellCheck:
             mode==NotificationPreferences::Mode::None?IconType::NotificationBellMinus:IconType::NotificationBell;
-        // Semantic state colors stay the same on hover and across UI themes.
+        // Muted stays red; the important state follows the theme accent.
         const QString color=mode==NotificationPreferences::Mode::None?"#ef4444":
-            mode==NotificationPreferences::Mode::Important?"#38bdf8":"#94a3b8";
+            mode==NotificationPreferences::Mode::Important?Theme::primary().name():"#94a3b8";
         auto svg=VectorIcons::getSvgTemplate(icon);svg.replace("COLOR",color);
         QPixmap image(64,64);image.fill(Qt::transparent);
         QPainter painter(&image);QSvgRenderer renderer(svg.toUtf8());renderer.render(&painter);painter.end();
@@ -193,7 +195,9 @@ void AppHeader::createRow1Titlebar() {
         for(auto state:{QIcon::Off,QIcon::On})
             for(auto appearance:{QIcon::Normal,QIcon::Active,QIcon::Selected})stateIcon.addPixmap(image,appearance,state);
         m_notificationsBtn->setIcon(stateIcon);
-    });
+    };
+    new NotificationPreferences::Observer(m_notificationsBtn,refreshNotificationIcon);
+    new HeaderAppearance::Observer(m_notificationsBtn,refreshNotificationIcon);
     layout->addWidget(m_notificationsBtn);
     m_mainMenuToggleBtn = new QPushButton(m_row1Widget);
     m_mainMenuToggleBtn->setFixedSize(40, 40);

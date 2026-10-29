@@ -18,6 +18,8 @@
 #include "WelcomeScreenDialog.h"
 #include "ImageViewerModal.h"
 #include "HelpModal.h"
+#include "HeaderAppearance.h"
+#include "ThemePalette.h"
 #include "../commands/EntityCommands.h"
 #include "../services/GraphExecutionEngine.h"
 #include "../services/ImageRecipeRestore.h"
@@ -266,10 +268,15 @@ void MainWindow::showEvent(QShowEvent *event) {
     int cornerPreference = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &cornerPreference,
                           sizeof(cornerPreference));
-    const COLORREF border = RGB(0x28,0x37,0x4d);
-    DwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
-    COLORREF darkBorder = RGB(0x28, 0x37, 0x4d);
-    DwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */, &darkBorder, sizeof(darkBorder));
+    // The DWM outline follows the theme accent; re-applied on every theme change.
+    if (!property("themeBorderObserved").toBool()) {
+        setProperty("themeBorderObserved", true);
+        new UI::HeaderAppearance::Observer(this, [this] {
+            const auto color = UI::Theme::border(QColor("#28374d"));
+            const COLORREF border = RGB(color.red(), color.green(), color.blue());
+            DwmSetWindowAttribute(reinterpret_cast<HWND>(winId()), 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
+        });
+    }
 #endif
 }
 

@@ -37,7 +37,7 @@ protected:
     }
     void paintEvent(QPaintEvent*) override {
         QPainter painter(this);painter.setRenderHint(QPainter::Antialiasing);
-        painter.setPen(QPen(QColor("#304962"),1));painter.setBrush(Qt::NoBrush);
+        painter.setPen(QPen(Theme::border(QColor("#304962")),1));painter.setBrush(Qt::NoBrush);
         const auto radius=owner->isMaximized()?0:Design::windowRadius-.5;
         painter.drawRoundedRect(QRectF(rect()).adjusted(.5,.5,-.5,-.5),radius,radius);
     }

@@ -2,6 +2,7 @@
 #include "ImageRenderer.h"
 #include "NodeAppearance.h"
 #include "app/GlassAppearance.h"
+#include "app/ThemePalette.h"
 #include "canvas/NodeVisualGeometry.h"
 #include <algorithm>
 
@@ -113,6 +114,9 @@ void ImageRenderer::renderGrid(const Canvas::CanvasCamera &camera, float viewpor
     gb.cameraPos = DirectX::XMFLOAT2(camPos.x, camPos.y);
     gb.viewportSize = DirectX::XMFLOAT2(viewportWidth, viewportHeight);
     gb.zoom = camera.getZoom();
+    // Canvas background follows the theme only when theme backgrounds are enabled.
+    const auto bg = UI::Theme::color(QColor::fromRgbF(0.045f, 0.060f, 0.098f));
+    gb.padding[0] = float(bg.redF()); gb.padding[1] = float(bg.greenF()); gb.padding[2] = float(bg.blueF());
 
     m_shaderManager->updateGridBuffer(ctx, gb);
 
