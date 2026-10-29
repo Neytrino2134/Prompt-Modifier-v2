@@ -180,12 +180,12 @@ bool MainWindow::verifyNativePreferences(QString *error, UI::SettingsDialog &pre
         auto *icons = preferences.findChild<QComboBox *>("nodeIconStyleCombo");
         if (!glow || !icons || icons->count() != 2)
             return fail("Live appearance controls missing.");
-        preferences.findChild<QTabWidget *>()->setCurrentIndex(1);
+        preferences.findChild<QTabWidget *>()->setCurrentIndex(2);
         preferences.show();
         glow->setChecked(true);
         settleFrames(20);
         auto *categories = preferences.findChild<QListWidget *>("settingsCategoryList");
-        if (!categories || categories->count() != 8 || categories->currentRow() != 1)
+        if (!categories || categories->count() != 9 || categories->currentRow() != 2)
             return fail("Settings sidebar did not synchronize with Appearance.");
         auto *themeCards = preferences.findChild<QWidget *>("themeComboCards");
         if (!themeCards || themeCards->findChildren<QPushButton *>().size() != 7)
@@ -197,7 +197,7 @@ bool MainWindow::verifyNativePreferences(QString *error, UI::SettingsDialog &pre
         categories->setCurrentRow(0);
         if (preferences.findChild<QTabWidget *>()->currentIndex() != 0)
             return fail("Settings category navigation failed.");
-        categories->setCurrentRow(1);
+        categories->setCurrentRow(2);
         const auto savedSettings = appearanceSettings.allKeys();
         QMap<QString, QVariant> beforeRefresh;
         for (const auto &key : savedSettings)
