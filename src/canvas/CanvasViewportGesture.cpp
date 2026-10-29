@@ -67,6 +67,12 @@ bool CanvasWidget::updateViewportGesture(QMouseEvent *event, const Canvas::Point
             if (auto old = m_scene.getEntity(previousCutNode)) old->setCutTarget(false);
             if (auto now = m_scene.getEntity(cutNodeId)) now->setCutTarget(true);
             setProperty("cutNodeId", QVariant::fromValue<qulonglong>(cutNodeId));
+            // Every link of the marked node is lit red together with its border.
+            if (hitCid == 0) {
+                for (const auto &[cid, conn] : m_scene.getAllConnections()) conn->setHovered(false);
+                if (cutNodeId != 0)
+                    for (const auto &conn : m_scene.getConnectionsForNode(cutNodeId)) conn->setHovered(true);
+            }
         }
 
         if (hitCid != 0) {
@@ -91,6 +97,7 @@ bool CanvasWidget::updateViewportGesture(QMouseEvent *event, const Canvas::Point
     if (m_currentTool != CanvasTool::Cutter && property("cutNodeId").toULongLong() != 0) {
         if (auto old = m_scene.getEntity(static_cast<Canvas::EntityId>(property("cutNodeId").toULongLong())))
             old->setCutTarget(false);
+        for (const auto &[cid, conn] : m_scene.getAllConnections()) conn->setHovered(false);
         setProperty("cutNodeId", QVariant::fromValue<qulonglong>(0));
     }
 

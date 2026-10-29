@@ -94,7 +94,7 @@ void ConnectionRenderer::renderConnections(
         DirectX::XMFLOAT4 col = conn->getColor();
         float thick = 3.0f;
         if (conn->isHovered()) {
-            col = DirectX::XMFLOAT4(0.95f, 0.2f, 0.2f, 1.0f); // Bright Glowing Red (#ef4444)
+            col = DirectX::XMFLOAT4(220.f / 255, 38.f / 255, 38.f / 255, 1.0f); // Cut red (#dc2626), same as the node border
             thick = 4.5f;
         } else if (conn->isSelected()) {
             col = DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
