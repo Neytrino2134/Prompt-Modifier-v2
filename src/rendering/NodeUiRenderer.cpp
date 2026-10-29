@@ -19,6 +19,8 @@
 #include <QImageReader>
 #include "ToggleAnimationManager.h"
 #include "services/PreviewImageCache.h"
+#include "nodes/NodeButtonText.h"
+#include <QScopeGuard>
 
 namespace Rendering {
 
@@ -55,6 +57,14 @@ const std::vector<OriginalImageLayer> &NodeUiRenderer::originalImageLayers(Canva
 }
 
 void NodeUiRenderer::invalidateNode(Canvas::EntityId id) { m_nodeVersions[id]++; }
+
+void NodeUiRenderer::markScrollRegionsDirty() {
+    // A node whose previous request was never consumed is off-screen; stop animating it.
+    for (auto it = m_scrollRects.begin(); it != m_scrollRects.end();) {
+        if (m_scrollDirty.erase(it->first)) it = m_scrollRects.erase(it);
+        else { m_scrollDirty.insert(it->first); ++it; }
+    }
+}
 
 void NodeUiRenderer::clearCache() {
     m_nodeVersions.clear();
@@ -112,6 +122,22 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
     auto *srv = textureManager->getTextureSRV(texKey);
     const auto cached = m_renderHashes.find(node->getId());
     if (srv && cached != m_renderHashes.end() && cached->second == contentHash) {
+        if (m_scrollDirty.erase(node->getId())) {
+            if (const auto scroll = m_scrollRects.find(node->getId()); scroll != m_scrollRects.end()) {
+                const float scale = node->getId() == m_resizingNodeId ? m_resizeScale : rasterScale(node->getId());
+                const QRectF area = scroll->second;
+                QRect region = QRectF(area.x() * scale, area.y() * scale, area.width() * scale, area.height() * scale)
+                                   .toAlignedRect();
+                // Image layers are separate GPU textures; the card keeps their area transparent.
+                const Nodes::ImagePreviewSink keepLayers = [](const QImage &, const QString &, const QRectF &,
+                                                              const QColor &) { return true; };
+                const QImage part = renderNodeImage(*node, false, false, textController, &keepLayers, &region);
+                if (!part.isNull())
+                    textureManager->updateTextureRegion(texKey, uint32_t(region.x()), uint32_t(region.y()),
+                                                        uint32_t(part.width()), uint32_t(part.height()),
+                                                        part.constBits(), uint32_t(part.bytesPerLine()));
+            }
+        }
         if(asyncViewer) {
             for(auto& layer:m_originalLayers[node->getId()])refreshPreview(layer,textureManager);
             return srv;
@@ -180,22 +206,37 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
 
 QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSelected, bool isHovered,
                                        const Canvas::CanvasTextController *textController,
-                                       const Nodes::ImagePreviewSink *imagePreviewSink) {
+                                       const Nodes::ImagePreviewSink *imagePreviewSink, QRect *pixelRegion) {
     PM_CPU_SCOPE("NodeUiRenderer::renderNodeImage");
-    Debug::IdleCpu::count("card_rasterizations");
+    Debug::IdleCpu::count(pixelRegion ? "card_region_rasterizations" : "card_rasterizations");
     // 4.0x supersampling for high-DPI retina rendering with Direct3D GPU mipmaps - razor sharp at 300% zoom
     const float scale = node.getId()==m_resizingNodeId?m_resizeScale:(imagePreviewSink?rasterScale(node.getId()):4.f);
     int w = static_cast<int>(std::max(32.0f, node.getBounds().width) * scale);
     int h = static_cast<int>(std::max(32.0f, node.getBounds().height) * scale);
+    const QRect target = pixelRegion ? pixelRegion->intersected(QRect(0, 0, w, h)) : QRect(0, 0, w, h);
+    if (pixelRegion) *pixelRegion = target;
+    if (target.isEmpty()) return {};
 
-    QImage img(w, h, QImage::Format_RGBA8888);
+    QImage img(target.size(), QImage::Format_RGBA8888);
     img.fill(Qt::transparent);
 
     QPainter p(&img);
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setRenderHint(QPainter::TextAntialiasing, true);
     p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    p.translate(-target.topLeft());
     p.scale(scale, scale);
+    // Record which hovered button text is scrolling, in node-local units, once painting ends.
+    const QTransform toNode = p.transform().inverted();
+    Nodes::buttonTextScrolling = false;
+    Nodes::buttonTextScrollRect = QRectF();
+    const auto scrollCapture = qScopeGuard([&] {
+        if (Nodes::buttonTextScrolling)
+            m_scrollRects[node.getId()] = toNode.mapRect(Nodes::buttonTextScrollRect).adjusted(-1, -1, 1, 1);
+        else
+            m_scrollRects.erase(node.getId());
+        Nodes::buttonTextScrolling = false;
+    });
 
     float nw = node.getBounds().width;
     float nh = node.getBounds().height;

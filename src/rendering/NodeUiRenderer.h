@@ -7,6 +7,7 @@
 #include <QElapsedTimer>
 #include <memory>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace Canvas {
 class CanvasTextController;
@@ -47,10 +48,16 @@ class NodeUiRenderer {
         m_deferred = false;
     }
     bool hasDeferredWork() const { return m_deferred; }
+    // Hovered buttons with scrolling text: each frame only their area is re-rastered and uploaded
+    // into the cached card texture, instead of re-rendering the whole node.
+    bool hasScrollingText() const { return !m_scrollRects.empty(); }
+    void markScrollRegionsDirty();
 
+    // pixelRegion (optional, in/out): raster only this part of the card, clamped to the card size.
     QImage renderNodeImage(const Canvas::NodeEntity &node, bool isSelected = false, bool isHovered = false,
                            const Canvas::CanvasTextController *textController = nullptr,
-                           const Nodes::ImagePreviewSink *imagePreviewSink = nullptr);
+                           const Nodes::ImagePreviewSink *imagePreviewSink = nullptr,
+                           QRect *pixelRegion = nullptr);
 
   private:
     struct NodeRenderCacheKey {
@@ -85,6 +92,8 @@ class NodeUiRenderer {
     bool m_deferred = false;
     int m_rastersThisFrame=0;
     std::unordered_map<Canvas::EntityId, float> m_viewerRasterScales;
+    std::unordered_map<Canvas::EntityId, QRectF> m_scrollRects; // node-local, logical units
+    std::unordered_set<Canvas::EntityId> m_scrollDirty;
     void refreshPreview(OriginalImageLayer &layer, TextureManager *textures);
 };
 

@@ -6,8 +6,6 @@
 #include <QSettings>
 #include <QApplication>
 #include <QScopedValueRollback>
-#include <utility>
-#include "rendering/nodes/NodeButtonText.h"
 #include "rendering/NodeAppearance.h"
 
 namespace UI {
@@ -310,21 +308,12 @@ void CanvasWidget::onRenderTick() {
             if(!m_renderTimer.isActive())m_renderTimer.start();
         if(m_imageLoader.hasReadyImages()||m_imageRenderer->getNodeUiRenderer().hasDeferredWork())update();
     }
-    // Re-raster a hovered node only while its button text actually scrolls (it overflows),
-    // at 30 Hz: plain hover needs no animation, and the full node raster is expensive.
-    const bool scrolling=std::exchange(Rendering::Nodes::buttonTextScrolling,false);
-    if(active&&scrolling&&!property("buttonMarqueeTickPending").toBool()&&!QApplication::activePopupWidget()){
-        for(const auto& [id,entity]:m_scene.getAllEntities())
-            if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
-               node&&node->getHoveredEditorControl()>=0&&(node->getKind()==Canvas::NodeKind::ImageInput||node->getKind()==Canvas::NodeKind::ImageEditor)){
-                setProperty("buttonMarqueeTickPending",true);
-                const auto nodeId=node->getId();
-                QTimer::singleShot(33,this,[this,nodeId]{
-                    setProperty("buttonMarqueeTickPending",false);
-                    if(m_imageRenderer)m_imageRenderer->getNodeUiRenderer().invalidateNode(nodeId);
-                    update();
-                });break;
-            }
+    // Scrolling button text animates every frame, but only the button's area of the card is
+    // re-rastered and uploaded (see NodeUiRenderer::markScrollRegionsDirty).
+    if(active&&m_imageRenderer&&m_imageRenderer->getNodeUiRenderer().hasScrollingText()&&!QApplication::activePopupWidget()){
+        m_imageRenderer->getNodeUiRenderer().markScrollRegionsDirty();
+        // Not update(): that also re-projects every reader and editor node on the next frame.
+        if(!m_renderTimer.isActive())m_renderTimer.start();
     }
 }
 

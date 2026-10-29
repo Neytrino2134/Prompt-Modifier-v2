@@ -40,6 +40,10 @@ public:
         bool generateMipmaps = true
     );
 
+    // Replace a sub-rectangle of mip 0 of an existing texture (mips are regenerated).
+    bool updateTextureRegion(const std::string& key, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
+                             const uint8_t* rgbaData, uint32_t rowPitch);
+
     // Retrieve SRV by key
     ID3D11ShaderResourceView* getTextureSRV(const std::string& key);
     TextureResource* getTextureResource(const std::string& key);

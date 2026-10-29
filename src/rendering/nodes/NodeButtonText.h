@@ -5,8 +5,10 @@
 #include <algorithm>
 
 namespace Rendering::Nodes {
-// Set when a hovered button's overflowing text was drawn mid-scroll; the canvas keeps ticking only then.
+// Set when a hovered button's overflowing text was drawn mid-scroll, with that button's area in the
+// painter's device coordinates. The node renderer then refreshes only this area on later frames.
 inline bool buttonTextScrolling = false;
+inline QRectF buttonTextScrollRect;
 // Fits button text: centered when it fits, elided otherwise; hovered overflow scrolls left, pauses, then back.
 inline void drawButtonText(QPainter &p, const QRectF &rect, const QString &text, bool hover) {
     const QFontMetricsF metrics(p.font());
@@ -21,6 +23,7 @@ inline void drawButtonText(QPainter &p, const QRectF &rect, const QString &text,
         return;
     }
     buttonTextScrolling = true;
+    buttonTextScrollRect = buttonTextScrollRect.united(p.transform().mapRect(rect));
     const double overflow = textWidth - available;
     const double travelMs = std::max(400.0, overflow / 45.0 * 1000.0), pauseMs = 700.0;
     const double cycle = 2 * (travelMs + pauseMs);

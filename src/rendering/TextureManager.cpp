@@ -258,6 +258,22 @@ ID3D11ShaderResourceView* TextureManager::createTextureRGBA(
     return srvPtr;
 }
 
+bool TextureManager::updateTextureRegion(const std::string& key, uint32_t x, uint32_t y, uint32_t width,
+                                         uint32_t height, const uint8_t* rgbaData, uint32_t rowPitch) {
+    PM_CPU_SCOPE("TextureManager::updateTextureRegion");
+    if (!m_context || !rgbaData || width == 0 || height == 0) return false;
+    std::lock_guard<std::mutex> lock(m_mutex);
+    auto it = m_textures.find(key);
+    if (it == m_textures.end() || x + width > it->second.width || y + height > it->second.height) return false;
+    const D3D11_BOX box{x, y, 0, x + width, y + height, 1};
+    m_context->UpdateSubresource(it->second.texture.Get(), 0, &box, rgbaData, rowPitch, 0);
+    D3D11_TEXTURE2D_DESC desc{};
+    it->second.texture->GetDesc(&desc);
+    if (desc.MipLevels > 1) m_context->GenerateMips(it->second.srv.Get());
+    it->second.lastUsedFrame = m_currentFrame;
+    return true;
+}
+
 ID3D11ShaderResourceView* TextureManager::getTextureSRV(const std::string& key) {
     std::lock_guard<std::mutex> lock(m_mutex);
     auto it = m_textures.find(key);
