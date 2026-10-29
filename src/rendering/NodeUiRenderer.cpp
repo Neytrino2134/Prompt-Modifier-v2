@@ -94,6 +94,11 @@ ID3D11ShaderResourceView *NodeUiRenderer::getNodeTexture(const std::shared_ptr<C
         m_viewerRasterScales[node->getId()]=1.f;
     } else if(node->getKind()==Canvas::NodeKind::ImageEditor&&ToggleAnimationManager::instance().isAnimating(node->getId())) {
         m_viewerRasterScales[node->getId()]=std::clamp(std::ceil(m_viewScale),1.f,4.f);
+    } else if(node->getKind()==Canvas::NodeKind::ImageEditor||node->getKind()==Canvas::NodeKind::ImageOutput) {
+        // Large control-heavy cards re-raster on every hover change; a fixed 4x raster made each
+        // button highlight cost up to 16x the pixels needed. Match the on-screen scale instead.
+        float scale=1.f;while(scale<std::min(4.f,m_viewScale))scale*=2;
+        m_viewerRasterScales[node->getId()]=scale;
     } else if(node->getKind()==Canvas::NodeKind::MediaViewer||(node->getKind()==Canvas::NodeKind::DataReader&&node->getProperty("media_active","0")=="1")){m_viewerRasterScales[node->getId()]=std::clamp(std::ceil(m_viewScale),1.f,2.f);} else if(projectedCard) {
         float scale=.5f;while(scale<std::min(4.f,m_viewScale))scale*=2;
         m_viewerRasterScales[node->getId()]=scale;

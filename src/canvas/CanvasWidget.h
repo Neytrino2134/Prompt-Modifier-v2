@@ -42,6 +42,9 @@ class CanvasWidget : public QWidget {
     bool rendererReady() const { return m_d3dDevice && m_d3dDevice->isInitialized(); }
     // Coalesce scene invalidations; Qt owns the blocking event wait between frames.
     void update();
+    // Schedules a frame for a purely visual change (hover, highlight) without re-projecting
+    // connected reader/editor/output data the way update() does.
+    void requestFrame();
     void setDocumentId(const QString &id) {
         if (id != m_documentId)
             finishInNodeTextEdit();

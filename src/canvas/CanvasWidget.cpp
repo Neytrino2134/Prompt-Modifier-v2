@@ -312,13 +312,16 @@ void CanvasWidget::onRenderTick() {
     // re-rastered and uploaded (see NodeUiRenderer::markScrollRegionsDirty).
     if(active&&m_imageRenderer&&m_imageRenderer->getNodeUiRenderer().hasScrollingText()&&!QApplication::activePopupWidget()){
         m_imageRenderer->getNodeUiRenderer().markScrollRegionsDirty();
-        // Not update(): that also re-projects every reader and editor node on the next frame.
-        if(!m_renderTimer.isActive())m_renderTimer.start();
+        requestFrame();
     }
 }
 
 void CanvasWidget::update() {
     m_readerProjectionDirty=true;
+    requestFrame();
+}
+
+void CanvasWidget::requestFrame() {
     if(isVisible()&&!window()->isMinimized()&&!m_renderTimer.isActive())m_renderTimer.start();
 }
 
