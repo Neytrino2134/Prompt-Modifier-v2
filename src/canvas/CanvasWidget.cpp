@@ -6,6 +6,8 @@
 #include <QSettings>
 #include <QApplication>
 #include <QScopedValueRollback>
+#include <utility>
+#include "rendering/nodes/NodeButtonText.h"
 #include "rendering/NodeAppearance.h"
 
 namespace UI {
@@ -268,19 +270,6 @@ void CanvasWidget::onRenderTick() {
                 QTimer::singleShot(50,this,[this]{setProperty("editorLoadingTickPending",false);update();});break;
             }
     }
-    if(active&&!property("buttonMarqueeTickPending").toBool()&&!QApplication::activePopupWidget()){
-        for(const auto& [id,entity]:m_scene.getAllEntities())
-            if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
-               node&&node->getHoveredEditorControl()>=0&&(node->getKind()==Canvas::NodeKind::ImageInput||node->getKind()==Canvas::NodeKind::ImageEditor)){
-                setProperty("buttonMarqueeTickPending",true);
-                const auto nodeId=node->getId();
-                QTimer::singleShot(0,this,[this,nodeId]{
-                    setProperty("buttonMarqueeTickPending",false);
-                    if(m_imageRenderer)m_imageRenderer->getNodeUiRenderer().invalidateNode(nodeId);
-                    update();
-                });break;
-            }
-    }
     if (!active) m_presentedFrames.reset(m_frameTimer.nsecsElapsed());
 
     // 3. Render Direct3D frame
@@ -320,6 +309,22 @@ void CanvasWidget::onRenderTick() {
         if(std::any_of(glass.begin(),glass.end(),[](const auto& overlay){return overlay.shimmerStrength>0.f;}))
             if(!m_renderTimer.isActive())m_renderTimer.start();
         if(m_imageLoader.hasReadyImages()||m_imageRenderer->getNodeUiRenderer().hasDeferredWork())update();
+    }
+    // Re-raster a hovered node only while its button text actually scrolls (it overflows),
+    // at 30 Hz: plain hover needs no animation, and the full node raster is expensive.
+    const bool scrolling=std::exchange(Rendering::Nodes::buttonTextScrolling,false);
+    if(active&&scrolling&&!property("buttonMarqueeTickPending").toBool()&&!QApplication::activePopupWidget()){
+        for(const auto& [id,entity]:m_scene.getAllEntities())
+            if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
+               node&&node->getHoveredEditorControl()>=0&&(node->getKind()==Canvas::NodeKind::ImageInput||node->getKind()==Canvas::NodeKind::ImageEditor)){
+                setProperty("buttonMarqueeTickPending",true);
+                const auto nodeId=node->getId();
+                QTimer::singleShot(33,this,[this,nodeId]{
+                    setProperty("buttonMarqueeTickPending",false);
+                    if(m_imageRenderer)m_imageRenderer->getNodeUiRenderer().invalidateNode(nodeId);
+                    update();
+                });break;
+            }
     }
 }
 
