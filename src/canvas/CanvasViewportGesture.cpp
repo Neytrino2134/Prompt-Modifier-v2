@@ -54,14 +54,32 @@ bool CanvasWidget::updateViewportGesture(QMouseEvent *event, const Canvas::Point
             m_hoveredConnectionId = hitCid;
         }
 
+        // A node header under the cutter marks the whole node: red border, click severs every link.
+        Canvas::EntityId cutNodeId = 0;
+        if (hitCid == 0) {
+            if (auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(worldPos.x, worldPos.y));
+                node && node->getKind() != Canvas::NodeKind::RerouteDot && !node->isHeaderHidden() &&
+                worldPos.y - node->getBounds().y < node->getHeaderHeight())
+                cutNodeId = node->getId();
+        }
+        const auto previousCutNode = static_cast<Canvas::EntityId>(property("cutNodeId").toULongLong());
+        if (previousCutNode != cutNodeId) {
+            if (auto old = m_scene.getEntity(previousCutNode)) old->setCutTarget(false);
+            if (auto now = m_scene.getEntity(cutNodeId)) now->setCutTarget(true);
+            setProperty("cutNodeId", QVariant::fromValue<qulonglong>(cutNodeId));
+        }
+
         if (hitCid != 0) {
             StyledTooltip::showTooltip("Sever Connection", event->globalPosition().toPoint(),
                                        TooltipPlacement::AboveCursor, "Click to Cut");
-            setCursor(Qt::PointingHandCursor);
+        } else if (cutNodeId != 0) {
+            StyledTooltip::showTooltip("Sever Node Connections", event->globalPosition().toPoint(),
+                                       TooltipPlacement::AboveCursor, "Click to Cut all");
         } else {
             StyledTooltip::hideCanvasTooltip();
-            setCursor(Qt::CrossCursor);
         }
+        setCursor(Qt::CrossCursor); // The cutter cursor stays scissors over wires and headers.
+        update();
         m_lastMousePos = event->pos();
         return true;
     } else if (m_hoveredConnectionId != 0) {
@@ -69,6 +87,11 @@ bool CanvasWidget::updateViewportGesture(QMouseEvent *event, const Canvas::Point
             conn->setHovered(false);
         }
         m_hoveredConnectionId = 0;
+    }
+    if (m_currentTool != CanvasTool::Cutter && property("cutNodeId").toULongLong() != 0) {
+        if (auto old = m_scene.getEntity(static_cast<Canvas::EntityId>(property("cutNodeId").toULongLong())))
+            old->setCutTarget(false);
+        setProperty("cutNodeId", QVariant::fromValue<qulonglong>(0));
     }
 
     return false;

@@ -68,7 +68,7 @@ ViewerTitleBar::ViewerTitleBar(QWidget* parent):QWidget(parent) {
     m_pin=button(IconType::PushPin,L("PIN — Always on Top","PIN — поверх всех окон"),"viewerPinButton",row);
     m_pin->setCheckable(true);m_pin->setIcon(headerIcon(IconType::PushPin,"#00d2ff"));
     connect(m_pin,&QPushButton::toggled,this,&ViewerTitleBar::pinToggled);
-    connect(button(IconType::WinMaximize,L("Window size: 1024 x 768 / 1920 x 1080 / 960 x 1080","Размер окна: 1024 x 768 / 1920 x 1080 / 960 x 1080"),"viewerSizeCycleButton",row),
+    connect(button(IconType::WinSizeCycle,L("Window size: 1024 x 768 / 1920 x 1080 / 960 x 1080","Размер окна: 1024 x 768 / 1920 x 1080 / 960 x 1080"),"viewerSizeCycleButton",row),
             &QPushButton::clicked,this,&ViewerTitleBar::sizeCycleRequested);
     connect(button(IconType::ChevronLeft,L("Previous screen half","Предыдущая половина экрана"),"viewerSnapLeftButton",row),
             &QPushButton::clicked,this,[this]{emit placementRequested(-1);});

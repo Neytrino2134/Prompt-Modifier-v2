@@ -305,7 +305,7 @@ void AppHeader::createRow1Titlebar() {
     // Window controls
     auto* sizeCycle=new QPushButton(m_row1Widget);
     sizeCycle->setObjectName("windowSizeCycleButton");sizeCycle->setFixedSize(40,40);
-    sizeCycle->setIcon(headerIcon(IconType::WinMaximize,24,"#94a3b8","#ffffff","#ffffff"));
+    sizeCycle->setIcon(headerIcon(IconType::WinSizeCycle,24,"#94a3b8","#ffffff","#ffffff"));
     sizeCycle->setToolTip("Window size: 1024 x 768 / 1920 x 1080 / 960 x 1080");
     connect(sizeCycle,&QPushButton::clicked,this,&AppHeader::windowSizeCycleRequested);
     controlsLayout->addWidget(sizeCycle);

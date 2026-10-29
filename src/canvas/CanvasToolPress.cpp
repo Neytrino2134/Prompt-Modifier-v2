@@ -27,6 +27,20 @@ bool CanvasWidget::beginToolGesture(QMouseEvent *event, const Canvas::Point2D &w
             return true;
         }
 
+        if (auto node = m_scene.getEntity(static_cast<Canvas::EntityId>(property("cutNodeId").toULongLong()));
+            node && node->isCutTarget()) {
+            auto connections = m_scene.getConnectionsForNode(node->getId());
+            if (!connections.empty()) {
+                m_commandHistory.executeCommand(std::make_unique<Commands::ChangeConnectionsCommand>(
+                    &m_scene, std::move(connections), Commands::ChangeConnectionsCommand::Connections{},
+                    "Disconnect Node"));
+                Services::AudioService::instance().playSound(Services::SoundEffect::WireCut);
+                emit statusMessageChanged("Cut all connections of node");
+            }
+            update();
+            return true;
+        }
+
         m_isCutting = true;
         m_cutStartWorldPos = worldPos;
         m_cutEndWorldPos = worldPos;

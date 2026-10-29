@@ -42,6 +42,8 @@ public:
 
     bool isHovered() const { return m_isHovered; }
     void setHovered(bool hovered) { m_isHovered = hovered; }
+    bool isCutTarget() const { return m_isCutTarget; }
+    void setCutTarget(bool target) { m_isCutTarget = target; }
 
     // Hit testing
     virtual bool hitTest(float worldX, float worldY) const {
@@ -67,6 +69,7 @@ protected:
     float m_zOrder{0.0f};
     bool m_isSelected{false};
     bool m_isHovered{false};
+    bool m_isCutTarget{false}; // Cutter tool hovers the header: border turns red, click severs all links.
     std::string m_title;
     std::vector<NodePort> m_ports;
 };

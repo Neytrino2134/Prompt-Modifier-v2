@@ -131,6 +131,9 @@ QString VectorIcons::getSvgTemplate(IconType type) {
     case IconType::SortType:
         body = R"(<path d="m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/>)";
         break;
+    case IconType::WinSizeCycle:
+        body = R"(<rect x="2.5" y="9" width="12" height="9" rx="1.5"/><path d="M7 9V7a1.5 1.5 0 0 1 1.5-1.5h11A1.5 1.5 0 0 1 21 7v7a1.5 1.5 0 0 1-1.5 1.5H14.5"/>)";
+        break;
     case IconType::NotificationBellMinus:
         body = R"(<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4M9 11h6"/>)";
         break;
