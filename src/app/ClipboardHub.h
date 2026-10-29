@@ -1,6 +1,8 @@
 #pragma once
 #include <QDialog>
 #include <QJsonObject>
+#include <QHash>
+#include <QIcon>
 class QSlider;class QTreeWidget;class QTreeWidgetItem;class QLineEdit;class QComboBox;class QPlainTextEdit;class QLabel;class QPushButton;class QSplitter;class QTabWidget;
 namespace Services {class ClipboardHistory;}
 namespace UI {
@@ -26,6 +28,9 @@ private:
     void refreshPrompts();void selectPrompt();void copyPrompt();
     void activateEntry(QTreeWidgetItem* item);
     void addPromptToLibrary(const QString& text);
+    // Row buttons are painted by a delegate; real buttons exist only on the hovered row.
+    void showRowActions(QTreeWidgetItem* item);QTreeWidgetItem* m_actionItem{};
+    QHash<QString,QIcon> m_thumbs;bool m_loaded=false;QWidget* m_loading{};
     void refresh();void preview();QJsonObject selected() const;
 };
 }

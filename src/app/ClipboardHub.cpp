@@ -33,9 +33,34 @@
 #include <QWindow>
 #include <QGuiApplication>
 #include <QPainter>
+#include <QStyledItemDelegate>
 #include <tuple>
+#include "LoadingSpinner.h"
 namespace UI {
 namespace {
+// Paints the action buttons of every row so the list needs no per-row widgets.
+// Kinds, left to right: c copy, a/A add prompt (A disabled), p/P pin (P pinned), d delete.
+class RowActionsDelegate final : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+    void paint(QPainter* painter,const QStyleOptionViewItem& option,const QModelIndex& index) const override {
+        QStyledItemDelegate::paint(painter,option,index);
+        const auto kinds=index.data(Qt::UserRole).toString();if(kinds.isEmpty())return;
+        static const QIcon copy=VectorIcons::get(IconType::Copy,14,"#b8d2f0","#ffffff","#e3f4ff");
+        static const QIcon add=VectorIcons::get(IconType::PromptDoc,14,"#b8d2f0","#ffffff","#e3f4ff");
+        static const QIcon pin=VectorIcons::get(IconType::PushPin,14,"#9abbdc","#00d2ff","#00d2ff");
+        static const QIcon trash=VectorIcons::get(IconType::TrashCan,14,"#b8d2f0","#ffffff","#e3f4ff");
+        painter->save();painter->setRenderHint(QPainter::Antialiasing);painter->setPen(Qt::NoPen);
+        QRect box(option.rect.right()-4-28,option.rect.center().y()-13,28,28);
+        for(int i=kinds.size()-1;i>=0;--i,box.translate(-31,0)) {
+            const QChar kind=kinds[i];const bool on=kind=='P';
+            painter->setBrush(QColor(on?"#007dbd":"#142438"));painter->drawRoundedRect(box,8,8);
+            const QIcon& icon=kind=='c'?copy:kind.toLower()=='a'?add:kind.toLower()=='p'?pin:trash;
+            icon.paint(painter,box.adjusted(7,7,-7,-7),Qt::AlignCenter,kind=='A'?QIcon::Disabled:QIcon::Normal,on?QIcon::On:QIcon::Off);
+        }
+        painter->restore();
+    }
+};
 // Glyph centred on a transparent canvas of the list icon size, rendered at device resolution so edges stay smooth.
 QIcon smoothGlyph(IconType type,const QSize& box,int glyph,const QString& color){
     const qreal ratio=qApp->devicePixelRatio()>1?qApp->devicePixelRatio():2.0;
@@ -117,7 +142,7 @@ ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr)
     connect(m_prompts,&QTreeWidget::itemSelectionChanged,this,[this]{selectPrompt();});
     connect(m_prompts,&QTreeWidget::itemDoubleClicked,this,[this](QTreeWidgetItem* item,int){if(!item->data(0,Qt::UserRole+1).toBool())copyPrompt();});
     connect(m_promptCopy,&QPushButton::clicked,this,[this]{copyPrompt();});
-    connect(&Services::PromptLibrary::instance(),&Services::PromptLibrary::changed,this,[this]{refreshPrompts();});refreshPrompts();
+    connect(&Services::PromptLibrary::instance(),&Services::PromptLibrary::changed,this,[this]{if(m_loaded)refreshPrompts();});
     split->setStretchFactor(0,1);split->setStretchFactor(1,1);split->setChildrenCollapsible(false);body->addWidget(split,1);
     m_actions=new QWidget(left);auto* actions=new QHBoxLayout(m_actions);actions->setContentsMargins(0,0,0,0);
     auto action=[&](const QString& name,const QString& object,auto callback){auto* b=new QPushButton(name,this);b->setObjectName(object);actions->addWidget(b);connect(b,&QPushButton::clicked,this,callback);return b;};
@@ -130,6 +155,12 @@ ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr)
     connect(m_search,&QLineEdit::textChanged,this,[this]{m_limit=100;refresh();});connect(m_type,&QComboBox::currentIndexChanged,this,[this]{m_limit=100;refresh();});connect(m_group,&QComboBox::currentIndexChanged,this,[this]{refresh();});connect(m_list,&QTreeWidget::itemSelectionChanged,this,[this]{preview();});
     connect(m_list,&QTreeWidget::itemActivated,this,[this](QTreeWidgetItem* item,int){activateEntry(item);});
     connect(m_list,&QTreeWidget::itemClicked,this,[this](QTreeWidgetItem* item,int){activateEntry(item);});
+    m_list->setItemDelegateForColumn(2,new RowActionsDelegate(m_list));m_list->setMouseTracking(true);
+    connect(m_list,&QTreeWidget::itemEntered,this,[this](QTreeWidgetItem* item,int){showRowActions(item);});
+    m_loading=new QWidget(m_list);auto* loadingLayout=new QVBoxLayout(m_loading);loadingLayout->addStretch(1);
+    loadingLayout->addWidget(new LoadingSpinner(m_loading),0,Qt::AlignHCenter);
+    auto* loadingCaption=new QLabel("Загрузка истории…",m_loading);loadingCaption->setStyleSheet("color:#90abc7;font-size:12px;background:transparent;");
+    loadingLayout->addWidget(loadingCaption,0,Qt::AlignHCenter);loadingLayout->addStretch(1);m_loading->hide();
     connect(m_list->verticalScrollBar(),&QScrollBar::valueChanged,this,[this](int value){if(m_compact && m_hasMore && value>0 && value>=m_list->verticalScrollBar()->maximum()){m_limit+=100;refresh();}});
     connect(history,&Services::ClipboardHistory::changed,this,[this]{if(isVisible())refresh();});connect(history,&Services::ClipboardHistory::failed,this,[this](const QString& error){m_status->setText(error);});Design::applyDialog(this);m_fullGeometry=geometry();setCompactMode(QSettings("PromptModifier2","PromptModifierApp").value("clipboard/compact_mode",false).toBool(),false);
 }
@@ -193,32 +224,49 @@ bool ClipboardHub::eventFilter(QObject* watched,QEvent* event){
     }else if(type==QEvent::Leave && watched==this && m_edgeCursor){QGuiApplication::restoreOverrideCursor();m_edgeCursor=false;}
     return QDialog::eventFilter(watched,event);
 }
-void ClipboardHub::showEvent(QShowEvent* event){QDialog::showEvent(event);WindowPin::apply(this,isAlwaysOnTop());refresh();refreshPrompts();}
+void ClipboardHub::showEvent(QShowEvent* event){
+    QDialog::showEvent(event);WindowPin::apply(this,isAlwaysOnTop());
+    if(m_loaded){refresh();refreshPrompts();return;}
+    // First open: the window frame paints with a spinner, the history list fills on the next frames.
+    m_loading->setGeometry(m_list->rect());m_loading->show();m_loading->raise();
+    QTimer::singleShot(60,this,[this]{m_loaded=true;refresh();refreshPrompts();m_loading->hide();});
+}
+void ClipboardHub::showRowActions(QTreeWidgetItem* item) {
+    if(m_compact || item==m_actionItem)return;
+    if(m_actionItem){m_list->removeItemWidget(m_actionItem,2);m_actionItem=nullptr;}
+    if(!item)return;const auto id=item->data(0,Qt::UserRole).toString();if(id.isEmpty())return;
+    QJsonObject entry;for(const auto& value:m_history->entries())if(value.toObject()["id"]==id){entry=value.toObject();break;}
+    if(entry.isEmpty())return;const auto type=entry["type"].toString();
+    auto* row=new QWidget(m_list);auto* buttons=new QHBoxLayout(row);buttons->setContentsMargins(0,0,4,0);buttons->setSpacing(3);buttons->addStretch();row->setProperty("tooltipPlacement","Top");
+    const bool pinned=entry["pinned"].toBool();
+    auto button=[&](IconType icon,const char* object,const QString& tooltip){auto* b=new QPushButton(row);b->setObjectName(object);b->setProperty("entryId",id);b->setProperty("designIconOnly",true);Design::iconButton(b,icon,28);b->setToolTip(tooltip);b->setAccessibleName(tooltip);buttons->addWidget(b);return b;};
+    auto* copy=button(IconType::Copy,"clipboardEntryCopy","Скопировать в буфер Windows");connect(copy,&QPushButton::clicked,this,[this,id]{const bool ok=m_history->restore(id);m_status->setText(ok?"Запись скопирована в системный буфер":"Не удалось скопировать запись");});
+    if(type=="text") {
+        auto* add=button(IconType::PromptDoc,"clipboardEntryAddPrompt","Добавить в библиотеку");
+        const auto content=entry["text"].toString();add->setEnabled(!content.trimmed().isEmpty());
+        connect(add,&QPushButton::clicked,this,[this,content]{addPromptToLibrary(content);});
+    }
+    auto* pin=button(IconType::PushPin,"clipboardEntryPin",pinned?"Открепить запись":"Закрепить запись");pin->setCheckable(true);pin->setChecked(pinned);pin->setIcon(VectorIcons::get(IconType::PushPin,14,"#9abbdc","#00d2ff","#00d2ff"));
+    connect(pin,&QPushButton::clicked,this,[this,id](bool checked){QTimer::singleShot(0,this,[this,id,checked]{m_history->setPinned(id,checked);});});
+    auto* remove=button(IconType::TrashCan,"clipboardEntryDelete","Удалить запись");Design::role(remove,"danger");
+    connect(remove,&QPushButton::clicked,this,[this,id]{QTimer::singleShot(0,this,[this,id]{m_history->remove({id});});});
+    m_list->setItemWidget(item,2,row);m_actionItem=item;
+}
 QJsonObject ClipboardHub::selected() const {auto* item=m_list->currentItem();if(!item)return {};const auto id=item->data(0,Qt::UserRole).toString();for(const auto& value:m_history->entries())if(value.toObject()["id"]==id)return value.toObject();return {};}
 void ClipboardHub::refresh() {
-    const auto previous=selected()["id"].toString();const int scroll=m_list->verticalScrollBar()->value();const QSignalBlocker scrollBlock(m_list->verticalScrollBar());const QSignalBlocker block(m_list);m_list->clear();QMap<QString,QTreeWidgetItem*> groups;QTreeWidgetItem* first=nullptr;int total=0,shown=0;const auto entries=m_history->entries();
+    if(!m_loaded)return;
+    const auto previous=selected()["id"].toString();const int scroll=m_list->verticalScrollBar()->value();const QSignalBlocker scrollBlock(m_list->verticalScrollBar());const QSignalBlocker block(m_list);m_list->clear();m_actionItem=nullptr;QMap<QString,QTreeWidgetItem*> groups;QTreeWidgetItem* first=nullptr;int total=0,shown=0;const auto entries=m_history->entries();
     QList<QJsonObject> ordered;for(bool pinned:{true,false})for(int i=entries.size()-1;i>=0;--i)if(entries[i].toObject()["pinned"].toBool()==pinned)ordered.append(entries[i].toObject());
     for(const auto& entry:ordered){const auto type=entry["type"].toString();const auto text=type=="text"?entry["text"].toString():QString("Изображение %1 × %2").arg(entry["width"].toInt()).arg(entry["height"].toInt())+(m_compact?QString():QString(" • %1").arg(entry["file"].toString()));if(!m_type->currentData().toString().isEmpty() && m_type->currentData()!=type)continue;if(!m_compact && !text.contains(m_search->text(),Qt::CaseInsensitive))continue;++total;if(shown>=m_limit)continue;++shown;
         const auto time=QDateTime::fromString(entry["timestamp"].toString(),Qt::ISODateWithMs).toLocalTime();const auto key=m_compact?QString():entry["pinned"].toBool()?QStringLiteral("Закреплённые"):m_group->currentIndex()==0?time.date().toString("dd.MM.yyyy"):m_group->currentIndex()==1?(type=="text"?"Текст":"Изображения"):QString();QTreeWidgetItem* item;
         if(key.isEmpty()){item=new QTreeWidgetItem(m_list);}else {if(!groups.contains(key)){groups[key]=new QTreeWidgetItem(m_list,{key});groups[key]->setFirstColumnSpanned(true);auto headingFont=groups[key]->font(0);headingFont.setBold(true);groups[key]->setFont(0,headingFont);groups[key]->setForeground(0,QColor("#b9d8f5"));groups[key]->setToolTip(0,key);groups[key]->setFlags(groups[key]->flags()&~Qt::ItemIsSelectable);groups[key]->setExpanded(true);}item=new QTreeWidgetItem(groups[key]);}
         if(!first)first=item;const int contentColumn=m_compact?0:1;item->setText(contentColumn,text.left(180).replace('\n',' '));if(!m_compact)item->setText(0,time.toString("HH:mm:ss"));item->setData(0,Qt::UserRole,entry["id"].toString());item->setToolTip(contentColumn,type=="text"?text.left(2000):text);
-        if(type=="image"){QImageReader reader(m_history->filePath(entry));const auto size=reader.size();const QSize box(m_compact?52:76,m_compact?40:60);reader.setScaledSize(size.scaled(box,Qt::KeepAspectRatio));item->setIcon(contentColumn,thumbnailInBox(QPixmap::fromImage(reader.read()),box));}else item->setIcon(contentColumn,smoothGlyph(IconType::TextFile,QSize(m_compact?52:76,m_compact?40:60),20,"#9ad8ff"));if(entry["id"]==previous)m_list->setCurrentItem(item);
-        if(!m_compact){
-            auto* row=new QWidget(m_list);auto* buttons=new QHBoxLayout(row);buttons->setContentsMargins(0,0,4,0);buttons->setSpacing(3);buttons->addStretch();row->setProperty("tooltipPlacement","Top");
-            const auto id=entry["id"].toString();const bool pinned=entry["pinned"].toBool();
-            auto button=[&](IconType icon,const char* object,const QString& tooltip){auto* b=new QPushButton(row);b->setObjectName(object);b->setProperty("entryId",id);b->setProperty("designIconOnly",true);Design::iconButton(b,icon,28);b->setToolTip(tooltip);b->setAccessibleName(tooltip);buttons->addWidget(b);return b;};
-            auto* copy=button(IconType::Copy,"clipboardEntryCopy","Скопировать в буфер Windows");connect(copy,&QPushButton::clicked,this,[this,id]{const bool ok=m_history->restore(id);m_status->setText(ok?"Запись скопирована в системный буфер":"Не удалось скопировать запись");});
-            if(type=="text") {
-                auto* add=button(IconType::PromptDoc,"clipboardEntryAddPrompt","Добавить в библиотеку");
-                const auto content=entry["text"].toString();add->setEnabled(!content.trimmed().isEmpty());
-                connect(add,&QPushButton::clicked,this,[this,content]{addPromptToLibrary(content);});
-            }
-            auto* pin=button(IconType::PushPin,"clipboardEntryPin",pinned?"Открепить запись":"Закрепить запись");pin->setCheckable(true);pin->setChecked(pinned);pin->setIcon(VectorIcons::get(IconType::PushPin,14,"#9abbdc","#00d2ff","#00d2ff"));
-            connect(pin,&QPushButton::clicked,this,[this,id](bool checked){QTimer::singleShot(0,this,[this,id,checked]{m_history->setPinned(id,checked);});});
-            auto* remove=button(IconType::TrashCan,"clipboardEntryDelete","Удалить запись");Design::role(remove,"danger");
-            connect(remove,&QPushButton::clicked,this,[this,id]{QTimer::singleShot(0,this,[this,id]{m_history->remove({id});});});
-            m_list->setItemWidget(item,2,row);
-        }
+        // Thumbnails and the text glyph are decoded once and reused by later refreshes.
+        const QSize box(m_compact?52:76,m_compact?40:60);const auto cacheKey=(type=="image"?entry["id"].toString():QStringLiteral("text"))+(m_compact?"|mini":"|full");
+        auto cached=m_thumbs.constFind(cacheKey);
+        if(cached==m_thumbs.cend()){QIcon icon;if(type=="image"){QImageReader reader(m_history->filePath(entry));reader.setScaledSize(reader.size().scaled(box,Qt::KeepAspectRatio));icon=thumbnailInBox(QPixmap::fromImage(reader.read()),box);}else icon=smoothGlyph(IconType::TextFile,box,20,"#9ad8ff");cached=m_thumbs.insert(cacheKey,icon);}
+        item->setIcon(contentColumn,cached.value());if(entry["id"]==previous)m_list->setCurrentItem(item);
+        if(!m_compact)item->setData(2,Qt::UserRole,QString("c")+(type=="text"?(entry["text"].toString().trimmed().isEmpty()?"A":"a"):"")+(entry["pinned"].toBool()?"P":"p")+"d");
     }
     if(!m_list->currentItem() && first)m_list->setCurrentItem(first);
     m_list->verticalScrollBar()->setValue(scroll);m_hasMore=shown<total;
