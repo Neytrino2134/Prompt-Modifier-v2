@@ -161,8 +161,9 @@ void StyledTooltip::setupUI() {
         "border-radius: 4px;"
         "padding: 1px 6px;"
     );
+    m_shortcutBadge->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     m_shortcutBadge->hide();
-    m_headerLayout->addWidget(m_shortcutBadge);
+    m_headerLayout->addWidget(m_shortcutBadge, 0, Qt::AlignVCenter);
 
     m_textColLayout->addLayout(m_headerLayout);
 

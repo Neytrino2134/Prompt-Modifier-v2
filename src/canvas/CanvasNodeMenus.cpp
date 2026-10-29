@@ -45,9 +45,12 @@ void CanvasWidget::openNodeInspector(std::shared_ptr<Canvas::NodeEntity> node) {
     dlg->activateWindow();
 }
 
-void CanvasWidget::spawnNode(Canvas::NodeKind kind, const Canvas::Point2D &worldPos) {
+void CanvasWidget::spawnNode(Canvas::NodeKind kind, const Canvas::Point2D &worldPos, bool centerOnHeader) {
     Canvas::EntityId id = m_scene.generateId();
     auto node = Canvas::NodeFactory::createNode(kind, id, worldPos.x, worldPos.y);
+    if (centerOnHeader)
+        node->setPosition(worldPos.x - node->getBounds().width * 0.5f,
+                          worldPos.y - node->getHeaderHeight() * 0.5f);
     m_scene.clearSelection();
     node->setSelected(true);
 
@@ -108,7 +111,7 @@ void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2
         menu.addAction("✏️ Edit Properties (Double Click)", [this, hitNode]() { openNodeInspector(hitNode); });
 
         menu.addAction("📋 Duplicate Node", [this, hitNode, worldPos]() {
-            spawnNode(hitNode->getKind(), Canvas::Point2D{worldPos.x + 40.0f, worldPos.y + 40.0f});
+            spawnNode(hitNode->getKind(), Canvas::Point2D{worldPos.x + 40.0f, worldPos.y + 40.0f}, false);
         });
 
         menu.addAction("🗑️ Delete Node (Del)", [this]() { deleteSelected(); });

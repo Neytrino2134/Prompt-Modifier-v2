@@ -68,7 +68,7 @@ void MainWindow::setupCanvasDocks() { // 3. Bottom Node Dock (Floating center bo
     connect(m_bottomNodeDock, &UI::BottomNodeDock::spawnNodeRequested, this, [this](Canvas::NodeKind kind) {
         float w = static_cast<float>(m_canvasWidget->width());
         float h = static_cast<float>(m_canvasWidget->height());
-        Canvas::Point2D centerWorld = m_canvasWidget->getCamera().screenToWorld(w * 0.5f, h * 0.5f, w, h);
+        Canvas::Point2D centerWorld = m_canvasWidget->getCamera().screenToWorld(w * 0.5f, h / 3.0f, w, h);
         m_canvasWidget->spawnNode(kind, centerWorld);
     });
 
@@ -86,11 +86,10 @@ void MainWindow::setupCanvasDocks() { // 3. Bottom Node Dock (Floating center bo
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openSearchRequested, this, [this]() {
         const QPoint cursorScreen = QCursor::pos();
-        const QPoint cursorCanvas = m_canvasWidget->mapFromGlobal(cursorScreen);
         float w = static_cast<float>(m_canvasWidget->width());
         float h = static_cast<float>(m_canvasWidget->height());
-        const Canvas::Point2D cursorWorld = m_canvasWidget->getCamera().screenToWorld(
-            static_cast<float>(cursorCanvas.x()), static_cast<float>(cursorCanvas.y()), w, h);
+        // Opened from the dock: the node lands at the canvas centre (upper third), like a dock node button.
+        const Canvas::Point2D cursorWorld = m_canvasWidget->getCamera().screenToWorld(w * 0.5f, h / 3.0f, w, h);
         m_quickSearchOverlay->showAt(cursorScreen, cursorWorld);
     });
 

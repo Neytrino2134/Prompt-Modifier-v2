@@ -128,7 +128,7 @@ class CanvasWidget : public QWidget {
     void setGlassTestPanelVisible(bool visible);
     bool isGlassTestPanelVisible() const { return m_glassTestVisible; }
 
-    void spawnNode(Canvas::NodeKind kind, const Canvas::Point2D &worldPos);
+    void spawnNode(Canvas::NodeKind kind, const Canvas::Point2D &worldPos, bool centerOnHeader = true);
     void showContextMenu(const QPoint &screenPos, const Canvas::Point2D &worldPos);
     void showConnectionQuickAddMenu(const QPoint &screenPos, const Canvas::Point2D &worldPos,
                                     Canvas::EntityId fromNodeId, const std::string &fromPortId,
@@ -192,6 +192,7 @@ class CanvasWidget : public QWidget {
     void mouseReleaseEvent(QMouseEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
+    bool focusNextPrevChild(bool) override { return false; } // Tab belongs to Quick Search, not focus travel.
     void registerShortcuts();
     void keyReleaseEvent(QKeyEvent *event) override;
     void focusOutEvent(QFocusEvent *event) override;

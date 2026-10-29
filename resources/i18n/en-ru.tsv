@@ -1975,3 +1975,8 @@ Get an OpenAI Key	Получить ключ OpenAI
 Tripo3D API Key (3D Generation)	Ключ Tripo3D API (3D-генерация)
 Used by 3D nodes to turn images and prompts into 3D models.	Используется 3D-нодами для превращения изображений и промптов в 3D-модели.
 Get a Tripo3D Key	Получить ключ Tripo3D
+Quick Search	Быстрый поиск
+Find and add a node at the cursor	Найти и добавить ноду в позиции курсора
+Conversational Gemini AI assistant	Диалоговый ИИ-ассистент Gemini
+Pan & zoom media with comparison slider	Просмотр медиа с масштабом и слайдером сравнения
+Deep image analysis & prompt extraction	Глубокий анализ изображения и извлечение промпта

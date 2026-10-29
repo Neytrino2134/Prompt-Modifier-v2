@@ -1,5 +1,6 @@
 #include "QuickSearchOverlay.h"
 #include "../canvas/CanvasWidget.h"
+#include "Localization.h"
 #include <QGraphicsDropShadowEffect>
 #include <QKeyEvent>
 #include <QApplication>
@@ -112,7 +113,7 @@ QuickSearchOverlay::QuickSearchOverlay(QWidget* parent)
     containerLayout->setSpacing(8);
 
     // Header & Search input
-    auto headerLabel = new QLabel("Quick Node Search", container);
+    auto headerLabel = new QLabel(I18n::text("Quick Search"), container);
     m_dragHeader = headerLabel;
     headerLabel->setObjectName("quickSearchDragHeader");
     headerLabel->setCursor(Qt::OpenHandCursor);
