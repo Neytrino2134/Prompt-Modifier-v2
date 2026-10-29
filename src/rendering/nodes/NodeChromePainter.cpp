@@ -34,7 +34,7 @@ void paintHeader(const NodePaintContext& context) {
         auto& p=context.painter;p.save();
         p.fillRect(QRectF(0,0,context.width,context.headerHeight),UI::Theme::color(26,40,57));
         if(context.node.isHeaderHidden()){p.restore();return;}
-        auto font=makeNodeFont(std::min(15.f*Canvas::NodePresentation::titleScale(),context.headerHeight*.42f),QFont::Bold);
+        auto font=makeNodeFont(std::min(10.f*Canvas::NodePresentation::titleScale(),context.headerHeight*.3f),QFont::Bold);
         p.setFont(font);p.setPen(UI::Theme::color(235,241,250));
         const QRectF title(16,0,std::max(0.f,context.width-32),context.headerHeight);
         p.drawText(title,Qt::AlignVCenter|Qt::AlignLeft, UI::I18n::text(p.fontMetrics().elidedText(UI::I18n::text(QString::fromStdString(context.node.getTitle())),Qt::ElideRight,int(title.width()))));
