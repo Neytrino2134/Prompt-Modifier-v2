@@ -23,6 +23,8 @@
 #include <QMessageBox>
 #include <QScrollArea>
 #include <QWheelEvent>
+#include <QPainter>
+#include <QTimer>
 #include <algorithm>
 #include <memory>
 #include <vector>
@@ -36,6 +38,32 @@
 #endif
 
 namespace UI {
+
+namespace {
+// Rotating arc shown while a heavy settings page is being built.
+class LoadingSpinner final : public QWidget {
+public:
+    explicit LoadingSpinner(QWidget *parent) : QWidget(parent) {
+        setFixedSize(44, 44);
+        m_timer.setInterval(16);
+        connect(&m_timer, &QTimer::timeout, this, [this] { m_angle = (m_angle + 8) % 360; update(); });
+        m_timer.start();
+    }
+protected:
+    void paintEvent(QPaintEvent *) override {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        const QRectF arc = QRectF(rect()).adjusted(5, 5, -5, -5);
+        painter.setPen(QPen(QColor("#1d3047"), 4));
+        painter.drawEllipse(arc);
+        painter.setPen(QPen(QColor("#25baf0"), 4, Qt::SolidLine, Qt::RoundCap));
+        painter.drawArc(arc, -m_angle * 16, 100 * 16);
+    }
+private:
+    QTimer m_timer;
+    int m_angle{0};
+};
+}
 
 SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent) {
     setWindowTitle("Preferences & System Settings (Ctrl + K)");
@@ -126,9 +154,24 @@ void SettingsDialog::setupUi() {
     auto *shortcutsLayout = new QVBoxLayout(shortcuts);
     shortcutsLayout->setContentsMargins(16, 12, 16, 12);
     addPage(shortcuts, "Горячие клавиши", "Команды по темам: назначайте основное и дополнительные сочетания, добавляйте в избранное.");
+    // The page frame shows immediately with a spinner; the command list is built on the next frames.
     connect(m_tabWidget, &QTabWidget::currentChanged, shortcuts, [shortcuts, shortcutsLayout](int index) {
-        if (index == 7 && shortcutsLayout->count() == 0)
-            shortcutsLayout->addWidget(ShortcutRegistry::instance().createEditor(shortcuts));
+        if (index != 7 || shortcutsLayout->count() != 0)
+            return;
+        auto *loading = new QWidget(shortcuts);
+        auto *loadingLayout = new QVBoxLayout(loading);
+        loadingLayout->addStretch(1);
+        loadingLayout->addWidget(new LoadingSpinner(loading), 0, Qt::AlignHCenter);
+        auto *caption = new QLabel("Загрузка списка команд…", loading);
+        caption->setStyleSheet("color:#90abc7;font-size:12px;border:none;");
+        loadingLayout->addWidget(caption, 0, Qt::AlignHCenter);
+        loadingLayout->addStretch(1);
+        shortcutsLayout->addWidget(loading);
+        QTimer::singleShot(60, shortcuts, [shortcuts, shortcutsLayout, loading] {
+            auto *editor = ShortcutRegistry::instance().createEditor(shortcuts);
+            shortcutsLayout->replaceWidget(loading, editor);
+            loading->deleteLater();
+        });
     });
     for (auto *source :
          {m_closeActionCombo, m_minimizeActionCombo}) {

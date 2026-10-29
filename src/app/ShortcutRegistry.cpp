@@ -34,6 +34,7 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QPointer>
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -248,11 +249,28 @@ QWidget* ShortcutRegistry::createEditor(QWidget* parent,bool readOnly){
             auto* section=new CollapsibleSection(key,host);auto* table=new QTableWidget(section);table->setObjectName("shortcutTable");
             table->setColumnCount(readOnly?2:5);table->setHorizontalHeaderLabels(readOnly?QStringList{"Команда","Сочетания"}:QStringList{"Команда","Основное","Дополнительное 1","Дополнительное 2","Избранное"});
             table->verticalHeader()->hide();table->setEditTriggers(QAbstractItemView::NoEditTriggers);table->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);table->horizontalHeader()->setSectionResizeMode(0,QHeaderView::Stretch);
+            // Rows are plain items; a key editor widget exists only for the cell being edited.
+            table->setRowCount(groups[key].size());int row=0;
             for(const auto* cp:groups[key]) {
-                const auto& c=*cp;const int row=table->rowCount();table->insertRow(row);auto* title=new QTableWidgetItem(c.title);title->setToolTip(c.error.isEmpty()?c.id:c.error);table->setItem(row,0,title);
-                if(readOnly){table->setItem(row,1,new QTableWidgetItem(badge(c.id)));continue;}
-                for(int col=0;col<3;++col){auto* edit=new QKeySequenceEdit(c.keys.value(col),table);edit->setMaximumSequenceLength(1);table->setCellWidget(row,col+1,edit);connect(edit,&QKeySequenceEdit::editingFinished,table,[this,id=c.id,col,edit]{auto* current=command(id);if(!current)return;auto keys=current->keys;while(keys.size()<=col)keys.append(QKeySequence());keys[col]=edit->keySequence();QString error;if(!setKeys(id,keys,&error)){edit->setKeySequence(current->keys.value(col));QMessageBox::warning(edit,"Конфликт горячих клавиш",error);}});}
-                auto* favorite=new QCheckBox(table);favorite->setChecked(c.favorite);table->setCellWidget(row,4,favorite);connect(favorite,&QCheckBox::toggled,table,[this,id=c.id](bool on){setFavorite(id,on);});
+                const auto& c=*cp;auto* title=new QTableWidgetItem(c.title);title->setToolTip(c.error.isEmpty()?c.id:c.error);title->setData(Qt::UserRole,c.id);table->setItem(row,0,title);
+                if(readOnly){table->setItem(row++,1,new QTableWidgetItem(badge(c.id)));continue;}
+                for(int col=0;col<3;++col){auto* cell=new QTableWidgetItem(c.keys.value(col).toString(QKeySequence::NativeText));cell->setToolTip("Клик — назначить сочетание");table->setItem(row,col+1,cell);}
+                auto* favorite=new QTableWidgetItem;favorite->setFlags(Qt::ItemIsEnabled|Qt::ItemIsUserCheckable);favorite->setCheckState(c.favorite?Qt::Checked:Qt::Unchecked);table->setItem(row++,4,favorite);
+            }
+            if(!readOnly){
+                connect(table,&QTableWidget::itemChanged,table,[this,table](QTableWidgetItem* item){if(item->column()==4)setFavorite(table->item(item->row(),0)->data(Qt::UserRole).toString(),item->checkState()==Qt::Checked);});
+                connect(table,&QTableWidget::cellClicked,table,[this,table](int row,int column){
+                    if(column<1||column>3||table->cellWidget(row,column))return;
+                    for(int r=0;r<table->rowCount();++r)for(int c=1;c<=3;++c)if(table->cellWidget(r,c))table->removeCellWidget(r,c);
+                    const auto id=table->item(row,0)->data(Qt::UserRole).toString();const auto* current=command(id);if(!current)return;
+                    const int col=column-1;auto* edit=new QKeySequenceEdit(current->keys.value(col),table);edit->setMaximumSequenceLength(1);table->setCellWidget(row,column,edit);edit->setFocus();
+                    connect(edit,&QKeySequenceEdit::editingFinished,table,[this,table,id,row,column,col,edit]{
+                        auto* current=command(id);if(!current)return;auto keys=current->keys;while(keys.size()<=col)keys.append(QKeySequence());keys[col]=edit->keySequence();QString error;
+                        if(!setKeys(id,keys,&error))QMessageBox::warning(edit,"Конфликт горячих клавиш",error);
+                        if(auto* item=table->item(row,column))item->setText(command(id)->keys.value(col).toString(QKeySequence::NativeText));
+                        QTimer::singleShot(0,table,[table,row,column,guard=QPointer<QKeySequenceEdit>(edit)]{if(guard&&table->cellWidget(row,column)==guard)table->removeCellWidget(row,column);});
+                    });
+                });
             }
             const int rowHeight=readOnly?30:36;for(int row=0;row<table->rowCount();++row)table->setRowHeight(row,rowHeight);
             table->setFixedHeight(table->horizontalHeader()->height()+table->rowCount()*rowHeight+4);
