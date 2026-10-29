@@ -262,8 +262,8 @@ void QuickSearchOverlay::showAt(const QPoint& screenPos, const Canvas::Point2D& 
     QRect screenGeom = screen ? screen->availableGeometry() : QRect(0, 0, 1920, 1080);
 
     // Keep the title at the invocation point and open the results below the cursor.
-    constexpr int titleInset = 22;
-    int x = screenPos.x() - titleInset;
+    constexpr int titleInset = 37; // Window margin + container padding + half the title row.
+    int x = screenPos.x() - width() / 2;
     int y = screenPos.y() - titleInset;
 
     if (x + width() > screenGeom.right()) x = screenGeom.right() - width() - 10;

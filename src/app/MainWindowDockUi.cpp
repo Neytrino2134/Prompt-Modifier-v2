@@ -90,7 +90,7 @@ void MainWindow::setupCanvasDocks() { // 3. Bottom Node Dock (Floating center bo
         float h = static_cast<float>(m_canvasWidget->height());
         // Opened from the dock: the node lands at the canvas centre (upper third), like a dock node button.
         const Canvas::Point2D cursorWorld = m_canvasWidget->getCamera().screenToWorld(w * 0.5f, h / 3.0f, w, h);
-        m_quickSearchOverlay->showAt(cursorScreen, cursorWorld);
+        m_quickSearchOverlay->showAt(m_canvasWidget->mapToGlobal(QPoint(int(w * 0.5f), int(h / 3.0f))), cursorWorld);
     });
 
     // 4. Bottom Media Dock (Floating bottom right - hidden by default)
