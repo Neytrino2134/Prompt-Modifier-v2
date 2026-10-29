@@ -64,13 +64,14 @@ public:
         for(auto* widget:QApplication::allWidgets())restyle(widget);
     }
     // Interactive switch: plays the transition overlay around the blocking restyle.
-    void apply(const QString& name,bool backgrounds=Theme::tintBackgrounds) {
-        m_pendingName=name;m_pendingBackgrounds=backgrounds;
+    // `after` runs behind the overlay right after the restyle (heavy follow-up work such as saving settings).
+    void apply(const QString& name,bool backgrounds=Theme::tintBackgrounds,std::function<void()> after={}) {
+        m_pendingName=name;m_pendingBackgrounds=backgrounds;m_pendingAfter=std::move(after);
         if(m_transition && m_transition->pending())return; // the running intro applies the latest request
         const auto& next=Theme::find(name);
-        if(next.id==Theme::current.id && backgrounds==Theme::tintBackgrounds)return;
-        m_transition=ThemeTransitionOverlay::start(next,[this]{applyNow(m_pendingName,m_pendingBackgrounds);});
-        if(!m_transition)applyNow(name,backgrounds);
+        if(next.id==Theme::current.id && backgrounds==Theme::tintBackgrounds){runPending();return;}
+        m_transition=ThemeTransitionOverlay::start(next,[this]{runPending();});
+        if(!m_transition)runPending();
     }
     void applyNow(const QString& name,bool backgrounds) {
         if(!Theme::set(name,backgrounds))return;
@@ -113,7 +114,11 @@ protected:
 private:
     explicit ThemeController(QObject* parent):QObject(parent){qApp->installEventFilter(this);}
     bool m_styling=false;
-    QPointer<ThemeTransitionOverlay> m_transition;QString m_pendingName;bool m_pendingBackgrounds=true;
+    QPointer<ThemeTransitionOverlay> m_transition;QString m_pendingName;bool m_pendingBackgrounds=true;std::function<void()> m_pendingAfter;
+    void runPending() {
+        applyNow(m_pendingName,m_pendingBackgrounds);
+        if(auto after=std::exchange(m_pendingAfter,nullptr))after();
+    }
     void restyle(QWidget* widget) {
         if(!widget || widget->property("themeFixedColors").toBool())return;
         QScopedValueRollback<bool> styling(m_styling,true);

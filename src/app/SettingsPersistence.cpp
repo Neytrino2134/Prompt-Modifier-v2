@@ -336,10 +336,20 @@ void SettingsDialog::connectLiveSettings() {
     saveTimer->setInterval(150);
     connect(saveTimer, &QTimer::timeout, this, [this] { saveSettings(); });
     const auto scheduleSave = [saveTimer] { saveTimer->start(); };
+    // Theme switches start the transition animation at once; the restyle and the save run behind it.
+    const auto switchTheme = [this, saveTimer] {
+        if (m_applying)
+            return;
+        saveTimer->stop();
+        ThemeController::instance().apply(m_themeCombo->currentText(), m_themeBackgroundCheck->isChecked(),
+                                          [self = QPointer<SettingsDialog>(this)] { if (self) self->saveSettings(); });
+    };
+    connect(m_themeCombo, &QComboBox::currentIndexChanged, this, switchTheme);
+    connect(m_themeBackgroundCheck, &QCheckBox::toggled, this, switchTheme);
     for (auto *combo : findChildren<QComboBox *>())
-        if(combo->objectName()!="fontFamilyStyles")connect(combo, &QComboBox::currentIndexChanged, this, scheduleSave);
+        if(combo->objectName()!="fontFamilyStyles" && combo!=m_themeCombo)connect(combo, &QComboBox::currentIndexChanged, this, scheduleSave);
     for (auto *check : findChildren<QCheckBox *>())
-        connect(check, &QCheckBox::toggled, this, scheduleSave);
+        if(check!=m_themeBackgroundCheck)connect(check, &QCheckBox::toggled, this, scheduleSave);
     // Wheel scrolls the page past a slider; Ctrl+wheel moves it.
     struct WheelGuard final : QObject {
         using QObject::QObject;

@@ -38,7 +38,7 @@ public:
         overlay->m_area=area.translated(-bounds.topLeft());
         const QRect card=focus?focus->frameGeometry():bounds;
         overlay->m_center=card.center()-bounds.topLeft();
-        overlay->setGeometry(bounds);overlay->show();
+        overlay->setGeometry(bounds);overlay->show();overlay->repaint(); // first frame before any further work
         return overlay;
     }
     bool pending() const{return m_apply!=nullptr;}
