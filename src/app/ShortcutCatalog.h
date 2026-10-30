@@ -69,5 +69,16 @@ registry.add("UI::MaskPaintCanvas.redo","Маска","Повторить",{QKeyS
 registry.add("UI::MaskPaintCanvas.smaller","Маска","Уменьшить кисть",{QKeySequence("[")});
 registry.add("UI::MaskPaintCanvas.larger","Маска","Увеличить кисть",{QKeySequence("]")});
 registry.add("UI::MaskPaintCanvas.fit","Маска","Вписать",{QKeySequence("F")});
+registry.add("UI::IconPixelEditor.hand","Редактор иконок","Рука",{QKeySequence("H")});
+registry.add("UI::IconPixelEditor.hold_hand","Редактор иконок","Рука (удерживать)",{QKeySequence("Space")});
+registry.add("UI::IconPixelEditor.zoom","Редактор иконок","Лупа",{QKeySequence("Z")});
+registry.add("UI::IconPixelEditor.pencil","Редактор иконок","Карандаш",{QKeySequence("B")});
+registry.add("UI::IconPixelEditor.picker","Редактор иконок","Пипетка",{QKeySequence("I")});
+registry.add("UI::IconPixelEditor.eraser","Редактор иконок","Альфа-ластик",{QKeySequence("E")});
+registry.add("UI::IconPixelEditor.fit","Редактор иконок","Вписать в окно",{QKeySequence("F")});
+registry.add("UI::IconPixelEditor.undo","Редактор иконок","Назад",{QKeySequence("Ctrl+Z")});
+registry.add("UI::IconPixelEditor.redo","Редактор иконок","Вперёд",{QKeySequence("Ctrl+Shift+Z"),QKeySequence("Ctrl+Y")});
+registry.add("UI::IconPixelEditor.brush_smaller","Редактор иконок","Меньше кисть",{QKeySequence("[")});
+registry.add("UI::IconPixelEditor.brush_larger","Редактор иконок","Больше кисть",{QKeySequence("]")});
 }
 }
