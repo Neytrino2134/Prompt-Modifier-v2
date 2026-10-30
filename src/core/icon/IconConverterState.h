@@ -35,6 +35,10 @@ struct IconConverterState {
     // Drops every explicit image below 256 px and makes the 256 px image the master,
     // so all smaller sizes are regenerated from it.
     static bool convertFrom256(Canvas::NodeEntity& node, QString* error);
+    // Replaces the node's images with the entries of an .ico file: each standard size
+    // goes into its own frame (saved as PNG in `directory`); anything else becomes the
+    // master. Returns the number of frames read, 0 on failure.
+    static int loadIco(Canvas::NodeEntity& node, const QString& icoPath, const QString& directory, QString* error);
     static void clearAll(Canvas::NodeEntity& node);
     static bool exportPngs(const Canvas::NodeEntity& node, const QString& directory, QString* error);
     static bool exportIco(const Canvas::NodeEntity& node, const QString& path, QString* error);

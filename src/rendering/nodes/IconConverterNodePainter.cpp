@@ -205,6 +205,7 @@ void paintIconConverter(const NodePaintContext& context) {
     p.setPen(UI::Theme::color(100, 116, 139));
     p.drawText(layout.status, Qt::AlignVCenter | Qt::AlignLeft,
                p.fontMetrics().elidedText(status, Qt::ElideMiddle, int(layout.status.width())));
+    textButton(p, layout.loadIco, UI::I18n::text("Load ICO"), UI::Theme::color(30, 41, 59), UI::Theme::color(226, 232, 240), false, hovered == Canvas::IconConverterLayout::LoadIco);
     textButton(p, layout.reset, UI::I18n::text("Reset"), UI::Theme::color(30, 41, 59), UI::Theme::color(226, 232, 240), false, hovered == Canvas::IconConverterLayout::Reset);
     textButton(p, layout.savePng, UI::I18n::text("Export PNGs"), UI::Theme::color(30, 41, 59), UI::Theme::color(226, 232, 240), false, hovered == Canvas::IconConverterLayout::SavePng);
     textButton(p, layout.saveIco, UI::I18n::text("Save .ico"), hasImage ? UI::Theme::color(16, 185, 129) : UI::Theme::color(30, 41, 59),

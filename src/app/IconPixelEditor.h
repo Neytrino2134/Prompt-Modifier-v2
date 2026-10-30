@@ -1,11 +1,13 @@
 #pragma once
 #include <QDialog>
 #include <QImage>
+#include <QMap>
 
 class QLabel;
 class QLineEdit;
 class QPushButton;
 class QSlider;
+class QToolButton;
 
 namespace UI {
 class IconPixelCanvas;
@@ -18,6 +20,9 @@ public:
     IconPixelEditor(int size, const QImage& initial, QWidget* parent);
     QImage result() const;
 protected:
+    void showEvent(QShowEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+    void keyReleaseEvent(QKeyEvent* event) override;
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dropEvent(QDropEvent* event) override;
 private:
@@ -32,5 +37,6 @@ private:
     QLineEdit* m_hex = nullptr;
     QSlider* m_alpha = nullptr;
     QColor m_color{255, 255, 255, 255};
+    QMap<int, QToolButton*> m_toolButtons;
 };
 }

@@ -170,6 +170,19 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
         if(pickedKind>=0) {createDroppedImageNodes(files,dropWorld,static_cast<Canvas::NodeKind>(pickedKind));acceptImageDrop(event);return;}
         auto hitEnt = m_scene.hitTest(dropWorld.x, dropWorld.y);
         auto hitNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEnt);
+        if(!hitEnt) {
+            // An .ico dropped on free canvas opens an Icon Converter with its frames loaded.
+            float offset=0;
+            for(const auto& file:QStringList(files)) {
+                if(!file.endsWith(".ico",Qt::CaseInsensitive))continue;
+                auto converter=Canvas::NodeFactory::createIconConverterNode(m_scene.generateId(),dropWorld.x-320.0f+offset,dropWorld.y-40.0f+offset);
+                loadIcoIntoNode(converter,file);
+                converter->setSelected(true);
+                m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene,std::vector<std::shared_ptr<Canvas::CanvasEntity>>{converter}));
+                files.removeAll(file);offset+=40.0f;
+            }
+            if(files.isEmpty()){update();acceptImageDrop(event);return;}
+        }
         if(!hitEnt&&(event->modifiers()&Qt::ShiftModifier)&&QSettings("PromptModifier2","PromptModifierApp").value("interface/image_drop_menu",1).toInt()>0) {
             const auto document=m_documentId;
             // Return to the external drag source before entering a popup's modal loop.

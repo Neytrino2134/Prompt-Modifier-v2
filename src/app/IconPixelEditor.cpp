@@ -4,6 +4,7 @@
 #include "ThemePalette.h"
 #include "UiDesign.h"
 #include "VectorIcons.h"
+#include "ShortcutRegistry.h"
 #include "core/icon/IconEncoder.h"
 #include <QButtonGroup>
 #include <QColorDialog>
@@ -38,6 +39,13 @@ namespace {
 QColor tc(const char* hex) { return Theme::color(QColor(hex)); }
 
 enum class Tool { Hand, Zoom, Pencil, Picker, Eraser };
+
+// " (B)" - the first key currently assigned to the command, so tips follow the settings.
+QString keyHint(const char* id) {
+    const auto* command = ShortcutRegistry::instance().command(QString::fromLatin1(id));
+    if (!command || command->keys.isEmpty() || command->keys.first().isEmpty()) return {};
+    return " (" + command->keys.first().toString(QKeySequence::NativeText) + ")";
+}
 
 QIcon toolIcon(Tool tool, const QColor& color) {
     if (tool == Tool::Hand) return VectorIcons::get(IconType::Hand, 22, color.name(), "#ffffff", "#ffffff");
@@ -104,6 +112,15 @@ public:
         update();
         if (changed) changed();
     }
+    void holdHand(bool on) {
+        if (on == m_held) return;
+        m_held = on;
+        if (on) { m_previousTool = m_tool; m_tool = Tool::Hand; }
+        else m_tool = m_previousTool;
+        updateCursor();
+    }
+    void stepBrush(int delta) { brush = std::clamp(brush + delta, 1, std::max(1, m_size / 4)); if (brushChanged) brushChanged(brush); }
+    std::function<void(int)> brushChanged;
     bool undo() { return step(m_undo, m_redo); }
     bool redo() { return step(m_redo, m_undo); }
     void fit() {
@@ -264,7 +281,8 @@ private:
     int m_size;
     QImage m_image;
     std::vector<QImage> m_undo, m_redo;
-    Tool m_tool = Tool::Pencil;
+    Tool m_tool = Tool::Pencil, m_previousTool = Tool::Pencil;
+    bool m_held = false;
     double m_zoom = 8;
     QPointF m_offset, m_lastScreen;
     QPoint m_hover{-1, -1}, m_lastPixel;
@@ -304,42 +322,40 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
     m_canvas = new IconPixelCanvas(size, body);
     auto* group = new QButtonGroup(tools);
     group->setExclusive(true);
-    struct Entry { Tool tool; const char* tip; const char* key; };
-    for (const Entry& entry : {Entry{Tool::Hand, "Hand (H)", "H"}, Entry{Tool::Zoom, "Zoom (Z) - right click zooms out", "Z"},
-                               Entry{Tool::Pencil, "Pencil (P) - right click erases", "P"}, Entry{Tool::Picker, "Eyedropper (I)", "I"},
-                               Entry{Tool::Eraser, "Alpha eraser (E)", "E"}}) {
+    struct Entry { Tool tool; const char* tip; const char* id; };
+    for (const Entry& entry : {Entry{Tool::Hand, "Hand", "UI::IconPixelEditor.hand"}, Entry{Tool::Zoom, "Zoom - right click zooms out", "UI::IconPixelEditor.zoom"},
+                               Entry{Tool::Pencil, "Pencil - right click erases", "UI::IconPixelEditor.pencil"},
+                               Entry{Tool::Picker, "Eyedropper", "UI::IconPixelEditor.picker"}, Entry{Tool::Eraser, "Alpha eraser", "UI::IconPixelEditor.eraser"}}) {
         auto* button = new QToolButton(tools);
         button->setCheckable(true);
         button->setFixedSize(42, 42);
         button->setIcon(toolIcon(entry.tool, tc("#b8d2f0")));
         button->setIconSize(QSize(22, 22));
-        button->setToolTip(I18n::text(entry.tip));
+        button->setToolTip(I18n::text(entry.tip) + keyHint(entry.id));
         button->setProperty("tooltipPlacement", "Top");
         button->setCursor(Qt::PointingHandCursor);
         group->addButton(button);
+        m_toolButtons.insert(int(entry.tool), button);
         toolColumn->addWidget(button);
         const Tool tool = entry.tool;
         connect(button, &QToolButton::clicked, this, [this, tool] { m_canvas->setTool(tool); });
-        new QShortcut(QKeySequence(entry.key), this, [button] { button->click(); });
         if (tool == Tool::Pencil) button->setChecked(true);
     }
     toolColumn->addSpacing(6);
-    const auto actionButton = [&](IconType icon, const char* tip, std::function<void()> action) {
+    const auto actionButton = [&](IconType icon, const char* tip, const char* id, std::function<void()> action) {
         auto* button = new QToolButton(tools);
         button->setFixedSize(42, 36);
         button->setIcon(VectorIcons::get(icon, 20, tc("#b8d2f0").name(), "#ffffff", "#ffffff"));
         button->setIconSize(QSize(20, 20));
-        button->setToolTip(I18n::text(tip));
+        button->setToolTip(I18n::text(tip) + keyHint(id));
         button->setProperty("tooltipPlacement", "Top");
         button->setCursor(Qt::PointingHandCursor);
         toolColumn->addWidget(button);
         connect(button, &QToolButton::clicked, this, [action] { action(); });
     };
-    actionButton(IconType::Undo, "Undo (Ctrl+Z)", [this] { m_canvas->undo(); });
-    actionButton(IconType::Redo, "Redo (Ctrl+Y)", [this] { m_canvas->redo(); });
-    actionButton(IconType::FullscreenBox, "Fit to window", [this] { m_canvas->fit(); });
-    new QShortcut(QKeySequence::Undo, this, [this] { m_canvas->undo(); });
-    new QShortcut(QKeySequence::Redo, this, [this] { m_canvas->redo(); });
+    actionButton(IconType::Undo, "Undo", "UI::IconPixelEditor.undo", [this] { m_canvas->undo(); });
+    actionButton(IconType::Redo, "Redo", "UI::IconPixelEditor.redo", [this] { m_canvas->redo(); });
+    actionButton(IconType::FullscreenBox, "Fit to window", "UI::IconPixelEditor.fit", [this] { m_canvas->fit(); });
     toolColumn->addStretch(1);
     row->addWidget(tools);
 
@@ -392,6 +408,7 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
     brushRow->addWidget(brush);
     sideColumn->addLayout(brushRow);
     connect(brush, qOverload<int>(&QSpinBox::valueChanged), this, [this](int value) { m_canvas->brush = value; });
+    m_canvas->brushChanged = [brush](int value) { brush->setValue(value); };
 
     sideColumn->addWidget(caption("PALETTE"));
     auto* palette = new QGridLayout;
@@ -529,6 +546,35 @@ void IconPixelEditor::loadFile(const QString& path) {
     }
     m_status->clear();
     m_canvas->setImage(Core::Icon::renderSize(source, m_size, true), true);
+}
+
+void IconPixelEditor::showEvent(QShowEvent* event) {
+    QDialog::showEvent(event);
+    m_canvas->setFocus();
+}
+
+void IconPixelEditor::keyPressEvent(QKeyEvent* event) {
+    auto& registry = ShortcutRegistry::instance();
+    const auto is = [&](const char* id) { return registry.matches(QString::fromLatin1(id), event); };
+    const auto pick = [this](Tool tool) { if (auto* button = m_toolButtons.value(int(tool))) button->click(); };
+    if (is("UI::IconPixelEditor.hold_hand")) { if (!event->isAutoRepeat()) m_canvas->holdHand(true); }
+    else if (is("UI::IconPixelEditor.hand")) pick(Tool::Hand);
+    else if (is("UI::IconPixelEditor.zoom")) pick(Tool::Zoom);
+    else if (is("UI::IconPixelEditor.pencil")) pick(Tool::Pencil);
+    else if (is("UI::IconPixelEditor.picker")) pick(Tool::Picker);
+    else if (is("UI::IconPixelEditor.eraser")) pick(Tool::Eraser);
+    else if (is("UI::IconPixelEditor.fit")) m_canvas->fit();
+    else if (is("UI::IconPixelEditor.undo")) m_canvas->undo();
+    else if (is("UI::IconPixelEditor.redo")) m_canvas->redo();
+    else if (is("UI::IconPixelEditor.brush_smaller")) m_canvas->stepBrush(-1);
+    else if (is("UI::IconPixelEditor.brush_larger")) m_canvas->stepBrush(1);
+    else { QDialog::keyPressEvent(event); return; }
+    event->accept();
+}
+
+void IconPixelEditor::keyReleaseEvent(QKeyEvent* event) {
+    if (!event->isAutoRepeat() && ShortcutRegistry::instance().matches("UI::IconPixelEditor.hold_hand", event)) m_canvas->holdHand(false);
+    QDialog::keyReleaseEvent(event);
 }
 
 void IconPixelEditor::dragEnterEvent(QDragEnterEvent* event) {

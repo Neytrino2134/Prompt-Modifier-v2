@@ -93,7 +93,7 @@ QWidget *SettingsDialog::createAutosaveTab() {
     connect(browseBtn, &QPushButton::clicked, this, &SettingsDialog::onBrowseDownloadPath);
     grpLayout->addWidget(browseBtn, 1, 2);
 
-    auto *folders = new QLabel("Images / Projects / Canvas / ZIP / 3D Models / Screenshots\nDownloads save "
+    auto *folders = new QLabel("Images / Projects / Canvas / ZIP / 3D Models / Screenshots / Icons\nDownloads save "
                                "automatically. File pickers open in the matching folder.",
                                grp);
     folders->setWordWrap(true);

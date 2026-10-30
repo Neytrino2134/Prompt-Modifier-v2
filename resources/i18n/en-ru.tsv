@@ -1858,7 +1858,7 @@ Modify Sequence	Изменить последовательность
 Add Scene	Добавить сцену
 Actions and interactions...	Действия и взаимодействия...
 File saved successfully	Файл успешно сохранён
-Images / Projects / Canvas / ZIP / 3D Models / Screenshots\nDownloads save automatically. File pickers open in the matching folder.	Изображения / Проекты / Холсты / ZIP / 3D-модели / Скриншоты\nЗагрузки сохраняются автоматически. Диалоги выбора файлов открываются в соответствующей папке.
+Images / Projects / Canvas / ZIP / 3D Models / Screenshots / Icons\nDownloads save automatically. File pickers open in the matching folder.	Изображения / Проекты / Холсты / ZIP / 3D-модели / Скриншоты / Иконки\nЗагрузки сохраняются автоматически. Диалоги выбора файлов открываются в соответствующей папке.
 Adaptive node title font when zooming out	Адаптивный шрифт заголовков нод при отдалении холста
 Straight Lines (Shift+E)	Прямые линии (Shift+E)
 Wire Style: Straight (Shift+E)	Соединения: прямые (Shift+E)
@@ -2006,3 +2006,7 @@ or drop a picture on this window: it is converted to this size	или перет
 Cannot read this image	Не удалось прочитать изображение
 final size	итоговый размер
 PALETTE	ПАЛИТРА
+Load ICO	Загрузить ICO
+Zoom - right click zooms out	Лупа - правый клик уменьшает
+Pencil - right click erases	Карандаш - правый клик стирает
+Alpha eraser	Альфа-ластик

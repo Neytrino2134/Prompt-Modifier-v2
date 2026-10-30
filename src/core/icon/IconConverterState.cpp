@@ -1,4 +1,5 @@
 #include "IconConverterState.h"
+#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <QHash>
@@ -145,6 +146,46 @@ bool IconConverterState::convertFrom256(Canvas::NodeEntity& node, QString* error
             setSlotPath(node, size, {});
     setSourcePath(node, base);
     return true;
+}
+
+int IconConverterState::loadIco(Canvas::NodeEntity& node, const QString& icoPath, const QString& directory, QString* error) {
+    QImageReader reader(icoPath);
+    const int count = reader.imageCount();
+    if (count <= 0) {
+        if (error) *error = "Cannot read " + icoPath;
+        return 0;
+    }
+    QDir().mkpath(directory);
+    const QString base = QFileInfo(icoPath).completeBaseName();
+    const qint64 stamp = QDateTime::currentMSecsSinceEpoch();
+    QMap<int, QImage> frames;
+    QImage largestOther;
+    for (int i = 0; i < count; ++i) {
+        QImageReader entry(icoPath);
+        entry.jumpToImage(i);
+        const QImage image = entry.read();
+        if (image.isNull())
+            continue;
+        if (image.width() == image.height() && Sizes.contains(image.width())) {
+            if (!frames.contains(image.width()) || frames.value(image.width()).depth() < image.depth())
+                frames.insert(image.width(), image);
+        } else if (std::max(image.width(), image.height()) > std::max(largestOther.width(), largestOther.height()))
+            largestOther = image;
+    }
+    if (frames.isEmpty() && largestOther.isNull()) {
+        if (error) *error = "No images in " + icoPath;
+        return 0;
+    }
+    clearAll(node);
+    const auto save = [&](const QImage& image, const QString& tag) {
+        const QString file = QDir(directory).filePath(QString("%1_%2_%3.png").arg(base, tag).arg(stamp));
+        return image.save(file, "PNG") ? file : QString();
+    };
+    for (auto it = frames.cbegin(); it != frames.cend(); ++it)
+        setSlotPath(node, it.key(), save(it.value(), QString::number(it.key())));
+    if (frames.isEmpty() && !largestOther.isNull())
+        setSourcePath(node, save(largestOther, "master"));
+    return frames.isEmpty() ? 1 : int(frames.size());
 }
 
 void IconConverterState::clearAll(Canvas::NodeEntity& node) {

@@ -10,7 +10,7 @@
 #include <QStandardPaths>
 
 namespace Services::StoragePaths {
-enum class Category { Images, Projects, Canvas, Zip, Models, Screenshots };
+enum class Category { Images, Projects, Canvas, Zip, Models, Screenshots, Icons };
 inline QString folderName(Category category) {
     switch (category) {
     case Category::Images: return "Images";
@@ -19,6 +19,7 @@ inline QString folderName(Category category) {
     case Category::Zip: return "ZIP";
     case Category::Models: return "3D Models";
     case Category::Screenshots: return "Screenshots";
+    case Category::Icons: return "Icons";
     }
     return {};
 }
@@ -40,7 +41,7 @@ inline bool prepareRoot(const QString& path, QString* error = nullptr) {
         if (error) *error = "Choose an absolute storage folder.";
         return false;
     }
-    for (auto category : {Category::Images,Category::Projects,Category::Canvas,Category::Zip,Category::Models,Category::Screenshots}) {
+    for (auto category : {Category::Images,Category::Projects,Category::Canvas,Category::Zip,Category::Models,Category::Screenshots,Category::Icons}) {
         const QString dir = QDir(path).filePath(folderName(category));
         if (!QDir().mkpath(dir)) { if(error)*error="Cannot create storage folder: "+dir; return false; }
         QSaveFile probe(QDir(dir).filePath(".write-check"));

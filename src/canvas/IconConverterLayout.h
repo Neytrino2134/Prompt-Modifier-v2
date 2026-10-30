@@ -62,7 +62,8 @@ struct IconConverterLayout {
         saveIco = QRectF(bar.right() - 112, bar.top() + 4, 112, 28);
         savePng = QRectF(saveIco.left() - 8 - 112, bar.top() + 4, 112, 28);
         reset = QRectF(savePng.left() - 8 - 84, bar.top() + 4, 84, 28);
-        status = QRectF(bar.left() + 4, bar.top(), reset.left() - bar.left() - 12, bar.height());
+        loadIco = QRectF(reset.left() - 8 - 92, bar.top() + 4, 92, 28);
+        status = QRectF(bar.left() + 4, bar.top(), loadIco.left() - bar.left() - 12, bar.height());
     }
     int cellAt(float x, float y) const {
         for (int i = 0; i < int(cells.size()); ++i)
@@ -70,11 +71,11 @@ struct IconConverterLayout {
         return -1;
     }
     // Hover ids: 100 + cell index, otherwise one id per button; -1 over free space.
-    enum Control { Plus = 1, Minus, Convert, Reset, SavePng, SaveIco };
+    enum Control { Plus = 1, Minus, Convert, Reset, SavePng, SaveIco, LoadIco };
     int hoverAt(float x, float y) const {
         if (const int cell = cellAt(x, y); cell >= 0) return 100 + cell;
         const std::pair<const QRectF*, int> buttons[] = {{&plusButton, Plus}, {&minusButton, Minus}, {&convertButton, Convert},
-                                                         {&reset, Reset}, {&savePng, SavePng}, {&saveIco, SaveIco}};
+                                                         {&reset, Reset}, {&savePng, SavePng}, {&saveIco, SaveIco}, {&loadIco, LoadIco}};
         for (const auto& [rect, id] : buttons)
             if (rect->contains(x, y)) return id;
         return -1;
@@ -84,7 +85,7 @@ struct IconConverterLayout {
         return QRectF(c.right() - 19, c.top() + 3, 16, 16);
     }
     QRectF bar, leftHeader, rightHeader, leftView, rightView;
-    QRectF plusButton, minusButton, convertButton, saveIco, savePng, reset, status;
+    QRectF plusButton, minusButton, convertButton, saveIco, savePng, reset, loadIco, status;
     float dividerX = 0, cellSize = 96;
     int columns = 1;
     std::vector<QRectF> cells;  // displaySizes() order

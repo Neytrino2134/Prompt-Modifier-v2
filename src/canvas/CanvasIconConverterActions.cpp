@@ -61,15 +61,24 @@ void CanvasWidget::saveIconForNode(const std::shared_ptr<Canvas::NodeEntity> &no
         emit statusMessageChanged(tr("Icon Converter: add an image first"));
         return;
     }
-    QString suggested = State::lastPath(*node);
-    if (suggested.isEmpty()) {
-        const QString base = QFileInfo(State::sourcePath(*node)).completeBaseName();
-        suggested = (base.isEmpty() ? QString("icon") : base) + ".ico";
+    // Saves straight into <storage folder>/Icons. The node reuses its own previous file;
+    // other names get a numeric suffix instead of replacing an unrelated icon.
+    using Storage = Services::StoragePaths::Category;
+    const QString iconsDirectory = Services::StoragePaths::directory(Storage::Icons);
+    QString path = State::lastPath(*node);
+    const bool ownFile = !path.isEmpty() && !iconsDirectory.isEmpty() &&
+                         QDir::cleanPath(QFileInfo(path).absolutePath()) == QDir::cleanPath(iconsDirectory);
+    if (!ownFile) {
+        QString base = QFileInfo(State::sourcePath(*node)).completeBaseName();
+        if (base.isEmpty() && !State::connected(*node).isEmpty())
+            base = QFileInfo(State::connected(*node).first()).completeBaseName();
+        path = Services::StoragePaths::uniquePath(Storage::Icons, (base.isEmpty() ? QString("icon") : base) + ".ico");
     }
-    const QString path = QFileDialog::getSaveFileName(this, tr("Save .ico"), suggested, "Icon (*.ico)");
-    if (path.isEmpty())
-        return;
     QString error;
+    if (path.isEmpty()) {
+        emit statusMessageChanged(tr("Icon Converter: storage folder is not available"));
+        return;
+    }
     if (!State::exportIco(*node, path, &error)) {
         emit statusMessageChanged(tr("Icon Converter: ") + error);
         return;
@@ -78,6 +87,7 @@ void CanvasWidget::saveIconForNode(const std::shared_ptr<Canvas::NodeEntity> &no
     node->markDirty();
     m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
     update();
+    Services::Notifications::fileSaved(path, "Иконка сохранена");
     emit statusMessageChanged(tr("Icon saved: ") + path);
 }
 
@@ -97,6 +107,11 @@ bool CanvasWidget::handleIconConverterMousePress(const std::shared_ptr<Canvas::N
             return true;
         }
         emit statusMessageChanged(tr("All smaller sizes are now generated from the 256 px image"));
+    } else if (layout.loadIco.contains(localX, localY)) {
+        const QString file = QFileDialog::getOpenFileName(this, tr("Load ICO"), {}, "Icon (*.ico)");
+        if (!file.isEmpty())
+            loadIcoIntoNode(node, file);
+        return true;
     } else if (layout.reset.contains(localX, localY)) {
         State::clearAll(*node);
         State::setLastPath(*node, {});
@@ -131,6 +146,21 @@ bool CanvasWidget::handleIconConverterMousePress(const std::shared_ptr<Canvas::N
         m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
         update();
     }
+    return true;
+}
+
+bool CanvasWidget::loadIcoIntoNode(const std::shared_ptr<Canvas::NodeEntity> &node, const QString &path) {
+    QString error;
+    const QString directory = QDir(Services::StoragePaths::directory(Services::StoragePaths::Category::Images)).filePath("IconConverter");
+    const int frames = State::loadIco(*node, path, directory, &error);
+    if (frames <= 0) {
+        emit statusMessageChanged(tr("Icon Converter: ") + error);
+        return false;
+    }
+    node->markDirty();
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+    update();
+    emit statusMessageChanged(tr("Icon loaded: ") + QFileInfo(path).fileName());
     return true;
 }
 
@@ -169,17 +199,23 @@ void CanvasWidget::dropIconConverterFiles(const std::shared_ptr<Canvas::NodeEnti
     const Canvas::IconConverterLayout layout(*node);
     const auto sizes = Canvas::IconConverterLayout::displaySizes();
     const int cell = layout.cellAt(float(local.x()), float(local.y()));
+    QStringList images = files;
+    for (const QString &file : files)
+        if (file.endsWith(".ico", Qt::CaseInsensitive) && loadIcoIntoNode(node, file)) {
+            images.removeAll(file);  // an .ico fills every frame by itself
+            break;
+        }
     QString master;
-    for (int i = 0; i < files.size(); ++i) {
+    for (int i = 0; i < images.size(); ++i) {
         if (i == 0 && cell >= 0) {
-            State::setSlotPath(*node, sizes[cell], files[i]);  // dropped on a size: that size gets the picture
+            State::setSlotPath(*node, sizes[cell], images[i]);  // dropped on a size: that size gets the picture
             continue;
         }
-        const QSize size = QImageReader(files[i]).size();
+        const QSize size = QImageReader(images[i]).size();
         if (size.width() == size.height() && Core::Icon::Sizes.contains(size.width()))
-            State::setSlotPath(*node, size.width(), files[i]);  // exact-size file goes to its own size
+            State::setSlotPath(*node, size.width(), images[i]);  // exact-size file goes to its own size
         else if (master.isEmpty())
-            master = files[i];
+            master = images[i];
     }
     if (!master.isEmpty())
         State::setSourcePath(*node, master);
