@@ -62,6 +62,15 @@ class Filmstrip final:public QListWidget {
 public:
     using QListWidget::QListWidget;
 protected:
+    // A short strip sits in the middle of the bar instead of hugging the left edge.
+    void centerItems() {
+        const int total=count()*gridSize().width(),available=width()-frameWidth()*2;
+        const int margin=total<available?(available-total)/2:0;
+        setViewportMargins(margin,0,margin,0);
+    }
+    void resizeEvent(QResizeEvent* event) override {QListWidget::resizeEvent(event);centerItems();}
+    void rowsInserted(const QModelIndex& parent,int start,int end) override {QListWidget::rowsInserted(parent,start,end);centerItems();}
+    void rowsAboutToBeRemoved(const QModelIndex& parent,int start,int end) override {QListWidget::rowsAboutToBeRemoved(parent,start,end);QTimer::singleShot(0,this,[this]{centerItems();});}
     QStringList mimeTypes() const override {return {"text/uri-list"};}
     QMimeData* mimeData(const QList<QListWidgetItem*>& items) const override {
         auto* mime=new QMimeData;QList<QUrl> urls;

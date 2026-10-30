@@ -62,8 +62,13 @@ protected:
             return;
         }
         p.setRenderHint(QPainter::SmoothPixmapTransform, m_zoom < 1.0);
-        // A neutral matte also makes transparent source pixels visible.
-        p.fillRect(imageRect(), QColor("#202c3c"));
+        // A dark checkerboard makes transparent source pixels visible.
+        QPixmap tile(32, 32);
+        tile.fill(QColor("#1b2433"));
+        {QPainter t(&tile); t.fillRect(16, 0, 16, 16, QColor("#273245")); t.fillRect(0, 16, 16, 16, QColor("#273245"));}
+        const QRectF visible = imageRect().intersected(QRectF(rect()));
+        p.setBrushOrigin(imageRect().topLeft());
+        p.fillRect(visible, QBrush(tile));
         p.translate(m_offset);
         p.scale(m_zoom, m_zoom);
         p.drawImage(QPointF(0, 0), m_image);

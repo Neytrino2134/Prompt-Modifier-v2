@@ -334,6 +334,11 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
         const auto virtualKey=key->nativeVirtualKey();
         QKeyEvent normalized(key->type(),virtualKey>=0x41&&virtualKey<=0x5a?int(Qt::Key_A+virtualKey-0x41):key->key(),key->modifiers());
         auto& registry=UI::ShortcutRegistry::instance();
+        if(registry.matches("app.close_tab",key)||registry.matches("app.close_tab",&normalized)){
+            key->accept();
+            if(event->type()==QEvent::KeyPress&&!key->isAutoRepeat())onTabClosed(m_activeTabId);
+            return true;
+        }
         for(const auto* command:{"app.history_panel","app.task_panel"}){
             if(registry.matches(command,key)||registry.matches(command,&normalized)){
                 key->accept();

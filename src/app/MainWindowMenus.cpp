@@ -66,6 +66,8 @@ void MainWindow::createMenus() {
     fileMenu->addAction("&Save Project...", this, &MainWindow::onSaveProject, QKeySequence::Save);
     fileMenu->addSeparator();
     fileMenu->addAction("&Clear Canvas", this, &MainWindow::onClearCanvas);
+    auto* closeTabAction=fileMenu->addAction("Close &Tab", this, [this]{ onTabClosed(m_activeTabId); }, QKeySequence("Ctrl+W"));
+    UI::ShortcutRegistry::instance().bind(closeTabAction,"app.close_tab","Общие");
     fileMenu->addSeparator();
     fileMenu->addAction("E&xit", this, &QWidget::close, QKeySequence::Quit);
 
