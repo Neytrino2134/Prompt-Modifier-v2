@@ -11,6 +11,7 @@
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFileDialog>
+#include <QGuiApplication>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QImageReader>
@@ -40,12 +41,6 @@ QColor tc(const char* hex) { return Theme::color(QColor(hex)); }
 
 enum class Tool { Hand, Zoom, Pencil, Picker, Eraser };
 
-// " (B)" - the first key currently assigned to the command, so tips follow the settings.
-QString keyHint(const char* id) {
-    const auto* command = ShortcutRegistry::instance().command(QString::fromLatin1(id));
-    if (!command || command->keys.isEmpty() || command->keys.first().isEmpty()) return {};
-    return " (" + command->keys.first().toString(QKeySequence::NativeText) + ")";
-}
 
 QIcon toolIcon(Tool tool, const QColor& color) {
     if (tool == Tool::Hand) return VectorIcons::get(IconType::Hand, 22, color.name(), "#ffffff", "#ffffff");
@@ -165,6 +160,11 @@ protected:
         p.setBrush(Qt::NoBrush);
         p.drawRect(area.adjusted(-0.5, -0.5, 0.5, 0.5));
         if ((m_tool == Tool::Pencil || m_tool == Tool::Eraser) && m_hover.x() >= 0) {
+            if (m_hasLast && (QGuiApplication::keyboardModifiers() & Qt::ShiftModifier)) {  // straight-line preview
+                p.setPen(QPen(QColor(255, 255, 255, 150), 1, Qt::DashLine));
+                p.drawLine(QPointF(area.left() + (m_lastEnd.x() + 0.5) * m_zoom, area.top() + (m_lastEnd.y() + 0.5) * m_zoom),
+                           QPointF(area.left() + (m_hover.x() + 0.5) * m_zoom, area.top() + (m_hover.y() + 0.5) * m_zoom));
+            }
             p.setPen(QPen(QColor(255, 255, 255, 200), 1));
             p.drawRect(QRectF(area.left() + (m_hover.x() - brush / 2) * m_zoom, area.top() + (m_hover.y() - brush / 2) * m_zoom,
                               brush * m_zoom, brush * m_zoom));
@@ -179,7 +179,13 @@ protected:
             return;
         }
         if (m_tool == Tool::Zoom) {
-            zoomAt(e->position(), e->button() == Qt::RightButton ? 0.5 : 2.0);
+            // Dolly: drag left/right to zoom around the press point; a plain click steps 2x in / out.
+            m_dolly = true;
+            m_dollyMoved = false;
+            m_dollyOut = e->button() == Qt::RightButton;
+            m_dollyStart = e->position();
+            m_dollyZoom = m_zoom;
+            m_dollySource = (e->position() - m_offset) / m_zoom;
             return;
         }
         if (e->button() != Qt::LeftButton && e->button() != Qt::RightButton) return;
@@ -189,8 +195,15 @@ protected:
             return;
         }
         pushUndo();
-        m_stroking = true;
         m_erase = m_tool == Tool::Eraser || e->button() == Qt::RightButton;
+        if ((e->modifiers() & Qt::ShiftModifier) && m_hasLast) {  // Shift + click: straight line from the last point
+            drawLine(m_lastEnd, pixel);
+            m_lastEnd = pixel;
+            update();
+            if (changed) changed();
+            return;
+        }
+        m_stroking = true;
         m_lastPixel = pixel;
         paintPixel(pixel);
         update();
@@ -202,7 +215,15 @@ protected:
             m_hover = hover;
             update();
         }
-        if (m_panning) {
+        if (m_dolly) {
+            const double dx = e->position().x() - m_dollyStart.x();
+            if (std::abs(dx) > 3) m_dollyMoved = true;
+            if (m_dollyMoved) {
+                m_zoom = std::clamp(m_dollyZoom * std::exp(dx / 150.0), 1.0, 64.0);
+                m_offset = m_dollyStart - m_dollySource * m_zoom;
+                update();
+            }
+        } else if (m_panning) {
             m_offset += e->position() - m_lastScreen;
             update();
         } else if (m_stroking) {
@@ -215,6 +236,12 @@ protected:
     }
     void mouseReleaseEvent(QMouseEvent*) override {
         const bool wasStroking = m_stroking;
+        if (m_dolly && !m_dollyMoved) zoomAt(m_dollyStart, m_dollyOut ? 0.5 : 2.0);
+        m_dolly = false;
+        if (wasStroking) {
+            m_lastEnd = m_lastPixel;
+            m_hasLast = true;
+        }
         m_stroking = m_panning = false;
         updateCursor();
         if (wasStroking && changed) changed();
@@ -287,6 +314,10 @@ private:
     QPointF m_offset, m_lastScreen;
     QPoint m_hover{-1, -1}, m_lastPixel;
     bool m_placed = false, m_panning = false, m_stroking = false, m_erase = false;
+    bool m_dolly = false, m_dollyMoved = false, m_dollyOut = false, m_hasLast = false;
+    QPointF m_dollyStart, m_dollySource;
+    double m_dollyZoom = 1;
+    QPoint m_lastEnd;
 
     friend class IconPixelEditor;
 };
@@ -331,7 +362,8 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
         button->setFixedSize(42, 42);
         button->setIcon(toolIcon(entry.tool, tc("#b8d2f0")));
         button->setIconSize(QSize(22, 22));
-        button->setToolTip(I18n::text(entry.tip) + keyHint(entry.id));
+        button->setToolTip(I18n::text(entry.tip));
+        button->setProperty("shortcutCommand", QString::fromLatin1(entry.id));
         button->setProperty("tooltipPlacement", "Top");
         button->setCursor(Qt::PointingHandCursor);
         group->addButton(button);
@@ -347,7 +379,8 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
         button->setFixedSize(42, 36);
         button->setIcon(VectorIcons::get(icon, 20, tc("#b8d2f0").name(), "#ffffff", "#ffffff"));
         button->setIconSize(QSize(20, 20));
-        button->setToolTip(I18n::text(tip) + keyHint(id));
+        button->setToolTip(I18n::text(tip));
+        button->setProperty("shortcutCommand", QString::fromLatin1(id));
         button->setProperty("tooltipPlacement", "Top");
         button->setCursor(Qt::PointingHandCursor);
         toolColumn->addWidget(button);
