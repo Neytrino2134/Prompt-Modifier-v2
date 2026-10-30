@@ -110,6 +110,7 @@ foreach(shortcut_target PromptModifier2 PixFlowEditor TooltipTests CaptureOverla
 endforeach()
 
 include(cmake/ImageViewerApp.cmake)
+include(cmake/ClipboardHubLauncher.cmake)
 
 if(MSVC)
  target_compile_options(ShortcutSystem PRIVATE /utf-8)

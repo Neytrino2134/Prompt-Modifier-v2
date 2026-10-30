@@ -37,6 +37,7 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 [Icons]
 Name: "{group}\Prompt Modifier 2"; Filename: "{app}\PromptModifier2.exe"; WorkingDir: "{app}"
 Name: "{group}\PromptModifier Image Viewer"; Filename: "{app}\PromptModifierImageViewer.exe"; WorkingDir: "{app}"
+Name: "{group}\PromptModifier Clipboard HUB"; Filename: "{app}\PromptModifierClipboardHub.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\Prompt Modifier 2"; Filename: "{app}\PromptModifier2.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]

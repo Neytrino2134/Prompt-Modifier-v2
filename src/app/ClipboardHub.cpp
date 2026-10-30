@@ -11,6 +11,8 @@
 #include <QSplitter>
 #include <QDateTime>
 #include <QFileDialog>
+#include <QDir>
+#include <QFileInfo>
 #include <QFile>
 #include <QImageReader>
 #include <QMessageBox>
@@ -244,7 +246,20 @@ void ClipboardHub::showEvent(QShowEvent* event){
         static wchar_t appId[]=L"PromptModifier.ClipboardHub";
         const PROPERTYKEY key{{0x9F4C2855,0x9F79,0x4B39,{0xA8,0xD0,0xE1,0xD4,0x2D,0xE1,0xD5,0xF3}},5};
         PROPVARIANT value{};value.vt=VT_LPWSTR;value.pwszVal=appId;
-        store->SetValue(key,value);store->Commit();store->Release();
+        store->SetValue(key,value);
+        // "Pin to taskbar" on this window creates a shortcut that starts the launcher exe.
+        const auto launcher=QDir::toNativeSeparators(QDir(QCoreApplication::applicationDirPath()).filePath("PromptModifierClipboardHub.exe")).toStdWString();
+        if(QFileInfo::exists(QString::fromStdWString(launcher))) {
+            const auto setText=[store](DWORD id,std::wstring text) {
+                const PROPERTYKEY relaunchKey{{0x9F4C2855,0x9F79,0x4B39,{0xA8,0xD0,0xE1,0xD4,0x2D,0xE1,0xD5,0xF3}},id};
+                PROPVARIANT variant{};variant.vt=VT_LPWSTR;variant.pwszVal=text.data();
+                store->SetValue(relaunchKey,variant);
+            };
+            setText(2,L"\""+launcher+L"\"");
+            setText(3,launcher+L",0");
+            setText(4,L"Clipboard HUB");
+        }
+        store->Commit();store->Release();
     }
 #endif
     if(m_loaded){refresh();refreshPrompts();return;}
