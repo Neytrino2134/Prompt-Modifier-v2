@@ -168,6 +168,7 @@ class CanvasWidget : public QWidget {
     void openIconConverterModalForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void saveIconForNode(const std::shared_ptr<Canvas::NodeEntity> &node);
     bool handleIconConverterMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY);
+    void imageToTextForViewer(const std::shared_ptr<Canvas::NodeEntity> &node);
     bool loadIcoIntoNode(const std::shared_ptr<Canvas::NodeEntity> &node, const QString &path);
     void openIconPixelEditor(const std::shared_ptr<Canvas::NodeEntity> &node, int size);
     void dropIconConverterFiles(const std::shared_ptr<Canvas::NodeEntity> &node, const QStringList &files, QPointF local);

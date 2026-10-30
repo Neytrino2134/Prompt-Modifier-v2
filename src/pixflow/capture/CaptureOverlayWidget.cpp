@@ -56,6 +56,7 @@ QIcon toolIcon(int type) {
     if(type==14){p.setPen(QPen(QColor("#ff5a50"),2,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.drawEllipse(QRectF(3,3,18,18));p.drawLine(12,7,12,13);p.drawPoint(12,17);}
     if(type==15){p.drawEllipse(QRectF(4,4,16,16));p.setBrush(QColor("#00d2ff"));p.drawEllipse(QRectF(7,7,4,4));p.setBrush(QColor("#ff5a50"));p.drawEllipse(QRectF(13,7,4,4));p.setBrush(QColor("#ffd43b"));p.drawEllipse(QRectF(10,13,4,4));}
     if(type==16){for(int i=0;i<3;++i){p.setPen(QPen(QColor("#d6e5f5"),1+i*1.5,Qt::SolidLine,Qt::RoundCap));p.drawLine(5,6+i*6,19,6+i*6);}}
+    if(type==18){for(int sx:{0,1})for(int sy:{0,1}){const int x=sx?20:4,y=sy?20:4;p.drawPolyline(QPolygonF{{double(x),double(sy?y-5:y+5)},{double(x),double(y)},{double(sx?x-5:x+5),double(y)}});}p.drawLine(9,9,15,9);p.drawLine(12,9,12,16);}
     if(type==17){p.drawLine(3,5,13,5);p.drawLine(8,5,8,20);p.drawLine(5,20,11,20);p.drawLine(19,4,19,20);p.drawPolyline(QPolygonF{{16,7},{19,4},{22,7}});p.drawPolyline(QPolygonF{{16,17},{19,20},{22,17}});}
     return QIcon(image);
 }
@@ -107,6 +108,11 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     });
     m_hubButton->setCheckable(true);
     m_hubButton->setStyleSheet(m_hubButton->styleSheet()+" QPushButton:checked {background:#007dbd;}");
+    m_textButton=add(18,"Image → текст\nРаспознать текст на снимке и скопировать его в буфер обмена","captureImageToText",[this]{
+        finishText(true);const auto image=resultImage();if(image.isNull())return;
+        dismiss(true);emit imageToTextRequested(image);
+    });
+    m_textButton->hide();
     add(11,"Отмена (Esc)","captureCancel",[this]{cancelCapture();});
     auto shortcut=[&](QString id,QString title,QList<QKeySequence> defaults,auto callback){auto& registry=UI::ShortcutRegistry::instance();registry.add(id,"Скриншот",title,defaults,this,callback);auto* key=new QShortcut(this);key->setKeys(registry.command(id)->keys);key->setContext(Qt::WidgetWithChildrenShortcut);connect(key,&QShortcut::activated,this,callback);connect(&registry,&UI::ShortcutRegistry::changed,key,[key,id]{key->setKeys(UI::ShortcutRegistry::instance().command(id)->keys);});m_shortcuts.append(key);};
     shortcut("capture.undo","Отменить",{QKeySequence::Undo},[this]{undo();});shortcut("capture.redo","Повторить",{QKeySequence("Ctrl+Y"),QKeySequence("Ctrl+Shift+Z")},[this]{redo();});
@@ -136,6 +142,7 @@ void CaptureOverlayWidget::reportHistoryResult(bool saved,const QString& error) 
     m_historyButton->setToolTip(saved?"Сохранено в Clipboard\nМожно продолжить редактирование":QString("Ошибка сохранения\n%1").arg(error));
     QTimer::singleShot(1800,this,[this]{m_historyButton->setIcon(toolIcon(9));m_historyButton->setToolTip("В Clipboard\nСохранить снимок в историю, продолжить редактирование");});
 }
+void CaptureOverlayWidget::setImageToTextEnabled(bool enabled){m_textButton->setVisible(enabled);m_toolbar->adjustSize();}
 void CaptureOverlayWidget::attachClipboardHub(QWidget* hub) {
     if(m_clipboardHub!=hub)detachClipboardHub();
     m_clipboardHub=hub;m_hubSize=hub->size();m_hubOpen=true;

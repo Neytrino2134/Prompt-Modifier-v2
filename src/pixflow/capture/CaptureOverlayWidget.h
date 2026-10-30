@@ -16,6 +16,8 @@ public:
     ~CaptureOverlayWidget() override;
     void attachClipboardHub(QWidget* hub);
     void reportHistoryResult(bool saved,const QString& error={});
+    // Shows the "Image to text" action; hosts that handle imageToTextRequested enable it.
+    void setImageToTextEnabled(bool enabled);
     void startCapture();
     void startCapture(const QImage& image,const QRect& geometry);
     QImage resultImage() const;
@@ -27,6 +29,7 @@ signals:
     void captureCancelled();
     void clipboardHistoryRequested(const QImage& image);
     void clipboardHubRequested();
+    void imageToTextRequested(const QImage& image);
 protected:
     void paintEvent(QPaintEvent*) override;
     void hideEvent(QHideEvent*) override;
@@ -48,7 +51,7 @@ private:
     QVariantAnimation* m_panelFade{};QGraphicsOpacityEffect *m_actionsOpacity{},*m_drawingOpacity{};
     qreal m_panelOpacity=1;bool m_panelsSuppressed=false;
     void setPanelOpacity(qreal opacity);void fadePanelsOut();void revealPanels();
-    QPushButton *m_undoButton{},*m_redoButton{},*m_historyButton{},*m_hubButton{};
+    QPushButton *m_undoButton{},*m_redoButton{},*m_historyButton{},*m_hubButton{},*m_textButton{};
     QPointer<QWidget> m_clipboardHub;
     QSize m_hubSize;
     bool m_hubOpen=false,m_placingHub=false;

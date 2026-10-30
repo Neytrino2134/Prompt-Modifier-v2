@@ -25,6 +25,7 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
             });
             m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();return true;
         }
+        if(layout.ocr.contains(localX,localY)){imageToTextForViewer(hitNode);return true;}
         if(layout.copy.contains(localX,localY)){
             QApplication::clipboard()->setText(Canvas::CanvasTextController::fieldText(*hitNode,"viewer_prompt"));return true;
         }

@@ -1,6 +1,7 @@
 #include "ShortcutCatalog.h"
 #include "ShortcutRegistry.h"
 #include "services/StoragePaths.h"
+#include "services/ImageToText.h"
 #include "MainWindow.h"
 #include "WindowPlacementShortcuts.h"
 #include "MainWindowUiTypes.h"
@@ -254,6 +255,22 @@ void MainWindow::startRegionScreenshot() {
 #endif
                     }
                 });
+        connect(m_regionCapture, &QuickCanvas::CaptureOverlayWidget::imageToTextRequested, this,
+                [this](const QImage &image) {
+                    // Like Copy: the app keeps its visibility while the model reads the picture.
+                    m_regionCaptureInProgress = false;
+                    m_captureHiddenWindows.clear();
+                    Services::Notifications::post("Распознаём текст на снимке…", "info");
+                    Services::ImageToText::recognize(image, [this](bool ok, const QString &text) {
+                        if (ok) {
+                            QApplication::clipboard()->setText(text);
+                            Services::Notifications::post("Текст распознан и скопирован в буфер обмена", "success", {}, true);
+                            statusBar()->showMessage("Текст со снимка скопирован в буфер обмена.", 5000);
+                        } else
+                            Services::Notifications::post("Не удалось распознать текст: " + text, "error", {}, true);
+                    });
+                });
+        m_regionCapture->setImageToTextEnabled(true);
     }
     m_regionCaptureInProgress = true;
     m_captureHiddenWindows.clear();

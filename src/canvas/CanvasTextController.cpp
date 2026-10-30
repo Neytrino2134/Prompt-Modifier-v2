@@ -22,6 +22,11 @@ CanvasTextController::~CanvasTextController() {
 }
 
 QString CanvasTextController::fieldText(const NodeEntity& node, const std::string& fieldKey) {
+    if(fieldKey=="viewer_prompt"){
+        // Text recognised from the picture replaces the generation metadata prompt.
+        const auto recognised=node.getProperty("viewer_ocr_text","");
+        if(!recognised.empty())return QString::fromStdString(recognised);
+    }
     if(fieldKey=="viewer_prompt")return QJsonDocument::fromJson(QByteArray::fromStdString(node.getProperty("image_generation_metadata","{}"))).object()["prompt"].toString();
     QString initialText;
     if (node.getKind()==NodeKind::Note && fieldKey.starts_with("note_caption_")) {

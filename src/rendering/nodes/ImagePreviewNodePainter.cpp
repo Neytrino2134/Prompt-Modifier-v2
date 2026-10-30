@@ -26,12 +26,24 @@ void paintImageViewer(const NodePaintContext& context) {
     p.setFont(makeNodeFont(8.f));p.setPen(UI::Theme::color(180,205,230));
     QStringList parameters;
     for(const auto* key:{"model","resolution","quality","aspectRatio"})if(!metadata[key].toString().isEmpty())parameters<<metadata[key].toString();
-    p.drawText(layout.heading,Qt::AlignLeft|Qt::AlignVCenter,UI::I18n::text("Original prompt"));
+    p.drawText(layout.heading,Qt::AlignLeft|Qt::AlignVCenter,UI::I18n::text(node.getProperty("viewer_ocr_text","").empty()?"Original prompt":"Recognized text"));
     p.setPen(Qt::NoPen);
-    if(node.getHoveredEditorControl()==9101||node.getHoveredEditorControl()==9102){
-        p.setBrush(UI::Theme::color(40,76,96));p.drawRoundedRect(node.getHoveredEditorControl()==9101?layout.copy:layout.toggle,4,4);
+    const int hoveredControl=node.getHoveredEditorControl();
+    if(hoveredControl==9101||hoveredControl==9102||hoveredControl==9104){
+        p.setBrush(UI::Theme::color(40,76,96));p.drawRoundedRect(hoveredControl==9101?layout.copy:hoveredControl==9102?layout.toggle:layout.ocr,4,4);
     }
     p.setPen(UI::Theme::color(180,205,230));
+    {   // Image to text: a "T" inside scan corners; dots while the model is working.
+        const bool busy=node.getProperty("viewer_ocr_busy","0")=="1";
+        const QPointF c=layout.ocr.center();
+        p.save();p.setPen(QPen(UI::Theme::color(180,205,230),1.4,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
+        for(int sx:{-1,1})for(int sy:{-1,1}){
+            p.drawLine(c+QPointF(sx*7,sy*7),c+QPointF(sx*7,sy*3.5));p.drawLine(c+QPointF(sx*7,sy*7),c+QPointF(sx*3.5,sy*7));
+        }
+        if(busy){p.setPen(Qt::NoPen);p.setBrush(UI::Theme::primary());for(int i=-1;i<=1;++i)p.drawEllipse(c+QPointF(i*3.2,0),1.1,1.1);}
+        else{p.drawLine(c+QPointF(-3,-3),c+QPointF(3,-3));p.drawLine(c+QPointF(0,-3),c+QPointF(0,4));}
+        p.restore();
+    }
     p.save();p.translate(layout.copy.center());p.scale(1.35,1.35);
     drawHeaderIcon(p,0,0,5,UI::Theme::color(180,205,230));p.restore();
     p.save();p.translate(layout.toggle.center());p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(180,205,230));

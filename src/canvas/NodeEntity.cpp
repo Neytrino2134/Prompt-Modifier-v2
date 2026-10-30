@@ -12,6 +12,7 @@ void NodeEntity::setImagePathA(const std::string& path){
     if(m_imagePathA==path)return;
     m_imagePathA=path;
     if(m_kind==NodeKind::ImageViewer){
+        setProperty("viewer_ocr_text","");
         const auto metadata=Services::imageGenerationMetadata(QString::fromStdString(path));
         setProperty("image_generation_metadata",QJsonDocument(metadata).toJson(QJsonDocument::Compact).toStdString());
     }

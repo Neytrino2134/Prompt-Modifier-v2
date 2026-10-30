@@ -469,6 +469,9 @@ set(SOURCES
     src/services/Batch3DExecutionService.cpp
     src/services/GeminiChatService.h
     src/services/GeminiChatService.cpp
+    src/services/ImageToText.h
+    src/services/ImageToText.cpp
+    src/canvas/CanvasImageToTextActions.cpp
     src/services/ComfyWorkflow.h
     src/services/ComfyWorkflow.cpp
     src/services/ComfyClient.h
