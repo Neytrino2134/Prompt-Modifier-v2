@@ -306,7 +306,7 @@ void ImageViewerWindow::buildActions() {
     menu->addAction(sendFolder);
     menu->addSeparator();
     auto* explorer=menu->addMenu(L("Explorer integration","Интеграция с проводником"));
-    explorer->addAction(L("Register for image files","Зарегистрировать для изображений"),this,&ImageViewerWindow::registerInExplorer);
+    explorer->addAction(L("Register / refresh file icons","Зарегистрировать / обновить иконки файлов"),this,&ImageViewerWindow::registerInExplorer);
     explorer->addAction(L("Choose as default app...","Сделать приложением по умолчанию..."),this,[]{FileAssociations::openDefaultAppsSettings();});
     explorer->addAction(L("Remove registration","Удалить регистрацию"),this,&ImageViewerWindow::unregisterFromExplorer);
     m_canvas->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -665,10 +665,14 @@ void ImageViewerWindow::openFileDialog() {
 
 void ImageViewerWindow::registerInExplorer() {
     QString error;
+    const bool wasRegistered=FileAssociations::isRegistered(QCoreApplication::applicationFilePath());
     if(!FileAssociations::registerViewer(QCoreApplication::applicationFilePath(),&error)) {
         QMessageBox::warning(this,L("Registration failed","Ошибка регистрации"),error);return;
     }
     updateRegistrationBanner();
+    if(wasRegistered) {  // re-registering only refreshes the entries and file icons
+        showStatus(L("Registration and file icons refreshed","Регистрация и иконки файлов обновлены"));return;
+    }
     const auto answer=QMessageBox::question(this,"PromptModifier Image Viewer",
         L("PromptModifier Image Viewer is now listed in Explorer's \"Open with\" menu for images.\n\nOpen Windows settings to make it the default image viewer?",
           "PromptModifier Image Viewer добавлен в меню проводника «Открыть с помощью» для изображений.\n\nОткрыть параметры Windows, чтобы сделать его просмотрщиком по умолчанию?"));
