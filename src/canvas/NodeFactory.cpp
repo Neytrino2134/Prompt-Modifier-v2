@@ -73,6 +73,8 @@ std::shared_ptr<NodeEntity> NodeFactory::createNode(NodeKind kind, EntityId id, 
             return createThreeDViewerNode(id, worldX, worldY);
         case NodeKind::BatchPrepare:
             return createBatchPrepareNode(id, worldX, worldY);
+        case NodeKind::IconConverter:
+            return createIconConverterNode(id, worldX, worldY);
         default: {
             std::string title = customTitle.empty() ? NodeEntity::getNodeKindName(kind) : customTitle;
             auto node = std::make_shared<NodeEntity>(id, kind, title, Rect{worldX, worldY, 260.0f, 180.0f},

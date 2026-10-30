@@ -116,6 +116,12 @@ void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2
 
         menu.addAction("🗑️ Delete Node (Del)", [this]() { deleteSelected(); });
 
+        if (hitNode->getKind() == Canvas::NodeKind::IconConverter) {
+            menu.addAction("🖼️ Edit Icon Sizes (Double Click)",
+                           [this, hitNode]() { openIconConverterModalForNode(hitNode); });
+            menu.addAction("💾 Save .ico...", [this, hitNode]() { saveIconForNode(hitNode); });
+        }
+
         if (hitNode->getKind() == Canvas::NodeKind::ComfyWorkflow) {
             menu.addAction("⚡ Open ComfyUI Inspector (Double Click)",
                            [this, hitNode]() { openComfyWorkflowModalForNode(hitNode); });
@@ -225,6 +231,8 @@ void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2
                      [this, worldPos]() { spawnNode(Canvas::NodeKind::ThreeDViewer, worldPos); });
     aiSub->addAction("🗂️ Batch Prepare",
                      [this, worldPos]() { spawnNode(Canvas::NodeKind::BatchPrepare, worldPos); });
+    aiSub->addAction("🖼️ Icon Converter",
+                     [this, worldPos]() { spawnNode(Canvas::NodeKind::IconConverter, worldPos); });
     aiSub->addAction("👁️ Data Reader",
                      [this, worldPos]() { spawnNode(Canvas::NodeKind::DataReader, worldPos); });
     aiSub->addAction("⚡ ComfyUI Workflow",

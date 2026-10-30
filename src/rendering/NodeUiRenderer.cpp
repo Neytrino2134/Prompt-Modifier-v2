@@ -394,6 +394,9 @@ QImage NodeUiRenderer::renderNodeImage(const Canvas::NodeEntity &node, bool isSe
     case Canvas::NodeKind::BatchPrepare:
         Nodes::paintBatchPrepare(context);
         break;
+    case Canvas::NodeKind::IconConverter:
+        Nodes::paintIconConverter(context);
+        break;
     default:
         Nodes::paintDefault(context);
         break;

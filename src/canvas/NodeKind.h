@@ -32,6 +32,7 @@ enum class NodeKind {
     Custom,
     ComfyWorkflow,
     ThreeDViewer,
-    BatchPrepare
+    BatchPrepare,
+    IconConverter  // appended last: saved scenes store the enum value
 };
 }

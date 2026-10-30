@@ -165,6 +165,8 @@ class CanvasWidget : public QWidget {
     void openImageEditorForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void openImageViewerForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void openThreeDViewerForNode(std::shared_ptr<Canvas::NodeEntity> node);
+    void openIconConverterModalForNode(std::shared_ptr<Canvas::NodeEntity> node);
+    void saveIconForNode(const std::shared_ptr<Canvas::NodeEntity> &node);
     void openComfyWorkflowModalForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void refreshAllNodes();
 
@@ -404,6 +406,7 @@ class CanvasWidget : public QWidget {
     void showAspectRatioMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
     void showResolutionMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
     void refreshImageOutputInputs();
+    void refreshIconConverters();
     void generateImageForNode(const std::shared_ptr<Canvas::NodeEntity> &node);
     void generateImageEditorForNode(const std::shared_ptr<Canvas::NodeEntity> &node);
     void executeChainForNode(const std::shared_ptr<Canvas::NodeEntity> &node);

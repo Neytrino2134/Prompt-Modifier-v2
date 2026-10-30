@@ -3,6 +3,7 @@
 #include "TextFieldScroll.h"
 #include "ImageViewerLayout.h"
 #include "ImageEditorLayout.h"
+#include "IconConverterLayout.h"
 
 namespace UI {
 
@@ -173,6 +174,13 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
             }
             return true;
         }
+    } else if (hitNode->getKind() == Canvas::NodeKind::IconConverter) {
+        const Canvas::IconConverterLayout layout(*hitNode);
+        if (layout.save.contains(localX, localY))
+            saveIconForNode(hitNode);
+        else if (layout.edit.contains(localX, localY) || layout.slotAt(localX, localY) >= 0 || layout.source.contains(localX, localY))
+            openIconConverterModalForNode(hitNode);
+        return true;
     } else if (hitNode->getKind() == Canvas::NodeKind::ComfyWorkflow) {
         float nw = hitNode->getBounds().width;
         float nh = hitNode->getBounds().height;

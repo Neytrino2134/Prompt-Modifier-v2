@@ -1,0 +1,33 @@
+#pragma once
+#include "IconEncoder.h"
+#include "canvas/NodeEntity.h"
+
+namespace Core::Icon {
+// Icon Converter node data lives in node properties:
+//   icon_slot_<size>  explicit image for one size (used as drawn, only fitted to the square)
+//   icon_source       master image that fills every size without an explicit image
+//   icon_connected    JSON array of images arriving on the input port (refreshed by the canvas)
+//   icon_sharpen      "1"/"0" light sharpening of auto-generated 16-48 px sizes
+//   icon_last_path    last saved .ico
+struct IconConverterState {
+    struct Slot {
+        QImage image;
+        bool custom = false;  // explicit image for this size (slot or exact-size connected image)
+    };
+    static QString slotPath(const Canvas::NodeEntity& node, int size);
+    static void setSlotPath(Canvas::NodeEntity& node, int size, const QString& path);
+    static QString sourcePath(const Canvas::NodeEntity& node);
+    static void setSourcePath(Canvas::NodeEntity& node, const QString& path);
+    static QStringList connected(const Canvas::NodeEntity& node);
+    static bool sharpen(const Canvas::NodeEntity& node);
+    static void setSharpen(Canvas::NodeEntity& node, bool value);
+    static QString lastPath(const Canvas::NodeEntity& node);
+    static void setLastPath(Canvas::NodeEntity& node, const QString& path);
+    // True when at least one image (slot, source or connected) is available.
+    static bool hasAnyImage(const Canvas::NodeEntity& node);
+    // Every size resolved from the explicit slots, exact-size connected images and the
+    // best remaining image (smallest one that is large enough, else the largest).
+    static QMap<int, Slot> resolve(const Canvas::NodeEntity& node);
+    static bool exportIco(const Canvas::NodeEntity& node, const QString& path, QString* error);
+};
+}

@@ -104,6 +104,8 @@ std::string NodeEntity::getNodeKindName(NodeKind kind) {
         return "3D Viewer";
     case NodeKind::BatchPrepare:
         return "Batch Prepare";
+    case NodeKind::IconConverter:
+        return "Icon Converter";
     case NodeKind::Custom:
         return "Custom Node";
     default:
@@ -153,6 +155,9 @@ DirectX::XMFLOAT4 NodeEntity::getDefaultHeaderColor(NodeKind kind) {
     }
     if (kind == NodeKind::BatchPrepare) {
         return {0.490f, 0.231f, 0.933f, 1.0f}; // Violet #7c3aed
+    }
+    if (kind == NodeKind::IconConverter) {
+        return {0.082f, 0.502f, 0.239f, 1.0f}; // Green #15803d
     }
     // Unified dark slate / grey header matching the original design
     return {0.18f, 0.22f, 0.29f, 1.0f};

@@ -21,6 +21,7 @@ public:
     static std::shared_ptr<NodeEntity> createMediaViewerNode(EntityId id, float x, float y);
     static std::shared_ptr<NodeEntity> createPromptProcessorNode(EntityId id, float x, float y);
     static std::shared_ptr<NodeEntity> createVideoPromptProcessorNode(EntityId id, float x, float y);
+    static std::shared_ptr<NodeEntity> createIconConverterNode(EntityId id, float x, float y);
     static std::shared_ptr<NodeEntity> createImageOutputNode(EntityId id, float x, float y);
     static std::shared_ptr<NodeEntity> createVideoOutputNode(EntityId id, float x, float y);
     static std::shared_ptr<NodeEntity> createImageEditorNode(EntityId id, float x, float y);

@@ -53,6 +53,15 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageViewerNode(EntityId id, floa
     return node;
 }
 
+std::shared_ptr<NodeEntity> NodeFactory::createIconConverterNode(EntityId id, float x, float y) {
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::IconConverter, "Icon Converter", Rect{x, y, 560.0f, 300.0f},
+                                             NodeEntity::getDefaultHeaderColor(NodeKind::IconConverter));
+    node->setProperty("icon_sharpen", "1");
+    node->setProperty("icon_connected", "[]");
+    node->addInputPort("in_image", "Images", PortDataType::Image);
+    return node;
+}
+
 std::shared_ptr<NodeEntity> NodeFactory::createImageOutputNode(EntityId id, float x, float y) {
     auto node =
         std::make_shared<NodeEntity>(id, NodeKind::ImageOutput, "Image Output", Rect{x, y, 640.0f, 960.0f},

@@ -26,5 +26,6 @@ void paintVideoPromptProcessor(const NodePaintContext& context);
 void paintThreeDGenerator(const NodePaintContext& context);
 void paintThreeDViewer(const NodePaintContext& context);
 void paintBatchPrepare(const NodePaintContext& context);
+void paintIconConverter(const NodePaintContext& context);
 void paintDefault(const NodePaintContext& context);
 } // namespace Rendering::Nodes

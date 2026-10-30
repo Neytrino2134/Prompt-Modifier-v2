@@ -150,6 +150,10 @@ set(NODE_INSPECTOR_DIALOG_REFACTOR_SOURCES
 )
 
 set(COMFY_WORKFLOW_MODAL_REFACTOR_SOURCES
+    src/app/IconConverterModal.h
+    src/app/IconConverterModal.cpp
+    src/canvas/CanvasIconConverterActions.cpp
+    src/canvas/IconConverterLayout.h
     src/app/ComfyWorkflowModal.cpp
     src/app/ComfyWorkflowModalSupport.h
     src/app/ComfyWorkflowUi.cpp
@@ -281,6 +285,7 @@ set(NODE_UI_RENDERING_SOURCES
     src/rendering/nodes/BatchPrepareNodePainter.cpp
     src/rendering/nodes/ChatNodePainter.cpp
     src/rendering/nodes/ComfyNodePainter.cpp
+    src/rendering/nodes/IconConverterNodePainter.cpp
     src/rendering/nodes/ImageEditorNodePainter.cpp
     src/rendering/nodes/EditorInputPanelPainter.cpp
     src/rendering/nodes/EditorOutputToolbarPainter.cpp
@@ -454,6 +459,10 @@ set(SOURCES
     src/core/sequence/SequenceNodeStates.cpp
     src/core/batch/BatchPrepareNodeState.h
     src/core/batch/BatchPrepareNodeState.cpp
+    src/core/icon/IconEncoder.h
+    src/core/icon/IconEncoder.cpp
+    src/core/icon/IconConverterState.h
+    src/core/icon/IconConverterState.cpp
     src/services/Batch3DExecutionService.h
     src/services/Batch3DExecutionService.cpp
     src/services/GeminiChatService.h
