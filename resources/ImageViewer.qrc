@@ -1,5 +1,6 @@
 <!DOCTYPE RCC><RCC version="1.0">
 <qresource prefix="/icons">
     <file alias="icon.png">icon.png</file>
+    <file alias="ImageViewer.ico">ImageViewer.ico</file>
 </qresource>
 </RCC>

@@ -39,7 +39,8 @@ ViewerTitleBar::ViewerTitleBar(QWidget* parent):QWidget(parent) {
     };
 
     auto* logo=new QLabel(this);
-    logo->setPixmap(QPixmap(":/icons/icon.png").scaled(30,30,Qt::KeepAspectRatio,Qt::SmoothTransformation));
+    logo->setPixmap(QIcon(":/icons/ImageViewer.ico").pixmap(30,30));
+    if(logo->pixmap().isNull())logo->setPixmap(QPixmap(":/icons/icon.png").scaled(30,30,Qt::KeepAspectRatio,Qt::SmoothTransformation));
     if(logo->pixmap().isNull())logo->setPixmap(UI::VectorIcons::getPixmap(IconType::SparkleLogo,24,"#00d2ff"));
     layout->addWidget(logo);
     auto* title=new QLabel(this);title->setObjectName("viewerTitle");

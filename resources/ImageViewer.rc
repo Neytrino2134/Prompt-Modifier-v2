@@ -1,4 +1,13 @@
-IDI_ICON1 ICON "icon.ico"
+IDI_ICON1 ICON "ImageViewer.ico"
+
+// Explorer file-type icons, referenced from the registry as "exe",-ID.
+101 ICON "FileTypes/PNG.ico"
+102 ICON "FileTypes/JPG.ico"
+103 ICON "FileTypes/JPEG.ico"
+104 ICON "FileTypes/BMP.ico"
+105 ICON "FileTypes/GIF.ico"
+106 ICON "FileTypes/TIFF.ico"
+107 ICON "FileTypes/OTHER.ico"
 
 #define APSTUDIO_READONLY_SYMBOLS
 #include <windows.h>

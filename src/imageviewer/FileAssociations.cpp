@@ -46,6 +46,17 @@ QStringList registeredExtensions() {
     for(const auto& extension:associatedExtensions())if(isSupportedImage("probe."+extension))result<<extension;
     return result;
 }
+// Icon group per extension: {ProgId suffix, icon resource id in the exe}.
+struct TypeIcon {std::wstring suffix;int resource;};
+TypeIcon typeIcon(const QString& extension) {
+    if(extension=="png")return {L".png",101};
+    if(extension=="jpg"||extension=="jpe"||extension=="jfif")return {L".jpg",102};
+    if(extension=="jpeg")return {L".jpeg",103};
+    if(extension=="bmp"||extension=="dib")return {L".bmp",104};
+    if(extension=="gif")return {L".gif",105};
+    if(extension=="tif"||extension=="tiff")return {L".tiff",106};
+    return {L"",107};
+}
 std::wstring openCommand(const QString& executable) {return L"\""+wide(QDir::toNativeSeparators(executable))+L"\" \"%1\"";}
 }
 
@@ -53,13 +64,17 @@ bool registerViewer(const QString& executable,QString* error) {
     const auto exe=wide(QDir::toNativeSeparators(QFileInfo(executable).absoluteFilePath()));
     const auto command=openCommand(QFileInfo(executable).absoluteFilePath());
     const auto icon=L"\""+exe+L"\",0";
-    const auto progId=Classes+ProgId;
     const auto application=Classes+L"Applications\\"+ExecutableName;
-    bool ok=setString(progId,nullptr,L"PromptModifier Image",error)
-        &&setString(progId,L"FriendlyTypeName",L"PromptModifier Image",error)
-        &&setString(progId+L"\\DefaultIcon",nullptr,icon,error)
-        &&setString(progId+L"\\shell\\open",L"FriendlyAppName",ApplicationName,error)
-        &&setString(progId+L"\\shell\\open\\command",nullptr,command,error)
+    const auto writeProgId=[&](const std::wstring& suffix,int resource) {
+        const auto progId=Classes+ProgId+suffix;
+        const auto typeIconPath=L"\""+exe+L"\",-"+std::to_wstring(resource);
+        return setString(progId,nullptr,L"PromptModifier Image",error)
+            &&setString(progId,L"FriendlyTypeName",L"PromptModifier Image",error)
+            &&setString(progId+L"\\DefaultIcon",nullptr,typeIconPath,error)
+            &&setString(progId+L"\\shell\\open",L"FriendlyAppName",ApplicationName,error)
+            &&setString(progId+L"\\shell\\open\\command",nullptr,command,error);
+    };
+    bool ok=writeProgId(L"",107)
         &&setString(application,L"FriendlyAppName",ApplicationName,error)
         &&setString(application+L"\\DefaultIcon",nullptr,icon,error)
         &&setString(application+L"\\shell\\open\\command",nullptr,command,error)
@@ -70,9 +85,12 @@ bool registerViewer(const QString& executable,QString* error) {
     for(const auto& extension:registeredExtensions()) {
         if(!ok)break;
         const auto dotted=L"."+wide(extension);
-        ok=setString(application+L"\\SupportedTypes",dotted.c_str(),L"",error)
-            &&setValue(Classes+dotted+L"\\OpenWithProgids",ProgId,REG_NONE,{},error)
-            &&setString(Capabilities+L"\\FileAssociations",dotted.c_str(),ProgId,error);
+        const auto type=typeIcon(extension);
+        const auto typeProgId=std::wstring(ProgId)+type.suffix;
+        ok=writeProgId(type.suffix,type.resource)
+            &&setString(application+L"\\SupportedTypes",dotted.c_str(),L"",error)
+            &&setValue(Classes+dotted+L"\\OpenWithProgids",typeProgId.c_str(),REG_NONE,{},error)
+            &&setString(Capabilities+L"\\FileAssociations",dotted.c_str(),typeProgId,error);
     }
     SHChangeNotify(SHCNE_ASSOCCHANGED,SHCNF_IDLIST,nullptr,nullptr);
     return ok;
@@ -81,8 +99,13 @@ bool registerViewer(const QString& executable,QString* error) {
 bool unregisterViewer(QString* error) {
     bool ok=deleteTree(Classes+ProgId)&&deleteTree(Classes+L"Applications\\"+ExecutableName)
         &&deleteTree(CapabilitiesRoot)&&deleteValue(L"Software\\RegisteredApplications",ApplicationName);
-    for(const auto& extension:associatedExtensions())
+    for(const auto& extension:associatedExtensions()) {
+        const auto suffix=typeIcon(extension).suffix;
+        const auto typeProgId=std::wstring(ProgId)+suffix;
+        ok=deleteTree(Classes+typeProgId)&&ok;
+        ok=deleteValue(Classes+L"."+wide(extension)+L"\\OpenWithProgids",typeProgId.c_str())&&ok;
         ok=deleteValue(Classes+L"."+wide(extension)+L"\\OpenWithProgids",ProgId)&&ok;
+    }
     RegDeleteKeyW(HKEY_CURRENT_USER,L"Software\\PromptModifier");  // only succeeds when empty
     SHChangeNotify(SHCNE_ASSOCCHANGED,SHCNF_IDLIST,nullptr,nullptr);
     if(!ok&&error)*error="Some registry entries could not be removed";
