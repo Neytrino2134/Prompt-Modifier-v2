@@ -4,6 +4,7 @@
 #include "NoteLayout.h"
 #include "ImageInputSources.h"
 #include "ImageInputLayout.h"
+#include "IconConverterLayout.h"
 #include "app/Localization.h"
 #include "app/LiveImageDropMenu.h"
 #include <QSettings>
@@ -46,7 +47,10 @@ void CanvasWidget::dragLeaveEvent(QDragLeaveEvent* event) {
 }
 
 void CanvasWidget::stopImageDropHover() {
-    if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(property("imageSourceHoverNode").toULongLong())))node->setProperty("image_drop_hover","0");
+    if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(property("imageSourceHoverNode").toULongLong()))){
+        node->setProperty("image_drop_hover","0");
+        if(node->getProperty("icon_drop_hover","0")!="0"){node->setProperty("icon_drop_hover","0");m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());}
+    }
     setProperty("imageSourceHoverNode",QVariant());update();
     if(auto* timer=findChild<QTimer*>("imageDragHoverTimer",Qt::FindDirectChildrenOnly))timer->stop();
     if(auto* picker=findChild<QWidget*>("liveImageDropMenu",Qt::FindDirectChildrenOnly))picker->hide();
@@ -61,7 +65,18 @@ void CanvasWidget::updateImageDropHover(QPoint position,Qt::KeyboardModifiers mo
     const auto world=m_camera.screenToWorld(float(position.x()),float(position.y()),float(width()),float(height()));
     const auto hovered=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(world.x,world.y));
     const auto previous=property("imageSourceHoverNode").toULongLong();
-    if(auto old=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(previous));old&&(!hovered||hovered->getId()!=previous))old->setProperty("image_drop_hover","0");
+    if(auto old=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(previous));old&&(!hovered||hovered->getId()!=previous)){
+        old->setProperty("image_drop_hover","0");
+        if(old->getProperty("icon_drop_hover","0")!="0"){old->setProperty("icon_drop_hover","0");m_imageRenderer->getNodeUiRenderer().invalidateNode(old->getId());}
+    }
+    if(hovered&&hovered->getKind()==Canvas::NodeKind::IconConverter){
+        // Highlight the size frame under the cursor so the drop target is obvious.
+        const Canvas::IconConverterLayout l(*hovered);
+        const int cell=l.cellAt(world.x-hovered->getBounds().x,world.y-hovered->getBounds().y);
+        const std::string value=cell>=0?std::to_string(Canvas::IconConverterLayout::displaySizes()[cell]):"0";
+        if(hovered->getProperty("icon_drop_hover","0")!=value){hovered->setProperty("icon_drop_hover",value);m_imageRenderer->getNodeUiRenderer().invalidateNode(hovered->getId());}
+        setProperty("imageSourceHoverNode",QVariant::fromValue<qulonglong>(hovered->getId()));update();
+    }
     if(hovered&&(hovered->getKind()==Canvas::NodeKind::ImageInput||hovered->getKind()==Canvas::NodeKind::ImageEditor)){
         const QPointF p(world.x-hovered->getBounds().x,world.y-hovered->getBounds().y);
         bool inside=false;
@@ -187,6 +202,10 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
 
         if (hitNode && hitNode->getKind()==Canvas::NodeKind::ImageInput) {
             appendImageInputFiles(hitNode,files);
+            acceptImageDrop(event);return;
+        }
+        if (hitNode && hitNode->getKind()==Canvas::NodeKind::IconConverter) {
+            dropIconConverterFiles(hitNode,files,QPointF(dropWorld.x-hitNode->getBounds().x,dropWorld.y-hitNode->getBounds().y));
             acceptImageDrop(event);return;
         }
         if (hitNode) {

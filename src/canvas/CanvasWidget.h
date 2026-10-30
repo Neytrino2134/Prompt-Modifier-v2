@@ -167,6 +167,8 @@ class CanvasWidget : public QWidget {
     void openThreeDViewerForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void openIconConverterModalForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void saveIconForNode(const std::shared_ptr<Canvas::NodeEntity> &node);
+    bool handleIconConverterMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY);
+    void dropIconConverterFiles(const std::shared_ptr<Canvas::NodeEntity> &node, const QStringList &files, QPointF local);
     void openComfyWorkflowModalForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void refreshAllNodes();
 

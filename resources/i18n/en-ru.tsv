@@ -1983,3 +1983,13 @@ Deep image analysis & prompt extraction	Глубокий анализ изобр
 Show every popup message	Показывать все всплывающие сообщения
 Hide all popup messages	Скрыть все всплывающие сообщения
 Show only errors and key results	Только ошибки и важные результаты
+Convert from 256	Все из 256
+Export PNGs	Экспорт PNG
+Save .ico	Сохранить .ico
+sizes	размеров
+custom	свои
+auto-generated	авто
+master	мастер
+Drop images on the sizes to build the icon	Перетащите изображения на размеры, чтобы собрать иконку
+Add an image to build all sizes automatically.	Добавьте изображение, чтобы все размеры собрались автоматически.
+Icon Converter	Конвертер иконок

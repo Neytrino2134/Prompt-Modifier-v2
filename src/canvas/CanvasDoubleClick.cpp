@@ -1,7 +1,6 @@
 #include "ImageOutputLayout.h"
 #include "ImageInputLayout.h"
 #include "ImageViewerLayout.h"
-#include "IconConverterLayout.h"
 #include "CanvasWidgetSupport.h"
 
 namespace UI {
@@ -125,13 +124,6 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                         openImageViewerForNode(node);
                         return;
                     }
-                } else if (node->getKind() == Canvas::NodeKind::IconConverter) {
-                    // Controls already opened by the first press of the double click.
-                    const Canvas::IconConverterLayout layout(*node);
-                    if (layout.slotAt(localX, localY) < 0 && !layout.edit.contains(localX, localY) &&
-                        !layout.save.contains(localX, localY) && !layout.source.contains(localX, localY))
-                        openIconConverterModalForNode(node);
-                    return;
                 } else if (node->getKind() == Canvas::NodeKind::ComfyWorkflow) {
                     openComfyWorkflowModalForNode(node);
                     return;

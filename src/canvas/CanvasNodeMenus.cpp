@@ -117,7 +117,7 @@ void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2
         menu.addAction("🗑️ Delete Node (Del)", [this]() { deleteSelected(); });
 
         if (hitNode->getKind() == Canvas::NodeKind::IconConverter) {
-            menu.addAction("🖼️ Edit Icon Sizes (Double Click)",
+            menu.addAction("🖼️ Open Detailed Icon Editor",
                            [this, hitNode]() { openIconConverterModalForNode(hitNode); });
             menu.addAction("💾 Save .ico...", [this, hitNode]() { saveIconForNode(hitNode); });
         }

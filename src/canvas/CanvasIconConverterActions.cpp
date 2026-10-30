@@ -1,14 +1,27 @@
 #include "services/DataReaderPayload.h"
 #include "core/icon/IconConverterState.h"
+#include "IconConverterLayout.h"
 #include "../app/IconConverterModal.h"
 #include "CanvasWidgetSupport.h"
+#include <QImageReader>
 
 namespace UI {
+namespace {
+using State = Core::Icon::IconConverterState;
+const QString ImageFilter = "Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.ico);;All files (*.*)";
+}
+
 void CanvasWidget::refreshIconConverters() {
     for (const auto &[id, entity] : m_scene.getAllEntities()) {
         const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
         if (!node || node->getKind() != Canvas::NodeKind::IconConverter)
             continue;
+        // Nodes created by earlier builds were smaller than the two-panel layout needs.
+        const auto bounds = node->getBounds();
+        if (bounds.width < Canvas::IconConverterLayout::MinWidth || bounds.height < Canvas::IconConverterLayout::MinHeight)
+            m_scene.updateEntityBounds(id, Canvas::Rect{bounds.x, bounds.y,
+                                                        std::max(bounds.width, Canvas::IconConverterLayout::MinWidth),
+                                                        std::max(bounds.height, Canvas::IconConverterLayout::MinHeight)});
         QJsonArray paths;
         for (const auto &path : Services::DataReaderPayload::connected(m_scene, id).images)
             paths.append(QString::fromStdString(path));
@@ -41,12 +54,10 @@ void CanvasWidget::saveIconForNode(const std::shared_ptr<Canvas::NodeEntity> &no
     if (!node)
         return;
     refreshIconConverters();
-    if (!Core::Icon::IconConverterState::hasAnyImage(*node)) {
+    if (!State::hasAnyImage(*node)) {
         emit statusMessageChanged(tr("Icon Converter: add an image first"));
-        openIconConverterModalForNode(node);
         return;
     }
-    using State = Core::Icon::IconConverterState;
     QString suggested = State::lastPath(*node);
     if (suggested.isEmpty()) {
         const QString base = QFileInfo(State::sourcePath(*node)).completeBaseName();
@@ -65,5 +76,83 @@ void CanvasWidget::saveIconForNode(const std::shared_ptr<Canvas::NodeEntity> &no
     m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
     update();
     emit statusMessageChanged(tr("Icon saved: ") + path);
+}
+
+bool CanvasWidget::handleIconConverterMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX, float localY) {
+    refreshIconConverters();
+    const Canvas::IconConverterLayout layout(*node);
+    const auto sizes = Canvas::IconConverterLayout::displaySizes();
+    bool changed = true;
+    if (layout.plusButton.contains(localX, localY) || layout.minusButton.contains(localX, localY)) {
+        const int direction = layout.plusButton.contains(localX, localY) ? 1 : -1;
+        node->setProperty("icon_thumb", std::to_string(Canvas::IconConverterLayout::steppedThumb(
+                                            int(layout.cellSize), direction)));
+    } else if (layout.convertButton.contains(localX, localY)) {
+        QString error;
+        if (!State::convertFrom256(*node, &error)) {
+            emit statusMessageChanged(tr("Icon Converter: ") + error);
+            return true;
+        }
+        emit statusMessageChanged(tr("All smaller sizes are now generated from the 256 px image"));
+    } else if (layout.reset.contains(localX, localY)) {
+        State::clearAll(*node);
+        State::setLastPath(*node, {});
+    } else if (layout.saveIco.contains(localX, localY)) {
+        saveIconForNode(node);
+        return true;
+    } else if (layout.savePng.contains(localX, localY)) {
+        if (!State::hasAnyImage(*node)) {
+            emit statusMessageChanged(tr("Icon Converter: add an image first"));
+            return true;
+        }
+        const QString dir = QFileDialog::getExistingDirectory(this, tr("Export PNGs"));
+        if (dir.isEmpty())
+            return true;
+        QString error;
+        emit statusMessageChanged(State::exportPngs(*node, dir, &error) ? tr("PNG set saved: ") + dir
+                                                                         : tr("Icon Converter: ") + error);
+        return true;
+    } else if (const int cell = layout.cellAt(localX, localY); cell >= 0) {
+        const int size = sizes[cell];
+        if (!State::slotPath(*node, size).isEmpty() && layout.closeRect(cell).contains(localX, localY)) {
+            State::setSlotPath(*node, size, {});
+        } else {
+            const QString file = QFileDialog::getOpenFileName(this, QString("%1 x %1").arg(size),
+                                                              QFileInfo(State::slotPath(*node, size)).absolutePath(), ImageFilter);
+            if (file.isEmpty())
+                return true;
+            State::setSlotPath(*node, size, file);
+        }
+    } else
+        changed = false;
+    if (changed) {
+        node->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+    }
+    return true;
+}
+
+void CanvasWidget::dropIconConverterFiles(const std::shared_ptr<Canvas::NodeEntity> &node, const QStringList &files, QPointF local) {
+    const Canvas::IconConverterLayout layout(*node);
+    const auto sizes = Canvas::IconConverterLayout::displaySizes();
+    const int cell = layout.cellAt(float(local.x()), float(local.y()));
+    QString master;
+    for (int i = 0; i < files.size(); ++i) {
+        if (i == 0 && cell >= 0) {
+            State::setSlotPath(*node, sizes[cell], files[i]);  // dropped on a size: that size gets the picture
+            continue;
+        }
+        const QSize size = QImageReader(files[i]).size();
+        if (size.width() == size.height() && Core::Icon::Sizes.contains(size.width()))
+            State::setSlotPath(*node, size.width(), files[i]);  // exact-size file goes to its own size
+        else if (master.isEmpty())
+            master = files[i];
+    }
+    if (!master.isEmpty())
+        State::setSourcePath(*node, master);
+    node->markDirty();
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+    update();
 }
 }

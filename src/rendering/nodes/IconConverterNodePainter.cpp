@@ -1,8 +1,8 @@
 #include "app/Localization.h"
 #include "app/ThemePalette.h"
+#include "app/VectorIcons.h"
 #include "canvas/IconConverterLayout.h"
 #include "core/icon/IconConverterState.h"
-#include "services/PreviewImageCache.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
 #include <QFileInfo>
@@ -10,7 +10,9 @@
 
 namespace Rendering::Nodes {
 namespace {
-void drawChecker(QPainter& p, const QRectF& box) {
+using State = Core::Icon::IconConverterState;
+
+void drawChecker(QPainter& p, const QRectF& box, float cell = 6.0f) {
     p.save();
     QPainterPath clip;
     clip.addRoundedRect(box, 4.0, 4.0);
@@ -18,12 +20,52 @@ void drawChecker(QPainter& p, const QRectF& box) {
     p.fillRect(box, UI::Theme::color(20, 29, 45));
     p.setPen(Qt::NoPen);
     p.setBrush(UI::Theme::color(31, 43, 62));
-    const float cell = 6.0f;
     for (float y = box.top(); y < box.bottom(); y += cell)
         for (float x = box.left(); x < box.right(); x += cell)
             if ((int((x - box.left()) / cell) + int((y - box.top()) / cell)) % 2 == 0)
                 p.drawRect(QRectF(x, y, cell, cell));
     p.restore();
+}
+
+// Pixel-exact for upscaled small sizes, smooth when shrinking.
+void drawIcon(QPainter& p, const QImage& image, const QRectF& target) {
+    const QSizeF fit = QSizeF(image.size()).scaled(target.size(), Qt::KeepAspectRatio);
+    const QRectF rect(target.center().x() - fit.width() / 2, target.center().y() - fit.height() / 2, fit.width(), fit.height());
+    p.save();
+    p.setRenderHint(QPainter::SmoothPixmapTransform, fit.width() < image.width());
+    p.drawImage(rect, image);
+    p.restore();
+}
+
+void panel(QPainter& p, const QRectF& rect) {
+    p.setPen(QPen(UI::Theme::color(51, 65, 85, 140), 1.0));
+    p.setBrush(UI::Theme::color(15, 23, 42, 140));
+    p.drawRoundedRect(rect, 5.0, 5.0);
+}
+
+void headerStrip(QPainter& p, const QRectF& rect, const QString& title) {
+    p.setPen(Qt::NoPen);
+    p.setBrush(UI::Theme::color(30, 41, 59));
+    p.drawRoundedRect(rect, 4.0, 4.0);
+    p.setFont(makeNodeFont(8.0f, QFont::Bold));
+    p.setPen(UI::Theme::color(241, 245, 249));
+    p.drawText(rect.adjusted(8, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft, title);
+}
+
+void iconButton(QPainter& p, const QRectF& rect, UI::IconType icon) {
+    p.setPen(Qt::NoPen);
+    p.setBrush(UI::Theme::color(24, 36, 52));
+    p.drawRoundedRect(rect, 4.0, 4.0);
+    p.drawPixmap(rect.adjusted(3, 3, -3, -3).toRect(), UI::VectorIcons::getPixmap(icon, 14, UI::Theme::primary().name()));
+}
+
+void textButton(QPainter& p, const QRectF& rect, const QString& label, const QColor& fill, const QColor& text, bool bold) {
+    p.setPen(Qt::NoPen);
+    p.setBrush(fill);
+    p.drawRoundedRect(rect, 5.0, 5.0);
+    p.setFont(makeNodeFont(bold ? 8.5f : 8.0f, bold ? QFont::Bold : QFont::DemiBold));
+    p.setPen(text);
+    p.drawText(rect.adjusted(4, 0, -4, 0), Qt::AlignCenter, p.fontMetrics().elidedText(label, Qt::ElideRight, int(rect.width()) - 8));
 }
 }
 
@@ -31,89 +73,131 @@ void paintIconConverter(const NodePaintContext& context) {
     auto& p = context.painter;
     const auto& node = context.node;
     const Canvas::IconConverterLayout layout(node);
-    using State = Core::Icon::IconConverterState;
-    const auto& sizes = Core::Icon::Sizes;
+    const auto sizes = Canvas::IconConverterLayout::displaySizes();
+    const auto resolved = State::resolveCached(node);
+    const int dropHover = QString::fromStdString(node.getProperty("icon_drop_hover", "0")).toInt();
+    const bool hasImage = State::hasAnyImage(node);
 
-    // Source line
-    const QString source = State::sourcePath(node);
-    const QStringList connected = State::connected(node);
-    QString sourceText = UI::I18n::text("Source: none - drop an image or connect Image Input");
-    if (!source.isEmpty())
-        sourceText = UI::I18n::text("Source: ") + QFileInfo(source).fileName();
-    else if (!connected.isEmpty())
-        sourceText = UI::I18n::text("Source: ") + QString::number(connected.size()) + " " + UI::I18n::text("connected image(s)");
-    p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
-    p.setBrush(UI::Theme::color(15, 23, 42));
-    p.drawRoundedRect(layout.source, 4.0, 4.0);
-    p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
-    p.setPen(UI::Theme::color(56, 189, 248));
-    p.drawText(layout.source.adjusted(8, 0, -8, 0), Qt::AlignVCenter | Qt::AlignLeft,
-               p.fontMetrics().elidedText(sourceText, Qt::ElideMiddle, int(layout.source.width()) - 16));
+    // ---- Input Images ----
+    headerStrip(p, layout.leftHeader, UI::I18n::text("Input Images"));
+    textButton(p, layout.convertButton, UI::I18n::text("Convert from 256"), UI::Theme::color(2, 132, 199), Qt::white, false);
+    iconButton(p, layout.minusButton, UI::IconType::Minus);
+    iconButton(p, layout.plusButton, UI::IconType::Plus);
+    panel(p, layout.leftView);
 
-    // One cell per icon size: explicit images get an accent border, generated ones are dimmed.
-    QString fallbackPath = source;
-    if (fallbackPath.isEmpty() && !connected.isEmpty())
-        fallbackPath = connected.first();
     int customCount = 0;
-    for (int i = 0; i < sizes.size(); ++i) {
+    for (int i = 0; i < int(sizes.size()); ++i) {
         const int size = sizes[i];
         const QRectF cell = layout.cells[i];
-        const QString slotPath = State::slotPath(node, size);
-        const bool custom = !slotPath.isEmpty() && QFileInfo::exists(slotPath);
+        const QString path = State::slotPath(node, size);
+        const bool explicitImage = !path.isEmpty() && QFileInfo::exists(path);
+        const auto slot = resolved.value(size);
+        const bool custom = explicitImage || slot.custom;
         customCount += custom ? 1 : 0;
-        const QString shown = custom ? slotPath : fallbackPath;
-        const QRectF box(cell.left(), cell.top(), cell.width(), cell.width());
-        drawChecker(p, box);
-        if (!shown.isEmpty() && QFileInfo::exists(shown)) {
-            const QImage preview = Services::PreviewImageCache::instance().getOriginal(shown);
-            if (!preview.isNull()) {
-                p.save();
-                p.setOpacity(custom ? 1.0 : 0.45);
-                p.setRenderHint(QPainter::SmoothPixmapTransform, true);
-                const QSizeF fit = QSizeF(preview.size()).scaled(box.size() - QSizeF(6, 6), Qt::KeepAspectRatio);
-                p.drawImage(QRectF(box.center().x() - fit.width() / 2, box.center().y() - fit.height() / 2, fit.width(), fit.height()), preview);
-                p.restore();
-            }
+
+        drawChecker(p, cell);
+        if (!slot.image.isNull()) {
+            p.save();
+            p.setOpacity(custom ? 1.0 : 0.5);
+            drawIcon(p, slot.image, cell.adjusted(4, 4, -4, -4));
+            p.restore();
         } else {
-            p.setFont(makeNodeFont(11.0f, QFont::Bold));
-            p.setPen(UI::Theme::color(71, 85, 105));
-            p.drawText(box, Qt::AlignCenter, "+");
+            p.setFont(makeNodeFont(7.0f));
+            p.setPen(UI::Theme::color(100, 116, 139));
+            p.drawText(cell, Qt::AlignCenter, UI::I18n::text("Drop/Click"));
         }
-        p.setPen(QPen(custom ? UI::Theme::color(16, 185, 129) : UI::Theme::color(51, 65, 85), custom ? 1.6 : 1.0));
+        const bool hovered = dropHover == size;
         p.setBrush(Qt::NoBrush);
-        p.drawRoundedRect(box, 4.0, 4.0);
-        p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
-        p.setPen(custom ? UI::Theme::color(226, 232, 240) : UI::Theme::color(148, 163, 184));
-        p.drawText(QRectF(cell.left(), box.bottom() + 2.0, cell.width(), 16.0), Qt::AlignCenter, QString::number(size));
+        p.setPen(QPen(hovered ? UI::Theme::primary() : custom ? UI::Theme::color(56, 189, 248, 160) : UI::Theme::color(51, 65, 85, 140),
+                      hovered ? 2.0 : 1.0, custom || hovered ? Qt::SolidLine : Qt::DashLine));
+        p.drawRoundedRect(cell, 4.0, 4.0);
+
+        p.setFont(makeNodeFont(6.5f, QFont::Bold));
+        p.setPen(UI::Theme::color(241, 245, 249));
+        p.drawText(QRectF(cell.left() + 5, cell.bottom() - 15, cell.width() - 10, 12), Qt::AlignLeft | Qt::AlignVCenter,
+                   QString("%1 px").arg(size));
+        if (explicitImage) {
+            const QRectF close = layout.closeRect(i);
+            p.setPen(Qt::NoPen);
+            p.setBrush(UI::Theme::color(18, 29, 43));
+            p.drawRoundedRect(close, 3, 3);
+            p.drawPixmap(close.adjusted(3, 3, -3, -3).toRect(), UI::VectorIcons::getPixmap(UI::IconType::WinClose, 10, UI::Theme::primary().name()));
+        } else if (slot.image.isNull() == false) {
+            p.setFont(makeNodeFont(6.0f));
+            p.setPen(UI::Theme::color(148, 163, 184));
+            p.drawText(QRectF(cell.left() + 5, cell.bottom() - 26, cell.width() - 10, 11), Qt::AlignLeft | Qt::AlignVCenter,
+                       UI::I18n::text(custom ? "connected" : "auto"));
+        }
     }
 
-    // Status line
-    QString status;
-    if (!State::hasAnyImage(node))
-        status = UI::I18n::text("Add an image to build all sizes automatically.");
-    else
-        status = QString::number(customCount) + " " + UI::I18n::text("custom") + " / " +
-                 QString::number(sizes.size() - customCount) + " " + UI::I18n::text("auto-generated");
-    if (const QString last = State::lastPath(node); !last.isEmpty())
-        status += "  -  " + QFileInfo(last).fileName();
+    // ---- divider ----
+    p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
+    p.drawLine(QPointF(layout.dividerX, layout.leftHeader.top()), QPointF(layout.dividerX, layout.leftView.bottom()));
+
+    // ---- Output ----
+    headerStrip(p, layout.rightHeader, UI::I18n::text("Output"));
+    p.setFont(makeNodeFont(7.0f));
+    p.setPen(UI::Theme::color(148, 172, 196));
+    p.drawText(layout.rightHeader.adjusted(0, 0, -8, 0), Qt::AlignVCenter | Qt::AlignRight,
+               QString("%1 %2").arg(resolved.size()).arg(UI::I18n::text("sizes")));
+    panel(p, layout.rightView);
+    if (!hasImage) {
+        p.setFont(makeNodeFont(8.0f));
+        p.setPen(UI::Theme::color(100, 116, 139));
+        p.drawText(layout.rightView.adjusted(12, 0, -12, 0), Qt::AlignCenter | Qt::TextWordWrap,
+                   UI::I18n::text("Drop images on the sizes to build the icon"));
+    } else {
+        const float side = std::min(layout.rightView.width() - 16.0f, layout.rightView.height() * 0.56f);
+        const QRectF big(layout.rightView.center().x() - side / 2, layout.rightView.top() + 8.0f, side, side);
+        drawChecker(p, big, 8.0f);
+        const int largest = resolved.isEmpty() ? 0 : resolved.lastKey();
+        if (largest)
+            drawIcon(p, resolved.value(largest).image, big.adjusted(4, 4, -4, -4));
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
+        p.drawRoundedRect(big, 4.0, 4.0);
+
+        // 1:1 strip: how the smaller sizes really look in Explorer and the taskbar.
+        const int strip[] = {64, 48, 32, 24, 16};
+        float total = 0;
+        for (int s : strip) total += s + 12.0f;
+        float x = layout.rightView.center().x() - (total - 12.0f) / 2;
+        const float baseline = big.bottom() + 12.0f + 64.0f;
+        for (int s : strip) {
+            const QRectF box(x, baseline - s, s, s);
+            if (resolved.contains(s)) {
+                drawChecker(p, box, 4.0f);
+                p.save();
+                p.setRenderHint(QPainter::SmoothPixmapTransform, false);
+                p.drawImage(box, resolved.value(s).image);
+                p.restore();
+            }
+            p.setFont(makeNodeFont(6.0f));
+            p.setPen(UI::Theme::color(100, 116, 139));
+            p.drawText(QRectF(x - 6, baseline + 2, s + 12.0f, 11), Qt::AlignCenter, QString::number(s));
+            x += s + 12.0f;
+        }
+        const QString last = State::lastPath(node);
+        p.setFont(makeNodeFont(7.0f));
+        p.setPen(UI::Theme::color(148, 172, 196));
+        p.drawText(QRectF(layout.rightView.left() + 8, baseline + 16.0f, layout.rightView.width() - 16, 14), Qt::AlignCenter,
+                   p.fontMetrics().elidedText(last.isEmpty() ? UI::I18n::text("Not saved yet") : QFileInfo(last).fileName(),
+                                              Qt::ElideMiddle, int(layout.rightView.width()) - 16));
+    }
+
+    // ---- bottom bar ----
+    QString status = hasImage ? QString::number(customCount) + " " + UI::I18n::text("custom") + " / " +
+                                    QString::number(int(sizes.size()) - customCount) + " " + UI::I18n::text("auto-generated")
+                              : UI::I18n::text("Add an image to build all sizes automatically.");
+    if (const QString master = State::sourcePath(node); !master.isEmpty())
+        status += "  -  " + UI::I18n::text("master") + ": " + QFileInfo(master).fileName();
     p.setFont(makeNodeFont(7.5f));
     p.setPen(UI::Theme::color(100, 116, 139));
-    p.drawText(layout.status, Qt::AlignVCenter | Qt::AlignLeft | Qt::TextWordWrap, status);
-
-    // Buttons
-    p.setPen(QPen(UI::Theme::color(51, 65, 85), 1.0));
-    p.setBrush(UI::Theme::color(30, 41, 59));
-    p.drawRoundedRect(layout.edit, 5.0, 5.0);
-    p.setFont(makeNodeFont(8.0f, QFont::DemiBold));
-    p.setPen(UI::Theme::color(226, 232, 240));
-    p.drawText(layout.edit, Qt::AlignCenter, UI::I18n::text("Edit Sizes"));
-
-    const bool ready = State::hasAnyImage(node);
-    p.setPen(Qt::NoPen);
-    p.setBrush(ready ? UI::Theme::color(16, 185, 129) : UI::Theme::color(30, 41, 59));
-    p.drawRoundedRect(layout.save, 5.0, 5.0);
-    p.setFont(makeNodeFont(8.5f, QFont::Bold));
-    p.setPen(ready ? QColor(Qt::white) : UI::Theme::color(100, 116, 139));
-    p.drawText(layout.save, Qt::AlignCenter, UI::I18n::text("Save .ico"));
+    p.drawText(layout.status, Qt::AlignVCenter | Qt::AlignLeft,
+               p.fontMetrics().elidedText(status, Qt::ElideMiddle, int(layout.status.width())));
+    textButton(p, layout.reset, UI::I18n::text("Reset"), UI::Theme::color(30, 41, 59), UI::Theme::color(226, 232, 240), false);
+    textButton(p, layout.savePng, UI::I18n::text("Export PNGs"), UI::Theme::color(30, 41, 59), UI::Theme::color(226, 232, 240), false);
+    textButton(p, layout.saveIco, UI::I18n::text("Save .ico"), hasImage ? UI::Theme::color(16, 185, 129) : UI::Theme::color(30, 41, 59),
+               hasImage ? QColor(Qt::white) : UI::Theme::color(100, 116, 139), true);
 }
 }

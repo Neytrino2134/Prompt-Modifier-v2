@@ -28,6 +28,15 @@ struct IconConverterState {
     // Every size resolved from the explicit slots, exact-size connected images and the
     // best remaining image (smallest one that is large enough, else the largest).
     static QMap<int, Slot> resolve(const Canvas::NodeEntity& node);
+    // Same as resolve(), reused until a source file, slot or setting changes (the painter calls it often).
+    static QMap<int, Slot> resolveCached(const Canvas::NodeEntity& node);
+    // The loaded 256 px image (slot, exact connected image, else the master); empty if none.
+    static QString path256(const Canvas::NodeEntity& node);
+    // Drops every explicit image below 256 px and makes the 256 px image the master,
+    // so all smaller sizes are regenerated from it.
+    static bool convertFrom256(Canvas::NodeEntity& node, QString* error);
+    static void clearAll(Canvas::NodeEntity& node);
+    static bool exportPngs(const Canvas::NodeEntity& node, const QString& directory, QString* error);
     static bool exportIco(const Canvas::NodeEntity& node, const QString& path, QString* error);
 };
 }

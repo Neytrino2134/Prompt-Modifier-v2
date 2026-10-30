@@ -54,7 +54,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageViewerNode(EntityId id, floa
 }
 
 std::shared_ptr<NodeEntity> NodeFactory::createIconConverterNode(EntityId id, float x, float y) {
-    auto node = std::make_shared<NodeEntity>(id, NodeKind::IconConverter, "Icon Converter", Rect{x, y, 560.0f, 300.0f},
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::IconConverter, "Icon Converter", Rect{x, y, 640.0f, 540.0f},
                                              NodeEntity::getDefaultHeaderColor(NodeKind::IconConverter));
     node->setProperty("icon_sharpen", "1");
     node->setProperty("icon_connected", "[]");

@@ -175,11 +175,7 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
             return true;
         }
     } else if (hitNode->getKind() == Canvas::NodeKind::IconConverter) {
-        const Canvas::IconConverterLayout layout(*hitNode);
-        if (layout.save.contains(localX, localY))
-            saveIconForNode(hitNode);
-        else if (layout.edit.contains(localX, localY) || layout.slotAt(localX, localY) >= 0 || layout.source.contains(localX, localY))
-            openIconConverterModalForNode(hitNode);
+        handleIconConverterMousePress(hitNode, localX, localY);
         return true;
     } else if (hitNode->getKind() == Canvas::NodeKind::ComfyWorkflow) {
         float nw = hitNode->getBounds().width;

@@ -1,5 +1,8 @@
 #include "IconConverterState.h"
+#include <QDir>
 #include <QFileInfo>
+#include <QHash>
+#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <algorithm>
@@ -97,9 +100,77 @@ QMap<int, IconConverterState::Slot> IconConverterState::resolve(const Canvas::No
     return result;
 }
 
+QMap<int, IconConverterState::Slot> IconConverterState::resolveCached(const Canvas::NodeEntity& node) {
+    struct Entry {
+        QString key;
+        QMap<int, Slot> result;
+    };
+    static QHash<quint64, Entry> cache;
+    const auto stamp = [](const QString& path) {
+        return path.isEmpty() ? QString() : path + "|" + QString::number(QFileInfo(path).lastModified().toMSecsSinceEpoch());
+    };
+    QStringList parts{sharpen(node) ? "1" : "0", stamp(sourcePath(node))};
+    for (int size : Sizes)
+        parts << stamp(slotPath(node, size));
+    for (const auto& path : connected(node))
+        parts << stamp(path);
+    const QString key = parts.join('\n');
+    auto& entry = cache[quint64(node.getId())];
+    if (entry.key != key || (entry.result.isEmpty() && hasAnyImage(node))) {
+        entry.key = key;
+        entry.result = resolve(node);
+    }
+    return entry.result;
+}
+
+QString IconConverterState::path256(const Canvas::NodeEntity& node) {
+    if (const QString slot = slotPath(node, 256); !slot.isEmpty() && QFileInfo::exists(slot))
+        return slot;
+    for (const auto& path : connected(node)) {
+        const QSize size = QImageReader(path).size();
+        if (size.width() == 256 && size.height() == 256)
+            return path;
+    }
+    return sourcePath(node);
+}
+
+bool IconConverterState::convertFrom256(Canvas::NodeEntity& node, QString* error) {
+    const QString base = path256(node);
+    if (base.isEmpty() || !QFileInfo::exists(base)) {
+        if (error) *error = "Load a 256 x 256 image first";
+        return false;
+    }
+    for (int size : Sizes)
+        if (size < 256)
+            setSlotPath(node, size, {});
+    setSourcePath(node, base);
+    return true;
+}
+
+void IconConverterState::clearAll(Canvas::NodeEntity& node) {
+    for (int size : Sizes)
+        setSlotPath(node, size, {});
+    setSourcePath(node, {});
+}
+
+bool IconConverterState::exportPngs(const Canvas::NodeEntity& node, const QString& directory, QString* error) {
+    const auto resolved = resolveCached(node);
+    if (resolved.isEmpty()) {
+        if (error) *error = "Add at least one image first";
+        return false;
+    }
+    QDir().mkpath(directory);
+    for (auto it = resolved.cbegin(); it != resolved.cend(); ++it)
+        if (!it.value().image.save(QDir(directory).filePath(QString("icon_%1.png").arg(it.key())), "PNG")) {
+            if (error) *error = "Cannot write to " + directory;
+            return false;
+        }
+    return true;
+}
+
 bool IconConverterState::exportIco(const Canvas::NodeEntity& node, const QString& path, QString* error) {
     QMap<int, QImage> images;
-    const auto resolved = resolve(node);
+    const auto resolved = resolveCached(node);
     for (auto it = resolved.cbegin(); it != resolved.cend(); ++it)
         images.insert(it.key(), it.value().image);
     if (images.isEmpty()) {
