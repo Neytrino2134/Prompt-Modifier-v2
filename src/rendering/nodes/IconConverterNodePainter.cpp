@@ -95,16 +95,20 @@ void paintIconConverter(const NodePaintContext& context) {
         const bool custom = explicitImage || slot.custom;
         customCount += custom ? 1 : 0;
 
-        drawChecker(p, cell);
         if (!slot.image.isNull()) {
+            drawChecker(p, cell);
             p.save();
             p.setOpacity(custom ? 1.0 : 0.5);
             drawIcon(p, slot.image, cell.adjusted(4, 4, -4, -4));
             p.restore();
         } else {
-            p.setFont(makeNodeFont(7.0f));
-            p.setPen(UI::Theme::color(100, 116, 139));
-            p.drawText(cell, Qt::AlignCenter, UI::I18n::text("Drop/Click"));
+            // Empty frame: flat background with a plus, like an empty Image Input slot.
+            p.setPen(Qt::NoPen);
+            p.setBrush(UI::Theme::color(15, 23, 42));
+            p.drawRoundedRect(cell, 4.0, 4.0);
+            const float plus = float(std::min<qreal>(24.0, cell.width() * 0.3));
+            p.drawPixmap(QRectF(cell.center().x() - plus / 2, cell.center().y() - plus / 2, plus, plus).toRect(),
+                         UI::VectorIcons::getPixmap(UI::IconType::Plus, int(plus), UI::Theme::primary().name()));
         }
         const bool hovered = dropHover == size;
         p.setBrush(Qt::NoBrush);

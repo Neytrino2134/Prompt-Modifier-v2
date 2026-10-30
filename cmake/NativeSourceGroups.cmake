@@ -152,6 +152,8 @@ set(NODE_INSPECTOR_DIALOG_REFACTOR_SOURCES
 set(COMFY_WORKFLOW_MODAL_REFACTOR_SOURCES
     src/app/IconConverterModal.h
     src/app/IconConverterModal.cpp
+    src/app/IconPixelEditor.h
+    src/app/IconPixelEditor.cpp
     src/canvas/CanvasIconConverterActions.cpp
     src/canvas/IconConverterLayout.h
     src/app/ComfyWorkflowModal.cpp

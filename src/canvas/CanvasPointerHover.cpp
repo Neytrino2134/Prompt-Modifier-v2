@@ -8,6 +8,7 @@
 #include "ImageViewerLayout.h"
 #include "ImageInputPreviewGeometry.h"
 #include "DataReaderLayout.h"
+#include "IconConverterLayout.h"
 #include <QImageReader>
 #include "CanvasWidgetSupport.h"
 #include "rendering/NodeAppearance.h"
@@ -290,6 +291,13 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     // Its preview geometry owns the cursor below; do not assign transient shapes.
                 } else if (node->getKind() == Canvas::NodeKind::ImageViewer) {
                     setCursor(Canvas::NodeLayout::hitTestTextField(*node,{localX,localY})?Qt::IBeamCursor:Qt::PointingHandCursor);
+                } else if (node->getKind() == Canvas::NodeKind::IconConverter) {
+                    const Canvas::IconConverterLayout layout(*node);
+                    const bool control = layout.cellAt(localX, localY) >= 0 || layout.plusButton.contains(localX, localY) ||
+                                         layout.minusButton.contains(localX, localY) || layout.convertButton.contains(localX, localY) ||
+                                         layout.reset.contains(localX, localY) || layout.saveIco.contains(localX, localY) ||
+                                         layout.savePng.contains(localX, localY);
+                    setCursor(control ? Qt::PointingHandCursor : Qt::ArrowCursor);
                 } else {
                     setCursor(Qt::IBeamCursor);
                 }

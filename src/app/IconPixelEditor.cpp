@@ -1,0 +1,545 @@
+#include "IconPixelEditor.h"
+#include "DialogChrome.h"
+#include "Localization.h"
+#include "ThemePalette.h"
+#include "UiDesign.h"
+#include "VectorIcons.h"
+#include "core/icon/IconEncoder.h"
+#include <QButtonGroup>
+#include <QColorDialog>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QFileDialog>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QImageReader>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMimeData>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPushButton>
+#include <QShortcut>
+#include <QSlider>
+#include <QSpinBox>
+#include <QToolButton>
+#include <QResizeEvent>
+#include <QUrl>
+#include <QWheelEvent>
+#include <QVBoxLayout>
+#include <cmath>
+#include <functional>
+#include <vector>
+
+namespace UI {
+namespace {
+// Colours follow the active application theme.
+QColor tc(const char* hex) { return Theme::color(QColor(hex)); }
+
+enum class Tool { Hand, Zoom, Pencil, Picker, Eraser };
+
+QIcon toolIcon(Tool tool, const QColor& color) {
+    if (tool == Tool::Hand) return VectorIcons::get(IconType::Hand, 22, color.name(), "#ffffff", "#ffffff");
+    if (tool == Tool::Zoom) return VectorIcons::get(IconType::Search, 22, color.name(), "#ffffff", "#ffffff");
+    const auto draw = [&](const QColor& c) {
+        QPixmap pixmap(44, 44);
+        pixmap.setDevicePixelRatio(2.0);
+        pixmap.fill(Qt::transparent);
+        QPainter p(&pixmap);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(c, 1.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        if (tool == Tool::Pencil) {
+            QPolygonF body;
+            body << QPointF(15.5, 3.5) << QPointF(19, 7) << QPointF(8, 18) << QPointF(4, 19) << QPointF(5, 15);
+            p.drawPolygon(body);
+            p.drawLine(QPointF(13, 6), QPointF(17, 10));
+        } else if (tool == Tool::Picker) {
+            p.drawEllipse(QPointF(15.5, 6.5), 3.2, 3.2);
+            p.drawLine(QPointF(13.5, 8.5), QPointF(5.5, 16.5));
+            p.drawLine(QPointF(5.5, 16.5), QPointF(4, 19));
+            p.drawLine(QPointF(4, 19), QPointF(6.5, 17.5));
+            p.drawLine(QPointF(12, 4), QPointF(18, 10));
+        } else {
+            p.translate(11, 11);
+            p.rotate(-38);
+            p.drawRoundedRect(QRectF(-8, -4.5, 16, 9), 2, 2);
+            p.drawLine(QPointF(-1.5, -4.5), QPointF(-1.5, 4.5));
+            p.setBrush(c);
+            p.drawRect(QRectF(-8, -4.5, 6.5, 9));
+        }
+        return pixmap;
+    };
+    QIcon icon;
+    icon.addPixmap(draw(color), QIcon::Normal, QIcon::Off);
+    icon.addPixmap(draw(Qt::white), QIcon::Normal, QIcon::On);
+    return icon;
+}
+}
+
+class IconPixelCanvas final : public QWidget {
+public:
+    explicit IconPixelCanvas(int size, QWidget* parent) : QWidget(parent), m_size(size) {
+        setMouseTracking(true);
+        setFocusPolicy(Qt::StrongFocus);
+        setMinimumSize(320, 320);
+        m_image = QImage(size, size, QImage::Format_ARGB32);
+        m_image.fill(Qt::transparent);
+        setTool(Tool::Pencil);
+    }
+    std::function<void()> changed;
+    std::function<void(const QColor&)> picked;
+    QColor color{255, 255, 255, 255};
+    int brush = 1;
+
+    const QImage& image() const { return m_image; }
+    void setTool(Tool tool) {
+        m_tool = tool;
+        updateCursor();
+    }
+    void setImage(const QImage& image, bool recordUndo) {
+        if (recordUndo) pushUndo();
+        m_image = image.convertToFormat(QImage::Format_ARGB32);
+        update();
+        if (changed) changed();
+    }
+    bool undo() { return step(m_undo, m_redo); }
+    bool redo() { return step(m_redo, m_undo); }
+    void fit() {
+        m_zoom = std::max(1.0, std::floor(std::min(width() - 32, height() - 32) / double(m_size)));
+        m_offset = QPointF((width() - m_size * m_zoom) / 2, (height() - m_size * m_zoom) / 2);
+        update();
+    }
+protected:
+    void resizeEvent(QResizeEvent* event) override {
+        if (!m_placed) {
+            fit();
+            m_placed = true;
+        } else if (event->oldSize().isValid())
+            m_offset += QPointF(width() - event->oldSize().width(), height() - event->oldSize().height()) / 2;
+        QWidget::resizeEvent(event);
+    }
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.fillRect(rect(), tc("#080d16"));
+        const QRectF area(m_offset, QSizeF(m_size, m_size) * m_zoom);
+        // Checkerboard shows transparency; squares stay 8 screen pixels at any zoom.
+        p.save();
+        p.setClipRect(area.intersected(QRectF(rect())));
+        p.fillRect(area, tc("#1b2433"));
+        p.setPen(Qt::NoPen);
+        p.setBrush(tc("#273245"));
+        for (double y = area.top(); y < area.bottom(); y += 8)
+            for (double x = area.left(); x < area.right(); x += 8)
+                if ((int((x - area.left()) / 8) + int((y - area.top()) / 8)) % 2 == 0)
+                    p.drawRect(QRectF(x, y, 8, 8));
+        p.restore();
+        p.setRenderHint(QPainter::SmoothPixmapTransform, false);
+        p.drawImage(area, m_image);
+        if (m_zoom >= 8) {
+            p.setPen(QPen(QColor(255, 255, 255, 26), 1));
+            for (int i = 1; i < m_size; ++i) {
+                p.drawLine(QPointF(area.left() + i * m_zoom, area.top()), QPointF(area.left() + i * m_zoom, area.bottom()));
+                p.drawLine(QPointF(area.left(), area.top() + i * m_zoom), QPointF(area.right(), area.top() + i * m_zoom));
+            }
+        }
+        p.setPen(QPen(tc("#38bdf8"), 1));
+        p.setBrush(Qt::NoBrush);
+        p.drawRect(area.adjusted(-0.5, -0.5, 0.5, 0.5));
+        if ((m_tool == Tool::Pencil || m_tool == Tool::Eraser) && m_hover.x() >= 0) {
+            p.setPen(QPen(QColor(255, 255, 255, 200), 1));
+            p.drawRect(QRectF(area.left() + (m_hover.x() - brush / 2) * m_zoom, area.top() + (m_hover.y() - brush / 2) * m_zoom,
+                              brush * m_zoom, brush * m_zoom));
+        }
+    }
+    void mousePressEvent(QMouseEvent* e) override {
+        setFocus();
+        m_lastScreen = e->position();
+        if (e->button() == Qt::MiddleButton || (e->button() == Qt::LeftButton && m_tool == Tool::Hand)) {
+            m_panning = true;
+            setCursor(Qt::ClosedHandCursor);
+            return;
+        }
+        if (m_tool == Tool::Zoom) {
+            zoomAt(e->position(), e->button() == Qt::RightButton ? 0.5 : 2.0);
+            return;
+        }
+        if (e->button() != Qt::LeftButton && e->button() != Qt::RightButton) return;
+        const QPoint pixel = pixelAt(e->position());
+        if (m_tool == Tool::Picker) {
+            if (inside(pixel) && picked) picked(m_image.pixelColor(pixel));
+            return;
+        }
+        pushUndo();
+        m_stroking = true;
+        m_erase = m_tool == Tool::Eraser || e->button() == Qt::RightButton;
+        m_lastPixel = pixel;
+        paintPixel(pixel);
+        update();
+    }
+    void mouseMoveEvent(QMouseEvent* e) override {
+        const QPoint pixel = pixelAt(e->position());
+        const QPoint hover = inside(pixel) ? pixel : QPoint(-1, -1);
+        if (hover != m_hover) {
+            m_hover = hover;
+            update();
+        }
+        if (m_panning) {
+            m_offset += e->position() - m_lastScreen;
+            update();
+        } else if (m_stroking) {
+            drawLine(m_lastPixel, pixel);
+            m_lastPixel = pixel;
+            update();
+        } else if (m_tool == Tool::Picker && (e->buttons() & Qt::LeftButton) && inside(pixel) && picked)
+            picked(m_image.pixelColor(pixel));
+        m_lastScreen = e->position();
+    }
+    void mouseReleaseEvent(QMouseEvent*) override {
+        const bool wasStroking = m_stroking;
+        m_stroking = m_panning = false;
+        updateCursor();
+        if (wasStroking && changed) changed();
+    }
+    void leaveEvent(QEvent*) override {
+        m_hover = QPoint(-1, -1);
+        update();
+    }
+    void wheelEvent(QWheelEvent* e) override {
+        zoomAt(e->position(), std::pow(1.25, e->angleDelta().y() / 120.0));
+        e->accept();
+    }
+private:
+    QPoint pixelAt(QPointF position) const {
+        return QPoint(int(std::floor((position.x() - m_offset.x()) / m_zoom)), int(std::floor((position.y() - m_offset.y()) / m_zoom)));
+    }
+    bool inside(QPoint pixel) const { return pixel.x() >= 0 && pixel.y() >= 0 && pixel.x() < m_size && pixel.y() < m_size; }
+    void zoomAt(QPointF anchor, double factor) {
+        const double next = std::clamp(m_zoom * factor, 1.0, 64.0);
+        const QPointF source = (anchor - m_offset) / m_zoom;
+        m_zoom = next;
+        m_offset = anchor - source * m_zoom;
+        update();
+    }
+    void paintPixel(QPoint center) {
+        const int first = -(brush / 2);
+        for (int dy = 0; dy < brush; ++dy)
+            for (int dx = 0; dx < brush; ++dx) {
+                const QPoint pixel(center.x() + first + dx, center.y() + first + dy);
+                if (!inside(pixel)) continue;
+                m_image.setPixelColor(pixel, m_erase ? QColor(0, 0, 0, 0) : color);
+            }
+    }
+    void drawLine(QPoint from, QPoint to) {  // Bresenham: no gaps when the pointer moves fast
+        int x = from.x(), y = from.y();
+        const int dx = std::abs(to.x() - x), dy = -std::abs(to.y() - y);
+        const int sx = x < to.x() ? 1 : -1, sy = y < to.y() ? 1 : -1;
+        int error = dx + dy;
+        for (;;) {
+            paintPixel(QPoint(x, y));
+            if (x == to.x() && y == to.y()) break;
+            const int doubled = 2 * error;
+            if (doubled >= dy) { error += dy; x += sx; }
+            if (doubled <= dx) { error += dx; y += sy; }
+        }
+    }
+    void pushUndo() {
+        m_undo.push_back(m_image);
+        if (m_undo.size() > 60) m_undo.erase(m_undo.begin());
+        m_redo.clear();
+    }
+    bool step(std::vector<QImage>& from, std::vector<QImage>& to) {
+        if (from.empty()) return false;
+        to.push_back(m_image);
+        m_image = from.back();
+        from.pop_back();
+        update();
+        if (changed) changed();
+        return true;
+    }
+    void updateCursor() {
+        setCursor(m_tool == Tool::Hand ? Qt::OpenHandCursor : m_tool == Tool::Zoom ? Qt::PointingHandCursor : Qt::CrossCursor);
+    }
+    int m_size;
+    QImage m_image;
+    std::vector<QImage> m_undo, m_redo;
+    Tool m_tool = Tool::Pencil;
+    double m_zoom = 8;
+    QPointF m_offset, m_lastScreen;
+    QPoint m_hover{-1, -1}, m_lastPixel;
+    bool m_placed = false, m_panning = false, m_stroking = false, m_erase = false;
+
+    friend class IconPixelEditor;
+};
+
+IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* parent) : QDialog(parent), m_size(size) {
+    setWindowTitle(QString("%1  %2 x %2").arg(I18n::text("Icon Editor")).arg(size));
+    resize(920, 640);
+    setMinimumSize(780, 540);
+    setAcceptDrops(true);
+    auto* root = new QVBoxLayout(this);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
+    auto* body = new QWidget(this);
+    auto* row = new QHBoxLayout(body);
+    row->setContentsMargins(14, 12, 14, 12);
+    row->setSpacing(12);
+
+    const QString panelStyle = QString("QFrame#iconPanel{background:%1;border:1px solid %2;border-radius:10px;}")
+                                   .arg(tc("#0f1a2a").name(), tc("#263b52").name());
+    const QString toolStyle =
+        QString("QToolButton{background:%1;border:1px solid %2;border-radius:8px;}"
+                "QToolButton:hover{background:%3;}QToolButton:checked{background:%4;border-color:%5;}"
+                "QToolButton:disabled{opacity:.4;}")
+            .arg(tc("#101e30").name(), tc("#28374d").name(), tc("#172f46").name(), tc("#126391").name(), tc("#38bdf8").name());
+
+    // ---- tools ----
+    auto* tools = new QFrame(body);
+    tools->setObjectName("iconPanel");
+    tools->setStyleSheet(panelStyle + toolStyle);
+    auto* toolColumn = new QVBoxLayout(tools);
+    toolColumn->setContentsMargins(8, 8, 8, 8);
+    toolColumn->setSpacing(6);
+    m_canvas = new IconPixelCanvas(size, body);
+    auto* group = new QButtonGroup(tools);
+    group->setExclusive(true);
+    struct Entry { Tool tool; const char* tip; const char* key; };
+    for (const Entry& entry : {Entry{Tool::Hand, "Hand (H)", "H"}, Entry{Tool::Zoom, "Zoom (Z) - right click zooms out", "Z"},
+                               Entry{Tool::Pencil, "Pencil (P) - right click erases", "P"}, Entry{Tool::Picker, "Eyedropper (I)", "I"},
+                               Entry{Tool::Eraser, "Alpha eraser (E)", "E"}}) {
+        auto* button = new QToolButton(tools);
+        button->setCheckable(true);
+        button->setFixedSize(42, 42);
+        button->setIcon(toolIcon(entry.tool, tc("#b8d2f0")));
+        button->setIconSize(QSize(22, 22));
+        button->setToolTip(I18n::text(entry.tip));
+        button->setCursor(Qt::PointingHandCursor);
+        group->addButton(button);
+        toolColumn->addWidget(button);
+        const Tool tool = entry.tool;
+        connect(button, &QToolButton::clicked, this, [this, tool] { m_canvas->setTool(tool); });
+        new QShortcut(QKeySequence(entry.key), this, [button] { button->click(); });
+        if (tool == Tool::Pencil) button->setChecked(true);
+    }
+    toolColumn->addSpacing(6);
+    const auto actionButton = [&](IconType icon, const char* tip, std::function<void()> action) {
+        auto* button = new QToolButton(tools);
+        button->setFixedSize(42, 36);
+        button->setIcon(VectorIcons::get(icon, 20, tc("#b8d2f0").name(), "#ffffff", "#ffffff"));
+        button->setIconSize(QSize(20, 20));
+        button->setToolTip(I18n::text(tip));
+        button->setCursor(Qt::PointingHandCursor);
+        toolColumn->addWidget(button);
+        connect(button, &QToolButton::clicked, this, [action] { action(); });
+    };
+    actionButton(IconType::Undo, "Undo (Ctrl+Z)", [this] { m_canvas->undo(); });
+    actionButton(IconType::Redo, "Redo (Ctrl+Y)", [this] { m_canvas->redo(); });
+    actionButton(IconType::FullscreenBox, "Fit to window", [this] { m_canvas->fit(); });
+    new QShortcut(QKeySequence::Undo, this, [this] { m_canvas->undo(); });
+    new QShortcut(QKeySequence::Redo, this, [this] { m_canvas->redo(); });
+    toolColumn->addStretch(1);
+    row->addWidget(tools);
+
+    // ---- canvas ----
+    auto* canvasFrame = new QFrame(body);
+    canvasFrame->setObjectName("iconPanel");
+    canvasFrame->setStyleSheet(panelStyle);
+    auto* canvasLayout = new QVBoxLayout(canvasFrame);
+    canvasLayout->setContentsMargins(2, 2, 2, 2);
+    canvasLayout->addWidget(m_canvas);
+    row->addWidget(canvasFrame, 1);
+
+    // ---- colour, palette, load, preview ----
+    auto* side = new QFrame(body);
+    side->setObjectName("iconPanel");
+    side->setStyleSheet(panelStyle);
+    side->setFixedWidth(250);
+    auto* sideColumn = new QVBoxLayout(side);
+    sideColumn->setContentsMargins(12, 12, 12, 12);
+    sideColumn->setSpacing(8);
+
+    const auto caption = [&](const QString& text) {
+        auto* label = new QLabel(I18n::text(text), side);
+        label->setStyleSheet(QString("color:%1;font-weight:700;font-size:11px;").arg(tc("#7f93ad").name()));
+        return label;
+    };
+    sideColumn->addWidget(caption("COLOR"));
+    auto* colorRow = new QHBoxLayout;
+    m_swatch = new QPushButton(side);
+    m_swatch->setFixedSize(44, 32);
+    m_swatch->setCursor(Qt::PointingHandCursor);
+    m_swatch->setToolTip(I18n::text("Choose color"));
+    m_hex = new QLineEdit(side);
+    m_hex->setMaxLength(9);
+    colorRow->addWidget(m_swatch);
+    colorRow->addWidget(m_hex, 1);
+    sideColumn->addLayout(colorRow);
+    auto* alphaRow = new QHBoxLayout;
+    alphaRow->addWidget(new QLabel(I18n::text("Alpha"), side));
+    m_alpha = new QSlider(Qt::Horizontal, side);
+    m_alpha->setRange(0, 255);
+    m_alpha->setValue(255);
+    alphaRow->addWidget(m_alpha, 1);
+    sideColumn->addLayout(alphaRow);
+    auto* brushRow = new QHBoxLayout;
+    brushRow->addWidget(new QLabel(I18n::text("Brush size"), side));
+    auto* brush = new QSpinBox(side);
+    brush->setRange(1, std::max(1, size / 4));
+    brushRow->addStretch(1);
+    brushRow->addWidget(brush);
+    sideColumn->addLayout(brushRow);
+    connect(brush, qOverload<int>(&QSpinBox::valueChanged), this, [this](int value) { m_canvas->brush = value; });
+
+    sideColumn->addWidget(caption("PALETTE"));
+    auto* palette = new QGridLayout;
+    palette->setSpacing(4);
+    const char* colors[] = {"#000000", "#3f3f46", "#71717a", "#a1a1aa", "#d4d4d8", "#f4f4f5", "#ffffff", "#7f1d1d",
+                            "#dc2626", "#f97316", "#facc15", "#a3e635", "#22c55e", "#10b981", "#06b6d4", "#38bdf8",
+                            "#2563eb", "#4f46e5", "#7c3aed", "#c026d3", "#ec4899", "#fb7185", "#78350f", "#92400e",
+                            "#fcd9b6", "#f5b78e", "#0f766e", "#1e3a8a", "#581c87", "#831843", "#064e3b", "#1c1917"};
+    for (int i = 0; i < 32; ++i) {
+        auto* chip = new QPushButton(side);
+        chip->setFixedSize(24, 24);
+        chip->setCursor(Qt::PointingHandCursor);
+        chip->setStyleSheet(QString("QPushButton{background:%1;border:1px solid %2;border-radius:5px;padding:0;}"
+                                    "QPushButton:hover{border-color:%3;}")
+                                .arg(colors[i], tc("#28374d").name(), tc("#38bdf8").name()));
+        palette->addWidget(chip, i / 8, i % 8);
+        const QColor color(colors[i]);
+        connect(chip, &QPushButton::clicked, this, [this, color] { setColor(color); });
+    }
+    sideColumn->addLayout(palette);
+
+    auto* load = new QPushButton(I18n::text("Load image..."), side);
+    load->setCursor(Qt::PointingHandCursor);
+    load->setProperty("keepIcon", true);
+    load->setIcon(VectorIcons::get(IconType::Folder, 19, "#b8d2f0", "#ffffff", "#e3f4ff"));
+    load->setMinimumHeight(38);
+    sideColumn->addWidget(load);
+    auto* hint = new QLabel(I18n::text("or drop a picture on this window: it is converted to this size"), side);
+    hint->setWordWrap(true);
+    hint->setStyleSheet(QString("color:%1;font-size:11px;").arg(tc("#7f93ad").name()));
+    sideColumn->addWidget(hint);
+    m_status = new QLabel(side);
+    m_status->setWordWrap(true);
+    m_status->setStyleSheet(QString("color:%1;font-size:11px;").arg(tc("#f87171").name()));
+    sideColumn->addWidget(m_status);
+
+    sideColumn->addWidget(caption("PREVIEW"));
+    auto* previewRow = new QHBoxLayout;
+    for (QLabel** target : {&m_previewDark, &m_previewLight}) {
+        *target = new QLabel(side);
+        (*target)->setAlignment(Qt::AlignCenter);
+        (*target)->setFixedSize(std::max(40, size + 16), std::max(40, size + 16));
+        previewRow->addWidget(*target);
+    }
+    previewRow->addStretch(1);
+    sideColumn->addLayout(previewRow);
+    auto* finalLabel = new QLabel(QString("%1 x %1 px - %2").arg(size).arg(I18n::text("final size")), side);
+    finalLabel->setStyleSheet(QString("color:%1;font-size:11px;").arg(tc("#7f93ad").name()));
+    sideColumn->addWidget(finalLabel);
+    sideColumn->addStretch(1);
+    row->addWidget(side);
+
+    root->addWidget(body, 1);
+    auto* footer = new QHBoxLayout;
+    footer->setContentsMargins(14, 0, 14, 12);
+    auto* cancel = new QPushButton(I18n::text("Cancel"), this);
+    auto* apply = new QPushButton(I18n::text("Apply"), this);
+    footer->addStretch(1);
+    footer->addWidget(cancel);
+    footer->addWidget(apply);
+    root->addLayout(footer);
+    installDialogChrome(this, root);
+    Design::applyDialog(this);
+
+    connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
+    connect(apply, &QPushButton::clicked, this, &QDialog::accept);
+    connect(load, &QPushButton::clicked, this, [this] {
+        const QString file = QFileDialog::getOpenFileName(this, I18n::text("Load image..."), {},
+                                                          "Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.ico);;All files (*.*)");
+        if (!file.isEmpty()) loadFile(file);
+    });
+    connect(m_swatch, &QPushButton::clicked, this, [this] {
+        const QColor chosen = QColorDialog::getColor(m_color, this, I18n::text("Choose color"), QColorDialog::ShowAlphaChannel);
+        if (chosen.isValid()) setColor(chosen);
+    });
+    connect(m_hex, &QLineEdit::editingFinished, this, [this] {
+        const QColor typed(m_hex->text().trimmed());
+        if (typed.isValid()) setColor(QColor(typed.red(), typed.green(), typed.blue(), m_alpha->value()));
+        else setColor(m_color);
+    });
+    connect(m_alpha, &QSlider::valueChanged, this, [this](int value) {
+        QColor next = m_color;
+        next.setAlpha(value);
+        setColor(next);
+    });
+    m_canvas->picked = [this](const QColor& color) { setColor(color); };
+    m_canvas->changed = [this] { refreshPreview(); };
+    if (!initial.isNull()) m_canvas->setImage(initial.size() == QSize(size, size) ? initial : Core::Icon::renderSize(initial, size, true), false);
+    setColor(m_color);
+    refreshPreview();
+}
+
+QImage IconPixelEditor::result() const { return m_canvas->image(); }
+
+void IconPixelEditor::setColor(const QColor& color) {
+    m_color = color;
+    m_canvas->color = color;
+    QPixmap swatch(44, 32);
+    swatch.fill(tc("#1b2433"));
+    {
+        QPainter p(&swatch);
+        p.fillRect(swatch.rect(), color);
+        p.setPen(QPen(tc("#38bdf8"), 1));
+        p.drawRect(swatch.rect().adjusted(0, 0, -1, -1));
+    }
+    m_swatch->setIcon(QIcon(swatch));
+    m_swatch->setIconSize(swatch.size());
+    m_swatch->setStyleSheet("QPushButton{padding:0;border:0;background:transparent;}");
+    m_hex->setText(color.name(QColor::HexRgb));
+    m_alpha->blockSignals(true);
+    m_alpha->setValue(color.alpha());
+    m_alpha->blockSignals(false);
+}
+
+void IconPixelEditor::refreshPreview() {
+    const auto compose = [this](const QColor& background, QLabel* label) {
+        QPixmap pixmap(label->size());
+        pixmap.fill(background);
+        QPainter p(&pixmap);
+        p.drawImage((pixmap.width() - m_size) / 2, (pixmap.height() - m_size) / 2, m_canvas->image());
+        p.setPen(QPen(tc("#28374d"), 1));
+        p.drawRect(pixmap.rect().adjusted(0, 0, -1, -1));
+        label->setPixmap(pixmap);
+    };
+    compose(tc("#0b1220"), m_previewDark);
+    compose(QColor("#f1f5f9"), m_previewLight);
+}
+
+void IconPixelEditor::loadFile(const QString& path) {
+    QImageReader reader(path);
+    reader.setAutoTransform(true);
+    const QImage source = reader.read();
+    if (source.isNull()) {
+        m_status->setText(I18n::text("Cannot read this image"));
+        return;
+    }
+    m_status->clear();
+    m_canvas->setImage(Core::Icon::renderSize(source, m_size, true), true);
+}
+
+void IconPixelEditor::dragEnterEvent(QDragEnterEvent* event) {
+    if (event->mimeData()->hasUrls()) event->acceptProposedAction();
+}
+
+void IconPixelEditor::dropEvent(QDropEvent* event) {
+    for (const QUrl& url : event->mimeData()->urls())
+        if (url.isLocalFile() && QImageReader(url.toLocalFile()).canRead()) {
+            loadFile(url.toLocalFile());
+            event->acceptProposedAction();
+            return;
+        }
+}
+}

@@ -2,6 +2,9 @@
 #include "core/icon/IconConverterState.h"
 #include "IconConverterLayout.h"
 #include "../app/IconConverterModal.h"
+#include "../app/IconPixelEditor.h"
+#include "services/StoragePaths.h"
+#include <QDateTime>
 #include "CanvasWidgetSupport.h"
 #include <QImageReader>
 
@@ -117,10 +120,18 @@ bool CanvasWidget::handleIconConverterMousePress(const std::shared_ptr<Canvas::N
         if (!State::slotPath(*node, size).isEmpty() && layout.closeRect(cell).contains(localX, localY)) {
             State::setSlotPath(*node, size, {});
         } else {
-            const QString file = QFileDialog::getOpenFileName(this, QString("%1 x %1").arg(size),
-                                                              QFileInfo(State::slotPath(*node, size)).absolutePath(), ImageFilter);
-            if (file.isEmpty())
+            // The editor starts from what the size currently shows (own image or generated).
+            IconPixelEditor editor(size, State::resolveCached(*node).value(size).image, this);
+            if (editor.exec() != QDialog::Accepted)
                 return true;
+            const QString directory = QDir(Services::StoragePaths::directory(Services::StoragePaths::Category::Images)).filePath("IconConverter");
+            QDir().mkpath(directory);
+            const QString file = QDir(directory).filePath(
+                QString("icon_%1_%2.png").arg(size).arg(QDateTime::currentMSecsSinceEpoch()));
+            if (!editor.result().save(file, "PNG")) {
+                emit statusMessageChanged(tr("Icon Converter: cannot save to ") + directory);
+                return true;
+            }
             State::setSlotPath(*node, size, file);
         }
     } else

@@ -1993,3 +1993,16 @@ master	мастер
 Drop images on the sizes to build the icon	Перетащите изображения на размеры, чтобы собрать иконку
 Add an image to build all sizes automatically.	Добавьте изображение, чтобы все размеры собрались автоматически.
 Icon Converter	Конвертер иконок
+Icon Editor	Редактор иконки
+Zoom (Z) - right click zooms out	Масштаб (Z) - правый клик уменьшает
+Pencil (P) - right click erases	Карандаш (P) - правый клик стирает
+Alpha eraser (E)	Альфа-ластик (E)
+Undo (Ctrl+Z)	Отменить (Ctrl+Z)
+Redo (Ctrl+Y)	Вернуть (Ctrl+Y)
+Alpha	Прозрачность
+Brush size	Размер кисти
+Load image...	Загрузить изображение...
+or drop a picture on this window: it is converted to this size	или перетащите картинку в окно: она будет приведена к этому размеру
+Cannot read this image	Не удалось прочитать изображение
+final size	итоговый размер
+PALETTE	ПАЛИТРА
