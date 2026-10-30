@@ -81,6 +81,7 @@ int main(int argc,char* argv[]) {
     app.setOrganizationName("PromptModifier2");
     app.setApplicationName("PromptModifierImageViewer");
     app.setApplicationDisplayName("PromptModifier Image Viewer");
+    app.setWindowIcon(QIcon(":/icons/ImageViewer.ico"));  // taskbar button; the exe resource covers Explorer
     UI::I18n::Controller::instance().load();
     // Large photos and scans exceed Qt's default 256 MB decode guard.
     QImageReader::setAllocationLimit(2048);
