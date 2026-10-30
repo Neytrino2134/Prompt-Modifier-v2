@@ -36,6 +36,11 @@
 #include <QStyledItemDelegate>
 #include <tuple>
 #include "LoadingSpinner.h"
+#ifdef _WIN32
+#include <windows.h>
+#include <shlobj.h>
+#include <propsys.h>
+#endif
 namespace UI {
 namespace {
 // Paints the action buttons of every row so the list needs no per-row widgets.
@@ -81,7 +86,7 @@ QIcon thumbnailInBox(const QPixmap& thumb,const QSize& box){
 }
 }
 ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr),m_history(history) {
-    setObjectName("ClipboardHub");setWindowTitle("Clipboard HUB • Alt + Shift + V");setWindowFlags(Qt::Window|Qt::FramelessWindowHint|Qt::WindowMinMaxButtonsHint);setAttribute(Qt::WA_QuitOnClose,false);setModal(false);qApp->installEventFilter(this);setMouseTracking(true);resize(1000,720);setMinimumSize(720,480);
+    setObjectName("ClipboardHub");setWindowTitle("Clipboard HUB • Alt + Shift + V");setWindowIcon(QIcon(":/icons/clipboard-hub.ico"));setWindowFlags(Qt::Window|Qt::FramelessWindowHint|Qt::WindowMinMaxButtonsHint);setAttribute(Qt::WA_QuitOnClose,false);setModal(false);qApp->installEventFilter(this);setMouseTracking(true);resize(1000,720);setMinimumSize(720,480);
     auto* root=new QVBoxLayout(this);root->setContentsMargins(1,1,1,1);auto* titleBar=new DialogTitleBar(this);root->addWidget(titleBar);
     m_compactToggle=new QPushButton(titleBar);m_compactToggle->setObjectName("clipboardCompactToggle");m_compactToggle->setProperty("designIconOnly",true);m_compactToggle->setCheckable(true);
     static_cast<QHBoxLayout*>(titleBar->layout())->insertWidget(2,m_compactToggle);
@@ -230,6 +235,18 @@ bool ClipboardHub::eventFilter(QObject* watched,QEvent* event){
 }
 void ClipboardHub::showEvent(QShowEvent* event){
     QDialog::showEvent(event);WindowPin::apply(this,isAlwaysOnTop());
+#ifdef _WIN32
+    // Own AppUserModelID: the hub gets a separate taskbar button with its own icon instead of grouping under the main app.
+    using StoreForWindow=HRESULT(WINAPI*)(HWND,REFIID,void**);
+    const auto storeForWindow=StoreForWindow(GetProcAddress(GetModuleHandleW(L"shell32.dll"),"SHGetPropertyStoreForWindow"));
+    IPropertyStore* store=nullptr;
+    if(storeForWindow&&SUCCEEDED(storeForWindow(HWND(winId()),__uuidof(IPropertyStore),reinterpret_cast<void**>(&store)))&&store) {
+        static wchar_t appId[]=L"PromptModifier.ClipboardHub";
+        const PROPERTYKEY key{{0x9F4C2855,0x9F79,0x4B39,{0xA8,0xD0,0xE1,0xD4,0x2D,0xE1,0xD5,0xF3}},5};
+        PROPVARIANT value{};value.vt=VT_LPWSTR;value.pwszVal=appId;
+        store->SetValue(key,value);store->Commit();store->Release();
+    }
+#endif
     if(m_loaded){refresh();refreshPrompts();return;}
     // First open: the window frame paints with a spinner, the history list fills on the next frames.
     m_loading->setGeometry(m_list->rect());m_loading->show();m_loading->raise();

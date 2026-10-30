@@ -22,6 +22,7 @@
 <qresource prefix="/icons">
     <file alias="checkbox-check.svg">resources/checkbox-check.svg</file>
     <file alias="icon.ico">resources/icon.ico</file>
+    <file alias="clipboard-hub.ico">resources/ClipBoardHub.ico</file>
     <file alias="icon.png">resources/icon.png</file>
     <file alias="tray-icon.png">resources/tray-icon.png</file>
     <file alias="tray-icon-16.png">resources/tray-icon-16.png</file>
