@@ -231,6 +231,14 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 }
             }
 
+            if (node->getKind() == Canvas::NodeKind::IconConverter) {
+                const int control = node->isCollapsed() ? -1 : Canvas::IconConverterLayout(*node).hoverAt(localX, localY);
+                if (node->getHoveredEditorControl() != control) {
+                    node->setHoveredEditorControl(control);
+                    requestFrame();
+                }
+            }
+
             if (node->getKind() == Canvas::NodeKind::DataReader) {
                 const int control =
                     (node->isCollapsed() || Canvas::NodePresentation::simple()) ? -1 : Canvas::DataReaderLayout(*node).hit({localX, localY});

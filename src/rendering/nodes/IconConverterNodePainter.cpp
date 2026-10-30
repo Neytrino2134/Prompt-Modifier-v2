@@ -52,16 +52,16 @@ void headerStrip(QPainter& p, const QRectF& rect, const QString& title) {
     p.drawText(rect.adjusted(8, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft, title);
 }
 
-void iconButton(QPainter& p, const QRectF& rect, UI::IconType icon) {
+void iconButton(QPainter& p, const QRectF& rect, UI::IconType icon, bool hover) {
     p.setPen(Qt::NoPen);
-    p.setBrush(UI::Theme::color(24, 36, 52));
+    p.setBrush(hover ? UI::Theme::color(29, 77, 101) : UI::Theme::color(24, 36, 52));
     p.drawRoundedRect(rect, 4.0, 4.0);
     p.drawPixmap(rect.adjusted(3, 3, -3, -3).toRect(), UI::VectorIcons::getPixmap(icon, 14, UI::Theme::primary().name()));
 }
 
-void textButton(QPainter& p, const QRectF& rect, const QString& label, const QColor& fill, const QColor& text, bool bold) {
+void textButton(QPainter& p, const QRectF& rect, const QString& label, const QColor& fill, const QColor& text, bool bold, bool hover) {
     p.setPen(Qt::NoPen);
-    p.setBrush(fill);
+    p.setBrush(hover ? fill.lighter(130) : fill);
     p.drawRoundedRect(rect, 5.0, 5.0);
     p.setFont(makeNodeFont(bold ? 8.5f : 8.0f, bold ? QFont::Bold : QFont::DemiBold));
     p.setPen(text);
@@ -77,12 +77,13 @@ void paintIconConverter(const NodePaintContext& context) {
     const auto resolved = State::resolveCached(node);
     const int dropHover = QString::fromStdString(node.getProperty("icon_drop_hover", "0")).toInt();
     const bool hasImage = State::hasAnyImage(node);
+    const int hovered = node.getHoveredEditorControl();
 
     // ---- Input Images ----
     headerStrip(p, layout.leftHeader, UI::I18n::text("Input Images"));
-    textButton(p, layout.convertButton, UI::I18n::text("Convert from 256"), UI::Theme::color(2, 132, 199), Qt::white, false);
-    iconButton(p, layout.minusButton, UI::IconType::Minus);
-    iconButton(p, layout.plusButton, UI::IconType::Plus);
+    textButton(p, layout.convertButton, UI::I18n::text("Convert from 256"), UI::Theme::color(2, 132, 199), Qt::white, false, hovered == Canvas::IconConverterLayout::Convert);
+    iconButton(p, layout.minusButton, UI::IconType::Minus, hovered == Canvas::IconConverterLayout::Minus);
+    iconButton(p, layout.plusButton, UI::IconType::Plus, hovered == Canvas::IconConverterLayout::Plus);
     panel(p, layout.leftView);
 
     int customCount = 0;
@@ -110,10 +111,15 @@ void paintIconConverter(const NodePaintContext& context) {
             p.drawPixmap(QRectF(cell.center().x() - plus / 2, cell.center().y() - plus / 2, plus, plus).toRect(),
                          UI::VectorIcons::getPixmap(UI::IconType::Plus, int(plus), UI::Theme::primary().name()));
         }
-        const bool hovered = dropHover == size;
+        const bool cellHover = dropHover == size || hovered == 100 + i;
+        if (hovered == 100 + i) {  // pointer over the frame: lift its background
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(255, 255, 255, 22));
+            p.drawRoundedRect(cell, 4.0, 4.0);
+        }
         p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(hovered ? UI::Theme::primary() : custom ? UI::Theme::color(56, 189, 248, 160) : UI::Theme::color(51, 65, 85, 140),
-                      hovered ? 2.0 : 1.0, custom || hovered ? Qt::SolidLine : Qt::DashLine));
+        p.setPen(QPen(cellHover ? UI::Theme::primary() : custom ? UI::Theme::color(56, 189, 248, 160) : UI::Theme::color(51, 65, 85, 140),
+                      cellHover ? 2.0 : 1.0, custom || cellHover ? Qt::SolidLine : Qt::DashLine));
         p.drawRoundedRect(cell, 4.0, 4.0);
 
         p.setFont(makeNodeFont(6.5f, QFont::Bold));
@@ -199,9 +205,9 @@ void paintIconConverter(const NodePaintContext& context) {
     p.setPen(UI::Theme::color(100, 116, 139));
     p.drawText(layout.status, Qt::AlignVCenter | Qt::AlignLeft,
                p.fontMetrics().elidedText(status, Qt::ElideMiddle, int(layout.status.width())));
-    textButton(p, layout.reset, UI::I18n::text("Reset"), UI::Theme::color(30, 41, 59), UI::Theme::color(226, 232, 240), false);
-    textButton(p, layout.savePng, UI::I18n::text("Export PNGs"), UI::Theme::color(30, 41, 59), UI::Theme::color(226, 232, 240), false);
+    textButton(p, layout.reset, UI::I18n::text("Reset"), UI::Theme::color(30, 41, 59), UI::Theme::color(226, 232, 240), false, hovered == Canvas::IconConverterLayout::Reset);
+    textButton(p, layout.savePng, UI::I18n::text("Export PNGs"), UI::Theme::color(30, 41, 59), UI::Theme::color(226, 232, 240), false, hovered == Canvas::IconConverterLayout::SavePng);
     textButton(p, layout.saveIco, UI::I18n::text("Save .ico"), hasImage ? UI::Theme::color(16, 185, 129) : UI::Theme::color(30, 41, 59),
-               hasImage ? QColor(Qt::white) : UI::Theme::color(100, 116, 139), true);
+               hasImage ? QColor(Qt::white) : UI::Theme::color(100, 116, 139), true, hovered == Canvas::IconConverterLayout::SaveIco);
 }
 }

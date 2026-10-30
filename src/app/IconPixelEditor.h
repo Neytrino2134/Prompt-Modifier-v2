@@ -26,8 +26,7 @@ private:
     void setColor(const QColor& color);
     int m_size;
     IconPixelCanvas* m_canvas = nullptr;
-    QLabel* m_previewDark = nullptr;
-    QLabel* m_previewLight = nullptr;
+    QLabel* m_preview = nullptr;
     QLabel* m_status = nullptr;
     QPushButton* m_swatch = nullptr;
     QLineEdit* m_hex = nullptr;

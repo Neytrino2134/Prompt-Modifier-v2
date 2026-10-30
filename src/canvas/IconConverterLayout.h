@@ -69,6 +69,16 @@ struct IconConverterLayout {
             if (cells[i].contains(x, y)) return i;
         return -1;
     }
+    // Hover ids: 100 + cell index, otherwise one id per button; -1 over free space.
+    enum Control { Plus = 1, Minus, Convert, Reset, SavePng, SaveIco };
+    int hoverAt(float x, float y) const {
+        if (const int cell = cellAt(x, y); cell >= 0) return 100 + cell;
+        const std::pair<const QRectF*, int> buttons[] = {{&plusButton, Plus}, {&minusButton, Minus}, {&convertButton, Convert},
+                                                         {&reset, Reset}, {&savePng, SavePng}, {&saveIco, SaveIco}};
+        for (const auto& [rect, id] : buttons)
+            if (rect->contains(x, y)) return id;
+        return -1;
+    }
     QRectF closeRect(int index) const {
         const QRectF& c = cells[index];
         return QRectF(c.right() - 19, c.top() + 3, 16, 16);

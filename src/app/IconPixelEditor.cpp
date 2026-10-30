@@ -275,8 +275,8 @@ private:
 
 IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* parent) : QDialog(parent), m_size(size) {
     setWindowTitle(QString("%1  %2 x %2").arg(I18n::text("Icon Editor")).arg(size));
-    resize(920, 640);
-    setMinimumSize(780, 540);
+    resize(980, 780);
+    setMinimumSize(880, 720);
     setAcceptDrops(true);
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
@@ -314,6 +314,7 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
         button->setIcon(toolIcon(entry.tool, tc("#b8d2f0")));
         button->setIconSize(QSize(22, 22));
         button->setToolTip(I18n::text(entry.tip));
+        button->setProperty("tooltipPlacement", "Top");
         button->setCursor(Qt::PointingHandCursor);
         group->addButton(button);
         toolColumn->addWidget(button);
@@ -329,6 +330,7 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
         button->setIcon(VectorIcons::get(icon, 20, tc("#b8d2f0").name(), "#ffffff", "#ffffff"));
         button->setIconSize(QSize(20, 20));
         button->setToolTip(I18n::text(tip));
+        button->setProperty("tooltipPlacement", "Top");
         button->setCursor(Qt::PointingHandCursor);
         toolColumn->addWidget(button);
         connect(button, &QToolButton::clicked, this, [action] { action(); });
@@ -354,7 +356,7 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
     auto* side = new QFrame(body);
     side->setObjectName("iconPanel");
     side->setStyleSheet(panelStyle);
-    side->setFixedWidth(250);
+    side->setFixedWidth(292);
     auto* sideColumn = new QVBoxLayout(side);
     sideColumn->setContentsMargins(12, 12, 12, 12);
     sideColumn->setSpacing(8);
@@ -427,15 +429,11 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
     sideColumn->addWidget(m_status);
 
     sideColumn->addWidget(caption("PREVIEW"));
-    auto* previewRow = new QHBoxLayout;
-    for (QLabel** target : {&m_previewDark, &m_previewLight}) {
-        *target = new QLabel(side);
-        (*target)->setAlignment(Qt::AlignCenter);
-        (*target)->setFixedSize(std::max(40, size + 16), std::max(40, size + 16));
-        previewRow->addWidget(*target);
-    }
-    previewRow->addStretch(1);
-    sideColumn->addLayout(previewRow);
+    // 256 x 256 box: the largest icon fits exactly, every other size shows at 100 %.
+    m_preview = new QLabel(side);
+    m_preview->setAlignment(Qt::AlignCenter);
+    m_preview->setFixedSize(256, 256);
+    sideColumn->addWidget(m_preview, 0, Qt::AlignHCenter);
     auto* finalLabel = new QLabel(QString("%1 x %1 px - %2").arg(size).arg(I18n::text("final size")), side);
     finalLabel->setStyleSheet(QString("color:%1;font-size:11px;").arg(tc("#7f93ad").name()));
     sideColumn->addWidget(finalLabel);
@@ -505,17 +503,20 @@ void IconPixelEditor::setColor(const QColor& color) {
 }
 
 void IconPixelEditor::refreshPreview() {
-    const auto compose = [this](const QColor& background, QLabel* label) {
-        QPixmap pixmap(label->size());
-        pixmap.fill(background);
-        QPainter p(&pixmap);
-        p.drawImage((pixmap.width() - m_size) / 2, (pixmap.height() - m_size) / 2, m_canvas->image());
-        p.setPen(QPen(tc("#28374d"), 1));
-        p.drawRect(pixmap.rect().adjusted(0, 0, -1, -1));
-        label->setPixmap(pixmap);
-    };
-    compose(tc("#0b1220"), m_previewDark);
-    compose(QColor("#f1f5f9"), m_previewLight);
+    QPixmap pixmap(m_preview->size());
+    pixmap.fill(tc("#1b2433"));
+    QPainter p(&pixmap);
+    p.setPen(Qt::NoPen);
+    p.setBrush(tc("#273245"));
+    for (int y = 0; y < pixmap.height(); y += 8)
+        for (int x = 0; x < pixmap.width(); x += 8)
+            if (((x + y) / 8) % 2 == 0)
+                p.drawRect(x, y, 8, 8);
+    p.drawImage((pixmap.width() - m_size) / 2, (pixmap.height() - m_size) / 2, m_canvas->image());
+    p.setPen(QPen(tc("#28374d"), 1));
+    p.setBrush(Qt::NoBrush);
+    p.drawRect(pixmap.rect().adjusted(0, 0, -1, -1));
+    m_preview->setPixmap(pixmap);
 }
 
 void IconPixelEditor::loadFile(const QString& path) {

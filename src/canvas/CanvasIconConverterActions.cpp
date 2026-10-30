@@ -121,18 +121,8 @@ bool CanvasWidget::handleIconConverterMousePress(const std::shared_ptr<Canvas::N
             State::setSlotPath(*node, size, {});
         } else {
             // The editor starts from what the size currently shows (own image or generated).
-            IconPixelEditor editor(size, State::resolveCached(*node).value(size).image, this);
-            if (editor.exec() != QDialog::Accepted)
-                return true;
-            const QString directory = QDir(Services::StoragePaths::directory(Services::StoragePaths::Category::Images)).filePath("IconConverter");
-            QDir().mkpath(directory);
-            const QString file = QDir(directory).filePath(
-                QString("icon_%1_%2.png").arg(size).arg(QDateTime::currentMSecsSinceEpoch()));
-            if (!editor.result().save(file, "PNG")) {
-                emit statusMessageChanged(tr("Icon Converter: cannot save to ") + directory);
-                return true;
-            }
-            State::setSlotPath(*node, size, file);
+            openIconPixelEditor(node, size);
+            return true;
         }
     } else
         changed = false;
@@ -142,6 +132,37 @@ bool CanvasWidget::handleIconConverterMousePress(const std::shared_ptr<Canvas::N
         update();
     }
     return true;
+}
+
+void CanvasWidget::openIconPixelEditor(const std::shared_ptr<Canvas::NodeEntity> &node, int size) {
+    // Modeless: the canvas and the main window stay usable while the editor is open.
+    const QString name = QString("iconPixelEditor_%1_%2").arg(node->getId()).arg(size);
+    if (auto *open = findChild<QDialog *>(name)) {
+        open->show();
+        open->raise();
+        open->activateWindow();
+        return;
+    }
+    auto *editor = new IconPixelEditor(size, State::resolveCached(*node).value(size).image, this);
+    editor->setObjectName(name);
+    editor->setAttribute(Qt::WA_DeleteOnClose);
+    editor->setWindowModality(Qt::NonModal);
+    connect(editor, &QDialog::accepted, this, [this, node, size, editor]() {
+        const QString directory = QDir(Services::StoragePaths::directory(Services::StoragePaths::Category::Images)).filePath("IconConverter");
+        QDir().mkpath(directory);
+        const QString file = QDir(directory).filePath(QString("icon_%1_%2.png").arg(size).arg(QDateTime::currentMSecsSinceEpoch()));
+        if (!editor->result().save(file, "PNG")) {
+            emit statusMessageChanged(tr("Icon Converter: cannot save to ") + directory);
+            return;
+        }
+        State::setSlotPath(*node, size, file);
+        node->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+    });
+    editor->show();
+    editor->raise();
+    editor->activateWindow();
 }
 
 void CanvasWidget::dropIconConverterFiles(const std::shared_ptr<Canvas::NodeEntity> &node, const QStringList &files, QPointF local) {
