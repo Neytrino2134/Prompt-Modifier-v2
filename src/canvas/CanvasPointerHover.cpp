@@ -21,7 +21,9 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             m_camera.worldToScreen(worldX, worldY, static_cast<float>(width()), static_cast<float>(height()));
         return mapToGlobal(QPoint(qRound(screen.x), qRound(screen.y)));
     };
-    if (window() && !window()->isMaximized() && !window()->isFullScreen()) {
+    // The main window's resize band does not apply to a detached node's own window.
+    const bool inNodeWindow = m_hostScopeId && hostWindowFor(m_hostScopeId);
+    if (window() && !inNodeWindow && !window()->isMaximized() && !window()->isFullScreen()) {
         QPoint winLocal = window()->mapFromGlobal(event->globalPosition().toPoint());
         const int border = 10;
         if (winLocal.x() <= border || winLocal.x() >= window()->width() - border || winLocal.y() <= border ||
@@ -259,7 +261,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             } else if (!node->isHeaderHidden() && localY <= hdrH) {
                 const Canvas::NodeHeaderLayout headerLayout(nw);
                 const int button = headerLayout.hit(localX, localY);
-                if (button >= 0) {
+                if (button >= 0 && !(button == 1 && node->isInWindow())) {
                     hitHeaderNodeId = node->getId();
                     hitHeaderBtn = button;
                     setCursor(Qt::PointingHandCursor);
@@ -608,10 +610,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                                            "Remove node from canvas");
             break;
         case 1:
-            if (node->isInWindow())
-                StyledTooltip::showTooltip("Return to Canvas", gp, TooltipPlacement::AboveCursor, "Click",
-                                           "Close the mini-app window and return the node to the canvas");
-            else
+            if (!node->isInWindow()) // hidden in the mini-app window
                 StyledTooltip::showTooltip("Detach into separate mini-app window", gp, TooltipPlacement::AboveCursor,
                                            "Popout", "Open the node in its own window; a ghost keeps its ports");
             break;

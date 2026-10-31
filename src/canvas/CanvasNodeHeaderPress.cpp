@@ -99,10 +99,8 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
                     emit statusMessageChanged("Node closed");
                     return true;
                 }
-                case 1: { // Detach into a mini-app window ↗ (returns it when already detached)
-                    if (hitNode->isInWindow())
-                        returnNodeToCanvas(hitNode);
-                    else
+                case 1: { // Detach into a mini-app window ↗ (hidden in the window itself)
+                    if (!hitNode->isInWindow())
                         detachNodeToWindow(hitNode);
                     return true;
                 }

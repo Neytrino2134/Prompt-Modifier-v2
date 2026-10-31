@@ -1,5 +1,6 @@
 #include "NodeHostWindow.h"
 #include "CanvasWidget.h"
+#include "NodeVisualGeometry.h"
 #include <QCloseEvent>
 #include <QIcon>
 #include <QMouseEvent>
@@ -69,7 +70,18 @@ bool NodeHostWindow::event(QEvent *event) {
         event->accept(); // Typing in the node must not trigger application shortcuts.
         return true;
     case QEvent::Resize:
-    case QEvent::Show:
+    case QEvent::Show: {
+        // Clip the window to the node card's rounded outline so no square corners show.
+        const qreal scale = devicePixelRatioF();
+        const int inset = qRound(Canvas::NodeVisualGeometry::frameInset * scale);
+        const int diameter = qRound(2 * Canvas::NodeVisualGeometry::frameRadius * scale);
+        const int w = qRound(width() * scale), h = qRound(height() * scale);
+        SetWindowRgn(reinterpret_cast<HWND>(winId()),
+                     CreateRoundRectRgn(inset, inset, w - inset + 1, h - inset + 1, diameter, diameter), TRUE);
+        if (m_canvas)
+            m_canvas->update();
+        break;
+    }
     case QEvent::Expose:
     case QEvent::UpdateRequest:
     case QEvent::Paint:
