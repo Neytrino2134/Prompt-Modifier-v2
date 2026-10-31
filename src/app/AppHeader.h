@@ -17,6 +17,8 @@
 
 #include "TabsBar.h"
 
+#include <QDateTime>
+
 namespace UI {
 
 class AppHeader : public QWidget {
@@ -35,6 +37,8 @@ public:
     void setCanvasMessage(const QString& message);
     void setCanvasInfo(const QString& text, const QString& toolTip);
     void setAutoSaveCountdown(int seconds);
+    // "Saved: N min ago" in the status row; call after every successful save.
+    void markSaved();
     void setTaskQueueStats(int running, int queued, int completed, int failed, const QString& activeSnippet = "");
     void setBatchStats(int activeJobs, int totalItems, int readyDownloads);
     void startExecutionTimer();
@@ -86,6 +90,7 @@ signals:
     void debugConsoleRequested();
 
 protected:
+    void resizeEvent(QResizeEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -103,6 +108,9 @@ private:
     void createRow1Titlebar();
     void createRow2StatusLine();
     void createRow3Toolbar();
+    void updateSavedLabel();
+    // Status pills in the toolbar row vanish (least important first) instead of covering the tabs.
+    void updateStatusPillVisibility();
 
     // State
     bool m_isBatchMode{false};
@@ -117,6 +125,8 @@ private:
     QTimer m_timerRefresh;
     QTimer m_toastTimer;
     bool m_isTimerRunning{false};
+    QDateTime m_lastSaved;
+    QTimer m_savedRefresh;
 
     // Layouts
     QVBoxLayout* m_mainLayout{nullptr};

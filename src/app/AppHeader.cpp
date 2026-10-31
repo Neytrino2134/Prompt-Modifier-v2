@@ -58,6 +58,9 @@ AppHeader::AppHeader(QWidget *parent) : QWidget(parent) {
             label->setFixedHeight(size);
             label->setStyleSheet(Design::badge(label==m_canvasMessageLabel?"#38bdf8":"#a6bdd7")+QString("padding:0 8px;border-radius:%1px;font-size:%2px;").arg(HeaderAppearance::radius()).arg(size==18?10:12));
         }
+        for(auto* label:{m_timerDisplayLabel,m_fpsDisplayLabel}) {label->setAlignment(Qt::AlignCenter);label->ensurePolished();}
+        m_fpsDisplayLabel->setFixedWidth(m_fpsDisplayLabel->fontMetrics().horizontalAdvance("999 FPS")+28);
+        m_timerDisplayLabel->setFixedWidth(m_timerDisplayLabel->fontMetrics().horizontalAdvance("999.99s")+28);
         for(auto* label:{m_realtimePulseDot,m_batchPulseDot}) {
             label->setFixedSize(HeaderAppearance::iconSize(),HeaderAppearance::iconSize());
             label->setPixmap(VectorIcons::getPixmap(label==m_realtimePulseDot?IconType::GenerationBolt:IconType::Cube3D,HeaderAppearance::iconSize(),"#ffce6f"));
@@ -65,9 +68,12 @@ AppHeader::AppHeader(QWidget *parent) : QWidget(parent) {
         for(auto* label:m_row1Widget->findChildren<QLabel*>())if(!label->pixmap().isNull()) {
             label->setFixedSize(size,size);label->setPixmap(QPixmap(":/icons/icon.png").scaled(size,size,Qt::KeepAspectRatio,Qt::SmoothTransformation));
         }
-        updateGeometry();updateTitleFont();
+        updateGeometry();updateTitleFont();updateStatusPillVisibility();
     });
 
+    m_savedRefresh.setInterval(30000);
+    connect(&m_savedRefresh, &QTimer::timeout, this, &AppHeader::updateSavedLabel);
+    m_savedRefresh.start();
     connect(&m_timerRefresh, &QTimer::timeout, this, &AppHeader::updateTimerDisplay);
     m_timerRefresh.setInterval(50); // 20 FPS timer update
 

@@ -457,8 +457,16 @@ void AppHeader::createRow2StatusLine() {
         "12px; font-size: 11px; font-weight: 600;");
     layout->addWidget(m_toastNotificationLabel);
 
-    // Auto-Save Indicator
-    m_autoSaveLabel = new QLabel("Saved", m_row2Widget);
+    // Entities and zoom, then the save indicator.
+    m_canvasInfoLabel = new QLabel(m_row2Widget);
+    m_canvasInfoLabel->setProperty("i18nKeepText", true);  // already localized; the translation pass would flicker it
+    m_canvasInfoLabel->setStyleSheet(Design::badge());
+    m_canvasInfoLabel->setFixedHeight(40);
+    layout->addWidget(m_canvasInfoLabel);
+
+    // Auto-Save Indicator: "Saved: N min ago" (see AppHeader::markSaved)
+    m_autoSaveLabel = new QLabel(I18n::text("Not saved yet"), m_row2Widget);
+    m_autoSaveLabel->setProperty("i18nKeepText", true);
     layout->addWidget(m_autoSaveLabel);
 
     m_autoSaveLabel->setStyleSheet(Design::badge("#00dbc4"));
@@ -569,12 +577,9 @@ void AppHeader::createRow3Toolbar() {
 
     // Canvas status (moved here from the canvas corner): message, then entities and zoom.
     m_canvasMessageLabel = new QLabel(I18n::text("Ready"), m_row3Widget);
-    m_canvasInfoLabel = new QLabel(m_row3Widget);
-    for (auto* label : {m_canvasMessageLabel, m_canvasInfoLabel})
-        label->setProperty("i18nKeepText", true);  // text is already localized; the translation pass would flicker it
+    m_canvasMessageLabel->setProperty("i18nKeepText", true);  // text is already localized; the translation pass would flicker it
     m_canvasMessageLabel->setFixedWidth(190);
     layout->addWidget(m_canvasMessageLabel);
-    layout->addWidget(m_canvasInfoLabel);
 
     // Telemetry: System Status
     m_systemStatusLabel = new QLabel("System: Ready", m_row3Widget);
@@ -604,12 +609,15 @@ void AppHeader::createRow3Toolbar() {
     }
     Design::role(m_clearCanvasBtn,"danger");Design::whiteIconOnHover(m_clearCanvasBtn,IconType::TrashCan);
     m_canvasMessageLabel->setStyleSheet(Design::badge("#38bdf8"));
-    m_canvasInfoLabel->setStyleSheet(Design::badge());
-    for(auto* label:{m_canvasMessageLabel,m_canvasInfoLabel})label->setFixedHeight(40);
+    m_canvasMessageLabel->setFixedHeight(40);
     m_systemStatusLabel->setStyleSheet(Design::badge("#00dbc4"));
     m_timerDisplayLabel->setStyleSheet(Design::badge());
     m_fpsDisplayLabel->setStyleSheet(Design::badge("#00d2ff"));
     for(auto* label:{m_systemStatusLabel,m_timerDisplayLabel,m_fpsDisplayLabel})label->setFixedHeight(40);
+    // Fixed widths: changing FPS / timer values never move the neighbouring pills.
+    for(auto* label:{m_timerDisplayLabel,m_fpsDisplayLabel})label->setAlignment(Qt::AlignCenter);
+    m_fpsDisplayLabel->setFixedWidth(m_fpsDisplayLabel->fontMetrics().horizontalAdvance("999 FPS")+36);
+    m_timerDisplayLabel->setFixedWidth(m_timerDisplayLabel->fontMetrics().horizontalAdvance("999.99s")+36);
     m_mainLayout->addWidget(m_row3Widget);
 }
 

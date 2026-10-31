@@ -30,6 +30,53 @@ void AppHeader::setSystemStatus(const QString &status, bool isProcessing) {
         return;
     m_systemStatusLabel->setText("System: " + status);
     m_systemStatusLabel->setStyleSheet(Design::badge(isProcessing?"#38bdf8":"#00dbc4"));
+    updateStatusPillVisibility();
+}
+
+void AppHeader::markSaved() {
+    m_lastSaved = QDateTime::currentDateTime();
+    updateSavedLabel();
+}
+
+void AppHeader::updateSavedLabel() {
+    if (!m_autoSaveLabel)
+        return;
+    if (!m_lastSaved.isValid()) {
+        m_autoSaveLabel->setText(I18n::text("Not saved yet"));
+        return;
+    }
+    const qint64 minutes = m_lastSaved.secsTo(QDateTime::currentDateTime()) / 60;
+    m_autoSaveLabel->setText(minutes < 1    ? I18n::text("Saved: just now")
+                             : minutes < 60 ? I18n::text("Saved: %1 min ago").arg(minutes)
+                                            : I18n::text("Saved: %1 h ago").arg(minutes / 60));
+    m_autoSaveLabel->setToolTip(m_lastSaved.toString("dd.MM.yyyy HH:mm:ss"));
+}
+
+void AppHeader::resizeEvent(QResizeEvent *event) {
+    QWidget::resizeEvent(event);
+    updateStatusPillVisibility();
+}
+
+void AppHeader::updateStatusPillVisibility() {
+    if (!m_row3Widget || !m_redoBtn || !m_debugConsoleBtn)
+        return;
+    const int left = m_redoBtn->geometry().right();
+    if (left <= 0)
+        return;  // not laid out yet
+    const int spacing = m_row3Widget->layout() ? m_row3Widget->layout()->spacing() : 8;
+    constexpr int tabsMinimum = 260, margins = 24, afterUndo = 10;
+    int available = m_row3Widget->width() - left - afterUndo - tabsMinimum - margins - m_debugConsoleBtn->width() - spacing * 2;
+    // Most important first: FPS stays longest, the canvas message goes first.
+    QWidget *const order[] = {m_fpsDisplayLabel, m_timerDisplayLabel, m_systemStatusLabel, m_canvasMessageLabel};
+    for (QWidget *pill : order) {
+        if (!pill)
+            continue;
+        const int need = pill->sizeHint().width() + spacing;
+        const bool show = need <= available;
+        available = show ? available - need : -1;  // once one does not fit, the rest go too
+        if (pill->isVisibleTo(m_row3Widget) != show)
+            pill->setVisible(show);
+    }
 }
 
 void AppHeader::setCanvasMessage(const QString &message) {

@@ -87,6 +87,8 @@ bool MainWindow::saveSession() {
         return false;
     }
     m_sessionError.clear();
+    if (m_appHeader)
+        m_appHeader->markSaved();
     return true;
 }
 
