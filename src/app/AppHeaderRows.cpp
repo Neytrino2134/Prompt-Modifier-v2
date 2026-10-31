@@ -567,6 +567,15 @@ void AppHeader::createRow3Toolbar() {
 
     layout->addStretch();
 
+    // Canvas status (moved here from the canvas corner): message, then entities and zoom.
+    m_canvasMessageLabel = new QLabel(I18n::text("Ready"), m_row3Widget);
+    m_canvasInfoLabel = new QLabel(m_row3Widget);
+    for (auto* label : {m_canvasMessageLabel, m_canvasInfoLabel})
+        label->setProperty("i18nKeepText", true);  // text is already localized; the translation pass would flicker it
+    m_canvasMessageLabel->setFixedWidth(190);
+    layout->addWidget(m_canvasMessageLabel);
+    layout->addWidget(m_canvasInfoLabel);
+
     // Telemetry: System Status
     m_systemStatusLabel = new QLabel("System: Ready", m_row3Widget);
     layout->addWidget(m_systemStatusLabel);
@@ -594,6 +603,9 @@ void AppHeader::createRow3Toolbar() {
         button->setIconSize(QSize(24,24));button->setCursor(Qt::PointingHandCursor);
     }
     Design::role(m_clearCanvasBtn,"danger");Design::whiteIconOnHover(m_clearCanvasBtn,IconType::TrashCan);
+    m_canvasMessageLabel->setStyleSheet(Design::badge("#38bdf8"));
+    m_canvasInfoLabel->setStyleSheet(Design::badge());
+    for(auto* label:{m_canvasMessageLabel,m_canvasInfoLabel})label->setFixedHeight(40);
     m_systemStatusLabel->setStyleSheet(Design::badge("#00dbc4"));
     m_timerDisplayLabel->setStyleSheet(Design::badge());
     m_fpsDisplayLabel->setStyleSheet(Design::badge("#00d2ff"));

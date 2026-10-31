@@ -67,7 +67,7 @@ void MainWindow::onClearCanvas() {
                               QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes) {
         m_canvasWidget->getScene().clear();
         m_canvasWidget->getCommandHistory().clear();
-        m_statusLabel->setText("Canvas cleared.");
+        setStatusMessage("Canvas cleared.");
         updateStatusInfo();
     }
 }

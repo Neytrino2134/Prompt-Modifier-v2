@@ -210,14 +210,6 @@ void MainWindow::repositionOverlayPanels() {
         m_bottomMediaDock->raise();
     }
 
-    // 8. Canvas Status HUD (Floating Bottom Right Badge inside Canvas)
-    if (m_canvasStatusHud) {
-        m_canvasStatusHud->adjustSize();
-        placeStatusHud();
-        m_canvasStatusHud->show();
-        m_canvasStatusHud->lower();
-    }
-
     for (auto *panel : {m_historyPanel, m_taskPanel})
         if (panel) {
             const int panelWidth = qMin(400, qMax(320, winW - 32));

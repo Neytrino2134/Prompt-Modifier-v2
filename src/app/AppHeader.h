@@ -31,6 +31,9 @@ public:
     void setHistoryAvailability(bool canUndo, bool canRedo);
     void setFps(int fps);
     void setSystemStatus(const QString& status, bool isProcessing = false);
+    // Canvas message ("Tool: Cutter", ...) and the entity / zoom summary shown in the second row.
+    void setCanvasMessage(const QString& message);
+    void setCanvasInfo(const QString& text, const QString& toolTip);
     void setAutoSaveCountdown(int seconds);
     void setTaskQueueStats(int running, int queued, int completed, int failed, const QString& activeSnippet = "");
     void setBatchStats(int activeJobs, int totalItems, int readyDownloads);
@@ -165,6 +168,8 @@ private:
     TabsBar* m_tabsBar{nullptr};
     QLabel* m_toastNotificationLabel{nullptr};
     QLabel* m_systemStatusLabel{nullptr};
+    QLabel* m_canvasMessageLabel{nullptr};
+    QLabel* m_canvasInfoLabel{nullptr};
     QLabel* m_timerDisplayLabel{nullptr};
     QLabel* m_fpsDisplayLabel{nullptr};
     QPushButton* m_debugConsoleBtn{nullptr};

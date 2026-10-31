@@ -189,57 +189,15 @@ void MainWindow::applyDarkTheme() {
 
 void MainWindow::updateStatusInfo() {
     PM_CPU_SCOPE("MainWindow::updateStatusInfo");
-    if (!m_canvasWidget)
+    if (!m_canvasWidget || !m_appHeader)
         return;
-    size_t total = m_canvasWidget->getScene().getTotalEntityCount();
-    size_t selected = m_canvasWidget->getScene().getSelectedCount();
-
-    bool textChanged = false;
-    if (m_entityCountLabel) {
-        const QString entities = UI::I18n::text("Entities");
-        const QString text = selected > 0 ? QString("%1: %2 (%3 %4)").arg(entities).arg(total).arg(selected).arg(UI::I18n::text("selected"))
-                                          : QString("%1: %2").arg(entities).arg(total);
-        if (m_entityCountLabel->text() != text) {
-            m_entityCountLabel->setText(text);
-            textChanged = true;
-        }
-    }
-    if (m_zoomLabel) {
-        const QString text = QString("%1: %2%").arg(UI::I18n::text("Zoom")).arg(qRound(m_canvasWidget->getCamera().getZoom() * 100.0f));
-        if (m_zoomLabel->text() != text) {
-            m_zoomLabel->setText(text);
-            textChanged = true;
-        }
-    }
-
-    if (m_canvasStatusHud) {
-        if (textChanged || m_canvasStatusHud->size() != m_canvasStatusHud->sizeHint())
-            m_canvasStatusHud->adjustSize();
-        placeStatusHud();
-    }
+    const size_t total = m_canvasWidget->getScene().getTotalEntityCount();
+    const size_t selected = m_canvasWidget->getScene().getSelectedCount();
+    const QString entities = UI::I18n::text("Entities");
+    const QString zoom = QString("%1: %2%").arg(UI::I18n::text("Zoom")).arg(qRound(m_canvasWidget->getCamera().getZoom() * 100.0f));
+    const QString count = selected > 0 ? QString("%1: %2 (%3)").arg(entities).arg(total).arg(selected)
+                                       : QString("%1: %2").arg(entities).arg(total);
+    const QString tip = QString("%1: %2, %3: %4").arg(entities).arg(total).arg(UI::I18n::text("selected")).arg(selected);
+    m_appHeader->setCanvasInfo(count + " • " + zoom, tip);
 }
-
-// Bottom-right corner of the canvas. It slides out to the right edge when collapsed and
-// lifts above the node dock when the two would overlap; the dock stays on top of it.
-void MainWindow::placeStatusHud() {
-    if (!m_canvasStatusHud || !m_canvasWidget)
-        return;
-    const int canvasW = m_canvasWidget->width(), canvasH = m_canvasWidget->height();
-    const int hudW = m_canvasStatusHud->width(), hudH = m_canvasStatusHud->height();
-    const int margin = 16;
-    int x = canvasW - hudW - margin;
-    int y = canvasH - hudH - margin;
-    if (m_bottomNodeDock)
-        for (QWidget *dock : {m_bottomNodeDock->getTopPillWidget(), m_bottomNodeDock->getMainDockWidget()})
-            if (dock && dock->isVisible() && QRect(x, y, hudW, hudH).intersects(dock->geometry().adjusted(0, -4, 0, 0)))
-                y = std::min(y, dock->y() - hudH - 8);
-    y = std::max(margin, y);
-    const double slide = m_canvasStatusHud->property("slide").toDouble();
-    const int collapsedX = canvasW - 30;  // only the chevron tab stays visible
-    x = int(x + (collapsedX - x) * slide);
-    const QPoint target(x, y);
-    if (m_canvasStatusHud->pos() != target)
-        m_canvasStatusHud->move(target);
-}
-
 } // namespace App

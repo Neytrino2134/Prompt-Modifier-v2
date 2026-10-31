@@ -88,7 +88,7 @@ class MainWindow : public QMainWindow {
     void onOpenApiKeySettings();
     void onShowHelp();
     void updateStatusInfo();
-    void placeStatusHud();
+    void setStatusMessage(const QString& message);
 
     void onExportCanvasImage();
     void onAutosaveTick();
@@ -180,10 +180,6 @@ class MainWindow : public QMainWindow {
     UI::BottomMediaDock *m_bottomMediaDock{nullptr};
     UI::DebugConsolePanel *m_debugConsolePanel{nullptr};
 
-    QWidget *m_canvasStatusHud{nullptr};
-    QLabel *m_statusLabel{nullptr};
-    QLabel *m_zoomLabel{nullptr};
-    QLabel *m_entityCountLabel{nullptr};
 
     std::unique_ptr<TrayManager> m_trayManager;
 };

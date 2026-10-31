@@ -54,9 +54,9 @@ AppHeader::AppHeader(QWidget *parent) : QWidget(parent) {
             version->setStyleSheet(QString("background:#182232;color:#9ca3af;border:1px solid #28374d;border-radius:%1px;padding:0 10px;font-size:%2px;font-family:'Consolas',monospace;").arg(HeaderAppearance::radius()).arg(size==18?10:11));
         }
         if(m_tabsBar)m_tabsBar->setFixedHeight(size);
-        for(auto* label:{m_systemStatusLabel,m_timerDisplayLabel,m_fpsDisplayLabel,m_autoSaveLabel}) {
+        for(auto* label:{m_systemStatusLabel,m_timerDisplayLabel,m_fpsDisplayLabel,m_autoSaveLabel,m_canvasMessageLabel,m_canvasInfoLabel}) {
             label->setFixedHeight(size);
-            label->setStyleSheet(Design::badge()+QString("padding:0 8px;border-radius:%1px;font-size:%2px;").arg(HeaderAppearance::radius()).arg(size==18?10:12));
+            label->setStyleSheet(Design::badge(label==m_canvasMessageLabel?"#38bdf8":"#a6bdd7")+QString("padding:0 8px;border-radius:%1px;font-size:%2px;").arg(HeaderAppearance::radius()).arg(size==18?10:12));
         }
         for(auto* label:{m_realtimePulseDot,m_batchPulseDot}) {
             label->setFixedSize(HeaderAppearance::iconSize(),HeaderAppearance::iconSize());

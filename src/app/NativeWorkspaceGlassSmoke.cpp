@@ -162,7 +162,7 @@ bool MainWindow::verifyNativeGlass(QString *error) {
     settleFrames(600);
     for (QWidget *surface : {static_cast<QWidget *>(m_appHeader), static_cast<QWidget *>(m_leftToolsPanel),
                              static_cast<QWidget *>(m_viewControlsBar), m_bottomNodeDock->getMainDockWidget(),
-                             m_bottomNodeDock->getTopPillWidget(), m_canvasStatusHud}) {
+                             m_bottomNodeDock->getTopPillWidget()}) {
         auto *panel = dynamic_cast<UI::ToolPanelSurface *>(surface);
         auto *glass = panel ? ([surface] {
             for (auto *child : surface->children())

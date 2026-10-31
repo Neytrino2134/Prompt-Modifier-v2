@@ -2,6 +2,7 @@
 #include "services/NotificationEvents.h"
 #include "AppHeader.h"
 #include "VectorIcons.h"
+#include "Localization.h"
 #include "Application.h"
 #include <QMenu>
 #include <QAction>
@@ -29,6 +30,26 @@ void AppHeader::setSystemStatus(const QString &status, bool isProcessing) {
         return;
     m_systemStatusLabel->setText("System: " + status);
     m_systemStatusLabel->setStyleSheet(Design::badge(isProcessing?"#38bdf8":"#00dbc4"));
+}
+
+void AppHeader::setCanvasMessage(const QString &message) {
+    if (!m_canvasMessageLabel)
+        return;
+    // Fixed-width pill: long messages are cut short, the tooltip keeps the full text.
+    const int available = m_canvasMessageLabel->width() - 28;
+    m_canvasMessageLabel->setText(m_canvasMessageLabel->fontMetrics().elidedText(I18n::text(message), Qt::ElideRight, available));
+    m_canvasMessageLabel->setToolTip(message);
+}
+
+void AppHeader::setCanvasInfo(const QString &text, const QString &toolTip) {
+    if (!m_canvasInfoLabel)
+        return;
+    if (m_canvasInfoLabel->minimumWidth() == 0) {  // wide enough for the largest values, so the pill never resizes
+        const QString widest = I18n::text("Entities") + ": 9999 (999) • " + I18n::text("Zoom") + ": 1000%";
+        m_canvasInfoLabel->setMinimumWidth(m_canvasInfoLabel->fontMetrics().horizontalAdvance(widest) + 28);
+    }
+    m_canvasInfoLabel->setText(text);
+    m_canvasInfoLabel->setToolTip(toolTip);
 }
 
 void AppHeader::setAutoSaveCountdown(int seconds) {
