@@ -16,40 +16,8 @@ bool CanvasWidget::updateNodeResizeCropGesture(QMouseEvent *event, const Canvas:
         auto ent = m_scene.getEntity(m_resizingNodeId);
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
         if (node) {
-            float minW = (node->getKind() == Canvas::NodeKind::TextInput)
-                             ? 380.0f
-                             : ((node->getKind() == Canvas::NodeKind::ImageOutput) ? 480.0f : 220.0f);
-            float minH = (node->getKind() == Canvas::NodeKind::TextInput)
-                             ? 240.0f
-                             : ((node->getKind() == Canvas::NodeKind::ImageOutput)
-                                    ? 720.0f
-                                    : (node->getHeaderHeight() + 70.0f));
-            if (node->getKind() == Canvas::NodeKind::ImageEditor) {
-                minW = 1260.0f;
-                minH = 960.0f;
-            }
-            if (node->getKind() == Canvas::NodeKind::ImageOutput) {
-                minW = 640.0f;
-                minH = 960.0f;
-            }
-            if (node->getKind() == Canvas::NodeKind::TextInput) {
-                minW = 640.0f;
-                minH = 480.0f;
-            }
-            if (node->getKind() == Canvas::NodeKind::ImageViewer) {
-                minW = 640.0f;
-                minH = 520.0f;
-            }
-            if (node->getKind() == Canvas::NodeKind::MediaViewer) {
-                minW = 640.0f;
-                minH = 730.0f;
-            }
-            if (node->getKind() == Canvas::NodeKind::ImageInput) {
-                minW = 640.0f;
-                minH = 960.0f;
-            }
-            if(node->getKind()==Canvas::NodeKind::DataReader) {minW=360.f;minH=420.f;}
-            if(node->getKind()==Canvas::NodeKind::IconConverter) {minW=640.f;minH=540.f;}
+            const auto minimum = node->minimumSize();
+            const float minW = minimum.x, minH = minimum.y;
             float newW = std::max(minW, m_resizeInitialBounds.width + dx);
             float newH = std::max(minH, m_resizeInitialBounds.height + dy);
 

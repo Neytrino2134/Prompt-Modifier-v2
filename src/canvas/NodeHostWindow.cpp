@@ -84,10 +84,12 @@ bool NodeHostWindow::event(QEvent *event) {
         return true;
     case QEvent::Resize:
     case QEvent::Show: {
-        // Clip the window to the node card's rounded outline so no square corners show.
+        // Clip the window to the node card's rounded outline so no square corners show; the clip
+        // sits outside the card edge so the window border (drawn across that edge) stays whole.
         const qreal scale = devicePixelRatioF();
-        const int inset = qRound(Canvas::NodeVisualGeometry::frameInset * scale);
-        const int diameter = qRound(2 * Canvas::NodeVisualGeometry::frameRadius * scale);
+        const qreal outward = Canvas::NodeVisualGeometry::frameInset - 0.5;
+        const int inset = qRound(0.5 * scale);
+        const int diameter = qRound(2 * (Canvas::NodeVisualGeometry::frameRadius + outward) * scale);
         const int w = qRound(width() * scale), h = qRound(height() * scale);
         SetWindowRgn(reinterpret_cast<HWND>(winId()),
                      CreateRoundRectRgn(inset, inset, w - inset + 1, h - inset + 1, diameter, diameter), TRUE);

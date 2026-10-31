@@ -41,6 +41,20 @@ void NodeEntity::setSize(float w, float h) {
     setBounds({m_bounds.x, m_bounds.y, w, h});
 }
 
+Point2D NodeEntity::minimumSize() const {
+    switch (m_kind) {
+    case NodeKind::ImageEditor: return {1260.f, 960.f};
+    case NodeKind::ImageOutput: return {640.f, 960.f};
+    case NodeKind::TextInput: return {640.f, 480.f};
+    case NodeKind::ImageViewer: return {640.f, 520.f};
+    case NodeKind::MediaViewer: return {640.f, 730.f};
+    case NodeKind::ImageInput: return {640.f, 960.f};
+    case NodeKind::DataReader: return {360.f, 420.f};
+    case NodeKind::IconConverter: return {640.f, 540.f};
+    default: return {220.f, getHeaderHeight() + 70.f};
+    }
+}
+
 std::string NodeEntity::getNodeKindName(NodeKind kind) {
     switch (kind) {
     case NodeKind::TextInput:

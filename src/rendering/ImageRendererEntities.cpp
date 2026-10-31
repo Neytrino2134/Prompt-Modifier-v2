@@ -65,7 +65,7 @@ void ImageRenderer::renderEntities(const Canvas::CanvasScene &scene, const Canva
 }
 
 void ImageRenderer::renderNode(const std::shared_ptr<Canvas::NodeEntity> &node, bool isSelected, float zoom,
-                               const Canvas::CanvasTextController *textController) {
+                               const Canvas::CanvasTextController *textController, float frameWidth) {
     if (!node)
         return;
 
@@ -118,13 +118,13 @@ void ImageRenderer::renderNode(const std::shared_ptr<Canvas::NodeEntity> &node, 
                                spinner,false,0,{}, {1,1,1,1});
         }
     }
-    if (isSelected || node->isCutTarget() || (NodeAppearance::glowEnabled && node->isHovered())) {
+    if (isSelected || node->isCutTarget() || (NodeAppearance::glowEnabled && node->isHovered()) || frameWidth > 0.f) {
         const DirectX::XMFLOAT4 color = node->isCutTarget()
                                             ? DirectX::XMFLOAT4(145.f / 255, 30.f / 255, 48.f / 255, 1)
                                         : isSelected
                                             ? DirectX::XMFLOAT4(0, 210.f / 255, 1, 1)
                                             : DirectX::XMFLOAT4(70.f / 255, 85.f / 255, 110.f / 255, 1);
-        const float baseWidth=(isSelected||node->isCutTarget())?1.8f:1.3f;
+        const float baseWidth=frameWidth>0.f?frameWidth:(isSelected||node->isCutTarget())?1.8f:1.3f;
         const float borderWidth=baseWidth/std::clamp(zoom,.05f,1.f);
         const float expansion=(borderWidth-baseWidth)*.5f;
         auto outline=node->getBounds();

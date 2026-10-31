@@ -174,7 +174,7 @@ void ImageRenderer::renderHostedNode(const HostedNodeView &view, float viewportW
                                         view.camera.getViewProjectionMatrix(viewportWidth, viewportHeight));
     beginQuadPass();
     m_nodeUiRenderer.setHostedPass(true);
-    renderNode(view.node, view.node->isSelected(), 1.f, textController);
+    renderNode(view.node, view.node->isSelected(), 1.f, textController, view.frameWidth);
     m_nodeUiRenderer.setHostedPass(false);
 }
 

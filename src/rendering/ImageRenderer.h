@@ -96,7 +96,7 @@ public:
 private:
     void renderGrid(const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight);
     void renderEntities(const Canvas::CanvasScene& scene, const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight, Canvas::EntityId hoveredNodeId, const std::string& hoveredPortId, const Canvas::CanvasTextController* textController = nullptr);
-    void renderNode(const std::shared_ptr<Canvas::NodeEntity>& node, bool isSelected, float zoom, const Canvas::CanvasTextController* textController = nullptr);
+    void renderNode(const std::shared_ptr<Canvas::NodeEntity>& node, bool isSelected, float zoom, const Canvas::CanvasTextController* textController = nullptr, float frameWidth = 0.f);
     void renderNodePorts(const std::shared_ptr<Canvas::NodeEntity>& node, Canvas::EntityId hoveredNodeId, const std::string& hoveredPortId);
     void renderMarquee(const Canvas::Rect& marquee, const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight);
     void renderSmartGuides(const std::vector<SmartGuide>& guides, const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight);

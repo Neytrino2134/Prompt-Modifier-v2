@@ -10,6 +10,7 @@ struct HostedNodeView {
     std::shared_ptr<Canvas::NodeEntity> node;
     Canvas::CanvasCamera camera;
     Canvas::Rect screenRect;
+    float frameWidth{0.f}; // > 0: always outline the card with this width (mini-app window frame)
 };
 
 // A pre-rasterized card: ghost cards live in world space, dock UI sprites in canvas pixels.

@@ -264,6 +264,12 @@ void CanvasWidget::layoutHostedNodes() {
             const auto title = QString::fromStdString(node->getTitle());
             if ((*it)->windowTitle() != title)
                 (*it)->setWindowTitle(title);
+            // The window cannot get smaller than the node can on the canvas (nor than its screen).
+            const auto minimum = node->minimumSize();
+            const auto screenSize = (*it)->screen() ? (*it)->screen()->availableGeometry().size() : QSize(16384, 16384);
+            const QSize minimumSize = QSize(int(std::ceil(minimum.x)), int(std::ceil(minimum.y))).boundedTo(screenSize);
+            if ((*it)->minimumSize() != minimumSize)
+                (*it)->setMinimumSize(minimumSize);
             // The header pin keeps the window on top; SetWindowPos avoids re-creating the native window.
             const bool onTop = node->getProperty("window_on_top") == "1";
             if ((*it)->property("onTop").toBool() != onTop && (*it)->isVisible()) {
@@ -286,8 +292,9 @@ void CanvasWidget::layoutHostedNodes() {
         window->setWindowTitle(QString::fromStdString(node->getTitle()));
         const auto *screen = QGuiApplication::screenAt(QCursor::pos());
         const auto available = screen ? screen->availableGeometry() : QRect(0, 0, 1600, 900);
-        const QSize size(std::min(std::max(540, int(node->restoreBounds().width)), available.width() * 9 / 10),
-                         std::min(std::max(480, int(node->restoreBounds().height)), available.height() * 9 / 10));
+        const auto minimum = node->minimumSize();
+        const QSize size(std::min(std::max(int(std::ceil(minimum.x)), int(node->restoreBounds().width)), available.width()),
+                         std::min(std::max(int(std::ceil(minimum.y)), int(node->restoreBounds().height)), available.height()));
         QPoint position = QCursor::pos() - QPoint(size.width() / 2, 24);
         position.setX(std::clamp(position.x(), available.left(), available.right() - size.width()));
         position.setY(std::clamp(position.y(), available.top(), available.bottom() - size.height()));
@@ -323,7 +330,8 @@ void CanvasWidget::renderHostWindows() {
                                         uint32_t(size.height())))
             continue;
         window->swapChain().begin(*m_d3dDevice, clear);
-        Rendering::HostedNodeView view{node, {}, {0, 0, float(size.width()), float(size.height())}};
+        // The card outline is the window's frame: always drawn, a little heavier than on the canvas.
+        Rendering::HostedNodeView view{node, {}, {0, 0, float(size.width()), float(size.height())}, 2.6f};
         const auto &b = node->getBounds();
         view.camera.setPosition(b.x + float(size.width()) * .5f, b.y + float(size.height()) * .5f);
         m_imageRenderer->renderHostedNode(view, float(size.width()), float(size.height()), &m_textController);

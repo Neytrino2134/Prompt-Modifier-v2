@@ -42,6 +42,8 @@ class NodeEntity : public CanvasEntity {
 
     void setBounds(const Rect &bounds) override;
     void setSize(float w, float h) override;
+    // Smallest size the resize grip allows (also the minimum of a mini-app window).
+    Point2D minimumSize() const;
 
     float getHeaderHeight() const {
         if(NodePresentation::simple() && !m_isCollapsed && m_kind!=NodeKind::RerouteDot)
