@@ -54,21 +54,18 @@ public:
         painter.setRenderHint(QPainter::Antialiasing);
         QPainterPath shape;
         shape.addRoundedRect(QRectF(menu->rect()).adjusted(.5,.5,-.5,-.5),radius,radius);
-        const QRect passthrough=menu->property("glassPassthroughRect").toRect();
         if (menu->property("menuGlassEnabled").toBool() && menu->property("glassPassthrough").toBool()) {
-            // Live GPU glass shows through the canvas part (see GlassSurfaceEffect::setPassthrough).
+            // Popup menus are opaque: a see-through region showed the header, panels and modal windows behind them.
             painter.setPen(Qt::NoPen);
             painter.setCompositionMode(QPainter::CompositionMode_Source);
-            painter.fillPath(shape,Theme::color(QColor(18,29,46,220)));
-            if (passthrough.isValid()) { painter.save(); painter.setClipRect(passthrough); painter.fillPath(shape,QColor(0,0,0,1)); painter.restore(); }
+            painter.fillPath(shape,Theme::color(QColor(18,29,46,255)));
             painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
         } else if (!backdrop.isNull()) {
             painter.setPen(Qt::NoPen);
             painter.setBrush(QBrush(backdrop));
             painter.drawPath(shape);
         } else {
-            const bool glass = menu->property("menuGlassEnabled").toBool();
-            painter.setBrush(Theme::color(QColor(18,29,46,glass ? 220 : 255)));
+            painter.setBrush(Theme::color(QColor(18,29,46,255)));
             QColor border = GlassAppearance::borderColor;
             border.setAlpha(65);
             painter.setPen(GlassAppearance::borderEnabled ? QPen(border,1) : QPen(Qt::NoPen));

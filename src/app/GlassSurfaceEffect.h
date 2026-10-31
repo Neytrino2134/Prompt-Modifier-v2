@@ -48,10 +48,9 @@ protected:
         QPainterPath shape; shape.addRoundedRect(QRectF(rect()),m_radius,m_radius);
         painter.setClipPath(shape);
         if (m_glass && m_passthrough) {
-            // Live GPU glass shows through the canvas part (see GlassSurfaceEffect::setPassthrough).
+            // Popup windows are opaque: nothing behind them (header, panels, dialogs) may show through.
             painter.setCompositionMode(QPainter::CompositionMode_Source);
-            painter.fillRect(rect(),UI::Theme::color(QColor(18,29,46,220)));
-            if (m_passRect.isValid()) painter.fillRect(m_passRect,QColor(0,0,0,1));
+            painter.fillRect(rect(),UI::Theme::color(QColor(18,29,46,255)));
             painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
         }
         else if (m_glass && !m_backdrop.isNull()) painter.drawImage(rect(),m_backdrop);

@@ -53,8 +53,7 @@ protected:
             painter.setCompositionMode(QPainter::CompositionMode_Source);
             painter.fillRect(rect(),Qt::transparent);
             painter.fillPath(shape,fill);
-            // Alpha 1 keeps the layered popup hit-testable while staying visually clear.
-            if(m_passRect.isValid()){painter.setClipRect(m_passRect);painter.fillPath(shape,QColor(0,0,0,1));}
+            // Popups stay opaque: a clear region would show the header, panels and modal windows behind them.
             return;
         }
         if((m_glass || property("canvasGlassSurface").toBool()) && m_backdrop.size()==size() && m_capturePosition==glassAnchor(this)) {
