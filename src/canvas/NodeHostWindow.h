@@ -23,6 +23,8 @@ class NodeHostWindow final : public QWidget {
     QVariant inputMethodQuery(Qt::InputMethodQuery query) const override;
 
   private:
+    // The window has no system frame: a thin band along its edges resizes it.
+    Qt::Edges edgesAt(QPointF pos) const;
     CanvasWidget *m_canvas;
     Canvas::EntityId m_nodeId;
     Rendering::HostSwapChain m_swapChain;

@@ -592,12 +592,20 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             StyledTooltip::showTooltip("Collapse / Expand Node", gp, TooltipPlacement::AboveCursor, "Click");
             break;
         case 11:
-            StyledTooltip::showTooltip("Pin Node (Always on Top)", gp, TooltipPlacement::AboveCursor,
-                                       "Click");
+            if (node->isInWindow())
+                StyledTooltip::showTooltip("Pin Window (Always on Top)", gp, TooltipPlacement::AboveCursor, "Click",
+                                           "Keep the mini-app window above other windows");
+            else
+                StyledTooltip::showTooltip("Pin Node (Always on Top)", gp, TooltipPlacement::AboveCursor,
+                                           "Click");
             break;
         case 0:
-            StyledTooltip::showTooltip("Close Node", gp, TooltipPlacement::AboveCursor, "Delete",
-                                       "Remove node from canvas");
+            if (node->isInWindow())
+                StyledTooltip::showTooltip("Return to Canvas", gp, TooltipPlacement::AboveCursor, "Click",
+                                           "Close the mini-app window and return the node to the canvas");
+            else
+                StyledTooltip::showTooltip("Close Node", gp, TooltipPlacement::AboveCursor, "Delete",
+                                           "Remove node from canvas");
             break;
         case 1:
             if (node->isInWindow())

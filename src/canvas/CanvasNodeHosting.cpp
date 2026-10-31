@@ -222,6 +222,13 @@ void CanvasWidget::layoutHostedNodes() {
             const auto title = QString::fromStdString(node->getTitle());
             if ((*it)->windowTitle() != title)
                 (*it)->setWindowTitle(title);
+            // The header pin keeps the window on top; SetWindowPos avoids re-creating the native window.
+            const bool onTop = node->getProperty("window_on_top") == "1";
+            if ((*it)->property("onTop").toBool() != onTop && (*it)->isVisible()) {
+                (*it)->setProperty("onTop", onTop);
+                SetWindowPos(reinterpret_cast<HWND>((*it)->winId()), onTop ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
             ++it;
             continue;
         }

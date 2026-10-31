@@ -2051,3 +2051,7 @@ Double-click	Двойной клик
 Return the node to the canvas	Вернуть ноду на холст
 Close the mini-app window and return the node to the canvas	Закрыть окно мини-приложения и вернуть ноду на холст
 Open the node in its own window; a ghost keeps its ports	Открыть ноду в отдельном окне; призрак на холсте сохраняет её порты
+Pin Window (Always on Top)	Закрепить окно поверх остальных
+Keep the mini-app window above other windows	Держать окно мини-приложения поверх остальных окон
+Window pinned on top	Окно закреплено поверх остальных
+Window unpinned	Окно откреплено

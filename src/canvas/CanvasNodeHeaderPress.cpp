@@ -46,6 +46,14 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
         }
         // Left side: Pin Button
         if (headerLayout.button(11).contains(localX, localY)) {
+            if (hitNode->isInWindow()) { // In a mini-app window the pin means "always on top".
+                const bool onTop = hitNode->getProperty("window_on_top") != "1";
+                hitNode->setProperty("window_on_top", onTop ? "1" : "0");
+                layoutHostedNodes();
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                emit statusMessageChanged(onTop ? "Window pinned on top" : "Window unpinned");
+                return true;
+            }
             hitNode->setPinned(!hitNode->isPinned());
             m_scene.bringToFront(hitNode->getId());
             m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
@@ -81,7 +89,11 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
         for (int i = 0; i < 10; ++i) {
             if (headerLayout.button(i).contains(localX, localY)) {
                 switch (i) {
-                case 0: { // Close ✕
+                case 0: { // Close ✕ (in a mini-app window: return the node to the canvas)
+                    if (hitNode->isInWindow()) {
+                        returnNodeToCanvas(hitNode);
+                        return true;
+                    }
                     m_commandHistory.executeCommand(std::make_unique<Commands::DeleteEntitiesCommand>(
                         &m_scene, std::vector<std::shared_ptr<Canvas::CanvasEntity>>{hitNode}));
                     emit statusMessageChanged("Node closed");

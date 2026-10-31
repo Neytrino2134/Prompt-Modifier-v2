@@ -56,8 +56,9 @@ void paintHeader(const NodePaintContext& context) {
     p.fillRect(QRectF(0,0,nw,hdrH),banner);
     p.setPen(QPen(UI::Theme::color(45,65,86),0.8));p.drawLine(QPointF(0,hdrH-0.5),QPointF(nw,hdrH-0.5));
     for(int id=0;id<13;++id) {
-        const bool active=id==11 && node.isPinned();
-        const int icon=(id==10 && node.isCollapsed())?13:id;
+        // In a mini-app window the pin keeps the window on top and closing returns the node.
+        const bool active=id==11 && (node.isInWindow()?node.getProperty("window_on_top")=="1":node.isPinned());
+        const int icon=(id==10 && node.isCollapsed())?13:(id==0 && node.isInWindow())?14:id;
         const auto r=layout.button(id);
         control(p,r,icon,node.getHoveredHeaderButton()==id,active);
     }

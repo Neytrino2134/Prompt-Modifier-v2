@@ -161,7 +161,7 @@ void filledHeaderIcon(QPainter& p,int id,const QColor& color) {
 void drawHeaderIcon(QPainter& p,float cx,float cy,int iconIdx,const QColor& color) {
     p.save();p.translate(cx,cy);p.setRenderHint(QPainter::Antialiasing,true);
     const auto ink=UI::Theme::icon(color,iconIdx==5 || iconIdx==6 || iconIdx==4);
-    if(NodeAppearance::filledIcons) {filledHeaderIcon(p,iconIdx,ink);p.restore();return;}
+    if(NodeAppearance::filledIcons && iconIdx!=14) {filledHeaderIcon(p,iconIdx,ink);p.restore();return;}
     p.setPen(QPen(ink,1.1,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
     auto line=[&](double x,double y,double xx,double yy){p.drawLine(QPointF(x,y),QPointF(xx,yy));};
     switch(iconIdx) {
@@ -169,6 +169,10 @@ void drawHeaderIcon(QPainter& p,float cx,float cy,int iconIdx,const QColor& colo
     case 1: {
         QPainterPath path;path.moveTo(0,-2.8);path.lineTo(-3.8,-2.8);path.lineTo(-3.8,3.8);path.lineTo(2.8,3.8);path.lineTo(2.8,0);p.drawPath(path);
         line(-0.5,0.5,4,-4);line(0.8,-4,4,-4);line(4,-4,4,-0.8);break;
+    }
+    case 14: { // Return to canvas: an arrow pointing into the square (the detach icon reversed).
+        QPainterPath path;path.moveTo(0,-2.8);path.lineTo(-3.8,-2.8);path.lineTo(-3.8,3.8);path.lineTo(2.8,3.8);path.lineTo(2.8,0);p.drawPath(path);
+        line(4,-4,-0.6,0.6);line(-0.6,0.6,-0.6,-2.4);line(-0.6,0.6,2.4,0.6);break;
     }
     case 2: p.drawEllipse(QPointF(-2.8,2.8),1.6,1.6);p.drawEllipse(QPointF(2.8,2.8),1.6,1.6);line(-1.6,1.6,3.8,-4);line(1.6,1.6,-3.8,-4);break;
     case 3: p.drawRoundedRect(QRectF(-3.6,-3.6,7.2,7.2),0.8,0.8);break;

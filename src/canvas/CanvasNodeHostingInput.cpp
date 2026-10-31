@@ -2,6 +2,7 @@
 #include "NodeHostWindow.h"
 #include "app/Localization.h"
 #include <QGuiApplication>
+#include <QWindow>
 
 namespace UI {
 using Canvas::DockSlot;
@@ -55,9 +56,12 @@ void CanvasWidget::dispatchHostedPress(const std::shared_ptr<Canvas::NodeEntity>
         m_hostPressLocal = {world.x - node->getBounds().x, world.y - node->getBounds().y};
         m_hostPressPos = event->pos();
         if (node->isInWindow()) {
-            m_hostWindowDrag = true;
-            if (auto *window = hostWindowFor(node->getId()))
+            // The frameless window moves by its node header; the system move keeps snapping.
+            auto *window = hostWindowFor(node->getId());
+            if (window && !(window->windowHandle() && window->windowHandle()->startSystemMove())) {
+                m_hostWindowDrag = true;
                 m_hostWindowDragOffset = event->globalPosition().toPoint() - window->pos();
+            }
         } else {
             m_hostTearPending = true;
         }
