@@ -88,6 +88,7 @@ class MainWindow : public QMainWindow {
     void onOpenApiKeySettings();
     void onShowHelp();
     void updateStatusInfo();
+    void placeStatusHud();
 
     void onExportCanvasImage();
     void onAutosaveTick();

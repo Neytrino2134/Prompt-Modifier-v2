@@ -1,5 +1,6 @@
 #include "ToolPanelSurface.h"
 #include "BottomNodeDock.h"
+#include <QVariantAnimation>
 #include "ShortcutRegistry.h"
 
 namespace UI {
@@ -175,12 +176,15 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
     int dockY = winH - dockH - bottomMargin;
 
     if (m_mainDockWidget->isVisible()) {
-        m_mainDockWidget->move(dockX, dockY);
+        // m_slide moves the palette below the canvas edge and the pill down to its collapsed spot.
+        const int slidDockY = dockY + int(m_slide * (dockH + bottomMargin + 8));
+        m_mainDockWidget->move(dockX, slidDockY);
         m_mainDockWidget->show();
         m_mainDockWidget->raise();
 
         int pillX = (winW - pillW) / 2;
-        int pillY = dockY - pillH - 4;
+        const int openPillY = dockY - pillH - 4, closedPillY = winH - pillH - bottomMargin;
+        int pillY = openPillY + int(m_slide * (closedPillY - openPillY));
         m_topPillWidget->move(pillX, pillY);
         m_topPillWidget->show();
         m_topPillWidget->raise();
@@ -340,14 +344,34 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     m_collapseBtn->setIconSize(QSize(11, 11));
     m_collapseBtn->setToolTip("Collapse Node Palette");
     m_collapseBtn->setCursor(Qt::PointingHandCursor);
+    m_slideAnim = new QVariantAnimation(this);
+    m_slideAnim->setDuration(220);
+    m_slideAnim->setEasingCurve(QEasingCurve::InOutCubic);
+    connect(m_slideAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
+        m_slide = value.toDouble();
+        emit dockToggled();  // the host re-places the palette and pill for this frame
+    });
+    connect(m_slideAnim, &QVariantAnimation::finished, this, [this]() {
+        if (m_slide >= 1.0 && m_mainDockWidget) m_mainDockWidget->setVisible(false);
+        m_slide = 0.0;
+        emit dockToggled();
+    });
     connect(m_collapseBtn, &QPushButton::clicked, this, [this]() {
-        if (m_mainDockWidget) {
-            bool willShow = !m_mainDockWidget->isVisible();
-            m_mainDockWidget->setVisible(willShow);
-            m_collapseBtn->setIcon(VectorIcons::get(willShow ? IconType::ChevronDown : IconType::ChevronUp, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
-            m_collapseBtn->setToolTip(willShow ? "Collapse Node Palette" : "Expand Node Palette");
-            emit dockToggled();
+        if (!m_mainDockWidget) return;
+        const bool animating = m_slideAnim->state() == QAbstractAnimation::Running;
+        const bool willShow = animating ? m_slideAnim->endValue().toDouble() >= 1.0 : !m_mainDockWidget->isVisible();
+        m_slideAnim->stop();
+        if (willShow) {
+            if (!m_mainDockWidget->isVisible()) { m_slide = 1.0; m_mainDockWidget->setVisible(true); }
+            m_slideAnim->setStartValue(m_slide);
+            m_slideAnim->setEndValue(0.0);
+        } else {
+            m_slideAnim->setStartValue(m_slide);
+            m_slideAnim->setEndValue(1.0);
         }
+        m_collapseBtn->setIcon(VectorIcons::get(willShow ? IconType::ChevronDown : IconType::ChevronUp, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
+        m_collapseBtn->setToolTip(willShow ? "Collapse Node Palette" : "Expand Node Palette");
+        m_slideAnim->start();
     });
     topLayout->addWidget(m_collapseBtn);
 

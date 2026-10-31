@@ -213,11 +213,7 @@ void MainWindow::repositionOverlayPanels() {
     // 8. Canvas Status HUD (Floating Bottom Right Badge inside Canvas)
     if (m_canvasStatusHud) {
         m_canvasStatusHud->adjustSize();
-        int hudW = m_canvasStatusHud->width();
-        int hudH = m_canvasStatusHud->height();
-        int hudX = (winW - (margin * 2)) - hudW - 16;
-        int hudY = canvasH - hudH - bottomMargin;
-        m_canvasStatusHud->move(hudX, qMax(16, hudY));
+        placeStatusHud();
         m_canvasStatusHud->show();
         m_canvasStatusHud->lower();
     }

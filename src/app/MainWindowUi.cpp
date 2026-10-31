@@ -215,15 +215,31 @@ void MainWindow::updateStatusInfo() {
     if (m_canvasStatusHud) {
         if (textChanged || m_canvasStatusHud->size() != m_canvasStatusHud->sizeHint())
             m_canvasStatusHud->adjustSize();
-        int canW = m_canvasWidget->width();
-        int canH = m_canvasWidget->height();
-        int hudW = m_canvasStatusHud->width();
-        int hudH = m_canvasStatusHud->height();
-        const QPoint target(canW - hudW - 16, canH - hudH - 16);
-        if (m_canvasStatusHud->pos() != target) {
-            m_canvasStatusHud->move(target);
-        }
+        placeStatusHud();
     }
+}
+
+// Bottom-right corner of the canvas. It slides out to the right edge when collapsed and
+// lifts above the node dock when the two would overlap; the dock stays on top of it.
+void MainWindow::placeStatusHud() {
+    if (!m_canvasStatusHud || !m_canvasWidget)
+        return;
+    const int canvasW = m_canvasWidget->width(), canvasH = m_canvasWidget->height();
+    const int hudW = m_canvasStatusHud->width(), hudH = m_canvasStatusHud->height();
+    const int margin = 16;
+    int x = canvasW - hudW - margin;
+    int y = canvasH - hudH - margin;
+    if (m_bottomNodeDock)
+        for (QWidget *dock : {m_bottomNodeDock->getTopPillWidget(), m_bottomNodeDock->getMainDockWidget()})
+            if (dock && dock->isVisible() && QRect(x, y, hudW, hudH).intersects(dock->geometry().adjusted(0, -4, 0, 0)))
+                y = std::min(y, dock->y() - hudH - 8);
+    y = std::max(margin, y);
+    const double slide = m_canvasStatusHud->property("slide").toDouble();
+    const int collapsedX = canvasW - 30;  // only the chevron tab stays visible
+    x = int(x + (collapsedX - x) * slide);
+    const QPoint target(x, y);
+    if (m_canvasStatusHud->pos() != target)
+        m_canvasStatusHud->move(target);
 }
 
 } // namespace App

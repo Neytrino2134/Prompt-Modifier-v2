@@ -16,6 +16,8 @@
 #include "VectorIcons.h"
 #include "../canvas/NodeEntity.h"
 
+class QVariantAnimation;
+
 namespace UI {
 
 enum class ToolbarViewMode {
@@ -88,6 +90,9 @@ private:
     QPushButton* m_catalogButton{nullptr};
     QPushButton* m_eyeBtn{nullptr};
     QPushButton* m_collapseBtn{nullptr};
+    // Collapse slides the palette down out of the canvas: 0 = in place, 1 = hidden below.
+    QVariantAnimation* m_slideAnim{nullptr};
+    double m_slide{0.0};
 
     struct GroupItem {
         DockGroupType type;

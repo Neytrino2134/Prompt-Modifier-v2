@@ -1,5 +1,8 @@
 #include "GenerationPanels.h"
 #include "Localization.h"
+#include "VectorIcons.h"
+#include <QPushButton>
+#include <QVariantAnimation>
 #include "NotificationCenter.h"
 #include "ToolPanelSurface.h"
 #include "UnifiedMenuStyle.h"
@@ -68,13 +71,29 @@ void MainWindow::setupCanvasStatusHud() {
     // localized text and opt out of the automatic translation pass (it rewrote the text on
     // every paint, which made the numbers flicker); fixed widths keep the panel from
     // resizing, and so from shifting, while values change.
-    auto *hudLayout = new QVBoxLayout(m_canvasStatusHud);
-    hudLayout->setContentsMargins(10, 5, 10, 5);
+    auto *hudRoot = new QHBoxLayout(m_canvasStatusHud);
+    hudRoot->setContentsMargins(4, 4, 10, 4);
+    hudRoot->setSpacing(4);
+    // Leading chevron: collapses the panel to the right edge (and stays visible as a tab).
+    auto *collapse = new QPushButton(m_canvasStatusHud);
+    collapse->setObjectName("statusHudCollapse");
+    collapse->setProperty("designIconOnly", true);
+    collapse->setFixedSize(20, 34);
+    collapse->setIconSize(QSize(12, 12));
+    collapse->setCursor(Qt::PointingHandCursor);
+    collapse->setFocusPolicy(Qt::NoFocus);
+    collapse->setToolTip(UI::I18n::text("Collapse Status"));
+    collapse->setStyleSheet("QPushButton {background:transparent;border:none;border-radius:6px;padding:0;}"
+                            "QPushButton:hover {background:#1d4d65;}");
+    hudRoot->addWidget(collapse);
+    auto *hudLayout = new QVBoxLayout;
+    hudLayout->setContentsMargins(0, 1, 0, 1);
     hudLayout->setSpacing(2);
+    hudRoot->addLayout(hudLayout);
 
     m_statusLabel = new QLabel(UI::I18n::text("Ready"), m_canvasStatusHud);
     m_statusLabel->setProperty("i18nKeepText", true);
-    m_statusLabel->setFixedWidth(300);
+    m_statusLabel->setFixedWidth(190);
     m_statusLabel->setStyleSheet(
         "color: #38bdf8; font-weight: 600; background: transparent; border: none; font-size: 11px;");
     hudLayout->addWidget(m_statusLabel);
@@ -87,8 +106,8 @@ void MainWindow::setupCanvasStatusHud() {
     for (auto *label : {m_entityCountLabel, m_zoomLabel})
         label->setProperty("i18nKeepText", true);
     const QFontMetrics metrics(m_entityCountLabel->font());
-    m_entityCountLabel->setMinimumWidth(metrics.horizontalAdvance(UI::I18n::text("Entities") + ": 99999 (9999 " + UI::I18n::text("selected") + ")") + 8);
-    m_zoomLabel->setMinimumWidth(metrics.horizontalAdvance(UI::I18n::text("Zoom") + ": 1000%") + 4);
+    m_entityCountLabel->setMinimumWidth(metrics.horizontalAdvance(UI::I18n::text("Entities") + ": 999 (99 " + UI::I18n::text("selected") + ")") + 6);
+    m_zoomLabel->setMinimumWidth(metrics.horizontalAdvance(UI::I18n::text("Zoom") + ": 300%") + 2);
     auto *separator = new QLabel("•", m_canvasStatusHud);
     separator->setStyleSheet(
         "color: rgba(148, 163, 184, 0.35); background: transparent; border: none; font-size: 10px;");
@@ -100,6 +119,32 @@ void MainWindow::setupCanvasStatusHud() {
 
     m_canvasStatusHud->adjustSize();
     m_canvasStatusHud->lower();  // sits behind the node dock and the other overlay panels
+    m_canvasStatusHud->setProperty("slide", 0.0);
+    m_canvasStatusHud->setProperty("collapsed", false);
+    const auto updateChevron = [this, collapse] {
+        const bool collapsed = m_canvasStatusHud->property("collapsed").toBool();
+        collapse->setIcon(UI::VectorIcons::get(collapsed ? UI::IconType::ChevronLeft : UI::IconType::ChevronRight, 12,
+                                               "#94a3b8", "#ffffff", "#f1f5f9"));
+        collapse->setToolTip(UI::I18n::text(collapsed ? "Expand Status" : "Collapse Status"));
+    };
+    updateChevron();
+    // Slide to the right edge and back; the panel is re-placed on every frame.
+    auto *slide = new QVariantAnimation(m_canvasStatusHud);
+    slide->setDuration(220);
+    slide->setEasingCurve(QEasingCurve::InOutCubic);
+    connect(slide, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+        m_canvasStatusHud->setProperty("slide", value.toDouble());
+        placeStatusHud();
+    });
+    connect(collapse, &QPushButton::clicked, this, [this, slide, updateChevron] {
+        const bool collapse = !m_canvasStatusHud->property("collapsed").toBool();
+        m_canvasStatusHud->setProperty("collapsed", collapse);
+        slide->stop();
+        slide->setStartValue(m_canvasStatusHud->property("slide").toDouble());
+        slide->setEndValue(collapse ? 1.0 : 0.0);
+        slide->start();
+        updateChevron();
+    });
     updateStatusInfo();
 
     connect(m_canvasWidget, &UI::CanvasWidget::statusMessageChanged, this, [this](const QString &msg) {

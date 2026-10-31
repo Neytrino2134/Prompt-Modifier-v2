@@ -6,6 +6,7 @@
 #endif
 
 #include <QWidget>
+#include <QVariantAnimation>
 #include <QPushButton>
 #include <QSlider>
 #include <QLabel>
@@ -58,6 +59,8 @@ private:
 
     QPushButton* m_collapseBtn{nullptr};
     QWidget* m_contentWidget{nullptr};
+    QVariantAnimation* m_slideAnim{nullptr};
+    void setContentExpanded(bool show);
     QPushButton* m_resetCameraBtn{nullptr};
     QPushButton* m_dollyZoomBtn{nullptr};
     QPushButton* m_zoomOutBtn{nullptr};
