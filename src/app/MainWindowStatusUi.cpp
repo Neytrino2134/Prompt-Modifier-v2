@@ -1,4 +1,5 @@
 #include "GenerationPanels.h"
+#include "Localization.h"
 #include "NotificationCenter.h"
 #include "ToolPanelSurface.h"
 #include "UnifiedMenuStyle.h"
@@ -63,35 +64,47 @@ void MainWindow::setupCanvasStatusHud() {
         "QLabel {color:#8395ad;font-size:11px;font-weight:500;background:transparent;border:none;}");
     m_canvasWidget->applyGlassSurface(m_canvasStatusHud, 8.0f);
 
-    auto *hudLayout = new QHBoxLayout(m_canvasStatusHud);
-    hudLayout->setContentsMargins(10, 4, 10, 4);
-    hudLayout->setSpacing(8);
+    // Two rows: the message on top, entity count and zoom below. Labels hold already
+    // localized text and opt out of the automatic translation pass (it rewrote the text on
+    // every paint, which made the numbers flicker); fixed widths keep the panel from
+    // resizing, and so from shifting, while values change.
+    auto *hudLayout = new QVBoxLayout(m_canvasStatusHud);
+    hudLayout->setContentsMargins(10, 5, 10, 5);
+    hudLayout->setSpacing(2);
 
-    m_statusLabel = new QLabel("Ready", m_canvasStatusHud);
+    m_statusLabel = new QLabel(UI::I18n::text("Ready"), m_canvasStatusHud);
+    m_statusLabel->setProperty("i18nKeepText", true);
+    m_statusLabel->setFixedWidth(300);
     m_statusLabel->setStyleSheet(
         "color: #38bdf8; font-weight: 600; background: transparent; border: none; font-size: 11px;");
     hudLayout->addWidget(m_statusLabel);
 
-    auto *sep1 = new QLabel("•", m_canvasStatusHud);
-    sep1->setStyleSheet(
+    auto *infoRow = new QHBoxLayout;
+    infoRow->setContentsMargins(0, 0, 0, 0);
+    infoRow->setSpacing(8);
+    m_entityCountLabel = new QLabel(m_canvasStatusHud);
+    m_zoomLabel = new QLabel(m_canvasStatusHud);
+    for (auto *label : {m_entityCountLabel, m_zoomLabel})
+        label->setProperty("i18nKeepText", true);
+    const QFontMetrics metrics(m_entityCountLabel->font());
+    m_entityCountLabel->setMinimumWidth(metrics.horizontalAdvance(UI::I18n::text("Entities") + ": 99999 (9999 " + UI::I18n::text("selected") + ")") + 8);
+    m_zoomLabel->setMinimumWidth(metrics.horizontalAdvance(UI::I18n::text("Zoom") + ": 1000%") + 4);
+    auto *separator = new QLabel("•", m_canvasStatusHud);
+    separator->setStyleSheet(
         "color: rgba(148, 163, 184, 0.35); background: transparent; border: none; font-size: 10px;");
-    hudLayout->addWidget(sep1);
-
-    m_entityCountLabel = new QLabel("Entities: 0", m_canvasStatusHud);
-    hudLayout->addWidget(m_entityCountLabel);
-
-    auto *sep2 = new QLabel("•", m_canvasStatusHud);
-    sep2->setStyleSheet(
-        "color: rgba(148, 163, 184, 0.35); background: transparent; border: none; font-size: 10px;");
-    hudLayout->addWidget(sep2);
-
-    m_zoomLabel = new QLabel("Zoom: 100%", m_canvasStatusHud);
-    hudLayout->addWidget(m_zoomLabel);
+    infoRow->addWidget(m_entityCountLabel);
+    infoRow->addWidget(separator);
+    infoRow->addWidget(m_zoomLabel);
+    infoRow->addStretch(1);
+    hudLayout->addLayout(infoRow);
 
     m_canvasStatusHud->adjustSize();
+    m_canvasStatusHud->lower();  // sits behind the node dock and the other overlay panels
+    updateStatusInfo();
 
     connect(m_canvasWidget, &UI::CanvasWidget::statusMessageChanged, this, [this](const QString &msg) {
-        m_statusLabel->setText(msg);
+        m_statusLabel->setText(m_statusLabel->fontMetrics().elidedText(UI::I18n::text(msg), Qt::ElideRight, m_statusLabel->width()));
+        m_statusLabel->setToolTip(msg);
         const auto text = msg.toLower();
         // File exports already publish a structured event with the exact saved path.
         if (!msg.startsWith("Saved image to:") && !msg.startsWith("Exported ") &&
@@ -107,7 +120,6 @@ void MainWindow::setupCanvasStatusHud() {
     });
 
     connect(m_canvasWidget, &UI::CanvasWidget::zoomChanged, this, [this](float zoom) {
-        m_zoomLabel->setText(QString("Zoom: %1%").arg(static_cast<int>(zoom * 100.0f)));
         if (m_viewControlsBar)
             m_viewControlsBar->updateZoom(zoom);
         updateStatusInfo();

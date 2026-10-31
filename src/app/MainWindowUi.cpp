@@ -1,5 +1,6 @@
 #include "debug/IdleCpuProfiler.h"
 #include "GenerationPanels.h"
+#include "Localization.h"
 #include "NotificationCenter.h"
 #include "ToolPanelSurface.h"
 #include "UnifiedMenuStyle.h"
@@ -195,15 +196,16 @@ void MainWindow::updateStatusInfo() {
 
     bool textChanged = false;
     if (m_entityCountLabel) {
-        const QString text = selected > 0 ? QString("Entities: %1 (%2 selected)").arg(total).arg(selected)
-                                          : QString("Entities: %1").arg(total);
+        const QString entities = UI::I18n::text("Entities");
+        const QString text = selected > 0 ? QString("%1: %2 (%3 %4)").arg(entities).arg(total).arg(selected).arg(UI::I18n::text("selected"))
+                                          : QString("%1: %2").arg(entities).arg(total);
         if (m_entityCountLabel->text() != text) {
             m_entityCountLabel->setText(text);
             textChanged = true;
         }
     }
     if (m_zoomLabel) {
-        const QString text = QString("Zoom: %1%").arg(int(m_canvasWidget->getCamera().getZoom() * 100.0f));
+        const QString text = QString("%1: %2%").arg(UI::I18n::text("Zoom")).arg(qRound(m_canvasWidget->getCamera().getZoom() * 100.0f));
         if (m_zoomLabel->text() != text) {
             m_zoomLabel->setText(text);
             textChanged = true;
@@ -211,7 +213,7 @@ void MainWindow::updateStatusInfo() {
     }
 
     if (m_canvasStatusHud) {
-        if (textChanged)
+        if (textChanged || m_canvasStatusHud->size() != m_canvasStatusHud->sizeHint())
             m_canvasStatusHud->adjustSize();
         int canW = m_canvasWidget->width();
         int canH = m_canvasWidget->height();
@@ -220,7 +222,6 @@ void MainWindow::updateStatusInfo() {
         const QPoint target(canW - hudW - 16, canH - hudH - 16);
         if (m_canvasStatusHud->pos() != target) {
             m_canvasStatusHud->move(target);
-            m_canvasStatusHud->raise();
         }
     }
 }
