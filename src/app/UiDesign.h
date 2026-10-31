@@ -9,8 +9,37 @@
 #include <QRegularExpression>
 #include <QPalette>
 #include <QEvent>
+#include <QApplication>
+#include <QFocusEvent>
 
 namespace UI::Design {
+// Keyboard focus is shown as a highlighted button; a click never leaves one highlighted.
+// The filter marks a button "kbFocus" only when focus arrived by Tab / Shift+Tab / arrows / shortcut.
+class KeyboardFocusHighlight final : public QObject {
+public:
+    static void install() { static auto* filter = new KeyboardFocusHighlight; Q_UNUSED(filter); }
+protected:
+    bool eventFilter(QObject* object, QEvent* event) override {
+        if (event->type() != QEvent::FocusIn && event->type() != QEvent::FocusOut) return false;
+        auto* button = qobject_cast<QPushButton*>(object);
+        if (!button) return false;
+        bool keyboard = false;
+        if (event->type() == QEvent::FocusIn) {
+            const auto reason = static_cast<QFocusEvent*>(event)->reason();
+            keyboard = reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason || reason == Qt::ShortcutFocusReason;
+        }
+        if (button->property("kbFocus").toBool() != keyboard) {
+            button->setProperty("kbFocus", keyboard);
+            button->style()->unpolish(button);
+            button->style()->polish(button);
+            button->update();
+        }
+        return false;
+    }
+private:
+    KeyboardFocusHighlight() : QObject(qApp) { qApp->installEventFilter(this); }
+};
+
 inline constexpr int controlSize = 40;
 inline constexpr int iconSize = 20;
 inline constexpr int windowRadius = 14;
@@ -22,9 +51,9 @@ inline QString buttons() {
 QPushButton { color:#d6e4f5; background:#142438; border:1px solid transparent; border-radius:8px; padding:8px 14px; font-size:12px; font-weight:600; }
 QPushButton { outline:0; }
 QPushButton:hover { background:#163e60; border-color:transparent; color:white; }
-QPushButton:focus { background:#163e60; border-color:transparent; color:white; }
-QPushButton[role="primary"]:focus { background:#009fea; }
-QPushButton[role="danger"]:focus { background:#911e30; color:#f6e6e8; }
+QPushButton[kbFocus="true"]:focus { background:#163e60; border-color:transparent; color:white; }
+QPushButton[kbFocus="true"][role="primary"]:focus { background:#009fea; }
+QPushButton[kbFocus="true"][role="danger"]:focus { background:#911e30; color:#f6e6e8; }
 QPushButton:pressed { background:#075e98; border-color:transparent; }
 QPushButton:checked, QPushButton[role="primary"] { background:#007dbd; border-color:transparent; color:white; }
 QPushButton[role="primary"]:hover { background:#009fea; }

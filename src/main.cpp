@@ -1,4 +1,5 @@
 #include "app/Application.h"
+#include "app/UiDesign.h"
 #include "app/StartupSplash.h"
 #include "app/StartupSplashHost.h"
 #include "debug/IdleCpuProfiler.h"
@@ -80,6 +81,7 @@ int main(int argc, char *argv[]) {
     QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     // High DPI scaling is default in Qt 6
     App::Application app(argc, argv);
+    UI::Design::KeyboardFocusHighlight::install();
     bool activationPending=false;
 #ifdef _WIN32
     std::unique_ptr<QWinEventNotifier> activationNotifier;

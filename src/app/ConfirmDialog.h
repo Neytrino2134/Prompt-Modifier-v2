@@ -56,7 +56,7 @@ inline bool confirmAction(QWidget* parent, const QString& title, const QString& 
     };
     fitHeight();
     QTimer::singleShot(0, &dialog, fitHeight);
-    confirm->setFocus();
+    confirm->setFocus(Qt::TabFocusReason);  // shown highlighted: Enter / Space confirm
     return dialog.exec() == QDialog::Accepted;
 }
 }
