@@ -36,15 +36,13 @@ AppHeader::AppHeader(QWidget *parent) : QWidget(parent) {
             if(row->layout())row->layout()->setSpacing(2);
         }
         for(auto* b:findChildren<QPushButton*>()) {
-            if(dynamic_cast<HeaderModuleButton*>(b) || (m_tabsBar && m_tabsBar->isAncestorOf(b)) || b==m_statusToggleBtn)continue;
+            if(dynamic_cast<HeaderModuleButton*>(b) || (m_tabsBar && m_tabsBar->isAncestorOf(b)))continue;
             HeaderAppearance::button(b,b->text().isEmpty() || b==m_langBtn);
         }
-        if(m_statusToggleBtn) {  // compact eye: smaller than the regular header buttons
-            const int eye=qMax(20,size-12);
-            m_statusToggleBtn->setFixedSize(eye,eye);m_statusToggleBtn->setIconSize(QSize(qMax(12,eye-12),qMax(12,eye-12)));
-            // Neutral hover / pressed colours: the eye never turns blue.
-            m_statusToggleBtn->setStyleSheet(QString("QPushButton {background:transparent;border:0;padding:0;border-radius:%1px;}"
-                                                     "QPushButton:hover {background:#17253a;} QPushButton:pressed {background:#1c2c44;}").arg(HeaderAppearance::radius()));
+        if(m_statusToggleBtn) {  // same size and shape as its neighbours, a smaller glyph, neutral hover / pressed colours
+            const int glyph=qMax(10,HeaderAppearance::iconSize()-6);
+            m_statusToggleBtn->setIconSize(QSize(glyph,glyph));
+            m_statusToggleBtn->setStyleSheet(m_statusToggleBtn->styleSheet()+"QPushButton:hover {background:#17253a;} QPushButton:pressed {background:#1c2c44;}");
         }
         for(auto* box:{m_realtimeStatusBox,m_batchStatusBox}) {
             box->setFixedHeight(size);

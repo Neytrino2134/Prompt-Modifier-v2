@@ -598,8 +598,8 @@ void AppHeader::createRow3Toolbar() {
     // Eye: hides the status pills next to it (remembered between runs).
     m_statusToggleBtn = new QPushButton(m_row3Widget);
     m_statusToggleBtn->setObjectName("statusToggleButton");
-    m_statusToggleBtn->setFixedSize(28, 28);
-    m_statusToggleBtn->setIconSize(QSize(16, 16));
+    m_statusToggleBtn->setFixedSize(40, 40);
+    m_statusToggleBtn->setIconSize(QSize(18, 18));
     m_statusToggleBtn->setCursor(Qt::PointingHandCursor);
     m_statusHidden = QSettings("PromptModifier2", "PromptModifierApp").value("header/status_hidden", false).toBool();
     connect(m_statusToggleBtn, &QPushButton::clicked, this, [this] {
