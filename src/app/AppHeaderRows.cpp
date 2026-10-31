@@ -607,7 +607,8 @@ void AppHeader::createRow3Toolbar() {
         QSettings("PromptModifier2", "PromptModifierApp").setValue("header/status_hidden", m_statusHidden);
         applyStatusToggle();
     });
-    m_statusToggleBtn->setStyleSheet(Design::buttons()+"QPushButton {padding:0;}");
+    m_statusToggleBtn->setStyleSheet("QPushButton {background:transparent;border:0;padding:0;border-radius:6px;}"
+                                     "QPushButton:hover {background:#17253a;} QPushButton:pressed {background:#1c2c44;}");
     layout->addWidget(m_statusToggleBtn);
 
     // Debug Console Button

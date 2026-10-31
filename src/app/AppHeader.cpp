@@ -42,7 +42,9 @@ AppHeader::AppHeader(QWidget *parent) : QWidget(parent) {
         if(m_statusToggleBtn) {  // compact eye: smaller than the regular header buttons
             const int eye=qMax(20,size-12);
             m_statusToggleBtn->setFixedSize(eye,eye);m_statusToggleBtn->setIconSize(QSize(qMax(12,eye-12),qMax(12,eye-12)));
-            m_statusToggleBtn->setStyleSheet(Design::buttons()+QString("QPushButton {padding:0;border-radius:%1px;}").arg(HeaderAppearance::radius()));
+            // Neutral hover / pressed colours: the eye never turns blue.
+            m_statusToggleBtn->setStyleSheet(QString("QPushButton {background:transparent;border:0;padding:0;border-radius:%1px;}"
+                                                     "QPushButton:hover {background:#17253a;} QPushButton:pressed {background:#1c2c44;}").arg(HeaderAppearance::radius()));
         }
         for(auto* box:{m_realtimeStatusBox,m_batchStatusBox}) {
             box->setFixedHeight(size);

@@ -61,7 +61,7 @@ void AppHeader::resizeEvent(QResizeEvent *event) {
 void AppHeader::applyStatusToggle() {
     if (!m_statusToggleBtn)
         return;
-    m_statusToggleBtn->setIcon(VectorIcons::get(m_statusHidden ? IconType::EyeOff : IconType::Eye, 24, "#94a3b8", "#ffffff", "#00d2ff"));
+    m_statusToggleBtn->setIcon(VectorIcons::get(m_statusHidden ? IconType::EyeOff : IconType::Eye, 24, "#94a3b8", "#e2e8f0", "#e2e8f0"));
     m_statusToggleBtn->setToolTip(I18n::text(m_statusHidden ? "Show Status" : "Hide Status"));
     updateStatusPillVisibility();
 }
