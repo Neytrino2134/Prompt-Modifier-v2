@@ -48,7 +48,10 @@ public:
     void setSelected(bool sel) { m_isSelected = sel; }
 
     bool isHovered() const { return m_isHovered; }
-    void setHovered(bool hov) { m_isHovered = hov; }
+    // Hover colour: the Cutter tool lights a wire dark red, the Reroute tool light grey.
+    void setHovered(bool hov) { m_isHovered = hov; m_hoverNeutral = false; }
+    void setHoverNeutral(bool neutral) { m_hoverNeutral = neutral; }
+    bool isHoverNeutral() const { return m_hoverNeutral; }
 
 private:
     ConnectionId m_id{0};
@@ -61,6 +64,7 @@ private:
     bool m_customColor{false};
     bool m_isSelected{false};
     bool m_isHovered{false};
+    bool m_hoverNeutral{false};
 };
 
 } // namespace Canvas

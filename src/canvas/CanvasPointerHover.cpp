@@ -668,7 +668,8 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
     if (m_currentTool == CanvasTool::Cutter || m_currentTool == CanvasTool::Selection) {
         setCursor(Qt::CrossCursor);
     } else if (m_currentTool == CanvasTool::Reroute) {
-        setCursor(Qt::PointingHandCursor);
+        // Over a wire the cross shape is swapped for the target cursor by the Rounded Gradient style.
+        setCursor(property("rerouteTargetActive").toBool() ? Qt::CrossCursor : Qt::PointingHandCursor);
     } else if (m_currentTool == CanvasTool::DollyZoom || m_isZPressed) {
         setCursor(Qt::SizeHorCursor);
     } else {

@@ -120,7 +120,7 @@ void ImageRenderer::renderNode(const std::shared_ptr<Canvas::NodeEntity> &node, 
     }
     if (isSelected || node->isCutTarget() || (NodeAppearance::glowEnabled && node->isHovered())) {
         const DirectX::XMFLOAT4 color = node->isCutTarget()
-                                            ? DirectX::XMFLOAT4(220.f / 255, 38.f / 255, 38.f / 255, 1)
+                                            ? DirectX::XMFLOAT4(145.f / 255, 30.f / 255, 48.f / 255, 1)
                                         : isSelected
                                             ? DirectX::XMFLOAT4(0, 210.f / 255, 1, 1)
                                             : DirectX::XMFLOAT4(70.f / 255, 85.f / 255, 110.f / 255, 1);

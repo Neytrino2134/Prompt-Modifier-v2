@@ -94,7 +94,9 @@ void ConnectionRenderer::renderConnections(
         DirectX::XMFLOAT4 col = conn->getColor();
         float thick = 3.0f;
         if (conn->isHovered()) {
-            col = DirectX::XMFLOAT4(220.f / 255, 38.f / 255, 38.f / 255, 1.0f); // Cut red (#dc2626), same as the node border
+            col = conn->isHoverNeutral()
+                      ? DirectX::XMFLOAT4(203.f / 255, 213.f / 255, 225.f / 255, 1.0f)  // Reroute tool: light grey (#cbd5e1)
+                      : DirectX::XMFLOAT4(145.f / 255, 30.f / 255, 48.f / 255, 1.0f);   // Cut red (#911e30), same as the node border
             thick = 4.5f;
         } else if (conn->isSelected()) {
             col = DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);

@@ -61,7 +61,9 @@ private:
         case Qt::OpenHandCursor:name="grab";break;
         case Qt::ClosedHandCursor:name="grabbing";break;
         case Qt::CrossCursor:
-            if(widget->property("cutterToolActive").toBool())name="cutter";else name="crosshair";
+            if(widget->property("cutterToolActive").toBool())name="cutter";
+            else if(widget->property("rerouteTargetActive").toBool())name="rerouteTarget";
+            else name="crosshair";
             break;
         case Qt::SizeHorCursor:case Qt::SplitHCursor:name="ewResize";break;
         case Qt::SizeVerCursor:case Qt::SplitVCursor:name="nsResize";break;

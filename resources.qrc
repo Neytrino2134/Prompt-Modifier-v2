@@ -45,6 +45,7 @@
     <file alias="move.svg">resources/cursors/rounded-gradient/move.svg</file>
     <file alias="cutter.svg">resources/cursors/rounded-gradient/cutter.svg</file>
     <file alias="reroute.svg">resources/cursors/rounded-gradient/reroute.svg</file>
+    <file alias="rerouteTarget.svg">resources/cursors/rounded-gradient/rerouteTarget.svg</file>
     <file alias="notAllowed.svg">resources/cursors/rounded-gradient/notAllowed.svg</file>
     <file alias="wait.svg">resources/cursors/rounded-gradient/wait.svg</file>
 </qresource>

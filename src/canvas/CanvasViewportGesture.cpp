@@ -88,12 +88,31 @@ bool CanvasWidget::updateViewportGesture(QMouseEvent *event, const Canvas::Point
         update();
         m_lastMousePos = event->pos();
         return true;
-    } else if (m_hoveredConnectionId != 0) {
+    }
+    // Reroute Tool Hover: a wire under the pointer turns light grey and the cursor becomes a
+    // dot-in-ring target (Rounded Gradient style), showing where a reroute will be inserted.
+    if (m_currentTool == CanvasTool::Reroute) {
+        Canvas::ConnectionId hitCid = 0;
+        if (!m_scene.hitTest(worldPos.x, worldPos.y))
+            if (auto hitConn = hitTestConnection(worldPos, 14.0f)) hitCid = hitConn->getId();
+        if (m_hoveredConnectionId != hitCid) {
+            for (const auto &[cid, conn] : m_scene.getAllConnections()) {
+                conn->setHovered(cid == hitCid);
+                if (cid == hitCid) conn->setHoverNeutral(true);
+            }
+            m_hoveredConnectionId = hitCid;
+            update();
+        }
+        if (property("rerouteTargetActive").toBool() != (hitCid != 0))
+            setProperty("rerouteTargetActive", hitCid != 0);
+    } else if (m_currentTool != CanvasTool::Cutter && m_hoveredConnectionId != 0) {
         for (const auto &[cid, conn] : m_scene.getAllConnections()) {
             conn->setHovered(false);
         }
         m_hoveredConnectionId = 0;
     }
+    if (m_currentTool != CanvasTool::Reroute && property("rerouteTargetActive").toBool())
+        setProperty("rerouteTargetActive", false);
     if (m_currentTool != CanvasTool::Cutter && property("cutNodeId").toULongLong() != 0) {
         if (auto old = m_scene.getEntity(static_cast<Canvas::EntityId>(property("cutNodeId").toULongLong())))
             old->setCutTarget(false);
