@@ -22,13 +22,13 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                 float localY = worldPos.y - node->getBounds().y;
                 float hdrH = node->getHeaderHeight();
                 float nw = node->getBounds().width;
-                if(!node->isHeaderHidden()&&!Canvas::NodePresentation::simple()&&Canvas::NodeHeaderLayout(nw).button(10).contains(localX,localY)) {
+                if(!node->isHeaderHidden()&&!Canvas::NodePresentation::simple()&&Canvas::NodeHeaderLayout(nw, node->isInWindow()).button(10).contains(localX,localY)) {
                     handleNodeHeaderPress(node,localX,localY,event,worldPos);
                     event->accept();return;
                 }
 
                 if ((!node->isHeaderHidden() || Canvas::NodePresentation::simple()) && localY <= hdrH) {
-                    const Canvas::NodeHeaderLayout headerLayout(nw);
+                    const Canvas::NodeHeaderLayout headerLayout(nw, node->isInWindow());
 
                     const bool hitBtn = headerLayout.hit(localX, localY) >= 0 ||
                                         (node->isInWindow() && headerLayout.hitWindowButton(localX, localY) >= 0) ||

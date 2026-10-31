@@ -50,7 +50,7 @@ void paintHeader(const NodePaintContext& context) {
     }
     auto& p=context.painter;const auto& node=context.node;
     const float nw=context.width,hdrH=context.headerHeight;
-    const Canvas::NodeHeaderLayout layout(nw);
+    const Canvas::NodeHeaderLayout layout(nw,node.isInWindow());
     p.save();
     QLinearGradient banner(0,0,0,hdrH);banner.setColorAt(0,UI::Theme::color(26,40,57));banner.setColorAt(1,UI::Theme::color(18,29,44));
     p.fillRect(QRectF(0,0,nw,hdrH),banner);
@@ -75,8 +75,13 @@ void paintHeader(const NodePaintContext& context) {
     }
     const float buttonBottom=10+layout.size();
     p.setPen(QPen(UI::Theme::color(53,75,97),0.8));p.drawLine(QPointF(layout.title().left()-10,12),QPointF(layout.title().left()-10,buttonBottom-2));
-    if(layout.singleRow())for(int id:{5,2,0}) {
-        const auto r=layout.button(id);p.drawLine(QPointF(r.left()-4,14),QPointF(r.left()-4,buttonBottom-4));
+    if(layout.singleRow()) {
+        for(int id:{5,2,0}) {
+            const auto r=layout.button(id);p.drawLine(QPointF(r.left()-4,14),QPointF(r.left()-4,buttonBottom-4));
+        }
+        if(node.isInWindow()) { // divider before the window group
+            const auto r=layout.windowButton(0);p.drawLine(QPointF(r.left()-5,14),QPointF(r.left()-5,buttonBottom-4));
+        }
     }
     else {
         p.setPen(QPen(UI::Theme::color(42,59,79),0.7));p.drawLine(QPointF(10,layout.secondRowY()-3),QPointF(nw-10,layout.secondRowY()-3));
@@ -88,7 +93,7 @@ void paintHeader(const NodePaintContext& context) {
             if(r.left()>10) {p.setPen(QPen(UI::Theme::color(51,71,93),0.7));p.drawLine(QPointF(r.left()-3,r.top()+7),QPointF(r.left()-3,r.bottom()-7));}
         }
     }
-    QRectF titleRect=layout.title(node.isInWindow());
+    QRectF titleRect=layout.title();
     if(node.getKind()==Canvas::NodeKind::ImageEditor && layout.hasStatusPills())titleRect.setWidth(std::max(0.,layout.statusPill(1).left()-titleRect.left()-8));
     p.setFont(makeNodeFont(std::min(10.5f*Canvas::NodePresentation::titleScale(),float(titleRect.height()*.65)),QFont::DemiBold));p.setPen(UI::Theme::color(235,241,250));
     p.drawText(titleRect,Qt::AlignVCenter|Qt::AlignLeft, UI::I18n::text(p.fontMetrics().elidedText(UI::I18n::text(QString::fromStdString(node.getTitle())),Qt::ElideRight,int(titleRect.width()))));

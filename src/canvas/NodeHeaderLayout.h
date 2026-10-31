@@ -11,10 +11,13 @@ namespace Canvas {
 struct NodeHeaderLayout {
     static constexpr std::array<int,10> actions{9,8,7,5,6,4,3,2,1,0};
     float width;
-    explicit NodeHeaderLayout(float w):width(w) {}
+    bool windowControls; // a node in a mini-app window also has the window size/half buttons
+    explicit NodeHeaderLayout(float w,bool inWindow=false):width(w),windowControls(inWindow) {}
     float size() const { return float(NodeVisualGeometry::buttonSize); }
     float actionPitch() const { return size()+4; }
-    bool singleRow() const { return width>=13*actionPitch()+212; }
+    // The window group sits between the actions and Sever Connections, shifting the actions left.
+    float windowGroupWidth() const { return windowControls?3*actionPitch()+6:0.f; }
+    bool singleRow() const { return width>=13*actionPitch()+212+windowGroupWidth(); }
     float topPitch() const { return std::min(actionPitch(),std::max(size(),(width-20-size())/5)); }
     float secondRowY() const { return 10+size()+8; }
     float rowPitch() const { return size()+6; }
@@ -29,22 +32,22 @@ struct NodeHeaderLayout {
         const auto pos=std::find(actions.begin(),actions.end(),id)-actions.begin();
         if(singleRow()) {
             const int gaps=(pos>=3)+(pos>=7)+(pos>=9);
-            return {width-10.-size()-(9-pos)*actionPitch()-(3-gaps)*6,10,size(),size()};
+            return {width-10.-size()-(9-pos)*actionPitch()-(3-gaps)*6-(pos<7?windowGroupWidth():0.f),10,size(),size()};
         }
         if(id<=2)return {width-10.-size()-id*topPitch(),10,size(),size()};
         const int cols=columns();
         return {10.+(pos%cols)*actionPitch(),secondRowY()+(pos/cols)*rowPitch(),size(),size()};
     }
-    // Mini-app window controls (0 size cycle, 1 left half, 2 right half) sit before the action group.
+    // Mini-app window controls (0 size cycle, 1 left half, 2 right half), just left of Sever Connections.
     static constexpr int windowButtonId=15;
     QRectF windowButton(int index) const {
-        if(NodePresentation::simple())return {};
-        const float anchor=float(button(singleRow()?9:2).left())-8;
+        if(NodePresentation::simple() || !windowControls)return {};
+        const float anchor=float(button(2).left())-(singleRow()?6:8);
         return {anchor-(3-index)*actionPitch(),10,size(),size()};
     }
-    QRectF title(bool windowControls=false) const {
+    QRectF title() const {
         const float x=float(button(11).right())+20;
-        const float right=float(windowControls?windowButton(0).left():button(singleRow()?9:2).left())-8;
+        const float right=float(singleRow()?button(9).left():windowControls?windowButton(0).left():button(2).left())-8;
         return {x,10,std::max(0.f,right-x),size()};
     }
     int hitWindowButton(float x,float y) const {

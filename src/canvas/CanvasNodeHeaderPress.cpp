@@ -28,7 +28,7 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
     // 1. Header Controls & Dragging (localY <= hdrH)
     if ((!hitNode->isHeaderHidden() || Canvas::NodePresentation::simple()) && localY <= hdrH) {
         finishInNodeTextEdit();
-        const Canvas::NodeHeaderLayout headerLayout(nw);
+        const Canvas::NodeHeaderLayout headerLayout(nw, hitNode->isInWindow());
 
         // Left side: Collapse Chevron
         if (headerLayout.button(10).contains(localX, localY)) {

@@ -199,7 +199,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                                         ? -1
                                         : Canvas::ImageEditorLayout(*node).hoverAt(QPointF(localX, localY),
                                                                                    node->isSequenceMode());
-                const Canvas::NodeHeaderLayout header(node->getBounds().width);
+                const Canvas::NodeHeaderLayout header(node->getBounds().width, node->isInWindow());
                 if(!node->isHeaderHidden()&&header.hasStatusPills())for(int i=0;i<3;++i)if(header.statusPill(i).contains(localX,localY))control=70+i;
                 if (node->getHoveredEditorControl() != control) {
                     node->setHoveredEditorControl(control);
@@ -259,7 +259,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             if (isReroute) {
                 setCursor(Qt::OpenHandCursor);
             } else if (!node->isHeaderHidden() && localY <= hdrH) {
-                const Canvas::NodeHeaderLayout headerLayout(nw);
+                const Canvas::NodeHeaderLayout headerLayout(nw, node->isInWindow());
                 int button = headerLayout.hit(localX, localY);
                 if (button < 0 && node->isInWindow())
                     button = headerLayout.hitWindowButton(localX, localY);
@@ -502,7 +502,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 }
                 if(!caption.isEmpty()) {
                     const Canvas::ImageEditorLayout layout(*textHover);const auto bounds=textHover->getBounds();
-                    const auto rect=control>=70&&control<=72?Canvas::NodeHeaderLayout(bounds.width).statusPill(control-70):layout.hoverRect(control);
+                    const auto rect=control>=70&&control<=72?Canvas::NodeHeaderLayout(bounds.width, textHover->isInWindow()).statusPill(control-70):layout.hoverRect(control);
                     if(!rect.isEmpty())StyledTooltip::showTooltip(caption,globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::Top);
                 }
             }
@@ -582,7 +582,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
     } else if (hitHeaderBtn >= 0) {
         const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(hitHeaderNodeId));
         const auto bounds = node->getBounds();
-        const Canvas::NodeHeaderLayout header(bounds.width);
+        const Canvas::NodeHeaderLayout header(bounds.width, node->isInWindow());
         const int windowButtonId = Canvas::NodeHeaderLayout::windowButtonId;
         const auto buttonRect = node->isHeaderHidden() ? Canvas::NodeHeaderLayout::restoreButton(bounds.width)
                                 : hitHeaderBtn >= windowButtonId ? header.windowButton(hitHeaderBtn - windowButtonId)

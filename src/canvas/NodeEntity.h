@@ -48,7 +48,7 @@ class NodeEntity : public CanvasEntity {
     float getHeaderHeight() const {
         if(NodePresentation::simple() && !m_isCollapsed && m_kind!=NodeKind::RerouteDot)
             return std::min(m_bounds.height*.4f,std::max(64.f,36.f*NodePresentation::titleScale()));
-        return m_kind==NodeKind::RerouteDot ? m_headerHeight : NodeHeaderLayout(m_bounds.width).height();
+        return m_kind==NodeKind::RerouteDot ? m_headerHeight : NodeHeaderLayout(m_bounds.width, m_inWindow).height();
     }
     void setHeaderHeight(float h) {
         m_headerHeight = h;
