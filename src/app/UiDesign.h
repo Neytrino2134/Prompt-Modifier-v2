@@ -20,7 +20,11 @@ inline constexpr int windowRadius = 14;
 inline QString buttons() {
     return QStringLiteral(R"(
 QPushButton { color:#d6e4f5; background:#142438; border:1px solid transparent; border-radius:8px; padding:8px 14px; font-size:12px; font-weight:600; }
+QPushButton { outline:0; }
 QPushButton:hover { background:#163e60; border-color:transparent; color:white; }
+QPushButton:focus { background:#163e60; border-color:transparent; color:white; }
+QPushButton[role="primary"]:focus { background:#009fea; }
+QPushButton[role="danger"]:focus { background:#dc2626; color:white; }
 QPushButton:pressed { background:#075e98; border-color:transparent; }
 QPushButton:checked, QPushButton[role="primary"] { background:#007dbd; border-color:transparent; color:white; }
 QPushButton[role="primary"]:hover { background:#009fea; }

@@ -11,7 +11,8 @@
 
 namespace UI {
 // Application-styled confirmation (title bar, theme, danger button) instead of a native
-// QMessageBox. "Cancel" is the default and focused choice; returns true on confirmation.
+// QMessageBox. The confirming button is the default and focused one (Enter / Space confirm at once);
+// keyboard focus is shown as a highlighted button, never a dotted frame. Returns true on confirmation.
 inline bool confirmAction(QWidget* parent, const QString& title, const QString& message,
                           const QString& confirmText, const QString& cancelText = I18n::text("Cancel")) {
     QDialog dialog(parent);
@@ -31,8 +32,8 @@ inline bool confirmAction(QWidget* parent, const QString& title, const QString& 
     auto* confirm = buttons->addButton(confirmText, QDialogButtonBox::AcceptRole);
     auto* cancel = buttons->addButton(cancelText, QDialogButtonBox::RejectRole);
     Design::role(confirm, "danger");
-    confirm->setAutoDefault(false);
-    cancel->setDefault(true);
+    cancel->setAutoDefault(false);
+    confirm->setDefault(true);
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
     QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     content->addWidget(buttons);
@@ -52,7 +53,7 @@ inline bool confirmAction(QWidget* parent, const QString& title, const QString& 
     };
     fitHeight();
     QTimer::singleShot(0, &dialog, fitHeight);
-    cancel->setFocus();
+    confirm->setFocus();
     return dialog.exec() == QDialog::Accepted;
 }
 }
