@@ -260,8 +260,10 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 setCursor(Qt::OpenHandCursor);
             } else if (!node->isHeaderHidden() && localY <= hdrH) {
                 const Canvas::NodeHeaderLayout headerLayout(nw);
-                const int button = headerLayout.hit(localX, localY);
-                if (button >= 0 && !(button == 1 && node->isInWindow())) {
+                int button = headerLayout.hit(localX, localY);
+                if (button < 0 && node->isInWindow())
+                    button = headerLayout.hitWindowButton(localX, localY);
+                if (button >= 0) {
                     hitHeaderNodeId = node->getId();
                     hitHeaderBtn = button;
                     setCursor(Qt::PointingHandCursor);
@@ -580,9 +582,11 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
     } else if (hitHeaderBtn >= 0) {
         const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(hitHeaderNodeId));
         const auto bounds = node->getBounds();
-        const auto buttonRect = node->isHeaderHidden()
-                                    ? Canvas::NodeHeaderLayout::restoreButton(bounds.width)
-                                    : Canvas::NodeHeaderLayout(bounds.width).button(hitHeaderBtn);
+        const Canvas::NodeHeaderLayout header(bounds.width);
+        const int windowButtonId = Canvas::NodeHeaderLayout::windowButtonId;
+        const auto buttonRect = node->isHeaderHidden() ? Canvas::NodeHeaderLayout::restoreButton(bounds.width)
+                                : hitHeaderBtn >= windowButtonId ? header.windowButton(hitHeaderBtn - windowButtonId)
+                                                                 : header.button(hitHeaderBtn);
         const QPoint gp =
             globalAnchor(bounds.x + float(buttonRect.center().x()), bounds.y + float(buttonRect.top()));
         switch (hitHeaderBtn) {
@@ -603,14 +607,27 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             break;
         case 0:
             if (node->isInWindow())
-                StyledTooltip::showTooltip("Return to Canvas", gp, TooltipPlacement::AboveCursor, "Click",
-                                           "Close the mini-app window and return the node to the canvas");
+                StyledTooltip::showTooltip("Close Window", gp, TooltipPlacement::AboveCursor, "Click",
+                                           "Return to Canvas");
             else
                 StyledTooltip::showTooltip("Close Node", gp, TooltipPlacement::AboveCursor, "Delete",
                                            "Remove node from canvas");
             break;
+        case Canvas::NodeHeaderLayout::windowButtonId:
+            StyledTooltip::showTooltip("Window size: 1024 x 768 / 1920 x 1080 / 960 x 1080", gp,
+                                       TooltipPlacement::AboveCursor, "Click");
+            break;
+        case Canvas::NodeHeaderLayout::windowButtonId + 1:
+            StyledTooltip::showTooltip("Previous screen half", gp, TooltipPlacement::AboveCursor, "Click");
+            break;
+        case Canvas::NodeHeaderLayout::windowButtonId + 2:
+            StyledTooltip::showTooltip("Next screen half", gp, TooltipPlacement::AboveCursor, "Click");
+            break;
         case 1:
-            if (!node->isInWindow()) // hidden in the mini-app window
+            if (node->isInWindow())
+                StyledTooltip::showTooltip("Return to Canvas", gp, TooltipPlacement::AboveCursor, "Click",
+                                           "Close the mini-app window and return the node to the canvas");
+            else
                 StyledTooltip::showTooltip("Detach into separate mini-app window", gp, TooltipPlacement::AboveCursor,
                                            "Popout", "Open the node in its own window; a ghost keeps its ports");
             break;

@@ -185,6 +185,8 @@ class CanvasWidget : public QWidget {
     void dockNode(const std::shared_ptr<Canvas::NodeEntity> &node, Canvas::DockSlot slot);
     void detachNodeToWindow(const std::shared_ptr<Canvas::NodeEntity> &node);
     void returnNodeToCanvas(const std::shared_ptr<Canvas::NodeEntity> &node);
+    // Mini-app window controls: 0 cycles the window size, 1/2 step it to the previous/next screen half.
+    void hostWindowCommand(const std::shared_ptr<Canvas::NodeEntity> &node, int command);
     void routeHostWindowEvent(NodeHostWindow *window, QEvent *event);
     QVariant hostWindowInputQuery(NodeHostWindow *window, Qt::InputMethodQuery query) const;
 

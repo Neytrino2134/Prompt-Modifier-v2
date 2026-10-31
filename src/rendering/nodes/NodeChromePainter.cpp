@@ -56,12 +56,22 @@ void paintHeader(const NodePaintContext& context) {
     p.fillRect(QRectF(0,0,nw,hdrH),banner);
     p.setPen(QPen(UI::Theme::color(45,65,86),0.8));p.drawLine(QPointF(0,hdrH-0.5),QPointF(nw,hdrH-0.5));
     for(int id=0;id<13;++id) {
-        if(id==1 && node.isInWindow())continue; // the close button already returns the node
-        // In a mini-app window the pin keeps the window on top and closing returns the node.
+        // In a mini-app window the pin keeps the window on top and the detach button returns the node.
         const bool active=id==11 && (node.isInWindow()?node.getProperty("window_on_top")=="1":node.isPinned());
-        const int icon=(id==10 && node.isCollapsed())?13:(id==0 && node.isInWindow())?14:id;
+        const int icon=(id==10 && node.isCollapsed())?13:(id==1 && node.isInWindow())?14:id;
         const auto r=layout.button(id);
         control(p,r,icon,node.getHoveredHeaderButton()==id,active);
+    }
+    if(node.isInWindow())for(int index=0;index<3;++index) {
+        // Window size and screen-half controls, as in the main window header.
+        const auto r=layout.windowButton(index);
+        const bool hovered=node.getHoveredHeaderButton()==Canvas::NodeHeaderLayout::windowButtonId+index;
+        control(p,r,-1,hovered,false);
+        const auto color=hovered?UI::Theme::color(235,247,255):UI::Theme::color(213,226,240);
+        auto svg=UI::VectorIcons::getSvgTemplate(index==0?UI::IconType::WinSizeCycle:index==1?UI::IconType::ChevronLeft:UI::IconType::ChevronRight);
+        svg.replace("COLOR",color.name());
+        const double icon=r.width()*.55;
+        QSvgRenderer(svg.toUtf8()).render(&p,QRectF(r.center()-QPointF(icon/2,icon/2),QSizeF(icon,icon)));
     }
     const float buttonBottom=10+layout.size();
     p.setPen(QPen(UI::Theme::color(53,75,97),0.8));p.drawLine(QPointF(layout.title().left()-10,12),QPointF(layout.title().left()-10,buttonBottom-2));
@@ -78,7 +88,7 @@ void paintHeader(const NodePaintContext& context) {
             if(r.left()>10) {p.setPen(QPen(UI::Theme::color(51,71,93),0.7));p.drawLine(QPointF(r.left()-3,r.top()+7),QPointF(r.left()-3,r.bottom()-7));}
         }
     }
-    QRectF titleRect=layout.title();
+    QRectF titleRect=layout.title(node.isInWindow());
     if(node.getKind()==Canvas::NodeKind::ImageEditor && layout.hasStatusPills())titleRect.setWidth(std::max(0.,layout.statusPill(1).left()-titleRect.left()-8));
     p.setFont(makeNodeFont(std::min(10.5f*Canvas::NodePresentation::titleScale(),float(titleRect.height()*.65)),QFont::DemiBold));p.setPen(UI::Theme::color(235,241,250));
     p.drawText(titleRect,Qt::AlignVCenter|Qt::AlignLeft, UI::I18n::text(p.fontMetrics().elidedText(UI::I18n::text(QString::fromStdString(node.getTitle())),Qt::ElideRight,int(titleRect.width()))));

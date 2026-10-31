@@ -180,6 +180,48 @@ void CanvasWidget::returnNodeToCanvas(const std::shared_ptr<Canvas::NodeEntity> 
     update();
 }
 
+void CanvasWidget::hostWindowCommand(const std::shared_ptr<Canvas::NodeEntity> &node, int command) {
+    auto *window = node ? hostWindowFor(node->getId()) : nullptr;
+    if (!window)
+        return;
+    auto *display = window->screen();
+    if (command == 0) {
+        // The same three presets as the main window, kept on the window's screen.
+        const QSize sizes[] = {QSize(1024, 768), QSize(1920, 1080), QSize(960, 1080)};
+        const int index = window->property("windowSizePreset").toInt() % 3;
+        window->setProperty("windowSizePreset", (index + 1) % 3);
+        const auto area = display ? display->availableGeometry() : QRect(0, 0, 1920, 1080);
+        const QSize size = sizes[index].boundedTo(area.size());
+        window->setGeometry(area.x() + (area.width() - size.width()) / 2, area.y() + (area.height() - size.height()) / 2,
+                            size.width(), size.height());
+    } else {
+        // Step through the halves of all screens, left to right, like the main window.
+        const int direction = command == 1 ? -1 : 1;
+        auto screens = QGuiApplication::screens();
+        std::sort(screens.begin(), screens.end(), [](QScreen *a, QScreen *b) {
+            const auto ga = a->geometry(), gb = b->geometry();
+            return ga.x() != gb.x() ? ga.x() < gb.x() : ga.y() < gb.y();
+        });
+        QList<QRect> halves;
+        int currentScreen = 0;
+        for (auto *candidate : screens) {
+            if (candidate == display)
+                currentScreen = int(halves.size()) / 2;
+            const auto area = candidate->availableGeometry();
+            halves.append(QRect(area.x(), area.y(), area.width() / 2, area.height()));
+            halves.append(QRect(area.x() + area.width() / 2, area.y(), area.width() - area.width() / 2, area.height()));
+        }
+        if (halves.isEmpty())
+            return;
+        int index = int(halves.indexOf(window->geometry()));
+        index = index < 0 ? currentScreen * 2 + (direction > 0 ? 1 : 0)
+                          : (index + direction + int(halves.size())) % int(halves.size());
+        window->setGeometry(halves[index]);
+    }
+    layoutHostedNodes();
+    update();
+}
+
 void CanvasWidget::layoutHostedNodes() {
     const auto nodes = hostedNodes();
     std::erase_if(m_hostSlots, [&](const auto &entry) {

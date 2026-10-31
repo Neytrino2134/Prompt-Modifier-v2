@@ -35,10 +35,21 @@ struct NodeHeaderLayout {
         const int cols=columns();
         return {10.+(pos%cols)*actionPitch(),secondRowY()+(pos/cols)*rowPitch(),size(),size()};
     }
-    QRectF title() const {
+    // Mini-app window controls (0 size cycle, 1 left half, 2 right half) sit before the action group.
+    static constexpr int windowButtonId=15;
+    QRectF windowButton(int index) const {
+        if(NodePresentation::simple())return {};
+        const float anchor=float(button(singleRow()?9:2).left())-8;
+        return {anchor-(3-index)*actionPitch(),10,size(),size()};
+    }
+    QRectF title(bool windowControls=false) const {
         const float x=float(button(11).right())+20;
-        const float right=float(button(singleRow()?9:2).left())-8;
+        const float right=float(windowControls?windowButton(0).left():button(singleRow()?9:2).left())-8;
         return {x,10,std::max(0.f,right-x),size()};
+    }
+    int hitWindowButton(float x,float y) const {
+        for(int index=0;index<3;++index)if(windowButton(index).contains(x,y))return windowButtonId+index;
+        return -1;
     }
     static constexpr float hiddenHeight=20.f;
     static QRectF restoreButton(float width=520.f) { return NodeHeaderLayout(width).button(12); }

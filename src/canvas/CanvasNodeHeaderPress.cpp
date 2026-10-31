@@ -83,6 +83,13 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
             }
         }
 
+        if (hitNode->isInWindow()) {
+            const int windowButton = headerLayout.hitWindowButton(localX, localY);
+            if (windowButton >= 0) {
+                hostWindowCommand(hitNode, windowButton - Canvas::NodeHeaderLayout::windowButtonId);
+                return true;
+            }
+        }
         // Copies of a docked/detached node go next to its canvas place, not its hosting slot.
         const auto canvasBounds = hitNode->isHosted() ? hitNode->restoreBounds() : hitNode->getBounds();
         // Action controls use the same rectangles as the painter.
@@ -99,8 +106,10 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
                     emit statusMessageChanged("Node closed");
                     return true;
                 }
-                case 1: { // Detach into a mini-app window ↗ (hidden in the window itself)
-                    if (!hitNode->isInWindow())
+                case 1: { // Detach into a mini-app window ↗ (in the window: return to canvas)
+                    if (hitNode->isInWindow())
+                        returnNodeToCanvas(hitNode);
+                    else
                         detachNodeToWindow(hitNode);
                     return true;
                 }

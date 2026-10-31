@@ -5,6 +5,7 @@
 #include <QIcon>
 #include <QMouseEvent>
 #include <QWindow>
+#include <cmath>
 
 namespace UI {
 
@@ -28,12 +29,24 @@ void NodeHostWindow::closeSilently() {
 }
 
 Qt::Edges NodeHostWindow::edgesAt(QPointF pos) const {
-    constexpr double band = 6;
+    // Bands follow the clipped card outline: straight sides, and along the rounded corners a
+    // wider diagonal zone, since the window's square corner pixels are cut away.
+    constexpr double band = 7, cornerReach = 12;
+    const double inset = Canvas::NodeVisualGeometry::frameInset, radius = Canvas::NodeVisualGeometry::frameRadius;
+    const double left = pos.x() - inset, top = pos.y() - inset;
+    const double right = width() - inset - pos.x(), bottom = height() - inset - pos.y();
+    const double horizontal = std::min(left, right), vertical = std::min(top, bottom);
+    const Qt::Edges diagonal = (left < right ? Qt::LeftEdge : Qt::RightEdge) | (top < bottom ? Qt::TopEdge : Qt::BottomEdge);
+    if (horizontal < radius && vertical < radius) // the rounded corner: a band along the arc
+        return std::hypot(radius - horizontal, radius - vertical) > radius - band ? diagonal : Qt::Edges();
+    // Straight bands close to a corner resize diagonally too.
+    if ((horizontal < band && vertical < radius + cornerReach) || (vertical < band && horizontal < radius + cornerReach))
+        return diagonal;
     Qt::Edges edges;
-    if (pos.x() < band) edges |= Qt::LeftEdge;
-    if (pos.x() >= width() - band) edges |= Qt::RightEdge;
-    if (pos.y() < band) edges |= Qt::TopEdge;
-    if (pos.y() >= height() - band) edges |= Qt::BottomEdge;
+    if (left < band) edges |= Qt::LeftEdge;
+    if (right < band) edges |= Qt::RightEdge;
+    if (top < band) edges |= Qt::TopEdge;
+    if (bottom < band) edges |= Qt::BottomEdge;
     return edges;
 }
 

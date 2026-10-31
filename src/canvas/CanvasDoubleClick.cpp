@@ -31,6 +31,7 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                     const Canvas::NodeHeaderLayout headerLayout(nw);
 
                     const bool hitBtn = headerLayout.hit(localX, localY) >= 0 ||
+                                        (node->isInWindow() && headerLayout.hitWindowButton(localX, localY) >= 0) ||
                                         (headerLayout.hasStatusPills() &&
                                          (headerLayout.statusPill(0).contains(localX, localY) ||
                                           headerLayout.statusPill(1).contains(localX, localY) ||
