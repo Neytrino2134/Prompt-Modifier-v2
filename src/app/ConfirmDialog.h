@@ -43,6 +43,9 @@ inline bool confirmAction(QWidget* parent, const QString& title, const QString& 
     // applyDialog styles "Cancel" as danger (red); here it is the safe choice: light blue hover.
     Design::role(cancel, "");
     cancel->setStyleSheet(Design::buttons() + "QPushButton:hover {background:#0284c7;color:white;}");
+    // Icons: the destructive action carries the cross, the safe choice the arrow.
+    confirm->setIcon(VectorIcons::get(IconType::WinClose, 19, "#b8d2f0", "#ffffff", "#e3f4ff"));
+    cancel->setIcon(VectorIcons::get(IconType::ChevronRight, 19, "#b8d2f0", "#ffffff", "#e3f4ff"));
     // polishActions() grows the buttons after layout, and a word-wrapped label makes the height
     // depend on the width: size the window from its final width.
     const auto fitHeight = [&dialog, root] {
