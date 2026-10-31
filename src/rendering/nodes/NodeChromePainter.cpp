@@ -14,7 +14,7 @@ void control(QPainter& p,const QRectF& r,int id,bool hovered,bool active) {
     const bool auxiliary=false;
     QColor fill=UI::Theme::color(QColor(20,36,56),auxiliary,true);
     if(active)fill=UI::Theme::color(QColor(0,125,189),auxiliary,true);
-    if(hovered)fill=UI::Theme::color(danger?QColor(220,38,38):QColor(22,62,96),auxiliary,true);
+    if(hovered)fill=UI::Theme::color(danger?QColor(145,30,48):QColor(22,62,96),auxiliary,true);
     p.setPen(Qt::NoPen);p.setBrush(fill);p.drawRoundedRect(r,Canvas::NodeVisualGeometry::controlRadius,Canvas::NodeVisualGeometry::controlRadius);
     QColor icon=(hovered || active)?UI::Theme::color(235,247,255):UI::Theme::color(213,226,240);
     const auto c=r.center();
