@@ -59,6 +59,7 @@ private:
     void detachClipboardHub();
     QVector<QPushButton*> m_tools;
     QPlainTextEdit* m_textEditor{};
+    QWidget* m_textFrame{};  // movable / resizable frame around the text editor
     QVector<QShortcut*> m_shortcuts;
     QPointF m_textAnchor;
     int m_textSize{24};
