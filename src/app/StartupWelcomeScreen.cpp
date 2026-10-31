@@ -1,3 +1,4 @@
+#include "ConfirmDialog.h"
 #include "StartupWelcomeScreen.h"
 #include <QWindow>
 
@@ -216,7 +217,14 @@ void StartupWelcomeScreen::setupUi(bool canResume) {
     startNew->setObjectName("welcomeStartNew");
     startNew->setCursor(Qt::PointingHandCursor);
     startNew->setStyleSheet(buttonStyle);
-    connect(startNew, &QPushButton::clicked, this, [this] { choose(Action::StartNew); });
+    // A previous workspace exists: starting a new canvas discards it, so ask first.
+    connect(startNew, &QPushButton::clicked, this, [this, canResume] {
+        if (canResume && !confirmAction(this, I18n::text("Start new canvas"),
+                                        I18n::text("The previous workspace will be lost. Start a new canvas anyway?"),
+                                        I18n::text("Start new")))
+            return;
+        choose(Action::StartNew);
+    });
     root->addSpacing(10);
     root->addWidget(startNew, 0, Qt::AlignHCenter);
 

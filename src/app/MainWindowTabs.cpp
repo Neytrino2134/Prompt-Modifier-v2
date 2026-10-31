@@ -1,3 +1,4 @@
+#include "ConfirmDialog.h"
 #include "debug/IdleCpuProfiler.h"
 #include "MainWindow.h"
 #include "MainWindowUiTypes.h"
@@ -244,38 +245,11 @@ void MainWindow::onTabClosed(const QString &tid) {
         return;
     }
     if(!(QApplication::keyboardModifiers()&Qt::ShiftModifier)) {
-        QDialog dialog(this);
-        dialog.setWindowTitle(UI::I18n::text("Close canvas tab"));
-        dialog.setMinimumWidth(440);
-        auto* root=new QVBoxLayout(&dialog);root->setContentsMargins(0,0,0,0);
-        auto* body=new QWidget(&dialog);auto* content=new QVBoxLayout(body);
-        content->setContentsMargins(18,16,18,16);content->setSpacing(14);
-        auto* message=new QLabel(UI::I18n::text("Close canvas \"%1\"? Its contents will be removed from the current workspace.").arg(m_tabStates.at(closingId).name),body);
-        message->setTextFormat(Qt::PlainText);message->setWordWrap(true);content->addWidget(message);
-        auto* buttons=new QDialogButtonBox(body);
-        auto* close=buttons->addButton(UI::I18n::text("Close tab"),QDialogButtonBox::AcceptRole);
-        auto* cancel=buttons->addButton(UI::I18n::text("Cancel"),QDialogButtonBox::RejectRole);
-        UI::Design::role(close,"danger");close->setAutoDefault(false);cancel->setDefault(true);
-        connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
-        connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
-        content->addWidget(buttons);root->addWidget(body);
-        UI::installDialogChrome(&dialog,root);UI::Design::applyDialog(&dialog);
-        // applyDialog styles "Cancel" as danger (red); here it is the safe choice: light blue hover.
-        UI::Design::role(cancel,"");
-        cancel->setStyleSheet(UI::Design::buttons()+"QPushButton:hover {background:#0284c7;color:white;}");
-        // polishActions() grows the buttons after layout; resize so they are not clipped at the bottom.
-        // A word-wrapped label makes the height depend on width, which a top-level
-        // window ignores until it is next resized: size it from the final width.
-        const auto fitHeight=[&dialog,root]{
-            dialog.adjustSize();
-            const int height=std::max(dialog.height(),root->totalHeightForWidth(dialog.width()));
-            dialog.setMinimumHeight(height);dialog.resize(dialog.width(),height);
-        };
-        fitHeight();QTimer::singleShot(0,&dialog,fitHeight);cancel->setFocus();
-        if(dialog.exec()!=QDialog::Accepted)return;
+        if(!UI::confirmAction(this,UI::I18n::text("Close canvas tab"),
+               UI::I18n::text("Close canvas \"%1\"? Its contents will be removed from the current workspace.").arg(m_tabStates.at(closingId).name),
+               UI::I18n::text("Close tab")))return;
         if(!m_tabStates.contains(closingId)||m_tabStates.size()<=1)return;
     }
-
     if (m_activeTabId == closingId) {
         QString replacement;
         const auto& tabs=m_appHeader->getTabsBar()->tabs();

@@ -2021,3 +2021,6 @@ Saved: %1 min ago	Сохранено: %1 мин назад
 Saved: %1 h ago	Сохранено: %1 ч назад
 Show Status	Показать статус
 Hide Status	Скрыть статус
+Remove all objects from the canvas? This cannot be undone.	Удалить все объекты с холста? Это действие нельзя отменить.
+The previous workspace will be lost. Start a new canvas anyway?	Предыдущая рабочая область будет потеряна. Всё равно создать новый холст?
+Start new	Создать новый

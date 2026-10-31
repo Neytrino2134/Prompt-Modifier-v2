@@ -1,3 +1,4 @@
+#include "ConfirmDialog.h"
 #include "services/StoragePaths.h"
 #include "MainWindow.h"
 #include "MainWindowUiTypes.h"
@@ -62,9 +63,9 @@ void MainWindow::onImportImages() {
 }
 
 void MainWindow::onClearCanvas() {
-    if (QMessageBox::question(this, "Clear Canvas",
-                              "Are you sure you want to clear all entities from the canvas?",
-                              QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes) {
+    if (UI::confirmAction(this, UI::I18n::text("Clear canvas"),
+                          UI::I18n::text("Remove all objects from the canvas? This cannot be undone."),
+                          UI::I18n::text("Clear"))) {
         m_canvasWidget->getScene().clear();
         m_canvasWidget->getCommandHistory().clear();
         setStatusMessage("Canvas cleared.");
