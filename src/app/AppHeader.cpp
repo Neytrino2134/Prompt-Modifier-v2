@@ -36,8 +36,13 @@ AppHeader::AppHeader(QWidget *parent) : QWidget(parent) {
             if(row->layout())row->layout()->setSpacing(2);
         }
         for(auto* b:findChildren<QPushButton*>()) {
-            if(dynamic_cast<HeaderModuleButton*>(b) || (m_tabsBar && m_tabsBar->isAncestorOf(b)))continue;
+            if(dynamic_cast<HeaderModuleButton*>(b) || (m_tabsBar && m_tabsBar->isAncestorOf(b)) || b==m_statusToggleBtn)continue;
             HeaderAppearance::button(b,b->text().isEmpty() || b==m_langBtn);
+        }
+        if(m_statusToggleBtn) {  // compact eye: smaller than the regular header buttons
+            const int eye=qMax(20,size-12);
+            m_statusToggleBtn->setFixedSize(eye,eye);m_statusToggleBtn->setIconSize(QSize(qMax(12,eye-12),qMax(12,eye-12)));
+            m_statusToggleBtn->setStyleSheet(Design::buttons()+QString("QPushButton {padding:0;border-radius:%1px;}").arg(HeaderAppearance::radius()));
         }
         for(auto* box:{m_realtimeStatusBox,m_batchStatusBox}) {
             box->setFixedHeight(size);

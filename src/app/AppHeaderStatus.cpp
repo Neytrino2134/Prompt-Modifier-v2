@@ -62,12 +62,15 @@ void AppHeader::applyStatusToggle() {
     if (!m_statusToggleBtn)
         return;
     m_statusToggleBtn->setIcon(VectorIcons::get(m_statusHidden ? IconType::EyeOff : IconType::Eye, 24, "#94a3b8", "#ffffff", "#00d2ff"));
-    m_statusToggleBtn->setIconSize(QSize(24, 24));
     m_statusToggleBtn->setToolTip(I18n::text(m_statusHidden ? "Show Status" : "Hide Status"));
     updateStatusPillVisibility();
 }
 
 void AppHeader::updateStatusPillVisibility() {
+    // The eye hides the whole status area: the save / entity / zoom pills of the status row too.
+    for (QWidget *pill : {static_cast<QWidget *>(m_canvasInfoLabel), static_cast<QWidget *>(m_autoSaveLabel)})
+        if (pill && pill->isVisibleTo(m_row2Widget) == m_statusHidden)
+            pill->setVisible(!m_statusHidden);
     if (m_statusHidden) {
         for (QWidget *pill : {static_cast<QWidget *>(m_canvasMessageLabel), static_cast<QWidget *>(m_systemStatusLabel),
                               static_cast<QWidget *>(m_timerDisplayLabel), static_cast<QWidget *>(m_fpsDisplayLabel)})

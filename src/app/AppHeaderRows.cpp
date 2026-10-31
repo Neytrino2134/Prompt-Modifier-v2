@@ -598,13 +598,16 @@ void AppHeader::createRow3Toolbar() {
     // Eye: hides the status pills next to it (remembered between runs).
     m_statusToggleBtn = new QPushButton(m_row3Widget);
     m_statusToggleBtn->setObjectName("statusToggleButton");
-    m_statusToggleBtn->setFixedSize(40, 40);
+    m_statusToggleBtn->setFixedSize(28, 28);
+    m_statusToggleBtn->setIconSize(QSize(16, 16));
+    m_statusToggleBtn->setCursor(Qt::PointingHandCursor);
     m_statusHidden = QSettings("PromptModifier2", "PromptModifierApp").value("header/status_hidden", false).toBool();
     connect(m_statusToggleBtn, &QPushButton::clicked, this, [this] {
         m_statusHidden = !m_statusHidden;
         QSettings("PromptModifier2", "PromptModifierApp").setValue("header/status_hidden", m_statusHidden);
         applyStatusToggle();
     });
+    m_statusToggleBtn->setStyleSheet(Design::buttons()+"QPushButton {padding:0;}");
     layout->addWidget(m_statusToggleBtn);
 
     // Debug Console Button
@@ -616,7 +619,7 @@ void AppHeader::createRow3Toolbar() {
     connect(m_debugConsoleBtn, &QPushButton::clicked, this, &AppHeader::debugConsoleRequested);
     layout->addWidget(m_debugConsoleBtn);
 
-    for(auto* button:{m_collapseToolbarBtn,m_homeBtn,mainMenuBtn,m_resetCanvasBtn,m_clearCanvasBtn,m_undoBtn,m_redoBtn,m_debugConsoleBtn,m_statusToggleBtn}) {
+    for(auto* button:{m_collapseToolbarBtn,m_homeBtn,mainMenuBtn,m_resetCanvasBtn,m_clearCanvasBtn,m_undoBtn,m_redoBtn,m_debugConsoleBtn}) {
         button->setStyleSheet(Design::buttons()+"QPushButton {padding:0;}");
         button->setIconSize(QSize(24,24));button->setCursor(Qt::PointingHandCursor);
     }
