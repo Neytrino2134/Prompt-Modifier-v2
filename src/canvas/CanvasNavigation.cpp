@@ -44,6 +44,8 @@ void CanvasWidget::setActiveTool(CanvasTool tool) {
 }
 
 void CanvasWidget::wheelEvent(QWheelEvent *event) {
+    if (hostedWheel(event))
+        return;
     StyledTooltip::hideTooltip();
     float delta = event->angleDelta().y();
 

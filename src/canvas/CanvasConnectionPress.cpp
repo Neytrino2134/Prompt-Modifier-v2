@@ -7,7 +7,7 @@ bool CanvasWidget::beginConnectionOrResize(QMouseEvent *event, const Canvas::Poi
     // Check bottom-right corner resize on all entities
     for (const auto &ent : m_scene.getAllEntities()) {
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent.second);
-        if (node && !node->isCollapsed() && node->getKind() != Canvas::NodeKind::RerouteDot) {
+        if (node && !node->isCollapsed() && !node->isHosted() && node->getKind() != Canvas::NodeKind::RerouteDot) {
             float rx = node->getBounds().x + node->getBounds().width;
             float ry = node->getBounds().y + node->getBounds().height;
             if (worldPos.x >= rx - 18.0f && worldPos.x <= rx + 6.0f && worldPos.y >= ry - 18.0f &&
@@ -29,7 +29,7 @@ bool CanvasWidget::beginConnectionOrResize(QMouseEvent *event, const Canvas::Poi
     }
 
     // Check port connection wire dragging
-    auto nearby = m_scene.queryInRect(Canvas::Rect{worldPos.x - 30.0f, worldPos.y - 30.0f, 60.0f, 60.0f});
+    auto nearby = queryWithGhosts(Canvas::Rect{worldPos.x - 30.0f, worldPos.y - 30.0f, 60.0f, 60.0f});
     for (const auto &ent : nearby) {
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
         if (node && !node->isCollapsed()) {

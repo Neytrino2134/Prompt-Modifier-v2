@@ -1,0 +1,29 @@
+#pragma once
+#include "../canvas/NodeEntity.h"
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace Rendering {
+// A docked node drawn over the canvas (or into its own window) with a camera of its own.
+struct HostedNodeView {
+    std::shared_ptr<Canvas::NodeEntity> node;
+    Canvas::CanvasCamera camera;
+    Canvas::Rect screenRect;
+};
+
+// A pre-rasterized card: ghost cards live in world space, dock UI sprites in canvas pixels.
+struct HostedSprite {
+    Canvas::Rect rect;
+    std::string textureKey;
+    float opacity{1.f};
+};
+
+struct HostedNodeFrame {
+    std::vector<HostedSprite> ghosts;
+    std::vector<std::shared_ptr<Canvas::NodeEntity>> ghostNodes; // ports drawn on the ghost cards
+    std::vector<HostedSprite> backdrops; // canvas pixels, under the docked nodes
+    std::vector<HostedNodeView> docked;
+    std::vector<HostedSprite> overlays; // canvas pixels, above the docked nodes
+};
+} // namespace Rendering

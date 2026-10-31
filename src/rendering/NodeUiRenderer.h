@@ -42,10 +42,18 @@ class NodeUiRenderer {
     void setPreviewRequestHandler(PreviewRequest request) { m_requestPreview = std::move(request); }
     void beginFrame(float zoom, float deviceScale = 1.f) {
         Canvas::NodePresentation::zoom=zoom;
+        m_frameZoom = zoom;
+        m_deviceScale = deviceScale;
         m_viewScale = zoom * deviceScale;
         m_rasterBudget.start();
         m_rastersThisFrame=0;
         m_deferred = false;
+    }
+    // Docked and windowed nodes are drawn at 100% whatever the canvas zoom.
+    void setHostedPass(bool hosted) {
+        const float zoom = hosted ? 1.f : m_frameZoom;
+        Canvas::NodePresentation::zoom = zoom;
+        m_viewScale = zoom * m_deviceScale;
     }
     bool hasDeferredWork() const { return m_deferred; }
     // Hovered buttons with scrolling text: each frame only their area is re-rastered and uploaded
@@ -88,6 +96,8 @@ class NodeUiRenderer {
     float m_resizeScale{1.0f};
     PreviewRequest m_requestPreview;
     float m_viewScale{1.f};
+    float m_frameZoom{1.f};
+    float m_deviceScale{1.f};
     QElapsedTimer m_rasterBudget;
     bool m_deferred = false;
     int m_rastersThisFrame=0;

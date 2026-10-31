@@ -12,6 +12,9 @@
 #include <memory>
 #include <vector>
 #include <optional>
+#include <unordered_map>
+
+class QMenu;
 
 #include "../app/GlassSurfaceEffect.h"
 #include "CanvasCamera.h"
@@ -24,6 +27,7 @@
 #include "../rendering/ShaderManager.h"
 #include "../rendering/TextureManager.h"
 #include "../rendering/ImageRenderer.h"
+#include "../rendering/HostedNodeFrame.h"
 #include "../rendering/NotificationOverlay.h"
 #include "../services/ImageLoader.h"
 #include "../services/ClipboardService.h"
@@ -32,6 +36,7 @@
 
 namespace UI {
 struct BatchPreparePressContext;
+class NodeHostWindow;
 
 class CanvasWidget : public QWidget {
     Q_OBJECT
@@ -174,6 +179,14 @@ class CanvasWidget : public QWidget {
     void dropIconConverterFiles(const std::shared_ptr<Canvas::NodeEntity> &node, const QStringList &files, QPointF local);
     void openComfyWorkflowModalForNode(std::shared_ptr<Canvas::NodeEntity> node);
     void refreshAllNodes();
+
+    // Node docking: a docked node is pinned over the canvas, a detached one lives in its own
+    // window; both leave a ghost card with the node's ports on the canvas.
+    void dockNode(const std::shared_ptr<Canvas::NodeEntity> &node, Canvas::DockSlot slot);
+    void detachNodeToWindow(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void returnNodeToCanvas(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void routeHostWindowEvent(NodeHostWindow *window, QEvent *event);
+    QVariant hostWindowInputQuery(NodeHostWindow *window, Qt::InputMethodQuery query) const;
 
   signals:
     void historyAvailabilityChanged(bool canUndo, bool canRedo);
@@ -465,6 +478,62 @@ class CanvasWidget : public QWidget {
     void captureGlassSurfaces();
     bool m_glassTestVisible{false};
     bool m_glassTestDragging{false};
+
+    // Node docking and detached windows (CanvasNodeHosting*.cpp)
+    struct HostScope;
+    struct DockTargetPanel {
+        int side; // 0 top strip, 1 left, 2 right
+        Canvas::Rect rect;
+        float opacity;
+        std::vector<std::pair<Canvas::DockSlot, Canvas::Rect>> buttons; // panel-local
+    };
+    bool hostedMousePress(QMouseEvent *event);
+    bool hostedMouseMove(QMouseEvent *event);
+    bool hostedMouseRelease(QMouseEvent *event);
+    bool hostedDoubleClick(QMouseEvent *event);
+    bool hostedWheel(QWheelEvent *event);
+    bool hostedKey(QKeyEvent *event);
+    bool hostedInputMethod(QInputMethodEvent *event);
+    void layoutHostedNodes();
+    Rendering::HostedNodeFrame buildHostedFrame();
+    void renderHostWindows();
+    void closeHostWindows();
+    std::vector<std::shared_ptr<Canvas::NodeEntity>> hostedNodes() const;
+    std::shared_ptr<Canvas::NodeEntity> dockedNodeAt(QPointF canvasPos) const;
+    std::shared_ptr<Canvas::NodeEntity> ghostAt(const Canvas::Point2D &world) const;
+    std::vector<std::shared_ptr<Canvas::CanvasEntity>> queryWithGhosts(const Canvas::Rect &rect) const;
+    Canvas::Rect dockArea() const;
+    Canvas::Rect dockedScreenRect(const Canvas::NodeEntity &node) const;
+    QPointF hostOrigin(const Canvas::NodeEntity &node) const;
+    Canvas::CanvasCamera hostCamera(const Canvas::NodeEntity &node, QPointF origin) const;
+    Canvas::CanvasCamera cameraForNode(const Canvas::NodeEntity &node) const;
+    NodeHostWindow *hostWindowFor(Canvas::EntityId id) const;
+    void updateDockTargets(QPoint pos);
+    void clearDockTargets();
+    std::vector<DockTargetPanel> dockTargetPanels() const;
+    void addHostingActions(QMenu &menu, const std::shared_ptr<Canvas::NodeEntity> &node);
+    void dispatchHostedPress(const std::shared_ptr<Canvas::NodeEntity> &node, QPointF origin, QMouseEvent *event);
+    void showGhostMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &globalPos);
+
+    Canvas::EntityId m_hostScopeId{0};
+    Canvas::CanvasCamera m_hostCanvasCamera;
+    Canvas::EntityId m_hostCaptureId{0};
+    bool m_hostTearPending{false};
+    QPoint m_hostPressPos;
+    QPointF m_hostPressLocal;
+    bool m_hostWindowDrag{false};
+    QPoint m_hostWindowDragOffset;
+    bool m_hostHovering{false};
+    std::unordered_map<Canvas::EntityId, int> m_hostSlots;
+    std::vector<NodeHostWindow *> m_hostWindows;
+    Canvas::EntityId m_dockDragNodeId{0};
+    Canvas::DockSlot m_dockHoverSlot{Canvas::DockSlot::None};
+    bool m_dockPanelShown[3]{};
+    QElapsedTimer m_dockPanelClock[3];
+    Canvas::EntityId m_ghostDragId{0};
+    Canvas::Point2D m_ghostDragStartWorld;
+    Canvas::Point2D m_ghostDragStartPos;
+    Canvas::EntityId m_ghostHoverId{0};
 
     bool m_d3dInitialized{false};
     QElapsedTimer m_textDoubleClickClock;

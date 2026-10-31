@@ -75,6 +75,8 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
             }
         }
 
+        // Copies of a docked/detached node go next to its canvas place, not its hosting slot.
+        const auto canvasBounds = hitNode->isHosted() ? hitNode->restoreBounds() : hitNode->getBounds();
         // Action controls use the same rectangles as the painter.
         for (int i = 0; i < 10; ++i) {
             if (headerLayout.button(i).contains(localX, localY)) {
@@ -85,8 +87,11 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
                     emit statusMessageChanged("Node closed");
                     return true;
                 }
-                case 1: { // Detach / Mini-App ↗
-                    openNodeInspector(hitNode);
+                case 1: { // Detach into a mini-app window ↗ (returns it when already detached)
+                    if (hitNode->isInWindow())
+                        returnNodeToCanvas(hitNode);
+                    else
+                        detachNodeToWindow(hitNode);
                     return true;
                 }
                 case 2: { // Cut Connections ✂
@@ -102,8 +107,8 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
                 case 3: { // Duplicate Node 🔲
                     Canvas::EntityId newId = m_scene.generateId();
                     auto cloned = Canvas::NodeFactory::createNode(
-                        hitNode->getKind(), newId, hitNode->getBounds().x + 30.0f,
-                        hitNode->getBounds().y + 30.0f, hitNode->getTitle());
+                        hitNode->getKind(), newId, canvasBounds.x + 30.0f,
+                        canvasBounds.y + 30.0f, hitNode->getTitle());
                     if (cloned) {
                         m_scene.clearSelection();
                         cloned->setSelected(true);
@@ -117,8 +122,8 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
                 case 4: { // Duplicate with Content ➕
                     Canvas::EntityId newId = m_scene.generateId();
                     auto cloned = Canvas::NodeFactory::createNode(
-                        hitNode->getKind(), newId, hitNode->getBounds().x + 30.0f,
-                        hitNode->getBounds().y + 30.0f, hitNode->getTitle());
+                        hitNode->getKind(), newId, canvasBounds.x + 30.0f,
+                        canvasBounds.y + 30.0f, hitNode->getTitle());
                     if (cloned) {
                         cloned->setContentText(hitNode->getContentText());
                         cloned->setImagePathA(hitNode->getImagePathA());

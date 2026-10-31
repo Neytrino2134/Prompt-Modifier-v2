@@ -6,6 +6,7 @@
 #include <QSettings>
 #include <QApplication>
 #include <QScopedValueRollback>
+#include <QScopeGuard>
 #include "rendering/NodeAppearance.h"
 
 namespace UI {
@@ -135,6 +136,7 @@ CanvasWidget::~CanvasWidget() {
     if (!m_activeBatchPrepareNode.expired())
         Services::Batch3DExecutionService::instance().cancelBatch();
     m_renderTimer.stop();
+    closeHostWindows(); // Their swap chains belong to this device.
     m_imageLoader.setReadyCallback({});
     m_imageRenderer->cleanup();
     m_textureManager->cleanup();
@@ -240,7 +242,14 @@ void CanvasWidget::setWireStyle(int style) {
 void CanvasWidget::onRenderTick() {
     PM_CPU_SCOPE("CanvasWidget::onRenderTick");
     if(m_rendering)return;
-    QScopedValueRollback<bool> rendering(m_rendering,true);    Canvas::NodePresentation::zoom=m_camera.getZoom();
+    QScopedValueRollback<bool> rendering(m_rendering,true);
+    // A menu opened from a docked node runs its event loop inside that node's camera scope;
+    // frames rendered meanwhile still show the canvas through its own camera.
+    std::optional<Canvas::CanvasCamera> hostedCamera;
+    if(m_hostScopeId){hostedCamera=m_camera;m_camera=m_hostCanvasCamera;}
+    const auto restoreHostedCamera=qScopeGuard([&]{if(hostedCamera){m_camera=*hostedCamera;Canvas::NodePresentation::zoom=1.f;}});
+    Canvas::NodePresentation::zoom=m_camera.getZoom();
+    layoutHostedNodes();
     const bool simple=Canvas::NodePresentation::simple();
     const float headerScale=simple?Canvas::NodePresentation::titleScale():1.f;
     if(property("simpleNodePresentation").toBool()!=simple || property("simpleNodeHeaderScale").toFloat()!=headerScale) {
@@ -249,7 +258,12 @@ void CanvasWidget::onRenderTick() {
         for(const auto& [id,entity]:m_scene.getAllEntities())
             if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity))node->updatePortLayout();
     }
-    if(m_textController.isActive())m_textController.refreshFieldLayout(m_scene);
+    if(m_textController.isActive()) {
+        const auto edited=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_textController.getActiveNodeId()));
+        QScopedValueRollback<float> zoom(Canvas::NodePresentation::zoom);
+        if(edited&&edited->isHosted())Canvas::NodePresentation::zoom=1.f; // hosted nodes lay out at 100%
+        m_textController.refreshFieldLayout(m_scene);
+    }
     m_renderTimer.stop();
     // 1. Process asynchronous image loads and upload ready textures to GPU
     m_imageLoader.processReadyImages(m_textureManager.get(), &m_scene);
@@ -295,8 +309,9 @@ void CanvasWidget::onRenderTick() {
 
         m_imageRenderer->getNodeUiRenderer().beginFrame(m_camera.getZoom(),float(devicePixelRatioF()));
         m_imageRenderer->updateFps(m_currentFps, m_currentFrameTimeMs);
+        const auto hosted=buildHostedFrame();
         m_imageRenderer->render(m_scene, m_camera, w, h, marqueePtr, wireStartPtr, wireEndPtr, wireColPtr,
-                                m_hoveredNodeId, m_hoveredPortId, guidesPtr, glassPtr, &m_textController);
+                                m_hoveredNodeId, m_hoveredPortId, guidesPtr, glassPtr, &m_textController, &hosted);
 
         if(m_notificationProvider) m_imageRenderer->renderNotifications(m_notificationProvider(),float(width()),float(height()),m_glassEnabled,float(m_glassAnimationTimer.elapsed()%600000)/1000.f);
         captureGlassSurfaces();
@@ -307,6 +322,10 @@ void CanvasWidget::onRenderTick() {
         if(std::any_of(glass.begin(),glass.end(),[](const auto& overlay){return overlay.shimmerStrength>0.f;}))
             if(!m_renderTimer.isActive())m_renderTimer.start();
         if(m_imageLoader.hasReadyImages()||m_imageRenderer->getNodeUiRenderer().hasDeferredWork())update();
+    }
+    if(m_d3dInitialized && !m_hostWindows.empty()) {
+        if(!active)m_imageRenderer->getNodeUiRenderer().beginFrame(m_camera.getZoom(),float(devicePixelRatioF()));
+        renderHostWindows();
     }
     // Scrolling button text animates every frame, but only the button's area of the card is
     // re-rastered and uploaded (see NodeUiRenderer::markScrollRegionsDirty).
@@ -322,7 +341,8 @@ void CanvasWidget::update() {
 }
 
 void CanvasWidget::requestFrame() {
-    if(isVisible()&&!window()->isMinimized()&&!m_renderTimer.isActive())m_renderTimer.start();
+    // Mini-app windows keep rendering while the main window is minimized.
+    if(((isVisible()&&!window()->isMinimized())||!m_hostWindows.empty())&&!m_renderTimer.isActive())m_renderTimer.start();
 }
 
 QImage CanvasWidget::captureGpuFrame() {

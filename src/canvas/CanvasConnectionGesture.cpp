@@ -18,7 +18,7 @@ bool CanvasWidget::updateConnectionGesture(QMouseEvent *event, const Canvas::Poi
         const auto *startPort = startNode ? startNode->findPort(m_connectingStartPortId) : nullptr;
 
         // Find candidate compatible input port under cursor to highlight and magnetic-snap
-        auto nearby = m_scene.queryInRect(Canvas::Rect{worldPos.x - 40.0f, worldPos.y - 40.0f, 80.0f, 80.0f});
+        auto nearby = queryWithGhosts(Canvas::Rect{worldPos.x - 40.0f, worldPos.y - 40.0f, 80.0f, 80.0f});
         for (const auto &ent : nearby) {
             if (ent && ent->getId() != m_connectingStartNodeId) {
                 auto targetNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);

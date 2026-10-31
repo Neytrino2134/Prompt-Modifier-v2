@@ -62,7 +62,12 @@ void CanvasWidget::spawnNode(Canvas::NodeKind kind, const Canvas::Point2D &world
         QString("Added %1 node").arg(QString::fromStdString(Canvas::NodeEntity::getNodeKindName(kind))));
 }
 
-void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2D &worldPos) {
+void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2D &pointerWorld) {
+    // Over a docked node the pointer's world point belongs to the node's own camera;
+    // anything the menu creates goes to the canvas under the pointer.
+    const Canvas::Point2D worldPos = m_hostScopeId
+        ? m_hostCanvasCamera.screenToWorld(float(screenPos.x()), float(screenPos.y()), float(width()), float(height()))
+        : pointerWorld;
     GlassMenu menu(this);
     menu.setStyleSheet("QMenu { background-color: #1a1e27; color: #d0d4dc; border: 1px solid #333842; "
                        "font-size: 13px; padding: 4px; }"
@@ -70,7 +75,7 @@ void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2
                        "QMenu::item:selected { background-color: #0078d4; color: #ffffff; }"
                        "QMenu::separator { height: 1px; background: #2f3440; margin: 4px 0px; }");
 
-    auto hitEntity = m_scene.hitTest(worldPos.x, worldPos.y);
+    auto hitEntity = m_scene.hitTest(pointerWorld.x, pointerWorld.y);
     auto hitNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
 
     if (hitNode) {
@@ -81,8 +86,8 @@ void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2
             update();
         });
         menu.addSeparator();
-        float localX = worldPos.x - hitNode->getBounds().x;
-        float localY = worldPos.y - hitNode->getBounds().y;
+        float localX = pointerWorld.x - hitNode->getBounds().x;
+        float localY = pointerWorld.y - hitNode->getBounds().y;
         auto hitField = Canvas::NodeLayout::hitTestTextField(*hitNode, QPointF(localX, localY));
 
         if (hitField) {
@@ -143,6 +148,8 @@ void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2
             menu.addAction("⚡ Select Provider (Gemini / ComfyUI)",
                            [this, hitNode, screenPos]() { showProviderMenu(hitNode, screenPos); });
         }
+        menu.addSeparator();
+        addHostingActions(menu, hitNode);
         menu.addSeparator();
     }
 

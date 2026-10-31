@@ -6,6 +6,8 @@
 namespace UI {
 
 void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
+    if (hostedDoubleClick(event))
+        return;
     if (event->button() == Qt::LeftButton) {
         float w = static_cast<float>(width());
         float h = static_cast<float>(height());

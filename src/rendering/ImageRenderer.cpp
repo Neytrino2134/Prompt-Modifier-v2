@@ -48,7 +48,8 @@ void ImageRenderer::render(const Canvas::CanvasScene &scene, const Canvas::Canva
                            const DirectX::XMFLOAT4 *activeWireColor, Canvas::EntityId hoveredNodeId,
                            const std::string &hoveredPortId, const std::vector<SmartGuide> *smartGuides,
                            const std::vector<GlassOverlay> *glassOverlays,
-                           const Canvas::CanvasTextController *textController) {
+                           const Canvas::CanvasTextController *textController,
+                           const HostedNodeFrame *hosted) {
     PM_CPU_SCOPE("ImageRenderer::render");
     if (!m_initialized || viewportWidth <= 0 || viewportHeight <= 0)
         return;
@@ -88,6 +89,12 @@ void ImageRenderer::render(const Canvas::CanvasScene &scene, const Canvas::Canva
     // 4. Render visible entities (images, nodes) and their grouped ports in Z-order
     renderEntities(scene, camera, viewportWidth, viewportHeight, hoveredNodeId, hoveredPortId,
                    textController);
+    if (hosted && !hosted->ghosts.empty()) {
+        beginQuadPass();
+        drawSprites(hosted->ghosts);
+        for (const auto &node : hosted->ghostNodes)
+            renderNodePorts(node, hoveredNodeId, hoveredPortId);
+    }
 
     // 5. Render marquee selection if active
     if (marqueeBox) {
@@ -98,6 +105,11 @@ void ImageRenderer::render(const Canvas::CanvasScene &scene, const Canvas::Canva
     if (smartGuides && !smartGuides->empty()) {
         renderSmartGuides(*smartGuides, camera, viewportWidth, viewportHeight);
     }
+
+    // 6b. Docked nodes and the docking targets sit above the canvas, below the app panels.
+    if (hosted)
+        renderHostedFrame(*hosted, camera, viewportWidth, viewportHeight, hoveredNodeId, hoveredPortId,
+                          textController);
 
     // 7. Render Frosted Glass Overlays (Header, Floating Palette, Docks, HUD)
     if (glassOverlays && !glassOverlays->empty()) {
@@ -132,6 +144,62 @@ void ImageRenderer::renderGrid(const Canvas::CanvasCamera &camera, float viewpor
 
     ctx->Draw(3, 0); // Fullscreen triangle
     m_stats.drawCalls++;
+}
+
+void ImageRenderer::renderHostedFrame(const HostedNodeFrame &hosted, const Canvas::CanvasCamera &camera,
+                                      float viewportWidth, float viewportHeight, Canvas::EntityId,
+                                      const std::string &, const Canvas::CanvasTextController *textController) {
+    if (hosted.backdrops.empty() && hosted.docked.empty() && hosted.overlays.empty())
+        return;
+    auto *ctx = m_device->getContext();
+    // Canvas-pixel camera: world coordinates equal widget coordinates.
+    Canvas::CanvasCamera screen;
+    screen.setPosition(viewportWidth * .5f, viewportHeight * .5f);
+    m_shaderManager->updateCameraBuffer(ctx, screen.getViewProjectionMatrix(viewportWidth, viewportHeight));
+    beginQuadPass();
+    drawSprites(hosted.backdrops);
+    for (const auto &view : hosted.docked)
+        renderHostedNode(view, viewportWidth, viewportHeight, textController);
+    m_shaderManager->updateCameraBuffer(ctx, screen.getViewProjectionMatrix(viewportWidth, viewportHeight));
+    beginQuadPass();
+    drawSprites(hosted.overlays);
+    m_shaderManager->updateCameraBuffer(ctx, camera.getViewProjectionMatrix(viewportWidth, viewportHeight));
+}
+
+void ImageRenderer::renderHostedNode(const HostedNodeView &view, float viewportWidth, float viewportHeight,
+                                     const Canvas::CanvasTextController *textController) {
+    if (!m_initialized || !view.node)
+        return;
+    m_shaderManager->updateCameraBuffer(m_device->getContext(),
+                                        view.camera.getViewProjectionMatrix(viewportWidth, viewportHeight));
+    beginQuadPass();
+    m_nodeUiRenderer.setHostedPass(true);
+    renderNode(view.node, view.node->isSelected(), 1.f, textController);
+    m_nodeUiRenderer.setHostedPass(false);
+}
+
+void ImageRenderer::beginQuadPass() {
+    ID3D11DeviceContext *ctx = m_device->getContext();
+    UINT stride = sizeof(Vertex2D);
+    UINT offset = 0;
+    ID3D11Buffer *vb = m_dynamicVertexBuffer.Get();
+    ctx->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
+    ctx->IASetInputLayout(m_shaderManager->getInputLayout());
+    ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    ctx->VSSetShader(m_shaderManager->getQuadVS(), nullptr, 0);
+    ctx->PSSetShader(m_shaderManager->getQuadPS(), nullptr, 0);
+    ID3D11Buffer *camCb = m_shaderManager->getCameraConstantBuffer();
+    ID3D11Buffer *quadCb = m_shaderManager->getQuadConstantBuffer();
+    ctx->VSSetConstantBuffers(0, 1, &camCb);
+    ctx->PSSetConstantBuffers(1, 1, &quadCb);
+}
+
+void ImageRenderer::drawSprites(const std::vector<HostedSprite> &sprites) {
+    for (const auto &sprite : sprites) {
+        auto *srv = m_textureManager->getTextureSRV(sprite.textureKey);
+        if (srv)
+            drawQuad(sprite.rect, srv, false, 0.f, {0, 0, 0, 0}, {1, 1, 1, sprite.opacity});
+    }
 }
 
 void ImageRenderer::updateFps(float fps, float frameTimeMs) {

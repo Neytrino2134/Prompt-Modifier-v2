@@ -4,6 +4,8 @@
 namespace UI {
 
 void CanvasWidget::mousePressEvent(QMouseEvent *event) {
+    if (hostedMousePress(event))
+        return;
     // A fresh press owns the gesture, even if a popup/native drag swallowed
     // the preceding release. Stale gallery gestures must not capture headers.
     if(event->button()==Qt::LeftButton) {

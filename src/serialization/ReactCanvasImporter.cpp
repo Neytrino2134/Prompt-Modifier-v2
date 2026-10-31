@@ -85,6 +85,14 @@ bool SceneSerializer::importReactCanvas(const QJsonObject &root, Canvas::CanvasS
                         o["isCollapsed"].toBool(o["collapsed"].toBool()));
         n->setPinned(o["isPinned"].toBool(o["pinned"].toBool()));
         n->setHeaderHidden(kind != Canvas::NodeKind::RerouteDot && o["headerHidden"].toBool(false));
+        // The React canvas keeps the docked size on the node and the canvas size in dockState.original.
+        const auto dockState = o["dockState"].toObject();
+        const auto dock = Canvas::NodeHosting::slotFromKey(dockState["mode"].toString());
+        if (kind != Canvas::NodeKind::RerouteDot && (dock != Canvas::DockSlot::None || o["isDetachedWindow"].toBool())) {
+            const auto original = dockState["original"].toObject();
+            n->setHosting(dock, dock == Canvas::DockSlot::None,
+                          {float(x), float(y), float(original["width"].toDouble(w)), float(original["height"].toDouble(h))});
+        }
         n->setProperty("react_original_id", id.toStdString());
         n->setProperty("react_original_node", QJsonDocument(o).toJson(QJsonDocument::Compact).toStdString());
         const auto text = o["value"].toString();

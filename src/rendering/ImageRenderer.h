@@ -6,6 +6,7 @@
 #include "TextureManager.h"
 #include "ConnectionRenderer.h"
 #include "NodeUiRenderer.h"
+#include "HostedNodeFrame.h"
 #include "../canvas/CanvasScene.h"
 #include "../canvas/CanvasCamera.h"
 
@@ -75,8 +76,12 @@ public:
         const std::string& hoveredPortId = "",
         const std::vector<SmartGuide>* smartGuides = nullptr,
         const std::vector<GlassOverlay>* glassOverlays = nullptr,
-        const Canvas::CanvasTextController* textController = nullptr
+        const Canvas::CanvasTextController* textController = nullptr,
+        const HostedNodeFrame* hosted = nullptr
     );
+    // Draws one hosted node into the bound render target through its own camera.
+    void renderHostedNode(const HostedNodeView& view, float viewportWidth, float viewportHeight,
+                          const Canvas::CanvasTextController* textController = nullptr);
 
     void renderNotifications(const std::vector<NotificationOverlay>& overlays,float width,float height,bool glass,float timeSeconds);
 
@@ -97,6 +102,11 @@ private:
     void renderSmartGuides(const std::vector<SmartGuide>& guides, const Canvas::CanvasCamera& camera, float viewportWidth, float viewportHeight);
     void renderGlassOverlays(const std::vector<GlassOverlay>& overlays, float viewportWidth, float viewportHeight);
     void drawQuad(const Canvas::Rect& bounds, ID3D11ShaderResourceView* srv, bool isSelected, float borderWidth = 3.0f, const DirectX::XMFLOAT4& borderColor = {0.2f, 0.6f, 1.0f, 1.0f}, const DirectX::XMFLOAT4& fillColor = {1.0f, 1.0f, 1.0f, 1.0f}, float imageZoom = 0.0f);
+    void beginQuadPass();
+    void drawSprites(const std::vector<HostedSprite>& sprites);
+    void renderHostedFrame(const HostedNodeFrame& hosted, const Canvas::CanvasCamera& camera, float viewportWidth,
+                           float viewportHeight, Canvas::EntityId hoveredNodeId, const std::string& hoveredPortId,
+                           const Canvas::CanvasTextController* textController);
 
     std::unordered_map<std::string,qint64> m_notificationTextureVersions;
     D3D11Device* m_device{nullptr};

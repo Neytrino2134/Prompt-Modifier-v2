@@ -1,6 +1,7 @@
 #pragma once
 #include "NodeKind.h"
 #include "NodeHeaderLayout.h"
+#include "NodeHosting.h"
 
 #include "CanvasEntity.h"
 #include "NodePort.h"
@@ -71,6 +72,19 @@ class NodeEntity : public CanvasEntity {
         m_isPinned = pin;
         markDirty();
     }
+
+    // Docked into a canvas panel or detached into a window; the canvas shows a ghost card.
+    bool isHosted() const { return m_dockSlot != DockSlot::None || m_inWindow; }
+    DockSlot dockSlot() const { return m_dockSlot; }
+    bool isInWindow() const { return m_inWindow; }
+    // Canvas position and size the node returns to; its x/y is also the ghost's position.
+    const Rect &restoreBounds() const { return m_restoreBounds; }
+    void setGhostPosition(float x, float y) { m_restoreBounds.x = x; m_restoreBounds.y = y; }
+    Rect ghostBounds() const;
+    void setHosting(DockSlot slot, bool inWindow, const Rect &restore) {
+        m_dockSlot = slot; m_inWindow = inWindow; m_restoreBounds = restore; markDirty();
+    }
+    void clearHosting() { m_dockSlot = DockSlot::None; m_inWindow = false; markDirty(); }
 
     bool isResizeGripHovered() const {
         return m_isResizeGripHovered;
@@ -684,6 +698,9 @@ class NodeEntity : public CanvasEntity {
     bool m_headerHidden{false};
     bool m_isCollapsed{false};
     bool m_isPinned{false};
+    DockSlot m_dockSlot{DockSlot::None};
+    bool m_inWindow{false};
+    Rect m_restoreBounds{};
     bool m_isResizeGripHovered{false};
     int m_hoveredEditorControl{-1};
     bool m_isTextEditing{false};

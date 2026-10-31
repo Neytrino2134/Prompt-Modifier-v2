@@ -28,7 +28,13 @@ QByteArray SceneSerializer::serializeToByteArray(const Canvas::CanvasScene &scen
         entObj["title"] = QString::fromStdString(entity->getTitle());
         entObj["zOrder"] = entity->getZOrder();
 
-        const Canvas::Rect &b = entity->getBounds();
+        // A docked/detached node is stored at its canvas place and size; the host is reapplied on load.
+        const auto hosted = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
+        const Canvas::Rect &b = hosted && hosted->isHosted() ? hosted->restoreBounds() : entity->getBounds();
+        if (hosted && hosted->dockSlot() != Canvas::DockSlot::None)
+            entObj["dock"] = Canvas::NodeHosting::slotKey(hosted->dockSlot());
+        if (hosted && hosted->isInWindow())
+            entObj["detachedWindow"] = true;
         entObj["x"] = b.x;
         entObj["y"] = b.y;
         entObj["width"] = b.width;
@@ -217,6 +223,9 @@ bool SceneSerializer::deserializeFromByteArray(const QByteArray &data, Canvas::C
 
                     restoreCollections(entObj, *node);
                     if(kind==Canvas::NodeKind::Note)Core::Text::NoteNodeState::fromNode(*node).saveToNode(*node);
+                    const auto dock = Canvas::NodeHosting::slotFromKey(entObj["dock"].toString());
+                    if (kind != Canvas::NodeKind::RerouteDot && (dock != Canvas::DockSlot::None || entObj["detachedWindow"].toBool()))
+                        node->setHosting(dock, dock == Canvas::DockSlot::None, node->getBounds());
                     if (entObj.contains("tags") && entObj["tags"].isArray()) {
                         QJsonArray tagsArr = entObj["tags"].toArray();
                         std::vector<std::string> tags;

@@ -32,7 +32,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
     }
 
     // Dynamic Hover Cursor and Socket Highlights when no buttons are pressed
-    auto nearby = m_scene.queryInRect(Canvas::Rect{worldPos.x - 40.0f, worldPos.y - 40.0f, 80.0f, 80.0f});
+    auto nearby = queryWithGhosts(Canvas::Rect{worldPos.x - 40.0f, worldPos.y - 40.0f, 80.0f, 80.0f});
 
     // 1. Check Ports
     Canvas::EntityId hitPortNodeId = 0;
@@ -87,7 +87,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
     Canvas::EntityId hitResizeId = 0;
     for (const auto &ent : nearby) {
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
-        if (node && !node->isCollapsed() && node->getKind() != Canvas::NodeKind::RerouteDot) {
+        if (node && !node->isCollapsed() && !node->isHosted() && node->getKind() != Canvas::NodeKind::RerouteDot) {
             float rx = node->getBounds().x + node->getBounds().width;
             float ry = node->getBounds().y + node->getBounds().height;
             if (worldPos.x >= rx - 18.0f && worldPos.x <= rx + 4.0f && worldPos.y >= ry - 18.0f &&
@@ -600,8 +600,12 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                                        "Remove node from canvas");
             break;
         case 1:
-            StyledTooltip::showTooltip("Detach Mini-App Inspector", gp, TooltipPlacement::AboveCursor,
-                                       "Popout", "Open node in standalone dialog");
+            if (node->isInWindow())
+                StyledTooltip::showTooltip("Return to Canvas", gp, TooltipPlacement::AboveCursor, "Click",
+                                           "Close the mini-app window and return the node to the canvas");
+            else
+                StyledTooltip::showTooltip("Detach into separate mini-app window", gp, TooltipPlacement::AboveCursor,
+                                           "Popout", "Open the node in its own window; a ghost keeps its ports");
             break;
         case 2:
             StyledTooltip::showTooltip("Sever All Connections", gp, TooltipPlacement::AboveCursor, "Cut",

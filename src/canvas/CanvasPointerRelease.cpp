@@ -11,6 +11,8 @@
 namespace UI {
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
+    if (hostedMouseRelease(event))
+        return;
     if (event->button() == Qt::RightButton && property("rightDragPending").toBool()) {
         const bool dragged = property("rightDragging").toBool();
         setProperty("rightDragPending", false); setProperty("rightDragging", false);
@@ -268,7 +270,7 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
                                                           static_cast<float>(event->pos().y()), w, h);
 
         bool connected = false;
-        auto nearby = m_scene.queryInRect(Canvas::Rect{worldPos.x - 30.0f, worldPos.y - 30.0f, 60.0f, 60.0f});
+        auto nearby = queryWithGhosts(Canvas::Rect{worldPos.x - 30.0f, worldPos.y - 30.0f, 60.0f, 60.0f});
         for (const auto &targetEntity : nearby) {
             if (targetEntity && targetEntity->getId() != m_connectingStartNodeId) {
                 auto targetNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(targetEntity);

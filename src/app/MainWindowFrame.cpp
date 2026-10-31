@@ -161,6 +161,7 @@ void MainWindow::repositionOverlayPanels() {
     // 3. The canvas extends behind the header; controls are overlays on the same native surface.
     int canvasH = qMax(100, winH - margin * 2);
     m_canvasWidget->setGeometry(margin, margin, winW - (margin * 2), canvasH);
+    m_canvasWidget->setProperty("dockTopInset", topOffset); // docked nodes start below the header
     m_canvasWidget->lower();
     if (auto *restore = m_canvasWidget->findChild<QWidget *>("cleanViewRestoreButton", Qt::FindDirectChildrenOnly))
         restore->move(m_canvasWidget->width() - restore->width() - 12, 12);

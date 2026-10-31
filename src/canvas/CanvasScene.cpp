@@ -321,7 +321,8 @@ Rect CanvasScene::computeTotalBounds() const {
     float maxX = -1e9f, maxY = -1e9f;
 
     for (const auto& [id, entity] : m_entities) {
-        const Rect& b = entity->getBounds();
+        const auto* node = dynamic_cast<const NodeEntity*>(entity.get());
+        const Rect b = node && node->isHosted() ? node->ghostBounds() : entity->getBounds();
         minX = std::min(minX, b.left());
         minY = std::min(minY, b.top());
         maxX = std::max(maxX, b.right());

@@ -10,7 +10,8 @@ void CanvasWidget::frameSelectionOrAll() {
     if (!selected.empty()) {
         float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
         for (const auto &ent : selected) {
-            const Canvas::Rect &b = ent->getBounds();
+            const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent);
+            const Canvas::Rect b = node && node->isHosted() ? node->ghostBounds() : ent->getBounds();
             minX = std::min(minX, b.left());
             minY = std::min(minY, b.top());
             maxX = std::max(maxX, b.right());

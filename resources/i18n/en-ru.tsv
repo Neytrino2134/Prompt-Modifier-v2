@@ -2024,3 +2024,30 @@ Hide Status	Скрыть статус
 Remove all objects from the canvas? This cannot be undone.	Удалить все объекты с холста? Это действие нельзя отменить.
 The previous workspace will be lost. Start a new canvas anyway?	Предыдущая рабочая область будет потеряна. Всё равно создать новый холст?
 Start new	Создать новый
+Full Screen	Полный экран
+Left Half	Левая половина
+Right Half	Правая половина
+Top Left	Верхний левый угол
+Top Right	Верхний правый угол
+Bottom Left	Нижний левый угол
+Bottom Right	Нижний правый угол
+Left Quarter	Левая четверть
+Second Quarter	Вторая четверть
+Third Quarter	Третья четверть
+Right Quarter	Правая четверть
+Node docked	Нода закреплена
+Node detached into a separate mini-app window	Нода откреплена в отдельное мини-приложение
+Node returned to the canvas	Нода возвращена на холст
+Mini App	Мини-приложение
+Docked	Закреплена
+Return	Вернуть
+Dock Node	Закрепить ноду
+Detach into separate mini-app window	Открепить в отдельное мини-приложение
+Return to Canvas	Вернуть на холст
+Delete Node (Del)	Удалить ноду (Del)
+Node in a mini-app window	Нода в окне мини-приложения
+Docked node	Закреплённая нода
+Double-click	Двойной клик
+Return the node to the canvas	Вернуть ноду на холст
+Close the mini-app window and return the node to the canvas	Закрыть окно мини-приложения и вернуть ноду на холст
+Open the node in its own window; a ghost keeps its ports	Открыть ноду в отдельном окне; призрак на холсте сохраняет её порты

@@ -56,7 +56,7 @@ void ImageRenderer::renderEntities(const Canvas::CanvasScene &scene, const Canva
                      {1.0f, 1.0f, 1.0f, 1.0f});
         } else {
             auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
-            if (node) {
+            if (node && !node->isHosted()) {
                 renderNode(node, entity->isSelected(), camera.getZoom(), textController);
                 renderNodePorts(node, hoveredNodeId, hoveredPortId);
             }

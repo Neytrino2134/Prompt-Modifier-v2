@@ -194,10 +194,24 @@ void NodeEntity::updatePortLayout() {
     }
 }
 
+Rect NodeEntity::ghostBounds() const {
+    const size_t rows = std::max(m_inputPorts.size(), m_outputPorts.size());
+    return {m_restoreBounds.x, m_restoreBounds.y, NodeHosting::ghostWidth,
+            std::max(NodeHosting::ghostMinHeight, 20.f + NodeHosting::ghostPortPitch * float(rows))};
+}
+
 Point2D NodeEntity::getPortWorldPosition(const std::string &portId) const {
     const NodePort *port = findPort(portId);
     if (!port) {
         return Point2D{m_bounds.x, m_bounds.y};
+    }
+    // Wires of a docked or detached node attach to its ghost card on the canvas.
+    if (isHosted()) {
+        const auto ghost = ghostBounds();
+        const auto &ports = port->direction == PortDirection::Input ? m_inputPorts : m_outputPorts;
+        const auto index = std::find_if(ports.begin(), ports.end(), [&](const auto &p) { return &p == port; }) - ports.begin();
+        return {port->direction == PortDirection::Input ? ghost.x : ghost.right(),
+                ghost.y + ghost.height * float(index + 1) / float(ports.size() + 1)};
     }
     if(NodePresentation::simple() && !m_isCollapsed && m_kind!=NodeKind::RerouteDot) {
         const auto fields=NodeLayout::getTextFields(*this);

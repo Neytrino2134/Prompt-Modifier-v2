@@ -5,6 +5,8 @@
 namespace UI {
 
 void CanvasWidget::keyPressEvent(QKeyEvent *event) {
+    if (hostedKey(event))
+        return;
     if(event->matches(QKeySequence::Paste)) {
         const auto selected=m_scene.getSelectedEntities();
         if(selected.size()==1 && pasteIntoImageEditor(std::dynamic_pointer_cast<Canvas::NodeEntity>(selected.front()))) {
@@ -144,6 +146,8 @@ void CanvasWidget::keyPressEvent(QKeyEvent *event) {
 }
 
 void CanvasWidget::keyReleaseEvent(QKeyEvent *event) {
+    if (hostedKey(event))
+        return;
     bool blocked = false;
     const auto input =
         QKeySequence(QKeyCombination(event->modifiers(), static_cast<Qt::Key>(getNormalizedKey(event))));
