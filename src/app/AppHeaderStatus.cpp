@@ -5,6 +5,7 @@
 #include "Localization.h"
 #include "Application.h"
 #include <QMenu>
+#include <QSettings>
 #include <QAction>
 #include <QGraphicsDropShadowEffect>
 #include <QMouseEvent>
@@ -57,7 +58,23 @@ void AppHeader::resizeEvent(QResizeEvent *event) {
     updateStatusPillVisibility();
 }
 
+void AppHeader::applyStatusToggle() {
+    if (!m_statusToggleBtn)
+        return;
+    m_statusToggleBtn->setIcon(VectorIcons::get(m_statusHidden ? IconType::EyeOff : IconType::Eye, 24, "#94a3b8", "#ffffff", "#00d2ff"));
+    m_statusToggleBtn->setIconSize(QSize(24, 24));
+    m_statusToggleBtn->setToolTip(I18n::text(m_statusHidden ? "Show Status" : "Hide Status"));
+    updateStatusPillVisibility();
+}
+
 void AppHeader::updateStatusPillVisibility() {
+    if (m_statusHidden) {
+        for (QWidget *pill : {static_cast<QWidget *>(m_canvasMessageLabel), static_cast<QWidget *>(m_systemStatusLabel),
+                              static_cast<QWidget *>(m_timerDisplayLabel), static_cast<QWidget *>(m_fpsDisplayLabel)})
+            if (pill && pill->isVisibleTo(m_row3Widget))
+                pill->setVisible(false);
+        return;
+    }
     if (!m_row3Widget || !m_redoBtn || !m_debugConsoleBtn)
         return;
     const int left = m_redoBtn->geometry().right();
@@ -65,7 +82,7 @@ void AppHeader::updateStatusPillVisibility() {
         return;  // not laid out yet
     const int spacing = m_row3Widget->layout() ? m_row3Widget->layout()->spacing() : 8;
     constexpr int tabsMinimum = 260, margins = 24, afterUndo = 10;
-    int available = m_row3Widget->width() - left - afterUndo - tabsMinimum - margins - m_debugConsoleBtn->width() - spacing * 2;
+    int available = m_row3Widget->width() - left - afterUndo - tabsMinimum - margins - m_debugConsoleBtn->width() - (m_statusToggleBtn ? m_statusToggleBtn->width() + spacing : 0) - spacing * 2;
     // Most important first: FPS stays longest, the canvas message goes first.
     QWidget *const order[] = {m_fpsDisplayLabel, m_timerDisplayLabel, m_systemStatusLabel, m_canvasMessageLabel};
     for (QWidget *pill : order) {

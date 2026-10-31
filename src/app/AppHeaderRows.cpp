@@ -1,6 +1,7 @@
 #include "ShortcutRegistry.h"
 #include "CursorStyle.h"
 #include "Localization.h"
+#include <QSettings>
 #include "NotificationPreferences.h"
 #include <QSignalBlocker>
 #include "HeaderActionRow.h"
@@ -594,6 +595,18 @@ void AppHeader::createRow3Toolbar() {
     m_fpsDisplayLabel->setObjectName("canvasFpsDisplay");
     layout->addWidget(m_fpsDisplayLabel);
 
+    // Eye: hides the status pills next to it (remembered between runs).
+    m_statusToggleBtn = new QPushButton(m_row3Widget);
+    m_statusToggleBtn->setObjectName("statusToggleButton");
+    m_statusToggleBtn->setFixedSize(40, 40);
+    m_statusHidden = QSettings("PromptModifier2", "PromptModifierApp").value("header/status_hidden", false).toBool();
+    connect(m_statusToggleBtn, &QPushButton::clicked, this, [this] {
+        m_statusHidden = !m_statusHidden;
+        QSettings("PromptModifier2", "PromptModifierApp").setValue("header/status_hidden", m_statusHidden);
+        applyStatusToggle();
+    });
+    layout->addWidget(m_statusToggleBtn);
+
     // Debug Console Button
     m_debugConsoleBtn = new QPushButton(m_row3Widget);
     m_debugConsoleBtn->setFixedSize(40, 40);
@@ -603,7 +616,7 @@ void AppHeader::createRow3Toolbar() {
     connect(m_debugConsoleBtn, &QPushButton::clicked, this, &AppHeader::debugConsoleRequested);
     layout->addWidget(m_debugConsoleBtn);
 
-    for(auto* button:{m_collapseToolbarBtn,m_homeBtn,mainMenuBtn,m_resetCanvasBtn,m_clearCanvasBtn,m_undoBtn,m_redoBtn,m_debugConsoleBtn}) {
+    for(auto* button:{m_collapseToolbarBtn,m_homeBtn,mainMenuBtn,m_resetCanvasBtn,m_clearCanvasBtn,m_undoBtn,m_redoBtn,m_debugConsoleBtn,m_statusToggleBtn}) {
         button->setStyleSheet(Design::buttons()+"QPushButton {padding:0;}");
         button->setIconSize(QSize(24,24));button->setCursor(Qt::PointingHandCursor);
     }
@@ -618,6 +631,7 @@ void AppHeader::createRow3Toolbar() {
     for(auto* label:{m_timerDisplayLabel,m_fpsDisplayLabel})label->setAlignment(Qt::AlignCenter);
     m_fpsDisplayLabel->setFixedWidth(m_fpsDisplayLabel->fontMetrics().horizontalAdvance("999 FPS")+36);
     m_timerDisplayLabel->setFixedWidth(m_timerDisplayLabel->fontMetrics().horizontalAdvance("999.99s")+36);
+    applyStatusToggle();
     m_mainLayout->addWidget(m_row3Widget);
 }
 

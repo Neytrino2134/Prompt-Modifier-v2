@@ -109,6 +109,7 @@ private:
     void createRow2StatusLine();
     void createRow3Toolbar();
     void updateSavedLabel();
+    void applyStatusToggle();  // eye button: hide / show the status pills in the toolbar row
     // Status pills in the toolbar row vanish (least important first) instead of covering the tabs.
     void updateStatusPillVisibility();
 
@@ -183,6 +184,8 @@ private:
     QLabel* m_timerDisplayLabel{nullptr};
     QLabel* m_fpsDisplayLabel{nullptr};
     QPushButton* m_debugConsoleBtn{nullptr};
+    QPushButton* m_statusToggleBtn{nullptr};
+    bool m_statusHidden{false};
 };
 
 } // namespace UI
