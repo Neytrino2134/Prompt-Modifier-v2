@@ -199,7 +199,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                                         ? -1
                                         : Canvas::ImageEditorLayout(*node).hoverAt(QPointF(localX, localY),
                                                                                    node->isSequenceMode());
-                const Canvas::NodeHeaderLayout header(node->getBounds().width, node->isInWindow());
+                const Canvas::NodeHeaderLayout header(node->getBounds().width, node->headerHostControls());
                 if(!node->isHeaderHidden()&&header.hasStatusPills())for(int i=0;i<3;++i)if(header.statusPill(i).contains(localX,localY))control=70+i;
                 if (node->getHoveredEditorControl() != control) {
                     node->setHoveredEditorControl(control);
@@ -259,9 +259,9 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             if (isReroute) {
                 setCursor(Qt::OpenHandCursor);
             } else if (!node->isHeaderHidden() && localY <= hdrH) {
-                const Canvas::NodeHeaderLayout headerLayout(nw, node->isInWindow());
+                const Canvas::NodeHeaderLayout headerLayout(nw, node->headerHostControls());
                 int button = headerLayout.hit(localX, localY);
-                if (button < 0 && node->isInWindow())
+                if (button < 0)
                     button = headerLayout.hitWindowButton(localX, localY);
                 if (button >= 0) {
                     hitHeaderNodeId = node->getId();
@@ -502,7 +502,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 }
                 if(!caption.isEmpty()) {
                     const Canvas::ImageEditorLayout layout(*textHover);const auto bounds=textHover->getBounds();
-                    const auto rect=control>=70&&control<=72?Canvas::NodeHeaderLayout(bounds.width, textHover->isInWindow()).statusPill(control-70):layout.hoverRect(control);
+                    const auto rect=control>=70&&control<=72?Canvas::NodeHeaderLayout(bounds.width, textHover->headerHostControls()).statusPill(control-70):layout.hoverRect(control);
                     if(!rect.isEmpty())StyledTooltip::showTooltip(caption,globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::Top);
                 }
             }
@@ -582,7 +582,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
     } else if (hitHeaderBtn >= 0) {
         const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(hitHeaderNodeId));
         const auto bounds = node->getBounds();
-        const Canvas::NodeHeaderLayout header(bounds.width, node->isInWindow());
+        const Canvas::NodeHeaderLayout header(bounds.width, node->headerHostControls());
         const int windowButtonId = Canvas::NodeHeaderLayout::windowButtonId;
         const auto buttonRect = node->isHeaderHidden() ? Canvas::NodeHeaderLayout::restoreButton(bounds.width)
                                 : hitHeaderBtn >= windowButtonId ? header.windowButton(hitHeaderBtn - windowButtonId)
@@ -606,27 +606,44 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                                            "Click");
             break;
         case 0:
-            if (node->isInWindow())
-                StyledTooltip::showTooltip("Close Window", gp, TooltipPlacement::AboveCursor, "Click",
-                                           "Return to Canvas");
+            if (node->isHosted())
+                StyledTooltip::showTooltip(node->isInWindow() ? "Close Window" : "Close Panel", gp,
+                                           TooltipPlacement::AboveCursor, "Click", "Return to Canvas");
             else
                 StyledTooltip::showTooltip("Close Node", gp, TooltipPlacement::AboveCursor, "Delete",
                                            "Remove node from canvas");
             break;
         case Canvas::NodeHeaderLayout::windowButtonId:
-            StyledTooltip::showTooltip("Window size: 1024 x 768 / 1920 x 1080 / 960 x 1080", gp,
-                                       TooltipPlacement::AboveCursor, "Click");
+            if (node->isInWindow())
+                StyledTooltip::showTooltip("Window size: 1024 x 768 / 1920 x 1080 / 960 x 1080", gp,
+                                           TooltipPlacement::AboveCursor, "Click");
+            else
+                StyledTooltip::showTooltip("Move Panel Left", gp, TooltipPlacement::AboveCursor, "Click",
+                                           "Step through the quarter columns");
             break;
         case Canvas::NodeHeaderLayout::windowButtonId + 1:
-            StyledTooltip::showTooltip("Previous screen half", gp, TooltipPlacement::AboveCursor, "Click");
+            if (node->isInWindow())
+                StyledTooltip::showTooltip("Previous screen half", gp, TooltipPlacement::AboveCursor, "Click");
+            else
+                StyledTooltip::showTooltip("Move Panel Right", gp, TooltipPlacement::AboveCursor, "Click",
+                                           "Step through the quarter columns");
             break;
         case Canvas::NodeHeaderLayout::windowButtonId + 2:
-            StyledTooltip::showTooltip("Next screen half", gp, TooltipPlacement::AboveCursor, "Click");
+            StyledTooltip::showTooltip(node->isInWindow() ? "Next screen half" : "Left Half", gp,
+                                       TooltipPlacement::AboveCursor, "Click");
+            break;
+        case Canvas::NodeHeaderLayout::windowButtonId + 3:
+            StyledTooltip::showTooltip("Right Half", gp, TooltipPlacement::AboveCursor, "Click");
+            break;
+        case Canvas::NodeHeaderLayout::windowButtonId + 4:
+            StyledTooltip::showTooltip(node->dockSlot() == Canvas::DockSlot::Full ? "Restore Panel" : "Maximize Panel",
+                                       gp, TooltipPlacement::AboveCursor, "Click");
             break;
         case 1:
-            if (node->isInWindow())
+            if (node->isHosted())
                 StyledTooltip::showTooltip("Return to Canvas", gp, TooltipPlacement::AboveCursor, "Click",
-                                           "Close the mini-app window and return the node to the canvas");
+                                           node->isInWindow() ? "Close the mini-app window and return the node to the canvas"
+                                                              : "Return the node to the canvas");
             else
                 StyledTooltip::showTooltip("Detach into separate mini-app window", gp, TooltipPlacement::AboveCursor,
                                            "Popout", "Open the node in its own window; a ghost keeps its ports");

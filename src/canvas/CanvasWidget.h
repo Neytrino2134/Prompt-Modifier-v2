@@ -187,6 +187,8 @@ class CanvasWidget : public QWidget {
     void returnNodeToCanvas(const std::shared_ptr<Canvas::NodeEntity> &node);
     // Mini-app window controls: 0 cycles the window size, 1/2 step it to the previous/next screen half.
     void hostWindowCommand(const std::shared_ptr<Canvas::NodeEntity> &node, int command);
+    // Dock panel controls: 0/1 move left/right through the quarters, 2/3 left/right half, 4 maximize/restore.
+    void dockPanelCommand(const std::shared_ptr<Canvas::NodeEntity> &node, int command);
     void routeHostWindowEvent(NodeHostWindow *window, QEvent *event);
     QVariant hostWindowInputQuery(NodeHostWindow *window, Qt::InputMethodQuery query) const;
 
@@ -506,6 +508,9 @@ class CanvasWidget : public QWidget {
     std::vector<std::shared_ptr<Canvas::CanvasEntity>> queryWithGhosts(const Canvas::Rect &rect) const;
     Canvas::Rect dockArea() const;
     Canvas::Rect dockedScreenRect(const Canvas::NodeEntity &node) const;
+    Canvas::Rect dockTargetRect(const Canvas::NodeEntity &node) const;
+    Qt::Edges dockResizeEdges(const Canvas::NodeEntity &node, QPointF canvasPos) const;
+    std::shared_ptr<Canvas::NodeEntity> dockResizeAt(QPointF canvasPos, Qt::Edges *edges) const;
     QPointF hostOrigin(const Canvas::NodeEntity &node) const;
     Canvas::CanvasCamera hostCamera(const Canvas::NodeEntity &node, QPointF origin) const;
     Canvas::CanvasCamera cameraForNode(const Canvas::NodeEntity &node) const;
@@ -536,6 +541,10 @@ class CanvasWidget : public QWidget {
     Canvas::Point2D m_ghostDragStartWorld;
     Canvas::Point2D m_ghostDragStartPos;
     Canvas::EntityId m_ghostHoverId{0};
+    Canvas::EntityId m_dockResizeId{0};
+    Qt::Edges m_dockResizeEdges;
+    QPoint m_dockResizeStart;
+    QSizeF m_dockResizeStartSize;
 
     bool m_d3dInitialized{false};
     QElapsedTimer m_textDoubleClickClock;

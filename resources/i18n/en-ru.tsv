@@ -2056,3 +2056,9 @@ Keep the mini-app window above other windows	Держать окно мини-п
 Window pinned on top	Окно закреплено поверх остальных
 Window unpinned	Окно откреплено
 Close Window	Закрыть окно
+Close Panel	Закрыть панель
+Move Panel Left	Сдвинуть панель влево
+Move Panel Right	Сдвинуть панель вправо
+Step through the quarter columns	Переход по колонкам-четвертям
+Maximize Panel	Развернуть панель
+Restore Panel	Восстановить панель

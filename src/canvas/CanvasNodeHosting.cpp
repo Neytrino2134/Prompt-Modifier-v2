@@ -63,9 +63,95 @@ Canvas::Rect CanvasWidget::dockArea() const {
             std::max(160.f, float(height()) - top - kBottomInset)};
 }
 
+namespace {
+bool anchoredRight(DockSlot slot) {
+    return slot == DockSlot::Right || slot == DockSlot::TopRight || slot == DockSlot::BottomRight || slot == DockSlot::Q4;
+}
+bool anchoredBottom(DockSlot slot) { return slot == DockSlot::BottomLeft || slot == DockSlot::BottomRight; }
+} // namespace
+
+Canvas::Rect CanvasWidget::dockTargetRect(const Canvas::NodeEntity &node) const {
+    // The slot's rectangle, resized by the user from its free edges (dock_w/dock_h) and kept
+    // against the canvas side it is docked to.
+    const auto area = dockArea();
+    auto rect = Hosting::slotRect(node.dockSlot(), area);
+    const auto width = QString::fromStdString(node.getProperty("dock_w")), height = QString::fromStdString(node.getProperty("dock_h"));
+    if (!width.isEmpty()) {
+        const float w = std::clamp(width.toFloat(), 240.f, area.width);
+        if (anchoredRight(node.dockSlot()))
+            rect.x = rect.right() - w;
+        rect.width = w;
+    }
+    if (!height.isEmpty()) {
+        const float h = std::clamp(height.toFloat(), 160.f, area.height);
+        if (anchoredBottom(node.dockSlot()))
+            rect.y = rect.bottom() - h;
+        rect.height = h;
+    }
+    return rect;
+}
+
 Canvas::Rect CanvasWidget::dockedScreenRect(const Canvas::NodeEntity &node) const {
-    const auto slot = Hosting::slotRect(node.dockSlot(), dockArea());
-    return {slot.x, slot.y, node.getBounds().width, node.getBounds().height};
+    const auto rect = dockTargetRect(node);
+    return {rect.x, rect.y, node.getBounds().width, node.getBounds().height};
+}
+
+Qt::Edges CanvasWidget::dockResizeEdges(const Canvas::NodeEntity &node, QPointF pos) const {
+    // Only the edges facing the canvas resize; the others stay against the dock area.
+    constexpr float band = 6.f;
+    const auto r = dockedScreenRect(node);
+    const float x = float(pos.x()), y = float(pos.y());
+    if (x < r.x - band || x > r.right() + band || y < r.y - band || y > r.bottom() + band)
+        return {};
+    const bool right = anchoredRight(node.dockSlot()), bottom = anchoredBottom(node.dockSlot());
+    Qt::Edges edges;
+    if (std::abs(x - (right ? r.x : r.right())) <= band)
+        edges |= right ? Qt::LeftEdge : Qt::RightEdge;
+    if (std::abs(y - (bottom ? r.y : r.bottom())) <= band)
+        edges |= bottom ? Qt::TopEdge : Qt::BottomEdge;
+    return edges;
+}
+
+std::shared_ptr<Canvas::NodeEntity> CanvasWidget::dockResizeAt(QPointF pos, Qt::Edges *edges) const {
+    const auto nodes = hostedNodes();
+    for (auto it = nodes.rbegin(); it != nodes.rend(); ++it) {
+        if ((*it)->dockSlot() == DockSlot::None)
+            continue;
+        if (const auto found = dockResizeEdges(**it, pos)) {
+            *edges = found;
+            return *it;
+        }
+        // A panel above covers the edges of the panels below it.
+        if (dockedScreenRect(**it).contains(float(pos.x()), float(pos.y())))
+            return nullptr;
+    }
+    return nullptr;
+}
+
+void CanvasWidget::dockPanelCommand(const std::shared_ptr<Canvas::NodeEntity> &node, int command) {
+    if (!node || node->dockSlot() == DockSlot::None)
+        return;
+    const auto slot = node->dockSlot();
+    if (command == 0 || command == 1) {
+        // Step through the quarter columns, as the React dock header did.
+        const DockSlot quarters[] = {DockSlot::Q1, DockSlot::Q2, DockSlot::Q3, DockSlot::Q4};
+        int index = int(std::find(std::begin(quarters), std::end(quarters), slot) - std::begin(quarters));
+        if (index == 4)
+            index = anchoredRight(slot) ? 3 : 0;
+        const int next = std::clamp(index + (command == 0 ? -1 : 1), 0, 3);
+        if (quarters[next] != slot)
+            dockNode(node, quarters[next]);
+    } else if (command == 2 || command == 3) {
+        dockNode(node, command == 2 ? DockSlot::Left : DockSlot::Right);
+    } else if (command == 4) {
+        if (slot == DockSlot::Full) {
+            const auto previous = Hosting::slotFromKey(QString::fromStdString(node->getProperty("dock_previous")));
+            dockNode(node, previous == DockSlot::None || previous == DockSlot::Full ? DockSlot::Left : previous);
+        } else {
+            node->setProperty("dock_previous", Hosting::slotKey(slot).toStdString());
+            dockNode(node, DockSlot::Full);
+        }
+    }
 }
 
 NodeHostWindow *CanvasWidget::hostWindowFor(Canvas::EntityId id) const {
@@ -139,6 +225,8 @@ void CanvasWidget::dockNode(const std::shared_ptr<Canvas::NodeEntity> &node, Doc
     if (node->isCollapsed())
         node->setCollapsed(false);
     node->setHosting(slot, false, node->isHosted() ? node->restoreBounds() : node->getBounds());
+    node->setProperty("dock_w", ""); // a new slot starts at its own size
+    node->setProperty("dock_h", "");
     m_scene.select(node->getId(), true);
     m_scene.bringToFront(node->getId());
     layoutHostedNodes();
@@ -243,7 +331,7 @@ void CanvasWidget::layoutHostedNodes() {
         }
         QSizeF size(node->restoreBounds().width, node->restoreBounds().height);
         if (node->dockSlot() != DockSlot::None) {
-            const auto rect = Hosting::slotRect(node->dockSlot(), dockArea());
+            const auto rect = dockTargetRect(*node);
             size = {rect.width, rect.height};
         } else if (auto *window = hostWindowFor(node->getId())) {
             size = window->size();

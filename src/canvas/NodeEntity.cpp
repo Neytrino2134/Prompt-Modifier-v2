@@ -184,7 +184,7 @@ void NodeEntity::setCollapsed(bool col) {
     m_isCollapsed = col;
     if (m_isCollapsed) {
         m_expandedHeight = m_bounds.height;
-        m_bounds.height = m_kind==NodeKind::RerouteDot ? m_headerHeight : NodeHeaderLayout(m_bounds.width, m_inWindow).height();
+        m_bounds.height = m_kind==NodeKind::RerouteDot ? m_headerHeight : NodeHeaderLayout(m_bounds.width, headerHostControls()).height();
     } else {
         m_bounds.height = m_expandedHeight;
     }

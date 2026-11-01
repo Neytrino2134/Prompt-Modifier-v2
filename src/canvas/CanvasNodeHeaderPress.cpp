@@ -28,7 +28,7 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
     // 1. Header Controls & Dragging (localY <= hdrH)
     if ((!hitNode->isHeaderHidden() || Canvas::NodePresentation::simple()) && localY <= hdrH) {
         finishInNodeTextEdit();
-        const Canvas::NodeHeaderLayout headerLayout(nw, hitNode->isInWindow());
+        const Canvas::NodeHeaderLayout headerLayout(nw, hitNode->headerHostControls());
 
         // Left side: Collapse Chevron
         if (headerLayout.button(10).contains(localX, localY)) {
@@ -83,12 +83,13 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
             }
         }
 
-        if (hitNode->isInWindow()) {
-            const int windowButton = headerLayout.hitWindowButton(localX, localY);
-            if (windowButton >= 0) {
-                hostWindowCommand(hitNode, windowButton - Canvas::NodeHeaderLayout::windowButtonId);
-                return true;
-            }
+        if (const int hostButton = headerLayout.hitWindowButton(localX, localY); hostButton >= 0) {
+            const int command = hostButton - Canvas::NodeHeaderLayout::windowButtonId;
+            if (hitNode->isInWindow())
+                hostWindowCommand(hitNode, command);
+            else
+                dockPanelCommand(hitNode, command);
+            return true;
         }
         // Copies of a docked/detached node go next to its canvas place, not its hosting slot.
         const auto canvasBounds = hitNode->isHosted() ? hitNode->restoreBounds() : hitNode->getBounds();
@@ -96,8 +97,8 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
         for (int i = 0; i < 10; ++i) {
             if (headerLayout.button(i).contains(localX, localY)) {
                 switch (i) {
-                case 0: { // Close ✕ (in a mini-app window: return the node to the canvas)
-                    if (hitNode->isInWindow()) {
+                case 0: { // Close ✕ (docked or detached: return the node to the canvas)
+                    if (hitNode->isHosted()) {
                         returnNodeToCanvas(hitNode);
                         return true;
                     }
@@ -106,8 +107,8 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
                     emit statusMessageChanged("Node closed");
                     return true;
                 }
-                case 1: { // Detach into a mini-app window ↗ (in the window: return to canvas)
-                    if (hitNode->isInWindow())
+                case 1: { // Detach into a mini-app window ↗ (docked or detached: return to canvas)
+                    if (hitNode->isHosted())
                         returnNodeToCanvas(hitNode);
                     else
                         detachNodeToWindow(hitNode);

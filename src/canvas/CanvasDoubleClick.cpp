@@ -22,16 +22,16 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                 float localY = worldPos.y - node->getBounds().y;
                 float hdrH = node->getHeaderHeight();
                 float nw = node->getBounds().width;
-                if(!node->isHeaderHidden()&&!Canvas::NodePresentation::simple()&&Canvas::NodeHeaderLayout(nw, node->isInWindow()).button(10).contains(localX,localY)) {
+                if(!node->isHeaderHidden()&&!Canvas::NodePresentation::simple()&&Canvas::NodeHeaderLayout(nw, node->headerHostControls()).button(10).contains(localX,localY)) {
                     handleNodeHeaderPress(node,localX,localY,event,worldPos);
                     event->accept();return;
                 }
 
                 if ((!node->isHeaderHidden() || Canvas::NodePresentation::simple()) && localY <= hdrH) {
-                    const Canvas::NodeHeaderLayout headerLayout(nw, node->isInWindow());
+                    const Canvas::NodeHeaderLayout headerLayout(nw, node->headerHostControls());
 
                     const bool hitBtn = headerLayout.hit(localX, localY) >= 0 ||
-                                        (node->isInWindow() && headerLayout.hitWindowButton(localX, localY) >= 0) ||
+                                        headerLayout.hitWindowButton(localX, localY) >= 0 ||
                                         (headerLayout.hasStatusPills() &&
                                          (headerLayout.statusPill(0).contains(localX, localY) ||
                                           headerLayout.statusPill(1).contains(localX, localY) ||

@@ -50,25 +50,37 @@ void paintHeader(const NodePaintContext& context) {
     }
     auto& p=context.painter;const auto& node=context.node;
     const float nw=context.width,hdrH=context.headerHeight;
-    const Canvas::NodeHeaderLayout layout(nw,node.isInWindow());
+    const Canvas::NodeHeaderLayout layout(nw,node.headerHostControls());
     p.save();
     QLinearGradient banner(0,0,0,hdrH);banner.setColorAt(0,UI::Theme::color(26,40,57));banner.setColorAt(1,UI::Theme::color(18,29,44));
     p.fillRect(QRectF(0,0,nw,hdrH),banner);
     p.setPen(QPen(UI::Theme::color(45,65,86),0.8));p.drawLine(QPointF(0,hdrH-0.5),QPointF(nw,hdrH-0.5));
     for(int id=0;id<13;++id) {
-        // In a mini-app window the pin keeps the window on top and the detach button returns the node.
+        // In a mini-app window the pin keeps the window on top; hosted nodes' detach button returns them.
         const bool active=id==11 && (node.isInWindow()?node.getProperty("window_on_top")=="1":node.isPinned());
-        const int icon=(id==10 && node.isCollapsed())?13:(id==1 && node.isInWindow())?14:id;
+        const int icon=(id==10 && node.isCollapsed())?13:(id==1 && node.isHosted())?14:id;
         const auto r=layout.button(id);
         control(p,r,icon,node.getHoveredHeaderButton()==id,active);
     }
-    if(node.isInWindow())for(int index=0;index<3;++index) {
-        // Window size and screen-half controls, as in the main window header.
+    for(int index=0;index<layout.hostControls;++index) {
+        // Window: size cycle and screen halves, as in the main window header.
+        // Dock panel: move left/right, left/right half and maximize, as in the React dock header.
         const auto r=layout.windowButton(index);
         const bool hovered=node.getHoveredHeaderButton()==Canvas::NodeHeaderLayout::windowButtonId+index;
-        control(p,r,-1,hovered,false);
-        const auto color=hovered?UI::Theme::color(235,247,255):UI::Theme::color(213,226,240);
-        auto svg=UI::VectorIcons::getSvgTemplate(index==0?UI::IconType::WinSizeCycle:index==1?UI::IconType::ChevronLeft:UI::IconType::ChevronRight);
+        const bool full=!node.isInWindow() && index==4 && node.dockSlot()==Canvas::DockSlot::Full;
+        control(p,r,-1,hovered,full);
+        const auto color=(hovered||full)?UI::Theme::color(235,247,255):UI::Theme::color(213,226,240);
+        if(!node.isInWindow() && (index==2 || index==3)) {
+            // Screen frame with the left or right half filled.
+            const double side=r.width()*.5;const QRectF frame(r.center()-QPointF(side/2,side/2),QSizeF(side,side));
+            p.setPen(QPen(color,1.3));p.setBrush(Qt::NoBrush);p.drawRoundedRect(frame,2,2);
+            p.setPen(Qt::NoPen);p.setBrush(color);
+            p.drawRoundedRect(QRectF(index==2?frame.left()+2.5:frame.center().x()+.5,frame.top()+2.5,frame.width()/2-3,frame.height()-5),1,1);
+            continue;
+        }
+        const UI::IconType type=node.isInWindow()?(index==0?UI::IconType::WinSizeCycle:index==1?UI::IconType::ChevronLeft:UI::IconType::ChevronRight)
+                                :(index==0?UI::IconType::ChevronLeft:index==1?UI::IconType::ChevronRight:full?UI::IconType::WinRestore:UI::IconType::WinMaximize);
+        auto svg=UI::VectorIcons::getSvgTemplate(type);
         svg.replace("COLOR",color.name());
         const double icon=r.width()*.55;
         QSvgRenderer(svg.toUtf8()).render(&p,QRectF(r.center()-QPointF(icon/2,icon/2),QSizeF(icon,icon)));
@@ -79,7 +91,7 @@ void paintHeader(const NodePaintContext& context) {
         for(int id:{5,2,0}) {
             const auto r=layout.button(id);p.drawLine(QPointF(r.left()-4,14),QPointF(r.left()-4,buttonBottom-4));
         }
-        if(node.isInWindow()) { // divider before the window group
+        if(layout.hostControls) { // divider before the host group
             const auto r=layout.windowButton(0);p.drawLine(QPointF(r.left()-5,14),QPointF(r.left()-5,buttonBottom-4));
         }
     }

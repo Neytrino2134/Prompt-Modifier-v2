@@ -72,6 +72,22 @@ bool CanvasWidget::hostedMousePress(QMouseEvent *event) {
     if (m_hostScopeId)
         return false;
     m_hostTearPending = false;
+    if (m_dockResizeId) { // a resize whose release was swallowed
+        m_imageRenderer->getNodeUiRenderer().setInteractiveResize(0);
+        m_dockResizeId = 0;
+    }
+    Qt::Edges edges;
+    if (auto node = event->button() == Qt::LeftButton ? dockResizeAt(event->position(), &edges) : nullptr) {
+        // Dragging a dock panel's free edge resizes it.
+        finishInNodeTextEdit();
+        m_dockResizeId = node->getId();
+        m_dockResizeEdges = edges;
+        m_dockResizeStart = event->pos();
+        const auto rect = dockTargetRect(*node);
+        m_dockResizeStartSize = {rect.width, rect.height};
+        m_imageRenderer->getNodeUiRenderer().setInteractiveResize(node->getId(), float(devicePixelRatioF()));
+        return true;
+    }
     if (auto node = dockedNodeAt(event->position())) {
         m_hostCaptureId = node->getId();
         dispatchHostedPress(node, hostOrigin(*node), event);
@@ -119,9 +135,48 @@ bool CanvasWidget::hostedMousePress(QMouseEvent *event) {
     return true;
 }
 
+static Qt::CursorShape resizeCursor(Qt::Edges edges) {
+    const bool horizontal = edges & (Qt::LeftEdge | Qt::RightEdge), vertical = edges & (Qt::TopEdge | Qt::BottomEdge);
+    if (horizontal && vertical)
+        return edges == (Qt::LeftEdge | Qt::TopEdge) || edges == (Qt::RightEdge | Qt::BottomEdge) ? Qt::SizeFDiagCursor
+                                                                                                    : Qt::SizeBDiagCursor;
+    return horizontal ? Qt::SizeHorCursor : Qt::SizeVerCursor;
+}
+
 bool CanvasWidget::hostedMouseMove(QMouseEvent *event) {
     if (m_hostScopeId)
         return false;
+    if (m_dockResizeId) {
+        if (auto node = hostedNode(m_scene, m_dockResizeId); node && node->dockSlot() != DockSlot::None) {
+            const auto delta = event->pos() - m_dockResizeStart;
+            float w = float(m_dockResizeStartSize.width()), h = float(m_dockResizeStartSize.height());
+            if (m_dockResizeEdges & Qt::RightEdge) w += float(delta.x());
+            if (m_dockResizeEdges & Qt::LeftEdge) w -= float(delta.x());
+            if (m_dockResizeEdges & Qt::BottomEdge) h += float(delta.y());
+            if (m_dockResizeEdges & Qt::TopEdge) h -= float(delta.y());
+            if (m_dockResizeEdges & (Qt::LeftEdge | Qt::RightEdge))
+                node->setProperty("dock_w", std::to_string(int(std::round(w))));
+            if (m_dockResizeEdges & (Qt::TopEdge | Qt::BottomEdge))
+                node->setProperty("dock_h", std::to_string(int(std::round(h))));
+            layoutHostedNodes();
+        }
+        setCursor(resizeCursor(m_dockResizeEdges));
+        requestFrame();
+        return true;
+    }
+    if (event->buttons() == Qt::NoButton && !m_hostCaptureId) {
+        Qt::Edges edges;
+        if (dockResizeAt(event->position(), &edges)) {
+            if (m_hostHovering) {
+                m_hostHovering = false;
+                QEvent leave(QEvent::Leave);
+                leaveEvent(&leave);
+            }
+            StyledTooltip::hideTooltip();
+            setCursor(resizeCursor(edges));
+            return true;
+        }
+    }
     if (m_hostCaptureId) {
         auto node = hostedNode(m_scene, m_hostCaptureId);
         if (!node) {
@@ -232,6 +287,16 @@ bool CanvasWidget::hostedMouseMove(QMouseEvent *event) {
 bool CanvasWidget::hostedMouseRelease(QMouseEvent *event) {
     if (m_hostScopeId)
         return false;
+    if (m_dockResizeId) {
+        if (event->button() == Qt::LeftButton) {
+            m_imageRenderer->getNodeUiRenderer().setInteractiveResize(0);
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(m_dockResizeId);
+            m_dockResizeId = 0;
+            unsetCursor();
+            update();
+        }
+        return true;
+    }
     if (m_hostCaptureId) {
         m_hostTearPending = false;
         if (auto node = hostedNode(m_scene, m_hostCaptureId)) {

@@ -11,12 +11,13 @@ namespace Canvas {
 struct NodeHeaderLayout {
     static constexpr std::array<int,10> actions{9,8,7,5,6,4,3,2,1,0};
     float width;
-    bool windowControls; // a node in a mini-app window also has the window size/half buttons
-    explicit NodeHeaderLayout(float w,bool inWindow=false):width(w),windowControls(inWindow) {}
+    // Docked and detached nodes get extra host buttons (NodeEntity::headerHostControls()).
+    int hostControls;
+    explicit NodeHeaderLayout(float w,int hostButtons=0):width(w),hostControls(hostButtons) {}
     float size() const { return float(NodeVisualGeometry::buttonSize); }
     float actionPitch() const { return size()+4; }
-    // The window group sits between the actions and Sever Connections, shifting the actions left.
-    float windowGroupWidth() const { return windowControls?3*actionPitch()+6:0.f; }
+    // The host group sits between the actions and Sever Connections, shifting the actions left.
+    float windowGroupWidth() const { return hostControls?hostControls*actionPitch()+6:0.f; }
     bool singleRow() const { return width>=13*actionPitch()+212+windowGroupWidth(); }
     float topPitch() const { return std::min(actionPitch(),std::max(size(),(width-20-size())/5)); }
     float secondRowY() const { return 10+size()+8; }
@@ -38,20 +39,21 @@ struct NodeHeaderLayout {
         const int cols=columns();
         return {10.+(pos%cols)*actionPitch(),secondRowY()+(pos/cols)*rowPitch(),size(),size()};
     }
-    // Mini-app window controls (0 size cycle, 1 left half, 2 right half), just left of Sever Connections.
+    // Host controls, just left of Sever Connections. In a mini-app window: 0 size cycle, 1 previous
+    // and 2 next screen half. In a dock panel: 0/1 move left/right, 2/3 left/right half, 4 maximize.
     static constexpr int windowButtonId=15;
     QRectF windowButton(int index) const {
-        if(NodePresentation::simple() || !windowControls)return {};
+        if(NodePresentation::simple() || index>=hostControls)return {};
         const float anchor=float(button(2).left())-(singleRow()?6:8);
-        return {anchor-(3-index)*actionPitch(),10,size(),size()};
+        return {anchor-(hostControls-index)*actionPitch(),10,size(),size()};
     }
     QRectF title() const {
         const float x=float(button(11).right())+20;
-        const float right=float(singleRow()?button(9).left():windowControls?windowButton(0).left():button(2).left())-8;
+        const float right=float(singleRow()?button(9).left():hostControls?windowButton(0).left():button(2).left())-8;
         return {x,10,std::max(0.f,right-x),size()};
     }
     int hitWindowButton(float x,float y) const {
-        for(int index=0;index<3;++index)if(windowButton(index).contains(x,y))return windowButtonId+index;
+        for(int index=0;index<hostControls;++index)if(windowButton(index).contains(x,y))return windowButtonId+index;
         return -1;
     }
     static constexpr float hiddenHeight=20.f;

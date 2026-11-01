@@ -48,7 +48,7 @@ class NodeEntity : public CanvasEntity {
     float getHeaderHeight() const {
         if(NodePresentation::simple() && !m_isCollapsed && m_kind!=NodeKind::RerouteDot)
             return std::min(m_bounds.height*.4f,std::max(64.f,36.f*NodePresentation::titleScale()));
-        return m_kind==NodeKind::RerouteDot ? m_headerHeight : NodeHeaderLayout(m_bounds.width, m_inWindow).height();
+        return m_kind==NodeKind::RerouteDot ? m_headerHeight : NodeHeaderLayout(m_bounds.width, headerHostControls()).height();
     }
     void setHeaderHeight(float h) {
         m_headerHeight = h;
@@ -79,6 +79,8 @@ class NodeEntity : public CanvasEntity {
     bool isHosted() const { return m_dockSlot != DockSlot::None || m_inWindow; }
     DockSlot dockSlot() const { return m_dockSlot; }
     bool isInWindow() const { return m_inWindow; }
+    // Extra header buttons: window size/halves in a mini-app window, positioning in a dock panel.
+    int headerHostControls() const { return m_inWindow ? 3 : m_dockSlot != DockSlot::None ? 5 : 0; }
     // Canvas position and size the node returns to; its x/y is also the ghost's position.
     const Rect &restoreBounds() const { return m_restoreBounds; }
     void setGhostPosition(float x, float y) { m_restoreBounds.x = x; m_restoreBounds.y = y; }
