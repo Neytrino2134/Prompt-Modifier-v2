@@ -116,7 +116,7 @@ bool MainWindow::verifyNativePreferences(QString *error, UI::SettingsDialog &pre
         return fail("Notification duration was not persisted live.");
     notificationDuration->setValue(6);
     auto *styles = preferences.findChild<QComboBox *>("panelStyleCombo");
-    if (!styles || styles->count() != 2 || styles->itemData(0) != "flat" || styles->itemData(1) != "glass")
+    if (!styles || styles->count() != 3 || styles->itemData(0) != "solid" || styles->itemData(1) != "flat" || styles->itemData(2) != "glass")
         return fail("Appearance mode selector missing.");
     {
         QSettings appearanceSettings("PromptModifier2", "PromptModifierApp");

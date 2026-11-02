@@ -57,7 +57,8 @@ protected:
         else {
             QLinearGradient gradient(0,0,0,height());
             gradient.setColorAt(0,UI::Theme::color(28,40,58)); gradient.setColorAt(1,UI::Theme::color(15,23,37));
-            painter.fillRect(rect(),gradient);
+            if (GlassAppearance::flatPanels) painter.fillRect(rect(),UI::Theme::color(GlassAppearance::flatPanelColor()));
+            else painter.fillRect(rect(),gradient);
         }
         painter.end();
         QFrame::paintEvent(event);
@@ -106,7 +107,9 @@ public:
         }
         setEnabled(enabled);
         widget->setStyleSheet((enabled || dynamic_cast<ToolPanelSurface*>(widget.data())) ? originalStyle : originalStyle +
-            QString("\nQWidget#%1 { background: qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #1c283a,stop:1 #0f1725); }").arg(widget->objectName()));
+            QString("\nQWidget#%1 { background: %2; }").arg(widget->objectName(),
+                GlassAppearance::flatPanels ? GlassAppearance::flatPanelColor().name()
+                                            : QStringLiteral("qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #1c283a,stop:1 #0f1725)")));
         widget->update();
     }
     void setBackdrop(const QImage& image) {

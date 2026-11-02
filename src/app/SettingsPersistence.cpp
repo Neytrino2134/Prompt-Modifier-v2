@@ -72,7 +72,7 @@ void SettingsDialog::loadSettings() {
     m_themeCombo->setCurrentText(Theme::find(settings.value("theme", "Classic").toString()).name);
     m_themeBackgroundCheck->setChecked(settings.value("interface/theme_backgrounds",true).toBool());
     m_panelStyleCombo->setCurrentIndex(
-        settings.value("interface/panel_style", "glass").toString() == "glass" ? 1 : 0);
+        std::max(0, m_panelStyleCombo->findData(settings.value("interface/panel_style", "glass").toString())));
     m_glassShimmerCheck->setChecked(settings.value("interface/glass_shimmer_enabled", true).toBool());
     m_glassBorderCheck->setChecked(settings.value("interface/glass_border_enabled", true).toBool());
     const int glassColor =

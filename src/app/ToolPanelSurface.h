@@ -49,7 +49,8 @@ protected:
             painter.setRenderHint(QPainter::Antialiasing);
             const auto passBounds=property("glassSurfaceRect").toRectF();
             QPainterPath shape;shape.addRoundedRect(passBounds.isValid()?passBounds:QRectF(rect()).adjusted(.5,.5,-.5,-.5),m_radius,m_radius);
-            QLinearGradient fill(0,0,0,height());fill.setColorAt(0,UI::Theme::color(28,40,58));fill.setColorAt(1,UI::Theme::color(15,23,37));
+            QLinearGradient gradient(0,0,0,height());gradient.setColorAt(0,UI::Theme::color(28,40,58));gradient.setColorAt(1,UI::Theme::color(15,23,37));
+            const QBrush fill=GlassAppearance::flatPanels?QBrush(UI::Theme::color(GlassAppearance::flatPanelColor())):QBrush(gradient);
             painter.setCompositionMode(QPainter::CompositionMode_Source);
             painter.fillRect(rect(),Qt::transparent);
             painter.fillPath(shape,fill);
@@ -64,7 +65,8 @@ protected:
         const auto customRect=property("glassSurfaceRect").toRectF();
         const auto bounds=customRect.isValid()?customRect:QRectF(rect()).adjusted(.5,.5,-.5,-.5);
         QPainterPath shape;shape.addRoundedRect(bounds,m_radius,m_radius);
-        QLinearGradient fill(0,0,0,height());fill.setColorAt(0,UI::Theme::color(28,40,58));fill.setColorAt(1,UI::Theme::color(15,23,37));
+        QLinearGradient gradient(0,0,0,height());gradient.setColorAt(0,UI::Theme::color(28,40,58));gradient.setColorAt(1,UI::Theme::color(15,23,37));
+        const QBrush fill=GlassAppearance::flatPanels?QBrush(UI::Theme::color(GlassAppearance::flatPanelColor())):QBrush(gradient);
         painter.setBrush(fill);painter.setPen(GlassAppearance::borderEnabled&&!property("glassBorderless").toBool()?QPen(GlassAppearance::borderColor,1):QPen(Qt::NoPen));painter.drawPath(shape);
     }
 private:

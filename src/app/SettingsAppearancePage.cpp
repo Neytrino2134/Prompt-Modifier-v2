@@ -72,9 +72,13 @@ QWidget *SettingsDialog::createAppearanceTab() {
                            IconType::Cube3D);
     m_panelStyleCombo = new QComboBox(w);
     m_panelStyleCombo->setObjectName("panelStyleCombo");
-    m_panelStyleCombo->addItem("Flat / Gradient — Opaque panels", "flat");
+    m_panelStyleCombo->addItem("Flat — Solid panels", "solid");
+    m_panelStyleCombo->addItem("Gradient", "flat");
     m_panelStyleCombo->addItem("Glass Effect — Blurred panels", "glass");
-    choices(panels, {}, m_panelStyleCombo, IconType::TwoCapsules, 2);
+    choices(panels, {}, m_panelStyleCombo, IconType::TwoCapsules, 3);
+    m_glassShimmerCheck = new SwitchSetting("Enable Shared Window Shimmer", w);
+    m_glassShimmerCheck->setObjectName("glassShimmerEnabled");
+    panels->addWidget(m_glassShimmerCheck);
     m_glassBorderCheck = new SwitchSetting("Show Glass Panel Outline", w);
     m_glassBorderCheck->setObjectName("glassBorderEnabled");
     panels->addWidget(m_glassBorderCheck);
@@ -84,9 +88,6 @@ QWidget *SettingsDialog::createAppearanceTab() {
                              qMakePair("Dark Blue", "navy"), qMakePair("Black / Midnight", "black")})
         m_glassBorderColorCombo->addItem(pair.first, pair.second);
     choices(panels, "Outline color", m_glassBorderColorCombo, IconType::Grid2x2, 4);
-    m_glassShimmerCheck = new SwitchSetting("Enable Shared Window Shimmer", w);
-    m_glassShimmerCheck->setObjectName("glassShimmerEnabled");
-    panels->addWidget(m_glassShimmerCheck);
     auto *visual = section("Visual Theme", "Choose the application color palette.", IconType::PalettePicker);
     m_themeCombo = combo("themeCombo", Theme::names());
     choices(visual, {}, m_themeCombo, IconType::PalettePicker, 4, true);
