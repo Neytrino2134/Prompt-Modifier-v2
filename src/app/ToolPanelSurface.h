@@ -76,6 +76,7 @@ public:
     }
     // Call after the panel rebuilt its layout margins.
     void resetEdgeBase() {m_baseSet=false;applyEdgeMargins();}
+    void setMotionHold(bool on) {m_motionHold=on;}
     void setPinned(bool pinned) {m_pinned=pinned;}
     bool pinned() const {return m_pinned;}
     // The panel keeps its "home" place; auto-hide only shifts it towards the docked edge.
@@ -153,7 +154,7 @@ protected:
     }
 private:
     Qt::Edges m_edges;QMargins m_base;bool m_baseSet{false};
-    bool m_pinned{false},m_ahOn{false},m_homeSet{false};
+    bool m_pinned{false},m_ahOn{false},m_homeSet{false},m_motionHold{false};
     QPoint m_home;Qt::Edge m_ahEdge{Qt::LeftEdge};int m_ahPeek{14};double m_ahProgress{0.0};
     EdgeTongue* m_tongue{nullptr};
     QTimer* m_ahTimer{nullptr};QVariantAnimation* m_ahAnim{nullptr};QElapsedTimer m_ahLeave;std::function<bool()> m_ahHold;
@@ -179,7 +180,9 @@ protected:
             // Popups stay opaque: a clear region would show the header, panels and modal windows behind them.
             return;
         }
-        if((m_glass || property("canvasGlassSurface").toBool()) && m_backdrop.size()==size() && m_capturePosition==glassAnchor(this)) {
+        // While a slide runs, a slightly stale capture is better than flashing the fallback fill.
+        const bool moving=m_motionHold||(m_ahAnim&&m_ahAnim->state()==QAbstractAnimation::Running);
+        if((m_glass || property("canvasGlassSurface").toBool()) && m_backdrop.size()==size() && (m_capturePosition==glassAnchor(this)||moving)) {
             painter.drawImage(QPoint(),m_backdrop); // exact GPU pixels, no second clip/border/filter
             return;
         }

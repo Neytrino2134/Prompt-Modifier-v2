@@ -234,6 +234,8 @@ void BottomNodeDock::setPaletteExpanded(bool show) {
         m_slideAnim->setStartValue(m_slide);
         m_slideAnim->setEndValue(1.0);
     }
+    static_cast<ToolPanelSurface*>(m_topPillWidget)->setMotionHold(true);
+    static_cast<ToolPanelSurface*>(m_mainDockWidget)->setMotionHold(true);
     m_collapseBtn->setIcon(VectorIcons::get(show ? IconType::ChevronDown : IconType::ChevronUp, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
     m_collapseBtn->setToolTip(show ? "Collapse Node Palette" : "Expand Node Palette");
     m_slideAnim->start();
@@ -411,6 +413,8 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     connect(m_slideAnim, &QVariantAnimation::finished, this, [this]() {
         if (m_slide >= 1.0 && m_mainDockWidget) m_mainDockWidget->setVisible(false);
         m_slide = 0.0;
+        static_cast<ToolPanelSurface*>(m_topPillWidget)->setMotionHold(false);
+        static_cast<ToolPanelSurface*>(m_mainDockWidget)->setMotionHold(false);
         emit dockToggled();
     });
     connect(m_collapseBtn, &QPushButton::clicked, this, [this]() {
