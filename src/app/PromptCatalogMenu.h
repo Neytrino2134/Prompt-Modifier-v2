@@ -238,11 +238,8 @@ public:
 
                     row->addLayout(textBox, 1);
 
-                    auto* badge = new QLabel(btn);
-                    badge->setPixmap(VectorIcons::getPixmap(IconType::Plus,18,"#38bdf8"));btn->setToolTip("Вставить промпт");
-                    badge->setStyleSheet("font-size: 11px; font-weight: 600; color: #38bdf8; background: #0c4a6e; border-radius: 4px; padding: 4px 8px;");
-                    badge->setAttribute(Qt::WA_TransparentForMouseEvents);
-                    row->addWidget(badge);
+                    btn->setToolTip("Вставить промпт");
+                    btn->setProperty("tooltipPlacement", "Top"); // above the entry
 
                     connect(btn, &QPushButton::clicked, this, [this, content = item.content] {
                         selection = content;
