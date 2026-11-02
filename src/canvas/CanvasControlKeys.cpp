@@ -1,5 +1,6 @@
 #include "app/ShortcutRegistry.h"
 #include "CanvasWidgetSupport.h"
+#include <QTimer>
 
 namespace UI {
 
@@ -8,6 +9,29 @@ bool CanvasWidget::handleControlKeys(QKeyEvent *event, int key, const Canvas::Po
     if (key == Qt::Key_D && event->modifiers() == Qt::NoModifier && !isPhysicalModifierDown(VK_CONTROL) &&
         m_scene.getSelectedCount() >= 1) {
         duplicateSelectedNodes();
+        return true;
+    }
+    // Ctrl + Up detaches into a mini-app window; Ctrl + Down returns a docked or detached node to the canvas.
+    if ((key == Qt::Key_Up || key == Qt::Key_Down) && event->modifiers() == Qt::ControlModifier) {
+        std::vector<std::shared_ptr<Canvas::NodeEntity>> nodes;
+        if (m_hostScopeId) {
+            if (auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_hostScopeId)))
+                nodes.push_back(node);
+        } else {
+            for (const auto &entity : m_scene.getSelectedEntities())
+                if (auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity))
+                    nodes.push_back(node);
+        }
+        const bool detach = key == Qt::Key_Up;
+        // Deferred: a mini-app window may be the very widget delivering this key.
+        QTimer::singleShot(0, this, [this, nodes, detach] {
+            for (const auto &node : nodes) {
+                if (detach && !node->isInWindow() && node->getKind() != Canvas::NodeKind::RerouteDot)
+                    detachNodeToWindow(node);
+                else if (!detach && node->isHosted())
+                    returnNodeToCanvas(node);
+            }
+        });
         return true;
     }
     // Ctrl + Left / Right docks the selected node into the left / right half.

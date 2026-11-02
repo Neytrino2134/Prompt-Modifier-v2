@@ -94,6 +94,10 @@ void CanvasWidget::registerShortcuts() {
                  bypass("Ctrl+Left"));
     registry.add("canvas.dockRight", "Холст", "Dock Node to Right Half", {QKeySequence("Ctrl+Right")}, this,
                  bypass("Ctrl+Right"));
+    registry.add("canvas.detach", "Холст", "Detach Node into Window", {QKeySequence("Ctrl+Up")}, this,
+                 bypass("Ctrl+Up"));
+    registry.add("canvas.returnToCanvas", "Холст", "Return Node to Canvas", {QKeySequence("Ctrl+Down")}, this,
+                 bypass("Ctrl+Down"));
     registry.add("canvas.paste", "Холст", "Paste", {QKeySequence("Ctrl+V")}, this, [this] {
         setProperty("shortcutBypass", true);
         QKeyEvent event(QEvent::KeyPress, QKeySequence("Ctrl+V")[0].key(),

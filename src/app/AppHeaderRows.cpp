@@ -361,11 +361,18 @@ void AppHeader::createRow1Titlebar() {
     m_maxBtn->setToolTip("Maximize / Restore Window\nExpand to the full screen or return to the previous size");
     m_closeBtn->setToolTip("Close Application\nQuit Prompt Modifier 2");
     {
+        // Real actions, so the keys work wherever focus is (text editors keep their own Shift+arrows).
         auto& registry=ShortcutRegistry::instance();
-        registry.add("app.window.minimize","Общие","Minimize Window",{QKeySequence("Shift+Down")},this,[this]{emit minimizeRequested();});
-        registry.add("app.window.maximize","Общие","Maximize Window",{QKeySequence("Shift+Up")},this,[this]{if(!window()->isMaximized())emit maximizeRequested();});
-        registry.bindWidget(m_minBtn,"app.window.minimize");
-        registry.bindWidget(m_maxBtn,"app.window.maximize");
+        const auto hotkey=[&](const QString& id,const QString& title,const char* keys,QPushButton* button,std::function<void()> run){
+            auto* action=new QAction(title,this);action->setShortcut(QKeySequence(QString::fromLatin1(keys)));
+            action->setShortcutContext(Qt::ApplicationShortcut);addAction(action);
+            connect(action,&QAction::triggered,this,std::move(run));
+            registry.bind(action,id,"App::MainWindow");registry.bindWidget(button,id);
+        };
+        hotkey("app.window.minimize","Minimize Window","Shift+Down",m_minBtn,[this]{emit minimizeRequested();});
+        hotkey("app.window.maximize","Maximize Window","Shift+Up",m_maxBtn,[this]{if(!window()->isMaximized())emit maximizeRequested();});
+        hotkey("app.window.snapLeft","Previous screen half","Shift+Left",windowControls->findChild<QPushButton*>("windowSnapLeftButton"),[this]{emit windowPlacementRequested(-1);});
+        hotkey("app.window.snapRight","Next screen half","Shift+Right",windowControls->findChild<QPushButton*>("windowSnapRightButton"),[this]{emit windowPlacementRequested(1);});
     }
 
     for(auto* button:m_row1Widget->findChildren<QPushButton*>()) {

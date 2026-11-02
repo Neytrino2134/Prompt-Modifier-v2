@@ -646,12 +646,12 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             break;
         case 1:
             if (node->isHosted())
-                StyledTooltip::showTooltip("Return to Canvas", gp, TooltipPlacement::AboveCursor, "Click",
+                StyledTooltip::showTooltip("Return to Canvas", gp, TooltipPlacement::AboveCursor, "Ctrl+Down",
                                            node->isInWindow() ? "Close the mini-app window and return the node to the canvas"
                                                               : "Return the node to the canvas");
             else
                 StyledTooltip::showTooltip("Detach into separate mini-app window", gp, TooltipPlacement::AboveCursor,
-                                           "Popout", "Open the node in its own window; a ghost keeps its ports");
+                                           "Ctrl+Up", "Open the node in its own window; a ghost keeps its ports");
             break;
         case 2:
             StyledTooltip::showTooltip("Sever All Connections", gp, TooltipPlacement::AboveCursor, "Cut",
