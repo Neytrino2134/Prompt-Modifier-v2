@@ -31,7 +31,7 @@ void appendNoteFields(const Context &context) {
     const float contentH = context.contentHeight;
     auto noteState = Core::Text::NoteNodeState::fromNode(node);
     const NoteLayout layout(node,noteState);
-    if(noteState.activeTab=="reference") {
+    if(layout.reference) {
         for(int i=layout.offset;i<layout.count&&i<layout.offset+layout.capacity();++i) {
             NodeTextFieldSpec spec;spec.fieldKey="note_caption_"+noteState.references[i].id;
             spec.bounds=layout.caption(i);spec.font=makeNodeFont(8.5f,QFont::Normal);
@@ -40,16 +40,12 @@ void appendNoteFields(const Context &context) {
         }
         return;
     }
-    if (noteState.activeTab != "reference") {
-        float tabH = 26.0f;
-        float libH = 24.0f;
-        float fmtH = 24.0f;
-        float textY = contentY + 108;
-        float textH = std::max(40.0f,node.getBounds().height-textY-12);
-
+    {
         NodeTextFieldSpec spec;
         spec.fieldKey = "content";
-        spec.bounds = QRectF(10.0f, textY, contentW, textH);
+        spec.bounds = layout.field();
+        spec.alignment = noteState.style.textAlign == "center" ? Qt::AlignHCenter
+                         : noteState.style.textAlign == "right" ? Qt::AlignRight : Qt::AlignLeft;
 
         float ptSize = std::clamp(static_cast<float>(noteState.style.fontSize) * 0.75f, 7.5f, 36.0f);
         QFont::Weight weight = noteState.style.isBold ? QFont::Bold : QFont::Normal;

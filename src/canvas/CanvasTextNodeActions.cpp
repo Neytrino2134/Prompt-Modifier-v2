@@ -1,6 +1,6 @@
 #include "NoteLayout.h"
 #include "app/Localization.h"
-#include <QColorDialog>
+#include "../app/ColorPresetMenu.h"
 #include <QThreadPool>
 #include "CanvasWidgetSupport.h"
 #include "TextInputLayout.h"
@@ -40,7 +40,7 @@ void CanvasWidget::handleNoteMousePress(const std::shared_ptr<Canvas::NodeEntity
         if(c==5)state.style.isBold=!state.style.isBold;
         if(c==6)state.style.isItalic=!state.style.isItalic;
         if(c>=7&&c<=9)state.style.textAlign=c==7?"left":c==8?"center":"right";
-        if(c==10){const auto color=QColorDialog::getColor(QColor(QString::fromStdString(state.style.color)),this,I18n::text("Text color"));if(color.isValid())state.style.color=color.name().toStdString();}
+        if(c==10){const auto color=pickPresetColor(this,QCursor::pos(),QColor(QString::fromStdString(state.style.color)));if(color&&color->isValid())state.style.color=color->name().toStdString();}
         save();return;
     }
     if(c==12){const auto paths=QFileDialog::getOpenFileNames(this,I18n::text("Add images"),Services::StoragePaths::directory(Services::StoragePaths::Category::Images),"Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff)");appendNoteImages(node,paths);return;}

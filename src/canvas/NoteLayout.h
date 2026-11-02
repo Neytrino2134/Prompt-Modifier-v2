@@ -8,10 +8,13 @@ namespace Canvas {
 struct NoteLayout {
     float width,y,height,cardW,cardH;int columns,rows,offset,count;
     bool reference;
+    // Hide Panel on a note removes the tabs, library and font row; the text field takes their place.
+    bool hidden;
     explicit NoteLayout(const NodeEntity& node):NoteLayout(node,Core::Text::NoteNodeState::fromNode(node)){}
     NoteLayout(const NodeEntity& node,const Core::Text::NoteNodeState& state) {
         width=node.getBounds().width;y=node.getHeaderHeight()+6; height=node.getBounds().height;
-        count=int(state.references.size());reference=state.activeTab=="reference";
+        hidden=node.isHeaderHidden();
+        count=int(state.references.size());reference=state.activeTab=="reference"&&!hidden;
         const int previewSize=GalleryPreviewSize::get(node,false,184);
         columns=std::max(1,int((width-16)/previewSize));cardW=(width-24-8*(columns-1))/columns;
         cardH=std::clamp(height-(y+72)-12,120.f,std::max(120.f,previewSize*218.f/184));
@@ -22,8 +25,13 @@ struct NoteLayout {
     int capacity()const{return columns*rows;}
     int maxOffset()const{return std::max(0,((count+1+columns-1)/columns-rows)*columns);}
     QRectF tab(int i)const{return {12+(width-24+6)/2*i,y,(width-30)/2,30};}
-    QRectF library()const{return {12,y+36,width-24,30};}
-    QRectF format(int i)const{return {12+i*30.f,y+72,26,28};}
+    // Library menu and font controls share one row: the menu on the left, the controls (8 x 30) and size on the right.
+    float libraryWidth()const{return std::max(120.f,width-24-8-8*30-60);}
+    float formatX()const{return 12+libraryWidth()+8;}
+    QRectF library()const{return {12,y+36,libraryWidth(),28};}
+    QRectF format(int i)const{return {formatX()+i*30.f,y+36,26,28};}
+    QRectF sizeLabel()const{return {formatX()+240,y+36,52,28};}
+    QRectF field()const{const float top=hidden?y:y+72;return {10,top,width-20,std::max(40.f,height-top-12)};}
     QRectF gallery()const{return {12,y+72,width-24,std::max(1.f,height-y-84)};}
     QRectF action(int id)const {if(id==15||id==16)return {width-212+(id-15)*32,y+36,28,28};if(id==11)return {width-42,y+36,30,28};if(id==12)return {width-78,y+36,30,28};if(id==13)return {width-148,y+36,28,28};return {width-114,y+36,28,28};}
     QRectF card(int i)const {int n=i-offset;return {12+(n%columns)*(cardW+8),y+72+(n/columns)*(cardH+8),cardW,cardH};}
@@ -34,6 +42,7 @@ struct NoteLayout {
     QRectF order(int i)const {auto r=card(i);return {r.x()+5,r.y()+4,40,22};}
     bool visible(int i)const{return i>=offset&&i<offset+capacity()&&i<=count;}
     int hit(QPointF p)const {
+        if(hidden)return -1;
         if(tab(0).contains(p))return 0;if(tab(1).contains(p))return 1;
         if(!reference){if(library().contains(p))return 2;for(int i=0;i<8;++i)if(format(i).contains(p))return 3+i;return -1;}
         for(int id=11;id<=16;++id)if(action(id).contains(p))return id;

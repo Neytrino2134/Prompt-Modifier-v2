@@ -23,7 +23,7 @@ void CanvasTextDocument::setup(const NodeTextFieldSpec& spec, const QString& ini
     m_document->setDocumentMargin(0.0);
     m_document->setDefaultFont(spec.font);
 
-    QTextOption opt(Qt::AlignLeft | Qt::AlignTop);
+    QTextOption opt(spec.alignment | Qt::AlignTop);
     opt.setWrapMode(spec.multiline && spec.wrap ? QTextOption::WrapAtWordBoundaryOrAnywhere : QTextOption::NoWrap);
     m_document->setDefaultTextOption(opt);
 
@@ -107,7 +107,7 @@ void CanvasTextDocument::draw(
         painter->save();
         painter->setFont(m_spec.font);
         painter->setPen(m_spec.placeholderColor);
-        int flags = Qt::AlignTop | Qt::AlignLeft;
+        int flags = Qt::AlignTop | int(m_spec.alignment);
         if (m_spec.multiline) flags |= Qt::TextWordWrap;
         painter->drawText(textInnerRect, flags, m_spec.placeholder);
         painter->restore();

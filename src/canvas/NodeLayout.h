@@ -21,6 +21,7 @@ struct NodeTextFieldSpec {
     QColor placeholderColor{100, 116, 139};
     QString placeholder;
     bool readOnly{false};
+    Qt::Alignment alignment{Qt::AlignLeft}; // horizontal text alignment
     bool multiline{true};
     bool wrap{true};
     QColor backgroundColor{15, 21, 32};

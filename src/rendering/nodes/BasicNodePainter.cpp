@@ -48,7 +48,7 @@ void paintNote(const NodePaintContext& context) {
         p.drawRoundedRect(r,5,5);icon(r,type,UI::Theme::color(hovered==id?QColor(235,247,255):QColor(150,199,220)));
     };
     p.save();
-    for(int i=0;i<2;++i) {
+    for(int i=0;i<2&&!l.hidden;++i) {
         auto r=l.tab(i);bool active=l.reference==(i==1);
         button(r,i,i?UI::IconType::Image:UI::IconType::Document,active);
         p.setFont(makeNodeFont(9,QFont::DemiBold));p.setPen(UI::Theme::color(226,238,249));
@@ -57,7 +57,8 @@ void paintNote(const NodePaintContext& context) {
         icon({r.x()+6,r.y(),24,r.height()},i?UI::IconType::Image:UI::IconType::Document,UI::Theme::color(150,216,239));
         p.drawText(r.adjusted(30,0,-5,0),Qt::AlignCenter,UI::I18n::text(i?QString("References (%1)").arg(state.references.size()):QString("Note")));
     }
-    if(!l.reference) {
+    if(!l.reference&&l.hidden)renderNodeTextField(p,node,"content",context.textController);
+    else if(!l.reference) {
         button(l.library(),2,UI::IconType::ChevronDown);
         p.fillRect(l.library().adjusted(3,3,-32,-3),UI::Theme::button(hovered==2?QColor(29,77,101):QColor(24,36,52)));
         icon({l.library().x()+5,l.library().y(),24,30},UI::IconType::PromptDoc,UI::Theme::color(102,215,250));
@@ -75,7 +76,7 @@ void paintNote(const NodePaintContext& context) {
             }
         }
         p.setFont(makeNodeFont(8));p.setPen(UI::Theme::color(148,172,196));
-        p.drawText(QRectF(258,l.y+72,l.width-270,28),Qt::AlignCenter,QString::number(state.style.fontSize)+" px");
+        p.drawText(l.sizeLabel(),Qt::AlignCenter,QString::number(state.style.fontSize)+" px");
         renderNodeTextField(p,node,"content",context.textController);
     } else {
         p.setFont(makeNodeFont(8,QFont::DemiBold));p.setPen(UI::Theme::color(148,172,196));

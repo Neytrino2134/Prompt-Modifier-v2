@@ -26,6 +26,9 @@ public:
     void updateLayout(const NodeTextFieldSpec& spec) {
         m_spec=spec;
         if(m_document->defaultFont()!=spec.font)m_document->setDefaultFont(spec.font);
+        if(m_document->defaultTextOption().alignment()!=(spec.alignment|Qt::AlignTop)){
+            auto option=m_document->defaultTextOption();option.setAlignment(spec.alignment|Qt::AlignTop);m_document->setDefaultTextOption(option);
+        }
         setDocumentWidth(float(spec.innerRect().width()));
     }
 
