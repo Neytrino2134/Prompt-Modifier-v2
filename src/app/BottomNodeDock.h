@@ -84,9 +84,10 @@ private:
     void tickAutoHide();
     void reflowGroups(int availableWidth);
     void setContentOpacity(double opacity);
+    void applySlide();
     static double smoothStep(double t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
     // Panel position along the slide phase of the track (0 = in place, 1 = hidden below).
-    double slideEased() const { return smoothStep((m_slide - 0.45) / 0.55); }
+    double slideEased() const { return m_slide; }
 
     ToolbarViewMode m_currentMode{ToolbarViewMode::Simple};
     bool m_isControlsHidden{false};
@@ -108,7 +109,7 @@ private:
     // Collapse slides the palette down out of the canvas: 0 = in place, 1 = hidden below.
     QVariantAnimation* m_slideAnim{nullptr};
     double m_slide{0.0};
-    double m_lastEased{0.0};
+    struct SlideGeo { int dockY{0}, dockH{0}, bottomMargin{0}, openPillY{0}, closedPillY{0}; bool valid{false}; } m_slideGeo;
 
     struct GroupItem {
         DockGroupType type;

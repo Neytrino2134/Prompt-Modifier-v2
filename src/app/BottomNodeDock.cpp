@@ -197,6 +197,7 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
 
     if (m_mainDockWidget->isVisible()) {
         // m_slide moves the palette below the canvas edge and the pill down to its collapsed spot.
+        m_slideGeo = {dockY, dockH, bottomMargin, 0, 0, true};
         const int slidDockY = dockY + int(slideEased() * (dockH + bottomMargin + 8));
         m_mainDockWidget->move(dockX, slidDockY);
         m_mainDockWidget->show();
@@ -204,6 +205,7 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
 
         int pillX = (winW - pillW) / 2;
         const int openPillY = dockY - pillH + pillExt - pillGap, closedPillY = winH - pillH - bottomMargin + pillExt;
+        m_slideGeo.openPillY = openPillY;m_slideGeo.closedPillY = closedPillY;
         int pillY = openPillY + int(slideEased() * (closedPillY - openPillY));
         m_topPillWidget->move(pillX, pillY);
         m_topPillWidget->show();
@@ -221,6 +223,13 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
     if (m_mainDockWidget->parentWidget()) {
         m_mainDockWidget->parentWidget()->update();
     }
+}
+
+// Moves the palette and pill along the slide using the geometry of the last layout pass.
+void BottomNodeDock::applySlide() {
+    if (!m_slideGeo.valid || !m_mainDockWidget || !m_topPillWidget) return;
+    m_mainDockWidget->move(m_mainDockWidget->x(), m_slideGeo.dockY + int(m_slide * (m_slideGeo.dockH + m_slideGeo.bottomMargin + 8)));
+    m_topPillWidget->move(m_topPillWidget->x(), m_slideGeo.openPillY + int(m_slide * (m_slideGeo.closedPillY - m_slideGeo.openPillY)));
 }
 
 void BottomNodeDock::setContentOpacity(double opacity) {
@@ -245,13 +254,15 @@ void BottomNodeDock::setPaletteExpanded(bool show) {
     if (!m_mainDockWidget || show != paletteHeadingHidden()) return;
     m_slideAnim->stop();
     if (show) {
-        if (!m_mainDockWidget->isVisible()) { m_slide = 1.0; setContentOpacity(0.0); m_mainDockWidget->setVisible(true); }
+        if (!m_mainDockWidget->isVisible()) { m_slide = 1.0; m_mainDockWidget->setVisible(true); emit dockToggled(); } // one layout pass while it is still below the edge
         m_slideAnim->setStartValue(m_slide);
         m_slideAnim->setEndValue(0.0);
     } else {
         m_slideAnim->setStartValue(m_slide);
         m_slideAnim->setEndValue(1.0);
     }
+    static_cast<ToolPanelSurface*>(m_topPillWidget)->setMotionHold(true);
+    static_cast<ToolPanelSurface*>(m_mainDockWidget)->setMotionHold(true);
     m_collapseBtn->setIcon(VectorIcons::get(show ? IconType::ChevronDown : IconType::ChevronUp, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
     m_collapseBtn->setToolTip(show ? "Collapse Node Palette" : "Expand Node Palette");
     m_slideAnim->start();
@@ -420,32 +431,18 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     m_collapseBtn->setToolTip("Collapse Node Palette");
     m_collapseBtn->setCursor(Qt::PointingHandCursor);
     m_slideAnim = new QVariantAnimation(this);
-    // One 0..1 track: hiding fades the buttons out completely (0..0.35), pauses (to 0.45) and only then slides the panel (0.45..1); showing runs it backwards.
-    m_slideAnim->setDuration(520);
-    m_slideAnim->setEasingCurve(QEasingCurve::Linear);
+    // A plain slide: only the two widgets move (applySlide); nothing is re-laid out while it runs.
+    m_slideAnim->setDuration(220);
+    m_slideAnim->setEasingCurve(QEasingCurve::InOutCubic);
     connect(m_slideAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
         m_slide = value.toDouble();
-        setContentOpacity(1.0 - smoothStep(m_slide / 0.35));
-        // Nothing else moves while the buttons fade: the panel is re-placed (and its glass capture
-        // held) only once the slide phase has started.
-        const double eased = slideEased();
-        if (eased != m_lastEased) {
-            if (m_lastEased == 0.0) {
-                static_cast<ToolPanelSurface*>(m_topPillWidget)->setMotionHold(true);
-                static_cast<ToolPanelSurface*>(m_mainDockWidget)->setMotionHold(true);
-            }
-            m_lastEased = eased;
-            emit dockToggled();  // the host re-places the palette and pill for this frame
-        }
+        applySlide();
     });
     connect(m_slideAnim, &QVariantAnimation::finished, this, [this]() {
         if (m_slide >= 1.0 && m_mainDockWidget) m_mainDockWidget->setVisible(false);
         m_slide = 0.0;
-        m_lastEased = 0.0;
-        setContentOpacity(1.0);
         static_cast<ToolPanelSurface*>(m_topPillWidget)->setMotionHold(false);
-        static_cast<ToolPanelSurface*>(m_mainDockWidget)->setMotionHold(false);
-        emit dockToggled();
+        static_cast<ToolPanelSurface*>(m_mainDockWidget)->setMotionHold(false);        emit dockToggled();
     });
     connect(m_collapseBtn, &QPushButton::clicked, this, [this]() {
         if (m_mainDockWidget) setPaletteExpanded(paletteHeadingHidden());
