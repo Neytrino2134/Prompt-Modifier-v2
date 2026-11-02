@@ -175,7 +175,9 @@ void MainWindow::repositionOverlayPanels() {
         if(panel&&panel->expanded()&&!panel->detached()&&panel->dockedLeft())
             leftReserve=std::max(leftReserve,qMin(400,qMax(320,winW-32))+16);
 
-    int bottomMargin = 16;
+    // Classic floating panels sit almost against the window border; modern ones are flush (or keep 16 px beside the history panel).
+    const int edgeGap = UI::ToolbarStyle::modern ? 16 : 4;
+    int bottomMargin = edgeGap;
 
     // 5. View Controls Bar: Vertical on left by default; Horizontal if window width >= 1920px
     int vcY = canvasH - 50;
@@ -191,7 +193,7 @@ void MainWindow::repositionOverlayPanels() {
         const int barExtX = m_viewControlsBar->edgeExt(Qt::LeftEdge), barExtY = m_viewControlsBar->edgeExt(Qt::BottomEdge);
         const int barBottom = modernEdge ? 0 : bottomMargin;
         vcY = qMax(16, canvasH - m_viewControlsBar->height() - barBottom + barExtY);
-        m_viewControlsBar->placeHome(QPoint(modernEdge && leftReserve == 0 ? -barExtX : 16 + leftReserve, vcY));
+        m_viewControlsBar->placeHome(QPoint(modernEdge && leftReserve == 0 ? -barExtX : edgeGap + leftReserve, vcY));
         m_viewControlsBar->show();
         m_viewControlsBar->raise();
     }
@@ -202,7 +204,7 @@ void MainWindow::repositionOverlayPanels() {
         m_leftToolsPanel->setTopLimit(topOffset + 16);
         m_leftToolsPanel->clampPosition(canvasH, vcY);
         const int toolsExt = m_leftToolsPanel->edgeExt(Qt::LeftEdge);
-        m_leftToolsPanel->placeHome(QPoint(toolsExt ? -toolsExt : 16 + leftReserve, m_leftToolsPanel->getCurrentY()));
+        m_leftToolsPanel->placeHome(QPoint(toolsExt ? -toolsExt : edgeGap + leftReserve, m_leftToolsPanel->getCurrentY()));
         m_leftToolsPanel->show();
         m_leftToolsPanel->raise();
     }

@@ -614,15 +614,18 @@ void BottomNodeDock::reflowGroups(int availableWidth) {
     for (size_t i = 0; i < m_groups.size(); ++i) {
         if (rowOf[i] < 0) continue;
         if (rowOf[i] != currentRow) {
+            if (current) current->addStretch(1); // rows are centred, their groups packed together
             current = new QHBoxLayout();
             current->setContentsMargins(0, 0, 0, 0);
             current->setSpacing(2);
+            current->addStretch(1);
             root->addLayout(current);
             currentRow = rowOf[i];
         }
         current->addWidget(m_groups[i].container);
         current->addWidget(m_groups[i].separator);
     }
+    if (current) current->addStretch(1);
     // A separator only sits between two groups of the same row.
     for (size_t i = 0; i < m_groups.size(); ++i) {
         bool next = false;
