@@ -61,10 +61,10 @@ void paintNote(const NodePaintContext& context) {
     else if(!l.reference) {
         button(l.library(),2,UI::IconType::ChevronDown);
         p.fillRect(l.library().adjusted(3,3,-32,-3),UI::Theme::button(hovered==2?QColor(29,77,101):QColor(24,36,52)));
-        icon({l.library().x()+5,l.library().y(),24,30},UI::IconType::PromptDoc,UI::Theme::color(102,215,250));
+        icon({l.library().x()+5,l.library().y(),24,l.library().height()},UI::IconType::PromptDoc,UI::Theme::color(102,215,250));
         p.setFont(makeNodeFont(9,QFont::DemiBold));p.setPen(UI::Theme::color(222,238,255));
         p.drawText(l.library().adjusted(34,0,-25,0),Qt::AlignVCenter|Qt::AlignLeft,UI::I18n::text("Prompt Library"));
-        icon({l.library().right()-28,l.library().y(),24,30},UI::IconType::ChevronDown,UI::Theme::color(102,215,250));
+        icon({l.library().right()-28,l.library().y(),24,l.library().height()},UI::IconType::ChevronDown,UI::Theme::color(102,215,250));
         for(int i=0;i<8;++i) {
             const auto r=l.format(i);const bool active=(i==2&&state.style.isBold)||(i==3&&state.style.isItalic)||(i>=4&&i<=6&&state.style.textAlign==(i==4?"left":i==5?"center":"right"));
             button(r,3+i,i==0?UI::IconType::Minus:i==1?UI::IconType::Plus:i==7?UI::IconType::PalettePicker:UI::IconType::Lines,active);
@@ -72,7 +72,7 @@ void paintNote(const NodePaintContext& context) {
                 p.fillRect(r.adjusted(2,2,-2,-2),UI::Theme::button(active?QColor(0,125,165):hovered==3+i?QColor(29,77,101):QColor(24,36,52)));
                 p.setPen(UI::Theme::color(220,235,248));
                 if(i<=3){auto f=makeNodeFont(11,QFont::Bold);f.setItalic(i==3);p.setFont(f);p.drawText(r,Qt::AlignCenter,i==2?"B":"I");}
-                else for(int row=0;row<4;++row){const float len=row%2?10:16;float left=i==4?r.left()+5:i==6?r.right()-5-len:r.center().x()-len/2;p.drawLine(QPointF(left,r.top()+8+row*4),QPointF(left+len,r.top()+8+row*4));}
+                else for(int row=0;row<4;++row){const float len=row%2?10:16;float left=i==4?r.left()+5:i==6?r.right()-5-len:r.center().x()-len/2;p.drawLine(QPointF(left,r.center().y()-6+row*4),QPointF(left+len,r.center().y()-6+row*4));}
             }
         }
         p.setFont(makeNodeFont(8));p.setPen(UI::Theme::color(148,172,196));

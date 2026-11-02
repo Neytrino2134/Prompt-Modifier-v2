@@ -26,12 +26,13 @@ struct NoteLayout {
     int maxOffset()const{return std::max(0,((count+1+columns-1)/columns-rows)*columns);}
     QRectF tab(int i)const{return {12+(width-24+6)/2*i,y,(width-30)/2,30};}
     // Library menu and font controls share one row: the menu on the left, the controls (8 x 30) and size on the right.
-    float libraryWidth()const{return std::max(120.f,width-24-8-8*30-60);}
+    // Same 42 px row, 40 x 42 buttons on a 48 px pitch as the Text Input toolbar.
+    float libraryWidth()const{return std::max(120.f,width-24-8-8*48-56);}
     float formatX()const{return 12+libraryWidth()+8;}
-    QRectF library()const{return {12,y+36,libraryWidth(),28};}
-    QRectF format(int i)const{return {formatX()+i*30.f,y+36,26,28};}
-    QRectF sizeLabel()const{return {formatX()+240,y+36,52,28};}
-    QRectF field()const{const float top=hidden?y:y+72;return {10,top,width-20,std::max(40.f,height-top-12)};}
+    QRectF library()const{return {12,y+36,libraryWidth(),42};}
+    QRectF format(int i)const{return {formatX()+i*48.f,y+36,40,42};}
+    QRectF sizeLabel()const{return {formatX()+8*48.f,y+36,48,42};}
+    QRectF field()const{const float top=hidden?y:y+86;return {10,top,width-20,std::max(40.f,height-top-12)};}
     QRectF gallery()const{return {12,y+72,width-24,std::max(1.f,height-y-84)};}
     QRectF action(int id)const {if(id==15||id==16)return {width-212+(id-15)*32,y+36,28,28};if(id==11)return {width-42,y+36,30,28};if(id==12)return {width-78,y+36,30,28};if(id==13)return {width-148,y+36,28,28};return {width-114,y+36,28,28};}
     QRectF card(int i)const {int n=i-offset;return {12+(n%columns)*(cardW+8),y+72+(n/columns)*(cardH+8),cardW,cardH};}
