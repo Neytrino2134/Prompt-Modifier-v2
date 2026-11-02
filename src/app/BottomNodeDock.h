@@ -77,11 +77,12 @@ private:
     QPushButton* createNodeBtn(IconType iconType, const QString& title, Canvas::NodeKind kind, const QString& tooltip = "", const QString& shortcut = "");
     QPushButton* createActionBtn(IconType iconType, const QString& title, const QString& tooltip = "", const QString& shortcut = "");
     bool isGroupVisible(DockGroupType group, ToolbarViewMode mode) const;
-    void addGroupWithSeparator(DockGroupType groupType, const QString& title, const QList<QWidget*>& buttons, QHBoxLayout* mainLayout);
+    void addGroupWithSeparator(DockGroupType groupType, const QString& title, const QList<QWidget*>& buttons, QLayout* mainLayout);
     void toggleCompactControls();
     bool paletteHeadingHidden() const;
     void setPaletteExpanded(bool show);
     void tickAutoHide();
+    void reflowGroups(int availableWidth);
 
     ToolbarViewMode m_currentMode{ToolbarViewMode::Simple};
     bool m_isControlsHidden{false};
@@ -98,6 +99,8 @@ private:
     class QTimer* m_hoverTimer{nullptr};
     QElapsedTimer m_leave;
     bool m_pinned{false};
+    std::vector<int> m_lastRowOf;
+    int m_flowBudget{100000};
     // Collapse slides the palette down out of the canvas: 0 = in place, 1 = hidden below.
     QVariantAnimation* m_slideAnim{nullptr};
     double m_slide{0.0};

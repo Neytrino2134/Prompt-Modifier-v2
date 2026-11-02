@@ -76,7 +76,7 @@ MainWindow::MainWindow(QWidget *parent, const QString &sessionPath, bool restore
     setWindowTitle("PromptModifier2 - GPU Infinite Canvas");
     setWindowFlags(Qt::FramelessWindowHint | Qt::WindowMinMaxButtonsHint | Qt::WindowSystemMenuHint);
     resize(1400, 900);
-    setMinimumSize(400, 360);
+    setMinimumSize(1024, 768);
 
     QIcon appIcon;
     appIcon.addFile(":/icons/icon.png");

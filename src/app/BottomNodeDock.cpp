@@ -88,6 +88,9 @@ void BottomNodeDock::setViewMode(ToolbarViewMode mode) {
         }
     }
 
+    m_lastRowOf.clear();
+    reflowGroups(m_flowBudget);
+
     if (m_topModeGroup) {
         auto* btn = m_topModeGroup->button(static_cast<int>(mode));
         if (btn && !btn->isChecked()) {
@@ -136,6 +139,8 @@ void BottomNodeDock::toggleCompactControls() {
         }
     }
 
+    m_lastRowOf.clear();
+    reflowGroups(m_flowBudget);
     if (m_topPillWidget) {
         if (m_topPillWidget->layout()) m_topPillWidget->layout()->activate();
         m_topPillWidget->adjustSize();
@@ -162,6 +167,7 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
     if (modern) bottomMargin = 0;
     const int dockExt = dockSurface->edgeExt(Qt::BottomEdge), pillExt = pillSurface->edgeExt(Qt::BottomEdge);
     const int pillGap = modern ? 0 : 4;
+    reflowGroups(winW - 100); // keep ~50 px free on both sides; wrap the groups onto more rows when needed
 
     for (auto& g : m_groups) {
         if (g.container && g.container->layout()) {
@@ -485,7 +491,8 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     );
 
 
-    auto* mainLayout = new QHBoxLayout(m_mainDockWidget);
+    // Rows of groups (reflowGroups) stack here, so a narrow window wraps the groups onto new lines.
+    auto* mainLayout = new QVBoxLayout(m_mainDockWidget);
     mainLayout->setContentsMargins(6, 3, 6, 4);
     mainLayout->setSpacing(2);
 
@@ -578,15 +585,62 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     setViewMode(ToolbarViewMode::Simple);
 }
 
-void BottomNodeDock::addGroupWithSeparator(DockGroupType groupType, const QString& title, const QList<QWidget*>& buttons, QHBoxLayout* mainLayout) {
+// Groups are placed into rows that fit the available width; a group never splits, a full row
+// pushes the next group (and the ones after it) onto a new line.
+void BottomNodeDock::reflowGroups(int availableWidth) {
+    auto* root = qobject_cast<QVBoxLayout*>(m_mainDockWidget ? m_mainDockWidget->layout() : nullptr);
+    if (!root) return;
+    m_flowBudget = availableWidth;
+    const int budget = qMax(120, availableWidth - 12);
+    std::vector<int> rowOf(m_groups.size(), -1);
+    int row = 0, used = 0;
+    for (size_t i = 0; i < m_groups.size(); ++i) {
+        if (!m_groups[i].container || !isGroupVisible(m_groups[i].type, m_currentMode)) continue;
+        const int w = m_groups[i].container->sizeHint().width() + 6; // + separator and spacing
+        if (used > 0 && used + w > budget) { ++row; used = 0; }
+        used += w;
+        rowOf[i] = row;
+    }
+    if (rowOf == m_lastRowOf) return;
+    m_lastRowOf = rowOf;
+
+    while (QLayoutItem* item = root->takeAt(0)) {
+        if (QLayout* rowLayout = item->layout())
+            while (QLayoutItem* child = rowLayout->takeAt(0)) delete child;
+        delete item;
+    }
+    QHBoxLayout* current = nullptr;
+    int currentRow = -1;
+    for (size_t i = 0; i < m_groups.size(); ++i) {
+        if (rowOf[i] < 0) continue;
+        if (rowOf[i] != currentRow) {
+            current = new QHBoxLayout();
+            current->setContentsMargins(0, 0, 0, 0);
+            current->setSpacing(2);
+            root->addLayout(current);
+            currentRow = rowOf[i];
+        }
+        current->addWidget(m_groups[i].container);
+        current->addWidget(m_groups[i].separator);
+    }
+    // A separator only sits between two groups of the same row.
+    for (size_t i = 0; i < m_groups.size(); ++i) {
+        bool next = false;
+        for (size_t j = i + 1; j < m_groups.size(); ++j)
+            if (rowOf[j] >= 0) { next = rowOf[j] == rowOf[i]; break; }
+        if (m_groups[i].separator) m_groups[i].separator->setVisible(rowOf[i] >= 0 && next);
+    }
+    root->activate();
+    m_mainDockWidget->adjustSize();
+}
+
+void BottomNodeDock::addGroupWithSeparator(DockGroupType groupType, const QString& title, const QList<QWidget*>& buttons, QLayout*) {
     QLabel* label = nullptr;
     auto* groupContainer = createGroup(title, buttons, &label);
-    mainLayout->addWidget(groupContainer);
 
     auto* sep = new QFrame(m_mainDockWidget);
     sep->setFrameShape(QFrame::NoFrame);
     sep->setStyleSheet("background-color: #243044; border: none; max-width: 1px; min-width: 1px; margin: 4px 2px;");
-    mainLayout->addWidget(sep);
 
     m_groups.push_back({groupType, groupContainer, label, sep});
 }
