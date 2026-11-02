@@ -5,6 +5,7 @@
 #include "services/PromptLibrary.h"
 #include <QDialog>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QScreen>
 #include <QGuiApplication>
 #include <QPainterPath>
@@ -32,9 +33,9 @@ public:
         setStyleSheet(Design::content() +
             "QDialog#PromptCatalogMenu { background: #141f30; } QDialog#PromptCatalogMenu[canvasGlassEnabled=\"true\"] { background: transparent; } "
             "QPushButton#catalogFolderBtn { background: #142032; border: 1px solid #23374d; border-radius: 9px; text-align: left; padding: 0px; } "
-            "QPushButton#catalogFolderBtn:hover { background: #1f3754; border-color: #38bdf8; } "
+            "QPushButton#catalogFolderBtn:hover { background: #1f3754; } "
             "QPushButton#catalogPromptBtn { background: #142032; border: 1px solid #23374d; border-radius: 9px; text-align: left; padding: 0px; } "
-            "QPushButton#catalogPromptBtn:hover { background: #1f3754; border-color: #38bdf8; } "
+            "QPushButton#catalogPromptBtn:hover { background: #1f3754; } "
             "QPushButton#catalogBackBtn { background: #18283d; border: 1px solid #2a415d; border-radius: 7px; color: #bae6fd; font-size: 12px; font-weight: 700; padding: 6px 12px; } "
             "QPushButton#catalogBackBtn:hover { background: #233f63; border-color: #38bdf8; color: #ffffff; } "
             "QLabel { background: transparent; border: 0; } "
@@ -49,15 +50,6 @@ public:
         auto* headerLayout = new QHBoxLayout();
         headerLayout->setContentsMargins(0, 0, 0, 0);
         headerLayout->setSpacing(8);
-
-        m_backBtn = new QPushButton("‹ Назад", this);
-        m_backBtn->setObjectName("catalogBackBtn");
-        m_backBtn->setProperty("designIconOnly",true);Design::iconButton(m_backBtn,IconType::ChevronLeft,32);m_backBtn->setToolTip("Назад");m_backBtn->setAccessibleName("Назад");
-        m_backBtn->setCursor(Qt::PointingHandCursor);
-        m_backBtn->setAutoDefault(false);
-        m_backBtn->setVisible(false);
-        connect(m_backBtn, &QPushButton::clicked, this, [this] { navigateBack(); });
-        headerLayout->addWidget(m_backBtn);
 
         auto* titlesBox = new QVBoxLayout();
         titlesBox->setContentsMargins(0, 0, 0, 0);
@@ -78,6 +70,7 @@ public:
 
         // Scroll area for items
         auto* scroll = new QScrollArea(this);
+        m_scroll = scroll;
         scroll->setWidgetResizable(true);
         scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
@@ -118,12 +111,12 @@ public:
             delete child;
         }
 
-        // Determine title and path
+        // The title stays; the path under it shows where we are.
+        m_titleLabel->setProperty("i18nKeepText",false);
+        m_titleLabel->setText("Каталог промптов");
         if (folderId.isEmpty()) {
-            m_titleLabel->setProperty("i18nKeepText",false);m_pathLabel->setProperty("i18nKeepText",false);
-            m_titleLabel->setText("Каталог промптов");
+            m_pathLabel->setProperty("i18nKeepText",false);
             m_pathLabel->setText("Все категории  ·  Корневая папка");
-            m_backBtn->setVisible(false);
         } else {
             QString folderName = folderId;
             for (const auto& it : m_library.items()) {
@@ -132,20 +125,42 @@ public:
                     break;
                 }
             }
-            m_titleLabel->setText(folderName);
-            m_titleLabel->setProperty("i18nKeepText",true);m_pathLabel->setProperty("i18nKeepText",true);
+            m_pathLabel->setProperty("i18nKeepText",true);
             m_pathLabel->setText("📁  " + folderName);
-            m_backBtn->setVisible(true);
         }
 
+        QVector<int> rowHeights;
         auto items = m_library.children(folderId);
+        // First entry of a sub-menu: one step back up the hierarchy.
+        if (!folderId.isEmpty()) {
+            auto* btn = new QPushButton(m_scrollContent);
+            btn->setObjectName("catalogFolderBtn");
+            btn->setCursor(Qt::PointingHandCursor);
+            btn->setAutoDefault(false);
+            btn->setMinimumHeight(44);btn->setMaximumHeight(44);
+            auto* row = new QHBoxLayout(btn);
+            row->setContentsMargins(14, 8, 14, 8);
+            row->setSpacing(12);
+            auto* icon = new QLabel(btn);icon->setPixmap(VectorIcons::getPixmap(IconType::ChevronLeft,20,"#38bdf8"));
+            icon->setAttribute(Qt::WA_TransparentForMouseEvents);
+            row->addWidget(icon);
+            auto* title = new QLabel("Назад", btn);
+            title->setStyleSheet("font-size: 13.5px; font-weight: 700; color: #e0f2fe;");
+            title->setAttribute(Qt::WA_TransparentForMouseEvents);
+            row->addWidget(title, 1);
+            connect(btn, &QPushButton::clicked, this, [this] { navigateBack(); });
+            m_itemsLayout->addWidget(btn);
+            rowHeights.append(44);
+        }
         if (items.isEmpty()) {
             auto* emptyLbl = new QLabel(folderId.isEmpty() ? "Каталог пуст" : "В этой папке нет промптов", m_scrollContent);
             emptyLbl->setAlignment(Qt::AlignCenter);
-            emptyLbl->setStyleSheet("font-size: 13px; color: #64748b; padding: 40px 0;");
+            emptyLbl->setStyleSheet("font-size: 13px; color: #64748b; padding: 20px 0;");
             m_itemsLayout->addWidget(emptyLbl);
+            rowHeights.append(emptyLbl->sizeHint().height());
         } else {
             for (const auto& item : items) {
+                rowHeights.append(item.folder ? 52 : 60);
                 if (item.folder) {
                     auto* btn = new QPushButton(m_scrollContent);
                     btn->setObjectName("catalogFolderBtn");
@@ -238,6 +253,18 @@ public:
             }
         }
         m_itemsLayout->addStretch(1);
+
+        // Height follows the entries, up to six rows; beyond that the list scrolls.
+        int rows = 0, listHeight = 4;
+        for (const int rowHeight : rowHeights) {
+            if (rows == kVisibleRows) break;
+            listHeight += rowHeight + (rows ? 8 : 0);
+            ++rows;
+        }
+        m_scroll->setFixedHeight(listHeight + 2);
+        m_scroll->setVerticalScrollBarPolicy(rowHeights.size() > kVisibleRows ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
+        m_scroll->verticalScrollBar()->setValue(0);
+        fitHeight();
     }
 
     void place(QPoint anchor) {
@@ -252,9 +279,7 @@ public:
         // The anchor is the menu's top-left corner (left-aligned under its button).
         move(qBound(area.left() + 8, anchor.x(), area.right() - width() - 7),
              qBound(area.top() + 8, y, area.bottom() - height() - 7));
-        QPainterPath shape;
-        shape.addRoundedRect(QRectF(rect()), 10, 10);
-        setMask(QRegion(shape.toFillPolygon().toPolygon()));
+        updateMask();
     }
 
 protected:
@@ -265,13 +290,35 @@ protected:
         QDialog::paintEvent(event);
     }
 private:
+    static constexpr int kVisibleRows = 6;
+    void updateMask() {
+        QPainterPath shape;
+        shape.addRoundedRect(QRectF(rect()), 10, 10);
+        setMask(QRegion(shape.toFillPolygon().toPolygon()));
+    }
+    // Resize to the content, keeping the top-left corner (and the screen edge) in place.
+    void fitHeight() {
+        layout()->activate();
+        const int target = layout()->sizeHint().height();
+        auto* screen = QGuiApplication::screenAt(geometry().center());
+        if (!screen) screen = QGuiApplication::primaryScreen();
+        const auto area = screen->availableGeometry();
+        const int height = qMin(target, area.height() - 16);
+        if (isVisible()) {
+            const int top = qBound(area.top() + 8, y(), area.bottom() - height - 7);
+            setGeometry(x(), top, width(), height);
+        } else {
+            resize(width(), height);
+        }
+        updateMask();
+    }
     Services::PromptLibrary& m_library;
+    QScrollArea* m_scroll{nullptr};
     QString m_currentFolder;
     QWidget* m_scrollContent{nullptr};
     QVBoxLayout* m_itemsLayout{nullptr};
     QLabel* m_titleLabel{nullptr};
     QLabel* m_pathLabel{nullptr};
-    QPushButton* m_backBtn{nullptr};
 };
 
 } // namespace UI
