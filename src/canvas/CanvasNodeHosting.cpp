@@ -2,6 +2,7 @@
 #include "NodeHostWindow.h"
 #include "app/Localization.h"
 #include "app/ThemePalette.h"
+#include "app/GlassAppearance.h"
 #include <QCursor>
 #include <QScopedValueRollback>
 #include <QGuiApplication>
@@ -620,7 +621,8 @@ Rendering::HostedNodeFrame CanvasWidget::buildHostedFrame() {
             if (button.first == m_dockHoverSlot)
                 hovered = m_dockHoverSlot;
         const auto key = "node_tex_host_dock_" + std::to_string(panel.side) + "_" +
-                         Hosting::slotKey(hovered).toStdString() + "_" + std::to_string(dpr) + "_" + theme;
+                         Hosting::slotKey(hovered).toStdString() + "_" + std::to_string(dpr) + "_" + theme +
+                         (UI::GlassAppearance::flatPanels ? "_flat" : "");
         ensureTexture(textures, key, [&] {
             // Only the buttons: the panel itself is a glass/flat panel (glassPanels below).
             auto image = canvasImage({panel.rect.width, panel.rect.height}, dpr);
@@ -638,7 +640,11 @@ Rendering::HostedNodeFrame CanvasWidget::buildHostedFrame() {
                     fill.setColorAt(0, UI::Theme::color(255, 255, 255, 22));
                     fill.setColorAt(1, UI::Theme::color(255, 255, 255, 8));
                 }
-                p.setBrush(fill);
+                if (UI::GlassAppearance::flatPanels) // flat style: one solid tone instead of the gradient
+                    p.setBrush(active ? QColor(accent.red(), accent.green(), accent.blue(), 85)
+                                      : UI::Theme::color(255, 255, 255, 15));
+                else
+                    p.setBrush(fill);
                 p.setPen(active ? QPen(accent, 1.5) : Qt::NoPen);
                 p.drawRoundedRect(button, 7, 7);
                 const float icon = std::min(r.width, r.height) * (slot == DockSlot::Full ? .5f : .44f);
