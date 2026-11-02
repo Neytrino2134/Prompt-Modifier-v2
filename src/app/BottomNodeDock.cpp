@@ -278,7 +278,7 @@ void BottomNodeDock::tickAutoHide() {
     for (QWidget* panel : {m_topPillWidget, m_mainDockWidget})
         if (panel->isVisible() && (panel->geometry() & parent->rect()).adjusted(-2, -2, 2, 2).contains(cursor))
             hovered = true;
-    if (hovered || m_pinned || QApplication::activePopupWidget()) {
+    if (hovered || m_pinned || ToolPanelSurface::popupOwned(m_topPillWidget) || ToolPanelSurface::popupOwned(m_mainDockWidget)) {
         m_leave.invalidate();
         setPaletteExpanded(true);
         return;

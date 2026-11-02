@@ -65,6 +65,14 @@ public:
     void setGlassEnabled(bool enabled) {m_glass=enabled;m_backdrop={};m_passthrough=false;update();}
     void setBackdropRefresh(std::function<void()> refresh) {m_refresh=std::move(refresh);}
 
+    // True while an open popup (menu, combo list) was opened from `panel`'s own controls. Canvas or
+    // header context menus must not bring a hidden panel back.
+    static bool popupOwned(const QWidget* panel) {
+        const QWidget* popup=QApplication::activePopupWidget();
+        if(!popup)return false;
+        for(const QWidget* w=popup;w;w=w->parentWidget())if(w==panel)return true;
+        return false;
+    }
     // ---- Modern edge-docked style ----
     // A docked edge has no rounding: the panel grows past the canvas edge by its corner radius
     // (the canvas clips it), so only the free corners stay rounded.
@@ -144,7 +152,7 @@ protected:
         const bool tongueHot=m_tongue&&m_tongue->isVisible()&&m_tongue->geometry().adjusted(0,-6,6,6).contains(cursor);
         if(m_tongue&&m_tongue->property("hot").toBool()!=tongueHot) {m_tongue->setProperty("hot",tongueHot);m_tongue->update();}
         const bool hovered=tongueHot||visible.adjusted(-2,-2,2,2).contains(cursor);
-        const bool hold=m_pinned||!ToolbarStyle::autoHide||QApplication::activePopupWidget()||(m_ahHold&&m_ahHold());
+        const bool hold=m_pinned||!ToolbarStyle::autoHide||popupOwned(this)||(m_ahHold&&m_ahHold());
         if(hovered||hold) {m_ahLeave.invalidate();setAutoHideTarget(0.0);return;}
         if(!m_ahLeave.isValid())m_ahLeave.start();
         if(m_ahLeave.elapsed()>450)setAutoHideTarget(1.0);
