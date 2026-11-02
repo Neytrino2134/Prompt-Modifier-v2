@@ -1,4 +1,4 @@
-#include "UiDesign.h"
+﻿#include "UiDesign.h"
 #include "LeftToolsPanel.h"
 #include "VectorIcons.h"
 #include <QFrame>
@@ -205,7 +205,7 @@ void LeftToolsPanel::applyToolbarStyle(bool flushLeft) {
         m_pinBtn->setChecked(false);
         stopAutoHide();
     } else {
-        startAutoHide(Qt::LeftEdge, 14);
+        startAutoHide(Qt::LeftEdge, 0);
     }
     layout()->activate();
     adjustSize();

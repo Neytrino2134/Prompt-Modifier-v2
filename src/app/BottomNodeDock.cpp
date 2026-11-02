@@ -201,6 +201,8 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
         m_topPillWidget->move(pillX, pillY);
         m_topPillWidget->show();
         m_topPillWidget->raise();
+        // The pill's docked-edge extension reaches under the palette, which must stay on top of it.
+        if (modern) m_mainDockWidget->raise();
     } else {
         int pillX = (winW - pillW) / 2;
         int pillY = winH - pillH - bottomMargin + pillExt;

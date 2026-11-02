@@ -23,6 +23,30 @@ inline QPoint glassAnchor(const QWidget* widget) {
     if(type==Qt::Popup||type==Qt::ToolTip||type==Qt::Tool)return widget->mapToGlobal(QPoint());
     return widget->mapTo(top,QPoint());
 }
+// The small handle left at the window edge while an auto-hidden panel is away; hovering it brings the panel back.
+class EdgeTongue : public QWidget {
+public:
+    explicit EdgeTongue(QWidget* parent) : QWidget(parent) {
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        hide();
+    }
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const bool hot=property("hot").toBool();
+        QPainterPath path;
+        path.addRoundedRect(QRectF(-8,0.5,width()+8-0.5,height()-1),6,6); // the edge side is cut off by the window
+        p.setBrush(UI::Theme::color(hot?QColor(0,125,189):QColor(20,36,56)));
+        p.setPen(QPen(UI::Theme::color(QColor(49,72,98)),1));
+        p.drawPath(path);
+        p.setPen(QPen(UI::Theme::color(hot?QColor(240,249,255):QColor(125,211,252)),1.6,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+        const double cx=width()/2.0-1,cy=height()/2.0;
+        p.drawLine(QPointF(cx-1.5,cy-5),QPointF(cx+2,cy));
+        p.drawLine(QPointF(cx+2,cy),QPointF(cx-1.5,cy+5));
+    }
+};
+
 // A panel owns only its background. Qt paints live child controls separately;
 // the GPU owns the glass outline, including the canvas pixels outside its corners.
 class ToolPanelSurface : public QWidget {
@@ -57,7 +81,7 @@ public:
     void setPinned(bool pinned) {m_pinned=pinned;}
     bool pinned() const {return m_pinned;}
     // The panel keeps its "home" place; auto-hide only shifts it towards the docked edge.
-    void placeHome(QPoint home) {m_home=home;m_homeSet=true;move(home+autoHideShift());}
+    void placeHome(QPoint home) {m_home=home;m_homeSet=true;move(home+autoHideShift());updateTongue();}
     QPoint home() const {return m_home;}
     void startAutoHide(Qt::Edge edge,int peek) {
         m_ahEdge=edge;m_ahPeek=peek;
@@ -66,9 +90,10 @@ public:
             QObject::connect(m_ahTimer,&QTimer::timeout,m_ahTimer,[this]{tickAutoHide();});
             m_ahAnim=new QVariantAnimation(this);m_ahAnim->setDuration(220);m_ahAnim->setEasingCurve(QEasingCurve::InOutCubic);
             QObject::connect(m_ahAnim,&QVariantAnimation::valueChanged,m_ahAnim,[this](const QVariant& value){
-                m_ahProgress=value.toDouble();if(m_homeSet)move(m_home+autoHideShift());
+                m_ahProgress=value.toDouble();if(m_homeSet)move(m_home+autoHideShift());updateTongue();
             });
         }
+        if(!m_tongue&&parentWidget())m_tongue=new EdgeTongue(parentWidget());
         m_ahOn=true;if(!m_ahTimer->isActive())m_ahTimer->start();
     }
     void stopAutoHide() {
@@ -76,6 +101,7 @@ public:
         if(m_ahTimer)m_ahTimer->stop();
         if(m_ahAnim)m_ahAnim->stop();
         if(m_ahProgress!=0.0) {m_ahProgress=0.0;if(m_homeSet)move(m_home);}
+        updateTongue();
     }
     // Extra reasons to keep the panel open (a drag in progress, ...).
     void setAutoHideHold(std::function<bool()> hold) {m_ahHold=std::move(hold);}
@@ -97,10 +123,25 @@ protected:
         l->setContentsMargins(m_base+applied);
         l->invalidate();l->activate();adjustSize();
     }
+    // The handle is shown only while the panel is fully away.
+    void updateTongue() {
+        if(!m_tongue)return;
+        if(!(m_ahOn&&isVisible()&&m_ahProgress>=0.98&&parentWidget())) {m_tongue->hide();return;}
+        const int h=56,w=12;
+        if(m_ahEdge==Qt::LeftEdge) {
+            const int y=std::clamp(m_home.y()+height()/2-h/2,0,std::max(0,parentWidget()->height()-h));
+            m_tongue->setGeometry(0,y,w,h);
+        }
+        m_tongue->show();m_tongue->raise();
+    }
     void tickAutoHide() {
-        if(!m_ahOn||!parentWidget()||!isVisible())return;
+        if(!m_ahOn||!parentWidget())return;
+        if(!isVisible()) {updateTongue();return;}
+        const QPoint cursor=parentWidget()->mapFromGlobal(QCursor::pos());
         const QRect visible=geometry()&parentWidget()->rect();
-        const bool hovered=visible.adjusted(-2,-2,2,2).contains(parentWidget()->mapFromGlobal(QCursor::pos()));
+        const bool tongueHot=m_tongue&&m_tongue->isVisible()&&m_tongue->geometry().adjusted(0,-6,6,6).contains(cursor);
+        if(m_tongue&&m_tongue->property("hot").toBool()!=tongueHot) {m_tongue->setProperty("hot",tongueHot);m_tongue->update();}
+        const bool hovered=tongueHot||visible.adjusted(-2,-2,2,2).contains(cursor);
         const bool hold=m_pinned||!ToolbarStyle::autoHide||QApplication::activePopupWidget()||(m_ahHold&&m_ahHold());
         if(hovered||hold) {m_ahLeave.invalidate();setAutoHideTarget(0.0);return;}
         if(!m_ahLeave.isValid())m_ahLeave.start();
@@ -116,6 +157,7 @@ private:
     Qt::Edges m_edges;QMargins m_base;bool m_baseSet{false};
     bool m_pinned{false},m_ahOn{false},m_homeSet{false};
     QPoint m_home;Qt::Edge m_ahEdge{Qt::LeftEdge};int m_ahPeek{14};double m_ahProgress{0.0};
+    EdgeTongue* m_tongue{nullptr};
     QTimer* m_ahTimer{nullptr};QVariantAnimation* m_ahAnim{nullptr};QElapsedTimer m_ahLeave;std::function<bool()> m_ahHold;
 protected:
     void paintEvent(QPaintEvent*) override {

@@ -1,4 +1,4 @@
-#include "UiDesign.h"
+﻿#include "UiDesign.h"
 #include "ViewControlsBar.h"
 #include <QFrame>
 #include <QVBoxLayout>
@@ -460,7 +460,7 @@ void ViewControlsBar::applyToolbarStyle(bool flushLeft, bool flushBottom) {
         m_pinBtn->setChecked(false);
         stopAutoHide();
     } else {
-        startAutoHide(Qt::LeftEdge, 14);
+        startAutoHide(Qt::LeftEdge, 0);
     }
     layout()->activate();
     adjustSize();
