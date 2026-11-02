@@ -33,7 +33,11 @@ void CanvasWidget::handleNoteMousePress(const std::shared_ptr<Canvas::NodeEntity
     auto save=[&]{state.saveToNode(*node);if(c>=1000)syncNoteImageConnections(node);m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();};
     if(c==15||c==16){finishInNodeTextEdit();Canvas::GalleryPreviewSize::change(*node,false,184,c==16?1:-1);node->setProperty("note_page","0");m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();return;}
     if(c==0||c==1){finishInNodeTextEdit();state.activeTab=c?"reference":"note";save();return;}
-    if(c==2){showPromptCatalogMenu(node,mapFromGlobal(QCursor::pos()));return;}
+    if(c==2){ // under the library button, left edges aligned
+        const auto bounds=node->getBounds();const auto rect=l.library();
+        const auto screen=m_camera.worldToScreen(bounds.x+float(rect.left()),bounds.y+float(rect.bottom())+2,float(width()),float(height()));
+        showPromptCatalogMenu(node,QPoint(qRound(screen.x),qRound(screen.y)));return;
+    }
     if(c>=3&&c<=10) {
         if(c==3)state.style.fontSize=std::max(10,state.style.fontSize-2);
         if(c==4)state.style.fontSize=std::min(72,state.style.fontSize+2);
