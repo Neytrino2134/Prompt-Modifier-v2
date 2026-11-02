@@ -193,6 +193,9 @@ class CanvasWidget : public QWidget {
     void dockPanelCommand(const std::shared_ptr<Canvas::NodeEntity> &node, int command);
     void routeHostWindowEvent(NodeHostWindow *window, QEvent *event);
     QVariant hostWindowInputQuery(NodeHostWindow *window, Qt::InputMethodQuery query) const;
+    // Live resize of a mini-app window: redraw only the windows, with the node rastered at screen
+    // scale until the resize settles (then once more at full quality).
+    void hostWindowResized(NodeHostWindow *window, bool settled);
 
   signals:
     void historyAvailabilityChanged(bool canUndo, bool canRedo);

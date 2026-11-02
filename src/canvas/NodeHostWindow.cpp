@@ -21,6 +21,12 @@ NodeHostWindow::NodeHostWindow(CanvasWidget *canvas, Canvas::EntityId nodeId)
     setMinimumSize(240, 160);
     if (canvas && canvas->window())
         setWindowIcon(canvas->window()->windowIcon());
+    m_resizeSettle.setSingleShot(true);
+    m_resizeSettle.setInterval(150);
+    connect(&m_resizeSettle, &QTimer::timeout, this, [this] {
+        if (m_canvas)
+            m_canvas->hostWindowResized(this, true);
+    });
 }
 
 void NodeHostWindow::closeSilently() {
@@ -93,14 +99,20 @@ bool NodeHostWindow::event(QEvent *event) {
         const int w = qRound(width() * scale), h = qRound(height() * scale);
         SetWindowRgn(reinterpret_cast<HWND>(winId()),
                      CreateRoundRectRgn(inset, inset, w - inset + 1, h - inset + 1, diameter, diameter), TRUE);
-        if (m_canvas)
+        if (m_canvas && event->type() == QEvent::Resize && isVisible()) {
+            // Redraw just this window now, cheaply; full quality once the resize settles.
+            m_canvas->hostWindowResized(this, false);
+            m_resizeSettle.start();
+        } else if (m_canvas) {
             m_canvas->update();
+        }
         break;
     }
     case QEvent::Expose:
     case QEvent::UpdateRequest:
     case QEvent::Paint:
-        if (m_canvas)
+        // During a live resize each size step already redrew this window.
+        if (m_canvas && !m_resizeSettle.isActive())
             m_canvas->update();
         break;
     default:

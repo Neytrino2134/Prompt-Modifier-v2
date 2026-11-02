@@ -1,6 +1,7 @@
 #pragma once
 #include "CanvasEntity.h"
 #include "../rendering/HostSwapChain.h"
+#include <QTimer>
 #include <QWidget>
 
 namespace UI {
@@ -28,6 +29,7 @@ class NodeHostWindow final : public QWidget {
     CanvasWidget *m_canvas;
     Canvas::EntityId m_nodeId;
     Rendering::HostSwapChain m_swapChain;
+    QTimer m_resizeSettle; // a live resize is over once sizes stop arriving
     bool m_silent{false};
 };
 } // namespace UI

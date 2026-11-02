@@ -3,6 +3,7 @@
 #include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include <QCursor>
+#include <QScopedValueRollback>
 #include <QGuiApplication>
 #include <QScreen>
 
@@ -402,6 +403,28 @@ void CanvasWidget::closeHostWindows() {
         delete window;
     }
     m_hostWindows.clear();
+}
+
+void CanvasWidget::hostWindowResized(NodeHostWindow *window, bool settled) {
+    if (!window)
+        return;
+    auto &renderer = m_imageRenderer->getNodeUiRenderer();
+    if (settled) {
+        renderer.setInteractiveResize(0);
+        renderer.invalidateNode(window->nodeId());
+        update();
+        return;
+    }
+    // A 4x card with mipmaps per resize step is what made live resizing slow.
+    renderer.setInteractiveResize(window->nodeId(), float(window->devicePixelRatioF()));
+    if (m_rendering || !m_d3dInitialized)
+        return;
+    QScopedValueRollback<bool> rendering(m_rendering, true);
+    layoutHostedNodes();
+    renderer.beginFrame(m_camera.getZoom(), float(devicePixelRatioF()));
+    renderHostWindows();
+    if (renderer.hasDeferredWork())
+        requestFrame();
 }
 
 void CanvasWidget::renderHostWindows() {
