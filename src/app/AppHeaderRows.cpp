@@ -361,18 +361,15 @@ void AppHeader::createRow1Titlebar() {
     m_maxBtn->setToolTip("Maximize / Restore Window\nExpand to the full screen or return to the previous size");
     m_closeBtn->setToolTip("Close Application\nQuit Prompt Modifier 2");
     {
-        // Real actions, so the keys work wherever focus is (text editors keep their own Shift+arrows).
+        // Keys are dispatched by MainWindow::eventFilter (it skips text editing); here they are only listed and badged.
         auto& registry=ShortcutRegistry::instance();
-        const auto hotkey=[&](const QString& id,const QString& title,const char* keys,QPushButton* button,std::function<void()> run){
-            auto* action=new QAction(title,this);action->setShortcut(QKeySequence(QString::fromLatin1(keys)));
-            action->setShortcutContext(Qt::ApplicationShortcut);addAction(action);
-            connect(action,&QAction::triggered,this,std::move(run));
-            registry.bind(action,id,"App::MainWindow");registry.bindWidget(button,id);
+        const auto hotkey=[&](const QString& id,const QString& title,const char* keys,QPushButton* button){
+            registry.add(id,"Общие",title,{QKeySequence(QString::fromLatin1(keys))});registry.bindWidget(button,id);
         };
-        hotkey("app.window.minimize","Minimize Window","Shift+Down",m_minBtn,[this]{emit minimizeRequested();});
-        hotkey("app.window.maximize","Maximize Window","Shift+Up",m_maxBtn,[this]{if(!window()->isMaximized())emit maximizeRequested();});
-        hotkey("app.window.snapLeft","Previous screen half","Shift+Left",windowControls->findChild<QPushButton*>("windowSnapLeftButton"),[this]{emit windowPlacementRequested(-1);});
-        hotkey("app.window.snapRight","Next screen half","Shift+Right",windowControls->findChild<QPushButton*>("windowSnapRightButton"),[this]{emit windowPlacementRequested(1);});
+        hotkey("app.window.minimize","Minimize Window","Shift+Down",m_minBtn);
+        hotkey("app.window.maximize","Maximize Window","Shift+Up",m_maxBtn);
+        hotkey("app.window.snapLeft","Previous screen half","Shift+Left",windowControls->findChild<QPushButton*>("windowSnapLeftButton"));
+        hotkey("app.window.snapRight","Next screen half","Shift+Right",windowControls->findChild<QPushButton*>("windowSnapRightButton"));
     }
 
     for(auto* button:m_row1Widget->findChildren<QPushButton*>()) {

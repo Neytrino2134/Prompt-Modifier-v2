@@ -3,6 +3,8 @@
 #include "GenerationPanels.h"
 #include "NotificationCenter.h"
 #include "MainWindow.h"
+#include <QTextEdit>
+#include <QPlainTextEdit>
 #include "MainWindowUiTypes.h"
 #include "WindowPin.h"
 #include "ImageEditorSettingsDialog.h"
@@ -328,6 +330,22 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
             if(event->type()==QEvent::KeyPress&&!key->isAutoRepeat())onTabClosed(m_activeTabId);
             return true;
         }
+        auto* focus=QApplication::focusWidget();
+        const bool typing=qobject_cast<QLineEdit*>(focus)||qobject_cast<QTextEdit*>(focus)||qobject_cast<QPlainTextEdit*>(focus)||
+                          qobject_cast<QAbstractSpinBox*>(focus)||qobject_cast<QComboBox*>(focus)||
+                          (focus&&focus->property("shortcutTextEditing").toBool());
+        if(m_appHeader&&!typing&&key->modifiers()==Qt::ShiftModifier)
+            for(const auto* command:{"app.window.minimize","app.window.maximize","app.window.snapLeft","app.window.snapRight"})
+                if(registry.matches(command,key)){
+                    key->accept();
+                    if(event->type()==QEvent::KeyPress&&!key->isAutoRepeat()){
+                        const QByteArray id(command);
+                        if(id.endsWith("minimize"))emit m_appHeader->minimizeRequested();
+                        else if(id.endsWith("maximize")){if(!isMaximized())emit m_appHeader->maximizeRequested();}
+                        else emit m_appHeader->windowPlacementRequested(id.endsWith("Left")?-1:1);
+                    }
+                    return true;
+                }
         for(const auto* command:{"app.history_panel","app.task_panel"}){
             if(registry.matches(command,key)||registry.matches(command,&normalized)){
                 key->accept();
