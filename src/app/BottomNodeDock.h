@@ -86,7 +86,7 @@ private:
     void setContentOpacity(double opacity);
     static double smoothStep(double t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
     // Panel position along the slide phase of the track (0 = in place, 1 = hidden below).
-    double slideEased() const { return smoothStep((m_slide - 0.4) / 0.6); }
+    double slideEased() const { return smoothStep((m_slide - 0.45) / 0.55); }
 
     ToolbarViewMode m_currentMode{ToolbarViewMode::Simple};
     bool m_isControlsHidden{false};
@@ -108,6 +108,7 @@ private:
     // Collapse slides the palette down out of the canvas: 0 = in place, 1 = hidden below.
     QVariantAnimation* m_slideAnim{nullptr};
     double m_slide{0.0};
+    double m_lastEased{0.0};
 
     struct GroupItem {
         DockGroupType type;
