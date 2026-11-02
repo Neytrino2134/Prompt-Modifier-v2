@@ -2062,3 +2062,21 @@ Move Panel Right	Сдвинуть панель вправо
 Step through the quarter columns	Переход по колонкам-четвертям
 Maximize Panel	Развернуть панель
 Restore Panel	Восстановить панель
+Pin to Left Half	Закрепить в левой половине
+Pin to Right Half	Закрепить в правой половине
+Dock the node into the left half of the canvas	Закрепить ноду в левой половине холста
+Dock the node into the right half of the canvas	Закрепить ноду в правой половине холста
+Create an empty copy of the node	Создать пустую копию ноды
+Dock Node to Left Half	Закрепить ноду слева
+Dock Node to Right Half	Закрепить ноду справа
+Maximize Window	Развернуть окно
+Collapse the application to the taskbar	Свернуть приложение на панель задач
+Expand to the full screen or return to the previous size	Развернуть на весь экран или вернуть прежний размер
+Quit Prompt Modifier 2	Выйти из Prompt Modifier 2
+Keep the application above other windows	Держать приложение поверх других окон
+Window size	Размер окна
+Cycle 1024 x 768 / 1920 x 1080 / 960 x 1080	Переключать 1024 x 768 / 1920 x 1080 / 960 x 1080
+Snap the window to the previous half of the screen	Прижать окно к предыдущей половине экрана
+Snap the window to the next half of the screen	Прижать окно к следующей половине экрана
+Hide panels	Скрыть панели
+Show the canvas only	Показать только холст

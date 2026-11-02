@@ -4,6 +4,18 @@
 namespace UI {
 
 bool CanvasWidget::handleControlKeys(QKeyEvent *event, int key, const Canvas::Point2D &cursorWorld) {
+    // D duplicates the selected node (with several selected D aligns them, see handleSelectionKeys).
+    if (key == Qt::Key_D && event->modifiers() == Qt::NoModifier && !isPhysicalModifierDown(VK_CONTROL) &&
+        m_scene.getSelectedCount() >= 1) {
+        duplicateSelectedNodes();
+        return true;
+    }
+    // Ctrl + Left / Right docks the selected node into the left / right half.
+    if ((key == Qt::Key_Left || key == Qt::Key_Right) && event->modifiers() == Qt::ControlModifier) {
+        dockSelectedNodes(key == Qt::Key_Left ? Canvas::DockSlot::Left : Canvas::DockSlot::Right);
+        return true;
+    }
+
     // 6. Ctrl + Shift + Key Shortcuts (Character studio nodes)
     if ((event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) ==
             (Qt::ControlModifier | Qt::ShiftModifier) ||

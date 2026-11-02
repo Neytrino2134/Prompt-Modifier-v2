@@ -632,11 +632,13 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                                            "Step through the quarter columns");
             break;
         case Canvas::NodeHeaderLayout::windowButtonId + 2:
-            StyledTooltip::showTooltip(node->isInWindow() ? "Next screen half" : "Left Half", gp,
-                                       TooltipPlacement::AboveCursor, "Click");
+            StyledTooltip::showTooltip(node->isInWindow() ? "Next screen half" : "Pin to Left Half", gp,
+                                       TooltipPlacement::AboveCursor, node->isInWindow() ? "Click" : "Ctrl+Left",
+                                       node->isInWindow() ? "" : "Dock the node into the left half of the canvas");
             break;
         case Canvas::NodeHeaderLayout::windowButtonId + 3:
-            StyledTooltip::showTooltip("Right Half", gp, TooltipPlacement::AboveCursor, "Click");
+            StyledTooltip::showTooltip("Pin to Right Half", gp, TooltipPlacement::AboveCursor, "Ctrl+Right",
+                                       "Dock the node into the right half of the canvas");
             break;
         case Canvas::NodeHeaderLayout::windowButtonId + 4:
             StyledTooltip::showTooltip(node->dockSlot() == Canvas::DockSlot::Full ? "Restore Panel" : "Maximize Panel",
@@ -656,11 +658,11 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                                        "Disconnect all wires");
             break;
         case 3:
-            StyledTooltip::showTooltip("Duplicate Node", gp, TooltipPlacement::AboveCursor, "Ctrl+D",
-                                       "Create copy of node");
+            StyledTooltip::showTooltip("Duplicate Node", gp, TooltipPlacement::AboveCursor, "D",
+                                       "Create an empty copy of the node");
             break;
         case 4:
-            StyledTooltip::showTooltip("Duplicate with Content", gp, TooltipPlacement::AboveCursor, "+",
+            StyledTooltip::showTooltip("Duplicate with Content", gp, TooltipPlacement::AboveCursor, "Ctrl+D",
                                        "Clone node including prompt and outputs");
             break;
         case 5:

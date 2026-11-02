@@ -103,6 +103,33 @@ void CanvasWidget::duplicateSelected() {
     }
 }
 
+// Same as the header's Duplicate Node: an empty copy of each selected node next to the original.
+void CanvasWidget::duplicateSelectedNodes() {
+    std::vector<std::shared_ptr<Canvas::CanvasEntity>> copies;
+    for (const auto &entity : m_scene.getSelectedEntities()) {
+        const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
+        if (!node)
+            continue;
+        const auto bounds = node->isHosted() ? node->restoreBounds() : node->getBounds();
+        if (auto cloned = Canvas::NodeFactory::createNode(node->getKind(), m_scene.generateId(), bounds.x + 30.0f,
+                                                          bounds.y + 30.0f, node->getTitle()))
+            copies.push_back(cloned);
+    }
+    if (copies.empty())
+        return;
+    m_scene.clearSelection();
+    for (const auto &copy : copies)
+        copy->setSelected(true);
+    m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(copies)));
+    emit statusMessageChanged("Duplicated node");
+}
+
+void CanvasWidget::dockSelectedNodes(Canvas::DockSlot slot) {
+    for (const auto &entity : m_scene.getSelectedEntities())
+        if (const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity))
+            dockNode(node, slot);
+}
+
 void CanvasWidget::pasteFromClipboard(const std::optional<Canvas::Point2D> &targetPos) {
     const auto selection=m_scene.getSelectedEntities();
     if(selection.size()==1 && pasteIntoImageEditor(std::dynamic_pointer_cast<Canvas::NodeEntity>(selection.front())))return;

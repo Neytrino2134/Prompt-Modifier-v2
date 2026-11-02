@@ -351,6 +351,23 @@ void AppHeader::createRow1Titlebar() {
     controlsLayout->addWidget(m_closeBtn);
     layout->addWidget(windowControls);
 
+    // Hints with a short description; minimize / maximize also show their hotkeys.
+    m_pinBtn->setToolTip("Pin Window (Always on Top)\nKeep the application above other windows");
+    sizeCycle->setToolTip("Window size\nCycle 1024 x 768 / 1920 x 1080 / 960 x 1080");
+    if(auto* left=windowControls->findChild<QPushButton*>("windowSnapLeftButton"))left->setToolTip("Previous screen half\nSnap the window to the previous half of the screen");
+    if(auto* right=windowControls->findChild<QPushButton*>("windowSnapRightButton"))right->setToolTip("Next screen half\nSnap the window to the next half of the screen");
+    cleanViewBtn->setToolTip("Hide panels\nShow the canvas only");
+    m_minBtn->setToolTip("Minimize Window\nCollapse the application to the taskbar");
+    m_maxBtn->setToolTip("Maximize / Restore Window\nExpand to the full screen or return to the previous size");
+    m_closeBtn->setToolTip("Close Application\nQuit Prompt Modifier 2");
+    {
+        auto& registry=ShortcutRegistry::instance();
+        registry.add("app.window.minimize","Общие","Minimize Window",{QKeySequence("Shift+Down")},this,[this]{emit minimizeRequested();});
+        registry.add("app.window.maximize","Общие","Maximize Window",{QKeySequence("Shift+Up")},this,[this]{if(!window()->isMaximized())emit maximizeRequested();});
+        registry.bindWidget(m_minBtn,"app.window.minimize");
+        registry.bindWidget(m_maxBtn,"app.window.maximize");
+    }
+
     for(auto* button:m_row1Widget->findChildren<QPushButton*>()) {
         button->setStyleSheet(Design::buttons()+(button->text().isEmpty()?"QPushButton {padding:0;}":"QPushButton {padding:0 10px;}"));
         button->setIconSize(QSize(24,24));button->setCursor(Qt::PointingHandCursor);

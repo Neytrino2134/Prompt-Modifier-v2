@@ -80,6 +80,20 @@ void CanvasWidget::registerShortcuts() {
                      keyPressEvent(&event);
                      setProperty("shortcutBypass", false);
                  });
+    const auto bypass = [this](const char *keys) {
+        return [this, keys] {
+            const QKeySequence sequence(QString::fromLatin1(keys));
+            setProperty("shortcutBypass", true);
+            QKeyEvent event(QEvent::KeyPress, sequence[0].key(), sequence[0].keyboardModifiers());
+            keyPressEvent(&event);
+            setProperty("shortcutBypass", false);
+        };
+    };
+    registry.add("canvas.duplicateNode", "Холст", "Duplicate Node", {QKeySequence("D")}, this, bypass("D"));
+    registry.add("canvas.dockLeft", "Холст", "Dock Node to Left Half", {QKeySequence("Ctrl+Left")}, this,
+                 bypass("Ctrl+Left"));
+    registry.add("canvas.dockRight", "Холст", "Dock Node to Right Half", {QKeySequence("Ctrl+Right")}, this,
+                 bypass("Ctrl+Right"));
     registry.add("canvas.paste", "Холст", "Paste", {QKeySequence("Ctrl+V")}, this, [this] {
         setProperty("shortcutBypass", true);
         QKeyEvent event(QEvent::KeyPress, QKeySequence("Ctrl+V")[0].key(),
