@@ -3,6 +3,7 @@
 #include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "app/GlassAppearance.h"
+#include "app/ToolbarStyle.h"
 #include <QCursor>
 #include <QScopedValueRollback>
 #include <QGuiApplication>
@@ -487,7 +488,9 @@ std::vector<CanvasWidget::DockTargetPanel> CanvasWidget::dockTargetPanels() cons
         panel.buttons = {{left ? DockSlot::TopLeft : DockSlot::TopRight, {6, 6, 48, 56}},
                          {left ? DockSlot::Q1 : DockSlot::Q4, {6, 66, 48, 72}},
                          {left ? DockSlot::BottomLeft : DockSlot::BottomRight, {6, 142, 48, 56}}};
-        const float x = left ? area.x - 8.f - (1.f - panel.opacity) * 40.f
+        // Modern panels hide the tools panel at the edge, so the left target sits as close as the right one.
+        const float leftX = UI::ToolbarStyle::modern ? kRightInset : area.x - 8.f;
+        const float x = left ? leftX - (1.f - panel.opacity) * 40.f
                              : float(width()) - kRightInset - 60.f + (1.f - panel.opacity) * 40.f;
         panel.rect = {x, std::round(area.y + (area.height - 204.f) * .5f), 60.f, 204.f};
         panels.push_back(panel);
@@ -506,7 +509,7 @@ void CanvasWidget::updateDockTargets(QPoint pos) {
                 return true;
         return false;
     };
-    const bool show[3] = {pos.y() < area.y + 120.f || overPanel(0), pos.x() < area.x + 40.f || overPanel(1),
+    const bool show[3] = {pos.y() < area.y + 120.f || overPanel(0), pos.x() < (UI::ToolbarStyle::modern ? kRightInset + 80.f : area.x + 40.f) || overPanel(1),
                           pos.x() > float(width()) - kRightInset - 80.f || overPanel(2)};
     for (int side = 0; side < 3; ++side)
         if (show[side] != m_dockPanelShown[side]) {
