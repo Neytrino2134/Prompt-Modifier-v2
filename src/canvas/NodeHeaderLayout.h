@@ -19,19 +19,19 @@ struct NodeHeaderLayout {
     // The host group sits between the actions and Sever Connections, shifting the actions left.
     float windowGroupWidth() const { return hostControls?hostControls*actionPitch()+6:0.f; }
     bool singleRow() const { return width>=13*actionPitch()+212+windowGroupWidth(); }
-    // Narrowing a header with host buttons wraps in two steps: first the host group moves to a
-    // second row (actions stay on top), then the actions move to a third row.
-    bool actionsOnTop() const { return width>=13*actionPitch()+212; }
     float topPitch() const { return std::min(actionPitch(),std::max(size(),(width-20-size())/5)); }
     float secondRowY() const { return 10+size()+8; }
     float rowPitch() const { return size()+6; }
     int columns() const { return std::clamp(int((width-20+4)/actionPitch()),1,10); }
-    // Narrow headers give the host group a row of its own; the actions move one row down.
-    float actionsRowY() const { return secondRowY()+(hostControls?rowPitch():0.f); }
+    // Narrowing a header with host buttons wraps in two steps: first the actions (copy, paste...)
+    // move to a second row while the host group stays on top beside Sever Connections, then the
+    // host group moves to a row of its own under the actions.
+    bool hostOnTop() const { return hostControls && !singleRow() && width>=6*actionPitch()+180+windowGroupWidth(); }
+    float actionsRowY() const { return secondRowY(); }
+    float hostRowY() const { return actionsRowY()+std::ceil(7.f/columns())*rowPitch(); }
     float height() const {
         if(singleRow())return size()+22;
-        if(actionsOnTop())return secondRowY()+size()+12;
-        return actionsRowY()+std::ceil(7.f/columns())*rowPitch()+8;
+        return hostRowY()+(hostControls&&!hostOnTop()?rowPitch():0.f)+8;
     }
     // Visual order of the dock panel buttons: move left, left half, maximize, right half, move right.
     static constexpr std::array<int,5> dockOrder{0,2,4,3,1};
@@ -42,10 +42,9 @@ struct NodeHeaderLayout {
             return {10.+col*topPitch(),10,size(),size()};
         }
         const auto pos=std::find(actions.begin(),actions.end(),id)-actions.begin();
-        if(actionsOnTop()) {
+        if(singleRow()) {
             const int gaps=(pos>=3)+(pos>=7)+(pos>=9);
-            const float group=singleRow()&&pos<7?windowGroupWidth():0.f;
-            return {width-10.-size()-(9-pos)*actionPitch()-(3-gaps)*6-group,10,size(),size()};
+            return {width-10.-size()-(9-pos)*actionPitch()-(3-gaps)*6-(pos<7?windowGroupWidth():0.f),10,size(),size()};
         }
         if(id<=2)return {width-10.-size()-id*topPitch(),10,size(),size()};
         const int cols=columns();
@@ -56,13 +55,13 @@ struct NodeHeaderLayout {
     static constexpr int windowButtonId=15;
     QRectF windowButton(int index) const {
         if(NodePresentation::simple() || index>=hostControls)return {};
-        if(!singleRow())return {10.+index*actionPitch(),secondRowY(),size(),size()};
-        const float anchor=float(button(2).left())-6;
+        if(!singleRow() && !hostOnTop())return {10.+index*actionPitch(),hostRowY(),size(),size()};
+        const float anchor=float(button(2).left())-(singleRow()?6:8);
         return {anchor-(hostControls-index)*actionPitch(),10,size(),size()};
     }
     QRectF title() const {
         const float x=float(button(11).right())+20;
-        const float right=float(button(actionsOnTop()?9:2).left())-8;
+        const float right=float(singleRow()?button(9).left():hostOnTop()?windowButton(0).left():button(2).left())-8;
         return {x,10,std::max(0.f,right-x),size()};
     }
     int hitWindowButton(float x,float y) const {
