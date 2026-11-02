@@ -12,6 +12,7 @@
 #include <QLabel>
 #include <QFrame>
 #include <QButtonGroup>
+#include <QElapsedTimer>
 #include <vector>
 #include "VectorIcons.h"
 #include "../canvas/NodeEntity.h"
@@ -78,6 +79,9 @@ private:
     bool isGroupVisible(DockGroupType group, ToolbarViewMode mode) const;
     void addGroupWithSeparator(DockGroupType groupType, const QString& title, const QList<QWidget*>& buttons, QHBoxLayout* mainLayout);
     void toggleCompactControls();
+    bool paletteHeadingHidden() const;
+    void setPaletteExpanded(bool show);
+    void tickAutoHide();
 
     ToolbarViewMode m_currentMode{ToolbarViewMode::Simple};
     bool m_isControlsHidden{false};
@@ -90,6 +94,10 @@ private:
     QPushButton* m_catalogButton{nullptr};
     QPushButton* m_eyeBtn{nullptr};
     QPushButton* m_collapseBtn{nullptr};
+    QPushButton* m_pinBtn{nullptr};
+    class QTimer* m_hoverTimer{nullptr};
+    QElapsedTimer m_leave;
+    bool m_pinned{false};
     // Collapse slides the palette down out of the canvas: 0 = in place, 1 = hidden below.
     QVariantAnimation* m_slideAnim{nullptr};
     double m_slide{0.0};

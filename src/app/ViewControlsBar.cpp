@@ -117,6 +117,20 @@ void ViewControlsBar::setupUi() {
         }
     });
 
+    // Modern style only: keeps the panel open while auto-hide is on.
+    m_pinBtn = new QPushButton(this);
+    m_pinBtn->setCheckable(true);
+    m_pinBtn->setFixedSize(28, 28);
+    m_pinBtn->setCursor(Qt::PointingHandCursor);
+    m_pinBtn->setIcon(VectorIcons::get(IconType::PushPin, 15, "#cbd5e1", "#ffffff", "#38bdf8"));
+    m_pinBtn->setIconSize(QSize(14, 14));
+    m_pinBtn->setToolTip("Pin Panel\nKeep the panel open while auto-hide is on");
+    connect(m_pinBtn, &QPushButton::toggled, this, [this](bool on) {
+        setPinned(on);
+        m_pinBtn->setToolTip(on ? "Unpin Panel\nLet the panel hide again" : "Pin Panel\nKeep the panel open while auto-hide is on");
+    });
+    m_pinBtn->setVisible(false);
+
     // 2. Content Widget containing the controls
     m_contentWidget = new QWidget(this);
     m_contentWidget->setObjectName("contentWidget");
@@ -370,6 +384,7 @@ void ViewControlsBar::rebuildLayout() {
         contentLayout->addWidget(m_clearBtn);
 
         rootLayout->addWidget(m_contentWidget);
+        rootLayout->addWidget(m_pinBtn);
         rootLayout->addWidget(m_collapseBtn);
     } else {
         m_zoomSlider->show();
@@ -408,6 +423,7 @@ void ViewControlsBar::rebuildLayout() {
         m_sep2->setStyleSheet("background-color: #1a2434; min-width: 1px; max-width: 1px; margin: 3px 2px; border: none;");
 
         rootLayout->addWidget(m_collapseBtn);
+        rootLayout->addWidget(m_pinBtn);
 
         // Add items to horizontal content layout
         contentLayout->addWidget(m_resetCameraBtn);
@@ -429,6 +445,24 @@ void ViewControlsBar::rebuildLayout() {
     }
 
     updateCollapseIcon();
+    adjustSize();
+    resetEdgeBase(); // the rebuilt layout starts without the docked-edge extension
+}
+
+void ViewControlsBar::applyToolbarStyle(bool flushLeft, bool flushBottom) {
+    const bool modern = ToolbarStyle::modern;
+    Qt::Edges edges;
+    if (modern && flushLeft) edges |= Qt::LeftEdge;
+    if (modern && flushBottom) edges |= Qt::BottomEdge;
+    setAttachedEdges(edges);
+    m_pinBtn->setVisible(modern);
+    if (!modern) {
+        m_pinBtn->setChecked(false);
+        stopAutoHide();
+    } else {
+        startAutoHide(Qt::LeftEdge, 14);
+    }
+    layout()->activate();
     adjustSize();
 }
 

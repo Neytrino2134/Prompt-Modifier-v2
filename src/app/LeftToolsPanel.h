@@ -37,6 +37,8 @@ public:
     void setBottomLimit(int bottomLimitY);
     void clampPosition(int parentHeight, int bottomLimitY);
     int getCurrentY() const { return m_savedY; }
+    // Modern style: docks to the left window edge (flushLeft), shows the pin button, auto-hides.
+    void applyToolbarStyle(bool flushLeft);
 
 signals:
     void toolChanged(CanvasTool tool);
@@ -61,6 +63,7 @@ private:
     int m_bottomLimitY{0};
     int m_topLimitY{16};
     QFrame* m_handlePill{nullptr};
+    QPushButton* m_pinBtn{nullptr};
 };
 
 } // namespace UI

@@ -2084,3 +2084,16 @@ Detach Node into Window	Открепить ноду в окно
 Return Node to Canvas	Вернуть ноду на холст
 Flat — Solid panels	Плоский — однотонные панели
 Gradient	Градиент
+Tool Panels	Панели инструментов
+Shape and behavior of the canvas tool panels (tools, view controls, node palette).	Форма и поведение панелей инструментов холста (инструменты, управление видом, палитра нод).
+Control Panels Style	Стиль панелей управления
+Modern (Edge-Docked & Auto-Hide)	Современный (у края окна и автоскрытие)
+Classic (Floating)	Классический (плавающие)
+Edge-docked compact panels: square corners on the window edge, a pin button and auto-collapse on mouse leave	Компактные панели у края окна: без скругления у границы, кнопка закрепления и автосворачивание при уходе курсора
+Original floating rounded toolbars with margins from the window edges	Прежние плавающие скруглённые панели с отступами от краёв окна
+Auto-hide panels on mouse leave	Автоскрытие панелей при уходе курсора
+Auto-hide panels on mouse leave\nModern style only: panels slide off the edge when the cursor leaves and slide back on hover. Use the pin button on a panel to keep it open.	Автоскрытие панелей при уходе курсора\nТолько современный стиль: панели уезжают за край, когда курсор уходит, и выезжают при наведении. Кнопка закрепления на панели оставляет её открытой.
+Pin Panel	Закрепить панель
+Keep the panel open while auto-hide is on	Держать панель открытой при включённом автоскрытии
+Unpin Panel	Открепить панель
+Let the panel hide again	Снова разрешить панели скрываться

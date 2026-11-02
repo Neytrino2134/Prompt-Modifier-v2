@@ -1,6 +1,7 @@
 #include "services/ModelCatalog.h"
 #include "SpeechModelChoices.h"
 #include "ShortcutRegistry.h"
+#include "ToolbarStyle.h"
 #include "ApiKeyFields.h"
 #include <QTimer>
 #include <QScrollArea>
@@ -74,6 +75,10 @@ void SettingsDialog::loadSettings() {
     m_panelStyleCombo->setCurrentIndex(
         std::max(0, m_panelStyleCombo->findData(settings.value("interface/panel_style", "glass").toString())));
     m_glassShimmerCheck->setChecked(settings.value("interface/glass_shimmer_enabled", true).toBool());
+    m_toolbarStyleCombo->setCurrentIndex(
+        std::max(0, m_toolbarStyleCombo->findData(settings.value("interface/toolbar_style", "modern").toString())));
+    m_toolbarAutoHideCheck->setChecked(settings.value("interface/toolbar_autohide", true).toBool());
+    m_toolbarAutoHideCheck->setEnabled(m_toolbarStyleCombo->currentData().toString() == "modern");
     m_glassBorderCheck->setChecked(settings.value("interface/glass_border_enabled", true).toBool());
     const int glassColor =
         m_glassBorderColorCombo->findData(settings.value("interface/glass_border_color", "white").toString());
@@ -208,6 +213,8 @@ void SettingsDialog::saveSettings() {
     store("interface/glass_border_enabled", m_glassBorderCheck->isChecked());
     store("interface/glass_border_color", m_glassBorderColorCombo->currentData());
     store("interface/glass_shimmer_enabled", m_glassShimmerCheck->isChecked());
+    store("interface/toolbar_style", m_toolbarStyleCombo->currentData());
+    store("interface/toolbar_autohide", m_toolbarAutoHideCheck->isChecked());
     GlassAppearance::load();
     store("interface/node_glow", m_hoverHighlightCheck->isChecked());
     store("interface/node_bring_to_front",m_hoverBringToFrontCheck->isChecked());
@@ -285,6 +292,8 @@ void SettingsDialog::saveSettings() {
     store("interface/adaptive_node_field_font",m_adaptiveNodeFieldFontCheck->isChecked());
     store("interface/adaptive_node_title_font",m_adaptiveNodeTitleFontCheck->isChecked());
     if(appearanceChanged) {
+        UI::ToolbarStyle::load();
+        if(UI::ToolbarStyle::onChanged)UI::ToolbarStyle::onChanged();
         Canvas::NodePresentation::load();
         for(auto* widget:QApplication::allWidgets())if(auto* canvas=qobject_cast<CanvasWidget*>(widget)){canvas->setWireStyle(m_wireStyleCombo->currentIndex());canvas->refreshAllNodes();}
     }

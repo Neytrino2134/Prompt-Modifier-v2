@@ -150,6 +150,19 @@ void BottomNodeDock::toggleCompactControls() {
 void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
     if (!m_topPillWidget || !m_mainDockWidget) return;
 
+    // Modern style: both panels sit on the window's bottom edge (square bottom corners, no margin);
+    // the pin button replaces the collapse button, auto-hide is driven by hover.
+    const bool modern = ToolbarStyle::modern;
+    auto* pillSurface = static_cast<ToolPanelSurface*>(m_topPillWidget);
+    auto* dockSurface = static_cast<ToolPanelSurface*>(m_mainDockWidget);
+    pillSurface->setAttachedEdges(modern ? Qt::BottomEdge : Qt::Edges());
+    dockSurface->setAttachedEdges(modern ? Qt::BottomEdge : Qt::Edges());
+    m_collapseBtn->setVisible(!modern);
+    m_pinBtn->setVisible(modern);
+    if (modern) bottomMargin = 0;
+    const int dockExt = dockSurface->edgeExt(Qt::BottomEdge), pillExt = pillSurface->edgeExt(Qt::BottomEdge);
+    const int pillGap = modern ? 0 : 4;
+
     for (auto& g : m_groups) {
         if (g.container && g.container->layout()) {
             g.container->layout()->activate();
@@ -173,7 +186,7 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
     m_topPillWidget->resize(pillW, pillH);
 
     int dockX = (winW - dockW) / 2;
-    int dockY = winH - dockH - bottomMargin;
+    int dockY = winH - dockH - bottomMargin + dockExt;
 
     if (m_mainDockWidget->isVisible()) {
         // m_slide moves the palette below the canvas edge and the pill down to its collapsed spot.
@@ -183,14 +196,14 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
         m_mainDockWidget->raise();
 
         int pillX = (winW - pillW) / 2;
-        const int openPillY = dockY - pillH - 4, closedPillY = winH - pillH - bottomMargin;
+        const int openPillY = dockY - pillH + pillExt - pillGap, closedPillY = winH - pillH - bottomMargin + pillExt;
         int pillY = openPillY + int(m_slide * (closedPillY - openPillY));
         m_topPillWidget->move(pillX, pillY);
         m_topPillWidget->show();
         m_topPillWidget->raise();
     } else {
         int pillX = (winW - pillW) / 2;
-        int pillY = winH - pillH - bottomMargin;
+        int pillY = winH - pillH - bottomMargin + pillExt;
         m_topPillWidget->move(pillX, pillY);
         m_topPillWidget->show();
         m_topPillWidget->raise();
@@ -199,6 +212,48 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
     if (m_mainDockWidget->parentWidget()) {
         m_mainDockWidget->parentWidget()->update();
     }
+}
+
+bool BottomNodeDock::paletteHeadingHidden() const {
+    if (!m_mainDockWidget) return false;
+    return m_slideAnim->state() == QAbstractAnimation::Running ? m_slideAnim->endValue().toDouble() >= 1.0
+                                                               : !m_mainDockWidget->isVisible();
+}
+
+// Slides the palette in or out (the pill stays); shared by the collapse button and auto-hide.
+void BottomNodeDock::setPaletteExpanded(bool show) {
+    if (!m_mainDockWidget || show != paletteHeadingHidden()) return;
+    m_slideAnim->stop();
+    if (show) {
+        if (!m_mainDockWidget->isVisible()) { m_slide = 1.0; m_mainDockWidget->setVisible(true); }
+        m_slideAnim->setStartValue(m_slide);
+        m_slideAnim->setEndValue(0.0);
+    } else {
+        m_slideAnim->setStartValue(m_slide);
+        m_slideAnim->setEndValue(1.0);
+    }
+    m_collapseBtn->setIcon(VectorIcons::get(show ? IconType::ChevronDown : IconType::ChevronUp, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
+    m_collapseBtn->setToolTip(show ? "Collapse Node Palette" : "Expand Node Palette");
+    m_slideAnim->start();
+}
+
+void BottomNodeDock::tickAutoHide() {
+    if (!ToolbarStyle::modern || !m_topPillWidget || !m_mainDockWidget || !m_topPillWidget->isVisible()) return;
+    if (!ToolbarStyle::autoHide) { setPaletteExpanded(true); return; }
+    QWidget* parent = m_topPillWidget->parentWidget();
+    if (!parent) return;
+    const QPoint cursor = parent->mapFromGlobal(QCursor::pos());
+    bool hovered = false;
+    for (QWidget* panel : {m_topPillWidget, m_mainDockWidget})
+        if (panel->isVisible() && (panel->geometry() & parent->rect()).adjusted(-2, -2, 2, 2).contains(cursor))
+            hovered = true;
+    if (hovered || m_pinned || QApplication::activePopupWidget()) {
+        m_leave.invalidate();
+        setPaletteExpanded(true);
+        return;
+    }
+    if (!m_leave.isValid()) m_leave.start();
+    if (m_leave.elapsed() > 450) setPaletteExpanded(false);
 }
 
 void BottomNodeDock::setVisible(bool visible) {
@@ -357,23 +412,28 @@ void BottomNodeDock::setupUi(QWidget* parent) {
         emit dockToggled();
     });
     connect(m_collapseBtn, &QPushButton::clicked, this, [this]() {
-        if (!m_mainDockWidget) return;
-        const bool animating = m_slideAnim->state() == QAbstractAnimation::Running;
-        const bool willShow = animating ? m_slideAnim->endValue().toDouble() >= 1.0 : !m_mainDockWidget->isVisible();
-        m_slideAnim->stop();
-        if (willShow) {
-            if (!m_mainDockWidget->isVisible()) { m_slide = 1.0; m_mainDockWidget->setVisible(true); }
-            m_slideAnim->setStartValue(m_slide);
-            m_slideAnim->setEndValue(0.0);
-        } else {
-            m_slideAnim->setStartValue(m_slide);
-            m_slideAnim->setEndValue(1.0);
-        }
-        m_collapseBtn->setIcon(VectorIcons::get(willShow ? IconType::ChevronDown : IconType::ChevronUp, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
-        m_collapseBtn->setToolTip(willShow ? "Collapse Node Palette" : "Expand Node Palette");
-        m_slideAnim->start();
+        if (m_mainDockWidget) setPaletteExpanded(paletteHeadingHidden());
     });
     topLayout->addWidget(m_collapseBtn);
+
+    // Modern style: pin keeps the palette open while auto-hide is on.
+    m_pinBtn = new QPushButton(m_topPillWidget);
+    m_pinBtn->setCheckable(true);
+    m_pinBtn->setIcon(VectorIcons::get(IconType::PushPin, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
+    m_pinBtn->setIconSize(QSize(11, 11));
+    m_pinBtn->setToolTip("Pin Panel\nKeep the panel open while auto-hide is on");
+    m_pinBtn->setCursor(Qt::PointingHandCursor);
+    connect(m_pinBtn, &QPushButton::toggled, this, [this](bool on) {
+        m_pinned = on;
+        m_pinBtn->setToolTip(on ? "Unpin Panel\nLet the panel hide again" : "Pin Panel\nKeep the panel open while auto-hide is on");
+    });
+    m_pinBtn->setVisible(false);
+    topLayout->addWidget(m_pinBtn);
+
+    m_hoverTimer = new QTimer(this);
+    m_hoverTimer->setInterval(60);
+    connect(m_hoverTimer, &QTimer::timeout, this, [this]() { tickAutoHide(); });
+    m_hoverTimer->start();
 
     // 2. Main Dock Widget
     m_mainDockWidget = new ToolPanelSurface(parent,10);

@@ -70,6 +70,8 @@ private:
     QCheckBox* m_glassBorderCheck{nullptr};
     QComboBox* m_glassBorderColorCombo{nullptr};
     QComboBox* m_panelStyleCombo{nullptr};
+    QComboBox* m_toolbarStyleCombo{nullptr};
+    QCheckBox* m_toolbarAutoHideCheck{nullptr};
     QComboBox* m_nodeIconStyleCombo{nullptr};
     QComboBox* m_windowHeaderSizeCombo{nullptr};
     QComboBox* m_windowHeaderRadiusCombo{nullptr};

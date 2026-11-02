@@ -31,6 +31,9 @@ public:
     void setDollyZoomActive(bool active);
     bool isDollyZoomActive() const;
 
+    // Modern style: docks to the left/bottom window edges, shows the pin button, auto-hides.
+    void applyToolbarStyle(bool flushLeft, bool flushBottom);
+
     Qt::Orientation orientation() const { return m_orientation; }
     void setOrientation(Qt::Orientation orientation);
 
@@ -58,6 +61,7 @@ private:
     void updateCollapseIcon();
 
     QPushButton* m_collapseBtn{nullptr};
+    QPushButton* m_pinBtn{nullptr};
     QWidget* m_contentWidget{nullptr};
     QVariantAnimation* m_slideAnim{nullptr};
     void setContentExpanded(bool show);

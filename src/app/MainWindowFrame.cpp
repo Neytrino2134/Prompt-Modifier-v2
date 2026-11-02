@@ -1,5 +1,6 @@
 #include "debug/IdleCpuProfiler.h"
 #include "ShortcutRegistry.h"
+#include "ToolbarStyle.h"
 #include "GenerationPanels.h"
 #include "NotificationCenter.h"
 #include "MainWindow.h"
@@ -183,18 +184,25 @@ void MainWindow::repositionOverlayPanels() {
         if (m_viewControlsBar->orientation() != desiredOrientation) {
             m_viewControlsBar->setOrientation(desiredOrientation);
         }
+        // Modern style: docked to the window's left and bottom edges (flush, square corners there).
+        const bool modernEdge = UI::ToolbarStyle::modern;
+        m_viewControlsBar->applyToolbarStyle(leftReserve == 0, true);
         m_viewControlsBar->adjustSize();
-        vcY = qMax(16, canvasH - m_viewControlsBar->height() - bottomMargin);
-        m_viewControlsBar->move(16+leftReserve, vcY);
+        const int barExtX = m_viewControlsBar->edgeExt(Qt::LeftEdge), barExtY = m_viewControlsBar->edgeExt(Qt::BottomEdge);
+        const int barBottom = modernEdge ? 0 : bottomMargin;
+        vcY = qMax(16, canvasH - m_viewControlsBar->height() - barBottom + barExtY);
+        m_viewControlsBar->placeHome(QPoint(modernEdge && leftReserve == 0 ? -barExtX : 16 + leftReserve, vcY));
         m_viewControlsBar->show();
         m_viewControlsBar->raise();
     }
 
     // 4. Left Tools Panel (Floating Pill inside Canvas with vertical rail dragging)
     if (m_leftToolsPanel) {
+        m_leftToolsPanel->applyToolbarStyle(leftReserve == 0);
         m_leftToolsPanel->setTopLimit(topOffset + 16);
         m_leftToolsPanel->clampPosition(canvasH, vcY);
-        m_leftToolsPanel->move(16+leftReserve,m_leftToolsPanel->y());
+        const int toolsExt = m_leftToolsPanel->edgeExt(Qt::LeftEdge);
+        m_leftToolsPanel->placeHome(QPoint(toolsExt ? -toolsExt : 16 + leftReserve, m_leftToolsPanel->getCurrentY()));
         m_leftToolsPanel->show();
         m_leftToolsPanel->raise();
     }

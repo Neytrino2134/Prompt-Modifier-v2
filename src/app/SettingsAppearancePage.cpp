@@ -88,6 +88,22 @@ QWidget *SettingsDialog::createAppearanceTab() {
                              qMakePair("Dark Blue", "navy"), qMakePair("Black / Midnight", "black")})
         m_glassBorderColorCombo->addItem(pair.first, pair.second);
     choices(panels, "Outline color", m_glassBorderColorCombo, IconType::Grid2x2, 4);
+    auto *toolbars = section("Tool Panels", "Shape and behavior of the canvas tool panels (tools, view controls, node palette).",
+                             IconType::Grid2x2);
+    m_toolbarStyleCombo = new QComboBox(w);
+    m_toolbarStyleCombo->setObjectName("toolbarStyleCombo");
+    m_toolbarStyleCombo->addItem("Modern (Edge-Docked & Auto-Hide)", "modern");
+    m_toolbarStyleCombo->addItem("Classic (Floating)", "classic");
+    m_toolbarStyleCombo->setProperty("choiceHints", QStringList{"Edge-docked compact panels: square corners on the window edge, a pin button and auto-collapse on mouse leave",
+                                                                "Original floating rounded toolbars with margins from the window edges"});
+    choices(toolbars, "Control Panels Style", m_toolbarStyleCombo, IconType::Grid2x2, 2);
+    m_toolbarAutoHideCheck = new SwitchSetting("Auto-hide panels on mouse leave", w);
+    m_toolbarAutoHideCheck->setObjectName("toolbarAutoHide");
+    m_toolbarAutoHideCheck->setToolTip("Auto-hide panels on mouse leave\nModern style only: panels slide off the edge when the cursor leaves and slide back on hover. Use the pin button on a panel to keep it open.");
+    toolbars->addWidget(m_toolbarAutoHideCheck);
+    connect(m_toolbarStyleCombo, &QComboBox::currentIndexChanged, this, [this](int) {
+        m_toolbarAutoHideCheck->setEnabled(m_toolbarStyleCombo->currentData().toString() == "modern");
+    });
     auto *visual = section("Visual Theme", "Choose the application color palette.", IconType::PalettePicker);
     m_themeCombo = combo("themeCombo", Theme::names());
     choices(visual, {}, m_themeCombo, IconType::PalettePicker, 4, true);

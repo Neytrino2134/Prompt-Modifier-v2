@@ -56,6 +56,7 @@
 namespace App {
 
 void MainWindow::setupCanvasToolPanels() { // 1. Left Tools Panel (Floating on left)
+    UI::ToolbarStyle::load();
     m_leftToolsPanel = new UI::LeftToolsPanel(m_canvasWidget);
     connect(m_leftToolsPanel, &UI::LeftToolsPanel::toolChanged, this, [this](UI::CanvasTool tool) {
         if (m_canvasWidget->getActiveTool() != tool) {

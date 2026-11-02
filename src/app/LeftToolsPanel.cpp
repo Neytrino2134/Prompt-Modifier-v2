@@ -77,6 +77,21 @@ void LeftToolsPanel::setupUi() {
     layout->addWidget(selectBtn);
     layout->addWidget(rerouteBtn);
 
+    // Modern style only: keeps the panel open while auto-hide is on.
+    m_pinBtn = new QPushButton(this);
+    m_pinBtn->setCheckable(true);
+    m_pinBtn->setCursor(Qt::PointingHandCursor);
+    m_pinBtn->setIcon(VectorIcons::get(IconType::PushPin, 18, "#cbd5e1", "#ffffff", "#f1f5f9"));
+    m_pinBtn->setIconSize(QSize(14, 14));
+    m_pinBtn->setToolTip("Pin Panel\nKeep the panel open while auto-hide is on");
+    connect(m_pinBtn, &QPushButton::toggled, this, [this](bool on) {
+        setPinned(on);
+        m_pinBtn->setToolTip(on ? "Unpin Panel\nLet the panel hide again" : "Pin Panel\nKeep the panel open while auto-hide is on");
+    });
+    m_pinBtn->setVisible(false);
+    layout->addWidget(m_pinBtn);
+    setAutoHideHold([this] { return m_isDragging; });
+
     setStyleSheet(Design::buttons()+"#LeftToolsPanel {background:transparent;border:0;} QPushButton {min-width:26px;max-width:26px;min-height:26px;max-height:26px;border-radius:6px;padding:0;} #handlePill {background:#53677d;border:0;border-radius:2px;min-height:3px;max-height:3px;}");
     ensurePolished();
     // QSS min-width describes the content box, adding the border to the hit area.
@@ -143,7 +158,7 @@ void LeftToolsPanel::mouseMoveEvent(QMouseEvent* event) {
         }
         targetY = std::clamp(targetY, minY, std::max(minY, maxY));
         m_savedY = targetY;
-        move(pos().x(), targetY);
+        placeHome(QPoint(home().x(), targetY));
         event->accept();
         return;
     }
@@ -179,8 +194,21 @@ void LeftToolsPanel::clampPosition(int parentHeight, int bottomLimitY) {
         maxY = std::min(maxY, bottomLimitY - height() - 12);
     }
     int targetY = std::clamp(m_savedY, minY, std::max(minY, maxY));
-    m_savedY = targetY;
-    move(16, targetY);
+    m_savedY = targetY; // the main window places the panel (placeHome) with this y
+}
+
+void LeftToolsPanel::applyToolbarStyle(bool flushLeft) {
+    const bool modern = ToolbarStyle::modern;
+    setAttachedEdges(modern && flushLeft ? Qt::LeftEdge : Qt::Edges());
+    m_pinBtn->setVisible(modern);
+    if (!modern) {
+        m_pinBtn->setChecked(false);
+        stopAutoHide();
+    } else {
+        startAutoHide(Qt::LeftEdge, 14);
+    }
+    layout()->activate();
+    adjustSize();
 }
 
 } // namespace UI
