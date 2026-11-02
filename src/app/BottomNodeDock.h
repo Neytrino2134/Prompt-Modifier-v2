@@ -83,6 +83,10 @@ private:
     void setPaletteExpanded(bool show);
     void tickAutoHide();
     void reflowGroups(int availableWidth);
+    void setContentOpacity(double opacity);
+    static double smoothStep(double t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
+    // Panel position along the slide phase of the track (0 = in place, 1 = hidden below).
+    double slideEased() const { return smoothStep((m_slide - 0.4) / 0.6); }
 
     ToolbarViewMode m_currentMode{ToolbarViewMode::Simple};
     bool m_isControlsHidden{false};

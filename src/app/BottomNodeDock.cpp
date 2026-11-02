@@ -1,6 +1,7 @@
 #include "ToolPanelSurface.h"
 #include "BottomNodeDock.h"
 #include <QVariantAnimation>
+#include <QGraphicsOpacityEffect>
 #include "ShortcutRegistry.h"
 
 namespace UI {
@@ -196,14 +197,14 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
 
     if (m_mainDockWidget->isVisible()) {
         // m_slide moves the palette below the canvas edge and the pill down to its collapsed spot.
-        const int slidDockY = dockY + int(m_slide * (dockH + bottomMargin + 8));
+        const int slidDockY = dockY + int(slideEased() * (dockH + bottomMargin + 8));
         m_mainDockWidget->move(dockX, slidDockY);
         m_mainDockWidget->show();
         m_mainDockWidget->raise();
 
         int pillX = (winW - pillW) / 2;
         const int openPillY = dockY - pillH + pillExt - pillGap, closedPillY = winH - pillH - bottomMargin + pillExt;
-        int pillY = openPillY + int(m_slide * (closedPillY - openPillY));
+        int pillY = openPillY + int(slideEased() * (closedPillY - openPillY));
         m_topPillWidget->move(pillX, pillY);
         m_topPillWidget->show();
         m_topPillWidget->raise();
@@ -222,6 +223,17 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
     }
 }
 
+void BottomNodeDock::setContentOpacity(double opacity) {
+    for (auto& g : m_groups)
+        for (QWidget* w : {g.container, g.separator}) {
+            if (!w) continue;
+            auto* fx = qobject_cast<QGraphicsOpacityEffect*>(w->graphicsEffect());
+            if (opacity >= 0.999) { if (fx) w->setGraphicsEffect(nullptr); continue; }
+            if (!fx) { fx = new QGraphicsOpacityEffect(w); w->setGraphicsEffect(fx); }
+            fx->setOpacity(opacity);
+        }
+}
+
 bool BottomNodeDock::paletteHeadingHidden() const {
     if (!m_mainDockWidget) return false;
     return m_slideAnim->state() == QAbstractAnimation::Running ? m_slideAnim->endValue().toDouble() >= 1.0
@@ -233,7 +245,7 @@ void BottomNodeDock::setPaletteExpanded(bool show) {
     if (!m_mainDockWidget || show != paletteHeadingHidden()) return;
     m_slideAnim->stop();
     if (show) {
-        if (!m_mainDockWidget->isVisible()) { m_slide = 1.0; m_mainDockWidget->setVisible(true); }
+        if (!m_mainDockWidget->isVisible()) { m_slide = 1.0; setContentOpacity(0.0); m_mainDockWidget->setVisible(true); }
         m_slideAnim->setStartValue(m_slide);
         m_slideAnim->setEndValue(0.0);
     } else {
@@ -410,15 +422,18 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     m_collapseBtn->setToolTip("Collapse Node Palette");
     m_collapseBtn->setCursor(Qt::PointingHandCursor);
     m_slideAnim = new QVariantAnimation(this);
-    m_slideAnim->setDuration(220);
-    m_slideAnim->setEasingCurve(QEasingCurve::InOutCubic);
+    // Two phases on one 0..1 track: hiding fades the buttons (0..0.4), then slides the panel (0.4..1); showing runs it backwards.
+    m_slideAnim->setDuration(460);
+    m_slideAnim->setEasingCurve(QEasingCurve::Linear);
     connect(m_slideAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
         m_slide = value.toDouble();
+        setContentOpacity(1.0 - smoothStep(m_slide / 0.4));
         emit dockToggled();  // the host re-places the palette and pill for this frame
     });
     connect(m_slideAnim, &QVariantAnimation::finished, this, [this]() {
         if (m_slide >= 1.0 && m_mainDockWidget) m_mainDockWidget->setVisible(false);
         m_slide = 0.0;
+        setContentOpacity(1.0);
         static_cast<ToolPanelSurface*>(m_topPillWidget)->setMotionHold(false);
         static_cast<ToolPanelSurface*>(m_mainDockWidget)->setMotionHold(false);
         emit dockToggled();
