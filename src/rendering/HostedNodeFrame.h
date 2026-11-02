@@ -25,6 +25,14 @@ struct HostedNodeFrame {
     std::vector<std::shared_ptr<Canvas::NodeEntity>> ghostNodes; // ports drawn on the ghost cards
     std::vector<HostedSprite> backdrops; // canvas pixels, under the docked nodes
     std::vector<HostedNodeView> docked;
-    std::vector<HostedSprite> overlays; // canvas pixels, above the docked nodes
+    std::vector<HostedSprite> overlays; // canvas pixels, drawn over the glass panels below
+    // Backgrounds of the dock target panels and labels: they go through the app's glass panel
+    // material (glass or flat gradient, border colour/visibility from the appearance settings).
+    struct Panel {
+        Canvas::Rect rect;
+        float radius;
+        float opacity;
+    };
+    std::vector<Panel> glassPanels;
 };
 } // namespace Rendering

@@ -23,7 +23,11 @@ struct NodeHeaderLayout {
     float secondRowY() const { return 10+size()+8; }
     float rowPitch() const { return size()+6; }
     int columns() const { return std::clamp(int((width-20+4)/actionPitch()),1,10); }
-    float height() const { return singleRow()?size()+22:secondRowY()+std::ceil(7.f/columns())*rowPitch()+8; }
+    // Narrow headers give the host group a row of its own; the actions move one row down.
+    float actionsRowY() const { return secondRowY()+(hostControls?rowPitch():0.f); }
+    float height() const { return singleRow()?size()+22:actionsRowY()+std::ceil(7.f/columns())*rowPitch()+8; }
+    // Visual order of the dock panel buttons: move left, left half, maximize, right half, move right.
+    static constexpr std::array<int,5> dockOrder{0,2,4,3,1};
     QRectF button(int id) const {
         if(NodePresentation::simple())return {};
         if(id>=10) {
@@ -37,19 +41,20 @@ struct NodeHeaderLayout {
         }
         if(id<=2)return {width-10.-size()-id*topPitch(),10,size(),size()};
         const int cols=columns();
-        return {10.+(pos%cols)*actionPitch(),secondRowY()+(pos/cols)*rowPitch(),size(),size()};
+        return {10.+(pos%cols)*actionPitch(),actionsRowY()+(pos/cols)*rowPitch(),size(),size()};
     }
     // Host controls, just left of Sever Connections. In a mini-app window: 0 size cycle, 1 previous
     // and 2 next screen half. In a dock panel: 0/1 move left/right, 2/3 left/right half, 4 maximize.
     static constexpr int windowButtonId=15;
     QRectF windowButton(int index) const {
         if(NodePresentation::simple() || index>=hostControls)return {};
-        const float anchor=float(button(2).left())-(singleRow()?6:8);
+        if(!singleRow())return {10.+index*actionPitch(),secondRowY(),size(),size()};
+        const float anchor=float(button(2).left())-6;
         return {anchor-(hostControls-index)*actionPitch(),10,size(),size()};
     }
     QRectF title() const {
         const float x=float(button(11).right())+20;
-        const float right=float(singleRow()?button(9).left():hostControls?windowButton(0).left():button(2).left())-8;
+        const float right=float(button(singleRow()?9:2).left())-8;
         return {x,10,std::max(0.f,right-x),size()};
     }
     int hitWindowButton(float x,float y) const {

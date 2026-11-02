@@ -115,6 +115,16 @@ void ImageRenderer::render(const Canvas::CanvasScene &scene, const Canvas::Canva
     if (glassOverlays && !glassOverlays->empty()) {
         renderGlassOverlays(*glassOverlays, viewportWidth, viewportHeight);
     }
+
+    // 8. Dock target buttons and labels, on their glass panels.
+    if (hosted && !hosted->overlays.empty()) {
+        Canvas::CanvasCamera screen;
+        screen.setPosition(viewportWidth * .5f, viewportHeight * .5f);
+        m_shaderManager->updateCameraBuffer(ctx, screen.getViewProjectionMatrix(viewportWidth, viewportHeight));
+        beginQuadPass();
+        drawSprites(hosted->overlays);
+        m_shaderManager->updateCameraBuffer(ctx, viewProj);
+    }
 }
 
 void ImageRenderer::renderGrid(const Canvas::CanvasCamera &camera, float viewportWidth,
@@ -149,7 +159,7 @@ void ImageRenderer::renderGrid(const Canvas::CanvasCamera &camera, float viewpor
 void ImageRenderer::renderHostedFrame(const HostedNodeFrame &hosted, const Canvas::CanvasCamera &camera,
                                       float viewportWidth, float viewportHeight, Canvas::EntityId,
                                       const std::string &, const Canvas::CanvasTextController *textController) {
-    if (hosted.backdrops.empty() && hosted.docked.empty() && hosted.overlays.empty())
+    if (hosted.backdrops.empty() && hosted.docked.empty())
         return;
     auto *ctx = m_device->getContext();
     // Canvas-pixel camera: world coordinates equal widget coordinates.
@@ -160,9 +170,6 @@ void ImageRenderer::renderHostedFrame(const HostedNodeFrame &hosted, const Canva
     drawSprites(hosted.backdrops);
     for (const auto &view : hosted.docked)
         renderHostedNode(view, viewportWidth, viewportHeight, textController);
-    m_shaderManager->updateCameraBuffer(ctx, screen.getViewProjectionMatrix(viewportWidth, viewportHeight));
-    beginQuadPass();
-    drawSprites(hosted.overlays);
     m_shaderManager->updateCameraBuffer(ctx, camera.getViewProjectionMatrix(viewportWidth, viewportHeight));
 }
 

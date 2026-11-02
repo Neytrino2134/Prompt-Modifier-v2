@@ -67,19 +67,21 @@ void paintHeader(const NodePaintContext& context) {
         // Dock panel: move left/right, left/right half and maximize, as in the React dock header.
         const auto r=layout.windowButton(index);
         const bool hovered=node.getHoveredHeaderButton()==Canvas::NodeHeaderLayout::windowButtonId+index;
-        const bool full=!node.isInWindow() && index==4 && node.dockSlot()==Canvas::DockSlot::Full;
+        const int command=node.isInWindow()?index:Canvas::NodeHeaderLayout::dockOrder[index];
+        const bool full=!node.isInWindow() && command==4 && node.dockSlot()==Canvas::DockSlot::Full;
         control(p,r,-1,hovered,full);
-        const auto color=(hovered||full)?UI::Theme::color(235,247,255):UI::Theme::color(213,226,240);
-        if(!node.isInWindow() && (index==2 || index==3)) {
+        // Same ink as the drawn header icons, so the theme's icon colours apply.
+        const auto color=UI::Theme::icon((hovered||full)?UI::Theme::color(235,247,255):UI::Theme::color(213,226,240));
+        if(!node.isInWindow() && (command==2 || command==3)) {
             // Screen frame with the left or right half filled.
             const double side=r.width()*.5;const QRectF frame(r.center()-QPointF(side/2,side/2),QSizeF(side,side));
             p.setPen(QPen(color,1.3));p.setBrush(Qt::NoBrush);p.drawRoundedRect(frame,2,2);
             p.setPen(Qt::NoPen);p.setBrush(color);
-            p.drawRoundedRect(QRectF(index==2?frame.left()+2.5:frame.center().x()+.5,frame.top()+2.5,frame.width()/2-3,frame.height()-5),1,1);
+            p.drawRoundedRect(QRectF(command==2?frame.left()+2.5:frame.center().x()+.5,frame.top()+2.5,frame.width()/2-3,frame.height()-5),1,1);
             continue;
         }
         const UI::IconType type=node.isInWindow()?(index==0?UI::IconType::WinSizeCycle:index==1?UI::IconType::ChevronLeft:UI::IconType::ChevronRight)
-                                :(index==0?UI::IconType::ChevronLeft:index==1?UI::IconType::ChevronRight:full?UI::IconType::WinRestore:UI::IconType::WinMaximize);
+                                :(command==0?UI::IconType::ChevronLeft:command==1?UI::IconType::ChevronRight:full?UI::IconType::WinRestore:UI::IconType::WinMaximize);
         auto svg=UI::VectorIcons::getSvgTemplate(type);
         svg.replace("COLOR",color.name());
         const double icon=r.width()*.55;
@@ -97,6 +99,7 @@ void paintHeader(const NodePaintContext& context) {
     }
     else {
         p.setPen(QPen(UI::Theme::color(42,59,79),0.7));p.drawLine(QPointF(10,layout.secondRowY()-3),QPointF(nw-10,layout.secondRowY()-3));
+        if(layout.hostControls)p.drawLine(QPointF(10,layout.actionsRowY()-3),QPointF(nw-10,layout.actionsRowY()-3));
         // The action-group divider precedes Sever Connections on the top row.
         const auto sever=layout.button(2);
         p.setPen(QPen(UI::Theme::color(53,75,97),0.8));p.drawLine(QPointF(sever.left()-4,14),QPointF(sever.left()-4,buttonBottom-4));

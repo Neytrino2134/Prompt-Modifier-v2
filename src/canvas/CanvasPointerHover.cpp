@@ -589,7 +589,10 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                                                                  : header.button(hitHeaderBtn);
         const QPoint gp =
             globalAnchor(bounds.x + float(buttonRect.center().x()), bounds.y + float(buttonRect.top()));
-        switch (hitHeaderBtn) {
+        int tooltipId = hitHeaderBtn; // dock panel buttons are laid out in dockOrder, described by command
+        if (tooltipId >= windowButtonId && !node->isInWindow() && node->dockSlot() != Canvas::DockSlot::None)
+            tooltipId = windowButtonId + Canvas::NodeHeaderLayout::dockOrder[tooltipId - windowButtonId];
+        switch (tooltipId) {
         case 12:
             StyledTooltip::showTooltip(node->isHeaderHidden() ? "Show Panel" : "Hide Panel", gp,
                                        TooltipPlacement::AboveCursor, "H", "Toggle node header");

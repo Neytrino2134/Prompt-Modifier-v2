@@ -461,7 +461,7 @@ class CanvasWidget : public QWidget {
     std::function<std::vector<Rendering::NotificationOverlay>()> m_notificationProvider;
     std::vector<Rendering::GlassOverlay> m_glassOverlays;
 
-    std::vector<Rendering::GlassOverlay> glassOverlaysForFrame();
+    std::vector<Rendering::GlassOverlay> glassOverlaysForFrame(const Rendering::HostedNodeFrame *hosted = nullptr);
     Canvas::Rect glassTestRect() const;
     QPoint m_glassTestPosition{160, 100};
     QPoint m_glassDragOffset;

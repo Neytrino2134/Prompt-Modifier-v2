@@ -304,12 +304,11 @@ void CanvasWidget::onRenderTick() {
         const DirectX::XMFLOAT4 *wireColPtr = m_isConnecting ? &m_connectingColor : nullptr;
         const std::vector<Rendering::SmartGuide> *guidesPtr =
             (!m_activeSmartGuides.empty()) ? &m_activeSmartGuides : nullptr;
-        const auto glass = glassOverlaysForFrame();
-        const auto* glassPtr = glass.empty() ? nullptr : &glass;
-
         m_imageRenderer->getNodeUiRenderer().beginFrame(m_camera.getZoom(),float(devicePixelRatioF()));
         m_imageRenderer->updateFps(m_currentFps, m_currentFrameTimeMs);
         const auto hosted=buildHostedFrame();
+        const auto glass = glassOverlaysForFrame(&hosted);
+        const auto* glassPtr = glass.empty() ? nullptr : &glass;
         m_imageRenderer->render(m_scene, m_camera, w, h, marqueePtr, wireStartPtr, wireEndPtr, wireColPtr,
                                 m_hoveredNodeId, m_hoveredPortId, guidesPtr, glassPtr, &m_textController, &hosted);
 
@@ -518,7 +517,7 @@ void CanvasWidget::setGlassTestPanelVisible(bool visible) {
     update();
 }
 
-std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame() {
+std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame(const Rendering::HostedNodeFrame *hosted) {
     PM_CPU_SCOPE("CanvasWidget::glassOverlaysForFrame");
     const float frameTime=float(m_glassAnimationTimer.elapsed()%600000)/1000.0f;
     auto overlays = m_glassOverlays;
@@ -552,6 +551,18 @@ std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame() {
         glass.blurRadius = 18.0f;
         if(effect->widget->property("testPanelGlass").toBool())
             glass=Rendering::testPanelGlass(glass.rect,effect->cornerRadius,float(m_glassAnimationTimer.elapsed()%600000)/1000.0f);
+        overlays.push_back(glass);
+    }
+    // Dock target panels share the tool panels' material, border and glass/flat setting.
+    if (hosted) for (const auto& panel : hosted->glassPanels) {
+        Rendering::GlassOverlay glass;
+        glass.rect = panel.rect;
+        glass.cornerRadius = panel.radius;
+        glass.opacity = panel.opacity;
+        glass.topColor = {0.12f,0.19f,0.29f,0.38f};
+        glass.bottomColor = {0.05f,0.09f,0.16f,0.48f};
+        glass.borderColor = {0.65f,0.78f,0.95f,0.24f};
+        glass.blurRadius = 18.0f;
         overlays.push_back(glass);
     }
     if (m_glassTestVisible) {

@@ -599,25 +599,33 @@ Rendering::HostedNodeFrame CanvasWidget::buildHostedFrame() {
         const auto key = "node_tex_host_dock_" + std::to_string(panel.side) + "_" +
                          Hosting::slotKey(hovered).toStdString() + "_" + std::to_string(dpr) + "_" + theme;
         ensureTexture(textures, key, [&] {
+            // Only the buttons: the panel itself is a glass/flat panel (glassPanels below).
             auto image = canvasImage({panel.rect.width, panel.rect.height}, dpr);
             QPainter p(&image);
             p.setRenderHint(QPainter::Antialiasing);
             p.scale(dpr, dpr);
-            p.setBrush(UI::Theme::color(17, 24, 39, 236));
-            p.setPen(QPen(UI::Theme::color(75, 85, 99), 1));
-            p.drawRoundedRect(QRectF(.5, .5, panel.rect.width - 1, panel.rect.height - 1), 10, 10);
             for (const auto &[slot, r] : panel.buttons) {
                 const bool active = slot == hovered;
-                const QRectF button(r.x, r.y, r.width, r.height);
-                p.setBrush(active ? QColor(accent.red(), accent.green(), accent.blue(), 76) : UI::Theme::color(31, 41, 55, 220));
-                p.setPen(QPen(active ? accent : UI::Theme::color(75, 85, 99), active ? 2 : 1.5));
-                p.drawRoundedRect(button.adjusted(1, 1, -1, -1), 6, 6);
+                const QRectF button = QRectF(r.x, r.y, r.width, r.height).adjusted(1, 1, -1, -1);
+                QLinearGradient fill(button.topLeft(), button.bottomLeft());
+                if (active) {
+                    fill.setColorAt(0, QColor(accent.red(), accent.green(), accent.blue(), 110));
+                    fill.setColorAt(1, QColor(accent.red(), accent.green(), accent.blue(), 60));
+                } else {
+                    fill.setColorAt(0, UI::Theme::color(255, 255, 255, 22));
+                    fill.setColorAt(1, UI::Theme::color(255, 255, 255, 8));
+                }
+                p.setBrush(fill);
+                p.setPen(active ? QPen(accent, 1.5) : Qt::NoPen);
+                p.drawRoundedRect(button, 7, 7);
                 const float icon = std::min(r.width, r.height) * (slot == DockSlot::Full ? .5f : .44f);
                 const QRectF frameRect(button.center().x() - icon * .5, button.center().y() - icon * .5, icon, icon);
-                paintSlotIcon(p, slot, frameRect, active ? accent.lighter(135) : UI::Theme::color(156, 163, 175));
+                paintSlotIcon(p, slot, frameRect,
+                              UI::Theme::icon(active ? accent.lighter(135) : UI::Theme::color(176, 186, 200)));
             }
             return image;
         });
+        frame.glassPanels.push_back({panel.rect, 12.f, panel.opacity});
         frame.overlays.push_back({panel.rect, key, panel.opacity});
         if (hovered == DockSlot::None)
             continue;
@@ -642,14 +650,12 @@ Rendering::HostedNodeFrame CanvasWidget::buildHostedFrame() {
             QPainter p(&image);
             p.setRenderHint(QPainter::Antialiasing);
             p.scale(dpr, dpr);
-            p.setBrush(UI::Theme::color(17, 24, 39, 245));
-            p.setPen(QPen(UI::Theme::color(55, 65, 81), 1));
-            p.drawRoundedRect(QRectF(.5, .5, size.width() - 1, size.height() - 1), 6, 6);
             p.setFont(uiFont(11.f, false));
             p.setPen(UI::Theme::color(243, 244, 246));
             p.drawText(QRectF(0, 0, size.width(), size.height()), Qt::AlignCenter, text);
             return image;
         });
+        frame.glassPanels.push_back({label, 7.f, panel.opacity});
         frame.overlays.push_back({label, labelKey, panel.opacity});
     }
     if (animating)
