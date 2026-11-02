@@ -40,7 +40,7 @@ protected:
         p.setBrush(UI::Theme::color(QColor(20,36,56)));
         p.drawPath(path);
         // Light grey grip bar; no outline and no hover highlight.
-        p.setBrush(UI::Theme::color(QColor(148,163,184)));
+        p.setBrush(UI::Theme::color(QColor(100,116,139,150)));
         p.drawRoundedRect(QRectF(width()/2.0-1.5,height()/2.0-9,3,18),1.5,1.5);
     }
 };
@@ -77,6 +77,7 @@ public:
     // Call after the panel rebuilt its layout margins.
     void resetEdgeBase() {m_baseSet=false;applyEdgeMargins();}
     void setMotionHold(bool on) {m_motionHold=on;}
+    void setTongueAtBottom(bool on) {m_tongueBottom=on;}
     void setPinned(bool pinned) {m_pinned=pinned;}
     bool pinned() const {return m_pinned;}
     // The panel keeps its "home" place; auto-hide only shifts it towards the docked edge.
@@ -128,7 +129,9 @@ protected:
         if(!(m_ahOn&&isVisible()&&m_ahProgress>=0.98&&parentWidget())) {m_tongue->hide();return;}
         const int h=40,w=12;
         if(m_ahEdge==Qt::LeftEdge) {
-            const int y=std::clamp(m_home.y()+height()/2-h/2,0,std::max(0,parentWidget()->height()-h));
+            // Bottom-anchored handles stay in the window corner (the middle of a one-row bar), however tall the panel is.
+            const int centre=m_tongueBottom?parentWidget()->height()-18:m_home.y()+height()/2;
+            const int y=std::clamp(centre-h/2,0,std::max(0,parentWidget()->height()-h));
             m_tongue->setGeometry(0,y,w,h);
         }
         m_tongue->show();m_tongue->raise();
@@ -154,7 +157,7 @@ protected:
     }
 private:
     Qt::Edges m_edges;QMargins m_base;bool m_baseSet{false};
-    bool m_pinned{false},m_ahOn{false},m_homeSet{false},m_motionHold{false};
+    bool m_pinned{false},m_ahOn{false},m_homeSet{false},m_motionHold{false},m_tongueBottom{false};
     QPoint m_home;Qt::Edge m_ahEdge{Qt::LeftEdge};int m_ahPeek{14};double m_ahProgress{0.0};
     EdgeTongue* m_tongue{nullptr};
     QTimer* m_ahTimer{nullptr};QVariantAnimation* m_ahAnim{nullptr};QElapsedTimer m_ahLeave;std::function<bool()> m_ahHold;

@@ -455,6 +455,7 @@ void ViewControlsBar::applyToolbarStyle(bool flushLeft, bool flushBottom) {
     if (modern && flushLeft) edges |= Qt::LeftEdge;
     if (modern && flushBottom) edges |= Qt::BottomEdge;
     setAttachedEdges(edges);
+    setTongueAtBottom(true);
     m_pinBtn->setVisible(modern);
     if (!modern) {
         m_pinBtn->setChecked(false);
