@@ -34,16 +34,14 @@ protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
-        const bool hot=property("hot").toBool();
         QPainterPath path;
-        path.addRoundedRect(QRectF(-8,0.5,width()+8-0.5,height()-1),6,6); // the edge side is cut off by the window
-        p.setBrush(UI::Theme::color(hot?QColor(0,125,189):QColor(20,36,56)));
-        p.setPen(QPen(UI::Theme::color(QColor(49,72,98)),1));
+        path.addRoundedRect(QRectF(-8,0,width()+8,height()),6,6); // the edge side is cut off by the window
+        p.setPen(Qt::NoPen);
+        p.setBrush(UI::Theme::color(QColor(20,36,56)));
         p.drawPath(path);
-        p.setPen(QPen(UI::Theme::color(hot?QColor(240,249,255):QColor(125,211,252)),1.6,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
-        const double cx=width()/2.0-1,cy=height()/2.0;
-        p.drawLine(QPointF(cx-1.5,cy-5),QPointF(cx+2,cy));
-        p.drawLine(QPointF(cx+2,cy),QPointF(cx-1.5,cy+5));
+        // Light grey grip bar; no outline and no hover highlight.
+        p.setBrush(UI::Theme::color(QColor(148,163,184)));
+        p.drawRoundedRect(QRectF(width()/2.0-1.5,height()/2.0-9,3,18),1.5,1.5);
     }
 };
 
@@ -127,7 +125,7 @@ protected:
     void updateTongue() {
         if(!m_tongue)return;
         if(!(m_ahOn&&isVisible()&&m_ahProgress>=0.98&&parentWidget())) {m_tongue->hide();return;}
-        const int h=56,w=12;
+        const int h=40,w=12;
         if(m_ahEdge==Qt::LeftEdge) {
             const int y=std::clamp(m_home.y()+height()/2-h/2,0,std::max(0,parentWidget()->height()-h));
             m_tongue->setGeometry(0,y,w,h);
