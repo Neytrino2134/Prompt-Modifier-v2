@@ -23,6 +23,16 @@ void CanvasWidget::openPromptLibrary(std::shared_ptr<Canvas::NodeEntity> node) {
     dialog.exec();
 }
 
+void CanvasWidget::showPromptCatalogMenuUnder(const std::shared_ptr<Canvas::NodeEntity> &node,
+                                              const QRectF &control) {
+    if (!node)
+        return;
+    const auto bounds = node->getBounds();
+    const auto screen = m_camera.worldToScreen(bounds.x + float(control.left()), bounds.y + float(control.bottom()) + 2,
+                                               float(width()), float(height()));
+    showPromptCatalogMenu(node, QPoint(qRound(screen.x), qRound(screen.y)));
+}
+
 void CanvasWidget::showPromptCatalogMenu(const std::shared_ptr<Canvas::NodeEntity> &node,
                                          const QPoint &screenPos) {
     if (!node)

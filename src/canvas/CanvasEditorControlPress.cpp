@@ -73,7 +73,7 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
                     update();
                 });
         } else if (control == 50) {
-            showPromptCatalogMenu(hitNode, event->pos());
+            showPromptCatalogMenuUnder(hitNode, Canvas::ImageEditorLayout(*hitNode).promptLibrary());
             return true;
         } else if (control == 51) {
             PromptLibraryPanel panel(Services::PromptLibrary::instance(), this);

@@ -249,7 +249,8 @@ public:
         if (y + height() > area.bottom() - 8) {
             y = anchor.y() - height() - 8;
         }
-        move(qBound(area.left() + 8, anchor.x() - width() / 2, area.right() - width() - 7),
+        // The anchor is the menu's top-left corner (left-aligned under its button).
+        move(qBound(area.left() + 8, anchor.x(), area.right() - width() - 7),
              qBound(area.top() + 8, y, area.bottom() - height() - 7));
         QPainterPath shape;
         shape.addRoundedRect(QRectF(rect()), 10, 10);

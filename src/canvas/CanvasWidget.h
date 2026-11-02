@@ -149,6 +149,8 @@ class CanvasWidget : public QWidget {
     void openPromptLibrary(std::shared_ptr<Canvas::NodeEntity> node);
     void showLibraryDropdownMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
     void showPromptCatalogMenu(const std::shared_ptr<Canvas::NodeEntity> &node, const QPoint &screenPos);
+    // Opens the catalog under a node control (node-local rect), left edges aligned.
+    void showPromptCatalogMenuUnder(const std::shared_ptr<Canvas::NodeEntity> &node, const QRectF &control);
     void exportEditorImages(std::shared_ptr<Canvas::NodeEntity> node, bool all);
     void exportEditorImagesZip(std::shared_ptr<Canvas::NodeEntity> node, bool all);
     void sendEditorInputsToNote(const std::shared_ptr<Canvas::NodeEntity> &node);
