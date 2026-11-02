@@ -25,13 +25,13 @@ struct NodeHeaderLayout {
     int columns() const { return std::clamp(int((width-20+4)/actionPitch()),1,10); }
     // Narrowing a header with host buttons wraps in two steps: first the actions (copy, paste...)
     // move to a second row while the host group stays on top beside Sever Connections, then the
-    // host group moves to a row of its own under the actions.
+    // host group takes the second row and pushes the actions down to the third.
     bool hostOnTop() const { return hostControls && !singleRow() && width>=6*actionPitch()+180+windowGroupWidth(); }
-    float actionsRowY() const { return secondRowY(); }
-    float hostRowY() const { return actionsRowY()+std::ceil(7.f/columns())*rowPitch(); }
+    float hostRowY() const { return secondRowY(); }
+    float actionsRowY() const { return secondRowY()+(hostControls&&!hostOnTop()?rowPitch():0.f); }
     float height() const {
         if(singleRow())return size()+22;
-        return hostRowY()+(hostControls&&!hostOnTop()?rowPitch():0.f)+8;
+        return actionsRowY()+std::ceil(7.f/columns())*rowPitch()+8;
     }
     // Visual order of the dock panel buttons: move left, left half, maximize, right half, move right.
     static constexpr std::array<int,5> dockOrder{0,2,4,3,1};

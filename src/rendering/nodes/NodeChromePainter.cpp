@@ -99,7 +99,7 @@ void paintHeader(const NodePaintContext& context) {
     }
     else {
         p.setPen(QPen(UI::Theme::color(42,59,79),0.7));p.drawLine(QPointF(10,layout.secondRowY()-3),QPointF(nw-10,layout.secondRowY()-3));
-        if(layout.hostControls && !layout.hostOnTop())p.drawLine(QPointF(10,layout.hostRowY()-3),QPointF(nw-10,layout.hostRowY()-3));
+        if(layout.hostControls && !layout.hostOnTop())p.drawLine(QPointF(10,layout.actionsRowY()-3),QPointF(nw-10,layout.actionsRowY()-3));
         // The action-group divider precedes Sever Connections on the top row.
         const auto sever=layout.button(2);
         p.setPen(QPen(UI::Theme::color(53,75,97),0.8));p.drawLine(QPointF(sever.left()-4,14),QPointF(sever.left()-4,buttonBottom-4));
