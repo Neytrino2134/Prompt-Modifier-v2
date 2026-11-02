@@ -62,6 +62,7 @@ private:
 
     QPushButton* m_collapseBtn{nullptr};
     QPushButton* m_pinBtn{nullptr};
+    std::function<void()> m_refreshPin;
     QWidget* m_contentWidget{nullptr};
     QVariantAnimation* m_slideAnim{nullptr};
     void setContentExpanded(bool show);

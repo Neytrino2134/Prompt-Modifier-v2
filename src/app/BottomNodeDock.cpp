@@ -424,14 +424,17 @@ void BottomNodeDock::setupUi(QWidget* parent) {
 
     // Modern style: pin keeps the palette open while auto-hide is on.
     m_pinBtn = new QPushButton(m_topPillWidget);
-    m_pinBtn->setCheckable(true);
-    m_pinBtn->setIcon(VectorIcons::get(IconType::PushPin, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
+    // Pinned state tints only the icon (theme accent), never the button background.
     m_pinBtn->setIconSize(QSize(11, 11));
-    m_pinBtn->setToolTip("Pin Panel\nKeep the panel open while auto-hide is on");
     m_pinBtn->setCursor(Qt::PointingHandCursor);
-    connect(m_pinBtn, &QPushButton::toggled, this, [this](bool on) {
-        m_pinned = on;
-        m_pinBtn->setToolTip(on ? "Unpin Panel\nLet the panel hide again" : "Pin Panel\nKeep the panel open while auto-hide is on");
+    const auto refreshPin = [this] {
+        m_pinBtn->setIcon(VectorIcons::get(IconType::PushPin, 12, m_pinned ? "#38bdf8" : "#94a3b8", "#ffffff", m_pinned ? "#38bdf8" : "#f1f5f9"));
+        m_pinBtn->setToolTip(m_pinned ? "Unpin Panel\nLet the panel hide again" : "Pin Panel\nKeep the panel open while auto-hide is on");
+    };
+    refreshPin();
+    connect(m_pinBtn, &QPushButton::clicked, this, [this, refreshPin] {
+        m_pinned = !m_pinned;
+        refreshPin();
     });
     m_pinBtn->setVisible(false);
     topLayout->addWidget(m_pinBtn);

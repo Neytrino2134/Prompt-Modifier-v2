@@ -64,6 +64,7 @@ private:
     int m_topLimitY{16};
     QFrame* m_handlePill{nullptr};
     QPushButton* m_pinBtn{nullptr};
+    std::function<void()> m_refreshPin;
 };
 
 } // namespace UI

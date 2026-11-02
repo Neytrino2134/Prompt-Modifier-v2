@@ -119,15 +119,19 @@ void ViewControlsBar::setupUi() {
 
     // Modern style only: keeps the panel open while auto-hide is on.
     m_pinBtn = new QPushButton(this);
-    m_pinBtn->setCheckable(true);
+    // Pinned state tints only the icon (theme accent), never the button background.
     m_pinBtn->setFixedSize(28, 28);
     m_pinBtn->setCursor(Qt::PointingHandCursor);
-    m_pinBtn->setIcon(VectorIcons::get(IconType::PushPin, 15, "#cbd5e1", "#ffffff", "#38bdf8"));
     m_pinBtn->setIconSize(QSize(14, 14));
-    m_pinBtn->setToolTip("Pin Panel\nKeep the panel open while auto-hide is on");
-    connect(m_pinBtn, &QPushButton::toggled, this, [this](bool on) {
-        setPinned(on);
+    m_refreshPin = [this] {
+        const bool on = pinned();
+        m_pinBtn->setIcon(VectorIcons::get(IconType::PushPin, 15, on ? "#38bdf8" : "#cbd5e1", "#ffffff", on ? "#38bdf8" : "#f1f5f9"));
         m_pinBtn->setToolTip(on ? "Unpin Panel\nLet the panel hide again" : "Pin Panel\nKeep the panel open while auto-hide is on");
+    };
+    m_refreshPin();
+    connect(m_pinBtn, &QPushButton::clicked, this, [this] {
+        setPinned(!pinned());
+        m_refreshPin();
     });
     m_pinBtn->setVisible(false);
 
@@ -458,7 +462,8 @@ void ViewControlsBar::applyToolbarStyle(bool flushLeft, bool flushBottom) {
     setTongueAtBottom(true);
     m_pinBtn->setVisible(modern);
     if (!modern) {
-        m_pinBtn->setChecked(false);
+        setPinned(false);
+        m_refreshPin();
         stopAutoHide();
     } else {
         startAutoHide(Qt::LeftEdge, 0);
