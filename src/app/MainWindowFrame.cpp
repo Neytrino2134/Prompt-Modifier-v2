@@ -407,7 +407,10 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
             }
         }
     }
-    if (!isMaximized() && !isFullScreen()) {
+    // A drag in progress (canvas pan, node move) passing the window edge must not switch cursors.
+    const bool dragging = (event->type() == QEvent::MouseMove || event->type() == QEvent::HoverMove) &&
+                          QApplication::mouseButtons() != Qt::NoButton;
+    if (!isMaximized() && !isFullScreen() && !dragging) {
         if (event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonPress ||
             event->type() == QEvent::HoverMove) {
             QPoint globalPos = QCursor::pos();
@@ -559,29 +562,9 @@ void MainWindow::keyPressEvent(QKeyEvent *event) {
 void MainWindow::updateBorderHover(bool hovered) {
     if (m_isBorderHovered == hovered)
         return;
+    // Only the state is tracked: the container sheet is identical either way, and re-setting it
+    // repolished the whole window each time the cursor crossed the resize edge (visible stall).
     m_isBorderHovered = hovered;
-    if (isMaximized() || isFullScreen()) {
-        if (m_centralContainer) {
-            m_centralContainer->setStyleSheet(
-                "#centralContainer { background-color: #0b0f17; border: none; border-radius: 0px; }");
-        }
-        return;
-    }
-    if (!m_centralContainer)
-        return;
-    if (hovered) {
-        m_centralContainer->setStyleSheet("#centralContainer {"
-                                          "  background-color: #0b0f17;"
-                                          "  border: none;"
-                                          "  border-radius: 0px;"
-                                          "}");
-    } else {
-        m_centralContainer->setStyleSheet("#centralContainer {"
-                                          "  background-color: #0b0f17;"
-                                          "  border: none;"
-                                          "  border-radius: 0px;"
-                                          "}");
-    }
 }
 
 bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr *result) {
