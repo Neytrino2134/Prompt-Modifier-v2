@@ -5,6 +5,12 @@
 namespace UI {
 
 bool CanvasWidget::handleControlKeys(QKeyEvent *event, int key, const Canvas::Point2D &cursorWorld) {
+    // Alt + A clears the selection.
+    if (key == Qt::Key_A && event->modifiers() == Qt::AltModifier) {
+        m_scene.clearSelection();
+        update();
+        return true;
+    }
     // D duplicates the selected node (with several selected D aligns them, see handleSelectionKeys).
     if (key == Qt::Key_D && event->modifiers() == Qt::NoModifier && !isPhysicalModifierDown(VK_CONTROL) &&
         m_scene.getSelectedCount() >= 1) {

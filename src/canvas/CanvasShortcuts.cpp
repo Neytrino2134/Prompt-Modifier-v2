@@ -217,7 +217,14 @@ void CanvasWidget::registerShortcuts() {
         keyPressEvent(&event);
         setProperty("shortcutBypass", false);
     });
-    registry.add("canvas.analyzer", "Холст", "Prompt Analyzer Node", {QKeySequence("A")}, this, [this] {
+    registry.add("canvas.deselect", "Холст", "Deselect All Nodes", {QKeySequence("Alt+A")}, this, [this] {
+        setProperty("shortcutBypass", true);
+        QKeyEvent event(QEvent::KeyPress, QKeySequence("Alt+A")[0].key(),
+                        QKeySequence("Alt+A")[0].keyboardModifiers());
+        keyPressEvent(&event);
+        setProperty("shortcutBypass", false);
+    });
+    registry.add("canvas.analyzer", "Холст", "Select All Nodes", {QKeySequence("A")}, this, [this] {
         setProperty("shortcutBypass", true);
         QKeyEvent event(QEvent::KeyPress, QKeySequence("A")[0].key(),
                         QKeySequence("A")[0].keyboardModifiers());

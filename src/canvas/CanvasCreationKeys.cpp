@@ -115,8 +115,9 @@ bool CanvasWidget::handleCreationKeys(QKeyEvent *event, int key, const Canvas::P
             spawnNode(Canvas::NodeKind::ImageOutput, cursorWorld);
             return true;
         }
-        if (key == Qt::Key_A) {
-            spawnNode(Canvas::NodeKind::PromptAnalyzer, cursorWorld);
+        if (key == Qt::Key_A) { // A selects every node (Prompt Analyzer keeps its dock button / search)
+            m_scene.selectAll();
+            update();
             return true;
         }
         if (key == Qt::Key_M) {
