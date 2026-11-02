@@ -51,6 +51,7 @@ Point2D NodeEntity::minimumSize() const {
     case NodeKind::ImageInput: return {640.f, 960.f};
     case NodeKind::DataReader: return {360.f, 420.f};
     case NodeKind::IconConverter: return {640.f, 540.f};
+    case NodeKind::Note: return {640.f, 780.f};
     default: return {220.f, getHeaderHeight() + 70.f};
     }
 }

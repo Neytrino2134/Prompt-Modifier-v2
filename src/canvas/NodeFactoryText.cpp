@@ -97,7 +97,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createDataProtectionNode(EntityId id, f
 
 std::shared_ptr<NodeEntity> NodeFactory::createNoteNode(EntityId id, float x, float y,
                                                         const std::string &noteText) {
-    auto node = std::make_shared<NodeEntity>(id, NodeKind::Note, "Note", Rect{x, y, 340.0f, 360.0f},
+    auto node = std::make_shared<NodeEntity>(id, NodeKind::Note, "Note", Rect{x, y, 640.0f, 780.0f},
                                              NodeEntity::getDefaultHeaderColor(NodeKind::Note));
     node->addInputPort("in_prompt_data", "Sequence Prompts", PortDataType::Text);
     node->addOutputPort("out_note", "Note Text", PortDataType::Text);

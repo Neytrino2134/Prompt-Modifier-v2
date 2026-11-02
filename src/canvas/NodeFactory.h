@@ -41,7 +41,7 @@ public:
     static std::shared_ptr<NodeEntity> createThreeDGeneratorNode(EntityId id, float x, float y);
     static std::shared_ptr<NodeEntity> createDataReaderNode(EntityId id, float x, float y);
     static std::shared_ptr<NodeEntity> createDataProtectionNode(EntityId id, float x, float y);
-    static std::shared_ptr<NodeEntity> createNoteNode(EntityId id, float x, float y, const std::string& noteText = "Write your prompt notes here...");
+    static std::shared_ptr<NodeEntity> createNoteNode(EntityId id, float x, float y, const std::string& noteText = "");
     static std::shared_ptr<NodeEntity> createRerouteDotNode(EntityId id, float x, float y, PortDataType dataType = PortDataType::Text);
     static std::shared_ptr<NodeEntity> createPromptSanitizerNode(EntityId id, float x, float y);
     static std::shared_ptr<NodeEntity> createComfyWorkflowNode(EntityId id, float x, float y);
