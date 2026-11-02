@@ -89,12 +89,14 @@ void paintHeader(const NodePaintContext& context) {
     }
     const float buttonBottom=10+layout.size();
     p.setPen(QPen(UI::Theme::color(53,75,97),0.8));p.drawLine(QPointF(layout.title().left()-10,12),QPointF(layout.title().left()-10,buttonBottom-2));
-    if(layout.singleRow()) {
+    if(layout.actionsOnTop()) {
         for(int id:{5,2,0}) {
             const auto r=layout.button(id);p.drawLine(QPointF(r.left()-4,14),QPointF(r.left()-4,buttonBottom-4));
         }
-        if(layout.hostControls) { // divider before the host group
+        if(layout.hostControls && layout.singleRow()) { // divider before the host group
             const auto r=layout.windowButton(0);p.drawLine(QPointF(r.left()-5,14),QPointF(r.left()-5,buttonBottom-4));
+        } else if(layout.hostControls) { // host group on its own second row
+            p.setPen(QPen(UI::Theme::color(42,59,79),0.7));p.drawLine(QPointF(10,layout.secondRowY()-3),QPointF(nw-10,layout.secondRowY()-3));
         }
     }
     else {
