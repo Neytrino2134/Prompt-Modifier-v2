@@ -607,7 +607,7 @@ Rendering::HostedNodeFrame CanvasWidget::buildHostedFrame() {
             QPainter p(&image);
             p.setRenderHint(QPainter::Antialiasing);
             p.setBrush(QColor(accent.red(), accent.green(), accent.blue(), 38));
-            p.setPen(QPen(QColor(accent.red(), accent.green(), accent.blue(), 210), 2));
+            p.setPen(Qt::NoPen);
             p.drawRoundedRect(QRectF(1, 1, target.width - 2, target.height - 2), 14, 14);
             return image;
         });
@@ -645,7 +645,7 @@ Rendering::HostedNodeFrame CanvasWidget::buildHostedFrame() {
                                       : UI::Theme::color(255, 255, 255, 15));
                 else
                     p.setBrush(fill);
-                p.setPen(active ? QPen(accent, 1.5) : Qt::NoPen);
+                p.setPen(Qt::NoPen);
                 p.drawRoundedRect(button, 7, 7);
                 const float icon = std::min(r.width, r.height) * (slot == DockSlot::Full ? .5f : .44f);
                 const QRectF frameRect(button.center().x() - icon * .5, button.center().y() - icon * .5, icon, icon);
