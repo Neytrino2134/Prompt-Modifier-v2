@@ -67,7 +67,7 @@ void paintHeader(const NodePaintContext& context) {
         // Dock panel: move left/right, left/right half and maximize, as in the React dock header.
         const auto r=layout.windowButton(index);
         const bool hovered=node.getHoveredHeaderButton()==Canvas::NodeHeaderLayout::windowButtonId+index;
-        const int command=node.isInWindow()?index:Canvas::NodeHeaderLayout::dockOrder[index];
+        const int command=node.hostCommand(index);
         const bool full=!node.isInWindow() && command==4 && node.dockSlot()==Canvas::DockSlot::Full;
         control(p,r,-1,hovered,full);
         // Same ink as the drawn header icons, so the theme's icon colours apply.

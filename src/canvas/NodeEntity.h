@@ -80,7 +80,14 @@ class NodeEntity : public CanvasEntity {
     DockSlot dockSlot() const { return m_dockSlot; }
     bool isInWindow() const { return m_inWindow; }
     // Extra header buttons: window size/halves in a mini-app window, positioning in a dock panel.
-    int headerHostControls() const { return m_inWindow ? 3 : m_dockSlot != DockSlot::None ? 5 : 0; }
+    // A plain canvas node gets the dock-to-left/right-half pair.
+    int headerHostControls() const {
+        return m_inWindow ? 3 : m_dockSlot != DockSlot::None ? 5 : m_kind == NodeKind::RerouteDot ? 0 : 2;
+    }
+    // Command behind host button `index`: window 0..2, dock panel NodeHeaderLayout::dockOrder, canvas 2/3 (halves).
+    int hostCommand(int index) const {
+        return m_inWindow ? index : m_dockSlot != DockSlot::None ? NodeHeaderLayout::dockOrder[index] : index + 2;
+    }
     // Canvas position and size the node returns to; its x/y is also the ghost's position.
     const Rect &restoreBounds() const { return m_restoreBounds; }
     void setGhostPosition(float x, float y) { m_restoreBounds.x = x; m_restoreBounds.y = y; }

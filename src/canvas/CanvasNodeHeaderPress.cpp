@@ -87,8 +87,10 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
             const int command = hostButton - Canvas::NodeHeaderLayout::windowButtonId;
             if (hitNode->isInWindow())
                 hostWindowCommand(hitNode, command);
+            else if (!hitNode->isHosted())
+                dockNode(hitNode, hitNode->hostCommand(command) == 2 ? Canvas::DockSlot::Left : Canvas::DockSlot::Right);
             else
-                dockPanelCommand(hitNode, Canvas::NodeHeaderLayout::dockOrder[command]);
+                dockPanelCommand(hitNode, hitNode->hostCommand(command));
             return true;
         }
         // Copies of a docked/detached node go next to its canvas place, not its hosting slot.
