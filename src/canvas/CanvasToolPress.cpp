@@ -95,6 +95,15 @@ bool CanvasWidget::beginToolGesture(QMouseEvent *event, const Canvas::Point2D &w
 
     // Selection Tool: Always box marquee select
     if (m_currentTool == CanvasTool::Selection) {
+        // A click on a node header adds it to the selection, or removes it when already selected.
+        if (auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(worldPos.x, worldPos.y));
+            node && worldPos.y - node->getBounds().y <= node->getHeaderHeight()) {
+            m_scene.toggleSelect(node->getId());
+            if (node->isSelected())
+                m_scene.bringToFront(node->getId());
+            update();
+            return true;
+        }
         if (!(event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier))) {
             m_scene.clearSelection();
         }

@@ -82,6 +82,15 @@ class CanvasWidget : public QWidget {
     // Wraps the selected canvas entities in a new group (undoable).
     void groupSelectedNodes();
     void ungroup(uint64_t groupId);
+    void renameGroup(uint64_t groupId);
+    void copyGroup(uint64_t groupId);
+    void duplicateGroup(uint64_t groupId);
+    void saveGroupToCatalog(uint64_t groupId);
+    void saveGroupToDisk(uint64_t groupId);
+    // Adds a group payload (copy / catalog / disk JSON) as a new group, centred on `center` or
+    // 50px below-right of where it was copied from. Undoable as one step.
+    bool insertGroupPayload(const QByteArray &payload, std::optional<Canvas::Point2D> center = std::nullopt);
+    static bool isGroupPayload(const QByteArray &payload);
     void importImageFiles(const QStringList &filePaths, const Canvas::Point2D &centerWorldPos);
     void showImageDropMenu(const QStringList& files,const Canvas::Point2D& position);
     void createDroppedImageNodes(const QStringList& files,const Canvas::Point2D& position,Canvas::NodeKind kind);
@@ -575,10 +584,13 @@ class CanvasWidget : public QWidget {
     std::unique_ptr<Commands::ICommand> takeGroupGestureCommand(bool moved);
     void resetGroupGesture();
     void addGroupVisuals(Rendering::HostedNodeFrame &frame);
+    QByteArray groupPayload(const Canvas::NodeGroup &group) const;
+    void groupHeaderButton(uint64_t groupId, int button);
     int m_selectionPanelHover{-1};
     uint64_t m_groupDragId{0};
     uint64_t m_groupDropTargetId{0};
-    uint64_t m_groupCloseHoverId{0};
+    uint64_t m_groupHoverId{0}; // group whose header button m_groupHoverButton is hovered
+    int m_groupHoverButton{-1};
     std::optional<std::vector<Canvas::NodeGroup>> m_groupsBeforeGesture; // Ctrl+Alt pull-out in progress
 
     bool m_d3dInitialized{false};

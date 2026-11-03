@@ -13,6 +13,7 @@
 #include <QHash>
 namespace Services {
 PromptLibrary& PromptLibrary::instance(){static PromptLibrary lib(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/prompt-library.json");return lib;}
+PromptLibrary& PromptLibrary::workflowGroups(){static PromptLibrary lib(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/catalog-groups.json",nullptr,false);return lib;}
 PromptLibrary::PromptLibrary(QString path,QObject* parent,bool seedDefaults):QObject(parent),m_path(std::move(path)) {
     QFile f(m_path);if(f.exists()) {
         m_damaged=true;

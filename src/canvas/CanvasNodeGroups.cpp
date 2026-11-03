@@ -2,7 +2,10 @@
 #include "app/Localization.h"
 #include "app/ShortcutRegistry.h"
 #include "app/ThemePalette.h"
+#include "services/PromptLibrary.h"
 #include <QFontMetricsF>
+#include <QRegularExpression>
+#include <QStandardPaths>
 #include <unordered_set>
 
 namespace UI {
@@ -16,6 +19,8 @@ constexpr Canvas::NodeAlignMode kAlignModes[6] = {
 // Tooltip title and shortcut command of each toolbar button (undo, redo, align ×6).
 const char *const kButtonTitles[8] = {"Undo", "Redo", "Align Left", "Align Center Horizontal", "Align Right",
                                       "Align Top", "Align Center Vertical", "Align Bottom"};
+const char *const kGroupButtonTitles[Canvas::NodeGroupLayout::buttonCount] = {
+    "Rename Group", "Copy", "Duplicate group with content", "Save to Catalog", "Save to Disk", "Ungroup"};
 const char *const kButtonCommands[8] = {"canvas.undo", "canvas.redo", "canvas.align.left", "canvas.align.horizontal",
                                         "canvas.align.right", "canvas.align.top", "canvas.align.vertical",
                                         "canvas.align.bottom"};
@@ -113,6 +118,86 @@ void paintHistoryIcon(QPainter &p, bool redo, QRectF box) {
     p.restore();
 }
 
+// Group header icons, traced from the Electron GroupView SVGs (24×24 viewBox, drawn at 16px).
+void paintGroupButtonIcon(QPainter &p, Canvas::NodeGroupLayout::Button button, QRectF box) {
+    using Button = Canvas::NodeGroupLayout::Button;
+    p.save();
+    p.translate(box.center() - QPointF(8, 8));
+    p.scale(16. / 24., 16. / 24.);
+    auto pen = p.pen();
+    pen.setWidthF(2.2);
+    p.setPen(pen);
+    QPainterPath path;
+    switch (button) {
+    case Button::Rename:
+        path.moveTo(16.7, 3.7);
+        path.lineTo(20.3, 7.3);
+        path.lineTo(6.5, 21);
+        path.lineTo(3, 21);
+        path.lineTo(3, 17.5);
+        path.closeSubpath();
+        path.moveTo(15.2, 5.2);
+        path.lineTo(18.8, 8.8);
+        break;
+    case Button::Copy:
+        path.moveTo(8, 16);
+        path.lineTo(6, 16);
+        path.quadTo(4, 16, 4, 14);
+        path.lineTo(4, 6);
+        path.quadTo(4, 4, 6, 4);
+        path.lineTo(14, 4);
+        path.quadTo(16, 4, 16, 6);
+        path.lineTo(16, 8);
+        path.addRoundedRect(QRectF(8, 8, 12, 12), 2, 2);
+        break;
+    case Button::Duplicate:
+        path.addRoundedRect(QRectF(5, 5, 14, 14), 2, 2);
+        path.moveTo(12, 9);
+        path.lineTo(12, 15);
+        path.moveTo(9, 12);
+        path.lineTo(15, 12);
+        break;
+    case Button::SaveToCatalog:
+        path.moveTo(8, 7);
+        path.lineTo(5, 7);
+        path.quadTo(3, 7, 3, 9);
+        path.lineTo(3, 18);
+        path.quadTo(3, 20, 5, 20);
+        path.lineTo(19, 20);
+        path.quadTo(21, 20, 21, 18);
+        path.lineTo(21, 9);
+        path.quadTo(21, 7, 19, 7);
+        path.lineTo(16, 7);
+        path.moveTo(15, 3);
+        path.lineTo(12, 6);
+        path.lineTo(9, 3);
+        path.moveTo(12, 6);
+        path.lineTo(12, 3);
+        break;
+    case Button::SaveToDisk:
+        path.moveTo(4, 16);
+        path.lineTo(4, 17);
+        path.quadTo(4, 20, 7, 20);
+        path.lineTo(17, 20);
+        path.quadTo(20, 20, 20, 17);
+        path.lineTo(20, 16);
+        path.moveTo(16, 12);
+        path.lineTo(12, 16);
+        path.lineTo(8, 12);
+        path.moveTo(12, 16);
+        path.lineTo(12, 4);
+        break;
+    default:
+        path.moveTo(6, 6);
+        path.lineTo(18, 18);
+        path.moveTo(18, 6);
+        path.lineTo(6, 18);
+        break;
+    }
+    p.drawPath(path);
+    p.restore();
+}
+
 void paintGroupIcon(QPainter &p, QRectF box, QColor color) {
     p.save();
     p.translate(box.center() - QPointF(8, 8));
@@ -157,7 +242,8 @@ void CanvasWidget::ungroup(uint64_t groupId) {
         return;
     m_commandHistory.executeCommand(
         std::make_unique<Commands::SetGroupsCommand>(&m_scene, std::move(before), std::move(after), "Ungroup"));
-    m_groupCloseHoverId = 0;
+    m_groupHoverId = 0;
+    m_groupHoverButton = -1;
     emit statusMessageChanged("Ungrouped nodes");
     update();
 }
@@ -245,9 +331,18 @@ bool CanvasWidget::selectionPanelPress(QMouseEvent *event) {
 bool CanvasWidget::groupPointerHover(QMouseEvent *event, const Canvas::Point2D &worldPos) {
     const int hover = selectionPanelHit(event->position());
     const auto *header = hover < 0 ? groupHeaderAt(worldPos) : nullptr;
-    const uint64_t closeHover = header && Groups::closeButton(*m_scene.groupFrame(*header)).contains(worldPos.x, worldPos.y)
-                                    ? header->id
-                                    : 0;
+    const int button = header ? Groups::buttonAt(*m_scene.groupFrame(*header), worldPos.x, worldPos.y) : -1;
+    const uint64_t buttonGroup = button >= 0 ? header->id : 0;
+    if (buttonGroup != m_groupHoverId || button != m_groupHoverButton) {
+        if (hover < 0)
+            StyledTooltip::hideTooltip();
+        if (button >= 0)
+            StyledTooltip::showTooltip(I18n::text(kGroupButtonTitles[button]), event->globalPosition().toPoint(),
+                                       TooltipPlacement::AboveCursor);
+        m_groupHoverId = buttonGroup;
+        m_groupHoverButton = button;
+        requestFrame();
+    }
     if (hover != m_selectionPanelHover) {
         StyledTooltip::hideTooltip();
         if (hover == 0)
@@ -261,11 +356,7 @@ bool CanvasWidget::groupPointerHover(QMouseEvent *event, const Canvas::Point2D &
         m_selectionPanelHover = hover;
         requestFrame();
     }
-    if (closeHover != m_groupCloseHoverId) {
-        m_groupCloseHoverId = closeHover;
-        requestFrame();
-    }
-    if (hover >= 0 || closeHover) {
+    if (hover >= 0 || buttonGroup) {
         setCursor(hover == 9 ? Qt::ArrowCursor : Qt::PointingHandCursor);
         event->accept();
         return true;
@@ -296,8 +387,9 @@ bool CanvasWidget::groupHeaderPress(QMouseEvent *event, const Canvas::Point2D &w
     const auto *group = groupHeaderAt(worldPos);
     if (!group)
         return false;
-    if (Groups::closeButton(*m_scene.groupFrame(*group)).contains(worldPos.x, worldPos.y)) {
-        ungroup(group->id);
+    if (const int button = Groups::buttonAt(*m_scene.groupFrame(*group), worldPos.x, worldPos.y); button >= 0) {
+        StyledTooltip::hideTooltip();
+        groupHeaderButton(group->id, button);
         event->accept();
         return true;
     }
@@ -319,23 +411,179 @@ bool CanvasWidget::groupHeaderDoubleClick(const Canvas::Point2D &worldPos) {
     const auto *group = groupHeaderAt(worldPos);
     if (!group)
         return false;
-    if (Groups::closeButton(*m_scene.groupFrame(*group)).contains(worldPos.x, worldPos.y))
+    // A fast second click on a header button is another click on it.
+    if (const int button = Groups::buttonAt(*m_scene.groupFrame(*group), worldPos.x, worldPos.y); button >= 0) {
+        if (button != int(Groups::Button::Ungroup))
+            groupHeaderButton(group->id, button);
         return true;
-    const auto id = group->id;
+    }
+    renameGroup(group->id);
+    return true;
+}
+
+void CanvasWidget::groupHeaderButton(uint64_t groupId, int button) {
+    switch (Groups::Button(button)) {
+    case Groups::Button::Rename: renameGroup(groupId); break;
+    case Groups::Button::Copy: copyGroup(groupId); break;
+    case Groups::Button::Duplicate: duplicateGroup(groupId); break;
+    case Groups::Button::SaveToCatalog: saveGroupToCatalog(groupId); break;
+    case Groups::Button::SaveToDisk: saveGroupToDisk(groupId); break;
+    case Groups::Button::Ungroup: ungroup(groupId); break;
+    default: break;
+    }
+}
+
+void CanvasWidget::renameGroup(uint64_t groupId) {
+    const auto it = std::find_if(m_scene.groups().begin(), m_scene.groups().end(),
+                                 [&](const auto &g) { return g.id == groupId; });
+    if (it == m_scene.groups().end())
+        return;
     bool ok = false;
     const auto title = QInputDialog::getText(this, I18n::text("Rename Group"), I18n::text("Group name:"),
-                                             QLineEdit::Normal, QString::fromStdString(group->title), &ok);
+                                             QLineEdit::Normal, QString::fromStdString(it->title), &ok);
     if (!ok || title.trimmed().isEmpty())
-        return true;
+        return;
     auto before = m_scene.groups(), after = before;
     for (auto &g : after)
-        if (g.id == id)
+        if (g.id == groupId)
             g.title = title.trimmed().toStdString();
     if (after != before)
         m_commandHistory.executeCommand(
             std::make_unique<Commands::SetGroupsCommand>(&m_scene, std::move(before), std::move(after), "Rename Group"));
     update();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Group payloads: canvas JSON of the members and their internal wires plus a "group" object.
+// The clipboard, the Workflow Groups catalog and .pmgroup.json files all use it.
+
+namespace {
+const Canvas::NodeGroup *findGroup(const Canvas::CanvasScene &scene, uint64_t id) {
+    for (const auto &group : scene.groups())
+        if (group.id == id)
+            return &group;
+    return nullptr;
+}
+} // namespace
+
+bool CanvasWidget::isGroupPayload(const QByteArray &payload) {
+    const auto root = QJsonDocument::fromJson(payload).object();
+    return root["group"].isObject() && root["entities"].isArray() && !root["entities"].toArray().isEmpty();
+}
+
+QByteArray CanvasWidget::groupPayload(const Canvas::NodeGroup &group) const {
+    std::unordered_set<Canvas::EntityId> ids;
+    for (auto id : group.members)
+        if (auto entity = m_scene.getEntity(id); entity && isOnCanvas(*entity))
+            ids.insert(id);
+    if (ids.empty())
+        return {};
+    auto root = QJsonDocument::fromJson(Serialization::SceneSerializer::serializeToByteArray(m_scene, {})).object();
+    QJsonArray entities, connections;
+    for (const auto &value : root["entities"].toArray())
+        if (ids.contains(static_cast<Canvas::EntityId>(value.toObject()["id"].toInteger())))
+            entities.append(value);
+    for (const auto &value : root["connections"].toArray()) {
+        const auto c = value.toObject();
+        if (ids.contains(static_cast<Canvas::EntityId>(c["fromNodeId"].toInteger())) &&
+            ids.contains(static_cast<Canvas::EntityId>(c["toNodeId"].toInteger())))
+            connections.append(value);
+    }
+    root["entities"] = entities;
+    root["connections"] = connections;
+    root.remove("camera");
+    root.remove("groups");
+    root["group"] = QJsonObject{{"title", QString::fromStdString(group.title)}};
+    return QJsonDocument(root).toJson(QJsonDocument::Compact);
+}
+
+bool CanvasWidget::insertGroupPayload(const QByteArray &payload, std::optional<Canvas::Point2D> center) {
+    if (!isGroupPayload(payload))
+        return false;
+    const auto root = QJsonDocument::fromJson(payload).object();
+    float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
+    for (const auto &value : root["entities"].toArray()) {
+        const auto e = value.toObject();
+        const float x = float(e["x"].toDouble()), y = float(e["y"].toDouble());
+        minX = std::min(minX, x);
+        minY = std::min(minY, y);
+        maxX = std::max(maxX, x + float(e["width"].toDouble()));
+        maxY = std::max(maxY, y + float(e["height"].toDouble()));
+    }
+    float dx = 50.f, dy = 50.f;
+    if (center) {
+        dx = center->x - (minX + maxX) * .5f;
+        dy = center->y - (minY + maxY) * .5f;
+    }
+    finishInNodeTextEdit();
+    auto created = Serialization::SceneSerializer::pasteFromByteArray(payload, m_scene, dx, dy);
+    if (created.empty())
+        return false;
+    Canvas::NodeGroup group;
+    group.id = m_scene.generateGroupId();
+    group.title = root["group"].toObject()["title"].toString(I18n::text("Group %1").arg(group.id)).toStdString();
+    for (const auto &entity : created)
+        group.members.push_back(entity->getId());
+    auto before = m_scene.groups(), after = before;
+    after.push_back(std::move(group));
+    auto command = std::make_unique<Commands::CompositeCommand>("Insert Group");
+    command->add(std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(created)));
+    command->add(std::make_unique<Commands::SetGroupsCommand>(&m_scene, std::move(before), std::move(after), "Insert Group"));
+    m_commandHistory.executeCommand(std::move(command));
+    m_scene.clearSelection();
+    update();
     return true;
+}
+
+void CanvasWidget::copyGroup(uint64_t groupId) {
+    const auto *group = findGroup(m_scene, groupId);
+    const auto payload = group ? groupPayload(*group) : QByteArray{};
+    if (payload.isEmpty())
+        return;
+    QApplication::clipboard()->setText(QString::fromUtf8(payload));
+    emit statusMessageChanged("Copied group to clipboard");
+}
+
+void CanvasWidget::duplicateGroup(uint64_t groupId) {
+    const auto *group = findGroup(m_scene, groupId);
+    if (group && insertGroupPayload(groupPayload(*group)))
+        emit statusMessageChanged("Duplicated group");
+}
+
+void CanvasWidget::saveGroupToCatalog(uint64_t groupId) {
+    const auto *group = findGroup(m_scene, groupId);
+    const auto payload = group ? groupPayload(*group) : QByteArray{};
+    if (payload.isEmpty())
+        return;
+    const auto nodes = QJsonDocument::fromJson(payload).object()["entities"].toArray().size();
+    auto &catalog = Services::PromptLibrary::workflowGroups();
+    const auto id = catalog.add(QString::fromStdString(group->title), QString::fromUtf8(payload), {}, false,
+                                QJsonObject{{"workflowGroup", true},
+                                            {"icon", "🧩"},
+                                            {"description", I18n::text("Workflow group · %1 nodes").arg(nodes)}});
+    emit statusMessageChanged(id.isEmpty() ? catalog.error() : QString("Saved group to the Workflow Groups catalog"));
+}
+
+void CanvasWidget::saveGroupToDisk(uint64_t groupId) {
+    const auto *group = findGroup(m_scene, groupId);
+    const auto payload = group ? groupPayload(*group) : QByteArray{};
+    if (payload.isEmpty())
+        return;
+    auto name = QString::fromStdString(group->title).trimmed();
+    name.replace(QRegularExpression(R"([\\/:*?"<>|])"), "_");
+    const auto path = QFileDialog::getSaveFileName(
+        this, I18n::text("Save Group"),
+        QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/" + name + ".pmgroup.json",
+        I18n::text("Prompt Modifier Group (*.pmgroup.json);;JSON (*.json)"));
+    if (path.isEmpty())
+        return;
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly) ||
+        file.write(QJsonDocument::fromJson(payload).toJson(QJsonDocument::Indented)) < 0) {
+        emit statusMessageChanged("Could not save group: " + file.errorString());
+        return;
+    }
+    emit statusMessageChanged("Saved group to " + QFileInfo(path).fileName());
 }
 
 bool CanvasWidget::groupDetachPress(QMouseEvent *event, const Canvas::Point2D &worldPos) {
@@ -435,8 +683,10 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
         frame.groupFrames.push_back({*rect, group.id == m_groupDropTargetId || group.id == m_groupDragId});
         const auto header = Groups::header(*rect);
         const auto title = QString::fromStdString(group.title);
-        const Canvas::Rect titleRect{header.x + 12.f, header.y, std::clamp(header.width - 56.f, 24.f, 480.f),
-                                     header.height};
+        const auto strip = Groups::buttonStrip(*rect);
+        const bool showButtons = strip.x > header.x + 60.f;
+        const float titleRoom = (showButtons ? strip.x : header.right()) - header.x - 20.f;
+        const Canvas::Rect titleRect{header.x + 12.f, header.y, std::clamp(titleRoom, 24.f, 480.f), header.height};
         const auto titleKey = "node_tex_group_title_" + std::to_string(qHash(title)) + "_" +
                               std::to_string(int(titleRect.width)) + "_" + std::to_string(scale) + "_" + theme;
         ensureTexture(textures, titleKey, [&] {
@@ -451,29 +701,31 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
             return image;
         });
         frame.groupLabels.push_back({titleRect, titleKey, 1.f});
-        if (header.width < 80.f)
+        if (!showButtons)
             continue;
-        const auto close = Groups::closeButton(*rect);
-        const bool hovered = group.id == m_groupCloseHoverId;
-        const auto closeKey = "node_tex_group_close_" + std::to_string(hovered) + "_" + std::to_string(scale) + "_" + theme;
-        ensureTexture(textures, closeKey, [&] {
-            auto image = canvasImage({close.width, close.height}, scale);
+        const int hovered = group.id == m_groupHoverId ? m_groupHoverButton : -1;
+        const auto stripKey = "node_tex_group_actions_" + std::to_string(hovered) + "_" + std::to_string(scale) + "_" + theme;
+        ensureTexture(textures, stripKey, [&] {
+            auto image = canvasImage({strip.width, strip.height}, scale);
             QPainter p(&image);
             p.setRenderHint(QPainter::Antialiasing);
             p.scale(scale, scale);
-            if (hovered) {
-                p.setPen(Qt::NoPen);
-                p.setBrush(UI::Theme::button(QColor(55, 65, 81)));
-                p.drawRoundedRect(QRectF(1, 1, close.width - 2, close.height - 2), 6, 6);
+            for (int i = 0; i < Groups::buttonCount; ++i) {
+                const auto b = Groups::button(*rect, i);
+                const QRectF box(b.x - strip.x, 0, b.width, b.height);
+                if (i == hovered) {
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(UI::Theme::button(QColor(55, 65, 81)));
+                    p.drawRoundedRect(box.adjusted(1, 1, -1, -1), 6, 6);
+                }
+                p.setPen(QPen(i == hovered ? QColor(Qt::white) : UI::Theme::icon(UI::Theme::color(209, 213, 219)),
+                              1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                p.setBrush(Qt::NoBrush);
+                paintGroupButtonIcon(p, Groups::Button(i), box);
             }
-            p.setPen(QPen(UI::Theme::color(hovered ? 255 : 209, hovered ? 255 : 213, hovered ? 255 : 219), 2,
-                          Qt::SolidLine, Qt::RoundCap));
-            const QPointF c(close.width * .5, close.height * .5);
-            p.drawLine(c + QPointF(-5, -5), c + QPointF(5, 5));
-            p.drawLine(c + QPointF(5, -5), c + QPointF(-5, 5));
             return image;
         });
-        frame.groupLabels.push_back({close, closeKey, 1.f});
+        frame.groupLabels.push_back({strip, stripKey, 1.f});
     }
 
     const auto panel = selectionPanel();

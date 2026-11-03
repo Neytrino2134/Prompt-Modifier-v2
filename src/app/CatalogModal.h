@@ -29,6 +29,7 @@ struct CatalogEntry {
     Canvas::NodeKind defaultKind;
     QString icon;
     QString filePath;
+    bool workflowGroup{false}; // promptSnippet holds a canvas group payload (CanvasWidget::insertGroupPayload)
 };
 
 class CatalogModal : public QDialog {

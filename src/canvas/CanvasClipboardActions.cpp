@@ -135,6 +135,11 @@ void CanvasWidget::pasteFromClipboard(const std::optional<Canvas::Point2D> &targ
     if(selection.size()==1 && pasteIntoImageEditor(std::dynamic_pointer_cast<Canvas::NodeEntity>(selection.front())))return;
     // 1. Check if clipboard has serialized node graph JSON
     QString text = QApplication::clipboard()->text().trimmed();
+    // A copied group comes back as a group (frame and wires included).
+    if (text.startsWith("{") && isGroupPayload(text.toUtf8()) && insertGroupPayload(text.toUtf8(), targetPos)) {
+        emit statusMessageChanged("Pasted group from clipboard");
+        return;
+    }
     if (text.startsWith("{") && text.contains("\"entities\"")) {
         auto created =
             Serialization::SceneSerializer::pasteFromByteArray(text.toUtf8(), m_scene, 40.0f, 40.0f);

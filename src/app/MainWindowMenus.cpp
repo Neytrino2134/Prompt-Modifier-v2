@@ -227,6 +227,11 @@ void MainWindow::createMenus() {
                         float h = static_cast<float>(m_canvasWidget->height());
                         Canvas::Point2D centerWorld =
                             m_canvasWidget->getCamera().screenToWorld(w * 0.5f, h * 0.5f, w, h);
+                        if (entry.workflowGroup) {
+                            if (m_canvasWidget->insertGroupPayload(entry.promptSnippet.toUtf8(), centerWorld))
+                                m_appHeader->showToast(QString("Added group %1").arg(entry.title), "success");
+                            return;
+                        }
                         auto node = Canvas::NodeFactory::createNode(
                             entry.defaultKind, m_canvasWidget->getScene().generateId(), centerWorld.x,
                             centerWorld.y, entry.title.toStdString());

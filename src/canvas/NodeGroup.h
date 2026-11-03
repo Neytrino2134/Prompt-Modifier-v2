@@ -21,9 +21,25 @@ constexpr float padding = 30.f, topPadding = 70.f, headerHeight = 40.f, headerIn
 inline Rect header(const Rect &frame) {
     return {frame.x + headerInset, frame.y + headerInset, frame.width - headerInset * 2.f, headerHeight};
 }
-inline Rect closeButton(const Rect &frame) {
+// Header buttons, left to right, as in the Electron GroupView.
+enum class Button { Rename, Copy, Duplicate, SaveToCatalog, SaveToDisk, Ungroup, Count };
+constexpr int buttonCount = int(Button::Count);
+constexpr float buttonSize = 30.f, buttonGap = 2.f;
+inline Rect button(const Rect &frame, int index) {
     const auto h = header(frame);
-    return {h.right() - 34.f, h.y + 5.f, 30.f, 30.f};
+    const float right = h.right() - 4.f - (buttonCount - 1 - index) * (buttonSize + buttonGap);
+    return {right - buttonSize, h.y + 5.f, buttonSize, buttonSize};
+}
+inline Rect buttonStrip(const Rect &frame) {
+    const auto first = button(frame, 0), last = button(frame, buttonCount - 1);
+    return {first.x, first.y, last.right() - first.x, first.height};
+}
+// Header button under a point, or -1.
+inline int buttonAt(const Rect &frame, float x, float y) {
+    for (int i = 0; i < buttonCount; ++i)
+        if (button(frame, i).contains(x, y))
+            return i;
+    return -1;
 }
 } // namespace NodeGroupLayout
 

@@ -9,6 +9,8 @@ class PromptLibrary : public QObject {
     Q_OBJECT
 public:
     static PromptLibrary& instance();
+    // The catalog's "Workflow Groups" page; canvas groups are saved here.
+    static PromptLibrary& workflowGroups();
     explicit PromptLibrary(QString storagePath,QObject* parent=nullptr,bool seedDefaults=true);
     const QVector<PromptLibraryItem>& items() const {return m_items;}
     QString add(QString name,QString content,QString parent={},bool folder=false,QJsonObject details={});

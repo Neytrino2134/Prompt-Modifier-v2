@@ -11,6 +11,8 @@
 #include <QPainter>
 #include <QRegion>
 #include <QResizeEvent>
+#include <QJsonArray>
+#include <QJsonDocument>
 
 namespace UI {
 namespace {
@@ -92,7 +94,7 @@ void CatalogModal::setupUi() {
     const QStringList titles={"Prompt Library","Workflow Groups","Character Studio","Sequences & Anim"};
     const QVector<Canvas::NodeKind> kinds={Canvas::NodeKind::TextInput,Canvas::NodeKind::ImageEditor,Canvas::NodeKind::CharacterCard,Canvas::NodeKind::ImageSequenceGenerator};
     for(int index=0;index<categories.size();++index) {
-        auto* library=index==0?&Services::PromptLibrary::instance():new Services::PromptLibrary(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/catalog-"+categories[index]+".json",this,false);
+        auto* library=index==0?&Services::PromptLibrary::instance():index==1?&Services::PromptLibrary::workflowGroups():new Services::PromptLibrary(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/catalog-"+categories[index]+".json",this,false);
         m_libraries.append(library);
         auto* page=new CatalogExplorerPage(*library,titles[index],QJsonObject{{"nodeKind",int(kinds[index])}},this);page->setObjectName("catalogPage_"+categories[index]);m_pages.append(page);
         page->selected=[this,category=categories[index]](const Services::PromptLibraryItem& item){m_hasSelection=false;m_addBtn->setEnabled(false);m_openFile->setEnabled(false);if(item.folder){m_previewTitle->setText(item.name);m_previewDesc->setText("Папка каталога — откройте двойным щелчком");m_previewSnippet->clear();return;}selectEntry(entryFor(item,category));};
@@ -221,10 +223,17 @@ CatalogEntry CatalogModal::entryFor(const Services::PromptLibraryItem& item,cons
     if(item.details.contains("nodeKind"))entry.defaultKind=static_cast<Canvas::NodeKind>(item.details["nodeKind"].toInt());
     entry.filePath=item.details["filePath"].toString();
     if(!entry.filePath.isEmpty())entry.defaultKind=QImageReader(entry.filePath).canRead()?Canvas::NodeKind::ImageInput:Canvas::NodeKind::Note;
+    entry.workflowGroup=item.details["workflowGroup"].toBool();
     return entry;
 }
 void CatalogModal::selectEntry(const CatalogEntry& entry) {
     m_selectedEntry=entry;m_hasSelection=true;m_previewTitle->setText(entry.title);m_previewDesc->setText(entry.description);m_previewSnippet->setPlainText(entry.filePath.isEmpty()?entry.promptSnippet:entry.filePath);m_addBtn->setEnabled(true);m_openFile->setEnabled(!entry.filePath.isEmpty());
+    if(entry.workflowGroup) { // the payload is canvas JSON: list its nodes instead
+        const auto root=QJsonDocument::fromJson(entry.promptSnippet.toUtf8()).object();
+        QStringList lines;for(const auto& value:root["entities"].toArray())lines<<"• "+value.toObject()["title"].toString();
+        lines<<""<<QString("%1 connections").arg(root["connections"].toArray().size());
+        m_previewSnippet->setPlainText(lines.join('\n'));
+    }
 }
 void CatalogModal::onSearchTextChanged(const QString& query) {
     m_hasSelection=false;if(m_addBtn)m_addBtn->setEnabled(false);if(m_openFile)m_openFile->setEnabled(false);
