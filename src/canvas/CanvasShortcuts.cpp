@@ -21,7 +21,7 @@ void CanvasWidget::registerShortcuts() {
                      setProperty("shortcutBypass", false);
                  });
     registry.add("canvas.search", "Холст", "Quick Search / Add Node",
-                 {QKeySequence("Tab"), QKeySequence("Shift+F")}, this, [this] {
+                 {QKeySequence("Tab"), QKeySequence("Ctrl+F")}, this, [this] {
                      setProperty("shortcutBypass", true);
                      QKeyEvent event(QEvent::KeyPress, QKeySequence("Tab")[0].key(),
                                      QKeySequence("Tab")[0].keyboardModifiers());
@@ -35,11 +35,11 @@ void CanvasWidget::registerShortcuts() {
         keyPressEvent(&event);
         setProperty("shortcutBypass", false);
     });
-    registry.add("canvas.fullscreen", "Холст", "Fullscreen", {QKeySequence("Ctrl+F"), QKeySequence("F11")},
+    registry.add("canvas.fullscreen", "Холст", "Fullscreen", {QKeySequence("Shift+F"), QKeySequence("F11")},
                  this, [this] {
                      setProperty("shortcutBypass", true);
-                     QKeyEvent event(QEvent::KeyPress, QKeySequence("Ctrl+F")[0].key(),
-                                     QKeySequence("Ctrl+F")[0].keyboardModifiers());
+                     QKeyEvent event(QEvent::KeyPress, QKeySequence("Shift+F")[0].key(),
+                                     QKeySequence("Shift+F")[0].keyboardModifiers());
                      keyPressEvent(&event);
                      setProperty("shortcutBypass", false);
                  });

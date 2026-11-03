@@ -24,6 +24,18 @@ bool CanvasWidget::handleCreationKeys(QKeyEvent *event, int key, const Canvas::P
                                                         : "Wire Style: Spaghetti (Shift+E)");
             return true;
         }
+        if (key == Qt::Key_F) {
+            auto *mw = qobject_cast<App::MainWindow *>(window());
+            if (mw) {
+                mw->toggleFullScreenMode();
+            } else if (window()) {
+                if (window()->isFullScreen())
+                    window()->showNormal();
+                else
+                    window()->showFullScreen();
+            }
+            return true;
+        }
         if (key == Qt::Key_I) {
             spawnNode(Canvas::NodeKind::ImageEditor, cursorWorld);
             return true;

@@ -560,7 +560,7 @@ void MainWindow::keyPressEvent(QKeyEvent *event) {
         event->accept();
         return;
     }
-    if ((event->modifiers() & Qt::ControlModifier && event->key() == Qt::Key_F) ||
+    if ((event->modifiers() == Qt::ShiftModifier && event->key() == Qt::Key_F) ||
         event->key() == Qt::Key_F11) {
         toggleFullScreenMode();
         event->accept();

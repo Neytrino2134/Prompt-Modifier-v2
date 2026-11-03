@@ -68,19 +68,6 @@ bool CanvasWidget::handleControlKeys(QKeyEvent *event, int key, const Canvas::Po
 
     // 7. Ctrl + Key Standard Commands
     if (event->modifiers() & Qt::ControlModifier || isPhysicalModifierDown(VK_CONTROL)) {
-        if (key == Qt::Key_F) {
-            auto *mw = qobject_cast<App::MainWindow *>(window());
-            if (mw) {
-                mw->toggleFullScreenMode();
-            } else if (window()) {
-                if (window()->isFullScreen()) {
-                    window()->showNormal();
-                } else {
-                    window()->showFullScreen();
-                }
-            }
-            return true;
-        }
         if (key == Qt::Key_Z) {
             finishNodeGeometryGesture();
             finishConnectionGesture();
