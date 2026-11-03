@@ -492,10 +492,7 @@ void CanvasWidget::captureGlassSurfaces() {
         if (!region.effect || !region.effect->widget || !region.effect->widget->isVisible()) continue;
         auto* surface=region.effect->widget.data();
         const auto* pixels=static_cast<const uchar*>(mapped.pData)+region.row*mapped.RowPitch;
-        // The swap chain ignores alpha (DXGI_ALPHA_MODE_IGNORE): read the pixels as opaque, as they
-        // are shown. As ARGB they blended over stale backing-store pixels, so a panel landing where
-        // another one was drawn showed its remains for a few frames.
-        const QImage image(pixels,region.source.width(),region.source.height(),int(mapped.RowPitch),QImage::Format_RGB32);
+        const QImage image(pixels,region.source.width(),region.source.height(),int(mapped.RowPitch),QImage::Format_ARGB32);
         if (region.offset.isNull() && region.source.size()==surface->size()) region.effect->setBackdrop(image.copy());
         else {
             QImage crop(surface->size(),QImage::Format_ARGB32_Premultiplied);
