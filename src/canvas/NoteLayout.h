@@ -35,6 +35,8 @@ struct NoteLayout {
     QRectF field()const{const float top=hidden?y:y+86;return {10,top,width-20,std::max(40.f,height-top-12)};}
     QRectF gallery()const{return {12,y+72,width-24,std::max(1.f,height-y-84)};}
     QRectF action(int id)const {if(id==15||id==16)return {width-212+(id-15)*32,y+36,28,28};if(id==11)return {width-42,y+36,30,28};if(id==12)return {width-78,y+36,30,28};if(id==13)return {width-148,y+36,28,28};return {width-114,y+36,28,28};}
+    // Empty references: one big drop area instead of a lone add card.
+    QRectF emptyZone()const{return {12,top,width-24,std::max(40.f,height-top-12)};}
     QRectF card(int i)const {int n=i-offset;return {12+(n%columns)*(cardW+8),top+(n/columns)*(cardH+8),cardW,cardH};}
     QRectF image(int i)const{return card(i).adjusted(5,30,-5,-54);}
     QRectF caption(int i)const {auto r=card(i);return {r.x()+5,r.bottom()-49,r.width()-10,44};}
@@ -47,6 +49,7 @@ struct NoteLayout {
         if(!hidden){if(tab(0).contains(p))return 0;if(tab(1).contains(p))return 1;}
         if(!reference){if(library().contains(p))return 2;for(int i=0;i<8;++i)if(format(i).contains(p))return 3+i;return -1;}
         if(!hidden)for(int id=11;id<=16;++id)if(action(id).contains(p))return id;
+        if(count==0)return emptyZone().contains(p)?12:-1;
         for(int i=offset;i<=count&&i<offset+capacity();++i) {
             if(!card(i).contains(p))continue;if(i==count)return 12;
             if(remove(i).contains(p))return 1000+i*10+1;

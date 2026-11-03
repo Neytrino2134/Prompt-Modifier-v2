@@ -84,9 +84,19 @@ void paintNote(const NodePaintContext& context) {
         button(l.action(15),15,UI::IconType::Minus);button(l.action(16),16,UI::IconType::Plus);
         button(l.action(11),11,UI::IconType::ArchiveBox);button(l.action(12),12,UI::IconType::Plus);
         button(l.action(13),13,UI::IconType::ChevronLeft);button(l.action(14),14,UI::IconType::ChevronRight);}
-        for(int i=l.offset;i<=l.count&&i<l.offset+l.capacity();++i) {
+        const bool dropHot=hovered==12||node.getProperty("image_drop_hover","0")=="1";
+        if(l.count==0) {
+            const auto r=l.emptyZone();
+            p.setPen(QPen(dropHot?UI::Theme::color(56,189,248):UI::Theme::color(46,65,86),dropHot?1.5:1,dropHot?Qt::SolidLine:Qt::DashLine));
+            p.setBrush(dropHot?UI::Theme::color(22,40,58):UI::Theme::color(18,29,43));p.drawRoundedRect(r,8,8);
+            auto svg=UI::VectorIcons::getSvgTemplate(UI::IconType::Image);svg.replace("COLOR",(dropHot?UI::Theme::color(56,189,248):UI::Theme::color(120,150,175)).name());
+            QSvgRenderer renderer(svg.toUtf8());renderer.render(&p,QRectF(r.center().x()-14,r.center().y()-34,28,28));
+            p.setFont(makeNodeFont(9,QFont::DemiBold));p.setPen(dropHot?UI::Theme::color(190,230,250):UI::Theme::color(120,140,160));
+            p.drawText(QRectF(r.x(),r.center().y()+2,r.width(),24),Qt::AlignHCenter|Qt::AlignTop,UI::I18n::text("Drop images or click to add"));
+        }
+        for(int i=l.offset;i<=l.count&&i<l.offset+l.capacity()&&l.count>0;++i) {
             const auto r=l.card(i);
-            if(i==l.count){const bool hot=hovered==12;p.setPen(QPen(hot?UI::Theme::color(56,189,248):UI::Theme::color(61,87,111),hot?1.5:1,Qt::DashLine));p.setBrush(hot?UI::Theme::color(22,40,58):UI::Theme::color(18,29,43));p.drawRoundedRect(r,6,6);icon(r,UI::IconType::Plus,hot?UI::Theme::color(56,189,248):UI::Theme::color(120,184,210));continue;}
+            if(i==l.count){const bool hot=dropHot;p.setPen(QPen(hot?UI::Theme::color(56,189,248):UI::Theme::color(61,87,111),hot?1.5:1,Qt::DashLine));p.setBrush(hot?UI::Theme::color(22,40,58):UI::Theme::color(18,29,43));p.drawRoundedRect(r,6,6);icon(r,UI::IconType::Plus,hot?UI::Theme::color(56,189,248):UI::Theme::color(120,184,210));continue;}
             const auto& item=state.references[i];
             p.setPen(QPen(UI::Theme::color(46,65,86),1));p.setBrush(UI::Theme::color(20,31,46));p.drawRoundedRect(r,6,6);
             button(l.remove(i),1000+i*10+1,UI::IconType::WinClose);

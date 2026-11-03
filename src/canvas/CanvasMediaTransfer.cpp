@@ -89,6 +89,11 @@ void CanvasWidget::updateImageDropHover(QPoint position,Qt::KeyboardModifiers mo
         }
         hovered->setProperty("image_drop_hover",inside?"1":"0");setProperty("imageSourceHoverNode",QVariant::fromValue<qulonglong>(hovered->getId()));update();
     }
+    if(hovered&&hovered->getKind()==Canvas::NodeKind::Note){
+        const bool refs=Core::Text::NoteNodeState::fromNode(*hovered).activeTab=="reference";
+        hovered->setProperty("image_drop_hover",refs?"1":"0");setProperty("imageSourceHoverNode",QVariant::fromValue<qulonglong>(hovered->getId()));
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(hovered->getId());update();
+    }
     if(mode==0||m_scene.hitTest(world.x,world.y)) {
         if(picker)picker->hide();StyledTooltip::hideCanvasTooltip();return;
     }
