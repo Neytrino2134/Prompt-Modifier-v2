@@ -1,6 +1,7 @@
 #include "CanvasWidgetSupport.h"
 #include "app/Localization.h"
 #include "app/ShortcutRegistry.h"
+#include "app/TextPromptDialog.h"
 #include "app/ThemePalette.h"
 #include "services/PromptLibrary.h"
 #include <QFontMetricsF>
@@ -336,23 +337,28 @@ bool CanvasWidget::groupPointerHover(QMouseEvent *event, const Canvas::Point2D &
     if (buttonGroup != m_groupHoverId || button != m_groupHoverButton) {
         if (hover < 0)
             StyledTooltip::hideTooltip();
-        if (button >= 0)
-            StyledTooltip::showTooltip(I18n::text(kGroupButtonTitles[button]), event->globalPosition().toPoint(),
-                                       TooltipPlacement::AboveCursor);
+        if (button >= 0) {
+            const auto b = Groups::button(*m_scene.groupFrame(*header), button);
+            const auto top = m_camera.worldToScreen(b.x + b.width * .5f, b.y, float(width()), float(height()));
+            StyledTooltip::showTooltip(I18n::text(kGroupButtonTitles[button]),
+                                       mapToGlobal(QPoint(qRound(top.x), qRound(top.y))), TooltipPlacement::Top);
+        }
         m_groupHoverId = buttonGroup;
         m_groupHoverButton = button;
         requestFrame();
     }
     if (hover != m_selectionPanelHover) {
         StyledTooltip::hideTooltip();
-        if (hover == 0)
-            StyledTooltip::showTooltip(I18n::text("Group selected nodes"), event->globalPosition().toPoint(),
-                                       TooltipPlacement::AboveCursor,
+        const auto panel = selectionPanel();
+        const auto anchor = [&](const Canvas::Rect &r) {
+            return mapToGlobal(QPoint(qRound(r.x + r.width * .5f), qRound(r.y)));
+        };
+        if (hover == 0 && panel)
+            StyledTooltip::showTooltip(I18n::text("Group selected nodes"), anchor(panel->create), TooltipPlacement::Top,
                                        ShortcutRegistry::instance().badge("canvas.align.group"));
-        else if (hover >= 1 && hover <= 8)
-            StyledTooltip::showTooltip(I18n::text(kButtonTitles[hover - 1]), event->globalPosition().toPoint(),
-                                       TooltipPlacement::AboveCursor,
-                                       ShortcutRegistry::instance().badge(kButtonCommands[hover - 1]));
+        else if (hover >= 1 && hover <= 8 && panel)
+            StyledTooltip::showTooltip(I18n::text(kButtonTitles[hover - 1]), anchor(panel->buttons[hover - 1]),
+                                       TooltipPlacement::Top, ShortcutRegistry::instance().badge(kButtonCommands[hover - 1]));
         m_selectionPanelHover = hover;
         requestFrame();
     }
@@ -438,10 +444,8 @@ void CanvasWidget::renameGroup(uint64_t groupId) {
                                  [&](const auto &g) { return g.id == groupId; });
     if (it == m_scene.groups().end())
         return;
-    bool ok = false;
-    const auto title = QInputDialog::getText(this, I18n::text("Rename Group"), I18n::text("Group name:"),
-                                             QLineEdit::Normal, QString::fromStdString(it->title), &ok);
-    if (!ok || title.trimmed().isEmpty())
+    QString title = QString::fromStdString(it->title);
+    if (!promptText(this, I18n::text("Rename Group"), I18n::text("Group name:"), title) || title.trimmed().isEmpty())
         return;
     auto before = m_scene.groups(), after = before;
     for (auto &g : after)
@@ -684,17 +688,20 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
         const auto header = Groups::header(*rect);
         const auto title = QString::fromStdString(group.title);
         const auto strip = Groups::buttonStrip(*rect);
-        const bool showButtons = strip.x > header.x + 60.f;
+        const float hs = Groups::headerScale();
+        const int hsKey = int(hs * 16.f);
+        const bool showButtons = !Groups::simpleMode() && strip.x > header.x + 60.f;
         const float titleRoom = (showButtons ? strip.x : header.right()) - header.x - 20.f;
         const Canvas::Rect titleRect{header.x + 12.f, header.y, std::clamp(titleRoom, 24.f, 480.f), header.height};
         const auto titleKey = "node_tex_group_title_" + std::to_string(qHash(title)) + "_" +
-                              std::to_string(int(titleRect.width)) + "_" + std::to_string(scale) + "_" + theme;
+                              std::to_string(int(titleRect.width)) + "_" + std::to_string(int(titleRect.height)) + "_" +
+                              std::to_string(hsKey) + "_" + std::to_string(scale) + "_" + theme;
         ensureTexture(textures, titleKey, [&] {
             auto image = canvasImage({titleRect.width, titleRect.height}, scale);
             QPainter p(&image);
             p.setRenderHint(QPainter::TextAntialiasing);
             p.scale(scale, scale);
-            p.setFont(uiFont(16.f, true));
+            p.setFont(uiFont(16.f * hs, true));
             p.setPen(UI::Theme::color(255, 255, 255));
             p.drawText(QRectF(0, 0, titleRect.width, titleRect.height), Qt::AlignLeft | Qt::AlignVCenter,
                        p.fontMetrics().elidedText(title, Qt::ElideRight, int(titleRect.width)));
@@ -704,7 +711,7 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
         if (!showButtons)
             continue;
         const int hovered = group.id == m_groupHoverId ? m_groupHoverButton : -1;
-        const auto stripKey = "node_tex_group_actions_" + std::to_string(hovered) + "_" + std::to_string(scale) + "_" + theme;
+        const auto stripKey = "node_tex_group_actions_" + std::to_string(hovered) + "_" + std::to_string(hsKey) + "_" + std::to_string(scale) + "_" + theme;
         ensureTexture(textures, stripKey, [&] {
             auto image = canvasImage({strip.width, strip.height}, scale);
             QPainter p(&image);
@@ -721,7 +728,12 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
                 p.setPen(QPen(i == hovered ? QColor(Qt::white) : UI::Theme::icon(UI::Theme::color(209, 213, 219)),
                               1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
                 p.setBrush(Qt::NoBrush);
+                p.save();
+                p.translate(box.center());
+                p.scale(hs, hs);
+                p.translate(-box.center());
                 paintGroupButtonIcon(p, Groups::Button(i), box);
+                p.restore();
             }
             return image;
         });
@@ -743,8 +755,8 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
         p.setRenderHint(QPainter::TextAntialiasing);
         p.scale(dpr, dpr);
         p.setPen(Qt::NoPen);
-        // Muted dark blue like the app buttons; the accent shows only on hover.
-        p.setBrush(hover == 0 ? accent : UI::Theme::button(QColor(20, 36, 56)));
+        // Muted dark blue like the app buttons; the active-tab blue on hover.
+        p.setBrush(UI::Theme::button(hover == 0 ? QColor(0, 125, 165) : QColor(20, 36, 56)));
         p.drawRoundedRect(QRectF(0, 0, r.width, r.height), 6, 6);
         const QColor createInk = hover == 0 ? QColor(Qt::white) : UI::Theme::icon(UI::Theme::color(190, 210, 232));
         paintGroupIcon(p, QRectF(16, (r.height - 16) * .5, 16, 16), createInk);

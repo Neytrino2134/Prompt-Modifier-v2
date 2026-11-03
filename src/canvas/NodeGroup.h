@@ -1,6 +1,8 @@
 #pragma once
 
 #include "CanvasEntity.h"
+#include "NodePresentation.h"
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -18,8 +20,12 @@ struct NodeGroup {
 namespace NodeGroupLayout {
 // Same margins as the Electron build's calculateGroupBounds.
 constexpr float padding = 30.f, topPadding = 70.f, headerHeight = 40.f, headerInset = 3.f, radius = 12.f;
+// Adaptive titles: the header grows when zoomed out (capped to fit the top padding); below 30 % the
+// group switches to a simple mode with only its title.
+inline float headerScale() { return std::min(1.6f, NodePresentation::titleScale()); }
+inline bool simpleMode() { return NodePresentation::simple(); }
 inline Rect header(const Rect &frame) {
-    return {frame.x + headerInset, frame.y + headerInset, frame.width - headerInset * 2.f, headerHeight};
+    return {frame.x + headerInset, frame.y + headerInset, frame.width - headerInset * 2.f, headerHeight * headerScale()};
 }
 // Header buttons, left to right, as in the Electron GroupView.
 enum class Button { Rename, Copy, Duplicate, SaveToCatalog, SaveToDisk, Ungroup, Count };
@@ -27,8 +33,9 @@ constexpr int buttonCount = int(Button::Count);
 constexpr float buttonSize = 30.f, buttonGap = 2.f;
 inline Rect button(const Rect &frame, int index) {
     const auto h = header(frame);
-    const float right = h.right() - 4.f - (buttonCount - 1 - index) * (buttonSize + buttonGap);
-    return {right - buttonSize, h.y + 5.f, buttonSize, buttonSize};
+    const float s = headerScale(), size = buttonSize * s, gap = buttonGap * s;
+    const float right = h.right() - 4.f * s - (buttonCount - 1 - index) * (size + gap);
+    return {right - size, h.y + 5.f * s, size, size};
 }
 inline Rect buttonStrip(const Rect &frame) {
     const auto first = button(frame, 0), last = button(frame, buttonCount - 1);
@@ -36,6 +43,8 @@ inline Rect buttonStrip(const Rect &frame) {
 }
 // Header button under a point, or -1.
 inline int buttonAt(const Rect &frame, float x, float y) {
+    if (simpleMode())
+        return -1;
     for (int i = 0; i < buttonCount; ++i)
         if (button(frame, i).contains(x, y))
             return i;

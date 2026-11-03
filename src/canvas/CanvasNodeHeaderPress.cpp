@@ -1,5 +1,6 @@
 #include "ImageOutputLayout.h"
 #include "CanvasWidgetSupport.h"
+#include "app/TextPromptDialog.h"
 
 namespace UI {
 
@@ -195,11 +196,9 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
                     return true;
                 }
                 case 8: { // Rename ✏
-                    bool ok = false;
-                    QString newTitle = QInputDialog::getText(
-                        this, "Rename Node", "Enter new title for node:", QLineEdit::Normal,
-                        QString::fromStdString(hitNode->getTitle()), &ok);
-                    if (ok && !newTitle.isEmpty()) {
+                    QString newTitle = QString::fromStdString(hitNode->getTitle());
+                    if (promptText(this, I18n::text("Rename Node"), I18n::text("Enter new title for node:"), newTitle) &&
+                        !newTitle.isEmpty()) {
                         hitNode->setTitle(newTitle.toStdString());
                         hitNode->markDirty();
                         m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
