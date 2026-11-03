@@ -635,19 +635,8 @@ Rendering::HostedNodeFrame CanvasWidget::buildHostedFrame() {
             for (const auto &[slot, r] : panel.buttons) {
                 const bool active = slot == hovered;
                 const QRectF button = QRectF(r.x, r.y, r.width, r.height).adjusted(1, 1, -1, -1);
-                QLinearGradient fill(button.topLeft(), button.bottomLeft());
-                if (active) {
-                    fill.setColorAt(0, QColor(accent.red(), accent.green(), accent.blue(), 110));
-                    fill.setColorAt(1, QColor(accent.red(), accent.green(), accent.blue(), 60));
-                } else {
-                    fill.setColorAt(0, UI::Theme::color(255, 255, 255, 22));
-                    fill.setColorAt(1, UI::Theme::color(255, 255, 255, 8));
-                }
-                if (UI::GlassAppearance::flatPanels) // flat style: one solid tone instead of the gradient
-                    p.setBrush(active ? QColor(accent.red(), accent.green(), accent.blue(), 85)
-                                      : UI::Theme::color(255, 255, 255, 15));
-                else
-                    p.setBrush(fill);
+                // Same dark blue as the app header buttons (#142438, hover #163e60).
+                p.setBrush(UI::Theme::button(active ? QColor(22, 62, 96) : QColor(20, 36, 56)));
                 p.setPen(Qt::NoPen);
                 p.drawRoundedRect(button, 7, 7);
                 const float icon = std::min(r.width, r.height) * (slot == DockSlot::Full ? .5f : .44f);
