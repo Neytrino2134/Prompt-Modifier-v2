@@ -24,6 +24,7 @@
 #include <QHeaderView>
 #include <QSlider>
 #include <QTimer>
+#include <QPointer>
 #include <QTabWidget>
 #include <QApplication>
 #include <QClipboard>
@@ -200,6 +201,18 @@ void ClipboardHub::setCompactMode(bool compact,bool persist) {
 void ClipboardHub::activateEntry(QTreeWidgetItem* item) {
     if(!item)return;const auto id=item->data(0,Qt::UserRole).toString();if(id.isEmpty())return;
     const bool copied=m_history->restore(id);m_status->setText(copied?"Запись скопирована в системный буфер":"Не удалось восстановить запись");
+    // Short in-window toast, visible in both the mini and the full window.
+    {
+        const bool image=item->data(0,Qt::UserRole+1).toString()=="image";
+        auto* toast=findChild<QLabel*>("clipboardToast");
+        if(!toast){toast=new QLabel(this);toast->setObjectName("clipboardToast");toast->setAlignment(Qt::AlignCenter);toast->setAttribute(Qt::WA_TransparentForMouseEvents);
+            toast->setStyleSheet("background:#0d2a44;color:#e2ecfa;border:1px solid #38bdf8;border-radius:10px;padding:8px 16px;font-size:13px;font-weight:600;");}
+        toast->setText(copied?(image?"Изображение скопировано в буфер обмена":"Текст скопирован в буфер обмена"):"Не удалось скопировать");
+        toast->adjustSize();toast->move((width()-toast->width())/2,height()-toast->height()-(m_compact?20:70));toast->show();toast->raise();
+        const auto serial=toast->property("serial").toInt()+1;toast->setProperty("serial",serial);
+        QPointer<QLabel> guard(toast);
+        QTimer::singleShot(1600,toast,[guard,serial]{if(guard&&guard->property("serial").toInt()==serial)guard->hide();});
+    }
     if(!copied)m_list->setToolTip("Не удалось восстановить запись из истории");
 }
 bool ClipboardHub::isAlwaysOnTop() const {return WindowPin::enabled(this);}
@@ -300,7 +313,7 @@ void ClipboardHub::refresh() {
     for(const auto& entry:ordered){const auto type=entry["type"].toString();const auto text=type=="text"?entry["text"].toString():QString("Изображение %1 × %2").arg(entry["width"].toInt()).arg(entry["height"].toInt())+(m_compact?QString():QString(" • %1").arg(entry["file"].toString()));if(!m_type->currentData().toString().isEmpty() && m_type->currentData()!=type)continue;if(!m_compact && !text.contains(m_search->text(),Qt::CaseInsensitive))continue;++total;if(shown>=m_limit)continue;++shown;
         const auto time=QDateTime::fromString(entry["timestamp"].toString(),Qt::ISODateWithMs).toLocalTime();const auto key=m_compact?QString():entry["pinned"].toBool()?QStringLiteral("Закреплённые"):m_group->currentIndex()==0?time.date().toString("dd.MM.yyyy"):m_group->currentIndex()==1?(type=="text"?"Текст":"Изображения"):QString();QTreeWidgetItem* item;
         if(key.isEmpty()){item=new QTreeWidgetItem(m_list);}else {if(!groups.contains(key)){groups[key]=new QTreeWidgetItem(m_list,{key});groups[key]->setFirstColumnSpanned(true);auto headingFont=groups[key]->font(0);headingFont.setBold(true);groups[key]->setFont(0,headingFont);groups[key]->setForeground(0,QColor("#b9d8f5"));groups[key]->setToolTip(0,key);groups[key]->setFlags(groups[key]->flags()&~Qt::ItemIsSelectable);groups[key]->setExpanded(true);}item=new QTreeWidgetItem(groups[key]);}
-        if(!first)first=item;const int contentColumn=m_compact?0:1;item->setText(contentColumn,text.left(180).replace('\n',' '));if(!m_compact)item->setText(0,time.toString("HH:mm:ss"));item->setData(0,Qt::UserRole,entry["id"].toString());item->setToolTip(contentColumn,type=="text"?text.left(2000):text);
+        if(!first)first=item;const int contentColumn=m_compact?0:1;item->setText(contentColumn,text.left(180).replace('\n',' '));if(!m_compact)item->setText(0,time.toString("HH:mm:ss"));item->setData(0,Qt::UserRole,entry["id"].toString());item->setData(0,Qt::UserRole+1,type);item->setToolTip(contentColumn,type=="text"?text.left(2000):text);
         // Thumbnails and the text glyph are decoded once and reused by later refreshes.
         const QSize box(m_compact?52:76,m_compact?40:60);const auto cacheKey=(type=="image"?entry["id"].toString():QStringLiteral("text"))+(m_compact?"|mini":"|full");
         auto cached=m_thumbs.constFind(cacheKey);
