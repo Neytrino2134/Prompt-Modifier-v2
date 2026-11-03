@@ -96,9 +96,14 @@ void ImageRenderer::renderGroupFrames(const HostedNodeFrame &hosted, float zoom)
     for (const auto &frame : hosted.groupFrames) {
         const DirectX::XMFLOAT4 edge =
             frame.active ? DirectX::XMFLOAT4(float(accent.redF()), float(accent.greenF()), float(accent.blueF()), 1.0f)
-                         : DirectX::XMFLOAT4(107.f / 255, 114.f / 255, 128.f / 255, 0.85f);
-        draw(frame.rect, {1.0f, 1.0f, 1.0f, 0.05f}, edge, border, Canvas::NodeGroupLayout::radius);
-        draw(Canvas::NodeGroupLayout::header(frame.rect), {55.f / 255, 65.f / 255, 81.f / 255, 0.5f}, {0, 0, 0, 0},
+                         : DirectX::XMFLOAT4(0.30f + 0.2f * float(accent.redF()), 0.42f + 0.2f * float(accent.greenF()),
+                                             0.56f + 0.2f * float(accent.blueF()), 0.8f);
+        // Dark blue frame tinted by the theme accent, matching the app panels.
+        const auto tint = [&](float navy, float a) { return navy * 0.8f + a * 0.2f; };
+        draw(frame.rect, {tint(0.10f, float(accent.redF())), tint(0.20f, float(accent.greenF())), tint(0.34f, float(accent.blueF())), 0.16f},
+             edge, border, Canvas::NodeGroupLayout::radius);
+        draw(Canvas::NodeGroupLayout::header(frame.rect),
+             {tint(0.09f, float(accent.redF())), tint(0.17f, float(accent.greenF())), tint(0.28f, float(accent.blueF())), 0.85f}, {0, 0, 0, 0},
              0.0f, Canvas::NodeGroupLayout::radius - Canvas::NodeGroupLayout::headerInset);
     }
     drawSprites(hosted.groupLabels);

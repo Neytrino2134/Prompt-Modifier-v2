@@ -715,7 +715,7 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
                 const QRectF box(b.x - strip.x, 0, b.width, b.height);
                 if (i == hovered) {
                     p.setPen(Qt::NoPen);
-                    p.setBrush(UI::Theme::button(QColor(55, 65, 81)));
+                    p.setBrush(UI::Theme::button(QColor(22, 62, 96)));
                     p.drawRoundedRect(box.adjusted(1, 1, -1, -1), 6, 6);
                 }
                 p.setPen(QPen(i == hovered ? QColor(Qt::white) : UI::Theme::icon(UI::Theme::color(209, 213, 219)),
@@ -743,11 +743,13 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
         p.setRenderHint(QPainter::TextAntialiasing);
         p.scale(dpr, dpr);
         p.setPen(Qt::NoPen);
-        p.setBrush(hover == 0 ? accent.lighter(115) : accent);
+        // Muted dark blue like the app buttons; the accent shows only on hover.
+        p.setBrush(hover == 0 ? accent : UI::Theme::button(QColor(20, 36, 56)));
         p.drawRoundedRect(QRectF(0, 0, r.width, r.height), 6, 6);
-        paintGroupIcon(p, QRectF(16, (r.height - 16) * .5, 16, 16), Qt::white);
+        const QColor createInk = hover == 0 ? QColor(Qt::white) : UI::Theme::icon(UI::Theme::color(190, 210, 232));
+        paintGroupIcon(p, QRectF(16, (r.height - 16) * .5, 16, 16), createInk);
         p.setFont(uiFont(13.f, true));
-        p.setPen(Qt::white);
+        p.setPen(createInk);
         p.drawText(QRectF(40, 0, r.width - 56, r.height), Qt::AlignLeft | Qt::AlignVCenter, createLabel(count));
         return image;
     });
@@ -769,18 +771,18 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
             const bool active = enabled && hover == i + 1;
             if (active) {
                 p.setPen(Qt::NoPen);
-                p.setBrush(i < 2 ? UI::Theme::button(QColor(55, 65, 81)) : accent);
+                p.setBrush(UI::Theme::button(QColor(22, 62, 96)));
                 p.drawRoundedRect(button, 5, 5);
             }
-            p.setPen(!enabled  ? UI::Theme::color(75, 85, 99)
+            p.setPen(!enabled  ? UI::Theme::color(62, 82, 106)
                      : active ? QColor(Qt::white)
-                              : UI::Theme::icon(UI::Theme::color(209, 213, 219)));
+                              : UI::Theme::icon(UI::Theme::color(176, 198, 224)));
             if (i < 2)
                 paintHistoryIcon(p, i == 1, button);
             else
                 paintAlignIcon(p, i - 2, button);
             if (i == 1 || i == 4) { // separators after redo and after the horizontal alignments
-                p.setPen(QPen(UI::Theme::color(75, 85, 99), 1));
+                p.setPen(QPen(UI::Theme::color(44, 64, 90), 1));
                 const float sx = float(button.right()) + kGap + kSeparator * .5f - 2.f;
                 p.drawLine(QPointF(sx, 8), QPointF(sx, r.height - 8));
             }
