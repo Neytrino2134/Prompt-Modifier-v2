@@ -529,6 +529,8 @@ void CanvasWidget::addMovingToolPanels(Rendering::HostedNodeFrame &hosted) {
             if (found != uploaded.end()) { m_textureManager->removeTexture(found->second.first); uploaded.erase(found); }
             continue;
         }
+        // Progress is read from the panel's clock here, so each presented frame shows its own moment.
+        if (panel->stepMotion()) requestFrame();
         const auto key = "tool_panel_motion_" + std::to_string(reinterpret_cast<quintptr>(panel));
         if (found == uploaded.end() || found->second.second != panel->motionSerial() || !m_textureManager->getTextureSRV(key)) {
             const auto image = panel->motionImage().convertToFormat(QImage::Format_RGBA8888);
@@ -538,7 +540,7 @@ void CanvasWidget::addMovingToolPanels(Rendering::HostedNodeFrame &hosted) {
         }
         const QRect r = panel->motionRect();
         const QPoint at = mapFromGlobal(panel->parentWidget()->mapToGlobal(r.topLeft()));
-        hosted.overlays.push_back({{float(at.x()), float(at.y()), float(r.width()), float(r.height())}, key, 1.f});
+        hosted.overlays.push_back({{float(at.x()), float(at.y()), float(r.width()), float(r.height())}, key, float(panel->motionOpacity())});
     }
 }
 
@@ -581,6 +583,10 @@ std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame(const R
         glass.blurRadius = 18.0f;
         if(effect->widget->property("testPanelGlass").toBool())
             glass=Rendering::testPanelGlass(glass.rect,effect->cornerRadius,float(m_glassAnimationTimer.elapsed()%600000)/1000.0f);
+        if(moving) {
+            if(moving->motionOpacity()<=0.01)continue;
+            glass.opacity=float(moving->motionOpacity());
+        }
         overlays.push_back(glass);
     }
     // Dock target panels share the tool panels' material, border and glass/flat setting.

@@ -282,23 +282,6 @@ void ViewControlsBar::setOrientation(Qt::Orientation orientation) {
 // snapshots of the controls (see ToolPanelSurface::beginMotion). Nothing is re-laid out per frame.
 void ViewControlsBar::setContentExpanded(bool show) {
     if (!m_contentWidget) return;
-    if (!m_slideAnim) {
-        m_slideAnim = new QVariantAnimation(this);
-        m_slideAnim->setDuration(200);
-        m_slideAnim->setEasingCurve(QEasingCurve::InOutCubic);
-        m_slideAnim->setStartValue(0.0);
-        m_slideAnim->setEndValue(1.0);
-        connect(m_slideAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
-            const double t = value.toDouble();
-            const QRect from = m_morphFrom, to = motionTargetRect();
-            const auto mix = [t](int a, int b) { return a + int(std::lround((b - a) * t)); };
-            setMotionFrame(QRect(QPoint(mix(from.left(), to.left()), mix(from.top(), to.top())),
-                                 QSize(mix(from.width(), to.width()), mix(from.height(), to.height()))), t);
-        });
-        connect(m_slideAnim, &QVariantAnimation::finished, this, [this]() { endMotion(); });
-    }
-    m_slideAnim->stop();
-    m_morphFrom = placedGeometry();
     beginMotion();
     setProperty("contentShown", show);
     m_contentWidget->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
@@ -307,7 +290,7 @@ void ViewControlsBar::setContentExpanded(bool show) {
     adjustSize();
     emit controlsBarToggled(); // the host places the parked bar at its new home
     captureMotionTarget();
-    m_slideAnim->start();
+    runMotion(motionTargetRect(), 1.0);
 }
 
 void ViewControlsBar::updateCollapseIcon() {

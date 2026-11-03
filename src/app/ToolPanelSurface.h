@@ -11,6 +11,8 @@
 #include <QLayout>
 #include <QTimer>
 #include <QVariantAnimation>
+#include <algorithm>
+#include <cmath>
 #include <functional>
 
 namespace UI {
@@ -84,55 +86,79 @@ public:
     }
     // Call after the panel rebuilt its layout margins.
     void resetEdgeBase() {m_baseSet=false;applyEdgeMargins();}
-    void setMotionHold(bool on) {m_motionHold=on;}
     void setTongueAtBottom(bool on) {m_tongueBottom=on;}
     void setPinned(bool pinned) {m_pinned=pinned;}
     bool pinned() const {return m_pinned;}
 
     // ---- GPU motion ----
-    // While a slide or collapse runs, the live widget is parked off the canvas and the canvas draws
-    // the panel's glass and a snapshot of its controls at motionRect() instead, the way the node
-    // docking panels are drawn. Nothing in Qt is moved, repainted or re-laid out per frame, so the
-    // panel and its buttons cannot flash.
+    // Hide/show/collapse work like the node docking panels: the live widget is parked off the
+    // canvas, and the canvas draws the panel's glass and a snapshot of its controls at
+    // motionRect() with motionOpacity(). Progress comes from a clock read in the canvas frame
+    // (stepMotion), so every presented frame shows the right state and nothing in Qt is moved,
+    // repainted or re-laid out while it runs.
+    static constexpr int kMotionMs=170;
+    static constexpr int kMotionShift=18; // a hiding panel drifts this far towards its edge while it fades
     bool inMotion() const {return m_motion;}
     QRect motionRect() const {return m_motionRect;} // parent coordinates
+    double motionOpacity() const {return m_motionOpacity;}
     quint64 motionSerial() const {return m_motionSerial;}
     // Where the panel is (or lands when the motion ends), in parent coordinates.
     QPoint placedPos() const {return m_motion?m_motionTarget:pos();}
     QRect placedGeometry() const {return m_motion?m_motionRect:geometry();}
     void place(QPoint position) {if(m_motion)m_motionTarget=position;else move(position);}
-    // Snapshots the controls as they are now (or the frame in flight) and parks the widget.
+    // Snapshots the controls (or the frame in flight) and parks the widget. The motion starts
+    // where the panel is now shown, unless setMotionStart() says otherwise.
     void beginMotion() {
-        const QRect from=m_motion?m_motionRect:geometry();
-        QImage image=m_motion?motionImage():snapshot();
-        m_from=image;m_to={};m_fromRect=from;m_mix=0.0;
         if(!m_motion) {
-            m_motion=true;m_motionTarget=pos();m_motionRect=from;
+            m_from=snapshot();m_fromRect=geometry();
+            m_motion=true;m_motionTarget=pos();m_motionRect=geometry();m_motionOpacity=1.0;
             move(-30000,-30000);
-            // Settle Qt's paint of the vacated area before the canvas presents the moving copy.
-            if(auto* parent=parentWidget())parent->repaint(from);
+        } else {
+            m_from=motionImage();m_fromRect=m_motionRect;
         }
-        m_motionRect=from;++m_motionSerial;renderMotionFrame();
+        m_to={};m_mix=0.0;
+        m_startRect=m_motionRect;m_startOpacity=m_motionOpacity;
+        m_endRect=m_motionRect;m_endOpacity=m_motionOpacity;
+        ++m_motionGeneration;++m_motionSerial;
     }
+    void setMotionStart(const QRect& rect,double opacity) {m_motionRect=m_startRect=rect;m_motionOpacity=m_startOpacity=opacity;}
     // A collapse/expand cross-fades into the controls' final layout (already applied, widget parked).
     void captureMotionTarget() {m_to=snapshot();m_toRect=QRect(m_motionTarget,size());}
     QRect motionTargetRect() const {return m_toRect;}
-    void setMotionFrame(const QRect& rect,double mix=0.0,bool present=true) {
+    // Runs from the start state to `rect`/`opacity` (ease-out); `done` runs once it has been shown.
+    void runMotion(const QRect& rect,double opacity,std::function<void()> done={}) {
         if(!m_motion)return;
-        if(rect==m_motionRect&&mix==m_mix)return;
-        if(mix!=m_mix||rect.size()!=m_motionRect.size())++m_motionSerial;
-        m_motionRect=rect;m_mix=mix;
-        if(present)renderMotionFrame();
+        m_endRect=rect;m_endOpacity=opacity;m_done=std::move(done);
+        m_motionClock.start();
+        if(auto* parent=parentWidget())parent->update(); // the canvas frame request
     }
-    // Presents a canvas frame now (panels that move together present once per step).
-    void presentMotion() {renderMotionFrame();}
+    // Called by the canvas for each frame; true while the motion still needs frames.
+    bool stepMotion() {
+        if(!m_motion||!m_motionClock.isValid())return false;
+        const double t=std::clamp(double(m_motionClock.elapsed())/kMotionMs,0.0,1.0);
+        const double e=1.0-(1.0-t)*(1.0-t)*(1.0-t);
+        const auto mix=[e](int a,int b){return a+int(std::lround((b-a)*e));};
+        const QRect rect(QPoint(mix(m_startRect.left(),m_endRect.left()),mix(m_startRect.top(),m_endRect.top())),
+                         QSize(mix(m_startRect.width(),m_endRect.width()),mix(m_startRect.height(),m_endRect.height())));
+        const double crossfade=m_to.isNull()?0.0:e;
+        if(crossfade!=m_mix||rect.size()!=m_motionRect.size())++m_motionSerial;
+        m_motionRect=rect;m_mix=crossfade;
+        m_motionOpacity=m_startOpacity+(m_endOpacity-m_startOpacity)*e;
+        if(t<1.0)return true;
+        m_motionClock.invalidate();
+        // Widgets change after this frame is presented, never inside it.
+        QTimer::singleShot(0,this,[this,generation=m_motionGeneration]{
+            if(generation!=m_motionGeneration||!m_motion)return;
+            auto done=std::move(m_done);
+            if(done)done();else endMotion();
+        });
+        return false;
+    }
     void endMotion() {
         if(!m_motion)return;
-        m_motion=false;m_from={};m_to={};
+        m_motion=false;m_from={};m_to={};m_done={};m_motionClock.invalidate();
+        ++m_motionGeneration;++m_motionSerial;
         move(m_motionTarget);
-        ++m_motionSerial;
-        // The live panel paints over a fresh canvas frame right away (its paint refreshes the backdrop).
-        if(isVisible())repaint();
     }
     // The controls of the frame in flight, at motionRect() size.
     QImage motionImage() const {
@@ -172,11 +198,6 @@ public:
         if(!m_ahTimer) {
             m_ahTimer=new QTimer(this);m_ahTimer->setInterval(60);
             QObject::connect(m_ahTimer,&QTimer::timeout,m_ahTimer,[this]{tickAutoHide();});
-            m_ahAnim=new QVariantAnimation(this);m_ahAnim->setDuration(220);m_ahAnim->setEasingCurve(QEasingCurve::InOutCubic);
-            QObject::connect(m_ahAnim,&QVariantAnimation::valueChanged,m_ahAnim,[this](const QVariant& value){
-                m_ahProgress=value.toDouble();placeAutoHide();updateTongue();
-            });
-            QObject::connect(m_ahAnim,&QVariantAnimation::finished,m_ahAnim,[this]{endMotion();updateTongue();});
         }
         if(!m_tongue&&parentWidget())m_tongue=new EdgeTongue(parentWidget());
         m_ahOn=true;if(!m_ahTimer->isActive())m_ahTimer->start();
@@ -184,29 +205,27 @@ public:
     void stopAutoHide() {
         m_ahOn=false;
         if(m_ahTimer)m_ahTimer->stop();
-        // Only a running slide owns the motion; a collapse cross-fade keeps its own.
-        if(m_ahAnim&&m_ahAnim->state()==QAbstractAnimation::Running) {m_ahAnim->stop();endMotion();}
+        // Only an auto-hide motion is ended here; a collapse cross-fade keeps its own.
+        if(m_ahMotion) {m_ahMotion=false;endMotion();}
+        m_ahGoal=0.0;
         if(m_ahProgress!=0.0) {m_ahProgress=0.0;if(m_homeSet)move(m_home);}
         updateTongue();
     }
     // Extra reasons to keep the panel open (a drag in progress, ...).
     void setAutoHideHold(std::function<bool()> hold) {m_ahHold=std::move(hold);}
-    QPoint autoHideShift() const {
-        if(!m_ahOn||m_ahProgress<=0.0)return {};
-        if(m_ahEdge==Qt::LeftEdge)return {-int((width()-edgeExt(Qt::LeftEdge)-m_ahPeek)*m_ahProgress),0};
-        if(m_ahEdge==Qt::BottomEdge)return {0,int((height()-edgeExt(Qt::BottomEdge)-m_ahPeek)*m_ahProgress)};
+    QPoint autoHideShift() const {return m_ahOn&&m_ahProgress>0.0?hiddenShift():QPoint();}
+protected:
+    // How far the hidden panel sits from its home: fully past the docked edge.
+    QPoint hiddenShift() const {
+        if(m_ahEdge==Qt::LeftEdge)return {-(width()-edgeExt(Qt::LeftEdge)-m_ahPeek),0};
+        if(m_ahEdge==Qt::BottomEdge)return {0,height()-edgeExt(Qt::BottomEdge)-m_ahPeek};
         return {};
     }
-protected:
-    void renderMotionFrame() {if(m_refresh&&!m_refreshing) {m_refreshing=true;m_refresh();m_refreshing=false;}}
+    QPoint edgeDrift() const {return m_ahEdge==Qt::BottomEdge?QPoint(0,kMotionShift):QPoint(-kMotionShift,0);}
     void placeAutoHide() {
         if(!m_homeSet)return;
-        const QPoint at=m_home+autoHideShift();
-        const bool sliding=m_ahAnim&&m_ahAnim->state()==QAbstractAnimation::Running;
-        if(sliding&&!m_motion)beginMotion();
-        if(!m_motion) {move(at);return;}
-        m_motionTarget=at;
-        if(sliding)setMotionFrame(QRect(at,size()));
+        if(!m_motion) {move(m_home+autoHideShift());return;}
+        if(m_ahMotion)m_motionTarget=m_home+(m_ahGoal>=1.0?hiddenShift():QPoint());
     }
     void applyEdgeMargins() {
         auto* l=layout();if(!l)return;
@@ -245,21 +264,33 @@ protected:
         if(!m_ahLeave.isValid())m_ahLeave.start();
         if(m_ahLeave.elapsed()>450)setAutoHideTarget(1.0);
     }
+    // Hiding fades the panel out while it drifts a little towards its edge; showing reverses it.
     void setAutoHideTarget(double target) {
-        if(m_ahAnim->state()==QAbstractAnimation::Running) {
-            if(m_ahAnim->endValue().toDouble()==target)return;
-        } else if(m_ahProgress==target)return;
-        m_ahAnim->stop();m_ahAnim->setStartValue(m_ahProgress);m_ahAnim->setEndValue(target);m_ahAnim->start();
+        if(m_ahGoal==target)return;
+        if(m_motion&&!m_ahMotion)return; // a collapse is running; decide again on the next tick
+        m_ahGoal=target;
+        const bool fromHidden=!m_motion&&m_ahProgress>=1.0;
+        beginMotion();m_ahMotion=true;
+        const QRect home(m_home,size()),away(m_home+edgeDrift(),size());
+        if(fromHidden)setMotionStart(away,0.0);
+        if(target<1.0) {m_ahProgress=0.0;updateTongue();} // the handle leaves as the panel starts to return
+        placeAutoHide();
+        runMotion(target>=1.0?away:home,target>=1.0?0.0:1.0,[this,target]{
+            m_ahMotion=false;m_ahProgress=target;endMotion();updateTongue();
+        });
     }
 private:
     Qt::Edges m_edges;QMargins m_base;bool m_baseSet{false};
-    bool m_pinned{false},m_ahOn{false},m_homeSet{false},m_motionHold{false},m_tongueBottom{false};
+    bool m_pinned{false},m_ahOn{false},m_homeSet{false},m_tongueBottom{false};
     QPoint m_home;Qt::Edge m_ahEdge{Qt::LeftEdge};int m_ahPeek{14};double m_ahProgress{0.0};
     EdgeTongue* m_tongue{nullptr};
-    QTimer* m_ahTimer{nullptr};QVariantAnimation* m_ahAnim{nullptr};QElapsedTimer m_ahLeave;std::function<bool()> m_ahHold;
+    QTimer* m_ahTimer{nullptr};QElapsedTimer m_ahLeave;std::function<bool()> m_ahHold;
+    double m_ahGoal{0.0};bool m_ahMotion{false};
     bool m_motion{false},m_snapshotting{false};
-    QRect m_motionRect,m_fromRect,m_toRect;QPoint m_motionTarget;
-    QImage m_from,m_to;double m_mix{0.0};quint64 m_motionSerial{0};
+    QRect m_motionRect,m_fromRect,m_toRect,m_startRect,m_endRect;QPoint m_motionTarget;
+    double m_motionOpacity{1.0},m_startOpacity{1.0},m_endOpacity{1.0};
+    QImage m_from,m_to;double m_mix{0.0};quint64 m_motionSerial{0},m_motionGeneration{0};
+    QElapsedTimer m_motionClock;std::function<void()> m_done;
 protected:
     void paintEvent(QPaintEvent*) override {
         if(m_snapshotting)return; // the canvas draws the background of the moving copy
@@ -284,9 +315,7 @@ protected:
             // Popups stay opaque: a clear region would show the header, panels and modal windows behind them.
             return;
         }
-        // While a slide runs, a slightly stale capture is better than flashing the fallback fill.
-        const bool moving=m_motionHold||(m_ahAnim&&m_ahAnim->state()==QAbstractAnimation::Running);
-        if((m_glass || property("canvasGlassSurface").toBool()) && m_backdrop.size()==size() && (m_capturePosition==glassAnchor(this)||moving)) {
+        if((m_glass || property("canvasGlassSurface").toBool()) && m_backdrop.size()==size() && m_capturePosition==glassAnchor(this)) {
             painter.drawImage(QPoint(),m_backdrop); // exact GPU pixels, no second clip/border/filter
             return;
         }
