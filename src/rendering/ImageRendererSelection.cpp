@@ -61,6 +61,49 @@ void ImageRenderer::renderMarquee(const Canvas::Rect &marquee, const Canvas::Can
     m_stats.drawCalls++;
 }
 
+void ImageRenderer::renderGroupFrames(const HostedNodeFrame &hosted, float zoom) {
+    ID3D11DeviceContext *ctx = m_device->getContext();
+    beginQuadPass();
+    ID3D11ShaderResourceView *whiteSrv = m_textureManager->getWhiteSRV();
+    ctx->PSSetShaderResources(0, 1, &whiteSrv);
+    auto draw = [&](const Canvas::Rect &r, const DirectX::XMFLOAT4 &fill, const DirectX::XMFLOAT4 &border,
+                    float borderWidth, float radius) {
+        Vertex2D vertices[6] = {{DirectX::XMFLOAT2(r.left(), r.top()), DirectX::XMFLOAT2(0.0f, 0.0f)},
+                                {DirectX::XMFLOAT2(r.right(), r.top()), DirectX::XMFLOAT2(1.0f, 0.0f)},
+                                {DirectX::XMFLOAT2(r.left(), r.bottom()), DirectX::XMFLOAT2(0.0f, 1.0f)},
+                                {DirectX::XMFLOAT2(r.right(), r.top()), DirectX::XMFLOAT2(1.0f, 0.0f)},
+                                {DirectX::XMFLOAT2(r.right(), r.bottom()), DirectX::XMFLOAT2(1.0f, 1.0f)},
+                                {DirectX::XMFLOAT2(r.left(), r.bottom()), DirectX::XMFLOAT2(0.0f, 1.0f)}};
+        D3D11_MAPPED_SUBRESOURCE mapped;
+        if (SUCCEEDED(ctx->Map(m_dynamicVertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+            memcpy(mapped.pData, vertices, sizeof(vertices));
+            ctx->Unmap(m_dynamicVertexBuffer.Get(), 0);
+        }
+        QuadBuffer qb = {};
+        qb.borderColor = UI::Theme::gpu(border);
+        qb.fillColor = UI::Theme::gpu(fill);
+        qb.quadSize = DirectX::XMFLOAT2(r.width, r.height);
+        qb.borderWidth = borderWidth;
+        qb.padding[0] = radius;
+        qb.imageZoom = -3.0f; // filled rounded frame (PS_Main)
+        m_shaderManager->updateQuadBuffer(ctx, qb);
+        ctx->Draw(6, 0);
+        m_stats.drawCalls++;
+    };
+    // Outlines stay at least ~1.2 screen pixels wide when zoomed out.
+    const float border = std::max(2.0f, 1.2f / std::max(0.01f, zoom));
+    const auto accent = UI::Theme::primary();
+    for (const auto &frame : hosted.groupFrames) {
+        const DirectX::XMFLOAT4 edge =
+            frame.active ? DirectX::XMFLOAT4(float(accent.redF()), float(accent.greenF()), float(accent.blueF()), 1.0f)
+                         : DirectX::XMFLOAT4(107.f / 255, 114.f / 255, 128.f / 255, 0.85f);
+        draw(frame.rect, {1.0f, 1.0f, 1.0f, 0.05f}, edge, border, Canvas::NodeGroupLayout::radius);
+        draw(Canvas::NodeGroupLayout::header(frame.rect), {55.f / 255, 65.f / 255, 81.f / 255, 0.5f}, {0, 0, 0, 0},
+             0.0f, Canvas::NodeGroupLayout::radius - Canvas::NodeGroupLayout::headerInset);
+    }
+    drawSprites(hosted.groupLabels);
+}
+
 void ImageRenderer::renderSmartGuides(const std::vector<SmartGuide> &guides,
                                       const Canvas::CanvasCamera &camera, float viewportWidth,
                                       float viewportHeight) {

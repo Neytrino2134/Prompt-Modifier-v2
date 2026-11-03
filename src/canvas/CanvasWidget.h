@@ -79,6 +79,9 @@ class CanvasWidget : public QWidget {
     void clearNodeTextField(const std::shared_ptr<Canvas::NodeEntity>& node);
 
     void alignSelectedNodes(NodeAlignMode mode);
+    // Wraps the selected canvas entities in a new group (undoable).
+    void groupSelectedNodes();
+    void ungroup(uint64_t groupId);
     void importImageFiles(const QStringList &filePaths, const Canvas::Point2D &centerWorldPos);
     void showImageDropMenu(const QStringList& files,const Canvas::Point2D& position);
     void createDroppedImageNodes(const QStringList& files,const Canvas::Point2D& position,Canvas::NodeKind kind);
@@ -553,6 +556,30 @@ class CanvasWidget : public QWidget {
     Qt::Edges m_dockResizeEdges;
     QPoint m_dockResizeStart;
     QSizeF m_dockResizeStartSize;
+
+    // Node groups and the multi-selection panel (CanvasNodeGroups.cpp). The panel is drawn on
+    // the GPU in canvas pixels above the selection: [Create Group (N)] [undo redo | 6 align].
+    struct SelectionPanel {
+        Canvas::Rect create, toolbar;
+        Canvas::Rect buttons[8]; // undo, redo, align left/center/right/top/middle/bottom
+    };
+    std::optional<SelectionPanel> selectionPanel() const;
+    int selectionPanelHit(QPointF pos) const; // -1 none, 0 create, 1 undo, 2 redo, 3..8 align
+    bool selectionPanelPress(QMouseEvent *event);
+    bool groupPointerHover(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    const Canvas::NodeGroup *groupHeaderAt(const Canvas::Point2D &worldPos) const;
+    bool groupHeaderPress(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool groupHeaderDoubleClick(const Canvas::Point2D &worldPos);
+    bool groupDetachPress(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    void updateGroupDropTarget(const Canvas::Point2D &worldPos);
+    std::unique_ptr<Commands::ICommand> takeGroupGestureCommand(bool moved);
+    void resetGroupGesture();
+    void addGroupVisuals(Rendering::HostedNodeFrame &frame);
+    int m_selectionPanelHover{-1};
+    uint64_t m_groupDragId{0};
+    uint64_t m_groupDropTargetId{0};
+    uint64_t m_groupCloseHoverId{0};
+    std::optional<std::vector<Canvas::NodeGroup>> m_groupsBeforeGesture; // Ctrl+Alt pull-out in progress
 
     bool m_d3dInitialized{false};
     QElapsedTimer m_textDoubleClickClock;

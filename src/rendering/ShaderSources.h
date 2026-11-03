@@ -45,6 +45,22 @@ SamplerState g_Sampler : register(s0);
 
 float4 PS_Main(PS_INPUT input) : SV_TARGET
 {
+    // Filled rounded rectangle with an outline (group frames): radius in QuadPadding.x.
+    if (g_ImageZoom < -2.5f)
+    {
+        float2 localPosition = (input.uv - 0.5f) * g_QuadSize;
+        float2 halfSize = g_QuadSize * 0.5f - g_BorderWidth * 0.5f;
+        float radius = min(g_QuadPadding.x, min(halfSize.x, halfSize.y));
+        float2 q = abs(localPosition) - halfSize + radius;
+        float distance = length(max(q, 0.0f)) + min(max(q.x, q.y), 0.0f) - radius;
+        float aa = max(fwidth(distance) * 0.5f, 0.06f);
+        float inside = 1.0f - smoothstep(-aa, aa, distance);
+        float edge = g_BorderWidth > 0.0f ? 1.0f - smoothstep(g_BorderWidth * 0.5f - aa, g_BorderWidth * 0.5f + aa, abs(distance)) : 0.0f;
+        float fillAlpha = g_FillColor.a * inside, borderAlpha = g_BorderColor.a * edge;
+        float alpha = borderAlpha + fillAlpha * (1.0f - borderAlpha);
+        if (alpha <= 0.0f) return float4(0, 0, 0, 0);
+        return float4((g_BorderColor.rgb * borderAlpha + g_FillColor.rgb * fillAlpha * (1.0f - borderAlpha)) / alpha, alpha);
+    }
     // Node selection/hover outline: no card repaint or texture upload.
     if (g_ImageZoom < -0.5f)
     {

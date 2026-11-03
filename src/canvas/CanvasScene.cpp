@@ -178,8 +178,47 @@ void CanvasScene::clear() {
     m_entities.clear();
     m_connections.clear();
     m_selectedIds.clear();
+    m_groups.clear();
+    m_nextGroupId = 1;
     m_topZOrder = 1.0f;
     notifyChanged();
+}
+
+void CanvasScene::setGroups(std::vector<NodeGroup> groups) {
+    for (const auto& group : groups)
+        m_nextGroupId = std::max(m_nextGroupId, group.id + 1);
+    m_groups = std::move(groups);
+    notifyChanged();
+}
+
+const NodeGroup* CanvasScene::groupOf(EntityId id) const {
+    for (const auto& group : m_groups)
+        if (std::find(group.members.begin(), group.members.end(), id) != group.members.end())
+            return &group;
+    return nullptr;
+}
+
+std::optional<Rect> CanvasScene::groupFrame(const NodeGroup& group, const std::unordered_set<EntityId>* exclude) const {
+    float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
+    bool any = false;
+    for (EntityId id : group.members) {
+        if (exclude && exclude->contains(id))
+            continue;
+        const auto entity = getEntity(id);
+        const auto* node = dynamic_cast<const NodeEntity*>(entity.get());
+        if (!entity || (node && node->isHosted())) // docked nodes live off-canvas
+            continue;
+        const auto& b = entity->getBounds();
+        minX = std::min(minX, b.left());
+        minY = std::min(minY, b.top());
+        maxX = std::max(maxX, b.right());
+        maxY = std::max(maxY, b.bottom());
+        any = true;
+    }
+    if (!any)
+        return std::nullopt;
+    using namespace NodeGroupLayout;
+    return Rect{minX - padding, minY - topPadding, maxX - minX + padding * 2.f, maxY - minY + topPadding + padding};
 }
 
 void CanvasScene::updateEntityBounds(EntityId id, const Rect& newBounds) {

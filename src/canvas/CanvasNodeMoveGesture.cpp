@@ -127,6 +127,7 @@ bool CanvasWidget::updateNodeMoveGesture(QMouseEvent *event, const Canvas::Point
                     m_scene.updateEntityBounds(item.id, b);
             }
         }
+        updateGroupDropTarget(worldPos);
         return true;
     }
 

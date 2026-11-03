@@ -20,7 +20,15 @@ struct HostedSprite {
     float opacity{1.f};
 };
 
+// A node group frame in world space, drawn under the wires and nodes.
+struct GroupFrameView {
+    Canvas::Rect rect;
+    bool active{false}; // drop target or being dragged
+};
+
 struct HostedNodeFrame {
+    std::vector<GroupFrameView> groupFrames;
+    std::vector<HostedSprite> groupLabels; // world space, over the frames
     std::vector<HostedSprite> ghosts;
     std::vector<std::shared_ptr<Canvas::NodeEntity>> ghostNodes; // ports drawn on the ghost cards
     std::vector<HostedSprite> backdrops; // canvas pixels, under the docked nodes

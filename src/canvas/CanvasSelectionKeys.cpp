@@ -31,8 +31,9 @@ bool CanvasWidget::handleSelectionKeys(QKeyEvent *event, int key) {
                 alignSelectedNodes(NodeAlignMode::Bottom);
                 return true;
             }
-            if (key == Qt::Key_G) {
-                emit statusMessageChanged("Grouped selected entities");
+            if (key == Qt::Key_G) { // with fewer than 2 selected, G creates a Gemini Chat node
+                if (!event->isAutoRepeat())
+                    groupSelectedNodes();
                 return true;
             }
         } else if (event->modifiers() & Qt::ControlModifier || isPhysicalModifierDown(VK_CONTROL)) {

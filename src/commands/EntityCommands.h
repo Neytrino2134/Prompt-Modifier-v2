@@ -81,6 +81,19 @@ private:
     }
 };
 
+// Group membership edits swap the whole group list; positions are recorded separately.
+class SetGroupsCommand : public ICommand {
+public:
+    SetGroupsCommand(Canvas::CanvasScene* scene, std::vector<Canvas::NodeGroup> before,
+                     std::vector<Canvas::NodeGroup> after, std::string name)
+        : m_scene(scene), m_before(std::move(before)), m_after(std::move(after)), m_name(std::move(name)) {}
+    void execute() override { if(m_scene) m_scene->setGroups(m_after); }
+    void undo() override { if(m_scene) m_scene->setGroups(m_before); }
+    std::string getName() const override { return m_name; }
+private:
+    Canvas::CanvasScene* m_scene; std::vector<Canvas::NodeGroup> m_before,m_after; std::string m_name;
+};
+
 class SetNodeHeaderHiddenCommand : public ICommand {
 public:
     SetNodeHeaderHiddenCommand(Canvas::CanvasScene* scene,const std::shared_ptr<Canvas::NodeEntity>& node,bool hidden)

@@ -73,6 +73,10 @@ void ImageRenderer::render(const Canvas::CanvasScene &scene, const Canvas::Canva
     // 2. Render background grid
     renderGrid(camera, viewportWidth, viewportHeight);
 
+    // 2b. Node group frames sit on the grid, under the wires and nodes.
+    if (hosted && !hosted->groupFrames.empty())
+        renderGroupFrames(*hosted, camera.getZoom());
+
     // 3. Render connections (behind nodes)
     if (m_connectionRenderer) {
         m_connectionRenderer->renderConnections(scene.getAllConnections(), scene.getAllEntities(), camera,

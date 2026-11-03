@@ -442,6 +442,19 @@ bool SceneSerializer::importReactCanvas(const QJsonObject &root, Canvas::CanvasS
             return false;
         staging.addConnection(from->getId(), fp, to->getId(), tp, port->dataType);
     }
+    std::vector<Canvas::NodeGroup> groups;
+    for (const auto &value : root["groups"].toArray()) {
+        const auto g = value.toObject();
+        Canvas::NodeGroup group;
+        group.id = groups.size() + 1;
+        group.title = g["title"].toString().toStdString();
+        for (const auto &member : g["nodeIds"].toArray())
+            if (auto node = nodes.value(member.toString()))
+                group.members.push_back(node->getId());
+        if (!group.members.empty())
+            groups.push_back(std::move(group));
+    }
+    staging.setGroups(std::move(groups));
     // Commit only after every node/edge passed validation. Keep future/unsupported source data.
     if (!array.isEmpty()) {
         auto context = root;

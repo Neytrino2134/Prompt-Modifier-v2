@@ -4,10 +4,13 @@
 #include "ImageEntity.h"
 #include "NodeEntity.h"
 #include "ConnectionEntity.h"
+#include "NodeGroup.h"
 #include "SpatialIndex.h"
 #include <vector>
 #include <memory>
+#include <optional>
 #include <unordered_map>
+#include <unordered_set>
 #include <functional>
 #include <atomic>
 
@@ -58,6 +61,14 @@ public:
     size_t getSelectedCount() const { return m_selectedIds.size(); }
     bool isSelected(EntityId id) const { return m_selectedIds.find(id) != m_selectedIds.end(); }
 
+    // Groups, back to front
+    const std::vector<NodeGroup>& groups() const { return m_groups; }
+    void setGroups(std::vector<NodeGroup> groups);
+    uint64_t generateGroupId() { return m_nextGroupId++; }
+    const NodeGroup* groupOf(EntityId id) const;
+    // Frame around the live, on-canvas members (minus `exclude`); none when no member is left.
+    std::optional<Rect> groupFrame(const NodeGroup& group, const std::unordered_set<EntityId>* exclude = nullptr) const;
+
     // Aggregate statistics & bounds
     size_t getTotalEntityCount() const { return m_entities.size(); }
     Rect computeTotalBounds() const;
@@ -80,6 +91,8 @@ private:
     std::unordered_map<EntityId, std::shared_ptr<CanvasEntity>> m_entities;
     std::unordered_map<ConnectionId, std::shared_ptr<ConnectionEntity>> m_connections;
     std::unordered_set<EntityId> m_selectedIds;
+    std::vector<NodeGroup> m_groups;
+    uint64_t m_nextGroupId{1};
     SpatialIndex m_spatialIndex;
     float m_topZOrder{1.0f};
     ChangeCallback m_onSceneChanged;

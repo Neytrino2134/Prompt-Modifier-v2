@@ -118,6 +118,24 @@ QByteArray SceneSerializer::serializeToByteArray(const Canvas::CanvasScene &scen
     }
     root["connections"] = connArray;
 
+    // 4. Save Groups (members that no longer exist are dropped)
+    QJsonArray groupArray;
+    for (const auto &group : scene.groups()) {
+        QJsonArray members;
+        for (auto id : group.members)
+            if (scene.getEntity(id))
+                members.append(static_cast<qint64>(id));
+        if (members.isEmpty())
+            continue;
+        QJsonObject gObj;
+        gObj["id"] = static_cast<qint64>(group.id);
+        gObj["title"] = QString::fromStdString(group.title);
+        gObj["nodeIds"] = members;
+        groupArray.append(gObj);
+    }
+    if (!groupArray.isEmpty())
+        root["groups"] = groupArray;
+
     QJsonDocument doc(root);
     return doc.toJson(QJsonDocument::Indented);
 }
@@ -258,6 +276,28 @@ bool SceneSerializer::deserializeFromByteArray(const QByteArray &data, Canvas::C
             outScene.addConnection(fromNodeId, fromPortId, toNodeId, toPortId, dType);
         }
     }
+
+    // 4. Load Groups
+    std::vector<Canvas::NodeGroup> groups;
+    for (const auto &val : root["groups"].toArray()) {
+        const auto gObj = val.toObject();
+        Canvas::NodeGroup group;
+        group.id = static_cast<uint64_t>(gObj["id"].toInteger(0));
+        group.title = gObj["title"].toString().toStdString();
+        for (const auto &member : gObj["nodeIds"].toArray())
+            if (const auto id = static_cast<Canvas::EntityId>(member.toInteger(0)); outScene.getEntity(id))
+                group.members.push_back(id);
+        if (group.members.empty())
+            continue;
+        groups.push_back(std::move(group));
+    }
+    uint64_t nextId = 1;
+    for (const auto &group : groups)
+        nextId = std::max(nextId, group.id + 1);
+    for (auto &group : groups)
+        if (!group.id)
+            group.id = nextId++;
+    outScene.setGroups(std::move(groups));
 
     return true;
 }

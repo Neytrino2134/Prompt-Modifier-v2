@@ -8,11 +8,18 @@ namespace UI {
 void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
     if (hostedDoubleClick(event))
         return;
+    // A fast second click on the selection panel is another click (undo twice, align again).
+    if (selectionPanelPress(event))
+        return;
     if (event->button() == Qt::LeftButton) {
         float w = static_cast<float>(width());
         float h = static_cast<float>(height());
         Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()),
                                                           static_cast<float>(event->pos().y()), w, h);
+        if (groupHeaderDoubleClick(worldPos)) {
+            event->accept();
+            return;
+        }
 
         auto hitEntity = m_scene.hitTest(worldPos.x, worldPos.y);
         if (hitEntity) {

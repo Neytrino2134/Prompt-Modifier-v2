@@ -77,6 +77,7 @@ set(CANVAS_WIDGET_REFACTOR_SOURCES
     src/canvas/CanvasNodeMenus.cpp
     src/canvas/CanvasNodeHosting.cpp
     src/canvas/CanvasNodeHostingInput.cpp
+    src/canvas/CanvasNodeGroups.cpp
     src/canvas/NodeHostWindow.cpp
     src/rendering/HostSwapChain.cpp
     src/canvas/CanvasGenerationMenus.cpp

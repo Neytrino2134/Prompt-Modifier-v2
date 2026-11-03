@@ -308,6 +308,7 @@ void CanvasWidget::onRenderTick() {
         m_imageRenderer->updateFps(m_currentFps, m_currentFrameTimeMs);
         auto hosted=buildHostedFrame();
         addMovingToolPanels(hosted);
+        addGroupVisuals(hosted);
         const auto glass = glassOverlaysForFrame(&hosted);
         const auto* glassPtr = glass.empty() ? nullptr : &glass;
         m_imageRenderer->render(m_scene, m_camera, w, h, marqueePtr, wireStartPtr, wireEndPtr, wireColPtr,

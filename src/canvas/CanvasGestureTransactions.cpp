@@ -49,7 +49,14 @@ void CanvasWidget::finishNodeGeometryGesture() {
             }
         }
 
-        if (!moves.empty()) {
+        // Dropping into a group frame or pulling a node out of one is undone with the move.
+        if (auto groups = takeGroupGestureCommand(!moves.empty())) {
+            auto command = std::make_unique<Commands::CompositeCommand>(groups->getName());
+            command->add(std::move(groups));
+            if (!moves.empty())
+                command->add(std::make_unique<Commands::MoveEntitiesCommand>(&m_scene, std::move(moves)));
+            m_commandHistory.executeCommand(std::move(command));
+        } else if (!moves.empty()) {
             m_commandHistory.executeCommand(
                 std::make_unique<Commands::MoveEntitiesCommand>(&m_scene, std::move(moves)));
         }

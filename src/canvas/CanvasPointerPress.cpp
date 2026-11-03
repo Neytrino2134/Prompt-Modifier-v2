@@ -15,7 +15,10 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
         m_dragImageCandidateNodeId=0;
         m_clickCandidateImageBox=false;
         m_clickCandidateNodeId=0;
+        resetGroupGesture();
     }
+    if (selectionPanelPress(event))
+        return;
     update();
     StyledTooltip::hideTooltip();
     if (m_glassTestVisible && event->button() == Qt::LeftButton &&
@@ -89,6 +92,10 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
         return;
     }
 
+    // Ctrl+Alt on a grouped node's header pulls it out of its group (before Alt panning).
+    if (groupDetachPress(event, worldPos))
+        return;
+
     // 2. Space / Alt or Middle Mouse Button -> Pan
     const bool rerouteModifierClick =
         m_currentTool == CanvasTool::Reroute &&
@@ -139,6 +146,8 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
                 }
             }
         } else {
+            if (groupHeaderPress(event, worldPos))
+                return;
             // Clicked empty canvas
             if (!(event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier))) {
                 m_scene.clearSelection();
