@@ -316,7 +316,12 @@ protected:
             return;
         }
         if((m_glass || property("canvasGlassSurface").toBool()) && m_backdrop.size()==size() && m_capturePosition==glassAnchor(this)) {
-            painter.drawImage(QPoint(),m_backdrop); // exact GPU pixels, no second clip/border/filter
+            // Exact GPU pixels, no second clip/border/filter. The swap chain ignores alpha, so the
+            // backdrop is drawn opaque: blended, it let whatever Qt drew there before (the node
+            // palette under the landing pill) show through for a few frames.
+            QImage opaque(m_backdrop.constBits(),m_backdrop.width(),m_backdrop.height(),m_backdrop.bytesPerLine(),QImage::Format_RGB32);
+            opaque.setDevicePixelRatio(m_backdrop.devicePixelRatio());
+            painter.drawImage(QPoint(),opaque);
             return;
         }
         painter.setRenderHint(QPainter::Antialiasing);
