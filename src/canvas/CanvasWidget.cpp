@@ -306,7 +306,8 @@ void CanvasWidget::onRenderTick() {
             (!m_activeSmartGuides.empty()) ? &m_activeSmartGuides : nullptr;
         m_imageRenderer->getNodeUiRenderer().beginFrame(m_camera.getZoom(),float(devicePixelRatioF()));
         m_imageRenderer->updateFps(m_currentFps, m_currentFrameTimeMs);
-        const auto hosted=buildHostedFrame();
+        auto hosted=buildHostedFrame();
+        addMovingToolPanels(hosted);
         const auto glass = glassOverlaysForFrame(&hosted);
         const auto* glassPtr = glass.empty() ? nullptr : &glass;
         m_imageRenderer->render(m_scene, m_camera, w, h, marqueePtr, wireStartPtr, wireEndPtr, wireColPtr,
@@ -517,6 +518,30 @@ void CanvasWidget::setGlassTestPanelVisible(bool visible) {
     update();
 }
 
+// Controls of the tool panels that are sliding or collapsing, drawn over their glass (see ToolPanelSurface::beginMotion).
+void CanvasWidget::addMovingToolPanels(Rendering::HostedNodeFrame &hosted) {
+    static std::unordered_map<const void*, std::pair<std::string, quint64>> uploaded;
+    for (const auto& effect : m_glassSurfaces) {
+        auto* panel = effect ? dynamic_cast<ToolPanelSurface*>(effect->widget.data()) : nullptr;
+        if (!panel) continue;
+        const auto found = uploaded.find(panel);
+        if (!panel->inMotion() || !panel->isVisible() || !panel->parentWidget()) {
+            if (found != uploaded.end()) { m_textureManager->removeTexture(found->second.first); uploaded.erase(found); }
+            continue;
+        }
+        const auto key = "tool_panel_motion_" + std::to_string(reinterpret_cast<quintptr>(panel));
+        if (found == uploaded.end() || found->second.second != panel->motionSerial() || !m_textureManager->getTextureSRV(key)) {
+            const auto image = panel->motionImage().convertToFormat(QImage::Format_RGBA8888);
+            if (image.isNull()) continue;
+            m_textureManager->createTextureRGBA(key, image.constBits(), uint32_t(image.width()), uint32_t(image.height()), false, false);
+            uploaded[panel] = {key, panel->motionSerial()};
+        }
+        const QRect r = panel->motionRect();
+        const QPoint at = mapFromGlobal(panel->parentWidget()->mapToGlobal(r.topLeft()));
+        hosted.overlays.push_back({{float(at.x()), float(at.y()), float(r.width()), float(r.height())}, key, 1.f});
+    }
+}
+
 std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame(const Rendering::HostedNodeFrame *hosted) {
     PM_CPU_SCOPE("CanvasWidget::glassOverlaysForFrame");
     const float frameTime=float(m_glassAnimationTimer.elapsed()%600000)/1000.0f;
@@ -530,12 +555,17 @@ std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame(const R
     for (const auto& effect : orderedSurfaces) {
         if(!m_glassEnabled && !dynamic_cast<ToolPanelSurface*>(effect->widget.data()))continue;
         if (!effect->widget || !effect->widget->isVisible()) continue;
-        const QPoint pos = mapFromGlobal(effect->widget->mapToGlobal(QPoint()));
+        // A sliding/collapsing tool panel is parked off the canvas; its glass follows the motion rect.
+        auto* moving=dynamic_cast<ToolPanelSurface*>(effect->widget.data());
+        if(moving&&(!moving->inMotion()||!moving->parentWidget()))moving=nullptr;
+        const QRect motion=moving?QRect(mapFromGlobal(moving->parentWidget()->mapToGlobal(moving->motionRect().topLeft())),moving->motionRect().size()):QRect();
+        const QPoint pos = moving?motion.topLeft():mapFromGlobal(effect->widget->mapToGlobal(QPoint()));
+        const QSize size = moving?motion.size():effect->widget->size();
         Rendering::GlassOverlay glass;
-        glass.rect = {float(pos.x()),float(pos.y()),float(effect->widget->width()),float(effect->widget->height())};
+        glass.rect = {float(pos.x()),float(pos.y()),float(size.width()),float(size.height())};
         const auto customRect=effect->widget->property("glassSurfaceRect").toRectF();
-        if(customRect.isValid())glass.rect={float(pos.x()+customRect.x()),float(pos.y()+customRect.y()),float(customRect.width()),float(customRect.height())};
-        const QRect visible=glassVisibleRect(this,effect->widget);
+        if(customRect.isValid()&&!moving)glass.rect={float(pos.x()+customRect.x()),float(pos.y()+customRect.y()),float(customRect.width()),float(customRect.height())};
+        const QRect visible=moving?motion.intersected(rect()):glassVisibleRect(this,effect->widget);
         if (visible.isEmpty()) continue;
         if (effect->widget->property("glassClipToParent").toBool())
             glass.clipRect={float(visible.x()),float(visible.y()),float(visible.width()),float(visible.height())};

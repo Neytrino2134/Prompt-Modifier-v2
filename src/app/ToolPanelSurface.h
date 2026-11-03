@@ -88,8 +88,84 @@ public:
     void setTongueAtBottom(bool on) {m_tongueBottom=on;}
     void setPinned(bool pinned) {m_pinned=pinned;}
     bool pinned() const {return m_pinned;}
+
+    // ---- GPU motion ----
+    // While a slide or collapse runs, the live widget is parked off the canvas and the canvas draws
+    // the panel's glass and a snapshot of its controls at motionRect() instead, the way the node
+    // docking panels are drawn. Nothing in Qt is moved, repainted or re-laid out per frame, so the
+    // panel and its buttons cannot flash.
+    bool inMotion() const {return m_motion;}
+    QRect motionRect() const {return m_motionRect;} // parent coordinates
+    quint64 motionSerial() const {return m_motionSerial;}
+    // Where the panel is (or lands when the motion ends), in parent coordinates.
+    QPoint placedPos() const {return m_motion?m_motionTarget:pos();}
+    QRect placedGeometry() const {return m_motion?m_motionRect:geometry();}
+    void place(QPoint position) {if(m_motion)m_motionTarget=position;else move(position);}
+    // Snapshots the controls as they are now (or the frame in flight) and parks the widget.
+    void beginMotion() {
+        const QRect from=m_motion?m_motionRect:geometry();
+        QImage image=m_motion?motionImage():snapshot();
+        m_from=image;m_to={};m_fromRect=from;m_mix=0.0;
+        if(!m_motion) {
+            m_motion=true;m_motionTarget=pos();m_motionRect=from;
+            move(-30000,-30000);
+            // Settle Qt's paint of the vacated area before the canvas presents the moving copy.
+            if(auto* parent=parentWidget())parent->repaint(from);
+        }
+        m_motionRect=from;++m_motionSerial;renderMotionFrame();
+    }
+    // A collapse/expand cross-fades into the controls' final layout (already applied, widget parked).
+    void captureMotionTarget() {m_to=snapshot();m_toRect=QRect(m_motionTarget,size());}
+    QRect motionTargetRect() const {return m_toRect;}
+    void setMotionFrame(const QRect& rect,double mix=0.0,bool present=true) {
+        if(!m_motion)return;
+        if(rect==m_motionRect&&mix==m_mix)return;
+        if(mix!=m_mix||rect.size()!=m_motionRect.size())++m_motionSerial;
+        m_motionRect=rect;m_mix=mix;
+        if(present)renderMotionFrame();
+    }
+    // Presents a canvas frame now (panels that move together present once per step).
+    void presentMotion() {renderMotionFrame();}
+    void endMotion() {
+        if(!m_motion)return;
+        m_motion=false;m_from={};m_to={};
+        move(m_motionTarget);
+        ++m_motionSerial;
+        // The live panel paints over a fresh canvas frame right away (its paint refreshes the backdrop).
+        if(isVisible())repaint();
+    }
+    // The controls of the frame in flight, at motionRect() size.
+    QImage motionImage() const {
+        if(m_to.isNull()||m_from.isNull())return m_from;
+        const qreal dpr=m_from.devicePixelRatio();
+        QImage image((QSizeF(m_motionRect.size())*dpr).toSize().expandedTo({1,1}),QImage::Format_ARGB32_Premultiplied);
+        image.setDevicePixelRatio(dpr);image.fill(Qt::transparent);
+        QPainter painter(&image);
+        // Both layouts keep the corner the panel is anchored to (where its collapse button sits).
+        const bool right=m_fromRect.right()==m_toRect.right()&&m_fromRect.left()!=m_toRect.left();
+        const bool bottom=m_fromRect.bottom()==m_toRect.bottom()&&m_fromRect.top()!=m_toRect.top();
+        const auto anchored=[&](const QRect& source) {
+            return QPoint(right?m_motionRect.width()-source.width():0,bottom?m_motionRect.height()-source.height():0);
+        };
+        painter.setOpacity(1.0-m_mix);painter.drawImage(anchored(m_fromRect),m_from);
+        // Additive mix keeps pixels shared by both layouts fully opaque through the cross-fade.
+        painter.setCompositionMode(QPainter::CompositionMode_Plus);
+        painter.setOpacity(m_mix);painter.drawImage(anchored(m_toRect),m_to);
+        return image;
+    }
+    // The canvas paints the panel's own background: the snapshot keeps only the controls.
+    QImage snapshot() {
+        const qreal dpr=devicePixelRatioF();
+        QImage image((QSizeF(size())*dpr).toSize().expandedTo({1,1}),QImage::Format_ARGB32_Premultiplied);
+        image.setDevicePixelRatio(dpr);image.fill(Qt::transparent);
+        m_snapshotting=true;
+        render(&image,QPoint(),QRegion(),QWidget::DrawChildren);
+        m_snapshotting=false;
+        return image;
+    }
+
     // The panel keeps its "home" place; auto-hide only shifts it towards the docked edge.
-    void placeHome(QPoint home) {m_home=home;m_homeSet=true;move(home+autoHideShift());updateTongue();}
+    void placeHome(QPoint home) {m_home=home;m_homeSet=true;placeAutoHide();updateTongue();}
     QPoint home() const {return m_home;}
     void startAutoHide(Qt::Edge edge,int peek) {
         m_ahEdge=edge;m_ahPeek=peek;
@@ -98,8 +174,9 @@ public:
             QObject::connect(m_ahTimer,&QTimer::timeout,m_ahTimer,[this]{tickAutoHide();});
             m_ahAnim=new QVariantAnimation(this);m_ahAnim->setDuration(220);m_ahAnim->setEasingCurve(QEasingCurve::InOutCubic);
             QObject::connect(m_ahAnim,&QVariantAnimation::valueChanged,m_ahAnim,[this](const QVariant& value){
-                m_ahProgress=value.toDouble();if(m_homeSet)move(m_home+autoHideShift());updateTongue();
+                m_ahProgress=value.toDouble();placeAutoHide();updateTongue();
             });
+            QObject::connect(m_ahAnim,&QVariantAnimation::finished,m_ahAnim,[this]{endMotion();updateTongue();});
         }
         if(!m_tongue&&parentWidget())m_tongue=new EdgeTongue(parentWidget());
         m_ahOn=true;if(!m_ahTimer->isActive())m_ahTimer->start();
@@ -107,7 +184,8 @@ public:
     void stopAutoHide() {
         m_ahOn=false;
         if(m_ahTimer)m_ahTimer->stop();
-        if(m_ahAnim)m_ahAnim->stop();
+        // Only a running slide owns the motion; a collapse cross-fade keeps its own.
+        if(m_ahAnim&&m_ahAnim->state()==QAbstractAnimation::Running) {m_ahAnim->stop();endMotion();}
         if(m_ahProgress!=0.0) {m_ahProgress=0.0;if(m_homeSet)move(m_home);}
         updateTongue();
     }
@@ -120,6 +198,16 @@ public:
         return {};
     }
 protected:
+    void renderMotionFrame() {if(m_refresh&&!m_refreshing) {m_refreshing=true;m_refresh();m_refreshing=false;}}
+    void placeAutoHide() {
+        if(!m_homeSet)return;
+        const QPoint at=m_home+autoHideShift();
+        const bool sliding=m_ahAnim&&m_ahAnim->state()==QAbstractAnimation::Running;
+        if(sliding&&!m_motion)beginMotion();
+        if(!m_motion) {move(at);return;}
+        m_motionTarget=at;
+        if(sliding)setMotionFrame(QRect(at,size()));
+    }
     void applyEdgeMargins() {
         auto* l=layout();if(!l)return;
         if(!m_baseSet) {
@@ -148,7 +236,7 @@ protected:
         if(!m_ahOn||!parentWidget())return;
         if(!isVisible()) {updateTongue();return;}
         const QPoint cursor=parentWidget()->mapFromGlobal(QCursor::pos());
-        const QRect visible=geometry()&parentWidget()->rect();
+        const QRect visible=placedGeometry()&parentWidget()->rect();
         const bool tongueHot=m_tongue&&m_tongue->isVisible()&&m_tongue->geometry().adjusted(0,-6,6,6).contains(cursor);
         if(m_tongue&&m_tongue->property("hot").toBool()!=tongueHot) {m_tongue->setProperty("hot",tongueHot);m_tongue->update();}
         const bool hovered=tongueHot||visible.adjusted(-2,-2,2,2).contains(cursor);
@@ -169,8 +257,13 @@ private:
     QPoint m_home;Qt::Edge m_ahEdge{Qt::LeftEdge};int m_ahPeek{14};double m_ahProgress{0.0};
     EdgeTongue* m_tongue{nullptr};
     QTimer* m_ahTimer{nullptr};QVariantAnimation* m_ahAnim{nullptr};QElapsedTimer m_ahLeave;std::function<bool()> m_ahHold;
+    bool m_motion{false},m_snapshotting{false};
+    QRect m_motionRect,m_fromRect,m_toRect;QPoint m_motionTarget;
+    QImage m_from,m_to;double m_mix{0.0};quint64 m_motionSerial{0};
 protected:
     void paintEvent(QPaintEvent*) override {
+        if(m_snapshotting)return; // the canvas draws the background of the moving copy
+
         // Moving/resizing must never stretch or reuse the old canvas crop. Refresh
         // on the first paint at the new geometry; all following paints reuse it.
         const bool captured=m_passthrough || m_backdrop.size()==size();

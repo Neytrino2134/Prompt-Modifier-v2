@@ -213,7 +213,7 @@ void MainWindow::repositionOverlayPanels() {
     if (m_bottomNodeDock) {
         m_bottomNodeDock->reposition(winW - (margin * 2)-leftReserve, canvasH, bottomMargin);
         for(auto* dock:{m_bottomNodeDock->getMainDockWidget(),m_bottomNodeDock->getTopPillWidget()})
-            if(dock)dock->move(dock->x()+leftReserve,dock->y());
+            if(auto* surface=static_cast<UI::ToolPanelSurface*>(dock))surface->place(surface->placedPos()+QPoint(leftReserve,0));
     }
 
     // 7. Bottom Media Dock (Bottom Right inside Canvas - only if visible)

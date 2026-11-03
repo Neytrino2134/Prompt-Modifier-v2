@@ -277,43 +277,36 @@ void ViewControlsBar::setOrientation(Qt::Orientation orientation) {
     rebuildLayout();
 }
 
-// Slides the controls in or out by animating the content size; the host re-places the bar
-// on every frame (it is anchored to the bottom of the canvas).
+// Collapses or expands the controls. The final layout is applied once, while the bar is parked;
+// the canvas then morphs the glass from the old size to the new one and cross-fades the two
+// snapshots of the controls (see ToolPanelSurface::beginMotion). Nothing is re-laid out per frame.
 void ViewControlsBar::setContentExpanded(bool show) {
     if (!m_contentWidget) return;
     if (!m_slideAnim) {
         m_slideAnim = new QVariantAnimation(this);
         m_slideAnim->setDuration(200);
         m_slideAnim->setEasingCurve(QEasingCurve::InOutCubic);
+        m_slideAnim->setStartValue(0.0);
+        m_slideAnim->setEndValue(1.0);
         connect(m_slideAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
-            if (m_orientation == Qt::Vertical) m_contentWidget->setMaximumHeight(value.toInt());
-            else m_contentWidget->setMaximumWidth(value.toInt());
-            adjustSize();
-            emit controlsBarToggled();
+            const double t = value.toDouble();
+            const QRect from = m_morphFrom, to = motionTargetRect();
+            const auto mix = [t](int a, int b) { return a + int(std::lround((b - a) * t)); };
+            setMotionFrame(QRect(QPoint(mix(from.left(), to.left()), mix(from.top(), to.top())),
+                                 QSize(mix(from.width(), to.width()), mix(from.height(), to.height()))), t);
         });
-        connect(m_slideAnim, &QVariantAnimation::finished, this, [this]() {
-            const bool shown = property("contentShown").toBool();
-            m_contentWidget->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
-            if (m_contentLayout) m_contentLayout->setSizeConstraint(QLayout::SetDefaultConstraint);
-            if (!shown) m_contentWidget->setVisible(false);
-            updateCollapseIcon();
-            adjustSize();
-            emit controlsBarToggled();
-        });
+        connect(m_slideAnim, &QVariantAnimation::finished, this, [this]() { endMotion(); });
     }
     m_slideAnim->stop();
-    const bool vertical = m_orientation == Qt::Vertical;
-    if (m_contentLayout) m_contentLayout->setSizeConstraint(QLayout::SetNoConstraint);
-    const int full = vertical ? m_contentWidget->sizeHint().height() : m_contentWidget->sizeHint().width();
-    const int current = m_contentWidget->isVisible() ? (vertical ? m_contentWidget->height() : m_contentWidget->width()) : 0;
-    if (!m_contentWidget->isVisible()) {
-        if (vertical) m_contentWidget->setMaximumHeight(0); else m_contentWidget->setMaximumWidth(0);
-        m_contentWidget->setVisible(true);
-    }
+    m_morphFrom = placedGeometry();
+    beginMotion();
     setProperty("contentShown", show);
+    m_contentWidget->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+    m_contentWidget->setVisible(show);
     updateCollapseIcon();
-    m_slideAnim->setStartValue(current);
-    m_slideAnim->setEndValue(show ? full : 0);
+    adjustSize();
+    emit controlsBarToggled(); // the host places the parked bar at its new home
+    captureMotionTarget();
     m_slideAnim->start();
 }
 

@@ -199,7 +199,7 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
         // m_slide moves the palette below the canvas edge and the pill down to its collapsed spot.
         m_slideGeo = {dockY, dockH, bottomMargin, 0, 0, true};
         const int slidDockY = dockY + int(slideEased() * (dockH + bottomMargin + 8));
-        m_mainDockWidget->move(dockX, slidDockY);
+        dockSurface->place({dockX, slidDockY});
         m_mainDockWidget->show();
         m_mainDockWidget->raise();
 
@@ -207,7 +207,7 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
         const int openPillY = dockY - pillH + pillExt - pillGap, closedPillY = winH - pillH - bottomMargin + pillExt;
         m_slideGeo.openPillY = openPillY;m_slideGeo.closedPillY = closedPillY;
         int pillY = openPillY + int(slideEased() * (closedPillY - openPillY));
-        m_topPillWidget->move(pillX, pillY);
+        pillSurface->place({pillX, pillY});
         m_topPillWidget->show();
         m_topPillWidget->raise();
         // The pill's docked-edge extension reaches under the palette, which must stay on top of it.
@@ -215,7 +215,7 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
     } else {
         int pillX = (winW - pillW) / 2;
         int pillY = winH - pillH - bottomMargin + pillExt;
-        m_topPillWidget->move(pillX, pillY);
+        pillSurface->place({pillX, pillY});
         m_topPillWidget->show();
         m_topPillWidget->raise();
     }
@@ -225,11 +225,19 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
     }
 }
 
-// Moves the palette and pill along the slide using the geometry of the last layout pass.
+// Moves the palette and pill along the slide using the geometry of the last layout pass. Both are
+// parked while it runs; the canvas draws them at their motion rects, like the node docking panels.
 void BottomNodeDock::applySlide() {
     if (!m_slideGeo.valid || !m_mainDockWidget || !m_topPillWidget) return;
-    m_mainDockWidget->move(m_mainDockWidget->x(), m_slideGeo.dockY + int(m_slide * (m_slideGeo.dockH + m_slideGeo.bottomMargin + 8)));
-    m_topPillWidget->move(m_topPillWidget->x(), m_slideGeo.openPillY + int(m_slide * (m_slideGeo.closedPillY - m_slideGeo.openPillY)));
+    auto* dock = static_cast<ToolPanelSurface*>(m_mainDockWidget);
+    auto* pill = static_cast<ToolPanelSurface*>(m_topPillWidget);
+    const QPoint dockAt(dock->placedPos().x(), m_slideGeo.dockY + int(m_slide * (m_slideGeo.dockH + m_slideGeo.bottomMargin + 8)));
+    const QPoint pillAt(pill->placedPos().x(), m_slideGeo.openPillY + int(m_slide * (m_slideGeo.closedPillY - m_slideGeo.openPillY)));
+    dock->place(dockAt);pill->place(pillAt);
+    // The pill presents the canvas frame for both (one frame per step).
+    dock->setMotionFrame(QRect(dockAt, dock->size()), 0.0, false);
+    pill->setMotionFrame(QRect(pillAt, pill->size()), 0.0, false);
+    pill->presentMotion();
 }
 
 void BottomNodeDock::setContentOpacity(double opacity) {
@@ -261,10 +269,11 @@ void BottomNodeDock::setPaletteExpanded(bool show) {
         m_slideAnim->setStartValue(m_slide);
         m_slideAnim->setEndValue(1.0);
     }
-    static_cast<ToolPanelSurface*>(m_topPillWidget)->setMotionHold(true);
-    static_cast<ToolPanelSurface*>(m_mainDockWidget)->setMotionHold(true);
     m_collapseBtn->setIcon(VectorIcons::get(show ? IconType::ChevronDown : IconType::ChevronUp, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
     m_collapseBtn->setToolTip(show ? "Collapse Node Palette" : "Expand Node Palette");
+    // Snapshot both panels (the new chevron included) and park them for the slide.
+    static_cast<ToolPanelSurface*>(m_mainDockWidget)->beginMotion();
+    static_cast<ToolPanelSurface*>(m_topPillWidget)->beginMotion();
     m_slideAnim->start();
 }
 
@@ -276,7 +285,7 @@ void BottomNodeDock::tickAutoHide() {
     const QPoint cursor = parent->mapFromGlobal(QCursor::pos());
     bool hovered = false;
     for (QWidget* panel : {m_topPillWidget, m_mainDockWidget})
-        if (panel->isVisible() && (panel->geometry() & parent->rect()).adjusted(-2, -2, 2, 2).contains(cursor))
+        if (panel->isVisible() && (static_cast<ToolPanelSurface*>(panel)->placedGeometry() & parent->rect()).adjusted(-2, -2, 2, 2).contains(cursor))
             hovered = true;
     if (hovered || m_pinned || ToolPanelSurface::popupOwned(m_topPillWidget) || ToolPanelSurface::popupOwned(m_mainDockWidget)) {
         m_leave.invalidate();
@@ -438,11 +447,13 @@ void BottomNodeDock::setupUi(QWidget* parent) {
         m_slide = value.toDouble();
         applySlide();
     });
+    // Nothing is re-laid out at the end: the parked panels just land where the slide left them.
     connect(m_slideAnim, &QVariantAnimation::finished, this, [this]() {
-        if (m_slide >= 1.0 && m_mainDockWidget) m_mainDockWidget->setVisible(false);
+        const bool hidden = m_slide >= 1.0;
+        if (hidden) m_mainDockWidget->setVisible(false); // still parked: hiding exposes nothing
+        static_cast<ToolPanelSurface*>(m_mainDockWidget)->endMotion();
         m_slide = 0.0;
-        static_cast<ToolPanelSurface*>(m_topPillWidget)->setMotionHold(false);
-        static_cast<ToolPanelSurface*>(m_mainDockWidget)->setMotionHold(false);        emit dockToggled();
+        static_cast<ToolPanelSurface*>(m_topPillWidget)->endMotion();
     });
     connect(m_collapseBtn, &QPushButton::clicked, this, [this]() {
         if (m_mainDockWidget) setPaletteExpanded(paletteHeadingHidden());

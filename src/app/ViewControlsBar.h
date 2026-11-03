@@ -65,6 +65,7 @@ private:
     std::function<void()> m_refreshPin;
     QWidget* m_contentWidget{nullptr};
     QVariantAnimation* m_slideAnim{nullptr};
+    QRect m_morphFrom; // bar geometry when the collapse/expand started
     void setContentExpanded(bool show);
     QPushButton* m_resetCameraBtn{nullptr};
     QPushButton* m_dollyZoomBtn{nullptr};
