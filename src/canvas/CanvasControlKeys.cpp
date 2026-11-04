@@ -50,6 +50,10 @@ bool CanvasWidget::handleControlKeys(QKeyEvent *event, int key, const Canvas::Po
     if ((event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) ==
             (Qt::ControlModifier | Qt::ShiftModifier) ||
         (isPhysicalModifierDown(VK_CONTROL) && isPhysicalModifierDown(VK_SHIFT))) {
+        if (key == Qt::Key_V) {
+            pasteImagesWithoutNodes();
+            return true;
+        }
         if (key == Qt::Key_C) {
             spawnNode(Canvas::NodeKind::CharacterCard, cursorWorld);
             return true;

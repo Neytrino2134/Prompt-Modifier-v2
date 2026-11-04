@@ -94,6 +94,8 @@ class CanvasWidget : public QWidget {
     void importImageFiles(const QStringList &filePaths, const Canvas::Point2D &centerWorldPos);
     // Plain image entities (no node chrome); used by "detach to canvas" and the Shift drop menu.
     void importImagesAsEntities(const QStringList &filePaths, const Canvas::Point2D &centerWorldPos);
+    // Ctrl+Shift+V: clipboard images / image files become plain canvas images at the cursor.
+    void pasteImagesWithoutNodes();
     // Edge/corner resize grips of plain image entities: bit mask 1=L 2=R 4=T 8=B, 0 = none.
     int imageResizeHandleAt(const Canvas::Point2D &worldPos, Canvas::EntityId *entityId = nullptr) const;
     static Qt::CursorShape imageResizeCursor(int handle);

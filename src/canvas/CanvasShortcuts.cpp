@@ -105,6 +105,8 @@ void CanvasWidget::registerShortcuts() {
         keyPressEvent(&event);
         setProperty("shortcutBypass", false);
     });
+    registry.add("canvas.pasteImage", "Холст", "Paste Image Without Node", {QKeySequence("Ctrl+Shift+V")}, this,
+                 bypass("Ctrl+Shift+V"));
     registry.add("canvas.all", "Холст", "Select All", {QKeySequence("Ctrl+A")}, this, [this] {
         setProperty("shortcutBypass", true);
         QKeyEvent event(QEvent::KeyPress, QKeySequence("Ctrl+A")[0].key(),

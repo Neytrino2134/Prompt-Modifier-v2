@@ -130,6 +130,32 @@ void CanvasWidget::dockSelectedNodes(Canvas::DockSlot slot) {
             dockNode(node, slot);
 }
 
+void CanvasWidget::pasteImagesWithoutNodes() {
+    const auto items = m_clipboardService.extractClipboardItems();
+    QStringList files;
+    const QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/pasted";
+    QDir().mkpath(cacheDir);
+    for (size_t i = 0; i < items.size(); ++i) {
+        if (items[i].type == Services::ClipboardItem::Type::FilePath) {
+            files.append(QString::fromStdString(items[i].filePath));
+        } else if (items[i].type == Services::ClipboardItem::Type::ImageData && !items[i].image.isNull()) {
+            const QString path = QString("%1/pasted_%2_%3.png")
+                                     .arg(cacheDir, QDateTime::currentDateTime().toString("yyyyMMdd_hhmmss_zzz"))
+                                     .arg(i);
+            if (items[i].image.save(path, "PNG"))
+                files.append(path);
+        }
+    }
+    if (files.isEmpty()) {
+        emit statusMessageChanged("Clipboard has no image to paste");
+        return;
+    }
+    const QPoint local = mapFromGlobal(QCursor::pos());
+    const QPoint screen = rect().contains(local) ? local : QPoint(width() / 2, height() / 2);
+    const auto world = m_camera.screenToWorld(float(screen.x()), float(screen.y()), float(width()), float(height()));
+    importImagesAsEntities(files, world);
+}
+
 void CanvasWidget::pasteFromClipboard(const std::optional<Canvas::Point2D> &targetPos) {
     const auto selection=m_scene.getSelectedEntities();
     if(selection.size()==1 && pasteIntoImageEditor(std::dynamic_pointer_cast<Canvas::NodeEntity>(selection.front())))return;
