@@ -47,7 +47,14 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
     state.iconButton(layout.previewSizeButton(false,true),UI::IconType::Plus,95);
 
     // 2. Input Thumbnails Grid (4 columns x 3 rows = 12 slots)
-    float inGridY = float(layout.inputCard(0).y()); state.panel(layout.inputViewport());
+    float inGridY = float(layout.inputCard(0).y()); { // darker input window, set apart from the node background (like the Input node panels)
+        p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(11,19,30));p.drawRoundedRect(layout.inputViewport(),9,9);
+        const auto divider=layout.divider();const bool hot=node.getHoveredEditorControl()==98;
+        p.setPen(QPen(hot?UI::Theme::color(48,201,232):UI::Theme::color(46,71,91),hot?2:1));
+        p.drawLine(QPointF(divider.left(),divider.center().y()+2),QPointF(divider.right(),divider.center().y()+2));
+        p.setPen(QPen(hot?UI::Theme::color(161,237,248):UI::Theme::color(99,139,162),1.5));
+        for(int offset:{-2,1,4})p.drawLine(QPointF(divider.center().x()-13,divider.center().y()+offset),QPointF(divider.center().x()+13,divider.center().y()+offset));
+    }
     const bool addHover=node.getProperty("input_area_hover","0")=="1"||node.getProperty("image_drop_hover","0")=="1";
     int inCols = layout.galleryColumns(false);
     int inRows = layout.galleryRows(false);

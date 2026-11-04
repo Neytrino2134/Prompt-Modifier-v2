@@ -13,6 +13,7 @@ struct ImageEditorLayout {
     }
     float leftX=20,leftW,rightX,rightW,contentY,contentH;
     float batchY,sequenceY,sequenceH,promptBarY,promptBarH,promptY,controlsY;
+    float lowerExtra=0,minLowerExtra=-52,maxLowerExtra=0; // the divider grows / shrinks the prompt block
     bool sourceBankB=false;
     bool sequenceEnabled=false;
     float inputPreviewSize,outputPreviewSize;
@@ -27,7 +28,11 @@ struct ImageEditorLayout {
         contentY=node.getHeaderHeight()+12;contentH=node.getBounds().height-contentY-40;
         sequenceH=120;
         promptBarH=38.f;
-        promptY=contentY+contentH-132;
+        // Divider position: extra height of the lower block (prompt box). The input window keeps at least 120.
+        const float baseBatchY=contentY+contentH-132-8-promptBarH-8-sequenceH-8-64;
+        maxLowerExtra=std::max(0.f,(baseBatchY-contentY-72)-120.f);
+        lowerExtra=std::clamp(std::strtof(node.getProperty("editor_lower_extra","0").c_str(),nullptr),minLowerExtra,maxLowerExtra);
+        promptY=contentY+contentH-132-lowerExtra;
         promptBarY=promptY-promptBarH-8;
         sequenceY=promptBarY-sequenceH-8;
         batchY=sequenceY-64;
@@ -50,7 +55,9 @@ struct ImageEditorLayout {
     QRectF promptLibraryWindow() const {return {leftX+leftW-204.f,promptBarY,36.f,promptBarH};}
     QRectF promptAction(int index) const {return {leftX+leftW+(index==0?-162.f:-162.f+(index+1)*42.f),promptBarY,36.f,promptBarH};}
     QRectF promptClearText() const {return {leftX+leftW-120.f,promptBarY,36.f,promptBarH};}
-    QRectF prompt() const {return {leftX,promptY,leftW,132};}
+    QRectF prompt() const {return {leftX,promptY,leftW,132+lowerExtra};}
+    // Draggable divider between the input window and the settings / prompt block below it.
+    QRectF divider() const {return {leftX,batchY-8,leftW,8};}
     QRectF inputViewport()const{return {leftX,contentY+64,leftW,std::max(48.f,batchY-contentY-72)};}
     QRectF selectionButton(bool output,int index)const{return {output?rightX+rightW-122+index*30:leftX+index*30,output?contentY:contentY+32,26,26};}
     QRectF clearOutputs()const{return toolbar(8);}
@@ -109,6 +116,7 @@ struct ImageEditorLayout {
     QRectF rangeApply() const {return {rightX+188,toolbarY()+1,24,22};}
     QRectF hoverRect(int id)const {
         if(id>=94&&id<=97)return previewSizeButton(id>=96,id%2);
+        if(id==98)return divider();
         if(id>=40&&id<=47)return toolbar(id-40);
         if(id>=60&&id<=62)return inputHeaderAction(id-60);
         if(id==88)return inputHeaderAction(3);
@@ -128,6 +136,7 @@ struct ImageEditorLayout {
     }
     int hoverAt(QPointF position,bool sequenceEnabled) const {
         for(int id=94;id<=97;++id)if(hoverRect(id).contains(position))return id;
+        if(divider().adjusted(0,-3,0,3).contains(position))return 98;
         if(scrollTrack(false).adjusted(-3,0,3,0).contains(position))return 86;
         if(scrollTrack(true).adjusted(-3,0,3,0).contains(position))return 87;
         for(int id:{32,33})if(control(id).contains(position))return id;

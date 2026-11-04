@@ -299,7 +299,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                                                                                  : Qt::ArrowCursor);
                 } else if (node->getKind() == Canvas::NodeKind::ImageEditor) {
                     const Canvas::ImageEditorLayout layout(*node);const QPointF local(localX,localY);
-                    setCursor(layout.prompt().contains(local)?Qt::IBeamCursor:layout.hoverAt(local,node->isSequenceMode())>=0?Qt::PointingHandCursor:Qt::ArrowCursor);
+                    setCursor(layout.prompt().contains(local)?Qt::IBeamCursor:layout.hoverAt(local,node->isSequenceMode())==98?Qt::SizeVerCursor:layout.hoverAt(local,node->isSequenceMode())>=0?Qt::PointingHandCursor:Qt::ArrowCursor);
                 } else if (node->getKind() == Canvas::NodeKind::ImageOutput) {
                     const std::string path = !node->getOutputImagePath().empty() ? node->getOutputImagePath()
                                                                                  : node->getImagePathA();

@@ -18,6 +18,12 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
         Canvas::EditorCanvasPaging::scrollTo(*hitNode,output,localY-offset);
         update();event->accept();return true;
     }
+    if(layout.divider().adjusted(0,-3,0,3).contains(QPointF(localX,localY))) { // drag: resize the input window vs. the prompt block
+        setProperty("editorLowerResizeNode",QVariant::fromValue<qulonglong>(hitNode->getId()));
+        setProperty("editorLowerResizeStartY",worldPos.y);
+        setProperty("editorLowerResizeStartExtra",layout.lowerExtra);
+        m_dragImageCandidateNodeId=0;event->accept();return true;
+    }
     if(!hitNode->isSequenceMode()&&(layout.control(32).contains(QPointF(localX,localY))||layout.control(33).contains(QPointF(localX,localY))))return true;
     const int control = layout.controlAt(QPointF(localX, localY), hitNode->isSequenceMode());
     if (control >= 0) {

@@ -65,6 +65,19 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
         setCursor(Qt::PointingHandCursor);update();event->accept();return;
     }
     setProperty("editorScrollNode",QVariant());
+    const auto editorLowerId=property("editorLowerResizeNode").toULongLong();
+    if(editorLowerId&&(event->buttons()&Qt::LeftButton)) {
+        const auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(editorLowerId));
+        if(node&&node->getKind()==Canvas::NodeKind::ImageEditor) {
+            const Canvas::ImageEditorLayout layout(*node);
+            const double extra=std::clamp(property("editorLowerResizeStartExtra").toDouble()-(worldPos.y-property("editorLowerResizeStartY").toDouble()),
+                                          double(layout.minLowerExtra),double(layout.maxLowerExtra));
+            node->setProperty("editor_lower_extra",std::to_string(extra));
+            node->markDirty();m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            setCursor(Qt::SizeVerCursor);update();event->accept();return;
+        }
+    }
+    setProperty("editorLowerResizeNode",QVariant());
     const auto lowerResizeId = property("inputLowerResizeNode").toULongLong();
     if (lowerResizeId && (event->buttons() & Qt::LeftButton)) {
         const auto node =
