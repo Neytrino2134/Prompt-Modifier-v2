@@ -65,6 +65,7 @@ void MainWindow::setupCanvasDocks() { // 3. Bottom Node Dock (Floating center bo
     connect(m_bottomNodeDock, &UI::BottomNodeDock::dockToggled, this, &MainWindow::repositionOverlayPanels);
     UI::ToolbarStyle::onChanged = [guard = QPointer<MainWindow>(this)] { if (guard) guard->repositionOverlayPanels(); }; // settings: panel style / auto-hide
     connect(m_bottomNodeDock, &UI::BottomNodeDock::saveRequested, this, &MainWindow::onSaveProject);
+    connect(m_bottomNodeDock, &UI::BottomNodeDock::saveCanvasRequested, this, &MainWindow::onSaveCanvas);
     connect(m_bottomNodeDock, &UI::BottomNodeDock::loadRequested, this, &MainWindow::onOpenProject);
     connect(m_bottomNodeDock, &UI::BottomNodeDock::spawnNodeRequested, this, [this](Canvas::NodeKind kind) {
         float w = static_cast<float>(m_canvasWidget->width());

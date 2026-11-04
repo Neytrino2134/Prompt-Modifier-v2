@@ -78,6 +78,8 @@ class MainWindow : public QMainWindow {
     void onOpenProject();
     void onSaveProject();
     void onQuickSave();
+    void onSaveCanvas();
+    void saveDocumentAs(bool canvas);
     void onImportImages();
     void onClearCanvas();
     void onFrameAll();

@@ -578,11 +578,13 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     addGroupWithSeparator(DockGroupType::Games, "Games", {gameGenBtn}, mainLayout);
 
     // 12. FILE Group
-    auto* saveBtn = createActionBtn(IconType::Save, "Save Canvas As", "Save the current canvas to a project file", "Ctrl+Shift+S");
-    auto* openBtn = createActionBtn(IconType::Folder, "Open Graph", "Open existing project file", "Ctrl+O");
+    auto* saveBtn = createActionBtn(IconType::Save, "Save Project As", "Save the whole project (all canvases) to a file", "Ctrl+Shift+S");
+    auto* saveCanvasBtn = createActionBtn(IconType::Save, "Save Canvas As", "Save only the active canvas and its content", "Ctrl+Alt+Shift+S");
+    auto* openBtn = createActionBtn(IconType::Folder, "Open Project / Canvas", "A project replaces the current one; a canvas is added as a new tab", "Ctrl+O");
     connect(saveBtn, &QPushButton::clicked, this, &BottomNodeDock::saveRequested);
+    connect(saveCanvasBtn, &QPushButton::clicked, this, &BottomNodeDock::saveCanvasRequested);
     connect(openBtn, &QPushButton::clicked, this, &BottomNodeDock::loadRequested);
-    addGroupWithSeparator(DockGroupType::File, "File", {saveBtn, openBtn}, mainLayout);
+    addGroupWithSeparator(DockGroupType::File, "File", {saveBtn, saveCanvasBtn, openBtn}, mainLayout);
 
     // Initialize default view mode
     setViewMode(ToolbarViewMode::Simple);

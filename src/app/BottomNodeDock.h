@@ -68,6 +68,7 @@ signals:
     void openQueueRequested();
     void runPipelineRequested();
     void saveRequested();
+    void saveCanvasRequested();
     void loadRequested();
     void dockToggled();
 

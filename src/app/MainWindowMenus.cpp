@@ -63,7 +63,8 @@ void MainWindow::createMenus() {
                         QKeySequence("Ctrl+E"));
     fileMenu->addSeparator();
     fileMenu->addAction("&Open Project...", this, &MainWindow::onOpenProject, QKeySequence::Open);
-    fileMenu->addAction("&Save Project...", this, &MainWindow::onSaveProject, QKeySequence::SaveAs);
+    fileMenu->addAction("&Save Project As...", this, &MainWindow::onSaveProject, QKeySequence::SaveAs);
+    fileMenu->addAction("Save Canvas As...", this, &MainWindow::onSaveCanvas, QKeySequence("Ctrl+Alt+Shift+S"));
     fileMenu->addAction("Quick Save", this, &MainWindow::onQuickSave, QKeySequence::Save);
     fileMenu->addSeparator();
     fileMenu->addAction("&Clear Canvas", this, &MainWindow::onClearCanvas);
@@ -294,7 +295,7 @@ void MainWindow::createMenus() {
     using UI::IconType;
     static const QHash<QString, IconType> icons{
         {"Import Images...", IconType::Image}, {"Export Canvas Image...", IconType::ArchiveBox},
-        {"Open Project...", IconType::Folder}, {"Save Project...", IconType::Save},
+        {"Open Project...", IconType::Folder}, {"Save Project As...", IconType::Save}, {"Save Canvas As...", IconType::Save},
         {"Clear Canvas", IconType::ClearCacheBroom}, {"Exit", IconType::WinClose},
         {"Undo", IconType::Undo}, {"Redo", IconType::Redo}, {"Copy Selection", IconType::Copy},
         {"Duplicate Selection", IconType::Stack}, {"Paste", IconType::ClipboardPaste},

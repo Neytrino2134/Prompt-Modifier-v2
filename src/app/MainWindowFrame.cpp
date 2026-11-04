@@ -340,6 +340,16 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
             if(event->type()==QEvent::KeyPress&&!key->isAutoRepeat())onQuickSave();
             return true;
         }
+        if(normalized.key()==Qt::Key_S&&(key->modifiers()&~Qt::KeypadModifier)==(Qt::ControlModifier|Qt::ShiftModifier|Qt::AltModifier)) { // save canvas as
+            key->accept();
+            if(event->type()==QEvent::KeyPress&&!key->isAutoRepeat())QTimer::singleShot(0,this,&MainWindow::onSaveCanvas);
+            return true;
+        }
+        if(normalized.key()==Qt::Key_O&&(key->modifiers()&~Qt::KeypadModifier)==Qt::ControlModifier) { // open
+            key->accept();
+            if(event->type()==QEvent::KeyPress&&!key->isAutoRepeat())QTimer::singleShot(0,this,&MainWindow::onOpenProject);
+            return true;
+        }
         if(normalized.key()==Qt::Key_S&&(key->modifiers()&~Qt::KeypadModifier)==(Qt::ControlModifier|Qt::ShiftModifier)) { // save as
             key->accept();
             if(event->type()==QEvent::KeyPress&&!key->isAutoRepeat())QTimer::singleShot(0,this,&MainWindow::onSaveProject);

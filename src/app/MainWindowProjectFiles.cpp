@@ -19,6 +19,8 @@
 #include "MainWindow.h"
 #include "MainWindowUiTypes.h"
 #include "NotificationCenter.h"
+#include "ConfirmDialog.h"
+#include "Localization.h"
 #include "ImageEditorModal.h"
 #include "ImageEditorSettingsDialog.h"
 #include "../rendering/NodeUiRenderer.h"
@@ -86,7 +88,7 @@ namespace App {
 
 void MainWindow::onOpenProject() {
     const auto path = QFileDialog::getOpenFileName(
-        this, "Open Project / Canvas",
+        this, UI::I18n::text("Open Project / Canvas"),
         Services::StoragePaths::directory(Services::StoragePaths::Category::Projects),
         "Supported files (*.pmpx *.pmcx *.pmp *.pmc *.pmproj *.json);;Native project (*.pmpx);;Native canvas "
         "(*.pmcx);;React project (*.pmp);;React canvas (*.pmc);;All files (*.*)");
@@ -99,79 +101,70 @@ void MainWindow::onOpenProject() {
     }
     const auto data = file.readAll();
     const auto root = QJsonDocument::fromJson(data).object();
+    const bool project = root["format"].toString() == "PromptModifier2.Project" ||
+                         root["type"].toString() == "prompt-modifier-project" ||
+                         (root.contains("tabs") && root["tabs"].isArray() && !root.contains("format"));
     bool ok = false;
-    if (root["format"].toString() == "PromptModifier2.Project") {
-        ok = loadWorkspace(data);
-        if (ok)
-            m_projectPath = path;
-    } else if (root["type"].toString() == "prompt-modifier-project" ||
-               (root.contains("tabs") && root["tabs"].isArray() && !root.contains("format"))) {
-        ok = loadReactProject(data);
+    if (project) {
+        // A project replaces everything that is open now.
+        if (!UI::confirmAction(this, UI::I18n::text("Open project"),
+                               UI::I18n::text("Opening a project deletes the current project without a way back. "
+                                              "Every canvas that is open now will be replaced."),
+                               UI::I18n::text("Continue")))
+            return;
+        if (root["format"].toString() == "PromptModifier2.Project")
+            ok = loadWorkspace(data);
+        else
+            ok = loadReactProject(data);
         if (ok)
             m_projectPath = path;
     } else {
+        // A canvas is added to the open project as a new tab.
         const bool reactCanvas = root["type"].toString() == "prompt-modifier-canvas" ||
                                  (!root.contains("format") && root["nodes"].isArray());
-        ok = reactCanvas
-                 ? Serialization::SceneSerializer::importReactCanvas(
-                       root, m_canvasWidget->getScene(), m_canvasWidget->getCamera(), m_canvasWidget->size())
-                 : Serialization::SceneSerializer::deserializeFromByteArray(data, m_canvasWidget->getScene(),
-                                                                            m_canvasWidget->getCamera());
+        Canvas::CanvasScene scene;
+        Canvas::CanvasCamera camera;
+        ok = reactCanvas ? Serialization::SceneSerializer::importReactCanvas(root, scene, camera, m_canvasWidget->size())
+                         : Serialization::SceneSerializer::deserializeFromByteArray(data, scene, camera);
         if (ok) {
-            Services::GraphExecutionEngine::instance().cancelExecution();
-            m_canvasWidget->getCommandHistory().clear();
-            auto &state = m_tabStates[m_activeTabId];
-            state.filePath = path;
-            state.name = QFileInfo(path).completeBaseName();
-            m_appHeader->getTabsBar()->renameTab(m_activeTabId, state.name);
-            m_canvasWidget->update();
-            updateStatusInfo();
+            const QString tid = "tab_" + QUuid::createUuid().toString(QUuid::WithoutBraces);
+            const QString name = QFileInfo(path).completeBaseName();
+            m_tabStates[tid] = TabState{tid, name, path, Serialization::SceneSerializer::serializeToByteArray(scene, camera), false};
+            m_appHeader->getTabsBar()->addTab(tid, name);
+            onTabSwitched(tid);
         }
     }
     if (!ok)
         QMessageBox::warning(this, "Open failed", "Unsupported or damaged document.");
     else {
         onAutosaveTick();
-        m_appHeader->showToast("Document loaded", "success");
+        m_appHeader->showToast(project ? "Project loaded" : "Canvas added to the project", "success");
     }
 }
 
-void MainWindow::onSaveProject() {
+// Project = every canvas of the workspace (format "PromptModifier2.Project");
+// canvas = the active canvas only (format "PromptModifier2.Canvas").
+void MainWindow::saveDocumentAs(bool canvas) {
     if (m_canvasWidget)
         m_canvasWidget->finishInNodeTextEdit();
-    const auto projectDirectory =
-        Services::StoragePaths::directory(Services::StoragePaths::Category::Projects);
-    const auto canvasDirectory = Services::StoragePaths::directory(Services::StoragePaths::Category::Canvas);
-    if (projectDirectory.isEmpty() || canvasDirectory.isEmpty()) {
+    const auto directory = Services::StoragePaths::directory(canvas ? Services::StoragePaths::Category::Canvas
+                                                                    : Services::StoragePaths::Category::Projects);
+    if (directory.isEmpty()) {
         QMessageBox::warning(this, "Save failed", "Cannot create project/canvas storage folders.");
         return;
     }
-    QFileDialog dialog(this, "Save Project / Canvas",
-                       m_projectPath.isEmpty() ? QDir(projectDirectory).filePath("project.pmpx")
-                                               : m_projectPath,
-                       "Native project (*.pmpx);;Native canvas (*.pmcx)");
-    dialog.setAcceptMode(QFileDialog::AcceptSave);
-    dialog.setDefaultSuffix("pmpx");
-    connect(&dialog, &QFileDialog::filterSelected, &dialog,
-            [&dialog, projectDirectory, canvasDirectory](const QString &filter) {
-                const bool canvas = filter.contains("pmcx");
-                dialog.setDefaultSuffix(canvas ? "pmcx" : "pmpx");
-                const auto currentDirectory = dialog.directory().absolutePath();
-                if (currentDirectory == projectDirectory || currentDirectory == canvasDirectory)
-                    dialog.setDirectory(canvas ? canvasDirectory : projectDirectory);
-            });
-    if (dialog.exec() != QDialog::Accepted || dialog.selectedFiles().isEmpty())
+    const QString suggested = canvas ? QDir(directory).filePath(m_tabStates[m_activeTabId].name + ".pmcx")
+                                     : (m_projectPath.isEmpty() ? QDir(directory).filePath("project.pmpx") : m_projectPath);
+    QString path = QFileDialog::getSaveFileName(
+        this, UI::I18n::text(canvas ? "Save Canvas As" : "Save Project As"), suggested,
+        canvas ? "Native canvas (*.pmcx)" : "Native project (*.pmpx)");
+    if (path.isEmpty())
         return;
-    const QString selected = dialog.selectedNameFilter();
-    auto path = dialog.selectedFiles().first();
-    const bool canvas =
-        selected.contains("pmcx") || QFileInfo(path).suffix().compare("pmcx", Qt::CaseInsensitive) == 0;
-    if (canvas && QFileInfo(path).suffix().compare("pmpx", Qt::CaseInsensitive) == 0)
-        path = QFileInfo(path).path() + "/" + QFileInfo(path).completeBaseName() + ".pmcx";
-    if (QFileInfo(path).suffix().isEmpty())
-        path += canvas ? ".pmcx" : ".pmpx";
-    const auto bytes = canvas ? Serialization::SceneSerializer::serializeToByteArray(
-                                    m_canvasWidget->getScene(), m_canvasWidget->getCamera())
+    const QString suffix = canvas ? "pmcx" : "pmpx";
+    if (QFileInfo(path).suffix().compare(suffix, Qt::CaseInsensitive) != 0)
+        path += "." + suffix;
+    const auto bytes = canvas ? Serialization::SceneSerializer::serializeToByteArray(m_canvasWidget->getScene(),
+                                                                                     m_canvasWidget->getCamera())
                               : serializeWorkspace();
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit()) {
@@ -186,6 +179,8 @@ void MainWindow::onSaveProject() {
     Services::Notifications::fileSaved(path, canvas ? "Холст сохранён" : "Проект сохранён");
 }
 
+void MainWindow::onSaveProject() { saveDocumentAs(false); }
+void MainWindow::onSaveCanvas() { saveDocumentAs(true); }
 bool MainWindow::loadReactProject(const QByteArray &data) {
     const auto root = QJsonDocument::fromJson(data).object();
     if (!root.contains("tabs") || !root["tabs"].isArray())
