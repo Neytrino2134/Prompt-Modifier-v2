@@ -117,6 +117,22 @@ void alignSelectedEntities(CanvasScene& scene, Commands::CommandHistory& history
             curY += ent->getBounds().height + spacing;
         }
         status("Distributed nodes: Vertically");
+    } else if (mode == NodeAlignMode::PackHorizontally || mode == NodeAlignMode::PackVertically) {
+        const bool horizontal = mode == NodeAlignMode::PackHorizontally;
+        auto sorted = selected;
+        std::sort(sorted.begin(), sorted.end(), [&](const auto& a, const auto& b) {
+            return horizontal ? a->getBounds().x < b->getBounds().x : a->getBounds().y < b->getBounds().y;
+        });
+        float cursor = horizontal ? minX : minY;
+        for (const auto& ent : sorted) {
+            auto b = ent->getBounds();
+            Canvas::Point2D curPos{b.x, b.y};
+            (horizontal ? b.x : b.y) = cursor;
+            moves.push_back({ent->getId(), curPos, {b.x, b.y}});
+            scene.updateEntityBounds(ent->getId(), b);
+            cursor += horizontal ? b.width : b.height;
+        }
+        status(horizontal ? "Packed nodes: Left to Right" : "Packed nodes: Top to Bottom");
     }
 
     if (!moves.empty()) {

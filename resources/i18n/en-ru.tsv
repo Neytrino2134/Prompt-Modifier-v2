@@ -2111,3 +2111,8 @@ Click: ungroup nodes. Shift+click: delete the group with its content.	Клик: 
 Save Project (Ctrl+S)	Сохранить проект (Ctrl+S)
 Quick Save	Быстрое сохранение
 Project saved	Проект сохранён
+Pack Horizontally	Вплотную по горизонтали
+Pack Vertically	Вплотную по вертикали
+Equal gaps from the first node to the last.	Одинаковые промежутки от первой ноды к последней.
+Flush against each other, left to right.	Вплотную друг к другу, слева направо.
+Flush against each other, top to bottom.	Вплотную друг к другу, сверху вниз.

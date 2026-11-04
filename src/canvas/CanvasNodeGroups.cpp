@@ -14,17 +14,27 @@ namespace Groups = Canvas::NodeGroupLayout;
 
 namespace {
 constexpr float kPanelHeight = 36.f, kButton = 28.f, kGap = 4.f, kSeparator = 9.f;
-constexpr Canvas::NodeAlignMode kAlignModes[6] = {
+constexpr int kPanelButtons = 12;
+constexpr Canvas::NodeAlignMode kAlignModes[10] = {
     Canvas::NodeAlignMode::Left, Canvas::NodeAlignMode::CenterHorizontal, Canvas::NodeAlignMode::Right,
-    Canvas::NodeAlignMode::Top,  Canvas::NodeAlignMode::CenterVertical,   Canvas::NodeAlignMode::Bottom};
+    Canvas::NodeAlignMode::Top,  Canvas::NodeAlignMode::CenterVertical,   Canvas::NodeAlignMode::Bottom,
+    Canvas::NodeAlignMode::DistributeHorizontally, Canvas::NodeAlignMode::PackHorizontally,
+    Canvas::NodeAlignMode::DistributeVertically, Canvas::NodeAlignMode::PackVertically};
 // Tooltip title and shortcut command of each toolbar button (undo, redo, align ×6).
-const char *const kButtonTitles[8] = {"Undo", "Redo", "Align Left", "Align Center Horizontal", "Align Right",
-                                      "Align Top", "Align Center Vertical", "Align Bottom"};
+const char *const kButtonTitles[kPanelButtons] = {
+    "Undo", "Redo", "Align Left", "Align Center Horizontal", "Align Right", "Align Top", "Align Center Vertical",
+    "Align Bottom", "Distribute Horizontally", "Pack Horizontally", "Distribute Vertically", "Pack Vertically"};
 const char *const kGroupButtonTitles[Canvas::NodeGroupLayout::buttonCount] = {
     "Rename Group", "Copy", "Duplicate group with content", "Save to Catalog", "Save to Disk", "Ungroup"};
-const char *const kButtonCommands[8] = {"canvas.undo", "canvas.redo", "canvas.align.left", "canvas.align.horizontal",
-                                        "canvas.align.right", "canvas.align.top", "canvas.align.vertical",
-                                        "canvas.align.bottom"};
+const char *const kButtonCommands[kPanelButtons] = {
+    "canvas.undo", "canvas.redo", "canvas.align.left", "canvas.align.horizontal", "canvas.align.right",
+    "canvas.align.top", "canvas.align.vertical", "canvas.align.bottom", "canvas.align.distributeX", "",
+    "canvas.align.distributeY", ""};
+// Tooltip descriptions of the spacing buttons.
+const char *const kButtonHints[kPanelButtons] = {
+    "", "", "", "", "", "", "", "",
+    "Equal gaps from the first node to the last.", "Flush against each other, left to right.",
+    "Equal gaps from the first node to the last.", "Flush against each other, top to bottom."};
 
 void ensureTexture(Rendering::TextureManager *textures, const std::string &key, const std::function<QImage()> &paint) {
     if (textures->getTextureSRV(key))
@@ -96,6 +106,32 @@ void paintAlignIcon(QPainter &p, int mode, QRectF box) {
     };
     bar(3.f, longBar, start(longBar));
     bar(9.5f, shortBar, start(shortBar));
+    p.restore();
+}
+
+// Spacing glyphs: index 0 equal gaps, 1 flush; vertical mirrors them across the diagonal.
+void paintSpacingIcon(QPainter &p, bool pack, bool vertical, QRectF box) {
+    p.save();
+    p.translate(box.center() - QPointF(8, 8));
+    if (vertical)
+        p.setTransform(QTransform(0, 1, 1, 0, 0, 0), true);
+    const QColor color = p.pen().color();
+    p.setPen(QPen(color, 1.6, Qt::SolidLine, Qt::RoundCap));
+    p.setBrush(Qt::NoBrush);
+    if (pack) {
+        p.drawLine(QPointF(1.5, 1), QPointF(1.5, 15));
+        p.setPen(Qt::NoPen);
+        p.setBrush(color);
+        p.drawRoundedRect(QRectF(3.5, 3, 3.5, 10), 1, 1);
+        p.drawRoundedRect(QRectF(7.2, 5, 3.5, 6), 1, 1);
+        p.drawRoundedRect(QRectF(10.9, 4, 3.5, 8), 1, 1);
+    } else {
+        p.drawLine(QPointF(1.5, 1), QPointF(1.5, 15));
+        p.drawLine(QPointF(14.5, 1), QPointF(14.5, 15));
+        p.setPen(Qt::NoPen);
+        p.setBrush(color);
+        p.drawRoundedRect(QRectF(6.25, 4, 3.5, 8), 1, 1);
+    }
     p.restore();
 }
 
@@ -290,8 +326,8 @@ std::optional<CanvasWidget::SelectionPanel> CanvasWidget::selectionPanel() const
     const QFontMetricsF metrics(uiFont(13.f, true));
     const float createWidth = std::ceil(float(metrics.horizontalAdvance(createLabel(count)))) + 16.f + 8.f + 32.f;
     float x = kGap;
-    for (int i = 0; i < 8; ++i) {
-        if (i == 2 || i == 5)
+    for (int i = 0; i < kPanelButtons; ++i) {
+        if (i == 2 || i == 5 || i == 8 || i == 10)
             x += kSeparator;
         panel.buttons[i] = {x, (kPanelHeight - kButton) * .5f, kButton, kButton};
         x += kButton + kGap;
@@ -316,11 +352,11 @@ int CanvasWidget::selectionPanelHit(QPointF pos) const {
     const float x = float(pos.x()), y = float(pos.y());
     if (panel->create.contains(x, y))
         return 0;
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < kPanelButtons; ++i)
         if (panel->buttons[i].contains(x, y))
             return i + 1;
     // The toolbar background swallows clicks so they do not reach the canvas below.
-    return panel->toolbar.contains(x, y) ? 9 : -1;
+    return panel->toolbar.contains(x, y) ? kPanelButtons + 1 : -1;
 }
 
 bool CanvasWidget::selectionPanelPress(QMouseEvent *event) {
@@ -336,7 +372,7 @@ bool CanvasWidget::selectionPanelPress(QMouseEvent *event) {
         undoAction();
     else if (hit == 2)
         redoAction();
-    else if (hit <= 8)
+    else if (hit <= kPanelButtons)
         alignSelectedNodes(kAlignModes[hit - 3]);
     m_selectionPanelHover = selectionPanelHit(event->position());
     update();
@@ -374,14 +410,16 @@ bool CanvasWidget::groupPointerHover(QMouseEvent *event, const Canvas::Point2D &
         if (hover == 0 && panel)
             StyledTooltip::showTooltip(I18n::text("Group selected nodes"), anchor(panel->create), TooltipPlacement::Top,
                                        ShortcutRegistry::instance().badge("canvas.align.group"));
-        else if (hover >= 1 && hover <= 8 && panel)
-            StyledTooltip::showTooltip(I18n::text(kButtonTitles[hover - 1]), anchor(panel->buttons[hover - 1]),
-                                       TooltipPlacement::Top, ShortcutRegistry::instance().badge(kButtonCommands[hover - 1]));
+        else if (hover >= 1 && hover <= kPanelButtons && panel)
+            StyledTooltip::showTooltip(
+                I18n::text(kButtonTitles[hover - 1]), anchor(panel->buttons[hover - 1]), TooltipPlacement::Top,
+                kButtonCommands[hover - 1][0] ? ShortcutRegistry::instance().badge(kButtonCommands[hover - 1]) : QString(),
+                kButtonHints[hover - 1][0] ? I18n::text(kButtonHints[hover - 1]) : QString());
         m_selectionPanelHover = hover;
         requestFrame();
     }
     if (hover >= 0 || buttonGroup) {
-        setCursor(hover == 9 ? Qt::ArrowCursor : Qt::PointingHandCursor);
+        setCursor(hover == kPanelButtons + 1 ? Qt::ArrowCursor : Qt::PointingHandCursor);
         event->accept();
         return true;
     }
@@ -802,7 +840,7 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
         QPainter p(&image);
         p.setRenderHint(QPainter::Antialiasing);
         p.scale(dpr, dpr);
-        for (int i = 0; i < 8; ++i) {
+        for (int i = 0; i < kPanelButtons; ++i) {
             const auto b = panel->buttons[i];
             const QRectF button(b.x - r.x, b.y - r.y, b.width, b.height);
             const bool enabled = i == 0 ? canUndo : i == 1 ? canRedo : true;
@@ -817,9 +855,11 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
                               : UI::Theme::icon(UI::Theme::color(176, 198, 224)));
             if (i < 2)
                 paintHistoryIcon(p, i == 1, button);
-            else
+            else if (i < 8)
                 paintAlignIcon(p, i - 2, button);
-            if (i == 1 || i == 4) { // separators after redo and after the horizontal alignments
+            else
+                paintSpacingIcon(p, i % 2 == 1, i >= 10, button);
+            if (i == 1 || i == 4 || i == 7 || i == 9) { // separators between the button groups
                 p.setPen(QPen(UI::Theme::color(44, 64, 90), 1));
                 const float sx = float(button.right()) + kGap + kSeparator * .5f - 2.f;
                 p.drawLine(QPointF(sx, 8), QPointF(sx, r.height - 8));
