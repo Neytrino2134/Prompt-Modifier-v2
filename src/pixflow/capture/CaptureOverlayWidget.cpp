@@ -35,7 +35,7 @@
 namespace QuickCanvas {
 namespace {
 QString textEditorStyle(const QColor& color) {
-    return QString("QPlainTextEdit {background:rgba(17,28,43,120);color:%1;border:1px solid rgba(0,210,255,170);border-radius:5px;padding:3px;}").arg(color.name());
+    return QString("QPlainTextEdit {background:rgba(17,28,43,120);color:%1;border:1px solid rgba(31,78,121,220);border-radius:5px;padding:3px;}").arg(color.name());
 }
 // Colour button: a square with the current colour inside.
 QIcon colorIcon(const QColor& color) {
@@ -60,7 +60,7 @@ public:
         m_colorButton=new QPushButton(this);m_colorButton->setFixedSize(26,18);m_colorButton->setStyleSheet(style+"QPushButton {padding:0;}");
         m_colorButton->setIconSize({14,14});m_colorButton->setCursor(Qt::PointingHandCursor);m_colorButton->setFocusPolicy(Qt::NoFocus);m_colorButton->setToolTip("Цвет текста");m_colorButton->setMenu(colorMenu);
         // Help: an inert "?" whose tooltip carries the hints that used to sit inside the field.
-        m_helpButton=new QPushButton("?",this);m_helpButton->setFixedSize(22,18);m_helpButton->setFocusPolicy(Qt::NoFocus);
+        m_helpButton=new QPushButton("?",this);m_helpButton->setFixedSize(22,18);m_helpButton->setFocusPolicy(Qt::NoFocus);m_helpButton->setCursor(Qt::PointingHandCursor);
         m_helpButton->setStyleSheet("QPushButton {background:#17314a;color:#dce8f5;border:0;border-radius:4px;padding:0;font-size:12px;font-weight:700;} QPushButton:hover {background:#17314a;}");
         m_helpButton->setToolTip("Enter — добавить\nShift+Enter — новая строка\nEsc — отмена");
         m_closeButton=new QPushButton(this);m_closeButton->setFixedSize(22,18);m_closeButton->setFocusPolicy(Qt::NoFocus);m_closeButton->setCursor(Qt::PointingHandCursor);
@@ -79,7 +79,7 @@ protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);p.setRenderHint(QPainter::Antialiasing);
         const QRectF body=QRectF(rect()).adjusted(.5,.5,-.5,-.5);
-        p.setPen(QPen(QColor(0,210,255,200),1.2));p.setBrush(Qt::NoBrush);p.drawRoundedRect(body,6,6);
+        p.setPen(QPen(QColor(31,78,121,235),1.4));p.setBrush(Qt::NoBrush);p.drawRoundedRect(body,6,6);
         p.setPen(Qt::NoPen);p.setBrush(QColor(19,48,74,170));p.drawRoundedRect(headerRect(),4,4);
         p.setPen(QColor("#dce8f5"));QFont font=p.font();font.setPixelSize(11);font.setBold(true);p.setFont(font);
         p.drawText(headerRect().adjusted(8,0,-m_sizeButton->width()-m_colorButton->width()-m_helpButton->width()-m_closeButton->width()-20,0),Qt::AlignVCenter|Qt::AlignLeft,"Текст");
@@ -305,7 +305,7 @@ void CaptureOverlayWidget::beginText(const QPoint& point,const QSize& requested)
     const QPoint origin(std::clamp(point.x()-extra.left(),0,std::max(0,width()-size.width())),std::clamp(point.y()-extra.top(),0,std::max(0,height()-size.height())));
     m_textEditor->clear();
     auto font=m_textEditor->font();font.setFamily("Segoe UI");font.setPixelSize(m_textSize);m_textEditor->setFont(font);
-    static_cast<TextFrame*>(m_textFrame)->setLimit(rect()); // free movement: not bound to the capture rectanglestatic_cast<TextFrame*>(m_textFrame)->sync(m_textSize,m_color);
+    static_cast<TextFrame*>(m_textFrame)->setLimit(rect());static_cast<TextFrame*>(m_textFrame)->sync(m_textSize,m_color);
     m_textFrame->setGeometry(QRect(origin,size));
     for(auto* shortcut:m_shortcuts)shortcut->setEnabled(false);
     m_textFrame->show();m_textFrame->raise();m_textEditor->setFocus();
