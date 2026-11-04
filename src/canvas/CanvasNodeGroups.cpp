@@ -317,8 +317,12 @@ void CanvasWidget::toggleGroupGrouping(uint64_t groupId) {
 void CanvasWidget::alignGroupMembers(uint64_t groupId, int tool) {
     const auto it = std::find_if(m_scene.groups().begin(), m_scene.groups().end(),
                                  [&](const auto &g) { return g.id == groupId; });
-    if (it == m_scene.groups().end() || tool < 0 || tool >= 10)
+    if (it == m_scene.groups().end() || tool < 0 || tool >= Groups::toolCount)
         return;
+    if (tool < 2) { // step back / forward
+        tool == 0 ? undoAction() : redoAction();
+        return;
+    }
     std::vector<Canvas::EntityId> members, previous;
     for (auto id : it->members)
         if (auto entity = m_scene.getEntity(id); entity && isOnCanvas(*entity))
@@ -330,7 +334,7 @@ void CanvasWidget::alignGroupMembers(uint64_t groupId, int tool) {
     m_scene.clearSelection();
     for (auto id : members)
         m_scene.select(id, false);
-    alignSelectedNodes(kAlignModes[tool]);
+    alignSelectedNodes(kAlignModes[tool - 2]);
     m_scene.clearSelection();
     for (auto id : previous)
         m_scene.select(id, false);
@@ -468,7 +472,7 @@ bool CanvasWidget::groupPointerHover(QMouseEvent *event, const Canvas::Point2D &
             const auto top = m_camera.worldToScreen(b.x + b.width * .5f, b.y, float(width()), float(height()));
             QString title, hint;
             if (tool) {
-                const int t = hoverButton - Groups::buttonCount + 2;
+                const int t = hoverButton - Groups::buttonCount;
                 title = I18n::text(kButtonTitles[t]);
                 hint = kButtonHints[t][0] ? I18n::text(kButtonHints[t]) : QString();
             } else if (hoverButton == int(Groups::Button::Collapse)) {
@@ -865,11 +869,13 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
         const auto header = Groups::header(*rect);
         const auto title = QString::fromStdString(group.title);
         const auto strip = Groups::buttonStrip(*rect);
+        const auto leftStrip = Groups::leftStrip(*rect);
         const float hs = Groups::headerScale();
         const int hsKey = int(hs * 16.f);
-        const bool showButtons = !Groups::simpleMode() && strip.x > header.x + 60.f;
-        const float titleRoom = (showButtons ? strip.x : header.right()) - header.x - 20.f;
-        const Canvas::Rect titleRect{header.x + 12.f, header.y, std::clamp(titleRoom, 24.f, 480.f), header.height};
+        const bool showButtons = !Groups::simpleMode() && strip.x > leftStrip.right() + 60.f;
+        const float titleLeft = showButtons ? leftStrip.right() + 8.f * hs : header.x + 12.f;
+        const float titleRoom = (showButtons ? strip.x : header.right()) - titleLeft - 8.f;
+        const Canvas::Rect titleRect{titleLeft, header.y, std::clamp(titleRoom, 24.f, 480.f), header.height};
         const auto titleKey = "node_tex_group_title_" + std::to_string(qHash(title)) + "_" +
                               std::to_string(int(titleRect.width)) + "_" + std::to_string(int(titleRect.height)) + "_" +
                               std::to_string(hsKey) + "_" + std::to_string(scale) + "_" + theme;
@@ -889,7 +895,8 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
             const auto bar = Groups::toolbarRect(*rect);
             const int hoveredTool = group.id == m_groupHoverId && m_groupHoverButton >= Groups::buttonCount
                                         ? m_groupHoverButton - Groups::buttonCount : -1;
-            const auto toolKey = "node_tex_group_tools_" + std::to_string(hoveredTool) + "_" + std::to_string(hsKey) + "_" + std::to_string(scale) + "_" + theme;
+            const bool canUndo = m_commandHistory.canUndo(), canRedo = m_commandHistory.canRedo();
+            const auto toolKey = "node_tex_group_tools_" + std::to_string(hoveredTool) + std::to_string(canUndo) + std::to_string(canRedo) + "_" + std::to_string(hsKey) + "_" + std::to_string(scale) + "_" + theme;
             ensureTexture(textures, toolKey, [&] {
                 auto image = canvasImage({bar.width, bar.height}, scale);
                 QPainter p(&image);
@@ -907,11 +914,15 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
                         p.setBrush(UI::Theme::button(QColor(22, 62, 96)));
                         p.drawRoundedRect(box, 4, 4);
                     }
-                    p.setPen(i == hoveredTool ? QColor(Qt::white) : UI::Theme::icon(UI::Theme::color(176, 198, 224)));
-                    if (i < 6)
-                        paintAlignIcon(p, i, box);
+                    const bool enabled = i == 0 ? canUndo : i == 1 ? canRedo : true;
+                    p.setPen(!enabled ? UI::Theme::color(62, 82, 106)
+                             : i == hoveredTool ? QColor(Qt::white) : UI::Theme::icon(UI::Theme::color(176, 198, 224)));
+                    if (i < 2)
+                        paintHistoryIcon(p, i == 1, box);
+                    else if (i < 8)
+                        paintAlignIcon(p, i - 2, box);
                     else
-                        paintSpacingIcon(p, i % 2 == 1, i >= 8, box);
+                        paintSpacingIcon(p, i % 2 == 1, i >= 10, box);
                 }
                 return image;
             });
@@ -920,34 +931,38 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
         if (!showButtons)
             continue;
         const int hovered = group.id == m_groupHoverId ? m_groupHoverButton : -1;
-        const auto stripKey = "node_tex_group_actions_" + std::to_string(hovered) + std::to_string(group.collapsed) + std::to_string(group.grouping) + "_" + std::to_string(hsKey) + "_" + std::to_string(scale) + "_" + theme;
-        ensureTexture(textures, stripKey, [&] {
-            auto image = canvasImage({strip.width, strip.height}, scale);
-            QPainter p(&image);
-            p.setRenderHint(QPainter::Antialiasing);
-            p.scale(scale, scale);
-            for (int i = 0; i < Groups::buttonCount; ++i) {
-                const auto b = Groups::button(*rect, i);
-                const QRectF box(b.x - strip.x, 0, b.width, b.height);
-                const bool lit = i == hovered || (i == int(Groups::Button::Grouping) && group.grouping);
-                if (lit) {
-                    p.setPen(Qt::NoPen);
-                    p.setBrush(UI::Theme::button(QColor(22, 62, 96)));
-                    p.drawRoundedRect(box.adjusted(1, 1, -1, -1), 6, 6);
+        const auto addStrip = [&](const Canvas::Rect &stripRect, int first, int last) {
+            const auto stripKey = "node_tex_group_actions_" + std::to_string(first) + "_" + std::to_string(hovered) + std::to_string(group.collapsed) + std::to_string(group.grouping) + "_" + std::to_string(hsKey) + "_" + std::to_string(scale) + "_" + theme;
+            ensureTexture(textures, stripKey, [&] {
+                auto image = canvasImage({stripRect.width, stripRect.height}, scale);
+                QPainter p(&image);
+                p.setRenderHint(QPainter::Antialiasing);
+                p.scale(scale, scale);
+                for (int i = first; i <= last; ++i) {
+                    const auto b = Groups::button(*rect, i);
+                    const QRectF box(b.x - stripRect.x, 0, b.width, b.height);
+                    const bool lit = i == hovered || (i == int(Groups::Button::Grouping) && group.grouping);
+                    if (lit) {
+                        p.setPen(Qt::NoPen);
+                        p.setBrush(UI::Theme::button(QColor(22, 62, 96)));
+                        p.drawRoundedRect(box.adjusted(1, 1, -1, -1), 6, 6);
+                    }
+                    p.setPen(QPen(lit ? QColor(Qt::white) : UI::Theme::icon(UI::Theme::color(209, 213, 219)),
+                                  1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                    p.setBrush(Qt::NoBrush);
+                    p.save();
+                    p.translate(box.center());
+                    p.scale(hs, hs);
+                    p.translate(-box.center());
+                    paintGroupButtonIcon(p, Groups::Button(i), box, i == int(Groups::Button::Collapse) ? group.collapsed : false);
+                    p.restore();
                 }
-                p.setPen(QPen(lit ? QColor(Qt::white) : UI::Theme::icon(UI::Theme::color(209, 213, 219)),
-                              1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-                p.setBrush(Qt::NoBrush);
-                p.save();
-                p.translate(box.center());
-                p.scale(hs, hs);
-                p.translate(-box.center());
-                paintGroupButtonIcon(p, Groups::Button(i), box, i == int(Groups::Button::Collapse) ? group.collapsed : false);
-                p.restore();
-            }
-            return image;
-        });
-        frame.groupLabels.push_back({strip, stripKey, 1.f});
+                return image;
+            });
+            frame.groupLabels.push_back({stripRect, stripKey, 1.f});
+        };
+        addStrip(leftStrip, 0, Groups::leftButtonCount - 1);
+        addStrip(strip, Groups::leftButtonCount, Groups::buttonCount - 1);
     }
 
     const auto panel = selectionPanel();

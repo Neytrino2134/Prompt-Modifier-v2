@@ -33,16 +33,22 @@ inline Rect header(const Rect &frame) {
 enum class Button { Collapse, Grouping, Rename, Copy, Duplicate, SaveToCatalog, SaveToDisk, Ungroup, Count };
 constexpr int buttonCount = int(Button::Count);
 constexpr float buttonSize = 30.f, buttonGap = 2.f;
+// Collapse and Grouping sit left of the title, the rest on the right.
+constexpr int leftButtonCount = 2;
 inline Rect button(const Rect &frame, int index) {
     const auto h = header(frame);
     const float s = headerScale(), size = buttonSize * s, gap = buttonGap * s;
+    if (index < leftButtonCount)
+        return {h.x + 4.f * s + index * (size + gap), h.y + 5.f * s, size, size};
     const float right = h.right() - 4.f * s - (buttonCount - 1 - index) * (size + gap);
     return {right - size, h.y + 5.f * s, size, size};
 }
-inline Rect buttonStrip(const Rect &frame) {
-    const auto first = button(frame, 0), last = button(frame, buttonCount - 1);
+inline Rect stripOf(const Rect &frame, int firstIndex, int lastIndex) {
+    const auto first = button(frame, firstIndex), last = button(frame, lastIndex);
     return {first.x, first.y, last.right() - first.x, first.height};
 }
+inline Rect leftStrip(const Rect &frame) { return stripOf(frame, 0, leftButtonCount - 1); }
+inline Rect buttonStrip(const Rect &frame) { return stripOf(frame, leftButtonCount, buttonCount - 1); }
 // Header button under a point, or -1.
 inline int buttonAt(const Rect &frame, float x, float y) {
     if (simpleMode())
@@ -53,13 +59,13 @@ inline int buttonAt(const Rect &frame, float x, float y) {
     return -1;
 }
 // Alignment toolbar under the header (shown by the Grouping button): align x6, distribute/pack X, distribute/pack Y.
-constexpr int toolCount = 10;
+constexpr int toolCount = 12; // undo, redo, align x6, distribute/pack X, distribute/pack Y
 constexpr float toolSize = 22.f, toolGap = 2.f, toolSeparator = 8.f;
 // It floats above the frame and scales with the header, so it always has room.
 inline bool toolbarVisible() { return !simpleMode(); }
 inline Rect toolbarButton(const Rect &frame, int index) {
     const float s = headerScale();
-    const int separators = (index >= 3) + (index >= 6) + (index >= 8);
+    const int separators = (index >= 2) + (index >= 5) + (index >= 8) + (index >= 10);
     return {frame.x + (12.f + index * (toolSize + toolGap) + separators * toolSeparator) * s,
             frame.y - (toolSize + 8.f) * s, toolSize * s, toolSize * s};
 }
