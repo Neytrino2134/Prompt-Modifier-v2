@@ -75,6 +75,7 @@ private:
     void setTool(Tool);
     void beginText(const QPoint&,const QSize& size = {});
     void finishText(bool apply);
+    void fitTextFrame(bool again = true);
     void cancelCapture();
     void dismiss(bool restoreFocus);
     quintptr m_previousForeground{};

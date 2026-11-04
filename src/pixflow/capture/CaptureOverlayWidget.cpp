@@ -35,7 +35,7 @@
 namespace QuickCanvas {
 namespace {
 QString textEditorStyle(const QColor& color) {
-    return QString("QPlainTextEdit {background:#111c2b;color:%1;border:1px solid #00d2ff;border-radius:5px;padding:3px;}").arg(color.name());
+    return QString("QPlainTextEdit {background:rgba(17,28,43,120);color:%1;border:1px solid rgba(0,210,255,170);border-radius:5px;padding:3px;}").arg(color.name());
 }
 // Colour button: a square with the current colour inside.
 QIcon colorIcon(const QColor& color) {
@@ -45,6 +45,7 @@ QIcon colorIcon(const QColor& color) {
     p.setPen(Qt::NoPen);p.setBrush(color);p.drawRoundedRect(QRectF(7,7,10,10),2,2);
     return QIcon(image);
 }
+QIcon toolIcon(int type);
 // Frame around the text editor: drag the title bar to move it, drag the edges to resize it.
 class TextFrame final : public QFrame {
 public:
@@ -58,7 +59,18 @@ public:
         m_sizeButton->setCursor(Qt::PointingHandCursor);m_sizeButton->setFocusPolicy(Qt::NoFocus);m_sizeButton->setToolTip("Размер шрифта");m_sizeButton->setMenu(sizeMenu);
         m_colorButton=new QPushButton(this);m_colorButton->setFixedSize(26,18);m_colorButton->setStyleSheet(style+"QPushButton {padding:0;}");
         m_colorButton->setIconSize({14,14});m_colorButton->setCursor(Qt::PointingHandCursor);m_colorButton->setFocusPolicy(Qt::NoFocus);m_colorButton->setToolTip("Цвет текста");m_colorButton->setMenu(colorMenu);
+        // Help: an inert "?" whose tooltip carries the hints that used to sit inside the field.
+        m_helpButton=new QPushButton("?",this);m_helpButton->setFixedSize(22,18);m_helpButton->setFocusPolicy(Qt::NoFocus);
+        m_helpButton->setStyleSheet("QPushButton {background:#17314a;color:#dce8f5;border:0;border-radius:4px;padding:0;font-size:12px;font-weight:700;} QPushButton:hover {background:#17314a;}");
+        m_helpButton->setToolTip("Enter — добавить\nShift+Enter — новая строка\nEsc — отмена");
+        m_closeButton=new QPushButton(this);m_closeButton->setFixedSize(22,18);m_closeButton->setFocusPolicy(Qt::NoFocus);m_closeButton->setCursor(Qt::PointingHandCursor);
+        m_closeButton->setToolTip("Закрыть — отмена (Esc)");m_closeButton->setIcon(toolIcon(11));m_closeButton->setIconSize({10,10});
+        m_closeButton->setStyleSheet(style+"QPushButton {padding:0;} QPushButton:hover {background:#b4232f;}");
+        connect(m_closeButton,&QPushButton::clicked,this,[this]{if(onClose)onClose();});
     }
+    std::function<void()> onClose;
+    // The smallest frame still shows every element of the title bar.
+    static int minimumWidth(){return Margin*2+8+34+56+26+22+22+4*5;}
     void sync(int textSize,const QColor& color){m_sizeButton->setText(QString::number(textSize)+" px");m_colorButton->setIcon(colorIcon(color));}
     void setLimit(const QRect& limit){m_limit=limit;}
     static constexpr int Margin=5,Header=22,Edge=6;
@@ -67,15 +79,17 @@ protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);p.setRenderHint(QPainter::Antialiasing);
         const QRectF body=QRectF(rect()).adjusted(.5,.5,-.5,-.5);
-        p.setPen(QPen(QColor("#00d2ff"),1.2));p.setBrush(QColor("#0f1a2a"));p.drawRoundedRect(body,6,6);
-        p.setPen(Qt::NoPen);p.setBrush(QColor("#13304a"));p.drawRoundedRect(headerRect(),4,4);
+        p.setPen(QPen(QColor(0,210,255,200),1.2));p.setBrush(Qt::NoBrush);p.drawRoundedRect(body,6,6);
+        p.setPen(Qt::NoPen);p.setBrush(QColor(19,48,74,170));p.drawRoundedRect(headerRect(),4,4);
         p.setPen(QColor("#dce8f5"));QFont font=p.font();font.setPixelSize(11);font.setBold(true);p.setFont(font);
-        p.drawText(headerRect().adjusted(8,0,-90,0),Qt::AlignVCenter|Qt::AlignLeft,"Текст");
+        p.drawText(headerRect().adjusted(8,0,-m_sizeButton->width()-m_colorButton->width()-m_helpButton->width()-m_closeButton->width()-20,0),Qt::AlignVCenter|Qt::AlignLeft,"Текст");
     }
     void resizeEvent(QResizeEvent* e) override {
         QFrame::resizeEvent(e);
         const QRect header=headerRect();
-        m_colorButton->move(header.right()-m_colorButton->width()-4,header.top()+(header.height()-m_colorButton->height())/2);
+        m_closeButton->move(header.right()-m_closeButton->width()-4,header.top()+(header.height()-m_closeButton->height())/2);
+        m_helpButton->move(m_closeButton->x()-m_helpButton->width()-4,m_closeButton->y());
+        m_colorButton->move(m_helpButton->x()-m_colorButton->width()-4,m_closeButton->y());
         m_sizeButton->move(m_colorButton->x()-m_sizeButton->width()-4,m_colorButton->y());
     }
     void mousePressEvent(QMouseEvent* e) override {
@@ -90,7 +104,7 @@ protected:
             r.translate(delta);
             if(m_limit.isValid()){r.moveLeft(std::clamp(r.left(),m_limit.left(),std::max(m_limit.left(),m_limit.right()+1-r.width())));r.moveTop(std::clamp(r.top(),m_limit.top(),std::max(m_limit.top(),m_limit.bottom()+1-r.height())));}
         }else{
-            const QSize minimum(150,Margin*2+Header+3+44);
+            const QSize minimum(minimumWidth(),Margin*2+Header+3+44);
             if(m_edges&1)r.setLeft(std::min(m_start.left()+delta.x(),m_start.right()+1-minimum.width()));
             if(m_edges&2)r.setRight(std::max(m_start.right()+delta.x(),m_start.left()+minimum.width()-1));
             if(m_edges&4)r.setTop(std::min(m_start.top()+delta.y(),m_start.bottom()+1-minimum.height()));
@@ -109,7 +123,7 @@ private:
         const int edges=edgesAt(p);
         setCursor(edges==1||edges==2?Qt::SizeHorCursor:edges==4||edges==8?Qt::SizeVerCursor:edges==5||edges==10?Qt::SizeFDiagCursor:edges?Qt::SizeBDiagCursor:headerRect().contains(p)?Qt::SizeAllCursor:Qt::ArrowCursor);
     }
-    QRect m_limit,m_start;QPoint m_press;int m_edges{};bool m_moving{};QPushButton *m_sizeButton{},*m_colorButton{};
+    QRect m_limit,m_start;QPoint m_press;int m_edges{};bool m_moving{};QPushButton *m_sizeButton{},*m_colorButton{},*m_helpButton{},*m_closeButton{};
 };
 QIcon toolIcon(int type) {
     QPixmap image(24,24); image.fill(Qt::transparent); QPainter p(&image);
@@ -119,7 +133,7 @@ QIcon toolIcon(int type) {
     if(type==2){p.drawLine(4,19,20,5);p.drawPolyline(QPolygonF{{12,5},{20,5},{20,13}});}
     if(type==3)p.drawLine(4,19,20,5);
     if(type==4){p.drawPolyline(QPolygonF{{4,19},{5,14},{16,3},{21,8},{10,19},{4,19}});p.drawLine(14,5,19,10);}
-    if(type==5){QFont f("Segoe UI");f.setBold(true);f.setPixelSize(12);p.setFont(f);p.drawText(QPointF(2.5,19),"t");f.setPixelSize(18);p.setFont(f);p.drawText(QPointF(9.5,19),"T");}
+    if(type==5){QFont f("Segoe UI");f.setBold(true);f.setPixelSize(20);p.setFont(f);p.drawText(QRectF(0,0,24,24),Qt::AlignCenter,"T");}
     if(type==6||type==7){const bool right=type==7;p.translate(right?24:0,0);p.scale(right?-1:1,1);p.drawPolyline(QPolygonF{{9,4},{4,9},{9,14}});QPainterPath arc;arc.moveTo(4,9);arc.lineTo(14,9);arc.cubicTo(23,9,23,21,13,21);p.drawPath(arc);}
     if(type==8){p.drawRoundedRect(QRectF(8,8,12,12),1.5,1.5);p.drawPolyline(QPolygonF{{16,5},{16,3},{3,3},{3,16},{5,16}});}
     if(type==9){p.drawRoundedRect(QRectF(5,5,14,16),2,2);p.fillRect(QRectF(9,3,6,4),QColor("#142438"));p.drawRoundedRect(QRectF(9,3,6,4),1,1);p.drawLine(8,12,16,12);p.drawLine(12,8,12,16);}
@@ -131,7 +145,7 @@ QIcon toolIcon(int type) {
     if(type==15){p.drawEllipse(QRectF(4,4,16,16));p.setBrush(QColor("#00d2ff"));p.drawEllipse(QRectF(7,7,4,4));p.setBrush(QColor("#ff5a50"));p.drawEllipse(QRectF(13,7,4,4));p.setBrush(QColor("#ffd43b"));p.drawEllipse(QRectF(10,13,4,4));}
     if(type==16){for(int i=0;i<3;++i){p.setPen(QPen(QColor("#d6e5f5"),1+i*1.5,Qt::SolidLine,Qt::RoundCap));p.drawLine(5,6+i*6,19,6+i*6);}}
     if(type==18){for(int sx:{0,1})for(int sy:{0,1}){const int x=sx?20:4,y=sy?20:4;p.drawPolyline(QPolygonF{{double(x),double(sy?y-5:y+5)},{double(x),double(y)},{double(sx?x-5:x+5),double(y)}});}p.drawLine(9,9,15,9);p.drawLine(12,9,12,16);}
-    if(type==17){p.drawLine(3,5,13,5);p.drawLine(8,5,8,20);p.drawLine(5,20,11,20);p.drawLine(19,4,19,20);p.drawPolyline(QPolygonF{{16,7},{19,4},{22,7}});p.drawPolyline(QPolygonF{{16,17},{19,20},{22,17}});}
+    if(type==17){QFont f("Segoe UI");f.setBold(true);f.setPixelSize(18);p.setFont(f);p.drawText(QRectF(0,2,16,20),Qt::AlignCenter,"A");p.drawLine(20,5,20,19);p.drawPolyline(QPolygonF{{17,8},{20,5},{23,8}});p.drawPolyline(QPolygonF{{17,16},{20,19},{23,16}});}
     return QIcon(image);
 }
 }
@@ -197,7 +211,10 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     m_textFrame=new TextFrame(this,m_textSizeButton->menu(),m_colorButton->menu());m_textFrame->setObjectName("captureTextFrame");
     auto* textLayout=new QVBoxLayout(m_textFrame);textLayout->setContentsMargins(TextFrame::margins());textLayout->setSpacing(0);
     m_textEditor=new QPlainTextEdit(m_textFrame);m_textEditor->setObjectName("captureTextEditor");textLayout->addWidget(m_textEditor);
-    m_textEditor->setPlaceholderText("Введите текст…\nEnter — добавить · Shift+Enter — новая строка · Esc — отмена");
+    m_textEditor->viewport()->setAutoFillBackground(false);
+    static_cast<TextFrame*>(m_textFrame)->onClose=[this]{finishText(false);};
+    // The frame starts at its minimum size and grows with the text (to the screen edge).
+    connect(m_textEditor,&QPlainTextEdit::textChanged,this,[this]{fitTextFrame();});
     m_textEditor->setStyleSheet(textEditorStyle(m_color));m_textEditor->setLineWrapMode(QPlainTextEdit::WidgetWidth);
     m_textEditor->installEventFilter(this);m_textFrame->hide();
     layout->addLayout(actions);
@@ -262,16 +279,33 @@ void CaptureOverlayWidget::startCapture(const QImage& image,const QRect& geometr
     setGeometry(geometry);show();raise();activateWindow();setFocus();update();
 }
 void CaptureOverlayWidget::setTool(Tool tool){finishText(true);m_tool=tool;m_tools[int(tool)]->setChecked(true);setCursor(tool==Tool::Move?Qt::SizeAllCursor:tool==Tool::Text?Qt::IBeamCursor:Qt::CrossCursor);m_textSizeButton->setEnabled(tool==Tool::Text);placeToolbar();}
+void CaptureOverlayWidget::fitTextFrame(bool again) {
+    if(!m_textFrame || m_textFrame->isHidden())return;
+    const QMargins extra=TextFrame::margins();
+    const QFontMetrics metrics(m_textEditor->font());
+    int longest=0;for(const auto& line:m_textEditor->toPlainText().split(QChar(10)))longest=std::max(longest,metrics.horizontalAdvance(line));
+    const int wantWidth=longest+2*3+2*4+16+extra.left()+extra.right();
+    const int lineCount=std::max(1,int(std::ceil(m_textEditor->document()->size().height()/std::max(1,metrics.lineSpacing()))));
+    const int wantHeight=lineCount*metrics.lineSpacing()+2*3+2*4+6+extra.top()+extra.bottom();
+    QRect r=m_textFrame->geometry();
+    const QSize target=QSize(std::max(r.width(),wantWidth),std::max(r.height(),wantHeight)).boundedTo(size());
+    if(target==r.size())return;
+    r.setSize(target);
+    r.moveLeft(std::clamp(r.left(),0,std::max(0,width()-r.width())));r.moveTop(std::clamp(r.top(),0,std::max(0,height()-r.height())));
+    m_textFrame->setGeometry(r);
+    if(again)QTimer::singleShot(0,this,[this]{fitTextFrame(false);}); // wrapping settles after the first resize
+}
 void CaptureOverlayWidget::beginText(const QPoint& point,const QSize& requested) {
-    const auto area=m_state.area;
     // The frame adds a title bar and a border around the requested text area.
     const QMargins extra=TextFrame::margins();
-    const QSize editorSize(requested.isEmpty()?360:requested.width(),requested.isEmpty()?100:requested.height());
-    const QSize size(std::min(editorSize.width()+extra.left()+extra.right(),area.width()),std::min(editorSize.height()+extra.top()+extra.bottom(),area.height()));
-    const QPoint origin(std::clamp(point.x()-extra.left(),area.left(),area.right()+1-size.width()),std::clamp(point.y()-extra.top(),area.top(),area.bottom()+1-size.height()));
+    (void)requested;
+    // Minimal frame: just the title bar elements and one line of text.
+    QFont lineFont("Segoe UI");lineFont.setPixelSize(m_textSize);const QFontMetrics lineMetrics(lineFont);
+    const QSize size(TextFrame::minimumWidth(),lineMetrics.lineSpacing()+2*3+2*4+6+extra.top()+extra.bottom());
+    const QPoint origin(std::clamp(point.x()-extra.left(),0,std::max(0,width()-size.width())),std::clamp(point.y()-extra.top(),0,std::max(0,height()-size.height())));
     m_textEditor->clear();
     auto font=m_textEditor->font();font.setFamily("Segoe UI");font.setPixelSize(m_textSize);m_textEditor->setFont(font);
-    static_cast<TextFrame*>(m_textFrame)->setLimit(area);static_cast<TextFrame*>(m_textFrame)->sync(m_textSize,m_color);
+    static_cast<TextFrame*>(m_textFrame)->setLimit(rect()); // free movement: not bound to the capture rectanglestatic_cast<TextFrame*>(m_textFrame)->sync(m_textSize,m_color);
     m_textFrame->setGeometry(QRect(origin,size));
     for(auto* shortcut:m_shortcuts)shortcut->setEnabled(false);
     m_textFrame->show();m_textFrame->raise();m_textEditor->setFocus();
