@@ -42,7 +42,7 @@ std::optional<CanvasWidget::ImageBar> CanvasWidget::imageEntityBar() const {
     const float y = std::clamp(topLeft.y + 6.f, 8.f, std::max(8.f, bottomRight.y - 6.f - barH));
     bar.pill = {x, y, barW, barH};
     for (int i = 0; i < kButtons; ++i)
-        bar.buttons[i] = {x + kPad + i * (kButton + kGap), y + kPad, kButton, kButton};
+        bar.buttons[i] = {x + kPad + (kButtons - 1 - i) * (kButton + kGap), y + kPad, kButton, kButton}; // 1:1 on the left, close on the right
     return bar;
 }
 
@@ -184,7 +184,7 @@ void CanvasWidget::addImageBarVisuals(Rendering::HostedNodeFrame &frame) {
         p.setBrush(UI::Theme::color(15, 23, 42, 235));
         p.drawRoundedRect(QRectF(.5, .5, r.width - 1, r.height - 1), 7, 7);
         for (int i = 0; i < kButtons; ++i) {
-            const QRectF box(kPad + i * (kButton + kGap), kPad, kButton, kButton);
+            const QRectF box(kPad + (kButtons - 1 - i) * (kButton + kGap), kPad, kButton, kButton);
             const bool active = hover == i;
             if (active) {
                 p.setPen(Qt::NoPen);
@@ -199,13 +199,12 @@ void CanvasWidget::addImageBarVisuals(Rendering::HostedNodeFrame &frame) {
             if (i == 0) {
                 p.drawLine(QPointF(cx - 3.5, cy - 3.5), QPointF(cx + 3.5, cy + 3.5));
                 p.drawLine(QPointF(cx + 3.5, cy - 3.5), QPointF(cx - 3.5, cy + 3.5));
-            } else if (i == 1) { // image viewer: an eye
-                QPainterPath eye;
-                eye.moveTo(cx - 6, cy);
-                eye.quadTo(cx, cy - 7, cx + 6, cy);
-                eye.quadTo(cx, cy + 7, cx - 6, cy);
-                p.drawPath(eye);
-                p.drawEllipse(QPointF(cx, cy), 2.0, 2.0);
+            } else if (i == 1) { // embed: the node "detach" glyph with the arrow pointing inward
+                p.drawLine(QPointF(cx - 4.0, cy - 1.0), QPointF(cx - 4.0, cy + 4.0));
+                p.drawLine(QPointF(cx - 4.0, cy + 4.0), QPointF(cx + 1.0, cy + 4.0));
+                p.drawLine(QPointF(cx + 4.0, cy - 4.0), QPointF(cx - 0.5, cy + 0.5));
+                p.drawLine(QPointF(cx - 0.5, cy + 0.5), QPointF(cx - 0.5, cy - 3.5));
+                p.drawLine(QPointF(cx - 0.5, cy + 0.5), QPointF(cx + 3.5, cy + 0.5));
             } else if (i == 2) { // copy
                 p.drawRoundedRect(QRectF(cx - 5, cy - 2, 7, 8), 1.4, 1.4);
                 p.drawRoundedRect(QRectF(cx - 2, cy - 6, 7, 8), 1.4, 1.4);
