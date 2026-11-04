@@ -81,7 +81,7 @@ class CanvasWidget : public QWidget {
     void alignSelectedNodes(NodeAlignMode mode);
     // Wraps the selected canvas entities in a new group (undoable).
     void groupSelectedNodes();
-    void ungroup(uint64_t groupId);
+    void ungroup(uint64_t groupId, bool withContent = false);
     void renameGroup(uint64_t groupId);
     void copyGroup(uint64_t groupId);
     void duplicateGroup(uint64_t groupId);
@@ -607,7 +607,7 @@ class CanvasWidget : public QWidget {
     Canvas::EntityId m_imageBarEntity{0};
     int m_imageBarButton{-1};
     QByteArray groupPayload(const Canvas::NodeGroup &group) const;
-    void groupHeaderButton(uint64_t groupId, int button);
+    void groupHeaderButton(uint64_t groupId, int button, bool shift = false);
     int m_selectionPanelHover{-1};
     uint64_t m_groupDragId{0};
     uint64_t m_groupDropTargetId{0};

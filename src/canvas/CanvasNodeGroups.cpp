@@ -236,16 +236,31 @@ void CanvasWidget::groupSelectedNodes() {
     update();
 }
 
-void CanvasWidget::ungroup(uint64_t groupId) {
+void CanvasWidget::ungroup(uint64_t groupId, bool withContent) {
     auto before = m_scene.groups(), after = before;
+    std::vector<std::shared_ptr<Canvas::CanvasEntity>> doomed;
+    for (const auto &group : before)
+        if (group.id == groupId && withContent)
+            for (auto id : group.members)
+                if (auto entity = m_scene.getEntity(id))
+                    doomed.push_back(entity);
     std::erase_if(after, [&](const auto &group) { return group.id == groupId; });
     if (after.size() == before.size())
         return;
-    m_commandHistory.executeCommand(
-        std::make_unique<Commands::SetGroupsCommand>(&m_scene, std::move(before), std::move(after), "Ungroup"));
+    auto setGroups = std::make_unique<Commands::SetGroupsCommand>(&m_scene, std::move(before), std::move(after),
+                                                                  withContent ? "Delete Group" : "Ungroup");
+    if (withContent && !doomed.empty()) {
+        auto batch = std::make_unique<Commands::CompositeCommand>("Delete Group");
+        batch->add(std::move(setGroups));
+        batch->add(std::make_unique<Commands::DeleteEntitiesCommand>(&m_scene, std::move(doomed)));
+        m_scene.clearSelection();
+        m_commandHistory.executeCommand(std::move(batch));
+    } else {
+        m_commandHistory.executeCommand(std::move(setGroups));
+    }
     m_groupHoverId = 0;
     m_groupHoverButton = -1;
-    emit statusMessageChanged("Ungrouped nodes");
+    emit statusMessageChanged(withContent ? "Group deleted with its content" : "Ungrouped nodes");
     update();
 }
 
@@ -341,7 +356,10 @@ bool CanvasWidget::groupPointerHover(QMouseEvent *event, const Canvas::Point2D &
             const auto b = Groups::button(*m_scene.groupFrame(*header), button);
             const auto top = m_camera.worldToScreen(b.x + b.width * .5f, b.y, float(width()), float(height()));
             StyledTooltip::showTooltip(I18n::text(kGroupButtonTitles[button]),
-                                       mapToGlobal(QPoint(qRound(top.x), qRound(top.y))), TooltipPlacement::Top);
+                                       mapToGlobal(QPoint(qRound(top.x), qRound(top.y))), TooltipPlacement::Top, "",
+                                       button == int(Groups::Button::Ungroup)
+                                           ? I18n::text("Click: ungroup nodes. Shift+click: delete the group with its content.")
+                                           : QString());
         }
         m_groupHoverId = buttonGroup;
         m_groupHoverButton = button;
@@ -395,7 +413,7 @@ bool CanvasWidget::groupHeaderPress(QMouseEvent *event, const Canvas::Point2D &w
         return false;
     if (const int button = Groups::buttonAt(*m_scene.groupFrame(*group), worldPos.x, worldPos.y); button >= 0) {
         StyledTooltip::hideTooltip();
-        groupHeaderButton(group->id, button);
+        groupHeaderButton(group->id, button, event->modifiers().testFlag(Qt::ShiftModifier));
         event->accept();
         return true;
     }
@@ -427,14 +445,14 @@ bool CanvasWidget::groupHeaderDoubleClick(const Canvas::Point2D &worldPos) {
     return true;
 }
 
-void CanvasWidget::groupHeaderButton(uint64_t groupId, int button) {
+void CanvasWidget::groupHeaderButton(uint64_t groupId, int button, bool shift) {
     switch (Groups::Button(button)) {
     case Groups::Button::Rename: renameGroup(groupId); break;
     case Groups::Button::Copy: copyGroup(groupId); break;
     case Groups::Button::Duplicate: duplicateGroup(groupId); break;
     case Groups::Button::SaveToCatalog: saveGroupToCatalog(groupId); break;
     case Groups::Button::SaveToDisk: saveGroupToDisk(groupId); break;
-    case Groups::Button::Ungroup: ungroup(groupId); break;
+    case Groups::Button::Ungroup: ungroup(groupId, shift); break;
     default: break;
     }
 }
