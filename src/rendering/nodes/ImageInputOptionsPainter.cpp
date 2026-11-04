@@ -14,7 +14,7 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
     auto paths = n.getBatchFiles();
     if (paths.empty() && !n.getImagePathA().empty())
         paths.push_back(n.getImagePathA());
-    const auto divider = l.previewSettingsDivider();
+    const auto divider = l.fullscreen ? QRectF(-100, -100, 0, 0) : l.previewSettingsDivider();
     const bool dividerHover =
         n.getHoveredEditorControl() == Canvas::ImageInputLayout::PreviewSettingsDivider;
     p.setPen(QPen(dividerHover ? UI::Theme::color(48, 201, 232) : UI::Theme::color(46, 71, 91),
@@ -32,7 +32,7 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
     for(int i=0;i<int(Canvas::ImageInputLayout::sourceActionOrder.size());++i){s.button(l.sourceAction(i),{},Canvas::ImageInputLayout::sourceActionOrder[i]);icon(l.sourceAction(i),icons[i]);}
     p.setPen(UI::Theme::color(128, 203, 225));
     p.setFont(makeNodeFont(8, QFont::DemiBold));
-    p.drawText(QRectF(l.contentX + 8, l.sourceY, l.sourcePanel().width() - 68, 24), Qt::AlignVCenter, UI::I18n::text(QString("Input images · %1").arg(paths.size())));
+    p.drawText(QRectF(l.sourcePanel().x() + 8, l.sourcePanel().y(), l.sourcePanel().width() - 68, 24), Qt::AlignVCenter, UI::I18n::text(QString("Input images · %1").arg(paths.size())));
     for(int i=0;i<2;++i){s.button(l.previewSizeButton(false,i),{},Canvas::ImageInputLayout::InputPreviewMinus+i);icon(l.previewSizeButton(false,i),i?UI::IconType::Plus:UI::IconType::Minus);}
     const int page = l.sourceOffset;
     auto thumbnail = [&](const QRectF &r, const std::string &path, int index, bool selected, int id) {

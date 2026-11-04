@@ -65,6 +65,17 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
         setCursor(Qt::PointingHandCursor);update();event->accept();return;
     }
     setProperty("editorScrollNode",QVariant());
+    const auto panelDragId=property("inputPanelDragNode").toULongLong();
+    if(panelDragId&&(event->buttons()&Qt::LeftButton)) {
+        const auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(panelDragId));
+        if(node&&node->getKind()==Canvas::NodeKind::ImageInput) {
+            node->setProperty("fs_panel_x",std::to_string(property("inputPanelDragOriginX").toDouble()+worldPos.x-property("inputPanelDragStartX").toDouble()));
+            node->setProperty("fs_panel_y",std::to_string(property("inputPanelDragOriginY").toDouble()+worldPos.y-property("inputPanelDragStartY").toDouble()));
+            node->markDirty();m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+            setCursor(Qt::SizeAllCursor);update();event->accept();return;
+        }
+    }
+    setProperty("inputPanelDragNode",QVariant());
     const auto editorLowerId=property("editorLowerResizeNode").toULongLong();
     if(editorLowerId&&(event->buttons()&Qt::LeftButton)) {
         const auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(editorLowerId));

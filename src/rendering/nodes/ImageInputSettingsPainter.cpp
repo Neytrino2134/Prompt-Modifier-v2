@@ -3,11 +3,27 @@
 #include "ImageInputPaintSupport.h"
 namespace Rendering::Nodes {
 void paintImageInputSettings(const ImageInputPaintContext &s) {
-    if (s.curMode == 0)
-        return;
     auto &p = s.p;
     const auto &n = s.node;
     const auto &l = s.layout;
+    if (l.fullscreen) { // floating panel with a draggable title
+        p.setPen(QPen(UI::Theme::color(51, 65, 85, 230), 1.2));
+        p.setBrush(UI::Theme::color(11, 19, 30, 246));
+        p.drawRoundedRect(l.fsPanel, 12, 12);
+        const bool hot = n.getHoveredEditorControl() == Canvas::ImageInputLayout::FullscreenPanelDrag;
+        p.setPen(Qt::NoPen);
+        p.setBrush(hot ? UI::Theme::color(29, 77, 101) : UI::Theme::color(20, 33, 49));
+        p.drawRoundedRect(l.fsPanelHeader.adjusted(1, 1, -1, 0), 11, 11);
+        p.setPen(QPen(UI::Theme::color(99, 139, 162), 1.5));
+        const auto c = l.fsPanelHeader.center();
+        for (int dy : {-3, 0, 3})
+            p.drawLine(QPointF(c.x() - 13, c.y() + dy), QPointF(c.x() + 13, c.y() + dy));
+        p.setPen(UI::Theme::color(176, 198, 224));
+        p.setFont(makeNodeFont(8.f, QFont::DemiBold));
+        p.drawText(l.fsPanelHeader.adjusted(14, 0, -14, 0), Qt::AlignVCenter | Qt::AlignLeft, UI::I18n::text("Settings"));
+    }
+    if (s.curMode == 0)
+        return;
     s.panel(l.settingsPanel());
     if (s.curMode == 4) {
         s.button(l.batchSubMode(0), "Crop template", Canvas::ImageInputLayout::BatchCrop,

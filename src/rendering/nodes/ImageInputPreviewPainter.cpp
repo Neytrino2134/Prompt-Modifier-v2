@@ -199,7 +199,7 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
                 }
                 if(selIdx>=0 && selIdx<int(frameItems.size())) {
                     const Canvas::ImageInputPreviewGeometry preview(node,imgFile.size());
-                    const int toolCount = frameItems[selIdx].polygon.empty() ? 5 : 1;
+                    const int toolCount = frameItems[selIdx].polygon.empty() ? 6 : 2;
                     for(int i=0;i<toolCount;++i) {
                         const auto rect=preview.frameTool(frameItems[selIdx].rect,i,toolCount);
                         state.button(rect,{},300+i);
@@ -208,6 +208,10 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
                         if(i==0) {
                             p.drawLine(center+QPointF(-4,-4),center+QPointF(4,4));
                             p.drawLine(center+QPointF(-4,4),center+QPointF(4,-4));
+                        } else if(i==toolCount-1) { // copy the cropped image
+                            p.setPen(QPen(node.getHoveredEditorControl()==300+i?QColor(Qt::white):UI::Theme::primary(),1.5,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+                            p.drawRoundedRect(QRectF(center.x()-5,center.y()-3,7,8),1.4,1.4);
+                            p.drawRoundedRect(QRectF(center.x()-2,center.y()-6,7,8),1.4,1.4);
                         } else {
                             const auto sign=center+QPointF(-4,0);
                             p.drawLine(sign+QPointF(-3,0),sign+QPointF(3,0));
@@ -317,6 +321,20 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
             p.setPen(UI::Theme::color(226, 232, 240));
             p.drawText(resBadge, Qt::AlignCenter, UI::I18n::text(resText));
         }
+    }
+    {   // fullscreen editing toggle in the corner of the preview
+        const auto rect=layout.fullscreenButton();
+        state.button(rect,{},Canvas::ImageInputLayout::FullscreenToggle);
+        p.save();p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(node.getHoveredEditorControl()==Canvas::ImageInputLayout::FullscreenToggle?QColor(Qt::white):UI::Theme::color(190,214,235),1.6,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        const auto c=rect.center();const double s=layout.fullscreen?4.:7.,l=layout.fullscreen?4.:4.;
+        const double dx[]{-1,1,1,-1},dy[]{-1,-1,1,1};
+        for(int i=0;i<4;++i){
+            const QPointF corner(c.x()+dx[i]*s,c.y()+dy[i]*s);
+            p.drawPolyline(QPolygonF({corner-QPointF(dx[i]*l*(layout.fullscreen?-1:1),0),corner,corner-QPointF(0,dy[i]*l*(layout.fullscreen?-1:1))}));
+        }
+        p.restore();
     }
     if(hasImage&&layout.sourceCount>1){
         for(bool next:{false,true}){

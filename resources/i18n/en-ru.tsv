@@ -2137,3 +2137,6 @@ N-gon: click an edge to add a point, drag points to reshape. No grid split.	Мн
 Click to place points. Space, Enter, the check mark or the first point finishes the N-gon; Esc cancels.	Кликами ставьте точки. Пробел, Enter, галочка или клик по первой точке завершает многоугольник; Esc отменяет.
 Drag on the image to draw rectangular frames.	Тяните по изображению, чтобы рисовать прямоугольные рамки.
 Copy selected image	Копировать выбранное изображение
+Fullscreen editing	Полноэкранное редактирование
+Exit fullscreen editing	Выйти из полноэкранного редактирования
+Tabs on top, Input on the left, Output on the right, settings in a floating panel.	Вкладки сверху, Input слева, Output справа, настройки в перетаскиваемой панели.

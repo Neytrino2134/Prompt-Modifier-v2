@@ -1,6 +1,8 @@
 #include "CanvasWidgetSupport.h"
 #include "ImageInputPreviewGeometry.h"
 #include <QImageReader>
+#include <QClipboard>
+#include "ImageInputSliceGeometry.h"
 #include "services/PreviewImageCache.h"
 namespace UI {
 bool CanvasWidget::handleImageInputPreviewPress(const std::shared_ptr<Canvas::NodeEntity> &node, float x,
@@ -9,6 +11,8 @@ bool CanvasWidget::handleImageInputPreviewPress(const std::shared_ptr<Canvas::No
     const Canvas::ImageInputLayout layout(*node);
     if (!layout.dropZone().contains(point))
         return false;
+    if (layout.fullscreen && layout.fsPanel.contains(point))
+        return true; // the floating settings panel swallows clicks that miss its controls
     const auto source=Services::PreviewImageCache::instance().getOriginal(QString::fromStdString(node->getImagePathA()));
     const Canvas::ImageInputPreviewGeometry preview(*node, source.size());
     if (!preview.image.isValid())
@@ -88,6 +92,21 @@ bool CanvasWidget::handleImageInputPreviewPress(const std::shared_ptr<Canvas::No
     }
     if(hit.handle>=300 && hit.handle<310) {
         const int tool=hit.handle-300;
+        {   // last tool of the strip: copy the cropped image to the clipboard
+            const auto items=node->getFrameItems();const int sel=node->getSelectedFrameIndex();
+            if(sel>=0&&sel<int(items.size())&&tool==(items[sel].polygon.empty()?5:1)) {
+                QImageReader reader(QString::fromStdString(node->getImagePathA()));
+                QImage image=reader.read();
+                if(!image.isNull()) {
+                    const auto pixels=Canvas::imageSlicePixels(items[sel].rect,image.size());
+                    QImage crop=image.copy(pixels);
+                    if(!items[sel].polygon.empty())Canvas::fillOutsidePolygon(crop,items[sel].polygon,pixels,image.size());
+                    QApplication::clipboard()->setImage(crop);
+                    emit statusMessageChanged("Cropped image copied to clipboard");
+                }
+                return true;
+            }
+        }
         const auto rect=tool==0?layout.frameAction(2):layout.frameGridControl((tool-1)*2);
         const auto center=rect.center();
         return handleImageInputSettingsPress(node,float(center.x()),float(center.y()),event,world);

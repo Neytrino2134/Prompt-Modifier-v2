@@ -22,6 +22,10 @@ struct ImageInputLayout {
     float optionsY, optionsH, assetSetY, assetSetH, actionRowY, actionRowH, sourceY, resultY;
     float minimumSourceY, lowerSectionHeight, minLowerSectionHeight, maxLowerSectionHeight;
     int mode, effectiveMode;
+    // Fullscreen editing (node docked "Full"): tabs on top, Input on the left, Output on the right,
+    // the settings panel floats at the bottom and can be dragged by its title.
+    bool fullscreen{false};
+    QRectF fsTabs, fsLeft, fsRight, fsDrop, fsPanel, fsPanelHeader;
     bool gutter{false}; // grid gutter enabled: All edges is available
     bool polygonSelected{false}; // the selected frame is an N-gon: no grid splitting options
     bool modesCollapsed;
@@ -63,6 +67,8 @@ struct ImageInputLayout {
         BorderMinus = 33,
         BorderPlus = 34,
         BorderMode = 35,
+        FullscreenPanelDrag = 67, // drag handle of the floating settings panel (fullscreen editing)
+        FullscreenToggle = 68,    // enter / leave fullscreen editing
         FrameToolRect = 64,
         FrameToolPolygon = 65,
         FrameAdd = 40,
@@ -106,6 +112,7 @@ struct ImageInputLayout {
         scale = std::clamp(nodeW / 600.f, .85f, 1.15f);
         sourcePreviewSize=GalleryPreviewSize::get(node,false,72)*scale;
         resultPreviewSize=GalleryPreviewSize::get(node,true,72)*scale;
+        fullscreen = node.isHosted() && node.dockSlot() == DockSlot::Full;
         mode = node.getImageInputMode();
         effectiveMode = mode == 4 ? (node.getBatchSubMode() == 0 ? 1 : 3) : mode;
         gutter = node.isBorderThicknessEnabled();
@@ -148,6 +155,38 @@ struct ImageInputLayout {
         sourceY = minimumSourceY;
         resultY = sourceY;
         dropZoneH = std::max(70.f, settingsY - 10 - dropZoneY);
+        if (fullscreen) {
+            const float headerH = node.getHeaderHeight(), m = 10.f, sideW = 236.f, headerBar = 28.f;
+            const float tabsW = std::min(600.f, nodeW - 40.f);
+            fsTabs = QRectF((nodeW - tabsW) / 2, headerH + 8.f, tabsW, 44.f);
+            const float top = float(fsTabs.bottom()) + 8.f;
+            fsLeft = QRectF(m, top, sideW, nodeH - top - m);
+            fsRight = mode == 0 ? QRectF() : QRectF(nodeW - m - sideW, top, sideW, nodeH - top - m);
+            const float dropRight = mode == 0 ? nodeW - m : float(fsRight.left()) - m;
+            fsDrop = QRectF(fsLeft.right() + m, top, std::max(120.f, dropRight - float(fsLeft.right()) - m), nodeH - top - m);
+            // Floating settings panel: title bar, settings, asset row, action row.
+            const float pw = std::max(420.f, std::min(620.f, float(fsDrop.width()) - 20.f));
+            const float relSettings = headerBar + 4.f;
+            const float relOptions = relSettings + 170.f;
+            const float relAsset = mode >= 1 && mode <= 3 ? relSettings + settingsH + 8.f
+                                   : mode == 0           ? relSettings
+                                                         : relOptions + 44.f;
+            const float relAction = relAsset + assetSetH + 8.f;
+            const float panelH = relAction + actionRowH + 10.f;
+            const auto savedX = QString::fromStdString(node.getProperty("fs_panel_x")), savedY = QString::fromStdString(node.getProperty("fs_panel_y"));
+            const float px = std::clamp(savedX.isEmpty() ? float(fsDrop.center().x()) - pw / 2 : savedX.toFloat(), 0.f, std::max(0.f, nodeW - pw));
+            const float py = std::clamp(savedY.isEmpty() ? nodeH - m - panelH : savedY.toFloat(), headerH, std::max(headerH, nodeH - panelH));
+            fsPanel = {px, py, pw, panelH};
+            fsPanelHeader = {px, py, pw, headerBar};
+            contentX = px;
+            contentW = pw;
+            settingsY = py + relSettings;
+            optionsY = py + relOptions;
+            assetSetY = py + relAsset;
+            actionRowY = py + relAction;
+            sourceY = py;
+            resultY = py;
+        }
         sourceCount = int(node.getBatchFiles().size());
         if (!sourceCount && !node.getImagePathA().empty())
             sourceCount = 1;
@@ -168,10 +207,14 @@ struct ImageInputLayout {
         resultOffset = firstIndex(true, std::atoi(node.getProperty("input_result_page", "0").c_str()));
     }
     QRectF modeTab(int i) const {
+        if (fullscreen) {
+            const float gap = 6, w = (fsTabs.width() - 16 - 4 * gap) / 5;
+            return {fsTabs.x() + 8 + i * (w + gap), fsTabs.y() + 7, w, fsTabs.height() - 14};
+        }
         float w = (contentW - 24) / 5;
         return {contentX + i * (w + 6), tabsY, w, tabsH};
     }
-    QRectF modesToggle() const {return {contentX+contentW/2-16,tabsY+tabsH+1,32,18};}
+    QRectF modesToggle() const {return fullscreen ? QRectF() : QRectF(contentX+contentW/2-16,tabsY+tabsH+1,32,18);}
     int modeTabAt(QPointF p) const {
         for (int i = 0; i < 5; ++i)
             if (modeTab(i).contains(p))
@@ -180,7 +223,8 @@ struct ImageInputLayout {
     }
     static int tabIndexToMode(int i) { return std::clamp(i, 0, 4); }
     static int modeToTabIndex(int i) { return std::clamp(i, 0, 4); }
-    QRectF dropZone() const { return {contentX, dropZoneY, contentW, dropZoneH}; }
+    QRectF dropZone() const { return fullscreen ? fsDrop : QRectF(contentX, dropZoneY, contentW, dropZoneH); }
+    QRectF fullscreenButton() const { return {dropZone().right() - 34, dropZone().top() + 8, 26, 26}; }
     // Five percent on each side; the source is fitted inside this viewport.
     QRectF imageViewport() const {
         const auto r = dropZone();
@@ -194,7 +238,7 @@ struct ImageInputLayout {
         return {viewport.center() - QPointF(fitted.width() / 2., fitted.height() / 2.), QSizeF(fitted)};
     }
     QRectF browseButton() const {
-        return {contentX + contentW / 2 - 80, dropZoneY + dropZoneH / 2 + 20, 160, 32};
+        return {dropZone().center().x() - 80, dropZone().center().y() + 20, 160, 32};
     }
     QRectF settingsPanel() const { return {contentX, settingsY, contentW, settingsH}; }
     float controlsY() const { return settingsY + (mode == 4 ? 40 : 6) * scale; }
@@ -236,11 +280,15 @@ struct ImageInputLayout {
     QRectF frameGridControl(int i) const { return cell(i, 8, controlsY() + 72 * scale); }
     QRectF framePreset(int i) const { return cell(i + 1, 6, controlsY() + 36 * scale); }
     QRectF batchOption(int i) const { return cell(i, 3, optionsY); }
-    QRectF previewSettingsDivider() const { return {contentX, settingsY - 10, contentW, 10}; }
+    QRectF previewSettingsDivider() const { return fullscreen ? QRectF() : QRectF(contentX, settingsY - 10, contentW, 10); }
     QRectF sourcePanel() const {
+        if (fullscreen)
+            return fsLeft;
         return {contentX, sourceY, mode == 0 ? contentW : (contentW - 12) / 2, actionRowY - 8 - sourceY};
     }
     QRectF resultPanel() const {
+        if (fullscreen)
+            return fsRight;
         const auto r = sourcePanel();
         return {r.right() + 12, r.y(), r.width(), r.height()};
     }
@@ -275,19 +323,25 @@ struct ImageInputLayout {
     QRectF gridViewport(bool result) const {
         return (result ? resultPanel() : sourcePanel()).adjusted(8, 62, -26, -8);
     }
+    // Card height for a card of width w. Fullscreen lists are one column of landscape cards.
+    float thumbHeight(bool result, float w) const {
+        return fullscreen ? w * .62f + (result ? 22.f : 0.f) : result ? w + 22 : w * 76 / 72;
+    }
     int columns(bool result = false) const {
+        if (fullscreen)
+            return 1;
         return std::max(1, int((gridViewport(result).width() + 6) / ((result?resultPreviewSize:sourcePreviewSize) + 6)));
     }
     int rows(bool result = false) const {
         const auto w=(gridViewport(result).width()-(columns(result)-1)*6)/columns(result);
-        return std::max(1, int((gridViewport(result).height() + 6) / (result?w+28:w*76/72+6)));
+        return std::max(1, int((gridViewport(result).height() + 6) / (thumbHeight(result, w) + 6)));
     }
     int visibleSources() const { return columns() * rows(); }
     int visibleResults() const { return columns(true) * rows(true); }
     // Rows that touch the viewport, including a last row that is cut off: those thumbnails are still drawn (clipped).
     int drawnRows(bool result) const {
         const auto w=(gridViewport(result).width()-(columns(result)-1)*6)/columns(result);
-        return std::max(1, int(std::ceil(gridViewport(result).height() / (result?w+28:w*76/72+6))));
+        return std::max(1, int(std::ceil(gridViewport(result).height() / (thumbHeight(result, w) + 6))));
     }
     int drawnSources() const { return columns() * drawnRows(false); }
     int drawnResults() const { return columns(true) * drawnRows(true); }
@@ -302,7 +356,7 @@ struct ImageInputLayout {
         const auto r = gridViewport(result);
         const int cols = columns(result);
         const auto w = (r.width() - (cols - 1) * 6) / cols;
-        const auto h=result?w+22:w*76/72;
+        const auto h=thumbHeight(result, w);
         return {r.x() + (i % cols) * (w + 6), r.y() + (i / cols) * (h + 6), w, h};
     }
     QRectF sourceThumb(int i) const { return gridThumb(i, false); }
@@ -356,6 +410,10 @@ struct ImageInputLayout {
     QRectF btnZipFolder() const { const auto r=action(1);return {r.right()-actionRowH,r.top(),actionRowH,r.height()}; }
     QRectF btnSendToNote() const { return action(2); }
     int controlAt(QPointF p, int) const {
+        if (fullscreen && fsPanelHeader.contains(p))
+            return FullscreenPanelDrag;
+        if (fullscreenButton().contains(p))
+            return FullscreenToggle;
         for(int i=0;i<4;++i)
             if((i<2||mode!=0)&&previewSizeButton(i>=2,i%2).contains(p))return InputPreviewMinus+i;
         if(modesToggle().contains(p))return ToggleModes;
@@ -363,7 +421,7 @@ struct ImageInputLayout {
             if(previewArrow(false).contains(p))return PreviewPrevious;
             if(previewArrow(true).contains(p))return PreviewNext;
         }
-        if(sourceCount==0 && dropZone().contains(p))return BrowseBtn;
+        if(sourceCount==0 && dropZone().contains(p) && !(fullscreen && fsPanel.contains(p)))return BrowseBtn;
         int t = modeTabAt(p);
         if (t >= 0)
             return t;

@@ -5,6 +5,15 @@
 namespace Rendering::Nodes {
 void paintImageInputModes(const ImageInputPaintContext &s) {
     auto &p = s.p;
+    if (s.layout.fullscreen) { // compact tab strip in the middle of the top edge
+        p.setPen(QPen(UI::Theme::color(51, 65, 85, 220), 1.0));
+        p.setBrush(UI::Theme::color(11, 19, 30, 240));
+        p.drawRoundedRect(s.layout.fsTabs, 10, 10);
+        const char *names[] = {"Original", "Crop", "Multiple Frames", "Grid", "Batch Processing"};
+        for (int i = 0; i < 5; ++i)
+            s.button(s.layout.modeTab(i), names[i], i, s.curMode == i);
+        return;
+    }
     for (int i = 0; i < 5; ++i) {
         auto r = s.layout.modeTab(i);
         bool active = s.curMode == i;

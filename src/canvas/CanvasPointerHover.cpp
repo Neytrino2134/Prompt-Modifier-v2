@@ -547,6 +547,12 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 const auto rect=Canvas::ImageInputLayout(*textHover).sourceAction(i);const auto b=textHover->getBounds();
                 StyledTooltip::showTooltip(I18n::text(tips[i]),globalAnchor(b.x+float(rect.center().x()),b.y+float(rect.top())),TooltipPlacement::Top);
             }
+            if(control==Canvas::ImageInputLayout::FullscreenToggle) {
+                const Canvas::ImageInputLayout layout(*textHover);const auto rect=layout.fullscreenButton();const auto bounds=textHover->getBounds();
+                StyledTooltip::showTooltip(I18n::text(layout.fullscreen?"Exit fullscreen editing":"Fullscreen editing"),
+                    globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::Top,"",
+                    I18n::text("Tabs on top, Input on the left, Output on the right, settings in a floating panel."));
+            }
             if(control>=Canvas::ImageInputLayout::ResultActionBase) {
                 const int slot=(control-Canvas::ImageInputLayout::ResultActionBase)/3,action=(control-Canvas::ImageInputLayout::ResultActionBase)%3;
                 const auto rect=Canvas::ImageInputLayout(*textHover).resultAction(slot,action);const auto bounds=textHover->getBounds();
@@ -560,15 +566,16 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::Top,"",
                     I18n::text(polygon?"Click to place points. Space, Enter, the check mark or the first point finishes the N-gon; Esc cancels.":"Drag on the image to draw rectangular frames."));
             }
-            if(control>=300 && control<305) {
+            if(control>=300 && control<306) {
                 const auto frames=textHover->getFrameItems();const int index=textHover->getSelectedFrameIndex();
                 if(index>=0 && index<int(frames.size())) {
                     QImageReader reader(QString::fromStdString(textHover->getImagePathA()));
                     const Canvas::ImageInputPreviewGeometry preview(*textHover,reader.size());
-                    const auto rect=preview.frameTool(frames[index].rect,control-300);
+                    const int count=frames[index].polygon.empty()?6:2,tool=std::min(control-300,count-1);
+                    const auto rect=preview.frameTool(frames[index].rect,tool,count);
                     const auto bounds=textHover->getBounds();
-                    const char* captions[]={"Удалить рамку (Delete)","Уменьшить число столбцов","Добавить столбец","Уменьшить число строк","Добавить строку"};
-                    StyledTooltip::showTooltip(QString::fromUtf8(captions[control-300]),
+                    const char* captions[]={"Удалить рамку (Delete)","Уменьшить число столбцов","Добавить столбец","Уменьшить число строк","Добавить строку","Копировать обрезанное изображение"};
+                    StyledTooltip::showTooltip(QString::fromUtf8(captions[tool==count-1?5:tool]),
                         globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::Top);
                 }
             } else if(control==Canvas::ImageInputLayout::OpenZipFolder) {

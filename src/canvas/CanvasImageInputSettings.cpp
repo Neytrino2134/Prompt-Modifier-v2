@@ -5,11 +5,26 @@
 #include "app/UnifiedMenuStyle.h"
 namespace UI {
 bool CanvasWidget::handleImageInputSettingsPress(const std::shared_ptr<Canvas::NodeEntity> &n, float x,
-                                                 float y, QMouseEvent *event, const Canvas::Point2D &) {
+                                                 float y, QMouseEvent *event, const Canvas::Point2D &world) {
     using L = Canvas::ImageInputLayout;
     L l(*n);
     int c = l.controlAt(QPointF(x, y), n->getImageInputMode());
     bool handled = true;
+    if (c == L::FullscreenToggle) { // fullscreen editing = the node docked "Full" with its fullscreen layout
+        if (n->isHosted() && n->dockSlot() == Canvas::DockSlot::Full)
+            returnNodeToCanvas(n);
+        else
+            dockNode(n, Canvas::DockSlot::Full);
+        return true;
+    }
+    if (c == L::FullscreenPanelDrag) { // drag the floating settings panel by its title
+        setProperty("inputPanelDragNode", QVariant::fromValue(qulonglong(n->getId())));
+        setProperty("inputPanelDragStartX", world.x);
+        setProperty("inputPanelDragStartY", world.y);
+        setProperty("inputPanelDragOriginX", l.fsPanel.x());
+        setProperty("inputPanelDragOriginY", l.fsPanel.y());
+        return true;
+    }
     if (c == L::BatchCrop || c == L::BatchGrid)
         n->setBatchSubMode(c == L::BatchCrop ? 0 : 1);
     else if (c == L::Individual)

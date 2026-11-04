@@ -46,6 +46,12 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
         }
         event->accept();return;
     }
+    if (event->button() == Qt::LeftButton && property("inputPanelDragNode").toULongLong()) {
+        setProperty("inputPanelDragNode", QVariant());
+        update();
+        event->accept();
+        return;
+    }
     if (event->button() == Qt::LeftButton && property("editorLowerResizeNode").toULongLong()) {
         setProperty("editorLowerResizeNode", QVariant());
         update();

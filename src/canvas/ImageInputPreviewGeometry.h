@@ -56,17 +56,19 @@ struct ImageInputPreviewGeometry {
     QRectF frameTool(const QRectF& frame,int index,int count=5) const {
         const auto view=viewRect(frame);
         const double size=24,gap=4,width=count*size+(count-1)*gap;
-        const bool inside=view.width()>=width+12 && view.height()>=size+20;
-        const double left=std::clamp(view.center().x()-width/2,layout.dropZone().left()+4,
-                                      std::max(layout.dropZone().left()+4,layout.dropZone().right()-width-4));
-        const double top=inside?view.top()+5:std::max(layout.dropZone().top()+4,view.top()-size-5);
+        const auto zone=layout.dropZone();
+        const double left=std::clamp(view.center().x()-width/2,zone.left()+4,std::max(zone.left()+4,zone.right()-width-4));
+        // Outside the frame, above it; below it when the frame touches the top of the image.
+        const bool above=view.top()-size-5>=image.top();
+        const double wanted=above?view.top()-size-5:view.bottom()+5;
+        const double top=std::clamp(wanted,zone.top()+2,std::max(zone.top()+2,zone.bottom()-size-2));
         return {left+index*(size+gap),top,size,size};
     }
     int frameToolAt(const QPointF& point) const {
         if(!image.isValid())return -1;
         const auto frames=node.getFrameItems();const auto index=node.getSelectedFrameIndex();
         if(layout.effectiveMode==2 && index>=0 && index<int(frames.size())) {
-            const int count=frames[index].polygon.empty()?5:1;
+            const int count=frames[index].polygon.empty()?6:2;
             for(int i=0;i<count;++i)if(frameTool(frames[index].rect,i,count).contains(point))return i;
         }
         return -1;
@@ -100,6 +102,7 @@ struct ImageInputPreviewGeometry {
     }
     ImageInputPreviewHit hit(const QPointF &point) const {
         if(!image.isValid())return {};
+        if(layout.fullscreen && layout.fsPanel.contains(point))return {}; // the floating panel is not part of the image
         const int tool=frameToolAt(point);
         if(tool>=0)return {300+tool,node.getSelectedFrameIndex(),{}};
         if(layout.effectiveMode==2) {
