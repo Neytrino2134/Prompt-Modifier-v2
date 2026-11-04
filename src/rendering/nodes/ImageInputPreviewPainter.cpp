@@ -98,7 +98,7 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
                         for (const auto &pt : fi.polygon)
                             poly << QPointF(tr.x() + pt.x() * tr.width(), tr.y() + pt.y() * tr.height());
                         p.setPen(QPen(isSel ? UI::Theme::color(0, 229, 255) : UI::Theme::color(148, 163, 184, 200), isSel ? 2.0 : 1.2));
-                        p.setBrush(isSel ? UI::Theme::color(0, 229, 255, 22) : Qt::NoBrush);
+                        p.setBrush(isSel ? QBrush(UI::Theme::color(0, 229, 255, 22)) : QBrush(Qt::NoBrush));
                         p.drawPolygon(poly);
                         if (isSel) {
                             p.setPen(QPen(UI::Theme::color(15, 23, 42), 1.2));

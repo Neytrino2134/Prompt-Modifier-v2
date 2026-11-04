@@ -30,9 +30,13 @@ void paintImageInputSettings(const ImageInputPaintContext &s) {
         p.drawText(l.colsValueRect(), Qt::AlignCenter, UI::I18n::text(QString::number(n.getGridCols())));
         for (int i = 0; i < 3; ++i) {
             auto [rows, cols] = Canvas::ImageInputLayout::quickGrids[i];
-            s.button(l.rowPresetBtn(i), rows ? QString("%1x%2").arg(rows).arg(cols) : "Reset",
-                     Canvas::ImageInputLayout::PresetBase + i,
-                     rows == n.getGridRows() && cols == n.getGridCols());
+            if (rows)
+                s.glyphButton(l.rowPresetBtn(i), QString("%1x%2").arg(rows).arg(cols),
+                              Canvas::ImageInputLayout::PresetBase + i,
+                              rows == n.getGridRows() && cols == n.getGridCols(), 3, rows, cols);
+            else
+                s.button(l.rowPresetBtn(i), "Reset", Canvas::ImageInputLayout::PresetBase + i,
+                         rows == n.getGridRows() && cols == n.getGridCols());
         }
         s.button(l.gridPresetsMenu(),QString::fromUtf8("Другие шаблоны…"),Canvas::ImageInputLayout::GridPresetsMenu);
         s.button(l.toggleBorderThickness(), "Gutter", Canvas::ImageInputLayout::ToggleBorderThick,
@@ -44,8 +48,8 @@ void paintImageInputSettings(const ImageInputPaintContext &s) {
         p.drawText(l.borderControl(1), Qt::AlignCenter, UI::I18n::text(QString::fromStdString(n.getImageInputSetting("grid_border_width", "2"))+" px"));
     } else if (l.effectiveMode == 2) {
         const bool polygonTool = n.getFrameTool() == "polygon";
-        s.button(l.frameToolButton(0), "Frame crop", Canvas::ImageInputLayout::FrameToolRect, !polygonTool);
-        s.button(l.frameToolButton(1), "N-gon crop", Canvas::ImageInputLayout::FrameToolPolygon, polygonTool);
+        s.glyphButton(l.frameToolButton(0), {}, Canvas::ImageInputLayout::FrameToolRect, !polygonTool, 1);
+        s.glyphButton(l.frameToolButton(1), {}, Canvas::ImageInputLayout::FrameToolPolygon, polygonTool, 2);
         const QStringList actions{"+ Frame", "Duplicate", "Delete", "Clear"};
         for (int i = 0; i < 4; ++i)
             s.button(l.frameAction(i), actions[i], Canvas::ImageInputLayout::FrameAdd + i);
@@ -67,8 +71,8 @@ void paintImageInputSettings(const ImageInputPaintContext &s) {
         }
         for (int i = 0; i < 5; ++i) {
             auto [rows, cols] = Canvas::ImageInputLayout::grids[i + 1];
-            s.button(l.framePreset(i), QString("%1x%2").arg(rows).arg(cols),
-                     Canvas::ImageInputLayout::FramePresetBase + i);
+            s.glyphButton(l.framePreset(i), QString("%1x%2").arg(rows).arg(cols),
+                          Canvas::ImageInputLayout::FramePresetBase + i, false, 3, rows, cols);
         }
         const QStringList steppers{"X -", "+", "Y -", "+"};
         for (int i = 0; i < 4; ++i)
