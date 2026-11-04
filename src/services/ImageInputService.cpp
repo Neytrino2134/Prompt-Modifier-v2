@@ -132,11 +132,14 @@ ImageInputResult ImageInputService::prepare(const Canvas::NodeEntity &node, cons
             continue;
         }
         std::vector<std::pair<QRectF, QString>> rectangles;
+        std::vector<std::vector<QPointF>> polygons; // N-gon of each rectangle (frames mode only)
         if (mode == 1)
             rectangles.push_back(
                 {QRectF(config.getCropX(), config.getCropY(), config.getCropW(), config.getCropH()), "crop"});
-        else if (mode == 2)
+        else if (mode == 2) {
             rectangles = config.computeFrameSliceRects();
+            polygons = config.computeFrameSlicePolygons();
+        }
         else if (mode == 3)
             rectangles = config.computeGridSliceRects();
         else
@@ -147,8 +150,8 @@ ImageInputResult ImageInputService::prepare(const Canvas::NodeEntity &node, cons
             return fail("Image transform exceeds the 4096-output safety limit.");
         if (includeSource && !append(path,0))return fail(result.error);
         QImage source;
-        for (const auto &[rect, label] : rectangles) {
-            Q_UNUSED(label);
+        for (size_t rectIndex = 0; rectIndex < rectangles.size(); ++rectIndex) {
+            const auto &rect = rectangles[rectIndex].first;
             if (!std::isfinite(rect.x()) || !std::isfinite(rect.y()) || !std::isfinite(rect.width()) ||
                 !std::isfinite(rect.height()) || rect.width() <= 0 || rect.height() <= 0)
                 return fail("Input crop/frame rectangle is invalid.");
@@ -173,7 +176,10 @@ ImageInputResult ImageInputService::prepare(const Canvas::NodeEntity &node, cons
             QByteArray bytes;
             QBuffer buffer(&bytes);
             buffer.open(QIODevice::WriteOnly);
-            if (!source.copy(pixels).save(&buffer, "PNG"))
+            auto slice = source.copy(pixels);
+            if (mode == 2 && rectIndex < polygons.size() && !polygons[rectIndex].empty())
+                Canvas::fillOutsidePolygon(slice, polygons[rectIndex], pixels, source.size());
+            if (!slice.save(&buffer, "PNG"))
                 return fail("Cannot encode input image slice.");
             AssetRef asset;
             QString error;

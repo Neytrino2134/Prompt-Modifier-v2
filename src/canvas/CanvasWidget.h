@@ -282,6 +282,8 @@ class CanvasWidget : public QWidget {
     bool handleSelectionKeys(QKeyEvent *event, int key);
     bool handleCreationKeys(QKeyEvent *event, int key, const Canvas::Point2D &cursorWorld);
     bool handleControlKeys(QKeyEvent *event, int key, const Canvas::Point2D &cursorWorld);
+    void finishPolygonDraft(const std::shared_ptr<Canvas::NodeEntity> &node);
+    bool finishPendingPolygon(bool cancel); // Space / Enter finish, Esc cancels the N-gon under construction
     bool handleImageInputPreviewPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode, float localX,
                                       float localY, QMouseEvent *event, const Canvas::Point2D &worldPos);
     bool handleImageInputSettingsPress(const std::shared_ptr<Canvas::NodeEntity> &hitNode, float localX,
@@ -442,6 +444,7 @@ class CanvasWidget : public QWidget {
     Canvas::Point2D m_cropDragStartWorldPos{0.0f, 0.0f};
     QRectF m_cropImageRect;
     QRectF m_cropInitialBounds{0.0f, 0.0f, 1.0f, 1.0f};
+    std::vector<QPointF> m_cropInitialPolygon; // N-gon being moved
 
     // 3D Viewport Orbiting
     bool m_isOrbiting3D{false};

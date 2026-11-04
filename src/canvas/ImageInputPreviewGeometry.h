@@ -1,5 +1,6 @@
 #pragma once
 #include "ImageInputLayout.h"
+#include <QPolygonF>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <cmath>
@@ -34,9 +35,27 @@ struct ImageInputPreviewGeometry {
         std::vector<float> saved;for(const auto& value:values)saved.push_back(float(value.toDouble()));
         return cuts(row?node.getGridRows():node.getGridCols(),saved);
     }
-    QRectF frameTool(const QRectF& frame,int index) const {
+    QPointF viewPoint(const QPointF& normalized) const {
+        return {image.x()+normalized.x()*image.width(),image.y()+normalized.y()*image.height()};
+    }
+    static double segmentDistance(const QPointF& p,const QPointF& a,const QPointF& b,double* along=nullptr) {
+        const QPointF d=b-a;const double length2=d.x()*d.x()+d.y()*d.y();
+        double t=length2>0?((p.x()-a.x())*d.x()+(p.y()-a.y())*d.y())/length2:0;
+        t=std::clamp(t,0.,1.);if(along)*along=t;
+        const QPointF closest=a+d*t;return std::hypot(p.x()-closest.x(),p.y()-closest.y());
+    }
+    QPolygonF viewPolygon(const std::vector<QPointF>& points) const {
+        QPolygonF result;for(const auto& pt:points)result<<viewPoint(pt);return result;
+    }
+    // Check mark that finishes the N-gon under construction, next to its last point.
+    QRectF polyFinishRect(const std::vector<QPointF>& draft) const {
+        const auto last=viewPoint(draft.back());constexpr double size=26;
+        const auto zone=layout.dropZone();
+        return {std::clamp(last.x()+10,zone.left()+4,zone.right()-size-4),std::clamp(last.y()-size-10,zone.top()+4,zone.bottom()-size-4),size,size};
+    }
+    QRectF frameTool(const QRectF& frame,int index,int count=5) const {
         const auto view=viewRect(frame);
-        constexpr double size=24,gap=4,width=5*size+4*gap;
+        const double size=24,gap=4,width=count*size+(count-1)*gap;
         const bool inside=view.width()>=width+12 && view.height()>=size+20;
         const double left=std::clamp(view.center().x()-width/2,layout.dropZone().left()+4,
                                       std::max(layout.dropZone().left()+4,layout.dropZone().right()-width-4));
@@ -46,8 +65,10 @@ struct ImageInputPreviewGeometry {
     int frameToolAt(const QPointF& point) const {
         if(!image.isValid())return -1;
         const auto frames=node.getFrameItems();const auto index=node.getSelectedFrameIndex();
-        if(layout.effectiveMode==2 && index>=0 && index<int(frames.size()))
-            for(int i=0;i<5;++i)if(frameTool(frames[index].rect,i).contains(point))return i;
+        if(layout.effectiveMode==2 && index>=0 && index<int(frames.size())) {
+            const int count=frames[index].polygon.empty()?5:1;
+            for(int i=0;i<count;++i)if(frameTool(frames[index].rect,i,count).contains(point))return i;
+        }
         return -1;
     }
     int frameHandle(const QRectF &bounds, const QPointF &point) const {
@@ -81,6 +102,13 @@ struct ImageInputPreviewGeometry {
         if(!image.isValid())return {};
         const int tool=frameToolAt(point);
         if(tool>=0)return {300+tool,node.getSelectedFrameIndex(),{}};
+        if(layout.effectiveMode==2) {
+            const auto draft=node.getPolygonDraft();
+            if(draft.size()>=3) {
+                if(polyFinishRect(draft).contains(point))return {310,-1,{}};
+                if(std::hypot(point.x()-viewPoint(draft[0]).x(),point.y()-viewPoint(draft[0]).y())<9)return {320,-1,{}};
+            }
+        }
         if (!layout.dropZone().contains(point) ||
             !image.adjusted(-10, -10, 10, 10).contains(point) || layout.mode == 0)
             return {};
@@ -103,20 +131,48 @@ struct ImageInputPreviewGeometry {
             }
         }
         if (layout.effectiveMode == 2) {
-            const auto frames = node.getFrames();
+            const auto items = node.getFrameItems();
             const auto selected = node.getSelectedFrameIndex();
+            const bool selectedPolygon = selected >= 0 && selected < int(items.size()) && !items[selected].polygon.empty();
+            auto containsFrame = [&](int i) {
+                return items[i].polygon.empty() ? viewRect(items[i].rect).contains(point)
+                                                : viewPolygon(items[i].polygon).containsPoint(point, Qt::OddEvenFill);
+            };
+            if (selectedPolygon) {
+                const auto& poly = items[selected].polygon;
+                for (int i = 0; i < int(poly.size()); ++i) {
+                    const auto v = viewPoint(poly[i]);
+                    if (std::hypot(point.x() - v.x(), point.y() - v.y()) < 9)
+                        return {400 + i, selected, items[selected].rect};
+                }
+                for (int i = 0; i < int(poly.size()); ++i)
+                    if (segmentDistance(point, viewPoint(poly[i]), viewPoint(poly[(i + 1) % poly.size()])) < 7)
+                        return {700 + i, selected, items[selected].rect};
+            }
+            if (!selectedPolygon && selected >= 0 && selected < int(items.size())) {
+                const int handle = frameHandle(items[selected].rect, point);
+                if (handle >= 0 && handle < 8)
+                    return {handle, selected, items[selected].rect};
+            }
+            // Other frames select on click; an N-gon is picked by its inside.
+            for (int i = int(items.size()) - 1; i >= 0; --i)
+                if (containsFrame(i)) {
+                    if (i != selected)
+                        return {10, i, items[i].rect};
+                    break;
+                }
+            if (selectedPolygon)
+                return containsFrame(selected) ? ImageInputPreviewHit{8, selected, items[selected].rect} : ImageInputPreviewHit{};
+            std::vector<QRectF> frames;
+            for (const auto& item : items)
+                frames.push_back(item.rect);
             // Only the active frame exposes resize handles.
             if(selected>=0&&selected<int(frames.size())){
                 const int handle=frameHandle(frames[selected],point);
                 if(handle>=0&&handle<8)return {handle,selected,frames[selected]};
             }
-            for(int i=int(frames.size())-1;i>=0;--i)
-                if(viewRect(frames[i]).contains(point)){
-                    if(i!=selected)return {10,i,frames[i]};
-                    break;
-                }
             if (selected >= 0 && selected < int(frames.size())) {
-                const auto items=node.getFrameItems();const auto& frame=items[selected];
+                const auto& frame=items[selected];
                 const auto view=viewRect(frame.rect);
                 if(view.adjusted(8,8,-8,-8).contains(point))for(int axis=0;axis<2;++axis) {
                     const auto dividers=cuts(axis?frame.rows:frame.cols,axis?frame.rowDividers:frame.colDividers);
@@ -130,6 +186,8 @@ struct ImageInputPreviewGeometry {
                     return {handle, selected, frames[selected]};
             }
             for (int i = int(frames.size()) - 1; i >= 0; --i) {
+                if (!items[i].polygon.empty())
+                    continue;
                 const auto handle = frameHandle(frames[i], point);
                 if (handle >= 0)
                     return {10, i, frames[i]};
@@ -152,6 +210,8 @@ struct ImageInputPreviewGeometry {
             return image.contains(point) ? Qt::OpenHandCursor : Qt::ArrowCursor;
         const auto handle = hit(point).handle;
         if(handle==10)return Qt::PointingHandCursor;
+        if(handle>=700)return Qt::CrossCursor;
+        if(handle>=400)return Qt::SizeAllCursor;
         if(handle>=300)return Qt::PointingHandCursor;
         if (handle >= 200 || handle == 4 || handle == 5)
             return Qt::SizeVerCursor;

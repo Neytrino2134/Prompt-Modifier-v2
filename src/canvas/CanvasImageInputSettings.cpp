@@ -97,8 +97,15 @@ bool CanvasWidget::handleImageInputSettingsPress(const std::shared_ptr<Canvas::N
             double w = std::min(1., ratio), h = std::min(1., 1. / ratio);
             n->setCropBounds(float((1 - w) / 2), float((1 - h) / 2), float(w), float(h));
         }
-    } else if (c == L::FrameAdd)
-        n->addFrame(QRectF(.2, .2, .6, .6));
+    } else if (c == L::FrameToolRect || c == L::FrameToolPolygon) {
+        n->setFrameTool(c == L::FrameToolPolygon ? "polygon" : "frame");
+        n->setPolygonDraft({});
+    } else if (c == L::FrameAdd) {
+        if (n->getFrameTool() == "polygon")
+            n->addPolygonFrame({{.2, .2}, {.8, .2}, {.8, .8}, {.2, .8}});
+        else
+            n->addFrame(QRectF(.2, .2, .6, .6));
+    }
     else if (c == L::FrameDuplicate)
         n->duplicateSelectedFrame();
     else if (c == L::FrameDelete)

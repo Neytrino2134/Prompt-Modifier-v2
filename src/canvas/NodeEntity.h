@@ -459,6 +459,7 @@ class NodeEntity : public CanvasEntity {
         int rows{1};
         std::vector<float> colDividers;
         std::vector<float> rowDividers;
+        std::vector<QPointF> polygon; // normalized image coordinates; non-empty = N-gon crop (rect is its bounding box)
     };
 
     // Multiple Frames Mode (Mode 2) helpers
@@ -484,6 +485,15 @@ class NodeEntity : public CanvasEntity {
     void setSelectedFrameName(const std::string &name);
     std::string getSelectedFrameName() const;
     std::vector<std::pair<QRectF, QString>> computeFrameSliceRects() const;
+    // Polygon of each rectangle computeFrameSliceRects() returns (empty for plain rectangles).
+    std::vector<std::vector<QPointF>> computeFrameSlicePolygons() const;
+    // Frame crop tools: "frame" (rectangles) or "polygon" (N-gon, built by clicking points).
+    std::string getFrameTool() const { return getProperty("frame_tool", "frame"); }
+    void setFrameTool(const std::string &tool) { setProperty("frame_tool", tool); }
+    std::vector<QPointF> getPolygonDraft() const;
+    void setPolygonDraft(const std::vector<QPointF> &points);
+    void addPolygonFrame(const std::vector<QPointF> &points);
+    static QRectF polygonBounds(const std::vector<QPointF> &points);
 
     // Grid Selected Cells (Mode 3) helpers
     std::vector<int> getSelectedGridCells() const;

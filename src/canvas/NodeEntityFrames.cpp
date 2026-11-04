@@ -41,6 +41,21 @@ std::vector<NodeEntity::FrameItem> NodeEntity::getFrameItems() const {
                     fi.rowDividers.push_back(static_cast<float>(rd.toDouble()));
                 }
             }
+            if (obj["poly"].isArray()) {
+                for (const auto &pt : obj["poly"].toArray()) {
+                    const auto pair = pt.toArray();
+                    if (pair.size() == 2)
+                        fi.polygon.push_back({std::clamp(pair[0].toDouble(), 0.0, 1.0), std::clamp(pair[1].toDouble(), 0.0, 1.0)});
+                }
+                if (fi.polygon.size() < 3)
+                    fi.polygon.clear();
+                else {
+                    fi.rect = polygonBounds(fi.polygon);
+                    fi.cols = fi.rows = 1; // an N-gon is never split into a grid
+                    fi.colDividers.clear();
+                    fi.rowDividers.clear();
+                }
+            }
             items.push_back(fi);
         }
     }
@@ -63,6 +78,12 @@ void NodeEntity::setFrameItems(const std::vector<FrameItem> &items) {
         obj["h"] = f.rect.height();
         if (!f.name.empty())
             obj["name"] = QString::fromStdString(f.name);
+        if (!f.polygon.empty()) {
+            QJsonArray poly;
+            for (const auto &pt : f.polygon)
+                poly.append(QJsonArray{pt.x(), pt.y()});
+            obj["poly"] = poly;
+        }
         if (f.cols > 1)
             obj["cols"] = f.cols;
         if (f.rows > 1)
@@ -140,6 +161,12 @@ void NodeEntity::duplicateSelectedFrame() {
     auto items = getFrameItems();
     if (m_selectedFrameIndex >= 0 && m_selectedFrameIndex < static_cast<int>(items.size())) {
         FrameItem copy = items[m_selectedFrameIndex];
+        const double dx = std::min(0.05, 1.0 - copy.rect.right()), dy = std::min(0.05, 1.0 - copy.rect.bottom());
+        if (!copy.polygon.empty()) {
+            for (auto &pt : copy.polygon)
+                pt += QPointF(dx, dy);
+            copy.rect = polygonBounds(copy.polygon);
+        } else
         copy.rect = QRectF(std::min(0.85, copy.rect.x() + 0.05), std::min(0.85, copy.rect.y() + 0.05),
                            copy.rect.width(), copy.rect.height());
         copy.name = QString("%1_copy").arg(QString::fromStdString(copy.name)).toStdString();
@@ -200,7 +227,8 @@ void NodeEntity::applyAspectToSelectedFrame(const std::string &aspect) {
 
 void NodeEntity::updateSelectedFrameGrid(int cols, int rows) {
     auto items = getFrameItems();
-    if (m_selectedFrameIndex >= 0 && m_selectedFrameIndex < static_cast<int>(items.size())) {
+    if (m_selectedFrameIndex >= 0 && m_selectedFrameIndex < static_cast<int>(items.size()) &&
+        items[m_selectedFrameIndex].polygon.empty()) {
         items[m_selectedFrameIndex].cols = std::clamp(cols, 1, 20);
         items[m_selectedFrameIndex].rows = std::clamp(rows, 1, 20);
         items[m_selectedFrameIndex].colDividers.clear();
@@ -293,6 +321,62 @@ std::vector<std::pair<QRectF, QString>> NodeEntity::computeFrameSliceRects() con
         }
     }
     return result;
+}
+
+std::vector<std::vector<QPointF>> NodeEntity::computeFrameSlicePolygons() const {
+    std::vector<std::vector<QPointF>> result;
+    for (const auto &f : getFrameItems()) {
+        const size_t count = f.polygon.empty() ? size_t(std::clamp(f.cols, 1, 20)) * size_t(std::clamp(f.rows, 1, 20)) : 1;
+        for (size_t i = 0; i < count; ++i)
+            result.push_back(f.polygon);
+    }
+    return result;
+}
+
+QRectF NodeEntity::polygonBounds(const std::vector<QPointF> &points) {
+    if (points.empty())
+        return {};
+    double minX = 1, minY = 1, maxX = 0, maxY = 0;
+    for (const auto &pt : points) {
+        minX = std::min(minX, pt.x());
+        minY = std::min(minY, pt.y());
+        maxX = std::max(maxX, pt.x());
+        maxY = std::max(maxY, pt.y());
+    }
+    return QRectF(minX, minY, std::max(0.01, maxX - minX), std::max(0.01, maxY - minY));
+}
+
+std::vector<QPointF> NodeEntity::getPolygonDraft() const {
+    std::vector<QPointF> points;
+    const auto doc = QJsonDocument::fromJson(QByteArray::fromStdString(getProperty("poly_draft", "[]")));
+    for (const auto &value : doc.array()) {
+        const auto pair = value.toArray();
+        if (pair.size() == 2)
+            points.push_back({pair[0].toDouble(), pair[1].toDouble()});
+    }
+    return points;
+}
+
+void NodeEntity::setPolygonDraft(const std::vector<QPointF> &points) {
+    QJsonArray arr;
+    for (const auto &pt : points)
+        arr.append(QJsonArray{pt.x(), pt.y()});
+    setProperty("poly_draft", points.empty() ? std::string("[]") : QJsonDocument(arr).toJson(QJsonDocument::Compact).toStdString());
+    markDirty();
+}
+
+void NodeEntity::addPolygonFrame(const std::vector<QPointF> &points) {
+    if (points.size() < 3)
+        return;
+    auto items = getFrameItems();
+    FrameItem fi;
+    fi.polygon = points;
+    fi.rect = polygonBounds(points);
+    fi.name = QString("frame_%1").arg(items.size() + 1).toStdString();
+    items.push_back(fi);
+    setFrameItems(items);
+    m_selectedFrameIndex = static_cast<int>(items.size() - 1);
+    markDirty();
 }
 
 } // namespace Canvas

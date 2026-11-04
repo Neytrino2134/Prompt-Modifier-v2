@@ -93,6 +93,30 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
                     QRectF fRect(fx, fy, fw, fh);
                     bool isSel = (static_cast<int>(i) == selIdx);
 
+                    if (!fi.polygon.empty()) { // N-gon crop: outline, numbered badge and (selected) draggable points
+                        QPolygonF poly;
+                        for (const auto &pt : fi.polygon)
+                            poly << QPointF(tr.x() + pt.x() * tr.width(), tr.y() + pt.y() * tr.height());
+                        p.setPen(QPen(isSel ? UI::Theme::color(0, 229, 255) : UI::Theme::color(148, 163, 184, 200), isSel ? 2.0 : 1.2));
+                        p.setBrush(isSel ? UI::Theme::color(0, 229, 255, 22) : Qt::NoBrush);
+                        p.drawPolygon(poly);
+                        if (isSel) {
+                            p.setPen(QPen(UI::Theme::color(15, 23, 42), 1.2));
+                            p.setBrush(UI::Theme::color(255, 255, 255));
+                            for (const auto &pt : poly)
+                                p.drawEllipse(pt, 4.5, 4.5);
+                        }
+                        const QString polyBadge = QString("#%1").arg(i + 1);
+                        p.setFont(makeNodeFont(6.8f, QFont::Bold));
+                        const int pw = QFontMetrics(p.font()).horizontalAdvance(polyBadge) + 8;
+                        const QRectF pb(poly.boundingRect().left() + 3, poly.boundingRect().top() + 3, pw, 14);
+                        p.setPen(Qt::NoPen);
+                        p.setBrush(isSel ? UI::Theme::color(0, 229, 255) : UI::Theme::color(30, 41, 59, 220));
+                        p.drawRoundedRect(pb, 2.5, 2.5);
+                        p.setPen(isSel ? UI::Theme::color(15, 23, 42) : UI::Theme::color(241, 245, 249));
+                        p.drawText(pb, Qt::AlignCenter, polyBadge);
+                        continue;
+                    }
                     p.setPen(
                         QPen(isSel ? UI::Theme::color(0, 229, 255) : UI::Theme::color(148, 163, 184, 200), isSel ? 2.0 : 1.2));
                     p.setBrush(Qt::NoBrush);
@@ -141,10 +165,43 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
                     p.setPen(isSel ? UI::Theme::color(15, 23, 42) : UI::Theme::color(241, 245, 249));
                     p.drawText(badge, Qt::AlignCenter, UI::I18n::text(badgeTxt));
                 }
+                {   // N-gon under construction: points, polyline and the finishing check mark
+                    const auto draft = node.getPolygonDraft();
+                    if (!draft.empty()) {
+                        QPolygonF line;
+                        for (const auto &pt : draft)
+                            line << QPointF(tr.x() + pt.x() * tr.width(), tr.y() + pt.y() * tr.height());
+                        p.setBrush(Qt::NoBrush);
+                        p.setPen(QPen(UI::Theme::color(255, 206, 111), 1.8, Qt::DashLine));
+                        p.drawPolyline(line);
+                        if (line.size() >= 3) {
+                            p.setPen(QPen(UI::Theme::color(255, 206, 111, 110), 1.2, Qt::DotLine));
+                            p.drawLine(line.last(), line.first());
+                        }
+                        p.setPen(QPen(UI::Theme::color(15, 23, 42), 1.2));
+                        for (int i = 0; i < line.size(); ++i) {
+                            p.setBrush(i == 0 ? UI::Theme::color(0, 229, 255) : UI::Theme::color(255, 206, 111));
+                            p.drawEllipse(line[i], i == 0 ? 6.0 : 4.5, i == 0 ? 6.0 : 4.5);
+                        }
+                        if (draft.size() >= 3) {
+                            const Canvas::ImageInputPreviewGeometry preview(node, imgFile.size());
+                            const auto rect = preview.polyFinishRect(draft);
+                            state.button(rect, {}, 310);
+                            const bool hot = node.getHoveredEditorControl() == 310;
+                            p.setPen(Qt::NoPen);
+                            p.setBrush(hot ? UI::Theme::color(0, 200, 140) : UI::Theme::color(0, 126, 174));
+                            p.drawRoundedRect(rect, 6, 6);
+                            p.setPen(QPen(Qt::white, 2.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                            const auto c = rect.center();
+                            p.drawPolyline(QPolygonF({c + QPointF(-6, 0), c + QPointF(-2, 5), c + QPointF(6, -5)}));
+                        }
+                    }
+                }
                 if(selIdx>=0 && selIdx<int(frameItems.size())) {
                     const Canvas::ImageInputPreviewGeometry preview(node,imgFile.size());
-                    for(int i=0;i<5;++i) {
-                        const auto rect=preview.frameTool(frameItems[selIdx].rect,i);
+                    const int toolCount = frameItems[selIdx].polygon.empty() ? 5 : 1;
+                    for(int i=0;i<toolCount;++i) {
+                        const auto rect=preview.frameTool(frameItems[selIdx].rect,i,toolCount);
                         state.button(rect,{},300+i);
                         p.setPen(QPen(i==0 && node.getHoveredEditorControl()==300?QColor("#ef4444"):UI::Theme::primary(),1.6,Qt::SolidLine,Qt::RoundCap));
                         const auto center=rect.center();

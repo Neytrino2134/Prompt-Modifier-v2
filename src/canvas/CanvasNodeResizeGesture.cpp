@@ -117,6 +117,26 @@ bool CanvasWidget::updateNodeResizeCropGesture(QMouseEvent *event, const Canvas:
             float dx = (worldPos.x - m_cropDragStartWorldPos.x) / std::max(1.0, m_cropImageRect.width());
             float dy = (worldPos.y - m_cropDragStartWorldPos.y) / std::max(1.0, m_cropImageRect.height());
 
+            if (m_draggingCropHandle >= 400) { // drag one point of an N-gon
+                auto frames = node->getFrameItems();
+                const int selected = node->getSelectedFrameIndex();
+                const int index = m_draggingCropHandle - 400;
+                if (selected < 0 || selected >= int(frames.size()) || frames[selected].polygon.empty() ||
+                    index >= int(frames[selected].polygon.size()))
+                    return true;
+                const QPointF target(
+                    std::clamp((worldPos.x - node->getBounds().x - m_cropImageRect.x()) / std::max(1.0, m_cropImageRect.width()), 0.0, 1.0),
+                    std::clamp((worldPos.y - node->getBounds().y - m_cropImageRect.y()) / std::max(1.0, m_cropImageRect.height()), 0.0, 1.0));
+                frames[selected].polygon[index] = target;
+                frames[selected].rect = Canvas::NodeEntity::polygonBounds(frames[selected].polygon);
+                node->setFrameItems(frames);
+                node->setGeneratedSlicePaths({});
+                node->setProperty("input_revision", std::to_string(QString::fromStdString(node->getProperty("input_revision", "0")).toULongLong() + 1));
+                node->markDirty();
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                update();
+                return true;
+            }
             if (m_draggingCropHandle >= 100) {
                 const bool row=m_draggingCropHandle>=200;
                 const int index=m_draggingCropHandle-(row?200:100);
@@ -187,6 +207,24 @@ bool CanvasWidget::updateNodeResizeCropGesture(QMouseEvent *event, const Canvas:
                     "input_revision",
                     std::to_string(
                         QString::fromStdString(node->getProperty("input_revision", "0")).toULongLong() + 1));
+                node->markDirty();
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                update();
+                return true;
+            }
+            if (m_draggingCropHandle == 8 && node->getImageInputMode() == 2 && !m_cropInitialPolygon.empty()) { // move an N-gon
+                auto frames = node->getFrameItems();
+                const int selected = node->getSelectedFrameIndex();
+                if (selected < 0 || selected >= int(frames.size()) || frames[selected].polygon.size() != m_cropInitialPolygon.size())
+                    return true;
+                const QPointF shift(std::clamp(double(dx), -m_cropInitialBounds.left(), 1.0 - m_cropInitialBounds.right()),
+                                    std::clamp(double(dy), -m_cropInitialBounds.top(), 1.0 - m_cropInitialBounds.bottom()));
+                for (size_t i = 0; i < m_cropInitialPolygon.size(); ++i)
+                    frames[selected].polygon[i] = m_cropInitialPolygon[i] + shift;
+                frames[selected].rect = Canvas::NodeEntity::polygonBounds(frames[selected].polygon);
+                node->setFrameItems(frames);
+                node->setGeneratedSlicePaths({});
+                node->setProperty("input_revision", std::to_string(QString::fromStdString(node->getProperty("input_revision", "0")).toULongLong() + 1));
                 node->markDirty();
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
                 update();

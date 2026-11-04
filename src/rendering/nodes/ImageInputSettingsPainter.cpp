@@ -43,6 +43,9 @@ void paintImageInputSettings(const ImageInputPaintContext &s) {
         p.setFont(makeNodeFont(8, QFont::DemiBold));
         p.drawText(l.borderControl(1), Qt::AlignCenter, UI::I18n::text(QString::fromStdString(n.getImageInputSetting("grid_border_width", "2"))+" px"));
     } else if (l.effectiveMode == 2) {
+        const bool polygonTool = n.getFrameTool() == "polygon";
+        s.button(l.frameToolButton(0), "Frame crop", Canvas::ImageInputLayout::FrameToolRect, !polygonTool);
+        s.button(l.frameToolButton(1), "N-gon crop", Canvas::ImageInputLayout::FrameToolPolygon, polygonTool);
         const QStringList actions{"+ Frame", "Duplicate", "Delete", "Clear"};
         for (int i = 0; i < 4; ++i)
             s.button(l.frameAction(i), actions[i], Canvas::ImageInputLayout::FrameAdd + i);
@@ -53,6 +56,15 @@ void paintImageInputSettings(const ImageInputPaintContext &s) {
         p.setPen(UI::Theme::color(145, 176, 194));
         p.setFont(makeNodeFont(7, QFont::DemiBold));
         p.drawText(l.cell(0, 6, l.controlsY() + 36 * l.scale), Qt::AlignCenter, UI::I18n::text(QString("#%1").arg(index + 1)));
+        if (l.polygonSelected) {
+            p.setPen(UI::Theme::color(145, 176, 194));
+            p.setFont(makeNodeFont(7.5f, QFont::DemiBold));
+            p.drawText(QRectF(l.cell(1, 6, l.controlsY() + 36 * l.scale).left(), l.controlsY() + 36 * l.scale,
+                              l.contentW - 24, 28 * l.scale),
+                       Qt::AlignVCenter | Qt::AlignLeft,
+                       UI::I18n::text("N-gon: click an edge to add a point, drag points to reshape. No grid split."));
+            return;
+        }
         for (int i = 0; i < 5; ++i) {
             auto [rows, cols] = Canvas::ImageInputLayout::grids[i + 1];
             s.button(l.framePreset(i), QString("%1x%2").arg(rows).arg(cols),

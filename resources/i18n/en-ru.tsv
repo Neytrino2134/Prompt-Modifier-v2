@@ -2131,3 +2131,6 @@ Show Grouping	Показать группировку
 Hide Grouping	Скрыть группировку
 Also: double click the group title.	Также: двойной клик по заголовку группы.
 Alignment tools for the nodes of this group.	Инструменты выравнивания для нод этой группы.
+Frame crop	Рамка
+N-gon crop	Многоугольник
+N-gon: click an edge to add a point, drag points to reshape. No grid split.	Многоугольник: клик по грани добавляет точку, точки перетаскиваются. Без разделения на сетку.

@@ -22,6 +22,7 @@ struct ImageInputLayout {
     float optionsY, optionsH, assetSetY, assetSetH, actionRowY, actionRowH, sourceY, resultY;
     float minimumSourceY, lowerSectionHeight, minLowerSectionHeight, maxLowerSectionHeight;
     int mode, effectiveMode;
+    bool polygonSelected{false}; // the selected frame is an N-gon: no grid splitting options
     bool modesCollapsed;
     float modesProgress;
     int sourceCount, resultCount, sourceOffset, resultOffset;
@@ -61,6 +62,8 @@ struct ImageInputLayout {
         BorderMinus = 33,
         BorderPlus = 34,
         BorderMode = 35,
+        FrameToolRect = 64,
+        FrameToolPolygon = 65,
         FrameAdd = 40,
         FrameDuplicate = 41,
         FrameDelete = 42,
@@ -102,6 +105,11 @@ struct ImageInputLayout {
         resultPreviewSize=GalleryPreviewSize::get(node,true,72)*scale;
         mode = node.getImageInputMode();
         effectiveMode = mode == 4 ? (node.getBatchSubMode() == 0 ? 1 : 3) : mode;
+        if (effectiveMode == 2) {
+            const auto frames = node.getFrameItems();
+            const int selected = node.getSelectedFrameIndex();
+            polygonSelected = selected >= 0 && selected < int(frames.size()) && !frames[selected].polygon.empty();
+        }
         tabsY = contentY;
         modesCollapsed=node.getProperty("input_modes_collapsed","0")=="1";
         modesProgress=Rendering::ToggleAnimationManager::instance().progress(node.getId(),9200,!modesCollapsed);
@@ -218,7 +226,8 @@ struct ImageInputLayout {
         return {r.x() + i * r.width() / 3, r.y(), r.width() / 3, r.height()};
     }
     QRectF aspectBtn(int i) const { return cell(i, 6, controlsY()); }
-    QRectF frameAction(int i) const { return cell(i, 4, controlsY()); }
+    QRectF frameToolButton(int i) const { return cell(i, 6, controlsY()); }
+    QRectF frameAction(int i) const { return cell(i + 2, 6, controlsY()); }
     QRectF frameGridControl(int i) const { return cell(i, 8, controlsY() + 72 * scale); }
     QRectF framePreset(int i) const { return cell(i + 1, 6, controlsY() + 36 * scale); }
     QRectF batchOption(int i) const { return cell(i, 4, optionsY); }
@@ -410,15 +419,20 @@ struct ImageInputLayout {
                 if (aspectBtn(i).contains(p))
                     return AspectBase + i;
         if (effectiveMode == 2) {
+            for (int i = 0; i < 2; ++i)
+                if (frameToolButton(i).contains(p))
+                    return FrameToolRect + i;
             for (int i = 0; i < 4; ++i)
                 if (frameAction(i).contains(p))
                     return FrameAdd + i;
-            for (int i = 0; i < 5; ++i)
-                if (framePreset(i).contains(p))
-                    return FramePresetBase + i;
-            for (int i = 0; i < 4; ++i)
-                if (frameGridControl(i * 2).contains(p))
-                    return FrameColsMinus + i;
+            if (!polygonSelected) {
+                for (int i = 0; i < 5; ++i)
+                    if (framePreset(i).contains(p))
+                        return FramePresetBase + i;
+                for (int i = 0; i < 4; ++i)
+                    if (frameGridControl(i * 2).contains(p))
+                        return FrameColsMinus + i;
+            }
         }
         return -1;
     }

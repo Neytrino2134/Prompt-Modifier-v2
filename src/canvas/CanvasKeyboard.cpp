@@ -21,6 +21,13 @@ void CanvasWidget::keyPressEvent(QKeyEvent *event) {
         }
     }
 
+    if (!event->isAutoRepeat() && event->modifiers() == Qt::NoModifier &&
+        (event->key() == Qt::Key_Space || event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter ||
+         event->key() == Qt::Key_Escape) &&
+        finishPendingPolygon(event->key() == Qt::Key_Escape)) {
+        event->accept();
+        return;
+    }
     bool blocked = false;
     const QStringList scopes =
         m_scene.getSelectedCount() >= 2 ? QStringList{"Холст: выделение", "Холст"} : QStringList{"Холст"};
