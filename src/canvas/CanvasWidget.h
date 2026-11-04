@@ -590,6 +590,20 @@ class CanvasWidget : public QWidget {
     std::unique_ptr<Commands::ICommand> takeGroupGestureCommand(bool moved);
     void resetGroupGesture();
     void addGroupVisuals(Rendering::HostedNodeFrame &frame);
+    // Hover action bar of plain image entities (CanvasImageEntityBar.cpp): close, embed, copy, download, 100 %.
+    struct ImageBar {
+        Canvas::EntityId id{0};
+        Canvas::Rect pill;
+        Canvas::Rect buttons[5];
+    };
+    std::shared_ptr<Canvas::ImageEntity> hoveredImageEntity() const;
+    std::optional<ImageBar> imageEntityBar() const;
+    int imageBarHit(QPointF pos) const; // -1 none, 0..4 button, 5 background
+    bool imageBarPointerHover(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool imageBarPress(QMouseEvent *event);
+    void addImageBarVisuals(Rendering::HostedNodeFrame &frame);
+    Canvas::EntityId m_imageBarEntity{0};
+    int m_imageBarButton{-1};
     QByteArray groupPayload(const Canvas::NodeGroup &group) const;
     void groupHeaderButton(uint64_t groupId, int button);
     int m_selectionPanelHover{-1};

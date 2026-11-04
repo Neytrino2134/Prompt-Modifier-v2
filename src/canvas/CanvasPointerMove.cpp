@@ -131,6 +131,10 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
         update();
         return;
     }
+    if (event->buttons() == Qt::NoButton && imageBarPointerHover(event, worldPos)) {
+        requestFrame();
+        return;
+    }
     if (event->buttons() == Qt::NoButton && groupPointerHover(event, worldPos)) {
         requestFrame();
         return;
