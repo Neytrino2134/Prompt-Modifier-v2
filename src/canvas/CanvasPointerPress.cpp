@@ -127,7 +127,10 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
             if (isCtrl) {
                 m_scene.toggleSelect(hitEntity->getId());
             } else if (isShift) {
-                m_scene.select(hitEntity->getId(), false);
+                if (hitEntity->getType() == Canvas::EntityType::Image)
+                    m_scene.toggleSelect(hitEntity->getId());
+                else
+                    m_scene.select(hitEntity->getId(), false);
             } else {
                 if (!hitEntity->isSelected()) {
                     m_scene.select(hitEntity->getId(), true);

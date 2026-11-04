@@ -104,6 +104,13 @@ bool CanvasWidget::beginToolGesture(QMouseEvent *event, const Canvas::Point2D &w
             update();
             return true;
         }
+        // Shift+click on a nodeless image adds it to the selection, or removes it when already selected.
+        if ((event->modifiers() & Qt::ShiftModifier) && !(event->modifiers() & Qt::ControlModifier))
+            if (auto image = m_scene.hitTest(worldPos.x, worldPos.y); image && image->getType() == Canvas::EntityType::Image) {
+                m_scene.toggleSelect(image->getId());
+                update();
+                return true;
+            }
         if (!(event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier))) {
             m_scene.clearSelection();
         }
