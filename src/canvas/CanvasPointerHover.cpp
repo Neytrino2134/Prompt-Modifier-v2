@@ -132,6 +132,12 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
         m_lastMousePos = event->pos();
         return;
     }
+    // Plain images: the body is a move handle.
+    if (const auto body = m_scene.hitTest(worldPos.x, worldPos.y); body && body->getType() == Canvas::EntityType::Image) {
+        setCursor(Qt::SizeAllCursor);
+        m_lastMousePos = event->pos();
+        return;
+    }
 
     // 3. Check Entity Hover & Header Button Hover
     Canvas::EntityId hitHeaderNodeId = 0;
