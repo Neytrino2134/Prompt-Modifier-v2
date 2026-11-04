@@ -8,7 +8,78 @@
 
 namespace UI {
 
+int CanvasWidget::imageResizeHandleAt(const Canvas::Point2D &worldPos, Canvas::EntityId *entityId) const {
+    const float tol = 8.f / std::max(0.01f, m_camera.getZoom());
+    auto nearby = m_scene.queryVisible(Canvas::Rect{worldPos.x - tol, worldPos.y - tol, tol * 2.f, tol * 2.f});
+    for (auto it = nearby.rbegin(); it != nearby.rend(); ++it) {
+        if ((*it)->getType() != Canvas::EntityType::Image)
+            continue;
+        const auto b = (*it)->getBounds();
+        const float inner = std::min(tol, std::min(b.width, b.height) * .25f);
+        const bool outside = worldPos.x < b.x - tol || worldPos.x > b.right() + tol || worldPos.y < b.y - tol ||
+                             worldPos.y > b.bottom() + tol;
+        const bool deep = worldPos.x > b.x + inner && worldPos.x < b.right() - inner && worldPos.y > b.y + inner &&
+                          worldPos.y < b.bottom() - inner;
+        if (outside || deep)
+            continue;
+        int handle = 0;
+        const float corner = std::min(tol * 2.f, std::min(b.width, b.height) * .3f);
+        if (worldPos.x <= b.x + corner) handle |= 1;
+        if (worldPos.x >= b.right() - corner) handle |= 2;
+        if (worldPos.y <= b.y + corner) handle |= 4;
+        if (worldPos.y >= b.bottom() - corner) handle |= 8;
+        // A point in the middle of one edge only drags that edge.
+        const bool nearX = std::abs(worldPos.x - b.x) <= tol || std::abs(worldPos.x - b.right()) <= tol;
+        const bool nearY = std::abs(worldPos.y - b.y) <= tol || std::abs(worldPos.y - b.bottom()) <= tol;
+        if (!nearX) handle &= ~3;
+        if (!nearY) handle &= ~12;
+        if (handle == 0)
+            continue;
+        if (entityId)
+            *entityId = (*it)->getId();
+        return handle;
+    }
+    return 0;
+}
+
+Qt::CursorShape CanvasWidget::imageResizeCursor(int handle) {
+    const bool h = handle & 3, v = handle & 12;
+    if (h && v)
+        return ((handle & 1) && (handle & 4)) || ((handle & 2) && (handle & 8)) ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor;
+    return h ? Qt::SizeHorCursor : Qt::SizeVerCursor;
+}
+
 bool CanvasWidget::updateNodeResizeCropGesture(QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    if (m_isResizingNode && m_imageResizeHandle != 0) {
+        const float dx = worldPos.x - m_resizeStartWorldPos.x, dy = worldPos.y - m_resizeStartWorldPos.y;
+        const auto b0 = m_resizeInitialBounds;
+        const int handle = m_imageResizeHandle;
+        float left = b0.x, right = b0.right(), top = b0.y, bottom = b0.bottom();
+        if (handle & 1) left += dx;
+        if (handle & 2) right += dx;
+        if (handle & 4) top += dy;
+        if (handle & 8) bottom += dy;
+        float w = std::max(32.f, right - left), h = std::max(32.f, bottom - top);
+        // Aspect ratio is kept by default; hold Shift for a free resize.
+        if (!(event->modifiers() & Qt::ShiftModifier) && b0.width > 0.f && b0.height > 0.f) {
+            const float ratio = b0.width / b0.height;
+            const bool horizontal = handle & 3, vertical = handle & 12;
+            if (horizontal && vertical) {
+                const float scale = std::max(w / b0.width, h / b0.height);
+                w = b0.width * scale;
+                h = w / ratio;
+            } else if (horizontal) {
+                h = w / ratio;
+            } else {
+                w = h * ratio;
+            }
+        }
+        const float x = (handle & 1) ? b0.right() - w : (handle & 2) ? b0.x : b0.x + (b0.width - w) * .5f;
+        const float y = (handle & 4) ? b0.bottom() - h : (handle & 8) ? b0.y : b0.y + (b0.height - h) * .5f;
+        m_scene.updateEntityBounds(m_resizingNodeId, Canvas::Rect{x, y, w, h});
+        update();
+        return true;
+    }
     if (m_isResizingNode) {
         float dx = worldPos.x - m_resizeStartWorldPos.x;
         float dy = worldPos.y - m_resizeStartWorldPos.y;

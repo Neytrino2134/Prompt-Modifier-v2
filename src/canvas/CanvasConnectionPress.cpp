@@ -4,6 +4,20 @@
 namespace UI {
 
 bool CanvasWidget::beginConnectionOrResize(QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    // Plain image entities resize from any edge or corner.
+    Canvas::EntityId imageId = 0;
+    if (const int handle = imageResizeHandleAt(worldPos, &imageId)) {
+        auto image = m_scene.getEntity(imageId);
+        m_isResizingNode = true;
+        m_resizingNodeId = imageId;
+        m_imageResizeHandle = handle;
+        m_resizeStartWorldPos = worldPos;
+        m_resizeInitialBounds = image->getBounds();
+        m_scene.select(imageId, true);
+        m_scene.bringToFront(imageId);
+        setCursor(imageResizeCursor(handle));
+        return true;
+    }
     // Check bottom-right corner resize on all entities
     for (const auto &ent : m_scene.getAllEntities()) {
         auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(ent.second);

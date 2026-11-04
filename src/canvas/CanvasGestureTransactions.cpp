@@ -31,6 +31,7 @@ void CanvasWidget::finishNodeGeometryGesture() {
         }
         m_isResizingNode = false;
         m_resizingNodeId = 0;
+        m_imageResizeHandle = 0;
     }
     if (m_isDraggingEntities) {
         m_isDraggingEntities = false;

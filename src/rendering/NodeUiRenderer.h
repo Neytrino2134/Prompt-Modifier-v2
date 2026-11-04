@@ -40,6 +40,12 @@ class NodeUiRenderer {
     float rasterScale(Canvas::EntityId id) const;
     using PreviewRequest = std::function<void(const std::string &, const std::string &, int, bool)>;
     void setPreviewRequestHandler(PreviewRequest request) { m_requestPreview = std::move(request); }
+    // Plain image entities share the preview loader: LOD textures sized to their on-screen pixels.
+    void requestPreview(const std::string &path, const std::string &key, int lod) {
+        if (m_requestPreview)
+            m_requestPreview(path, key, lod, false);
+    }
+    float viewScale() const { return m_viewScale; }
     void beginFrame(float zoom, float deviceScale = 1.f) {
         Canvas::NodePresentation::zoom=zoom;
         m_frameZoom = zoom;

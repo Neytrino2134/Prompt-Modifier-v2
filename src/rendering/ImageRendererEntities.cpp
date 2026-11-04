@@ -48,6 +48,20 @@ void ImageRenderer::renderEntities(const Canvas::CanvasScene &scene, const Canva
         if (entity->getType() == Canvas::EntityType::Image) {
             auto imgEntity = std::static_pointer_cast<Canvas::ImageEntity>(entity);
             ID3D11ShaderResourceView *srv = m_textureManager->getTextureSRV(imgEntity->getTextureKey());
+            // File images pick a preview LOD from their on-screen size: sharp when large, cheap when zoomed out.
+            const auto &filePath = imgEntity->getFilePath();
+            if (!filePath.empty() && !imgEntity->hasInlinePixelData() && filePath.rfind("benchmark_tex_", 0) != 0) {
+                const auto &b = entity->getBounds();
+                const float pixels = std::max(b.width, b.height) * m_nodeUiRenderer.viewScale();
+                int lod = 128;
+                while (lod < std::min(2048.f, pixels))
+                    lod *= 2;
+                const auto wanted = filePath + "_lod_" + std::to_string(lod);
+                if (auto *sharp = m_textureManager->getTextureSRV(wanted))
+                    srv = sharp;
+                else
+                    m_nodeUiRenderer.requestPreview(filePath, wanted, lod);
+            }
             if (!srv) {
                 srv = m_textureManager->getPlaceholderSRV();
             }

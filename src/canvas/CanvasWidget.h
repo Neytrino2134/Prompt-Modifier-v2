@@ -94,6 +94,9 @@ class CanvasWidget : public QWidget {
     void importImageFiles(const QStringList &filePaths, const Canvas::Point2D &centerWorldPos);
     // Plain image entities (no node chrome); used by "detach to canvas" and the Shift drop menu.
     void importImagesAsEntities(const QStringList &filePaths, const Canvas::Point2D &centerWorldPos);
+    // Edge/corner resize grips of plain image entities: bit mask 1=L 2=R 4=T 8=B, 0 = none.
+    int imageResizeHandleAt(const Canvas::Point2D &worldPos, Canvas::EntityId *entityId = nullptr) const;
+    static Qt::CursorShape imageResizeCursor(int handle);
     void showImageDropMenu(const QStringList& files,const Canvas::Point2D& position);
     void createDroppedImageNodes(const QStringList& files,const Canvas::Point2D& position,Canvas::NodeKind kind);
     void updateImageDropHover(QPoint position,Qt::KeyboardModifiers modifiers);
@@ -423,6 +426,7 @@ class CanvasWidget : public QWidget {
     // Node Resizing
     bool m_isResizingNode{false};
     Canvas::EntityId m_resizingNodeId{0};
+    int m_imageResizeHandle{0};
     Canvas::Point2D m_resizeStartWorldPos{0.0f, 0.0f};
     Canvas::Rect m_resizeInitialBounds{0.0f, 0.0f, 0.0f, 0.0f};
 
