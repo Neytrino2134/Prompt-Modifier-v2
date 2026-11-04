@@ -59,7 +59,7 @@ struct ImageEditorLayout {
     // Draggable divider between the input window and the settings / prompt block below it.
     QRectF divider() const {return {leftX,batchY-8,leftW,8};}
     QRectF inputViewport()const{return {leftX,contentY+64,leftW,std::max(48.f,batchY-contentY-72)};}
-    QRectF selectionButton(bool output,int index)const{return {output?rightX+rightW-122+index*30:leftX+index*30,output?contentY:contentY+32,26,26};}
+    QRectF selectionButton(bool output,int index)const{return {output?rightX+rightW-122+index*30:leftX+leftW-144+index*30,output?contentY:contentY+32,26,26};} // input side: right part of the row, left of the size buttons
     QRectF clearOutputs()const{return toolbar(8);}
     QRectF inputCard(int cell)const{return galleryCard(false,cell);}
     QRectF outputViewport()const{const float top=contentY+(sequenceEnabled?66:32);return {rightX,top,rightW,std::max(64.f,controlsY-top-6)};}

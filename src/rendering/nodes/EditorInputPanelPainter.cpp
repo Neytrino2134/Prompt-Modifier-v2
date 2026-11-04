@@ -19,7 +19,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
     float inHdrH = 26.0f;
     QRectF inHdrRect(leftX, inHdrY, leftW, inHdrH);
     p.setPen(Qt::NoPen);
-    p.setBrush(UI::Theme::color(30, 41, 59));
+    p.setBrush(UI::Theme::color(11, 19, 30)); // as dark as the input window below
     p.drawRoundedRect(inHdrRect, 4.0, 4.0);
 
     // Two switch buttons instead of the Input A / B menu; the page arrows and counter are gone.
@@ -39,7 +39,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
         const UI::IconType icons[]={UI::IconType::Grid2x2,UI::IconType::WinClose,UI::IconType::ResetCanvasLoop};
         for(int i=0;i<3;++i)state.iconButton(layout.selectionButton(false,i),icons[i],80+i);
         p.setFont(makeNodeFont(8));p.setPen(UI::Theme::color(148,172,196));
-        p.drawText(QRectF(leftX+96,contentY+32,leftW-152,26),Qt::AlignVCenter|Qt::AlignLeft,UI::I18n::text(QString("Selected: %1 / %2").arg(Canvas::EditorCanvasPaging::selectedSources(node).size()).arg(Canvas::EditorCanvasPaging::inputCount(node))));
+        p.drawText(QRectF(leftX+8,contentY+32,leftW-160,26),Qt::AlignVCenter|Qt::AlignLeft,UI::I18n::text(QString("Selected: %1 / %2").arg(Canvas::EditorCanvasPaging::selectedSources(node).size()).arg(Canvas::EditorCanvasPaging::inputCount(node))));
     }
     state.iconButton(layout.previewSizeButton(false,false),UI::IconType::Minus,94);
     state.iconButton(layout.previewSizeButton(false,true),UI::IconType::Plus,95);
@@ -148,7 +148,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
                         p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(18,29,43));p.drawRoundedRect(rect,3,3);
                         auto svg=UI::VectorIcons::getSvgTemplate(UI::IconType::LinkChain);svg.replace("COLOR",UI::Theme::primary().name());
                         QSvgRenderer renderer(svg.toUtf8());renderer.render(&p,rect.adjusted(2,2,-2,-2));
-                    }else{
+                    }else if(node.getHoveredEditorControl()==1000+r*inCols+c){ // close shows only while the cursor is on the card
                         const auto rect=layout.inputClose(r*inCols+c);
                         const bool hover=node.getProperty("image_close_hover","-1")==std::to_string(slotIdx);
                         const QColor red(239,68,68);

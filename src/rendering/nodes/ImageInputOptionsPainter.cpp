@@ -64,7 +64,7 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
             p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(18,29,43));p.drawRoundedRect(rect,3,3);
             auto svg=UI::VectorIcons::getSvgTemplate(UI::IconType::LinkChain);svg.replace("COLOR",UI::Theme::primary().name());
             QSvgRenderer vector(svg.toUtf8());vector.render(&p,rect.adjusted(2,2,-2,-2));
-        }else{
+        }else if(n.getHoveredEditorControl()==Canvas::ImageInputLayout::SourceBase+i){ // close shows only while the cursor is on the thumbnail
             const auto rect=l.sourceClose(i);
             const bool hover=n.getProperty("image_close_hover","-1")==std::to_string(page+i);
             const QColor red(239,68,68);
