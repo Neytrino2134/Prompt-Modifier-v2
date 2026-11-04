@@ -307,6 +307,7 @@ void CanvasWidget::showImageDropMenu(const QStringList& files,const Canvas::Poin
     choice("Image Input",IconType::Image,Canvas::NodeKind::ImageInput);
     choice("AI Image Editor",IconType::CropPen,Canvas::NodeKind::ImageEditor);
     choice("Note — References",IconType::Document,Canvas::NodeKind::Note);
+    choice("Image without a node",IconType::Cube3D,static_cast<Canvas::NodeKind>(kNodelessImageKind));
     applyGlassSurface(&menu,10);
     const auto screen=m_camera.worldToScreen(position.x,position.y,float(width()),float(height()));
     auto* selected=menu.exec(mapToGlobal(QPoint(qRound(screen.x),qRound(screen.y))));
@@ -318,6 +319,7 @@ void CanvasWidget::showImageDropMenu(const QStringList& files,const Canvas::Poin
 void CanvasWidget::createDroppedImageNodes(const QStringList& files,const Canvas::Point2D& position,Canvas::NodeKind kind) {
     if(files.isEmpty())return;
     if(kind==Canvas::NodeKind::ImageViewer){importImageFiles(files,position);return;}
+    if(int(kind)==kNodelessImageKind){importImagesAsEntities(files,position);return;}
     finishInNodeTextEdit();
     std::vector<std::shared_ptr<Canvas::CanvasEntity>> entities;
     if(kind==Canvas::NodeKind::ImageEditor) {
@@ -390,6 +392,55 @@ void CanvasWidget::importImageFiles(const QStringList &filePaths, const Canvas::
         emit statusMessageChanged(QString("Imported %1 image(s) as Image Viewer node(s)").arg(count));
     }
 
+    update();
+}
+
+void CanvasWidget::importImagesAsEntities(const QStringList &filePaths, const Canvas::Point2D &centerWorldPos) {
+    if (filePaths.isEmpty())
+        return;
+    const int count = filePaths.size();
+    const int cols = int(std::ceil(std::sqrt(double(count))));
+    const float width = 320.f, spacing = 30.f;
+    struct Item { QString path; QSize size; float height; };
+    std::vector<Item> items;
+    for (const auto &path : filePaths) {
+        QSize size = QImageReader(path).size();
+        if (!size.isValid())
+            size = {4, 3};
+        items.push_back({path, size, width * float(size.height()) / float(std::max(1, size.width()))});
+    }
+    const int rows = (count + cols - 1) / cols;
+    std::vector<float> rowHeight(rows, 0.f);
+    for (int i = 0; i < count; ++i)
+        rowHeight[i / cols] = std::max(rowHeight[i / cols], items[i].height);
+    float totalH = spacing * float(rows - 1);
+    for (float h : rowHeight)
+        totalH += h;
+    const float totalW = float(cols) * width + spacing * float(cols - 1);
+    float y = centerWorldPos.y - totalH * .5f;
+    m_scene.clearSelection();
+    std::vector<std::shared_ptr<Canvas::CanvasEntity>> entities;
+    for (int r = 0; r < rows; ++r) {
+        for (int c = 0; c < cols && r * cols + c < count; ++c) {
+            const auto &item = items[r * cols + c];
+            auto entity = std::make_shared<Canvas::ImageEntity>(
+                m_scene.generateId(), item.path.toStdString(),
+                Canvas::Rect{centerWorldPos.x - totalW * .5f + float(c) * (width + spacing), y, width, item.height},
+                item.size.width(), item.size.height());
+            entity->setTitle(QFileInfo(item.path).fileName().toStdString());
+            entity->setSelected(true);
+            entities.push_back(entity);
+        }
+        y += rowHeight[r] + spacing;
+    }
+    std::vector<std::pair<Canvas::EntityId, std::string>> loads;
+    for (const auto &entity : entities)
+        loads.emplace_back(entity->getId(), std::static_pointer_cast<Canvas::ImageEntity>(entity)->getFilePath());
+    m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(entities)));
+    for (const auto &[id, path] : loads)
+        m_imageLoader.queueLoad(id, path, true);
+    Services::AudioService::instance().playSound(Services::SoundEffect::NodeSpawn);
+    emit statusMessageChanged(QString("Placed %1 image(s) on the canvas without nodes").arg(count));
     update();
 }
 

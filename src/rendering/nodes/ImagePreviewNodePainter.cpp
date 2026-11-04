@@ -117,7 +117,7 @@ void paintImageViewer(const NodePaintContext& context) {
 
             // Floating action pill at top-right when hovered
             if (node.isImageAreaHovered()) {
-                drawImageActionBar(p, dropZone, node.getHoveredImageActionBtn());
+                drawImageActionBar(p, dropZone, node.getHoveredImageActionBtn(), true);
             }
         }
     } else {

@@ -71,6 +71,9 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
             : (hitNode->isImageAreaHovered() ? hitNode->getHoveredImageActionBtn() : -1);
     if (imageAction >= 0) {
         int btn = imageAction;
+        // Image Viewer pill: slot 2 is "detach" (action 3), slot 3 is "clear" (action 2).
+        if (hitNode->getKind() == Canvas::NodeKind::ImageViewer && btn >= 2)
+            btn = btn == 2 ? 3 : 2;
         std::string imgPath =
             !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath() : hitNode->getImagePathA();
         if(hitNode->getKind()==Canvas::NodeKind::ImageEditor)imgPath=Canvas::ImageEditorLayout::resultPath(*hitNode);
@@ -87,6 +90,14 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
                     QApplication::clipboard()->setImage(img);
                     emit statusMessageChanged("Image copied to clipboard");
                 }
+                return true;
+            } else if (btn == 3) { // Detach to canvas as a plain image entity
+                const auto bounds = hitNode->getBounds();
+                importImagesAsEntities({QString::fromStdString(imgPath)},
+                                       {bounds.right() + 30.f + bounds.width * .5f, bounds.y + bounds.height * .5f});
+                hitNode->setImageAreaHovered(false);
+                hitNode->setHoveredImageActionBtn(-1);
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                 return true;
             } else if (btn == 2) { // Close / Clear
                 if(hitNode->getKind()==Canvas::NodeKind::ImageEditor)hitNode->clearEditorOutputImages();

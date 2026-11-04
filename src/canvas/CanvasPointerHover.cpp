@@ -347,7 +347,9 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
 
                     if (imgBox.isValid() && imgBox.contains(localX, localY)) {
                         hitImageNodeId = node->getId();
-                        float pillW = 76.0f;
+                        const bool withDetach = node->getKind() == Canvas::NodeKind::ImageViewer;
+                        const int pillButtons = withDetach ? 4 : 3;
+                        float pillW = 76.0f + (pillButtons - 3) * 23.0f;
                         float pillH = 26.0f;
                         float pillX = imgBox.right() - pillW - 6.0f;
                         float pillY = imgBox.top() + 6.0f;
@@ -358,7 +360,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                              (!node->isGenerating() &&
                               Canvas::ImageOutputLayout(*node).actionAt(QPointF(localX, localY)) >= 0))) {
                             int bIdx = static_cast<int>((localX - (pillX + 4.0f)) / 23.0f);
-                            hitImageBtn = std::clamp(bIdx, 0, 2);
+                            hitImageBtn = std::clamp(bIdx, 0, pillButtons - 1);
                             imageButtonAnchor =
                                 globalAnchor(node->getBounds().x + pillX + 4.0f + hitImageBtn * 23.0f + 11.5f,
                                              node->getBounds().y + pillY);
@@ -570,7 +572,14 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
         }
     } else if (hitImageBtn >= 0) {
         QPoint gp = imageButtonAnchor;
-        switch (hitImageBtn) {
+        const auto hoveredNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(hitImageNodeId));
+        const bool viewer = hoveredNode && hoveredNode->getKind() == Canvas::NodeKind::ImageViewer;
+        // Image Viewer: slot 2 detaches, slot 3 clears.
+        switch (viewer && hitImageBtn == 2 ? 3 : viewer && hitImageBtn == 3 ? 2 : hitImageBtn) {
+        case 3:
+            StyledTooltip::showTooltip("Detach Image to Canvas", gp, TooltipPlacement::AboveCursor, "Click",
+                                       "Place the image on the canvas without a node");
+            break;
         case 0:
             StyledTooltip::showTooltip("Download Image", gp, TooltipPlacement::AboveCursor, "Save",
                                        "Save image to disk");

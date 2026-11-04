@@ -202,8 +202,9 @@ void drawHeaderIcon(QPainter& p,float cx,float cy,int iconIdx,const QColor& colo
     p.restore();
 }
 
-void drawImageActionBar(QPainter& p, const QRectF& imgContainer, int hoveredBtn) {
-    float pillW = 76.0f;
+void drawImageActionBar(QPainter& p, const QRectF& imgContainer, int hoveredBtn, bool withDetach) {
+    const int pillButtons = withDetach ? 4 : 3;
+    float pillW = 76.0f + (pillButtons - 3) * 23.0f;
     float pillH = 26.0f;
     float pillX = imgContainer.right() - pillW - 6.0f;
     float pillY = imgContainer.top() + 6.0f;
@@ -225,18 +226,20 @@ void drawImageActionBar(QPainter& p, const QRectF& imgContainer, int hoveredBtn)
     float btnH = 20.0f;
     float btnY = pillY + 3.0f;
 
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < pillButtons; ++i) {
+        const bool clearSlot = i == pillButtons - 1;
+        const bool detachSlot = withDetach && i == 2;
         float btnX = pillX + 4.0f + (i * 23.0f);
         QRectF btnRect(btnX, btnY, btnW, btnH);
         bool isHovered = (hoveredBtn == i);
 
         if (isHovered) {
             p.setPen(Qt::NoPen);
-            p.setBrush(i == 2 ? UI::Theme::color(239, 68, 68, 80) : UI::Theme::color(56, 189, 248, 70));
+            p.setBrush(clearSlot ? UI::Theme::color(239, 68, 68, 80) : UI::Theme::color(56, 189, 248, 70));
             p.drawRoundedRect(btnRect, 4.0, 4.0);
         }
 
-        QColor iconCol = isHovered ? (i == 2 ? UI::Theme::color(248, 113, 113) : UI::Theme::color(255, 255, 255)) : UI::Theme::color(148, 163, 184);
+        QColor iconCol = isHovered ? (clearSlot ? UI::Theme::color(248, 113, 113) : UI::Theme::color(255, 255, 255)) : UI::Theme::color(148, 163, 184);
         p.setPen(QPen(iconCol, 1.25, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.setBrush(Qt::NoBrush);
 
@@ -256,7 +259,14 @@ void drawImageActionBar(QPainter& p, const QRectF& imgContainer, int hoveredBtn)
             // Copy: two overlapping rounded rectangles
             p.drawRoundedRect(QRectF(cx - 3.8, cy - 2.0, 5.2, 5.6), 1.0, 1.0);
             p.drawRoundedRect(QRectF(cx - 1.4, cy - 4.0, 5.2, 5.6), 1.0, 1.0);
-        } else if (i == 2) {
+        } else if (detachSlot) {
+            // Detach to canvas: square with an arrow leaving its corner
+            p.drawLine(QPointF(cx - 4.0, cy - 1.0), QPointF(cx - 4.0, cy + 4.0));
+            p.drawLine(QPointF(cx - 4.0, cy + 4.0), QPointF(cx + 1.0, cy + 4.0));
+            p.drawLine(QPointF(cx - 0.5, cy + 0.5), QPointF(cx + 4.0, cy - 4.0));
+            p.drawLine(QPointF(cx + 0.5, cy - 4.0), QPointF(cx + 4.0, cy - 4.0));
+            p.drawLine(QPointF(cx + 4.0, cy - 4.0), QPointF(cx + 4.0, cy - 0.5));
+        } else if (clearSlot) {
             // Close / Clear: cross ✕
             p.drawLine(QPointF(cx - 2.8, cy - 2.8), QPointF(cx + 2.8, cy + 2.8));
             p.drawLine(QPointF(cx + 2.8, cy - 2.8), QPointF(cx - 2.8, cy + 2.8));

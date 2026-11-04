@@ -2100,3 +2100,6 @@ Let the panel hide again	Снова разрешить панели скрыва
 Select All Nodes	Выделить все ноды
 Deselect All Nodes	Снять выделение со всех нод
 Drop images or click to add	Перетащите изображения или нажмите, чтобы добавить
+Image without a node	Изображение без ноды
+Detach Image to Canvas	Открепить изображение на холст
+Place the image on the canvas without a node	Поместить изображение на холст без ноды

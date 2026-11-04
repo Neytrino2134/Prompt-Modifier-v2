@@ -92,6 +92,8 @@ class CanvasWidget : public QWidget {
     bool insertGroupPayload(const QByteArray &payload, std::optional<Canvas::Point2D> center = std::nullopt);
     static bool isGroupPayload(const QByteArray &payload);
     void importImageFiles(const QStringList &filePaths, const Canvas::Point2D &centerWorldPos);
+    // Plain image entities (no node chrome); used by "detach to canvas" and the Shift drop menu.
+    void importImagesAsEntities(const QStringList &filePaths, const Canvas::Point2D &centerWorldPos);
     void showImageDropMenu(const QStringList& files,const Canvas::Point2D& position);
     void createDroppedImageNodes(const QStringList& files,const Canvas::Point2D& position,Canvas::NodeKind kind);
     void updateImageDropHover(QPoint position,Qt::KeyboardModifiers modifiers);
