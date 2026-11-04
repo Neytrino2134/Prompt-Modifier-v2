@@ -27,9 +27,9 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
         p.drawLine(QPointF(dividerCenter.x() - 13, dividerCenter.y() + offset),
                    QPointF(dividerCenter.x() + 13, dividerCenter.y() + offset));
     s.panel(l.sourcePanel(), UI::Theme::color(11, 19, 30));
-    const UI::IconType icons[]={UI::IconType::Plus,UI::IconType::ClipboardPaste,UI::IconType::Trash,UI::IconType::WinClose,UI::IconType::LinkChain};
+    const UI::IconType icons[]={UI::IconType::LinkChain,UI::IconType::Plus,UI::IconType::Copy,UI::IconType::ClipboardPaste,UI::IconType::Trash,UI::IconType::WinClose};
     auto icon=[&](QRectF rect,UI::IconType type){auto svg=UI::VectorIcons::getSvgTemplate(type);svg.replace("COLOR",UI::Theme::primary().name());QSvgRenderer vector(svg.toUtf8());vector.render(&p,QRectF(rect.center()-QPointF(9,9),QSizeF(18,18)));};
-    for(int i=0;i<5;++i){s.button(l.sourceAction(i),{},i==4?Canvas::ImageInputLayout::EmbedImages:Canvas::ImageInputLayout::AddImages+i);icon(l.sourceAction(i),icons[i]);}
+    for(int i=0;i<int(Canvas::ImageInputLayout::sourceActionOrder.size());++i){s.button(l.sourceAction(i),{},Canvas::ImageInputLayout::sourceActionOrder[i]);icon(l.sourceAction(i),icons[i]);}
     p.setPen(UI::Theme::color(128, 203, 225));
     p.setFont(makeNodeFont(8, QFont::DemiBold));
     p.drawText(QRectF(l.contentX + 8, l.sourceY, l.sourcePanel().width() - 68, 24), Qt::AlignVCenter, UI::I18n::text(QString("Input images · %1").arg(paths.size())));

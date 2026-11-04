@@ -541,9 +541,9 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 const QString tip=ru?QString::fromUtf8(plus?"Увеличить миниатюры":"Уменьшить миниатюры"):QString(plus?"Increase thumbnail size":"Decrease thumbnail size");
                 StyledTooltip::showTooltip(tip,globalAnchor(b.x+float(rect.center().x()),b.y+float(rect.top())),TooltipPlacement::Top);
             }
-            if((control>=Canvas::ImageInputLayout::AddImages&&control<=Canvas::ImageInputLayout::RemoveImage)||control==Canvas::ImageInputLayout::EmbedImages){
-                const QStringList tips={"Add images","Paste images","Clear manually added images","Remove selected local image","Detach and embed images"};
-                const int i=control==Canvas::ImageInputLayout::EmbedImages?4:control-Canvas::ImageInputLayout::AddImages;
+            if(const auto order=Canvas::ImageInputLayout::sourceActionOrder;std::find(order.begin(),order.end(),control)!=order.end()){
+                const QStringList tips={"Detach and embed images","Add images","Copy selected image","Paste images","Clear manually added images","Remove selected local image"};
+                const int i=int(std::find(order.begin(),order.end(),control)-order.begin());
                 const auto rect=Canvas::ImageInputLayout(*textHover).sourceAction(i);const auto b=textHover->getBounds();
                 StyledTooltip::showTooltip(I18n::text(tips[i]),globalAnchor(b.x+float(rect.center().x()),b.y+float(rect.top())),TooltipPlacement::Top);
             }

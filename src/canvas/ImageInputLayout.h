@@ -81,6 +81,7 @@ struct ImageInputLayout {
         ProcessBatchOutput = 53,
         OpenZipFolder = 54,
         EmbedImages = 55,
+        CopyImage = 66,
         PreviewPrevious = 56,
         PreviewNext = 57,
         ToggleModes = 58,
@@ -252,16 +253,18 @@ struct ImageInputLayout {
         const auto toggle = outputIncludeToggle();
         return mode == 4 ? QRectF(toggle.right() + 6, toggle.y(), toggle.width(), toggle.height()) : QRectF();
     }
+    // Left to right: detach/embed, add, copy selected, paste, clear, remove, then the thumbnail size buttons.
+    static constexpr std::array<int, 6> sourceActionOrder{EmbedImages, AddImages, CopyImage, PasteImages, ClearImages, RemoveImage};
     QRectF sourceAction(int i) const {
         const auto r = sourcePanel();
-        const auto w = (r.width() - 16 - 6 * 4) / 7;
+        const auto w = (r.width() - 16 - 7 * 4) / 8;
         return {r.x() + 8 + i * (w + 4), r.y() + 28, w, 26};
     }
     QRectF addTile() const {return sourceThumb(sourceCount-sourceOffset);}
     QRectF previewSizeButton(bool output,bool plus)const {
         const auto r=output?resultPanel():sourcePanel();
         if(output)return {r.right()-8-(plus?26:56),r.y()+28,26,26};
-        const auto slot=sourceAction(plus?6:5);
+        const auto slot=sourceAction(plus?7:6);
         return slot;
     }
     QRectF sourceClose(int visible) const {const auto r=sourceThumb(visible);return {r.right()-16,r.top()+2,14,14};}
@@ -352,10 +355,9 @@ struct ImageInputLayout {
             return t;
         if (previewSettingsDivider().contains(p))
             return PreviewSettingsDivider;
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < int(sourceActionOrder.size()); ++i)
             if (sourceAction(i).contains(p))
-                return AddImages + i;
-        if(sourceAction(4).contains(p))return EmbedImages;
+                return sourceActionOrder[i];
         if(sourceCount-sourceOffset>=0&&sourceCount-sourceOffset<visibleSources()&&addTile().contains(p))return AddImages;
         if (sourceArrow(false).contains(p))
             return PreviousImages;

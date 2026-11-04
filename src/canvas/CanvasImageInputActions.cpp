@@ -295,6 +295,14 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
         appendImageInputFiles(n, files);
         return true;
     }
+    if (c == L::CopyImage) { // copy the selected input image to the clipboard
+        const QImage image(QString::fromStdString(n->getImagePathA()));
+        if (!image.isNull()) {
+            QApplication::clipboard()->setImage(image);
+            emit statusMessageChanged("Image copied to clipboard");
+        }
+        return true;
+    }
     if (c == L::PasteImages) {
         pasteImageInputFiles(n);
         return true;
