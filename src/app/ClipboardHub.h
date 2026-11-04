@@ -32,7 +32,7 @@ private:
     void activateEntry(QTreeWidgetItem* item);
     void addPromptToLibrary(const QString& text);
     // Row buttons are painted by a delegate; real buttons exist only on the hovered row.
-    void showRowActions(QTreeWidgetItem* item);QTreeWidgetItem* m_actionItem{};
+    void showRowActions(QTreeWidgetItem* item);QTreeWidgetItem* m_actionItem{};int m_actionColumn{2};
     QHash<QString,QIcon> m_thumbs;bool m_loaded=false;QWidget* m_loading{};
     void refresh();void preview();QJsonObject selected() const;
 };

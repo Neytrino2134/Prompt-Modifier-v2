@@ -53,7 +53,7 @@ public:
     using QStyledItemDelegate::QStyledItemDelegate;
     void paint(QPainter* painter,const QStyleOptionViewItem& option,const QModelIndex& index) const override {
         QStyledItemDelegate::paint(painter,option,index);
-        const auto kinds=index.data(Qt::UserRole).toString();if(kinds.isEmpty())return;
+        const auto kinds=index.column()==0?index.data(Qt::UserRole+3).toString():index.data(Qt::UserRole).toString();if(kinds.isEmpty())return;
         // The hovered row carries real buttons; painting under them would show a shifted ghost.
         if(auto* view=qobject_cast<QAbstractItemView*>(parent());view && view->indexWidget(index))return;
         static const QIcon copy=VectorIcons::get(IconType::Copy,14,"#b8d2f0","#ffffff","#e3f4ff");
@@ -61,13 +61,14 @@ public:
         static const QIcon add=VectorIcons::get(IconType::PromptDoc,14,"#b8d2f0","#ffffff","#e3f4ff");
         static const QIcon pin=VectorIcons::get(IconType::PushPin,14,"#9abbdc","#00d2ff","#00d2ff");
         static const QIcon trash=VectorIcons::get(IconType::TrashCan,14,"#b8d2f0","#ffffff","#e3f4ff");
+        static const QIcon close=VectorIcons::get(IconType::WinClose,14,"#b8d2f0","#ffffff","#e3f4ff");
         painter->save();painter->setRenderHint(QPainter::Antialiasing);painter->setPen(Qt::NoPen);
         // Same geometry as the hover row layout: 28px buttons, 3px spacing, 4px right margin, vertically centred.
         QRect box(option.rect.x()+option.rect.width()-4-28,option.rect.y()+(option.rect.height()-28)/2,28,28);
         for(int i=kinds.size()-1;i>=0;--i,box.translate(-31,0)) {
             const QChar kind=kinds[i];const bool on=kind=='P';
             painter->setBrush(QColor(on?"#007dbd":"#142438"));painter->drawRoundedRect(box,8,8);
-            const QIcon& icon=kind=='c'?copy:kind=='v'?canvas:kind.toLower()=='a'?add:kind.toLower()=='p'?pin:trash;
+            const QIcon& icon=kind=='c'?copy:kind=='v'?canvas:kind.toLower()=='a'?add:kind.toLower()=='p'?pin:kind=='x'?close:trash;
             icon.paint(painter,box.adjusted(7,7,-7,-7),Qt::AlignCenter,kind=='A'?QIcon::Disabled:QIcon::Normal,on?QIcon::On:QIcon::Off);
         }
         painter->restore();
@@ -91,10 +92,10 @@ QIcon thumbnailInBox(const QPixmap& thumb,const QSize& box){
 ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr),m_history(history) {
     setObjectName("ClipboardHub");setWindowTitle("Clipboard HUB • Alt + Shift + V");setWindowIcon(QIcon(":/icons/clipboard-hub.ico"));setWindowFlags(Qt::Window|Qt::FramelessWindowHint|Qt::WindowMinMaxButtonsHint);setAttribute(Qt::WA_QuitOnClose,false);setModal(false);qApp->installEventFilter(this);setMouseTracking(true);resize(1000,720);setMinimumSize(720,480);
     auto* root=new QVBoxLayout(this);root->setContentsMargins(1,1,1,1);auto* titleBar=new DialogTitleBar(this);root->addWidget(titleBar);
-    m_compactToggle=new QPushButton(titleBar);m_compactToggle->setObjectName("clipboardCompactToggle");m_compactToggle->setProperty("designIconOnly",true);m_compactToggle->setCheckable(true);
+    m_compactToggle=new QPushButton(titleBar);m_compactToggle->setObjectName("clipboardCompactToggle");m_compactToggle->setProperty("designIconOnly",true);m_compactToggle->setCheckable(false);
     static_cast<QHBoxLayout*>(titleBar->layout())->insertWidget(2,m_compactToggle);
     new HeaderAppearance::Observer(m_compactToggle,[this]{HeaderAppearance::button(m_compactToggle,false);m_compactToggle->setFixedWidth(m_compact?HeaderAppearance::size():54);m_compactToggle->setCursor(Qt::PointingHandCursor);m_compactToggle->setAutoDefault(false);});
-    connect(m_compactToggle,&QPushButton::clicked,this,[this](bool compact){setCompactMode(compact);});
+    connect(m_compactToggle,&QPushButton::clicked,this,[this]{setCompactMode(!m_compact);});
     m_pinToggle=new QPushButton(titleBar);m_pinToggle->setObjectName("clipboardPinToggle");m_pinToggle->setProperty("designIconOnly",true);
     Design::iconButton(m_pinToggle,IconType::PushPin);m_pinToggle->setCheckable(true);m_pinToggle->setToolTip("PIN — Поверх всех окон");
     m_pinToggle->setIcon(VectorIcons::get(IconType::PushPin,24,"#94a3b8","#00d2ff","#00d2ff"));
@@ -167,7 +168,7 @@ ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr)
     connect(m_search,&QLineEdit::textChanged,this,[this]{m_limit=100;refresh();});connect(m_type,&QComboBox::currentIndexChanged,this,[this]{m_limit=100;refresh();});connect(m_group,&QComboBox::currentIndexChanged,this,[this]{refresh();});connect(m_list,&QTreeWidget::itemSelectionChanged,this,[this]{preview();});
     connect(m_list,&QTreeWidget::itemActivated,this,[this](QTreeWidgetItem* item,int){activateEntry(item);});
     connect(m_list,&QTreeWidget::itemClicked,this,[this](QTreeWidgetItem* item,int){activateEntry(item);});
-    m_list->setItemDelegateForColumn(2,new RowActionsDelegate(m_list));m_list->setMouseTracking(true);
+    m_list->setItemDelegateForColumn(2,new RowActionsDelegate(m_list));m_list->setItemDelegateForColumn(0,new RowActionsDelegate(m_list));m_list->setMouseTracking(true);
     connect(m_list,&QTreeWidget::itemEntered,this,[this](QTreeWidgetItem* item,int){showRowActions(item);});
     m_loading=new QWidget(m_list);auto* loadingLayout=new QVBoxLayout(m_loading);loadingLayout->addStretch(1);
     loadingLayout->addWidget(new LoadingSpinner(m_loading),0,Qt::AlignHCenter);
@@ -188,7 +189,7 @@ void ClipboardHub::setCompactMode(bool compact,bool persist) {
     m_list->setHeaderHidden(compact);m_list->setColumnHidden(1,compact);m_list->setColumnHidden(2,compact);m_list->setRootIsDecorated(!compact);m_list->setIconSize(compact?QSize(52,40):QSize(76,60));
     m_list->setSelectionMode(compact?QAbstractItemView::SingleSelection:QAbstractItemView::ExtendedSelection);
     m_list->setCursor(Qt::PointingHandCursor);m_type->setCursor(Qt::PointingHandCursor);
-    m_list->setStyleSheet(compact?"QTreeWidget::item {padding:6px;border-bottom:1px solid #203148;} QTreeWidget::item:hover {background:#163e60;}":QString());
+    m_list->setStyleSheet(compact?"QTreeWidget::item {padding:6px 74px 6px 6px;border-bottom:1px solid #203148;} QTreeWidget::item:hover {background:#163e60;}":QString());
     m_list->header()->setStretchLastSection(false);
     m_list->header()->setSectionResizeMode(0,compact?QHeaderView::Stretch:QHeaderView::Fixed);
     m_list->header()->setSectionResizeMode(1,QHeaderView::Stretch);m_list->header()->setSectionResizeMode(2,QHeaderView::Fixed);
@@ -281,12 +282,29 @@ void ClipboardHub::showEvent(QShowEvent* event){
     QTimer::singleShot(60,this,[this]{m_loaded=true;refresh();refreshPrompts();m_loading->hide();});
 }
 void ClipboardHub::showRowActions(QTreeWidgetItem* item) {
-    if(m_compact || item==m_actionItem)return;
-    if(m_actionItem){m_list->removeItemWidget(m_actionItem,2);m_actionItem=nullptr;}
+    if(item==m_actionItem)return;
+    const int column=m_compact?0:2;
+    if(m_actionItem){m_list->removeItemWidget(m_actionItem,m_actionColumn);m_actionItem=nullptr;}
+    m_actionColumn=column;
     if(!item)return;const auto id=item->data(0,Qt::UserRole).toString();if(id.isEmpty())return;
     QJsonObject entry;for(const auto& value:m_history->entries())if(value.toObject()["id"]==id){entry=value.toObject();break;}
     if(entry.isEmpty())return;const auto type=entry["type"].toString();
     auto* row=new QWidget(m_list);auto* buttons=new QHBoxLayout(row);buttons->setContentsMargins(0,0,4,0);buttons->setSpacing(3);buttons->addStretch();row->setProperty("tooltipPlacement","Top");
+    if(m_compact) {
+        // Mini list: image -> to canvas, text -> copy; close (delete) sits on the right.
+        row->setAttribute(Qt::WA_TransparentForMouseEvents);
+        auto miniButton=[&](IconType icon,const char* object,const QString& tooltip){auto* b=new QPushButton(row);b->setObjectName(object);b->setProperty("designIconOnly",true);Design::iconButton(b,icon,28);b->setToolTip(tooltip);b->setAccessibleName(tooltip);b->setCursor(Qt::PointingHandCursor);buttons->addWidget(b);return b;};
+        if(type=="image") {
+            if(onSendToCanvas){auto* toCanvas=miniButton(IconType::Image,"clipboardEntryToCanvas","На холст (Image Viewer)");connect(toCanvas,&QPushButton::clicked,this,[this,path=m_history->filePath(entry)]{onSendToCanvas(path);m_status->setText("Изображение добавлено на холст");});}
+        } else {
+            auto* copy=miniButton(IconType::Copy,"clipboardEntryCopy","Скопировать в буфер Windows");
+            connect(copy,&QPushButton::clicked,this,[this,item]{activateEntry(item);}); // copies and shows the toast
+        }
+        auto* close=miniButton(IconType::WinClose,"clipboardEntryClose","Закрыть");Design::role(close,"danger");
+        connect(close,&QPushButton::clicked,this,[this,id]{QTimer::singleShot(0,this,[this,id]{m_history->remove({id});});});
+        m_list->setItemWidget(item,0,row);m_actionItem=item;
+        return;
+    }
     const bool pinned=entry["pinned"].toBool();
     auto button=[&](IconType icon,const char* object,const QString& tooltip){auto* b=new QPushButton(row);b->setObjectName(object);b->setProperty("entryId",id);b->setProperty("designIconOnly",true);Design::iconButton(b,icon,28);b->setToolTip(tooltip);b->setAccessibleName(tooltip);buttons->addWidget(b);return b;};
     auto* copy=button(IconType::Copy,"clipboardEntryCopy","Скопировать в буфер Windows");connect(copy,&QPushButton::clicked,this,[this,id]{const bool ok=m_history->restore(id);m_status->setText(ok?"Запись скопирована в системный буфер":"Не удалось скопировать запись");});
@@ -313,7 +331,7 @@ void ClipboardHub::refresh() {
     for(const auto& entry:ordered){const auto type=entry["type"].toString();const auto text=type=="text"?entry["text"].toString():QString("Изображение %1 × %2").arg(entry["width"].toInt()).arg(entry["height"].toInt())+(m_compact?QString():QString(" • %1").arg(entry["file"].toString()));if(!m_type->currentData().toString().isEmpty() && m_type->currentData()!=type)continue;if(!m_compact && !text.contains(m_search->text(),Qt::CaseInsensitive))continue;++total;if(shown>=m_limit)continue;++shown;
         const auto time=QDateTime::fromString(entry["timestamp"].toString(),Qt::ISODateWithMs).toLocalTime();const auto key=m_compact?QString():entry["pinned"].toBool()?QStringLiteral("Закреплённые"):m_group->currentIndex()==0?time.date().toString("dd.MM.yyyy"):m_group->currentIndex()==1?(type=="text"?"Текст":"Изображения"):QString();QTreeWidgetItem* item;
         if(key.isEmpty()){item=new QTreeWidgetItem(m_list);}else {if(!groups.contains(key)){groups[key]=new QTreeWidgetItem(m_list,{key});groups[key]->setFirstColumnSpanned(true);auto headingFont=groups[key]->font(0);headingFont.setBold(true);groups[key]->setFont(0,headingFont);groups[key]->setForeground(0,QColor("#b9d8f5"));groups[key]->setToolTip(0,key);groups[key]->setFlags(groups[key]->flags()&~Qt::ItemIsSelectable);groups[key]->setExpanded(true);}item=new QTreeWidgetItem(groups[key]);}
-        if(!first)first=item;const int contentColumn=m_compact?0:1;item->setText(contentColumn,text.left(180).replace('\n',' '));if(!m_compact)item->setText(0,time.toString("HH:mm:ss"));item->setData(0,Qt::UserRole,entry["id"].toString());item->setData(0,Qt::UserRole+1,type);item->setToolTip(contentColumn,type=="text"?text.left(2000):text);
+        if(!first)first=item;const int contentColumn=m_compact?0:1;item->setText(contentColumn,text.left(180).replace('\n',' '));if(!m_compact)item->setText(0,time.toString("HH:mm:ss"));item->setData(0,Qt::UserRole,entry["id"].toString());item->setData(0,Qt::UserRole+1,type);if(m_compact)item->setData(0,Qt::UserRole+3,type=="image"?(onSendToCanvas?"vx":"x"):"cx");item->setToolTip(contentColumn,type=="text"?text.left(2000):text);
         // Thumbnails and the text glyph are decoded once and reused by later refreshes.
         const QSize box(m_compact?52:76,m_compact?40:60);const auto cacheKey=(type=="image"?entry["id"].toString():QStringLiteral("text"))+(m_compact?"|mini":"|full");
         auto cached=m_thumbs.constFind(cacheKey);
