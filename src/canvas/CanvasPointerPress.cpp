@@ -32,6 +32,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
         return;
     }
     m_lastMousePos = event->pos();
+    m_activeGroupId = 0;
     float w = static_cast<float>(width());
     float h = static_cast<float>(height());
     Canvas::Point2D worldPos = m_camera.screenToWorld(static_cast<float>(event->pos().x()),
@@ -111,6 +112,9 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
 
     // 3. Left Mouse Button -> Tool Actions & Entity Interactions
     if (event->button() == Qt::LeftButton) {
+        // Group header buttons win over tools (Shift switches to the Selection tool).
+        if (groupButtonPress(event, worldPos))
+            return;
         if (beginToolGesture(event, worldPos))
             return;
         if (beginConnectionOrResize(event, worldPos))

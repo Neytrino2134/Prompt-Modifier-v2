@@ -2108,3 +2108,6 @@ Embed in Image Viewer	Вложить в ноду Image Viewer
 Scale 100%	Масштаб 100%
 Paste Image Without Node	Вставить изображение без ноды
 Click: ungroup nodes. Shift+click: delete the group with its content.	Клик: разгруппировать ноды. Shift+клик: удалить группу вместе с содержимым.
+Save Project (Ctrl+S)	Сохранить проект (Ctrl+S)
+Quick Save	Быстрое сохранение
+Project saved	Проект сохранён

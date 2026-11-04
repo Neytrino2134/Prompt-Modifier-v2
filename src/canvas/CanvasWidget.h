@@ -586,6 +586,8 @@ class CanvasWidget : public QWidget {
     bool groupPointerHover(QMouseEvent *event, const Canvas::Point2D &worldPos);
     const Canvas::NodeGroup *groupHeaderAt(const Canvas::Point2D &worldPos) const;
     bool groupHeaderPress(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool groupButtonPress(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    uint64_t m_activeGroupId{0}; // last group grabbed by its header: Ctrl+C copies it
     bool groupHeaderDoubleClick(const Canvas::Point2D &worldPos);
     bool groupDetachPress(QMouseEvent *event, const Canvas::Point2D &worldPos);
     void updateGroupDropTarget(const Canvas::Point2D &worldPos);

@@ -1,4 +1,4 @@
-﻿#include "MainWindow.h"
+#include "MainWindow.h"
 #include "ShortcutRegistry.h"
 #include "MainWindowUiTypes.h"
 #include "ImageEditorSettingsDialog.h"
@@ -63,7 +63,8 @@ void MainWindow::createMenus() {
                         QKeySequence("Ctrl+E"));
     fileMenu->addSeparator();
     fileMenu->addAction("&Open Project...", this, &MainWindow::onOpenProject, QKeySequence::Open);
-    fileMenu->addAction("&Save Project...", this, &MainWindow::onSaveProject, QKeySequence::Save);
+    fileMenu->addAction("&Save Project...", this, &MainWindow::onSaveProject, QKeySequence::SaveAs);
+    fileMenu->addAction("Quick Save", this, &MainWindow::onQuickSave, QKeySequence::Save);
     fileMenu->addSeparator();
     fileMenu->addAction("&Clear Canvas", this, &MainWindow::onClearCanvas);
     auto* closeTabAction=fileMenu->addAction("Close &Tab", this, [this]{ onTabClosed(m_activeTabId); }, QKeySequence("Ctrl+W"));

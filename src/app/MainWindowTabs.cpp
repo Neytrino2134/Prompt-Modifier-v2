@@ -93,6 +93,17 @@ bool MainWindow::saveSession() {
     return true;
 }
 
+void MainWindow::onQuickSave() {
+    if (m_canvasWidget)
+        m_canvasWidget->finishInNodeTextEdit();
+    if (saveSession()) {
+        if (m_appHeader)
+            m_appHeader->showToast("Project saved", "success", true);
+    } else if (m_appHeader) {
+        m_appHeader->showToast("Save failed: " + m_sessionError, "warning", true);
+    }
+}
+
 void MainWindow::onAutosaveTick() {
     PM_CPU_SCOPE("MainWindow::onAutosaveTick");
     if (!saveSession()) {

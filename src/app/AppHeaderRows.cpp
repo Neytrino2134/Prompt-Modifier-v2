@@ -536,6 +536,8 @@ void AppHeader::createRow3Toolbar() {
             headerIcon(m_isToolbarCollapsed ? IconType::ChevronRight : IconType::ChevronLeft, 24,
                              "#94a3b8", "#ffffff", "#ffffff"));
         m_homeBtn->setVisible(!m_isToolbarCollapsed);
+        if (m_saveBtn)
+            m_saveBtn->setVisible(!m_isToolbarCollapsed);
         m_resetCanvasBtn->setVisible(!m_isToolbarCollapsed);
         m_clearCanvasBtn->setVisible(!m_isToolbarCollapsed);
         m_undoBtn->setVisible(!m_isToolbarCollapsed);
@@ -555,6 +557,14 @@ void AppHeader::createRow3Toolbar() {
     m_homeBtn->setToolTip("Home / Welcome Screen");
     connect(m_homeBtn, &QPushButton::clicked, this, &AppHeader::homeRequested);
     layout->addWidget(m_homeBtn);
+
+    m_saveBtn = new QPushButton(m_row3Widget);
+    m_saveBtn->setObjectName("saveProjectBtn");
+    m_saveBtn->setFixedSize(40, 40);
+    m_saveBtn->setIcon(headerIcon(IconType::Save, 24, "#94a3b8", "#ffffff", "#00d2ff"));
+    m_saveBtn->setToolTip("Save Project (Ctrl+S)");
+    connect(m_saveBtn, &QPushButton::clicked, this, &AppHeader::saveRequested);
+    layout->addWidget(m_saveBtn);
 
     m_resetCanvasBtn = new QPushButton(m_row3Widget);
     m_resetCanvasBtn->setFixedSize(40, 40);
@@ -641,7 +651,7 @@ void AppHeader::createRow3Toolbar() {
     connect(m_debugConsoleBtn, &QPushButton::clicked, this, &AppHeader::debugConsoleRequested);
     layout->addWidget(m_debugConsoleBtn);
 
-    for(auto* button:{m_collapseToolbarBtn,m_homeBtn,mainMenuBtn,m_resetCanvasBtn,m_clearCanvasBtn,m_undoBtn,m_redoBtn,m_debugConsoleBtn}) {
+    for(auto* button:{m_collapseToolbarBtn,m_homeBtn,m_saveBtn,mainMenuBtn,m_resetCanvasBtn,m_clearCanvasBtn,m_undoBtn,m_redoBtn,m_debugConsoleBtn}) {
         button->setStyleSheet(Design::buttons()+"QPushButton {padding:0;}");
         button->setIconSize(QSize(24,24));button->setCursor(Qt::PointingHandCursor);
     }

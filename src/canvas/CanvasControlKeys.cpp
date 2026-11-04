@@ -90,6 +90,10 @@ bool CanvasWidget::handleControlKeys(QKeyEvent *event, int key, const Canvas::Po
             return true;
         }
         if (key == Qt::Key_C) {
+            if (m_activeGroupId && m_scene.getSelectedCount() == 0) {
+                copyGroup(m_activeGroupId);
+                return true;
+            }
             copySelectionToClipboard();
             return true;
         }

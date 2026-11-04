@@ -77,6 +77,7 @@ class MainWindow : public QMainWindow {
     void toggleCatalog();
     void onOpenProject();
     void onSaveProject();
+    void onQuickSave();
     void onImportImages();
     void onClearCanvas();
     void onFrameAll();

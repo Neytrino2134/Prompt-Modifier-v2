@@ -407,6 +407,13 @@ const Canvas::NodeGroup *CanvasWidget::groupHeaderAt(const Canvas::Point2D &worl
     return nullptr;
 }
 
+bool CanvasWidget::groupButtonPress(QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    const auto *group = groupHeaderAt(worldPos);
+    if (!group || Groups::buttonAt(*m_scene.groupFrame(*group), worldPos.x, worldPos.y) < 0)
+        return false;
+    return groupHeaderPress(event, worldPos);
+}
+
 bool CanvasWidget::groupHeaderPress(QMouseEvent *event, const Canvas::Point2D &worldPos) {
     const auto *group = groupHeaderAt(worldPos);
     if (!group)
@@ -419,6 +426,7 @@ bool CanvasWidget::groupHeaderPress(QMouseEvent *event, const Canvas::Point2D &w
     }
     // Dragging the header moves every member; the move is undone as one step.
     m_scene.clearSelection();
+    m_activeGroupId = group->id;
     m_isDraggingEntities = true;
     m_dragStartWorldPos = worldPos;
     m_draggingInitialPositions.clear();

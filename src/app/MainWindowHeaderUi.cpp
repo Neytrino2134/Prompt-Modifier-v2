@@ -286,6 +286,7 @@ void MainWindow::setupHeaderActions() {
             showMaximized();
     });
     connect(m_appHeader, &UI::AppHeader::closeRequested, this, &QWidget::close);
+    connect(m_appHeader, &UI::AppHeader::saveRequested, this, &MainWindow::onQuickSave);
     connect(m_appHeader, &UI::AppHeader::homeRequested, this, [this]() {
         if (auto *application = qobject_cast<Application *>(qApp))
             application->showStartupWelcome(true);

@@ -82,6 +82,7 @@ signals:
     void windowPlacementRequested(int direction);
     void closeRequested();
     void homeRequested();
+    void saveRequested();
     void resetCanvasRequested();
     void clearCanvasRequested();
     void undoRequested();
@@ -172,6 +173,7 @@ private:
     // Row 3 elements
     QPushButton* m_collapseToolbarBtn{nullptr};
     QPushButton* m_homeBtn{nullptr};
+    QPushButton* m_saveBtn{nullptr};
     QPushButton* m_resetCanvasBtn{nullptr};
     QPushButton* m_clearCanvasBtn{nullptr};
     QPushButton* m_undoBtn{nullptr};
