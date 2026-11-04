@@ -33,20 +33,13 @@ bool CanvasWidget::handleEditorInputPress(const std::shared_ptr<Canvas::NodeEnti
         float inHdrH = 26.0f;
         if (localY >= inHdrY && localY <= inHdrY + inHdrH) {
             const QPointF local(localX, localY);
-            if (Canvas::EditorCanvasPaging::bank(inHdrY, leftX).contains(local)) {
-                hitNode->setProperty("editor_source_bank",
-                                     Canvas::EditorCanvasPaging::sourceB(*hitNode) ? "A" : "B");
-                update();
-                return true;
-            }
-            if (Canvas::EditorCanvasPaging::previous(leftX + 112, inHdrY).contains(local) ||
-                Canvas::EditorCanvasPaging::next(leftX + 112, inHdrY).contains(local)) {
-                Canvas::EditorCanvasPaging::turn(
-                    *hitNode, false,
-                    Canvas::EditorCanvasPaging::next(leftX + 112, inHdrY).contains(local) ? 1 : -1);
-                update();
-                return true;
-            }
+                        for (int bank = 0; bank < 2; ++bank)
+                if (layout.bankButton(bank).contains(local)) {
+                    hitNode->setProperty("editor_source_bank", bank ? "B" : "A");
+                    m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                    update();
+                    return true;
+                }
             if (hitNode->isGenerating())
                 return true;
             float iconX = leftX + leftW - 20.0f;

@@ -22,11 +22,9 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
     p.setBrush(UI::Theme::color(30, 41, 59));
     p.drawRoundedRect(inHdrRect, 4.0, 4.0);
 
-    p.setFont(makeNodeFont(8.0f, QFont::Bold));
-    p.setPen(UI::Theme::color(241, 245, 249));
-    p.drawText(QRectF(leftX + 8, inHdrY, 96, inHdrH), Qt::AlignVCenter | Qt::AlignLeft, UI::I18n::text(Canvas::EditorCanvasPaging::sourceB(node) ? "Input B ▾" : "Input A ▾"));
-
-    state.drawPage(leftX + 112, inHdrY, false);
+    // Two switch buttons instead of the Input A / B menu; the page arrows and counter are gone.
+    state.button(layout.bankButton(0), "Input A", 63, !Canvas::EditorCanvasPaging::sourceB(node));
+    state.button(layout.bankButton(1), "Input B", 64, Canvas::EditorCanvasPaging::sourceB(node));
 
     // Input header action icons [📄] [🔗] [🔄]
     float iconX = leftX + leftW - 20.0f;
@@ -51,9 +49,9 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
         p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(11,19,30));p.drawRoundedRect(layout.inputViewport(),9,9);
         const auto divider=layout.divider();const bool hot=node.getHoveredEditorControl()==98;
         p.setPen(QPen(hot?UI::Theme::color(48,201,232):UI::Theme::color(46,71,91),hot?2:1));
-        p.drawLine(QPointF(divider.left(),divider.center().y()+2),QPointF(divider.right(),divider.center().y()+2));
+        p.drawLine(QPointF(divider.left(),divider.center().y()),QPointF(divider.right(),divider.center().y()));
         p.setPen(QPen(hot?UI::Theme::color(161,237,248):UI::Theme::color(99,139,162),1.5));
-        for(int offset:{-2,1,4})p.drawLine(QPointF(divider.center().x()-13,divider.center().y()+offset),QPointF(divider.center().x()+13,divider.center().y()+offset));
+        for(int offset:{-3,0,3})p.drawLine(QPointF(divider.center().x()-13,divider.center().y()+offset),QPointF(divider.center().x()+13,divider.center().y()+offset));
     }
     const bool addHover=node.getProperty("input_area_hover","0")=="1"||node.getProperty("image_drop_hover","0")=="1";
     int inCols = layout.galleryColumns(false);

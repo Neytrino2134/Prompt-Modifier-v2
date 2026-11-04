@@ -502,7 +502,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 else if(control>=20&&control<24)caption="Resolution: "+Canvas::ImageEditorLayout::quickResolutions[control-20];
                 else if(control>=30&&control<=34){const QStringList labels={"Batch API Mode","Sequence Mode","Combine frames","Sequential prompts","Edit with prompts"};caption=labels[control-30];}
                 else if(control>=40&&control<=47){const QStringList labels={"Select all","Deselect all","Invert selection","Generate selected frames","Download selected","Export ZIP","Send to Note","Refresh connected inputs"};caption=labels[control-40];}
-                else if(control>=60&&control<=69){const QStringList labels={"Add input images","Editor settings","Clear input images","Switch Input A / B","Scroll input images","Scroll output images","Clear outputs","Range start","Range end","Apply range"};caption=labels[control-60];}
+                else if(control>=60&&control<=69){const QStringList labels={"Add input images","Editor settings","Clear input images","Input A","Input B","Scroll output images","Clear outputs","Range start","Range end","Apply range"};caption=labels[control-60];}
                 else if(control>=70&&control<=72){const QStringList labels={"Auto-insert into node","Generation status","Download images"};caption=labels[control-70];}
                 else if(control>=80&&control<=85){const QStringList labels={"Select all","Deselect all","Invert selection"};caption=labels[(control-80)%3];}
                 else if(control==86||control==87)caption=control==86?"Scroll input images":"Scroll output images";

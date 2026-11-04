@@ -83,7 +83,8 @@ struct ImageEditorLayout {
         const qreal left=r.left()+(r.width()-(edge*cols+galleryGap()*(cols-1)))*.5;
         return {left+(cell%cols)*pitch,r.top()+(cell/cols)*pitch,edge,edge};
     }
-    QRectF inputHeaderAction(int i)const{return {leftX+leftW-108+i*22.f,contentY,18,26};}
+    QRectF inputHeaderAction(int i)const{return {leftX+leftW-146+i*30.f,contentY,26,26};} // square buttons
+    QRectF bankButton(int i)const{return {leftX+i*74.f,contentY,70,26};} // Input A / Input B switch
     QRectF inputClose(int cell) const {const auto r=inputCard(cell);return {r.right()-19,r.top()+3,16,16};}
     QRectF control(int id) const {
         switch(id){
@@ -121,8 +122,7 @@ struct ImageEditorLayout {
         if(id>=60&&id<=62)return inputHeaderAction(id-60);
         if(id==88)return inputHeaderAction(3);
         if(id==89)return inputHeaderAction(4);
-        if(id==63)return {leftX,contentY,104,26};
-        if(id==64)return {leftX+112,contentY,113,26};
+        if(id==63||id==64)return bankButton(id-63);
         if(id==65)return {rightX+rightW-168,contentY,113,26};
         if(id==66)return clearOutputs();
         if(id==67||id==68)return rangeField(id==68);
@@ -145,8 +145,7 @@ struct ImageEditorLayout {
         for(int i=0;i<3;++i)if(inputHeaderAction(i).contains(position))return 60+i;
         if(inputHeaderAction(3).contains(position))return 88;
         if(inputHeaderAction(4).contains(position))return 89;
-        if(QRectF(leftX,contentY,104,26).contains(position))return 63;
-        if(QRectF(leftX+112,contentY,113,26).contains(position))return 64;
+        for(int i=0;i<2;++i)if(bankButton(i).contains(position))return 63+i;
         if(sequenceEnabled&&QRectF(rightX+rightW-168,contentY,113,26).contains(position))return 65;
         if(clearOutputs().contains(position))return 66;
         if(sequenceEnabled) {
