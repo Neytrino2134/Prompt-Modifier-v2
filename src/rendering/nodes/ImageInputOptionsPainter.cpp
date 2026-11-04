@@ -84,9 +84,6 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
                  n.isIndividualGridSettings());
         s.button(l.batchOption(1), "Apply to all", Canvas::ImageInputLayout::ApplyAll);
         s.button(l.batchOption(2), "Reset photo", Canvas::ImageInputLayout::ResetCurrent);
-        s.button(l.batchOption(3),
-                 n.getImageInputSetting("grid_border_mode", "inner") == "all" ? "All edges" : "Inner edges",
-                 Canvas::ImageInputLayout::BorderMode);
     }
     if (s.curMode == 0) {
         p.setPen(UI::Theme::color(139, 170, 190));

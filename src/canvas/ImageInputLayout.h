@@ -22,6 +22,7 @@ struct ImageInputLayout {
     float optionsY, optionsH, assetSetY, assetSetH, actionRowY, actionRowH, sourceY, resultY;
     float minimumSourceY, lowerSectionHeight, minLowerSectionHeight, maxLowerSectionHeight;
     int mode, effectiveMode;
+    bool gutter{false}; // grid gutter enabled: All edges is available
     bool polygonSelected{false}; // the selected frame is an N-gon: no grid splitting options
     bool modesCollapsed;
     float modesProgress;
@@ -105,6 +106,7 @@ struct ImageInputLayout {
         resultPreviewSize=GalleryPreviewSize::get(node,true,72)*scale;
         mode = node.getImageInputMode();
         effectiveMode = mode == 4 ? (node.getBatchSubMode() == 0 ? 1 : 3) : mode;
+        gutter = node.isBorderThicknessEnabled();
         if (effectiveMode == 2) {
             const auto frames = node.getFrameItems();
             const int selected = node.getSelectedFrameIndex();
@@ -220,9 +222,10 @@ struct ImageInputLayout {
     }
     QRectF colPresetBtn(int i) const { return rowPresetBtn(i + 6); }
     QRectF gridModeToggle() const { return {}; }
-    QRectF toggleBorderThickness() const { return cell(0, 2, controlsY() + 66 * scale); }
+    QRectF toggleBorderThickness() const { return cell(0, 3, controlsY() + 66 * scale); }
+    QRectF allEdgesButton() const { return cell(1, 3, controlsY() + 66 * scale); }
     QRectF borderControl(int i) const {
-        auto r = cell(1, 2, controlsY() + 66 * scale);
+        auto r = cell(2, 3, controlsY() + 66 * scale);
         return {r.x() + i * r.width() / 3, r.y(), r.width() / 3, r.height()};
     }
     QRectF aspectBtn(int i) const { return cell(i, 6, controlsY()); }
@@ -230,7 +233,7 @@ struct ImageInputLayout {
     QRectF frameAction(int i) const { return cell(i + 2, 6, controlsY()); }
     QRectF frameGridControl(int i) const { return cell(i, 8, controlsY() + 72 * scale); }
     QRectF framePreset(int i) const { return cell(i + 1, 6, controlsY() + 36 * scale); }
-    QRectF batchOption(int i) const { return cell(i, 4, optionsY); }
+    QRectF batchOption(int i) const { return cell(i, 3, optionsY); }
     QRectF previewSettingsDivider() const { return {contentX, settingsY - 10, contentW, 10}; }
     QRectF sourcePanel() const {
         return {contentX, sourceY, mode == 0 ? contentW : (contentW - 12) / 2, actionRowY - 8 - sourceY};
@@ -388,15 +391,17 @@ struct ImageInputLayout {
             for (int i = 0; i < 2; ++i)
                 if (batchSubMode(i).contains(p))
                     return BatchCrop + i;
-            for (int i = 0; i < 4; ++i)
+            for (int i = 0; i < 3; ++i)
                 if (batchOption(i).contains(p))
-                    return i == 0 ? Individual : i == 1 ? ApplyAll : i == 2 ? ResetCurrent : BorderMode;
+                    return i == 0 ? Individual : i == 1 ? ApplyAll : ResetCurrent;
         }
         if (effectiveMode == 3) {
             if (gridModeToggle().contains(p))
                 return GridSubModeToggle;
             if (toggleBorderThickness().contains(p))
                 return ToggleBorderThick;
+            if (gutter && allEdgesButton().contains(p))
+                return BorderMode;
             if (borderControl(0).contains(p))
                 return BorderMinus;
             if (borderControl(2).contains(p))

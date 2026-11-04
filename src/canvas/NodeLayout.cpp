@@ -104,7 +104,8 @@ std::vector<NodeTextFieldSpec> NodeLayout::getTextFields(const NodeEntity &node)
         if((node.getKind()==NodeKind::TextInput||node.getKind()==NodeKind::ImageEditor)&&field.multiline) {
             field.wrap=true;field.padding.setRight(field.padding.right()+12);
         }
-        field.font.setPointSizeF(field.font.pointSizeF()*NodePresentation::fieldScale());
+        // The asset name keeps its size when the canvas is zoomed out; only the user font setting applies.
+        field.font.setPointSizeF(field.font.pointSizeF()*(field.fieldKey=="asset_name"?NodePresentation::fieldPointSize/9.5f:NodePresentation::fieldScale()));
         field.placeholder=UI::I18n::text(field.placeholder);
     }
     return fields;

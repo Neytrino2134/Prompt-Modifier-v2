@@ -17,8 +17,10 @@ void paintImageInputSettings(const ImageInputPaintContext &s) {
     }
     if (l.effectiveMode == 1) {
         const QStringList names{"1:1", "16:9", "9:16", "4:3", "3:4", "Full image"};
+        const int ratios[6][2] = {{1, 1}, {16, 9}, {9, 16}, {4, 3}, {3, 4}, {0, 0}};
         for (int i = 0; i < 6; ++i)
-            s.button(l.aspectBtn(i), names[i], Canvas::ImageInputLayout::AspectBase + i);
+            s.glyphButton(l.aspectBtn(i), names[i], Canvas::ImageInputLayout::AspectBase + i, false, i == 5 ? 5 : 4,
+                          ratios[i][0], ratios[i][1]);
     } else if (l.effectiveMode == 3) {
         s.button(l.rowsMinusBtn(), "Y -", Canvas::ImageInputLayout::RowsMinus);
         s.button(l.rowsPlusBtn(), "+", Canvas::ImageInputLayout::RowsPlus);
@@ -41,6 +43,8 @@ void paintImageInputSettings(const ImageInputPaintContext &s) {
         s.button(l.gridPresetsMenu(),QString::fromUtf8("Другие шаблоны…"),Canvas::ImageInputLayout::GridPresetsMenu);
         s.button(l.toggleBorderThickness(), "Gutter", Canvas::ImageInputLayout::ToggleBorderThick,
                  n.isBorderThicknessEnabled());
+        s.button(l.allEdgesButton(), "All edges", Canvas::ImageInputLayout::BorderMode,
+                 n.getImageInputSetting("grid_border_mode", "inner") == "all" && l.gutter, l.gutter);
         s.button(l.borderControl(0), "-", Canvas::ImageInputLayout::BorderMinus);
         s.button(l.borderControl(2), "+", Canvas::ImageInputLayout::BorderPlus);
         p.setPen(UI::Theme::color(223, 239, 249));

@@ -35,6 +35,16 @@ inline void paintInputGlyph(QPainter &p, const QRectF &box, int kind, int a, int
         p.setBrush(color);
         for (const auto &pt : poly)
             p.drawEllipse(pt, 1.9, 1.9);
+    } else if (kind == 4 || kind == 5) { // aspect ratio a:b / full image
+        if (kind == 5) {
+            const QRectF r(c.x() - 8, c.y() - 6.5, 16, 13);
+            p.drawRoundedRect(r, 2, 2);
+            p.setPen(QPen(color, 1.0, Qt::DotLine));
+            p.drawRect(r.adjusted(3, 3, -3, -3));
+        } else {
+            const double scale = std::min(16.0 / a, 14.0 / b);
+            p.drawRoundedRect(QRectF(c.x() - a * scale / 2, c.y() - b * scale / 2, a * scale, b * scale), 2, 2);
+        }
     } else if (kind == 3) {
         const QRectF r(c.x() - 7.5, c.y() - 6.5, 15, 13);
         p.drawRoundedRect(r, 2, 2);
