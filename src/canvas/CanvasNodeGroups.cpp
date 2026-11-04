@@ -889,18 +889,19 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
             const auto bar = Groups::toolbarRect(*rect);
             const int hoveredTool = group.id == m_groupHoverId && m_groupHoverButton >= Groups::buttonCount
                                         ? m_groupHoverButton - Groups::buttonCount : -1;
-            const auto toolKey = "node_tex_group_tools_" + std::to_string(hoveredTool) + "_" + std::to_string(scale) + "_" + theme;
+            const auto toolKey = "node_tex_group_tools_" + std::to_string(hoveredTool) + "_" + std::to_string(hsKey) + "_" + std::to_string(scale) + "_" + theme;
             ensureTexture(textures, toolKey, [&] {
                 auto image = canvasImage({bar.width, bar.height}, scale);
                 QPainter p(&image);
                 p.setRenderHint(QPainter::Antialiasing);
-                p.scale(scale, scale);
+                p.scale(scale * hs, scale * hs); // draw in unscaled layout units
+                const Canvas::Rect bar1{bar.x / hs, bar.y / hs, bar.width / hs, bar.height / hs};
                 p.setPen(QPen(UI::Theme::color(44, 64, 90, 220), 1.0));
                 p.setBrush(UI::Theme::color(15, 23, 42, 200));
-                p.drawRoundedRect(QRectF(.5, .5, bar.width - 1, bar.height - 1), 6, 6);
+                p.drawRoundedRect(QRectF(.5, .5, bar1.width - 1, bar1.height - 1), 6, 6);
                 for (int i = 0; i < Groups::toolCount; ++i) {
                     const auto b = Groups::toolbarButton(*rect, i);
-                    const QRectF box(b.x - bar.x, b.y - bar.y, b.width, b.height);
+                    const QRectF box((b.x - bar.x) / hs, (b.y - bar.y) / hs, b.width / hs, b.height / hs);
                     if (i == hoveredTool) {
                         p.setPen(Qt::NoPen);
                         p.setBrush(UI::Theme::button(QColor(22, 62, 96)));

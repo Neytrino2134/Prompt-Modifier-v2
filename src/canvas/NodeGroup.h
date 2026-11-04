@@ -55,15 +55,18 @@ inline int buttonAt(const Rect &frame, float x, float y) {
 // Alignment toolbar under the header (shown by the Grouping button): align x6, distribute/pack X, distribute/pack Y.
 constexpr int toolCount = 10;
 constexpr float toolSize = 22.f, toolGap = 2.f, toolSeparator = 8.f;
-inline bool toolbarVisible() { return !simpleMode() && headerScale() <= 1.07f; }
+// It floats above the frame and scales with the header, so it always has room.
+inline bool toolbarVisible() { return !simpleMode(); }
 inline Rect toolbarButton(const Rect &frame, int index) {
-    const auto h = header(frame);
+    const float s = headerScale();
     const int separators = (index >= 3) + (index >= 6) + (index >= 8);
-    return {h.x + 8.f + index * (toolSize + toolGap) + separators * toolSeparator, h.bottom() + 3.f, toolSize, toolSize};
+    return {frame.x + (12.f + index * (toolSize + toolGap) + separators * toolSeparator) * s,
+            frame.y - (toolSize + 8.f) * s, toolSize * s, toolSize * s};
 }
 inline Rect toolbarRect(const Rect &frame) {
     const auto first = toolbarButton(frame, 0), last = toolbarButton(frame, toolCount - 1);
-    return {first.x - 4.f, first.y - 2.f, last.right() - first.x + 8.f, toolSize + 4.f};
+    const float s = headerScale();
+    return {first.x - 4.f * s, first.y - 3.f * s, last.right() - first.x + 8.f * s, (toolSize + 6.f) * s};
 }
 inline int toolbarAt(const Rect &frame, float x, float y) {
     if (!toolbarVisible())
