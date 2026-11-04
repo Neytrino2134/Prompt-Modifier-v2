@@ -131,6 +131,8 @@ QByteArray SceneSerializer::serializeToByteArray(const Canvas::CanvasScene &scen
         gObj["id"] = static_cast<qint64>(group.id);
         gObj["title"] = QString::fromStdString(group.title);
         gObj["nodeIds"] = members;
+        if (group.collapsed)
+            gObj["collapsed"] = true;
         groupArray.append(gObj);
     }
     if (!groupArray.isEmpty())
@@ -284,6 +286,7 @@ bool SceneSerializer::deserializeFromByteArray(const QByteArray &data, Canvas::C
         Canvas::NodeGroup group;
         group.id = static_cast<uint64_t>(gObj["id"].toInteger(0));
         group.title = gObj["title"].toString().toStdString();
+        group.collapsed = gObj["collapsed"].toBool(false);
         for (const auto &member : gObj["nodeIds"].toArray())
             if (const auto id = static_cast<Canvas::EntityId>(member.toInteger(0)); outScene.getEntity(id))
                 group.members.push_back(id);

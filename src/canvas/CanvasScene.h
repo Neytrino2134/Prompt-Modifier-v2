@@ -66,6 +66,9 @@ public:
     void setGroups(std::vector<NodeGroup> groups);
     uint64_t generateGroupId() { return m_nextGroupId++; }
     const NodeGroup* groupOf(EntityId id) const;
+    // Members of collapsed groups are hidden: not drawn, hit, selected or wired.
+    bool isCollapsedMember(EntityId id) const { return m_collapsedMembers.contains(id); }
+    bool hasCollapsedMembers() const { return !m_collapsedMembers.empty(); }
     // Frame around the live, on-canvas members (minus `exclude`); none when no member is left.
     std::optional<Rect> groupFrame(const NodeGroup& group, const std::unordered_set<EntityId>* exclude = nullptr) const;
 
@@ -92,6 +95,7 @@ private:
     std::unordered_map<ConnectionId, std::shared_ptr<ConnectionEntity>> m_connections;
     std::unordered_set<EntityId> m_selectedIds;
     std::vector<NodeGroup> m_groups;
+    std::unordered_set<EntityId> m_collapsedMembers;
     uint64_t m_nextGroupId{1};
     SpatialIndex m_spatialIndex;
     float m_topZOrder{1.0f};

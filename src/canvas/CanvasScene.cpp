@@ -188,6 +188,19 @@ void CanvasScene::setGroups(std::vector<NodeGroup> groups) {
     for (const auto& group : groups)
         m_nextGroupId = std::max(m_nextGroupId, group.id + 1);
     m_groups = std::move(groups);
+    m_collapsedMembers.clear();
+    for (const auto& group : m_groups)
+        if (group.collapsed)
+            m_collapsedMembers.insert(group.members.begin(), group.members.end());
+    for (auto it = m_selectedIds.begin(); it != m_selectedIds.end();) { // hidden entities cannot stay selected
+        if (m_collapsedMembers.contains(*it)) {
+            if (auto entity = getEntity(*it))
+                entity->setSelected(false);
+            it = m_selectedIds.erase(it);
+        } else {
+            ++it;
+        }
+    }
     notifyChanged();
 }
 
@@ -218,7 +231,8 @@ std::optional<Rect> CanvasScene::groupFrame(const NodeGroup& group, const std::u
     if (!any)
         return std::nullopt;
     using namespace NodeGroupLayout;
-    return Rect{minX - padding, minY - topPadding, maxX - minX + padding * 2.f, maxY - minY + topPadding + padding};
+    const float height = group.collapsed ? collapsedHeight() : maxY - minY + topPadding + padding;
+    return Rect{minX - padding, minY - topPadding, maxX - minX + padding * 2.f, height};
 }
 
 void CanvasScene::updateEntityBounds(EntityId id, const Rect& newBounds) {
@@ -245,6 +259,8 @@ std::vector<std::shared_ptr<CanvasEntity>> CanvasScene::queryVisible(const Rect&
     results.reserve(rawResults.size());
 
     for (CanvasEntity* raw : rawResults) {
+        if (isCollapsedMember(raw->getId()))
+            continue;
         auto it = m_entities.find(raw->getId());
         if (it != m_entities.end()) {
             results.push_back(it->second);
@@ -261,7 +277,7 @@ std::vector<std::shared_ptr<CanvasEntity>> CanvasScene::queryVisible(const Rect&
 
 std::shared_ptr<CanvasEntity> CanvasScene::hitTest(float worldX, float worldY) const {
     CanvasEntity* raw = m_spatialIndex.queryPoint(worldX, worldY);
-    if (raw) {
+    if (raw && !isCollapsedMember(raw->getId())) {
         auto it = m_entities.find(raw->getId());
         if (it != m_entities.end()) {
             return it->second;
@@ -276,6 +292,8 @@ std::vector<std::shared_ptr<CanvasEntity>> CanvasScene::queryInRect(const Rect& 
     results.reserve(rawResults.size());
 
     for (CanvasEntity* raw : rawResults) {
+        if (isCollapsedMember(raw->getId()))
+            continue;
         auto it = m_entities.find(raw->getId());
         if (it != m_entities.end()) {
             results.push_back(it->second);

@@ -79,8 +79,16 @@ void ImageRenderer::render(const Canvas::CanvasScene &scene, const Canvas::Canva
 
     // 3. Render connections (behind nodes)
     if (m_connectionRenderer) {
-        m_connectionRenderer->renderConnections(scene.getAllConnections(), scene.getAllEntities(), camera,
-                                                viewportWidth, viewportHeight);
+        if (scene.hasCollapsedMembers()) { // wires of hidden nodes are not drawn
+            std::unordered_map<Canvas::ConnectionId, std::shared_ptr<Canvas::ConnectionEntity>> shown;
+            for (const auto &[cid, conn] : scene.getAllConnections())
+                if (!scene.isCollapsedMember(conn->getFromNodeId()) && !scene.isCollapsedMember(conn->getToNodeId()))
+                    shown.emplace(cid, conn);
+            m_connectionRenderer->renderConnections(shown, scene.getAllEntities(), camera, viewportWidth, viewportHeight);
+        } else {
+            m_connectionRenderer->renderConnections(scene.getAllConnections(), scene.getAllEntities(), camera,
+                                                    viewportWidth, viewportHeight);
+        }
 
         if (activeWireStart && activeWireEnd) {
             DirectX::XMFLOAT4 wColor =

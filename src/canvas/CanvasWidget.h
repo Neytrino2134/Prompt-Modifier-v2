@@ -82,6 +82,10 @@ class CanvasWidget : public QWidget {
     // Wraps the selected canvas entities in a new group (undoable).
     void groupSelectedNodes();
     void ungroup(uint64_t groupId, bool withContent = false);
+    void toggleGroupCollapse(uint64_t groupId);
+    void toggleGroupGrouping(uint64_t groupId);
+    void alignGroupMembers(uint64_t groupId, int tool);
+    int groupToolbarAt(const Canvas::Point2D &worldPos, uint64_t *groupId) const;
     void renameGroup(uint64_t groupId);
     void copyGroup(uint64_t groupId);
     void duplicateGroup(uint64_t groupId);

@@ -25,7 +25,8 @@ const char *const kButtonTitles[kPanelButtons] = {
     "Undo", "Redo", "Align Left", "Align Center Horizontal", "Align Right", "Align Top", "Align Center Vertical",
     "Align Bottom", "Distribute Horizontally", "Pack Horizontally", "Distribute Vertically", "Pack Vertically"};
 const char *const kGroupButtonTitles[Canvas::NodeGroupLayout::buttonCount] = {
-    "Rename Group", "Copy", "Duplicate group with content", "Save to Catalog", "Save to Disk", "Ungroup"};
+    "Collapse Group", "Show Grouping", "Rename Group", "Copy", "Duplicate group with content", "Save to Catalog",
+    "Save to Disk", "Ungroup"};
 const char *const kButtonCommands[kPanelButtons] = {
     "canvas.undo", "canvas.redo", "canvas.align.left", "canvas.align.horizontal", "canvas.align.right",
     "canvas.align.top", "canvas.align.vertical", "canvas.align.bottom", "canvas.align.distributeX", "",
@@ -156,7 +157,7 @@ void paintHistoryIcon(QPainter &p, bool redo, QRectF box) {
 }
 
 // Group header icons, traced from the Electron GroupView SVGs (24×24 viewBox, drawn at 16px).
-void paintGroupButtonIcon(QPainter &p, Canvas::NodeGroupLayout::Button button, QRectF box) {
+void paintGroupButtonIcon(QPainter &p, Canvas::NodeGroupLayout::Button button, QRectF box, bool state = false) {
     using Button = Canvas::NodeGroupLayout::Button;
     p.save();
     p.translate(box.center() - QPointF(8, 8));
@@ -166,6 +167,17 @@ void paintGroupButtonIcon(QPainter &p, Canvas::NodeGroupLayout::Button button, Q
     p.setPen(pen);
     QPainterPath path;
     switch (button) {
+    case Button::Collapse: // chevron up while expanded (collapse), down while collapsed (expand)
+        path.moveTo(6, state ? 9 : 15);
+        path.lineTo(12, state ? 15 : 9);
+        path.lineTo(18, state ? 9 : 15);
+        break;
+    case Button::Grouping:
+        path.moveTo(4, 3);
+        path.lineTo(4, 21);
+        path.addRoundedRect(QRectF(8, 5, 12, 5), 1.5, 1.5);
+        path.addRoundedRect(QRectF(8, 14, 7, 5), 1.5, 1.5);
+        break;
     case Button::Rename:
         path.moveTo(16.7, 3.7);
         path.lineTo(20.3, 7.3);
@@ -269,6 +281,59 @@ void CanvasWidget::groupSelectedNodes() {
         std::make_unique<Commands::SetGroupsCommand>(&m_scene, std::move(before), std::move(after), "Create Group"));
     m_scene.clearSelection();
     emit statusMessageChanged("Grouped selected nodes");
+    update();
+}
+
+void CanvasWidget::toggleGroupCollapse(uint64_t groupId) {
+    auto before = m_scene.groups(), after = before;
+    bool collapsed = false;
+    for (auto &group : after)
+        if (group.id == groupId) {
+            group.collapsed = !group.collapsed;
+            collapsed = group.collapsed;
+        }
+    if (after == before)
+        return;
+    m_commandHistory.executeCommand(std::make_unique<Commands::SetGroupsCommand>(
+        &m_scene, std::move(before), std::move(after), collapsed ? "Collapse Group" : "Expand Group"));
+    StyledTooltip::hideTooltip();
+    m_groupHoverId = 0;
+    m_groupHoverButton = -1;
+    emit statusMessageChanged(collapsed ? "Group collapsed" : "Group expanded");
+    update();
+}
+
+void CanvasWidget::toggleGroupGrouping(uint64_t groupId) {
+    auto groups = m_scene.groups();
+    for (auto &group : groups)
+        if (group.id == groupId)
+            group.grouping = !group.grouping;
+    m_scene.setGroups(std::move(groups));
+    m_groupHoverButton = -1;
+    update();
+}
+
+// Aligns the members of one group by borrowing the selection tools; the old selection comes back after.
+void CanvasWidget::alignGroupMembers(uint64_t groupId, int tool) {
+    const auto it = std::find_if(m_scene.groups().begin(), m_scene.groups().end(),
+                                 [&](const auto &g) { return g.id == groupId; });
+    if (it == m_scene.groups().end() || tool < 0 || tool >= 10)
+        return;
+    std::vector<Canvas::EntityId> members, previous;
+    for (auto id : it->members)
+        if (auto entity = m_scene.getEntity(id); entity && isOnCanvas(*entity))
+            members.push_back(id);
+    if (members.size() < 2)
+        return;
+    for (const auto &entity : m_scene.getSelectedEntities())
+        previous.push_back(entity->getId());
+    m_scene.clearSelection();
+    for (auto id : members)
+        m_scene.select(id, false);
+    alignSelectedNodes(kAlignModes[tool]);
+    m_scene.clearSelection();
+    for (auto id : previous)
+        m_scene.select(id, false);
     update();
 }
 
@@ -384,21 +449,43 @@ bool CanvasWidget::groupPointerHover(QMouseEvent *event, const Canvas::Point2D &
     const int hover = selectionPanelHit(event->position());
     const auto *header = hover < 0 ? groupHeaderAt(worldPos) : nullptr;
     const int button = header ? Groups::buttonAt(*m_scene.groupFrame(*header), worldPos.x, worldPos.y) : -1;
-    const uint64_t buttonGroup = button >= 0 ? header->id : 0;
-    if (buttonGroup != m_groupHoverId || button != m_groupHoverButton) {
+    uint64_t buttonGroup = button >= 0 ? header->id : 0;
+    int toolButton = button;
+    if (hover < 0 && button < 0)
+        if (const int tool = groupToolbarAt(worldPos, &buttonGroup); tool >= 0)
+            toolButton = Groups::buttonCount + tool;
+    const int hoverButton = toolButton;
+    if (buttonGroup != m_groupHoverId || hoverButton != m_groupHoverButton) {
         if (hover < 0)
             StyledTooltip::hideTooltip();
-        if (button >= 0) {
-            const auto b = Groups::button(*m_scene.groupFrame(*header), button);
+        const auto owner = std::find_if(m_scene.groups().begin(), m_scene.groups().end(),
+                                        [&](const auto &g) { return g.id == buttonGroup; });
+        if (hoverButton >= 0 && owner != m_scene.groups().end()) {
+            const auto frame = *m_scene.groupFrame(*owner);
+            const bool tool = hoverButton >= Groups::buttonCount;
+            const auto b = tool ? Groups::toolbarButton(frame, hoverButton - Groups::buttonCount)
+                                : Groups::button(frame, hoverButton);
             const auto top = m_camera.worldToScreen(b.x + b.width * .5f, b.y, float(width()), float(height()));
-            StyledTooltip::showTooltip(I18n::text(kGroupButtonTitles[button]),
-                                       mapToGlobal(QPoint(qRound(top.x), qRound(top.y))), TooltipPlacement::Top, "",
-                                       button == int(Groups::Button::Ungroup)
-                                           ? I18n::text("Click: ungroup nodes. Shift+click: delete the group with its content.")
-                                           : QString());
+            QString title, hint;
+            if (tool) {
+                const int t = hoverButton - Groups::buttonCount + 2;
+                title = I18n::text(kButtonTitles[t]);
+                hint = kButtonHints[t][0] ? I18n::text(kButtonHints[t]) : QString();
+            } else if (hoverButton == int(Groups::Button::Collapse)) {
+                title = I18n::text(owner->collapsed ? "Expand Group" : "Collapse Group");
+                hint = I18n::text("Also: double click the group title.");
+            } else if (hoverButton == int(Groups::Button::Grouping)) {
+                title = I18n::text(owner->grouping ? "Hide Grouping" : "Show Grouping");
+                hint = I18n::text("Alignment tools for the nodes of this group.");
+            } else {
+                title = I18n::text(kGroupButtonTitles[hoverButton]);
+                if (hoverButton == int(Groups::Button::Ungroup))
+                    hint = I18n::text("Click: ungroup nodes. Shift+click: delete the group with its content.");
+            }
+            StyledTooltip::showTooltip(title, mapToGlobal(QPoint(qRound(top.x), qRound(top.y))), TooltipPlacement::Top, "", hint);
         }
         m_groupHoverId = buttonGroup;
-        m_groupHoverButton = button;
+        m_groupHoverButton = hoverButton;
         requestFrame();
     }
     if (hover != m_selectionPanelHover) {
@@ -445,7 +532,31 @@ const Canvas::NodeGroup *CanvasWidget::groupHeaderAt(const Canvas::Point2D &worl
     return nullptr;
 }
 
+int CanvasWidget::groupToolbarAt(const Canvas::Point2D &worldPos, uint64_t *groupId) const {
+    if (m_scene.hitTest(worldPos.x, worldPos.y))
+        return -1;
+    const auto &groups = m_scene.groups();
+    for (auto it = groups.rbegin(); it != groups.rend(); ++it) {
+        if (!it->grouping || it->collapsed)
+            continue;
+        if (const auto frame = m_scene.groupFrame(*it)) {
+            if (const int tool = Groups::toolbarAt(*frame, worldPos.x, worldPos.y); tool >= 0) {
+                *groupId = it->id;
+                return tool;
+            }
+        }
+    }
+    return -1;
+}
+
 bool CanvasWidget::groupButtonPress(QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    uint64_t toolGroup = 0;
+    if (const int tool = groupToolbarAt(worldPos, &toolGroup); tool >= 0) {
+        StyledTooltip::hideTooltip();
+        alignGroupMembers(toolGroup, tool);
+        event->accept();
+        return true;
+    }
     const auto *group = groupHeaderAt(worldPos);
     if (!group || Groups::buttonAt(*m_scene.groupFrame(*group), worldPos.x, worldPos.y) < 0)
         return false;
@@ -487,12 +598,14 @@ bool CanvasWidget::groupHeaderDoubleClick(const Canvas::Point2D &worldPos) {
             groupHeaderButton(group->id, button);
         return true;
     }
-    renameGroup(group->id);
+    toggleGroupCollapse(group->id); // double click the title: collapse / expand
     return true;
 }
 
 void CanvasWidget::groupHeaderButton(uint64_t groupId, int button, bool shift) {
     switch (Groups::Button(button)) {
+    case Groups::Button::Collapse: toggleGroupCollapse(groupId); break;
+    case Groups::Button::Grouping: toggleGroupGrouping(groupId); break;
     case Groups::Button::Rename: renameGroup(groupId); break;
     case Groups::Button::Copy: copyGroup(groupId); break;
     case Groups::Button::Duplicate: duplicateGroup(groupId); break;
@@ -772,10 +885,41 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
             return image;
         });
         frame.groupLabels.push_back({titleRect, titleKey, 1.f});
+        if (group.grouping && !group.collapsed && Groups::toolbarVisible()) {
+            const auto bar = Groups::toolbarRect(*rect);
+            const int hoveredTool = group.id == m_groupHoverId && m_groupHoverButton >= Groups::buttonCount
+                                        ? m_groupHoverButton - Groups::buttonCount : -1;
+            const auto toolKey = "node_tex_group_tools_" + std::to_string(hoveredTool) + "_" + std::to_string(scale) + "_" + theme;
+            ensureTexture(textures, toolKey, [&] {
+                auto image = canvasImage({bar.width, bar.height}, scale);
+                QPainter p(&image);
+                p.setRenderHint(QPainter::Antialiasing);
+                p.scale(scale, scale);
+                p.setPen(QPen(UI::Theme::color(44, 64, 90, 220), 1.0));
+                p.setBrush(UI::Theme::color(15, 23, 42, 200));
+                p.drawRoundedRect(QRectF(.5, .5, bar.width - 1, bar.height - 1), 6, 6);
+                for (int i = 0; i < Groups::toolCount; ++i) {
+                    const auto b = Groups::toolbarButton(*rect, i);
+                    const QRectF box(b.x - bar.x, b.y - bar.y, b.width, b.height);
+                    if (i == hoveredTool) {
+                        p.setPen(Qt::NoPen);
+                        p.setBrush(UI::Theme::button(QColor(22, 62, 96)));
+                        p.drawRoundedRect(box, 4, 4);
+                    }
+                    p.setPen(i == hoveredTool ? QColor(Qt::white) : UI::Theme::icon(UI::Theme::color(176, 198, 224)));
+                    if (i < 6)
+                        paintAlignIcon(p, i, box);
+                    else
+                        paintSpacingIcon(p, i % 2 == 1, i >= 8, box);
+                }
+                return image;
+            });
+            frame.groupLabels.push_back({bar, toolKey, 1.f});
+        }
         if (!showButtons)
             continue;
         const int hovered = group.id == m_groupHoverId ? m_groupHoverButton : -1;
-        const auto stripKey = "node_tex_group_actions_" + std::to_string(hovered) + "_" + std::to_string(hsKey) + "_" + std::to_string(scale) + "_" + theme;
+        const auto stripKey = "node_tex_group_actions_" + std::to_string(hovered) + std::to_string(group.collapsed) + std::to_string(group.grouping) + "_" + std::to_string(hsKey) + "_" + std::to_string(scale) + "_" + theme;
         ensureTexture(textures, stripKey, [&] {
             auto image = canvasImage({strip.width, strip.height}, scale);
             QPainter p(&image);
@@ -784,19 +928,20 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
             for (int i = 0; i < Groups::buttonCount; ++i) {
                 const auto b = Groups::button(*rect, i);
                 const QRectF box(b.x - strip.x, 0, b.width, b.height);
-                if (i == hovered) {
+                const bool lit = i == hovered || (i == int(Groups::Button::Grouping) && group.grouping);
+                if (lit) {
                     p.setPen(Qt::NoPen);
                     p.setBrush(UI::Theme::button(QColor(22, 62, 96)));
                     p.drawRoundedRect(box.adjusted(1, 1, -1, -1), 6, 6);
                 }
-                p.setPen(QPen(i == hovered ? QColor(Qt::white) : UI::Theme::icon(UI::Theme::color(209, 213, 219)),
+                p.setPen(QPen(lit ? QColor(Qt::white) : UI::Theme::icon(UI::Theme::color(209, 213, 219)),
                               1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
                 p.setBrush(Qt::NoBrush);
                 p.save();
                 p.translate(box.center());
                 p.scale(hs, hs);
                 p.translate(-box.center());
-                paintGroupButtonIcon(p, Groups::Button(i), box);
+                paintGroupButtonIcon(p, Groups::Button(i), box, i == int(Groups::Button::Collapse) ? group.collapsed : false);
                 p.restore();
             }
             return image;

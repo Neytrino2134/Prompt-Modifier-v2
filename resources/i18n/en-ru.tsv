@@ -2125,3 +2125,9 @@ A project replaces the current one; a canvas is added as a new tab	Проект 
 Open project	Открытие проекта
 Opening a project deletes the current project without a way back. Every canvas that is open now will be replaced.	При открытии проекта текущий проект будет удалён без возможности возврата. Все открытые сейчас холсты будут заменены.
 Continue	Продолжить
+Collapse Group	Свернуть группу
+Expand Group	Развернуть группу
+Show Grouping	Показать группировку
+Hide Grouping	Скрыть группировку
+Also: double click the group title.	Также: двойной клик по заголовку группы.
+Alignment tools for the nodes of this group.	Инструменты выравнивания для нод этой группы.

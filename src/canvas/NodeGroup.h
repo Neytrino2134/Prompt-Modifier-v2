@@ -14,6 +14,8 @@ struct NodeGroup {
     uint64_t id{0};
     std::string title;
     std::vector<EntityId> members; // ids of deleted entities stay, so undoing a delete restores them
+    bool collapsed{false}; // only the header is shown; members are hidden
+    bool grouping{false};  // the alignment toolbar under the header is open
     bool operator==(const NodeGroup &) const = default;
 };
 
@@ -28,7 +30,7 @@ inline Rect header(const Rect &frame) {
     return {frame.x + headerInset, frame.y + headerInset, frame.width - headerInset * 2.f, headerHeight * headerScale()};
 }
 // Header buttons, left to right, as in the Electron GroupView.
-enum class Button { Rename, Copy, Duplicate, SaveToCatalog, SaveToDisk, Ungroup, Count };
+enum class Button { Collapse, Grouping, Rename, Copy, Duplicate, SaveToCatalog, SaveToDisk, Ungroup, Count };
 constexpr int buttonCount = int(Button::Count);
 constexpr float buttonSize = 30.f, buttonGap = 2.f;
 inline Rect button(const Rect &frame, int index) {
@@ -50,6 +52,29 @@ inline int buttonAt(const Rect &frame, float x, float y) {
             return i;
     return -1;
 }
+// Alignment toolbar under the header (shown by the Grouping button): align x6, distribute/pack X, distribute/pack Y.
+constexpr int toolCount = 10;
+constexpr float toolSize = 22.f, toolGap = 2.f, toolSeparator = 8.f;
+inline bool toolbarVisible() { return !simpleMode() && headerScale() <= 1.07f; }
+inline Rect toolbarButton(const Rect &frame, int index) {
+    const auto h = header(frame);
+    const int separators = (index >= 3) + (index >= 6) + (index >= 8);
+    return {h.x + 8.f + index * (toolSize + toolGap) + separators * toolSeparator, h.bottom() + 3.f, toolSize, toolSize};
+}
+inline Rect toolbarRect(const Rect &frame) {
+    const auto first = toolbarButton(frame, 0), last = toolbarButton(frame, toolCount - 1);
+    return {first.x - 4.f, first.y - 2.f, last.right() - first.x + 8.f, toolSize + 4.f};
+}
+inline int toolbarAt(const Rect &frame, float x, float y) {
+    if (!toolbarVisible())
+        return -1;
+    for (int i = 0; i < toolCount; ++i)
+        if (toolbarButton(frame, i).contains(x, y))
+            return i;
+    return -1;
+}
+// Frame height with only the header showing.
+inline float collapsedHeight() { return headerInset * 2.f + headerHeight * headerScale(); }
 } // namespace NodeGroupLayout
 
 } // namespace Canvas
