@@ -335,6 +335,16 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
         const auto virtualKey=key->nativeVirtualKey();
         QKeyEvent normalized(key->type(),virtualKey>=0x41&&virtualKey<=0x5a?int(Qt::Key_A+virtualKey-0x41):key->key(),key->modifiers());
         auto& registry=UI::ShortcutRegistry::instance();
+        if(normalized.key()==Qt::Key_S&&(key->modifiers()&~Qt::KeypadModifier)==Qt::ControlModifier) { // quick save
+            key->accept();
+            if(event->type()==QEvent::KeyPress&&!key->isAutoRepeat())onQuickSave();
+            return true;
+        }
+        if(normalized.key()==Qt::Key_S&&(key->modifiers()&~Qt::KeypadModifier)==(Qt::ControlModifier|Qt::ShiftModifier)) { // save as
+            key->accept();
+            if(event->type()==QEvent::KeyPress&&!key->isAutoRepeat())QTimer::singleShot(0,this,&MainWindow::onSaveProject);
+            return true;
+        }
         if(registry.matches("app.close_tab",key)||registry.matches("app.close_tab",&normalized)){
             key->accept();
             if(event->type()==QEvent::KeyPress&&!key->isAutoRepeat())onTabClosed(m_activeTabId);

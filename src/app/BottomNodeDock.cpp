@@ -578,7 +578,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     addGroupWithSeparator(DockGroupType::Games, "Games", {gameGenBtn}, mainLayout);
 
     // 12. FILE Group
-    auto* saveBtn = createActionBtn(IconType::Save, "Save Graph", "Save current graph project", "Ctrl+S");
+    auto* saveBtn = createActionBtn(IconType::Save, "Save Canvas As", "Save the current canvas to a project file", "Ctrl+Shift+S");
     auto* openBtn = createActionBtn(IconType::Folder, "Open Graph", "Open existing project file", "Ctrl+O");
     connect(saveBtn, &QPushButton::clicked, this, &BottomNodeDock::saveRequested);
     connect(openBtn, &QPushButton::clicked, this, &BottomNodeDock::loadRequested);

@@ -2116,3 +2116,5 @@ Pack Vertically	Вплотную по вертикали
 Equal gaps from the first node to the last.	Одинаковые промежутки от первой ноды к последней.
 Flush against each other, left to right.	Вплотную друг к другу, слева направо.
 Flush against each other, top to bottom.	Вплотную друг к другу, сверху вниз.
+Save Canvas As	Сохранить холст как
+Save the current canvas to a project file	Сохранить текущий холст в файл проекта
