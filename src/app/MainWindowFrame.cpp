@@ -115,6 +115,31 @@ void MainWindow::toggleFullScreenMode() {
     }
 }
 
+void MainWindow::setNodeFocusMode(bool on) {
+    if (on == m_nodeFocus)
+        return;
+    m_nodeFocus = on;
+    if (on) {
+        m_focusWasFullScreen = isFullScreen();
+        if (!isFullScreen())
+            toggleFullScreenMode();
+        if (m_appHeader) {
+            m_appHeader->hide();
+            emit m_appHeader->cleanViewRequested(); // overlays and toolbars hide (canvas-only view)
+        }
+        if (auto *restore = m_canvasWidget->findChild<QWidget *>("cleanViewRestoreButton", Qt::FindDirectChildrenOnly))
+            restore->hide(); // the node itself leaves the focus
+    } else {
+        if (auto *restore = qobject_cast<QPushButton *>(m_canvasWidget->findChild<QWidget *>("cleanViewRestoreButton", Qt::FindDirectChildrenOnly)))
+            restore->click();
+        if (m_appHeader)
+            m_appHeader->show();
+        if (!m_focusWasFullScreen && isFullScreen())
+            toggleFullScreenMode();
+    }
+    repositionOverlayPanels();
+}
+
 void MainWindow::toggleGenerationPanel(bool history) {
     auto *selected = history ? m_historyPanel : m_taskPanel;
     auto *other = history ? m_taskPanel : m_historyPanel;

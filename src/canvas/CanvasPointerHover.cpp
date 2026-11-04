@@ -686,6 +686,11 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             StyledTooltip::showTooltip("Pin to Right Half", gp, TooltipPlacement::AboveCursor, "Ctrl+Right",
                                        "Dock the node into the right half of the canvas");
             break;
+        case Canvas::NodeHeaderLayout::windowButtonId + 5:
+            StyledTooltip::showTooltip(node->getProperty("dock_focus") == "1" ? "Exit Full Screen Focus" : "Full Screen Focus", gp,
+                                       TooltipPlacement::AboveCursor, "Esc",
+                                       "Full screen the window, then the node over the header and canvas toolbars");
+            break;
         case Canvas::NodeHeaderLayout::windowButtonId + 4:
             StyledTooltip::showTooltip(node->dockSlot() == Canvas::DockSlot::Full ? "Restore Panel" : "Maximize Panel",
                                        gp, TooltipPlacement::AboveCursor, "Click");

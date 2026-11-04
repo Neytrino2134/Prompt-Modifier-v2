@@ -1,5 +1,6 @@
 #include "CanvasWidgetSupport.h"
 #include "NodeHostWindow.h"
+#include "app/MainWindow.h"
 #include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "app/GlassAppearance.h"
@@ -76,7 +77,8 @@ bool anchoredBottom(DockSlot slot) { return slot == DockSlot::BottomLeft || slot
 Canvas::Rect CanvasWidget::dockTargetRect(const Canvas::NodeEntity &node) const {
     // The slot's rectangle, resized by the user from its free edges (dock_w/dock_h) and kept
     // against the canvas side it is docked to.
-    const auto area = dockArea();
+    // A focused node covers the whole window, over the (hidden) header and toolbars.
+    const auto area = node.getId() == m_focusNodeId ? Canvas::Rect{0.f, 0.f, float(width()), float(height())} : dockArea();
     auto rect = Hosting::slotRect(node.dockSlot(), area);
     const auto width = QString::fromStdString(node.getProperty("dock_w")), height = QString::fromStdString(node.getProperty("dock_h"));
     if (!width.isEmpty()) {
@@ -146,7 +148,16 @@ void CanvasWidget::dockPanelCommand(const std::shared_ptr<Canvas::NodeEntity> &n
             dockNode(node, quarters[next]);
     } else if (command == 2 || command == 3) {
         dockNode(node, command == 2 ? DockSlot::Left : DockSlot::Right);
+    } else if (command == 5) {
+        if (node->getId() == m_focusNodeId)
+            exitNodeFocus();
+        else
+            enterNodeFocus(node);
     } else if (command == 4) {
+        if (node->getId() == m_focusNodeId) { // leave the focus, keep the panel maximized in the window
+            exitNodeFocus(false);
+            return;
+        }
         if (slot == DockSlot::Full) {
             const auto previous = Hosting::slotFromKey(QString::fromStdString(node->getProperty("dock_previous")));
             dockNode(node, previous == DockSlot::None || previous == DockSlot::Full ? DockSlot::Left : previous);
@@ -256,9 +267,55 @@ void CanvasWidget::detachNodeToWindow(const std::shared_ptr<Canvas::NodeEntity> 
     update();
 }
 
+void CanvasWidget::enterNodeFocus(const std::shared_ptr<Canvas::NodeEntity> &node) {
+    if (!node || node->getKind() == Canvas::NodeKind::RerouteDot)
+        return;
+    if (m_focusNodeId)
+        exitNodeFocus(false);
+    if (node->isInWindow())
+        returnNodeToCanvas(node);
+    m_focusFromSlot = node->dockSlot() == DockSlot::None ? QString() : Hosting::slotKey(node->dockSlot());
+    m_focusNodeId = node->getId();
+    node->setProperty("dock_focus", "1");
+    dockNode(node, DockSlot::Full);
+    if (auto *mw = qobject_cast<App::MainWindow *>(window()))
+        mw->setNodeFocusMode(true);
+    layoutHostedNodes();
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+    update();
+}
+
+void CanvasWidget::exitNodeFocus(bool restoreSlot) {
+    if (!m_focusNodeId)
+        return;
+    const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(m_focusNodeId));
+    m_focusNodeId = 0;
+    if (auto *mw = qobject_cast<App::MainWindow *>(window()))
+        mw->setNodeFocusMode(false);
+    if (node) {
+        node->setProperty("dock_focus", "");
+        if (restoreSlot) {
+            const auto previous = Hosting::slotFromKey(m_focusFromSlot);
+            if (previous == DockSlot::None || previous == DockSlot::Full)
+                returnNodeToCanvas(node);
+            else
+                dockNode(node, previous);
+        }
+        layoutHostedNodes();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+    }
+    update();
+}
+
 void CanvasWidget::returnNodeToCanvas(const std::shared_ptr<Canvas::NodeEntity> &node) {
     if (!node || !node->isHosted())
         return;
+    if (node->getId() == m_focusNodeId) { // the focus ends with the panel
+        m_focusNodeId = 0;
+        node->setProperty("dock_focus", "");
+        if (auto *mw = qobject_cast<App::MainWindow *>(window()))
+            mw->setNodeFocusMode(false);
+    }
     if (m_textController.isActive() && m_textController.getActiveNodeId() == node->getId())
         finishInNodeTextEdit();
     const auto restore = node->restoreBounds();

@@ -2140,3 +2140,6 @@ Copy selected image	Копировать выбранное изображени
 Fullscreen editing	Полноэкранное редактирование
 Exit fullscreen editing	Выйти из полноэкранного редактирования
 Tabs on top, Input on the left, Output on the right, settings in a floating panel.	Вкладки сверху, Input слева, Output справа, настройки в перетаскиваемой панели.
+Full Screen Focus	Полноэкранный фокус
+Exit Full Screen Focus	Выйти из полноэкранного фокуса
+Full screen the window, then the node over the header and canvas toolbars	Развернуть окно на весь экран, а затем ноду поверх заголовка и панелей холста

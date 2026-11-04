@@ -216,6 +216,11 @@ class CanvasWidget : public QWidget {
     void hostWindowCommand(const std::shared_ptr<Canvas::NodeEntity> &node, int command);
     // Dock panel controls: 0/1 move left/right through the quarters, 2/3 left/right half, 4 maximize/restore.
     void dockPanelCommand(const std::shared_ptr<Canvas::NodeEntity> &node, int command);
+    // Full Screen Focus: the window goes full screen, its chrome hides and the node fills the whole window.
+    void enterNodeFocus(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void exitNodeFocus(bool restoreSlot = true);
+    Canvas::EntityId m_focusNodeId{0};
+    QString m_focusFromSlot; // slot key the node came from; empty = the canvas
     void routeHostWindowEvent(NodeHostWindow *window, QEvent *event);
     QVariant hostWindowInputQuery(NodeHostWindow *window, Qt::InputMethodQuery query) const;
     // Live resize of a mini-app window: redraw only the windows, with the node rastered at screen

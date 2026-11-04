@@ -69,6 +69,7 @@ class MainWindow : public QMainWindow {
     void setAlwaysOnTop(bool pinned);
     bool isAlwaysOnTop() const;
     void toggleFullScreenMode();
+    void setNodeFocusMode(bool on); // Full Screen Focus of a node: window full screen, chrome hidden
     void reloadAutosaveSettings();
 
   private slots:
@@ -172,6 +173,7 @@ class MainWindow : public QMainWindow {
     QTimer m_autosaveTimer;
 
     QWidget *m_centralContainer{nullptr};
+    bool m_nodeFocus{false}, m_focusWasFullScreen{false};
     UI::AppHeader *m_appHeader{nullptr};
     UI::NotificationCenter *m_notifications{nullptr};
     QMenuBar *m_customMenuBar{nullptr};

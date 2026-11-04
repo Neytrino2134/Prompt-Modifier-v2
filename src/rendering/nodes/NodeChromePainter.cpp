@@ -68,7 +68,7 @@ void paintHeader(const NodePaintContext& context) {
         const auto r=layout.windowButton(index);
         const bool hovered=node.getHoveredHeaderButton()==Canvas::NodeHeaderLayout::windowButtonId+index;
         const int command=node.hostCommand(index);
-        const bool full=!node.isInWindow() && command==4 && node.dockSlot()==Canvas::DockSlot::Full;
+        const bool full=!node.isInWindow() && ((command==4 && node.dockSlot()==Canvas::DockSlot::Full && node.getProperty("dock_focus")!="1") || (command==5 && node.getProperty("dock_focus")=="1"));
         control(p,r,-1,hovered,full);
         // Same ink as the drawn header icons, so the theme's icon colours apply.
         const auto color=UI::Theme::icon((hovered||full)?UI::Theme::color(235,247,255):UI::Theme::color(213,226,240));
@@ -81,7 +81,7 @@ void paintHeader(const NodePaintContext& context) {
             continue;
         }
         const UI::IconType type=node.isInWindow()?(index==0?UI::IconType::WinSizeCycle:index==1?UI::IconType::ChevronLeft:UI::IconType::ChevronRight)
-                                :(command==0?UI::IconType::ChevronLeft:command==1?UI::IconType::ChevronRight:full?UI::IconType::WinRestore:UI::IconType::WinMaximize);
+                                :(command==0?UI::IconType::ChevronLeft:command==1?UI::IconType::ChevronRight:command==5?UI::IconType::FullscreenBox:full?UI::IconType::WinRestore:UI::IconType::WinMaximize);
         auto svg=UI::VectorIcons::getSvgTemplate(type);
         svg.replace("COLOR",color.name());
         const double icon=r.width()*.55;

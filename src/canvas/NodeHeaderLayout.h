@@ -33,8 +33,8 @@ struct NodeHeaderLayout {
         if(singleRow())return size()+22;
         return actionsRowY()+std::ceil(7.f/columns())*rowPitch()+8;
     }
-    // Visual order of the dock panel buttons: move left, left half, maximize, right half, move right.
-    static constexpr std::array<int,5> dockOrder{0,2,4,3,1};
+    // Visual order of the dock panel buttons: move left, left half, maximize, full screen focus, right half, move right.
+    static constexpr std::array<int,6> dockOrder{0,2,4,5,3,1}; // 5 = Full Screen Focus
     QRectF button(int id) const {
         if(NodePresentation::simple())return {};
         if(id>=10) {

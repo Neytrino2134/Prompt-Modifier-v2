@@ -11,10 +11,10 @@ bool CanvasWidget::handleImageInputSettingsPress(const std::shared_ptr<Canvas::N
     int c = l.controlAt(QPointF(x, y), n->getImageInputMode());
     bool handled = true;
     if (c == L::FullscreenToggle) { // fullscreen editing = the node docked "Full" with its fullscreen layout
-        if (n->isHosted() && n->dockSlot() == Canvas::DockSlot::Full)
-            returnNodeToCanvas(n);
+        if (n->getProperty("dock_focus") == "1")
+            exitNodeFocus();
         else
-            dockNode(n, Canvas::DockSlot::Full);
+            enterNodeFocus(n);
         return true;
     }
     if (c == L::FullscreenPanelDrag) { // drag the floating settings panel by its title
