@@ -97,22 +97,27 @@ QIcon thumbnailInBox(const QPixmap& thumb,const QSize& box){
 }
 ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr),m_history(history) {
     setObjectName("ClipboardHub");setWindowTitle("Clipboard HUB • Alt + Shift + V");setWindowIcon(QIcon(":/icons/clipboard-hub.ico"));setWindowFlags(Qt::Window|Qt::FramelessWindowHint|Qt::WindowMinMaxButtonsHint);setAttribute(Qt::WA_QuitOnClose,false);setModal(false);qApp->installEventFilter(this);setMouseTracking(true);resize(1000,720);setMinimumSize(720,480);
-    auto* root=new QVBoxLayout(this);root->setContentsMargins(1,1,1,1);auto* titleBar=new DialogTitleBar(this);root->addWidget(titleBar);
+    auto* root=new QVBoxLayout(this);root->setContentsMargins(1,1,1,1);auto* titleBar=new DialogTitleBar(this);root->addWidget(titleBar);titleBar->setProperty("tooltipPlacement","Top");
     m_compactToggle=new QPushButton(titleBar);m_compactToggle->setObjectName("clipboardCompactToggle");m_compactToggle->setProperty("designIconOnly",true);m_compactToggle->setCheckable(false);
     static_cast<QHBoxLayout*>(titleBar->layout())->insertWidget(2,m_compactToggle);
     new HeaderAppearance::Observer(m_compactToggle,[this]{HeaderAppearance::button(m_compactToggle,false);m_compactToggle->setFixedWidth(m_compact?HeaderAppearance::size():54);m_compactToggle->setCursor(Qt::PointingHandCursor);m_compactToggle->setAutoDefault(false);});
     connect(m_compactToggle,&QPushButton::clicked,this,[this]{setCompactMode(!m_compact);});
     m_pinToggle=new QPushButton(titleBar);m_pinToggle->setObjectName("clipboardPinToggle");m_pinToggle->setProperty("designIconOnly",true);
-    Design::iconButton(m_pinToggle,IconType::PushPin);m_pinToggle->setCheckable(true);m_pinToggle->setToolTip("PIN — Поверх всех окон");
-    m_pinToggle->setIcon(VectorIcons::get(IconType::PushPin,24,"#94a3b8","#00d2ff","#00d2ff"));
+    Design::iconButton(m_pinToggle,IconType::PushPin);m_pinToggle->setCheckable(true);m_pinToggle->setProperty("iconToggle",true);m_pinToggle->setToolTip("PIN — Поверх всех окон");
+    m_pinToggle->setIcon(VectorIcons::get(IconType::PushPin,24,"#b4bdca","#00d2ff","#b4bdca")); // pinned = cyan icon, no filled background
     static_cast<QHBoxLayout*>(titleBar->layout())->insertWidget(3,m_pinToggle);
     HeaderAppearance::button(m_pinToggle);
     connect(m_pinToggle,&QPushButton::clicked,this,[this](bool pinned){setAlwaysOnTop(pinned);});
     setAlwaysOnTop(QSettings("PromptModifier2","PromptModifierApp").value("clipboard/always_on_top",false).toBool(),false);
     m_settingsToggle=new QPushButton(titleBar);m_settingsToggle->setObjectName("clipboardSettingsToggle");m_settingsToggle->setProperty("designIconOnly",true);m_settingsToggle->setProperty("iconToggle",true);
-    Design::iconButton(m_settingsToggle,IconType::SettingsGear);m_settingsToggle->setIcon(VectorIcons::get(IconType::SettingsGear,24,"#94a3b8","#00d2ff","#00d2ff"));m_settingsToggle->setCheckable(true);m_settingsToggle->setToolTip("Настройки хранения Clipboard");
+    Design::iconButton(m_settingsToggle,IconType::SettingsGear);m_settingsToggle->setIcon(VectorIcons::get(IconType::SettingsGear,24,"#b4bdca","#00d2ff","#b4bdca"));m_settingsToggle->setCheckable(true);m_settingsToggle->setToolTip("Настройки хранения Clipboard");
     static_cast<QHBoxLayout*>(titleBar->layout())->insertWidget(2,m_settingsToggle);HeaderAppearance::button(m_settingsToggle);
     connect(m_settingsToggle,&QPushButton::clicked,this,[this](bool open){m_settingsOpen=open;m_retentionPanel->setVisible(!m_compact && open);});
+    {   // One light grey for every title bar icon (minimize / maximize / close come from DialogTitleBar).
+        const auto grey=[](IconType type){return VectorIcons::get(type,24,"#b4bdca","#b4bdca","#b4bdca");};
+        const auto bars=titleBar->findChildren<QPushButton*>();
+        if(bars.size()>=3){bars[0]->setIcon(grey(IconType::WinMinimize));bars[1]->setIcon(grey(IconType::WinMaximize));bars[2]->setIcon(grey(IconType::WinClose));}
+    }
     auto* content=new QWidget(this);auto* body=new QVBoxLayout(content);body->setContentsMargins(10,4,10,10);root->addWidget(content,1);
     m_search=new QLineEdit(this);m_search->setObjectName("clipboardSearch");m_search->setPlaceholderText("Поиск в истории текста и изображений…");m_search->setClearButtonEnabled(true);
     // The combo boxes keep the filter/sort state; the toggle buttons below drive them.
@@ -189,7 +194,7 @@ void ClipboardHub::setCompactMode(bool compact,bool persist) {
         else {m_miniGeometry=isMaximized()?normalGeometry():geometry();if(isMaximized())showNormal();}
     }
     const bool changed=compact!=m_compact;m_compact=compact;
-    setProperty("compactClipboardHub",compact);m_compactToggle->setChecked(compact);m_compactToggle->setText(compact?QString():"Mini");m_compactToggle->setIcon(compact?VectorIcons::get(IconType::FullscreenBox,20,"#94a3b8","#ffffff","#ffffff"):QIcon());m_compactToggle->setFixedWidth(compact?HeaderAppearance::size():54);m_compactToggle->setToolTip(compact?"Полное окно HUB":"Мини HUB — компактный список");
+    setProperty("compactClipboardHub",compact);m_compactToggle->setChecked(compact);m_compactToggle->setText(compact?QString():"Mini");m_compactToggle->setIcon(compact?VectorIcons::get(IconType::FullscreenBox,20,"#b4bdca","#b4bdca","#b4bdca"):QIcon());m_compactToggle->setFixedWidth(compact?HeaderAppearance::size():54);m_compactToggle->setToolTip(compact?"Полное окно HUB":"Мини HUB — компактный список");
     setWindowTitle(compact?"Clipboard HUB":"Clipboard HUB • Alt + Shift + V");
     m_search->setVisible(!compact);m_filterBar->setVisible(!compact);m_detail->setVisible(!compact);m_actions->setVisible(!compact);m_status->setVisible(!compact);m_retentionPanel->setVisible(!compact && m_settingsOpen);m_settingsToggle->setVisible(!compact);
     m_list->setHeaderHidden(compact);m_list->setColumnHidden(1,compact);m_list->setColumnHidden(2,compact);m_list->setRootIsDecorated(!compact);m_list->setIconSize(compact?QSize(52,40):QSize(76,60));

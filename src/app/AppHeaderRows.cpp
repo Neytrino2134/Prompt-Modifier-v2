@@ -377,7 +377,7 @@ void AppHeader::createRow1Titlebar() {
         button->setIconSize(QSize(24,24));button->setCursor(Qt::PointingHandCursor);
         button->setAutoDefault(false);
     }
-    for(auto* button:{m_mainMenuToggleBtn,m_statusLineToggleBtn,m_queueDrawerBtn,m_historyBtn})button->setProperty("iconToggle",true);
+    for(auto* button:{m_mainMenuToggleBtn,m_statusLineToggleBtn,m_queueDrawerBtn,m_historyBtn,m_pinBtn})button->setProperty("iconToggle",true);
     m_mainMenuToggleBtn->setIcon(headerIcon(IconType::MenuBurger,24,"#94a3b8","#00d2ff","#ffffff"));
     m_statusLineToggleBtn->setIcon(headerIcon(IconType::StatusToggleBars,24,"#94a3b8","#00d2ff","#ffffff"));
     m_queueDrawerBtn->setIcon(headerIcon(IconType::QueueDrawerDoc,24,"#94a3b8","#00d2ff","#ffffff"));
