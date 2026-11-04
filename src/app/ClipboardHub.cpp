@@ -52,7 +52,11 @@ class RowActionsDelegate final : public QStyledItemDelegate {
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
     // The hover buttons must sit exactly where the painted ones are: skip the CSS item padding.
-    void updateEditorGeometry(QWidget* editor,const QStyleOptionViewItem& option,const QModelIndex&) const override {editor->setGeometry(option.rect);}
+    void updateEditorGeometry(QWidget* editor,const QStyleOptionViewItem& option,const QModelIndex& index) const override {
+        // Mini rows: the widget is only as wide as its buttons, so clicks elsewhere still reach the row.
+        if(index.column()==0){const int w=editor->sizeHint().width();editor->setGeometry(option.rect.right()+1-w,option.rect.y(),w,option.rect.height());}
+        else editor->setGeometry(option.rect);
+    }
     void paint(QPainter* painter,const QStyleOptionViewItem& option,const QModelIndex& index) const override {
         QStyledItemDelegate::paint(painter,option,index);
         const auto kinds=index.column()==0?index.data(Qt::UserRole+3).toString():index.data(Qt::UserRole).toString();if(kinds.isEmpty())return;
@@ -294,7 +298,6 @@ void ClipboardHub::showRowActions(QTreeWidgetItem* item) {
     auto* row=new QWidget(m_list);auto* buttons=new QHBoxLayout(row);buttons->setContentsMargins(0,0,4,0);buttons->setSpacing(3);buttons->addStretch();row->setProperty("tooltipPlacement","Top");
     if(m_compact) {
         // Mini list: image -> to canvas, text -> copy; close (delete) sits on the right.
-        row->setAttribute(Qt::WA_TransparentForMouseEvents);
         auto miniButton=[&](IconType icon,const char* object,const QString& tooltip){auto* b=new QPushButton(row);b->setObjectName(object);b->setProperty("designIconOnly",true);Design::iconButton(b,icon,28);b->setToolTip(tooltip);b->setAccessibleName(tooltip);b->setCursor(Qt::PointingHandCursor);b->setStyleSheet("QPushButton {background:#142438;border:0;border-radius:8px;} QPushButton:hover {background:#1d6a9c;}");buttons->addWidget(b);return b;};
         if(type=="image") {
             if(onSendToCanvas){auto* toCanvas=miniButton(IconType::Image,"clipboardEntryToCanvas","На холст (Image Viewer)");connect(toCanvas,&QPushButton::clicked,this,[this,path=m_history->filePath(entry)]{onSendToCanvas(path);m_status->setText("Изображение добавлено на холст");});}
