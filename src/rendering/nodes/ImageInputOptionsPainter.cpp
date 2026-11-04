@@ -136,6 +136,30 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
             if(index>=0 && index<int(results.size())){
                 thumbnail(l.resultImageThumb(i), results[index], index, false,
                           Canvas::ImageInputLayout::ResultBase + i);
+                {   // download / copy / detach while the cursor is on this thumbnail
+                    const int hovered=n.getHoveredEditorControl(),actionBase=Canvas::ImageInputLayout::ResultActionBase+i*3;
+                    if(hovered==Canvas::ImageInputLayout::ResultBase+i||(hovered>=actionBase&&hovered<actionBase+3)) {
+                        p.save();p.setRenderHint(QPainter::Antialiasing,true);
+                        p.setPen(QPen(UI::Theme::color(51,65,85,200),1.0));p.setBrush(UI::Theme::color(15,23,42,235));
+                        p.drawRoundedRect(l.resultActionPill(i),6,6);
+                        for(int k=0;k<3;++k) {
+                            const auto rect=l.resultAction(i,k);const bool hot=hovered==actionBase+k;
+                            if(hot){p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(56,189,248,70));p.drawRoundedRect(rect,4,4);}
+                            p.setPen(QPen(hot?UI::Theme::color(255,255,255):UI::Theme::color(148,163,184),1.25,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
+                            const float cx=float(rect.center().x()),cy=float(rect.center().y());
+                            if(k==0) {
+                                p.drawLine(QPointF(cx,cy-4.2),QPointF(cx,cy+1.8));p.drawLine(QPointF(cx-2.5,cy-0.7),QPointF(cx,cy+1.8));p.drawLine(QPointF(cx+2.5,cy-0.7),QPointF(cx,cy+1.8));
+                                p.drawLine(QPointF(cx-4,cy+2),QPointF(cx-4,cy+4.5));p.drawLine(QPointF(cx-4,cy+4.5),QPointF(cx+4,cy+4.5));p.drawLine(QPointF(cx+4,cy+4.5),QPointF(cx+4,cy+2));
+                            } else if(k==1) {
+                                p.drawRoundedRect(QRectF(cx-3.8,cy-2.0,5.2,5.6),1.0,1.0);p.drawRoundedRect(QRectF(cx-1.4,cy-4.0,5.2,5.6),1.0,1.0);
+                            } else {
+                                p.drawLine(QPointF(cx-4,cy-1),QPointF(cx-4,cy+4));p.drawLine(QPointF(cx-4,cy+4),QPointF(cx+1,cy+4));
+                                p.drawLine(QPointF(cx-0.5,cy+0.5),QPointF(cx+4,cy-4));p.drawLine(QPointF(cx+0.5,cy-4),QPointF(cx+4,cy-4));p.drawLine(QPointF(cx+4,cy-4),QPointF(cx+4,cy-0.5));
+                            }
+                        }
+                        p.restore();
+                    }
+                }
                 const bool checked=Canvas::ImageInputOutputSelection::enabled(n,results[index]);
                 const auto check=l.resultCheckbox(i);
                 p.setPen(QPen(UI::Theme::color(160,196,218),1));p.setBrush(checked?UI::Theme::primary():UI::Theme::color(15,23,37));p.drawRoundedRect(check,3,3);

@@ -547,6 +547,12 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 const auto rect=Canvas::ImageInputLayout(*textHover).sourceAction(i);const auto b=textHover->getBounds();
                 StyledTooltip::showTooltip(I18n::text(tips[i]),globalAnchor(b.x+float(rect.center().x()),b.y+float(rect.top())),TooltipPlacement::Top);
             }
+            if(control>=Canvas::ImageInputLayout::ResultActionBase) {
+                const int slot=(control-Canvas::ImageInputLayout::ResultActionBase)/3,action=(control-Canvas::ImageInputLayout::ResultActionBase)%3;
+                const auto rect=Canvas::ImageInputLayout(*textHover).resultAction(slot,action);const auto bounds=textHover->getBounds();
+                const char* titles[]={"Download Image","Copy Image","Detach Image to Canvas"};
+                StyledTooltip::showTooltip(I18n::text(titles[action]),globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::Top);
+            }
             if(control==Canvas::ImageInputLayout::FrameToolRect||control==Canvas::ImageInputLayout::FrameToolPolygon) {
                 const bool polygon=control==Canvas::ImageInputLayout::FrameToolPolygon;
                 const auto rect=Canvas::ImageInputLayout(*textHover).frameToolButton(polygon?1:0);const auto bounds=textHover->getBounds();

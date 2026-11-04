@@ -378,6 +378,29 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
         }
         return true;
     }
+    if (c >= L::ResultActionBase) { // output thumbnail: download / copy / detach to canvas (nodeless)
+        const auto paths = n->getImageInputMode() == 0 ? n->getBatchFiles() : n->getGeneratedSlicePaths();
+        const int slot = (c - L::ResultActionBase) / 3, action = (c - L::ResultActionBase) % 3;
+        const int i = l.resultIndex(l.resultOffset + slot);
+        if (i < 0 || i >= int(paths.size()))
+            return true;
+        const auto path = QString::fromStdString(paths[i]);
+        if (action == 0) {
+            QString error;
+            const auto saved = Services::StoragePaths::copyFile(path, Services::StoragePaths::Category::Images, &error);
+            emit statusMessageChanged(saved.isEmpty() ? error : "Saved image to: " + saved);
+        } else if (action == 1) {
+            const QImage image(path);
+            if (!image.isNull()) {
+                QApplication::clipboard()->setImage(image);
+                emit statusMessageChanged("Image copied to clipboard");
+            }
+        } else {
+            const auto bounds = n->getBounds();
+            importImagesAsEntities({path}, {bounds.right() + 30.f + bounds.width * .5f, bounds.y + bounds.height * .5f});
+        }
+        return true;
+    }
     if (c >= L::ResultBase) {
         auto paths = n->getImageInputMode() == 0 ? n->getBatchFiles() : n->getGeneratedSlicePaths();
         int i = l.resultIndex(l.resultOffset + c - L::ResultBase);

@@ -92,7 +92,8 @@ struct ImageInputLayout {
         AspectBase = 120,
         FramePresetBase = 140,
         SourceBase = 1000,
-        ResultBase = 2000
+        ResultBase = 2000,
+        ResultActionBase = 3000 // 3000 + visible * 3 + (0 download, 1 copy, 2 detach to canvas)
     };
     static constexpr std::array<std::pair<int, int>, 12> grids{
         {{1, 1}, {1, 2}, {2, 1}, {2, 2}, {3, 3}, {3, 4}, {4, 3}, {4, 4}, {4, 5}, {5, 4}, {5, 5}, {0, 0}}};
@@ -317,6 +318,12 @@ struct ImageInputLayout {
         const auto rect=resultThumb(visible);
         return rect.adjusted(0,22,0,0);
     }
+    // Download / copy / detach buttons, shown while the cursor is on an output thumbnail.
+    QRectF resultAction(int visible,int k) const {
+        const auto r=resultImageThumb(visible);
+        return {r.right()-30,r.top()+8+k*22.f,22,20};
+    }
+    QRectF resultActionPill(int visible) const {const auto first=resultAction(visible,0);return {first.x()-2,first.y()-2,26,3*22.f+2};}
     QRectF resultCheckbox(int visible) const {const auto r=resultImageThumb(visible);return {r.left()+4,r.top()+4,12,12};}
     QRectF scrollArrow(bool result, bool next) const {
         const auto r = result ? resultPanel() : sourcePanel();
@@ -386,6 +393,11 @@ struct ImageInputLayout {
                 return ResultsPrevious;
             if (resultArrow(true).contains(p))
                 return ResultsNext;
+            for (int i = 0; i < drawnResults() && resultOffset + i < resultCount; ++i)
+                if (resultIndex(resultOffset+i)>=0 && gridViewport(true).contains(p))
+                    for (int k = 0; k < 3; ++k)
+                        if (resultAction(i,k).contains(p))
+                            return ResultActionBase + i * 3 + k;
             for (int i = 0; i < drawnResults() && resultOffset + i < resultCount; ++i)
                 if (resultIndex(resultOffset+i)>=0 && resultImageThumb(i).contains(p) && gridViewport(true).contains(p))
                     return ResultBase + i;
