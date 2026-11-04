@@ -22,7 +22,11 @@ inline void apply(NodeEntity& n,bool b=false){
     const auto old=n.getKind()==NodeKind::ImageInput?n.getBatchFiles():(b?n.getEditorInputImagesB():n.getEditorInputImages());
     if(paths!=old){
         if(n.getKind()==NodeKind::ImageInput){n.setBatchFiles(paths);n.setGeneratedSlicePaths({});n.setProperty("input_revision",std::to_string(QString::fromStdString(n.getProperty("input_revision","0")).toULongLong()+1));}
-        else if(b)n.setEditorInputImagesB(paths);else {
+        else if(b){
+            std::vector<bool> checked;for(int i=0;i<int(old.size());++i)checked.push_back(n.isEditorInputChecked(i,true));
+            n.setEditorInputImagesB(paths);
+            for(int i=0;i<int(paths.size());++i){const auto found=std::find(old.begin(),old.end(),paths[i]);n.setEditorInputChecked(i,found==old.end()?true:checked[found-old.begin()],true);}
+        }else {
             std::vector<bool> checked;for(int i=0;i<int(old.size());++i)checked.push_back(n.isEditorInputChecked(i));
             n.setEditorInputImages(paths);
             for(int i=0;i<int(paths.size());++i){const auto found=std::find(old.begin(),old.end(),paths[i]);n.setEditorInputChecked(i,found==old.end()?true:checked[found-old.begin()]);}

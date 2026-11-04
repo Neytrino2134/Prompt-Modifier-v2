@@ -59,7 +59,7 @@ struct ImageEditorLayout {
     // Draggable divider between the input window and the settings / prompt block below it.
     QRectF divider() const {return {leftX,batchY-8,leftW,8};}
     QRectF inputViewport()const{return {leftX,contentY+64,leftW,std::max(48.f,batchY-contentY-72)};}
-    QRectF selectionButton(bool output,int index)const{return {output?rightX+rightW-122+index*30:leftX+leftW-144+index*30,output?contentY:contentY+32,26,26};} // input side: right part of the row, left of the size buttons
+    QRectF selectionButton(bool output,int index)const{return {output?rightX+rightW-122+index*30:leftX+leftW-148+index*30,output?contentY:contentY+32,26,26};} // input side: right part of the row, left of the size buttons
     QRectF clearOutputs()const{return toolbar(8);}
     QRectF inputCard(int cell)const{return galleryCard(false,cell);}
     QRectF outputViewport()const{const float top=contentY+(sequenceEnabled?66:32);return {rightX,top,rightW,std::max(64.f,controlsY-top-6)};}
@@ -70,7 +70,7 @@ struct ImageEditorLayout {
         const float factor=std::min(1.f,outputPreviewSize/112.f);
         return {area.center()-QPointF(area.width()*factor/2,area.height()*factor/2),QSizeF(area.width()*factor,area.height()*factor)};
     }
-    QRectF previewSizeButton(bool output,bool plus)const{return {output?rightX+rightW-(plus?24:50):leftX+leftW-(plus?24:50),contentY+(output?0:32),22,26};}
+    QRectF previewSizeButton(bool output,bool plus)const{return {output?rightX+rightW-(plus?26:56):leftX+leftW-(plus?26:56),contentY+(output?0:32),26,26};} // square
     static constexpr float galleryGap(){return 6.f;}
     QRectF galleryRect(bool output)const{return (output?outputViewport():inputViewport()).adjusted(6,6,-20,-6);}
     QRectF scrollTrack(bool output)const{const auto r=output?outputViewport():inputViewport();return {r.right()-13,r.top()+6,8,r.height()-12};}
@@ -157,7 +157,7 @@ struct ImageEditorLayout {
         return -1;
     }
     int controlAt(QPointF position,bool sequenceEnabled) const {
-        for(int i=0;i<3;++i)if(!sourceBankB&&selectionButton(false,i).contains(position))return 80+i;
+        for(int i=0;i<3;++i)if(selectionButton(false,i).contains(position))return 80+i;
         for(int id:{0,1,2,3,4,5,6,7,10,11,12,13,20,21,22,23,30,31,50,51,52,53,54,55})if(control(id).contains(position))return id;
         if(sequenceEnabled)for(int id:{32,33})if(control(id).contains(position))return id;
         return -1;

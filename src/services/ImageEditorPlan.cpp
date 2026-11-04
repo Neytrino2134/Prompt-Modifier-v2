@@ -34,6 +34,11 @@ EditorPlan ImageEditorPlan::build(const Canvas::NodeEntity& node,EditorInputs in
     if(inputs.imagesA.isEmpty() && !node.getImagePathA().empty()) inputs.imagesA<<QString::fromStdString(node.getImagePathA());
     if(inputs.imagesB.isEmpty())for(const auto& p:node.getEditorInputImagesB()) inputs.imagesB<<QString::fromStdString(p);
     if(inputs.imagesB.isEmpty() && !node.getImagePathB().empty()) inputs.imagesB<<QString::fromStdString(node.getImagePathB());
+    { // only the checked Input B images are sent as shared references
+        QStringList checkedB;
+        for(int i=0;i<std::min(64,int(inputs.imagesB.size()));++i)if(node.isEditorInputChecked(i,true))checkedB<<inputs.imagesB[i];
+        inputs.imagesB=checkedB;
+    }
     std::vector<int> sourceIndices;
     if(node.isSequenceMode()) {
         QStringList selectedImages;

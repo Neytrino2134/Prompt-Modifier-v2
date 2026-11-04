@@ -20,7 +20,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
     QRectF inHdrRect(leftX, inHdrY, leftW, inHdrH);
     p.setPen(Qt::NoPen);
     p.setBrush(UI::Theme::color(11, 19, 30)); // as dark as the input window below
-    p.drawRoundedRect(inHdrRect, 4.0, 4.0);
+    // (no bar behind the Input A / B buttons: the node background shows through)
 
     // Two switch buttons instead of the Input A / B menu; the page arrows and counter are gone.
     state.button(layout.bankButton(0), "Input A", 63, !Canvas::EditorCanvasPaging::sourceB(node));
@@ -35,11 +35,13 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
     state.iconButton(layout.inputHeaderAction(2),UI::IconType::Trash,62);
     state.iconButton(layout.inputHeaderAction(3),UI::IconType::LinkChain,88);
     state.iconButton(layout.inputHeaderAction(4),UI::IconType::ClipboardPaste,89);
-    if(!Canvas::EditorCanvasPaging::sourceB(node)) {
+    {
+        int selectedInputs=int(Canvas::EditorCanvasPaging::selectedSources(node).size());
+        if(Canvas::EditorCanvasPaging::sourceB(node)){selectedInputs=0;for(int i=0;i<Canvas::EditorCanvasPaging::inputCount(node);++i)if(node.isEditorInputChecked(i,true))++selectedInputs;}
         const UI::IconType icons[]={UI::IconType::Grid2x2,UI::IconType::WinClose,UI::IconType::ResetCanvasLoop};
         for(int i=0;i<3;++i)state.iconButton(layout.selectionButton(false,i),icons[i],80+i);
         p.setFont(makeNodeFont(8));p.setPen(UI::Theme::color(148,172,196));
-        p.drawText(QRectF(leftX+8,contentY+32,leftW-160,26),Qt::AlignVCenter|Qt::AlignLeft,UI::I18n::text(QString("Selected: %1 / %2").arg(Canvas::EditorCanvasPaging::selectedSources(node).size()).arg(Canvas::EditorCanvasPaging::inputCount(node))));
+        p.drawText(QRectF(leftX+8,contentY+32,leftW-160,26),Qt::AlignVCenter|Qt::AlignLeft,UI::I18n::text(QString("Selected: %1 / %2").arg(selectedInputs).arg(Canvas::EditorCanvasPaging::inputCount(node))));
     }
     state.iconButton(layout.previewSizeButton(false,false),UI::IconType::Minus,94);
     state.iconButton(layout.previewSizeButton(false,true),UI::IconType::Plus,95);
@@ -110,7 +112,7 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
                 }
 
                 bool isChecked =
-                    Canvas::EditorCanvasPaging::sourceB(node) || node.isEditorInputChecked(slotIdx);
+                    node.isEditorInputChecked(slotIdx, Canvas::EditorCanvasPaging::sourceB(node));
                 bool hasImg = (slotIdx < static_cast<int>(inImgs.size()) && !inImgs[slotIdx].empty() &&
                                QFile::exists(QString::fromStdString(inImgs[slotIdx])));
                 std::string sPath;
@@ -169,9 +171,8 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
                 QRectF chkBox(sx + 3.0f, sy + 3.0f, 12.0f, 12.0f);
                 p.setPen(QPen(UI::Theme::color(71, 85, 105), 1.0));
                 p.setBrush(isChecked ? UI::Theme::color(2, 132, 199) : UI::Theme::color(15, 23, 42, 200));
-                if (!Canvas::EditorCanvasPaging::sourceB(node))
-                    p.drawRoundedRect(chkBox, 2.0, 2.0);
-                if (isChecked && !Canvas::EditorCanvasPaging::sourceB(node)) {
+                p.drawRoundedRect(chkBox, 2.0, 2.0);
+                if (isChecked) {
                     p.setPen(QPen(Qt::white, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
                     p.drawLine(QPointF(chkBox.left() + 2.5, chkBox.top() + 6.0),
                                QPointF(chkBox.left() + 5.0, chkBox.top() + 9.0));

@@ -38,8 +38,8 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
         if(control>=80&&control<=85) {
             const bool output=control>=83;const int mode=(control-80)%3;
             if(!output&&hitNode->isGenerating())return true;
-            const int count=output?Canvas::EditorCanvasPaging::outputCount(*hitNode):std::min(64,std::max(int(hitNode->getEditorInputImages().size()),hitNode->getImagePathA().empty()?0:1));
-            for(int i=0;i<count;++i){const bool current=output?hitNode->isEditorOutputChecked(i):hitNode->isEditorInputChecked(i);const bool value=mode==0?true:mode==1?false:!current;if(output)hitNode->setEditorOutputChecked(i,value);else hitNode->setEditorInputChecked(i,value);}
+            const bool bankB=!output&&Canvas::EditorCanvasPaging::sourceB(*hitNode);const int count=output?Canvas::EditorCanvasPaging::outputCount(*hitNode):bankB?std::min(64,std::max(int(hitNode->getEditorInputImagesB().size()),hitNode->getImagePathB().empty()?0:1)):std::min(64,std::max(int(hitNode->getEditorInputImages().size()),hitNode->getImagePathA().empty()?0:1));
+            for(int i=0;i<count;++i){const bool current=output?hitNode->isEditorOutputChecked(i):hitNode->isEditorInputChecked(i,bankB);const bool value=mode==0?true:mode==1?false:!current;if(output)hitNode->setEditorOutputChecked(i,value);else hitNode->setEditorInputChecked(i,value,bankB);}
         } else if (control == 0)
             showModelSelectionMenu(hitNode, event->pos());
         else if (control == 1)

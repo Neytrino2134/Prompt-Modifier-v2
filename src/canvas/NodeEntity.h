@@ -665,6 +665,15 @@ class NodeEntity : public CanvasEntity {
         markDirty();
     }
 
+    // Input B has its own selection (which B images are sent as shared references).
+    bool isEditorInputChecked(int idx, bool bankB) const {
+        return !bankB ? isEditorInputChecked(idx) : getProperty("editor_in_chk_b_" + std::to_string(idx), "1") == "1";
+    }
+    void setEditorInputChecked(int idx, bool chk, bool bankB) {
+        if (!bankB) { setEditorInputChecked(idx, chk); return; }
+        setProperty("editor_in_chk_b_" + std::to_string(idx), chk ? "1" : "0");
+        markDirty();
+    }
     bool isEditorOutputChecked(int idx) const {
         std::string v = getProperty("editor_out_chk_" + std::to_string(idx), "1");
         return v == "1";

@@ -100,9 +100,9 @@ bool CanvasWidget::handleEditorInputPress(const std::shared_ptr<Canvas::NodeEnti
             float sy = inGridY + r * (slotH + slotGap);
 
             // Checkbox click (top-left 16x16)
-            if (!Canvas::EditorCanvasPaging::sourceB(*hitNode) && localX <= sx + 18.0f &&
+            if (localX <= sx + 18.0f &&
                 localY <= sy + 18.0f) {
-                hitNode->setEditorInputChecked(slotIdx, !hitNode->isEditorInputChecked(slotIdx));
+                hitNode->setEditorInputChecked(slotIdx, !hitNode->isEditorInputChecked(slotIdx, Canvas::EditorCanvasPaging::sourceB(*hitNode)), Canvas::EditorCanvasPaging::sourceB(*hitNode));
                 hitNode->markDirty();
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
                 update();
