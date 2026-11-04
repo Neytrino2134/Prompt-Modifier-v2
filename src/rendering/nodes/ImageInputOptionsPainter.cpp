@@ -53,7 +53,9 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
         p.setFont(makeNodeFont(6.5, QFont::DemiBold));
         p.drawText(r.adjusted(1, r.height() - 16, -1, 0), Qt::AlignCenter, UI::I18n::text(QString("#%1").arg(index + 1)));
     };
-    for (int i = 0; i < l.visibleSources() && page + i < int(paths.size()); ++i)
+    p.save();
+    p.setClipRect(l.gridViewport(false).adjusted(-2, 0, 2, 0)); // cut-off thumbnails stay visible, clipped
+    for (int i = 0; i < l.drawnSources() && page + i < int(paths.size()); ++i)
     {
         thumbnail(l.sourceThumb(i), paths[page + i], page + i, page + i == n.getSelectedBatchIndex(),
                   Canvas::ImageInputLayout::SourceBase + i);
@@ -76,9 +78,10 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
     }
     const bool highlight=n.getProperty("input_area_hover","0")=="1"||n.getProperty("image_drop_hover","0")=="1";
     p.setBrush(Qt::NoBrush);p.setPen(QPen(highlight?UI::Theme::primary():UI::Theme::color(51,65,85),highlight?1.8:1.,Qt::DashLine));
-    if(int(paths.size())-page>=0&&int(paths.size())-page<l.visibleSources()){
+    if(int(paths.size())-page>=0&&int(paths.size())-page<l.drawnSources()){
         p.drawRoundedRect(l.addTile(),5,5);icon(l.addTile(),UI::IconType::Plus);
     }
+    p.restore();
     if (s.curMode == 4) {
         s.button(l.batchOption(0), "Individual", Canvas::ImageInputLayout::Individual,
                  n.isIndividualGridSettings());
@@ -118,15 +121,17 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
             s.button(l.processBatchOutput(), n.isGenerating() ? "Processing..." : "Process all",
                      Canvas::ImageInputLayout::ProcessBatchOutput, false, !n.isGenerating(),
                      UI::Theme::color(0, 142, 184));
+        p.save();
+        p.setClipRect(l.gridViewport(true).adjusted(-2, 0, 2, 0));
         for(const auto& header:l.resultHeaders) {
             const int visible=header.first-resultPage;
-            if(visible<0||visible>=l.visibleResults())continue;
+            if(visible<0||visible>=l.drawnResults())continue;
             auto rect=l.resultThumb(visible);rect.setWidth(l.gridViewport(true).width());rect.setHeight(20);
             p.setPen(UI::Theme::primary());p.setFont(makeNodeFont(7,QFont::DemiBold));
             p.drawText(rect,Qt::AlignVCenter,UI::I18n::text("Image %1").arg(header.second));
             p.setPen(UI::Theme::color(46,71,91));p.drawLine(rect.bottomLeft(),rect.bottomRight());
         }
-        for (int i = 0; i < l.visibleResults() && resultPage + i < l.resultCount; ++i) {
+        for (int i = 0; i < l.drawnResults() && resultPage + i < l.resultCount; ++i) {
             const int index=l.resultIndex(resultPage+i);
             if(index>=0 && index<int(results.size())){
                 thumbnail(l.resultImageThumb(i), results[index], index, false,
@@ -137,6 +142,7 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
                 if(checked){p.setPen(QPen(UI::Theme::color(245,252,255),1.4,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));QPainterPath tick;tick.moveTo(check.left()+2.5,check.top()+6);tick.lineTo(check.left()+5,check.top()+8.5);tick.lineTo(check.right()-2,check.top()+3);p.drawPath(tick);}
             }
         }
+        p.restore();
         if (results.empty()) {
             p.setPen(UI::Theme::color(120, 146, 169));
             p.drawText(l.gridViewport(true), Qt::AlignCenter | Qt::TextWordWrap, UI::I18n::text("Process to preview output assets"));

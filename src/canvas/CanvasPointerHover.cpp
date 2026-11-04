@@ -176,9 +176,9 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 int close=-1;
                 if(node->getKind()==Canvas::NodeKind::ImageInput){
                     const Canvas::ImageInputLayout l(*node);
-                    inside=l.sourceCount-l.sourceOffset>=0&&l.sourceCount-l.sourceOffset<l.visibleSources()&&l.addTile().contains(p);
-                    for(int i=0;i<l.visibleSources()&&l.sourceOffset+i<l.sourceCount;++i)
-                        if(l.sourceClose(i).contains(p))close=l.sourceOffset+i;
+                    inside=l.sourceCount-l.sourceOffset>=0&&l.sourceCount-l.sourceOffset<l.drawnSources()&&l.addTile().contains(p)&&l.gridViewport(false).contains(p);
+                    for(int i=0;i<l.drawnSources()&&l.sourceOffset+i<l.sourceCount;++i)
+                        if(l.sourceClose(i).contains(p)&&l.gridViewport(false).contains(p))close=l.sourceOffset+i;
                 }else{
                     const Canvas::ImageEditorLayout l(*node);
                     const int index=Canvas::EditorCanvasPaging::inputCell(*node,p);

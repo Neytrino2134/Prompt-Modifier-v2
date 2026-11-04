@@ -127,7 +127,7 @@ struct ImageInputLayout {
         const auto sourceTopOffset = mode >= 1 && mode <= 3
                                          ? settingsH + 8 + assetSetH + 8
                                          : mode == 0 ? assetSetH + 8 : 170 + 44 + assetSetH + 8;
-        minLowerSectionHeight = actionRowH + 8 + sourceTopOffset + 120;
+        minLowerSectionHeight = actionRowH + 8 + sourceTopOffset + 200; // input/output panels stay at least 200 high
         maxLowerSectionHeight = std::max(
             minLowerSectionHeight, nodeH - 16 - dropZoneY - 10 - 160);
         const auto savedLowerHeight =
@@ -283,6 +283,13 @@ struct ImageInputLayout {
     }
     int visibleSources() const { return columns() * rows(); }
     int visibleResults() const { return columns(true) * rows(true); }
+    // Rows that touch the viewport, including a last row that is cut off: those thumbnails are still drawn (clipped).
+    int drawnRows(bool result) const {
+        const auto w=(gridViewport(result).width()-(columns(result)-1)*6)/columns(result);
+        return std::max(1, int(std::ceil(gridViewport(result).height() / (result?w+28:w*76/72+6))));
+    }
+    int drawnSources() const { return columns() * drawnRows(false); }
+    int drawnResults() const { return columns(true) * drawnRows(true); }
     int maxOffset(bool result) const {
         const int cols = columns(result), count = result ? resultCount : sourceCount+1;
         return std::max(0, (count + cols - 1) / cols - rows(result)) * cols;
@@ -358,15 +365,15 @@ struct ImageInputLayout {
         for (int i = 0; i < int(sourceActionOrder.size()); ++i)
             if (sourceAction(i).contains(p))
                 return sourceActionOrder[i];
-        if(sourceCount-sourceOffset>=0&&sourceCount-sourceOffset<visibleSources()&&addTile().contains(p))return AddImages;
+        if(sourceCount-sourceOffset>=0&&sourceCount-sourceOffset<drawnSources()&&addTile().contains(p)&&gridViewport(false).contains(p))return AddImages;
         if (sourceArrow(false).contains(p))
             return PreviousImages;
         if (sourceArrow(true).contains(p))
             return NextImages;
         if (sourceCount > visibleSources() && scrollTrack(false).contains(p))
             return SourceScroll;
-        for (int i = 0; i < visibleSources() && sourceOffset + i < sourceCount; ++i)
-            if (sourceThumb(i).contains(p))
+        for (int i = 0; i < drawnSources() && sourceOffset + i < sourceCount; ++i)
+            if (sourceThumb(i).contains(p) && gridViewport(false).contains(p))
                 return SourceBase + i;
         if (mode != 0) {
             if (outputIncludeToggle().contains(p))
@@ -379,8 +386,8 @@ struct ImageInputLayout {
                 return ResultsPrevious;
             if (resultArrow(true).contains(p))
                 return ResultsNext;
-            for (int i = 0; i < visibleResults() && resultOffset + i < resultCount; ++i)
-                if (resultIndex(resultOffset+i)>=0 && resultImageThumb(i).contains(p))
+            for (int i = 0; i < drawnResults() && resultOffset + i < resultCount; ++i)
+                if (resultIndex(resultOffset+i)>=0 && resultImageThumb(i).contains(p) && gridViewport(true).contains(p))
                     return ResultBase + i;
         }
         if (assetNameInputBox().contains(p))
