@@ -81,7 +81,8 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
             if (btn == 0) { // Download / Save
                 QString error;
                 const auto savePath = Services::StoragePaths::copyFile(
-                    QString::fromStdString(imgPath), Services::StoragePaths::Category::Images, &error);
+                    QString::fromStdString(imgPath), Services::StoragePaths::Category::Images, &error,
+                    QString::fromStdString(hitNode->getTitle()));
                 emit statusMessageChanged(savePath.isEmpty() ? error : "Saved image to: " + savePath);
                 return true;
             } else if (btn == 1) { // Copy

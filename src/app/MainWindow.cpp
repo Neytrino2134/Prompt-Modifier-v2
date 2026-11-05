@@ -293,7 +293,7 @@ bool MainWindow::addCapturedImage(const QImage &image, bool insertOnCanvas) {
             ? m_testSessionDirectory->filePath("Screenshots")
             : Services::StoragePaths::directory(Services::StoragePaths::Category::Screenshots);
     const QString path =
-        folder + "/screenshot_" + QUuid::createUuid().toString(QUuid::WithoutBraces) + ".png";
+        folder + "/" + Services::StoragePaths::stampedName("Screenshot", "png");
     QSaveFile file(path);
     if (folder.isEmpty() || !QDir().mkpath(folder) || !file.open(QIODevice::WriteOnly) ||
         !image.save(&file, "PNG") || !file.commit()) {

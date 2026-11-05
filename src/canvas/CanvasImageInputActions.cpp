@@ -387,7 +387,7 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
         const auto path = QString::fromStdString(paths[i]);
         if (action == 0) {
             QString error;
-            const auto saved = Services::StoragePaths::copyFile(path, Services::StoragePaths::Category::Images, &error);
+            const auto saved = Services::StoragePaths::copyFile(path, Services::StoragePaths::Category::Images, &error, QString::fromStdString(n->getTitle()));
             emit statusMessageChanged(saved.isEmpty() ? error : "Saved image to: " + saved);
         } else if (action == 1) {
             const QImage image(path);

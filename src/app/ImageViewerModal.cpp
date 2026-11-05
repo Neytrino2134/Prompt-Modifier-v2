@@ -504,8 +504,8 @@ void ImageViewerModal::onDownloadImage() {
     if (m_sourceImage.isNull()) return;
     QString error;
     const auto outPath = QFileInfo(m_imagePath).isFile()
-        ? Services::StoragePaths::copyFile(m_imagePath, Services::StoragePaths::Category::Images, &error)
-        : Services::StoragePaths::saveImage(m_sourceImage, Services::StoragePaths::Category::Images, "image.png", &error);
+        ? Services::StoragePaths::copyFile(m_imagePath, Services::StoragePaths::Category::Images, &error, "Image")
+        : Services::StoragePaths::saveImage(m_sourceImage, Services::StoragePaths::Category::Images, "image.png", &error, "Image");
     if (outPath.isEmpty()) QMessageBox::warning(this, "Save failed", error);
 
 }

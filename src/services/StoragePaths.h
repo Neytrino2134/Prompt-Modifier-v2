@@ -1,5 +1,6 @@
 #pragma once
 #include "NotificationEvents.h"
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -64,9 +65,19 @@ inline QString uniquePath(Category category, QString name) {
         path = QDir(dir).filePath(info.completeBaseName()+QString("_%1").arg(i)+suffix);
     return path;
 }
+// "<Prefix>_yyyy-MM-dd_HH-mm-ss.<ext>": the prefix is the node the image came from, "Screenshot" for screenshots.
+inline QString stampedName(QString prefix, const QString& suffix) {
+    prefix.replace(QRegularExpression(R"([^\w\-]+)"), "_");
+    while (prefix.startsWith('_')) prefix.remove(0, 1);
+    while (prefix.endsWith('_')) prefix.chop(1);
+    if (prefix.isEmpty()) prefix = "Image";
+    return prefix + "_" + QDateTime::currentDateTime().toString("yyyy-MM-dd_HH-mm-ss") + (suffix.isEmpty() ? QString() : "." + suffix);
+}
 // Keep downloaded originals byte-for-byte; never replace a previous export.
-inline QString copyFile(const QString& sourcePath, Category category, QString* error = nullptr) {
-    const auto target = uniquePath(category, QFileInfo(sourcePath).fileName());
+// A non-empty `prefix` renames the copy to "<prefix>_<date>_<time>.<ext>" (bytes unchanged).
+inline QString copyFile(const QString& sourcePath, Category category, QString* error = nullptr, const QString& prefix = {}) {
+    const auto target = uniquePath(category, prefix.isEmpty() ? QFileInfo(sourcePath).fileName()
+                                                              : stampedName(prefix, QFileInfo(sourcePath).suffix()));
     QFile source(sourcePath); QSaveFile output(target);
     if (target.isEmpty() || !source.open(QIODevice::ReadOnly) || !output.open(QIODevice::WriteOnly)) {
         if(error)*error="Cannot open source or storage folder: "+sourcePath;
@@ -82,8 +93,8 @@ inline QString copyFile(const QString& sourcePath, Category category, QString* e
     Notifications::fileSaved(target, "Файл успешно скачан");
     return target;
 }
-inline QString saveImage(const QImage& image, Category category, const QString& name, QString* error = nullptr) {
-    const auto target = uniquePath(category, name);
+inline QString saveImage(const QImage& image, Category category, const QString& name, QString* error = nullptr, const QString& prefix = {}) {
+    const auto target = uniquePath(category, prefix.isEmpty() ? name : stampedName(prefix, "png"));
     QSaveFile output(target);
     if (target.isEmpty() || image.isNull() || !output.open(QIODevice::WriteOnly) ||
         !image.save(&output,"PNG") || !output.commit()) {

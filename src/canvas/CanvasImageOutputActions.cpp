@@ -269,7 +269,7 @@ bool CanvasWidget::handleImageOutputBodyPress(const std::shared_ptr<Canvas::Node
             }
             if (bigSave.contains(localX, localY)) {
                 QString error;
-                const auto savePath = Services::StoragePaths::copyFile(QString::fromStdString(curImg), Services::StoragePaths::Category::Images, &error);
+                const auto savePath = Services::StoragePaths::copyFile(QString::fromStdString(curImg), Services::StoragePaths::Category::Images, &error, QString::fromStdString(hitNode->getTitle()));
                 emit statusMessageChanged(savePath.isEmpty() ? error : "Saved image to: " + savePath);
                 return true;
             }

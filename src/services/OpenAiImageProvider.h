@@ -104,7 +104,7 @@ public:
             if(!file.open(QIODevice::WriteOnly) || file.write(bytes)!=bytes.size() || !file.commit()) {
                 done(false,{},"Cannot save OpenAI image: "+file.errorString());return;
             }
-            if(r.autoSave)StoragePaths::copyFile(path,StoragePaths::Category::Images);
+            if(r.autoSave)StoragePaths::copyFile(path,StoragePaths::Category::Images,nullptr,"Image");
             ImageResult result;result.paths<<path;done(true,result,{});
         });
         const QPointer<QNetworkReply> guard(reply);

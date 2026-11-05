@@ -58,7 +58,7 @@ void ComfyWorkflowModal::onSaveImageAs() {
         return;
 
     QString error;
-    if (Services::StoragePaths::copyFile(m_currentOutputPath, Services::StoragePaths::Category::Images, &error).isEmpty())
+    if (Services::StoragePaths::copyFile(m_currentOutputPath, Services::StoragePaths::Category::Images, &error, "Comfy_Workflow").isEmpty())
         QMessageBox::warning(this, "Save failed", error);
 }
 

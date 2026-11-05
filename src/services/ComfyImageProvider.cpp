@@ -37,7 +37,7 @@ void ComfyImageProvider::attach(ImageExecutionService& service,const QString& pr
             if(ok)for(const auto& path:result.paths)if(!embedPngGenerationMetadata(path,recipe)){done(false,{},"Cannot embed PNG generation metadata: "+path);return;}
             if (ok && autoSave) for (const auto& path : result.paths) {
                 QString exportError;
-                if (StoragePaths::copyFile(path, StoragePaths::Category::Images, &exportError).isEmpty())
+                if (StoragePaths::copyFile(path, StoragePaths::Category::Images, &exportError, "Image").isEmpty())
                     qWarning("Automatic image export failed: %s", qPrintable(exportError));
             }
             done(ok, result, error);

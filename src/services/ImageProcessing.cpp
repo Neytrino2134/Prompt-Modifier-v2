@@ -51,7 +51,7 @@ bool ImageProcessing::saveResult(QImage image,const ImageRequest& request,const 
     }
     if(request.autoSave) {
         QString exportError;
-        if (Services::StoragePaths::copyFile(path, Services::StoragePaths::Category::Images, &exportError).isEmpty())
+        if (Services::StoragePaths::copyFile(path, Services::StoragePaths::Category::Images, &exportError, "Image").isEmpty())
             LogService::instance().logWarning("Images", "Image saved; automatic export failed: " + exportError);
     }
     return true;

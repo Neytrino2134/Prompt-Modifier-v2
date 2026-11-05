@@ -136,7 +136,7 @@ bool CanvasWidget::imageBarPress(QMouseEvent *event) {
     }
     case 3: { // download
         QString error;
-        const auto saved = Services::StoragePaths::copyFile(path, Services::StoragePaths::Category::Images, &error);
+        const auto saved = Services::StoragePaths::copyFile(path, Services::StoragePaths::Category::Images, &error, "Image");
         emit statusMessageChanged(saved.isEmpty() ? error : "Saved image to: " + saved);
         break;
     }
