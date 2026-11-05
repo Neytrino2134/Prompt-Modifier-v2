@@ -1,5 +1,10 @@
 #include "CatalogModal.h"
 #include "DialogChrome.h"
+#ifdef _WIN32
+#include <windows.h>
+#include <windowsx.h>
+#endif
+#include <QtMath>
 #include <QStandardPaths>
 #include <QImageReader>
 #include <QDesktopServices>
@@ -76,7 +81,8 @@ void CatalogModal::setupUi() {
     // Header Search Bar
     auto* topRow = new QHBoxLayout();
     m_searchEdit = new QLineEdit(this);
-    m_searchEdit->setPlaceholderText("🔍 Search presets, prompt modifiers, character cards, workflows...");
+    m_searchEdit->setPlaceholderText("Search presets, prompt modifiers, character cards, workflows...");
+    m_searchEdit->addAction(VectorIcons::get(IconType::Search, 16, "#7d8b9d", "#7d8b9d", "#7d8b9d"), QLineEdit::LeadingPosition);
     connect(m_searchEdit, &QLineEdit::textChanged, this, &CatalogModal::onSearchTextChanged);
     topRow->addWidget(m_searchEdit);
     rootLayout->addLayout(topRow);
@@ -179,6 +185,60 @@ void CatalogModal::updateWindowShape() {
 void CatalogModal::resizeEvent(QResizeEvent* event) {
     QDialog::resizeEvent(event);
     updateWindowShape();
+}
+bool CatalogModal::nativeEvent(const QByteArray& eventType, void* message, qintptr* result) {
+#ifdef _WIN32
+    // Frameless popup: give Windows resize edges and run the sizing loop ourselves (same model as the image viewer).
+    if (eventType == "windows_generic_MSG") {
+        auto* msg = static_cast<MSG*>(message);
+        if (msg->message == WM_GETMINMAXINFO) {
+            auto* info = reinterpret_cast<MINMAXINFO*>(msg->lParam);
+            const qreal scale = devicePixelRatioF();
+            info->ptMinTrackSize.x = LONG(minimumWidth() * scale);
+            info->ptMinTrackSize.y = LONG(minimumHeight() * scale);
+            *result = 0;
+            return true;
+        }
+        if (msg->message == WM_NCHITTEST && !isMaximized()) {
+            RECT frame{};
+            GetWindowRect(msg->hwnd, &frame);
+            const qreal scale = devicePixelRatioF();
+            const QPoint local(qFloor((GET_X_LPARAM(msg->lParam) - frame.left) / scale),
+                               qFloor((GET_Y_LPARAM(msg->lParam) - frame.top) / scale));
+            const int edge = 8, corner = 18;
+            const bool nearLeft = local.x() < corner, nearRight = local.x() >= width() - corner,
+                       nearTop = local.y() < corner, nearBottom = local.y() >= height() - corner;
+            const bool left = local.x() < edge, right = local.x() >= width() - edge,
+                       top = local.y() < edge, bottom = local.y() >= height() - edge;
+            if ((top && nearLeft) || (left && nearTop)) { *result = HTTOPLEFT; return true; }
+            if ((top && nearRight) || (right && nearTop)) { *result = HTTOPRIGHT; return true; }
+            if ((bottom && nearLeft) || (left && nearBottom)) { *result = HTBOTTOMLEFT; return true; }
+            if ((bottom && nearRight) || (right && nearBottom)) { *result = HTBOTTOMRIGHT; return true; }
+            if (left) { *result = HTLEFT; return true; }
+            if (right) { *result = HTRIGHT; return true; }
+            if (top) { *result = HTTOP; return true; }
+            if (bottom) { *result = HTBOTTOM; return true; }
+        }
+        if (msg->message == WM_SETCURSOR && LOWORD(msg->lParam) >= HTLEFT && LOWORD(msg->lParam) <= HTBOTTOMRIGHT) {
+            LPCWSTR shape = IDC_SIZEWE;
+            switch (LOWORD(msg->lParam)) {
+            case HTTOP: case HTBOTTOM: shape = IDC_SIZENS; break;
+            case HTTOPLEFT: case HTBOTTOMRIGHT: shape = IDC_SIZENWSE; break;
+            case HTTOPRIGHT: case HTBOTTOMLEFT: shape = IDC_SIZENESW; break;
+            default: break;
+            }
+            SetCursor(LoadCursorW(nullptr, shape));
+            *result = TRUE;
+            return true;
+        }
+        if (msg->message == WM_NCLBUTTONDOWN && msg->wParam >= HTLEFT && msg->wParam <= HTBOTTOMRIGHT) {
+            SendMessageW(msg->hwnd, WM_SYSCOMMAND, SC_SIZE | WPARAM(msg->wParam - HTLEFT + 1), msg->lParam);
+            *result = 0;
+            return true;
+        }
+    }
+#endif
+    return QDialog::nativeEvent(eventType, message, result);
 }
 void CatalogModal::changeEvent(QEvent* event) {
     QDialog::changeEvent(event);

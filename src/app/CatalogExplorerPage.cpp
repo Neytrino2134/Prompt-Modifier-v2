@@ -56,15 +56,15 @@ private:
 }
 CatalogExplorerPage::CatalogExplorerPage(Services::PromptLibrary& library,QString title,QJsonObject defaults,QWidget* parent)
     :QWidget(parent),m_library(library),m_title(std::move(title)),m_defaults(std::move(defaults)) {
-    auto* root=new QVBoxLayout(this);root->setContentsMargins(0,0,0,0);root->setSpacing(8);
-    auto* navigation=new QHBoxLayout;navigation->setSpacing(3);
+    auto* root=new QVBoxLayout(this);root->setContentsMargins(12,12,12,12);root->setSpacing(10);
+    auto* navigation=new QHBoxLayout;navigation->setSpacing(6);
     auto nav=[&](IconType icon,QString tip,auto run){auto* b=new QPushButton(this);Design::iconButton(b,icon,28);b->setProperty("designIconOnly",true);b->setToolTip(tip);navigation->addWidget(b);connect(b,&QPushButton::clicked,this,run);return b;};
     m_back=nav(IconType::ChevronLeft,"Назад",[this]{if(m_historyIndex>0)navigate(m_history[--m_historyIndex],false);});m_back->setObjectName("catalogBack");
     m_forward=nav(IconType::ChevronRight,"Вперёд",[this]{if(m_historyIndex+1<m_history.size())navigate(m_history[++m_historyIndex],false);});
     m_up=nav(IconType::ChevronUp,"На уровень выше",[this]{for(const auto& item:m_library.items())if(item.id==m_folder){navigate(item.parent);return;}});
     nav(IconType::Folder,"Корень каталога",[this]{navigate({});});
     m_path=new QLabel(m_title,this);m_path->setWordWrap(true);m_path->setObjectName("catalogPath");navigation->addWidget(m_path,1);root->addLayout(navigation);
-    auto* tools=new QHBoxLayout;tools->setSpacing(4);int count=0;
+    auto* tools=new QHBoxLayout;tools->setSpacing(6);int count=0;
     const IconType toolIcons[]={IconType::Folder,IconType::Plus,IconType::ArchiveBox,IconType::RerouteFast,IconType::CropPen,IconType::TrashCan};
     auto action=[&](QString text,auto run){auto* b=new QPushButton(this);b->setProperty("designIconOnly",true);Design::iconButton(b,toolIcons[count++],36);b->setToolTip(text);b->setAccessibleName(text);tools->addWidget(b);connect(b,&QPushButton::clicked,this,run);return b;};
     action("Новая папка",[this]{edit(true,true);})->setObjectName("catalogNewFolder");
@@ -74,7 +74,7 @@ CatalogExplorerPage::CatalogExplorerPage(Services::PromptLibrary& library,QStrin
     m_edit=action("Редактировать",[this]{edit(false);});
     m_delete=action("Удалить",[this]{const auto ids=selection();if(ids.isEmpty())return;if(QMessageBox::question(this,"Удалить из каталога","Удалить выбранные элементы? Содержимое выбранных папок также будет удалено.")!=QMessageBox::Yes)return;for(const auto& id:ids)if(!m_library.remove(id)){report(false);break;}});
     tools->addStretch();root->addLayout(tools);
-    const auto scope=QUuid::createUuid().toString();auto* split=new QSplitter(this);
+    const auto scope=QUuid::createUuid().toString();auto* split=new QSplitter(this);split->setHandleWidth(10);split->setChildrenCollapsible(false);
     auto* tree=new ExplorerTree(scope,split);m_tree=tree;m_tree->setHeaderLabel("Папки");m_tree->setObjectName("catalogFolderTree");m_tree->setMinimumWidth(120);
     auto* list=new ExplorerTree(scope,split);m_list=list;m_list->setHeaderLabels({"Название","Тип / путь"});m_list->setObjectName("catalogContents");m_list->setSelectionMode(QAbstractItemView::ExtendedSelection);m_list->setRootIsDecorated(false);m_list->setAlternatingRowColors(true);
     split->setStretchFactor(0,1);split->setStretchFactor(1,3);root->addWidget(split,1);

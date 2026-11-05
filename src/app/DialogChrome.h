@@ -157,6 +157,8 @@ inline QWidget* createTabNavigation(QTabWidget* tabs,QWidget* parent) {
     auto* bar=new QTabBar;
     bar->setExpanding(false); bar->setUsesScrollButtons(false);
     bar->setDrawBase(false); bar->setCursor(Qt::PointingHandCursor);
+    // Tabs match the 40px arrow buttons in height and share one baseline with them.
+    bar->setStyleSheet("QTabBar::tab { padding:0 18px; min-height:38px; max-height:38px; margin:0 4px 0 0; border-radius:7px; }");
     for(int i=0;i<tabs->count();++i)bar->addTab(Design::plainLabel(tabs->tabText(i)));
     bar->setCurrentIndex(tabs->currentIndex());
     scroll->setWidget(bar);
@@ -164,9 +166,10 @@ inline QWidget* createTabNavigation(QTabWidget* tabs,QWidget* parent) {
     // this used the native tab height and clipped the styled tabs at the bottom.
     bar->ensurePolished();
     bar->resize(bar->sizeHint());
-    scroll->setFixedHeight(bar->sizeHint().height()+10);
-    navigation->setFixedHeight(qMax(40, scroll->height())+16);
-    row->addWidget(previous); row->addWidget(scroll,1); row->addWidget(next);
+    scroll->setFixedHeight(40);
+    navigation->setFixedHeight(40+16);
+    row->setSpacing(6);
+    row->addWidget(previous,0,Qt::AlignVCenter); row->addWidget(scroll,1,Qt::AlignVCenter); row->addWidget(next,0,Qt::AlignVCenter);
     tabs->tabBar()->hide();
     const auto update=[tabs,bar,scroll,previous,next](int i) {
         bar->setCurrentIndex(i);
