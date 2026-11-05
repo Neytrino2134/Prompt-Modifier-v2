@@ -157,7 +157,7 @@ inline PortValue snapshot(const Canvas::CanvasScene &scene, Canvas::EntityId id,
         if(port=="out_audio"||port=="out_video"){QStringList paths;for(const auto& p:state.mediaFiles)if(MediaFiles::audio(QString::fromStdString(p))==(port=="out_audio"))paths<<QString::fromStdString(p);return PortValue::media(paths);}
         return value(state);
     }
-    if (!paths.isEmpty() || (socket && socket->dataType == Canvas::PortDataType::Image))
+    if (!paths.isEmpty() || (socket && (socket->dataType == Canvas::PortDataType::Image || socket->dataType == Canvas::PortDataType::Svg)))
         return PortValue::images(paths);
     return PortValue(QString::fromStdString(node->getContentText()));
 }

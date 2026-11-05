@@ -107,7 +107,7 @@ void GraphExecutionEngine::resolveNodeInputs(NodeExecutionContext &context) {
                     node->setContentText(outVal.toStdString());
                     config->setContentText(outVal.toStdString());
                 }
-            } else if (conn->getDataType() == Canvas::PortDataType::Image ||
+            } else if (conn->getDataType() == Canvas::PortDataType::Image || conn->getDataType() == Canvas::PortDataType::Svg ||
                        (conn->getDataType() == Canvas::PortDataType::Any && value.isImages())) {
                 const auto allImgs = value.imagePaths();
                 if(config->getKind()==Canvas::NodeKind::ImageOutput){incomingImages<<allImgs;continue;}

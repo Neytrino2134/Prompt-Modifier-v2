@@ -44,7 +44,7 @@ void CanvasWidget::generateImageEditorForNode(const std::shared_ptr<Canvas::Node
             c->getDataType() == Canvas::PortDataType::Prompt) {
             const QString text = QString::fromStdString(source->getContentText());
             Services::ImageEditorPlan::addPromptInput(gathered, text);
-        } else if (c->getDataType() == Canvas::PortDataType::Image) {
+        } else if (c->getDataType() == Canvas::PortDataType::Image || c->getDataType() == Canvas::PortDataType::Svg) {
             Services::DataReaderPayload::State projected;
             Services::DataReaderPayload::append(projected,Services::DataReaderPayload::snapshot(m_scene,c->getFromNodeId(),c->getFromPortId()));
             QStringList paths;for(const auto& path:projected.images)paths<<QString::fromStdString(path);

@@ -16,7 +16,8 @@ enum class PortDataType {
     Any,        // Adaptive
     Model3D,    // Amber/Gold
     Video,
-    Audio
+    Audio,
+    Svg
 };
 
 enum class PortDirection {
@@ -36,6 +37,7 @@ struct NodePort {
     static DirectX::XMFLOAT4 getPortColor(PortDataType type) {
         if(type==PortDataType::Video)return {.73f,.30f,.95f,1.f};
         if(type==PortDataType::Audio)return {.20f,.48f,1.f,1.f};
+        if(type==PortDataType::Svg)return {.25f,.85f,.55f,1.f};
         const auto color=(type==PortDataType::Image || type==PortDataType::Control)?UI::Theme::secondary():UI::Theme::primary();
         if(type==PortDataType::Model3D)return {1.f,.75f,.15f,1.f};
         return {float(color.redF()),float(color.greenF()),float(color.blueF()),1.f};
@@ -48,8 +50,8 @@ struct NodePort {
         bool isTextB = (b == PortDataType::Text || b == PortDataType::Prompt || b == PortDataType::Modifier || b == PortDataType::Flow);
         if (isTextA && isTextB) return true;
 
-        bool isImageA = (a == PortDataType::Image || a == PortDataType::Control);
-        bool isImageB = (b == PortDataType::Image || b == PortDataType::Control);
+        bool isImageA = (a == PortDataType::Image || a == PortDataType::Control || a == PortDataType::Svg);
+        bool isImageB = (b == PortDataType::Image || b == PortDataType::Control || b == PortDataType::Svg);
         if (isImageA && isImageB) return true;
 
         if (a == PortDataType::Model3D && b == PortDataType::Model3D) return true;

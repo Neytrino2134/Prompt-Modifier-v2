@@ -60,7 +60,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
         if (targetNode) {
             const auto *p = targetNode->findPort(hitPortId);
             if (p) {
-                QString typeStr = p->dataType == Canvas::PortDataType::Any ? "Any data"
+                QString typeStr = p->dataType == Canvas::PortDataType::Svg ? "SVG vector" : p->dataType == Canvas::PortDataType::Any ? "Any data"
                                   : (p->dataType == Canvas::PortDataType::Image ||
                                      p->dataType == Canvas::PortDataType::Control)
                                       ? "Image"

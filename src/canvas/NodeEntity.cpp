@@ -11,12 +11,38 @@ namespace Canvas {
 void NodeEntity::setImagePathA(const std::string& path){
     if(m_imagePathA==path)return;
     m_imagePathA=path;
+    syncVisualOutputType();
     if(m_kind==NodeKind::ImageViewer){
         setProperty("viewer_ocr_text","");
         const auto metadata=Services::imageGenerationMetadata(QString::fromStdString(path));
         setProperty("image_generation_metadata",QJsonDocument(metadata).toJson(QJsonDocument::Compact).toStdString());
     }
     markDirty();
+}
+
+void NodeEntity::setOutputImagePath(const std::string& path) {
+    if(m_outputImagePath==path)return;
+    m_outputImagePath=path;
+    syncVisualOutputType();
+    markDirty();
+}
+
+void NodeEntity::syncVisualOutputType() {
+    const bool input=m_kind==NodeKind::ImageInput || m_kind==NodeKind::ImageViewer;
+    if(!input && m_kind!=NodeKind::ImageOutput && m_kind!=NodeKind::ImageEditor)return;
+    const auto path=QString::fromStdString(input?m_imagePathA:m_outputImagePath);
+    bool vector=path.endsWith(".svg",Qt::CaseInsensitive) &&
+        (m_kind!=NodeKind::ImageInput || getImageInputMode()==0);
+    if(vector && m_kind==NodeKind::ImageInput) {
+        for(const auto& file:getBatchFiles())
+            if(!QString::fromStdString(file).endsWith(".svg",Qt::CaseInsensitive)){vector=false;break;}
+    }
+    for(const auto* id : {"out_image","out_generated","out_sequence"}) {
+        if(auto* port=findPort(id);port && port->direction==PortDirection::Output) {
+            const auto type=vector?PortDataType::Svg:PortDataType::Image;
+            if(port->dataType!=type){port->dataType=type;markDirty();}
+        }
+    }
 }
 
 NodeEntity::NodeEntity(EntityId id, NodeKind kind, const std::string &title, const Rect &bounds,

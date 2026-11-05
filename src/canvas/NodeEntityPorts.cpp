@@ -38,6 +38,7 @@ void NodeEntity::addOutputPort(const std::string &portId, const std::string &nam
     port.dataType = type;
     port.direction = PortDirection::Output;
     m_outputPorts.push_back(port);
+    syncVisualOutputType();
     updatePortLayout();
 }
 
@@ -93,21 +94,21 @@ void NodeEntity::updatePortLayout() {
     if(m_kind==NodeKind::ImageViewer) {
         size_t index=0;
         for(const bool image:{true,false})for(auto& port:m_outputPorts)
-            if((port.dataType==PortDataType::Image)==image)
+            if((port.dataType==PortDataType::Image || port.dataType==PortDataType::Svg)==image)
                 port.localPos={right,m_bounds.height*float(++index)/float(m_outputPorts.size()+1)};
         return;
     }
     if(m_kind==NodeKind::ImageOutput) {
         const ImageOutputLayout layout(*this);
         const float imageY=float(layout.imageRect().center().y()),textY=float(layout.promptRect().center().y());
-        for(auto& p:m_inputPorts)p.localPos={left,p.dataType==PortDataType::Image?imageY:textY};
-        for(auto& p:m_outputPorts)p.localPos={right,p.dataType==PortDataType::Image?imageY:textY};
+        for(auto& p:m_inputPorts)p.localPos={left,(p.dataType==PortDataType::Image||p.dataType==PortDataType::Svg)?imageY:textY};
+        for(auto& p:m_outputPorts)p.localPos={right,(p.dataType==PortDataType::Image||p.dataType==PortDataType::Svg)?imageY:textY};
         return;
     }
     if(m_kind==NodeKind::Note) {
         const float center=headerHeight+(m_bounds.height-headerHeight)*.5f;
         for(auto& port:m_inputPorts)port.localPos={left,center};
-        for(auto& port:m_outputPorts)port.localPos={right,center+(port.dataType==PortDataType::Image?-18.f:18.f)};
+        for(auto& port:m_outputPorts)port.localPos={right,center+((port.dataType==PortDataType::Image||port.dataType==PortDataType::Svg)?-18.f:18.f)};
         return;
     }
     if(m_kind==NodeKind::TextInput) {
@@ -226,9 +227,9 @@ Point2D NodeEntity::getPortWorldPosition(const std::string &portId) const {
         float y=(getHeaderHeight()+m_bounds.height)*.5f;
         if(port->dataType==PortDataType::Text || port->dataType==PortDataType::Prompt || port->dataType==PortDataType::Modifier) {
             if(!fields.empty())y=float(fields[std::min(size_t(index),fields.size()-1)].bounds.center().y());
-        } else if(port->dataType==PortDataType::Image && !fields.empty())
+        } else if((port->dataType==PortDataType::Image || port->dataType==PortDataType::Svg) && !fields.empty())
             y=(getHeaderHeight()+8+float(fields.front().bounds.top())-6)*.5f;
-        if(fields.size()<=1 || port->dataType==PortDataType::Image)y+=(index-(count-1)*.5f)*18.f;
+        if(fields.size()<=1 || port->dataType==PortDataType::Image || port->dataType==PortDataType::Svg)y+=(index-(count-1)*.5f)*18.f;
         y=std::clamp(y,getHeaderHeight()+8,m_bounds.height-8);
         return {m_bounds.x+(port->direction==PortDirection::Input?NodeVisualGeometry::frameInset:m_bounds.width-NodeVisualGeometry::frameInset),m_bounds.y+y};
     }

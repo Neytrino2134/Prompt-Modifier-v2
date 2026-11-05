@@ -48,7 +48,7 @@ bool CanvasWidget::handleEditorInputPress(const std::shared_ptr<Canvas::NodeEnti
                 QStringList files = QFileDialog::getOpenFileNames(
                     this, "Select Images for Input Grid",
                     Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
-                    "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
+                    "Images (*.png *.jpg *.jpeg *.webp *.bmp *.svg)");
                 if (!files.isEmpty()) {
                     auto curImgs = Canvas::ImageInputSources::manual(*hitNode,bankB);
                     for (const auto &f : files) {
@@ -135,7 +135,7 @@ bool CanvasWidget::handleEditorInputPress(const std::shared_ptr<Canvas::NodeEnti
                 QString selFile = QFileDialog::getOpenFileName(
                     this, QString("Select Image for Slot #%1").arg(slotIdx + 1),
                     Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
-                    "Images (*.png *.jpg *.jpeg *.webp *.bmp)");
+                    "Images (*.png *.jpg *.jpeg *.webp *.bmp *.svg)");
                 if (!selFile.isEmpty()) {
                     Canvas::ImageInputSources::append(*hitNode,{selFile.toStdString()},bankB);
                     hitNode->markDirty();

@@ -43,7 +43,7 @@ void CanvasWidget::embedConnectedImages(const std::shared_ptr<Canvas::NodeEntity
     Canvas::ImageInputSources::store(*node,Canvas::ImageInputSources::key(*node,b,true),{});
     Canvas::ImageInputSources::apply(*node,b);
     const auto links=m_scene.getConnectionsForNode(node->getId());
-    for(const auto& c:links)if(c->getToNodeId()==node->getId()&&(c->getDataType()==Canvas::PortDataType::Image||c->getDataType()==Canvas::PortDataType::Any)&&
+    for(const auto& c:links)if(c->getToNodeId()==node->getId()&&(c->getDataType()==Canvas::PortDataType::Image||c->getDataType()==Canvas::PortDataType::Svg||c->getDataType()==Canvas::PortDataType::Any)&&
         (node->getKind()==Canvas::NodeKind::ImageInput||(b?c->getToPortId()=="in_image_b":c->getToPortId()!="in_image_b")))m_scene.removeConnection(c->getId());
     if(node->getKind()==Canvas::NodeKind::ImageEditor)syncEditorImages(node);
     m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();
@@ -291,7 +291,7 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
     if (c == L::AddImages || (n->getImagePathA().empty() && l.dropZone().contains(pt))) {
         const auto files = QFileDialog::getOpenFileNames(
             this, "Add images", Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
-            "Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff)");
+            "Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.svg)");
         appendImageInputFiles(n, files);
         return true;
     }

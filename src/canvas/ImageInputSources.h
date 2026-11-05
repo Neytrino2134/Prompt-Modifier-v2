@@ -32,7 +32,7 @@ inline void apply(NodeEntity& n,bool b=false){
             for(int i=0;i<int(paths.size());++i){const auto found=std::find(old.begin(),old.end(),paths[i]);n.setEditorInputChecked(i,found==old.end()?true:checked[found-old.begin()]);}
         }
     }
-    if(n.getKind()==NodeKind::ImageInput){const auto active=std::find(paths.begin(),paths.end(),n.getImagePathA());const int index=active!=paths.end()?int(active-paths.begin()):std::clamp(n.getSelectedBatchIndex(),0,std::max(0,int(paths.size())-1));if(index!=n.getSelectedBatchIndex())n.setSelectedBatchIndex(index);n.setImagePathA(paths.empty()?"":paths[index]);}
+    if(n.getKind()==NodeKind::ImageInput){const auto active=std::find(paths.begin(),paths.end(),n.getImagePathA());const int index=active!=paths.end()?int(active-paths.begin()):std::clamp(n.getSelectedBatchIndex(),0,std::max(0,int(paths.size())-1));if(index!=n.getSelectedBatchIndex())n.setSelectedBatchIndex(index);n.setImagePathA(paths.empty()?"":paths[index]);n.syncVisualOutputType();}
     else if(b)n.setImagePathB(paths.empty()?"":paths.front());else n.setImagePathA(paths.empty()?"":paths.front());
 }
 inline void setManual(NodeEntity& n,const std::vector<std::string>& paths,bool b=false){store(n,key(n,b),paths);apply(n,b);}

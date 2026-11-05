@@ -101,7 +101,7 @@ inline QString store(const QByteArray& bytes,const QString& directory) {
     QBuffer buffer;buffer.setData(bytes);buffer.open(QIODevice::ReadOnly);QImageReader reader(&buffer);
     if(!reader.canRead() || !reader.size().isValid())return {};
     auto format=reader.format().toLower();if(format=="jpeg")format="jpg";
-    if(!QList<QByteArray>{"png","jpg","webp","bmp","gif","tiff","avif","heif","heic","ico"}.contains(format))return {};
+    if(!QList<QByteArray>{"png","jpg","webp","bmp","gif","tiff","avif","heif","heic","ico","svg"}.contains(format))return {};
     if(!QDir().mkpath(directory))return {};
     const auto path=QDir(directory).filePath("web_image_"+QUuid::createUuid().toString(QUuid::WithoutBraces)+"."+QString::fromLatin1(format));
     QSaveFile file(path);if(!file.open(QIODevice::WriteOnly) || file.write(bytes)!=bytes.size() || !file.commit())return {};

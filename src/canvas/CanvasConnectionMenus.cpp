@@ -217,7 +217,7 @@ void CanvasWidget::addNodeAndConnect(Canvas::NodeKind kind, const Canvas::Point2
             targetPortId = "in_data";
         else if (kind == Canvas::NodeKind::RerouteDot)
             targetPortId = "in";
-    } else if (fromPort->dataType == Canvas::PortDataType::Image) {
+    } else if (fromPort->dataType == Canvas::PortDataType::Image || fromPort->dataType == Canvas::PortDataType::Svg) {
         if (kind == Canvas::NodeKind::ImageEditor)
             targetPortId = "in_image_a";
         else if (kind == Canvas::NodeKind::ImageInput)
@@ -327,7 +327,7 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
     // Accent color based on connection data type (matching React original app)
     QString borderColor = "#06b6d4"; // cyan-500 (Text)
     QString glowColor = "rgba(6, 182, 212, 0.35)";
-    if (fromType == Canvas::PortDataType::Image) {
+    if (fromType == Canvas::PortDataType::Image || fromType == Canvas::PortDataType::Svg) {
         borderColor = "#10b981"; // emerald-500 (Image)
         glowColor = "rgba(16, 185, 129, 0.35)";
     } else if (fromType == Canvas::PortDataType::Model3D) {
@@ -380,7 +380,7 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
             {"&8. ", "📜 Prompt Sequence Editor", "Shift+Q", Canvas::NodeKind::PromptSequenceEditor},
             {"&9. ", "• Reroute Dot", "R", Canvas::NodeKind::RerouteDot},
         };
-    } else if (fromType == Canvas::PortDataType::Image) {
+    } else if (fromType == Canvas::PortDataType::Image || fromType == Canvas::PortDataType::Svg) {
         quickOptions = {
             {"&1. ", "⚡ AI Image Editor", "Shift+I", Canvas::NodeKind::ImageEditor},
             {"&2. ", "Image Input", "I", Canvas::NodeKind::ImageInput},

@@ -31,7 +31,7 @@ QWidget* ImageEditorSettingsDialog::imageList(const QString& title,const std::ve
     connect(up,&QPushButton::clicked,this,[list]{const int row=list->currentRow();if(row>0){auto* item=list->takeItem(row);list->insertItem(row-1,item);list->setCurrentItem(item);}});
     connect(down,&QPushButton::clicked,this,[list]{const int row=list->currentRow();if(row>=0 && row+1<list->count()){auto* item=list->takeItem(row);list->insertItem(row+1,item);list->setCurrentItem(item);}});
     row->addWidget(browse);row->addWidget(remove);row->addWidget(up);row->addWidget(down);row->addStretch();layout->addLayout(row);
-    connect(browse,&QPushButton::clicked,this,[this,title,add]{for(const auto& file:QFileDialog::getOpenFileNames(this,title, Services::StoragePaths::directory(Services::StoragePaths::Category::Images),"Images (*.png *.jpg *.jpeg *.webp *.bmp)"))add(file,true);});
+    connect(browse,&QPushButton::clicked,this,[this,title,add]{for(const auto& file:QFileDialog::getOpenFileNames(this,title, Services::StoragePaths::directory(Services::StoragePaths::Category::Images),"Images (*.png *.jpg *.jpeg *.webp *.bmp *.svg)"))add(file,true);});
     connect(remove,&QPushButton::clicked,this,[list]{for(auto* item:list->selectedItems())delete item;});
     return page;
 }

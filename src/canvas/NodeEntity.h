@@ -166,12 +166,8 @@ class NodeEntity : public CanvasEntity {
     const std::string &getOutputImagePath() const {
         return m_outputImagePath;
     }
-    void setOutputImagePath(const std::string &path) {
-        if (m_outputImagePath != path) {
-            m_outputImagePath = path;
-            markDirty();
-        }
-    }
+    void setOutputImagePath(const std::string &path);
+    void syncVisualOutputType();
 
     const std::string &getAspectRatio() const {
         return m_aspectRatio;
@@ -298,6 +294,7 @@ class NodeEntity : public CanvasEntity {
     }
     void setImageInputMode(int mode) {
         setProperty("image_input_mode", std::to_string(mode));
+        syncVisualOutputType();
         markDirty();
     }
 

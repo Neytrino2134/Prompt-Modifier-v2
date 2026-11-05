@@ -112,7 +112,7 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
                     QString selFile = QFileDialog::getOpenFileName(
                         this, "Select Image",
                         Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
-                        "Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tiff)");
+                        "Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tiff *.svg)");
                     if (!selFile.isEmpty()) {
                         candNode->setImagePathA(selFile.toStdString());
                         if (candNode->getKind() == Canvas::NodeKind::ImageViewer ||

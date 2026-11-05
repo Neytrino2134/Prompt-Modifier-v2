@@ -11,6 +11,7 @@
 #include <QJsonDocument>
 #include <QStandardPaths>
 #include <QUuid>
+#include <QSvgRenderer>
 
 namespace Services {
 // Direct Images API transport. Queue admission captures original reference bytes.
@@ -24,7 +25,9 @@ public:
             error="Unsupported aspect ratio or resolution for this OpenAI model.";return false;
         }
         if(!Models::qualities(r.model).contains(r.quality))r.quality="high";
-        if(!QStringList{"png","jpeg","webp"}.contains(r.outputFormat)){error="Unsupported OpenAI output format.";return false;}
+        if(!QStringList{"png","jpeg","webp","svg"}.contains(r.outputFormat)){error="Unsupported OpenAI output format.";return false;}
+        if(r.outputFormat=="svg" && !r.model.startsWith("gpt-image-2.6")){error="SVG output requires GPT Image 2.6.";return false;}
+        if(r.outputFormat=="svg" && (!r.images.isEmpty() || !r.maskPath.isEmpty())){error="OpenAI SVG output supports text-only generation, not image edits or references.";return false;}
         if(r.images.size()>16){error="OpenAI accepts at most 16 reference images.";return false;}
         if(!r.maskPath.isEmpty()){error="This OpenAI image transport does not support selection masks.";return false;}
         for(const auto& path:r.images) {
@@ -83,6 +86,7 @@ public:
             if(data.isEmpty()){done(false,{},"OpenAI returned no image.");return;}
             auto bytes=QByteArray::fromBase64(data[0].toObject()["b64_json"].toString().toLatin1());
             if(bytes.isEmpty()){done(false,{},"OpenAI returned no image bytes.");return;}
+            if(r.outputFormat=="svg" && !QSvgRenderer(bytes).isValid()){done(false,{},"OpenAI returned invalid SVG data.");return;}
             if(!embedPngGenerationMetadata(bytes,r.recipe())){done(false,{},"Cannot embed PNG generation metadata.");return;}
             const auto directory=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/Outputs";
             if(!QDir().mkpath(directory)){done(false,{},"Cannot create image output folder.");return;}

@@ -54,7 +54,7 @@ namespace App {
 void MainWindow::onImportImages() {
     QStringList files = QFileDialog::getOpenFileNames(
         this, "Import Images", Services::StoragePaths::directory(Services::StoragePaths::Category::Images),
-        "Image Files (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tiff);;All Files (*.*)");
+        "Image Files (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tiff *.svg);;All Files (*.*)");
 
     if (!files.isEmpty()) {
         Canvas::Point2D center = m_canvasWidget->getCamera().getPosition();

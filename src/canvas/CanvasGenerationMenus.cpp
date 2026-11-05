@@ -25,6 +25,7 @@ void CanvasWidget::showModelSelectionMenu(const std::shared_ptr<Canvas::NodeEnti
     if(!Services::Models::qualities(panel.selection).contains(QString::fromStdString(node->getQuality())))node->setQuality("high");
     node->setProperty("provider", Services::Models::provider(panel.selection).toStdString());
     if(Services::Models::provider(panel.selection)=="gemini")node->setOutputFormat("png");
+    if(node->getOutputFormat()=="svg" && !panel.selection.startsWith("gpt-image-2.6"))node->setOutputFormat("png");
     if (!Services::Models::resolutions(panel.selection)
              .contains(QString::fromStdString(node->getResolution())))
         node->setResolution("1K");
@@ -157,6 +158,7 @@ void CanvasWidget::showQualityMenu(const std::shared_ptr<Canvas::NodeEntity> &no
     menu.addMenu(fmtSub);
     fmtSub->setStyleSheet(menu.styleSheet());
     QStringList fmts = {"PNG", "JPEG", "WebP"};
+    if(QString::fromStdString(node->getModel()).startsWith("gpt-image-2.6"))fmts << "SVG";
     std::string curF = node->getOutputFormat();
     if (curF.empty())
         curF = "png";
