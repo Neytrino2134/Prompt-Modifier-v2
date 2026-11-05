@@ -71,9 +71,9 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
             : (hitNode->isImageAreaHovered() ? hitNode->getHoveredImageActionBtn() : -1);
     if (imageAction >= 0) {
         int btn = imageAction;
-        // Image Viewer pill: slot 2 is "detach" (action 3), slot 3 is "clear" (action 2).
+        // Image Viewer pill: slot 2 is "detach" (action 3), slot 3 "open in Image Input" (action 4), slot 4 "clear" (action 2).
         if (hitNode->getKind() == Canvas::NodeKind::ImageViewer && btn >= 2)
-            btn = btn == 2 ? 3 : 2;
+            btn = btn == 2 ? 3 : btn == 3 ? 4 : 2;
         std::string imgPath =
             !hitNode->getOutputImagePath().empty() ? hitNode->getOutputImagePath() : hitNode->getImagePathA();
         if(hitNode->getKind()==Canvas::NodeKind::ImageEditor)imgPath=Canvas::ImageEditorLayout::resultPath(*hitNode);
@@ -98,6 +98,23 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
                 hitNode->setImageAreaHovered(false);
                 hitNode->setHoveredImageActionBtn(-1);
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                return true;
+            } else if (btn == 4) { // Replace this viewer with an Image Input node holding the same image
+                const auto bounds = hitNode->getBounds();
+                auto input = Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageInput, m_scene.generateId(), bounds.x,
+                                                              bounds.y, "Image Input");
+                if (input) {
+                    m_scene.clearSelection();
+                    input->setSelected(true);
+                    m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(
+                        &m_scene, std::vector<std::shared_ptr<Canvas::CanvasEntity>>{input}));
+                    appendImageInputFiles(input, {QString::fromStdString(imgPath)});
+                    m_commandHistory.executeCommand(std::make_unique<Commands::DeleteEntitiesCommand>(
+                        &m_scene, std::vector<std::shared_ptr<Canvas::CanvasEntity>>{hitNode}));
+                    m_imageRenderer->getNodeUiRenderer().invalidateNode(input->getId());
+                    update();
+                    emit statusMessageChanged("Opened the image in Image Input");
+                }
                 return true;
             } else if (btn == 2) { // Close / Clear
                 if(hitNode->getKind()==Canvas::NodeKind::ImageEditor)hitNode->clearEditorOutputImages();

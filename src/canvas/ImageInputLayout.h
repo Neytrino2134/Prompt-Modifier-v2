@@ -122,7 +122,7 @@ struct ImageInputLayout {
             polygonSelected = selected >= 0 && selected < int(frames.size()) && !frames[selected].polygon.empty();
         }
         tabsY = contentY;
-        modesCollapsed=node.getProperty("input_modes_collapsed","0")=="1";
+        modesCollapsed=node.getProperty("input_modes_collapsed","1")=="1"; // text-only tabs unless the user expanded the icon panel
         modesProgress=Rendering::ToggleAnimationManager::instance().progress(node.getId(),9200,!modesCollapsed);
         tabsH = 38+72*modesProgress;
         settingsH = mode == 0 ? 0 : (effectiveMode == 1 ? 42 : effectiveMode == 2 ? 114 : 108) * scale;

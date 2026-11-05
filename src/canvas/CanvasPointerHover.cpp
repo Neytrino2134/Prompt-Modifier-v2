@@ -360,7 +360,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     if (imgBox.isValid() && imgBox.contains(localX, localY)) {
                         hitImageNodeId = node->getId();
                         const bool withDetach = node->getKind() == Canvas::NodeKind::ImageViewer;
-                        const int pillButtons = withDetach ? 4 : 3;
+                        const int pillButtons = withDetach ? 5 : 3;
                         float pillW = 76.0f + (pillButtons - 3) * 23.0f;
                         float pillH = 26.0f;
                         float pillX = imgBox.right() - pillW - 6.0f;
@@ -607,7 +607,11 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
         const auto hoveredNode = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(hitImageNodeId));
         const bool viewer = hoveredNode && hoveredNode->getKind() == Canvas::NodeKind::ImageViewer;
         // Image Viewer: slot 2 detaches, slot 3 clears.
-        switch (viewer && hitImageBtn == 2 ? 3 : viewer && hitImageBtn == 3 ? 2 : hitImageBtn) {
+        switch (viewer && hitImageBtn == 2 ? 3 : viewer && hitImageBtn == 3 ? 4 : viewer && hitImageBtn == 4 ? 2 : hitImageBtn) {
+        case 4:
+            StyledTooltip::showTooltip("Open in Image Input", gp, TooltipPlacement::AboveCursor, "Click",
+                                       "Close this viewer and open the image in an Image Input node");
+            break;
         case 3:
             StyledTooltip::showTooltip("Detach Image to Canvas", gp, TooltipPlacement::AboveCursor, "Click",
                                        "Place the image on the canvas without a node");

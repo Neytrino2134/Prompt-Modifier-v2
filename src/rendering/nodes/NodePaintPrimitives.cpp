@@ -203,7 +203,7 @@ void drawHeaderIcon(QPainter& p,float cx,float cy,int iconIdx,const QColor& colo
 }
 
 void drawImageActionBar(QPainter& p, const QRectF& imgContainer, int hoveredBtn, bool withDetach) {
-    const int pillButtons = withDetach ? 4 : 3;
+    const int pillButtons = withDetach ? 5 : 3; // viewer: save, copy, detach, open in Image Input, clear
     float pillW = 76.0f + (pillButtons - 3) * 23.0f;
     float pillH = 26.0f;
     float pillX = imgContainer.right() - pillW - 6.0f;
@@ -229,6 +229,7 @@ void drawImageActionBar(QPainter& p, const QRectF& imgContainer, int hoveredBtn,
     for (int i = 0; i < pillButtons; ++i) {
         const bool clearSlot = i == pillButtons - 1;
         const bool detachSlot = withDetach && i == 2;
+        const bool inputSlot = withDetach && i == 3;
         float btnX = pillX + 4.0f + (i * 23.0f);
         QRectF btnRect(btnX, btnY, btnW, btnH);
         bool isHovered = (hoveredBtn == i);
@@ -266,6 +267,12 @@ void drawImageActionBar(QPainter& p, const QRectF& imgContainer, int hoveredBtn,
             p.drawLine(QPointF(cx - 0.5, cy + 0.5), QPointF(cx + 4.0, cy - 4.0));
             p.drawLine(QPointF(cx + 0.5, cy - 4.0), QPointF(cx + 4.0, cy - 4.0));
             p.drawLine(QPointF(cx + 4.0, cy - 4.0), QPointF(cx + 4.0, cy - 0.5));
+        } else if (inputSlot) {
+            // Open in Image Input: a tray receiving a down arrow
+            p.drawLine(QPointF(cx, cy - 4.5), QPointF(cx, cy + 1.5));
+            p.drawLine(QPointF(cx - 2.5, cy - 1.0), QPointF(cx, cy + 1.5));
+            p.drawLine(QPointF(cx + 2.5, cy - 1.0), QPointF(cx, cy + 1.5));
+            p.drawRoundedRect(QRectF(cx - 4.5, cy + 2.5, 9.0, 2.5), 1.0, 1.0);
         } else if (clearSlot) {
             // Close / Clear: cross ✕
             p.drawLine(QPointF(cx - 2.8, cy - 2.8), QPointF(cx + 2.8, cy + 2.8));
