@@ -84,8 +84,23 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                         QStringList paths;int index=-1;
                         const auto existing=[](const std::string& path){return !path.empty()&&QFile::exists(QString::fromStdString(path));};
                         if(layout.historyCapacity()>0&&layout.historyViewport().contains(point)) {
-                            return; // a single click already opens history images
-                        }
+                            const auto history=node->getEditorHistory();
+                            for(int i=0;i<layout.historyVisible();++i) {
+                                const int slot=int(history.size())-1-(layout.historyFirst()+i);
+                                if(!layout.historyCell(i).contains(point)||layout.historyCheckbox(i).contains(point))continue;
+                                bool onButton=false;for(int k=0;k<3;++k)onButton=onButton||layout.historyCellButton(i,k).contains(point);
+                                if(onButton)return;
+                                // The first click of the double click toggled the selection; undo it.
+                                auto selected=node->getEditorHistorySelected();
+                                const auto it=std::find(selected.begin(),selected.end(),history[slot]);
+                                if(it==selected.end())selected.push_back(history[slot]);else selected.erase(it);
+                                node->setEditorHistorySelection(selected);
+                                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();
+                                for(auto r=history.rbegin();r!=history.rend();++r)if(existing(*r))paths<<QString::fromStdString(*r);
+                                index=paths.indexOf(QString::fromStdString(history[slot]));break;
+                            }
+                            if(index>=0){auto* viewer=new ImageViewerModal(paths,index,this);viewer->show();viewer->raise();}
+                            return;                        }
                         for(int i=0;i<layout.galleryCapacity(true)&&index<0;++i) {
                             if(!layout.outputCard(i).contains(point))continue;
                             const int frame=Canvas::EditorCanvasPaging::index(*node,true,i);
@@ -183,5 +198,6 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
 }
 
 } // namespace UI
+
 
 

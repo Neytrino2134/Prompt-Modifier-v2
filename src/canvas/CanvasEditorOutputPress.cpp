@@ -123,13 +123,13 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
             }
         }
         for(int i=0;i<layout.historyVisible();++i)if(layout.historyCell(i).contains(local)) {
-            QStringList paths;
-            for(auto it=history.rbegin();it!=history.rend();++it)if(QFile::exists(QString::fromStdString(*it)))paths<<QString::fromStdString(*it);
-            const int index=paths.indexOf(QString::fromStdString(history[history.size()-1-(first+i)]));
-            if(index>=0){auto* viewer=new ImageViewerModal(paths,index,this);viewer->show();viewer->raise();}
-            return true;
-        }
-        return true; // clicks on the history window never fall through to the output cards
+            // A single click selects the frame; a double click opens it in the viewer.
+            const std::string path=history[history.size()-1-(first+i)];
+            auto selected=hitNode->getEditorHistorySelected();
+            const auto it=std::find(selected.begin(),selected.end(),path);
+            if(it==selected.end())selected.push_back(path);else selected.erase(it);
+            hitNode->setEditorHistorySelection(selected);finish();return true;
+        }        return true; // clicks on the history window never fall through to the output cards
     }    const float rightX = layout.rightX, rightW = layout.rightW, contentY = layout.contentY;
     // ==========================================
     // 2. RIGHT PANE INTERACTIONS
@@ -319,6 +319,7 @@ void CanvasWidget::sendHistoryToImageInput(const std::shared_ptr<Canvas::NodeEnt
 }
 
 } // namespace UI
+
 
 
 

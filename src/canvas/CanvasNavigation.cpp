@@ -57,6 +57,16 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
     float w = static_cast<float>(width());
     float h = static_cast<float>(height());
 
+    // Ctrl lifts the lock of text fields and image windows: the wheel passes through the node and zooms the canvas.
+    if (event->modifiers() & Qt::ControlModifier) {
+        if (std::abs(delta) < 1.f)
+            return;
+        m_camera.zoomAt(screenX, screenY, zoomFactor, w, h);
+        emit zoomChanged(m_camera.getZoom());
+        update();
+        event->accept();
+        return;
+    }
     // Wheel over source/result strips scrolls their references, including at list boundaries.
     // Keep high-resolution wheel/trackpad fractions outside persisted node state.
     const auto inputWorld = m_camera.screenToWorld(screenX, screenY, w, h);

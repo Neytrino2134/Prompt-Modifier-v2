@@ -70,16 +70,16 @@ struct ImageEditorLayout {
     QRectF outputViewport()const{auto a=outputArea();const float h=historyHeight();if(h>0)a.setHeight(a.height()-h-8.f);return a;}
     QRectF historyViewport()const{const float h=historyHeight();if(h<=0)return {};const auto a=outputArea();return {a.x(),a.bottom()-h,a.width(),h};}
     QRectF historyDivider()const{const auto v=historyViewport();return v.isEmpty()?QRectF():QRectF(v.x(),v.y()-8.f,v.width(),8.f);}
-    float historyEdge()const{return std::clamp(std::min(historyPreview,float(historyViewport().height())-30.f),32.f,320.f);}
+    float historyEdge()const{return std::clamp(std::min(historyPreview,float(historyViewport().height())-36.f),32.f,320.f);}
     int historyColumns()const{return std::max(1,int((historyViewport().width()-12.f+galleryGap())/(historyEdge()+galleryGap())));}
-    int historyRows()const{return std::max(1,int((historyViewport().height()-24.f-6.f+galleryGap())/(historyEdge()+galleryGap())));}
+    int historyRows()const{return std::max(1,int((historyViewport().height()-30.f-6.f+galleryGap())/(historyEdge()+galleryGap())));}
     int historyCapacity()const{return historyViewport().isEmpty()?0:historyColumns()*historyRows();}
     int historyMaxOffset()const{if(historyViewport().isEmpty())return 0;const int rowsTotal=(historyCount+historyColumns()-1)/historyColumns();return std::max(0,rowsTotal-historyRows());}
     int historyFirst()const{return std::clamp(historyOffset,0,historyMaxOffset())*historyColumns();} // index (newest first) of the first visible cell
     int historyVisible()const{return std::clamp(historyCount-historyFirst(),0,historyCapacity());}
-    QRectF historyCell(int i)const{const auto v=historyViewport();const int cols=historyColumns();const float edge=historyEdge();return {v.x()+6.f+(i%cols)*(edge+galleryGap()),v.y()+24.f+(i/cols)*(edge+galleryGap()),edge,edge};}
+    QRectF historyCell(int i)const{const auto v=historyViewport();const int cols=historyColumns();const float edge=historyEdge();return {v.x()+6.f+(i%cols)*(edge+galleryGap()),v.y()+30.f+(i/cols)*(edge+galleryGap()),edge,edge};}
     // Header toolbar: 0 all, 1 none, 2 invert, 3 download, 4 zip, 5 note, 6 image input, 7 clear, 8 minus, 9 plus.
-    QRectF historyButton(int i)const{const auto v=historyViewport();return {v.right()-6.f-(10-i)*22.f+2.f,v.y()+2.f,20.f,20.f};}
+    QRectF historyButton(int i)const{const auto v=historyViewport();return {v.right()-4.f-24.f-(9-i)*28.f,v.y()+1.f,24.f,24.f};}
     // Cell buttons, right to left: 0 close, 1 copy, 2 insert into Image Input.
     // Vertical action panel at the right edge of a cell (shown on hover): 0 close, 1 copy, 2 open in Image Input.
     float historyButtonSize(int i)const{return std::clamp((float(historyCell(i).height())-10.f-6.f)/3.f,14.f,24.f);}
@@ -193,5 +193,6 @@ struct ImageEditorLayout {
     }
 };
 }
+
 
 

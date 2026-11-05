@@ -38,6 +38,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
         p.setPen(QPen(UI::Theme::color(38,48,65),1));
         p.drawLine(QPointF(divider.left()+4,divider.center().y()),QPointF(divider.right()-4,divider.center().y()));
         p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(15,21,32));p.drawRoundedRect(view,4,4);
+        p.setBrush(UI::Theme::color(30,41,59));p.drawRoundedRect(QRectF(view.x(),view.y(),view.width(),26),4,4);
         const auto history=node.getEditorHistory();
         const auto selected=node.propertyLines("editor_history_sel");
         const QColor ice=UI::Theme::color(203,216,231);
@@ -45,14 +46,14 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
         for(int i=0;i<10;++i) {
             const auto rect=layout.historyButton(i);
             p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(node.getHoveredEditorControl()==110+i?QColor(40,57,75):QColor(27,39,55)));p.drawRoundedRect(rect,4,4);
-            state.icon(rect.adjusted(4,4,-4,-4),icons[i],ice);
+            state.icon(QRectF(rect.center()-QPointF(6,6),QSizeF(12,12)),icons[i],ice);
         }
-        p.setFont(makeNodeFont(9.f,QFont::DemiBold));p.setPen(UI::Theme::color(148,163,184));
-        p.drawText(QRectF(view.x()+8,view.y()+2,std::max(20.,layout.historyButton(0).left()-view.x()-12),20),Qt::AlignVCenter|Qt::AlignLeft,
+        p.setFont(makeNodeFont(8.5f,QFont::Bold));p.setPen(ice);
+        p.drawText(QRectF(view.x()+8,view.y(),std::max(20.,layout.historyButton(0).left()-view.x()-12),26),Qt::AlignVCenter|Qt::AlignLeft,
                    UI::I18n::text(QString::fromUtf8("История генерации"))+(history.empty()?QString():QString(" · %1/%2").arg(selected.size()).arg(history.size())));
         if(history.empty()) {
             p.setFont(makeNodeFont(8.f));p.setPen(UI::Theme::color(71,85,105));
-            p.drawText(QRectF(view.x()+8,view.y()+24,view.width()-16,view.height()-28),Qt::AlignCenter|Qt::TextWordWrap,
+            p.drawText(QRectF(view.x()+8,view.y()+30,view.width()-16,view.height()-34),Qt::AlignCenter|Qt::TextWordWrap,
                        UI::I18n::text(QString::fromUtf8("Здесь сохраняются все изображения, сгенерированные в этой ноде")));
         }
         const int first=layout.historyFirst();
@@ -214,6 +215,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
         drawImageActionBar(p,layout.outputCard(0),node.getHoveredImageActionBtn());
 }
 } // namespace Rendering::Nodes
+
 
 
 
