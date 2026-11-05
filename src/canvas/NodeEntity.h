@@ -83,7 +83,7 @@ class NodeEntity : public CanvasEntity {
     // A plain canvas node gets the dock-to-left/right-half pair.
     int headerHostControls() const {
         const int count = m_inWindow ? 3 : m_dockSlot != DockSlot::None ? 6 : m_kind == NodeKind::RerouteDot ? 0 : 3;
-        return count | (getProperty("header_tools_hidden") == "1" ? 0x100 : 0);
+        return count | (getProperty("header_tools_hidden", "1") == "1" ? 0x100 : 0); // tools are collapsed unless the user expanded them
     }
     // Command behind host button `index`: window 0..2, dock panel NodeHeaderLayout::dockOrder, canvas 2/3 (halves).
     int hostCommand(int index) const {
