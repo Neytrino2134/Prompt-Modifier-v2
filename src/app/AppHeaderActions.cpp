@@ -63,6 +63,9 @@ void AppHeader::mouseDoubleClickEvent(QMouseEvent *event) {
 }
 
 bool AppHeader::eventFilter(QObject *watched, QEvent *event) {
+    if (watched == m_autoSaveLabel && m_autoSaveLabel && event->type() == QEvent::Resize)
+        if (auto *overlay = m_autoSaveLabel->findChild<QWidget *>("realtimeShimmer"))
+            overlay->setGeometry(m_autoSaveLabel->rect());
     auto* menuBar=qobject_cast<QMenuBar*>(watched);
     if(menuBar && (event->type()==QEvent::MouseButtonPress || event->type()==QEvent::MouseButtonDblClick)) {
         auto* mouse=static_cast<QMouseEvent*>(event);

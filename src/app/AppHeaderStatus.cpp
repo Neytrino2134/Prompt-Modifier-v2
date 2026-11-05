@@ -4,7 +4,9 @@
 #include "VectorIcons.h"
 #include "Localization.h"
 #include "Application.h"
-#include <cmath>
+#include <QPainter>
+#include <QPainterPath>
+#include <QLinearGradient>
 #include <QMenu>
 #include <QSettings>
 #include <QAction>
@@ -45,23 +47,58 @@ void AppHeader::setRealtimeSave(bool on) {
         return;
     m_realtimeSave = on;
     if (!m_realtimePulse) {
+        // Overlay over the pill: a floppy-disk icon on the left and, now and then, a white glint sweeping across.
+        class Overlay final : public QWidget {
+        public:
+            using QWidget::QWidget;
+            double progress = -1;
+        protected:
+            void paintEvent(QPaintEvent *) override {
+                QPainter p(this);
+                p.setRenderHint(QPainter::Antialiasing);
+                p.drawPixmap(10, (height() - 16) / 2, VectorIcons::getPixmap(IconType::Save, 16, "#00dbc4"));
+                if (progress < 0 || progress > 1)
+                    return;
+                QPainterPath clip;
+                clip.addRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
+                p.setClipPath(clip);
+                const double band = 46, x = -band + progress * (width() + band * 2);
+                QLinearGradient glint(x, 0, x + band, height() * 0.6);
+                glint.setColorAt(0, QColor(255, 255, 255, 0));
+                glint.setColorAt(0.5, QColor(255, 255, 255, 120));
+                glint.setColorAt(1, QColor(255, 255, 255, 0));
+                p.fillRect(rect(), glint);
+            }
+        };
+        auto *overlay = new Overlay(m_autoSaveLabel);
+        overlay->setObjectName("realtimeShimmer");
+        overlay->setAttribute(Qt::WA_TransparentForMouseEvents);
+        overlay->setGeometry(m_autoSaveLabel->rect());
+        overlay->hide();
+        m_autoSaveLabel->installEventFilter(this);
         m_realtimePulse = new QTimer(this);
-        m_realtimePulse->setInterval(90);
-        connect(m_realtimePulse, &QTimer::timeout, this, [this] {
-            // Smooth breathing of the dot (period ~1.6 s); only runs while realtime autosave is on.
-            m_pulseStep = (m_pulseStep + 1) % 18;
-            const double level = 0.5 + 0.5 * std::sin(m_pulseStep * 2 * 3.14159265 / 18);
-            const int alpha = int(70 + 185 * level);
-            m_autoSaveLabel->setText(QString("<span style=\"color:rgba(0,219,196,%1);\">●</span>&nbsp;Realtime").arg(alpha));
+        m_realtimePulse->setInterval(33);
+        connect(m_realtimePulse, &QTimer::timeout, this, [this, overlay] {
+            // One sweep (~0.9 s) every ~7 s; the timer only repaints while a sweep is running.
+            m_pulseStep = (m_pulseStep + 1) % 210;
+            const bool sweeping = m_pulseStep < 27;
+            if (sweeping || overlay->progress >= 0) {
+                overlay->progress = sweeping ? m_pulseStep / 26.0 : -1;
+                overlay->update();
+            }
         });
     }
+    auto *overlay = m_autoSaveLabel->findChild<QWidget *>("realtimeShimmer");
     if (on) {
-        m_autoSaveLabel->setTextFormat(Qt::RichText);
+        m_autoSaveLabel->setText(QString::fromUtf8("     Realtime"));
         m_autoSaveLabel->setToolTip(I18n::text("Realtime autosave: the project is saved after every change"));
+        overlay->setGeometry(m_autoSaveLabel->rect());
+        overlay->show();
+        overlay->raise();
         m_realtimePulse->start();
     } else {
         m_realtimePulse->stop();
-        m_autoSaveLabel->setTextFormat(Qt::PlainText);
+        overlay->hide();
         updateSavedLabel();
     }
 }
