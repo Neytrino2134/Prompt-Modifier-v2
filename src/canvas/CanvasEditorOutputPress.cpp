@@ -1,4 +1,4 @@
-#include "ImageEditorLayout.h"
+﻿#include "ImageEditorLayout.h"
 #include <QLineEdit>
 #include <QIntValidator>
 #include "CanvasWidgetSupport.h"
@@ -41,13 +41,89 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
                                            const Canvas::Point2D &worldPos) {
     const Canvas::ImageEditorLayout layout(*hitNode);
     for(int i=0;i<2;++i)if(layout.previewSizeButton(true,i).contains(QPointF(localX,localY))) {
-        if(!hitNode->isSequenceMode())hitNode->setProperty(Canvas::GalleryPreviewSize::key(true),std::to_string(std::min(112,Canvas::GalleryPreviewSize::get(*hitNode,true,112))));
-        Canvas::GalleryPreviewSize::change(*hitNode,true,112,i?1:-1);
-        if(!hitNode->isSequenceMode())hitNode->setProperty(Canvas::GalleryPreviewSize::key(true),std::to_string(std::min(112,Canvas::GalleryPreviewSize::get(*hitNode,true,112))));
+        if(!hitNode->isSequenceMode())hitNode->setProperty(Canvas::GalleryPreviewSize::key(true),std::to_string(std::min(128,Canvas::GalleryPreviewSize::get(*hitNode,true,128))));
+        Canvas::GalleryPreviewSize::change(*hitNode,true,128,i?1:-1);
+        if(!hitNode->isSequenceMode())hitNode->setProperty(Canvas::GalleryPreviewSize::key(true),std::to_string(std::min(128,Canvas::GalleryPreviewSize::get(*hitNode,true,128))));
         hitNode->setProperty("editor_output_page","0");
         m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();return true;
     }
-    const float rightX = layout.rightX, rightW = layout.rightW, contentY = layout.contentY;
+    if(hitNode->isSequenceMode() && layout.historyCapacity()>0 && layout.historyViewport().contains(QPointF(localX,localY))) {
+        const QPointF local(localX,localY);
+        const auto history=hitNode->getEditorHistory();
+        const auto finish=[&] {
+            hitNode->markDirty();m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();
+        };
+        const auto toFrames=[&](const std::vector<std::string>& paths) {
+            QVector<Services::ExportFrame> frames;int n=1;
+            for(const auto& path:paths)if(QFile::exists(QString::fromStdString(path)))frames.push_back({n++,QString::fromStdString(path),{}});
+            return frames;
+        };
+        for(int b=0;b<10;++b) {
+            if(!layout.historyButton(b).contains(local))continue;
+            const auto selected=hitNode->getEditorHistorySelected();
+            switch(b) {
+            case 0:hitNode->setEditorHistorySelection(history);break;
+            case 1:hitNode->setEditorHistorySelection({});break;
+            case 2:{std::vector<std::string> inverted;for(const auto& path:history)if(!hitNode->isEditorHistoryChecked(path))inverted.push_back(path);hitNode->setEditorHistorySelection(inverted);break;}
+            case 3:case 4:{
+                const auto frames=toFrames(selected);
+                if(frames.isEmpty()){emit statusMessageChanged("Нет выделенных изображений в истории");break;}
+                if(b==3) {
+                    const auto directory=Services::StoragePaths::directory(Services::StoragePaths::Category::Images);
+                    if(directory.isEmpty())break;
+                    const auto result=Services::exportFramesFolder(frames,directory);
+                    emit statusMessageChanged(result.error.isEmpty()?QString("Exported %1 images to %2").arg(result.count).arg(directory):result.error);
+                } else {
+                    const auto destination=Services::StoragePaths::uniquePath(Services::StoragePaths::Category::Zip,QString("history_%1.zip").arg(hitNode->getId()));
+                    if(destination.isEmpty())break;
+                    const auto result=Services::exportFramesZip(frames,destination,"history");
+                    emit statusMessageChanged(result.error.isEmpty()?QString("Exported %1 images to ZIP: %2").arg(result.count).arg(destination):result.error);
+                }
+                break;
+            }
+            case 5:{
+                if(selected.empty()){emit statusMessageChanged("Нет выделенных изображений в истории");break;}
+                const Canvas::EntityId noteId=m_scene.generateId();const auto nb=hitNode->getBounds();
+                auto note=Canvas::NodeFactory::createNoteNode(noteId,nb.x+nb.width+40.f,nb.y);
+                Core::Text::NoteNodeState state;
+                state.text=QString("References from %1 (History)").arg(QString::fromStdString(hitNode->getTitle())).toStdString();
+                state.activeTab="reference";int index=1;
+                for(const auto& path:selected) {
+                    if(!QFile::exists(QString::fromStdString(path)))continue;
+                    Core::Text::NoteReferenceItem item;item.id=QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
+                    item.image=path;item.caption=QString("History #%1").arg(index++).toStdString();state.references.push_back(item);
+                }
+                state.saveToNode(*note);m_scene.addEntity(note);m_scene.clearSelection();note->setSelected(true);
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(noteId);
+                emit statusMessageChanged(QString("Created Note node with %1 history references").arg(state.references.size()));
+                break;
+            }
+            case 6:sendHistoryToImageInput(hitNode,selected);break;
+            case 7:hitNode->removeEditorHistory(history);hitNode->setProperty("editor_history_scroll","0");break;
+            case 8:case 9:Canvas::GalleryPreviewSize::changeKey(*hitNode,Canvas::GalleryPreviewSize::historyKey(),128,b==9?1:-1);hitNode->setProperty("editor_history_scroll","0");break;
+            }
+            finish();return true;
+        }
+        const int first=layout.historyFirst();
+        for(int i=0;i<layout.historyVisible();++i) {
+            const std::string path=history[history.size()-1-(first+i)];
+            if(layout.historyCheckbox(i).adjusted(-2,-2,2,2).contains(local)) {
+                auto selected=hitNode->getEditorHistorySelected();
+                const auto it=std::find(selected.begin(),selected.end(),path);
+                if(it==selected.end())selected.push_back(path);else selected.erase(it);
+                hitNode->setEditorHistorySelection(selected);finish();return true;
+            }
+            for(int k=0;k<3;++k)if(layout.historyCellButton(i,k).contains(local)) {
+                if(k==0)hitNode->removeEditorHistory({path});
+                else if(k==1) {
+                    QImage image(QString::fromStdString(path));
+                    if(!image.isNull()){QApplication::clipboard()->setImage(image);emit statusMessageChanged("Image copied to clipboard");}
+                } else sendHistoryToImageInput(hitNode,{path});
+                finish();return true;
+            }
+        }
+        return true; // clicks on the history window never fall through to the output cards
+    }    const float rightX = layout.rightX, rightW = layout.rightW, contentY = layout.contentY;
     // ==========================================
     // 2. RIGHT PANE INTERACTIONS
     // ==========================================
@@ -166,7 +242,7 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
 
         // (D) Output Cards Grid (6x2)
         float outGridY = float(layout.outputCard(0).y());
-        float outGridH = botCtrlY - outGridY - 6.0f;
+        float outGridH = float(layout.outputViewport().bottom()) - outGridY - 6.0f;
         int outCols = layout.galleryColumns(true);
         int outRows = layout.galleryRows(true);
         float outGap = layout.galleryGap();
@@ -221,4 +297,19 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
     return false;
 }
 
+void CanvasWidget::sendHistoryToImageInput(const std::shared_ptr<Canvas::NodeEntity> &node,const std::vector<std::string> &paths) {
+    QStringList files;
+    for(const auto& path:paths)if(QFile::exists(QString::fromStdString(path)))files<<QString::fromStdString(path);
+    if(files.isEmpty()){emit statusMessageChanged("Нет изображений для отправки в Image Input");return;}
+    const auto bounds=node->getBounds();
+    auto input=Canvas::NodeFactory::createNode(Canvas::NodeKind::ImageInput,m_scene.generateId(),bounds.x+bounds.width+40.f,bounds.y,"Image Input");
+    if(!input)return;
+    m_scene.clearSelection();input->setSelected(true);
+    m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene,std::vector<std::shared_ptr<Canvas::CanvasEntity>>{input}));
+    appendImageInputFiles(input,files);
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(input->getId());update();
+    emit statusMessageChanged(QString("Sent %1 image(s) to a new Image Input").arg(files.size()));
+}
+
 } // namespace UI
+

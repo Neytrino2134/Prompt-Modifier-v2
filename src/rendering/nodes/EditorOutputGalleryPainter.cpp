@@ -1,4 +1,4 @@
-#include "app/Localization.h"
+﻿#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "ImageEditorPaintSupport.h"
 #include <QDateTime>
@@ -39,27 +39,50 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
         p.drawLine(QPointF(divider.left()+4,divider.center().y()),QPointF(divider.right()-4,divider.center().y()));
         p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(15,21,32));p.drawRoundedRect(view,4,4);
         const auto history=node.getEditorHistory();
+        const auto selected=node.propertyLines("editor_history_sel");
+        const QColor ice=UI::Theme::color(203,216,231);
+        const UI::IconType icons[]={UI::IconType::Grid2x2,UI::IconType::WinClose,UI::IconType::ResetCanvasLoop,UI::IconType::Save,UI::IconType::ArchiveBox,UI::IconType::Document,UI::IconType::Image,UI::IconType::ClearCacheBroom,UI::IconType::Minus,UI::IconType::Plus};
+        for(int i=0;i<10;++i) {
+            const auto rect=layout.historyButton(i);
+            p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(node.getHoveredEditorControl()==110+i?QColor(40,57,75):QColor(27,39,55)));p.drawRoundedRect(rect,4,4);
+            state.icon(rect.adjusted(4,4,-4,-4),icons[i],ice);
+        }
         p.setFont(makeNodeFont(9.f,QFont::DemiBold));p.setPen(UI::Theme::color(148,163,184));
-        p.drawText(QRectF(view.x()+8,view.y()+2,view.width()-16,20),Qt::AlignVCenter|Qt::AlignLeft,
-                   UI::I18n::text(QString::fromUtf8("История генерации"))+(history.empty()?QString():QString(" · %1").arg(history.size())));
+        p.drawText(QRectF(view.x()+8,view.y()+2,std::max(20.,layout.historyButton(0).left()-view.x()-12),20),Qt::AlignVCenter|Qt::AlignLeft,
+                   UI::I18n::text(QString::fromUtf8("История генерации"))+(history.empty()?QString():QString(" · %1/%2").arg(selected.size()).arg(history.size())));
         if(history.empty()) {
             p.setFont(makeNodeFont(8.f));p.setPen(UI::Theme::color(71,85,105));
-            p.drawText(QRectF(view.x()+8,view.y()+22,view.width()-16,view.height()-26),Qt::AlignCenter|Qt::TextWordWrap,
+            p.drawText(QRectF(view.x()+8,view.y()+24,view.width()-16,view.height()-28),Qt::AlignCenter|Qt::TextWordWrap,
                        UI::I18n::text(QString::fromUtf8("Здесь сохраняются все изображения, сгенерированные в этой ноде")));
         }
-        for(int i=0;i<layout.historyCapacity()&&i<int(history.size());++i) {
-            const auto &path=history[history.size()-1-i]; // newest first
+        const int first=layout.historyFirst();
+        for(int i=0;i<layout.historyVisible();++i) {
+            const auto &path=history[history.size()-1-(first+i)]; // newest first
             const QRectF cell=layout.historyCell(i);
-            p.setPen(QPen(UI::Theme::color(51,65,85),1));p.setBrush(UI::Theme::color(9,14,22));p.drawRoundedRect(cell,4,4);
-            const QImage img=QFile::exists(QString::fromStdString(path))?Services::PreviewImageCache::instance().getAsync(QString::fromStdString(path),128):QImage();
-            if(img.isNull())continue;
-            p.save();QPainterPath clip;clip.addRoundedRect(cell.adjusted(1,1,-1,-1),3,3);p.setClipPath(clip);
-            const QSizeF scaled=QSizeF(img.size()).scaled(cell.size(),Qt::KeepAspectRatio);
-            p.drawImage(QRectF(cell.x()+(cell.width()-scaled.width())/2,cell.y()+(cell.height()-scaled.height())/2,scaled.width(),scaled.height()),img);
-            p.restore();
+            const bool checked=std::find(selected.begin(),selected.end(),path)!=selected.end();
+            p.setPen(QPen(checked?UI::Theme::color(56,189,248):UI::Theme::color(51,65,85),checked?1.5:1.0));p.setBrush(UI::Theme::color(9,14,22));p.drawRoundedRect(cell,4,4);
+            const QImage img=QFile::exists(QString::fromStdString(path))?Services::PreviewImageCache::instance().getAsync(QString::fromStdString(path),std::max(128,int(cell.width()))):QImage();
+            if(!img.isNull()) {
+                p.save();QPainterPath clip;clip.addRoundedRect(cell.adjusted(1,1,-1,-1),3,3);p.setClipPath(clip);
+                const QSizeF scaled=QSizeF(img.size()).scaled(cell.size(),Qt::KeepAspectRatio);
+                p.drawImage(QRectF(cell.x()+(cell.width()-scaled.width())/2,cell.y()+(cell.height()-scaled.height())/2,scaled.width(),scaled.height()),img);
+                p.restore();
+            }
+            const auto box=layout.historyCheckbox(i);
+            p.setPen(QPen(UI::Theme::color(71,85,105),1.0));p.setBrush(checked?UI::Theme::color(2,132,199):UI::Theme::color(15,23,42,200));p.drawRoundedRect(box,2.5,2.5);
+            if(checked) {
+                p.setPen(QPen(Qt::white,1.4,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+                p.drawLine(QPointF(box.left()+2.5,box.top()+6.5),QPointF(box.left()+5.5,box.top()+9.5));
+                p.drawLine(QPointF(box.left()+5.5,box.top()+9.5),QPointF(box.left()+10.5,box.top()+3.5));
+            }
+            const UI::IconType cellIcons[]={UI::IconType::WinClose,UI::IconType::Copy,UI::IconType::Image};
+            for(int k=0;k<3;++k) {
+                const auto rect=layout.historyCellButton(i,k);
+                p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(node.getHoveredEditorControl()==3000+i*4+k?QColor(40,57,75,235):QColor(15,23,42,200)));p.drawRoundedRect(rect,3,3);
+                state.icon(rect.adjusted(3,3,-3,-3),cellIcons[k],ice);
+            }
         }
-    }
-    if(node.isSequenceMode() && totalFrames==0) {
+    }    if(node.isSequenceMode() && totalFrames==0) {
         placeholder(layout.outputViewport(),true);return;
     }
     // 4. Output Cards Grid (Between Toolbar and Bottom Controls)
@@ -186,3 +209,4 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
         drawImageActionBar(p,layout.outputCard(0),node.getHoveredImageActionBtn());
 }
 } // namespace Rendering::Nodes
+

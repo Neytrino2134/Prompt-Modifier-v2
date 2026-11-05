@@ -74,6 +74,12 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
     }
     if(inputNode&&inputNode->getKind()==Canvas::NodeKind::ImageEditor&&!inputNode->isCollapsed()&&!Canvas::NodePresentation::simple()) {
         const Canvas::ImageEditorLayout layout(*inputNode);const QPointF local(inputWorld.x-inputNode->getBounds().x,inputWorld.y-inputNode->getBounds().y);
+        if(layout.historyCapacity()>0&&layout.historyViewport().contains(local)) {
+            const int rows=delta>0?-1:1;
+            const int offset=std::clamp(std::atoi(inputNode->getProperty("editor_history_scroll","0").c_str())+rows,0,layout.historyMaxOffset());
+            inputNode->setProperty("editor_history_scroll",std::to_string(offset));inputNode->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(inputNode->getId());update();event->accept();return;
+        }
         const bool output=layout.outputViewport().contains(local);
         if(output||layout.inputViewport().contains(local)) {
             const auto context=m_documentId+":"+QString::number(inputNode->getId())+(output?":editor-output":":editor-input");

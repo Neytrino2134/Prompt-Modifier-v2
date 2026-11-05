@@ -642,9 +642,9 @@ class NodeEntity : public CanvasEntity {
         markDirty();
     }
     // Generation history of this node: every output ever produced here, oldest first, kept until the node closes.
-    std::vector<std::string> getEditorHistory() const {
+    std::vector<std::string> propertyLines(const char *key) const {
         std::vector<std::string> result;
-        const std::string all = getProperty("editor_history", "");
+        const std::string all = getProperty(key, "");
         size_t start = 0;
         while (start <= all.size()) {
             size_t end = all.find('\n', start);
@@ -654,18 +654,52 @@ class NodeEntity : public CanvasEntity {
         }
         return result;
     }
+    void storePropertyLines(const char *key, const std::vector<std::string> &lines) {
+        std::string joined;
+        for (const auto &item : lines) joined += item + "\n";
+        setProperty(key, joined);
+    }
+    std::vector<std::string> getEditorHistory() const { return propertyLines("editor_history"); }
     void recordEditorHistory(const std::vector<std::string> &imgs) {
         auto history = getEditorHistory();
+        const auto removed = propertyLines("editor_history_removed");
         bool changed = false;
         for (const auto &img : imgs) {
-            if (img.empty() || std::find(history.begin(), history.end(), img) != history.end()) continue;
+            if (img.empty() || std::find(history.begin(), history.end(), img) != history.end() ||
+                std::find(removed.begin(), removed.end(), img) != removed.end()) continue;
             history.push_back(img);
             changed = true;
         }
-        if (!changed) return;
-        std::string joined;
-        for (const auto &item : history) joined += item + "\n";
-        setProperty("editor_history", joined);
+        if (changed) storePropertyLines("editor_history", history);
+    }
+    void removeEditorHistory(const std::vector<std::string> &paths) {
+        auto history = getEditorHistory();
+        auto removed = propertyLines("editor_history_removed");
+        auto selected = propertyLines("editor_history_sel");
+        for (const auto &path : paths) {
+            history.erase(std::remove(history.begin(), history.end(), path), history.end());
+            selected.erase(std::remove(selected.begin(), selected.end(), path), selected.end());
+            if (std::find(removed.begin(), removed.end(), path) == removed.end()) removed.push_back(path);
+        }
+        storePropertyLines("editor_history", history);
+        storePropertyLines("editor_history_sel", selected);
+        storePropertyLines("editor_history_removed", removed);
+        markDirty();
+    }
+    bool isEditorHistoryChecked(const std::string &path) const {
+        const auto selected = propertyLines("editor_history_sel");
+        return std::find(selected.begin(), selected.end(), path) != selected.end();
+    }
+    void setEditorHistorySelection(const std::vector<std::string> &paths) {
+        storePropertyLines("editor_history_sel", paths);
+        markDirty();
+    }
+    std::vector<std::string> getEditorHistorySelected() const {
+        const auto selected = propertyLines("editor_history_sel");
+        std::vector<std::string> result;
+        for (const auto &path : getEditorHistory())
+            if (std::find(selected.begin(), selected.end(), path) != selected.end()) result.push_back(path);
+        return result;
     }
     void setEditorOutputImages(const std::vector<std::string> &imgs) {
         m_editorOutputImages = imgs;

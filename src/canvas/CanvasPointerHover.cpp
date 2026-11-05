@@ -519,6 +519,8 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     const bool ru=UI::I18n::Controller::instance().language()=="RU";
                     caption=ru?QString::fromUtf8(control%2?"Увеличить миниатюры":"Уменьшить миниатюры"):QString(control%2?"Increase thumbnail size":"Decrease thumbnail size");
                 }
+                else if(control>=110&&control<=119){const char* labels[]={"Выделить все","Снять выделение","Инвертировать выделение","Скачать выделенные","Скачать выделенные архивом","Отправить выделенные в заметку","Отправить выделенные в Image Input","Очистить историю","Уменьшить эскизы","Увеличить эскизы"};caption=QString::fromUtf8(labels[control-110]);}
+                else if(control>=3000){const char* labels[]={"Удалить из истории","Копировать","Вложить в Image Input",""};caption=QString::fromUtf8(labels[(control-3000)%4]);}
                 else if(control>=1000)caption=control<2000?"Input image: select or drag":"Output frame: select or drag";
                 if(control==32||control==33) {
                     const bool ru=UI::I18n::Controller::instance().language()=="RU";

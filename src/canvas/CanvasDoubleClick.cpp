@@ -79,6 +79,39 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                     handleNoteMousePress(node,localX,localY);
                     return;
                 } else if (node->getKind() == Canvas::NodeKind::ImageEditor) {
+                    {   // Double click on any image tile (input, output, history) opens it in the viewer.
+                        const Canvas::ImageEditorLayout layout(*node);const QPointF point(localX,localY);
+                        QStringList paths;int index=-1;
+                        const auto existing=[](const std::string& path){return !path.empty()&&QFile::exists(QString::fromStdString(path));};
+                        if(node->isSequenceMode()&&layout.historyCapacity()>0&&layout.historyViewport().contains(point)) {
+                            const auto history=node->getEditorHistory();
+                            for(int i=0;i<layout.historyVisible();++i) {
+                                const int slot=int(history.size())-1-(layout.historyFirst()+i);
+                                if(!layout.historyCell(i).contains(point)||layout.historyCellButton(i,0).united(layout.historyCellButton(i,2)).contains(point)||layout.historyCheckbox(i).contains(point))continue;
+                                for(auto it=history.rbegin();it!=history.rend();++it)if(existing(*it))paths<<QString::fromStdString(*it);
+                                index=paths.indexOf(QString::fromStdString(history[slot]));break;
+                            }
+                            if(index>=0){auto* viewer=new ImageViewerModal(paths,index,this);viewer->show();viewer->raise();return;}
+                            return;
+                        }
+                        for(int i=0;i<layout.galleryCapacity(true)&&index<0;++i) {
+                            if(!layout.outputCard(i).contains(point))continue;
+                            const int frame=Canvas::EditorCanvasPaging::index(*node,true,i);
+                            const auto &outs=node->getEditorOutputImages();
+                            std::string path=frame>=0&&frame<int(outs.size())?outs[frame]:"";
+                            if(path.empty()&&frame==0)path=node->getOutputImagePath();
+                            if(existing(path)){paths<<QString::fromStdString(path);index=0;}
+                        }
+                        if(index<0) {
+                            const int cell=Canvas::EditorCanvasPaging::inputCell(*node,point);
+                            if(cell>=0) {
+                                const auto &inputs=Canvas::EditorCanvasPaging::inputs(*node);
+                                const std::string path=cell<int(inputs.size())?inputs[cell]:(cell==0?(Canvas::EditorCanvasPaging::sourceB(*node)?node->getImagePathB():node->getImagePathA()):"");
+                                if(existing(path)){paths<<QString::fromStdString(path);index=0;}
+                            }
+                        }
+                        if(index>=0){auto* viewer=new ImageViewerModal(paths,index,this);viewer->show();viewer->raise();return;}
+                    }
                     if (handleImageEditorBodyPress(node, localX, localY, event, worldPos))
                         return;
                     if (localX >= 402) {

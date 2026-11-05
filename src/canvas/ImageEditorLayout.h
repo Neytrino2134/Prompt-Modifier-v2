@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "NodeEntity.h"
 #include "GalleryPreviewSize.h"
 #include <QRectF>
@@ -16,14 +16,14 @@ struct ImageEditorLayout {
     float lowerExtra=0,minLowerExtra=-52,maxLowerExtra=0; // the divider grows / shrinks the prompt block
     bool sourceBankB=false;
     bool sequenceEnabled=false, openai=false;
-    float inputPreviewSize,outputPreviewSize;
+    float inputPreviewSize,outputPreviewSize,historyPreview=128;int historyCount=0,historyOffset=0;
     inline static const QStringList quickRatios={"1:1","16:9","9:16","4:3"};
     inline static const QStringList quickResolutions={"512px","1K","2K","4K"};
     explicit ImageEditorLayout(const NodeEntity& node) {
-        inputPreviewSize=GalleryPreviewSize::get(node,false,96);
-        outputPreviewSize=GalleryPreviewSize::get(node,true,112);
+        inputPreviewSize=GalleryPreviewSize::get(node,false,128);
+        outputPreviewSize=GalleryPreviewSize::get(node,true,128);
         sourceBankB=node.getProperty("editor_source_bank","A")=="B";
-        sequenceEnabled=node.isSequenceMode();
+        sequenceEnabled=node.isSequenceMode();historyPreview=float(GalleryPreviewSize::getKey(node,GalleryPreviewSize::historyKey(),128));historyOffset=std::atoi(node.getProperty("editor_history_scroll","0").c_str());{const auto& h=node.getProperty("editor_history","");historyCount=int(std::count(h.begin(),h.end(),'\n'));}
         openai=node.getProperty("provider","gemini")=="openai";
         leftW=std::clamp(node.getBounds().width*.36f,300.f,560.f);rightX=leftX+leftW+16;rightW=node.getBounds().width-rightX-24;
         contentY=node.getHeaderHeight()+12;contentH=node.getBounds().height-contentY-40;
@@ -65,20 +65,27 @@ struct ImageEditorLayout {
     QRectF inputCard(int cell)const{return galleryCard(false,cell);}
     QRectF outputArea()const{const float top=contentY+(sequenceEnabled?66:32);return {rightX,top,rightW,std::max(64.f,controlsY-top-6)};}
     // Sequence mode: the output window is split by a horizontal divider; the lower part is the generation history.
-    float historyHeight()const{if(!sequenceEnabled)return 0;const auto a=outputArea();const float h=float(a.height()),room=h-64.f-8.f;if(room<56.f)return 0;return std::min(room,std::clamp(h*.3f,86.f,150.f));}
+    float historyHeight()const{if(!sequenceEnabled)return 0;const auto a=outputArea();const float h=float(a.height()),room=h-64.f-8.f;if(room<56.f)return 0;return std::min(room,std::max(110.f,h*.4f));}
     QRectF outputViewport()const{auto a=outputArea();const float h=historyHeight();if(h>0)a.setHeight(a.height()-h-8.f);return a;}
     QRectF historyViewport()const{const float h=historyHeight();if(h<=0)return {};const auto a=outputArea();return {a.x(),a.bottom()-h,a.width(),h};}
     QRectF historyDivider()const{const auto v=historyViewport();return v.isEmpty()?QRectF():QRectF(v.x(),v.y()-8.f,v.width(),8.f);}
-    static constexpr float historyEdge(){return 56.f;}
+    float historyEdge()const{return std::clamp(std::min(historyPreview,float(historyViewport().height())-30.f),32.f,320.f);}
     int historyColumns()const{return std::max(1,int((historyViewport().width()-12.f+galleryGap())/(historyEdge()+galleryGap())));}
-    int historyRows()const{return std::max(1,int((historyViewport().height()-26.f-6.f+galleryGap())/(historyEdge()+galleryGap())));}
+    int historyRows()const{return std::max(1,int((historyViewport().height()-24.f-6.f+galleryGap())/(historyEdge()+galleryGap())));}
     int historyCapacity()const{return historyViewport().isEmpty()?0:historyColumns()*historyRows();}
-    QRectF historyCell(int i)const{const auto v=historyViewport();const int cols=historyColumns();return {v.x()+6.f+(i%cols)*(historyEdge()+galleryGap()),v.y()+24.f+(i/cols)*(historyEdge()+galleryGap()),historyEdge(),historyEdge()};}
-    QRectF outputCard(int cell)const{
+    int historyMaxOffset()const{if(historyViewport().isEmpty())return 0;const int rowsTotal=(historyCount+historyColumns()-1)/historyColumns();return std::max(0,rowsTotal-historyRows());}
+    int historyFirst()const{return std::clamp(historyOffset,0,historyMaxOffset())*historyColumns();} // index (newest first) of the first visible cell
+    int historyVisible()const{return std::clamp(historyCount-historyFirst(),0,historyCapacity());}
+    QRectF historyCell(int i)const{const auto v=historyViewport();const int cols=historyColumns();const float edge=historyEdge();return {v.x()+6.f+(i%cols)*(edge+galleryGap()),v.y()+24.f+(i/cols)*(edge+galleryGap()),edge,edge};}
+    // Header toolbar: 0 all, 1 none, 2 invert, 3 download, 4 zip, 5 note, 6 image input, 7 clear, 8 minus, 9 plus.
+    QRectF historyButton(int i)const{const auto v=historyViewport();return {v.right()-6.f-(10-i)*22.f+2.f,v.y()+2.f,20.f,20.f};}
+    // Cell buttons, right to left: 0 close, 1 copy, 2 insert into Image Input.
+    QRectF historyCellButton(int i,int k)const{const auto c=historyCell(i);return {c.right()-3.f-16.f*(k+1)-2.f*k,c.top()+3.f,16.f,16.f};}
+    QRectF historyCheckbox(int i)const{const auto c=historyCell(i);return {c.x()+4.f,c.y()+4.f,13.f,13.f};}    QRectF outputCard(int cell)const{
         if(sequenceEnabled)return galleryCard(true,cell);
         if(cell!=0)return {};
         const auto area=outputViewport().adjusted(6,6,-6,-6);
-        const float factor=std::min(1.f,outputPreviewSize/112.f);
+        const float factor=std::min(1.f,outputPreviewSize/128.f);
         return {area.center()-QPointF(area.width()*factor/2,area.height()*factor/2),QSizeF(area.width()*factor,area.height()*factor)};
     }
     QRectF previewSizeButton(bool output,bool plus)const{return {output?rightX+rightW-(plus?26:56):leftX+leftW-(plus?26:56),contentY+(output?0:32),26,26};} // square
@@ -129,6 +136,8 @@ struct ImageEditorLayout {
     QRectF hoverRect(int id)const {
         if(id>=94&&id<=97)return previewSizeButton(id>=96,id%2);
         if(id==98)return divider();
+        if(id>=110&&id<=119)return historyButton(id-110);
+        if(id>=3000)return historyCellButton((id-3000)/4,(id-3000)%4);
         if(id>=40&&id<=47)return toolbar(id-40);
         if(id>=60&&id<=62)return inputHeaderAction(id-60);
         if(id==88)return inputHeaderAction(3);
@@ -147,6 +156,11 @@ struct ImageEditorLayout {
     }
     int hoverAt(QPointF position,bool sequenceEnabled) const {
         for(int id=94;id<=97;++id)if(hoverRect(id).contains(position))return id;
+        if(sequenceEnabled&&historyCapacity()>0&&historyViewport().contains(position)) {
+            for(int i=0;i<10;++i)if(historyButton(i).contains(position))return 110+i;
+            for(int i=0;i<historyVisible();++i)for(int k=0;k<3;++k)if(historyCellButton(i,k).contains(position))return 3000+i*4+k;
+            return -1;
+        }
         if(divider().adjusted(0,-3,0,3).contains(position))return 98;
         if(scrollTrack(false).adjusted(-3,0,3,0).contains(position))return 86;
         if(scrollTrack(true).adjusted(-3,0,3,0).contains(position))return 87;
@@ -175,3 +189,4 @@ struct ImageEditorLayout {
     }
 };
 }
+

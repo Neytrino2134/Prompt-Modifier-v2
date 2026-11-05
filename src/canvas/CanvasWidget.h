@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "../rendering/PresentedFrameStatistics.h"
 
 #ifndef NOMINMAX
@@ -178,6 +178,7 @@ class CanvasWidget : public QWidget {
     void exportEditorImagesZip(std::shared_ptr<Canvas::NodeEntity> node, bool all);
     void sendEditorInputsToNote(const std::shared_ptr<Canvas::NodeEntity> &node);
     void sendEditorOutputsToNote(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void sendHistoryToImageInput(const std::shared_ptr<Canvas::NodeEntity> &node,const std::vector<std::string> &paths);
     void syncEditorPrompts(const std::shared_ptr<Canvas::NodeEntity> &node);
     void syncEditorImages(const std::shared_ptr<Canvas::NodeEntity> &node);
     void syncEditorConnections(const std::shared_ptr<Canvas::NodeEntity> &node);
@@ -637,3 +638,4 @@ class CanvasWidget : public QWidget {
 };
 
 } // namespace UI
+
