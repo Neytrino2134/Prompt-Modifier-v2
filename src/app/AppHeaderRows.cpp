@@ -173,7 +173,7 @@ void AppHeader::createRow1Titlebar() {
     m_modePillBtn->setFixedHeight(40);
     m_modePillBtn->setCursor(Qt::PointingHandCursor);
     m_modePillBtn->setText("⚡ Realtime Direct   [Direct]");
-    m_modePillBtn->setToolTip("Click to toggle Realtime Direct Mode / Deferred Batch API Mode (-50% Cost)");
+    m_modePillBtn->setToolTip("Realtime / Batch API (-50%)");
     connect(m_modePillBtn, &QPushButton::clicked, this, &AppHeader::onModePillClicked);
     layout->addWidget(m_modePillBtn);
 
@@ -243,6 +243,21 @@ void AppHeader::createRow1Titlebar() {
     ShortcutRegistry::instance().bindWidget(m_queueDrawerBtn,"app.task_panel");
 
 
+    auto* downloadsBtn=new QPushButton(m_row1Widget);
+    downloadsBtn->setObjectName("openDownloadsButton");downloadsBtn->setFixedSize(40,40);
+    downloadsBtn->setIcon(headerIcon(IconType::Folder,24,"#94a3b8","#ffffff","#ffffff"));
+    downloadsBtn->setToolTip("Open downloads folder\nShows the last saved file, or the default storage folder");
+    connect(downloadsBtn,&QPushButton::clicked,this,[]{
+        const QString last=Services::Notifications::lastSavedPath();
+        const QFileInfo info(last);
+        if(!last.isEmpty()&&info.exists()){
+            if(info.isDir())QDesktopServices::openUrl(QUrl::fromLocalFile(info.absoluteFilePath()));
+            else QProcess::startDetached("explorer.exe",{"/select,"+QDir::toNativeSeparators(info.absoluteFilePath())});
+            return;
+        }
+        QDesktopServices::openUrl(QUrl::fromLocalFile(Services::StoragePaths::directory(Services::StoragePaths::Category::Images)));
+    });
+    layout->addWidget(downloadsBtn);
     layout->addWidget(m_queueDrawerBtn);
     layout->addWidget(m_historyBtn);
 
@@ -311,23 +326,6 @@ void AppHeader::createRow1Titlebar() {
     m_pinBtn->setIcon(headerIcon(IconType::PushPin, 24, "#94a3b8", "#00d2ff", "#00d2ff"));
     m_pinBtn->setToolTip("PIN — Always on Top");
     connect(m_pinBtn, &QPushButton::clicked, this, &AppHeader::onPinClicked);
-    controlsLayout->addWidget(m_pinBtn);
-
-    auto* downloadsBtn=new QPushButton(m_row1Widget);
-    downloadsBtn->setObjectName("openDownloadsButton");downloadsBtn->setFixedSize(40,40);
-    downloadsBtn->setIcon(headerIcon(IconType::Folder,24,"#94a3b8","#ffffff","#ffffff"));
-    downloadsBtn->setToolTip("Open downloads folder\nShows the last saved file, or the default storage folder");
-    connect(downloadsBtn,&QPushButton::clicked,this,[]{
-        const QString last=Services::Notifications::lastSavedPath();
-        const QFileInfo info(last);
-        if(!last.isEmpty()&&info.exists()){
-            if(info.isDir())QDesktopServices::openUrl(QUrl::fromLocalFile(info.absoluteFilePath()));
-            else QProcess::startDetached("explorer.exe",{"/select,"+QDir::toNativeSeparators(info.absoluteFilePath())});
-            return;
-        }
-        QDesktopServices::openUrl(QUrl::fromLocalFile(Services::StoragePaths::directory(Services::StoragePaths::Category::Images)));
-    });
-    controlsLayout->addWidget(downloadsBtn);
 
     // Window controls
     auto* sizeCycle=new QPushButton(m_row1Widget);
@@ -350,6 +348,7 @@ void AppHeader::createRow1Titlebar() {
     cleanViewBtn->setToolTip("Hide panels — canvas only");
     connect(cleanViewBtn,&QPushButton::clicked,this,&AppHeader::cleanViewRequested);
     controlsLayout->addWidget(cleanViewBtn);
+    controlsLayout->addWidget(m_pinBtn);
     m_minBtn = new QPushButton(m_row1Widget);
     m_minBtn->setFixedSize(40, 40);
     m_minBtn->setToolTip("Minimize Window");
@@ -407,7 +406,7 @@ void AppHeader::createRow1Titlebar() {
     Design::role(m_closeBtn,"danger");Design::whiteIconOnHover(m_closeBtn,IconType::WinClose);
     m_modePillBtn->setIcon(headerIcon(IconType::GenerationBolt,24,"#ffce6f"));
     m_modePillBtn->setText("Normal · Direct");
-    static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_queueDrawerBtn,m_historyBtn,editorBtn,captureBtn,clipboardBtn,m_modePillBtn,m_statusLineToggleBtn,m_helpBtn,m_langBtn,mediaBtn,m_notificationsBtn,m_settingsBtn,m_mainMenuToggleBtn},windowControls,logoBox);
+    static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_queueDrawerBtn,m_historyBtn,editorBtn,captureBtn,clipboardBtn,m_modePillBtn,m_statusLineToggleBtn,m_helpBtn,m_langBtn,mediaBtn,m_notificationsBtn,m_settingsBtn,m_mainMenuToggleBtn},m_notificationsBtn,logoBox);
     m_mainLayout->addWidget(m_row1Widget);
 }
 

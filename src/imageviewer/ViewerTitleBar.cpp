@@ -66,20 +66,20 @@ ViewerTitleBar::ViewerTitleBar(QWidget* parent):QWidget(parent) {
 
     auto* controls=new QWidget(this);controls->setObjectName("windowControlsGroup");
     auto* row=new QHBoxLayout(controls);row->setContentsMargins(0,0,0,0);row->setSpacing(2);
-    m_pin=button(IconType::PushPin,L("PIN — Always on Top","PIN — поверх всех окон"),"viewerPinButton",row);
-    m_pin->setCheckable(true);m_pin->setIcon(headerIcon(IconType::PushPin,"#00d2ff"));
-    connect(m_pin,&QPushButton::toggled,this,&ViewerTitleBar::pinToggled);
-    connect(button(IconType::WinSizeCycle,L("Window size: 1024 x 768 / 1920 x 1080 / 960 x 1080","Размер окна: 1024 x 768 / 1920 x 1080 / 960 x 1080"),"viewerSizeCycleButton",row),
-            &QPushButton::clicked,this,&ViewerTitleBar::sizeCycleRequested);
     connect(button(IconType::ChevronLeft,L("Previous screen half","Предыдущая половина экрана"),"viewerSnapLeftButton",row),
             &QPushButton::clicked,this,[this]{emit placementRequested(-1);});
-    connect(button(IconType::ChevronRight,L("Next screen half","Следующая половина экрана"),"viewerSnapRightButton",row),
-            &QPushButton::clicked,this,[this]{emit placementRequested(1);});
+    connect(button(IconType::WinSizeCycle,L("Window size: 1024 x 768 / 1920 x 1080 / 960 x 1080","Размер окна: 1024 x 768 / 1920 x 1080 / 960 x 1080"),"viewerSizeCycleButton",row),
+            &QPushButton::clicked,this,&ViewerTitleBar::sizeCycleRequested);
     connect(button(IconType::FullscreenBox,L("Full screen (F11)","Полный экран (F11)"),"viewerFullscreenButton",row),
             &QPushButton::clicked,this,&ViewerTitleBar::fullScreenRequested);
+    connect(button(IconType::ChevronRight,L("Next screen half","Следующая половина экрана"),"viewerSnapRightButton",row),
+            &QPushButton::clicked,this,[this]{emit placementRequested(1);});
     m_cleanView=button(IconType::EyeOff,L("Hide panels — image only (Tab)","Скрыть панели — только изображение (Tab)"),"viewerCleanViewButton",row);
     m_cleanView->setCheckable(true);m_cleanView->setIcon(headerIcon(IconType::EyeOff,"#00d2ff"));
     connect(m_cleanView,&QPushButton::toggled,this,&ViewerTitleBar::cleanViewToggled);
+    m_pin=button(IconType::PushPin,L("PIN — Always on Top","PIN — поверх всех окон"),"viewerPinButton",row);
+    m_pin->setCheckable(true);m_pin->setIcon(headerIcon(IconType::PushPin,"#00d2ff"));
+    connect(m_pin,&QPushButton::toggled,this,&ViewerTitleBar::pinToggled);
     connect(button(IconType::WinMinimize,L("Minimize","Свернуть"),"viewerMinimizeButton",row),
             &QPushButton::clicked,this,&ViewerTitleBar::minimizeRequested);
     m_maximize=button(IconType::WinMaximize,L("Maximize / Restore","Развернуть / восстановить"),"viewerMaximizeButton",row);
