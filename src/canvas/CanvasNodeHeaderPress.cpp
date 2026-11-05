@@ -84,6 +84,14 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
             }
         }
 
+        if (headerLayout.button(Canvas::NodeHeaderLayout::toolsToggleId).contains(localX, localY)) {
+            hitNode->setProperty("header_tools_hidden", headerLayout.toolsHidden ? "0" : "1");
+            hitNode->setHeaderHeight(hitNode->getHeaderHeight());
+            hitNode->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+            update();
+            return true;
+        }
         if (const int hostButton = headerLayout.hitWindowButton(localX, localY); hostButton >= 0) {
             const int command = hostButton - Canvas::NodeHeaderLayout::windowButtonId;
             if (hitNode->isInWindow())

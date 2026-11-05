@@ -72,6 +72,14 @@ void paintHeader(const NodePaintContext& context) {
         control(p,r,-1,hovered,full);
         // Same ink as the drawn header icons, so the theme's icon colours apply.
         const auto color=UI::Theme::icon((hovered||full)?UI::Theme::color(235,247,255):UI::Theme::color(213,226,240));
+        if(!node.isInWindow() && command==5) {
+            // Full Screen Focus: the same screen frame as the half-pin icons, filled completely.
+            const double side=r.width()*.5;const QRectF frame(r.center()-QPointF(side/2,side/2),QSizeF(side,side));
+            p.setPen(QPen(color,1.3));p.setBrush(Qt::NoBrush);p.drawRoundedRect(frame,2,2);
+            p.setPen(Qt::NoPen);p.setBrush(color);
+            p.drawRoundedRect(frame.adjusted(2.5,2.5,-2.5,-2.5),1,1);
+            continue;
+        }
         if(!node.isInWindow() && (command==2 || command==3)) {
             // Screen frame with the left or right half filled.
             const double side=r.width()*.5;const QRectF frame(r.center()-QPointF(side/2,side/2),QSizeF(side,side));
@@ -87,6 +95,16 @@ void paintHeader(const NodePaintContext& context) {
         const double icon=r.width()*.55;
         QSvgRenderer(svg.toUtf8()).render(&p,QRectF(r.center()-QPointF(icon/2,icon/2),QSizeF(icon,icon)));
     }
+    {
+        // Tools toggle: Hide tools collapses the copy / paste group, More tools brings it back.
+        const auto r=layout.button(Canvas::NodeHeaderLayout::toolsToggleId);
+        const bool hovered=node.getHoveredHeaderButton()==Canvas::NodeHeaderLayout::toolsToggleId;
+        control(p,r,-1,hovered,false);
+        auto svg=UI::VectorIcons::getSvgTemplate(layout.toolsHidden?UI::IconType::MoreDots:UI::IconType::HideTools);
+        svg.replace("COLOR",UI::Theme::icon(hovered?UI::Theme::color(235,247,255):UI::Theme::color(213,226,240)).name());
+        const double icon=r.width()*.7;
+        QSvgRenderer(svg.toUtf8()).render(&p,QRectF(r.center()-QPointF(icon/2,icon/2),QSizeF(icon,icon)));
+    }
     const float buttonBottom=10+layout.size();
     p.setPen(QPen(UI::Theme::color(53,75,97),0.8));p.drawLine(QPointF(layout.title().left()-10,12),QPointF(layout.title().left()-10,buttonBottom-2));
     if(layout.hostControls && (layout.singleRow()||layout.hostOnTop())) { // divider before the host group on the top row
@@ -94,6 +112,9 @@ void paintHeader(const NodePaintContext& context) {
     }
     if(layout.singleRow()) {
         for(int id:{5,2,0}) {
+            if(layout.toolsHidden&&id==5) { // the group is collapsed: the divider precedes the toggle
+                const auto t=layout.button(Canvas::NodeHeaderLayout::toolsToggleId);p.drawLine(QPointF(t.left()-3,14),QPointF(t.left()-3,buttonBottom-4));continue;
+            }
             const auto r=layout.button(id);p.drawLine(QPointF(r.left()-4,14),QPointF(r.left()-4,buttonBottom-4));
         }
     }

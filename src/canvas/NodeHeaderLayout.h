@@ -13,12 +13,19 @@ struct NodeHeaderLayout {
     float width;
     // Docked and detached nodes get extra host buttons (NodeEntity::headerHostControls()).
     int hostControls;
-    explicit NodeHeaderLayout(float w,int hostButtons=0):width(w),hostControls(hostButtons) {}
+    // Bit 0x100 of `hostButtons` means the copy / paste group is collapsed behind the tools toggle.
+    explicit NodeHeaderLayout(float w,int hostButtons=0):width(w),hostControls(hostButtons&0xFF),toolsHidden((hostButtons&0x100)!=0) {}
+    bool toolsHidden=false;
+    // Tools toggle (Hide tools / More tools) sits at the end of the copy / paste group.
+    static constexpr int toolsToggleId=13;
+    static bool inToolsGroup(int id) { return id==5||id==6||id==4||id==3; }
+    int toggleIndex() const { return toolsHidden?3:7; }
+    float toggleX() const { return width-10.f-size()-3*actionPitch()-12-windowGroupWidth(); }
     float size() const { return float(NodeVisualGeometry::buttonSize); }
     float actionPitch() const { return size()+4; }
     // The host group sits between the actions and Sever Connections, shifting the actions left.
     float windowGroupWidth() const { return hostControls?hostControls*actionPitch()+6:0.f; }
-    bool singleRow() const { return width>=13*actionPitch()+212+windowGroupWidth(); }
+    bool singleRow() const { return width>=(toolsHidden?9:14)*actionPitch()+212+windowGroupWidth(); }
     float topPitch() const { return std::min(actionPitch(),std::max(size(),(width-20-size())/5)); }
     float secondRowY() const { return 10+size()+8; }
     float rowPitch() const { return size()+6; }
@@ -31,20 +38,27 @@ struct NodeHeaderLayout {
     float actionsRowY() const { return secondRowY()+(hostControls&&!hostOnTop()?rowPitch():0.f); }
     float height() const {
         if(singleRow())return size()+22;
-        return actionsRowY()+std::ceil(7.f/columns())*rowPitch()+8;
+        return actionsRowY()+std::ceil(float(toggleIndex()+1)/columns())*rowPitch()+8;
     }
     // Visual order of the dock panel buttons: move left, left half, maximize, full screen focus, right half, move right.
     static constexpr std::array<int,6> dockOrder{0,2,4,5,3,1}; // 5 = Full Screen Focus
     QRectF button(int id) const {
         if(NodePresentation::simple())return {};
+        if(id==toolsToggleId) {
+            if(singleRow())return {toggleX(),10,size(),size()};
+            const int cols=columns();
+            return {10.+(toggleIndex()%cols)*actionPitch(),actionsRowY()+(toggleIndex()/cols)*rowPitch(),size(),size()};
+        }
+        if(toolsHidden&&inToolsGroup(id))return {};
         if(id>=10) {
             const int col=id==10?0:id==12?1:2;
             return {10.+col*topPitch(),10,size(),size()};
         }
         const auto pos=std::find(actions.begin(),actions.end(),id)-actions.begin();
         if(singleRow()) {
+            if(toolsHidden&&pos<3)return {toggleX()-(3-pos)*actionPitch()-6,10,size(),size()};
             const int gaps=(pos>=3)+(pos>=7)+(pos>=9);
-            return {width-10.-size()-(9-pos)*actionPitch()-(3-gaps)*6-(pos<7?windowGroupWidth():0.f),10,size(),size()};
+            return {width-10.-size()-(9-pos)*actionPitch()-(3-gaps)*6-(pos<7?windowGroupWidth()+actionPitch():0.f),10,size(),size()};
         }
         if(id<=2)return {width-10.-size()-id*topPitch(),10,size(),size()};
         const int cols=columns();
@@ -71,7 +85,7 @@ struct NodeHeaderLayout {
     static constexpr float hiddenHeight=20.f;
     static QRectF restoreButton(float width=520.f) { return NodeHeaderLayout(width).button(12); }
     int hit(float x,float y) const {
-        for(int id=0;id<13;++id)if(button(id).contains(x,y))return id;
+        for(int id=0;id<=toolsToggleId;++id)if(button(id).contains(x,y))return id;
         return -1;
     }
     bool hasStatusPills() const {return !NodePresentation::simple() && singleRow() && width>=1040;}

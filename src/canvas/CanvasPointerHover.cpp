@@ -639,6 +639,10 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
         if (tooltipId >= windowButtonId && !node->isInWindow())
             tooltipId = windowButtonId + node->hostCommand(tooltipId - windowButtonId);
         switch (tooltipId) {
+        case Canvas::NodeHeaderLayout::toolsToggleId:
+            StyledTooltip::showTooltip(header.toolsHidden ? "More Tools" : "Hide Tools", gp, TooltipPlacement::AboveCursor, "Click",
+                                       header.toolsHidden ? "Show copy, paste and duplicate buttons" : "Collapse copy, paste and duplicate buttons");
+            break;
         case 12:
             StyledTooltip::showTooltip(node->isHeaderHidden() ? "Show Panel" : "Hide Panel", gp,
                                        TooltipPlacement::AboveCursor, "H", "Toggle node header");
