@@ -6,6 +6,7 @@
 #include "canvas/NodeVisualGeometry.h"
 #include <algorithm>
 #include "canvas/ImageEditorLayout.h"
+#include "canvas/ImageOutputLayout.h"
 #include "canvas/EditorCanvasPaging.h"
 #include <QDateTime>
 #include <QPainter>
@@ -108,9 +109,10 @@ void ImageRenderer::renderNode(const std::shared_ptr<Canvas::NodeEntity> &node, 
 
     drawQuad(node->getBounds(), nodeSrv, false, 0.0f, {0.0f, 0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f, 1.0f});
     // Animate a tiny cached sprite without re-rasterizing/uploading the editor card.
-    if(node->getKind()==Canvas::NodeKind::ImageEditor && node->isGenerating() &&
+    if((node->getKind()==Canvas::NodeKind::ImageEditor||node->getKind()==Canvas::NodeKind::ImageOutput) && node->isGenerating() &&
        !node->isCollapsed() && !Canvas::NodePresentation::simple()) {
-        const int phase=int((QDateTime::currentMSecsSinceEpoch()%1200)/25);
+        constexpr int kPhases=144; // 1.2 s per turn, one sprite every ~8 ms
+        const int phase=int((QDateTime::currentMSecsSinceEpoch()%1200)*kPhases/1200);
         const auto color=UI::Theme::primary();
         const std::string key="editor_spinner_"+std::to_string(color.rgba())+"_"+std::to_string(phase);
         auto* spinner=m_textureManager->getTextureSRV(key);
@@ -118,11 +120,17 @@ void ImageRenderer::renderNode(const std::shared_ptr<Canvas::NodeEntity> &node, 
             QImage image(80,80,QImage::Format_RGBA8888);image.fill(Qt::transparent);
             QPainter painter(&image);painter.setRenderHint(QPainter::Antialiasing);
             painter.setPen(QPen(color,6,Qt::SolidLine,Qt::RoundCap));
-            painter.drawArc(QRectF(4,4,72,72),-phase*360*16/48,250*16);painter.end();
+            painter.drawArc(QRectF(4,4,72,72),-phase*360*16/kPhases,250*16);painter.end();
             spinner=m_textureManager->createTextureRGBA(key,image.constBits(),80,80,false);
         }
-        const Canvas::ImageEditorLayout layout(*node);
         const auto& b=node->getBounds();
+        if(node->getKind()==Canvas::NodeKind::ImageOutput) {
+            const auto area=Canvas::ImageOutputLayout(*node).imageRect();
+            const float radius=float(std::min(18.,std::min(area.width(),area.height())*.15));
+            const float size=radius*2*80/72;
+            if(spinner)drawQuad({b.x+float(area.center().x())-size/2,b.y+float(area.center().y())-size/2,size,size},spinner,false,0,{}, {1,1,1,1});
+        } else {
+        const Canvas::ImageEditorLayout layout(*node);
         for(int slot=0;slot<layout.galleryColumns(true)*layout.galleryRows(true);++slot) {
             if(Canvas::EditorCanvasPaging::index(*node,true,slot)>=Canvas::EditorCanvasPaging::outputCount(*node))break;
             const auto card=layout.outputCard(slot);
@@ -130,6 +138,7 @@ void ImageRenderer::renderNode(const std::shared_ptr<Canvas::NodeEntity> &node, 
             const float size=radius*2*80/72;
             if(spinner)drawQuad({b.x+float(card.center().x())-size/2,b.y+float(card.center().y())-size/2,size,size},
                                spinner,false,0,{}, {1,1,1,1});
+        }
         }
     }
     if (isSelected || node->isCutTarget() || (NodeAppearance::glowEnabled && node->isHovered()) || frameWidth > 0.f) {

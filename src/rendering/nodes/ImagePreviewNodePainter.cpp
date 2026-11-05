@@ -240,23 +240,24 @@ void paintImageOutput(const NodePaintContext& context) {
                 if(!layout.comfy){p.drawText(exp169, Qt::AlignCenter, UI::I18n::text("16:9"));p.drawText(exp916, Qt::AlignCenter, UI::I18n::text("9:16"));}
             }
         }
-    } else {
+    } else if (!node.isGenerating()) {
         p.setFont(makeNodeFont(9.0f));
         p.setPen(UI::Theme::color(100, 116, 139));
         p.drawText(imgContainer, Qt::AlignCenter, UI::I18n::text("Image will appear here"));
     }
 
-    // Generating overlay
+    // Generating overlay: the spinner is a cached GPU sprite at the centre; only the caption is painted here.
     if (node.isGenerating()) {
         p.save();
         QPainterPath clip;
         clip.addRoundedRect(imgContainer.adjusted(1, 1, -1, -1), 5.0, 5.0);
         p.setClipPath(clip);
         p.fillRect(imgContainer, UI::Theme::color(15, 23, 42, 210));
-
-        p.setFont(makeNodeFont(9.0f, QFont::Bold));
-        p.setPen(UI::Theme::color(56, 189, 248));
-        p.drawText(imgContainer, Qt::AlignCenter, UI::I18n::text("⏳ Generating Image..."));
+        const double radius = std::min(18., std::min(imgContainer.width(), imgContainer.height()) * .15);
+        p.setFont(makeNodeFont(12.0f, QFont::DemiBold));
+        p.setPen(UI::Theme::color(220, 235, 248));
+        p.drawText(QRectF(imgContainer.left() + 16, imgContainer.center().y() + radius * 1.25 + 10, imgContainer.width() - 32, 40),
+                   Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, UI::I18n::text(QString::fromUtf8("Генерация изображения")));
         p.restore();
     }
 

@@ -14,6 +14,14 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
     const int totalFrames=Canvas::EditorCanvasPaging::outputCount(node);
     const auto placeholder=[&](const QRectF &cardRect,bool plural) {
                     const auto center=cardRect.center();
+                    if(node.isGenerating()) {
+                        // The spinner sprite is drawn on the GPU at the card centre; only the caption goes under it.
+                        const double radius=std::min(18.,std::min(cardRect.width(),cardRect.height())*.15);
+                        p.setFont(makeNodeFont(12.f,QFont::DemiBold));p.setPen(UI::Theme::color(220,235,248));
+                        p.drawText(QRectF(cardRect.left()+16,center.y()+radius*1.25+10,cardRect.width()-32,40),Qt::AlignHCenter|Qt::AlignTop|Qt::TextWordWrap,
+                                   UI::I18n::text(QString::fromUtf8("Генерация изображения")));
+                        return;
+                    }
                     p.save();p.translate(center+QPointF(0,-18));
                     const qreal scale=std::min({cardRect.width()/100.,cardRect.height()/100.,1.2});p.scale(scale,scale);
                     const QRectF picture(-25,-20,50,42);
