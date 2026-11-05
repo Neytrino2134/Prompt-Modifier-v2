@@ -17,9 +17,13 @@ public:
 class HeaderActionRow final : public QWidget {
 public:
     using QWidget::QWidget;
-    void enableOverflow(const QList<QPushButton*>& optional,QWidget* pinned,QWidget* decoration) {
+    // media: always lives in the "More tools" menu. tools: the group "Hide tools" collapses. folder: the "More" button goes right after it.
+    void enableOverflow(const QList<QPushButton*>& optional,QWidget* folder,QWidget* decoration,QPushButton* media,
+                        const QList<QWidget*>& tools,QPushButton* hideTools) {
         m_arranging=true;
         m_decoration=decoration;
+        m_tools=tools;m_media=media;
+        connect(hideTools,&QPushButton::clicked,this,[this]{setToolsHidden(true);});
         layout()->setSizeConstraint(QLayout::SetNoConstraint);
         setMinimumWidth(0);
         m_optional=optional;
@@ -30,7 +34,15 @@ public:
         HeaderAppearance::button(m_more);
         m_menu=new QMenu(m_more);m_menu->setStyleSheet(Design::content());m_more->setMenu(m_menu);
         auto* row=static_cast<QHBoxLayout*>(layout());
-        row->insertWidget(row->indexOf(pinned),m_more);
+        row->insertWidget(row->indexOf(folder)+1,m_more);
+        media->hide();
+        m_mediaAction=m_menu->addAction(media->icon(),"Show / hide media panel");
+        m_mediaAction->setCheckable(true);
+        connect(m_mediaAction,&QAction::triggered,media,&QPushButton::click);
+        m_showTools=m_menu->addAction("Show tools");
+        connect(m_showTools,&QAction::triggered,this,[this]{setToolsHidden(false);});
+        m_showTools->setVisible(false);
+        m_menu->addSeparator();
         for(auto* source:optional) {
             auto* action=m_menu->addAction(source->icon(),source->toolTip());
             if(source->menu())action->setMenu(source->menu());
@@ -38,6 +50,7 @@ public:
             m_actions.push_back(action);
         }
         connect(m_menu,&QMenu::aboutToShow,this,[this]{
+            m_mediaAction->setChecked(m_media->isChecked());m_mediaAction->setIcon(m_media->icon());
             for(int i=0;i<m_optional.size();++i) {
                 m_actions[i]->setChecked(m_optional[i]->isChecked());
                 m_actions[i]->setEnabled(m_optional[i]->isEnabled());
@@ -56,32 +69,46 @@ protected:
         return handled;
     }
 private:
+    bool forced(QWidget* w) const { return m_toolsHidden&&m_tools.contains(w); }
     void arrange() {
         if(!m_more || m_arranging)return;
         m_arranging=true;
         auto* row=static_cast<QHBoxLayout*>(layout());
+        const int step=row->spacing();
         int needed=row->minimumSize().width();
-        if(!m_more->isHidden())needed-=m_more->width()+row->spacing();
-        for(auto* button:m_optional)if(button->isHidden())needed+=qMax(button->minimumWidth(),button->minimumSizeHint().width())+row->spacing();
-        if(m_decoration->isHidden())needed+=m_decoration->sizeHint().width()+row->spacing();
+        if(!m_more->isHidden())needed-=m_more->width()+step;
+        if(m_toolsHidden)for(auto* w:m_tools)if(!w->isHidden())needed-=w->width()+step;
+        for(auto* button:m_optional)if(button->isHidden()&&!forced(button))needed+=qMax(button->minimumWidth(),button->minimumSizeHint().width())+step;
+        needed+=m_more->width()+step; // the More button is always shown (media panel lives in it)
+        if(m_decoration->isHidden())needed+=m_decoration->sizeHint().width()+step;
         int hidden=0;
-        for(int i=0;i<m_optional.size();++i) {
+        QList<QPushButton*> overflowed;
+        for(auto* button:m_optional) {
+            if(forced(button))continue;
             if(needed<=width())break;
-            auto* button=m_optional[i];
-            needed-=qMax(button->minimumWidth(),button->minimumSizeHint().width())+row->spacing();
-            if(!hidden)needed+=m_more->width()+row->spacing();
-            ++hidden;
+            needed-=qMax(button->minimumWidth(),button->minimumSizeHint().width())+step;
+            overflowed.push_back(button);++hidden;
         }
         for(int i=0;i<m_optional.size();++i) {
-            m_optional[i]->setVisible(i>=hidden);
-            m_actions[i]->setVisible(m_optional[i]->isHidden());
-            m_actions[i]->setEnabled(m_optional[i]->isEnabled());
-            m_actions[i]->setCheckable(m_optional[i]->isCheckable());
-            m_actions[i]->setChecked(m_optional[i]->isChecked());
+            auto* button=m_optional[i];
+            const bool hide=forced(button)||overflowed.contains(button);
+            button->setVisible(!hide);
+            m_actions[i]->setVisible(overflowed.contains(button));
+            m_actions[i]->setEnabled(button->isEnabled());
+            m_actions[i]->setCheckable(button->isCheckable());
+            m_actions[i]->setChecked(button->isChecked());
         }
+        for(auto* w:m_tools)if(!m_optional.contains(qobject_cast<QPushButton*>(w)))w->setVisible(!m_toolsHidden);
+        m_showTools->setVisible(m_toolsHidden);
         m_decoration->setVisible(needed<=width());
-        m_more->setVisible(hidden>0);m_arranging=false;
+        m_more->setVisible(true);m_arranging=false;
     }
+    void setToolsHidden(bool hidden) { m_toolsHidden=hidden;arrange(); }
+    QList<QWidget*> m_tools;
+    QPushButton* m_media=nullptr;
+    QAction* m_mediaAction=nullptr;
+    QAction* m_showTools=nullptr;
+    bool m_toolsHidden=false;
     QList<QPushButton*> m_optional;
     QList<QAction*> m_actions;
     QPushButton* m_more=nullptr;

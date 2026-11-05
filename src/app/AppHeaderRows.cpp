@@ -307,6 +307,11 @@ void AppHeader::createRow1Titlebar() {
 
     for (auto *tool : {mediaBtn, m_themeBtn, m_panelBgBtn, m_cursorSkinBtn})
         layout->addWidget(tool);
+    auto* hideToolsBtn=new QPushButton(m_row1Widget);
+    hideToolsBtn->setObjectName("hideToolsButton");hideToolsBtn->setFixedSize(40,40);
+    hideToolsBtn->setIcon(headerIcon(IconType::ChevronUp,24,"#94a3b8","#ffffff","#ffffff"));
+    hideToolsBtn->setToolTip("Hide tools\nKeep only the folder and More tools buttons");
+    layout->addWidget(hideToolsBtn);
 
     auto *sep2 = new QFrame(m_row1Widget);
     sep2->setFixedSize(1,28);
@@ -406,7 +411,8 @@ void AppHeader::createRow1Titlebar() {
     Design::role(m_closeBtn,"danger");Design::whiteIconOnHover(m_closeBtn,IconType::WinClose);
     m_modePillBtn->setIcon(headerIcon(IconType::GenerationBolt,24,"#ffce6f"));
     m_modePillBtn->setText("Normal · Direct");
-    static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_queueDrawerBtn,m_historyBtn,editorBtn,captureBtn,clipboardBtn,m_modePillBtn,m_statusLineToggleBtn,m_helpBtn,m_langBtn,mediaBtn,m_notificationsBtn,m_settingsBtn,m_mainMenuToggleBtn},m_notificationsBtn,logoBox);
+    static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_queueDrawerBtn,m_historyBtn,editorBtn,captureBtn,clipboardBtn,m_modePillBtn,m_statusLineToggleBtn,m_helpBtn,m_langBtn,m_notificationsBtn,m_settingsBtn,m_mainMenuToggleBtn},downloadsBtn,logoBox,mediaBtn,
+        {m_notificationsBtn,m_mainMenuToggleBtn,m_statusLineToggleBtn,m_queueDrawerBtn,m_historyBtn,m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,hideToolsBtn},hideToolsBtn);
     m_mainLayout->addWidget(m_row1Widget);
 }
 
