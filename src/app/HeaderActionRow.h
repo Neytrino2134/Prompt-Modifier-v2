@@ -42,16 +42,25 @@ public:
         m_showTools=m_menu->addAction(VectorIcons::get(IconType::ShowTools,20,"#94a3b8","#94a3b8","#94a3b8"),"Show tools");
         connect(m_showTools,&QAction::triggered,this,[this]{setToolsHidden(false);});
         m_showTools->setVisible(false);
-        for(auto* source:optional) {
+        m_menu->addSeparator();
+        m_actions.fill(nullptr,optional.size());
+        const auto addOptional=[&](int index){
+            auto* source=optional[index];
             auto* action=m_menu->addAction(source->icon(),source->toolTip());
             if(source->menu())action->setMenu(source->menu());
             else connect(action,&QAction::triggered,source,&QPushButton::click);
-            m_actions.push_back(action);
+            m_actions[index]=action;
+        };
+        // Notifications go to the very bottom, after the media panel item.
+        int notifications=-1;
+        for(int i=0;i<optional.size();++i) {
+            if(optional[i]->objectName()=="notificationsToggleButton"){notifications=i;continue;}
+            addOptional(i);
         }
-        m_menu->addSeparator();
         m_mediaAction=m_menu->addAction(media->icon(),"Show / hide media panel");
         m_mediaAction->setCheckable(true);
         connect(m_mediaAction,&QAction::triggered,media,&QPushButton::click);
+        if(notifications>=0)addOptional(notifications);
         connect(m_menu,&QMenu::aboutToShow,this,[this]{
             m_mediaAction->setChecked(m_media->isChecked());m_mediaAction->setIcon(m_media->icon());
             for(int i=0;i<m_optional.size();++i) {
