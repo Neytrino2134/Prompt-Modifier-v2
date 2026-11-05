@@ -122,7 +122,10 @@ public:
     using QScrollArea::QScrollArea;
     void showCurrentTab() {
         auto* bar=qobject_cast<QTabBar*>(widget());
-        if(!bar || bar->currentIndex()<0) return;
+        if(!bar) return;
+        // The bar must always be as wide as its tabs (style and font can change after creation), or the last tab is cut off.
+        bar->resize(bar->sizeHint().width(),height());
+        if(bar->currentIndex()<0) return;
         const QRect tab=bar->tabRect(bar->currentIndex());
         ensureVisible(tab.right(),tab.center().y(),0,0);
         ensureVisible(tab.left(),tab.center().y(),0,0);
@@ -130,6 +133,10 @@ public:
 protected:
     void resizeEvent(QResizeEvent* event) override {
         QScrollArea::resizeEvent(event);
+        showCurrentTab();
+    }
+    void showEvent(QShowEvent* event) override {
+        QScrollArea::showEvent(event);
         showCurrentTab();
     }
 };
@@ -158,7 +165,8 @@ inline QWidget* createTabNavigation(QTabWidget* tabs,QWidget* parent) {
     bar->setExpanding(false); bar->setUsesScrollButtons(false);
     bar->setDrawBase(false); bar->setCursor(Qt::PointingHandCursor);
     // Tabs match the 40px arrow buttons in height and share one baseline with them.
-    bar->setStyleSheet("QTabBar::tab { padding:0 18px; min-height:38px; max-height:38px; margin:0 4px 0 0; border-radius:7px; }");
+    bar->setStyleSheet("QTabBar::tab { padding:0 18px; min-height:40px; max-height:40px; margin:0 4px 0 0; border:0; border-radius:7px; } QTabBar::tab:selected, QTabBar::tab:hover { border:0; }");
+    bar->setElideMode(Qt::ElideNone);
     for(int i=0;i<tabs->count();++i)bar->addTab(Design::plainLabel(tabs->tabText(i)));
     bar->setCurrentIndex(tabs->currentIndex());
     scroll->setWidget(bar);

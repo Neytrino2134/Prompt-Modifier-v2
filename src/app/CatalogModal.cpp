@@ -54,7 +54,13 @@ CatalogModal::CatalogModal(QWidget* parent)
     setStyleSheet(Design::content());
     setupUi();
     Design::applyDialog(this);
-    setStyleSheet(styleSheet()+"QDialog#CatalogModal {border:0;} #CatalogBody {background:#0d1725;}");
+    setStyleSheet(styleSheet()+"QDialog#CatalogModal {border:0;} #CatalogBody {background:#0d1725;} "
+        // No outlines on sub-windows: panels are told apart by a slightly different background tone.
+        "QTabWidget::pane {border:0; background:#101c2c; border-radius:10px;} "
+        "#catalogFolderTree, #catalogContents {border:0; border-radius:8px; background:#15263b;} "
+        "#CatalogPreview {background:#101c2c; border:0; border-radius:10px;} "
+        "#CatalogPreview QLabel {border:0; background:transparent;} "
+        "#CatalogSnippet {background:#15263b; border:0; border-radius:8px; padding:10px; color:#e2e8f0; font-family:monospace; font-size:11px;}");
     populatePresets();
     m_windowOutline = new CatalogWindowOutline(this);
     m_windowOutline->show();
@@ -117,7 +123,8 @@ void CatalogModal::setupUi() {
 
     // Right Preview Panel
     auto* previewContainer = new QWidget(splitter);
-    previewContainer->setStyleSheet("background-color: #101c2b; border: 1px solid #304962; border-radius: 10px;");
+    previewContainer->setObjectName("CatalogPreview");
+    previewContainer->setAttribute(Qt::WA_StyledBackground, true);
     auto* prevLayout = new QVBoxLayout(previewContainer);
     prevLayout->setSpacing(10);
 
@@ -136,7 +143,7 @@ void CatalogModal::setupUi() {
 
     m_previewSnippet = new QPlainTextEdit(previewContainer);
     m_previewSnippet->setReadOnly(true);
-    m_previewSnippet->setStyleSheet("background-color: #0b1420; border: 1px solid #304962; border-radius: 7px; padding: 10px; color: #e2e8f0; font-family: monospace; font-size: 11px;");
+    m_previewSnippet->setObjectName("CatalogSnippet");
     prevLayout->addWidget(m_previewSnippet, 1);
     auto* openFile=new QPushButton("Открыть файл",previewContainer);m_openFile=openFile;openFile->setEnabled(false);prevLayout->addWidget(openFile);
     connect(openFile,&QPushButton::clicked,this,[this]{if(m_hasSelection && !m_selectedEntry.filePath.isEmpty())QDesktopServices::openUrl(QUrl::fromLocalFile(m_selectedEntry.filePath));});
