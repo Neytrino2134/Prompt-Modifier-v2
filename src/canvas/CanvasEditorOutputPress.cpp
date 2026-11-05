@@ -1,5 +1,6 @@
 ﻿#include "ImageEditorLayout.h"
 #include "EditorSelection.h"
+#include <QVariantAnimation>
 #include <QLineEdit>
 #include <QIntValidator>
 #include "CanvasWidgetSupport.h"
@@ -47,6 +48,10 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
         if(!hitNode->isSequenceMode())hitNode->setProperty(Canvas::GalleryPreviewSize::key(true),std::to_string(std::min(128,Canvas::GalleryPreviewSize::get(*hitNode,true,128))));
         hitNode->setProperty("editor_output_page","0");
         m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();return true;
+    }
+    if(!layout.historyViewport().isEmpty() && layout.historyViewport().contains(QPointF(localX,localY))) {
+        if(layout.historyToggle().contains(QPointF(localX,localY))){toggleEditorHistory(hitNode);return true;}
+        if(layout.historyCapacity()==0)return true; // collapsed bar: nothing else is clickable
     }
     if(layout.historyCapacity()>0 && layout.historyViewport().contains(QPointF(localX,localY))) {
         const QPointF local(localX,localY);
@@ -303,6 +308,32 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
     return false;
 }
 
+void CanvasWidget::toggleEditorHistory(const std::shared_ptr<Canvas::NodeEntity> &node) {
+    const bool hide=node->getProperty("editor_history_hidden","0")!="1";
+    node->setProperty("editor_history_hidden",hide?"1":"0");
+    const double from=std::atof(node->getProperty("editor_history_t","1").c_str());
+    const QString name=QString("editorHistoryAnim%1").arg(node->getId());
+    for(auto* old:findChildren<QVariantAnimation*>(name)){old->stop();old->deleteLater();}
+    auto* animation=new QVariantAnimation(this);
+    animation->setObjectName(name);animation->setDuration(240);
+    animation->setEasingCurve(hide?QEasingCurve::InCubic:QEasingCurve::OutCubic); // slides down when hiding, up when restoring
+    animation->setStartValue(from);animation->setEndValue(hide?0.0:1.0);
+    const auto id=node->getId();
+    connect(animation,&QVariantAnimation::valueChanged,this,[this,id](const QVariant& value){
+        if(auto n=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(id))) {
+            n->setProperty("editor_history_t",std::to_string(value.toDouble()));
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(id);update();
+        }
+    });
+    connect(animation,&QVariantAnimation::finished,this,[this,id,hide]{
+        if(auto n=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(id))) {
+            n->setProperty("editor_history_t",hide?"0":"1");n->markDirty();
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(id);update();
+        }
+    });
+    animation->start(QAbstractAnimation::DeleteWhenStopped);
+}
+
 void CanvasWidget::sendHistoryToImageInput(const std::shared_ptr<Canvas::NodeEntity> &node,const std::vector<std::string> &paths) {
     QStringList files;
     for(const auto& path:paths)if(QFile::exists(QString::fromStdString(path)))files<<QString::fromStdString(path);
@@ -318,6 +349,9 @@ void CanvasWidget::sendHistoryToImageInput(const std::shared_ptr<Canvas::NodeEnt
 }
 
 } // namespace UI
+
+
+
 
 
 

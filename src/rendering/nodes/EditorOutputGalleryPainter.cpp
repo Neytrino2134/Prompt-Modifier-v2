@@ -34,25 +34,31 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
     };
     p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(15,21,32));
     p.drawRoundedRect(layout.outputViewport(),4,4);
-    if(layout.historyCapacity()>0) {
+    if(!layout.historyViewport().isEmpty()) {
         const auto view=layout.historyViewport(),divider=layout.historyDivider();
         p.setPen(QPen(UI::Theme::color(38,48,65),1));
         p.drawLine(QPointF(divider.left()+4,divider.center().y()),QPointF(divider.right()-4,divider.center().y()));
         p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(15,21,32));p.drawRoundedRect(view,4,4);
+        p.save();p.setClipRect(view); // the window slides: everything is clipped to the animated height
         p.setBrush(UI::Theme::color(30,41,59));p.drawRoundedRect(QRectF(view.x(),view.y(),view.width(),26),4,4);
         const auto history=node.getEditorHistory();
         const auto selected=node.propertyLines("editor_history_sel");
         const QColor ice=UI::Theme::color(203,216,231);
         const UI::IconType icons[]={UI::IconType::Grid2x2,UI::IconType::WinClose,UI::IconType::ResetCanvasLoop,UI::IconType::Save,UI::IconType::ArchiveBox,UI::IconType::Document,UI::IconType::Image,UI::IconType::ClearCacheBroom,UI::IconType::Minus,UI::IconType::Plus};
-        for(int i=0;i<10;++i) {
+        for(int i=0;i<(layout.historyT>.3f?10:0);++i) {
             const auto rect=layout.historyButton(i);
             p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(node.getHoveredEditorControl()==110+i?QColor(40,57,75):QColor(27,39,55)));p.drawRoundedRect(rect,4,4);
             state.icon(QRectF(rect.center()-QPointF(6,6),QSizeF(12,12)),icons[i],ice);
         }
+        {
+            const auto rect=layout.historyToggle();const bool hiddenState=node.getProperty("editor_history_hidden","0")=="1";
+            p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(node.getHoveredEditorControl()==120?QColor(40,57,75):QColor(27,39,55)));p.drawRoundedRect(rect,4,4);
+            state.icon(QRectF(rect.center()-QPointF(6,6),QSizeF(12,12)),hiddenState?UI::IconType::ChevronUp:UI::IconType::ChevronDown,ice);
+        }
         p.setFont(makeNodeFont(8.5f,QFont::Bold));p.setPen(ice);
-        p.drawText(QRectF(view.x()+8,view.y(),std::max(20.,layout.historyButton(0).left()-view.x()-12),26),Qt::AlignVCenter|Qt::AlignLeft,
+        p.drawText(QRectF(view.x()+8,view.y(),std::max(20.,(layout.historyT>.3f?layout.historyButton(0):layout.historyToggle()).left()-view.x()-12),26),Qt::AlignVCenter|Qt::AlignLeft,
                    UI::I18n::text(QString::fromUtf8("История генерации"))+(history.empty()?QString():QString(" · %1/%2").arg(selected.size()).arg(history.size())));
-        if(history.empty()) {
+        if(history.empty()&&layout.historyCapacity()>0) {
             p.setFont(makeNodeFont(8.f));p.setPen(UI::Theme::color(71,85,105));
             p.drawText(QRectF(view.x()+8,view.y()+30,view.width()-16,view.height()-34),Qt::AlignCenter|Qt::TextWordWrap,
                        UI::I18n::text(QString::fromUtf8("Здесь сохраняются все изображения, сгенерированные в этой ноде")));
@@ -90,7 +96,9 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
                 }
             }
         }
-    }    if(node.isSequenceMode() && totalFrames==0) {
+        p.restore();
+    }
+    if(node.isSequenceMode() && totalFrames==0) {
         placeholder(layout.outputViewport(),true);return;
     }
     // 4. Output Cards Grid (Between Toolbar and Bottom Controls)
@@ -217,6 +225,8 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
         drawImageActionBar(p,layout.outputCard(0),node.getHoveredImageActionBtn());
 }
 } // namespace Rendering::Nodes
+
+
 
 
 
