@@ -312,22 +312,33 @@ void CanvasWidget::toggleEditorHistory(const std::shared_ptr<Canvas::NodeEntity>
     const bool hide=node->getProperty("editor_history_hidden","0")!="1";
     node->setProperty("editor_history_hidden",hide?"1":"0");
     const double from=std::atof(node->getProperty("editor_history_t","1").c_str());
+    const double fadeFrom=(!hide&&from<0.01)?0.0:std::atof(node->getProperty("editor_history_f","1").c_str()); // a collapsed panel always re-opens with hidden content
     const QString name=QString("editorHistoryAnim%1").arg(node->getId());
     for(auto* old:findChildren<QVariantAnimation*>(name)){old->stop();old->deleteLater();}
+    // Two stages. Hide: fade buttons and thumbnails, then slide the panel down. Show: slide up, then fade the content in.
     auto* animation=new QVariantAnimation(this);
-    animation->setObjectName(name);animation->setDuration(240);
-    animation->setEasingCurve(hide?QEasingCurve::InCubic:QEasingCurve::OutCubic); // slides down when hiding, up when restoring
-    animation->setStartValue(from);animation->setEndValue(hide?0.0:1.0);
+    animation->setObjectName(name);animation->setDuration(420);
+    animation->setStartValue(0.0);animation->setEndValue(1.0);
     const auto id=node->getId();
-    connect(animation,&QVariantAnimation::valueChanged,this,[this,id](const QVariant& value){
+    connect(animation,&QVariantAnimation::valueChanged,this,[this,id,hide,from,fadeFrom](const QVariant& value){
         if(auto n=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(id))) {
-            n->setProperty("editor_history_t",std::to_string(value.toDouble()));
+            const double progress=value.toDouble(),split=0.4;
+            double slide,fade;
+            if(hide) {
+                fade=fadeFrom*(1.0-std::clamp(progress/split,0.0,1.0));
+                slide=from*(1.0-QEasingCurve(QEasingCurve::InCubic).valueForProgress(std::clamp((progress-split)/(1.0-split),0.0,1.0)));
+            } else {
+                const double slidePart=std::clamp(progress/(1.0-split),0.0,1.0);
+                slide=from+(1.0-from)*QEasingCurve(QEasingCurve::OutCubic).valueForProgress(slidePart);
+                fade=fadeFrom+(1.0-fadeFrom)*std::clamp((progress-(1.0-split))/split,0.0,1.0);
+            }
+            n->setProperty("editor_history_t",std::to_string(slide));n->setProperty("editor_history_f",std::to_string(fade));
             m_imageRenderer->getNodeUiRenderer().invalidateNode(id);update();
         }
     });
     connect(animation,&QVariantAnimation::finished,this,[this,id,hide]{
         if(auto n=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(id))) {
-            n->setProperty("editor_history_t",hide?"0":"1");n->markDirty();
+            n->setProperty("editor_history_t",hide?"0":"1");n->setProperty("editor_history_f",hide?"0":"1");n->markDirty();
             m_imageRenderer->getNodeUiRenderer().invalidateNode(id);update();
         }
     });

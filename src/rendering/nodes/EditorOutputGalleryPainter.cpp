@@ -45,11 +45,14 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
         const auto selected=node.propertyLines("editor_history_sel");
         const QColor ice=UI::Theme::color(203,216,231);
         const UI::IconType icons[]={UI::IconType::Grid2x2,UI::IconType::WinClose,UI::IconType::ResetCanvasLoop,UI::IconType::Save,UI::IconType::ArchiveBox,UI::IconType::Document,UI::IconType::Image,UI::IconType::ClearCacheBroom,UI::IconType::Minus,UI::IconType::Plus};
+        const qreal contentFade=std::clamp(std::atof(node.getProperty("editor_history_f","1").c_str()),0.0,1.0); // buttons and thumbnails fade separately from the slide
+        p.setOpacity(contentFade);
         for(int i=0;i<(layout.historyT>.3f?10:0);++i) {
             const auto rect=layout.historyButton(i);
             p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(node.getHoveredEditorControl()==110+i?QColor(40,57,75):QColor(27,39,55)));p.drawRoundedRect(rect,4,4);
             state.icon(QRectF(rect.center()-QPointF(6,6),QSizeF(12,12)),icons[i],ice);
         }
+        p.setOpacity(1.0);
         {
             const auto rect=layout.historyToggle();const bool hiddenState=node.getProperty("editor_history_hidden","0")=="1";
             p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(node.getHoveredEditorControl()==120?QColor(40,57,75):QColor(27,39,55)));p.drawRoundedRect(rect,4,4);
@@ -58,6 +61,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
         p.setFont(makeNodeFont(8.5f,QFont::Bold));p.setPen(ice);
         p.drawText(QRectF(view.x()+8,view.y(),std::max(20.,(layout.historyT>.3f?layout.historyButton(0):layout.historyToggle()).left()-view.x()-12),26),Qt::AlignVCenter|Qt::AlignLeft,
                    UI::I18n::text(QString::fromUtf8("История генерации"))+(history.empty()?QString():QString(" · %1/%2").arg(selected.size()).arg(history.size())));
+        p.setOpacity(contentFade);
         if(history.empty()&&layout.historyCapacity()>0) {
             p.setFont(makeNodeFont(8.f));p.setPen(UI::Theme::color(71,85,105));
             p.drawText(QRectF(view.x()+8,view.y()+30,view.width()-16,view.height()-34),Qt::AlignCenter|Qt::TextWordWrap,
