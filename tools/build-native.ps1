@@ -1,11 +1,19 @@
-param([string]$BuildDirectory = 'build-jump', [switch]$Test, [switch]$Clean, [string]$QtRoot = 'D:/Qt/6.8.2/msvc2022_64')
+param([string]$BuildDirectory = 'build-jump', [switch]$Test, [switch]$Clean, [string]$QtRoot = 'D:/Qt/6.8.2/msvc2022_64', [string]$Target = '')
 # Keep the default output aligned with build.bat and run.bat.
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $instances = & $vswhere -all -products '*' -format json | ConvertFrom-Json
 $compilerRoot = $null
+$cachePath = Join-Path (Join-Path $projectRoot $BuildDirectory) 'CMakeCache.txt'
+if (Test-Path $cachePath) {
+    $cachedCompiler = [regex]::Match([IO.File]::ReadAllText($cachePath), '(?m)^CMAKE_CXX_COMPILER:FILEPATH=(.*)$').Groups[1].Value.Trim()
+    if ($cachedCompiler -and (Test-Path $cachedCompiler)) {
+        $compilerRoot = (Get-Item $cachedCompiler).Directory.Parent.Parent.Parent.FullName
+    }
+}
 foreach ($instance in ($instances | Sort-Object installationVersion -Descending)) {
+    if ($compilerRoot) { break }
     $candidate = Get-ChildItem (Join-Path $instance.installationPath 'VC\Tools\MSVC') -Directory -ErrorAction SilentlyContinue |
         Sort-Object Name -Descending | Where-Object { Test-Path (Join-Path $_.FullName 'bin\Hostx64\x64\cl.exe') } | Select-Object -First 1
     if ($candidate) { $compilerRoot = $candidate.FullName; break }
@@ -69,6 +77,7 @@ try {
     & cmake @configureArguments
     if ($LASTEXITCODE) { throw 'CMake configure failed.' }
     $buildArguments = @('--build', $buildRoot, '--parallel', '4')
+    if ($Target) { $buildArguments += @('--target', $Target) }
     if ($Clean) { $buildArguments += '--clean-first' }
     & cmake @buildArguments
     if ($LASTEXITCODE) { throw 'Build failed.' }
