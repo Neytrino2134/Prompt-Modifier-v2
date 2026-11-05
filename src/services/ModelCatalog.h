@@ -14,6 +14,8 @@ inline const std::vector<ImageModel>& images() {
         {"gemini-3-pro-image","Nano Banana Pro","gemini","Сложные композиции, точный текст и профессиональное редактирование. До 4K.","PRO"},
         {"gemini-3.1-flash-image","Nano Banana 2","gemini","Быстрая генерация и редактирование с несколькими изображениями. 512px–4K.","FLASH"},
         {"gemini-3.1-flash-lite-image","Nano Banana 2 Lite","gemini","Минимальная задержка для быстрых вариантов и больших очередей. Только 1K.","LITE"},
+        {"gpt-image-2.6-flare","GPT-Image-2.6 Flare","openai","Быстрая генерация и редактирование изображений.","NEW • FAST"},
+        {"gpt-image-2.6-sunburst","GPT-Image-2.6 Sunburst","openai","Детальная генерация и редактирование изображений.","NEW • QUALITY"},
         {"gpt-image-2.5-flare","GPT-Image-2.5 Flare","openai","Быстрая повседневная генерация и редактирование изображений.","FAST"},
         {"gpt-image-2.5-sunburst","GPT-Image-2.5 Sunburst","openai","Максимальная точность для сложных визуальных задач и редактирования.","QUALITY"},
         {"gpt-image-2","GPT-Image-2","openai","Генерация и редактирование с настраиваемыми размерами изображения.","IMAGE"}};
@@ -41,7 +43,7 @@ inline QStringList ratios(QString id) {
     return result;
 }
 inline QStringList qualities(QString id) {
-    if(id.startsWith("gpt-image-2.5"))return {"auto","low","medium","high","xhigh","max"};
+    if(id.startsWith("gpt-image-2.5") || id.startsWith("gpt-image-2.6"))return {"auto","low","medium","high","xhigh","max"};
     if(provider(id)=="openai")return {"auto","low","medium","high"};
     return {};
 }

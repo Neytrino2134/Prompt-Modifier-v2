@@ -80,6 +80,7 @@ void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity
     if(request.provider!="comfy-local")request.provider=Services::Models::provider(model);
     request.quality = QString::fromStdString(node->getQuality());
     request.outputFormat = QString::fromStdString(node->getOutputFormat());
+    request.providerOptions["complexity"] = QString::fromStdString(node->getProperty("openai_complexity", "high"));
     request.owner = origin + ":" + QString::number(node->getId());
     request.nodeTitle = QString::fromStdString(node->getTitle());
     request.generationToken = token;

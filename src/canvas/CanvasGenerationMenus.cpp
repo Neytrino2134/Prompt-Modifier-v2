@@ -136,6 +136,22 @@ void CanvasWidget::showQualityMenu(const std::shared_ptr<Canvas::NodeEntity> &no
         });
     }
 
+    if (QString::fromStdString(node->getModel()).startsWith("gpt-image-2.6")) {
+        auto *complexity = new GlassMenu("Complexity", &menu);
+        menu.addMenu(complexity);
+        complexity->setStyleSheet(menu.styleSheet());
+        for (const auto &value : QStringList{"low", "medium", "high"}) {
+            auto *action = complexity->addAction(value.toUpper());
+            action->setCheckable(true);
+            action->setChecked(node->getProperty("openai_complexity", "high") == value.toStdString());
+            connect(action, &QAction::triggered, this, [this, node, value] {
+                node->setProperty("openai_complexity", value.toStdString());
+                node->markDirty();
+                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                update();
+            });
+        }
+    }
     menu.addSeparator();
     QMenu *fmtSub = new GlassMenu("Output Format", &menu);
     menu.addMenu(fmtSub);

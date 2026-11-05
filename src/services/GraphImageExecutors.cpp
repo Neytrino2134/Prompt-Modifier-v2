@@ -216,6 +216,7 @@ void GraphExecutionEngine::executeImageOutput(NodeExecutionContext &context) {
     if(request.provider!="comfy-local")request.provider=Models::provider(request.model);
     request.quality = QString::fromStdString(config->getQuality());
     request.outputFormat = QString::fromStdString(config->getOutputFormat());
+    request.providerOptions["complexity"] = QString::fromStdString(config->getProperty("openai_complexity", "high"));
     request.nodeTitle = title;
     request.owner = m_documentId + ":" + QString::number(nodeId);
     request.generationToken = QUuid::createUuid().toString(QUuid::WithoutBraces);

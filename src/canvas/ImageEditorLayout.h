@@ -15,7 +15,7 @@ struct ImageEditorLayout {
     float batchY,sequenceY,sequenceH,promptBarY,promptBarH,promptY,controlsY;
     float lowerExtra=0,minLowerExtra=-52,maxLowerExtra=0; // the divider grows / shrinks the prompt block
     bool sourceBankB=false;
-    bool sequenceEnabled=false;
+    bool sequenceEnabled=false, openai=false;
     float inputPreviewSize,outputPreviewSize;
     inline static const QStringList quickRatios={"1:1","16:9","9:16","4:3"};
     inline static const QStringList quickResolutions={"512px","1K","2K","4K"};
@@ -24,6 +24,7 @@ struct ImageEditorLayout {
         outputPreviewSize=GalleryPreviewSize::get(node,true,112);
         sourceBankB=node.getProperty("editor_source_bank","A")=="B";
         sequenceEnabled=node.isSequenceMode();
+        openai=node.getProperty("provider","gemini")=="openai";
         leftW=std::clamp(node.getBounds().width*.36f,300.f,560.f);rightX=leftX+leftW+16;rightW=node.getBounds().width-rightX-24;
         contentY=node.getHeaderHeight()+12;contentH=node.getBounds().height-contentY-40;
         sequenceH=120;
@@ -41,7 +42,7 @@ struct ImageEditorLayout {
     QRectF model() const {return {rightX,controlsY,rightW,52};}
     QRectF ratioPanel() const {return {rightX,controlsY+60,(rightW-10)/2,88};}
     QRectF resolutionPanel() const {return {rightX+(rightW+10)/2,controlsY+60,(rightW-10)/2,88};}
-    QRectF option(int index) const {if(index==1)return {};return {rightX+(index==2?(rightW+8)/2:0),controlsY+156,(rightW-8)/2,48};}
+    QRectF option(int index) const {if(!openai){if(index==1)return {};return {rightX+(index==2?(rightW+8)/2:0),controlsY+156,(rightW-8)/2,48};} const float w=(rightW-16)/3;return {rightX+index*(w+8),controlsY+156,w,48};}
     QRectF run() const {return {rightX,controlsY+212,rightW-54,40};}
     QRectF clear() const {return {rightX+rightW-44,controlsY+212,44,40};}
     QRectF quick(bool resolution,int index) const {

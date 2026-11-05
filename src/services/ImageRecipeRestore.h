@@ -17,6 +17,7 @@ inline void restoreImageRecipe(Canvas::NodeEntity& node,const QJsonObject& recip
     const auto roles=recipe["imageRoles"].toObject();auto a=paths(roles["a"].toArray());if(a.empty())a=paths(recipe["images"].toArray());
     if(!a.empty()){node.setEditorInputImages(a);node.setImagePathA(a.front());}auto b=paths(roles["b"].toArray());node.setEditorInputImagesB(b);if(!b.empty())node.setImagePathB(b.front());
     const auto options=recipe["providerOptions"].toObject();
+    property("openai_complexity",options["complexity"].toString("high"));
     property("comfy_server_url",options["serverUrl"].toString("http://127.0.0.1:8188"));
     property("comfy_workflow_json",QString::fromUtf8(QJsonDocument(options["workflow"].toObject()).toJson(QJsonDocument::Compact)));
     QStringList outputs;for(auto v:options["outputNodes"].toArray())outputs<<v.toString();property("comfy_output_nodes",outputs.join(','));

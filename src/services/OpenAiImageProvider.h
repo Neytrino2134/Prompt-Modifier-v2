@@ -50,8 +50,12 @@ public:
         static QNetworkAccessManager network;
         QNetworkRequest request(QUrl(r.images.isEmpty()?"https://api.openai.com/v1/images/generations":"https://api.openai.com/v1/images/edits"));
         request.setRawHeader("Authorization","Bearer "+key.toUtf8());request.setTransferTimeout(300000);
-        const QJsonObject fields{{"model",r.model},{"prompt",r.prompt},{"size",r.providerOptions["size"]},
+        QJsonObject fields{{"model",r.model},{"prompt",r.prompt},{"size",r.providerOptions["size"]},
                                  {"quality",r.quality},{"output_format",r.outputFormat}};
+        if(r.model.startsWith("gpt-image-2.6")) {
+            const auto complexity=r.providerOptions["complexity"].toString("high");
+            fields["complexity"]=QStringList{"low","medium","high"}.contains(complexity)?complexity:QString("high");
+        }
         QNetworkReply* reply;
         if(r.images.isEmpty()) {
             request.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");

@@ -54,7 +54,7 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
                     update();
                 });
         } else if (control == 4)
-            openNodeInspector(hitNode);
+            showQualityMenu(hitNode, event->pos());
         else if (control == 5)
             showProviderMenu(hitNode, event->pos());
         else if (control == 6) {
