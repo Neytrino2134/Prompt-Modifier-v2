@@ -29,9 +29,9 @@ QString VectorIcons::getSvgTemplate(IconType type) {
     case IconType::ModelSpeech:
         body=R"(<rect x="8.6" y="2.8" width="6.8" height="12" rx="3.4" fill="COLOR" fill-opacity=".22"/><path d="M5 11.2a7 7 0 0 0 14 0M12 18.2v3M8.6 21.2h6.8"/><path d="M21 8.5v3M3 8.5v3" stroke-opacity=".55"/>)";break;
     case IconType::AspectRatio:
-        body=R"(<rect x="3" y="6" width="18" height="12" rx="2" fill="COLOR" fill-opacity=".16"/><path d="M7 10V8h2M17 14v2h-2M7 14v2h2M17 10V8h-2" stroke-width="1.6"/><path d="M3 2.5h4M17 2.5h4M3 21.5h4M17 21.5h4" stroke-opacity=".45"/>)";break;
+        body=R"(<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10V8h2M17 14v2h-2M7 14v2h2M17 10V8h-2" stroke-width="1.6"/><path d="M3 2.5h4M17 2.5h4M3 21.5h4M17 21.5h4" stroke-opacity=".45"/>)";break;
     case IconType::Resolution:
-        body=R"(<rect x="3" y="3" width="18" height="18" rx="2" fill="COLOR" fill-opacity=".14"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18" stroke-opacity=".6" stroke-width="1.3"/><path d="M13 11l4-4M13 7h4v4" stroke-width="1.8"/>)";break;
+        body=R"(<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18" stroke-opacity=".6" stroke-width="1.3"/><path d="M13 11l4-4M13 7h4v4" stroke-width="1.8"/>)";break;
     case IconType::MediaPlay:body=R"(<path fill="COLOR" stroke="none" d="M7 3l15 9L7 21z"/>)";break;
     case IconType::MediaPause:body=R"(<rect x="5" y="3" width="5" height="18" rx="1" fill="COLOR" stroke="none"/><rect x="14" y="3" width="5" height="18" rx="1" fill="COLOR" stroke="none"/>)";break;
     case IconType::MediaStop:body=R"(<rect x="4" y="4" width="16" height="16" rx="2" fill="COLOR" stroke="none"/>)";break;

@@ -28,7 +28,7 @@ inline QPixmap ratioFramePixmap(const QString& ratio,int size,const QString& col
         const double aspect=w>0&&h>0?w/h:1.;const double box=size*2-6;
         const double rw=aspect>=1?box:box*aspect,rh=aspect>=1?box/aspect:box;
         QRectF frame((size*2-rw)/2,(size*2-rh)/2,rw,rh);
-        QColor c(color);painter.setPen(QPen(c,2.4,ratio=="Auto"?Qt::DashLine:Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));c.setAlpha(45);painter.setBrush(c);
+        QColor c(color);painter.setPen(QPen(c,2.4,ratio=="Auto"?Qt::DashLine:Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));painter.setBrush(Qt::NoBrush);
         painter.drawRoundedRect(frame,3,3);
     }
     pixmap.setDevicePixelRatio(2.0);return pixmap;
@@ -43,7 +43,7 @@ public:
         const int headingIcon=options.empty()?0:options.front().iconKind;
         if(headingIcon) {
             auto* headingRow=new QHBoxLayout;headingRow->setSpacing(8);
-            auto* mark=new QLabel(this);mark->setPixmap(VectorIcons::getPixmap(headingIcon==1?IconType::AspectRatio:IconType::Resolution,22,"#57d9ff"));mark->setFixedSize(24,24);
+            auto* mark=new QLabel(this);mark->setPixmap(VectorIcons::getPixmap(headingIcon==1?IconType::AspectRatio:IconType::Resolution,22,"#ffffff"));mark->setFixedSize(24,24);
             headingRow->addWidget(mark);headingRow->addWidget(heading,1);root->addLayout(headingRow);
         } else root->addWidget(heading);
         PopupMotion::dragHandle(this,heading);
@@ -58,7 +58,8 @@ public:
             }
             auto* button=new QPushButton(content);button->setObjectName("generationChoice");button->setProperty("optionId",option.id);button->setCheckable(true);button->setChecked(option.id==current);button->setCursor(Qt::PointingHandCursor);button->setAutoDefault(false);
             auto* box=new QVBoxLayout(button);box->setContentsMargins(13,10,13,10);box->setSpacing(5);
-            auto* name=new QLabel((option.id==current?"✓  ":"")+option.title,button);name->setStyleSheet("font-size:14px;font-weight:700;color:#e0f3ff;");name->setAttribute(Qt::WA_TransparentForMouseEvents);
+            if(grid)box->setAlignment(Qt::AlignTop);
+            auto* name=new QLabel((option.id==current&&!option.iconKind?"✓  ":"")+option.title,button);name->setStyleSheet("font-size:14px;font-weight:700;color:#e0f3ff;");name->setAttribute(Qt::WA_TransparentForMouseEvents);
             if(!grid) { // model icon before the name; star on the right marks the favourite of the provider
                 auto* top=new QHBoxLayout;top->setContentsMargins(0,0,0,0);top->setSpacing(8);
                 auto* icon=new QLabel(button);icon->setPixmap(VectorIcons::getPixmap(modelIcon(option.id),22,"#57d9ff"));icon->setFixedSize(24,24);icon->setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -73,7 +74,7 @@ public:
             } else if(option.iconKind) {
                 auto* top=new QHBoxLayout;top->setContentsMargins(0,0,0,0);top->setSpacing(8);
                 auto* icon=new QLabel(button);
-                icon->setPixmap(option.iconKind==1?ratioFramePixmap(option.id,24,"#57d9ff"):VectorIcons::getPixmap(IconType::Resolution,22,"#57d9ff"));
+                icon->setPixmap(option.iconKind==1?ratioFramePixmap(option.id,24,"#ffffff"):VectorIcons::getPixmap(IconType::Resolution,22,"#ffffff"));
                 icon->setFixedSize(26,26);icon->setAlignment(Qt::AlignCenter);icon->setAttribute(Qt::WA_TransparentForMouseEvents);
                 top->addWidget(icon);top->addWidget(name,1);box->addLayout(top);
             } else box->addWidget(name);

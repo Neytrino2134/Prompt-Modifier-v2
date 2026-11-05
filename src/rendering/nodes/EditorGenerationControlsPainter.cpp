@@ -41,7 +41,7 @@ void paintEditorGenerationControls(const ImageEditorPaintContext &state) {
         const QString title = layout.openai ? (quality ? "Quality · " : resolution ? "Res · " : "Ratio · ")
                                             : (resolution ? "Resolution · " : "Aspect Ratio · ");
         if (!quality)
-            state.icon(QRectF(box.left() + 12, box.top() + 5, 16, 16), resolution ? UI::IconType::Resolution : UI::IconType::AspectRatio, UI::Theme::color(120, 205, 235));
+            state.icon(QRectF(box.left() + 12, box.top() + 5, 16, 16), resolution ? UI::IconType::Resolution : UI::IconType::AspectRatio, QColor(255, 255, 255));
         const float titleShift = quality ? 0.f : 22.f;
         p.drawText(box.adjusted(12 + titleShift, 5, -44, -57), Qt::AlignLeft | Qt::AlignVCenter, p.fontMetrics().elidedText(UI::I18n::text(title + current), Qt::ElideRight, int(box.width() - 56 - titleShift)));
         if (quality) {
@@ -57,9 +57,12 @@ void paintEditorGenerationControls(const ImageEditorPaintContext &state) {
             resolution ? Canvas::ImageEditorLayout::quickResolutions : Canvas::ImageEditorLayout::quickRatios;
         const auto supported =
             resolution ? Services::Models::resolutions(model) : Services::Models::ratios(model);
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < 4; ++i) {
+            const bool ok = supported.contains(choices[i]);
             state.button(layout.quick(resolution, i), choices[i], (resolution ? 20 : 10) + i,
-                         current == choices[i], supported.contains(choices[i]));
+                         current == choices[i], ok, 16);
+            state.presetIcon(layout.quick(resolution, i), choices[i], resolution, ok);
+        }
     }
     state.toggle(layout.option(0), "Auto Download", "Save generated images", 3, node.isAutoDownload());
     state.button(layout.run(), node.isGenerating() ? "Generating…" : "Generate Images", 6, true,

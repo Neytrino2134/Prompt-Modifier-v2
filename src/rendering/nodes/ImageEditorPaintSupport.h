@@ -38,14 +38,27 @@ struct ImageEditorPaintContext {
         p.setPen(Qt::NoPen);p.setBrush(UI::Theme::button(node.getHoveredEditorControl()==id?QColor(29,77,101):QColor(24,36,52)));p.drawRoundedRect(rect,4,4);icon(rect,type);
     }
 
-    void button(QRectF rect, QString label, int id, bool checked = false, bool enabled = true) const {
+    // Preset icon: outlined white frame in the ratio's proportions (ratio presets) or the resolution icon.
+    void presetIcon(QRectF rect, const QString &value, bool resolution, bool enabled = true) const {
+        const QColor color = enabled ? QColor(255, 255, 255) : UI::Theme::color(78, 94, 113);
+        if (resolution) { icon(QRectF(rect.left() + 8, rect.center().y() - 8, 16, 16), UI::IconType::Resolution, color); return; }
+        const auto parts = value.split(':');
+        const double w = parts.value(0).toDouble(), h = parts.value(1).toDouble(), aspect = w > 0 && h > 0 ? w / h : 1.;
+        const double box = 13, rw = aspect >= 1 ? box : box * aspect, rh = aspect >= 1 ? box / aspect : box;
+        const QPointF c(rect.left() + 16, rect.center().y());
+        p.setPen(QPen(color, 1.5, value == "Auto" ? Qt::DashLine : Qt::SolidLine));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(QRectF(c.x() - rw / 2, c.y() - rh / 2, rw, rh), 2.5, 2.5);
+    }
+
+    void button(QRectF rect, QString label, int id, bool checked = false, bool enabled = true, float textInset = 0) const {
         const bool hover = node.getHoveredEditorControl() == id && enabled;
         p.setPen(Qt::NoPen);
         p.setBrush(checked ? UI::Theme::color(0, 126, 174) : hover ? UI::Theme::color(29, 77, 101) : UI::Theme::color(24, 36, 52));
         p.drawRoundedRect(rect, 7, 7);
         p.setPen(enabled ? QColor(checked ? 230 : 195, checked ? 248 : 216, 255) : UI::Theme::color(78, 94, 113));
         p.setFont(QFont("Segoe UI", 9, QFont::DemiBold));
-        drawButtonText(p, rect.adjusted(7, 0, -7, 0), UI::I18n::text(label), hover);
+        drawButtonText(p, rect.adjusted(7 + textInset, 0, -7, 0), UI::I18n::text(label), hover);
     }
 
     void toggle(QRectF rect, QString title, QString subtitle, int id, bool on) const {
