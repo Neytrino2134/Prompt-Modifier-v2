@@ -121,8 +121,8 @@ void BottomNodeDock::toggleCompactControls() {
 
     if (m_eyeBtn) {
         m_eyeBtn->setIcon(VectorIcons::get(
-            m_isControlsHidden ? IconType::EyeOff : IconType::Eye,
-            14,
+            m_isControlsHidden ? IconType::PxEyeOff : IconType::PxEye,
+            11,
             m_isControlsHidden ? "#0ea5e9" : "#94a3b8",
             "#ffffff",
             "#38bdf8"
@@ -238,7 +238,7 @@ void BottomNodeDock::setPaletteExpanded(bool show) {
     auto* dock = static_cast<ToolPanelSurface*>(m_mainDockWidget);
     auto* pill = static_cast<ToolPanelSurface*>(m_topPillWidget);
     m_paletteHidden = !show;
-    m_collapseBtn->setIcon(VectorIcons::get(show ? IconType::ChevronDown : IconType::ChevronUp, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
+    m_collapseBtn->setIcon(VectorIcons::get(show ? IconType::PxChevronDown : IconType::PxChevronUp, 11, "#94a3b8", "#ffffff", "#f1f5f9"));
     m_collapseBtn->setToolTip(show ? "Collapse Node Palette" : "Expand Node Palette");
     const bool appearing = show && !m_mainDockWidget->isVisible();
     if (appearing) {
@@ -332,7 +332,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
 
     // Button 1: Full View (All Tools)
     auto* fullViewBtn = new QPushButton(m_topPillWidget);
-    fullViewBtn->setIcon(VectorIcons::get(IconType::Grid2x2, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
+    fullViewBtn->setIcon(VectorIcons::get(IconType::PxGrid, 11, "#94a3b8", "#ffffff", "#f1f5f9"));
     fullViewBtn->setIconSize(QSize(11, 11));
     fullViewBtn->setToolTip("Full View (All Tools)");
     fullViewBtn->setCheckable(true);
@@ -346,7 +346,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
 
     // Button 2: Simple View
     auto* simpleViewBtn = new QPushButton(m_topPillWidget);
-    simpleViewBtn->setIcon(VectorIcons::get(IconType::TwoCapsules, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
+    simpleViewBtn->setIcon(VectorIcons::get(IconType::PxCapsules, 11, "#94a3b8", "#ffffff", "#f1f5f9"));
     simpleViewBtn->setIconSize(QSize(11, 11));
     simpleViewBtn->setToolTip("Simple View (Catalog, General, Input, Output, AI Tools, 3D, File)");
     simpleViewBtn->setCheckable(true);
@@ -361,7 +361,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
 
     // Button 3: Analysis View
     auto* analysisViewBtn = new QPushButton(m_topPillWidget);
-    analysisViewBtn->setIcon(VectorIcons::get(IconType::Search, 13, "#94a3b8", "#ffffff", "#f1f5f9"));
+    analysisViewBtn->setIcon(VectorIcons::get(IconType::PxSearch, 11, "#94a3b8", "#ffffff", "#f1f5f9"));
     analysisViewBtn->setIconSize(QSize(11, 11));
     analysisViewBtn->setToolTip("Analysis View (Simple + Processing)");
     analysisViewBtn->setCheckable(true);
@@ -375,7 +375,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
 
     // Button 4: Video View
     auto* videoViewBtn = new QPushButton(m_topPillWidget);
-    videoViewBtn->setIcon(VectorIcons::get(IconType::VideoCamera, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
+    videoViewBtn->setIcon(VectorIcons::get(IconType::PxVideo, 11, "#94a3b8", "#ffffff", "#f1f5f9"));
     videoViewBtn->setIconSize(QSize(11, 11));
     videoViewBtn->setToolTip("Video View (Simple + Scripts & Video)");
     videoViewBtn->setCheckable(true);
@@ -389,7 +389,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
 
     // Button 5: Characters View
     auto* charViewBtn = new QPushButton(m_topPillWidget);
-    charViewBtn->setIcon(VectorIcons::get(IconType::User, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
+    charViewBtn->setIcon(VectorIcons::get(IconType::PxUser, 11, "#94a3b8", "#ffffff", "#f1f5f9"));
     charViewBtn->setIconSize(QSize(11, 11));
     charViewBtn->setToolTip("Characters View (Simple + Characters)");
     charViewBtn->setCheckable(true);
@@ -408,7 +408,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
 
     // Eye button: Toggle show/hide view modes
     m_eyeBtn = new QPushButton(m_topPillWidget);
-    m_eyeBtn->setIcon(VectorIcons::get(IconType::Eye, 14, "#94a3b8", "#ffffff", "#f1f5f9"));
+    m_eyeBtn->setIcon(VectorIcons::get(IconType::PxEye, 11, "#94a3b8", "#ffffff", "#f1f5f9"));
     m_eyeBtn->setIconSize(QSize(11, 11));
     m_eyeBtn->setToolTip("Hide View Modes");
     m_eyeBtn->setCursor(Qt::PointingHandCursor);
@@ -422,7 +422,7 @@ void BottomNodeDock::setupUi(QWidget* parent) {
 
     // Collapse toggle button
     m_collapseBtn = new QPushButton(m_topPillWidget);
-    m_collapseBtn->setIcon(VectorIcons::get(IconType::ChevronDown, 12, "#94a3b8", "#ffffff", "#f1f5f9"));
+    m_collapseBtn->setIcon(VectorIcons::get(IconType::PxChevronDown, 11, "#94a3b8", "#ffffff", "#f1f5f9"));
     m_collapseBtn->setIconSize(QSize(11, 11));
     m_collapseBtn->setToolTip("Collapse Node Palette");
     m_collapseBtn->setCursor(Qt::PointingHandCursor);
