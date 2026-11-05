@@ -18,14 +18,15 @@ struct NodeHeaderLayout {
     bool toolsHidden=false;
     // Tools toggle (Hide tools / More tools) sits at the end of the copy / paste group.
     static constexpr int toolsToggleId=13;
-    static bool inToolsGroup(int id) { return id==5||id==6||id==4||id==3; }
-    int toggleIndex() const { return toolsHidden?3:7; }
+    // Help, rename, clear, copy, paste, duplicate: everything left of the host group.
+    static bool inToolsGroup(int id) { return id==9||id==8||id==7||id==5||id==6||id==4||id==3; }
+    int toggleIndex() const { return toolsHidden?0:7; }
     float toggleX() const { return width-10.f-size()-3*actionPitch()-12-windowGroupWidth(); }
     float size() const { return float(NodeVisualGeometry::buttonSize); }
     float actionPitch() const { return size()+4; }
     // The host group sits between the actions and Sever Connections, shifting the actions left.
     float windowGroupWidth() const { return hostControls?hostControls*actionPitch()+6:0.f; }
-    bool singleRow() const { return width>=(toolsHidden?9:14)*actionPitch()+212+windowGroupWidth(); }
+    bool singleRow() const { return width>=(toolsHidden?6:14)*actionPitch()+212+windowGroupWidth(); }
     float topPitch() const { return std::min(actionPitch(),std::max(size(),(width-20-size())/5)); }
     float secondRowY() const { return 10+size()+8; }
     float rowPitch() const { return size()+6; }
@@ -56,7 +57,6 @@ struct NodeHeaderLayout {
         }
         const auto pos=std::find(actions.begin(),actions.end(),id)-actions.begin();
         if(singleRow()) {
-            if(toolsHidden&&pos<3)return {toggleX()-(3-pos)*actionPitch()-6,10,size(),size()};
             const int gaps=(pos>=3)+(pos>=7)+(pos>=9);
             return {width-10.-size()-(9-pos)*actionPitch()-(3-gaps)*6-(pos<7?windowGroupWidth()+actionPitch():0.f),10,size(),size()};
         }
@@ -75,7 +75,7 @@ struct NodeHeaderLayout {
     }
     QRectF title() const {
         const float x=float(button(11).right())+20;
-        const float right=float(singleRow()?button(9).left():hostOnTop()?windowButton(0).left():button(2).left())-8;
+        const float right=float(singleRow()?button(toolsHidden?toolsToggleId:9).left():hostOnTop()?windowButton(0).left():button(2).left())-8;
         return {x,10,std::max(0.f,right-x),size()};
     }
     int hitWindowButton(float x,float y) const {
@@ -90,7 +90,7 @@ struct NodeHeaderLayout {
     }
     bool hasStatusPills() const {return !NodePresentation::simple() && singleRow() && width>=1040;}
     QRectF statusPill(int index) const {
-        const float x=float(button(9).left())-12-158;
+        const float x=float(button(toolsHidden?toolsToggleId:9).left())-12-158;
         const float y=10+(size()-22)/2;
         if(index==1)return {x,y,98,22};
         if(index==0)return {x+106,y,22,22};

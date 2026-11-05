@@ -60,6 +60,7 @@ void paintHeader(const NodePaintContext& context) {
         const bool active=id==11 && (node.isInWindow()?node.getProperty("window_on_top")=="1":node.isPinned());
         const int icon=(id==10 && node.isCollapsed())?13:(id==1 && node.isHosted())?14:id;
         const auto r=layout.button(id);
+        if(r.isNull())continue; // collapsed behind the tools toggle
         control(p,r,icon,node.getHoveredHeaderButton()==id,active);
     }
     for(int index=0;index<layout.hostControls;++index) {
@@ -112,9 +113,7 @@ void paintHeader(const NodePaintContext& context) {
     }
     if(layout.singleRow()) {
         for(int id:{5,2,0}) {
-            if(layout.toolsHidden&&id==5) { // the group is collapsed: the divider precedes the toggle
-                const auto t=layout.button(Canvas::NodeHeaderLayout::toolsToggleId);p.drawLine(QPointF(t.left()-3,14),QPointF(t.left()-3,buttonBottom-4));continue;
-            }
+            if(layout.toolsHidden&&id==5)continue; // the whole group is collapsed
             const auto r=layout.button(id);p.drawLine(QPointF(r.left()-4,14),QPointF(r.left()-4,buttonBottom-4));
         }
     }
