@@ -121,6 +121,7 @@ void MainWindow::setupHeaderActions() {
         connect(m_appHeader->getTabsBar(), &UI::TabsBar::tabCloseRequested, this, &MainWindow::onTabClosed);
         connect(m_appHeader->getTabsBar(), &UI::TabsBar::tabSwitched, this, &MainWindow::onTabSwitched);
         connect(m_appHeader->getTabsBar(), &UI::TabsBar::tabRenamed, this, &MainWindow::onTabRenamed);
+        connect(m_appHeader->getTabsBar(), &UI::TabsBar::tabsReordered, this, [this] { requestRealtimeSave(); });
     }
 
     auto openEditor = [this]() {

@@ -42,8 +42,10 @@ signals:
     void tabAddRequested();
     void tabCloseRequested(const QString& tabId);
     void tabRenamed(const QString& tabId, const QString& newName);
+    void tabsReordered();
 
 private:
+    void moveTabTo(const QString& id, int globalX);
     void rebuildTabButtons();
     void updateTabGeometry();
     void startRenaming(const QString& tabId, QWidget* tabWidget, QLabel* label);

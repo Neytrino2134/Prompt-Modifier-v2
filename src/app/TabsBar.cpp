@@ -3,6 +3,7 @@
 #include "UiDesign.h"
 #include "TabsBar.h"
 #include <QMouseEvent>
+#include <QApplication>
 #include "TextEntryDialog.h"
 #include "Localization.h"
 #include <QScrollArea>
@@ -115,15 +116,41 @@ signals:
     void closeClicked(const QString& id);
     void renameRequested(const QString& id);
     void widthChanged();
+    void dragMoved(const QString& id, int globalX);
+    void dragFinished();
 
 protected:
     void mousePressEvent(QMouseEvent* event) override {
         if (event->button() == Qt::LeftButton) {
             event->accept();
+            m_pressGlobal = event->globalPosition().toPoint();
+            m_dragging = false;
             emit tabClicked(m_id);
             return;
         }
         QWidget::mousePressEvent(event);
+    }
+
+    // Dragging a tab sideways reorders it among its neighbours (the bar swaps the widgets live).
+    void mouseMoveEvent(QMouseEvent* event) override {
+        if (!(event->buttons() & Qt::LeftButton)) { QWidget::mouseMoveEvent(event); return; }
+        const QPoint global = event->globalPosition().toPoint();
+        if (!m_dragging && (global - m_pressGlobal).manhattanLength() >= QApplication::startDragDistance()) {
+            m_dragging = true;
+            setCursor(Qt::ClosedHandCursor);
+        }
+        if (m_dragging)
+            emit dragMoved(m_id, global.x());
+        event->accept();
+    }
+
+    void mouseReleaseEvent(QMouseEvent* event) override {
+        if (m_dragging) {
+            m_dragging = false;
+            setCursor(Qt::PointingHandCursor);
+            emit dragFinished();
+        }
+        QWidget::mouseReleaseEvent(event);
     }
 
     void mouseDoubleClickEvent(QMouseEvent* event) override {
@@ -199,6 +226,8 @@ private:
         return QWidget::eventFilter(watched, event);
     }
 
+    QPoint m_pressGlobal;
+    bool m_dragging{false};
     QString m_id;
     QString m_name;
     bool m_isActive{false};
@@ -342,6 +371,8 @@ void TabsBar::rebuildTabButtons() {
         });
 
         connect(tabWidget, &TabItemWidget::widthChanged, this, [this] { updateTabGeometry(); });
+        connect(tabWidget, &TabItemWidget::dragMoved, this, [this](const QString& tid, int globalX) { moveTabTo(tid, globalX); });
+        connect(tabWidget, &TabItemWidget::dragFinished, this, [this] { emit tabsReordered(); });
         connect(tabWidget, &TabItemWidget::closeClicked, this, [this](const QString& tid) {
             emit tabCloseRequested(tid);
         });
@@ -366,6 +397,33 @@ void TabsBar::rebuildTabButtons() {
         tabWidget->show();
     }
     updateTabGeometry();
+}
+
+void TabsBar::moveTabTo(const QString& id, int globalX) {
+    TabItemWidget* dragged = nullptr;
+    int current = -1;
+    std::vector<TabItemWidget*> widgets;
+    for (int i = 0; i < m_tabsLayout->count(); ++i)
+        if (auto* tab = qobject_cast<TabItemWidget*>(m_tabsLayout->itemAt(i)->widget())) {
+            if (tab->getId() == id) { dragged = tab; current = int(widgets.size()); }
+            widgets.push_back(tab);
+        }
+    if (!dragged) return;
+    // The new slot is the number of other tabs whose centre lies left of the cursor.
+    int target = 0;
+    for (auto* tab : widgets)
+        if (tab != dragged && tab->mapToGlobal(QPoint(tab->width() / 2, 0)).x() < globalX) ++target;
+    if (target == current) return;
+    m_tabsLayout->removeWidget(dragged);
+    m_tabsLayout->insertWidget(target, dragged);
+    const auto from = std::find_if(m_tabs.begin(), m_tabs.end(), [&](const ProjectTab& t) { return t.id == id; });
+    if (from != m_tabs.end()) {
+        const ProjectTab moved = *from;
+        m_tabs.erase(from);
+        m_tabs.insert(m_tabs.begin() + std::min<size_t>(target, m_tabs.size()), moved);
+    }
+    m_tabsLayout->activate();
+    if (auto* scroll = findChild<QScrollArea*>("canvasTabsScroll")) scroll->ensureWidgetVisible(dragged, 0, 0);
 }
 
 void TabsBar::updateTabGeometry() {

@@ -73,6 +73,9 @@ void AppHeader::setRealtimeSave(bool on) {
         auto *overlay = new Overlay(m_autoSaveLabel);
         overlay->setObjectName("realtimeShimmer");
         overlay->setAttribute(Qt::WA_TransparentForMouseEvents);
+        // The pill's selector-less badge stylesheet cascades to children and would paint an opaque fill over the text.
+        overlay->setAttribute(Qt::WA_NoSystemBackground);
+        overlay->setStyleSheet("background:transparent;border:0;padding:0;");
         overlay->setGeometry(m_autoSaveLabel->rect());
         overlay->hide();
         m_autoSaveLabel->installEventFilter(this);
