@@ -26,6 +26,13 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
     // Two switch buttons instead of the Input A / B menu; the page arrows and counter are gone.
     state.button(layout.bankButton(0), "Input A", 63, !Canvas::EditorCanvasPaging::sourceB(node));
     state.button(layout.bankButton(1), "Input B", 64, Canvas::EditorCanvasPaging::sourceB(node));
+    {   // Provider switch (replaces the provider menu): Comfy / OpenAI / Google
+        const bool comfy = node.getProperty("provider", "gemini") == "comfy-local";
+        const bool openai = !comfy && Services::Models::provider(QString::fromStdString(node.getModel())) == "openai";
+        state.button(layout.providerButton(0), "Comfy", 140, comfy);
+        state.button(layout.providerButton(1), "OpenAI", 141, openai);
+        state.button(layout.providerButton(2), "Google", 142, !comfy && !openai);
+    }
 
     // Input header action icons [📄] [🔗] [🔄]
     float iconX = leftX + leftW - 20.0f;

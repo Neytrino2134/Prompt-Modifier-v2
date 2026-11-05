@@ -26,6 +26,12 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
     }
     if(!hitNode->isSequenceMode()&&(layout.control(32).contains(QPointF(localX,localY))||layout.control(33).contains(QPointF(localX,localY))))return true;
     const int control = layout.controlAt(QPointF(localX, localY), hitNode->isSequenceMode());
+    // Widget position of a button's bottom-left corner: generation menus open there, left-aligned.
+    const auto below = [&](const QRectF &rect) {
+        const auto bounds = hitNode->getBounds();
+        const auto screen = m_camera.worldToScreen(bounds.x + float(rect.left()), bounds.y + float(rect.bottom()), width(), height());
+        return QPoint(qRound(screen.x), qRound(screen.y));
+    };
     if (control >= 0) {
         // A control press is never the start of an image drag-out. Menus below open inside this
         // press, and a stale candidate let the held button start a blocking QDrag over the menu.
@@ -41,12 +47,21 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
             const bool bankB=!output&&Canvas::EditorCanvasPaging::sourceB(*hitNode);const int count=output?Canvas::EditorCanvasPaging::outputCount(*hitNode):bankB?std::min(64,std::max(int(hitNode->getEditorInputImagesB().size()),hitNode->getImagePathB().empty()?0:1)):std::min(64,std::max(int(hitNode->getEditorInputImages().size()),hitNode->getImagePathA().empty()?0:1));
             for(int i=0;i<count;++i){const bool current=output?hitNode->isEditorOutputChecked(i):hitNode->isEditorInputChecked(i,bankB);const bool value=mode==0?true:mode==1?false:!current;if(output)hitNode->setEditorOutputChecked(i,value);else hitNode->setEditorInputChecked(i,value,bankB);}
         } else if (control == 0)
-            showModelSelectionMenu(hitNode, event->pos());
+            showModelSelectionMenu(hitNode, below(layout.model()));
         else if (control == 1)
-            showAspectRatioMenu(hitNode, event->pos());
+            showAspectRatioMenu(hitNode, below(layout.more(false)));
         else if (control == 2)
-            showResolutionMenu(hitNode, event->pos());
-        else if (control == 3) {
+            showResolutionMenu(hitNode, below(layout.more(true)));
+        else if (control == 8 || control == 9)
+            applyEditorModel(hitNode, QString::fromStdString(Canvas::ImageEditorLayout::favoriteModel(*hitNode, control == 9)));
+        else if (control >= 140 && control <= 142) {
+            if (control == 140) hitNode->setProperty("provider", "comfy-local");
+            else applyEditorModel(hitNode, QString::fromStdString(Canvas::ImageEditorLayout::favoriteModel(*hitNode, control == 141)));
+        } else if (control >= 150 && control <= 153) {
+            static const char *values[] = {"auto", "low", "medium", "high"};
+            if (Services::Models::qualities(QString::fromStdString(hitNode->getModel())).contains(values[control - 150]))
+                hitNode->setQuality(values[control - 150]);
+        } else if (control == 3) {
             hitNode->setAutoDownload(!hitNode->isAutoDownload());
             Rendering::ToggleAnimationManager::instance().animate(
                 hitNode->getId(), 3, hitNode->isAutoDownload(), [this, id = hitNode->getId()] {
@@ -54,15 +69,10 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
                     update();
                 });
         } else if (control == 4)
-            showQualityMenu(hitNode, event->pos());
-        else if (control == 5)
-            showProviderMenu(hitNode, event->pos());
+            showQualityMenu(hitNode, below(layout.moreQuality()));
         else if (control == 6) {
             if (!hitNode->isGenerating())
                 generateImageEditorForNode(hitNode);
-        } else if (control == 7) {
-            hitNode->clearEditorOutputImages();
-            hitNode->setOutputImagePath("");
         } else if (control >= 10 && control < 14) {
             const auto value = Canvas::ImageEditorLayout::quickRatios[control - 10];
             if (Services::Models::ratios(QString::fromStdString(hitNode->getModel())).contains(value))

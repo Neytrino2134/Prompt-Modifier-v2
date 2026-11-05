@@ -1,7 +1,8 @@
-#include "CanvasWidgetSupport.h"
+﻿#include "CanvasWidgetSupport.h"
 #include "app/GenerationOptionPanel.h"
 #include "app/PromptCatalogMenu.h"
 #include "services/ModelCatalog.h"
+#include "ImageEditorLayout.h"
 #include <QInputDialog>
 
 namespace UI {
@@ -14,28 +15,44 @@ void CanvasWidget::showModelSelectionMenu(const std::shared_ptr<Canvas::NodeEnti
     for (const auto &model : Services::Models::images())
         options.push_back(
             {model.id, model.label, model.description,
-             (model.provider == "gemini" ? "GOOGLE GEMINI  •  " : "OPENAI  •  ") + model.badge});
-    GenerationOptionPanel panel("Выбор модели генерации", options,
+             (model.provider == "gemini" ? "GOOGLE GEMINI  вЂў  " : "OPENAI  вЂў  ") + model.badge});
+    GenerationOptionPanel panel("Р’С‹Р±РѕСЂ РјРѕРґРµР»Рё РіРµРЅРµСЂР°С†РёРё", options,
                                 Services::Models::normalize(QString::fromStdString(node->getModel())), false,
-                                this);
+                                this,
+                                QString::fromStdString(Canvas::ImageEditorLayout::favoriteModel(*node, false)),
+                                QString::fromStdString(Canvas::ImageEditorLayout::favoriteModel(*node, true)));
     applyGlassSurface(&panel, 10);
-    panel.place(mapToGlobal(screenPos));
-    if (panel.exec() != QDialog::Accepted)
+    panel.placeBelow(mapToGlobal(screenPos));
+    const bool accepted = panel.exec() == QDialog::Accepted;
+    // Stars are saved even when the menu is dismissed without choosing a model.
+    node->setProperty("fav_gemini", panel.favoriteGemini.toStdString());
+    node->setProperty("fav_openai", panel.favoriteOpenai.toStdString());
+    if (!accepted) {
+        node->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
         return;
-    node->setModel(panel.selection.toStdString());
-    if(!Services::Models::qualities(panel.selection).contains(QString::fromStdString(node->getQuality())))node->setQuality("high");
-    node->setProperty("provider", Services::Models::provider(panel.selection).toStdString());
-    if(Services::Models::provider(panel.selection)=="gemini")node->setOutputFormat("png");
-    if(node->getOutputFormat()=="svg" && !panel.selection.startsWith("gpt-image-2.6"))node->setOutputFormat("png");
-    if (!Services::Models::resolutions(panel.selection)
+    }
+    applyEditorModel(node, panel.selection);
+}
+
+void CanvasWidget::applyEditorModel(const std::shared_ptr<Canvas::NodeEntity> &node, const QString &modelId) {
+    if (!node)
+        return;
+    node->setModel(modelId.toStdString());
+    if(!Services::Models::qualities(modelId).contains(QString::fromStdString(node->getQuality())))node->setQuality("high");
+    node->setProperty("provider", Services::Models::provider(modelId).toStdString());
+    if(Services::Models::provider(modelId)=="gemini")node->setOutputFormat("png");
+    if(node->getOutputFormat()=="svg" && !modelId.startsWith("gpt-image-2.6"))node->setOutputFormat("png");
+    if (!Services::Models::resolutions(modelId)
              .contains(QString::fromStdString(node->getResolution())))
         node->setResolution("1K");
-    if (!Services::Models::ratios(panel.selection).contains(QString::fromStdString(node->getAspectRatio())))
+    if (!Services::Models::ratios(modelId).contains(QString::fromStdString(node->getAspectRatio())))
         node->setAspectRatio("1:1");
     node->markDirty();
     m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
     update();
-    emit statusMessageChanged("Selected model: " + Services::Models::label(panel.selection));
+    emit statusMessageChanged("Selected model: " + Services::Models::label(modelId));
 }
 
 void CanvasWidget::showAspectRatioMenu(const std::shared_ptr<Canvas::NodeEntity> &node,
@@ -49,13 +66,13 @@ void CanvasWidget::showAspectRatioMenu(const std::shared_ptr<Canvas::NodeEntity>
         const int w=dimensions.value(0).toInt(),h=dimensions.value(1).toInt();
         const int category=w==h?0:w>h?1:2;
         if(category!=group)continue;
-        const QString heading=group==0?"Квадратная":group==1?"По горизонтали":"По вертикали";
-        options.push_back({ratio,ratio,ratio=="Auto"?"Автоматический выбор":heading,{},heading});
+        const QString heading=group==0?"РљРІР°РґСЂР°С‚РЅР°СЏ":group==1?"РџРѕ РіРѕСЂРёР·РѕРЅС‚Р°Р»Рё":"РџРѕ РІРµСЂС‚РёРєР°Р»Рё";
+        options.push_back({ratio,ratio,ratio=="Auto"?"РђРІС‚РѕРјР°С‚РёС‡РµСЃРєРёР№ РІС‹Р±РѕСЂ":heading,{},heading});
     }
-    GenerationOptionPanel panel("Соотношение сторон", options, QString::fromStdString(node->getAspectRatio()),
+    GenerationOptionPanel panel("РЎРѕРѕС‚РЅРѕС€РµРЅРёРµ СЃС‚РѕСЂРѕРЅ", options, QString::fromStdString(node->getAspectRatio()),
                                 true, this);
     applyGlassSurface(&panel, 10);
-    panel.place(mapToGlobal(screenPos));
+    panel.placeBelow(mapToGlobal(screenPos));
     if (panel.exec() != QDialog::Accepted)
         return;
     node->setAspectRatio(panel.selection.toStdString());
@@ -77,15 +94,15 @@ void CanvasWidget::showResolutionMenu(const std::shared_ptr<Canvas::NodeEntity> 
         options.push_back({resolution,
                            resolution,
                            Services::Models::provider(QString::fromStdString(node->getModel()))=="openai" ? Services::Models::outputSize(QString::fromStdString(node->getAspectRatio())=="Auto"?"1:1":QString::fromStdString(node->getAspectRatio()),resolution)
-                           : resolution == "512px" ? "Быстрый черновик"
-                           : resolution == "1K"  ? "Стандартная детализация"
-                           : resolution == "2K"  ? "Высокая детализация"
-                                                 : "Максимальная детализация",
+                           : resolution == "512px" ? "Р‘С‹СЃС‚СЂС‹Р№ С‡РµСЂРЅРѕРІРёРє"
+                           : resolution == "1K"  ? "РЎС‚Р°РЅРґР°СЂС‚РЅР°СЏ РґРµС‚Р°Р»РёР·Р°С†РёСЏ"
+                           : resolution == "2K"  ? "Р’С‹СЃРѕРєР°СЏ РґРµС‚Р°Р»РёР·Р°С†РёСЏ"
+                                                 : "РњР°РєСЃРёРјР°Р»СЊРЅР°СЏ РґРµС‚Р°Р»РёР·Р°С†РёСЏ",
                            {}});
-    GenerationOptionPanel panel("Разрешение изображения", options,
+    GenerationOptionPanel panel("Р Р°Р·СЂРµС€РµРЅРёРµ РёР·РѕР±СЂР°Р¶РµРЅРёСЏ", options,
                                 QString::fromStdString(node->getResolution()), true, this);
     applyGlassSurface(&panel, 10);
-    panel.place(mapToGlobal(screenPos));
+    panel.placeBelow(mapToGlobal(screenPos));
     if (panel.exec() != QDialog::Accepted)
         return;
     node->setResolution(panel.selection.toStdString());
@@ -142,7 +159,7 @@ void CanvasWidget::showQualityMenu(const std::shared_ptr<Canvas::NodeEntity> &no
         auto *complexity = new GlassMenu("Complexity", &menu);
         menu.addMenu(complexity);
         complexity->setStyleSheet(menu.styleSheet());
-        auto* author=menu.addAction("SVG model: " + QString::fromStdString(node->getProperty("openai_svg_model","gpt-6.1-sol")) + "  ›");
+        auto* author=menu.addAction("SVG model: " + QString::fromStdString(node->getProperty("openai_svg_model","gpt-6.1-sol")) + "  вЂє");
         connect(author,&QAction::triggered,this,[this,node] {
             bool accepted=false;
             const auto model=QInputDialog::getText(this,"SVG model","OpenAI model used to author SVG:",QLineEdit::Normal,

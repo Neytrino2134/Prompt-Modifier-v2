@@ -37,18 +37,30 @@ struct ImageEditorLayout {
         promptBarY=promptY-promptBarH-8;
         sequenceY=promptBarY-sequenceH-8;
         batchY=sequenceY-64;
-        controlsY=contentY+contentH-260;
+        controlsY=contentY+contentH-196;
     }
-    QRectF model() const {return {rightX,controlsY,rightW,52};}
-    QRectF ratioPanel() const {return {rightX,controlsY+60,(rightW-10)/2,88};}
-    QRectF resolutionPanel() const {return {rightX+(rightW+10)/2,controlsY+60,(rightW-10)/2,88};}
-    QRectF option(int index) const {if(!openai){if(index==1)return {};return {rightX+(index==2?(rightW+8)/2:0),controlsY+156,(rightW-8)/2,48};} const float w=(rightW-16)/3;return {rightX+index*(w+8),controlsY+156,w,48};}
-    QRectF run() const {return {rightX,controlsY+212,rightW-54,40};}
-    QRectF clear() const {return {rightX+rightW-44,controlsY+212,44,40};}
-    QRectF quick(bool resolution,int index) const {
-        const auto panel=resolution?resolutionPanel():ratioPanel();const auto width=(panel.width()-24-12)/4;
-        return {panel.x()+12+index*(width+4),panel.y()+36,width,40};
+    // Favourite model per provider (node properties), defaults: Nano Banana 2.1 and GPT-Image-2.6 Flare.
+    static std::string favoriteModel(const NodeEntity& node,bool openaiProvider) {
+        return node.getProperty(openaiProvider?"fav_openai":"fav_gemini",openaiProvider?"gpt-image-2.6-flare":"gemini-nano-banana-2.1");
     }
+    float modelButtonWidth() const {return std::min(150.f,rightW*.32f);}
+    QRectF model() const {return {rightX+rightW-modelButtonWidth(),controlsY,modelButtonWidth(),36};}
+    QRectF favorite(int index) const {const float w=(rightW-modelButtonWidth()-16)/2;return {rightX+index*(w+8),controlsY,w,36};} // 0 Google, 1 OpenAI
+    float panelWidth() const {return openai?(rightW-16)/3:(rightW-10)/2;}
+    QRectF ratioPanel() const {return {rightX,controlsY+44,panelWidth(),88};}
+    QRectF resolutionPanel() const {const float w=panelWidth();return {rightX+w+(openai?8:10),controlsY+44,w,88};}
+    QRectF qualityPanel() const {if(!openai)return {};const float w=panelWidth();return {rightX+2*(w+8),controlsY+44,w,88};}
+    QRectF providerButton(int index) const {const float w=std::clamp((leftW-146.f-152.f-6.f)/3.f,34.f,64.f);return {leftX+152.f+index*(w+2.f),contentY,w,26};} // 0 Comfy, 1 OpenAI, 2 Google
+    QRectF option(int index) const {if(index!=0)return {};return {rightX,controlsY+140,190,48};} // Auto Download
+    QRectF run() const {return {rightX+198,controlsY+140,rightW-198,48};}
+    QRectF clear() const {return {};}
+    QRectF quickIn(const QRectF& panel,int index) const {
+        if(!openai){const auto width=(panel.width()-24-12)/4;return {panel.x()+12+index*(width+4),panel.y()+36,width,40};}
+        const float w=(panel.width()-24-4)/2;return {panel.x()+12+(index%2)*(w+4),panel.y()+30+(index/2)*28.f,w,25}; // 2x2 grid in the narrow panels
+    }
+    QRectF quick(bool resolution,int index) const {return quickIn(resolution?resolutionPanel():ratioPanel(),index);}
+    QRectF qualityQuick(int index) const {return quickIn(qualityPanel(),index);}
+    QRectF moreQuality() const {const auto panel=qualityPanel();return panel.isNull()?QRectF():QRectF(panel.right()-40,panel.y()+6,32,24);}
     QRectF more(bool resolution) const {const auto panel=resolution?resolutionPanel():ratioPanel();return {panel.right()-40,panel.y()+6,32,24};}
     QRectF batch() const {return {leftX,batchY,leftW,56};}
     QRectF sequence() const {return {leftX,sequenceY,leftW,sequenceH};}
@@ -116,10 +128,9 @@ struct ImageEditorLayout {
             case 1:return more(false);
             case 2:return more(true);
             case 3:return option(0);
-            case 4:return option(1);
-            case 5:return option(2);
+            case 4:return moreQuality();
             case 6:return run();
-            case 7:return clear();
+            case 8:case 9:return favorite(id-8);
             case 30:return batch();
             case 31:return {leftX,sequenceY,leftW,56};
             case 50:return promptLibrary();
@@ -129,6 +140,8 @@ struct ImageEditorLayout {
             case 54:return promptAction(2);
             case 55:return promptClearText();
         }
+        if(id>=140 && id<143)return providerButton(id-140);
+        if(id>=150 && id<154)return qualityQuick(id-150);
         if(id>=10 && id<14)return quick(false,id-10);
         if(id>=20 && id<24)return quick(true,id-20);
         if(id==32||id==33)return {leftX+8,sequenceY+56+(id==33?0:28),leftW-16,24};
@@ -191,7 +204,7 @@ struct ImageEditorLayout {
     }
     int controlAt(QPointF position,bool sequenceEnabled) const {
         for(int i=0;i<3;++i)if(selectionButton(false,i).contains(position))return 80+i;
-        for(int id:{0,1,2,3,4,5,6,7,10,11,12,13,20,21,22,23,30,31,50,51,52,53,54,55})if(control(id).contains(position))return id;
+        for(int id:{0,1,2,3,4,6,8,9,10,11,12,13,20,21,22,23,30,31,50,51,52,53,54,55,140,141,142,150,151,152,153})if(control(id).contains(position))return id;
         if(sequenceEnabled)for(int id:{32,33})if(control(id).contains(position))return id;
         return -1;
     }
