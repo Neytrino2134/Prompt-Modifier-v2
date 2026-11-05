@@ -1,5 +1,6 @@
 #pragma once
 #include "services/NotificationEvents.h"
+#include "services/LogService.h"
 #include "NotificationPreferences.h"
 #include "rendering/NotificationOverlay.h"
 #include <QMouseEvent>
@@ -177,6 +178,10 @@ protected:
     bool eventFilter(QObject* object,QEvent* event) override {
         if (object==QCoreApplication::instance() && event->type()==Services::Notifications::eventType()) {
             const auto* notification=static_cast<Services::Notifications::Event*>(event);
+            const auto severity=notification->severity.toLower();
+            const auto level=severity=="error"?Services::LogLevel::Error:severity=="success"?Services::LogLevel::Success:
+                (severity=="warning"||severity=="warn")?Services::LogLevel::Warning:Services::LogLevel::Info;
+            Services::LogService::instance().addLog(level,"System",notification->message,notification->filePath);
             showNotification(notification->message,notification->severity,notification->filePath,0,notification->important); return true;
         }
         if(m_gpuEnabled && parentWidget() && (object==parentWidget() || object==parentWidget()->window()) &&

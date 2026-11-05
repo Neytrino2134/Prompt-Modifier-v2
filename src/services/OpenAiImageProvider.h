@@ -45,6 +45,11 @@ public:
             }
         }
         r.providerOptions["size"]=Models::outputSize(r.aspectRatio,r.resolution);
+        if(r.outputFormat=="svg") {
+            auto author=r.providerOptions["svgModel"].toString().trimmed();
+            if(author.isEmpty())author="gpt-6.1-sol";
+            r.providerOptions["svgModel"]=author;
+        }
         return true;
     }
     static GenerationQueue::Cancel dispatch(const ImageRequest& r,ImageExecutionService::ResultDone done) {
@@ -60,6 +65,10 @@ public:
             fields["complexity"]=QStringList{"low","medium","high"}.contains(complexity)?complexity:QString("high");
         }
         QNetworkReply* reply;
+        if(r.outputFormat=="svg") {
+            fields["n"]=1;
+            fields["svg"]=QJsonObject{{"model",r.providerOptions["svgModel"].toString()}};
+        }
         if(r.images.isEmpty()) {
             request.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");
             reply=network.post(request,QJsonDocument(fields).toJson(QJsonDocument::Compact));

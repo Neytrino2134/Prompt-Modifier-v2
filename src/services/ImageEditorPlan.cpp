@@ -63,6 +63,7 @@ EditorPlan ImageEditorPlan::build(const Canvas::NodeEntity& node,EditorInputs in
         r.fitImages=node.getProperty("enable_aspect_ratio","0")=="1";r.crop169=node.getProperty("auto_crop_169","0")=="1";
         r.quality=QString::fromStdString(node.getQuality());r.outputFormat=QString::fromStdString(node.getOutputFormat());
         r.providerOptions["complexity"]=QString::fromStdString(node.getProperty("openai_complexity","high"));
+        r.providerOptions["svgModel"]=QString::fromStdString(node.getProperty("openai_svg_model","gpt-6.1-sol"));
         r.autoSave=node.isAutoDownload();r.maskPath=QString::fromStdString(node.getProperty("editor_mask_path",""));
         r.outpaint=node.getProperty("enable_outpainting",node.getProperty("outpaint","false"))=="1" || node.getProperty("outpaint","false")=="true";
         r.outpaintPrompt=QString::fromStdString(node.getProperty("outpainting_prompt","{main_prompt}. Fill the white areas to naturally expand the original scene."));

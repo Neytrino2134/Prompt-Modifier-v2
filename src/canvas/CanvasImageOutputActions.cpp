@@ -81,6 +81,7 @@ void CanvasWidget::generateImageForNode(const std::shared_ptr<Canvas::NodeEntity
     request.quality = QString::fromStdString(node->getQuality());
     request.outputFormat = QString::fromStdString(node->getOutputFormat());
     request.providerOptions["complexity"] = QString::fromStdString(node->getProperty("openai_complexity", "high"));
+    request.providerOptions["svgModel"] = QString::fromStdString(node->getProperty("openai_svg_model", "gpt-6.1-sol"));
     request.owner = origin + ":" + QString::number(node->getId());
     request.nodeTitle = QString::fromStdString(node->getTitle());
     request.generationToken = token;

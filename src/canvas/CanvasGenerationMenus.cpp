@@ -2,6 +2,7 @@
 #include "app/GenerationOptionPanel.h"
 #include "app/PromptCatalogMenu.h"
 #include "services/ModelCatalog.h"
+#include <QInputDialog>
 
 namespace UI {
 
@@ -141,6 +142,15 @@ void CanvasWidget::showQualityMenu(const std::shared_ptr<Canvas::NodeEntity> &no
         auto *complexity = new GlassMenu("Complexity", &menu);
         menu.addMenu(complexity);
         complexity->setStyleSheet(menu.styleSheet());
+        auto* author=menu.addAction("SVG model: " + QString::fromStdString(node->getProperty("openai_svg_model","gpt-6.1-sol")) + "  ›");
+        connect(author,&QAction::triggered,this,[this,node] {
+            bool accepted=false;
+            const auto model=QInputDialog::getText(this,"SVG model","OpenAI model used to author SVG:",QLineEdit::Normal,
+                QString::fromStdString(node->getProperty("openai_svg_model","gpt-6.1-sol")),&accepted).trimmed();
+            if(accepted && !model.isEmpty()) {
+                node->setProperty("openai_svg_model",model.toStdString());node->markDirty();update();
+            }
+        });
         for (const auto &value : QStringList{"low", "medium", "high"}) {
             auto *action = complexity->addAction(value.toUpper());
             action->setCheckable(true);

@@ -217,6 +217,7 @@ void GraphExecutionEngine::executeImageOutput(NodeExecutionContext &context) {
     request.quality = QString::fromStdString(config->getQuality());
     request.outputFormat = QString::fromStdString(config->getOutputFormat());
     request.providerOptions["complexity"] = QString::fromStdString(config->getProperty("openai_complexity", "high"));
+    request.providerOptions["svgModel"] = QString::fromStdString(config->getProperty("openai_svg_model", "gpt-6.1-sol"));
     request.nodeTitle = title;
     request.owner = m_documentId + ":" + QString::number(nodeId);
     request.generationToken = QUuid::createUuid().toString(QUuid::WithoutBraces);
