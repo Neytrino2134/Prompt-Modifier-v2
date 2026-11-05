@@ -4,6 +4,7 @@
 #include "TabsBar.h"
 #include <QMouseEvent>
 #include <QApplication>
+#include <QPropertyAnimation>
 #include "TextEntryDialog.h"
 #include "Localization.h"
 #include <QScrollArea>
@@ -51,7 +52,7 @@ public:
         setAttribute(Qt::WA_StyledBackground, true);
 
         auto* layout = new QHBoxLayout(this);
-        layout->setContentsMargins(6, 0, 4, 0);
+        layout->setContentsMargins(7, 0, 3, 0);
         layout->setSpacing(3);
 
         // Dot indicator
@@ -125,6 +126,7 @@ protected:
             event->accept();
             m_pressGlobal = event->globalPosition().toPoint();
             m_dragging = false;
+            setPressedLook(true); // the tab sinks in while it is held
             emit tabClicked(m_id);
             return;
         }
@@ -145,6 +147,7 @@ protected:
     }
 
     void mouseReleaseEvent(QMouseEvent* event) override {
+        setPressedLook(false);
         if (m_dragging) {
             m_dragging = false;
             setCursor(Qt::PointingHandCursor);
@@ -163,6 +166,12 @@ protected:
     }
 
 private:
+    void setPressedLook(bool pressed) {
+        if (m_pressed == pressed) return;
+        m_pressed = pressed;
+        if (auto* row = layout()) row->setContentsMargins(7, pressed ? 1 : 0, 3, 0);
+        updateStyles();
+    }
     void updateStyles() {
         if (m_dot) {
             m_dot->setStyleSheet(QString(
@@ -178,7 +187,11 @@ private:
             m_closeBtn->setIconSize(QSize(15,15));
             m_closeBtn->setStyleSheet(Design::buttons()+QString("QPushButton {padding:0;border-radius:4px;background:%1;} QPushButton:hover {background:#0b3a66;} QPushButton:disabled {background:%1;}").arg(m_isActive?"#007dbd":"#142438"));
         }
-        if (m_isActive) {
+        if (m_pressed) {
+            // Pushed in: darker fill and a dark inner edge.
+            setStyleSheet(QString("QWidget#TabItemWidget {background:%1;border:1px solid rgba(0,0,0,110);border-radius:8px;}")
+                              .arg(m_isActive ? "#005d8c" : "#0d1a2a"));
+        } else if (m_isActive) {
             setStyleSheet(
                 "QWidget#TabItemWidget {"
                 "  background: #007dbd;"
@@ -228,6 +241,7 @@ private:
 
     QPoint m_pressGlobal;
     bool m_dragging{false};
+    bool m_pressed{false};
     QString m_id;
     QString m_name;
     bool m_isActive{false};
@@ -371,8 +385,8 @@ void TabsBar::rebuildTabButtons() {
         });
 
         connect(tabWidget, &TabItemWidget::widthChanged, this, [this] { updateTabGeometry(); });
-        connect(tabWidget, &TabItemWidget::dragMoved, this, [this](const QString& tid, int globalX) { moveTabTo(tid, globalX); });
-        connect(tabWidget, &TabItemWidget::dragFinished, this, [this] { emit tabsReordered(); });
+        connect(tabWidget, &TabItemWidget::dragMoved, this, [this](const QString& tid, int globalX) { updateDragTarget(tid, globalX); });
+        connect(tabWidget, &TabItemWidget::dragFinished, this, [this] { commitDrag(); });
         connect(tabWidget, &TabItemWidget::closeClicked, this, [this](const QString& tid) {
             emit tabCloseRequested(tid);
         });
@@ -399,31 +413,94 @@ void TabsBar::rebuildTabButtons() {
     updateTabGeometry();
 }
 
-void TabsBar::moveTabTo(const QString& id, int globalX) {
+// Smoothly moves a tab to `to` (replacing any slide still running on it).
+void TabsBar::slideTo(QWidget* tab, const QPoint& to, int ms) {
+    if (auto* running = tab->findChild<QPropertyAnimation*>("tabSlide")) { running->stop(); delete running; }
+    if (tab->pos() == to) return;
+    auto* slide = new QPropertyAnimation(tab, "pos", tab);
+    slide->setObjectName("tabSlide");
+    slide->setDuration(ms);
+    slide->setEasingCurve(QEasingCurve::OutCubic);
+    slide->setStartValue(tab->pos());
+    slide->setEndValue(to);
+    slide->start(QAbstractAnimation::DeleteWhenStopped);
+}
+
+// While a tab is held and dragged nothing is reordered yet: a bar marks the drop gap and the
+// neighbours part slightly around it. The move happens on release (commitDrag).
+void TabsBar::updateDragTarget(const QString& id, int globalX) {
+    m_dragId = id;
+    std::vector<TabItemWidget*> others;
     TabItemWidget* dragged = nullptr;
-    int current = -1;
+    int current = 0;
+    for (int i = 0; i < m_tabsLayout->count(); ++i)
+        if (auto* tab = qobject_cast<TabItemWidget*>(m_tabsLayout->itemAt(i)->widget())) {
+            if (tab->getId() == id) { dragged = tab; current = int(others.size()); }
+            else others.push_back(tab);
+        }
+    if (!dragged) return;
+    // Layout slots do not move while previewing, so the target does not flicker.
+    int target = 0;
+    for (auto* tab : others) {
+        const auto slot = m_tabsLayout->itemAt(m_tabsLayout->indexOf(tab))->geometry();
+        if (m_tabsContainer->mapToGlobal(slot.center()).x() < globalX) ++target;
+    }
+    m_dragTarget = target;
+    if (!m_dropLine) {
+        m_dropLine = new QWidget(m_tabsContainer);
+        m_dropLine->setAttribute(Qt::WA_TransparentForMouseEvents);
+        m_dropLine->setStyleSheet("background:#38bdf8;border-radius:1px;");
+    }
+    const bool noMove = target == current;
+    const int part = noMove ? 0 : 6;
+    for (int i = 0; i < int(others.size()); ++i) {
+        const auto slot = m_tabsLayout->itemAt(m_tabsLayout->indexOf(others[i]))->geometry();
+        slideTo(others[i], slot.topLeft() + QPoint(i < target ? -part : part, 0), 140);
+    }
+    slideTo(dragged, m_tabsLayout->itemAt(m_tabsLayout->indexOf(dragged))->geometry().topLeft(), 100);
+    if (noMove || others.empty()) { m_dropLine->hide(); return; }
+    const auto left = m_tabsLayout->itemAt(m_tabsLayout->indexOf(target == 0 ? others.front() : others[target - 1]))->geometry();
+    const int x = target == 0 ? left.left() - 3 : left.right() + 2;
+    m_dropLine->setGeometry(x - 1, 3, 3, std::max(8, m_tabsContainer->height() - 6));
+    m_dropLine->show();
+    m_dropLine->raise();
+    if (auto* scroll = findChild<QScrollArea*>("canvasTabsScroll")) scroll->ensureWidgetVisible(dragged, 0, 0);
+}
+
+void TabsBar::commitDrag() {
+    if (m_dropLine) m_dropLine->hide();
+    TabItemWidget* dragged = nullptr;
     std::vector<TabItemWidget*> widgets;
     for (int i = 0; i < m_tabsLayout->count(); ++i)
         if (auto* tab = qobject_cast<TabItemWidget*>(m_tabsLayout->itemAt(i)->widget())) {
-            if (tab->getId() == id) { dragged = tab; current = int(widgets.size()); }
+            if (tab->getId() == m_dragId) dragged = tab;
             widgets.push_back(tab);
         }
-    if (!dragged) return;
-    // The new slot is the number of other tabs whose centre lies left of the cursor.
-    int target = 0;
-    for (auto* tab : widgets)
-        if (tab != dragged && tab->mapToGlobal(QPoint(tab->width() / 2, 0)).x() < globalX) ++target;
-    if (target == current) return;
-    m_tabsLayout->removeWidget(dragged);
-    m_tabsLayout->insertWidget(target, dragged);
-    const auto from = std::find_if(m_tabs.begin(), m_tabs.end(), [&](const ProjectTab& t) { return t.id == id; });
-    if (from != m_tabs.end()) {
-        const ProjectTab moved = *from;
-        m_tabs.erase(from);
-        m_tabs.insert(m_tabs.begin() + std::min<size_t>(target, m_tabs.size()), moved);
+    const int target = m_dragTarget;
+    m_dragTarget = -1;
+    if (!dragged || target < 0) return;
+    std::vector<QPoint> before;
+    for (auto* tab : widgets) before.push_back(tab->pos());
+    int current = 0;
+    for (int i = 0; i < int(widgets.size()); ++i) if (widgets[i] == dragged) current = i;
+    if (target != current) {
+        m_tabsLayout->removeWidget(dragged);
+        m_tabsLayout->insertWidget(target, dragged);
+        const auto from = std::find_if(m_tabs.begin(), m_tabs.end(), [&](const ProjectTab& t) { return t.id == m_dragId; });
+        if (from != m_tabs.end()) {
+            const ProjectTab moved = *from;
+            m_tabs.erase(from);
+            m_tabs.insert(m_tabs.begin() + std::min<size_t>(target, m_tabs.size()), moved);
+        }
     }
-    m_tabsLayout->activate();
-    if (auto* scroll = findChild<QScrollArea*>("canvasTabsScroll")) scroll->ensureWidgetVisible(dragged, 0, 0);
+    for (auto* tab : widgets) if (auto* running = tab->findChild<QPropertyAnimation*>("tabSlide")) { running->stop(); delete running; }
+    m_tabsLayout->activate(); // tabs jump to their final slots...
+    for (size_t i = 0; i < widgets.size(); ++i) {
+        const QPoint finalPos = widgets[i]->pos();
+        widgets[i]->move(before[i]); // ...and slide there from where they were
+        slideTo(widgets[i], finalPos, 200);
+    }
+    if (target != current) emit tabsReordered();
 }
 
 void TabsBar::updateTabGeometry() {

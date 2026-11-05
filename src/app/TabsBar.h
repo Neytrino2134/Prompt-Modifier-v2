@@ -45,7 +45,12 @@ signals:
     void tabsReordered();
 
 private:
-    void moveTabTo(const QString& id, int globalX);
+    void updateDragTarget(const QString& id, int globalX);
+    void commitDrag();
+    static void slideTo(QWidget* tab, const QPoint& to, int ms);
+    QWidget* m_dropLine{nullptr};
+    QString m_dragId;
+    int m_dragTarget{-1};
     void rebuildTabButtons();
     void updateTabGeometry();
     void startRenaming(const QString& tabId, QWidget* tabWidget, QLabel* label);
