@@ -456,8 +456,11 @@ void TabsBar::updateDragTarget(const QString& id, int globalX) {
     }
     const bool noMove = target == current;
     const int part = noMove ? 0 : 6;
-    for (int i = 0; i < int(others.size()); ++i)
-        slideTo(others[i], slotOf(others[i]).topLeft() + QPoint(i < target ? -part : part, 0), 140);
+    // Only the two tabs on either side of the drop gap part; the rest stay where they are.
+    for (int i = 0; i < int(others.size()); ++i) {
+        const int shift = i == target - 1 ? -part : i == target ? part : 0;
+        slideTo(others[i], slotOf(others[i]).topLeft() + QPoint(shift, 0), 140);
+    }
     slideTo(dragged, slotOf(dragged).topLeft(), 100);
     if (noMove || others.empty()) { m_dropLine->hide(); return; }
     const auto left = slotOf(target == 0 ? others.front() : others[target - 1]);
@@ -503,12 +506,14 @@ void TabsBar::commitDrag() {
         }
     }
     for (auto* tab : widgets) if (auto* running = tab->findChild<QPropertyAnimation*>("tabSlide")) { running->stop(); delete running; }
-    m_tabsLayout->activate(); // tabs jump to their final slots...
+    updateTabGeometry(); // full re-layout: tabs jump to their final slots...
     for (size_t i = 0; i < widgets.size(); ++i) {
         const QPoint finalPos = widgets[i]->pos();
         widgets[i]->move(before[i]); // ...and slide there from where they were
         slideTo(widgets[i], finalPos, 200);
     }
+    // When the slides are done, lay everything out once more so no tab can stay off its slot.
+    QTimer::singleShot(260, this, [this] { updateTabGeometry(); });
     if (target != current) emit tabsReordered();
 }
 
