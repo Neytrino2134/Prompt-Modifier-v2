@@ -104,6 +104,7 @@ void MainWindow::applyImageResult(const QString &document, quint64 id, int frame
             node->setImagePathA(path.toStdString());
         node->markDirty();
         m_canvasWidget->update();
+        requestRealtimeSave();
         return;
     }
     auto &state = m_tabStates[document];
@@ -128,6 +129,7 @@ void MainWindow::applyImageResult(const QString &document, quint64 id, int frame
         root["entities"] = entities;
         state.data = QJsonDocument(root).toJson(QJsonDocument::Compact);
         state.isModified = true;
+        requestRealtimeSave();
         return;
     }
 }

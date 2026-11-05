@@ -71,6 +71,8 @@ class MainWindow : public QMainWindow {
     void toggleFullScreenMode();
     void setNodeFocusMode(bool on); // Full Screen Focus of a node: window full screen, chrome hidden
     void reloadAutosaveSettings();
+    // Realtime autosave: a change (command, finished generation, tab added / closed) saves the project shortly after.
+    void requestRealtimeSave();
 
   private slots:
     void startRegionScreenshot();
@@ -171,6 +173,8 @@ class MainWindow : public QMainWindow {
     QString m_activeTabId{"tab_main"};
     int m_tabCounter{2};
     QTimer m_autosaveTimer;
+    QTimer m_realtimeSaveTimer;
+    bool m_realtimeAutosave{false};
 
     QWidget *m_centralContainer{nullptr};
     bool m_nodeFocus{false}, m_focusWasFullScreen{false};

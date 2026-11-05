@@ -309,6 +309,9 @@ void MainWindow::setupHeaderActions() {
     connect(m_appHeader, &UI::AppHeader::redoRequested, m_canvasWidget, &UI::CanvasWidget::redoAction);
     connect(m_canvasWidget, &UI::CanvasWidget::historyAvailabilityChanged, m_appHeader,
             &UI::AppHeader::setHistoryAvailability);
+    // Every executed / undone / redone command is a change worth saving in realtime mode.
+    connect(m_canvasWidget, &UI::CanvasWidget::historyAvailabilityChanged, this, [this] { requestRealtimeSave(); });
+    m_appHeader->setRealtimeSave(m_realtimeAutosave);
     m_appHeader->setHistoryAvailability(m_canvasWidget->getCommandHistory().canUndo(),
                                         m_canvasWidget->getCommandHistory().canRedo());
     connect(m_appHeader, &UI::AppHeader::pollBatchRequested, this,

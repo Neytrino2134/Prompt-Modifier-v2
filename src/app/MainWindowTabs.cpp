@@ -64,7 +64,29 @@ void MainWindow::reloadAutosaveSettings() {
     QSettings settings("PromptModifier2", "PromptModifierApp");
     const int legacyMinutes = std::max(1, (settings.value("autosave_interval", 30).toInt() + 59) / 60);
     const int minutes = std::clamp(settings.value("autosave_interval_minutes", legacyMinutes).toInt(), 1, 60);
+    m_realtimeAutosave = settings.value("autosave_realtime", false).toBool();
+    if (!m_realtimeSaveTimer.isSingleShot()) {
+        m_realtimeSaveTimer.setSingleShot(true);
+        m_realtimeSaveTimer.setInterval(600); // coalesce bursts of changes into one write
+        connect(&m_realtimeSaveTimer, &QTimer::timeout, this, [this] {
+            if (m_realtimeAutosave && !saveSession())
+                qWarning("Realtime autosave failed: %s", qPrintable(m_sessionError));
+        });
+    }
+    if (m_appHeader)
+        m_appHeader->setRealtimeSave(m_realtimeAutosave);
+    if (m_realtimeAutosave) {
+        m_autosaveTimer.stop();
+        requestRealtimeSave(); // the current state is saved as soon as the mode is switched on
+        return;
+    }
+    m_realtimeSaveTimer.stop();
     m_autosaveTimer.start(minutes * 60000);
+}
+
+void MainWindow::requestRealtimeSave() {
+    if (m_realtimeAutosave && !m_startupDecisionPending)
+        m_realtimeSaveTimer.start();
 }
 
 bool MainWindow::saveSession() {
@@ -244,6 +266,7 @@ void MainWindow::onTabAdded() {
 
     onTabSwitched(tid);
     m_appHeader->showToast(QString("Created %1").arg(tname), "success");
+    requestRealtimeSave();
 }
 
 void MainWindow::onTabClosed(const QString &tid) {
@@ -277,6 +300,7 @@ void MainWindow::onTabClosed(const QString &tid) {
     m_tabStates.erase(closingId);
     if (m_appHeader->getTabsBar())m_appHeader->getTabsBar()->removeTab(closingId);
     m_appHeader->showToast("Closed tab", "info");
+    requestRealtimeSave();
 }
 
 void MainWindow::onTabRenamed(const QString &tid, const QString &newName) {

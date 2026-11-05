@@ -4,6 +4,7 @@
 #include "VectorIcons.h"
 #include "Localization.h"
 #include "Application.h"
+#include <cmath>
 #include <QMenu>
 #include <QSettings>
 #include <QAction>
@@ -39,9 +40,40 @@ void AppHeader::markSaved() {
     updateSavedLabel();
 }
 
+void AppHeader::setRealtimeSave(bool on) {
+    if (!m_autoSaveLabel || m_realtimeSave == on)
+        return;
+    m_realtimeSave = on;
+    if (!m_realtimePulse) {
+        m_realtimePulse = new QTimer(this);
+        m_realtimePulse->setInterval(90);
+        connect(m_realtimePulse, &QTimer::timeout, this, [this] {
+            // Smooth breathing of the dot (period ~1.6 s); only runs while realtime autosave is on.
+            m_pulseStep = (m_pulseStep + 1) % 18;
+            const double level = 0.5 + 0.5 * std::sin(m_pulseStep * 2 * 3.14159265 / 18);
+            const int alpha = int(70 + 185 * level);
+            m_autoSaveLabel->setText(QString("<span style=\"color:rgba(0,219,196,%1);\">●</span>&nbsp;Realtime").arg(alpha));
+        });
+    }
+    if (on) {
+        m_autoSaveLabel->setTextFormat(Qt::RichText);
+        m_autoSaveLabel->setToolTip(I18n::text("Realtime autosave: the project is saved after every change"));
+        m_realtimePulse->start();
+    } else {
+        m_realtimePulse->stop();
+        m_autoSaveLabel->setTextFormat(Qt::PlainText);
+        updateSavedLabel();
+    }
+}
+
 void AppHeader::updateSavedLabel() {
     if (!m_autoSaveLabel)
         return;
+    if (m_realtimeSave) {
+        if (m_lastSaved.isValid())
+            m_autoSaveLabel->setToolTip(I18n::text("Realtime autosave: last saved ") + m_lastSaved.toString("HH:mm:ss"));
+        return;
+    }
     if (!m_lastSaved.isValid()) {
         m_autoSaveLabel->setText(I18n::text("Not saved yet"));
         return;

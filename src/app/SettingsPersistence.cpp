@@ -123,6 +123,8 @@ void SettingsDialog::loadSettings() {
                    std::max(1, (settings.value("autosave_interval", 30).toInt() + 59) / 60))
             .toInt());
     m_downloadPathEdit->setText(Services::StoragePaths::root());
+    m_realtimeAutosave->setChecked(settings.value("autosave_realtime", false).toBool());
+    m_autosaveSlider->setEnabled(!m_realtimeAutosave->isChecked());
 
     // Typography loading
     const auto fieldSize=settings.value("interface/node_field_font_size",9.5).toDouble();
@@ -272,6 +274,7 @@ void SettingsDialog::saveSettings() {
             }
     store("autosave_interval_minutes", m_autosaveSlider->value());
     store("autosave_interval", m_autosaveSlider->value() * 60);
+    store("autosave_realtime", m_realtimeAutosave->isChecked());
 
     // Tray saving
     QString closeStr = "ask";

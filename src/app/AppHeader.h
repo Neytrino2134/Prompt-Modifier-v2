@@ -39,6 +39,8 @@ public:
     void setAutoSaveCountdown(int seconds);
     // "Saved: N min ago" in the status row; call after every successful save.
     void markSaved();
+    // Realtime autosave: the save pill reads "Realtime" with a pulsing dot instead of "Saved: N min ago".
+    void setRealtimeSave(bool on);
     void setTaskQueueStats(int running, int queued, int completed, int failed, const QString& activeSnippet = "");
     void setBatchStats(int activeJobs, int totalItems, int readyDownloads);
     void startExecutionTimer();
@@ -169,6 +171,9 @@ private:
     QLabel* m_batchCountsLabel{nullptr};
     QPushButton* m_pollBatchBtn{nullptr};
     QLabel* m_autoSaveLabel{nullptr};
+    bool m_realtimeSave{false};
+    QTimer* m_realtimePulse{nullptr};
+    int m_pulseStep{0};
 
     // Row 3 elements
     QPushButton* m_collapseToolbarBtn{nullptr};

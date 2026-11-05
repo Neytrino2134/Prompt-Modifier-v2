@@ -93,6 +93,7 @@ private:
 
     // Tab 3: Autosave & Storage
     QSlider* m_autosaveSlider{nullptr};
+    QCheckBox* m_realtimeAutosave{nullptr};
     QLabel* m_autosaveLabel{nullptr};
     QLineEdit* m_downloadPathEdit{nullptr};
 
