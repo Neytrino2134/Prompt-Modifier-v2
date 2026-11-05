@@ -13,6 +13,9 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QMouseEvent>
+#include <QIcon>
+#include <cmath>
+#include "VectorIcons.h"
 #include <vector>
 namespace UI {
 struct GenerationOption {QString id,title,subtitle,badge,group;};
@@ -35,11 +38,17 @@ public:
             auto* button=new QPushButton(content);button->setObjectName("generationChoice");button->setProperty("optionId",option.id);button->setCheckable(true);button->setChecked(option.id==current);button->setCursor(Qt::PointingHandCursor);button->setAutoDefault(false);
             auto* box=new QVBoxLayout(button);box->setContentsMargins(13,10,13,10);box->setSpacing(5);
             auto* name=new QLabel((option.id==current?"✓  ":"")+option.title,button);name->setStyleSheet("font-size:14px;font-weight:700;color:#e0f3ff;");name->setAttribute(Qt::WA_TransparentForMouseEvents);
-            if(!grid && !favoriteGemini.isEmpty()) { // star: marks this model as the favourite of its provider
-                auto* top=new QHBoxLayout;top->setContentsMargins(0,0,0,0);top->addWidget(name,1);
-                auto* star=new QPushButton(button);star->setFlat(true);star->setCursor(Qt::PointingHandCursor);star->setFixedSize(28,28);star->setAutoDefault(false);star->setFocusPolicy(Qt::NoFocus);
-                star->setToolTip("Избранная модель");stars.push_back({option.id,star});top->addWidget(star);box->addLayout(top);
-                connect(star,&QPushButton::clicked,this,[this,id=option.id]{(id.startsWith("gpt-")?favoriteOpenai:favoriteGemini)=id;refreshStars();});
+            if(!grid) { // model icon before the name; star on the right marks the favourite of the provider
+                auto* top=new QHBoxLayout;top->setContentsMargins(0,0,0,0);top->setSpacing(8);
+                auto* icon=new QLabel(button);icon->setPixmap(VectorIcons::getPixmap(modelIcon(option.id),22,"#57d9ff"));icon->setFixedSize(24,24);icon->setAttribute(Qt::WA_TransparentForMouseEvents);
+                top->addWidget(icon);top->addWidget(name,1);
+                if(!favoriteGemini.isEmpty()) {
+                    auto* star=new QPushButton(button);star->setFlat(true);star->setCursor(Qt::PointingHandCursor);star->setFixedSize(26,26);star->setIconSize(QSize(18,18));star->setAutoDefault(false);star->setFocusPolicy(Qt::NoFocus);
+                    star->setStyleSheet("QPushButton{background:transparent;border:0;border-radius:6px;} QPushButton:hover{background:#2a4a66;}");
+                    star->setToolTip("Избранная модель");stars.push_back({option.id,star});top->addWidget(star);
+                    connect(star,&QPushButton::clicked,this,[this,id=option.id]{(id.startsWith("gpt-")?favoriteOpenai:favoriteGemini)=id;refreshStars();});
+                }
+                box->addLayout(top);
             } else box->addWidget(name);
             if(!option.badge.isEmpty()){auto* badge=new QLabel(option.badge,button);badge->setStyleSheet("font-size:10px;font-weight:600;color:#57d9ff;");badge->setAttribute(Qt::WA_TransparentForMouseEvents);box->addWidget(badge);}
             auto* description=new QLabel(option.subtitle,button);description->setWordWrap(true);description->setStyleSheet("font-size:11px;color:#a5bfd8;");description->setAttribute(Qt::WA_TransparentForMouseEvents);box->addWidget(description);
@@ -73,7 +82,8 @@ public:
     // Opens below the anchor (the bottom-left corner of the button), left-aligned; flips above only when there is no room.
     void placeBelow(QPoint anchor) {
         auto* screen=QGuiApplication::screenAt(anchor);if(!screen)screen=QGuiApplication::primaryScreen();const auto area=screen->availableGeometry();resize(qMin(width(),area.width()-16),qMin(height(),area.height()-16));
-        int y=anchor.y()+4;if(y+height()>area.bottom()-7)y=qMax(area.top()+8,anchor.y()-height()-40);
+        // Always drops down from the button; when the screen is short the menu gets shorter (it scrolls) instead of jumping above.
+        int y=anchor.y()+4;const int room=area.bottom()-7-y;if(room>=300&&height()>room)resize(width(),room);
         move(qBound(area.left()+8,anchor.x(),area.right()-width()-7),qBound(area.top()+8,y,area.bottom()-height()-7));
         QPainterPath shape;shape.addRoundedRect(QRectF(rect()),10,10);setMask(QRegion(shape.toFillPolygon().toPolygon()));
     }
@@ -87,8 +97,15 @@ private:
     void refreshStars() {
         for(const auto& [id,star]:stars) {
             const bool on=id==(id.startsWith("gpt-")?favoriteOpenai:favoriteGemini);
-            star->setText(on?QString::fromUtf8("★"):QString::fromUtf8("☆"));
-            star->setStyleSheet(QString("QPushButton{background:transparent;border:0;font-size:19px;color:%1;} QPushButton:hover{color:#ffe08a;}").arg(on?"#fbbf24":"#6f8aa6"));
+            QPixmap pixmap(36,36);pixmap.fill(Qt::transparent);
+            {   // five-point star, filled when this model is the favourite
+                QPainter painter(&pixmap);painter.setRenderHint(QPainter::Antialiasing);
+                QPainterPath path;const QPointF center(18,18.8);
+                for(int i=0;i<10;++i){const double radius=i%2?7.2:16.5,angle=-1.5707963267949+i*0.62831853071796;const QPointF point(center.x()+radius*std::cos(angle),center.y()+radius*std::sin(angle));if(i)path.lineTo(point);else path.moveTo(point);}
+                path.closeSubpath();
+                painter.setPen(QPen(on?QColor("#fbbf24"):QColor("#7b95b0"),2.4,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));painter.setBrush(on?QBrush(QColor("#fbbf24")):Qt::NoBrush);painter.drawPath(path);
+            }
+            pixmap.setDevicePixelRatio(2.0);star->setIcon(QIcon(pixmap));
         }
     }
     std::vector<std::pair<QString,QPushButton*>> stars;

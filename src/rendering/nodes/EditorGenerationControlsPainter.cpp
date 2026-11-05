@@ -19,7 +19,15 @@ void paintEditorGenerationControls(const ImageEditorPaintContext &state) {
         const auto favorite = QString::fromStdString(Canvas::ImageEditorLayout::favoriteModel(node, i == 1));
         const bool active = model == favorite;
         modelIsFavorite = modelIsFavorite || active;
-        state.button(layout.favorite(i), QString::fromUtf8("★ ") + Services::Models::label(favorite), 8 + i, active);
+        const auto rect = layout.favorite(i);
+        { // button background spans the full rect; the model icon sits before the label
+            p.setPen(Qt::NoPen);
+            p.setBrush(active ? UI::Theme::color(0, 126, 174) : node.getHoveredEditorControl() == 8 + i ? UI::Theme::color(29, 77, 101) : UI::Theme::color(24, 36, 52));
+            p.drawRoundedRect(QRectF(rect.left(), rect.top(), 32, rect.height()), 7, 7);
+            p.drawRect(QRectF(rect.left() + 20, rect.top(), 14, rect.height()));
+            state.button(rect.adjusted(24, 0, 0, 0), Services::Models::label(favorite), 8 + i, active);
+            state.icon(QRectF(rect.left() + 8, rect.center().y() - 8, 16, 16), UI::modelIcon(favorite), QColor(active ? 230 : 140, active ? 248 : 200, 255));
+        }
     }
     state.button(layout.model(), p.fontMetrics().elidedText(modelIsFavorite ? QString::fromUtf8("Models") : modelLabel, Qt::ElideRight, int(layout.model().width() - 34)) + "  ▾", 0, !modelIsFavorite);
     for (int kind = 0; kind < (layout.openai ? 3 : 2); ++kind) {
