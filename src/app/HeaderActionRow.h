@@ -93,7 +93,7 @@ private:
             auto* button=m_optional[i];
             const bool hide=forced(button)||overflowed.contains(button);
             button->setVisible(!hide);
-            m_actions[i]->setVisible(overflowed.contains(button));
+            m_actions[i]->setVisible(overflowed.contains(button)||forced(button));
             m_actions[i]->setEnabled(button->isEnabled());
             m_actions[i]->setCheckable(button->isCheckable());
             m_actions[i]->setChecked(button->isChecked());
