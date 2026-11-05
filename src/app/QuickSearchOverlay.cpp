@@ -1,6 +1,7 @@
 #include "QuickSearchOverlay.h"
 #include "../canvas/CanvasWidget.h"
 #include "Localization.h"
+#include "VectorIcons.h"
 #include <QGraphicsDropShadowEffect>
 #include <QKeyEvent>
 #include <QApplication>
@@ -44,6 +45,32 @@ qreal wrappedText(const QString& text, const QFont& font, int width,
     return height;
 }
 
+constexpr int kTitleInset=26;
+
+// Same flat outline icons as the node panel (BottomNodeDock).
+IconType nodeIcon(Canvas::NodeKind kind) {
+    using K=Canvas::NodeKind;
+    switch (kind) {
+    case K::ImageEditor: case K::PoseCreator: return IconType::Camera;
+    case K::TextInput: return IconType::LetterT;
+    case K::ImageViewer: case K::DataReader: return IconType::Eye;
+    case K::ImageInput: case K::ImageOutput: case K::IconConverter: return IconType::Image;
+    case K::PromptProcessor: case K::PromptSequenceEditor: case K::ImageSequenceGenerator: case K::ComfyWorkflow:
+    case K::BatchPrepare: case K::ScriptGenerator: return IconType::Stack;
+    case K::MediaViewer: case K::VideoOutput: case K::VideoEditor: return IconType::VideoPlay;
+    case K::CharacterCard: case K::GeminiChat: case K::CharacterAnalyzer: return IconType::LetterA;
+    case K::CharacterGenerator: return IconType::User;
+    case K::ImageAnalyzer: return IconType::CropPen;
+    case K::Translator: case K::RerouteDot: return IconType::MoreDots;
+    case K::VideoPromptProcessor: return IconType::FilmReel;
+    case K::ThreeDGenerator: case K::ThreeDViewer: return IconType::Cube3D;
+    case K::DataProtection: return IconType::Gamepad;
+    case K::ScriptViewer: return IconType::Document;
+    case K::Note: return IconType::PromptDoc;
+    default: return IconType::Document;
+    }
+}
+
 class SearchCardDelegate final : public QStyledItemDelegate {
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
@@ -61,7 +88,11 @@ public:
         QFont titleFont=option.font;
         titleFont.setBold(true);
         painter->setPen(selected ? QColor("#ffffff") : QColor("#dce8f5"));
-        const auto titleHeight=wrappedText(index.data(Qt::UserRole+1).toString(),titleFont,text.width(),painter,text.topLeft());
+        const int inset=kTitleInset;
+        const int lineHeight=QFontMetrics(titleFont).height();
+        painter->drawPixmap(text.x(),text.y()+(lineHeight-18)/2,
+            VectorIcons::getPixmap(static_cast<IconType>(index.data(Qt::UserRole+3).toInt()),18,selected?"#ffffff":"#dce8f5"));
+        const auto titleHeight=wrappedText(index.data(Qt::UserRole+1).toString(),titleFont,text.width()-inset,painter,{qreal(text.x()+inset),qreal(text.y())});
         painter->setPen(selected ? QColor("#e0f2fe") : QColor("#94a3b8"));
         wrappedText(index.data(Qt::UserRole+2).toString(),option.font,text.width(),painter,
                     {qreal(text.x()),text.y()+titleHeight+3});
@@ -72,7 +103,7 @@ public:
         const int width=list ? list->viewport()->width() : option.rect.width();
         const int textWidth=std::max(1,width-24);
         QFont titleFont=option.font; titleFont.setBold(true);
-        const qreal height=wrappedText(index.data(Qt::UserRole+1).toString(),titleFont,textWidth)
+        const qreal height=wrappedText(index.data(Qt::UserRole+1).toString(),titleFont,textWidth-kTitleInset)
                          +wrappedText(index.data(Qt::UserRole+2).toString(),option.font,textWidth)+19;
         return {width,int(std::ceil(height))};
     }
@@ -226,7 +257,8 @@ void QuickSearchOverlay::renderFilteredList() {
             auto item = new QListWidgetItem();
             item->setText(QString("%1  %2\n   [%3] - %4")
                               .arg(entry.icon, entry.title, entry.category, entry.description));
-            item->setData(Qt::UserRole+1,entry.icon + "  " + entry.title);
+            item->setData(Qt::UserRole+1,entry.title);
+            item->setData(Qt::UserRole+3,static_cast<int>(nodeIcon(entry.kind)));
             item->setData(Qt::UserRole+2,"[" + entry.category + "] · " + entry.description);
             item->setToolTip(entry.title + "\n[" + entry.category + "] " + entry.description);
             item->setData(Qt::UserRole, static_cast<int>(entry.kind));
