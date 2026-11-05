@@ -49,7 +49,8 @@ void ImageRenderer::renderMarquee(const Canvas::Rect &marquee, const Canvas::Can
     qb.borderColor = UI::Theme::gpu(DirectX::XMFLOAT4(0.3f, 0.7f, 1.0f, 0.9f));
     qb.fillColor = UI::Theme::gpu(DirectX::XMFLOAT4(0.2f, 0.5f, 0.9f, 0.2f)); // Semi-transparent blue fill
     qb.quadSize = DirectX::XMFLOAT2(norm.width, norm.height);
-    qb.borderWidth = 1.5f;
+    // Constant ~1.5 screen pixels: the world-space width grows as the camera zooms out.
+    qb.borderWidth = 1.5f / std::clamp(camera.getZoom(), 0.01f, 1.0f);
     qb.isSelected = 1.0f;
 
     m_shaderManager->updateQuadBuffer(ctx, qb);
