@@ -56,9 +56,11 @@ CatalogModal::CatalogModal(QWidget* parent)
     Design::applyDialog(this);
     setStyleSheet(styleSheet()+"QDialog#CatalogModal {border:0;} #CatalogBody {background:#0d1725;} "
         // No outlines on sub-windows: panels are told apart by a slightly different background tone.
-        "QTabWidget::pane {border:0; background:#101c2c; border-radius:10px;} "
+        "QTabWidget::pane {border:1px solid #304962; background:#101c2c; border-radius:10px;} "
         "#catalogFolderTree, #catalogContents {border:0; border-radius:8px; background:#15263b;} "
-        "#CatalogPreview {background:#101c2c; border:0; border-radius:10px;} "
+        "#catalogFolderTree QHeaderView::section, #catalogContents QHeaderView::section {border:0; background:#1b3049; color:#c6d8ee; padding:8px 10px; font-weight:600;} "
+        "#catalogFolderTree QHeaderView, #catalogContents QHeaderView {border:0; background:#1b3049;} "
+        "#CatalogPreview {background:#101c2c; border:1px solid #304962; border-radius:10px;} "
         "#CatalogPreview QLabel {border:0; background:transparent;} "
         "#CatalogSnippet {background:#15263b; border:0; border-radius:8px; padding:10px; color:#e2e8f0; font-family:monospace; font-size:11px;}");
     populatePresets();
