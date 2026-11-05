@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "core/execution/PortValue.h"
 #include "core/text/DataReaderNodeState.h"
 #include "canvas/CanvasScene.h"
@@ -118,6 +118,11 @@ inline PortValue snapshot(const Canvas::CanvasScene &scene, Canvas::EntityId id,
         return value(state);
     }
     const auto *socket = node->findPort(port);
+    if(node->getKind()==Canvas::NodeKind::ImageEditor&&port=="out_history"){
+        QStringList paths;
+        for(const auto& path:node->getEditorHistory())if(QFileInfo(QString::fromStdString(path)).isFile())paths<<QString::fromStdString(path);
+        return PortValue::images(paths);
+    }
     if(node->getKind()==Canvas::NodeKind::ImageEditor&&port=="out_image"&&!node->isSequenceMode()){
         const auto& outputs=node->getEditorOutputImages();
         const auto path=!outputs.empty()&&!outputs.front().empty()?outputs.front():node->getOutputImagePath();
@@ -168,3 +173,4 @@ inline State connected(const Canvas::CanvasScene &scene, Canvas::EntityId reader
     return state;
 }
 } // namespace Services::DataReaderPayload
+

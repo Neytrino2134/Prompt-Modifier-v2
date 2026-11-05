@@ -1,4 +1,4 @@
-#include "debug/IdleCpuProfiler.h"
+﻿#include "debug/IdleCpuProfiler.h"
 #include "ImageRenderer.h"
 #include "app/ThemePalette.h"
 #include "NodeAppearance.h"
@@ -168,6 +168,7 @@ void ImageRenderer::renderNodePorts(const std::shared_ptr<Canvas::NodeEntity> &n
 
     // Render Input Ports
     for (const auto &port : node->getInputPorts()) {
+        if (node->isPortHidden(port)) continue;
         bool isHovered = (node->getId() == hoveredNodeId && port.id == hoveredPortId);
         float r = isHovered ? 13.0f : 8.5f;
         Canvas::Point2D pt = node->getPortWorldPosition(port.id);
@@ -187,6 +188,7 @@ void ImageRenderer::renderNodePorts(const std::shared_ptr<Canvas::NodeEntity> &n
 
     // Render Output Ports
     for (const auto &port : node->getOutputPorts()) {
+        if (node->isPortHidden(port)) continue;
         bool isHovered = (node->getId() == hoveredNodeId && port.id == hoveredPortId);
         float r = isHovered ? 13.0f : 8.5f;
         Canvas::Point2D pt = node->getPortWorldPosition(port.id);
@@ -250,3 +252,5 @@ void ImageRenderer::drawQuad(const Canvas::Rect &bounds, ID3D11ShaderResourceVie
 }
 
 } // namespace Rendering
+
+

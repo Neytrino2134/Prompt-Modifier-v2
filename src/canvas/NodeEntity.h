@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "NodeKind.h"
 #include "NodeHeaderLayout.h"
 #include "NodeHosting.h"
@@ -137,6 +137,8 @@ class NodeEntity : public CanvasEntity {
 
     Point2D getPortWorldPosition(const std::string &portId) const;
     const NodePort *hitTestPort(float worldX, float worldY, float hitRadius = 18.0f) const;
+    // AI Image Editor shows one input image port (A or B by the active tab) and one image output (single or sequence).
+    bool isPortHidden(const NodePort &port) const;
 
     // Node content state & data storage
     const std::string &getContentText() const {
@@ -828,3 +830,4 @@ class NodeEntity : public CanvasEntity {
 };
 
 } // namespace Canvas
+

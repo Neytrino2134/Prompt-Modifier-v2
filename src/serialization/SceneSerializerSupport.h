@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "SceneSerializer.h"
 #include "../canvas/NodeEntity.h"
 #include "../canvas/NodeFactory.h"
@@ -47,6 +47,8 @@ inline void restorePorts(const QJsonObject &object, const std::shared_ptr<Canvas
             else
                 node->addOutputPort(id, name, Canvas::PortDataType(type));
         }
+    if (node->getKind() == Canvas::NodeKind::ImageEditor)
+        node->addOutputPort("out_history", "Generation History", Canvas::PortDataType::Image);
 }
 
 inline void restoreCollections(const QJsonObject &o, Canvas::NodeEntity &node) {
@@ -146,3 +148,4 @@ inline Canvas::NodeKind mapReactTypeToNodeKind(const QString &typeStr) {
 }
 
 } // namespace Serialization
+

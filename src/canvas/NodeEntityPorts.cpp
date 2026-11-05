@@ -1,5 +1,6 @@
-#include "NodeEntity.h"
+﻿#include "NodeEntity.h"
 #include "ImageOutputLayout.h"
+#include "ImageEditorLayout.h"
 #include "TextInputLayout.h"
 #include "NodeLayout.h"
 #include <algorithm>
@@ -201,6 +202,23 @@ Rect NodeEntity::ghostBounds() const {
             std::max(NodeHosting::ghostMinHeight, 20.f + NodeHosting::ghostPortPitch * float(rows))};
 }
 
+bool NodeEntity::isPortHidden(const NodePort &port) const {
+    if (m_kind != NodeKind::ImageEditor)
+        return false;
+    const bool bankB = getProperty("editor_source_bank", "A") == "B";
+    if (port.id == "in_image_a" || port.id == "in_image")
+        return bankB;
+    if (port.id == "in_image_b")
+        return !bankB;
+    if (port.id == "out_image")
+        return isSequenceMode();
+    if (port.id == "out_sequence")
+        return !isSequenceMode();
+    if (port.id == "out_history")
+        return m_isCollapsed || ImageEditorLayout(*this).historyViewport().isEmpty();
+    return false;
+}
+
 Point2D NodeEntity::getPortWorldPosition(const std::string &portId) const {
     const NodePort *port = findPort(portId);
     if (!port) {
@@ -213,6 +231,20 @@ Point2D NodeEntity::getPortWorldPosition(const std::string &portId) const {
         const auto index = std::find_if(ports.begin(), ports.end(), [&](const auto &p) { return &p == port; }) - ports.begin();
         return {port->direction == PortDirection::Input ? ghost.x : ghost.right(),
                 ghost.y + ghost.height * float(index + 1) / float(ports.size() + 1)};
+    }
+    if (m_kind == NodeKind::ImageEditor && !m_isCollapsed && port->id != "in_prompt") {
+        // Ports sit opposite their windows: input window, output window, history window below it.
+        const ImageEditorLayout layout(*this);
+        float y = port->localPos.y;
+        if (port->id == "in_image_a" || port->id == "in_image" || port->id == "in_image_b")
+            y = float(layout.inputViewport().center().y());
+        else if (port->id == "out_image" || port->id == "out_sequence")
+            y = float(layout.outputViewport().center().y());
+        else if (port->id == "out_history" && !layout.historyViewport().isEmpty())
+            y = float(layout.historyViewport().center().y());
+        const float x = NodePresentation::simple() ? (port->direction == PortDirection::Input ? NodeVisualGeometry::frameInset : m_bounds.width - NodeVisualGeometry::frameInset)
+                                                   : port->localPos.x;
+        return {m_bounds.x + x, m_bounds.y + y};
     }
     if(NodePresentation::simple() && !m_isCollapsed && m_kind!=NodeKind::RerouteDot) {
         const auto fields=NodeLayout::getTextFields(*this);
@@ -238,6 +270,7 @@ Point2D NodeEntity::getPortWorldPosition(const std::string &portId) const {
 
 const NodePort *NodeEntity::hitTestPort(float worldX, float worldY, float hitRadius) const {
     for (const auto &p : m_inputPorts) {
+        if (isPortHidden(p)) continue;
         const auto position=getPortWorldPosition(p.id);
         float dx = worldX - position.x;
         float dy = worldY - position.y;
@@ -247,6 +280,7 @@ const NodePort *NodeEntity::hitTestPort(float worldX, float worldY, float hitRad
     }
 
     for (const auto &p : m_outputPorts) {
+        if (isPortHidden(p)) continue;
         const auto position=getPortWorldPosition(p.id);
         float dx = worldX - position.x;
         float dy = worldY - position.y;
@@ -259,3 +293,8 @@ const NodePort *NodeEntity::hitTestPort(float worldX, float worldY, float hitRad
 }
 
 } // namespace Canvas
+
+
+
+
+

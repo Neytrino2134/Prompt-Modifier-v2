@@ -1,4 +1,4 @@
-#include "GraphExecutionEngine.h"
+﻿#include "GraphExecutionEngine.h"
 #include "canvas/ImageInputOutputSelection.h"
 #include "ModelCatalog.h"
 #include "GeminiClient.h"
@@ -186,6 +186,12 @@ void GraphExecutionEngine::executeImageEditor(NodeExecutionContext &context) {
             for (const auto &output : n->getEditorOutputImages())
                 paths << QString::fromStdString(output);
             m_nodeOutputs[nodeId] = PortValue::images(paths);
+            {
+                QStringList history;
+                for (const auto &item : n->getEditorHistory())
+                    history << QString::fromStdString(item);
+                m_portOutputs[{nodeId, "out_history"}] = PortValue::images(history);
+            }
             emit stepCompleted(title, true);
             processNextNode(scene, index + 1, onComplete);
         });
@@ -392,3 +398,4 @@ void GraphExecutionEngine::executeImageViewer(NodeExecutionContext &context) {
 }
 
 } // namespace Services
+

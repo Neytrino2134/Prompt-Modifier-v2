@@ -1,4 +1,4 @@
-#include "services/ModelCatalog.h"
+﻿#include "services/ModelCatalog.h"
 #include "NodeFactory.h"
 #include "core/chat/ChatNodeState.h"
 #include "core/text/TextNodeStates.h"
@@ -99,6 +99,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageEditorNode(EntityId id, floa
 
     node->addOutputPort("out_image", "Edited Output", PortDataType::Image);
     node->addOutputPort("out_sequence", "Sequence Pack", PortDataType::Image);
+    node->addOutputPort("out_history", "Generation History", PortDataType::Image);
     return node;
 }
 
@@ -129,3 +130,4 @@ std::shared_ptr<NodeEntity> NodeFactory::createComfyWorkflowNode(EntityId id, fl
 }
 
 } // namespace Canvas
+
