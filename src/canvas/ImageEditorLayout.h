@@ -63,7 +63,17 @@ struct ImageEditorLayout {
     QRectF selectionButton(bool output,int index)const{return {output?rightX+rightW-122+index*30:leftX+leftW-148+index*30,output?contentY:contentY+32,26,26};} // input side: right part of the row, left of the size buttons
     QRectF clearOutputs()const{return toolbar(8);}
     QRectF inputCard(int cell)const{return galleryCard(false,cell);}
-    QRectF outputViewport()const{const float top=contentY+(sequenceEnabled?66:32);return {rightX,top,rightW,std::max(64.f,controlsY-top-6)};}
+    QRectF outputArea()const{const float top=contentY+(sequenceEnabled?66:32);return {rightX,top,rightW,std::max(64.f,controlsY-top-6)};}
+    // Sequence mode: the output window is split by a horizontal divider; the lower part is the generation history.
+    float historyHeight()const{if(!sequenceEnabled)return 0;const auto a=outputArea();const float h=float(a.height()),room=h-64.f-8.f;if(room<56.f)return 0;return std::min(room,std::clamp(h*.3f,86.f,150.f));}
+    QRectF outputViewport()const{auto a=outputArea();const float h=historyHeight();if(h>0)a.setHeight(a.height()-h-8.f);return a;}
+    QRectF historyViewport()const{const float h=historyHeight();if(h<=0)return {};const auto a=outputArea();return {a.x(),a.bottom()-h,a.width(),h};}
+    QRectF historyDivider()const{const auto v=historyViewport();return v.isEmpty()?QRectF():QRectF(v.x(),v.y()-8.f,v.width(),8.f);}
+    static constexpr float historyEdge(){return 56.f;}
+    int historyColumns()const{return std::max(1,int((historyViewport().width()-12.f+galleryGap())/(historyEdge()+galleryGap())));}
+    int historyRows()const{return std::max(1,int((historyViewport().height()-26.f-6.f+galleryGap())/(historyEdge()+galleryGap())));}
+    int historyCapacity()const{return historyViewport().isEmpty()?0:historyColumns()*historyRows();}
+    QRectF historyCell(int i)const{const auto v=historyViewport();const int cols=historyColumns();return {v.x()+6.f+(i%cols)*(historyEdge()+galleryGap()),v.y()+24.f+(i/cols)*(historyEdge()+galleryGap()),historyEdge(),historyEdge()};}
     QRectF outputCard(int cell)const{
         if(sequenceEnabled)return galleryCard(true,cell);
         if(cell!=0)return {};

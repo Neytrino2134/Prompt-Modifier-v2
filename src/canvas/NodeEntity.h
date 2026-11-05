@@ -641,12 +641,40 @@ class NodeEntity : public CanvasEntity {
         m_editorInputImagesB = imgs;
         markDirty();
     }
+    // Generation history of this node: every output ever produced here, oldest first, kept until the node closes.
+    std::vector<std::string> getEditorHistory() const {
+        std::vector<std::string> result;
+        const std::string all = getProperty("editor_history", "");
+        size_t start = 0;
+        while (start <= all.size()) {
+            size_t end = all.find('\n', start);
+            if (end == std::string::npos) end = all.size();
+            if (end > start) result.push_back(all.substr(start, end - start));
+            start = end + 1;
+        }
+        return result;
+    }
+    void recordEditorHistory(const std::vector<std::string> &imgs) {
+        auto history = getEditorHistory();
+        bool changed = false;
+        for (const auto &img : imgs) {
+            if (img.empty() || std::find(history.begin(), history.end(), img) != history.end()) continue;
+            history.push_back(img);
+            changed = true;
+        }
+        if (!changed) return;
+        std::string joined;
+        for (const auto &item : history) joined += item + "\n";
+        setProperty("editor_history", joined);
+    }
     void setEditorOutputImages(const std::vector<std::string> &imgs) {
         m_editorOutputImages = imgs;
+        recordEditorHistory(imgs);
         markDirty();
     }
     void addEditorOutputImage(const std::string &img) {
         m_editorOutputImages.push_back(img);
+        recordEditorHistory({img});
         markDirty();
     }
     void clearEditorOutputImages() {

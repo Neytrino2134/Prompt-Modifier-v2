@@ -33,6 +33,32 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
     };
     p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(15,21,32));
     p.drawRoundedRect(layout.outputViewport(),4,4);
+    if(node.isSequenceMode() && layout.historyCapacity()>0) {
+        const auto view=layout.historyViewport(),divider=layout.historyDivider();
+        p.setPen(QPen(UI::Theme::color(38,48,65),1));
+        p.drawLine(QPointF(divider.left()+4,divider.center().y()),QPointF(divider.right()-4,divider.center().y()));
+        p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(15,21,32));p.drawRoundedRect(view,4,4);
+        const auto history=node.getEditorHistory();
+        p.setFont(makeNodeFont(9.f,QFont::DemiBold));p.setPen(UI::Theme::color(148,163,184));
+        p.drawText(QRectF(view.x()+8,view.y()+2,view.width()-16,20),Qt::AlignVCenter|Qt::AlignLeft,
+                   UI::I18n::text(QString::fromUtf8("История генерации"))+(history.empty()?QString():QString(" · %1").arg(history.size())));
+        if(history.empty()) {
+            p.setFont(makeNodeFont(8.f));p.setPen(UI::Theme::color(71,85,105));
+            p.drawText(QRectF(view.x()+8,view.y()+22,view.width()-16,view.height()-26),Qt::AlignCenter|Qt::TextWordWrap,
+                       UI::I18n::text(QString::fromUtf8("Здесь сохраняются все изображения, сгенерированные в этой ноде")));
+        }
+        for(int i=0;i<layout.historyCapacity()&&i<int(history.size());++i) {
+            const auto &path=history[history.size()-1-i]; // newest first
+            const QRectF cell=layout.historyCell(i);
+            p.setPen(QPen(UI::Theme::color(51,65,85),1));p.setBrush(UI::Theme::color(9,14,22));p.drawRoundedRect(cell,4,4);
+            const QImage img=QFile::exists(QString::fromStdString(path))?Services::PreviewImageCache::instance().getAsync(QString::fromStdString(path),128):QImage();
+            if(img.isNull())continue;
+            p.save();QPainterPath clip;clip.addRoundedRect(cell.adjusted(1,1,-1,-1),3,3);p.setClipPath(clip);
+            const QSizeF scaled=QSizeF(img.size()).scaled(cell.size(),Qt::KeepAspectRatio);
+            p.drawImage(QRectF(cell.x()+(cell.width()-scaled.width())/2,cell.y()+(cell.height()-scaled.height())/2,scaled.width(),scaled.height()),img);
+            p.restore();
+        }
+    }
     if(node.isSequenceMode() && totalFrames==0) {
         placeholder(layout.outputViewport(),true);return;
     }

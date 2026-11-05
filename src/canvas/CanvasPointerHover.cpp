@@ -211,6 +211,13 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                                         ? -1
                                         : Canvas::ImageEditorLayout(*node).hoverAt(QPointF(localX, localY),
                                                                                    node->isSequenceMode());
+                // Empty cells of the input / output windows are not interactive: no hover, no tooltip.
+                if(control>=1000&&control<1064) {
+                    if(Canvas::EditorCanvasPaging::index(*node,false,control-1000)>Canvas::EditorCanvasPaging::inputCount(*node))control=-1;
+                } else if(control>=2000&&control<2064) {
+                    const int frame=Canvas::EditorCanvasPaging::index(*node,true,control-2000);
+                    if(node->isSequenceMode()?frame>=Canvas::EditorCanvasPaging::outputCount(*node):Canvas::ImageEditorLayout::resultPath(*node).empty())control=-1;
+                }
                 const Canvas::NodeHeaderLayout header(node->getBounds().width, node->headerHostControls());
                 if(!node->isHeaderHidden()&&header.hasStatusPills())for(int i=0;i<3;++i)if(header.statusPill(i).contains(localX,localY))control=70+i;
                 if (node->getHoveredEditorControl() != control) {
