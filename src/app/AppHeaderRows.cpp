@@ -309,7 +309,7 @@ void AppHeader::createRow1Titlebar() {
         layout->addWidget(tool);
     auto* hideToolsBtn=new QPushButton(m_row1Widget);
     hideToolsBtn->setObjectName("hideToolsButton");hideToolsBtn->setFixedSize(40,40);
-    hideToolsBtn->setIcon(headerIcon(IconType::ChevronUp,24,"#94a3b8","#ffffff","#ffffff"));
+    hideToolsBtn->setIcon(headerIcon(IconType::HideTools,24,"#94a3b8","#ffffff","#ffffff"));
     hideToolsBtn->setToolTip("Hide tools\nKeep only the folder and More tools buttons");
     layout->addWidget(hideToolsBtn);
 

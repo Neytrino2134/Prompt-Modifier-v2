@@ -295,6 +295,14 @@ QString VectorIcons::getSvgTemplate(IconType type) {
             <line x1="7.8" y1="14.5" x2="16.2" y2="14.5" stroke="COLOR" stroke-width="2" stroke-linecap="round"/>
         </svg>)";
 
+    case IconType::HideTools:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="12" cy="12" r="8.5" stroke="COLOR" stroke-width="1.8"/>
+            <path d="M7.8 12h8.4M13 8.8l3.2 3.2-3.2 3.2" stroke="COLOR" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>)";
+    case IconType::ShowTools:
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="12" cy="12" r="8.5" stroke="COLOR" stroke-width="1.8"/>
+            <path d="M16.2 12H7.8M11 8.8L7.8 12l3.2 3.2" stroke="COLOR" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>)";
     case IconType::MoreDots:
         // Three dots inside circle
         return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">

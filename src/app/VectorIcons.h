@@ -93,7 +93,7 @@ enum class IconType {
     NotificationBellCheck,NotificationBellMinus,LinkChain,ClipboardPaste,
     ModelTerra, ModelSol, ModelLuna, ModelAstra, ModelGemini, ModelBanana,
     ModelFlare, ModelSunburst, ModelSpeech, ModelBananaFlash,
-    TextFile, SortDate, SortType, WinSizeCycle
+    TextFile, SortDate, SortType, WinSizeCycle, HideTools, ShowTools
 };
 
 inline IconType modelIcon(const QString& id, IconType fallback = IconType::Document) {

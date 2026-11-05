@@ -36,19 +36,22 @@ public:
         auto* row=static_cast<QHBoxLayout*>(layout());
         row->insertWidget(row->indexOf(folder)+1,m_more);
         media->hide();
-        m_mediaAction=m_menu->addAction(media->icon(),"Show / hide media panel");
-        m_mediaAction->setCheckable(true);
-        connect(m_mediaAction,&QAction::triggered,media,&QPushButton::click);
-        m_showTools=m_menu->addAction("Show tools");
+        // Same circle size as the More tools button.
+        hideTools->setIcon(VectorIcons::get(IconType::HideTools,20,"#94a3b8","#94a3b8","#94a3b8"));
+        hideTools->setIconSize(m_more->iconSize());
+        m_showTools=m_menu->addAction(VectorIcons::get(IconType::ShowTools,20,"#94a3b8","#94a3b8","#94a3b8"),"Show tools");
         connect(m_showTools,&QAction::triggered,this,[this]{setToolsHidden(false);});
         m_showTools->setVisible(false);
-        m_menu->addSeparator();
         for(auto* source:optional) {
             auto* action=m_menu->addAction(source->icon(),source->toolTip());
             if(source->menu())action->setMenu(source->menu());
             else connect(action,&QAction::triggered,source,&QPushButton::click);
             m_actions.push_back(action);
         }
+        m_menu->addSeparator();
+        m_mediaAction=m_menu->addAction(media->icon(),"Show / hide media panel");
+        m_mediaAction->setCheckable(true);
+        connect(m_mediaAction,&QAction::triggered,media,&QPushButton::click);
         connect(m_menu,&QMenu::aboutToShow,this,[this]{
             m_mediaAction->setChecked(m_media->isChecked());m_mediaAction->setIcon(m_media->icon());
             for(int i=0;i<m_optional.size();++i) {
