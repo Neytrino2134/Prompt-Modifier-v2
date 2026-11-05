@@ -77,6 +77,7 @@ try {
     & cmake @configureArguments
     if ($LASTEXITCODE) { throw 'CMake configure failed.' }
     $buildArguments = @('--build', $buildRoot, '--parallel', '4')
+    Get-Process -Name PromptModifier2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction Stop
     if ($Target) { $buildArguments += @('--target', $Target) }
     if ($Clean) { $buildArguments += '--clean-first' }
     & cmake @buildArguments
