@@ -23,9 +23,10 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
     }
     if(event->button()==Qt::LeftButton&&!property("editorInputPreviewPath").toString().isEmpty()){
         const auto path=property("editorInputPreviewPath").toString();setProperty("editorInputPreviewPath",QVariant());
+        Q_UNUSED(path);
+        // A single click only selects the tile; the image opens on double click (see mouseDoubleClickEvent).
         if(m_dragImageCandidateNodeId&&(event->pos()-m_dragImageStartPos).manhattanLength()<QApplication::startDragDistance()){
-            m_dragImageCandidateNodeId=0;
-            auto* viewer=new ImageViewerModal(path,this);viewer->setAttribute(Qt::WA_DeleteOnClose);viewer->show();event->accept();return;
+            m_dragImageCandidateNodeId=0;event->accept();return;
         }
     }
     if(event->button()==Qt::LeftButton&&property("textScrollNode").toULongLong()) {
