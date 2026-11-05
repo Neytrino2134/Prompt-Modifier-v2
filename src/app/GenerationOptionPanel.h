@@ -54,7 +54,7 @@ public:
 protected:
     // The menu moves when it is dragged by any empty background area (child widgets that handle the mouse keep their clicks).
     void mousePressEvent(QMouseEvent* event) override {
-        if(event->button()==Qt::LeftButton){dragging=true;dragOffset=event->globalPosition().toPoint()-pos();event->accept();return;}
+        if(event->button()==Qt::LeftButton&&rect().contains(event->position().toPoint())){dragging=true;dragOffset=event->globalPosition().toPoint()-pos();event->accept();return;}
         QDialog::mousePressEvent(event);
     }
     void mouseMoveEvent(QMouseEvent* event) override {

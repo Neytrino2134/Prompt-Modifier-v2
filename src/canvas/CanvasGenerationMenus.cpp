@@ -1,4 +1,4 @@
-﻿#include "CanvasWidgetSupport.h"
+#include "CanvasWidgetSupport.h"
 #include "app/GenerationOptionPanel.h"
 #include "app/PromptCatalogMenu.h"
 #include "services/ModelCatalog.h"
@@ -15,8 +15,8 @@ void CanvasWidget::showModelSelectionMenu(const std::shared_ptr<Canvas::NodeEnti
     for (const auto &model : Services::Models::images())
         options.push_back(
             {model.id, model.label, model.description,
-             (model.provider == "gemini" ? "GOOGLE GEMINI  вЂў  " : "OPENAI  вЂў  ") + model.badge});
-    GenerationOptionPanel panel("Р’С‹Р±РѕСЂ РјРѕРґРµР»Рё РіРµРЅРµСЂР°С†РёРё", options,
+             (model.provider == "gemini" ? "GOOGLE GEMINI  •  " : "OPENAI  •  ") + model.badge});
+    GenerationOptionPanel panel("Выбор модели генерации", options,
                                 Services::Models::normalize(QString::fromStdString(node->getModel())), false,
                                 this,
                                 QString::fromStdString(Canvas::ImageEditorLayout::favoriteModel(*node, false)),
@@ -66,10 +66,10 @@ void CanvasWidget::showAspectRatioMenu(const std::shared_ptr<Canvas::NodeEntity>
         const int w=dimensions.value(0).toInt(),h=dimensions.value(1).toInt();
         const int category=w==h?0:w>h?1:2;
         if(category!=group)continue;
-        const QString heading=group==0?"РљРІР°РґСЂР°С‚РЅР°СЏ":group==1?"РџРѕ РіРѕСЂРёР·РѕРЅС‚Р°Р»Рё":"РџРѕ РІРµСЂС‚РёРєР°Р»Рё";
-        options.push_back({ratio,ratio,ratio=="Auto"?"РђРІС‚РѕРјР°С‚РёС‡РµСЃРєРёР№ РІС‹Р±РѕСЂ":heading,{},heading});
+        const QString heading=group==0?"Квадратная":group==1?"По горизонтали":"По вертикали";
+        options.push_back({ratio,ratio,ratio=="Auto"?"Автоматический выбор":heading,{},heading});
     }
-    GenerationOptionPanel panel("РЎРѕРѕС‚РЅРѕС€РµРЅРёРµ СЃС‚РѕСЂРѕРЅ", options, QString::fromStdString(node->getAspectRatio()),
+    GenerationOptionPanel panel("Соотношение сторон", options, QString::fromStdString(node->getAspectRatio()),
                                 true, this);
     applyGlassSurface(&panel, 10);
     panel.placeBelow(mapToGlobal(screenPos));
@@ -94,12 +94,12 @@ void CanvasWidget::showResolutionMenu(const std::shared_ptr<Canvas::NodeEntity> 
         options.push_back({resolution,
                            resolution,
                            Services::Models::provider(QString::fromStdString(node->getModel()))=="openai" ? Services::Models::outputSize(QString::fromStdString(node->getAspectRatio())=="Auto"?"1:1":QString::fromStdString(node->getAspectRatio()),resolution)
-                           : resolution == "512px" ? "Р‘С‹СЃС‚СЂС‹Р№ С‡РµСЂРЅРѕРІРёРє"
-                           : resolution == "1K"  ? "РЎС‚Р°РЅРґР°СЂС‚РЅР°СЏ РґРµС‚Р°Р»РёР·Р°С†РёСЏ"
-                           : resolution == "2K"  ? "Р’С‹СЃРѕРєР°СЏ РґРµС‚Р°Р»РёР·Р°С†РёСЏ"
-                                                 : "РњР°РєСЃРёРјР°Р»СЊРЅР°СЏ РґРµС‚Р°Р»РёР·Р°С†РёСЏ",
+                           : resolution == "512px" ? "Быстрый черновик"
+                           : resolution == "1K"  ? "Стандартная детализация"
+                           : resolution == "2K"  ? "Высокая детализация"
+                                                 : "Максимальная детализация",
                            {}});
-    GenerationOptionPanel panel("Р Р°Р·СЂРµС€РµРЅРёРµ РёР·РѕР±СЂР°Р¶РµРЅРёСЏ", options,
+    GenerationOptionPanel panel("Разрешение изображения", options,
                                 QString::fromStdString(node->getResolution()), true, this);
     applyGlassSurface(&panel, 10);
     panel.placeBelow(mapToGlobal(screenPos));
@@ -159,7 +159,7 @@ void CanvasWidget::showQualityMenu(const std::shared_ptr<Canvas::NodeEntity> &no
         auto *complexity = new GlassMenu("Complexity", &menu);
         menu.addMenu(complexity);
         complexity->setStyleSheet(menu.styleSheet());
-        auto* author=menu.addAction("SVG model: " + QString::fromStdString(node->getProperty("openai_svg_model","gpt-6.1-sol")) + "  вЂє");
+        auto* author=menu.addAction("SVG model: " + QString::fromStdString(node->getProperty("openai_svg_model","gpt-6.1-sol")) + "  ›");
         connect(author,&QAction::triggered,this,[this,node] {
             bool accepted=false;
             const auto model=QInputDialog::getText(this,"SVG model","OpenAI model used to author SVG:",QLineEdit::Normal,
