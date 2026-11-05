@@ -43,6 +43,9 @@ public:
         setProperty("settingChoice", true);
         setProperty("designIconOnly", true);
         setProperty("i18nKeepText", true);
+        m_id = id;
+        setProperty("modelCardId", id);
+        m_switchable = !speech && std::any_of(Services::Models::images().begin(), Services::Models::images().end(), [&](const auto& model) { return model.id == id; });
         setAccessibleName(info.title);
         setAccessibleDescription(id + ". " + info.description);
         setToolTip(info.title + "\n" + id + "\n" + info.description);
@@ -79,10 +82,28 @@ public:
         }
     }
 protected:
+    // Switch-on/off box in the bottom-right corner (image models only): switched-off models leave the node model menus.
+    QRectF switchBox() const { return QRectF(width() - 32, height() - 32, 18, 18); }
+    void mousePressEvent(QMouseEvent* event) override {
+        if (m_switchable && event->button() == Qt::LeftButton && switchBox().adjusted(-5, -5, 5, 5).contains(event->position())) {
+            Services::Models::setEnabled(m_id, !Services::Models::enabled(m_id));
+            m_swallow = true;
+            if (auto* top = window()) for (auto* card : top->findChildren<QPushButton*>()) if (card->property("modelCardId").toString() == m_id) card->update();
+            event->accept();
+            return;
+        }
+        QPushButton::mousePressEvent(event);
+    }
+    void mouseReleaseEvent(QMouseEvent* event) override {
+        if (m_swallow) { m_swallow = false; event->accept(); return; }
+        QPushButton::mouseReleaseEvent(event);
+    }
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         const auto accent = Theme::color("#38bdf8");
+        const bool on = !m_switchable || Services::Models::enabled(m_id);
+        if (!on) p.setOpacity(0.45);
         p.setPen(QPen(isChecked() || hasFocus() ? accent : Theme::color("#2c435b"), isChecked() ? 1.5 : 1));
         p.setBrush(Theme::color(isChecked() ? "#12364d" : underMouse() ? "#172f46" : "#101e30"));
         p.drawRoundedRect(QRectF(rect()).adjusted(1, 1, -1, -1), 12, 12);
@@ -91,8 +112,21 @@ protected:
             p.setPen(QPen(accent, 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             p.drawPolyline(QPolygonF{QPointF(width()-25, 19), QPointF(width()-21, 23), QPointF(width()-14, 15)});
         }
+        if (m_switchable) {
+            p.setOpacity(1.0);
+            const auto box = switchBox();
+            p.setPen(QPen(on ? accent : Theme::color("#4a6580"), 1.4));
+            p.setBrush(on ? Theme::color("#0b6f96") : Theme::color("#0c1623"));
+            p.drawRoundedRect(box, 4, 4);
+            if (on) {
+                p.setPen(QPen(Qt::white, 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                p.drawPolyline(QPolygonF{box.topLeft() + QPointF(4.5, 9.5), box.topLeft() + QPointF(8, 13), box.topLeft() + QPointF(14, 5.5)});
+            }
+        }
     }
 private:
+    QString m_id;
+    bool m_switchable{false}, m_swallow{false};
     QLabel* m_icon;
     IconType m_iconType;
 };

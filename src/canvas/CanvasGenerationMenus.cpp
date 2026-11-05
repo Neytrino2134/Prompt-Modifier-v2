@@ -12,7 +12,7 @@ void CanvasWidget::showModelSelectionMenu(const std::shared_ptr<Canvas::NodeEnti
     if (!node)
         return;
     std::vector<GenerationOption> options;
-    for (const auto &model : Services::Models::images())
+    for (const auto &model : Services::Models::enabledImages())
         options.push_back(
             {model.id, model.label, model.description,
              (model.provider == "gemini" ? "GOOGLE GEMINI  •  " : "OPENAI  •  ") + model.badge});

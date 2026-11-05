@@ -21,6 +21,13 @@ inline const std::vector<ImageModel>& images() {
         {"gpt-image-2","GPT-Image-2","openai","Генерация и редактирование с настраиваемыми размерами изображения.","IMAGE"}};
     return models;
 }
+// Settings can switch image models off; switched-off models are left out of the node model menus.
+inline bool enabled(const QString& id) {return QSettings("PromptModifier2","PromptModifierApp").value("models/enabled/"+id,true).toBool();}
+inline void setEnabled(const QString& id,bool on) {QSettings("PromptModifier2","PromptModifierApp").setValue("models/enabled/"+id,on);}
+inline std::vector<ImageModel> enabledImages() {
+    std::vector<ImageModel> result;for(const auto& model:images())if(enabled(model.id))result.push_back(model);
+    return result.empty()?images():result; // never leave the menu empty
+}
 inline QString normalize(QString id) {
     if(id=="gemini-3-pro-image-preview")return "gemini-3-pro-image";
     if(id=="gemini-3.1-flash-image-preview")return "gemini-3.1-flash-lite-image";
