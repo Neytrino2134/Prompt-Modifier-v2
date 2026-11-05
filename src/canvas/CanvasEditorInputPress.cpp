@@ -1,3 +1,4 @@
+﻿#include "EditorSelection.h"
 #include "ImageEditorLayout.h"
 #include "ImageInputSources.h"
 #include "CanvasWidgetSupport.h"
@@ -125,6 +126,8 @@ bool CanvasWidget::handleEditorInputPress(const std::shared_ptr<Canvas::NodeEnti
                     hitNode->setProperty("editor_selected_b_index", std::to_string(slotIdx));
                 else
                     hitNode->setSelectedSourceFrameIndex(slotIdx);
+                Canvas::EditorSelection::select(*hitNode,Canvas::EditorSelection::inputWindow(*hitNode),slotIdx,event->modifiers()&Qt::ShiftModifier);
+                hitNode->setProperty("editor_active_window","0");
                 hitNode->setProperty("editor_drag_source",
                                      Canvas::EditorCanvasPaging::sourceB(*hitNode) ? "B" : "A");
                 m_dragImageStartPos = event->pos();
@@ -158,3 +161,5 @@ bool CanvasWidget::handleEditorInputPress(const std::shared_ptr<Canvas::NodeEnti
 }
 
 } // namespace UI
+
+

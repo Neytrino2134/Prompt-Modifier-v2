@@ -1,4 +1,5 @@
 ﻿#include "ImageEditorLayout.h"
+#include "EditorSelection.h"
 #include <QLineEdit>
 #include <QIntValidator>
 #include "CanvasWidgetSupport.h"
@@ -123,12 +124,9 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
             }
         }
         for(int i=0;i<layout.historyVisible();++i)if(layout.historyCell(i).contains(local)) {
-            // A single click selects the frame; a double click opens it in the viewer.
-            const std::string path=history[history.size()-1-(first+i)];
-            auto selected=hitNode->getEditorHistorySelected();
-            const auto it=std::find(selected.begin(),selected.end(),path);
-            if(it==selected.end())selected.push_back(path);else selected.erase(it);
-            hitNode->setEditorHistorySelection(selected);finish();return true;
+            // A click highlights the frame (Shift extends the range); a double click opens it in the viewer.
+            Canvas::EditorSelection::selectHistory(*hitNode,history,history[history.size()-1-(first+i)],event->modifiers()&Qt::ShiftModifier);
+            finish();return true;
         }        return true; // clicks on the history window never fall through to the output cards
     }    const float rightX = layout.rightX, rightW = layout.rightW, contentY = layout.contentY;
     // ==========================================
@@ -277,6 +275,7 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
 
                 // Card body click: select card and prepare drag or view
                 hitNode->setEditorSelectedOutputIndex(cardIdx);
+                Canvas::EditorSelection::select(*hitNode,1,cardIdx,event->modifiers()&Qt::ShiftModifier);
                 hitNode->setProperty("editor_drag_source", "output");
                 const auto &outs = hitNode->getEditorOutputImages();
                 std::string cardImg = (cardIdx < static_cast<int>(outs.size())) ? outs[cardIdx] : "";
@@ -319,6 +318,9 @@ void CanvasWidget::sendHistoryToImageInput(const std::shared_ptr<Canvas::NodeEnt
 }
 
 } // namespace UI
+
+
+
 
 
 

@@ -1,5 +1,7 @@
-#include "ImageOutputLayout.h"
+﻿#include "ImageOutputLayout.h"
 #include "CanvasWidgetSupport.h"
+#include "ImageEditorLayout.h"
+#include "NodePresentation.h"
 
 namespace UI {
 
@@ -93,6 +95,20 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
         return;
     }
 
+    // Shift+click inside an AI Image Editor image window extends the frame range instead of switching tools.
+    if (event->button() == Qt::LeftButton && (event->modifiers() & Qt::ShiftModifier) &&
+        !(event->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
+        auto editor = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(worldPos.x, worldPos.y));
+        if (editor && editor->getKind() == Canvas::NodeKind::ImageEditor && !editor->isCollapsed() && !Canvas::NodePresentation::simple()) {
+            const Canvas::ImageEditorLayout layout(*editor);
+            const QPointF local(worldPos.x - editor->getBounds().x, worldPos.y - editor->getBounds().y);
+            if (layout.inputViewport().contains(local) || layout.outputViewport().contains(local) ||
+                (layout.historyCapacity() > 0 && layout.historyViewport().contains(local))) {
+                if (!editor->isSelected()) m_scene.select(editor->getId(), true);
+                if (handleNodePointerPress(editor, event, worldPos)) return;
+            }
+        }
+    }
     // Ctrl+Alt on a grouped node's header pulls it out of its group (before Alt panning).
     if (groupDetachPress(event, worldPos))
         return;
@@ -176,3 +192,5 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
 }
 
 } // namespace UI
+
+

@@ -2,6 +2,7 @@
 #include "app/ThemePalette.h"
 #include "ImageEditorPaintSupport.h"
 #include <QDateTime>
+#include "canvas/EditorSelection.h"
 namespace Rendering::Nodes {
 void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
     auto &p = state.p;
@@ -61,7 +62,8 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
             const auto &path=history[history.size()-1-(first+i)]; // newest first
             const QRectF cell=layout.historyCell(i);
             const bool checked=std::find(selected.begin(),selected.end(),path)!=selected.end();
-            p.setPen(QPen(checked?UI::Theme::color(56,189,248):UI::Theme::color(51,65,85),checked?1.5:1.0));p.setBrush(UI::Theme::color(9,14,22));p.drawRoundedRect(cell,4,4);
+            const bool focused=Canvas::EditorSelection::historyHighlighted(node,history,int(history.size())-1-(first+i));
+            p.setPen(QPen(focused?UI::Theme::color(56,189,248):UI::Theme::color(51,65,85),focused?1.8:1.0));p.setBrush(UI::Theme::color(9,14,22));p.drawRoundedRect(cell,4,4);
             const QImage img=QFile::exists(QString::fromStdString(path))?Services::PreviewImageCache::instance().getAsync(QString::fromStdString(path),std::max(128,int(cell.width()))):QImage();
             if(!img.isNull()) {
                 p.save();QPainterPath clip;clip.addRoundedRect(cell.adjusted(1,1,-1,-1),3,3);p.setClipPath(clip);
@@ -115,7 +117,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
             QRectF cardRect(cx, cy, cardW, cardH);
 
             bool isCardChecked = node.isEditorOutputChecked(cardIdx);
-            bool isCardSelected = (cardIdx == selOutIdx);
+            bool isCardSelected = Canvas::EditorSelection::highlighted(node,1,cardIdx);
 
             bool hasOutImg = (cardIdx < static_cast<int>(outImgs.size()) && !outImgs[cardIdx].empty() &&
                               QFile::exists(QString::fromStdString(outImgs[cardIdx])));
@@ -215,6 +217,9 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
         drawImageActionBar(p,layout.outputCard(0),node.getHoveredImageActionBtn());
 }
 } // namespace Rendering::Nodes
+
+
+
 
 
 

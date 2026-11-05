@@ -1,3 +1,4 @@
+﻿#include "canvas/EditorSelection.h"
 #include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "app/VectorIcons.h"
@@ -124,8 +125,8 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
                     hasImg = true;
                 }
 
-                p.setPen(QPen(hasImg ? UI::Theme::color(56, 189, 248, 140) : UI::Theme::color(51, 65, 85, 120), 1.0,
-                              hasImg ? Qt::SolidLine : Qt::DashLine));
+                const bool focused=hasImg&&Canvas::EditorSelection::highlighted(node,Canvas::EditorSelection::inputWindow(node),slotIdx);
+                p.setPen(QPen(focused ? UI::Theme::color(56, 189, 248) : hasImg ? UI::Theme::color(51, 65, 85) : UI::Theme::color(51, 65, 85, 120), focused ? 1.8 : 1.0, hasImg ? Qt::SolidLine : Qt::DashLine));
                 p.setBrush(UI::Theme::color(15, 23, 42));
                 p.drawRoundedRect(slotRect, 4.0, 4.0);
 
@@ -229,3 +230,5 @@ void paintEditorInputPanel(const ImageEditorPaintContext &state) {
     renderNodeTextField(p, node, "content", state.context.textController);
 }
 } // namespace Rendering::Nodes
+
+

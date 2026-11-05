@@ -1,6 +1,8 @@
-#include "app/ShortcutRegistry.h"
+﻿#include "app/ShortcutRegistry.h"
 #include "CanvasWidgetSupport.h"
 #include "NodePresentation.h"
+#include "ImageEditorLayout.h"
+#include "EditorSelection.h"
 
 namespace UI {
 
@@ -21,6 +23,30 @@ void CanvasWidget::keyPressEvent(QKeyEvent *event) {
         }
     }
 
+    // Space over an AI Image Editor image window toggles the check boxes of the highlighted frames.
+    if (event->key() == Qt::Key_Space && event->modifiers() == Qt::NoModifier && m_scene.getSelectedCount() == 1) {
+        const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getSelectedEntities().front());
+        if (node && node->getKind() == Canvas::NodeKind::ImageEditor && !node->isCollapsed() && !Canvas::NodePresentation::simple()) {
+            const auto world = m_camera.screenToWorld(float(m_lastMousePos.x()), float(m_lastMousePos.y()), float(width()), float(height()));
+            const Canvas::ImageEditorLayout layout(*node);
+            const QPointF local(world.x - node->getBounds().x, world.y - node->getBounds().y);
+            int window = -1;
+            if (layout.historyCapacity() > 0 && layout.historyViewport().contains(local)) window = 2;
+            else if (layout.outputViewport().contains(local)) window = 1;
+            else if (layout.inputViewport().contains(local)) window = Canvas::EditorSelection::inputWindow(*node);
+            if (window >= 0) {
+                if (!event->isAutoRepeat()) {
+                    if (window == 2) Canvas::EditorSelection::toggleHistoryRange(*node);
+                    else Canvas::EditorSelection::toggleRange(*node, window);
+                    node->markDirty();
+                    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+                    update();
+                }
+                event->accept();
+                return;
+            }
+        }
+    }
     if (m_focusNodeId && event->key() == Qt::Key_Escape && !event->isAutoRepeat() && !finishPendingPolygon(true)) {
         exitNodeFocus();
         event->accept();
@@ -247,3 +273,5 @@ bool CanvasWidget::nativeEvent(const QByteArray &eventType, void *message, qintp
 }
 
 } // namespace UI
+
+

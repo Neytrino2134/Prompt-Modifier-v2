@@ -90,19 +90,14 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                                 if(!layout.historyCell(i).contains(point)||layout.historyCheckbox(i).contains(point))continue;
                                 bool onButton=false;for(int k=0;k<3;++k)onButton=onButton||layout.historyCellButton(i,k).contains(point);
                                 if(onButton)return;
-                                // The first click of the double click toggled the selection; undo it.
-                                auto selected=node->getEditorHistorySelected();
-                                const auto it=std::find(selected.begin(),selected.end(),history[slot]);
-                                if(it==selected.end())selected.push_back(history[slot]);else selected.erase(it);
-                                node->setEditorHistorySelection(selected);
-                                m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();
                                 for(auto r=history.rbegin();r!=history.rend();++r)if(existing(*r))paths<<QString::fromStdString(*r);
                                 index=paths.indexOf(QString::fromStdString(history[slot]));break;
                             }
                             if(index>=0){auto* viewer=new ImageViewerModal(paths,index,this);viewer->show();viewer->raise();}
                             return;                        }
                         for(int i=0;i<layout.galleryCapacity(true)&&index<0;++i) {
-                            if(!layout.outputCard(i).contains(point))continue;
+                            const QRectF card=layout.outputCard(i);
+                            if(!card.contains(point)||QRectF(card.x(),card.y(),22,22).contains(point))continue; // check box: no viewer
                             const int frame=Canvas::EditorCanvasPaging::index(*node,true,i);
                             const auto &outs=node->getEditorOutputImages();
                             std::string path=frame>=0&&frame<int(outs.size())?outs[frame]:"";
@@ -111,7 +106,9 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                         }
                         if(index<0) {
                             const int cell=Canvas::EditorCanvasPaging::inputCell(*node,point);
-                            if(cell>=0) {
+                            int local=-1;for(int i=0;i<layout.galleryCapacity(false);++i)if(layout.inputCard(i).contains(point))local=i;
+                            const QRectF inCard=local>=0?layout.inputCard(local):QRectF();
+                            if(cell>=0&&local>=0&&!QRectF(inCard.x(),inCard.y(),22,22).contains(point)&&!layout.inputClose(local).adjusted(-2,-2,2,2).contains(point)) {
                                 const auto &inputs=Canvas::EditorCanvasPaging::inputs(*node);
                                 const std::string path=cell<int(inputs.size())?inputs[cell]:(cell==0?(Canvas::EditorCanvasPaging::sourceB(*node)?node->getImagePathB():node->getImagePathA()):"");
                                 if(existing(path)){paths<<QString::fromStdString(path);index=0;}
@@ -198,6 +195,10 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
 }
 
 } // namespace UI
+
+
+
+
 
 
 
