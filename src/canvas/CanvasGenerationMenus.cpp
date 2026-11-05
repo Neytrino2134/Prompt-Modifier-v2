@@ -67,7 +67,7 @@ void CanvasWidget::showAspectRatioMenu(const std::shared_ptr<Canvas::NodeEntity>
         const int category=w==h?0:w>h?1:2;
         if(category!=group)continue;
         const QString heading=group==0?"Квадратная":group==1?"По горизонтали":"По вертикали";
-        options.push_back({ratio,ratio,ratio=="Auto"?"Автоматический выбор":heading,{},heading});
+        options.push_back({ratio,ratio,ratio=="Auto"?"Автоматический выбор":heading,{},heading,1});
     }
     GenerationOptionPanel panel("Соотношение сторон", options, QString::fromStdString(node->getAspectRatio()),
                                 true, this);
@@ -98,7 +98,7 @@ void CanvasWidget::showResolutionMenu(const std::shared_ptr<Canvas::NodeEntity> 
                            : resolution == "1K"  ? "Стандартная детализация"
                            : resolution == "2K"  ? "Высокая детализация"
                                                  : "Максимальная детализация",
-                           {}});
+                           {},{},2});
     GenerationOptionPanel panel("Разрешение изображения", options,
                                 QString::fromStdString(node->getResolution()), true, this);
     applyGlassSurface(&panel, 10);

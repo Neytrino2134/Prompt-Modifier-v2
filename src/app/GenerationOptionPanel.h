@@ -18,14 +18,35 @@
 #include "VectorIcons.h"
 #include <vector>
 namespace UI {
-struct GenerationOption {QString id,title,subtitle,badge,group;};
+// iconKind: 0 none, 1 aspect ratio (frame drawn in the option's proportions), 2 resolution.
+struct GenerationOption {QString id,title,subtitle,badge,group;int iconKind=0;};
+inline QPixmap ratioFramePixmap(const QString& ratio,int size,const QString& color) {
+    QPixmap pixmap(size*2,size*2);pixmap.fill(Qt::transparent);
+    {
+        QPainter painter(&pixmap);painter.setRenderHint(QPainter::Antialiasing);
+        const auto parts=ratio.split(':');const double w=parts.value(0).toDouble(),h=parts.value(1).toDouble();
+        const double aspect=w>0&&h>0?w/h:1.;const double box=size*2-6;
+        const double rw=aspect>=1?box:box*aspect,rh=aspect>=1?box/aspect:box;
+        QRectF frame((size*2-rw)/2,(size*2-rh)/2,rw,rh);
+        QColor c(color);painter.setPen(QPen(c,2.4,ratio=="Auto"?Qt::DashLine:Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));c.setAlpha(45);painter.setBrush(c);
+        painter.drawRoundedRect(frame,3,3);
+    }
+    pixmap.setDevicePixelRatio(2.0);return pixmap;
+}
 class GenerationOptionPanel final:public QDialog {
 public:
     GenerationOptionPanel(QString title,const std::vector<GenerationOption>& options,QString current,bool grid,QWidget* parent=nullptr,QString favoriteGeminiId=QString(),QString favoriteOpenaiId=QString()):QDialog(parent,Qt::Popup|Qt::FramelessWindowHint),favoriteGemini(favoriteGeminiId),favoriteOpenai(favoriteOpenaiId) {
         setObjectName("GenerationOptionPanel");setAttribute(Qt::WA_TranslucentBackground);setStyleSheet(Design::content()+
             "QDialog#GenerationOptionPanel {background:#141f30;} QDialog#GenerationOptionPanel[canvasGlassEnabled=\"true\"] {background:transparent;} QPushButton#generationChoice {background:#172538;border:0;border-radius:9px;text-align:left;} QPushButton#generationChoice:hover {background:#20405b;} QPushButton#generationChoice:checked {background:#07698e;} QLabel {background:transparent;border:0;} QScrollArea {background:transparent;border:0;} QWidget#generationOptions {background:transparent;}");
         auto* root=new QVBoxLayout(this);root->setContentsMargins(12,12,12,12);root->setSpacing(10);
-        auto* heading=new QLabel(title+QString("  ·  %1").arg(options.size()),this);heading->setStyleSheet("font-size:15px;font-weight:700;color:#d5eeff;");root->addWidget(heading);PopupMotion::dragHandle(this,heading);
+        auto* heading=new QLabel(title,this);heading->setStyleSheet("font-size:15px;font-weight:700;color:#d5eeff;");
+        const int headingIcon=options.empty()?0:options.front().iconKind;
+        if(headingIcon) {
+            auto* headingRow=new QHBoxLayout;headingRow->setSpacing(8);
+            auto* mark=new QLabel(this);mark->setPixmap(VectorIcons::getPixmap(headingIcon==1?IconType::AspectRatio:IconType::Resolution,22,"#57d9ff"));mark->setFixedSize(24,24);
+            headingRow->addWidget(mark);headingRow->addWidget(heading,1);root->addLayout(headingRow);
+        } else root->addWidget(heading);
+        PopupMotion::dragHandle(this,heading);
         auto* scroll=new QScrollArea(this);scroll->setWidgetResizable(true);auto* content=new QWidget(scroll);content->setObjectName("generationOptions");auto* rows=new QGridLayout(content);rows->setContentsMargins(0,0,0,0);rows->setSpacing(7);
         int providerRows[2]={1,1};
         if(!grid){for(int column=0;column<2;++column){auto* group=new QLabel(column==0?"GOOGLE GEMINI":"OPENAI",content);group->setObjectName("generationProviderGroup");group->setStyleSheet("font-size:12px;font-weight:700;color:#57d9ff;padding:6px;");rows->addWidget(group,0,column);}rows->setColumnStretch(0,1);rows->setColumnStretch(1,1);}
@@ -33,7 +54,7 @@ public:
             if(grid && !option.group.isEmpty() && option.group!=currentGroup) {
                 if(gridColumn){++gridRow;gridColumn=0;}
                 auto* label=new QLabel(option.group,content);label->setStyleSheet("font-size:12px;font-weight:700;color:#57d9ff;padding:6px;");
-                rows->addWidget(label,gridRow++,0,1,3);currentGroup=option.group;
+                rows->addWidget(label,gridRow++,0,1,2);currentGroup=option.group;
             }
             auto* button=new QPushButton(content);button->setObjectName("generationChoice");button->setProperty("optionId",option.id);button->setCheckable(true);button->setChecked(option.id==current);button->setCursor(Qt::PointingHandCursor);button->setAutoDefault(false);
             auto* box=new QVBoxLayout(button);box->setContentsMargins(13,10,13,10);box->setSpacing(5);
@@ -49,15 +70,21 @@ public:
                     connect(star,&QPushButton::clicked,this,[this,id=option.id]{(id.startsWith("gpt-")?favoriteOpenai:favoriteGemini)=id;refreshStars();});
                 }
                 box->addLayout(top);
+            } else if(option.iconKind) {
+                auto* top=new QHBoxLayout;top->setContentsMargins(0,0,0,0);top->setSpacing(8);
+                auto* icon=new QLabel(button);
+                icon->setPixmap(option.iconKind==1?ratioFramePixmap(option.id,24,"#57d9ff"):VectorIcons::getPixmap(IconType::Resolution,22,"#57d9ff"));
+                icon->setFixedSize(26,26);icon->setAlignment(Qt::AlignCenter);icon->setAttribute(Qt::WA_TransparentForMouseEvents);
+                top->addWidget(icon);top->addWidget(name,1);box->addLayout(top);
             } else box->addWidget(name);
             if(!option.badge.isEmpty()){auto* badge=new QLabel(option.badge,button);badge->setStyleSheet("font-size:10px;font-weight:600;color:#57d9ff;");badge->setAttribute(Qt::WA_TransparentForMouseEvents);box->addWidget(badge);}
             auto* description=new QLabel(option.subtitle,button);description->setWordWrap(true);description->setStyleSheet("font-size:11px;color:#a5bfd8;");description->setAttribute(Qt::WA_TransparentForMouseEvents);box->addWidget(description);
             const int column=option.id.startsWith("gpt-")?1:0;
             button->setMinimumHeight(grid?80:112);rows->addWidget(button,grid?gridRow:providerRows[column]++,grid?gridColumn:column);++index;
-            if(grid && ++gridColumn==3){gridColumn=0;++gridRow;}
+            if(grid && ++gridColumn==2){gridColumn=0;++gridRow;}
             connect(button,&QPushButton::clicked,this,[this,id=option.id]{selection=id;accept();});
         }
-        rows->setRowStretch(grid?gridRow+(gridColumn?1:0):qMax(providerRows[0],providerRows[1]),1);scroll->setWidget(content);root->addWidget(scroll,1);resize(grid?480:860,grid?430:620);
+        rows->setRowStretch(grid?gridRow+(gridColumn?1:0):qMax(providerRows[0],providerRows[1]),1);scroll->setWidget(content);root->addWidget(scroll,1);resize(grid?360:860,grid?430:620);
         refreshStars();
     }
 protected:
