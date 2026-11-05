@@ -40,9 +40,7 @@ void paintEditorGenerationControls(const ImageEditorPaintContext &state) {
                                      : QString::fromStdString(resolution ? node.getResolution() : node.getAspectRatio());
         const QString title = layout.openai ? (quality ? "Quality · " : resolution ? "Res · " : "Ratio · ")
                                             : (resolution ? "Resolution · " : "Aspect Ratio · ");
-        if (!quality)
-            state.icon(QRectF(box.left() + 12, box.top() + 5, 16, 16), resolution ? UI::IconType::Resolution : UI::IconType::AspectRatio, QColor(255, 255, 255));
-        const float titleShift = quality ? 0.f : 22.f;
+        const float titleShift = 0.f;
         p.drawText(box.adjusted(12 + titleShift, 5, -44, -57), Qt::AlignLeft | Qt::AlignVCenter, p.fontMetrics().elidedText(UI::I18n::text(title + current), Qt::ElideRight, int(box.width() - 56 - titleShift)));
         if (quality) {
             state.button(layout.moreQuality(), "···", 4);
