@@ -27,6 +27,7 @@ public:
     }
     QString description() const {
         const auto name=text().toLower();
+        if(name.contains("realtime"))return "Instead of the interval, the whole project is saved after every change: nodes added or deleted, finished image generations, tabs opened or closed.";
         if(name.contains("изменять фон"))return "Включено: фон темы. Выключено: фон Classic и только акценты темы.";
         if(name.contains("batch api"))return "Deferred processing up to 24 hours with reduced API cost.";
         if(name.contains("popup"))return "Show messages about actions, results and errors on the canvas.";

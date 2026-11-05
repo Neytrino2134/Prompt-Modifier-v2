@@ -65,7 +65,7 @@ QWidget *SettingsDialog::createAutosaveTab() {
     layout->setContentsMargins(14, 14, 14, 14);
     layout->setSpacing(12);
 
-    auto *grp = new QGroupBox("Session Autosave & Default Folders", w);
+    auto *grp = new QGroupBox("Session Autosave", w);
     auto *grpLayout = new QGridLayout(grp);
     grpLayout->setSpacing(10);
 
@@ -82,35 +82,33 @@ QWidget *SettingsDialog::createAutosaveTab() {
             [this](int val) { m_autosaveLabel->setText(QString("%1 min").arg(val)); });
     grpLayout->addWidget(m_autosaveLabel, 0, 2);
 
-    m_realtimeAutosave = new QCheckBox("Realtime autosave", grp);
+    m_realtimeAutosave = new SwitchSetting("Realtime autosave", grp);
     m_realtimeAutosave->setObjectName("autosaveRealtime");
     connect(m_realtimeAutosave, &QCheckBox::toggled, m_autosaveSlider, [this](bool on) { m_autosaveSlider->setEnabled(!on); });
     grpLayout->addWidget(m_realtimeAutosave, 1, 0, 1, 3);
-    auto *realtimeHint = new QLabel("Instead of saving on an interval, the whole project is saved automatically after every change: "
-                                    "adding or deleting nodes, finishing an image generation, opening or closing tabs. "
-                                    "The header shows a pulsing Realtime status.",
-                                    grp);
-    realtimeHint->setWordWrap(true);
-    realtimeHint->setStyleSheet("color:#8aa0b8;");
-    grpLayout->addWidget(realtimeHint, 2, 0, 1, 3);
+    layout->addWidget(collapsibleGroup(grp, w, "How often the session is saved: on an interval or after every change.", VectorIcons::getPixmap(IconType::Save, 28, "#52c5ec")));
 
-    grpLayout->addWidget(new QLabel("Default Storage Folder:"), 3, 0);
-    m_downloadPathEdit = new QLineEdit(grp);
+    // Default folders are their own subgroup.
+    auto *folderGroup = new QGroupBox("Default Folders", w);
+    auto *folderLayout = new QGridLayout(folderGroup);
+    folderLayout->setSpacing(10);
+    folderLayout->addWidget(new QLabel("Default Storage Folder:"), 0, 0);
+    m_downloadPathEdit = new QLineEdit(folderGroup);
     m_downloadPathEdit->setText(Services::StoragePaths::defaultRoot());
     m_downloadPathEdit->setObjectName("storageRootDirectory");
-    grpLayout->addWidget(m_downloadPathEdit, 3, 1);
+    folderLayout->addWidget(m_downloadPathEdit, 0, 1);
 
-    auto *browseBtn = new QPushButton("Browse...", grp);
+    auto *browseBtn = new QPushButton("Browse...", folderGroup);
     browseBtn->setObjectName("secondaryBtn");
     connect(browseBtn, &QPushButton::clicked, this, &SettingsDialog::onBrowseDownloadPath);
-    grpLayout->addWidget(browseBtn, 3, 2);
+    folderLayout->addWidget(browseBtn, 0, 2);
 
     auto *folders = new QLabel("Images / Projects / Canvas / ZIP / 3D Models / Screenshots / Icons\nDownloads save "
                                "automatically. File pickers open in the matching folder.",
-                               grp);
+                               folderGroup);
     folders->setWordWrap(true);
-    grpLayout->addWidget(folders, 4, 0, 1, 3);
-    layout->addWidget(collapsibleGroup(grp, w, "How often the session is saved and where generated files go.", VectorIcons::getPixmap(IconType::Save, 28, "#52c5ec")));
+    folderLayout->addWidget(folders, 1, 0, 1, 3);
+    layout->addWidget(collapsibleGroup(folderGroup, w, "Where generated files go.", VectorIcons::getPixmap(IconType::Folder, 28, "#52c5ec")));
     layout->addStretch();
     return w;
 }

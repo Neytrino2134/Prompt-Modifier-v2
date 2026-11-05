@@ -439,12 +439,15 @@ void TabsBar::updateDragTarget(const QString& id, int globalX) {
             else others.push_back(tab);
         }
     if (!dragged) return;
-    // Layout slots do not move while previewing, so the target does not flicker.
+    // QWidgetItem::geometry() is the widget's live geometry, which the preview moves: remember the
+    // untouched slots once per drag, otherwise every update would shift the tabs again.
+    if (m_dragSlots.isEmpty())
+        for (int i = 0; i < m_tabsLayout->count(); ++i)
+            if (auto* tab = m_tabsLayout->itemAt(i)->widget()) m_dragSlots.insert(tab, tab->geometry());
+    const auto slotOf = [&](QWidget* tab) { return m_dragSlots.value(tab, tab->geometry()); };
     int target = 0;
-    for (auto* tab : others) {
-        const auto slot = m_tabsLayout->itemAt(m_tabsLayout->indexOf(tab))->geometry();
-        if (m_tabsContainer->mapToGlobal(slot.center()).x() < globalX) ++target;
-    }
+    for (auto* tab : others)
+        if (m_tabsContainer->mapToGlobal(slotOf(tab).center()).x() < globalX) ++target;
     m_dragTarget = target;
     if (!m_dropLine) {
         m_dropLine = new QWidget(m_tabsContainer);
@@ -453,13 +456,11 @@ void TabsBar::updateDragTarget(const QString& id, int globalX) {
     }
     const bool noMove = target == current;
     const int part = noMove ? 0 : 6;
-    for (int i = 0; i < int(others.size()); ++i) {
-        const auto slot = m_tabsLayout->itemAt(m_tabsLayout->indexOf(others[i]))->geometry();
-        slideTo(others[i], slot.topLeft() + QPoint(i < target ? -part : part, 0), 140);
-    }
-    slideTo(dragged, m_tabsLayout->itemAt(m_tabsLayout->indexOf(dragged))->geometry().topLeft(), 100);
+    for (int i = 0; i < int(others.size()); ++i)
+        slideTo(others[i], slotOf(others[i]).topLeft() + QPoint(i < target ? -part : part, 0), 140);
+    slideTo(dragged, slotOf(dragged).topLeft(), 100);
     if (noMove || others.empty()) { m_dropLine->hide(); return; }
-    const auto left = m_tabsLayout->itemAt(m_tabsLayout->indexOf(target == 0 ? others.front() : others[target - 1]))->geometry();
+    const auto left = slotOf(target == 0 ? others.front() : others[target - 1]);
     const int x = target == 0 ? left.left() - 3 : left.right() + 2;
     m_dropLine->setGeometry(x - 1, 3, 3, std::max(8, m_tabsContainer->height() - 6));
     m_dropLine->show();
@@ -478,9 +479,17 @@ void TabsBar::commitDrag() {
         }
     const int target = m_dragTarget;
     m_dragTarget = -1;
+    // Put every tab back in its own slot before the layout is rearranged, so nothing is left offset.
+    QHash<QWidget*, QPoint> offsets; // where each tab is drawn right now (slides start here)
+    for (auto* tab : widgets) {
+        offsets.insert(tab, tab->pos());
+        if (auto* running = tab->findChild<QPropertyAnimation*>("tabSlide")) { running->stop(); delete running; }
+        if (m_dragSlots.contains(tab)) tab->setGeometry(m_dragSlots.value(tab));
+    }
+    m_dragSlots.clear();
     if (!dragged || target < 0) return;
     std::vector<QPoint> before;
-    for (auto* tab : widgets) before.push_back(tab->pos());
+    for (auto* tab : widgets) before.push_back(offsets.value(tab, tab->pos()));
     int current = 0;
     for (int i = 0; i < int(widgets.size()); ++i) if (widgets[i] == dragged) current = i;
     if (target != current) {

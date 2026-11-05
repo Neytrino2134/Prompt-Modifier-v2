@@ -5,6 +5,7 @@
 #endif
 
 #include <QWidget>
+#include <QHash>
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QLabel>
@@ -48,6 +49,7 @@ private:
     void updateDragTarget(const QString& id, int globalX);
     void commitDrag();
     static void slideTo(QWidget* tab, const QPoint& to, int ms);
+    QHash<QWidget*, QRect> m_dragSlots;
     QWidget* m_dropLine{nullptr};
     QString m_dragId;
     int m_dragTarget{-1};
