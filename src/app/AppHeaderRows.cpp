@@ -12,6 +12,12 @@
 #include "HeaderAppearance.h"
 #include "Application.h"
 #include <QMenu>
+#include <QDesktopServices>
+#include <QProcess>
+#include <QUrl>
+#include <QFileInfo>
+#include <QDir>
+#include "../services/StoragePaths.h"
 #include <QFrame>
 #include <QAction>
 #include <QGraphicsDropShadowEffect>
@@ -307,13 +313,28 @@ void AppHeader::createRow1Titlebar() {
     connect(m_pinBtn, &QPushButton::clicked, this, &AppHeader::onPinClicked);
     controlsLayout->addWidget(m_pinBtn);
 
+    auto* downloadsBtn=new QPushButton(m_row1Widget);
+    downloadsBtn->setObjectName("openDownloadsButton");downloadsBtn->setFixedSize(40,40);
+    downloadsBtn->setIcon(headerIcon(IconType::Folder,24,"#94a3b8","#ffffff","#ffffff"));
+    downloadsBtn->setToolTip("Open downloads folder\nShows the last saved file, or the default storage folder");
+    connect(downloadsBtn,&QPushButton::clicked,this,[]{
+        const QString last=Services::Notifications::lastSavedPath();
+        const QFileInfo info(last);
+        if(!last.isEmpty()&&info.exists()){
+            if(info.isDir())QDesktopServices::openUrl(QUrl::fromLocalFile(info.absoluteFilePath()));
+            else QProcess::startDetached("explorer.exe",{"/select,"+QDir::toNativeSeparators(info.absoluteFilePath())});
+            return;
+        }
+        QDesktopServices::openUrl(QUrl::fromLocalFile(Services::StoragePaths::directory(Services::StoragePaths::Category::Images)));
+    });
+    controlsLayout->addWidget(downloadsBtn);
+
     // Window controls
     auto* sizeCycle=new QPushButton(m_row1Widget);
     sizeCycle->setObjectName("windowSizeCycleButton");sizeCycle->setFixedSize(40,40);
     sizeCycle->setIcon(headerIcon(IconType::WinSizeCycle,24,"#94a3b8","#ffffff","#ffffff"));
     sizeCycle->setToolTip("Window size: 1024 x 768 / 1920 x 1080 / 960 x 1080");
     connect(sizeCycle,&QPushButton::clicked,this,&AppHeader::windowSizeCycleRequested);
-    controlsLayout->addWidget(sizeCycle);
     for(int direction:{-1,1}) {
         auto* position=new QPushButton(m_row1Widget);position->setFixedSize(40,40);
         position->setObjectName(direction<0?"windowSnapLeftButton":"windowSnapRightButton");
@@ -321,8 +342,8 @@ void AppHeader::createRow1Titlebar() {
         position->setToolTip(direction<0?"Previous screen half":"Next screen half");
         connect(position,&QPushButton::clicked,this,[this,direction]{emit windowPlacementRequested(direction);});
         controlsLayout->addWidget(position);
+        if(direction<0){controlsLayout->addWidget(sizeCycle);controlsLayout->addWidget(m_fullscreenBtn);}
     }
-    controlsLayout->addWidget(m_fullscreenBtn);
     auto* cleanViewBtn=new QPushButton(m_row1Widget);
     cleanViewBtn->setObjectName("cleanViewButton");cleanViewBtn->setFixedSize(40,40);
     cleanViewBtn->setIcon(headerIcon(IconType::EyeOff,24,"#94a3b8","#ffffff","#ffffff"));

@@ -13,5 +13,6 @@ public:
 inline void post(const QString& message, const QString& severity = "info", const QString& filePath = {},bool important=false) {
     if (auto* app = QCoreApplication::instance()) QCoreApplication::postEvent(app, new Event(message, severity, filePath,important||!filePath.isEmpty()));
 }
-inline void fileSaved(const QString& path, const QString& message = "Файл успешно сохранён") { post(message, "success", path); }
+inline QString& lastSavedPath() { static QString path; return path; }
+inline void fileSaved(const QString& path, const QString& message = "Файл успешно сохранён") { if(!path.isEmpty())lastSavedPath()=path; post(message, "success", path); }
 }
