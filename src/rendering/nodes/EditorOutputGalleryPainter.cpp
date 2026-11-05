@@ -33,7 +33,7 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
     };
     p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(15,21,32));
     p.drawRoundedRect(layout.outputViewport(),4,4);
-    if(node.isSequenceMode() && layout.historyCapacity()>0) {
+    if(layout.historyCapacity()>0) {
         const auto view=layout.historyViewport(),divider=layout.historyDivider();
         p.setPen(QPen(UI::Theme::color(38,48,65),1));
         p.drawLine(QPointF(divider.left()+4,divider.center().y()),QPointF(divider.right()-4,divider.center().y()));
@@ -75,11 +75,16 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
                 p.drawLine(QPointF(box.left()+2.5,box.top()+6.5),QPointF(box.left()+5.5,box.top()+9.5));
                 p.drawLine(QPointF(box.left()+5.5,box.top()+9.5),QPointF(box.left()+10.5,box.top()+3.5));
             }
-            const UI::IconType cellIcons[]={UI::IconType::WinClose,UI::IconType::Copy,UI::IconType::Image};
-            for(int k=0;k<3;++k) {
-                const auto rect=layout.historyCellButton(i,k);
-                p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(node.getHoveredEditorControl()==3000+i*4+k?QColor(40,57,75,235):QColor(15,23,42,200)));p.drawRoundedRect(rect,3,3);
-                state.icon(rect.adjusted(3,3,-3,-3),cellIcons[k],ice);
+            const int hovered=node.getHoveredEditorControl();
+            if(hovered>=3000&&(hovered-3000)/4==i) { // action panel only while the cell is hovered
+                const UI::IconType cellIcons[]={UI::IconType::WinClose,UI::IconType::Copy,UI::IconType::Image};
+                p.setPen(QPen(UI::Theme::color(51,65,85,200),1.0));p.setBrush(UI::Theme::color(15,23,42,235));p.drawRoundedRect(layout.historyPanel(i),6,6);
+                for(int k=0;k<3;++k) {
+                    const auto rect=layout.historyCellButton(i,k);const bool on=hovered==3000+i*4+k;
+                    if(on){p.setPen(Qt::NoPen);p.setBrush(k==0?UI::Theme::color(239,68,68,80):UI::Theme::color(56,189,248,70));p.drawRoundedRect(rect,4,4);}
+                    const QRectF iconRect(rect.center()-QPointF(5.5,5.5),QSizeF(11,11));
+                    state.icon(iconRect,cellIcons[k],on?(k==0?UI::Theme::color(248,113,113):QColor(Qt::white)):UI::Theme::color(148,163,184));
+                }
             }
         }
     }    if(node.isSequenceMode() && totalFrames==0) {
@@ -209,4 +214,6 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
         drawImageActionBar(p,layout.outputCard(0),node.getHoveredImageActionBtn());
 }
 } // namespace Rendering::Nodes
+
+
 

@@ -1,4 +1,4 @@
-#include "ImageOutputLayout.h"
+﻿#include "ImageOutputLayout.h"
 #include "ImageInputLayout.h"
 #include "ImageViewerLayout.h"
 #include "CanvasWidgetSupport.h"
@@ -83,16 +83,8 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
                         const Canvas::ImageEditorLayout layout(*node);const QPointF point(localX,localY);
                         QStringList paths;int index=-1;
                         const auto existing=[](const std::string& path){return !path.empty()&&QFile::exists(QString::fromStdString(path));};
-                        if(node->isSequenceMode()&&layout.historyCapacity()>0&&layout.historyViewport().contains(point)) {
-                            const auto history=node->getEditorHistory();
-                            for(int i=0;i<layout.historyVisible();++i) {
-                                const int slot=int(history.size())-1-(layout.historyFirst()+i);
-                                if(!layout.historyCell(i).contains(point)||layout.historyCellButton(i,0).united(layout.historyCellButton(i,2)).contains(point)||layout.historyCheckbox(i).contains(point))continue;
-                                for(auto it=history.rbegin();it!=history.rend();++it)if(existing(*it))paths<<QString::fromStdString(*it);
-                                index=paths.indexOf(QString::fromStdString(history[slot]));break;
-                            }
-                            if(index>=0){auto* viewer=new ImageViewerModal(paths,index,this);viewer->show();viewer->raise();return;}
-                            return;
+                        if(layout.historyCapacity()>0&&layout.historyViewport().contains(point)) {
+                            return; // a single click already opens history images
                         }
                         for(int i=0;i<layout.galleryCapacity(true)&&index<0;++i) {
                             if(!layout.outputCard(i).contains(point))continue;
@@ -191,3 +183,5 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
 }
 
 } // namespace UI
+
+

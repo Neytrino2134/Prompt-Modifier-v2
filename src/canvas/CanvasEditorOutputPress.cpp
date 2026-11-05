@@ -47,7 +47,7 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
         hitNode->setProperty("editor_output_page","0");
         m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();return true;
     }
-    if(hitNode->isSequenceMode() && layout.historyCapacity()>0 && layout.historyViewport().contains(QPointF(localX,localY))) {
+    if(layout.historyCapacity()>0 && layout.historyViewport().contains(QPointF(localX,localY))) {
         const QPointF local(localX,localY);
         const auto history=hitNode->getEditorHistory();
         const auto finish=[&] {
@@ -121,6 +121,13 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
                 } else sendHistoryToImageInput(hitNode,{path});
                 finish();return true;
             }
+        }
+        for(int i=0;i<layout.historyVisible();++i)if(layout.historyCell(i).contains(local)) {
+            QStringList paths;
+            for(auto it=history.rbegin();it!=history.rend();++it)if(QFile::exists(QString::fromStdString(*it)))paths<<QString::fromStdString(*it);
+            const int index=paths.indexOf(QString::fromStdString(history[history.size()-1-(first+i)]));
+            if(index>=0){auto* viewer=new ImageViewerModal(paths,index,this);viewer->show();viewer->raise();}
+            return true;
         }
         return true; // clicks on the history window never fall through to the output cards
     }    const float rightX = layout.rightX, rightW = layout.rightW, contentY = layout.contentY;
@@ -312,4 +319,7 @@ void CanvasWidget::sendHistoryToImageInput(const std::shared_ptr<Canvas::NodeEnt
 }
 
 } // namespace UI
+
+
+
 
