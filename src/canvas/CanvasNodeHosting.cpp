@@ -15,7 +15,7 @@ using Canvas::DockSlot;
 namespace Hosting = Canvas::NodeHosting;
 
 namespace {
-constexpr float kLeftInset = 92.f, kRightInset = 24.f, kBottomInset = 100.f;
+constexpr float kRightInset = 24.f, kBottomInset = 100.f;
 
 // Raster once per visual state; the "node_tex_" prefix puts the cards under the card cache budget.
 void ensureTexture(Rendering::TextureManager *textures, const std::string &key, const std::function<QImage()> &paint) {
@@ -63,8 +63,8 @@ std::vector<std::shared_ptr<Canvas::NodeEntity>> CanvasWidget::hostedNodes() con
 Canvas::Rect CanvasWidget::dockArea() const {
     const auto inset = property("dockTopInset");
     const float top = (inset.isValid() ? inset.toFloat() : 84.f) + 12.f;
-    // Modern tool panels sit on the window edge and are narrow, so docked nodes start much closer to them.
-    const float left = UI::ToolbarStyle::modern ? 44.f : kLeftInset;
+    // Both the flush (modern) and the floating (classic) left tool panels end about 40 px from the canvas edge.
+    const float left = 48.f;
     return {left, top, std::max(240.f, float(width()) - left - kRightInset),
             std::max(160.f, float(height()) - top - kBottomInset)};
 }
