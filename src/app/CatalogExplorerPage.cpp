@@ -34,9 +34,54 @@ public:
     std::function<void(QStringList,QString)> moveItems;
     std::function<QJsonObject(const QString&)> describe; // item payload for spawning on the canvas
     QString destination;
+    // Hover actions: one small strip (add to canvas / delete) shown at the right end of the row under the cursor.
+    void enableRowActions(std::function<void(const QString&,bool)> run) {
+        rowAction=std::move(run);
+        setMouseTracking(true);viewport()->setMouseTracking(true);
+        m_strip=new QWidget(viewport());m_strip->hide();m_strip->setAttribute(Qt::WA_StyledBackground,false);
+        auto* layout=new QHBoxLayout(m_strip);layout->setContentsMargins(0,0,0,0);layout->setSpacing(4);
+        const auto make=[this](IconType icon,const QString& tip,bool add){
+            auto* b=new QPushButton(m_strip);Design::iconButton(b,icon,24);b->setFixedSize(24,24);b->setIconSize(QSize(14,14));b->setProperty("designIconOnly",true);b->setToolTip(tip);b->setAccessibleName(tip);b->setCursor(Qt::PointingHandCursor);
+            connect(b,&QPushButton::clicked,this,[this,add]{const auto id=m_stripId;m_strip->hide();if(rowAction&&!id.isEmpty())rowAction(id,add);});
+            return b;
+        };
+        m_add=make(IconType::Plus,"Добавить на холст",true);m_remove=make(IconType::TrashCan,"Удалить",false);
+        layout->addWidget(m_add);layout->addWidget(m_remove);
+        connect(verticalScrollBar(),&QScrollBar::valueChanged,this,[this]{refreshStrip();});
+        connect(this,&QTreeWidget::itemSelectionChanged,this,[this]{refreshStrip();});
+    }
+    void hideStrip() {if(m_strip)m_strip->hide();m_stripId.clear();}
+    std::function<void(const QString&,bool)> rowAction;
+protected:
+    // Shown on the row under the cursor; with the cursor elsewhere, on the selected row.
+    void placeStrip(QTreeWidgetItem* item) {
+        if(!m_strip||!item||item->data(0,Qt::UserRole).toString().isEmpty()){hideStrip();return;}
+        m_stripId=item->data(0,Qt::UserRole).toString();
+        const bool folder=item->data(0,Qt::UserRole+1).toBool();
+        m_add->setVisible(!folder);
+        m_remove->setToolTip(folder?"Удалить папку":"Удалить ассет");
+        m_strip->adjustSize();
+        const QRect row=visualItemRect(item);
+        m_strip->move(viewport()->width()-m_strip->width()-8,row.center().y()-m_strip->height()/2+1);
+        m_strip->show();m_strip->raise();
+    }
+    void mouseMoveEvent(QMouseEvent* e) override {QTreeWidget::mouseMoveEvent(e);if(m_strip)placeStrip(itemAt(e->position().toPoint()));}
+    bool viewportEvent(QEvent* e) override {
+        if(e->type()==QEvent::Leave&&m_strip&&!m_strip->underMouse())refreshStrip();
+        return QTreeWidget::viewportEvent(e);
+    }
+public:
+    // Selected row when the cursor is not over a row (also called after the list is rebuilt or the selection changes).
+    void refreshStrip() {
+        if(!m_strip)return;
+        const auto cursor=viewport()->mapFromGlobal(QCursor::pos());
+        auto* item=viewport()->rect().contains(cursor)?itemAt(cursor):nullptr;
+        if(!item&&!selectedItems().isEmpty())item=selectedItems().first();
+        placeStrip(item);
+    }
 protected:
     void startDrag(Qt::DropActions) override {
-        auto items=selectedItems();if(items.isEmpty())return;QDrag drag(this);drag.setMimeData(mimeData(items));drag.exec(Qt::MoveAction|Qt::CopyAction);setDropTarget(nullptr);
+        auto items=selectedItems();if(items.isEmpty())return;hideStrip();QDrag drag(this);drag.setMimeData(mimeData(items));drag.exec(Qt::MoveAction|Qt::CopyAction);setDropTarget(nullptr);
     }
     QStringList mimeTypes() const override {return {mimeType};}
     QMimeData* mimeData(const QList<QTreeWidgetItem*>& items) const override {
@@ -85,8 +130,10 @@ protected:
         e->setDropAction(Qt::MoveAction);e->accept();if(moveItems)moveItems(ids,target);
     }
 private:
-    QString m_scope;
+    QString m_scope,m_stripId;
     QTreeWidgetItem* m_target{nullptr};
+    QWidget* m_strip{nullptr};
+    QPushButton *m_add{nullptr},*m_remove{nullptr};
 };
 }
 CatalogExplorerPage::CatalogExplorerPage(Services::PromptLibrary& library,QString title,QJsonObject defaults,QWidget* parent)
@@ -115,7 +162,11 @@ CatalogExplorerPage::CatalogExplorerPage(Services::PromptLibrary& library,QStrin
     m_list->header()->setStretchLastSection(false);m_list->header()->setSectionResizeMode(0,QHeaderView::Stretch);m_list->header()->setSectionResizeMode(1,QHeaderView::Fixed);m_list->header()->setSectionResizeMode(2,QHeaderView::Fixed);m_list->header()->resizeSection(1,96);m_list->header()->resizeSection(2,68);
     for(auto* view:{static_cast<QTreeWidget*>(tree),static_cast<QTreeWidget*>(list)}){view->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);view->setTextElideMode(Qt::ElideRight);}
     const auto describe=[this](const QString& id){for(const auto& item:m_library.items())if(item.id==id)return QJsonObject{{"name",item.name},{"content",item.content},{"details",item.details}};return QJsonObject{};};
-    list->describe=describe;tree->describe=describe;m_list->setObjectName("catalogContents");m_list->setSelectionMode(QAbstractItemView::ExtendedSelection);m_list->setRootIsDecorated(false);m_list->setAlternatingRowColors(true);
+    list->describe=describe;tree->describe=describe;
+    list->enableRowActions([this](const QString& id,bool add){
+        if(!add){removeItems({id});return;}
+        for(const auto& entry:m_library.items())if(entry.id==id){if(addToCanvas)addToCanvas(entry);return;}
+    });m_list->setObjectName("catalogContents");m_list->setSelectionMode(QAbstractItemView::ExtendedSelection);m_list->setRootIsDecorated(false);m_list->setAlternatingRowColors(true);
     split->setStretchFactor(0,1);split->setStretchFactor(1,3);root->addWidget(split,1);
     auto mover=[this](QStringList ids,QString target){report(m_library.move(ids,target));};tree->moveItems=mover;list->moveItems=mover;
     connect(m_tree,&QTreeWidget::itemClicked,this,[this](auto* item,int){navigate(item->data(0,Qt::UserRole).toString());});
@@ -135,28 +186,15 @@ void CatalogExplorerPage::navigate(const QString& folder,bool record) {
 void CatalogExplorerPage::setSearch(const QString& query){m_query=query.trimmed();refresh();}
 void CatalogExplorerPage::refresh() {
     if(!m_folder.isEmpty()){bool found=false;for(const auto& item:m_library.items())if(item.id==m_folder && item.folder)found=true;if(!found)m_folder.clear();}
-    const auto selectedIds=selection();QSignalBlocker treeSignals(m_tree),listSignals(m_list);m_tree->clear();m_list->clear();
+    const auto selectedIds=selection();static_cast<ExplorerTree*>(m_list)->hideStrip();QSignalBlocker treeSignals(m_tree),listSignals(m_list);m_tree->clear();m_list->clear();
     auto* root=new QTreeWidgetItem(m_tree,{m_title});root->setData(0,Qt::UserRole,QString());root->setData(0,Qt::UserRole+1,true);root->setIcon(0,VectorIcons::get(IconType::Folder));
     std::function<void(QString,QTreeWidgetItem*)> folders=[&](QString parent,QTreeWidgetItem* branch){for(const auto& item:m_library.children(parent))if(item.folder){auto* node=new QTreeWidgetItem(branch,{item.name});node->setData(0,Qt::UserRole,item.id);node->setData(0,Qt::UserRole+1,true);node->setIcon(0,VectorIcons::get(IconType::Folder));if(item.id==m_folder){m_tree->setCurrentItem(node);for(auto* parent=node->parent();parent;parent=parent->parent())parent->setExpanded(true);}folders(item.id,node);}};folders({},root);root->setExpanded(true);if(m_folder.isEmpty())m_tree->setCurrentItem(root);
     auto entries=m_query.isEmpty()?m_library.children(m_folder):m_library.items();
     for(const auto& item:entries){if(!m_query.isEmpty() && !item.name.contains(m_query,Qt::CaseInsensitive) && !item.content.contains(m_query,Qt::CaseInsensitive) && !item.details["description"].toString().contains(m_query,Qt::CaseInsensitive))continue;
         const auto file=item.details["filePath"].toString();auto* row=new QTreeWidgetItem(m_list,{item.name,m_query.isEmpty()?(item.folder?"Папка":file.isEmpty()?"Пресет":"Файл"):path(item.parent)});
         row->setData(0,Qt::UserRole,item.id);row->setData(0,Qt::UserRole+1,item.folder);row->setIcon(0,VectorIcons::get(item.folder?IconType::Folder:IconType::Document));row->setToolTip(0,item.details["description"].toString());row->setSelected(selectedIds.contains(item.id));
-        { // per-row buttons: add to canvas (assets only) and delete, small and centred in the cell
-            const auto small=[this](IconType icon,const QString& tip){auto* b=new QPushButton(m_list);Design::iconButton(b,icon,24);b->setFixedSize(24,24);b->setIconSize(QSize(14,14));b->setProperty("designIconOnly",true);b->setToolTip(tip);b->setAccessibleName(tip);b->setCursor(Qt::PointingHandCursor);return b;};
-            auto* cell=new QWidget(m_list);auto* cellLayout=new QHBoxLayout(cell);cellLayout->setContentsMargins(0,0,6,0);cellLayout->setSpacing(4);cellLayout->addStretch();
-            if(!item.folder) {
-                auto* add=small(IconType::Plus,"Добавить на холст");
-                connect(add,&QPushButton::clicked,this,[this,id=item.id]{for(const auto& entry:m_library.items())if(entry.id==id){if(addToCanvas)addToCanvas(entry);return;}});
-                cellLayout->addWidget(add,0,Qt::AlignVCenter);
-            }
-            auto* remove=small(IconType::TrashCan,item.folder?"Удалить папку":"Удалить ассет");
-            connect(remove,&QPushButton::clicked,this,[this,id=item.id]{removeItems({id});});
-            cellLayout->addWidget(remove,0,Qt::AlignVCenter);
-            m_list->setItemWidget(row,2,cell);
-        }
     }
-    static_cast<ExplorerTree*>(m_list)->destination=m_folder;m_path->setText(path(m_folder));m_back->setEnabled(m_historyIndex>0);m_forward->setEnabled(m_historyIndex+1<m_history.size());m_up->setEnabled(!m_folder.isEmpty());m_move->setEnabled(!selection().isEmpty());m_edit->setEnabled(selection().size()==1);m_delete->setEnabled(!selection().isEmpty());m_list->setColumnWidth(0,qMax(140,(m_list->viewport()->width()-68)*3/5));
+    static_cast<ExplorerTree*>(m_list)->destination=m_folder;m_path->setText(path(m_folder));m_back->setEnabled(m_historyIndex>0);m_forward->setEnabled(m_historyIndex+1<m_history.size());m_up->setEnabled(!m_folder.isEmpty());m_move->setEnabled(!selection().isEmpty());m_edit->setEnabled(selection().size()==1);m_delete->setEnabled(!selection().isEmpty());static_cast<ExplorerTree*>(m_list)->refreshStrip();m_list->setColumnWidth(0,qMax(140,(m_list->viewport()->width()-68)*3/5));
 }
 void CatalogExplorerPage::removeItems(const QStringList& ids) {
     if(ids.isEmpty())return;
