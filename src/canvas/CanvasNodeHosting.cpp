@@ -63,7 +63,9 @@ std::vector<std::shared_ptr<Canvas::NodeEntity>> CanvasWidget::hostedNodes() con
 Canvas::Rect CanvasWidget::dockArea() const {
     const auto inset = property("dockTopInset");
     const float top = (inset.isValid() ? inset.toFloat() : 84.f) + 12.f;
-    return {kLeftInset, top, std::max(240.f, float(width()) - kLeftInset - kRightInset),
+    // Modern tool panels sit on the window edge and are narrow, so docked nodes start much closer to them.
+    const float left = UI::ToolbarStyle::modern ? 44.f : kLeftInset;
+    return {left, top, std::max(240.f, float(width()) - left - kRightInset),
             std::max(160.f, float(height()) - top - kBottomInset)};
 }
 
