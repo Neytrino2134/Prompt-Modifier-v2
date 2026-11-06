@@ -102,6 +102,7 @@ void SettingsDialog::loadSettings() {
     m_wireStyleCombo->setCurrentIndex(settings.value("interface/wire_style", 1).toInt());
     m_evenlySpacedPortsCheck->setChecked(settings.value("interface/evenly_spaced_ports", true).toBool());
     m_imageDropMenuCombo->setCurrentIndex(std::clamp(settings.value("interface/image_drop_menu",1).toInt(),0,2));
+    m_imageDropDefaultCombo->setCurrentIndex(std::clamp(settings.value("interface/image_drop_default",0).toInt(),0,4));
     m_defaultTextModelCombo->setCurrentText(
         settings.value("models/default_text", m_defaultTextModelCombo->currentText()).toString());
     m_defaultImageModelCombo->setCurrentText(Services::Models::normalize(
@@ -243,6 +244,7 @@ void SettingsDialog::saveSettings() {
     store("interface/wire_style", m_wireStyleCombo->currentIndex());
     store("interface/evenly_spaced_ports", m_evenlySpacedPortsCheck->isChecked());
     store("interface/image_drop_menu",m_imageDropMenuCombo->currentIndex());
+    store("interface/image_drop_default",m_imageDropDefaultCombo->currentIndex());
     store("models/default_text", m_defaultTextModelCombo->currentText());
     store("models/default_image", m_defaultImageModelCombo->currentText());
     store("models/default_pro", m_defaultProModelCombo->currentText());

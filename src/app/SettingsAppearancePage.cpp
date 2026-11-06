@@ -149,6 +149,11 @@ QWidget *SettingsDialog::createAppearanceTab() {
     m_imageDropMenuCombo=combo("imageDropMenuCombo", {"Disabled", "Menu after dropping with Shift", "Menu while holding Shift"});
     m_imageDropMenuCombo->setToolTip("Hold Shift when releasing images over empty canvas space to choose the new node type. Dropping onto an existing node keeps its usual behavior.");
     choices(drops,"Drop menu",m_imageDropMenuCombo,IconType::MenuBurger,3);
+    // Same items as the Shift drop menu; the chosen node is created by a plain drop on empty canvas.
+    m_imageDropDefaultCombo=combo("imageDropDefaultCombo", {"Image Viewer", "Image Input", "AI Image Editor", "Note — References", "Image without a node"});
+    m_imageDropDefaultCombo->setProperty("choiceIcons",QVariantList{int(IconType::Eye),int(IconType::Image),int(IconType::CropPen),int(IconType::Document),int(IconType::Cube3D)});
+    m_imageDropDefaultCombo->setToolTip("The node created when images are dropped on empty canvas space without Shift.");
+    choices(drops,"Default node",m_imageDropDefaultCombo,IconType::Image,3);
     auto *nodes =
         section("Node Appearance", "Node icons, controls, corners and hover behavior.", IconType::Grid2x2);
     m_nodeIconStyleCombo = new QComboBox(w);

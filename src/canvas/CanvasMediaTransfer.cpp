@@ -291,7 +291,12 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
             }
         }
 
-        importImageFiles(files, dropWorld);
+        if(!hitEnt) {
+            // A plain drop on empty canvas creates the node chosen in Settings (same list as the Shift drop menu).
+            static const Canvas::NodeKind kinds[]={Canvas::NodeKind::ImageViewer,Canvas::NodeKind::ImageInput,Canvas::NodeKind::ImageEditor,Canvas::NodeKind::Note,static_cast<Canvas::NodeKind>(kNodelessImageKind)};
+            const int index=std::clamp(QSettings("PromptModifier2","PromptModifierApp").value("interface/image_drop_default",0).toInt(),0,4);
+            createDroppedImageNodes(files,dropWorld,kinds[index]);
+        } else importImageFiles(files, dropWorld);
         acceptImageDrop(event);
     }
 }
