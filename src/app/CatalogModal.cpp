@@ -56,7 +56,7 @@ CatalogModal::CatalogModal(QWidget* parent)
     Design::applyDialog(this);
     setStyleSheet(styleSheet()+"QDialog#CatalogModal {border:0;} #CatalogBody {background:#0d1725;} "
         // No outlines on sub-windows: panels are told apart by a slightly different background tone.
-        "QTabWidget::pane {border:1px solid #304962; background:#101c2c; border-radius:10px;} "
+        "QTabWidget::pane {border:1px solid #304962; background:#101c2c; border-radius:10px; top:0px;} "
         "#catalogFolderTree, #catalogContents {border:0; border-radius:8px; background:#15263b;} "
         "#catalogFolderTree QHeaderView::section, #catalogContents QHeaderView::section {border:0; background:#1b3049; color:#c6d8ee; padding:8px 10px; font-weight:600;} "
         "#catalogFolderTree QHeaderView, #catalogContents QHeaderView {border:0; background:#1b3049;} "
@@ -134,6 +134,7 @@ void CatalogModal::setupUi() {
 
     m_previewTitle = new QLabel("Select an Item", previewContainer);
     m_previewTitle->setStyleSheet("font-size: 16px; font-weight: bold; color: #38bdf8;");
+    m_previewTitle->setWordWrap(true);
     prevLayout->addWidget(m_previewTitle);
 
     m_previewDesc = new QLabel("Select any preset or workflow from the catalog to view details and add to canvas.", previewContainer);
@@ -153,8 +154,13 @@ void CatalogModal::setupUi() {
     connect(openFile,&QPushButton::clicked,this,[this]{if(m_hasSelection && !m_selectedEntry.filePath.isEmpty())QDesktopServices::openUrl(QUrl::fromLocalFile(m_selectedEntry.filePath));});
 
     splitter->addWidget(previewContainer);
+    // Explorer : preview = 3 : 1, in the initial layout and when the window is resized.
     splitter->setStretchFactor(0, 3);
-    splitter->setStretchFactor(1, 2);
+    splitter->setStretchFactor(1, 1);
+    splitter->setChildrenCollapsible(false);
+    splitter->setHandleWidth(10);
+    previewContainer->setMinimumWidth(200);
+    m_splitter = splitter;
 
     rootLayout->addWidget(splitter, 1);
 
@@ -196,6 +202,14 @@ void CatalogModal::updateWindowShape() {
 void CatalogModal::resizeEvent(QResizeEvent* event) {
     QDialog::resizeEvent(event);
     updateWindowShape();
+}
+void CatalogModal::showEvent(QShowEvent* event) {
+    QDialog::showEvent(event);
+    if (m_splitter && !m_splitterSized) {
+        m_splitterSized = true;
+        const int total = m_splitter->width() - m_splitter->handleWidth();
+        m_splitter->setSizes({total * 3 / 4, total - total * 3 / 4});
+    }
 }
 bool CatalogModal::nativeEvent(const QByteArray& eventType, void* message, qintptr* result) {
 #ifdef _WIN32

@@ -5,6 +5,8 @@
 #endif
 
 #include <QDialog>
+#include <QSplitter>
+#include <QShowEvent>
 #include <QString>
 #include <QVector>
 #include <QLineEdit>
@@ -51,6 +53,7 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
     void changeEvent(QEvent* event) override;
     bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
+    void showEvent(QShowEvent* event) override;
 
 private slots:
     void onSearchTextChanged(const QString& query);
@@ -64,6 +67,8 @@ private:
     void selectEntry(const CatalogEntry& entry);
 
     QWidget* m_windowOutline{nullptr};
+    QSplitter* m_splitter{nullptr};
+    bool m_splitterSized{false};
     QLineEdit* m_searchEdit{nullptr};
     QTabWidget* m_tabWidget{nullptr};
     QVector<CatalogExplorerPage*> m_pages;

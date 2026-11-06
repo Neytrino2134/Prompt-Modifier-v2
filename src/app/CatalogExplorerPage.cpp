@@ -103,7 +103,8 @@ CatalogExplorerPage::CatalogExplorerPage(Services::PromptLibrary& library,QStrin
     const auto scope=QUuid::createUuid().toString();auto* split=new QSplitter(this);split->setHandleWidth(10);split->setChildrenCollapsible(false);
     auto* tree=new ExplorerTree(scope,split);m_tree=tree;m_tree->setHeaderLabel("Папки");m_tree->setObjectName("catalogFolderTree");m_tree->setMinimumWidth(120);
     auto* list=new ExplorerTree(scope,split);m_list=list;m_list->setHeaderLabels({"Название","Тип / путь",""});
-    m_list->header()->setStretchLastSection(false);m_list->header()->setSectionResizeMode(0,QHeaderView::Interactive);m_list->header()->setSectionResizeMode(1,QHeaderView::Stretch);m_list->header()->setSectionResizeMode(2,QHeaderView::Fixed);m_list->header()->resizeSection(2,48);
+    m_list->header()->setStretchLastSection(false);m_list->header()->setSectionResizeMode(0,QHeaderView::Stretch);m_list->header()->setSectionResizeMode(1,QHeaderView::Fixed);m_list->header()->setSectionResizeMode(2,QHeaderView::Fixed);m_list->header()->resizeSection(1,96);m_list->header()->resizeSection(2,48);
+    for(auto* view:{static_cast<QTreeWidget*>(tree),static_cast<QTreeWidget*>(list)}){view->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);view->setTextElideMode(Qt::ElideRight);}
     const auto describe=[this](const QString& id){for(const auto& item:m_library.items())if(item.id==id)return QJsonObject{{"name",item.name},{"content",item.content},{"details",item.details}};return QJsonObject{};};
     list->describe=describe;tree->describe=describe;m_list->setObjectName("catalogContents");m_list->setSelectionMode(QAbstractItemView::ExtendedSelection);m_list->setRootIsDecorated(false);m_list->setAlternatingRowColors(true);
     split->setStretchFactor(0,1);split->setStretchFactor(1,3);root->addWidget(split,1);
