@@ -433,7 +433,7 @@ void CanvasWidget::captureGlassSurfaces() {
     int atlasWidth = 0, atlasHeight = 0;
     for (const auto& effect : m_glassSurfaces) {
         if (!effect || !effect->widget || !effect->widget->isVisible()) continue;
-        if(!m_glassEnabled && !dynamic_cast<ToolPanelSurface*>(effect->widget.data()))continue;
+        if(!m_glassEnabled && !dynamic_cast<ToolPanelSurface*>(effect->widget.data()) && !(GlassAppearance::shimmerEnabled && effect->widget->property("flatShimmer").toBool()))continue;
         const QPoint pos = mapFromGlobal(effect->widget->mapToGlobal(QPoint()));
         const QRect clipped = glassVisibleRect(this,effect->widget);
         // Surfaces in their own top-level window (popups and their glass containers).
@@ -557,7 +557,7 @@ std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame(const R
                (b && b->widget ? b->widget->property("glassOverlayPriority").toInt():0);
     });
     for (const auto& effect : orderedSurfaces) {
-        if(!m_glassEnabled && !dynamic_cast<ToolPanelSurface*>(effect->widget.data()))continue;
+        if(!m_glassEnabled && !dynamic_cast<ToolPanelSurface*>(effect->widget.data()) && !(GlassAppearance::shimmerEnabled && effect->widget && effect->widget->property("flatShimmer").toBool()))continue;
         if (!effect->widget || !effect->widget->isVisible()) continue;
         // A sliding/collapsing tool panel is parked off the canvas; its glass follows the motion rect.
         auto* moving=dynamic_cast<ToolPanelSurface*>(effect->widget.data());

@@ -69,6 +69,7 @@ void MainWindow::setupHeaderActions() {
         return notifications ? notifications->gpuOverlays() : std::vector<Rendering::NotificationOverlay>{};
     });
     m_appHeader->setProperty("glassBorderless", true);
+    m_appHeader->setProperty("flatShimmer", true); // shows the shared shimmer even in flat/gradient panel modes
     m_canvasWidget->applyGlassSurface(m_appHeader, 0.0f);
     connect(m_canvasWidget, &UI::CanvasWidget::frameStatsChanged, m_appHeader,
             [this](float fps, float frameMs) {

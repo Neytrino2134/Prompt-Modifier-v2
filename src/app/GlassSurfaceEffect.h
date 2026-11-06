@@ -95,7 +95,9 @@ public:
             styleCaptured = true;
         }
         backdrop = {};
-        widget->setProperty("canvasGlassEnabled",enabled);
+        // The header keeps the captured GPU frame in flat/gradient modes while the shared shimmer is on.
+        const bool shimmerOnly=!enabled&&GlassAppearance::shimmerEnabled&&widget->property("flatShimmer").toBool();
+        widget->setProperty("canvasGlassEnabled",enabled||shimmerOnly);
         if (auto* menu = dynamic_cast<GlassMenu*>(widget.data())) menu->setGlassEnabled(enabled);
         if (auto* panel = dynamic_cast<GlassPanel*>(widget.data())) panel->setGlassEnabled(enabled);
         // Flat/gradient tool panels still show the captured GPU frame while the shared shimmer is on (it exists only on the GPU).
@@ -106,8 +108,8 @@ public:
             menu->update();
             return;
         }
-        setEnabled(enabled);
-        widget->setStyleSheet((enabled || dynamic_cast<ToolPanelSurface*>(widget.data())) ? originalStyle : originalStyle +
+        setEnabled(enabled||shimmerOnly);
+        widget->setStyleSheet((enabled || shimmerOnly || dynamic_cast<ToolPanelSurface*>(widget.data())) ? originalStyle : originalStyle +
             QString("\nQWidget#%1 { background: %2; }").arg(widget->objectName(),
                 GlassAppearance::flatPanels ? GlassAppearance::flatPanelColor().name()
                                             : QStringLiteral("qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #1c283a,stop:1 #0f1725)")));
