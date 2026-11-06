@@ -113,13 +113,15 @@ void CatalogModal::setupUi() {
         auto* page=new CatalogExplorerPage(*library,titles[index],QJsonObject{{"nodeKind",int(kinds[index])}},this);page->setObjectName("catalogPage_"+categories[index]);m_pages.append(page);
         page->selected=[this,category=categories[index]](const Services::PromptLibraryItem& item){m_hasSelection=false;m_addBtn->setEnabled(false);m_openFile->setEnabled(false);if(item.folder){m_previewTitle->setText(item.name);m_previewDesc->setText("Папка каталога — откройте двойным щелчком");m_previewSnippet->clear();return;}selectEntry(entryFor(item,category));};
         page->locationChanged=[this]{m_hasSelection=false;m_addBtn->setEnabled(false);m_openFile->setEnabled(false);if(!m_searchEdit->text().isEmpty())m_searchEdit->clear();};
+        page->addToCanvas=[this,category=categories[index]](const Services::PromptLibraryItem& item){if(!item.folder)emit spawnPresetRequested(entryFor(item,category));};
         page->activated=[this,category=categories[index]](const Services::PromptLibraryItem& item){selectEntry(entryFor(item,category));onAddClicked();};
         connect(library,&Services::PromptLibrary::changed,this,[this]{m_hasSelection=false;if(m_addBtn)m_addBtn->setEnabled(false);if(m_openFile)m_openFile->setEnabled(false);});
         m_tabWidget->addTab(page,titles[index]);
     }
     connect(m_tabWidget,&QTabWidget::currentChanged,this,[this]{m_hasSelection=false;m_addBtn->setEnabled(false);m_openFile->setEnabled(false);m_previewTitle->setText("Select an Item");m_previewSnippet->clear();});
 
-    tabLayout->addWidget(createTabNavigation(m_tabWidget,tabContainer));
+    // The tab strip spans the whole window width, above both the explorer and the preview.
+    rootLayout->insertWidget(1,createTabNavigation(m_tabWidget,body));
     tabLayout->addWidget(m_tabWidget,1);
     splitter->addWidget(tabContainer);
 
@@ -160,19 +162,19 @@ void CatalogModal::setupUi() {
     iconAction(openFile,IconType::Folder,"Открыть файл");
     // Bottom Action Buttons
     auto* bottomRow = new QHBoxLayout();
-    bottomRow->addStretch();
-
-    m_closeBtn = new QPushButton("Close", this);
-    m_closeBtn->setObjectName("closeBtn");iconAction(m_closeBtn,IconType::WinClose,"Close");
-    m_closeBtn->setAutoDefault(false);
-    connect(m_closeBtn, &QPushButton::clicked, this, &QDialog::reject);
-    bottomRow->addWidget(m_closeBtn);
-
-    m_addBtn = new QPushButton("➕ Add to Canvas", this);
-    m_addBtn->setObjectName("addBtn");iconAction(m_addBtn,IconType::Plus,"Add to Canvas");
+    // One wide labelled button; the window is closed from its title bar.
+    m_addBtn = new QPushButton("Добавить на холст", this);
+    m_addBtn->setObjectName("addBtn");
+    m_addBtn->setProperty("i18nKeepText", true);
+    m_addBtn->setIcon(VectorIcons::get(IconType::Plus, 18, "#e6f6ff", "#ffffff", "#ffffff"));
+    m_addBtn->setIconSize(QSize(18, 18));
+    m_addBtn->setMinimumHeight(40);
+    m_addBtn->setAutoDefault(false);
+    m_addBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    Design::role(m_addBtn, "primary");
     m_addBtn->setEnabled(false);
     connect(m_addBtn, &QPushButton::clicked, this, &CatalogModal::onAddClicked);
-    bottomRow->addWidget(m_addBtn);
+    bottomRow->addWidget(m_addBtn, 1);
 
     bottomRow->addWidget(new QSizeGrip(body), 0, Qt::AlignBottom);
     rootLayout->addLayout(bottomRow);
@@ -287,6 +289,15 @@ void CatalogModal::populatePresets() {
     onSearchTextChanged("");
 }
 
+CatalogEntry CatalogModal::entryFromJson(const QJsonObject& object) {
+    const auto details=object["details"].toObject();
+    CatalogEntry entry{{},object["name"].toString(),{},details["description"].toString(),object["content"].toString(),Canvas::NodeKind::TextInput,details["icon"].toString()};
+    if(details.contains("nodeKind"))entry.defaultKind=static_cast<Canvas::NodeKind>(details["nodeKind"].toInt());
+    entry.filePath=details["filePath"].toString();
+    if(!entry.filePath.isEmpty())entry.defaultKind=QImageReader(entry.filePath).canRead()?Canvas::NodeKind::ImageInput:Canvas::NodeKind::Note;
+    entry.workflowGroup=details["workflowGroup"].toBool();
+    return entry;
+}
 CatalogEntry CatalogModal::entryFor(const Services::PromptLibraryItem& item,const QString& category) const {
     CatalogEntry entry{item.id,item.name,category,item.details["description"].toString(),item.content,Canvas::NodeKind::TextInput,item.details["icon"].toString()};
     if(item.details.contains("nodeKind"))entry.defaultKind=static_cast<Canvas::NodeKind>(item.details["nodeKind"].toInt());

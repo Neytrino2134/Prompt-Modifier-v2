@@ -41,6 +41,8 @@ public:
 
     CatalogEntry getSelectedEntry() const { return m_selectedEntry; }
     bool isEntrySelected() const { return m_hasSelection; }
+    // Rebuilds an entry from the JSON carried by a catalog drag (see kCatalogSpawnMime).
+    static CatalogEntry entryFromJson(const QJsonObject& object);
 
 signals:
     void spawnPresetRequested(const CatalogEntry& entry);
@@ -72,7 +74,6 @@ private:
     QPlainTextEdit* m_previewSnippet{nullptr};
     QPushButton* m_openFile{nullptr};
     QPushButton* m_addBtn{nullptr};
-    QPushButton* m_closeBtn{nullptr};
 
     QVector<CatalogEntry> m_entries;
     CatalogEntry m_selectedEntry;

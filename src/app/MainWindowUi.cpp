@@ -28,6 +28,8 @@
 #include "../serialization/SceneSerializer.h"
 #include "../canvas/NodeFactory.h"
 
+#include <optional>
+#include <QJsonArray>
 #include <QMenuBar>
 #include <QMenu>
 #include <QStatusBar>
@@ -125,10 +127,11 @@ void MainWindow::toggleCatalog() {
         dlg->addAction(action);
         connect(action, &QAction::triggered, this, &MainWindow::toggleCatalog);
         UI::ShortcutRegistry::instance().bind(action, "app.catalog", "Общие");
-        connect(dlg, &UI::CatalogModal::spawnPresetRequested, this, [this](const UI::CatalogEntry &entry) {
+        // Adds a catalog entry at a world position (canvas centre when none is given).
+        const auto spawn = [this](const UI::CatalogEntry &entry, std::optional<Canvas::Point2D> at) {
             float w = static_cast<float>(m_canvasWidget->width());
             float h = static_cast<float>(m_canvasWidget->height());
-            Canvas::Point2D centerWorld = m_canvasWidget->getCamera().screenToWorld(w * 0.5f, h * 0.5f, w, h);
+            Canvas::Point2D centerWorld = at ? *at : m_canvasWidget->getCamera().screenToWorld(w * 0.5f, h * 0.5f, w, h);
             if (entry.workflowGroup) {
                 if (m_canvasWidget->insertGroupPayload(entry.promptSnippet.toUtf8(), centerWorld))
                     m_appHeader->showToast(QString("Added group %1").arg(entry.title), "success");
@@ -154,7 +157,25 @@ void MainWindow::toggleCatalog() {
                                                                    std::move(ents)));
                 m_appHeader->showToast(QString("Spawned %1").arg(entry.title), "success");
             }
-        });
+        };
+        connect(dlg, &UI::CatalogModal::spawnPresetRequested, this,
+                [spawn](const UI::CatalogEntry &entry) { spawn(entry, std::nullopt); });
+        // Items dragged from the catalog and dropped on the canvas.
+        connect(m_canvasWidget, &UI::CanvasWidget::catalogItemsDropped, dlg,
+                [this, spawn](const QByteArray &payload, const QPointF &screenPos) {
+                    const auto items = QJsonDocument::fromJson(payload).array();
+                    float offset = 0.f;
+                    for (const auto &value : items) {
+                        const auto entry = UI::CatalogModal::entryFromJson(value.toObject());
+                        auto world = m_canvasWidget->getCamera().screenToWorld(
+                            float(screenPos.x()), float(screenPos.y()), float(m_canvasWidget->width()),
+                            float(m_canvasWidget->height()));
+                        world.x += offset;
+                        world.y += offset;
+                        spawn(entry, world);
+                        offset += 40.f;
+                    }
+                });
     }
     if (m_catalogModal->isVisible())
         m_catalogModal->hide();

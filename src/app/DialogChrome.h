@@ -11,6 +11,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QResizeEvent>
+#include <QWheelEvent>
 #include "UiDesign.h"
 #include <QPainter>
 #include <QPainterPath>
@@ -117,6 +118,16 @@ inline void installDialogChrome(QDialog* dialog,QVBoxLayout* layout) {
 }
 // Keep the complete selected tab visible when the catalog is resized as well
 // as when the external arrows change the active page.
+// Wheel up selects the next (right) tab, wheel down the previous (left) one.
+inline void stepTabByWheel(QTabBar* bar,int delta) {
+    if(!bar||delta==0)return;
+    const int next=bar->currentIndex()+(delta>0?1:-1);
+    if(next>=0&&next<bar->count())bar->setCurrentIndex(next);
+}
+class NavigationTabBar final : public QTabBar {
+protected:
+    void wheelEvent(QWheelEvent* event) override {stepTabByWheel(this,event->angleDelta().y());event->accept();}
+};
 class TabNavigationScrollArea final : public QScrollArea {
 public:
     using QScrollArea::QScrollArea;
@@ -131,6 +142,7 @@ public:
         ensureVisible(tab.left(),tab.center().y(),0,0);
     }
 protected:
+    void wheelEvent(QWheelEvent* event) override {stepTabByWheel(qobject_cast<QTabBar*>(widget()),event->angleDelta().y());event->accept();}
     void resizeEvent(QResizeEvent* event) override {
         QScrollArea::resizeEvent(event);
         showCurrentTab();
@@ -161,7 +173,7 @@ inline QWidget* createTabNavigation(QTabWidget* tabs,QWidget* parent) {
     scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll->setStyleSheet("QScrollArea { background: transparent; border: none; }");
     scroll->viewport()->setAutoFillBackground(false);
-    auto* bar=new QTabBar;
+    auto* bar=new NavigationTabBar;
     bar->setExpanding(false); bar->setUsesScrollButtons(false);
     bar->setDrawBase(false); bar->setCursor(Qt::PointingHandCursor);
     // Tabs match the 40px arrow buttons in height and share one baseline with them.

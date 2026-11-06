@@ -235,6 +235,8 @@ class CanvasWidget : public QWidget {
     void imageResultReady(const QString &document, quint64 nodeId, int frame, const QString &path,
                           const QString &token);
     void statusMessageChanged(const QString &msg);
+    // Items dragged out of the catalog window and dropped here (JSON array, drop position in canvas pixels).
+    void catalogItemsDropped(const QByteArray &payload, const QPointF &screenPos);
     void zoomChanged(float zoom);
     void toolChanged(CanvasTool tool);
     void snapToGridToggled(bool enabled);

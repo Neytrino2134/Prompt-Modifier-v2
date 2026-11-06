@@ -10,7 +10,7 @@ namespace UI {
 class CatalogExplorerPage final : public QWidget {
 public:
     CatalogExplorerPage(Services::PromptLibrary& library,QString title,QJsonObject defaults,QWidget* parent=nullptr);
-    std::function<void(const Services::PromptLibraryItem&)> selected,activated;
+    std::function<void(const Services::PromptLibraryItem&)> selected,activated,addToCanvas;
     std::function<void()> locationChanged;
     void setSearch(const QString& query);
     void refresh();

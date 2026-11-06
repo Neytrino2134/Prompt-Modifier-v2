@@ -7,6 +7,7 @@
 #include "IconConverterLayout.h"
 #include "app/Localization.h"
 #include "app/LiveImageDropMenu.h"
+#include "app/CatalogDragMime.h"
 #include <QSettings>
 #include <QTimer>
 
@@ -19,6 +20,7 @@ void acceptImageDrop(QDropEvent* event) {
 }
 
 void CanvasWidget::dragEnterEvent(QDragEnterEvent *event) {
+    if (event->mimeData() && event->mimeData()->hasFormat(kCatalogSpawnMime)) {event->setDropAction(Qt::CopyAction);event->accept();return;}
     if (event->mimeData() && Services::ImageDrop::canAccept(*event->mimeData())) {
         acceptImageDrop(event);
         setProperty("imageDragDocument",m_documentId);
@@ -36,6 +38,7 @@ void CanvasWidget::dragEnterEvent(QDragEnterEvent *event) {
 }
 
 void CanvasWidget::dragMoveEvent(QDragMoveEvent *event) {
+    if (event->mimeData() && event->mimeData()->hasFormat(kCatalogSpawnMime)) {event->setDropAction(Qt::CopyAction);event->accept();return;}
     acceptImageDrop(event);
     updateImageDropHover(event->position().toPoint(),event->modifiers());
 }
@@ -121,6 +124,11 @@ void CanvasWidget::updateImageDropHover(QPoint position,Qt::KeyboardModifiers mo
 }
 
 void CanvasWidget::dropEvent(QDropEvent *event) {
+    if (event->mimeData() && event->mimeData()->hasFormat(kCatalogSpawnMime)) {
+        event->setDropAction(Qt::CopyAction);event->accept();
+        emit catalogItemsDropped(event->mimeData()->data(kCatalogSpawnMime),event->position());
+        return;
+    }
     const int pickedKind=property("imageDropPickedKind").isValid()?property("imageDropPickedKind").toInt():-1;
     setProperty("imageDropPickedKind",QVariant());
     stopImageDropHover();

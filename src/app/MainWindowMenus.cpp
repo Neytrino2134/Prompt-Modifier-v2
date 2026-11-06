@@ -220,38 +220,13 @@ void MainWindow::createMenus() {
     viewMenu->addAction(
         "💡 &Preset & Prompt Catalog...",
         [this]() {
-            auto *dlg = new UI::CatalogModal(this);
-            dlg->setAttribute(Qt::WA_DeleteOnClose);
-            dlg->setModal(false);
-            connect(dlg, &UI::CatalogModal::spawnPresetRequested, this,
-                    [this](const UI::CatalogEntry &entry) {
-                        float w = static_cast<float>(m_canvasWidget->width());
-                        float h = static_cast<float>(m_canvasWidget->height());
-                        Canvas::Point2D centerWorld =
-                            m_canvasWidget->getCamera().screenToWorld(w * 0.5f, h * 0.5f, w, h);
-                        if (entry.workflowGroup) {
-                            if (m_canvasWidget->insertGroupPayload(entry.promptSnippet.toUtf8(), centerWorld))
-                                m_appHeader->showToast(QString("Added group %1").arg(entry.title), "success");
-                            return;
-                        }
-                        auto node = Canvas::NodeFactory::createNode(
-                            entry.defaultKind, m_canvasWidget->getScene().generateId(), centerWorld.x,
-                            centerWorld.y, entry.title.toStdString());
-                        if (node) {
-                            if (!entry.promptSnippet.isEmpty())
-                                node->setContentText(entry.promptSnippet.toStdString());
-                            m_canvasWidget->getScene().clearSelection();
-                            node->setSelected(true);
-                            std::vector<std::shared_ptr<Canvas::CanvasEntity>> ents = {node};
-                            m_canvasWidget->getCommandHistory().executeCommand(
-                                std::make_unique<Commands::AddEntitiesCommand>(&m_canvasWidget->getScene(),
-                                                                               std::move(ents)));
-                            m_appHeader->showToast(QString("Spawned %1").arg(entry.title), "success");
-                        }
-                    });
-            dlg->show();
-            dlg->raise();
-            dlg->activateWindow();
+            // Same window and spawn/drag-drop wiring as the Ctrl+Space catalog.
+            if (!m_catalogModal || !m_catalogModal->isVisible())
+                toggleCatalog();
+            else {
+                m_catalogModal->raise();
+                m_catalogModal->activateWindow();
+            }
         },
         QKeySequence("Ctrl+K"));
     viewMenu->addSeparator();

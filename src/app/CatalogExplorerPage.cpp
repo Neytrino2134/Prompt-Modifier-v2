@@ -1,6 +1,8 @@
 #include "CatalogExplorerPage.h"
 #include "DialogChrome.h"
 #include "TextEntryDialog.h"
+#include "CatalogDragMime.h"
+#include <QHeaderView>
 #include <QMimeData>
 #include <QDrag>
 #include <QDragEnterEvent>
@@ -26,24 +28,47 @@ constexpr auto mimeType="application/x-promptmodifier-catalog-items";
 class ExplorerTree final : public QTreeWidget {
 public:
     ExplorerTree(QString scope,QWidget* parent):QTreeWidget(parent),m_scope(std::move(scope)) {
-        setDragEnabled(true);setAcceptDrops(true);setDropIndicatorShown(true);setDragDropMode(QAbstractItemView::DragDrop);setDefaultDropAction(Qt::MoveAction);
+        setDragEnabled(true);setAcceptDrops(true);setDropIndicatorShown(false);setDragDropMode(QAbstractItemView::DragDrop);setDefaultDropAction(Qt::MoveAction);
     }
     std::function<void(QStringList,QString)> moveItems;
+    std::function<QJsonObject(const QString&)> describe; // item payload for spawning on the canvas
     QString destination;
 protected:
     void startDrag(Qt::DropActions) override {
-        auto items=selectedItems();if(items.isEmpty())return;QDrag drag(this);drag.setMimeData(mimeData(items));drag.exec(Qt::MoveAction);
+        auto items=selectedItems();if(items.isEmpty())return;QDrag drag(this);drag.setMimeData(mimeData(items));drag.exec(Qt::MoveAction|Qt::CopyAction);setDropTarget(nullptr);
     }
     QStringList mimeTypes() const override {return {mimeType};}
     QMimeData* mimeData(const QList<QTreeWidgetItem*>& items) const override {
-        QJsonArray ids;for(auto* item:items)if(!item->data(0,Qt::UserRole).toString().isEmpty())ids.append(item->data(0,Qt::UserRole).toString());
-        auto* data=new QMimeData;data->setData(mimeType,QJsonDocument(QJsonObject{{"scope",m_scope},{"ids",ids}}).toJson(QJsonDocument::Compact));return data;
+        QJsonArray ids,spawn;for(auto* item:items) {
+            const auto id=item->data(0,Qt::UserRole).toString();
+            if(id.isEmpty())continue;
+            ids.append(id);
+            if(describe&&!item->data(0,Qt::UserRole+1).toBool())spawn.append(describe(id));
+        }
+        auto* data=new QMimeData;data->setData(mimeType,QJsonDocument(QJsonObject{{"scope",m_scope},{"ids",ids}}).toJson(QJsonDocument::Compact));
+        if(!spawn.isEmpty())data->setData(kCatalogSpawnMime,QJsonDocument(spawn).toJson(QJsonDocument::Compact));
+        return data;
     }
+    // The folder a dragged item would land in is highlighted.
+    void setDropTarget(QTreeWidgetItem* target) {
+        if(target==m_target)return;
+        if(m_target)for(int column=0;column<columnCount();++column)m_target->setBackground(column,QBrush());
+        m_target=target;
+        if(m_target)for(int column=0;column<columnCount();++column)m_target->setBackground(column,QColor(0,150,199,150));
+        viewport()->update();
+    }
+    void dragLeaveEvent(QDragLeaveEvent* e) override {setDropTarget(nullptr);QTreeWidget::dragLeaveEvent(e);}
     Qt::DropActions supportedDropActions() const override {return Qt::MoveAction;}
     bool accepts(const QMimeData* data) const {return data->hasFormat(mimeType) && QJsonDocument::fromJson(data->data(mimeType)).object()["scope"]==m_scope;}
     void dragEnterEvent(QDragEnterEvent* e) override {if(accepts(e->mimeData()))e->acceptProposedAction();else e->ignore();}
-    void dragMoveEvent(QDragMoveEvent* e) override {if(accepts(e->mimeData()))e->acceptProposedAction();else e->ignore();}
+    void dragMoveEvent(QDragMoveEvent* e) override {
+        if(!accepts(e->mimeData())){setDropTarget(nullptr);e->ignore();return;}
+        auto* item=itemAt(e->position().toPoint());
+        setDropTarget(item&&item->data(0,Qt::UserRole+1).toBool()?item:nullptr);
+        e->acceptProposedAction();
+    }
     void dropEvent(QDropEvent* e) override {
+        setDropTarget(nullptr); // before the move: the refresh rebuilds every item
         if(!accepts(e->mimeData())){e->ignore();return;}
         QString target=destination;
         if(auto* item=itemAt(e->position().toPoint());item && item->data(0,Qt::UserRole+1).toBool())target=item->data(0,Qt::UserRole).toString();
@@ -52,6 +77,7 @@ protected:
     }
 private:
     QString m_scope;
+    QTreeWidgetItem* m_target{nullptr};
 };
 }
 CatalogExplorerPage::CatalogExplorerPage(Services::PromptLibrary& library,QString title,QJsonObject defaults,QWidget* parent)
@@ -76,7 +102,10 @@ CatalogExplorerPage::CatalogExplorerPage(Services::PromptLibrary& library,QStrin
     tools->addStretch();root->addLayout(tools);
     const auto scope=QUuid::createUuid().toString();auto* split=new QSplitter(this);split->setHandleWidth(10);split->setChildrenCollapsible(false);
     auto* tree=new ExplorerTree(scope,split);m_tree=tree;m_tree->setHeaderLabel("Папки");m_tree->setObjectName("catalogFolderTree");m_tree->setMinimumWidth(120);
-    auto* list=new ExplorerTree(scope,split);m_list=list;m_list->setHeaderLabels({"Название","Тип / путь"});m_list->setObjectName("catalogContents");m_list->setSelectionMode(QAbstractItemView::ExtendedSelection);m_list->setRootIsDecorated(false);m_list->setAlternatingRowColors(true);
+    auto* list=new ExplorerTree(scope,split);m_list=list;m_list->setHeaderLabels({"Название","Тип / путь",""});
+    m_list->header()->setStretchLastSection(false);m_list->header()->setSectionResizeMode(0,QHeaderView::Interactive);m_list->header()->setSectionResizeMode(1,QHeaderView::Stretch);m_list->header()->setSectionResizeMode(2,QHeaderView::Fixed);m_list->header()->resizeSection(2,48);
+    const auto describe=[this](const QString& id){for(const auto& item:m_library.items())if(item.id==id)return QJsonObject{{"name",item.name},{"content",item.content},{"details",item.details}};return QJsonObject{};};
+    list->describe=describe;tree->describe=describe;m_list->setObjectName("catalogContents");m_list->setSelectionMode(QAbstractItemView::ExtendedSelection);m_list->setRootIsDecorated(false);m_list->setAlternatingRowColors(true);
     split->setStretchFactor(0,1);split->setStretchFactor(1,3);root->addWidget(split,1);
     auto mover=[this](QStringList ids,QString target){report(m_library.move(ids,target));};tree->moveItems=mover;list->moveItems=mover;
     connect(m_tree,&QTreeWidget::itemClicked,this,[this](auto* item,int){navigate(item->data(0,Qt::UserRole).toString());});
@@ -103,8 +132,13 @@ void CatalogExplorerPage::refresh() {
     for(const auto& item:entries){if(!m_query.isEmpty() && !item.name.contains(m_query,Qt::CaseInsensitive) && !item.content.contains(m_query,Qt::CaseInsensitive) && !item.details["description"].toString().contains(m_query,Qt::CaseInsensitive))continue;
         const auto file=item.details["filePath"].toString();auto* row=new QTreeWidgetItem(m_list,{item.name,m_query.isEmpty()?(item.folder?"Папка":file.isEmpty()?"Пресет":"Файл"):path(item.parent)});
         row->setData(0,Qt::UserRole,item.id);row->setData(0,Qt::UserRole+1,item.folder);row->setIcon(0,VectorIcons::get(item.folder?IconType::Folder:IconType::Document));row->setToolTip(0,item.details["description"].toString());row->setSelected(selectedIds.contains(item.id));
+        if(!item.folder) { // per-row "add to canvas" button
+            auto* add=new QPushButton(m_list);Design::iconButton(add,IconType::Plus,28);add->setProperty("designIconOnly",true);add->setToolTip("Добавить на холст");add->setAccessibleName("Добавить на холст");add->setCursor(Qt::PointingHandCursor);
+            connect(add,&QPushButton::clicked,this,[this,id=item.id]{for(const auto& entry:m_library.items())if(entry.id==id){if(addToCanvas)addToCanvas(entry);return;}});
+            m_list->setItemWidget(row,2,add);
+        }
     }
-    static_cast<ExplorerTree*>(m_list)->destination=m_folder;m_path->setText(path(m_folder));m_back->setEnabled(m_historyIndex>0);m_forward->setEnabled(m_historyIndex+1<m_history.size());m_up->setEnabled(!m_folder.isEmpty());m_move->setEnabled(!selection().isEmpty());m_edit->setEnabled(selection().size()==1);m_delete->setEnabled(!selection().isEmpty());m_list->setColumnWidth(0,qMax(140,m_list->viewport()->width()*2/3));
+    static_cast<ExplorerTree*>(m_list)->destination=m_folder;m_path->setText(path(m_folder));m_back->setEnabled(m_historyIndex>0);m_forward->setEnabled(m_historyIndex+1<m_history.size());m_up->setEnabled(!m_folder.isEmpty());m_move->setEnabled(!selection().isEmpty());m_edit->setEnabled(selection().size()==1);m_delete->setEnabled(!selection().isEmpty());m_list->setColumnWidth(0,qMax(140,(m_list->viewport()->width()-48)*3/5));
 }
 void CatalogExplorerPage::report(bool ok){if(!ok)QMessageBox::warning(this,"Каталог",m_library.error());}
 void CatalogExplorerPage::edit(bool create,bool folder) {
