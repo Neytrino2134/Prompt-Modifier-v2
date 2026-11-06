@@ -98,7 +98,8 @@ public:
         widget->setProperty("canvasGlassEnabled",enabled);
         if (auto* menu = dynamic_cast<GlassMenu*>(widget.data())) menu->setGlassEnabled(enabled);
         if (auto* panel = dynamic_cast<GlassPanel*>(widget.data())) panel->setGlassEnabled(enabled);
-        if (auto* panel = dynamic_cast<ToolPanelSurface*>(widget.data())) panel->setGlassEnabled(enabled);
+        // Flat/gradient tool panels still show the captured GPU frame while the shared shimmer is on (it exists only on the GPU).
+        if (auto* panel = dynamic_cast<ToolPanelSurface*>(widget.data())) panel->setGlassEnabled(enabled || GlassAppearance::shimmerEnabled);
         if (auto* menu = qobject_cast<QMenu*>(widget.data())) {
             menu->setProperty("menuGlassEnabled",enabled);
             menu->setProperty("menuBackdrop",QImage());
