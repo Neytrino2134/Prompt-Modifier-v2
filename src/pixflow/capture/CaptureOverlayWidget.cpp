@@ -142,6 +142,7 @@ QIcon toolIcon(int type) {
     if(type==10){p.drawRoundedRect(QRectF(3,3,18,18),2,2);p.drawLine(7,7,16,16);p.drawPolyline(QPolygonF{{10,16},{16,16},{16,10}});}
     if(type==11){p.drawLine(5,5,19,19);p.drawLine(19,5,5,19);}
     if(type==12){p.drawRoundedRect(QRectF(3,3,18,18),2,2);p.drawLine(3,8,21,8);p.drawLine(8,8,8,21);p.drawLine(11,12,18,12);p.drawLine(11,16,18,16);}
+    if(type==21){p.drawRoundedRect(QRectF(4,3,16,11),1.5,1.5);p.drawLine(4,19,20,19);p.drawLine(4,17,4,21);p.drawLine(20,17,20,21);}
     if(type==19){p.setBrush(QColor("#d6e5f5"));p.drawRoundedRect(QRectF(4,5,16,14),2,2);}
     if(type==20){ // eyedropper: bulb, collar, tube and tip, tilted 45°
         p.translate(12,12);p.rotate(45);p.setBrush(Qt::NoBrush);
@@ -172,11 +173,11 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     m_toolbar->setStyleSheet(panelStyle);m_drawingToolbar->setStyleSheet(panelStyle);
     auto* layout=new QVBoxLayout(m_toolbar);layout->setContentsMargins(5,5,5,5);layout->setSpacing(3);
     auto* tools=new QVBoxLayout(m_drawingToolbar);tools->setContentsMargins(5,5,5,5);tools->setSpacing(3); auto* group=new QButtonGroup(this);group->setExclusive(true);
-    const QStringList tips={"Переместить рамку (V)","Прямоугольник (R)","Стрелка (A)","Линия (L)","Карандаш (P)","Текст (T) — протяните область по снимку","Залитый прямоугольник (F)","Пипетка (I) — кликните, чтобы взять цвет с экрана"};
-    const int toolIcons[kToolCount]={0,1,2,3,4,5,19,20};
+    const QStringList tips={"Переместить рамку (V)","Прямоугольник (R)","Стрелка (A)","Линия (L)","Карандаш (P)","Текст (T) — протяните область по снимку","Залитый прямоугольник (F)","Пипетка (I) — кликните, чтобы взять цвет с экрана","Размер (S) — прямоугольник с подписью размера в px"};
+    const int toolIcons[kToolCount]={0,1,2,3,4,5,19,20,21};
     m_tools.resize(kToolCount);
     // Visual order: the filled rectangle sits right after the outlined one, the eyedropper at the end.
-    for(int i:{0,1,6,2,3,4,5,7}){auto* b=new QPushButton(m_drawingToolbar);b->setIcon(toolIcon(toolIcons[i]));b->setIconSize({14,14});b->setFixedSize(28,28);b->setFocusPolicy(Qt::NoFocus);b->setCheckable(true);b->setObjectName("captureTool"+QString::number(i));b->setToolTip(tips[i]);b->setCursor(Qt::PointingHandCursor);group->addButton(b);tools->addWidget(b,0,Qt::AlignHCenter);m_tools[i]=b;connect(b,&QPushButton::clicked,this,[this,i]{setTool(static_cast<Tool>(i));});}
+    for(int i:{0,1,6,8,2,3,4,5,7}){auto* b=new QPushButton(m_drawingToolbar);b->setIcon(toolIcon(toolIcons[i]));b->setIconSize({14,14});b->setFixedSize(28,28);b->setFocusPolicy(Qt::NoFocus);b->setCheckable(true);b->setObjectName("captureTool"+QString::number(i));b->setToolTip(tips[i]);b->setCursor(Qt::PointingHandCursor);group->addButton(b);tools->addWidget(b,0,Qt::AlignHCenter);m_tools[i]=b;connect(b,&QPushButton::clicked,this,[this,i]{setTool(static_cast<Tool>(i));});}
     auto option=[&](const char* name,int icon,const QString& tip){auto* button=new QPushButton(m_drawingToolbar);button->setObjectName(name);button->setFixedSize(28,28);button->setIcon(toolIcon(icon));button->setIconSize({14,14});button->setToolTip(tip);button->setFocusPolicy(Qt::NoFocus);button->setCursor(Qt::PointingHandCursor);button->setStyleSheet("QPushButton {padding:0;} QPushButton::menu-indicator {image:none;width:0;height:0;}");button->setMenu(new QMenu(button));tools->addWidget(button,0,Qt::AlignHCenter);return button;};
     m_colorButton=option("captureColor",15,"Цвет: "+m_color.name());m_colorButton->setIcon(colorIcon(m_color));
     // The same swatch + HEX popup as the note node's colour menu.
@@ -219,7 +220,7 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     shortcut("capture.undo","Отменить",{QKeySequence::Undo},[this]{undo();});shortcut("capture.redo","Повторить",{QKeySequence("Ctrl+Y"),QKeySequence("Ctrl+Shift+Z")},[this]{redo();});
     shortcut("capture.copy","Копировать снимок",{QKeySequence::Copy},[this]{complete(true);});shortcut("capture.canvas","На холст",{QKeySequence(Qt::Key_Return),QKeySequence(Qt::Key_Enter)},[this]{complete(false);});
     shortcut("capture.cancel","Отмена",{QKeySequence(Qt::Key_Escape)},[this]{cancelCapture();});
-    const QStringList toolKeys={"V","R","A","L","P","T","F","I"};for(int i=0;i<kToolCount;++i){const QString id="capture.tool"+QString::number(i);shortcut(id,tips[i],{QKeySequence(toolKeys[i])},[this,i]{setTool(static_cast<Tool>(i));});UI::ShortcutRegistry::instance().bindWidget(m_tools[i],id);}
+    const QStringList toolKeys={"V","R","A","L","P","T","F","I","S"};for(int i=0;i<kToolCount;++i){const QString id="capture.tool"+QString::number(i);shortcut(id,tips[i],{QKeySequence(toolKeys[i])},[this,i]{setTool(static_cast<Tool>(i));});UI::ShortcutRegistry::instance().bindWidget(m_tools[i],id);}
     for(const auto& pair:QList<QPair<QString,QString>>{{"captureUndo","capture.undo"},{"captureRedo","capture.redo"},{"captureCopy","capture.copy"},{"captureSend","capture.canvas"},{"captureCancel","capture.cancel"}})UI::ShortcutRegistry::instance().bindWidget(findChild<QPushButton*>(pair.first),pair.second);
     m_textFrame=new TextFrame(this,m_textSizeButton->menu(),[this](QPushButton* anchor){chooseColor(anchor);});m_textFrame->setObjectName("captureTextFrame");
     auto* textLayout=new QVBoxLayout(m_textFrame);textLayout->setContentsMargins(TextFrame::margins());textLayout->setSpacing(0);
@@ -415,6 +416,17 @@ void CaptureOverlayWidget::drawMark(QPainter& p,const Mark& mark) const {
     p.setPen(QPen(mark.color,mark.width,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));p.setBrush(Qt::NoBrush);
     if(mark.tool==Tool::Text){p.save();p.setRenderHint(QPainter::TextAntialiasing);QFont font("Segoe UI");font.setPixelSize(mark.textSize);p.setFont(font);p.drawText(QRectF(mark.first,mark.last).adjusted(4,4,-4,-4),Qt::AlignLeft|Qt::AlignTop|Qt::TextWordWrap,mark.text);p.restore();}
     else if(mark.tool==Tool::Rectangle)p.drawRect(QRectF(mark.first,mark.last).normalized());
+    else if(mark.tool==Tool::SizeRectangle) { // outlined rectangle with its size in physical pixels
+        const QRectF box=QRectF(mark.first,mark.last).normalized();p.drawRect(box);
+        const qreal dpr=m_backgroundImage.devicePixelRatio();
+        const QString label=QString("%1 × %2 px").arg(qRound(box.width()*dpr)).arg(qRound(box.height()*dpr));
+        p.save();QFont font("Segoe UI");font.setPixelSize(12);font.setBold(true);p.setFont(font);
+        const QFontMetrics metrics(font);const QSizeF badgeSize(metrics.horizontalAdvance(label)+14,20);
+        const qreal y=box.top()-badgeSize.height()-3>=0?box.top()-badgeSize.height()-3:box.top()+3;
+        const QRectF badge(box.left(),y,badgeSize.width(),badgeSize.height());
+        p.setPen(Qt::NoPen);p.setBrush(mark.color);p.drawRoundedRect(badge,4,4);
+        p.setPen(mark.color.lightnessF()>0.6?QColor("#0b1420"):QColor(Qt::white));p.drawText(badge,Qt::AlignCenter,label);p.restore();
+    }
     else if(mark.tool==Tool::FilledRectangle){p.setPen(Qt::NoPen);p.setBrush(mark.color);p.drawRect(QRectF(mark.first,mark.last).normalized());}
     else if(mark.tool==Tool::Pencil)p.drawPath(mark.path);
     else {p.drawLine(mark.first,mark.last);if(mark.tool==Tool::Arrow){const auto d=mark.last-mark.first;const qreal len=std::hypot(d.x(),d.y());if(len>1){const QPointF unit=d/len,normal(-unit.y(),unit.x());const qreal head=std::min(len*.5,std::max(12.,mark.width*4));p.drawLine(mark.last,mark.last-unit*head+normal*head*.5);p.drawLine(mark.last,mark.last-unit*head-normal*head*.5);}}}
@@ -436,7 +448,7 @@ void CaptureOverlayWidget::paintEvent(QPaintEvent*) {
         const qreal scale=m_backgroundImage.devicePixelRatio();
         const QRect sample(qRound((m_hover.x()-10)*scale),qRound((m_hover.y()-10)*scale),qRound(20*scale),qRound(20*scale));
         auto pixels=m_backgroundImage.copy(sample.intersected(m_backgroundImage.rect()));pixels.setDevicePixelRatio(1);
-        const QRect loupe=magnifierRect();p.drawImage(loupe,pixels);p.setPen(QPen(QColor("#00d2ff"),1));p.drawRect(loupe);p.drawLine(loupe.center().x(),loupe.top(),loupe.center().x(),loupe.bottom());p.drawLine(loupe.left(),loupe.center().y(),loupe.right(),loupe.center().y());
+        const QRect loupe=magnifierRect();p.drawImage(loupe,pixels);p.setPen(QPen(QColor("#00d2ff"),1));p.setBrush(Qt::NoBrush);p.drawRect(loupe);p.drawLine(loupe.center().x(),loupe.top(),loupe.center().x(),loupe.bottom());p.drawLine(loupe.left(),loupe.center().y(),loupe.right(),loupe.center().y());
         if(m_tool==Tool::Eyedropper) { // colour under the cursor: swatch and HEX below the loupe
             const QColor under=m_backgroundImage.pixelColor(QPoint(std::clamp(qRound(m_hover.x()*scale),0,std::max(0,m_backgroundImage.width()-1)),std::clamp(qRound(m_hover.y()*scale),0,std::max(0,m_backgroundImage.height()-1))));
             const QRect label(loupe.left(),loupe.bottom()+4,loupe.width(),20);

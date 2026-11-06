@@ -40,8 +40,8 @@ protected:
     bool eventFilter(QObject*, QEvent*) override;
 private:
     // New tools are appended so stored shortcut ids (capture.tool0..) keep their meaning.
-    enum class Tool { Move, Rectangle, Arrow, Line, Pencil, Text, FilledRectangle, Eyedropper };
-    static constexpr int kToolCount=8;
+    enum class Tool { Move, Rectangle, Arrow, Line, Pencil, Text, FilledRectangle, Eyedropper, SizeRectangle };
+    static constexpr int kToolCount=9;
     Tool m_toolBeforePick{Tool::Rectangle};
     void setColor(const QColor& color);
     void pickColorAt(const QPoint& point);
