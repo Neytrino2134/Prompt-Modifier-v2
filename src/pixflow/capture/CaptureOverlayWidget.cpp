@@ -8,6 +8,9 @@
 #include "../../app/UiDesign.h"
 #include "../../app/ColorPresetMenu.h"
 #include <functional>
+#include <QGridLayout>
+#include <QSettings>
+#include "../../canvas/ImageInputSliceGeometry.h"
 #include <QTimer>
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -142,6 +145,10 @@ QIcon toolIcon(int type) {
     if(type==10){p.drawRoundedRect(QRectF(3,3,18,18),2,2);p.drawLine(7,7,16,16);p.drawPolyline(QPolygonF{{10,16},{16,16},{16,10}});}
     if(type==11){p.drawLine(5,5,19,19);p.drawLine(19,5,5,19);}
     if(type==12){p.drawRoundedRect(QRectF(3,3,18,18),2,2);p.drawLine(3,8,21,8);p.drawLine(8,8,8,21);p.drawLine(11,12,18,12);p.drawLine(11,16,18,16);}
+    if(type==22){ // N-gon: closed polygon with vertex dots
+        const QPolygonF poly{{12,3},{20,8},{18,18},{9,21},{4,12}};p.drawPolygon(poly);p.setBrush(QColor("#d6e5f5"));for(const auto& point:poly)p.drawEllipse(point,1.6,1.6);
+    }
+    if(type==23){p.setBrush(QColor("#d6e5f5"));for(int column:{0,1})for(int row:{0,1,2})p.drawRoundedRect(QRectF(4+column*9,4+row*6.5,7,4.5),1,1);}
     if(type==21){p.drawRoundedRect(QRectF(4,3,16,11),1.5,1.5);p.drawLine(4,19,20,19);p.drawLine(4,17,4,21);p.drawLine(20,17,20,21);}
     if(type==19){p.setBrush(QColor("#d6e5f5"));p.drawRoundedRect(QRectF(4,5,16,14),2,2);}
     if(type==20){ // eyedropper: bulb, collar, tube and tip, tilted 45°
@@ -172,13 +179,13 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
         "QComboBox QAbstractItemView {background:#142438;color:#dce8f5;selection-background-color:#007dbd;border:0;}");
     m_toolbar->setStyleSheet(panelStyle);m_drawingToolbar->setStyleSheet(panelStyle);
     auto* layout=new QVBoxLayout(m_toolbar);layout->setContentsMargins(5,5,5,5);layout->setSpacing(3);
-    auto* tools=new QVBoxLayout(m_drawingToolbar);tools->setContentsMargins(5,5,5,5);tools->setSpacing(3); auto* group=new QButtonGroup(this);group->setExclusive(true);
-    const QStringList tips={"Переместить рамку (V)","Прямоугольник (R)","Стрелка (A)","Линия (L)","Карандаш (P)","Текст (T) — протяните область по снимку","Залитый прямоугольник (F)","Пипетка (I) — кликните, чтобы взять цвет с экрана","Размер (S) — прямоугольник с подписью размера в px"};
-    const int toolIcons[kToolCount]={0,1,2,3,4,5,19,20,21};
+    auto* tools=new QGridLayout(m_drawingToolbar);m_toolGrid=tools;tools->setContentsMargins(5,5,5,5);tools->setSpacing(3); auto* group=new QButtonGroup(this);group->setExclusive(true);
+    const QStringList tips={"Переместить рамку (V)","Прямоугольник (R)","Стрелка (A)","Линия (L)","Карандаш (P)","Текст (T) — протяните область по снимку","Залитый прямоугольник (F)","Пипетка (I) — кликните, чтобы взять цвет с экрана","Размер (S) — прямоугольник с подписью размера в px","N-gon Crop (N) — расставьте точки, замкните клик по первой точке или двойным кликом; края заливаются соседними пикселями"};
+    const int toolIcons[kToolCount]={0,1,2,3,4,5,19,20,21,22};
     m_tools.resize(kToolCount);
     // Visual order: the filled rectangle sits right after the outlined one, the eyedropper at the end.
-    for(int i:{0,1,6,8,2,3,4,5,7}){auto* b=new QPushButton(m_drawingToolbar);b->setIcon(toolIcon(toolIcons[i]));b->setIconSize({14,14});b->setFixedSize(28,28);b->setFocusPolicy(Qt::NoFocus);b->setCheckable(true);b->setObjectName("captureTool"+QString::number(i));b->setToolTip(tips[i]);b->setCursor(Qt::PointingHandCursor);group->addButton(b);tools->addWidget(b,0,Qt::AlignHCenter);m_tools[i]=b;connect(b,&QPushButton::clicked,this,[this,i]{setTool(static_cast<Tool>(i));});}
-    auto option=[&](const char* name,int icon,const QString& tip){auto* button=new QPushButton(m_drawingToolbar);button->setObjectName(name);button->setFixedSize(28,28);button->setIcon(toolIcon(icon));button->setIconSize({14,14});button->setToolTip(tip);button->setFocusPolicy(Qt::NoFocus);button->setCursor(Qt::PointingHandCursor);button->setStyleSheet("QPushButton {padding:0;} QPushButton::menu-indicator {image:none;width:0;height:0;}");button->setMenu(new QMenu(button));tools->addWidget(button,0,Qt::AlignHCenter);return button;};
+    for(int i:{0,1,6,8,2,3,4,5,9,7}){auto* b=new QPushButton(m_drawingToolbar);b->setIcon(toolIcon(toolIcons[i]));b->setIconSize({14,14});b->setFixedSize(28,28);b->setFocusPolicy(Qt::NoFocus);b->setCheckable(true);b->setObjectName("captureTool"+QString::number(i));b->setToolTip(tips[i]);b->setCursor(Qt::PointingHandCursor);group->addButton(b);m_toolWidgets.append(b);m_tools[i]=b;connect(b,&QPushButton::clicked,this,[this,i]{setTool(static_cast<Tool>(i));});}
+    auto option=[&](const char* name,int icon,const QString& tip){auto* button=new QPushButton(m_drawingToolbar);button->setObjectName(name);button->setFixedSize(28,28);button->setIcon(toolIcon(icon));button->setIconSize({14,14});button->setToolTip(tip);button->setFocusPolicy(Qt::NoFocus);button->setCursor(Qt::PointingHandCursor);button->setStyleSheet("QPushButton {padding:0;} QPushButton::menu-indicator {image:none;width:0;height:0;}");button->setMenu(new QMenu(button));m_toolWidgets.append(button);return button;};
     m_colorButton=option("captureColor",15,"Цвет: "+m_color.name());m_colorButton->setIcon(colorIcon(m_color));
     // The same swatch + HEX popup as the note node's colour menu.
     if(auto* unused=m_colorButton->menu()){m_colorButton->setMenu(nullptr);delete unused;}
@@ -188,7 +195,13 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     m_textSizeButton=option("captureTextSize",17,"Размер текста: 24 px — доступен для инструмента Текст");auto* sizes=new QActionGroup(this);sizes->setExclusive(true);
     for(int value:{14,18,24,32,48}){auto* action=m_textSizeButton->menu()->addAction(QString::number(value)+" px");action->setCheckable(true);action->setData(value);sizes->addAction(action);action->setChecked(value==24);connect(action,&QAction::triggered,this,[this,value]{m_textSize=value;if(m_textFrame)static_cast<TextFrame*>(m_textFrame)->sync(m_textSize,m_color);m_textSizeButton->setToolTip(QString("Размер текста: %1 px").arg(value));if(m_textEditor){auto font=m_textEditor->font();font.setPixelSize(value);m_textEditor->setFont(font);}});}
     m_undoButton=new QPushButton(m_drawingToolbar);m_redoButton=new QPushButton(m_drawingToolbar);
-    int index=6;for(auto* b:{m_undoButton,m_redoButton}){b->setIcon(toolIcon(index++));b->setIconSize({14,14});b->setFixedSize(28,28);b->setFocusPolicy(Qt::NoFocus);b->setCursor(Qt::PointingHandCursor);tools->addWidget(b,0,Qt::AlignHCenter);}
+    int index=6;for(auto* b:{m_undoButton,m_redoButton}){b->setIcon(toolIcon(index++));b->setIconSize({14,14});b->setFixedSize(28,28);b->setFocusPolicy(Qt::NoFocus);b->setCursor(Qt::PointingHandCursor);m_toolWidgets.append(b);}
+    // Toggle: the tool panel in one column or two (remembered between captures).
+    m_columnsButton=new QPushButton(m_drawingToolbar);m_columnsButton->setObjectName("captureColumns");m_columnsButton->setFixedSize(28,28);m_columnsButton->setIcon(toolIcon(23));m_columnsButton->setIconSize({14,14});
+    m_columnsButton->setCheckable(true);m_columnsButton->setFocusPolicy(Qt::NoFocus);m_columnsButton->setCursor(Qt::PointingHandCursor);m_columnsButton->setToolTip("Панель инструментов в два столбца");
+    m_twoColumns=QSettings("PromptModifier2","PromptModifierApp").value("capture/two_columns",false).toBool();m_columnsButton->setChecked(m_twoColumns);
+    connect(m_columnsButton,&QPushButton::toggled,this,[this](bool on){m_twoColumns=on;QSettings("PromptModifier2","PromptModifierApp").setValue("capture/two_columns",on);arrangeTools();placeToolbar();});
+    m_toolWidgets.prepend(m_columnsButton);arrangeTools();
     m_undoButton->setObjectName("captureUndo");m_redoButton->setObjectName("captureRedo");m_undoButton->setToolTip("Отменить (Ctrl+Z)");m_redoButton->setToolTip("Повторить (Ctrl+Y)");
     connect(m_undoButton,&QPushButton::clicked,this,&CaptureOverlayWidget::undo);connect(m_redoButton,&QPushButton::clicked,this,&CaptureOverlayWidget::redo);
     auto* actions=new QHBoxLayout;
@@ -220,7 +233,7 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     shortcut("capture.undo","Отменить",{QKeySequence::Undo},[this]{undo();});shortcut("capture.redo","Повторить",{QKeySequence("Ctrl+Y"),QKeySequence("Ctrl+Shift+Z")},[this]{redo();});
     shortcut("capture.copy","Копировать снимок",{QKeySequence::Copy},[this]{complete(true);});shortcut("capture.canvas","На холст",{QKeySequence(Qt::Key_Return),QKeySequence(Qt::Key_Enter)},[this]{complete(false);});
     shortcut("capture.cancel","Отмена",{QKeySequence(Qt::Key_Escape)},[this]{cancelCapture();});
-    const QStringList toolKeys={"V","R","A","L","P","T","F","I","S"};for(int i=0;i<kToolCount;++i){const QString id="capture.tool"+QString::number(i);shortcut(id,tips[i],{QKeySequence(toolKeys[i])},[this,i]{setTool(static_cast<Tool>(i));});UI::ShortcutRegistry::instance().bindWidget(m_tools[i],id);}
+    const QStringList toolKeys={"V","R","A","L","P","T","F","I","S","N"};for(int i=0;i<kToolCount;++i){const QString id="capture.tool"+QString::number(i);shortcut(id,tips[i],{QKeySequence(toolKeys[i])},[this,i]{setTool(static_cast<Tool>(i));});UI::ShortcutRegistry::instance().bindWidget(m_tools[i],id);}
     for(const auto& pair:QList<QPair<QString,QString>>{{"captureUndo","capture.undo"},{"captureRedo","capture.redo"},{"captureCopy","capture.copy"},{"captureSend","capture.canvas"},{"captureCancel","capture.cancel"}})UI::ShortcutRegistry::instance().bindWidget(findChild<QPushButton*>(pair.first),pair.second);
     m_textFrame=new TextFrame(this,m_textSizeButton->menu(),[this](QPushButton* anchor){chooseColor(anchor);});m_textFrame->setObjectName("captureTextFrame");
     auto* textLayout=new QVBoxLayout(m_textFrame);textLayout->setContentsMargins(TextFrame::margins());textLayout->setSpacing(0);
@@ -285,12 +298,24 @@ void CaptureOverlayWidget::placeClipboardHub() {
 }
 void CaptureOverlayWidget::startCapture(){QRect geometry;const auto image=ScreenCaptureEngine::captureVirtualScreen(&geometry);startCapture(image,geometry);}
 void CaptureOverlayWidget::startCapture(const QImage& image,const QRect& geometry){
-    finishText(false);hide();m_backgroundImage=image;m_state={};m_undo.clear();m_redo.clear();m_dragging=m_drawing=m_initial=false;m_toolbar->hide();m_drawingToolbar->hide();setTool(Tool::Move);m_hover={};
+    finishText(false);hide();m_backgroundImage=image;m_state={};m_draft.clear();m_undo.clear();m_redo.clear();m_dragging=m_drawing=m_initial=false;m_toolbar->hide();m_drawingToolbar->hide();setTool(Tool::Move);m_hover={};
     if(image.isNull()){emit captureCancelled();return;}
 #ifdef _WIN32
     m_previousForeground=reinterpret_cast<quintptr>(GetForegroundWindow());
 #endif
     setGeometry(geometry);show();raise();activateWindow();setFocus();update();
+}
+// Lays the drawing-toolbar buttons out in one column or two.
+void CaptureOverlayWidget::arrangeTools() {
+    while(auto* item=m_toolGrid->takeAt(0))delete item;
+    const int columns=m_twoColumns?2:1;
+    for(int i=0;i<m_toolWidgets.size();++i)m_toolGrid->addWidget(m_toolWidgets[i],i/columns,i%columns,Qt::AlignCenter);
+    m_drawingToolbar->adjustSize();
+}
+// Closes the N-gon: its points become the crop of the result (undoable).
+void CaptureOverlayWidget::finishNgon() {
+    if(m_draft.size()<3){return;}
+    m_before=m_state;m_state.polygon=m_draft;m_draft.clear();record();update();
 }
 void CaptureOverlayWidget::setColor(const QColor& color) {
     m_color=color;m_colorButton->setIcon(colorIcon(m_color));m_colorButton->setToolTip("Цвет: "+m_color.name());
@@ -310,7 +335,7 @@ void CaptureOverlayWidget::pickColorAt(const QPoint& point) {
     // Back to the drawing tool that was active before picking.
     setTool(m_toolBeforePick==Tool::Move||m_toolBeforePick==Tool::Eyedropper?Tool::Rectangle:m_toolBeforePick);
 }
-void CaptureOverlayWidget::setTool(Tool tool){finishText(true);if(tool==Tool::Eyedropper&&m_tool!=Tool::Eyedropper)m_toolBeforePick=m_tool;m_tool=tool;m_tools[int(tool)]->setChecked(true);setCursor(tool==Tool::Move?Qt::SizeAllCursor:tool==Tool::Text?Qt::IBeamCursor:Qt::CrossCursor);m_textSizeButton->setEnabled(tool==Tool::Text);placeToolbar();}
+void CaptureOverlayWidget::setTool(Tool tool){finishText(true);if(tool!=Tool::NgonCrop)m_draft.clear();if(tool==Tool::Eyedropper&&m_tool!=Tool::Eyedropper)m_toolBeforePick=m_tool;m_tool=tool;m_tools[int(tool)]->setChecked(true);setCursor(tool==Tool::Move?Qt::SizeAllCursor:tool==Tool::Text?Qt::IBeamCursor:Qt::CrossCursor);m_textSizeButton->setEnabled(tool==Tool::Text);placeToolbar();}
 void CaptureOverlayWidget::fitTextFrame(bool again) {
     if(!m_textFrame || m_textFrame->isHidden())return;
     const QMargins extra=TextFrame::margins();
@@ -436,7 +461,18 @@ void CaptureOverlayWidget::paintEvent(QPaintEvent*) {
     const auto area=m_state.area;
     p.save();p.setClipRegion(QRegion(rect()).subtracted(QRegion(area)));p.fillRect(rect(),QColor(0,0,0,135));p.restore();
     if(!area.isEmpty()){
-        p.save();p.setClipRect(area);p.translate(area.topLeft());for(const auto& mark:m_state.marks)drawMark(p,mark);if(m_drawing){if(m_tool==Tool::Text){p.setPen(QPen(QColor("#00d2ff"),1,Qt::DashLine));p.setBrush(Qt::NoBrush);p.drawRect(QRectF(m_preview.first,m_preview.last).normalized());}else drawMark(p,m_preview);}p.restore();
+        p.save();p.setClipRect(area);p.translate(area.topLeft());for(const auto& mark:m_state.marks)drawMark(p,mark);if(m_drawing){if(m_tool==Tool::Text){p.setPen(QPen(QColor("#00d2ff"),1,Qt::DashLine));p.setBrush(Qt::NoBrush);p.drawRect(QRectF(m_preview.first,m_preview.last).normalized());}else drawMark(p,m_preview);}
+        if(m_state.polygon.size()>=3) { // outside the N-gon is dimmed: it is replaced by neighbouring pixels in the result
+            QPainterPath all;all.addRect(QRectF(QPointF(0,0),QSizeF(area.size())));QPainterPath keep;keep.addPolygon(QPolygonF(m_state.polygon));keep.closeSubpath();
+            p.setPen(Qt::NoPen);p.setBrush(QColor(0,0,0,150));p.drawPath(all.subtracted(keep));
+            p.setPen(QPen(QColor("#00d2ff"),1.5,Qt::DashLine));p.setBrush(Qt::NoBrush);p.drawPolygon(QPolygonF(m_state.polygon));
+        }
+        if(!m_draft.isEmpty()) {
+            QPolygonF line(m_draft);line<<QPointF(m_hover-area.topLeft());
+            p.setPen(QPen(QColor("#00d2ff"),1.5));p.setBrush(Qt::NoBrush);p.drawPolyline(line);p.setBrush(QColor("#ffffff"));
+            for(int i=0;i<m_draft.size();++i){const qreal r=i==0&&m_draft.size()>=3?6:3.5;p.drawEllipse(m_draft[i],r,r);}
+        }
+        p.restore();
         p.setPen(QPen(QColor("#00d2ff"),1.5));p.setBrush(Qt::NoBrush);p.drawRect(area);
         if(!m_initial){p.setBrush(QColor("#00d2ff"));for(const auto& point:QVector<QPoint>{area.topLeft(),area.topRight(),area.bottomLeft(),area.bottomRight(),QPoint(area.center().x(),area.top()),QPoint(area.center().x(),area.bottom()),QPoint(area.left(),area.center().y()),QPoint(area.right(),area.center().y())})p.drawRect(QRectF(point.x()-3,point.y()-3,6,6));}
         const qreal dpr=m_backgroundImage.devicePixelRatio();const QString label=QString("%1 × %2 px").arg(qRound(area.width()*dpr)).arg(qRound(area.height()*dpr));
@@ -485,13 +521,21 @@ void CaptureOverlayWidget::placeToolbar(){
     m_undoButton->setEnabled(!m_undo.isEmpty());m_redoButton->setEnabled(!m_redo.isEmpty());placeClipboardHub();
 }
 void CaptureOverlayWidget::record(){m_undo.append(m_before);if(m_undo.size()>100)m_undo.removeFirst();m_redo.clear();placeToolbar();update();}
-void CaptureOverlayWidget::undo(){finishText(true);if(m_undo.isEmpty()||m_dragging)return;m_redo.append(m_state);m_state=m_undo.takeLast();placeToolbar();update();}
+void CaptureOverlayWidget::undo(){finishText(true);if(!m_draft.isEmpty()){m_draft.removeLast();update();return;}if(m_undo.isEmpty()||m_dragging)return;m_redo.append(m_state);m_state=m_undo.takeLast();placeToolbar();update();}
 void CaptureOverlayWidget::redo(){finishText(true);if(m_redo.isEmpty()||m_dragging)return;m_undo.append(m_state);m_state=m_redo.takeLast();placeToolbar();update();}
 void CaptureOverlayWidget::mousePressEvent(QMouseEvent* e){
     finishText(e->button()!=Qt::RightButton);
     if(e->button()==Qt::RightButton){cancelCapture();return;}if(e->button()!=Qt::LeftButton)return;
     setFocus();
     if(m_tool==Tool::Eyedropper&&!m_state.area.isEmpty()){pickColorAt(e->pos());update();return;}
+    if(m_tool==Tool::NgonCrop&&!m_state.area.isEmpty()&&m_state.area.contains(e->pos())) {
+        const QPointF local=e->pos()-m_state.area.topLeft();
+        // A click on the first point (or the closing double click) completes the polygon.
+        if(m_draft.size()>=3&&std::hypot(local.x()-m_draft.first().x(),local.y()-m_draft.first().y())<=9)finishNgon();
+        else m_draft.append(local);
+        update();return;
+    }
+    m_draft.clear(); // moving or resizing the area ends an unfinished polygon
     m_before=m_state;m_start=e->pos();m_hover=m_start;m_edges=edgeAt(m_start);m_dragging=true;m_initial=m_state.area.isEmpty();m_drawing=false;
     if(m_initial){m_state.area=QRect(m_start,QSize(1,1));}
     else if(!m_edges&&m_state.area.contains(m_start)&&m_tool!=Tool::Move){m_drawing=true;const QPointF local=m_start-m_state.area.topLeft();m_preview={m_tool,{},local,local,m_color,m_width};m_preview.path.moveTo(local);}
@@ -500,14 +544,19 @@ void CaptureOverlayWidget::mousePressEvent(QMouseEvent* e){
 }
 void CaptureOverlayWidget::mouseMoveEvent(QMouseEvent* e){
     const auto pos=e->pos();m_hover=pos;
+    if(m_tool==Tool::NgonCrop&&!m_draft.isEmpty())update(); // rubber band to the cursor
     if(m_tool==Tool::Eyedropper&&!m_dragging){update();return;}
     if(m_state.area.isEmpty()&&!m_dragging){update();return;}
     if(!m_dragging){const int edges=edgeAt(pos);setCursor((edges&3)&&(edges&12)?((edges==5||edges==10)?Qt::SizeFDiagCursor:Qt::SizeBDiagCursor):(edges&3)?Qt::SizeHorCursor:(edges&12)?Qt::SizeVerCursor:m_tool==Tool::Move?Qt::SizeAllCursor:m_tool==Tool::Text?Qt::IBeamCursor:Qt::CrossCursor);return;}
     if(m_initial)m_state.area=QRect(m_start,pos).normalized().intersected(rect());
     else if(m_drawing){const QPoint clipped(std::clamp(pos.x(),m_state.area.left(),m_state.area.right()),std::clamp(pos.y(),m_state.area.top(),m_state.area.bottom()));m_preview.last=clipped-m_state.area.topLeft();if(m_tool==Tool::Pencil)m_preview.path.lineTo(m_preview.last);}
-    else if(m_edges){QRect area=m_before.area;if(m_edges&1)area.setLeft(std::clamp(pos.x(),0,area.right()-3));if(m_edges&2)area.setRight(std::clamp(pos.x(),area.left()+3,width()-1));if(m_edges&4)area.setTop(std::clamp(pos.y(),0,area.bottom()-3));if(m_edges&8)area.setBottom(std::clamp(pos.y(),area.top()+3,height()-1));m_state=m_before;m_state.area=area;const auto shift=m_before.area.topLeft()-area.topLeft();for(auto& mark:m_state.marks){mark.first+=shift;mark.last+=shift;mark.path.translate(shift);}}
+    else if(m_edges){QRect area=m_before.area;if(m_edges&1)area.setLeft(std::clamp(pos.x(),0,area.right()-3));if(m_edges&2)area.setRight(std::clamp(pos.x(),area.left()+3,width()-1));if(m_edges&4)area.setTop(std::clamp(pos.y(),0,area.bottom()-3));if(m_edges&8)area.setBottom(std::clamp(pos.y(),area.top()+3,height()-1));m_state=m_before;m_state.area=area;const auto shift=m_before.area.topLeft()-area.topLeft();for(auto& mark:m_state.marks){mark.first+=shift;mark.last+=shift;mark.path.translate(shift);}for(auto& point:m_state.polygon)point+=shift;}
     else {const auto delta=pos-m_start;auto area=m_before.area.translated(delta);area.moveLeft(std::clamp(area.left(),0,std::max(0,width()-area.width())));area.moveTop(std::clamp(area.top(),0,std::max(0,height()-area.height())));m_state.area=area;}
     update();
+}
+void CaptureOverlayWidget::mouseDoubleClickEvent(QMouseEvent* e){
+    if(e->button()==Qt::LeftButton&&m_tool==Tool::NgonCrop&&m_draft.size()>=3){finishNgon();return;}
+    QWidget::mouseDoubleClickEvent(e);
 }
 void CaptureOverlayWidget::mouseReleaseEvent(QMouseEvent* e){
     if(e->button()!=Qt::LeftButton||!m_dragging)return;mouseMoveEvent(e);m_dragging=false;
@@ -527,7 +576,15 @@ QImage CaptureOverlayWidget::resultImage() const {
     if(m_state.area.isEmpty())return {};
     const qreal scale=m_backgroundImage.devicePixelRatio();const auto area=m_state.area;
     QImage image=m_backgroundImage.copy(QRect(qRound(area.x()*scale),qRound(area.y()*scale),qRound(area.width()*scale),qRound(area.height()*scale)).intersected(m_backgroundImage.rect()));image.setDevicePixelRatio(1);
-    QPainter p(&image);p.setRenderHint(QPainter::Antialiasing);p.scale(scale,scale);for(const auto& mark:m_state.marks)drawMark(p,mark);p.end();return image;
+    QPainter p(&image);p.setRenderHint(QPainter::Antialiasing);p.scale(scale,scale);for(const auto& mark:m_state.marks)drawMark(p,mark);p.end();
+    if(m_state.polygon.size()>=3&&!image.isNull()) {
+        // N-gon crop: keep the polygon's bounding box and fill everything outside it from the nearest inside pixels.
+        std::vector<QPointF> normalized;QPolygonF scaled;
+        for(const auto& point:m_state.polygon){scaled<<point*scale;normalized.push_back(QPointF(point.x()*scale/image.width(),point.y()*scale/image.height()));}
+        const QRect box=scaled.boundingRect().toAlignedRect().intersected(image.rect());
+        if(box.width()>=2&&box.height()>=2){QImage crop=image.copy(box);Canvas::fillOutsidePolygon(crop,normalized,box,image.size());return crop;}
+    }
+    return image;
 }
 void CaptureOverlayWidget::dismiss(bool restoreFocus) {
     hide();

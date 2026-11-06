@@ -7,6 +7,7 @@
 #include <QVector>
 #include <QPointer>
 class QPlainTextEdit;
+class QGridLayout;
 class QShortcut;class QVariantAnimation;class QGraphicsOpacityEffect;
 namespace QuickCanvas {
 class CaptureOverlayWidget : public QWidget {
@@ -36,18 +37,28 @@ protected:
     void mousePressEvent(QMouseEvent*) override;
     void mouseMoveEvent(QMouseEvent*) override;
     void mouseReleaseEvent(QMouseEvent*) override;
+    void mouseDoubleClickEvent(QMouseEvent*) override;
     void keyPressEvent(QKeyEvent*) override;
     bool eventFilter(QObject*, QEvent*) override;
 private:
     // New tools are appended so stored shortcut ids (capture.tool0..) keep their meaning.
-    enum class Tool { Move, Rectangle, Arrow, Line, Pencil, Text, FilledRectangle, Eyedropper, SizeRectangle };
-    static constexpr int kToolCount=9;
+    enum class Tool { Move, Rectangle, Arrow, Line, Pencil, Text, FilledRectangle, Eyedropper, SizeRectangle, NgonCrop };
+    static constexpr int kToolCount=10;
+    // N-gon crop: points are placed inside the selection; the result is cropped to the polygon and the
+    // pixels outside it are filled from the neighbouring inside pixels (as in the Image Input frames).
+    QVector<QPointF> m_draft;
+    void finishNgon();
+    void arrangeTools();
+    QVector<QWidget*> m_toolWidgets;
+    QGridLayout* m_toolGrid{};
+    QPushButton* m_columnsButton{};
+    bool m_twoColumns{false};
     Tool m_toolBeforePick{Tool::Rectangle};
     void setColor(const QColor& color);
     void pickColorAt(const QPoint& point);
     void chooseColor(QWidget* anchor);
     struct Mark {Tool tool; QPainterPath path; QPointF first,last; QColor color; qreal width; QString text; int textSize{24};};
-    struct State {QRect area; QVector<Mark> marks;};
+    struct State {QRect area; QVector<Mark> marks; QVector<QPointF> polygon;};
     State m_state,m_before;
     QVector<State> m_undo,m_redo;
     QImage m_backgroundImage;
