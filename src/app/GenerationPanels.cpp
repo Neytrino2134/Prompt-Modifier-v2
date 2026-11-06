@@ -144,7 +144,11 @@ void GenerationPanel::detachPanel(){
     if(detached()||!m_dockParent)return;
     m_slide.stop();m_reveal=1;
     auto* owner=m_dockParent->window();
-    auto* dialog=new QDialog(owner);dialog->setWindowTitle(m_history?"Generation History":"Task Queue");dialog->setProperty("nativeTitleDrag",true);
+    // An independent top-level window: owned dialogs of the main window were not receiving mouse input here
+    // (no drag, no clicks), so it has no owner/transient parent and is never modal. The title bar moves it by hand.
+    auto* dialog=new QDialog(nullptr,Qt::Window);dialog->setWindowTitle(m_history?"Generation History":"Task Queue");
+    dialog->setWindowModality(Qt::NonModal);dialog->setAttribute(Qt::WA_QuitOnClose,false);
+    connect(owner,&QObject::destroyed,dialog,&QObject::deleteLater);
     m_floatingWindow=dialog;auto* root=new QVBoxLayout(dialog);root->setContentsMargins(0,0,0,0);root->setSpacing(0);
     // Stop the canvas backdrop callback before moving the surface into another window.
     setProperty("generationDetached",true);setProperty("canvasGlassSurface",false);setBackdropRefresh({});setGlassEnabled(false);
@@ -162,7 +166,7 @@ void GenerationPanel::detachPanel(){
         dialog->move(area.center()-QPoint(dialog->width()/2,dialog->height()/2));
     }
     connect(dialog,&QDialog::finished,this,[this]{if(detached())setExpanded(false);});
-    m_expanded=true;updatePlacementButtons();show();dialog->show();emit placementChanged();
+    m_expanded=true;updatePlacementButtons();show();dialog->show();dialog->raise();dialog->activateWindow();emit placementChanged();
 }
 void GenerationPanel::dockPanel(bool left){
     m_slide.stop();m_left=left;
