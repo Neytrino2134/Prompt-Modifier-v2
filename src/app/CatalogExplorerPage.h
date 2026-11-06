@@ -21,6 +21,7 @@ private:
     QStringList selection() const;
     void edit(bool create,bool folder=false);
     void moveSelected();
+    void removeItems(const QStringList& ids);
     void importFiles();
     void report(bool ok);
     Services::PromptLibrary& m_library;

@@ -2,6 +2,7 @@
 #include "DialogChrome.h"
 #include "TextEntryDialog.h"
 #include "CatalogDragMime.h"
+#include "ConfirmDialog.h"
 #include <QHeaderView>
 #include <QMimeData>
 #include <QDrag>
@@ -106,12 +107,12 @@ CatalogExplorerPage::CatalogExplorerPage(Services::PromptLibrary& library,QStrin
     action("Импорт файлов",[this]{importFiles();});
     m_move=action("Переместить…",[this]{moveSelected();});m_move->setObjectName("catalogMove");
     m_edit=action("Редактировать",[this]{edit(false);});
-    m_delete=action("Удалить",[this]{const auto ids=selection();if(ids.isEmpty())return;if(QMessageBox::question(this,"Удалить из каталога","Удалить выбранные элементы? Содержимое выбранных папок также будет удалено.")!=QMessageBox::Yes)return;for(const auto& id:ids)if(!m_library.remove(id)){report(false);break;}});
+    m_delete=action("Удалить",[this]{removeItems(selection());});
     tools->addStretch();root->addLayout(tools);
     const auto scope=QUuid::createUuid().toString();auto* split=new QSplitter(this);split->setHandleWidth(10);split->setChildrenCollapsible(false);
     auto* tree=new ExplorerTree(scope,split);m_tree=tree;m_tree->setHeaderLabel("Папки");m_tree->setObjectName("catalogFolderTree");m_tree->setMinimumWidth(120);
     auto* list=new ExplorerTree(scope,split);m_list=list;m_list->setHeaderLabels({"Название","Тип / путь",""});
-    m_list->header()->setStretchLastSection(false);m_list->header()->setSectionResizeMode(0,QHeaderView::Stretch);m_list->header()->setSectionResizeMode(1,QHeaderView::Fixed);m_list->header()->setSectionResizeMode(2,QHeaderView::Fixed);m_list->header()->resizeSection(1,96);m_list->header()->resizeSection(2,48);
+    m_list->header()->setStretchLastSection(false);m_list->header()->setSectionResizeMode(0,QHeaderView::Stretch);m_list->header()->setSectionResizeMode(1,QHeaderView::Fixed);m_list->header()->setSectionResizeMode(2,QHeaderView::Fixed);m_list->header()->resizeSection(1,96);m_list->header()->resizeSection(2,68);
     for(auto* view:{static_cast<QTreeWidget*>(tree),static_cast<QTreeWidget*>(list)}){view->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);view->setTextElideMode(Qt::ElideRight);}
     const auto describe=[this](const QString& id){for(const auto& item:m_library.items())if(item.id==id)return QJsonObject{{"name",item.name},{"content",item.content},{"details",item.details}};return QJsonObject{};};
     list->describe=describe;tree->describe=describe;m_list->setObjectName("catalogContents");m_list->setSelectionMode(QAbstractItemView::ExtendedSelection);m_list->setRootIsDecorated(false);m_list->setAlternatingRowColors(true);
@@ -141,15 +142,27 @@ void CatalogExplorerPage::refresh() {
     for(const auto& item:entries){if(!m_query.isEmpty() && !item.name.contains(m_query,Qt::CaseInsensitive) && !item.content.contains(m_query,Qt::CaseInsensitive) && !item.details["description"].toString().contains(m_query,Qt::CaseInsensitive))continue;
         const auto file=item.details["filePath"].toString();auto* row=new QTreeWidgetItem(m_list,{item.name,m_query.isEmpty()?(item.folder?"Папка":file.isEmpty()?"Пресет":"Файл"):path(item.parent)});
         row->setData(0,Qt::UserRole,item.id);row->setData(0,Qt::UserRole+1,item.folder);row->setIcon(0,VectorIcons::get(item.folder?IconType::Folder:IconType::Document));row->setToolTip(0,item.details["description"].toString());row->setSelected(selectedIds.contains(item.id));
-        if(!item.folder) { // per-row "add to canvas" button
-            auto* add=new QPushButton(m_list);Design::iconButton(add,IconType::Plus,28);add->setProperty("designIconOnly",true);add->setToolTip("Добавить на холст");add->setAccessibleName("Добавить на холст");add->setCursor(Qt::PointingHandCursor);
-            connect(add,&QPushButton::clicked,this,[this,id=item.id]{for(const auto& entry:m_library.items())if(entry.id==id){if(addToCanvas)addToCanvas(entry);return;}});
-            // The cell widget fills the whole cell; centre the button in it, both ways.
-            auto* cell=new QWidget(m_list);auto* cellLayout=new QHBoxLayout(cell);cellLayout->setContentsMargins(0,0,0,0);cellLayout->addWidget(add,0,Qt::AlignCenter);
+        { // per-row buttons: add to canvas (assets only) and delete, small and centred in the cell
+            const auto small=[this](IconType icon,const QString& tip){auto* b=new QPushButton(m_list);Design::iconButton(b,icon,24);b->setFixedSize(24,24);b->setIconSize(QSize(14,14));b->setProperty("designIconOnly",true);b->setToolTip(tip);b->setAccessibleName(tip);b->setCursor(Qt::PointingHandCursor);return b;};
+            auto* cell=new QWidget(m_list);auto* cellLayout=new QHBoxLayout(cell);cellLayout->setContentsMargins(0,0,6,0);cellLayout->setSpacing(4);cellLayout->addStretch();
+            if(!item.folder) {
+                auto* add=small(IconType::Plus,"Добавить на холст");
+                connect(add,&QPushButton::clicked,this,[this,id=item.id]{for(const auto& entry:m_library.items())if(entry.id==id){if(addToCanvas)addToCanvas(entry);return;}});
+                cellLayout->addWidget(add,0,Qt::AlignVCenter);
+            }
+            auto* remove=small(IconType::TrashCan,item.folder?"Удалить папку":"Удалить ассет");
+            connect(remove,&QPushButton::clicked,this,[this,id=item.id]{removeItems({id});});
+            cellLayout->addWidget(remove,0,Qt::AlignVCenter);
             m_list->setItemWidget(row,2,cell);
         }
     }
-    static_cast<ExplorerTree*>(m_list)->destination=m_folder;m_path->setText(path(m_folder));m_back->setEnabled(m_historyIndex>0);m_forward->setEnabled(m_historyIndex+1<m_history.size());m_up->setEnabled(!m_folder.isEmpty());m_move->setEnabled(!selection().isEmpty());m_edit->setEnabled(selection().size()==1);m_delete->setEnabled(!selection().isEmpty());m_list->setColumnWidth(0,qMax(140,(m_list->viewport()->width()-48)*3/5));
+    static_cast<ExplorerTree*>(m_list)->destination=m_folder;m_path->setText(path(m_folder));m_back->setEnabled(m_historyIndex>0);m_forward->setEnabled(m_historyIndex+1<m_history.size());m_up->setEnabled(!m_folder.isEmpty());m_move->setEnabled(!selection().isEmpty());m_edit->setEnabled(selection().size()==1);m_delete->setEnabled(!selection().isEmpty());m_list->setColumnWidth(0,qMax(140,(m_list->viewport()->width()-68)*3/5));
+}
+void CatalogExplorerPage::removeItems(const QStringList& ids) {
+    if(ids.isEmpty())return;
+    // Application-styled confirmation with the custom title bar, like the other confirm windows.
+    if(!confirmAction(this,"Удалить из каталога","Удалить выбранные элементы? Содержимое выбранных папок также будет удалено.","Удалить","Отмена"))return;
+    for(const auto& id:ids)if(!m_library.remove(id)){report(false);break;}
 }
 void CatalogExplorerPage::report(bool ok){if(!ok)QMessageBox::warning(this,"Каталог",m_library.error());}
 void CatalogExplorerPage::edit(bool create,bool folder) {
