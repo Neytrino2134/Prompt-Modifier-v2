@@ -617,7 +617,7 @@ std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame(const R
     }
     if (!m_glassEnabled) for (auto& glass : overlays) {
         glass.topColor={28.f/255,40.f/255,58.f/255,1.f};glass.bottomColor={15.f/255,23.f/255,37.f/255,1.f};
-        glass.blurRadius = glass.shimmerStrength = glass.topSpecular = 0.0f;
+        glass.blurRadius = glass.topSpecular = 0.0f; // the shared shimmer stays available on flat and gradient panels
         if(GlassAppearance::flatPanels) { // Flat style: one solid tone, no gradient
             const auto flat=GlassAppearance::flatPanelColor();
             glass.topColor=glass.bottomColor={float(flat.redF()),float(flat.greenF()),float(flat.blueF()),1.f};

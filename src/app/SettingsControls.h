@@ -15,6 +15,8 @@
 #include <QPainterPath>
 #include <QKeyEvent>
 #include <QShowEvent>
+#include <QVariantAnimation>
+#include <QEasingCurve>
 
 namespace UI {
 class SwitchSetting final : public QCheckBox {
@@ -24,6 +26,14 @@ public:
         setMinimumHeight(66);setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);setCursor(Qt::PointingHandCursor);
         setProperty("settingSwitch",true);
         setAccessibleDescription(description());setToolTip(text+"\n"+description());
+        // The knob slides between the two positions; changes made while the page is hidden (loading) snap instantly.
+        m_anim=new QVariantAnimation(this);m_anim->setDuration(160);m_anim->setEasingCurve(QEasingCurve::OutCubic);
+        connect(m_anim,&QVariantAnimation::valueChanged,this,[this](const QVariant& value){m_t=value.toDouble();update();});
+        connect(this,&QCheckBox::toggled,this,[this](bool on){
+            m_anim->stop();
+            if(!isVisible()){m_t=on?1.0:0.0;update();return;}
+            m_anim->setStartValue(m_t);m_anim->setEndValue(on?1.0:0.0);m_anim->start();
+        });
     }
     QString description() const {
         const auto name=text().toLower();
@@ -46,12 +56,17 @@ protected:
         QPainter p(this);p.setRenderHint(QPainter::Antialiasing);
         p.setPen(QPen(hasFocus()?UI::Theme::color("#38bdf8"):UI::Theme::color("#263b52"),1));p.setBrush(UI::Theme::color("#101e30"));p.drawRoundedRect(QRectF(rect()).adjusted(.5,.5,-.5,-.5),9,9);
         const QRectF track(14,height()/2.-11,40,22);
-        p.setPen(Qt::NoPen);p.setBrush(isChecked()?UI::Theme::color("#00bddd"):UI::Theme::color("#33465c"));p.drawRoundedRect(track,11,11);
-        p.setBrush(isEnabled()?UI::Theme::color("#e2f1ff"):UI::Theme::color("#63778d"));p.drawEllipse(QPointF(isChecked()?43:25,height()/2.),8,8);
+        const QColor off=UI::Theme::color("#33465c"),on=UI::Theme::color("#00bddd");
+        const auto mix=[&](int a,int b){return int(a+(b-a)*m_t);};
+        p.setPen(Qt::NoPen);p.setBrush(QColor(mix(off.red(),on.red()),mix(off.green(),on.green()),mix(off.blue(),on.blue())));p.drawRoundedRect(track,11,11);
+        p.setBrush(isEnabled()?UI::Theme::color("#e2f1ff"):UI::Theme::color("#63778d"));p.drawEllipse(QPointF(25+18*m_t,height()/2.),8,8);
         auto font=p.font();font.setPixelSize(12);font.setBold(true);p.setFont(font);p.setPen(UI::Theme::color("#e2ecfa"));
         p.drawText(QRect(66,8,width()-80,24),Qt::AlignVCenter|Qt::AlignLeft, UI::I18n::text(p.fontMetrics().elidedText(UI::I18n::text(text()),Qt::ElideRight,width()-80)));
         font.setPixelSize(11);font.setBold(false);p.setFont(font);p.setPen(UI::Theme::color("#90abc7"));p.drawText(QRect(66,32,width()-80,29),Qt::AlignTop|Qt::TextWordWrap, UI::I18n::text(description()));
     }
+private:
+    QVariantAnimation* m_anim{nullptr};
+    double m_t{0.0};
 };
 class SettingChoice final : public QPushButton {
 public:
@@ -64,6 +79,7 @@ public:
 protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);p.setRenderHint(QPainter::Antialiasing);
+        if(!isEnabled())p.setOpacity(.4); // unavailable option group
         p.setPen(isChecked()?QPen(Qt::NoPen):QPen(Theme::color(QColor(hasFocus()?"#38bdf8":"#2c435b")),1));
         p.setBrush(Theme::color(QColor(isChecked()?"#075782":underMouse()?"#172f46":"#101e30")));p.drawRoundedRect(QRectF(rect()).adjusted(.5,.5,-.5,-.5),9,9);
         if(!m_hint.isEmpty()) {

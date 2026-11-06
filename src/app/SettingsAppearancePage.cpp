@@ -88,6 +88,11 @@ QWidget *SettingsDialog::createAppearanceTab() {
                              qMakePair("Dark Blue", "navy"), qMakePair("Black / Midnight", "black")})
         m_glassBorderColorCombo->addItem(pair.first, pair.second);
     choices(panels, "Outline color", m_glassBorderColorCombo, IconType::Grid2x2, 4);
+    // Outline colours only matter while the outline is shown.
+    if (auto *colorCards = panels->itemAt(panels->count() - 1)->widget()) {
+        colorCards->setEnabled(m_glassBorderCheck->isChecked());
+        connect(m_glassBorderCheck, &QCheckBox::toggled, colorCards, &QWidget::setEnabled);
+    }
     auto *toolbars = section("Tool Panels", "Shape and behavior of the canvas tool panels (tools, view controls, node palette).",
                              IconType::Grid2x2);
     m_toolbarStyleCombo = new QComboBox(w);

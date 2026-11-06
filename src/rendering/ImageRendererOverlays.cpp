@@ -209,7 +209,7 @@ void ImageRenderer::renderNotifications(const std::vector<NotificationOverlay> &
         auto material = testPanelGlass(overlay.rect, 9.f * overlay.scale, timeSeconds);
         material.opacity = overlay.opacity;
         material.topSpecular = 0;
-        material.shimmerStrength = glass && UI::GlassAppearance::shimmerEnabled ? .12f : 0;
+        material.shimmerStrength = UI::GlassAppearance::shimmerEnabled ? .12f : 0;
         const auto border = UI::GlassAppearance::borderColor;
         material.borderColor = {float(border.redF()), float(border.greenF()), float(border.blueF()),
                                 UI::GlassAppearance::borderEnabled ? .4f : 0.f};
