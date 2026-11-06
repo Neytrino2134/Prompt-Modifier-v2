@@ -168,7 +168,8 @@ void CatalogModal::setupUi() {
     iconAction(openFile,IconType::Folder,"Открыть файл");
     // Bottom Action Buttons
     auto* bottomRow = new QHBoxLayout();
-    // One wide labelled button; the window is closed from its title bar.
+    // One labelled button sized to its text, on the right; the window is closed from its title bar.
+    bottomRow->addStretch();
     m_addBtn = new QPushButton("Добавить на холст", this);
     m_addBtn->setObjectName("addBtn");
     m_addBtn->setProperty("i18nKeepText", true);
@@ -176,11 +177,12 @@ void CatalogModal::setupUi() {
     m_addBtn->setIconSize(QSize(18, 18));
     m_addBtn->setMinimumHeight(40);
     m_addBtn->setAutoDefault(false);
-    m_addBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    m_addBtn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     Design::role(m_addBtn, "primary");
     m_addBtn->setEnabled(false);
     connect(m_addBtn, &QPushButton::clicked, this, &CatalogModal::onAddClicked);
-    bottomRow->addWidget(m_addBtn, 1);
+    m_addBtn->setFixedSize(m_addBtn->fontMetrics().horizontalAdvance(m_addBtn->text()) + 18 + 8 + 48, 40);
+    bottomRow->addWidget(m_addBtn);
 
     bottomRow->addWidget(new QSizeGrip(body), 0, Qt::AlignBottom);
     rootLayout->addLayout(bottomRow);

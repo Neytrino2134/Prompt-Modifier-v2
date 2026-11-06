@@ -52,10 +52,18 @@ protected:
     // The folder a dragged item would land in is highlighted.
     void setDropTarget(QTreeWidgetItem* target) {
         if(target==m_target)return;
-        if(m_target)for(int column=0;column<columnCount();++column)m_target->setBackground(column,QBrush());
         m_target=target;
-        if(m_target)for(int column=0;column<columnCount();++column)m_target->setBackground(column,QColor(0,150,199,150));
         viewport()->update();
+    }
+    // Painted over the row (item backgrounds are overridden by the style sheet): tinted fill plus an outline.
+    void drawRow(QPainter* painter,const QStyleOptionViewItem& option,const QModelIndex& index) const override {
+        QTreeWidget::drawRow(painter,option,index);
+        if(!m_target||index.siblingAtColumn(0)!=indexFromItem(m_target,0))return;
+        const QRect row(0,option.rect.y(),viewport()->width(),option.rect.height());
+        painter->save();painter->setRenderHint(QPainter::Antialiasing);
+        painter->setBrush(QColor(0,170,220,70));painter->setPen(QPen(QColor("#38bdf8"),2));
+        painter->drawRoundedRect(QRectF(row).adjusted(2,2,-2,-2),6,6);
+        painter->restore();
     }
     void dragLeaveEvent(QDragLeaveEvent* e) override {setDropTarget(nullptr);QTreeWidget::dragLeaveEvent(e);}
     Qt::DropActions supportedDropActions() const override {return Qt::MoveAction;}
@@ -136,7 +144,9 @@ void CatalogExplorerPage::refresh() {
         if(!item.folder) { // per-row "add to canvas" button
             auto* add=new QPushButton(m_list);Design::iconButton(add,IconType::Plus,28);add->setProperty("designIconOnly",true);add->setToolTip("Добавить на холст");add->setAccessibleName("Добавить на холст");add->setCursor(Qt::PointingHandCursor);
             connect(add,&QPushButton::clicked,this,[this,id=item.id]{for(const auto& entry:m_library.items())if(entry.id==id){if(addToCanvas)addToCanvas(entry);return;}});
-            m_list->setItemWidget(row,2,add);
+            // The cell widget fills the whole cell; centre the button in it, both ways.
+            auto* cell=new QWidget(m_list);auto* cellLayout=new QHBoxLayout(cell);cellLayout->setContentsMargins(0,0,0,0);cellLayout->addWidget(add,0,Qt::AlignCenter);
+            m_list->setItemWidget(row,2,cell);
         }
     }
     static_cast<ExplorerTree*>(m_list)->destination=m_folder;m_path->setText(path(m_folder));m_back->setEnabled(m_historyIndex>0);m_forward->setEnabled(m_historyIndex+1<m_history.size());m_up->setEnabled(!m_folder.isEmpty());m_move->setEnabled(!selection().isEmpty());m_edit->setEnabled(selection().size()==1);m_delete->setEnabled(!selection().isEmpty());m_list->setColumnWidth(0,qMax(140,(m_list->viewport()->width()-48)*3/5));
