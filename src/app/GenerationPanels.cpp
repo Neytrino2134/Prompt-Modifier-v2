@@ -77,8 +77,9 @@ GenerationPanel::GenerationPanel(bool history,QWidget* parent):ToolPanelSurface(
     m_crossButton->setIcon(VectorIcons::get(history?IconType::Lines:IconType::Clock,16,"#b8d2f0","#ffffff","#e3f4ff"));m_crossButton->setIconSize(QSize(16,16));connect(m_crossButton,&QPushButton::clicked,this,&GenerationPanel::switchPanelRequested);header->addWidget(m_crossButton);
     m_detachButton=new QPushButton(this);m_sideButton=new QPushButton(this);
     header->addWidget(m_detachButton);header->addWidget(m_sideButton);
-    connect(m_detachButton,&QPushButton::clicked,this,[this]{QTimer::singleShot(0,this,[this]{if(detached())dockPanel(true);else detachPanel();});});
-    connect(m_sideButton,&QPushButton::clicked,this,[this]{QTimer::singleShot(0,this,[this]{dockPanel(detached()?false:!m_left);});});updatePlacementButtons();
+    // Placement changes run after the click has been fully handled (release included).
+    connect(m_detachButton,&QPushButton::clicked,this,[this]{QTimer::singleShot(80,this,[this]{if(detached())dockPanel(true);else detachPanel();});});
+    connect(m_sideButton,&QPushButton::clicked,this,[this]{QTimer::singleShot(80,this,[this]{dockPanel(detached()?false:!m_left);});});updatePlacementButtons();
     auto* close=new QPushButton(this);Design::iconButton(close,IconType::WinClose,headerButtonSize);connect(close,&QPushButton::clicked,this,[this]{setExpanded(false);emit closed();});header->addWidget(close);root->addWidget(m_headerWidget);
     m_tabs=new QTabWidget(this);m_tabs->setObjectName(history?"historyPanelTabs":"queuePanelTabs");
     if(history){
@@ -155,9 +156,18 @@ void GenerationPanel::detachPanel(){
     root->addWidget(this);m_headerWidget->hide();
     installDialogChrome(dialog,root);Design::applyDialog(dialog);
     if(auto* titleBar=dialog->findChild<QWidget*>("DialogTitleBar")) {
+        // New buttons for the window's title bar. The docked header buttons stay where they are (hidden with
+        // their header): the button that was just clicked must not be re-parented into another window.
         auto* row=static_cast<QHBoxLayout*>(titleBar->layout());
-        for(auto* button:{m_crossButton,m_detachButton,m_sideButton}) {
-            row->insertWidget(row->count()-3,button);HeaderAppearance::button(button,button!=m_crossButton);button->show();
+        auto* cross=new QPushButton(m_history?"To Tasks":"To History",titleBar);
+        cross->setIcon(VectorIcons::get(m_history?IconType::Lines:IconType::Clock,16,"#b8d2f0","#ffffff","#e3f4ff"));cross->setIconSize(QSize(16,16));
+        connect(cross,&QPushButton::clicked,this,&GenerationPanel::switchPanelRequested);
+        auto* dockLeft=new QPushButton(titleBar);Design::iconButton(dockLeft,IconType::ChevronLeft,headerButtonSize);dockLeft->setToolTip("Dock left");
+        connect(dockLeft,&QPushButton::clicked,this,[this]{QTimer::singleShot(80,this,[this]{dockPanel(true);});});
+        auto* dockRight=new QPushButton(titleBar);Design::iconButton(dockRight,IconType::ChevronRight,headerButtonSize);dockRight->setToolTip("Dock right");
+        connect(dockRight,&QPushButton::clicked,this,[this]{QTimer::singleShot(80,this,[this]{dockPanel(false);});});
+        for(auto* button:{cross,dockLeft,dockRight}) {
+            row->insertWidget(row->count()-3,button);HeaderAppearance::button(button,button!=cross);button->show();button->setCursor(Qt::PointingHandCursor);
         }
     }
     dialog->resize(540,760);
@@ -172,10 +182,7 @@ void GenerationPanel::dockPanel(bool left){
     m_slide.stop();m_left=left;
     if(m_floatingWindow) {
         auto* old=m_floatingWindow.data();m_floatingWindow.clear();
-        auto* row=static_cast<QHBoxLayout*>(m_headerWidget->layout());
-        for(auto* button:{m_crossButton,m_detachButton,m_sideButton}){row->insertWidget(row->count()-1,button);button->show();}
-        m_crossButton->setStyleSheet({});m_crossButton->setMinimumWidth(0);m_crossButton->setMaximumWidth(QWIDGETSIZE_MAX);m_crossButton->setFixedHeight(headerButtonSize);
-        m_headerWidget->show();
+        m_headerWidget->show(); // its own buttons never left it
         setParent(m_dockParent);old->hide();old->deleteLater();
         setProperty("generationDetached",false);setProperty("canvasGlassSurface",true);setGlassEnabled(property("canvasGlassEnabled").toBool());
         const QPointer<QWidget> canvas=m_dockParent;
