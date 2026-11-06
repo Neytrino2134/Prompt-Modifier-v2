@@ -39,7 +39,13 @@ protected:
     void keyPressEvent(QKeyEvent*) override;
     bool eventFilter(QObject*, QEvent*) override;
 private:
-    enum class Tool { Move, Rectangle, Arrow, Line, Pencil, Text };
+    // New tools are appended so stored shortcut ids (capture.tool0..) keep their meaning.
+    enum class Tool { Move, Rectangle, Arrow, Line, Pencil, Text, FilledRectangle, Eyedropper };
+    static constexpr int kToolCount=8;
+    Tool m_toolBeforePick{Tool::Rectangle};
+    void setColor(const QColor& color);
+    void pickColorAt(const QPoint& point);
+    void chooseColor(QWidget* anchor);
     struct Mark {Tool tool; QPainterPath path; QPointF first,last; QColor color; qreal width; QString text; int textSize{24};};
     struct State {QRect area; QVector<Mark> marks;};
     State m_state,m_before;
