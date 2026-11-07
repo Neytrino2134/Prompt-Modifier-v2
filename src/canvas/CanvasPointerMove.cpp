@@ -135,6 +135,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
         }
     }
     setProperty("inputScrollNode", QVariant());
+    if (updateArrowGesture(event, worldPos))
+        return;
     if (updateMediaDragGesture(event, worldPos)) {
         update();
         return;

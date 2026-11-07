@@ -68,6 +68,8 @@ void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2
     const Canvas::Point2D worldPos = m_hostScopeId
         ? m_hostCanvasCamera.screenToWorld(float(screenPos.x()), float(screenPos.y()), float(width()), float(height()))
         : pointerWorld;
+    if (!m_hostScopeId && showArrowMenu(mapToGlobal(screenPos), pointerWorld))
+        return;
     GlassMenu menu(this);
     menu.setStyleSheet("QMenu { background-color: #1a1e27; color: #d0d4dc; border: 1px solid #333842; "
                        "font-size: 13px; padding: 4px; }"

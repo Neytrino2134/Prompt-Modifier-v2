@@ -96,6 +96,7 @@ void ImageRenderer::render(const Canvas::CanvasScene &scene, const Canvas::Canva
             m_connectionRenderer->renderActiveWire(*activeWireStart, *activeWireEnd, wColor, camera,
                                                    viewportWidth, viewportHeight);
         }
+        m_connectionRenderer->renderArrows(scene, camera, m_arrowPreview, m_arrowScissors);
     }
 
     // 4. Render visible entities (images, nodes) and their grouped ports in Z-order

@@ -39,6 +39,7 @@ CanvasWidget::CanvasWidget(QWidget *parent) : QWidget(parent) {
     connect(&Services::MediaPlayback::instance(),&Services::MediaPlayback::frameReady,this,mediaUpdate);
     m_wireStyle=std::clamp(QSettings("PromptModifier2","PromptModifierApp").value("interface/wire_style",1).toInt(),0,2);
     m_orthogonalWires=m_wireStyle==1;
+    m_arrowStyle=static_cast<Canvas::ArrowStyle>(std::clamp(QSettings("PromptModifier2","PromptModifierApp").value("canvas/arrow_style",0).toInt(),0,2));
     setMouseTracking(true);
 
     connect(&m_textController, &Canvas::CanvasTextController::redrawNeeded, this, [this]() { update(); });

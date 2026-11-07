@@ -4,6 +4,7 @@
 #include "ImageEntity.h"
 #include "NodeEntity.h"
 #include "ConnectionEntity.h"
+#include "CanvasArrow.h"
 #include "NodeGroup.h"
 #include "SpatialIndex.h"
 #include <vector>
@@ -44,6 +45,19 @@ public:
     std::shared_ptr<ConnectionEntity> getConnection(ConnectionId id) const;
     const std::unordered_map<ConnectionId, std::shared_ptr<ConnectionEntity>>& getAllConnections() const { return m_connections; }
     std::vector<std::shared_ptr<ConnectionEntity>> getConnectionsForNode(EntityId nodeId) const;
+
+    // Mind-map arrows: drawing only, never part of the data graph.
+    ArrowId generateArrowId() { return m_nextArrowId++; }
+    void addArrow(std::shared_ptr<CanvasArrow> arrow);
+    void removeArrow(ArrowId id);
+    std::shared_ptr<CanvasArrow> getArrow(ArrowId id) const;
+    const std::unordered_map<ArrowId, std::shared_ptr<CanvasArrow>>& getAllArrows() const { return m_arrows; }
+    // Current polyline of an arrow; empty when an attached object is gone, hidden or docked.
+    std::vector<Point2D> arrowPath(const CanvasArrow& arrow) const;
+    std::shared_ptr<CanvasArrow> hitTestArrow(float worldX, float worldY, float tolerance) const;
+    std::vector<std::shared_ptr<CanvasArrow>> getSelectedArrows() const;
+    void selectArrow(ArrowId id, bool clearOthers = true);
+    void clearArrowSelection();
 
     // Queries
     std::vector<std::shared_ptr<CanvasEntity>> queryVisible(const Rect& visibleWorldBounds) const;
@@ -94,6 +108,8 @@ private:
     std::unordered_map<EntityId, std::shared_ptr<CanvasEntity>> m_entities;
     std::unordered_map<ConnectionId, std::shared_ptr<ConnectionEntity>> m_connections;
     std::unordered_set<EntityId> m_selectedIds;
+    std::unordered_map<ArrowId, std::shared_ptr<CanvasArrow>> m_arrows;
+    ArrowId m_nextArrowId{1};
     std::vector<NodeGroup> m_groups;
     std::unordered_set<EntityId> m_collapsedMembers;
     uint64_t m_nextGroupId{1};

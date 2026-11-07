@@ -93,8 +93,14 @@ bool CanvasWidget::beginToolGesture(QMouseEvent *event, const Canvas::Point2D &w
         return true;
     }
 
+    // Arrow Tool: drag from an object (or empty canvas) to draw a mind-map arrow; Ctrl cuts arrows.
+    if (m_currentTool == CanvasTool::Arrow)
+        return beginArrowGesture(event, worldPos);
+
     // Selection Tool: Always box marquee select
     if (m_currentTool == CanvasTool::Selection) {
+        if (!m_scene.hitTest(worldPos.x, worldPos.y) && selectArrowAt(event, worldPos))
+            return true;
         // A click on a node header adds it to the selection, or removes it when already selected.
         if (auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(worldPos.x, worldPos.y));
             node && worldPos.y - node->getBounds().y <= node->getHeaderHeight()) {

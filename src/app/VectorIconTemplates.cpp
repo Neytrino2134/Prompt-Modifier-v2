@@ -179,6 +179,13 @@ QString VectorIcons::getSvgTemplate(IconType type) {
             <path d="M6 5 L13 12 L6 19 M12 5 L19 12 L12 19" stroke="COLOR" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>)";
 
+    case IconType::MindArrow:
+        // Diagonal arrow with a sharp head
+        return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="5" y1="19" x2="17" y2="7" stroke="COLOR" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M19.5 4.5 L18.6 12 L12 5.4 Z" fill="COLOR"/>
+        </svg>)";
+
     case IconType::Copy:
         return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="8" width="12" height="13" rx="2" stroke="COLOR" stroke-width="1.8"/><path d="M5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1" stroke="COLOR" stroke-width="1.8" stroke-linecap="round"/></svg>)";
     case IconType::Hand:

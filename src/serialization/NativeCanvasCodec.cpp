@@ -147,6 +147,26 @@ QByteArray SceneSerializer::serializeToByteArray(const Canvas::CanvasScene &scen
     if (!groupArray.isEmpty())
         root["groups"] = groupArray;
 
+    // 5. Save mind-map arrows (arrows of deleted objects are dropped)
+    QJsonArray arrowArray;
+    for (const auto &[aid, arrow] : scene.getAllArrows()) {
+        if ((arrow->fromId && !scene.getEntity(arrow->fromId)) || (arrow->toId && !scene.getEntity(arrow->toId)))
+            continue;
+        QJsonObject aObj;
+        aObj["id"] = static_cast<qint64>(arrow->id);
+        aObj["from"] = static_cast<qint64>(arrow->fromId);
+        aObj["to"] = static_cast<qint64>(arrow->toId);
+        aObj["fromX"] = arrow->fromPoint.x;
+        aObj["fromY"] = arrow->fromPoint.y;
+        aObj["toX"] = arrow->toPoint.x;
+        aObj["toY"] = arrow->toPoint.y;
+        aObj["style"] = static_cast<int>(arrow->style);
+        aObj["color"] = QJsonArray{arrow->color.x, arrow->color.y, arrow->color.z, arrow->color.w};
+        arrowArray.append(aObj);
+    }
+    if (!arrowArray.isEmpty())
+        root["arrows"] = arrowArray;
+
     QJsonDocument doc(root);
     return doc.toJson(QJsonDocument::Indented);
 }
@@ -321,6 +341,25 @@ bool SceneSerializer::deserializeFromByteArray(const QByteArray &data, Canvas::C
         if (!group.id)
             group.id = nextId++;
     outScene.setGroups(std::move(groups));
+
+    // 5. Load mind-map arrows
+    for (const auto &val : root["arrows"].toArray()) {
+        const auto aObj = val.toObject();
+        auto arrow = std::make_shared<Canvas::CanvasArrow>();
+        arrow->id = static_cast<Canvas::ArrowId>(aObj["id"].toInteger(0));
+        if (!arrow->id)
+            arrow->id = outScene.generateArrowId();
+        arrow->fromId = static_cast<Canvas::EntityId>(aObj["from"].toInteger(0));
+        arrow->toId = static_cast<Canvas::EntityId>(aObj["to"].toInteger(0));
+        if ((arrow->fromId && !outScene.getEntity(arrow->fromId)) || (arrow->toId && !outScene.getEntity(arrow->toId)))
+            continue;
+        arrow->fromPoint = {float(aObj["fromX"].toDouble()), float(aObj["fromY"].toDouble())};
+        arrow->toPoint = {float(aObj["toX"].toDouble()), float(aObj["toY"].toDouble())};
+        arrow->style = static_cast<Canvas::ArrowStyle>(std::clamp(aObj["style"].toInt(0), 0, 2));
+        if (const auto c = aObj["color"].toArray(); c.size() == 4)
+            arrow->color = {float(c[0].toDouble()), float(c[1].toDouble()), float(c[2].toDouble()), float(c[3].toDouble())};
+        outScene.addArrow(arrow);
+    }
 
     return true;
 }

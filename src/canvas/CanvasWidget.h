@@ -293,6 +293,14 @@ class CanvasWidget : public QWidget {
                                QMouseEvent *event, const Canvas::Point2D &worldPos);
     bool beginConnectionOrResize(QMouseEvent *event, const Canvas::Point2D &worldPos);
     bool beginToolGesture(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    // Mind-map arrows (CanvasArrowTool.cpp).
+    bool beginArrowGesture(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool updateArrowGesture(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool finishArrowGesture(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool selectArrowAt(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool showArrowMenu(const QPoint &globalPos, const Canvas::Point2D &worldPos);
+    bool deleteSelectedArrows();
+    void refreshArrowOverlay();
     bool handleSelectionKeys(QKeyEvent *event, int key);
     bool handleCreationKeys(QKeyEvent *event, int key, const Canvas::Point2D &cursorWorld);
     bool handleControlKeys(QKeyEvent *event, int key, const Canvas::Point2D &cursorWorld);
@@ -487,6 +495,14 @@ class CanvasWidget : public QWidget {
     std::optional<CanvasTool> m_savedTool;
     bool m_isSpacePanning{false};
     bool m_isCutting{false};
+    // Arrow tool: drawing an arrow, or with Ctrl a scissors stroke that cuts arrows.
+    bool m_isDrawingArrow{false};
+    bool m_isArrowCutting{false};
+    Canvas::EntityId m_arrowStartEntity{0};
+    Canvas::Point2D m_arrowStartPos{0, 0};
+    Canvas::Point2D m_arrowEndPos{0, 0};
+    std::vector<Canvas::Point2D> m_arrowScissors;
+    Canvas::ArrowStyle m_arrowStyle{Canvas::ArrowStyle::Straight};
     Canvas::Point2D m_cutStartWorldPos{0, 0};
     Canvas::Point2D m_cutEndWorldPos{0, 0};
     std::vector<QPoint> m_cutScreenTrail;

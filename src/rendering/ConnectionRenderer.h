@@ -9,6 +9,8 @@
 #include <vector>
 #include <memory>
 
+namespace Canvas { class CanvasScene; }
+
 namespace Rendering {
 
 class ConnectionRenderer {
@@ -36,6 +38,10 @@ public:
         float viewportHeight
     );
 
+    // Mind-map arrows of the scene, plus the arrow being drawn and the scissors stroke.
+    void renderArrows(const Canvas::CanvasScene& scene, const Canvas::CanvasCamera& camera,
+                      const std::vector<Canvas::Point2D>& preview, const std::vector<Canvas::Point2D>& scissors);
+
     void setStyle(int style) { m_style=style; m_orthogonal=style==1; }
     void setOrthogonal(bool orthogonal) { setStyle(orthogonal?1:0); }
     bool isOrthogonal() const { return m_orthogonal; }
@@ -55,6 +61,10 @@ private:
         const DirectX::XMFLOAT4& color,
         float thickness = 3.5f
     );
+
+    void bindRibbonPipeline();
+    void drawStrip(const std::vector<Vertex2D>& vertices, const DirectX::XMFLOAT4& color);
+    void drawPolyline(const std::vector<Canvas::Point2D>& pts, const DirectX::XMFLOAT4& color, float thickness, float head);
 
     D3D11Device* m_device{nullptr};
     ShaderManager* m_shaderManager{nullptr};

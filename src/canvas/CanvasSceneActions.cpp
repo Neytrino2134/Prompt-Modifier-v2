@@ -30,6 +30,7 @@ void CanvasWidget::frameSelectionOrAll() {
 }
 
 void CanvasWidget::deleteSelected() {
+    deleteSelectedArrows();
     auto selected = m_scene.getSelectedEntities();
     if (selected.empty())
         return;

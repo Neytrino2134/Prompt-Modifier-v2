@@ -171,6 +171,9 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
         } else {
             if (groupHeaderPress(event, worldPos))
                 return;
+            // A mind-map arrow under the pointer is selected instead of panning.
+            if (selectArrowAt(event, worldPos))
+                return;
             // Clicked empty canvas
             if (!(event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier))) {
                 m_scene.clearSelection();

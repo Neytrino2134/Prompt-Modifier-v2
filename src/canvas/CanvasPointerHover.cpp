@@ -785,7 +785,8 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
     }
 
     // 4. Default Tool Cursor on Canvas
-    if (m_currentTool == CanvasTool::Cutter || m_currentTool == CanvasTool::Selection) {
+    if (m_currentTool == CanvasTool::Cutter || m_currentTool == CanvasTool::Selection ||
+        m_currentTool == CanvasTool::Arrow) {
         setCursor(Qt::CrossCursor);
     } else if (m_currentTool == CanvasTool::Reroute) {
         // Over a wire the cross shape is swapped for the target cursor by the Rounded Gradient style.

@@ -96,7 +96,8 @@ enum class IconType {
     TextFile, SortDate, SortType, WinSizeCycle, HideTools, ShowTools,
     AspectRatio, Resolution,
     // Hand-drawn on an 11x11 pixel grid: use at 11x11 without scaling so the 1px strokes stay sharp.
-    PxGrid, PxCapsules, PxSearch, PxVideo, PxUser, PxEye, PxEyeOff, PxChevronDown, PxChevronUp
+    PxGrid, PxCapsules, PxSearch, PxVideo, PxUser, PxEye, PxEyeOff, PxChevronDown, PxChevronUp,
+    MindArrow
 };
 
 inline IconType modelIcon(const QString& id, IconType fallback = IconType::Document) {

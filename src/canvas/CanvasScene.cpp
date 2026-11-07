@@ -177,6 +177,8 @@ void CanvasScene::clear() {
     m_spatialIndex.clear();
     m_entities.clear();
     m_connections.clear();
+    m_arrows.clear();
+    m_nextArrowId = 1;
     m_selectedIds.clear();
     m_groups.clear();
     m_nextGroupId = 1;
@@ -304,6 +306,7 @@ std::vector<std::shared_ptr<CanvasEntity>> CanvasScene::queryInRect(const Rect& 
 
 void CanvasScene::select(EntityId id, bool clearOthers) {
     bool changed=false;
+    if(clearOthers)clearArrowSelection();
     if(clearOthers)for(auto it=m_selectedIds.begin();it!=m_selectedIds.end();) {
         if(*it==id) {++it;continue;}
         if(auto entity=getEntity(*it))entity->setSelected(false);
@@ -351,7 +354,70 @@ void CanvasScene::selectAll() {
     if(changed)notifyChanged();
 }
 
+void CanvasScene::addArrow(std::shared_ptr<CanvasArrow> arrow) {
+    if (!arrow) return;
+    m_nextArrowId = std::max(m_nextArrowId, arrow->id + 1);
+    m_arrows[arrow->id] = std::move(arrow);
+    notifyChanged();
+}
+
+void CanvasScene::removeArrow(ArrowId id) {
+    if (m_arrows.erase(id)) notifyChanged();
+}
+
+std::shared_ptr<CanvasArrow> CanvasScene::getArrow(ArrowId id) const {
+    const auto it = m_arrows.find(id);
+    return it != m_arrows.end() ? it->second : nullptr;
+}
+
+std::vector<Point2D> CanvasScene::arrowPath(const CanvasArrow& arrow) const {
+    auto boundsOf = [this](EntityId id, bool& ok) -> std::optional<Rect> {
+        if (!id) return std::nullopt;
+        const auto entity = getEntity(id);
+        const auto* node = dynamic_cast<const NodeEntity*>(entity.get());
+        if (!entity || isCollapsedMember(id) || (node && node->isHosted())) { ok = false; return std::nullopt; }
+        return entity->getBounds();
+    };
+    bool ok = true;
+    const auto a = boundsOf(arrow.fromId, ok), b = boundsOf(arrow.toId, ok);
+    if (!ok) return {};
+    return ArrowGeometry::path(ArrowGeometry::resolve(a, arrow.fromPoint, b, arrow.toPoint), arrow.style);
+}
+
+std::shared_ptr<CanvasArrow> CanvasScene::hitTestArrow(float worldX, float worldY, float tolerance) const {
+    std::shared_ptr<CanvasArrow> best;
+    float bestDistance = tolerance;
+    for (const auto& [id, arrow] : m_arrows) {
+        const auto pts = arrowPath(*arrow);
+        if (pts.size() < 2) continue;
+        const float d = ArrowGeometry::distanceToPath({worldX, worldY}, pts);
+        if (d <= bestDistance) { bestDistance = d; best = arrow; }
+    }
+    return best;
+}
+
+std::vector<std::shared_ptr<CanvasArrow>> CanvasScene::getSelectedArrows() const {
+    std::vector<std::shared_ptr<CanvasArrow>> result;
+    for (const auto& [id, arrow] : m_arrows)
+        if (arrow->selected && !arrowPath(*arrow).empty()) result.push_back(arrow);
+    return result;
+}
+
+void CanvasScene::selectArrow(ArrowId id, bool clearOthers) {
+    if (clearOthers) {
+        clearSelection();
+        clearArrowSelection();
+    }
+    if (auto arrow = getArrow(id)) arrow->selected = true;
+    notifyChanged();
+}
+
+void CanvasScene::clearArrowSelection() {
+    for (auto& [id, arrow] : m_arrows) arrow->selected = false;
+}
+
 void CanvasScene::clearSelection() {
+    clearArrowSelection();
     if(m_selectedIds.empty())return;
     for(auto id:m_selectedIds)if(auto entity=getEntity(id))entity->setSelected(false);
     m_selectedIds.clear();notifyChanged();

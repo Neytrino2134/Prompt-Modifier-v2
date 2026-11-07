@@ -1,0 +1,51 @@
+#pragma once
+
+#include "ICommand.h"
+#include "../canvas/CanvasScene.h"
+#include <memory>
+
+namespace Commands {
+
+// Drawing, cutting or deleting mind-map arrows is one history entry.
+class ChangeArrowsCommand : public ICommand {
+public:
+    using Arrows = std::vector<std::shared_ptr<Canvas::CanvasArrow>>;
+    ChangeArrowsCommand(Canvas::CanvasScene* scene, Arrows removed, Arrows added, std::string name)
+        : m_scene(scene), m_removed(std::move(removed)), m_added(std::move(added)), m_name(std::move(name)) {}
+    void execute() override {
+        for (const auto& a : m_removed) { a->selected = a->cutTarget = false; m_scene->removeArrow(a->id); }
+        for (const auto& a : m_added) m_scene->addArrow(a);
+    }
+    void undo() override {
+        for (const auto& a : m_added) m_scene->removeArrow(a->id);
+        for (const auto& a : m_removed) m_scene->addArrow(a);
+    }
+    std::string getName() const override { return m_name; }
+
+private:
+    Canvas::CanvasScene* m_scene;
+    Arrows m_removed, m_added;
+    std::string m_name;
+};
+
+class SetArrowStyleCommand : public ICommand {
+public:
+    SetArrowStyleCommand(std::vector<std::shared_ptr<Canvas::CanvasArrow>> arrows, Canvas::ArrowStyle style)
+        : m_arrows(std::move(arrows)), m_style(style) {
+        for (const auto& a : m_arrows) m_old.push_back(a->style);
+    }
+    void execute() override {
+        for (const auto& a : m_arrows) a->style = m_style;
+    }
+    void undo() override {
+        for (size_t i = 0; i < m_arrows.size(); ++i) m_arrows[i]->style = m_old[i];
+    }
+    std::string getName() const override { return "Arrow Style"; }
+
+private:
+    std::vector<std::shared_ptr<Canvas::CanvasArrow>> m_arrows;
+    std::vector<Canvas::ArrowStyle> m_old;
+    Canvas::ArrowStyle m_style;
+};
+
+} // namespace Commands

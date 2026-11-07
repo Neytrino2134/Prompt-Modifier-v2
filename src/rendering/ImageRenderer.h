@@ -92,6 +92,10 @@ public:
 
     void setWireStyleOrthogonal(bool orthogonal) { if (m_connectionRenderer) m_connectionRenderer->setOrthogonal(orthogonal); }
     void setWireStyle(int style) { if(m_connectionRenderer)m_connectionRenderer->setStyle(style); }
+    // Arrow tool feedback drawn with the arrows: the arrow being drawn and the scissors stroke (world space).
+    void setArrowOverlay(std::vector<Canvas::Point2D> preview, std::vector<Canvas::Point2D> scissors) {
+        m_arrowPreview = std::move(preview); m_arrowScissors = std::move(scissors);
+    }
     bool isWireStyleOrthogonal() const { return m_connectionRenderer ? m_connectionRenderer->isOrthogonal() : false; }
 
 private:
@@ -115,6 +119,7 @@ private:
     ShaderManager* m_shaderManager{nullptr};
     TextureManager* m_textureManager{nullptr};
     std::unique_ptr<ConnectionRenderer> m_connectionRenderer;
+    std::vector<Canvas::Point2D> m_arrowPreview, m_arrowScissors;
     NodeUiRenderer m_nodeUiRenderer;
 
     ComPtr<ID3D11Buffer> m_dynamicVertexBuffer;

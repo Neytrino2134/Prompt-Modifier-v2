@@ -20,7 +20,8 @@ enum class CanvasTool {
     Cutter,
     Selection,
     Reroute,
-    DollyZoom
+    DollyZoom,
+    Arrow
 };
 
 class LeftToolsPanel : public ToolPanelSurface {
