@@ -46,16 +46,17 @@ QStringList registeredExtensions() {
     for(const auto& extension:associatedExtensions())if(isSupportedImage("probe."+extension))result<<extension;
     return result;
 }
-// Icon group per extension: {ProgId suffix, icon resource id in the exe}.
-struct TypeIcon {std::wstring suffix;int resource;};
+// File type per extension: {ProgId suffix, icon resource id in the exe, Explorer "Type" name}.
+struct TypeIcon {std::wstring suffix;int resource;std::wstring name;};
 TypeIcon typeIcon(const QString& extension) {
-    if(extension=="png")return {L".png",101};
-    if(extension=="jpg"||extension=="jpe"||extension=="jfif")return {L".jpg",102};
-    if(extension=="jpeg")return {L".jpeg",103};
-    if(extension=="bmp"||extension=="dib")return {L".bmp",104};
-    if(extension=="gif")return {L".gif",105};
-    if(extension=="tif"||extension=="tiff")return {L".tiff",106};
-    return {L"",107};
+    if(extension=="png")return {L".png",101,L"PNG Image"};
+    if(extension=="jpg"||extension=="jpe"||extension=="jfif")return {L".jpg",102,L"JPEG Image"};
+    if(extension=="jpeg")return {L".jpeg",103,L"JPEG Image"};
+    if(extension=="bmp"||extension=="dib")return {L".bmp",104,L"BMP Image"};
+    if(extension=="gif")return {L".gif",105,L"GIF Image"};
+    if(extension=="tif"||extension=="tiff")return {L".tiff",106,L"TIFF Image"};
+    // The other formats share the generic icon but get a ProgId of their own, so each shows its own type name.
+    return {L"."+wide(extension),107,wide(extension.toUpper())+L" Image"};
 }
 std::wstring openCommand(const QString& executable) {return L"\""+wide(QDir::toNativeSeparators(executable))+L"\" \"%1\"";}
 }
@@ -65,16 +66,16 @@ bool registerViewer(const QString& executable,QString* error) {
     const auto command=openCommand(QFileInfo(executable).absoluteFilePath());
     const auto icon=L"\""+exe+L"\",0";
     const auto application=Classes+L"Applications\\"+ExecutableName;
-    const auto writeProgId=[&](const std::wstring& suffix,int resource) {
+    const auto writeProgId=[&](const std::wstring& suffix,int resource,const std::wstring& name) {
         const auto progId=Classes+ProgId+suffix;
         const auto typeIconPath=L"\""+exe+L"\",-"+std::to_wstring(resource);
-        return setString(progId,nullptr,L"PromptModifier Image",error)
-            &&setString(progId,L"FriendlyTypeName",L"PromptModifier Image",error)
+        return setString(progId,nullptr,name,error)
+            &&setString(progId,L"FriendlyTypeName",name,error)
             &&setString(progId+L"\\DefaultIcon",nullptr,typeIconPath,error)
             &&setString(progId+L"\\shell\\open",L"FriendlyAppName",ApplicationName,error)
             &&setString(progId+L"\\shell\\open\\command",nullptr,command,error);
     };
-    bool ok=writeProgId(L"",107)
+    bool ok=writeProgId(L"",107,L"Image")
         &&setString(application,L"FriendlyAppName",ApplicationName,error)
         &&setString(application+L"\\DefaultIcon",nullptr,icon,error)
         &&setString(application+L"\\shell\\open\\command",nullptr,command,error)
@@ -87,8 +88,10 @@ bool registerViewer(const QString& executable,QString* error) {
         const auto dotted=L"."+wide(extension);
         const auto type=typeIcon(extension);
         const auto typeProgId=std::wstring(ProgId)+type.suffix;
-        ok=writeProgId(type.suffix,type.resource)
+        ok=writeProgId(type.suffix,type.resource,type.name)
             &&setString(application+L"\\SupportedTypes",dotted.c_str(),L"",error)
+            // An older registration offered the shared generic ProgId for this extension.
+            &&deleteValue(Classes+dotted+L"\\OpenWithProgids",ProgId)
             &&setValue(Classes+dotted+L"\\OpenWithProgids",typeProgId.c_str(),REG_NONE,{},error)
             &&setString(Capabilities+L"\\FileAssociations",dotted.c_str(),typeProgId,error);
     }
