@@ -244,6 +244,7 @@ void BottomNodeDock::setPaletteExpanded(bool show) {
     if (appearing) {
         // One layout pass while the palette is still below the canvas edge, out of sight.
         m_slide = 1.0;
+        dock->move(-30000,-30000);
         m_mainDockWidget->setVisible(true);
         emit dockToggled();
         m_slide = 0.0;
@@ -263,11 +264,15 @@ void BottomNodeDock::setPaletteExpanded(bool show) {
     if (appearing) dock->setMotionStart(dockOut, outOpacity);
     dock->place(dockHome);
     pill->place(pillAt);
-    dock->runMotion(show ? dockIn : dockOut, show ? 1.0 : outOpacity, [this, dock, show] {
+    QElapsedTimer clock;
+    clock.start();
+    dock->runMotion(show ? dockIn : dockOut, show ? 1.0 : outOpacity, [this, dock, pill, show] {
         if (!show) m_mainDockWidget->setVisible(false); // still parked: hiding exposes nothing
         dock->endMotion();
-    });
-    pill->runMotion(QRect(pillAt, pill->size()), 1.0);
+        pill->endMotion();
+    }, clock);
+    // The palette's completion callback restores both live widgets together.
+    pill->runMotion(QRect(pillAt, pill->size()), 1.0, [] {}, clock);
 }
 
 void BottomNodeDock::tickAutoHide() {

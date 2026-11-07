@@ -99,6 +99,7 @@ public:
     static constexpr int kMotionMs=170;
     static constexpr int kMotionShift=18; // a hiding panel drifts this far towards its edge while it fades
     bool inMotion() const {return m_motion;}
+    bool isSnapshotting() const {return m_snapshotting;}
     QRect motionRect() const {return m_motionRect;} // parent coordinates
     double motionOpacity() const {return m_motionOpacity;}
     quint64 motionSerial() const {return m_motionSerial;}
@@ -126,16 +127,17 @@ public:
     void captureMotionTarget() {m_to=snapshot();m_toRect=QRect(m_motionTarget,size());}
     QRect motionTargetRect() const {return m_toRect;}
     // Runs from the start state to `rect`/`opacity` (ease-out); `done` runs once it has been shown.
-    void runMotion(const QRect& rect,double opacity,std::function<void()> done={}) {
+    void runMotion(const QRect& rect,double opacity,std::function<void()> done={},QElapsedTimer clock={}) {
         if(!m_motion)return;
         m_endRect=rect;m_endOpacity=opacity;m_done=std::move(done);
-        m_motionClock.start();
+        if(!clock.isValid())clock.start();
+        m_motionClock=clock;
         if(auto* parent=parentWidget())parent->update(); // the canvas frame request
     }
     // Called by the canvas for each frame; true while the motion still needs frames.
-    bool stepMotion() {
+    bool stepMotion(const QElapsedTimer& frameClock) {
         if(!m_motion||!m_motionClock.isValid())return false;
-        const double t=std::clamp(double(m_motionClock.elapsed())/kMotionMs,0.0,1.0);
+        const double t=std::clamp(double(m_motionClock.msecsTo(frameClock))/kMotionMs,0.0,1.0);
         const double e=1.0-(1.0-t)*(1.0-t)*(1.0-t);
         const auto mix=[e](int a,int b){return a+int(std::lround((b-a)*e));};
         const QRect rect(QPoint(mix(m_startRect.left(),m_endRect.left()),mix(m_startRect.top(),m_endRect.top())),

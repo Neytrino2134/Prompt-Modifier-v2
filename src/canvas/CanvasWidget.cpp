@@ -523,6 +523,8 @@ void CanvasWidget::setGlassTestPanelVisible(bool visible) {
 // Controls of the tool panels that are sliding or collapsing, drawn over their glass (see ToolPanelSurface::beginMotion).
 void CanvasWidget::addMovingToolPanels(Rendering::HostedNodeFrame &hosted) {
     static std::unordered_map<const void*, std::pair<std::string, quint64>> uploaded;
+    QElapsedTimer frameClock;
+    frameClock.start();
     for (const auto& effect : m_glassSurfaces) {
         auto* panel = effect ? dynamic_cast<ToolPanelSurface*>(effect->widget.data()) : nullptr;
         if (!panel) continue;
@@ -532,7 +534,7 @@ void CanvasWidget::addMovingToolPanels(Rendering::HostedNodeFrame &hosted) {
             continue;
         }
         // Progress is read from the panel's clock here, so each presented frame shows its own moment.
-        if (panel->stepMotion()) requestFrame();
+        if (panel->stepMotion(frameClock)) requestFrame();
         const auto key = "tool_panel_motion_" + std::to_string(reinterpret_cast<quintptr>(panel));
         if (found == uploaded.end() || found->second.second != panel->motionSerial() || !m_textureManager->getTextureSRV(key)) {
             const auto image = panel->motionImage().convertToFormat(QImage::Format_RGBA8888);
@@ -637,9 +639,12 @@ bool CanvasWidget::eventFilter(QObject* watched,QEvent* event) {
         return QWidget::eventFilter(watched,event);
     }
     if(watched->property("canvasGlassSurface").toBool()) {
+        auto* toolPanel=dynamic_cast<ToolPanelSurface*>(watched);
         switch(event->type()) {
         case QEvent::Paint:
-            refreshGlassSurface(qobject_cast<QWidget*>(watched));break;
+            if(!toolPanel || (!toolPanel->isSnapshotting() && !toolPanel->inMotion()))
+                refreshGlassSurface(qobject_cast<QWidget*>(watched));
+            break;
         case QEvent::Hide:
             for (const auto& effect : m_glassSurfaces)
                 if (effect && effect->widget == watched) effect->setBackdrop({});
@@ -647,7 +652,9 @@ bool CanvasWidget::eventFilter(QObject* watched,QEvent* event) {
         case QEvent::Move:case QEvent::Resize:
             // Native popup movement need not trigger a Qt paint immediately.
             // Replace its crop now instead of carrying it to the next timer tick.
-            refreshGlassSurface(qobject_cast<QWidget*>(watched));
+            // A tool panel may be moving offscreen or returning alongside another panel.
+            // Refresh its crop on paint after the whole layout change has completed.
+            if(!toolPanel)refreshGlassSurface(qobject_cast<QWidget*>(watched));
             update();break;
         case QEvent::Show:
             update();break;
