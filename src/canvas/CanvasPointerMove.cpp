@@ -139,6 +139,14 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
         requestFrame();
         return;
     }
+    if (event->buttons() == Qt::NoButton && m_currentTool == CanvasTool::Edit) {
+        bool tip = false;
+        if (arrowEndAt(worldPos, tip)) {
+            setCursor(Qt::OpenHandCursor);
+            m_lastMousePos = event->pos();
+            return;
+        }
+    }
     if (updateArrowGesture(event, worldPos))
         return;
     if (updateMediaDragGesture(event, worldPos)) {

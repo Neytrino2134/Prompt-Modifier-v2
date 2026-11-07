@@ -301,6 +301,15 @@ class CanvasWidget : public QWidget {
     bool showArrowMenu(const QPoint &globalPos, const Canvas::Point2D &worldPos);
     bool deleteSelectedArrows();
     void refreshArrowOverlay();
+    // Edit tool: drag an arrow's start dot or tip to detach it and attach it to another object.
+    std::shared_ptr<Canvas::CanvasArrow> arrowEndAt(const Canvas::Point2D &worldPos, bool &tip) const;
+    bool beginArrowEndDrag(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    struct ArrowEndDrag {
+        std::shared_ptr<Canvas::CanvasArrow> arrow;
+        bool tip{false};
+        Canvas::CanvasArrow before;
+    };
+    std::optional<ArrowEndDrag> m_arrowEndDrag;
     // GPU-drawn panel above the selected arrows; right to left: close, reverse, colour swatches.
     struct ArrowBar {
         Canvas::Rect pill;

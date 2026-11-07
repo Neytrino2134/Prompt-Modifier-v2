@@ -4,6 +4,10 @@
 namespace UI {
 
 bool CanvasWidget::beginToolGesture(QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    // Edit Tool: the start dot or the tip of an arrow is a handle to re-attach that end.
+    if (m_currentTool == CanvasTool::Edit && !m_isZPressed && beginArrowEndDrag(event, worldPos))
+        return true;
+
     // Dolly Zoom Tool: Click and drag horizontally to zoom
     if (m_currentTool == CanvasTool::DollyZoom || m_isZPressed) {
         m_isDollyZooming = true;

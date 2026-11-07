@@ -68,6 +68,27 @@ private:
     DirectX::XMFLOAT4 m_color;
 };
 
+// Re-attaching or moving one end of an arrow (Edit tool drag on the start dot or the tip).
+class SetArrowEndsCommand : public ICommand {
+public:
+    SetArrowEndsCommand(std::shared_ptr<Canvas::CanvasArrow> arrow, const Canvas::CanvasArrow& before,
+                        const Canvas::CanvasArrow& after)
+        : m_arrow(std::move(arrow)), m_before(before), m_after(after) {}
+    void execute() override { apply(m_after); }
+    void undo() override { apply(m_before); }
+    std::string getName() const override { return "Move Arrow End"; }
+
+private:
+    void apply(const Canvas::CanvasArrow& s) {
+        m_arrow->fromId = s.fromId;
+        m_arrow->toId = s.toId;
+        m_arrow->fromPoint = s.fromPoint;
+        m_arrow->toPoint = s.toPoint;
+    }
+    std::shared_ptr<Canvas::CanvasArrow> m_arrow;
+    Canvas::CanvasArrow m_before, m_after;
+};
+
 // Swaps the start and the tip; doing it twice restores the arrow, so undo is the same operation.
 class ReverseArrowsCommand : public ICommand {
 public:

@@ -573,6 +573,16 @@ void ConnectionRenderer::renderArrows(const Canvas::CanvasScene& scene, const Ca
             drawArrowShape(pts, halo, thickness + 6.f * px, head + 6.f * px, dot + 3.f * px, feather);
         }
         drawArrowShape(pts, arrow->color, thickness, head, dot, feather);
+        if (arrow->selected) {
+            // Grab handles at both ends: drag them with the Edit tool to re-attach the arrow.
+            std::vector<Vertex2D> ring, core;
+            for (const auto& p : {pts.front(), pts.back()}) {
+                appendFill(ring, circleOutline(p, 5.5f * px), feather);
+                appendFill(core, circleOutline(p, 3.5f * px), feather);
+            }
+            drawTriangles(ring, DirectX::XMFLOAT4(1.f, 1.f, 1.f, 1.f));
+            drawTriangles(core, arrow->color);
+        }
     }
     if (preview.size() >= 2)
         drawArrowShape(preview, DirectX::XMFLOAT4(0.133f, 0.827f, 0.933f, 0.85f), thickness, head, dot, feather);

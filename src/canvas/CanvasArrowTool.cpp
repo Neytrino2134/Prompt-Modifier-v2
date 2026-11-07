@@ -105,7 +105,72 @@ bool CanvasWidget::beginArrowGesture(QMouseEvent *event, const Canvas::Point2D &
     return true;
 }
 
+std::shared_ptr<Canvas::CanvasArrow> CanvasWidget::arrowEndAt(const Canvas::Point2D &worldPos, bool &tip) const {
+    const float radius = 9.f / std::clamp(m_camera.getZoom(), .05f, 4.f);
+    std::shared_ptr<Canvas::CanvasArrow> best;
+    float bestDist = radius;
+    // Selected arrows first; an unselected arrow's end on a node edge stays with the node (its ports
+    // live there), so select the arrow first to grab such an end.
+    for (const bool selectedPass : {true, false}) {
+        for (const auto &[id, arrow] : m_scene.getAllArrows()) {
+            if (arrow->selected != selectedPass)
+                continue;
+            const auto path = m_scene.arrowPath(*arrow);
+            if (path.size() < 2)
+                continue;
+            for (const bool end : {false, true}) {
+                const auto &p = end ? path.back() : path.front();
+                const float d = Canvas::ArrowGeometry::dist(p, worldPos);
+                if (d > bestDist)
+                    continue;
+                if (!selectedPass) {
+                    const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(worldPos.x, worldPos.y));
+                    if (node)
+                        continue;
+                }
+                best = arrow;
+                bestDist = d;
+                tip = end;
+            }
+        }
+        if (best)
+            return best;
+    }
+    return nullptr;
+}
+
+bool CanvasWidget::beginArrowEndDrag(QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    bool tip = false;
+    const auto arrow = arrowEndAt(worldPos, tip);
+    if (!arrow)
+        return false;
+    m_arrowEndDrag = ArrowEndDrag{arrow, tip, *arrow};
+    m_scene.selectArrow(arrow->id, true);
+    setCursor(Qt::ClosedHandCursor);
+    m_lastMousePos = event->pos();
+    update();
+    return true;
+}
+
 bool CanvasWidget::updateArrowGesture(QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    if (m_arrowEndDrag) {
+        // The dragged end follows the cursor and snaps to the side of the object under it.
+        auto &arrow = *m_arrowEndDrag->arrow;
+        const auto other = m_arrowEndDrag->tip ? arrow.fromId : arrow.toId;
+        auto target = arrowTargetAt(m_scene, worldPos);
+        if (target == other)
+            target = 0;
+        if (m_arrowEndDrag->tip) {
+            arrow.toId = target;
+            arrow.toPoint = worldPos;
+        } else {
+            arrow.fromId = target;
+            arrow.fromPoint = worldPos;
+        }
+        m_lastMousePos = event->pos();
+        update();
+        return true;
+    }
     if (m_isDrawingArrow) {
         m_arrowEndPos = worldPos;
         refreshArrowOverlay();
@@ -138,6 +203,26 @@ bool CanvasWidget::updateArrowGesture(QMouseEvent *event, const Canvas::Point2D 
 }
 
 bool CanvasWidget::finishArrowGesture(QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    if (m_arrowEndDrag) {
+        updateArrowGesture(event, worldPos);
+        const auto drag = *m_arrowEndDrag;
+        m_arrowEndDrag.reset();
+        const auto &now = *drag.arrow;
+        const auto &was = drag.before;
+        const bool changed = now.fromId != was.fromId || now.toId != was.toId ||
+                             Canvas::ArrowGeometry::dist(now.fromPoint, was.fromPoint) > 0.5f ||
+                             Canvas::ArrowGeometry::dist(now.toPoint, was.toPoint) > 0.5f;
+        if (changed) {
+            const Canvas::CanvasArrow after = now;
+            m_commandHistory.executeCommand(
+                std::make_unique<Commands::SetArrowEndsCommand>(drag.arrow, was, after));
+            const bool attached = drag.tip ? after.toId : after.fromId;
+            emit statusMessageChanged(attached ? "Arrow end attached" : "Arrow end detached");
+        }
+        setCursor(Qt::ArrowCursor);
+        update();
+        return true;
+    }
     if (m_isDrawingArrow) {
         m_isDrawingArrow = false;
         const float zoom = std::clamp(m_camera.getZoom(), .05f, 4.f);
@@ -259,7 +344,7 @@ bool CanvasWidget::showArrowMenu(const QPoint &globalPos, const Canvas::Point2D 
 }
 
 std::optional<CanvasWidget::ArrowBar> CanvasWidget::arrowBar() const {
-    if (m_isDrawingArrow || m_isArrowCutting || m_isDraggingEntities || m_isMarqueeSelecting)
+    if (m_isDrawingArrow || m_isArrowCutting || m_arrowEndDrag || m_isDraggingEntities || m_isMarqueeSelecting)
         return std::nullopt;
     const float w = float(width()), h = float(height());
     float left = 1e9f, top = 1e9f, right = -1e9f, bottom = -1e9f;
