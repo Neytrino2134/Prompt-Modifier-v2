@@ -4,6 +4,8 @@
 #include "services/StoragePaths.h"
 #include <QClipboard>
 #include <QImageReader>
+#include <QPlainTextEdit>
+#include <QKeyEvent>
 
 namespace UI {
 namespace {
@@ -25,6 +27,98 @@ void ensureTexture(Rendering::TextureManager *textures, const std::string &key, 
     textures->createTextureRGBA(key, image.constBits(), uint32_t(image.width()), uint32_t(image.height()), false, false);
 }
 } // namespace
+
+namespace {
+// Commits on focus loss or Ctrl+Enter, cancels on Esc.
+class TextFrameEditor final : public QPlainTextEdit {
+public:
+    using QPlainTextEdit::QPlainTextEdit;
+    std::function<void(bool)> finish;
+    void end(bool commit) {
+        if (m_done)
+            return;
+        m_done = true;
+        if (finish)
+            finish(commit);
+        hide();
+        deleteLater();
+    }
+protected:
+    void focusOutEvent(QFocusEvent *event) override {
+        QPlainTextEdit::focusOutEvent(event);
+        end(true);
+    }
+    void keyPressEvent(QKeyEvent *event) override {
+        if (event->key() == Qt::Key_Escape) {
+            end(false);
+            return;
+        }
+        if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && (event->modifiers() & Qt::ControlModifier)) {
+            end(true);
+            return;
+        }
+        QPlainTextEdit::keyPressEvent(event);
+    }
+private:
+    bool m_done{false};
+};
+} // namespace
+
+void CanvasWidget::syncTextFrameEditor() {
+    auto *editor = static_cast<TextFrameEditor *>(findChild<QPlainTextEdit *>("TextFrameEditor", Qt::FindDirectChildrenOnly));
+    if (!editor)
+        return;
+    const auto frame = std::dynamic_pointer_cast<Canvas::ImageEntity>(
+        m_scene.getEntity(editor->property("frameId").toULongLong()));
+    if (!frame) {
+        editor->end(false);
+        return;
+    }
+    const auto b = frame->getBounds();
+    const float w = float(width()), h = float(height());
+    const auto topLeft = m_camera.worldToScreen(b.x, b.y, w, h);
+    const auto bottomRight = m_camera.worldToScreen(b.right(), b.bottom(), w, h);
+    const float zoom = std::max(.05f, m_camera.getZoom());
+    const QRect rect(QPoint(qRound(topLeft.x), qRound(topLeft.y)), QPoint(qRound(bottomRight.x), qRound(bottomRight.y)));
+    if (editor->geometry() != rect)
+        editor->setGeometry(rect);
+    const int pixel = std::max(1, qRound(16 * zoom));
+    if (editor->property("pixel").toInt() != pixel) {
+        editor->setProperty("pixel", pixel);
+        editor->setStyleSheet(QString("QPlainTextEdit{background:#0f172a;color:#e2e8f0;border:%1px solid #475569;"
+                                      "padding:%2px;font-family:'Segoe UI';font-size:%3px;selection-background-color:#0ea5e9;}")
+                                  .arg(std::max(1, qRound(1.5 * zoom))).arg(std::max(2, qRound(10 * zoom))).arg(pixel));
+    }
+}
+
+void CanvasWidget::editTextFrame(const std::shared_ptr<Canvas::ImageEntity> &frame) {
+    if (!frame || !frame->isTextFrame())
+        return;
+    if (auto *old = static_cast<TextFrameEditor *>(findChild<QPlainTextEdit *>("TextFrameEditor", Qt::FindDirectChildrenOnly)))
+        old->end(true);
+    auto *editor = new TextFrameEditor(this);
+    editor->setObjectName("TextFrameEditor");
+    editor->setProperty("frameId", QVariant::fromValue(qulonglong(frame->getId())));
+    editor->setFrameShape(QFrame::NoFrame);
+    editor->setPlainText(QString::fromStdString(frame->getText()));
+    editor->moveCursor(QTextCursor::End);
+    const QPointer<CanvasWidget> self(this);
+    const std::weak_ptr<Canvas::ImageEntity> weak = frame;
+    editor->finish = [self, weak](bool commit) {
+        auto *edit = self ? self->findChild<QPlainTextEdit *>("TextFrameEditor", Qt::FindDirectChildrenOnly) : nullptr;
+        const auto target = weak.lock();
+        if (commit && edit && target)
+            target->setText(edit->toPlainText().toStdString());
+        if (self) {
+            self->requestFrame();
+            self->update();
+        }
+    };
+    syncTextFrameEditor();
+    editor->show();
+    editor->setFocus();
+    requestFrame();
+}
 
 void CanvasWidget::createTextFrame(const QString &text, const Canvas::Rect &bounds) {
     auto entity = std::make_shared<Canvas::ImageEntity>(m_scene.generateId(), std::string(), bounds, 0, 0);
@@ -212,6 +306,7 @@ bool CanvasWidget::imageBarPress(QMouseEvent *event) {
 }
 
 void CanvasWidget::addImageBarVisuals(Rendering::HostedNodeFrame &frame) {
+    syncTextFrameEditor(); // keeps an open in-place text editor glued to its frame while the view moves
     const auto bar = imageEntityBar();
     if (!bar)
         return;

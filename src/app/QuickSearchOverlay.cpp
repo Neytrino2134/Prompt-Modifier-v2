@@ -50,6 +50,7 @@ constexpr int kTitleInset=26;
 // Same flat outline icons as the node panel (BottomNodeDock).
 IconType nodeIcon(Canvas::NodeKind kind) {
     using K=Canvas::NodeKind;
+    if (static_cast<int>(kind)==kNodelessTextKind) return IconType::LetterT;
     switch (kind) {
     case K::ImageEditor: case K::PoseCreator: return IconType::Camera;
     case K::TextInput: return IconType::LetterT;
@@ -237,6 +238,7 @@ void QuickSearchOverlay::populateEntries() {
         { Canvas::NodeKind::ScriptGenerator, "Screenplay Writer", "AI & Chat", "Automated movie script and shot breakdown generator", "📜" },
         { Canvas::NodeKind::ScriptViewer, "Screenplay Reader", "AI & Chat", "Formatted script viewer with shot generator triggers", "📖" },
         { Canvas::NodeKind::Note, "Sticky Markdown Note", "3D & Tools", "Rich Markdown canvas documentation and annotations", "📝" },
+        { static_cast<Canvas::NodeKind>(kNodelessTextKind), "Text Frame (no node)", "General", "Plain bordered text box on the canvas: resize, copy, embed into a Text node", "🔤" },
         { Canvas::NodeKind::RerouteDot, "Reroute Junction", "3D & Tools", "Compact wire routing dot with direction flip", "🔘" }
     };
 

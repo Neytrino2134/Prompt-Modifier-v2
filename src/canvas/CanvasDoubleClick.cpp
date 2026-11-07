@@ -184,15 +184,7 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
 
             auto img = std::dynamic_pointer_cast<Canvas::ImageEntity>(hitEntity);
             if (img && img->isTextFrame()) {
-                bool accepted = false;
-                const auto text = QInputDialog::getMultiLineText(this, QStringLiteral("Text frame"), QStringLiteral("Text"),
-                                                                 QString::fromStdString(img->getText()), &accepted);
-                if (accepted) {
-                    img->setText(text.toStdString());
-                    emit statusMessageChanged("Text frame updated");
-                    requestFrame();
-                    update();
-                }
+                editTextFrame(img);
                 event->accept();
                 return;
             }

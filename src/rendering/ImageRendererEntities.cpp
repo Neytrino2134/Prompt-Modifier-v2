@@ -54,10 +54,13 @@ void ImageRenderer::renderEntities(const Canvas::CanvasScene &scene, const Canva
                 const float scale = std::clamp(std::round(m_nodeUiRenderer.viewScale() * 4.f) / 4.f, .5f, 3.f);
                 const int pw = std::clamp(int(b.width * scale), 8, 4096), ph = std::clamp(int(b.height * scale), 8, 4096);
                 const auto accent = UI::Theme::primary().rgba();
+                // The frame keeps a steady on-screen thickness when zoomed out, like node outlines.
+                const float zoomStep = std::clamp(std::round(m_nodeUiRenderer.viewScale() * 8.f) / 8.f, .05f, 1.f);
+                const double border = 1.5 / zoomStep;
                 const auto key = "textframe_" + std::to_string(imgEntity->getId()) + "_" +
                                  std::to_string(imgEntity->getTextRevision()) + "_" + std::to_string(pw) + "x" +
                                  std::to_string(ph) + "_" + std::to_string(accent) + "_" +
-                                 std::to_string(Canvas::NodePresentation::simple());
+                                 std::to_string(Canvas::NodePresentation::simple()) + "_" + std::to_string(int(border * 10));
                 if (key != imgEntity->getTextureKey()) {
                     if (imgEntity->getTextureKey().rfind("textframe_", 0) == 0)
                         m_textureManager->removeTexture(imgEntity->getTextureKey());
@@ -66,9 +69,10 @@ void ImageRenderer::renderEntities(const Canvas::CanvasScene &scene, const Canva
                     QPainter p(&image);
                     p.setRenderHint(QPainter::Antialiasing);
                     p.setRenderHint(QPainter::TextAntialiasing);
-                    p.setPen(QPen(UI::Theme::color(71, 85, 105, 255), 1.5 * scale));
+                    const double line = border * scale;
+                    p.setPen(QPen(UI::Theme::color(71, 85, 105, 255), line));
                     p.setBrush(Qt::NoBrush);
-                    p.drawRect(QRectF(.75 * scale, .75 * scale, pw - 1.5 * scale, ph - 1.5 * scale));
+                    p.drawRect(QRectF(line / 2, line / 2, pw - line, ph - line));
                     QFont font("Segoe UI");
                     font.setPixelSize(std::max(1, int(std::lround(16 * scale))));
                     p.setFont(font);
@@ -85,7 +89,7 @@ void ImageRenderer::renderEntities(const Canvas::CanvasScene &scene, const Canva
                 auto *textSrv = m_textureManager->getTextureSRV(key);
                 if (!textSrv)
                     textSrv = m_textureManager->getPlaceholderSRV();
-                drawQuad(entity->getBounds(), textSrv, entity->isSelected(), 3.0f, {0.25f, 0.65f, 1.0f, 1.0f},
+                drawQuad(entity->getBounds(), textSrv, entity->isSelected(), 3.0f / zoomStep, {0.25f, 0.65f, 1.0f, 1.0f},
                          {1.0f, 1.0f, 1.0f, 1.0f});
                 continue;
             }
@@ -108,7 +112,8 @@ void ImageRenderer::renderEntities(const Canvas::CanvasScene &scene, const Canva
                 srv = m_textureManager->getPlaceholderSRV();
             }
 
-            drawQuad(entity->getBounds(), srv, entity->isSelected(), 3.0f, {0.25f, 0.65f, 1.0f, 1.0f},
+            drawQuad(entity->getBounds(), srv, entity->isSelected(),
+                     3.0f / std::clamp(m_nodeUiRenderer.viewScale(), .05f, 1.f), {0.25f, 0.65f, 1.0f, 1.0f},
                      {1.0f, 1.0f, 1.0f, 1.0f});
         } else {
             auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);

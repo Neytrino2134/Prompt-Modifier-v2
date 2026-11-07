@@ -77,6 +77,11 @@ void MainWindow::setupCanvasDocks() { // 3. Bottom Node Dock (Floating center bo
     m_quickSearchOverlay = new UI::QuickSearchOverlay(this);
     connect(m_quickSearchOverlay, &UI::QuickSearchOverlay::nodeSelected, this,
             [this](Canvas::NodeKind kind, const Canvas::Point2D &worldPos) {
+                if (static_cast<int>(kind) == UI::kNodelessTextKind) {
+                    m_canvasWidget->createTextFrame(QString(), Canvas::Rect{worldPos.x, worldPos.y, 280.f, 140.f});
+                    m_appHeader->showToast("Text frame placed", "success");
+                    return;
+                }
                 m_canvasWidget->spawnNode(kind, worldPos);
                 m_appHeader->showToast("Spawned node via Quick Search", "success");
             });

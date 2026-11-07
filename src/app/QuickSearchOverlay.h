@@ -9,6 +9,9 @@
 
 namespace UI {
 
+// Pseudo node kind of the "text frame without a node" choice.
+inline constexpr int kNodelessTextKind=10001;
+
 struct NodeSearchEntry {
     Canvas::NodeKind kind;
     QString title;

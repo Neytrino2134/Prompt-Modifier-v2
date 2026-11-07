@@ -100,6 +100,9 @@ class CanvasWidget : public QWidget {
     void importImagesAsEntities(const QStringList &filePaths, const Canvas::Point2D &centerWorldPos);
     // A plain bordered text rectangle without a node (an ImageEntity flagged as a text frame).
     void createTextFrame(const QString &text, const Canvas::Rect &bounds);
+    // In-place editing: a borderless text editor sits exactly over the frame until it loses focus.
+    void editTextFrame(const std::shared_ptr<Canvas::ImageEntity> &frame);
+    void syncTextFrameEditor();
     // Ctrl+Shift+V: clipboard images / image files become plain canvas images at the cursor.
     void pasteImagesWithoutNodes();
     // Edge/corner resize grips of plain image entities: bit mask 1=L 2=R 4=T 8=B, 0 = none.
