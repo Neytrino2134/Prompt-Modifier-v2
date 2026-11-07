@@ -788,6 +788,8 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
     if (m_currentTool == CanvasTool::Cutter || m_currentTool == CanvasTool::Selection ||
         m_currentTool == CanvasTool::Arrow) {
         setCursor(Qt::CrossCursor);
+    } else if (m_currentTool == CanvasTool::Text) {
+        setCursor(Qt::IBeamCursor);
     } else if (m_currentTool == CanvasTool::Reroute) {
         // Over a wire the cross shape is swapped for the target cursor by the Rounded Gradient style.
         setCursor(property("rerouteTargetActive").toBool() ? Qt::CrossCursor : Qt::PointingHandCursor);

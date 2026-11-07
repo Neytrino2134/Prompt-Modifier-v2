@@ -71,6 +71,7 @@ void LeftToolsPanel::setupUi() {
     auto* rerouteBtn = createToolButton(IconType::RerouteFast, "Reroute Tool\nHold Ctrl+Alt to spawn dot", "R", CanvasTool::Reroute);
 
     auto* arrowBtn = createToolButton(IconType::MindArrow, "Arrow Tool\nDrag between objects; hold Ctrl to cut arrows\nRight-click an arrow or the canvas for line style", "", CanvasTool::Arrow);
+    auto* textBtn = createToolButton(IconType::LetterT, "Text Tool\nClick the canvas to place a text frame", "", CanvasTool::Text);
 
     editBtn->setChecked(true);
 
@@ -79,6 +80,7 @@ void LeftToolsPanel::setupUi() {
     layout->addWidget(selectBtn);
     layout->addWidget(rerouteBtn);
     layout->addWidget(arrowBtn);
+    layout->addWidget(textBtn);
 
     // Modern style only: keeps the panel open while auto-hide is on.
     m_pinBtn = new QPushButton(this);

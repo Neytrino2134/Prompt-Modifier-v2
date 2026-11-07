@@ -1,5 +1,7 @@
 #include "CanvasWidgetSupport.h"
 #include "../commands/ArrowCommands.h"
+#include "app/Localization.h"
+#include "app/ThemePalette.h"
 #include <QSettings>
 
 namespace UI {
@@ -21,6 +23,34 @@ const char *styleName(Canvas::ArrowStyle style) {
     case Canvas::ArrowStyle::Orthogonal: return "Orthogonal";
     default: return "Straight";
     }
+}
+
+// Line colours of the arrow panel, left to right.
+constexpr int kSwatches = 9;
+const QColor kPalette[kSwatches] = {QColor("#22d3ee"), QColor("#3b82f6"), QColor("#a855f7"),
+                                    QColor("#ec4899"), QColor("#ef4444"), QColor("#f97316"),
+                                    QColor("#facc15"), QColor("#22c55e"), QColor("#e2e8f0")};
+constexpr float kBarButton = 26.f, kSwatch = 22.f, kBarGap = 2.f, kBarPad = 3.f, kBarSeparator = 9.f;
+
+DirectX::XMFLOAT4 toColor(const QColor &c) {
+    return {float(c.redF()), float(c.greenF()), float(c.blueF()), 1.f};
+}
+
+// Palette index shared by every selected arrow, or -1.
+int commonSwatch(const std::vector<std::shared_ptr<Canvas::CanvasArrow>> &arrows) {
+    int common = -2;
+    for (const auto &arrow : arrows) {
+        int match = -1;
+        for (int i = 0; i < kSwatches; ++i) {
+            const auto c = toColor(kPalette[i]);
+            if (std::abs(c.x - arrow->color.x) < .004f && std::abs(c.y - arrow->color.y) < .004f &&
+                std::abs(c.z - arrow->color.z) < .004f)
+                match = i;
+        }
+        if (common == -2) common = match;
+        else if (common != match) return -1;
+    }
+    return common < 0 ? -1 : common;
 }
 
 } // namespace
@@ -226,6 +256,159 @@ bool CanvasWidget::showArrowMenu(const QPoint &globalPos, const Canvas::Point2D 
     menu.exec(globalPos);
     update();
     return true;
+}
+
+std::optional<CanvasWidget::ArrowBar> CanvasWidget::arrowBar() const {
+    if (m_isDrawingArrow || m_isArrowCutting || m_isDraggingEntities || m_isMarqueeSelecting)
+        return std::nullopt;
+    const float w = float(width()), h = float(height());
+    float left = 1e9f, top = 1e9f, right = -1e9f, bottom = -1e9f;
+    for (const auto &arrow : m_scene.getSelectedArrows())
+        for (const auto &p : m_scene.arrowPath(*arrow)) {
+            const auto s = m_camera.worldToScreen(p.x, p.y, w, h);
+            left = std::min(left, s.x), right = std::max(right, s.x);
+            top = std::min(top, s.y), bottom = std::max(bottom, s.y);
+        }
+    if (left > right)
+        return std::nullopt;
+    const float barW = kBarPad * 2 + kSwatches * kSwatch + (kSwatches - 1) * kBarGap + kBarSeparator + kBarButton * 2 + kBarGap;
+    const float barH = kBarButton + kBarPad * 2;
+    float y = top - barH - 14.f;
+    if (y < 8.f)
+        y = bottom + 14.f;
+    y = std::clamp(y, 8.f, std::max(8.f, h - 8.f - barH));
+    const float x = std::clamp((left + right) * .5f - barW * .5f, 8.f, std::max(8.f, w - 8.f - barW));
+    ArrowBar bar;
+    bar.pill = {x, y, barW, barH};
+    const float by = y + kBarPad;
+    const float closeX = x + barW - kBarPad - kBarButton;
+    bar.buttons.push_back({closeX, by, kBarButton, kBarButton});
+    bar.buttons.push_back({closeX - kBarGap - kBarButton, by, kBarButton, kBarButton});
+    const float sy = by + (kBarButton - kSwatch) * .5f;
+    for (int i = 0; i < kSwatches; ++i)
+        bar.buttons.push_back({x + kBarPad + i * (kSwatch + kBarGap), sy, kSwatch, kSwatch});
+    return bar;
+}
+
+int CanvasWidget::arrowBarHit(QPointF pos) const {
+    const auto bar = arrowBar();
+    if (!bar)
+        return -1;
+    for (size_t i = 0; i < bar->buttons.size(); ++i)
+        if (bar->buttons[i].contains(float(pos.x()), float(pos.y())))
+            return int(i);
+    return bar->pill.contains(float(pos.x()), float(pos.y())) ? int(bar->buttons.size()) : -1;
+}
+
+bool CanvasWidget::arrowBarPointerHover(QMouseEvent *event) {
+    const int hit = arrowBarHit(event->position());
+    const int button = hit >= 0 && hit < 2 + kSwatches ? hit : -1;
+    if (button != m_arrowBarHover) {
+        StyledTooltip::hideTooltip();
+        if (button >= 0 && button < 2) {
+            const auto &r = arrowBar()->buttons[button];
+            StyledTooltip::showTooltip(I18n::text(button == 0 ? "Delete Arrow" : "Reverse Direction"),
+                                       mapToGlobal(QPoint(qRound(r.x + r.width * .5f), qRound(r.y))),
+                                       TooltipPlacement::Top);
+        }
+        m_arrowBarHover = button;
+        requestFrame();
+    }
+    if (hit < 0)
+        return false;
+    setCursor(Qt::PointingHandCursor);
+    event->accept();
+    return true;
+}
+
+bool CanvasWidget::arrowBarPress(QMouseEvent *event) {
+    if (event->button() != Qt::LeftButton)
+        return false;
+    const int hit = arrowBarHit(event->position());
+    if (hit < 0)
+        return false;
+    event->accept();
+    StyledTooltip::hideTooltip();
+    auto arrows = m_scene.getSelectedArrows();
+    if (hit == 0) {
+        m_arrowBarHover = -1;
+        deleteSelectedArrows();
+    } else if (hit == 1) {
+        m_commandHistory.executeCommand(std::make_unique<Commands::ReverseArrowsCommand>(std::move(arrows)));
+        emit statusMessageChanged("Arrow direction reversed");
+    } else if (hit < 2 + kSwatches) {
+        m_commandHistory.executeCommand(
+            std::make_unique<Commands::SetArrowColorCommand>(std::move(arrows), toColor(kPalette[hit - 2])));
+    }
+    requestFrame();
+    update();
+    return true;
+}
+
+void CanvasWidget::addArrowBarVisuals(Rendering::HostedNodeFrame &frame) {
+    const auto bar = arrowBar();
+    if (!bar)
+        return;
+    const float dpr = float(devicePixelRatioF());
+    const int current = commonSwatch(m_scene.getSelectedArrows());
+    const int hover = m_arrowBarHover;
+    const auto key = "node_tex_arrowbar_" + std::to_string(hover) + "_" + std::to_string(current) + "_" +
+                     std::to_string(dpr) + "_" + std::to_string(UI::Theme::primary().rgba());
+    if (!m_textureManager->getTextureSRV(key)) {
+        const auto r = bar->pill;
+        QImage image((QSizeF(r.width, r.height) * dpr).toSize().expandedTo({1, 1}), QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QPainter p(&image);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.scale(dpr, dpr);
+        p.setPen(QPen(UI::Theme::color(51, 65, 85, 200), 1.0));
+        p.setBrush(UI::Theme::color(15, 23, 42, 235));
+        p.drawRoundedRect(QRectF(.5, .5, r.width - 1, r.height - 1), 7, 7);
+        auto local = [&](const Canvas::Rect &b) { return QRectF(b.x - r.x, b.y - r.y, b.width, b.height); };
+        for (int i = 0; i < kSwatches; ++i) {
+            const auto box = local(bar->buttons[2 + i]);
+            const QPointF c = box.center();
+            if (i == current || i == hover - 2) {
+                p.setPen(QPen(i == current ? UI::Theme::color(255, 255, 255) : UI::Theme::color(148, 163, 184), 1.5));
+                p.setBrush(Qt::NoBrush);
+                p.drawEllipse(c, 9.5, 9.5);
+            }
+            p.setPen(Qt::NoPen);
+            p.setBrush(kPalette[i]);
+            p.drawEllipse(c, 7.0, 7.0);
+        }
+        const auto sepX = local(bar->buttons[1]).left() - kBarSeparator * .5f - kBarGap * .5f;
+        p.setPen(QPen(UI::Theme::color(71, 85, 105, 200), 1.0));
+        p.drawLine(QPointF(sepX, kBarPad + 5), QPointF(sepX, r.height - kBarPad - 5));
+        for (int i = 0; i < 2; ++i) {
+            const auto box = local(bar->buttons[i]);
+            const bool active = hover == i;
+            if (active) {
+                p.setPen(Qt::NoPen);
+                p.setBrush(i == 0 ? UI::Theme::color(239, 68, 68, 80) : UI::Theme::color(56, 189, 248, 70));
+                p.drawRoundedRect(box, 5, 5);
+            }
+            const QColor ink = active ? (i == 0 ? UI::Theme::color(248, 113, 113) : UI::Theme::color(255, 255, 255))
+                                      : UI::Theme::color(148, 163, 184);
+            p.setPen(QPen(ink, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.setBrush(Qt::NoBrush);
+            const float cx = float(box.center().x()), cy = float(box.center().y());
+            if (i == 0) {
+                p.drawLine(QPointF(cx - 3.5, cy - 3.5), QPointF(cx + 3.5, cy + 3.5));
+                p.drawLine(QPointF(cx + 3.5, cy - 3.5), QPointF(cx - 3.5, cy + 3.5));
+            } else { // reverse: two opposite arrows
+                p.drawLine(QPointF(cx - 5, cy - 2.5), QPointF(cx + 5, cy - 2.5));
+                p.drawPolyline(QPolygonF{QPointF(cx + 2.5, cy - 5), QPointF(cx + 5, cy - 2.5), QPointF(cx + 2.5, cy)});
+                p.drawLine(QPointF(cx + 5, cy + 2.5), QPointF(cx - 5, cy + 2.5));
+                p.drawPolyline(QPolygonF{QPointF(cx - 2.5, cy), QPointF(cx - 5, cy + 2.5), QPointF(cx - 2.5, cy + 5)});
+            }
+        }
+        p.end();
+        const auto rgba = image.convertToFormat(QImage::Format_RGBA8888);
+        m_textureManager->createTextureRGBA(key, rgba.constBits(), uint32_t(rgba.width()), uint32_t(rgba.height()), false,
+                                            false);
+    }
+    frame.overlays.push_back({bar->pill, key, 1.f});
 }
 
 } // namespace UI

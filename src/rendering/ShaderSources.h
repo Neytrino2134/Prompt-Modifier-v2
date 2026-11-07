@@ -140,6 +140,14 @@ float4 PS_Wire(PS_INPUT input) : SV_TARGET
     col.a *= alpha;
     return col;
 }
+
+// Mesh with a feathered rim: uv.y carries pixel coverage (1 inside, 0 at the outer rim edge).
+float4 PS_Coverage(PS_INPUT input) : SV_TARGET
+{
+    float4 col = g_FillColor;
+    col.a *= saturate(input.uv.y);
+    return col;
+}
 )";
 
 inline constexpr char grid[] = R"(

@@ -92,6 +92,14 @@ bool ShaderManager::initialize(ID3D11Device *device) {
     if (FAILED(hr))
         return false;
 
+    ComPtr<ID3DBlob> coveragePsBlob;
+    if (!compileShader(Shaders::quad, "PS_Coverage", "ps_5_0", coveragePsBlob.GetAddressOf()))
+        return false;
+    hr = device->CreatePixelShader(coveragePsBlob->GetBufferPointer(), coveragePsBlob->GetBufferSize(), nullptr,
+                                   m_coveragePS.GetAddressOf());
+    if (FAILED(hr))
+        return false;
+
     // 4. Compile Grid VS / PS
     ComPtr<ID3DBlob> gridVsBlob;
     if (!compileShader(Shaders::grid, "VS_Grid", "vs_5_0", gridVsBlob.GetAddressOf())) {
@@ -235,6 +243,7 @@ void ShaderManager::cleanup() {
     m_quadPS.Reset();
     m_originalImagePS.Reset();
     m_wirePS.Reset();
+    m_coveragePS.Reset();
     m_portPS.Reset();
     m_gridVS.Reset();
     m_gridPS.Reset();

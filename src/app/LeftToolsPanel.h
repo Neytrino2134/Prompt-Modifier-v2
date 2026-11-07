@@ -21,7 +21,8 @@ enum class CanvasTool {
     Selection,
     Reroute,
     DollyZoom,
-    Arrow
+    Arrow,
+    Text
 };
 
 class LeftToolsPanel : public ToolPanelSurface {

@@ -32,6 +32,8 @@ void CanvasWidget::setActiveTool(CanvasTool tool) {
         setCursor(Qt::CrossCursor);
     } else if (tool == CanvasTool::Selection || tool == CanvasTool::Arrow) {
         setCursor(Qt::CrossCursor);
+    } else if (tool == CanvasTool::Text) {
+        setCursor(Qt::IBeamCursor);
     } else if (tool == CanvasTool::Reroute) {
         setCursor(Qt::PointingHandCursor);
     } else if (tool == CanvasTool::DollyZoom) {

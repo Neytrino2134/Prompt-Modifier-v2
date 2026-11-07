@@ -353,16 +353,16 @@ void ConnectionRenderer::drawOrthogonalRibbon(
     ctx->Draw(static_cast<UINT>(vertices.size()), 0);
 }
 
-void ConnectionRenderer::bindRibbonPipeline() {
+void ConnectionRenderer::bindArrowPipeline() {
     ID3D11DeviceContext* ctx = m_device->getContext();
     UINT stride = sizeof(Vertex2D);
     UINT offset = 0;
     ID3D11Buffer* vb = m_curveVertexBuffer.Get();
     ctx->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
     ctx->IASetInputLayout(m_shaderManager->getInputLayout());
-    ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+    ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     ctx->VSSetShader(m_shaderManager->getQuadVS(), nullptr, 0);
-    ctx->PSSetShader(m_shaderManager->getWirePS(), nullptr, 0);
+    ctx->PSSetShader(m_shaderManager->getCoveragePS(), nullptr, 0);
     ID3D11Buffer* camCb = m_shaderManager->getCameraConstantBuffer();
     ID3D11Buffer* quadCb = m_shaderManager->getQuadConstantBuffer();
     ctx->VSSetConstantBuffers(0, 1, &camCb);
@@ -371,115 +371,213 @@ void ConnectionRenderer::bindRibbonPipeline() {
     ctx->PSSetShaderResources(0, 1, &whiteSrv);
 }
 
-void ConnectionRenderer::drawStrip(const std::vector<Vertex2D>& vertices, const DirectX::XMFLOAT4& color) {
-    if (vertices.size() < 3) return;
+void ConnectionRenderer::drawTriangles(const std::vector<Vertex2D>& triangles, const DirectX::XMFLOAT4& color) {
+    if (triangles.size() < 3) return;
     ID3D11DeviceContext* ctx = m_device->getContext();
-    const size_t count = std::min(vertices.size(), MAX_CURVE_VERTICES);
-    D3D11_MAPPED_SUBRESOURCE mapped;
-    if (FAILED(ctx->Map(m_curveVertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
-    memcpy(mapped.pData, vertices.data(), sizeof(Vertex2D) * count);
-    ctx->Unmap(m_curveVertexBuffer.Get(), 0);
     QuadBuffer qb = {};
     qb.borderColor = color;
     qb.fillColor = color;
     qb.quadSize = DirectX::XMFLOAT2(100.0f, 100.0f);
     m_shaderManager->updateQuadBuffer(ctx, qb);
-    ctx->Draw(static_cast<UINT>(count), 0);
+    const size_t chunk = MAX_CURVE_VERTICES / 3 * 3;
+    for (size_t start = 0; start + 3 <= triangles.size(); start += chunk) {
+        const size_t count = std::min(chunk, triangles.size() - start) / 3 * 3;
+        D3D11_MAPPED_SUBRESOURCE mapped;
+        if (FAILED(ctx->Map(m_curveVertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
+        memcpy(mapped.pData, triangles.data() + start, sizeof(Vertex2D) * count);
+        ctx->Unmap(m_curveVertexBuffer.Get(), 0);
+        ctx->Draw(static_cast<UINT>(count), 0);
+    }
 }
 
-// Polyline ribbon with mitred joints, so right-angle corners stay sharp, and a solid arrowhead at the end.
-void ConnectionRenderer::drawPolyline(const std::vector<Canvas::Point2D>& input, const DirectX::XMFLOAT4& color,
-                                      float thickness, float head) {
-    std::vector<Canvas::Point2D> pts;
-    for (const auto& p : input)
-        if (pts.empty() || std::hypot(p.x - pts.back().x, p.y - pts.back().y) > 1e-3f) pts.push_back(p);
-    if (pts.size() < 2) return;
-    // Keep at most what fits in the vertex buffer (two vertices per point).
-    while (pts.size() * 2 > MAX_CURVE_VERTICES) {
-        std::vector<Canvas::Point2D> half;
-        for (size_t i = 0; i < pts.size(); i += 2) half.push_back(pts[i]);
-        if (half.back().x != pts.back().x || half.back().y != pts.back().y) half.push_back(pts.back());
-        pts.swap(half);
-    }
+namespace {
 
-    Canvas::Point2D tip = pts.back(), dir{0, 0};
-    if (head > 0) {
-        const auto& prev = pts[pts.size() - 2];
-        const float len = std::hypot(tip.x - prev.x, tip.y - prev.y);
-        dir = {(tip.x - prev.x) / len, (tip.y - prev.y) / len};
-        // The line stops inside the head so it does not poke through the sharp tip.
-        const float cut = std::min(head * 0.7f, len * 0.9f);
-        pts.back() = {tip.x - dir.x * cut, tip.y - dir.y * cut};
-    }
+using P = Canvas::Point2D;
 
-    const float half = thickness * 0.5f;
-    auto normalOf = [](Canvas::Point2D a, Canvas::Point2D b) {
-        const float dx = b.x - a.x, dy = b.y - a.y, len = std::max(1e-4f, std::hypot(dx, dy));
-        return Canvas::Point2D{-dy / len, dx / len};
-    };
-    std::vector<Vertex2D> vertices;
+P normalized(P v) {
+    const float l = std::max(1e-6f, std::hypot(v.x, v.y));
+    return {v.x / l, v.y / l};
+}
+
+// Vertices carry coverage in uv.y: 1 on the solid core, 0 on the outer edge of the feather rim.
+void addTri(std::vector<Vertex2D>& m, P a, float ca, P b, float cb, P c, float cc) {
+    m.push_back({DirectX::XMFLOAT2(a.x, a.y), DirectX::XMFLOAT2(0, ca)});
+    m.push_back({DirectX::XMFLOAT2(b.x, b.y), DirectX::XMFLOAT2(0, cb)});
+    m.push_back({DirectX::XMFLOAT2(c.x, c.y), DirectX::XMFLOAT2(0, cc)});
+}
+void addQuad(std::vector<Vertex2D>& m, P a0, float c0, P a1, float c1, P b0, float d0, P b1, float d1) {
+    addTri(m, a0, c0, a1, c1, b1, d1);
+    addTri(m, a0, c0, b1, d1, b0, d0);
+}
+
+// Polyline stroke with mitred joints; each side gets a feather strip so edges are anti-aliased.
+void appendStroke(std::vector<Vertex2D>& m, const std::vector<P>& pts, float half, float feather) {
     const size_t n = pts.size();
+    if (n < 2) return;
+    auto normalOf = [](P a, P b) { const P d = normalized({b.x - a.x, b.y - a.y}); return P{-d.y, d.x}; };
+    std::vector<P> outerA, innerA, innerB, outerB;
     for (size_t i = 0; i < n; ++i) {
-        Canvas::Point2D normal;
+        P normal;
         float scale = 1.f;
-        if (i == 0) {
-            normal = normalOf(pts[0], pts[1]);
-        } else if (i == n - 1) {
-            normal = normalOf(pts[n - 2], pts[n - 1]);
-        } else {
-            const auto n1 = normalOf(pts[i - 1], pts[i]), n2 = normalOf(pts[i], pts[i + 1]);
-            Canvas::Point2D m{n1.x + n2.x, n1.y + n2.y};
-            const float ml = std::hypot(m.x, m.y);
-            if (ml < 1e-3f) {
-                normal = n1;
-            } else {
-                normal = {m.x / ml, m.y / ml};
+        if (i == 0) normal = normalOf(pts[0], pts[1]);
+        else if (i == n - 1) normal = normalOf(pts[n - 2], pts[n - 1]);
+        else {
+            const P n1 = normalOf(pts[i - 1], pts[i]), n2 = normalOf(pts[i], pts[i + 1]);
+            const P mid{n1.x + n2.x, n1.y + n2.y};
+            if (std::hypot(mid.x, mid.y) < 1e-3f) normal = n1;
+            else {
+                normal = normalized(mid);
                 scale = std::min(4.f, 1.f / std::max(0.25f, normal.x * n1.x + normal.y * n1.y));
             }
         }
-        const float u = float(i) / float(n - 1), o = half * scale;
-        const auto& p = pts[i];
-        vertices.push_back({DirectX::XMFLOAT2(p.x + normal.x * o, p.y + normal.y * o), DirectX::XMFLOAT2(u, 0.0f)});
-        vertices.push_back({DirectX::XMFLOAT2(p.x - normal.x * o, p.y - normal.y * o), DirectX::XMFLOAT2(u, 1.0f)});
+        const P& p = pts[i];
+        const float o = half * scale, fo = (half + feather) * scale;
+        outerA.push_back({p.x + normal.x * fo, p.y + normal.y * fo});
+        innerA.push_back({p.x + normal.x * o, p.y + normal.y * o});
+        innerB.push_back({p.x - normal.x * o, p.y - normal.y * o});
+        outerB.push_back({p.x - normal.x * fo, p.y - normal.y * fo});
     }
-    drawStrip(vertices, color);
+    for (size_t i = 0; i + 1 < n; ++i) {
+        const size_t j = i + 1;
+        addQuad(m, outerA[i], 0, outerA[j], 0, innerA[i], 1, innerA[j], 1);
+        addQuad(m, innerA[i], 1, innerA[j], 1, innerB[i], 1, innerB[j], 1);
+        addQuad(m, innerB[i], 1, innerB[j], 1, outerB[i], 0, outerB[j], 0);
+    }
+}
 
-    if (head > 0) {
-        const Canvas::Point2D base{tip.x - dir.x * head, tip.y - dir.y * head};
-        const float w = head * 0.42f;
-        // The arrowhead is a solid triangle: uv.y 0.5 keeps the ribbon shader's edge fade off.
-        drawStrip({{DirectX::XMFLOAT2(base.x - dir.y * w, base.y + dir.x * w), DirectX::XMFLOAT2(0, 0.5f)},
-                   {DirectX::XMFLOAT2(base.x + dir.y * w, base.y - dir.x * w), DirectX::XMFLOAT2(0, 0.5f)},
-                   {DirectX::XMFLOAT2(tip.x, tip.y), DirectX::XMFLOAT2(1, 0.5f)}},
-                  color);
+// Convex filled outline with a feathered rim.
+void appendFill(std::vector<Vertex2D>& m, const std::vector<P>& outline, float feather) {
+    const size_t n = outline.size();
+    if (n < 3) return;
+    P c{0, 0};
+    for (const auto& p : outline) { c.x += p.x / n; c.y += p.y / n; }
+    std::vector<P> edgeNormal(n);
+    for (size_t i = 0; i < n; ++i) {
+        const P& a = outline[i];
+        const P& b = outline[(i + 1) % n];
+        P nrm = normalized({-(b.y - a.y), b.x - a.x});
+        if (nrm.x * ((a.x + b.x) * 0.5f - c.x) + nrm.y * ((a.y + b.y) * 0.5f - c.y) < 0) nrm = {-nrm.x, -nrm.y};
+        edgeNormal[i] = nrm;
     }
+    std::vector<P> rim(n);
+    for (size_t i = 0; i < n; ++i) {
+        const P& n1 = edgeNormal[(i + n - 1) % n];
+        const P& n2 = edgeNormal[i];
+        const P v = normalized({n1.x + n2.x, n1.y + n2.y});
+        const float s = std::min(4.f, 1.f / std::max(0.25f, v.x * n2.x + v.y * n2.y)) * feather;
+        rim[i] = {outline[i].x + v.x * s, outline[i].y + v.y * s};
+    }
+    for (size_t i = 0; i < n; ++i) {
+        const size_t j = (i + 1) % n;
+        addTri(m, c, 1, outline[i], 1, outline[j], 1);
+        addQuad(m, outline[i], 1, outline[j], 1, rim[i], 0, rim[j], 0);
+    }
+}
+
+std::vector<P> circleOutline(P c, float r) {
+    std::vector<P> pts;
+    constexpr int n = 24;
+    for (int i = 0; i < n; ++i) {
+        const float t = 6.2831853f * float(i) / n;
+        pts.push_back({c.x + std::cos(t) * r, c.y + std::sin(t) * r});
+    }
+    return pts;
+}
+
+// Triangle whose three corners are rounded with short quadratic arcs.
+std::vector<P> roundedTriangle(const P (&v)[3], float radius) {
+    std::vector<P> pts;
+    for (int i = 0; i < 3; ++i) {
+        const P& prev = v[(i + 2) % 3];
+        const P& cur = v[i];
+        const P& next = v[(i + 1) % 3];
+        const float d0 = std::min(radius, Canvas::ArrowGeometry::dist(prev, cur) * 0.45f);
+        const float d1 = std::min(radius, Canvas::ArrowGeometry::dist(cur, next) * 0.45f);
+        const P u0 = normalized({prev.x - cur.x, prev.y - cur.y}), u1 = normalized({next.x - cur.x, next.y - cur.y});
+        const P a{cur.x + u0.x * d0, cur.y + u0.y * d0}, b{cur.x + u1.x * d1, cur.y + u1.y * d1};
+        constexpr int steps = 5;
+        for (int k = 0; k <= steps; ++k) {
+            const float t = float(k) / steps, s = 1 - t;
+            pts.push_back({s * s * a.x + 2 * s * t * cur.x + t * t * b.x, s * s * a.y + 2 * s * t * cur.y + t * t * b.y});
+        }
+    }
+    return pts;
+}
+
+// Point at the given path length back from the end; trims the path to it when `trim` is set.
+P walkBack(std::vector<P>& pts, float length, bool trim) {
+    float left = length;
+    for (size_t i = pts.size() - 1; i > 0; --i) {
+        const float seg = Canvas::ArrowGeometry::dist(pts[i - 1], pts[i]);
+        if (seg >= left || i == 1) {
+            const float t = seg > 0 ? std::min(1.f, left / seg) : 0.f;
+            const P p{pts[i].x + (pts[i - 1].x - pts[i].x) * t, pts[i].y + (pts[i - 1].y - pts[i].y) * t};
+            if (trim) { pts.resize(i + 1); pts.back() = p; }
+            return p;
+        }
+        left -= seg;
+    }
+    return pts.front();
+}
+
+} // namespace
+
+// Arrow: a stroke, a round dot at the start and a rounded-triangle head at the tip, all anti-aliased.
+void ConnectionRenderer::drawArrowShape(std::vector<Canvas::Point2D> input, const DirectX::XMFLOAT4& color,
+                                        float thickness, float head, float dot, float feather) {
+    std::vector<P> pts;
+    for (const auto& p : input)
+        if (pts.empty() || Canvas::ArrowGeometry::dist(p, pts.back()) > 1e-3f) pts.push_back(p);
+    if (pts.size() < 2) return;
+    const P start = pts.front(), tip = pts.back();
+    std::vector<Vertex2D> mesh;
+    if (head > 0) {
+        // The head follows the direction of the last `head` of the path, so curves and arcs aim correctly.
+        auto probe = pts;
+        const P back = walkBack(probe, head, false);
+        const P dir = normalized({tip.x - back.x, tip.y - back.y});
+        const P base{tip.x - dir.x * head, tip.y - dir.y * head};
+        const float w = head * 0.5f;
+        const P corners[3] = {tip, {base.x - dir.y * w, base.y + dir.x * w}, {base.x + dir.y * w, base.y - dir.x * w}};
+        appendFill(mesh, roundedTriangle(corners, head * 0.22f), feather);
+        // The line stops inside the head so it never shows past the rounded tip.
+        walkBack(pts, head * 0.6f, true);
+    }
+    const float half = std::max(0.f, (thickness - feather) * 0.5f);
+    appendStroke(mesh, pts, half, feather);
+    if (dot > 0) appendFill(mesh, circleOutline(start, dot), feather);
+    drawTriangles(mesh, color);
 }
 
 void ConnectionRenderer::renderArrows(const Canvas::CanvasScene& scene, const Canvas::CanvasCamera& camera,
                                       const std::vector<Canvas::Point2D>& preview,
                                       const std::vector<Canvas::Point2D>& scissors) {
     if (!m_initialized || (scene.getAllArrows().empty() && preview.empty() && scissors.empty())) return;
-    bindRibbonPipeline();
-    // Thin line that keeps its screen width when zoomed out.
-    const float px = 1.f / std::clamp(camera.getZoom(), .05f, 1.f);
+    bindArrowPipeline();
+    const float zoom = camera.getZoom();
+    // Thin line that keeps its screen width when zoomed out; the feather is always one screen pixel.
+    const float px = 1.f / std::clamp(zoom, .05f, 1.f);
+    const float feather = 1.f / std::max(zoom, .05f);
+    const float thickness = 2.5f * px, head = 13.f * px, dot = 3.5f * px;
     for (const auto& [id, arrow] : scene.getAllArrows()) {
         const auto pts = scene.arrowPath(*arrow);
         if (pts.size() < 2) continue;
-        auto color = arrow->color;
-        float thickness = 2.5f * px;
         if (arrow->cutTarget) {
-            color = DirectX::XMFLOAT4(0.98f, 0.75f, 0.14f, 1.0f); // amber: the scissors will cut it
-            thickness = 3.5f * px;
-        } else if (arrow->selected) {
-            color = DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
-            thickness = 3.5f * px;
+            drawArrowShape(pts, DirectX::XMFLOAT4(0.98f, 0.75f, 0.14f, 1.0f), thickness + px, head, dot, feather);
+            continue;
         }
-        drawPolyline(pts, color, thickness, 14.f * px);
+        if (arrow->selected) {
+            // Soft halo in the arrow's own colour marks the selection.
+            auto halo = arrow->color;
+            halo.w *= 0.3f;
+            drawArrowShape(pts, halo, thickness + 6.f * px, head + 6.f * px, dot + 3.f * px, feather);
+        }
+        drawArrowShape(pts, arrow->color, thickness, head, dot, feather);
     }
     if (preview.size() >= 2)
-        drawPolyline(preview, DirectX::XMFLOAT4(0.937f, 0.267f, 0.267f, 0.75f), 2.5f * px, 14.f * px);
+        drawArrowShape(preview, DirectX::XMFLOAT4(0.133f, 0.827f, 0.933f, 0.85f), thickness, head, dot, feather);
     if (scissors.size() >= 2)
-        drawPolyline(scissors, DirectX::XMFLOAT4(0.98f, 0.75f, 0.14f, 0.9f), 2.f * px, 0.f);
+        drawArrowShape(scissors, DirectX::XMFLOAT4(0.98f, 0.75f, 0.14f, 0.9f), 2.f * px, 0.f, 0.f, feather);
 }
 
 } // namespace Rendering

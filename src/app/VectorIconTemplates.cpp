@@ -180,10 +180,11 @@ QString VectorIcons::getSvgTemplate(IconType type) {
         </svg>)";
 
     case IconType::MindArrow:
-        // Diagonal arrow with a sharp head
+        // Diagonal arrow: round dot at the start, rounded triangular head
         return R"(<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <line x1="5" y1="19" x2="17" y2="7" stroke="COLOR" stroke-width="1.8" stroke-linecap="round"/>
-            <path d="M19.5 4.5 L18.6 12 L12 5.4 Z" fill="COLOR"/>
+            <circle cx="5.5" cy="18.5" r="2.2" fill="COLOR"/>
+            <line x1="5.5" y1="18.5" x2="16" y2="8" stroke="COLOR" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M19.5 4.5 L18.6 12 L12 5.4 Z" fill="COLOR" stroke="COLOR" stroke-width="1.6" stroke-linejoin="round"/>
         </svg>)";
 
     case IconType::Copy:

@@ -62,9 +62,11 @@ private:
         float thickness = 3.5f
     );
 
-    void bindRibbonPipeline();
-    void drawStrip(const std::vector<Vertex2D>& vertices, const DirectX::XMFLOAT4& color);
-    void drawPolyline(const std::vector<Canvas::Point2D>& pts, const DirectX::XMFLOAT4& color, float thickness, float head);
+    // Arrows are triangle lists drawn with the coverage shader: a solid core plus a feathered rim.
+    void bindArrowPipeline();
+    void drawTriangles(const std::vector<Vertex2D>& triangles, const DirectX::XMFLOAT4& color);
+    void drawArrowShape(std::vector<Canvas::Point2D> pts, const DirectX::XMFLOAT4& color, float thickness,
+                        float head, float dot, float feather);
 
     D3D11Device* m_device{nullptr};
     ShaderManager* m_shaderManager{nullptr};

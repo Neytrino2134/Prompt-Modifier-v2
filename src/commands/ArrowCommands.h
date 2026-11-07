@@ -48,4 +48,42 @@ private:
     Canvas::ArrowStyle m_style;
 };
 
+class SetArrowColorCommand : public ICommand {
+public:
+    SetArrowColorCommand(std::vector<std::shared_ptr<Canvas::CanvasArrow>> arrows, DirectX::XMFLOAT4 color)
+        : m_arrows(std::move(arrows)), m_color(color) {
+        for (const auto& a : m_arrows) m_old.push_back(a->color);
+    }
+    void execute() override {
+        for (const auto& a : m_arrows) a->color = m_color;
+    }
+    void undo() override {
+        for (size_t i = 0; i < m_arrows.size(); ++i) m_arrows[i]->color = m_old[i];
+    }
+    std::string getName() const override { return "Arrow Color"; }
+
+private:
+    std::vector<std::shared_ptr<Canvas::CanvasArrow>> m_arrows;
+    std::vector<DirectX::XMFLOAT4> m_old;
+    DirectX::XMFLOAT4 m_color;
+};
+
+// Swaps the start and the tip; doing it twice restores the arrow, so undo is the same operation.
+class ReverseArrowsCommand : public ICommand {
+public:
+    explicit ReverseArrowsCommand(std::vector<std::shared_ptr<Canvas::CanvasArrow>> arrows)
+        : m_arrows(std::move(arrows)) {}
+    void execute() override {
+        for (const auto& a : m_arrows) {
+            std::swap(a->fromId, a->toId);
+            std::swap(a->fromPoint, a->toPoint);
+        }
+    }
+    void undo() override { execute(); }
+    std::string getName() const override { return "Reverse Arrows"; }
+
+private:
+    std::vector<std::shared_ptr<Canvas::CanvasArrow>> m_arrows;
+};
+
 } // namespace Commands

@@ -71,6 +71,8 @@ void MainWindow::setupCanvasToolPanels() { // 1. Left Tools Panel (Floating on l
             toolName = "Reroute";
         else if (tool == UI::CanvasTool::Arrow)
             toolName = "Arrow";
+        else if (tool == UI::CanvasTool::Text)
+            toolName = "Text";
         setStatusMessage(QString("Tool: %1").arg(toolName));
         updateStatusInfo();
     });
@@ -91,6 +93,8 @@ void MainWindow::setupCanvasToolPanels() { // 1. Left Tools Panel (Floating on l
             toolName = "Dolly Zoom";
         else if (tool == UI::CanvasTool::Arrow)
             toolName = "Arrow";
+        else if (tool == UI::CanvasTool::Text)
+            toolName = "Text";
         setStatusMessage(QString("Tool: %1").arg(toolName));
         updateStatusInfo();
     });

@@ -22,7 +22,7 @@ struct CanvasArrow {
     uint64_t fromId{0}, toId{0}; // 0 = free end at fromPoint / toPoint
     Point2D fromPoint, toPoint;
     ArrowStyle style{ArrowStyle::Straight};
-    DirectX::XMFLOAT4 color{0.937f, 0.267f, 0.267f, 1.0f}; // #ef4444
+    DirectX::XMFLOAT4 color{0.133f, 0.827f, 0.933f, 1.0f}; // cyan #22d3ee
     bool selected{false};
     bool cutTarget{false}; // crossed by the scissors stroke
 };
@@ -151,6 +151,31 @@ inline std::vector<Point2D> path(const Ends& e, ArrowStyle style) {
             pts.push_back(p);
         }
         if (pts.size() < 2) pts = {e.p0, e.p3};
+        // Round every turn: each corner becomes a short arc tangent to both legs.
+        if (pts.size() > 2) {
+            std::vector<Point2D> rounded{pts.front()};
+            for (size_t i = 1; i + 1 < pts.size(); ++i) {
+                const auto &p0 = pts[i - 1], &c = pts[i], &p1 = pts[i + 1];
+                const float r = std::min({14.f, dist(p0, c) * 0.5f, dist(c, p1) * 0.5f});
+                if (r < 0.5f) { rounded.push_back(c); continue; }
+                const float l0 = dist(p0, c), l1 = dist(c, p1);
+                const Point2D in{c.x + (p0.x - c.x) / l0 * r, c.y + (p0.y - c.y) / l0 * r};
+                const Point2D out{c.x + (p1.x - c.x) / l1 * r, c.y + (p1.y - c.y) / l1 * r};
+                // Circular quarter arc: centre is the corner of the in-c-out square opposite to c.
+                const Point2D o{in.x + out.x - c.x, in.y + out.y - c.y};
+                constexpr int n = 8;
+                const float a0 = std::atan2(in.y - o.y, in.x - o.x);
+                float sweep = std::atan2(out.y - o.y, out.x - o.x) - a0;
+                if (sweep > 3.14159265f) sweep -= 6.2831853f;
+                if (sweep < -3.14159265f) sweep += 6.2831853f;
+                for (int k = 0; k <= n; ++k) {
+                    const float t = a0 + sweep * float(k) / n;
+                    rounded.push_back({o.x + std::cos(t) * r, o.y + std::sin(t) * r});
+                }
+            }
+            rounded.push_back(pts.back());
+            pts.swap(rounded);
+        }
     }
     return pts;
 }

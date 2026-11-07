@@ -97,6 +97,24 @@ bool CanvasWidget::beginToolGesture(QMouseEvent *event, const Canvas::Point2D &w
     if (m_currentTool == CanvasTool::Arrow)
         return beginArrowGesture(event, worldPos);
 
+    // Text Tool: a click on empty canvas places a text frame and opens it for typing; a click on an
+    // existing text frame edits it. Other objects keep their normal interaction.
+    if (m_currentTool == CanvasTool::Text) {
+        const auto hit = m_scene.hitTest(worldPos.x, worldPos.y);
+        auto frame = std::dynamic_pointer_cast<Canvas::ImageEntity>(hit);
+        if (hit && !(frame && frame->isTextFrame()))
+            return false;
+        if (!frame)
+            frame = createTextFrame(QString(), Canvas::Rect{worldPos.x, worldPos.y - 20.f, 280.f, 140.f});
+        // The editor opens after this press is handled, so the release does not take its focus.
+        const std::weak_ptr<Canvas::ImageEntity> weak = frame;
+        QTimer::singleShot(0, this, [this, weak] {
+            if (const auto target = weak.lock())
+                editTextFrame(target);
+        });
+        return true;
+    }
+
     // Selection Tool: Always box marquee select
     if (m_currentTool == CanvasTool::Selection) {
         if (!m_scene.hitTest(worldPos.x, worldPos.y) && selectArrowAt(event, worldPos))

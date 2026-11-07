@@ -74,6 +74,7 @@ public:
     ID3D11PixelShader* getQuadPS() const { return m_quadPS.Get(); }
     ID3D11PixelShader* getPortPS() const { return m_portPS.Get(); }
     ID3D11PixelShader* getWirePS() const { return m_wirePS.Get(); }
+    ID3D11PixelShader* getCoveragePS() const { return m_coveragePS.Get(); }
     ID3D11InputLayout* getInputLayout() const { return m_inputLayout.Get(); }
 
     ID3D11VertexShader* getGridVS() const { return m_gridVS.Get(); }
@@ -102,6 +103,7 @@ private:
     ComPtr<ID3D11PixelShader> m_quadPS;
     ComPtr<ID3D11PixelShader> m_originalImagePS;
     ComPtr<ID3D11PixelShader> m_wirePS;
+    ComPtr<ID3D11PixelShader> m_coveragePS;
     ComPtr<ID3D11PixelShader> m_portPS;
     ComPtr<ID3D11InputLayout> m_inputLayout;
 

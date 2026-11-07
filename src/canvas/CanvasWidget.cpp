@@ -312,6 +312,7 @@ void CanvasWidget::onRenderTick() {
         addMovingToolPanels(movingPanels);
         addGroupVisuals(hosted);
         addImageBarVisuals(hosted);
+        addArrowBarVisuals(hosted);
         const auto glass = glassOverlaysForFrame(&hosted);
         const auto* glassPtr = glass.empty() ? nullptr : &glass;
         m_imageRenderer->render(m_scene, m_camera, w, h, marqueePtr, wireStartPtr, wireEndPtr, wireColPtr,

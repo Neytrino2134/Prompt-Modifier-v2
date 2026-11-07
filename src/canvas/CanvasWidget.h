@@ -301,6 +301,17 @@ class CanvasWidget : public QWidget {
     bool showArrowMenu(const QPoint &globalPos, const Canvas::Point2D &worldPos);
     bool deleteSelectedArrows();
     void refreshArrowOverlay();
+    // GPU-drawn panel above the selected arrows; right to left: close, reverse, colour swatches.
+    struct ArrowBar {
+        Canvas::Rect pill;
+        std::vector<Canvas::Rect> buttons; // 0 close, 1 reverse, 2.. swatches
+    };
+    std::optional<ArrowBar> arrowBar() const;
+    int arrowBarHit(QPointF pos) const; // -1 none, button index, or buttons.size() for the background
+    bool arrowBarPointerHover(QMouseEvent *event);
+    bool arrowBarPress(QMouseEvent *event);
+    void addArrowBarVisuals(Rendering::HostedNodeFrame &frame);
+    int m_arrowBarHover{-1};
     bool handleSelectionKeys(QKeyEvent *event, int key);
     bool handleCreationKeys(QKeyEvent *event, int key, const Canvas::Point2D &cursorWorld);
     bool handleControlKeys(QKeyEvent *event, int key, const Canvas::Point2D &cursorWorld);

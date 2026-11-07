@@ -135,6 +135,10 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
         }
     }
     setProperty("inputScrollNode", QVariant());
+    if (event->buttons() == Qt::NoButton && arrowBarPointerHover(event)) {
+        requestFrame();
+        return;
+    }
     if (updateArrowGesture(event, worldPos))
         return;
     if (updateMediaDragGesture(event, worldPos)) {

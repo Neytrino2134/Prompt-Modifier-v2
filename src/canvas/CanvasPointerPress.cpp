@@ -19,7 +19,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
         m_clickCandidateNodeId=0;
         resetGroupGesture();
     }
-    if (selectionPanelPress(event) || imageBarPress(event))
+    if (selectionPanelPress(event) || arrowBarPress(event) || imageBarPress(event))
         return;
     update();
     StyledTooltip::hideTooltip();
