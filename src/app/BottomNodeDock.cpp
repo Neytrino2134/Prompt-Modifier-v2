@@ -252,12 +252,18 @@ void BottomNodeDock::setPaletteExpanded(bool show) {
     dock->beginMotion();
     pill->beginMotion();
     const QPoint dockHome(dock->placedPos().x(), m_slideGeo.dockY);
-    const QRect dockIn(dockHome, dock->size()), dockOut(dockHome + QPoint(0, ToolPanelSurface::kMotionShift), dock->size());
+    // Palette and pill travel the same distance with the same easing, so they move as one body
+    // and never overlap. The palette fades only when it would stay partly visible at the edge.
+    const int travel = m_slideGeo.closedPillY - m_slideGeo.openPillY;
+    const int parentH = dock->parentWidget() ? dock->parentWidget()->height() : 0;
+    const bool leavesView = dockHome.y() + travel >= parentH;
+    const double outOpacity = leavesView ? 1.0 : 0.0;
+    const QRect dockIn(dockHome, dock->size()), dockOut(dockHome + QPoint(0, travel), dock->size());
     const QPoint pillAt(pill->placedPos().x(), show ? m_slideGeo.openPillY : m_slideGeo.closedPillY);
-    if (appearing) dock->setMotionStart(dockOut, 0.0);
+    if (appearing) dock->setMotionStart(dockOut, outOpacity);
     dock->place(dockHome);
     pill->place(pillAt);
-    dock->runMotion(show ? dockIn : dockOut, show ? 1.0 : 0.0, [this, dock, show] {
+    dock->runMotion(show ? dockIn : dockOut, show ? 1.0 : outOpacity, [this, dock, show] {
         if (!show) m_mainDockWidget->setVisible(false); // still parked: hiding exposes nothing
         dock->endMotion();
     });
