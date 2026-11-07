@@ -520,28 +520,49 @@ P walkBack(std::vector<P>& pts, float length, bool trim) {
     return pts.front();
 }
 
+std::vector<P> dedupe(const std::vector<P>& input) {
+    std::vector<P> pts;
+    for (const auto& p : input)
+        if (pts.empty() || Canvas::ArrowGeometry::dist(p, pts.back()) > 1e-3f) pts.push_back(p);
+    return pts;
+}
+
+// Outline of the rounded arrowhead; it follows the direction of the last `head` of the path, so curves
+// and arcs aim correctly.
+std::vector<P> headOutline(const std::vector<P>& pts, float head) {
+    const P tip = pts.back();
+    auto probe = pts;
+    const P back = walkBack(probe, head, false);
+    const P dir = normalized({tip.x - back.x, tip.y - back.y});
+    const P base{tip.x - dir.x * head, tip.y - dir.y * head};
+    const float w = head * 0.5f;
+    const P corners[3] = {tip, {base.x - dir.y * w, base.y + dir.x * w}, {base.x + dir.y * w, base.y - dir.x * w}};
+    return roundedTriangle(corners, head * 0.22f);
+}
+
+// Closed outline as a ring stroke (the first point is repeated so the seam is joined).
+void appendRing(std::vector<Vertex2D>& m, std::vector<P> outline, float half, float feather) {
+    if (outline.size() < 3) return;
+    outline.push_back(outline[0]);
+    outline.push_back(outline[1]);
+    appendStroke(m, outline, half, feather);
+}
+
 } // namespace
 
 // Arrow: a stroke, a round dot at the start and a rounded-triangle head at the tip, all anti-aliased.
 void ConnectionRenderer::drawArrowShape(std::vector<Canvas::Point2D> input, const DirectX::XMFLOAT4& color,
-                                        float thickness, float head, float dot, float feather) {
-    std::vector<P> pts;
-    for (const auto& p : input)
-        if (pts.empty() || Canvas::ArrowGeometry::dist(p, pts.back()) > 1e-3f) pts.push_back(p);
+                                        float thickness, float head, float dot, float feather, float trimEnd) {
+    auto pts = dedupe(input);
     if (pts.size() < 2) return;
-    const P start = pts.front(), tip = pts.back();
+    const P start = pts.front();
     std::vector<Vertex2D> mesh;
     if (head > 0) {
-        // The head follows the direction of the last `head` of the path, so curves and arcs aim correctly.
-        auto probe = pts;
-        const P back = walkBack(probe, head, false);
-        const P dir = normalized({tip.x - back.x, tip.y - back.y});
-        const P base{tip.x - dir.x * head, tip.y - dir.y * head};
-        const float w = head * 0.5f;
-        const P corners[3] = {tip, {base.x - dir.y * w, base.y + dir.x * w}, {base.x + dir.y * w, base.y - dir.x * w}};
-        appendFill(mesh, roundedTriangle(corners, head * 0.22f), feather);
+        appendFill(mesh, headOutline(pts, head), feather);
         // The line stops inside the head so it never shows past the rounded tip.
         walkBack(pts, head * 0.6f, true);
+    } else if (trimEnd > 0) {
+        walkBack(pts, trimEnd, true);
     }
     const float half = std::max(0.f, (thickness - feather) * 0.5f);
     appendStroke(mesh, pts, half, feather);
@@ -569,22 +590,12 @@ void ConnectionRenderer::renderArrows(const Canvas::CanvasScene& scene, const Ca
             continue;
         }
         if (arrow->selected) {
-            // Soft halo in the arrow's own colour marks the selection.
+            // Soft translucent halo along the line marks the selection; it stops at the head base.
             auto halo = arrow->color;
             halo.w *= 0.3f;
-            drawArrowShape(pts, halo, thickness + 6.f * px, head + 6.f * px, dot + 3.f * px, feather);
+            drawArrowShape(pts, halo, thickness + 6.f * px, 0.f, 0.f, feather, head);
         }
         drawArrowShape(pts, arrow->color, thickness, head, dot, feather);
-        if (arrow->selected) {
-            // Grab handles at both ends: drag them with the Edit tool to re-attach the arrow.
-            std::vector<Vertex2D> ring, core;
-            for (const auto& p : {pts.front(), pts.back()}) {
-                appendFill(ring, circleOutline(p, 5.5f * px), feather);
-                appendFill(core, circleOutline(p, 3.5f * px), feather);
-            }
-            drawTriangles(ring, DirectX::XMFLOAT4(1.f, 1.f, 1.f, 1.f));
-            drawTriangles(core, arrow->color);
-        }
     }
     if (preview.size() >= 2)
         drawArrowShape(preview, DirectX::XMFLOAT4(0.133f, 0.827f, 0.933f, 0.85f), thickness, head, dot, feather);
@@ -592,6 +603,33 @@ void ConnectionRenderer::renderArrows(const Canvas::CanvasScene& scene, const Ca
         drawArrowShape(scissors, DirectX::XMFLOAT4(0.98f, 0.75f, 0.14f, 0.9f), 2.f * px, 0.f, 0.f, feather);
     if (frameDraft.size() >= 2)
         drawArrowShape(frameDraft, DirectX::XMFLOAT4(0.133f, 0.827f, 0.933f, 0.9f), 1.5f * px, 0.f, 0.f, feather);
+}
+
+bool ConnectionRenderer::renderArrowHandles(const Canvas::CanvasScene& scene, const Canvas::CanvasCamera& camera) {
+    if (!m_initialized) return false;
+    const float zoom = camera.getZoom();
+    const float px = 1.f / std::clamp(zoom, .05f, 1.f);
+    const float feather = 1.f / std::max(zoom, .05f);
+    const float head = 13.f * px, dot = 3.5f * px;
+    bool bound = false;
+    for (const auto& [id, arrow] : scene.getAllArrows()) {
+        if (!arrow->selected || arrow->cutTarget) continue;
+        const auto pts = dedupe(scene.arrowPath(*arrow));
+        if (pts.size() < 2) continue;
+        if (!bound) { bindArrowPipeline(); bound = true; }
+        // The start dot and the head are repeated above the entities, each with a white outline:
+        // these are the handles the Edit tool drags.
+        std::vector<Vertex2D> fill, outline;
+        const auto headShape = headOutline(pts, head);
+        appendFill(fill, headShape, feather);
+        appendFill(fill, circleOutline(pts.front(), dot + 1.f * px), feather);
+        appendRing(outline, headShape, std::max(0.f, (2.f * px - feather) * .5f) + 1.f * px, feather);
+        appendRing(outline, circleOutline(pts.front(), dot + 1.f * px), std::max(0.f, (2.f * px - feather) * .5f),
+                   feather);
+        drawTriangles(outline, DirectX::XMFLOAT4(1.f, 1.f, 1.f, 1.f));
+        drawTriangles(fill, arrow->color);
+    }
+    return bound;
 }
 
 } // namespace Rendering

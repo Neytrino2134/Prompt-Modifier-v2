@@ -108,6 +108,9 @@ void ImageRenderer::render(const Canvas::CanvasScene &scene, const Canvas::Canva
         for (const auto &node : hosted->ghostNodes)
             renderNodePorts(node, hoveredNodeId, hoveredPortId);
     }
+    // Grab handles of selected arrows sit above nodes, text frames and images, so attached ends stay reachable.
+    if (m_connectionRenderer && m_connectionRenderer->renderArrowHandles(scene, camera))
+        beginQuadPass();
 
     // 5. Render marquee selection if active
     if (marqueeBox) {

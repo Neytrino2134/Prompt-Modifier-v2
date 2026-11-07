@@ -21,7 +21,7 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
         showContextMenu(property("rightDragPos").toPoint(), {float(world.x()), float(world.y())});
         return;
     }
-    if (event->button() == Qt::LeftButton && (m_isDrawingArrow || m_isArrowCutting || m_arrowEndDrag || m_isDrawingTextFrame)) {
+    if (event->button() == Qt::LeftButton && (m_isDrawingArrow || m_isArrowCutting || m_arrowEndDrag || m_arrowLineDrag || m_isDrawingTextFrame)) {
         const auto world = m_camera.screenToWorld(float(event->pos().x()), float(event->pos().y()),
                                                   float(width()), float(height()));
         finishArrowGesture(event, world);

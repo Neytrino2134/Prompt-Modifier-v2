@@ -311,6 +311,16 @@ class CanvasWidget : public QWidget {
         Canvas::CanvasArrow before;
     };
     std::optional<ArrowEndDrag> m_arrowEndDrag;
+    // Edit tool: drag an arrow by its line; free ends move with it, attached objects are carried along.
+    bool beginArrowLineDrag(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    struct ArrowLineDrag {
+        std::shared_ptr<Canvas::CanvasArrow> arrow;
+        Canvas::Point2D grab;
+        Canvas::CanvasArrow before;
+        std::vector<std::pair<Canvas::EntityId, Canvas::Point2D>> objects; // attached objects and their start positions
+        Canvas::Point2D delta;
+    };
+    std::optional<ArrowLineDrag> m_arrowLineDrag;
     // GPU-drawn panel above the selected arrows; right to left: close, reverse, colour swatches.
     struct ArrowBar {
         Canvas::Rect pill;

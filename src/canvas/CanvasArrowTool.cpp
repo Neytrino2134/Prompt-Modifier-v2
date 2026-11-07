@@ -98,6 +98,20 @@ void CanvasWidget::cancelArrowGestures() {
         m_arrowEndDrag.reset();
         update();
     }
+    if (m_arrowLineDrag) { // put the arrow and the carried objects back
+        const auto drag = *m_arrowLineDrag;
+        m_arrowLineDrag.reset();
+        drag.arrow->fromPoint = drag.before.fromPoint;
+        drag.arrow->toPoint = drag.before.toPoint;
+        for (const auto &[id, start] : drag.objects)
+            if (const auto entity = m_scene.getEntity(id)) {
+                auto b = entity->getBounds();
+                b.x = start.x;
+                b.y = start.y;
+                m_scene.updateEntityBounds(id, b);
+            }
+        update();
+    }
 }
 
 bool CanvasWidget::selectArrowAt(QMouseEvent *event, const Canvas::Point2D &worldPos) {
@@ -180,7 +194,47 @@ bool CanvasWidget::beginArrowEndDrag(QMouseEvent *event, const Canvas::Point2D &
     return true;
 }
 
+bool CanvasWidget::beginArrowLineDrag(QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    if (m_scene.hitTest(worldPos.x, worldPos.y)) // arrows lie under the objects
+        return false;
+    const auto arrow = m_scene.hitTestArrow(worldPos.x, worldPos.y, 8.f / std::clamp(m_camera.getZoom(), .05f, 4.f));
+    if (!arrow)
+        return false;
+    if (event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier))
+        return selectArrowAt(event, worldPos); // modifiers only toggle the selection
+    if (!arrow->selected)
+        m_scene.selectArrow(arrow->id, true);
+    ArrowLineDrag drag{arrow, worldPos, *arrow, {}, {0, 0}};
+    for (const auto id : {arrow->fromId, arrow->toId})
+        if (id)
+            if (const auto entity = m_scene.getEntity(id))
+                drag.objects.push_back({id, {entity->getBounds().x, entity->getBounds().y}});
+    m_arrowLineDrag = std::move(drag);
+    setCursor(Qt::SizeAllCursor);
+    m_lastMousePos = event->pos();
+    update();
+    return true;
+}
+
 bool CanvasWidget::updateArrowGesture(QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    if (m_arrowLineDrag) {
+        auto &drag = *m_arrowLineDrag;
+        drag.delta = {worldPos.x - drag.grab.x, worldPos.y - drag.grab.y};
+        auto &arrow = *drag.arrow;
+        arrow.fromPoint = {drag.before.fromPoint.x + drag.delta.x, drag.before.fromPoint.y + drag.delta.y};
+        arrow.toPoint = {drag.before.toPoint.x + drag.delta.x, drag.before.toPoint.y + drag.delta.y};
+        for (const auto &[id, start] : drag.objects)
+            if (const auto entity = m_scene.getEntity(id)) {
+                auto b = entity->getBounds();
+                b.x = start.x + drag.delta.x;
+                b.y = start.y + drag.delta.y;
+                m_scene.updateEntityBounds(id, b);
+            }
+        m_lastMousePos = event->pos();
+        requestFrame();
+        update();
+        return true;
+    }
     if (m_isDrawingTextFrame) {
         m_textFrameEnd = worldPos;
         refreshArrowOverlay();
@@ -237,6 +291,27 @@ bool CanvasWidget::updateArrowGesture(QMouseEvent *event, const Canvas::Point2D 
 }
 
 bool CanvasWidget::finishArrowGesture(QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    if (m_arrowLineDrag) {
+        updateArrowGesture(event, worldPos);
+        const auto drag = *m_arrowLineDrag;
+        m_arrowLineDrag.reset();
+        if (std::hypot(drag.delta.x, drag.delta.y) * std::clamp(m_camera.getZoom(), .05f, 4.f) >= 1.f) {
+            // One undo step: the carried objects and the arrow's free ends (re-applying is harmless).
+            auto batch = std::make_unique<Commands::CompositeCommand>("Move Arrow");
+            std::vector<Commands::EntityMoveDelta> moves;
+            for (const auto &[id, start] : drag.objects)
+                moves.push_back({id, start, {start.x + drag.delta.x, start.y + drag.delta.y}});
+            if (!moves.empty())
+                batch->add(std::make_unique<Commands::MoveEntitiesCommand>(&m_scene, std::move(moves)));
+            const Canvas::CanvasArrow after = *drag.arrow;
+            batch->add(std::make_unique<Commands::SetArrowEndsCommand>(drag.arrow, drag.before, after));
+            m_commandHistory.executeCommand(std::move(batch));
+            emit statusMessageChanged(drag.objects.empty() ? "Arrow moved" : "Arrow moved with its objects");
+        }
+        setCursor(Qt::ArrowCursor);
+        update();
+        return true;
+    }
     if (m_isDrawingTextFrame) {
         m_isDrawingTextFrame = false;
         refreshArrowOverlay();
@@ -397,7 +472,8 @@ bool CanvasWidget::showArrowMenu(const QPoint &globalPos, const Canvas::Point2D 
 }
 
 std::optional<CanvasWidget::ArrowBar> CanvasWidget::arrowBar() const {
-    if (m_isDrawingArrow || m_isArrowCutting || m_arrowEndDrag || m_isDraggingEntities || m_isMarqueeSelecting)
+    if (m_isDrawingArrow || m_isArrowCutting || m_arrowEndDrag || m_arrowLineDrag || m_isDraggingEntities ||
+        m_isMarqueeSelecting)
         return std::nullopt;
     const float w = float(width()), h = float(height());
     float left = 1e9f, top = 1e9f, right = -1e9f, bottom = -1e9f;

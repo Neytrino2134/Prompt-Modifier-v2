@@ -42,6 +42,9 @@ public:
     void renderArrows(const Canvas::CanvasScene& scene, const Canvas::CanvasCamera& camera,
                       const std::vector<Canvas::Point2D>& preview, const std::vector<Canvas::Point2D>& scissors,
                       const std::vector<Canvas::Point2D>& frameDraft = {});
+    // Handles of the selected arrows (ring around the start dot, outline of the head), drawn above the
+    // entities; returns whether anything was drawn (the pipeline was changed).
+    bool renderArrowHandles(const Canvas::CanvasScene& scene, const Canvas::CanvasCamera& camera);
 
     void setStyle(int style) { m_style=style; m_orthogonal=style==1; }
     void setOrthogonal(bool orthogonal) { setStyle(orthogonal?1:0); }
@@ -66,8 +69,9 @@ private:
     // Arrows are triangle lists drawn with the coverage shader: a solid core plus a feathered rim.
     void bindArrowPipeline();
     void drawTriangles(const std::vector<Vertex2D>& triangles, const DirectX::XMFLOAT4& color);
+    // trimEnd > 0 (with head 0) stops the line that far before the tip: the selection halo skips the head.
     void drawArrowShape(std::vector<Canvas::Point2D> pts, const DirectX::XMFLOAT4& color, float thickness,
-                        float head, float dot, float feather);
+                        float head, float dot, float feather, float trimEnd = 0.f);
 
     D3D11Device* m_device{nullptr};
     ShaderManager* m_shaderManager{nullptr};

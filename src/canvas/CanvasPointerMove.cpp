@@ -146,6 +146,12 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
             m_lastMousePos = event->pos();
             return;
         }
+        if (!m_scene.hitTest(worldPos.x, worldPos.y) &&
+            m_scene.hitTestArrow(worldPos.x, worldPos.y, 8.f / std::clamp(m_camera.getZoom(), .05f, 4.f))) {
+            setCursor(Qt::SizeAllCursor);
+            m_lastMousePos = event->pos();
+            return;
+        }
     }
     if (updateArrowGesture(event, worldPos))
         return;
