@@ -29,6 +29,8 @@ void paintTextInput(const NodePaintContext& context) {
     for(int i=0;i<3;++i) {const auto rect=layout.action(i);button(rect,i+1);drawPromptToolbarIcon(p,rect,actions[i]);}
     button(layout.clearText(),5);
     drawPromptToolbarIcon(p,layout.clearText(),PromptToolbarIcon::Trash);
+    button(layout.detach(),6);
+    drawPromptToolbarIcon(p,layout.detach(),PromptToolbarIcon::Detach);
     // Multiline Text Area Box
     renderNodeTextField(p, node, "content", textController);
 }

@@ -46,6 +46,10 @@ QByteArray SceneSerializer::serializeToByteArray(const Canvas::CanvasScene &scen
                 entObj["filePath"] = QString::fromStdString(img->getFilePath());
                 entObj["origWidth"] = img->getOriginalWidth();
                 entObj["origHeight"] = img->getOriginalHeight();
+                if (img->isTextFrame()) {
+                    entObj["textFrame"] = true;
+                    entObj["text"] = QString::fromStdString(img->getText());
+                }
             }
         } else if (entity->getType() == Canvas::EntityType::Node) {
             auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
@@ -202,6 +206,10 @@ bool SceneSerializer::deserializeFromByteArray(const QByteArray &data, Canvas::C
                                                                        origW, origH);
                 imgEntity->setZOrder(zOrder);
                 imgEntity->setTitle(title);
+                if (entObj["textFrame"].toBool(false)) {
+                    imgEntity->setTextFrame(true);
+                    imgEntity->setText(entObj["text"].toString().toStdString());
+                }
                 outScene.addEntity(imgEntity);
             } else if (type == Canvas::EntityType::Node) {
                 Canvas::NodeKind kind = static_cast<Canvas::NodeKind>(entObj["kind"].toInt(0));

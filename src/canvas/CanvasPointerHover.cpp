@@ -468,12 +468,14 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             const auto rect = (control == 0)   ? layout.library()
                               : (control == 4) ? layout.libraryWindow()
                               : (control == 5) ? layout.clearText()
+                              : (control == 6) ? layout.detach()
                                                : layout.action(control - 1);
             const auto bounds = textHover->getBounds();
             const char *captions[] = {"Prompt Library (Меню каталога)", "Добавить в библиотеку",
                                       "Добавить творческую подсказку", "Диктовка",
-                                      "Открыть окно библиотеки промптов", "Очистить текст поля"};
-            const char *caption = (control >= 0 && control < 6) ? captions[control] : "Prompt Library";
+                                      "Открыть окно библиотеки промптов", "Очистить текст поля",
+                                      "Открепить текст на холст (без ноды)"};
+            const char *caption = (control >= 0 && control < 7) ? captions[control] : "Prompt Library";
             StyledTooltip::showTooltip(
                 QString::fromUtf8(caption),
                 globalAnchor(bounds.x + float(rect.center().x()), bounds.y + float(rect.top())),

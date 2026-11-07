@@ -2,6 +2,7 @@
 #include "ImageInputLayout.h"
 #include "ImageViewerLayout.h"
 #include "CanvasWidgetSupport.h"
+#include <QInputDialog>
 
 namespace UI {
 
@@ -182,6 +183,19 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
             }
 
             auto img = std::dynamic_pointer_cast<Canvas::ImageEntity>(hitEntity);
+            if (img && img->isTextFrame()) {
+                bool accepted = false;
+                const auto text = QInputDialog::getMultiLineText(this, QStringLiteral("Text frame"), QStringLiteral("Text"),
+                                                                 QString::fromStdString(img->getText()), &accepted);
+                if (accepted) {
+                    img->setText(text.toStdString());
+                    emit statusMessageChanged("Text frame updated");
+                    requestFrame();
+                    update();
+                }
+                event->accept();
+                return;
+            }
             if (img && !img->getFilePath().empty()) {
                 auto *dlg = new ImageViewerModal(QString::fromStdString(img->getFilePath()), this);
                 dlg->show();

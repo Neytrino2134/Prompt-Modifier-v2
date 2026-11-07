@@ -37,6 +37,10 @@ void drawPromptToolbarIcon(QPainter& p, const QRectF& button, PromptToolbarIcon 
     case PromptToolbarIcon::Refresh:
         p.drawArc(QRectF(-8,-8,16,16),-45*16,-270*16);
         p.drawPolyline(QPolygonF{QPointF(.65,-5.65),QPointF(5.65,-5.65),QPointF(5.65,-10.65)});break;
+    case PromptToolbarIcon::Detach: // an arrow leaving a corner bracket
+        p.drawPolyline(QPolygonF{QPointF(-8,-1),QPointF(-8,8),QPointF(1,8)});
+        p.drawLine(QPointF(8,-8),QPointF(-1,1));
+        p.drawPolyline(QPolygonF{QPointF(0,-8),QPointF(8,-8),QPointF(8,0)});break;
     case PromptToolbarIcon::Microphone:
         p.drawRoundedRect(QRectF(-4,-9,8,12),4,4);
         p.drawArc(QRectF(-8,-8,16,16),180*16,180*16);

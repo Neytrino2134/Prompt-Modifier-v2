@@ -39,7 +39,17 @@ public:
     bool hasInlinePixelData() const { return !m_rawPixelData.empty(); }
     void clearInlinePixelData() { m_rawPixelData.clear(); m_rawPixelData.shrink_to_fit(); }
 
+    // A nodeless text frame: just a bordered rectangle with text, drawn from this string.
+    bool isTextFrame() const { return m_textFrame; }
+    void setTextFrame(bool on) { m_textFrame = on; }
+    const std::string& getText() const { return m_text; }
+    void setText(const std::string& text) { m_text = text; ++m_textRevision; }
+    unsigned getTextRevision() const { return m_textRevision; }
+
 private:
+    bool m_textFrame{false};
+    std::string m_text;
+    unsigned m_textRevision{0};
     std::string m_filePath;
     std::string m_textureKey;
     int m_originalWidth{0};

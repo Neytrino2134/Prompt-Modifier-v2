@@ -48,6 +48,47 @@ void ImageRenderer::renderEntities(const Canvas::CanvasScene &scene, const Canva
     for (const auto &entity : visibleEntities) {
         if (entity->getType() == Canvas::EntityType::Image) {
             auto imgEntity = std::static_pointer_cast<Canvas::ImageEntity>(entity);
+            if (imgEntity->isTextFrame()) {
+                // A text frame is a bordered rectangle whose pixels are painted from its string at the on-screen size.
+                const auto &b = entity->getBounds();
+                const float scale = std::clamp(std::round(m_nodeUiRenderer.viewScale() * 4.f) / 4.f, .5f, 3.f);
+                const int pw = std::clamp(int(b.width * scale), 8, 4096), ph = std::clamp(int(b.height * scale), 8, 4096);
+                const auto accent = UI::Theme::primary().rgba();
+                const auto key = "textframe_" + std::to_string(imgEntity->getId()) + "_" +
+                                 std::to_string(imgEntity->getTextRevision()) + "_" + std::to_string(pw) + "x" +
+                                 std::to_string(ph) + "_" + std::to_string(accent) + "_" +
+                                 std::to_string(Canvas::NodePresentation::simple());
+                if (key != imgEntity->getTextureKey()) {
+                    if (imgEntity->getTextureKey().rfind("textframe_", 0) == 0)
+                        m_textureManager->removeTexture(imgEntity->getTextureKey());
+                    QImage image(pw, ph, QImage::Format_ARGB32_Premultiplied);
+                    image.fill(UI::Theme::color(15, 23, 42, 255));
+                    QPainter p(&image);
+                    p.setRenderHint(QPainter::Antialiasing);
+                    p.setRenderHint(QPainter::TextAntialiasing);
+                    p.setPen(QPen(UI::Theme::color(71, 85, 105, 255), 1.5 * scale));
+                    p.setBrush(Qt::NoBrush);
+                    p.drawRect(QRectF(.75 * scale, .75 * scale, pw - 1.5 * scale, ph - 1.5 * scale));
+                    QFont font("Segoe UI");
+                    font.setPixelSize(std::max(1, int(std::lround(16 * scale))));
+                    p.setFont(font);
+                    p.setPen(UI::Theme::color(226, 232, 240, 255));
+                    const double pad = 12 * scale;
+                    const auto text = QString::fromStdString(imgEntity->getText());
+                    p.drawText(QRectF(pad, pad, pw - 2 * pad, ph - 2 * pad), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
+                               text.isEmpty() ? QStringLiteral("Двойной клик — ввести текст") : text);
+                    p.end();
+                    const auto rgba = image.convertToFormat(QImage::Format_RGBA8888);
+                    m_textureManager->createTextureRGBA(key, rgba.constBits(), uint32_t(pw), uint32_t(ph), false, false);
+                    imgEntity->setTextureKey(key);
+                }
+                auto *textSrv = m_textureManager->getTextureSRV(key);
+                if (!textSrv)
+                    textSrv = m_textureManager->getPlaceholderSRV();
+                drawQuad(entity->getBounds(), textSrv, entity->isSelected(), 3.0f, {0.25f, 0.65f, 1.0f, 1.0f},
+                         {1.0f, 1.0f, 1.0f, 1.0f});
+                continue;
+            }
             ID3D11ShaderResourceView *srv = m_textureManager->getTextureSRV(imgEntity->getTextureKey());
             // File images pick a preview LOD from their on-screen size: sharp when large, cheap when zoomed out.
             const auto &filePath = imgEntity->getFilePath();

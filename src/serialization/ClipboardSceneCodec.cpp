@@ -69,6 +69,10 @@ SceneSerializer::pasteFromByteArray(const QByteArray &data, Canvas::CanvasScene 
                     newId, imgPath, Canvas::Rect{x, y, w, h}, origW, origH);
                 imgEntity->setZOrder(zOrder);
                 imgEntity->setTitle(title);
+                if (entObj["textFrame"].toBool(false)) {
+                    imgEntity->setTextFrame(true);
+                    imgEntity->setText(entObj["text"].toString().toStdString());
+                }
                 imgEntity->setSelected(true);
                 scene.addEntity(imgEntity);
                 createdEntities.push_back(imgEntity);

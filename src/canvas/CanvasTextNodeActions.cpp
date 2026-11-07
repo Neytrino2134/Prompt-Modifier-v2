@@ -85,6 +85,14 @@ bool CanvasWidget::handleTextInputBodyPress(const std::shared_ptr<Canvas::NodeEn
     const Canvas::TextInputLayout layout(*hitNode);
     const int control = layout.hit(QPointF(localX, localY));
     if(control==5){clearNodeTextField(hitNode);return true;}
+    if(control==6) {
+        // The text leaves the node: a plain frame appears to its right and the node keeps its text.
+        m_textController.finishEditing(m_scene);
+        const auto nodeBounds=hitNode->getBounds();
+        createTextFrame(QString::fromStdString(hitNode->getContentText()),
+                        Canvas::Rect{nodeBounds.right()+30.f,nodeBounds.y,std::max(240.f,nodeBounds.width),std::max(120.f,nodeBounds.height*.5f)});
+        return true;
+    }
     auto append = [this, hitNode](const QString& text, const QString& separator=QStringLiteral("\n")) {
         if (text.trimmed().isEmpty() || m_scene.getEntity(hitNode->getId()) != hitNode) return;
         m_textController.finishEditing(m_scene);

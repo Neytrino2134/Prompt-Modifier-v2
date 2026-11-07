@@ -61,7 +61,9 @@ bool CanvasWidget::updateNodeResizeCropGesture(QMouseEvent *event, const Canvas:
         if (handle & 8) bottom += dy;
         float w = std::max(32.f, right - left), h = std::max(32.f, bottom - top);
         // Aspect ratio is kept by default; hold Shift for a free resize.
-        if (!(event->modifiers() & Qt::ShiftModifier) && b0.width > 0.f && b0.height > 0.f) {
+        const auto resized = std::dynamic_pointer_cast<Canvas::ImageEntity>(m_scene.getEntity(m_resizingNodeId));
+        const bool textFrame = resized && resized->isTextFrame(); // text frames always resize freely
+        if (!textFrame && !(event->modifiers() & Qt::ShiftModifier) && b0.width > 0.f && b0.height > 0.f) {
             const float ratio = b0.width / b0.height;
             const bool horizontal = handle & 3, vertical = handle & 12;
             if (horizontal && vertical) {

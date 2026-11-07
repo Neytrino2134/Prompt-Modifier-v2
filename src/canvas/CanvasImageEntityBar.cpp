@@ -13,6 +13,11 @@ constexpr float kButton = 26.f, kGap = 2.f, kPad = 3.f;
 const char *const kTitles[kButtons] = {"Close Image", "Embed in Image Viewer", "Copy Image", "Download Image",
                                        "Scale 100%"};
 
+// A text frame has no file: it only needs close, embed into a Text node and copy.
+int buttonCount(const std::shared_ptr<Canvas::ImageEntity> &entity) {
+    return entity && entity->isTextFrame() ? 3 : kButtons;
+}
+
 void ensureTexture(Rendering::TextureManager *textures, const std::string &key, const std::function<QImage()> &paint) {
     if (textures->getTextureSRV(key))
         return;
@@ -20,6 +25,20 @@ void ensureTexture(Rendering::TextureManager *textures, const std::string &key, 
     textures->createTextureRGBA(key, image.constBits(), uint32_t(image.width()), uint32_t(image.height()), false, false);
 }
 } // namespace
+
+void CanvasWidget::createTextFrame(const QString &text, const Canvas::Rect &bounds) {
+    auto entity = std::make_shared<Canvas::ImageEntity>(m_scene.generateId(), std::string(), bounds, 0, 0);
+    entity->setTextFrame(true);
+    entity->setText(text.toStdString());
+    entity->setTitle("Text frame");
+    m_scene.clearSelection();
+    entity->setSelected(true);
+    m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(
+        &m_scene, std::vector<std::shared_ptr<Canvas::CanvasEntity>>{entity}));
+    emit statusMessageChanged("Text placed on the canvas without a node");
+    requestFrame();
+    update();
+}
 
 std::shared_ptr<Canvas::ImageEntity> CanvasWidget::hoveredImageEntity() const {
     return std::dynamic_pointer_cast<Canvas::ImageEntity>(m_scene.getEntity(m_imageBarEntity));
@@ -37,12 +56,13 @@ std::optional<CanvasWidget::ImageBar> CanvasWidget::imageEntityBar() const {
         return std::nullopt;
     ImageBar bar;
     bar.id = entity->getId();
-    const float barW = kButtons * kButton + (kButtons - 1) * kGap + kPad * 2.f, barH = kButton + kPad * 2.f;
+    const int count = buttonCount(entity);
+    const float barW = count * kButton + (count - 1) * kGap + kPad * 2.f, barH = kButton + kPad * 2.f;
     const float x = std::clamp(bottomRight.x - 6.f - barW, topLeft.x + 6.f, std::max(topLeft.x + 6.f, w - 8.f - barW));
     const float y = std::clamp(topLeft.y + 6.f, 8.f, std::max(8.f, bottomRight.y - 6.f - barH));
     bar.pill = {x, y, barW, barH};
-    for (int i = 0; i < kButtons; ++i)
-        bar.buttons[i] = {x + kPad + (kButtons - 1 - i) * (kButton + kGap), y + kPad, kButton, kButton}; // 1:1 on the left, close on the right
+    for (int i = 0; i < count; ++i)
+        bar.buttons[i] = {x + kPad + (count - 1 - i) * (kButton + kGap), y + kPad, kButton, kButton}; // 1:1 on the left, close on the right
     return bar;
 }
 
@@ -50,7 +70,8 @@ int CanvasWidget::imageBarHit(QPointF pos) const {
     const auto bar = imageEntityBar();
     if (!bar)
         return -1;
-    for (int i = 0; i < kButtons; ++i)
+    const int count = buttonCount(hoveredImageEntity());
+    for (int i = 0; i < count; ++i)
         if (bar->buttons[i].contains(float(pos.x()), float(pos.y())))
             return i;
     return bar->pill.contains(float(pos.x()), float(pos.y())) ? kButtons : -1;
@@ -72,7 +93,9 @@ bool CanvasWidget::imageBarPointerHover(QMouseEvent *event, const Canvas::Point2
         if (button >= 0) {
             const auto bar = imageEntityBar();
             const auto &r = bar->buttons[button];
-            StyledTooltip::showTooltip(I18n::text(kTitles[button]),
+            static const char *const kTextTitles[3] = {"Close Text Frame", "Embed in Text node", "Copy Text"};
+            const auto owner = hoveredImageEntity();
+            StyledTooltip::showTooltip(I18n::text(owner && owner->isTextFrame() ? kTextTitles[button] : kTitles[button]),
                                        mapToGlobal(QPoint(qRound(r.x + r.width * .5f), qRound(r.y))),
                                        TooltipPlacement::Top);
         }
@@ -102,6 +125,32 @@ bool CanvasWidget::imageBarPress(QMouseEvent *event) {
         return true;
     const auto path = QString::fromStdString(entity->getFilePath());
     const auto bounds = entity->getBounds();
+    if (entity->isTextFrame() && hit > 2)
+        return true;
+    if (entity->isTextFrame() && hit != 0) {
+        const auto text = QString::fromStdString(entity->getText());
+        if (hit == 2) {
+            QApplication::clipboard()->setText(text);
+            emit statusMessageChanged("Text copied to clipboard");
+        } else { // embed into a new Text node in place of the frame
+            auto node = Canvas::NodeFactory::createTextInputNode(m_scene.generateId(), bounds.x, bounds.y);
+            node->setContentText(text.toStdString());
+            node->setSelected(true);
+            auto batch = std::make_unique<Commands::CompositeCommand>("Embed text in Text node");
+            batch->add(std::make_unique<Commands::DeleteEntitiesCommand>(
+                &m_scene, std::vector<std::shared_ptr<Canvas::CanvasEntity>>{entity}));
+            batch->add(std::make_unique<Commands::AddEntitiesCommand>(
+                &m_scene, std::vector<std::shared_ptr<Canvas::CanvasEntity>>{node}));
+            m_imageBarEntity = 0;
+            m_imageBarButton = -1;
+            m_scene.clearSelection();
+            m_commandHistory.executeCommand(std::move(batch));
+            emit statusMessageChanged("Text embedded in a Text node");
+        }
+        requestFrame();
+        update();
+        return true;
+    }
     switch (hit) {
     case 0: { // close
         m_imageBarEntity = 0;
@@ -170,7 +219,8 @@ void CanvasWidget::addImageBarVisuals(Rendering::HostedNodeFrame &frame) {
     const float dpr = float(devicePixelRatioF());
     const auto accent = UI::Theme::primary();
     const int hover = m_imageBarButton;
-    const auto key = "node_tex_imgbar_" + std::to_string(hover) + "_" + std::to_string(dpr) + "_" +
+    const int count = buttonCount(hoveredImageEntity());
+    const auto key = "node_tex_imgbar_" + std::to_string(hover) + "_" + std::to_string(count) + "_" + std::to_string(dpr) + "_" +
                      std::to_string(accent.rgba());
     ensureTexture(textures, key, [&] {
         const auto r = bar->pill;
@@ -183,8 +233,8 @@ void CanvasWidget::addImageBarVisuals(Rendering::HostedNodeFrame &frame) {
         p.setPen(QPen(UI::Theme::color(51, 65, 85, 200), 1.0));
         p.setBrush(UI::Theme::color(15, 23, 42, 235));
         p.drawRoundedRect(QRectF(.5, .5, r.width - 1, r.height - 1), 7, 7);
-        for (int i = 0; i < kButtons; ++i) {
-            const QRectF box(kPad + (kButtons - 1 - i) * (kButton + kGap), kPad, kButton, kButton);
+        for (int i = 0; i < count; ++i) {
+            const QRectF box(kPad + (count - 1 - i) * (kButton + kGap), kPad, kButton, kButton);
             const bool active = hover == i;
             if (active) {
                 p.setPen(Qt::NoPen);
