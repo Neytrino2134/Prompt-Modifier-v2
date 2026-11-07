@@ -301,6 +301,7 @@ class CanvasWidget : public QWidget {
     bool showArrowMenu(const QPoint &globalPos, const Canvas::Point2D &worldPos);
     bool deleteSelectedArrows();
     void refreshArrowOverlay();
+    void cancelArrowGestures(); // drops an arrow / scissors / text-frame drag in progress, restores a dragged end
     // Edit tool: drag an arrow's start dot or tip to detach it and attach it to another object.
     std::shared_ptr<Canvas::CanvasArrow> arrowEndAt(const Canvas::Point2D &worldPos, bool &tip) const;
     bool beginArrowEndDrag(QMouseEvent *event, const Canvas::Point2D &worldPos);

@@ -128,6 +128,8 @@ void CanvasWidget::editTextFrame(const std::shared_ptr<Canvas::ImageEntity> &fra
         if (commit && edit && target)
             target->setText(edit->toPlainText().toStdString());
         if (self) {
+            // The Text tool swallows the click that closed the editor instead of placing a new frame.
+            self->setProperty("textFrameEditEndedMs", QVariant::fromValue(QDateTime::currentMSecsSinceEpoch()));
             self->requestFrame();
             self->update();
         }

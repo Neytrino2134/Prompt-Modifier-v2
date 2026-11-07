@@ -104,6 +104,16 @@ bool CanvasWidget::beginToolGesture(QMouseEvent *event, const Canvas::Point2D &w
     // Text Tool: a click on empty canvas places a text frame and opens it for typing; a click on an
     // existing text frame edits it. Other objects keep their normal interaction.
     if (m_currentTool == CanvasTool::Text) {
+        // While a text frame is being edited, the first click only finishes that edit.
+        if (auto *editor = findChild<QWidget *>("TextFrameEditor", Qt::FindDirectChildrenOnly);
+            editor && editor->isVisible()) {
+            editor->clearFocus(); // commits and closes the editor
+            setFocus();
+            return true;
+        }
+        const qint64 ended = property("textFrameEditEndedMs").toLongLong();
+        if (ended && QDateTime::currentMSecsSinceEpoch() - ended < 350) // the press already took the editor's focus
+            return true;
         const auto hit = m_scene.hitTest(worldPos.x, worldPos.y);
         auto frame = std::dynamic_pointer_cast<Canvas::ImageEntity>(hit);
         if (hit && !(frame && frame->isTextFrame()))

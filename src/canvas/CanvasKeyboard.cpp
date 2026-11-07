@@ -59,6 +59,13 @@ void CanvasWidget::keyPressEvent(QKeyEvent *event) {
         event->accept();
         return;
     }
+    // Esc drops any arrow / text-frame drag and returns to the Edit tool.
+    if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier && !event->isAutoRepeat()) {
+        cancelArrowGestures();
+        selectTool(CanvasTool::Edit);
+        event->accept();
+        return;
+    }
     bool blocked = false;
     const QStringList scopes =
         m_scene.getSelectedCount() >= 2 ? QStringList{"Холст: выделение", "Холст"} : QStringList{"Холст"};

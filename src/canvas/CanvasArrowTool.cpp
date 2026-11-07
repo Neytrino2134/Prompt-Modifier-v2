@@ -80,6 +80,26 @@ void CanvasWidget::refreshArrowOverlay() {
     update();
 }
 
+void CanvasWidget::cancelArrowGestures() {
+    if (m_isDrawingArrow || m_isArrowCutting || m_isDrawingTextFrame) {
+        m_isDrawingArrow = m_isArrowCutting = m_isDrawingTextFrame = false;
+        m_arrowScissors.clear();
+        for (const auto &[id, arrow] : m_scene.getAllArrows())
+            arrow->cutTarget = false;
+        refreshArrowOverlay();
+    }
+    if (m_arrowEndDrag) { // an interrupted end drag puts the arrow back
+        auto &arrow = *m_arrowEndDrag->arrow;
+        const auto &was = m_arrowEndDrag->before;
+        arrow.fromId = was.fromId;
+        arrow.toId = was.toId;
+        arrow.fromPoint = was.fromPoint;
+        arrow.toPoint = was.toPoint;
+        m_arrowEndDrag.reset();
+        update();
+    }
+}
+
 bool CanvasWidget::selectArrowAt(QMouseEvent *event, const Canvas::Point2D &worldPos) {
     const auto arrow = m_scene.hitTestArrow(worldPos.x, worldPos.y, 8.f / std::clamp(m_camera.getZoom(), .05f, 4.f));
     if (!arrow)
