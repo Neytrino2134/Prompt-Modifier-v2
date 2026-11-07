@@ -84,6 +84,7 @@ public:
                           const Canvas::CanvasTextController* textController = nullptr);
 
     void renderNotifications(const std::vector<NotificationOverlay>& overlays,float width,float height,bool glass,float timeSeconds);
+    void renderScreenSprites(const std::vector<HostedSprite>& sprites, float width, float height);
 
     const RenderStats& getStats() const { return m_stats; }
     void updateFps(float fps, float frameTimeMs);

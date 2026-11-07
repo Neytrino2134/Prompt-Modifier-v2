@@ -41,11 +41,15 @@ target_sources(${PROJECT_NAME} PRIVATE src/services/MediaPlayback.cpp src/servic
 target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Multimedia Qt6::MultimediaWidgets)
 file(WRITE "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/bin/qt.conf" "[Paths]\nPrefix=..\n")
 file(GLOB PM_MEDIA_DLLS "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/bin/av*.dll" "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/bin/sw*.dll")
+set(PM_COPY_PLUGIN_DIRECTORY copy_directory)
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.26)
+    set(PM_COPY_PLUGIN_DIRECTORY copy_directory_if_different)
+endif()
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:Qt6::Core> $<TARGET_FILE:Qt6::Gui> $<TARGET_FILE:Qt6::Widgets> $<TARGET_FILE:Qt6::Network> $<TARGET_FILE:Qt6::Svg> "$<TARGET_FILE_DIR:Qt6::Core>/qtpaths.exe" "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/bin"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "$<TARGET_FILE_DIR:Qt6::Core>/../plugins" "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/plugins"
+    COMMAND ${CMAKE_COMMAND} -E ${PM_COPY_PLUGIN_DIRECTORY} "$<TARGET_FILE_DIR:Qt6::Core>/../plugins" "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/plugins"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:Qt6::Core> $<TARGET_FILE:Qt6::Gui> $<TARGET_FILE:Qt6::Widgets> $<TARGET_FILE:Qt6::Network> $<TARGET_FILE:Qt6::Svg> "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/plugins" "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
+    COMMAND ${CMAKE_COMMAND} -E ${PM_COPY_PLUGIN_DIRECTORY} "${QT_ADDITIONAL_PACKAGES_PREFIX_PATH}/plugins" "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:Qt6::Multimedia> $<TARGET_FILE:Qt6::MultimediaWidgets> ${PM_MEDIA_DLLS} "$<TARGET_FILE_DIR:${PROJECT_NAME}>")
 target_sources(${PROJECT_NAME} PRIVATE src/canvas/CanvasImageZoomProfile.cpp)
 target_sources(${PROJECT_NAME} PRIVATE src/canvas/CanvasPanelCropProfile.cpp)

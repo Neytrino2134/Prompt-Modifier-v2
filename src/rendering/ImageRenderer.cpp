@@ -130,13 +130,17 @@ void ImageRenderer::render(const Canvas::CanvasScene &scene, const Canvas::Canva
 
     // 8. Dock target buttons and labels, on their glass panels.
     if (hosted && !hosted->overlays.empty()) {
-        Canvas::CanvasCamera screen;
-        screen.setPosition(viewportWidth * .5f, viewportHeight * .5f);
-        m_shaderManager->updateCameraBuffer(ctx, screen.getViewProjectionMatrix(viewportWidth, viewportHeight));
-        beginQuadPass();
-        drawSprites(hosted->overlays);
+        renderScreenSprites(hosted->overlays, viewportWidth, viewportHeight);
         m_shaderManager->updateCameraBuffer(ctx, viewProj);
     }
+}
+
+void ImageRenderer::renderScreenSprites(const std::vector<HostedSprite>& sprites, float width, float height) {
+    Canvas::CanvasCamera screen;
+    screen.setPosition(width * .5f, height * .5f);
+    m_shaderManager->updateCameraBuffer(m_device->getContext(), screen.getViewProjectionMatrix(width, height));
+    beginQuadPass();
+    drawSprites(sprites);
 }
 
 void ImageRenderer::renderGrid(const Canvas::CanvasCamera &camera, float viewportWidth,

@@ -307,7 +307,8 @@ void CanvasWidget::onRenderTick() {
         m_imageRenderer->getNodeUiRenderer().beginFrame(m_camera.getZoom(),float(devicePixelRatioF()));
         m_imageRenderer->updateFps(m_currentFps, m_currentFrameTimeMs);
         auto hosted=buildHostedFrame();
-        addMovingToolPanels(hosted);
+        std::vector<Rendering::HostedSprite> movingPanels;
+        addMovingToolPanels(movingPanels);
         addGroupVisuals(hosted);
         addImageBarVisuals(hosted);
         const auto glass = glassOverlaysForFrame(&hosted);
@@ -315,8 +316,13 @@ void CanvasWidget::onRenderTick() {
         m_imageRenderer->render(m_scene, m_camera, w, h, marqueePtr, wireStartPtr, wireEndPtr, wireColPtr,
                                 m_hoveredNodeId, m_hoveredPortId, guidesPtr, glassPtr, &m_textController, &hosted);
 
+        // The animated controls are foreground, so they must not be copied into Qt's panel backdrops.
+        if (!movingPanels.empty()) {
+            captureGlassSurfaces();
+            m_imageRenderer->renderScreenSprites(movingPanels, w, h);
+        }
         if(m_notificationProvider) m_imageRenderer->renderNotifications(m_notificationProvider(),float(width()),float(height()),m_glassEnabled,float(m_glassAnimationTimer.elapsed()%600000)/1000.f);
-        captureGlassSurfaces();
+        if (movingPanels.empty()) captureGlassSurfaces();
         if(m_captureGpuFrameRequested) readGpuFrame();
         calculateFps(m_d3dDevice->endFrame(true));
         if(Debug::IdleCpu::active&&Debug::IdleCpu::frameObserver)
@@ -521,7 +527,7 @@ void CanvasWidget::setGlassTestPanelVisible(bool visible) {
 }
 
 // Controls of the tool panels that are sliding or collapsing, drawn over their glass (see ToolPanelSurface::beginMotion).
-void CanvasWidget::addMovingToolPanels(Rendering::HostedNodeFrame &hosted) {
+void CanvasWidget::addMovingToolPanels(std::vector<Rendering::HostedSprite> &sprites) {
     static std::unordered_map<const void*, std::pair<std::string, quint64>> uploaded;
     QElapsedTimer frameClock;
     frameClock.start();
@@ -544,7 +550,7 @@ void CanvasWidget::addMovingToolPanels(Rendering::HostedNodeFrame &hosted) {
         }
         const QRect r = panel->motionRect();
         const QPoint at = mapFromGlobal(panel->parentWidget()->mapToGlobal(r.topLeft()));
-        hosted.overlays.push_back({{float(at.x()), float(at.y()), float(r.width()), float(r.height())}, key, float(panel->motionOpacity())});
+        sprites.push_back({{float(at.x()), float(at.y()), float(r.width()), float(r.height())}, key, float(panel->motionOpacity())});
     }
 }
 
