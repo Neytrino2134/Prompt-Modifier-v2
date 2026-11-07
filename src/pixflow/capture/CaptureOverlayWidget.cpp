@@ -197,7 +197,10 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     m_undoButton=new QPushButton(m_drawingToolbar);m_redoButton=new QPushButton(m_drawingToolbar);
     int index=6;for(auto* b:{m_undoButton,m_redoButton}){b->setIcon(toolIcon(index++));b->setIconSize({14,14});b->setFixedSize(28,28);b->setFocusPolicy(Qt::NoFocus);b->setCursor(Qt::PointingHandCursor);m_toolWidgets.append(b);}
     // Toggle: the tool panel in one column or two (remembered between captures).
-    m_columnsButton=new QPushButton(m_drawingToolbar);m_columnsButton->setObjectName("captureColumns");m_columnsButton->setFixedSize(28,28);m_columnsButton->setIcon(toolIcon(23));m_columnsButton->setIconSize({14,14});
+    // When on, only the icon lights up (accent tint) instead of the button background.
+    QIcon columnsIcon=toolIcon(23);{QPixmap lit=columnsIcon.pixmap(24,24);QPainter tint(&lit);tint.setCompositionMode(QPainter::CompositionMode_SourceIn);tint.fillRect(lit.rect(),QColor("#2fb8ff"));tint.end();columnsIcon.addPixmap(lit,QIcon::Normal,QIcon::On);}
+    m_columnsButton=new QPushButton(m_drawingToolbar);m_columnsButton->setObjectName("captureColumns");m_columnsButton->setFixedSize(28,28);m_columnsButton->setIcon(columnsIcon);m_columnsButton->setIconSize({14,14});
+    m_columnsButton->setStyleSheet("QPushButton#captureColumns:checked {background:transparent;} QPushButton#captureColumns:checked:hover {background:#1c3550;}");
     m_columnsButton->setCheckable(true);m_columnsButton->setFocusPolicy(Qt::NoFocus);m_columnsButton->setCursor(Qt::PointingHandCursor);m_columnsButton->setToolTip("Панель инструментов в два столбца");
     m_twoColumns=QSettings("PromptModifier2","PromptModifierApp").value("capture/two_columns",false).toBool();m_columnsButton->setChecked(m_twoColumns);
     connect(m_columnsButton,&QPushButton::toggled,this,[this](bool on){m_twoColumns=on;QSettings("PromptModifier2","PromptModifierApp").setValue("capture/two_columns",on);arrangeTools();placeToolbar();});
