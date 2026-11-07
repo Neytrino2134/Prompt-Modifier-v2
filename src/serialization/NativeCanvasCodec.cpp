@@ -49,6 +49,11 @@ QByteArray SceneSerializer::serializeToByteArray(const Canvas::CanvasScene &scen
                 if (img->isTextFrame()) {
                     entObj["textFrame"] = true;
                     entObj["text"] = QString::fromStdString(img->getText());
+                    entObj["fontSize"] = img->textStyle().fontSize;
+                    entObj["bold"] = img->textStyle().bold;
+                    entObj["italic"] = img->textStyle().italic;
+                    entObj["align"] = img->textStyle().align;
+                    entObj["textColor"] = QString::fromStdString(img->textStyle().color);
                 }
             }
         } else if (entity->getType() == Canvas::EntityType::Node) {
@@ -209,6 +214,13 @@ bool SceneSerializer::deserializeFromByteArray(const QByteArray &data, Canvas::C
                 if (entObj["textFrame"].toBool(false)) {
                     imgEntity->setTextFrame(true);
                     imgEntity->setText(entObj["text"].toString().toStdString());
+                    Canvas::ImageEntity::TextStyle style;
+                    style.fontSize = entObj["fontSize"].toInt(16);
+                    style.bold = entObj["bold"].toBool(false);
+                    style.italic = entObj["italic"].toBool(false);
+                    style.align = entObj["align"].toInt(0);
+                    style.color = entObj["textColor"].toString("#e2e8f0").toStdString();
+                    imgEntity->setTextStyle(style);
                 }
                 outScene.addEntity(imgEntity);
             } else if (type == Canvas::EntityType::Node) {

@@ -24,7 +24,9 @@ struct NoteLayout {
     }
     int capacity()const{return columns*rows;}
     int maxOffset()const{return std::max(0,((count+1+columns-1)/columns-rows)*columns);}
-    QRectF tab(int i)const{return {12+(width-24+6)/2*i,y,(width-30)/2,30};}
+    // The tabs leave room for the "detach to canvas" square at the right end of the same row.
+    QRectF tab(int i)const{const float room=width-24-36;return {12+(room+6)/2*i,y,(room-6)/2,30};}
+    QRectF detach()const{return {width-42,y,30,30};}
     // Library menu and font controls share one row: the menu on the left, the controls (8 x 30) and size on the right.
     // Same 42 px row, 40 x 42 buttons on a 48 px pitch as the Text Input toolbar.
     float libraryWidth()const{return std::max(120.f,width-24-8-8*48-56);}
@@ -46,7 +48,7 @@ struct NoteLayout {
     bool visible(int i)const{return i>=offset&&i<offset+capacity()&&i<=count;}
     int hit(QPointF p)const {
         if(hidden&&!reference)return -1;
-        if(!hidden){if(tab(0).contains(p))return 0;if(tab(1).contains(p))return 1;}
+        if(!hidden){if(tab(0).contains(p))return 0;if(tab(1).contains(p))return 1;if(detach().contains(p))return 17;}
         if(!reference){if(library().contains(p))return 2;for(int i=0;i<8;++i)if(format(i).contains(p))return 3+i;return -1;}
         if(!hidden)for(int id=11;id<=16;++id)if(action(id).contains(p))return id;
         if(count==0)return emptyZone().contains(p)?12:-1;

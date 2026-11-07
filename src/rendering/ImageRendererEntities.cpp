@@ -73,13 +73,17 @@ void ImageRenderer::renderEntities(const Canvas::CanvasScene &scene, const Canva
                     p.setPen(QPen(UI::Theme::color(71, 85, 105, 255), line));
                     p.setBrush(Qt::NoBrush);
                     p.drawRect(QRectF(line / 2, line / 2, pw - line, ph - line));
+                    const auto &style = imgEntity->textStyle();
                     QFont font("Segoe UI");
-                    font.setPixelSize(std::max(1, int(std::lround(16 * scale))));
+                    font.setPixelSize(std::max(1, int(std::lround(style.fontSize * scale))));
+                    font.setBold(style.bold);
+                    font.setItalic(style.italic);
                     p.setFont(font);
-                    p.setPen(UI::Theme::color(226, 232, 240, 255));
+                    p.setPen(QColor(QString::fromStdString(style.color)));
                     const double pad = 12 * scale;
                     const auto text = QString::fromStdString(imgEntity->getText());
-                    p.drawText(QRectF(pad, pad, pw - 2 * pad, ph - 2 * pad), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
+                    const auto alignment = style.align == 1 ? Qt::AlignHCenter : style.align == 2 ? Qt::AlignRight : Qt::AlignLeft;
+                    p.drawText(QRectF(pad, pad, pw - 2 * pad, ph - 2 * pad), alignment | Qt::AlignTop | Qt::TextWordWrap,
                                text.isEmpty() ? QStringLiteral("Двойной клик — ввести текст") : text);
                     p.end();
                     const auto rgba = image.convertToFormat(QImage::Format_RGBA8888);

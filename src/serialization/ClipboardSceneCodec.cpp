@@ -72,6 +72,13 @@ SceneSerializer::pasteFromByteArray(const QByteArray &data, Canvas::CanvasScene 
                 if (entObj["textFrame"].toBool(false)) {
                     imgEntity->setTextFrame(true);
                     imgEntity->setText(entObj["text"].toString().toStdString());
+                    Canvas::ImageEntity::TextStyle style;
+                    style.fontSize = entObj["fontSize"].toInt(16);
+                    style.bold = entObj["bold"].toBool(false);
+                    style.italic = entObj["italic"].toBool(false);
+                    style.align = entObj["align"].toInt(0);
+                    style.color = entObj["textColor"].toString("#e2e8f0").toStdString();
+                    imgEntity->setTextStyle(style);
                 }
                 imgEntity->setSelected(true);
                 scene.addEntity(imgEntity);

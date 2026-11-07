@@ -99,7 +99,7 @@ class CanvasWidget : public QWidget {
     // Plain image entities (no node chrome); used by "detach to canvas" and the Shift drop menu.
     void importImagesAsEntities(const QStringList &filePaths, const Canvas::Point2D &centerWorldPos);
     // A plain bordered text rectangle without a node (an ImageEntity flagged as a text frame).
-    void createTextFrame(const QString &text, const Canvas::Rect &bounds);
+    std::shared_ptr<Canvas::ImageEntity> createTextFrame(const QString &text, const Canvas::Rect &bounds);
     // In-place editing: a borderless text editor sits exactly over the frame until it loses focus.
     void editTextFrame(const std::shared_ptr<Canvas::ImageEntity> &frame);
     void syncTextFrameEditor();
@@ -622,6 +622,12 @@ class CanvasWidget : public QWidget {
         Canvas::Rect pill;
         Canvas::Rect buttons[5];
     };
+    // Font controls at the bottom right of a text frame: A-, A+, bold, italic, left, centre, right, colour.
+    struct TextStyleBar {
+        Canvas::Rect pill;
+        Canvas::Rect buttons[8];
+    };
+    std::optional<TextStyleBar> textStyleBar() const;
     std::shared_ptr<Canvas::ImageEntity> hoveredImageEntity() const;
     std::optional<ImageBar> imageEntityBar() const;
     int imageBarHit(QPointF pos) const; // -1 none, 0..4 button, 5 background

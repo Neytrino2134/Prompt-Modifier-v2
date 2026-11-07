@@ -454,11 +454,11 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
         if(textHover->getKind()==Canvas::NodeKind::Note) {
             const int c=textHover->getHoveredEditorControl();
             const QStringList names={"Note","References","Prompt Library","Decrease font size","Increase font size","Bold","Italic","Align left","Align center","Align right","Text color","Export ZIP","Add images","Previous page","Next page"};
-            QString caption=c<names.size()?names[c]:QString();
+            QString caption=c<names.size()?names[c]:c==17?QString("Detach text to canvas (no node)"):QString();
             if(c>=1000){int a=(c-1000)%10;caption=a==0?"Open original / Drag to reorder or export":a==1?"Remove image":a==2?"Copy image":a==3?"Image order":"Caption";}
             // Anchored above the control, not the cursor, so it stays put while the mouse moves.
             const Canvas::NoteLayout noteLayout(*textHover);
-            QRectF rect=c==0||c==1?noteLayout.tab(c):c==2?noteLayout.library():c>=3&&c<=10?noteLayout.format(c-3):c>=11&&c<=16?noteLayout.action(c):QRectF();
+            QRectF rect=c==0||c==1?noteLayout.tab(c):c==17?noteLayout.detach():c==2?noteLayout.library():c>=3&&c<=10?noteLayout.format(c-3):c>=11&&c<=16?noteLayout.action(c):QRectF();
             if(c>=1000){const int index=(c-1000)/10,a=(c-1000)%10;rect=a==1?noteLayout.remove(index):a==2?noteLayout.copy(index):a==3?noteLayout.order(index):a==4?noteLayout.caption(index):noteLayout.card(index);}
             const auto bounds=textHover->getBounds();
             if(!caption.isEmpty())StyledTooltip::showTooltip(caption,rect.isNull()?QPoint(QCursor::pos()):globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::AboveCursor);

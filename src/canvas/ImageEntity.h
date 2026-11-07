@@ -46,7 +46,18 @@ public:
     void setText(const std::string& text) { m_text = text; ++m_textRevision; }
     unsigned getTextRevision() const { return m_textRevision; }
 
+    // Same font controls as a Note node: size, bold, italic, alignment (0 left, 1 centre, 2 right) and colour.
+    struct TextStyle {
+        int fontSize{16};
+        bool bold{false}, italic{false};
+        int align{0};
+        std::string color{"#e2e8f0"};
+    };
+    const TextStyle& textStyle() const { return m_textStyle; }
+    void setTextStyle(const TextStyle& style) { m_textStyle = style; ++m_textRevision; }
+
 private:
+    TextStyle m_textStyle;
     bool m_textFrame{false};
     std::string m_text;
     unsigned m_textRevision{0};

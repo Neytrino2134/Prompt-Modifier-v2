@@ -33,6 +33,18 @@ void CanvasWidget::handleNoteMousePress(const std::shared_ptr<Canvas::NodeEntity
     auto save=[&]{state.saveToNode(*node);if(c>=1000)syncNoteImageConnections(node);m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();};
     if(c==15||c==16){finishInNodeTextEdit();Canvas::GalleryPreviewSize::change(*node,false,184,c==16?1:-1);node->setProperty("note_page","0");m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());update();return;}
     if(c==0||c==1){finishInNodeTextEdit();state.activeTab=c?"reference":"note";save();return;}
+    if(c==17) {
+        // The note's text and font settings leave the node as a plain frame to its right; the note keeps its text.
+        finishInNodeTextEdit();
+        const auto bounds=node->getBounds();
+        auto frame=createTextFrame(QString::fromStdString(node->getContentText()),
+            Canvas::Rect{bounds.right()+30.f,bounds.y,std::max(240.f,bounds.width),std::max(120.f,bounds.height*.5f)});
+        Canvas::ImageEntity::TextStyle style;
+        style.fontSize=state.style.fontSize;style.bold=state.style.isBold;style.italic=state.style.isItalic;
+        style.align=state.style.textAlign=="center"?1:state.style.textAlign=="right"?2:0;style.color=state.style.color;
+        frame->setTextStyle(style);
+        return;
+    }
     if(c==2){showPromptCatalogMenuUnder(node,l.library());return;}
     if(c>=3&&c<=10) {
         if(c==3)state.style.fontSize=std::max(10,state.style.fontSize-2);

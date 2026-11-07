@@ -59,6 +59,12 @@ void paintNote(const NodePaintContext& context) {
         icon({r.x()+6,r.y(),24,r.height()},i?UI::IconType::Image:UI::IconType::Document,UI::Theme::color(150,216,239));
         p.drawText(r.adjusted(30,0,-5,0),Qt::AlignCenter,UI::I18n::text(i?QString("References (%1)").arg(state.references.size()):QString("Note")));
     }
+    if(!l.hidden) { // put the note's text on the canvas as a plain frame
+        const auto r=l.detach();
+        p.setPen(Qt::NoPen);p.setBrush(UI::Theme::button(hovered==17?QColor(29,77,101):QColor(24,36,52)));
+        p.drawRoundedRect(r,5,5);
+        drawPromptToolbarIcon(p,r,PromptToolbarIcon::Detach);
+    }
     if(!l.reference&&l.hidden)renderNodeTextField(p,node,"content",context.textController);
     else if(!l.reference) {
         button(l.library(),2,UI::IconType::ChevronDown);
