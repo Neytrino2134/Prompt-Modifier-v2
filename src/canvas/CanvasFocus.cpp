@@ -18,8 +18,8 @@ void CanvasWidget::focusOutEvent(QFocusEvent *event) {
     m_isDollyZooming = false;
     m_isZPressed = false;
     m_isCutting = false;
-    if (m_isDrawingArrow || m_isArrowCutting) {
-        m_isDrawingArrow = m_isArrowCutting = false;
+    if (m_isDrawingArrow || m_isArrowCutting || m_isDrawingTextFrame) {
+        m_isDrawingArrow = m_isArrowCutting = m_isDrawingTextFrame = false;
         m_arrowScissors.clear();
         for (const auto &[id, arrow] : m_scene.getAllArrows()) arrow->cutTarget = false;
         refreshArrowOverlay();

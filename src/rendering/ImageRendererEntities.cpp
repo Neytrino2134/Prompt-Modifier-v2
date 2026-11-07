@@ -60,19 +60,23 @@ void ImageRenderer::renderEntities(const Canvas::CanvasScene &scene, const Canva
                 const auto key = "textframe_" + std::to_string(imgEntity->getId()) + "_" +
                                  std::to_string(imgEntity->getTextRevision()) + "_" + std::to_string(pw) + "x" +
                                  std::to_string(ph) + "_" + std::to_string(accent) + "_" +
-                                 std::to_string(Canvas::NodePresentation::simple()) + "_" + std::to_string(int(border * 10));
+                                 std::to_string(Canvas::NodePresentation::simple()) + "_" + std::to_string(int(border * 10)) +
+                                 "_r" + std::to_string(int(Canvas::NodeVisualGeometry::frameRadius));
                 if (key != imgEntity->getTextureKey()) {
                     if (imgEntity->getTextureKey().rfind("textframe_", 0) == 0)
                         m_textureManager->removeTexture(imgEntity->getTextureKey());
                     QImage image(pw, ph, QImage::Format_ARGB32_Premultiplied);
-                    image.fill(UI::Theme::color(15, 23, 42, 255));
+                    image.fill(Qt::transparent);
                     QPainter p(&image);
                     p.setRenderHint(QPainter::Antialiasing);
                     p.setRenderHint(QPainter::TextAntialiasing);
                     const double line = border * scale;
+                    // Rounded like node cards (same corner radius setting).
+                    const double radius = std::min<double>(Canvas::NodeVisualGeometry::frameRadius * scale,
+                                                           std::min(pw, ph) * 0.5 - line);
                     p.setPen(QPen(UI::Theme::color(71, 85, 105, 255), line));
-                    p.setBrush(Qt::NoBrush);
-                    p.drawRect(QRectF(line / 2, line / 2, pw - line, ph - line));
+                    p.setBrush(UI::Theme::color(15, 23, 42, 255));
+                    p.drawRoundedRect(QRectF(line / 2, line / 2, pw - line, ph - line), radius, radius);
                     const auto &style = imgEntity->textStyle();
                     QFont font("Segoe UI");
                     font.setPixelSize(std::max(1, int(std::lround(style.fontSize * scale))));
@@ -93,8 +97,18 @@ void ImageRenderer::renderEntities(const Canvas::CanvasScene &scene, const Canva
                 auto *textSrv = m_textureManager->getTextureSRV(key);
                 if (!textSrv)
                     textSrv = m_textureManager->getPlaceholderSRV();
-                drawQuad(entity->getBounds(), textSrv, entity->isSelected(), 3.0f / zoomStep, {0.25f, 0.65f, 1.0f, 1.0f},
-                         {1.0f, 1.0f, 1.0f, 1.0f});
+                drawQuad(entity->getBounds(), textSrv, false, 0.f, {0, 0, 0, 0}, {1.0f, 1.0f, 1.0f, 1.0f});
+                if (entity->isSelected()) {
+                    // Rounded selection outline, drawn like a node's.
+                    const float borderWidth = 1.8f / zoomStep, expansion = (borderWidth - 1.8f) * .5f;
+                    auto outline = b;
+                    outline.x -= expansion;
+                    outline.y -= expansion;
+                    outline.width += 2 * expansion;
+                    outline.height += 2 * expansion;
+                    drawQuad(outline, m_textureManager->getWhiteSRV(), true, borderWidth,
+                             DirectX::XMFLOAT4(0, 210.f / 255, 1, 1), {0, 0, 0, 0}, -1.f);
+                }
                 continue;
             }
             ID3D11ShaderResourceView *srv = m_textureManager->getTextureSRV(imgEntity->getTextureKey());

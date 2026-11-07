@@ -40,7 +40,8 @@ public:
 
     // Mind-map arrows of the scene, plus the arrow being drawn and the scissors stroke.
     void renderArrows(const Canvas::CanvasScene& scene, const Canvas::CanvasCamera& camera,
-                      const std::vector<Canvas::Point2D>& preview, const std::vector<Canvas::Point2D>& scissors);
+                      const std::vector<Canvas::Point2D>& preview, const std::vector<Canvas::Point2D>& scissors,
+                      const std::vector<Canvas::Point2D>& frameDraft = {});
 
     void setStyle(int style) { m_style=style; m_orthogonal=style==1; }
     void setOrthogonal(bool orthogonal) { setStyle(orthogonal?1:0); }

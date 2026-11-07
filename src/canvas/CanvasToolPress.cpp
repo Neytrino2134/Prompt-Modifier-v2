@@ -108,8 +108,13 @@ bool CanvasWidget::beginToolGesture(QMouseEvent *event, const Canvas::Point2D &w
         auto frame = std::dynamic_pointer_cast<Canvas::ImageEntity>(hit);
         if (hit && !(frame && frame->isTextFrame()))
             return false;
-        if (!frame)
-            frame = createTextFrame(QString(), Canvas::Rect{worldPos.x, worldPos.y - 20.f, 280.f, 140.f});
+        if (!frame) { // drag out the frame; a plain click places one of the default size on release
+            m_isDrawingTextFrame = true;
+            m_textFrameStart = m_textFrameEnd = worldPos;
+            m_scene.clearSelection();
+            refreshArrowOverlay();
+            return true;
+        }
         // The editor opens after this press is handled, so the release does not take its focus.
         const std::weak_ptr<Canvas::ImageEntity> weak = frame;
         QTimer::singleShot(0, this, [this, weak] {

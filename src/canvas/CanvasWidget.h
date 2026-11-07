@@ -517,6 +517,8 @@ class CanvasWidget : public QWidget {
     bool m_isCutting{false};
     // Arrow tool: drawing an arrow, or with Ctrl a scissors stroke that cuts arrows.
     bool m_isDrawingArrow{false};
+    bool m_isDrawingTextFrame{false}; // Text tool: dragging out a new text frame
+    Canvas::Point2D m_textFrameStart, m_textFrameEnd;
     bool m_isArrowCutting{false};
     Canvas::EntityId m_arrowStartEntity{0};
     Canvas::Point2D m_arrowStartPos{0, 0};

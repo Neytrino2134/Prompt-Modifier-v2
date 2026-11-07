@@ -551,8 +551,10 @@ void ConnectionRenderer::drawArrowShape(std::vector<Canvas::Point2D> input, cons
 
 void ConnectionRenderer::renderArrows(const Canvas::CanvasScene& scene, const Canvas::CanvasCamera& camera,
                                       const std::vector<Canvas::Point2D>& preview,
-                                      const std::vector<Canvas::Point2D>& scissors) {
-    if (!m_initialized || (scene.getAllArrows().empty() && preview.empty() && scissors.empty())) return;
+                                      const std::vector<Canvas::Point2D>& scissors,
+                                      const std::vector<Canvas::Point2D>& frameDraft) {
+    if (!m_initialized || (scene.getAllArrows().empty() && preview.empty() && scissors.empty() && frameDraft.empty()))
+        return;
     bindArrowPipeline();
     const float zoom = camera.getZoom();
     // Thin line that keeps its screen width when zoomed out; the feather is always one screen pixel.
@@ -588,6 +590,8 @@ void ConnectionRenderer::renderArrows(const Canvas::CanvasScene& scene, const Ca
         drawArrowShape(preview, DirectX::XMFLOAT4(0.133f, 0.827f, 0.933f, 0.85f), thickness, head, dot, feather);
     if (scissors.size() >= 2)
         drawArrowShape(scissors, DirectX::XMFLOAT4(0.98f, 0.75f, 0.14f, 0.9f), 2.f * px, 0.f, 0.f, feather);
+    if (frameDraft.size() >= 2)
+        drawArrowShape(frameDraft, DirectX::XMFLOAT4(0.133f, 0.827f, 0.933f, 0.9f), 1.5f * px, 0.f, 0.f, feather);
 }
 
 } // namespace Rendering

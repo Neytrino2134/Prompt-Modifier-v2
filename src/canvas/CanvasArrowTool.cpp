@@ -67,8 +67,16 @@ void CanvasWidget::refreshArrowOverlay() {
         arrow.style = m_arrowStyle;
         preview = m_scene.arrowPath(arrow);
     }
-    m_imageRenderer->setArrowOverlay(std::move(preview), m_isArrowCutting ? m_arrowScissors
-                                                                         : std::vector<Canvas::Point2D>{});
+    std::vector<Canvas::Point2D> frame;
+    if (m_isDrawingTextFrame) {
+        const float l = std::min(m_textFrameStart.x, m_textFrameEnd.x), r = std::max(m_textFrameStart.x, m_textFrameEnd.x);
+        const float t = std::min(m_textFrameStart.y, m_textFrameEnd.y), b = std::max(m_textFrameStart.y, m_textFrameEnd.y);
+        // Starts mid-edge so every corner gets a proper joint.
+        frame = {{(l + r) * .5f, t}, {r, t}, {r, b}, {l, b}, {l, t}, {(l + r) * .5f, t}};
+    }
+    m_imageRenderer->setArrowOverlay(std::move(preview),
+                                     m_isArrowCutting ? m_arrowScissors : std::vector<Canvas::Point2D>{},
+                                     std::move(frame));
     update();
 }
 
@@ -153,6 +161,12 @@ bool CanvasWidget::beginArrowEndDrag(QMouseEvent *event, const Canvas::Point2D &
 }
 
 bool CanvasWidget::updateArrowGesture(QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    if (m_isDrawingTextFrame) {
+        m_textFrameEnd = worldPos;
+        refreshArrowOverlay();
+        m_lastMousePos = event->pos();
+        return true;
+    }
     if (m_arrowEndDrag) {
         // The dragged end follows the cursor and snaps to the side of the object under it.
         auto &arrow = *m_arrowEndDrag->arrow;
@@ -203,6 +217,25 @@ bool CanvasWidget::updateArrowGesture(QMouseEvent *event, const Canvas::Point2D 
 }
 
 bool CanvasWidget::finishArrowGesture(QMouseEvent *event, const Canvas::Point2D &worldPos) {
+    if (m_isDrawingTextFrame) {
+        m_isDrawingTextFrame = false;
+        refreshArrowOverlay();
+        const float zoom = std::clamp(m_camera.getZoom(), .05f, 4.f);
+        const auto a = m_textFrameStart;
+        Canvas::Rect bounds{std::min(a.x, worldPos.x), std::min(a.y, worldPos.y), std::abs(worldPos.x - a.x),
+                            std::abs(worldPos.y - a.y)};
+        if (bounds.width * zoom < 12.f && bounds.height * zoom < 12.f)
+            bounds = {a.x, a.y - 20.f, 280.f, 140.f}; // plain click: default size
+        bounds.width = std::max(bounds.width, 60.f);
+        bounds.height = std::max(bounds.height, 40.f);
+        const std::weak_ptr<Canvas::ImageEntity> weak = createTextFrame(QString(), bounds);
+        // The editor opens after the release is handled, so the canvas does not take its focus back.
+        QTimer::singleShot(0, this, [this, weak] {
+            if (const auto target = weak.lock())
+                editTextFrame(target);
+        });
+        return true;
+    }
     if (m_arrowEndDrag) {
         updateArrowGesture(event, worldPos);
         const auto drag = *m_arrowEndDrag;
