@@ -3,6 +3,7 @@
 #include "TrayManager.h"
 #include "canvas/CanvasWidget.h"
 #include "canvas/NodeKind.h"
+#include <QImage>
 #include <QImageReader>
 #include <QLocalSocket>
 #include <QSettings>
@@ -42,13 +43,17 @@ void ExternalImageBridge::accept() {
 
 void ExternalImageBridge::handle(QLocalSocket* socket,const QByteArray& line) {
     ImageBridge::Request request;QString error;
-    if(ImageBridge::decodeRequest(line,&request,&error)&&request.sendsImages()) {
+    if(ImageBridge::decodeRequest(line,&request,&error)&&request.carriesFiles()) {
         request.files.removeIf([](const QString& file){return !QImageReader(file).canRead();});
         if(request.files.isEmpty())error="No readable image files";
     }
     QByteArray reply;
     if(!error.isEmpty())reply=ImageBridge::encodeReply(false,error);
     else if(!m_ready){m_pending<<request;reply=ImageBridge::encodeReply(true,{},int(request.files.size()),true);}
+    else if(request.action==ImageBridge::ActionClipboardHistory) {
+        const QString historyError=addToClipboardHistory(request);
+        reply=historyError.isEmpty()?ImageBridge::encodeReply(true,{},1):ImageBridge::encodeReply(false,historyError);
+    }
     else {
         const int count=deliver(request);
         reply=count>=0?ImageBridge::encodeReply(true,{},count):ImageBridge::encodeReply(false,"Canvas is not available");
@@ -56,8 +61,27 @@ void ExternalImageBridge::handle(QLocalSocket* socket,const QByteArray& line) {
     socket->write(reply);socket->flush();socket->disconnectFromServer();
 }
 
+QString ExternalImageBridge::addToClipboardHistory(const ImageBridge::Request& request) {
+    auto* window=m_app.mainWindow();
+    const QImage image(request.files.value(0));
+    if(!window)return "PromptModifier window is not available";
+    if(image.isNull())return "Cannot read the image";
+    QString error;
+    if(!QMetaObject::invokeMethod(window,"addImageToClipboardHistory",Qt::DirectConnection,Q_RETURN_ARG(QString,error),Q_ARG(QImage,image)))
+        return "Clipboard history is not available";
+    return error;
+}
+
 int ExternalImageBridge::deliver(const ImageBridge::Request& request) {
     auto* window=m_app.mainWindow();
+    if(window&&(request.action==ImageBridge::ActionImageToText||request.action==ImageBridge::ActionClipboardHistory)) {
+        // Queued requests reach here once the workspace is ready; the image is read now,
+        // so the screenshot tool may delete its temporary file after the reply.
+        const QImage image(request.files.value(0));
+        if(image.isNull())return -1;
+        if(request.action==ImageBridge::ActionClipboardHistory)return addToClipboardHistory(request).isEmpty()?1:-1;
+        return QMetaObject::invokeMethod(window,"recognizeScreenshotText",Qt::QueuedConnection,Q_ARG(QImage,image))?1:-1;
+    }
     if(window&&!request.sendsImages()) {
         // Private MainWindow slots: the same entry points as the header buttons and
         // global hotkeys. The main window stays where it is, so a screenshot can

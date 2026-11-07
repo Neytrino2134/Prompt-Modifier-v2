@@ -47,6 +47,7 @@
 #include <QMimeData>
 #include <QTimer>
 #include "../pixflow/capture/CaptureOverlayWidget.h"
+#include "screenshot/ScreenshotProtocol.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -156,9 +157,18 @@ MainWindow::MainWindow(QWidget *parent, const QString &sessionPath, bool restore
     shortcuts.add(
         "global.clipboard", "Windows", "Clipboard HUB", {QKeySequence("Alt+Shift+V")}, this,
         [this] { showClipboardHub(); }, true);
+    // PromptModifierScreenshot.exe owns the capture hotkey (one RegisterHotKey per combination);
+    // it is started here and told to re-read the shared bindings whenever they change.
+    const bool screenshotTool = !m_testSessionDirectory && ScreenshotTool::available();
     shortcuts.add(
         "global.capture", "Windows", "Скриншот области", {QKeySequence("Ctrl+Print")}, this,
-        [this] { startRegionScreenshot(); }, true);
+        [this] { startRegionScreenshot(); }, !screenshotTool);
+    if (screenshotTool) {
+        if (!qApp->arguments().contains("--smoke-test"))
+            ScreenshotTool::launch({ScreenshotTool::ArgumentBackground});
+        connect(&shortcuts, &UI::ShortcutRegistry::changed, this,
+                [] { ScreenshotTool::sendToRunning(ScreenshotTool::CommandReloadHotkeys); });
+    }
     updateStatusInfo();
     new UI::WindowPlacementShortcuts(this,[this](int direction){stepWindowPlacement(direction);});
 }
@@ -221,6 +231,31 @@ void MainWindow::restoreCaptureWindows() {
 }
 
 void MainWindow::startRegionScreenshot() {
+    // Test sessions keep the in-process overlay so smoke tests stay self-contained.
+    if (!m_testSessionDirectory && ScreenshotTool::launch({ScreenshotTool::ArgumentCapture}))
+        return;
+    startInProcessScreenshot();
+}
+
+QString MainWindow::addImageToClipboardHistory(const QImage &image) {
+    QMimeData mime;
+    mime.setImageData(image);
+    return m_clipboardHistory->ingest(&mime) ? QString() : m_clipboardHistory->error();
+}
+
+void MainWindow::recognizeScreenshotText(const QImage &image) {
+    Services::Notifications::post("Распознаём текст на снимке…", "info");
+    Services::ImageToText::recognize(image, [this](bool ok, const QString &text) {
+        if (ok) {
+            QApplication::clipboard()->setText(text);
+            Services::Notifications::post("Текст распознан и скопирован в буфер обмена", "success", {}, true);
+            statusBar()->showMessage("Текст со снимка скопирован в буфер обмена.", 5000);
+        } else
+            Services::Notifications::post("Не удалось распознать текст: " + text, "error", {}, true);
+    });
+}
+
+void MainWindow::startInProcessScreenshot() {
     if (m_regionCaptureInProgress)
         return;
     // An editor capture uses the same selection overlay; never stack two.
@@ -260,15 +295,7 @@ void MainWindow::startRegionScreenshot() {
                     // Like Copy: the app keeps its visibility while the model reads the picture.
                     m_regionCaptureInProgress = false;
                     m_captureHiddenWindows.clear();
-                    Services::Notifications::post("Распознаём текст на снимке…", "info");
-                    Services::ImageToText::recognize(image, [this](bool ok, const QString &text) {
-                        if (ok) {
-                            QApplication::clipboard()->setText(text);
-                            Services::Notifications::post("Текст распознан и скопирован в буфер обмена", "success", {}, true);
-                            statusBar()->showMessage("Текст со снимка скопирован в буфер обмена.", 5000);
-                        } else
-                            Services::Notifications::post("Не удалось распознать текст: " + text, "error", {}, true);
-                    });
+                    recognizeScreenshotText(image);
                 });
         m_regionCapture->setImageToTextEnabled(true);
     }

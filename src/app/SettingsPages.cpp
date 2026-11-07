@@ -27,6 +27,8 @@
 #include <memory>
 #include <vector>
 #include "rendering/NodeAppearance.h"
+#include "WindowsAutostart.h"
+#include "screenshot/ScreenshotProtocol.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -283,6 +285,30 @@ QWidget *SettingsDialog::createTrayTab() {
             [this](int idx) { m_minimizeToTrayOnMinCheck->setChecked(idx == 1); });
 
     layout->addWidget(collapsibleGroup(grp, w, "What happens to the window when it is closed or minimized.", VectorIcons::getPixmap(IconType::FullscreenBox, 28, "#52c5ec")));
+
+    // Written straight to HKCU\...\CurrentVersion\Run, so the switches always show the real state.
+    auto *startup = new QGroupBox("Windows Startup", w);
+    auto *startupLayout = new QVBoxLayout(startup);
+    startupLayout->setSpacing(10);
+    const auto addAutostart = [this, startup, startupLayout](const QString &title, const QString &entry,
+                                                              const QString &executable, const QStringList &arguments) {
+        auto *toggle = new SwitchSetting(title, startup);
+        toggle->setChecked(WindowsAutostart::isEnabled(entry));
+        toggle->setEnabled(QFileInfo(executable).isFile());
+        connect(toggle, &QCheckBox::toggled, this, [this, toggle, entry, executable, arguments](bool on) {
+            if (WindowsAutostart::setEnabled(entry, on, WindowsAutostart::command(executable, arguments)))
+                return;
+            QSignalBlocker block(toggle);
+            toggle->setChecked(!on);
+            QMessageBox::warning(this, "Windows Startup", "Не удалось изменить автозапуск Windows.");
+        });
+        startupLayout->addWidget(toggle);
+    };
+    addAutostart("Запускать Prompt Modifier при старте Windows", WindowsAutostart::PromptModifierEntry,
+                 QCoreApplication::applicationFilePath(), {});
+    addAutostart("Запускать инструмент скриншотов при старте Windows", WindowsAutostart::ScreenshotEntry,
+                 ScreenshotTool::executablePath(), {ScreenshotTool::ArgumentBackground});
+    layout->addWidget(collapsibleGroup(startup, w, "Launch Prompt Modifier and the screenshot tool when you sign in to Windows.", VectorIcons::getPixmap(IconType::FullscreenBox, 28, "#52c5ec")));
     layout->addStretch();
     return w;
 }

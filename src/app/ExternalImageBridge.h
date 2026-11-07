@@ -22,6 +22,7 @@ private:
     void accept();
     void handle(class QLocalSocket* socket,const QByteArray& line);
     int deliver(const ImageBridge::Request& request);
+    QString addToClipboardHistory(const ImageBridge::Request& request);
 
     Application& m_app;
     QLocalServer m_server;

@@ -48,6 +48,7 @@ public:
         if(name.contains("error"))return "Play a notification when generation fails.";
         if(name.contains("backup"))return "Keep a daily local copy of your project.";
         if(name.contains("закрытии"))return "Keep the app running in the system tray after closing.";
+        if(name.contains("старте windows"))return "Adds or removes the entry in Windows startup (HKCU Run).";
         return "Keep the app available in the system tray.";
     }
 protected:

@@ -1,0 +1,47 @@
+#pragma once
+#include "imageviewer/PromptModifierBridgeClient.h"
+#include <QImage>
+#include <QLocalServer>
+#include <QObject>
+#include <QPointer>
+#include <QQueue>
+#include <functional>
+
+class QAction;
+class QSystemTrayIcon;
+namespace QuickCanvas {class CaptureOverlayWidget;}
+
+namespace ScreenshotTool {
+// Resident area-capture tool: owns the global capture hotkey, the tray icon and the
+// capture overlay. "To canvas", "To clipboard history" and "Image to text" go to
+// PromptModifier2 over its image bridge; PromptModifier2 starts on demand.
+class ScreenshotService final:public QObject {
+    Q_OBJECT
+public:
+    explicit ScreenshotService(QObject* parent=nullptr);
+    ~ScreenshotService() override;
+    bool listen();
+    void startCapture();
+    void reloadHotkeys();
+
+private:
+    void createTray();
+    void registerHotkey();
+    void createOverlay();
+    void handleCommand(const QByteArray& command);
+    QString saveScreenshot(const QImage& image,bool notify);
+    QString saveTemporary(const QImage& image);
+    using Done=ImageViewerApp::PromptModifierBridgeClient::Done;
+    void sendToPromptModifier(const ImageBridge::Request& request,Done done);
+    void sendNext();
+    void notify(const QString& message,bool error=false);
+
+    QLocalServer m_server;
+    QSystemTrayIcon* m_tray{};
+    QAction* m_captureAction{};
+    QPointer<QuickCanvas::CaptureOverlayWidget> m_overlay;
+    ImageViewerApp::PromptModifierBridgeClient m_bridge;
+    QQueue<QPair<ImageBridge::Request,Done>> m_outbox;
+    bool m_capturing=false;
+};
+}

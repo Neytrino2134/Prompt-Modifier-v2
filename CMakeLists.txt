@@ -115,6 +115,7 @@ endforeach()
 
 include(cmake/ImageViewerApp.cmake)
 include(cmake/ClipboardHubLauncher.cmake)
+include(cmake/ScreenshotApp.cmake)
 
 if(MSVC)
  target_compile_options(ShortcutSystem PRIVATE /utf-8)

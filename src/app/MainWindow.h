@@ -75,7 +75,12 @@ class MainWindow : public QMainWindow {
     void requestRealtimeSave();
 
   private slots:
+    // Hands the capture to PromptModifierScreenshot.exe; the in-process overlay is the fallback.
     void startRegionScreenshot();
+    void startInProcessScreenshot();
+    // Image bridge entry points for the screenshot tool. Returns an error, empty on success.
+    QString addImageToClipboardHistory(const QImage &image);
+    void recognizeScreenshotText(const QImage &image);
     void showClipboardHub();
     void toggleCatalog();
     void onOpenProject();
