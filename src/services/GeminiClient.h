@@ -39,6 +39,15 @@ public:
         std::function<void(bool success, const QString& result)> callback
     );
 
+    // Prompt Processor: safe / technical instructions and an explicit Flash or Pro model.
+    void enhancePrompt(
+        const QString& concepts,
+        bool safePrompt,
+        bool technicalPrompt,
+        bool proModel,
+        std::function<void(bool success, const QString& result)> callback
+    );
+
     void translateToPrompt(
         const QString& sourceText,
         const QString& targetLang,
@@ -59,7 +68,8 @@ public:
     void analyzeImage(
         const QString& imagePath,
         const QString& instruction,
-        std::function<void(bool success, const QString& result)> callback
+        std::function<void(bool success, const QString& result)> callback,
+        bool proModel = false
     );
 
     void sendChatMessage(
@@ -96,6 +106,8 @@ private:
     explicit GeminiClient(QObject* parent = nullptr);
     ~GeminiClient() override = default;
 
+    void postEnhancement(const QString& model, const QString& systemInstruction, const QString& userText,
+                         std::function<void(bool success, const QString& result)> callback);
     QString getOutputDir() const;
     QString imageToBase64(const QString& path, QString* outMimeType = nullptr) const;
     GenerationQueue::Cancel dispatchImage(const ImageRequest& request, GenerationQueue::Done callback);

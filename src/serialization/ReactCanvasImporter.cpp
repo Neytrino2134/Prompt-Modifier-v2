@@ -377,7 +377,8 @@ bool SceneSerializer::importReactCanvas(const QJsonObject &root, Canvas::CanvasS
                              ? (handle == "all_images" ? "out_images" : "out_image")
                              : "out_image";
             else if (handle == "text")
-                mapped = node->getKind() == Canvas::NodeKind::ThreeDGenerator ? "out_mesh" : "out_text";
+                mapped = node->getKind() == Canvas::NodeKind::ThreeDGenerator ? "out_mesh"
+                         : node->getKind() == Canvas::NodeKind::PromptProcessor ? "out_prompt" : "out_text";
             else if (handle == "model" || handle == "mesh" || handle == "glb")
                 mapped = node->getKind() == Canvas::NodeKind::ThreeDViewer ? "out_model" : "out_mesh";
             else if (handle == "snapshot")
@@ -391,6 +392,8 @@ bool SceneSerializer::importReactCanvas(const QJsonObject &root, Canvas::CanvasS
         } else {
             if (node->getKind() == Canvas::NodeKind::ThreeDGenerator && handle == "image")
                 mapped = "in_front";
+            else if (node->getKind() == Canvas::NodeKind::PromptProcessor && handle == "image")
+                mapped = "in_image";
             else if (node->getKind() == Canvas::NodeKind::BatchPrepare &&
                      (handle == "images" || handle == "batch"))
                 mapped = "in_images";

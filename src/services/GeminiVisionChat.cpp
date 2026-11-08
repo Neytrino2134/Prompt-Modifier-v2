@@ -19,7 +19,7 @@
 namespace Services {
 
 void GeminiClient::analyzeImage(const QString &imagePath, const QString &instruction,
-                                std::function<void(bool success, const QString &result)> callback) {
+                                std::function<void(bool success, const QString &result)> callback, bool proModel) {
     if (!hasApiKey()) {
         if (callback)
             callback(false, "API Key required");
@@ -38,7 +38,7 @@ void GeminiClient::analyzeImage(const QString &imagePath, const QString &instruc
     LogService::instance().logInfo("Vision",
                                    QString("Analyzing image: %1").arg(QFileInfo(imagePath).fileName()));
 
-    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/" + Models::textDefault() + ":generateContent?key=" +
+    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/" + Models::textDefault(proModel) + ":generateContent?key=" +
              m_apiKey);
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");

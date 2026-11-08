@@ -372,6 +372,9 @@ class CanvasWidget : public QWidget {
     void handlePromptProcessorMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
                                          float localY);
     void triggerPromptProcessorEnhance(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void setPromptProcessorImage(const std::shared_ptr<Canvas::NodeEntity> &node, const std::string &path);
+    void pastePromptProcessorImage(const std::shared_ptr<Canvas::NodeEntity> &node);
+    void refreshPromptProcessorSources();
     void handleTranslatorMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
                                     float localY);
     void triggerTranslatorRun(const std::shared_ptr<Canvas::NodeEntity> &node);

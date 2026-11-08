@@ -4,6 +4,7 @@
 #include "NoteLayout.h"
 #include "ImageInputSources.h"
 #include "ImageInputLayout.h"
+#include "PromptProcessorLayout.h"
 #include "IconConverterLayout.h"
 #include "app/Localization.h"
 #include "app/LiveImageDropMenu.h"
@@ -52,6 +53,7 @@ void CanvasWidget::dragLeaveEvent(QDragLeaveEvent* event) {
 void CanvasWidget::stopImageDropHover() {
     if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(property("imageSourceHoverNode").toULongLong()))){
         node->setProperty("image_drop_hover","0");
+        if(node->getKind()==Canvas::NodeKind::PromptProcessor)m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
         if(node->getProperty("icon_drop_hover","0")!="0"){node->setProperty("icon_drop_hover","0");m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());}
     }
     setProperty("imageSourceHoverNode",QVariant());update();
@@ -70,7 +72,14 @@ void CanvasWidget::updateImageDropHover(QPoint position,Qt::KeyboardModifiers mo
     const auto previous=property("imageSourceHoverNode").toULongLong();
     if(auto old=std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.getEntity(previous));old&&(!hovered||hovered->getId()!=previous)){
         old->setProperty("image_drop_hover","0");
+        if(old->getKind()==Canvas::NodeKind::PromptProcessor)m_imageRenderer->getNodeUiRenderer().invalidateNode(old->getId());
         if(old->getProperty("icon_drop_hover","0")!="0"){old->setProperty("icon_drop_hover","0");m_imageRenderer->getNodeUiRenderer().invalidateNode(old->getId());}
+    }
+    if(hovered&&hovered->getKind()==Canvas::NodeKind::PromptProcessor){
+        const Canvas::PromptProcessorLayout l(*hovered);
+        const bool inside=l.multiview&&l.imagePanel().contains(QPointF(world.x-hovered->getBounds().x,world.y-hovered->getBounds().y));
+        if(hovered->getProperty("image_drop_hover","0")!=(inside?"1":"0")){hovered->setProperty("image_drop_hover",inside?"1":"0");m_imageRenderer->getNodeUiRenderer().invalidateNode(hovered->getId());}
+        setProperty("imageSourceHoverNode",QVariant::fromValue<qulonglong>(hovered->getId()));update();
     }
     if(hovered&&hovered->getKind()==Canvas::NodeKind::IconConverter){
         // Highlight the size frame under the cursor so the drop target is obvious.
@@ -229,6 +238,14 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
         if (hitNode && hitNode->getKind()==Canvas::NodeKind::ImageInput) {
             appendImageInputFiles(hitNode,files);
             acceptImageDrop(event);return;
+        }
+        if (hitNode && hitNode->getKind()==Canvas::NodeKind::PromptProcessor) {
+            const Canvas::PromptProcessorLayout l(*hitNode);
+            if(l.multiview&&l.imagePanel().contains(QPointF(dropWorld.x-hitNode->getBounds().x,dropWorld.y-hitNode->getBounds().y))) {
+                setPromptProcessorImage(hitNode,files.first().toStdString());
+                emit statusMessageChanged("Image dropped successfully");
+                acceptImageDrop(event);return;
+            }
         }
         if (hitNode && hitNode->getKind()==Canvas::NodeKind::IconConverter) {
             dropIconConverterFiles(hitNode,files,QPointF(dropWorld.x-hitNode->getBounds().x,dropWorld.y-hitNode->getBounds().y));

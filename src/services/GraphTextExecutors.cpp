@@ -42,13 +42,21 @@ void GraphExecutionEngine::executePromptProcessor(NodeExecutionContext &context)
 
     auto procNode = originNode(scene, nodeId);
     Core::Text::PromptProcessorNodeState state = Core::Text::PromptProcessorNodeState::fromNode(*config);
-    QString promptToEnhance =
-        incomingText.trimmed().isEmpty() ? QString::fromStdString(state.inputPrompt) : incomingText;
+    const bool multiview = state.isMultiview();
+    QString image;
+    if (multiview) {
+        const bool linked = std::any_of(context.upstream.begin(), context.upstream.end(),
+                                        [](const auto &c) { return c->getToPortId() == "in_image"; });
+        image = linked ? context.incomingImage : QString();
+        if (image.isEmpty())
+            image = QString::fromStdString(config->getProperty("prompt_processor_upstream_image", ""));
+        if (image.isEmpty())
+            image = QString::fromStdString(state.multiviewInputImage);
+    }
     if (procNode)
         procNode->setProperty("is_enhancing", "true");
-    GeminiClient::instance().enhancePrompt(
-        promptToEnhance, state.technicalPrompt,
-        [this, &scene, index, nodeId, title, onComplete, token = scene.lifetime(),
+    auto finished =
+        [this, &scene, index, nodeId, title, onComplete, multiview, image, token = scene.lifetime(),
          run = m_runVersion](bool success, const QString &result) {
             if (run != m_runVersion)
                 return;
@@ -70,11 +78,28 @@ void GraphExecutionEngine::executePromptProcessor(NodeExecutionContext &context)
                 m_nodeOutputs[nodeId] = result;
                 auto state = Core::Text::PromptProcessorNodeState::fromNode(*n);
                 state.prompt = result.toStdString();
+                if (multiview) {
+                    state.multiviewOutput = state.prompt;
+                    m_portOutputs[{nodeId, "out_image"}] = PortValue::images({image});
+                }
                 state.saveToNode(*n);
             }
             emit stepCompleted(title, success);
             processNextNode(scene, index + 1, onComplete);
-        });
+        };
+    if (multiview) {
+        const QString instruction = QString::fromStdString(state.multiviewPrompt).trimmed().isEmpty()
+                                        ? QString::fromStdString(state.defaultMultiviewPrompt())
+                                        : QString::fromStdString(state.multiviewPrompt);
+        GeminiClient::instance().analyzeImage(image, instruction, finished, state.multiviewModel == "pro");
+        return;
+    }
+    // A connected input replaces the local one; the projection covers an upstream node outside this run.
+    QString promptToEnhance = incomingText;
+    if (config->getProperty("prompt_processor_text_connected", "0") == "1" &&
+        incomingText.trimmed() == QString::fromStdString(state.inputPrompt).trimmed())
+        promptToEnhance = QString::fromStdString(config->getProperty("prompt_processor_upstream_text", ""));
+    GeminiClient::instance().enhancePrompt(promptToEnhance, state.safePrompt, state.technicalPrompt, state.model == "pro", finished);
 }
 
 void GraphExecutionEngine::executeTranslator(NodeExecutionContext &context) {

@@ -1,20 +1,39 @@
 #include "TextNodeStatesSupport.h"
+#include "MultiviewPromptDefault.h"
 
 namespace Core {
 namespace Text {
 
+const std::string &PromptProcessorNodeState::defaultMultiviewPrompt() {
+    static const std::string value(kDefaultMultiviewPrompt);
+    return value;
+}
+
+static std::string normalizedTextModel(const QString &model) {
+    return model.contains("pro", Qt::CaseInsensitive) ? "pro" : "flash";
+}
+
 QJsonObject PromptProcessorNodeState::toJson() const {
     QJsonObject obj;
+    obj["activeTab"] = QString::fromStdString(activeTab);
     obj["inputPrompt"] = QString::fromStdString(inputPrompt);
     obj["prompt"] = QString::fromStdString(prompt);
     obj["safePrompt"] = safePrompt;
     obj["technicalPrompt"] = technicalPrompt;
     obj["model"] = QString::fromStdString(model);
+    obj["multiviewInputImage"] = QString::fromStdString(multiviewInputImage);
+    obj["multiviewOutput"] = QString::fromStdString(multiviewOutput);
+    obj["multiviewModel"] = QString::fromStdString(multiviewModel);
+    // The stock instruction is long: it is stored only once the user has changed it.
+    if (multiviewPrompt != defaultMultiviewPrompt())
+        obj["multiviewPrompt"] = QString::fromStdString(multiviewPrompt);
     return obj;
 }
 
 PromptProcessorNodeState PromptProcessorNodeState::fromJson(const QJsonObject &obj) {
     PromptProcessorNodeState state;
+    if (obj["activeTab"].toString() == "multiview" || obj["mode"].toString() == "multiview")
+        state.activeTab = "multiview";
     if (obj.contains("inputPrompt")) {
         state.inputPrompt = obj["inputPrompt"].toString().toStdString();
     }
@@ -27,14 +46,19 @@ PromptProcessorNodeState PromptProcessorNodeState::fromJson(const QJsonObject &o
     if (obj.contains("technicalPrompt")) {
         state.technicalPrompt = obj["technicalPrompt"].toBool(false);
     }
-    if (obj.contains("model")) {
-        QString m = obj["model"].toString();
-        if (m.contains("pro", Qt::CaseInsensitive)) {
-            state.model = "pro";
-        } else {
-            state.model = "flash";
-        }
-    }
+    if (obj.contains("model"))
+        state.model = normalizedTextModel(obj["model"].toString());
+    const QString mvModel = obj["multiviewModel"].toString();
+    state.multiviewModel = mvModel.isEmpty() ? state.model : normalizedTextModel(mvModel);
+    QString image = obj["multiviewInputImage"].toString();
+    if (image.isEmpty())
+        image = obj["image"].toString();
+    state.multiviewInputImage = image.toStdString();
+    if (obj["multiviewPrompt"].isString())
+        state.multiviewPrompt = obj["multiviewPrompt"].toString().toStdString();
+    state.multiviewOutput = obj["multiviewOutput"].toString().toStdString();
+    if (state.multiviewOutput.empty() && state.isMultiview())
+        state.multiviewOutput = state.prompt;
     return state;
 }
 
@@ -100,6 +124,9 @@ void PromptProcessorNodeState::saveToNode(Canvas::NodeEntity &node) const {
     node.setProperty("safe_prompt", safePrompt ? "true" : "false");
     node.setProperty("technical_prompt", technicalPrompt ? "true" : "false");
     node.setProperty("model", model);
+    // Read on every paint and port lookup, where parsing the state would be wasteful.
+    node.setProperty("prompt_processor_tab", activeTab);
+    node.setProperty("prompt_processor_local_image", multiviewInputImage);
 
     // Keep node content synchronized with inputPrompt so content field edits input
     node.setContentText(inputPrompt);

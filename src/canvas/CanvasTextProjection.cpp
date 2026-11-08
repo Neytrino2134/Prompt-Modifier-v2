@@ -23,7 +23,17 @@ void CanvasTextController::flushToNode(CanvasScene &scene) {
         return;
 
     QString currentText = m_session->doc.toPlainText();
-    if(node->getKind()==NodeKind::Note && m_session->fieldKey.starts_with("note_caption_")) {
+    if (node->getKind() == NodeKind::PromptProcessor &&
+        (m_session->fieldKey == "multiview_prompt" || m_session->fieldKey == "multiview_output")) {
+        auto state = Core::Text::PromptProcessorNodeState::fromNode(*node);
+        if (m_session->fieldKey == "multiview_prompt") {
+            state.multiviewPrompt = currentText.toStdString();
+        } else {
+            state.multiviewOutput = currentText.toStdString();
+            state.prompt = state.multiviewOutput;
+        }
+        state.saveToNode(*node);
+    } else if(node->getKind()==NodeKind::Note && m_session->fieldKey.starts_with("note_caption_")) {
         auto state=Core::Text::NoteNodeState::fromNode(*node);
         for(auto& ref:state.references)if(m_session->fieldKey=="note_caption_"+ref.id)ref.caption=currentText.toStdString();
         state.saveToNode(*node);

@@ -203,6 +203,9 @@ Rect NodeEntity::ghostBounds() const {
 }
 
 bool NodeEntity::isPortHidden(const NodePort &port) const {
+    if (m_kind == NodeKind::PromptProcessor)
+        return (port.id == "in_image" || port.id == "out_image") &&
+               getProperty("prompt_processor_tab", "standard") != "multiview";
     if (m_kind != NodeKind::ImageEditor)
         return false;
     const bool bankB = getProperty("editor_source_bank", "A") == "B";
@@ -244,6 +247,27 @@ Point2D NodeEntity::getPortWorldPosition(const std::string &portId) const {
             y = float(layout.historyViewport().center().y());
         const float x = NodePresentation::simple() ? (port->direction == PortDirection::Input ? NodeVisualGeometry::frameInset : m_bounds.width - NodeVisualGeometry::frameInset)
                                                    : port->localPos.x;
+        return {m_bounds.x + x, m_bounds.y + y};
+    }
+    if (m_kind == NodeKind::PromptProcessor && !m_isCollapsed && !NodePresentation::simple() &&
+        !NodePresentation::evenlySpacedPorts) {
+        // Multiview tab: image ports beside the picture, text ports beside the prompts.
+        const bool image = port->dataType == PortDataType::Image;
+        const bool multiview = getProperty("prompt_processor_tab", "standard") == "multiview";
+        float y = m_bounds.height * (multiview ? (image ? .28f : .75f) : .5f);
+        if (!image) {
+            const auto &ports = port->direction == PortDirection::Input ? m_inputPorts : m_outputPorts;
+            int index = 0, count = 0;
+            for (const auto &candidate : ports)
+                if (candidate.dataType != PortDataType::Image) {
+                    if (&candidate == port)
+                        index = count;
+                    ++count;
+                }
+            y += (float(index) - float(count - 1) * .5f) * 28.f;
+        }
+        const float x = port->direction == PortDirection::Input ? NodeVisualGeometry::frameInset
+                                                                 : m_bounds.width - NodeVisualGeometry::frameInset;
         return {m_bounds.x + x, m_bounds.y + y};
     }
     if(NodePresentation::simple() && !m_isCollapsed && m_kind!=NodeKind::RerouteDot) {

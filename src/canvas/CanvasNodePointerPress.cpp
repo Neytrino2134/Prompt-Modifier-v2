@@ -30,7 +30,7 @@ bool CanvasWidget::handleNodePointerPress(const std::shared_ptr<Canvas::NodeEnti
             QApplication::clipboard()->setText(Canvas::CanvasTextController::fieldText(*hitNode,"viewer_prompt"));return true;
         }
     }
-    if(event->button()==Qt::LeftButton&&(hitNode->getKind()==Canvas::NodeKind::TextInput||hitNode->getKind()==Canvas::NodeKind::ImageEditor||hitNode->getKind()==Canvas::NodeKind::ImageViewer)) {
+    if(event->button()==Qt::LeftButton&&(hitNode->getKind()==Canvas::NodeKind::TextInput||hitNode->getKind()==Canvas::NodeKind::PromptProcessor||hitNode->getKind()==Canvas::NodeKind::ImageEditor||hitNode->getKind()==Canvas::NodeKind::ImageViewer)) {
         if(const auto field=Canvas::NodeLayout::hitTestTextField(*hitNode,{localX,localY});field&&field->multiline) {
             const auto scroll=Canvas::TextFieldScroll::measure(*hitNode,*field,m_textController);
             if(scroll.maximum>0 && scroll.track.adjusted(-2,0,2,0).contains({localX,localY})) {

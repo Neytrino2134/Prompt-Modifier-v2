@@ -29,6 +29,15 @@ QString CanvasTextController::fieldText(const NodeEntity& node, const std::strin
     }
     if(fieldKey=="viewer_prompt")return QJsonDocument::fromJson(QByteArray::fromStdString(node.getProperty("image_generation_metadata","{}"))).object()["prompt"].toString();
     QString initialText;
+    if (node.getKind() == NodeKind::PromptProcessor) {
+        if (fieldKey == "multiview_prompt")
+            return QString::fromStdString(Core::Text::PromptProcessorNodeState::fromNode(node).multiviewPrompt);
+        if (fieldKey == "multiview_output")
+            return QString::fromStdString(Core::Text::PromptProcessorNodeState::fromNode(node).multiviewOutput);
+        // A connected input shows the upstream text, read-only.
+        if (fieldKey == "content" && node.getProperty("prompt_processor_text_connected", "0") == "1")
+            return QString::fromStdString(node.getProperty("prompt_processor_upstream_text", ""));
+    }
     if (node.getKind()==NodeKind::Note && fieldKey.starts_with("note_caption_")) {
         const auto state=Core::Text::NoteNodeState::fromNode(node);
         for(const auto& ref:state.references)if(fieldKey=="note_caption_"+ref.id)return QString::fromStdString(ref.caption);

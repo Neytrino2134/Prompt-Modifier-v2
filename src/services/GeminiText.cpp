@@ -27,15 +27,8 @@ void GeminiClient::enhancePrompt(const QString &inputPrompt, bool technicalPromp
         return;
     }
 
-    emit requestStarted("Enhancing prompt with Gemini AI...");
     LogService::instance().logInfo("Prompt", QString("Enhancing prompt: '%1'").arg(inputPrompt.left(60)));
-
-    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/" + Models::textDefault(technicalPrompt) + ":generateContent?key=" +
-             m_apiKey);
-    QNetworkRequest req(url);
-    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-
-    QString systemInstruction =
+    const QString systemInstruction =
         technicalPrompt
             ? "You are a technical prompt architect for generative AI. Transform the user input into a "
               "high-precision, dense technical specification (composition, physical lighting, camera optics, "
@@ -43,6 +36,55 @@ void GeminiClient::enhancePrompt(const QString &inputPrompt, bool technicalPromp
             : "You are an expert prompt engineer for photorealistic & artistic AI image generators. Expand "
               "the user's concepts with rich sensory details, lighting, atmosphere, style, and cinematic "
               "mood. Output only the prompt text.";
+    postEnhancement(Models::textDefault(technicalPrompt), systemInstruction, "Concepts to enhance: " + inputPrompt, callback);
+}
+
+void GeminiClient::enhancePrompt(const QString &concepts, bool safePrompt, bool technicalPrompt, bool proModel,
+                                 std::function<void(bool success, const QString &result)> callback) {
+    if (concepts.trimmed().isEmpty()) {
+        if (callback)
+            callback(true, "High-quality masterpiece, 8k, detailed textures, cinematic lighting.");
+        return;
+    }
+    if (!hasApiKey()) {
+        LogService::instance().logWarning("Prompt", "API Key required for prompt enhancement");
+        if (callback)
+            callback(false, "API Key required");
+        return;
+    }
+    LogService::instance().logInfo("Prompt", QString("Enhancing prompt: '%1'").arg(concepts.left(60)));
+
+    const QString safety =
+        safePrompt ? "STRICT REQUIREMENT: Zero trademarked terms, brand names, or specific artist identities. "
+                     "Use generic descriptive artistic terminology only."
+                   : QString();
+    const QString systemInstruction =
+        technicalPrompt
+            ? "You are a technical prompt architect for generative AI imaging systems.\n"
+              "Your task is to aggregate the provided concepts into a singular, high-precision technical "
+              "specification string.\n\nGUIDELINES:\n"
+              "- Use structured technical language.\n"
+              "- Specify precise attributes: [Subject topology], [Material properties/textures], [Physical "
+              "lighting parameters], [Optical camera settings], [Render engine characteristics].\n"
+              "- ABSOLUTELY NO flowery, poetic, or evocative adjectives (e.g., avoid \"beautiful\", \"mysterious\").\n"
+              "- Combine all concepts into a cohesive, high-density technical instruction set.\n"
+              "- " + safety + "\n- Output ONLY the final technical string. No introductions, no markdown blocks."
+            : "You are an expert prompt engineer for high-end AI image generation.\n"
+              "Your goal is to transform the user's basic concepts into a rich, descriptive, and highly "
+              "aesthetic image prompt.\n\nGUIDELINES:\n"
+              "- Use evocative language and sensory details.\n"
+              "- Describe lighting, mood, atmosphere, and artistic style in detail.\n"
+              "- Ensure the output is a single, cohesive paragraph optimized for high-quality results.\n"
+              "- " + safety + "\n- Output ONLY the enhanced prompt. No introductions, no markdown.";
+    postEnhancement(Models::textDefault(proModel), systemInstruction, "Concepts to process: " + concepts, callback);
+}
+
+void GeminiClient::postEnhancement(const QString &model, const QString &systemInstruction, const QString &userText,
+                                   std::function<void(bool success, const QString &result)> callback) {
+    emit requestStarted("Enhancing prompt with Gemini AI...");
+    QUrl url("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + m_apiKey);
+    QNetworkRequest req(url);
+    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
 
     QJsonObject root;
     QJsonObject sysObj;
@@ -57,7 +99,7 @@ void GeminiClient::enhancePrompt(const QString &inputPrompt, bool technicalPromp
     QJsonObject contentObj;
     QJsonArray parts;
     QJsonObject partObj;
-    partObj["text"] = "Concepts to enhance: " + inputPrompt;
+    partObj["text"] = userText;
     parts.append(partObj);
     contentObj["parts"] = parts;
     contents.append(contentObj);

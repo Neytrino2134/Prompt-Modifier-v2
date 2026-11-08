@@ -270,7 +270,7 @@ void CanvasWidget::onRenderTick() {
     m_imageLoader.processReadyImages(m_textureManager.get(), &m_scene);
 
     if(m_readerProjectionDirty) {
-        m_readerProjectionDirty=false;refreshMediaViewers();refreshImageInputSources();refreshDataReaders();refreshImageOutputInputs();refreshIconConverters();
+        m_readerProjectionDirty=false;refreshMediaViewers();refreshImageInputSources();refreshPromptProcessorSources();refreshDataReaders();refreshImageOutputInputs();refreshIconConverters();
         for(const auto& [id,entity]:m_scene.getAllEntities())if(auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);node&&node->getKind()==Canvas::NodeKind::ImageEditor)syncEditorImages(node);
     }
 

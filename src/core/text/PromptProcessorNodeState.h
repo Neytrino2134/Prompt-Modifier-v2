@@ -14,12 +14,22 @@ class NodeEntity;
 namespace Core {
 namespace Text {
 struct PromptProcessorNodeState {
+    std::string activeTab{"standard"}; // "standard" (Prompt Enhancer) or "multiview"
     std::string inputPrompt;
     std::string prompt; // Enhanced result prompt
     bool safePrompt{true};
     bool technicalPrompt{false};
     std::string model{"flash"}; // "flash" or "pro"
     bool isEnhancing{false};
+
+    // Multiview Prompt Generator: a local image path, the architect instruction and its result.
+    std::string multiviewInputImage;
+    std::string multiviewPrompt{defaultMultiviewPrompt()};
+    std::string multiviewOutput;
+    std::string multiviewModel{"flash"};
+
+    bool isMultiview() const { return activeTab == "multiview"; }
+    static const std::string &defaultMultiviewPrompt();
 
     QJsonObject toJson() const;
     static PromptProcessorNodeState fromJson(const QJsonObject &obj);

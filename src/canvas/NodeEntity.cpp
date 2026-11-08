@@ -78,6 +78,7 @@ Point2D NodeEntity::minimumSize() const {
     case NodeKind::DataReader: return {360.f, 420.f};
     case NodeKind::IconConverter: return {640.f, 540.f};
     case NodeKind::Note: return {640.f, 780.f};
+    case NodeKind::PromptProcessor: return {540.f, 480.f};
     default: return {220.f, getHeaderHeight() + 70.f};
     }
 }
@@ -158,9 +159,6 @@ std::string NodeEntity::getNodeKindName(NodeKind kind) {
 DirectX::XMFLOAT4 NodeEntity::getDefaultHeaderColor(NodeKind kind) {
     if (kind == NodeKind::GeminiChat) {
         return {0.063f, 0.725f, 0.506f, 1.0f}; // Emerald #10b981
-    }
-    if (kind == NodeKind::PromptProcessor) {
-        return {0.388f, 0.400f, 0.945f, 1.0f}; // Indigo #6366f1
     }
     if (kind == NodeKind::PromptSanitizer) {
         return {0.031f, 0.569f, 0.698f, 1.0f}; // Cyan #0891b2

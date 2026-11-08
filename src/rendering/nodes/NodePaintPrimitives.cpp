@@ -92,7 +92,7 @@ void renderNodeTextField(
 
     // Text & Caret
     const auto scrollbar=[&](float height,float offset) {
-        if(!spec.multiline||(node.getKind()!=Canvas::NodeKind::TextInput&&node.getKind()!=Canvas::NodeKind::ImageEditor&&node.getKind()!=Canvas::NodeKind::ImageViewer))return;
+        if(!spec.multiline||(node.getKind()!=Canvas::NodeKind::TextInput&&node.getKind()!=Canvas::NodeKind::PromptProcessor&&node.getKind()!=Canvas::NodeKind::ImageEditor&&node.getKind()!=Canvas::NodeKind::ImageViewer))return;
         const Canvas::TextFieldScroll scroll(spec,height,offset);
         if (scroll.maximum <= 0) return;
         p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(25,39,54));p.drawRoundedRect(scroll.track,3,3);

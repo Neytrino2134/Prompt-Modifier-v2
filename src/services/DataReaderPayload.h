@@ -117,6 +117,14 @@ inline PortValue snapshot(const Canvas::CanvasScene &scene, Canvas::EntityId id,
         if(port=="out_audio"||port=="out_video"){QStringList paths;for(const auto& p:state.mediaFiles)if(MediaFiles::audio(QString::fromStdString(p))==(port=="out_audio"))paths<<QString::fromStdString(p);return PortValue::media(paths);}
         return value(state);
     }
+    if(node->getKind()==Canvas::NodeKind::PromptProcessor){
+        if(port=="out_image"){
+            auto path=node->getProperty("prompt_processor_upstream_image","");
+            if(path.empty())path=node->getProperty("prompt_processor_local_image","");
+            return PortValue::images(path.empty()?QStringList{}:QStringList{QString::fromStdString(path)});
+        }
+        return PortValue(QString::fromStdString(node->getProperty("prompt","")));
+    }
     const auto *socket = node->findPort(port);
     if(node->getKind()==Canvas::NodeKind::ImageEditor&&port=="out_history"){
         QStringList paths;

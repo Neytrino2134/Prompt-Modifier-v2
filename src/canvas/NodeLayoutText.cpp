@@ -2,6 +2,7 @@
 #include "NodeLayoutFamilies.h"
 #include "TextInputLayout.h"
 #include "NoteLayout.h"
+#include "PromptProcessorLayout.h"
 #include "core/text/TextNodeStates.h"
 #include <algorithm>
 
@@ -69,41 +70,35 @@ void appendNoteFields(const Context &context) {
 }
 
 void appendPromptProcessorFields(const Context &context) {
-    const auto &node = context.node;
+    const PromptProcessorLayout layout(context.node);
     auto &fields = context.fields;
-    const float contentY = context.contentY;
-    float totalW = node.getBounds().width;
-    float totalH = node.getBounds().height;
-    float padX = 12.0f;
-    float boxW = totalW - 24.0f;
-
-    float inputY = contentY + 20.0f;
-    float boxH = std::max(50.0f, (totalH - contentY - 20.0f - 20.0f - 30.0f - 42.0f - 16.0f) * 0.5f);
-
-    NodeTextFieldSpec promptSpec;
-    promptSpec.fieldKey = "content";
-    promptSpec.bounds = QRectF(padX, inputY, boxW, boxH);
-    promptSpec.font = makeNodeFont(8.5f, QFont::Normal);
-    promptSpec.padding = QMarginsF(8.0, 6.0, 8.0, 6.0);
-    promptSpec.placeholder = "Enter input prompt or connect node...";
-    promptSpec.focusedBorderColor = QColor(99, 102, 241);
-    promptSpec.borderColor = QColor(47, 59, 82);
-    promptSpec.borderRadius = 6.0f;
-    promptSpec.backgroundColor = QColor(24, 32, 47);
-    fields.push_back(promptSpec);
-
-    float outY = promptSpec.bounds.bottom() + 24.0f;
-    NodeTextFieldSpec instrSpec;
-    instrSpec.fieldKey = "instructions";
-    instrSpec.bounds = QRectF(padX, outY, boxW, boxH);
-    instrSpec.font = makeNodeFont(8.5f, QFont::Normal);
-    instrSpec.padding = QMarginsF(8.0, 6.0, 8.0, 6.0);
-    instrSpec.placeholder = "Enhanced result will appear here...";
-    instrSpec.focusedBorderColor = QColor(139, 92, 246);
-    instrSpec.borderColor = QColor(47, 59, 82);
-    instrSpec.borderRadius = 6.0f;
-    instrSpec.backgroundColor = QColor(24, 32, 47);
-    fields.push_back(instrSpec);
+    const auto add = [&](const char *key, const QRectF &panel, const QString &placeholder, bool readOnly = false) {
+        NodeTextFieldSpec spec;
+        spec.fieldKey = key;
+        spec.bounds = PromptProcessorLayout::field(panel);
+        spec.font = makeNodeFont(8.5f, QFont::Normal);
+        spec.padding = QMarginsF(8.0, 6.0, 8.0, 6.0);
+        spec.placeholder = placeholder;
+        spec.readOnly = readOnly;
+        spec.textColor = readOnly ? QColor(139, 170, 190) : QColor(222, 238, 255);
+        spec.placeholderColor = QColor(120, 146, 169);
+        spec.focusedBorderColor = QColor(0, 197, 230);
+        spec.borderColor = QColor(35, 54, 71);
+        spec.borderRadius = 6.0f;
+        spec.backgroundColor = QColor(18, 29, 43);
+        fields.push_back(spec);
+    };
+    using L = PromptProcessorLayout;
+    if (layout.multiview) {
+        add("multiview_prompt", layout.promptPanel(),
+            L::text("Architect instructions for 3D turnaround...", "Инструкции архитектора для 3D-разворота..."));
+        add("multiview_output", layout.resultPanel(),
+            L::text("The generated 4-view turnaround prompt will appear here...",
+                    "Здесь появится сгенерированный промпт для 4-ракурсного листа..."));
+        return;
+    }
+    add("content", layout.inputPanel(), L::text("Add to or edit the prompt...", "Дополните или отредактируйте промпт..."), layout.textConnected);
+    add("instructions", layout.outputPanel(), L::text("Processed prompt will appear here...", "Обработанный промпт появится здесь..."));
 }
 
 void appendTranslatorFields(const Context &context) {

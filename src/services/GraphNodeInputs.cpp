@@ -97,6 +97,11 @@ void GraphExecutionEngine::resolveNodeInputs(NodeExecutionContext &context) {
                     incomingText=outputPrompts.join('\n');
                     continue;
                 }
+                if(config->getKind()==Canvas::NodeKind::PromptProcessor) {
+                    if(!outVal.trimmed().isEmpty())outputPrompts<<outVal;
+                    if(!outputPrompts.isEmpty())incomingText=outputPrompts.join(", ");
+                    continue;
+                }
                 incomingText = outVal;
                 if (config->getKind() == Canvas::NodeKind::ImageEditor) {
                     ImageEditorPlan::addPromptInput(editorInputs, outVal);

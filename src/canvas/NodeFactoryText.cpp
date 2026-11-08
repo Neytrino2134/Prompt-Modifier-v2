@@ -19,12 +19,14 @@ std::shared_ptr<NodeEntity> NodeFactory::createTextInputNode(EntityId id, float 
 
 std::shared_ptr<NodeEntity> NodeFactory::createPromptProcessorNode(EntityId id, float x, float y) {
     auto node = std::make_shared<NodeEntity>(id, NodeKind::PromptProcessor, "Prompt Processor",
-                                             Rect{x, y, 360.0f, 400.0f},
+                                             Rect{x, y, 640.0f, 620.0f},
                                              NodeEntity::getDefaultHeaderColor(NodeKind::PromptProcessor));
     node->addInputPort("in_prompt", "Base Prompt", PortDataType::Text);
     node->addInputPort("in_modifier", "Modifiers", PortDataType::Text);
     node->addInputPort("in_style", "Style / Reference", PortDataType::Text);
+    node->addInputPort("in_image", "Image Input", PortDataType::Image); // Multiview tab only
     node->addOutputPort("out_prompt", "Prompt Output", PortDataType::Text);
+    node->addOutputPort("out_image", "Image Output", PortDataType::Image); // Multiview tab only
 
     Core::Text::PromptProcessorNodeState state;
     state.saveToNode(*node);

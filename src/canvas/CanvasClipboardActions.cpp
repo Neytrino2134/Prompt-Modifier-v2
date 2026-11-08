@@ -210,6 +210,10 @@ void CanvasWidget::pasteFromClipboard(const std::optional<Canvas::Point2D> &targ
     if (selNode && selNode->getKind()==Canvas::NodeKind::ImageInput && !items.empty()) {
         pasteImageInputFiles(selNode);return;
     }
+    if (selNode && selNode->getKind()==Canvas::NodeKind::PromptProcessor && !items.empty() &&
+        Core::Text::PromptProcessorNodeState::fromNode(*selNode).isMultiview()) {
+        pastePromptProcessorImage(selNode);return;
+    }
     // If an image-compatible node is selected and we have an image in clipboard:
     if (selNode && !items.empty()) {
         std::string finalPath;
@@ -306,9 +310,18 @@ void CanvasWidget::pasteFromClipboard(const std::optional<Canvas::Point2D> &targ
 
     // 6. Plain text fallback: if text copied and text node selected, or spawn TextInput node
     if (!text.isEmpty()) {
+        if (selNode && selNode->getKind() == Canvas::NodeKind::PromptProcessor) {
+            auto state = Core::Text::PromptProcessorNodeState::fromNode(*selNode);
+            (state.isMultiview() ? state.multiviewPrompt : state.inputPrompt) = text.toStdString();
+            state.saveToNode(*selNode);
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(selNode->getId());
+            Services::AudioService::instance().playSound(Services::SoundEffect::NodeSpawn);
+            emit statusMessageChanged("Pasted text into selected node");
+            update();
+            return;
+        }
         if (selNode && (selNode->getKind() == Canvas::NodeKind::TextInput ||
-                        selNode->getKind() == Canvas::NodeKind::Note ||
-                        selNode->getKind() == Canvas::NodeKind::PromptProcessor)) {
+                        selNode->getKind() == Canvas::NodeKind::Note)) {
             selNode->setContentText(text.toStdString());
             selNode->markDirty();
             m_imageRenderer->getNodeUiRenderer().invalidateNode(selNode->getId());

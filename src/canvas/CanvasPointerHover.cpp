@@ -1,4 +1,5 @@
 ﻿#include "TextInputLayout.h"
+#include "PromptProcessorLayout.h"
 #include "MediaViewerLayout.h"
 #include "app/Localization.h"
 #include "NoteLayout.h"
@@ -197,6 +198,15 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             if(node->getKind()==Canvas::NodeKind::Note) {
                 const int control=(node->isCollapsed()||Canvas::NodePresentation::simple())?-1:Canvas::NoteLayout(*node).hit({localX,localY});
                 if(node->getHoveredEditorControl()!=control){node->setHoveredEditorControl(control);requestFrame();}
+            }
+            if (node->getKind() == Canvas::NodeKind::PromptProcessor) {
+                const int control = (node->isCollapsed() || Canvas::NodePresentation::simple())
+                                        ? -1
+                                        : Canvas::PromptProcessorLayout(*node).hit(QPointF(localX, localY));
+                if (node->getHoveredEditorControl() != control) {
+                    node->setHoveredEditorControl(control);
+                    requestFrame();
+                }
             }
             if (node->getKind() == Canvas::NodeKind::TextInput) {
                 const int control =
@@ -462,6 +472,48 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             if(c>=1000){const int index=(c-1000)/10,a=(c-1000)%10;rect=a==1?noteLayout.remove(index):a==2?noteLayout.copy(index):a==3?noteLayout.order(index):a==4?noteLayout.caption(index):noteLayout.card(index);}
             const auto bounds=textHover->getBounds();
             if(!caption.isEmpty())StyledTooltip::showTooltip(caption,rect.isNull()?QPoint(QCursor::pos()):globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::AboveCursor);
+        } else if (textHover->getKind() == Canvas::NodeKind::PromptProcessor) {
+            using L = Canvas::PromptProcessorLayout;
+            const int control = textHover->getHoveredEditorControl();
+            const L layout(*textHover);
+            QString title, description;
+            switch (control) {
+            case L::RandomWord: title = L::text("Add Random Word", "Добавить случайное слово"); break;
+            case L::PasteInput: case L::PastePrompt: title = L::text("Paste", "Вставить"); break;
+            case L::CopyOutput: case L::CopyPrompt: case L::CopyResult: title = L::text("Copy", "Копировать"); break;
+            case L::SaveOutput: case L::SaveResult: title = L::text("Save to library", "Сохранить в библиотеку"); break;
+            case L::ImagePaste: title = L::text("Paste image from clipboard", "Вставить изображение из буфера"); break;
+            case L::ImageUpload: title = L::text("Upload image file", "Загрузить файл изображения"); break;
+            case L::ImageClear: title = L::text("Clear image", "Очистить изображение"); break;
+            case L::ImageCopy: title = L::text("Copy image to clipboard", "Копировать изображение"); break;
+            case L::ResetPrompt: title = L::text("Reset to default architect prompt", "Сбросить промпт архитектора"); break;
+            case L::SafePrompt:
+                title = L::text("Safe for commercial use", "Безопасно для коммерческого использования");
+                description = L::text("Rewrites the prompt to comply with safety guidelines and avoid policy violations.", "Переписывает промпт для соблюдения правил безопасности.");
+                break;
+            case L::TechnicalPrompt:
+                title = L::text("Technical Prompt", "Технический промпт");
+                description = L::text("Converts the prompt into a highly detailed technical specification (lighting, camera, render settings).", "Преобразует промпт в детальное техническое описание (свет, камера, рендер).");
+                break;
+            case L::ModelFlash: title = "Flash (" + Services::Models::textDefault(false) + ")"; break;
+            case L::ModelPro: title = "Pro (" + Services::Models::textDefault(true) + ")"; break;
+            case L::Enhance:
+                title = layout.multiview ? L::text("Generate Multiview Prompt", "Сгенерировать мультивью промпт") : L::text("Process Prompt", "Обработать промпт");
+                description = layout.multiview ? L::text("Analyze image and generate 4-view turnaround prompt", "Анализирует изображение и генерирует промпт для 4 ракурсов")
+                                               : L::text("Uses AI to expand and enrich the prompt with descriptive details.", "Использует ИИ для улучшения и обогащения промпта деталями.");
+                break;
+            case L::Chain:
+                title = L::text("Run chain", "Запустить цепочку");
+                description = L::text("Executes this node and triggers all connected downstream nodes.", "Выполняет этот узел и запускает все подключенные узлы.");
+                break;
+            default: break;
+            }
+            if (!title.isEmpty()) {
+                const auto rect = layout.rect(control);
+                const auto bounds = textHover->getBounds();
+                StyledTooltip::showTooltip(title, globalAnchor(bounds.x + float(rect.center().x()), bounds.y + float(rect.top())),
+                                           TooltipPlacement::Top, "", description);
+            }
         } else if (textHover->getKind() == Canvas::NodeKind::TextInput) {
             const int control = textHover->getHoveredEditorControl();
             const Canvas::TextInputLayout layout(*textHover);
