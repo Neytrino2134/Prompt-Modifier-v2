@@ -1,5 +1,6 @@
 ﻿#include "TextInputLayout.h"
 #include "PromptProcessorLayout.h"
+#include "TextFieldScroll.h"
 #include "MediaViewerLayout.h"
 #include "app/Localization.h"
 #include "NoteLayout.h"
@@ -314,6 +315,11 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     setCursor(layout.hit(QPointF(localX, localY)) >= 0           ? Qt::PointingHandCursor
                               : layout.field().contains(QPointF(localX, localY)) ? Qt::IBeamCursor
                                                                                  : Qt::ArrowCursor);
+                } else if (node->getKind() == Canvas::NodeKind::PromptProcessor) {
+                    const QPointF local(localX, localY);
+                    setCursor(Canvas::PromptProcessorLayout(*node).hit(local) >= 0  ? Qt::PointingHandCursor
+                              : Canvas::NodeLayout::hitTestTextField(*node, local) ? Qt::IBeamCursor
+                                                                                   : Qt::ArrowCursor);
                 } else if (node->getKind() == Canvas::NodeKind::ImageEditor) {
                     const Canvas::ImageEditorLayout layout(*node);const QPointF local(localX,localY);
                     setCursor(layout.prompt().contains(local)?Qt::IBeamCursor:layout.hoverAt(local,node->isSequenceMode())==98?Qt::SizeVerCursor:layout.hoverAt(local,node->isSequenceMode())>=0?Qt::PointingHandCursor:Qt::ArrowCursor);
@@ -814,11 +820,13 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
 
     if (hitEntity) {
         const auto textNode=std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
-        if(textNode&&!textNode->isCollapsed()&&(textNode->getKind()==Canvas::NodeKind::TextInput||textNode->getKind()==Canvas::NodeKind::ImageEditor)) {
+        const bool promptProcessorText=textNode&&textNode->getKind()==Canvas::NodeKind::PromptProcessor&&hitPortNodeId==0&&hitResizeId==0;
+        if(textNode&&!textNode->isCollapsed()&&(textNode->getKind()==Canvas::NodeKind::TextInput||textNode->getKind()==Canvas::NodeKind::ImageEditor||promptProcessorText)) {
             const QPointF local(worldPos.x-textNode->getBounds().x,worldPos.y-textNode->getBounds().y);
             if(const auto field=Canvas::NodeLayout::hitTestTextField(*textNode,local);field&&field->multiline) {
                 const QRectF track(field->bounds.right()-13,field->innerRect().top(),11,field->innerRect().height());
-                if(track.contains(local))setCursor(Qt::PointingHandCursor);
+                // Text that fits has no scrollbar in the Prompt Processor, so the strip stays a text area.
+                if(track.contains(local)&&(!promptProcessorText||Canvas::TextFieldScroll::measure(*textNode,*field,m_textController).maximum>0))setCursor(Qt::PointingHandCursor);
             }
         }
         const auto input = std::dynamic_pointer_cast<Canvas::NodeEntity>(hitEntity);
