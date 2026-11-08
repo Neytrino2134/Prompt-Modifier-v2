@@ -773,26 +773,37 @@ void CanvasWidget::saveGroupToDisk(uint64_t groupId) {
 
 bool CanvasWidget::groupDetachPress(QMouseEvent *event, const Canvas::Point2D &worldPos) {
     // Holding Ctrl+Alt switches the Edit tool to Reroute; a grouped node's header still wins.
+    // Alt alone on a nodeless image or text frame pulls it out the same way (anywhere on it).
     constexpr auto chord = Qt::ControlModifier | Qt::AltModifier;
-    if (event->button() != Qt::LeftButton || (event->modifiers() & chord) != chord)
+    if (event->button() != Qt::LeftButton)
         return false;
-    auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(worldPos.x, worldPos.y));
-    if (!node || node->isHosted() || !m_scene.groupOf(node->getId()) ||
-        worldPos.y - node->getBounds().y > node->getHeaderHeight())
+    const auto mods = event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier);
+    const auto hit = m_scene.hitTest(worldPos.x, worldPos.y);
+    std::shared_ptr<Canvas::CanvasEntity> entity;
+    if (mods == chord) {
+        auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(hit);
+        if (node && !node->isHosted() && worldPos.y - node->getBounds().y <= node->getHeaderHeight())
+            entity = node;
+    } else if (mods == Qt::AltModifier) {
+        if (std::dynamic_pointer_cast<Canvas::ImageEntity>(hit))
+            entity = hit;
+    }
+    if (!entity || !m_scene.groupOf(entity->getId()))
         return false;
+    const bool isNode = bool(std::dynamic_pointer_cast<Canvas::NodeEntity>(entity));
     finishInNodeTextEdit();
-    // The node leaves its group right away, so the frame lets go of it while it is dragged.
+    // The entity leaves its group right away, so the frame lets go of it while it is dragged.
     m_groupsBeforeGesture = m_scene.groups();
     auto groups = m_scene.groups();
-    removeMembers(groups, {node->getId()});
+    removeMembers(groups, {entity->getId()});
     m_scene.setGroups(std::move(groups));
-    m_scene.select(node->getId(), true);
-    m_scene.bringToFront(node->getId());
+    m_scene.select(entity->getId(), true);
+    m_scene.bringToFront(entity->getId());
     m_isDraggingEntities = true;
     m_dragStartWorldPos = worldPos;
-    m_draggingInitialPositions = {{node->getId(), {node->getBounds().x, node->getBounds().y}}};
+    m_draggingInitialPositions = {{entity->getId(), {entity->getBounds().x, entity->getBounds().y}}};
     setCursor(Qt::ClosedHandCursor);
-    emit statusMessageChanged("Removed node from group");
+    emit statusMessageChanged(isNode ? "Removed node from group" : "Removed from group");
     update();
     event->accept();
     return true;

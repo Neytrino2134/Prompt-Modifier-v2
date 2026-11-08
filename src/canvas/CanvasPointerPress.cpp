@@ -109,7 +109,8 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
             }
         }
     }
-    // Ctrl+Alt on a grouped node's header pulls it out of its group (before Alt panning).
+    // Ctrl+Alt on a grouped node's header, or Alt on a grouped nodeless image / text frame, pulls it
+    // out of its group (before Alt panning).
     if (groupDetachPress(event, worldPos))
         return;
 
