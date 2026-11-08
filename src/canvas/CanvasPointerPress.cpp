@@ -19,8 +19,13 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
         m_clickCandidateNodeId=0;
         resetGroupGesture();
     }
-    if (selectionPanelPress(event) || arrowBarPress(event) || imageBarPress(event))
+    if (selectionPanelPress(event))
         return;
+    if (arrowBarPress(event) || imageBarPress(event)) {
+        // A double-click that follows lands on the bar again, not on the image or text frame below.
+        setProperty("barClickMs", QVariant::fromValue(QDateTime::currentMSecsSinceEpoch()));
+        return;
+    }
     update();
     StyledTooltip::hideTooltip();
     if (m_glassTestVisible && event->button() == Qt::LeftButton &&

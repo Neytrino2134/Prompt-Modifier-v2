@@ -12,6 +12,17 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
     // A fast second click on the selection panel is another click (undo twice, align again).
     if (selectionPanelPress(event))
         return;
+    // Same for the arrow panel and the image / text-frame button bars: never an edit or viewer double-click.
+    if (arrowBarPress(event) || imageBarPress(event)) {
+        setProperty("barClickMs", QVariant::fromValue(QDateTime::currentMSecsSinceEpoch()));
+        return;
+    }
+    // The first click hid its bar (close / delete): the second click must not reach what lies under it.
+    if (const qint64 last = property("barClickMs").toLongLong();
+        last && QDateTime::currentMSecsSinceEpoch() - last <= QApplication::doubleClickInterval()) {
+        event->accept();
+        return;
+    }
     if (event->button() == Qt::LeftButton) {
         float w = static_cast<float>(width());
         float h = static_cast<float>(height());
