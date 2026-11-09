@@ -14,6 +14,8 @@ int CanvasWidget::imageResizeHandleAt(const Canvas::Point2D &worldPos, Canvas::E
     for (auto it = nearby.rbegin(); it != nearby.rend(); ++it) {
         if ((*it)->getType() != Canvas::EntityType::Image && (*it)->getType() != Canvas::EntityType::Rectangle)
             continue;
+        if (m_scene.isLockedMember((*it)->getId())) // the content of a locked group cannot be resized
+            continue;
         const auto b = (*it)->getBounds();
         const float inner = std::min(tol, std::min(b.width, b.height) * .25f);
         const bool outside = worldPos.x < b.x - tol || worldPos.x > b.right() + tol || worldPos.y < b.y - tol ||

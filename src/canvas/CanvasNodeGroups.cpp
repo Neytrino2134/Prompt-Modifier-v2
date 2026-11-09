@@ -817,23 +817,47 @@ bool CanvasWidget::groupDetachPress(QMouseEvent *event, const Canvas::Point2D &w
         if (node && !node->isHosted() && worldPos.y - node->getBounds().y <= node->getHeaderHeight())
             entity = node;
     } else if (mods == Qt::AltModifier) {
-        if (std::dynamic_pointer_cast<Canvas::ImageEntity>(hit))
+        if (std::dynamic_pointer_cast<Canvas::ImageEntity>(hit) ||
+            (hit && hit->getType() == Canvas::EntityType::Rectangle))
             entity = hit;
     }
-    if (!entity || !m_scene.groupOf(entity->getId()))
+    if (!entity)
+        return false;
+    // A rectangle mark that is not a member itself but sticks to a member image pulls that image out.
+    if (entity->getType() == Canvas::EntityType::Rectangle && !m_scene.groupOf(entity->getId())) {
+        const auto mark = std::static_pointer_cast<Canvas::RectangleEntity>(entity);
+        entity = mark->attachedId ? m_scene.getEntity(mark->attachedId) : nullptr;
+        if (!entity)
+            return false;
+    }
+    if (!m_scene.groupOf(entity->getId()))
         return false;
     const bool isNode = bool(std::dynamic_pointer_cast<Canvas::NodeEntity>(entity));
     finishInNodeTextEdit();
-    // The entity leaves its group right away, so the frame lets go of it while it is dragged.
+    // An image leaves together with every rectangle mark attached to it.
+    std::vector<std::shared_ptr<Canvas::CanvasEntity>> pulled{entity};
+    if (entity->getType() == Canvas::EntityType::Image)
+        for (const auto markId : m_scene.rectangles())
+            if (const auto mark = std::static_pointer_cast<Canvas::RectangleEntity>(m_scene.getEntity(markId));
+                mark && mark->attachedId == entity->getId())
+                pulled.push_back(mark);
+    std::unordered_set<Canvas::EntityId> pulledIds;
+    for (const auto &item : pulled)
+        pulledIds.insert(item->getId());
+    // They leave their group right away, so the frame lets go of them while they are dragged.
     m_groupsBeforeGesture = m_scene.groups();
     auto groups = m_scene.groups();
-    removeMembers(groups, {entity->getId()});
+    removeMembers(groups, pulledIds);
     m_scene.setGroups(std::move(groups));
-    m_scene.select(entity->getId(), true);
-    m_scene.bringToFront(entity->getId());
+    m_scene.clearSelection();
+    m_draggingInitialPositions.clear();
+    for (const auto &item : pulled) {
+        m_scene.select(item->getId(), false);
+        m_scene.bringToFront(item->getId());
+        m_draggingInitialPositions.push_back({item->getId(), {item->getBounds().x, item->getBounds().y}});
+    }
     m_isDraggingEntities = true;
     m_dragStartWorldPos = worldPos;
-    m_draggingInitialPositions = {{entity->getId(), {entity->getBounds().x, entity->getBounds().y}}};
     setCursor(Qt::ClosedHandCursor);
     emit statusMessageChanged(isNode ? "Removed node from group" : "Removed from group");
     update();
