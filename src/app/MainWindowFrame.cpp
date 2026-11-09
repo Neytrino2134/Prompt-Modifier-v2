@@ -390,12 +390,13 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
                           qobject_cast<QAbstractSpinBox*>(focus)||qobject_cast<QComboBox*>(focus)||
                           (focus&&focus->property("shortcutTextEditing").toBool());
         if(m_appHeader&&!typing&&key->modifiers()==Qt::ShiftModifier)
-            for(const auto* command:{"app.window.minimize","app.window.maximize","app.window.snapLeft","app.window.snapRight"})
+            for(const auto* command:{"app.window.minimize","app.window.maximize","app.window.snapLeft","app.window.snapRight","app.window_size"})
                 if(registry.matches(command,key)){
                     key->accept();
                     if(event->type()==QEvent::KeyPress&&!key->isAutoRepeat()){
                         const QByteArray id(command);
-                        if(id.endsWith("minimize"))emit m_appHeader->minimizeRequested();
+                        if(id.endsWith("window_size"))cycleWindowSize(); // also reachable while the canvas has focus
+                        else if(id.endsWith("minimize"))emit m_appHeader->minimizeRequested();
                         else if(id.endsWith("maximize")){if(!isMaximized())emit m_appHeader->maximizeRequested();}
                         else emit m_appHeader->windowPlacementRequested(id.endsWith("Left")?-1:1);
                     }
