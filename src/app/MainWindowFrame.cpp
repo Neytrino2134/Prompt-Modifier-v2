@@ -67,11 +67,12 @@
 namespace App {
 
 void MainWindow::cycleWindowSize() {
+    // A maximized (or full screen / minimized) window is only restored first; the next presses cycle the sizes.
+    if(isMaximized()||isFullScreen()||isMinimized()){showNormal();return;}
     const QSize sizes[]={QSize(1024,768),QSize(1920,1080),QSize(960,1080)};
     const int index=property("windowSizePreset").toInt()%3;
     setProperty("windowSizePreset",(index+1)%3);
     auto* target=screen();
-    if(isMaximized()||isFullScreen()||isMinimized())showNormal();
     resize(sizes[index]);
     if(target) {
         const auto area=target->availableGeometry();
