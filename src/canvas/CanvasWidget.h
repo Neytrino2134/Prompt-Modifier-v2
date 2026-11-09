@@ -84,6 +84,7 @@ class CanvasWidget : public QWidget {
     void ungroup(uint64_t groupId, bool withContent = false);
     void toggleGroupCollapse(uint64_t groupId);
     void toggleGroupGrouping(uint64_t groupId);
+    void toggleGroupLock(uint64_t groupId);
     void alignGroupMembers(uint64_t groupId, int tool);
     int groupToolbarAt(const Canvas::Point2D &worldPos, uint64_t *groupId) const;
     void renameGroup(uint64_t groupId);

@@ -191,11 +191,15 @@ void CanvasScene::setGroups(std::vector<NodeGroup> groups) {
         m_nextGroupId = std::max(m_nextGroupId, group.id + 1);
     m_groups = std::move(groups);
     m_collapsedMembers.clear();
-    for (const auto& group : m_groups)
+    m_lockedMembers.clear();
+    for (const auto& group : m_groups) {
         if (group.collapsed)
             m_collapsedMembers.insert(group.members.begin(), group.members.end());
-    for (auto it = m_selectedIds.begin(); it != m_selectedIds.end();) { // hidden entities cannot stay selected
-        if (m_collapsedMembers.contains(*it)) {
+        if (group.locked)
+            m_lockedMembers.insert(group.members.begin(), group.members.end());
+    }
+    for (auto it = m_selectedIds.begin(); it != m_selectedIds.end();) { // hidden or locked entities cannot stay selected
+        if (m_collapsedMembers.contains(*it) || m_lockedMembers.contains(*it)) {
             if (auto entity = getEntity(*it))
                 entity->setSelected(false);
             it = m_selectedIds.erase(it);
@@ -279,7 +283,7 @@ std::vector<std::shared_ptr<CanvasEntity>> CanvasScene::queryVisible(const Rect&
 
 std::shared_ptr<CanvasEntity> CanvasScene::hitTest(float worldX, float worldY) const {
     CanvasEntity* raw = m_spatialIndex.queryPoint(worldX, worldY);
-    if (raw && !isCollapsedMember(raw->getId())) {
+    if (raw && !isCollapsedMember(raw->getId()) && !isLockedMember(raw->getId())) {
         auto it = m_entities.find(raw->getId());
         if (it != m_entities.end()) {
             return it->second;
@@ -294,7 +298,7 @@ std::vector<std::shared_ptr<CanvasEntity>> CanvasScene::queryInRect(const Rect& 
     results.reserve(rawResults.size());
 
     for (CanvasEntity* raw : rawResults) {
-        if (isCollapsedMember(raw->getId()))
+        if (isCollapsedMember(raw->getId()) || isLockedMember(raw->getId()))
             continue;
         auto it = m_entities.find(raw->getId());
         if (it != m_entities.end()) {
@@ -306,6 +310,7 @@ std::vector<std::shared_ptr<CanvasEntity>> CanvasScene::queryInRect(const Rect& 
 
 void CanvasScene::select(EntityId id, bool clearOthers) {
     bool changed=false;
+    if(isLockedMember(id))return;
     if(clearOthers)clearArrowSelection();
     if(clearOthers)for(auto it=m_selectedIds.begin();it!=m_selectedIds.end();) {
         if(*it==id) {++it;continue;}
@@ -324,7 +329,7 @@ void CanvasScene::deselect(EntityId id) {
 
 void CanvasScene::toggleSelect(EntityId id) {
     auto it = m_entities.find(id);
-    if (it != m_entities.end()) {
+    if (it != m_entities.end() && !isLockedMember(id)) {
         bool newState = !it->second->isSelected();
         it->second->setSelected(newState);
         if (newState) {
@@ -350,7 +355,7 @@ void CanvasScene::selectInRect(const Rect& rect, bool additive) {
 
 void CanvasScene::selectAll() {
     bool changed=false;
-    for(auto& [id,entity]:m_entities)if(m_selectedIds.insert(id).second) {entity->setSelected(true);changed=true;}
+    for(auto& [id,entity]:m_entities)if(!isLockedMember(id)&&m_selectedIds.insert(id).second) {entity->setSelected(true);changed=true;}
     if(changed)notifyChanged();
 }
 

@@ -16,6 +16,7 @@ struct NodeGroup {
     std::vector<EntityId> members; // ids of deleted entities stay, so undoing a delete restores them
     bool collapsed{false}; // only the header is shown; members are hidden
     bool grouping{false};  // the alignment toolbar under the header is open
+    bool locked{false};    // members cannot be selected, moved or resized; the frame cannot be dragged
     bool operator==(const NodeGroup &) const = default;
 };
 
@@ -30,11 +31,11 @@ inline Rect header(const Rect &frame) {
     return {frame.x + headerInset, frame.y + headerInset, frame.width - headerInset * 2.f, headerHeight * headerScale()};
 }
 // Header buttons, left to right, as in the Electron GroupView.
-enum class Button { Collapse, Grouping, Rename, Copy, Duplicate, SaveToCatalog, SaveToDisk, Ungroup, Count };
+enum class Button { Collapse, Grouping, Lock, Rename, Copy, Duplicate, SaveToCatalog, SaveToDisk, Ungroup, Count };
 constexpr int buttonCount = int(Button::Count);
 constexpr float buttonSize = 30.f, buttonGap = 2.f;
-// Collapse and Grouping sit left of the title, the rest on the right.
-constexpr int leftButtonCount = 2;
+// Collapse, Grouping and Lock sit left of the title, the rest on the right.
+constexpr int leftButtonCount = 3;
 inline Rect button(const Rect &frame, int index) {
     const auto h = header(frame);
     const float s = headerScale(), size = buttonSize * s, gap = buttonGap * s;

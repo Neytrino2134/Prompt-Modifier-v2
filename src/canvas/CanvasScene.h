@@ -83,6 +83,8 @@ public:
     // Members of collapsed groups are hidden: not drawn, hit, selected or wired.
     bool isCollapsedMember(EntityId id) const { return m_collapsedMembers.contains(id); }
     bool hasCollapsedMembers() const { return !m_collapsedMembers.empty(); }
+    // Members of a locked group cannot be hit, selected, moved or resized.
+    bool isLockedMember(EntityId id) const { return m_lockedMembers.contains(id); }
     // Frame around the live, on-canvas members (minus `exclude`); none when no member is left.
     std::optional<Rect> groupFrame(const NodeGroup& group, const std::unordered_set<EntityId>* exclude = nullptr) const;
 
@@ -112,6 +114,7 @@ private:
     ArrowId m_nextArrowId{1};
     std::vector<NodeGroup> m_groups;
     std::unordered_set<EntityId> m_collapsedMembers;
+    std::unordered_set<EntityId> m_lockedMembers;
     uint64_t m_nextGroupId{1};
     SpatialIndex m_spatialIndex;
     float m_topZOrder{1.0f};

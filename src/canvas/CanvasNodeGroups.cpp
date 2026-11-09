@@ -25,7 +25,7 @@ const char *const kButtonTitles[kPanelButtons] = {
     "Undo", "Redo", "Align Left", "Align Center Horizontal", "Align Right", "Align Top", "Align Center Vertical",
     "Align Bottom", "Distribute Horizontally", "Pack Horizontally", "Distribute Vertically", "Pack Vertically"};
 const char *const kGroupButtonTitles[Canvas::NodeGroupLayout::buttonCount] = {
-    "Collapse Group", "Show Grouping", "Rename Group", "Copy", "Duplicate group with content", "Save to Catalog",
+    "Collapse Group", "Show Grouping", "Lock Group", "Rename Group", "Copy", "Duplicate group with content", "Save to Catalog",
     "Save to Disk", "Ungroup"};
 const char *const kButtonCommands[kPanelButtons] = {
     "canvas.undo", "canvas.redo", "canvas.align.left", "canvas.align.horizontal", "canvas.align.right",
@@ -178,6 +178,15 @@ void paintGroupButtonIcon(QPainter &p, Canvas::NodeGroupLayout::Button button, Q
         path.addRoundedRect(QRectF(8, 5, 12, 5), 1.5, 1.5);
         path.addRoundedRect(QRectF(8, 14, 7, 5), 1.5, 1.5);
         break;
+    case Button::Lock: // padlock: closed while locked, shackle lifted while free
+        path.addRoundedRect(QRectF(5, 11, 14, 10), 2, 2);
+        path.moveTo(8, 11);
+        path.lineTo(8, 8);
+        if (state)
+            path.cubicTo(8, 3.5, 16, 3.5, 16, 8), path.lineTo(16, 11);
+        else
+            path.cubicTo(8, 3.5, 15.5, 2.5, 16.5, 6.5);
+        break;
     case Button::Rename:
         path.moveTo(16.7, 3.7);
         path.lineTo(20.3, 7.3);
@@ -300,6 +309,24 @@ void CanvasWidget::toggleGroupCollapse(uint64_t groupId) {
     m_groupHoverId = 0;
     m_groupHoverButton = -1;
     emit statusMessageChanged(collapsed ? "Group collapsed" : "Group expanded");
+    update();
+}
+
+void CanvasWidget::toggleGroupLock(uint64_t groupId) {
+    auto before = m_scene.groups(), after = before;
+    bool locked = false;
+    for (auto &group : after)
+        if (group.id == groupId) {
+            group.locked = !group.locked;
+            locked = group.locked;
+        }
+    if (after == before)
+        return;
+    m_commandHistory.executeCommand(std::make_unique<Commands::SetGroupsCommand>(
+        &m_scene, std::move(before), std::move(after), locked ? "Lock Group" : "Unlock Group"));
+    StyledTooltip::hideTooltip();
+    m_groupHoverButton = -1;
+    emit statusMessageChanged(locked ? "Group locked" : "Group unlocked");
     update();
 }
 
@@ -481,6 +508,9 @@ bool CanvasWidget::groupPointerHover(QMouseEvent *event, const Canvas::Point2D &
             } else if (hoverButton == int(Groups::Button::Grouping)) {
                 title = I18n::text(owner->grouping ? "Hide Grouping" : "Show Grouping");
                 hint = I18n::text("Alignment tools for the nodes of this group.");
+            } else if (hoverButton == int(Groups::Button::Lock)) {
+                title = I18n::text(owner->locked ? "Unlock Group" : "Lock Group");
+                hint = I18n::text("A locked group cannot be moved, resized or selected.");
             } else {
                 title = I18n::text(kGroupButtonTitles[hoverButton]);
                 if (hoverButton == int(Groups::Button::Ungroup))
@@ -577,6 +607,10 @@ bool CanvasWidget::groupHeaderPress(QMouseEvent *event, const Canvas::Point2D &w
         event->accept();
         return true;
     }
+    if (group->locked) { // a locked frame cannot be dragged
+        event->accept();
+        return true;
+    }
     // Dragging the header moves every member; the move is undone as one step.
     m_scene.clearSelection();
     m_activeGroupId = group->id;
@@ -610,6 +644,7 @@ void CanvasWidget::groupHeaderButton(uint64_t groupId, int button, bool shift) {
     switch (Groups::Button(button)) {
     case Groups::Button::Collapse: toggleGroupCollapse(groupId); break;
     case Groups::Button::Grouping: toggleGroupGrouping(groupId); break;
+    case Groups::Button::Lock: toggleGroupLock(groupId); break;
     case Groups::Button::Rename: renameGroup(groupId); break;
     case Groups::Button::Copy: copyGroup(groupId); break;
     case Groups::Button::Duplicate: duplicateGroup(groupId); break;
@@ -943,7 +978,7 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
             continue;
         const int hovered = group.id == m_groupHoverId ? m_groupHoverButton : -1;
         const auto addStrip = [&](const Canvas::Rect &stripRect, int first, int last) {
-            const auto stripKey = "node_tex_group_actions_" + std::to_string(first) + "_" + std::to_string(hovered) + std::to_string(group.collapsed) + std::to_string(group.grouping) + "_" + std::to_string(hsKey) + "_" + std::to_string(scale) + "_" + theme;
+            const auto stripKey = "node_tex_group_actions_" + std::to_string(first) + "_" + std::to_string(hovered) + std::to_string(group.collapsed) + std::to_string(group.grouping) + std::to_string(group.locked) + "_" + std::to_string(hsKey) + "_" + std::to_string(scale) + "_" + theme;
             ensureTexture(textures, stripKey, [&] {
                 auto image = canvasImage({stripRect.width, stripRect.height}, scale);
                 QPainter p(&image);
@@ -952,7 +987,8 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
                 for (int i = first; i <= last; ++i) {
                     const auto b = Groups::button(*rect, i);
                     const QRectF box(b.x - stripRect.x, 0, b.width, b.height);
-                    const bool lit = i == hovered || (i == int(Groups::Button::Grouping) && group.grouping);
+                    const bool lit = i == hovered || (i == int(Groups::Button::Grouping) && group.grouping) ||
+                                     (i == int(Groups::Button::Lock) && group.locked);
                     if (lit) {
                         p.setPen(Qt::NoPen);
                         p.setBrush(UI::Theme::button(QColor(22, 62, 96)));
@@ -965,7 +1001,7 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
                     p.translate(box.center());
                     p.scale(hs, hs);
                     p.translate(-box.center());
-                    paintGroupButtonIcon(p, Groups::Button(i), box, i == int(Groups::Button::Collapse) ? group.collapsed : false);
+                    paintGroupButtonIcon(p, Groups::Button(i), box, i == int(Groups::Button::Collapse) ? group.collapsed : i == int(Groups::Button::Lock) ? group.locked : false);
                     p.restore();
                 }
                 return image;
