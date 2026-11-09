@@ -17,6 +17,8 @@ struct NodeGroup {
     bool collapsed{false}; // only the header is shown; members are hidden
     bool grouping{false};  // the alignment toolbar under the header is open
     bool locked{false};    // members cannot be selected, moved or resized; the frame cannot be dragged
+    bool palette{false};   // the colour panel above the header is open
+    std::string color;     // "#rrggbb" tint of the header, outline and background; empty = theme default
     bool operator==(const NodeGroup &) const = default;
 };
 
@@ -31,11 +33,11 @@ inline Rect header(const Rect &frame) {
     return {frame.x + headerInset, frame.y + headerInset, frame.width - headerInset * 2.f, headerHeight * headerScale()};
 }
 // Header buttons, left to right, as in the Electron GroupView.
-enum class Button { Collapse, Grouping, Lock, Rename, Copy, Duplicate, SaveToCatalog, SaveToDisk, Ungroup, Count };
+enum class Button { Collapse, Grouping, Lock, Palette, Rename, Copy, Duplicate, SaveToCatalog, SaveToDisk, Ungroup, Count };
 constexpr int buttonCount = int(Button::Count);
 constexpr float buttonSize = 30.f, buttonGap = 2.f;
-// Collapse, Grouping and Lock sit left of the title, the rest on the right.
-constexpr int leftButtonCount = 3;
+// Collapse, Grouping, Lock and Palette sit left of the title, the rest on the right.
+constexpr int leftButtonCount = 4;
 inline Rect button(const Rect &frame, int index) {
     const auto h = header(frame);
     const float s = headerScale(), size = buttonSize * s, gap = buttonGap * s;
@@ -80,6 +82,32 @@ inline int toolbarAt(const Rect &frame, float x, float y) {
         return -1;
     for (int i = 0; i < toolCount; ++i)
         if (toolbarButton(frame, i).contains(x, y))
+            return i;
+    return -1;
+}
+// Colour panel (Palette button): index 0 resets to the theme colour, 1.. are the swatches. It floats above the
+// frame like the alignment toolbar and steps one row higher while that toolbar is open too.
+constexpr int paletteCount = 10;
+inline const char *paletteColor(int index) {
+    static const char *const colors[paletteCount] = {"",        "#22d3ee", "#3b82f6", "#a855f7", "#ec4899",
+                                                     "#ef4444", "#f97316", "#facc15", "#22c55e", "#e2e8f0"};
+    return colors[index];
+}
+inline Rect paletteButton(const Rect &frame, int index, bool raised) {
+    const float s = headerScale();
+    return {frame.x + (12.f + index * (toolSize + toolGap)) * s,
+            frame.y - (toolSize + 8.f) * s * (raised ? 2.f : 1.f), toolSize * s, toolSize * s};
+}
+inline Rect paletteRect(const Rect &frame, bool raised) {
+    const auto first = paletteButton(frame, 0, raised), last = paletteButton(frame, paletteCount - 1, raised);
+    const float s = headerScale();
+    return {first.x - 4.f * s, first.y - 3.f * s, last.right() - first.x + 8.f * s, (toolSize + 6.f) * s};
+}
+inline int paletteAt(const Rect &frame, bool raised, float x, float y) {
+    if (!toolbarVisible())
+        return -1;
+    for (int i = 0; i < paletteCount; ++i)
+        if (paletteButton(frame, i, raised).contains(x, y))
             return i;
     return -1;
 }

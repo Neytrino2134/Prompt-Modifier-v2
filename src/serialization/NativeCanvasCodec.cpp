@@ -150,6 +150,8 @@ QByteArray SceneSerializer::serializeToByteArray(const Canvas::CanvasScene &scen
             gObj["collapsed"] = true;
         if (group.locked)
             gObj["locked"] = true;
+        if (!group.color.empty())
+            gObj["color"] = QString::fromStdString(group.color);
         groupArray.append(gObj);
     }
     if (!groupArray.isEmpty())
@@ -345,6 +347,7 @@ bool SceneSerializer::deserializeFromByteArray(const QByteArray &data, Canvas::C
         group.title = gObj["title"].toString().toStdString();
         group.collapsed = gObj["collapsed"].toBool(false);
         group.locked = gObj["locked"].toBool(false);
+        group.color = gObj["color"].toString().toStdString();
         for (const auto &member : gObj["nodeIds"].toArray())
             if (const auto id = static_cast<Canvas::EntityId>(member.toInteger(0)); outScene.getEntity(id))
                 group.members.push_back(id);

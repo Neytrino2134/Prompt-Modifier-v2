@@ -101,6 +101,17 @@ void ImageRenderer::renderGroupFrames(const HostedNodeFrame &hosted, float zoom)
                                              0.56f + 0.2f * float(accent.blueF()), 0.8f);
         // Dark blue frame tinted by the theme accent, matching the app panels.
         const auto tint = [&](float navy, float a) { return navy * 0.8f + a * 0.2f; };
+        if (frame.tinted) {
+            // The group's own colour: outline in full tone, header darkened, background a faint wash of it.
+            const auto mix = [&](float dark, float c, float amount) { return dark * (1.f - amount) + c * amount; };
+            const DirectX::XMFLOAT4 own(frame.r, frame.g, frame.b, frame.active ? 1.f : 0.9f);
+            draw(frame.rect, {mix(0.08f, frame.r, 0.30f), mix(0.10f, frame.g, 0.30f), mix(0.14f, frame.b, 0.30f), 0.22f},
+                 own, border, Canvas::NodeGroupLayout::radius);
+            draw(Canvas::NodeGroupLayout::header(frame.rect),
+                 {mix(0.06f, frame.r, 0.55f), mix(0.08f, frame.g, 0.55f), mix(0.11f, frame.b, 0.55f), 0.92f}, {0, 0, 0, 0},
+                 0.0f, Canvas::NodeGroupLayout::radius - Canvas::NodeGroupLayout::headerInset);
+            continue;
+        }
         draw(frame.rect, {tint(0.10f, float(accent.redF())), tint(0.20f, float(accent.greenF())), tint(0.34f, float(accent.blueF())), 0.16f},
              edge, border, Canvas::NodeGroupLayout::radius);
         draw(Canvas::NodeGroupLayout::header(frame.rect),

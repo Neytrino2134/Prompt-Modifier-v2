@@ -24,6 +24,8 @@ struct HostedSprite {
 struct GroupFrameView {
     Canvas::Rect rect;
     bool active{false}; // drop target or being dragged
+    bool tinted{false}; // the group has its own colour (header, outline and background take its tone)
+    float r{0.f}, g{0.f}, b{0.f};
 };
 
 struct HostedNodeFrame {
