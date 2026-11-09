@@ -86,8 +86,10 @@ int ExternalImageBridge::deliver(const ImageBridge::Request& request) {
         // Private MainWindow slots: the same entry points as the header buttons and
         // global hotkeys. The main window stays where it is, so a screenshot can
         // capture the viewer and the clipboard hub opens on its own.
+        if(request.action==ImageBridge::ActionCaptureHub)
+            return QMetaObject::invokeMethod(window,"showCaptureClipboardHub",Qt::QueuedConnection,Q_ARG(QRect,request.area))?0:-1;
         const char* slot=request.action==ImageBridge::ActionScreenshot?"startRegionScreenshot"
-            :request.action==ImageBridge::ActionCaptureHub?"showCaptureClipboardHub":"showClipboardHub";
+            :request.action==ImageBridge::ActionCaptureHubHide?"hideCaptureClipboardHub":"showClipboardHub";
         return QMetaObject::invokeMethod(window,slot,Qt::QueuedConnection)?0:-1;
     }
     auto* canvas=window?window->findChild<UI::CanvasWidget*>():nullptr;

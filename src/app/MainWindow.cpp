@@ -259,7 +259,12 @@ void MainWindow::startFullScreenshot() {
     });
 }
 
-void MainWindow::showCaptureClipboardHub() {
+void MainWindow::hideCaptureClipboardHub() {
+    if (m_captureClipboardHub)
+        m_captureClipboardHub->hide();
+}
+
+void MainWindow::showCaptureClipboardHub(const QRect &area) {
     if (!m_captureClipboardHub) {
         m_captureClipboardHub = new UI::ClipboardHub(m_clipboardHistory);
         m_captureClipboardHub->setObjectName("captureClipboardHubWindow");
@@ -269,9 +274,12 @@ void MainWindow::showCaptureClipboardHub() {
     m_captureClipboardHub->setCompactMode(true, false);
     m_captureClipboardHub->resize(420, 540);
     m_captureClipboardHub->setAlwaysOnTop(true, false);
-    if (auto *screen = QGuiApplication::primaryScreen()) {
-        const QRect area = screen->availableGeometry();
-        m_captureClipboardHub->move(area.right() - 420 - 24, area.center().y() - 270);
+    // The tool already chose the spot right next to the selection frame.
+    if (area.isValid())
+        m_captureClipboardHub->setGeometry(area);
+    else if (auto *screen = QGuiApplication::primaryScreen()) {
+        const QRect available = screen->availableGeometry();
+        m_captureClipboardHub->move(available.right() - 420 - 24, available.center().y() - 270);
     }
     m_captureClipboardHub->show();
     m_captureClipboardHub->raise();

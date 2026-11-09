@@ -140,10 +140,22 @@ void ScreenshotService::createOverlay() {
     m_overlay->setSaveEnabled(true);
     m_overlay->setSettingsEnabled(true);
     // The mini Clipboard HUB is a PromptModifier2 window: it opens there, always on top of this overlay.
+    m_overlay->setBuiltInTooltips(true);
+    // The button is an on/off switch: show the HUB right next to the frame, or hide it again.
     connect(m_overlay,&CaptureOverlayWidget::clipboardHubRequested,this,[this] {
-        sendToPromptModifier(ImageBridge::commandRequest(ImageBridge::ActionCaptureHub),[this](const auto& result) {
+        m_hubShown=!m_hubShown;
+        m_overlay->setHubChecked(m_hubShown);
+        auto request=ImageBridge::commandRequest(m_hubShown?ImageBridge::ActionCaptureHub:ImageBridge::ActionCaptureHubHide);
+        if(m_hubShown)request.area=m_overlay->hubGeometry(QSize(420,540));
+        sendToPromptModifier(request,[this](const auto& result) {
             if(!result.ok)notify(L("Cannot open the Clipboard HUB: ","Не удалось открыть Clipboard HUB: ")+result.error,true);
         });
+    });
+    // The HUB belongs to the capture: it goes away with the overlay.
+    connect(m_overlay,&CaptureOverlayWidget::overlayHidden,this,[this] {
+        if(!m_hubShown)return;
+        m_hubShown=false;
+        sendToPromptModifier(ImageBridge::commandRequest(ImageBridge::ActionCaptureHubHide),{});
     });
     connect(m_overlay,&CaptureOverlayWidget::settingsRequested,this,&ScreenshotService::openSettings);
     connect(m_overlay,&CaptureOverlayWidget::regionSaved,this,[this](const QImage& image) {

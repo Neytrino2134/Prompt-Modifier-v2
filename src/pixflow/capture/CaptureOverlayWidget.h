@@ -8,7 +8,7 @@
 #include <QPointer>
 class QPlainTextEdit;
 class QGridLayout;
-class QShortcut;class QVariantAnimation;class QGraphicsOpacityEffect;
+class QTimer;class QShortcut;class QVariantAnimation;class QGraphicsOpacityEffect;
 namespace QuickCanvas {
 class CaptureOverlayWidget : public QWidget {
     Q_OBJECT
@@ -23,6 +23,12 @@ public:
     void setSaveEnabled(bool enabled);
     // Shows the "Settings" button; hosts handling settingsRequested enable it.
     void setSettingsEnabled(bool enabled);
+    // Hosts that show the HUB in another process drive the toggle state themselves.
+    void setHubChecked(bool checked);
+    // Global rectangle for the HUB window: right next to the selection frame, clear of both toolbars.
+    QRect hubGeometry(QSize desired) const;
+    // Prompt Modifier styled tooltips above the buttons, for processes without the application-wide tooltip.
+    void setBuiltInTooltips(bool enabled);
     void startCapture();
     void startCapture(const QImage& image,const QRect& geometry);
     QImage resultImage() const;
@@ -33,6 +39,7 @@ signals:
     void regionCopied(const QImage& image);
     void regionSaved(const QImage& image);
     void settingsRequested();
+    void overlayHidden();
     void captureCancelled();
     void clipboardHistoryRequested(const QImage& image);
     void clipboardHubRequested();
@@ -76,6 +83,12 @@ private:
     void setPanelOpacity(qreal opacity);void fadePanelsOut();void revealPanels();
     QPushButton *m_undoButton{},*m_redoButton{},*m_historyButton{},*m_hubButton{},*m_textButton{},*m_saveButton{},*m_settingsButton{};
     QPointer<QWidget> m_clipboardHub;
+    bool m_builtInTooltips{false};
+    QWidget* m_tooltip{};
+    QPointer<QWidget> m_tooltipTarget;
+    QTimer* m_tooltipTimer{};
+    void showTooltip(QWidget* button);
+    void hideTooltip();
     QSize m_hubSize;
     bool m_hubOpen=false,m_placingHub=false;
     void placeClipboardHub();

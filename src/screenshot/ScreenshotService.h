@@ -49,5 +49,6 @@ private:
     ImageViewerApp::PromptModifierBridgeClient m_bridge;
     QQueue<QPair<ImageBridge::Request,Done>> m_outbox;
     bool m_capturing=false;
+    bool m_hubShown=false;
 };
 }

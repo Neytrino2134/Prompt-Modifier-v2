@@ -35,6 +35,9 @@
 #include <QToolTip>
 #include <QPlainTextEdit>
 #include <QFontMetricsF>
+#include <QLabel>
+#include <QRegularExpression>
+#include <QGraphicsDropShadowEffect>
 #include <cmath>
 #include <algorithm>
 namespace QuickCanvas {
@@ -216,7 +219,7 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
         button->setStyleSheet("QPushButton {padding:0;border:0;border-radius:5px;background:#142438;} QPushButton:hover {background:#007dbd;} QPushButton:pressed {background:#006da5;}");
         actions->addWidget(button);connect(button,&QPushButton::clicked,this,callback);return button;
     };
-    // Left to right: settings, Clipboard HUB | Image to text, save to file, canvas, Clipboard history, copy, close.
+    // Left to right: settings, Clipboard HUB | Image to text, Clipboard history, canvas, save to file, copy, close.
     m_settingsButton=add(25,"Настройки скриншотов","captureSettings",[this]{emit settingsRequested();});
     m_settingsButton->hide();
     m_hubButton=add(12,"Показать / скрыть мини Clipboard HUB","captureClipboardHub",[this]{
@@ -234,13 +237,13 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
         dismiss(true);emit imageToTextRequested(image);
     });
     m_textButton->hide();
+    m_historyButton=add(9,"В Clipboard\nСохранить снимок в историю, продолжить редактирование","captureHistory",[this]{finishText(true);const auto image=resultImage();if(!image.isNull())emit clipboardHistoryRequested(image);});
+    add(10,"На холст (Enter)","captureSend",[this]{complete(false);});
     m_saveButton=add(24,"Сохранить\nСохранить выделенную область в папку скриншотов","captureSave",[this]{
         finishText(true);const auto image=resultImage();if(image.isNull())return;
         dismiss(true);emit regionSaved(image);
     });
     m_saveButton->hide();
-    add(10,"На холст (Enter)","captureSend",[this]{complete(false);});
-    m_historyButton=add(9,"В Clipboard\nСохранить снимок в историю, продолжить редактирование","captureHistory",[this]{finishText(true);const auto image=resultImage();if(!image.isNull())emit clipboardHistoryRequested(image);});
     add(8,"Копировать (Ctrl+C)","captureCopy",[this]{complete(true);});
     add(11,"Отмена (Esc)","captureCancel",[this]{cancelCapture();});
     auto shortcut=[&](QString id,QString title,QList<QKeySequence> defaults,auto callback){auto& registry=UI::ShortcutRegistry::instance();registry.add(id,"Скриншот",title,defaults,this,callback);auto* key=new QShortcut(this);key->setKeys(registry.command(id)->keys);key->setContext(Qt::WidgetWithChildrenShortcut);connect(key,&QShortcut::activated,this,callback);connect(&registry,&UI::ShortcutRegistry::changed,key,[key,id]{key->setKeys(UI::ShortcutRegistry::instance().command(id)->keys);});m_shortcuts.append(key);};
@@ -267,6 +270,8 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
         if(m_panelOpacity<0.01){m_toolbar->hide();m_drawingToolbar->hide();m_placingHub=true;if(m_clipboardHub && m_hubOpen)m_clipboardHub->hide();m_placingHub=false;if(!m_dragging)revealPanels();}
     });
     setPanelOpacity(1);
+    m_tooltipTimer=new QTimer(this);m_tooltipTimer->setSingleShot(true);m_tooltipTimer->setInterval(120);
+    connect(m_tooltipTimer,&QTimer::timeout,this,[this]{if(m_tooltipTarget&&m_tooltipTarget->underMouse())showTooltip(m_tooltipTarget);});
     qApp->installEventFilter(this);
     m_toolbar->hide();m_drawingToolbar->hide();setTool(Tool::Move);
 }
@@ -293,7 +298,7 @@ void CaptureOverlayWidget::detachClipboardHub() {
     if(m_clipboardHub){m_clipboardHub->removeEventFilter(this);m_clipboardHub->hide();m_clipboardHub->setWindowOpacity(1);if(m_clipboardHub->windowHandle())m_clipboardHub->windowHandle()->setTransientParent(nullptr);}
     m_clipboardHub.clear();
 }
-void CaptureOverlayWidget::hideEvent(QHideEvent* event){m_panelFade->stop();m_panelsSuppressed=false;detachClipboardHub();setPanelOpacity(1);QWidget::hideEvent(event);}
+void CaptureOverlayWidget::hideEvent(QHideEvent* event){hideTooltip();emit overlayHidden();m_panelFade->stop();m_panelsSuppressed=false;detachClipboardHub();setPanelOpacity(1);QWidget::hideEvent(event);}
 void CaptureOverlayWidget::placeClipboardHub() {
     if(!m_clipboardHub || !m_hubOpen || m_panelsSuppressed || m_dragging)return;
     m_placingHub=true;
@@ -395,7 +400,77 @@ void CaptureOverlayWidget::finishText(bool apply) {
     }
     setFocus();update();
 }
+void CaptureOverlayWidget::setHubChecked(bool checked){QSignalBlocker block(m_hubButton);m_hubButton->setChecked(checked);}
+QRect CaptureOverlayWidget::hubGeometry(QSize desired) const {
+    if(m_state.area.isEmpty())return {};
+    const QRect selected(mapToGlobal(m_state.area.topLeft()),m_state.area.size());
+    auto* monitor=QGuiApplication::screenAt(selected.center());
+    const auto available=(monitor?monitor->availableGeometry():geometry()).intersected(geometry());
+    const QRect toolbar=m_toolbar->isVisible()?QRect(m_toolbar->mapToGlobal(QPoint()),m_toolbar->size()):QRect();
+    const QRect drawing=m_drawingToolbar->isVisible()?QRect(m_drawingToolbar->mapToGlobal(QPoint()),m_drawingToolbar->size()):QRect();
+    return captureHubGeometry(selected,available,desired,toolbar,drawing);
+}
+void CaptureOverlayWidget::setBuiltInTooltips(bool enabled){m_builtInTooltips=enabled;if(!enabled)hideTooltip();}
+void CaptureOverlayWidget::hideTooltip() {
+    if(m_tooltipTimer)m_tooltipTimer->stop();
+    m_tooltipTarget.clear();
+    if(m_tooltip){m_tooltip->hide();m_tooltip->deleteLater();m_tooltip=nullptr;}
+}
+// Same card as the application tooltip: bold title, shortcut badge, grey description; shown above the button.
+void CaptureOverlayWidget::showTooltip(QWidget* button) {
+    if(!button||!button->isVisible())return;
+    const QStringList lines=button->toolTip().trimmed().split('\n');
+    QString title=lines.value(0).trimmed(),badge;
+    const auto match=QRegularExpression(R"(\s*[\(\[]([^()\[\]]+)[\)\]]\s*$)").match(title);
+    if(match.hasMatch()){badge=match.captured(1);title=title.left(match.capturedStart()).trimmed();}
+    QStringList description;for(int i=1;i<lines.size();++i)if(!lines[i].trimmed().isEmpty())description<<lines[i].trimmed();
+    if(title.isEmpty())return;
+    if(m_tooltip){m_tooltip->hide();m_tooltip->deleteLater();}
+    auto* tip=new QWidget(nullptr,Qt::ToolTip|Qt::FramelessWindowHint|Qt::NoDropShadowWindowHint|Qt::WindowDoesNotAcceptFocus);
+    m_tooltip=tip;
+    tip->setAttribute(Qt::WA_TranslucentBackground,true);tip->setAttribute(Qt::WA_ShowWithoutActivating,true);tip->setAttribute(Qt::WA_TransparentForMouseEvents,true);
+    auto* root=new QVBoxLayout(tip);root->setContentsMargins(10,10,10,10);root->setSizeConstraint(QLayout::SetFixedSize);
+    auto* card=new QWidget(tip);card->setObjectName("captureTooltipCard");
+    card->setStyleSheet("#captureTooltipCard {background-color:#171f2c;border:1px solid #334155;border-radius:7px;}");
+    auto* shadow=new QGraphicsDropShadowEffect(card);shadow->setBlurRadius(16);shadow->setColor(QColor(0,0,0,170));shadow->setOffset(0,4);card->setGraphicsEffect(shadow);
+    auto* column=new QVBoxLayout(card);column->setContentsMargins(10,8,12,8);column->setSpacing(3);
+    auto* header=new QHBoxLayout;header->setSpacing(8);
+    auto* titleLabel=new QLabel(title,card);titleLabel->setTextFormat(Qt::PlainText);
+    titleLabel->setStyleSheet("color:#f8fafc;background:transparent;border:none;font-size:13px;font-weight:700;");
+    header->addWidget(titleLabel);
+    if(!badge.isEmpty()){
+        auto* badgeLabel=new QLabel(badge,card);
+        badgeLabel->setStyleSheet("background-color:rgba(14,165,233,0.12);color:#38bdf8;border:1px solid rgba(56,189,248,0.55);border-radius:4px;padding:1px 6px;font-size:11px;font-weight:700;");
+        header->addWidget(badgeLabel,0,Qt::AlignVCenter);
+    }
+    column->addLayout(header);
+    if(!description.isEmpty()){
+        auto* text=new QLabel(description.join('\n'),card);text->setTextFormat(Qt::PlainText);
+        text->setStyleSheet("color:#94a3b8;background:transparent;border:none;font-size:11px;");
+        column->addWidget(text);
+    }
+    root->addWidget(card);
+    tip->adjustSize();
+    const QPoint top=button->mapToGlobal(QPoint(button->width()/2,0));
+    auto* screen=QGuiApplication::screenAt(top);const QRect area=screen?screen->geometry():geometry();
+    // The 10 px margin around the card holds its shadow; the card itself ends 2 px above the button.
+    int x=std::clamp(top.x()-tip->width()/2,area.left(),std::max(area.left(),area.right()+1-tip->width()));
+    int y=top.y()-tip->height()+8;
+    if(y<area.top())y=button->mapToGlobal(QPoint(0,button->height())).y()-8;
+    tip->move(x,y);tip->show();
+}
 bool CaptureOverlayWidget::eventFilter(QObject* object,QEvent* event) {
+    if(m_builtInTooltips&&m_tooltipTimer) {
+        auto* button=qobject_cast<QPushButton*>(object);
+        if(button&&(m_toolbar->isAncestorOf(button)||m_drawingToolbar->isAncestorOf(button))) {
+            switch(event->type()) {
+            case QEvent::ToolTip:return true;
+            case QEvent::Enter:if(!button->toolTip().isEmpty()){m_tooltipTarget=button;m_tooltipTimer->start();}break;
+            case QEvent::Leave:case QEvent::MouseButtonPress:case QEvent::Hide:if(m_tooltipTarget==button)hideTooltip();break;
+            default:break;
+            }
+        }
+    }
     if(object==m_clipboardHub && !m_placingHub && event->type()==QEvent::Hide){m_hubOpen=false;m_hubButton->setChecked(false);}
     if(object==m_textEditor && event->type()==QEvent::KeyPress) {
         auto* key=static_cast<QKeyEvent*>(event);

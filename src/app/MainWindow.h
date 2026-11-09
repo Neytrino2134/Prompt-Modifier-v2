@@ -81,7 +81,8 @@ class MainWindow : public QMainWindow {
     // Full-screen capture (monitor chosen in Settings > ScreenShots): handed to the tool, saved in-process otherwise.
     void startFullScreenshot();
     // Compact always-on-top Clipboard HUB requested from the screenshot tool's overlay.
-    void showCaptureClipboardHub();
+    void showCaptureClipboardHub(const QRect &area);
+    void hideCaptureClipboardHub();
     // Image bridge entry points for the screenshot tool. Returns an error, empty on success.
     QString addImageToClipboardHistory(const QImage &image);
     void recognizeScreenshotText(const QImage &image);

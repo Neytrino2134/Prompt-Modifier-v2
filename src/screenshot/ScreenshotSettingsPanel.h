@@ -26,5 +26,7 @@ class ScreenshotSettingsWindow final : public QDialog {
     Q_OBJECT
 public:
     explicit ScreenshotSettingsWindow(QWidget* parent = nullptr);
+protected:
+    void showEvent(QShowEvent* event) override;
 };
 }

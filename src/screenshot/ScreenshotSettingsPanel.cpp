@@ -1,6 +1,9 @@
 #include "ScreenshotSettingsPanel.h"
 #include "ScreenshotSettings.h"
 #include "app/ShortcutRegistry.h"
+#include "app/DialogChrome.h"
+#include <QShowEvent>
+#include <QTimer>
 #include <QButtonGroup>
 #include <QComboBox>
 #include <QDesktopServices>
@@ -137,25 +140,51 @@ void ScreenshotSettingsPanel::applyFolder() {
 }
 
 ScreenshotSettingsWindow::ScreenshotSettingsWindow(QWidget* parent)
-    : QDialog(parent, Qt::Dialog | Qt::WindowStaysOnTopHint | Qt::WindowCloseButtonHint) {
+    : QDialog(parent, Qt::Dialog | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint) {
     setObjectName("screenshotSettingsWindow");
     setWindowTitle(QStringLiteral("Screenshot Settings"));
     setAttribute(Qt::WA_QuitOnClose, false);
-    setMinimumWidth(520);
-    setStyleSheet(
-        "QDialog,QWidget#screenshotSettingsWindow {background:#0f1926;color:#dce8f5;}"
-        "QLabel,QRadioButton {color:#dce8f5;background:transparent;}"
-        "QGroupBox {border:1px solid #2a3f58;border-radius:8px;margin-top:14px;padding:12px 10px 10px 10px;color:#dce8f5;font-weight:600;}"
-        "QGroupBox::title {subcontrol-origin:margin;left:10px;padding:0 4px;}"
-        "QLineEdit,QComboBox,QKeySequenceEdit {background:#142438;color:#dce8f5;border:1px solid #354b64;border-radius:5px;padding:4px 6px;}"
-        "QComboBox QAbstractItemView {background:#142438;color:#dce8f5;selection-background-color:#007dbd;}"
-        "QPushButton {background:#17314a;color:#dce8f5;border:0;border-radius:5px;padding:6px 12px;}"
-        "QPushButton:hover {background:#007dbd;} QPushButton:disabled {color:#6b7f95;}");
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(16, 14, 16, 14);
-    layout->addWidget(new ScreenshotSettingsPanel(this));
-    auto* close = new QPushButton(QStringLiteral("Закрыть"), this);
+    setMinimumWidth(540);
+    // Dark from the very first frame: no white native background while the window is created.
+    QPalette dark = palette();
+    dark.setColor(QPalette::Window, QColor("#0f1926"));
+    dark.setColor(QPalette::Base, QColor("#142438"));
+    dark.setColor(QPalette::WindowText, QColor("#dce8f5"));
+    dark.setColor(QPalette::Text, QColor("#dce8f5"));
+    setPalette(dark);
+    setAutoFillBackground(true);
+    setWindowOpacity(0);
+    setStyleSheet("QDialog#screenshotSettingsWindow {background:#0f1926;color:#dce8f5;}");
+    // Same custom title bar, outline and rounded corners as the other Prompt Modifier windows.
+    auto* outer = new QVBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(0);
+    outer->addWidget(new UI::DialogTitleBar(this));
+    // Styles apply to the body only, so the title bar keeps its own look.
+    auto* host = new QWidget(this);
+    host->setObjectName("screenshotSettingsBody");
+    host->setStyleSheet(
+        "QWidget#screenshotSettingsBody {background:#0f1926;}"
+        "#screenshotSettingsBody QLabel,#screenshotSettingsBody QRadioButton {color:#dce8f5;background:transparent;}"
+        "#screenshotSettingsBody QGroupBox {border:1px solid #2a3f58;border-radius:8px;margin-top:14px;padding:12px 10px 10px 10px;color:#dce8f5;font-weight:600;}"
+        "#screenshotSettingsBody QGroupBox::title {subcontrol-origin:margin;left:10px;padding:0 4px;}"
+        "#screenshotSettingsBody QLineEdit,#screenshotSettingsBody QComboBox,#screenshotSettingsBody QKeySequenceEdit {background:#142438;color:#dce8f5;border:1px solid #354b64;border-radius:5px;padding:4px 6px;}"
+        "#screenshotSettingsBody QComboBox QAbstractItemView {background:#142438;color:#dce8f5;selection-background-color:#007dbd;}"
+        "#screenshotSettingsBody QPushButton {background:#17314a;color:#dce8f5;border:0;border-radius:5px;padding:6px 12px;}"
+        "#screenshotSettingsBody QPushButton:hover {background:#007dbd;} #screenshotSettingsBody QPushButton:disabled {color:#6b7f95;}");
+    auto* body = new QVBoxLayout(host);
+    body->setContentsMargins(16, 14, 16, 14);
+    body->addWidget(new ScreenshotSettingsPanel(host));
+    auto* close = new QPushButton(QStringLiteral("Закрыть"), host);
     connect(close, &QPushButton::clicked, this, &QDialog::accept);
-    layout->addWidget(close, 0, Qt::AlignRight);
+    body->addWidget(close, 0, Qt::AlignRight);
+    outer->addWidget(host, 1);
+    resize(560, 620);
+}
+
+void ScreenshotSettingsWindow::showEvent(QShowEvent* event) {
+    QDialog::showEvent(event);
+    // Reveal after the first paint, so the window never flashes white.
+    QTimer::singleShot(40, this, [this] { setWindowOpacity(1); });
 }
 }
