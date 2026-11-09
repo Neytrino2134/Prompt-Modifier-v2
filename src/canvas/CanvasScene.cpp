@@ -196,6 +196,18 @@ void CanvasScene::clear() {
     notifyChanged();
 }
 
+bool CanvasScene::isLockedMember(EntityId id) const {
+    if (m_lockedMembers.empty())
+        return false;
+    if (m_lockedMembers.contains(id))
+        return true;
+    if (!m_rectangles.contains(id))
+        return false;
+    const auto it = m_entities.find(id);
+    return it != m_entities.end() &&
+           m_lockedMembers.contains(static_cast<const RectangleEntity*>(it->second.get())->attachedId);
+}
+
 void CanvasScene::setGroups(std::vector<NodeGroup> groups) {
     for (const auto& group : groups)
         m_nextGroupId = std::max(m_nextGroupId, group.id + 1);
@@ -209,7 +221,7 @@ void CanvasScene::setGroups(std::vector<NodeGroup> groups) {
             m_lockedMembers.insert(group.members.begin(), group.members.end());
     }
     for (auto it = m_selectedIds.begin(); it != m_selectedIds.end();) { // hidden or locked entities cannot stay selected
-        if (m_collapsedMembers.contains(*it) || m_lockedMembers.contains(*it)) {
+        if (m_collapsedMembers.contains(*it) || isLockedMember(*it)) {
             if (auto entity = getEntity(*it))
                 entity->setSelected(false);
             it = m_selectedIds.erase(it);
@@ -271,22 +283,31 @@ void CanvasScene::syncRectangles() {
         if (found == m_entities.end())
             continue;
         auto* mark = static_cast<RectangleEntity*>(found->second.get());
-        if (!mark->attachedId)
-            continue;
-        const auto parent = getEntity(mark->attachedId);
-        if (!parent) {
-            mark->attachedId = 0;
-            continue;
-        }
-        const Rect pb = parent->getBounds();
         Rect sb = mark->getBounds();
+        if (mark->attachedId && !getEntity(mark->attachedId))
+            mark->attachedId = 0;
+        if (mark->anchored && !same(sb, mark->lastSelf)) {
+            // The mark itself was moved or resized: it sticks to the image its centre is over, or becomes free.
+            EntityId target = 0;
+            float topZ = -1e30f;
+            for (CanvasEntity* candidate : m_spatialIndex.queryPointAll(sb.x + sb.width * .5f, sb.y + sb.height * .5f))
+                if (candidate->getType() == EntityType::Image && !isCollapsedMember(candidate->getId()) &&
+                    candidate->getZOrder() >= topZ) {
+                    target = candidate->getId();
+                    topZ = candidate->getZOrder();
+                }
+            mark->attachedId = target;
+            mark->anchored = false;
+        }
+        const auto parent = mark->attachedId ? getEntity(mark->attachedId) : nullptr;
+        const Rect pb = parent ? parent->getBounds() : Rect{0, 0, 1, 1};
         if (!mark->anchored) {
             mark->lastParent = pb;
             mark->lastSelf = sb;
             mark->anchored = true;
             continue;
         }
-        if (!same(pb, mark->lastParent) && same(sb, mark->lastSelf)) {
+        if (parent && !same(pb, mark->lastParent) && same(sb, mark->lastSelf)) {
             const Rect& lp = mark->lastParent;
             const float sx = lp.width > 0.f ? pb.width / lp.width : 1.f, sy = lp.height > 0.f ? pb.height / lp.height : 1.f;
             sb = {pb.x + (sb.x - lp.x) * sx, pb.y + (sb.y - lp.y) * sy, sb.width * sx, sb.height * sy};

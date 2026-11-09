@@ -86,8 +86,9 @@ public:
     // Members of collapsed groups are hidden: not drawn, hit, selected or wired.
     bool isCollapsedMember(EntityId id) const { return m_collapsedMembers.contains(id); }
     bool hasCollapsedMembers() const { return !m_collapsedMembers.empty(); }
-    // Members of a locked group cannot be hit, selected, moved or resized.
-    bool isLockedMember(EntityId id) const { return m_lockedMembers.contains(id); }
+    // Members of a locked group cannot be hit, selected, moved or resized; neither can a rectangle mark
+    // attached to such a member.
+    bool isLockedMember(EntityId id) const;
     // Frame around the live, on-canvas members (minus `exclude`); none when no member is left.
     std::optional<Rect> groupFrame(const NodeGroup& group, const std::unordered_set<EntityId>* exclude = nullptr) const;
 
