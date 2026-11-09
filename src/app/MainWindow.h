@@ -78,6 +78,10 @@ class MainWindow : public QMainWindow {
     // Hands the capture to PromptModifierScreenshot.exe; the in-process overlay is the fallback.
     void startRegionScreenshot();
     void startInProcessScreenshot();
+    // Full-screen capture (monitor chosen in Settings > ScreenShots): handed to the tool, saved in-process otherwise.
+    void startFullScreenshot();
+    // Compact always-on-top Clipboard HUB requested from the screenshot tool's overlay.
+    void showCaptureClipboardHub();
     // Image bridge entry points for the screenshot tool. Returns an error, empty on success.
     QString addImageToClipboardHistory(const QImage &image);
     void recognizeScreenshotText(const QImage &image);

@@ -1,5 +1,6 @@
 #include "services/ModelCatalog.h"
 #include "SpeechModelChoices.h"
+#include "screenshot/ScreenshotSettingsPanel.h"
 #include "ShortcutRegistry.h"
 #include "ApiKeyFields.h"
 #include "NotificationPreferences.h"
@@ -332,6 +333,7 @@ void SettingsDialog::setupUi() {
     auto *soundPage = addPage(createSoundTab(), "🔊 Sound", "Sound notifications for finished and failed generations.");
     auto *cloudPage = addPage(createCloudTab(), "☁️ Cloud & Backup", "Local project backups and cloud synchronization.");
     auto *trayPage = addPage(createTrayTab(), "🗔 Tray & Window", "System tray behavior when closing or minimizing the window.");
+    auto *screenshotsPage = addPage(new ScreenshotTool::ScreenshotSettingsPanel, "📷 ScreenShots", "Горячие клавиши, дисплей для снимка экрана и папка сохранения скриншотов.");
     auto *shortcuts = new QWidget(this);
     shortcuts->setProperty("noScroll", true);
     auto *shortcutsLayout = new QVBoxLayout(shortcuts);
@@ -345,7 +347,8 @@ void SettingsDialog::setupUi() {
                   {autosavePage, IconType::Save, "Автосохранение и хранилище", "Интервал автосохранения сессии и папки для сгенерированных файлов."},
                   {soundPage, IconType::StatusToggleBars, "Звук и уведомления", "Уведомления и звуки о завершении и ошибках генерации."},
                   {cloudPage, IconType::ArchiveBox, "Облако и резервные копии", "Локальные бэкапы проектов и синхронизация."},
-                  {trayPage, IconType::WinMinimize, "Трей и окно", "Поведение приложения при закрытии и сворачивании окна."}});
+                  {trayPage, IconType::WinMinimize, "Трей и окно", "Поведение приложения при закрытии и сворачивании окна."},
+                  {screenshotsPage, IconType::FullscreenBox, "ScreenShots", "Клавиши снимков, дисплей для полного экрана и папка скриншотов."}});
     // The page frame shows immediately with a spinner; the command list is built on the next frames.
     connect(m_tabWidget, &QTabWidget::currentChanged, shortcuts, [this, shortcuts, shortcutsLayout, shortcutsPage](int index) {
         if (index != m_tabWidget->indexOf(shortcutsPage) || shortcutsLayout->count() != 0)

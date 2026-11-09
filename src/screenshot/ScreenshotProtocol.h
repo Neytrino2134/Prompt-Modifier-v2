@@ -11,17 +11,20 @@
 // Shared by PromptModifierScreenshot (server, one resident instance per user) and
 // PromptModifier2 (client). Transport: QLocalSocket, one command word per line:
 //   "capture"        start an area capture now
+//   "capture_screen" capture the configured monitor(s) and save the file at once
 //   "reload_hotkeys" re-read the global hotkey from the shared shortcut settings
 //   "noop"           only wakes / checks the running instance
 // Captures travel back to PromptModifier2 over the image bridge (ViewerBridgeProtocol.h).
 namespace ScreenshotTool {
 inline const QString ExecutableName=QStringLiteral("PromptModifierScreenshot.exe");
 inline const QByteArray CommandCapture="capture";
+inline const QByteArray CommandCaptureScreen="capture_screen";
 inline const QByteArray CommandReloadHotkeys="reload_hotkeys";
 inline const QByteArray CommandNoop="noop";
 // Starts minimized to the tray (used by PromptModifier2 and the Windows Run entry).
 inline const QString ArgumentBackground=QStringLiteral("--background");
 inline const QString ArgumentCapture=QStringLiteral("--capture");
+inline const QString ArgumentCaptureScreen=QStringLiteral("--capture-screen");
 
 inline QString serverName() {
     QString user=qEnvironmentVariable("USERNAME");

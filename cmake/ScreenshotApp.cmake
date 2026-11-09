@@ -7,6 +7,11 @@ add_executable(PromptModifierScreenshot WIN32
     src/screenshot/ScreenshotService.h
     src/screenshot/ScreenshotService.cpp
     src/screenshot/ScreenshotProtocol.h
+    src/screenshot/ScreenshotSettings.h
+    src/screenshot/ScreenshotSettingsPanel.h
+    src/screenshot/ScreenshotSettingsPanel.cpp
+    src/screenshot/ScreenshotToast.h
+    src/screenshot/ScreenshotToast.cpp
     src/app/WindowsAutostart.h
     src/imageviewer/ViewerBridgeProtocol.h
     src/imageviewer/ViewerText.h

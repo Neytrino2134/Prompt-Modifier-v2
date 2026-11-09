@@ -19,6 +19,10 @@ public:
     void reportHistoryResult(bool saved,const QString& error={});
     // Shows the "Image to text" action; hosts that handle imageToTextRequested enable it.
     void setImageToTextEnabled(bool enabled);
+    // Shows the "Save" action (saves the selection to the default screenshot folder); hosts handling regionSaved enable it.
+    void setSaveEnabled(bool enabled);
+    // Shows the "Settings" button; hosts handling settingsRequested enable it.
+    void setSettingsEnabled(bool enabled);
     void startCapture();
     void startCapture(const QImage& image,const QRect& geometry);
     QImage resultImage() const;
@@ -27,6 +31,8 @@ public:
 signals:
     void regionCaptured(const QImage& image);
     void regionCopied(const QImage& image);
+    void regionSaved(const QImage& image);
+    void settingsRequested();
     void captureCancelled();
     void clipboardHistoryRequested(const QImage& image);
     void clipboardHubRequested();
@@ -68,7 +74,7 @@ private:
     QVariantAnimation* m_panelFade{};QGraphicsOpacityEffect *m_actionsOpacity{},*m_drawingOpacity{};
     qreal m_panelOpacity=1;bool m_panelsSuppressed=false;
     void setPanelOpacity(qreal opacity);void fadePanelsOut();void revealPanels();
-    QPushButton *m_undoButton{},*m_redoButton{},*m_historyButton{},*m_hubButton{},*m_textButton{};
+    QPushButton *m_undoButton{},*m_redoButton{},*m_historyButton{},*m_hubButton{},*m_textButton{},*m_saveButton{},*m_settingsButton{};
     QPointer<QWidget> m_clipboardHub;
     QSize m_hubSize;
     bool m_hubOpen=false,m_placingHub=false;

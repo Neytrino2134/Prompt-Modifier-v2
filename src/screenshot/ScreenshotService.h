@@ -7,6 +7,7 @@
 #include <QQueue>
 #include <functional>
 
+#include <QDialog>
 class QAction;
 class QSystemTrayIcon;
 namespace QuickCanvas {class CaptureOverlayWidget;}
@@ -23,8 +24,11 @@ public:
     bool listen();
     void startCapture();
     void reloadHotkeys();
+    void captureFullScreen();
+    void openSettings();
 
 private:
+    void notifySaved(const QString& message,const QString& path);
     void createTray();
     void registerHotkey();
     void createOverlay();
@@ -39,6 +43,8 @@ private:
     QLocalServer m_server;
     QSystemTrayIcon* m_tray{};
     QAction* m_captureAction{};
+    QAction* m_screenAction{};
+    QPointer<QDialog> m_settings;
     QPointer<QuickCanvas::CaptureOverlayWidget> m_overlay;
     ImageViewerApp::PromptModifierBridgeClient m_bridge;
     QQueue<QPair<ImageBridge::Request,Done>> m_outbox;

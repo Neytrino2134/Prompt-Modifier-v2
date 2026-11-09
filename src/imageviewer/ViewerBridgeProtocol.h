@@ -23,6 +23,8 @@ inline const QString TargetImageEditor=QStringLiteral("image_editor");
 inline const QString ActionSendImages=QStringLiteral("send_images");
 inline const QString ActionClipboardHub=QStringLiteral("clipboard_hub");
 inline const QString ActionScreenshot=QStringLiteral("screenshot");
+// Compact always-on-top Clipboard HUB for the screenshot tool's capture overlay.
+inline const QString ActionCaptureHub=QStringLiteral("capture_hub");
 // The screenshot tool hands a capture to PromptModifier's clipboard history or its text recognizer.
 inline const QString ActionClipboardHistory=QStringLiteral("clipboard_history");
 inline const QString ActionImageToText=QStringLiteral("image_to_text");
@@ -61,7 +63,7 @@ inline bool decodeRequest(const QByteArray& line,Request* request,QString* error
     if(object.value("version").toInt()!=ProtocolVersion){*error=QStringLiteral("Unsupported bridge protocol");return false;}
     request->action=object.value("action").toString(ActionSendImages);
     request->target.clear();request->files.clear();
-    if(request->action==ActionClipboardHub||request->action==ActionScreenshot)return true;
+    if(request->action==ActionClipboardHub||request->action==ActionScreenshot||request->action==ActionCaptureHub)return true;
     if(!request->carriesFiles()){*error=QStringLiteral("Unknown action: ")+request->action;return false;}
     if(request->sendsImages()) {
         request->target=object.value("target").toString();

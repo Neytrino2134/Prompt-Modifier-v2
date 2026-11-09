@@ -53,7 +53,8 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:Qt6::Multimedia> $<TARGET_FILE:Qt6::MultimediaWidgets> ${PM_MEDIA_DLLS} "$<TARGET_FILE_DIR:${PROJECT_NAME}>")
 target_sources(${PROJECT_NAME} PRIVATE src/canvas/CanvasImageZoomProfile.cpp)
 target_sources(${PROJECT_NAME} PRIVATE src/canvas/CanvasPanelCropProfile.cpp)
-target_sources(${PROJECT_NAME} PRIVATE src/app/ExternalImageBridge.cpp src/app/ExternalImageBridge.h src/imageviewer/ViewerBridgeProtocol.h)
+target_sources(${PROJECT_NAME} PRIVATE src/app/ExternalImageBridge.cpp src/app/ExternalImageBridge.h src/imageviewer/ViewerBridgeProtocol.h
+    src/screenshot/ScreenshotSettings.h src/screenshot/ScreenshotSettingsPanel.h src/screenshot/ScreenshotSettingsPanel.cpp)
 target_link_libraries(${PROJECT_NAME} PRIVATE PixFlowEditor)
 add_executable(ComfyWorkflowRunner tools/ComfyWorkflowRunner.cpp
     ${COMFY_PROVIDER_SOURCES} src/services/ImageEditorPlan.cpp src/services/ImageExecutionService.cpp src/services/GenerationQueue.cpp src/services/GenerationQueue.h

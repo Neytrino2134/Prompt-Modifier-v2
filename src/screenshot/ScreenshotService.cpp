@@ -4,7 +4,9 @@
 #include "app/WindowsAutostart.h"
 #include "imageviewer/ViewerText.h"
 #include "pixflow/capture/CaptureOverlayWidget.h"
-#include "services/StoragePaths.h"
+#include "ScreenshotSettings.h"
+#include "ScreenshotSettingsPanel.h"
+#include "ScreenshotToast.h"
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
@@ -22,7 +24,8 @@
 
 namespace ScreenshotTool {
 namespace {
-const QString CaptureCommandId=QStringLiteral("global.capture");
+const QString& CaptureCommandId=Settings::AreaCommandId;
+const QString& ScreenCommandId=Settings::ScreenCommandId;
 using ImageViewerApp::L;
 }
 
@@ -56,6 +59,7 @@ bool ScreenshotService::listen() {
 
 void ScreenshotService::handleCommand(const QByteArray& command) {
     if(command==CommandCapture)startCapture();
+    else if(command==CommandCaptureScreen)captureFullScreen();
     else if(command==CommandReloadHotkeys)reloadHotkeys();
 }
 
@@ -64,6 +68,8 @@ void ScreenshotService::createTray() {
     auto* menu=new QMenu;
     connect(this,&QObject::destroyed,menu,&QObject::deleteLater);
     m_captureAction=menu->addAction(L("Area screenshot","Скриншот области"),this,&ScreenshotService::startCapture);
+    m_screenAction=menu->addAction(L("Full screen screenshot","Скриншот полного экрана"),this,&ScreenshotService::captureFullScreen);
+    menu->addAction(L("Screenshot settings…","Настройки скриншотов…"),this,&ScreenshotService::openSettings);
     menu->addSeparator();
     auto* autostart=menu->addAction(L("Launch at Windows startup","Запускать при старте Windows"));
     autostart->setCheckable(true);
@@ -97,6 +103,12 @@ void ScreenshotService::registerHotkey() {
     m_tray->setToolTip("PromptModifier Screenshot"+(badge.isEmpty()?QString():" ("+badge+")"));
     if(command&&!command->error.isEmpty())
         notify(L("Global hotkey %1 is unavailable: %2","Глобальная клавиша %1 недоступна: %2").arg(badge,command->error),true);
+    registry.add(ScreenCommandId,"Windows",L("Full screen screenshot","Скриншот экрана"),{QKeySequence("Ctrl+Shift+Print")},this,[this]{captureFullScreen();},true);
+    const auto* screen=registry.command(ScreenCommandId);
+    const auto screenBadge=registry.badge(ScreenCommandId);
+    m_screenAction->setText(L("Full screen screenshot","Скриншот полного экрана")+(screenBadge.isEmpty()?QString():"\t"+screenBadge));
+    if(screen&&!screen->error.isEmpty())
+        notify(L("Global hotkey %1 is unavailable: %2","Глобальная клавиша %1 недоступна: %2").arg(screenBadge,screen->error),true);
 }
 
 void ScreenshotService::reloadHotkeys() {
@@ -105,7 +117,7 @@ void ScreenshotService::reloadHotkeys() {
     QSettings settings("PromptModifier2","PromptModifierApp");
     const auto commands=registry.commands();
     for(const auto& command:commands) {
-        if(command.id!=CaptureCommandId&&!command.id.startsWith("capture."))continue;
+        if(command.id!=CaptureCommandId&&command.id!=ScreenCommandId&&!command.id.startsWith("capture."))continue;
         QList<QKeySequence> keys=command.defaults;
         const QString path="shortcuts/bindings/"+command.id;
         if(settings.contains(path)) {
@@ -125,13 +137,25 @@ void ScreenshotService::createOverlay() {
     m_overlay=new CaptureOverlayWidget();
     m_overlay->setObjectName("screenshotToolCapture");
     m_overlay->setImageToTextEnabled(true);
-    // The mini Clipboard HUB is a PromptModifier2 window and cannot dock to this process's overlay.
-    if(auto* hub=m_overlay->findChild<QPushButton*>("captureClipboardHub"))hub->hide();
+    m_overlay->setSaveEnabled(true);
+    m_overlay->setSettingsEnabled(true);
+    // The mini Clipboard HUB is a PromptModifier2 window: it opens there, always on top of this overlay.
+    connect(m_overlay,&CaptureOverlayWidget::clipboardHubRequested,this,[this] {
+        sendToPromptModifier(ImageBridge::commandRequest(ImageBridge::ActionCaptureHub),[this](const auto& result) {
+            if(!result.ok)notify(L("Cannot open the Clipboard HUB: ","Не удалось открыть Clipboard HUB: ")+result.error,true);
+        });
+    });
+    connect(m_overlay,&CaptureOverlayWidget::settingsRequested,this,&ScreenshotService::openSettings);
+    connect(m_overlay,&CaptureOverlayWidget::regionSaved,this,[this](const QImage& image) {
+        const auto path=saveScreenshot(image,false);
+        if(!path.isEmpty())notifySaved(L("Screenshot saved","Скриншот сохранён"),path);
+    });
     connect(m_overlay,&CaptureOverlayWidget::regionCopied,this,[this](const QImage& image){saveScreenshot(image,true);});
     connect(m_overlay,&CaptureOverlayWidget::regionCaptured,this,[this](const QImage& image) {
         QApplication::clipboard()->setImage(image);
         const auto path=saveScreenshot(image,false);
         if(path.isEmpty())return;
+        notifySaved(L("Screenshot saved and copied to the clipboard","Скриншот сохранён и скопирован в буфер обмена"),path);
         ImageBridge::Request request;request.target=ImageBridge::TargetImageViewer;request.files={path};
         sendToPromptModifier(request,[this](const auto& result) {
             if(!result.ok)notify(L("Screenshot saved, but not sent to the canvas: ","Скриншот сохранён, но не отправлен на холст: ")+result.error,true);
@@ -144,6 +168,7 @@ void ScreenshotService::createOverlay() {
         sendToPromptModifier(request,[this,file=request.files.first()](const auto& result) {
             if(!result.queued)QFile::remove(file);
             if(m_overlay)m_overlay->reportHistoryResult(result.ok,result.error);
+            if(result.ok)notify(L("Saved to Clipboard history","Сохранено в историю Clipboard"));
         });
     });
     connect(m_overlay,&CaptureOverlayWidget::imageToTextRequested,this,[this](const QImage& image) {
@@ -154,6 +179,8 @@ void ScreenshotService::createOverlay() {
         sendToPromptModifier(request,[this,file=request.files.first()](const auto& result) {
             if(!result.queued)QFile::remove(file);
             if(!result.ok)notify(L("Text recognition failed: ","Не удалось распознать текст: ")+result.error,true);
+            // The answer itself is reported by PromptModifier2 once the model replies.
+            else notify(L("Image sent for recognition, waiting for the answer…","Изображение отправлено на распознавание, ждём ответ…"));
         });
     });
 }
@@ -169,16 +196,36 @@ void ScreenshotService::startCapture() {
     });
 }
 
+void ScreenshotService::captureFullScreen() {
+    // Let the tray menu or the launching window disappear before the desktop is grabbed.
+    QTimer::singleShot(200,this,[this] {
+        const auto image=Settings::grabScreens();
+        if(image.isNull())return notify(L("Cannot capture the screen","Не удалось снять экран"),true);
+        const auto path=Settings::save(image);
+        if(path.isEmpty())return notify(L("Cannot save the screenshot","Не удалось сохранить скриншот"),true);
+        notifySaved(L("Full screen screenshot saved","Снимок экрана сохранён"),path);
+    });
+}
+
+void ScreenshotService::openSettings() {
+    if(m_settings){m_settings->show();m_settings->raise();m_settings->activateWindow();return;}
+    m_settings=new ScreenshotSettingsWindow;
+    m_settings->setAttribute(Qt::WA_DeleteOnClose);
+    m_settings->show();m_settings->raise();m_settings->activateWindow();
+}
+
 QString ScreenshotService::saveScreenshot(const QImage& image,bool notifyUser) {
-    using namespace Services::StoragePaths;
-    const auto path=uniquePath(Category::Screenshots,stampedName("Screenshot","png"));
-    QSaveFile file(path);
-    if(image.isNull()||path.isEmpty()||!file.open(QIODevice::WriteOnly)||!image.save(&file,"PNG")||!file.commit()) {
+    const auto path=Settings::save(image);
+    if(path.isEmpty()) {
         notify(L("Cannot save the screenshot. The image is in the clipboard.","Не удалось сохранить скриншот. Изображение скопировано в буфер обмена."),true);
         return {};
     }
-    if(notifyUser)notify(L("Screenshot saved and copied: ","Скриншот сохранён и скопирован: ")+QFileInfo(path).fileName());
+    if(notifyUser)notifySaved(L("Screenshot saved and copied to the clipboard","Скриншот сохранён и скопирован в буфер обмена"),path);
     return path;
+}
+
+void ScreenshotService::notifySaved(const QString& message,const QString& path) {
+    showSavedToast(message,path);
 }
 
 QString ScreenshotService::saveTemporary(const QImage& image) {

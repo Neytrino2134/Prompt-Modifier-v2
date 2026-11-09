@@ -48,6 +48,8 @@
 #include <QTimer>
 #include "../pixflow/capture/CaptureOverlayWidget.h"
 #include "screenshot/ScreenshotProtocol.h"
+#include "screenshot/ScreenshotSettings.h"
+#include "TrayManager.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -163,6 +165,9 @@ MainWindow::MainWindow(QWidget *parent, const QString &sessionPath, bool restore
     shortcuts.add(
         "global.capture", "Windows", "Скриншот области", {QKeySequence("Ctrl+Print")}, this,
         [this] { startRegionScreenshot(); }, !screenshotTool);
+    shortcuts.add(
+        ScreenshotTool::Settings::ScreenCommandId, "Windows", "Скриншот экрана",
+        {QKeySequence("Ctrl+Shift+Print")}, this, [this] { startFullScreenshot(); }, !screenshotTool);
     if (screenshotTool) {
         if (!qApp->arguments().contains("--smoke-test"))
             ScreenshotTool::launch({ScreenshotTool::ArgumentBackground});
@@ -237,6 +242,41 @@ void MainWindow::startRegionScreenshot() {
     startInProcessScreenshot();
 }
 
+void MainWindow::startFullScreenshot() {
+    if (!m_testSessionDirectory && ScreenshotTool::launch({ScreenshotTool::ArgumentCaptureScreen}))
+        return;
+    // Fallback without the tool: grab after the key press settles, save and tell the user.
+    QTimer::singleShot(200, this, [this] {
+        const QString path = ScreenshotTool::Settings::save(ScreenshotTool::Settings::grabScreens());
+        if (path.isEmpty()) {
+            Services::Notifications::post("Не удалось сохранить снимок экрана", "error", {}, true);
+            return;
+        }
+        Services::Notifications::fileSaved(path, "Снимок экрана сохранён");
+        if (m_trayManager)
+            m_trayManager->showMessage("Prompt Modifier", "Снимок экрана сохранён: " + QFileInfo(path).fileName(),
+                                       QSystemTrayIcon::Information, 3000);
+    });
+}
+
+void MainWindow::showCaptureClipboardHub() {
+    if (!m_captureClipboardHub) {
+        m_captureClipboardHub = new UI::ClipboardHub(m_clipboardHistory);
+        m_captureClipboardHub->setObjectName("captureClipboardHubWindow");
+    }
+    if (m_captureClipboardHub->isMinimized() || m_captureClipboardHub->isMaximized())
+        m_captureClipboardHub->showNormal();
+    m_captureClipboardHub->setCompactMode(true, false);
+    m_captureClipboardHub->resize(420, 540);
+    m_captureClipboardHub->setAlwaysOnTop(true, false);
+    if (auto *screen = QGuiApplication::primaryScreen()) {
+        const QRect area = screen->availableGeometry();
+        m_captureClipboardHub->move(area.right() - 420 - 24, area.center().y() - 270);
+    }
+    m_captureClipboardHub->show();
+    m_captureClipboardHub->raise();
+}
+
 QString MainWindow::addImageToClipboardHistory(const QImage &image) {
     QMimeData mime;
     mime.setImageData(image);
@@ -250,8 +290,16 @@ void MainWindow::recognizeScreenshotText(const QImage &image) {
             QApplication::clipboard()->setText(text);
             Services::Notifications::post("Текст распознан и скопирован в буфер обмена", "success", {}, true);
             statusBar()->showMessage("Текст со снимка скопирован в буфер обмена.", 5000);
-        } else
+            // The model's answer arrives while the window may be in the background: also tell the tray.
+            if (m_trayManager)
+                m_trayManager->showMessage("Prompt Modifier", "Ответ получен: текст распознан и скопирован в буфер обмена",
+                                           QSystemTrayIcon::Information, 3000);
+        } else {
             Services::Notifications::post("Не удалось распознать текст: " + text, "error", {}, true);
+            if (m_trayManager)
+                m_trayManager->showMessage("Prompt Modifier", "Не удалось распознать текст: " + text,
+                                           QSystemTrayIcon::Warning, 5000);
+        }
     });
 }
 
@@ -297,7 +345,23 @@ void MainWindow::startInProcessScreenshot() {
                     m_captureHiddenWindows.clear();
                     recognizeScreenshotText(image);
                 });
+        connect(m_regionCapture, &QuickCanvas::CaptureOverlayWidget::regionSaved, this,
+                [this](const QImage &image) {
+                    // Like Copy: only the file is written, the application keeps its visibility.
+                    m_regionCaptureInProgress = false;
+                    m_captureHiddenWindows.clear();
+                    const QString path = ScreenshotTool::Settings::save(image);
+                    if (path.isEmpty()) {
+                        Services::Notifications::post("Не удалось сохранить скриншот", "error", {}, true);
+                        return;
+                    }
+                    Services::Notifications::fileSaved(path, "Скриншот сохранён");
+                    if (m_trayManager)
+                        m_trayManager->showMessage("Prompt Modifier", "Скриншот сохранён: " + QFileInfo(path).fileName(),
+                                                   QSystemTrayIcon::Information, 3000);
+                });
         m_regionCapture->setImageToTextEnabled(true);
+        m_regionCapture->setSaveEnabled(true);
     }
     m_regionCaptureInProgress = true;
     m_captureHiddenWindows.clear();
@@ -318,7 +382,7 @@ bool MainWindow::addCapturedImage(const QImage &image, bool insertOnCanvas) {
     const QString folder =
         m_testSessionDirectory
             ? m_testSessionDirectory->filePath("Screenshots")
-            : Services::StoragePaths::directory(Services::StoragePaths::Category::Screenshots);
+            : ScreenshotTool::Settings::folder();
     const QString path =
         folder + "/" + Services::StoragePaths::stampedName("Screenshot", "png");
     QSaveFile file(path);
@@ -329,6 +393,9 @@ bool MainWindow::addCapturedImage(const QImage &image, bool insertOnCanvas) {
         return false;
     }
     Services::Notifications::fileSaved(path, "Скриншот сохранён и скопирован в буфер обмена");
+    if (m_trayManager)
+        m_trayManager->showMessage("Prompt Modifier", "Скриншот сохранён и скопирован в буфер обмена",
+                                   QSystemTrayIcon::Information, 3000);
     if (!insertOnCanvas)
         return true;
     auto &scene = m_canvasWidget->getScene();

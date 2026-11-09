@@ -29,12 +29,14 @@ int main(int argc,char* argv[]) {
     const auto arguments=app.arguments();
     const bool background=arguments.contains(ScreenshotTool::ArgumentBackground);
     const bool capture=arguments.contains(ScreenshotTool::ArgumentCapture);
+    const bool captureScreen=arguments.contains(ScreenshotTool::ArgumentCaptureScreen);
 
 #ifdef _WIN32
     // One resident instance per session: it owns the global hotkey. Later launches hand over and exit.
     HANDLE instance=CreateMutexW(nullptr,FALSE,L"Local\\PromptModifier2-Screenshot-Instance");
     if(instance&&GetLastError()==ERROR_ALREADY_EXISTS) {
-        const auto command=background?ScreenshotTool::CommandNoop:ScreenshotTool::CommandCapture;
+        const auto command=background?ScreenshotTool::CommandNoop
+            :captureScreen?ScreenshotTool::CommandCaptureScreen:ScreenshotTool::CommandCapture;
         // The running instance may still be starting up and not listening yet.
         for(int attempt=0;attempt<15;++attempt) {
             if(ScreenshotTool::sendToRunning(command))return 0;
@@ -48,6 +50,7 @@ int main(int argc,char* argv[]) {
     ScreenshotTool::ScreenshotService service;
     service.listen();
     if(capture)QTimer::singleShot(0,&service,&ScreenshotTool::ScreenshotService::startCapture);
+    if(captureScreen)QTimer::singleShot(0,&service,&ScreenshotTool::ScreenshotService::captureFullScreen);
     const int result=app.exec();
 #ifdef _WIN32
     if(instance)CloseHandle(instance);
