@@ -167,7 +167,7 @@ std::shared_ptr<Canvas::CanvasArrow> CanvasWidget::arrowEndAt(const Canvas::Poin
                     continue;
                 if (!selectedPass) {
                     const auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(m_scene.hitTest(worldPos.x, worldPos.y));
-                    if (node)
+                    if (node && m_currentTool != CanvasTool::Arrow)
                         continue;
                 }
                 best = arrow;
@@ -195,7 +195,8 @@ bool CanvasWidget::beginArrowEndDrag(QMouseEvent *event, const Canvas::Point2D &
 }
 
 bool CanvasWidget::beginArrowLineDrag(QMouseEvent *event, const Canvas::Point2D &worldPos) {
-    if (m_scene.hitTest(worldPos.x, worldPos.y)) // arrows lie under the objects
+    // In the Edit tool objects keep their clicks; with the Arrow tool the arrows (drawn on top) come first.
+    if (m_currentTool != CanvasTool::Arrow && m_scene.hitTest(worldPos.x, worldPos.y))
         return false;
     const auto arrow = m_scene.hitTestArrow(worldPos.x, worldPos.y, 8.f / std::clamp(m_camera.getZoom(), .05f, 4.f));
     if (!arrow)
@@ -283,7 +284,15 @@ bool CanvasWidget::updateArrowGesture(QMouseEvent *event, const Canvas::Point2D 
             setProperty("cutterToolActive", scissors);
             setCursor(Qt::ArrowCursor); // re-applies the cursor skin for the new mode
         }
-        setCursor(Qt::CrossCursor);
+        bool tip = false;
+        if (scissors)
+            setCursor(Qt::CrossCursor);
+        else if (arrowEndAt(worldPos, tip))
+            setCursor(Qt::OpenHandCursor); // an end can be moved
+        else if (m_scene.hitTestArrow(worldPos.x, worldPos.y, 8.f / std::clamp(m_camera.getZoom(), .05f, 4.f)))
+            setCursor(Qt::SizeAllCursor); // the whole arrow can be moved
+        else
+            setCursor(Qt::CrossCursor);
         m_lastMousePos = event->pos();
         return true;
     }

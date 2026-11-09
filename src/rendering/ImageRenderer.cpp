@@ -96,7 +96,6 @@ void ImageRenderer::render(const Canvas::CanvasScene &scene, const Canvas::Canva
             m_connectionRenderer->renderActiveWire(*activeWireStart, *activeWireEnd, wColor, camera,
                                                    viewportWidth, viewportHeight);
         }
-        m_connectionRenderer->renderArrows(scene, camera, m_arrowPreview, m_arrowScissors, m_textFrameDraft);
     }
 
     // 4. Render visible entities (images, nodes) and their grouped ports in Z-order
@@ -108,7 +107,12 @@ void ImageRenderer::render(const Canvas::CanvasScene &scene, const Canvas::Canva
         for (const auto &node : hosted->ghostNodes)
             renderNodePorts(node, hoveredNodeId, hoveredPortId);
     }
-    // Grab handles of selected arrows sit above nodes, text frames and images, so attached ends stay reachable.
+    // Arrows (and their drawing preview, scissors and frame draft) always lie above nodes, text frames and images.
+    if (m_connectionRenderer) {
+        m_connectionRenderer->renderArrows(scene, camera, m_arrowPreview, m_arrowScissors, m_textFrameDraft);
+        beginQuadPass();
+    }
+    // Grab handles of selected arrows keep their white outline above the arrow bodies.
     if (m_connectionRenderer && m_connectionRenderer->renderArrowHandles(scene, camera))
         beginQuadPass();
 

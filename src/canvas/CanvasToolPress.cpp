@@ -6,8 +6,10 @@ namespace UI {
 bool CanvasWidget::beginToolGesture(QMouseEvent *event, const Canvas::Point2D &worldPos) {
     // Edit Tool: the start dot or the tip of an arrow is a handle to re-attach that end.
     // Elsewhere on its line the whole arrow is dragged, carrying the objects it is attached to.
-    if (m_currentTool == CanvasTool::Edit && !m_isZPressed &&
-        (beginArrowEndDrag(event, worldPos) || beginArrowLineDrag(event, worldPos)))
+    // The Arrow tool does the same (Ctrl stays the scissors): arrows are on top, so they are grabbed before drawing a new one.
+    const bool arrowEdit = (m_currentTool == CanvasTool::Edit && !m_isZPressed) ||
+                           (m_currentTool == CanvasTool::Arrow && !(event->modifiers() & Qt::ControlModifier));
+    if (arrowEdit && (beginArrowEndDrag(event, worldPos) || beginArrowLineDrag(event, worldPos)))
         return true;
 
     // Dolly Zoom Tool: Click and drag horizontally to zoom
