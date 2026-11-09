@@ -122,23 +122,22 @@ bool CanvasWidget::beginToolGesture(QMouseEvent *event, const Canvas::Point2D &w
         const qint64 ended = property("textFrameEditEndedMs").toLongLong();
         if (ended && QDateTime::currentMSecsSinceEpoch() - ended < 350) // the press already took the editor's focus
             return true;
-        const auto hit = m_scene.hitTest(worldPos.x, worldPos.y);
-        auto frame = std::dynamic_pointer_cast<Canvas::ImageEntity>(hit);
-        if (hit && !(frame && frame->isTextFrame()))
-            return false;
-        if (!frame) { // drag out the frame; a plain click places one of the default size on release
-            m_isDrawingTextFrame = true;
-            m_textFrameStart = m_textFrameEnd = worldPos;
-            m_scene.clearSelection();
-            refreshArrowOverlay();
-            return true;
+        // The Text tool works with the frames themselves too: a press on a frame (or on its resize grip) keeps
+        // the normal select / move / resize interaction, and a double click edits the text.
+        Canvas::EntityId gripId = 0;
+        if (imageResizeHandleAt(worldPos, &gripId)) {
+            const auto grip = std::dynamic_pointer_cast<Canvas::ImageEntity>(m_scene.getEntity(gripId));
+            if (grip && grip->isTextFrame())
+                return false;
         }
-        // The editor opens after this press is handled, so the release does not take its focus.
-        const std::weak_ptr<Canvas::ImageEntity> weak = frame;
-        QTimer::singleShot(0, this, [this, weak] {
-            if (const auto target = weak.lock())
-                editTextFrame(target);
-        });
+        const auto hit = m_scene.hitTest(worldPos.x, worldPos.y);
+        if (hit)
+            return false;
+        // Empty canvas: drag out a new frame; a plain click places one of the default size on release.
+        m_isDrawingTextFrame = true;
+        m_textFrameStart = m_textFrameEnd = worldPos;
+        m_scene.clearSelection();
+        refreshArrowOverlay();
         return true;
     }
 

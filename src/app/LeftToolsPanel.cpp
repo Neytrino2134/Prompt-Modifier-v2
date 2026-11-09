@@ -71,7 +71,7 @@ void LeftToolsPanel::setupUi() {
     auto* rerouteBtn = createToolButton(IconType::RerouteFast, "Reroute Tool\nHold Ctrl+Alt to spawn dot", "R", CanvasTool::Reroute);
 
     auto* arrowBtn = createToolButton(IconType::MindArrow, "Arrow Tool\nDrag between objects; hold Ctrl to cut arrows\nRight-click an arrow or the canvas for line style", "", CanvasTool::Arrow);
-    auto* textBtn = createToolButton(IconType::LetterT, "Text Tool\nClick the canvas to place a text frame", "", CanvasTool::Text);
+    auto* textBtn = createToolButton(IconType::LetterT, "Text Tool\nClick or drag the canvas to place a text frame; double-click a frame to edit it; drag it to move or resize", "", CanvasTool::Text);
 
     auto* rectBtn = createToolButton(IconType::RectangleMark, "Rectangle Tool\nDrag to mark an area; drawn over an image or text frame it sticks to it", "", CanvasTool::Rectangle);
 
