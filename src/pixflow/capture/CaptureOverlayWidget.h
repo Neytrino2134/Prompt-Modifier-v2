@@ -40,6 +40,9 @@ signals:
     void regionSaved(const QImage& image);
     void settingsRequested();
     void overlayHidden();
+    // The panels vanish while the frame is moved and come back at the new place (hosts move their own HUB the same way).
+    void panelsHidden();
+    void panelsPlaced();
     void captureCancelled();
     void clipboardHistoryRequested(const QImage& image);
     void clipboardHubRequested();

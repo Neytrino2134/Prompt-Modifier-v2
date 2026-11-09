@@ -60,6 +60,7 @@ bool ScreenshotService::listen() {
 void ScreenshotService::handleCommand(const QByteArray& command) {
     if(command==CommandCapture)startCapture();
     else if(command==CommandCaptureScreen)captureFullScreen();
+    else if(command==CommandHubClosed)hubClosedByUser();
     else if(command==CommandReloadHotkeys)reloadHotkeys();
 }
 
@@ -145,17 +146,17 @@ void ScreenshotService::createOverlay() {
     connect(m_overlay,&CaptureOverlayWidget::clipboardHubRequested,this,[this] {
         m_hubShown=!m_hubShown;
         m_overlay->setHubChecked(m_hubShown);
-        auto request=ImageBridge::commandRequest(m_hubShown?ImageBridge::ActionCaptureHub:ImageBridge::ActionCaptureHubHide);
-        if(m_hubShown)request.area=m_overlay->hubGeometry(QSize(420,540));
-        sendToPromptModifier(request,[this](const auto& result) {
-            if(!result.ok)notify(L("Cannot open the Clipboard HUB: ","Не удалось открыть Clipboard HUB: ")+result.error,true);
-        });
+        if(m_hubShown)placeHub();else hideHub();
     });
+    // The HUB follows the panels: it vanishes while the frame moves and reappears at the new place.
+    connect(m_overlay,&CaptureOverlayWidget::panelsHidden,this,[this]{if(m_hubShown)hideHub();});
+    connect(m_overlay,&CaptureOverlayWidget::panelsPlaced,this,[this]{if(m_hubShown)placeHub();});
     // The HUB belongs to the capture: it goes away with the overlay.
     connect(m_overlay,&CaptureOverlayWidget::overlayHidden,this,[this] {
-        if(!m_hubShown)return;
+        const bool open=m_hubShown||m_hubRemoteVisible;
         m_hubShown=false;
-        sendToPromptModifier(ImageBridge::commandRequest(ImageBridge::ActionCaptureHubHide),{});
+        m_overlay->setHubChecked(false);
+        if(open)hideHub();
     });
     connect(m_overlay,&CaptureOverlayWidget::settingsRequested,this,&ScreenshotService::openSettings);
     connect(m_overlay,&CaptureOverlayWidget::regionSaved,this,[this](const QImage& image) {
@@ -206,6 +207,30 @@ void ScreenshotService::startCapture() {
         m_capturing=false;
         if(m_overlay&&!m_overlay->isVisible())m_overlay->startCapture();
     });
+}
+
+void ScreenshotService::placeHub() {
+    if(!m_overlay)return;
+    const auto area=m_overlay->hubGeometry(QSize(420,540));
+    if(m_hubRemoteVisible&&area==m_hubRemoteArea)return;
+    m_hubRemoteVisible=true;m_hubRemoteArea=area;
+    auto request=ImageBridge::commandRequest(ImageBridge::ActionCaptureHub);
+    request.area=area;
+    sendToPromptModifier(request,[this](const auto& result) {
+        if(!result.ok)notify(L("Cannot open the Clipboard HUB: ","Не удалось открыть Clipboard HUB: ")+result.error,true);
+    });
+}
+
+void ScreenshotService::hideHub() {
+    if(!m_hubRemoteVisible)return;
+    m_hubRemoteVisible=false;m_hubRemoteArea=QRect();
+    sendToPromptModifier(ImageBridge::commandRequest(ImageBridge::ActionCaptureHubHide),{});
+}
+
+// The user closed the HUB window itself: the toggle goes back to "off".
+void ScreenshotService::hubClosedByUser() {
+    m_hubShown=false;m_hubRemoteVisible=false;m_hubRemoteArea=QRect();
+    if(m_overlay)m_overlay->setHubChecked(false);
 }
 
 void ScreenshotService::captureFullScreen() {

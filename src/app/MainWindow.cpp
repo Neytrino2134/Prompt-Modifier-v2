@@ -46,6 +46,7 @@
 #include <QClipboard>
 #include <QMimeData>
 #include <QTimer>
+#include <QVariantAnimation>
 #include "../pixflow/capture/CaptureOverlayWidget.h"
 #include "screenshot/ScreenshotProtocol.h"
 #include "screenshot/ScreenshotSettings.h"
@@ -259,16 +260,39 @@ void MainWindow::startFullScreenshot() {
     });
 }
 
+namespace {
+// Tells the screenshot tool when the user (not the tool) closes the HUB window, so its toggle goes to "off".
+class HubHideNotifier final : public QObject {
+  public:
+    using QObject::QObject;
+
+  protected:
+    bool eventFilter(QObject *watched, QEvent *event) override {
+        if (event->type() == QEvent::Hide) {
+            if (watched->property("hiddenByTool").toBool())
+                watched->setProperty("hiddenByTool", false);
+            else
+                ScreenshotTool::sendToRunning(ScreenshotTool::CommandHubClosed);
+        }
+        return false;
+    }
+};
+} // namespace
+
 void MainWindow::hideCaptureClipboardHub() {
-    if (m_captureClipboardHub)
+    if (m_captureClipboardHub && m_captureClipboardHub->isVisible()) {
+        m_captureClipboardHub->setProperty("hiddenByTool", true);
         m_captureClipboardHub->hide();
+    }
 }
 
 void MainWindow::showCaptureClipboardHub(const QRect &area) {
     if (!m_captureClipboardHub) {
         m_captureClipboardHub = new UI::ClipboardHub(m_clipboardHistory);
         m_captureClipboardHub->setObjectName("captureClipboardHubWindow");
+        m_captureClipboardHub->installEventFilter(new HubHideNotifier(m_captureClipboardHub));
     }
+    const bool wasVisible = m_captureClipboardHub->isVisible();
     if (m_captureClipboardHub->isMinimized() || m_captureClipboardHub->isMaximized())
         m_captureClipboardHub->showNormal();
     m_captureClipboardHub->setCompactMode(true, false);
@@ -280,6 +304,18 @@ void MainWindow::showCaptureClipboardHub(const QRect &area) {
     else if (auto *screen = QGuiApplication::primaryScreen()) {
         const QRect available = screen->availableGeometry();
         m_captureClipboardHub->move(available.right() - 420 - 24, available.center().y() - 270);
+    }
+    // Appears like the capture panels: a short fade-in at the new place.
+    if (!wasVisible) {
+        m_captureClipboardHub->setWindowOpacity(0);
+        auto *fade = new QVariantAnimation(m_captureClipboardHub);
+        fade->setDuration(180);
+        fade->setStartValue(0.0);
+        fade->setEndValue(1.0);
+        connect(fade, &QVariantAnimation::valueChanged, m_captureClipboardHub,
+                [hub = m_captureClipboardHub.data()](const QVariant &value) { hub->setWindowOpacity(value.toReal()); });
+        connect(fade, &QVariantAnimation::finished, fade, &QObject::deleteLater);
+        fade->start();
     }
     m_captureClipboardHub->show();
     m_captureClipboardHub->raise();

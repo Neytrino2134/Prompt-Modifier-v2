@@ -20,6 +20,8 @@ inline const QString ExecutableName=QStringLiteral("PromptModifierScreenshot.exe
 inline const QByteArray CommandCapture="capture";
 inline const QByteArray CommandCaptureScreen="capture_screen";
 inline const QByteArray CommandReloadHotkeys="reload_hotkeys";
+// PromptModifier2 -> tool: the user closed the Clipboard HUB window shown for the capture overlay.
+inline const QByteArray CommandHubClosed="hub_closed";
 inline const QByteArray CommandNoop="noop";
 // Starts minimized to the tray (used by PromptModifier2 and the Windows Run entry).
 inline const QString ArgumentBackground=QStringLiteral("--background");

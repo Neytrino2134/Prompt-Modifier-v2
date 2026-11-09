@@ -8,6 +8,7 @@
 #include <functional>
 
 #include <QDialog>
+#include <QRect>
 class QAction;
 class QSystemTrayIcon;
 namespace QuickCanvas {class CaptureOverlayWidget;}
@@ -29,6 +30,9 @@ public:
 
 private:
     void notifySaved(const QString& message,const QString& path);
+    void placeHub();
+    void hideHub();
+    void hubClosedByUser();
     void createTray();
     void registerHotkey();
     void createOverlay();
@@ -49,6 +53,8 @@ private:
     ImageViewerApp::PromptModifierBridgeClient m_bridge;
     QQueue<QPair<ImageBridge::Request,Done>> m_outbox;
     bool m_capturing=false;
-    bool m_hubShown=false;
+    bool m_hubShown=false;          // toggle state in the overlay
+    bool m_hubRemoteVisible=false;  // the HUB window is up in PromptModifier2
+    QRect m_hubRemoteArea;
 };
 }

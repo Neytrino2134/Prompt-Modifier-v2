@@ -593,6 +593,7 @@ void CaptureOverlayWidget::fadePanelsOut() {
     m_panelFade->stop();m_panelsSuppressed=true;setPanelOpacity(0);
     m_toolbar->hide();m_drawingToolbar->hide();
     m_placingHub=true;if(m_clipboardHub && m_hubOpen)m_clipboardHub->hide();m_placingHub=false;
+    emit panelsHidden();
 }
 void CaptureOverlayWidget::revealPanels() {
     if(m_dragging)return;
@@ -601,7 +602,7 @@ void CaptureOverlayWidget::revealPanels() {
 }
 void CaptureOverlayWidget::placeToolbar(){
     if(m_dragging || m_panelsSuppressed)return;
-    if(m_state.area.isEmpty()){m_toolbar->hide();m_drawingToolbar->hide();placeClipboardHub();return;}
+    if(m_state.area.isEmpty()){m_toolbar->hide();m_drawingToolbar->hide();placeClipboardHub();emit panelsHidden();return;}
     m_toolbar->adjustSize();m_drawingToolbar->adjustSize();
     const QRect selected(mapToGlobal(m_state.area.topLeft()),m_state.area.size());
     auto* monitor=QGuiApplication::screenAt(selected.center());
@@ -609,7 +610,7 @@ void CaptureOverlayWidget::placeToolbar(){
     const auto panels=capturePanelGeometry(selected,available,m_toolbar->size(),m_drawingToolbar->size());
     m_toolbar->move(mapFromGlobal(panels.actions.topLeft()));m_drawingToolbar->move(mapFromGlobal(panels.drawing.topLeft()));
     m_toolbar->show();m_toolbar->raise();m_drawingToolbar->show();m_drawingToolbar->raise();
-    m_undoButton->setEnabled(!m_undo.isEmpty());m_redoButton->setEnabled(!m_redo.isEmpty());placeClipboardHub();
+    m_undoButton->setEnabled(!m_undo.isEmpty());m_redoButton->setEnabled(!m_redo.isEmpty());placeClipboardHub();emit panelsPlaced();
 }
 void CaptureOverlayWidget::record(){m_undo.append(m_before);if(m_undo.size()>100)m_undo.removeFirst();m_redo.clear();placeToolbar();update();}
 void CaptureOverlayWidget::undo(){finishText(true);if(!m_draft.isEmpty()){m_draft.removeLast();update();return;}if(m_undo.isEmpty()||m_dragging)return;m_redo.append(m_state);m_state=m_undo.takeLast();placeToolbar();update();}
