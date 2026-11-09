@@ -9,6 +9,14 @@ namespace Canvas {
 void alignSelectedEntities(CanvasScene& scene, Commands::CommandHistory& history,
                            NodeAlignMode mode, const std::function<void(const QString&)>& status) {
     auto selected = scene.getSelectedEntities();
+    // Alignment only moves the parent objects: a rectangle mark attached to an image or text frame follows its
+    // parent by itself and takes no part (neither moves nor counts for the aligned extent).
+    std::erase_if(selected, [&scene](const std::shared_ptr<CanvasEntity>& ent) {
+        if (ent->getType() != EntityType::Rectangle)
+            return false;
+        const auto attached = static_cast<RectangleEntity*>(ent.get())->attachedId;
+        return attached && scene.getEntity(attached);
+    });
     if (selected.size() < 2) {
         status("Select at least 2 entities to align");
         return;
