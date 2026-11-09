@@ -216,19 +216,9 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
         button->setStyleSheet("QPushButton {padding:0;border:0;border-radius:5px;background:#142438;} QPushButton:hover {background:#007dbd;} QPushButton:pressed {background:#006da5;}");
         actions->addWidget(button);connect(button,&QPushButton::clicked,this,callback);return button;
     };
-    m_textButton=add(18,"Image → текст\nРаспознать текст на снимке и скопировать его в буфер обмена","captureImageToText",[this]{
-        finishText(true);const auto image=resultImage();if(image.isNull())return;
-        dismiss(true);emit imageToTextRequested(image);
-    });
-    m_textButton->hide();
-    add(10,"На холст (Enter)","captureSend",[this]{complete(false);});
-    m_historyButton=add(9,"В Clipboard\nСохранить снимок в историю, продолжить редактирование","captureHistory",[this]{finishText(true);const auto image=resultImage();if(!image.isNull())emit clipboardHistoryRequested(image);});
-    add(8,"Копировать (Ctrl+C)","captureCopy",[this]{complete(true);});
-    m_saveButton=add(24,"Сохранить\nСохранить выделенную область в папку скриншотов","captureSave",[this]{
-        finishText(true);const auto image=resultImage();if(image.isNull())return;
-        dismiss(true);emit regionSaved(image);
-    });
-    m_saveButton->hide();
+    // Left to right: settings, Clipboard HUB | Image to text, save to file, canvas, Clipboard history, copy, close.
+    m_settingsButton=add(25,"Настройки скриншотов","captureSettings",[this]{emit settingsRequested();});
+    m_settingsButton->hide();
     m_hubButton=add(12,"Показать / скрыть мини Clipboard HUB","captureClipboardHub",[this]{
         finishText(true);
         if(m_hubOpen){detachClipboardHub();return;}
@@ -238,8 +228,20 @@ CaptureOverlayWidget::CaptureOverlayWidget(QWidget* parent)
     });
     m_hubButton->setCheckable(true);
     m_hubButton->setStyleSheet(m_hubButton->styleSheet()+" QPushButton:checked {background:#007dbd;}");
-    m_settingsButton=add(25,"Настройки скриншотов","captureSettings",[this]{emit settingsRequested();});
-    m_settingsButton->hide();
+    {auto* divider=new QFrame(m_toolbar);divider->setFrameShape(QFrame::VLine);divider->setFixedSize(2,22);divider->setStyleSheet("QFrame {color:#354b64;background:#354b64;border:0;}");actions->addWidget(divider);}
+    m_textButton=add(18,"Image → текст\nРаспознать текст на снимке и скопировать его в буфер обмена","captureImageToText",[this]{
+        finishText(true);const auto image=resultImage();if(image.isNull())return;
+        dismiss(true);emit imageToTextRequested(image);
+    });
+    m_textButton->hide();
+    m_saveButton=add(24,"Сохранить\nСохранить выделенную область в папку скриншотов","captureSave",[this]{
+        finishText(true);const auto image=resultImage();if(image.isNull())return;
+        dismiss(true);emit regionSaved(image);
+    });
+    m_saveButton->hide();
+    add(10,"На холст (Enter)","captureSend",[this]{complete(false);});
+    m_historyButton=add(9,"В Clipboard\nСохранить снимок в историю, продолжить редактирование","captureHistory",[this]{finishText(true);const auto image=resultImage();if(!image.isNull())emit clipboardHistoryRequested(image);});
+    add(8,"Копировать (Ctrl+C)","captureCopy",[this]{complete(true);});
     add(11,"Отмена (Esc)","captureCancel",[this]{cancelCapture();});
     auto shortcut=[&](QString id,QString title,QList<QKeySequence> defaults,auto callback){auto& registry=UI::ShortcutRegistry::instance();registry.add(id,"Скриншот",title,defaults,this,callback);auto* key=new QShortcut(this);key->setKeys(registry.command(id)->keys);key->setContext(Qt::WidgetWithChildrenShortcut);connect(key,&QShortcut::activated,this,callback);connect(&registry,&UI::ShortcutRegistry::changed,key,[key,id]{key->setKeys(UI::ShortcutRegistry::instance().command(id)->keys);});m_shortcuts.append(key);};
     shortcut("capture.undo","Отменить",{QKeySequence::Undo},[this]{undo();});shortcut("capture.redo","Повторить",{QKeySequence("Ctrl+Y"),QKeySequence("Ctrl+Shift+Z")},[this]{redo();});

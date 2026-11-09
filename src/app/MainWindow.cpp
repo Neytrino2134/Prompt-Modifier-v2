@@ -275,6 +275,11 @@ void MainWindow::showCaptureClipboardHub() {
     }
     m_captureClipboardHub->show();
     m_captureClipboardHub->raise();
+#ifdef _WIN32
+    // The capture overlay is a full-desktop topmost window: put the HUB above it in the topmost band.
+    SetWindowPos(reinterpret_cast<HWND>(m_captureClipboardHub->winId()), HWND_TOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+#endif
 }
 
 QString MainWindow::addImageToClipboardHistory(const QImage &image) {
