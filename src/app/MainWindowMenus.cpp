@@ -215,6 +215,10 @@ void MainWindow::createMenus() {
         "⏳ &Task Queue...", [this]() { toggleGenerationPanel(false); }, QKeySequence("Ctrl+T"));
     auto* historyPanelAction=viewMenu->addAction(
         "🕒 &Generation History...", [this]() { toggleGenerationPanel(true); }, QKeySequence("Ctrl+H"));
+    // Same as the header's window size button: 1024 x 768 -> 1920 x 1080 -> 960 x 1080.
+    auto* windowSizeAction=viewMenu->addAction(
+        "🗔 Cycle &Window Size", [this]() { cycleWindowSize(); }, QKeySequence("Shift+Space"));
+    UI::ShortcutRegistry::instance().bind(windowSizeAction,"app.window_size","Общие");
     UI::ShortcutRegistry::instance().bind(taskPanelAction,"app.task_panel","Общие");
     UI::ShortcutRegistry::instance().bind(historyPanelAction,"app.history_panel","Общие");
     viewMenu->addAction(

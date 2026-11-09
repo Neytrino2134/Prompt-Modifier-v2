@@ -337,6 +337,7 @@ void AppHeader::createRow1Titlebar() {
     sizeCycle->setObjectName("windowSizeCycleButton");sizeCycle->setFixedSize(40,40);
     sizeCycle->setIcon(headerIcon(IconType::WinSizeCycle,24,"#94a3b8","#ffffff","#ffffff"));
     sizeCycle->setToolTip("Window size: 1024 x 768 / 1920 x 1080 / 960 x 1080");
+    ShortcutRegistry::instance().bindWidget(sizeCycle,"app.window_size"); // the tooltip shows its key
     connect(sizeCycle,&QPushButton::clicked,this,&AppHeader::windowSizeCycleRequested);
     for(int direction:{-1,1}) {
         auto* position=new QPushButton(m_row1Widget);position->setFixedSize(40,40);
