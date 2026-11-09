@@ -139,8 +139,25 @@ SceneSerializer::pasteFromByteArray(const QByteArray &data, Canvas::CanvasScene 
                     scene.addEntity(node);
                     createdEntities.push_back(node);
                 }
+            } else if (type == Canvas::EntityType::Rectangle) {
+                auto mark = std::make_shared<Canvas::RectangleEntity>(newId, Canvas::Rect{x, y, w, h});
+                const auto c = entObj["rectColor"].toArray();
+                if (c.size() == 4)
+                    mark->color = {float(c[0].toDouble()), float(c[1].toDouble()), float(c[2].toDouble()), float(c[3].toDouble())};
+                mark->attachedId = static_cast<Canvas::EntityId>(entObj["attachedTo"].toInteger(0)); // remapped below
+                mark->setZOrder(zOrder);
+                mark->setTitle(title);
+                mark->setSelected(true);
+                scene.addEntity(mark);
+                createdEntities.push_back(mark);
             }
         }
+        // A pasted mark stays stuck only to an object pasted with it.
+        for (const auto &created : createdEntities)
+            if (auto mark = std::dynamic_pointer_cast<Canvas::RectangleEntity>(created); mark && mark->attachedId) {
+                const auto mapped = idMapping.find(mark->attachedId);
+                mark->attachedId = mapped != idMapping.end() ? mapped->second : 0;
+            }
     }
 
     if (root.contains("connections") && root["connections"].isArray()) {

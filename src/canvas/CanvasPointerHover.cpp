@@ -135,7 +135,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
         return;
     }
     // Plain images: the body is a move handle.
-    if (const auto body = m_scene.hitTest(worldPos.x, worldPos.y); body && body->getType() == Canvas::EntityType::Image) {
+    if (const auto body = m_scene.hitTest(worldPos.x, worldPos.y); body && (body->getType() == Canvas::EntityType::Image || body->getType() == Canvas::EntityType::Rectangle)) {
         setCursor(Qt::SizeAllCursor);
         m_lastMousePos = event->pos();
         return;
@@ -846,7 +846,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
 
     // 4. Default Tool Cursor on Canvas
     if (m_currentTool == CanvasTool::Cutter || m_currentTool == CanvasTool::Selection ||
-        m_currentTool == CanvasTool::Arrow) {
+        m_currentTool == CanvasTool::Arrow || m_currentTool == CanvasTool::Rectangle) {
         setCursor(Qt::CrossCursor);
     } else if (m_currentTool == CanvasTool::Text) {
         setCursor(Qt::IBeamCursor);

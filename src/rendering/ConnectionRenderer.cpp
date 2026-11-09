@@ -574,7 +574,8 @@ void ConnectionRenderer::renderArrows(const Canvas::CanvasScene& scene, const Ca
                                       const std::vector<Canvas::Point2D>& preview,
                                       const std::vector<Canvas::Point2D>& scissors,
                                       const std::vector<Canvas::Point2D>& frameDraft) {
-    if (!m_initialized || (scene.getAllArrows().empty() && preview.empty() && scissors.empty() && frameDraft.empty()))
+    if (!m_initialized || (scene.getAllArrows().empty() && scene.rectangles().empty() && preview.empty() &&
+                           scissors.empty() && frameDraft.empty()))
         return;
     bindArrowPipeline();
     const float zoom = camera.getZoom();
@@ -582,6 +583,22 @@ void ConnectionRenderer::renderArrows(const Canvas::CanvasScene& scene, const Ca
     const float px = 1.f / std::clamp(zoom, .05f, 1.f);
     const float feather = 1.f / std::max(zoom, .05f);
     const float thickness = 2.5f * px, head = 13.f * px, dot = 3.5f * px;
+    // Rectangle marks: the border only, in the arrows' line style, under the arrows themselves.
+    for (const auto id : scene.rectangles()) {
+        const auto entity = scene.getEntity(id);
+        if (!entity || scene.isCollapsedMember(id)) continue;
+        const auto mark = std::static_pointer_cast<Canvas::RectangleEntity>(entity);
+        const auto& b = mark->getBounds();
+        const float l = b.left(), r = b.right(), t = b.top(), bt = b.bottom();
+        // Starts mid-edge so every corner gets a proper joint.
+        const std::vector<Canvas::Point2D> outline{{(l + r) * .5f, t}, {r, t}, {r, bt}, {l, bt}, {l, t}, {(l + r) * .5f, t}};
+        if (mark->isSelected()) {
+            auto halo = mark->color;
+            halo.w *= 0.3f;
+            drawArrowShape(outline, halo, thickness + 6.f * px, 0.f, 0.f, feather);
+        }
+        drawArrowShape(outline, mark->color, thickness, 0.f, 0.f, feather);
+    }
     for (const auto& [id, arrow] : scene.getAllArrows()) {
         const auto pts = scene.arrowPath(*arrow);
         if (pts.size() < 2) continue;

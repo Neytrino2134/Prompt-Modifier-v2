@@ -56,6 +56,12 @@ QByteArray SceneSerializer::serializeToByteArray(const Canvas::CanvasScene &scen
                     entObj["textColor"] = QString::fromStdString(img->textStyle().color);
                 }
             }
+        } else if (entity->getType() == Canvas::EntityType::Rectangle) {
+            if (auto mark = std::dynamic_pointer_cast<Canvas::RectangleEntity>(entity)) {
+                entObj["rectColor"] = QJsonArray{mark->color.x, mark->color.y, mark->color.z, mark->color.w};
+                if (mark->attachedId)
+                    entObj["attachedTo"] = static_cast<qint64>(mark->attachedId);
+            }
         } else if (entity->getType() == Canvas::EntityType::Node) {
             auto node = std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
             if (node) {
@@ -245,6 +251,15 @@ bool SceneSerializer::deserializeFromByteArray(const QByteArray &data, Canvas::C
                     imgEntity->setTextStyle(style);
                 }
                 outScene.addEntity(imgEntity);
+            } else if (type == Canvas::EntityType::Rectangle) {
+                auto mark = std::make_shared<Canvas::RectangleEntity>(id, Canvas::Rect{x, y, w, h});
+                const auto c = entObj["rectColor"].toArray();
+                if (c.size() == 4)
+                    mark->color = {float(c[0].toDouble()), float(c[1].toDouble()), float(c[2].toDouble()), float(c[3].toDouble())};
+                mark->attachedId = static_cast<Canvas::EntityId>(entObj["attachedTo"].toInteger(0));
+                mark->setZOrder(zOrder);
+                mark->setTitle(title);
+                outScene.addEntity(mark);
             } else if (type == Canvas::EntityType::Node) {
                 Canvas::NodeKind kind = static_cast<Canvas::NodeKind>(entObj["kind"].toInt(0));
                 auto node = Canvas::NodeFactory::createNode(kind, id, x, y, title);

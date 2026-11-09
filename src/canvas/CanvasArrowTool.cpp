@@ -68,7 +68,7 @@ void CanvasWidget::refreshArrowOverlay() {
         preview = m_scene.arrowPath(arrow);
     }
     std::vector<Canvas::Point2D> frame;
-    if (m_isDrawingTextFrame) {
+    if (m_isDrawingTextFrame || m_isDrawingRectangle) {
         const float l = std::min(m_textFrameStart.x, m_textFrameEnd.x), r = std::max(m_textFrameStart.x, m_textFrameEnd.x);
         const float t = std::min(m_textFrameStart.y, m_textFrameEnd.y), b = std::max(m_textFrameStart.y, m_textFrameEnd.y);
         // Starts mid-edge so every corner gets a proper joint.
@@ -81,8 +81,8 @@ void CanvasWidget::refreshArrowOverlay() {
 }
 
 void CanvasWidget::cancelArrowGestures() {
-    if (m_isDrawingArrow || m_isArrowCutting || m_isDrawingTextFrame) {
-        m_isDrawingArrow = m_isArrowCutting = m_isDrawingTextFrame = false;
+    if (m_isDrawingArrow || m_isArrowCutting || m_isDrawingTextFrame || m_isDrawingRectangle) {
+        m_isDrawingArrow = m_isArrowCutting = m_isDrawingTextFrame = m_isDrawingRectangle = false;
         m_arrowScissors.clear();
         for (const auto &[id, arrow] : m_scene.getAllArrows())
             arrow->cutTarget = false;
@@ -236,7 +236,7 @@ bool CanvasWidget::updateArrowGesture(QMouseEvent *event, const Canvas::Point2D 
         update();
         return true;
     }
-    if (m_isDrawingTextFrame) {
+    if (m_isDrawingTextFrame || m_isDrawingRectangle) {
         m_textFrameEnd = worldPos;
         refreshArrowOverlay();
         m_lastMousePos = event->pos();
@@ -321,6 +321,8 @@ bool CanvasWidget::finishArrowGesture(QMouseEvent *event, const Canvas::Point2D 
         update();
         return true;
     }
+    if (m_isDrawingRectangle)
+        return finishRectangleGesture(worldPos);
     if (m_isDrawingTextFrame) {
         m_isDrawingTextFrame = false;
         refreshArrowOverlay();

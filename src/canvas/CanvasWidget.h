@@ -333,6 +333,21 @@ class CanvasWidget : public QWidget {
     bool arrowBarPress(QMouseEvent *event);
     void addArrowBarVisuals(Rendering::HostedNodeFrame &frame);
     int m_arrowBarHover{-1};
+    // Rectangle marks (CanvasRectangleTool.cpp): the tool draws them, a palette + close panel sits above the selected ones.
+    bool m_isDrawingRectangle{false}; // dragging out a mark; the corners are m_textFrameStart / m_textFrameEnd
+    bool beginRectangleGesture(QMouseEvent *event, const Canvas::Point2D &worldPos);
+    bool finishRectangleGesture(const Canvas::Point2D &worldPos);
+    std::vector<std::shared_ptr<Canvas::RectangleEntity>> selectedRectangles() const;
+    struct RectangleBar {
+        Canvas::Rect pill;
+        std::vector<Canvas::Rect> buttons; // 0 close, 1.. colour swatches
+    };
+    std::optional<RectangleBar> rectangleBar() const;
+    int rectangleBarHit(QPointF pos) const;
+    bool rectangleBarPointerHover(QMouseEvent *event);
+    bool rectangleBarPress(QMouseEvent *event);
+    void addRectangleBarVisuals(Rendering::HostedNodeFrame &frame);
+    int m_rectangleBarHover{-1};
     bool handleSelectionKeys(QKeyEvent *event, int key);
     bool handleCreationKeys(QKeyEvent *event, int key, const Canvas::Point2D &cursorWorld);
     bool handleControlKeys(QKeyEvent *event, int key, const Canvas::Point2D &cursorWorld);

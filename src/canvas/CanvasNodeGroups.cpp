@@ -607,11 +607,8 @@ bool CanvasWidget::groupHeaderPress(QMouseEvent *event, const Canvas::Point2D &w
         event->accept();
         return true;
     }
-    if (group->locked) { // a locked frame cannot be dragged
-        event->accept();
-        return true;
-    }
-    // Dragging the header moves every member; the move is undone as one step.
+    // Dragging the header moves every member (also of a locked group: only its contents are locked);
+    // the move is undone as one step.
     m_scene.clearSelection();
     m_activeGroupId = group->id;
     m_isDraggingEntities = true;

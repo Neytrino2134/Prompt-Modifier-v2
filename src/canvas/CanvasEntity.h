@@ -16,7 +16,8 @@ enum class EntityType {
     ModifierNode,
     GroupNode,
     OutputNode,
-    Custom
+    Custom,
+    Rectangle // appended: the type is stored as an integer in project files
 };
 
 using EntityId = uint64_t;

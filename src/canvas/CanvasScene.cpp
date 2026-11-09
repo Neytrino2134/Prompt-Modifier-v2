@@ -4,6 +4,8 @@
 
 namespace Canvas {
 
+namespace { constexpr float kMarkLayer = 1.0e6f; }
+
 CanvasScene::CanvasScene() : m_spatialIndex(500.0f) {
 }
 
@@ -26,10 +28,13 @@ void CanvasScene::addEntity(std::shared_ptr<CanvasEntity> entity) {
     }
 
     m_topZOrder += 1.0f;
-    entity->setZOrder(m_topZOrder);
+    // Rectangle marks always stack above nodes and nodeless elements, for hits as well as for drawing.
+    entity->setZOrder(entity->getType() == EntityType::Rectangle ? kMarkLayer + m_topZOrder : m_topZOrder);
 
     m_entities[id] = entity;
     m_spatialIndex.insert(entity.get());
+    if (entity->getType() == EntityType::Rectangle)
+        m_rectangles.insert(id);
 
     if (entity->isSelected()) {
         m_selectedIds.insert(id);
@@ -44,6 +49,8 @@ void CanvasScene::removeEntity(EntityId id) {
     if (it != m_entities.end()) {
         m_spatialIndex.remove(it->second.get());
         m_selectedIds.erase(id);
+        m_rectangles.erase(id);
+        releaseRectanglesOf(id);
         m_entities.erase(it);
         notifyChanged();
     }
@@ -56,6 +63,8 @@ void CanvasScene::removeEntities(const std::vector<EntityId>& ids) {
         if (it != m_entities.end()) {
             m_spatialIndex.remove(it->second.get());
             m_selectedIds.erase(id);
+            m_rectangles.erase(id);
+            releaseRectanglesOf(id);
             m_entities.erase(it);
         }
     }
@@ -180,6 +189,7 @@ void CanvasScene::clear() {
     m_arrows.clear();
     m_nextArrowId = 1;
     m_selectedIds.clear();
+    m_rectangles.clear();
     m_groups.clear();
     m_nextGroupId = 1;
     m_topZOrder = 1.0f;
@@ -250,11 +260,58 @@ void CanvasScene::updateEntityBounds(EntityId id, const Rect& newBounds) {
     }
 }
 
+// Attached marks follow their object. Called once per frame, so a drag that moves a mark together with its
+// object (both changed) is not applied twice: only a mark that stayed put is carried along.
+void CanvasScene::syncRectangles() {
+    static const auto same = [](const Rect& a, const Rect& b) {
+        return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height;
+    };
+    for (EntityId markId : m_rectangles) {
+        const auto found = m_entities.find(markId);
+        if (found == m_entities.end())
+            continue;
+        auto* mark = static_cast<RectangleEntity*>(found->second.get());
+        if (!mark->attachedId)
+            continue;
+        const auto parent = getEntity(mark->attachedId);
+        if (!parent) {
+            mark->attachedId = 0;
+            continue;
+        }
+        const Rect pb = parent->getBounds();
+        Rect sb = mark->getBounds();
+        if (!mark->anchored) {
+            mark->lastParent = pb;
+            mark->lastSelf = sb;
+            mark->anchored = true;
+            continue;
+        }
+        if (!same(pb, mark->lastParent) && same(sb, mark->lastSelf)) {
+            const Rect& lp = mark->lastParent;
+            const float sx = lp.width > 0.f ? pb.width / lp.width : 1.f, sy = lp.height > 0.f ? pb.height / lp.height : 1.f;
+            sb = {pb.x + (sb.x - lp.x) * sx, pb.y + (sb.y - lp.y) * sy, sb.width * sx, sb.height * sy};
+            mark->setBounds(sb);
+            m_spatialIndex.update(mark);
+            notifyChanged();
+        }
+        mark->lastParent = pb;
+        mark->lastSelf = sb;
+    }
+}
+
+// A deleted object frees the marks stuck to it; they stay where they are.
+void CanvasScene::releaseRectanglesOf(EntityId parentId) {
+    for (EntityId markId : m_rectangles)
+        if (auto it = m_entities.find(markId); it != m_entities.end())
+            if (auto* mark = static_cast<RectangleEntity*>(it->second.get()); mark->attachedId == parentId)
+                mark->attachedId = 0;
+}
+
 void CanvasScene::bringToFront(EntityId id) {
     auto it = m_entities.find(id);
     if (it != m_entities.end()) {
         m_topZOrder += 1.0f;
-        it->second->setZOrder(m_topZOrder);
+        it->second->setZOrder(it->second->getType() == EntityType::Rectangle ? kMarkLayer + m_topZOrder : m_topZOrder);
         notifyChanged();
     }
 }

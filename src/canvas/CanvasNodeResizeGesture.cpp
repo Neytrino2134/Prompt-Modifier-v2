@@ -12,7 +12,7 @@ int CanvasWidget::imageResizeHandleAt(const Canvas::Point2D &worldPos, Canvas::E
     const float tol = 8.f / std::max(0.01f, m_camera.getZoom());
     auto nearby = m_scene.queryVisible(Canvas::Rect{worldPos.x - tol, worldPos.y - tol, tol * 2.f, tol * 2.f});
     for (auto it = nearby.rbegin(); it != nearby.rend(); ++it) {
-        if ((*it)->getType() != Canvas::EntityType::Image)
+        if ((*it)->getType() != Canvas::EntityType::Image && (*it)->getType() != Canvas::EntityType::Rectangle)
             continue;
         const auto b = (*it)->getBounds();
         const float inner = std::min(tol, std::min(b.width, b.height) * .25f);
@@ -61,8 +61,11 @@ bool CanvasWidget::updateNodeResizeCropGesture(QMouseEvent *event, const Canvas:
         if (handle & 8) bottom += dy;
         float w = std::max(32.f, right - left), h = std::max(32.f, bottom - top);
         // Aspect ratio is kept by default; hold Shift for a free resize.
-        const auto resized = std::dynamic_pointer_cast<Canvas::ImageEntity>(m_scene.getEntity(m_resizingNodeId));
-        const bool textFrame = resized && resized->isTextFrame(); // text frames always resize freely
+        const auto resizedEntity = m_scene.getEntity(m_resizingNodeId);
+        const auto resized = std::dynamic_pointer_cast<Canvas::ImageEntity>(resizedEntity);
+        // Text frames and rectangle marks always resize freely.
+        const bool textFrame = (resized && resized->isTextFrame()) ||
+                               (resizedEntity && resizedEntity->getType() == Canvas::EntityType::Rectangle);
         if (!textFrame && !(event->modifiers() & Qt::ShiftModifier) && b0.width > 0.f && b0.height > 0.f) {
             const float ratio = b0.width / b0.height;
             const bool horizontal = handle & 3, vertical = handle & 12;

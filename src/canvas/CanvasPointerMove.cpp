@@ -135,7 +135,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
         }
     }
     setProperty("inputScrollNode", QVariant());
-    if (event->buttons() == Qt::NoButton && arrowBarPointerHover(event)) {
+    if (event->buttons() == Qt::NoButton && (arrowBarPointerHover(event) || rectangleBarPointerHover(event))) {
         requestFrame();
         return;
     }

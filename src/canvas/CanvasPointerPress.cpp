@@ -21,7 +21,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
     }
     if (selectionPanelPress(event))
         return;
-    if (arrowBarPress(event) || imageBarPress(event)) {
+    if (arrowBarPress(event) || rectangleBarPress(event) || imageBarPress(event)) {
         // A double-click that follows lands on the bar again, not on the image or text frame below.
         setProperty("barClickMs", QVariant::fromValue(QDateTime::currentMSecsSinceEpoch()));
         return;

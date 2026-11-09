@@ -52,6 +52,7 @@ set(CANVAS_WIDGET_REFACTOR_SOURCES
     src/canvas/CanvasPointerPress.cpp
     src/canvas/CanvasToolPress.cpp
     src/canvas/CanvasArrowTool.cpp
+    src/canvas/CanvasRectangleTool.cpp
     src/canvas/CanvasConnectionPress.cpp
     src/canvas/CanvasNodePointerPress.cpp
     src/canvas/CanvasNodeHeaderPress.cpp

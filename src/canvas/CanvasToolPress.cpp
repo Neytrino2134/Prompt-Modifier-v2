@@ -105,6 +105,10 @@ bool CanvasWidget::beginToolGesture(QMouseEvent *event, const Canvas::Point2D &w
     if (m_currentTool == CanvasTool::Arrow)
         return beginArrowGesture(event, worldPos);
 
+    // Rectangle Tool: drag to draw a mark; a mark's border (or the body of a selected one) keeps normal interaction.
+    if (m_currentTool == CanvasTool::Rectangle)
+        return beginRectangleGesture(event, worldPos);
+
     // Text Tool: a click on empty canvas places a text frame and opens it for typing; a click on an
     // existing text frame edits it. Other objects keep their normal interaction.
     if (m_currentTool == CanvasTool::Text) {

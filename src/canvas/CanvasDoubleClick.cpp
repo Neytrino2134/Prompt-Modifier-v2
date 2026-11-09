@@ -13,7 +13,7 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
     if (selectionPanelPress(event))
         return;
     // Same for the arrow panel and the image / text-frame button bars: never an edit or viewer double-click.
-    if (arrowBarPress(event) || imageBarPress(event)) {
+    if (arrowBarPress(event) || rectangleBarPress(event) || imageBarPress(event)) {
         setProperty("barClickMs", QVariant::fromValue(QDateTime::currentMSecsSinceEpoch()));
         return;
     }

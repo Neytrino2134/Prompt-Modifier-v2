@@ -30,7 +30,7 @@ void CanvasWidget::setActiveTool(CanvasTool tool) {
 
     if (tool == CanvasTool::Cutter) {
         setCursor(Qt::CrossCursor);
-    } else if (tool == CanvasTool::Selection || tool == CanvasTool::Arrow) {
+    } else if (tool == CanvasTool::Selection || tool == CanvasTool::Arrow || tool == CanvasTool::Rectangle) {
         setCursor(Qt::CrossCursor);
     } else if (tool == CanvasTool::Text) {
         setCursor(Qt::IBeamCursor);

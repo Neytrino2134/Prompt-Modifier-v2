@@ -2,6 +2,7 @@
 
 #include "CanvasEntity.h"
 #include "ImageEntity.h"
+#include "RectangleEntity.h"
 #include "NodeEntity.h"
 #include "ConnectionEntity.h"
 #include "CanvasArrow.h"
@@ -31,8 +32,10 @@ public:
     std::shared_ptr<CanvasEntity> getEntity(EntityId id) const;
     void clear();
 
-    // Entity updates
+    // Entity updates. Attached rectangle marks follow the object they stick to.
     void updateEntityBounds(EntityId id, const Rect& newBounds);
+    const std::unordered_set<EntityId>& rectangles() const { return m_rectangles; }
+    void syncRectangles();
     void bringToFront(EntityId id);
 
     // Connections
@@ -103,6 +106,7 @@ public:
 
 private:
     void notifyChanged();
+    void releaseRectanglesOf(EntityId parentId);
     void refreshConnectionPorts(const std::shared_ptr<ConnectionEntity>& connection);
 
     std::atomic<EntityId> m_nextId{1};
@@ -115,6 +119,7 @@ private:
     std::vector<NodeGroup> m_groups;
     std::unordered_set<EntityId> m_collapsedMembers;
     std::unordered_set<EntityId> m_lockedMembers;
+    std::unordered_set<EntityId> m_rectangles;
     uint64_t m_nextGroupId{1};
     SpatialIndex m_spatialIndex;
     float m_topZOrder{1.0f};

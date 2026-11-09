@@ -73,6 +73,8 @@ void MainWindow::setupCanvasToolPanels() { // 1. Left Tools Panel (Floating on l
             toolName = "Arrow";
         else if (tool == UI::CanvasTool::Text)
             toolName = "Text";
+        else if (tool == UI::CanvasTool::Rectangle)
+            toolName = "Rectangle";
         setStatusMessage(QString("Tool: %1").arg(toolName));
         updateStatusInfo();
     });
@@ -95,6 +97,8 @@ void MainWindow::setupCanvasToolPanels() { // 1. Left Tools Panel (Floating on l
             toolName = "Arrow";
         else if (tool == UI::CanvasTool::Text)
             toolName = "Text";
+        else if (tool == UI::CanvasTool::Rectangle)
+            toolName = "Rectangle";
         setStatusMessage(QString("Tool: %1").arg(toolName));
         updateStatusInfo();
     });
