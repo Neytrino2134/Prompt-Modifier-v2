@@ -17,7 +17,8 @@ enum class NodeAlignMode {
     DistributeHorizontally,
     DistributeVertically,
     PackHorizontally, // flush, left to right
-    PackVertically    // flush, top to bottom
+    PackVertically,   // flush, top to bottom
+    Optimize          // everything slides up and left until it touches its neighbours
 };
 
 // Scene edits use the caller's history. UI notification remains owned by the widget.

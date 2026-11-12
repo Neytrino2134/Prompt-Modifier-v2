@@ -411,6 +411,13 @@ void CanvasWidget::registerShortcuts() {
                      keyPressEvent(&event);
                      setProperty("shortcutBypass", false);
                  });
+    registry.add("canvas.align.optimize", "Холст: выделение", "Optimize Layout", {QKeySequence("P")}, this, [this] {
+        setProperty("shortcutBypass", true);
+        QKeyEvent event(QEvent::KeyPress, QKeySequence("P")[0].key(),
+                        QKeySequence("P")[0].keyboardModifiers());
+        keyPressEvent(&event);
+        setProperty("shortcutBypass", false);
+    });
     registry.add("canvas.align.distributeY", "Холст: выделение", "Distribute Vertically",
                  {QKeySequence("Ctrl+E")}, this, [this] {
                      setProperty("shortcutBypass", true);

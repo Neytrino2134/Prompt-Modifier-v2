@@ -3,6 +3,8 @@
 #include "commands/CommandHistory.h"
 #include "commands/EntityCommands.h"
 #include <algorithm>
+#include <cmath>
+#include <numeric>
 
 namespace Canvas {
 
@@ -141,6 +143,63 @@ void alignSelectedEntities(CanvasScene& scene, Commands::CommandHistory& history
             cursor += horizontal ? b.width : b.height;
         }
         status(horizontal ? "Packed nodes: Left to Right" : "Packed nodes: Top to Bottom");
+    } else if (mode == NodeAlignMode::Optimize) {
+        // Gravity towards the top-left corner of the selection: objects with nothing before them end up flush with
+        // the left / top edge, every other one slides left and up until it touches the previous objects.
+        struct Item {
+            std::shared_ptr<CanvasEntity> entity;
+            Canvas::Rect rect;
+            Canvas::Point2D start;
+        };
+        std::vector<Item> items;
+        for (const auto& ent : selected) {
+            const auto b = ent->getBounds();
+            items.push_back({ent, b, {b.x, b.y}});
+        }
+        constexpr float eps = 0.01f;
+        const auto overlaps = [eps](float a0, float a1, float b0, float b1) { return a0 < b1 - eps && b0 < a1 - eps; };
+        std::vector<size_t> order(items.size());
+        for (int pass = 0; pass < 64; ++pass) {
+            bool moved = false;
+            for (const bool horizontal : {true, false}) {
+                std::iota(order.begin(), order.end(), size_t(0));
+                std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+                    return horizontal ? items[a].rect.x < items[b].rect.x : items[a].rect.y < items[b].rect.y;
+                });
+                for (const size_t i : order) {
+                    auto& r = items[i].rect;
+                    float limit = horizontal ? minX : minY;
+                    for (size_t j = 0; j < items.size(); ++j) {
+                        if (j == i)
+                            continue;
+                        const auto& o = items[j].rect;
+                        if (horizontal) {
+                            if (o.right() <= r.x + eps && overlaps(o.top(), o.bottom(), r.top(), r.bottom()))
+                                limit = std::max(limit, o.right());
+                        } else if (o.bottom() <= r.y + eps && overlaps(o.left(), o.right(), r.left(), r.right())) {
+                            limit = std::max(limit, o.bottom());
+                        }
+                    }
+                    float& coordinate = horizontal ? r.x : r.y;
+                    if (limit < coordinate - eps) {
+                        coordinate = limit;
+                        moved = true;
+                    }
+                }
+            }
+            if (!moved)
+                break;
+        }
+        for (const auto& item : items) {
+            if (std::abs(item.rect.x - item.start.x) < eps && std::abs(item.rect.y - item.start.y) < eps)
+                continue;
+            moves.push_back({item.entity->getId(), item.start, {item.rect.x, item.rect.y}});
+            auto b = item.entity->getBounds();
+            b.x = item.rect.x;
+            b.y = item.rect.y;
+            scene.updateEntityBounds(item.entity->getId(), b);
+        }
+        status("Optimized layout: packed to the top-left");
     }
 
     if (!moves.empty()) {

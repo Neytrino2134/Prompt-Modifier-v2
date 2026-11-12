@@ -31,6 +31,10 @@ bool CanvasWidget::handleSelectionKeys(QKeyEvent *event, int key) {
                 alignSelectedNodes(NodeAlignMode::Bottom);
                 return true;
             }
+            if (key == Qt::Key_P) { // with fewer than 2 selected, P creates a Prompt Processor node
+                alignSelectedNodes(NodeAlignMode::Optimize);
+                return true;
+            }
             if (key == Qt::Key_G) { // with fewer than 2 selected, G creates a Gemini Chat node
                 if (!event->isAutoRepeat())
                     groupSelectedNodes();

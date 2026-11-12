@@ -14,28 +14,30 @@ namespace Groups = Canvas::NodeGroupLayout;
 
 namespace {
 constexpr float kPanelHeight = 36.f, kButton = 28.f, kGap = 4.f, kSeparator = 9.f;
-constexpr int kPanelButtons = 12;
-constexpr Canvas::NodeAlignMode kAlignModes[10] = {
+constexpr int kPanelButtons = 13;
+constexpr Canvas::NodeAlignMode kAlignModes[11] = {
     Canvas::NodeAlignMode::Left, Canvas::NodeAlignMode::CenterHorizontal, Canvas::NodeAlignMode::Right,
     Canvas::NodeAlignMode::Top,  Canvas::NodeAlignMode::CenterVertical,   Canvas::NodeAlignMode::Bottom,
     Canvas::NodeAlignMode::DistributeHorizontally, Canvas::NodeAlignMode::PackHorizontally,
-    Canvas::NodeAlignMode::DistributeVertically, Canvas::NodeAlignMode::PackVertically};
+    Canvas::NodeAlignMode::DistributeVertically, Canvas::NodeAlignMode::PackVertically,
+    Canvas::NodeAlignMode::Optimize};
 // Tooltip title and shortcut command of each toolbar button (undo, redo, align ×6).
 const char *const kButtonTitles[kPanelButtons] = {
     "Undo", "Redo", "Align Left", "Align Center Horizontal", "Align Right", "Align Top", "Align Center Vertical",
-    "Align Bottom", "Distribute Horizontally", "Pack Horizontally", "Distribute Vertically", "Pack Vertically"};
+    "Align Bottom", "Distribute Horizontally", "Pack Horizontally", "Distribute Vertically", "Pack Vertically", "Optimize Layout"};
 const char *const kGroupButtonTitles[Canvas::NodeGroupLayout::buttonCount] = {
     "Collapse Group", "Show Grouping", "Lock Group", "Group Color", "Rename Group", "Copy", "Duplicate group with content", "Save to Catalog",
     "Save to Disk", "Ungroup"};
 const char *const kButtonCommands[kPanelButtons] = {
     "canvas.undo", "canvas.redo", "canvas.align.left", "canvas.align.horizontal", "canvas.align.right",
     "canvas.align.top", "canvas.align.vertical", "canvas.align.bottom", "canvas.align.distributeX", "",
-    "canvas.align.distributeY", ""};
+    "canvas.align.distributeY", "", "canvas.align.optimize"};
 // Tooltip descriptions of the spacing buttons.
 const char *const kButtonHints[kPanelButtons] = {
     "", "", "", "", "", "", "", "",
     "Equal gaps from the first node to the last.", "Flush against each other, left to right.",
-    "Equal gaps from the first node to the last.", "Flush against each other, top to bottom."};
+    "Equal gaps from the first node to the last.", "Flush against each other, top to bottom.",
+    "Packs everything tightly: the outer ones align to the left and top edges, the rest slide up and left until they touch."};
 
 void ensureTexture(Rendering::TextureManager *textures, const std::string &key, const std::function<QImage()> &paint) {
     if (textures->getTextureSRV(key))
@@ -111,6 +113,23 @@ void paintAlignIcon(QPainter &p, int mode, QRectF box) {
 }
 
 // Spacing glyphs: index 0 equal gaps, 1 flush; vertical mirrors them across the diagonal.
+// Optimize: blocks of different sizes packed into the top-left corner.
+void paintOptimizeIcon(QPainter &p, QRectF box) {
+    p.save();
+    p.translate(box.center() - QPointF(8, 8));
+    const QColor color = p.pen().color();
+    p.setPen(QPen(color, 1.6, Qt::SolidLine, Qt::RoundCap));
+    p.drawLine(QPointF(1.5, 1), QPointF(1.5, 15));
+    p.drawLine(QPointF(1, 1.5), QPointF(15, 1.5));
+    p.setPen(Qt::NoPen);
+    p.setBrush(color);
+    p.drawRoundedRect(QRectF(3.5, 3.5, 5, 6), 1, 1);
+    p.drawRoundedRect(QRectF(9.5, 3.5, 4.5, 3.2), 1, 1);
+    p.drawRoundedRect(QRectF(3.5, 10.5, 3.2, 3.5), 1, 1);
+    p.drawRoundedRect(QRectF(7.7, 10.5, 6.3, 3.5), 1, 1);
+    p.restore();
+}
+
 void paintSpacingIcon(QPainter &p, bool pack, bool vertical, QRectF box) {
     p.save();
     p.translate(box.center() - QPointF(8, 8));
@@ -475,7 +494,7 @@ std::optional<CanvasWidget::SelectionPanel> CanvasWidget::selectionPanel() const
     const float createWidth = std::ceil(float(metrics.horizontalAdvance(createLabel(count)))) + 16.f + 8.f + 32.f;
     float x = kGap;
     for (int i = 0; i < kPanelButtons; ++i) {
-        if (i == 2 || i == 5 || i == 8 || i == 10)
+        if (i == 2 || i == 5 || i == 8 || i == 10 || i == 12)
             x += kSeparator;
         panel.buttons[i] = {x, (kPanelHeight - kButton) * .5f, kButton, kButton};
         x += kButton + kGap;
@@ -1203,9 +1222,11 @@ void CanvasWidget::addGroupVisuals(Rendering::HostedNodeFrame &frame) {
                 paintHistoryIcon(p, i == 1, button);
             else if (i < 8)
                 paintAlignIcon(p, i - 2, button);
-            else
+            else if (i < 12)
                 paintSpacingIcon(p, i % 2 == 1, i >= 10, button);
-            if (i == 1 || i == 4 || i == 7 || i == 9) { // separators between the button groups
+            else
+                paintOptimizeIcon(p, button);
+            if (i == 1 || i == 4 || i == 7 || i == 9 || i == 11) { // separators between the button groups
                 p.setPen(QPen(UI::Theme::color(44, 64, 90), 1));
                 const float sx = float(button.right()) + kGap + kSeparator * .5f - 2.f;
                 p.drawLine(QPointF(sx, 8), QPointF(sx, r.height - 8));
