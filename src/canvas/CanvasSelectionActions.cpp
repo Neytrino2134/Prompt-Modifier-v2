@@ -159,6 +159,33 @@ void alignSelectedEntities(CanvasScene& scene, Commands::CommandHistory& history
         constexpr float eps = 0.01f;
         const auto overlaps = [eps](float a0, float a1, float b0, float b1) { return a0 < b1 - eps && b0 < a1 - eps; };
         std::vector<size_t> order(items.size());
+        // Protection against overlaps: when one object has moved onto another, the left / upper one keeps its place
+        // and pushes the neighbour right or down (the shorter way) until nothing overlaps any more.
+        {
+            std::iota(order.begin(), order.end(), size_t(0));
+            std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+                const auto& ra = items[a].rect;
+                const auto& rb = items[b].rect;
+                return ra.x != rb.x ? ra.x < rb.x : ra.y < rb.y;
+            });
+            for (size_t later = 1; later < order.size(); ++later) {
+                auto& moving = items[order[later]].rect;
+                for (int attempt = 0; attempt < 64; ++attempt) {
+                    bool pushed = false;
+                    for (size_t earlier = 0; earlier < later; ++earlier) {
+                        const auto& fixed = items[order[earlier]].rect;
+                        if (!overlaps(fixed.left(), fixed.right(), moving.left(), moving.right()) ||
+                            !overlaps(fixed.top(), fixed.bottom(), moving.top(), moving.bottom()))
+                            continue;
+                        const float right = fixed.right() - moving.x, down = fixed.bottom() - moving.y;
+                        (right <= down ? moving.x : moving.y) += right <= down ? right : down;
+                        pushed = true;
+                    }
+                    if (!pushed)
+                        break;
+                }
+            }
+        }
         for (int pass = 0; pass < 64; ++pass) {
             bool moved = false;
             for (const bool horizontal : {true, false}) {
