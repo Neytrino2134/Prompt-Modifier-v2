@@ -87,6 +87,14 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
             showBatchPrepareMenu(batch, event->globalPosition().toPoint());
             return;
         }
+        // Any tool other than Edit: a right click on empty canvas drops it and returns to the Edit tool.
+        if (m_currentTool != CanvasTool::Edit && m_currentTool != CanvasTool::DollyZoom &&
+            !m_scene.hitTest(worldPos.x, worldPos.y)) {
+            selectTool(CanvasTool::Edit);
+            update();
+            event->accept();
+            return;
+        }
         // Empty canvas: a right click opens the menu on release, a right drag moves the window.
         if (!m_scene.hitTest(worldPos.x, worldPos.y) && !window()->isMaximized() && !window()->isFullScreen()) {
             setProperty("rightDragPending", true);
