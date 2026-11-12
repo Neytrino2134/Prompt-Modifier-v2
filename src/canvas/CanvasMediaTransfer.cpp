@@ -114,7 +114,8 @@ void CanvasWidget::updateImageDropHover(QPoint position,Qt::KeyboardModifiers mo
         if(!picker) {
             picker=new LiveImageDropMenu(this);applyGlassSurface(picker,10);
             picker->left=[this]{stopImageDropHover();};
-            picker->dropped=[this](QDropEvent* original,Canvas::NodeKind kind,QPoint anchor){
+            picker->dropped=[this](QDropEvent* original,Canvas::NodeKind kind,QPoint anchor,bool setDefault){
+                if(setDefault)emit statusMessageChanged(I18n::text("Default node for image drops updated"));
                 setProperty("imageDropPickedKind",int(kind));
                 QDropEvent forwarded(QPointF(anchor),Qt::CopyAction,original->mimeData(),original->buttons(),original->modifiers());
                 dropEvent(&forwarded);acceptImageDrop(original);
@@ -318,9 +319,7 @@ void CanvasWidget::dropEvent(QDropEvent *event) {
 
         if(!hitEnt) {
             // A plain drop on empty canvas creates the node chosen in Settings (same list as the Shift drop menu).
-            static const Canvas::NodeKind kinds[]={Canvas::NodeKind::ImageViewer,Canvas::NodeKind::ImageInput,Canvas::NodeKind::ImageEditor,Canvas::NodeKind::Note,static_cast<Canvas::NodeKind>(kNodelessImageKind)};
-            const int index=std::clamp(QSettings("PromptModifier2","PromptModifierApp").value("interface/image_drop_default",0).toInt(),0,4);
-            createDroppedImageNodes(files,dropWorld,kinds[index]);
+            createDroppedImageNodes(files,dropWorld,imageDropKinds()[imageDropDefaultIndex()]);
         } else importImageFiles(files, dropWorld);
         acceptImageDrop(event);
     }
@@ -330,19 +329,28 @@ void CanvasWidget::showImageDropMenu(const QStringList& files,const Canvas::Poin
     if(files.isEmpty())return;
     const auto document=m_documentId;
     GlassMenu menu(this);menu.setTitle(I18n::text("Create node from image"));
-    auto choice=[&](const QString& title,IconType icon,Canvas::NodeKind kind) {
-        auto* action=menu.addAction(VectorIcons::get(icon),I18n::text(title));action->setData(int(kind));return action;
-    };
-    menu.setDefaultAction(choice("Image Viewer",IconType::Eye,Canvas::NodeKind::ImageViewer));
-    choice("Image Input",IconType::Image,Canvas::NodeKind::ImageInput);
-    choice("AI Image Editor",IconType::CropPen,Canvas::NodeKind::ImageEditor);
-    choice("Note — References",IconType::Document,Canvas::NodeKind::Note);
-    choice("Image without a node",IconType::Cube3D,static_cast<Canvas::NodeKind>(kNodelessImageKind));
+    const QStringList titles={"Image Viewer","Image Input","AI Image Editor","Note — References","Image without a node"};
+    const IconType icons[]={IconType::Eye,IconType::Image,IconType::CropPen,IconType::Document,IconType::Cube3D};
+    const int current=imageDropDefaultIndex();
+    for(int i=0;i<5;++i) {
+        auto* action=menu.addAction(VectorIcons::get(icons[i]),I18n::text(titles[i]));action->setData(int(imageDropKinds()[i]));
+        if(i==current)menu.setDefaultAction(action);
+    }
+    // Child menu: create the node and make it the default of a plain drop (synced with Settings → Default node).
+    menu.addSeparator();
+    auto* defaults=new GlassMenu(&menu);defaults->setTitle(I18n::text("Set by default"));
+    for(int i=0;i<5;++i) {
+        auto* action=defaults->addAction(VectorIcons::get(icons[i]),I18n::text(titles[i]));
+        action->setData(int(imageDropKinds()[i]));action->setProperty("setDefault",true);
+        action->setCheckable(true);action->setChecked(i==current);
+    }
+    applyGlassSurface(defaults,10);menu.addMenu(defaults);
     applyGlassSurface(&menu,10);
     const auto screen=m_camera.worldToScreen(position.x,position.y,float(width()),float(height()));
     auto* selected=menu.exec(mapToGlobal(QPoint(qRound(screen.x),qRound(screen.y))));
     if(!selected||!selected->data().isValid()||document!=m_documentId)return;
     const auto kind=static_cast<Canvas::NodeKind>(selected->data().toInt());
+    if(selected->property("setDefault").toBool()){setImageDropDefault(kind);emit statusMessageChanged(I18n::text("Default node for image drops updated"));}
     createDroppedImageNodes(files,position,kind);
 }
 

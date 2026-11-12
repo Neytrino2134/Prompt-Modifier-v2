@@ -1,5 +1,9 @@
 #include "app/ShortcutRegistry.h"
 #include "CanvasWidgetSupport.h"
+#include "app/GlassSurfaceEffect.h"
+#include "app/Localization.h"
+#include "app/VectorIcons.h"
+#include <QCursor>
 
 namespace UI {
 
@@ -107,8 +111,21 @@ bool CanvasWidget::handleCreationKeys(QKeyEvent *event, int key, const Canvas::P
         }
 
         // Direct Node Creation Single Keys (Russian and English keyboard layout independent!)
-        if (key == Qt::Key_T) {
-            spawnNode(Canvas::NodeKind::TextInput, cursorWorld);
+        if (key == Qt::Key_T) { // T: choose between the Text tool and a new Text Input node
+            if (event->isAutoRepeat())
+                return true;
+            GlassMenu menu(this);
+            menu.setTitle(I18n::text("Text"));
+            auto *tool = menu.addAction(VectorIcons::get(IconType::LetterT), I18n::text("Select Text Tool"));
+            auto *node = menu.addAction(VectorIcons::get(IconType::Document), I18n::text("Add Text Input Node"));
+            menu.setDefaultAction(tool);
+            menu.setActiveAction(tool);
+            applyGlassSurface(&menu, 10);
+            auto *selected = menu.exec(QCursor::pos());
+            if (selected == tool)
+                selectTool(CanvasTool::Text);
+            else if (selected == node)
+                spawnNode(Canvas::NodeKind::TextInput, cursorWorld);
             return true;
         }
         if (key == Qt::Key_W) {

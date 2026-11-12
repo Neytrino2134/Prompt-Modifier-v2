@@ -184,7 +184,7 @@ void CanvasWidget::registerShortcuts() {
         keyPressEvent(&event);
         setProperty("shortcutBypass", false);
     });
-    registry.add("canvas.text", "Холст", "Text Input Node", {QKeySequence("T")}, this, [this] {
+    registry.add("canvas.text", "Холст", "Text Menu (Text Tool / Text Input Node)", {QKeySequence("T")}, this, [this] {
         setProperty("shortcutBypass", true);
         QKeyEvent event(QEvent::KeyPress, QKeySequence("T")[0].key(),
                         QKeySequence("T")[0].keyboardModifiers());
