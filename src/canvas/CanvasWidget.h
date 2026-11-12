@@ -671,7 +671,7 @@ class CanvasWidget : public QWidget {
     // the GPU in canvas pixels above the selection: [Create Group (N)] [undo redo | 6 align].
     struct SelectionPanel {
         Canvas::Rect create, toolbar;
-        Canvas::Rect buttons[12]; // undo, redo, align left/center/right/top/middle/bottom, distribute X, pack X, distribute Y, pack Y
+        Canvas::Rect buttons[13]; // undo, redo, align left/center/right/top/middle/bottom, distribute X, pack X, distribute Y, pack Y, optimize
     };
     std::optional<SelectionPanel> selectionPanel() const;
     int selectionPanelHit(QPointF pos) const; // -1 none, 0 create, 1 undo, 2 redo, 3..8 align
