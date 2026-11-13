@@ -34,7 +34,9 @@
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSettings>
+#include <QPainter>
 #include <QSignalBlocker>
+#include <QSizeGrip>
 #include <QSlider>
 #include <QStackedWidget>
 #include <QStatusBar>
@@ -79,6 +81,28 @@ protected:
         for(const auto* item:items)urls<<QUrl::fromLocalFile(item->data(PathRole).toString());
         mime->setUrls(urls);return mime;
     }
+};
+
+// Status bar corner grip in the app palette: a triangle of accent dots instead of the native hatching.
+class ViewerSizeGrip final:public QSizeGrip {
+public:
+    explicit ViewerSizeGrip(QWidget* parent):QSizeGrip(parent) {setFixedSize(16,16);}
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        const bool hot=underMouse();
+        constexpr int step=4,dot=2;
+        for(int row=0;row<3;++row)
+            for(int column=2-row;column<3;++column) {
+                const bool corner=row==2&&column==2;
+                painter.setBrush(QColor(hot||corner?"#38bdf8":"#2f6a96"));
+                painter.drawRoundedRect(QRectF(width()-3-(3-column)*step+1,height()-3-(3-row)*step+1,dot,dot),0.6,0.6);
+            }
+    }
+    void enterEvent(QEnterEvent* event) override {QSizeGrip::enterEvent(event);update();}
+    void leaveEvent(QEvent* event) override {QSizeGrip::leaveEvent(event);update();}
 };
 
 QString targetTitle(const QString& target) {
@@ -209,9 +233,16 @@ void ImageViewerWindow::buildUi() {
     setCentralWidget(central);
 
     m_dimensionsLabel=new QLabel(this);m_sizeLabel=new QLabel(this);
+    const auto statusSeparator=[this] {
+        auto* line=new QFrame(this);line->setObjectName("statusSeparator");line->setFixedSize(1,14);
+        statusBar()->addPermanentWidget(line);
+    };
+    statusSeparator();
     statusBar()->addPermanentWidget(m_dimensionsLabel);
+    statusSeparator();
     statusBar()->addPermanentWidget(m_sizeLabel);
-    statusBar()->setSizeGripEnabled(true);
+    statusBar()->setSizeGripEnabled(false);
+    statusBar()->addPermanentWidget(new ViewerSizeGrip(this));
 }
 
 QWidget* ImageViewerWindow::buildToolbar() {
