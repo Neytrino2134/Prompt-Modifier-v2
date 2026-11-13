@@ -26,6 +26,12 @@ int main(int argc, char *argv[]) {
 #ifdef _WIN32
     SetCurrentProcessExplicitAppUserModelID(L"PromptModifier.PromptModifier2.Canvas");
 #endif
+    // Node cards are rasterized at up to 4x. Qt's raster engine caches glyphs only below
+    // 64 px (font pixel size x painter scale); bigger glyphs are filled as paths one by one,
+    // so a Note (or a field with a larger font) with ~100 words took ~150 ms per keystroke.
+    // Read once by Qt on first text draw, so it must be set before any painting.
+    if (!qEnvironmentVariableIsSet("QT_MAX_CACHED_GLYPH_SIZE"))
+        qputenv("QT_MAX_CACHED_GLYPH_SIZE", "256");
 
     bool smoke = false;
     bool imageProfile=false;QString imageDirectory;int imageCount=100;
