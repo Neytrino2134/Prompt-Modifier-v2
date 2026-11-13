@@ -1,9 +1,11 @@
 #include "FolderImageList.h"
+#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <QImageReader>
 #include <QSet>
 #include <algorithm>
+#include <vector>
 #ifdef _WIN32
 #include <windows.h>
 #include <shlwapi.h>
@@ -43,14 +45,45 @@ int compareNatural(const QString& left,const QString& right) {
 #endif
 }
 
-QStringList listFolderImages(const QString& folder) {
+namespace {
+struct SortKey {
+    QString path,name,suffix;
+    qint64 modified=0;
+    explicit SortKey(const QString& file):path(file) {
+        const QFileInfo info(file);
+        name=info.fileName();suffix=info.suffix().toLower();
+        if(info.exists())modified=info.lastModified().toMSecsSinceEpoch();
+    }
+};
+// Ascending comparison; descending simply swaps the operands, like Explorer reversing the whole list.
+int compareKeys(const SortKey& a,const SortKey& b,SortField field) {
+    if(field==SortField::Date&&a.modified!=b.modified)return a.modified<b.modified?-1:1;
+    if(field==SortField::Type)
+        if(const int type=QString::compare(a.suffix,b.suffix,Qt::CaseInsensitive))return type;
+    return compareNatural(a.name,b.name);
+}
+}
+
+bool sortsBefore(const QString& left,const QString& right,SortOrder order) {
+    const SortKey a(left),b(right);
+    return order.descending?compareKeys(b,a,order.field)<0:compareKeys(a,b,order.field)<0;
+}
+
+void sortImages(QStringList& files,SortOrder order) {
+    std::vector<SortKey> keys;keys.reserve(files.size());
+    for(const auto& file:files)keys.emplace_back(file);
+    std::sort(keys.begin(),keys.end(),[order](const SortKey& a,const SortKey& b) {
+        return order.descending?compareKeys(b,a,order.field)<0:compareKeys(a,b,order.field)<0;
+    });
+    for(qsizetype i=0;i<files.size();++i)files[i]=keys[size_t(i)].path;
+}
+
+QStringList listFolderImages(const QString& folder,SortOrder order) {
     QStringList files;
     const QDir dir(folder);
     for(const auto& info:dir.entryInfoList(QDir::Files|QDir::Readable,QDir::NoSort))
         if(isSupportedImage(info.fileName()))files<<info.absoluteFilePath();
-    std::sort(files.begin(),files.end(),[](const QString& a,const QString& b) {
-        return compareNatural(QFileInfo(a).fileName(),QFileInfo(b).fileName())<0;
-    });
+    sortImages(files,order);
     return files;
 }
 }

@@ -1,4 +1,5 @@
 #pragma once
+#include "FolderImageList.h"
 #include "ImageDecodeCache.h"
 #include "PromptModifierBridgeClient.h"
 #include <QFileSystemWatcher>
@@ -22,7 +23,10 @@ class ImageViewerWindow final:public QMainWindow {
 public:
     explicit ImageViewerWindow(QWidget* parent=nullptr);
     // Opens a file (browsing its folder) or a folder (starting at its first image).
-    void openPath(const QString& path);
+    // fromShell: launched by Explorer, so the folder takes the open Explorer window's sort order.
+    void openPath(const QString& path,bool fromShell=false);
+    // A second launch handed its file to this instance: open it and bring the window forward.
+    void openFromAnotherInstance(const QString& path);
 
 protected:
     void closeEvent(QCloseEvent* event) override;
@@ -38,6 +42,9 @@ private:
     QWidget* buildToolbar();
     void buildActions();
     void setFolder(const QString& folder,const QString& select);
+    // persist: the user's own choice, remembered as the fallback for folders without an Explorer order.
+    void setSortOrder(SortOrder order,bool persist);
+    void updateSortControls();
     void rebuildFilmstrip();
     void showIndex(int index);
     void step(int delta);
@@ -99,6 +106,11 @@ private:
     QLabel* m_dimensionsLabel=nullptr;
     QLabel* m_sizeLabel=nullptr;
     QList<QToolButton*> m_sendButtons;
+    SortOrder m_sort;
+    QList<QAction*> m_sortFieldActions;  // indexed by SortField
+    QAction* m_sortAscendingAction=nullptr;
+    QAction* m_sortDescendingAction=nullptr;
+    QToolButton* m_sortDirectionButton=nullptr;
     QAction* m_filmstripAction=nullptr;
     QAction* m_fullScreenAction=nullptr;
     bool m_filmstripVisible=true;

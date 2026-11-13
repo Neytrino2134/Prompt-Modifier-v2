@@ -21,6 +21,8 @@ add_executable(PromptModifierImageViewer WIN32
     src/imageviewer/FileAssociations.cpp
     src/imageviewer/ViewerTitleBar.h
     src/imageviewer/ViewerTitleBar.cpp
+    src/imageviewer/ExplorerSortOrder.h
+    src/imageviewer/ExplorerSortOrder.cpp
     src/app/ImageViewerCanvas.h
     src/app/HeaderAppearance.h
     src/app/UiDesign.h
@@ -31,7 +33,7 @@ add_executable(PromptModifierImageViewer WIN32
 target_include_directories(PromptModifierImageViewer PRIVATE src)
 target_link_libraries(PromptModifierImageViewer PRIVATE ShortcutSystem Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)
 if(WIN32)
-    target_link_libraries(PromptModifierImageViewer PRIVATE shlwapi shell32 advapi32 dwmapi ole32)
+    target_link_libraries(PromptModifierImageViewer PRIVATE shlwapi shell32 advapi32 dwmapi ole32 oleaut32 uuid)
 endif()
 if(MSVC)
     target_compile_options(PromptModifierImageViewer PRIVATE /W4 /permissive- /utf-8)

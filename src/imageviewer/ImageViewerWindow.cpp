@@ -1,4 +1,5 @@
 #include "ImageViewerWindow.h"
+#include "ExplorerSortOrder.h"
 #include "FileAssociations.h"
 #include "FolderImageList.h"
 #include "ViewerText.h"
@@ -13,6 +14,7 @@
 #include <QtMath>
 #include <QScreen>
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
@@ -119,6 +121,8 @@ ImageViewerWindow::ImageViewerWindow(QWidget* parent):QMainWindow(parent) {
     restoreGeometry(settings.value("window/geometry").toByteArray());
     setFilmstripVisible(settings.value("window/filmstrip",true).toBool());
     m_pinned=settings.value("window/pinned",false).toBool();
+    m_sort={SortField(std::clamp(settings.value("sort/field",0).toInt(),0,2)),settings.value("sort/descending",false).toBool()};
+    updateSortControls();
     updateInfo();
     updateRegistrationBanner();
 }
@@ -194,7 +198,11 @@ void ImageViewerWindow::buildUi() {
     m_filmstrip->setDefaultDropAction(Qt::CopyAction);
     // Arrow keys belong to the window's navigation actions, not to the list.
     m_filmstrip->setFocusPolicy(Qt::NoFocus);
+    // The wheel pages images over the whole strip: the viewport, the side margins of a centered
+    // short strip (they belong to the list itself) and the scroll bar.
     m_filmstrip->viewport()->installEventFilter(this);
+    m_filmstrip->installEventFilter(this);
+    m_filmstrip->horizontalScrollBar()->installEventFilter(this);
     connect(m_filmstrip,&QListWidget::currentRowChanged,this,[this](int row){if(row>=0&&row!=m_index)showIndex(row);});
     connect(m_filmstrip->horizontalScrollBar(),&QScrollBar::valueChanged,this,[this]{m_thumbnailTimer.start();});
     layout->addWidget(m_filmstrip);
@@ -240,6 +248,35 @@ QWidget* ImageViewerWindow::buildToolbar() {
     button(UI::IconType::FullscreenBox,L("Fit to window (F)","Вписать в окно (F)"),[this]{m_canvas->fit();});
     separator();
     button(UI::IconType::Copy,L("Copy image (Ctrl+C)","Копировать изображение (Ctrl+C)"),[this]{copyImage();});
+    separator();
+    // Sort: the field buttons share their checkable actions with the "More" menu, so both show the current choice.
+    auto* fieldGroup=new QActionGroup(this);
+    const struct {SortField field;UI::IconType icon;QString menuText;} fields[]={
+        {SortField::Name,UI::IconType::TextFile,L("By name","По имени")},
+        {SortField::Date,UI::IconType::SortDate,L("By date modified","По дате изменения")},
+        {SortField::Type,UI::IconType::SortType,L("By file type","По типу файла")}};
+    for(const auto& field:fields) {
+        auto* sortAction=new QAction(UI::VectorIcons::get(field.icon,18),field.menuText,this);
+        sortAction->setToolTip(L("Sort ","Сортировать ")+field.menuText.toLower());
+        sortAction->setCheckable(true);fieldGroup->addAction(sortAction);
+        connect(sortAction,&QAction::triggered,this,[this,value=field.field]{setSortOrder({value,m_sort.descending},true);});
+        m_sortFieldActions<<sortAction;
+        auto* tool=new QToolButton(bar);tool->setDefaultAction(sortAction);
+        tool->setAutoRaise(true);tool->setFocusPolicy(Qt::NoFocus);tool->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        layout->addWidget(tool);
+    }
+    auto* directionGroup=new QActionGroup(this);
+    m_sortAscendingAction=new QAction(L("Ascending","По возрастанию"),this);
+    m_sortDescendingAction=new QAction(L("Descending","По убыванию"),this);
+    for(auto* direction:{m_sortAscendingAction,m_sortDescendingAction}) {
+        direction->setCheckable(true);directionGroup->addAction(direction);
+        connect(direction,&QAction::triggered,this,[this,descending=direction==m_sortDescendingAction]{setSortOrder({m_sort.field,descending},true);});
+    }
+    m_sortDirectionButton=new QToolButton(bar);
+    m_sortDirectionButton->setAutoRaise(true);m_sortDirectionButton->setFocusPolicy(Qt::NoFocus);
+    m_sortDirectionButton->setObjectName("sortDirectionButton");
+    connect(m_sortDirectionButton,&QToolButton::clicked,this,[this]{setSortOrder({m_sort.field,!m_sort.descending},true);});
+    layout->addWidget(m_sortDirectionButton);
     layout->addStretch(1);
 
     auto* sendLabel=new QLabel(L("To PromptModifier canvas:","На холст PromptModifier:"),bar);sendLabel->setObjectName("sendLabel");
@@ -299,6 +336,10 @@ void ImageViewerWindow::buildActions() {
     menu->addActions({open,reveal,copy,copyPathAction});
     menu->addSeparator();
     menu->addActions({m_filmstripAction,cleanView,m_fullScreenAction});
+    auto* sortMenu=menu->addMenu(L("Sort","Сортировка"));
+    sortMenu->addActions(m_sortFieldActions);
+    sortMenu->addSeparator();
+    sortMenu->addActions({m_sortAscendingAction,m_sortDescendingAction});
     menu->addSeparator();
     menu->addActions({screenshot,clipboardHub});
     menu->addSeparator();
@@ -319,8 +360,16 @@ void ImageViewerWindow::buildActions() {
     });
 }
 
-void ImageViewerWindow::openPath(const QString& path) {
+void ImageViewerWindow::openPath(const QString& path,bool fromShell) {
     const QFileInfo info(path);
+    if(fromShell&&info.exists()) {
+        // Explorer's order for the folder wins; otherwise the user's last choice (Name ascending by default).
+        const auto settings=viewerSettings();
+        SortOrder order{SortField(std::clamp(settings.value("sort/field",0).toInt(),0,2)),settings.value("sort/descending",false).toBool()};
+        if(const auto explorer=explorerSortOrder(info.isDir()?info.absoluteFilePath():info.absolutePath()))order=*explorer;
+        m_sort=order;
+        updateSortControls();
+    }
     if(info.isDir())setFolder(info.absoluteFilePath(),{});
     else if(info.isFile())setFolder(info.absolutePath(),info.absoluteFilePath());
     else showStatus(L("File not found: ","Файл не найден: ")+QDir::toNativeSeparators(path),8000);
@@ -330,15 +379,15 @@ void ImageViewerWindow::setFolder(const QString& folder,const QString& select) {
     if(!m_folder.isEmpty())m_watcher.removePath(m_folder);
     m_folder=folder;
     m_watcher.addPath(folder);
-    m_files=listFolderImages(folder);
+    m_files=listFolderImages(folder,m_sort);
     int index=0;
     if(!select.isEmpty()) {
         const auto found=std::find_if(m_files.cbegin(),m_files.cend(),[&](const QString& file){return file.compare(select,Qt::CaseInsensitive)==0;});
         if(found!=m_files.cend())index=int(found-m_files.cbegin());
         else {
             // Hidden files and unusual extensions are still shown when opened explicitly.
-            const auto position=std::lower_bound(m_files.begin(),m_files.end(),select,[](const QString& a,const QString& b) {
-                return compareNatural(QFileInfo(a).fileName(),QFileInfo(b).fileName())<0;
+            const auto position=std::lower_bound(m_files.begin(),m_files.end(),select,[this](const QString& a,const QString& b) {
+                return sortsBefore(a,b,m_sort);
             });
             index=int(position-m_files.begin());m_files.insert(index,select);
         }
@@ -347,6 +396,45 @@ void ImageViewerWindow::setFolder(const QString& folder,const QString& select) {
     m_index=-1;
     showIndex(m_files.isEmpty()?-1:index);
     if(m_files.isEmpty())showStatus(L("No images in this folder","В папке нет изображений"));
+}
+
+void ImageViewerWindow::setSortOrder(SortOrder order,bool persist) {
+    if(persist) {
+        auto settings=viewerSettings();
+        settings.setValue("sort/field",int(order.field));
+        settings.setValue("sort/descending",order.descending);
+    }
+    const bool changed=!(order==m_sort);
+    m_sort=order;
+    updateSortControls();
+    if(!changed||m_files.isEmpty())return;
+    const auto current=currentPath();
+    sortImages(m_files,m_sort);
+    rebuildFilmstrip();
+    m_index=-1;
+    showIndex(std::max(0,int(m_files.indexOf(current))));
+}
+
+void ImageViewerWindow::updateSortControls() {
+    if(const int field=int(m_sort.field);field<m_sortFieldActions.size())m_sortFieldActions[field]->setChecked(true);
+    (m_sort.descending?m_sortDescendingAction:m_sortAscendingAction)->setChecked(true);
+    m_sortDirectionButton->setText(m_sort.descending?QString::fromUtf8("↓"):QString::fromUtf8("↑"));
+    m_sortDirectionButton->setToolTip(m_sort.descending?L("Descending — click for ascending","По убыванию — нажмите для возрастания")
+                                                       :L("Ascending — click for descending","По возрастанию — нажмите для убывания"));
+}
+
+void ImageViewerWindow::openFromAnotherInstance(const QString& path) {
+    if(!path.isEmpty())openPath(path,true);
+#ifdef _WIN32
+    const HWND hwnd=reinterpret_cast<HWND>(winId());
+    // SW_RESTORE brings a minimized window back to its previous normal or maximized state.
+    if(IsIconic(hwnd))ShowWindow(hwnd,SW_RESTORE);
+    show();raise();activateWindow();
+    SetForegroundWindow(hwnd);
+#else
+    if(isMinimized())setWindowState(windowState()&~Qt::WindowMinimized);
+    show();raise();activateWindow();
+#endif
 }
 
 void ImageViewerWindow::rebuildFilmstrip() {
@@ -442,6 +530,8 @@ void ImageViewerWindow::updateInfo() {
     setWindowFilePath(path);
     m_titleBar->setFileName(path.isEmpty()?QString():file.fileName());
     m_indexLabel->setText(m_files.isEmpty()?QString("0 / 0"):QString("%1 / %2").arg(m_index+1).arg(m_files.size()));
+    // A crowded toolbar must not squeeze the counter of a large folder.
+    m_indexLabel->setMinimumWidth(std::max(64,m_indexLabel->sizeHint().width()));
     m_dimensionsLabel->setText(m_image.isNull()?QString():QString("%1 × %2 px").arg(m_image.width()).arg(m_image.height()));
     m_sizeLabel->setText(path.isEmpty()?QString():QLocale().formattedDataSize(file.size(),1,QLocale::DataSizeTraditionalFormat));
     for(auto* send:m_sendButtons)send->setEnabled(!path.isEmpty()&&!m_bridge.busy());
@@ -450,7 +540,7 @@ void ImageViewerWindow::updateInfo() {
 void ImageViewerWindow::reloadFolder() {
     if(m_folder.isEmpty())return;
     const auto current=currentPath();
-    auto files=listFolderImages(m_folder);
+    auto files=listFolderImages(m_folder,m_sort);
     if(!current.isEmpty()&&QFileInfo::exists(current)&&!files.contains(current)) {
         // Keep an explicitly opened hidden/unsupported file in the list.
         files.insert(std::min<qsizetype>(std::max(0,m_index),files.size()),current);
@@ -858,8 +948,8 @@ bool ImageViewerWindow::eventFilter(QObject* object,QEvent* event) {
             if(button==Qt::BackButton){step(-1);return true;}
             if(button==Qt::ForwardButton){step(1);return true;}
         }
-    } else if(object==m_filmstrip->viewport()) {
-        if(event->type()==QEvent::Resize)m_thumbnailTimer.start();
+    } else if(object==m_filmstrip||object==m_filmstrip->viewport()||object==m_filmstrip->horizontalScrollBar()) {
+        if(event->type()==QEvent::Resize&&object==m_filmstrip->viewport())m_thumbnailTimer.start();
         if(event->type()==QEvent::Wheel) {
             // Over the strip the wheel pages images: up = next, down = previous.
             const auto* wheel=static_cast<QWheelEvent*>(event);

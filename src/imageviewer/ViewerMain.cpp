@@ -2,9 +2,15 @@
 #include "ImageViewerWindow.h"
 #include "ViewerText.h"
 #include <QApplication>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QMessageBox>
+#include <QThread>
 #ifdef _WIN32
 #include <windows.h>
 #include <shobjidl.h>
@@ -22,6 +28,8 @@ QToolButton { color:#dbe6f5; border:1px solid transparent; border-radius:6px; pa
 QToolButton:hover { background:#1b2a3d; border-color:#2c4360; }
 QToolButton:pressed { background:#0369a1; }
 QToolButton:disabled { color:#4b5d75; }
+QToolButton:checked { background:#0b3a5c; border-color:#38bdf8; color:#e6f4ff; }
+QToolButton#sortDirectionButton { font-size:14px; font-weight:700; min-width:18px; }
 QToolButton::menu-indicator { image:none; }
 QToolButton#sendButton { background:#0b2e4a; border:1px solid #1f5f8f; color:#e6f4ff; font-weight:600; padding:4px 10px; }
 QToolButton#sendButton:hover { background:#0284c7; border-color:#38bdf8; }
@@ -57,6 +65,34 @@ QMenu::separator { height:1px; background:#22344a; margin:4px 6px; }
 QToolTip { background:#0f1826; color:#dbe6f5; border:1px solid #2c4360; padding:4px 6px; }
 )";
 
+// Per-user channel of the running viewer, like the PromptModifier image bridge.
+QString instanceServerName() {
+    QString user=qEnvironmentVariable("USERNAME");
+    user.removeIf([](QChar c){return !c.isLetterOrNumber();});
+    return QStringLiteral("PromptModifierImageViewer-Instance-")+(user.isEmpty()?QStringLiteral("default"):user.toLower());
+}
+
+// Sends {"open":path} to the first instance; retries briefly while it is still starting its server.
+bool forwardToRunningInstance(const QString& path) {
+    const QByteArray payload=QJsonDocument(QJsonObject{{"open",path}}).toJson(QJsonDocument::Compact)+'\n';
+    QElapsedTimer clock;clock.start();
+    while(clock.elapsed()<4000) {
+        QLocalSocket socket;
+        socket.connectToServer(instanceServerName());
+        if(socket.waitForConnected(500)) {
+#ifdef _WIN32
+            // We were launched by Explorer and own the foreground right; pass it on so the viewer can come forward.
+            AllowSetForegroundWindow(ASFW_ANY);
+#endif
+            socket.write(payload);
+            if(socket.waitForBytesWritten(1000)&&socket.waitForReadyRead(2000))return true;
+            return false;
+        }
+        QThread::msleep(150);
+    }
+    return false;
+}
+
 int runRegistration(bool registering,bool silent) {
     using namespace ImageViewerApp;
     QString error;
@@ -91,10 +127,43 @@ int main(int argc,char* argv[]) {
     if(arguments.contains("--register"))return runRegistration(true,silent);
     if(arguments.contains("--unregister"))return runRegistration(false,silent);
 
+    QString path;
+    for(int i=1;i<arguments.size();++i)
+        if(!arguments[i].startsWith("--")){path=QFileInfo(arguments[i]).absoluteFilePath();break;}
+
+    // One window: a later launch (double click, "Open with") hands its file to the running viewer and exits.
+#ifdef _WIN32
+    const auto mutexName=instanceServerName().toStdWString();
+    HANDLE instanceMutex=CreateMutexW(nullptr,FALSE,mutexName.c_str());
+    if(instanceMutex&&GetLastError()==ERROR_ALREADY_EXISTS) {
+        if(forwardToRunningInstance(path))return 0;
+        // The other instance never answered (it is closing or hung): run on our own.
+    }
+#endif
+    QLocalServer server;
+    QObject::connect(&server,&QLocalServer::newConnection,&server,[&server] {
+        while(auto* socket=server.nextPendingConnection()) {
+            QObject::connect(socket,&QLocalSocket::disconnected,socket,&QObject::deleteLater);
+            QObject::connect(socket,&QLocalSocket::readyRead,socket,[socket] {
+                if(!socket->canReadLine())return;
+                const auto line=socket->readLine();
+                const auto object=QJsonDocument::fromJson(line.trimmed()).object();
+                const auto file=object.value("open").toString();
+                socket->write("{\"ok\":true}\n");socket->flush();
+                for(auto* widget:QApplication::topLevelWidgets())
+                    if(auto* viewer=qobject_cast<ImageViewerApp::ImageViewerWindow*>(widget)){viewer->openFromAnotherInstance(file);break;}
+            });
+        }
+    });
+    server.listen(instanceServerName());
+
     app.setStyleSheet(QString::fromLatin1(Style));
     ImageViewerApp::ImageViewerWindow window;
     window.show();
-    for(int i=1;i<arguments.size();++i)
-        if(!arguments[i].startsWith("--")){window.openPath(arguments[i]);break;}
-    return app.exec();
+    if(!path.isEmpty())window.openPath(path,true);
+    const int code=app.exec();
+#ifdef _WIN32
+    if(instanceMutex)CloseHandle(instanceMutex);
+#endif
+    return code;
 }
