@@ -13,6 +13,8 @@ namespace UI {
 void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
     if (hostedMouseRelease(event))
         return;
+    if (textFrameEditPointer(event, 2))
+        return;
     if (event->button() == Qt::RightButton && property("rightDragPending").toBool()) {
         const bool dragged = property("rightDragging").toBool();
         setProperty("rightDragPending", false); setProperty("rightDragging", false);

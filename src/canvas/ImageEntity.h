@@ -56,6 +56,15 @@ public:
     const TextStyle& textStyle() const { return m_textStyle; }
     void setTextStyle(const TextStyle& style) { m_textStyle = style; ++m_textRevision; }
 
+    // In-place editing: the frame itself shows the caret and selection (positions in the text, -1 = not editing).
+    bool isTextEditing() const { return m_editCaret >= 0; }
+    int editCaret() const { return m_editCaret; }
+    int editAnchor() const { return m_editAnchor; }
+    void setEditCursor(int caret, int anchor) {
+        if (caret == m_editCaret && anchor == m_editAnchor) return;
+        m_editCaret = caret; m_editAnchor = anchor; ++m_textRevision;
+    }
+
 private:
     TextStyle m_textStyle;
     bool m_textFrame{false};
@@ -70,6 +79,8 @@ private:
 
     // Stored for clipboard or synthetic benchmark images
     std::vector<uint8_t> m_rawPixelData;
+    int m_editCaret{-1};
+    int m_editAnchor{-1};
 };
 
 } // namespace Canvas

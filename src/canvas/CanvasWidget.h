@@ -107,6 +107,8 @@ class CanvasWidget : public QWidget {
     // In-place editing: a borderless text editor sits exactly over the frame until it loses focus.
     void editTextFrame(const std::shared_ptr<Canvas::ImageEntity> &frame);
     void syncTextFrameEditor();
+    int textFramePosition(const std::shared_ptr<Canvas::ImageEntity> &frame, const Canvas::Point2D &world) const;
+    bool textFrameEditPointer(QMouseEvent *event, int phase); // 0 press, 1 move, 2 release, 3 double click
     // Ctrl+Shift+V: clipboard images / image files become plain canvas images at the cursor.
     void pasteImagesWithoutNodes();
     // Edge/corner resize grips of plain image entities: bit mask 1=L 2=R 4=T 8=B, 0 = none.

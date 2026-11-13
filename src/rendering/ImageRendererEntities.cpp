@@ -10,6 +10,11 @@
 #include "canvas/EditorCanvasPaging.h"
 #include <QDateTime>
 #include <QPainter>
+#include <QAbstractTextDocumentLayout>
+#include <QTextBlock>
+#include <QTextCursor>
+#include <QTextDocument>
+#include <QTextLayout>
 
 namespace Rendering {
 
@@ -82,13 +87,57 @@ void ImageRenderer::renderEntities(const Canvas::CanvasScene &scene, const Canva
                     font.setPixelSize(std::max(1, int(std::lround(style.fontSize * scale))));
                     font.setBold(style.bold);
                     font.setItalic(style.italic);
-                    p.setFont(font);
-                    p.setPen(QColor(QString::fromStdString(style.color)));
                     const double pad = 12 * scale;
                     const auto text = QString::fromStdString(imgEntity->getText());
-                    const auto alignment = style.align == 1 ? Qt::AlignHCenter : style.align == 2 ? Qt::AlignRight : Qt::AlignLeft;
-                    p.drawText(QRectF(pad, pad, pw - 2 * pad, ph - 2 * pad), alignment | Qt::AlignTop | Qt::TextWordWrap,
-                               text.isEmpty() ? QStringLiteral("Двойной клик — ввести текст") : text);
+                    const bool editing = imgEntity->isTextEditing();
+                    const bool placeholder = text.isEmpty() && !editing;
+                    // The same text layout serves viewing and in-place editing: while editing, the caret and the
+                    // selection are drawn right into the frame (no editor widget on top of it).
+                    QTextDocument doc;
+                    doc.setDocumentMargin(0);
+                    doc.setDefaultFont(font);
+                    QTextOption option;
+                    option.setAlignment(style.align == 1 ? Qt::AlignHCenter : style.align == 2 ? Qt::AlignRight : Qt::AlignLeft);
+                    option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+                    doc.setDefaultTextOption(option);
+                    doc.setTextWidth(std::max(1.0, pw - 2 * pad));
+                    doc.setPlainText(placeholder ? QStringLiteral("Двойной клик — ввести текст") : text);
+                    QAbstractTextDocumentLayout::PaintContext context;
+                    context.palette.setColor(QPalette::Text, placeholder ? UI::Theme::color(100, 116, 139)
+                                                                         : QColor(QString::fromStdString(style.color)));
+                    if (editing) {
+                        const int length = int(text.size());
+                        const int caret = std::clamp(imgEntity->editCaret(), 0, length);
+                        const int anchor = std::clamp(imgEntity->editAnchor(), 0, length);
+                        if (anchor != caret) {
+                            QAbstractTextDocumentLayout::Selection selection;
+                            selection.cursor = QTextCursor(&doc);
+                            selection.cursor.setPosition(anchor);
+                            selection.cursor.setPosition(caret, QTextCursor::KeepAnchor);
+                            selection.format.setBackground(QColor(14, 165, 233, 150));
+                            selection.format.setForeground(QColor(255, 255, 255));
+                            context.selections.append(selection);
+                        }
+                    }
+                    p.save();
+                    p.setClipRect(QRectF(line, line, pw - 2 * line, ph - 2 * line));
+                    p.translate(pad, pad);
+                    doc.documentLayout()->draw(&p, context);
+                    if (editing && imgEntity->editCaret() >= 0) {
+                        // A wider caret than the 1 px default, so it stays visible at any zoom.
+                        const auto block = doc.findBlock(std::clamp(imgEntity->editCaret(), 0, int(text.size())));
+                        if (const auto *layout = block.layout()) {
+                            const int inBlock = std::clamp(imgEntity->editCaret(), 0, int(text.size())) - block.position();
+                            const auto textLine = layout->lineForTextPosition(inBlock);
+                            if (textLine.isValid()) {
+                                const double x = textLine.cursorToX(inBlock) + layout->position().x();
+                                const double y = textLine.y() + layout->position().y();
+                                p.fillRect(QRectF(x - .5 * scale, y, std::max(1.5, 1.5 * scale), textLine.height()),
+                                           QColor(QString::fromStdString(style.color)));
+                            }
+                        }
+                    }
+                    p.restore();
                     p.end();
                     const auto rgba = image.convertToFormat(QImage::Format_RGBA8888);
                     m_textureManager->createTextureRGBA(key, rgba.constBits(), uint32_t(pw), uint32_t(ph), false, false);

@@ -7,6 +7,9 @@
 #include <QPlainTextEdit>
 #include <QKeyEvent>
 #include <QTextDocument>
+#include <QAbstractTextDocumentLayout>
+#include <QTextCursor>
+#include <QPointer>
 #include <QTextOption>
 #include "app/ColorPresetMenu.h"
 #include "core/text/NoteNodeState.h"
@@ -38,7 +41,9 @@ void ensureTexture(Rendering::TextureManager *textures, const std::string &key, 
 } // namespace
 
 namespace {
-// Commits on focus loss or Ctrl+Enter, cancels on Esc.
+// Invisible keyboard/caret engine of an in-place text frame edit: the frame itself draws the text, caret and
+// selection (see ImageRendererEntities), this widget only owns focus, input and the text cursor.
+// Commits on focus loss or Ctrl+Enter, cancels on Esc. A click inside the frame being edited keeps it open.
 class TextFrameEditor final : public QPlainTextEdit {
 public:
     using QPlainTextEdit::QPlainTextEdit;
@@ -53,8 +58,13 @@ public:
         deleteLater();
     }
 protected:
+    void paintEvent(QPaintEvent *) override {}
     void focusOutEvent(QFocusEvent *event) override {
         QPlainTextEdit::focusOutEvent(event);
+        const QRect frame = property("frameScreenRect").toRect();
+        if (event->reason() == Qt::MouseFocusReason && parentWidget() &&
+            frame.contains(parentWidget()->mapFromGlobal(QCursor::pos())))
+            return; // the canvas moves the caret and gives the focus back
         end(true);
     }
     void keyPressEvent(QKeyEvent *event) override {
@@ -87,26 +97,87 @@ void CanvasWidget::syncTextFrameEditor() {
     const float w = float(width()), h = float(height());
     const auto topLeft = m_camera.worldToScreen(b.x, b.y, w, h);
     const auto bottomRight = m_camera.worldToScreen(b.right(), b.bottom(), w, h);
-    const float zoom = std::max(.05f, m_camera.getZoom());
-    const QRect rect(QPoint(qRound(topLeft.x), qRound(topLeft.y)), QPoint(qRound(bottomRight.x), qRound(bottomRight.y)));
-    if (editor->geometry() != rect)
-        editor->setGeometry(rect);
+    editor->setProperty("frameScreenRect", QRect(QPoint(qRound(topLeft.x), qRound(topLeft.y)),
+                                                 QPoint(qRound(bottomRight.x), qRound(bottomRight.y))));
+    // The widget stays a 1 px focus holder at the frame's corner (keeps the IME near the text).
+    const QRect holder(qRound(topLeft.x), qRound(topLeft.y), 1, 1);
+    if (editor->geometry() != holder)
+        editor->setGeometry(holder);
+}
+
+int CanvasWidget::textFramePosition(const std::shared_ptr<Canvas::ImageEntity> &frame, const Canvas::Point2D &world) const {
+    // Same layout as the frame's texture (ImageRendererEntities), in world units.
+    const auto b = frame->getBounds();
     const auto &style = frame->textStyle();
-    const int pixel = std::max(1, qRound(style.fontSize * zoom));
-    const QString signature = QString("%1|%2|%3|%4|%5").arg(pixel).arg(style.bold).arg(style.italic)
-                                  .arg(QString::fromStdString(style.color)).arg(style.align);
-    if (editor->property("styleSignature").toString() != signature) {
-        editor->setProperty("styleSignature", signature);
-        editor->setStyleSheet(QString("QPlainTextEdit{background:#0f172a;color:%4;border:%1px solid #475569;"
-                                      "padding:%2px;font-family:'Segoe UI';font-size:%3px;font-weight:%5;font-style:%6;"
-                                      "selection-background-color:#0ea5e9;}")
-                                  .arg(std::max(1, qRound(1.5 * zoom))).arg(std::max(2, qRound(10 * zoom))).arg(pixel)
-                                  .arg(QString::fromStdString(style.color)).arg(style.bold ? 700 : 400)
-                                  .arg(style.italic ? "italic" : "normal"));
-        QTextOption option = editor->document()->defaultTextOption();
-        option.setAlignment(style.align == 1 ? Qt::AlignHCenter : style.align == 2 ? Qt::AlignRight : Qt::AlignLeft);
-        editor->document()->setDefaultTextOption(option);
+    QFont font("Segoe UI");
+    font.setPixelSize(std::max(1, style.fontSize));
+    font.setBold(style.bold);
+    font.setItalic(style.italic);
+    QTextDocument doc;
+    doc.setDocumentMargin(0);
+    doc.setDefaultFont(font);
+    QTextOption option;
+    option.setAlignment(style.align == 1 ? Qt::AlignHCenter : style.align == 2 ? Qt::AlignRight : Qt::AlignLeft);
+    option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+    doc.setDefaultTextOption(option);
+    doc.setTextWidth(std::max(1.0, double(b.width) - 24.0));
+    doc.setPlainText(QString::fromStdString(frame->getText()));
+    const int position = doc.documentLayout()->hitTest(QPointF(world.x - b.x - 12.f, world.y - b.y - 12.f), Qt::FuzzyHit);
+    return position < 0 ? int(doc.characterCount()) - 1 : position;
+}
+
+bool CanvasWidget::textFrameEditPointer(QMouseEvent *event, int phase) {
+    // phase: 0 press, 1 move, 2 release, 3 double click. Mouse editing of a text frame being edited in place.
+    auto *editor = static_cast<TextFrameEditor *>(findChild<QPlainTextEdit *>("TextFrameEditor", Qt::FindDirectChildrenOnly));
+    if (!editor)
+        return false;
+    const auto frame = std::dynamic_pointer_cast<Canvas::ImageEntity>(
+        m_scene.getEntity(editor->property("frameId").toULongLong()));
+    if (!frame)
+        return false;
+    const auto world = m_camera.screenToWorld(float(event->position().x()), float(event->position().y()),
+                                              float(width()), float(height()));
+    const auto b = frame->getBounds();
+    const bool inside = world.x >= b.x && world.x <= b.right() && world.y >= b.y && world.y <= b.bottom();
+    if (phase == 1) {
+        if (!property("textFrameSelecting").toBool() || !(event->buttons() & Qt::LeftButton))
+            return false;
+        auto cursor = editor->textCursor();
+        cursor.setPosition(textFramePosition(frame, world), QTextCursor::KeepAnchor);
+        editor->setTextCursor(cursor);
+        setCursor(Qt::IBeamCursor);
+        event->accept();
+        return true;
     }
+    if (phase == 2) {
+        if (!property("textFrameSelecting").toBool())
+            return false;
+        setProperty("textFrameSelecting", false);
+        event->accept();
+        return true;
+    }
+    if (event->button() != Qt::LeftButton)
+        return false;
+    if (!inside) {
+        editor->end(true); // a click elsewhere finishes the edit and does its usual job
+        return false;
+    }
+    auto cursor = editor->textCursor();
+    const int position = textFramePosition(frame, world);
+    if (phase == 3) {
+        cursor.setPosition(position);
+        cursor.select(QTextCursor::WordUnderCursor);
+    } else {
+        cursor.setPosition(position, (event->modifiers() & Qt::ShiftModifier) ? QTextCursor::KeepAnchor
+                                                                              : QTextCursor::MoveAnchor);
+        setProperty("textFrameSelecting", true);
+    }
+    editor->setTextCursor(cursor);
+    editor->setFocus(Qt::OtherFocusReason);
+    setCursor(Qt::IBeamCursor);
+    requestFrame();
+    event->accept();
+    return true;
 }
 
 void CanvasWidget::editTextFrame(const std::shared_ptr<Canvas::ImageEntity> &frame) {
@@ -118,16 +189,38 @@ void CanvasWidget::editTextFrame(const std::shared_ptr<Canvas::ImageEntity> &fra
     editor->setObjectName("TextFrameEditor");
     editor->setProperty("frameId", QVariant::fromValue(qulonglong(frame->getId())));
     editor->setFrameShape(QFrame::NoFrame);
-    editor->setPlainText(QString::fromStdString(frame->getText()));
+    editor->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    editor->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    const QString original = QString::fromStdString(frame->getText());
+    editor->setPlainText(original);
     editor->moveCursor(QTextCursor::End);
     const QPointer<CanvasWidget> self(this);
     const std::weak_ptr<Canvas::ImageEntity> weak = frame;
-    editor->finish = [self, weak](bool commit) {
+    // Every keystroke and caret move goes straight into the frame, which redraws itself.
+    const auto push = [self, weak, editor] {
+        const auto target = weak.lock();
+        if (!target || !self)
+            return;
+        const auto text = editor->toPlainText().toStdString();
+        if (text != target->getText())
+            target->setText(text);
+        const auto cursor = editor->textCursor();
+        target->setEditCursor(cursor.position(), cursor.anchor());
+        self->requestFrame();
+        self->update();
+    };
+    connect(editor, &QPlainTextEdit::textChanged, this, push);
+    connect(editor, &QPlainTextEdit::cursorPositionChanged, this, push);
+    connect(editor, &QPlainTextEdit::selectionChanged, this, push);
+    editor->finish = [self, weak, original](bool commit) {
         auto *edit = self ? self->findChild<QPlainTextEdit *>("TextFrameEditor", Qt::FindDirectChildrenOnly) : nullptr;
         const auto target = weak.lock();
-        if (commit && edit && target)
-            target->setText(edit->toPlainText().toStdString());
+        if (target) {
+            target->setText(commit && edit ? edit->toPlainText().toStdString() : original.toStdString());
+            target->setEditCursor(-1, -1);
+        }
         if (self) {
+            self->setProperty("textFrameSelecting", false);
             // The Text tool swallows the click that closed the editor instead of placing a new frame.
             self->setProperty("textFrameEditEndedMs", QVariant::fromValue(QDateTime::currentMSecsSinceEpoch()));
             self->requestFrame();
@@ -137,7 +230,7 @@ void CanvasWidget::editTextFrame(const std::shared_ptr<Canvas::ImageEntity> &fra
     syncTextFrameEditor();
     editor->show();
     editor->setFocus();
-    requestFrame();
+    push();
 }
 
 std::shared_ptr<Canvas::ImageEntity> CanvasWidget::createTextFrame(const QString &text, const Canvas::Rect &bounds) {

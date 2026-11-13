@@ -15,6 +15,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent *event) {
         update();
         return;
     }
+    if (textFrameEditPointer(event, 1))
+        return;
     if (property("rightDragPending").toBool() && (event->buttons() & Qt::RightButton)) {
         const QPoint delta = event->globalPosition().toPoint() - property("rightDragStart").toPoint();
         if (property("rightDragging").toBool() || delta.manhattanLength() >= QApplication::startDragDistance()) {

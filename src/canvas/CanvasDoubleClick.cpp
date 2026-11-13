@@ -12,6 +12,9 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent *event) {
     // A fast second click on the selection panel is another click (undo twice, align again).
     if (selectionPanelPress(event))
         return;
+    // Inside a text frame that is being edited a double click selects the word under the cursor.
+    if (findChild<QPlainTextEdit *>("TextFrameEditor", Qt::FindDirectChildrenOnly) && textFrameEditPointer(event, 3))
+        return;
     // Same for the arrow panel and the image / text-frame button bars: never an edit or viewer double-click.
     if (arrowBarPress(event) || rectangleBarPress(event) || imageBarPress(event)) {
         setProperty("barClickMs", QVariant::fromValue(QDateTime::currentMSecsSinceEpoch()));

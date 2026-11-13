@@ -24,8 +24,14 @@ void CanvasWidget::mousePressEvent(QMouseEvent *event) {
     if (arrowBarPress(event) || rectangleBarPress(event) || imageBarPress(event)) {
         // A double-click that follows lands on the bar again, not on the image or text frame below.
         setProperty("barClickMs", QVariant::fromValue(QDateTime::currentMSecsSinceEpoch()));
+        // Font controls of a text frame being edited: typing continues in the frame.
+        if (auto *editor = findChild<QPlainTextEdit *>("TextFrameEditor", Qt::FindDirectChildrenOnly))
+            editor->setFocus(Qt::OtherFocusReason);
         return;
     }
+    // In-place text frame editing: clicks inside the frame move the caret / select.
+    if (textFrameEditPointer(event, 0))
+        return;
     update();
     StyledTooltip::hideTooltip();
     if (m_glassTestVisible && event->button() == Qt::LeftButton &&
