@@ -84,6 +84,7 @@ void SettingsDialog::loadSettings() {
         m_glassBorderColorCombo->findData(settings.value("interface/glass_border_color", "white").toString());
     m_glassBorderColorCombo->setCurrentIndex(glassColor >= 0 ? glassColor : 0);
     m_hoverHighlightCheck->setChecked(settings.value("interface/node_glow", true).toBool());
+    m_smoothZoomCheck->setChecked(settings.value("interface/smooth_zoom",true).toBool());
     m_hoverBringToFrontCheck->setChecked(settings.value("interface/node_bring_to_front",settings.value("interface/node_glow",true)).toBool());
     m_nodeIconStyleCombo->setCurrentIndex(
         settings.value("interface/node_icon_style", "outline").toString() == "filled" ? 1 : 0);
@@ -221,6 +222,7 @@ void SettingsDialog::saveSettings() {
     GlassAppearance::load();
     store("interface/node_glow", m_hoverHighlightCheck->isChecked());
     store("interface/node_bring_to_front",m_hoverBringToFrontCheck->isChecked());
+    store("interface/smooth_zoom",m_smoothZoomCheck->isChecked());
     store("interface/node_icon_style", m_nodeIconStyleCombo->currentData());
     Rendering::NodeAppearance::glowEnabled = m_hoverHighlightCheck->isChecked();
     Rendering::NodeAppearance::hoverBringToFront=m_hoverBringToFrontCheck->isChecked();

@@ -85,6 +85,7 @@ private:
     QComboBox* m_imageDropDefaultCombo{nullptr};
     QCheckBox* m_hoverHighlightCheck{nullptr};
     QCheckBox* m_hoverBringToFrontCheck{nullptr};
+    QCheckBox* m_smoothZoomCheck{nullptr};
     QComboBox* m_fontFamilyCombo{nullptr};
     QComboBox* m_fontSizeCombo{nullptr};
     QComboBox* m_nodeFieldFontSizeCombo{nullptr};

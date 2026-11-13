@@ -159,6 +159,11 @@ QWidget *SettingsDialog::createAppearanceTab() {
     m_imageDropDefaultCombo->setProperty("choiceIcons",QVariantList{int(IconType::Eye),int(IconType::Image),int(IconType::CropPen),int(IconType::Document),int(IconType::Cube3D)});
     m_imageDropDefaultCombo->setToolTip("The node created when images are dropped on empty canvas space without Shift.");
     choices(drops,"Default node",m_imageDropDefaultCombo,IconType::Image,3);
+    auto *navigation = section("Canvas Navigation", "How the canvas responds to the mouse wheel.", IconType::Eye);
+    m_smoothZoomCheck = new SwitchSetting("Smooth zoom (ease in / out on the mouse wheel)", w);
+    m_smoothZoomCheck->setObjectName("smoothZoom");
+    m_smoothZoomCheck->setToolTip("Smooth zoom\nThe wheel glides to the next zoom step in about 0.15 s instead of jumping. Off: instant steps.");
+    navigation->addWidget(m_smoothZoomCheck);
     auto *nodes =
         section("Node Appearance", "Node icons, controls, corners and hover behavior.", IconType::Grid2x2);
     m_nodeIconStyleCombo = new QComboBox(w);

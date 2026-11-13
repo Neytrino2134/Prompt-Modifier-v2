@@ -4,6 +4,10 @@
 #include "ImageInputLayout.h"
 #include "DataReaderLayout.h"
 #include "ImageEditorLayout.h"
+#include <QElapsedTimer>
+#include <QSettings>
+#include <QTimer>
+#include <cmath>
 
 namespace UI {
 
@@ -63,9 +67,7 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
     if (event->modifiers() & Qt::ControlModifier) {
         if (std::abs(delta) < 1.f)
             return;
-        m_camera.zoomAt(screenX, screenY, zoomFactor, w, h);
-        emit zoomChanged(m_camera.getZoom());
-        update();
+        wheelZoom(screenX, screenY, zoomFactor);
         event->accept();
         return;
     }
@@ -246,9 +248,62 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
         }
     }
 
-    m_camera.zoomAt(screenX, screenY, zoomFactor, w, h);
-    emit zoomChanged(m_camera.getZoom());
-    update();
+    wheelZoom(screenX, screenY, zoomFactor);
+}
+
+void CanvasWidget::wheelZoom(float screenX, float screenY, float factor) {
+    const float w = float(width()), h = float(height());
+    auto *timer = findChild<QTimer *>("smoothZoomTimer", Qt::FindDirectChildrenOnly);
+    if (!QSettings("PromptModifier2", "PromptModifierApp").value("interface/smooth_zoom", true).toBool()) {
+        if (timer)
+            timer->stop();
+        m_camera.zoomAt(screenX, screenY, factor, w, h);
+        emit zoomChanged(m_camera.getZoom());
+        update();
+        return;
+    }
+    // Ease-out glide towards the target zoom: fast start, soft landing in ~150 ms. Wheel notches during the glide
+    // stack onto the target, so fast scrolling stays responsive; the point under the cursor stays put.
+    if (!timer) {
+        timer = new QTimer(this);
+        timer->setObjectName("smoothZoomTimer");
+        timer->setTimerType(Qt::PreciseTimer);
+        timer->setInterval(8);
+        connect(timer, &QTimer::timeout, this, [this, timer] {
+            const float current = m_camera.getZoom();
+            // Another zoom (frame all, dolly, zoom buttons) took over: stop gliding.
+            if (std::abs(current - property("smoothZoomLast").toFloat()) > current * 1e-4f) {
+                timer->stop();
+                return;
+            }
+            auto *clock = static_cast<QElapsedTimer *>(timer->property("clock").value<void *>());
+            const double dt = clock ? std::clamp(clock->restart() / 1000.0, 0.001, 0.05) : 0.016;
+            const float target = property("smoothZoomTarget").toFloat();
+            const float next = current + (target - current) * float(1.0 - std::exp(-dt / 0.045));
+            const QPointF anchor = property("smoothZoomAnchor").toPointF();
+            const bool done = std::abs(target - next) <= target * 0.002f;
+            m_camera.zoomAt(float(anchor.x()), float(anchor.y()), (done ? target : next) / current, float(width()),
+                            float(height()));
+            setProperty("smoothZoomLast", m_camera.getZoom());
+            if (done || std::abs(m_camera.getZoom() - current) < current * 1e-5f)
+                timer->stop();
+            emit zoomChanged(m_camera.getZoom());
+            update();
+        });
+        auto *clock = new QElapsedTimer;
+        timer->setProperty("clock", QVariant::fromValue<void *>(clock));
+        connect(timer, &QObject::destroyed, this, [clock] { delete clock; });
+    }
+    const float current = m_camera.getZoom();
+    const float base = timer->isActive() ? property("smoothZoomTarget").toFloat() : current;
+    const float target = std::clamp(base * factor, Canvas::CanvasCamera::MIN_ZOOM, Canvas::CanvasCamera::MAX_ZOOM);
+    setProperty("smoothZoomTarget", target);
+    setProperty("smoothZoomAnchor", QPointF(screenX, screenY));
+    setProperty("smoothZoomLast", current);
+    if (!timer->isActive()) {
+        static_cast<QElapsedTimer *>(timer->property("clock").value<void *>())->start();
+        timer->start();
+    }
 }
 
 } // namespace UI
