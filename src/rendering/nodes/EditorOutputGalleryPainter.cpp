@@ -44,13 +44,22 @@ void paintEditorOutputGallery(const ImageEditorPaintContext &state) {
         const auto history=node.getEditorHistory();
         const auto selected=node.propertyLines("editor_history_sel");
         const QColor ice=UI::Theme::color(203,216,231);
-        const UI::IconType icons[]={UI::IconType::Grid2x2,UI::IconType::WinClose,UI::IconType::ResetCanvasLoop,UI::IconType::Save,UI::IconType::ArchiveBox,UI::IconType::Document,UI::IconType::Image,UI::IconType::ClearCacheBroom,UI::IconType::Minus,UI::IconType::Plus};
+        const UI::IconType icons[]={UI::IconType::Grid2x2,UI::IconType::WinClose,UI::IconType::ResetCanvasLoop,UI::IconType::Save,UI::IconType::ArchiveBox,UI::IconType::Document,UI::IconType::Image,UI::IconType::ClearCacheBroom,UI::IconType::Minus,UI::IconType::Plus,UI::IconType::Cube3D};
         const qreal contentFade=std::clamp(std::atof(node.getProperty("editor_history_f","1").c_str()),0.0,1.0); // buttons and thumbnails fade separately from the slide
         p.setOpacity(contentFade);
-        for(int i=0;i<(layout.historyT>.3f?10:0);++i) {
+        using L=Canvas::ImageEditorLayout;
+        for(int i=0;i<(layout.historyT>.3f?L::kHistoryButtons:0);++i) {
             const auto rect=layout.historyButton(i);
-            p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(node.getHoveredEditorControl()==110+i?QColor(40,57,75):QColor(27,39,55)));p.drawRoundedRect(rect,4,4);
+            p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(node.getHoveredEditorControl()==L::historyControlId(i)?QColor(40,57,75):QColor(27,39,55)));p.drawRoundedRect(rect,4,4);
             state.icon(QRectF(rect.center()-QPointF(6,6),QSizeF(12,12)),icons[i],ice);
+        }
+        // Dividers between the groups: selection | saving | into nodes | clear | thumbnail size.
+        if(layout.historyT>.3f) {
+            p.setPen(QPen(UI::Theme::color(71,85,105),1.0));
+            for(int slot=1;slot<L::kHistoryButtons;++slot)if(L::historyGroupStart(slot)) {
+                const float x=layout.historyGroupDividerX(slot);const auto r=layout.historyButtonAtSlot(slot);
+                p.drawLine(QPointF(x,r.top()+4),QPointF(x,r.bottom()-4));
+            }
         }
         p.setOpacity(1.0);
         {

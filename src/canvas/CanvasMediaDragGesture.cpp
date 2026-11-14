@@ -91,7 +91,9 @@ bool CanvasWidget::updateMediaDragGesture(QMouseEvent *event, const Canvas::Poin
                                                  .toInt()
                                            : candNode->getSelectedSourceFrameIndex());
                     imgPath = index >= 0 && index < int(images.size()) ? images[index] : "";
-                    if (imgPath.empty() && index == 0)
+                    if (bank == "history")
+                        imgPath = candNode->getProperty("editor_drag_history_path", "");
+                    else if (imgPath.empty() && index == 0)
                         imgPath = bank == "output"
                                       ? candNode->getOutputImagePath()
                                       : (bank == "B" ? candNode->getImagePathB() : candNode->getImagePathA());

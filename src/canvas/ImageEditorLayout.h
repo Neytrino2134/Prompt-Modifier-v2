@@ -51,8 +51,8 @@ struct ImageEditorLayout {
     QRectF resolutionPanel() const {const float w=panelWidth();return {rightX+w+(openai?8:10),controlsY+44,w,88};}
     QRectF qualityPanel() const {if(!openai)return {};const float w=panelWidth();return {rightX+2*(w+8),controlsY+44,w,88};}
     QRectF providerButton(int index) const {const float w=std::clamp((leftW-146.f-152.f-6.f)/3.f,34.f,64.f);return {leftX+152.f+index*(w+2.f),contentY,w,26};} // 0 Comfy, 1 OpenAI, 2 Google
-    QRectF option(int index) const {if(index!=0)return {};return {rightX,controlsY+140,190,48};} // Auto Download
-    QRectF run() const {return {rightX+198,controlsY+140,rightW-198,48};}
+    QRectF option(int index) const {if(index!=0)return {};return {rightX,controlsY+140,104,48};} // Auto Download: floppy icon + switch
+    QRectF run() const {return {rightX+112,controlsY+140,rightW-112,48};}
     QRectF clear() const {return {};}
     QRectF quickIn(const QRectF& panel,int index) const {
         if(!openai){const auto width=(panel.width()-24-12)/4;return {panel.x()+12+index*(width+4),panel.y()+36,width,40};}
@@ -91,8 +91,21 @@ struct ImageEditorLayout {
     int historyFirst()const{return std::clamp(historyOffset,0,historyMaxOffset())*historyColumns();} // index (newest first) of the first visible cell
     int historyVisible()const{return std::clamp(historyCount-historyFirst(),0,historyCapacity());}
     QRectF historyCell(int i)const{const auto v=historyViewport();const int cols=historyColumns();const float edge=historyEdge();return {v.x()+6.f+(i%cols)*(edge+galleryGap()),v.y()+30.f+(i/cols)*(edge+galleryGap()),edge,edge};}
-    // Header toolbar: 0 all, 1 none, 2 invert, 3 download, 4 zip, 5 note, 6 image input, 7 clear, 8 minus, 9 plus.
-    QRectF historyButton(int i)const{const auto v=historyViewport();return {v.right()-4.f-24.f-(10-i)*28.f,v.y()+1.f,24.f,24.f};}
+    // Header toolbar: 0 all, 1 none, 2 invert, 3 download, 4 zip, 5 note, 6 image input, 7 clear, 8 minus, 9 plus,
+    // 10 to canvas without a node. Shown in groups (left to right): selection | saving | into nodes | clear | thumbnail size.
+    static constexpr int kHistoryButtons=11;
+    static constexpr int kHistoryOrder[kHistoryButtons]={0,1,2,3,4,5,6,10,7,8,9};
+    static constexpr float kHistoryGroupGap=10.f;
+    static constexpr bool historyGroupStart(int slot){return slot==3||slot==5||slot==8||slot==9;}
+    static int historySlot(int i){for(int s=0;s<kHistoryButtons;++s)if(kHistoryOrder[s]==i)return s;return 0;}
+    static int historyControlId(int i){return i==10?121:110+i;} // 120 is the hide / show toggle
+    QRectF historyButtonAtSlot(int slot)const{
+        const auto v=historyViewport();int gaps=0;for(int s=slot+1;s<kHistoryButtons;++s)if(historyGroupStart(s))++gaps;
+        return {v.right()-4.f-24.f-(kHistoryButtons-slot)*28.f-gaps*kHistoryGroupGap,v.y()+1.f,24.f,24.f};
+    }
+    QRectF historyButton(int i)const{return historyButtonAtSlot(historySlot(i));}
+    // x of the divider drawn before a group that starts at this slot
+    float historyGroupDividerX(int slot)const{return float(historyButtonAtSlot(slot).left())-(4.f+kHistoryGroupGap)*.5f;}
     QRectF historyToggle()const{const auto v=historyViewport();return {v.right()-4.f-24.f,v.y()+1.f,24.f,24.f};} // hide / show the history window
     // Cell buttons, right to left: 0 close, 1 copy, 2 insert into Image Input.
     // Vertical action panel at the right edge of a cell (shown on hover): 0 close, 1 copy, 2 open in Image Input.
@@ -156,6 +169,7 @@ struct ImageEditorLayout {
         if(id>=94&&id<=97)return previewSizeButton(id>=96,id%2);
         if(id==98)return divider();
         if(id>=110&&id<=119)return historyButton(id-110);
+        if(id==121)return historyButton(10);
         if(id==120)return historyToggle();
         if(id>=3000)return historyCellButton((id-3000)/4,(id-3000)%4);
         if(id>=40&&id<=47)return toolbar(id-40);
@@ -178,7 +192,7 @@ struct ImageEditorLayout {
         for(int id=94;id<=97;++id)if(hoverRect(id).contains(position))return id;
         if(!historyViewport().isEmpty()&&historyToggle().contains(position))return 120;
         if(historyCapacity()>0&&historyViewport().contains(position)) {
-            for(int i=0;i<10;++i)if(historyButton(i).contains(position))return 110+i;
+            for(int i=0;i<kHistoryButtons;++i)if(historyButton(i).contains(position))return historyControlId(i);
             for(int i=0;i<historyVisible();++i){if(historyCell(i).contains(position)){for(int k=0;k<3;++k)if(historyCellButton(i,k).contains(position))return 3000+i*4+k;return 3000+i*4+3;}}
             return -1;
         }

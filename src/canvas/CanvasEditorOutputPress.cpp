@@ -55,6 +55,7 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
     }
     if(layout.historyCapacity()>0 && layout.historyViewport().contains(QPointF(localX,localY))) {
         const QPointF local(localX,localY);
+        m_dragImageCandidateNodeId=0; // only a press on a history thumbnail starts an image drag (set below)
         const auto history=hitNode->getEditorHistory();
         const auto finish=[&] {
             hitNode->markDirty();m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();
@@ -64,7 +65,7 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
             for(const auto& path:paths)if(QFile::exists(QString::fromStdString(path)))frames.push_back({n++,QString::fromStdString(path),{}});
             return frames;
         };
-        for(int b=0;b<10;++b) {
+        for(int b=0;b<Canvas::ImageEditorLayout::kHistoryButtons;++b) {
             if(!layout.historyButton(b).contains(local))continue;
             const auto selected=hitNode->getEditorHistorySelected();
             switch(b) {
@@ -99,7 +100,10 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
                     Core::Text::NoteReferenceItem item;item.id=QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
                     item.image=path;item.caption=QString("History #%1").arg(index++).toStdString();state.references.push_back(item);
                 }
-                state.saveToNode(*note);m_scene.addEntity(note);m_scene.clearSelection();note->setSelected(true);
+                // Added through the command history like other spawned nodes: the scene then tracks its selection
+                // and spatial index, so the note can be dragged and deselected (a raw addEntity left it stuck).
+                state.saveToNode(*note);m_scene.clearSelection();note->setSelected(true);
+                m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene,std::vector<std::shared_ptr<Canvas::CanvasEntity>>{note}));
                 m_imageRenderer->getNodeUiRenderer().invalidateNode(noteId);
                 emit statusMessageChanged(QString("Created Note node with %1 history references").arg(state.references.size()));
                 break;
@@ -107,6 +111,15 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
             case 6:sendHistoryToImageInput(hitNode,selected);break;
             case 7:hitNode->removeEditorHistory(history);hitNode->setProperty("editor_history_scroll","0");break;
             case 8:case 9:Canvas::GalleryPreviewSize::changeKey(*hitNode,Canvas::GalleryPreviewSize::historyKey(),128,b==9?1:-1);hitNode->setProperty("editor_history_scroll","0");break;
+            case 10:{ // selected history images onto the canvas as nodeless images, right of the node
+                QStringList files;
+                for(const auto& path:selected)if(QFile::exists(QString::fromStdString(path)))files<<QString::fromStdString(path);
+                if(files.isEmpty()){emit statusMessageChanged("Нет выделенных изображений в истории");break;}
+                const auto nb=hitNode->getBounds();
+                importImagesAsEntities(files,{nb.x+nb.width+60.f+320.f,nb.y+320.f});
+                emit statusMessageChanged(QString("Placed %1 history image(s) on the canvas without a node").arg(files.size()));
+                break;
+            }
             }
             finish();return true;
         }
@@ -130,7 +143,15 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
         }
         for(int i=0;i<layout.historyVisible();++i)if(layout.historyCell(i).contains(local)) {
             // A click highlights the frame (Shift extends the range); a double click opens it in the viewer.
-            Canvas::EditorSelection::selectHistory(*hitNode,history,history[history.size()-1-(first+i)],event->modifiers()&Qt::ShiftModifier);
+            const auto &path=history[history.size()-1-(first+i)];
+            Canvas::EditorSelection::selectHistory(*hitNode,history,path,event->modifiers()&Qt::ShiftModifier);
+            // Dragging the thumbnail out takes this history image (not the image selected in the input window).
+            if(QFile::exists(QString::fromStdString(path))) {
+                hitNode->setProperty("editor_drag_source","history");
+                hitNode->setProperty("editor_drag_history_path",path);
+                m_dragImageStartPos=event->pos();
+                m_dragImageCandidateNodeId=hitNode->getId();
+            }
             finish();return true;
         }        return true; // clicks on the history window never fall through to the output cards
     }    const float rightX = layout.rightX, rightW = layout.rightW, contentY = layout.contentY;

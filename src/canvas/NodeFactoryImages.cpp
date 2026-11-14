@@ -91,6 +91,7 @@ std::shared_ptr<NodeEntity> NodeFactory::createImageEditorNode(EntityId id, floa
     node->setSequenceMode(false);
     node->setSequenceFrameCount(12);
     node->setAutoInsertIntoNode(true);
+    node->setAutoDownload(true); // new editors save their results by default
     node->setContentText("");
 
     node->addInputPort("in_image_a", "Input Images", PortDataType::Image);

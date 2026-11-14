@@ -73,9 +73,10 @@ void CanvasWidget::sendEditorInputsToNote(const std::shared_ptr<Canvas::NodeEnti
     }
 
     noteState.saveToNode(*noteNode);
-    m_scene.addEntity(noteNode);
     m_scene.clearSelection();
     noteNode->setSelected(true);
+    m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(
+        &m_scene, std::vector<std::shared_ptr<Canvas::CanvasEntity>>{noteNode}));
 
     m_imageRenderer->getNodeUiRenderer().invalidateNode(noteId);
     update();
@@ -123,9 +124,10 @@ void CanvasWidget::sendEditorOutputsToNote(const std::shared_ptr<Canvas::NodeEnt
     }
 
     noteState.saveToNode(*noteNode);
-    m_scene.addEntity(noteNode);
     m_scene.clearSelection();
     noteNode->setSelected(true);
+    m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(
+        &m_scene, std::vector<std::shared_ptr<Canvas::CanvasEntity>>{noteNode}));
 
     m_imageRenderer->getNodeUiRenderer().invalidateNode(noteId);
     update();
