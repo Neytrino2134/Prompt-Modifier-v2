@@ -336,6 +336,23 @@ void paintImageInputPreview(const ImageInputPaintContext &state) {
         }
         p.restore();
     }
+    if(hasImage){ // rotate -90 / +90
+        for(bool right:{false,true}){
+            const auto rect=layout.rotateButton(right);
+            const int id=right?Canvas::ImageInputLayout::RotateRight:Canvas::ImageInputLayout::RotateLeft;
+            state.button(rect,{},id);
+            p.save();p.setRenderHint(QPainter::Antialiasing);
+            p.setPen(QPen(node.getHoveredEditorControl()==id?QColor(Qt::white):UI::Theme::color(190,214,235),1.6,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+            p.setBrush(Qt::NoBrush);
+            const auto c=rect.center();const double r=6.;
+            // 270 degree arc with an arrow head at its open end
+            p.drawArc(QRectF(c.x()-r,c.y()-r,2*r,2*r),90*16,right?-270*16:270*16);
+            const QPointF tip(c.x(),c.y()-r);
+            p.drawLine(tip,tip+QPointF(right?-3.5:3.5,-3.));
+            p.drawLine(tip,tip+QPointF(right?-3.5:3.5,3.));
+            p.restore();
+        }
+    }
     if(hasImage&&layout.sourceCount>1){
         for(bool next:{false,true}){
             const auto rect=layout.previewArrow(next);

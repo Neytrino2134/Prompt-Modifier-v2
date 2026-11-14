@@ -67,6 +67,9 @@ struct ImageInputLayout {
         BorderMinus = 33,
         BorderPlus = 34,
         BorderMode = 35,
+        SendToCanvas = 36,
+        RotateLeft = 37,
+        RotateRight = 38,
         FullscreenPanelDrag = 67, // drag handle of the floating settings panel (fullscreen editing)
         FullscreenToggle = 68,    // enter / leave fullscreen editing
         FrameToolRect = 64,
@@ -237,6 +240,8 @@ struct ImageInputLayout {
         const auto fitted = source.scaled(viewport.size().toSize(), Qt::KeepAspectRatio);
         return {viewport.center() - QPointF(fitted.width() / 2., fitted.height() / 2.), QSizeF(fitted)};
     }
+    // Rotate -90 / +90 buttons sit left of the fullscreen toggle.
+    QRectF rotateButton(bool right) const { return {dropZone().right() - 34 - (right ? 30 : 60), dropZone().top() + 8, 26, 26}; }
     QRectF browseButton() const {
         return {dropZone().center().x() - 80, dropZone().center().y() + 20, 160, 32};
     }
@@ -408,12 +413,20 @@ struct ImageInputLayout {
     QRectF action(int i) const { return cell(i, 3, actionRowY, 34); }
     QRectF btnDownloadZip() const { return action(1).adjusted(0,0,-actionRowH-4,0); }
     QRectF btnZipFolder() const { const auto r=action(1);return {r.right()-actionRowH,r.top(),actionRowH,r.height()}; }
-    QRectF btnSendToNote() const { return action(2); }
+    // The last action cell holds two icon buttons: send to a Note node, send to the canvas without a node.
+    QRectF btnSendToNote() const { const auto r=action(2);return {r.x(),r.y(),(r.width()-4)/2,r.height()}; }
+    QRectF btnSendToCanvas() const { const auto r=action(2);const auto w=(r.width()-4)/2;return {r.right()-w,r.y(),w,r.height()}; }
     int controlAt(QPointF p, int) const {
         if (fullscreen && fsPanelHeader.contains(p))
             return FullscreenPanelDrag;
         if (fullscreenButton().contains(p))
             return FullscreenToggle;
+        if (sourceCount > 0) {
+            if (rotateButton(false).contains(p))
+                return RotateLeft;
+            if (rotateButton(true).contains(p))
+                return RotateRight;
+        }
         for(int i=0;i<4;++i)
             if((i<2||mode!=0)&&previewSizeButton(i>=2,i%2).contains(p))return InputPreviewMinus+i;
         if(modesToggle().contains(p))return ToggleModes;
@@ -463,9 +476,11 @@ struct ImageInputLayout {
         if (assetNameInputBox().contains(p))
             return AssetNameField;
         if(btnZipFolder().contains(p))return OpenZipFolder;
-        for (int i = 0; i < 3; ++i)
+        if(btnSendToNote().contains(p))return SendToNote;
+        if(btnSendToCanvas().contains(p))return SendToCanvas;
+        for (int i = 0; i < 2; ++i)
             if (action(i).contains(p))
-                return i == 0 ? ProcessImages : i == 1 ? DownloadZip : SendToNote;
+                return i == 0 ? ProcessImages : DownloadZip;
         if (mode == 4) {
             for (int i = 0; i < 2; ++i)
                 if (batchSubMode(i).contains(p))

@@ -618,6 +618,12 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 const auto rect=Canvas::ImageInputLayout(*textHover).sourceAction(i);const auto b=textHover->getBounds();
                 StyledTooltip::showTooltip(I18n::text(tips[i]),globalAnchor(b.x+float(rect.center().x()),b.y+float(rect.top())),TooltipPlacement::Top);
             }
+            if(control==Canvas::ImageInputLayout::RotateLeft||control==Canvas::ImageInputLayout::RotateRight) {
+                const Canvas::ImageInputLayout layout(*textHover);const bool right=control==Canvas::ImageInputLayout::RotateRight;
+                const auto rect=layout.rotateButton(right);const auto bounds=textHover->getBounds();
+                StyledTooltip::showTooltip(right?"Повернуть на +90°":"Повернуть на −90°",
+                    globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::Top);
+            }
             if(control==Canvas::ImageInputLayout::FullscreenToggle) {
                 const Canvas::ImageInputLayout layout(*textHover);const auto rect=layout.fullscreenButton();const auto bounds=textHover->getBounds();
                 StyledTooltip::showTooltip(I18n::text(layout.fullscreen?"Exit fullscreen editing":"Fullscreen editing"),
@@ -649,6 +655,11 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     StyledTooltip::showTooltip(QString::fromUtf8(captions[tool==count-1?5:tool]),
                         globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::Top);
                 }
+            } else if(control==Canvas::ImageInputLayout::SendToNote||control==Canvas::ImageInputLayout::SendToCanvas) {
+                const Canvas::ImageInputLayout lay(*textHover);const bool note=control==Canvas::ImageInputLayout::SendToNote;
+                const auto rect=note?lay.btnSendToNote():lay.btnSendToCanvas();const auto bounds=textHover->getBounds();
+                StyledTooltip::showTooltip(note?"Отправить в заметку":"Перенести на холст без ноды",
+                    globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::Top);
             } else if(control==Canvas::ImageInputLayout::OpenZipFolder) {
                 const auto rect=Canvas::ImageInputLayout(*textHover).btnZipFolder();const auto bounds=textHover->getBounds();
                 StyledTooltip::showTooltip("Открыть папку с ZIP-архивом",

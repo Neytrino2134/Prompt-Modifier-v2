@@ -214,8 +214,16 @@ void CanvasWidget::prepareImageInputAssets(const std::shared_ptr<Canvas::NodeEnt
                         state.references.push_back(item);
                     }
                     state.saveToNode(*note);
-                    guard->m_scene.addEntity(note);
-                    guard->m_scene.select(note->getId());
+                    guard->m_scene.clearSelection();
+                    note->setSelected(true);
+                    guard->m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(
+                        &guard->m_scene, std::vector<std::shared_ptr<Canvas::CanvasEntity>>{note}));
+                } else if (action == 3) {
+                    QStringList files;
+                    for (const auto &frame : result.frames)
+                        files << frame.path;
+                    const auto b = origin->getBounds();
+                    guard->importImagesAsEntities(files, {b.x + b.width + 380.f, b.y + 320.f});
                 }
                 guard->syncAllEditorNodes();
                 guard->m_readerProjectionDirty=true;
@@ -266,6 +274,26 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
     }
     if(c==L::PreviewPrevious||c==L::PreviewNext){navigateImageInput(n,c==L::PreviewNext?1:-1);return true;}
     if(c==L::EmbedImages){embedConnectedImages(n);return true;}
+    if(c==L::RotateLeft||c==L::RotateRight){
+        const int localIndex=n->getSelectedBatchIndex()-Canvas::ImageInputSources::linkedCount(*n);
+        auto paths=Canvas::ImageInputSources::manual(*n);
+        if(localIndex<0||localIndex>=int(paths.size())){emit statusMessageChanged("Connected images cannot be rotated here");return true;}
+        const QImage source(QString::fromStdString(paths[localIndex]));
+        if(source.isNull())return true;
+        QTransform turn;turn.rotate(c==L::RotateRight?90:-90);
+        const auto dir=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/input-assets/rotated";
+        QDir().mkpath(dir);
+        const auto target=dir+"/"+QUuid::createUuid().toString(QUuid::WithoutBraces)+".png";
+        if(!source.transformed(turn,Qt::SmoothTransformation).save(target)){emit statusMessageChanged("Cannot save the rotated image");return true;}
+        paths[localIndex]=target.toStdString();
+        Canvas::ImageInputSources::setManual(*n,paths);
+        n->setGeneratedSlicePaths({});
+        n->setProperty("input_revision",std::to_string(QString::fromStdString(n->getProperty("input_revision","0")).toULongLong()+1));
+        n->markDirty();
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(n->getId());
+        update();scheduleImageInputPreview(n);syncAllEditorNodes();
+        return true;
+    }
     if(c>=L::SourceBase&&c<L::ResultBase){const int index=l.sourceOffset+c-L::SourceBase;
         if(!Canvas::ImageInputSources::linked(*n,index)&&l.sourceClose(c-L::SourceBase).contains(pt)){n->setSelectedBatchIndex(index);c=L::RemoveImage;}
     }
@@ -426,8 +454,8 @@ bool CanvasWidget::handleImageInputBodyPress(const std::shared_ptr<Canvas::NodeE
         if(QFileInfo::exists(path))QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
         return true;
     }
-    if (c == L::ProcessImages || c == L::ProcessBatchOutput || c == L::DownloadZip || c == L::SendToNote) {
-        prepareImageInputAssets(n, c == L::DownloadZip ? 1 : c == L::SendToNote ? 2 : 0);
+    if (c == L::ProcessImages || c == L::ProcessBatchOutput || c == L::DownloadZip || c == L::SendToNote || c == L::SendToCanvas) {
+        prepareImageInputAssets(n, c == L::DownloadZip ? 1 : c == L::SendToNote ? 2 : c == L::SendToCanvas ? 3 : 0);
         return true;
     }
     if (c == L::ToggleIncludeOrig) {

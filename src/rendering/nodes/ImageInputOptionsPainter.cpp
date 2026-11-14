@@ -189,6 +189,9 @@ void paintImageInputOptions(const ImageInputPaintContext &s) {
     const bool hasArchive=QFileInfo::exists(QString::fromStdString(n.getProperty("input_export_zip","")));
     s.button(l.btnZipFolder(),{},Canvas::ImageInputLayout::OpenZipFolder,false,hasArchive);
     UI::VectorIcons::get(UI::IconType::Folder,18,hasArchive?"#b8d2f0":"#53677d").paint(&p,l.btnZipFolder().adjusted(7,7,-7,-7).toRect());
-    s.button(l.btnSendToNote(), "Send to Note", Canvas::ImageInputLayout::SendToNote);
+    s.button(l.btnSendToNote(), {}, Canvas::ImageInputLayout::SendToNote);
+    UI::VectorIcons::get(UI::IconType::Document,18,"#b8d2f0").paint(&p,l.btnSendToNote().adjusted(0,0,0,0).toRect().adjusted(int(l.btnSendToNote().width()/2)-9,int(l.btnSendToNote().height()/2)-9,-(int(l.btnSendToNote().width()/2)-9),-(int(l.btnSendToNote().height()/2)-9)));
+    s.button(l.btnSendToCanvas(), {}, Canvas::ImageInputLayout::SendToCanvas);
+    UI::VectorIcons::get(UI::IconType::Cube3D,18,"#b8d2f0").paint(&p,l.btnSendToCanvas().toRect().adjusted(int(l.btnSendToCanvas().width()/2)-9,int(l.btnSendToCanvas().height()/2)-9,-(int(l.btnSendToCanvas().width()/2)-9),-(int(l.btnSendToCanvas().height()/2)-9)));
 }
 } // namespace Rendering::Nodes
