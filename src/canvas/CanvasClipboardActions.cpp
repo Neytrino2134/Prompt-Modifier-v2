@@ -79,6 +79,36 @@ void CanvasWidget::copySelectionToClipboard() {
     if (selected.empty())
         return;
 
+    // Nodeless images: copy the picture itself (and its files), not the entity data.
+    {
+        QList<QUrl> urls;
+        QImage first;
+        bool onlyImages = true;
+        for (const auto &entity : selected) {
+            const auto image = std::dynamic_pointer_cast<Canvas::ImageEntity>(entity);
+            if (!image || image->isTextFrame()) { onlyImages = false; break; }
+            const auto path = QString::fromStdString(image->getFilePath());
+            if (!path.isEmpty() && QFile::exists(path)) {
+                urls << QUrl::fromLocalFile(path);
+                if (first.isNull()) first = QImage(path);
+            } else if (selected.size() == 1 && image->hasInlinePixelData()) {
+                const auto &raw = image->getRawPixelData();
+                QImage inl(raw.data(), image->getOriginalWidth(), image->getOriginalHeight(),
+                           image->getOriginalWidth() * 4, QImage::Format_RGBA8888);
+                first = inl.copy();
+            } else { onlyImages = false; break; }
+        }
+        if (onlyImages && (!first.isNull() || !urls.isEmpty())) {
+            auto *mime = new QMimeData;
+            if (!first.isNull()) mime->setImageData(first);
+            if (!urls.isEmpty()) mime->setUrls(urls);
+            QApplication::clipboard()->setMimeData(mime);
+            emit statusMessageChanged(selected.size() == 1 ? "Image copied to clipboard"
+                                                           : QString("Copied %1 images to clipboard").arg(selected.size()));
+            return;
+        }
+    }
+
     QByteArray serializedData = Serialization::SceneSerializer::serializeSelected(m_scene);
     if (!serializedData.isEmpty()) {
         QApplication::clipboard()->setText(QString::fromUtf8(serializedData));

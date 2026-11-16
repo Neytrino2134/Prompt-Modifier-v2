@@ -15,6 +15,14 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent *event) {
         return;
     if (textFrameEditPointer(event, 2))
         return;
+    if (event->button() == Qt::LeftButton && findChild<QPlainTextEdit *>("TextFrameEditor", Qt::FindDirectChildrenOnly)) {
+        // A resize / move of the frame being edited must not leave the editor without keyboard focus.
+        QTimer::singleShot(0, this, [this] {
+            if (auto *ed = findChild<QPlainTextEdit *>("TextFrameEditor", Qt::FindDirectChildrenOnly))
+                if (!ed->hasFocus())
+                    ed->setFocus(Qt::OtherFocusReason);
+        });
+    }
     if (event->button() == Qt::RightButton && property("rightDragPending").toBool()) {
         const bool dragged = property("rightDragging").toBool();
         setProperty("rightDragPending", false); setProperty("rightDragging", false);

@@ -63,7 +63,7 @@ protected:
         QPlainTextEdit::focusOutEvent(event);
         const QRect frame = property("frameScreenRect").toRect();
         if (event->reason() == Qt::MouseFocusReason && parentWidget() &&
-            frame.contains(parentWidget()->mapFromGlobal(QCursor::pos())))
+            frame.adjusted(-10, -10, 10, 10).contains(parentWidget()->mapFromGlobal(QCursor::pos())))
             return; // the canvas moves the caret and gives the focus back
         end(true);
     }
@@ -158,6 +158,13 @@ bool CanvasWidget::textFrameEditPointer(QMouseEvent *event, int phase) {
     }
     if (event->button() != Qt::LeftButton)
         return false;
+    if (phase == 0) { // the frame's border / corners resize it while the text stays in edit mode
+        Canvas::EntityId gripId = 0;
+        if (imageResizeHandleAt(world, &gripId) && gripId == frame->getId()) {
+            editor->setFocus(Qt::OtherFocusReason);
+            return false;
+        }
+    }
     if (!inside) {
         editor->end(true); // a click elsewhere finishes the edit and does its usual job
         return false;
@@ -260,8 +267,9 @@ std::optional<CanvasWidget::TextStyleBar> CanvasWidget::textStyleBar() const {
         return std::nullopt;
     TextStyleBar bar;
     const float barW = kStyleButtons * kButton + (kStyleButtons - 1) * kGap + kPad * 2.f, barH = kButton + kPad * 2.f;
-    const float x = std::clamp(bottomRight.x - 6.f - barW, topLeft.x + 6.f, std::max(topLeft.x + 6.f, w - 8.f - barW));
-    const float y = std::clamp(bottomRight.y - 6.f - barH, topLeft.y + 6.f, std::max(8.f, h - 8.f - barH));
+    const float inset = 6.f * std::clamp(m_camera.getZoom(), 1.f, 5.f); // margin grows as the canvas zooms in
+    const float x = std::clamp(bottomRight.x - inset - barW, topLeft.x + inset, std::max(topLeft.x + inset, w - 8.f - barW));
+    const float y = std::clamp(bottomRight.y - inset - barH, topLeft.y + inset, std::max(8.f, h - 8.f - barH));
     bar.pill = {x, y, barW, barH};
     for (int i = 0; i < kStyleButtons; ++i)
         bar.buttons[i] = {x + kPad + i * (kButton + kGap), y + kPad, kButton, kButton};
@@ -286,8 +294,9 @@ std::optional<CanvasWidget::ImageBar> CanvasWidget::imageEntityBar() const {
     bar.id = entity->getId();
     const int count = buttonCount(entity);
     const float barW = count * kButton + (count - 1) * kGap + kPad * 2.f, barH = kButton + kPad * 2.f;
-    const float x = std::clamp(bottomRight.x - 6.f - barW, topLeft.x + 6.f, std::max(topLeft.x + 6.f, w - 8.f - barW));
-    const float y = std::clamp(topLeft.y + 6.f, 8.f, std::max(8.f, bottomRight.y - 6.f - barH));
+    const float inset = 6.f * std::clamp(m_camera.getZoom(), 1.f, 5.f); // margin grows as the canvas zooms in
+    const float x = std::clamp(bottomRight.x - inset - barW, topLeft.x + inset, std::max(topLeft.x + inset, w - 8.f - barW));
+    const float y = std::clamp(topLeft.y + inset, 8.f, std::max(8.f, bottomRight.y - inset - barH));
     bar.pill = {x, y, barW, barH};
     for (int i = 0; i < count; ++i)
         bar.buttons[i] = {x + kPad + (count - 1 - i) * (kButton + kGap), y + kPad, kButton, kButton}; // 1:1 on the left, close on the right
