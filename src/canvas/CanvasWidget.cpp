@@ -582,14 +582,8 @@ std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame(const R
         if(customRect.isValid()&&!moving)glass.rect={float(pos.x()+customRect.x()),float(pos.y()+customRect.y()),float(customRect.width()),float(customRect.height())};
         const QRect visible=moving?motion.intersected(rect()):glassVisibleRect(this,effect->widget);
         if (visible.isEmpty()) continue;
-        const int clipBottom=effect->widget->property("glassClipBottom").toInt();
-        if (effect->widget->property("glassClipToParent").toBool()||clipBottom>0) {
-            // clipBottom: the lower part of this surface lies under another panel (the pill under the palette),
-            // so its glass and outline stop where the other panel begins.
-            const QRect clip=clipBottom>0?visible.adjusted(0,0,0,-clipBottom):visible;
-            if (clip.isEmpty()) continue;
-            glass.clipRect={float(clip.x()),float(clip.y()),float(clip.width()),float(clip.height())};
-        }
+        if (effect->widget->property("glassClipToParent").toBool())
+            glass.clipRect={float(visible.x()),float(visible.y()),float(visible.width()),float(visible.height())};
         glass.cornerRadius = effect->cornerRadius;
         glass.topColor = {0.12f,0.19f,0.29f,0.38f};
         glass.bottomColor = {0.05f,0.09f,0.16f,0.48f};
