@@ -214,8 +214,12 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
         if (modern) m_mainDockWidget->raise();
         // The translucent palette glass would show the pill's outline through it: stop the pill's glass at the palette.
         m_topPillWidget->setProperty("glassClipBottom", modern ? pillExt : 0);
+        // The widget itself must not paint over the palette either (Qt z-order does not follow the GPU order).
+        if (modern && pillExt > 0) m_topPillWidget->setMask(QRegion(0, 0, pillW, std::max(1, pillH - pillExt)));
+        else m_topPillWidget->clearMask();
     } else {
         m_topPillWidget->setProperty("glassClipBottom", 0);
+        m_topPillWidget->clearMask();
         int pillX = (winW - pillW) / 2;
         int pillY = winH - pillH - bottomMargin + pillExt;
         pillSurface->place({pillX, pillY});
