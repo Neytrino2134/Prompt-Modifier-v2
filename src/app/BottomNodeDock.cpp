@@ -212,7 +212,10 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
         m_topPillWidget->raise();
         // The pill's docked-edge extension reaches under the palette, which must stay on top of it.
         if (modern) m_mainDockWidget->raise();
+        // The translucent palette glass would show the pill's outline through it: stop the pill's glass at the palette.
+        m_topPillWidget->setProperty("glassClipBottom", modern ? pillExt : 0);
     } else {
+        m_topPillWidget->setProperty("glassClipBottom", 0);
         int pillX = (winW - pillW) / 2;
         int pillY = winH - pillH - bottomMargin + pillExt;
         pillSurface->place({pillX, pillY});
