@@ -16,6 +16,11 @@
 #include <QSet>
 #include <QTimer>
 #include <QThread>
+#include <QThreadPool>
+#include <QPointer>
+#include <QBuffer>
+#include <QImageReader>
+#include <QUrl>
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -64,7 +69,7 @@ ClipboardHistory::ClipboardHistory(QString directory,bool watch,QObject* parent)
         const bool native=QApplication::platformName()!=QStringLiteral("offscreen");
         if(native && m_lastClipboardSequence==GetClipboardSequenceNumber())return;
 #endif
-        if(!m_restoring)ingest(QApplication::clipboard()->mimeData());
+        if(!m_restoring)ingestAsync(QApplication::clipboard()->mimeData());
 #ifdef _WIN32
         // Reading delayed image formats can advance the sequence; latch after ingest.
         m_lastClipboardSequence=GetClipboardSequenceNumber();
@@ -125,6 +130,59 @@ bool ClipboardHistory::ingest(const QMimeData* data) {
     if(m_entries.size()==before.size())return false;
     const auto next=retained(m_entries,QDateTime::currentDateTimeUtc());m_entries=before;
     return commitEntries(next,created);
+}
+void ClipboardHistory::ingestAsync(const QMimeData* data) {
+    if(!data || !m_writable)return;
+    if(!m_restoreToken.isEmpty() && data->data("application/x-promptmodifier-clipboard-origin")==m_restoreToken)return;
+    if(data->hasText() && !data->text().isEmpty()) { // text is cheap: reuse the synchronous path
+        QMimeData textOnly;textOnly.setText(data->text());if(data->hasHtml())textOnly.setHtml(data->html());
+        ingest(&textOnly);
+    }
+    // Cheap capture on the GUI thread; no decoding of lazily provided images here.
+    QByteArray bytes;QString extension,source;QImage image;
+    for(const auto& format:QStringList{"image/png","image/jpeg","image/webp","image/bmp"})if(data->hasFormat(format)) {
+        bytes=data->data(format);extension=format.mid(6);break;
+    }
+    if(bytes.isEmpty() && data->hasImage() && data->hasUrls()) {
+        for(const auto& url:data->urls()) {
+            const auto suffix=QFileInfo(url.toLocalFile()).suffix().toLower();
+            if(url.isLocalFile() && QStringList{"png","jpg","jpeg","webp","bmp"}.contains(suffix) && QFile::exists(url.toLocalFile())) {
+                source=url.toLocalFile();extension=suffix=="jpg"?"jpeg":suffix;break;
+            }
+        }
+    }
+    if(bytes.isEmpty() && source.isEmpty() && data->hasImage()) {
+        const auto value=data->imageData();image=qvariant_cast<QImage>(value);if(image.isNull())image=qvariant_cast<QPixmap>(value).toImage();extension="png";
+    }
+    if(bytes.isEmpty() && source.isEmpty() && image.isNull())return;
+    struct Result {bool ok=false;QString name,path,format,error;int width=0,height=0;qint64 size=0;};
+    const QString directory=m_directory+"/images";const QString id=QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QString eventId=QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QString timestamp=QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+    const QPointer<ClipboardHistory> guard(this);
+    QThreadPool::globalInstance()->start([=]() mutable {
+        Result r;r.format=extension;
+        if(!source.isEmpty()) {QFile file(source);if(file.open(QIODevice::ReadOnly))bytes=file.readAll();}
+        QSize size;
+        if(!bytes.isEmpty()) {QBuffer buffer(&bytes);buffer.open(QIODevice::ReadOnly);QImageReader reader(&buffer);size=reader.size();if(!reader.canRead()||!size.isValid())bytes.clear();}
+        if(bytes.isEmpty() && image.isNull()) {r.error="Cannot read clipboard image";}
+        else {
+            QDir().mkpath(directory);r.name=id+"."+extension;r.path=directory+"/"+r.name;
+            QSaveFile file(r.path);bool ok=file.open(QIODevice::WriteOnly);
+            if(ok)ok=bytes.isEmpty()?image.save(&file,"PNG"):file.write(bytes)==bytes.size();
+            if(!ok||!file.commit())r.error="Cannot save clipboard image: "+file.errorString();
+            else {r.ok=true;r.width=bytes.isEmpty()?image.width():size.width();r.height=bytes.isEmpty()?image.height():size.height();r.size=QFileInfo(r.path).size();}
+        }
+        if(!guard)return;
+        QMetaObject::invokeMethod(guard.data(),[guard,r,id,eventId,timestamp] {
+            if(!guard)return;
+            if(!r.ok){if(!r.error.isEmpty()&&r.error!="Cannot read clipboard image"){guard->m_error=r.error;emit guard->failed(r.error);}return;}
+            QJsonObject entry{{"id",id},{"event",eventId},{"type","image"},{"timestamp",timestamp},{"file",r.name},{"width",r.width},{"height",r.height},{"format",r.format},{"bytes",double(r.size)}};
+            auto combined=guard->m_entries;combined.append(entry);
+            const auto next=guard->retained(combined,QDateTime::currentDateTimeUtc());
+            guard->commitEntries(next,QStringList{r.path});
+        },Qt::QueuedConnection);
+    });
 }
 bool ClipboardHistory::restore(const QString& id) {
     for(const auto& value:m_entries) {const auto entry=value.toObject();if(entry["id"]!=id)continue;

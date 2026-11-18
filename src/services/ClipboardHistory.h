@@ -13,6 +13,8 @@ public:
     QJsonArray entries() const {return m_entries;}
     QString filePath(const QJsonObject& entry) const;
     bool ingest(const QMimeData* data);
+    // Clipboard watcher entry point: text is stored at once, image decoding / encoding / writing runs in the background.
+    void ingestAsync(const QMimeData* data);
     bool restore(const QString& id);
     bool remove(const QStringList& ids);
     bool setPinned(const QString& id,bool pinned);
