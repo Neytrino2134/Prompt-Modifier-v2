@@ -14,6 +14,9 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QUuid>
+#include <QThreadPool>
+#include <atomic>
+#include <memory>
 
 namespace Services {
 
@@ -50,62 +53,97 @@ GenerationQueue::Cancel GeminiClient::dispatchImage(const ImageRequest &r, Gener
         callback(false, {}, "Gemini API key is required.");
         return {};
     }
-    QString error;
-    const auto payload = buildImagePayload(r, &error);
-    if (!error.isEmpty()) {
-        callback(false, {}, error);
-        return {};
-    }
     if (!QRegularExpression("^[a-zA-Z0-9._-]+$").match(r.model).hasMatch()) {
         callback(false, {}, "Invalid model identifier.");
         return {};
     }
-    QNetworkRequest req(
-        QUrl("https://generativelanguage.googleapis.com/v1beta/models/" + r.model + ":generateContent"));
-    req.setRawHeader("x-goog-api-key", m_apiKey.toUtf8());
-    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-    req.setTransferTimeout(180000);
-    emit requestStarted("Image generation / editing");
-    QNetworkReply *reply = m_nam.post(req, QJsonDocument(payload).toJson(QJsonDocument::Compact));
-    connect(reply, &QNetworkReply::finished, this, [this, reply, callback, r] {
-        const QByteArray bytes = reply->readAll();
-        const auto doc = QJsonDocument::fromJson(bytes);
-        const auto obj = doc.object();
-        reply->deleteLater();
+    // Reference decoding / PNG + base64 encoding and the result decode / save run on worker threads;
+    // the GUI thread only starts the request and delivers the callback.
+    struct State {
+        std::atomic<bool> cancelled{false};
+        QPointer<QNetworkReply> reply;
+    };
+    auto state = std::make_shared<State>();
+    const QPointer<GeminiClient> self(this);
+    const QString outputDir = getOutputDir();
+    const QString apiKey = m_apiKey;
+    QThreadPool::globalInstance()->start([self, state, r, callback, outputDir, apiKey] {
         QString error;
-        if (reply->error() != QNetworkReply::NoError) {
-            error = obj["error"].toObject()["message"].toString(reply->errorString());
-        } else {
-            for (const auto &candidate : obj["candidates"].toArray()) {
-                for (const auto &part : candidate.toObject()["content"].toObject()["parts"].toArray()) {
-                    const auto p = part.toObject();
-                    const auto data =
-                        p.contains("inlineData") ? p["inlineData"].toObject() : p["inline_data"].toObject();
-                    const QByteArray raw = QByteArray::fromBase64(data["data"].toString().toLatin1());
-                    QImage image = QImage::fromData(raw);
-                    if (image.isNull())
-                        continue;
-                    const auto extension = r.outputFormat.trimmed().toLower();
-                    const QString path = getOutputDir() + "/image_" +
-                                         QUuid::createUuid().toString(QUuid::WithoutBraces) + "." + extension;
-                    if (ImageProcessing::saveResult(image, r, path, &error)) {
-                        emit requestFinished("Image generation / editing", true);
-                        callback(true, path, {});
-                        return;
-                    }
-                }
+        const auto payload = buildImagePayload(r, &error);
+        const QByteArray body = error.isEmpty() ? QJsonDocument(payload).toJson(QJsonDocument::Compact) : QByteArray();
+        if (!self)
+            return;
+        QMetaObject::invokeMethod(self.data(), [self, state, r, callback, outputDir, apiKey, error, body] {
+            if (!self)
+                return;
+            if (!error.isEmpty()) {
+                callback(false, {}, error);
+                return;
             }
-            if (error.isEmpty())
-                error =
-                    "No valid image returned. " + obj["promptFeedback"].toObject()["blockReason"].toString();
-        }
-        emit requestFinished("Image generation / editing", false);
-        callback(false, {}, error);
+            if (state->cancelled) {
+                callback(false, {}, "Cancelled");
+                return;
+            }
+            QNetworkRequest req(QUrl("https://generativelanguage.googleapis.com/v1beta/models/" + r.model +
+                                     ":generateContent"));
+            req.setRawHeader("x-goog-api-key", apiKey.toUtf8());
+            req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+            req.setTransferTimeout(180000);
+            emit self->requestStarted("Image generation / editing");
+            QNetworkReply *reply = self->m_nam.post(req, body);
+            state->reply = reply;
+            connect(reply, &QNetworkReply::finished, self.data(), [self, reply, callback, r, outputDir] {
+                const QByteArray bytes = reply->readAll();
+                const auto netError = reply->error();
+                const QString netMessage = reply->errorString();
+                reply->deleteLater();
+                QThreadPool::globalInstance()->start([self, bytes, netError, netMessage, callback, r, outputDir] {
+                    const auto obj = QJsonDocument::fromJson(bytes).object();
+                    QString error, path;
+                    bool ok = false;
+                    if (netError != QNetworkReply::NoError) {
+                        error = obj["error"].toObject()["message"].toString(netMessage);
+                    } else {
+                        for (const auto &candidate : obj["candidates"].toArray()) {
+                            for (const auto &part : candidate.toObject()["content"].toObject()["parts"].toArray()) {
+                                const auto p = part.toObject();
+                                const auto data = p.contains("inlineData") ? p["inlineData"].toObject()
+                                                                           : p["inline_data"].toObject();
+                                const QByteArray raw = QByteArray::fromBase64(data["data"].toString().toLatin1());
+                                QImage image = QImage::fromData(raw);
+                                if (image.isNull())
+                                    continue;
+                                const auto extension = r.outputFormat.trimmed().toLower();
+                                path = outputDir + "/image_" + QUuid::createUuid().toString(QUuid::WithoutBraces) +
+                                       "." + extension;
+                                if (ImageProcessing::saveResult(image, r, path, &error)) {
+                                    ok = true;
+                                    break;
+                                }
+                            }
+                            if (ok)
+                                break;
+                        }
+                        if (!ok && error.isEmpty())
+                            error = "No valid image returned. " +
+                                    obj["promptFeedback"].toObject()["blockReason"].toString();
+                    }
+                    if (!self)
+                        return;
+                    QMetaObject::invokeMethod(self.data(), [self, ok, path, error, callback] {
+                        if (!self)
+                            return;
+                        emit self->requestFinished("Image generation / editing", ok);
+                        callback(ok, ok ? path : QString(), ok ? QString() : error);
+                    }, Qt::QueuedConnection);
+                });
+            });
+        }, Qt::QueuedConnection);
     });
-    QPointer<QNetworkReply> guard(reply);
-    return [guard] {
-        if (guard && !guard->isFinished())
-            guard->abort();
+    return [state] {
+        state->cancelled = true;
+        if (state->reply && !state->reply->isFinished())
+            state->reply->abort();
     };
 }
 
