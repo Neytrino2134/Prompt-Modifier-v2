@@ -14,6 +14,8 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QUuid>
+#include <QThreadPool>
+#include <QPointer>
 #include <functional>
 #include <memory>
 
@@ -117,10 +119,18 @@ inline bool materialize(const QMimeData& mime,QObject* owner,std::function<void(
     }
     if(directory.isEmpty())directory=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)+"/dropped_images";
     if((!sources.image.isNull() && sources.urls.isEmpty()) || !sources.bytes.isEmpty()) {
-        auto bytes=sources.bytes;
-        if(bytes.isEmpty()) {QBuffer buffer(&bytes);buffer.open(QIODevice::WriteOnly);sources.image.save(&buffer,"PNG");}
-        const auto path=store(bytes,directory);
-        if(path.isEmpty())failed("Не удалось прочитать или сохранить перетаскиваемое изображение");else ready({path});
+        // PNG encoding and the file write run in the background; the callbacks return on the owner's thread.
+        const QPointer<QObject> guard(owner);
+        QThreadPool::globalInstance()->start([guard,sources,directory,ready,failed] {
+            auto bytes=sources.bytes;
+            if(bytes.isEmpty()) {QBuffer buffer(&bytes);buffer.open(QIODevice::WriteOnly);sources.image.save(&buffer,"PNG");}
+            const auto path=store(bytes,directory);
+            if(!guard)return;
+            QMetaObject::invokeMethod(guard.data(),[guard,path,ready,failed] {
+                if(!guard)return;
+                if(path.isEmpty())failed("Не удалось прочитать или сохранить перетаскиваемое изображение");else ready({path});
+            },Qt::QueuedConnection);
+        });
         return true;
     }
     struct Batch {QStringList paths;int pending=0;};

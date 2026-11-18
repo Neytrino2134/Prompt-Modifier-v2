@@ -1,4 +1,4 @@
-#include "CanvasWidgetSupport.h"
+﻿#include "CanvasWidgetSupport.h"
 #include "ImageInputSources.h"
 #include "services/ImageDrop.h"
 #include <QJsonArray>
@@ -7,6 +7,56 @@
 
 namespace UI {
 namespace {
+// Clipboard bitmaps are PNG-encoded and written off the GUI thread; `done` runs back on the owner's thread.
+void saveClipboardImagesAsync(QObject *owner, std::vector<QImage> images, const QString &tag,
+                              std::function<void(QStringList)> done) {
+    const QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/pasted";
+    const QString stamp = QDateTime::currentDateTime().toString("yyyyMMdd_hhmmss_zzz");
+    const QPointer<QObject> guard(owner);
+    QThreadPool::globalInstance()->start([guard, images = std::move(images), tag, cacheDir, stamp, done = std::move(done)] {
+        QDir().mkpath(cacheDir);
+        QStringList paths;
+        for (size_t i = 0; i < images.size(); ++i) {
+            const QString path = QString("%1/pasted_%2_%3_%4.png").arg(cacheDir, stamp, tag).arg(i);
+            if (!images[i].isNull() && images[i].save(path, "PNG"))
+                paths << path;
+        }
+        if (!guard)
+            return;
+        QMetaObject::invokeMethod(guard.data(), [guard, paths, done] {
+            if (guard)
+                done(paths);
+        }, Qt::QueuedConnection);
+    });
+}
+
+// Lets the clipboard consumer decode the picture only when it asks for it: copying stays instant.
+class LazyImageMimeData final : public QMimeData {
+public:
+    explicit LazyImageMimeData(QString path) : m_path(std::move(path)) {}
+    bool hasFormat(const QString &format) const override {
+        return format == QLatin1String("application/x-qt-image") || QMimeData::hasFormat(format);
+    }
+    QStringList formats() const override {
+        auto list = QMimeData::formats();
+        if (!list.contains("application/x-qt-image"))
+            list << "application/x-qt-image";
+        return list;
+    }
+protected:
+    QVariant retrieveData(const QString &format, QMetaType type) const override {
+        if (format == QLatin1String("application/x-qt-image")) {
+            if (m_image.isNull())
+                m_image = QImage(m_path);
+            return m_image;
+        }
+        return QMimeData::retrieveData(format, type);
+    }
+private:
+    QString m_path;
+    mutable QImage m_image;
+};
+
 class ReplaceEditorDataCommand final : public Commands::ICommand {
     std::shared_ptr<Canvas::NodeEntity> node;
     Canvas::NodeEntity before,after;
@@ -83,6 +133,7 @@ void CanvasWidget::copySelectionToClipboard() {
     {
         QList<QUrl> urls;
         QImage first;
+        QString firstPath;
         bool onlyImages = true;
         for (const auto &entity : selected) {
             const auto image = std::dynamic_pointer_cast<Canvas::ImageEntity>(entity);
@@ -90,7 +141,7 @@ void CanvasWidget::copySelectionToClipboard() {
             const auto path = QString::fromStdString(image->getFilePath());
             if (!path.isEmpty() && QFile::exists(path)) {
                 urls << QUrl::fromLocalFile(path);
-                if (first.isNull()) first = QImage(path);
+                if (firstPath.isEmpty()) firstPath = path;
             } else if (selected.size() == 1 && image->hasInlinePixelData()) {
                 const auto &raw = image->getRawPixelData();
                 QImage inl(raw.data(), image->getOriginalWidth(), image->getOriginalHeight(),
@@ -99,7 +150,7 @@ void CanvasWidget::copySelectionToClipboard() {
             } else { onlyImages = false; break; }
         }
         if (onlyImages && (!first.isNull() || !urls.isEmpty())) {
-            auto *mime = new QMimeData;
+            QMimeData *mime = (first.isNull() && !firstPath.isEmpty()) ? new LazyImageMimeData(firstPath) : new QMimeData;
             if (!first.isNull()) mime->setImageData(first);
             if (!urls.isEmpty()) mime->setUrls(urls);
             QApplication::clipboard()->setMimeData(mime);
@@ -163,27 +214,32 @@ void CanvasWidget::dockSelectedNodes(Canvas::DockSlot slot) {
 void CanvasWidget::pasteImagesWithoutNodes() {
     const auto items = m_clipboardService.extractClipboardItems();
     QStringList files;
-    const QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/pasted";
-    QDir().mkpath(cacheDir);
+    std::vector<QImage> bitmaps;
     for (size_t i = 0; i < items.size(); ++i) {
         if (items[i].type == Services::ClipboardItem::Type::FilePath) {
             files.append(QString::fromStdString(items[i].filePath));
         } else if (items[i].type == Services::ClipboardItem::Type::ImageData && !items[i].image.isNull()) {
-            const QString path = QString("%1/pasted_%2_%3.png")
-                                     .arg(cacheDir, QDateTime::currentDateTime().toString("yyyyMMdd_hhmmss_zzz"))
-                                     .arg(i);
-            if (items[i].image.save(path, "PNG"))
-                files.append(path);
+            bitmaps.push_back(items[i].image);
         }
     }
-    if (files.isEmpty()) {
+    if (files.isEmpty() && bitmaps.empty()) {
         emit statusMessageChanged("Clipboard has no image to paste");
         return;
     }
     const QPoint local = mapFromGlobal(QCursor::pos());
     const QPoint screen = rect().contains(local) ? local : QPoint(width() / 2, height() / 2);
     const auto world = m_camera.screenToWorld(float(screen.x()), float(screen.y()), float(width()), float(height()));
-    importImagesAsEntities(files, world);
+    if (bitmaps.empty()) {
+        importImagesAsEntities(files, world);
+        return;
+    }
+    emit statusMessageChanged("Pasting imageвЂ¦");
+    const auto document = m_documentId;
+    saveClipboardImagesAsync(this, std::move(bitmaps), "n", [this, document, files, world](QStringList saved) {
+        if (document != m_documentId)
+            return;
+        importImagesAsEntities(files + saved, world);
+    });
 }
 
 void CanvasWidget::pasteFromClipboard(const std::optional<Canvas::Point2D> &targetPos) {
@@ -246,25 +302,7 @@ void CanvasWidget::pasteFromClipboard(const std::optional<Canvas::Point2D> &targ
     }
     // If an image-compatible node is selected and we have an image in clipboard:
     if (selNode && !items.empty()) {
-        std::string finalPath;
-        if (items[0].type == Services::ClipboardItem::Type::FilePath) {
-            finalPath = items[0].filePath;
-        } else if (items[0].type == Services::ClipboardItem::Type::ImageData) {
-            const QImage &img = items[0].image;
-            if (!img.isNull()) {
-                QString cacheDir =
-                    QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/pasted";
-                QDir().mkpath(cacheDir);
-                QString filePath = QString("%1/pasted_%2_%3.png")
-                                       .arg(cacheDir)
-                                       .arg(QDateTime::currentDateTime().toString("yyyyMMdd_hhmmss"))
-                                       .arg(selNode->getId());
-                img.save(filePath, "PNG");
-                finalPath = filePath.toStdString();
-            }
-        }
-
-        if (!finalPath.empty()) {
+        auto applyPath = [this, selNode](const std::string &finalPath) {
             if (selNode->getKind() == Canvas::NodeKind::ImageOutput) {
                 selNode->setImagePathA(finalPath);
                 selNode->setOutputImagePath(finalPath);
@@ -282,6 +320,23 @@ void CanvasWidget::pasteFromClipboard(const std::optional<Canvas::Point2D> &targ
             emit statusMessageChanged(
                 QString("Pasted image into %1").arg(QString::fromStdString(selNode->getTitle())));
             update();
+        };
+        if (items[0].type == Services::ClipboardItem::Type::FilePath) {
+            applyPath(items[0].filePath);
+            return;
+        }
+        if (items[0].type == Services::ClipboardItem::Type::ImageData && !items[0].image.isNull()) {
+            emit statusMessageChanged("Pasting image…");
+            const auto document = m_documentId;
+            const auto weakNode = std::weak_ptr<Canvas::NodeEntity>(selNode);
+            saveClipboardImagesAsync(this, {items[0].image}, QString::number(selNode->getId()),
+                                     [this, document, weakNode, applyPath](QStringList saved) {
+                                         const auto target = weakNode.lock();
+                                         if (document != m_documentId || !target || saved.isEmpty() ||
+                                             m_scene.getEntity(target->getId()) != target)
+                                             return;
+                                         applyPath(saved.first().toStdString());
+                                     });
             return;
         }
     }
@@ -289,51 +344,22 @@ void CanvasWidget::pasteFromClipboard(const std::optional<Canvas::Point2D> &targ
     // 5. If no selected node (or couldn't paste into selected): spawn new ImageViewer node(s)
     if (!items.empty()) {
         QStringList fileList;
-        std::vector<std::shared_ptr<Canvas::CanvasEntity>> newEntities;
-
-        for (size_t i = 0; i < items.size(); ++i) {
-            if (items[i].type == Services::ClipboardItem::Type::FilePath) {
-                fileList.append(QString::fromStdString(items[i].filePath));
-            } else if (items[i].type == Services::ClipboardItem::Type::ImageData) {
-                const QImage &img = items[i].image;
-                if (!img.isNull()) {
-                    Canvas::EntityId id = m_scene.generateId();
-                    QString cacheDir =
-                        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/pasted";
-                    QDir().mkpath(cacheDir);
-                    QString filePath = QString("%1/pasted_%2_%3.png")
-                                           .arg(cacheDir)
-                                           .arg(QDateTime::currentDateTime().toString("yyyyMMdd_hhmmss"))
-                                           .arg(id);
-                    img.save(filePath, "PNG");
-
-                    float nodeW = 320.0f;
-                    float nodeH = 260.0f;
-                    float spawnX = dropPos.x - (nodeW * 0.5f) + static_cast<float>(i * 30);
-                    float spawnY = dropPos.y - (nodeH * 0.5f) + static_cast<float>(i * 30);
-
-                    auto node = Canvas::NodeFactory::createImageViewerNode(id, spawnX, spawnY,
-                                                                           filePath.toStdString());
-                    node->setSelected(true);
-                    m_imageLoader.queueLoad(id, filePath.toStdString(), true);
-                    m_scene.addEntity(node);
-                    newEntities.push_back(node);
-                }
-            }
+        std::vector<QImage> bitmaps;
+        for (const auto &item : items) {
+            if (item.type == Services::ClipboardItem::Type::FilePath)
+                fileList.append(QString::fromStdString(item.filePath));
+            else if (item.type == Services::ClipboardItem::Type::ImageData && !item.image.isNull())
+                bitmaps.push_back(item.image);
         }
-
         if (!fileList.isEmpty()) {
             importImageFiles(fileList, dropPos);
-        } else if (!newEntities.empty()) {
-            m_scene.clearSelection();
-            for (auto &ent : newEntities) {
-                ent->setSelected(true);
-            }
-            m_commandHistory.executeCommand(
-                std::make_unique<Commands::AddEntitiesCommand>(&m_scene, std::move(newEntities)));
-            Services::AudioService::instance().playSound(Services::SoundEffect::NodeSpawn);
-            emit statusMessageChanged("Pasted image into Image Viewer node");
-            update();
+        } else if (!bitmaps.empty()) {
+            emit statusMessageChanged("Pasting image…");
+            const auto document = m_documentId;
+            saveClipboardImagesAsync(this, std::move(bitmaps), "v", [this, document, dropPos](QStringList saved) {
+                if (document == m_documentId && !saved.isEmpty())
+                    importImageFiles(saved, dropPos);
+            });
         }
         return;
     }
