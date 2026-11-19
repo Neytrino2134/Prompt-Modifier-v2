@@ -7,6 +7,7 @@ class QListWidget;
 class QSplitter;
 class QStackedWidget;
 class QToolButton;
+class QSystemTrayIcon;
 
 namespace MeshFlow {class ToolDispatcher;}
 
@@ -24,8 +25,18 @@ public:
     void onChannelMessage(const QJsonObject& message);
 protected:
     void closeEvent(QCloseEvent* event) override;
+    void changeEvent(QEvent* event) override;
     void showEvent(QShowEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
+#ifdef Q_OS_WIN
+    bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
+#endif
 private:
+    QWidget* createTitleBar();
+    void toggleMaximized();
+    void toggleFullScreen();
+    void snapToHalf(bool right);
+    void cycleWindowSize();
     QWidget* createConnectionsExtra(bool channelListening);
     void setAiPanelVisible(bool visible);
     void restoreLayout();
@@ -38,6 +49,12 @@ private:
     AiAssistantPanel* m_ai=nullptr;
     QSplitter* m_splitter=nullptr;
     QToolButton* m_aiToggle=nullptr;
+    QWidget* m_titleBar = nullptr;
+    QToolButton* m_maximizeButton = nullptr;
+    QToolButton* m_fullscreenButton = nullptr;
+    QSystemTrayIcon* m_tray = nullptr;
+    bool m_fullscreenWasMaximized = false;
+    int m_sizePreset = 0;
     PackageBuilderPage* m_packageBuilder=nullptr;
     QListWidget* m_channelLog=nullptr;
     QHash<QString,QWidget*> m_pages;

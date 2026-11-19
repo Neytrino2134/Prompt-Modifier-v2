@@ -15,7 +15,13 @@
 #include <QHBoxLayout>
 #include <QJsonDocument>
 #include <QListWidget>
+#include <QMenu>
 #include <QMessageBox>
+#include <QMouseEvent>
+#include <QScrollArea>
+#include <QShortcut>
+#include <QSystemTrayIcon>
+#include <QWindow>
 #include <QPushButton>
 #include <QScreen>
 #include <QSettings>
@@ -25,16 +31,33 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #ifdef Q_OS_WIN
+#include <windows.h>
+#include <windowsx.h>
 #include <dwmapi.h>
 #endif
+#include <QtMath>
 
 namespace MeshFlow::Ui {
 MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget* parent):QMainWindow(parent),m_dispatcher(dispatcher) {
     setWindowTitle("MeshFlow Pipeline Manager v0.1");
     setWindowIcon(Theme::icon("cube",64,"#00d2ff"));
-    setMinimumSize(980,620);
+    setWindowFlag(Qt::FramelessWindowHint);
+    setMinimumSize(520, 320);
 
-    auto* root=new QWidget(this);
+    auto* frame = new QWidget(this);
+    auto* frameLayout = new QVBoxLayout(frame);
+    frameLayout->setContentsMargins(0, 0, 0, 0);
+    frameLayout->setSpacing(0);
+    m_titleBar = createTitleBar();
+    frameLayout->addWidget(m_titleBar);
+
+    auto* workspace = new QScrollArea(frame);
+    workspace->setFrameShape(QFrame::NoFrame);
+    workspace->setWidgetResizable(true);
+    workspace->setSizeAdjustPolicy(QAbstractScrollArea::AdjustIgnored);
+    frameLayout->addWidget(workspace, 1);
+
+    auto* root=new QWidget;
     root->setObjectName("centralRoot");
     auto* rootLayout=new QHBoxLayout(root);
     rootLayout->setContentsMargins(0,0,0,0);
@@ -70,7 +93,8 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     stripLayout->addWidget(m_aiToggle);
     stripLayout->addStretch(1);
     rootLayout->addWidget(strip);
-    setCentralWidget(root);
+    workspace->setWidget(root);
+    setCentralWidget(frame);
     connect(m_aiToggle,&QToolButton::toggled,this,&MainWindow::setAiPanelVisible);
     connect(m_ai,&AiAssistantPanel::collapseRequested,this,[this]{m_aiToggle->setChecked(false);});
 
@@ -101,6 +125,231 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     m_ai->refreshGrantedFolders();
     restoreLayout();
 }
+
+QWidget* MainWindow::createTitleBar() {
+    using UI::IconType;
+    auto* bar = new QWidget(this);
+    bar->setObjectName("windowTitleBar");
+    bar->setAttribute(Qt::WA_StyledBackground);
+    bar->setFixedHeight(40);
+    bar->installEventFilter(this);
+    auto* row = new QHBoxLayout(bar);
+    row->setContentsMargins(12, 4, 7, 4);
+    row->setSpacing(3);
+    auto* logo = new QLabel(bar);
+    logo->setPixmap(windowIcon().pixmap(20, 20));
+    logo->setAttribute(Qt::WA_TransparentForMouseEvents);
+    row->addWidget(logo);
+    auto* title = new QLabel(windowTitle(), bar);
+    title->setObjectName("windowTitle");
+    title->setContentsMargins(6, 0, 0, 0);
+    title->setAttribute(Qt::WA_TransparentForMouseEvents);
+    row->addWidget(title);
+    row->addStretch();
+
+    const auto button = [bar, row](const char* name, const QString& label, IconType icon) {
+        auto* control = new QToolButton(bar);
+        control->setObjectName(QString::fromLatin1(name));
+        control->setAccessibleName(label);
+        control->setToolTip(label);
+        control->setIcon(UI::VectorIcons::get(icon, 18, "#94a3b8", "#ffffff", "#ffffff"));
+        control->setIconSize(QSize(18, 18));
+        control->setFixedSize(30, 28);
+        row->addWidget(control);
+        return control;
+    };
+    auto* fullscreen = button("windowFullscreen", tr("Full screen (F11)"), IconType::FullscreenBox);
+    fullscreen->setCheckable(true);
+    m_fullscreenButton = fullscreen;
+    connect(fullscreen, &QToolButton::clicked, this, &MainWindow::toggleFullScreen);
+    auto* fullscreenShortcut = new QShortcut(QKeySequence(Qt::Key_F11), this);
+    connect(fullscreenShortcut, &QShortcut::activated, this, &MainWindow::toggleFullScreen);
+
+    auto* sizes = button("windowSize", tr("Cycle window size"), IconType::WinSizeCycle);
+    connect(sizes, &QToolButton::clicked, this, &MainWindow::cycleWindowSize);
+    auto* left = button("windowSnapLeft", tr("Left half of screen"), IconType::ChevronLeft);
+    auto* right = button("windowSnapRight", tr("Right half of screen"), IconType::ChevronRight);
+    connect(left, &QToolButton::clicked, this, [this] { snapToHalf(false); });
+    connect(right, &QToolButton::clicked, this, [this] { snapToHalf(true); });
+
+    auto* pin = button("windowPin", tr("Always on top"), IconType::PushPin);
+    pin->setCheckable(true);
+    connect(pin, &QToolButton::toggled, this, [this](bool pinned) {
+        const auto state = windowState();
+        const auto bounds = geometry();
+        setWindowFlag(Qt::WindowStaysOnTopHint, pinned);
+        if (state == Qt::WindowNoState) setGeometry(bounds);
+        setWindowState(state);
+        show();
+    });
+    auto* hideButton = button("windowHide", tr("Hide to notification area"), IconType::PxEyeOff);
+    if (QSystemTrayIcon::isSystemTrayAvailable()) {
+        m_tray = new QSystemTrayIcon(windowIcon(), this);
+        m_tray->setToolTip(windowTitle());
+        auto* trayMenu = new QMenu(this);
+        trayMenu->addAction(tr("Show MeshFlow"), this, &MainWindow::bringToFront);
+        trayMenu->addAction(tr("Close MeshFlow"), this, [this] { bringToFront(); close(); });
+        m_tray->setContextMenu(trayMenu);
+        connect(m_tray, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
+            if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick) bringToFront();
+        });
+        connect(hideButton, &QToolButton::clicked, this, [this] {
+            m_tray->show();
+            hide();
+        });
+    } else {
+        hideButton->setEnabled(false);
+        hideButton->setToolTip(tr("Notification area is unavailable"));
+    }
+    auto* minimize = button("windowMinimize", tr("Minimize"), IconType::WinMinimize);
+    connect(minimize, &QToolButton::clicked, this, &QWidget::showMinimized);
+    m_maximizeButton = button("windowMaximize", tr("Maximize"), IconType::WinMaximize);
+    connect(m_maximizeButton, &QToolButton::clicked, this, &MainWindow::toggleMaximized);
+    auto* closeButton = button("windowClose", tr("Close"), IconType::WinClose);
+    connect(closeButton, &QToolButton::clicked, this, &QWidget::close);
+    return bar;
+}
+
+void MainWindow::toggleMaximized() {
+    if (isMaximized() || isFullScreen()) showNormal();
+    else showMaximized();
+}
+
+void MainWindow::toggleFullScreen() {
+    if (isFullScreen()) {
+        if (m_fullscreenWasMaximized) showMaximized();
+        else showNormal();
+    } else {
+        m_fullscreenWasMaximized = isMaximized();
+        showFullScreen();
+    }
+}
+
+void MainWindow::snapToHalf(bool right) {
+    const auto area = screen()->availableGeometry();
+    const int leftWidth = area.width() / 2;
+    const QRect half = right ? QRect(area.x() + leftWidth, area.y(), area.width() - leftWidth, area.height())
+                            : QRect(area.topLeft(), QSize(leftWidth, area.height()));
+    showNormal();
+    setGeometry(half);
+}
+
+void MainWindow::cycleWindowSize() {
+    if (isMaximized() || isFullScreen() || isMinimized()) {
+        showNormal();
+        return;
+    }
+    const QSize presets[] = {{1024, 768}, {1920, 1080}, {960, 1080}};
+    const auto area = screen()->availableGeometry();
+    resize(presets[m_sizePreset].boundedTo(area.size()));
+    move(area.center() - rect().center());
+    m_sizePreset = (m_sizePreset + 1) % 3;
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == m_titleBar) {
+        if (event->type() == QEvent::MouseButtonDblClick &&
+            static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton) {
+            toggleMaximized();
+            return true;
+        }
+        if (event->type() == QEvent::MouseButtonPress &&
+            static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton &&
+            !isFullScreen() && windowHandle()) {
+            return windowHandle()->startSystemMove();
+        }
+    }
+    return QMainWindow::eventFilter(watched, event);
+}
+
+void MainWindow::changeEvent(QEvent* event) {
+    QMainWindow::changeEvent(event);
+    if (event->type() != QEvent::WindowStateChange || !m_maximizeButton) return;
+    const bool restore = isMaximized() || isFullScreen();
+    const auto icon = restore ? UI::IconType::WinRestore : UI::IconType::WinMaximize;
+    m_maximizeButton->setIcon(UI::VectorIcons::get(icon, 18, "#94a3b8", "#ffffff", "#ffffff"));
+    const auto label = restore ? tr("Restore window") : tr("Maximize");
+    m_maximizeButton->setToolTip(label);
+    m_maximizeButton->setAccessibleName(label);
+    m_fullscreenButton->setChecked(isFullScreen());
+}
+
+void MainWindow::showEvent(QShowEvent* event) {
+    QMainWindow::showEvent(event);
+#ifdef Q_OS_WIN
+    // Rounded corners and a visible outline for the frameless window (Windows 11 DWM),
+    // the same treatment as PromptModifier2 and its Image Viewer.
+    const HWND hwnd = reinterpret_cast<HWND>(winId());
+    const int corners = 2; // DWMWCP_ROUND
+    DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corners, sizeof(corners));
+    const COLORREF border = RGB(0x3a, 0x5a, 0x7c);
+    DwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
+#endif
+}
+
+#ifdef Q_OS_WIN
+bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr* result) {
+    if (eventType != "windows_generic_MSG") return QMainWindow::nativeEvent(eventType, message, result);
+    auto* msg = static_cast<MSG*>(message);
+    if (msg->message == WM_GETMINMAXINFO) {
+        auto* info = reinterpret_cast<MINMAXINFO*>(msg->lParam);
+        const qreal scale = devicePixelRatioF();
+        info->ptMinTrackSize.x = LONG(minimumWidth() * scale);
+        info->ptMinTrackSize.y = LONG(minimumHeight() * scale);
+        *result = 0;
+        return true;
+    }
+    // Resize band along the window edge, over our own widgets.
+    if (msg->message == WM_NCHITTEST && !isMaximized() && !isFullScreen()) {
+        // lParam is in physical screen pixels: make it window-relative, then logical.
+        RECT frame{};
+        GetWindowRect(msg->hwnd, &frame);
+        const qreal scale = devicePixelRatioF();
+        const QPoint local(qFloor((GET_X_LPARAM(msg->lParam) - frame.left) / scale),
+                           qFloor((GET_Y_LPARAM(msg->lParam) - frame.top) / scale));
+        const int edge = 6, corner = 16;
+        const bool nearLeft = local.x() < corner, nearRight = local.x() >= width() - corner;
+        const bool nearTop = local.y() < corner, nearBottom = local.y() >= height() - corner;
+        const bool left = local.x() < edge, right = local.x() >= width() - edge;
+        const bool top = local.y() < edge, bottom = local.y() >= height() - edge;
+        LRESULT hit = 0;
+        if ((top && nearLeft) || (left && nearTop)) hit = HTTOPLEFT;
+        else if ((top && nearRight) || (right && nearTop)) hit = HTTOPRIGHT;
+        else if ((bottom && nearLeft) || (left && nearBottom)) hit = HTBOTTOMLEFT;
+        else if ((bottom && nearRight) || (right && nearBottom)) hit = HTBOTTOMRIGHT;
+        else if (left) hit = HTLEFT;
+        else if (right) hit = HTRIGHT;
+        else if (top) hit = HTTOP;
+        else if (bottom) hit = HTBOTTOM;
+        if (hit) {
+            *result = hit;
+            return true;
+        }
+    }
+    // A frameless (popup) window gets no sizing cursors from DefWindowProc...
+    if (msg->message == WM_SETCURSOR && LOWORD(msg->lParam) >= HTLEFT && LOWORD(msg->lParam) <= HTBOTTOMRIGHT) {
+        LPCWSTR shape = IDC_SIZEWE;
+        switch (LOWORD(msg->lParam)) {
+        case HTTOP: case HTBOTTOM: shape = IDC_SIZENS; break;
+        case HTTOPLEFT: case HTBOTTOMRIGHT: shape = IDC_SIZENWSE; break;
+        case HTTOPRIGHT: case HTBOTTOMLEFT: shape = IDC_SIZENESW; break;
+        default: break;
+        }
+        SetCursor(LoadCursorW(nullptr, shape));
+        *result = TRUE;
+        return true;
+    }
+    // ...and no sizing loop: enter it synchronously while the button is down.
+    // HTLEFT..HTBOTTOMRIGHT (10..17) map onto WMSZ_LEFT..WMSZ_BOTTOMRIGHT (1..8).
+    if (msg->message == WM_NCLBUTTONDOWN && msg->wParam >= HTLEFT && msg->wParam <= HTBOTTOMRIGHT) {
+        SendMessageW(msg->hwnd, WM_SYSCOMMAND, SC_SIZE | WPARAM(msg->wParam - HTLEFT + 1), msg->lParam);
+        *result = 0;
+        return true;
+    }
+    return QMainWindow::nativeEvent(eventType, message, result);
+}
+#endif
+
 
 QWidget* MainWindow::createConnectionsExtra(bool channelListening) {
     auto* box=new QGroupBox("Local channel");
@@ -139,7 +388,8 @@ void MainWindow::setAiPanelVisible(bool visible) {
     if(m_aiToggle->isChecked()!=visible)m_aiToggle->setChecked(visible);
 }
 void MainWindow::bringToFront() {
-    if(isMinimized())showNormal();
+    if (m_tray) m_tray->hide();
+    if (isMinimized()) setWindowState(windowState() & ~Qt::WindowMinimized);
     show();
     raise();
     activateWindow();
@@ -184,13 +434,6 @@ void MainWindow::resetLayout() {
     m_splitter->setSizes({200,qMax(600,width()-520),280});
     m_aiToggle->setChecked(true);
     QMessageBox::information(this,"MeshFlow","Panel sizes were reset. Package Builder panels return to their default sizes on the next start.");
-}
-void MainWindow::showEvent(QShowEvent* event) {
-    QMainWindow::showEvent(event);
-#ifdef Q_OS_WIN
-    const BOOL dark=TRUE;
-    DwmSetWindowAttribute(reinterpret_cast<HWND>(winId()),20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/,&dark,sizeof(dark));
-#endif
 }
 void MainWindow::closeEvent(QCloseEvent* event) {
     if(m_packageBuilder->isBusy()) {

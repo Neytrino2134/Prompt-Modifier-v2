@@ -114,6 +114,7 @@ add_executable(MeshFlowPipelineManager WIN32
 )
 target_link_libraries(MeshFlowPipelineManager PRIVATE MeshFlowCore ShortcutSystem Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)
 if(WIN32)
+    # Rounded corners and border colour of the frameless window (DwmSetWindowAttribute).
     target_link_libraries(MeshFlowPipelineManager PRIVATE dwmapi)
 endif()
 # Next to PromptModifier2.exe: PM2 finds it there and both share the deployed Qt runtime.
