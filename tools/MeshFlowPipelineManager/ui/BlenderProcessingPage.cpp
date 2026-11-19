@@ -20,6 +20,8 @@
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QProgressBar>
+#include <QRegularExpression>
+#include <QScrollBar>
 #include <QPushButton>
 #include <QSettings>
 #include <QTimer>
@@ -57,6 +59,14 @@ QString stateTitle(JobState state) {
     case JobState::Interrupted:return QStringLiteral("Interrupted");
     }
     return {};
+}
+// Stage codes such as WAIT_REMESH read as "Wait remesh".
+QString humanize(QString text) {
+    static const QRegularExpression code(QStringLiteral("^[A-Z0-9_]+$"));
+    if(text.isEmpty() || !code.match(text).hasMatch())return text;
+    text=text.toLower().replace('_',' ');
+    text[0]=text[0].toUpper();
+    return text;
 }
 QPushButton* linkButton(const QString& text,const QString& icon,QWidget* parent) {
     auto* button=new QPushButton(Theme::icon(icon,16),text,parent);
@@ -225,6 +235,9 @@ QWidget* BlenderProcessingPage::createProductionBox() {
         auto* value=new QLabel("—",box);
         value->setWordWrap(true);
         value->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        // Never squeeze a row below one text line when the window is short.
+        name->setMinimumHeight(name->fontMetrics().lineSpacing()+2);
+        value->setMinimumHeight(value->fontMetrics().lineSpacing()+2);
         fields->addWidget(value,row,column+1,Qt::AlignTop);
         m_fields.insert(names[i].first,value);
     }
@@ -299,6 +312,13 @@ void BlenderProcessingPage::updateCheck() {
     } else {
         const auto check=checkSource(source,name,m_format->currentText());
         m_checkErrors=check.errors;
+        // The pack of the shown job: its own working blend is not an error to report.
+        if(!m_record.jobId.isEmpty() && QDir::cleanPath(m_record.sourceDir).compare(QDir::cleanPath(source),Qt::CaseInsensitive)==0) {
+            m_blend->setText(QDir::toNativeSeparators(m_record.blendPath));
+            m_check->setText(QStringLiteral("This pack belongs to job %1 (%2). Choose a fresh pack folder for a new run.")
+                .arg(m_record.jobId.left(8),stateTitle(m_record.state).toLower()));
+            if(m_checkErrors.isEmpty())m_checkErrors<<QStringLiteral("This pack was already started from MeshFlow.");
+        } else {
         m_blend->setText(check.blendPath.isEmpty()?QStringLiteral("—"):check.blendPath);
         QStringList lines;
         for(const auto& e:check.errors)lines<<QStringLiteral("<span style='color:#f0687a'>✕ %1</span>").arg(e.toHtmlEscaped());
@@ -311,6 +331,7 @@ void BlenderProcessingPage::updateCheck() {
         if(normalizeAssetName(name)!=name && !normalizeAssetName(name).isEmpty())
             lines<<QStringLiteral("Asset name is normalized to <b>%1</b>").arg(normalizeAssetName(name).toHtmlEscaped());
         m_check->setText(lines.join("<br>"));
+        }
     }
     const auto config=WorkerConfig::load();
     const bool workerOk=config.problems().isEmpty();
@@ -427,6 +448,8 @@ void BlenderProcessingPage::render(const JobRecord& record,const Observation& ob
     m_fields["phase"]->setText(phaseText);
 
     QString stage=phase==2?p.value("phase2_pipeline_stage_label").toString():p.value("batch_stage").toString();
+    stage=humanize(stage);
+
     if(phase==2 && !p.value("phase2_pipeline_detail").toString().isEmpty())stage+=QStringLiteral(" — ")+p.value("phase2_pipeline_detail").toString();
     m_fields["stage"]->setText(stage.isEmpty()?QStringLiteral("—"):stage);
     if(!stage.isEmpty() && stage!=m_lastStage && !terminal) {appendLog(stage);m_lastStage=stage;}
@@ -439,7 +462,7 @@ void BlenderProcessingPage::render(const JobRecord& record,const Observation& ob
     if(phase==2 || p.value("phase2_pipeline_total").toInt()>0)
         assets+=QStringLiteral(" · Phase 2 %1 / %2").arg(p.value("phase2_pipeline_collection_index").toInt()).arg(p.value("phase2_pipeline_collection_total").toInt());
     m_fields["assets"]->setText(assets);
-    m_fields["file"]->setText(p.value("batch_current_file").toString().isEmpty()?QStringLiteral("—"):QFileInfo(p.value("batch_current_file").toString()).fileName());
+    m_fields["file"]->setText(terminal||p.value("batch_current_file").toString().isEmpty()?QStringLiteral("—"):QFileInfo(p.value("batch_current_file").toString()).fileName());
 
     const double end=terminal&&record.finishedAt>0?record.finishedAt:nowUnix();
     m_fields["elapsed"]->setText(record.startedAt>0?duration(end-record.startedAt):QStringLiteral("—"));
@@ -447,7 +470,7 @@ void BlenderProcessingPage::render(const JobRecord& record,const Observation& ob
     m_fields["eta"]->setText(!terminal && eta>0?duration(eta)+(phase==2?QStringLiteral(" (stage)"):QString()):QStringLiteral("—"));
 
     const auto remesh=p.value("remesh").toObject();
-    const QString remeshMessage=remesh.value("message").toString();
+    const QString remeshMessage=humanize(remesh.value("message").toString());
     m_fields["remesh"]->setText(phase==1||remesh.value("percent").toDouble()>0
         ?QStringLiteral("%1 %%2").arg(remesh.value("percent").toDouble(),0,'f',0).arg(remeshMessage.isEmpty()?QString():QStringLiteral(" · ")+remeshMessage)
         :QStringLiteral("—"));
@@ -508,7 +531,14 @@ void BlenderProcessingPage::render(const JobRecord& record,const Observation& ob
 
 void BlenderProcessingPage::appendLog(const QString& text,const QString& color) {
     const QString line=QStringLiteral("%1  %2").arg(QDateTime::currentDateTime().toString("HH:mm:ss"),text.toHtmlEscaped());
+    auto* bar=m_log->verticalScrollBar();
+    const bool follow=bar->value()>=bar->maximum()-4;
     m_log->appendHtml(color.isEmpty()?line:QStringLiteral("<span style='color:%1'>%2</span>").arg(color,line));
+    if(follow) {
+        // A wrapped last line is one block: scroll to the cursor, not just to the last block.
+        m_log->moveCursor(QTextCursor::End);
+        m_log->ensureCursorVisible();
+    }
 }
 void BlenderProcessingPage::openPath(const QString& path) {
     if(path.isEmpty() || !QFileInfo::exists(path)) {QMessageBox::information(this,"MeshFlow",QStringLiteral("Not found: %1").arg(path));return;}

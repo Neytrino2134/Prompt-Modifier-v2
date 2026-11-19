@@ -224,7 +224,7 @@ ToolResult jobStatus(const QString& storeDir,const QJsonObject& args) {
 
 JobRecord refreshJob(JobStore& store,JobRecord record,Observation* out) {
     if(isTerminal(record.state)) {
-        if(out) {out->state=record.state;out->message=record.error.isEmpty()?toString(record.state):record.error;out->status=record.lastStatus;}
+        if(out) {out->state=record.state;out->message=record.error;out->status=record.lastStatus;}
         return record;
     }
     const Session session(record.sessionDir);

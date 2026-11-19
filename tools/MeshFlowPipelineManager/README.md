@@ -54,15 +54,16 @@ $env:PATH="D:\Qt\6.8.2\msvc2022_64\bin;$env:PATH"; build-jump\MeshFlowTests.exe
 UI-страница / AI Assistant / внешний агент (MCP-адаптер)
         → ToolDispatcher   core/ToolDispatcher.*   проверки, потоки, отмена
         → ToolRegistry     core/ToolRegistry.*     описание + обработчик
-        → модуль           modules/PackageBuilder/ бизнес-логика
-        → внешние приложения (позже: Blender, Unreal)
+        → модуль           modules/PackageBuilder/, modules/BlenderProcessing/
+        → внешние приложения (Blender через AI Retopo Toolkit; позже Unreal)
 ```
 
 | Папка | Что внутри |
 |---|---|
-| `core/` | `ToolTypes`: дескриптор, результат, контекст с прогрессом и отменой. `ToolRegistry`. `ToolDispatcher`: синхронный и асинхронный вызов. `PathPolicy`: агенту доступны только папки, выбранные пользователем. `McpAdapter`: интерфейс `IMcpAdapter` и отображение реестра в `tools/list` / `tools/call`, без транспорта и без сервера. `PipelineCatalog`: разделы и этапы. `PlannedTools`: `blender.*`, `unreal.*`, недоступны. |
+| `core/` | `ToolTypes`: дескриптор, результат, контекст с прогрессом и отменой. `ToolRegistry`. `ToolDispatcher`: синхронный и асинхронный вызов. `PathPolicy`: агенту доступны только папки, выбранные пользователем. `McpAdapter`: интерфейс `IMcpAdapter` и отображение реестра в `tools/list` / `tools/call`, без транспорта и без сервера. `PipelineCatalog`: разделы и этапы. `PlannedTools`: `unreal.*`, недоступны. |
+| `modules/BlenderProcessing/` | `RetopoBridge`: клиент файлового API AI Retopo Toolkit (сессия, атомарная отправка запроса, `status.json`, запуск Blender, решение о состоянии задачи). `BlenderJobStore`: история задач и события. `BlenderTools`: инструменты `blender.*`. |
 | `modules/PackageBuilder/` | `PackageScanner`, `ExclusionRules`, `PackagePresets`, `ZipArchiveWriter` (minizip-ng), `ArchiveValidator` (чтение всех записей и проверка CRC), `PackageBuildJob`, `PackageBuilderTools`: регистрация `package.scan_project`, `package.build_archives`, `package.validate_archives`. |
-| `ui/` | Тема: токены PM2 из `src/app/UiDesign.h` в графитовом варианте и иконки `VectorIcons` PM2. Навигация, Dashboard, страницы-заглушки, панель AI Assistant, Settings, Package Builder, канал единственного экземпляра. |
+| `ui/` | Тема: токены PM2 из `src/app/UiDesign.h` в графитовом варианте и иконки `VectorIcons` PM2. Навигация, Dashboard, страницы-заглушки, панель AI Assistant, Settings, Package Builder, Blender Processing, канал единственного экземпляра. |
 | `src/meshflow/MeshFlowIpc.h` | Общий для PM2 и MeshFlow формат: JSON-строка в QLocalSocket. Сейчас обрабатывается только `activate`. `project.open`, `concepts.add`, `job.submit` и `job.status` описаны, MeshFlow их принимает и показывает на странице Connections, но не обрабатывает. |
 
 Правила безопасности:
@@ -94,6 +95,56 @@ UI-страница / AI Assistant / внешний агент (MCP-адапте
    - `.uproject`, `Content`, `Config` и `Source` не исключаются никогда.
    - В `Plugins` исключаются только сгенерированные папки, бинарники плагинов остаются.
 
+### Blender Processing
+
+Контракт: `D:\Projects\AI-Retopo-Toolkit\docs\development\agent-api.md` (протокол 1).
+MeshFlow запускает Blender и ведёт историю задач, обработку ассетов делает Blender.
+
+1. **Настройки** (Settings → Blender Processing):
+   - Blender: `blender.exe` или папка с ним; по умолчанию Blender 5.2.2 LTS;
+   - bridge script: `scripts/agent/start_bridge.py` из репозитория AI Retopo Toolkit;
+   - необязательный манифест одобренных скриптов.
+2. **Старт.** На странице выбирается папка пака. Имя ассета берётся из имени папки
+   без `!` и пробелов по краям, затем нормализуется так же, как в тулките.
+   Перед запуском MeshFlow проверяет:
+   - папка существует;
+   - в ней есть меши;
+   - в ней ещё нет рабочего `.blend`.
+3. **Запуск.**
+   - Каждый воркер получает новую папку сессии
+     `%LOCALAPPDATA%\MeshFlow\MeshFlowPipelineManager\blender\sessions\…`.
+   - Blender стартует интерактивно с обычным профилем пользователя:
+     `--python-exit-code 1 --python start_bridge.py`, `AIRETOPO_AGENT_FRESH=1`.
+     Окно консоли не открывается, вывод уходит в `blender-console.log` сессии.
+   - MeshFlow ждёт `session.json`, затем пишет запрос `pipeline.start` в
+     `inbox/<id>.tmp` и переименовывает его в `.json`.
+4. **Мониторинг.** Каждые 1,5 с MeshFlow читает `status.json` и показывает:
+   - фазу, стадию и ассеты;
+   - текущий файл, время и ETA;
+   - Quad Remesher, Phase 2 и рендер;
+   - heartbeat.
+
+   Состояние «завершено» берётся только из ответа Blender. Если Blender закрылся
+   раньше, задача помечается **Interrupted**. Если heartbeat молчит больше 30 с,
+   показывается предупреждение: рендер может блокировать Blender.
+5. **Перезапуск MeshFlow.** Задача хранится в `blender\jobs.json` (pid, сессия,
+   job id), поэтому мониторинг продолжается после перезапуска.
+6. **События.** Файл `blender\events.jsonl` получает `pipeline.completed`,
+   `pipeline.failed` или `pipeline.interrupted`, не больше одного каждого типа на job id.
+   Событие completed содержит:
+   - blend, источник и имя ассета;
+   - пути к отчётам Phase 1 и Phase 2;
+   - число успешных ассетов;
+   - поле `verification: "pending"` для будущего чек-листа качества.
+7. **Инструменты агента.** Все они требуют подтверждения, если меняют файлы.
+   - Пайплайн: `blender.pipeline_start`, `pipeline_status`, `job_status`.
+   - Ассеты: `assets_list`, `assets_rerender`, `assets_relod`, `assets_rebake`, `assets_rename`.
+   - Операторы: `operators_list`, `operators_describe`, `operator_run`.
+   - Настройки сцены: `settings_describe`, `settings_set`.
+   - Одобренные скрипты: `scripts_list`, `script_run`.
+
+   Инструменты ассетов работают с последним воркером. С аргументом `blend` MeshFlow
+   открывает в новом Blender готовый проект.
 ## Как добавить модуль
 
 1. Добавьте код в `modules/<Имя>/`.
@@ -112,7 +163,7 @@ UI-страница / AI Assistant / внешний агент (MCP-адапте
 
 ## Что сознательно не сделано в v0.1
 
-- Управление Blender и Unreal.
+- Управление Unreal.
 - 3D-генерация.
 - Node editor и копия canvas PM2.
 - Облако и автопубликация.
