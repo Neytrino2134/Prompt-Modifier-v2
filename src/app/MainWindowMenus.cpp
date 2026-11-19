@@ -14,6 +14,7 @@
 #include "WelcomeScreenDialog.h"
 #include "ImageViewerModal.h"
 #include "HelpModal.h"
+#include "MeshFlowLauncher.h"
 #include "../commands/EntityCommands.h"
 #include "../services/GraphExecutionEngine.h"
 #include "../services/ImageRecipeRestore.h"
@@ -254,6 +255,16 @@ void MainWindow::createMenus() {
     benchmarkMenu->addAction("Spawn &1,000 Entities", [this]() { onSpawnBenchmark(1000); });
     benchmarkMenu->addAction("Spawn &5,000 Entities", [this]() { onSpawnBenchmark(5000); });
 
+    // Tools Menu: standalone ecosystem applications.
+    QMenu *toolsMenu = mb->addMenu("&Tools");
+    toolsMenu->addAction("MeshFlow Pipeline Manager", this, [this]() { MeshFlowLauncher::launch(this); });
+    toolsMenu->addSeparator();
+    toolsMenu->addAction("MeshFlow Executable Path...", this, [this]() { MeshFlowLauncher::chooseExecutable(this); });
+    QAction *reuseMeshFlow = toolsMenu->addAction("Reuse Running MeshFlow Window");
+    reuseMeshFlow->setCheckable(true);
+    reuseMeshFlow->setChecked(MeshFlowLauncher::reuseRunningWindow());
+    connect(reuseMeshFlow, &QAction::toggled, this, [](bool on) { MeshFlowLauncher::setReuseRunningWindow(on); });
+
     // Settings Menu
     QMenu *settingsMenu = mb->addMenu("&Settings");
     settingsMenu->addAction("🔑 &API Keys & AI Config...", this, &MainWindow::onOpenApiKeySettings);
@@ -294,6 +305,8 @@ void MainWindow::createMenus() {
         {"Debug Console Log...", IconType::TerminalConsole}, {"Toggle Performance HUD (F3)", IconType::GenerationBolt},
         {"API Keys & AI Config...", IconType::SettingsGear}, {"Controls & Shortcuts...", IconType::HelpQuestion},
         {"About PromptModifier2", IconType::SparkleLogo},
+        {"MeshFlow Pipeline Manager", IconType::Cube3D}, {"MeshFlow Executable Path...", IconType::Folder},
+        {"Reuse Running MeshFlow Window", IconType::Stack},
         {"General", IconType::Lines}, {"Input", IconType::Image}, {"Processing", IconType::Stack}, {"Character", IconType::User},
         {"Output", IconType::Image}, {"AI Tools", IconType::SparkleLogo}, {"3D Models", IconType::Cube3D},
         {"Scripts", IconType::Document}, {"Video", IconType::VideoPlay}, {"Games", IconType::Gamepad},
