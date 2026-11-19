@@ -1,0 +1,121 @@
+# MeshFlow Pipeline Manager v0.1
+
+Отдельная утилита экосистемы Prompt Modifier 2 для следующих этапов 3D-производства.
+Сейчас это оболочка-концепт: модули пайплайна дорабатываются по отдельности. Рабочий
+модуль пока один — **Package Builder**.
+
+## Сборка
+
+Цель собирается из общего CMake PM2 (опция `PM_BUILD_MESHFLOW`, по умолчанию `ON`).
+`MeshFlowPipelineManager.exe` кладётся рядом с `PromptModifier2.exe` и использует
+его Qt-рантайм.
+
+```powershell
+cmd /c "call C:\BuildTools2022\VC\Auxiliary\Build\vcvars64.bat && .build-tools\python\cmake\data\bin\cmake.exe --build build-jump --target MeshFlowPipelineManager MeshFlowTests"
+```
+
+Сборка `PromptModifier2` тоже собирает MeshFlow (`add_dependencies`).
+
+ZIP пишет **minizip-ng 4.2.2** поверх **zlib-ng 2.3.3**. Обе библиотеки под лицензией zlib.
+Их скачивает FetchContent при первой конфигурации. Версии и SHA256 закреплены в
+`CMakeLists.txt`, поэтому для первой конфигурации нужна сеть. minizip-ng принудительно
+выключает `BUILD_TESTING` в кэше, наш CMake возвращает значение обратно.
+
+## Запуск
+
+- Сам по себе: `build-jump\MeshFlowPipelineManager.exe`.
+- Из PM2: **Tools → MeshFlow Pipeline Manager** (меню PM2 открывается клавишей Alt).
+  - Путь к exe задаётся в **Tools → MeshFlow Executable Path…**.
+  - **Reuse Running MeshFlow Window**: если MeshFlow уже запущен, его окно выводится
+    на передний план, вторая копия не стартует.
+- Настройки MeshFlow хранятся в `HKCU\Software\MeshFlow\MeshFlowPipelineManager`:
+  окно, панели, страница, поля Package Builder.
+
+## Тесты
+
+```powershell
+$env:PATH="D:\Qt\6.8.2\msvc2022_64\bin;$env:PATH"; build-jump\MeshFlowTests.exe
+```
+
+Также запускаются через `ctest -R meshflow_core`. Тесты покрывают:
+- сканер и правила исключений, включая защиту Unreal;
+- сборку и валидацию ZIP;
+- отмену;
+- защиту существующих архивов;
+- Unicode и длинные пути;
+- политику путей для агента;
+- MCP-отображение.
+
+Все тесты работают на маленьких синтетических проектах во временной папке.
+
+## Архитектура
+
+```
+UI-страница / AI Assistant / внешний агент (MCP-адаптер)
+        → ToolDispatcher   core/ToolDispatcher.*   проверки, потоки, отмена
+        → ToolRegistry     core/ToolRegistry.*     описание + обработчик
+        → модуль           modules/PackageBuilder/ бизнес-логика
+        → внешние приложения (позже: Blender, Unreal)
+```
+
+| Папка | Что внутри |
+|---|---|
+| `core/` | `ToolTypes`: дескриптор, результат, контекст с прогрессом и отменой. `ToolRegistry`. `ToolDispatcher`: синхронный и асинхронный вызов. `PathPolicy`: агенту доступны только папки, выбранные пользователем. `McpAdapter`: интерфейс `IMcpAdapter` и отображение реестра в `tools/list` / `tools/call`, без транспорта и без сервера. `PipelineCatalog`: разделы и этапы. `PlannedTools`: `blender.*`, `unreal.*`, недоступны. |
+| `modules/PackageBuilder/` | `PackageScanner`, `ExclusionRules`, `PackagePresets`, `ZipArchiveWriter` (minizip-ng), `ArchiveValidator` (чтение всех записей и проверка CRC), `PackageBuildJob`, `PackageBuilderTools`: регистрация `package.scan_project`, `package.build_archives`, `package.validate_archives`. |
+| `ui/` | Тема: токены PM2 из `src/app/UiDesign.h` в графитовом варианте и иконки `VectorIcons` PM2. Навигация, Dashboard, страницы-заглушки, панель AI Assistant, Settings, Package Builder, канал единственного экземпляра. |
+| `src/meshflow/MeshFlowIpc.h` | Общий для PM2 и MeshFlow формат: JSON-строка в QLocalSocket. Сейчас обрабатывается только `activate`. `project.open`, `concepts.add`, `job.submit` и `job.status` описаны, MeshFlow их принимает и показывает на странице Connections, но не обрабатывает. |
+
+Правила безопасности:
+- UI и агент вызывают одни и те же инструменты.
+- Агент (`Caller::Agent`) работает только внутри папок, выбранных в Package Builder.
+- Инструмент, который пишет файлы (`requiresConfirmation`), агент без подтверждения
+  пользователя запустить не может. Механизма подтверждения пока нет.
+
+### Package Builder
+
+1. **Скан.** Ищет в корне проекта папки категорий:
+   - Blender, ZBrush, FBX, GLB/glTF, Unreal, Previews;
+   - вместо папки Unreal подойдёт любая папка с `.uproject`.
+
+   Считает файлы и размер с учётом исключений.
+2. **Сборка.** Каждая категория собирается в отдельный ZIP:
+   - сначала пишется `<имя>.zip.<token>.meshflow-partial`;
+   - затем он проверяется: открывается, читаются все записи с проверкой CRC, сверяется
+     список файлов и структура, ищутся временные файлы и вложенная папка Output;
+   - только после этого файл переименовывается в итоговое имя.
+3. **Защита данных.**
+   - Существующий архив заменяется только при включённом Overwrite Existing или после
+     подтверждения в диалоге.
+   - При отмене или ошибке удаляются только свои `.meshflow-partial`.
+   - Исходные файлы открываются только на чтение.
+4. **Unreal.**
+   - Действуют только правила для папок, поэтому уходят `Saved`, `Intermediate` и
+     `DerivedDataCache`.
+   - `.uproject`, `Content`, `Config` и `Source` не исключаются никогда.
+   - В `Plugins` исключаются только сгенерированные папки, бинарники плагинов остаются.
+
+## Как добавить модуль
+
+1. Добавьте код в `modules/<Имя>/`.
+2. Зарегистрируйте операции функцией `registerTools(ToolRegistry&)`:
+   - заполните дескриптор: JSON-схему, `pathArguments`, `writesFiles`, `requiresConfirmation`;
+   - напишите обработчик `ToolResult(const QJsonObject&, ToolContext&)`;
+   - обработчик сообщает прогресс и лог через контекст и проверяет `isCancelled()`.
+3. Вызовите её в `main.cpp` и `tests/MeshFlowTests.cpp`. Если модуль заменяет
+   запланированные инструменты, уберите их из `core/PlannedTools.cpp`.
+4. В `core/PipelineCatalog.cpp` поставьте модулю статус `ModuleStatus::Ready`.
+5. Добавьте страницу в `ui/`. Она вызывает модуль только через
+   `ToolDispatcher::invokeAsync(..., Caller::Ui)`, не напрямую. Зарегистрируйте её
+   в `MainWindow`, иначе останется заглушка `PlaceholderPage`.
+6. Добавьте файлы в `CMakeLists.txt`: логику в `MeshFlowCore`, UI в `MeshFlowPipelineManager`.
+7. Напишите тесты на синтетических данных.
+
+## Что сознательно не сделано в v0.1
+
+- Управление Blender и Unreal.
+- 3D-генерация.
+- Node editor и копия canvas PM2.
+- Облако и автопубликация.
+- Планировщик.
+- LLM API и MCP-сервер.
+- Постоянная связь с PM2.
