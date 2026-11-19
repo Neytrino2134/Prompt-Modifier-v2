@@ -1445,7 +1445,12 @@ Close notification	Закрыть уведомление
 Fill Bucket	Заливка (Fill Bucket)
 Fill (G)	Заливка (G)
 Fill with a solid color	Заливка сплошным цветом
-Recording copied to the clipboard	Запись скопирована в системный буфер
+Entry copied to the system clipboard	Запись скопирована в системный буфер
+Copied text to clipboard	Текст скопирован в буфер обмена
+Copied prompt to clipboard	Промпт скопирован в буфер обмена
+Could not copy	Не удалось скопировать
+To canvas (Image Viewer)	На холст (Image Viewer)
+Image added to the canvas	Изображение добавлено на холст
 Recording is too short. Record again.	Запись слишком короткая. Повторите запись.
 Recording: %1 s • press stop to transcribe	Запись: %1 с • нажмите остановить для распознавания
 Launch editor (Global)	Запуск редактора (Global)
