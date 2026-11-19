@@ -30,6 +30,9 @@ private:
     QTabWidget* m_detailTabs{};QTreeWidget* m_prompts{};QLineEdit* m_promptSearch{};QPlainTextEdit* m_promptText{};QPushButton* m_promptCopy{};
     void refreshPrompts();void selectPrompt();void copyPrompt();
     void activateEntry(QTreeWidgetItem* item);
+    // Short notice at the top of the window, just under the title bar (mini and full window).
+    void showToast(const QString& text);
+    QPushButton* m_previewCopy{};
     void addPromptToLibrary(const QString& text);
     // Row buttons are painted by a delegate; real buttons exist only on the hovered row.
     void showRowActions(QTreeWidgetItem* item);QTreeWidgetItem* m_actionItem{};int m_actionColumn{2};

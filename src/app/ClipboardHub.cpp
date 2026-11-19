@@ -155,7 +155,13 @@ ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr)
     m_detailTabs=new QTabWidget(detail);m_detailTabs->setObjectName("clipboardDetailTabs");detailLayout->addWidget(m_detailTabs);
     auto* previewPage=new QWidget(m_detailTabs);auto* previewLayout=new QVBoxLayout(previewPage);
     m_text=new QPlainTextEdit(previewPage);m_text->setReadOnly(true);m_text->setObjectName("clipboardTextPreview");previewLayout->addWidget(m_text);
-    m_image=new QLabel(previewPage);m_image->setAlignment(Qt::AlignCenter);m_image->setMinimumSize(240,240);previewLayout->addWidget(m_image);m_detailTabs->addTab(previewPage,"Предпросмотр");
+    m_image=new QLabel(previewPage);m_image->setAlignment(Qt::AlignCenter);m_image->setMinimumSize(240,240);previewLayout->addWidget(m_image);
+    // Copy the entry shown in the preview (text or image) back to the system clipboard.
+    m_previewCopy=new QPushButton("Копировать",previewPage);m_previewCopy->setObjectName("clipboardPreviewCopy");m_previewCopy->setProperty("keepIcon",true);m_previewCopy->setStyleSheet(Design::buttons());m_previewCopy->setMinimumHeight(38);m_previewCopy->setCursor(Qt::PointingHandCursor);
+    m_previewCopy->setIcon(VectorIcons::get(IconType::Copy,18,"#b8d2f0","#ffffff","#ffffff"));m_previewCopy->setIconSize(QSize(18,18));
+    previewLayout->addWidget(m_previewCopy,0,Qt::AlignRight);
+    connect(m_previewCopy,&QPushButton::clicked,this,[this]{const auto entry=selected();if(entry.isEmpty())return;const bool ok=m_history->restore(entry["id"].toString());m_status->setText(ok?"Запись скопирована в системный буфер":"Не удалось восстановить запись");showToast(ok?(entry["type"]=="image"?"Изображение скопировано в буфер обмена":"Текст скопирован в буфер обмена"):"Не удалось скопировать");});
+    m_detailTabs->addTab(previewPage,"Предпросмотр");
     auto* libraryPage=new QWidget(m_detailTabs);auto* libraryLayout=new QVBoxLayout(libraryPage);
     m_promptSearch=new QLineEdit(libraryPage);m_promptSearch->setObjectName("clipboardPromptSearch");m_promptSearch->setPlaceholderText("Поиск папок и промптов…");libraryLayout->addWidget(m_promptSearch);
     m_prompts=new QTreeWidget(libraryPage);m_prompts->setObjectName("clipboardPromptLibrary");m_prompts->setHeaderHidden(true);m_prompts->setCursor(Qt::PointingHandCursor);libraryLayout->addWidget(m_prompts,3);
@@ -170,7 +176,7 @@ ClipboardHub::ClipboardHub(Services::ClipboardHistory* history):QDialog(nullptr)
     split->setStretchFactor(0,1);split->setStretchFactor(1,1);split->setChildrenCollapsible(false);body->addWidget(split,1);
     m_actions=new QWidget(left);auto* actions=new QHBoxLayout(m_actions);actions->setContentsMargins(0,0,0,0);
     auto action=[&](const QString& name,const QString& object,auto callback){auto* b=new QPushButton(name,this);b->setObjectName(object);actions->addWidget(b);connect(b,&QPushButton::clicked,this,callback);return b;};
-    action("Скопировать","clipboardRestore",[this]{const auto item=selected();if(!item.isEmpty()){if(m_history->restore(item["id"].toString()))m_status->setText("Запись скопирована в системный буфер");else m_status->setText("Не удалось восстановить запись");}});
+    action("Скопировать","clipboardRestore",[this]{const auto item=selected();if(!item.isEmpty()){const bool ok=m_history->restore(item["id"].toString());m_status->setText(ok?"Запись скопирована в системный буфер":"Не удалось восстановить запись");showToast(ok?(item["type"]=="image"?"Изображение скопировано в буфер обмена":"Текст скопирован в буфер обмена"):"Не удалось скопировать");}});
     action("Сохранить…","clipboardExport",[this]{const auto entry=selected();if(entry.isEmpty())return;const bool image=entry["type"]=="image";const auto target=QFileDialog::getSaveFileName(this,"Сохранить оригинал",image?entry["file"].toString():"clipboard.txt");if(target.isEmpty())return;QSaveFile output(target);QByteArray bytes;if(image){QFile input(m_history->filePath(entry));if(!input.open(QIODevice::ReadOnly)){m_status->setText(input.errorString());return;}bytes=input.readAll();}else bytes=entry["text"].toString().toUtf8();if(!output.open(QIODevice::WriteOnly)||output.write(bytes)!=bytes.size()||!output.commit())m_status->setText("Ошибка сохранения");else m_status->setText("Оригинал сохранён");});
     action("Удалить выбранное","clipboardDelete",[this]{QStringList ids;for(auto* item:m_list->selectedItems())if(!item->data(0,Qt::UserRole).toString().isEmpty())ids.append(item->data(0,Qt::UserRole).toString());if(!ids.isEmpty() && QMessageBox::question(this,"Удалить записи?","Удалить выбранные записи и их сохранённые изображения из истории HUB?")==QMessageBox::Yes)m_history->remove(ids);});
     m_more=action("Показать ещё","clipboardMore",[this]{m_limit+=100;refresh();});leftLayout->addWidget(m_actions);m_status=new QLabel(left);m_status->setWordWrap(true);leftLayout->addWidget(m_status);
@@ -200,7 +206,7 @@ void ClipboardHub::setCompactMode(bool compact,bool persist) {
     m_list->setHeaderHidden(compact);m_list->setColumnHidden(1,compact);m_list->setColumnHidden(2,compact);m_list->setRootIsDecorated(!compact);m_list->setIconSize(compact?QSize(52,40):QSize(76,60));
     m_list->setSelectionMode(compact?QAbstractItemView::SingleSelection:QAbstractItemView::ExtendedSelection);
     m_list->setCursor(Qt::PointingHandCursor);m_type->setCursor(Qt::PointingHandCursor);
-    m_list->setStyleSheet(compact?"QTreeWidget::item {padding:6px 74px 6px 6px;border-bottom:1px solid #203148;} QTreeWidget::item:hover {background:#163e60;}":QString());
+    m_list->setStyleSheet(compact?"QTreeWidget::item {padding:6px 105px 6px 6px;border-bottom:1px solid #203148;} QTreeWidget::item:hover {background:#163e60;}":QString());
     m_list->header()->setStretchLastSection(false);
     m_list->header()->setSectionResizeMode(0,compact?QHeaderView::Stretch:QHeaderView::Fixed);
     m_list->header()->setSectionResizeMode(1,QHeaderView::Stretch);m_list->header()->setSectionResizeMode(2,QHeaderView::Fixed);
@@ -213,19 +219,22 @@ void ClipboardHub::setCompactMode(bool compact,bool persist) {
 void ClipboardHub::activateEntry(QTreeWidgetItem* item) {
     if(!item)return;const auto id=item->data(0,Qt::UserRole).toString();if(id.isEmpty())return;
     const bool copied=m_history->restore(id);m_status->setText(copied?"Запись скопирована в системный буфер":"Не удалось восстановить запись");
-    // Short in-window toast, visible in both the mini and the full window.
-    {
-        const bool image=item->data(0,Qt::UserRole+1).toString()=="image";
-        auto* toast=findChild<QLabel*>("clipboardToast");
-        if(!toast){toast=new QLabel(this);toast->setObjectName("clipboardToast");toast->setAlignment(Qt::AlignCenter);toast->setAttribute(Qt::WA_TransparentForMouseEvents);
-            toast->setStyleSheet("background:#0d2a44;color:#e2ecfa;border:1px solid #38bdf8;border-radius:10px;padding:8px 16px;font-size:13px;font-weight:600;");}
-        toast->setText(copied?(image?"Изображение скопировано в буфер обмена":"Текст скопирован в буфер обмена"):"Не удалось скопировать");
-        toast->adjustSize();toast->move((width()-toast->width())/2,height()-toast->height()-(m_compact?20:70));toast->show();toast->raise();
-        const auto serial=toast->property("serial").toInt()+1;toast->setProperty("serial",serial);
-        QPointer<QLabel> guard(toast);
-        QTimer::singleShot(1600,toast,[guard,serial]{if(guard&&guard->property("serial").toInt()==serial)guard->hide();});
-    }
+    const bool image=item->data(0,Qt::UserRole+1).toString()=="image";
+    showToast(copied?(image?"Изображение скопировано в буфер обмена":"Текст скопирован в буфер обмена"):"Не удалось скопировать");
     if(!copied)m_list->setToolTip("Не удалось восстановить запись из истории");
+}
+void ClipboardHub::showToast(const QString& text) {
+    auto* toast=findChild<QLabel*>("clipboardToast");
+    if(!toast){toast=new QLabel(this);toast->setObjectName("clipboardToast");toast->setAlignment(Qt::AlignCenter);toast->setAttribute(Qt::WA_TransparentForMouseEvents);
+        toast->setStyleSheet("background:#0d2a44;color:#e2ecfa;border:1px solid #38bdf8;border-radius:10px;padding:8px 16px;font-size:13px;font-weight:600;");}
+    toast->setText(text);
+    // Top of the window, under the title bar (the first item of the root layout).
+    int top=8;
+    if(layout()&&layout()->itemAt(0)&&layout()->itemAt(0)->widget())top=layout()->itemAt(0)->widget()->geometry().bottom()+8;
+    toast->adjustSize();toast->move((width()-toast->width())/2,top);toast->show();toast->raise();
+    const auto serial=toast->property("serial").toInt()+1;toast->setProperty("serial",serial);
+    QPointer<QLabel> guard(toast);
+    QTimer::singleShot(1600,toast,[guard,serial]{if(guard&&guard->property("serial").toInt()==serial)guard->hide();});
 }
 bool ClipboardHub::isAlwaysOnTop() const {return WindowPin::enabled(this);}
 void ClipboardHub::setAlwaysOnTop(bool pinned,bool persist) {
@@ -310,6 +319,11 @@ void ClipboardHub::showRowActions(QTreeWidgetItem* item) {
             auto* copy=miniButton(IconType::Copy,"clipboardEntryCopy","Скопировать в буфер Windows");
             connect(copy,&QPushButton::clicked,this,[this,item]{activateEntry(item);}); // copies and shows the toast
         }
+        const bool pinnedMini=entry["pinned"].toBool();
+        auto* pinMini=miniButton(IconType::PushPin,"clipboardEntryPin",pinnedMini?"Открепить запись":"Закрепить запись");
+        pinMini->setCheckable(true);pinMini->setChecked(pinnedMini);pinMini->setIcon(VectorIcons::get(IconType::PushPin,14,"#9abbdc","#00d2ff","#00d2ff"));
+        pinMini->setStyleSheet(pinnedMini?"QPushButton {background:#007dbd;border:0;border-radius:8px;} QPushButton:hover {background:#1d8fd0;}":"QPushButton {background:#142438;border:0;border-radius:8px;} QPushButton:hover {background:#1d6a9c;}");
+        connect(pinMini,&QPushButton::clicked,this,[this,id](bool checked){QTimer::singleShot(0,this,[this,id,checked]{m_history->setPinned(id,checked);});});
         auto* close=miniButton(IconType::WinClose,"clipboardEntryClose","Закрыть");close->setStyleSheet("QPushButton {background:#142438;border:0;border-radius:8px;} QPushButton:hover {background:#b4232f;}");
         connect(close,&QPushButton::clicked,this,[this,id]{QTimer::singleShot(0,this,[this,id]{m_history->remove({id});});});
         m_list->setItemWidget(item,0,row);m_actionItem=item;
@@ -317,7 +331,7 @@ void ClipboardHub::showRowActions(QTreeWidgetItem* item) {
     }
     const bool pinned=entry["pinned"].toBool();
     auto button=[&](IconType icon,const char* object,const QString& tooltip){auto* b=new QPushButton(row);b->setObjectName(object);b->setProperty("entryId",id);b->setProperty("designIconOnly",true);Design::iconButton(b,icon,28);b->setToolTip(tooltip);b->setAccessibleName(tooltip);buttons->addWidget(b);return b;};
-    auto* copy=button(IconType::Copy,"clipboardEntryCopy","Скопировать в буфер Windows");connect(copy,&QPushButton::clicked,this,[this,id]{const bool ok=m_history->restore(id);m_status->setText(ok?"Запись скопирована в системный буфер":"Не удалось скопировать запись");});
+    auto* copy=button(IconType::Copy,"clipboardEntryCopy","Скопировать в буфер Windows");connect(copy,&QPushButton::clicked,this,[this,id,type]{const bool ok=m_history->restore(id);m_status->setText(ok?"Запись скопирована в системный буфер":"Не удалось скопировать запись");showToast(ok?(type=="image"?"Изображение скопировано в буфер обмена":"Текст скопирован в буфер обмена"):"Не удалось скопировать");});
     if(type=="image" && onSendToCanvas) {
         auto* toCanvas=button(IconType::Image,"clipboardEntryToCanvas","На холст (Image Viewer)");
         connect(toCanvas,&QPushButton::clicked,this,[this,path=m_history->filePath(entry)]{onSendToCanvas(path);m_status->setText("Изображение добавлено на холст");});
@@ -341,7 +355,7 @@ void ClipboardHub::refresh() {
     for(const auto& entry:ordered){const auto type=entry["type"].toString();const auto text=type=="text"?entry["text"].toString():QString("Изображение %1 × %2").arg(entry["width"].toInt()).arg(entry["height"].toInt())+(m_compact?QString():QString(" • %1").arg(entry["file"].toString()));if(!m_type->currentData().toString().isEmpty() && m_type->currentData()!=type)continue;if(!m_compact && !text.contains(m_search->text(),Qt::CaseInsensitive))continue;++total;if(shown>=m_limit)continue;++shown;
         const auto time=QDateTime::fromString(entry["timestamp"].toString(),Qt::ISODateWithMs).toLocalTime();const auto key=m_compact?QString():entry["pinned"].toBool()?QStringLiteral("Закреплённые"):m_group->currentIndex()==0?time.date().toString("dd.MM.yyyy"):m_group->currentIndex()==1?(type=="text"?"Текст":"Изображения"):QString();QTreeWidgetItem* item;
         if(key.isEmpty()){item=new QTreeWidgetItem(m_list);}else {if(!groups.contains(key)){groups[key]=new QTreeWidgetItem(m_list,{key});groups[key]->setFirstColumnSpanned(true);auto headingFont=groups[key]->font(0);headingFont.setBold(true);groups[key]->setFont(0,headingFont);groups[key]->setForeground(0,QColor("#b9d8f5"));groups[key]->setToolTip(0,key);groups[key]->setFlags(groups[key]->flags()&~Qt::ItemIsSelectable);groups[key]->setExpanded(true);}item=new QTreeWidgetItem(groups[key]);}
-        if(!first)first=item;const int contentColumn=m_compact?0:1;item->setText(contentColumn,text.left(180).replace('\n',' '));if(!m_compact)item->setText(0,time.toString("HH:mm:ss"));item->setData(0,Qt::UserRole,entry["id"].toString());item->setData(0,Qt::UserRole+1,type);if(m_compact)item->setData(0,Qt::UserRole+3,type=="image"?(onSendToCanvas?"vx":"x"):"cx");item->setToolTip(contentColumn,type=="text"?text.left(2000):text);
+        if(!first)first=item;const int contentColumn=m_compact?0:1;item->setText(contentColumn,text.left(180).replace('\n',' '));if(!m_compact)item->setText(0,time.toString("HH:mm:ss"));item->setData(0,Qt::UserRole,entry["id"].toString());item->setData(0,Qt::UserRole+1,type);if(m_compact)item->setData(0,Qt::UserRole+3,QString(type=="image"?(onSendToCanvas?"v":""):"c")+(entry["pinned"].toBool()?"P":"p")+"x");item->setToolTip(contentColumn,type=="text"?text.left(2000):text);
         // Thumbnails and the text glyph are decoded once and reused by later refreshes.
         const QSize box(m_compact?52:76,m_compact?40:60);const auto cacheKey=(type=="image"?entry["id"].toString():QStringLiteral("text"))+(m_compact?"|mini":"|full");
         auto cached=m_thumbs.constFind(cacheKey);
@@ -353,7 +367,7 @@ void ClipboardHub::refresh() {
     m_list->verticalScrollBar()->setValue(scroll);m_hasMore=shown<total;
     m_more->setVisible(m_hasMore);m_status->setText(m_history->error().isEmpty()?QString("Показано %1 из %2 • Всего записей: %3 • История сохраняется на диске").arg(shown).arg(total).arg(entries.size()):m_history->error());preview();
 }
-void ClipboardHub::preview(){if(m_compact)return;const auto entry=selected();const bool image=entry["type"]=="image";m_text->setVisible(!image);m_image->setVisible(image);m_text->setPlainText(entry["text"].toString());if(image){QImageReader reader(m_history->filePath(entry));reader.setScaledSize(reader.size().scaled(420,460,Qt::KeepAspectRatio));m_image->setPixmap(QPixmap::fromImage(reader.read()));}}
+void ClipboardHub::preview(){if(m_compact)return;const auto entry=selected();const bool image=entry["type"]=="image";if(m_previewCopy)m_previewCopy->setVisible(!entry.isEmpty());m_text->setVisible(!image);m_image->setVisible(image);m_text->setPlainText(entry["text"].toString());if(image){QImageReader reader(m_history->filePath(entry));reader.setScaledSize(reader.size().scaled(420,460,Qt::KeepAspectRatio));m_image->setPixmap(QPixmap::fromImage(reader.read()));}}
 void ClipboardHub::addPromptToLibrary(const QString& text) {
     if(text.trimmed().isEmpty())return;
     auto& library=Services::PromptLibrary::instance();QString folder;
@@ -391,6 +405,6 @@ void ClipboardHub::selectPrompt() {
     for(const auto& entry:Services::PromptLibrary::instance().items())if(entry.id==row->data(0,Qt::UserRole).toString()){m_promptText->setPlainText(entry.content);m_promptCopy->setEnabled(!entry.content.isEmpty());return;}
 }
 void ClipboardHub::copyPrompt() {
-    if(!m_promptCopy->isEnabled())return;QApplication::clipboard()->setText(m_promptText->toPlainText());m_status->setText("Промпт скопирован в буфер Windows");
+    if(!m_promptCopy->isEnabled())return;QApplication::clipboard()->setText(m_promptText->toPlainText());m_status->setText("Промпт скопирован в буфер Windows");showToast("Промпт скопирован в буфер обмена");
 }
 }
