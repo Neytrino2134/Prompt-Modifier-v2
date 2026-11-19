@@ -83,6 +83,12 @@ add_library(MeshFlowCore STATIC
     modules/PackageBuilder/PackageBuildJob.cpp
     modules/PackageBuilder/PackageBuilderTools.h
     modules/PackageBuilder/PackageBuilderTools.cpp
+    modules/BlenderProcessing/RetopoBridge.h
+    modules/BlenderProcessing/RetopoBridge.cpp
+    modules/BlenderProcessing/BlenderJobStore.h
+    modules/BlenderProcessing/BlenderJobStore.cpp
+    modules/BlenderProcessing/BlenderTools.h
+    modules/BlenderProcessing/BlenderTools.cpp
 )
 target_include_directories(MeshFlowCore PUBLIC ${MESHFLOW_DIR} ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(MeshFlowCore PUBLIC Qt6::Core Qt6::Network PRIVATE MINIZIP::minizip-ng)
@@ -106,6 +112,8 @@ add_executable(MeshFlowPipelineManager WIN32
     ui/SettingsPage.cpp
     ui/PackageBuilderPage.h
     ui/PackageBuilderPage.cpp
+    ui/BlenderProcessingPage.h
+    ui/BlenderProcessingPage.cpp
     ui/Widgets.h
     ui/Widgets.cpp
     ui/SingleInstance.h

@@ -1,0 +1,309 @@
+#include "RetopoBridge.h"
+#include <QDateTime>
+#include <QDir>
+#include <QDirIterator>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QProcess>
+#include <QProcessEnvironment>
+#include <QRandomGenerator>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QUuid>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
+namespace MeshFlow::Blender {
+namespace {
+std::optional<QJsonObject> readJson(const QString& path) {
+    QFile file(path);
+    if(!file.open(QIODevice::ReadOnly))return std::nullopt;
+    QJsonParseError error{};
+    const auto document=QJsonDocument::fromJson(file.readAll(),&error);
+    if(error.error!=QJsonParseError::NoError || !document.isObject())return std::nullopt;
+    return document.object();
+}
+QStringList extensionsFor(const QString& format) {
+    if(format==QLatin1String("USD"))return {"usd","usda","usdc"};
+    if(format==QLatin1String("FBX"))return {"fbx"};
+    if(format==QLatin1String("OBJ"))return {"obj"};
+    if(format==QLatin1String("STL"))return {"stl"};
+    if(format==QLatin1String("GLB"))return {"glb","gltf"};
+    if(format==QLatin1String("3MF"))return {"3mf"};
+    return {"usd","usda","usdc","fbx","obj","stl","glb","gltf","3mf"};
+}
+}
+
+// --- configuration ------------------------------------------------------------------
+QString WorkerConfig::defaultBlenderPath() {return QStringLiteral("D:/Blender Library/Blender/stable/blender-5.2.2-lts.d13f752e3b9c");}
+QString WorkerConfig::defaultBootstrapScript() {return QStringLiteral("D:/Projects/AI-Retopo-Toolkit/scripts/agent/start_bridge.py");}
+WorkerConfig WorkerConfig::load() {
+    QSettings s;
+    WorkerConfig c;
+    c.blenderPath=s.value("blender/executable",defaultBlenderPath()).toString();
+    c.bootstrapScript=s.value("blender/bootstrap_script",defaultBootstrapScript()).toString();
+    c.addonPackage=s.value("blender/addon_package").toString();
+    c.scriptsManifest=s.value("blender/scripts_manifest").toString();
+    return c;
+}
+void WorkerConfig::save() const {
+    QSettings s;
+    s.setValue("blender/executable",blenderPath);
+    s.setValue("blender/bootstrap_script",bootstrapScript);
+    s.setValue("blender/addon_package",addonPackage);
+    s.setValue("blender/scripts_manifest",scriptsManifest);
+}
+QString WorkerConfig::blenderExecutable() const {
+    const QFileInfo info(blenderPath.trimmed());
+    if(blenderPath.trimmed().isEmpty())return {};
+    if(info.isDir()) {
+        const QFileInfo exe(QDir(info.absoluteFilePath()).filePath(QStringLiteral("blender.exe")));
+        return exe.isFile()?QDir::toNativeSeparators(exe.absoluteFilePath()):QString();
+    }
+    return info.isFile()?QDir::toNativeSeparators(info.absoluteFilePath()):QString();
+}
+QStringList WorkerConfig::problems() const {
+    QStringList result;
+    if(blenderPath.trimmed().isEmpty())result<<QStringLiteral("Blender is not set: choose blender.exe or the Blender folder in Settings.");
+    else if(blenderExecutable().isEmpty())result<<QStringLiteral("blender.exe not found at %1").arg(QDir::toNativeSeparators(blenderPath));
+    if(!QFileInfo(bootstrapScript).isFile())result<<QStringLiteral("AI Retopo Toolkit bridge script not found: %1").arg(QDir::toNativeSeparators(bootstrapScript));
+    if(!scriptsManifest.isEmpty() && !QFileInfo(scriptsManifest).isFile())result<<QStringLiteral("Approved scripts manifest not found: %1").arg(QDir::toNativeSeparators(scriptsManifest));
+    return result;
+}
+
+// --- names ---------------------------------------------------------------------------
+QString normalizeAssetName(const QString& value) {
+    static const QRegularExpression separators(QStringLiteral("[^\\w]+"),QRegularExpression::UseUnicodePropertiesOption);
+    QString joined=value.trimmed();
+    joined.replace(separators,QStringLiteral("_"));
+    QStringList words;
+    for(const auto& word:joined.split('_',Qt::SkipEmptyParts))words<<word.left(1).toUpper()+word.mid(1);
+    return words.join('_');
+}
+QString defaultAssetName(const QString& sourceDir) {
+    QString name=QFileInfo(QDir::cleanPath(sourceDir)).fileName();
+    static const QRegularExpression edges(QStringLiteral("^[! ]+|[! ]+$"));
+    name.remove(edges);
+    return normalizeAssetName(name);
+}
+QString workingBlendPath(const QString& sourceDir,const QString& assetName) {
+    const QString name=normalizeAssetName(assetName);
+    if(sourceDir.trimmed().isEmpty() || name.isEmpty())return {};
+    static const QRegularExpression unsafe(QStringLiteral("[<>:\"/\\\\|?*\\x00-\\x1f]"));
+    QString safe=name;
+    safe.replace(unsafe,QStringLiteral("_"));
+    while(!safe.isEmpty() && (safe.endsWith(' ') || safe.endsWith('.')))safe.chop(1);
+    while(!safe.isEmpty() && (safe.startsWith(' ') || safe.startsWith('.')))safe.remove(0,1);
+    if(safe.isEmpty())safe=QStringLiteral("file");
+    return QDir::toNativeSeparators(QDir(sourceDir).filePath(safe+QStringLiteral(".blend")));
+}
+QStringList importFormats() {return {"AUTO","GLB","FBX","OBJ","STL","USD","3MF"};}
+
+SourceCheck checkSource(const QString& sourceDir,const QString& assetName,const QString& importFormat) {
+    SourceCheck check;
+    const QFileInfo folder(sourceDir.trimmed());
+    if(sourceDir.trimmed().isEmpty()) {check.errors<<QStringLiteral("Choose the pack folder.");return check;}
+    if(!folder.isAbsolute()) {check.errors<<QStringLiteral("The pack folder must be an absolute path.");return check;}
+    if(!folder.isDir()) {check.errors<<QStringLiteral("Folder does not exist: %1").arg(QDir::toNativeSeparators(sourceDir));return check;}
+    if(!importFormats().contains(importFormat))check.errors<<QStringLiteral("Unsupported input format %1").arg(importFormat);
+    const QString name=normalizeAssetName(assetName);
+    if(name.isEmpty())check.errors<<QStringLiteral("Provide a usable asset name (letters or digits).");
+    check.blendPath=workingBlendPath(folder.absoluteFilePath(),name);
+    if(!name.isEmpty()) {
+        const QDir dir(folder.absoluteFilePath());
+        const QString stem=QFileInfo(check.blendPath).completeBaseName();
+        if(QFileInfo::exists(check.blendPath) || !dir.entryList({stem+QStringLiteral("_Generated_*.blend")},QDir::Files).isEmpty()
+           || QFileInfo::exists(dir.filePath(stem+QStringLiteral("_import_manifest.json"))))
+            check.errors<<QStringLiteral("A working project %1 already exists in this folder. The pipeline needs a fresh pack folder.").arg(QFileInfo(check.blendPath).fileName());
+    }
+    const auto extensions=extensionsFor(importFormat);
+    QDirIterator it(folder.absoluteFilePath(),QDir::Files|QDir::Hidden|QDir::NoSymLinks,QDirIterator::Subdirectories);
+    const QDir root(folder.absoluteFilePath());
+    while(it.hasNext()) {
+        const QString path=it.next();
+        if(extensions.contains(QFileInfo(path).suffix().toLower()))check.meshes<<QDir::toNativeSeparators(root.relativeFilePath(path));
+    }
+    check.meshes.sort(Qt::CaseInsensitive);
+    if(check.meshes.isEmpty())check.errors<<QStringLiteral("No supported source meshes (%1) in this folder or its subfolders.").arg(extensions.join(", "));
+    return check;
+}
+
+QString newJobId() {return QUuid::createUuid().toString(QUuid::Id128);}
+bool isValidJobId(const QString& id) {
+    static const QRegularExpression pattern(QStringLiteral("^[0-9a-f]{32}$"));
+    return pattern.match(id).hasMatch();
+}
+
+// --- session -------------------------------------------------------------------------
+std::optional<QJsonObject> Session::info() const {return readJson(QDir(m_root).filePath(QStringLiteral("session.json")));}
+double Session::heartbeatAge(double now) const {
+    const auto data=info();
+    if(!data)return -1;
+    return qMax(0.0,now-data->value("updated_at").toDouble());
+}
+QString Session::submit(const QString& jobId,const QString& action,const QJsonObject& arguments) const {
+    if(!isValidJobId(jobId))return QStringLiteral("Invalid job id");
+    const QDir inbox(QDir(m_root).filePath(QStringLiteral("inbox")));
+    if(!info() || !inbox.exists())return QStringLiteral("Blender has not created the session yet");
+    const QJsonObject request{{"protocol",Protocol},{"action",action},{"arguments",arguments}};
+    const QString temporary=inbox.filePath(jobId+QStringLiteral(".tmp"));
+    const QString target=inbox.filePath(jobId+QStringLiteral(".json"));
+    {
+        QFile file(temporary);
+        if(!file.open(QIODevice::WriteOnly|QIODevice::Truncate))return file.errorString();
+        if(file.write(QJsonDocument(request).toJson(QJsonDocument::Compact))<0)return file.errorString();
+    }
+    // Blender only picks up *.json, so the rename is the moment of submission.
+    if(!QFile::rename(temporary,target)) {QFile::remove(temporary);return QStringLiteral("Could not move the request into the inbox");}
+    return {};
+}
+QJsonObject Session::status(const QString& jobId) const {
+    if(!isValidJobId(jobId))return {{"id",jobId},{"state","failed"},{"error","Invalid job id"}};
+    const auto data=readJson(QDir(m_root).filePath(QStringLiteral("jobs/%1/status.json").arg(jobId)));
+    return data?*data:QJsonObject{{"id",jobId},{"state","pending"}};
+}
+QString Session::logFile() const {return QDir(m_root).filePath(QStringLiteral("blender-console.log"));}
+
+// --- processes -----------------------------------------------------------------------
+bool processAlive(qint64 pid) {
+    if(pid<=0)return false;
+#ifdef Q_OS_WIN
+    HANDLE process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION|SYNCHRONIZE,FALSE,DWORD(pid));
+    if(!process)return GetLastError()==ERROR_ACCESS_DENIED; // exists but not ours to query
+    const bool alive=WaitForSingleObject(process,0)==WAIT_TIMEOUT;
+    CloseHandle(process);
+    return alive;
+#else
+    return false;
+#endif
+}
+bool terminateProcess(qint64 pid) {
+#ifdef Q_OS_WIN
+    HANDLE process=OpenProcess(PROCESS_TERMINATE,FALSE,DWORD(pid));
+    if(!process)return false;
+    const bool ok=TerminateProcess(process,1)!=0;
+    CloseHandle(process);
+    return ok;
+#else
+    Q_UNUSED(pid);
+    return false;
+#endif
+}
+double nowUnix() {return double(QDateTime::currentMSecsSinceEpoch())/1000.0;}
+
+QString dataDirectory() {
+    QString base=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    if(base.isEmpty())base=QDir::tempPath()+QStringLiteral("/MeshFlow");
+    return QDir(base).filePath(QStringLiteral("blender"));
+}
+QString createSessionDirectory(QString* error) {
+    const QDir sessions(QDir(dataDirectory()).filePath(QStringLiteral("sessions")));
+    if(!sessions.mkpath(QStringLiteral("."))) {if(error)*error=QStringLiteral("Cannot create %1").arg(sessions.path());return {};}
+    for(int attempt=0;attempt<8;++attempt) {
+        const QString name=QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"))+QStringLiteral("-%1").arg(QRandomGenerator::global()->generate()%0xFFFFFF,6,16,QChar('0'));
+        // mkdir (not mkpath) fails on an existing folder: every worker gets a new one.
+        if(sessions.mkdir(name))return QDir::toNativeSeparators(sessions.filePath(name));
+    }
+    if(error)*error=QStringLiteral("Cannot create a new session folder in %1").arg(sessions.path());
+    return {};
+}
+
+LaunchResult launchWorker(const WorkerConfig& config,const QString& sessionDir,const QString& blendPath) {
+    LaunchResult result;
+    if(const auto issues=config.problems();!issues.isEmpty()) {result.error=issues.join('\n');return result;}
+    QProcess process;
+    process.setProgram(config.blenderExecutable());
+    QStringList arguments;
+    if(!blendPath.isEmpty())arguments<<QDir::toNativeSeparators(blendPath);
+    // Interactive, normal user profile (the remesher and presets live there); a failing
+    // bootstrap makes Blender exit with code 1 instead of idling without a bridge.
+    arguments<<QStringLiteral("--python-exit-code")<<QStringLiteral("1")
+             <<QStringLiteral("--python")<<QDir::toNativeSeparators(config.bootstrapScript);
+    process.setArguments(arguments);
+    process.setWorkingDirectory(QFileInfo(config.blenderExecutable()).absolutePath());
+    auto environment=QProcessEnvironment::systemEnvironment();
+    environment.insert(QStringLiteral("AIRETOPO_AGENT_SESSION"),QDir::toNativeSeparators(sessionDir));
+    if(blendPath.isEmpty())environment.insert(QStringLiteral("AIRETOPO_AGENT_FRESH"),QStringLiteral("1"));
+    else environment.remove(QStringLiteral("AIRETOPO_AGENT_FRESH"));
+    if(!config.addonPackage.isEmpty())environment.insert(QStringLiteral("AIRETOPO_AGENT_PACKAGE"),config.addonPackage);
+    else environment.remove(QStringLiteral("AIRETOPO_AGENT_PACKAGE"));
+    if(!config.scriptsManifest.isEmpty())environment.insert(QStringLiteral("AIRETOPO_AGENT_SCRIPTS"),QDir::toNativeSeparators(config.scriptsManifest));
+    else environment.remove(QStringLiteral("AIRETOPO_AGENT_SCRIPTS"));
+    environment.insert(QStringLiteral("PYTHONUNBUFFERED"),QStringLiteral("1"));
+    process.setProcessEnvironment(environment);
+    const Session session(sessionDir);
+    process.setProcessChannelMode(QProcess::MergedChannels);
+    process.setStandardOutputFile(session.logFile());
+#ifdef Q_OS_WIN
+    // blender.exe is a console program: no console window, its output goes to the log.
+    process.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* args) {
+        args->flags&=~DWORD(CREATE_NEW_CONSOLE);
+        args->flags|=CREATE_NO_WINDOW;
+    });
+#endif
+    qint64 pid=0;
+    if(!process.startDetached(&pid) || pid<=0) {
+        result.error=QStringLiteral("Could not start %1: %2").arg(config.blenderExecutable(),process.errorString());
+        return result;
+    }
+    result.pid=pid;
+    return result;
+}
+
+// --- job state -----------------------------------------------------------------------
+QString toString(JobState state) {
+    switch(state) {
+    case JobState::Launching:return QStringLiteral("launching");
+    case JobState::Pending:return QStringLiteral("pending");
+    case JobState::Running:return QStringLiteral("running");
+    case JobState::Paused:return QStringLiteral("paused");
+    case JobState::Completed:return QStringLiteral("completed");
+    case JobState::Failed:return QStringLiteral("failed");
+    case JobState::Dispatched:return QStringLiteral("dispatched");
+    case JobState::Interrupted:return QStringLiteral("interrupted");
+    }
+    return QStringLiteral("pending");
+}
+JobState jobStateFromString(const QString& text) {
+    for(auto state:{JobState::Launching,JobState::Pending,JobState::Running,JobState::Paused,JobState::Completed,
+                    JobState::Failed,JobState::Dispatched,JobState::Interrupted})
+        if(toString(state)==text)return state;
+    if(text==QLatin1String("accepted"))return JobState::Running;
+    return JobState::Pending;
+}
+bool isTerminal(JobState state) {
+    return state==JobState::Completed || state==JobState::Failed || state==JobState::Dispatched || state==JobState::Interrupted;
+}
+
+Observation observe(const QJsonObject& sessionInfo,bool hasSession,const QJsonObject& status,bool workerAlive,double now) {
+    Observation o;
+    o.status=status;
+    o.heartbeatAge=hasSession?qMax(0.0,now-sessionInfo.value("updated_at").toDouble()):-1;
+    const QString reported=status.value("state").toString(QStringLiteral("pending"));
+    if(reported==QLatin1String("completed")) {o.state=JobState::Completed;o.message=QStringLiteral("Completed");return o;}
+    if(reported==QLatin1String("failed")) {
+        o.state=JobState::Failed;
+        o.message=status.value("error").toString(QStringLiteral("Blender reported a failure"));
+        return o;
+    }
+    if(reported==QLatin1String("dispatched")) {o.state=JobState::Dispatched;o.message=QStringLiteral("Blender opened a dialog or modal tool; check Blender before continuing");return o;}
+    if(!workerAlive) {
+        o.state=JobState::Interrupted;
+        o.message=QStringLiteral("Blender exited before the job finished (last state: %1)").arg(reported);
+        return o;
+    }
+    if(!hasSession) {o.state=JobState::Launching;o.message=QStringLiteral("Starting Blender…");return o;}
+    if(reported==QLatin1String("pending")) {o.state=JobState::Pending;o.message=QStringLiteral("Waiting for Blender to take the job");}
+    else if(reported==QLatin1String("paused")) {o.state=JobState::Paused;o.message=QStringLiteral("Paused in Blender");}
+    else {o.state=JobState::Running;o.message=QStringLiteral("Running");}
+    if(o.heartbeatAge>StallSeconds) {
+        o.stalled=true;
+        o.message=QStringLiteral("No heartbeat for %1 s — Blender may be busy rendering").arg(qRound(o.heartbeatAge));
+    }
+    return o;
+}
+}

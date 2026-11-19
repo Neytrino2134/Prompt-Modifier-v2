@@ -1,0 +1,107 @@
+#pragma once
+#include <QJsonObject>
+#include <QString>
+#include <QStringList>
+#include <optional>
+
+// Client side of the AI Retopo Toolkit local agent API
+// (D:/Projects/AI-Retopo-Toolkit/docs/development/agent-api.md, protocol 1).
+//
+// MeshFlow owns the Blender worker process and the job history; Blender owns the
+// asset processing. The two sides talk only through files in a private session
+// directory:
+//   session.json             heartbeat written by Blender every ~2 s (pid, blend, updated_at)
+//   inbox/<id>.json          request, written to <id>.tmp and renamed into place
+//   jobs/<id>/status.json    job snapshot written atomically by Blender
+namespace MeshFlow::Blender {
+
+inline constexpr int Protocol=1;
+
+// Where the worker comes from. Stored in QSettings ("blender/..."), edited on the Settings page.
+struct WorkerConfig {
+    QString blenderPath;     // blender.exe or the Blender install folder
+    QString bootstrapScript; // AI Retopo Toolkit scripts/agent/start_bridge.py
+    QString addonPackage;    // optional AIRETOPO_AGENT_PACKAGE override, empty = add-on default
+    QString scriptsManifest; // optional AIRETOPO_AGENT_SCRIPTS manifest
+    static WorkerConfig load();
+    void save() const;
+    static QString defaultBlenderPath();
+    static QString defaultBootstrapScript();
+    // blender.exe inside a folder, or the path itself when it is a file. Empty when not found.
+    QString blenderExecutable() const;
+    // Human-readable problems; empty when the worker can be launched.
+    QStringList problems() const;
+};
+
+// Asset name the toolkit derives from the pack folder: folder name without leading or
+// trailing '!' and spaces, then normalized like core/asset_names.py (words joined by '_',
+// each word capitalized).
+QString defaultAssetName(const QString& sourceDir);
+QString normalizeAssetName(const QString& value);
+// <source>/<safe name>.blend — where pipeline.start saves the working project.
+QString workingBlendPath(const QString& sourceDir,const QString& assetName);
+
+QStringList importFormats(); // AUTO, GLB, FBX, OBJ, STL, USD, 3MF
+// Pre-flight check of a pack folder before Blender is started. Mirrors the toolkit's own
+// refusals (missing folder, no meshes, existing working project) so the user gets the
+// message immediately; Blender checks again.
+struct SourceCheck {
+    QStringList errors;
+    QStringList meshes;      // source meshes found (relative paths)
+    QString blendPath;
+};
+SourceCheck checkSource(const QString& sourceDir,const QString& assetName,const QString& importFormat);
+
+QString newJobId();          // 32 lowercase hex characters
+bool isValidJobId(const QString& id);
+
+// One Blender worker session directory.
+class Session {
+public:
+    explicit Session(QString root):m_root(std::move(root)){}
+    QString root() const {return m_root;}
+    // session.json, if Blender has written it.
+    std::optional<QJsonObject> info() const;
+    // Seconds since the last heartbeat, or -1 without session.json.
+    double heartbeatAge(double nowUnix) const;
+    // Writes inbox/<id>.tmp and renames it to inbox/<id>.json. Returns an error text on failure.
+    QString submit(const QString& jobId,const QString& action,const QJsonObject& arguments) const;
+    // jobs/<id>/status.json, or {"id":id,"state":"pending"} while Blender has not taken it.
+    QJsonObject status(const QString& jobId) const;
+    QString logFile() const; // Blender console output of this worker
+private:
+    QString m_root;
+};
+
+bool processAlive(qint64 pid);
+bool terminateProcess(qint64 pid);
+double nowUnix();
+
+// Starts interactive Blender with the bridge bootstrap. `blendPath` empty = fresh scene
+// (AIRETOPO_AGENT_FRESH=1) for pipeline.start; otherwise Blender opens that project.
+// Console output goes to Session::logFile(). Returns the pid or an error.
+struct LaunchResult {qint64 pid=0;QString error;};
+LaunchResult launchWorker(const WorkerConfig& config,const QString& sessionDir,const QString& blendPath);
+// A fresh, unique session folder under MeshFlow's local data.
+QString createSessionDirectory(QString* error=nullptr);
+QString dataDirectory(); // <AppLocalData>/blender
+
+// --- Job state as MeshFlow shows it -------------------------------------------------
+enum class JobState { Launching, Pending, Running, Paused, Completed, Failed, Dispatched, Interrupted };
+QString toString(JobState state);
+JobState jobStateFromString(const QString& text);
+bool isTerminal(JobState state);
+
+struct Observation {
+    JobState state=JobState::Launching;
+    bool stalled=false;        // worker alive but no heartbeat for a while (rendering can block it)
+    double heartbeatAge=-1;
+    QString message;           // short explanation for the UI
+    QJsonObject status;        // last status.json
+};
+inline constexpr double StallSeconds=30;
+// Pure decision: what the job is, given the files and whether the worker is still alive.
+// A worker that exited before the job reached a terminal state is Interrupted — never
+// completed, whatever the last snapshot said.
+Observation observe(const QJsonObject& sessionInfo,bool hasSession,const QJsonObject& status,bool workerAlive,double nowUnix);
+}

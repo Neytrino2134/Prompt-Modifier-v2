@@ -1,8 +1,13 @@
 #include "SettingsPage.h"
 #include "Widgets.h"
 #include "meshflow/MeshFlowIpc.h"
+#include "modules/BlenderProcessing/RetopoBridge.h"
 #include <QCheckBox>
 #include <QDir>
+#include <QFileDialog>
+#include <QHBoxLayout>
+#include <QLineEdit>
+#include <functional>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QPushButton>
@@ -44,6 +49,45 @@ SettingsPage::SettingsPage(QWidget* parent):QWidget(parent) {
     connect(large,&QSpinBox::valueChanged,this,[this](int mb){QSettings().setValue("package/large_archive_mb",mb);emit largeArchiveLimitChanged();});
     packageForm->addRow("Warn about archives larger than",large);
     bodyLayout->addWidget(packages);
+
+    // Blender worker for Blender Processing (AI Retopo Toolkit agent API).
+    auto* blender=new QGroupBox("Blender Processing",body);
+    auto* blenderForm=new QFormLayout(blender);
+    const auto config=Blender::WorkerConfig::load();
+    const auto pathRow=[this,blender](const QString& value,const QString& placeholder,std::function<QString(const QString&)> choose,std::function<void(const QString&)> store) {
+        auto* row=new QWidget(blender);
+        auto* rowLayout=new QHBoxLayout(row);
+        rowLayout->setContentsMargins(0,0,0,0);
+        auto* edit=new QLineEdit(QDir::toNativeSeparators(value),row);
+        edit->setPlaceholderText(placeholder);
+        edit->setClearButtonEnabled(true);
+        rowLayout->addWidget(edit,1);
+        auto* browse=new QPushButton("Browse…",row);
+        browse->setCursor(Qt::PointingHandCursor);
+        rowLayout->addWidget(browse);
+        connect(edit,&QLineEdit::editingFinished,this,[this,edit,store]{store(QDir::fromNativeSeparators(edit->text().trimmed()));emit blenderSettingsChanged();});
+        connect(browse,&QPushButton::clicked,this,[this,edit,choose,store]{
+            const auto chosen=choose(edit->text().trimmed());
+            if(chosen.isEmpty())return;
+            edit->setText(QDir::toNativeSeparators(chosen));
+            store(chosen);
+            emit blenderSettingsChanged();
+        });
+        return row;
+    };
+    const auto update=[](auto apply){auto c=Blender::WorkerConfig::load();apply(c);c.save();};
+    blenderForm->addRow("Blender (exe or folder)",pathRow(config.blenderPath,Blender::WorkerConfig::defaultBlenderPath(),
+        [this](const QString& current){return QFileDialog::getExistingDirectory(this,"Choose the Blender folder (with blender.exe)",current);},
+        [update](const QString& v){update([&](Blender::WorkerConfig& c){c.blenderPath=v;});}));
+    blenderForm->addRow("Bridge script",pathRow(config.bootstrapScript,Blender::WorkerConfig::defaultBootstrapScript(),
+        [this](const QString& current){return QFileDialog::getOpenFileName(this,"Choose start_bridge.py of AI Retopo Toolkit",current,"Python (*.py)");},
+        [update](const QString& v){update([&](Blender::WorkerConfig& c){c.bootstrapScript=v;});}));
+    blenderForm->addRow("Approved scripts manifest",pathRow(config.scriptsManifest,"Optional JSON manifest of locally approved scripts",
+        [this](const QString& current){return QFileDialog::getOpenFileName(this,"Choose the approved scripts manifest",current,"JSON (*.json)");},
+        [update](const QString& v){update([&](Blender::WorkerConfig& c){c.scriptsManifest=v;});}));
+    blenderForm->addRow(makeMutedLabel("Blender starts interactively with your normal user profile; AI Retopo Toolkit and Quad Remesher must be enabled there. "
+                                       "The bridge script is scripts/agent/start_bridge.py in the AI Retopo Toolkit repository.",blender));
+    bodyLayout->addWidget(blender);
 
     auto* integration=new QGroupBox("Prompt Modifier 2",body);
     auto* integrationLayout=new QVBoxLayout(integration);

@@ -2,6 +2,7 @@
 #include "core/McpAdapter.h"
 #include "core/PlannedTools.h"
 #include "core/ToolDispatcher.h"
+#include "modules/BlenderProcessing/BlenderTools.h"
 #include "modules/PackageBuilder/ArchiveValidator.h"
 #include "modules/PackageBuilder/ExclusionRules.h"
 #include "modules/PackageBuilder/PackageBuilderTools.h"
@@ -10,6 +11,7 @@
 #include <QCryptographicHash>
 #include <QDirIterator>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -318,7 +320,7 @@ private slots:
         QVERIFY(!dispatcher->invokeSync("package.build_archives",{{"project_root",root}},Caller::Agent).ok);
         QVERIFY(!QFileInfo::exists(root+"/Output/Desert_Stones_FBX.zip"));
         // Planned tools are listed but never executable.
-        const auto planned=dispatcher->invokeSync("blender.run_retopology",{},Caller::Ui);
+        const auto planned=dispatcher->invokeSync("unreal.import_assets",{},Caller::Ui);
         QVERIFY(!planned.ok);
         QVERIFY(planned.error.contains("not available"));
         policy.revokeAll();
@@ -327,8 +329,7 @@ private slots:
     void registryAndMcp() {
         for(const auto* id:{"package.scan_project","package.build_archives","package.validate_archives"})
             QVERIFY(registry.descriptor(id)->available);
-        for(const auto* id:{"blender.import_mesh","blender.run_retopology","blender.generate_lods","blender.bake_textures",
-                            "unreal.import_assets","unreal.setup_materials","unreal.configure_nanite"})
+        for(const auto* id:{"unreal.import_assets","unreal.setup_materials","unreal.configure_nanite"})
             QVERIFY2(registry.contains(id) && !registry.descriptor(id)->available,id);
         RegistryMcpAdapter mcp(*dispatcher);
         const auto tools=mcp.listTools().value("tools").toArray();
@@ -360,6 +361,172 @@ private slots:
         const auto result=finished.first().first().value<ToolResult>();
         QVERIFY(result.ok);
         QCOMPARE(result.data.value("packages").toArray().size(),6);
+    }
+
+    // --- Blender Processing (AI Retopo Toolkit bridge), synthetic files only ---------
+    void blenderNames() {
+        using namespace MeshFlow::Blender;
+        QCOMPARE(defaultAssetName("D:/Work/Packs/!Test3"),QStringLiteral("Test3"));
+        QCOMPARE(defaultAssetName("D:/Work/Packs/! desert rocks-2 !"),QStringLiteral("Desert_Rocks_2"));
+        QCOMPARE(normalizeAssetName("  old   barrels.v2 "),QStringLiteral("Old_Barrels_V2"));
+        QCOMPARE(normalizeAssetName("!!!"),QString());
+        QCOMPARE(QDir::fromNativeSeparators(workingBlendPath("D:/Work/!Test3","Test3")),QStringLiteral("D:/Work/!Test3/Test3.blend"));
+        const auto id=newJobId();
+        QVERIFY(isValidJobId(id));
+        QVERIFY(!isValidJobId(id.toUpper()) || id==id.toUpper());
+        QVERIFY(!isValidJobId("../../etc"));
+    }
+
+    void blenderSourceCheck() {
+        using namespace MeshFlow::Blender;
+        QTemporaryDir temp;
+        const QString pack=temp.path()+"/!Pack";
+        writeFile(pack+"/01_Frame/mesh (1).glb","glTF");
+        writeFile(pack+"/01_Frame/preview.png","png");
+        writeFile(pack+"/02_Frame/rock.FBX","fbx");
+        auto ok=checkSource(pack,defaultAssetName(pack),"AUTO");
+        QVERIFY2(ok.errors.isEmpty(),qPrintable(ok.errors.join('\n')));
+        QCOMPARE(ok.meshes.size(),2);
+        QCOMPARE(QFileInfo(ok.blendPath).fileName(),QStringLiteral("Pack.blend"));
+        QCOMPARE(checkSource(pack,"Pack","GLB").meshes.size(),1);
+        QVERIFY(!checkSource(pack,"Pack","OBJ").errors.isEmpty());          // no OBJ meshes
+        QVERIFY(!checkSource(temp.path()+"/missing","X","AUTO").errors.isEmpty());
+        QVERIFY(!checkSource("relative/folder","X","AUTO").errors.isEmpty());
+        QVERIFY(!checkSource(pack,"!!","AUTO").errors.isEmpty());            // unusable name
+        writeFile(pack+"/Pack_import_manifest.json","{}");                    // a run already happened here
+        QVERIFY(checkSource(pack,"Pack","AUTO").errors.join(' ').contains("already exists"));
+    }
+
+    void blenderSessionProtocol() {
+        using namespace MeshFlow::Blender;
+        QTemporaryDir temp;
+        const Session session(temp.path());
+        const auto id=newJobId();
+        QVERIFY(!session.submit(id,"status.get",{}).isEmpty());              // no session.json yet
+        writeFile(temp.path()+"/session.json",QJsonDocument(QJsonObject{{"protocol",1},{"pid",42},{"updated_at",nowUnix()-5},{"blend",""}}).toJson());
+        QDir(temp.path()).mkpath("inbox");
+        QVERIFY(session.info().has_value());
+        QVERIFY(qAbs(session.heartbeatAge(nowUnix())-5)<1.5);
+        QCOMPARE(session.submit(id,"pipeline.start",{{"source_dir","D:/x"}}),QString());
+        QVERIFY(!QFileInfo::exists(temp.path()+"/inbox/"+id+".tmp"));
+        QFile request(temp.path()+"/inbox/"+id+".json");
+        QVERIFY(request.open(QIODevice::ReadOnly));
+        const auto json=QJsonDocument::fromJson(request.readAll()).object();
+        QCOMPARE(json.value("protocol").toInt(),1);
+        QCOMPARE(json.value("action").toString(),QStringLiteral("pipeline.start"));
+        QCOMPARE(json.value("arguments").toObject().value("source_dir").toString(),QStringLiteral("D:/x"));
+        QCOMPARE(session.status(id).value("state").toString(),QStringLiteral("pending"));
+        writeFile(temp.path()+"/jobs/"+id+"/status.json",QJsonDocument(QJsonObject{{"id",id},{"state","running"}}).toJson());
+        QCOMPARE(session.status(id).value("state").toString(),QStringLiteral("running"));
+        QCOMPARE(session.status("bad").value("state").toString(),QStringLiteral("failed"));
+    }
+
+    void blenderObserve() {
+        using namespace MeshFlow::Blender;
+        const double now=nowUnix();
+        const QJsonObject fresh{{"updated_at",now-1}},old{{"updated_at",now-120}};
+        QVERIFY(observe({},false,{{"state","pending"}},true,now).state==JobState::Launching);
+        QVERIFY(observe(fresh,true,{{"state","pending"}},true,now).state==JobState::Pending);
+        QVERIFY(observe(fresh,true,{{"state","running"}},true,now).state==JobState::Running);
+        QVERIFY(observe(fresh,true,{{"state","paused"}},true,now).state==JobState::Paused);
+        const auto stalled=observe(old,true,{{"state","running"}},true,now);
+        QVERIFY(stalled.state==JobState::Running);
+        QVERIFY(stalled.stalled);
+        // A worker that exits mid-job is never reported as completed.
+        QVERIFY(observe(fresh,true,{{"state","running"}},false,now).state==JobState::Interrupted);
+        QVERIFY(observe({},false,{{"state","pending"}},false,now).state==JobState::Interrupted);
+        QVERIFY(observe(fresh,true,{{"state","completed"}},false,now).state==JobState::Completed);
+        const auto failed=observe(fresh,true,{{"state","failed"},{"error","No supported source meshes found"}},true,now);
+        QVERIFY(failed.state==JobState::Failed);
+        QCOMPARE(failed.message,QStringLiteral("No supported source meshes found"));
+        QVERIFY(observe(fresh,true,{{"state","dispatched"}},true,now).state==JobState::Dispatched);
+    }
+
+    void blenderJobStoreAndEvents() {
+        using namespace MeshFlow::Blender;
+        QTemporaryDir temp;
+        JobStore store(temp.path()+"/store");
+        const QString sessionDir=temp.path()+"/session";
+        writeFile(sessionDir+"/session.json",QJsonDocument(QJsonObject{{"pid",QCoreApplication::applicationPid()},{"updated_at",nowUnix()}}).toJson());
+        JobRecord record;
+        record.jobId=newJobId();
+        record.sessionDir=sessionDir;
+        record.pid=QCoreApplication::applicationPid();             // a live process
+        record.sourceDir="D:/Packs/!Test2";
+        record.assetName="Test2";
+        record.blendPath="D:/Packs/!Test2/Test2.blend";
+        record.startedAt=nowUnix();
+        record.state=JobState::Pending;
+        QVERIFY(store.save(record,true));
+        QCOMPARE(store.active()->jobId,record.jobId);
+
+        const QString status=sessionDir+"/jobs/"+record.jobId+"/status.json";
+        writeFile(status,QJsonDocument(QJsonObject{{"id",record.jobId},{"state","running"},
+            {"progress",QJsonObject{{"phase",1},{"batch_total_count",2},{"batch_imported_count",1}}}}).toJson());
+        record=refreshJob(store,record);
+        QVERIFY(record.state==JobState::Running);
+        QVERIFY(store.events().isEmpty());
+
+        const QJsonObject phase1{{"ok",true},{"summary",QJsonObject{{"total_files",2},{"successful_files",2}}}};
+        const QJsonObject phase2{{"ok",true},{"summary",QJsonObject{{"total_files",2},{"successful_files",2}}}};
+        writeFile(status,QJsonDocument(QJsonObject{{"id",record.jobId},{"state","completed"},{"blend",record.blendPath},
+            {"phase1",phase1},{"phase2",phase2},{"phase1_report","D:/r/p1"},{"phase2_report","D:/r/p2"},
+            {"assets",QJsonArray{QJsonObject{{"collection","Test2_01_01_Collection"}},QJsonObject{{"collection","Test2_01_02_Collection"}}}}}).toJson());
+        record=refreshJob(store,record);
+        QVERIFY(record.state==JobState::Completed);
+        record=refreshJob(store,record);                             // terminal: nothing new
+        auto events=store.events();
+        QCOMPARE(events.size(),1);
+        QCOMPARE(events[0].value("event").toString(),QStringLiteral("pipeline.completed"));
+        const auto payload=events[0].value("payload").toObject();
+        QCOMPARE(payload.value("phase1_successful").toInt(),2);
+        QCOMPARE(payload.value("phase2_successful").toInt(),2);
+        QCOMPARE(payload.value("assets").toInt(),2);
+        QCOMPARE(payload.value("verification").toString(),QStringLiteral("pending"));
+        // Delivery is deduplicated by job id, also across a "restart" (a new store object).
+        JobStore reopened(temp.path()+"/store");
+        QVERIFY(!reopened.emitEvent("pipeline.completed",*reopened.job(record.jobId),{}));
+        QCOMPARE(reopened.events().size(),1);
+        QVERIFY(reopened.job(record.jobId)->state==JobState::Completed);
+
+        // A worker that is gone while the job runs: interrupted, with its own event.
+        JobRecord lost=record;
+        lost.jobId=newJobId();
+        lost.pid=0;
+        lost.state=JobState::Running;
+        lost.lastStatus={};
+        writeFile(sessionDir+"/jobs/"+lost.jobId+"/status.json",QJsonDocument(QJsonObject{{"id",lost.jobId},{"state","running"}}).toJson());
+        QFile::remove(sessionDir+"/session.json");
+        lost=refreshJob(store,lost);
+        QVERIFY(lost.state==JobState::Interrupted);
+        QVERIFY(store.hasEvent("pipeline.interrupted",lost.jobId));
+        QVERIFY(!store.hasEvent("pipeline.completed",lost.jobId));
+    }
+
+    void blenderTools() {
+        QTemporaryDir temp;
+        ToolRegistry blenderRegistry;
+        Blender::registerTools(blenderRegistry,temp.path()+"/store");
+        PathPolicy blenderPolicy;
+        ToolDispatcher blenderDispatcher(blenderRegistry,blenderPolicy);
+        for(const auto* id:{"blender.pipeline_start","blender.pipeline_status","blender.job_status","blender.assets_list","blender.assets_rerender",
+                            "blender.assets_relod","blender.assets_rebake","blender.assets_rename","blender.operators_list","blender.operators_describe",
+                            "blender.operator_run","blender.settings_describe","blender.settings_set","blender.scripts_list","blender.script_run"})
+            QVERIFY2(blenderRegistry.contains(id) && blenderRegistry.descriptor(id)->available,id);
+        QVERIFY(blenderRegistry.descriptor("blender.pipeline_start")->requiresConfirmation);
+        QVERIFY(!blenderRegistry.descriptor("blender.assets_list")->requiresConfirmation);
+        // A bad source path is refused before any Blender is started.
+        const auto bad=blenderDispatcher.invokeSync("blender.pipeline_start",{{"source_dir",temp.path()+"/no_such_pack"}},Caller::Ui);
+        QVERIFY(!bad.ok);
+        QVERIFY(!QFileInfo::exists(temp.path()+"/store/jobs.json"));
+        // Agents need the user's confirmation for the pipeline.
+        blenderPolicy.allow(temp.path());
+        QVERIFY(!blenderDispatcher.invokeSync("blender.pipeline_start",{{"source_dir",temp.path()}},Caller::Agent).ok);
+        // Without a worker the asset tools explain what is missing instead of hanging.
+        const auto noWorker=blenderDispatcher.invokeSync("blender.assets_list",{},Caller::Ui);
+        QVERIFY(!noWorker.ok);
+        QVERIFY(noWorker.error.contains("No Blender worker"));
+        QVERIFY(!blenderDispatcher.invokeSync("blender.pipeline_status",{},Caller::Ui).ok);
     }
 };
 

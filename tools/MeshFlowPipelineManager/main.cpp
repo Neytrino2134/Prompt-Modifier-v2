@@ -2,6 +2,7 @@
 #include "core/PlannedTools.h"
 #include "core/ToolDispatcher.h"
 #include "meshflow/MeshFlowIpc.h"
+#include "modules/BlenderProcessing/BlenderTools.h"
 #include "modules/PackageBuilder/PackageBuilderTools.h"
 #include "ui/MainWindow.h"
 #include "ui/MeshFlowTheme.h"
@@ -25,6 +26,7 @@ int main(int argc,char** argv) {
     // Tool layer shared by the UI and any future agent adapter.
     MeshFlow::ToolRegistry registry;
     MeshFlow::Package::registerTools(registry);
+    MeshFlow::Blender::registerTools(registry);
     MeshFlow::registerPlannedTools(registry);
     MeshFlow::PathPolicy policy;
     MeshFlow::ToolDispatcher dispatcher(registry,policy);

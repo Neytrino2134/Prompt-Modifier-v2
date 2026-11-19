@@ -1,5 +1,6 @@
 #include "MainWindow.h"
 #include "AiAssistantPanel.h"
+#include "BlenderProcessingPage.h"
 #include "DashboardPage.h"
 #include "MeshFlowTheme.h"
 #include "NavigationPanel.h"
@@ -105,8 +106,11 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     m_packageBuilder=new PackageBuilderPage(dispatcher,m_stack);
     connect(m_packageBuilder,&PackageBuilderPage::grantedFoldersChanged,m_ai,&AiAssistantPanel::refreshGrantedFolders);
     m_pages.insert("package_builder",m_packageBuilder);
+    m_blender=new BlenderProcessingPage(dispatcher,m_stack);
+    m_pages.insert("blender",m_blender);
     auto* settings=new SettingsPage(m_stack);
     connect(settings,&SettingsPage::resetLayoutRequested,this,&MainWindow::resetLayout);
+    connect(m_blender,&BlenderProcessingPage::settingsRequested,this,[this]{showPage("settings");});
     m_pages.insert("settings",settings);
     for(const auto& module:Pipeline::modules()) {
         if(m_pages.contains(module.id))continue;
@@ -438,6 +442,10 @@ void MainWindow::resetLayout() {
 void MainWindow::closeEvent(QCloseEvent* event) {
     if(m_packageBuilder->isBusy()) {
         const auto answer=QMessageBox::question(this,"MeshFlow","A build is running. Cancel it and close? Finished archives are kept; the unfinished one is removed.");
+        if(answer!=QMessageBox::Yes) {event->ignore();return;}
+    }
+    if(m_blender->isStarting()) {
+        const auto answer=QMessageBox::question(this,"MeshFlow","Blender is still starting for the pipeline. Closing MeshFlow now stops that start and closes the new Blender. Close anyway?");
         if(answer!=QMessageBox::Yes) {event->ignore();return;}
     }
     saveLayout();

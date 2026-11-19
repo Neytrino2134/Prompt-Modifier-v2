@@ -12,5 +12,6 @@ public:
 signals:
     void resetLayoutRequested();
     void largeArchiveLimitChanged();
+    void blenderSettingsChanged();
 };
 }

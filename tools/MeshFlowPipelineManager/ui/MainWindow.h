@@ -13,6 +13,7 @@ namespace MeshFlow {class ToolDispatcher;}
 
 namespace MeshFlow::Ui {
 class AiAssistantPanel;
+class BlenderProcessingPage;
 class NavigationPanel;
 class PackageBuilderPage;
 
@@ -56,6 +57,7 @@ private:
     bool m_fullscreenWasMaximized = false;
     int m_sizePreset = 0;
     PackageBuilderPage* m_packageBuilder=nullptr;
+    BlenderProcessingPage* m_blender=nullptr;
     QListWidget* m_channelLog=nullptr;
     QHash<QString,QWidget*> m_pages;
     QString m_current;
