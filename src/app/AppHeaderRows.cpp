@@ -163,6 +163,10 @@ void AppHeader::createRow1Titlebar() {
     auto* clipboardBtn=new QPushButton(m_row1Widget);clipboardBtn->setObjectName("clipboardHubButton");
     Design::iconButton(clipboardBtn,IconType::Copy);clipboardBtn->setToolTip("Clipboard HUB");ShortcutRegistry::instance().bindWidget(clipboardBtn,"global.clipboard");
     connect(clipboardBtn,&QPushButton::clicked,this,&AppHeader::clipboardHubRequested);layout->addWidget(clipboardBtn);
+    auto* meshFlowBtn=new QPushButton(m_row1Widget);meshFlowBtn->setObjectName("meshFlowButton");
+    Design::iconButton(meshFlowBtn,IconType::Cube3D);meshFlowBtn->setToolTip("Открыть MeshFlow Pipeline Manager");
+    meshFlowBtn->setAccessibleName(meshFlowBtn->toolTip());
+    connect(meshFlowBtn,&QPushButton::clicked,this,&AppHeader::meshFlowRequested);layout->addWidget(meshFlowBtn);
 
 
 

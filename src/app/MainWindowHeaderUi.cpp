@@ -20,6 +20,7 @@
 #include "WelcomeScreenDialog.h"
 #include "ImageViewerModal.h"
 #include "HelpModal.h"
+#include "MeshFlowLauncher.h"
 #include "../commands/EntityCommands.h"
 #include "../services/GraphExecutionEngine.h"
 #include "../services/ImageRecipeRestore.h"
@@ -147,6 +148,7 @@ void MainWindow::setupHeaderActions() {
     connect(m_appHeader, &UI::AppHeader::imageEditorRequested, this, openEditor);
     connect(m_appHeader, &UI::AppHeader::clipboardHubRequested, this, &MainWindow::showClipboardHub);
     connect(m_appHeader, &UI::AppHeader::screenCaptureRequested, this, &MainWindow::startRegionScreenshot);
+    connect(m_appHeader, &UI::AppHeader::meshFlowRequested, this, [this] { MeshFlowLauncher::launch(this); });
 
     // Connect AppHeader actions
     connect(m_appHeader, &UI::AppHeader::helpRequested, this, &MainWindow::onShowHelp);

@@ -65,6 +65,7 @@ signals:
     void imageEditorRequested();
     void screenCaptureRequested();
     void clipboardHubRequested();
+    void meshFlowRequested();
     void batchModeToggled(bool isBatch);
     void statusLineToggleRequested(bool isVisible);
     void mainMenuToggleRequested(bool isVisible);

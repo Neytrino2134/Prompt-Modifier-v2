@@ -15,6 +15,9 @@
 #include "ImageViewerModal.h"
 #include "HelpModal.h"
 #include "MeshFlowLauncher.h"
+#include "AppHeader.h"
+#include <QFileInfo>
+#include <QProcess>
 #include "../commands/EntityCommands.h"
 #include "../services/GraphExecutionEngine.h"
 #include "../services/ImageRecipeRestore.h"
@@ -259,6 +262,19 @@ void MainWindow::createMenus() {
     QMenu *toolsMenu = mb->addMenu("&Tools");
     toolsMenu->addAction("MeshFlow Pipeline Manager", this, [this]() { MeshFlowLauncher::launch(this); });
     toolsMenu->addSeparator();
+    // The same actions as the header buttons and global shortcuts.
+    toolsMenu->addAction("Clipboard HUB", this, [this]() { showClipboardHub(); });
+    toolsMenu->addAction("Screenshot Area", this, [this]() { startRegionScreenshot(); });
+    toolsMenu->addAction("Screenshot Full Screen", this, [this]() { startFullScreenshot(); });
+    toolsMenu->addAction("Image Editor", this, [this]() { emit m_appHeader->imageEditorRequested(); });
+    toolsMenu->addAction("Standalone Image Viewer", this, [this]() {
+        const QFileInfo exe(QDir(QCoreApplication::applicationDirPath()).filePath("PromptModifierImageViewer.exe"));
+        if (!exe.isFile() || !QProcess::startDetached(exe.absoluteFilePath(), {}, exe.absolutePath()))
+            QMessageBox::warning(this, "Image Viewer",
+                                 QString("PromptModifierImageViewer.exe was not found or could not start:\n%1")
+                                     .arg(QDir::toNativeSeparators(exe.absoluteFilePath())));
+    });
+    toolsMenu->addSeparator();
     toolsMenu->addAction("MeshFlow Executable Path...", this, [this]() { MeshFlowLauncher::chooseExecutable(this); });
     QAction *reuseMeshFlow = toolsMenu->addAction("Reuse Running MeshFlow Window");
     reuseMeshFlow->setCheckable(true);
@@ -307,6 +323,8 @@ void MainWindow::createMenus() {
         {"About PromptModifier2", IconType::SparkleLogo},
         {"MeshFlow Pipeline Manager", IconType::Cube3D}, {"MeshFlow Executable Path...", IconType::Folder},
         {"Reuse Running MeshFlow Window", IconType::Stack},
+        {"Clipboard HUB", IconType::Copy}, {"Screenshot Area", IconType::Camera},
+        {"Screenshot Full Screen", IconType::FullscreenBox}, {"Standalone Image Viewer", IconType::Eye},
         {"General", IconType::Lines}, {"Input", IconType::Image}, {"Processing", IconType::Stack}, {"Character", IconType::User},
         {"Output", IconType::Image}, {"AI Tools", IconType::SparkleLogo}, {"3D Models", IconType::Cube3D},
         {"Scripts", IconType::Document}, {"Video", IconType::VideoPlay}, {"Games", IconType::Gamepad},
