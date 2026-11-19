@@ -1,0 +1,30 @@
+#include "SingleInstance.h"
+#include "meshflow/MeshFlowIpc.h"
+#include <QLocalServer>
+#include <QLocalSocket>
+
+namespace MeshFlow::Ui {
+SingleInstance::SingleInstance(QObject* parent):QObject(parent),m_server(new QLocalServer(this)) {
+    m_server->setSocketOptions(QLocalServer::UserAccessOption);
+    connect(m_server,&QLocalServer::newConnection,this,[this]{
+        while(auto* socket=m_server->nextPendingConnection()) {
+            connect(socket,&QLocalSocket::disconnected,socket,&QObject::deleteLater);
+            connect(socket,&QLocalSocket::readyRead,this,[this,socket]{
+                while(socket->canReadLine()) {
+                    const auto message=MeshFlowIpc::decode(socket->readLine(64*1024));
+                    if(message.isEmpty())continue;
+                    if(message.value("type").toString()==MeshFlowIpc::TypeActivate)emit activateRequested();
+                    else emit messageReceived(message);
+                }
+            });
+        }
+    });
+}
+bool SingleInstance::listen() {
+    if(m_server->listen(MeshFlowIpc::serverName()))return true;
+    // A stale server name left by a crashed instance: nobody answers, so take it over.
+    if(MeshFlowIpc::isRunning())return false;
+    QLocalServer::removeServer(MeshFlowIpc::serverName());
+    return m_server->listen(MeshFlowIpc::serverName());
+}
+}

@@ -118,6 +118,13 @@ include(cmake/ImageViewerApp.cmake)
 include(cmake/ClipboardHubLauncher.cmake)
 include(cmake/ScreenshotApp.cmake)
 
+# MeshFlow Pipeline Manager: standalone pipeline shell launched from Tools menu.
+option(PM_BUILD_MESHFLOW "Build MeshFlow Pipeline Manager next to PromptModifier2" ON)
+if(PM_BUILD_MESHFLOW)
+    add_subdirectory(tools/MeshFlowPipelineManager)
+    add_dependencies(${PROJECT_NAME} MeshFlowPipelineManager)
+endif()
+
 if(MSVC)
  target_compile_options(ShortcutSystem PRIVATE /utf-8)
  target_compile_definitions(ShortcutSystem PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)

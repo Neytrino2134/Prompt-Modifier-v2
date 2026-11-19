@@ -1,0 +1,82 @@
+#include "ToolDispatcher.h"
+#include <QElapsedTimer>
+#include <QMetaObject>
+#include <QMutex>
+#include <QPointer>
+#include <QTimer>
+
+namespace MeshFlow {
+ToolDispatcher::ToolDispatcher(const ToolRegistry& registry,PathPolicy& policy,QObject* parent)
+    :QObject(parent),m_registry(registry),m_policy(policy) {
+    qRegisterMetaType<MeshFlow::ToolProgress>();
+    qRegisterMetaType<MeshFlow::ToolResult>();
+    qRegisterMetaType<MeshFlow::LogLevel>();
+    m_pool.setMaxThreadCount(2);
+}
+ToolDispatcher::~ToolDispatcher() {
+    cancelAll();
+    m_pool.waitForDone();
+}
+QString ToolDispatcher::checkCall(const QString& toolId,const QJsonObject& arguments,Caller caller) const {
+    const auto descriptor=m_registry.descriptor(toolId);
+    if(!descriptor)return QStringLiteral("Unknown tool: %1").arg(toolId);
+    if(!descriptor->available)return QStringLiteral("%1 is not available: %2").arg(toolId,descriptor->unavailableReason);
+    if(caller==Caller::Agent) {
+        if(descriptor->requiresConfirmation)
+            return QStringLiteral("%1 changes files and needs the user's confirmation in MeshFlow; agents cannot run it directly yet.").arg(toolId);
+        if(const auto violation=m_policy.violation(*descriptor,arguments);!violation.isEmpty())return violation;
+    }
+    return {};
+}
+ToolResult ToolDispatcher::invokeSync(const QString& toolId,const QJsonObject& arguments,Caller caller,ToolContext* context) const {
+    if(const auto refusal=checkCall(toolId,arguments,caller);!refusal.isEmpty())return ToolResult::failure(refusal);
+    ToolContext fallback;
+    auto handler=m_registry.handler(toolId);
+    try {
+        return handler(arguments,context?*context:fallback);
+    } catch(const std::exception& e) {
+        return ToolResult::failure(QStringLiteral("%1 failed: %2").arg(toolId,QString::fromLocal8Bit(e.what())));
+    }
+}
+ToolCall* ToolDispatcher::invokeAsync(const QString& toolId,const QJsonObject& arguments,Caller caller) {
+    auto* call=new ToolCall(toolId,caller);
+    m_active.insert(call);
+    connect(call,&ToolCall::finished,this,[this,call,toolId](const ToolResult& result){
+        m_active.remove(call);
+        emit callFinished(toolId,result);
+    });
+    emit callStarted(call);
+    const auto refusal=checkCall(toolId,arguments,caller);
+    if(!refusal.isEmpty()) {
+        QTimer::singleShot(0,call,[call,refusal]{emit call->finished(ToolResult::failure(refusal));call->deleteLater();});
+        return call;
+    }
+    auto handler=m_registry.handler(toolId);
+    auto cancel=call->m_cancel;
+    m_pool.start([call,handler,arguments,cancel,toolId]{
+        // Progress is coalesced to ~30 updates a second; the last one is always delivered.
+        auto lastProgress=std::make_shared<QElapsedTimer>();
+        ToolContext context;
+        context.cancelFlag=cancel.get();
+        context.onProgress=[call,lastProgress](const ToolProgress& p){
+            const bool final=p.overall>=1.0 || (p.filesTotal>0 && p.filesDone>=p.filesTotal);
+            if(lastProgress->isValid() && lastProgress->elapsed()<33 && !final)return;
+            lastProgress->start();
+            QMetaObject::invokeMethod(call,[call,p]{emit call->progress(p);},Qt::QueuedConnection);
+        };
+        context.onLog=[call](LogLevel level,const QString& message){
+            QMetaObject::invokeMethod(call,[call,level,message]{emit call->logMessage(level,message);},Qt::QueuedConnection);
+        };
+        ToolResult result;
+        try {
+            result=handler(arguments,context);
+        } catch(const std::exception& e) {
+            result=ToolResult::failure(QStringLiteral("%1 failed: %2").arg(toolId,QString::fromLocal8Bit(e.what())));
+        }
+        QMetaObject::invokeMethod(call,[call,result]{emit call->finished(result);call->deleteLater();},Qt::QueuedConnection);
+    });
+    return call;
+}
+void ToolDispatcher::cancelAll() {for(auto* call:std::as_const(m_active))call->cancel();}
+bool ToolDispatcher::waitForIdle(int msecs) {return m_pool.waitForDone(msecs);}
+}

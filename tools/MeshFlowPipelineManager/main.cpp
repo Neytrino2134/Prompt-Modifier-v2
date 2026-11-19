@@ -1,0 +1,37 @@
+// MeshFlow Pipeline Manager v0.1 — standalone pipeline shell of the Prompt Modifier 2 ecosystem.
+#include "core/PlannedTools.h"
+#include "core/ToolDispatcher.h"
+#include "meshflow/MeshFlowIpc.h"
+#include "modules/PackageBuilder/PackageBuilderTools.h"
+#include "ui/MainWindow.h"
+#include "ui/MeshFlowTheme.h"
+#include "ui/SettingsPage.h"
+#include "ui/SingleInstance.h"
+#include <QApplication>
+
+int main(int argc,char** argv) {
+    QApplication app(argc,argv);
+    QApplication::setOrganizationName("MeshFlow");
+    QApplication::setApplicationName("MeshFlowPipelineManager");
+    QApplication::setApplicationVersion("0.1.0");
+
+    MeshFlow::Ui::SingleInstance channel;
+    bool listening=channel.listen();
+    if(!listening && MeshFlow::Ui::SettingsPage::singleInstance() && MeshFlowIpc::sendToRunning(MeshFlowIpc::TypeActivate))
+        return 0; // the running window comes to front
+
+    MeshFlow::Ui::Theme::apply(app);
+
+    // Tool layer shared by the UI and any future agent adapter.
+    MeshFlow::ToolRegistry registry;
+    MeshFlow::Package::registerTools(registry);
+    MeshFlow::registerPlannedTools(registry);
+    MeshFlow::PathPolicy policy;
+    MeshFlow::ToolDispatcher dispatcher(registry,policy);
+
+    MeshFlow::Ui::MainWindow window(dispatcher,listening);
+    QObject::connect(&channel,&MeshFlow::Ui::SingleInstance::activateRequested,&window,&MeshFlow::Ui::MainWindow::bringToFront);
+    QObject::connect(&channel,&MeshFlow::Ui::SingleInstance::messageReceived,&window,&MeshFlow::Ui::MainWindow::onChannelMessage);
+    window.show();
+    return app.exec();
+}
