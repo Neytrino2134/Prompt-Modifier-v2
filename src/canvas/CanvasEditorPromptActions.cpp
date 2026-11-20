@@ -143,6 +143,11 @@ void CanvasWidget::syncEditorImages(const std::shared_ptr<Canvas::NodeEntity> &n
         }
     }
     const int previous=QString::fromStdString(node->getProperty("editor_projected_count","-1")).toInt();
+    // Until the user edits the range by hand, it always covers every selected input (1 .. count).
+    if(node->isSequenceMode() && !node->isGenerating() && count>0 && node->getProperty("editor_range_manual","0")!="1") {
+        if(node->getEditorRangeStart()!=1)node->setEditorRangeStart(1);
+        if(node->getEditorRangeEnd()!=count)node->setEditorRangeEnd(count);
+    } else
     if(node->isSequenceMode() && count>0 && count!=previous &&
        ((previous<0&&node->getEditorRangeEnd()==12)||node->getEditorRangeEnd()==previous||node->getEditorRangeEnd()>count))node->setEditorRangeEnd(count);
     node->setProperty("editor_projected_count",std::to_string(count));

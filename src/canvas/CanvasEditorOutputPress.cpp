@@ -176,6 +176,7 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
                 for(bool increment:{false,true})if(layout.rangeArrow(end,increment).contains(local)) {
                     const int value=std::clamp(current+(increment?1:-1),1,maximum);
                     if(end)hitNode->setEditorRangeEnd(value);else hitNode->setEditorRangeStart(value);
+                    hitNode->setProperty("editor_range_manual","1"); // the range stops following the input count
                     invalidate();return true;
                 }
                 if(layout.rangeField(end).contains(local)) {
@@ -202,6 +203,7 @@ bool CanvasWidget::handleEditorOutputPress(const std::shared_ptr<Canvas::NodeEnt
                         if(m_scene.getEntity(hitNode->getId())==hitNode && edit->hasAcceptableInput()) {
                             const int value=std::clamp(edit->text().toInt(),1,maximum);
                             if(end)hitNode->setEditorRangeEnd(value);else hitNode->setEditorRangeStart(value);
+                            hitNode->setProperty("editor_range_manual","1");
                             hitNode->markDirty();m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());update();
                         }
                         setProperty("shortcutTextEditing",false);edit->hide();edit->deleteLater();update();

@@ -34,6 +34,11 @@
 #include <QMimeData>
 #include <QWheelEvent>
 #include <QScreen>
+#include <QStyledItemDelegate>
+#include <QTimer>
+#include <QTime>
+#include <QPainter>
+#include <cmath>
 namespace UI {
 namespace {
 constexpr int headerButtonSize=32;
@@ -63,6 +68,51 @@ QString summary(const QJsonArray& records){
 void jsonDialog(QWidget* owner,const QString& title,const QByteArray& bytes){auto* dialog=new QDialog(owner);dialog->setAttribute(Qt::WA_DeleteOnClose);dialog->setWindowTitle(title);dialog->resize(800,620);auto* root=new QVBoxLayout(dialog);auto* text=new QTextEdit(dialog);text->setReadOnly(true);text->setPlainText(QString::fromUtf8(bytes));root->addWidget(text);installDialogChrome(dialog,root);Design::applyDialog(dialog);dialog->show();}
 QStringList paths(const Services::GenerationTask& task){auto result=task.outputs;if(result.isEmpty()&&!task.output.isEmpty())result<<task.output;return result;}
 void originals(QWidget* owner,const QStringList& files){while(owner->parentWidget())owner=owner->parentWidget();QStringList images;for(const auto& file:files)if(QImageReader::supportedImageFormats().contains(QFileInfo(file).suffix().toLower().toLatin1()))images<<file;if(!images.isEmpty()){auto* viewer=new ImageViewerModal(images,0,owner);viewer->setAttribute(Qt::WA_DeleteOnClose);viewer->show();}else if(!files.isEmpty())QDesktopServices::openUrl(QUrl::fromLocalFile(files.first()));}
+constexpr int BatchCardRole=Qt::UserRole+20; // QStringList: title, state, done, total, failed, created, remote, error
+// Batch job card: status ring with progress and a spinner on the left, text on the right, on a tinted card.
+class BatchCardDelegate final:public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+    QSize sizeHint(const QStyleOptionViewItem& option,const QModelIndex& index) const override {
+        if(!index.data(BatchCardRole).isValid())return QStyledItemDelegate::sizeHint(option,index);
+        return {option.rect.width(),108};
+    }
+    void paint(QPainter* p,const QStyleOptionViewItem& option,const QModelIndex& index) const override {
+        const auto f=index.data(BatchCardRole).toStringList();
+        if(f.size()<8){QStyledItemDelegate::paint(p,option,index);return;}
+        const QString title=f[0],state=f[1],remote=f[6],error=f[7],created=f[5];const int done=f[2].toInt(),total=std::max(1,f[3].toInt()),failed=f[4].toInt();
+        const bool active=!Services::BatchImageService::terminal(state),ok=state=="BATCH_STATE_SUCCEEDED"&&failed==0;
+        const bool bad=!active&&!ok;
+        const QColor accent=ok?QColor("#0d9488"):bad?QColor("#ef4444"):QColor("#22d3ee");
+        p->save();p->setRenderHint(QPainter::Antialiasing);
+        const QRectF card=QRectF(option.rect).adjusted(2,2,-2,-2);
+        const bool selected=option.state&QStyle::State_Selected,hover=option.state&QStyle::State_MouseOver;
+        p->setPen(QPen(selected?QColor("#3b82b6"):QColor("#2b4564"),1));p->setBrush(selected?QColor("#1d3556"):hover?QColor("#1a2f4b"):QColor("#162840"));p->drawRoundedRect(card,10,10);
+        // left status ring: progress arc, rotating arc while the job is active
+        const QPointF centre(card.left()+34,card.center().y());const double radius=19;const QRectF ring(centre.x()-radius,centre.y()-radius,radius*2,radius*2);
+        p->setBrush(Qt::NoBrush);p->setPen(QPen(QColor("#27405c"),4));p->drawEllipse(ring);
+        p->setPen(QPen(accent,4,Qt::SolidLine,Qt::RoundCap));
+        if(done>0||!active)p->drawArc(ring,90*16,-int(360*16.0*(ok?1.0:double(done)/total)));
+        if(active){
+            const double angle=std::fmod(QTime::currentTime().msecsSinceStartOfDay()*0.36,360.0); // one turn per second
+            p->setPen(QPen(accent.lighter(130),4,Qt::SolidLine,Qt::RoundCap));p->drawArc(ring,int(-angle*16),-70*16);
+        }
+        p->setPen(QColor("#e2ecfa"));auto font=p->font();font.setPixelSize(11);font.setBold(true);p->setFont(font);
+        p->drawText(ring,Qt::AlignCenter,QString("%1/%2").arg(done).arg(total));
+        // text
+        const qreal x=card.left()+68,w=card.width()-80;
+        font.setPixelSize(13);font.setBold(true);p->setFont(font);p->setPen(QColor("#e2ecfa"));
+        p->drawText(QRectF(x,card.top()+8,w,18),Qt::AlignVCenter|Qt::AlignLeft,p->fontMetrics().elidedText(title,Qt::ElideRight,int(w)));
+        font.setPixelSize(11);font.setBold(true);p->setFont(font);p->setPen(accent.lighter(active?115:100));
+        p->drawText(QRectF(x,card.top()+27,w,16),Qt::AlignVCenter|Qt::AlignLeft,p->fontMetrics().elidedText(state,Qt::ElideRight,int(w)));
+        font.setBold(false);p->setFont(font);p->setPen(QColor("#a9bdd6"));
+        p->drawText(QRectF(x,card.top()+44,w,16),Qt::AlignVCenter|Qt::AlignLeft,QString("%1 / %2 ready  |  %3 failed  |  %4").arg(done).arg(f[3]).arg(failed).arg(created));
+        font.setPixelSize(10);p->setFont(font);p->setPen(QColor("#7d93ad"));
+        p->drawText(QRectF(x,card.top()+62,w,15),Qt::AlignVCenter|Qt::AlignLeft,p->fontMetrics().elidedText(remote,Qt::ElideMiddle,int(w)));
+        if(!error.isEmpty()){p->setPen(QColor("#f08a8a"));p->drawText(QRectF(x,card.top()+78,w,15),Qt::AlignVCenter|Qt::AlignLeft,p->fontMetrics().elidedText(error,Qt::ElideRight,int(w)));}
+        p->restore();
+    }
+};
 QListWidget* list(QWidget* parent){auto* w=new HistoryImageList(parent);w->setWordWrap(true);w->setSpacing(8);w->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);return w;}
 }
 GenerationPanel::GenerationPanel(bool history,QWidget* parent):ToolPanelSurface(parent,10),m_history(history){
@@ -107,7 +157,9 @@ GenerationPanel::GenerationPanel(bool history,QWidget* parent):ToolPanelSurface(
         auto* filters=new QHBoxLayout;m_state=new QComboBox(page);m_state->addItems({"All","Active","Completed","Failed / Cancelled"});filters->addWidget(m_state);m_type=new QComboBox(page);m_type->addItems({"All types","Images","3D Models"});filters->addWidget(m_type);layout->addLayout(filters);
         auto* options=new QHBoxLayout;options->addWidget(new QLabel("Parallel tasks",page));auto* concurrent=new QSpinBox(page);concurrent->setRange(1,8);concurrent->setValue(Services::GenerationQueue::instance().concurrency());options->addWidget(concurrent);auto* clear=new QPushButton("Clear finished",page);options->addWidget(clear);connect(clear,&QPushButton::clicked,this,[]{Services::GenerationQueue::instance().clearFinished();});connect(concurrent,&QSpinBox::valueChanged,this,[](int n){Services::GenerationQueue::instance().setConcurrency(n);});layout->addLayout(options);
         m_queue=list(page);m_queue->setObjectName("queueTaskCards");layout->addWidget(m_queue,1);m_tabs->addTab(page,"Task Queue");auto* batchPage=new QWidget;auto* batchLayout=new QVBoxLayout(batchPage);batchLayout->setContentsMargins(0,0,0,0);batchLayout->addWidget(new QLabel("Batch API: background processing up to 24 hours.\nDevice: This device (native job journal)",batchPage));
-        auto* batchTools=new QHBoxLayout;m_batchOrder=new QComboBox(batchPage);m_batchOrder->addItems({"Newest first","Oldest first"});batchTools->addWidget(m_batchOrder);connect(m_batchOrder,&QComboBox::currentIndexChanged,this,[this]{refresh();});auto* clearBatch=new QPushButton("Clear finished",batchPage);batchTools->addWidget(clearBatch);connect(clearBatch,&QPushButton::clicked,this,[]{const auto jobs=Services::BatchImageService::instance().jobs();for(const auto& job:jobs)Services::BatchImageService::instance().removeFinished(job.id);});batchLayout->addLayout(batchTools);m_batch=list(batchPage);m_batch->setObjectName("batchJobCards");batchLayout->addWidget(m_batch,1);m_tabs->addTab(batchPage,"Batch Jobs");m_models=list(this);m_models->setObjectName("threeDModelCards");m_tabs->addTab(m_models,"3D Models");
+        auto* batchTools=new QHBoxLayout;m_batchOrder=new QComboBox(batchPage);m_batchOrder->addItems({"Newest first","Oldest first"});batchTools->addWidget(m_batchOrder);connect(m_batchOrder,&QComboBox::currentIndexChanged,this,[this]{refresh();});auto* clearBatch=new QPushButton("Clear finished",batchPage);batchTools->addWidget(clearBatch);connect(clearBatch,&QPushButton::clicked,this,[]{const auto jobs=Services::BatchImageService::instance().jobs();for(const auto& job:jobs)Services::BatchImageService::instance().removeFinished(job.id);});batchLayout->addLayout(batchTools);m_batch=list(batchPage);m_batch->setObjectName("batchJobCards");m_batch->setItemDelegate(new BatchCardDelegate(m_batch));m_batch->setWordWrap(false);m_batch->setSpacing(6);
+        m_batch->setStyleSheet("QListWidget#batchJobCards {background:#0a1422;border:1px solid #1b2f48;border-radius:10px;padding:6px;} QListWidget#batchJobCards::item {background:transparent;border:0;}"); // darker panel behind the lighter cards
+        batchLayout->addWidget(m_batch,1);m_tabs->addTab(batchPage,"Batch Jobs");m_models=list(this);m_models->setObjectName("threeDModelCards");m_tabs->addTab(m_models,"3D Models");
         connect(m_state,&QComboBox::currentIndexChanged,this,[this]{refresh();});connect(m_type,&QComboBox::currentIndexChanged,this,[this]{refresh();});connect(m_queue,&QListWidget::itemDoubleClicked,this,[this](QListWidgetItem* i){showTaskDetails(i->data(Qt::UserRole).toString());});
         m_queue->setContextMenuPolicy(Qt::CustomContextMenu);connect(m_queue,&QListWidget::customContextMenuRequested,this,[this](const QPoint& pos){auto* item=m_queue->itemAt(pos);if(!item)return;const auto id=item->data(Qt::UserRole).toString();QMenu menu(this);menu.addAction("Details",[this,id]{showTaskDetails(id);});menu.addAction("Cancel task",[id]{Services::GenerationQueue::instance().cancel(id);});menu.exec(m_queue->viewport()->mapToGlobal(pos));});
         m_batch->setContextMenuPolicy(Qt::CustomContextMenu);connect(m_batch,&QListWidget::customContextMenuRequested,this,[this](const QPoint& pos){auto* item=m_batch->itemAt(pos);if(!item)return;const auto id=item->data(Qt::UserRole).toString();for(const auto& job:Services::BatchImageService::instance().jobs())if(job.id==id){QMenu menu(this);menu.addAction("Check status",[]{Services::BatchImageService::instance().refresh();});menu.addAction("Cancel job",[id]{Services::BatchImageService::instance().cancel(id);});if(Services::BatchImageService::terminal(job.state))menu.addAction("Remove finished job",[id]{Services::BatchImageService::instance().removeFinished(id);});QStringList outputs;QByteArray jsonl;for(const auto& frame:job.items){if(!frame.output.isEmpty())outputs<<frame.output;jsonl+=QJsonDocument(QJsonObject{{"key",frame.key},{"request",frame.request.recipe()},{"output",frame.output},{"error",frame.error}}).toJson(QJsonDocument::Compact)+'\n';}
@@ -250,7 +302,12 @@ void GenerationPanel::refresh(){
     }
     m_queue->verticalScrollBar()->setValue(queueScroll);
     m_summary->setText(QString("%1 Running   %2 Queued   %3 Completed   %4 Failed").arg(running).arg(queued).arg(completed).arg(failed));m_tabs->setTabText(0,QString("Task Queue (%1)").arg(queue.tasks().size()));
-    m_batch->clear();auto jobs=Services::BatchImageService::instance().jobs();std::sort(jobs.begin(),jobs.end(),[this](const auto& a,const auto& b){return m_batchOrder->currentIndex()==0?a.created>b.created:a.created<b.created;});std::reverse(jobs.begin(),jobs.end());for(auto i=jobs.crbegin();i!=jobs.crend();++i){int done=0,errors=0;for(const auto& frame:i->items){if(!frame.output.isEmpty())++done;if(!frame.error.isEmpty())++errors;}auto* item=new QListWidgetItem(QString("%1\n%2  |  %3 / %4 ready  |  %5 failed\n%6\n%7\n%8").arg(i->title,i->state).arg(done).arg(i->items.size()).arg(errors).arg(i->created.toLocalTime().toString("dd.MM HH:mm:ss"),i->remoteName,i->error),m_batch);item->setData(Qt::UserRole,i->id);}m_tabs->setTabText(1,QString("Batch Jobs (%1)").arg(jobs.size()));
+    m_batch->clear();bool batchActive=false;auto jobs=Services::BatchImageService::instance().jobs();std::sort(jobs.begin(),jobs.end(),[this](const auto& a,const auto& b){return m_batchOrder->currentIndex()==0?a.created>b.created:a.created<b.created;});std::reverse(jobs.begin(),jobs.end());for(auto i=jobs.crbegin();i!=jobs.crend();++i){int done=0,errors=0;for(const auto& frame:i->items){if(!frame.output.isEmpty())++done;if(!frame.error.isEmpty())++errors;}auto* item=new QListWidgetItem(QString("%1\n%2  |  %3 / %4 ready  |  %5 failed\n%6\n%7\n%8").arg(i->title,i->state).arg(done).arg(i->items.size()).arg(errors).arg(i->created.toLocalTime().toString("dd.MM HH:mm:ss"),i->remoteName,i->error),m_batch);item->setData(Qt::UserRole,i->id);item->setData(BatchCardRole,QStringList{i->title,i->state,QString::number(done),QString::number(i->items.size()),QString::number(errors),i->created.toLocalTime().toString("dd.MM HH:mm:ss"),i->remoteName,i->error});if(!Services::BatchImageService::terminal(i->state))batchActive=true;}
+    {   // spinner animation runs only while a batch job is still active
+        auto* spin=m_batch->findChild<QTimer*>("batchSpin");if(!spin){spin=new QTimer(m_batch);spin->setObjectName("batchSpin");spin->setInterval(40);connect(spin,&QTimer::timeout,m_batch,[this]{m_batch->viewport()->update();});}
+        if(batchActive&&!spin->isActive())spin->start();else if(!batchActive)spin->stop();
+    }
+    m_tabs->setTabText(1,QString("Batch Jobs (%1)").arg(jobs.size()));
     QDir checkpoints(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/batch3d-jobs");for(const auto& name:checkpoints.entryList({"*.json"},QDir::Files,QDir::Time)){QFile file(checkpoints.filePath(name));if(!file.open(QIODevice::ReadOnly))continue;auto state=QJsonDocument::fromJson(file.readAll()).object()["state"].toObject();int ready=0,total=0;for(const auto& v:state["packs"].toArray()){++total;if(v.toObject()["status"]=="success")++ready;}auto* item=new QListWidgetItem(QString("3D Batch: %1\n%2 / %3 models ready\nDouble click for pack details").arg(QFileInfo(name).baseName()).arg(ready).arg(total),m_models);item->setData(Qt::UserRole+1,file.fileName());}m_tabs->setTabText(2,QString("3D Models (%1)").arg(m_models->count()));
     if(m_queue->count()==0)new QListWidgetItem("No tasks in queue",m_queue);if(m_batch->count()==0)new QListWidgetItem("No batch jobs",m_batch);if(m_models->count()==0)new QListWidgetItem("No 3D tasks or batches",m_models);
 }
