@@ -53,12 +53,13 @@ struct ImageEditorPaintContext {
 
     // tone 0: blue selection (Generate button, tabs); 1: soft emerald selection for option toggles, so they
     // never merge with the Generate button; 2: Generate button while busy (greyed background, white text).
-    static QColor emerald() { return UI::Theme::color(23, 133, 112); }
+    static QColor emerald() { return UI::Theme::color(0x0d, 0x94, 0x88); } // #0d9488
+    static QColor cyan() { return UI::Theme::color(0x08, 0x91, 0xb2); }    // #0891b2
     void button(QRectF rect, QString label, int id, bool checked = false, bool enabled = true, float textInset = 0, int tone = 0) const {
         const bool hover = node.getHoveredEditorControl() == id && enabled;
         p.setPen(Qt::NoPen);
         p.setBrush(tone == 2 ? UI::Theme::color(64, 74, 89)
-                   : checked ? (tone == 1 ? emerald() : UI::Theme::color(0, 126, 174))
+                   : checked ? (tone == 1 ? emerald() : cyan())
                    : hover ? (tone == 1 ? UI::Theme::color(30, 76, 78) : UI::Theme::color(29, 77, 101)) : UI::Theme::color(24, 36, 52));
         p.drawRoundedRect(rect, 7, 7);
         p.setPen(tone == 2 ? QColor(255, 255, 255)
