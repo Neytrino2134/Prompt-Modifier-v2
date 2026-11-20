@@ -76,7 +76,9 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
         } else if (control == 4)
             showQualityMenu(hitNode, below(layout.moreQuality()));
         else if (control == 6) {
-            if (!hitNode->isGenerating())
+            if (hitNode->isSequenceMode() && !hitNode->isGenerating() && Canvas::ImageEditorLayout::selectedInputCount(*hitNode) == 0)
+                emit statusMessageChanged("Select at least one input image to run");
+            else if (!hitNode->isGenerating())
                 generateImageEditorForNode(hitNode);
         } else if (control >= 10 && control < 14) {
             const auto value = Canvas::ImageEditorLayout::quickRatios[control - 10];

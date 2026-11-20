@@ -53,18 +53,23 @@ struct ImageEditorPaintContext {
 
     // tone 0: blue selection (Generate button, tabs); 1: soft emerald selection for option toggles, so they
     // never merge with the Generate button; 2: Generate button while busy (greyed background, white text).
-    static QColor emerald() { return UI::Theme::color(0x0d, 0x94, 0x88); } // #0d9488
-    static QColor cyan() { return UI::Theme::color(0x08, 0x91, 0xb2); }    // #0891b2
+    static QColor emerald() { return UI::Theme::emerald(); } // #0d9488
+    static QColor violet() { return UI::Theme::violet(); }   // #6366f1
+    // Selected / coloured buttons get darker under the cursor.
+    static QColor darken(const QColor& color, bool hover) { return hover ? color.darker(118) : color; }
+    // tone 4: Generate button that cannot run now (nothing selected): flat grey, dim text.
     void button(QRectF rect, QString label, int id, bool checked = false, bool enabled = true, float textInset = 0, int tone = 0) const {
         const bool hover = node.getHoveredEditorControl() == id && enabled;
         p.setPen(Qt::NoPen);
         p.setBrush(tone == 2 ? UI::Theme::color(64, 74, 89)
-                   : tone == 3 ? (hover ? emerald().lighter(112) : emerald()) // Generate in Batch API mode
-                   : checked ? (tone == 1 ? emerald() : cyan())
-                   : hover ? (tone == 1 ? UI::Theme::color(30, 76, 78) : UI::Theme::color(29, 77, 101)) : UI::Theme::color(24, 36, 52));
+                   : tone == 4 ? UI::Theme::color(44, 54, 68)
+                   : tone == 3 ? darken(emerald(), hover) // Generate in Batch API mode
+                   : checked ? darken(tone == 1 ? violet() : UI::Theme::color(0, 126, 174), hover)
+                   : hover ? (tone == 1 ? UI::Theme::color(46, 52, 98) : UI::Theme::color(29, 77, 101)) : UI::Theme::color(24, 36, 52));
         p.drawRoundedRect(rect, 7, 7);
         p.setPen(tone == 2 ? QColor(255, 255, 255)
-                 : enabled ? (checked && tone == 1 ? QColor(226, 255, 247) : QColor(checked ? 230 : 195, checked ? 248 : 216, 255))
+                 : tone == 4 ? UI::Theme::color(126, 140, 160)
+                 : enabled ? (checked && tone == 1 ? QColor(238, 240, 255) : QColor(checked ? 230 : 195, checked ? 248 : 216, 255))
                            : UI::Theme::color(78, 94, 113));
         p.setFont(QFont("Segoe UI", 9, QFont::DemiBold));
         drawButtonText(p, rect.adjusted(7 + textInset, 0, -7, 0), UI::I18n::text(label), hover);

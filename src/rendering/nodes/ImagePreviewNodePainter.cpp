@@ -173,7 +173,8 @@ void paintImageOutput(const NodePaintContext& context) {
     auto button=[&](QRectF rect,QString text,int id,bool checked=false,bool enabled=true) {
         const bool hover=node.getHoveredEditorControl()==id && enabled;
         const bool auxiliary=false;
-        p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(checked?QColor(0,126,174):hover?QColor(29,77,101):QColor(24,36,52),auxiliary,true));p.drawRoundedRect(rect,8,8);
+        const auto fill=UI::Theme::color(checked?QColor(0,126,174):hover?QColor(29,77,101):QColor(24,36,52),auxiliary,true);
+        p.setPen(Qt::NoPen);p.setBrush(checked&&hover?fill.darker(118):fill);p.drawRoundedRect(rect,8,8); // selected buttons darken under the cursor
         p.setPen(enabled?UI::Theme::color(222,238,255):UI::Theme::color(78,94,113));p.setFont(makeNodeFont(layout.scale<.85?7.5f:9.f,QFont::DemiBold));
         p.drawText(rect.adjusted(3,0,-3,0),Qt::AlignCenter, UI::I18n::text(text));
     };
@@ -342,7 +343,7 @@ void paintImageOutput(const NodePaintContext& context) {
         const QString runLabel=node.isGenerating()?"Cancel Generation":batchRun?"Generate Image (Batch)":"Generate Image";
         if(batchRun) {
             const bool hover=node.getHoveredEditorControl()==6;
-            p.setPen(Qt::NoPen);p.setBrush(hover?UI::Theme::emerald().lighter(112):UI::Theme::emerald());p.drawRoundedRect(layout.runRect(),8,8);
+            p.setPen(Qt::NoPen);p.setBrush(hover?UI::Theme::emerald().darker(118):UI::Theme::emerald());p.drawRoundedRect(layout.runRect(),8,8);
             p.setPen(UI::Theme::color(236,255,250));p.setFont(makeNodeFont(layout.scale<.85?7.5f:9.f,QFont::DemiBold));
             p.drawText(layout.runRect().adjusted(3,0,-3,0),Qt::AlignCenter,UI::I18n::text(runLabel));
         } else button(layout.runRect(),runLabel,6,true);

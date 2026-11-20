@@ -22,7 +22,7 @@ void paintEditorGenerationControls(const ImageEditorPaintContext &state) {
         const auto rect = layout.favorite(i);
         { // button background spans the full rect; the model icon sits before the label
             p.setPen(Qt::NoPen);
-            p.setBrush(active ? state.emerald() : node.getHoveredEditorControl() == 8 + i ? UI::Theme::color(30, 76, 78) : UI::Theme::color(24, 36, 52));
+            p.setBrush(active ? state.darken(state.violet(), node.getHoveredEditorControl() == 8 + i) : node.getHoveredEditorControl() == 8 + i ? UI::Theme::color(46, 52, 98) : UI::Theme::color(24, 36, 52));
             p.drawRoundedRect(QRectF(rect.left(), rect.top(), 32, rect.height()), 7, 7);
             p.drawRect(QRectF(rect.left() + 20, rect.top(), 14, rect.height()));
             state.button(rect.adjusted(24, 0, 0, 0), Services::Models::label(favorite), 8 + i, active, true, 0, 1);
@@ -107,8 +107,10 @@ void paintEditorGenerationControls(const ImageEditorPaintContext &state) {
     const QString runLabel = node.isGenerating() ? QString("Generating…")
         : sequenceRun ? (batchRun ? "Run Selected (Batch)" : "Run Selected")
                       : (batchRun ? "Generate Images (Batch)" : "Generate Images");
-    state.button(layout.run(), runLabel, 6, true, !node.isGenerating(), 0,
-                 node.isGenerating() ? 2 : batchRun ? 3 : 0);
+    // Sequence mode with no image checked: nothing to run, the button is grey and inactive.
+    const bool nothingSelected = sequenceRun && !node.isGenerating() && Canvas::ImageEditorLayout::selectedInputCount(node) == 0;
+    state.button(layout.run(), runLabel, 6, true, !node.isGenerating() && !nothingSelected, 0,
+                 node.isGenerating() ? 2 : nothingSelected ? 4 : batchRun ? 3 : 0);
     if (!node.isGenerating()) {
         const auto rect = layout.run();
         const QPointF origin(rect.left() + 17, rect.center().y());

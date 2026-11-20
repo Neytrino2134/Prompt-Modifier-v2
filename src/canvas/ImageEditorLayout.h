@@ -40,6 +40,14 @@ struct ImageEditorLayout {
         batchY=sequenceY-64;
         controlsY=contentY+contentH-196;
     }
+    // Sequence mode runs only the checked input images: how many are checked right now (bank A).
+    static int selectedInputCount(const NodeEntity& node) {
+        auto images=node.getEditorInputImages();
+        int count=0;
+        const int total=std::min(64,int(images.size())+((images.empty()&&!node.getImagePathA().empty())?1:0));
+        for(int i=0;i<total;++i)if(node.isEditorInputChecked(i)&&(images.empty()||!images[i].empty()))++count;
+        return count;
+    }
     // Favourite model per provider (node properties), defaults: Nano Banana 2.1 and GPT-Image-2.6 Flare.
     static std::string favoriteModel(const NodeEntity& node,bool openaiProvider) {
         return node.getProperty(openaiProvider?"fav_openai":"fav_gemini",openaiProvider?"gpt-image-2.6-flare":"gemini-nano-banana-2.1");
