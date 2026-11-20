@@ -42,6 +42,29 @@ QString normalizeAssetName(const QString& value);
 QString workingBlendPath(const QString& sourceDir,const QString& assetName);
 
 QStringList importFormats(); // AUTO, GLB, FBX, OBJ, STL, USD, 3MF
+
+// Choices of the toolkit's Start Phase 2 dialog, sent as pipeline.start "options".
+// Defaults are the dialog's Unreal Export preset.
+struct PipelineOptions {
+    QString preset=QStringLiteral("UNREAL");      // UNREAL | UNREAL_ZBRUSH
+    bool skipRebake=false;                        // ZBrush preset only
+    bool topologyGuardHigh=true;                  // ZBrush preset, when not skipping the rebake
+    QString engine=QStringLiteral("FAB");         // FAB (Unreal) | UNITY
+    int nameIndex=0;
+    int versionIndex=1;
+    bool exportFbx=true;
+    bool exportGlb=true;
+    QString fbxNormalMaps=QStringLiteral("BOTH"); // OPENGL | DIRECTX | BOTH
+    QString fbxSmoothing=QStringLiteral("FACE");  // FACE | EDGE | OFF
+    bool zbrush() const {return preset==QLatin1String("UNREAL_ZBRUSH");}
+    QJsonObject toJson() const;                   // the wire form ("00"-style indices)
+    static PipelineOptions fromJson(const QJsonObject& json);
+    QStringList problems() const;
+    QStringList stages() const;                   // Phase 2 passes this choice runs
+    QString summary() const;                      // one line for the UI
+    static PipelineOptions load();                // last choice (QSettings)
+    void save() const;
+};
 // Pre-flight check of a pack folder before Blender is started. Mirrors the toolkit's own
 // refusals (missing folder, no meshes, existing working project) so the user gets the
 // message immediately; Blender checks again.

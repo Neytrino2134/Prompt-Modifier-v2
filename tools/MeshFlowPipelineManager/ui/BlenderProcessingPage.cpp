@@ -5,7 +5,10 @@
 #include "core/ToolDispatcher.h"
 #include "modules/BlenderProcessing/BlenderTools.h"
 #include <QApplication>
+#include <QButtonGroup>
+#include <QCheckBox>
 #include <QComboBox>
+#include <QSpinBox>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
@@ -89,8 +92,13 @@ BlenderProcessingPage::BlenderProcessingPage(ToolDispatcher& dispatcher,QWidget*
     bodyLayout->setSpacing(12);
     auto* top=new QHBoxLayout;
     top->setSpacing(12);
-    top->addWidget(createPackBox(),3);
-    top->addWidget(createWorkerBox(),2);
+    auto* left=new QVBoxLayout;
+    left->setSpacing(12);
+    left->addWidget(createPackBox());
+    left->addWidget(createWorkerBox());
+    left->addStretch(1);
+    top->addLayout(left,3);
+    top->addWidget(createPhase2Box(),2);
     bodyLayout->addLayout(top);
     bodyLayout->addWidget(createProductionBox(),1);
     layout->addWidget(body,1);
@@ -112,6 +120,7 @@ BlenderProcessingPage::BlenderProcessingPage(ToolDispatcher& dispatcher,QWidget*
     m_format->setCurrentText(s.value("blender/last_format","AUTO").toString());
     const QString last=s.value("blender/last_source").toString();
     if(!last.isEmpty()) {m_source->setText(last);sourceChanged();}
+    setOptions(PipelineOptions::load());
     refreshWorker();
     updateCheck();
     QTimer::singleShot(0,this,&BlenderProcessingPage::poll);
@@ -147,13 +156,14 @@ QWidget* BlenderProcessingPage::createPackBox() {
     grid->addWidget(m_format,2,1,Qt::AlignLeft);
 
     grid->addWidget(new QLabel("Working blend",box),3,0);
-    m_blend=new QLabel("—",box);
-    m_blend->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    m_blend->setWordWrap(true);
+    m_blend=new QLineEdit("—",box);
+    m_blend->setReadOnly(true);
+    m_blend->setFocusPolicy(Qt::ClickFocus);
     grid->addWidget(m_blend,3,1,1,2);
 
     m_check=makeMutedLabel({},box);
     m_check->setTextFormat(Qt::RichText);
+    m_check->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::MinimumExpanding);
     grid->addWidget(m_check,4,0,1,3);
 
     m_start=new QPushButton(Theme::icon("play",16,"#ffffff"),"Start Phase 1 + Phase 2",box);
@@ -197,6 +207,169 @@ QWidget* BlenderProcessingPage::createWorkerBox() {
     return box;
 }
 
+namespace {
+// Two-digit index field like the toolkit's ◀ 00 ▶ control.
+class IndexSpinBox final : public QSpinBox {
+public:
+    using QSpinBox::QSpinBox;
+protected:
+    QString textFromValue(int value) const override {return QStringLiteral("%1").arg(value,2,10,QChar('0'));}
+};
+QPushButton* segment(const QString& text,QWidget* parent) {
+    auto* button=new QPushButton(text,parent);
+    button->setObjectName("segment");
+    button->setCheckable(true);
+    button->setAutoDefault(false);
+    button->setCursor(Qt::PointingHandCursor);
+    return button;
+}
+QHBoxLayout* segmentRow(std::initializer_list<QPushButton*> buttons,bool exclusive,QWidget* parent) {
+    auto* row=new QHBoxLayout;
+    row->setSpacing(2);
+    if(exclusive) {
+        auto* group=new QButtonGroup(parent);
+        group->setExclusive(true);
+        for(auto* b:buttons)group->addButton(b);
+    }
+    for(auto* b:buttons)row->addWidget(b,1);
+    return row;
+}
+}
+
+QWidget* BlenderProcessingPage::createPhase2Box() {
+    auto* box=new QGroupBox("Phase 2 control",this);
+    auto* layout=new QVBoxLayout(box);
+    layout->setSpacing(8);
+    // Wrapped labels break the height of this box in the row; keep every line unwrapped.
+    box->setToolTip("The choices of the toolkit's Start Phase 2 dialog. MeshFlow sends them with the start; "
+                    "Blender applies the preset first, then these values.");
+
+    m_presetUnreal=segment("Unreal Export",box);
+    m_presetUnreal->setIcon(Theme::icon("archive",16));
+    m_presetUnreal->setToolTip("MID / LOW FBX, Blend and render only: no highpoly resculpting and no ZBrush");
+    m_presetZbrush=segment("Unreal Export + ZBrush",box);
+    m_presetZbrush->setIcon(Theme::icon("stack",16));
+    m_presetZbrush->setToolTip("Whole pipeline including Retopo_01 resculpting, rebake and ZBrush ZTL");
+    layout->addLayout(segmentRow({m_presetUnreal,m_presetZbrush},true,box));
+
+    m_skipRebake=new QCheckBox("Skip Rebake",box);
+    m_skipRebake->setToolTip("Do not rebake Retopo_01 / Resculpting_01 and skip its Topology Guard: High Remesh, "
+                             "Setup Resculpting and the UV repack still run, the mesh keeps no textures (ZBrush pipeline)");
+    m_guardHigh=new QCheckBox("Topology Guard HIGH Remesh",box);
+    m_guardHigh->setToolTip("Fix non-disk UV charts of the HIGH remesh result before Setup Resculpting (only with the rebake)");
+    layout->addWidget(m_skipRebake);
+    layout->addWidget(m_guardHigh);
+
+    m_stages=makeMutedLabel({},box);
+    m_stages->setTextFormat(Qt::RichText);
+    m_stages->setWordWrap(false);
+    layout->addWidget(m_stages);
+
+    m_engineFab=segment("Unreal (FAB)",box);
+    m_engineUnity=segment("Unity",box);
+    layout->addLayout(segmentRow({m_engineFab,m_engineUnity},true,box));
+
+    auto* grid=new QGridLayout;
+    grid->setHorizontalSpacing(10);
+    grid->setVerticalSpacing(6);
+    grid->setColumnStretch(1,1);
+    m_nameIndex=new IndexSpinBox(box);
+    m_nameIndex->setRange(0,9999);
+    m_versionIndex=new IndexSpinBox(box);
+    m_versionIndex->setRange(0,9999);
+    grid->addWidget(new QLabel("Name Index",box),0,0);
+    grid->addWidget(m_nameIndex,0,1);
+    grid->addWidget(new QLabel("Version Index",box),1,0);
+    grid->addWidget(m_versionIndex,1,1);
+    grid->addWidget(new QLabel("Export Format",box),2,0);
+    m_fbx=segment("FBX",box);
+    m_glb=segment("GLB",box);
+    grid->addLayout(segmentRow({m_fbx,m_glb},false,box),2,1);
+    m_normalMaps=new QComboBox(box);
+    m_normalMaps->addItem("OpenGL","OPENGL");
+    m_normalMaps->addItem("DirectX","DIRECTX");
+    m_normalMaps->addItem("Both","BOTH");
+    m_normalMaps->setToolTip("OpenGL: Unreal flips green on import · DirectX: ready for Unreal · Both: both conventions, DirectX referenced in the FBX");
+    grid->addWidget(new QLabel("FBX Normal Maps",box),3,0);
+    grid->addWidget(m_normalMaps,3,1);
+    m_smoothing=new QComboBox(box);
+    m_smoothing->addItem("Face","FACE");
+    m_smoothing->addItem("Edge","EDGE");
+    m_smoothing->addItem("Normals Only","OFF");
+    grid->addWidget(new QLabel("FBX Smoothing Groups",box),4,0);
+    grid->addWidget(m_smoothing,4,1);
+    layout->addLayout(grid);
+    auto* assetHint=makeMutedLabel("Asset Name is the field in Pack.",box);
+    assetHint->setWordWrap(false);
+    layout->addWidget(assetHint);
+    m_optionsProblem=new QLabel(box);
+    m_optionsProblem->setStyleSheet("color:#f0687a;");
+    m_optionsProblem->setWordWrap(true);
+    m_optionsProblem->hide();
+    layout->addWidget(m_optionsProblem);
+    layout->addStretch(1);
+
+    // Like the dialog's preset button: choosing the ZBrush preset turns the HIGH remesh guard on.
+    connect(m_presetZbrush,&QPushButton::toggled,this,[this](bool on){if(on && !m_loadingOptions)m_guardHigh->setChecked(true);});
+    for(auto* b:{m_presetUnreal,m_presetZbrush,m_engineFab,m_engineUnity,m_fbx,m_glb})
+        connect(b,&QPushButton::toggled,this,&BlenderProcessingPage::optionsChanged);
+    for(auto* c:{m_skipRebake,m_guardHigh})connect(c,&QCheckBox::toggled,this,&BlenderProcessingPage::optionsChanged);
+    for(auto* s:{m_nameIndex,m_versionIndex})connect(s,&QSpinBox::valueChanged,this,&BlenderProcessingPage::optionsChanged);
+    for(auto* c:{m_normalMaps,m_smoothing})connect(c,&QComboBox::currentIndexChanged,this,&BlenderProcessingPage::optionsChanged);
+    return box;
+}
+
+PipelineOptions BlenderProcessingPage::options() const {
+    PipelineOptions o;
+    o.preset=m_presetZbrush->isChecked()?QStringLiteral("UNREAL_ZBRUSH"):QStringLiteral("UNREAL");
+    o.skipRebake=m_skipRebake->isChecked();
+    o.topologyGuardHigh=m_guardHigh->isChecked();
+    o.engine=m_engineUnity->isChecked()?QStringLiteral("UNITY"):QStringLiteral("FAB");
+    o.nameIndex=m_nameIndex->value();
+    o.versionIndex=m_versionIndex->value();
+    o.exportFbx=m_fbx->isChecked();
+    o.exportGlb=m_glb->isChecked();
+    o.fbxNormalMaps=m_normalMaps->currentData().toString();
+    o.fbxSmoothing=m_smoothing->currentData().toString();
+    return o;
+}
+void BlenderProcessingPage::setOptions(const PipelineOptions& o) {
+    m_loadingOptions=true;
+    (o.zbrush()?m_presetZbrush:m_presetUnreal)->setChecked(true);
+    m_skipRebake->setChecked(o.skipRebake);
+    m_guardHigh->setChecked(o.topologyGuardHigh);
+    (o.engine==QLatin1String("UNITY")?m_engineUnity:m_engineFab)->setChecked(true);
+    m_nameIndex->setValue(o.nameIndex);
+    m_versionIndex->setValue(o.versionIndex);
+    m_fbx->setChecked(o.exportFbx);
+    m_glb->setChecked(o.exportGlb);
+    m_normalMaps->setCurrentIndex(qMax(0,m_normalMaps->findData(o.fbxNormalMaps)));
+    m_smoothing->setCurrentIndex(qMax(0,m_smoothing->findData(o.fbxSmoothing)));
+    m_loadingOptions=false;
+    optionsChanged();
+}
+void BlenderProcessingPage::optionsChanged() {
+    if(m_loadingOptions)return;
+    const auto o=options();
+    // Same visibility rules as the dialog: rebake options only for ZBrush, FBX options
+    // only for an Unreal FBX export, Unity Name Index has two digits.
+    m_skipRebake->setVisible(o.zbrush());
+    m_guardHigh->setVisible(o.zbrush());
+    m_guardHigh->setEnabled(!o.skipRebake);
+    const bool fbxOptions=o.exportFbx && o.engine!=QLatin1String("UNITY");
+    m_normalMaps->setEnabled(fbxOptions);
+    m_smoothing->setEnabled(fbxOptions);
+    m_nameIndex->setMaximum(o.engine==QLatin1String("UNITY")?99:9999);
+    QStringList stages;
+    for(const auto& stage:o.stages())stages<<QStringLiteral("✓ %1").arg(stage);
+    m_stages->setText(QStringLiteral("<b>Phase 2 will run</b><br>")+stages.join("<br>"));
+    const auto problems=o.problems();
+    m_optionsProblem->setText(problems.join('\n'));
+    m_optionsProblem->setVisible(!problems.isEmpty());
+    if(problems.isEmpty())o.save();
+    updateCheck();
+}
+
 QWidget* BlenderProcessingPage::createProductionBox() {
     auto* box=new QGroupBox("Production",this);
     auto* layout=new QVBoxLayout(box);
@@ -226,7 +399,7 @@ QWidget* BlenderProcessingPage::createProductionBox() {
     const QList<QPair<QString,QString>> names={
         {"phase","Phase"},{"stage","Stage"},{"assets","Assets"},{"file","Current file"},
         {"elapsed","Elapsed"},{"eta","ETA"},{"remesh","Quad Remesher"},{"phase2","Phase 2"},
-        {"render","Render"},{"heartbeat","Blender heartbeat"}};
+        {"render","Render"},{"heartbeat","Blender heartbeat"},{"options","Phase 2 settings"}};
     for(int i=0;i<names.size();++i) {
         const int row=i/2,column=(i%2)*2;
         auto* name=new QLabel(names[i].second,box);
@@ -337,8 +510,10 @@ void BlenderProcessingPage::updateCheck() {
     const bool workerOk=config.problems().isEmpty();
     const auto active=m_store.active();
     const bool busy=m_call || m_agentStarts>0 || (active && !isTerminal(active->state));
-    m_start->setEnabled(m_checkErrors.isEmpty() && workerOk && !busy);
-    m_start->setToolTip(busy?QStringLiteral("A Blender pipeline is running"):!workerOk?config.problems().join('\n'):m_checkErrors.join('\n'));
+    const QStringList optionProblems=m_presetZbrush?options().problems():QStringList{};
+    m_start->setEnabled(m_checkErrors.isEmpty() && workerOk && !busy && optionProblems.isEmpty());
+    m_start->setToolTip(busy?QStringLiteral("A Blender pipeline is running"):!workerOk?config.problems().join('\n')
+                            :!m_checkErrors.isEmpty()?m_checkErrors.join('\n'):optionProblems.join('\n'));
 }
 
 void BlenderProcessingPage::refreshWorker() {
@@ -358,11 +533,12 @@ void BlenderProcessingPage::start() {
     const QString source=QDir::toNativeSeparators(QDir::cleanPath(m_source->text().trimmed()));
     const QString name=normalizeAssetName(m_asset->text().trimmed().isEmpty()?defaultAssetName(source):m_asset->text().trimmed());
     const auto check=checkSource(source,name,m_format->currentText());
+    const auto chosen=options();
     const auto answer=QMessageBox::question(this,"Start Blender pipeline",
         QStringLiteral("Blender will start and run Phase 1 + Phase 2 for %1 source mesh(es).\n\n"
-                       "Pack folder: %2\nAsset name: %3\nWorking blend: %4\n\n"
+                       "Pack folder: %2\nAsset name: %3\nWorking blend: %4\nPhase 2: %5\n\n"
                        "The toolkit writes the working blend, generated blends, textures, exports, renders and reports into the pack folder. Start?")
-            .arg(check.meshes.size()).arg(source,name,check.blendPath));
+            .arg(check.meshes.size()).arg(source,name,check.blendPath,chosen.summary()));
     if(answer!=QMessageBox::Yes)return;
     QSettings s;
     s.setValue("blender/last_source",source);
@@ -370,7 +546,7 @@ void BlenderProcessingPage::start() {
     m_log->clear();
     m_shownJob.clear();
     appendLog(QStringLiteral("Starting the pipeline for %1").arg(source));
-    const QJsonObject args{{"source_dir",source},{"asset_name",name},{"import_format",m_format->currentText()}};
+    const QJsonObject args{{"source_dir",source},{"asset_name",name},{"import_format",m_format->currentText()},{"options",chosen.toJson()}};
     m_call=m_dispatcher.invokeAsync("blender.pipeline_start",args,Caller::Ui);
     connect(m_call,&ToolCall::logMessage,this,[this](LogLevel level,const QString& text){
         appendLog(text,level==LogLevel::Error?QStringLiteral("#f0687a"):level==LogLevel::Warning?QStringLiteral("#f5b84b"):QString());
@@ -485,6 +661,9 @@ void BlenderProcessingPage::render(const JobRecord& record,const Observation& ob
         :QStringLiteral("—"));
     m_fields["heartbeat"]->setText(observation.heartbeatAge<0?QStringLiteral("—"):QStringLiteral("%1 s ago · pid %2%3")
         .arg(qRound(observation.heartbeatAge)).arg(record.pid).arg(processAlive(record.pid)?QString():QStringLiteral(" · exited")));
+
+    const auto applied=s.value("options").toObject(record.options);
+    m_fields["options"]->setText(applied.isEmpty()?QStringLiteral("— (worker defaults)"):PipelineOptions::fromJson(applied).summary());
 
     // Result: what Blender reported, never inferred.
     m_issues->clear();

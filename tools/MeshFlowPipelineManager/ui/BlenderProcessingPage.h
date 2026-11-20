@@ -4,7 +4,9 @@
 #include <QPointer>
 #include <QWidget>
 
+class QCheckBox;
 class QComboBox;
+class QSpinBox;
 class QGridLayout;
 class QLabel;
 class QLineEdit;
@@ -33,6 +35,10 @@ protected:
 private:
     QWidget* createPackBox();
     QWidget* createWorkerBox();
+    QWidget* createPhase2Box();
+    Blender::PipelineOptions options() const;
+    void setOptions(const Blender::PipelineOptions& options);
+    void optionsChanged();
     QWidget* createProductionBox();
     void chooseSource();
     void sourceChanged();
@@ -54,11 +60,28 @@ private:
     QLineEdit* m_source=nullptr;
     QLineEdit* m_asset=nullptr;
     QComboBox* m_format=nullptr;
-    QLabel* m_blend=nullptr;
+    QLineEdit* m_blend=nullptr;
     QLabel* m_check=nullptr;
     QPushButton* m_start=nullptr;
     bool m_assetEdited=false;
     QStringList m_checkErrors;
+
+    // Start Phase 2 control panel (the toolkit's start dialog)
+    QPushButton* m_presetUnreal=nullptr;
+    QPushButton* m_presetZbrush=nullptr;
+    QCheckBox* m_skipRebake=nullptr;
+    QCheckBox* m_guardHigh=nullptr;
+    QPushButton* m_engineFab=nullptr;
+    QPushButton* m_engineUnity=nullptr;
+    QSpinBox* m_nameIndex=nullptr;
+    QSpinBox* m_versionIndex=nullptr;
+    QPushButton* m_fbx=nullptr;
+    QPushButton* m_glb=nullptr;
+    QComboBox* m_normalMaps=nullptr;
+    QComboBox* m_smoothing=nullptr;
+    QLabel* m_stages=nullptr;
+    QLabel* m_optionsProblem=nullptr;
+    bool m_loadingOptions=false;
 
     QLabel* m_headerChip=nullptr;
     QLabel* m_blenderPath=nullptr;

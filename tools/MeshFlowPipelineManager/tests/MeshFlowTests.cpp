@@ -397,6 +397,45 @@ private slots:
         QVERIFY(checkSource(pack,"Pack","AUTO").errors.join(' ').contains("already exists"));
     }
 
+    void blenderPipelineOptions() {
+        using namespace MeshFlow::Blender;
+        PipelineOptions defaults;
+        auto json=defaults.toJson();
+        QCOMPARE(json.value("preset").toString(),QStringLiteral("UNREAL"));
+        QCOMPARE(json.value("name_index").toString(),QStringLiteral("00"));
+        QCOMPARE(json.value("version_index").toString(),QStringLiteral("01"));
+        QCOMPARE(json.value("fbx_normal_maps").toString(),QStringLiteral("BOTH"));
+        QVERIFY(!json.contains("skip_rebake"));                 // ZBrush-only keys stay out
+        QVERIFY(!defaults.stages().join(' ').contains("ZBrush"));
+
+        PipelineOptions zbrush;
+        zbrush.preset="UNREAL_ZBRUSH";
+        zbrush.skipRebake=true;
+        zbrush.engine="UNITY";
+        zbrush.nameIndex=3;
+        zbrush.versionIndex=12;
+        zbrush.exportFbx=false;
+        json=zbrush.toJson();
+        QVERIFY(json.value("skip_rebake").toBool());
+        QVERIFY(!json.value("topology_guard_high").toBool());   // no guard without the rebake
+        QCOMPARE(json.value("name_index").toString(),QStringLiteral("03"));
+        const auto back=PipelineOptions::fromJson(json);
+        QVERIFY(back.zbrush() && back.skipRebake && back.engine=="UNITY" && back.nameIndex==3 && back.versionIndex==12 && !back.exportFbx && back.exportGlb);
+        QVERIFY(zbrush.stages().join(' ').contains("ZBrush"));
+        QVERIFY(zbrush.problems().isEmpty());
+
+        PipelineOptions bad;
+        bad.exportFbx=bad.exportGlb=false;
+        QVERIFY(bad.problems().join(' ').contains("FBX, GLB"));
+        bad=PipelineOptions{};
+        bad.engine="UNITY";
+        bad.nameIndex=100;                                       // Unity name index has two digits
+        QVERIFY(!bad.problems().isEmpty());
+        bad=PipelineOptions{};
+        bad.fbxNormalMaps="SIDEWAYS";
+        QVERIFY(!bad.problems().isEmpty());
+    }
+
     void blenderSessionProtocol() {
         using namespace MeshFlow::Blender;
         QTemporaryDir temp;

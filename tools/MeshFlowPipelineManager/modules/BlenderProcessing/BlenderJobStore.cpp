@@ -13,7 +13,7 @@ constexpr int MaxJobs=50;
 
 QJsonObject JobRecord::toJson() const {
     return {{"job_id",jobId},{"action",action},{"session_dir",sessionDir},{"pid",pid},{"source_dir",sourceDir},
-            {"asset_name",assetName},{"import_format",importFormat},{"blend",blendPath},{"started_at",startedAt},
+            {"asset_name",assetName},{"import_format",importFormat},{"blend",blendPath},{"options",options},{"started_at",startedAt},
             {"finished_at",finishedAt},{"state",toString(state)},{"error",error},{"last_status",lastStatus}};
 }
 JobRecord JobRecord::fromJson(const QJsonObject& json) {
@@ -26,6 +26,7 @@ JobRecord JobRecord::fromJson(const QJsonObject& json) {
     r.assetName=json.value("asset_name").toString();
     r.importFormat=json.value("import_format").toString(QStringLiteral("AUTO"));
     r.blendPath=json.value("blend").toString();
+    r.options=json.value("options").toObject();
     r.startedAt=json.value("started_at").toDouble();
     r.finishedAt=json.value("finished_at").toDouble();
     r.state=jobStateFromString(json.value("state").toString());
@@ -139,6 +140,7 @@ QJsonObject completionPayload(const JobRecord& record) {
                         {"phase1_successful",phase1.value("summary").toObject().value("successful_files").toInt()},
                         {"phase2_successful",phase2.value("summary").toObject().value("successful_files").toInt()},
                         {"assets",s.value("assets").toArray().size()},
+                        {"options",s.value("options").toObject(record.options)},
                         {"output_directories",s.value("output_directories").toArray()}};
     if(record.state==JobState::Completed)payload.insert("verification",QStringLiteral("pending"));
     if(!record.error.isEmpty())payload.insert("error",record.error);

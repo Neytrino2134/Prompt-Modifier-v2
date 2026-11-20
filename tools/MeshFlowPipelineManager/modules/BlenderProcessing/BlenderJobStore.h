@@ -18,6 +18,7 @@ struct JobRecord {
     QString assetName;
     QString importFormat=QStringLiteral("AUTO");
     QString blendPath;
+    QJsonObject options;     // Start Phase 2 choices sent with pipeline.start
     double startedAt=0;      // unix seconds
     double finishedAt=0;
     JobState state=JobState::Launching;

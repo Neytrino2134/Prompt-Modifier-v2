@@ -125,6 +125,9 @@ ToolResult pipelineStart(const QString& storeDir,const QJsonObject& args,ToolCon
     const QString name=normalizeAssetName(args.contains("asset_name")?args.value("asset_name").toString():defaultAssetName(source));
     const auto check=checkSource(source,name,format);
     if(!check.errors.isEmpty())return ToolResult::failure(check.errors.join('\n'),{{"meshes",QJsonArray::fromStringList(check.meshes)}});
+    // Start Phase 2 dialog choices; omitted keys keep the Unreal Export preset defaults.
+    const auto options=PipelineOptions::fromJson(args.value("options").toObject());
+    if(const auto issues=options.problems();!issues.isEmpty())return ToolResult::failure(issues.join('\n'));
 
     JobStore store(storeDir);
     if(auto active=store.active();active && !isTerminal(active->state)) {
@@ -143,8 +146,10 @@ ToolResult pipelineStart(const QString& storeDir,const QJsonObject& args,ToolCon
     record.assetName=name;
     record.importFormat=format;
     record.blendPath=check.blendPath;
+    record.options=options.toJson();
     record.startedAt=nowUnix();
     context.info(QStringLiteral("Pack %1: %2 source mesh(es), asset name %3").arg(source).arg(check.meshes.size()).arg(name));
+    context.info(QStringLiteral("Phase 2: %1").arg(options.summary()));
     const auto launch=launchWorker(config,sessionDir,{});
     if(!launch.error.isEmpty())return ToolResult::failure(launch.error);
     record.pid=launch.pid;
@@ -165,7 +170,7 @@ ToolResult pipelineStart(const QString& storeDir,const QJsonObject& args,ToolCon
     if(const auto info=session.info();info && info->value("pid").toInteger()>0)record.pid=info->value("pid").toInteger();
     store.setWorker(sessionDir,record.pid,{});
 
-    const QJsonObject request{{"source_dir",source},{"asset_name",name},{"import_format",format}};
+    const QJsonObject request{{"source_dir",source},{"asset_name",name},{"import_format",format},{"options",record.options}};
     if(const auto failure=session.submit(record.jobId,QStringLiteral("pipeline.start"),request);!failure.isEmpty()) {
         record.state=JobState::Failed;
         record.error=failure;
@@ -259,7 +264,17 @@ void registerTools(ToolRegistry& registry,const QString& storeDir) {
                       "for a fresh pack folder. The working .blend and all output are written into source_dir.";
         d.inputSchema=schema({{"source_dir",stringProperty("Pack folder with the source meshes (subfolders included)")},
                               {"asset_name",stringProperty("Asset name; default: folder name without leading/trailing '!' and spaces")},
-                              {"import_format",QJsonObject{{"type","string"},{"enum",QJsonArray::fromStringList(importFormats())},{"description","Source mesh format, AUTO = all supported"}}}},
+                              {"import_format",QJsonObject{{"type","string"},{"enum",QJsonArray::fromStringList(importFormats())},{"description","Source mesh format, AUTO = all supported"}}},
+                              {"options",QJsonObject{{"type","object"},{"description","Start Phase 2 dialog choices"},{"properties",QJsonObject{
+                                  {"preset",QJsonObject{{"type","string"},{"enum",QJsonArray{"UNREAL","UNREAL_ZBRUSH"}},{"description","Unreal Export, or Unreal Export + ZBrush (resculpt, rebake, ZTL)"}}},
+                                  {"skip_rebake",QJsonObject{{"type","boolean"},{"description","UNREAL_ZBRUSH only: skip the Retopo_01 / Resculpting_01 rebake"}}},
+                                  {"topology_guard_high",QJsonObject{{"type","boolean"},{"description","UNREAL_ZBRUSH only: Topology Guard on the HIGH remesh"}}},
+                                  {"engine",QJsonObject{{"type","string"},{"enum",QJsonArray{"FAB","UNITY"}}}},
+                                  {"name_index",QJsonObject{{"type","string"},{"description","e.g. \"00\""}}},
+                                  {"version_index",QJsonObject{{"type","string"},{"description","e.g. \"01\""}}},
+                                  {"export_fbx",QJsonObject{{"type","boolean"}}},{"export_glb",QJsonObject{{"type","boolean"}}},
+                                  {"fbx_normal_maps",QJsonObject{{"type","string"},{"enum",QJsonArray{"OPENGL","DIRECTX","BOTH"}}}},
+                                  {"fbx_smoothing",QJsonObject{{"type","string"},{"enum",QJsonArray{"FACE","EDGE","OFF"}}}}}}}}},
                              {"source_dir"});
         d.pathArguments={"source_dir"};
         d.writesFiles=true;

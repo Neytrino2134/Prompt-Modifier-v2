@@ -103,6 +103,75 @@ QString workingBlendPath(const QString& sourceDir,const QString& assetName) {
 }
 QStringList importFormats() {return {"AUTO","GLB","FBX","OBJ","STL","USD","3MF"};}
 
+// --- Start Phase 2 options -----------------------------------------------------------
+namespace {
+QString indexText(int value) {return QStringLiteral("%1").arg(value,2,10,QChar('0'));}
+int indexValue(const QJsonValue& value,int fallback) {
+    if(value.isDouble())return value.toInt();
+    bool ok=false;
+    const int parsed=value.toString().toInt(&ok);
+    return ok?parsed:fallback;
+}
+}
+QJsonObject PipelineOptions::toJson() const {
+    QJsonObject json{{"preset",preset},{"engine",engine},{"name_index",indexText(nameIndex)},{"version_index",indexText(versionIndex)},
+                     {"export_fbx",exportFbx},{"export_glb",exportGlb},{"fbx_normal_maps",fbxNormalMaps},{"fbx_smoothing",fbxSmoothing}};
+    if(zbrush()) {
+        json.insert("skip_rebake",skipRebake);
+        json.insert("topology_guard_high",topologyGuardHigh && !skipRebake);
+    }
+    return json;
+}
+PipelineOptions PipelineOptions::fromJson(const QJsonObject& json) {
+    PipelineOptions o;
+    o.preset=json.value("preset").toString(o.preset);
+    o.skipRebake=json.value("skip_rebake").toBool(o.skipRebake);
+    o.topologyGuardHigh=json.value("topology_guard_high").toBool(o.topologyGuardHigh);
+    o.engine=json.value("engine").toString(o.engine);
+    o.nameIndex=indexValue(json.value("name_index"),o.nameIndex);
+    o.versionIndex=indexValue(json.value("version_index"),o.versionIndex);
+    o.exportFbx=json.value("export_fbx").toBool(o.exportFbx);
+    o.exportGlb=json.value("export_glb").toBool(o.exportGlb);
+    o.fbxNormalMaps=json.value("fbx_normal_maps").toString(o.fbxNormalMaps);
+    o.fbxSmoothing=json.value("fbx_smoothing").toString(o.fbxSmoothing);
+    return o;
+}
+QStringList PipelineOptions::problems() const {
+    QStringList p;
+    if(preset!=QLatin1String("UNREAL") && preset!=QLatin1String("UNREAL_ZBRUSH"))p<<QStringLiteral("Unknown preset %1").arg(preset);
+    if(engine!=QLatin1String("FAB") && engine!=QLatin1String("UNITY"))p<<QStringLiteral("Pipeline must be Unreal (FAB) or Unity");
+    if(nameIndex<0 || versionIndex<0 || versionIndex>9999 || nameIndex>(engine==QLatin1String("UNITY")?99:9999))
+        p<<QStringLiteral("Name Index and Version Index must be numbers (Unity Name Index: 00–99)");
+    if(!exportFbx && !exportGlb)p<<QStringLiteral("Choose FBX, GLB or both");
+    if(!QStringList{"OPENGL","DIRECTX","BOTH"}.contains(fbxNormalMaps))p<<QStringLiteral("Unknown FBX normal maps mode");
+    if(!QStringList{"FACE","EDGE","OFF"}.contains(fbxSmoothing))p<<QStringLiteral("Unknown FBX smoothing mode");
+    return p;
+}
+QStringList PipelineOptions::stages() const {
+    QStringList s{QStringLiteral("Restore and Processing"),QStringLiteral("Prepare LODs / Rename"),
+                  QStringLiteral("Export Prepared GLB / FBX"),QStringLiteral("Export Blend")};
+    if(zbrush())s<<QStringLiteral("Export ZBrush / Build ZTL")<<QStringLiteral("Cleanup Temporary Collections / Mesh");
+    s<<QStringLiteral("Auto Render");
+    return s;
+}
+QString PipelineOptions::summary() const {
+    QStringList formats;
+    if(exportFbx)formats<<QStringLiteral("FBX");
+    if(exportGlb)formats<<QStringLiteral("GLB");
+    QString text=zbrush()?QStringLiteral("Unreal Export + ZBrush"):QStringLiteral("Unreal Export");
+    if(zbrush() && skipRebake)text+=QStringLiteral(" (skip rebake)");
+    text+=QStringLiteral(" · %1 · %2/%3 · %4").arg(engine==QLatin1String("UNITY")?QStringLiteral("Unity"):QStringLiteral("Unreal (FAB)"),
+                                                   indexText(nameIndex),indexText(versionIndex),formats.join('+'));
+    if(exportFbx && engine!=QLatin1String("UNITY"))text+=QStringLiteral(" · normals %1 · smoothing %2").arg(fbxNormalMaps.toLower(),fbxSmoothing.toLower());
+    return text;
+}
+PipelineOptions PipelineOptions::load() {
+    return fromJson(QJsonDocument::fromJson(QSettings().value("blender/phase2_options").toByteArray()).object());
+}
+void PipelineOptions::save() const {
+    QSettings().setValue("blender/phase2_options",QJsonDocument(toJson()).toJson(QJsonDocument::Compact));
+}
+
 SourceCheck checkSource(const QString& sourceDir,const QString& assetName,const QString& importFormat) {
     SourceCheck check;
     const QFileInfo folder(sourceDir.trimmed());

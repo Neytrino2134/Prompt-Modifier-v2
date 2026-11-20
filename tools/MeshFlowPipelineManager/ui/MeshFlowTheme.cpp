@@ -73,6 +73,9 @@ QCheckBox::indicator:checked { background:#00b4e6; border:0; }
 
 QPushButton { border:0; padding:7px 13px; }
 QPushButton:disabled { background:#111d2c; color:#4f6680; }
+QPushButton#segment { background:#1a2c42; color:#a6bdd7; border-radius:6px; padding:6px 10px; font-weight:600; }
+QPushButton#segment:hover { background:#213a57; color:#ffffff; }
+QPushButton#segment:checked { background:#007dbd; color:#ffffff; }
 QToolButton { color:#d6e4f5; background:transparent; border:0; border-radius:6px; padding:4px; }
 QToolButton:hover { background:#1a2c42; }
 QToolButton:checked { background:#123b5c; }
