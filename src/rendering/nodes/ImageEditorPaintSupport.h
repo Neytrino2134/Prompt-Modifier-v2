@@ -51,12 +51,19 @@ struct ImageEditorPaintContext {
         p.drawRoundedRect(QRectF(c.x() - rw / 2, c.y() - rh / 2, rw, rh), 2.5, 2.5);
     }
 
-    void button(QRectF rect, QString label, int id, bool checked = false, bool enabled = true, float textInset = 0) const {
+    // tone 0: blue selection (Generate button, tabs); 1: soft emerald selection for option toggles, so they
+    // never merge with the Generate button; 2: Generate button while busy (greyed background, white text).
+    static QColor emerald() { return UI::Theme::color(23, 133, 112); }
+    void button(QRectF rect, QString label, int id, bool checked = false, bool enabled = true, float textInset = 0, int tone = 0) const {
         const bool hover = node.getHoveredEditorControl() == id && enabled;
         p.setPen(Qt::NoPen);
-        p.setBrush(checked ? UI::Theme::color(0, 126, 174) : hover ? UI::Theme::color(29, 77, 101) : UI::Theme::color(24, 36, 52));
+        p.setBrush(tone == 2 ? UI::Theme::color(64, 74, 89)
+                   : checked ? (tone == 1 ? emerald() : UI::Theme::color(0, 126, 174))
+                   : hover ? (tone == 1 ? UI::Theme::color(30, 76, 78) : UI::Theme::color(29, 77, 101)) : UI::Theme::color(24, 36, 52));
         p.drawRoundedRect(rect, 7, 7);
-        p.setPen(enabled ? QColor(checked ? 230 : 195, checked ? 248 : 216, 255) : UI::Theme::color(78, 94, 113));
+        p.setPen(tone == 2 ? QColor(255, 255, 255)
+                 : enabled ? (checked && tone == 1 ? QColor(226, 255, 247) : QColor(checked ? 230 : 195, checked ? 248 : 216, 255))
+                           : UI::Theme::color(78, 94, 113));
         p.setFont(QFont("Segoe UI", 9, QFont::DemiBold));
         drawButtonText(p, rect.adjusted(7 + textInset, 0, -7, 0), UI::I18n::text(label), hover);
     }

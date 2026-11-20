@@ -64,6 +64,11 @@ EditorPlan ImageEditorPlan::build(const Canvas::NodeEntity& node,EditorInputs in
         r.quality=QString::fromStdString(node.getQuality());r.outputFormat=QString::fromStdString(node.getOutputFormat());
         r.providerOptions["complexity"]=QString::fromStdString(node.getProperty("openai_complexity","high"));
         r.providerOptions["svgModel"]=QString::fromStdString(node.getProperty("openai_svg_model","gpt-6.1-sol"));
+        if(r.model=="gemini-nano-banana-2.1") { // Gemini-only options chosen in the node's settings row
+            const auto level=QString::fromStdString(node.getProperty("gemini_thinking",""));
+            if(QStringList{"minimal","medium","high"}.contains(level))r.providerOptions["thinkingLevel"]=level;
+            if(node.getProperty("gemini_search","0")=="1")r.providerOptions["webSearch"]="1";
+        }
         r.autoSave=node.isAutoDownload();r.maskPath=QString::fromStdString(node.getProperty("editor_mask_path",""));
         r.outpaint=node.getProperty("enable_outpainting",node.getProperty("outpaint","false"))=="1" || node.getProperty("outpaint","false")=="true";
         r.outpaintPrompt=QString::fromStdString(node.getProperty("outpainting_prompt","{main_prompt}. Fill the white areas to naturally expand the original scene."));

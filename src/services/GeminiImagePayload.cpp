@@ -108,8 +108,16 @@ QJsonObject GeminiClient::buildImagePayload(const ImageRequest &r, QString *erro
         imageConfig["imageSize"] = r.resolution;
     if (!imageConfig.isEmpty())
         config["imageConfig"] = imageConfig;
-    return {{"contents", QJsonArray{QJsonObject{{"role", "user"}, {"parts", parts}}}},
-            {"generationConfig", config}};
+    // Nano Banana 2.1: configurable thinking level (minimal / medium / high; medium is the API default).
+    const auto thinkingLevel = r.providerOptions.value("thinkingLevel").toString();
+    if (!thinkingLevel.isEmpty())
+        config["thinkingConfig"] = QJsonObject{{"thinkingLevel", thinkingLevel}};
+    QJsonObject payload{{"contents", QJsonArray{QJsonObject{{"role", "user"}, {"parts", parts}}}},
+                        {"generationConfig", config}};
+    // Grounding with Google Search.
+    if (r.providerOptions.value("webSearch").toString() == "1")
+        payload["tools"] = QJsonArray{QJsonObject{{"google_search", QJsonObject{}}}};
+    return payload;
 }
 
 } // namespace Services

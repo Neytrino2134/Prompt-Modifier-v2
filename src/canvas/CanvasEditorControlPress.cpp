@@ -61,6 +61,11 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
             static const char *values[] = {"auto", "low", "medium", "high"};
             if (Services::Models::qualities(QString::fromStdString(hitNode->getModel())).contains(values[control - 150]))
                 hitNode->setQuality(values[control - 150]);
+        } else if (control >= 160 && control <= 162) { // Nano Banana 2.1 thinking level
+            static const char *levels[] = {"minimal", "medium", "high"};
+            hitNode->setProperty("gemini_thinking", levels[control - 160]);
+        } else if (control == 170 || control == 171) { // Nano Banana 2.1 Google Search grounding off / on
+            hitNode->setProperty("gemini_search", control == 171 ? "1" : "0");
         } else if (control == 3) {
             hitNode->setAutoDownload(!hitNode->isAutoDownload());
             Rendering::ToggleAnimationManager::instance().animate(

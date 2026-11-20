@@ -25,6 +25,7 @@ struct ImageEditorLayout {
         sourceBankB=node.getProperty("editor_source_bank","A")=="B";
         sequenceEnabled=node.isSequenceMode();generating=node.isGenerating();historyT=float(std::atof(node.getProperty("editor_history_t","1").c_str()));historyPreview=float(GalleryPreviewSize::getKey(node,GalleryPreviewSize::historyKey(),128));historyOffset=std::atoi(node.getProperty("editor_history_scroll","0").c_str());{const auto& h=node.getProperty("editor_history","");historyCount=int(std::count(h.begin(),h.end(),'\n'));}
         openai=node.getProperty("provider","gemini")=="openai";
+        thinking=!openai&&node.getModel()=="gemini-nano-banana-2.1";
         leftW=std::clamp(node.getBounds().width*.36f,300.f,560.f);rightX=leftX+leftW+16;rightW=node.getBounds().width-rightX-24;
         contentY=node.getHeaderHeight()+12;contentH=node.getBounds().height-contentY-40;
         sequenceH=120;
@@ -44,18 +45,29 @@ struct ImageEditorLayout {
         return node.getProperty(openaiProvider?"fav_openai":"fav_gemini",openaiProvider?"gpt-image-2.6-flare":"gemini-nano-banana-2.1");
     }
     float modelButtonWidth() const {return std::min(150.f,rightW*.32f);}
-    QRectF model() const {return {rightX+rightW-modelButtonWidth(),controlsY,modelButtonWidth(),36};}
-    QRectF favorite(int index) const {const float w=(rightW-modelButtonWidth()-16)/2;return {rightX+index*(w+8),controlsY,w,36};} // 0 Google, 1 OpenAI
-    float panelWidth() const {return openai?(rightW-16)/3:(rightW-10)/2;}
-    QRectF ratioPanel() const {return {rightX,controlsY+44,panelWidth(),88};}
-    QRectF resolutionPanel() const {const float w=panelWidth();return {rightX+w+(openai?8:10),controlsY+44,w,88};}
-    QRectF qualityPanel() const {if(!openai)return {};const float w=panelWidth();return {rightX+2*(w+8),controlsY+44,w,88};}
+    // The Models menu button sits on the left; the two favourite-model buttons follow it.
+    QRectF model() const {return {rightX,controlsY,modelButtonWidth(),36};}
+    QRectF favorite(int index) const {const float w=(rightW-modelButtonWidth()-16)/2;return {rightX+modelButtonWidth()+8+index*(w+8),controlsY,w,36};} // 0 Google, 1 OpenAI
+    // Nano Banana 2.1 adds two panels to the row: thinking level and Google Search grounding.
+    bool thinking=false;
+    int panelCount() const {return openai?3:(thinking?4:2);}
+    float panelGap() const {return panelCount()==2?10.f:8.f;}
+    float panelWidth() const {return (rightW-(panelCount()-1)*panelGap())/panelCount();}
+    QRectF panelAt(int index) const {const float w=panelWidth();return {rightX+index*(w+panelGap()),controlsY+44,w,88};}
+    QRectF ratioPanel() const {return panelAt(0);}
+    QRectF resolutionPanel() const {return panelAt(1);}
+    QRectF qualityPanel() const {if(!openai)return {};return panelAt(2);}
+    QRectF thinkingPanel() const {if(!thinking)return {};return panelAt(2);}
+    QRectF searchPanel() const {if(!thinking)return {};return panelAt(3);}
+    // Thinking levels (minimal / medium / high) and Web search (off / on) quick buttons, 2x2 grids like the narrow panels.
+    QRectF thinkingQuick(int index) const {return quickIn(thinkingPanel(),index);}
+    QRectF searchQuick(int index) const {return quickIn(searchPanel(),index);}
     QRectF providerButton(int index) const {const float w=std::clamp((leftW-146.f-152.f-6.f)/3.f,34.f,64.f);return {leftX+152.f+index*(w+2.f),contentY,w,26};} // 0 Comfy, 1 OpenAI, 2 Google
     QRectF option(int index) const {if(index!=0)return {};return {rightX,controlsY+140,104,48};} // Auto Download: floppy icon + switch
     QRectF run() const {return {rightX+112,controlsY+140,rightW-112,48};}
     QRectF clear() const {return {};}
     QRectF quickIn(const QRectF& panel,int index) const {
-        if(!openai){const auto width=(panel.width()-24-12)/4;return {panel.x()+12+index*(width+4),panel.y()+36,width,40};}
+        if(!openai&&!thinking){const auto width=(panel.width()-24-12)/4;return {panel.x()+12+index*(width+4),panel.y()+36,width,40};}
         const float w=(panel.width()-24-4)/2;return {panel.x()+12+(index%2)*(w+4),panel.y()+30+(index/2)*28.f,w,25}; // 2x2 grid in the narrow panels
     }
     QRectF quick(bool resolution,int index) const {return quickIn(resolution?resolutionPanel():ratioPanel(),index);}
@@ -155,6 +167,8 @@ struct ImageEditorLayout {
         }
         if(id>=140 && id<143)return providerButton(id-140);
         if(id>=150 && id<154)return qualityQuick(id-150);
+        if(id>=160 && id<163)return thinkingQuick(id-160);
+        if(id>=170 && id<172)return searchQuick(id-170);
         if(id>=10 && id<14)return quick(false,id-10);
         if(id>=20 && id<24)return quick(true,id-20);
         if(id==32||id==33)return {leftX+8,sequenceY+56+(id==33?0:28),leftW-16,24};
@@ -219,6 +233,7 @@ struct ImageEditorLayout {
     int controlAt(QPointF position,bool sequenceEnabled) const {
         for(int i=0;i<3;++i)if(selectionButton(false,i).contains(position))return 80+i;
         for(int id:{0,1,2,3,4,6,8,9,10,11,12,13,20,21,22,23,30,31,50,51,52,53,54,55,140,141,142,150,151,152,153})if(control(id).contains(position))return id;
+        if(thinking)for(int id:{160,161,162,170,171})if(control(id).contains(position))return id;
         if(sequenceEnabled)for(int id:{32,33})if(control(id).contains(position))return id;
         return -1;
     }

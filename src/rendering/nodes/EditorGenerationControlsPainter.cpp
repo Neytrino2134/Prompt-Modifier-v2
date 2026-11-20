@@ -22,14 +22,14 @@ void paintEditorGenerationControls(const ImageEditorPaintContext &state) {
         const auto rect = layout.favorite(i);
         { // button background spans the full rect; the model icon sits before the label
             p.setPen(Qt::NoPen);
-            p.setBrush(active ? UI::Theme::color(0, 126, 174) : node.getHoveredEditorControl() == 8 + i ? UI::Theme::color(29, 77, 101) : UI::Theme::color(24, 36, 52));
+            p.setBrush(active ? state.emerald() : node.getHoveredEditorControl() == 8 + i ? UI::Theme::color(30, 76, 78) : UI::Theme::color(24, 36, 52));
             p.drawRoundedRect(QRectF(rect.left(), rect.top(), 32, rect.height()), 7, 7);
             p.drawRect(QRectF(rect.left() + 20, rect.top(), 14, rect.height()));
-            state.button(rect.adjusted(24, 0, 0, 0), Services::Models::label(favorite), 8 + i, active);
+            state.button(rect.adjusted(24, 0, 0, 0), Services::Models::label(favorite), 8 + i, active, true, 0, 1);
             state.icon(QRectF(rect.left() + 8, rect.center().y() - 8, 16, 16), UI::modelIcon(favorite), QColor(active ? 230 : 140, active ? 248 : 200, 255));
         }
     }
-    state.button(layout.model(), p.fontMetrics().elidedText(modelIsFavorite ? QString::fromUtf8("Models") : modelLabel, Qt::ElideRight, int(layout.model().width() - 34)) + "  ▾", 0, !modelIsFavorite);
+    state.button(layout.model(), p.fontMetrics().elidedText(modelIsFavorite ? QString::fromUtf8("Models") : modelLabel, Qt::ElideRight, int(layout.model().width() - 34)) + "  ▾", 0, !modelIsFavorite, true, 0, 1);
     for (int kind = 0; kind < (layout.openai ? 3 : 2); ++kind) {
         const bool quality = kind == 2, resolution = kind == 1;
         const auto box = quality ? layout.qualityPanel() : resolution ? layout.resolutionPanel() : layout.ratioPanel();
@@ -47,7 +47,7 @@ void paintEditorGenerationControls(const ImageEditorPaintContext &state) {
             const QStringList values = {"auto", "low", "medium", "high"};
             const auto supported = Services::Models::qualities(model);
             for (int i = 0; i < 4; ++i)
-                state.button(layout.qualityQuick(i), values[i], 150 + i, current == values[i], supported.contains(values[i]));
+                state.button(layout.qualityQuick(i), values[i], 150 + i, current == values[i], supported.contains(values[i]), 0, 1);
             continue;
         }
         state.button(layout.more(resolution), "···", resolution ? 2 : 1);
@@ -58,9 +58,29 @@ void paintEditorGenerationControls(const ImageEditorPaintContext &state) {
         for (int i = 0; i < 4; ++i) {
             const bool ok = supported.contains(choices[i]);
             state.button(layout.quick(resolution, i), choices[i], (resolution ? 20 : 10) + i,
-                         current == choices[i], ok, 16);
+                         current == choices[i], ok, 16, 1);
             state.presetIcon(layout.quick(resolution, i), choices[i], resolution, ok);
         }
+    }
+    if (layout.thinking) { // Nano Banana 2.1: thinking level and Google Search grounding
+        const auto title = [&](const QRectF &box, const QString &text) {
+            state.panel(box);
+            p.setPen(UI::Theme::color(167, 190, 218));
+            p.setFont(QFont("Segoe UI", 9, QFont::DemiBold));
+            p.drawText(box.adjusted(12, 5, -12, -57), Qt::AlignLeft | Qt::AlignVCenter,
+                       p.fontMetrics().elidedText(UI::I18n::text(text), Qt::ElideRight, int(box.width() - 24)));
+        };
+        auto level = QString::fromStdString(node.getProperty("gemini_thinking", ""));
+        if (level.isEmpty())
+            level = "medium"; // API default
+        static const QStringList levels = {"minimal", "medium", "high"}, labels = {"Minimal", "Medium", "High"};
+        title(layout.thinkingPanel(), "Thinking mode · " + labels.value(std::max(0, int(levels.indexOf(level)))));
+        for (int i = 0; i < 3; ++i)
+            state.button(layout.thinkingQuick(i), labels[i], 160 + i, level == levels[i], true, 0, 1);
+        const bool search = node.getProperty("gemini_search", "0") == "1";
+        title(layout.searchPanel(), QString("Web search · ") + (search ? "On" : "Off"));
+        state.button(layout.searchQuick(0), "Off", 170, !search, true, 0, 1);
+        state.button(layout.searchQuick(1), "On", 171, search, true, 0, 1);
     }
     {   // Auto Download: a floppy icon and the switch; the title lives in the tooltip.
         const QRectF rect = layout.option(0);
@@ -80,8 +100,9 @@ void paintEditorGenerationControls(const ImageEditorPaintContext &state) {
         p.setBrush(UI::Theme::color(231, 241, 253));
         p.drawEllipse(QRectF(track.x() + 3.0f + prog * 20.0f, track.y() + 3, 18, 18));
     }
+    // While busy the button is locked: grey background, text stays white.
     state.button(layout.run(), node.isGenerating() ? "Generating…" : "Generate Images", 6, true,
-                 !node.isGenerating());
+                 !node.isGenerating(), 0, node.isGenerating() ? 2 : 0);
     if (!node.isGenerating()) {
         const auto rect = layout.run();
         const QPointF origin(rect.left() + 17, rect.center().y());
