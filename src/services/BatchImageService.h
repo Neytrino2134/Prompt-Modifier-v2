@@ -55,6 +55,7 @@ private:
     void load();
     void poll(const QString& id);
     void consume(const QString& id,const QJsonObject& response);
+    void applyResults(const QString& id,const QVector<BatchImageItem>& items,const QVector<int>& delivered);
     void createRemote(const QString& id,const QString& model,const QJsonObject& payload);
     void uploadRequests(const QString& id,const QString& model,const QJsonArray& requests);
     void downloadResults(const QString& id,const QString& file);

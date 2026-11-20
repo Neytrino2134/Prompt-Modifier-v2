@@ -12,6 +12,8 @@
 #include <QStandardPaths>
 #include <QUuid>
 #include <QSvgRenderer>
+#include <QThreadPool>
+#include <QCoreApplication>
 
 namespace Services {
 // Direct Images API transport. Queue admission captures original reference bytes.
@@ -93,19 +95,26 @@ public:
             }
             const auto data=response["data"].toArray();
             if(data.isEmpty()){done(false,{},"OpenAI returned no image.");return;}
-            auto bytes=QByteArray::fromBase64(data[0].toObject()["b64_json"].toString().toLatin1());
-            if(bytes.isEmpty()){done(false,{},"OpenAI returned no image bytes.");return;}
-            if(r.outputFormat=="svg" && !QSvgRenderer(bytes).isValid()){done(false,{},"OpenAI returned invalid SVG data.");return;}
-            if(!embedPngGenerationMetadata(bytes,r.recipe())){done(false,{},"Cannot embed PNG generation metadata.");return;}
-            const auto directory=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/Outputs";
-            if(!QDir().mkpath(directory)){done(false,{},"Cannot create image output folder.");return;}
-            const auto path=directory+"/image_"+QUuid::createUuid().toString(QUuid::WithoutBraces)+"."+r.outputFormat;
-            QSaveFile file(path);
-            if(!file.open(QIODevice::WriteOnly) || file.write(bytes)!=bytes.size() || !file.commit()) {
-                done(false,{},"Cannot save OpenAI image: "+file.errorString());return;
-            }
-            if(r.autoSave)StoragePaths::copyFile(path,StoragePaths::Category::Images,nullptr,"Image");
-            ImageResult result;result.paths<<path;done(true,result,{});
+            const auto encoded=data[0].toObject()["b64_json"].toString();
+            // Decoding, metadata embedding and the file write run on a worker; the callback returns on the GUI thread.
+            QThreadPool::globalInstance()->start([encoded,r,done]{
+                const auto finish=[done](bool ok,ImageResult result,QString error){
+                    QMetaObject::invokeMethod(QCoreApplication::instance(),[done,ok,result,error]{done(ok,result,error);},Qt::QueuedConnection);
+                };
+                auto bytes=QByteArray::fromBase64(encoded.toLatin1());
+                if(bytes.isEmpty()){finish(false,{},"OpenAI returned no image bytes.");return;}
+                if(r.outputFormat=="svg" && !QSvgRenderer(bytes).isValid()){finish(false,{},"OpenAI returned invalid SVG data.");return;}
+                if(!embedPngGenerationMetadata(bytes,r.recipe())){finish(false,{},"Cannot embed PNG generation metadata.");return;}
+                const auto directory=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)+"/Outputs";
+                if(!QDir().mkpath(directory)){finish(false,{},"Cannot create image output folder.");return;}
+                const auto path=directory+"/image_"+QUuid::createUuid().toString(QUuid::WithoutBraces)+"."+r.outputFormat;
+                QSaveFile file(path);
+                if(!file.open(QIODevice::WriteOnly) || file.write(bytes)!=bytes.size() || !file.commit()) {
+                    finish(false,{},"Cannot save OpenAI image: "+file.errorString());return;
+                }
+                if(r.autoSave)StoragePaths::copyFile(path,StoragePaths::Category::Images,nullptr,"Image");
+                ImageResult result;result.paths<<path;finish(true,result,{});
+            });
         });
         const QPointer<QNetworkReply> guard(reply);
         return [guard]{if(guard && !guard->isFinished())guard->abort();};

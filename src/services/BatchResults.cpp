@@ -1,5 +1,8 @@
-#include "BatchImageServiceSupport.h"
+﻿#include "BatchImageServiceSupport.h"
 #include "NotificationEvents.h"
+#include <QThreadPool>
+#include <QJsonArray>
+#include <memory>
 
 namespace Services {
 
@@ -7,7 +10,7 @@ void BatchImageService::finish(const QString &id, const QString &state, const QS
     if (auto *job = find(id)) {
         job->state = state;
         job->error = error;
-        Notifications::post("Batch API: "+job->title+(error.isEmpty()?" — завершено":" — "+error),error.isEmpty()?"success":"error",{},true);
+        Notifications::post("Batch API: "+job->title+(error.isEmpty()?" вЂ” Р·Р°РІРµСЂС€РµРЅРѕ":" вЂ” "+error),error.isEmpty()?"success":"error",{},true);
         persist();
         emit changed();
         QTimer::singleShot(0, this,
@@ -52,25 +55,41 @@ void BatchImageService::downloadResults(const QString &id, const QString &file) 
                 finish(id, "BATCH_STATE_FAILED", message(reply));
             return;
         }
-        QJsonArray results;
-        for (const auto &line : bytes.split('\n')) {
-            if (line.trimmed().isEmpty())
-                continue;
-            const auto doc = QJsonDocument::fromJson(line);
-            if (!doc.isObject()) {
-                finish(id, "BATCH_STATE_FAILED", "Invalid JSONL result.");
-                return;
+        // A result file can hold hundreds of megabytes of base64: parse it off the GUI thread.
+        m_busy.insert(id);
+        const QPointer<BatchImageService> self(this);
+        QThreadPool::globalInstance()->start([self, id, bytes] {
+            auto results = std::make_shared<QJsonArray>();
+            bool valid = true;
+            for (const auto &line : bytes.split('\n')) {
+                if (line.trimmed().isEmpty())
+                    continue;
+                const auto doc = QJsonDocument::fromJson(line);
+                if (!doc.isObject()) {
+                    valid = false;
+                    break;
+                }
+                results->append(doc.object());
             }
-            results.append(doc.object());
-        }
-        consume(id, {{"inlinedResponses", results}});
+            if (!self)
+                return;
+            QMetaObject::invokeMethod(self.data(), [self, id, results, valid] {
+                if (!self)
+                    return;
+                self->m_busy.remove(id);
+                if (!valid)
+                    self->finish(id, "BATCH_STATE_FAILED", "Invalid JSONL result.");
+                else
+                    self->consume(id, {{"inlinedResponses", *results}});
+            }, Qt::QueuedConnection);
+        });
     });
 }
 
-void BatchImageService::consume(const QString &id, const QJsonObject &response) {
-    auto *job = find(id);
-    if (!job)
-        return;
+namespace {
+// Heavy part of a finished batch: decoding every returned image and writing it to disk. Runs on a worker thread.
+struct ProcessedBatch {QVector<BatchImageItem> items;QVector<int> delivered;};
+ProcessedBatch processResults(const QJsonObject &response, QVector<BatchImageItem> items, const QString &outputDirectory) {
     QJsonArray results = response["inlinedResponses"].toArray();
     if (response["inlinedResponses"].isObject())
         results = response["inlinedResponses"].toObject()["inlinedResponses"].toArray();
@@ -88,10 +107,10 @@ void BatchImageService::consume(const QString &id, const QJsonObject &response) 
                 keyed.insert(key, row);
         }
     }
-    QDir().mkpath(m_options.outputDirectory);
-    QVector<BatchImageItem> delivered;
-    for (int i = 0; i < job->items.size(); ++i) {
-        auto &item = job->items[i];
+    QDir().mkpath(outputDirectory);
+    ProcessedBatch out;
+    for (int i = 0; i < items.size(); ++i) {
+        auto &item = items[i];
         if (!item.output.isEmpty())
             continue;
         const auto result =
@@ -113,15 +132,52 @@ void BatchImageService::consume(const QString &id, const QJsonObject &response) 
                         QImage::fromData(QByteArray::fromBase64(data["data"].toString().toLatin1()));
                     if (image.isNull() || !item.output.isEmpty())
                         continue;
-                    const QString path = m_options.outputDirectory + "/batch_" +
+                    const QString path = outputDirectory + "/batch_" +
                                          QUuid::createUuid().toString(QUuid::WithoutBraces) + ".png";
                     if (ImageProcessing::saveResult(image, item.request, path, &item.error))
                         item.output = path;
                 }
         if (item.output.isEmpty() && item.error.isEmpty())
             item.error = "Batch response has no image for key " + item.key;
-        delivered.push_back(item);
+        out.delivered.push_back(i);
     }
+    out.items = std::move(items);
+    return out;
+}
+} // namespace
+
+void BatchImageService::consume(const QString &id, const QJsonObject &response) {
+    auto *job = find(id);
+    if (!job)
+        return;
+    // The job stays "busy" while the worker decodes and saves, so polling cannot consume it twice.
+    m_busy.insert(id);
+    const QPointer<BatchImageService> self(this);
+    const auto items = job->items;
+    const auto directory = m_options.outputDirectory;
+    QThreadPool::globalInstance()->start([self, id, response, items, directory] {
+        auto processed = std::make_shared<ProcessedBatch>(processResults(response, items, directory));
+        if (!self)
+            return;
+        QMetaObject::invokeMethod(self.data(), [self, id, processed] {
+            if (!self)
+                return;
+            self->m_busy.remove(id);
+            self->applyResults(id, processed->items, processed->delivered);
+        }, Qt::QueuedConnection);
+    });
+}
+
+void BatchImageService::applyResults(const QString &id, const QVector<BatchImageItem> &items, const QVector<int> &delivered) {
+    auto *job = find(id);
+    if (!job)
+        return;
+    QVector<BatchImageItem> delivering;
+    if (items.size() == job->items.size())
+        for (const int i : delivered) {
+            job->items[i] = items[i];
+            delivering.push_back(items[i]);
+        }
     int failed = 0;
     for (const auto &item : job->items)
         if (item.output.isEmpty())
@@ -135,7 +191,7 @@ void BatchImageService::consume(const QString &id, const QJsonObject &response) 
                         : QString{};
     persist();
     emit changed();
-    for (const auto &item : delivered) {
+    for (const auto &item : delivering) {
         if (!item.output.isEmpty() && m_options.historyQueue) {
             GenerationTask t;
             t.node = title;
@@ -158,5 +214,5 @@ void BatchImageService::consume(const QString &id, const QJsonObject &response) 
     Notifications::post(QString("Batch API завершён: %1 · ошибок: %2").arg(title).arg(failed),failed?"warning":"success",{},true);
     emit jobFinished(id, failed == 0);
 }
-
 } // namespace Services
+
