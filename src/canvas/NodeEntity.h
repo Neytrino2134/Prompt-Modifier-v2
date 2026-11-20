@@ -210,11 +210,14 @@ class NodeEntity : public CanvasEntity {
         markDirty();
     }
 
+    // Normal / Batch API is one global switch shared by the app header, the Task Queue panel and every
+    // generation node. Saved per-node values from older projects are kept in the file but no longer drive it.
+    static bool& globalBatchMode() { static bool value = false; return value; }
     bool isBatchApiMode() const {
-        return m_batchApiMode;
+        return globalBatchMode();
     }
     void setBatchApiMode(bool val) {
-        m_batchApiMode = val;
+        m_batchApiMode = val; // legacy per-node value, retained for file compatibility only
         markDirty();
     }
 

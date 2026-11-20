@@ -87,12 +87,7 @@ bool CanvasWidget::handleImageEditorBodyPress(const std::shared_ptr<Canvas::Node
             if (Services::Models::resolutions(QString::fromStdString(hitNode->getModel())).contains(value))
                 hitNode->setResolution(value.toStdString());
         } else if (control == 30) {
-            hitNode->setBatchApiMode(!hitNode->isBatchApiMode());
-            Rendering::ToggleAnimationManager::instance().animate(
-                hitNode->getId(), 30, hitNode->isBatchApiMode(), [this, id = hitNode->getId()] {
-                    m_imageRenderer->getNodeUiRenderer().invalidateNode(id);
-                    update();
-                });
+            Services::BatchMode::instance().toggle(); // global: every node, the header and the Task Queue follow
         } else if (control == 50) {
             showPromptCatalogMenuUnder(hitNode, Canvas::ImageEditorLayout(*hitNode).promptLibrary());
             return true;

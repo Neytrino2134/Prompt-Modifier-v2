@@ -91,18 +91,24 @@ void paintEditorGenerationControls(const ImageEditorPaintContext &state) {
         }
         const bool on = node.isAutoDownload();
         state.icon(QRectF(rect.left() + 10, rect.center().y() - 10, 20, 20), UI::IconType::Save,
-                   on ? UI::Theme::color(56, 189, 248) : UI::Theme::color(148, 163, 184));
+                   on ? UI::Theme::violet().lighter(135) : UI::Theme::color(148, 163, 184));
         const float prog = ToggleAnimationManager::instance().progress(node.getId(), 3, on);
         const QRectF track(rect.right() - 56, rect.center().y() - 12, 44, 24);
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(int(53 - 53 * prog), int(69 + (165 - 69) * prog), int(91 + (202 - 91) * prog)));
+        const QColor violet = UI::Theme::violet(); // option switches share one violet accent
+        p.setBrush(QColor(int(53 + (violet.red() - 53) * prog), int(69 + (violet.green() - 69) * prog), int(91 + (violet.blue() - 91) * prog)));
         p.drawRoundedRect(track, 12, 12);
         p.setBrush(UI::Theme::color(231, 241, 253));
         p.drawEllipse(QRectF(track.x() + 3.0f + prog * 20.0f, track.y() + 3, 18, 18));
     }
     // While busy the button is locked: grey background, text stays white.
-    state.button(layout.run(), node.isGenerating() ? "Generating…" : "Generate Images", 6, true,
-                 !node.isGenerating(), 0, node.isGenerating() ? 2 : 0);
+    // Label: Generate Images / Run Selected (Sequence mode), with "(Batch)" and an emerald fill in Batch API mode.
+    const bool batchRun = node.isBatchApiMode(), sequenceRun = node.isSequenceMode();
+    const QString runLabel = node.isGenerating() ? QString("Generating…")
+        : sequenceRun ? (batchRun ? "Run Selected (Batch)" : "Run Selected")
+                      : (batchRun ? "Generate Images (Batch)" : "Generate Images");
+    state.button(layout.run(), runLabel, 6, true, !node.isGenerating(), 0,
+                 node.isGenerating() ? 2 : batchRun ? 3 : 0);
     if (!node.isGenerating()) {
         const auto rect = layout.run();
         const QPointF origin(rect.left() + 17, rect.center().y());

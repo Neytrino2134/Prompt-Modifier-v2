@@ -3,6 +3,7 @@
 #include "SettingsControls.h"
 #include "DialogChrome.h"
 #include "AppHeader.h"
+#include "../services/BatchMode.h"
 #include "HistoryModal.h"
 #include "ImageViewerModal.h"
 #include "services/GenerationStatistics.h"
@@ -97,8 +98,11 @@ GenerationPanel::GenerationPanel(bool history,QWidget* parent):ToolPanelSurface(
         auto* browser=new QTextBrowser(statsPage);browser->setObjectName("generationStatisticsOverview");statsLayout->addWidget(browser,1);m_tabs->addTab(statsPage,"Statistics");
         connect(&Services::GenerationStatistics::instance(),&Services::GenerationStatistics::changed,this,[this]{refresh();});
     }else{
-        auto* batchMode=new SwitchSetting("Batch API Mode - 50% cost",this);batchMode->setObjectName("queueBatchMode");root->addWidget(batchMode);connect(batchMode,&QCheckBox::toggled,this,&GenerationPanel::batchModeRequested);
-        auto* headerWidget=parent->findChild<AppHeader*>();if(headerWidget){batchMode->setChecked(headerWidget->isBatchMode());connect(headerWidget,&AppHeader::batchModeToggled,batchMode,[batchMode](bool enabled){QSignalBlocker blocker(batchMode);batchMode->setChecked(enabled);});}
+        auto* batchMode=new SwitchSetting("Batch API Mode - 50% cost",this);batchMode->setObjectName("queueBatchMode");root->addWidget(batchMode);
+        // One global Normal / Batch state shared with the app header and the generation nodes.
+        batchMode->setChecked(Services::BatchMode::instance().enabled());
+        connect(batchMode,&QCheckBox::toggled,this,[](bool enabled){Services::BatchMode::instance().set(enabled);});
+        connect(&Services::BatchMode::instance(),&Services::BatchMode::changed,batchMode,[batchMode](bool enabled){batchMode->setChecked(enabled);});
         auto* page=new QWidget;auto* layout=new QVBoxLayout(page);layout->setContentsMargins(0,0,0,0);m_summary=new QLabel(page);m_summary->setWordWrap(true);m_summary->setObjectName("queueStatusCounts");layout->addWidget(m_summary);
         auto* filters=new QHBoxLayout;m_state=new QComboBox(page);m_state->addItems({"All","Active","Completed","Failed / Cancelled"});filters->addWidget(m_state);m_type=new QComboBox(page);m_type->addItems({"All types","Images","3D Models"});filters->addWidget(m_type);layout->addLayout(filters);
         auto* options=new QHBoxLayout;options->addWidget(new QLabel("Parallel tasks",page));auto* concurrent=new QSpinBox(page);concurrent->setRange(1,8);concurrent->setValue(Services::GenerationQueue::instance().concurrency());options->addWidget(concurrent);auto* clear=new QPushButton("Clear finished",page);options->addWidget(clear);connect(clear,&QPushButton::clicked,this,[]{Services::GenerationQueue::instance().clearFinished();});connect(concurrent,&QSpinBox::valueChanged,this,[](int n){Services::GenerationQueue::instance().setConcurrency(n);});layout->addLayout(options);

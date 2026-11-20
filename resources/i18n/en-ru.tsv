@@ -384,7 +384,10 @@ Add to or edit the prompt...	Дополните или измените пром
 Connected from upstream prompt...	Подключено к входному промпту...
 Image will appear here	Здесь появится изображение
 Generate Image	Создать изображение
-Generate Image (Batch)	Создать изображение (пакет)
+Generate Image (Batch)	Создать изображение (Batch)
+Generate Images (Batch)	Создать изображения (Batch)
+Run Selected	Запустить выбранные
+Run Selected (Batch)	Запустить выбранные (Batch)
 Generate	Создать
 Generating...	Генерация...
 Resolution	Разрешение

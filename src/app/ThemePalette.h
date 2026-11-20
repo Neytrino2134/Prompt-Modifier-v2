@@ -6,7 +6,9 @@
 #include <algorithm>
 
 namespace UI::Theme {
-struct Palette {QString id,name;QColor primary,secondary;};
+// violet: toggles, Sequence mode (#6366f1); emerald: Batch API (#0d9488). Both are fixed accents in every theme
+// and are never remapped by color().
+struct Palette {QString id,name;QColor primary,secondary;QColor violet=QColor("#6366f1"),emerald=QColor("#0d9488");};
 inline const std::vector<Palette>& palettes() {
     static const std::vector<Palette> values={
         {"classic","Classic",QColor("#00d2ff"),QColor("#10b981")},
@@ -35,6 +37,8 @@ inline bool set(const QString& name,bool backgrounds=true) {
 inline bool standard(){return current.id=="classic";}
 inline QColor primary(){return current.primary;}
 inline QColor secondary(){return current.secondary;}
+inline QColor violet(){return current.violet;}
+inline QColor emerald(){return current.emerald;}
 inline QColor accent(bool auxiliary=false){return auxiliary?secondary():primary();}
 // Compatibility adapter for the existing dark chrome palette. It preserves
 // luminance, alpha, neutral text and semantic danger/warning colours. Media and

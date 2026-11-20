@@ -2,6 +2,7 @@
 #include "AppHeader.h"
 #include "VectorIcons.h"
 #include "Application.h"
+#include "../services/BatchMode.h"
 #include <QMenu>
 #include <QMenuBar>
 #include <QAction>
@@ -112,11 +113,8 @@ bool AppHeader::eventFilter(QObject *watched, QEvent *event) {
 }
 
 void AppHeader::onModePillClicked() {
-    m_isBatchMode = !m_isBatchMode;
-    m_modePillBtn->setText(m_isBatchMode ? "Deferred · Batch" : "Normal · Direct");
-    m_modePillBtn->setIcon(VectorIcons::get(m_isBatchMode?IconType::Cube3D:IconType::GenerationBolt,24,"#ffce6f","#ffce6f","#ffce6f"));
-    m_modePillBtn->setStyleSheet(Design::buttons()+"QPushButton {padding:0 12px;}");
-    emit batchModeToggled(m_isBatchMode);
+    // The state is global: the pill, the Task Queue switch and the generation nodes all follow BatchMode::changed.
+    Services::BatchMode::instance().toggle();
 }
 
 void AppHeader::setAlwaysOnTopState(bool pinned) {

@@ -325,10 +325,11 @@ void paintImageOutput(const NodePaintContext& context) {
         const float prog = ToggleAnimationManager::instance().progress(node.getId(), id, on);
         QRectF track(rect.right()-trackW-12,rect.y()+8*layout.scale,trackW,trackH);
         p.setPen(Qt::NoPen);
-        const int r = static_cast<int>(53 + (0 - 53) * prog);
-        const int g = static_cast<int>(69 + (165 - 69) * prog);
-        const int b = static_cast<int>(91 + (202 - 91) * prog);
-        p.setBrush(UI::Theme::button(QColor(r, g, b)));
+        const QColor onColor = id == 4 ? UI::Theme::emerald() : UI::Theme::violet(); // Batch emerald, others violet
+        const int r = static_cast<int>(53 + (onColor.red() - 53) * prog);
+        const int g = static_cast<int>(69 + (onColor.green() - 69) * prog);
+        const int b = static_cast<int>(91 + (onColor.blue() - 91) * prog);
+        p.setBrush(QColor(r, g, b));
         p.drawRoundedRect(track,trackH/2,trackH/2);
         p.setBrush(UI::Theme::color(231,241,253));
         const float thumbX = track.x() + (3.0f + prog * 20.0f) * layout.scale;
@@ -336,7 +337,16 @@ void paintImageOutput(const NodePaintContext& context) {
     };
     toggle(layout.downloadRect(),"Auto Download","Save generated images",3,node.isAutoDownload());
     if(!layout.comfy)toggle(layout.batchRect(),"Batch Mode",node.isBatchApiMode()?"Delayed · −50% cost":"Immediate generation",4,node.isBatchApiMode());
-    button(layout.runRect(),node.isGenerating()?"Cancel Generation":(!layout.comfy && node.isBatchApiMode())?"Generate Image (Batch)":"Generate Image",6,true);
+    {   // Batch API mode: the Generate button turns emerald and says "(Batch)"
+        const bool batchRun=!layout.comfy&&node.isBatchApiMode();
+        const QString runLabel=node.isGenerating()?"Cancel Generation":batchRun?"Generate Image (Batch)":"Generate Image";
+        if(batchRun) {
+            const bool hover=node.getHoveredEditorControl()==6;
+            p.setPen(Qt::NoPen);p.setBrush(hover?UI::Theme::emerald().lighter(112):UI::Theme::emerald());p.drawRoundedRect(layout.runRect(),8,8);
+            p.setPen(UI::Theme::color(236,255,250));p.setFont(makeNodeFont(layout.scale<.85?7.5f:9.f,QFont::DemiBold));
+            p.drawText(layout.runRect().adjusted(3,0,-3,0),Qt::AlignCenter,UI::I18n::text(runLabel));
+        } else button(layout.runRect(),runLabel,6,true);
+    }
     button(layout.chainRect(),"",7);
     const auto centre=layout.chainRect().center();p.setPen(QPen(UI::Theme::color(100,225,249),1.5));p.setBrush(Qt::NoBrush);p.drawEllipse(centre,10,10);
     QPainterPath play;play.moveTo(centre+QPointF(-3,-5));play.lineTo(centre+QPointF(5,0));play.lineTo(centre+QPointF(-3,5));play.closeSubpath();p.setPen(Qt::NoPen);p.setBrush(UI::Theme::color(220,245,255));p.drawPath(play);

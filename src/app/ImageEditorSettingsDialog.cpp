@@ -1,4 +1,5 @@
 #include "DialogChrome.h"
+#include "services/BatchMode.h"
 #include "services/StoragePaths.h"
 #include "ImageEditorSettingsDialog.h"
 #include "ImageViewerModal.h"
@@ -104,7 +105,7 @@ void ImageEditorSettingsDialog::apply() {
     m_node->setEditorInputImages(a);m_node->setEditorInputImagesB(b);m_node->setImagePathA(a.empty()?"":a.front());m_node->setImagePathB(b.empty()?"":b.front());
     m_node->setTitle(m_title->text().toStdString());m_node->setContentText(m_prompt->toPlainText().toStdString());m_node->setModel(m_model->currentText().toStdString());m_node->setAspectRatio(m_ratio->currentText().toStdString());m_node->setResolution(m_resolution->currentText().toStdString());
     m_node->setSequenceMode(m_sequence->isChecked());m_node->setSequentialCombinationMode(m_sequence->isChecked() && m_combine->isChecked());m_node->setSequentialPromptMode(m_sequence->isChecked() && m_framePrompt->isChecked());m_node->setSequentialEditingWithPrompts(m_sequence->isChecked() && m_editPrompt->isChecked());
-    m_node->setSequenceFrameCount(m_count->value());m_node->setEditorRangeStart(m_start->value());m_node->setEditorRangeEnd(m_end->value());m_node->setBatchApiMode(m_batch->isChecked());m_node->setAutoDownload(m_autoSave->isChecked());
+    m_node->setSequenceFrameCount(m_count->value());m_node->setEditorRangeStart(m_start->value());m_node->setEditorRangeEnd(m_end->value());Services::BatchMode::instance().set(m_batch->isChecked());m_node->setAutoDownload(m_autoSave->isChecked());
     m_node->setProperty("enable_aspect_ratio",m_fit->isChecked()?"1":"0");m_node->setProperty("enable_outpainting",m_outpaint->isChecked()?"1":"0");m_node->setProperty("outpaint",m_outpaint->isChecked()?"true":"false");m_node->setProperty("auto_crop_169",m_crop->isChecked()?"1":"0");m_node->setProperty("outpainting_prompt",m_outpaintTemplate->text().toStdString());const auto oldMask=m_node->getProperty("editor_mask_path","");m_node->setProperty("editor_mask_path",m_mask->text().toStdString());
     if(oldMask!=m_mask->text().toStdString())m_node->setProperty("editor_mask_source","");
     else {

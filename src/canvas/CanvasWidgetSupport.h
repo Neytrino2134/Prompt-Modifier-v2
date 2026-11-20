@@ -3,6 +3,7 @@
 #include "services/StoragePaths.h"
 #include "../app/PromptLibraryDialog.h"
 #include "../services/FrameExport.h"
+#include "../services/BatchMode.h"
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif

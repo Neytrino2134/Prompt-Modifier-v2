@@ -8,6 +8,7 @@
 #include <QScopedValueRollback>
 #include <QScopeGuard>
 #include "rendering/NodeAppearance.h"
+#include "rendering/ToggleAnimationManager.h"
 
 namespace UI {
 namespace {
@@ -25,6 +26,19 @@ QRect glassVisibleRect(CanvasWidget* canvas, QWidget* surface) {
 
 CanvasWidget::CanvasWidget(QWidget *parent) : QWidget(parent) {
     connect(&I18n::Controller::instance(),&I18n::Controller::languageChanged,this,[this] {refreshAllNodes();});
+    // Normal / Batch is global: every generation node animates its switch and repaints together.
+    connect(&Services::BatchMode::instance(),&Services::BatchMode::changed,this,[this](bool on) {
+        for(const auto& [id,entity]:m_scene.getAllEntities()) {
+            const auto node=std::dynamic_pointer_cast<Canvas::NodeEntity>(entity);
+            if(!node)continue;
+            const bool editor=node->getKind()==Canvas::NodeKind::ImageEditor,output=node->getKind()==Canvas::NodeKind::ImageOutput;
+            if(!editor&&!output)continue;
+            node->markDirty();
+            Rendering::ToggleAnimationManager::instance().animate(id,editor?30:4,on,[this,id=id]{m_imageRenderer->getNodeUiRenderer().invalidateNode(id);update();});
+            m_imageRenderer->getNodeUiRenderer().invalidateNode(id);
+        }
+        update();
+    });
     setAttribute(Qt::WA_PaintOnScreen, true);
     setAttribute(Qt::WA_NativeWindow, true);
     setAttribute(Qt::WA_NoSystemBackground, true);

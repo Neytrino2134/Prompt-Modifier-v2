@@ -57,7 +57,8 @@ protected:
         QPainter p(this);p.setRenderHint(QPainter::Antialiasing);
         p.setPen(QPen(hasFocus()?UI::Theme::color("#38bdf8"):UI::Theme::color("#263b52"),1));p.setBrush(UI::Theme::color("#101e30"));p.drawRoundedRect(QRectF(rect()).adjusted(.5,.5,-.5,-.5),9,9);
         const QRectF track(14,height()/2.-11,40,22);
-        const QColor off=UI::Theme::color("#33465c"),on=UI::Theme::color("#00bddd");
+        // Batch API switches are emerald, every other settings switch is violet (theme palette accents).
+        const QColor off=UI::Theme::color("#33465c"),on=text().toLower().contains("batch api")?UI::Theme::emerald():UI::Theme::violet();
         const auto mix=[&](int a,int b){return int(a+(b-a)*m_t);};
         p.setPen(Qt::NoPen);p.setBrush(QColor(mix(off.red(),on.red()),mix(off.green(),on.green()),mix(off.blue(),on.blue())));p.drawRoundedRect(track,11,11);
         p.setBrush(isEnabled()?UI::Theme::color("#e2f1ff"):UI::Theme::color("#63778d"));p.drawEllipse(QPointF(25+18*m_t,height()/2.),8,8);

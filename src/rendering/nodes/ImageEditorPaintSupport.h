@@ -59,6 +59,7 @@ struct ImageEditorPaintContext {
         const bool hover = node.getHoveredEditorControl() == id && enabled;
         p.setPen(Qt::NoPen);
         p.setBrush(tone == 2 ? UI::Theme::color(64, 74, 89)
+                   : tone == 3 ? (hover ? emerald().lighter(112) : emerald()) // Generate in Batch API mode
                    : checked ? (tone == 1 ? emerald() : cyan())
                    : hover ? (tone == 1 ? UI::Theme::color(30, 76, 78) : UI::Theme::color(29, 77, 101)) : UI::Theme::color(24, 36, 52));
         p.drawRoundedRect(rect, 7, 7);
@@ -84,9 +85,11 @@ struct ImageEditorPaintContext {
         const float prog = ToggleAnimationManager::instance().progress(node.getId(), id, on);
         QRectF track(rect.right() - 56, rect.top() + 12, 44, 24);
         p.setPen(Qt::NoPen);
-        const int r = static_cast<int>(53 + (0 - 53) * prog);
-        const int g = static_cast<int>(69 + (165 - 69) * prog);
-        const int b = static_cast<int>(91 + (202 - 91) * prog);
+        // Batch API (id 30) is emerald; every other option switch (Sequence mode, ...) is violet.
+        const QColor onColor = id == 30 ? UI::Theme::emerald() : UI::Theme::violet();
+        const int r = static_cast<int>(53 + (onColor.red() - 53) * prog);
+        const int g = static_cast<int>(69 + (onColor.green() - 69) * prog);
+        const int b = static_cast<int>(91 + (onColor.blue() - 91) * prog);
         p.setBrush(QColor(r, g, b));
         p.drawRoundedRect(track, 12, 12);
         p.setBrush(UI::Theme::color(231, 241, 253));
