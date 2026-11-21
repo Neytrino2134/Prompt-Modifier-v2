@@ -51,7 +51,12 @@ BuildOutcome PackageBuildJob::run(const BuildSettings& input,const QList<Package
     settings.projectRoot=QDir::cleanPath(QFileInfo(settings.projectRoot).absoluteFilePath());
     if(settings.outputDirectory.trimmed().isEmpty())settings.outputDirectory=PackageScanner::defaultOutputDirectory(settings.projectRoot);
     settings.outputDirectory=QDir::cleanPath(QFileInfo(settings.outputDirectory).absoluteFilePath());
-    if(settings.packageName.trimmed().isEmpty())settings.packageName=QFileInfo(settings.projectRoot).fileName();
+    if(settings.packageName.trimmed().isEmpty()) {
+        // Default name from the folder: "01_Desert_Rocks" gives index 01 and name Desert_Rocks.
+        const auto parts=splitFolderName(QFileInfo(settings.projectRoot).fileName());
+        settings.packageName=parts.name;
+        if(settings.packageIndex.trimmed().isEmpty())settings.packageIndex=parts.index;
+    }
 
     if(packages.isEmpty()) {outcome.errors<<QStringLiteral("No packages selected.");return outcome;}
     if(!QDir().mkpath(settings.outputDirectory)) {

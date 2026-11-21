@@ -22,6 +22,7 @@
 #include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QRegularExpressionValidator>
 #include <QSettings>
 #include <QSplitter>
 #include <QTableWidget>
@@ -147,9 +148,25 @@ QWidget* PackageBuilderPage::buildSettingsBox() {
     form->setLabelAlignment(Qt::AlignLeft);
     form->setHorizontalSpacing(10);
     form->setVerticalSpacing(6);
+    m_namePrefix=new QLineEdit(box);
+    m_namePrefix->setPlaceholderText("Pack");
+    m_namePrefix->setToolTip("First part of the package name, e.g. Pack. Leave empty for no prefix.");
+    form->addRow("Name Prefix",m_namePrefix);
+    m_packageIndex=new QLineEdit(box);
+    m_packageIndex->setPlaceholderText("01");
+    m_packageIndex->setToolTip("Package number, e.g. 01. Taken from the folder name (01_Desert_Rocks) when a project is chosen.");
+    m_packageIndex->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral(R"(\d{0,4})")),m_packageIndex));
+    form->addRow("Package Index",m_packageIndex);
     m_packageName=new QLineEdit(box);
     m_packageName->setPlaceholderText("Project folder name");
+    m_packageName->setToolTip("Name part, e.g. Desert_Rocks. Defaults to the folder name without its leading index.");
     form->addRow("Package Name",m_packageName);
+    m_fullName=new QLabel(box);
+    m_fullName->setObjectName("cardText");
+    m_fullName->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    m_fullName->setToolTip("Prefix_Index_Name — the {project_name} value of the archive name");
+    form->addRow("Full Name",m_fullName);
+    for(auto* edit:{m_root,m_namePrefix,m_packageIndex,m_packageName})connect(edit,&QLineEdit::textChanged,this,&PackageBuilderPage::updateFullName);
     auto* outputRow=new QHBoxLayout;
     m_output=new QLineEdit(box);
     m_output->setPlaceholderText("<project>\\Output");
@@ -162,7 +179,7 @@ QWidget* PackageBuilderPage::buildSettingsBox() {
     form->addRow("Output Directory",outputRow);
     connect(m_output,&QLineEdit::editingFinished,this,&PackageBuilderPage::grantFolders);
     m_template=new QLineEdit(box);
-    m_template->setToolTip("Placeholders: {project_name}, {format}, {date}");
+    m_template->setToolTip("Placeholders: {project_name} (full name), {name_prefix}, {package_index}, {name}, {format}, {date}");
     form->addRow("Archive Name",m_template);
     m_compression=new QComboBox(box);
     m_compression->addItem("Store (0)",0);
@@ -263,10 +280,19 @@ void PackageBuilderPage::loadSettings() {
     m_excludeTemp->setChecked(s.value("exclude_temporary",true).toBool());
     m_clearMeshTemp->setChecked(s.value("clear_mesh_temp",false).toBool());
     m_exclusions->setPlainText(s.value("exclusions",standard->exclusions).toStringList().join('\n'));
+    const auto root=s.value("project_root").toString();
+    m_namePrefix->setText(s.value("name_prefix","Pack").toString());
     m_packageName->setText(s.value("package_name").toString());
+    if(s.contains("package_index"))m_packageIndex->setText(s.value("package_index").toString());
+    else if(!root.isEmpty()) {
+        // First start with the index field: take it from the remembered project folder.
+        const auto parts=splitFolderName(QFileInfo(root).fileName());
+        m_packageIndex->setText(parts.index);
+        if(m_packageName->text().trimmed().isEmpty() || m_packageName->text().trimmed()==QFileInfo(root).fileName())m_packageName->setText(parts.name);
+    }
     m_output->setText(s.value("output_dir").toString());
     m_applyingPreset=false;
-    const auto root=s.value("project_root").toString();
+    updateFullName();
     if(m_topSplitter)m_topSplitter->restoreState(s.value("top_splitter").toByteArray());
     if(m_mainSplitter)m_mainSplitter->restoreState(s.value("main_splitter").toByteArray());
     s.endGroup();
@@ -283,6 +309,8 @@ void PackageBuilderPage::saveSettings() const {
     s.beginGroup("package_builder");
     s.setValue("preset",m_preset->currentData());
     s.setValue("project_root",QDir::cleanPath(m_root->text().trimmed()));
+    s.setValue("name_prefix",m_namePrefix->text().trimmed());
+    s.setValue("package_index",m_packageIndex->text().trimmed());
     s.setValue("package_name",m_packageName->text().trimmed());
     s.setValue("output_dir",m_output->text().trimmed());
     s.setValue("name_template",m_template->text().trimmed());
@@ -316,8 +344,13 @@ void PackageBuilderPage::setProjectRoot(const QString& root,bool runScan) {
     // Follow the new project unless the user picked an output folder of their own.
     if(m_output->text().trimmed().isEmpty() || QDir::cleanPath(m_output->text().trimmed()).compare(previousDefault,Qt::CaseInsensitive)==0)
         m_output->clear();
-    const QString previousName=QFileInfo(m_scan.projectRoot).fileName();
-    if(m_packageName->text().trimmed().isEmpty() || m_packageName->text().trimmed()==previousName)m_packageName->setText(QFileInfo(clean).fileName());
+    // Index and name follow the folder ("01_Desert_Rocks") unless the user typed their own.
+    const auto previous=splitFolderName(QFileInfo(m_scan.projectRoot).fileName());
+    const auto next=splitFolderName(QFileInfo(clean).fileName());
+    const QString name=m_packageName->text().trimmed();
+    if(name.isEmpty() || name==previous.name || name==QFileInfo(m_scan.projectRoot).fileName())m_packageName->setText(next.name);
+    const QString index=m_packageIndex->text().trimmed();
+    if(index.isEmpty() || index==previous.index)m_packageIndex->setText(next.index);
     m_overrides.clear();
     m_scan=ScanResult{};
     m_scan.projectRoot=clean;
@@ -368,6 +401,15 @@ void PackageBuilderPage::markCustom() {
     m_preset->setCurrentIndex(custom);
     m_applyingPreset=false;
 }
+void PackageBuilderPage::updateFullName() {
+    if(!m_fullName)return;
+    BuildSettings settings;
+    settings.namePrefix=m_namePrefix->text();
+    settings.packageIndex=m_packageIndex->text();
+    settings.packageName=m_packageName->text().trimmed().isEmpty()
+        ?splitFolderName(QFileInfo(m_root->text().trimmed()).fileName()).name:m_packageName->text();
+    m_fullName->setText(fullPackageName(settings));
+}
 QStringList PackageBuilderPage::presetCategories() const {
     const auto* p=preset(m_preset->currentData().toString());
     if(p && !p->custom)return p->categories;
@@ -380,7 +422,14 @@ QStringList PackageBuilderPage::presetCategories() const {
 QJsonObject PackageBuilderPage::settingsArguments() const {
     BuildSettings settings;
     settings.projectRoot=QDir::cleanPath(m_root->text().trimmed());
-    settings.packageName=m_packageName->text().trimmed().isEmpty()?QFileInfo(settings.projectRoot).fileName():m_packageName->text().trimmed();
+    settings.namePrefix=m_namePrefix->text().trimmed();
+    settings.packageIndex=m_packageIndex->text().trimmed();
+    settings.packageName=m_packageName->text().trimmed();
+    if(settings.packageName.isEmpty()) {
+        const auto parts=splitFolderName(QFileInfo(settings.projectRoot).fileName());
+        settings.packageName=parts.name;
+        if(settings.packageIndex.isEmpty())settings.packageIndex=parts.index;
+    }
     settings.outputDirectory=outputDirectory();
     settings.nameTemplate=m_template->text().trimmed();
     settings.compressionLevel=m_compression->currentData().toInt();
@@ -619,7 +668,7 @@ void PackageBuilderPage::openOutput() {
 }
 
 void PackageBuilderPage::setBusy(bool busy,const QString& what) {
-    for(QWidget* w:std::initializer_list<QWidget*>{m_root,m_browse,m_scanButton,m_scanAction,m_buildButton,m_preset,m_packageName,m_output,
+    for(QWidget* w:std::initializer_list<QWidget*>{m_root,m_browse,m_scanButton,m_scanAction,m_buildButton,m_preset,m_namePrefix,m_packageIndex,m_packageName,m_output,
                                                   m_template,m_compression,m_preserve,m_overwrite,m_excludeTemp,m_exclusions,m_table})
         w->setEnabled(!busy);
     m_cancelButton->setEnabled(busy);

@@ -71,7 +71,11 @@ struct ScanResult {
 // Settings of one build. Also the JSON arguments of package.build_archives.
 struct BuildSettings {
     QString projectRoot;
-    QString packageName;              // {project_name}
+    // The full package name is <namePrefix>_<packageIndex>_<packageName>, empty parts left out,
+    // e.g. "Pack" + "01" + "Desert_Rocks" = "Pack_01_Desert_Rocks". It is {project_name}.
+    QString namePrefix;               // {name_prefix}, e.g. "Pack"
+    QString packageIndex;             // {package_index}, e.g. "01"
+    QString packageName;              // {name}, e.g. "Desert_Rocks"
     QString outputDirectory;
     QString nameTemplate=QStringLiteral("{project_name}_{format}.zip");
     int compressionLevel=6;           // 0 = store, 1..9 deflate
@@ -87,6 +91,11 @@ struct BuildSettings {
     static BuildSettings fromJson(const QJsonObject& json);
 };
 
+// "01_Desert_Rocks" -> {"01","Desert_Rocks"}; a folder without a leading number keeps its name.
+struct FolderNameParts {QString index;QString name;};
+FolderNameParts splitFolderName(const QString& folderName);
+// Prefix, index and name joined with "_" (empty parts skipped); "Package" when all are empty.
+QString fullPackageName(const BuildSettings& settings);
 QString archiveName(const BuildSettings& settings,const QString& categoryKey);
 QString formatBytes(qint64 bytes);
 }

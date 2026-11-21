@@ -350,6 +350,26 @@ private slots:
         QCOMPARE(archiveName(s,"FBX"),QStringLiteral("Desert_Stones_FBX.zip"));
         s.nameTemplate="{project_name}/{format}:v1";
         QCOMPARE(archiveName(s,"GLB"),QStringLiteral("Desert_Stones_GLB_v1.zip"));
+        // Prefix, index and name.
+        const auto parts=splitFolderName("01_Desert_Rocks");
+        QCOMPARE(parts.index,QStringLiteral("01"));
+        QCOMPARE(parts.name,QStringLiteral("Desert_Rocks"));
+        QVERIFY(splitFolderName("Desert_Rocks").index.isEmpty());
+        QCOMPARE(splitFolderName("Desert_Rocks").name,QStringLiteral("Desert_Rocks"));
+        QCOMPARE(splitFolderName("12 - Cliffs").name,QStringLiteral("Cliffs"));
+        BuildSettings pack;
+        pack.namePrefix="Pack";
+        pack.packageIndex="01";
+        pack.packageName="Desert_Rocks";
+        QCOMPARE(fullPackageName(pack),QStringLiteral("Pack_01_Desert_Rocks"));
+        QCOMPARE(archiveName(pack,"FBX"),QStringLiteral("Pack_01_Desert_Rocks_FBX.zip"));
+        pack.nameTemplate="{name_prefix}-{package_index}-{name}-{format}";
+        QCOMPARE(archiveName(pack,"GLB"),QStringLiteral("Pack-01-Desert_Rocks-GLB.zip"));
+        pack.packageIndex.clear();
+        QCOMPARE(fullPackageName(pack),QStringLiteral("Pack_Desert_Rocks"));
+        const auto back=BuildSettings::fromJson(pack.toJson());
+        QCOMPARE(back.namePrefix,QStringLiteral("Pack"));
+        QCOMPARE(fullPackageName(BuildSettings{}),QStringLiteral("Package"));
     }
 
     void asyncDispatch() {

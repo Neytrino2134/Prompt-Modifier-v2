@@ -94,7 +94,7 @@ ScanResult ScanResult::fromJson(const QJsonObject& json) {
 }
 
 QJsonObject BuildSettings::toJson() const {
-    return {{"project_root",projectRoot},{"package_name",packageName},{"output_dir",outputDirectory},{"name_template",nameTemplate},
+    return {{"project_root",projectRoot},{"name_prefix",namePrefix},{"package_index",packageIndex},{"package_name",packageName},{"output_dir",outputDirectory},{"name_template",nameTemplate},
             {"compression_level",compressionLevel},{"preserve_structure",preserveFolderStructure},{"overwrite_existing",overwriteExisting},
             {"exclude_temporary",excludeTemporaryFiles},{"exclusions",QJsonArray::fromStringList(exclusions)},
             {"large_archive_bytes",double(largeArchiveBytes)},{"clear_mesh_temp",clearMeshTemp}};
@@ -102,6 +102,8 @@ QJsonObject BuildSettings::toJson() const {
 BuildSettings BuildSettings::fromJson(const QJsonObject& json) {
     BuildSettings s;
     s.projectRoot=json.value("project_root").toString();
+    s.namePrefix=json.value("name_prefix").toString();
+    s.packageIndex=json.value("package_index").toString();
     s.packageName=json.value("package_name").toString();
     s.outputDirectory=json.value("output_dir").toString();
     s.nameTemplate=json.value("name_template").toString(s.nameTemplate);
@@ -115,10 +117,28 @@ BuildSettings BuildSettings::fromJson(const QJsonObject& json) {
     return s;
 }
 
+FolderNameParts splitFolderName(const QString& folderName) {
+    static const QRegularExpression numbered(QStringLiteral(R"(^\s*(\d{1,4})[\s_.\-]+(\S.*?)\s*$)"));
+    const auto match=numbered.match(folderName);
+    if(match.hasMatch())return {match.captured(1),match.captured(2)};
+    return {QString(),folderName.trimmed()};
+}
+QString fullPackageName(const BuildSettings& settings) {
+    QStringList parts;
+    for(const QString& part:{settings.namePrefix,settings.packageIndex,settings.packageName}) {
+        QString clean=part.trimmed();
+        while(clean.startsWith('_'))clean.remove(0,1);
+        while(clean.endsWith('_'))clean.chop(1);
+        if(!clean.isEmpty())parts<<clean;
+    }
+    return parts.isEmpty()?QStringLiteral("Package"):parts.join('_');
+}
 QString archiveName(const BuildSettings& settings,const QString& categoryKey) {
     QString name=settings.nameTemplate.trimmed().isEmpty()?QStringLiteral("{project_name}_{format}.zip"):settings.nameTemplate.trimmed();
-    const QString project=settings.packageName.trimmed().isEmpty()?QStringLiteral("Package"):settings.packageName.trimmed();
-    name.replace("{project_name}",project).replace("{package_name}",project).replace("{format}",categoryKey)
+    const QString project=fullPackageName(settings);
+    name.replace("{project_name}",project).replace("{package_name}",project)
+        .replace("{name_prefix}",settings.namePrefix.trimmed()).replace("{package_index}",settings.packageIndex.trimmed())
+        .replace("{name}",settings.packageName.trimmed()).replace("{format}",categoryKey)
         .replace("{date}",QDate::currentDate().toString("yyyy-MM-dd"));
     // An archive name is a single file name: no folders, no characters Windows rejects.
     name.replace(QRegularExpression(QStringLiteral(R"([<>:"/\\|?*\x00-\x1f])")),QStringLiteral("_"));

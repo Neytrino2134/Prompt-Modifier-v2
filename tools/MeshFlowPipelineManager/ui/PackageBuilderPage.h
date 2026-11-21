@@ -42,6 +42,7 @@ private:
     void setProjectRoot(const QString& root,bool scan);
     void applyPreset(const QString& id);
     void markCustom();
+    void updateFullName();
     void scan();
     void build();
     void openOutput();
@@ -70,7 +71,10 @@ private:
     QComboBox* m_preset=nullptr;
     QTableWidget* m_table=nullptr;
     QLabel* m_scanSummary=nullptr;
+    QLineEdit* m_namePrefix=nullptr;
+    QLineEdit* m_packageIndex=nullptr;
     QLineEdit* m_packageName=nullptr;
+    QLabel* m_fullName=nullptr;
     QLineEdit* m_output=nullptr;
     QLineEdit* m_template=nullptr;
     QComboBox* m_compression=nullptr;

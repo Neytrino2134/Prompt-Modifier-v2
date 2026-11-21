@@ -16,8 +16,10 @@ QJsonObject settingsProperties() {
     return {
         {"project_root",stringProperty("Root folder of the finished project, e.g. D:/Assets/Desert_Stones")},
         {"output_dir",stringProperty("Folder for the archives (default: <project_root>/Output). Never packed itself.")},
-        {"package_name",stringProperty("Value of {project_name} in the name template (default: project folder name)")},
-        {"name_template",stringProperty("Archive name template; placeholders {project_name}, {format}, {date}")},
+        {"name_prefix",stringProperty("Name prefix, e.g. Pack. Full name = <name_prefix>_<package_index>_<package_name>, empty parts skipped")},
+        {"package_index",stringProperty("Package index, e.g. 01 (default with an empty package_name: the leading number of the folder name)")},
+        {"package_name",stringProperty("Package name, e.g. Desert_Rocks (default: project folder name without its leading index)")},
+        {"name_template",stringProperty("Archive name template; placeholders {project_name} (full name), {name_prefix}, {package_index}, {name}, {format}, {date}")},
         {"compression_level",QJsonObject{{"type","integer"},{"minimum",0},{"maximum",9},{"description","0 = store, 1..9 = deflate"}}},
         {"preserve_structure",QJsonObject{{"type","boolean"},{"description","Keep the category folder as the archive's root folder"}}},
         {"overwrite_existing",QJsonObject{{"type","boolean"},{"description","Replace archives that already exist"}}},
