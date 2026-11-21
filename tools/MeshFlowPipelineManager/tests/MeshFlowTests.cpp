@@ -8,6 +8,7 @@
 #include "modules/PackageBuilder/PackageBuilderTools.h"
 #include "modules/PackageBuilder/PackagePresets.h"
 #include "modules/PackageBuilder/PackageScanner.h"
+#include "modules/PackageBuilder/ZipArchiveWriter.h"
 #include <QCryptographicHash>
 #include <QDirIterator>
 #include <QJsonArray>
@@ -396,7 +397,24 @@ private slots:
         writeFile(root+"/!Unreal/FBX/SM_Desert_Stones_01_01_LOD0.fbx","fbx");
         writeFile(root+"/!Unreal/FBX/Textures/T_Desert_Stones_01_01_BaseColor.png","png");
         writeFile(root+"/!Unreal/GLB/Desert_Stones_01_01.glb","glb");
-        writeFile(root+"/!Unreal/FinalProject/Final.uproject","{}");
+        // !Unreal/FinalProject: exports stamped in their names; the newest with a ZIP wins.
+        const QString final=root+"/!Unreal/FinalProject";
+        const auto makeZip=[&](const QString& path,const QByteArray& content) {
+            writeFile(temp.path()+"/zip-src/payload.bin",content);
+            QDir().mkpath(QFileInfo(path).absolutePath());
+            ZipArchiveWriter writer;
+            QVERIFY(writer.open(path,6));
+            QVERIFY(writer.addFile(temp.path()+"/zip-src/payload.bin","Project/payload.bin"));
+            QVERIFY(writer.close());
+        };
+        makeZip(final+"/2026-11-03_18-47-47/Old_Project.zip","undated");
+        makeZip(final+"/01_Desert_Rocks_Unreal_2026-11-21_21-00-00/Pack_01_Desert_Rocks_Project.zip","older");
+        makeZip(final+"/01_Desert_Rocks_Unreal_2026-11-21_23-20-36/Pack_01_Desert_Rocks_Project.zip",pseudoRandom(20000,7));
+        makeZip(final+"/01_Desert_Rocks_Unreal_2026-11-21_23-20-36/Pack_01_Desert_Rocks_Renders.zip","renders");
+        makeZip(final+"/01_Desert_Rocks_Unreal_2026-11-21_23-20-36/Pack_01_Desert_Rocks_Project/Inner_Project.zip","unpacked");
+        makeZip(final+"/01_Desert_Rocks_UEFN_2026-11-21_23-24-24/01_Desert_Rocks_UEFN_Source.zip",pseudoRandom(15000,8));
+        writeFile(final+"/01_Desert_Rocks_UEFN_2026-11-22_00-00-00/UEFNSourceReport.json","{}");  // newer, no ZIP yet
+        QDir(temp.path()+"/zip-src").removeRecursively();
         writeFile(root+"/!Unreal/!Desert_Rocks_FBX.zip","old");
         writeFile(root+"/!ZBrush/ZTL/Desert_Stones_01_01.ztl","ztl");
         writeFile(root+"/!ZBrush/Mesh/Generated.001/high.obj",pseudoRandom(5000,6));
@@ -412,7 +430,15 @@ private slots:
         settings.exclusions=defaultExclusions();
         const auto scan=PackageScanner::scan(settings);
         QVERIFY(scan.layout==Layout::MeshFlow);
-        QCOMPARE(scan.packages.size(),5);
+        QCOMPARE(scan.packages.size(),7);
+        const auto* project=packageOf(scan,"Project");
+        QVERIFY(project && project->found);
+        QCOMPARE(QFileInfo(project->sourceFolder).fileName(),QStringLiteral("01_Desert_Rocks_Unreal_2026-11-21_23-20-36"));
+        QCOMPARE(project->fileCount,1);                             // not Renders.zip, not the unpacked folder
+        const auto* uefn=packageOf(scan,"UEFN_Source");
+        QVERIFY(uefn && uefn->found);
+        QCOMPARE(QFileInfo(uefn->sourceFolder).fileName(),QStringLiteral("01_Desert_Rocks_UEFN_2026-11-21_23-24-24"));
+        QCOMPARE(uefn->fileCount,1);
         QCOMPARE(packageOf(scan,"Blend_Lowpoly")->fileCount,2);     // .blend1 excluded, Generated belongs to highpoly
         QCOMPARE(packageOf(scan,"Blend_Highpoly")->fileCount,2);
         QCOMPARE(packageOf(scan,"ZBrush")->fileCount,1);            // only !ZBrush/ZTL
@@ -423,7 +449,8 @@ private slots:
         QVERIFY(scan.warnings.join(' ').contains("!Notes"));
         const QString notes=scan.notes.join('\n');
         QVERIFY(notes.contains("!Renders is skipped") && notes.contains("!SourceFiles is skipped"));
-        QVERIFY(notes.contains("FinalProject/") && notes.contains("!Desert_Rocks_FBX.zip") && notes.contains("job.json"));
+        QVERIFY(!notes.contains("FinalProject/") && notes.contains("!Desert_Rocks_FBX.zip") && notes.contains("job.json"));
+        QVERIFY(notes.contains("01_Desert_Rocks_UEFN_2026-11-21_23-24-24"));
         QCOMPARE(scan.meshTempFiles,qint64(1));
         QCOMPARE(scan.meshTempBytes,qint64(5000));
 
@@ -443,7 +470,7 @@ private slots:
         args.insert("overwrite_existing",true);
         const auto built=dispatcher->invokeSync("package.build_archives",args,Caller::Ui);
         QVERIFY2(built.ok,qPrintable(built.error));
-        QCOMPARE(built.data.value("built").toInt(),5);
+        QCOMPARE(built.data.value("built").toInt(),7);
         const auto mesh=built.data.value("mesh_temp").toObject();
         QVERIFY2(mesh.value("cleared").toBool(),qPrintable(mesh.value("reason").toString()));
         QVERIFY(!QFileInfo::exists(root+"/!ZBrush/Mesh"));
@@ -453,6 +480,10 @@ private slots:
         QCOMPARE(low.fileEntries,2);
         QCOMPARE(ArchiveValidator::validate(output+"/Desert_Rocks_Blend_Highpoly.zip").fileEntries,2);
         QCOMPARE(ArchiveValidator::validate(output+"/Desert_Rocks_ZBrush.zip").fileEntries,1);
+        // Export ZIPs are copied byte for byte under the package name.
+        const auto sameBytes=[](const QString& a,const QString& b){QFile fa(a),fb(b);return fa.open(QIODevice::ReadOnly) && fb.open(QIODevice::ReadOnly) && fa.readAll()==fb.readAll();};
+        QVERIFY(sameBytes(output+"/Desert_Rocks_Project.zip",final+"/01_Desert_Rocks_Unreal_2026-11-21_23-20-36/Pack_01_Desert_Rocks_Project.zip"));
+        QVERIFY(sameBytes(output+"/Desert_Rocks_UEFN_Source.zip",final+"/01_Desert_Rocks_UEFN_2026-11-21_23-24-24/01_Desert_Rocks_UEFN_Source.zip"));
         // Sources other than the cleared temp folder are untouched, the root blend included.
         auto after=hashTree(root);
         for(auto it=after.begin();it!=after.end();)it=it.key().startsWith("Output/")?after.erase(it):std::next(it);

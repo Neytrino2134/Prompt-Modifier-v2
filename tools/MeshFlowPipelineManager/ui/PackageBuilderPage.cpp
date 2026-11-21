@@ -477,8 +477,11 @@ void PackageBuilderPage::fillTable(const ScanResult& result) {
         m_table->setItem(row,ColInclude,include);
         const auto* info=category(p.category);
         const bool blend=p.category=="Blender" || p.category.startsWith(QLatin1String("Blend_"));
-        auto* type=new QTableWidgetItem(Theme::icon(p.category=="Unreal"?"gamepad":p.category=="Previews"?"eye":blend?"stack":"cube",16),info?info->title:p.category);
-        type->setToolTip(QStringLiteral("Archive format name: %1").arg(p.category));
+        const bool copy=info && info->copiesZip();
+        auto* type=new QTableWidgetItem(Theme::icon(p.category=="Unreal" || copy?"gamepad":p.category=="Previews"?"eye":blend?"stack":"cube",16),info?info->title:p.category);
+        type->setToolTip(copy?QStringLiteral("Archive format name: %1. The ZIP of the newest %2 export in !Unreal/FinalProject is copied as it is.")
+                                  .arg(p.category,info->latestExport)
+                             :QStringLiteral("Archive format name: %1").arg(p.category));
         m_table->setItem(row,ColType,type);
 
         auto* sourceCell=new QWidget(m_table);
@@ -487,6 +490,7 @@ void PackageBuilderPage::fillTable(const ScanResult& result) {
         sourceRow->setSpacing(4);
         QString shown=p.sourceFolder.isEmpty()?QStringLiteral("—"):QDir::toNativeSeparators(
             p.sourceFolder.startsWith(result.projectRoot+'/',Qt::CaseInsensitive)?p.sourceFolder.mid(result.projectRoot.size()+1):p.sourceFolder);
+        if(copy && !p.sourceFolder.isEmpty() && !p.manual)shown=QFileInfo(p.sourceFolder).fileName();  // the export's date is in its name
         if(p.manual)shown+=QStringLiteral("  (manual)");
         auto* path=new QLabel(shown,sourceCell);
         path->setToolTip(QDir::toNativeSeparators(p.sourceFolder));

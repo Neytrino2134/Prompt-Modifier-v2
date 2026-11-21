@@ -11,6 +11,8 @@ namespace MeshFlow::Package {
 //  - MeshFlow: the AI Retopo Toolkit pack with "!" folders — !Blend (Generated.N.blend
 //    highpoly and <Asset>_XX_NN.blend lowpoly), !Unreal/FBX, !Unreal/GLB, !ZBrush/ZTL.
 //    !Renders and !SourceFiles are skipped, !ZBrush/Mesh is the temporary ZTL export folder.
+//    From !Unreal/FinalProject the ZIPs of the newest <Asset>_Unreal_<date_time> (UE project) and
+//    <Asset>_UEFN_<date_time> (UEFN source) exports are copied to the output as they are.
 enum class Layout { Classic, MeshFlow };
 QString toString(Layout layout);
 
@@ -26,6 +28,10 @@ struct Category {
     bool meshflow=false;           // used in the MeshFlow pack layout
     QStringList includeFiles;      // file name wildcards that are packed (empty = all files)
     QStringList excludeFiles;      // file name wildcards that are never packed by this category
+    // Ready-made ZIP from the newest !Unreal/FinalProject/<Asset>_<kind>_<yyyy-MM-dd_HH-mm-ss> folder
+    // ("Unreal" or "UEFN"). Such a category is copied to the output, not packed.
+    QString latestExport;
+    bool copiesZip() const {return !latestExport.isEmpty();}
     bool acceptsFile(const QString& fileName) const;
 };
 const QList<Category>& categories();

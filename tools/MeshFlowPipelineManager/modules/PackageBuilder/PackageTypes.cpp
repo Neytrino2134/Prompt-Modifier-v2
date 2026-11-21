@@ -29,6 +29,13 @@ const QList<Category>& categories() {
         add({"ZBrush","ZBrush",{"!ZBrush/ZTL","ZBrush","ZTL"},{".ztl",".zpr"},".ztl",false},true,true);
         add({"FBX","FBX",{"!Unreal/FBX","FBX"},{".fbx"},"FBX",true},true,true);
         add({"GLB","GLB",{"!Unreal/GLB","GLB","GLTF","glTF"},{".glb",".gltf"},"GLB/glTF",false},true,true);
+        // !Unreal/FinalProject: the newest Unreal and UEFN exports already hold their ZIPs; they are copied.
+        Category project{"Project","UE Project (latest)",{"!Unreal/FinalProject"},{".zip"},"*_Project.zip",false};
+        project.latestExport=QStringLiteral("Unreal");
+        add(project,false,true,{"*_Project.zip"});
+        Category uefn{"UEFN_Source","UEFN Source (latest)",{"!Unreal/FinalProject"},{".zip"},"*_UEFN_Source.zip",false};
+        uefn.latestExport=QStringLiteral("UEFN");
+        add(uefn,false,true,{"*_UEFN_Source.zip"});
         add({"Unreal","Unreal",{"Unreal","UE","UE5","UnrealEngine"},{".uproject"},".uproject",false},true,false);
         add({"Previews","Previews",{"Previews","Preview","Renders","Screenshots"},{".png",".jpg",".jpeg",".webp",".tif",".tiff",".exr",".mp4"},"preview image",false},true,false);
         return list;

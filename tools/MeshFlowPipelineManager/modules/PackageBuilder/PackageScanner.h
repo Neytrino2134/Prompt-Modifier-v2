@@ -28,6 +28,9 @@ public:
     static ScanResult scan(const BuildSettings& settings,const QMap<QString,QString>& overrides={},
                            const std::optional<QStringList>& includeCategories=std::nullopt,const std::atomic_bool* cancel=nullptr);
     static QString findCategoryFolder(const QString& projectRoot,const Category& category);
+    // Newest <Asset>_<kind>_<yyyy-MM-dd_HH-mm-ss> folder under finalProject that holds the
+    // category's ZIP (date and time from the folder name). Empty when there is none.
+    static QString latestExportFolder(const QString& finalProject,const Category& category);
     // MeshFlow when the root holds !Blend, !Unreal or !ZBrush.
     static Layout detectLayout(const QString& projectRoot);
     static ExclusionRules rulesFor(const QString& categoryKey,const QString& categoryFolder,const BuildSettings& settings);

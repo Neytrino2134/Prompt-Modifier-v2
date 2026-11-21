@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
+#include <QRegularExpression>
 
 namespace MeshFlow::Package {
 namespace {
@@ -40,8 +41,31 @@ Layout PackageScanner::detectLayout(const QString& projectRoot) {
         if(!childFolder(projectRoot,QString::fromLatin1(name)).isEmpty())return Layout::MeshFlow;
     return Layout::Classic;
 }
+QString PackageScanner::latestExportFolder(const QString& finalProject,const Category& category) {
+    if(finalProject.isEmpty() || !category.copiesZip())return {};
+    const QRegularExpression stamped(QStringLiteral(R"(^.+_%1_(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})$)")
+                                         .arg(QRegularExpression::escape(category.latestExport)),QRegularExpression::CaseInsensitiveOption);
+    QString best,bestStamp;
+    for(const auto& folder:QDir(finalProject).entryInfoList(QDir::Dirs|QDir::NoDotAndDotDot|QDir::Hidden,QDir::Name)) {
+        if(folder.isSymLink() || folder.isJunction())continue;
+        const auto match=stamped.match(folder.fileName());
+        if(!match.hasMatch() || match.captured(1)<=bestStamp)continue;  // yyyy-MM-dd_HH-mm-ss sorts as text
+        bool hasZip=false;
+        for(const auto& file:QDir(folder.absoluteFilePath()).entryInfoList(QDir::Files|QDir::Hidden))
+            if(category.acceptsFile(file.fileName())) {hasZip=true;break;}
+        if(!hasZip)continue;
+        best=clean(folder.absoluteFilePath());
+        bestStamp=match.captured(1);
+    }
+    return best;
+}
 QString PackageScanner::findCategoryFolder(const QString& projectRoot,const Category& category) {
     const QDir root(projectRoot);
+    if(category.copiesZip()) {
+        for(const auto& name:category.folderNames)
+            if(const auto found=latestExportFolder(relativeFolder(projectRoot,name),category);!found.isEmpty())return found;
+        return {};
+    }
     const auto folders=root.entryInfoList(QDir::Dirs|QDir::NoDotAndDotDot|QDir::Hidden,QDir::Name);
     for(const auto& name:category.folderNames)
         if(const auto found=relativeFolder(projectRoot,name);!found.isEmpty())return found;
@@ -81,6 +105,7 @@ CollectResult PackageScanner::collectFiles(const QString& categoryFolder,const Q
                 continue;
             }
             if(info.isDir()) {
+                if(owner && owner->copiesZip())continue;  // only the export's own ZIP, not its unpacked folders
                 // The output folder may sit inside a category folder; archives never contain it.
                 if(isInside(info.absoluteFilePath(),output) || rules.excludesDirectory(relative)) {++result.excludedCount;continue;}
                 subdirs<<relative;
@@ -153,6 +178,11 @@ ScanResult PackageScanner::scan(const BuildSettings& input,const QMap<QString,QS
             package.status=QStringLiteral("Ready");
             if(!hasSignature)package.warnings<<QStringLiteral("No %1 files found.").arg(category.signatureLabel);
             if(category.expectsTextures && !hasTexture)package.warnings<<QStringLiteral("No texture images found (not an error).");
+            if(category.copiesZip()) {
+                if(package.fileCount>1)package.warnings<<QStringLiteral("%1 ZIPs match %2; only one is expected.").arg(package.fileCount).arg(category.signatureLabel);
+                result.notes<<QStringLiteral("%1: newest export %2 (%3) is copied as it is.")
+                    .arg(category.title,QFileInfo(package.sourceFolder).fileName(),files.files.isEmpty()?QString():files.files.first().relativePath);
+            }
             if(package.totalBytes>settings.largeArchiveBytes)
                 package.warnings<<QStringLiteral("Unusually large: %1 before compression.").arg(formatBytes(package.totalBytes));
         }
@@ -177,8 +207,8 @@ void PackageScanner::describePackFolders(ScanResult& result) {
                 && name.compare(QLatin1String("!ZBrush"),Qt::CaseInsensitive)!=0)
             result.warnings<<QStringLiteral("%1 is not a known pack folder and is not packed.").arg(name);
     }
-    // Only !Unreal/FBX, !Unreal/GLB and !ZBrush/ZTL are packed from these folders.
-    const QList<QPair<QString,QStringList>> partial={{"!Unreal",{"FBX","GLB"}},{"!ZBrush",{"ZTL","Mesh"}}};
+    // Only !Unreal/FBX, !Unreal/GLB, !Unreal/FinalProject (newest exports) and !ZBrush/ZTL are used.
+    const QList<QPair<QString,QStringList>> partial={{"!Unreal",{"FBX","GLB","FinalProject"}},{"!ZBrush",{"ZTL","Mesh"}}};
     for(const auto& [folderName,packed]:partial) {
         const QString folder=childFolder(root,folderName);
         if(folder.isEmpty())continue;

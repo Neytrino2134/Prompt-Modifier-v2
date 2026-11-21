@@ -10,10 +10,10 @@ const QList<Preset>& presets() {
         {"meshflow_standard","MeshFlow Standard","Every category as its own archive, normal compression, folder structure kept.",
          categoryKeys(),"{project_name}_{format}.zip",6,defaultExclusions(),true,false},
         {"fab","FAB Marketplace","Engine-ready formats for FAB: FBX, GLB, Unreal project and previews; maximum compression.",
-         {"FBX","GLB","Unreal","Previews"},"{project_name}_{format}.zip",9,
+         {"FBX","GLB","Unreal","Project","UEFN_Source","Previews"},"{project_name}_{format}.zip",9,
          defaultExclusions()+QStringList{".DS_Store","Thumbs.db"},true,false},
         {"gumroad","Gumroad","Source files for direct sale: Blender, ZBrush, FBX, GLB and previews.",
-         {"Blender","Blend_Lowpoly","Blend_Highpoly","ZBrush","FBX","GLB","Previews"},"{project_name}-{format}.zip",9,
+         {"Blender","Blend_Lowpoly","Blend_Highpoly","ZBrush","FBX","GLB","Project","UEFN_Source","Previews"},"{project_name}-{format}.zip",9,
          defaultExclusions()+QStringList{".DS_Store","Thumbs.db"},true,false},
         {"custom","Custom","Your own selection and settings.",{},{},6,{},true,true},
     };

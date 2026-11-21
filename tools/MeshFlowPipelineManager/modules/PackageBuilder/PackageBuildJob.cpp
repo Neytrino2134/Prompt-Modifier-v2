@@ -95,6 +95,11 @@ BuildOutcome PackageBuildJob::run(const BuildSettings& input,const QList<Package
         if(item.collected.cancelled) {outcome.cancelled=true;return outcome;}
         for(const auto& note:item.collected.skipped)context.warning(QStringLiteral("%1: %2").arg(source.category,note));
         if(item.collected.files.isEmpty()) {skip(QStringLiteral("No files to pack after exclusions."));continue;}
+        if(category->copiesZip() && item.collected.files.size()!=1) {
+            skip(QStringLiteral("%1 ZIPs match %2 in %3; exactly one is expected.").arg(item.collected.files.size())
+                     .arg(category->signatureLabel,QDir::toNativeSeparators(source.sourceFolder)));
+            continue;
+        }
         for(const auto& f:item.collected.files)item.bytes+=f.size;
         totalBytes+=item.bytes;
         totalFiles+=item.collected.files.size();
@@ -111,62 +116,108 @@ BuildOutcome PackageBuildJob::run(const BuildSettings& input,const QList<Package
         archive.sourceBytes=item.bytes;
         const QString archiveFile=QFileInfo(item.archivePath).fileName();
         if(context.isCancelled()) {outcome.cancelled=true;break;}
-        context.info(QStringLiteral("Building %1 — %2 files, %3").arg(archiveFile).arg(archive.files).arg(formatBytes(item.bytes)));
+        const auto* category=Package::category(item.source.category);
+        const bool copy=category && category->copiesZip();
+        const auto reportProgress=[&]{
+            ToolProgress p;
+            p.overall=totalBytes>0?double(doneBytes)/double(totalBytes):double(doneFiles)/double(qMax<qint64>(1,totalFiles));
+            p.current=archiveFile;p.filesDone=doneFiles;p.filesTotal=totalFiles;p.bytesDone=doneBytes;p.bytesTotal=totalBytes;
+            context.progress(p);
+        };
 
-        const QString rootFolder=settings.preserveFolderStructure?QFileInfo(item.source.sourceFolder).fileName():QString();
+        const QString rootFolder=!copy && settings.preserveFolderStructure?QFileInfo(item.source.sourceFolder).fileName():QString();
         const QString prefix=rootFolder.isEmpty()?QString():rootFolder+'/';
         const QString token=QString::number(QRandomGenerator::global()->generate64(),36);
         const QString partial=item.archivePath+'.'+token+ExclusionRules::temporarySuffix();
-
-        ZipArchiveWriter writer;
-        bool ok=writer.open(partial,settings.compressionLevel);
         QStringList expected;
-        if(ok && !prefix.isEmpty())ok=writer.addDirectory(rootFolder);
-        for(const auto& folder:item.collected.emptyFolders) {if(!ok)break;ok=writer.addDirectory(prefix+folder);}
-        for(const auto& file:item.collected.files) {
-            if(!ok)break;
-            const QString entry=prefix+file.relativePath;
-            ok=writer.addFile(file.absolutePath,entry,context.cancelFlag,[&](qint64 bytes){
-                doneBytes+=bytes;
-                ToolProgress p;
-                p.overall=totalBytes>0?double(doneBytes)/double(totalBytes):0;
-                p.current=archiveFile;p.filesDone=doneFiles;p.filesTotal=totalFiles;p.bytesDone=doneBytes;p.bytesTotal=totalBytes;
-                context.progress(p);
-            });
-            if(ok) {
-                expected<<entry;
-                ++doneFiles;
-                ToolProgress p;
-                p.overall=totalBytes>0?double(doneBytes)/double(totalBytes):double(doneFiles)/double(qMax<qint64>(1,totalFiles));
-                p.current=archiveFile;p.filesDone=doneFiles;p.filesTotal=totalFiles;p.bytesDone=doneBytes;p.bytesTotal=totalBytes;
-                context.progress(p);
+
+        if(copy) {
+            // A ready-made export ZIP: copied byte for byte, then verified like a built archive.
+            const auto& file=item.collected.files.first();
+            context.info(QStringLiteral("Copying %1 from %2 — %3").arg(archiveFile,QDir::toNativeSeparators(file.absolutePath),formatBytes(item.bytes)));
+            QString copyError;
+            bool cancelled=false;
+            QFile in(file.absolutePath),out(partial);
+            if(!in.open(QIODevice::ReadOnly))copyError=in.errorString();
+            else if(!out.open(QIODevice::WriteOnly|QIODevice::NewOnly))copyError=out.errorString();
+            else {
+                QByteArray buffer(4<<20,Qt::Uninitialized);
+                qint64 read=0;
+                while((read=in.read(buffer.data(),buffer.size()))>0) {
+                    if(context.isCancelled()) {cancelled=true;break;}
+                    if(out.write(buffer.constData(),read)!=read) {copyError=out.errorString();break;}
+                    doneBytes+=read;
+                    reportProgress();
+                }
+                if(read<0)copyError=in.errorString();
+                if(copyError.isEmpty() && !cancelled && !out.flush())copyError=out.errorString();
+                out.close();
             }
-        }
-        const bool closed=writer.close();
-        if(writer.wasCancelled() || context.isCancelled()) {
-            removeOwnPartial(partial);
-            archive.status=QStringLiteral("Cancelled");
-            outcome.archives<<archive;
-            outcome.cancelled=true;
-            context.warning(QStringLiteral("%1 cancelled; partial file removed.").arg(archiveFile));
-            break;
-        }
-        if(!ok || !closed) {
-            removeOwnPartial(partial);
-            archive.status=QStringLiteral("Failed");
-            archive.errors<<writer.errorString();
-            outcome.archives<<archive;
-            context.error(QStringLiteral("%1: %2").arg(archiveFile,writer.errorString()));
-            continue;
+            if(cancelled) {
+                removeOwnPartial(partial);
+                archive.status=QStringLiteral("Cancelled");
+                outcome.archives<<archive;
+                outcome.cancelled=true;
+                context.warning(QStringLiteral("%1 cancelled; partial file removed.").arg(archiveFile));
+                break;
+            }
+            if(copyError.isEmpty() && QFileInfo(partial).size()!=file.size)copyError=QStringLiteral("Copied size differs from the source.");
+            if(!copyError.isEmpty()) {
+                removeOwnPartial(partial);
+                archive.status=QStringLiteral("Failed");
+                archive.errors<<copyError;
+                outcome.archives<<archive;
+                context.error(QStringLiteral("%1: %2").arg(archiveFile,copyError));
+                continue;
+            }
+            ++doneFiles;
+            reportProgress();
+        } else {
+            context.info(QStringLiteral("Building %1 — %2 files, %3").arg(archiveFile).arg(archive.files).arg(formatBytes(item.bytes)));
+            ZipArchiveWriter writer;
+            bool ok=writer.open(partial,settings.compressionLevel);
+            if(ok && !prefix.isEmpty())ok=writer.addDirectory(rootFolder);
+            for(const auto& folder:item.collected.emptyFolders) {if(!ok)break;ok=writer.addDirectory(prefix+folder);}
+            for(const auto& file:item.collected.files) {
+                if(!ok)break;
+                const QString entry=prefix+file.relativePath;
+                ok=writer.addFile(file.absolutePath,entry,context.cancelFlag,[&](qint64 bytes){
+                    doneBytes+=bytes;
+                    reportProgress();
+                });
+                if(ok) {
+                    expected<<entry;
+                    ++doneFiles;
+                    reportProgress();
+                }
+            }
+            const bool closed=writer.close();
+            if(writer.wasCancelled() || context.isCancelled()) {
+                removeOwnPartial(partial);
+                archive.status=QStringLiteral("Cancelled");
+                outcome.archives<<archive;
+                outcome.cancelled=true;
+                context.warning(QStringLiteral("%1 cancelled; partial file removed.").arg(archiveFile));
+                break;
+            }
+            if(!ok || !closed) {
+                removeOwnPartial(partial);
+                archive.status=QStringLiteral("Failed");
+                archive.errors<<writer.errorString();
+                outcome.archives<<archive;
+                context.error(QStringLiteral("%1: %2").arg(archiveFile,writer.errorString()));
+                continue;
+            }
         }
 
         context.info(QStringLiteral("Validating %1").arg(archiveFile));
         ValidationExpectations expect;
         expect.expectedEntries=expected;
         expect.rootFolder=rootFolder;
-        expect.temporaryRules=PackageScanner::rulesFor(archive.category,item.source.sourceFolder,settings);
+        // A copied export is checked for integrity only: its own content rules are the exporter's.
+        if(!copy)expect.temporaryRules=PackageScanner::rulesFor(archive.category,item.source.sourceFolder,settings);
         expect.largeArchiveBytes=settings.largeArchiveBytes;
-        if(PackageScanner::isInside(settings.outputDirectory,item.source.sourceFolder)) {
+        if(!copy && PackageScanner::isInside(settings.outputDirectory,item.source.sourceFolder)) {
             const QString relativeOutput=QDir(item.source.sourceFolder).relativeFilePath(settings.outputDirectory);
             expect.forbiddenPrefixes<<prefix+relativeOutput+'/';
         }
