@@ -627,10 +627,17 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
             } else if (control == L::Search) { rect = chat.composerButton(2); tip = I18n::text("Web search");
             } else if (control == L::Send) { rect = chat.composerButton(3); tip = I18n::text("Send message");
             } else if (control == L::Clear) { rect = chat.clearButton(); tip = I18n::text("Clear conversation");
+            } else if (control == L::ModesToggle) {
+                rect = chat.modesToggle();
+                tip = I18n::text(chat.modesCollapsed ? "Show mode icons" : "Hide mode icons");
             } else if (control >= L::PersonaBase) {
                 const auto& personas = Core::Chat::ChatPersona::getAvailablePersonas();
-                const int index = control - L::PersonaBase;
-                if (index < int(personas.size())) { rect = chat.personaItem(index, int(personas.size())); tip = QString::fromStdString(personas[index].description); }
+                const bool card = control >= L::PersonaCardBase;
+                const int index = control - (card ? L::PersonaCardBase : L::PersonaBase);
+                if (index < int(personas.size())) {
+                    rect = card ? chat.personaCard(index, int(personas.size())) : chat.personaItem(index, int(personas.size()));
+                    tip = QString::fromStdString(personas[index].description);
+                }
             }
             if (!rect.isEmpty() && !tip.isEmpty()) {
                 const auto b = textHover->getBounds();

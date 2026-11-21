@@ -18,8 +18,22 @@ void CanvasWidget::handleGeminiChatMousePress(const std::shared_ptr<Canvas::Node
         update();
     };
 
-    if (control >= Canvas::ChatLayout::PersonaBase) { // persona tabs
-        const int index = control - Canvas::ChatLayout::PersonaBase;
+    if (control == Canvas::ChatLayout::ModesToggle) { // open / close the icon panel
+        const bool open = layout.modesCollapsed;
+        node->setProperty("chat_modes_collapsed", open ? "0" : "1");
+        Rendering::ToggleAnimationManager::instance().animate(node->getId(), 9300, open, [canvas = QPointer<CanvasWidget>(this), id = node->getId()] {
+            if (canvas) {
+                canvas->m_imageRenderer->getNodeUiRenderer().invalidateNode(id);
+                canvas->update();
+            }
+        });
+        m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+        update();
+        return;
+    }
+    if (control >= Canvas::ChatLayout::PersonaBase) { // persona tabs (text row or icon panel)
+        const int index = control >= Canvas::ChatLayout::PersonaCardBase ? control - Canvas::ChatLayout::PersonaCardBase
+                                                                         : control - Canvas::ChatLayout::PersonaBase;
         if (index < int(personas.size())) {
             state.style = personas[index].id;
             refresh();

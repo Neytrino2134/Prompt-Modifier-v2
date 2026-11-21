@@ -18,6 +18,65 @@ void drawIcon(QPainter& p, const QRectF& rect, UI::IconType type, const QColor& 
     renderer.render(&p, QRectF(qRound(rect.center().x() - size / 2.0), qRound(rect.center().y() - size / 2.0), size, size));
 }
 QString providerName(const QString& model) { return Services::Models::isOpenAiText(model) ? "OpenAI" : "Google"; }
+
+// Flat line icons of the chat modes, drawn on a unit square scaled to `box`: stroke only, so they follow the
+// theme colour passed in.
+void drawModeIcon(QPainter& p, const QRectF& box, const std::string& mode, const QColor& color) {
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing);
+    const double s = std::min(box.width(), box.height());
+    const QPointF o(box.center().x() - s / 2, box.center().y() - s / 2);
+    const auto pt = [&](double x, double y) { return QPointF(o.x() + x * s, o.y() + y * s); };
+    p.setPen(QPen(color, std::max(1.4, s / 15.0), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(Qt::NoBrush);
+    const auto star = [&](QPointF c, double r) { // four-point sparkle
+        QPainterPath path;
+        path.moveTo(c.x(), c.y() - r);
+        path.quadTo(c, QPointF(c.x() + r, c.y()));
+        path.quadTo(c, QPointF(c.x(), c.y() + r));
+        path.quadTo(c, QPointF(c.x() - r, c.y()));
+        path.quadTo(c, QPointF(c.x(), c.y() - r));
+        p.drawPath(path);
+    };
+    if (mode == "friend") { // heart
+        QPainterPath path;
+        path.moveTo(pt(0.5, 0.84));
+        path.cubicTo(pt(0.04, 0.54), pt(0.12, 0.10), pt(0.5, 0.32));
+        path.cubicTo(pt(0.88, 0.10), pt(0.96, 0.54), pt(0.5, 0.84));
+        p.drawPath(path);
+    } else if (mode == "prompt") { // terminal prompt  >_
+        p.drawRoundedRect(QRectF(pt(0.12, 0.2), pt(0.88, 0.8)), 0.1 * s, 0.1 * s);
+        p.drawPolyline(QPolygonF({pt(0.27, 0.4), pt(0.4, 0.5), pt(0.27, 0.6)}));
+        p.drawLine(pt(0.48, 0.62), pt(0.68, 0.62));
+    } else if (mode == "script") { // clapperboard
+        p.drawRoundedRect(QRectF(pt(0.14, 0.4), pt(0.86, 0.84)), 0.07 * s, 0.07 * s);
+        p.drawRoundedRect(QRectF(pt(0.14, 0.18), pt(0.86, 0.34)), 0.05 * s, 0.05 * s);
+        for (double x : {0.3, 0.5, 0.7}) p.drawLine(pt(x, 0.18), pt(x + 0.1, 0.34));
+    } else if (mode == "youtube") { // video tile with a play triangle
+        p.drawRoundedRect(QRectF(pt(0.08, 0.24), pt(0.92, 0.76)), 0.15 * s, 0.15 * s);
+        p.setBrush(color);
+        p.drawPolygon(QPolygonF({pt(0.42, 0.38), pt(0.42, 0.62), pt(0.63, 0.5)}));
+    } else if (mode == "developer") { // </>
+        p.drawPolyline(QPolygonF({pt(0.36, 0.3), pt(0.16, 0.5), pt(0.36, 0.7)}));
+        p.drawPolyline(QPolygonF({pt(0.64, 0.3), pt(0.84, 0.5), pt(0.64, 0.7)}));
+        p.drawLine(pt(0.56, 0.24), pt(0.44, 0.76));
+    } else if (mode == "flash") { // lightning bolt
+        p.setBrush(color);
+        p.drawPolygon(QPolygonF({pt(0.58, 0.06), pt(0.2, 0.56), pt(0.46, 0.56), pt(0.4, 0.94), pt(0.8, 0.4), pt(0.54, 0.4)}));
+    } else if (mode == "pro") { // five-point star
+        QPolygonF star5;
+        for (int i = 0; i < 10; ++i) {
+            const double pi = 3.14159265358979, a = -pi / 2 + i * pi / 5, r = i % 2 ? 0.2 : 0.46;
+            star5 << pt(0.5 + r * std::cos(a), 0.54 + r * std::sin(a));
+        }
+        p.setBrush(color);
+        p.drawPolygon(star5);
+    } else { // general: sparkles
+        star(pt(0.44, 0.56), 0.34 * s);
+        star(pt(0.78, 0.22), 0.14 * s);
+    }
+    p.restore();
+}
 } // namespace
 
 // AI Chat: one conversation node for Google and OpenAI models. Flat controls follow the app theme.
@@ -58,7 +117,7 @@ void paintGeminiChat(const NodePaintContext& context) {
             p.setBrush(active ? (hover ? violet.darker(118) : violet) : UI::Theme::color(29, 77, 101));
             p.drawRoundedRect(rect, 6.0, 6.0);
         }
-        p.setFont(makeNodeFont(7.5f, active ? QFont::Bold : QFont::DemiBold));
+        p.setFont(makeNodeFont(8.5f, active ? QFont::Bold : QFont::DemiBold));
         p.setPen(active ? QColor(238, 240, 255) : hover ? text : muted);
         QString label = QString::fromStdString(personas[i].label);
         if (label == "Developer") label = "Dev";
@@ -75,9 +134,40 @@ void paintGeminiChat(const NodePaintContext& context) {
         const auto rect = layout.modelButton(pro);
         const bool active = pro ? !flash : flash;
         flat(rect, pro ? Canvas::ChatLayout::Pro : Canvas::ChatLayout::Flash, active, true, violet);
-        p.setFont(makeNodeFont(7.5f, active ? QFont::Bold : QFont::DemiBold));
-        p.setPen(active ? QColor(238, 240, 255) : muted);
-        p.drawText(rect, Qt::AlignCenter, UI::I18n::text(pro ? "Pro" : "Flash"));
+        const QColor ink = active ? QColor(238, 240, 255) : muted;
+        drawModeIcon(p, QRectF(rect.left() + 7, rect.center().y() - 8, 16, 16), pro ? "pro" : "flash", ink);
+        p.setFont(makeNodeFont(8.5f, active ? QFont::Bold : QFont::DemiBold));
+        p.setPen(ink);
+        p.drawText(rect.adjusted(24, 0, -4, 0), Qt::AlignCenter, UI::I18n::text(pro ? "Pro" : "Flash"));
+    }
+
+    // Tab under the bars: opens a panel with a big icon for every mode (like the Image Input tabs)
+    {
+        const auto tab = layout.modesToggle();
+        const bool hover = hovered == Canvas::ChatLayout::ModesToggle;
+        p.setPen(Qt::NoPen);
+        p.setBrush(hover ? UI::Theme::color(29, 77, 101) : panel);
+        p.drawRoundedRect(tab, 6.0, 6.0);
+        drawIcon(p, tab, layout.modesCollapsed ? UI::IconType::ChevronDown : UI::IconType::ChevronUp, hover ? text : muted, 12);
+        const auto panelRect = layout.modesPanel();
+        if (panelRect.height() > 6.0) {
+            p.save();
+            p.setClipRect(panelRect.adjusted(0, 0, 0, 2));
+            for (int i = 0; i < int(personas.size()); ++i) {
+                const auto card = layout.personaCard(i, int(personas.size()));
+                const bool active = state.style == personas[i].id;
+                const bool cardHover = hovered == Canvas::ChatLayout::PersonaCardBase + i;
+                p.setPen(Qt::NoPen);
+                p.setBrush(active ? (cardHover ? violet.darker(118) : violet) : cardHover ? UI::Theme::color(29, 77, 101) : panel);
+                p.drawRoundedRect(card, 10.0, 10.0);
+                const QColor ink = active ? QColor(238, 240, 255) : cardHover ? text : muted;
+                drawModeIcon(p, QRectF(card.center().x() - 17, card.top() + 12, 34, 34), personas[i].id, ink);
+                p.setFont(makeNodeFont(8.0f, active ? QFont::Bold : QFont::DemiBold));
+                p.setPen(ink);
+                p.drawText(QRectF(card.left(), card.top() + 50, card.width(), 20), Qt::AlignCenter, UI::I18n::text(QString::fromStdString(personas[i].label)));
+            }
+            p.restore();
+        }
     }
 
     // 3. Model row: provider icon, provider and the model that answers the next message
@@ -151,14 +241,19 @@ void paintGeminiChat(const NodePaintContext& context) {
     p.drawRoundedRect(msgListRect, 8.0, 8.0);
 
     if (state.messages.empty()) {
-        const QString resolved = QString::fromStdString(state.getResolvedModelName());
-        const QRectF center(msgListRect.left(), msgListRect.top() + msgListRect.height() * 0.30f, contentW, 24.0f);
-        drawIcon(p, QRectF(center.center().x() - 12, center.top() - 30, 24, 24), UI::modelIcon(resolved), muted, 22);
-        p.setFont(makeNodeFont(9.0f, QFont::DemiBold));
+        // One centred group: the icon of the current mode, its title and the hint, aligned on the list's axis.
+        const float iconSize = std::clamp(float(std::min(msgListRect.width(), msgListRect.height())) * 0.18f, 40.0f, 96.0f);
+        const float titleH = 24.0f, tipH = 36.0f, gap = 14.0f;
+        const float groupH = iconSize + gap + titleH + 6.0f + tipH;
+        const float y0 = float(msgListRect.center().y()) - groupH / 2.0f;
+        const float cx = float(msgListRect.center().x());
+        drawModeIcon(p, QRectF(cx - iconSize / 2, y0, iconSize, iconSize), state.style, muted);
+        p.setFont(makeNodeFont(10.5f, QFont::DemiBold));
         p.setPen(muted);
-        p.drawText(center, Qt::AlignCenter, UI::I18n::text(QString::fromStdString(state.style).toUpper() + " CHAT"));
-        p.setFont(makeNodeFont(7.5f));
-        p.drawText(QRectF(msgListRect.left(), center.bottom() + 4.0f, contentW, 20.0f), Qt::AlignCenter,
+        p.drawText(QRectF(msgListRect.left(), y0 + iconSize + gap, contentW, titleH), Qt::AlignHCenter | Qt::AlignVCenter,
+                   UI::I18n::text(QString::fromStdString(state.style).toUpper() + " CHAT"));
+        p.setFont(makeNodeFont(8.0f));
+        p.drawText(QRectF(msgListRect.left() + 24.0f, y0 + iconSize + gap + titleH + 6.0f, contentW - 48.0f, tipH), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap,
                    UI::I18n::text("Type your query below or connect an upstream text node."));
         return;
     }
