@@ -376,7 +376,7 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
             {"&4. ", "📊 Prompt Analyzer", "A", Canvas::NodeKind::PromptAnalyzer},
             {"&5. ", "🛡️ Prompt Sanitizer", "Ctrl+Alt+S", Canvas::NodeKind::PromptSanitizer},
             {"&6. ", "🌐 Translator", "L", Canvas::NodeKind::Translator},
-            {"&7. ", "💬 Gemini Chat", "G", Canvas::NodeKind::GeminiChat},
+            {"&7. ", "💬 AI Chat", "G", Canvas::NodeKind::GeminiChat},
             {"&8. ", "📜 Prompt Sequence Editor", "Shift+Q", Canvas::NodeKind::PromptSequenceEditor},
             {"&9. ", "• Reroute Dot", "R", Canvas::NodeKind::RerouteDot},
         };
@@ -504,7 +504,7 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
     aiSub->addAction("🌐 Translator", [this, worldPos, fromNodeId, fromPortId]() {
         addNodeAndConnect(Canvas::NodeKind::Translator, worldPos, fromNodeId, fromPortId);
     });
-    aiSub->addAction("💬 Gemini Chat", [this, worldPos, fromNodeId, fromPortId]() {
+    aiSub->addAction("💬 AI Chat", [this, worldPos, fromNodeId, fromPortId]() {
         addNodeAndConnect(Canvas::NodeKind::GeminiChat, worldPos, fromNodeId, fromPortId);
     });
     aiSub->addAction("📜 Script Generator", [this, worldPos, fromNodeId, fromPortId]() {
@@ -552,7 +552,7 @@ void CanvasWidget::showConnectionQuickAddMenu(const QPoint &screenPos, const Can
                 {"AI Image Editor","Shift+I"},{"Image Input","I"},{"Image Output","O"},
                 {"Image Analyzer","Shift+A"},{"Batch Prepare","Shift+B"},{"3D Generation","Shift+T"},
                 {"3D Viewer","Shift+D"},{"Prompt Processor","P"},{"Prompt Analyzer","A"},
-                {"Prompt Sanitizer","Ctrl+Alt+S"},{"Translator","L"},{"Gemini Chat","G"},
+                {"Prompt Sanitizer","Ctrl+Alt+S"},{"Translator","L"},{"AI Chat","G"},
                 {"Prompt Sequence Editor","Shift+Q"},{"ComfyUI Workflow","Shift+U"},{"Data Reader","Shift+R"},
                 {"Note","N"},{"Reroute Dot","R"},{"Text Input","T"},{"Media Viewer","M"},
                 {"Video Output","Shift+O"},{"Video Prompt Processor","Shift+P"},{"Video Editor","E"},

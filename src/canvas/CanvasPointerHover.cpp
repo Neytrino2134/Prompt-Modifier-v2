@@ -271,6 +271,16 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 }
             }
 
+            if (node->getKind() == Canvas::NodeKind::GeminiChat) { // AI Chat buttons: hover state and pointing hand
+                int control = -1;
+                if (!node->isCollapsed() && !Canvas::NodePresentation::simple())
+                    control = Canvas::ChatLayout(*node).hit(QPointF(localX, localY), int(Core::Chat::ChatPersona::getAvailablePersonas().size()),
+                                                            !Core::Chat::ChatNodeState::fromNode(*node).messages.empty());
+                if (node->getHoveredEditorControl() != control) {
+                    node->setHoveredEditorControl(control);
+                    requestFrame();
+                }
+            }
             if (node->getKind() == Canvas::NodeKind::DataReader) {
                 const int control =
                     (node->isCollapsed() || Canvas::NodePresentation::simple()) ? -1 : Canvas::DataReaderLayout(*node).hit({localX, localY});
@@ -334,6 +344,12 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     setCursor(c>=1000&&(c-1000)%10==4?Qt::IBeamCursor:c>=0?Qt::PointingHandCursor:Canvas::NodeLayout::hitTestTextField(*node,{localX,localY})?Qt::IBeamCursor:Qt::ArrowCursor);
                 } else if (node->getKind() == Canvas::NodeKind::DataReader) {
                     setCursor(Canvas::DataReaderLayout(*node).cursor({localX, localY}));
+                } else if (node->getKind() == Canvas::NodeKind::GeminiChat) {
+                    const Canvas::ChatLayout chat(*node);
+                    const QPointF local(localX, localY);
+                    setCursor(node->getHoveredEditorControl() >= 0   ? Qt::PointingHandCursor
+                              : chat.composer().contains(local)       ? Qt::IBeamCursor
+                                                                      : Qt::ArrowCursor);
                 } else if (node->getKind() == Canvas::NodeKind::ImageInput) {
                     // Its preview geometry owns the cursor below; do not assign transient shapes.
                 } else if (node->getKind() == Canvas::NodeKind::ImageViewer) {
@@ -595,6 +611,30 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                     const auto rect=control>=70&&control<=72?Canvas::NodeHeaderLayout(bounds.width, textHover->headerHostControls()).statusPill(control-70):layout.hoverRect(control);
                     if(!rect.isEmpty())StyledTooltip::showTooltip(caption,globalAnchor(bounds.x+float(rect.center().x()),bounds.y+float(rect.top())),TooltipPlacement::Top);
                 }
+            }
+        } else if (textHover->getKind() == Canvas::NodeKind::GeminiChat) {
+            using L = Canvas::ChatLayout;
+            const int control = textHover->getHoveredEditorControl();
+            const L chat(*textHover);
+            QRectF rect;
+            QString tip;
+            if (control == L::Flash || control == L::Pro) {
+                const bool pro = control == L::Pro;
+                rect = chat.modelButton(pro);
+                tip = QString(pro ? "Pro: " : "Flash: ") + Services::Models::textSelected(pro) + "\n" + I18n::text("Change the model in Settings → Models");
+            } else if (control == L::Paste) { rect = chat.composerButton(0); tip = I18n::text("Paste text or image from the clipboard");
+            } else if (control == L::Attach) { rect = chat.composerButton(1); tip = I18n::text("Attach image");
+            } else if (control == L::Search) { rect = chat.composerButton(2); tip = I18n::text("Web search");
+            } else if (control == L::Send) { rect = chat.composerButton(3); tip = I18n::text("Send message");
+            } else if (control == L::Clear) { rect = chat.clearButton(); tip = I18n::text("Clear conversation");
+            } else if (control >= L::PersonaBase) {
+                const auto& personas = Core::Chat::ChatPersona::getAvailablePersonas();
+                const int index = control - L::PersonaBase;
+                if (index < int(personas.size())) { rect = chat.personaItem(index, int(personas.size())); tip = QString::fromStdString(personas[index].description); }
+            }
+            if (!rect.isEmpty() && !tip.isEmpty()) {
+                const auto b = textHover->getBounds();
+                StyledTooltip::showTooltip(tip, globalAnchor(b.x + float(rect.center().x()), b.y + float(rect.top())), TooltipPlacement::Top);
             }
         } else if (textHover->getKind() == Canvas::NodeKind::ImageInput) {
             const int control = textHover->getHoveredEditorControl();

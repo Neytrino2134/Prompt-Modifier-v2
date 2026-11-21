@@ -269,7 +269,7 @@ void CanvasWidget::registerShortcuts() {
         keyPressEvent(&event);
         setProperty("shortcutBypass", false);
     });
-    registry.add("canvas.chat", "Холст", "Gemini Chat Node", {QKeySequence("G")}, this, [this] {
+    registry.add("canvas.chat", "Холст", "AI Chat Node", {QKeySequence("G")}, this, [this] {
         setProperty("shortcutBypass", true);
         QKeyEvent event(QEvent::KeyPress, QKeySequence("G")[0].key(),
                         QKeySequence("G")[0].keyboardModifiers());

@@ -67,7 +67,7 @@ Apply one crop or grid template to an entire image collection.	Применит�
 Apply settings, then run the canvas graph. Connected view ports override file inputs.	Примените настройки и запустите граф. Подключённые порты заменяют входные файлы.
 Are you sure you want to clear all entities from the canvas?	Удалить все объекты с холста?
 Art style, lighting, palette...	Стиль, освещение, палитра...
-Ask Gemini... (Enter to send, Shift+Enter for new line)	Спросите Gemini... (Enter — отправить, Shift+Enter — новая строка)
+Ask AI... (Enter to send, Shift+Enter for new line)	Спросите ИИ... (Enter — отправить, Shift+Enter — новая строка)
 ASPECT RATIO	СООТНОШЕНИЕ СТОРОН
 Aspect ratio	Соотношение сторон
 Aspect Ratio	Соотношение сторон
@@ -742,11 +742,11 @@ Gallery %1 / %2	Галерея %1 / %2
 Gallery limit	Лимит галереи
 Games	Игры
 Games (deferred)	Игры (отложено)
-Gemini AI Chat	ИИ-чат Gemini
+AI Chat	ИИ-чат
 Gemini API Key:	Ключ Gemini API:
-Gemini Chat	Чат Gemini
-Gemini Chat Node	Нода чата Gemini
-Gemini response received	Получен ответ Gemini
+AI Chat Assistant	ИИ-ассистент
+AI Chat Node	Нода ИИ-чата
+AI response received	Получен ответ ИИ
 General	Основные
 Generate 3D Meshes (.glb) from multiview or image	Создавать 3D-модели (.glb) по видам или изображению
 Generate consistent characters	Создавать согласованных персонажей
@@ -1990,7 +1990,7 @@ Used by 3D nodes to turn images and prompts into 3D models.	Использует
 Get a Tripo3D Key	Получить ключ Tripo3D
 Quick Search	Быстрый поиск
 Find and add a node at the cursor	Найти и добавить ноду в позиции курсора
-Conversational Gemini AI assistant	Диалоговый ИИ-ассистент Gemini
+Conversational AI assistant (Google and OpenAI)	Диалоговый ИИ-ассистент (Google и OpenAI)
 Pan & zoom media with comparison slider	Просмотр медиа с масштабом и слайдером сравнения
 Deep image analysis & prompt extraction	Глубокий анализ изображения и извлечение промпта
 Show every popup message	Показывать все всплывающие сообщения
@@ -2156,3 +2156,10 @@ Tabs on top, Input on the left, Output on the right, settings in a floating pane
 Full Screen Focus	Полноэкранный фокус
 Exit Full Screen Focus	Выйти из полноэкранного фокуса
 Full screen the window, then the node over the header and canvas toolbars	Развернуть окно на весь экран, а затем ноду поверх заголовка и панелей холста
+AI chat error	Ошибка ИИ-чата
+Change the model in Settings → Models	Модель выбирается в Настройки → Модели
+Paste text or image from the clipboard	Вставить текст или изображение из буфера
+Attach image	Прикрепить изображение
+Send message	Отправить сообщение
+Clear conversation	Очистить диалог
+OpenAI API key is required. Add it in API Keys.	Нужен ключ OpenAI. Добавьте его в API Keys.

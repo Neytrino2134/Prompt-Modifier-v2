@@ -1,5 +1,6 @@
 #include "ChatNodeState.h"
 #include "canvas/NodeEntity.h"
+#include "services/ModelCatalog.h"
 #include <regex>
 #include <algorithm>
 
@@ -11,7 +12,7 @@ static const std::vector<ChatPersona> s_personas = {
         "general",
         "General",
         "Versatile and helpful AI assistant for brainstorming and workflow design",
-        "You are Gemini, a versatile and helpful AI assistant integrated into the \"Prompt Modifier\" application.\n\n"
+        "You are a versatile and helpful AI assistant integrated into the \"Prompt Modifier\" application.\n\n"
         "**Context:**\n"
         "You are operating within a node-based visual editor used for creating and refining workflows for Generative AI.\n\n"
         "**Goal:**\n"
@@ -126,6 +127,9 @@ QJsonObject ChatMessage::toJson() const {
         }
         obj["groundingSources"] = srcArr;
     }
+    if (!model.empty()) {
+        obj["model"] = QString::fromStdString(model);
+    }
     return obj;
 }
 
@@ -133,6 +137,7 @@ ChatMessage ChatMessage::fromJson(const QJsonObject& obj) {
     ChatMessage msg;
     msg.role = obj["role"].toString().toStdString();
     msg.content = obj["content"].toString().toStdString();
+    msg.model = obj["model"].toString().toStdString();
     if (obj.contains("images") && obj["images"].isArray()) {
         const auto arr = obj["images"].toArray();
         for (const auto& v : arr) {
@@ -277,10 +282,16 @@ std::string ChatNodeState::getResolvedModelName() const {
     std::string m = model;
     std::transform(m.begin(), m.end(), m.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 
-    if (m == "pro" || m.find("pro") != std::string::npos) {
-        return "gemini-2.0-pro-exp-02-05";
+    // A full identifier (either provider) is used as it is; "flash" / "pro" follow the models chosen in the
+    // app settings, which may be Google or OpenAI models.
+    if (m.rfind("gemini-", 0) == 0 || m.rfind("gpt-", 0) == 0) {
+        return m;
     }
-    return "gemini-2.0-flash";
+    return Services::Models::textSelected(m == "pro" || m.find("pro") != std::string::npos).toStdString();
+}
+
+bool ChatNodeState::usesOpenAi() const {
+    return Services::Models::isOpenAiText(QString::fromStdString(getResolvedModelName()));
 }
 
 std::string ChatNodeState::getSystemInstruction() const {

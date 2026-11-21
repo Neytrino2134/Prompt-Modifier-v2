@@ -80,6 +80,14 @@ inline QString speechLabel(QString id) {
     return "Gemini 3.8 Flash • Multimodal Audio";
 }
 inline QString speechDefault() {const auto value=QSettings("PromptModifier2","PromptModifierApp").value("models/default_speech","gemini-3.8-flash").toString();return speech().contains(value)?value:QString("gemini-3.8-flash");}
+// The text model chosen in the app settings for Flash (fast) or Pro (advanced), from either provider. Unlike
+// textDefault(), OpenAI identifiers are kept: only nodes with an OpenAI transport (AI Chat) may use this.
+inline QString textSelected(bool advanced=false) {
+    QSettings settings("PromptModifier2","PromptModifierApp");
+    const auto selected=settings.value(advanced?"models/default_pro":"models/default_text",advanced?"gemini-3.1-pro-preview":"gemini-3.8-flash").toString();
+    return (advanced?pro():flash()).contains(selected)?selected:(advanced?QString("gemini-3.1-pro-preview"):QString("gemini-3.8-flash"));
+}
+inline bool isOpenAiText(const QString& id) {return id.startsWith("gpt-");}
 inline QString textDefault(bool advanced=false) {
     QSettings settings("PromptModifier2","PromptModifierApp");
     const auto selected=settings.value(advanced?"models/default_pro":"models/default_text",advanced?"gemini-3.1-pro-preview":"gemini-3.8-flash").toString();

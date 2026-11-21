@@ -1,4 +1,5 @@
 #include "ImageContractSupport.h"
+#include "services/ModelCatalog.h"
 
 void ChatStateContracts(QTemporaryDir &dir, QImage &image, const QString &path, QString &error, Canvas::CanvasCamera &camera) {
     // === Gemini Chat Node Parity & State Contract Tests ===
@@ -53,8 +54,21 @@ void ChatStateContracts(QTemporaryDir &dir, QImage &image, const QString &path, 
     check(roundTripState.messages.size() == 2, "Chat messages count lost");
     check(roundTripState.messages[1].groundingSources.size() == 1, "Chat grounding sources lost");
     check(roundTripState.lastPrompt == extractedPrompt, "Chat lastPrompt lost");
-    check(roundTripState.getResolvedModelName() == "gemini-2.0-pro-exp-02-05",
+    // "pro" / "flash" follow the models chosen in the app settings (Google or OpenAI); explicit ids are kept.
+    check(roundTripState.getResolvedModelName() == Services::Models::textSelected(true).toStdString(),
           "Pro model resolution incorrect");
+    {
+        Core::Chat::ChatNodeState explicitModel;
+        explicitModel.model = "gpt-6-luna";
+        check(explicitModel.getResolvedModelName() == "gpt-6-luna" && explicitModel.usesOpenAi(),
+              "Explicit OpenAI model not kept");
+        explicitModel.messages.push_back({"user", "hi", {}, {}, {}});
+        explicitModel.messages.push_back({"model", "hello", {}, {}, "gpt-6-luna"});
+        const auto openAiPayload = Services::GeminiChatService::instance().buildOpenAiPayload(explicitModel, "gpt-6-luna");
+        check(openAiPayload["input"].toArray().size() == 2 &&
+                  openAiPayload["input"].toArray()[1].toObject()["role"].toString() == "assistant",
+              "OpenAI payload must map model turns to assistant");
+    }
 
     // 3. GeminiChatService payload construction & response parsing
     auto chatPayload = Services::GeminiChatService::instance().buildChatPayload(chatState);

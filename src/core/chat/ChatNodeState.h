@@ -28,6 +28,7 @@ struct ChatMessage {
     std::string content;
     std::vector<std::string> images; // image paths or base64 data URLs
     std::vector<std::string> groundingSources; // URLs or source titles
+    std::string model; // model id that wrote an assistant message (history stays valid across providers)
 
     QJsonObject toJson() const;
     static ChatMessage fromJson(const QJsonObject& obj);
@@ -61,7 +62,8 @@ struct ChatNodeState {
     static ChatNodeState fromNode(const Canvas::NodeEntity& node);
     void saveToNode(Canvas::NodeEntity& node) const;
 
-    std::string getResolvedModelName() const;
+    std::string getResolvedModelName() const; // model id that will receive the next turn (Google or OpenAI)
+    bool usesOpenAi() const;
     std::string getSystemInstruction() const;
     static std::string extractPromptBlock(const std::string& text);
 };

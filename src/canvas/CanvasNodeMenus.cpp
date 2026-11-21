@@ -226,7 +226,7 @@ void CanvasWidget::showContextMenu(const QPoint &screenPos, const Canvas::Point2
     aiSub->setStyleSheet(menu.styleSheet());
     aiSub->addAction("🌐 Translator",
                      [this, worldPos]() { spawnNode(Canvas::NodeKind::Translator, worldPos); });
-    aiSub->addAction("💬 Gemini Chat",
+    aiSub->addAction("💬 AI Chat",
                      [this, worldPos]() { spawnNode(Canvas::NodeKind::GeminiChat, worldPos); });
     aiSub->addAction("📜 Script Generator",
                      [this, worldPos]() { spawnNode(Canvas::NodeKind::ScriptGenerator, worldPos); });

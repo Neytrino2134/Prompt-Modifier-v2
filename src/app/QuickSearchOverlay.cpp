@@ -222,7 +222,7 @@ void QuickSearchOverlay::populateEntries() {
         { Canvas::NodeKind::PoseCreator, "2D Pose Skeletal Rig", "Character", "Interactive OpenPose mannequin joints editor", "🕺" },
         { Canvas::NodeKind::ImageAnalyzer, "Vision Image Analyzer", "Processing", "Deep multimodal analysis & prompt reverse-engineer", "🔬" },
         { Canvas::NodeKind::Translator, "Multi-Lang Translator", "Processing", "AI prompt translator with terminology preservation", "🌐" },
-        { Canvas::NodeKind::GeminiChat, "Gemini AI Chat", "AI & Chat", "Conversational AI assistant with chat branch logs", "💬" },
+        { Canvas::NodeKind::GeminiChat, "AI Chat", "AI & Chat", "Conversational AI assistant with chat branch logs", "💬" },
         { Canvas::NodeKind::PromptSequenceEditor, "Prompt Matrix", "Processing", "Batch prompt template and seed variation matrix", "📊" },
         { Canvas::NodeKind::ImageSequenceGenerator, "Storyboard Sequencer", "AI & Video", "Multi-frame sequence and GIF/APNG generator", "🎞️" },
         { Canvas::NodeKind::VideoPromptProcessor, "Video Director Prompt", "AI & Video", "Structured camera motion and lighting prompts", "🎬" },

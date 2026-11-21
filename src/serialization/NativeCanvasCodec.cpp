@@ -231,6 +231,7 @@ bool SceneSerializer::deserializeFromByteArray(const QByteArray &data, Canvas::C
             float h = entObj["height"].toDouble(200.0);
             float zOrder = entObj["zOrder"].toDouble(1.0);
             std::string title = entObj["title"].toString().toStdString();
+            if (title == "Gemini Chat") title = "AI Chat"; // the node now serves Google and OpenAI models
 
             if (type == Canvas::EntityType::Image) {
                 std::string imgPath = entObj["filePath"].toString().toStdString();

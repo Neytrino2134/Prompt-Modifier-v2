@@ -122,7 +122,7 @@ std::string NodeEntity::getNodeKindName(NodeKind kind) {
     case NodeKind::Translator:
         return "Translator";
     case NodeKind::GeminiChat:
-        return "Gemini Chat";
+        return "AI Chat";
     case NodeKind::ScriptGenerator:
         return "Script Generator";
     case NodeKind::ScriptViewer:

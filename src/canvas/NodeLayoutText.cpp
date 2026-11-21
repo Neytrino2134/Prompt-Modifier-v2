@@ -2,6 +2,7 @@
 #include "NodeLayoutFamilies.h"
 #include "TextInputLayout.h"
 #include "NoteLayout.h"
+#include "ChatNodeLayout.h"
 #include "PromptProcessorLayout.h"
 #include "core/text/TextNodeStates.h"
 #include <algorithm>
@@ -287,18 +288,15 @@ void appendDataReaderFields(const Context &context) {
 void appendGeminiChatFields(const Context &context) {
     const auto &node = context.node;
     auto &fields = context.fields;
-    const float contentW = context.contentWidth;
-    float composerH = 92.0f;
-    float composerY = node.getBounds().height - composerH - 12.0f;
-    float composerW = contentW;
+    const ChatLayout chat(node);
 
     NodeTextFieldSpec spec;
     spec.fieldKey = "chat_input";
-    spec.bounds = QRectF(12.0f, composerY + 4.0f, composerW - 40.0f, composerH - 8.0f);
+    spec.bounds = chat.inputField();
     spec.font = makeNodeFont(8.5f, QFont::Normal);
     spec.padding = QMarginsF(6.0, 6.0, 6.0, 6.0);
-    spec.placeholder = "Ask Gemini... (Enter to send, Shift+Enter for new line)";
-    spec.focusedBorderColor = QColor(16, 185, 129);
+    spec.placeholder = "Ask AI... (Enter to send, Shift+Enter for new line)";
+    spec.focusedBorderColor = QColor(60, 61, 168); // theme violet
     spec.borderColor = QColor(47, 59, 82);
     spec.borderRadius = 6.0f;
     spec.backgroundColor = QColor(24, 32, 47);

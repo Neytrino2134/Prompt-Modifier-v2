@@ -9,7 +9,7 @@ namespace Canvas {
 
 std::shared_ptr<NodeEntity> NodeFactory::createGeminiChatNode(EntityId id, float x, float y) {
     auto node =
-        std::make_shared<NodeEntity>(id, NodeKind::GeminiChat, "Gemini Chat", Rect{x, y, 400.0f, 640.0f},
+        std::make_shared<NodeEntity>(id, NodeKind::GeminiChat, "AI Chat", Rect{x, y, 400.0f, 640.0f},
                                      NodeEntity::getDefaultHeaderColor(NodeKind::GeminiChat));
     Core::Chat::ChatNodeState state;
     state.style = "general";

@@ -556,13 +556,13 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     addGroupWithSeparator(DockGroupType::Character, "Character", {charCardBtn, charAnaBtn, charGenBtn, poseBtn}, mainLayout);
 
     // 6. OUTPUT Group
-    auto* textOutBtn = createNodeBtn(IconType::LetterT, "Gemini Chat", Canvas::NodeKind::GeminiChat, "Conversational Gemini AI assistant", "G");
+    auto* textOutBtn = createNodeBtn(IconType::LetterT, "AI Chat", Canvas::NodeKind::GeminiChat, "Conversational AI assistant (Google and OpenAI)", "G");
     auto* imgOutBtn = createNodeBtn(IconType::Image, "Image Output", Canvas::NodeKind::ImageOutput, "Image Result Preview & Save", "O");
     auto* vidOutBtn = createNodeBtn(IconType::VideoPlay, "Video Output", Canvas::NodeKind::VideoOutput, "Video Result Renderer", "Shift+O");
     addGroupWithSeparator(DockGroupType::Output, "Output", {textOutBtn, imgOutBtn, vidOutBtn}, mainLayout);
 
     // 7. AI TOOLS Group
-    auto* geminiBtn = createNodeBtn(IconType::LetterA, "Gemini Chat", Canvas::NodeKind::GeminiChat, "Conversational Gemini AI assistant", "G");
+    auto* geminiBtn = createNodeBtn(IconType::LetterA, "AI Chat", Canvas::NodeKind::GeminiChat, "Conversational AI assistant (Google and OpenAI)", "G");
     auto* imgAnaBtn = createNodeBtn(IconType::Camera, "Image Analyzer", Canvas::NodeKind::ImageAnalyzer, "Vision AI & OCR Analysis", "Shift+A");
     auto* transBtn = createNodeBtn(IconType::MoreDots, "Translator", Canvas::NodeKind::Translator, "Translate & localize prompts", "L");
     auto* comfyBtn = createNodeBtn(IconType::Stack, "ComfyUI", Canvas::NodeKind::ComfyWorkflow, "ComfyUI Workflow Runner & Inspector", "Shift+U");

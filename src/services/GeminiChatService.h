@@ -27,8 +27,12 @@ class GeminiChatService : public QObject {
 public:
     static GeminiChatService& instance();
 
-    QJsonObject buildChatPayload(const Core::Chat::ChatNodeState& state) const;
+    // AI Chat transport for both providers. The conversation is stored provider-neutral (roles user / model,
+    // images as paths or data URLs) and converted for the provider of the model chosen for the next turn.
+    QJsonObject buildChatPayload(const Core::Chat::ChatNodeState& state) const;                       // Google generateContent
+    QJsonObject buildOpenAiPayload(const Core::Chat::ChatNodeState& state, const QString& model) const; // OpenAI Responses API
     bool parseChatResponse(const QJsonObject& responseObj, Core::Chat::ChatNodeState& state, QString* errorMsg = nullptr) const;
+    bool parseOpenAiResponse(const QJsonObject& responseObj, Core::Chat::ChatNodeState& state, const QString& model, QString* errorMsg = nullptr) const;
 
     void sendChatTurn(
         Core::Chat::ChatNodeState state,

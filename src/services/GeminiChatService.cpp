@@ -1,4 +1,4 @@
-#include "GeminiChatService.h"
+﻿#include "GeminiChatService.h"
 #include "GeminiClient.h"
 #include "LogService.h"
 #include "canvas/CanvasScene.h"
@@ -9,6 +9,12 @@
 #include <QNetworkRequest>
 #include <QJsonDocument>
 #include <QJsonArray>
+#include <QSettings>
+#include <QPointer>
+#include <QThreadPool>
+#include <QRegularExpression>
+#include <algorithm>
+#include "ModelCatalog.h"
 
 namespace Services {
 
@@ -22,68 +28,50 @@ GeminiChatService::GeminiChatService(QObject* parent)
 {
 }
 
+namespace {
+// Loads one stored chat image (file path or "data:image/...;base64,...") as mime type + base64.
+bool loadChatImage(const std::string& imgData, QString& mimeType, QString& b64) {
+    mimeType = "image/png";
+    if (imgData.rfind("data:", 0) == 0) {
+        const auto commaPos = imgData.find(',');
+        if (commaPos == std::string::npos) return false;
+        const auto semiPos = imgData.find(';');
+        if (semiPos != std::string::npos && semiPos > 5) mimeType = QString::fromStdString(imgData.substr(5, semiPos - 5));
+        b64 = QString::fromStdString(imgData.substr(commaPos + 1));
+    } else if (QFile::exists(QString::fromStdString(imgData))) {
+        QFile file(QString::fromStdString(imgData));
+        if (!file.open(QIODevice::ReadOnly)) return false;
+        b64 = QString::fromLatin1(file.readAll().toBase64());
+        const auto lower = QString::fromStdString(imgData).toLower();
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) mimeType = "image/jpeg";
+        else if (lower.endsWith(".webp")) mimeType = "image/webp";
+    }
+    return !b64.isEmpty();
+}
+bool isAssistant(const Core::Chat::ChatMessage& msg) { return msg.role == "model" || msg.role == "assistant"; }
+} // namespace
+
 QJsonObject GeminiChatService::buildChatPayload(const Core::Chat::ChatNodeState& state) const {
     QJsonObject root;
 
     // 1. System instruction
-    std::string sysPrompt = state.getSystemInstruction();
+    const std::string sysPrompt = state.getSystemInstruction();
     if (!sysPrompt.empty()) {
-        QJsonObject sysObj;
-        QJsonArray sysParts;
-        QJsonObject sysPart;
-        sysPart["text"] = QString::fromStdString(sysPrompt);
-        sysParts.append(sysPart);
-        sysObj["parts"] = sysParts;
-        root["systemInstruction"] = sysObj;
+        root["systemInstruction"] = QJsonObject{{"parts", QJsonArray{QJsonObject{{"text", QString::fromStdString(sysPrompt)}}}}};
     }
 
     // 2. Contents (multi-turn conversation history)
     QJsonArray contents;
     for (const auto& msg : state.messages) {
         QJsonObject turnObj;
-        turnObj["role"] = (msg.role == "model" || msg.role == "assistant") ? "model" : "user";
+        turnObj["role"] = isAssistant(msg) ? "model" : "user";
         QJsonArray parts;
-
-        // Text part
-        if (!msg.content.empty()) {
-            QJsonObject textPart;
-            textPart["text"] = QString::fromStdString(msg.content);
-            parts.append(textPart);
-        }
-
-        // Image parts
+        if (!msg.content.empty()) parts.append(QJsonObject{{"text", QString::fromStdString(msg.content)}});
         for (const auto& imgData : msg.images) {
-            QString mimeType = "image/png";
-            QString b64;
-            if (imgData.rfind("data:", 0) == 0) {
-                // "data:image/png;base64,..."
-                auto commaPos = imgData.find(',');
-                if (commaPos != std::string::npos) {
-                    auto semiPos = imgData.find(';');
-                    if (semiPos != std::string::npos && semiPos > 5) {
-                        mimeType = QString::fromStdString(imgData.substr(5, semiPos - 5));
-                    }
-                    b64 = QString::fromStdString(imgData.substr(commaPos + 1));
-                }
-            } else if (QFile::exists(QString::fromStdString(imgData))) {
-                QFile file(QString::fromStdString(imgData));
-                if (file.open(QIODevice::ReadOnly)) {
-                    b64 = QString::fromLatin1(file.readAll().toBase64());
-                    if (imgData.ends_with(".jpg") || imgData.ends_with(".jpeg")) mimeType = "image/jpeg";
-                    else if (imgData.ends_with(".webp")) mimeType = "image/webp";
-                }
-            }
-
-            if (!b64.isEmpty()) {
-                QJsonObject inlineData;
-                inlineData["mimeType"] = mimeType;
-                inlineData["data"] = b64;
-                QJsonObject imgPart;
-                imgPart["inlineData"] = inlineData;
-                parts.append(imgPart);
-            }
+            QString mimeType, b64;
+            if (loadChatImage(imgData, mimeType, b64))
+                parts.append(QJsonObject{{"inlineData", QJsonObject{{"mimeType", mimeType}, {"data", b64}}}});
         }
-
         if (!parts.isEmpty()) {
             turnObj["parts"] = parts;
             contents.append(turnObj);
@@ -93,13 +81,36 @@ QJsonObject GeminiChatService::buildChatPayload(const Core::Chat::ChatNodeState&
 
     // 3. Tools (Google Search grounding)
     if (state.useSearch) {
-        QJsonArray tools;
-        QJsonObject searchTool;
-        searchTool["googleSearch"] = QJsonObject{};
-        tools.append(searchTool);
-        root["tools"] = tools;
+        root["tools"] = QJsonArray{QJsonObject{{"googleSearch", QJsonObject{}}}};
     }
+    return root;
+}
 
+QJsonObject GeminiChatService::buildOpenAiPayload(const Core::Chat::ChatNodeState& state, const QString& model) const {
+    QJsonObject root;
+    root["model"] = model;
+    root["store"] = false; // the node keeps its own history; nothing is retained on the provider side
+    const std::string sysPrompt = state.getSystemInstruction();
+    if (!sysPrompt.empty()) root["instructions"] = QString::fromStdString(sysPrompt);
+
+    QJsonArray input;
+    for (const auto& msg : state.messages) {
+        const bool assistant = isAssistant(msg);
+        QJsonArray content;
+        if (!msg.content.empty())
+            content.append(QJsonObject{{"type", assistant ? "output_text" : "input_text"}, {"text", QString::fromStdString(msg.content)}});
+        if (!assistant) { // images are only valid in user turns of the Responses API
+            for (const auto& imgData : msg.images) {
+                QString mimeType, b64;
+                if (loadChatImage(imgData, mimeType, b64))
+                    content.append(QJsonObject{{"type", "input_image"}, {"image_url", "data:" + mimeType + ";base64," + b64}});
+            }
+        }
+        if (!content.isEmpty())
+            input.append(QJsonObject{{"role", assistant ? "assistant" : "user"}, {"content", content}});
+    }
+    root["input"] = input;
+    if (state.useSearch) root["tools"] = QJsonArray{QJsonObject{{"type", "web_search"}}};
     return root;
 }
 
@@ -116,34 +127,28 @@ bool GeminiChatService::parseChatResponse(const QJsonObject& responseObj, Core::
     }
 
     QJsonObject firstCandidate = candidates[0].toObject();
-    QJsonObject contentObj = firstCandidate["content"].toObject();
-    QJsonArray partsArr = contentObj["parts"].toArray();
+    QJsonArray partsArr = firstCandidate["content"].toObject()["parts"].toArray();
 
     QString modelText;
     for (const auto& pVal : partsArr) {
         QJsonObject pObj = pVal.toObject();
-        if (pObj.contains("text")) {
-            modelText += pObj["text"].toString();
-        }
+        if (pObj.contains("text") && !pObj["thought"].toBool()) modelText += pObj["text"].toString();
     }
 
     Core::Chat::ChatMessage assistantMsg;
     assistantMsg.role = "model";
     assistantMsg.content = modelText.toStdString();
+    assistantMsg.model = state.getResolvedModelName();
 
     // Parse grounding metadata
     if (firstCandidate.contains("groundingMetadata")) {
-        QJsonObject gMeta = firstCandidate["groundingMetadata"].toObject();
-        QJsonArray chunks = gMeta["groundingChunks"].toArray();
+        QJsonArray chunks = firstCandidate["groundingMetadata"].toObject()["groundingChunks"].toArray();
         for (const auto& chVal : chunks) {
             QJsonObject web = chVal.toObject()["web"].toObject();
             QString uri = web["uri"].toString();
             QString title = web["title"].toString();
-            if (!uri.isEmpty()) {
-                assistantMsg.groundingSources.push_back(uri.toStdString());
-            } else if (!title.isEmpty()) {
-                assistantMsg.groundingSources.push_back(title.toStdString());
-            }
+            if (!uri.isEmpty()) assistantMsg.groundingSources.push_back(uri.toStdString());
+            else if (!title.isEmpty()) assistantMsg.groundingSources.push_back(title.toStdString());
         }
     }
 
@@ -151,10 +156,55 @@ bool GeminiChatService::parseChatResponse(const QJsonObject& responseObj, Core::
 
     // Extract ```prompt ... ``` if present
     std::string promptBlock = Core::Chat::ChatNodeState::extractPromptBlock(assistantMsg.content);
-    if (!promptBlock.empty()) {
-        state.lastPrompt = promptBlock;
+    if (!promptBlock.empty()) state.lastPrompt = promptBlock;
+    return true;
+}
+
+bool GeminiChatService::parseOpenAiResponse(const QJsonObject& responseObj, Core::Chat::ChatNodeState& state, const QString& model, QString* errorMsg) const {
+    if (responseObj.contains("error") && responseObj["error"].isObject()) {
+        if (errorMsg) *errorMsg = responseObj["error"].toObject()["message"].toString("Unknown OpenAI API error");
+        return false;
+    }
+    if (responseObj["status"].toString() == "failed") {
+        if (errorMsg) *errorMsg = responseObj["error"].toObject()["message"].toString("OpenAI response failed");
+        return false;
     }
 
+    QString text;
+    std::vector<std::string> sources;
+    for (const auto& itemValue : responseObj["output"].toArray()) {
+        const auto item = itemValue.toObject();
+        if (item["type"].toString() != "message") continue; // reasoning and web_search_call items carry no answer text
+        for (const auto& partValue : item["content"].toArray()) {
+            const auto part = partValue.toObject();
+            const auto type = part["type"].toString();
+            if (type == "output_text") {
+                text += part["text"].toString();
+                for (const auto& noteValue : part["annotations"].toArray()) {
+                    const auto note = noteValue.toObject();
+                    if (note["type"].toString() != "url_citation") continue;
+                    const auto url = note["url"].toString(), title = note["title"].toString();
+                    const auto source = (!url.isEmpty() ? url : title).toStdString();
+                    if (!source.empty() && std::find(sources.begin(), sources.end(), source) == sources.end()) sources.push_back(source);
+                }
+            } else if (type == "refusal") {
+                text += part["refusal"].toString();
+            }
+        }
+    }
+    if (text.isEmpty()) {
+        if (errorMsg) *errorMsg = responseObj["incomplete_details"].toObject()["reason"].toString("No text returned by OpenAI API");
+        return false;
+    }
+
+    Core::Chat::ChatMessage assistantMsg;
+    assistantMsg.role = "model";
+    assistantMsg.content = text.toStdString();
+    assistantMsg.model = model.toStdString();
+    assistantMsg.groundingSources = sources;
+    state.messages.push_back(assistantMsg);
+    const std::string promptBlock = Core::Chat::ChatNodeState::extractPromptBlock(assistantMsg.content);
+    if (!promptBlock.empty()) state.lastPrompt = promptBlock;
     return true;
 }
 
@@ -162,63 +212,71 @@ void GeminiChatService::sendChatTurn(
     Core::Chat::ChatNodeState state,
     std::function<void(bool success, const Core::Chat::ChatNodeState& updatedState, const QString& errorMsg)> callback
 ) {
-    QString apiKey = GeminiClient::instance().getApiKey();
+    // The model for this turn follows the node's Flash / Pro choice and the models set in the app settings,
+    // so a conversation can move between Google and OpenAI between two turns.
+    const QString model = QString::fromStdString(state.getResolvedModelName());
+    const bool openai = Models::isOpenAiText(model);
+    const QString apiKey = openai ? QSettings("PromptModifier2", "PromptModifierApp").value("openai_api_key").toString().trimmed()
+                                  : GeminiClient::instance().getApiKey();
     if (apiKey.isEmpty()) {
-        if (callback) callback(false, state, "Gemini API key is required. Set your API key in Settings.");
+        if (callback) callback(false, state, openai ? "OpenAI API key is required. Add it in API Keys." : "Gemini API key is required. Set your API key in Settings.");
+        return;
+    }
+    if (!QRegularExpression("^[a-zA-Z0-9._-]+$").match(model).hasMatch()) {
+        if (callback) callback(false, state, "Invalid model identifier.");
         return;
     }
 
-    QString modelName = QString::fromStdString(state.getResolvedModelName());
-    QUrl url(QString("https://generativelanguage.googleapis.com/v1beta/models/%1:generateContent?key=%2")
-                 .arg(modelName, apiKey));
+    LogService::instance().logInfo("AIChat", QString("Sending chat turn with %1 message(s) to %2 (search=%3)")
+                                                .arg(state.messages.size()).arg(model).arg(state.useSearch ? "true" : "false"));
 
-    QNetworkRequest req(url);
-    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-
-    QJsonObject payload = buildChatPayload(state);
-    QByteArray body = QJsonDocument(payload).toJson(QJsonDocument::Compact);
-
-    LogService::instance().logInfo("GeminiChat", QString("Sending chat turn with %1 message(s) to %2 (search=%3)")
-                                                    .arg(state.messages.size())
-                                                    .arg(modelName)
-                                                    .arg(state.useSearch ? "true" : "false"));
-
-    QNetworkReply* reply = m_nam.post(req, body);
-    connect(reply, &QNetworkReply::finished, [this, reply, state, callback]() mutable {
-        reply->deleteLater();
-        if (reply->error() == QNetworkReply::NoError) {
-            QJsonParseError parseErr;
-            QJsonDocument doc = QJsonDocument::fromJson(reply->readAll(), &parseErr);
-            if (parseErr.error != QJsonParseError::NoError || !doc.isObject()) {
-                QString err = "Failed to parse Gemini response: " + parseErr.errorString();
-                LogService::instance().logError("GeminiChat", err);
-                if (callback) callback(false, state, err);
-                return;
-            }
-
-            QString parseError;
-            if (parseChatResponse(doc.object(), state, &parseError)) {
-                LogService::instance().logSuccess("GeminiChat", "Turn completed", QString::fromStdString(state.messages.back().content).left(80));
-                if (callback) callback(true, state, QString());
-            } else {
-                LogService::instance().logError("GeminiChat", parseError);
-                if (callback) callback(false, state, parseError);
-            }
-        } else {
-            QString err = reply->errorString();
-            QByteArray respBytes = reply->readAll();
-            if (!respBytes.isEmpty()) {
-                QJsonDocument errDoc = QJsonDocument::fromJson(respBytes);
-                if (errDoc.isObject() && errDoc.object().contains("error")) {
-                    err = errDoc.object()["error"].toObject()["message"].toString(err);
+    // Images are encoded off the GUI thread; the request itself is started back on it.
+    const QPointer<GeminiChatService> self(this);
+    QThreadPool::globalInstance()->start([self, state, callback, model, openai, apiKey]() mutable {
+        if (!self) return;
+        const QByteArray body = QJsonDocument(openai ? self->buildOpenAiPayload(state, model) : self->buildChatPayload(state)).toJson(QJsonDocument::Compact);
+        QMetaObject::invokeMethod(self.data(), [self, state, callback, model, openai, apiKey, body]() mutable {
+            if (!self) return;
+            QNetworkRequest req(openai ? QUrl("https://api.openai.com/v1/responses")
+                                       : QUrl(QString("https://generativelanguage.googleapis.com/v1beta/models/%1:generateContent").arg(model)));
+            req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+            if (openai) req.setRawHeader("Authorization", "Bearer " + apiKey.toUtf8());
+            else req.setRawHeader("x-goog-api-key", apiKey.toUtf8());
+            req.setTransferTimeout(300000);
+            QNetworkReply* reply = self->m_nam.post(req, body);
+            QObject::connect(reply, &QNetworkReply::finished, self.data(), [self, reply, state, callback, model, openai]() mutable {
+                reply->deleteLater();
+                const QByteArray bytes = reply->readAll();
+                const QString provider = openai ? "OpenAI" : "Gemini";
+                QJsonParseError parseErr;
+                const QJsonDocument doc = QJsonDocument::fromJson(bytes, &parseErr);
+                if (reply->error() != QNetworkReply::NoError) {
+                    QString err = reply->errorString();
+                    if (doc.isObject() && doc.object().contains("error")) err = doc.object()["error"].toObject()["message"].toString(err);
+                    LogService::instance().logError("AIChat", "Request failed: " + err);
+                    if (callback) callback(false, state, err);
+                    return;
                 }
-            }
-            LogService::instance().logError("GeminiChat", "Request failed: " + err);
-            if (callback) callback(false, state, err);
-        }
+                if (parseErr.error != QJsonParseError::NoError || !doc.isObject()) {
+                    const QString err = "Failed to parse " + provider + " response: " + parseErr.errorString();
+                    LogService::instance().logError("AIChat", err);
+                    if (callback) callback(false, state, err);
+                    return;
+                }
+                QString parseError;
+                const bool ok = openai ? self->parseOpenAiResponse(doc.object(), state, model, &parseError)
+                                       : self->parseChatResponse(doc.object(), state, &parseError);
+                if (ok) {
+                    LogService::instance().logSuccess("AIChat", "Turn completed", QString::fromStdString(state.messages.back().content).left(80));
+                    if (callback) callback(true, state, QString());
+                } else {
+                    LogService::instance().logError("AIChat", parseError);
+                    if (callback) callback(false, state, parseError);
+                }
+            });
+        }, Qt::QueuedConnection);
     });
 }
-
 void GeminiChatService::executeNodeChat(
     Canvas::CanvasScene& scene,
     Canvas::EntityId nodeId,
@@ -285,3 +343,4 @@ void GeminiChatService::executeNodeChat(
 }
 
 } // namespace Services
+

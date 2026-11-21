@@ -206,14 +206,7 @@ void CanvasWidget::wheelEvent(QWheelEvent *event) {
     if (hitNode && hitNode->getKind() == Canvas::NodeKind::GeminiChat && !hitNode->isCollapsed()) {
         float localX = hoverWorldPos.x - hitNode->getBounds().x;
         float localY = hoverWorldPos.y - hitNode->getBounds().y;
-        float hdrH = hitNode->getHeaderHeight();
-        float subHeaderY = hdrH + 6.0f;
-        float subHeaderH = 30.0f;
-        float composerH = 92.0f;
-        float composerY = hitNode->getBounds().height - composerH - 12.0f;
-        float msgListY = subHeaderY + subHeaderH + 6.0f;
-        float msgListH = composerY - msgListY - 6.0f;
-        QRectF msgListRect(10.0f, msgListY, hitNode->getBounds().width - 20.0f, msgListH);
+        const QRectF msgListRect = Canvas::ChatLayout(*hitNode).messages();
         if (msgListRect.contains(localX, localY)) {
             auto state = Core::Chat::ChatNodeState::fromNode(*hitNode);
             state.scrollOffsetY = std::max(0.0f, state.scrollOffsetY - delta * 0.5f);
