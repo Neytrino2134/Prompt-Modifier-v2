@@ -2,6 +2,7 @@
 #include "app/ThemePalette.h"
 #include "NodePainters.h"
 #include "NodePaintPrimitives.h"
+#include "canvas/ChatNodeLayout.h"
 #include <QPainterPath>
 #include <QLinearGradient>
 #include "app/VectorIcons.h"
@@ -130,8 +131,11 @@ void paintHeader(const NodePaintContext& context) {
     }
     QRectF titleRect=layout.title();
     if(node.getKind()==Canvas::NodeKind::ImageEditor && layout.hasStatusPills())titleRect.setWidth(std::max(0.,layout.statusPill(1).left()-titleRect.left()-8));
+    const bool chatSwitch=node.getKind()==Canvas::NodeKind::GeminiChat && Canvas::ChatLayout(node).switchInHeader;
+    if(chatSwitch)titleRect.setWidth(std::max(0.,Canvas::ChatLayout(node).headerSwitch.left()-titleRect.left()-8));
     p.setFont(makeNodeFont(std::min(10.5f*Canvas::NodePresentation::titleScale(),float(titleRect.height()*.65)),QFont::DemiBold));p.setPen(UI::Theme::color(235,241,250));
     p.drawText(titleRect,Qt::AlignVCenter|Qt::AlignLeft, UI::I18n::text(p.fontMetrics().elidedText(UI::I18n::text(QString::fromStdString(node.getTitle())),Qt::ElideRight,int(titleRect.width()))));
+    if (chatSwitch) paintChatModelSwitch(p, node); // AI Chat: Flash / Pro lives in the header
     // Header Status Pills for ImageEditor
     if (node.getKind() == Canvas::NodeKind::ImageEditor && layout.hasStatusPills()) {
         const auto status=layout.statusPill(1);

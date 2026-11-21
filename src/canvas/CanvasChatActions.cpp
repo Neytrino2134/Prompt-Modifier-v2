@@ -32,8 +32,7 @@ void CanvasWidget::handleGeminiChatMousePress(const std::shared_ptr<Canvas::Node
         return;
     }
     if (control >= Canvas::ChatLayout::PersonaBase) { // persona tabs (text row or icon panel)
-        const int index = control >= Canvas::ChatLayout::PersonaCardBase ? control - Canvas::ChatLayout::PersonaCardBase
-                                                                         : control - Canvas::ChatLayout::PersonaBase;
+        const int index = control - Canvas::ChatLayout::PersonaBase;
         if (index < int(personas.size())) {
             state.style = personas[index].id;
             refresh();

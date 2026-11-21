@@ -312,6 +312,9 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                            (headerLayout.statusPill(0).contains(localX, localY) ||
                             headerLayout.statusPill(2).contains(localX, localY)))
                     setCursor(Qt::PointingHandCursor);
+                else if (node->getKind() == Canvas::NodeKind::GeminiChat && node->getHoveredEditorControl() >= 10 &&
+                         node->getHoveredEditorControl() <= 11) // Flash / Pro switch in the header
+                    setCursor(Qt::PointingHandCursor);
                 else
                     setCursor(Qt::SizeAllCursor);
             } else if (node->isHeaderHidden() && localY <= hdrH && hitHeaderBtn != 12) {
@@ -632,10 +635,9 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 tip = I18n::text(chat.modesCollapsed ? "Show mode icons" : "Hide mode icons");
             } else if (control >= L::PersonaBase) {
                 const auto& personas = Core::Chat::ChatPersona::getAvailablePersonas();
-                const bool card = control >= L::PersonaCardBase;
-                const int index = control - (card ? L::PersonaCardBase : L::PersonaBase);
+                const int index = control - L::PersonaBase;
                 if (index < int(personas.size())) {
-                    rect = card ? chat.personaCard(index, int(personas.size())) : chat.personaItem(index, int(personas.size()));
+                    rect = chat.personaItem(index, int(personas.size()));
                     tip = QString::fromStdString(personas[index].description);
                 }
             }

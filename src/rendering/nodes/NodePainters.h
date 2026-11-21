@@ -12,6 +12,7 @@ void paintImageEditor(const NodePaintContext& context);
 void paintImageOutput(const NodePaintContext& context);
 void paintComfyWorkflow(const NodePaintContext& context);
 void paintGeminiChat(const NodePaintContext& context);
+void paintChatModelSwitch(QPainter& painter, const Canvas::NodeEntity& node); // AI Chat: Flash / Pro pill (header)
 void paintNote(const NodePaintContext& context);
 void paintPromptProcessor(const NodePaintContext& context);
 void paintTranslator(const NodePaintContext& context);

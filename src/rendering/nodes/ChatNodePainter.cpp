@@ -1,4 +1,4 @@
-#include "app/Localization.h"
+﻿#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "app/VectorIcons.h"
 #include "NodePainters.h"
@@ -79,6 +79,32 @@ void drawModeIcon(QPainter& p, const QRectF& box, const std::string& mode, const
 }
 } // namespace
 
+// Flash / Pro switch: flat two-part pill, violet for the active model (used by the node header and the body fallback).
+void paintChatModelSwitch(QPainter& p, const Canvas::NodeEntity& node) {
+    const Canvas::ChatLayout layout(node);
+    const int hovered = node.getHoveredEditorControl();
+    const Core::Chat::ChatNodeState state = Core::Chat::ChatNodeState::fromNode(node);
+    const bool flash = state.model != "pro" && state.model.find("pro") == std::string::npos;
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(Qt::NoPen);
+    p.setBrush(UI::Theme::color(15, 23, 42, 190));
+    p.drawRoundedRect(layout.modelSwitch(), 8.0, 8.0);
+    for (bool pro : {false, true}) {
+        const auto rect = layout.modelButton(pro);
+        const bool active = pro ? !flash : flash;
+        const bool hover = hovered == (pro ? Canvas::ChatLayout::Pro : Canvas::ChatLayout::Flash);
+        p.setPen(Qt::NoPen);
+        p.setBrush(active ? (hover ? UI::Theme::violet().darker(118) : UI::Theme::violet()) : hover ? UI::Theme::color(29, 77, 101) : UI::Theme::color(24, 36, 52));
+        p.drawRoundedRect(rect, 6.0, 6.0);
+        const QColor ink = active ? QColor(238, 240, 255) : hover ? UI::Theme::color(222, 238, 255) : UI::Theme::color(139, 167, 195);
+        drawModeIcon(p, QRectF(rect.left() + 7, rect.center().y() - 7, 14, 14), pro ? "pro" : "flash", ink);
+        p.setFont(makeNodeFont(8.0f, active ? QFont::Bold : QFont::DemiBold));
+        p.setPen(ink);
+        p.drawText(rect.adjusted(22, 0, -3, 0), Qt::AlignCenter, UI::I18n::text(pro ? "Pro" : "Flash"));
+    }
+    p.restore();
+}
 // AI Chat: one conversation node for Google and OpenAI models. Flat controls follow the app theme.
 void paintGeminiChat(const NodePaintContext& context) {
     auto& p = context.painter;
@@ -102,74 +128,56 @@ void paintGeminiChat(const NodePaintContext& context) {
         p.drawRoundedRect(rect, 6.0, 6.0);
     };
 
-    // 1. Persona tabs
-    p.setPen(Qt::NoPen);
-    p.setBrush(panel);
-    p.drawRoundedRect(layout.personaBar(), 8.0, 8.0);
+    // 1. One panel for the chat modes. Closed: text tabs. Open (tab below it): every mode also shows its icon.
     const auto& personas = Core::Chat::ChatPersona::getAvailablePersonas();
-    for (int i = 0; i < int(personas.size()); ++i) {
-        const auto rect = layout.personaItem(i, int(personas.size())).adjusted(2.0, 0.0, -2.0, 0.0);
-        const bool active = state.style == personas[i].id;
-        const int id = Canvas::ChatLayout::PersonaBase + i;
-        const bool hover = hovered == id;
-        p.setPen(Qt::NoPen);
-        if (active || hover) {
-            p.setBrush(active ? (hover ? violet.darker(118) : violet) : UI::Theme::color(29, 77, 101));
-            p.drawRoundedRect(rect, 6.0, 6.0);
-        }
-        p.setFont(makeNodeFont(8.5f, active ? QFont::Bold : QFont::DemiBold));
-        p.setPen(active ? QColor(238, 240, 255) : hover ? text : muted);
-        QString label = QString::fromStdString(personas[i].label);
-        if (label == "Developer") label = "Dev";
-        else if (label == "YouTube") label = "YT";
-        p.drawText(rect, Qt::AlignCenter, UI::I18n::text(label));
-    }
-
-    // 2. Flash / Pro switch (the models behind it are chosen in the app settings)
-    p.setPen(Qt::NoPen);
-    p.setBrush(panel);
-    p.drawRoundedRect(layout.modelBar(), 8.0, 8.0);
-    const bool flash = state.model != "pro" && state.model.find("pro") == std::string::npos;
-    for (bool pro : {false, true}) {
-        const auto rect = layout.modelButton(pro);
-        const bool active = pro ? !flash : flash;
-        flat(rect, pro ? Canvas::ChatLayout::Pro : Canvas::ChatLayout::Flash, active, true, violet);
-        const QColor ink = active ? QColor(238, 240, 255) : muted;
-        drawModeIcon(p, QRectF(rect.left() + 7, rect.center().y() - 8, 16, 16), pro ? "pro" : "flash", ink);
-        p.setFont(makeNodeFont(8.5f, active ? QFont::Bold : QFont::DemiBold));
-        p.setPen(ink);
-        p.drawText(rect.adjusted(24, 0, -4, 0), Qt::AlignCenter, UI::I18n::text(pro ? "Pro" : "Flash"));
-    }
-
-    // Tab under the bars: opens a panel with a big icon for every mode (like the Image Input tabs)
     {
-        const auto tab = layout.modesToggle();
-        const bool hover = hovered == Canvas::ChatLayout::ModesToggle;
+        const float open = layout.modesProgress;
+        const auto panelRect = layout.personaPanel();
         p.setPen(Qt::NoPen);
-        p.setBrush(hover ? UI::Theme::color(29, 77, 101) : panel);
-        p.drawRoundedRect(tab, 6.0, 6.0);
-        drawIcon(p, tab, layout.modesCollapsed ? UI::IconType::ChevronDown : UI::IconType::ChevronUp, hover ? text : muted, 12);
-        const auto panelRect = layout.modesPanel();
-        if (panelRect.height() > 6.0) {
-            p.save();
-            p.setClipRect(panelRect.adjusted(0, 0, 0, 2));
-            for (int i = 0; i < int(personas.size()); ++i) {
-                const auto card = layout.personaCard(i, int(personas.size()));
-                const bool active = state.style == personas[i].id;
-                const bool cardHover = hovered == Canvas::ChatLayout::PersonaCardBase + i;
-                p.setPen(Qt::NoPen);
-                p.setBrush(active ? (cardHover ? violet.darker(118) : violet) : cardHover ? UI::Theme::color(29, 77, 101) : panel);
-                p.drawRoundedRect(card, 10.0, 10.0);
-                const QColor ink = active ? QColor(238, 240, 255) : cardHover ? text : muted;
-                drawModeIcon(p, QRectF(card.center().x() - 17, card.top() + 12, 34, 34), personas[i].id, ink);
-                p.setFont(makeNodeFont(8.0f, active ? QFont::Bold : QFont::DemiBold));
-                p.setPen(ink);
-                p.drawText(QRectF(card.left(), card.top() + 50, card.width(), 20), Qt::AlignCenter, UI::I18n::text(QString::fromStdString(personas[i].label)));
+        p.setBrush(panel);
+        p.drawRoundedRect(panelRect, 8.0, 8.0);
+        p.save();
+        p.setClipRect(panelRect);
+        for (int i = 0; i < int(personas.size()); ++i) {
+            const auto item = layout.personaItem(i, int(personas.size())).adjusted(2.0, 0.0, -2.0, 0.0);
+            const bool active = state.style == personas[i].id;
+            const bool hover = hovered == Canvas::ChatLayout::PersonaBase + i;
+            p.setPen(Qt::NoPen);
+            if (active || hover) {
+                p.setBrush(active ? (hover ? violet.darker(118) : violet) : UI::Theme::color(29, 77, 101));
+                p.drawRoundedRect(item, 8.0, 8.0);
             }
-            p.restore();
+            const QColor ink = active ? QColor(238, 240, 255) : hover ? text : muted;
+            if (open > 0.02f) { // icon fades in above the label
+                p.setOpacity(open);
+                drawModeIcon(p, QRectF(item.center().x() - 16, item.top() + 12, 32, 32), personas[i].id, ink);
+                p.setOpacity(1.0);
+            }
+            p.setFont(makeNodeFont(8.5f, active ? QFont::Bold : QFont::DemiBold));
+            p.setPen(ink);
+            // the label glides from the middle of the closed tab to the bottom of the open one
+            const double labelY = item.center().y() + (item.bottom() - 16.0 - item.center().y()) * open;
+            QString label = QString::fromStdString(personas[i].label);
+            if (open < 0.5f) {
+                if (label == "Developer") label = "Dev";
+                else if (label == "YouTube") label = "YT";
+            }
+            p.drawText(QRectF(item.left(), labelY - 10.0, item.width(), 20.0), Qt::AlignCenter, UI::I18n::text(label));
         }
+        p.restore();
+
+        // the tab that opens / closes the icon view
+        const auto tab = layout.modesToggle();
+        const bool tabHover = hovered == Canvas::ChatLayout::ModesToggle;
+        p.setPen(Qt::NoPen);
+        p.setBrush(tabHover ? UI::Theme::color(29, 77, 101) : panel);
+        p.drawRoundedRect(tab, 6.0, 6.0);
+        drawIcon(p, tab, layout.modesCollapsed ? UI::IconType::ChevronDown : UI::IconType::ChevronUp, tabHover ? text : muted, 12);
     }
 
+    // 2. Flash / Pro: drawn in the node header (see paintChatHeaderSwitch); only when the header wrapped it sits here.
+    if (!layout.switchInHeader)
+        paintChatModelSwitch(p, node);
     // 3. Model row: provider icon, provider and the model that answers the next message
     {
         const QString resolved = QString::fromStdString(state.getResolvedModelName());
@@ -177,7 +185,7 @@ void paintGeminiChat(const NodePaintContext& context) {
         drawIcon(p, QRectF(row.left() + 2, row.top(), 18, row.height()), UI::modelIcon(resolved), muted, 14);
         p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
         p.setPen(muted);
-        const QString line = providerName(resolved) + "  ·  " + resolved + (state.useSearch ? "  ·  Web" : "");
+        const QString line = providerName(resolved) + "  В·  " + resolved + (state.useSearch ? "  В·  Web" : "");
         p.drawText(QRectF(row.left() + 24, row.top(), row.width() - 56, row.height()), Qt::AlignVCenter | Qt::AlignLeft,
                    p.fontMetrics().elidedText(line, Qt::ElideRight, int(row.width() - 60)));
         if (!state.messages.empty()) {
@@ -318,7 +326,7 @@ void paintGeminiChat(const NodePaintContext& context) {
                 p.setFont(makeNodeFont(6.5f, QFont::DemiBold));
                 p.setPen(muted);
                 p.drawText(QRectF(mm.rect.left() + 8.0f, tail - 12.0f, mm.rect.width() - 16.0f, 12.0f), Qt::AlignLeft | Qt::AlignVCenter,
-                           providerName(mm.model) + " · " + mm.model);
+                           providerName(mm.model) + " В· " + mm.model);
                 tail -= 14.0f;
             }
             if (!mm.groundingText.isEmpty()) {
@@ -351,9 +359,10 @@ void paintGeminiChat(const NodePaintContext& context) {
         p.drawRoundedRect(indicator, 8.0, 8.0);
         p.setFont(makeNodeFont(8.0f, QFont::Bold));
         p.setPen(UI::Theme::primary());
-        p.drawText(indicator, Qt::AlignCenter, "• • •");
+        p.drawText(indicator, Qt::AlignCenter, "вЂў вЂў вЂў");
     }
     p.restore();
 }
 
 } // namespace Rendering::Nodes
+

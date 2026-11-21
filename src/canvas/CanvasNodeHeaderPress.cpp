@@ -62,6 +62,22 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
             return true;
         }
 
+        // AI Chat: the Flash / Pro switch sits in the header
+        if (hitNode->getKind() == Canvas::NodeKind::GeminiChat) {
+            const Canvas::ChatLayout chat(*hitNode);
+            if (chat.switchInHeader) {
+                const bool flash = chat.modelButton(false).contains(localX, localY), pro = chat.modelButton(true).contains(localX, localY);
+                if (flash || pro) {
+                    auto state = Core::Chat::ChatNodeState::fromNode(*hitNode);
+                    state.model = pro ? "pro" : "flash";
+                    state.saveToNode(*hitNode);
+                    m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
+                    update();
+                    return true;
+                }
+            }
+        }
+
         // Header Status Pills for ImageEditor (Auto-insert, Download)
         if (hitNode->getKind() == Canvas::NodeKind::ImageEditor && headerLayout.hasStatusPills()) {
             const auto insertPill = headerLayout.statusPill(0), downloadPill = headerLayout.statusPill(2);
