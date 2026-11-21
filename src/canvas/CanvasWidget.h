@@ -391,6 +391,8 @@ class CanvasWidget : public QWidget {
     void handleGeminiChatMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
                                     float localY);
     void sendChatMessageForNode(Canvas::EntityId nodeId);
+    // AI Chat: choose a mode (persona index) and / or the model (0 Flash, 1 Pro); -1 keeps it. The highlight slides.
+    void chooseChatMode(const std::shared_ptr<Canvas::NodeEntity> &node, int persona, int model);
     void handlePromptProcessorMousePress(const std::shared_ptr<Canvas::NodeEntity> &node, float localX,
                                          float localY);
     void triggerPromptProcessorEnhance(const std::shared_ptr<Canvas::NodeEntity> &node);

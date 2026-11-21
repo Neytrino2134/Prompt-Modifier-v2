@@ -1,4 +1,4 @@
-﻿#include "CanvasWidgetSupport.h"
+#include "CanvasWidgetSupport.h"
 #include "ImageInputSources.h"
 #include "services/ImageDrop.h"
 #include <QJsonArray>
@@ -233,7 +233,7 @@ void CanvasWidget::pasteImagesWithoutNodes() {
         importImagesAsEntities(files, world);
         return;
     }
-    emit statusMessageChanged("Pasting imageвЂ¦");
+    emit statusMessageChanged("Pasting image…");
     const auto document = m_documentId;
     saveClipboardImagesAsync(this, std::move(bitmaps), "n", [this, document, files, world](QStringList saved) {
         if (document != m_documentId)

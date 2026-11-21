@@ -1,4 +1,4 @@
-﻿#include "BatchImageServiceSupport.h"
+#include "BatchImageServiceSupport.h"
 #include "NotificationEvents.h"
 #include <QThreadPool>
 #include <QJsonArray>
@@ -10,7 +10,7 @@ void BatchImageService::finish(const QString &id, const QString &state, const QS
     if (auto *job = find(id)) {
         job->state = state;
         job->error = error;
-        Notifications::post("Batch API: "+job->title+(error.isEmpty()?" вЂ” Р·Р°РІРµСЂС€РµРЅРѕ":" вЂ” "+error),error.isEmpty()?"success":"error",{},true);
+        Notifications::post("Batch API: "+job->title+(error.isEmpty()?" — завершено":" — "+error),error.isEmpty()?"success":"error",{},true);
         persist();
         emit changed();
         QTimer::singleShot(0, this,

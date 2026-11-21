@@ -68,5 +68,10 @@ struct ChatNodeState {
     static std::string extractPromptBlock(const std::string& text);
 };
 
+// Parsed state for painting and hover: the JSON is parsed again only when the node's stored state changes.
+// `hash` identifies that content (used to cache message measurements).
+struct CachedChatState { ChatNodeState state; size_t hash{0}; };
+CachedChatState cachedState(const Canvas::NodeEntity& node);
+
 } // namespace Chat
 } // namespace Core

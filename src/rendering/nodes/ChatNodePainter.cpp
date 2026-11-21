@@ -1,4 +1,4 @@
-﻿#include "app/Localization.h"
+#include "app/Localization.h"
 #include "app/ThemePalette.h"
 #include "app/VectorIcons.h"
 #include "NodePainters.h"
@@ -8,6 +8,9 @@
 #include "services/ModelCatalog.h"
 #include <QSvgRenderer>
 #include <QPainterPath>
+#include <mutex>
+#include <unordered_map>
+#include <cmath>
 
 namespace Rendering::Nodes {
 namespace {
@@ -77,42 +80,94 @@ void drawModeIcon(QPainter& p, const QRectF& box, const std::string& mode, const
     }
     p.restore();
 }
-} // namespace
 
-// Flash / Pro switch: flat two-part pill, violet for the active model (used by the node header and the body fallback).
+struct MeasuredMsg {
+    bool isUser;
+    QString text, promptBlock, groundingText, model;
+    float w, h;
+    QRectF rect;
+};
+// Sizes of the message bubbles. Measuring wraps every text, so it is redone only when the conversation or the
+// node width changes, not on every repaint (hover, animation frames).
+std::vector<MeasuredMsg> measureMessages(uint64_t nodeId, size_t hash, const Core::Chat::ChatNodeState& state, float contentW) {
+    struct Entry { size_t hash{0}; float width{0}; std::vector<MeasuredMsg> messages; };
+    static std::mutex mutex;
+    static std::unordered_map<uint64_t, Entry> cache;
+    std::lock_guard<std::mutex> lock(mutex);
+    auto& entry = cache[nodeId];
+    if (hash != 0 && entry.hash == hash && entry.width == contentW && entry.messages.size() == state.messages.size())
+        return entry.messages;
+    const QFontMetrics fm(makeNodeFont(8.0f));
+    std::vector<MeasuredMsg> result;
+    for (const auto& msg : state.messages) {
+        MeasuredMsg mm;
+        mm.isUser = msg.role == "user";
+        mm.text = QString::fromStdString(msg.content);
+        const std::string pb = Core::Chat::ChatNodeState::extractPromptBlock(msg.content);
+        if (!pb.empty()) mm.promptBlock = QString::fromStdString(pb);
+        if (!msg.groundingSources.empty()) {
+            mm.groundingText = "Sources: " + QString::fromStdString(msg.groundingSources[0]);
+            if (msg.groundingSources.size() > 1) mm.groundingText += QString(" (+%1 more)").arg(msg.groundingSources.size() - 1);
+        }
+        if (!mm.isUser) mm.model = QString::fromStdString(msg.model);
+        const float maxBubbleW = contentW * (mm.isUser ? 0.80f : 0.88f);
+        const QRect bound = fm.boundingRect(QRect(0, 0, int(maxBubbleW - 16.0f), 10000), Qt::TextWordWrap, mm.text);
+        mm.h = std::max(22.0f, float(bound.height()) + 14.0f);
+        if (!mm.promptBlock.isEmpty()) mm.h += 48.0f;
+        if (!mm.groundingText.isEmpty()) mm.h += 18.0f;
+        if (!mm.model.isEmpty()) mm.h += 14.0f;
+        mm.w = std::clamp(float(bound.width()) + 18.0f, 60.0f, maxBubbleW);
+        result.push_back(mm);
+    }
+    entry = {hash, contentW, result};
+    return result;
+}} // namespace
+
+// Flash / Pro switch: flat two-part pill with a violet highlight that slides to the chosen model (node header and
+// body fallback). The font is the same for both parts, so nothing changes size when the model changes.
 void paintChatModelSwitch(QPainter& p, const Canvas::NodeEntity& node) {
     const Canvas::ChatLayout layout(node);
     const int hovered = node.getHoveredEditorControl();
-    const Core::Chat::ChatNodeState state = Core::Chat::ChatNodeState::fromNode(node);
+    const auto cached = Core::Chat::cachedState(node);
+    const auto& state = cached.state;
     const bool flash = state.model != "pro" && state.model.find("pro") == std::string::npos;
+    const float position = Canvas::ChatLayout::slide(node, "chat_model_from", "chat_model_par", Canvas::ChatLayout::kModelAnim, flash ? 0.f : 1.f);
     p.save();
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(Qt::NoPen);
     p.setBrush(UI::Theme::color(15, 23, 42, 190));
     p.drawRoundedRect(layout.modelSwitch(), 8.0, 8.0);
+    // sliding highlight
+    const auto left = layout.modelButton(false), right = layout.modelButton(true);
+    const QRectF highlight(left.x() + (right.x() - left.x()) * position, left.y(), left.width(), left.height());
+    const bool overActive = hovered == (flash ? Canvas::ChatLayout::Flash : Canvas::ChatLayout::Pro);
+    p.setBrush(overActive ? UI::Theme::violet().darker(118) : UI::Theme::violet());
+    p.drawRoundedRect(highlight, 6.0, 6.0);
     for (bool pro : {false, true}) {
         const auto rect = layout.modelButton(pro);
-        const bool active = pro ? !flash : flash;
         const bool hover = hovered == (pro ? Canvas::ChatLayout::Pro : Canvas::ChatLayout::Flash);
-        p.setPen(Qt::NoPen);
-        p.setBrush(active ? (hover ? UI::Theme::violet().darker(118) : UI::Theme::violet()) : hover ? UI::Theme::color(29, 77, 101) : UI::Theme::color(24, 36, 52));
-        p.drawRoundedRect(rect, 6.0, 6.0);
+        const bool active = std::abs(position - (pro ? 1.f : 0.f)) < 0.5f;
+        if (!active && hover) { // idle part under the cursor
+            p.setPen(Qt::NoPen);
+            p.setBrush(UI::Theme::color(29, 77, 101));
+            p.drawRoundedRect(rect, 6.0, 6.0);
+        }
         const QColor ink = active ? QColor(238, 240, 255) : hover ? UI::Theme::color(222, 238, 255) : UI::Theme::color(139, 167, 195);
-        drawModeIcon(p, QRectF(rect.left() + 7, rect.center().y() - 7, 14, 14), pro ? "pro" : "flash", ink);
-        p.setFont(makeNodeFont(8.0f, active ? QFont::Bold : QFont::DemiBold));
+        drawModeIcon(p, QRectF(rect.left() + 8, rect.center().y() - 7, 14, 14), pro ? "pro" : "flash", ink);
+        p.setFont(makeNodeFont(8.0f, QFont::DemiBold)); // one weight for both states
         p.setPen(ink);
-        p.drawText(rect.adjusted(22, 0, -3, 0), Qt::AlignCenter, UI::I18n::text(pro ? "Pro" : "Flash"));
+        p.drawText(rect.adjusted(25, 0, -2, 0), Qt::AlignCenter, UI::I18n::text(pro ? "Pro" : "Flash"));
     }
     p.restore();
-}
-// AI Chat: one conversation node for Google and OpenAI models. Flat controls follow the app theme.
+}// AI Chat: one conversation node for Google and OpenAI models. Flat controls follow the app theme.
 void paintGeminiChat(const NodePaintContext& context) {
     auto& p = context.painter;
     const auto& node = context.node;
     const auto* textController = context.textController;
     const Canvas::ChatLayout layout(node);
     const int hovered = node.getHoveredEditorControl();
-    const Core::Chat::ChatNodeState state = Core::Chat::ChatNodeState::fromNode(node);
+    const auto cachedState = Core::Chat::cachedState(node);
+    const Core::Chat::ChatNodeState& state = cachedState.state;
 
     const QColor panel = UI::Theme::color(18, 29, 43), idle = UI::Theme::color(24, 36, 52);
     const QColor text = UI::Theme::color(222, 238, 255), muted = UI::Theme::color(139, 167, 195);
@@ -138,13 +193,29 @@ void paintGeminiChat(const NodePaintContext& context) {
         p.drawRoundedRect(panelRect, 8.0, 8.0);
         p.save();
         p.setClipRect(panelRect);
-        for (int i = 0; i < int(personas.size()); ++i) {
-            const auto item = layout.personaItem(i, int(personas.size())).adjusted(2.0, 0.0, -2.0, 0.0);
-            const bool active = state.style == personas[i].id;
-            const bool hover = hovered == Canvas::ChatLayout::PersonaBase + i;
+        const int count = int(personas.size());
+        int activeIndex = 0;
+        for (int i = 0; i < count; ++i)
+            if (state.style == personas[i].id) activeIndex = i;
+        // the violet highlight slides from the previous mode to the chosen one
+        const float position = Canvas::ChatLayout::slide(node, "chat_persona_from", "chat_persona_par", Canvas::ChatLayout::kPersonaAnim, float(activeIndex));
+        {
+            const auto first = layout.personaItem(0, count).adjusted(2.0, 0.0, -2.0, 0.0);
+            const auto last = layout.personaItem(std::max(0, count - 1), count).adjusted(2.0, 0.0, -2.0, 0.0);
+            const double step = count > 1 ? (last.x() - first.x()) / (count - 1) : 0.0;
+            const QRectF highlight(first.x() + step * position, first.y(), first.width(), first.height());
+            const bool overActive = hovered == Canvas::ChatLayout::PersonaBase + activeIndex;
             p.setPen(Qt::NoPen);
-            if (active || hover) {
-                p.setBrush(active ? (hover ? violet.darker(118) : violet) : UI::Theme::color(29, 77, 101));
+            p.setBrush(overActive ? violet.darker(118) : violet);
+            p.drawRoundedRect(highlight, 8.0, 8.0);
+        }
+        for (int i = 0; i < count; ++i) {
+            const auto item = layout.personaItem(i, count).adjusted(2.0, 0.0, -2.0, 0.0);
+            const bool active = std::abs(position - float(i)) < 0.5f;
+            const bool hover = hovered == Canvas::ChatLayout::PersonaBase + i;
+            if (!active && hover) {
+                p.setPen(Qt::NoPen);
+                p.setBrush(UI::Theme::color(29, 77, 101));
                 p.drawRoundedRect(item, 8.0, 8.0);
             }
             const QColor ink = active ? QColor(238, 240, 255) : hover ? text : muted;
@@ -153,7 +224,7 @@ void paintGeminiChat(const NodePaintContext& context) {
                 drawModeIcon(p, QRectF(item.center().x() - 16, item.top() + 12, 32, 32), personas[i].id, ink);
                 p.setOpacity(1.0);
             }
-            p.setFont(makeNodeFont(8.5f, active ? QFont::Bold : QFont::DemiBold));
+            p.setFont(makeNodeFont(8.5f, QFont::DemiBold)); // one weight: no size jumps when a mode is chosen
             p.setPen(ink);
             // the label glides from the middle of the closed tab to the bottom of the open one
             const double labelY = item.center().y() + (item.bottom() - 16.0 - item.center().y()) * open;
@@ -163,8 +234,7 @@ void paintGeminiChat(const NodePaintContext& context) {
                 else if (label == "YouTube") label = "YT";
             }
             p.drawText(QRectF(item.left(), labelY - 10.0, item.width(), 20.0), Qt::AlignCenter, UI::I18n::text(label));
-        }
-        p.restore();
+        }        p.restore();
 
         // the tab that opens / closes the icon view
         const auto tab = layout.modesToggle();
@@ -185,7 +255,7 @@ void paintGeminiChat(const NodePaintContext& context) {
         drawIcon(p, QRectF(row.left() + 2, row.top(), 18, row.height()), UI::modelIcon(resolved), muted, 14);
         p.setFont(makeNodeFont(7.0f, QFont::DemiBold));
         p.setPen(muted);
-        const QString line = providerName(resolved) + "  В·  " + resolved + (state.useSearch ? "  В·  Web" : "");
+        const QString line = providerName(resolved) + "  ·  " + resolved + (state.useSearch ? "  ·  Web" : "");
         p.drawText(QRectF(row.left() + 24, row.top(), row.width() - 56, row.height()), Qt::AlignVCenter | Qt::AlignLeft,
                    p.fontMetrics().elidedText(line, Qt::ElideRight, int(row.width() - 60)));
         if (!state.messages.empty()) {
@@ -269,38 +339,13 @@ void paintGeminiChat(const NodePaintContext& context) {
     p.save();
     p.setClipRect(msgListRect.adjusted(2, 2, -2, -2));
     const QFont bodyFont = makeNodeFont(8.0f);
-    const QFontMetrics fm(bodyFont);
-    struct MeasuredMsg {
-        bool isUser;
-        QString text, promptBlock, groundingText, model;
-        QRectF rect;
-    };
-    std::vector<MeasuredMsg> measured;
+    auto measured = measureMessages(node.getId(), cachedState.hash, state, contentW);
     float totalH = 0.0f;
-    for (const auto& msg : state.messages) {
-        MeasuredMsg mm;
-        mm.isUser = msg.role == "user";
-        mm.text = QString::fromStdString(msg.content);
-        const std::string pb = Core::Chat::ChatNodeState::extractPromptBlock(msg.content);
-        if (!pb.empty()) mm.promptBlock = QString::fromStdString(pb);
-        if (!msg.groundingSources.empty()) {
-            mm.groundingText = "Sources: " + QString::fromStdString(msg.groundingSources[0]);
-            if (msg.groundingSources.size() > 1) mm.groundingText += QString(" (+%1 more)").arg(msg.groundingSources.size() - 1);
-        }
-        if (!mm.isUser) mm.model = QString::fromStdString(msg.model);
-        const float maxBubbleW = contentW * (mm.isUser ? 0.80f : 0.88f);
-        const QRect bound = fm.boundingRect(QRect(0, 0, int(maxBubbleW - 16.0f), 10000), Qt::TextWordWrap, mm.text);
-        float bH = std::max(22.0f, float(bound.height()) + 14.0f);
-        if (!mm.promptBlock.isEmpty()) bH += 48.0f;
-        if (!mm.groundingText.isEmpty()) bH += 18.0f;
-        if (!mm.model.isEmpty()) bH += 14.0f;
-        const float bW = std::clamp(float(bound.width()) + 18.0f, 60.0f, maxBubbleW);
-        const float bX = mm.isUser ? float(msgListRect.right()) - 8.0f - bW : float(msgListRect.left()) + 8.0f;
-        mm.rect = QRectF(bX, 0.0f, bW, bH);
-        totalH += bH + 6.0f;
-        measured.push_back(mm);
-    }
-    if (node.isGenerating()) totalH += 28.0f;
+    for (auto& mm : measured) {
+        const float bX = mm.isUser ? float(msgListRect.right()) - 8.0f - mm.w : float(msgListRect.left()) + 8.0f;
+        mm.rect = QRectF(bX, 0.0f, mm.w, mm.h);
+        totalH += mm.h + 6.0f;
+    }    if (node.isGenerating()) totalH += 28.0f;
 
     const float maxScroll = std::max(0.0f, totalH - float(msgListRect.height()) + 12.0f);
     const float scrollY = std::clamp(state.scrollOffsetY, 0.0f, maxScroll);
@@ -326,7 +371,7 @@ void paintGeminiChat(const NodePaintContext& context) {
                 p.setFont(makeNodeFont(6.5f, QFont::DemiBold));
                 p.setPen(muted);
                 p.drawText(QRectF(mm.rect.left() + 8.0f, tail - 12.0f, mm.rect.width() - 16.0f, 12.0f), Qt::AlignLeft | Qt::AlignVCenter,
-                           providerName(mm.model) + " В· " + mm.model);
+                           providerName(mm.model) + " · " + mm.model);
                 tail -= 14.0f;
             }
             if (!mm.groundingText.isEmpty()) {
@@ -359,7 +404,7 @@ void paintGeminiChat(const NodePaintContext& context) {
         p.drawRoundedRect(indicator, 8.0, 8.0);
         p.setFont(makeNodeFont(8.0f, QFont::Bold));
         p.setPen(UI::Theme::primary());
-        p.drawText(indicator, Qt::AlignCenter, "вЂў вЂў вЂў");
+        p.drawText(indicator, Qt::AlignCenter, "• • •");
     }
     p.restore();
 }

@@ -1,4 +1,4 @@
-﻿#include "CanvasWidgetSupport.h"
+#include "CanvasWidgetSupport.h"
 
 namespace UI {
 
@@ -33,15 +33,12 @@ void CanvasWidget::handleGeminiChatMousePress(const std::shared_ptr<Canvas::Node
     }
     if (control >= Canvas::ChatLayout::PersonaBase) { // persona tabs (text row or icon panel)
         const int index = control - Canvas::ChatLayout::PersonaBase;
-        if (index < int(personas.size())) {
-            state.style = personas[index].id;
-            refresh();
-        }
+        if (index < int(personas.size()))
+            chooseChatMode(node, index, -1);
         return;
     }
     if (control == Canvas::ChatLayout::Flash || control == Canvas::ChatLayout::Pro) { // model switch
-        state.model = control == Canvas::ChatLayout::Pro ? "pro" : "flash";
-        refresh();
+        chooseChatMode(node, -1, control == Canvas::ChatLayout::Pro ? 1 : 0);
         return;
     }
     if (control == Canvas::ChatLayout::Clear) {
@@ -102,6 +99,47 @@ void CanvasWidget::handleGeminiChatMousePress(const std::shared_ptr<Canvas::Node
     // Inside the text field area
     if (layout.composer().contains(point))
         startInNodeTextEdit(node, "chat_input", point);
+}
+void CanvasWidget::chooseChatMode(const std::shared_ptr<Canvas::NodeEntity> &node, int persona, int model) {
+    if (!node)
+        return;
+    auto state = Core::Chat::ChatNodeState::fromNode(*node);
+    const auto &personas = Core::Chat::ChatPersona::getAvailablePersonas();
+    const auto animate = [&](int baseAnim) {
+        // every move runs on its own animation id, so a quick second click restarts from the current position
+        const auto parity = baseAnim == Canvas::ChatLayout::kPersonaAnim ? "chat_persona_par" : "chat_model_par";
+        const bool next = node->getProperty(parity, "0") != "1";
+        node->setProperty(parity, next ? "1" : "0");
+        Rendering::ToggleAnimationManager::instance().animate(node->getId(), baseAnim + (next ? 1 : 0), true,
+            [canvas = QPointer<CanvasWidget>(this), id = node->getId()] {
+                if (canvas) {
+                    canvas->m_imageRenderer->getNodeUiRenderer().invalidateNode(id);
+                    canvas->update();
+                }
+            });
+    };
+    if (persona >= 0 && persona < int(personas.size()) && state.style != personas[persona].id) {
+        int old = 0;
+        for (int i = 0; i < int(personas.size()); ++i)
+            if (state.style == personas[i].id)
+                old = i;
+        const float from = Canvas::ChatLayout::slide(*node, "chat_persona_from", "chat_persona_par", Canvas::ChatLayout::kPersonaAnim, float(old));
+        node->setProperty("chat_persona_from", std::to_string(from));
+        state.style = personas[persona].id;
+        animate(Canvas::ChatLayout::kPersonaAnim);
+    }
+    if (model >= 0) {
+        const bool wasPro = state.model == "pro" || state.model.find("pro") != std::string::npos;
+        if (wasPro != (model == 1)) {
+            const float from = Canvas::ChatLayout::slide(*node, "chat_model_from", "chat_model_par", Canvas::ChatLayout::kModelAnim, wasPro ? 1.f : 0.f);
+            node->setProperty("chat_model_from", std::to_string(from));
+            state.model = model == 1 ? "pro" : "flash";
+            animate(Canvas::ChatLayout::kModelAnim);
+        }
+    }
+    state.saveToNode(*node);
+    m_imageRenderer->getNodeUiRenderer().invalidateNode(node->getId());
+    update();
 }
 void CanvasWidget::sendChatMessageForNode(Canvas::EntityId nodeId) {
     auto ent = m_scene.getEntity(nodeId);

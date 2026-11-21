@@ -68,11 +68,7 @@ bool CanvasWidget::handleNodeHeaderPress(const std::shared_ptr<Canvas::NodeEntit
             if (chat.switchInHeader) {
                 const bool flash = chat.modelButton(false).contains(localX, localY), pro = chat.modelButton(true).contains(localX, localY);
                 if (flash || pro) {
-                    auto state = Core::Chat::ChatNodeState::fromNode(*hitNode);
-                    state.model = pro ? "pro" : "flash";
-                    state.saveToNode(*hitNode);
-                    m_imageRenderer->getNodeUiRenderer().invalidateNode(hitNode->getId());
-                    update();
+                    chooseChatMode(hitNode, -1, pro ? 1 : 0);
                     return true;
                 }
             }

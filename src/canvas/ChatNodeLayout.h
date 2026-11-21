@@ -18,7 +18,15 @@ struct ChatLayout {
         ModesToggle = 30,                           // tab that opens / closes the icon view of the mode panel
         PersonaBase = 100                           // + persona index
     };
-    static constexpr float kBarH = 40.f, kExpandedBarH = 92.f, kSwitchW = 116.f, kComposerH = 104.f, kHandleH = 18.f;
+    static constexpr float kBarH = 40.f, kExpandedBarH = 92.f, kSwitchW = 136.f, kComposerH = 104.f, kHandleH = 18.f;
+    static constexpr int kPersonaAnim = 9410, kModelAnim = 9412; // each uses two ids (+0 / +1) so a new move restarts cleanly
+    // Position of a sliding highlight: moves from the stored start towards `target` while the move animates.
+    static float slide(const NodeEntity& node, const char* fromKey, const char* parityKey, int baseAnim, float target) {
+        const float from = float(std::atof(node.getProperty(fromKey, std::to_string(target)).c_str()));
+        const int anim = baseAnim + (node.getProperty(parityKey, "0") == "1" ? 1 : 0);
+        const float t = Rendering::ToggleAnimationManager::instance().progress(node.getId(), anim, true);
+        return from + (target - from) * t;
+    }
     float nw, nh, contentW, top;
     bool modesCollapsed;
     float modesProgress; // 0: text only .. 1: text with icons (animated)

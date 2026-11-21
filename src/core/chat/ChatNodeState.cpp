@@ -3,6 +3,8 @@
 #include "services/ModelCatalog.h"
 #include <regex>
 #include <algorithm>
+#include <mutex>
+#include <unordered_map>
 
 namespace Core {
 namespace Chat {
@@ -254,6 +256,21 @@ ChatNodeState ChatNodeState::fromNode(const Canvas::NodeEntity& node) {
         defState.lastPrompt = content;
     }
     return defState;
+}
+
+CachedChatState cachedState(const Canvas::NodeEntity& node) {
+    static std::mutex mutex;
+    static std::unordered_map<uint64_t, std::pair<std::string, CachedChatState>> entries;
+    const std::string& json = node.getProperty("chat_state_json");
+    if (json.empty()) return {ChatNodeState::fromNode(node), 0};
+    std::lock_guard<std::mutex> lock(mutex);
+    auto& entry = entries[node.getId()];
+    if (entry.first != json) {
+        entry.first = json;
+        entry.second.state = ChatNodeState::fromJsonString(json);
+        entry.second.hash = std::hash<std::string>{}(json);
+    }
+    return entry.second;
 }
 
 void ChatNodeState::saveToNode(Canvas::NodeEntity& node) const {

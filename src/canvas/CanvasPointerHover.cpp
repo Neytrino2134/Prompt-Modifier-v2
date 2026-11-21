@@ -1,4 +1,4 @@
-﻿#include "TextInputLayout.h"
+#include "TextInputLayout.h"
 #include "PromptProcessorLayout.h"
 #include "TextFieldScroll.h"
 #include "MediaViewerLayout.h"
@@ -275,7 +275,7 @@ void CanvasWidget::updatePointerHover(QMouseEvent *event, const Canvas::Point2D 
                 int control = -1;
                 if (!node->isCollapsed() && !Canvas::NodePresentation::simple())
                     control = Canvas::ChatLayout(*node).hit(QPointF(localX, localY), int(Core::Chat::ChatPersona::getAvailablePersonas().size()),
-                                                            !Core::Chat::ChatNodeState::fromNode(*node).messages.empty());
+                                                            !Core::Chat::cachedState(*node).state.messages.empty());
                 if (node->getHoveredEditorControl() != control) {
                     node->setHoveredEditorControl(control);
                     requestFrame();
