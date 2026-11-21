@@ -30,7 +30,7 @@ const QList<Category>& categories() {
         add({"FBX","FBX",{"!Unreal/FBX","FBX"},{".fbx"},"FBX",true},true,true);
         add({"GLB","GLB",{"!Unreal/GLB","GLB","GLTF","glTF"},{".glb",".gltf"},"GLB/glTF",false},true,true);
         // !Unreal/FinalProject: the newest Unreal and UEFN exports already hold their ZIPs; they are copied.
-        Category project{"Project","UE Project (latest)",{"!Unreal/FinalProject"},{".zip"},"*_Project.zip",false};
+        Category project{"UE_Project","UE Project (latest)",{"!Unreal/FinalProject"},{".zip"},"*_Project.zip",false};
         project.latestExport=QStringLiteral("Unreal");
         add(project,false,true,{"*_Project.zip"});
         Category uefn{"UEFN_Source","UEFN Source (latest)",{"!Unreal/FinalProject"},{".zip"},"*_UEFN_Source.zip",false};

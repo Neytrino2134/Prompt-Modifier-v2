@@ -431,7 +431,7 @@ private slots:
         const auto scan=PackageScanner::scan(settings);
         QVERIFY(scan.layout==Layout::MeshFlow);
         QCOMPARE(scan.packages.size(),7);
-        const auto* project=packageOf(scan,"Project");
+        const auto* project=packageOf(scan,"UE_Project");
         QVERIFY(project && project->found);
         QCOMPARE(QFileInfo(project->sourceFolder).fileName(),QStringLiteral("01_Desert_Rocks_Unreal_2026-11-21_23-20-36"));
         QCOMPARE(project->fileCount,1);                             // not Renders.zip, not the unpacked folder
@@ -482,7 +482,7 @@ private slots:
         QCOMPARE(ArchiveValidator::validate(output+"/Desert_Rocks_ZBrush.zip").fileEntries,1);
         // Export ZIPs are copied byte for byte under the package name.
         const auto sameBytes=[](const QString& a,const QString& b){QFile fa(a),fb(b);return fa.open(QIODevice::ReadOnly) && fb.open(QIODevice::ReadOnly) && fa.readAll()==fb.readAll();};
-        QVERIFY(sameBytes(output+"/Desert_Rocks_Project.zip",final+"/01_Desert_Rocks_Unreal_2026-11-21_23-20-36/Pack_01_Desert_Rocks_Project.zip"));
+        QVERIFY(sameBytes(output+"/Desert_Rocks_UE_Project.zip",final+"/01_Desert_Rocks_Unreal_2026-11-21_23-20-36/Pack_01_Desert_Rocks_Project.zip"));
         QVERIFY(sameBytes(output+"/Desert_Rocks_UEFN_Source.zip",final+"/01_Desert_Rocks_UEFN_2026-11-21_23-24-24/01_Desert_Rocks_UEFN_Source.zip"));
         // Sources other than the cleared temp folder are untouched, the root blend included.
         auto after=hashTree(root);
