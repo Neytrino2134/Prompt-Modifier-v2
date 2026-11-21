@@ -356,6 +356,7 @@ void PackageBuilderPage::setProjectRoot(const QString& root,bool runScan) {
     m_scan.projectRoot=clean;
     m_table->setRowCount(0);
     grantFolders();
+    emit projectRootChanged(clean);
     if(runScan)scan();
 }
 void PackageBuilderPage::grantFolders() {

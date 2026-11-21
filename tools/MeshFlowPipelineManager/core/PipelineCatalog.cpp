@@ -26,6 +26,10 @@ const QList<ModuleInfo>& modules() {
         {"package_builder","Package Builder","Pipeline","box",ModuleStatus::Ready,
          "Builds one ZIP per category (Blender, ZBrush, FBX, GLB, Unreal, Previews) from a finished project folder and validates every archive.",
          {},"package_builder"},
+        {"media_gallery","Media Gallery","Pipeline","eye",ModuleStatus::Ready,
+         "Prepares the FAB media gallery: copies the pack's renders into the Photoshop templates' folders, opens the PSD templates, "
+         "and copies the exported gallery into <pack>/MediaGallery/FAB.",
+         {},"media_gallery"},
         {"marketplace","Marketplace Publishing","Pipeline","link",ModuleStatus::NotConnected,
          "Prepare listings for FAB, Gumroad and other stores.",
          {"Listing text and tags from project metadata","Store-specific preview sets","Upload checklists per marketplace (no automatic publishing)"},"marketplace"},
@@ -44,7 +48,7 @@ const ModuleInfo* find(const QString& id) {
     for(const auto& module:modules())if(module.id==id)return &module;
     return nullptr;
 }
-QStringList chain() {return {"prompt_modifier","ai_3d_generation","blender","unreal","package_builder","marketplace"};}
+QStringList chain() {return {"prompt_modifier","ai_3d_generation","blender","unreal","package_builder","media_gallery","marketplace"};}
 QStringList sections() {return {"Workspace","Pipeline","System"};}
 QList<ModuleInfo> inSection(const QString& section) {
     QList<ModuleInfo> result;

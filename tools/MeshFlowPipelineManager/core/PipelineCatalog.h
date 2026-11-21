@@ -23,7 +23,7 @@ struct ModuleInfo {
 namespace Pipeline {
 const QList<ModuleInfo>& modules();
 const ModuleInfo* find(const QString& id);
-// The Dashboard chain: Prompt Modifier -> 3D Generation -> Blender -> Unreal -> Package Builder -> Marketplace.
+// The Dashboard chain: Prompt Modifier -> 3D Generation -> Blender -> Unreal -> Package Builder -> Media Gallery -> Marketplace.
 QStringList chain();
 QStringList sections();
 QList<ModuleInfo> inSection(const QString& section);

@@ -16,6 +16,7 @@ class AiAssistantPanel;
 class BlenderProcessingPage;
 class NavigationPanel;
 class PackageBuilderPage;
+class MediaGalleryPage;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -58,6 +59,7 @@ private:
     int m_sizePreset = 0;
     PackageBuilderPage* m_packageBuilder=nullptr;
     BlenderProcessingPage* m_blender=nullptr;
+    MediaGalleryPage* m_mediaGallery=nullptr;
     QListWidget* m_channelLog=nullptr;
     QHash<QString,QWidget*> m_pages;
     QString m_current;

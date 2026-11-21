@@ -2,6 +2,7 @@
 #include "AiAssistantPanel.h"
 #include "BlenderProcessingPage.h"
 #include "DashboardPage.h"
+#include "MediaGalleryPage.h"
 #include "MeshFlowTheme.h"
 #include "NavigationPanel.h"
 #include "PackageBuilderPage.h"
@@ -108,9 +109,14 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     m_pages.insert("package_builder",m_packageBuilder);
     m_blender=new BlenderProcessingPage(dispatcher,m_stack);
     m_pages.insert("blender",m_blender);
+    m_mediaGallery=new MediaGalleryPage(dispatcher,m_stack);
+    connect(m_packageBuilder,&PackageBuilderPage::projectRootChanged,m_mediaGallery,&MediaGalleryPage::followPackageBuilder);
+    m_pages.insert("media_gallery",m_mediaGallery);
     auto* settings=new SettingsPage(m_stack);
     connect(settings,&SettingsPage::resetLayoutRequested,this,&MainWindow::resetLayout);
+    connect(settings,&SettingsPage::mediaGallerySettingsChanged,m_mediaGallery,&MediaGalleryPage::refresh);
     connect(m_blender,&BlenderProcessingPage::settingsRequested,this,[this]{showPage("settings");});
+    connect(m_mediaGallery,&MediaGalleryPage::settingsRequested,this,[this]{showPage("settings");});
     m_pages.insert("settings",settings);
     for(const auto& module:Pipeline::modules()) {
         if(m_pages.contains(module.id))continue;
@@ -442,6 +448,10 @@ void MainWindow::resetLayout() {
 void MainWindow::closeEvent(QCloseEvent* event) {
     if(m_packageBuilder->isBusy()) {
         const auto answer=QMessageBox::question(this,"MeshFlow","A build is running. Cancel it and close? Finished archives are kept; the unfinished one is removed.");
+        if(answer!=QMessageBox::Yes) {event->ignore();return;}
+    }
+    if(m_mediaGallery->isBusy()) {
+        const auto answer=QMessageBox::question(this,"MeshFlow","Media Gallery is copying files. Cancel it and close? Files copied so far are kept.");
         if(answer!=QMessageBox::Yes) {event->ignore();return;}
     }
     if(m_blender->isStarting()) {

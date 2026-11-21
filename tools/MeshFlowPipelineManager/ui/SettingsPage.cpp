@@ -2,6 +2,7 @@
 #include "Widgets.h"
 #include "meshflow/MeshFlowIpc.h"
 #include "modules/BlenderProcessing/RetopoBridge.h"
+#include "modules/MediaGallery/MediaGallery.h"
 #include <QCheckBox>
 #include <QDir>
 #include <QFileDialog>
@@ -54,8 +55,9 @@ SettingsPage::SettingsPage(QWidget* parent):QWidget(parent) {
     auto* blender=new QGroupBox("Blender Processing",body);
     auto* blenderForm=new QFormLayout(blender);
     const auto config=Blender::WorkerConfig::load();
-    const auto pathRow=[this,blender](const QString& value,const QString& placeholder,std::function<QString(const QString&)> choose,std::function<void(const QString&)> store) {
-        auto* row=new QWidget(blender);
+    const auto pathRow=[this,blender](const QString& value,const QString& placeholder,std::function<QString(const QString&)> choose,std::function<void(const QString&)> store,
+                                      QWidget* parentBox=nullptr,bool media=false) {
+        auto* row=new QWidget(parentBox?parentBox:blender);
         auto* rowLayout=new QHBoxLayout(row);
         rowLayout->setContentsMargins(0,0,0,0);
         auto* edit=new QLineEdit(QDir::toNativeSeparators(value),row);
@@ -65,13 +67,14 @@ SettingsPage::SettingsPage(QWidget* parent):QWidget(parent) {
         auto* browse=new QPushButton("Browse…",row);
         browse->setCursor(Qt::PointingHandCursor);
         rowLayout->addWidget(browse);
-        connect(edit,&QLineEdit::editingFinished,this,[this,edit,store]{store(QDir::fromNativeSeparators(edit->text().trimmed()));emit blenderSettingsChanged();});
-        connect(browse,&QPushButton::clicked,this,[this,edit,choose,store]{
+        const auto changed=[this,media]{if(media)emit mediaGallerySettingsChanged();else emit blenderSettingsChanged();};
+        connect(edit,&QLineEdit::editingFinished,this,[edit,store,changed]{store(QDir::fromNativeSeparators(edit->text().trimmed()));changed();});
+        connect(browse,&QPushButton::clicked,this,[edit,choose,store,changed]{
             const auto chosen=choose(edit->text().trimmed());
             if(chosen.isEmpty())return;
             edit->setText(QDir::toNativeSeparators(chosen));
             store(chosen);
-            emit blenderSettingsChanged();
+            changed();
         });
         return row;
     };
@@ -88,6 +91,34 @@ SettingsPage::SettingsPage(QWidget* parent):QWidget(parent) {
     blenderForm->addRow(makeMutedLabel("Blender starts interactively with your normal user profile; AI Retopo Toolkit and Quad Remesher must be enabled there. "
                                        "The bridge script is scripts/agent/start_bridge.py in the AI Retopo Toolkit repository.",blender));
     bodyLayout->addWidget(blender);
+
+    // Photoshop environment of the Media Gallery stage. An empty field falls back to the default.
+    auto* media=new QGroupBox("Media Gallery",body);
+    auto* mediaForm=new QFormLayout(media);
+    const auto gallery=Media::GalleryConfig::load();
+    const auto defaults=Media::GalleryConfig::defaults();
+    const auto updateMedia=[](auto apply){auto c=Media::GalleryConfig::load();apply(c);c.save();};
+    const auto chooseFile=[this](const QString& title,const QString& filter){
+        return std::function<QString(const QString&)>([this,title,filter](const QString& current){return QFileDialog::getOpenFileName(this,title,current,filter);});
+    };
+    const auto chooseFolder=[this](const QString& title){
+        return std::function<QString(const QString&)>([this,title](const QString& current){return QFileDialog::getExistingDirectory(this,title,current);});
+    };
+    mediaForm->addRow("Photoshop",pathRow(gallery.photoshopPath,defaults.photoshopPath,chooseFile("Choose Photoshop.exe","Programs (*.exe)"),
+        [updateMedia](const QString& v){updateMedia([&](Media::GalleryConfig& c){c.photoshopPath=v;});},media,true));
+    mediaForm->addRow("Gallery template",pathRow(gallery.galleryTemplate,defaults.galleryTemplate,chooseFile("Choose the FAB media gallery PSD","Photoshop (*.psd *.psb)"),
+        [updateMedia](const QString& v){updateMedia([&](Media::GalleryConfig& c){c.galleryTemplate=v;});},media,true));
+    mediaForm->addRow("Assets template",pathRow(gallery.assetsTemplate,defaults.assetsTemplate,chooseFile("Choose the all-assets PSD","Photoshop (*.psd *.psb)"),
+        [updateMedia](const QString& v){updateMedia([&](Media::GalleryConfig& c){c.assetsTemplate=v;});},media,true));
+    mediaForm->addRow("!Renders folder",pathRow(gallery.rendersDir,defaults.rendersDir,chooseFolder("Choose the template's !Renders folder"),
+        [updateMedia](const QString& v){updateMedia([&](Media::GalleryConfig& c){c.rendersDir=v;});},media,true));
+    mediaForm->addRow("!UnrealRenders folder",pathRow(gallery.unrealRendersDir,defaults.unrealRendersDir,chooseFolder("Choose the template's !UnrealRenders folder"),
+        [updateMedia](const QString& v){updateMedia([&](Media::GalleryConfig& c){c.unrealRendersDir=v;});},media,true));
+    mediaForm->addRow("Gallery export folder",pathRow(gallery.resultsDir,defaults.resultsDir,chooseFolder("Choose the folder Photoshop exports the gallery to"),
+        [updateMedia](const QString& v){updateMedia([&](Media::GalleryConfig& c){c.resultsDir=v;});},media,true));
+    mediaForm->addRow(makeMutedLabel("Copy Assets replaces files in the two template folders; Copy Results to Pack copies the export folder to "
+                                     "<pack>\\MediaGallery\\FAB. Clear a field to return to its default.",media));
+    bodyLayout->addWidget(media);
 
     auto* integration=new QGroupBox("Prompt Modifier 2",body);
     auto* integrationLayout=new QVBoxLayout(integration);

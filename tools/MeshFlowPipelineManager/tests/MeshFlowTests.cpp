@@ -3,6 +3,7 @@
 #include "core/PlannedTools.h"
 #include "core/ToolDispatcher.h"
 #include "modules/BlenderProcessing/BlenderTools.h"
+#include "modules/MediaGallery/MediaGallery.h"
 #include "modules/PackageBuilder/ArchiveValidator.h"
 #include "modules/PackageBuilder/ExclusionRules.h"
 #include "modules/PackageBuilder/PackageBuilderTools.h"
@@ -341,6 +342,51 @@ private slots:
         QVERIFY(!names.join(' ').contains('.'));
         const auto call=mcp.callTool("package_build_archives",{{"project_root","C:/nowhere"}});
         QVERIFY(call.value("isError").toBool());
+    }
+
+    void mediaGallery() {
+        QTemporaryDir temp;
+        const QString pack=temp.path()+"/01_Desert_Rocks";
+        writeFile(pack+"/!Renders/Collection_01/Image_Hero_01_MID_transparent.png","new-hero");
+        writeFile(pack+"/!Renders/Collection_02/Image_Dimensions_02.png","dims");
+        const QString final=pack+"/!Unreal/FinalProject";
+        writeFile(final+"/2026-11-21_21-21-38/Pack_01_Desert_Rocks_Renders/old.png","undated");
+        writeFile(final+"/01_Desert_Rocks_Unreal_2026-11-21_21-00-00/Pack_01_Desert_Rocks_Renders/MESH_01_Lit.png","older");
+        writeFile(final+"/01_Desert_Rocks_Unreal_2026-11-21_23-20-36/Pack_01_Desert_Rocks_Renders/MESH_01_Lit.png","newest");
+        writeFile(final+"/01_Desert_Rocks_Unreal_2026-11-21_23-20-36/Pack_01_Desert_Rocks_Renders/manifest.json","{}");
+        writeFile(final+"/01_Desert_Rocks_Unreal_2026-11-22_01-00-00/ProjectInfo.json","{}");  // newer, no renders yet
+        writeFile(final+"/01_Desert_Rocks_UEFN_2026-11-23_00-00-00/Pack_01_Desert_Rocks_Renders/x.png","uefn is not used");
+
+        const auto sources=Media::findSources(pack);
+        QCOMPARE(QFileInfo(sources.renders).fileName(),QStringLiteral("!Renders"));
+        QCOMPARE(QFileInfo(sources.unrealExport).fileName(),QStringLiteral("01_Desert_Rocks_Unreal_2026-11-21_23-20-36"));
+        QCOMPARE(QFileInfo(sources.unrealRenders).fileName(),QStringLiteral("Pack_01_Desert_Rocks_Renders"));
+        QCOMPARE(sources.galleryFolder,QDir::cleanPath(pack+"/MediaGallery/FAB"));
+
+        // Replace files, keep extra ones unless asked.
+        const QString target=temp.path()+"/TempAssets/!Renders";
+        writeFile(target+"/Collection_01/Image_Hero_01_MID_transparent.png","old-hero");
+        writeFile(target+"/Collection_01/Image_Hero_01_MID.png","linked by the template");
+        auto copied=Media::copyFolder(sources.renders,target,false,nullptr);
+        QVERIFY2(copied.errors.isEmpty(),qPrintable(copied.errors.join('\n')));
+        QCOMPARE(copied.copied,qint64(2));
+        QFile hero(target+"/Collection_01/Image_Hero_01_MID_transparent.png");
+        QVERIFY(hero.open(QIODevice::ReadOnly));
+        QCOMPARE(hero.readAll(),QByteArray("new-hero"));
+        hero.close();
+        QVERIFY(QFileInfo::exists(target+"/Collection_01/Image_Hero_01_MID.png"));
+        QVERIFY(partialFiles(target).isEmpty());
+        copied=Media::copyFolder(sources.renders,target,true,nullptr);
+        QCOMPARE(copied.removed,qint64(1));
+        QVERIFY(!QFileInfo::exists(target+"/Collection_01/Image_Hero_01_MID.png"));
+        QCOMPARE(Media::folderStats(target).files,qint64(2));
+
+        // Refusals: overlap and drive roots.
+        QVERIFY(!Media::checkCopyPair(sources.renders,sources.renders+"/sub").isEmpty());
+        QVERIFY(!Media::checkCopyPair(sources.renders,pack).isEmpty());
+        QVERIFY(!Media::checkCopyPair(sources.renders,QDir::rootPath()).isEmpty());
+        QVERIFY(!Media::checkCopyPair(temp.path()+"/missing",target).isEmpty());
+        QVERIFY(Media::findSources(temp.path()+"/missing").renders.isEmpty());
     }
 
     void presetsAndNames() {

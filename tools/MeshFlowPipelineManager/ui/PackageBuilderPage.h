@@ -29,6 +29,8 @@ public:
     void cancelRunning();
 signals:
     void grantedFoldersChanged();
+    // The project root the user chose here (Browse or typed); Media Gallery follows it.
+    void projectRootChanged(const QString& root);
 private:
     enum Column {ColInclude,ColType,ColSource,ColFiles,ColSize,ColStatus};
     QWidget* buildSourceBox();

@@ -13,5 +13,6 @@ signals:
     void resetLayoutRequested();
     void largeArchiveLimitChanged();
     void blenderSettingsChanged();
+    void mediaGallerySettingsChanged();
 };
 }

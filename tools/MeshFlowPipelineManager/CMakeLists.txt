@@ -89,6 +89,8 @@ add_library(MeshFlowCore STATIC
     modules/BlenderProcessing/BlenderJobStore.cpp
     modules/BlenderProcessing/BlenderTools.h
     modules/BlenderProcessing/BlenderTools.cpp
+    modules/MediaGallery/MediaGallery.h
+    modules/MediaGallery/MediaGallery.cpp
 )
 target_include_directories(MeshFlowCore PUBLIC ${MESHFLOW_DIR} ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(MeshFlowCore PUBLIC Qt6::Core Qt6::Network PRIVATE MINIZIP::minizip-ng)
@@ -114,6 +116,8 @@ add_executable(MeshFlowPipelineManager WIN32
     ui/PackageBuilderPage.cpp
     ui/BlenderProcessingPage.h
     ui/BlenderProcessingPage.cpp
+    ui/MediaGalleryPage.h
+    ui/MediaGalleryPage.cpp
     ui/Widgets.h
     ui/Widgets.cpp
     ui/SingleInstance.h
