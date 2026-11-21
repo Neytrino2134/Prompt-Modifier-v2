@@ -176,9 +176,14 @@ QWidget* PackageBuilderPage::buildSettingsBox() {
     m_overwrite->setToolTip("Replace archives that already exist in the output folder");
     m_excludeTemp=new QCheckBox("Exclude Temporary Files",box);
     m_excludeTemp->setToolTip("Apply the exclusion list below. The output folder and MeshFlow's own partial files are always excluded.");
+    m_clearMeshTemp=new QCheckBox("Clear Mesh Temp Folder",box);
+    m_clearMeshTemp->setToolTip("MeshFlow pack: !ZBrush/Mesh holds the intermediate meshes of the ZTL export. After a build without failures, "
+                                "and only when !ZBrush/ZTL has .ztl files, it is moved to the Recycle Bin. It is never packed.");
+    m_clearMeshTemp->setEnabled(false);
     form->addRow(m_preserve);
     form->addRow(m_overwrite);
     form->addRow(m_excludeTemp);
+    form->addRow(m_clearMeshTemp);
     m_exclusions=new QPlainTextEdit(box);
     m_exclusions->setPlaceholderText("One pattern per line: Saved/  *.tmp");
     m_exclusions->setToolTip("Folder rules end with '/', file rules use wildcards. In Unreal projects only folder rules apply, "
@@ -256,6 +261,7 @@ void PackageBuilderPage::loadSettings() {
     m_preserve->setChecked(s.value("preserve_structure",true).toBool());
     m_overwrite->setChecked(s.value("overwrite_existing",false).toBool());
     m_excludeTemp->setChecked(s.value("exclude_temporary",true).toBool());
+    m_clearMeshTemp->setChecked(s.value("clear_mesh_temp",false).toBool());
     m_exclusions->setPlainText(s.value("exclusions",standard->exclusions).toStringList().join('\n'));
     m_packageName->setText(s.value("package_name").toString());
     m_output->setText(s.value("output_dir").toString());
@@ -284,6 +290,7 @@ void PackageBuilderPage::saveSettings() const {
     s.setValue("preserve_structure",m_preserve->isChecked());
     s.setValue("overwrite_existing",m_overwrite->isChecked());
     s.setValue("exclude_temporary",m_excludeTemp->isChecked());
+    s.setValue("clear_mesh_temp",m_clearMeshTemp->isChecked());
     s.setValue("exclusions",m_exclusions->toPlainText().split('\n',Qt::SkipEmptyParts));
     s.setValue("top_splitter",m_topSplitter->saveState());
     s.setValue("main_splitter",m_mainSplitter->saveState());
@@ -382,6 +389,7 @@ QJsonObject PackageBuilderPage::settingsArguments() const {
     settings.excludeTemporaryFiles=m_excludeTemp->isChecked();
     settings.exclusions=m_exclusions->toPlainText().split('\n',Qt::SkipEmptyParts);
     settings.largeArchiveBytes=SettingsPage::largeArchiveBytes();
+    settings.clearMeshTemp=m_clearMeshTemp->isChecked() && m_clearMeshTemp->isEnabled();
     return settings.toJson();
 }
 
@@ -418,7 +426,10 @@ void PackageBuilderPage::fillTable(const ScanResult& result) {
         include->setFlags(p.found && p.fileCount>0?(Qt::ItemIsEnabled|Qt::ItemIsUserCheckable):Qt::ItemIsUserCheckable);
         include->setCheckState(p.include?Qt::Checked:Qt::Unchecked);
         m_table->setItem(row,ColInclude,include);
-        auto* type=new QTableWidgetItem(Theme::icon(p.category=="Unreal"?"gamepad":p.category=="Previews"?"eye":p.category=="Blender"?"stack":"cube",16),p.category);
+        const auto* info=category(p.category);
+        const bool blend=p.category=="Blender" || p.category.startsWith(QLatin1String("Blend_"));
+        auto* type=new QTableWidgetItem(Theme::icon(p.category=="Unreal"?"gamepad":p.category=="Previews"?"eye":blend?"stack":"cube",16),info?info->title:p.category);
+        type->setToolTip(QStringLiteral("Archive format name: %1").arg(p.category));
         m_table->setItem(row,ColType,type);
 
         auto* sourceCell=new QWidget(m_table);
@@ -465,8 +476,12 @@ void PackageBuilderPage::fillTable(const ScanResult& result) {
         if(p.found){++found;files+=p.fileCount;bytes+=p.totalBytes;}
     }
     m_scanSummary->setText(result.packages.isEmpty()?QStringLiteral("Nothing scanned."):
-        QStringLiteral("%1 of %2 categories found · %3 files · %4 · output: %5").arg(found).arg(result.packages.size())
+        QStringLiteral("%1%2 of %3 categories found · %4 files · %5 · output: %6")
+            .arg(result.layout==Layout::MeshFlow?QStringLiteral("MeshFlow pack · "):QString()).arg(found).arg(result.packages.size())
             .arg(files).arg(formatBytes(bytes),QDir::toNativeSeparators(outputDirectory())));
+    const bool meshTemp=!result.meshTempFolder.isEmpty();
+    m_clearMeshTemp->setEnabled(meshTemp);
+    m_clearMeshTemp->setText(meshTemp?QStringLiteral("Clear Mesh Temp Folder (%1)").arg(formatBytes(result.meshTempBytes)):QStringLiteral("Clear Mesh Temp Folder"));
     if(!result.packages.isEmpty())setChip(m_stateChip,QStringLiteral("%1 packages found").arg(found),found?ChipState::Ready:ChipState::Warning);
 }
 
@@ -528,6 +543,14 @@ void PackageBuilderPage::build() {
             packages=remaining;
             if(packages.isEmpty())return;
         } else return;
+    }
+    if(settings.clearMeshTemp) {
+        const auto answer=QMessageBox::question(this,"Clear Mesh Temp Folder",
+            QStringLiteral("After the build, %1 (%2 files, %3) will be moved to the Recycle Bin.\n\n"
+                           "It happens only if every archive is built and verified and !ZBrush/ZTL has .ztl files. "
+                           "Windows may delete a folder this large permanently if it does not fit in the Recycle Bin.\n\nContinue?")
+                .arg(QDir::toNativeSeparators(m_scan.meshTempFolder)).arg(m_scan.meshTempFiles).arg(formatBytes(m_scan.meshTempBytes)));
+        if(answer!=QMessageBox::Yes)return;
     }
     args.insert("packages",packages);
     resetProgress();

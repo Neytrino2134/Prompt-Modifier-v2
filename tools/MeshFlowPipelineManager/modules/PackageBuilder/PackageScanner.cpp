@@ -1,6 +1,7 @@
-﻿#include "PackageScanner.h"
+#include "PackageScanner.h"
 #include "PackagePresets.h"
 #include <QDir>
+#include <QDirIterator>
 #include <QFileInfo>
 
 namespace MeshFlow::Package {
@@ -18,12 +19,32 @@ bool PackageScanner::isInside(const QString& path,const QString& folder) {
 QString PackageScanner::defaultOutputDirectory(const QString& projectRoot) {
     return QDir(projectRoot).filePath(QStringLiteral("Output"));
 }
+namespace {
+// Child folder by name, case-insensitive, never through a link.
+QString childFolder(const QString& parent,const QString& name) {
+    for(const auto& folder:QDir(parent).entryInfoList(QDir::Dirs|QDir::NoDotAndDotDot|QDir::Hidden,QDir::Name))
+        if(!folder.isSymLink() && !folder.isJunction() && folder.fileName().compare(name,Qt::CaseInsensitive)==0)return clean(folder.absoluteFilePath());
+    return {};
+}
+QString relativeFolder(const QString& root,const QString& relative) {
+    QString current=clean(root);
+    for(const auto& part:relative.split('/',Qt::SkipEmptyParts)) {
+        current=childFolder(current,part);
+        if(current.isEmpty())return {};
+    }
+    return current;
+}
+}
+Layout PackageScanner::detectLayout(const QString& projectRoot) {
+    for(const auto* name:{"!Blend","!Unreal","!ZBrush"})
+        if(!childFolder(projectRoot,QString::fromLatin1(name)).isEmpty())return Layout::MeshFlow;
+    return Layout::Classic;
+}
 QString PackageScanner::findCategoryFolder(const QString& projectRoot,const Category& category) {
     const QDir root(projectRoot);
     const auto folders=root.entryInfoList(QDir::Dirs|QDir::NoDotAndDotDot|QDir::Hidden,QDir::Name);
     for(const auto& name:category.folderNames)
-        for(const auto& folder:folders)
-            if(!folder.isSymLink() && folder.fileName().compare(name,Qt::CaseInsensitive)==0)return clean(folder.absoluteFilePath());
+        if(const auto found=relativeFolder(projectRoot,name);!found.isEmpty())return found;
     if(category.key==QLatin1String("Unreal")) {
         // No "Unreal" folder: accept a root folder that holds a .uproject.
         for(const auto& folder:folders)
@@ -41,6 +62,7 @@ CollectResult PackageScanner::collectFiles(const QString& categoryFolder,const Q
     CollectResult result;
     const QString root=clean(categoryFolder);
     const auto rules=rulesFor(categoryKey,root,settings);
+    const Category* owner=category(categoryKey);
     const QString output=settings.outputDirectory.isEmpty()?defaultOutputDirectory(settings.projectRoot):settings.outputDirectory;
     QStringList pending{QString()};
     while(!pending.isEmpty()) {
@@ -65,6 +87,8 @@ CollectResult PackageScanner::collectFiles(const QString& categoryFolder,const Q
                 continue;
             }
             if(rules.excludesFile(relative) || isInside(info.absoluteFilePath(),output)) {++result.excludedCount;continue;}
+            // Categories sharing a folder (!Blend: lowpoly / Generated highpoly) take only their files.
+            if(owner && !owner->acceptsFile(info.fileName())) {++result.otherCategoryCount;continue;}
             result.files<<FileEntry{clean(info.absoluteFilePath()),relative,info.size()};
         }
         // Depth-first in name order: pushed reversed so the first name is visited first.
@@ -84,7 +108,9 @@ ScanResult PackageScanner::scan(const BuildSettings& input,const QMap<QString,QS
         result.warnings<<QStringLiteral("Project folder does not exist: %1").arg(QDir::toNativeSeparators(result.projectRoot));
         return result;
     }
-    for(const auto& category:categories()) {
+    result.layout=detectLayout(result.projectRoot);
+    if(result.layout==Layout::MeshFlow)describePackFolders(result);
+    for(const auto& category:categories(result.layout)) {
         DetectedPackage package;
         package.category=category.key;
         const auto override=overrides.value(category.key);
@@ -137,5 +163,38 @@ ScanResult PackageScanner::scan(const BuildSettings& input,const QMap<QString,QS
     for(const auto& p:result.packages)if(!p.found)missing<<p.category;
     if(!missing.isEmpty())result.warnings<<QStringLiteral("Categories not found: %1").arg(missing.join(", "));
     return result;
+}
+
+void PackageScanner::describePackFolders(ScanResult& result) {
+    const QString root=result.projectRoot;
+    const auto pathOf=[&root](const QString& path){return QDir(root).relativeFilePath(path);};
+    for(const auto& folder:QDir(root).entryInfoList(QDir::Dirs|QDir::NoDotAndDotDot|QDir::Hidden,QDir::Name)) {
+        const QString name=folder.fileName();
+        if(!name.startsWith('!'))continue;
+        if(skippedPackFolders().contains(name,Qt::CaseInsensitive))
+            result.notes<<QStringLiteral("%1 is skipped.").arg(name);
+        else if(name.compare(QLatin1String("!Blend"),Qt::CaseInsensitive)!=0 && name.compare(QLatin1String("!Unreal"),Qt::CaseInsensitive)!=0
+                && name.compare(QLatin1String("!ZBrush"),Qt::CaseInsensitive)!=0)
+            result.warnings<<QStringLiteral("%1 is not a known pack folder and is not packed.").arg(name);
+    }
+    // Only !Unreal/FBX, !Unreal/GLB and !ZBrush/ZTL are packed from these folders.
+    const QList<QPair<QString,QStringList>> partial={{"!Unreal",{"FBX","GLB"}},{"!ZBrush",{"ZTL","Mesh"}}};
+    for(const auto& [folderName,packed]:partial) {
+        const QString folder=childFolder(root,folderName);
+        if(folder.isEmpty())continue;
+        QStringList left;
+        for(const auto& entry:QDir(folder).entryInfoList(QDir::AllEntries|QDir::NoDotAndDotDot|QDir::Hidden,QDir::DirsFirst|QDir::Name))
+            if(!packed.contains(entry.fileName(),Qt::CaseInsensitive))left<<entry.fileName()+(entry.isDir()?QStringLiteral("/"):QString());
+        if(!left.isEmpty())
+            result.notes<<QStringLiteral("Not packed from %1: %2").arg(folderName,left.join(", "));
+    }
+    const QString mesh=childFolder(childFolder(root,QStringLiteral("!ZBrush")),QStringLiteral("Mesh"));
+    if(!mesh.isEmpty() && !childFolder(root,QStringLiteral("!ZBrush")).isEmpty()) {
+        result.meshTempFolder=mesh;
+        QDirIterator it(mesh,QDir::Files|QDir::Hidden|QDir::System|QDir::NoSymLinks,QDirIterator::Subdirectories);
+        while(it.hasNext()) {it.next();result.meshTempBytes+=it.fileInfo().size();++result.meshTempFiles;}
+        result.notes<<QStringLiteral("%1 is the temporary ZTL export folder (%2 files, %3); it is never packed and can be cleared after the build.")
+            .arg(pathOf(mesh)).arg(result.meshTempFiles).arg(formatBytes(result.meshTempBytes));
+    }
 }
 }

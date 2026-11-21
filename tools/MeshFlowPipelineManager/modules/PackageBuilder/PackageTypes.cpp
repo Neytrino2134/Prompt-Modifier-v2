@@ -1,25 +1,53 @@
 #include "PackageTypes.h"
 #include <QDate>
+#include <QDir>
 #include <QJsonArray>
 #include <QRegularExpression>
 
 namespace MeshFlow::Package {
-const QList<Category>& categories() {
-    static const QList<Category> values={
-        {"Blender","Blender",{"Blender","Blend"},{".blend"},".blend",false},
-        {"ZBrush","ZBrush",{"ZBrush","ZTL"},{".ztl",".zpr"},".ztl",false},
-        {"FBX","FBX",{"FBX"},{".fbx"},"FBX",true},
-        {"GLB","GLB",{"GLB","GLTF","glTF"},{".glb",".gltf"},"GLB/glTF",false},
-        {"Unreal","Unreal",{"Unreal","UE","UE5","UnrealEngine"},{".uproject"},".uproject",false},
-        {"Previews","Previews",{"Previews","Preview","Renders","Screenshots"},{".png",".jpg",".jpeg",".webp",".tif",".tiff",".exr",".mp4"},"preview image",false},
+QString toString(Layout layout) {return layout==Layout::MeshFlow?QStringLiteral("meshflow"):QStringLiteral("classic");}
+bool Category::acceptsFile(const QString& fileName) const {
+    const auto matches=[&fileName](const QStringList& patterns) {
+        for(const auto& pattern:patterns)
+            if(QRegularExpression(QRegularExpression::wildcardToRegularExpression(pattern),QRegularExpression::CaseInsensitiveOption).match(fileName).hasMatch())return true;
+        return false;
     };
+    return (includeFiles.isEmpty() || matches(includeFiles)) && !matches(excludeFiles);
+}
+const QList<Category>& categories() {
+    // Order: classic layout order is Blender, ZBrush, FBX, GLB, Unreal, Previews; the MeshFlow
+    // pack order is Blend Lowpoly, Blend Highpoly, ZBrush, FBX, GLB.
+    static const QList<Category> values=[] {
+        QList<Category> list;
+        auto add=[&list](Category c,bool classic,bool meshflow,QStringList include={},QStringList exclude={}) {
+            c.classic=classic;c.meshflow=meshflow;c.includeFiles=include;c.excludeFiles=exclude;list<<c;
+        };
+        add({"Blender","Blender",{"Blender","Blend"},{".blend"},".blend",false},true,false);
+        // !Blend holds both: <Asset>_XX_NN.blend (final lowpoly) and Generated.N.blend (highpoly).
+        add({"Blend_Lowpoly","Blend Lowpoly (final)",{"!Blend"},{".blend"},".blend",false},false,true,{"*.blend"},{"Generated.*.blend"});
+        add({"Blend_Highpoly","Blend Highpoly (Generated)",{"!Blend"},{".blend"},".blend",false},false,true,{"Generated.*.blend"});
+        add({"ZBrush","ZBrush",{"!ZBrush/ZTL","ZBrush","ZTL"},{".ztl",".zpr"},".ztl",false},true,true);
+        add({"FBX","FBX",{"!Unreal/FBX","FBX"},{".fbx"},"FBX",true},true,true);
+        add({"GLB","GLB",{"!Unreal/GLB","GLB","GLTF","glTF"},{".glb",".gltf"},"GLB/glTF",false},true,true);
+        add({"Unreal","Unreal",{"Unreal","UE","UE5","UnrealEngine"},{".uproject"},".uproject",false},true,false);
+        add({"Previews","Previews",{"Previews","Preview","Renders","Screenshots"},{".png",".jpg",".jpeg",".webp",".tif",".tiff",".exr",".mp4"},"preview image",false},true,false);
+        return list;
+    }();
     return values;
+}
+QList<Category> categories(Layout layout) {
+    QList<Category> list;
+    for(const auto& c:categories())if(layout==Layout::MeshFlow?c.meshflow:c.classic)list<<c;
+    return list;
 }
 const Category* category(const QString& key) {
     for(const auto& c:categories())if(c.key.compare(key,Qt::CaseInsensitive)==0)return &c;
     return nullptr;
 }
 QStringList categoryKeys() {QStringList keys;for(const auto& c:categories())keys<<c.key;return keys;}
+QStringList categoryKeys(Layout layout) {QStringList keys;for(const auto& c:categories(layout))keys<<c.key;return keys;}
+QStringList skippedPackFolders() {return {"!Renders","!SourceFiles"};}
+QString meshTempFolder(const QString& projectRoot) {return QDir::cleanPath(QDir(projectRoot).filePath(QStringLiteral("!ZBrush/Mesh")));}
 QStringList textureSuffixes() {return {".png",".jpg",".jpeg",".tga",".tif",".tiff",".exr",".bmp",".dds",".psd",".hdr",".webp"};}
 
 QJsonObject DetectedPackage::toJson() const {
@@ -44,7 +72,11 @@ DetectedPackage DetectedPackage::fromJson(const QJsonObject& json) {
 QJsonObject ScanResult::toJson() const {
     QJsonArray list;
     for(const auto& p:packages)list.append(p.toJson());
-    return {{"project_root",projectRoot},{"project_name",projectName},{"packages",list},{"warnings",QJsonArray::fromStringList(warnings)}};
+    QJsonObject json{{"project_root",projectRoot},{"project_name",projectName},{"layout",toString(layout)},{"packages",list},
+                     {"warnings",QJsonArray::fromStringList(warnings)},{"notes",QJsonArray::fromStringList(notes)}};
+    if(!meshTempFolder.isEmpty())
+        json.insert("mesh_temp",QJsonObject{{"folder",meshTempFolder},{"bytes",double(meshTempBytes)},{"files",double(meshTempFiles)}});
+    return json;
 }
 ScanResult ScanResult::fromJson(const QJsonObject& json) {
     ScanResult r;
@@ -52,6 +84,12 @@ ScanResult ScanResult::fromJson(const QJsonObject& json) {
     r.projectName=json.value("project_name").toString();
     for(const auto& p:json.value("packages").toArray())r.packages<<DetectedPackage::fromJson(p.toObject());
     for(const auto& w:json.value("warnings").toArray())r.warnings<<w.toString();
+    for(const auto& n:json.value("notes").toArray())r.notes<<n.toString();
+    r.layout=json.value("layout").toString()==QLatin1String("meshflow")?Layout::MeshFlow:Layout::Classic;
+    const auto temp=json.value("mesh_temp").toObject();
+    r.meshTempFolder=temp.value("folder").toString();
+    r.meshTempBytes=qint64(temp.value("bytes").toDouble());
+    r.meshTempFiles=qint64(temp.value("files").toDouble());
     return r;
 }
 
@@ -59,7 +97,7 @@ QJsonObject BuildSettings::toJson() const {
     return {{"project_root",projectRoot},{"package_name",packageName},{"output_dir",outputDirectory},{"name_template",nameTemplate},
             {"compression_level",compressionLevel},{"preserve_structure",preserveFolderStructure},{"overwrite_existing",overwriteExisting},
             {"exclude_temporary",excludeTemporaryFiles},{"exclusions",QJsonArray::fromStringList(exclusions)},
-            {"large_archive_bytes",double(largeArchiveBytes)}};
+            {"large_archive_bytes",double(largeArchiveBytes)},{"clear_mesh_temp",clearMeshTemp}};
 }
 BuildSettings BuildSettings::fromJson(const QJsonObject& json) {
     BuildSettings s;
@@ -73,6 +111,7 @@ BuildSettings BuildSettings::fromJson(const QJsonObject& json) {
     s.excludeTemporaryFiles=json.value("exclude_temporary").toBool(true);
     if(json.contains("exclusions")) {for(const auto& e:json.value("exclusions").toArray())s.exclusions<<e.toString();}
     if(json.contains("large_archive_bytes"))s.largeArchiveBytes=qint64(json.value("large_archive_bytes").toDouble());
+    s.clearMeshTemp=json.value("clear_mesh_temp").toBool(false);
     return s;
 }
 

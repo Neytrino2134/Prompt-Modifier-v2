@@ -3,6 +3,9 @@
 #include "PackageBuildJob.h"
 #include "PackagePresets.h"
 #include "PackageScanner.h"
+#include <QDir>
+#include <QDirIterator>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 
@@ -20,6 +23,7 @@ QJsonObject settingsProperties() {
         {"overwrite_existing",QJsonObject{{"type","boolean"},{"description","Replace archives that already exist"}}},
         {"exclude_temporary",QJsonObject{{"type","boolean"},{"description","Apply the exclusion list"}}},
         {"exclusions",QJsonObject{{"type","array"},{"items",QJsonObject{{"type","string"}}},{"description","Patterns: 'Saved/' folders, '*.tmp' files"}}},
+        {"clear_mesh_temp",QJsonObject{{"type","boolean"},{"description","MeshFlow pack: move !ZBrush/Mesh (temporary ZTL export meshes) to the Recycle Bin after a build without failures"}}},
     };
 }
 BuildSettings settingsFrom(const QJsonObject& args) {
@@ -40,12 +44,40 @@ ToolResult scanProject(const QJsonObject& args,ToolContext& context) {
     context.info(QStringLiteral("Scanning %1").arg(settings.projectRoot));
     const auto result=PackageScanner::scan(settings,overrides,include,context.cancelFlag);
     if(context.isCancelled())return ToolResult::cancel();
+    for(const auto& n:result.notes)context.info(n);
     for(const auto& w:result.warnings)context.warning(w);
     int found=0;
     for(const auto& p:result.packages)found+=p.found;
     context.info(QStringLiteral("Found %1 of %2 categories").arg(found).arg(result.packages.size()));
     if(!QFileInfo(result.projectRoot).isDir())return ToolResult::failure(result.warnings.value(0),result.toJson());
     return ToolResult::success(result.toJson());
+}
+
+// !ZBrush/Mesh holds the intermediate meshes of the ZTL export. It goes to the Recycle
+// Bin only after a build without failures and only when !ZBrush/ZTL has .ztl files.
+QJsonObject clearMeshTemp(const BuildSettings& settings,const BuildOutcome& outcome,ToolContext& context) {
+    const QString folder=meshTempFolder(settings.projectRoot);
+    QJsonObject result{{"folder",QDir::toNativeSeparators(folder)},{"cleared",false}};
+    const auto keep=[&](const QString& reason) {
+        result.insert("reason",reason);
+        context.warning(QStringLiteral("!ZBrush/Mesh kept: %1").arg(reason));
+        return result;
+    };
+    if(!QFileInfo(folder).isDir() || QFileInfo(folder).isSymLink())return keep(QStringLiteral("there is no !ZBrush/Mesh folder"));
+    if(outcome.cancelled || !outcome.errors.isEmpty() || outcome.failed()>0)return keep(QStringLiteral("the build did not finish without failures"));
+    const QDir ztl(QDir(settings.projectRoot).filePath(QStringLiteral("!ZBrush/ZTL")));
+    if(!ztl.exists() || ztl.entryList({"*.ztl"},QDir::Files).isEmpty())return keep(QStringLiteral("!ZBrush/ZTL has no .ztl files, the ZBrush export may be unfinished"));
+    qint64 bytes=0,files=0;
+    QDirIterator it(folder,QDir::Files|QDir::Hidden|QDir::System|QDir::NoSymLinks,QDirIterator::Subdirectories);
+    while(it.hasNext()) {it.next();bytes+=it.fileInfo().size();++files;}
+    QString trashed;
+    if(!QFile::moveToTrash(folder,&trashed))return keep(QStringLiteral("it could not be moved to the Recycle Bin"));
+    result.insert("cleared",true);
+    result.insert("bytes",double(bytes));
+    result.insert("files",double(files));
+    if(!trashed.isEmpty())result.insert("trash_path",trashed);
+    context.info(QStringLiteral("!ZBrush/Mesh moved to the Recycle Bin: %1 files, %2").arg(files).arg(formatBytes(bytes)));
+    return result;
 }
 
 ToolResult buildArchives(const QJsonObject& args,ToolContext& context) {
@@ -64,7 +96,8 @@ ToolResult buildArchives(const QJsonObject& args,ToolContext& context) {
             if(p.include)packages<<PackageSource{p.category,p.sourceFolder};
     }
     const auto outcome=PackageBuildJob::run(settings,packages,context);
-    const auto data=outcome.toJson();
+    auto data=outcome.toJson();
+    if(settings.clearMeshTemp)data.insert("mesh_temp",clearMeshTemp(settings,outcome,context));
     if(outcome.cancelled)return ToolResult::cancel(data);
     if(!outcome.errors.isEmpty())return ToolResult::failure(outcome.errors.join('\n'),data);
     if(outcome.failed()>0)return ToolResult::failure(QStringLiteral("%1 of %2 archives were not built.").arg(outcome.failed()).arg(outcome.archives.size()),data);
@@ -117,7 +150,7 @@ void registerTools(ToolRegistry& registry) {
     scan.id="package.scan_project";
     scan.module="package_builder";
     scan.title="Scan Project";
-    scan.description="Finds the Blender, ZBrush, FBX, GLB, Unreal and Previews folders of a project and reports file counts, sizes and warnings. Read-only.";
+    scan.description="Finds the package folders of a project and reports file counts, sizes and warnings. Classic layout: Blender, ZBrush, FBX, GLB, Unreal, Previews. MeshFlow pack: !Blend lowpoly and Generated highpoly, !Unreal/FBX, !Unreal/GLB, !ZBrush/ZTL. Read-only.";
     scan.inputSchema={{"type","object"},{"properties",scanSchema},{"required",QJsonArray{"project_root"}}};
     scan.pathArguments={"project_root","output_dir"};
     registry.registerTool(scan,scanProject);

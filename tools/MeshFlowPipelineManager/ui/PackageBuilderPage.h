@@ -77,6 +77,7 @@ private:
     QCheckBox* m_preserve=nullptr;
     QCheckBox* m_overwrite=nullptr;
     QCheckBox* m_excludeTemp=nullptr;
+    QCheckBox* m_clearMeshTemp=nullptr;
     QPlainTextEdit* m_exclusions=nullptr;
     QPushButton* m_browse=nullptr;
     QPushButton* m_scanButton=nullptr;

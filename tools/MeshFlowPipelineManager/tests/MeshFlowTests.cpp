@@ -176,16 +176,16 @@ private slots:
         QVERIFY2(result.ok,qPrintable(result.error));
         QCOMPARE(result.data.value("built").toInt(),6);
         const QString output=root+"/Output";
-        for(const auto& key:categoryKeys())QVERIFY2(QFileInfo::exists(output+"/Desert_Stones_"+key+".zip"),qPrintable(key));
+        for(const auto& key:categoryKeys(Layout::Classic))QVERIFY2(QFileInfo::exists(output+"/Desert_Stones_"+key+".zip"),qPrintable(key));
         QVERIFY(partialFiles(temp.path()).isEmpty());
         // Sources untouched (content and timestamps); the only new files are the archives.
         auto after=hashTree(root);
-        for(const auto& key:categoryKeys())after.remove("Output/Desert_Stones_"+key+".zip");
+        for(const auto& key:categoryKeys(Layout::Classic))after.remove("Output/Desert_Stones_"+key+".zip");
         QCOMPARE(after,before);
 
         // Independent validation through the read-only tool.
         QJsonArray archives;
-        for(const auto& key:categoryKeys())archives.append(output+"/Desert_Stones_"+key+".zip");
+        for(const auto& key:categoryKeys(Layout::Classic))archives.append(output+"/Desert_Stones_"+key+".zip");
         const auto validation=dispatcher->invokeSync("package.validate_archives",{{"archives",archives}},Caller::Test);
         QVERIFY2(validation.ok,qPrintable(validation.error));
 
@@ -361,6 +361,84 @@ private slots:
         const auto result=finished.first().first().value<ToolResult>();
         QVERIFY(result.ok);
         QCOMPARE(result.data.value("packages").toArray().size(),6);
+    }
+
+    // MeshFlow pack: "!" folders, !Blend split into lowpoly and Generated highpoly.
+    void meshflowPackLayout() {
+        QTemporaryDir temp;
+        const QString root=temp.path()+"/01_Desert_Rocks";
+        writeFile(root+"/01-Source.blend","SOURCE");
+        writeFile(root+"/!Blend/Desert_Stones_01_01.blend","LOW1");
+        writeFile(root+"/!Blend/Desert_Stones_01_02.blend","LOW2");
+        writeFile(root+"/!Blend/Generated.001.blend",pseudoRandom(30000,4));
+        writeFile(root+"/!Blend/Generated.002.blend",pseudoRandom(30000,5));
+        writeFile(root+"/!Blend/Desert_Stones_01_01.blend1","backup");
+        writeFile(root+"/!Unreal/FBX/SM_Desert_Stones_01_01_LOD0.fbx","fbx");
+        writeFile(root+"/!Unreal/FBX/Textures/T_Desert_Stones_01_01_BaseColor.png","png");
+        writeFile(root+"/!Unreal/GLB/Desert_Stones_01_01.glb","glb");
+        writeFile(root+"/!Unreal/FinalProject/Final.uproject","{}");
+        writeFile(root+"/!Unreal/!Desert_Rocks_FBX.zip","old");
+        writeFile(root+"/!ZBrush/ZTL/Desert_Stones_01_01.ztl","ztl");
+        writeFile(root+"/!ZBrush/Mesh/Generated.001/high.obj",pseudoRandom(5000,6));
+        writeFile(root+"/!ZBrush/job.json","{}");
+        writeFile(root+"/!Renders/r.png","png");
+        writeFile(root+"/!SourceFiles/source.glb","glb");
+        writeFile(root+"/!Notes/readme.txt","x");
+        const auto sourceBefore=hashTree(root);
+
+        BuildSettings settings;
+        settings.projectRoot=root;
+        settings.packageName="Desert_Rocks";
+        settings.exclusions=defaultExclusions();
+        const auto scan=PackageScanner::scan(settings);
+        QVERIFY(scan.layout==Layout::MeshFlow);
+        QCOMPARE(scan.packages.size(),5);
+        QCOMPARE(packageOf(scan,"Blend_Lowpoly")->fileCount,2);     // .blend1 excluded, Generated belongs to highpoly
+        QCOMPARE(packageOf(scan,"Blend_Highpoly")->fileCount,2);
+        QCOMPARE(packageOf(scan,"ZBrush")->fileCount,1);            // only !ZBrush/ZTL
+        QCOMPARE(packageOf(scan,"FBX")->fileCount,2);               // FBX with its Textures
+        QCOMPARE(packageOf(scan,"GLB")->fileCount,1);
+        for(const auto& p:scan.packages)QVERIFY2(p.include,qPrintable(p.category));
+        QVERIFY(!packageOf(scan,"Previews") && !packageOf(scan,"Unreal") && !packageOf(scan,"Blender"));
+        QVERIFY(scan.warnings.join(' ').contains("!Notes"));
+        const QString notes=scan.notes.join('\n');
+        QVERIFY(notes.contains("!Renders is skipped") && notes.contains("!SourceFiles is skipped"));
+        QVERIFY(notes.contains("FinalProject/") && notes.contains("!Desert_Rocks_FBX.zip") && notes.contains("job.json"));
+        QCOMPARE(scan.meshTempFiles,qint64(1));
+        QCOMPARE(scan.meshTempBytes,qint64(5000));
+
+        // Without .ztl files the Mesh folder is kept, whatever the option says.
+        QJsonObject args=settings.toJson();
+        args.insert("clear_mesh_temp",true);
+        args.insert("packages",QJsonArray{QJsonObject{{"category","GLB"},{"source_folder",root+"/!Unreal/GLB"}}});
+        QFile::rename(root+"/!ZBrush/ZTL/Desert_Stones_01_01.ztl",root+"/!ZBrush/ZTL/hold.bin");
+        auto kept=dispatcher->invokeSync("package.build_archives",args,Caller::Ui);
+        QVERIFY2(kept.ok,qPrintable(kept.error));
+        QVERIFY(!kept.data.value("mesh_temp").toObject().value("cleared").toBool());
+        QVERIFY(QFileInfo::exists(root+"/!ZBrush/Mesh/Generated.001/high.obj"));
+        QFile::rename(root+"/!ZBrush/ZTL/hold.bin",root+"/!ZBrush/ZTL/Desert_Stones_01_01.ztl");
+
+        // Full build: every archive verified, then !ZBrush/Mesh goes to the Recycle Bin.
+        args.remove("packages");
+        args.insert("overwrite_existing",true);
+        const auto built=dispatcher->invokeSync("package.build_archives",args,Caller::Ui);
+        QVERIFY2(built.ok,qPrintable(built.error));
+        QCOMPARE(built.data.value("built").toInt(),5);
+        const auto mesh=built.data.value("mesh_temp").toObject();
+        QVERIFY2(mesh.value("cleared").toBool(),qPrintable(mesh.value("reason").toString()));
+        QVERIFY(!QFileInfo::exists(root+"/!ZBrush/Mesh"));
+        const QString output=root+"/Output";
+        const auto low=ArchiveValidator::validate(output+"/Desert_Rocks_Blend_Lowpoly.zip");
+        QVERIFY2(low.ok,qPrintable(low.errors.join('\n')));
+        QCOMPARE(low.fileEntries,2);
+        QCOMPARE(ArchiveValidator::validate(output+"/Desert_Rocks_Blend_Highpoly.zip").fileEntries,2);
+        QCOMPARE(ArchiveValidator::validate(output+"/Desert_Rocks_ZBrush.zip").fileEntries,1);
+        // Sources other than the cleared temp folder are untouched, the root blend included.
+        auto after=hashTree(root);
+        for(auto it=after.begin();it!=after.end();)it=it.key().startsWith("Output/")?after.erase(it):std::next(it);
+        auto before=sourceBefore;
+        before.remove("!ZBrush/Mesh/Generated.001/high.obj");
+        QCOMPARE(after,before);
     }
 
     // --- Blender Processing (AI Retopo Toolkit bridge), synthetic files only ---------

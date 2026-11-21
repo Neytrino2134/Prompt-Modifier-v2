@@ -6,18 +6,36 @@
 
 namespace MeshFlow::Package {
 
+// Two project layouts are recognised:
+//  - classic:  root folders Blender, ZBrush, FBX, GLB, Unreal, Previews;
+//  - MeshFlow: the AI Retopo Toolkit pack with "!" folders — !Blend (Generated.N.blend
+//    highpoly and <Asset>_XX_NN.blend lowpoly), !Unreal/FBX, !Unreal/GLB, !ZBrush/ZTL.
+//    !Renders and !SourceFiles are skipped, !ZBrush/Mesh is the temporary ZTL export folder.
+enum class Layout { Classic, MeshFlow };
+QString toString(Layout layout);
+
 // One ZIP per category; categories are never mixed inside an archive.
 struct Category {
     QString key;            // "FBX" — also the {format} value of the archive name
     QString title;          // "FBX"
-    QStringList folderNames;     // accepted root folder names (case-insensitive)
+    QStringList folderNames;     // accepted folder paths relative to the root, e.g. "FBX" or "!Unreal/FBX" (case-insensitive)
     QStringList signatureSuffixes; // files that make the package meaningful (".fbx")
     QString signatureLabel;        // "FBX" for the warning text
     bool expectsTextures=false;    // warn (not error) when no texture images are found
+    bool classic=true;             // used in the classic layout
+    bool meshflow=false;           // used in the MeshFlow pack layout
+    QStringList includeFiles;      // file name wildcards that are packed (empty = all files)
+    QStringList excludeFiles;      // file name wildcards that are never packed by this category
+    bool acceptsFile(const QString& fileName) const;
 };
 const QList<Category>& categories();
+QList<Category> categories(Layout layout);
 const Category* category(const QString& key);
 QStringList categoryKeys();
+QStringList categoryKeys(Layout layout);
+// MeshFlow pack folders.
+QStringList skippedPackFolders();   // !Renders, !SourceFiles
+QString meshTempFolder(const QString& projectRoot); // <root>/!ZBrush/Mesh
 QStringList textureSuffixes();
 
 struct DetectedPackage {
@@ -38,8 +56,14 @@ struct DetectedPackage {
 struct ScanResult {
     QString projectRoot;
     QString projectName;
+    Layout layout=Layout::Classic;
     QList<DetectedPackage> packages;
     QStringList warnings;
+    QStringList notes;       // informational: skipped and unused pack folders
+    // !ZBrush/Mesh of a MeshFlow pack (temporary ZTL export data), empty when absent.
+    QString meshTempFolder;
+    qint64 meshTempBytes=0;
+    qint64 meshTempFiles=0;
     QJsonObject toJson() const;
     static ScanResult fromJson(const QJsonObject& json);
 };
@@ -56,6 +80,9 @@ struct BuildSettings {
     bool excludeTemporaryFiles=true;
     QStringList exclusions;
     qint64 largeArchiveBytes=qint64(4)*1024*1024*1024; // warning threshold
+    // MeshFlow pack: move !ZBrush/Mesh to the Recycle Bin after a build without failures,
+    // when !ZBrush/ZTL holds .ztl files.
+    bool clearMeshTemp=false;
     QJsonObject toJson() const;
     static BuildSettings fromJson(const QJsonObject& json);
 };
