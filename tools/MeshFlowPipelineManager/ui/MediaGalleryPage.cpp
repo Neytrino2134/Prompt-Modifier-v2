@@ -6,7 +6,17 @@
 #include "modules/MediaGallery/MediaGallery.h"
 #include "modules/PackageBuilder/PackageTypes.h"
 #include <QCheckBox>
+#include <QComboBox>
+#include <QCoreApplication>
 #include <QDesktopServices>
+#include <QDirIterator>
+#include <QImageReader>
+#include <QListWidget>
+#include <QPainter>
+#include <QProcess>
+#include <QSplitter>
+#include <QTimer>
+#include <algorithm>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -83,12 +93,27 @@ MediaGalleryPage::MediaGalleryPage(ToolDispatcher& dispatcher,QWidget* parent):Q
     bodyLayout->setContentsMargins(14,10,14,12);
     bodyLayout->setSpacing(8);
     bodyLayout->addWidget(createPackBox());
-    auto* middle=new QHBoxLayout;
-    middle->setSpacing(8);
-    middle->addWidget(createStepsBox(),3);
-    middle->addWidget(createEnvironmentBox(),2);
-    bodyLayout->addLayout(middle);
-    bodyLayout->addWidget(createProgressBox(),1);
+    // Left: steps above the results preview; right: environment above progress and log.
+    auto* columns=new QSplitter(Qt::Horizontal,body);
+    columns->setChildrenCollapsible(false);
+    auto* left=new QWidget(columns);
+    auto* leftLayout=new QVBoxLayout(left);
+    leftLayout->setContentsMargins(0,0,0,0);
+    leftLayout->setSpacing(8);
+    leftLayout->addWidget(createStepsBox());
+    leftLayout->addWidget(createResultsBox(),1);
+    auto* right=new QWidget(columns);
+    auto* rightLayout=new QVBoxLayout(right);
+    rightLayout->setContentsMargins(0,0,0,0);
+    rightLayout->setSpacing(8);
+    rightLayout->addWidget(createEnvironmentBox());
+    rightLayout->addWidget(createProgressBox(),1);
+    columns->addWidget(left);
+    columns->addWidget(right);
+    columns->setStretchFactor(0,3);
+    columns->setStretchFactor(1,2);
+    columns->setSizes({600,400});
+    bodyLayout->addWidget(columns,1);
     layout->addWidget(body,1);
 
     QSettings s;
@@ -113,7 +138,7 @@ QWidget* MediaGalleryPage::createPackBox() {
     connect(m_browse,&QPushButton::clicked,this,&MediaGalleryPage::choosePack);
     grid->addWidget(m_browse,0,2);
     auto* refresh=actionButton("Refresh","reload",box);
-    connect(refresh,&QPushButton::clicked,this,&MediaGalleryPage::refresh);
+    connect(refresh,&QPushButton::clicked,this,[this]{m_gridFolder.clear();this->refresh();});
     grid->addWidget(refresh,0,3);
     m_renders=valueLabel(box);
     m_unrealRenders=valueLabel(box);
@@ -173,20 +198,28 @@ QWidget* MediaGalleryPage::createStepsBox() {
         if(extra)grid->addWidget(extra,row,3,Qt::AlignTop);
         ++row;
     };
-    m_copyAssets=actionButton("Copy Assets","play",box,"primary");
+    // Step buttons share one width with icon and text on the left, so the play triangles line up.
+    const auto stepButton=[box](QPushButton* button){
+        button->setMinimumWidth(190);
+        button->setStyleSheet("QPushButton{text-align:left;padding-left:12px;}");
+        return button;
+    };
+    m_copyAssets=stepButton(actionButton("Copy Assets","play",box,"primary"));
     connect(m_copyAssets,&QPushButton::clicked,this,[this]{runStep("media.copy_assets","Copying assets");});
     addStep("2",m_copyAssets,"!Renders → TempAssets\\!Renders, the newest Unreal export's renders → TempAssets\\!UnrealRenders. Files of the same name are replaced.");
-    m_openTemplates=actionButton("Open PSD Templates","play",box);
+    m_openTemplates=stepButton(actionButton("Open PSD Templates","play",box,"primary"));
     connect(m_openTemplates,&QPushButton::clicked,this,[this]{runStep("media.open_templates","Starting Photoshop");});
     addStep("3",m_openTemplates,"Photoshop opens the gallery template and the all-assets template.");
-    auto* manual=new QLabel("Manual work",box);
-    manual->setStyleSheet("color:#f5b84b;");
+    // Not a command: shown as a greyed-out button so the step column reads the same.
+    auto* manual=stepButton(actionButton("Manual Work","document",box));
+    manual->setEnabled(false);
+    manual->setToolTip("Done by hand in Photoshop");
     m_openResults=actionButton("Open Export Folder","folder",box);
     connect(m_openResults,&QPushButton::clicked,this,[this]{
         openFolder(Media::GalleryConfig::load().resultsDir,"The gallery export folder does not exist yet.");
     });
     addStep("4",manual,"Prepare and check the gallery in Photoshop, then export it to the gallery export folder.",m_openResults);
-    m_collect=actionButton("Copy Results to Pack","play",box,"primary");
+    m_collect=stepButton(actionButton("Copy Results to Pack","play",box,"primary"));
     connect(m_collect,&QPushButton::clicked,this,[this]{runStep("media.collect_results","Copying the gallery");});
     m_openGallery=actionButton("Open MediaGallery","folder",box);
     connect(m_openGallery,&QPushButton::clicked,this,[this]{
@@ -201,6 +234,118 @@ QWidget* MediaGalleryPage::createStepsBox() {
     grid->addWidget(m_removeStale,row,1,1,3);
     grid->setColumnStretch(2,1);
     return box;
+}
+
+QWidget* MediaGalleryPage::createResultsBox() {
+    auto* box=new QGroupBox("Results",this);
+    auto* layout=new QVBoxLayout(box);
+    layout->setSpacing(6);
+    auto* row=new QHBoxLayout;
+    m_resultsSource=new QComboBox(box);
+    m_resultsSource->addItem("Pack · MediaGallery\\FAB","pack");
+    m_resultsSource->addItem("Gallery export (Photoshop)","export");
+    m_resultsSource->setToolTip("Which folder the preview shows");
+    connect(m_resultsSource,&QComboBox::activated,this,[this]{
+        QSettings().setValue("media_gallery/preview_source",m_resultsSource->currentData());
+        reloadResults();
+    });
+    row->addWidget(m_resultsSource);
+    m_gridInfo=new QLabel(box);
+    m_gridInfo->setObjectName("cardText");
+    row->addWidget(m_gridInfo,1);
+    layout->addLayout(row);
+    m_grid=new QListWidget(box);
+    m_grid->setViewMode(QListView::IconMode);
+    m_grid->setIconSize(QSize(160,100));
+    m_grid->setGridSize(QSize(176,138));
+    m_grid->setResizeMode(QListView::Adjust);
+    m_grid->setMovement(QListView::Static);
+    m_grid->setUniformItemSizes(true);
+    m_grid->setWordWrap(true);
+    m_grid->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_grid->setMinimumHeight(180);
+    m_grid->setToolTip("Double-click to open in the Prompt Modifier image viewer");
+    connect(m_grid,&QListWidget::itemDoubleClicked,this,[this](QListWidgetItem* item){openImage(item->data(Qt::UserRole).toString());});
+    layout->addWidget(m_grid,1);
+    return box;
+}
+
+QString MediaGalleryPage::resultsFolder() const {
+    if(m_resultsSource->currentData().toString()==QLatin1String("export"))return Media::GalleryConfig::load().resultsDir;
+    return Media::packGalleryFolder(packRoot());
+}
+
+void MediaGalleryPage::reloadResults() {
+    const QString folder=QDir::cleanPath(resultsFolder());
+    ++m_thumbGeneration;
+    m_thumbQueue.clear();
+    m_grid->clear();
+    m_gridFolder=folder;
+    if(folder.isEmpty() || !QFileInfo(folder).isDir()) {
+        m_gridInfo->setText(folder.isEmpty()?QStringLiteral("Choose a pack"):QStringLiteral("%1 — not created yet").arg(QDir::toNativeSeparators(folder)));
+        return;
+    }
+    static const QStringList filters{"*.jpg","*.jpeg","*.png","*.webp","*.bmp","*.tif","*.tiff","*.gif"};
+    QStringList files;
+    QDirIterator it(folder,filters,QDir::Files|QDir::NoSymLinks,QDirIterator::Subdirectories);
+    while(it.hasNext())files<<it.next();
+    // Top-level files first, then sub-folders (Cards, MultiViews), each in name order.
+    std::sort(files.begin(),files.end(),[&folder](const QString& a,const QString& b){
+        const QString ra=QDir(folder).relativeFilePath(a),rb=QDir(folder).relativeFilePath(b);
+        const bool da=ra.contains('/'),db=rb.contains('/');
+        if(da!=db)return !da;
+        return QString::compare(ra,rb,Qt::CaseInsensitive)<0;
+    });
+    QPixmap placeholder(m_grid->iconSize());
+    placeholder.fill(QColor("#101826"));
+    for(const auto& file:files) {
+        auto* item=new QListWidgetItem(QIcon(placeholder),QDir(folder).relativeFilePath(file),m_grid);
+        item->setData(Qt::UserRole,file);
+        item->setToolTip(QDir::toNativeSeparators(file));
+        item->setSizeHint(m_grid->gridSize());
+    }
+    m_thumbQueue=files;
+    m_gridInfo->setText(QStringLiteral("%1  —  %2 image%3").arg(QDir::toNativeSeparators(folder)).arg(files.size()).arg(files.size()==1?"":"s"));
+    m_gridInfo->setToolTip(QDir::toNativeSeparators(folder));
+    const int generation=m_thumbGeneration;
+    QTimer::singleShot(0,this,[this,generation]{if(generation==m_thumbGeneration)loadNextThumbnails();});
+}
+
+void MediaGalleryPage::loadNextThumbnails() {
+    // A few scaled decodes per event-loop turn keep the page responsive.
+    const QSize box=m_grid->iconSize();
+    for(int n=0;n<4 && !m_thumbQueue.isEmpty();++n) {
+        const QString file=m_thumbQueue.takeFirst();
+        QImageReader reader(file);
+        reader.setAutoTransform(true);
+        const QSize size=reader.size();
+        if(size.isValid())reader.setScaledSize(size.scaled(box,Qt::KeepAspectRatio));
+        const QImage image=reader.read();
+        for(int row=0;row<m_grid->count();++row) {
+            auto* item=m_grid->item(row);
+            if(item->data(Qt::UserRole).toString()!=file)continue;
+            if(image.isNull()) {item->setToolTip(item->toolTip()+QStringLiteral("\nPreview unavailable: ")+reader.errorString());break;}
+            QPixmap canvas(box);
+            canvas.fill(Qt::transparent);
+            QPainter painter(&canvas);
+            painter.drawImage(QPoint((box.width()-image.width())/2,(box.height()-image.height())/2),image);
+            painter.end();
+            item->setIcon(QIcon(canvas));
+            break;
+        }
+    }
+    if(m_thumbQueue.isEmpty())return;
+    const int generation=m_thumbGeneration;
+    QTimer::singleShot(0,this,[this,generation]{if(generation==m_thumbGeneration)loadNextThumbnails();});
+}
+
+void MediaGalleryPage::openImage(const QString& path) {
+    if(path.isEmpty() || !QFileInfo(path).isFile())return;
+    // Prompt Modifier's image viewer is deployed next to MeshFlow; it opens the whole folder for browsing.
+    const QString viewer=QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("PromptModifierImageViewer.exe"));
+    if(QFileInfo(viewer).isFile() && QProcess::startDetached(viewer,{QDir::toNativeSeparators(path)},QFileInfo(path).absolutePath()))return;
+    appendLog(LogLevel::Warning,QStringLiteral("PromptModifierImageViewer.exe not found next to MeshFlow; opening with the default program."));
+    QDesktopServices::openUrl(QUrl::fromLocalFile(path));
 }
 
 QWidget* MediaGalleryPage::createProgressBox() {
@@ -276,6 +421,11 @@ void MediaGalleryPage::refresh() {
     m_problems->setText(problems.join('\n'));
     m_problems->setVisible(!problems.isEmpty());
     setBusy(false);
+    // Preview: the remembered folder, else the pack's MediaGallery\FAB once it has files, else the export.
+    QString source=QSettings().value("media_gallery/preview_source").toString();
+    if(source.isEmpty())source=m_state.value("gallery_folder").toObject().value("files").toDouble()>0?QStringLiteral("pack"):QStringLiteral("export");
+    m_resultsSource->setCurrentIndex(qMax(0,m_resultsSource->findData(source)));
+    if(QDir::cleanPath(resultsFolder())!=m_gridFolder)reloadResults();
 }
 
 void MediaGalleryPage::runStep(const QString& toolId,const QString& title) {
@@ -314,6 +464,7 @@ void MediaGalleryPage::runStep(const QString& toolId,const QString& title) {
             appendLog(LogLevel::Error,result.error);
             setChip(m_chip,"Failed",ChipState::Error);
         }
+        m_gridFolder.clear();  // the copied files are new: rebuild the preview
         refresh();
     });
 }

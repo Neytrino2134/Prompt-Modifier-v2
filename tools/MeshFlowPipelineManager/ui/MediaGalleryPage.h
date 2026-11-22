@@ -5,6 +5,8 @@
 #include <QWidget>
 
 class QCheckBox;
+class QComboBox;
+class QListWidget;
 class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
@@ -34,6 +36,11 @@ private:
     QWidget* createEnvironmentBox();
     QWidget* createStepsBox();
     QWidget* createProgressBox();
+    QWidget* createResultsBox();
+    QString resultsFolder() const;
+    void reloadResults();
+    void loadNextThumbnails();
+    void openImage(const QString& path);
     void setPack(const QString& packRoot);
     void choosePack();
     void runStep(const QString& toolId,const QString& title);
@@ -59,6 +66,12 @@ private:
     QLabel* m_tempUnreal=nullptr;
     QLabel* m_results=nullptr;
     QLabel* m_problems=nullptr;
+    QComboBox* m_resultsSource=nullptr;
+    QListWidget* m_grid=nullptr;
+    QLabel* m_gridInfo=nullptr;
+    QString m_gridFolder;
+    QStringList m_thumbQueue;   // absolute paths still waiting for a thumbnail
+    int m_thumbGeneration=0;
     QPushButton* m_copyAssets=nullptr;
     QPushButton* m_openTemplates=nullptr;
     QPushButton* m_openResults=nullptr;
