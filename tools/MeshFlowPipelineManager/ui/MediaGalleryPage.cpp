@@ -241,6 +241,14 @@ QWidget* MediaGalleryPage::createResultsBox() {
     m_gridInfo=new QLabel(box);
     m_gridInfo->setObjectName("cardText");
     row->addWidget(m_gridInfo,1);
+    m_showSubfolders=new QCheckBox("Show Included Folders",box);
+    m_showSubfolders->setToolTip("Also show images from sub-folders such as Cards and MultiViews");
+    m_showSubfolders->setChecked(QSettings().value("media_gallery/show_subfolders",true).toBool());
+    connect(m_showSubfolders,&QCheckBox::toggled,this,[this](bool on){
+        QSettings().setValue("media_gallery/show_subfolders",on);
+        reloadResults();
+    });
+    row->addWidget(m_showSubfolders);
     layout->addLayout(row);
     m_grid=new QListWidget(box);
     m_grid->setViewMode(QListView::IconMode);
@@ -276,7 +284,8 @@ void MediaGalleryPage::reloadResults() {
     }
     static const QStringList filters{"*.jpg","*.jpeg","*.png","*.webp","*.bmp","*.tif","*.tiff","*.gif"};
     QStringList files;
-    QDirIterator it(folder,filters,QDir::Files|QDir::NoSymLinks,QDirIterator::Subdirectories);
+    const bool subfolders=m_showSubfolders->isChecked();
+    QDirIterator it(folder,filters,QDir::Files|QDir::NoSymLinks,subfolders?QDirIterator::Subdirectories:QDirIterator::NoIteratorFlags);
     while(it.hasNext())files<<it.next();
     // Top-level files first, then sub-folders (Cards, MultiViews), each in name order.
     std::sort(files.begin(),files.end(),[&folder](const QString& a,const QString& b){
@@ -293,8 +302,10 @@ void MediaGalleryPage::reloadResults() {
         item->setToolTip(QDir::toNativeSeparators(file));
         item->setSizeHint(m_grid->gridSize());
     }
+    m_grid->scrollToTop();
     m_thumbQueue=files;
-    m_gridInfo->setText(QStringLiteral("%1  —  %2 image%3").arg(QDir::toNativeSeparators(folder)).arg(files.size()).arg(files.size()==1?"":"s"));
+    m_gridInfo->setText(QStringLiteral("%1  —  %2 image%3%4").arg(QDir::toNativeSeparators(folder)).arg(files.size()).arg(files.size()==1?"":"s")
+                            .arg(subfolders?QString():QStringLiteral(" (top level only)")));
     m_gridInfo->setToolTip(QDir::toNativeSeparators(folder));
     const int generation=m_thumbGeneration;
     QTimer::singleShot(0,this,[this,generation]{if(generation==m_thumbGeneration)loadNextThumbnails();});

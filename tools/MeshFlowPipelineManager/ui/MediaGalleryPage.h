@@ -68,6 +68,7 @@ private:
     QLabel* m_problems=nullptr;
     QComboBox* m_resultsSource=nullptr;
     QListWidget* m_grid=nullptr;
+    QCheckBox* m_showSubfolders=nullptr;
     QLabel* m_gridInfo=nullptr;
     QString m_gridFolder;
     QStringList m_thumbQueue;   // absolute paths still waiting for a thumbnail
