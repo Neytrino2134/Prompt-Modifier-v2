@@ -1,0 +1,622 @@
+#include "UnrealIntegrationPage.h"
+#include "MeshFlowTheme.h"
+#include "Widgets.h"
+#include "app/UiDesign.h"
+#include "modules/PackageBuilder/PackageTypes.h"
+#include "modules/UnrealIntegration/UnrealPipeline.h"
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QFormLayout>
+#include <QGridLayout>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QJsonArray>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QPlainTextEdit>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QSettings>
+#include <QSpinBox>
+#include <QTableWidget>
+#include <QTime>
+#include <QUrl>
+#include <QVBoxLayout>
+
+namespace MeshFlow::Ui {
+namespace {
+QPushButton* actionButton(const QString& text,const QString& icon,QWidget* parent,const char* role=nullptr) {
+    auto* button=new QPushButton(text,parent);
+    button->setIcon(Theme::icon(icon,16,role && QByteArray(role)=="primary"?"#ffffff":"#c4cbd3"));
+    button->setIconSize(QSize(16,16));
+    button->setCursor(Qt::PointingHandCursor);
+    button->setAutoDefault(false);
+    if(role)UI::Design::role(button,role);
+    return button;
+}
+QLabel* valueLabel(QWidget* parent) {
+    auto* label=new QLabel(parent);
+    label->setObjectName("cardText");
+    label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+    label->setMinimumWidth(80);
+    label->setWordWrap(true);
+    return label;
+}
+void setTone(QLabel* label,const char* color) {label->setStyleSheet(color?QStringLiteral("color:%1;").arg(QLatin1String(color)):QString());}
+constexpr const char* kGood="#4fd18b";
+constexpr const char* kWarn="#f5b84b";
+constexpr const char* kBad="#f0687a";
+constexpr const char* kMuted="#7c848e";
+struct Step {QString tool;QString title;QJsonObject args;};
+int countFiles(const QString& folder,const QStringList& filters) {return folder.isEmpty()?0:QDir(folder).entryList(filters,QDir::Files).size();}
+}
+
+UnrealIntegrationPage::UnrealIntegrationPage(ToolDispatcher& dispatcher,QWidget* parent):QWidget(parent),m_dispatcher(dispatcher) {
+    auto* layout=new QVBoxLayout(this);
+    layout->setContentsMargins(0,0,0,0);
+    layout->setSpacing(0);
+    layout->addWidget(makePageHeader("gamepad","Unreal Integration",
+        "MESHFLOW Asset Pack Pipeline in Unreal Editor over MCP: import, LOD / Nanite, scenes, renders, the verified UE project ZIP "
+        "and the UEFN Source. Output: <pack>\\!Unreal\\FinalProject.",&m_chip));
+    setChip(m_chip,"Not checked",ChipState::Idle);
+    auto* scroll=new QScrollArea(this);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    auto* body=new QWidget(scroll);
+    auto* bodyLayout=new QVBoxLayout(body);
+    bodyLayout->setContentsMargins(14,10,14,12);
+    bodyLayout->setSpacing(8);
+    bodyLayout->addWidget(createPackBox());
+    auto* columns=new QHBoxLayout;
+    columns->setSpacing(8);
+    columns->addWidget(createQuickStartBox(),3);
+    auto* right=new QVBoxLayout;
+    right->setSpacing(8);
+    right->addWidget(createConnectionBox());
+    right->addWidget(createStepsBox(),1);
+    columns->addLayout(right,2);
+    bodyLayout->addLayout(columns);
+    bodyLayout->addWidget(createExportsBox());
+    bodyLayout->addWidget(createProgressBox(),1);
+    scroll->setWidget(body);
+    layout->addWidget(scroll,1);
+
+    QSettings s;
+    QString pack=s.value("unreal/pack_root").toString();
+    if(pack.isEmpty())pack=s.value("package_builder/project_root").toString();
+    m_pack->setText(QDir::toNativeSeparators(pack));
+    loadSettings();
+    showReadiness({},QString());
+    setBusy(false);
+}
+
+QWidget* UnrealIntegrationPage::createPackBox() {
+    auto* box=new QGroupBox("1 · Asset Pack",this);
+    auto* grid=new QGridLayout(box);
+    grid->setHorizontalSpacing(10);
+    grid->setVerticalSpacing(6);
+    m_pack=new QLineEdit(box);
+    m_pack->setPlaceholderText("Asset pack, e.g. D:\\Work\\3D Stocks\\3D Asset Packs\\!FinalAssetPacks\\02_Stylized_Desert_Rocks_Red");
+    m_pack->setToolTip("Follows the project chosen in Package Builder; Browse picks another pack.");
+    m_pack->setClearButtonEnabled(true);
+    connect(m_pack,&QLineEdit::editingFinished,this,[this]{setPack(m_pack->text());});
+    grid->addWidget(m_pack,0,0,1,2);
+    m_browse=actionButton("Browse…","folder",box);
+    connect(m_browse,&QPushButton::clicked,this,&UnrealIntegrationPage::choosePack);
+    grid->addWidget(m_browse,0,2);
+    auto* refresh=actionButton("Refresh","reload",box);
+    connect(refresh,&QPushButton::clicked,this,[this]{this->refresh();});
+    grid->addWidget(refresh,0,3);
+    m_sources=valueLabel(box);
+    m_latestUe=valueLabel(box);
+    m_latestUefn=valueLabel(box);
+    grid->addWidget(new QLabel("Sources",box),1,0);
+    grid->addWidget(m_sources,1,1,1,3);
+    grid->addWidget(new QLabel("UE project",box),2,0);
+    grid->addWidget(m_latestUe,2,1,1,3);
+    grid->addWidget(new QLabel("UEFN Source",box),3,0);
+    grid->addWidget(m_latestUefn,3,1,1,3);
+    grid->setColumnStretch(1,1);
+    return box;
+}
+
+QWidget* UnrealIntegrationPage::createQuickStartBox() {
+    auto* box=new QGroupBox("Quick Start",this);
+    auto* layout=new QVBoxLayout(box);
+    layout->setSpacing(8);
+    const auto changed=[this]{if(!m_loading)saveSettings();};
+
+    auto* sources=new QGroupBox("Sources",box);
+    auto* sourceForm=new QFormLayout(sources);
+    m_format=new QComboBox(sources);
+    m_format->addItem("FBX","FBX");
+    m_format->addItem("GLB","GLB");
+    connect(m_format,&QComboBox::activated,this,changed);
+    sourceForm->addRow("Source format",m_format);
+    m_variants=new QComboBox(sources);
+    m_variants->addItem("LOW / LOD + MID / Nanite","both");
+    m_variants->addItem("Only LOW / LOD","LOD");
+    m_variants->addItem("Only MID / Nanite","Nanite");
+    connect(m_variants,&QComboBox::activated,this,changed);
+    sourceForm->addRow("Mesh versions",m_variants);
+    m_smartNormals=new QCheckBox("Auto-convert normal maps (G channel flipped for OpenGL / unmarked)",sources);
+    connect(m_smartNormals,&QCheckBox::toggled,this,changed);
+    sourceForm->addRow(m_smartNormals);
+    layout->addWidget(sources);
+
+    auto* images=new QGroupBox("Images",box);
+    auto* imageGrid=new QGridLayout(images);
+    imageGrid->addWidget(makeMutedLabel("Lit",images),0,0);
+    imageGrid->addWidget(makeMutedLabel("Diagnostics",images),0,1);
+    m_imgOverview=new QCheckBox("One overview frame",images);
+    m_imgMid=new QCheckBox("Each MID",images);
+    m_imgLow=new QCheckBox("Each LOW (LOD0)",images);
+    m_imgLods=new QCheckBox("Each LOD",images);
+    auto* selectedRow=new QHBoxLayout;
+    m_imgSelected=new QCheckBox("Selected LOD",images);
+    m_lod=new QSpinBox(images);
+    m_lod->setRange(0,7);
+    selectedRow->addWidget(m_imgSelected);
+    selectedRow->addWidget(m_lod);
+    selectedRow->addStretch(1);
+    imageGrid->addWidget(m_imgOverview,1,0);
+    imageGrid->addWidget(m_imgMid,2,0);
+    imageGrid->addWidget(m_imgLow,3,0);
+    imageGrid->addWidget(m_imgLods,4,0);
+    imageGrid->addLayout(selectedRow,5,0);
+    m_wireframe=new QCheckBox("Wireframe",images);
+    m_collision=new QCheckBox("Player collision",images);
+    m_diagOverview=new QCheckBox("on the overview frame",images);
+    m_diagMid=new QCheckBox("on each MID",images);
+    m_diagLow=new QCheckBox("on each LOW (LOD0)",images);
+    imageGrid->addWidget(m_wireframe,1,1);
+    imageGrid->addWidget(m_collision,2,1);
+    imageGrid->addWidget(m_diagOverview,3,1);
+    imageGrid->addWidget(m_diagMid,4,1);
+    imageGrid->addWidget(m_diagLow,5,1);
+    for(auto* check:{m_imgOverview,m_imgMid,m_imgLow,m_imgLods,m_imgSelected,m_wireframe,m_collision,m_diagOverview,m_diagMid,m_diagLow})
+        connect(check,&QCheckBox::toggled,this,changed);
+    connect(m_lod,&QSpinBox::valueChanged,this,changed);
+    layout->addWidget(images);
+
+    auto* delivery=new QGroupBox("Final delivery",box);
+    auto* deliveryForm=new QFormLayout(delivery);
+    m_finalize=new QCheckBox("After preparing: clean project → check in a separate Unreal → ZIP + PNG + ProjectInfoUE",delivery);
+    connect(m_finalize,&QCheckBox::toggled,this,changed);
+    deliveryForm->addRow(m_finalize);
+    auto* uefnRow=new QHBoxLayout;
+    m_uefnProject=new QLineEdit(delivery);
+    m_uefnProject->setPlaceholderText("Dedicated .uefnproject for this pack (UEFN Source)");
+    m_uefnProject->setClearButtonEnabled(true);
+    connect(m_uefnProject,&QLineEdit::editingFinished,this,changed);
+    uefnRow->addWidget(m_uefnProject,1);
+    auto* browse=actionButton("Browse…","folder",delivery);
+    connect(browse,&QPushButton::clicked,this,&UnrealIntegrationPage::chooseUefnProject);
+    uefnRow->addWidget(browse);
+    deliveryForm->addRow("UEFN project",uefnRow);
+    deliveryForm->addRow(makeMutedLabel("Use a separate blank UEFN project per pack: a project that already holds another pack is rejected.",delivery));
+    layout->addWidget(delivery);
+    return box;
+}
+
+QWidget* UnrealIntegrationPage::createConnectionBox() {
+    auto* box=new QGroupBox("Unreal Editor",this);
+    auto* form=new QFormLayout(box);
+    form->setHorizontalSpacing(10);
+    form->setVerticalSpacing(6);
+    m_ueState=valueLabel(box);
+    m_ueProject=valueLabel(box);
+    m_activeJob=valueLabel(box);
+    m_uefnState=valueLabel(box);
+    form->addRow("Status",m_ueState);
+    form->addRow("Project",m_ueProject);
+    form->addRow("Active job",m_activeJob);
+    form->addRow("UEFN",m_uefnState);
+    auto* ports=new QHBoxLayout;
+    m_uePort=new QSpinBox(box);
+    m_uePort->setRange(1,65535);
+    m_uefnPort=new QSpinBox(box);
+    m_uefnPort->setRange(1,65535);
+    ports->addWidget(new QLabel("UE",box));
+    ports->addWidget(m_uePort);
+    ports->addWidget(new QLabel("UEFN",box));
+    ports->addWidget(m_uefnPort);
+    ports->addStretch(1);
+    connect(m_uePort,&QSpinBox::editingFinished,this,[this]{if(!m_loading)saveSettings();});
+    connect(m_uefnPort,&QSpinBox::editingFinished,this,[this]{if(!m_loading)saveSettings();});
+    form->addRow("MCP ports",ports);
+    auto* buttons=new QHBoxLayout;
+    auto* window=actionButton("Open Plugin Window","eye",box);
+    window->setToolTip("Shows the Asset Pack Pipeline window inside Unreal Editor");
+    connect(window,&QPushButton::clicked,this,[this]{
+        if(isBusy())return;
+        m_queue={"window"};
+        runNext();
+    });
+    buttons->addWidget(window);
+    auto* help=actionButton("How to Connect","document",box);
+    connect(help,&QPushButton::clicked,this,[this]{
+        QMessageBox::information(this,"Connect Unreal",
+            "1. Open the UE 5.9 project (MCP_Setup_Projects 5.9) with Asset Pack Pipeline, Unreal MCP and Toolset Registry enabled; "
+            "Unreal MCP Tool Search must be on.\n\n"
+            "2. Unreal MCP listens on http://127.0.0.1:8000/mcp. If it does not start by itself, type ModelContextProtocol.StartServer 8000 "
+            "in the Unreal console.\n\n"
+            "3. For UEFN Source create a blank UEFN project for the pack and choose its .uefnproject here. The exporter opens UEFN on "
+            "port 8001 when it is not running and waits for that project with its map.\n\n"
+            "4. Click Check Connection. Renders and videos need Unreal with a graphical renderer (not minimized for long).");
+    });
+    buttons->addWidget(help);
+    buttons->addStretch(1);
+    form->addRow(buttons);
+    return box;
+}
+
+QWidget* UnrealIntegrationPage::createStepsBox() {
+    auto* box=new QGroupBox("Steps",this);
+    auto* grid=new QGridLayout(box);
+    grid->setHorizontalSpacing(10);
+    grid->setVerticalSpacing(6);
+    struct Def {const char* id;const char* text;const char* help;};
+    static const Def defs[]={
+        {"check","Check Connection","Unreal MCP, the pipeline toolset, UEFN"},
+        {"plan","Preflight","meshes, LODs, conflicts; nothing imported"},
+        {"prepare","Prepare + Final UE Project","import, scenes, renders; with Final delivery: verified UE ZIP"},
+        {"render","Render Only","PNGs from already prepared meshes"},
+        {"delivery","UE Delivery Only","UE ZIP from prepared meshes and scenes"},
+        {"uefn","Export UEFN Source","import into the UEFN project, demo map, Source ZIP"},
+    };
+    int row=0;
+    for(const auto& def:defs) {
+        auto* index=new QLabel(QString::number(row+1),box);
+        index->setStyleSheet("color:#00d2ff;font-weight:600;");
+        grid->addWidget(index,row,0);
+        auto* button=actionButton(def.text,"play",box,"primary");
+        button->setMinimumWidth(210);
+        button->setStyleSheet("QPushButton{text-align:left;padding-left:12px;}");
+        const QString id=QString::fromLatin1(def.id);
+        connect(button,&QPushButton::clicked,this,[this,id]{runSteps({id});});
+        m_stepButtons<<button;
+        grid->addWidget(button,row,1);
+        auto* text=makeMutedLabel(def.help,box);
+        text->setWordWrap(true);
+        grid->addWidget(text,row,2);
+        ++row;
+    }
+    auto* runRow=new QHBoxLayout;
+    m_runAll=actionButton("Run Full Pipeline","play",box,"primary");
+    m_runAll->setToolTip("Check → Preflight → Prepare + Final UE Project → (Export UEFN Source)");
+    connect(m_runAll,&QPushButton::clicked,this,[this]{
+        QStringList steps{"check","plan","prepare"};
+        if(m_includeUefn->isChecked())steps<<"uefn";
+        runSteps(steps);
+    });
+    runRow->addWidget(m_runAll);
+    m_includeUefn=new QCheckBox("with UEFN Source",box);
+    m_includeUefn->setChecked(QSettings().value("unreal/include_uefn",true).toBool());
+    connect(m_includeUefn,&QCheckBox::toggled,this,[](bool on){QSettings().setValue("unreal/include_uefn",on);});
+    runRow->addWidget(m_includeUefn);
+    runRow->addStretch(1);
+    grid->addLayout(runRow,row,1,1,2);
+    grid->setColumnStretch(2,1);
+    return box;
+}
+
+QWidget* UnrealIntegrationPage::createExportsBox() {
+    auto* box=new QGroupBox("FinalProject Exports",this);
+    auto* layout=new QVBoxLayout(box);
+    m_exportTable=new QTableWidget(0,5,box);
+    m_exportTable->setHorizontalHeaderLabels({"Kind","Folder","ZIP","Renders","ProjectInfo"});
+    m_exportTable->verticalHeader()->hide();
+    m_exportTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_exportTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_exportTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    m_exportTable->horizontalHeader()->setSectionResizeMode(0,QHeaderView::ResizeToContents);
+    m_exportTable->horizontalHeader()->setSectionResizeMode(3,QHeaderView::ResizeToContents);
+    m_exportTable->setMinimumHeight(140);
+    m_exportTable->setToolTip("Double-click to open the folder");
+    connect(m_exportTable,&QTableWidget::cellDoubleClicked,this,[this](int row,int){
+        const QString folder=m_exportTable->item(row,1)->data(Qt::UserRole).toString();
+        if(QFileInfo(folder).isDir())QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+    });
+    layout->addWidget(m_exportTable);
+    return box;
+}
+
+QWidget* UnrealIntegrationPage::createProgressBox() {
+    auto* box=new QGroupBox("Progress",this);
+    auto* layout=new QVBoxLayout(box);
+    layout->setSpacing(6);
+    auto* row=new QHBoxLayout;
+    m_progress=new QProgressBar(box);
+    m_progress->setRange(0,1000);
+    m_progress->setValue(0);
+    row->addWidget(m_progress,1);
+    m_cancel=actionButton("Cancel","stop",box,"danger");
+    m_cancel->setToolTip("UE workflows stop at the next safe boundary; a running UEFN export cannot be cancelled from here.");
+    connect(m_cancel,&QPushButton::clicked,this,[this]{
+        m_queue.clear();
+        if(m_call) {m_call->cancel();m_cancel->setEnabled(false);appendLog(LogLevel::Warning,"Cancelling…");}
+    });
+    row->addWidget(m_cancel);
+    layout->addLayout(row);
+    m_current=new QLabel(box);
+    m_current->setObjectName("cardText");
+    layout->addWidget(m_current);
+    m_log=new QPlainTextEdit(box);
+    m_log->setObjectName("log");
+    m_log->setReadOnly(true);
+    m_log->setMaximumBlockCount(5000);
+    m_log->setMinimumHeight(160);
+    layout->addWidget(m_log,1);
+    return box;
+}
+
+void UnrealIntegrationPage::loadSettings() {
+    m_loading=true;
+    const auto c=Unreal::UnrealConfig::load();
+    m_format->setCurrentIndex(qMax(0,m_format->findData(c.format)));
+    m_variants->setCurrentIndex(qMax(0,m_variants->findData(c.variants)));
+    m_smartNormals->setChecked(c.smartNormals);
+    m_imgOverview->setChecked(c.images.contains("overview"));
+    m_imgMid->setChecked(c.images.contains("MID"));
+    m_imgLow->setChecked(c.images.contains("LOW"));
+    m_imgLods->setChecked(c.images.contains("LODS"));
+    m_imgSelected->setChecked(c.images.contains("selected"));
+    m_lod->setValue(c.lod);
+    m_wireframe->setChecked(c.viewModes.contains("wireframe"));
+    m_collision->setChecked(c.viewModes.contains("collision_pawn"));
+    m_diagOverview->setChecked(c.diagnosticTargets.contains("overview"));
+    m_diagMid->setChecked(c.diagnosticTargets.contains("MID"));
+    m_diagLow->setChecked(c.diagnosticTargets.contains("LOW"));
+    m_finalize->setChecked(c.finalize);
+    m_uefnProject->setText(QDir::toNativeSeparators(c.uefnProject));
+    m_uePort->setValue(c.uePort);
+    m_uefnPort->setValue(c.uefnPort);
+    m_loading=false;
+}
+
+void UnrealIntegrationPage::saveSettings() {
+    auto c=Unreal::UnrealConfig::load();
+    c.format=m_format->currentData().toString();
+    c.variants=m_variants->currentData().toString();
+    c.smartNormals=m_smartNormals->isChecked();
+    c.images.clear();
+    if(m_imgOverview->isChecked())c.images<<"overview";
+    if(m_imgMid->isChecked())c.images<<"MID";
+    if(m_imgLow->isChecked())c.images<<"LOW";
+    if(m_imgLods->isChecked())c.images<<"LODS";
+    if(m_imgSelected->isChecked())c.images<<"selected";
+    c.lod=m_lod->value();
+    c.viewModes.clear();
+    if(m_wireframe->isChecked())c.viewModes<<"wireframe";
+    if(m_collision->isChecked())c.viewModes<<"collision_pawn";
+    c.diagnosticTargets.clear();
+    if(m_diagOverview->isChecked())c.diagnosticTargets<<"overview";
+    if(m_diagMid->isChecked())c.diagnosticTargets<<"MID";
+    if(m_diagLow->isChecked())c.diagnosticTargets<<"LOW";
+    c.finalize=m_finalize->isChecked();
+    c.uefnProject=QDir::fromNativeSeparators(m_uefnProject->text().trimmed());
+    c.uePort=m_uePort->value();
+    c.uefnPort=m_uefnPort->value();
+    c.save();
+    m_lod->setEnabled(m_imgSelected->isChecked());
+    for(auto* target:{m_diagOverview,m_diagMid,m_diagLow})target->setEnabled(!c.viewModes.isEmpty());
+}
+
+QString UnrealIntegrationPage::packRoot() const {
+    const QString text=m_pack->text().trimmed();
+    return text.isEmpty()?QString():QDir::cleanPath(QDir::fromNativeSeparators(text));
+}
+void UnrealIntegrationPage::followPackageBuilder(const QString& root) {
+    if(root.trimmed().isEmpty() || isBusy())return;
+    if(QDir::cleanPath(root).compare(packRoot(),Qt::CaseInsensitive)==0)return;
+    setPack(root);
+}
+void UnrealIntegrationPage::setPack(const QString& root) {
+    m_pack->setText(QDir::toNativeSeparators(QDir::cleanPath(root.trimmed())));
+    QSettings().setValue("unreal/pack_root",packRoot());
+    refresh();
+}
+void UnrealIntegrationPage::choosePack() {
+    const auto dir=QFileDialog::getExistingDirectory(this,"Choose the asset pack",packRoot().isEmpty()?QDir::homePath():packRoot());
+    if(!dir.isEmpty())setPack(dir);
+}
+void UnrealIntegrationPage::chooseUefnProject() {
+    QString start=m_uefnProject->text().trimmed();
+    if(start.isEmpty())start=QStringLiteral("D:/Documents/Fortnite Projects");
+    const auto file=QFileDialog::getOpenFileName(this,"Choose the dedicated UEFN project",start,"UEFN project (*.uefnproject)");
+    if(file.isEmpty())return;
+    m_uefnProject->setText(QDir::toNativeSeparators(file));
+    saveSettings();
+}
+void UnrealIntegrationPage::showEvent(QShowEvent* event) {
+    QWidget::showEvent(event);
+    if(!isBusy())refresh();
+}
+
+void UnrealIntegrationPage::refresh() {
+    if(isBusy())return;
+    const QString pack=packRoot();
+    const bool hasPack=!pack.isEmpty() && QFileInfo(pack).isDir();
+    if(hasPack) {
+        const QString fbx=pack+"/!Unreal/FBX",glb=pack+"/!Unreal/GLB";
+        const int mids=countFiles(fbx,{"*_MID.fbx"}),lods=countFiles(fbx,{"*_LOD0.fbx"}),glbs=countFiles(glb,{"*.glb"});
+        m_sources->setText(QStringLiteral("!Unreal\\FBX: %1 MID + %2 LOD0 · !Unreal\\GLB: %3 files").arg(mids).arg(lods).arg(glbs));
+        setTone(m_sources,mids+lods+glbs>0?nullptr:kBad);
+    } else {
+        m_sources->setText("choose a pack");
+        setTone(m_sources,kMuted);
+    }
+    showExports(m_dispatcher.invokeSync("unreal.list_exports",{{"pack_root",pack}},Caller::Ui).data);
+    setBusy(false);
+}
+
+void UnrealIntegrationPage::showExports(const QJsonObject& info) {
+    m_exports=info;
+    const auto latest=info.value("latest").toObject();
+    const auto describe=[](QLabel* label,const QJsonObject& row,const QString& missing){
+        if(row.isEmpty()) {label->setText(missing);setTone(label,kMuted);return;}
+        QStringList zips;
+        for(const auto& z:row.value("zips").toArray())zips<<z.toString();
+        label->setText(QStringLiteral("%1  —  %2 · %3%4").arg(row.value("name").toString(),zips.join(", "),
+            Package::formatBytes(qint64(row.value("zip_bytes").toDouble())),
+            row.value("renders").toInt()>0?QStringLiteral(" · %1 renders").arg(row.value("renders").toInt()):QString()));
+        label->setToolTip(row.value("folder").toString());
+        setTone(label,kGood);
+    };
+    describe(m_latestUe,latest.value("Unreal").toObject(),"no UE export yet");
+    describe(m_latestUefn,latest.value("UEFN").toObject(),"no UEFN Source yet");
+    const auto rows=info.value("exports").toArray();
+    m_exportTable->setRowCount(rows.size());
+    for(int i=0;i<rows.size();++i) {
+        const auto row=rows.at(rows.size()-1-i).toObject();   // newest first
+        QStringList zips,infos;
+        for(const auto& z:row.value("zips").toArray())zips<<z.toString();
+        for(const auto& p:row.value("project_info").toArray())infos<<p.toString();
+        const QStringList cells{row.value("kind").toString(),row.value("name").toString(),zips.isEmpty()?QStringLiteral("—"):zips.join(", "),
+                                QString::number(row.value("renders").toInt()),infos.isEmpty()?QStringLiteral("—"):infos.join(", ")};
+        for(int c=0;c<cells.size();++c) {
+            auto* item=new QTableWidgetItem(cells.at(c));
+            item->setToolTip(c==1?row.value("folder").toString():cells.at(c));
+            if(c==1)item->setData(Qt::UserRole,row.value("folder").toString());
+            if(c==2)item->setForeground(QColor(zips.isEmpty()?kWarn:kGood));
+            m_exportTable->setItem(i,c,item);
+        }
+    }
+}
+
+void UnrealIntegrationPage::showReadiness(const QJsonObject& info,const QString& error) {
+    m_readiness=info;
+    const bool ue=info.value("ue_connected").toBool();
+    const bool pipeline=info.value("pipeline_available").toBool();
+    const auto ready=info.value("readiness").toObject();
+    if(info.isEmpty() && error.isEmpty()) {m_ueState->setText("Not checked yet — click Check Connection");setTone(m_ueState,kMuted);}
+    else if(!ue || !pipeline) {m_ueState->setText(error.isEmpty()?QStringLiteral("Unreal not reachable"):error);setTone(m_ueState,kBad);}
+    else {
+        m_ueState->setText(QStringLiteral("Connected · Asset Pack Pipeline %1 · UE %2").arg(ready.value("plugin_version").toString(),
+                                                                                       ready.value("engine_version").toString().section('-',0,0)));
+        setTone(m_ueState,kGood);
+    }
+    m_ueProject->setText(ue?QDir::toNativeSeparators(ready.value("project").toString()):QStringLiteral("—"));
+    setTone(m_ueProject,ue?nullptr:kMuted);
+    const QJsonValue active=ready.value("active_run");
+    const bool guided=ready.value("guided_running").toBool();
+    if(!ue)m_activeJob->setText("—");
+    else if(guided || (!active.isNull() && !active.isUndefined()))m_activeJob->setText(QStringLiteral("busy: %1").arg(guided?QStringLiteral("guided workflow"):active.toVariant().toString()));
+    else m_activeJob->setText("idle");
+    setTone(m_activeJob,ue && (guided || (!active.isNull() && !active.isUndefined()))?kWarn:nullptr);
+    if(!ue) {m_uefnState->setText("—");setTone(m_uefnState,kMuted);}
+    else {
+        const bool uefn=info.value("uefn_connected").toBool();
+        const bool project=info.value("uefn_project_exists").toBool();
+        m_uefnState->setText(QStringLiteral("%1 · project %2").arg(uefn?QStringLiteral("UEFN MCP answers"):QStringLiteral("UEFN not running (the export starts it)"),
+                                                                 project?QStringLiteral("chosen"):QStringLiteral("not chosen")));
+        setTone(m_uefnState,project?nullptr:kWarn);
+    }
+    if(ue && pipeline)setChip(m_chip,"Connected",ChipState::Ready);
+    else if(!info.isEmpty() || !error.isEmpty())setChip(m_chip,"Unreal offline",ChipState::Error);
+}
+
+bool UnrealIntegrationPage::confirm(const QString& step) {
+    const auto c=Unreal::UnrealConfig::load();
+    QString text;
+    const QString project=QDir::toNativeSeparators(m_readiness.value("readiness").toObject().value("project").toString());
+    if(step=="prepare")
+        text=QStringLiteral("Prepare imports the pack into the open Unreal project%1, builds scenes and renders%2. Output goes to\n%3\\!Unreal\\FinalProject.\n\nThis can take a long time. Continue?")
+            .arg(project.isEmpty()?QString():QStringLiteral(" (%1)").arg(project),c.finalize?QStringLiteral(", then creates and verifies the final UE project ZIP"):QString(),
+                 QDir::toNativeSeparators(packRoot()));
+    else if(step=="render")text=QStringLiteral("Render PNGs from the meshes already prepared in Unreal? Output goes to the pack's !Unreal\\FinalProject.");
+    else if(step=="delivery")text=QStringLiteral("Build and verify the UE ZIP from the meshes and scenes already prepared in Unreal?");
+    else if(step=="uefn")
+        text=QStringLiteral("Export UEFN Source imports the pack into\n%1\n(opening UEFN if needed), saves the demo map and packages the Source ZIP into the pack's !Unreal\\FinalProject.\n\n"
+                            "The project must be dedicated to this pack. A running UEFN export cannot be cancelled from MeshFlow. Continue?").arg(QDir::toNativeSeparators(c.uefnProject));
+    else return true;
+    return QMessageBox::question(this,"Unreal Integration",text)==QMessageBox::Yes;
+}
+
+void UnrealIntegrationPage::runSteps(const QStringList& steps) {
+    if(isBusy() || steps.isEmpty())return;
+    const bool needsPack=steps.contains("plan") || steps.contains("prepare") || steps.contains("render") || steps.contains("delivery") || steps.contains("uefn");
+    if(needsPack && (packRoot().isEmpty() || !QFileInfo(packRoot()).isDir())) {choosePack();return;}
+    saveSettings();
+    if(steps.contains("uefn") && Unreal::UnrealConfig::load().uefnProject.isEmpty()) {
+        QMessageBox::information(this,"Unreal Integration","Choose the dedicated .uefnproject for this pack first (Quick Start → Final delivery).");
+        return;
+    }
+    // One confirmation for the whole run, naming every step that changes Unreal or the pack.
+    for(const auto& step:steps)if(!confirm(step))return;
+    m_queue=steps;
+    runNext();
+}
+
+void UnrealIntegrationPage::runNext() {
+    if(m_queue.isEmpty()) {setBusy(false);return;}
+    const QString step=m_queue.takeFirst();
+    QString tool,title;
+    QJsonObject args{{"pack_root",packRoot()}};
+    if(step=="check") {tool="unreal.readiness";title="Checking Unreal";args={};}
+    else if(step=="plan") {tool="unreal.plan";title="Preflight";args.insert("operation","prepare");}
+    else if(step=="prepare"||step=="render"||step=="delivery") {tool="unreal.run_ue";title=step=="prepare"?"Preparing in Unreal":step=="render"?"Rendering":"Building the UE delivery";args.insert("operation",step);}
+    else if(step=="uefn") {tool="unreal.run_uefn";title="Exporting UEFN Source";}
+    else if(step=="window") {tool="unreal.open_window";title="Opening the plugin window";args={};}
+    else {runNext();return;}
+    m_progress->setRange(0,0);
+    m_current->setText(title+QStringLiteral("…"));
+    setChip(m_chip,title+QStringLiteral("…"),ChipState::Busy);
+    appendLog(LogLevel::Info,title+QStringLiteral("…"));
+    m_call=m_dispatcher.invokeAsync(tool,args,Caller::Ui);
+    setBusy(true);
+    connect(m_call,&ToolCall::logMessage,this,&UnrealIntegrationPage::appendLog);
+    connect(m_call,&ToolCall::progress,this,[this](const ToolProgress& p){
+        if(p.overall>0) {m_progress->setRange(0,1000);m_progress->setValue(int(p.overall*1000));}
+        if(!p.current.isEmpty())m_current->setText(p.current);
+    });
+    connect(m_call,&ToolCall::finished,this,[this,step,title](const ToolResult& result){
+        m_call=nullptr;
+        if(step=="check")showReadiness(result.data,result.ok?QString():result.error);
+        if(result.data.contains("exports"))showExports(result.data.value("exports").toObject());
+        const auto outputs=result.data.value("result").toObject();
+        for(auto it=outputs.begin();it!=outputs.end();++it)
+            if(it.value().isString() && (it.key().endsWith("path") || it.key().endsWith("directory")))
+                appendLog(LogLevel::Info,QStringLiteral("%1: %2").arg(it.key(),it.value().toString()));
+        if(result.cancelled) {
+            appendLog(LogLevel::Warning,title+": cancelled.");
+            setChip(m_chip,"Cancelled",ChipState::Warning);
+            m_queue.clear();
+        } else if(!result.ok) {
+            appendLog(LogLevel::Error,result.error);
+            setChip(m_chip,"Failed",ChipState::Error);
+            if(!m_queue.isEmpty())appendLog(LogLevel::Warning,QStringLiteral("Not run: %1").arg(m_queue.join(", ")));
+            m_queue.clear();
+        } else {
+            appendLog(LogLevel::Info,title+": done.");
+            if(m_queue.isEmpty() && step!="check")setChip(m_chip,"Done",ChipState::Ready);
+        }
+        m_progress->setRange(0,1000);
+        m_progress->setValue(result.ok?1000:0);
+        if(m_queue.isEmpty()) {setBusy(false);m_current->setText(result.ok?QStringLiteral("Finished"):QStringLiteral("Stopped"));refresh();}
+        else runNext();
+    });
+}
+
+void UnrealIntegrationPage::setBusy(bool busy) {
+    m_pack->setEnabled(!busy);
+    m_browse->setEnabled(!busy);
+    for(auto* b:std::as_const(m_stepButtons))b->setEnabled(!busy);
+    m_runAll->setEnabled(!busy);
+    m_cancel->setEnabled(busy);
+}
+
+void UnrealIntegrationPage::appendLog(LogLevel level,const QString& message) {
+    const char* color=level==LogLevel::Error?"#f0687a":level==LogLevel::Warning?"#f5b84b":"#aeb6c0";
+    m_log->appendHtml(QStringLiteral("<span style='color:#5c646e'>%1</span>&nbsp;&nbsp;<span style='color:%2'>%3</span>")
+        .arg(QTime::currentTime().toString("HH:mm:ss"),QLatin1String(color),message.toHtmlEscaped()));
+}
+}

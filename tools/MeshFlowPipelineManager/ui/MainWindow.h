@@ -18,6 +18,7 @@ class NavigationPanel;
 class PackageBuilderPage;
 class MediaGalleryPage;
 class MarketplacePage;
+class UnrealIntegrationPage;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -62,6 +63,7 @@ private:
     BlenderProcessingPage* m_blender=nullptr;
     MediaGalleryPage* m_mediaGallery=nullptr;
     MarketplacePage* m_marketplace=nullptr;
+    UnrealIntegrationPage* m_unreal=nullptr;
     QListWidget* m_channelLog=nullptr;
     QHash<QString,QWidget*> m_pages;
     QString m_current;

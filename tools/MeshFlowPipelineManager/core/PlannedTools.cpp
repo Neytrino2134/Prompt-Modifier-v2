@@ -4,9 +4,9 @@ namespace MeshFlow {
 void registerPlannedTools(ToolRegistry& registry) {
     struct Planned {const char* id;const char* module;const char* title;const char* description;};
     static const Planned planned[]={
-        {"unreal.import_assets","unreal","Import Assets","Import FBX / GLB assets into an Unreal project."},
-        {"unreal.setup_materials","unreal","Set Up Materials","Create material instances from baked textures."},
-        {"unreal.configure_nanite","unreal","Configure Nanite","Enable and tune Nanite on imported meshes."},
+        {"generation.queue_concepts","generation","Queue Concepts","Queue approved concepts for image-to-3D providers."},
+        {"generation.collect_results","generation","Collect Results","Collect generated meshes into the project's FBX / GLB folders."},
+        {"generation.provider_status","generation","Provider Status","Report the image-to-3D providers and their queues."},
     };
     for(const auto& tool:planned) {
         ToolDescriptor d;
@@ -17,7 +17,7 @@ void registerPlannedTools(ToolRegistry& registry) {
         d.inputSchema={{"type","object"}};
         d.writesFiles=true;
         d.requiresConfirmation=true;
-        d.unavailableReason=QStringLiteral("Unreal Integration is not connected");
+        d.unavailableReason=QStringLiteral("AI 3D Generation is not connected");
         registry.registerPlanned(d);
     }
 }

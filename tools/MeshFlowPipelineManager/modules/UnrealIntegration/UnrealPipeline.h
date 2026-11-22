@@ -1,0 +1,61 @@
+#pragma once
+#include "core/ToolTypes.h"
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QString>
+#include <QStringList>
+
+namespace MeshFlow { class ToolRegistry; }
+
+// Unreal Integration stage: MeshFlow drives the MESHFLOW Asset Pack Pipeline Unreal plugin
+// (AssetPackPipeline, D:/Documents/Unreal Projects/MCP_Setup_Projects 5.9) through Unreal MCP:
+//   MeshFlow -> HTTP JSON-RPC 127.0.0.1:8000/mcp -> call_tool(asset_pack_pipeline.mcp_tools.AssetPackTools, ...)
+// UE workflow: plan_ue_workflow / start_ue_workflow / workflow_status / cancel_ue_workflow.
+// UEFN Source: plan_uefn_export / start_uefn_export on the UE side; the plugin drives UEFN on port 8001.
+namespace MeshFlow::Unreal {
+
+constexpr const char* kToolset="asset_pack_pipeline.mcp_tools.AssetPackTools";
+
+// Connection and the Quick Start defaults (QSettings "unreal/").
+struct UnrealConfig {
+    int uePort=8000;
+    int uefnPort=8001;
+    QString uefnProject;       // dedicated .uefnproject for the pack's UEFN Source
+    // Quick Start options (plan_ue_workflow keys)
+    QString format=QStringLiteral("FBX");       // FBX | GLB
+    QString variants=QStringLiteral("both");    // both | LOD | Nanite
+    QStringList images{"overview","MID"};       // overview MID LOW LODS selected
+    int lod=0;                                  // index for "selected"
+    QStringList viewModes{"wireframe","collision_pawn"};
+    QStringList diagnosticTargets{"overview"};  // overview MID LOW
+    bool finalize=true;                         // separate verified UE project + ZIP + PNG + ProjectInfoUE
+    bool smartNormals=true;
+    static UnrealConfig load();
+    void save() const;
+    // plan_ue_workflow options for a pack and an operation (prepare | render | delivery).
+    QJsonObject ueOptions(const QString& packRoot,const QString& operation) const;
+    QJsonObject uefnOptions(const QString& packRoot) const;
+};
+
+// Minimal blocking MCP (streamable HTTP) client for tool worker threads.
+class McpClient {
+public:
+    explicit McpClient(int port);
+    bool initialize(QString* error,int timeoutMs=8000);
+    QJsonObject request(const QString& method,const QJsonObject& params,int timeoutMs,QString* error);
+    // call_tool of the Unreal toolset registry; returns the tool's JSON (parsed returnValue).
+    QJsonValue callTool(const QString& toolset,const QString& tool,const QJsonObject& arguments,int timeoutMs,QString* error);
+    QJsonValue pipeline(const QString& tool,const QJsonObject& arguments,int timeoutMs,QString* error) {return callTool(QString::fromLatin1(kToolset),tool,arguments,timeoutMs,error);}
+private:
+    int m_port;
+    int m_sequence=0;
+    QByteArray m_session;
+};
+
+// Local view of <pack>/!Unreal/FinalProject: newest Unreal and UEFN exports with their files.
+QJsonObject inspectExports(const QString& packRoot);
+// True for terminal workflow states.
+bool isFinished(const QString& status);
+
+void registerTools(ToolRegistry& registry);
+}

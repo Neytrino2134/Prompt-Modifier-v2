@@ -4,6 +4,7 @@
 #include "DashboardPage.h"
 #include "MediaGalleryPage.h"
 #include "MarketplacePage.h"
+#include "UnrealIntegrationPage.h"
 #include "MeshFlowTheme.h"
 #include "NavigationPanel.h"
 #include "PackageBuilderPage.h"
@@ -113,6 +114,9 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     m_mediaGallery=new MediaGalleryPage(dispatcher,m_stack);
     connect(m_packageBuilder,&PackageBuilderPage::projectRootChanged,m_mediaGallery,&MediaGalleryPage::followPackageBuilder);
     m_pages.insert("media_gallery",m_mediaGallery);
+    m_unreal=new UnrealIntegrationPage(dispatcher,m_stack);
+    connect(m_packageBuilder,&PackageBuilderPage::projectRootChanged,m_unreal,&UnrealIntegrationPage::followPackageBuilder);
+    m_pages.insert("unreal",m_unreal);
     m_marketplace=new MarketplacePage(dispatcher,m_stack);
     connect(m_packageBuilder,&PackageBuilderPage::projectRootChanged,m_marketplace,&MarketplacePage::followPackageBuilder);
     connect(m_marketplace,&MarketplacePage::settingsRequested,this,[this]{showPage("settings");});
@@ -458,6 +462,11 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     }
     if(m_mediaGallery->isBusy()) {
         const auto answer=QMessageBox::question(this,"MeshFlow","Media Gallery is copying files. Cancel it and close? Files copied so far are kept.");
+        if(answer!=QMessageBox::Yes) {event->ignore();return;}
+    }
+    if(m_unreal->isBusy()) {
+        const auto answer=QMessageBox::question(this,"MeshFlow","An Unreal workflow is running. Close anyway? A UE workflow is cancelled at its next "
+                                                                 "safe boundary; a UEFN export keeps running on its own.");
         if(answer!=QMessageBox::Yes) {event->ignore();return;}
     }
     if(m_marketplace->isBusy()) {

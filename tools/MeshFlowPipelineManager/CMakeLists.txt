@@ -93,6 +93,8 @@ add_library(MeshFlowCore STATIC
     modules/MediaGallery/MediaGallery.cpp
     modules/Marketplace/FabPublisher.h
     modules/Marketplace/FabPublisher.cpp
+    modules/UnrealIntegration/UnrealPipeline.h
+    modules/UnrealIntegration/UnrealPipeline.cpp
 )
 target_include_directories(MeshFlowCore PUBLIC ${MESHFLOW_DIR} ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(MeshFlowCore PUBLIC Qt6::Core Qt6::Network PRIVATE MINIZIP::minizip-ng)
@@ -122,6 +124,8 @@ add_executable(MeshFlowPipelineManager WIN32
     ui/MediaGalleryPage.cpp
     ui/MarketplacePage.h
     ui/MarketplacePage.cpp
+    ui/UnrealIntegrationPage.h
+    ui/UnrealIntegrationPage.cpp
     ui/Widgets.h
     ui/Widgets.cpp
     ui/SingleInstance.h

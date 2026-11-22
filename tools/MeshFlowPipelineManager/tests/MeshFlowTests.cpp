@@ -5,6 +5,8 @@
 #include "modules/BlenderProcessing/BlenderTools.h"
 #include "modules/MediaGallery/MediaGallery.h"
 #include "modules/Marketplace/FabPublisher.h"
+#include "modules/UnrealIntegration/UnrealPipeline.h"
+#include <QSettings>
 #include <QRegularExpression>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -326,7 +328,7 @@ private slots:
         QVERIFY(!dispatcher->invokeSync("package.build_archives",{{"project_root",root}},Caller::Agent).ok);
         QVERIFY(!QFileInfo::exists(root+"/Output/Desert_Stones_FBX.zip"));
         // Planned tools are listed but never executable.
-        const auto planned=dispatcher->invokeSync("unreal.import_assets",{},Caller::Ui);
+        const auto planned=dispatcher->invokeSync("generation.queue_concepts",{},Caller::Ui);
         QVERIFY(!planned.ok);
         QVERIFY(planned.error.contains("not available"));
         policy.revokeAll();
@@ -335,7 +337,7 @@ private slots:
     void registryAndMcp() {
         for(const auto* id:{"package.scan_project","package.build_archives","package.validate_archives"})
             QVERIFY(registry.descriptor(id)->available);
-        for(const auto* id:{"unreal.import_assets","unreal.setup_materials","unreal.configure_nanite"})
+        for(const auto* id:{"generation.queue_concepts","generation.collect_results","generation.provider_status"})
             QVERIFY2(registry.contains(id) && !registry.descriptor(id)->available,id);
         RegistryMcpAdapter mcp(*dispatcher);
         const auto tools=mcp.listTools().value("tools").toArray();
@@ -441,6 +443,115 @@ private slots:
         error.clear();
         unconnected.execute("fab_get_status",{},&cancel,&error);
         QVERIFY(!error.isEmpty());
+    }
+
+    void unrealWorkflow() {
+        using namespace MeshFlow::Unreal;
+        QTemporaryDir temp;
+        const QString pack=temp.path()+"/02_Stylized_Desert_Rocks_Red";
+        writeFile(pack+"/!Unreal/FBX/SM_Rock_01_MID.fbx","fbx");
+        const QString ueExport=pack+"/!Unreal/FinalProject/02_Stylized_Desert_Rocks_Red_Unreal_2026-11-23_10-00-00";
+        // A fake Unreal MCP: session header, one event-stream answer, a job that needs two polls.
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QStringList calls;
+        QString startOptions;
+        QByteArray sessionSeen;
+        int polls=0;
+        connect(&server,&QTcpServer::newConnection,&server,[&]{
+            while(auto* socket=server.nextPendingConnection()) {
+                auto buffer=std::make_shared<QByteArray>();
+                connect(socket,&QTcpSocket::readyRead,socket,[&,socket,buffer]{
+                    buffer->append(socket->readAll());
+                    const int end=buffer->indexOf("\r\n\r\n");
+                    if(end<0)return;
+                    const QString head=QString::fromLatin1(buffer->left(end));
+                    const auto length=QRegularExpression(QStringLiteral("(?i)content-length:\\s*(\\d+)")).match(head);
+                    if(!length.hasMatch() || buffer->size()<end+4+length.captured(1).toInt())return;
+                    const auto session=QRegularExpression(QStringLiteral("(?i)mcp-session-id:\\s*([^\\r\\n]+)")).match(head);
+                    if(session.hasMatch())sessionSeen=session.captured(1).toLatin1();
+                    const auto request=QJsonDocument::fromJson(buffer->mid(end+4)).object();
+                    const QString method=request.value("method").toString();
+                    QJsonObject result;
+                    bool stream=false;
+                    if(method=="initialize")result={{"protocolVersion","2024-11-05"}};
+                    else {
+                        const auto a=request.value("params").toObject().value("arguments").toObject();
+                        const QString tool=a.value("tool_name").toString();
+                        calls<<tool;
+                        QJsonObject value;
+                        if(tool=="readiness") {value={{"plugin_version","0.35.5"},{"project","D:/UE/Project"},{"active_run",QJsonValue::Null}};stream=true;}
+                        else if(tool=="start_ue_workflow") {
+                            startOptions=a.value("arguments").toObject().value("options_json").toString();
+                            value={{"started",true},{"ready",true},{"job_id","0123456789abcdef0123456789abcdef"},{"steps",QJsonArray{QJsonArray{"LOD","import"},QJsonArray{"LOD","package"}}}};
+                        } else if(tool=="workflow_status") {
+                            if(++polls<2)value={{"status","running"},{"stage","LOD import"}};
+                            else {
+                                writeFile(ueExport+"/Pack_Red_Project.zip","zip");
+                                writeFile(ueExport+"/ProjectInfoUE.json","{}");
+                                writeFile(ueExport+"/Pack_Red_Renders/overview.png","png");
+                                value={{"status","passed"},{"stage","done"},{"result",QJsonObject{{"zip_path",ueExport+"/Pack_Red_Project.zip"}}}};
+                            }
+                        }
+                        const QJsonObject outer{{"returnValue",QString::fromUtf8(QJsonDocument(value).toJson(QJsonDocument::Compact))}};
+                        result={{"content",QJsonArray{QJsonObject{{"type","text"},{"text",QString::fromUtf8(QJsonDocument(outer).toJson(QJsonDocument::Compact))}}}}};
+                    }
+                    const QByteArray json=QJsonDocument(QJsonObject{{"jsonrpc","2.0"},{"id",request.value("id")},{"result",result}}).toJson(QJsonDocument::Compact);
+                    const QByteArray body=stream?"event: message\ndata: "+json+"\n\n":json;
+                    socket->write("HTTP/1.1 200 OK\r\nContent-Type: "+QByteArray(stream?"text/event-stream":"application/json")+
+                                  "\r\nMcp-Session-Id: s-42\r\nContent-Length: "+QByteArray::number(body.size())+"\r\nConnection: close\r\n\r\n"+body);
+                    socket->disconnectFromHost();
+                });
+            }
+        });
+        McpClient client(server.serverPort());
+        QString error;
+        QVERIFY2(client.initialize(&error),qPrintable(error));
+        const auto ready=client.pipeline("readiness",{},5000,&error).toObject();
+        QVERIFY2(error.isEmpty(),qPrintable(error));
+        QCOMPARE(ready.value("plugin_version").toString(),QStringLiteral("0.35.5"));
+        QCOMPARE(sessionSeen,QByteArray("s-42"));
+
+        // Quick Start options become plan_ue_workflow keys; diagnostics only with a view mode.
+        UnrealConfig config;
+        config.uePort=server.serverPort();
+        config.images={"overview","MID"};
+        const auto options=config.ueOptions(pack,"prepare");
+        QCOMPARE(options.value("finalize").toBool(),true);
+        QCOMPARE(options.value("images").toArray(),(QJsonArray{"overview","MID"}));
+        QCOMPARE(options.value("diagnostic_targets").toArray(),QJsonArray{"overview"});
+        QVERIFY(!options.contains("lod"));
+        QVERIFY(!config.ueOptions(pack,"delivery").contains("images"));
+        // QSettings needs an organization; the tests use their own application name, never MeshFlow's.
+        QCoreApplication::setOrganizationName("MeshFlow");
+        QCoreApplication::setApplicationName("MeshFlowTests");
+        config.save();
+        // Never reach a real Unreal Editor: the tool must use the fake server's port.
+        if(UnrealConfig::load().uePort!=int(server.serverPort()))QFAIL("Unreal settings were not saved; refusing to call a real Unreal port.");
+
+        ToolRegistry unrealRegistry;
+        MeshFlow::Unreal::registerTools(unrealRegistry);
+        PathPolicy unrealPolicy;
+        ToolDispatcher unrealDispatcher(unrealRegistry,unrealPolicy);
+        QVERIFY(!unrealDispatcher.invokeSync("unreal.run_ue",{{"pack_root",pack}},Caller::Agent).ok);  // needs the user's confirmation
+        QStringList stages;
+        auto* call=unrealDispatcher.invokeAsync("unreal.run_ue",{{"pack_root",pack},{"operation","prepare"}},Caller::Ui);
+        ToolResult result;
+        bool done=false;
+        connect(call,&ToolCall::logMessage,this,[&](LogLevel,const QString& m){if(m.startsWith("Stage: "))stages<<m.mid(7);});
+        connect(call,&ToolCall::finished,this,[&](const ToolResult& r){result=r;done=true;});
+        QTRY_VERIFY_WITH_TIMEOUT(done,30000);
+        QVERIFY2(result.ok,qPrintable(result.error));
+        QCOMPARE(polls,2);
+        QCOMPARE(stages,(QStringList{"LOD import","done"}));
+        QVERIFY(QJsonDocument::fromJson(startOptions.toUtf8()).object().value("source").toString().endsWith("02_Stylized_Desert_Rocks_Red"));
+        const auto exports=result.data.value("exports").toObject();
+        const auto latest=exports.value("latest").toObject().value("Unreal").toObject();
+        QCOMPARE(latest.value("zips").toArray(),QJsonArray{"Pack_Red_Project.zip"});
+        QCOMPARE(latest.value("renders").toInt(),1);
+        QCOMPARE(latest.value("project_info").toArray(),QJsonArray{"ProjectInfoUE.json"});
+        QVERIFY(exports.value("latest").toObject().value("UEFN").toObject().isEmpty());
+        QSettings().remove("unreal");
     }
 
     void mediaGallery() {

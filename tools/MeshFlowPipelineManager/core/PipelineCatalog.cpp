@@ -20,9 +20,10 @@ const QList<ModuleInfo>& modules() {
         {"blender","Blender Processing","Pipeline","stack",ModuleStatus::Ready,
          "AI Retopo Toolkit in Blender: import, Quad remesh, UV, LODs, rename, export and render of a whole pack (Phase 1 + Phase 2).",
          {},"blender"},
-        {"unreal","Unreal Integration","Pipeline","gamepad",ModuleStatus::NotConnected,
-         "Bring finished assets into an Unreal Engine project.",
-         {"Import FBX / GLB assets into the project Content","Create material instances from baked textures","Configure Nanite and collision"},"unreal"},
+        {"unreal","Unreal Integration","Pipeline","gamepad",ModuleStatus::Ready,
+         "MESHFLOW Asset Pack Pipeline in Unreal Editor over MCP: import, LOD / Nanite, scenes, renders, the verified UE project ZIP "
+         "and the UEFN Source of a pack.",
+         {},"unreal"},
         {"package_builder","Package Builder","Pipeline","box",ModuleStatus::Ready,
          "Builds one ZIP per category (Blender, ZBrush, FBX, GLB, Unreal, Previews) from a finished project folder and validates every archive.",
          {},"package_builder"},
