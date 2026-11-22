@@ -402,7 +402,8 @@ void MarketplacePage::showStatus(const QJsonObject& info,const QString& error) {
         m_bridgeState->setText(error.isEmpty()?QStringLiteral("Bridge not running"):error);
         setTone(m_bridgeState,kBad);
     } else if(!connected) {
-        m_bridgeState->setText("Bridge running, side panel not connected: open Agent Control and tick Allow Agent Control");
+        m_bridgeState->setText("Bridge running, side panel not connected: open the side panel → Agent Control and tick Allow Agent Control "
+                               "(or Connect automatically)");
         setTone(m_bridgeState,kWarn);
     } else {
         m_bridgeState->setText(QStringLiteral("Connected · FAB Publisher Assistant %1").arg(status.value("panelVersion").toString()));
@@ -562,7 +563,8 @@ void MarketplacePage::showInstructions() {
         "<b>4. Connect the panel:</b> Bridge port <b>%2</b>; Access token: click <i>Copy Token</i> here and paste it; "
         "tick <b>Allow Agent Control</b>. The badge reads <i>Agent bridge connected</i>.<br><br>"
         "<b>5.</b> Keep the side panel open while MeshFlow works, then click <i>Check Connection</i>.<br><br>"
-        "Allow Agent Control is switched off after every reload of the panel or the extension: tick it again. "
+        "Tick <b>Connect automatically when the panel opens</b> as well: the panel then reconnects by itself after every reload of "
+        "the panel or the extension. Without it, Allow Agent Control is off after a reload and has to be ticked again. "
         "MeshFlow finds a bridge on ports 47821–47830 by itself. Nothing is ever submitted for review: "
         "Submit stays a manual step in Fab.").arg(QDir::toNativeSeparators(config.extensionDir).toHtmlEscaped()).arg(port));
     box.exec();
