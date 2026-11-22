@@ -106,5 +106,7 @@ FolderNameParts splitFolderName(const QString& folderName);
 // Prefix, index and name joined with "_" (empty parts skipped); "Package" when all are empty.
 QString fullPackageName(const BuildSettings& settings);
 QString archiveName(const BuildSettings& settings,const QString& categoryKey);
+// Output name of a category info file: "MeshInfo_FBX.json" -> "Pack_01_Desert_Rocks_MeshInfo_FBX.json".
+QString infoFileName(const BuildSettings& settings,const QString& sourceName);
 QString formatBytes(qint64 bytes);
 }

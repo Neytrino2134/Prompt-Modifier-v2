@@ -409,6 +409,7 @@ private slots:
         pack.packageIndex="01";
         pack.packageName="Desert_Rocks";
         QCOMPARE(fullPackageName(pack),QStringLiteral("Pack_01_Desert_Rocks"));
+        QCOMPARE(infoFileName(pack,"MeshInfo_FBX.json"),QStringLiteral("Pack_01_Desert_Rocks_MeshInfo_FBX.json"));
         QCOMPARE(archiveName(pack,"FBX"),QStringLiteral("Pack_01_Desert_Rocks_FBX.zip"));
         pack.nameTemplate="{name_prefix}-{package_index}-{name}-{format}";
         QCOMPARE(archiveName(pack,"GLB"),QStringLiteral("Pack-01-Desert_Rocks-GLB.zip"));
@@ -538,13 +539,14 @@ private slots:
         QCOMPARE(ArchiveValidator::validate(output+"/Desert_Rocks_ZBrush.zip").fileEntries,2);
         // Info JSON files are copied to the output under their own names, Unreal/UEFN from the newest export.
         const auto readText=[](const QString& path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
-        QCOMPARE(readText(output+"/MeshInfo_BlendFinal.json"),QByteArray("{\"blend\":\"final\"}"));
-        QCOMPARE(readText(output+"/MeshInfo_BlendGenerated.json"),QByteArray("{\"blend\":\"generated\"}"));
-        QCOMPARE(readText(output+"/MeshInfo_FBX.json"),QByteArray("{\"fbx\":1}"));
-        QCOMPARE(readText(output+"/MeshInfo_ZTL.json"),QByteArray("{\"ztl\":1}"));
-        QCOMPARE(readText(output+"/ProjectInfoUE.json"),QByteArray("{\"ue\":\"latest\"}"));
-        QCOMPARE(readText(output+"/ProjectInfoUEFN.json"),QByteArray("{\"uefn\":\"latest\"}"));
-        QVERIFY(!QFileInfo::exists(output+"/MeshInfo_GLB.json"));
+        QCOMPARE(readText(output+"/Desert_Rocks_MeshInfo_BlendFinal.json"),QByteArray("{\"blend\":\"final\"}"));
+        QCOMPARE(readText(output+"/Desert_Rocks_MeshInfo_BlendGenerated.json"),QByteArray("{\"blend\":\"generated\"}"));
+        QCOMPARE(readText(output+"/Desert_Rocks_MeshInfo_FBX.json"),QByteArray("{\"fbx\":1}"));
+        QCOMPARE(readText(output+"/Desert_Rocks_MeshInfo_ZTL.json"),QByteArray("{\"ztl\":1}"));
+        QCOMPARE(readText(output+"/Desert_Rocks_ProjectInfoUE.json"),QByteArray("{\"ue\":\"latest\"}"));
+        QCOMPARE(readText(output+"/Desert_Rocks_ProjectInfoUEFN.json"),QByteArray("{\"uefn\":\"latest\"}"));
+        QVERIFY(!QFileInfo::exists(output+"/Desert_Rocks_MeshInfo_GLB.json"));
+        QCOMPARE(QDir(output).entryList({"MeshInfo_*","ProjectInfo*"},QDir::Files).size(),0);
         QCOMPARE(QDir(output).entryList({"*.meshflow-partial"},QDir::Files).size(),0);
         QString glbWarnings;
         for(const auto& a:built.data.value("archives").toArray())

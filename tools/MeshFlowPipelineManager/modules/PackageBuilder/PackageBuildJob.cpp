@@ -44,15 +44,17 @@ bool moveIntoPlace(const QString& from,const QString& to,QString* error) {
     return true;
 }
 // Copies the category's info files (MeshInfo_*.json, ProjectInfo*.json) from its source folder to
-// the output folder: through a partial file, size-checked, then moved into place.
+// the output folder as <full package name>_<file> (Pack_01_Desert_Rocks_MeshInfo_FBX.json):
+// through a partial file, size-checked, then moved into place.
 void copyInfoFiles(const Category& category,const QString& sourceFolder,const BuildSettings& settings,
                    bool warnMissing,ArchiveOutcome& archive,ToolContext& context) {
-    for(const auto& name:category.infoFiles) {
-        const QFileInfo source(QDir(sourceFolder).filePath(name));
+    for(const auto& sourceName:category.infoFiles) {
+        const QFileInfo source(QDir(sourceFolder).filePath(sourceName));
+        const QString name=infoFileName(settings,sourceName);
         const QString target=QDir(settings.outputDirectory).filePath(name);
         if(!source.isFile()) {
             if(warnMissing) {
-                const QString text=QStringLiteral("%1 not found in %2; it is not copied to the output.").arg(name,QDir::toNativeSeparators(sourceFolder));
+                const QString text=QStringLiteral("%1 not found in %2; it is not copied to the output.").arg(sourceName,QDir::toNativeSeparators(sourceFolder));
                 archive.warnings<<text;
                 context.warning(QStringLiteral("%1: %2").arg(category.key,text));
             }
@@ -77,7 +79,7 @@ void copyInfoFiles(const Category& category,const QString& sourceFolder,const Bu
             continue;
         }
         archive.infoFiles<<target;
-        context.info(QStringLiteral("Copied %1 from %2").arg(name,QDir::toNativeSeparators(sourceFolder)));
+        context.info(QStringLiteral("Copied %1 as %2 from %3").arg(sourceName,name,QDir::toNativeSeparators(sourceFolder)));
     }
 }
 }

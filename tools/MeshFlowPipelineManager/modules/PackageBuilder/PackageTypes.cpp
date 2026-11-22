@@ -157,6 +157,11 @@ QString archiveName(const BuildSettings& settings,const QString& categoryKey) {
     if(!name.endsWith(QLatin1String(".zip"),Qt::CaseInsensitive))name+=QLatin1String(".zip");
     return name;
 }
+QString infoFileName(const BuildSettings& settings,const QString& sourceName) {
+    QString name=fullPackageName(settings)+'_'+sourceName;
+    name.replace(QRegularExpression(QStringLiteral(R"([<>:"/\\|?*\x00-\x1f])")),QStringLiteral("_"));
+    return name;
+}
 QString formatBytes(qint64 bytes) {
     const double b=double(bytes);
     if(b<1024)return QStringLiteral("%1 B").arg(bytes);
