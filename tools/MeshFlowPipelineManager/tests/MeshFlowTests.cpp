@@ -4,6 +4,10 @@
 #include "core/ToolDispatcher.h"
 #include "modules/BlenderProcessing/BlenderTools.h"
 #include "modules/MediaGallery/MediaGallery.h"
+#include "modules/Marketplace/FabPublisher.h"
+#include <QRegularExpression>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include "modules/PackageBuilder/ArchiveValidator.h"
 #include "modules/PackageBuilder/ExclusionRules.h"
 #include "modules/PackageBuilder/PackageBuilderTools.h"
@@ -342,6 +346,101 @@ private slots:
         QVERIFY(!names.join(' ').contains('.'));
         const auto call=mcp.callTool("package_build_archives",{{"project_root","C:/nowhere"}});
         QVERIFY(call.value("isError").toBool());
+    }
+
+    void marketplaceOutput() {
+        using namespace MeshFlow::Market;
+        QTemporaryDir temp;
+        const QString pack=temp.path()+"/01_Desert_Rocks";
+        const QString out=pack+"/Output";
+        for(const auto* zip:{"Blend_Lowpoly","Blend_Highpoly","FBX","GLB","ZBrush","UE_Project","UEFN_Source"})
+            writeFile(out+QStringLiteral("/Pack_01_Desert_Rocks_%1.zip").arg(QLatin1String(zip)),"zip");
+        for(const auto* json:{"MeshInfo_BlendFinal","MeshInfo_BlendGenerated","MeshInfo_FBX","MeshInfo_ZTL","ProjectInfoUE","ProjectInfoUEFN"})
+            writeFile(out+QStringLiteral("/Pack_01_Desert_Rocks_%1.json").arg(QLatin1String(json)),"{}");
+        writeFile(pack+"/MediaGallery/FAB/01_Thumbnail.jpg","jpg");
+        const auto data=inspectOutput(pack);
+        QVERIFY(data.value("output_exists").toBool());
+        QCOMPARE(data.value("archives").toArray().size(),7);
+        QCOMPARE(data.value("missing_reports").toArray(),QJsonArray{"MeshInfo_GLB.json"});
+        QVERIFY(data.value("missing_archives").toArray().isEmpty());
+        QCOMPARE(data.value("media_gallery").toObject().value("images").toInt(),1);
+        for(const auto& f:data.value("formats").toArray()) {
+            const auto o=f.toObject();
+            if(o.value("format").toString()=="Unreal Engine")QCOMPARE(o.value("report").toString(),QStringLiteral("Pack_01_Desert_Rocks_ProjectInfoUE.json"));
+            if(o.value("format").toString()=="UEFN Source")QCOMPARE(o.value("report").toString(),QStringLiteral("Pack_01_Desert_Rocks_ProjectInfoUEFN.json"));
+            if(o.value("format").toString()=="Blender")QCOMPARE(o.value("archives").toArray().size(),2);
+        }
+        QCOMPARE(listingId("/portal/listings/9a0d81b2-594a-477d-9621-bf8199e9436c/edit"),QStringLiteral("9a0d81b2-594a-477d-9621-bf8199e9436c"));
+        QVERIFY(isListingEditor("/portal/listings/9a0d81b2-594a-477d-9621-bf8199e9436c"));
+        QVERIFY(!isListingEditor("/portal/listings"));
+        QVERIFY(!isListingEditor("/listings/9a0d81b2-594a-477d-9621-bf8199e9436c/edit"));
+    }
+
+    void marketplaceBridgeClient() {
+        using namespace MeshFlow::Market;
+        // A fake Agent Bridge: checks the token, answers the status, and runs one operation that needs a poll.
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QStringList requests;
+        QByteArray lastAuth;
+        int polls=0;
+        connect(&server,&QTcpServer::newConnection,&server,[&]{
+            while(auto* socket=server.nextPendingConnection()) {
+                auto buffer=std::make_shared<QByteArray>();
+                connect(socket,&QTcpSocket::readyRead,socket,[&,socket,buffer]{
+                    buffer->append(socket->readAll());
+                    const int end=buffer->indexOf("\r\n\r\n");
+                    if(end<0)return;
+                    const QByteArray head=buffer->left(end);
+                    const auto length=QRegularExpression(QStringLiteral("(?i)content-length:\\s*(\\d+)")).match(QString::fromLatin1(head));
+                    if(length.hasMatch() && buffer->size()<end+4+length.captured(1).toInt())return;
+                    const QByteArray line=head.left(head.indexOf("\r\n"));
+                    const auto auth=QRegularExpression(QStringLiteral("(?i)authorization:\\s*([^\\r\\n]+)")).match(QString::fromLatin1(head));
+                    lastAuth=auth.captured(1).toLatin1();
+                    requests<<QString::fromLatin1(line);
+                    QJsonObject reply;
+                    int code=200;
+                    if(lastAuth!="Bearer test-token") {code=401;reply={{"success",false},{"error","Missing or invalid access token."}};}
+                    else if(line.startsWith("GET /api/status"))
+                        reply={{"success",true},{"status","completed"},{"result",QJsonObject{{"bridge",QJsonObject{{"connected",true}}},
+                               {"panelVersion","0.6.1"},{"busy",QJsonValue::Null},{"page",QJsonObject{{"path","/portal/listings/9a0d81b2-594a-477d-9621-bf8199e9436c/edit"},{"title","Rocks"}}},
+                               {"product",QJsonObject{{"loaded",true},{"title","Rocks"},{"valid",true}}}}}};
+                    else if(line.startsWith("POST /api/automation/execute"))
+                        reply={{"success",false},{"operationId","op_001"},{"status","running"}};
+                    else if(line.startsWith("GET /api/operations/op_001"))
+                        reply=++polls<2?QJsonObject{{"id","op_001"},{"status","running"}}
+                                       :QJsonObject{{"id","op_001"},{"status","completed"},{"result",QJsonObject{{"ok",true},{"results",QJsonObject{{"FBX",QJsonObject{{"updated",12},{"issues",QJsonArray{}}}}}}}}};
+                    else {code=404;reply={{"success",false},{"error","Unknown endpoint."}};}
+                    const QByteArray body=QJsonDocument(reply).toJson(QJsonDocument::Compact);
+                    socket->write("HTTP/1.1 "+QByteArray::number(code)+(code==200?" OK":" Error")+"\r\nContent-Type: application/json\r\nContent-Length: "
+                                  +QByteArray::number(body.size())+"\r\nConnection: close\r\n\r\n"+body);
+                    socket->disconnectFromHost();
+                });
+            }
+        });
+        BridgeConfig config;
+        config.port=server.serverPort();
+        config.token="test-token";
+        BridgeClient client(config);
+        QString error;
+        QStringList notes;
+        QVERIFY2(client.connect(&error,&notes),qPrintable(error));
+        QCOMPARE(client.port(),int(server.serverPort()));
+        QVERIFY(client.panelConnected());
+        QCOMPARE(client.status().value("product").toObject().value("title").toString(),QStringLiteral("Rocks"));
+        std::atomic_bool cancel=false;
+        const auto outcome=client.execute("fab_fill_formats",{},&cancel,&error,20000);
+        QVERIFY2(error.isEmpty(),qPrintable(error));
+        QCOMPARE(outcome.value("status").toString(),QStringLiteral("completed"));
+        QCOMPARE(outcome.value("result").toObject().value("results").toObject().value("FBX").toObject().value("updated").toInt(),12);
+        QCOMPARE(polls,2);
+        QVERIFY(requests.contains("POST /api/automation/execute HTTP/1.1"));
+        QCOMPARE(lastAuth,QByteArray("Bearer test-token"));
+        // execute() refuses to run before connect() found a bridge.
+        BridgeClient unconnected(config);
+        error.clear();
+        unconnected.execute("fab_get_status",{},&cancel,&error);
+        QVERIFY(!error.isEmpty());
     }
 
     void mediaGallery() {

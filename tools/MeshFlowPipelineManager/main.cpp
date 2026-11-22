@@ -4,6 +4,7 @@
 #include "meshflow/MeshFlowIpc.h"
 #include "modules/BlenderProcessing/BlenderTools.h"
 #include "modules/MediaGallery/MediaGallery.h"
+#include "modules/Marketplace/FabPublisher.h"
 #include "modules/PackageBuilder/PackageBuilderTools.h"
 #include "ui/MainWindow.h"
 #include "ui/MeshFlowTheme.h"
@@ -29,6 +30,7 @@ int main(int argc,char** argv) {
     MeshFlow::Package::registerTools(registry);
     MeshFlow::Blender::registerTools(registry);
     MeshFlow::Media::registerTools(registry);
+    MeshFlow::Market::registerTools(registry);
     MeshFlow::registerPlannedTools(registry);
     MeshFlow::PathPolicy policy;
     MeshFlow::ToolDispatcher dispatcher(registry,policy);

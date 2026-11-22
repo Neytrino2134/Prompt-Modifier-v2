@@ -1,0 +1,595 @@
+#include "MarketplacePage.h"
+#include "MeshFlowTheme.h"
+#include "Widgets.h"
+#include "app/UiDesign.h"
+#include "modules/Marketplace/FabPublisher.h"
+#include "modules/PackageBuilder/PackageTypes.h"
+#include <QApplication>
+#include <QCheckBox>
+#include <QClipboard>
+#include <QComboBox>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QFormLayout>
+#include <QGridLayout>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QJsonArray>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QPlainTextEdit>
+#include <QProcess>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QSettings>
+#include <QStandardItemModel>
+#include <QTableWidget>
+#include <QTime>
+#include <QUrl>
+#include <QVBoxLayout>
+
+namespace MeshFlow::Ui {
+namespace {
+QPushButton* actionButton(const QString& text,const QString& icon,QWidget* parent,const char* role=nullptr) {
+    auto* button=new QPushButton(text,parent);
+    button->setIcon(Theme::icon(icon,16,role && QByteArray(role)=="primary"?"#ffffff":"#c4cbd3"));
+    button->setIconSize(QSize(16,16));
+    button->setCursor(Qt::PointingHandCursor);
+    button->setAutoDefault(false);
+    if(role)UI::Design::role(button,role);
+    return button;
+}
+QLabel* valueLabel(QWidget* parent) {
+    auto* label=new QLabel(parent);
+    label->setObjectName("cardText");
+    label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+    label->setMinimumWidth(80);
+    return label;
+}
+void setTone(QLabel* label,const char* color) {label->setStyleSheet(color?QStringLiteral("color:%1;").arg(QLatin1String(color)):QString());}
+constexpr const char* kGood="#4fd18b";
+constexpr const char* kWarn="#f5b84b";
+constexpr const char* kBad="#f0687a";
+constexpr const char* kMuted="#7c848e";
+
+struct StepInfo {QString tool;QString title;};
+StepInfo stepInfo(const QString& step) {
+    if(step=="check")return {"market.bridge_status","Checking the connection"};
+    if(step=="import")return {"market.import_reports","Importing reports"};
+    if(step=="formats")return {"market.fill_formats","Filling Included formats"};
+    if(step=="listing")return {"market.fill_listing","Filling listing fields"};
+    return {"market.validate_listing","Validating the listing"};
+}
+}
+
+MarketplacePage::MarketplacePage(ToolDispatcher& dispatcher,QWidget* parent):QWidget(parent),m_dispatcher(dispatcher) {
+    auto* layout=new QVBoxLayout(this);
+    layout->setContentsMargins(0,0,0,0);
+    layout->setSpacing(0);
+    layout->addWidget(makePageHeader("link","Marketplace Publishing",
+        "Fills the Fab listing through the FAB Publisher Assistant Chrome extension: pack reports → Included formats, listing fields, "
+        "validation. Nothing is ever submitted for review.",&m_chip));
+    setChip(m_chip,"Not checked",ChipState::Idle);
+    auto* body=new QWidget(this);
+    auto* bodyLayout=new QVBoxLayout(body);
+    bodyLayout->setContentsMargins(14,10,14,12);
+    bodyLayout->setSpacing(8);
+    bodyLayout->addWidget(createPackBox());
+    auto* columns=new QHBoxLayout;
+    columns->setSpacing(8);
+    columns->addWidget(createStepsBox(),3);
+    columns->addWidget(createBridgeBox(),2);
+    bodyLayout->addLayout(columns);
+    bodyLayout->addWidget(createFormatsBox());
+    bodyLayout->addWidget(createProgressBox(),1);
+    layout->addWidget(body,1);
+
+    QSettings s;
+    QString pack=s.value("marketplace/pack_root").toString();
+    if(pack.isEmpty())pack=s.value("media_gallery/pack_root").toString();
+    if(pack.isEmpty())pack=s.value("package_builder/project_root").toString();
+    m_pack->setText(QDir::toNativeSeparators(pack));
+    showStatus({},QString());
+    setBusy(false);
+}
+
+QWidget* MarketplacePage::createPackBox() {
+    auto* box=new QGroupBox("1 · Asset Pack",this);
+    auto* grid=new QGridLayout(box);
+    grid->setHorizontalSpacing(10);
+    grid->setVerticalSpacing(6);
+    m_pack=new QLineEdit(box);
+    m_pack->setPlaceholderText("Finished pack, e.g. D:\\Work\\3D Stocks\\3D Asset Packs\\!FinalAssetPacks\\01_Desert_Rocks");
+    m_pack->setToolTip("Follows the project chosen in Package Builder; Browse picks another pack.");
+    m_pack->setClearButtonEnabled(true);
+    connect(m_pack,&QLineEdit::editingFinished,this,[this]{setPack(m_pack->text());});
+    grid->addWidget(m_pack,0,0,1,2);
+    m_browse=actionButton("Browse…","folder",box);
+    connect(m_browse,&QPushButton::clicked,this,&MarketplacePage::choosePack);
+    grid->addWidget(m_browse,0,2);
+    auto* refresh=actionButton("Refresh","reload",box);
+    connect(refresh,&QPushButton::clicked,this,[this]{this->refresh();});
+    grid->addWidget(refresh,0,3);
+    m_output=valueLabel(box);
+    m_reports=valueLabel(box);
+    m_gallery=valueLabel(box);
+    grid->addWidget(new QLabel("Output",box),1,0);
+    grid->addWidget(m_output,1,1,1,3);
+    grid->addWidget(new QLabel("Info JSON",box),2,0);
+    grid->addWidget(m_reports,2,1,1,3);
+    grid->addWidget(new QLabel("Media gallery",box),3,0);
+    grid->addWidget(m_gallery,3,1,1,3);
+    grid->setColumnStretch(1,1);
+    return box;
+}
+
+QWidget* MarketplacePage::createBridgeBox() {
+    auto* box=new QGroupBox("FAB Publisher Assistant",this);
+    auto* form=new QFormLayout(box);
+    form->setHorizontalSpacing(10);
+    form->setVerticalSpacing(6);
+    m_bridgeState=valueLabel(box);
+    m_bridgePort=valueLabel(box);
+    m_page=valueLabel(box);
+    m_product=valueLabel(box);
+    m_titleCheck=valueLabel(box);
+    m_bridgeState->setWordWrap(true);
+    m_product->setWordWrap(true);
+    form->addRow("Status",m_bridgeState);
+    form->addRow("Bridge",m_bridgePort);
+    form->addRow("Fab page",m_page);
+    form->addRow("Panel product",m_product);
+    form->addRow("Title",m_titleCheck);
+    auto* buttons=new QHBoxLayout;
+    auto* howTo=actionButton("How to Connect","document",box);
+    connect(howTo,&QPushButton::clicked,this,&MarketplacePage::showInstructions);
+    buttons->addWidget(howTo);
+    m_startBridge=actionButton("Start Bridge","play",box);
+    m_startBridge->setToolTip("Runs npm run bridge in the extension folder (Settings → Marketplace) in its own console window");
+    connect(m_startBridge,&QPushButton::clicked,this,&MarketplacePage::startBridge);
+    buttons->addWidget(m_startBridge);
+    auto* copyToken=actionButton("Copy Token","save",box);
+    copyToken->setToolTip("Copies the bridge access token for the side panel's Agent Control tab");
+    connect(copyToken,&QPushButton::clicked,this,[this]{
+        const auto token=Market::BridgeConfig::load().resolvedToken();
+        if(token.isEmpty()) {QMessageBox::information(this,"Marketplace","No token yet: start the bridge once, it creates bridge\\.bridge-token.");return;}
+        QApplication::clipboard()->setText(token);
+        appendLog(LogLevel::Info,"Access token copied. Paste it into the side panel: Agent Control → Access token.");
+    });
+    buttons->addWidget(copyToken);
+    auto* settings=actionButton("Settings","gear",box);
+    connect(settings,&QPushButton::clicked,this,&MarketplacePage::settingsRequested);
+    buttons->addWidget(settings);
+    buttons->addStretch(1);
+    form->addRow(buttons);
+    return box;
+}
+
+QWidget* MarketplacePage::createStepsBox() {
+    auto* box=new QGroupBox("Steps",this);
+    auto* grid=new QGridLayout(box);
+    grid->setHorizontalSpacing(10);
+    grid->setVerticalSpacing(8);
+    int row=0;
+    auto* modeRow=new QHBoxLayout;
+    modeRow->addWidget(new QLabel("Mode",box));
+    m_mode=new QComboBox(box);
+    m_mode->addItem("Edit the listing open in Chrome","edit");
+    m_mode->addItem("Create a new listing with ZIP uploads (next stage)","create");
+    if(auto* model=qobject_cast<QStandardItemModel*>(m_mode->model()))model->item(1)->setEnabled(false);
+    m_mode->setToolTip("Create mode (new draft, uploading every ZIP, then the same fill steps) is the next stage.");
+    modeRow->addWidget(m_mode,1);
+    grid->addLayout(modeRow,row++,0,1,4);
+    const auto addStep=[&](const QString& number,QPushButton* action,const QString& text,QWidget* extra=nullptr) {
+        auto* index=new QLabel(number,box);
+        index->setStyleSheet("color:#00d2ff;font-weight:600;");
+        grid->addWidget(index,row,0,Qt::AlignTop);
+        action->setMinimumWidth(200);
+        action->setStyleSheet("QPushButton{text-align:left;padding-left:12px;}");
+        grid->addWidget(action,row,1,Qt::AlignTop);
+        auto* description=makeMutedLabel(text,box);
+        description->setWordWrap(true);
+        grid->addWidget(description,row,2);
+        if(extra)grid->addWidget(extra,row,3,Qt::AlignTop);
+        ++row;
+    };
+    m_stepCheck=actionButton("Check Connection","play",box,"primary");
+    connect(m_stepCheck,&QPushButton::clicked,this,&MarketplacePage::checkConnection);
+    addStep("1",m_stepCheck,"Bridge, side panel and the Fab listing open in Chrome.");
+    m_stepImport=actionButton("Import Reports","play",box,"primary");
+    connect(m_stepImport,&QPushButton::clicked,this,[this]{runSteps({"import"});});
+    m_reportMode=new QComboBox(box);
+    m_reportMode->addItem("Average","average");
+    m_reportMode->addItem("Range","range");
+    m_reportMode->setToolTip("Per-asset metrics: average of the MID/HIGH meshes, or min–max ranges");
+    m_reportMode->setCurrentIndex(qMax(0,m_reportMode->findData(QSettings().value("marketplace/report_mode","average"))));
+    connect(m_reportMode,&QComboBox::activated,this,[this]{QSettings().setValue("marketplace/report_mode",m_reportMode->currentData());});
+    addStep("2",m_stepImport,"Output MeshInfo / ProjectInfo JSON → the panel's Included formats data. Fab is not changed.",m_reportMode);
+    // Listing fields and validation work on Fab's main product view; filling the formats switches Fab
+    // to each format's page and leaves it on the last one, so the formats come last.
+    m_stepListing=actionButton("Fill Listing Fields","play",box,"primary");
+    connect(m_stepListing,&QPushButton::clicked,this,[this]{runSteps({"listing"});});
+    m_replaceTags=new QCheckBox("Replace tags",box);
+    m_replaceTags->setToolTip("Remove the listing's current tags first; off: the panel's tags are added");
+    m_replaceTags->setChecked(QSettings().value("marketplace/replace_tags",false).toBool());
+    connect(m_replaceTags,&QCheckBox::toggled,this,[](bool on){QSettings().setValue("marketplace/replace_tags",on);});
+    addStep("3",m_stepListing,"Title, description, category, prices, tags from the panel product. Overwrites them on Fab. "
+                              "Needs Fab's main product view.",m_replaceTags);
+    m_stepValidate=actionButton("Validate Listing","play",box,"primary");
+    connect(m_stepValidate,&QPushButton::clicked,this,[this]{runSteps({"validate"});});
+    addStep("4",m_stepValidate,"Checks title and description and reads Fab's errors back (main product view).");
+    m_stepFormats=actionButton("Fill Included Formats","play",box,"primary");
+    connect(m_stepFormats,&QPushButton::clicked,this,[this]{runSteps({"formats"});});
+    addStep("5",m_stepFormats,"Technical details of every format attached to the listing. Fab stays on the last format's page.");
+    auto* runRow=new QHBoxLayout;
+    m_runAll=actionButton("Run Steps 1–5","play",box,"primary");
+    connect(m_runAll,&QPushButton::clicked,this,[this]{
+        QStringList steps{"check","import"};
+        if(m_includeListing->isChecked())steps<<"listing";
+        steps<<"validate"<<"formats";
+        runSteps(steps);
+    });
+    runRow->addWidget(m_runAll);
+    m_includeListing=new QCheckBox("Include step 3 (listing fields)",box);
+    m_includeListing->setChecked(QSettings().value("marketplace/include_listing",false).toBool());
+    connect(m_includeListing,&QCheckBox::toggled,this,[this](bool on){
+        QSettings().setValue("marketplace/include_listing",on);
+        m_runAll->setText(on?"Run Steps 1–5":"Run Steps 1–2, 4–5");
+    });
+    m_runAll->setText(m_includeListing->isChecked()?"Run Steps 1–5":"Run Steps 1–2, 4–5");
+    runRow->addWidget(m_includeListing);
+    runRow->addStretch(1);
+    grid->addLayout(runRow,row,1,1,3);
+    grid->setColumnStretch(2,1);
+    return box;
+}
+
+QWidget* MarketplacePage::createFormatsBox() {
+    auto* box=new QGroupBox("Included Formats",this);
+    auto* layout=new QVBoxLayout(box);
+    m_formats=new QTableWidget(int(Market::formatSlots().size()),5,box);
+    m_formats->setHorizontalHeaderLabels({"Format","Info JSON (Output)","ZIP (Output)","Panel data","Fab result"});
+    m_formats->verticalHeader()->hide();
+    m_formats->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_formats->setSelectionMode(QAbstractItemView::NoSelection);
+    m_formats->setFocusPolicy(Qt::NoFocus);
+    m_formats->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    m_formats->horizontalHeader()->setSectionResizeMode(0,QHeaderView::ResizeToContents);
+    m_formats->setFixedHeight(m_formats->horizontalHeader()->sizeHint().height()+int(Market::formatSlots().size())*28+4);
+    for(int r=0;r<m_formats->rowCount();++r) {
+        m_formats->setRowHeight(r,28);
+        for(int c=0;c<5;++c)m_formats->setItem(r,c,new QTableWidgetItem);
+        m_formats->item(r,0)->setText(Market::formatSlots().at(r).fabName);
+    }
+    layout->addWidget(m_formats);
+    return box;
+}
+
+QWidget* MarketplacePage::createProgressBox() {
+    auto* box=new QGroupBox("Progress",this);
+    auto* layout=new QVBoxLayout(box);
+    layout->setSpacing(6);
+    auto* row=new QHBoxLayout;
+    m_progress=new QProgressBar(box);
+    m_progress->setRange(0,1);
+    m_progress->setValue(0);
+    m_progress->setTextVisible(false);
+    row->addWidget(m_progress,1);
+    m_cancel=actionButton("Cancel","stop",box,"danger");
+    connect(m_cancel,&QPushButton::clicked,this,[this]{
+        m_queue.clear();
+        if(m_call) {m_call->cancel();m_cancel->setEnabled(false);appendLog(LogLevel::Warning,"Cancelling… Changes already made on the Fab page stay.");}
+    });
+    row->addWidget(m_cancel);
+    layout->addLayout(row);
+    m_current=new QLabel(box);
+    m_current->setObjectName("cardText");
+    layout->addWidget(m_current);
+    m_log=new QPlainTextEdit(box);
+    m_log->setObjectName("log");
+    m_log->setReadOnly(true);
+    m_log->setMaximumBlockCount(3000);
+    m_log->setMinimumHeight(80);
+    layout->addWidget(m_log,1);
+    return box;
+}
+
+QString MarketplacePage::packRoot() const {
+    const QString text=m_pack->text().trimmed();
+    return text.isEmpty()?QString():QDir::cleanPath(QDir::fromNativeSeparators(text));
+}
+void MarketplacePage::followPackageBuilder(const QString& root) {
+    if(root.trimmed().isEmpty() || isBusy())return;
+    if(QDir::cleanPath(root).compare(packRoot(),Qt::CaseInsensitive)==0)return;
+    setPack(root);
+}
+void MarketplacePage::setPack(const QString& root) {
+    m_pack->setText(QDir::toNativeSeparators(QDir::cleanPath(root.trimmed())));
+    QSettings().setValue("marketplace/pack_root",packRoot());
+    refresh();
+}
+void MarketplacePage::choosePack() {
+    const QString start=packRoot().isEmpty()?QDir::homePath():packRoot();
+    const auto dir=QFileDialog::getExistingDirectory(this,"Choose the finished asset pack",start);
+    if(!dir.isEmpty())setPack(dir);
+}
+void MarketplacePage::showEvent(QShowEvent* event) {
+    QWidget::showEvent(event);
+    if(!isBusy())refresh();
+}
+
+void MarketplacePage::refresh() {
+    if(isBusy())return;
+    m_inventory=m_dispatcher.invokeSync("market.inspect_output",{{"pack_root",packRoot()}},Caller::Ui).data;
+    const bool hasPack=!packRoot().isEmpty() && QFileInfo(packRoot()).isDir();
+    const auto archives=m_inventory.value("archives").toArray();
+    if(!hasPack) {m_output->setText("choose a pack");setTone(m_output,kMuted);}
+    else if(!m_inventory.value("output_exists").toBool()) {m_output->setText(QStringLiteral("%1  —  missing: build the pack in Package Builder").arg(m_inventory.value("output").toString()));setTone(m_output,kBad);}
+    else {
+        m_output->setText(QStringLiteral("%1  —  %2 ZIP%3 · %4").arg(m_inventory.value("output").toString()).arg(archives.size()).arg(archives.size()==1?"":"s")
+                              .arg(Package::formatBytes(qint64(m_inventory.value("archive_bytes").toDouble()))));
+        setTone(m_output,m_inventory.value("missing_archives").toArray().isEmpty()?nullptr:kWarn);
+    }
+    m_output->setToolTip(m_inventory.value("output").toString());
+    const auto missing=m_inventory.value("missing_reports").toArray();
+    const int total=int(Market::formatSlots().size());
+    if(hasPack) {
+        QStringList names;
+        for(const auto& m:missing)names<<m.toString();
+        m_reports->setText(missing.isEmpty()?QStringLiteral("%1 / %1 formats have their MeshInfo / ProjectInfo JSON").arg(total)
+                                            :QStringLiteral("%1 / %2 — missing %3").arg(total-missing.size()).arg(total).arg(names.join(", ")));
+        setTone(m_reports,missing.isEmpty()?kGood:kWarn);
+    } else {m_reports->clear();}
+    const auto gallery=m_inventory.value("media_gallery").toObject();
+    const int images=gallery.value("images").toInt();
+    m_gallery->setText(hasPack?(images>0?QStringLiteral("%1  —  %2 images (uploaded in create mode)").arg(gallery.value("folder").toString()).arg(images)
+                                        :QStringLiteral("MediaGallery\\FAB has no images yet (Media Gallery stage)")):QString());
+    setTone(m_gallery,images>0?nullptr:kMuted);
+    updateFormats();
+    setBusy(false);
+}
+
+void MarketplacePage::updateFormats() {
+    const auto formats=m_inventory.value("formats").toArray();
+    QStringList withData;
+    for(const auto& f:m_status.value("status").toObject().value("product").toObject().value("formatsWithData").toArray())withData<<f.toString();
+    const bool connected=m_status.value("panel_connected").toBool();
+    for(int r=0;r<m_formats->rowCount() && r<formats.size();++r) {
+        const auto f=formats.at(r).toObject();
+        const QString name=f.value("format").toString();
+        const auto set=[&](int column,const QString& text,const char* color,const QString& tip=QString()){
+            auto* item=m_formats->item(r,column);
+            item->setText(text);
+            item->setForeground(QColor(color?color:"#c4cbd3"));
+            item->setToolTip(tip.isEmpty()?text:tip);
+        };
+        const QString report=f.value("report").toString();
+        set(1,report.isEmpty()?QStringLiteral("missing %1").arg(f.value("expected_report").toString()):report,report.isEmpty()?kBad:kGood);
+        QStringList zips;
+        for(const auto& z:f.value("archives").toArray())zips<<z.toString();
+        const int expected=f.value("expected_archives").toInt();
+        set(2,zips.isEmpty()?QStringLiteral("missing"):zips.join(", "),zips.size()>=expected?kGood:(zips.isEmpty()?kBad:kWarn));
+        if(!connected)set(3,"—",kMuted,"Check the connection first");
+        else set(3,withData.contains(name)?QStringLiteral("has data"):QStringLiteral("no data"),withData.contains(name)?kGood:kWarn);
+        const auto fill=m_fillResults.value(name).toObject();
+        if(fill.isEmpty())set(4,"—",kMuted,"Not filled in this session");
+        else {
+            const auto issues=fill.value("issues").toArray();
+            QStringList lines;
+            for(const auto& i:issues)lines<<i.toString();
+            set(4,issues.isEmpty()?QStringLiteral("%1 values updated").arg(fill.value("updated").toInt())
+                                  :QStringLiteral("%1 updated · %2 issue%3").arg(fill.value("updated").toInt()).arg(issues.size()).arg(issues.size()==1?"":"s"),
+                issues.isEmpty()?kGood:kWarn,lines.join('\n'));
+        }
+    }
+}
+
+void MarketplacePage::checkConnection() {runSteps({"check"});}
+
+void MarketplacePage::showStatus(const QJsonObject& info,const QString& error) {
+    m_status=info;
+    const bool reachable=info.value("reachable").toBool();
+    const bool connected=info.value("panel_connected").toBool();
+    const auto status=info.value("status").toObject();
+    if(info.isEmpty() && error.isEmpty()) {
+        m_bridgeState->setText("Not checked yet — click Check Connection");
+        setTone(m_bridgeState,kMuted);
+    } else if(!reachable) {
+        m_bridgeState->setText(error.isEmpty()?QStringLiteral("Bridge not running"):error);
+        setTone(m_bridgeState,kBad);
+    } else if(!connected) {
+        m_bridgeState->setText("Bridge running, side panel not connected: open Agent Control and tick Allow Agent Control");
+        setTone(m_bridgeState,kWarn);
+    } else {
+        m_bridgeState->setText(QStringLiteral("Connected · FAB Publisher Assistant %1").arg(status.value("panelVersion").toString()));
+        setTone(m_bridgeState,kGood);
+    }
+    m_bridgePort->setText(reachable?QStringLiteral("http://127.0.0.1:%1").arg(info.value("port").toInt()):QStringLiteral("—"));
+    const auto page=info.value("page").toObject();
+    const QString id=info.value("listing_id").toString();
+    if(!connected) {m_page->setText("—");setTone(m_page,kMuted);}
+    else if(id.isEmpty()) {
+        m_page->setText(page.value("path").toString().isEmpty()?QStringLiteral("no Fab page checked"):QStringLiteral("not a listing editor: %1").arg(page.value("path").toString()));
+        setTone(m_page,kBad);
+    } else {
+        m_page->setText(QStringLiteral("%1  ·  listing %2").arg(page.value("title").toString(),id.left(8)));
+        m_page->setToolTip(QStringLiteral("https://www.fab.com%1").arg(page.value("path").toString()));
+        setTone(m_page,nullptr);
+    }
+    const auto product=status.value("product").toObject();
+    if(!connected) {m_product->setText("—");setTone(m_product,kMuted);}
+    else if(!product.value("loaded").toBool()) {m_product->setText("No product loaded in the panel");setTone(m_product,kWarn);}
+    else {
+        QStringList formats;
+        for(const auto& f:product.value("formatsWithData").toArray())formats<<f.toString();
+        m_product->setText(QStringLiteral("%1%2\nFormats with info: %3").arg(product.value("title").toString(),
+            product.value("valid").toBool()?QString():QStringLiteral("  (invalid)"),formats.isEmpty()?QStringLiteral("none"):formats.join(", ")));
+        setTone(m_product,product.value("valid").toBool()?nullptr:kWarn);
+    }
+    if(!connected || id.isEmpty()) {m_titleCheck->setText("—");setTone(m_titleCheck,kMuted);}
+    else if(info.value("title_match").toBool()) {m_titleCheck->setText("Page and panel product have the same title");setTone(m_titleCheck,kGood);}
+    else {m_titleCheck->setText("Page title differs from the panel product: step 4 would overwrite it");setTone(m_titleCheck,kWarn);}
+    if(connected && !id.isEmpty())setChip(m_chip,"Connected",ChipState::Ready);
+    else if(connected)setChip(m_chip,"No listing open",ChipState::Warning);
+    else if(reachable)setChip(m_chip,"Panel not connected",ChipState::Warning);
+    else if(!info.isEmpty() || !error.isEmpty())setChip(m_chip,"Bridge offline",ChipState::Error);
+    updateFormats();
+}
+
+bool MarketplacePage::confirmPageChange(const QStringList& steps) {
+    QStringList changes;
+    if(steps.contains("formats"))changes<<"• Included formats: technical details of the attached formats";
+    if(steps.contains("listing"))changes<<QStringLiteral("• Listing fields: title and description are overwritten, settings applied%1")
+                                          .arg(m_replaceTags->isChecked()?QStringLiteral(", current tags removed"):QString());
+    if(changes.isEmpty())return true;
+    const auto page=m_status.value("page").toObject();
+    const QString title=page.value("title").toString();
+    const QString text=QStringLiteral("This changes the Fab listing open in Chrome%1:\n\n%2\n\nNothing is submitted for review; the changes stay in the draft. Continue?")
+        .arg(title.isEmpty()?QString():QStringLiteral(" \"%1\"").arg(title),changes.join('\n'));
+    return QMessageBox::question(this,"Marketplace Publishing",text)==QMessageBox::Yes;
+}
+
+void MarketplacePage::runSteps(const QStringList& steps) {
+    if(isBusy() || steps.isEmpty())return;
+    if(steps.contains("import") && (packRoot().isEmpty() || !QFileInfo(packRoot()).isDir())) {choosePack();return;}
+    // A step that changes Fab always re-reads the page first, so the confirmation names the listing open now.
+    QStringList queue=steps;
+    if((steps.contains("formats") || steps.contains("listing")) && !steps.contains("check"))queue.prepend("check");
+    m_queue=queue;
+    if(steps.contains("formats"))m_fillResults={};
+    setProperty("confirmed",false);
+    runNext();
+}
+
+void MarketplacePage::runNext() {
+    if(m_queue.isEmpty()) {setBusy(false);return;}
+    const QString step=m_queue.takeFirst();
+    // The confirmation comes once, right before the first step that changes the Fab page.
+    if((step=="formats" || step=="listing")) {
+        QStringList pending{step};
+        pending<<m_queue;
+        if(!property("confirmed").toBool()) {
+            if(!m_status.value("listing_editor").toBool()) {
+                appendLog(LogLevel::Error,"No Fab listing editor is open in Chrome; the remaining steps were not run.");
+                m_queue.clear();setBusy(false);return;
+            }
+            if(!confirmPageChange(pending)) {appendLog(LogLevel::Warning,"Stopped: the Fab listing was not changed.");m_queue.clear();setBusy(false);return;}
+            setProperty("confirmed",true);
+        }
+    }
+    const auto info=stepInfo(step);
+    QJsonObject args;
+    if(step=="import")args={{"pack_root",packRoot()},{"mode",m_reportMode->currentData().toString()}};
+    if(step=="listing")args={{"replace_tags",m_replaceTags->isChecked()}};
+    m_current->setText(info.title+QStringLiteral("…"));
+    setChip(m_chip,info.title+QStringLiteral("…"),ChipState::Busy);
+    appendLog(LogLevel::Info,info.title+QStringLiteral("…"));
+    m_call=m_dispatcher.invokeAsync(info.tool,args,Caller::Ui);
+    setBusy(true);
+    connect(m_call,&ToolCall::logMessage,this,&MarketplacePage::appendLog);
+    connect(m_call,&ToolCall::finished,this,[this,step,info](const ToolResult& result){
+        m_call=nullptr;
+        if(step=="check")showStatus(result.data,result.ok?QString():result.error);
+        if(step=="import" && result.ok) {
+            auto status=m_status.value("status").toObject();
+            status.insert("product",result.data.value("product").toObject());
+            m_status.insert("status",status);
+        }
+        if(step=="formats") {
+            const auto formats=result.data.value("formats").toObject();
+            for(auto it=formats.begin();it!=formats.end();++it)m_fillResults.insert(it.key(),it.value());
+        }
+        updateFormats();
+        if(result.cancelled) {
+            appendLog(LogLevel::Warning,info.title+": cancelled. Changes already made on the Fab page stay.");
+            setChip(m_chip,"Cancelled",ChipState::Warning);
+            m_queue.clear();
+        } else if(!result.ok) {
+            appendLog(LogLevel::Error,result.error);
+            setChip(m_chip,"Failed",ChipState::Error);
+            if(!m_queue.isEmpty())appendLog(LogLevel::Warning,QStringLiteral("Not run: %1").arg(m_queue.join(", ")));
+            m_queue.clear();
+        } else {
+            appendLog(LogLevel::Info,info.title+": done.");
+            if(step=="check" && !m_status.value("panel_connected").toBool() && !m_queue.isEmpty()) {
+                appendLog(LogLevel::Error,"The side panel is not connected; the remaining steps were not run.");
+                m_queue.clear();
+            }
+            if(m_queue.isEmpty() && step!="check")setChip(m_chip,"Done",ChipState::Ready);
+        }
+        if(m_queue.isEmpty()) {setProperty("confirmed",false);setBusy(false);m_current->setText(result.ok?QStringLiteral("Finished"):QStringLiteral("Stopped"));}
+        else runNext();
+    });
+}
+
+void MarketplacePage::startBridge() {
+    const auto config=Market::BridgeConfig::load();
+    if(!QFileInfo(QDir(config.extensionDir).filePath("bridge/server.ts")).isFile()) {
+        QMessageBox::warning(this,"Marketplace",QStringLiteral("bridge\\server.ts not found in %1. Set the extension folder in Settings → Marketplace.")
+                                                    .arg(QDir::toNativeSeparators(config.extensionDir)));
+        return;
+    }
+    if(m_status.value("reachable").toBool()) {
+        QMessageBox::information(this,"Marketplace",QStringLiteral("A bridge already answers on port %1.").arg(m_status.value("port").toInt()));
+        return;
+    }
+    QProcess process;
+    process.setProgram("cmd.exe");
+    process.setNativeArguments(QStringLiteral("/c start \"FAB Publisher Bridge\" cmd /k npm run bridge"));
+    process.setWorkingDirectory(QDir::toNativeSeparators(config.extensionDir));
+    auto env=QProcessEnvironment::systemEnvironment();
+    env.insert("FPA_BRIDGE_PORT",QString::number(config.port));
+    process.setProcessEnvironment(env);
+    if(!process.startDetached()) {appendLog(LogLevel::Error,"Could not start cmd.exe for the bridge.");return;}
+    appendLog(LogLevel::Info,QStringLiteral("Bridge starting on port %1 in its own window (npm run bridge). Then connect the side panel to that port.").arg(config.port));
+}
+
+void MarketplacePage::showInstructions() {
+    const auto config=Market::BridgeConfig::load();
+    const int port=m_status.value("reachable").toBool()?m_status.value("port").toInt():config.port;
+    QMessageBox box(this);
+    box.setWindowTitle("Connect FAB Publisher Assistant");
+    box.setTextFormat(Qt::RichText);
+    box.setText(QStringLiteral(
+        "<b>1. Start the Agent Bridge.</b> Click <i>Start Bridge</i> (runs <code>npm run bridge</code> in %1 on port %2) "
+        "or start it yourself. Keep its window open.<br><br>"
+        "<b>2. Open the listing in Chrome.</b> fab.com → Publish → your listing → Edit. Sign in to Fab first.<br><br>"
+        "<b>3. Open the FAB Publisher Assistant side panel</b> (toolbar icon) and go to <b>Agent Control</b>.<br><br>"
+        "<b>4. Connect the panel:</b> Bridge port <b>%2</b>; Access token: click <i>Copy Token</i> here and paste it; "
+        "tick <b>Allow Agent Control</b>. The badge reads <i>Agent bridge connected</i>.<br><br>"
+        "<b>5.</b> Keep the side panel open while MeshFlow works, then click <i>Check Connection</i>.<br><br>"
+        "Allow Agent Control is switched off after every reload of the panel or the extension: tick it again. "
+        "MeshFlow finds a bridge on ports 47821–47830 by itself. Nothing is ever submitted for review: "
+        "Submit stays a manual step in Fab.").arg(QDir::toNativeSeparators(config.extensionDir).toHtmlEscaped()).arg(port));
+    box.exec();
+}
+
+void MarketplacePage::setBusy(bool busy) {
+    const bool hasOutput=m_inventory.value("output_exists").toBool();
+    m_pack->setEnabled(!busy);
+    m_browse->setEnabled(!busy);
+    m_stepCheck->setEnabled(!busy);
+    m_stepImport->setEnabled(!busy && hasOutput);
+    m_stepImport->setToolTip(hasOutput?QString():QStringLiteral("The pack has no Output folder."));
+    m_stepFormats->setEnabled(!busy);
+    m_stepListing->setEnabled(!busy);
+    m_stepValidate->setEnabled(!busy);
+    m_runAll->setEnabled(!busy && hasOutput);
+    m_mode->setEnabled(!busy);
+    m_reportMode->setEnabled(!busy);
+    m_cancel->setEnabled(busy);
+    m_startBridge->setEnabled(!busy);
+    m_progress->setRange(0,busy?0:1);   // indeterminate while a step runs
+    m_progress->setValue(0);
+}
+
+void MarketplacePage::appendLog(LogLevel level,const QString& message) {
+    const char* color=level==LogLevel::Error?"#f0687a":level==LogLevel::Warning?"#f5b84b":"#aeb6c0";
+    m_log->appendHtml(QStringLiteral("<span style='color:#5c646e'>%1</span>&nbsp;&nbsp;<span style='color:%2'>%3</span>")
+        .arg(QTime::currentTime().toString("HH:mm:ss"),QLatin1String(color),message.toHtmlEscaped()));
+}
+}

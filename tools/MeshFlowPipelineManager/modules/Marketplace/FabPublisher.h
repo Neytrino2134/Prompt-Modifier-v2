@@ -1,0 +1,67 @@
+#pragma once
+#include "core/ToolTypes.h"
+#include <QJsonObject>
+#include <QList>
+#include <QString>
+#include <QStringList>
+
+namespace MeshFlow { class ToolRegistry; }
+
+// Marketplace Publishing stage: MeshFlow drives the FAB Publisher Assistant Chrome extension
+// (D:/Projects/Fab-Publisher-Assistant-Chrome) through its local Agent Bridge:
+//   MeshFlow -> HTTP 127.0.0.1:<port> (Bearer token) -> bridge -> WebSocket -> side panel -> Fab tab.
+// The extension has no submit or publish command; neither has MeshFlow.
+namespace MeshFlow::Market {
+
+struct BridgeConfig {
+    QString extensionDir;   // the extension project (holds bridge/server.ts and bridge/.bridge-token)
+    int port=47821;         // the bridge's default port (FPA_BRIDGE_PORT)
+    QString token;          // empty: read from <extensionDir>/bridge/.bridge-token
+    static BridgeConfig defaults();
+    static BridgeConfig load();
+    void save() const;
+    QString tokenFile() const;
+    QString resolvedToken() const;
+};
+
+// One Fab "Included format" and what the pack delivers for it.
+struct FormatSlot {
+    QString fabName;        // "Unreal Engine" (the format name in Fab and in the extension)
+    QString report;         // info JSON suffix: "ProjectInfoUE.json"
+    QStringList zipSuffixes;// archive name endings: "_UE_Project.zip"
+};
+const QList<FormatSlot>& formatSlots();
+QString outputFolder(const QString& packRoot);   // <pack>/Output
+
+// Local view of <pack>/Output: archives, info JSON per format, media gallery images.
+QJsonObject inspectOutput(const QString& packRoot);
+
+// Blocking HTTP client of the bridge; used from tool worker threads.
+class BridgeClient {
+public:
+    explicit BridgeClient(BridgeConfig config);
+    // Finds the bridge the side panel is connected to: the configured port, the last used one,
+    // then 47821-47830. Returns false when no bridge answers.
+    bool connect(QString* error,QStringList* notes=nullptr);
+    int port() const {return m_port;}
+    bool panelConnected() const {return m_panelConnected;}
+    QJsonObject status() const {return m_status;}   // fab_get_status result
+    // Runs a bridge tool and waits for its operation (polling, honouring cancel).
+    // Returns the bridge outcome {success,operationId,status,result,error}.
+    QJsonObject execute(const QString& tool,const QJsonObject& arguments,const std::atomic_bool* cancel,QString* error,int timeoutMs=600000);
+private:
+    QJsonObject request(const QByteArray& method,const QString& path,const QJsonObject& body,int timeoutMs,QString* error,int port=-1) const;
+    QJsonObject probe(int port,int timeoutMs,QString* error) const;
+    BridgeConfig m_config;
+    QString m_token;
+    int m_port=-1;
+    bool m_panelConnected=false;
+    QJsonObject m_status;
+};
+
+// True for the Fab listing editor path "/portal/listings/<id>/edit" (and its sub-pages).
+bool isListingEditor(const QString& path);
+QString listingId(const QString& path);
+
+void registerTools(ToolRegistry& registry);
+}

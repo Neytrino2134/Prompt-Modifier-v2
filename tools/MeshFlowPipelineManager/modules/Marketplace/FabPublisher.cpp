@@ -1,0 +1,457 @@
+#include "FabPublisher.h"
+#include "core/ToolRegistry.h"
+#include "modules/PackageBuilder/PackageTypes.h"
+#include <QDir>
+#include <QElapsedTimer>
+#include <QEventLoop>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QNetworkAccessManager>
+#include <QNetworkProxy>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QRegularExpression>
+#include <QSettings>
+#include <QThread>
+#include <QTimer>
+#include <QUrl>
+
+namespace MeshFlow::Market {
+namespace {
+QString clean(const QString& path) {return path.trimmed().isEmpty()?QString():QDir::cleanPath(QFileInfo(path.trimmed()).absoluteFilePath());}
+constexpr int kScanFirst=47821,kScanLast=47830;
+}
+
+BridgeConfig BridgeConfig::defaults() {
+    BridgeConfig c;
+    c.extensionDir=QStringLiteral("D:/Projects/Fab-Publisher-Assistant-Chrome");
+    c.port=47821;
+    return c;
+}
+BridgeConfig BridgeConfig::load() {
+    const auto d=defaults();
+    QSettings s;
+    s.beginGroup(QStringLiteral("marketplace"));
+    BridgeConfig c;
+    const QString dir=s.value(QStringLiteral("extension_dir")).toString().trimmed();
+    c.extensionDir=dir.isEmpty()?d.extensionDir:QDir::fromNativeSeparators(dir);
+    c.port=s.value(QStringLiteral("bridge_port"),d.port).toInt();
+    if(c.port<1 || c.port>65535)c.port=d.port;
+    c.token=s.value(QStringLiteral("bridge_token")).toString().trimmed();
+    return c;
+}
+void BridgeConfig::save() const {
+    const auto d=defaults();
+    QSettings s;
+    s.beginGroup(QStringLiteral("marketplace"));
+    s.setValue(QStringLiteral("extension_dir"),QDir::cleanPath(extensionDir)==QDir::cleanPath(d.extensionDir)?QString():extensionDir);
+    s.setValue(QStringLiteral("bridge_port"),port);
+    s.setValue(QStringLiteral("bridge_token"),token.trimmed());
+}
+QString BridgeConfig::tokenFile() const {return QDir(extensionDir).filePath(QStringLiteral("bridge/.bridge-token"));}
+QString BridgeConfig::resolvedToken() const {
+    if(!token.trimmed().isEmpty())return token.trimmed();
+    QFile file(tokenFile());
+    if(!file.open(QIODevice::ReadOnly))return {};
+    return QString::fromUtf8(file.read(4096)).trimmed();
+}
+
+const QList<FormatSlot>& formatSlots() {
+    static const QList<FormatSlot> list={
+        {"Unreal Engine","ProjectInfoUE.json",{"_UE_Project.zip"}},
+        {"UEFN Source","ProjectInfoUEFN.json",{"_UEFN_Source.zip"}},
+        {"Blender","MeshInfo_BlendFinal.json",{"_Blend_Lowpoly.zip","_Blend_Highpoly.zip"}},
+        {"FBX","MeshInfo_FBX.json",{"_FBX.zip"}},
+        {"GLB","MeshInfo_GLB.json",{"_GLB.zip"}},
+        {"ZBrush","MeshInfo_ZTL.json",{"_ZBrush.zip"}},
+    };
+    return list;
+}
+QString outputFolder(const QString& packRoot) {return packRoot.trimmed().isEmpty()?QString():QDir::cleanPath(clean(packRoot)+QStringLiteral("/Output"));}
+
+QJsonObject inspectOutput(const QString& packRoot) {
+    QJsonObject data;
+    const QString pack=clean(packRoot);
+    const QString output=outputFolder(pack);
+    data.insert("pack_root",QDir::toNativeSeparators(pack));
+    data.insert("output",QDir::toNativeSeparators(output));
+    const bool exists=!output.isEmpty() && QFileInfo(output).isDir();
+    data.insert("output_exists",exists);
+    QStringList zips,jsons;
+    QJsonArray archives;
+    qint64 zipBytes=0;
+    if(exists) {
+        for(const auto& info:QDir(output).entryInfoList({"*.zip"},QDir::Files,QDir::Name)) {
+            zips<<info.fileName();
+            zipBytes+=info.size();
+            archives.append(QJsonObject{{"name",info.fileName()},{"bytes",double(info.size())}});
+        }
+        jsons=QDir(output).entryList({"*.json"},QDir::Files,QDir::Name);
+    }
+    data.insert("archives",archives);
+    data.insert("archive_bytes",double(zipBytes));
+    const auto endsWith=[](const QStringList& names,const QString& suffix){
+        for(const auto& n:names)if(n.compare(suffix,Qt::CaseInsensitive)==0 || n.endsWith('_'+suffix,Qt::CaseInsensitive) || n.endsWith(suffix,Qt::CaseInsensitive))return n;
+        return QString();
+    };
+    QJsonArray formats;
+    QStringList missingReports,missingZips;
+    for(const auto& slot:formatSlots()) {
+        const QString report=endsWith(jsons,slot.report);
+        QJsonArray found;
+        for(const auto& suffix:slot.zipSuffixes)if(const auto zip=endsWith(zips,suffix);!zip.isEmpty())found.append(zip);
+        if(report.isEmpty())missingReports<<slot.report;
+        if(found.size()<slot.zipSuffixes.size())missingZips<<slot.fabName;
+        formats.append(QJsonObject{{"format",slot.fabName},{"report",report},{"expected_report",slot.report},{"archives",found},
+                                   {"expected_archives",double(slot.zipSuffixes.size())}});
+    }
+    // The high-poly Blender report is copied by Package Builder but not used for a Fab format.
+    data.insert("blend_generated_report",endsWith(jsons,QStringLiteral("MeshInfo_BlendGenerated.json")));
+    data.insert("formats",formats);
+    data.insert("missing_reports",QJsonArray::fromStringList(missingReports));
+    data.insert("missing_archives",QJsonArray::fromStringList(missingZips));
+    int images=0;
+    const QString gallery=pack.isEmpty()?QString():QDir::cleanPath(pack+QStringLiteral("/MediaGallery/FAB"));
+    if(!gallery.isEmpty() && QFileInfo(gallery).isDir())
+        images=QDir(gallery).entryList({"*.jpg","*.jpeg","*.png"},QDir::Files).size();
+    data.insert("media_gallery",QJsonObject{{"folder",QDir::toNativeSeparators(gallery)},{"images",images}});
+    return data;
+}
+
+bool isListingEditor(const QString& path) {return !listingId(path).isEmpty();}
+QString listingId(const QString& path) {
+    static const QRegularExpression editor(QStringLiteral(R"(^/portal/listings/([0-9a-fA-F-]{8,})(/|$))"));
+    const auto match=editor.match(path);
+    return match.hasMatch()?match.captured(1):QString();
+}
+
+BridgeClient::BridgeClient(BridgeConfig config):m_config(std::move(config)),m_token(m_config.resolvedToken()) {}
+
+QJsonObject BridgeClient::request(const QByteArray& method,const QString& path,const QJsonObject& body,int timeoutMs,QString* error,int port) const {
+    if(port<0)port=m_port;
+    QNetworkAccessManager manager;
+    manager.setProxy(QNetworkProxy::NoProxy);
+    QNetworkRequest req(QUrl(QStringLiteral("http://127.0.0.1:%1%2").arg(port).arg(path)));
+    req.setRawHeader("Authorization","Bearer "+m_token.toUtf8());
+    req.setHeader(QNetworkRequest::ContentTypeHeader,QStringLiteral("application/json"));
+    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
+    QNetworkReply* reply=method=="GET"?manager.get(req):manager.sendCustomRequest(req,method,QJsonDocument(body).toJson(QJsonDocument::Compact));
+    QEventLoop loop;
+    QTimer timer;
+    timer.setSingleShot(true);
+    QObject::connect(&timer,&QTimer::timeout,&loop,&QEventLoop::quit);
+    QObject::connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);
+    timer.start(timeoutMs);
+    loop.exec();
+    if(!reply->isFinished()) {
+        reply->abort();
+        reply->deleteLater();
+        *error=QStringLiteral("The bridge on port %1 did not answer in %2 s.").arg(port).arg(timeoutMs/1000.0,0,'f',1);
+        return {};
+    }
+    const int code=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    const QByteArray bytes=reply->readAll();
+    const auto netError=reply->error();
+    const QString netText=reply->errorString();
+    reply->deleteLater();
+    QJsonParseError parse;
+    const auto doc=QJsonDocument::fromJson(bytes,&parse);
+    const QJsonObject json=doc.object();
+    if(code==0) {*error=QStringLiteral("No bridge on port %1 (%2).").arg(port).arg(netText);return {};}
+    if(code==401) {*error=QStringLiteral("The bridge on port %1 refused the access token. Check the token in Settings → Marketplace.").arg(port);return json;}
+    if(code>=400 || (netError!=QNetworkReply::NoError && json.isEmpty())) {
+        *error=json.value("error").toString(QStringLiteral("HTTP %1 from the bridge: %2").arg(code).arg(netText));
+        return json;
+    }
+    if(parse.error!=QJsonParseError::NoError) {*error=QStringLiteral("The bridge answered with invalid JSON.");return {};}
+    return json;
+}
+
+QJsonObject BridgeClient::probe(int port,int timeoutMs,QString* error) const {
+    const auto json=request("GET",QStringLiteral("/api/status"),{},timeoutMs,error,port);
+    if(!error->isEmpty())return {};
+    return json.value("result").toObject();
+}
+
+bool BridgeClient::connect(QString* error,QStringList* notes) {
+    m_port=-1;m_panelConnected=false;m_status={};
+    if(m_token.isEmpty()) {
+        *error=QStringLiteral("No access token: %1 does not exist and Settings → Marketplace has no token. Start the bridge once (npm run bridge) to create it.")
+                   .arg(QDir::toNativeSeparators(m_config.tokenFile()));
+        return false;
+    }
+    QList<int> ports{m_config.port};
+    const int last=QSettings().value(QStringLiteral("marketplace/last_port")).toInt();
+    if(last>0 && !ports.contains(last))ports<<last;
+    for(int p=kScanFirst;p<=kScanLast;++p)if(!ports.contains(p))ports<<p;
+    int firstReachable=-1;
+    QJsonObject firstStatus;
+    QString firstError;
+    for(int i=0;i<ports.size();++i) {
+        QString e;
+        // The configured and last ports may be slow to answer (the panel is asked); the scan is quick.
+        const auto status=probe(ports.at(i),i<2?15000:1500,&e);
+        if(!e.isEmpty()) {if(i==0)firstError=e;else if(e.contains("access token") && firstError.isEmpty())firstError=e;continue;}
+        if(firstReachable<0) {firstReachable=ports.at(i);firstStatus=status;}
+        if(status.value("bridge").toObject().value("connected").toBool()) {
+            m_port=ports.at(i);m_status=status;m_panelConnected=true;
+            if(notes && m_port!=m_config.port)notes->append(QStringLiteral("The side panel is connected to the bridge on port %1 (configured: %2).").arg(m_port).arg(m_config.port));
+            QSettings().setValue(QStringLiteral("marketplace/last_port"),m_port);
+            return true;
+        }
+    }
+    if(firstReachable>0) {
+        m_port=firstReachable;m_status=firstStatus;
+        if(notes)notes->append(QStringLiteral("A bridge answers on port %1, but no side panel is connected to it.").arg(firstReachable));
+        return true;
+    }
+    *error=firstError.contains("access token")?firstError
+        :QStringLiteral("No FAB Publisher bridge answers on ports %1 and %2-%3. Start it with Start Bridge or npm run bridge.").arg(m_config.port).arg(kScanFirst).arg(kScanLast);
+    return false;
+}
+
+QJsonObject BridgeClient::execute(const QString& tool,const QJsonObject& arguments,const std::atomic_bool* cancel,QString* error,int timeoutMs) {
+    if(m_port<0) {*error=QStringLiteral("Not connected to the bridge.");return {};}
+    const QJsonObject body{{"tool",tool},{"arguments",arguments},{"wait",true},{"waitMs",20000}};
+    auto outcome=request("POST",QStringLiteral("/api/automation/execute"),body,30000,error);
+    if(!error->isEmpty())return outcome;
+    const QString id=outcome.value("operationId").toString();
+    QElapsedTimer elapsed;
+    elapsed.start();
+    bool cancelSent=false;
+    while(outcome.value("status").toString()==QLatin1String("running")) {
+        if(cancel && cancel->load() && !cancelSent) {
+            QString ignored;
+            request("POST",QStringLiteral("/api/automation/cancel"),{{"operationId",id}},15000,&ignored);
+            cancelSent=true;
+        }
+        if(elapsed.elapsed()>timeoutMs) {*error=QStringLiteral("%1 is still running after %2 min; check the Fab tab.").arg(tool).arg(timeoutMs/60000);return outcome;}
+        QThread::msleep(700);
+        const auto op=request("GET",QStringLiteral("/api/operations/%1").arg(id),{},15000,error);
+        if(!error->isEmpty())return outcome;
+        outcome=QJsonObject{{"success",op.value("status").toString()==QLatin1String("completed")},{"operationId",id},{"status",op.value("status")}};
+        if(op.contains("result"))outcome.insert("result",op.value("result"));
+        if(op.contains("error"))outcome.insert("error",op.value("error"));
+    }
+    return outcome;
+}
+
+namespace {
+QJsonObject stringProperty(const QString& description) {return {{"type","string"},{"description",description}};}
+QJsonObject boolProperty(const QString& description) {return {{"type","boolean"},{"description",description}};}
+
+// Connects and returns the status, or fails with a message the UI can show as is.
+bool connectBridge(BridgeClient& client,ToolContext& context,QString* error) {
+    QStringList notes;
+    if(!client.connect(error,&notes))return false;
+    for(const auto& n:notes)context.info(n);
+    return true;
+}
+// Pre-check before anything that changes the Fab page: panel connected, a listing editor open, nothing running.
+QString checkEditor(const BridgeClient& client) {
+    if(!client.panelConnected())
+        return QStringLiteral("The FAB Publisher side panel is not connected. Open it in Chrome → Agent Control and tick Allow Agent Control.");
+    const auto status=client.status();
+    if(!status.value("busy").isNull() && !status.value("busy").toString().isEmpty())
+        return QStringLiteral("The side panel is busy with %1. Wait for it or cancel it there.").arg(status.value("busy").toString());
+    const QString path=status.value("page").toObject().value("path").toString();
+    if(!isListingEditor(path))
+        return QStringLiteral("No Fab listing editor is open (page: %1). Open the listing in Chrome (Publish → listing → Edit) first.").arg(path.isEmpty()?QStringLiteral("none checked"):path);
+    return {};
+}
+// The bridge outcome as a tool result: the panel reports failures as {ok:false,message}.
+ToolResult outcomeResult(const QString& tool,const QJsonObject& outcome,const QString& error,ToolContext& context) {
+    QJsonObject data{{"tool",tool},{"outcome",outcome}};
+    if(!error.isEmpty())return ToolResult::failure(error,data);
+    const QString status=outcome.value("status").toString();
+    const auto result=outcome.value("result").toObject();
+    if(status==QLatin1String("cancelled"))return ToolResult::cancel(data);
+    if(status!=QLatin1String("completed")) {
+        QString message=outcome.value("error").toString();
+        if(message.isEmpty())message=result.value("message").toString();
+        if(message.isEmpty())message=QStringLiteral("%1 %2.").arg(tool,status);
+        return ToolResult::failure(message,data);
+    }
+    if(const QString message=result.value("message").toString();!message.isEmpty())context.info(message);
+    return ToolResult::success(data);
+}
+
+ToolResult inspectTool(const QJsonObject& args,ToolContext&) {return ToolResult::success(inspectOutput(args.value("pack_root").toString()));}
+
+ToolResult statusTool(const QJsonObject&,ToolContext& context) {
+    BridgeClient client(BridgeConfig::load());
+    QString error;
+    QJsonObject data{{"token_file",QDir::toNativeSeparators(BridgeConfig::load().tokenFile())}};
+    if(!connectBridge(client,context,&error)) {data.insert("reachable",false);return ToolResult::failure(error,data);}
+    auto status=client.status();
+    data.insert("reachable",true);
+    data.insert("port",client.port());
+    data.insert("panel_connected",client.panelConnected());
+    data.insert("status",status);
+    if(client.panelConnected()) {
+        // A fresh read of the open tab (the status holds the panel's last check only).
+        QString e;
+        const auto read=client.execute(QStringLiteral("fab_get_page_state"),{},context.cancelFlag,&e,60000);
+        if(e.isEmpty() && read.value("status").toString()==QLatin1String("completed")) {
+            const auto fresh=read.value("result").toObject();
+            data.insert("page",fresh.value("page").toObject());
+            if(!fresh.value("ok").toBool(true))data.insert("page_message",fresh.value("message").toString());
+        } else {
+            data.insert("page",status.value("page").toObject());
+            data.insert("page_message",e.isEmpty()?read.value("error").toString():e);
+        }
+        const auto page=data.value("page").toObject();
+        const QString path=page.value("path").toString();
+        data.insert("listing_id",listingId(path));
+        data.insert("listing_editor",isListingEditor(path));
+        const QString pageTitle=page.value("title").toString().trimmed();
+        const QString productTitle=status.value("product").toObject().value("title").toString().trimmed();
+        data.insert("title_match",!pageTitle.isEmpty() && pageTitle==productTitle);
+    }
+    return ToolResult::success(data);
+}
+
+ToolResult importReportsTool(const QJsonObject& args,ToolContext& context) {
+    const QString output=outputFolder(args.value("pack_root").toString());
+    if(output.isEmpty() || !QFileInfo(output).isDir())return ToolResult::failure(QStringLiteral("Output folder not found: %1").arg(QDir::toNativeSeparators(output)));
+    const auto inventory=inspectOutput(args.value("pack_root").toString());
+    for(const auto& m:inventory.value("missing_reports").toArray())context.warning(QStringLiteral("%1 is missing in Output; its format keeps the panel's current data.").arg(m.toString()));
+    BridgeClient client(BridgeConfig::load());
+    QString error;
+    if(!connectBridge(client,context,&error))return ToolResult::failure(error);
+    if(!client.panelConnected())return ToolResult::failure(checkEditor(client));
+    const QString mode=args.value("mode").toString()==QLatin1String("range")?QStringLiteral("range"):QStringLiteral("average");
+    context.info(QStringLiteral("Importing the reports of %1 (%2) into the side panel").arg(QDir::toNativeSeparators(output),mode));
+    const auto outcome=client.execute(QStringLiteral("fab_import_reports"),{{"outputDir",QDir::toNativeSeparators(output)},{"mode",mode}},context.cancelFlag,&error);
+    auto result=outcomeResult(QStringLiteral("fab_import_reports"),outcome,error,context);
+    for(const auto& note:outcome.value("result").toObject().value("notes").toArray())context.info(note.toString());
+    if(result.ok) {
+        // What the panel holds now.
+        QString e;
+        const auto status=client.execute(QStringLiteral("fab_get_status"),{},context.cancelFlag,&e,60000);
+        result.data.insert("product",status.value("result").toObject().value("product").toObject());
+    }
+    return result;
+}
+
+ToolResult fillFormatsTool(const QJsonObject& args,ToolContext& context) {
+    BridgeClient client(BridgeConfig::load());
+    QString error;
+    if(!connectBridge(client,context,&error))return ToolResult::failure(error);
+    if(const auto problem=checkEditor(client);!problem.isEmpty())return ToolResult::failure(problem);
+    QJsonObject arguments;
+    if(args.value("formats").isArray() && !args.value("formats").toArray().isEmpty())arguments.insert("formats",args.value("formats"));
+    context.info(QStringLiteral("Filling the Included formats of %1").arg(client.status().value("page").toObject().value("title").toString()));
+    const auto outcome=client.execute(QStringLiteral("fab_fill_formats"),arguments,context.cancelFlag,&error);
+    auto result=outcomeResult(QStringLiteral("fab_fill_formats"),outcome,error,context);
+    const auto formats=outcome.value("result").toObject().value("results").toObject();
+    for(auto it=formats.begin();it!=formats.end();++it) {
+        const auto r=it.value().toObject();
+        const auto issues=r.value("issues").toArray();
+        context.log(issues.isEmpty()?LogLevel::Info:LogLevel::Warning,QStringLiteral("%1: %2 values updated%3").arg(it.key()).arg(r.value("updated").toInt())
+            .arg(issues.isEmpty()?QString():QStringLiteral(", %1 issue(s)").arg(issues.size())));
+        for(const auto& issue:issues)context.warning(QStringLiteral("%1: %2").arg(it.key(),issue.toString()));
+    }
+    // The panel marks the run failed when any format has issues; the values it did write stay.
+    if(!result.ok && !formats.isEmpty() && error.isEmpty()) {
+        result.error=QStringLiteral("Some format fields were not updated; see the issues.");
+    }
+    result.data.insert("formats",formats);
+    return result;
+}
+
+ToolResult fillListingTool(const QJsonObject& args,ToolContext& context) {
+    BridgeClient client(BridgeConfig::load());
+    QString error;
+    if(!connectBridge(client,context,&error))return ToolResult::failure(error);
+    if(const auto problem=checkEditor(client);!problem.isEmpty())return ToolResult::failure(problem);
+    const auto product=client.status().value("product").toObject();
+    if(!product.value("valid").toBool())return ToolResult::failure(QStringLiteral("The side panel's product is not valid: %1")
+        .arg(product.value("issues").toVariant().toStringList().join("; ")));
+    QJsonObject arguments{{"thumbnail",false},{"gallery",false}};
+    if(args.contains("replace_tags"))arguments.insert("replaceTags",args.value("replace_tags").toBool());
+    context.info(QStringLiteral("Filling title, description and Fab settings from the panel product \"%1\"").arg(product.value("title").toString()));
+    const auto outcome=client.execute(QStringLiteral("fab_fill_all"),arguments,context.cancelFlag,&error);
+    return outcomeResult(QStringLiteral("fab_fill_all"),outcome,error,context);
+}
+
+ToolResult validateTool(const QJsonObject&,ToolContext& context) {
+    BridgeClient client(BridgeConfig::load());
+    QString error;
+    if(!connectBridge(client,context,&error))return ToolResult::failure(error);
+    if(const auto problem=checkEditor(client);!problem.isEmpty())return ToolResult::failure(problem);
+    const auto outcome=client.execute(QStringLiteral("fab_validate_listing"),{},context.cancelFlag,&error,120000);
+    auto result=outcomeResult(QStringLiteral("fab_validate_listing"),outcome,error,context);
+    if(!result.ok && result.error.contains(QLatin1String("unavailable"),Qt::CaseInsensitive))
+        result.error+=QStringLiteral(" Fab may be showing a format page: click the product at the top of Fab's left panel to return to the main view.");
+    const auto page=outcome.value("result").toObject().value("result").toObject().value("page").toObject();
+    for(const auto& e:page.value("errors").toArray())context.warning(QStringLiteral("Fab: %1").arg(e.toString()));
+    result.data.insert("page",page);
+    return result;
+}
+}
+
+void registerTools(ToolRegistry& registry) {
+    const QJsonObject packProperty{{"pack_root",stringProperty("Finished asset pack with an Output folder, e.g. D:/Work/3D Stocks/3D Asset Packs/!FinalAssetPacks/01_Desert_Rocks")}};
+    const QString bridgeNote=QStringLiteral(" Runs through the FAB Publisher Assistant bridge; nothing is ever submitted for review.");
+
+    ToolDescriptor inspect;
+    inspect.id="market.inspect_output";
+    inspect.module="marketplace";
+    inspect.title="Inspect Pack Output";
+    inspect.description="Lists the pack's Output archives, the MeshInfo/ProjectInfo JSON per Fab format and the MediaGallery/FAB images. Read-only, local.";
+    inspect.inputSchema={{"type","object"},{"properties",packProperty},{"required",QJsonArray{"pack_root"}}};
+    inspect.pathArguments={"pack_root"};
+    registry.registerTool(inspect,inspectTool);
+
+    ToolDescriptor status;
+    status.id="market.bridge_status";
+    status.module="marketplace";
+    status.title="FAB Publisher Connection";
+    status.description="Finds the FAB Publisher bridge, checks the side panel connection and reads the open Fab listing and the panel's product. Read-only."+bridgeNote;
+    status.inputSchema={{"type","object"},{"properties",QJsonObject{}}};
+    registry.registerTool(status,statusTool);
+
+    auto importProperties=packProperty;
+    importProperties.insert("mode",QJsonObject{{"type","string"},{"enum",QJsonArray{"average","range"}},
+                                               {"description","average: mean of MID/HIGH meshes (default); range: min-max"}});
+    ToolDescriptor import;
+    import.id="market.import_reports";
+    import.module="marketplace";
+    import.title="Import Reports into FAB Publisher";
+    import.description="Sends the Output MeshInfo/ProjectInfo JSON to the side panel, which fills its Included formats data. The Fab page is not changed."+bridgeNote;
+    import.inputSchema={{"type","object"},{"properties",importProperties},{"required",QJsonArray{"pack_root"}}};
+    import.pathArguments={"pack_root"};
+    import.requiresConfirmation=true;
+    registry.registerTool(import,importReportsTool);
+
+    ToolDescriptor formats;
+    formats.id="market.fill_formats";
+    formats.module="marketplace";
+    formats.title="Fill Included Formats on Fab";
+    formats.description="Fills the technical details of the formats already attached to the open Fab listing from the panel's data."+bridgeNote;
+    formats.inputSchema={{"type","object"},{"properties",QJsonObject{{"formats",QJsonObject{{"type","array"},{"items",QJsonObject{{"type","string"}}},
+                                                                                                 {"description","Fab format names; empty = every format with data"}}}}}};
+    formats.requiresConfirmation=true;
+    registry.registerTool(formats,fillFormatsTool);
+
+    ToolDescriptor listing;
+    listing.id="market.fill_listing";
+    listing.module="marketplace";
+    listing.title="Fill Listing Fields on Fab";
+    listing.description="Overwrites title and description and applies category, license, prices, tags and AI disclosure of the open Fab listing from the panel's product. No media."+bridgeNote;
+    listing.inputSchema={{"type","object"},{"properties",QJsonObject{{"replace_tags",boolProperty("Remove the listing's current tags first (default: add)")}}}};
+    listing.requiresConfirmation=true;
+    registry.registerTool(listing,fillListingTool);
+
+    ToolDescriptor validate;
+    validate.id="market.validate_listing";
+    validate.module="marketplace";
+    validate.title="Validate Fab Listing";
+    validate.description="Checks title and description of the open Fab listing and reads back its settings and errors. Read-only."+bridgeNote;
+    validate.inputSchema={{"type","object"},{"properties",QJsonObject{}}};
+    registry.registerTool(validate,validateTool);
+}
+}

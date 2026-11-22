@@ -91,6 +91,8 @@ add_library(MeshFlowCore STATIC
     modules/BlenderProcessing/BlenderTools.cpp
     modules/MediaGallery/MediaGallery.h
     modules/MediaGallery/MediaGallery.cpp
+    modules/Marketplace/FabPublisher.h
+    modules/Marketplace/FabPublisher.cpp
 )
 target_include_directories(MeshFlowCore PUBLIC ${MESHFLOW_DIR} ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(MeshFlowCore PUBLIC Qt6::Core Qt6::Network PRIVATE MINIZIP::minizip-ng)
@@ -118,6 +120,8 @@ add_executable(MeshFlowPipelineManager WIN32
     ui/BlenderProcessingPage.cpp
     ui/MediaGalleryPage.h
     ui/MediaGalleryPage.cpp
+    ui/MarketplacePage.h
+    ui/MarketplacePage.cpp
     ui/Widgets.h
     ui/Widgets.cpp
     ui/SingleInstance.h

@@ -30,9 +30,10 @@ const QList<ModuleInfo>& modules() {
          "Prepares the FAB media gallery: copies the pack's renders into the Photoshop templates' folders, opens the PSD templates, "
          "and copies the exported gallery into <pack>/MediaGallery/FAB.",
          {},"media_gallery"},
-        {"marketplace","Marketplace Publishing","Pipeline","link",ModuleStatus::NotConnected,
-         "Prepare listings for FAB, Gumroad and other stores.",
-         {"Listing text and tags from project metadata","Store-specific preview sets","Upload checklists per marketplace (no automatic publishing)"},"marketplace"},
+        {"marketplace","Marketplace Publishing","Pipeline","link",ModuleStatus::Ready,
+         "Fills the Fab listing through the FAB Publisher Assistant Chrome extension: pack reports into Included formats, "
+         "listing fields and validation. Nothing is submitted for review.",
+         {},"marketplace"},
         {"ai_assistant","AI Assistant","System","sparkle",ModuleStatus::NotConnected,
          "An assistant that operates MeshFlow only through the registered tools, the same ones the UI uses.",
          {"Connect an LLM provider","MCP adapter over the tool registry","Ask before any tool that writes files"},{}},

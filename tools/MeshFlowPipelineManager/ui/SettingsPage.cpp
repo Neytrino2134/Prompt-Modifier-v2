@@ -3,6 +3,7 @@
 #include "meshflow/MeshFlowIpc.h"
 #include "modules/BlenderProcessing/RetopoBridge.h"
 #include "modules/MediaGallery/MediaGallery.h"
+#include "modules/Marketplace/FabPublisher.h"
 #include <QCheckBox>
 #include <QDir>
 #include <QFileDialog>
@@ -119,6 +120,49 @@ SettingsPage::SettingsPage(QWidget* parent):QWidget(parent) {
     mediaForm->addRow(makeMutedLabel("Copy Assets replaces files in the two template folders; Copy Results to Pack copies the export folder to "
                                      "<pack>\\MediaGallery\\FAB. Clear a field to return to its default.",media));
     bodyLayout->addWidget(media);
+
+    // FAB Publisher Assistant (Chrome extension) Agent Bridge of the Marketplace Publishing stage.
+    auto* market=new QGroupBox("Marketplace · FAB Publisher Assistant",body);
+    auto* marketForm=new QFormLayout(market);
+    const auto bridge=Market::BridgeConfig::load();
+    const auto updateBridge=[this](auto apply){auto c=Market::BridgeConfig::load();apply(c);c.save();emit marketplaceSettingsChanged();};
+    {
+        auto* row=new QWidget(market);
+        auto* rowLayout=new QHBoxLayout(row);
+        rowLayout->setContentsMargins(0,0,0,0);
+        auto* edit=new QLineEdit(QDir::toNativeSeparators(bridge.extensionDir),row);
+        edit->setPlaceholderText(QDir::toNativeSeparators(Market::BridgeConfig::defaults().extensionDir));
+        edit->setClearButtonEnabled(true);
+        rowLayout->addWidget(edit,1);
+        auto* browse=new QPushButton("Browse…",row);
+        browse->setCursor(Qt::PointingHandCursor);
+        rowLayout->addWidget(browse);
+        connect(edit,&QLineEdit::editingFinished,this,[edit,updateBridge]{
+            const QString v=QDir::fromNativeSeparators(edit->text().trimmed());
+            updateBridge([&](Market::BridgeConfig& c){c.extensionDir=v.isEmpty()?Market::BridgeConfig::defaults().extensionDir:v;});
+        });
+        connect(browse,&QPushButton::clicked,this,[this,edit,updateBridge]{
+            const auto chosen=QFileDialog::getExistingDirectory(this,"Choose the Fab-Publisher-Assistant-Chrome folder",edit->text().trimmed());
+            if(chosen.isEmpty())return;
+            edit->setText(QDir::toNativeSeparators(chosen));
+            updateBridge([&](Market::BridgeConfig& c){c.extensionDir=chosen;});
+        });
+        marketForm->addRow("Extension folder",row);
+    }
+    auto* port=new QSpinBox(market);
+    port->setRange(1024,65535);
+    port->setValue(bridge.port);
+    connect(port,&QSpinBox::editingFinished,this,[port,updateBridge]{updateBridge([&](Market::BridgeConfig& c){c.port=port->value();});});
+    marketForm->addRow("Bridge port",port);
+    auto* token=new QLineEdit(bridge.token,market);
+    token->setEchoMode(QLineEdit::Password);
+    token->setPlaceholderText("Empty: read from <extension folder>\\bridge\\.bridge-token");
+    token->setClearButtonEnabled(true);
+    connect(token,&QLineEdit::editingFinished,this,[token,updateBridge]{updateBridge([&](Market::BridgeConfig& c){c.token=token->text().trimmed();});});
+    marketForm->addRow("Access token",token);
+    marketForm->addRow(makeMutedLabel("Start Bridge runs npm run bridge on this port. MeshFlow also finds a running bridge on ports 47821–47830; "
+                                      "the side panel (Agent Control) must use the same port and token.",market));
+    bodyLayout->addWidget(market);
 
     auto* integration=new QGroupBox("Prompt Modifier 2",body);
     auto* integrationLayout=new QVBoxLayout(integration);

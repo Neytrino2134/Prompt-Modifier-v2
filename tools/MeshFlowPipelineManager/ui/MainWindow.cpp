@@ -3,6 +3,7 @@
 #include "BlenderProcessingPage.h"
 #include "DashboardPage.h"
 #include "MediaGalleryPage.h"
+#include "MarketplacePage.h"
 #include "MeshFlowTheme.h"
 #include "NavigationPanel.h"
 #include "PackageBuilderPage.h"
@@ -112,7 +113,12 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     m_mediaGallery=new MediaGalleryPage(dispatcher,m_stack);
     connect(m_packageBuilder,&PackageBuilderPage::projectRootChanged,m_mediaGallery,&MediaGalleryPage::followPackageBuilder);
     m_pages.insert("media_gallery",m_mediaGallery);
+    m_marketplace=new MarketplacePage(dispatcher,m_stack);
+    connect(m_packageBuilder,&PackageBuilderPage::projectRootChanged,m_marketplace,&MarketplacePage::followPackageBuilder);
+    connect(m_marketplace,&MarketplacePage::settingsRequested,this,[this]{showPage("settings");});
+    m_pages.insert("marketplace",m_marketplace);
     auto* settings=new SettingsPage(m_stack);
+    connect(settings,&SettingsPage::marketplaceSettingsChanged,m_marketplace,&MarketplacePage::refresh);
     connect(settings,&SettingsPage::resetLayoutRequested,this,&MainWindow::resetLayout);
     connect(settings,&SettingsPage::mediaGallerySettingsChanged,m_mediaGallery,&MediaGalleryPage::refresh);
     connect(m_blender,&BlenderProcessingPage::settingsRequested,this,[this]{showPage("settings");});
@@ -452,6 +458,10 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     }
     if(m_mediaGallery->isBusy()) {
         const auto answer=QMessageBox::question(this,"MeshFlow","Media Gallery is copying files. Cancel it and close? Files copied so far are kept.");
+        if(answer!=QMessageBox::Yes) {event->ignore();return;}
+    }
+    if(m_marketplace->isBusy()) {
+        const auto answer=QMessageBox::question(this,"MeshFlow","Marketplace Publishing is filling the Fab listing. Cancel it and close? Changes already made on the page stay.");
         if(answer!=QMessageBox::Yes) {event->ignore();return;}
     }
     if(m_blender->isStarting()) {

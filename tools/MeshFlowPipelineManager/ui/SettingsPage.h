@@ -14,5 +14,6 @@ signals:
     void largeArchiveLimitChanged();
     void blenderSettingsChanged();
     void mediaGallerySettingsChanged();
+    void marketplaceSettingsChanged();
 };
 }
