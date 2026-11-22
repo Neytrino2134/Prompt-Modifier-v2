@@ -93,27 +93,14 @@ MediaGalleryPage::MediaGalleryPage(ToolDispatcher& dispatcher,QWidget* parent):Q
     bodyLayout->setContentsMargins(14,10,14,12);
     bodyLayout->setSpacing(8);
     bodyLayout->addWidget(createPackBox());
-    // Left: steps above the results preview; right: environment above progress and log.
-    auto* columns=new QSplitter(Qt::Horizontal,body);
-    columns->setChildrenCollapsible(false);
-    auto* left=new QWidget(columns);
-    auto* leftLayout=new QVBoxLayout(left);
-    leftLayout->setContentsMargins(0,0,0,0);
-    leftLayout->setSpacing(8);
-    leftLayout->addWidget(createStepsBox());
-    leftLayout->addWidget(createResultsBox(),1);
-    auto* right=new QWidget(columns);
-    auto* rightLayout=new QVBoxLayout(right);
-    rightLayout->setContentsMargins(0,0,0,0);
-    rightLayout->setSpacing(8);
-    rightLayout->addWidget(createEnvironmentBox());
-    rightLayout->addWidget(createProgressBox(),1);
-    columns->addWidget(left);
-    columns->addWidget(right);
-    columns->setStretchFactor(0,3);
-    columns->setStretchFactor(1,2);
-    columns->setSizes({600,400});
-    bodyLayout->addWidget(columns,1);
+    // Steps | Environment, then the results preview across the page, then progress at the bottom.
+    auto* columns=new QHBoxLayout;
+    columns->setSpacing(8);
+    columns->addWidget(createStepsBox(),3);
+    columns->addWidget(createEnvironmentBox(),2);
+    bodyLayout->addLayout(columns);
+    bodyLayout->addWidget(createResultsBox());
+    bodyLayout->addWidget(createProgressBox(),1);
     layout->addWidget(body,1);
 
     QSettings s;
@@ -206,10 +193,11 @@ QWidget* MediaGalleryPage::createStepsBox() {
     };
     m_copyAssets=stepButton(actionButton("Copy Assets","play",box,"primary"));
     connect(m_copyAssets,&QPushButton::clicked,this,[this]{runStep("media.copy_assets","Copying assets");});
-    addStep("2",m_copyAssets,"!Renders → TempAssets\\!Renders, the newest Unreal export's renders → TempAssets\\!UnrealRenders. Files of the same name are replaced.");
+    m_copyAssets->setToolTip("!Renders → TempAssets\\!Renders, the newest Unreal export's renders → TempAssets\\!UnrealRenders. Files of the same name are replaced.");
+    addStep("2",m_copyAssets,"!Renders and the newest Unreal renders → TempAssets, same names replaced.");
     m_openTemplates=stepButton(actionButton("Open PSD Templates","play",box,"primary"));
     connect(m_openTemplates,&QPushButton::clicked,this,[this]{runStep("media.open_templates","Starting Photoshop");});
-    addStep("3",m_openTemplates,"Photoshop opens the gallery template and the all-assets template.");
+    addStep("3",m_openTemplates,"Photoshop opens both PSD templates.");
     // Not a command: shown as a greyed-out button so the step column reads the same.
     auto* manual=stepButton(actionButton("Manual Work","document",box));
     manual->setEnabled(false);
@@ -218,14 +206,14 @@ QWidget* MediaGalleryPage::createStepsBox() {
     connect(m_openResults,&QPushButton::clicked,this,[this]{
         openFolder(Media::GalleryConfig::load().resultsDir,"The gallery export folder does not exist yet.");
     });
-    addStep("4",manual,"Prepare and check the gallery in Photoshop, then export it to the gallery export folder.",m_openResults);
+    addStep("4",manual,"Prepare the gallery in Photoshop and export it.",m_openResults);
     m_collect=stepButton(actionButton("Copy Results to Pack","play",box,"primary"));
     connect(m_collect,&QPushButton::clicked,this,[this]{runStep("media.collect_results","Copying the gallery");});
     m_openGallery=actionButton("Open MediaGallery","folder",box);
     connect(m_openGallery,&QPushButton::clicked,this,[this]{
         openFolder(Media::packGalleryFolder(packRoot()),"MediaGallery\\FAB is created by Copy Results to Pack.");
     });
-    addStep("5",m_collect,"The gallery export → <pack>\\MediaGallery\\FAB (next to Output), ready for Marketplace Publishing.",m_openGallery);
+    addStep("5",m_collect,"Export → <pack>\\MediaGallery\\FAB, ready for publishing.",m_openGallery);
     m_removeStale=new QCheckBox("Move files the source does not have to the Recycle Bin",box);
     m_removeStale->setToolTip("Off: files are only added and replaced. On: the target ends up with exactly the source's files; "
                               "extra files go to the Recycle Bin (only after every file was copied).");
@@ -263,10 +251,11 @@ QWidget* MediaGalleryPage::createResultsBox() {
     m_grid->setUniformItemSizes(true);
     m_grid->setWordWrap(true);
     m_grid->setSelectionMode(QAbstractItemView::SingleSelection);
-    m_grid->setMinimumHeight(180);
+    // Two rows of thumbnails; more rows scroll.
+    m_grid->setFixedHeight(2*m_grid->gridSize().height()+2*m_grid->frameWidth()+6);
     m_grid->setToolTip("Double-click to open in the Prompt Modifier image viewer");
     connect(m_grid,&QListWidget::itemDoubleClicked,this,[this](QListWidgetItem* item){openImage(item->data(Qt::UserRole).toString());});
-    layout->addWidget(m_grid,1);
+    layout->addWidget(m_grid);
     return box;
 }
 
@@ -368,7 +357,7 @@ QWidget* MediaGalleryPage::createProgressBox() {
     m_log->setObjectName("log");
     m_log->setReadOnly(true);
     m_log->setMaximumBlockCount(3000);
-    m_log->setMinimumHeight(120);
+    m_log->setMinimumHeight(80);
     layout->addWidget(m_log,1);
     return box;
 }
