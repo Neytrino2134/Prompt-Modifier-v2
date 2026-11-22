@@ -19,6 +19,7 @@ struct ArchiveOutcome {
     QStringList warnings;
     QStringList errors;
     QJsonObject validation;
+    QStringList infoFiles;    // info JSON files copied to the output next to the archive
     QJsonObject toJson() const;
 };
 

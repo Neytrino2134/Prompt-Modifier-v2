@@ -23,18 +23,21 @@ const QList<Category>& categories() {
             c.classic=classic;c.meshflow=meshflow;c.includeFiles=include;c.excludeFiles=exclude;list<<c;
         };
         add({"Blender","Blender",{"Blender","Blend"},{".blend"},".blend",false},true,false);
+        const auto withInfo=[](Category c,const QString& info){c.infoFiles<<info;return c;};
         // !Blend holds both: <Asset>_XX_NN.blend (final lowpoly) and Generated.N.blend (highpoly).
-        add({"Blend_Lowpoly","Blend Lowpoly (final)",{"!Blend"},{".blend"},".blend",false},false,true,{"*.blend"},{"Generated.*.blend"});
-        add({"Blend_Highpoly","Blend Highpoly (Generated)",{"!Blend"},{".blend"},".blend",false},false,true,{"Generated.*.blend"});
-        add({"ZBrush","ZBrush",{"!ZBrush/ZTL","ZBrush","ZTL"},{".ztl",".zpr"},".ztl",false},true,true);
-        add({"FBX","FBX",{"!Unreal/FBX","FBX"},{".fbx"},"FBX",true},true,true);
-        add({"GLB","GLB",{"!Unreal/GLB","GLB","GLTF","glTF"},{".glb",".gltf"},"GLB/glTF",false},true,true);
+        add(withInfo({"Blend_Lowpoly","Blend Lowpoly (final)",{"!Blend"},{".blend"},".blend",false},"MeshInfo_BlendFinal.json"),false,true,{"*.blend"},{"Generated.*.blend"});
+        add(withInfo({"Blend_Highpoly","Blend Highpoly (Generated)",{"!Blend"},{".blend"},".blend",false},"MeshInfo_BlendGenerated.json"),false,true,{"Generated.*.blend"});
+        add(withInfo({"ZBrush","ZBrush",{"!ZBrush/ZTL","ZBrush","ZTL"},{".ztl",".zpr"},".ztl",false},"MeshInfo_ZTL.json"),true,true);
+        add(withInfo({"FBX","FBX",{"!Unreal/FBX","FBX"},{".fbx"},"FBX",true},"MeshInfo_FBX.json"),true,true);
+        add(withInfo({"GLB","GLB",{"!Unreal/GLB","GLB","GLTF","glTF"},{".glb",".gltf"},"GLB/glTF",false},"MeshInfo_GLB.json"),true,true);
         // !Unreal/FinalProject: the newest Unreal and UEFN exports already hold their ZIPs; they are copied.
         Category project{"UE_Project","UE Project (latest)",{"!Unreal/FinalProject"},{".zip"},"*_Project.zip",false};
         project.latestExport=QStringLiteral("Unreal");
+        project.infoFiles<<QStringLiteral("ProjectInfoUE.json");
         add(project,false,true,{"*_Project.zip"});
         Category uefn{"UEFN_Source","UEFN Source (latest)",{"!Unreal/FinalProject"},{".zip"},"*_UEFN_Source.zip",false};
         uefn.latestExport=QStringLiteral("UEFN");
+        uefn.infoFiles<<QStringLiteral("ProjectInfoUEFN.json");
         add(uefn,false,true,{"*_UEFN_Source.zip"});
         add({"Unreal","Unreal",{"Unreal","UE","UE5","UnrealEngine"},{".uproject"},".uproject",false},true,false);
         add({"Previews","Previews",{"Previews","Preview","Renders","Screenshots"},{".png",".jpg",".jpeg",".webp",".tif",".tiff",".exr",".mp4"},"preview image",false},true,false);

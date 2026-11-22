@@ -460,7 +460,16 @@ private slots:
         makeZip(final+"/01_Desert_Rocks_Unreal_2026-11-21_23-20-36/Pack_01_Desert_Rocks_Project/Inner_Project.zip","unpacked");
         makeZip(final+"/01_Desert_Rocks_UEFN_2026-11-21_23-24-24/01_Desert_Rocks_UEFN_Source.zip",pseudoRandom(15000,8));
         writeFile(final+"/01_Desert_Rocks_UEFN_2026-11-22_00-00-00/UEFNSourceReport.json","{}");  // newer, no ZIP yet
+        writeFile(final+"/01_Desert_Rocks_UEFN_2026-11-22_00-00-00/ProjectInfoUEFN.json","{\"newer\":1}");
         QDir(temp.path()+"/zip-src").removeRecursively();
+        // Info JSON next to each category; MeshInfo_GLB.json is missing on purpose.
+        writeFile(root+"/!Blend/MeshInfo_BlendFinal.json","{\"blend\":\"final\"}");
+        writeFile(root+"/!Blend/MeshInfo_BlendGenerated.json","{\"blend\":\"generated\"}");
+        writeFile(root+"/!Unreal/FBX/MeshInfo_FBX.json","{\"fbx\":1}");
+        writeFile(root+"/!ZBrush/ZTL/MeshInfo_ZTL.json","{\"ztl\":1}");
+        writeFile(final+"/01_Desert_Rocks_Unreal_2026-11-21_21-00-00/ProjectInfoUE.json","{\"old\":1}");
+        writeFile(final+"/01_Desert_Rocks_Unreal_2026-11-21_23-20-36/ProjectInfoUE.json","{\"ue\":\"latest\"}");
+        writeFile(final+"/01_Desert_Rocks_UEFN_2026-11-21_23-24-24/ProjectInfoUEFN.json","{\"uefn\":\"latest\"}");
         writeFile(root+"/!Unreal/!Desert_Rocks_FBX.zip","old");
         writeFile(root+"/!ZBrush/ZTL/Desert_Stones_01_01.ztl","ztl");
         writeFile(root+"/!ZBrush/Mesh/Generated.001/high.obj",pseudoRandom(5000,6));
@@ -487,8 +496,9 @@ private slots:
         QCOMPARE(uefn->fileCount,1);
         QCOMPARE(packageOf(scan,"Blend_Lowpoly")->fileCount,2);     // .blend1 excluded, Generated belongs to highpoly
         QCOMPARE(packageOf(scan,"Blend_Highpoly")->fileCount,2);
-        QCOMPARE(packageOf(scan,"ZBrush")->fileCount,1);            // only !ZBrush/ZTL
-        QCOMPARE(packageOf(scan,"FBX")->fileCount,2);               // FBX with its Textures
+        QCOMPARE(packageOf(scan,"ZBrush")->fileCount,2);            // only !ZBrush/ZTL (with its MeshInfo)
+        QCOMPARE(packageOf(scan,"FBX")->fileCount,3);               // FBX with its Textures and MeshInfo
+        QVERIFY(packageOf(scan,"GLB")->warnings.join(' ').contains("MeshInfo_GLB.json not found"));
         QCOMPARE(packageOf(scan,"GLB")->fileCount,1);
         for(const auto& p:scan.packages)QVERIFY2(p.include,qPrintable(p.category));
         QVERIFY(!packageOf(scan,"Previews") && !packageOf(scan,"Unreal") && !packageOf(scan,"Blender"));
@@ -525,7 +535,21 @@ private slots:
         QVERIFY2(low.ok,qPrintable(low.errors.join('\n')));
         QCOMPARE(low.fileEntries,2);
         QCOMPARE(ArchiveValidator::validate(output+"/Desert_Rocks_Blend_Highpoly.zip").fileEntries,2);
-        QCOMPARE(ArchiveValidator::validate(output+"/Desert_Rocks_ZBrush.zip").fileEntries,1);
+        QCOMPARE(ArchiveValidator::validate(output+"/Desert_Rocks_ZBrush.zip").fileEntries,2);
+        // Info JSON files are copied to the output under their own names, Unreal/UEFN from the newest export.
+        const auto readText=[](const QString& path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+        QCOMPARE(readText(output+"/MeshInfo_BlendFinal.json"),QByteArray("{\"blend\":\"final\"}"));
+        QCOMPARE(readText(output+"/MeshInfo_BlendGenerated.json"),QByteArray("{\"blend\":\"generated\"}"));
+        QCOMPARE(readText(output+"/MeshInfo_FBX.json"),QByteArray("{\"fbx\":1}"));
+        QCOMPARE(readText(output+"/MeshInfo_ZTL.json"),QByteArray("{\"ztl\":1}"));
+        QCOMPARE(readText(output+"/ProjectInfoUE.json"),QByteArray("{\"ue\":\"latest\"}"));
+        QCOMPARE(readText(output+"/ProjectInfoUEFN.json"),QByteArray("{\"uefn\":\"latest\"}"));
+        QVERIFY(!QFileInfo::exists(output+"/MeshInfo_GLB.json"));
+        QCOMPARE(QDir(output).entryList({"*.meshflow-partial"},QDir::Files).size(),0);
+        QString glbWarnings;
+        for(const auto& a:built.data.value("archives").toArray())
+            if(a.toObject().value("category").toString()=="GLB")glbWarnings=a.toObject().value("warnings").toVariant().toStringList().join(' ');
+        QVERIFY(glbWarnings.contains("MeshInfo_GLB.json not found"));
         // Export ZIPs are copied byte for byte under the package name.
         const auto sameBytes=[](const QString& a,const QString& b){QFile fa(a),fb(b);return fa.open(QIODevice::ReadOnly) && fb.open(QIODevice::ReadOnly) && fa.readAll()==fb.readAll();};
         QVERIFY(sameBytes(output+"/Desert_Rocks_UE_Project.zip",final+"/01_Desert_Rocks_Unreal_2026-11-21_23-20-36/Pack_01_Desert_Rocks_Project.zip"));

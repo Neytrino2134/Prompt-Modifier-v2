@@ -15,7 +15,7 @@ QJsonObject ArchiveOutcome::toJson() const {
     return {{"category",category},{"archive",archivePath},{"status",status},{"files",double(files)},
             {"source_bytes",double(sourceBytes)},{"archive_bytes",double(archiveBytes)},
             {"warnings",QJsonArray::fromStringList(warnings)},{"errors",QJsonArray::fromStringList(errors)},
-            {"validation",validation}};
+            {"validation",validation},{"info_files",QJsonArray::fromStringList(infoFiles)}};
 }
 int BuildOutcome::built() const {int n=0;for(const auto& a:archives)n+=a.status==QLatin1String("Built");return n;}
 int BuildOutcome::failed() const {int n=0;for(const auto& a:archives)n+=a.status==QLatin1String("Failed") || a.status==QLatin1String("Skipped");return n;}
@@ -42,6 +42,43 @@ bool moveIntoPlace(const QString& from,const QString& to,QString* error) {
     std::filesystem::rename(fsPath(from),fsPath(to),ec); // replaces an existing file atomically on NTFS
     if(ec) {*error=QString::fromLocal8Bit(ec.message().c_str());return false;}
     return true;
+}
+// Copies the category's info files (MeshInfo_*.json, ProjectInfo*.json) from its source folder to
+// the output folder: through a partial file, size-checked, then moved into place.
+void copyInfoFiles(const Category& category,const QString& sourceFolder,const BuildSettings& settings,
+                   bool warnMissing,ArchiveOutcome& archive,ToolContext& context) {
+    for(const auto& name:category.infoFiles) {
+        const QFileInfo source(QDir(sourceFolder).filePath(name));
+        const QString target=QDir(settings.outputDirectory).filePath(name);
+        if(!source.isFile()) {
+            if(warnMissing) {
+                const QString text=QStringLiteral("%1 not found in %2; it is not copied to the output.").arg(name,QDir::toNativeSeparators(sourceFolder));
+                archive.warnings<<text;
+                context.warning(QStringLiteral("%1: %2").arg(category.key,text));
+            }
+            continue;
+        }
+        if(QFileInfo::exists(target) && !settings.overwriteExisting) {
+            const QString text=QStringLiteral("%1 already exists in the output; enable Overwrite Existing to replace it.").arg(name);
+            archive.warnings<<text;
+            context.warning(QStringLiteral("%1: %2").arg(category.key,text));
+            continue;
+        }
+        const QString partial=target+'.'+QString::number(QRandomGenerator::global()->generate64(),36)+ExclusionRules::temporarySuffix();
+        QString error;
+        if(!QFile::copy(source.absoluteFilePath(),partial))error=QStringLiteral("cannot copy the file");
+        else if(QFileInfo(partial).size()!=source.size())error=QStringLiteral("copied size differs from the source");
+        else if(!moveIntoPlace(partial,target,&error))error=QStringLiteral("cannot move the file into place: %1").arg(error);
+        if(!error.isEmpty()) {
+            removeOwnPartial(partial);
+            const QString text=QStringLiteral("%1: %2.").arg(name,error);
+            archive.warnings<<text;
+            context.warning(QStringLiteral("%1: %2").arg(category.key,text));
+            continue;
+        }
+        archive.infoFiles<<target;
+        context.info(QStringLiteral("Copied %1 from %2").arg(name,QDir::toNativeSeparators(sourceFolder)));
+    }
 }
 }
 
@@ -108,6 +145,8 @@ BuildOutcome PackageBuildJob::run(const BuildSettings& input,const QList<Package
 
     // 2. Write, validate and publish each archive.
     qint64 doneBytes=0,doneFiles=0;
+    // A missing info file is a warning in the MeshFlow pack only; classic projects rarely have them.
+    const bool meshflowPack=PackageScanner::detectLayout(settings.projectRoot)==Layout::MeshFlow;
     for(const auto& item:prepared) {
         ArchiveOutcome archive;
         archive.category=item.source.category;
@@ -259,6 +298,7 @@ BuildOutcome PackageBuildJob::run(const BuildSettings& input,const QList<Package
             continue;
         }
         archive.status=QStringLiteral("Built");
+        if(category)copyInfoFiles(*category,item.source.sourceFolder,settings,meshflowPack,archive,context);
         for(const auto& w:archive.warnings)context.warning(QStringLiteral("%1: %2").arg(archiveFile,w));
         context.info(QStringLiteral("%1 ready — %2, %3 files verified").arg(archiveFile,formatBytes(archive.archiveBytes)).arg(report.fileEntries));
         outcome.archives<<archive;

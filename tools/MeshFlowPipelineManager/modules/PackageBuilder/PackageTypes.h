@@ -32,6 +32,9 @@ struct Category {
     // ("Unreal" or "UEFN"). Such a category is copied to the output, not packed.
     QString latestExport;
     bool copiesZip() const {return !latestExport.isEmpty();}
+    // Info files (e.g. MeshInfo_FBX.json) in the category's source folder that are copied to the
+    // output folder under their own name after the category's archive is built.
+    QStringList infoFiles;
     bool acceptsFile(const QString& fileName) const;
 };
 const QList<Category>& categories();

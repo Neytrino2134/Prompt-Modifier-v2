@@ -183,6 +183,12 @@ ScanResult PackageScanner::scan(const BuildSettings& input,const QMap<QString,QS
                 result.notes<<QStringLiteral("%1: newest export %2 (%3) is copied as it is.")
                     .arg(category.title,QFileInfo(package.sourceFolder).fileName(),files.files.isEmpty()?QString():files.files.first().relativePath);
             }
+            for(const auto& info:category.infoFiles) {
+                if(QFileInfo(QDir(package.sourceFolder).filePath(info)).isFile())
+                    result.notes<<QStringLiteral("%1: %2 is copied to the output.").arg(category.title,info);
+                else if(result.layout==Layout::MeshFlow)
+                    package.warnings<<QStringLiteral("%1 not found; it will not be copied to the output.").arg(info);
+            }
             if(package.totalBytes>settings.largeArchiveBytes)
                 package.warnings<<QStringLiteral("Unusually large: %1 before compression.").arg(formatBytes(package.totalBytes));
         }
