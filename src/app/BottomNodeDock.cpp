@@ -195,30 +195,15 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
     int dockX = (winW - dockW) / 2;
     int dockY = winH - dockH - bottomMargin + dockExt;
 
-    if (m_mainDockWidget->isVisible()) {
-        // m_slide moves the palette below the canvas edge and the pill down to its collapsed spot.
-        m_slideGeo = {dockY, dockH, bottomMargin, 0, 0, true};
-        const int slidDockY = dockY + int(slideEased() * (dockH + bottomMargin + 8));
-        dockSurface->place({dockX, slidDockY});
-        m_mainDockWidget->show();
-        m_mainDockWidget->raise();
-
-        int pillX = (winW - pillW) / 2;
-        const int openPillY = dockY - pillH + pillExt - pillGap, closedPillY = winH - pillH - bottomMargin + pillExt;
-        m_slideGeo.openPillY = openPillY;m_slideGeo.closedPillY = closedPillY;
-        int pillY = m_paletteHidden ? closedPillY : openPillY + int(slideEased() * (closedPillY - openPillY));
-        pillSurface->place({pillX, pillY});
-        m_topPillWidget->show();
-        m_topPillWidget->raise();
-        // The pill's docked-edge extension reaches under the palette, which must stay on top of it.
-        if (modern) m_mainDockWidget->raise();
-    } else {
-        int pillX = (winW - pillW) / 2;
-        int pillY = winH - pillH - bottomMargin + pillExt;
-        pillSurface->place({pillX, pillY});
-        m_topPillWidget->show();
-        m_topPillWidget->raise();
-    }
+    const int openPillY = dockY - pillH + pillExt - pillGap;
+    const int closedPillY = winH - pillH - bottomMargin + pillExt;
+    m_slideGeo = {dockY, openPillY, closedPillY, true};
+    dockSurface->place({dockX, dockY});
+    pillSurface->place({(winW - pillW) / 2, paletteHeadingHidden() ? closedPillY : openPillY});
+    dockSurface->raise();
+    pillSurface->raise();
+    // The pill's edge extension reaches under the palette in Modern mode.
+    if (modern) dockSurface->raise();
 
     if (m_mainDockWidget->parentWidget()) {
         m_mainDockWidget->parentWidget()->update();
@@ -226,32 +211,20 @@ void BottomNodeDock::reposition(int winW, int winH, int bottomMargin) {
 }
 
 bool BottomNodeDock::paletteHeadingHidden() const {
-    if (!m_mainDockWidget) return false;
-    return static_cast<ToolPanelSurface*>(m_mainDockWidget)->inMotion() ? m_paletteHidden : !m_mainDockWidget->isVisible();
+    return m_paletteHidden;
 }
 
-// Hides or shows the palette (collapse button and auto-hide) the way the node docking panels
-// appear: it fades while drifting a little towards the bottom edge, and the pill glides to its
-// spot. Both are parked during the motion and drawn by the canvas; nothing is re-laid out.
+// The canvas draws both snapshots while the live Qt widgets are hidden.
 void BottomNodeDock::setPaletteExpanded(bool show) {
-    if (!m_mainDockWidget || show != paletteHeadingHidden()) return;
+    if (!m_mainDockWidget || !m_slideGeo.valid || show != paletteHeadingHidden()) return;
     auto* dock = static_cast<ToolPanelSurface*>(m_mainDockWidget);
     auto* pill = static_cast<ToolPanelSurface*>(m_topPillWidget);
     m_paletteHidden = !show;
     m_collapseBtn->setIcon(VectorIcons::get(show ? IconType::PxChevronDown : IconType::PxChevronUp, 11, "#94a3b8", "#ffffff", "#f1f5f9"));
     m_collapseBtn->setToolTip(show ? "Collapse Node Palette" : "Expand Node Palette");
-    const bool appearing = show && !m_mainDockWidget->isVisible();
-    if (appearing) {
-        // One layout pass while the palette is still below the canvas edge, out of sight.
-        m_slide = 1.0;
-        dock->move(-30000,-30000);
-        m_mainDockWidget->setVisible(true);
-        emit dockToggled();
-        m_slide = 0.0;
-    }
-    if (!m_slideGeo.valid) return;
-    dock->beginMotion();
-    pill->beginMotion();
+    const bool appearing = show && dock->isHidden() && !dock->inMotion();
+    dock->beginMotion(true);
+    pill->beginMotion(true);
     const QPoint dockHome(dock->placedPos().x(), m_slideGeo.dockY);
     // Palette and pill travel the same distance with the same easing, so they move as one body
     // and never overlap. The palette fades only when it would stay partly visible at the edge.
@@ -266,25 +239,32 @@ void BottomNodeDock::setPaletteExpanded(bool show) {
     pill->place(pillAt);
     QElapsedTimer clock;
     clock.start();
-    dock->runMotion(show ? dockIn : dockOut, show ? 1.0 : outOpacity, [this, dock, pill, show] {
-        if (!show) m_mainDockWidget->setVisible(false); // still parked: hiding exposes nothing
+    dock->runMotion(show ? dockIn : dockOut, show ? 1.0 : outOpacity, [dock, pill, show] {
         dock->endMotion();
         pill->endMotion();
+        dock->setVisible(show);
+        pill->show();
     }, clock);
     // The palette's completion callback restores both live widgets together.
     pill->runMotion(QRect(pillAt, pill->size()), 1.0, [] {}, clock);
 }
 
 void BottomNodeDock::tickAutoHide() {
-    if (!ToolbarStyle::modern || !m_topPillWidget || !m_mainDockWidget || !m_topPillWidget->isVisible()) return;
+    if (!ToolbarStyle::modern || !m_topPillWidget || !m_mainDockWidget) return;
+    const auto* pill = static_cast<ToolPanelSurface*>(m_topPillWidget);
+    if (!pill->isVisible() && !pill->paintsMotion()) return;
     if (!ToolbarStyle::autoHide) { setPaletteExpanded(true); return; }
     QWidget* parent = m_topPillWidget->parentWidget();
     if (!parent) return;
     const QPoint cursor = parent->mapFromGlobal(QCursor::pos());
     bool hovered = false;
-    for (QWidget* panel : {m_topPillWidget, m_mainDockWidget})
-        if (panel->isVisible() && (static_cast<ToolPanelSurface*>(panel)->placedGeometry() & parent->rect()).adjusted(-2, -2, 2, 2).contains(cursor))
+    for (auto* widget : {m_topPillWidget, m_mainDockWidget}) {
+        const auto* panel = static_cast<ToolPanelSurface*>(widget);
+        const auto visible = panel->placedGeometry().intersected(parent->rect());
+        if ((panel->isVisible() || panel->paintsMotion()) && !visible.isEmpty() &&
+            visible.adjusted(-2, -2, 2, 2).contains(cursor))
             hovered = true;
+    }
     if (hovered || m_pinned || ToolPanelSurface::popupOwned(m_topPillWidget) || ToolPanelSurface::popupOwned(m_mainDockWidget)) {
         m_leave.invalidate();
         setPaletteExpanded(true);
@@ -295,8 +275,10 @@ void BottomNodeDock::tickAutoHide() {
 }
 
 void BottomNodeDock::setVisible(bool visible) {
+    for (auto* widget : {m_topPillWidget, m_mainDockWidget})
+        if (widget) static_cast<ToolPanelSurface*>(widget)->endMotion();
     if (m_topPillWidget) m_topPillWidget->setVisible(visible);
-    if (m_mainDockWidget) m_mainDockWidget->setVisible(visible);
+    if (m_mainDockWidget) m_mainDockWidget->setVisible(visible && !m_paletteHidden);
 }
 
 void BottomNodeDock::setupUi(QWidget* parent) {
@@ -598,6 +580,8 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     addGroupWithSeparator(DockGroupType::File, "File", {saveBtn, saveCanvasBtn, openBtn}, mainLayout);
 
     // Initialize default view mode
+    m_mainDockWidget->show();
+    m_topPillWidget->show();
     setViewMode(ToolbarViewMode::Simple);
 }
 

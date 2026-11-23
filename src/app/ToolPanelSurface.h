@@ -99,6 +99,9 @@ public:
     static constexpr int kMotionMs=170;
     static constexpr int kMotionShift=18; // a hiding panel drifts this far towards its edge while it fades
     bool inMotion() const {return m_motion;}
+    bool paintsMotion() const {
+        return m_motion && (isVisible() || (m_hideLiveDuringMotion && parentWidget() && parentWidget()->isVisible()));
+    }
     bool isSnapshotting() const {return m_snapshotting;}
     QRect motionRect() const {return m_motionRect;} // parent coordinates
     double motionOpacity() const {return m_motionOpacity;}
@@ -109,11 +112,12 @@ public:
     void place(QPoint position) {if(m_motion)m_motionTarget=position;else move(position);}
     // Snapshots the controls (or the frame in flight) and parks the widget. The motion starts
     // where the panel is now shown, unless setMotionStart() says otherwise.
-    void beginMotion() {
+    void beginMotion(bool hideLiveWidget=false) {
         if(!m_motion) {
             m_from=snapshot();m_fromRect=geometry();
             m_motion=true;m_motionTarget=pos();m_motionRect=geometry();m_motionOpacity=1.0;
-            move(-30000,-30000);
+            m_hideLiveDuringMotion=hideLiveWidget;
+            if(hideLiveWidget)hide();else move(-30000,-30000);
         } else {
             m_from=motionImage();m_fromRect=m_motionRect;
         }
@@ -159,6 +163,7 @@ public:
     void endMotion() {
         if(!m_motion)return;
         m_motion=false;m_from={};m_to={};m_done={};m_motionClock.invalidate();
+        m_hideLiveDuringMotion=false;
         ++m_motionGeneration;++m_motionSerial;
         move(m_motionTarget);
     }
@@ -291,6 +296,7 @@ private:
     bool m_motion{false},m_snapshotting{false};
     QRect m_motionRect,m_fromRect,m_toRect,m_startRect,m_endRect;QPoint m_motionTarget;
     double m_motionOpacity{1.0},m_startOpacity{1.0},m_endOpacity{1.0};
+    bool m_hideLiveDuringMotion{false};
     QImage m_from,m_to;double m_mix{0.0};quint64 m_motionSerial{0},m_motionGeneration{0};
     QElapsedTimer m_motionClock;std::function<void()> m_done;
 protected:

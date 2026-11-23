@@ -552,7 +552,7 @@ void CanvasWidget::addMovingToolPanels(std::vector<Rendering::HostedSprite> &spr
         auto* panel = effect ? dynamic_cast<ToolPanelSurface*>(effect->widget.data()) : nullptr;
         if (!panel) continue;
         const auto found = uploaded.find(panel);
-        if (!panel->inMotion() || !panel->isVisible() || !panel->parentWidget()) {
+        if (!panel->paintsMotion() || !panel->parentWidget()) {
             if (found != uploaded.end()) { m_textureManager->removeTexture(found->second.first); uploaded.erase(found); }
             continue;
         }
@@ -583,10 +583,11 @@ std::vector<Rendering::GlassOverlay> CanvasWidget::glassOverlaysForFrame(const R
     });
     for (const auto& effect : orderedSurfaces) {
         if(!m_glassEnabled && !dynamic_cast<ToolPanelSurface*>(effect->widget.data()) && !(GlassAppearance::shimmerEnabled && effect->widget && effect->widget->property("flatShimmer").toBool()))continue;
-        if (!effect->widget || !effect->widget->isVisible()) continue;
-        // A sliding/collapsing tool panel is parked off the canvas; its glass follows the motion rect.
+        if (!effect->widget) continue;
+        // The glass follows the snapshot even when the live Qt controls are hidden.
         auto* moving=dynamic_cast<ToolPanelSurface*>(effect->widget.data());
-        if(moving&&(!moving->inMotion()||!moving->parentWidget()))moving=nullptr;
+        if(moving&&(!moving->paintsMotion()||!moving->parentWidget()))moving=nullptr;
+        if(!moving && !effect->widget->isVisible())continue;
         const QRect motion=moving?QRect(mapFromGlobal(moving->parentWidget()->mapToGlobal(moving->motionRect().topLeft())),moving->motionRect().size()):QRect();
         const QPoint pos = moving?motion.topLeft():mapFromGlobal(effect->widget->mapToGlobal(QPoint()));
         const QSize size = moving?motion.size():effect->widget->size();
