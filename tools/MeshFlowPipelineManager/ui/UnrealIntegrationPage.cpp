@@ -271,6 +271,8 @@ QWidget* UnrealIntegrationPage::createStepsBox() {
         {"render","Render Only","PNGs from already prepared meshes"},
         {"delivery","UE Delivery Only","UE ZIP from prepared meshes and scenes"},
         {"uefn","Export UEFN Source","import into the UEFN project, demo map, Source ZIP"},
+        {"fortnite","Launch in Fortnite","private play-test session of the open UEFN project, match started"},
+        {"fortnite_stop","Stop Session","end the match and the play-test session"},
     };
     int row=0;
     for(const auto& def:defs) {
@@ -537,6 +539,10 @@ bool UnrealIntegrationPage::confirm(const QString& step) {
     else if(step=="uefn")
         text=QStringLiteral("Export UEFN Source imports the pack into\n%1\n(opening UEFN if needed), saves the demo map and packages the Source ZIP into the pack's !Unreal\\FinalProject.\n\n"
                             "The project must be dedicated to this pack. A running UEFN export cannot be cancelled from MeshFlow. Continue?").arg(QDir::toNativeSeparators(c.uefnProject));
+    else if(step=="fortnite")
+        text=QStringLiteral("Launch in Fortnite uploads the UEFN project open in UEFN (it must be\n%1)\nto a private play-in-client session, waits for it to "
+                            "connect and starts the match. Nothing is published. Continue?").arg(QDir::toNativeSeparators(c.uefnProject));
+    else if(step=="fortnite_stop")text=QStringLiteral("Stop the match and end the Fortnite play-test session?");
     else return true;
     return QMessageBox::question(this,"Unreal Integration",text)==QMessageBox::Yes;
 }
@@ -546,7 +552,7 @@ void UnrealIntegrationPage::runSteps(const QStringList& steps) {
     const bool needsPack=steps.contains("plan") || steps.contains("prepare") || steps.contains("render") || steps.contains("delivery") || steps.contains("uefn");
     if(needsPack && (packRoot().isEmpty() || !QFileInfo(packRoot()).isDir())) {choosePack();return;}
     saveSettings();
-    if(steps.contains("uefn") && Unreal::UnrealConfig::load().uefnProject.isEmpty()) {
+    if((steps.contains("uefn") || steps.contains("fortnite")) && Unreal::UnrealConfig::load().uefnProject.isEmpty()) {
         QMessageBox::information(this,"Unreal Integration","Choose the dedicated .uefnproject for this pack first (Quick Start → Final delivery).");
         return;
     }
@@ -566,6 +572,8 @@ void UnrealIntegrationPage::runNext() {
     else if(step=="prepare"||step=="render"||step=="delivery") {tool="unreal.run_ue";title=step=="prepare"?"Preparing in Unreal":step=="render"?"Rendering":"Building the UE delivery";args.insert("operation",step);}
     else if(step=="uefn") {tool="unreal.run_uefn";title="Exporting UEFN Source";}
     else if(step=="window") {tool="unreal.open_window";title="Opening the plugin window";args={};}
+    else if(step=="fortnite") {tool="unreal.fortnite_session";title="Launching in Fortnite";args={{"action","start"}};}
+    else if(step=="fortnite_stop") {tool="unreal.fortnite_session";title="Stopping the session";args={{"action","stop"}};}
     else {runNext();return;}
     m_progress->setRange(0,0);
     m_current->setText(title+QStringLiteral("…"));

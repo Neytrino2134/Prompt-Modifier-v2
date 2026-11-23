@@ -362,6 +362,147 @@ ToolResult runUefnTool(const QJsonObject& args,ToolContext& context) {
 
 ToolResult exportsTool(const QJsonObject& args,ToolContext&) {return ToolResult::success(inspectExports(args.value("pack_root").toString()));}
 
+// --- Fortnite play-test session through UEFN's own SessionToolset (UEFN MCP, port 8001) ---
+const QString kSessionToolset=QStringLiteral("ValkyrieFortniteToolset.SessionToolset");
+const QString kPythonToolset=QStringLiteral("editor_toolset.toolsets.python_scripting.PythonScriptingTools");
+
+QString sessionCall(McpClient& uefn,const QString& tool,const QJsonObject& args,int timeoutMs,QString* error) {
+    const auto value=uefn.callTool(kSessionToolset,tool,args,timeoutMs,error);
+    return value.isString()?value.toString():QString::fromUtf8(QJsonDocument(value.toObject()).toJson(QJsonDocument::Compact));
+}
+
+// The project and map open in UEFN, read through its Python scripting tool.
+QJsonObject openUefnProject(McpClient& uefn,QString* error) {
+    static const QString probe=QStringLiteral(
+        "import json\nlibrary = getattr(unreal, 'ValkyrieProjectLibrary', None)\n"
+        "handle = library.get_main_project() if library else None\n"
+        "world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()\n"
+        "print(json.dumps({'file': library.get_project_file_name(handle) if library and library.is_project_handle_valid(handle) else '', "
+        "'world': world.get_path_name() if world else ''}))\n");
+    QString e;
+    uefn.callTool(kPythonToolset,QStringLiteral("read_me"),{},15000,&e);
+    const auto value=uefn.callTool(kPythonToolset,QStringLiteral("execute_python"),
+                                   {{"script",QJsonObject{{"language","Python"},{"content",probe}}}},30000,error);
+    if(!error->isEmpty())return {};
+    // execute_python returns the printed text; the JSON is its last line.
+    QString text=value.isString()?value.toString():QString::fromUtf8(QJsonDocument(value.toObject()).toJson(QJsonDocument::Compact));
+    const auto lines=text.split('\n',Qt::SkipEmptyParts);
+    for(auto it=lines.crbegin();it!=lines.crend();++it) {
+        const auto doc=QJsonDocument::fromJson(it->trimmed().toUtf8());
+        if(doc.isObject())return doc.object();
+    }
+    if(value.isObject() && value.toObject().contains("file"))return value.toObject();
+    *error=QStringLiteral("Could not read the open UEFN project: %1").arg(text.left(200));
+    return {};
+}
+
+bool connectUefn(McpClient& uefn,int port,QString* error) {
+    if(uefn.initialize(error,5000))return true;
+    *error=QStringLiteral("UEFN is not reachable over MCP on port %1 (%2). Open the pack's UEFN project and type "
+                          "ModelContextProtocol.StartServer %1 in the UEFN console.").arg(port).arg(*error);
+    return false;
+}
+
+ToolResult fortniteStatusTool(const QJsonObject&,ToolContext&) {
+    const auto config=UnrealConfig::load();
+    McpClient uefn(config.uefnPort);
+    QString error;
+    if(!connectUefn(uefn,config.uefnPort,&error))return ToolResult::failure(error,{{"uefn_connected",false}});
+    QJsonObject data{{"uefn_connected",true}};
+    data.insert("session",sessionCall(uefn,QStringLiteral("GetSessionStatus"),{},30000,&error));
+    data.insert("game",sessionCall(uefn,QStringLiteral("GetGameState"),{},30000,&error));
+    QString e;
+    const auto open=openUefnProject(uefn,&e);
+    data.insert("open_project",QDir::toNativeSeparators(open.value("file").toString()));
+    data.insert("open_map",open.value("world").toString());
+    data.insert("expected_project",QDir::toNativeSeparators(config.uefnProject));
+    if(!error.isEmpty())return ToolResult::failure(error,data);
+    return ToolResult::success(data);
+}
+
+ToolResult fortniteSessionTool(const QJsonObject& args,ToolContext& context) {
+    const auto config=UnrealConfig::load();
+    const QString action=args.value("action").toString(QStringLiteral("start"));
+    McpClient uefn(config.uefnPort);
+    QString error;
+    if(!connectUefn(uefn,config.uefnPort,&error))return ToolResult::failure(error);
+    QJsonObject data{{"action",action}};
+    if(action==QLatin1String("stop")) {
+        data.insert("stop_game",sessionCall(uefn,QStringLiteral("StopGame"),{},60000,&error));
+        error.clear();
+        data.insert("stop_session",sessionCall(uefn,QStringLiteral("StopSession"),{},120000,&error));
+        if(!error.isEmpty())return ToolResult::failure(error,data);
+        context.info(QStringLiteral("Session stopped: %1").arg(data.value("stop_session").toString()));
+        return ToolResult::success(data);
+    }
+    // Upload only the pack's own project: the open UEFN project must be the configured one.
+    const auto open=openUefnProject(uefn,&error);
+    if(!error.isEmpty())return ToolResult::failure(error);
+    const QString openFile=QDir::cleanPath(open.value("file").toString());
+    data.insert("open_project",QDir::toNativeSeparators(openFile));
+    data.insert("open_map",open.value("world").toString());
+    if(config.uefnProject.isEmpty() || openFile.compare(QDir::cleanPath(config.uefnProject),Qt::CaseInsensitive)!=0)
+        return ToolResult::failure(QStringLiteral("UEFN has %1 open, not the pack's project %2. Open the right project first.")
+                                       .arg(openFile.isEmpty()?QStringLiteral("no project"):QDir::toNativeSeparators(openFile),QDir::toNativeSeparators(config.uefnProject)),data);
+    if(open.value("world").toString().isEmpty())return ToolResult::failure(QStringLiteral("Open the project's map in UEFN first."),data);
+    const auto poll=[&](const QString& tool,const QString& wanted,int minutes,const QString& label)->bool {
+        QElapsedTimer t;t.start();
+        QString last;
+        while(t.elapsed()<minutes*60000) {
+            if(context.isCancelled())return false;
+            QThread::msleep(4000);
+            QString e;
+            const QString state=sessionCall(uefn,tool,{},30000,&e);
+            if(!e.isEmpty())continue;   // the editor is busy cooking or uploading; ask again
+            if(state!=last) {last=state;context.info(QStringLiteral("%1: %2").arg(label,state));}
+            ToolProgress p;p.current=QStringLiteral("%1: %2").arg(label,state);context.progress(p);
+            if(state.compare(wanted,Qt::CaseInsensitive)==0)return true;
+        }
+        return false;
+    };
+    if(action==QLatin1String("push")) {
+        data.insert("push",sessionCall(uefn,QStringLiteral("PushChanges"),{{"bVerseOnly",false}},600000,&error));
+        if(!error.isEmpty())return ToolResult::failure(error,data);
+        context.info(QStringLiteral("PushChanges: %1").arg(data.value("push").toString()));
+        return ToolResult::success(data);
+    }
+    context.info(QStringLiteral("Uploading %1 and launching a play-in-client session (private play-test, nothing is published).").arg(QFileInfo(openFile).fileName()));
+    const QString started=sessionCall(uefn,QStringLiteral("StartSession"),{},600000,&error);
+    data.insert("start_session",started);
+    if(!error.isEmpty()) {
+        // A long upload can outlive the RPC: the session status tells whether it went on.
+        context.warning(QStringLiteral("StartSession did not answer (%1); following the session status.").arg(error));
+        error.clear();
+    } else context.info(QStringLiteral("StartSession: %1").arg(started));
+    if(context.isCancelled())return ToolResult::cancel(data);
+    if(!poll(QStringLiteral("GetSessionStatus"),QStringLiteral("Connected"),20,QStringLiteral("Session"))) {
+        if(context.isCancelled())return ToolResult::cancel(data);
+        return ToolResult::failure(QStringLiteral("The Fortnite session did not reach Connected in 20 min; check UEFN and the Fortnite client."),data);
+    }
+    data.insert("session","Connected");
+    if(args.value("start_game").toBool(true)) {
+        QString gameState=sessionCall(uefn,QStringLiteral("GetGameState"),{},30000,&error);
+        error.clear();
+        if(gameState.compare(QLatin1String("Running"),Qt::CaseInsensitive)!=0) {
+            data.insert("start_game",sessionCall(uefn,QStringLiteral("StartGame"),{},300000,&error));
+            if(!error.isEmpty()) {context.warning(QStringLiteral("StartGame did not answer (%1); following the game state.").arg(error));error.clear();}
+        }
+        if(!poll(QStringLiteral("GetGameState"),QStringLiteral("Running"),10,QStringLiteral("Game"))) {
+            if(context.isCancelled())return ToolResult::cancel(data);
+            return ToolResult::failure(QStringLiteral("The session is connected but the match did not reach Running in 10 min."),data);
+        }
+        data.insert("game","Running");
+    }
+    // Client-side errors are evidence for the play-test report, not a failure by themselves.
+    const auto log=uefn.callTool(kSessionToolset,QStringLiteral("GetClientLogEntries"),{{"pattern","Error"},{"maxResults",50}},60000,&error);
+    if(error.isEmpty()) {
+        data.insert("client_errors",log);
+        const auto entries=log.toObject().value("Entries").toArray().size()+log.toObject().value("entries").toArray().size();
+        context.info(QStringLiteral("Client log: %1 line(s) matching Error.").arg(entries));
+    }
+    return ToolResult::success(data);
+}
+
 ToolResult openWindowTool(const QJsonObject&,ToolContext& context) {
     const auto config=UnrealConfig::load();
     McpClient ue(config.uePort);
@@ -418,6 +559,23 @@ void registerTools(ToolRegistry& registry) {
     exports.inputSchema={{"type","object"},{"properties",pack},{"required",QJsonArray{"pack_root"}}};
     exports.pathArguments={"pack_root"};
     registry.registerTool(exports,exportsTool);
+
+    ToolDescriptor fortniteStatus;
+    fortniteStatus.id="unreal.fortnite_status";fortniteStatus.module="unreal";fortniteStatus.title="Fortnite Session Status";
+    fortniteStatus.description="Reads the UEFN play-in-client session and match state and the project open in UEFN (port 8001). Read-only.";
+    fortniteStatus.inputSchema={{"type","object"},{"properties",QJsonObject{}}};
+    registry.registerTool(fortniteStatus,fortniteStatusTool);
+
+    ToolDescriptor session;
+    session.id="unreal.fortnite_session";session.module="unreal";session.title="Fortnite Play-Test Session";
+    session.description="start: uploads the pack's open UEFN project (it must be the configured one) to a private play-in-client session, waits for "
+                        "Connected, starts the match and waits for Running, then reads client log errors. push: re-sends changed content. "
+                        "stop: ends the match and the session. Nothing is published.";
+    session.inputSchema={{"type","object"},{"properties",QJsonObject{
+        {"action",QJsonObject{{"type","string"},{"enum",QJsonArray{"start","push","stop"}}}},
+        {"start_game",QJsonObject{{"type","boolean"},{"description","Start the match after connecting (default true)"}}}}}};
+    session.requiresConfirmation=true;
+    registry.registerTool(session,fortniteSessionTool);
 
     ToolDescriptor window;
     window.id="unreal.open_window";window.module="unreal";window.title="Open Pipeline Window in Unreal";
