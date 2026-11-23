@@ -28,6 +28,9 @@ bool BatchImageService::persist() {
         jobs.append(QJsonObject{{"id", j.id},
                                 {"remoteName", j.remoteName},
                                 {"title", j.title},
+                                {"deviceId", j.deviceId}, {"deviceName", j.deviceName},
+                                {"remoteOnly", j.remoteOnly},
+                                {"accountFingerprint", j.accountFingerprint},
                                 {"state", j.state},
                                 {"error", j.error},
                                 {"created", j.created.toString(Qt::ISODateWithMs)},
@@ -72,6 +75,10 @@ void BatchImageService::load() {
         j.id = o["id"].toString();
         j.remoteName = o["remoteName"].toString();
         j.title = o["title"].toString();
+        j.deviceId = o["deviceId"].toString();
+        j.deviceName = o["deviceName"].toString();
+        j.remoteOnly = o["remoteOnly"].toBool();
+        j.accountFingerprint = o["accountFingerprint"].toString();
         j.state = canonical(o["state"].toString());
         j.error = o["error"].toString();
         j.created = QDateTime::fromString(o["created"].toString(), Qt::ISODateWithMs);

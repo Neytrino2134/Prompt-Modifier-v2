@@ -1,6 +1,46 @@
 #include "BatchImageServiceSupport.h"
+#include <QSettings>
+#include <QSysInfo>
 
 namespace Services {
+namespace {
+QString newDeviceId() { return "dev_" + QUuid::createUuid().toString(QUuid::Id128); }
+}
+
+QString BatchImageService::deviceId() {
+    QSettings settings("PromptModifier2","PromptModifierApp");
+    auto id = settings.value("batch/deviceId").toString();
+    if (id.isEmpty()) {
+        id = newDeviceId();
+        settings.setValue("batch/deviceId", id);
+    }
+    return id;
+}
+
+QString BatchImageService::deviceName() {
+    const auto name = QSettings("PromptModifier2","PromptModifierApp").value("batch/deviceName").toString();
+    return name.isEmpty() ? QSysInfo::machineHostName() : name;
+}
+
+bool BatchImageService::isolateDevices() {
+    return QSettings("PromptModifier2","PromptModifierApp").value("batch/isolateDevices", true).toBool();
+}
+
+void BatchImageService::setDeviceSettings(const QString& name, bool isolate, bool renewId) {
+    QSettings settings("PromptModifier2","PromptModifierApp");
+    settings.setValue("batch/deviceName", name.trimmed().left(64));
+    settings.setValue("batch/isolateDevices", isolate);
+    if (renewId) settings.setValue("batch/deviceId", newDeviceId());
+    emit changed();
+}
+
+bool BatchImageService::canManage(const BatchImageJob& job) const {
+    if (!job.remoteOnly) return true;
+    if (!m_options.apiKey) return false;
+    const auto key = m_options.apiKey();
+    return !key.isEmpty() && job.accountFingerprint == batchAccount(key) &&
+           (!isolateDevices() || job.deviceId == deviceId());
+}
 
 BatchImageService &BatchImageService::instance() {
     static BatchImageService service;
@@ -8,7 +48,7 @@ BatchImageService &BatchImageService::instance() {
 }
 
 BatchImageService::BatchImageService() : BatchImageService(defaults()) {
-    connect(&GeminiClient::instance(), &GeminiClient::apiKeyChanged, this, [this] { refresh(); });
+    connect(&GeminiClient::instance(), &GeminiClient::apiKeyChanged, this, [this] { emit changed(); refresh(); });
 }
 
 BatchImageService::BatchImageService(BatchServiceOptions options, QObject *parent)
@@ -23,7 +63,7 @@ BatchImageService::BatchImageService(BatchServiceOptions options, QObject *paren
 }
 
 void BatchImageService::updatePollingTimer() {
-    const bool needed=std::any_of(m_jobs.begin(),m_jobs.end(),[](const auto& job){return !terminal(job.state);});
+    const bool needed=std::any_of(m_jobs.begin(),m_jobs.end(),[this](const auto& job){return !terminal(job.state)&&canManage(job);});
     if(needed&&!m_timer.isActive())m_timer.start();
     else if(!needed)m_timer.stop();
 }
@@ -90,5 +130,15 @@ bool BatchImageService::removeFinished(const QString& id) {
         auto previous=m_jobs;m_jobs.removeAt(i);
         if(!persist()){m_jobs=previous;return false;}emit changed();return true;
     }return false;
+}
+
+void BatchImageService::clearFinished() {
+    const auto previous = m_jobs;
+    m_jobs.erase(std::remove_if(m_jobs.begin(), m_jobs.end(), [this](const auto& job) {
+        return terminal(job.state) && !m_busy.contains(job.id);
+    }), m_jobs.end());
+    if (previous.size() == m_jobs.size()) return;
+    if (!persist()) { m_jobs = previous; return; }
+    emit changed();
 }
 } // namespace Services

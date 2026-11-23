@@ -11,10 +11,14 @@
 #include <QRegularExpression>
 #include <QFileInfo>
 #include <QJsonParseError>
+#include <QCryptographicHash>
 #include <algorithm>
 
 namespace Services {
 namespace {
+QString batchAccount(const QString& key) {
+    return QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha256).toHex());
+}
 QString canonical(QString state) {
     return state.replace("JOB_STATE_", "BATCH_STATE_");
 }

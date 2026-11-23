@@ -1,4 +1,5 @@
 #include "services/ModelCatalog.h"
+#include "services/BatchImageService.h"
 #include "SpeechModelChoices.h"
 #include "screenshot/ScreenshotSettingsPanel.h"
 #include "ShortcutRegistry.h"
@@ -330,6 +331,66 @@ void SettingsDialog::setupUi() {
     auto *appearancePage = addPage(createAppearanceTab(), "🎨 Appearance", "Themes, panel rendering, cursors, node controls and typography. Changes apply immediately.");
     auto *autosavePage = addPage(createAutosaveTab(), "💾 Autosave & Storage", "Session autosave interval and default folders for generated files.");
     auto *modelsPage = addPage(createModelsTab(), "🧠 Models & AI", "Default models and generation parameters for each task.");
+    auto* batchPage = new QWidget(this);
+    auto* batchSettings = new QVBoxLayout(batchPage);
+    QSettings batchPrefs("PromptModifier2", "PromptModifierApp");
+    auto& batches = Services::BatchImageService::instance();
+    batchSettings->addWidget(new QLabel("Device name", batchPage));
+    auto* batchName = new QLineEdit(batches.deviceName(), batchPage);
+    batchName->setMaxLength(64);
+    batchSettings->addWidget(batchName);
+    auto* identityRow = new QHBoxLayout;
+    auto* batchId = new QLineEdit(batches.deviceId(), batchPage);
+    batchId->setReadOnly(true);
+    auto* renewId = new QPushButton("New ID", batchPage);
+    identityRow->addWidget(new QLabel("Device ID", batchPage));
+    identityRow->addWidget(batchId, 1);
+    identityRow->addWidget(renewId);
+    batchSettings->addLayout(identityRow);
+    auto* isolate = new QCheckBox("Isolate server jobs by device ID", batchPage);
+    isolate->setChecked(batches.isolateDevices());
+    batchSettings->addWidget(isolate);
+    auto* isolationHelp = new QLabel("Turn off isolation to find tasks from other computers that use the same Gemini API key. Check server status discovers active jobs only.", batchPage);
+    isolationHelp->setWordWrap(true);
+    batchSettings->addWidget(isolationHelp);
+    auto* deviceFilter = new QComboBox(batchPage);
+    deviceFilter->addItem("This device", "current");
+    deviceFilter->addItem("All devices", "all");
+    for (const auto& job : batches.jobs()) {
+        if (!batches.canManage(job) || job.deviceId.isEmpty() ||
+            job.deviceId == batchId->text() || deviceFilter->findData(job.deviceId) >= 0) continue;
+        const auto label = job.deviceName.isEmpty() ? job.deviceId : QString("%1 (%2)").arg(job.deviceName, job.deviceId);
+        deviceFilter->addItem(label, job.deviceId);
+    }
+    const auto savedFilter = batchPrefs.value("batch/deviceFilter", "current").toString();
+    if (deviceFilter->findData(savedFilter) < 0) deviceFilter->addItem(savedFilter, savedFilter);
+    deviceFilter->setCurrentIndex(deviceFilter->findData(savedFilter));
+    batchSettings->addWidget(new QLabel("Device filter", batchPage));
+    batchSettings->addWidget(deviceFilter);
+    auto* statusFilter = new QComboBox(batchPage);
+    statusFilter->addItems({"Active", "Finished", "All statuses"});
+    statusFilter->setCurrentIndex(std::clamp(batchPrefs.value("batch/statusFilter", 0).toInt(), 0, 2));
+    batchSettings->addWidget(new QLabel("Status filter", batchPage));
+    batchSettings->addWidget(statusFilter);
+    batchSettings->addStretch();
+    auto saveBatch = [batchName, isolate, deviceFilter, statusFilter](bool renew) {
+        QSettings prefs("PromptModifier2", "PromptModifierApp");
+        prefs.setValue("batch/deviceFilter", deviceFilter->currentData());
+        prefs.setValue("batch/statusFilter", statusFilter->currentIndex());
+        Services::BatchImageService::instance().setDeviceSettings(batchName->text(), isolate->isChecked(), renew);
+    };
+    connect(batchName, &QLineEdit::editingFinished, batchPage, [saveBatch] { saveBatch(false); });
+    connect(isolate, &QCheckBox::toggled, batchPage, [saveBatch] { saveBatch(false); });
+    connect(deviceFilter, &QComboBox::currentIndexChanged, batchPage, [saveBatch] { saveBatch(false); });
+    connect(statusFilter, &QComboBox::currentIndexChanged, batchPage, [saveBatch] { saveBatch(false); });
+    connect(renewId, &QPushButton::clicked, batchPage, [batchPage, batchId, saveBatch] {
+        if (QMessageBox::question(batchPage, "Change Batch device ID",
+                                  "New submissions will use a new ID. Jobs keep their original device IDs. Continue?")
+            != QMessageBox::Yes) return;
+        saveBatch(true);
+        batchId->setText(Services::BatchImageService::deviceId());
+    });
+    auto* batchSettingsPage = addPage(batchPage, "Batch Jobs", "Device identity, server isolation and task filters.");
     auto *soundPage = addPage(createSoundTab(), "🔊 Sound", "Sound notifications for finished and failed generations.");
     auto *cloudPage = addPage(createCloudTab(), "☁️ Cloud & Backup", "Local project backups and cloud synchronization.");
     auto *trayPage = addPage(createTrayTab(), "🗔 Tray & Window", "System tray behavior when closing or minimizing the window.");
@@ -343,6 +404,7 @@ void SettingsDialog::setupUi() {
                  {{apiPage, IconType::SettingsGear, "API ключи", "Нужны для работы приложения: генерация текста, изображений и 3D через Gemini, OpenAI и Tripo.", true},
                   {appearancePage, IconType::PalettePicker, "Внешний вид", "Темы, стекло панелей, курсоры, размеры кнопок нод и шрифты."},
                   {modelsPage, IconType::GenerationBolt, "Модели и AI", "Модели по умолчанию и параметры генерации для каждой задачи."},
+                  {batchSettingsPage, IconType::ArchiveBox, "Batch Jobs", "Имя и ID устройства, изоляция и фильтры пакетных задач."},
                   {shortcutsPage, IconType::Lines, "Горячие клавиши", "Сочетания для команд, пресеты и Quick Favorites (клавиша Q)."},
                   {autosavePage, IconType::Save, "Автосохранение и хранилище", "Интервал автосохранения сессии и папки для сгенерированных файлов."},
                   {soundPage, IconType::StatusToggleBars, "Звук и уведомления", "Уведомления и звуки о завершении и ошибках генерации."},

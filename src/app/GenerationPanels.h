@@ -47,6 +47,9 @@ private:
     QVariantAnimation m_slide;QRect m_panelGeometry;float m_reveal{0};bool m_expanded{false};
     void updateSlidePosition();
     QComboBox* m_batchOrder{};
+    QComboBox *m_batchDevice{}, *m_batchStatus{};
+    QPushButton* m_clearBatch{};
+    void refreshBatchJobs();
     bool m_history;QTabWidget* m_tabs{};QListWidget *m_gallery{},*m_queue{},*m_batch{},*m_models{};
     QLineEdit* m_search{};QComboBox *m_state{},*m_type{};QLabel *m_summary{},*m_stats{};QSpinBox* m_limit{};QTimer m_refresh;
     void showTaskDetails(const QString& id);

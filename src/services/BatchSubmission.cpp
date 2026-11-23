@@ -1,6 +1,13 @@
 #include "BatchImageServiceSupport.h"
 
 namespace Services {
+namespace {
+QString remoteTitle(const BatchImageJob& job) {
+    auto deviceName = job.deviceName;
+    deviceName.replace('[', '(').replace(']', ')').replace('\n', ' ').replace('\r', ' ');
+    return QString("[%1] [name:%2] %3").arg(job.deviceId, deviceName, job.title);
+}
+}
 
 bool BatchImageService::validUploadUrl(const QUrl &url) const {
     if (!url.userInfo().isEmpty() || url.hasFragment())
@@ -52,15 +59,17 @@ QJsonObject BatchImageService::buildPayload(const QVector<BatchImageItem> &items
 QString BatchImageService::submit(const QVector<BatchImageItem> &items, const QString &title,
                                   const QString &document, quint64 nodeId, const QString &token) {
     QString error;
-    const auto payload = buildPayload(items, title, &error);
+    BatchImageJob job;
+    job.title = title;
+    job.deviceId = deviceId();
+    job.deviceName = deviceName();
+    const auto payload = buildPayload(items, remoteTitle(job), &error);
     if (!m_options.apiKey || m_options.apiKey().isEmpty())
         error = "Gemini API key is required.";
     if (!items.isEmpty() &&
         !QRegularExpression("^[a-zA-Z0-9._-]+$").match(items.first().request.model).hasMatch())
         error = "Invalid model identifier.";
-    BatchImageJob job;
     job.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    job.title = title;
     job.created = QDateTime::currentDateTimeUtc();
     job.items = items;
     for (auto &item : job.items) {
@@ -153,7 +162,7 @@ void BatchImageService::uploadRequests(const QString &id, const QString &model, 
     auto *job = find(id);
     if (!job)
         return;
-    const QString title = job->title;
+    const QString title = remoteTitle(*job);
     const QString dir = QFileInfo(m_path).absolutePath() + "/batch-inputs";
     QDir().mkpath(dir);
     const QString path = dir + "/" + id + ".jsonl";

@@ -20,6 +20,8 @@ struct BatchImageJob {
     bool cancelRequested{false}, cancelAcknowledged{false};
     int failures{0};
     QDateTime nextAttempt;
+    QString deviceId, deviceName, accountFingerprint;
+    bool remoteOnly{false};
 };
 struct BatchServiceOptions {
     QString storagePath, outputDirectory;
@@ -38,6 +40,14 @@ public:
     QString submit(const QVector<BatchImageItem>& items, const QString& title, const QString& document={}, quint64 nodeId=0, const QString& token={});
     void cancel(const QString& id);
     void refresh();
+    void checkStatus(const QString& id);
+    void syncActiveJobs();
+    void clearFinished();
+    static QString deviceId();
+    static QString deviceName();
+    static bool isolateDevices();
+    void setDeviceSettings(const QString& name, bool isolate, bool renewId = false);
+    bool canManage(const BatchImageJob& job) const;
     bool removeFinished(const QString& id);
     const QVector<BatchImageJob>& jobs() const { return m_jobs; }
     static bool terminal(const QString& state);
@@ -47,6 +57,7 @@ signals:
     void itemFinished(const QString& jobId,int frame,const QString& path,const QString& error);
     void jobFinished(const QString& jobId,bool success);
     void storageError(const QString& message);
+    void syncStatus(const QString& message);
 private:
     BatchImageService();
     void updatePollingTimer();
@@ -77,5 +88,7 @@ private:
     QHash<QString,QString> m_spoolPaths;
     bool m_invalidJournal{false};
     QVector<BatchImageJob> m_jobs;
+    bool m_syncing{false};
+    void listActivePage(const QString& key, const QString& token, QSet<QString> visited);
 };
 }

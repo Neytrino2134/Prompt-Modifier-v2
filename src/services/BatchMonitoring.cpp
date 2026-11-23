@@ -1,4 +1,6 @@
 #include "BatchImageServiceSupport.h"
+#include <QJsonArray>
+#include <QUrlQuery>
 
 namespace Services {
 
@@ -14,20 +16,105 @@ void BatchImageService::refresh() {
             ids << j.id;
     for (const auto &id : ids) {
         auto *j = find(id);
-        if (!j || m_busy.contains(id))
-            continue;
-        if (j->cancelRequested && !j->cancelAcknowledged)
-            sendCancel(id);
-        else if (!j->resultFile.isEmpty() && j->state == "Retrieving results")
-            downloadResults(id, j->resultFile);
-        else
-            poll(id);
+        if (j) checkStatus(id);
     }
+}
+
+void BatchImageService::checkStatus(const QString& id) {
+    const auto* job = find(id);
+    if (!job || !canManage(*job) || terminal(job->state) || m_busy.contains(id) ||
+        !resource(job->remoteName, "batches") || !m_options.apiKey || m_options.apiKey().isEmpty()) return;
+    if (job->cancelRequested && !job->cancelAcknowledged)
+        sendCancel(id);
+    else if (!job->resultFile.isEmpty() && job->state == "Retrieving results")
+        downloadResults(id, job->resultFile);
+    else
+        poll(id);
+}
+
+void BatchImageService::syncActiveJobs() {
+    if (m_syncing) return;
+    const auto key = m_options.apiKey ? m_options.apiKey() : QString{};
+    if (key.isEmpty()) {
+        emit syncStatus("Set a Gemini API key to check server status.");
+        return;
+    }
+    m_syncing = true;
+    emit syncStatus("Checking Gemini Batch jobs…");
+    refresh();
+    listActivePage(key, {}, {});
+}
+
+void BatchImageService::listActivePage(const QString& key, const QString& token, QSet<QString> visited) {
+    auto req = request("batches");
+    auto url = req.url();
+    QUrlQuery query;
+    query.addQueryItem("pageSize", "100");
+    if (!token.isEmpty()) query.addQueryItem("pageToken", QString::fromLatin1(QUrl::toPercentEncoding(token)));
+    url.setQuery(query);
+    req.setUrl(url);
+    auto* reply = m_network.get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, key, visited = std::move(visited)]() mutable {
+        reply->deleteLater();
+        auto finishSync = [this](const QString& text) { m_syncing = false; emit syncStatus(text); };
+        if (m_options.apiKey() != key) return finishSync("Gemini API key changed. Check status again.");
+        QJsonParseError parse;
+        const auto document = QJsonDocument::fromJson(reply->readAll(), &parse);
+        const auto body = document.object();
+        if (reply->error() != QNetworkReply::NoError) return finishSync(message(reply, body));
+        if (parse.error != QJsonParseError::NoError || !document.isObject())
+            return finishSync("Invalid response from Gemini Batch Jobs.");
+        const auto previous = m_jobs;
+        const auto fingerprint = batchAccount(key);
+        const auto entries = body.value("operations").toArray();
+        static const QRegularExpression tag(R"(^\[(dev_[a-zA-Z0-9_-]+)\]\s*(?:\[name:([^\]]*)\]\s*)?)");
+        for (const auto& value : entries) {
+            const auto entry = value.toObject();
+            const auto name = entry["name"].toString();
+            const auto meta = entry["metadata"].toObject();
+            const auto state = canonical(meta["state"].toString(entry["state"].toString()));
+            if (!resource(name, "batches") || entry["done"].toBool() || state.isEmpty() || terminal(state))
+                continue;
+            const auto exists = std::any_of(m_jobs.cbegin(), m_jobs.cend(), [&](const auto& job) {
+                return job.remoteName == name && (!job.remoteOnly || job.accountFingerprint == fingerprint);
+            });
+            if (exists) continue;
+            BatchImageJob job;
+            job.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+            job.remoteName = name;
+            job.title = meta["displayName"].toString(entry["displayName"].toString(name));
+            const auto match = tag.match(job.title);
+            if (match.hasMatch()) {
+                job.deviceId = match.captured(1);
+                job.deviceName = match.captured(2);
+                job.title = job.title.mid(match.capturedLength());
+                if (job.title.isEmpty()) job.title = name;
+            }
+            job.remoteOnly = true;
+            job.accountFingerprint = fingerprint;
+            if (!canManage(job)) continue;
+            job.state = state;
+            job.created = QDateTime::fromString(meta["createTime"].toString(entry["createTime"].toString()), Qt::ISODate);
+            m_jobs.push_back(std::move(job));
+        }
+        if (previous.size() != m_jobs.size()) {
+            if (!persist()) {
+                m_jobs = previous;
+                return finishSync("Could not save discovered Batch jobs.");
+            }
+            emit changed();
+        }
+        const auto next = body["nextPageToken"].toString();
+        if (next.isEmpty()) return finishSync("Server check complete. New active jobs only.");
+        if (visited.contains(next)) return finishSync("Gemini returned a repeated Batch page.");
+        visited.insert(next);
+        listActivePage(key, next, std::move(visited));
+    });
 }
 
 void BatchImageService::poll(const QString &id) {
     auto *j = find(id);
-    if (!j || terminal(j->state) || m_busy.contains(id) || !resource(j->remoteName, "batches"))
+    if (!j || !canManage(*j) || terminal(j->state) || m_busy.contains(id) || !resource(j->remoteName, "batches"))
         return;
     auto *reply = m_network.get(request(j->remoteName));
     track(id, reply);
@@ -37,7 +124,7 @@ void BatchImageService::poll(const QString &id) {
         if (!release(id, reply))
             return;
         auto *job = find(id);
-        if (!job || terminal(job->state))
+        if (!job || !canManage(*job) || terminal(job->state))
             return;
         if (reply->error() != QNetworkReply::NoError) {
             if (transient(reply))
@@ -63,7 +150,7 @@ void BatchImageService::poll(const QString &id) {
             state = "BATCH_STATE_PENDING";
         job->state = state;
         job->error = obj["error"].toObject()["message"].toString();
-        if (state == "BATCH_STATE_SUCCEEDED") {
+        if (state == "BATCH_STATE_SUCCEEDED" && !job->remoteOnly) {
             auto response = obj["response"].toObject();
             if (response.isEmpty())
                 response = obj["output"].toObject();
@@ -99,7 +186,7 @@ void BatchImageService::poll(const QString &id) {
 
 void BatchImageService::cancel(const QString &id) {
     auto *job = find(id);
-    if (!job || terminal(job->state) || job->cancelRequested)
+    if (!job || !canManage(*job) || terminal(job->state) || job->cancelRequested)
         return;
     job->cancelRequested = true;
     const bool creating = job->state == "Submitting";
@@ -119,7 +206,7 @@ void BatchImageService::cancel(const QString &id) {
 
 void BatchImageService::sendCancel(const QString &id) {
     auto *job = find(id);
-    if (!job || terminal(job->state) || m_busy.contains(id) || !resource(job->remoteName, "batches"))
+    if (!job || !canManage(*job) || terminal(job->state) || m_busy.contains(id) || !resource(job->remoteName, "batches"))
         return;
     auto *reply = m_network.post(request(job->remoteName + ":cancel"), QByteArray{});
     track(id, reply);
@@ -128,7 +215,7 @@ void BatchImageService::sendCancel(const QString &id) {
         if (!release(id, reply))
             return;
         auto *job = find(id);
-        if (!job || terminal(job->state))
+        if (!job || !canManage(*job) || terminal(job->state))
             return;
         if (reply->error() != QNetworkReply::NoError) {
             if (transient(reply)) {
