@@ -4,6 +4,7 @@
 #include <QHBoxLayout>
 #include <QMenu>
 #include <QResizeEvent>
+#include <QVariantAnimation>
 
 namespace UI {
 class HeaderModuleButton final : public QPushButton {
@@ -14,30 +15,27 @@ public:
 };
 class HeaderModeButton final : public QPushButton {
 public:
-    explicit HeaderModeButton(QWidget* parent) : QPushButton(parent) {
-        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-        setProperty("i18nKeepText", true);
-    }
-    int labelWidth() const {
-        return qMax(fontMetrics().horizontalAdvance("Direct"), fontMetrics().horizontalAdvance("Batch")) + 6;
-    }
+    explicit HeaderModeButton(QWidget* parent);
+    int labelWidth() const;
     bool compact() const { return m_compact; }
     void setCompact(bool compact) {
         if (m_compact == compact) return;
         m_compact = compact;
-        updateLabel();
+        updateGeometry();
+        update();
     }
-    void setBatch(bool batch) {
-        m_batch = batch;
-        updateLabel();
-    }
-    QSize sizeHint() const override {
-        // The style reserves 56 px on the right for the switch and 12 px on the left.
-        return {12 + iconSize().width() + 56 + 2 + (m_compact ? 0 : labelWidth()), 40};
-    }
+    void setBatch(bool batch, bool animate);
+    QIcon modeIcon() const { return m_batch ? m_batchIcon : m_directIcon; }
+    QSize sizeHint() const override;
     QSize minimumSizeHint() const override { return sizeHint(); }
+protected:
+    void paintEvent(QPaintEvent*) override;
 private:
-    void updateLabel() { setText(m_compact ? QString{} : m_batch ? QString("Batch") : QString("Direct")); }
+    void updateLanguage();
+    QString m_directText, m_batchText;
+    QIcon m_directIcon, m_batchIcon;
+    QVariantAnimation m_animation;
+    double m_progress{0.0};
     bool m_batch{false};
     bool m_compact{false};
 };
@@ -76,7 +74,7 @@ public:
         m_actions.fill(nullptr,optional.size());
         const auto addOptional=[&](int index){
             auto* source=optional[index];
-            auto* action=m_menu->addAction(source->icon(),source->toolTip());
+            auto* action=m_menu->addAction(source == m_modeButton ? m_modeButton->modeIcon() : source->icon(),source->toolTip());
             if(source->menu())action->setMenu(source->menu());
             else connect(action,&QAction::triggered,source,&QPushButton::click);
             m_actions[index]=action;
@@ -96,7 +94,9 @@ public:
             for(int i=0;i<m_optional.size();++i) {
                 m_actions[i]->setChecked(m_optional[i]->isChecked());
                 m_actions[i]->setEnabled(m_optional[i]->isEnabled());
-                m_actions[i]->setIcon(m_optional[i]->icon());
+                auto* button = m_optional[i];
+                m_actions[i]->setIcon(button == m_modeButton ? m_modeButton->modeIcon() : button->icon());
+                if (button == m_modeButton) m_actions[i]->setText(button->toolTip());
             }
         });
         m_arranging=false;arrange();

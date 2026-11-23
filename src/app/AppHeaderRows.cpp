@@ -26,7 +26,7 @@
 #include <QSvgRenderer>
 #include <QPainter>
 #include <QHBoxLayout>
-#include <QVariantAnimation>
+#include <QStyleOptionButton>
 #include "../services/BatchMode.h"
 
 #ifdef _WIN32
@@ -37,42 +37,88 @@
 #endif
 
 namespace UI {
-namespace {
-// Round switch drawn inside the Normal / Batch pill; green (emerald) while Batch API is on.
-class ModeSwitch final : public QWidget {
-public:
-    explicit ModeSwitch(QWidget* parent) : QWidget(parent) {
-        setObjectName("modeSwitch");setFixedSize(38, 22);setAttribute(Qt::WA_TransparentForMouseEvents);
-        m_anim = new QVariantAnimation(this);m_anim->setDuration(150);m_anim->setEasingCurve(QEasingCurve::OutCubic);
-        connect(m_anim, &QVariantAnimation::valueChanged, this, [this](const QVariant& v){m_t = v.toDouble();update();});
-    }
-    void setOn(bool on, bool animate) {
-        m_anim->stop();
-        if (!animate || !isVisible()) {m_t = on ? 1.0 : 0.0;update();return;}
-        m_anim->setStartValue(m_t);m_anim->setEndValue(on ? 1.0 : 0.0);m_anim->start();
-    }
-protected:
-    void paintEvent(QPaintEvent*) override {
-        QPainter p(this);p.setRenderHint(QPainter::Antialiasing);
-        const QColor off(0x33, 0x46, 0x5c), on = Theme::emerald();
-        const auto mix = [&](int a, int b){return int(a + (b - a) * m_t);};
-        p.setPen(Qt::NoPen);p.setBrush(QColor(mix(off.red(), on.red()), mix(off.green(), on.green()), mix(off.blue(), on.blue())));
-        p.drawRoundedRect(QRectF(0, 1, width(), height() - 2), 10, 10);
-        p.setBrush(QColor("#e2f1ff"));p.drawEllipse(QPointF(11 + (width() - 22) * m_t, height() / 2.), 8, 8);
-    }
-private:
-    QVariantAnimation* m_anim{nullptr};double m_t{0.0};
-};
-// Pill look for the current global mode: neutral for Normal, emerald for Batch.
-void applyModePill(HeaderModeButton* pill, bool batch, bool animate) {
-    pill->setBatch(batch);
-    pill->setAccessibleName(batch ? "Batch mode" : "Direct mode");
-    pill->setIcon(VectorIcons::get(batch ? IconType::Cube3D : IconType::GenerationBolt, 24, batch ? "#5eead4" : "#ffce6f", batch ? "#5eead4" : "#ffce6f", batch ? "#5eead4" : "#ffce6f"));
-    pill->setStyleSheet(Design::buttons() + (batch
-        ? "QPushButton {padding:0 56px 0 12px;background:rgba(13,148,136,0.24);border:1px solid #0d9488;color:#b9f6ee;} QPushButton:hover {background:rgba(13,148,136,0.38);}"
-        : "QPushButton {padding:0 56px 0 12px;}"));
-    if (auto* sw = pill->findChild<QWidget*>("modeSwitch"))static_cast<ModeSwitch*>(sw)->setOn(batch, animate);
+
+HeaderModeButton::HeaderModeButton(QWidget* parent)
+    : QPushButton(parent),
+      m_directIcon(VectorIcons::get(IconType::GenerationBolt, 24, "#ffce6f", "#ffce6f", "#ffce6f")),
+      m_batchIcon(VectorIcons::get(IconType::Cube3D, 24, "#5eead4", "#5eead4", "#5eead4")) {
+    setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    setProperty("i18nKeepText", true);
+    m_animation.setDuration(150);
+    m_animation.setEasingCurve(QEasingCurve::OutCubic);
+    connect(&m_animation, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
+        m_progress = value.toDouble();
+        update();
+    });
+    connect(&I18n::Controller::instance(), &I18n::Controller::languageChanged, this, &HeaderModeButton::updateLanguage);
+    updateLanguage();
 }
+
+void HeaderModeButton::updateLanguage() {
+    const bool russian = I18n::Controller::instance().language() == "RU";
+    m_directText = russian ? "Прямой" : "Direct";
+    m_batchText = russian ? "Отложенный" : "Batch";
+    setToolTip(russian ? "Переключить прямой / отложенный режим" : "Switch between Direct and Batch");
+    setAccessibleName(m_batch ? m_batchText : m_directText);
+    updateGeometry();
+    update();
+}
+
+int HeaderModeButton::labelWidth() const {
+    return qMax(fontMetrics().horizontalAdvance(m_directText), fontMetrics().horizontalAdvance(m_batchText)) + 6;
+}
+
+QSize HeaderModeButton::sizeHint() const {
+    return {94 + (m_compact ? 0 : labelWidth()), 40};
+}
+
+void HeaderModeButton::setBatch(bool batch, bool animate) {
+    m_batch = batch;
+    setAccessibleName(batch ? m_batchText : m_directText);
+    m_animation.stop();
+    const double target = batch ? 1.0 : 0.0;
+    if (animate && isVisible() && m_progress != target) {
+        m_animation.setStartValue(m_progress);
+        m_animation.setEndValue(target);
+        m_animation.start();
+    } else {
+        m_progress = target;
+    }
+    update();
+}
+
+void HeaderModeButton::paintEvent(QPaintEvent*) {
+    // Paint both states within the same geometry so changing the mode never invalidates the row layout.
+    QStyleOptionButton option;
+    initStyleOption(&option);
+    QPainter painter(this);
+    style()->drawControl(QStyle::CE_PushButton, &option, &painter, this);
+    painter.setRenderHint(QPainter::Antialiasing);
+
+    if (m_progress > 0) {
+        const QRectF border = QRectF(rect()).adjusted(.5, .5, -.5, -.5);
+        painter.setBrush(QColor(13, 148, 136, qRound(64 * m_progress)));
+        painter.setPen(QColor(13, 148, 136, qRound(255 * m_progress)));
+        painter.drawRoundedRect(border, 8, 8);
+    }
+    modeIcon().paint(&painter, QRect(12, (height() - 24) / 2, 24, 24));
+    if (!m_compact) {
+        painter.setPen(m_batch ? QColor("#b9f6ee") : option.palette.color(QPalette::ButtonText));
+        painter.drawText(QRect(42, 0, width() - 100, height()), Qt::AlignLeft | Qt::AlignVCenter,
+                         m_batch ? m_batchText : m_directText);
+    }
+
+    const QRectF track(width() - 50, (height() - 20) / 2.0, 38, 20);
+    const QColor off("#33465c"), on = Theme::emerald();
+    const auto mix = [this](int a, int b) { return qRound(a + (b - a) * m_progress); };
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(mix(off.red(), on.red()), mix(off.green(), on.green()), mix(off.blue(), on.blue())));
+    painter.drawRoundedRect(track, 10, 10);
+    painter.setBrush(QColor("#e2f1ff"));
+    painter.drawEllipse(QPointF(track.left() + 11 + 16 * m_progress, track.center().y()), 8, 8);
+}
+
+namespace {
 QIcon headerIcon(IconType type,int size=20,const QString& normal="#94a3b8",
                  const QString& active="#94a3b8",const QString& ="#94a3b8") {
     return VectorIcons::get(type,size,normal,active=="#ffffff"?normal:active,normal);
@@ -215,7 +261,6 @@ void AppHeader::createRow1Titlebar() {
     m_modePillBtn = modeButton;
     m_modePillBtn->setFixedHeight(40);
     m_modePillBtn->setCursor(Qt::PointingHandCursor);
-    m_modePillBtn->setToolTip("Switch between Direct and Batch");
     connect(m_modePillBtn, &QPushButton::clicked, this, &AppHeader::onModePillClicked);
     layout->addWidget(m_modePillBtn);
 
@@ -452,15 +497,13 @@ void AppHeader::createRow1Titlebar() {
     m_historyBtn->setIcon(headerIcon(IconType::HistoryClock,24,"#94a3b8","#00d2ff","#ffffff"));
     for(auto* button:{m_themeBtn,m_panelBgBtn,m_cursorSkinBtn})button->setProperty("hideMenuIndicator",true);
     Design::role(m_closeBtn,"danger");Design::whiteIconOnHover(m_closeBtn,IconType::WinClose);
-    {   // global Normal / Batch state: the round switch lives inside the pill and follows Services::BatchMode
-        auto* pillLayout = new QHBoxLayout(m_modePillBtn);pillLayout->setContentsMargins(0, 0, 12, 0);pillLayout->addStretch();
-        pillLayout->addWidget(new ModeSwitch(m_modePillBtn));
-        m_isBatchMode = Services::BatchMode::instance().enabled();
-        applyModePill(modeButton, m_isBatchMode, false);
-        connect(&Services::BatchMode::instance(), &Services::BatchMode::changed, this, [this, modeButton](bool on) {
-            m_isBatchMode = on;applyModePill(modeButton, on, true);emit batchModeToggled(on);
-        });
-    }
+    m_isBatchMode = Services::BatchMode::instance().enabled();
+    modeButton->setBatch(m_isBatchMode, false);
+    connect(&Services::BatchMode::instance(), &Services::BatchMode::changed, this, [this, modeButton](bool on) {
+        m_isBatchMode = on;
+        modeButton->setBatch(on, true);
+        emit batchModeToggled(on);
+    });
     static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_queueDrawerBtn,m_historyBtn,editorBtn,captureBtn,clipboardBtn,m_statusLineToggleBtn,m_helpBtn,m_langBtn,m_notificationsBtn,m_settingsBtn,m_mainMenuToggleBtn,m_modePillBtn},downloadsBtn,logoBox,mediaBtn,
         {m_notificationsBtn,m_mainMenuToggleBtn,m_statusLineToggleBtn,m_queueDrawerBtn,m_historyBtn,m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,hideToolsBtn},hideToolsBtn,modeButton);
     m_mainLayout->addWidget(m_row1Widget);
