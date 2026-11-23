@@ -12,6 +12,35 @@ public:
     QSize sizeHint() const override { return layout()?layout()->sizeHint():QPushButton::sizeHint(); }
     QSize minimumSizeHint() const override { return layout()?layout()->minimumSize():QPushButton::minimumSizeHint(); }
 };
+class HeaderModeButton final : public QPushButton {
+public:
+    explicit HeaderModeButton(QWidget* parent) : QPushButton(parent) {
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        setProperty("i18nKeepText", true);
+    }
+    int labelWidth() const {
+        return qMax(fontMetrics().horizontalAdvance("Direct"), fontMetrics().horizontalAdvance("Batch")) + 6;
+    }
+    bool compact() const { return m_compact; }
+    void setCompact(bool compact) {
+        if (m_compact == compact) return;
+        m_compact = compact;
+        updateLabel();
+    }
+    void setBatch(bool batch) {
+        m_batch = batch;
+        updateLabel();
+    }
+    QSize sizeHint() const override {
+        // The style reserves 56 px on the right for the switch and 12 px on the left.
+        return {12 + iconSize().width() + 56 + 2 + (m_compact ? 0 : labelWidth()), 40};
+    }
+    QSize minimumSizeHint() const override { return sizeHint(); }
+private:
+    void updateLabel() { setText(m_compact ? QString{} : m_batch ? QString("Batch") : QString("Direct")); }
+    bool m_batch{false};
+    bool m_compact{false};
+};
 // Keep essential window controls reachable at narrow widths. Overflow actions
 // forward to the original buttons, so shortcuts, menus and signals stay intact.
 class HeaderActionRow final : public QWidget {
@@ -19,9 +48,10 @@ public:
     using QWidget::QWidget;
     // media: always lives in the "More tools" menu. tools: the group "Hide tools" collapses. folder: the "More" button goes right after it.
     void enableOverflow(const QList<QPushButton*>& optional,QWidget* folder,QWidget* decoration,QPushButton* media,
-                        const QList<QWidget*>& tools,QPushButton* hideTools) {
+                        const QList<QWidget*>& tools,QPushButton* hideTools,HeaderModeButton* modeButton=nullptr) {
         m_arranging=true;
         m_decoration=decoration;
+        m_modeButton=modeButton;
         m_tools=tools;m_media=media;
         connect(hideTools,&QPushButton::clicked,this,[this]{setToolsHidden(true);});
         layout()->setSizeConstraint(QLayout::SetNoConstraint);
@@ -93,6 +123,14 @@ private:
         for(auto* button:m_optional)if(button->isHidden()&&!forced(button))needed+=qMax(button->minimumWidth(),button->minimumSizeHint().width())+step;
         needed+=m_more->width()+step; // the More button is always shown (media panel lives in it)
         if(m_decoration->isHidden())needed+=m_decoration->sizeHint().width()+step;
+        if (m_modeButton) {
+            const int labelWidth = m_modeButton->labelWidth();
+            // Compute the full width from either layout so repeated layout requests cannot flip the label.
+            if (m_modeButton->compact()) needed += labelWidth;
+            const bool compact = needed > width();
+            m_modeButton->setCompact(compact);
+            if (compact) needed -= labelWidth;
+        }
         int hidden=0;
         QList<QPushButton*> overflowed;
         for(auto* button:m_optional) {
@@ -126,6 +164,7 @@ private:
     QPushButton* m_more=nullptr;
     QMenu* m_menu=nullptr;
     QWidget* m_decoration=nullptr;
+    HeaderModeButton* m_modeButton=nullptr;
     bool m_arranging=false;
     int m_layoutPasses=0;
 };

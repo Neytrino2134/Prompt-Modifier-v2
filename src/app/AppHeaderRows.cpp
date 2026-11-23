@@ -64,8 +64,9 @@ private:
     QVariantAnimation* m_anim{nullptr};double m_t{0.0};
 };
 // Pill look for the current global mode: neutral for Normal, emerald for Batch.
-void applyModePill(QPushButton* pill, bool batch, bool animate) {
-    pill->setText(batch ? "Deferred · Batch" : "Normal · Direct");
+void applyModePill(HeaderModeButton* pill, bool batch, bool animate) {
+    pill->setBatch(batch);
+    pill->setAccessibleName(batch ? "Batch mode" : "Direct mode");
     pill->setIcon(VectorIcons::get(batch ? IconType::Cube3D : IconType::GenerationBolt, 24, batch ? "#5eead4" : "#ffce6f", batch ? "#5eead4" : "#ffce6f", batch ? "#5eead4" : "#ffce6f"));
     pill->setStyleSheet(Design::buttons() + (batch
         ? "QPushButton {padding:0 56px 0 12px;background:rgba(13,148,136,0.24);border:1px solid #0d9488;color:#b9f6ee;} QPushButton:hover {background:rgba(13,148,136,0.38);}"
@@ -209,12 +210,12 @@ void AppHeader::createRow1Titlebar() {
 
     layout->addStretch();
 
-    // 3. Center Mode Pill Switcher (Realtime ⚡ vs Batch API 📦 -50%)
-    m_modePillBtn = new QPushButton(m_row1Widget);
+    // 3. Center mode switch
+    auto* modeButton = new HeaderModeButton(m_row1Widget);
+    m_modePillBtn = modeButton;
     m_modePillBtn->setFixedHeight(40);
     m_modePillBtn->setCursor(Qt::PointingHandCursor);
-    m_modePillBtn->setText("⚡ Realtime Direct   [Direct]");
-    m_modePillBtn->setToolTip("Realtime / Batch API (-50%)");
+    m_modePillBtn->setToolTip("Switch between Direct and Batch");
     connect(m_modePillBtn, &QPushButton::clicked, this, &AppHeader::onModePillClicked);
     layout->addWidget(m_modePillBtn);
 
@@ -455,13 +456,13 @@ void AppHeader::createRow1Titlebar() {
         auto* pillLayout = new QHBoxLayout(m_modePillBtn);pillLayout->setContentsMargins(0, 0, 12, 0);pillLayout->addStretch();
         pillLayout->addWidget(new ModeSwitch(m_modePillBtn));
         m_isBatchMode = Services::BatchMode::instance().enabled();
-        applyModePill(m_modePillBtn, m_isBatchMode, false);
-        connect(&Services::BatchMode::instance(), &Services::BatchMode::changed, this, [this](bool on) {
-            m_isBatchMode = on;applyModePill(m_modePillBtn, on, true);emit batchModeToggled(on);
+        applyModePill(modeButton, m_isBatchMode, false);
+        connect(&Services::BatchMode::instance(), &Services::BatchMode::changed, this, [this, modeButton](bool on) {
+            m_isBatchMode = on;applyModePill(modeButton, on, true);emit batchModeToggled(on);
         });
     }
-    static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_queueDrawerBtn,m_historyBtn,editorBtn,captureBtn,clipboardBtn,m_modePillBtn,m_statusLineToggleBtn,m_helpBtn,m_langBtn,m_notificationsBtn,m_settingsBtn,m_mainMenuToggleBtn},downloadsBtn,logoBox,mediaBtn,
-        {m_notificationsBtn,m_mainMenuToggleBtn,m_statusLineToggleBtn,m_queueDrawerBtn,m_historyBtn,m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,hideToolsBtn},hideToolsBtn);
+    static_cast<HeaderActionRow*>(m_row1Widget)->enableOverflow({m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,m_queueDrawerBtn,m_historyBtn,editorBtn,captureBtn,clipboardBtn,m_statusLineToggleBtn,m_helpBtn,m_langBtn,m_notificationsBtn,m_settingsBtn,m_mainMenuToggleBtn,m_modePillBtn},downloadsBtn,logoBox,mediaBtn,
+        {m_notificationsBtn,m_mainMenuToggleBtn,m_statusLineToggleBtn,m_queueDrawerBtn,m_historyBtn,m_themeBtn,m_panelBgBtn,m_cursorSkinBtn,hideToolsBtn},hideToolsBtn,modeButton);
     m_mainLayout->addWidget(m_row1Widget);
 }
 
