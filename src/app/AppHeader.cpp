@@ -37,7 +37,9 @@ AppHeader::AppHeader(QWidget *parent) : QWidget(parent) {
         }
         for(auto* b:findChildren<QPushButton*>()) {
             if(dynamic_cast<HeaderModuleButton*>(b) || (m_tabsBar && m_tabsBar->isAncestorOf(b)))continue;
-            HeaderAppearance::button(b,b->text().isEmpty() || b==m_langBtn);
+            // The mode switch paints its own label and has a wider size hint than icon buttons.
+            const bool square = b != m_modePillBtn && (b->text().isEmpty() || b==m_langBtn);
+            HeaderAppearance::button(b,square);
         }
         if(m_statusToggleBtn) {  // same size and shape as its neighbours, a smaller glyph, neutral hover / pressed colours
             const int glyph=qMax(10,HeaderAppearance::iconSize()-6);

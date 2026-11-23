@@ -69,7 +69,7 @@ int HeaderModeButton::labelWidth() const {
 }
 
 QSize HeaderModeButton::sizeHint() const {
-    return {94 + (m_compact ? 0 : labelWidth()), 40};
+    return {94 + (m_compact ? 0 : labelWidth()), minimumHeight()};
 }
 
 void HeaderModeButton::setBatch(bool batch, bool animate) {
@@ -99,23 +99,27 @@ void HeaderModeButton::paintEvent(QPaintEvent*) {
         const QRectF border = QRectF(rect()).adjusted(.5, .5, -.5, -.5);
         painter.setBrush(QColor(13, 148, 136, qRound(64 * m_progress)));
         painter.setPen(QColor(13, 148, 136, qRound(255 * m_progress)));
-        painter.drawRoundedRect(border, 8, 8);
+        const qreal radius = qMin(8.0, height() / 2.0);
+        painter.drawRoundedRect(border, radius, radius);
     }
-    modeIcon().paint(&painter, QRect(12, (height() - 24) / 2, 24, 24));
+    const int iconExtent = qMin(24, height() - 4);
+    modeIcon().paint(&painter, QRect(12 + (24 - iconExtent) / 2, (height() - iconExtent) / 2, iconExtent, iconExtent));
     if (!m_compact) {
         painter.setPen(m_batch ? QColor("#b9f6ee") : option.palette.color(QPalette::ButtonText));
         painter.drawText(QRect(42, 0, width() - 100, height()), Qt::AlignLeft | Qt::AlignVCenter,
                          m_batch ? m_batchText : m_directText);
     }
 
-    const QRectF track(width() - 50, (height() - 20) / 2.0, 38, 20);
+    const qreal trackHeight = qMin(20, height() - 4);
+    const qreal radius = trackHeight / 2;
+    const QRectF track(width() - 50, (height() - trackHeight) / 2, 38, trackHeight);
     const QColor off("#33465c"), on = Theme::emerald();
     const auto mix = [this](int a, int b) { return qRound(a + (b - a) * m_progress); };
     painter.setPen(Qt::NoPen);
     painter.setBrush(QColor(mix(off.red(), on.red()), mix(off.green(), on.green()), mix(off.blue(), on.blue())));
-    painter.drawRoundedRect(track, 10, 10);
+    painter.drawRoundedRect(track, radius, radius);
     painter.setBrush(QColor("#e2f1ff"));
-    painter.drawEllipse(QPointF(track.left() + 11 + 16 * m_progress, track.center().y()), 8, 8);
+    painter.drawEllipse(QPointF(track.left() + 11 + 16 * m_progress, track.center().y()), radius - 2, radius - 2);
 }
 
 namespace {
