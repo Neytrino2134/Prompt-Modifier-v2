@@ -463,6 +463,39 @@ void MarketplacePage::runUploadStep(const QString& step) {
         title=thumbnail?QStringLiteral("Uploading the thumbnail"):QStringLiteral("Uploading %1 gallery images").arg(names.size());
         doneChip=thumbnail?QStringLiteral("Thumbnail uploaded"):QStringLiteral("Gallery uploaded");
         failChip=thumbnail?QStringLiteral("Thumbnail not uploaded"):QStringLiteral("Gallery not uploaded");
+    } else if(step.startsWith(QLatin1String("format_"))) {
+        if(existing.isEmpty()) {QMessageBox::information(this,"Add Format","Create the listing first (stage 1).");return;}
+        QString format;
+        for(const auto& s:Market::uploadSteps())if(s.id==step)format=s.format;
+        const QStringList archives=Market::formatArchives(packRoot(),format);
+        if(archives.isEmpty()) {
+            QMessageBox::warning(this,"Add Format",QStringLiteral("No %1 archive in the pack's Output. Build it in Package Builder first.").arg(format));
+            return;
+        }
+        QString zip=archives.first();
+        if(archives.size()>1) {
+            zip=QFileDialog::getOpenFileName(this,QStringLiteral("Choose the %1 archive").arg(format),archives.first(),"ZIP archive (*.zip)");
+            if(zip.isEmpty())return;
+        }
+        const QFileInfo file(zip);
+        const bool done=m_uploadState.value("steps").toObject().value(step).toObject().value("status").toString()==QLatin1String("done");
+        QMessageBox box(this);
+        box.setWindowTitle(QStringLiteral("Add %1").arg(format));
+        box.setIcon(QMessageBox::Question);
+        box.setText(QStringLiteral("Add the %1 format to listing %2?").arg(format,existing.left(8)));
+        box.setInformativeText(QStringLiteral("File: %1 (%2)\n\nFab: Add new format → %3 → Upload your files → Confirm. Then its technical details are filled "
+                                              "from the pack's MeshInfo / ProjectInfo. The upload can take a while; keep the Fab tab and the side panel open.%4")
+            .arg(file.fileName(),Package::formatBytes(file.size()),format,
+                 done?QStringLiteral("\n\nThis step was done before: if the format is already on Fab, only its fields are filled again."):QString()));
+        auto* add=box.addButton("Add Format",QMessageBox::AcceptRole);
+        box.addButton(QMessageBox::Cancel);
+        box.setDefaultButton(add);
+        box.exec();
+        if(box.clickedButton()!=add)return;
+        args.insert("step",step);
+        args.insert("file",QDir::toNativeSeparators(file.absoluteFilePath()));
+        tool="market.add_format";title=QStringLiteral("Adding %1").arg(format);
+        doneChip=QStringLiteral("%1 added").arg(format);failChip=QStringLiteral("%1 not added").arg(format);
     } else return;   // later stages are added one by one
     m_current->setText(title+QStringLiteral("…"));
     setChip(m_chip,title+QStringLiteral("…"),ChipState::Busy);

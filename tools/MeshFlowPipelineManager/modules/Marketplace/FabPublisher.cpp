@@ -265,7 +265,7 @@ const QList<UploadStep>& uploadSteps() {
         {"gallery",3,"Media gallery",{},true},
         {"format_ue",4,"Unreal Engine","Unreal Engine",false},
         {"format_blender",4,"Blender","Blender",false},
-        {"format_fbx",4,"FBX","FBX",false},
+        {"format_fbx",4,"FBX","FBX",true},
         {"format_glb",4,"GLB","GLB",false},
         {"format_uefn",4,"UEFN Source","UEFN Source",false},
         {"format_zbrush",4,"ZBrush","ZBrush",false},
@@ -672,6 +672,61 @@ ToolResult uploadMediaTool(const QJsonObject& args,ToolContext& context) {
     return result;
 }
 
+// Stage 4: one format per step. Add new format with the Output archive, then fill its technical details
+// from the panel data (imported in stage 2). A format already attached is only filled.
+ToolResult addFormatTool(const QJsonObject& args,ToolContext& context) {
+    const QString pack=clean(args.value("pack_root").toString());
+    const QString stepId=args.value("step").toString();
+    const UploadStep* step=nullptr;
+    for(const auto& s:uploadSteps())if(s.id==stepId && s.stage==4)step=&s;
+    if(!step)return ToolResult::failure(QStringLiteral("Unknown format step \"%1\".").arg(stepId));
+    if(pack.isEmpty() || !QFileInfo(pack).isDir())return ToolResult::failure(QStringLiteral("Pack folder not found: %1").arg(pack));
+    const QStringList archives=formatArchives(pack,step->format);
+    if(archives.isEmpty())return ToolResult::failure(QStringLiteral("No %1 archive in %2. Build it in Package Builder first.").arg(step->format,QDir::toNativeSeparators(outputFolder(pack))));
+    QString zip=args.value("file").toString().trimmed();
+    if(zip.isEmpty()) {
+        if(archives.size()>1)return ToolResult::failure(QStringLiteral("Several %1 archives in Output (%2); name the file.").arg(step->format,archives.join(", ")),{{"archives",QJsonArray::fromStringList(archives)}});
+        zip=archives.first();
+    }
+    auto state=loadUploadState(pack);
+    BridgeClient client(BridgeConfig::load());
+    QString error;
+    if(!connectBridge(client,context,&error))return ToolResult::failure(error);
+    if(!client.panelConnected())return ToolResult::failure(checkEditor(client));
+    QString id;
+    if(const auto problem=requirePackListing(client,state,context,&id);!problem.isEmpty())return ToolResult::failure(problem);
+    const auto record=[&](const QString& status,const QString& message){
+        state=withUploadStep(state,step->id,status,message);
+        QString e;if(!saveUploadState(pack,state,&e))context.warning(e);
+    };
+    const QFileInfo file(zip);
+    context.info(QStringLiteral("Adding %1 to listing %2 with %3 (%4). Keep the Fab tab and the side panel open.")
+                     .arg(step->format,id.left(8),file.fileName(),Package::formatBytes(file.size())));
+    const auto added=client.execute(QStringLiteral("fab_add_format"),{{"format",step->format},{"path",QDir::toNativeSeparators(file.absoluteFilePath())}},
+                                    context.cancelFlag,&error,3600000);
+    auto result=outcomeResult(QStringLiteral("fab_add_format"),added,error,context);
+    QString summary=added.value("result").toObject().value("message").toString();
+    if(!result.ok) {
+        if(result.cancelled) {record(QStringLiteral("cancelled"),QStringLiteral("Cancelled; check the format in Fab."));return result;}
+        if(!result.error.contains(QLatin1String("already attached"))) {record(QStringLiteral("failed"),result.error);return result;}
+        context.warning(QStringLiteral("%1 is already on the listing; filling its fields only.").arg(step->format));
+        summary=QStringLiteral("%1 already attached").arg(step->format);
+    }
+    // Technical details from the panel's data for this format.
+    const auto filled=client.execute(QStringLiteral("fab_fill_formats"),{{"formats",QJsonArray{step->format}}},context.cancelFlag,&error,600000);
+    const auto results=filled.value("result").toObject().value("results").toObject().value(step->format).toObject();
+    const auto issues=results.value("issues").toArray();
+    for(const auto& issue:issues)context.warning(QStringLiteral("%1: %2").arg(step->format,issue.toString()));
+    QString fields;
+    if(filled.value("status").toString()==QLatin1String("completed") || !results.isEmpty())
+        fields=QStringLiteral("%1 fields set%2").arg(results.value("updated").toInt()).arg(issues.isEmpty()?QString():QStringLiteral(", %1 issue(s)").arg(issues.size()));
+    else fields=QStringLiteral("fields not filled (%1)").arg(error.isEmpty()?filled.value("error").toString():error);
+    context.info(QStringLiteral("%1: %2").arg(step->format,fields));
+    record(QStringLiteral("done"),QStringLiteral("%1 · %2").arg(summary,fields));
+    result=ToolResult::success({{"format",step->format},{"file",QDir::toNativeSeparators(file.absoluteFilePath())},{"message",summary},{"fields",results}});
+    return result;
+}
+
 ToolResult validateTool(const QJsonObject&,ToolContext& context) {
     BridgeClient client(BridgeConfig::load());
     QString error;
@@ -815,6 +870,20 @@ void registerTools(ToolRegistry& registry) {
     media.pathArguments={"pack_root"};
     media.writesFiles=true;media.requiresConfirmation=true;
     registry.registerTool(media,uploadMediaTool);
+
+    auto formatProperties=packProperty;
+    formatProperties.insert("step",QJsonObject{{"type","string"},{"description","Upload step: format_ue, format_blender, format_fbx, format_glb, format_uefn, format_zbrush, format_gltf"}});
+    formatProperties.insert("file",stringProperty("Optional .zip; default: the format's archive in <pack>/Output"));
+    ToolDescriptor addFormat;
+    addFormat.id="market.add_format";
+    addFormat.module="marketplace";
+    addFormat.title="Add Format on Fab";
+    addFormat.description="Upload stage 4, one format: Add new format on the pack's listing with the Output archive (uploaded and confirmed in Fab), "
+                          "then fills the format's technical details from the panel data. A format already attached is only filled."+bridgeNote;
+    addFormat.inputSchema={{"type","object"},{"properties",formatProperties},{"required",QJsonArray{"pack_root","step"}}};
+    addFormat.pathArguments={"pack_root"};
+    addFormat.writesFiles=true;addFormat.requiresConfirmation=true;
+    registry.registerTool(addFormat,addFormatTool);
 
     ToolDescriptor validate;
     validate.id="market.validate_listing";

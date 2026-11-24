@@ -416,6 +416,11 @@ private slots:
         // The pack above already has 01_Thumbnail.jpg: both are found, and the upload then asks for exactly one.
         QCOMPARE(media.value("thumbnails").toArray(),(QJsonArray{"01_Thumbnail.jpg","01_Thumbnail_A.jpg"}));
         QCOMPARE(media.value("gallery").toArray(),(QJsonArray{"02_Presentation.jpg","10_Render.jpg"}));
+        // Stage 4: a format step needs a known step id; several archives need the file named.
+        const auto badStep=dispatcher.invokeSync("market.add_format",{{"pack_root",pack},{"step","format_usdz"}},Caller::Ui);
+        QVERIFY(!badStep.ok && badStep.error.contains("Unknown format step"));
+        const auto several=dispatcher.invokeSync("market.add_format",{{"pack_root",pack},{"step","format_ue"}},Caller::Ui);
+        QVERIFY(!several.ok && several.error.contains("Several Unreal Engine archives"));
     }
 
     void marketplaceBridgeClient() {
