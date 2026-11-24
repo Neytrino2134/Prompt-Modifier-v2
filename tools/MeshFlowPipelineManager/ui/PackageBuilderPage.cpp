@@ -548,8 +548,9 @@ void PackageBuilderPage::fillTable(const ScanResult& result) {
         auto* copyButton=new QToolButton(copyCell);
         copyButton->setIcon(Theme::icon("play",14));
         copyButton->setEnabled(p.found && p.fileCount>0);
-        copyButton->setToolTip(copy?QStringLiteral("Copy the newest %1 export ZIP to Output now, replacing %2").arg(info->latestExport,archiveName(BuildSettings::fromJson(settingsArguments()),p.category))
-                                   :QStringLiteral("Build only %1 into Output now, replacing %2").arg(p.category,archiveName(BuildSettings::fromJson(settingsArguments()),p.category)));
+        const QString target=archiveNameFor(BuildSettings::fromJson(settingsArguments()),p.category,p.sourceFolder);
+        copyButton->setToolTip(copy?QStringLiteral("Copy the newest %1 export ZIP to Output now, replacing %2").arg(info->latestExport,target)
+                                   :QStringLiteral("Build only %1 into Output now, replacing %2").arg(p.category,target));
         copyButton->setCursor(Qt::PointingHandCursor);
         connect(copyButton,&QToolButton::clicked,this,[this,category]{copyArchive(category);});
         copyRow->addWidget(copyButton,0,Qt::AlignCenter);
@@ -611,7 +612,7 @@ void PackageBuilderPage::buildPackages(const QStringList& only) {
         if(only.isEmpty()?item->checkState()!=Qt::Checked:!only.contains(p.category))continue;
         if(!p.found) {appendLog(LogLevel::Warning,QStringLiteral("%1: no source found, nothing to build.").arg(p.category));continue;}
         packages.append(QJsonObject{{"category",p.category},{"source_folder",p.sourceFolder}});
-        const QString archive=QDir(settings.outputDirectory).filePath(archiveName(settings,p.category));
+        const QString archive=QDir(settings.outputDirectory).filePath(archiveNameFor(settings,p.category,p.sourceFolder));
         if(QFileInfo::exists(archive))existing<<QFileInfo(archive).fileName();
     }
     if(packages.isEmpty()) {
@@ -632,7 +633,7 @@ void PackageBuilderPage::buildPackages(const QStringList& only) {
         else if(box.clickedButton()==skip) {
             QJsonArray remaining;
             for(const auto& value:std::as_const(packages)) {
-                const auto name=archiveName(settings,value.toObject().value("category").toString());
+                const auto name=archiveNameFor(settings,value.toObject().value("category").toString(),value.toObject().value("source_folder").toString());
                 if(!existing.contains(name))remaining.append(value);
             }
             packages=remaining;

@@ -31,10 +31,11 @@ const QList<Category>& categories() {
         add(withInfo({"FBX","FBX",{"!Unreal/FBX","FBX"},{".fbx"},"FBX",true},"MeshInfo_FBX.json"),true,true);
         add(withInfo({"GLB","GLB",{"!Unreal/GLB","GLB","GLTF","glTF"},{".glb",".gltf"},"GLB/glTF",false},"MeshInfo_GLB.json"),true,true);
         // !Unreal/FinalProject: the newest Unreal and UEFN exports already hold their ZIPs; they are copied.
-        Category project{"UE_Project","UE Project (latest)",{"!Unreal/FinalProject"},{".zip"},"*_Project.zip",false};
+        // The plugin names project ZIPs by engine: *_Project_5_8.zip (UE 5.8), *_Project_5_9.zip; older exports *_Project.zip.
+        Category project{"UE_Project","UE Project (latest)",{"!Unreal/FinalProject"},{".zip"},"*_Project_5_x.zip",false};
         project.latestExport=QStringLiteral("Unreal");
         project.infoFiles<<QStringLiteral("ProjectInfoUE.json");
-        add(project,false,true,{"*_Project.zip"});
+        add(project,false,true,{"*_Project.zip","*_Project_[0-9]*_[0-9]*.zip"});
         Category uefn{"UEFN_Source","UEFN Source (latest)",{"!Unreal/FinalProject"},{".zip"},"*_UEFN_Source.zip",false};
         uefn.latestExport=QStringLiteral("UEFN");
         uefn.infoFiles<<QStringLiteral("ProjectInfoUEFN.json");
@@ -155,6 +156,24 @@ QString archiveName(const BuildSettings& settings,const QString& categoryKey) {
     name=name.trimmed();
     while(name.endsWith('.'))name.chop(1);
     if(!name.endsWith(QLatin1String(".zip"),Qt::CaseInsensitive))name+=QLatin1String(".zip");
+    return name;
+}
+QString engineVersionSuffix(const QString& fileName) {
+    static const QRegularExpression versioned(QStringLiteral(R"(_Project(_\d+_\d+)\.zip$)"),QRegularExpression::CaseInsensitiveOption);
+    const auto match=versioned.match(fileName);
+    return match.hasMatch()?match.captured(1):QString();
+}
+QString withEngineVersion(const QString& archiveName,const QString& suffix) {
+    if(suffix.isEmpty() || !archiveName.endsWith(QLatin1String(".zip"),Qt::CaseInsensitive))return archiveName;
+    const QString stem=archiveName.chopped(4);
+    return stem.endsWith(suffix,Qt::CaseInsensitive)?archiveName:stem+suffix+QStringLiteral(".zip");
+}
+QString archiveNameFor(const BuildSettings& settings,const QString& categoryKey,const QString& sourceFolder) {
+    const auto* info=category(categoryKey);
+    QString name=archiveName(settings,info?info->key:categoryKey);
+    if(info && info->copiesZip() && !sourceFolder.isEmpty())
+        for(const auto& file:QDir(sourceFolder).entryInfoList(QDir::Files,QDir::Name))
+            if(info->acceptsFile(file.fileName())) return withEngineVersion(name,engineVersionSuffix(file.fileName()));
     return name;
 }
 QString infoFileName(const BuildSettings& settings,const QString& sourceName) {

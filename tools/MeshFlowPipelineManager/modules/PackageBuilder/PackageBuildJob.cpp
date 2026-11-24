@@ -114,7 +114,8 @@ BuildOutcome PackageBuildJob::run(const BuildSettings& input,const QList<Package
         ArchiveOutcome archive;
         archive.category=source.category;
         const auto* category=Package::category(source.category);
-        const QString name=archiveName(settings,category?category->key:source.category);
+        // A copied UE project ZIP keeps its engine version: ..._Project_5_8.zip -> <pack>_UE_Project_5_8.zip.
+        const QString name=archiveNameFor(settings,source.category,source.sourceFolder);
         item.archivePath=QDir(settings.outputDirectory).filePath(name);
         archive.archivePath=item.archivePath;
         auto skip=[&](const QString& reason,const QString& status=QStringLiteral("Failed")){

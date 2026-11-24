@@ -686,7 +686,7 @@ private slots:
         };
         makeZip(final+"/2026-11-03_18-47-47/Old_Project.zip","undated");
         makeZip(final+"/01_Desert_Rocks_Unreal_2026-11-21_21-00-00/Pack_01_Desert_Rocks_Project.zip","older");
-        makeZip(final+"/01_Desert_Rocks_Unreal_2026-11-21_23-20-36/Pack_01_Desert_Rocks_Project.zip",pseudoRandom(20000,7));
+        makeZip(final+"/01_Desert_Rocks_Unreal_2026-11-21_23-20-36/Pack_01_Desert_Rocks_Project_5_8.zip",pseudoRandom(20000,7));
         makeZip(final+"/01_Desert_Rocks_Unreal_2026-11-21_23-20-36/Pack_01_Desert_Rocks_Renders.zip","renders");
         makeZip(final+"/01_Desert_Rocks_Unreal_2026-11-21_23-20-36/Pack_01_Desert_Rocks_Project/Inner_Project.zip","unpacked");
         makeZip(final+"/01_Desert_Rocks_UEFN_2026-11-21_23-24-24/01_Desert_Rocks_UEFN_Source.zip",pseudoRandom(15000,8));
@@ -784,7 +784,15 @@ private slots:
         QVERIFY(glbWarnings.contains("MeshInfo_GLB.json not found"));
         // Export ZIPs are copied byte for byte under the package name.
         const auto sameBytes=[](const QString& a,const QString& b){QFile fa(a),fb(b);return fa.open(QIODevice::ReadOnly) && fb.open(QIODevice::ReadOnly) && fa.readAll()==fb.readAll();};
-        QVERIFY(sameBytes(output+"/Desert_Rocks_UE_Project.zip",final+"/01_Desert_Rocks_Unreal_2026-11-21_23-20-36/Pack_01_Desert_Rocks_Project.zip"));
+        // The engine version of the UE project ZIP stays in the name.
+        QVERIFY(sameBytes(output+"/Desert_Rocks_UE_Project_5_8.zip",final+"/01_Desert_Rocks_Unreal_2026-11-21_23-20-36/Pack_01_Desert_Rocks_Project_5_8.zip"));
+        QVERIFY(!QFileInfo::exists(output+"/Desert_Rocks_UE_Project.zip"));
+        QCOMPARE(engineVersionSuffix("Pack_02_Red_Project_5_9.zip"),QStringLiteral("_5_9"));
+        QCOMPARE(engineVersionSuffix("Pack_02_Red_Project.zip"),QString());
+        QCOMPARE(engineVersionSuffix("Pack_02_Red_Renders.zip"),QString());
+        QCOMPARE(withEngineVersion("X_UE_Project.zip","_5_8"),QStringLiteral("X_UE_Project_5_8.zip"));
+        QCOMPARE(withEngineVersion("X_UE_Project_5_8.zip","_5_8"),QStringLiteral("X_UE_Project_5_8.zip"));
+        QCOMPARE(withEngineVersion("X_UE_Project.zip",QString()),QStringLiteral("X_UE_Project.zip"));
         QVERIFY(sameBytes(output+"/Desert_Rocks_UEFN_Source.zip",final+"/01_Desert_Rocks_UEFN_2026-11-21_23-24-24/01_Desert_Rocks_UEFN_Source.zip"));
         // Sources other than the cleared temp folder are untouched, the root blend included.
         auto after=hashTree(root);

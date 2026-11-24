@@ -106,6 +106,12 @@ FolderNameParts splitFolderName(const QString& folderName);
 // Prefix, index and name joined with "_" (empty parts skipped); "Package" when all are empty.
 QString fullPackageName(const BuildSettings& settings);
 QString archiveName(const BuildSettings& settings,const QString& categoryKey);
+// "_5_8" for Pack_X_Project_5_8.zip (the engine the UE project was saved in); empty without one.
+QString engineVersionSuffix(const QString& fileName);
+// Adds that suffix before ".zip": Desert_Rocks_UE_Project.zip -> Desert_Rocks_UE_Project_5_8.zip.
+QString withEngineVersion(const QString& archiveName,const QString& suffix);
+// The Output archive name of a package: archiveName(), plus the engine version of a copied UE project ZIP.
+QString archiveNameFor(const BuildSettings& settings,const QString& categoryKey,const QString& sourceFolder);
 // Output name of a category info file: "MeshInfo_FBX.json" -> "Pack_01_Desert_Rocks_MeshInfo_FBX.json".
 QString infoFileName(const BuildSettings& settings,const QString& sourceName);
 QString formatBytes(qint64 bytes);
