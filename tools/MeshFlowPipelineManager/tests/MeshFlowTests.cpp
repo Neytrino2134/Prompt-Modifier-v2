@@ -387,7 +387,8 @@ private slots:
 
         // Upload to Fab: sub-steps in order, state stored in <pack>/Marketplace/FabUpload.json.
         QCOMPARE(uploadSteps().first().id,QStringLiteral("create"));
-        QCOMPARE(uploadSteps().size(),11);
+        QCOMPARE(uploadSteps().size(),12);
+        QCOMPARE(uploadSteps().last().id,QStringLiteral("submit"));
         QVERIFY(loadUploadState(pack).isEmpty());
         QString error;
         auto state=withUploadStep(QJsonObject{{"listing_id","abc-123-def"}},"create","done","Draft abc-123-def");

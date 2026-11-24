@@ -270,6 +270,7 @@ const QList<UploadStep>& uploadSteps() {
         {"format_uefn",4,"UEFN Source","UEFN Source",true},
         {"format_zbrush",4,"ZBrush","ZBrush",true},
         {"format_gltf",4,"GLTF, GLB, USDZ (converted from GLB)","GLTF, GLB, USDZ",true},
+        {"submit",5,"Submit for review",{},true},
     };
     return steps;
 }
@@ -545,6 +546,16 @@ ToolResult submitTool(const QJsonObject& args,ToolContext& context) {
     context.info(QStringLiteral("Listing %1: approve Submit for review in the Chrome side panel (5 minutes), %2 publication.").arg(id.left(8),publication));
     const auto outcome=client.execute(QStringLiteral("fab_submit_for_review"),{{"listingId",id},{"publication",publication}},context.cancelFlag,&error,480000);
     auto result=outcomeResult(QStringLiteral("fab_submit_for_review"),outcome,error,context);
+    // From the Upload to Fab panel: stage 5 of the pack's upload.
+    if(const QString pack=clean(args.value("pack_root").toString());!pack.isEmpty() && QFileInfo(pack).isDir()) {
+        auto state=loadUploadState(pack);
+        if(state.value("listing_id").toString()==id) {
+            const QString message=result.ok?QStringLiteral("Submitted for review, %1 publication").arg(publication)
+                                           :result.cancelled?QStringLiteral("Cancelled; nothing submitted"):result.error;
+            state=withUploadStep(state,QStringLiteral("submit"),result.ok?QStringLiteral("done"):QStringLiteral("failed"),message);
+            QString e;if(!saveUploadState(pack,state,&e))context.warning(e);
+        }
+    }
     result.data.insert("listing_id",id);
     result.data.insert("publication",publication);
     result.data.insert("message",outcome.value("result").toObject().value("message").toString());
@@ -878,7 +889,9 @@ void registerTools(ToolRegistry& registry) {
                        "FAB Publisher side panel.";
     submit.inputSchema={{"type","object"},{"properties",QJsonObject{
         {"publication",QJsonObject{{"type","string"},{"enum",QJsonArray{"automatic","manual"}},{"description","After the review (default automatic, as Fab)"}}},
-        {"listing_id",stringProperty("Optional: the listing id that must be open; anything else is refused")}}}};
+        {"listing_id",stringProperty("Optional: the listing id that must be open; anything else is refused")},
+        {"pack_root",stringProperty("Optional: the pack whose Marketplace/FabUpload.json records the submission (Upload to Fab stage 5)")}}}};
+    submit.pathArguments={"pack_root"};
     submit.requiresConfirmation=true;
     registry.registerTool(submit,submitTool);
 

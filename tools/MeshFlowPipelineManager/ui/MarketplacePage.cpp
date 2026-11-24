@@ -326,13 +326,13 @@ QWidget* MarketplacePage::createUploadBox() {
     m_upload->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     m_upload->horizontalHeader()->setSectionResizeMode(3,QHeaderView::Stretch);
     constexpr int rowHeight=34;
-    static const char* stages[]={"","1 · Listing","2 · Information","3 · Images","4 · Formats"};
+    static const char* stages[]={"","1 · Listing","2 · Information","3 · Images","4 · Formats","5 · Review"};
     for(int r=0;r<m_upload->rowCount();++r) {
         const auto& step=steps.at(r);
         m_upload->setRowHeight(r,rowHeight);
         for(int c=0;c<4;++c)m_upload->setItem(r,c,new QTableWidgetItem);
         // The stage name only on its first row.
-        if(r==0 || steps.at(r-1).stage!=step.stage)m_upload->item(r,0)->setText(QString::fromUtf8(stages[qBound(0,step.stage,4)]));
+        if(r==0 || steps.at(r-1).stage!=step.stage)m_upload->item(r,0)->setText(QString::fromUtf8(stages[qBound(0,step.stage,5)]));
         m_upload->item(r,1)->setText(step.title);
         auto* run=new QPushButton("Run",m_upload);
         run->setObjectName(QStringLiteral("upload_%1").arg(step.id));
@@ -340,6 +340,12 @@ QWidget* MarketplacePage::createUploadBox() {
         run->setCursor(Qt::PointingHandCursor);
         const QString id=step.id;
         connect(run,&QPushButton::clicked,this,[this,id]{runUploadStep(id);});
+        // Submit for review: the one step that cannot be undone from here.
+        if(id==QLatin1String("submit")) {
+            run->setText("Submit");
+            UI::Design::role(run,"danger");
+            run->setAccessibleName("Submit the listing for review on Fab");
+        }
         m_upload->setCellWidget(r,4,run);
     }
     m_upload->horizontalHeader()->setSectionResizeMode(4,QHeaderView::Fixed);
@@ -347,7 +353,8 @@ QWidget* MarketplacePage::createUploadBox() {
     m_upload->setFixedHeight(m_upload->horizontalHeader()->sizeHint().height()+m_upload->rowCount()*rowHeight+4);
     layout->addWidget(m_upload);
     auto* note=new QLabel("Each step runs on its own and is recorded in <pack>\\Marketplace\\FabUpload.json, so the upload continues where it "
-                          "stopped. Steps that are not built yet are greyed out. Nothing here submits the listing for review.",box);
+                          "stopped. Only Submit (stage 5) sends the listing to Fab's review: you confirm it here and approve it again in the "
+                          "Chrome side panel; the publication choice is the one under Steps (6).",box);
     note->setObjectName("cardText");
     note->setWordWrap(true);
     layout->addWidget(note);
@@ -463,6 +470,31 @@ void MarketplacePage::runUploadStep(const QString& step) {
         title=thumbnail?QStringLiteral("Uploading the thumbnail"):QStringLiteral("Uploading %1 gallery images").arg(names.size());
         doneChip=thumbnail?QStringLiteral("Thumbnail uploaded"):QStringLiteral("Gallery uploaded");
         failChip=thumbnail?QStringLiteral("Thumbnail not uploaded"):QStringLiteral("Gallery not uploaded");
+    } else if(step==QLatin1String("submit")) {
+        if(existing.isEmpty()) {QMessageBox::information(this,"Submit for Review","Create and fill the listing first.");return;}
+        QStringList open;
+        const auto states=m_uploadState.value("steps").toObject();
+        for(const auto& s:Market::uploadSteps())
+            if(s.id!=QLatin1String("submit") && states.value(s.id).toObject().value("status").toString()!=QLatin1String("done"))open<<s.title;
+        const bool manual=m_publication->currentData().toString()==QLatin1String("manual");
+        QMessageBox box(this);
+        box.setWindowTitle("Submit for Review");
+        box.setIcon(QMessageBox::Warning);
+        box.setText(QStringLiteral("Submit listing %1 (%2) to Fab for review?").arg(existing.left(8),pack));
+        box.setInformativeText(QStringLiteral("%1After Fab's review: %2.\n\nFab reviews the listing (usually 1–2 business days). The submission cannot be withdrawn "
+                                              "from MeshFlow. The FAB Publisher side panel asks you once more before anything is pressed.")
+            .arg(open.isEmpty()?QStringLiteral("All upload steps are done.\n\n"):QStringLiteral("Not done yet: %1.\n\n").arg(open.join(", ")),
+                 manual?QStringLiteral("manual publication — you publish it yourself")
+                       :QStringLiteral("automatic publication — Fab publishes it as soon as it passes")));
+        auto* submit=box.addButton("Submit for Review",QMessageBox::AcceptRole);
+        auto* cancel=box.addButton(QMessageBox::Cancel);
+        box.setDefaultButton(cancel);
+        box.exec();
+        if(box.clickedButton()!=submit)return;
+        args.insert("listing_id",existing);
+        args.insert("publication",manual?QStringLiteral("manual"):QStringLiteral("automatic"));
+        tool="market.submit_for_review";title=QStringLiteral("Submit for review: approve it in the Chrome side panel");
+        doneChip="Submitted for review";failChip="Not submitted";
     } else if(step==QLatin1String("format_gltf")) {
         if(existing.isEmpty()) {QMessageBox::information(this,"Converted Files","Create the listing first (stage 1).");return;}
         if(QMessageBox::question(this,"Converted Files",
