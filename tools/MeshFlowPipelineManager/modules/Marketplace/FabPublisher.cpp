@@ -269,7 +269,7 @@ const QList<UploadStep>& uploadSteps() {
         {"format_glb",4,"GLB","GLB",true},
         {"format_uefn",4,"UEFN Source","UEFN Source",true},
         {"format_zbrush",4,"ZBrush","ZBrush",true},
-        {"format_gltf",4,"glTF (from the GLB upload)","GLTF, GLB, USDZ",false},
+        {"format_gltf",4,"GLTF, GLB, USDZ (converted from GLB)","GLTF, GLB, USDZ",true},
     };
     return steps;
 }
@@ -702,6 +702,27 @@ ToolResult uploadMediaTool(const QJsonObject& args,ToolContext& context) {
     return result;
 }
 
+// GLTF, GLB, USDZ: Fab converts them itself from the GLB already on the listing (Select source file → Convert files).
+ToolResult convertGltf(const QString& pack,ToolContext& context) {
+    auto state=loadUploadState(pack);
+    if(state.value("steps").toObject().value("format_glb").toObject().value("status").toString()!=QLatin1String("done"))
+        context.warning(QStringLiteral("The GLB step is not marked done; Fab needs the GLB format on the listing as the conversion source."));
+    BridgeClient client(BridgeConfig::load());
+    QString error;
+    if(!connectBridge(client,context,&error))return ToolResult::failure(error);
+    if(!client.panelConnected())return ToolResult::failure(checkEditor(client));
+    QString id;
+    if(const auto problem=requirePackListing(client,state,context,&id);!problem.isEmpty())return ToolResult::failure(problem);
+    context.info(QStringLiteral("Converted files of listing %1: source GLB → Confirm selection → Convert files").arg(id.left(8)));
+    const auto outcome=client.execute(QStringLiteral("fab_convert_files"),{{"source","GLB"}},context.cancelFlag,&error,660000);
+    auto result=outcomeResult(QStringLiteral("fab_convert_files"),outcome,error,context);
+    const QString message=result.ok?outcome.value("result").toObject().value("message").toString():result.error;
+    state=withUploadStep(state,QStringLiteral("format_gltf"),result.ok?QStringLiteral("done"):result.cancelled?QStringLiteral("cancelled"):QStringLiteral("failed"),message);
+    QString e;if(!saveUploadState(pack,state,&e))context.warning(e);
+    result.data.insert("message",message);
+    return result;
+}
+
 // Stage 4: one format per step. Add new format with the Output archive, then fill its technical details
 // from the panel data (imported in stage 2). A format already attached is only filled.
 ToolResult addFormatTool(const QJsonObject& args,ToolContext& context) {
@@ -711,6 +732,7 @@ ToolResult addFormatTool(const QJsonObject& args,ToolContext& context) {
     for(const auto& s:uploadSteps())if(s.id==stepId && s.stage==4)step=&s;
     if(!step)return ToolResult::failure(QStringLiteral("Unknown format step \"%1\".").arg(stepId));
     if(pack.isEmpty() || !QFileInfo(pack).isDir())return ToolResult::failure(QStringLiteral("Pack folder not found: %1").arg(pack));
+    if(step->id==QLatin1String("format_gltf"))return convertGltf(pack,context);
     const QStringList archives=uploadArchives(pack,step->id);
     if(archives.isEmpty())return ToolResult::failure(QStringLiteral("No %1 archive in %2. Build it in Package Builder first.").arg(step->format,QDir::toNativeSeparators(outputFolder(pack))));
     QString zip=args.value("file").toString().trimmed();

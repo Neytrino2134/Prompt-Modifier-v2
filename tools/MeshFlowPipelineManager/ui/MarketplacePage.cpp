@@ -463,6 +463,13 @@ void MarketplacePage::runUploadStep(const QString& step) {
         title=thumbnail?QStringLiteral("Uploading the thumbnail"):QStringLiteral("Uploading %1 gallery images").arg(names.size());
         doneChip=thumbnail?QStringLiteral("Thumbnail uploaded"):QStringLiteral("Gallery uploaded");
         failChip=thumbnail?QStringLiteral("Thumbnail not uploaded"):QStringLiteral("Gallery not uploaded");
+    } else if(step==QLatin1String("format_gltf")) {
+        if(existing.isEmpty()) {QMessageBox::information(this,"Converted Files","Create the listing first (stage 1).");return;}
+        if(QMessageBox::question(this,"Converted Files",
+               QStringLiteral("Convert GLTF, GLB, USDZ on listing %1 from its GLB?\n\nFab: Converted files → Select source file: GLB → Confirm selection → "
+                              "Convert files. Nothing is uploaded; Fab converts the GLB already on the listing.").arg(existing.left(8)))!=QMessageBox::Yes)return;
+        args.insert("step",step);
+        tool="market.add_format";title="Converting GLTF, GLB, USDZ from GLB";doneChip="Files converted";failChip="Files not converted";
     } else if(step.startsWith(QLatin1String("format_"))) {
         if(existing.isEmpty()) {QMessageBox::information(this,"Add Format","Create the listing first (stage 1).");return;}
         QString format;
