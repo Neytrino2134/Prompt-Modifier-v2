@@ -157,7 +157,28 @@ void CanvasWidget::keyPressEvent(QKeyEvent *event) {
         return;
     }
 
-    // 3. Quick Search Overlay (Tab or Ctrl+F)
+    // 3. Tab: a short press opens Quick Search (on release), holding it opens the node pie menu.
+    if (key == Qt::Key_Tab && event->modifiers() == Qt::NoModifier) {
+        if (event->isAutoRepeat())
+            return;
+        if (!m_tabHoldTimer) {
+            m_tabHoldTimer = new QTimer(this);
+            m_tabHoldTimer->setSingleShot(true);
+            m_tabHoldTimer->setInterval(180);
+            connect(m_tabHoldTimer, &QTimer::timeout, this, [this] {
+                // The release may have gone to another window; then it was a short press.
+                if (isPhysicalModifierDown(VK_TAB))
+                    emit nodePieMenuRequested(m_tabHoldScreenPos, m_tabHoldWorldPos);
+                else
+                    emit quickSearchRequested(m_tabHoldScreenPos, m_tabHoldWorldPos);
+            });
+        }
+        m_tabHoldScreenPos = mapToGlobal(m_lastMousePos);
+        m_tabHoldWorldPos = cursorWorld;
+        m_tabHoldTimer->start();
+        return;
+    }
+    // Quick Search Overlay (Shift+Tab or Ctrl+F)
     if (key == Qt::Key_Tab || (key == Qt::Key_F && event->modifiers() == Qt::ControlModifier)) {
         emit quickSearchRequested(mapToGlobal(m_lastMousePos), cursorWorld);
         return;
@@ -209,6 +230,12 @@ void CanvasWidget::keyReleaseEvent(QKeyEvent *event) {
 
     int key = getNormalizedKey(event);
     quint32 vk = event->nativeVirtualKey();
+
+    if (key == Qt::Key_Tab && m_tabHoldTimer && m_tabHoldTimer->isActive()) {
+        m_tabHoldTimer->stop();
+        emit quickSearchRequested(m_tabHoldScreenPos, m_tabHoldWorldPos);
+        return;
+    }
 
     bool shiftDown = isPhysicalModifierDown(VK_SHIFT);
     bool ctrlDown = isPhysicalModifierDown(VK_CONTROL);

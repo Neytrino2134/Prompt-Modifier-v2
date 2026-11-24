@@ -258,6 +258,7 @@ class CanvasWidget : public QWidget {
     void wireStyleToggled(bool orthogonal);
     void wireStyleChanged(int style);
     void quickSearchRequested(const QPoint &screenPos, const Canvas::Point2D &worldPos);
+    void nodePieMenuRequested(const QPoint &screenPos, const Canvas::Point2D &worldPos);
 
   protected:
     QPaintEngine *paintEngine() const override { return nullptr; } // Direct3D 11 handles painting
@@ -473,6 +474,10 @@ class CanvasWidget : public QWidget {
     // Interaction states
     bool m_isPanning{false};
     QPoint m_lastMousePos;
+    // Tab: a short press opens Quick Search, holding it opens the node pie menu.
+    QTimer *m_tabHoldTimer{nullptr};
+    QPoint m_tabHoldScreenPos;
+    Canvas::Point2D m_tabHoldWorldPos;
 
     bool m_isDraggingEntities{false};
     Canvas::Point2D m_dragStartWorldPos;

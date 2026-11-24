@@ -411,6 +411,9 @@ set(SOURCES
     src/app/BottomNodeDock.cpp
     src/app/QuickSearchOverlay.h
     src/app/QuickSearchOverlay.cpp
+    src/app/NodePieMenu.h
+    src/app/NodePieMenu.cpp
+    src/app/NodeDockCatalog.h
     src/app/DebugConsolePanel.h
     src/app/DebugConsolePanel.cpp
     src/app/BottomMediaDock.h

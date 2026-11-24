@@ -5,6 +5,7 @@
 #include "ShortcutRegistry.h"
 #include "MainWindow.h"
 #include "MainWindowUiTypes.h"
+#include "NodePieMenu.h"
 #include "ImageEditorModal.h"
 #include "ImageEditorSettingsDialog.h"
 #include "../rendering/NodeUiRenderer.h"
@@ -90,6 +91,12 @@ void MainWindow::setupCanvasDocks() { // 3. Bottom Node Dock (Floating center bo
             [this](const QPoint &screenPos, const Canvas::Point2D &worldPos) {
                 m_quickSearchOverlay->showAt(screenPos, worldPos);
             });
+
+    auto *nodePieMenu = new UI::NodePieMenu(this);
+    connect(nodePieMenu, &UI::NodePieMenu::nodeChosen, this,
+            [this](Canvas::NodeKind kind, const Canvas::Point2D &worldPos) { m_canvasWidget->spawnNode(kind, worldPos); });
+    connect(m_canvasWidget, &UI::CanvasWidget::nodePieMenuRequested, this,
+            [nodePieMenu](const QPoint &screenPos, const Canvas::Point2D &worldPos) { nodePieMenu->showAt(screenPos, worldPos); });
 
     connect(m_bottomNodeDock, &UI::BottomNodeDock::openSearchRequested, this, [this]() {
         const QPoint cursorScreen = QCursor::pos();

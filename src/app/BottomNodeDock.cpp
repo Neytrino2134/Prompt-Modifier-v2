@@ -1,5 +1,6 @@
 #include "ToolPanelSurface.h"
 #include "BottomNodeDock.h"
+#include "NodeDockCatalog.h"
 #include <QVariantAnimation>
 #include <QGraphicsOpacityEffect>
 #include "ShortcutRegistry.h"
@@ -506,69 +507,14 @@ void BottomNodeDock::setupUi(QWidget* parent) {
     connect(histBtn, &QPushButton::clicked, this, &BottomNodeDock::openHistoryRequested);
     connect(queueBtn, &QPushButton::clicked, this, &BottomNodeDock::openQueueRequested);
     addGroupWithSeparator(DockGroupType::Catalog, "Catalog", {searchBtn, catBtn, histBtn, queueBtn}, mainLayout);
-
-    // 2. GENERAL Group
-    auto* promptDocBtn = createNodeBtn(IconType::PromptDoc, "Note", Canvas::NodeKind::Note, "Sticky Note / Comment", "N");
-    auto* dataReaderBtn = createNodeBtn(IconType::Eye, "Data Reader", Canvas::NodeKind::DataReader,
-                                        "Display incoming text, images, or image batches", "Shift+R");
-    addGroupWithSeparator(DockGroupType::General, "General", {promptDocBtn, dataReaderBtn}, mainLayout);
-
-    // 3. INPUT Group
-    auto* textInBtn = createNodeBtn(IconType::LetterT, "Text Input", Canvas::NodeKind::TextInput, "Text Input / Base Prompt", "T");
-    auto* imgViewerBtn = createNodeBtn(IconType::Eye, "Image Viewer", Canvas::NodeKind::ImageViewer, "Image Viewer (Output Source)", "Shift+V");
-    auto* imgInBtn = createNodeBtn(IconType::Image, "Image Input", Canvas::NodeKind::ImageInput, "Image Input Loader", "I");
-    auto* vidInBtn = createNodeBtn(IconType::VideoPlay, "Media Viewer", Canvas::NodeKind::MediaViewer, "Pan & zoom media with comparison slider", "M");
-    auto* promptInBtn = createNodeBtn(IconType::Stack, "Prompt Sequence", Canvas::NodeKind::PromptSequenceEditor, "Multi-step Prompt Sequencer", "Shift+Q");
-    addGroupWithSeparator(DockGroupType::Input, "Input", {textInBtn, imgViewerBtn, imgInBtn, vidInBtn, promptInBtn}, mainLayout);
-
-    // 4. PROCESSING Group
-    auto* imgEdBtn = createNodeBtn(IconType::Camera, "Image Editor", Canvas::NodeKind::ImageEditor, "Image Inpainting & Brush Editor", "Shift+I");
-    auto* cropBtn = createNodeBtn(IconType::CropPen, "Image Analyzer", Canvas::NodeKind::ImageAnalyzer, "Deep image analysis & prompt extraction", "");
-    auto* promptProcBtn = createNodeBtn(IconType::Stack, "Prompt Processor", Canvas::NodeKind::PromptProcessor, "Enhance & process prompt", "P");
-    auto* promptAnaBtn = createNodeBtn(IconType::LetterA, "Prompt Analyzer", Canvas::NodeKind::PromptAnalyzer, "Token & sentiment analysis", "");
-    auto* promptSanBtn = createNodeBtn(IconType::LetterA, "Prompt Sanitizer", Canvas::NodeKind::PromptSanitizer, "Policy & safety prompt sanitizer", "Ctrl+Alt+S");
-    auto* moreProcBtn = createNodeBtn(IconType::MoreDots, "Translator", Canvas::NodeKind::Translator, "Multi-language translator", "L");
-    addGroupWithSeparator(DockGroupType::Processing, "Processing", {imgEdBtn, cropBtn, promptProcBtn, promptAnaBtn, promptSanBtn, moreProcBtn}, mainLayout);
-
-    // 5. CHARACTER Group
-    auto* charCardBtn = createNodeBtn(IconType::LetterA, "Character Card", Canvas::NodeKind::CharacterCard, "Define character traits & appearance", "Ctrl+Shift+C");
-    auto* charAnaBtn = createNodeBtn(IconType::MoreDots, "Character Analyzer", Canvas::NodeKind::CharacterAnalyzer, "Extract traits & consistency features", "Ctrl+Shift+A");
-    auto* charGenBtn = createNodeBtn(IconType::User, "Character Generator", Canvas::NodeKind::CharacterGenerator, "Generate consistent characters", "");
-    auto* poseBtn = createNodeBtn(IconType::Camera, "Pose Creator", Canvas::NodeKind::PoseCreator, "Pose and skeleton generator", "Shift+K");
-    addGroupWithSeparator(DockGroupType::Character, "Character", {charCardBtn, charAnaBtn, charGenBtn, poseBtn}, mainLayout);
-
-    // 6. OUTPUT Group
-    auto* textOutBtn = createNodeBtn(IconType::LetterT, "AI Chat", Canvas::NodeKind::GeminiChat, "Conversational AI assistant (Google and OpenAI)", "G");
-    auto* imgOutBtn = createNodeBtn(IconType::Image, "Image Output", Canvas::NodeKind::ImageOutput, "Image Result Preview & Save", "O");
-    auto* vidOutBtn = createNodeBtn(IconType::VideoPlay, "Video Output", Canvas::NodeKind::VideoOutput, "Video Result Renderer", "Shift+O");
-    addGroupWithSeparator(DockGroupType::Output, "Output", {textOutBtn, imgOutBtn, vidOutBtn}, mainLayout);
-
-    // 7. AI TOOLS Group
-    auto* geminiBtn = createNodeBtn(IconType::LetterA, "AI Chat", Canvas::NodeKind::GeminiChat, "Conversational AI assistant (Google and OpenAI)", "G");
-    auto* imgAnaBtn = createNodeBtn(IconType::Camera, "Image Analyzer", Canvas::NodeKind::ImageAnalyzer, "Vision AI & OCR Analysis", "");
-    auto* transBtn = createNodeBtn(IconType::MoreDots, "Translator", Canvas::NodeKind::Translator, "Translate & localize prompts", "L");
-    auto* comfyBtn = createNodeBtn(IconType::Stack, "ComfyUI", Canvas::NodeKind::ComfyWorkflow, "ComfyUI Workflow Runner & Inspector", "Shift+U");
-    addGroupWithSeparator(DockGroupType::AiTools, "AI Tools", {geminiBtn, imgAnaBtn, transBtn, comfyBtn}, mainLayout);
-
-    // 8. 3D MODELS Group
-    auto* model3dBtn = createNodeBtn(IconType::Cube3D, "3D Generator", Canvas::NodeKind::ThreeDGenerator, "3D Mesh & Model Generator", "Shift+T");
-    auto* viewer3dBtn = createNodeBtn(IconType::Cube3D, "3D Viewer", Canvas::NodeKind::ThreeDViewer, "Interactive 3D GLB/glTF Viewport", "Shift+D");
-    auto* batchPrepBtn = createNodeBtn(IconType::Stack, "Batch Prepare", Canvas::NodeKind::BatchPrepare, "Batch 3D View Preparation & Slicing", "Shift+B");
-    addGroupWithSeparator(DockGroupType::ThreeD, "3D Models", {model3dBtn, viewer3dBtn, batchPrepBtn}, mainLayout);
-
-    // 9. SCRIPTS Group
-    auto* scriptGenBtn = createNodeBtn(IconType::Stack, "Script Generator", Canvas::NodeKind::ScriptGenerator, "Script generator & runner", "Shift+G");
-    auto* scriptViewBtn = createNodeBtn(IconType::Document, "Script Viewer", Canvas::NodeKind::ScriptViewer, "View & edit script outputs", "");
-    addGroupWithSeparator(DockGroupType::Scripts, "Scripts", {scriptGenBtn, scriptViewBtn}, mainLayout);
-
-    // 10. VIDEO Group
-    auto* vidProcBtn = createNodeBtn(IconType::FilmReel, "Video Processor", Canvas::NodeKind::VideoPromptProcessor, "Video timeline & processing", "Shift+P");
-    auto* vidEditBtn = createNodeBtn(IconType::VideoPlay, "Video Editor", Canvas::NodeKind::VideoEditor, "Video editor & clip merger", "E");
-    addGroupWithSeparator(DockGroupType::Video, "Video", {vidProcBtn, vidEditBtn}, mainLayout);
-
-    // 11. GAMES Group
-    auto* gameGenBtn = createNodeBtn(IconType::Gamepad, "Mini Games", Canvas::NodeKind::DataProtection, "Mini Games / Lounge", "Shift+M");
-    addGroupWithSeparator(DockGroupType::Games, "Games", {gameGenBtn}, mainLayout);
+    // 2-11. Node groups: one shared list (NodeDockCatalog) feeds the dock and the Tab pie menu.
+    for (const auto& group : dockNodeGroups()) {
+        QList<QWidget*> buttons;
+        for (const auto& node : group.nodes)
+            buttons << createNodeBtn(node.icon, QString::fromUtf8(node.title), node.kind,
+                                     QString::fromUtf8(node.description), QString::fromUtf8(node.shortcut));
+        addGroupWithSeparator(group.type, QString::fromUtf8(group.title), buttons, mainLayout);
+    }
 
     // 12. FILE Group
     auto* saveBtn = createActionBtn(IconType::Save, "Save Project As", "Save the whole project (all canvases) to a file", "Ctrl+Shift+S");
@@ -711,6 +657,60 @@ QPushButton* BottomNodeDock::createActionBtn(IconType iconType, const QString& t
     btn->setToolTip(formattedTip);
     btn->setCursor(Qt::PointingHandCursor);
     return btn;
+}
+
+} // namespace UI
+
+namespace UI {
+
+const std::vector<DockNodeGroup>& dockNodeGroups() {
+    using K = Canvas::NodeKind;
+    using I = IconType;
+    static const std::vector<DockNodeGroup> groups = {
+        {DockGroupType::General, "General", I::PromptDoc, {
+            {I::PromptDoc, "Note", K::Note, "Sticky Note / Comment", "N"},
+            {I::Eye, "Data Reader", K::DataReader, "Display incoming text, images, or image batches", "Shift+R"}}},
+        {DockGroupType::Input, "Input", I::LetterT, {
+            {I::LetterT, "Text Input", K::TextInput, "Text Input / Base Prompt", "T"},
+            {I::Eye, "Image Viewer", K::ImageViewer, "Image Viewer (Output Source)", "Shift+V"},
+            {I::Image, "Image Input", K::ImageInput, "Image Input Loader", "I"},
+            {I::VideoPlay, "Media Viewer", K::MediaViewer, "Pan & zoom media with comparison slider", "M"},
+            {I::Stack, "Prompt Sequence", K::PromptSequenceEditor, "Multi-step Prompt Sequencer", "Shift+Q"}}},
+        {DockGroupType::Processing, "Processing", I::CropPen, {
+            {I::Camera, "Image Editor", K::ImageEditor, "Image Inpainting & Brush Editor", "Shift+I"},
+            {I::CropPen, "Image Analyzer", K::ImageAnalyzer, "Deep image analysis & prompt extraction", ""},
+            {I::Stack, "Prompt Processor", K::PromptProcessor, "Enhance & process prompt", "P"},
+            {I::LetterA, "Prompt Analyzer", K::PromptAnalyzer, "Token & sentiment analysis", ""},
+            {I::LetterA, "Prompt Sanitizer", K::PromptSanitizer, "Policy & safety prompt sanitizer", "Ctrl+Alt+S"},
+            {I::MoreDots, "Translator", K::Translator, "Multi-language translator", "L"}}},
+        {DockGroupType::Character, "Character", I::User, {
+            {I::LetterA, "Character Card", K::CharacterCard, "Define character traits & appearance", "Ctrl+Shift+C"},
+            {I::MoreDots, "Character Analyzer", K::CharacterAnalyzer, "Extract traits & consistency features", "Ctrl+Shift+A"},
+            {I::User, "Character Generator", K::CharacterGenerator, "Generate consistent characters", ""},
+            {I::Camera, "Pose Creator", K::PoseCreator, "Pose and skeleton generator", "Shift+K"}}},
+        {DockGroupType::Output, "Output", I::Image, {
+            {I::LetterT, "AI Chat", K::GeminiChat, "Conversational AI assistant (Google and OpenAI)", "G"},
+            {I::Image, "Image Output", K::ImageOutput, "Image Result Preview & Save", "O"},
+            {I::VideoPlay, "Video Output", K::VideoOutput, "Video Result Renderer", "Shift+O"}}},
+        {DockGroupType::AiTools, "AI Tools", I::SparkleLogo, {
+            {I::LetterA, "AI Chat", K::GeminiChat, "Conversational AI assistant (Google and OpenAI)", "G"},
+            {I::Camera, "Image Analyzer", K::ImageAnalyzer, "Vision AI & OCR Analysis", ""},
+            {I::MoreDots, "Translator", K::Translator, "Translate & localize prompts", "L"},
+            {I::Stack, "ComfyUI", K::ComfyWorkflow, "ComfyUI Workflow Runner & Inspector", "Shift+U"}}},
+        {DockGroupType::ThreeD, "3D Models", I::Cube3D, {
+            {I::Cube3D, "3D Generator", K::ThreeDGenerator, "3D Mesh & Model Generator", "Shift+T"},
+            {I::Cube3D, "3D Viewer", K::ThreeDViewer, "Interactive 3D GLB/glTF Viewport", "Shift+D"},
+            {I::Stack, "Batch Prepare", K::BatchPrepare, "Batch 3D View Preparation & Slicing", "Shift+B"}}},
+        {DockGroupType::Scripts, "Scripts", I::Document, {
+            {I::Stack, "Script Generator", K::ScriptGenerator, "Script generator & runner", "Shift+G"},
+            {I::Document, "Script Viewer", K::ScriptViewer, "View & edit script outputs", ""}}},
+        {DockGroupType::Video, "Video", I::FilmReel, {
+            {I::FilmReel, "Video Processor", K::VideoPromptProcessor, "Video timeline & processing", "Shift+P"},
+            {I::VideoPlay, "Video Editor", K::VideoEditor, "Video editor & clip merger", "E"}}},
+        {DockGroupType::Games, "Games", I::Gamepad, {
+            {I::Gamepad, "Mini Games", K::DataProtection, "Mini Games / Lounge", "Shift+M"}}},
+    };
+    return groups;
 }
 
 } // namespace UI
