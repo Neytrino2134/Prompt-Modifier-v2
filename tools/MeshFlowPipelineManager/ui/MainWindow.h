@@ -3,6 +3,7 @@
 #include <QJsonObject>
 #include <QMainWindow>
 
+class QLabel;
 class QListWidget;
 class QSplitter;
 class QStackedWidget;
@@ -54,6 +55,10 @@ private:
     QSplitter* m_splitter=nullptr;
     QToolButton* m_aiToggle=nullptr;
     QWidget* m_titleBar = nullptr;
+    QLabel* m_titleSubtitle = nullptr;
+    QWidget* m_headerHost = nullptr;
+    QHash<QString,QWidget*> m_headers;
+    QHash<QString,QWidget*> m_panes;
     QToolButton* m_maximizeButton = nullptr;
     QToolButton* m_fullscreenButton = nullptr;
     QSystemTrayIcon* m_tray = nullptr;

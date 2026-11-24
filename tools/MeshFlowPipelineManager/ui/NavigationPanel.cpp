@@ -1,9 +1,11 @@
 #include "NavigationPanel.h"
 #include "MeshFlowTheme.h"
+#include "Widgets.h"
 #include "core/PipelineCatalog.h"
 #include <QButtonGroup>
 #include <QLabel>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QVBoxLayout>
 
 namespace MeshFlow::Ui {
@@ -11,25 +13,15 @@ NavigationPanel::NavigationPanel(QWidget* parent):QWidget(parent) {
     setObjectName("navPanel");
     setAttribute(Qt::WA_StyledBackground);
     setMinimumWidth(170);
-    auto* layout=new QVBoxLayout(this);
-    layout->setContentsMargins(10,14,10,12);
+    // The panel is a fixed block; its buttons scroll inside it when the window is short.
+    // The application name lives in the window header, not here.
+    auto* outer=new QVBoxLayout(this);
+    outer->setContentsMargins(0,0,0,0);
+    auto* content=new QWidget;
+    auto* layout=new QVBoxLayout(content);
+    layout->setContentsMargins(10,6,10,12);
     layout->setSpacing(2);
-
-    auto* brand=new QHBoxLayout;
-    brand->setContentsMargins(6,0,0,8);
-    auto* logo=new QLabel(this);
-    logo->setPixmap(Theme::icon("cube",22,"#00d2ff").pixmap(22,22));
-    brand->addWidget(logo);
-    auto* names=new QVBoxLayout;
-    names->setSpacing(0);
-    auto* title=new QLabel(QStringLiteral("MeshFlow"),this);
-    title->setObjectName("appTitle");
-    auto* version=new QLabel(QStringLiteral("Pipeline Manager v0.1"),this);
-    version->setObjectName("appVersion");
-    names->addWidget(title);
-    names->addWidget(version);
-    brand->addLayout(names,1);
-    layout->addLayout(brand);
+    outer->addWidget(makeScrollPane(content,this));
 
     m_group=new QButtonGroup(this);
     m_group->setExclusive(true);

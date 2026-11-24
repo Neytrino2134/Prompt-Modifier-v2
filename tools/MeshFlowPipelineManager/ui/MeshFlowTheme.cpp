@@ -15,7 +15,10 @@ QString styleSheet() {
     static const QString extra=QStringLiteral(R"(
 QMainWindow, QWidget#centralRoot { background:#0b1420; }
 QWidget#windowTitleBar { background:#091220; border:0; }
-QLabel#windowTitle { color:#e3edfa; font-size:13px; font-weight:700; }
+QLabel#windowTitle { color:#eef5ff; font-size:16px; font-weight:700; }
+QLabel#windowSubtitle { color:#7fb4dd; font-size:12px; font-weight:600; }
+QScrollArea#paneScroll, QScrollArea#paneScroll > QWidget > QWidget { background:transparent; }
+QWidget#pageHeaderHost { background:#0d1826; border:0; }
 QWidget#windowTitleBar QToolButton { padding:0; border:0; border-radius:6px; }
 QWidget#windowTitleBar QToolButton:hover, QWidget#windowTitleBar QToolButton:focus { background:#16263a; }
 QWidget#windowTitleBar QToolButton:checked { background:#123b5c; }

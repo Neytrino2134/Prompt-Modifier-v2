@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QScrollArea>
 #include <QTime>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -17,7 +18,12 @@ AiAssistantPanel::AiAssistantPanel(ToolDispatcher& dispatcher,QWidget* parent):Q
     setObjectName("aiPanel");
     setAttribute(Qt::WA_StyledBackground);
     setMinimumWidth(230);
-    auto* layout=new QVBoxLayout(this);
+    // Fixed block: the content scrolls inside the panel when the window is short.
+    auto* outer=new QVBoxLayout(this);
+    outer->setContentsMargins(0,0,0,0);
+    auto* content=new QWidget;
+    auto* layout=new QVBoxLayout(content);
+    outer->addWidget(makeScrollPane(content,this));
     layout->setContentsMargins(12,12,12,12);
     layout->setSpacing(10);
 
@@ -72,6 +78,7 @@ AiAssistantPanel::AiAssistantPanel(ToolDispatcher& dispatcher,QWidget* parent):Q
     m_trace=new QListWidget(this);
     m_trace->setSelectionMode(QAbstractItemView::NoSelection);
     m_trace->setFocusPolicy(Qt::NoFocus);
+    m_trace->setMinimumHeight(120);
     layout->addWidget(m_trace,1);
     connect(&dispatcher,&ToolDispatcher::callStarted,this,[this](ToolCall* call){
         m_trace->addItem(QStringLiteral("%1  %2 → %3").arg(QTime::currentTime().toString("HH:mm:ss"),callerName(call->caller()),call->toolId()));

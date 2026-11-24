@@ -55,14 +55,11 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     m_titleBar = createTitleBar();
     frameLayout->addWidget(m_titleBar);
 
-    auto* workspace = new QScrollArea(frame);
-    workspace->setFrameShape(QFrame::NoFrame);
-    workspace->setWidgetResizable(true);
-    workspace->setSizeAdjustPolicy(QAbstractScrollArea::AdjustIgnored);
-    frameLayout->addWidget(workspace, 1);
-
-    auto* root=new QWidget;
+    // The window is a set of fixed blocks: window header, page header, navigation, page area and
+    // AI panel. Nothing scrolls as a whole; each block scrolls its own content only.
+    auto* root=new QWidget(frame);
     root->setObjectName("centralRoot");
+    frameLayout->addWidget(root, 1);
     auto* rootLayout=new QHBoxLayout(root);
     rootLayout->setContentsMargins(0,0,0,0);
     rootLayout->setSpacing(0);
@@ -70,10 +67,23 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     m_splitter->setHandleWidth(3);
     m_splitter->setChildrenCollapsible(false);
     m_nav=new NavigationPanel(m_splitter);
-    m_stack=new QStackedWidget(m_splitter);
+    auto* center=new QWidget(m_splitter);
+    auto* centerLayout=new QVBoxLayout(center);
+    centerLayout->setContentsMargins(0,0,0,0);
+    centerLayout->setSpacing(0);
+    m_headerHost=new QWidget(center);
+    m_headerHost->setObjectName("pageHeaderHost");
+    m_headerHost->setAttribute(Qt::WA_StyledBackground);
+    auto* headerHostLayout=new QVBoxLayout(m_headerHost);
+    headerHostLayout->setContentsMargins(0,0,0,0);
+    headerHostLayout->setSpacing(0);
+    centerLayout->addWidget(m_headerHost);
+    m_stack=new QStackedWidget(center);
+    centerLayout->addWidget(m_stack,1);
+    center->setMinimumWidth(240);
     m_ai=new AiAssistantPanel(dispatcher,m_splitter);
     m_splitter->addWidget(m_nav);
-    m_splitter->addWidget(m_stack);
+    m_splitter->addWidget(center);
     m_splitter->addWidget(m_ai);
     m_splitter->setStretchFactor(0,0);
     m_splitter->setStretchFactor(1,1);
@@ -97,7 +107,6 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
     stripLayout->addWidget(m_aiToggle);
     stripLayout->addStretch(1);
     rootLayout->addWidget(strip);
-    workspace->setWidget(root);
     setCentralWidget(frame);
     connect(m_aiToggle,&QToolButton::toggled,this,&MainWindow::setAiPanelVisible);
     connect(m_ai,&AiAssistantPanel::collapseRequested,this,[this]{m_aiToggle->setChecked(false);});
@@ -140,7 +149,20 @@ MainWindow::MainWindow(ToolDispatcher& dispatcher,bool channelListening,QWidget*
         }
         m_pages.insert(module.id,new PlaceholderPage(module,dispatcher.registry(),m_stack,extra));
     }
-    for(auto* page:std::as_const(m_pages))m_stack->addWidget(page);
+    for(auto it=m_pages.cbegin();it!=m_pages.cend();++it) {
+        QWidget* page=it.value();
+        // The page header becomes the fixed block above the page area; the page body scrolls on its own.
+        if(auto* header=page->findChild<QWidget*>("pageHeader",Qt::FindDirectChildrenOnly)) {
+            if(page->layout())page->layout()->removeWidget(header);
+            header->setParent(m_headerHost);
+            header->hide();
+            m_headerHost->layout()->addWidget(header);
+            m_headers.insert(it.key(),header);
+        }
+        auto* pane=makeScrollPane(page,m_stack);
+        m_panes.insert(it.key(),pane);
+        m_stack->addWidget(pane);
+    }
     connect(m_nav,&NavigationPanel::pageRequested,this,&MainWindow::showPage);
     m_ai->refreshGrantedFolders();
     restoreLayout();
@@ -151,20 +173,29 @@ QWidget* MainWindow::createTitleBar() {
     auto* bar = new QWidget(this);
     bar->setObjectName("windowTitleBar");
     bar->setAttribute(Qt::WA_StyledBackground);
-    bar->setFixedHeight(40);
+    bar->setFixedHeight(60);
     bar->installEventFilter(this);
     auto* row = new QHBoxLayout(bar);
-    row->setContentsMargins(12, 4, 7, 4);
-    row->setSpacing(3);
+    row->setContentsMargins(16, 6, 9, 6);
+    row->setSpacing(4);
     auto* logo = new QLabel(bar);
-    logo->setPixmap(windowIcon().pixmap(20, 20));
+    logo->setPixmap(windowIcon().pixmap(36, 36));
     logo->setAttribute(Qt::WA_TransparentForMouseEvents);
     row->addWidget(logo);
-    auto* title = new QLabel(windowTitle(), bar);
+    // One header for the whole window: the application name and a subtitle that follows the open tab.
+    auto* names = new QVBoxLayout;
+    names->setContentsMargins(10, 0, 0, 0);
+    names->setSpacing(0);
+    auto* title = new QLabel(QStringLiteral("MeshFlow Pipeline Manager"), bar);
     title->setObjectName("windowTitle");
-    title->setContentsMargins(6, 0, 0, 0);
+    title->setToolTip(windowTitle());
     title->setAttribute(Qt::WA_TransparentForMouseEvents);
-    row->addWidget(title);
+    names->addWidget(title);
+    m_titleSubtitle = new QLabel(bar);
+    m_titleSubtitle->setObjectName("windowSubtitle");
+    m_titleSubtitle->setAttribute(Qt::WA_TransparentForMouseEvents);
+    names->addWidget(m_titleSubtitle);
+    row->addLayout(names);
     row->addStretch();
 
     const auto button = [bar, row](const char* name, const QString& label, IconType icon) {
@@ -174,7 +205,7 @@ QWidget* MainWindow::createTitleBar() {
         control->setToolTip(label);
         control->setIcon(UI::VectorIcons::get(icon, 18, "#94a3b8", "#ffffff", "#ffffff"));
         control->setIconSize(QSize(18, 18));
-        control->setFixedSize(30, 28);
+        control->setFixedSize(34, 32);
         row->addWidget(control);
         return control;
     };
@@ -399,9 +430,14 @@ void MainWindow::onChannelMessage(const QJsonObject& message) {
 void MainWindow::showPage(const QString& id) {
     auto* page=m_pages.value(id);
     if(!page)return;
+    if(auto* old=m_headers.value(m_current))old->hide();
     m_current=id;
-    m_stack->setCurrentWidget(page);
+    m_stack->setCurrentWidget(m_panes.value(id,page));
+    if(auto* header=m_headers.value(id))header->show();
+    m_headerHost->setVisible(m_headers.contains(id));
     m_nav->setCurrent(id);
+    const auto* module=Pipeline::find(id);
+    m_titleSubtitle->setText(module?(module->section.isEmpty()?module->title:module->section+QStringLiteral("  ·  ")+module->title):QString());
 }
 void MainWindow::setAiPanelVisible(bool visible) {
     m_ai->setVisible(visible);

@@ -1,6 +1,7 @@
 #include "Widgets.h"
 #include "MeshFlowTheme.h"
 #include <QHBoxLayout>
+#include <QScrollArea>
 #include <QStyle>
 #include <QVBoxLayout>
 
@@ -62,5 +63,16 @@ QLabel* makeMutedLabel(const QString& text,QWidget* parent) {
     label->setObjectName("cardText");
     label->setWordWrap(true);
     return label;
+}
+QScrollArea* makeScrollPane(QWidget* content,QWidget* parent) {
+    auto* scroll=new QScrollArea(parent);
+    scroll->setObjectName("paneScroll");
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setSizeAdjustPolicy(QAbstractScrollArea::AdjustIgnored);
+    scroll->setWidget(content);
+    content->setAutoFillBackground(false);
+    scroll->viewport()->setAutoFillBackground(false);
+    return scroll;
 }
 }
