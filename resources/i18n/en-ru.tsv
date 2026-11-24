@@ -2188,7 +2188,7 @@ Blending	Смешивание
 How quickly the dragged color mixes with the pixels it passes over (0 = never, the streak keeps its color)	Как быстро тянущийся цвет смешивается с пикселями, через которые проходит (0 = никогда, мазок сохраняет цвет)
 Drag to pan the picture. Space also holds the hand.	Перетаскивайте, чтобы двигать картинку. Пробел тоже включает руку.
 Click to zoom in, right click to zoom out, drag left/right to zoom smoothly.	Клик - приблизить, правый клик - отдалить, перетаскивание влево/вправо - плавный зум.
-Click a pixel to take its color. Alt or Ctrl switches to this tool while held.	Клик по пикселю берёт его цвет. Alt или Ctrl временно включают этот инструмент.
-Right click erases, Shift + click draws a straight line.	Правый клик стирает, Shift + клик рисует прямую линию.
+Click a pixel to take its color. Alt switches to this tool while held.	Клик по пикселю берёт его цвет. Alt временно включает этот инструмент.
+Right click erases, Shift + click draws a straight line, Ctrl + wheel changes the brush size.	Правый клик стирает, Shift + клик рисует прямую линию, Ctrl + колесо меняет размер кисти.
 Makes pixels transparent.	Делает пиксели прозрачными.
-Drag to pull the neighbouring pixels along the stroke.	Перетаскивайте, чтобы тянуть соседние пиксели по ходу мазка.
+Drag to pull the neighbouring pixels along the stroke. Ctrl + wheel changes the strength.	Перетаскивайте, чтобы тянуть соседние пиксели по ходу мазка. Ctrl + колесо меняет силу.
