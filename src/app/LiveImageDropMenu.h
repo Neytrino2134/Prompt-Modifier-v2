@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "GlassSurfaceEffect.h"
 #include "Localization.h"
 #include "VectorIcons.h"
@@ -16,12 +16,12 @@ inline constexpr int kNodelessImageKind=10000;
 // Settings key of the node created by a plain (no Shift) image drop; index into imageDropKinds().
 inline constexpr const char* kImageDropDefaultKey="interface/image_drop_default";
 inline const Canvas::NodeKind* imageDropKinds() {
-    static const Canvas::NodeKind kinds[]={Canvas::NodeKind::ImageViewer,Canvas::NodeKind::ImageInput,Canvas::NodeKind::ImageEditor,Canvas::NodeKind::Note,static_cast<Canvas::NodeKind>(kNodelessImageKind)};
+    static const Canvas::NodeKind kinds[]={Canvas::NodeKind::ImageViewer,Canvas::NodeKind::ImageInput,Canvas::NodeKind::ImageEditor,Canvas::NodeKind::Note,static_cast<Canvas::NodeKind>(kNodelessImageKind),Canvas::NodeKind::IconConverter};
     return kinds;
 }
-inline int imageDropDefaultIndex() {return std::clamp(QSettings("PromptModifier2","PromptModifierApp").value(kImageDropDefaultKey,0).toInt(),0,4);}
+inline int imageDropDefaultIndex() {return std::clamp(QSettings("PromptModifier2","PromptModifierApp").value(kImageDropDefaultKey,0).toInt(),0,5);}
 inline void setImageDropDefault(Canvas::NodeKind kind) {
-    for(int i=0;i<5;++i)if(imageDropKinds()[i]==kind){QSettings("PromptModifier2","PromptModifierApp").setValue(kImageDropDefaultKey,i);return;}
+    for(int i=0;i<6;++i)if(imageDropKinds()[i]==kind){QSettings("PromptModifier2","PromptModifierApp").setValue(kImageDropDefaultKey,i);return;}
 }
 // A drop target, not a modal popup: the source application retains its drag loop.
 // Every row opens a child "Set by default" cell on its right: dropping there creates the node and makes it the
@@ -29,29 +29,29 @@ inline void setImageDropDefault(Canvas::NodeKind kind) {
 class LiveImageDropMenu final:public GlassPanel {
 public:
     explicit LiveImageDropMenu(QWidget* parent):GlassPanel(parent,10) {
-        setObjectName("liveImageDropMenu");setAcceptDrops(true);setFixedSize(kMainWidth,216);hide();
+        setObjectName("liveImageDropMenu");setAcceptDrops(true);setFixedSize(kMainWidth,250);hide();
     }
     QPoint dropAnchor;
     std::function<void(QDropEvent*,Canvas::NodeKind,QPoint,bool setDefault)> dropped;
     std::function<void()> left;
 protected:
     static constexpr int kMainWidth=244,kSubWidth=156;
-    int row(QPointF p)const {const int i=int((p.y()-38)/34);return p.y()>=38&&i>=0&&i<5?i:-1;}
+    int row(QPointF p)const {const int i=int((p.y()-38)/34);return p.y()>=38&&i>=0&&i<6?i:-1;}
     QRect rowRect(int i)const {return QRect(6,38+i*34,kMainWidth-12,32);}
     QRect subRect(int i)const {return QRect(kMainWidth+4,38+i*34,kSubWidth-10,32);}
     void setHovered(int i,bool sub) {
         hovered=i;subHovered=sub&&i>=0;
-        setFixedSize(hovered>=0?kMainWidth+kSubWidth:kMainWidth,216);update();
+        setFixedSize(hovered>=0?kMainWidth+kSubWidth:kMainWidth,250);update();
     }
     void paintEvent(QPaintEvent* e)override {
         GlassPanel::paintEvent(e);QPainter p(this);p.setRenderHint(QPainter::Antialiasing);
         p.setPen(Theme::color("#a6c9f0"));auto font=p.font();font.setBold(true);p.setFont(font);
         p.drawText(QRect(12,0,kMainWidth-24,36),Qt::AlignVCenter,I18n::text("Create node from image"));
         font.setBold(false);p.setFont(font);
-        const QStringList titles={"Image Viewer","Image Input","AI Image Editor","Note — References","Image without a node"};
-        const IconType icons[]={IconType::Eye,IconType::Image,IconType::CropPen,IconType::Document,IconType::Cube3D};
+        const QStringList titles={"Image Viewer","Image Input","AI Image Editor","Note — References","Image without a node","Icon Converter"};
+        const IconType icons[]={IconType::Eye,IconType::Image,IconType::CropPen,IconType::Document,IconType::Cube3D,IconType::Grid2x2};
         const int current=imageDropDefaultIndex();
-        for(int i=0;i<5;++i) {
+        for(int i=0;i<6;++i) {
             const QRect r=rowRect(i);
             if(i==hovered){p.setPen(Qt::NoPen);p.setBrush(Theme::color(subHovered?"#1e3a5a":"#007dbd"));p.drawRoundedRect(r,5,5);}
             VectorIcons::get(icons[i]).paint(&p,QRect(14,r.y()+7,18,18));p.setPen(Theme::color("#dce8f8"));

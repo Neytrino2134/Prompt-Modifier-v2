@@ -1,4 +1,4 @@
-#include "services/ModelCatalog.h"
+﻿#include "services/ModelCatalog.h"
 #include "SpeechModelChoices.h"
 #include "ShortcutRegistry.h"
 #include "ToolbarStyle.h"
@@ -103,7 +103,7 @@ void SettingsDialog::loadSettings() {
     m_wireStyleCombo->setCurrentIndex(settings.value("interface/wire_style", 1).toInt());
     m_evenlySpacedPortsCheck->setChecked(settings.value("interface/evenly_spaced_ports", true).toBool());
     m_imageDropMenuCombo->setCurrentIndex(std::clamp(settings.value("interface/image_drop_menu",1).toInt(),0,2));
-    m_imageDropDefaultCombo->setCurrentIndex(std::clamp(settings.value("interface/image_drop_default",0).toInt(),0,4));
+    m_imageDropDefaultCombo->setCurrentIndex(std::clamp(settings.value("interface/image_drop_default",0).toInt(),0,5));
     m_defaultTextModelCombo->setCurrentText(
         settings.value("models/default_text", m_defaultTextModelCombo->currentText()).toString());
     m_defaultImageModelCombo->setCurrentText(Services::Models::normalize(

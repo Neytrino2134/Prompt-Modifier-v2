@@ -1,4 +1,4 @@
-#include "CanvasWidgetSupport.h"
+﻿#include "CanvasWidgetSupport.h"
 #include "services/ImageDrop.h"
 #include "services/MediaFiles.h"
 #include "NoteLayout.h"
@@ -355,17 +355,17 @@ void CanvasWidget::showImageDropMenu(const QStringList& files,const Canvas::Poin
     if(files.isEmpty())return;
     const auto document=m_documentId;
     GlassMenu menu(this);menu.setTitle(I18n::text("Create node from image"));
-    const QStringList titles={"Image Viewer","Image Input","AI Image Editor","Note — References","Image without a node"};
-    const IconType icons[]={IconType::Eye,IconType::Image,IconType::CropPen,IconType::Document,IconType::Cube3D};
+    const QStringList titles={"Image Viewer","Image Input","AI Image Editor","Note — References","Image without a node","Icon Converter"};
+    const IconType icons[]={IconType::Eye,IconType::Image,IconType::CropPen,IconType::Document,IconType::Cube3D,IconType::Grid2x2};
     const int current=imageDropDefaultIndex();
-    for(int i=0;i<5;++i) {
+    for(int i=0;i<6;++i) {
         auto* action=menu.addAction(VectorIcons::get(icons[i]),I18n::text(titles[i]));action->setData(int(imageDropKinds()[i]));
         if(i==current)menu.setDefaultAction(action);
     }
     // Child menu: create the node and make it the default of a plain drop (synced with Settings → Default node).
     menu.addSeparator();
     auto* defaults=new GlassMenu(&menu);defaults->setTitle(I18n::text("Set by default"));
-    for(int i=0;i<5;++i) {
+    for(int i=0;i<6;++i) {
         auto* action=defaults->addAction(VectorIcons::get(icons[i]),I18n::text(titles[i]));
         action->setData(int(imageDropKinds()[i]));action->setProperty("setDefault",true);
         action->setCheckable(true);action->setChecked(i==current);
@@ -396,6 +396,9 @@ void CanvasWidget::createDroppedImageNodes(const QStringList& files,const Canvas
         auto state=Core::Text::NoteNodeState::fromNode(*node);state.activeTab="reference";
         for(const auto& file:files)state.references.push_back({QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString(),file.toStdString(),{}});
         state.saveToNode(*node);node->setSelected(true);entities.push_back(node);
+    } else if(kind==Canvas::NodeKind::IconConverter) {
+        auto node=Canvas::NodeFactory::createIconConverterNode(m_scene.generateId(),position.x-320.0f,position.y-40.0f);
+        node->setSelected(true);entities.push_back(node);
     } else if(kind==Canvas::NodeKind::ImageInput) {
         auto node=Canvas::NodeFactory::createImageInputNode(m_scene.generateId(),position.x,position.y,files.first().toStdString());
         std::vector<std::string> paths;for(const auto& file:files)paths.push_back(file.toStdString());
@@ -405,6 +408,8 @@ void CanvasWidget::createDroppedImageNodes(const QStringList& files,const Canvas
     m_scene.clearSelection();
     // Populate first, so undo/redo restores both the node and its imported images.
     m_commandHistory.executeCommand(std::make_unique<Commands::AddEntitiesCommand>(&m_scene,entities));
+    if(kind==Canvas::NodeKind::IconConverter)
+        if(auto converter=std::dynamic_pointer_cast<Canvas::NodeEntity>(entities.front()))dropIconConverterFiles(converter,files,QPointF(-1,-1));
     Services::AudioService::instance().playSound(Services::SoundEffect::NodeSpawn);update();
 }
 
