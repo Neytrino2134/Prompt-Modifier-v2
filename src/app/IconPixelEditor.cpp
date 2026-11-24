@@ -39,7 +39,7 @@ namespace {
 // Colours follow the active application theme.
 QColor tc(const char* hex) { return Theme::color(QColor(hex)); }
 
-enum class Tool { Hand, Zoom, Pencil, Picker, Eraser };
+enum class Tool { Hand, Zoom, Pencil, Picker, Eraser, Smudge };
 
 // Source picture preview: a click reports the position inside the shown (aspect-fitted) picture.
 class SourceLabel final : public QLabel {
@@ -77,6 +77,15 @@ QIcon toolIcon(Tool tool, const QColor& color) {
             p.drawLine(QPointF(5.5, 16.5), QPointF(4, 19));
             p.drawLine(QPointF(4, 19), QPointF(6.5, 17.5));
             p.drawLine(QPointF(12, 4), QPointF(18, 10));
+        } else if (tool == Tool::Smudge) {   // finger with a smear trail
+            p.save();
+            p.translate(14, 7.5);
+            p.rotate(35);
+            p.drawRoundedRect(QRectF(-2.8, -5.5, 5.6, 11), 2.8, 2.8);
+            p.restore();
+            p.drawLine(QPointF(3.5, 13.5), QPointF(9, 11.5));
+            p.drawLine(QPointF(4.5, 17), QPointF(11, 14.5));
+            p.drawLine(QPointF(7, 19.5), QPointF(12.5, 17.5));
         } else {
             p.translate(11, 11);
             p.rotate(-38);
@@ -127,7 +136,14 @@ public:
         else m_tool = m_previousTool;
         updateCursor();
     }
-    // Alt held: the eyedropper works until it is released, then the previous tool returns.
+    int smudgeStrength = 85;   // % of the carried colour left in each pixel the finger passes
+    // Alt or Ctrl held: the eyedropper works until released. The real keyboard state is queried, so a
+    // missed key event (for example Alt taken by the window menu) cannot leave the tool stuck or dead.
+    void syncModifiers() {
+        if (m_stroking || m_panning || m_dolly) return;
+        const auto mods = QGuiApplication::queryKeyboardModifiers();
+        holdPicker(mods.testFlag(Qt::AltModifier) || mods.testFlag(Qt::ControlModifier));
+    }
     void holdPicker(bool on) {
         if (on == m_altHeld) return;
         m_altHeld = on;
@@ -181,8 +197,8 @@ protected:
         p.setPen(QPen(tc("#38bdf8"), 1));
         p.setBrush(Qt::NoBrush);
         p.drawRect(area.adjusted(-0.5, -0.5, 0.5, 0.5));
-        if ((m_tool == Tool::Pencil || m_tool == Tool::Eraser) && m_hover.x() >= 0) {
-            if (m_hasLast && (QGuiApplication::keyboardModifiers() & Qt::ShiftModifier)) {  // straight-line preview
+        if ((m_tool == Tool::Pencil || m_tool == Tool::Eraser || m_tool == Tool::Smudge) && m_hover.x() >= 0) {
+            if (m_tool != Tool::Smudge && m_hasLast && (QGuiApplication::keyboardModifiers() & Qt::ShiftModifier)) {  // straight-line preview
                 p.setPen(QPen(QColor(255, 255, 255, 150), 1, Qt::DashLine));
                 p.drawLine(QPointF(area.left() + (m_lastEnd.x() + 0.5) * m_zoom, area.top() + (m_lastEnd.y() + 0.5) * m_zoom),
                            QPointF(area.left() + (m_hover.x() + 0.5) * m_zoom, area.top() + (m_hover.y() + 0.5) * m_zoom));
@@ -194,6 +210,7 @@ protected:
     }
     void mousePressEvent(QMouseEvent* e) override {
         setFocus();
+        syncModifiers();
         m_lastScreen = e->position();
         if (e->button() == Qt::MiddleButton || (e->button() == Qt::LeftButton && m_tool == Tool::Hand)) {
             m_panning = true;
@@ -216,6 +233,17 @@ protected:
             if (inside(pixel) && picked) picked(m_image.pixelColor(pixel));
             return;
         }
+        if (m_tool == Tool::Smudge) {   // the finger picks up the colour under it and drags it along
+            if (e->button() != Qt::LeftButton || !inside(pixel)) return;
+            pushUndo();
+            const QRgb p = m_image.pixel(pixel);
+            const double a = qAlpha(p) / 255.0;
+            m_carry[0] = qAlpha(p);
+            m_carry[1] = qRed(p) * a; m_carry[2] = qGreen(p) * a; m_carry[3] = qBlue(p) * a;
+            m_stroking = true;
+            m_lastPixel = pixel;
+            return;
+        }
         pushUndo();
         m_erase = m_tool == Tool::Eraser || e->button() == Qt::RightButton;
         if ((e->modifiers() & Qt::ShiftModifier) && m_hasLast) {  // Shift + click: straight line from the last point
@@ -231,6 +259,7 @@ protected:
         update();
     }
     void mouseMoveEvent(QMouseEvent* e) override {
+        syncModifiers();
         const QPoint pixel = pixelAt(e->position());
         const QPoint hover = inside(pixel) ? pixel : QPoint(-1, -1);
         if (hover != m_hover) {
@@ -249,7 +278,7 @@ protected:
             m_offset += e->position() - m_lastScreen;
             update();
         } else if (m_stroking) {
-            drawLine(m_lastPixel, pixel);
+            drawLine(m_lastPixel, pixel, m_tool == Tool::Smudge);
             m_lastPixel = pixel;
             update();
         } else if (m_tool == Tool::Picker && (e->buttons() & Qt::LeftButton) && inside(pixel) && picked)
@@ -260,13 +289,21 @@ protected:
         const bool wasStroking = m_stroking;
         if (m_dolly && !m_dollyMoved) zoomAt(m_dollyStart, m_dollyOut ? 0.5 : 2.0);
         m_dolly = false;
-        if (wasStroking) {
+        if (wasStroking && m_tool != Tool::Smudge) {
             m_lastEnd = m_lastPixel;
             m_hasLast = true;
         }
         m_stroking = m_panning = false;
         updateCursor();
         if (wasStroking && changed) changed();
+    }
+    void focusOutEvent(QFocusEvent* e) override {
+        holdPicker(false);
+        QWidget::focusOutEvent(e);
+    }
+    void enterEvent(QEnterEvent* e) override {
+        syncModifiers();
+        QWidget::enterEvent(e);
     }
     void leaveEvent(QEvent*) override {
         m_hover = QPoint(-1, -1);
@@ -288,7 +325,36 @@ private:
         m_offset = anchor - source * m_zoom;
         update();
     }
+    // One finger step: every pixel under the brush becomes `strength` carried colour + the rest its own,
+    // then the carried colour drifts towards what it passed over. Alpha is snapped so edges stay crisp.
+    void smudgeStep(QPoint center) {
+        const double s = std::clamp(smudgeStrength, 50, 100) / 100.0;
+        const int first = -(brush / 2);
+        double under[4] = {0, 0, 0, 0};
+        int count = 0;
+        for (int dy = 0; dy < brush; ++dy)
+            for (int dx = 0; dx < brush; ++dx) {
+                const QPoint pixel(center.x() + first + dx, center.y() + first + dy);
+                if (!inside(pixel)) continue;
+                const QRgb p = m_image.pixel(pixel);
+                const double a = qAlpha(p) / 255.0;
+                const double now[4] = {double(qAlpha(p)), qRed(p) * a, qGreen(p) * a, qBlue(p) * a};
+                double out[4];
+                for (int k = 0; k < 4; ++k) {
+                    out[k] = m_carry[k] * s + now[k] * (1 - s);
+                    under[k] += now[k];
+                }
+                ++count;
+                if (out[0] < 127.5) { m_image.setPixel(pixel, qRgba(0, 0, 0, 0)); continue; }
+                const double alpha = std::max(1.0, out[0]);
+                const auto channel = [&](double premultiplied) { return std::clamp(int(premultiplied * 255.0 / alpha + 0.5), 0, 255); };
+                m_image.setPixel(pixel, qRgba(channel(out[1]), channel(out[2]), channel(out[3]), 255));
+            }
+        if (count == 0) return;
+        for (int k = 0; k < 4; ++k) m_carry[k] = m_carry[k] * s + under[k] / count * (1 - s);
+    }
     void paintPixel(QPoint center) {
+        if (m_tool == Tool::Smudge) { smudgeStep(center); return; }
         const int first = -(brush / 2);
         for (int dy = 0; dy < brush; ++dy)
             for (int dx = 0; dx < brush; ++dx) {
@@ -297,13 +363,15 @@ private:
                 m_image.setPixelColor(pixel, m_erase ? QColor(0, 0, 0, 0) : color);
             }
     }
-    void drawLine(QPoint from, QPoint to) {  // Bresenham: no gaps when the pointer moves fast
+    void drawLine(QPoint from, QPoint to, bool skipFirst = false) {  // Bresenham: no gaps when the pointer moves fast
         int x = from.x(), y = from.y();
+        bool first = true;
         const int dx = std::abs(to.x() - x), dy = -std::abs(to.y() - y);
         const int sx = x < to.x() ? 1 : -1, sy = y < to.y() ? 1 : -1;
         int error = dx + dy;
         for (;;) {
-            paintPixel(QPoint(x, y));
+            if (!(skipFirst && first)) paintPixel(QPoint(x, y));
+            first = false;
             if (x == to.x() && y == to.y()) break;
             const int doubled = 2 * error;
             if (doubled >= dy) { error += dy; x += sx; }
@@ -340,6 +408,7 @@ private:
     QPointF m_dollyStart, m_dollySource;
     double m_dollyZoom = 1;
     QPoint m_lastEnd;
+    double m_carry[4] = {0, 0, 0, 0};   // premultiplied a, r, g, b carried by the finger
     bool m_altHeld = false;
     Tool m_altPrevious = Tool::Pencil;
 
@@ -381,7 +450,8 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
     struct Entry { Tool tool; const char* tip; const char* id; };
     for (const Entry& entry : {Entry{Tool::Hand, "Hand", "UI::IconPixelEditor.hand"}, Entry{Tool::Zoom, "Zoom - right click zooms out", "UI::IconPixelEditor.zoom"},
                                Entry{Tool::Pencil, "Pencil - right click erases", "UI::IconPixelEditor.pencil"},
-                               Entry{Tool::Picker, "Eyedropper", "UI::IconPixelEditor.picker"}, Entry{Tool::Eraser, "Alpha eraser", "UI::IconPixelEditor.eraser"}}) {
+                               Entry{Tool::Picker, "Eyedropper", "UI::IconPixelEditor.picker"}, Entry{Tool::Eraser, "Alpha eraser", "UI::IconPixelEditor.eraser"},
+                               Entry{Tool::Smudge, "Finger - drags the neighbouring pixels along the stroke", "UI::IconPixelEditor.smudge"}}) {
         auto* button = new QToolButton(tools);
         button->setCheckable(true);
         button->setFixedSize(42, 42);
@@ -467,6 +537,20 @@ IconPixelEditor::IconPixelEditor(int size, const QImage& initial, QWidget* paren
     sideColumn->addLayout(brushRow);
     connect(brush, qOverload<int>(&QSpinBox::valueChanged), this, [this](int value) { m_canvas->brush = value; });
     m_canvas->brushChanged = [brush](int value) { brush->setValue(value); };
+    auto* fingerRow = new QHBoxLayout;
+    fingerRow->addWidget(new QLabel(I18n::text("Finger strength"), side));
+    auto* finger = new QSlider(Qt::Horizontal, side);
+    finger->setRange(50, 100);
+    finger->setValue(m_canvas->smudgeStrength);
+    finger->setToolTip(I18n::text("How much of the dragged color stays in each pixel the finger passes"));
+    auto* fingerValue = new QLabel(QString::number(m_canvas->smudgeStrength) + " %", side);
+    fingerRow->addWidget(finger, 1);
+    fingerRow->addWidget(fingerValue);
+    sideColumn->addLayout(fingerRow);
+    connect(finger, &QSlider::valueChanged, this, [this, fingerValue](int value) {
+        m_canvas->smudgeStrength = value;
+        fingerValue->setText(QString::number(value) + " %");
+    });
 
     sideColumn->addWidget(caption("PALETTE"));
     auto* palette = new QGridLayout;
@@ -759,7 +843,8 @@ void IconPixelEditor::keyPressEvent(QKeyEvent* event) {
     auto& registry = ShortcutRegistry::instance();
     const auto is = [&](const char* id) { return registry.matches(QString::fromLatin1(id), event); };
     const auto pick = [this](Tool tool) { if (auto* button = m_toolButtons.value(int(tool))) button->click(); };
-    if (event->key() == Qt::Key_Alt) { if (!event->isAutoRepeat()) m_canvas->holdPicker(true); }
+    if (event->key() == Qt::Key_Alt || event->key() == Qt::Key_Control) m_canvas->syncModifiers();
+    else if (is("UI::IconPixelEditor.smudge")) pick(Tool::Smudge);
     else if (is("UI::IconPixelEditor.hold_hand")) { if (!event->isAutoRepeat()) m_canvas->holdHand(true); }
     else if (is("UI::IconPixelEditor.hand")) pick(Tool::Hand);
     else if (is("UI::IconPixelEditor.zoom")) pick(Tool::Zoom);
@@ -776,7 +861,7 @@ void IconPixelEditor::keyPressEvent(QKeyEvent* event) {
 }
 
 void IconPixelEditor::keyReleaseEvent(QKeyEvent* event) {
-    if (!event->isAutoRepeat() && event->key() == Qt::Key_Alt) m_canvas->holdPicker(false);
+    if (event->key() == Qt::Key_Alt || event->key() == Qt::Key_Control) m_canvas->syncModifiers();
     if (!event->isAutoRepeat() && ShortcutRegistry::instance().matches("UI::IconPixelEditor.hold_hand", event)) m_canvas->holdHand(false);
     QDialog::keyReleaseEvent(event);
 }

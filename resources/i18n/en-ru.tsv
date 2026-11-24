@@ -2181,3 +2181,6 @@ How strongly pixels take the main color when a block holds several colors	Нас
 How much of a block must be filled for the pixel to be opaque	Какая часть блока должна быть заполнена, чтобы пиксель стал непрозрачным
 Removes bumps, dents and stray pixels on flat areas	Убирает выступы, впадины и одиночные пиксели на ровных областях
 Applies to every generated size up to 48 px when you press Apply. Re-converting replaces pencil edits of this size (Ctrl+Z restores them).	Применяется ко всем генерируемым размерам до 48 px после нажатия Apply. Переконвертация заменяет правки карандашом в этом размере (Ctrl+Z вернёт их).
+Finger - drags the neighbouring pixels along the stroke	Палец - тянет соседние пиксели по ходу движения
+Finger strength	Сила пальца
+How much of the dragged color stays in each pixel the finger passes	Сколько перетаскиваемого цвета остаётся в каждом пикселе, который проходит палец

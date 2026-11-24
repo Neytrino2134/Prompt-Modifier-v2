@@ -75,6 +75,7 @@ registry.add("UI::IconPixelEditor.zoom","Редактор иконок","Луп�
 registry.add("UI::IconPixelEditor.pencil","Редактор иконок","Карандаш",{QKeySequence("B")});
 registry.add("UI::IconPixelEditor.picker","Редактор иконок","Пипетка",{QKeySequence("I")});
 registry.add("UI::IconPixelEditor.eraser","Редактор иконок","Альфа-ластик",{QKeySequence("E")});
+registry.add("UI::IconPixelEditor.smudge","Редактор иконок","Палец",{QKeySequence("S")});
 registry.add("UI::IconPixelEditor.fit","Редактор иконок","Вписать в окно",{QKeySequence("F")});
 registry.add("UI::IconPixelEditor.undo","Редактор иконок","Назад",{QKeySequence("Ctrl+Z")});
 registry.add("UI::IconPixelEditor.redo","Редактор иконок","Вперёд",{QKeySequence("Ctrl+Shift+Z"),QKeySequence("Ctrl+Y")});
