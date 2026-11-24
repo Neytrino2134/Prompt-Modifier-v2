@@ -1,6 +1,9 @@
 #include "Widgets.h"
 #include "MeshFlowTheme.h"
+#include <QEvent>
+#include <QGroupBox>
 #include <QHBoxLayout>
+#include <QPushButton>
 #include <QScrollArea>
 #include <QStyle>
 #include <QVBoxLayout>
@@ -63,6 +66,32 @@ QLabel* makeMutedLabel(const QString& text,QWidget* parent) {
     label->setObjectName("cardText");
     label->setWordWrap(true);
     return label;
+}
+namespace {
+class TitleButtonPlacer final : public QObject {
+public:
+    TitleButtonPlacer(QWidget* box,QWidget* button):QObject(box),m_box(box),m_button(button) {}
+    bool eventFilter(QObject* watched,QEvent* event) override {
+        if(watched==m_box && (event->type()==QEvent::Resize || event->type()==QEvent::Show))place();
+        return false;
+    }
+    void place() {
+        m_button->move(m_box->width()-m_button->width()-10,5);
+        m_button->raise();
+    }
+private:
+    QWidget* m_box;
+    QWidget* m_button;
+};
+}
+void pinToTitle(QGroupBox* box,QPushButton* button) {
+    button->setParent(box);
+    button->setFixedHeight(26);
+    button->adjustSize();
+    auto* placer=new TitleButtonPlacer(box,button);
+    box->installEventFilter(placer);
+    placer->place();
+    button->show();
 }
 QScrollArea* makeScrollPane(QWidget* content,QWidget* parent) {
     auto* scroll=new QScrollArea(parent);

@@ -129,7 +129,7 @@ QWidget* MediaGalleryPage::createPackBox() {
     m_browse->hide();
     auto* refresh=actionButton("Refresh","reload",box);
     connect(refresh,&QPushButton::clicked,this,[this]{m_gridFolder.clear();this->refresh();});
-    grid->addWidget(refresh,0,3);
+    pinToTitle(box,refresh);
     m_renders=valueLabel(box);
     m_unrealRenders=valueLabel(box);
     m_galleryFolder=valueLabel(box);

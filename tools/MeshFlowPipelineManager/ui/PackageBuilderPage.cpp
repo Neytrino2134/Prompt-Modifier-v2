@@ -60,13 +60,19 @@ PackageBuilderPage::PackageBuilderPage(ToolDispatcher& dispatcher,QWidget* paren
     auto* bodyLayout=new QVBoxLayout(body);
     bodyLayout->setContentsMargins(14,10,14,12);
     bodyLayout->setSpacing(8);
-    bodyLayout->addWidget(buildSourceBox());
 
     m_mainSplitter=new QSplitter(Qt::Vertical,body);
     m_mainSplitter->setChildrenCollapsible(false);
     m_topSplitter=new QSplitter(Qt::Horizontal,m_mainSplitter);
     m_topSplitter->setChildrenCollapsible(false);
-    m_topSplitter->addWidget(buildPackagesBox());
+    // Left column: Scan above Detected Packages. Right column: Settings over the full height.
+    auto* leftColumn=new QWidget(m_topSplitter);
+    auto* leftLayout=new QVBoxLayout(leftColumn);
+    leftLayout->setContentsMargins(0,0,0,0);
+    leftLayout->setSpacing(8);
+    leftLayout->addWidget(buildSourceBox());
+    leftLayout->addWidget(buildPackagesBox(),1);
+    m_topSplitter->addWidget(leftColumn);
     m_topSplitter->addWidget(buildSettingsBox());
     m_topSplitter->setStretchFactor(0,3);
     m_topSplitter->setStretchFactor(1,2);
@@ -107,7 +113,7 @@ QWidget* PackageBuilderPage::buildSourceBox() {
     m_scanButton=actionButton("Scan Project","scan",box,"primary");
     connect(m_scanButton,&QPushButton::clicked,this,&PackageBuilderPage::scan);
     row->addWidget(m_scanButton);
-    row->addSpacing(12);
+    row->addStretch(1);
     row->addWidget(new QLabel("Preset",box));
     m_preset=new QComboBox(box);
     for(const auto& preset:presets())m_preset->addItem(preset.title,preset.id);

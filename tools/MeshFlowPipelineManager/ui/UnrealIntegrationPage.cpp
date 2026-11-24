@@ -116,7 +116,7 @@ QWidget* UnrealIntegrationPage::createPackBox() {
     m_browse->hide();
     auto* refresh=actionButton("Refresh","reload",box);
     connect(refresh,&QPushButton::clicked,this,[this]{this->refresh();});
-    grid->addWidget(refresh,0,3);
+    pinToTitle(box,refresh);
     m_sources=valueLabel(box);
     m_latestUe=valueLabel(box);
     m_latestUefn=valueLabel(box);

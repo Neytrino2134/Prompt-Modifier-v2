@@ -3,6 +3,8 @@
 #include <QLabel>
 #include <QString>
 
+class QGroupBox;
+class QPushButton;
 class QScrollArea;
 class QVBoxLayout;
 
@@ -18,4 +20,6 @@ QLabel* makeMutedLabel(const QString& text,QWidget* parent=nullptr);
 // Scroll container for one fixed block of the window (page, side panel). The block itself
 // never changes size with its content; only its inside scrolls.
 QScrollArea* makeScrollPane(QWidget* content,QWidget* parent=nullptr);
+// Puts a small button at the right end of a group box's title row (outside its layout).
+void pinToTitle(QGroupBox* box,QPushButton* button);
 }
