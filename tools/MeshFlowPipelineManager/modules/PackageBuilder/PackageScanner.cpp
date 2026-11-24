@@ -213,8 +213,8 @@ void PackageScanner::describePackFolders(ScanResult& result) {
                 && name.compare(QLatin1String("!ZBrush"),Qt::CaseInsensitive)!=0)
             result.warnings<<QStringLiteral("%1 is not a known pack folder and is not packed.").arg(name);
     }
-    // Only !Unreal/FBX, !Unreal/GLB, !Unreal/FinalProject (newest exports) and !ZBrush/ZTL are used.
-    const QList<QPair<QString,QStringList>> partial={{"!Unreal",{"FBX","GLB","FinalProject"}},{"!ZBrush",{"ZTL","Mesh"}}};
+    // Only !Unreal/FBX, !Unreal/GLB, !Unreal/GLTF, !Unreal/FinalProject (newest exports) and !ZBrush/ZTL are used.
+    const QList<QPair<QString,QStringList>> partial={{"!Unreal",{"FBX","GLB","GLTF","FinalProject"}},{"!ZBrush",{"ZTL","Mesh"}}};
     for(const auto& [folderName,packed]:partial) {
         const QString folder=childFolder(root,folderName);
         if(folder.isEmpty())continue;

@@ -30,6 +30,9 @@ const QList<Category>& categories() {
         add(withInfo({"ZBrush","ZBrush",{"!ZBrush/ZTL","ZBrush","ZTL"},{".ztl",".zpr"},".ztl",false},"MeshInfo_ZTL.json"),true,true);
         add(withInfo({"FBX","FBX",{"!Unreal/FBX","FBX"},{".fbx"},"FBX",true},"MeshInfo_FBX.json"),true,true);
         add(withInfo({"GLB","GLB",{"!Unreal/GLB","GLB","GLTF","glTF"},{".glb",".gltf"},"GLB/glTF",false},"MeshInfo_GLB.json"),true,true);
+        // MeshFlow pack: glTF (.gltf, embedded buffers) is its own archive from !Unreal/GLTF with MeshInfo_GLTF.json.
+        // The classic layout keeps a GLTF folder in the GLB category.
+        add(withInfo({"GLTF","glTF",{"!Unreal/GLTF"},{".gltf"},"glTF",false},"MeshInfo_GLTF.json"),false,true);
         // !Unreal/FinalProject: the newest Unreal and UEFN exports already hold their ZIPs; they are copied.
         // The plugin names project ZIPs by engine: *_Project_5_8.zip (UE 5.8), *_Project_5_9.zip; older exports *_Project.zip.
         Category project{"UE_Project","UE Project (latest)",{"!Unreal/FinalProject"},{".zip"},"*_Project_5_x.zip",false};

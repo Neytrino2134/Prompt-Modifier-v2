@@ -152,7 +152,7 @@ void registerTools(ToolRegistry& registry) {
     scan.id="package.scan_project";
     scan.module="package_builder";
     scan.title="Scan Project";
-    scan.description="Finds the package folders of a project and reports file counts, sizes and warnings. Classic layout: Blender, ZBrush, FBX, GLB, Unreal, Previews. MeshFlow pack: !Blend lowpoly and Generated highpoly, !Unreal/FBX, !Unreal/GLB, !ZBrush/ZTL. Read-only.";
+    scan.description="Finds the package folders of a project and reports file counts, sizes and warnings. Classic layout: Blender, ZBrush, FBX, GLB, glTF, Unreal, Previews. MeshFlow pack: !Blend lowpoly and Generated highpoly, !Unreal/FBX, !Unreal/GLB, !Unreal/GLTF, !ZBrush/ZTL. Read-only.";
     scan.inputSchema={{"type","object"},{"properties",scanSchema},{"required",QJsonArray{"project_root"}}};
     scan.pathArguments={"project_root","output_dir"};
     registry.registerTool(scan,scanProject);

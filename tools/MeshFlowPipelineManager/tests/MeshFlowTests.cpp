@@ -674,6 +674,8 @@ private slots:
         writeFile(root+"/!Unreal/FBX/SM_Desert_Stones_01_01_LOD0.fbx","fbx");
         writeFile(root+"/!Unreal/FBX/Textures/T_Desert_Stones_01_01_BaseColor.png","png");
         writeFile(root+"/!Unreal/GLB/Desert_Stones_01_01.glb","glb");
+        writeFile(root+"/!Unreal/GLTF/SM_Desert_Stones_01_01.gltf","{\"asset\":{\"version\":\"2.0\"}}");
+        writeFile(root+"/!Unreal/GLTF/MeshInfo_GLTF.json","{\"gltf\":1}");
         // !Unreal/FinalProject: exports stamped in their names; the newest with a ZIP wins.
         const QString final=root+"/!Unreal/FinalProject";
         const auto makeZip=[&](const QString& path,const QByteArray& content) {
@@ -716,7 +718,7 @@ private slots:
         settings.exclusions=defaultExclusions();
         const auto scan=PackageScanner::scan(settings);
         QVERIFY(scan.layout==Layout::MeshFlow);
-        QCOMPARE(scan.packages.size(),7);
+        QCOMPARE(scan.packages.size(),8);
         const auto* project=packageOf(scan,"UE_Project");
         QVERIFY(project && project->found);
         QCOMPARE(QFileInfo(project->sourceFolder).fileName(),QStringLiteral("01_Desert_Rocks_Unreal_2026-11-21_23-20-36"));
@@ -731,6 +733,8 @@ private slots:
         QCOMPARE(packageOf(scan,"FBX")->fileCount,3);               // FBX with its Textures and MeshInfo
         QVERIFY(packageOf(scan,"GLB")->warnings.join(' ').contains("MeshInfo_GLB.json not found"));
         QCOMPARE(packageOf(scan,"GLB")->fileCount,1);
+        QCOMPARE(packageOf(scan,"GLTF")->fileCount,2);              // .gltf with its MeshInfo_GLTF.json
+        QVERIFY(packageOf(scan,"GLTF")->warnings.isEmpty());
         for(const auto& p:scan.packages)QVERIFY2(p.include,qPrintable(p.category));
         QVERIFY(!packageOf(scan,"Previews") && !packageOf(scan,"Unreal") && !packageOf(scan,"Blender"));
         QVERIFY(scan.warnings.join(' ').contains("!Notes"));
@@ -757,7 +761,9 @@ private slots:
         args.insert("overwrite_existing",true);
         const auto built=dispatcher->invokeSync("package.build_archives",args,Caller::Ui);
         QVERIFY2(built.ok,qPrintable(built.error));
-        QCOMPARE(built.data.value("built").toInt(),7);
+        QCOMPARE(built.data.value("built").toInt(),8);
+        QCOMPARE(ArchiveValidator::validate(root+"/Output/Desert_Rocks_GLTF.zip").fileEntries,2);
+        QVERIFY(QFileInfo::exists(root+"/Output/Desert_Rocks_MeshInfo_GLTF.json"));
         const auto mesh=built.data.value("mesh_temp").toObject();
         QVERIFY2(mesh.value("cleared").toBool(),qPrintable(mesh.value("reason").toString()));
         QVERIFY(!QFileInfo::exists(root+"/!ZBrush/Mesh"));
